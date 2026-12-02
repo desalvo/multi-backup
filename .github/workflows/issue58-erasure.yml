@@ -1,0 +1,106 @@
+name: Issue 58 byte-compatible erasure migration
+on:
+  push:
+    branches: ['security/issue-58-erasure']
+    paths:
+      - '.github/workflows/issue58-erasure.yml'
+      - 'rust/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Resolve production locks and check removed dependency chain
+        run: |
+          set -euo pipefail
+          for c in rust rust-server rust-desktop; do
+            cargo metadata --format-version 1 --manifest-path "$c/Cargo.toml" >/dev/null
+            cargo metadata --locked --format-version 1 --manifest-path "$c/Cargo.toml" >/dev/null
+          done
+          python3 - <<'PY'
+          import tomllib
+          from pathlib import Path
+          for c in ("rust","rust-server","rust-desktop"):
+              names={p["name"] for p in tomllib.loads(Path(c,"Cargo.lock").read_text())["package"]}
+              assert "rusty_erasure" in names, c
+              assert not ({"reed-solomon-erasure","lru","instant"} & names), c
+          PY
+      - name: Native erasure and backup integrity tests
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age
+          cargo test --locked --manifest-path rust/Cargo.toml parity
+      - name: Differential compatibility with the actual old engine (disposable test project only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/legacy-compare/src"
+          cd "$RUNNER_TEMP/legacy-compare"
+          cat > Cargo.toml <<EOF
+          [package]
+          name = "legacy-parity-compat"
+          version = "0.1.0"
+          edition = "2021"
+          [dependencies]
+          multi-backup-core = { path = "$GITHUB_WORKSPACE/rust" }
+          reed-solomon-erasure = "=6.0.0"
+          EOF
+          cat > src/main.rs <<'RS'
+          use multi_backup_core::parity::{encode,recover,DATA,PARITY,TOTAL};
+          use reed_solomon_erasure::galois_8::ReedSolomon;
+          fn main() {
+              let old=ReedSolomon::new(DATA,PARITY).unwrap();
+              for count in [1,2,7,8] {
+                  for size in [1,31,64,257,4097,65539] {
+                      let data:Vec<Vec<u8>>=(0..count).map(|i|
+                          (0..size+i*3).map(|j|((i*97+j*31+j/7)%256) as u8).collect()
+                      ).collect();
+                      let (meta,new)=encode(&data).unwrap();
+                      let mut legacy=data.clone();
+                      legacy.resize_with(TOTAL,Vec::new);
+                      for shard in &mut legacy { shard.resize(meta.shard_size,0); }
+                      old.encode(&mut legacy).unwrap();
+                      assert_eq!(new,legacy,"legacy and new parity bytes differ");
+                      let mut expected=data.clone(); expected.resize_with(DATA,Vec::new);
+                      for i in 0..TOTAL {
+                          for j in i..TOTAL {
+                              let mut bad:Vec<_>=legacy.iter().cloned().map(Some).collect();
+                              bad[i]=None; bad[j]=None;
+                              assert_eq!(recover(&meta,&bad).unwrap(),expected);
+                              let mut reverse:Vec<_>=new.iter().cloned().map(Some).collect();
+                              reverse[i]=None; reverse[j]=None;
+                              old.reconstruct(&mut reverse).unwrap();
+                              assert_eq!(reverse.into_iter().map(Option::unwrap).collect::<Vec<_>>(),legacy);
+                          }
+                      }
+                  }
+              }
+              println!("PASS exact legacy parity and bidirectional recovery of all one/two-shard losses");
+          }
+          RS
+          cargo run --release
+      - name: Prepare reviewed lockfile evidence
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/erasure-locks"
+          mkdir "$dir"
+          for c in rust rust-server rust-desktop; do
+            mkdir "$dir/$c"
+            cp "$c/Cargo.lock" "$dir/$c/"
+          done
+          cd "$dir"
+          printf '%s\n' "$GITHUB_SHA" > SOURCE_SHA
+          sha256sum */Cargo.lock > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: erasure-locks-${{ github.sha }}
+          path: ${{ runner.temp }}/erasure-locks
+          if-no-files-found: error
+          retention-days: 14
