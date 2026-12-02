@@ -59,8 +59,77 @@ jobs:
           git merge-tree --write-tree --name-only "$GITHUB_SHA" "$main" > "$RUNNER_TEMP/merge-preview"
           rc=$?
           set -e
-          cat "$RUNNER_TEMP/merge-preview" >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/merge-preview" | tee -a "$GITHUB_STEP_SUMMARY"
           if [ "$rc" -ne 0 ]; then
             echo "::error::Merge conflicts or merge-tree failure; reconcile without overwriting published documentation."
           fi
           exit "$rc"
+
+  publish-lockfiles:
+    needs: lockfiles
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/r218-mobile-clients'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch and validate same-run lockfile artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/rc-verified-locks"
+          gh run download "$GITHUB_RUN_ID" --name "rc-lockfiles-$GITHUB_SHA" --dir "$dest"
+          test "$(cat "$dest/SOURCE_SHA")" = "$GITHUB_SHA"
+          python3 - "$dest" <<'PY'
+          import hashlib, pathlib, sys, tomllib
+          p = pathlib.Path(sys.argv[1])
+          names = {"rust/Cargo.lock", "rust-server/Cargo.lock", "rust-desktop/Cargo.lock"}
+          expected = {}
+          for line in (p / "SHA256SUMS").read_text().splitlines():
+              digest, name = line.split()
+              if name not in names or name in expected:
+                  raise SystemExit("Unexpected manifest entry")
+              expected[name] = digest
+          if set(expected) != names:
+              raise SystemExit("Incomplete lockfile manifest")
+          for name in sorted(names):
+              source = p / name
+              if source.is_symlink() or not source.is_file():
+                  raise SystemExit("Invalid artifact path")
+              data = source.read_bytes()
+              if len(data) > 2_000_000 or hashlib.sha256(data).hexdigest() != expected[name]:
+                  raise SystemExit("Invalid lockfile checksum or size")
+              obj = tomllib.loads(data.decode())
+              if obj.get("version") not in (3, 4) or not obj.get("package"):
+                  raise SystemExit("Invalid Cargo lockfile")
+              target = pathlib.Path(name)
+              if target.is_symlink() or target.parent.is_symlink():
+                  raise SystemExit("Unsafe target")
+              if target.exists() and target.read_bytes() != data:
+                  raise SystemExit("Refusing to overwrite an existing lockfile")
+              target.write_bytes(data)
+          PY
+      - name: Commit only missing lockfiles to the exact candidate (never force)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/feature/r218-mobile-clients
+          current=$(gh api "repos/$GH_REPO/git/ref/heads/feature/r218-mobile-clients" --jq .object.sha)
+          test "$current" = "$GITHUB_SHA" || { echo "::error::Candidate advanced; refusing stale write"; exit 1; }
+          git add -f -- rust/Cargo.lock rust-server/Cargo.lock rust-desktop/Cargo.lock
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Track reproducible Cargo lockfiles for security review"
+          gh auth setup-git
+          git push origin HEAD:refs/heads/feature/r218-mobile-clients
