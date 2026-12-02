@@ -15,12 +15,22 @@ concurrency:
   group: multi-backup-ci-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  production-gate:
-    name: Production Gate - tests, security and release policy
+  mandatory-security-scan:
+    name: Exact-source RustSec, Python and history secret scan
     if: >-
       github.event_name != 'pull_request' ||
       github.event.action == 'ready_for_review' ||
       github.event.label.name == 'full-ci'
+    uses: ./.github/workflows/security-scan-reusable.yml
+
+  production-gate:
+    name: Production Gate - tests, security and release policy
+    needs: [mandatory-security-scan]
+    if: >-
+      needs.mandatory-security-scan.result == 'success' &&
+      (github.event_name != 'pull_request' ||
+      github.event.action == 'ready_for_review' ||
+      github.event.label.name == 'full-ci')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
