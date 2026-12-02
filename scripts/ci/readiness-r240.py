@@ -40,6 +40,21 @@ def validate(catalog):
         raise ValueError("Missing or unexpected READY scope")
     return counts
 
+PERSONAL = {"github","dropbox","icloud","google-drive","onedrive","owncloud","nextcloud","webdav","alfresco","s3"}
+ADMINISTRATIVE = {"rbd","iscsi","fc","nvmeof","proxmox","pbs","vmware","ovirt","tape-library","anti-ransomware-vault"}
+
+def validate_access(catalog):
+    counts = dict.fromkeys(("personal", "hybrid", "administrative"), 0)
+    for plugin in catalog:
+        pid = plugin["id"]
+        expected = "personal" if pid in PERSONAL else "administrative" if pid in ADMINISTRATIVE else "hybrid"
+        if plugin.get("access_scope") != expected:
+            raise ValueError("Unexpected default access scope: " + pid)
+        counts[expected] += 1
+    if counts != {"personal": 10, "hybrid": 16, "administrative": 10}:
+        raise ValueError("Unexpected access class counts")
+    return counts
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--catalog",type=Path,required=True)
@@ -47,16 +62,20 @@ def main():
     args=parser.parse_args()
     catalog=json.loads(args.catalog.read_text())
     counts=validate(catalog)
+    access_counts=validate_access(catalog)
     args.out.mkdir(parents=True,exist_ok=True)
     data={"source_sha":os.environ["GITHUB_SHA"],"run_id":os.environ["GITHUB_RUN_ID"],
           "counts":counts,"plugin_count":len(catalog),"plugins":catalog,
+          "default_access_counts":access_counts,
+          "access_classification":"default provisioning only; not resource or archive authorization",
+          "personal_and_delegated_server_execution_qualified":False,
           "qualification":"bounded role declarations; complete gate result separately required",
           "physical_hardware_required":False}
     (args.out/"PLUGIN_READINESS.json").write_text(json.dumps(data,indent=2)+"\n")
     lines=["# Current native plugin readiness", "", f"Source: {data['source_sha']}; CI: {data['run_id']}.",
-        "", str(counts), "", "| Plugin | B-In | B-Out | R-In | R-Out |", "|---|---|---|---|---|"]
+        "", str(counts), "", str(access_counts), "", "Default access class is not a permission grant.", "", "| Plugin | Access class | B-In | B-Out | R-In | R-Out |", "|---|---|---|---|---|---|"]
     for p in catalog:
-        lines.append("| "+p["id"]+" | "+" | ".join(p[f] for f in FIELDS)+" |")
+        lines.append("| "+p["id"]+" | "+p["access_scope"]+" | "+" | ".join(p[f] for f in FIELDS)+" |")
     (args.out/"PLUGIN_READINESS.md").write_text("\n".join(lines)+"\n")
     print("PASS compiled catalog and all role boundaries:",counts)
 
