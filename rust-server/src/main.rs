@@ -1041,6 +1041,7 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
         .route("/api/delegated/grants/:id",post(delegated_output::update))
         .route("/api/delegated/grants/:id/objects",get(delegated_output::objects).post(delegated_output::upload)
             .layer(delegated_output::body_limit()))
+        .route("/api/delegated/grants/:id/stream",post(delegated_output::upload_stream))
         .route("/api/delegated/grants/:id/objects/:object",get(delegated_output::download))
         .route("/api/cloud/remotes",get(cloud_api::remotes))
         .route("/api/cloud/list",get(cloud_api::list))
