@@ -14,7 +14,8 @@
       "backup_input": "preview",
       "backup_output": "unsupported",
       "restore_input": "unsupported",
-      "restore_output": "preview"
+      "restore_output": "preview",
+      "access_scope": "personal"
     },
     {
       "id": "dropbox",
@@ -22,7 +23,8 @@
       "backup_input": "preview",
       "backup_output": "preview",
       "restore_input": "preview",
-      "restore_output": "preview"
+      "restore_output": "preview",
+      "access_scope": "personal"
     },
     {
       "id": "icloud",
@@ -30,7 +32,8 @@
       "backup_input": "preview",
       "backup_output": "preview",
       "restore_input": "preview",
-      "restore_output": "preview"
+      "restore_output": "preview",
+      "access_scope": "personal"
     },
     {
       "id": "google-drive",
@@ -38,7 +41,8 @@
       "backup_input": "preview",
       "backup_output": "preview",
       "restore_input": "preview",
-      "restore_output": "planned"
+      "restore_output": "planned",
+      "access_scope": "personal"
     },
     {
       "id": "onedrive",
@@ -46,7 +50,8 @@
       "backup_input": "preview",
       "backup_output": "preview",
       "restore_input": "preview",
-      "restore_output": "planned"
+      "restore_output": "planned",
+      "access_scope": "personal"
     },
     {
       "id": "posix",
@@ -54,7 +59,8 @@
       "backup_input": "ready",
       "backup_output": "ready",
       "restore_input": "ready",
-      "restore_output": "ready"
+      "restore_output": "ready",
+      "access_scope": "hybrid"
     },
     {
       "id": "s3",
@@ -62,7 +68,8 @@
       "backup_input": "ready",
       "backup_output": "preview",
       "restore_input": "preview",
-      "restore_output": "planned"
+      "restore_output": "planned",
+      "access_scope": "personal"
     },
     {
       "id": "webdav",
@@ -70,7 +77,8 @@
       "backup_input": "ready",
       "backup_output": "ready",
       "restore_input": "ready",
-      "restore_output": "planned"
+      "restore_output": "planned",
+      "access_scope": "personal"
     },
     {
       "id": "nfs",
@@ -78,7 +86,8 @@
       "backup_input": "ready",
       "backup_output": "ready",
       "restore_input": "ready",
-      "restore_output": "ready"
+      "restore_output": "ready",
+      "access_scope": "hybrid"
     },
     {
       "id": "smb",
@@ -86,7 +95,8 @@
       "backup_input": "ready",
       "backup_output": "ready",
       "restore_input": "ready",
-      "restore_output": "ready"
+      "restore_output": "ready",
+      "access_scope": "hybrid"
     },
     {
       "id": "cephfs",
@@ -94,7 +104,8 @@
       "backup_input": "ready",
       "backup_output": "preview",
       "restore_input": "preview",
-      "restore_output": "ready"
+      "restore_output": "ready",
+      "access_scope": "hybrid"
     },
     {
       "id": "glusterfs",
@@ -102,7 +113,8 @@
       "backup_input": "ready",
       "backup_output": "ready",
       "restore_input": "ready",
-      "restore_output": "ready"
+      "restore_output": "ready",
+      "access_scope": "hybrid"
     },
     {
       "id": "lustre",
@@ -110,7 +122,8 @@
       "backup_input": "ready",
       "backup_output": "ready",
       "restore_input": "ready",
-      "restore_output": "ready"
+      "restore_output": "ready",
+      "access_scope": "hybrid"
     },
     {
       "id": "gpfs",
@@ -118,7 +131,8 @@
       "backup_input": "preview",
       "backup_output": "preview",
       "restore_input": "preview",
-      "restore_output": "preview"
+      "restore_output": "preview",
+      "access_scope": "hybrid"
     },
     {
       "id": "hdfs",
@@ -126,7 +140,8 @@
       "backup_input": "preview",
       "backup_output": "preview",
       "restore_input": "preview",
-      "restore_output": "planned"
+      "restore_output": "planned",
+      "access_scope": "hybrid"
     },
     {
       "id": "afs",
@@ -134,7 +149,8 @@
       "backup_input": "preview",
       "backup_output": "preview",
       "restore_input": "preview",
-      "restore_output": "preview"
+      "restore_output": "preview",
+      "access_scope": "hybrid"
     },
     {
       "id": "alfresco",
@@ -142,7 +158,8 @@
       "backup_input": "preview",
       "backup_output": "preview",
       "restore_input": "preview",
-      "restore_output": "planned"
+      "restore_output": "planned",
+      "access_scope": "personal"
     },
     {
       "id": "owncloud",
@@ -150,7 +167,8 @@
       "backup_input": "preview",
       "backup_output": "preview",
       "restore_input": "preview",
-      "restore_output": "planned"
+      "restore_output": "planned",
+      "access_scope": "personal"
     },
     {
       "id": "nextcloud",
@@ -158,7 +176,8 @@
       "backup_input": "preview",
       "backup_output": "preview",
       "restore_input": "preview",
-      "restore_output": "planned"
+      "restore_output": "planned",
+      "access_scope": "personal"
     },
     {
       "id": "rbd",
@@ -166,7 +185,8 @@
       "backup_input": "ready",
       "backup_output": "unsupported",
       "restore_input": "unsupported",
-      "restore_output": "ready"
+      "restore_output": "ready",
+      "access_scope": "administrative"
     },
     {
       "id": "iscsi",
@@ -174,7 +194,8 @@
       "backup_input": "ready",
       "backup_output": "planned",
       "restore_input": "planned",
-      "restore_output": "ready"
+      "restore_output": "ready",
+      "access_scope": "administrative"
     },
     {
       "id": "fc",
@@ -182,7 +203,8 @@
       "backup_input": "planned",
       "backup_output": "planned",
       "restore_input": "planned",
-      "restore_output": "planned"
+      "restore_output": "planned",
+      "access_scope": "administrative"
     },
     {
       "id": "nvmeof",
@@ -190,7 +212,8 @@
       "backup_input": "planned",
       "backup_output": "planned",
       "restore_input": "planned",
-      "restore_output": "planned"
+      "restore_output": "planned",
+      "access_scope": "administrative"
     },
     {
       "id": "proxmox",
@@ -198,7 +221,8 @@
       "backup_input": "preview",
       "backup_output": "planned",
       "restore_input": "planned",
-      "restore_output": "planned"
+      "restore_output": "planned",
+      "access_scope": "administrative"
     },
     {
       "id": "pbs",
@@ -206,7 +230,8 @@
       "backup_input": "preview",
       "backup_output": "planned",
       "restore_input": "planned",
-      "restore_output": "planned"
+      "restore_output": "planned",
+      "access_scope": "administrative"
     },
     {
       "id": "kubernetes",
@@ -214,7 +239,8 @@
       "backup_input": "preview",
       "backup_output": "unsupported",
       "restore_input": "unsupported",
-      "restore_output": "planned"
+      "restore_output": "planned",
+      "access_scope": "hybrid"
     },
     {
       "id": "vmware",
@@ -222,7 +248,8 @@
       "backup_input": "ready",
       "backup_output": "unsupported",
       "restore_input": "unsupported",
-      "restore_output": "ready"
+      "restore_output": "ready",
+      "access_scope": "administrative"
     },
     {
       "id": "ovirt",
@@ -230,7 +257,8 @@
       "backup_input": "preview",
       "backup_output": "unsupported",
       "restore_input": "unsupported",
-      "restore_output": "preview"
+      "restore_output": "preview",
+      "access_scope": "administrative"
     },
     {
       "id": "mysql",
@@ -238,7 +266,8 @@
       "backup_input": "ready",
       "backup_output": "unsupported",
       "restore_input": "unsupported",
-      "restore_output": "ready"
+      "restore_output": "ready",
+      "access_scope": "hybrid"
     },
     {
       "id": "postgresql",
@@ -246,7 +275,8 @@
       "backup_input": "ready",
       "backup_output": "unsupported",
       "restore_input": "unsupported",
-      "restore_output": "ready"
+      "restore_output": "ready",
+      "access_scope": "hybrid"
     },
     {
       "id": "oracle",
@@ -254,7 +284,8 @@
       "backup_input": "ready",
       "backup_output": "unsupported",
       "restore_input": "unsupported",
-      "restore_output": "ready"
+      "restore_output": "ready",
+      "access_scope": "hybrid"
     },
     {
       "id": "ssh",
@@ -262,7 +293,8 @@
       "backup_input": "ready",
       "backup_output": "planned",
       "restore_input": "planned",
-      "restore_output": "planned"
+      "restore_output": "planned",
+      "access_scope": "hybrid"
     },
     {
       "id": "sshfs",
@@ -270,7 +302,8 @@
       "backup_input": "ready",
       "backup_output": "ready",
       "restore_input": "ready",
-      "restore_output": "ready"
+      "restore_output": "ready",
+      "access_scope": "hybrid"
     },
     {
       "id": "mail-server",
@@ -278,7 +311,8 @@
       "backup_input": "ready",
       "backup_output": "unsupported",
       "restore_input": "unsupported",
-      "restore_output": "planned"
+      "restore_output": "planned",
+      "access_scope": "hybrid"
     },
     {
       "id": "tape-library",
@@ -286,7 +320,8 @@
       "backup_input": "unsupported",
       "backup_output": "ready",
       "restore_input": "ready",
-      "restore_output": "unsupported"
+      "restore_output": "unsupported",
+      "access_scope": "administrative"
     },
     {
       "id": "anti-ransomware-vault",
@@ -294,7 +329,8 @@
       "backup_input": "unsupported",
       "backup_output": "ready",
       "restore_input": "ready",
-      "restore_output": "unsupported"
+      "restore_output": "unsupported",
+      "access_scope": "administrative"
     }
   ],
   "exact_source_gate": "pass",
@@ -309,9 +345,32 @@
   "qualified_matrix_artifact_id": 15648276914,
   "qualified_rc_artifact_sha256": "c91cc1120a3594b0333c6b8fc34fd94a1a9ba68e697ff471eab3d9be3c46130b",
   "next_gate": {
-    "source_sha": "756539e80386ab33cca29bf79d5b030f0fa093bb",
     "state": "pending",
-    "change": "Mandatory real HDFS Kerberos privacy acceptance in integrated scoped provider gate",
+    "change": "r243 HDFS DataNode readiness and role-independent resource and archive authorization foundation",
     "readiness_declarations_changed": false
+  },
+  "default_access_counts": {
+    "personal": 10,
+    "hybrid": 16,
+    "administrative": 10
+  },
+  "access_policy": {
+    "revision": "r243",
+    "status": "implemented_pending_integrated_qualification",
+    "resource_and_archive_policy_core": true,
+    "server_personal_execution": false,
+    "server_delegated_execution": false,
+    "credential_isolation_persistent": false,
+    "classification_is_permission": false
+  },
+  "additional_lab_evidence": {
+    "hdfs": {
+      "run_id": 46966029914,
+      "source_sha": "09d3d6d276b374843f6ac278c0650f10f126fd8e",
+      "job_id": 143767086847,
+      "artifact_id": 15651981885,
+      "conclusion": "success",
+      "scope": "real Kerberos HDFS byte-file B-In/B-Out/R-In; integrated gate still required before READY promotion"
+    }
   }
 }
