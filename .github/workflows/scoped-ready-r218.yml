@@ -1,15 +1,28 @@
-name: Multi Backup r218 - 16 bounded READY in 36-provider catalog and POSIX acceptance
+name: Multi Backup r218 - 19 bounded READY in 36-provider catalog and POSIX acceptance
 on:
   workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  vmware-vcsim:
+    uses: ./.github/workflows/vmware-govc-vcsim-r212.yml
+  vmware-vmdk:
+    uses: ./.github/workflows/vmware-ovf-offline-r212.yml
   scoped-ready:
+    needs: [vmware-vcsim, vmware-vmdk]
+    if: always()
     name: Native Rust READY roles, exact dispatcher and age restore
     runs-on: ubuntu-24.04
     timeout-minutes: 32
     steps:
+      - name: Require actual VMware simulator suites before catalog acceptance
+        env:
+          VC: ${{ needs.vmware-vcsim.result }}
+          VMDK: ${{ needs.vmware-vmdk.result }}
+        run: |
+          set -euo pipefail
+          test "$VC" = success && test "$VMDK" = success
       - uses: actions/checkout@v4
       - name: Real age and native executable prerequisites
         run: |
@@ -34,7 +47,7 @@ jobs:
           "$BIN" plugins plan --mode restore --input posix --output posix --json > /tmp/posix-restore.json
           python3 - <<'PY'
           import json,runpy
-          mod=runpy.run_path('scripts/ci/rc-preflight-r217.py')
+          mod=runpy.run_path('scripts/ci/readiness-r240.py')
           catalog=json.load(open('/tmp/mb-r215.json'))
           roles=mod['READY_ROLES']
           assert len(catalog)==36
@@ -53,8 +66,15 @@ jobs:
               p=json.load(open('/tmp/posix-'+mode+'.json'))
               assert p['executable'] and not p['preview_executable']
               assert p['confirmation_required_before_writes']
-          print('PASS r218 compiled Rust catalog: 16 qualified scoped READY providers and 20 not READY')
+          print('PASS r218 compiled Rust catalog: 19 qualified scoped READY providers and 17 not READY')
           PY
+          python3 scripts/ci/readiness-r240.py --catalog /tmp/mb-r215.json --out plugin-readiness
+      - uses: actions/upload-artifact@v4
+        with:
+          name: current-compiled-plugin-readiness
+          path: plugin-readiness/
+          retention-days: 30
+          if-no-files-found: error
       - name: Explicit per-provider Ready versus general production limits
         if: success()
         run: |

@@ -49,7 +49,7 @@ def main():
                 # Software GL drivers can require several frames to initialize.
                 # Retry rendering, but NEVER accept a blank or fabricated image.
                 ready=False
-                for attempt in range(4):
+                for attempt in range(15):
                     time.sleep(3.2 if attempt==0 else 2.0)
                     if proc.poll() is not None:
                         raise RuntimeError(f"Rust UI exited on page {page}: {proc.stderr.read()[-2000:]!r}")
@@ -65,6 +65,8 @@ def main():
                     if ready:
                         break
                 if not ready:
+                    tree=subprocess.run(["xwininfo","-root","-tree"],capture_output=True,timeout=10)
+                    print(tree.stdout.decode(errors="replace")[-5000:],flush=True)
                     proc.terminate()
                     try:
                         _,diagnostic=proc.communicate(timeout=6)

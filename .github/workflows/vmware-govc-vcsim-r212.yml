@@ -1,5 +1,6 @@
 name: Multi Backup - official govc/vcsim TLS OVF encrypted recovery r212
 on:
+  workflow_call:
   push:
     branches: ["feature/r212-vmware-native-provider-and-field-gates"]
     paths:
@@ -10,7 +11,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: mb-vsphere-vcsim-r212
+  group: mb-vsphere-vcsim-r212-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   actual-govc-simulator:

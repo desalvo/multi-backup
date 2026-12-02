@@ -1,5 +1,6 @@
 name: Multi Backup - real VMDK age encrypted offline file acceptance r212
 on:
+  workflow_call:
   push:
     branches: ['feature/r212-vmware-native-provider-and-field-gates']
     paths:

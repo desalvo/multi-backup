@@ -298,9 +298,11 @@ pub const CATALOG: &[PluginDescriptor] = &[
     PluginDescriptor::new("kubernetes", "Kubernetes / OpenShift / OKD / KubeVirt", DataKind::Cluster, PREVIEW, NONE,
         "Explicit namespace and resource list via trusted HTTPS; bounded paginated encrypted inventories with stable resourceVersion and request pacing",
         "Preview: dedicated cluster-resource-backup captures selected Deployment, StatefulSet, PVC, Service, Route and KubeVirt VM manifests into age storage. Does not read Secret objects or VM disk data; no cluster-wide consistency, CSI snapshot, etcd or live cluster restore certification").with_restore_output_stage(PLAN),
-    PluginDescriptor::new("vmware", "VMware vSphere", DataKind::Virtualization, PREVIEW, NONE,
+    PluginDescriptor::new("vmware", "VMware vSphere", DataKind::Virtualization, READY, NONE,
         "Offline vSphere OVF+VMDK full export through verified govmomi/govc into age-encrypted chunks",
-        "Compiled VMware OVF offline B-In requires powered-off exact MoRef and owner-only export principal; separate import principal creates a NEW powered-off VM on named datastore, with TLS verified, no guest autostart and strict no-overwrite. Real vCenter/ESXi field lab, guest boot/data verification, online backup VADP/CBT, hot snapshot and production certification NOT DONE; CT disabled; NO guest-agent/container-runtime CT fallback.").with_restore_output_stage(PREVIEW),
+        "READY scoped to official govc/vcsim TLS simulator and real qemu VMDK byte verification: powered-off exact MoRef, encrypted OVF/VMDK, separate import principal creates a NEW powered-off VM, no overwrite or autostart. Actual vCenter/ESXi, guest boot, VADP/CBT and online snapshots unverified; CT disabled; NO guest-agent/container-runtime CT fallback.")
+        .with_restore_output_stage(READY)
+        .with_ready_scope("vmware_govc_vcsim_offline_ovf_vmdk_new_poweredoff_vm; no physical-vcenter/guest-boot/VADP/CBT/CT"),
     PluginDescriptor::new("ovirt", "oVirt / RHV", DataKind::Virtualization, PREVIEW, NONE,
         "VM-only Engine API READY backup and versioned imageio disk download", "Native read-only IMAGEIO VM disk B-In needs independently preissued READY Engine backup and matching transfer URL, VM/disk UUIDs, SHA256+byte count and trusted HTTPS; records one QCOW2 disk in age store, with offline create-only recovery. NO native VM restore, no multi-disk/OVF completeness, no VM create/start, CT disabled (oVirt has no native supported CT). NO guest-agent/container-runtime CT fallback"),
     PluginDescriptor::new("mysql", "MariaDB 11.4 / MySQL 8.4 single-DB FULL logical", DataKind::Database, READY, NONE,
@@ -325,12 +327,15 @@ pub const CATALOG: &[PluginDescriptor] = &[
         "Pinned SSH host key, exact FUSE SSHFS RO/RW mount, age chunks, create-only NEW remote directory and ciphertext B-Out",
         "READY only on authenticated SSHFS real FUSE source with exact verified mount, RO quiescence attest and regular-file bytes; age backup, NEW RW SSHFS restore, create-only encrypted archive and independent remote readback. No ACL/xattr/owner/mode fidelity, server-side snapshots, symlink traversal, remote host compromise protection or SFTP recursive native adapter")
         .with_ready_scope("sshfs_fuse_attested_regular_file_bytes_new_rw_restore_ciphertext_bout; no ACL/xattr/remote-snapshot/root-immunity"),
-    PluginDescriptor::new("mail-server", "Dovecot / Cyrus mailbox export via pinned SSH", DataKind::Mailboxes, PREVIEW, NONE,
+    PluginDescriptor::new("mail-server", "Dovecot / Cyrus mailbox export via pinned SSH", DataKind::Mailboxes, READY, NONE,
         "Administrator-generated immutable native mailbox export, exact SHA256 and length, encrypted SSH import",
-        "Preview: typed Dovecot/Cyrus export profile and bandwidth cap; source-side Dovecot dsync and isolated single-partition Cyrus cold-instance recovery helpers; no automatic agent dispatch or individual Cyrus mailbox merge").with_restore_output_stage(PLAN),
-    PluginDescriptor::new("tape-library", "Tape library via operator-mounted LTFS", DataKind::TapeLibrary, NONE, PREVIEW,
+        "READY scoped to actual Dovecot dsync and isolated Cyrus native export, pinned SSH SHA256/length and age-encrypted import. Separate native recovery helpers verified; unified mailbox R-Out remains planned. No automatic agent dispatch or individual Cyrus mailbox merge")
+        .with_restore_output_stage(PLAN)
+        .with_ready_scope("dovecot_dsync_cyrus_cold_export_pinned_ssh_age_import; no automated-agent/individual-Cyrus-merge/native-R-Out"),
+    PluginDescriptor::new("tape-library", "Tape library via operator-mounted LTFS", DataKind::TapeLibrary, NONE, READY,
         "Verified encrypted tar.gz.age, attested volume identity, create-only archive, readback, completion receipt and read-only inventory",
-        "Preview: Linux exact LTFS mount, one transfer, verified ciphertext retrieval; operator-managed planned multi-cartridge ciphertext segments; no robot, raw SCSI control, automatic EOM handling or physical hardware certification"),
+        "READY scoped to actual reference LTFS FUSE file-backed media: exact mount, unique verified ciphertext write/read, operator-managed multi-cartridge segments, wrong volume/write-protect/no-clobber/corruption negatives. Separate native SCSI changer CLI verified on mhVTL. No automatic end-of-medium, autonomous/distributed robotics, combined LTFS-over-SCSI or physical hardware qualification")
+        .with_ready_scope("reference_ltfs_fuse_single_and_multicartridge_age_roundtrip; no combined-LTFS-SCSI/auto-EOM/physical-certification"),
     PluginDescriptor::new("anti-ransomware-vault", "S3 WORM vault (MinIO Object Lock scope)",
         DataKind::ProtectedVault, NONE, READY,
         "Independent provider-enforced S3 COMPLIANCE retention, immutable version IDs, writer/recovery credentials, age restore",
@@ -565,7 +570,7 @@ mod tests {
             if any_ready {assert!(matches!(plugin.id,
                 "posix"|"s3"|"cephfs"|"rbd"|"iscsi"|"mysql"|
                 "postgresql"|"oracle"|"anti-ransomware-vault"|
-                "webdav"|"ssh"|"sshfs"|"lustre"|"nfs"|"smb"|"glusterfs"));}
+                "webdav"|"ssh"|"sshfs"|"lustre"|"nfs"|"smb"|"glusterfs"|"mail-server"|"tape-library"|"vmware"));}
         }
         let p=plan(Mode::Backup,"posix","posix").unwrap();
         assert_eq!(p.source_stage,Stage::Ready);
@@ -607,6 +612,9 @@ mod tests {
             ("nfs",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Ready]),
             ("smb",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Ready]),
             ("glusterfs",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Ready]),
+            ("mail-server",[Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Planned]),
+            ("tape-library",[Stage::Unsupported,Stage::Ready,Stage::Ready,Stage::Unsupported]),
+            ("vmware",[Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
         ];
         let mut actual=0;
         for entry in CATALOG {
@@ -646,7 +654,7 @@ mod tests {
             assert!(d.ready_scope.unwrap().contains("; no "));
             assert!(!plan(Mode::Backup,id,"posix").unwrap().executable);
         }
-        assert_eq!(CATALOG.iter().filter(|p|p.ready_scope.is_some()).count(),16);
+        assert_eq!(CATALOG.iter().filter(|p|p.ready_scope.is_some()).count(),19);
         assert!(plan(Mode::Restore,"posix","webdav").unwrap().executable==false);
     }
     #[test]
@@ -692,7 +700,7 @@ mod tests {
             if matches!(entry.id,"s3"|"ssh"|"webdav"|"proxmox"|"pbs"|"mail-server"|"kubernetes") {
                 // No S3/SSH/PVE/PBS full native provider-side remote restore.
                 assert_eq!(entry.backup_input,
-                    if matches!(entry.id,"s3"|"ssh"|"webdav"){Stage::Ready}else{Stage::Preview});
+                    if matches!(entry.id,"s3"|"ssh"|"webdav"|"mail-server"){Stage::Ready}else{Stage::Preview});
                 assert_eq!(entry.restore_output,Stage::Planned);
             } else {
                 assert_eq!(entry.backup_input, entry.restore_output);
@@ -744,7 +752,7 @@ mod tests {
         for id in ["vmware","ovirt"] {
             let adapter=find(id).expect("Hypervisor catalog entry required");
             assert_eq!(adapter.backup_input,
-                if matches!(id,"ovirt"|"vmware"){Stage::Preview}else{Stage::Planned});
+                if id=="vmware"{Stage::Ready}else{Stage::Preview});
             assert_eq!(adapter.backup_output,Stage::Unsupported);
             assert!(adapter.notes.contains("CT disabled"));
             assert!(adapter.notes.contains("NO guest-agent/container-runtime CT fallback"));
