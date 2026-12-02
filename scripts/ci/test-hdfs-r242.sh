@@ -77,13 +77,15 @@ if ! "$ready"; then
   exit 1
 fi
 docker exec "$ct" hdfs dfs -cat "/$probe" | cmp "$work/source.bin" -
-rclone --config "$work/rclone.conf" copyto "$work/source.bin" hdfs:source.bin
-docker exec "$ct" hdfs dfs -cat /source.bin | cmp "$work/source.bin" -
+# Reuse the independently verified immutable test input; do not race a second
+# create against the single-node fixture's block replication bookkeeping.
+test -n "$probe"
+docker exec "$ct" hdfs dfs -cat "/$probe" | cmp "$work/source.bin" -
 hash="$(sha256sum "$work/source.bin" | cut -d' ' -f1)"
 age-keygen -o "$work/private/key" >/dev/null 2>&1
 recipient="$(age-keygen -y "$work/private/key")"
 cfg="$work/rclone.conf"
-"$cli" plugins cloud-file-import --config "$cfg" --provider hdfs --path source.bin \
+"$cli" plugins cloud-file-import --config "$cfg" --provider hdfs --path "$probe" \
   --recipient "$recipient" --expected-sha256 "$hash" --destination "$work/private/import.age" \
   --max-bytes 1048576 --json > "$evidence/import.json"
 age -d -i "$work/private/key" "$work/private/import.age" | cmp "$work/source.bin" -
@@ -100,7 +102,7 @@ age -d -i "$work/private/key" "$work/private/recover.age" | cmp "$work/source.bi
 if "$cli" plugins cloud-file-recover --config "$cfg" --provider hdfs --path "$path" \
   --identity "$work/private/key" --expected-sha256 "$cipher_hash" --destination "$work/private/recover.age" >/dev/null 2>&1;then exit 1;fi
 sed '/service_principal_name/d' "$cfg" > "$work/insecure.conf"
-if "$cli" plugins cloud-file-import --config "$work/insecure.conf" --provider hdfs --path source.bin \
+if "$cli" plugins cloud-file-import --config "$work/insecure.conf" --provider hdfs --path "$probe" \
   --recipient "$recipient" --expected-sha256 "$hash" --destination "$work/private/unsafe.age" >/dev/null 2>&1;then exit 1;fi
 test ! -e "$work/private/unsafe.age"
 printf '%s\n' "$GITHUB_SHA" > "$evidence/SOURCE_SHA"
