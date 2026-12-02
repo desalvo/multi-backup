@@ -279,7 +279,7 @@ mod tests {
     fn encrypted_identity_rejects_aliases_and_insecure_permissions() {
         use std::os::unix::fs::{symlink, PermissionsExt};
         let tmp = tempfile::tempdir().unwrap();
-        let file = tmp.path().join("vault");
+        let file = tmp.path().join("test.agevault");
         // Valid synthetic identity format; never a live user's key.
         let recipient = "age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq";
         let password = "synthetic-password-for-test";
