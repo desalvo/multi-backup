@@ -2,7 +2,8 @@ name: Multi Backup - live PostgreSQL agent and HA acceptance
 on:
   workflow_call:
   push:
-    branches: ["feature/**"]
+    # RC branch already invokes this suite in its mandatory integrated gate.
+    branches: ["feature/**", "!feature/r218-mobile-clients"]
     paths:
       - "rust-server/src/cluster.rs"
       - "rust-server/src/live_pg_acceptance.rs"
@@ -14,7 +15,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: mb-agent-pg-${{ github.event.pull_request.number || github.ref }}
+  group: mb-agent-pg-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   agent-ha-real-postgres:

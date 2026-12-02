@@ -1,22 +1,5 @@
 name: Multi Backup r218 - optional universal cloud explorer and POSIX mount preview
 on:
-  push:
-    branches: ["feature/r218-mobile-clients"]
-    paths:
-      - "rust/src/cloud_recovery.rs"
-      - "rust/src/portable.rs"
-      - "rust/src/chunk_store.rs"
-      - "rust/Cargo.toml"
-      - "rust/src/cloud_drive.rs"
-      - "rust/src/icloud_drive.rs"
-      - "rust/src/lib.rs"
-      - "rust/src/bin/multi-backup-native.rs"
-      - "rust/src/plugins.rs"
-      - "rust-server/src/cloud_api.rs"
-      - "rust-server/src/main.rs"
-      - "rust-server/public/**"
-      - "scripts/ci/test-cloud-explorer-r218.sh"
-      - ".github/workflows/cloud-explorer-preview-r218.yml"
   workflow_dispatch:
   workflow_call:
 permissions:

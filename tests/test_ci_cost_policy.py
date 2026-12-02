@@ -59,4 +59,18 @@ class CostPolicyTests(unittest.TestCase):
         self.assertIn("needs.changes.outputs.server == 'true'",s)
         self.assertIn("needs.changes.outputs.desktop == 'true'",s)
         self.assertIn('  push:',self.read('agent-cluster-live-pg.yml'))
+    def test_integrated_rc_owns_expensive_reusable_suites(self):
+        for name in ('rust-focused.yml','agent-cluster-live-pg.yml'):
+            data=self.read(name)
+            self.assertIn('!feature/r218-mobile-clients',data)
+            self.assertIn('github.workflow',data)
+            self.assertIn('workflow_call:',data)
+        data=self.read('cloud-explorer-preview-r218.yml')
+        self.assertNotIn('  push:',data)
+        self.assertIn('workflow_call:',data)
+        self.assertIn('workflow_dispatch:',data)
+        gate=self.read('rc-preflight-r218.yml')
+        self.assertIn('uses: ./.github/workflows/software-readiness-r168.yml',gate)
+        self.assertIn('uses: ./.github/workflows/cloud-explorer-preview-r218.yml',gate)
+        self.assertIn('uses: ./.github/workflows/tape-vtl-live-r231.yml',gate)
 if __name__=='__main__': unittest.main()

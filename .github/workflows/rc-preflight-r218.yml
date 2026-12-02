@@ -40,6 +40,8 @@ concurrency:
   cancel-in-progress: false
 
 # A single SHA across all jobs. Never publish stable/early-release tags here.
+# On this branch focused Rust, PG and cloud standalone push triggers are excluded
+# so their reusable calls cannot be cancelled by duplicate workflow executions.
 # Uses the native r217 installer *recipe* on r218 source; filenames still
 # identify the recipe, not an r217 source commit.
 jobs:
