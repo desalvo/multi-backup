@@ -21,7 +21,7 @@ fn usage() -> &'static str {
        multi-backup-native plugins ssh-backup --config OWNER_ONLY_SSH.json --root EXISTING_AGE_STORE --identity AGE_PRIVATE --label LABEL [--top-namespace NS] [--max-transfer-bps RATE] [--json] (pinned host key, single version-attested remote file into age chunks)\n\
        multi-backup-native plugins webdav-http-backup --config OWNER_ONLY_WEBDAV.json --source LOCAL_DIR --filename NEW.tar.gz.age --recipient AGE_PUBLIC --identity AGE_PRIVATE [--json] (native trusted HTTPS conditional create-only PUT and independent GET; env MULTI_BACKUP_WEBDAV_PASSWORD)\n\
        multi-backup-native plugins webdav-http-restore --config OWNER_ONLY_WEBDAV.json --filename VERIFIED.tar.gz.age --identity AGE_PRIVATE --destination NEW_LOCAL_DIR [--json]\n\
-       multi-backup-native plugins mounted-backup --output nfs|smb|webdav|cephfs|glusterfs|lustre|gpfs|sshfs --mount EXACT_MOUNT --source LOCAL_DIR --filename NEW.tar.gz.age --recipient AGE_PUBLIC --identity AGE_PRIVATE [--output-gpfs-access ces-nfs|ces-smb] [--json]\n\
+       multi-backup-native plugins mounted-backup --output nfs|smb|webdav|cephfs|glusterfs|lustre|gpfs|sshfs --mount EXACT_MOUNT --source LOCAL_DIR --filename NEW.tar.gz.age --recipient AGE_PUBLIC --identity AGE_PRIVATE [--output-gpfs-access ces-nfs|ces-smb] [--output-max-transfer-bps N] [--json]\n\
        multi-backup-native plugins mounted-restore --input MOUNT_PROVIDER --mount EXACT_MOUNT --filename VERIFIED.tar.gz.age --identity AGE_PRIVATE --destination NEW_DIR [--input-gpfs-access ces-nfs|ces-smb] [--json]\n\
        multi-backup-native plugins s3-object-backup --config S3.json --object-key KEY --version-id VERSION --sha256 RAW_SHA256 --root EXISTING_CHUNK_STORE --identity AGE_ID --label LABEL [--top-namespace NS] [--json] (B-In versioned S3 / Ceph RGW / RustFS -> age chunk store)\n\
        multi-backup-native plugins cloud-backup-inspect --config PRIVATE_RCLONE.conf --provider PROVIDER --directory REMOTE_PORTABLE_ZIP_DIR --identity AGE_ID --work-dir PRIVATE_EXISTING_DIR [--max-bytes N] [--json] (verified encrypted index, ZIP64 volumes, manifest and file listing)
@@ -511,16 +511,17 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     if family=="plugins" && command=="mounted-backup" {
         if password_stdin {return Err("Mounted B-Out accepts only age recipient and separate key path".into());}
         accepted(&flags,&["--output","--mount","--source","--filename","--recipient",
-                           "--identity","--output-gpfs-access"])?;
+                           "--identity","--output-gpfs-access","--output-max-transfer-bps"])?;
         let output=required(&flags,"--output")?;
         let access=flags.get("--output-gpfs-access")
             .map(|v|plugins::GpfsAccess::parse(v)).transpose()?;
-        let result=mounted_output::backup_to_mount(output,
+        let result=mounted_output::backup_to_mount_limited(output,
             Path::new(required(&flags,"--source")?),
             Path::new(required(&flags,"--mount")?),
             required(&flags,"--filename")?,
             required(&flags,"--recipient")?,
-            Path::new(required(&flags,"--identity")?),access)?;
+            Path::new(required(&flags,"--identity")?),access,
+            flags.get("--output-max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?)?;
         if json {println!("{}",serde_json::to_string_pretty(&result)?);}
         else {println!("Encrypted mounted {} output, verified: {}",output,result.archive);}
         return Ok(());

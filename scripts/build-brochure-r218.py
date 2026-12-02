@@ -208,11 +208,11 @@ def build(lang, destination, screenshots):
     for item in content["news_items"]:
         story.append(p("•  "+item))
     for item in ([
-        "Controllo carico: limiti di banda per job su sorgenti e restore filesystem, SSH e nuovi adapter; controlli CPU/RAM cooperativi e parallelismo core. Non tutti i provider applicano ancora tutti i limiti.",
+        "Controllo carico: limiti di banda per job su sorgenti e restore filesystem, SSH e nuovi adapter; controlli CPU/RAM cooperativi e parallelismo core. Anche il B-Out su filesystem montati offre un limite opzionale sui byte cifrati scritti. Le letture di verifica non sono limitate. Non tutti i provider applicano ancora tutti i limiti.",
         "Tape Library B-Out (Preview): archivi age su LTFS già montato, rilettura e verifica SHA-256; robotica e librerie fisiche da collaudare.",
         "Mail Server B-In (Preview): profili Dovecot e Cyrus per importazione SSH di export immutabili già preparati. Agente ed export/restore nativi da integrare."
     ] if lang=="IT" else [
-        "Load controls: job-wide bandwidth for filesystem source and restore, SSH and new adapters; cooperative CPU/RAM checks and core parallelism. Universal provider enforcement remains unfinished.",
+        "Load controls: job-wide bandwidth for filesystem source and restore, SSH and new adapters; cooperative CPU/RAM checks and core parallelism. Mounted filesystem B-Out also offers an optional ciphertext write cap; verification reads are uncapped. Universal provider enforcement remains unfinished.",
         "Tape Library B-Out (Preview): age archives on mounted LTFS, retrieval and SHA-256 verification; robotics and physical libraries remain untested.",
         "Mail Server B-In (Preview): Dovecot and Cyrus profiles import pre-generated immutable exports over SSH. Agent and native export/restore are pending."
     ]):

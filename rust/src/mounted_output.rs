@@ -3,7 +3,7 @@
 //! This does NOT mount remote storage, grant a WORM guarantee or overwrite.
 use crate::{archive,mount_probe,plugins::{self,GpfsAccess,Mode}};
 use serde::Serialize;
-use std::{fs::{self,File,OpenOptions},io::{self,Write},path::{Path,PathBuf}};
+use std::{fs::{self,File,OpenOptions},io::{Read,Write},path::{Path,PathBuf}};
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 
 const MOUNTED: &[&str]=&[
@@ -49,7 +49,13 @@ fn exact_mount(plugin:&str, root:&Path,access:Option<GpfsAccess>,write:bool)->Re
 /// cannot be read as finished archives. On any error leave the unverified
 /// remote object for explicit operator reconciliation; never delete data.
 /// This mode is NOT an atomic multi-object publish or a WORM guarantee.
+#[cfg(test)]
 fn copy_ciphertext_create_only(source:&Path,destination:&Path)->Result<()>{
+    let mut budget=crate::execution_policy::StreamBudget::new(None)?;
+    copy_ciphertext_limited(source,destination,&mut budget)
+}
+fn copy_ciphertext_limited(source:&Path,destination:&Path,
+    budget:&mut crate::execution_policy::StreamBudget)->Result<()>{
     let src=fs::symlink_metadata(source)?;
     if !src.file_type().is_file()||src.file_type().is_symlink() {
         return Err("Only verified ordinary age ciphertext files can be copied to DAV".into());
@@ -59,7 +65,14 @@ fn copy_ciphertext_create_only(source:&Path,destination:&Path)->Result<()>{
     }
     let mut input=File::open(source)?;
     let mut output=OpenOptions::new().write(true).create_new(true).open(destination)?;
-    let copied=io::copy(&mut input,&mut output)?;
+    let mut copied=0u64;
+    let mut buf=[0u8;65536];
+    loop {
+        let n=input.read(&mut buf)?;
+        if n==0 {break;}
+        budget.write_all(&mut output,&buf[..n])?;
+        copied=copied.checked_add(n as u64).ok_or("Ciphertext size overflow")?;
+    }
     if copied!=src.len(){
         return Err("Remote ciphertext copy stopped before full source length".into());
     }
@@ -68,13 +81,18 @@ fn copy_ciphertext_create_only(source:&Path,destination:&Path)->Result<()>{
     drop(output);
     Ok(())
 }
-fn webdav_archive_create_only(
-    source:&Path,destination:&Path,recipient:&str
+fn staged_archive_create_only(
+    source:&Path,destination:&Path,recipient:&str,output_bps:Option<u64>
 )->Result<usize>{
+    let mut budget=crate::execution_policy::StreamBudget::new(output_bps)?;
     let staging=tempfile::Builder::new().prefix("mb-encrypted-dav-")
         .tempdir()?;
+    let staging_root=fs::canonicalize(staging.path())?;
+    if staging_root.starts_with(source) {
+        return Err("Encrypted staging must be outside the source tree".into());
+    }
     let name=destination.file_name()
-        .ok_or("Missing WebDAV ciphertext filename")?;
+        .ok_or("Missing ciphertext filename")?;
     let local=staging.path().join(name);
     // archive::create publishes age ciphertext and SHA256 only after encryption
     // has completed. Never stage raw source files in the clear.
@@ -85,10 +103,10 @@ fn webdav_archive_create_only(
        fs::symlink_metadata(&remote_sidecar).is_ok() {
         return Err("Refusing existing WebDAV ciphertext or checksum marker".into());
     }
-    copy_ciphertext_create_only(&local,destination)?;
+    copy_ciphertext_limited(&local,destination,&mut budget)?;
     // Manifest-last commit marker. Existing failed uploads are intentionally
     // never overwritten or silently removed in case a different writer owns them.
-    copy_ciphertext_create_only(&local_sidecar,&remote_sidecar)?;
+    copy_ciphertext_limited(&local_sidecar,&remote_sidecar,&mut budget)?;
     Ok(members)
 }
 /// One full encrypted backup archive into the exact writable mountpoint.
@@ -97,6 +115,14 @@ fn webdav_archive_create_only(
 pub fn backup_to_mount(plugin:&str,source:&Path,root:&Path,
     name:&str,recipient:&str,identity:&Path,access:Option<GpfsAccess>)
     ->Result<ArchiveReceipt> {
+    backup_to_mount_limited(plugin,source,root,name,recipient,identity,access,None)
+}
+/// Opt-in job-wide ciphertext write cap, including the completion sidecar.
+/// Verification reads, metadata and OS writeback are not network QoS.
+pub fn backup_to_mount_limited(plugin:&str,source:&Path,root:&Path,
+    name:&str,recipient:&str,identity:&Path,access:Option<GpfsAccess>,
+    output_bps:Option<u64>)->Result<ArchiveReceipt> {
+    crate::execution_policy::StreamBudget::new(output_bps)?;
     plugins::plan(Mode::Backup,"posix",plugin)?;
     validate_filename(name)?;
     let destroot=exact_mount(plugin,root,access,true)?;
@@ -112,8 +138,9 @@ pub fn backup_to_mount(plugin:&str,source:&Path,root:&Path,
     if !key.file_type().is_file()||key.file_type().is_symlink(){
         return Err("Age private identity must be an ordinary file".into());
     }
-    if fs::canonicalize(identity)?.starts_with(&source) {
-        return Err("Age private key must not occur under input source".into());
+    let key_path=fs::canonicalize(identity)?;
+    if key_path.starts_with(&source)||key_path.starts_with(&destroot) {
+        return Err("Age private key must remain outside source and remote destination".into());
     }
     let archive_path=destroot.join(name);
     let sidecar=PathBuf::from(format!("{}.sha256",archive_path.display()));
@@ -121,8 +148,8 @@ pub fn backup_to_mount(plugin:&str,source:&Path,root:&Path,
        fs::symlink_metadata(&sidecar).is_ok(){
         return Err("Mounted encrypted output already exists; no overwrite".into());
     }
-    let created=if plugin=="webdav" {
-        webdav_archive_create_only(&source,&archive_path,recipient)?
+    let created=if plugin=="webdav" || output_bps.is_some() {
+        staged_archive_create_only(&source,&archive_path,recipient,output_bps)?
     }else{
         archive::create(&source,&archive_path,recipient,"multi-backup/mounted-output")?
     };
@@ -192,6 +219,18 @@ mod tests{
             assert!(copy_ciphertext_create_only(&link,&d.path().join("unsafe")).is_err());
             assert!(copy_ciphertext_create_only(&src,&link).is_err());
         }
+    }
+    #[test] fn limited_copy_preserves_ciphertext_and_refuses_overwrite(){
+        let d=tempfile::tempdir().unwrap();
+        let src=d.path().join("source");
+        let dst=d.path().join("dest");
+        fs::write(&src,vec![42u8;2048]).unwrap();
+        let mut budget=crate::execution_policy::StreamBudget::new(Some(1024)).unwrap();
+        let start=std::time::Instant::now();
+        copy_ciphertext_limited(&src,&dst,&mut budget).unwrap();
+        assert!(start.elapsed()>=std::time::Duration::from_millis(900));
+        assert_eq!(fs::read(&dst).unwrap(),fs::read(&src).unwrap());
+        assert!(copy_ciphertext_limited(&src,&dst,&mut budget).is_err());
     }
     #[test] fn fake_mounted_archive_does_not_write_any_backup(){
         let d=tempfile::tempdir().unwrap();

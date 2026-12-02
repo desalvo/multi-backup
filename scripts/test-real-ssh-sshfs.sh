@@ -281,7 +281,7 @@ printf 'authenticated remote SSHFS age B-Out\n' > "$WORK/mounted-output-input/ne
 "$CLI" plugins mounted-backup --output sshfs \
   --mount "$WORK/mount-rw" --source "$WORK/mounted-output-input" \
   --filename verified-sshfs.tar.gz.age --recipient "$RECIPIENT" \
-  --identity "$WORK/identity" --json > "$WORK/mounted-output-receipt.json"
+  --identity "$WORK/identity" --output-max-transfer-bps 1048576 --json > "$WORK/mounted-output-receipt.json"
 jq -e '.create_only == true and .encrypted == true and (.verified_members == .source_members)' \
   "$WORK/mounted-output-receipt.json"
 test -f "$WORK/remote-rw/verified-sshfs.tar.gz.age"
