@@ -32,7 +32,7 @@ chroot "$root" /usr/bin/multi-backup-native --version
 mknod -m 0666 "$root/dev/null" c 1 3
 mknod -m 0666 "$root/dev/urandom" c 1 9
 mknod -m 0666 "$root/dev/random" c 1 8
-printf '%s\n' '$argon2id$v=19$m=65536,t=3,p=4$mxzRPI71Fc4HKAuFpBfrFQ$sT2wAmv5Qrsyq8bzBSgkDeGnJCUHYHE5DIhEf/0hjgA' > "$root/etc/multi-backup/secrets/admin-hash"
+printf '%s\n' '$argon2id$v=19$m=65536,t=3,p=4$T3BlbkFJLU1CLUNJLXIwNDA$l6bp51sbsLonNBWiZD8ckafdxSbf/+nP19GSR0Tmzgc' > "$root/etc/multi-backup/secrets/admin-hash"
 chroot "$root" age-keygen -o /etc/multi-backup/secrets/age-identity >/dev/null 2>&1
 chown "$uid:$gid" "$root/etc/multi-backup/secrets/"*
 chmod 0600 "$root/etc/multi-backup/secrets/"*
