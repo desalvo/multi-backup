@@ -1,3 +1,3 @@
 # Default manuals and brochures
 
-Development preview r219, source 5bcfb55fc4a36578f379fac0d46fb3b982f480dc, Actions run 46880656231. Approved photographic covers and current Rust technical pages. Not a stable release.
+Development preview r220, source 04096cd08c2772d74f173e7afda5e0e72bc0db32, Actions run 46882249585. Approved photographic covers and current Rust technical pages. Not a stable release.
