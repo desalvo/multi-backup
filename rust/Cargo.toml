@@ -36,7 +36,7 @@ sysinfo = "0.30"
 reed-solomon-erasure = "6.0"
 ureq = { version = "2.12", default-features = false, features = ["tls", "native-certs", "json"] }
 url = "2.5"
-zip = { version = "0.6.6", default-features = false, features = ["deflate"] }
+zip = { version = "=9.9.0", default-features = false, features = ["deflate"] }
 
 # S3 Object Lock PutObject requires Content-MD5 on many endpoints.
 md-5 = "0.10"
