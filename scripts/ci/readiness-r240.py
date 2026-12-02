@@ -10,12 +10,13 @@ old = runpy.run_path(str(ROOT / "scripts/ci/rc-preflight-r217.py"))
 FIELDS = old["FIELDS"]
 READY_ROLES = dict(old["READY_ROLES"])
 READY_ROLES.update({
+    "hdfs": (("ready","ready","ready","planned"), "hdfs_kerberos_privacy_pinned_single_file_age_import_ciphertext_upload_retrieval"),
     "tape-library": (("unsupported","ready","ready","unsupported"), "reference_ltfs_fuse_single_and_multicartridge_age_roundtrip"),
     "mail-server": (("ready","unsupported","unsupported","planned"), "dovecot_dsync_cyrus_cold_export_pinned_ssh_age_import"),
     "vmware": (("ready","unsupported","unsupported","ready"), "vmware_govc_vcsim_offline_ovf_vmdk_new_poweredoff_vm"),
 })
 STAGES = {"ready","preview","planned","unsupported","experimental"}
-CLOUD = {"google-drive","onedrive","owncloud","nextcloud","hdfs","alfresco"}
+CLOUD = {"google-drive","onedrive","owncloud","nextcloud","alfresco"}
 
 def validate(catalog):
     if len(catalog)!=36 or len({p["id"] for p in catalog})!=36:
@@ -27,6 +28,8 @@ def validate(catalog):
         if not set(role)<=STAGES:
             raise ValueError("Invalid role")
         counts[next(k for k in counts if k in role)]+=1
+        if p["id"] == "hdfs" and role != ("ready","ready","ready","planned"):
+            raise ValueError("HDFS scope cannot imply remote plaintext restore")
         if p["id"] in CLOUD and role!=("preview","preview","preview","planned"):
             raise ValueError("Cloud role cannot imply native plaintext restore")
         if "ready" in role:

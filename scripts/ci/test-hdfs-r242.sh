@@ -76,18 +76,41 @@ if ! "$ready"; then
   echo 'No usable authenticated HDFS DataNode after bounded write/read probes' >&2
   exit 1
 fi
+# Reuse the independently verified immutable test input.
+test -n "$probe"
 docker exec "$ct" hdfs dfs -cat "/$probe" | cmp "$work/source.bin" -
-rclone --config "$work/rclone.conf" copyto "$work/source.bin" hdfs:source.bin
-docker exec "$ct" hdfs dfs -cat /source.bin | cmp "$work/source.bin" -
 hash="$(sha256sum "$work/source.bin" | cut -d' ' -f1)"
 age-keygen -o "$work/private/key" >/dev/null 2>&1
 recipient="$(age-keygen -y "$work/private/key")"
 cfg="$work/rclone.conf"
-"$cli" plugins cloud-file-import --config "$cfg" --provider hdfs --path source.bin \
+"$cli" plugins cloud-file-import --config "$cfg" --provider hdfs --path "$probe" \
   --recipient "$recipient" --expected-sha256 "$hash" --destination "$work/private/import.age" \
   --max-bytes 1048576 --json > "$evidence/import.json"
 age -d -i "$work/private/key" "$work/private/import.age" | cmp "$work/source.bin" -
 cipher_hash="$(sha256sum "$work/private/import.age" | cut -d' ' -f1)"
+# Qualify a pre-provisioned destination directory and the same throttled
+# rclone transport as the app. Only disposable probes may be retried.
+# Never retry an ambiguous application write or suppress its failure.
+rclone --config "$cfg" --retries 1 mkdir hdfs:Backups
+write_ready=false
+for attempt in $(seq 1 12); do
+  target="Backups/transport-probe-$attempt.age"
+  if timeout 30 rclone --config "$cfg" --retries 1 --disable-http2 \
+    --bwlimit 128k --transfers 1 --checkers 1 --multi-thread-streams 0 \
+    copyto --ignore-existing "$work/private/import.age" "hdfs:$target" \
+    >> "$evidence/datanode-readiness.log" 2>&1 &&
+    timeout 30 rclone --config "$cfg" cat "hdfs:$target" 2>> "$evidence/datanode-readiness.log" |
+    cmp -s "$work/private/import.age" -; then
+    write_ready=true
+    break
+  fi
+  sleep 3
+done
+if ! "$write_ready"; then
+  docker exec "$ct" hdfs dfsadmin -report > "$evidence/datanode-report.txt" 2>&1 || :
+  echo 'HDFS nested throttled ciphertext transport not ready' >&2
+  exit 1
+fi
 "$cli" plugins cloud-file-upload --config "$cfg" --provider hdfs --directory Backups \
   --archive "$work/private/import.age" --identity "$work/private/key" --expected-sha256 "$cipher_hash" \
   --rate-bps 131072 --max-bytes 2097152 --json > "$evidence/upload.json"
@@ -100,7 +123,7 @@ age -d -i "$work/private/key" "$work/private/recover.age" | cmp "$work/source.bi
 if "$cli" plugins cloud-file-recover --config "$cfg" --provider hdfs --path "$path" \
   --identity "$work/private/key" --expected-sha256 "$cipher_hash" --destination "$work/private/recover.age" >/dev/null 2>&1;then exit 1;fi
 sed '/service_principal_name/d' "$cfg" > "$work/insecure.conf"
-if "$cli" plugins cloud-file-import --config "$work/insecure.conf" --provider hdfs --path source.bin \
+if "$cli" plugins cloud-file-import --config "$work/insecure.conf" --provider hdfs --path "$probe" \
   --recipient "$recipient" --expected-sha256 "$hash" --destination "$work/private/unsafe.age" >/dev/null 2>&1;then exit 1;fi
 test ! -e "$work/private/unsafe.age"
 printf '%s\n' "$GITHUB_SHA" > "$evidence/SOURCE_SHA"
