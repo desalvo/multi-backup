@@ -1,6 +1,6 @@
 # Current plugin readiness — r242
 
-19 bounded READY, 15 Preview, 2 Planned. Same-source acceptance pending. Exact-source compiled matrix is generated and attached by scoped readiness workflow on every run and included in the qualified RC bundle. READY never means every role or vendor feature.
+19 bounded READY, 15 Preview, 2 Planned. Same-source r242 integrated acceptance PASS: [46957987679](https://github.com/desalvo/multi-backup/actions/runs/46957987679), source `8d3f26b0b78a44603b2e709f7765aceaa3804c49`. [Installable RC bundle](https://github.com/desalvo/multi-backup/actions/runs/46957987679/artifacts/15649557453) and [compiled role matrix](https://github.com/desalvo/multi-backup/actions/runs/46957987679/artifacts/15648276914) available. Subsequent CI change requires HDFS Kerberos acceptance in the integrated provider gate; new-source qualification pending. No new READY declaration. Exact-source compiled matrix is generated and attached by scoped readiness workflow on every run and included in the qualified RC bundle. READY never means every role or vendor feature.
 
 | Plugin | B-In | B-Out | R-In | R-Out |
 |---|---|---|---|---|
@@ -41,4 +41,4 @@
 | tape-library | unsupported | ready | ready | unsupported |
 | anti-ransomware-vault | unsupported | ready | ready | unsupported |
 
-New cloud-file-import, cloud-file-upload and cloud-file-recover commands use independently verified SHA256, private rclone configuration, age identity/recipient, optional rate-bps, max-bytes. No native remote plaintext restore, provider atomic write or account/API certification. HDFS requires Kerberos hdfs service principal and data_transfer_protection=privacy, no simple auth. Alfresco uses authorized HTTPS WebDAV (vendor=other); no native CMIS/REST metadata. HDFS real fixture separate CI, protocol WebDAV lab mandatory. FC/NVMe-oF remain Planned; no generic raw device write enabled.
+New cloud-file-import, cloud-file-upload and cloud-file-recover commands use independently verified SHA256, private rclone configuration, age identity/recipient, optional rate-bps, max-bytes. No native remote plaintext restore, provider atomic write or account/API certification. HDFS requires Kerberos hdfs service principal and data_transfer_protection=privacy, no simple auth. Alfresco uses authorized HTTPS WebDAV (vendor=other); no native CMIS/REST metadata. HDFS real fixture is now required in the integrated provider gate; protocol WebDAV lab mandatory. No HDFS promotion until this exact-source gate passes and the bounded role audit is updated. FC/NVMe-oF remain Planned; no generic raw device write enabled.
