@@ -1,0 +1,98 @@
+name: Issue 58 identity dependency qualification
+on:
+  push:
+    branches: ['security/issue-58-identity-deps']
+    paths:
+      - '.github/workflows/issue58-identity-qualification.yml'
+      - 'rust-server/Cargo.toml'
+      - 'rust-server/Cargo.lock'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: github.ref == 'refs/heads/security/issue-58-identity-deps'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Resolve explicitly reviewed identity upgrades
+        run: |
+          set -euo pipefail
+          cargo update --manifest-path rust-server/Cargo.toml -p ldap3 -p openidconnect
+          cargo metadata --locked --manifest-path rust-server/Cargo.toml --format-version 1 > "$RUNNER_TEMP/identity-metadata.json"
+          python3 - <<'PY'
+          import tomllib
+          from pathlib import Path
+          lock = tomllib.loads(Path("rust-server/Cargo.lock").read_text())
+          versions = {}
+          for p in lock["package"]:
+              versions.setdefault(p["name"], set()).add(p["version"])
+          assert versions["ldap3"] == {"0.12.1"}
+          assert versions["openidconnect"] == {"4.1.0"}
+          assert "0.16.20" not in versions.get("ring", set())
+          assert "0.21.12" not in versions.get("rustls", set())
+          assert "0.101.7" not in versions.get("rustls-webpki", set())
+          PY
+      - name: Server tests with resolved lock
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age
+          cargo test --locked --manifest-path rust-server/Cargo.toml
+      - name: Prepare exact-source lock artifact
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/identity-lock"
+          cp rust-server/Cargo.lock "$RUNNER_TEMP/identity-lock/"
+          cd "$RUNNER_TEMP/identity-lock"
+          printf '%s\n' "$GITHUB_SHA" > SOURCE_SHA
+          sha256sum Cargo.lock > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: identity-lock-${{ github.sha }}
+          path: ${{ runner.temp }}/identity-lock
+          if-no-files-found: error
+          retention-days: 14
+      - name: Report remaining RustSec findings (no waivers)
+        run: |
+          set -euo pipefail
+          cargo install cargo-audit --version 0.22.2 --locked
+          rc=0
+          cargo audit --file rust-server/Cargo.lock --json --deny warnings > "$RUNNER_TEMP/audit.json" 2>"$RUNNER_TEMP/audit.log" || rc=1
+          python3 scripts/ci/summarize-rust-audit.py rust-server "$RUNNER_TEMP/audit.json" || rc=1
+          exit "$rc"
+  record-reviewed-lock:
+    needs: qualify
+    if: always() && needs.qualify.result == 'success' && github.ref == 'refs/heads/security/issue-58-identity-deps'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Record same-source qualified lock without force
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          branch=security/issue-58-identity-deps
+          dir="$RUNNER_TEMP/identity-lock"
+          gh run download "$GITHUB_RUN_ID" --name "identity-lock-$GITHUB_SHA" --dir "$dir"
+          test "$(cat "$dir/SOURCE_SHA")" = "$GITHUB_SHA"
+          (cd "$dir"; sha256sum --check SHA256SUMS)
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/$branch" --jq .object.sha)" = "$GITHUB_SHA"
+          cp "$dir/Cargo.lock" rust-server/Cargo.lock
+          git add -- rust-server/Cargo.lock
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Record qualified identity dependency lock"
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/$branch"
