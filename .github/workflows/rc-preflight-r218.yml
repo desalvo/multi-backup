@@ -156,6 +156,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Require every family green; produce immutable readiness status
         shell: bash
         env:
@@ -235,9 +238,6 @@ jobs:
           if not complete:
               sys.exit('DENIED: missing, skipped or failing current-SHA acceptance family')
           PY
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           pattern: rc217-*
@@ -262,6 +262,7 @@ jobs:
       - name: Assemble installable RC candidate bundle only after exact-SHA acceptance
         run: |
           set -euo pipefail
+          test -s evidence/r218-exact-source-gate.json
           python3 scripts/ci/assemble-rc-r236.py --platforms platform-assets --lxc lxc-assets \
             --evidence evidence --sha "$GITHUB_SHA" --out qualified-rc
       - uses: actions/upload-artifact@v4

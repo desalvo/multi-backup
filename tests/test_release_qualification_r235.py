@@ -28,6 +28,15 @@ class ReleaseQualification(unittest.TestCase):
         self.assertIn("uses: ./.github/workflows/tape-vtl-live-r231.yml", gate)
         self.assertNotIn("uses: ./.github/workflows/ha-three-physical-redfish-r204.yml", gate)
 
+    def test_checkout_cannot_erase_gate_receipt(self):
+        gate = (ROOT / ".github/workflows/rc-preflight-r218.yml").read_text()
+        job = gate.split("  exact-source-gate:\n", 1)[1]
+        checkout = "uses: actions/checkout@v4"
+        report = "Require every family green; produce immutable readiness status"
+        self.assertEqual(job.count(checkout), 1)
+        self.assertLess(job.index(checkout), job.index(report))
+        self.assertLess(job.index(report), job.index("Assemble installable RC candidate bundle"))
+
     def test_production_publish_requires_virtual_not_physical_lab(self):
         gate = (ROOT / ".github/workflows/ci.yml").read_text()
         self.assertIn("  virtual-tape-acceptance:", gate)

@@ -1,0 +1,95 @@
+name: Multi Backup - recover already tested r236 RC candidate
+on:
+  push:
+    branches: ["feature/r218-mobile-clients"]
+    paths:
+      - ".github/workflows/rc-recover-r236.yml"
+      - "scripts/ci/recover-r236-evidence.py"
+      - "docs/RC_R236_RECOVERY_INPUT.json"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: mb-rc-recover-r236
+  cancel-in-progress: false
+jobs:
+  recover:
+    name: Reassemble r236 only from the original fully tested source and immutable artifacts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: f2e160710b6453190e19ed97a5cffabef9b7346b
+          path: original-source
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 53ce066cd172dcad990a1026e93351ebf0bee089
+          path: original-docs
+          persist-credentials: false
+      - name: Verify the original GitHub Actions run and every original job, not the current source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git -C original-source rev-parse HEAD)" = f2e160710b6453190e19ed97a5cffabef9b7346b
+          test "$(git -C original-docs rev-parse HEAD)" = 53ce066cd172dcad990a1026e93351ebf0bee089
+          python3 scripts/ci/recover-r236-evidence.py recovery-evidence
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          repository: desalvo/multi-backup
+          run-id: 46939357931
+          pattern: rc217-*
+          path: original-platforms
+          merge-multiple: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          repository: desalvo/multi-backup
+          run-id: 46939357931
+          name: multi-backup-lxc-templates-r224
+          path: original-lxc
+      - name: Recheck all six binary hashes and exact source; assemble with tested r236 assembler
+        run: |
+          set -euo pipefail
+          python3 original-source/scripts/ci/assemble-rc-r236.py \
+            --platforms original-platforms --lxc original-lxc \
+            --evidence recovery-evidence --sha f2e160710b6453190e19ed97a5cffabef9b7346b --out qualified-rc
+      - name: Include exact-source bilingual manuals and brochures and recovery provenance
+        run: |
+          set -euo pipefail
+          test "$(cat original-docs/docs/screenshots-current/SOURCE_SHA)" = f2e160710b6453190e19ed97a5cffabef9b7346b
+          grep -F 'source f2e160710b6453190e19ed97a5cffabef9b7346b, Actions run 46939357726.' original-docs/docs/PUBLICATION_STATUS.md
+          (cd original-docs/docs && sha256sum --strict -c PUBLICATION_SHA256SUMS)
+          cp original-docs/docs/manuals/Multi-Backup-Manuale-Utente-IT.pdf original-docs/docs/manuals/Multi-Backup-User-Manual-EN.pdf qualified-rc/
+          cp original-docs/docs/brochures/Multi-Backup-Brochure-IT.pdf original-docs/docs/brochures/Multi-Backup-Brochure-EN.pdf qualified-rc/
+          cp recovery-evidence/original-job-results.json qualified-rc/
+          cp original-docs/docs/PUBLICATION_STATUS.md qualified-rc/DOCUMENTATION-PROVENANCE.md
+          python3 - <<'PY'
+          import hashlib,json,pathlib,os
+          out=pathlib.Path("qualified-rc")
+          p=out/"RC-MANIFEST.json"
+          manifest=json.loads(p.read_text())
+          manifest["original_workflow_conclusion"]="failure"
+          manifest["recovered_from_packaging_only_failure"]=True
+          manifest["recovery_run_id"]=os.environ["GITHUB_RUN_ID"]
+          manifest["documentation"]=[{"name":f.name,"sha256":hashlib.sha256(f.read_bytes()).hexdigest(),"bytes":f.stat().st_size} for f in sorted(out.glob("*.pdf"))]
+          assert len(manifest["documentation"])==4
+          p.write_text(json.dumps(manifest,indent=2,sort_keys=True)+"\n")
+          PY
+          (cd qualified-rc && rm SHA256SUMS && sha256sum -- * > SHA256SUMS && sha256sum --strict -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: multi-backup-0.1.0-r236-rc-candidate
+          path: qualified-rc/
+          retention-days: 30
+          if-no-files-found: error
+      - name: Scope disclosure
+        run: |
+          echo 'r236 RC candidate: all 36 original functional/aggregate jobs passed. Recovered from packaging-only failure using exact original SHA, binaries and documentation. No stable signature, physical hardware, actual OKD or universal provider certification.' >> "$GITHUB_STEP_SUMMARY"
