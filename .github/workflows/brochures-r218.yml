@@ -30,6 +30,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: true
+          fetch-depth: 0
       - name: Install real Rust GUI screenshot dependencies
         run: |
           set -euo pipefail
@@ -173,9 +174,27 @@ jobs:
             docs/manuals/Multi-Backup-User-Manual-EN.pdf \
             docs/brochures/Multi-Backup-Brochure-IT.pdf \
             docs/brochures/Multi-Backup-Brochure-EN.pdf
+          # Allow handoff-only commits made during rendering; never publish
+          # stale code-derived pages over a newer functional revision.
           if ! git diff --cached --quiet; then
             git commit -m "Refresh current Rust UI documentation with source-matched screenshots"
-            git push origin HEAD:feature/r218-mobile-clients
+            publication_commit="$(git rev-parse HEAD)"
+            for attempt in 1 2 3; do
+              git fetch origin feature/r218-mobile-clients
+              remote="$(git rev-parse origin/feature/r218-mobile-clients)"
+              git merge-base --is-ancestor "$GITHUB_SHA" "$remote"
+              changed="$(git diff --name-only "$GITHUB_SHA" "$remote" -- . ':!docs/HANDOFF.md' ':!docs/DEVELOPMENT_STATUS.md')"
+              if test -n "$changed"; then
+                echo "Refusing stale publication: non-handoff source changes since capture" >&2
+                exit 1
+              fi
+              git reset --hard "$remote"
+              git cherry-pick "$publication_commit"
+              if git push origin HEAD:feature/r218-mobile-clients; then
+                break
+              fi
+              test "$attempt" -lt 3
+            done
           fi
       - name: Publish verified development documents to main without merging code
         if: github.ref == 'refs/heads/feature/r218-mobile-clients'

@@ -2,6 +2,7 @@
 """Fresh bilingual Multi Backup brochure: real project status, not stale r018 imagery."""
 from __future__ import annotations
 import argparse
+import os
 from html import escape
 from pathlib import Path
 
@@ -29,7 +30,6 @@ if FONTS.is_dir():
     BASE, BOLD = "MB", "MBB"
 else:
     BASE, BOLD = "Helvetica", "Helvetica-Bold"
-import os
 REVISION=os.environ.get("MB_DOC_REVISION","r219")
 CATALOG_COUNT=os.environ.get("MB_DOC_PLUGIN_COUNT","36")
 READY_COUNT=os.environ.get("MB_DOC_READY_COUNT","16")
