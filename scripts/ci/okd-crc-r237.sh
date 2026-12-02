@@ -32,11 +32,13 @@ test -c /dev/kvm
 # Reclaim only predefined unused hosted runner SDKs, never workspace or user files.
 sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost
 sudo apt-get update -qq
-sudo apt-get install -y --no-install-recommends qemu-kvm qemu-system-x86 ovmf libvirt-daemon libvirt-daemon-system virtiofsd network-manager skopeo age jq
+sudo apt-get install -y --no-install-recommends qemu-kvm qemu-system-x86 qemu-utils ovmf libvirt-daemon libvirt-daemon-system virtiofsd network-manager skopeo age jq
 sudo usermod -aG libvirt,kvm "$USER"
 # --no-install-recommends omits OVMF on minimal runners. The previous CRC
 # setup and signed OKD bundle extraction succeeded but EFI VM creation failed.
-dpkg-query -W ovmf qemu-system-x86 libvirt-daemon-system > "$MB_OKD_EVIDENCE/virtualization-packages.txt"
+command -v qemu-img
+qemu-img --version > "$MB_OKD_EVIDENCE/qemu-img-version.txt"
+dpkg-query -W ovmf qemu-system-x86 qemu-utils libvirt-daemon-system > "$MB_OKD_EVIDENCE/virtualization-packages.txt"
 dpkg -L ovmf > "$MB_OKD_EVIDENCE/ovmf-files.txt"
 sudo systemctl restart libvirtd
 sudo virsh -c qemu:///system domcapabilities --virttype kvm --arch x86_64 --machine q35 > "$MB_OKD_EVIDENCE/kvm-domain-capabilities.xml"

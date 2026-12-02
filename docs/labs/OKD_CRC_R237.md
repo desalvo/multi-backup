@@ -6,3 +6,6 @@ Follow-up: exact CLI `storage verify --id` and `storage restore --id` with compa
 
 ## r238 — EFI preflight
 Run 46941621903, job 143677650690: the exact OCI/CLI build, signed OKD 4.21 bundle download and verification, and CRC setup all completed. VM creation failed because libvirt could not find a compatible EFI firmware. Explicitly install `ovmf` and `qemu-system-x86`, restart libvirtd and require actual KVM Q35 EFI/loader capability before starting CRC. Preserve package versions and domain capability XML. No SCC or runtime acceptance was executed in the failed run. No virtualization/security downgrade.
+
+## r240
+Run 46948482555 passed KVM Q35 EFI capability, compiled application and extracted the signed OKD bundle. VM creation failed because qemu-img was not installed. Explicit qemu-utils dependency and qemu-img executable/version preflight before downloading the bundle. No actual SCC test yet.
