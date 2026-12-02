@@ -9,6 +9,17 @@ registry=/var/lib/multi-backup/recovery-test.json
 native() { chroot --userspec="$uid:$gid" "$root" /usr/bin/multi-backup-native "$@"; }
 id="$(native recovery identify --root "$old" --identity "$key")"
 native recovery create-registry --root "$old" --identity "$key" --registry "$registry"
+# The extraction chroot deliberately has no /proc mount; exercise only its
+# explicit recovery roots. Production still defaults to kernel mount discovery.
+python3 - "$root$registry" <<'PY'
+import json
+import sys
+from pathlib import Path
+p = Path(sys.argv[1])
+r = json.loads(p.read_text())
+r["scan_local_mounts"] = False
+p.write_text(json.dumps(r))
+PY
 install -d -o "$uid" -g "$gid" -m0700 "$root/var/lib/multi-backup/recovery-fixture"
 printf 'reattached encrypted data\n' > "$root/var/lib/multi-backup/recovery-fixture/proof"
 printf '[{"namespace":"fixture","directory":"/var/lib/multi-backup/recovery-fixture"}]\n' > "$root/var/lib/multi-backup/recovery-source.json"

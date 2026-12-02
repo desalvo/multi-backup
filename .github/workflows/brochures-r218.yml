@@ -148,11 +148,38 @@ jobs:
                   if manual:
                       assert len(doc.get_toc())>=25, (p,"missing outline")
                       assert len(doc[1].get_links())>=24, (p,"missing index links")
-                      manual_text=" ".join(page.get_text() for page in list(doc)[1:])
+                      manual_text=" ".join(page.get_text() for page in doc)
                       import re
                       assert not re.search(r"\br\d{3}\b|\bRC0\b|\bCI gate\b|current Rust",manual_text,re.I),(p,"development metadata in handbook")
                   for page in doc:
                       assert 590 <= page.rect.width <= 600 and 835 <= page.rect.height <= 850,(p,page.rect)
+          PY
+      - name: Render handbook page thumbnails for visual review
+        run: |
+          set -euo pipefail
+          mkdir -p generated-review
+          python3 - <<'PY'
+          from pathlib import Path
+          import fitz
+          from PIL import Image,ImageDraw
+          for p in Path("generated-photographic").glob("*Manual*.pdf"):
+              with fitz.open(p) as doc:
+                  thumbs=[]
+                  for i,page in enumerate(doc):
+                      pix=page.get_pixmap(matrix=fitz.Matrix(.48,.48),alpha=False)
+                      im=Image.frombytes("RGB",(pix.width,pix.height),pix.samples)
+                      thumbs.append(im)
+                  cols=4
+                  for start in range(0,len(thumbs),12):
+                      part=thumbs[start:start+12]
+                      w,h=part[0].size
+                      sheet=Image.new("RGB",(cols*(w+16),((len(part)+cols-1)//cols)*(h+28)),"#e7edf3")
+                      draw=ImageDraw.Draw(sheet)
+                      for j,im in enumerate(part):
+                          x=(j%cols)*(w+16)+8;y=(j//cols)*(h+28)+8
+                          sheet.paste(im,(x,y))
+                          draw.text((x,y+h+3),str(start+j+1),fill="#14274b")
+                      sheet.save(Path("generated-review")/f"{p.stem}-{start+1:02d}.png")
           PY
       - name: Upload reproducible UI captures and rendered PDFs
         uses: actions/upload-artifact@v4
@@ -162,6 +189,7 @@ jobs:
             generated-publications/
             generated-photographic/
             generated-screenshots/
+            generated-review/
           retention-days: 30
           if-no-files-found: error
       - name: Publish default photographic documents only after all checks pass

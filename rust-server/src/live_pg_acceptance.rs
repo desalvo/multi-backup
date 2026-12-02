@@ -565,7 +565,7 @@ fn real_pg_relocated_filesystem_job_and_encrypted_restore(){
         visibility:StorageVisibility::NodeLocal,owner_replica:Some(old.clone())}).unwrap();
     db.heartbeat_replica(&old,1,&[id.clone()]).unwrap();
     db.enqueue(&job,"posix",&id,SourceTransport::ServerLocal,&ExecutionLimits::default(),
-        &json!({"source":old_source,"store":old_store,"identity":"/old-guest/key","label":"relocated","namespace":"fixture","snapshot_attested":true}),0).unwrap();
+        &json!({"source":old_source,"store":old_store,"identity":"/old-guest/key","label":"relocated","namespace":"fixture","snapshot_attested":false}),0).unwrap();
     fs::rename(&old_store,&new_store).unwrap();fs::rename(&old_source,&new_source).unwrap();
     // Wrong or replacement data at historical paths must never be selected.
     fs::create_dir(&old_source).unwrap();fs::write(old_source.join("proof.txt"),b"wrong source").unwrap();
