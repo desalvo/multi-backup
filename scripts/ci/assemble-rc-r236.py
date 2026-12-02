@@ -21,6 +21,7 @@ REQUIRED_FAMILIES = {
     "lxc_templates",
     "release_security",
     "mandatory_exact_source_security_scan",
+    "nvme_tcp_readonly_offline_recovery",
     "real_database",
     "mysql84",
     "ceph_rbd_cephfs",
