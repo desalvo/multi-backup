@@ -23,6 +23,7 @@ REQUIRED_FAMILIES = {
     "mandatory_exact_source_security_scan",
     "nvme_tcp_readonly_offline_recovery",
     "real_database",
+    "galera_quorum_encrypted_pitr",
     "mysql84",
     "ceph_rbd_cephfs",
     "iscsi_tgt",
