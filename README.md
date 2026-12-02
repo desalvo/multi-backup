@@ -359,3 +359,6 @@ obsolete member chunks are temporarily retained. Native scheduler
 chain verification, defaulting to complete-chain checks; production
 deployment and UI-based schedule persistence still require acceptance.
 These r038 features are development previews, not a published stable RC.
+### Proxmox LXC server appliances (preview)
+
+[Debian 12/13 amd64 template build, Create CT and secure first-run guide](docs/LXC_TEMPLATES_R221.md). CI generates exact-source `.tar.zst` templates; actual PVE boot is pending field qualification.

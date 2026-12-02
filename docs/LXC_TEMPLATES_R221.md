@@ -1,0 +1,36 @@
+# Multi Backup r221 — Proxmox LXC appliance / appliance LXC
+
+## Download and creation / Download e creazione
+
+The exact-source integrated RC workflow and the manually dispatchable `lxc-templates-r221.yml` workflow build two amd64 system-container rootfs archives (not OCI images or vzdump backups):
+
+- `multi-backup-server_0.1.0-r221-debian12_amd64.tar.zst`
+- `multi-backup-server_0.1.0-r221-debian13_amd64.tar.zst`
+
+Download the artifact `multi-backup-lxc-templates-r221` from a successful Actions run, extract the outer artifact ZIP, check `SOURCE_SHA` against the requested commit and `sha256sum -c SHA256SUMS`. These are unsigned development artifacts, not a stable release. Do not rely on checksums obtained from an untrusted third party.
+
+In Proxmox VE choose a storage supporting Container template (vztmpl), upload the selected .tar.zst via the UI or copy it to the template cache (default directory storage local: /var/lib/vz/template/cache). Create CT, set hostname and a unique root password or authorized SSH key, select the uploaded template, choose unprivileged, 2 cores, 2048–4096 MiB RAM, 16 GiB root disk as an initial estimate; add dedicated persistent data storage according to the backup workload. No privileged mode, nesting or device passthrough required. Set network/VLAN, DNS and firewall according to your site.
+
+Example on the Proxmox host (choose an UNUSED CT ID and your own storage and bridge):
+
+```bash
+pct create 220 local:vztmpl/multi-backup-server_0.1.0-r221-debian13_amd64.tar.zst \
+  --hostname multi-backup --ostype debian --unprivileged 1 \
+  --cores 2 --memory 4096 --swap 512 --rootfs local-lvm:16 \
+  --net0 name=eth0,bridge=vmbr0,ip=dhcp --onboot 1
+pct start 220
+pct enter 220
+multi-backup-setup
+```
+
+Set a root password or SSH key using Proxmox's normal creation mechanism if remote administration is required. The template does not ship a default root/admin password, SSH server or pre-generated keys. The native server and native CLI, age, systemd service and first-run wizard are included. No Python or Docker runtime.
+
+## First-run / Configurazione iniziale
+
+Inside the new guest as root run `multi-backup-setup`. Choose local loopback-only mode or hardened HTTPS/mTLS mode, set the admin password through the native secure prompt, confirm INITIALIZE. The wizard generates a unique age key and initializes a NEW encrypted store. In hardened mode it creates separate 64-hex gate and recovery credentials. It refuses to overwrite an existing store/configuration; partial failure preserves any created keys. Never retry by deleting keys. The wizard enables the service only after configuration. The backend remains loopback-only. For local mode use an authenticated SSH tunnel after installing and configuring SSH yourself; do not publish the backend. Hardened mode requires an independently configured trusted HTTPS/mTLS gateway within the guest, removing client-supplied gate headers before injecting its own. No auto-public Route, certificate or gateway is installed.
+
+Store data under /var/lib/multi-backup/data, exports under /var/lib/multi-backup/exports, audit under /var/log/multi-backup. To mount additional PVE-managed storage, arrange ownership in the guest and persistent mount before setup. Back up /etc/multi-backup/secrets/age-identity separately and securely; never clone an initialized CT as a new independent appliance. Keep recovery authorization separately protected. A CT backup is not itself an independent anti-ransomware vault. For existing age stores use manual import/configuration (do not generate a replacement identity). PostgreSQL cluster deployment and gateway configuration remain separate.
+
+## Acceptance / Collaudo
+
+CI builds both complete Debian rootfs archives using the signed Debian repositories, compiles Rust binaries on Debian 12 for glibc compatibility, validates the extracted files, verifies absence of cloned credentials/identity and runs the actual server as a non-root account in a chroot with isolated test data. CI artifacts contain SOURCE_SHA and SHA256SUMS. This does not prove a real PVE unprivileged boot or systemd sandbox behavior; verify on PVE 8/9 before production. Run `pct exec 220 -- systemctl status multi-backup-server` and `pct exec 220 -- curl -fsS http://127.0.0.1:8080/healthz` after setup, then restart CT and verify persistence, actual authenticated backup/restore and gateway isolation. No signing or automatic stable publication yet.

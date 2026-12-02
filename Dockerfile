@@ -5,6 +5,10 @@ COPY rust/ rust/
 COPY rust-server/ rust-server/
 RUN cargo build --manifest-path rust-server/Cargo.toml --release
 
+# Optional LXC appliance build; not part of the OCI runtime image.
+FROM builder AS lxc-builder
+RUN cargo build --manifest-path rust/Cargo.toml --release --bin multi-backup-native --target-dir /build/rust-server/target
+
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends age ca-certificates tini \
     && rm -rf /var/lib/apt/lists/* \

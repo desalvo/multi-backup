@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Archive extraction and genuine server/CLI chroot smoke; NOT a real LXC boot.
+set -euo pipefail
+[[ "$(id -u)" == 0 && $# == 3 ]] || exit 1
+archive="$(realpath "$1")"; version="$2"; sha="$3"
+tmp="$(mktemp -d)"
+pid=""
+cleanup() {
+  if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null || :; wait "$pid" 2>/dev/null || :; fi
+  rm -rf -- "$tmp"
+}
+trap cleanup EXIT
+root="$tmp/root"
+mkdir "$root"
+zstd -tq "$archive"
+zstd -dc "$archive" | tar --numeric-owner --xattrs --acls -xf - -C "$root"
+grep -qx "VERSION_ID=\"$version\"" "$root/etc/os-release"
+test "$(cat "$root/usr/share/doc/multi-backup/SOURCE_SHA")" = "$sha"
+test -x "$root/usr/sbin/multi-backup-setup"
+test ! -s "$root/etc/machine-id"
+test -z "$(ls -A "$root/etc/multi-backup/secrets")"
+test ! -e "$root/etc/multi-backup/server.env"
+test ! -e "$root/var/lib/multi-backup/data"
+test ! -e "$root/etc/systemd/system/multi-user.target.wants/multi-backup-server.service"
+grep -Eq '^root:[!*]' "$root/etc/shadow"
+uid="$(chroot "$root" id -u multi-backup)"; gid="$(chroot "$root" id -g multi-backup)"
+[[ "$uid" != 0 && "$gid" != 0 ]]
+chroot "$root" /usr/bin/multi-backup-server --version
+chroot "$root" /usr/bin/multi-backup-native --version
+# Chroot has no runtime-created device nodes; temporarily provide only the
+# devices required by the fixture, after validating the shipped archive.
+mknod -m 0666 "$root/dev/null" c 1 3
+mknod -m 0666 "$root/dev/urandom" c 1 9
+mknod -m 0666 "$root/dev/random" c 1 8
+printf '%s\n' '$argon2id$v=19$m=65536,t=3,p=4$mxzRPI71Fc4HKAuFpBfrFQ$sT2wAmv5Qrsyq8bzBSgkDeGnJCUHYHE5DIhEf/0hjgA' > "$root/etc/multi-backup/secrets/admin-hash"
+chroot "$root" age-keygen -o /etc/multi-backup/secrets/age-identity >/dev/null 2>&1
+chown "$uid:$gid" "$root/etc/multi-backup/secrets/"*
+chmod 0600 "$root/etc/multi-backup/secrets/"*
+recipient="$(chroot "$root" age-keygen -y /etc/multi-backup/secrets/age-identity)"
+chroot --userspec="$uid:$gid" "$root" /usr/bin/multi-backup-native storage init --root /var/lib/multi-backup/data --recipient "$recipient"
+chroot --userspec="$uid:$gid" "$root" /usr/bin/env -i PATH=/usr/bin:/bin \
+  MULTI_BACKUP_ADMIN_USER=ciadmin MULTI_BACKUP_BIND=127.0.0.1:18921 \
+  MULTI_BACKUP_PUBLIC_ORIGIN=http://127.0.0.1:8080 MULTI_BACKUP_HARDENED_MODE=false \
+  MULTI_BACKUP_ADMIN_HASH_FILE=/etc/multi-backup/secrets/admin-hash \
+  MULTI_BACKUP_AGE_IDENTITY_FILE=/etc/multi-backup/secrets/age-identity \
+  MULTI_BACKUP_DATA_ROOT=/var/lib/multi-backup/data \
+  MULTI_BACKUP_EXPORT_ROOT=/var/lib/multi-backup/exports \
+  MULTI_BACKUP_AUDIT_LOG=/var/log/multi-backup/audit.jsonl \
+  /usr/bin/multi-backup-server > "$tmp/server.log" 2>&1 &
+pid=$!
+for _ in {1..30}; do
+  if curl -fsS --max-time 2 http://127.0.0.1:18921/healthz >/dev/null; then break; fi
+  kill -0 "$pid" || { cat "$tmp/server.log"; exit 1; }
+  sleep 1
+done
+curl -fsS http://127.0.0.1:18921/readyz
+curl -fsS http://127.0.0.1:18921/login >/dev/null
+test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18921/api/backups)" = 401
+echo "PASS Debian $version rootfs archive, native binary execution, age store init, HTTP smoke as non-root; no PVE boot claim."

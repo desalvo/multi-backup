@@ -26,6 +26,7 @@ on:
       - "docs/DOCUMENTATION_REVISION"
       - "deploy/**"
       - "Dockerfile"
+      - ".github/workflows/lxc-templates-r221.yml"
   workflow_dispatch:
 permissions:
   contents: read
@@ -54,6 +55,10 @@ jobs:
   native-installers:
     name: Actual Ubuntu, macOS Apple/Intel, Windows native install and self-test
     uses: ./.github/workflows/native-installers-r217.yml
+
+  lxc-templates:
+    name: Debian 12 and 13 Proxmox LXC appliance archives
+    uses: ./.github/workflows/lxc-templates-r221.yml
 
   real_database:
     uses: ./.github/workflows/database-live-integration.yml
@@ -128,7 +133,7 @@ jobs:
 
   exact-source-gate:
     name: Reject skipped / failed exact-SHA jobs; record candidate evidence
-    needs: [scoped-ready, software, cloud-recovery, native-installers, release-security,
+    needs: [scoped-ready, software, cloud-recovery, native-installers, release-security, lxc-templates,
             real_database, mysql84, ceph_rbd_cephfs, iscsi_tgt, oracle_free, minio_worm_iam, minio_s3_object, openssh_sshfs, webdav_https, lustre_qemu, nfs_smb_gluster]
     if: always()
     runs-on: ubuntu-24.04
@@ -141,6 +146,7 @@ jobs:
           SOFTWARE_RESULT: ${{ needs.software.result }}
           CLOUD_RESULT: ${{ needs.cloud-recovery.result }}
           INSTALL_RESULT: ${{ needs.native-installers.result }}
+          LXC_RESULT: ${{ needs.lxc-templates.result }}
           SECURITY_RESULT: ${{ needs.release-security.result }}
           LAB_REAL_DATABASE: ${{ needs.real_database.result }}
           LAB_MYSQL84: ${{ needs.mysql84.result }}
@@ -163,6 +169,7 @@ jobs:
               'software_pg_agent_gui_k8s':os.environ['SOFTWARE_RESULT'],
               'cloud_age_xz_zip64':os.environ['CLOUD_RESULT'],
               'four_native_installers':os.environ['INSTALL_RESULT'],
+              'lxc_templates':os.environ['LXC_RESULT'],
               'release_security':os.environ['SECURITY_RESULT'],
               'real_database':os.environ['LAB_REAL_DATABASE'],
               'mysql84':os.environ['LAB_MYSQL84'],
@@ -187,7 +194,8 @@ jobs:
               'live_cloud_provider_accounts_verified':False,
               'provider_atomic_version_fencing_verified':False,
               'apple_notarization_or_authenticode_verified':False,
-              'physical_mobile_device_verified':False
+              'physical_mobile_device_verified':False,
+              'actual_proxmox_lxc_boot_verified':False
           }
           pathlib.Path('evidence/r218-exact-source-gate.json').write_text(
               json.dumps(report,indent=2,sort_keys=True)+'\n',encoding='utf-8')
@@ -214,6 +222,17 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           python3 scripts/ci/verify-platform-artifacts-r217.py --root platform-assets --source-sha "$GITHUB_SHA" --output evidence/platform-assets-manifest.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: multi-backup-lxc-templates-r221
+          path: lxc-assets
+      - name: Independently verify LXC archive digests and exact source
+        run: |
+          set -euo pipefail
+          test "$(cat lxc-assets/SOURCE_SHA)" = "$GITHUB_SHA"
+          test "$(find lxc-assets -maxdepth 1 -name '*.tar.zst' | wc -l)" -eq 2
+          (cd lxc-assets && sha256sum --strict -c SHA256SUMS)
+          cp lxc-assets/SHA256SUMS evidence/lxc-SHA256SUMS
       - name: Attach machine-readable evidence only if every job actually passed
         uses: actions/upload-artifact@v4
         with:

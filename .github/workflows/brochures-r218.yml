@@ -12,6 +12,7 @@ on:
       - "docs/MEDIA_PLUGINS_R219.md"
       - "docs/DOCUMENTATION_REVISION"
       - "docs/PLATFORMS_R220.md"
+      - "docs/LXC_TEMPLATES_R221.md"
       - "deploy/**"
       - "Dockerfile"
       - "scripts/ci/capture-rust-desktop-r218.py"

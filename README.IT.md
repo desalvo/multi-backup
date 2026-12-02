@@ -133,3 +133,7 @@ dall'operatore; GitHub conserva al massimo il PDF cifrato, dopo un controllo
 di crittografia. L'originale e il generatore privato restano offline.
 
 **AFS SSH agentless restore (anteprima):** la destinazione AFS può essere un host SSH remoto autenticato con chiave pinned e token AFS già autorizzato, mantenendo il controllo del nuovo volume e -overwrite abort. Vedi [manuale plugin](docs/PLUGIN_EXECUTORS_R039_IT.md). Richiesti test reali prima della RC.
+
+### Appliance server Proxmox LXC (anteprima)
+
+[Template Debian 12/13 amd64, Create CT e configurazione iniziale sicura](docs/LXC_TEMPLATES_R221.md). Gli archivi `.tar.zst` sono generati dalla CI; il boot reale su PVE resta da collaudare.
