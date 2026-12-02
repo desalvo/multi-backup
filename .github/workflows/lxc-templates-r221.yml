@@ -2,6 +2,9 @@ name: Multi Backup - Debian 12 and 13 native LXC appliances
 on:
   workflow_call:
   workflow_dispatch:
+  push:
+    branches: ["feature/r218-mobile-clients"]
+    paths: [".github/workflows/lxc-templates-r221.yml"]
 permissions:
   contents: read
 jobs:
@@ -29,7 +32,7 @@ jobs:
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends debootstrap zstd
-          for script in setup-server build-template test-template; do bash -n "deploy/lxc/$script.sh"; done
+          for script in setup-server build-template test-template enable-ssh; do bash -n "deploy/lxc/$script.sh"; done
           for suite in bookworm trixie; do
             sudo unshare --mount --propagation private bash deploy/lxc/build-template.sh "$suite" "$RUNNER_TEMP/mb-lxc-bins" "$PWD/lxc-assets" "$GITHUB_SHA"
           done
@@ -48,3 +51,4 @@ jobs:
           path: lxc-assets/
           if-no-files-found: error
           retention-days: 30
+          compression-level: 0

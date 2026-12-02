@@ -1347,3 +1347,8 @@ One-line English commit summary: Normalize Ubuntu SHA checksum path and version 
 See [LXC templates and first-run guide](LXC_TEMPLATES_R221.md).
 
 - LXC rootfs build explicitly checks Debian Release signatures using the updated archive keyring obtained from signed Bookworm packages, applies signed security updates, records installed Debian package versions and uses a private mount namespace. Extraction smoke also tests authenticated login and backup list; actual PVE boot and interactive first-run remain pending.
+
+## r221 — focused appliance preview delivery
+- r220 exact-source integrated gate 46882249847 PASS at 04096cd0; r221 documentation run 46884156545 PASS and published. r221 integrated gate 46884156635 queued, no LXC artifact at time of verification.
+- Allow focused LXC workflow to run independently when its own workflow file changes (or manual dispatch), so users need not wait for all unrelated provider labs before testing an unsigned isolated CT. Only successful archive tests upload the artifact. Integrated RC still requires same-source LXC acceptance.
+- Bundle OpenSSH disabled, with key-only access opt-in via multi-backup-enable-ssh; fresh host keys generated inside guest only. Local HTTP remains bound to loopback; tunnel forwarding limited to 127.0.0.1:8080. Static/effective sshd tests and credential absence checks added. Serialize first-run with flock. Actual PVE boot and interactive first-run are not yet certified.

@@ -2,7 +2,7 @@
 
 ## Download and creation / Download e creazione
 
-The exact-source integrated RC workflow and the manually dispatchable `lxc-templates-r221.yml` workflow build two amd64 system-container rootfs archives (not OCI images or vzdump backups):
+The exact-source integrated RC workflow and the independently dispatchable `lxc-templates-r221.yml` workflow build two amd64 system-container rootfs archives (not OCI images or vzdump backups):
 
 - `multi-backup-server_0.1.0-r221-debian12_amd64.tar.zst`
 - `multi-backup-server_0.1.0-r221-debian13_amd64.tar.zst`
@@ -23,11 +23,11 @@ pct enter 220
 multi-backup-setup
 ```
 
-Set a root password or SSH key using Proxmox's normal creation mechanism if remote administration is required. The template does not ship a default root/admin password, SSH server or pre-generated keys. The native server and native CLI, age, systemd service and first-run wizard are included. No Python or Docker runtime.
+Set a root password or SSH key using Proxmox's normal creation mechanism if remote administration is required. The template ships OpenSSH disabled and no default root/admin password, authorized key or pre-generated host keys. The native server and native CLI, age, systemd service and first-run wizard are included. No Python or Docker runtime.
 
 ## First-run / Configurazione iniziale
 
-Inside the new guest as root run `multi-backup-setup`. Choose local loopback-only mode or hardened HTTPS/mTLS mode, set the admin password through the native secure prompt, confirm INITIALIZE. The wizard generates a unique age key and initializes a NEW encrypted store. In hardened mode it creates separate 64-hex gate and recovery credentials. It refuses to overwrite an existing store/configuration; partial failure preserves any created keys. Never retry by deleting keys. The wizard enables the service only after configuration. The backend remains loopback-only. For local mode use an authenticated SSH tunnel after installing and configuring SSH yourself; do not publish the backend. Hardened mode requires an independently configured trusted HTTPS/mTLS gateway within the guest, removing client-supplied gate headers before injecting its own. No auto-public Route, certificate or gateway is installed.
+Inside the new guest as root run `multi-backup-setup`. Choose local loopback-only mode or hardened HTTPS/mTLS mode, set the admin password through the native secure prompt, confirm INITIALIZE. The wizard generates a unique age key and initializes a NEW encrypted store. In hardened mode it creates separate 64-hex gate and recovery credentials. It refuses to overwrite an existing store/configuration; partial failure preserves any created keys. Never retry by deleting keys. The wizard enables the service only after configuration. The backend remains loopback-only. For local mode, add your own root public key through Create CT (SSH public key), or use `pct push` to install your own public key in /root/.ssh/authorized_keys inside the guest, owner root mode 0600. Then run `multi-backup-enable-ssh` inside the CT. It checks the authorized key file, generates unique host keys, validates the configuration, and explicitly enables key-only SSH. It disallows password and keyboard-interactive login, limits TCP forwarding to local 127.0.0.1:8080, and disallows agent/X11/tunnel forwarding. Restrict SSH with the PVE firewall to your administration network. On your workstation, ensure port 8080 is free and run `ssh -N -L 127.0.0.1:8080:127.0.0.1:8080 root@CT_IP`, then open http://127.0.0.1:8080. Verify the fresh SSH host key through the PVE console before trusting it. Never publish the HTTP backend. Hardened mode requires an independently configured trusted HTTPS/mTLS gateway within the guest, removing client-supplied gate headers before injecting its own. No auto-public Route, certificate or gateway is installed.
 
 Store data under /var/lib/multi-backup/data, exports under /var/lib/multi-backup/exports, audit under /var/log/multi-backup. To mount additional PVE-managed storage, arrange ownership in the guest and persistent mount before setup. Back up /etc/multi-backup/secrets/age-identity separately and securely; never clone an initialized CT as a new independent appliance. Keep recovery authorization separately protected. A CT backup is not itself an independent anti-ransomware vault. For existing age stores use manual import/configuration (do not generate a replacement identity). PostgreSQL cluster deployment and gateway configuration remain separate.
 

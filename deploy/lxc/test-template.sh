@@ -22,6 +22,12 @@ test -z "$(ls -A "$root/etc/multi-backup/secrets")"
 test ! -e "$root/etc/multi-backup/server.env"
 test ! -e "$root/var/lib/multi-backup/data"
 test ! -e "$root/etc/systemd/system/multi-user.target.wants/multi-backup-server.service"
+test ! -e "$root/etc/systemd/system/multi-user.target.wants/ssh.service"
+test ! -e "$root/etc/systemd/system/sockets.target.wants/ssh.socket"
+test -z "$(find "$root/etc/ssh" -maxdepth 1 -name 'ssh_host_*' -print)"
+test ! -e "$root/root/.ssh/authorized_keys"
+test -x "$root/usr/sbin/multi-backup-enable-ssh"
+grep -qx 'PasswordAuthentication no' "$root/etc/ssh/sshd_config.d/00-multi-backup-appliance.conf"
 grep -Eq '^root:[!*]' "$root/etc/shadow"
 uid="$(chroot "$root" id -u multi-backup)"; gid="$(chroot "$root" id -g multi-backup)"
 [[ "$uid" != 0 && "$gid" != 0 ]]
@@ -32,6 +38,16 @@ chroot "$root" /usr/bin/multi-backup-native --version
 mknod -m 0666 "$root/dev/null" c 1 3
 mknod -m 0666 "$root/dev/urandom" c 1 9
 mknod -m 0666 "$root/dev/random" c 1 8
+# Validate installed OpenSSH configuration with fresh throwaway host keys;
+# no SSH daemon is started by the chroot test.
+mkdir -p "$root/run/sshd"
+chroot "$root" ssh-keygen -A
+chroot "$root" /usr/sbin/sshd -t
+sshd_effective="$(chroot "$root" /usr/sbin/sshd -T)"
+grep -qx 'passwordauthentication no' <<< "$sshd_effective"
+grep -qx 'kbdinteractiveauthentication no' <<< "$sshd_effective"
+grep -qx 'allowtcpforwarding local' <<< "$sshd_effective"
+grep -qx 'permitopen 127.0.0.1:8080' <<< "$sshd_effective"
 printf '%s\n' '$argon2id$v=19$m=65536,t=3,p=4$T3BlbkFJLU1CLUNJLXIwNDA$l6bp51sbsLonNBWiZD8ckafdxSbf/+nP19GSR0Tmzgc' > "$root/etc/multi-backup/secrets/admin-hash"
 chroot "$root" age-keygen -o /etc/multi-backup/secrets/age-identity >/dev/null 2>&1
 chown "$uid:$gid" "$root/etc/multi-backup/secrets/"*

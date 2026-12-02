@@ -5,6 +5,9 @@ umask 077
 [[ "$(id -u)" == 0 && "$(systemd-detect-virt --container)" == lxc ]] || { echo "Run as root inside a new LXC guest." >&2; exit 1; }
 conf=/etc/multi-backup
 data=/var/lib/multi-backup/data
+# Serialize first-run setup to prevent concurrent credential publication.
+exec 9>/run/lock/multi-backup-setup.lock
+flock -n 9 || { echo "Another first-run setup is active." >&2; exit 1; }
 [[ ! -e "$conf/server.env" && ! -L "$conf/server.env" ]] || { echo "Already configured; refusing to overwrite." >&2; exit 1; }
 [[ -d "$conf/secrets" && ! -L "$conf/secrets" && -z "$(ls -A "$conf/secrets")" ]] || { echo "Existing credentials; refusing to overwrite." >&2; exit 1; }
 [[ ! -e "$data" && ! -L "$data" ]] || { echo "Existing storage; use manual recovery/configuration." >&2; exit 1; }
@@ -70,7 +73,8 @@ for _ in {1..20}; do
     if [[ "$hardened" == true ]]; then
       echo "Configure a trusted HTTPS/mTLS gateway inside the guest and keep the recovery credential offline."
     else
-      echo "Local mode only. Access via a separately configured authenticated SSH tunnel; do not expose this port."
+      echo "Local mode only. Optional key-only SSH: install root authorized_keys, then multi-backup-enable-ssh."
+      echo "Use an authenticated SSH tunnel to port 8080; do not expose the HTTP backend."
     fi
     exit 0
   fi

@@ -38,6 +38,12 @@ printf '#!/bin/sh\nexit 101\n' > "$root/usr/sbin/policy-rc.d"
 chmod 0755 "$root/usr/sbin/policy-rc.d"
 chroot "$root" apt-get update -qq
 chroot "$root" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends upgrade
+# Optional administration tunnel: install but do not enable SSH.
+chroot "$root" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install openssh-server
+systemctl --root="$root" disable ssh.service
+if [[ -f "$root/lib/systemd/system/ssh.socket" || -f "$root/usr/lib/systemd/system/ssh.socket" ]]; then
+  systemctl --root="$root" disable ssh.socket
+fi
 rm -f "$root/usr/sbin/policy-rc.d"
 chroot "$root" groupadd --system multi-backup
 chroot "$root" useradd --system --gid multi-backup --home-dir /var/lib/multi-backup --shell /usr/sbin/nologin multi-backup
@@ -49,6 +55,10 @@ install -d -m0750 -o 0 -g "$gid" "$root/etc/multi-backup" "$root/etc/multi-backu
 install -m0755 "$bins/multi-backup-server" "$root/usr/bin/multi-backup-server"
 install -m0755 "$bins/multi-backup-native" "$root/usr/bin/multi-backup-native"
 install -m0755 "$repo/deploy/lxc/setup-server.sh" "$root/usr/sbin/multi-backup-setup"
+install -m0755 "$repo/deploy/lxc/enable-ssh.sh" "$root/usr/sbin/multi-backup-enable-ssh"
+install -d -m0700 "$root/root/.ssh"
+install -d -m0755 "$root/etc/ssh/sshd_config.d"
+install -m0644 "$repo/deploy/lxc/sshd-appliance.conf" "$root/etc/ssh/sshd_config.d/00-multi-backup-appliance.conf"
 install -m0644 "$repo/packaging/linux/multi-backup-server.service" "$root/etc/systemd/system/multi-backup-server.service"
 install -m0600 "$repo/deploy/lxc/server.env.example" "$root/etc/multi-backup/server.env.example"
 install -d "$root/usr/share/doc/multi-backup"
@@ -64,6 +74,7 @@ ln -s /etc/machine-id "$root/var/lib/dbus/machine-id"
 rm -f "$root/etc/resolv.conf"
 : > "$root/etc/resolv.conf"
 rm -f "$root"/etc/ssh/ssh_host_* "$root"/var/cache/apt/archives/*.deb
+rm -f "$root/root/.ssh/authorized_keys"
 rm -rf "$root/var/lib/apt/lists/"* "$root/tmp/"* "$root/var/tmp/"*
 # Debootstrap must leave no host mounts. Refuse before touching /dev.
 if findmnt -rn -o TARGET | grep -F "$root/" >/dev/null; then echo "Unexpected mount beneath rootfs" >&2; exit 1; fi
