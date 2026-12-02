@@ -297,10 +297,21 @@
       "restore_output": "unsupported"
     }
   ],
-  "exact_source_gate": "pending",
+  "exact_source_gate": "pass",
   "previous_evidence": {
     "r238": 46948715572,
     "r239": 46950876140
   },
-  "scope": "Catalog declarations; exact source CI required; no physical hardware gate"
+  "scope": "Catalog declarations; exact source CI required; no physical hardware gate",
+  "qualified_source_sha": "8d3f26b0b78a44603b2e709f7765aceaa3804c49",
+  "qualified_run_id": 46957987679,
+  "qualified_rc_artifact_id": 15649557453,
+  "qualified_matrix_artifact_id": 15648276914,
+  "qualified_rc_artifact_sha256": "c91cc1120a3594b0333c6b8fc34fd94a1a9ba68e697ff471eab3d9be3c46130b",
+  "next_gate": {
+    "source_sha": "756539e80386ab33cca29bf79d5b030f0fa093bb",
+    "state": "pending",
+    "change": "Mandatory real HDFS Kerberos privacy acceptance in integrated scoped provider gate",
+    "readiness_declarations_changed": false
+  }
 }
