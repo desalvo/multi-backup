@@ -65,6 +65,19 @@ class CandidateBundle(unittest.TestCase):
             self.build()
         self.assertFalse(self.out.exists())
 
+    def test_security_scan_mandatory_even_if_software_passes(self):
+        for result in ("failure", "skipped", "cancelled"):
+            with self.subTest(result=result):
+                self.report["jobs"]["mandatory_exact_source_security_scan"] = result
+                self.save()
+                with self.assertRaises(ValueError):
+                    self.build()
+                self.assertFalse(self.out.exists())
+        self.report["jobs"].pop("mandatory_exact_source_security_scan")
+        self.save()
+        with self.assertRaises(ValueError):
+            self.build()
+
     def test_missing_family_blocks(self):
         self.report["jobs"].pop("bounded_ready")
         self.save()
