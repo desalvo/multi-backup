@@ -117,6 +117,195 @@ const SAN_LVM_MODES: &[LvmMode] = &[
     LvmMode::Local, LvmMode::ClusterLocal, LvmMode::SharedExclusive,
     LvmMode::HaExclusive, LvmMode::ClusterShared,
 ];
+/// Default provisioning classification, independent of technical readiness.
+/// Delegated use is possible even for an administrative provider. This field
+/// is informational; it is never sufficient authorization to execute a job.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AccessScope { Personal, Hybrid, Administrative }
+
+const fn default_access_scope(id: &str) -> AccessScope {
+    match id.as_bytes() {
+        b"github" | b"dropbox" | b"icloud" | b"google-drive" | b"onedrive" |
+        b"s3" | b"webdav" | b"alfresco" | b"owncloud" | b"nextcloud" =>
+            AccessScope::Personal,
+        b"rbd" | b"iscsi" | b"fc" | b"nvmeof" | b"proxmox" | b"pbs" |
+        b"vmware" | b"ovirt" | b"tape-library" | b"anti-ransomware-vault" =>
+            AccessScope::Administrative,
+        _ => AccessScope::Hybrid,
+    }
+}
+
+/// The context is chosen explicitly; an administrator also has a personal
+/// context, and does not inherit ownership of somebody else's credentials.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ResourceContext { Personal, Delegated, Administrative }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ResourceRole { BackupInput, BackupOutput, RestoreInput, RestoreOutput }
+
+impl ResourceRole {
+    pub fn stage(self, plugin: &PluginDescriptor) -> Stage {
+        match self {
+            Self::BackupInput => plugin.backup_input,
+            Self::BackupOutput => plugin.backup_output,
+            Self::RestoreInput => plugin.restore_input,
+            Self::RestoreOutput => plugin.restore_output,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ResourceAction { Use(ResourceRole), Manage, Delegate }
+
+/// All inputs to this policy must be resolved from authenticated server state,
+/// NOT request-supplied owner IDs, roles, administrator flags or grants.
+/// The resource identifier must identify the exact immutable profile version.
+/// Authorization here does not replace provider ACL, credential ownership,
+/// runtime isolation, technical execution admission or write confirmation.
+#[derive(Clone, Copy, Debug)]
+pub struct ResourceActor<'a> {
+    pub principal: &'a str,
+    pub administrator: bool,
+}
+#[derive(Clone, Copy, Debug)]
+pub enum ResourceOwnership<'a> { Personal(&'a str), Shared }
+
+#[derive(Clone, Copy, Debug)]
+pub struct ResourceBinding<'a> {
+    pub id: &'a str,
+    pub plugin: &'a str,
+    pub ownership: ResourceOwnership<'a>,
+    pub allowed_roles: &'a [ResourceRole],
+}
+#[derive(Clone, Copy, Debug)]
+pub struct ResourceGrant<'a> {
+    pub principal: &'a str,
+    pub resource_id: &'a str,
+    pub plugin: &'a str,
+    pub roles: &'a [ResourceRole],
+}
+
+fn valid_policy_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 512 && id.trim() == id &&
+        !id.chars().any(char::is_control)
+}
+
+/// Pure, deny-by-default authorization foundation. Does not read credentials
+/// or execute jobs. A caller must separately enforce stage/runtime readiness.
+pub fn authorize_resource(actor: ResourceActor<'_>, context: ResourceContext,
+    resource: ResourceBinding<'_>, action: ResourceAction,
+    grants: &[ResourceGrant<'_>]) -> bool {
+    let Some(plugin) = find(resource.plugin) else { return false; };
+    if !valid_policy_id(actor.principal) || !valid_policy_id(resource.id) {
+        return false;
+    }
+    if let ResourceAction::Use(role) = action {
+        if !role.stage(plugin).listed() || !resource.allowed_roles.contains(&role) {
+            return false;
+        }
+    }
+    match (resource.ownership, context, action) {
+        (ResourceOwnership::Personal(owner), ResourceContext::Personal,
+            ResourceAction::Use(_) | ResourceAction::Manage) =>
+            valid_policy_id(owner) && owner == actor.principal &&
+                plugin.access_scope != AccessScope::Administrative,
+        (ResourceOwnership::Shared, ResourceContext::Administrative, _) =>
+            actor.administrator,
+        (ResourceOwnership::Shared, ResourceContext::Delegated, ResourceAction::Use(role)) =>
+            grants.iter().any(|grant| grant.principal == actor.principal &&
+                grant.resource_id == resource.id && grant.plugin == resource.plugin &&
+                grant.roles.contains(&role)),
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod resource_access_tests {
+    use super::*;
+    use ResourceAction::*;
+    use ResourceContext::*;
+    use ResourceRole::*;
+    const ALL: &[ResourceRole] = &[BackupInput, BackupOutput, RestoreInput, RestoreOutput];
+    const ALICE: ResourceActor<'static> = ResourceActor { principal: "oidc:alice", administrator: false };
+    const ADMIN: ResourceActor<'static> = ResourceActor { principal: "local:admin", administrator: true };
+    const BOB: ResourceActor<'static> = ResourceActor { principal: "oidc:bob", administrator: false };
+
+    #[test]
+    fn catalog_has_exact_default_access_classes() {
+        let count = |scope| CATALOG.iter().filter(|p| p.access_scope == scope).count();
+        assert_eq!((count(AccessScope::Personal), count(AccessScope::Hybrid),
+                    count(AccessScope::Administrative)), (10, 16, 10));
+        for id in ["github", "dropbox", "icloud", "google-drive", "onedrive",
+                   "owncloud", "nextcloud", "webdav", "alfresco", "s3"] {
+            assert_eq!(find(id).unwrap().access_scope, AccessScope::Personal);
+        }
+    }
+    #[test]
+    fn personal_backup_and_restore_are_symmetric_and_admin_is_not_owner() {
+        for actor in [ALICE, ADMIN] {
+            let resource = ResourceBinding { id: "profile:1:v1", plugin: "posix",
+                ownership: ResourceOwnership::Personal(actor.principal), allowed_roles: ALL };
+            for role in ALL {
+                assert!(authorize_resource(actor, Personal, resource, Use(*role), &[]));
+                assert!(!authorize_resource(BOB, Personal, resource, Use(*role), &[]));
+                assert!(!authorize_resource(actor, Administrative, resource, Use(*role), &[]));
+                assert!(!authorize_resource(actor, Delegated, resource, Use(*role), &[]));
+            }
+            assert!(authorize_resource(actor, Personal, resource, Manage, &[]));
+            assert!(!authorize_resource(actor, Personal, resource, Delegate, &[]));
+        }
+        let private = ResourceBinding { id: "alice:s3:v1", plugin: "s3",
+            ownership: ResourceOwnership::Personal(ALICE.principal), allowed_roles: ALL };
+        for context in [Personal, Delegated, Administrative] {
+            assert!(!authorize_resource(ADMIN, context, private, Use(BackupInput), &[]));
+            assert!(!authorize_resource(ADMIN, context, private, Manage, &[]));
+        }
+    }
+    #[test]
+    fn delegated_tape_and_vault_usage_never_grants_administration() {
+        for plugin in ["tape-library", "anti-ransomware-vault"] {
+            let resource = ResourceBinding { id: "shared:v1", plugin,
+                ownership: ResourceOwnership::Shared, allowed_roles: &[BackupOutput, RestoreInput] };
+            let grant = ResourceGrant { principal: ALICE.principal, resource_id: resource.id,
+                plugin, roles: &[BackupOutput, RestoreInput] };
+            for role in [BackupOutput, RestoreInput] {
+                assert!(authorize_resource(ALICE, Delegated, resource, Use(role), &[grant]));
+                assert!(!authorize_resource(BOB, Delegated, resource, Use(role), &[grant]));
+                assert!(!authorize_resource(ALICE, Personal, resource, Use(role), &[grant]));
+                assert!(!authorize_resource(ALICE, Administrative, resource, Use(role), &[grant]));
+                assert!(authorize_resource(ADMIN, Administrative, resource, Use(role), &[]));
+            }
+            for action in [Manage, Delegate] {
+                assert!(!authorize_resource(ALICE, Delegated, resource, action, &[grant]));
+                assert!(authorize_resource(ADMIN, Administrative, resource, action, &[]));
+            }
+            assert!(!authorize_resource(ADMIN, Administrative, resource, Use(RestoreOutput), &[]));
+            let stale = ResourceBinding { id: "shared:v2", ..resource };
+            assert!(!authorize_resource(ALICE, Delegated, stale, Use(RestoreInput), &[grant]));
+        }
+    }
+    #[test]
+    fn role_resource_and_provider_grants_do_not_cross_boundaries() {
+        let resource = ResourceBinding { id: "shared:v1", plugin: "posix",
+            ownership: ResourceOwnership::Shared, allowed_roles: &[BackupInput, BackupOutput] };
+        let grant = ResourceGrant { principal: ALICE.principal, resource_id: resource.id,
+            plugin: resource.plugin, roles: &[BackupInput] };
+        assert!(authorize_resource(ALICE, Delegated, resource, Use(BackupInput), &[grant]));
+        assert!(!authorize_resource(ALICE, Delegated, resource, Use(BackupOutput), &[grant]));
+        assert!(!authorize_resource(ALICE, Delegated, resource, Use(RestoreOutput), &[grant]));
+        let wrong_plugin = ResourceGrant { plugin: "nfs", ..grant };
+        assert!(!authorize_resource(ALICE, Delegated, resource, Use(BackupInput), &[wrong_plugin]));
+        assert!(!authorize_resource(ALICE, Delegated, resource, Use(BackupInput), &[]));
+        let unknown = ResourceBinding { plugin: "unknown", ..resource };
+        assert!(!authorize_resource(ADMIN, Administrative, unknown, Manage, &[]));
+        let empty = ResourceActor { principal: "", administrator: true };
+        assert!(!authorize_resource(empty, Administrative, resource, Manage, &[]));
+    }
+}
+
 /// The same stable plugin ID is used in both directions. Each capability is
 /// declared separately: backup input -> restore output and backup output ->
 /// restore input; this does not imply that either direction is implemented.
@@ -125,6 +314,7 @@ pub struct PluginDescriptor {
     pub id: &'static str,
     pub title: &'static str,
     pub kind: DataKind,
+    pub access_scope: AccessScope,
     pub backup_input: Stage,
     pub backup_output: Stage,
     pub restore_input: Stage,
@@ -148,6 +338,7 @@ impl PluginDescriptor {
                  consistency: &'static str, notes: &'static str) -> Self {
         Self {
             id, title, kind,
+            access_scope: default_access_scope(id),
             ready_scope: None,
             load_policy: "execution_limits_v1; endpoint enforcement varies; unsupported limits must not be silently accepted",
             backup_input: backup_source,
