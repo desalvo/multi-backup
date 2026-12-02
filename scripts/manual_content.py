@@ -357,7 +357,7 @@ CHAPTERS = {
         "Scagliona le attività e controlla durata, errori e spazio temporaneo.",
         "Adatta retention e frequenza usando risultati e restore di prova, non solo il throughput."
       ],
-      "Per i job filesystem del cluster configura anche il budget aggregato per ID storage: configure-storage-budget limita job e somma delle bande di lettura logica. IOPS fisici e quote degli agenti non sono uniformi.",
+      "Per i job filesystem del cluster usa configure-endpoint-budget source|destination GRUPPO MAX_JOB|- MAX_BPS|- ALIAS... dalla console amministratore. Associa percorsi sorgente esatti o ID storage destinazione, anche multipli, allo stesso gruppo. I limiti sono opzionali, indipendenti dai job; la banda è una quota logica di lettura, non traffico fisico. Per rimuovere una policy usa due trattini senza alias; arresta prima i job coinvolti. Il comando storico configure-storage-budget conserva il proprio comportamento. Agenti, cloud, IOPS, restore e job autonomi non sono coperti da questa policy.",
       [
         "diagram",
         [
@@ -860,7 +860,7 @@ CHAPTERS = {
         "Stagger work and monitor duration, errors and temporary disk use.",
         "Adjust retention and frequency using results and test restores, not throughput alone."
       ],
-      "For cluster filesystem jobs, configure-storage-budget limits concurrent jobs and the sum of logical input rates per storage ID. Physical IOPS and agent quotas are not uniform.",
+      "For cluster filesystem jobs, use configure-endpoint-budget source|destination GROUP MAX_JOBS|- MAX_BPS|- ALIAS... at the administrator console. Group exact source paths or destination storage IDs, including multiple aliases. Optional limits are independent of jobs; bandwidth means logical input, not physical traffic. Remove a policy with two hyphens and no aliases; stop affected jobs first. Legacy configure-storage-budget keeps its behaviour. Agents, cloud, IOPS, restores and standalone jobs are not covered by this policy.",
       [
         "diagram",
         [
