@@ -78,6 +78,7 @@ pub fn write_tape(mount:&Path,volume:&str,name:&str,source:&Path,identity:&Path,
     if !filename(name){return Err("Invalid tape archive filename".into());}
     tape_mount(mount,volume,true)?;
     let source_file=ordinary(source)?;
+    if fs::canonicalize(identity)?.starts_with(fs::canonicalize(mount)?){return Err("Age private identity must not be stored on tape".into());}
     archive::verify(source,identity)?;
     let dest=mount.join(name);
     let receipt_file=receipt_path(mount,name);
@@ -103,12 +104,15 @@ pub fn read_tape(mount:&Path,volume:&str,name:&str,dest:&Path,identity:&Path,
     let mut raw=Vec::new();ordinary(&receipt_path(mount,name))?.take(4097).read_to_end(&mut raw)?;
     if raw.len()>4096{return Err("Oversized tape receipt".into());}
     let receipt:TapeReceipt=serde_json::from_slice(&raw)?;
-    if receipt.volume!=volume||receipt.archive!=name||receipt.bytes==0||receipt.sha256.len()!=64{
+    if receipt.volume!=volume||receipt.archive!=name||receipt.bytes==0||receipt.sha256.len()!=64||!receipt.sha256.bytes().all(|b|b.is_ascii_hexdigit()){
         return Err("Tape receipt identity mismatch".into());
     }
     if fs::symlink_metadata(dest).is_ok(){return Err("Restore file exists".into());}
     let parent=dest.parent().filter(|p|!p.as_os_str().is_empty()).ok_or("Explicit destination parent required")?;
-    let mut temp=tempfile::NamedTempFile::new_in(parent)?;
+    let tape_root=fs::canonicalize(mount)?;
+    if fs::canonicalize(parent)?.starts_with(&tape_root)||fs::canonicalize(identity)?.starts_with(&tape_root){return Err("Recovery file and private identity must remain outside tape".into());}
+    if !dest.to_string_lossy().ends_with(".tar.gz.age"){return Err("Destination must end in .tar.gz.age".into());}
+    let mut temp=tempfile::Builder::new().suffix(".tar.gz.age").tempfile_in(parent)?;
     let (bytes,digest)=copy_hash(ordinary(&mount.join(name))?.take(receipt.bytes.checked_add(1).ok_or("size overflow")?),temp.as_file_mut(),limits)?;
     if bytes!=receipt.bytes||digest!=receipt.sha256{return Err("Tape archive integrity mismatch".into());}
     temp.as_file().sync_all()?;
