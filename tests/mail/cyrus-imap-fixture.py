@@ -14,7 +14,9 @@ for attempt in range(30):
         c = imaplib.IMAP4("127.0.0.1", 1143, timeout=5)
         c.logout()
         break
-    except (OSError, imaplib.IMAP4.error):
+    except (OSError, imaplib.IMAP4.error) as error:
+        if attempt in (0, 29):
+            print(f"Cyrus readiness: {error}", file=sys.stderr)
         time.sleep(1)
 else:
     raise RuntimeError("Cyrus IMAP did not start")

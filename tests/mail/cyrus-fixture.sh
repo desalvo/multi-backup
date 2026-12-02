@@ -3,6 +3,7 @@
 set -euo pipefail
 mode="$1"
 test "$(id -u)" = 0
+test -f /.dockerenv
 root=/mb-cyrus-ci
 mkdir -p "$root"
 chmod 755 "$root"
@@ -43,14 +44,47 @@ SERVICES {
 }
 EOF
 chmod 644 "$root"/{imapd,cyrus}.conf
-/usr/lib/cyrus/bin/makedirs "$root/imapd.conf"
-/usr/sbin/cyrmaster -D -C "$root/imapd.conf" -M "$root/cyrus.conf" -p "$root/master.pid" > "$root/master.log" 2>&1 &
+# Debian/Ubuntu makedirs reads CONF from /etc/default/cyrus-imapd,
+# not the positional argument in this package build. This is a disposable
+# container, so install the isolated configuration at its standard path.
+install -m0644 "$root/imapd.conf" /etc/imapd.conf
+printf '\nCONF=/etc/imapd.conf\nCYRUSOPTFILESYS=0\n' >> /etc/default/cyrus-imapd
+/usr/lib/cyrus/bin/makedirs
+test -d "$data/state/db" && test -d "$data/state/proc" && test -d "$data/spool/stage."
+# Collect syslog in a minimal container, where no systemd journal exists.
+python3 -u - "$root/syslog" <<'PY' &
+import os
+import socket
+import sys
+if os.path.lexists("/dev/log"):
+    os.unlink("/dev/log")
+with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sock:
+    sock.bind("/dev/log")
+    os.chmod("/dev/log", 0o666)
+    with open(sys.argv[1], "w") as log:
+        while True:
+            log.write(sock.recv(65536).decode(errors="replace") + "\n")
+            log.flush()
+PY
+logger=$!
+for _ in {1..20}; do [[ -S /dev/log ]] && break; sleep .1; done
+test -S /dev/log
+CYRUS_VERBOSE=1 /usr/sbin/cyrmaster -D -C "$root/imapd.conf" -M "$root/cyrus.conf" -p "$root/master.pid" > "$root/master.log" 2>&1 &
 master=$!
-cleanup(){ kill -TERM "$master" 2>/dev/null || :; wait "$master" || :; cat "$root/master.log" >&2; }
+cleanup(){
+    kill -TERM "$master" 2>/dev/null || :
+    wait "$master" || :
+    kill "$logger" 2>/dev/null || :
+    wait "$logger" || :
+    cat "$root/master.log" "$root/syslog" >&2 || :
+}
 trap cleanup EXIT
 python3 /usr/local/bin/cyrus-imap-fixture.py "$mode" "$root"
 kill -TERM "$master"
 wait "$master" || :
+kill "$logger" 2>/dev/null || :
+wait "$logger" || :
+rm -f /dev/log
 trap - EXIT
 # No live writer may remain; fail closed if master did not shut down children.
 for _ in {1..20}; do
