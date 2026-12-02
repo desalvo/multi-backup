@@ -104,3 +104,46 @@ jobs:
           path: ${{ runner.temp }}/erasure-locks
           if-no-files-found: error
           retention-days: 14
+  record-locks:
+    needs: qualify
+    if: github.ref == 'refs/heads/security/issue-58-erasure'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Record verified same-source locks (non-force branch-only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          branch=security/issue-58-erasure
+          dir="$RUNNER_TEMP/erasure-locks"
+          gh run download "$GITHUB_RUN_ID" --name "erasure-locks-$GITHUB_SHA" --dir "$dir"
+          test "$(cat "$dir/SOURCE_SHA")" = "$GITHUB_SHA"
+          (cd "$dir"; sha256sum --strict -c SHA256SUMS)
+          python3 - "$dir" <<'PY'
+          import sys,tomllib
+          from pathlib import Path
+          for c in ("rust","rust-server","rust-desktop"):
+              p=Path(sys.argv[1],c,"Cargo.lock")
+              assert p.is_file() and not p.is_symlink() and p.stat().st_size < 2000000
+              names={x["name"] for x in tomllib.loads(p.read_text())["package"]}
+              assert "rusty_erasure" in names and not ({"reed-solomon-erasure","lru","instant"} & names)
+          PY
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/$branch" --jq .object.sha)" = "$GITHUB_SHA"
+          for c in rust rust-server rust-desktop; do
+            cp "$dir/$c/Cargo.lock" "$c/"
+            git add -- "$c/Cargo.lock"
+          done
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Record parity-compatible qualified dependency locks"
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/$branch"
