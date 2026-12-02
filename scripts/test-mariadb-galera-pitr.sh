@@ -21,7 +21,7 @@ cleanup(){
 }
 trap cleanup EXIT
 mkdir -p "$WORK/cnf" "$WORK/store" "$WORK/binlog"
-docker build -q -f ci/galera/Dockerfile -t "$IMAGE" . >/dev/null
+docker build --progress=plain -f ci/galera/Dockerfile -t "$IMAGE" .
 docker network create "$NET" >/dev/null
 for index in 1 2 3; do
     case "$index" in
