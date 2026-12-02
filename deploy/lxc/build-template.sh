@@ -39,7 +39,9 @@ chmod 0755 "$root/usr/sbin/policy-rc.d"
 chroot "$root" apt-get update -qq
 chroot "$root" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends upgrade
 # Optional administration tunnel: install but do not enable SSH.
-chroot "$root" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install openssh-server
+chroot "$root" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install openssh-server nginx
+systemctl --root="$root" disable nginx.service
+rm -f "$root/etc/nginx/sites-enabled/default"
 systemctl --root="$root" disable ssh.service
 if [[ -f "$root/lib/systemd/system/ssh.socket" || -f "$root/usr/lib/systemd/system/ssh.socket" ]]; then
   systemctl --root="$root" disable ssh.socket
@@ -56,6 +58,9 @@ install -m0755 "$bins/multi-backup-server" "$root/usr/bin/multi-backup-server"
 install -m0755 "$bins/multi-backup-native" "$root/usr/bin/multi-backup-native"
 install -m0755 "$repo/deploy/lxc/setup-server.sh" "$root/usr/sbin/multi-backup-setup"
 install -m0755 "$repo/deploy/lxc/enable-ssh.sh" "$root/usr/sbin/multi-backup-enable-ssh"
+install -m0755 "$repo/deploy/lxc/https.sh" "$root/usr/sbin/multi-backup-https"
+install -m0644 "$repo/deploy/lxc/motd" "$root/etc/motd"
+install -m0755 "$repo/deploy/lxc/motd-status.sh" "$root/etc/update-motd.d/90-multi-backup"
 install -d -m0700 "$root/root/.ssh"
 install -d -m0755 "$root/etc/ssh/sshd_config.d"
 install -m0644 "$repo/deploy/lxc/sshd-appliance.conf" "$root/etc/ssh/sshd_config.d/00-multi-backup-appliance.conf"

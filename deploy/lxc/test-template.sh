@@ -23,6 +23,12 @@ test ! -e "$root/etc/multi-backup/server.env"
 test ! -e "$root/var/lib/multi-backup/data"
 test ! -e "$root/etc/systemd/system/multi-user.target.wants/multi-backup-server.service"
 test ! -e "$root/etc/systemd/system/multi-user.target.wants/ssh.service"
+test ! -e "$root/etc/systemd/system/multi-user.target.wants/nginx.service"
+test ! -e "$root/etc/nginx/sites-enabled/default"
+test -x "$root/usr/sbin/multi-backup-https"
+grep -q multi-backup-setup "$root/etc/motd"
+grep -q multi-backup-enable-ssh "$root/etc/motd"
+test -x "$root/etc/update-motd.d/90-multi-backup"
 test ! -e "$root/etc/systemd/system/sockets.target.wants/ssh.socket"
 test -z "$(find "$root/etc/ssh" -maxdepth 1 -name 'ssh_host_*' -print)"
 test ! -e "$root/root/.ssh/authorized_keys"
@@ -82,4 +88,7 @@ test "$login" = 303
 token="$(sed -nE 's/^[Ss]et-[Cc]ookie:[[:space:]]*mb_session=([[:xdigit:]]{64}).*/\1/p' "$tmp/headers" | tr -d '\r' | head -n1)"
 [[ "$token" =~ ^[[:xdigit:]]{64}$ ]]
 curl -fsS -H "Cookie: mb_session=$token" http://127.0.0.1:18921/api/backups >/dev/null
+# Stop the local test and exercise the real HTTPS proxy against a hardened backend.
+kill "$pid"; wait "$pid" || :; pid=""
+bash deploy/lxc/test-https.sh "$root" "$uid" "$gid"
 echo "PASS Debian $version rootfs archive, native binary execution, age store init, HTTP smoke as non-root; no PVE boot claim."

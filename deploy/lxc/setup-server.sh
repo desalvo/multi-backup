@@ -12,11 +12,16 @@ flock -n 9 || { echo "Another first-run setup is active." >&2; exit 1; }
 [[ -d "$conf/secrets" && ! -L "$conf/secrets" && -z "$(ls -A "$conf/secrets")" ]] || { echo "Existing credentials; refusing to overwrite." >&2; exit 1; }
 [[ ! -e "$data" && ! -L "$data" ]] || { echo "Existing storage; use manual recovery/configuration." >&2; exit 1; }
 echo "Multi Backup — new appliance setup"
-echo "The server binds only to 127.0.0.1:8080. No automatic public exposure."
-read -r -p 'Mode [local / hardened] (default local): ' mode
-mode="${mode:-local}"
+echo "The backend binds only to 127.0.0.1:8080."
+echo "HTTPS mode provides direct browser access on port 443, with a network allowlist."
+read -r -p 'Mode [https / local / hardened] (default https): ' mode
+mode="${mode:-https}"
 case "$mode" in
   local) origin=http://127.0.0.1:8080; hardened=false ;;
+  https)
+    /usr/sbin/multi-backup-https check
+    origin=""
+    hardened=true ;;
   hardened)
     read -r -p 'Verified HTTPS origin (https://backup.example.org): ' origin
     [[ "$origin" =~ ^https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?$ ]] || { echo "Invalid HTTPS origin." >&2; exit 1; }
@@ -29,6 +34,11 @@ read -r -p 'Type INITIALIZE to continue: ' confirm
 [[ "$confirm" == INITIALIZE ]] || exit 1
 stage="$(mktemp -d "$conf/.first-run.XXXXXXXX")"
 trap 'rm -rf -- "$stage"' EXIT
+if [[ "$mode" == https ]]; then
+  # Read configuration before creating irreversible storage/credentials.
+  /usr/sbin/multi-backup-https prepare "$stage/https"
+  origin="$(cat "$stage/https/origin")"
+fi
 # The hash-password command reads a password securely from the console.
 # Capture only the PHC output in a private file; never expose the password.
  /usr/bin/multi-backup-server hash-password > "$stage/admin-hash"
@@ -62,6 +72,7 @@ if [[ "$hardened" == false ]]; then
   sed -i '/^MULTI_BACKUP_PRIVATE_GATE_SECRET_FILE=/d; /^MULTI_BACKUP_RECOVERY_SECRET_FILE=/d' "$stage/server.env"
 fi
 chmod 0600 "$stage/server.env"
+printf '\nMULTI_BACKUP_LXC_APPLIANCE=true\n' >> "$stage/server.env"
 ln "$stage/server.env" "$conf/server.env"
 systemctl daemon-reload
 systemctl enable --now multi-backup-server.service
@@ -70,7 +81,10 @@ for _ in {1..20}; do
   if curl -fsS --max-time 2 http://127.0.0.1:8080/healthz >/dev/null; then
     echo "Multi Backup server health: OK"
     echo "Back up $conf/secrets/age-identity securely OFF this CT before storing data."
-    if [[ "$hardened" == true ]]; then
+    if [[ "$mode" == https ]]; then
+      /usr/sbin/multi-backup-https activate "$stage/https"
+      echo "Direct browser access: $origin (port 443); no SSH tunnel required."
+    elif [[ "$hardened" == true ]]; then
       echo "Configure a trusted HTTPS/mTLS gateway inside the guest and keep the recovery credential offline."
     else
       echo "Local mode only. Optional key-only SSH: install root authorized_keys, then multi-backup-enable-ssh."

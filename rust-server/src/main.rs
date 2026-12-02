@@ -159,7 +159,10 @@ async fn login_page(State(state):State<AppState>)->Response {
         r#"<p><a href="/oidc/start">Accedi con OpenID Connect / SSO</a></p>"#
     }else{""};
     secure_headers(Html(include_str!("../public/login.html")
-        .replace("<!--MULTI_BACKUP_SSO-->",link)))
+        .replace("<!--MULTI_BACKUP_SSO-->",link)
+        .replace("<!--MULTI_BACKUP_LXC_MOTD-->",if std::env::var("MULTI_BACKUP_LXC_APPLIANCE").as_deref()==Ok("true"){
+            "<p class=\"muted\">Console CT / LXC console:<br><code>multi-backup-setup</code><br><code>multi-backup-enable-ssh</code></p>"
+        }else{""})))
 }
 async fn do_login(State(state):State<AppState>,headers:HeaderMap,
                   Form(login):Form<Login>)->Response{

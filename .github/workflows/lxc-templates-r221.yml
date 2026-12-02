@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: ["feature/r218-mobile-clients"]
-    paths: [".github/workflows/lxc-templates-r221.yml"]
+    paths: [".github/workflows/lxc-templates-r221.yml", "deploy/lxc/**"]
 permissions:
   contents: read
 jobs:
@@ -32,7 +32,7 @@ jobs:
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends debootstrap zstd
-          for script in setup-server build-template test-template enable-ssh; do bash -n "deploy/lxc/$script.sh"; done
+          for script in setup-server build-template test-template enable-ssh https test-https motd-status; do bash -n "deploy/lxc/$script.sh"; done
           for suite in bookworm trixie; do
             sudo unshare --mount --propagation private bash deploy/lxc/build-template.sh "$suite" "$RUNNER_TEMP/mb-lxc-bins" "$PWD/lxc-assets" "$GITHUB_SHA"
           done
