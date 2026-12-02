@@ -401,6 +401,7 @@ fn real_pg_agent_encrypted_upload_no_clobber_and_restore(){
         security:SecurityPolicy::from_env("http://127.0.0.1:8080").unwrap(),
         cloud_config:None,cloud_write_enabled:false,cloud_delete_enabled:false,cloud_recovery_enabled:false,
         root:PathBuf::from(temp.path()),
+        expected_storage_id:None,
         identity:None,
         immutable_vault_root:None,
         s3_vault_config:None,
