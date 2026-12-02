@@ -1,5 +1,6 @@
 name: Multi Backup r213 - oVirt Engine IMAGEIO trusted HTTPS protocol lab
 on:
+  workflow_call:
   push:
     branches: ["feature/r213-ovirt-vmware-laboratories"]
     paths:
@@ -11,7 +12,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: mb-ovirt-protocol-r213
+  group: mb-ovirt-protocol-r213-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   isolated-https-protocol:

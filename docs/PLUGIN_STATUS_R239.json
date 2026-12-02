@@ -1,0 +1,312 @@
+{
+  "application_base_sha": "fbe8c5eac0080649a90938586b50dfbdeaa5f4a9",
+  "counts": {
+    "ready": 16,
+    "preview": 12,
+    "planned": 8,
+    "unsupported": 0
+  },
+  "plugins": [
+    {
+      "id": "github",
+      "title": "GitHub",
+      "backup_input": "preview",
+      "backup_output": "unsupported",
+      "restore_input": "unsupported",
+      "restore_output": "preview"
+    },
+    {
+      "id": "dropbox",
+      "title": "Dropbox",
+      "backup_input": "preview",
+      "backup_output": "preview",
+      "restore_input": "preview",
+      "restore_output": "preview"
+    },
+    {
+      "id": "icloud",
+      "title": "Apple iCloud Drive (rclone 2FA external backend)",
+      "backup_input": "preview",
+      "backup_output": "preview",
+      "restore_input": "preview",
+      "restore_output": "preview"
+    },
+    {
+      "id": "google-drive",
+      "title": "Google Drive",
+      "backup_input": "planned",
+      "backup_output": "planned",
+      "restore_input": "planned",
+      "restore_output": "planned"
+    },
+    {
+      "id": "onedrive",
+      "title": "OneDrive / SharePoint drive",
+      "backup_input": "planned",
+      "backup_output": "planned",
+      "restore_input": "planned",
+      "restore_output": "planned"
+    },
+    {
+      "id": "posix",
+      "title": "Local POSIX regular-file data (content-only)",
+      "backup_input": "ready",
+      "backup_output": "ready",
+      "restore_input": "ready",
+      "restore_output": "ready"
+    },
+    {
+      "id": "s3",
+      "title": "S3 single-object import (MinIO-verified)",
+      "backup_input": "ready",
+      "backup_output": "preview",
+      "restore_input": "preview",
+      "restore_output": "planned"
+    },
+    {
+      "id": "webdav",
+      "title": "WebDAV authenticated HTTPS archive + frozen davfs2 source",
+      "backup_input": "ready",
+      "backup_output": "ready",
+      "restore_input": "ready",
+      "restore_output": "planned"
+    },
+    {
+      "id": "nfs",
+      "title": "NFSv3 genuine kernel mount byte-content",
+      "backup_input": "ready",
+      "backup_output": "ready",
+      "restore_input": "ready",
+      "restore_output": "ready"
+    },
+    {
+      "id": "smb",
+      "title": "Samba SMB3 authenticated mounted byte-content",
+      "backup_input": "ready",
+      "backup_output": "ready",
+      "restore_input": "ready",
+      "restore_output": "ready"
+    },
+    {
+      "id": "cephfs",
+      "title": "CephFS regular-file content (genuine Rook client)",
+      "backup_input": "ready",
+      "backup_output": "preview",
+      "restore_input": "preview",
+      "restore_output": "ready"
+    },
+    {
+      "id": "glusterfs",
+      "title": "GlusterFS live daemon and FUSE regular bytes",
+      "backup_input": "ready",
+      "backup_output": "ready",
+      "restore_input": "ready",
+      "restore_output": "ready"
+    },
+    {
+      "id": "lustre",
+      "title": "Lustre real Rocky9 MDT/OST regular-file bytes",
+      "backup_input": "ready",
+      "backup_output": "ready",
+      "restore_input": "ready",
+      "restore_output": "ready"
+    },
+    {
+      "id": "gpfs",
+      "title": "IBM Storage Scale / GPFS via NFS-SMB (PROTOCOL PREVIEW)",
+      "backup_input": "preview",
+      "backup_output": "preview",
+      "restore_input": "preview",
+      "restore_output": "preview"
+    },
+    {
+      "id": "hdfs",
+      "title": "Hadoop HDFS",
+      "backup_input": "planned",
+      "backup_output": "planned",
+      "restore_input": "planned",
+      "restore_output": "planned"
+    },
+    {
+      "id": "afs",
+      "title": "Andrew File System / OpenAFS",
+      "backup_input": "preview",
+      "backup_output": "preview",
+      "restore_input": "preview",
+      "restore_output": "preview"
+    },
+    {
+      "id": "alfresco",
+      "title": "Alfresco Content Services",
+      "backup_input": "planned",
+      "backup_output": "planned",
+      "restore_input": "planned",
+      "restore_output": "planned"
+    },
+    {
+      "id": "owncloud",
+      "title": "ownCloud",
+      "backup_input": "planned",
+      "backup_output": "planned",
+      "restore_input": "planned",
+      "restore_output": "planned"
+    },
+    {
+      "id": "nextcloud",
+      "title": "Nextcloud",
+      "backup_input": "planned",
+      "backup_output": "planned",
+      "restore_input": "planned",
+      "restore_output": "planned"
+    },
+    {
+      "id": "rbd",
+      "title": "Ceph RBD pinned full snapshot (genuine 3 OSD)",
+      "backup_input": "ready",
+      "backup_output": "unsupported",
+      "restore_input": "unsupported",
+      "restore_output": "ready"
+    },
+    {
+      "id": "iscsi",
+      "title": "iSCSI LUN (loopback TGT isolated)",
+      "backup_input": "ready",
+      "backup_output": "planned",
+      "restore_input": "planned",
+      "restore_output": "ready"
+    },
+    {
+      "id": "fc",
+      "title": "Fibre Channel LUN",
+      "backup_input": "planned",
+      "backup_output": "planned",
+      "restore_input": "planned",
+      "restore_output": "planned"
+    },
+    {
+      "id": "nvmeof",
+      "title": "NVMe over Fabrics (NVMe-oF)",
+      "backup_input": "planned",
+      "backup_output": "planned",
+      "restore_input": "planned",
+      "restore_output": "planned"
+    },
+    {
+      "id": "proxmox",
+      "title": "Proxmox Virtual Environment (PVE)",
+      "backup_input": "preview",
+      "backup_output": "planned",
+      "restore_input": "planned",
+      "restore_output": "planned"
+    },
+    {
+      "id": "pbs",
+      "title": "Proxmox Backup Server (PBS)",
+      "backup_input": "preview",
+      "backup_output": "planned",
+      "restore_input": "planned",
+      "restore_output": "planned"
+    },
+    {
+      "id": "kubernetes",
+      "title": "Kubernetes / OpenShift / OKD / KubeVirt",
+      "backup_input": "preview",
+      "backup_output": "unsupported",
+      "restore_input": "unsupported",
+      "restore_output": "planned"
+    },
+    {
+      "id": "vmware",
+      "title": "VMware vSphere",
+      "backup_input": "preview",
+      "backup_output": "unsupported",
+      "restore_input": "unsupported",
+      "restore_output": "preview"
+    },
+    {
+      "id": "ovirt",
+      "title": "oVirt / RHV",
+      "backup_input": "preview",
+      "backup_output": "unsupported",
+      "restore_input": "unsupported",
+      "restore_output": "preview"
+    },
+    {
+      "id": "mysql",
+      "title": "MariaDB 11.4 / MySQL 8.4 single-DB FULL logical",
+      "backup_input": "ready",
+      "backup_output": "unsupported",
+      "restore_input": "unsupported",
+      "restore_output": "ready"
+    },
+    {
+      "id": "postgresql",
+      "title": "PostgreSQL 16 (single DB FULL logical Ready scope)",
+      "backup_input": "ready",
+      "backup_output": "unsupported",
+      "restore_input": "unsupported",
+      "restore_output": "ready"
+    },
+    {
+      "id": "oracle",
+      "title": "Oracle Free RMAN media preservation (not live DB restore)",
+      "backup_input": "ready",
+      "backup_output": "unsupported",
+      "restore_input": "unsupported",
+      "restore_output": "ready"
+    },
+    {
+      "id": "ssh",
+      "title": "OpenSSH pinned single remote file import",
+      "backup_input": "ready",
+      "backup_output": "planned",
+      "restore_input": "planned",
+      "restore_output": "planned"
+    },
+    {
+      "id": "sshfs",
+      "title": "SSHFS exact mounted RO/RW bytes and encrypted archive",
+      "backup_input": "ready",
+      "backup_output": "ready",
+      "restore_input": "ready",
+      "restore_output": "ready"
+    },
+    {
+      "id": "mail-server",
+      "title": "Dovecot / Cyrus mailbox export via pinned SSH",
+      "backup_input": "preview",
+      "backup_output": "unsupported",
+      "restore_input": "unsupported",
+      "restore_output": "planned"
+    },
+    {
+      "id": "tape-library",
+      "title": "Tape library via operator-mounted LTFS",
+      "backup_input": "unsupported",
+      "backup_output": "preview",
+      "restore_input": "preview",
+      "restore_output": "unsupported"
+    },
+    {
+      "id": "anti-ransomware-vault",
+      "title": "S3 WORM vault (MinIO Object Lock scope)",
+      "backup_input": "unsupported",
+      "backup_output": "ready",
+      "restore_input": "ready",
+      "restore_output": "unsupported"
+    }
+  ],
+  "rc_artifact": {
+    "run_id": 46948715725,
+    "artifact_id": 15642689538,
+    "sha256": "b2e147d0f221911c4034f97ed9880e8d225aa5258401c549f14aa69f761e2bb2"
+  },
+  "evidence": {
+    "virtual_tape": "pass",
+    "native_dovecot": "pass",
+    "native_cyrus": "pass",
+    "gpfs_protocol_compat": "pass",
+    "actual_okd": "pending",
+    "extended_provider_gate": "pending"
+  }
+}

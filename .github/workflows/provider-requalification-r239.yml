@@ -1,0 +1,87 @@
+name: Multi Backup - r239 remaining provider simulator and database requalification
+on:
+  push:
+    branches: ["ci/r239-provider-requalification"]
+    paths:
+      - ".github/workflows/provider-requalification-r239.yml"
+      - ".github/workflows/vmware-govc-vcsim-r212.yml"
+      - ".github/workflows/vmware-ovf-offline-r212.yml"
+      - ".github/workflows/ovirt-protocol-lab-r213.yml"
+      - ".github/workflows/database-galera-integration.yml"
+      - ".github/workflows/patroni-db-real-r209.yml"
+      - ".github/workflows/icloud-preview-r218.yml"
+      - "scripts/ci/**"
+      - "rust/**"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mb-provider-requalification-r239-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  vmware-vcsim:
+    uses: ./.github/workflows/vmware-govc-vcsim-r212.yml
+
+  vmware-vmdk:
+    uses: ./.github/workflows/vmware-ovf-offline-r212.yml
+
+  ovirt-imageio:
+    uses: ./.github/workflows/ovirt-protocol-lab-r213.yml
+
+  galera-pitr:
+    uses: ./.github/workflows/database-galera-integration.yml
+
+  patroni-native:
+    uses: ./.github/workflows/patroni-db-real-r209.yml
+
+  icloud-preview:
+    uses: ./.github/workflows/icloud-preview-r218.yml
+
+  evidence:
+    name: Exact-source remaining provider acceptance, no synthetic-to-field promotion
+    if: always()
+    needs: [vmware-vcsim, vmware-vmdk, ovirt-imageio, galera-pitr, patroni-native, icloud-preview]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Record actual reusable workflow outcomes and fail closed
+        env:
+          VMWARE_VCSIM: ${{ needs.vmware-vcsim.result }}
+          VMWARE_VMDK: ${{ needs.vmware-vmdk.result }}
+          OVIRT_IMAGEIO: ${{ needs.ovirt-imageio.result }}
+          GALERA_PITR: ${{ needs.galera-pitr.result }}
+          PATRONI_NATIVE: ${{ needs.patroni-native.result }}
+          ICLOUD_PREVIEW: ${{ needs.icloud-preview.result }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          python3 - <<'PY'
+          import json,os,pathlib
+          names=["vmware-vcsim","vmware-vmdk","ovirt-imageio","galera-pitr","patroni-native","icloud-preview"]
+          results={n:os.environ[n.upper().replace("-","_")] for n in names}
+          complete=all(x=="success" for x in results.values())
+          report={
+            "source_sha":os.environ["GITHUB_SHA"],
+            "application_base_sha":"fbe8c5eac0080649a90938586b50dfbdeaa5f4a9",
+            "actions_run_id":os.environ["GITHUB_RUN_ID"],
+            "results":results,
+            "all_requested_suites_pass":complete,
+            "vmware_actual_vcenter_esxi_verified":False,
+            "ovirt_actual_engine_vm_boot_verified":False,
+            "icloud_real_account_verified":False,
+            "physical_hardware_required":False,
+            "stable_release_certified":False
+          }
+          pathlib.Path("evidence/provider-requalification.json").write_text(json.dumps(report,indent=2)+"\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f:
+              for n,r in results.items(): print(f"- {n}: {r}",file=f)
+              print("Native tools/simulator and software-only scope; no actual vendor field certification implied.",file=f)
+          if not complete: raise SystemExit("One or more extended provider suites did not pass")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r239-provider-requalification-evidence
+          path: evidence/
+          retention-days: 21
+          if-no-files-found: error

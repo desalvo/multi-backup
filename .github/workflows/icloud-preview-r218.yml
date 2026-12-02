@@ -1,5 +1,6 @@
 name: Multi Backup r218 - optional iCloud Drive B-In B-Out encrypted preview
 on:
+  workflow_call:
   push:
     branches: ["feature/r218-mobile-clients"]
     paths:

@@ -1,5 +1,6 @@
 name: Multi Backup - real MariaDB Galera cluster and PITR acceptance
 on:
+  workflow_call:
   push:
     branches: ["feature/**"]
     paths:

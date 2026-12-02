@@ -1,5 +1,6 @@
 name: Multi Backup - real Patroni three-node TLS leader-guarded native PostgreSQL database acceptance
 on:
+  workflow_call:
   push:
     branches: ["feature/r209-worm-vault-db-patroni-ovirt"]
     paths:
