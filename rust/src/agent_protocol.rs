@@ -4,8 +4,8 @@
 //! timestamp. Server persists the last accepted sequence across restarts.
 //! TLS 1.2+/trusted certificate validation is mandatory at transport layer.
 use base64::{engine::general_purpose::STANDARD as B64,Engine as _};
-use ed25519_dalek::{Signature,SigningKey,VerifyingKey,Signer,Verifier};
-use rand::rngs::OsRng;
+use ring::signature::{Ed25519KeyPair,KeyPair,UnparsedPublicKey,ED25519};
+use rand::{rngs::OsRng,RngCore};
 use serde::{Serialize,Deserialize};
 use sha2::{Digest,Sha256};
 use std::time::{SystemTime,UNIX_EPOCH};
@@ -30,8 +30,11 @@ pub fn now()->i64{SystemTime::now().duration_since(UNIX_EPOCH)
 pub fn hex_sha(payload:&[u8])->String{hex::encode(Sha256::digest(payload))}
 pub fn token_sha(token:&str)->String{hex_sha(token.as_bytes())}
 pub fn device_keypair()->([u8;32],String){
-    let sk=SigningKey::generate(&mut OsRng);
-    (sk.to_bytes(),B64.encode(sk.verifying_key().to_bytes()))
+    let mut seed=[0u8;32];
+    OsRng.fill_bytes(&mut seed);
+    // Persist the same RFC 8032 32-byte seed as earlier releases.
+    let sk=Ed25519KeyPair::from_seed_unchecked(&seed).expect("fixed length Ed25519 seed");
+    (seed,B64.encode(sk.public_key().as_ref()))
 }
 pub fn valid_id(value:&str)->bool{
     !value.is_empty()&&value.len()<=MAX_AGENT_ID&&
@@ -66,7 +69,8 @@ pub fn sign(private:&[u8;32],method:&str,path:&str,id:&str,user:&str,
         signature:String::new(),
     };
     let text=canonical(method,path,&proof)?;
-    proof.signature=B64.encode(SigningKey::from_bytes(private).sign(text.as_bytes()).to_bytes());
+    let key=Ed25519KeyPair::from_seed_unchecked(private).map_err(|_|"Invalid device private key")?;
+    proof.signature=B64.encode(key.sign(text.as_bytes()).as_ref());
     Ok(proof)
 }
 pub fn verify(public:&str,proof:&AgentProof,method:&str,path:&str,
@@ -80,11 +84,11 @@ pub fn verify(public:&str,proof:&AgentProof,method:&str,path:&str,
     }
     let keybytes=B64.decode(public).map_err(|_|"Malformed agent public key")?;
     let array:[u8;32]=keybytes.as_slice().try_into().map_err(|_|"Invalid device key length")?;
-    let key=VerifyingKey::from_bytes(&array).map_err(|_|"Invalid device public key")?;
     let sig=B64.decode(&proof.signature).map_err(|_|"Malformed device signature")?;
-    let signature=Signature::from_slice(&sig).map_err(|_|"Invalid device signature")?;
+    let signature:[u8;64]=sig.as_slice().try_into().map_err(|_|"Invalid device signature")?;
     let payload=canonical(method,path,proof)?;
-    key.verify(payload.as_bytes(),&signature).map_err(|_|"Device signature rejected".into())
+    UnparsedPublicKey::new(&ED25519,array).verify(payload.as_bytes(),&signature)
+        .map_err(|_|"Device signature rejected".into())
 }
 pub fn valid_tls_endpoint(value:&str)->bool{
     let Ok(url)=url::Url::parse(value) else {return false};
@@ -108,6 +112,19 @@ mod tests{
         assert!(verify(&public,&signed,"POST","/api/agents/upload",metadata,0,now+301).is_err());
         let (_other,wrong)=device_keypair();
         assert!(verify(&wrong,&signed,"POST","/api/agents/upload",metadata,0,now).is_err());
+    }
+    #[test]fn persisted_seed_and_rfc8032_wire_compatibility(){
+        // Public RFC 8032 section 7.1 test vector (not an operational credential).
+        let seed=hex::decode(concat!("9d61b19deffd5a60ba844af492ec2cc4","4449c5697b326919703bac031cae7f60")).unwrap();
+        let key=Ed25519KeyPair::from_seed_unchecked(&seed).unwrap();
+        assert_eq!(hex::encode(key.public_key().as_ref()),
+            concat!("d75a980182b10ab7d54bfed3c964073a","0ee172f3daa62325af021a68f707511a"));
+        let signature=key.sign(b"");
+        assert_eq!(hex::encode(signature.as_ref()),concat!(
+            "e5564300c360ac729086e2cc806e828a","84877f1eb8e5d974d873e06522490155",
+            "5fb8821590a33bacc61e39701cf9b46b","d25bf5f0595bbe24655141438e7a100b"));
+        UnparsedPublicKey::new(&ED25519,key.public_key().as_ref()).verify(b"",signature.as_ref()).unwrap();
+        assert!(UnparsedPublicKey::new(&ED25519,key.public_key().as_ref()).verify(b"x",signature.as_ref()).is_err());
     }
     #[test]fn deny_weak_endpoint_or_identity(){
         assert!(!valid_tls_endpoint("http://backup.example/"));
