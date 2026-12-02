@@ -2,6 +2,7 @@
 //! Path metadata checks alone are not safe against replacement races.
 //! Never log the file content or include it in an error message.
 use std::{error::Error,fs::{self,OpenOptions},io::Read,path::Path};
+use zeroize::Zeroizing;
 type Result<T>=std::result::Result<T,Box<dyn Error+Send+Sync>>;
 
 /// Read one small credential configuration without following the final
@@ -33,17 +34,25 @@ pub fn read_owner_only(path:&Path,max_bytes:u64)->Result<Vec<u8>>{
         if before.dev()!=opened.dev()||before.ino()!=opened.ino(){
             return Err("Credential configuration was replaced while opening".into());
         }
+        // SAFETY: geteuid has no arguments and returns the effective process UID.
+        if opened.uid()!=unsafe { libc::geteuid() } {
+            return Err("Credential config owner does not match effective user".into());
+        }
+        if opened.nlink()!=1 {
+            return Err("Credential config must not have additional hard links".into());
+        }
         if opened.mode()&0o077!=0{
             return Err("Credential config must be owner-only (0600 or stricter)".into());
         }
     }
     // The underlying file can grow after fstat. Never allocate unboundedly.
-    let mut bytes=Vec::new();
-    input.take(max_bytes+1).read_to_end(&mut bytes)?;
+    let mut bytes=Zeroizing::new(Vec::new());
+    input.take(max_bytes+1).read_to_end(&mut *bytes)?;
     if bytes.len() as u64>max_bytes{
         return Err("Credential configuration grew beyond maximum length".into());
     }
-    Ok(bytes)
+    if bytes.is_empty(){return Err("Credential configuration became empty".into());}
+    Ok(std::mem::take(&mut *bytes))
 }
 #[cfg(test)]
 mod tests{
@@ -78,5 +87,11 @@ mod tests{
         symlink(&secret,&link).unwrap();
         assert!(read_owner_only(&link,16_384).is_err());
         assert!(read_owner_only(root.path(),16_384).is_err());
+        let hard=root.path().join("hard-link");
+        fs::hard_link(&secret,&hard).unwrap();
+        assert!(read_owner_only(&secret,16_384).is_err());
+        assert!(read_owner_only(&hard,16_384).is_err());
+        fs::remove_file(hard).unwrap();
+        assert!(read_owner_only(&secret,16_384).is_ok());
     }
 }
