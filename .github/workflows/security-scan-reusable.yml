@@ -91,4 +91,3 @@ jobs:
             echo 'Failure, skipped scans, or missing lockfiles require owner review; no automatic waiver.'
           } >> "$GITHUB_STEP_SUMMARY"
           test "$PYTHON" = success && test "$RUST" = success && test "$SECRETS" = success
-
