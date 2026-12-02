@@ -288,7 +288,7 @@ CHAPTERS = {
       "Acquisisci entità con identità e snapshot verificati.",
       [
         "PVE/PBS, VMware e oVirt usano profili e formati specifici: inventario, media di backup o esportazione secondo il provider. RBD e iSCSI richiedono snapshot o device isolati; FC e NVMe-oF non sono sostituti automaticamente equivalenti.",
-        "Kubernetes, OpenShift/OKD e KubeVirt consentono l'esportazione dei manifest selezionati con token a privilegi minimi; non acquisiscono automaticamente Secret, dischi VM, PVC o etcd."
+        "Kubernetes, OpenShift/OKD e KubeVirt consentono l'esportazione dei manifest selezionati con token a privilegi minimi, paginazione limitata e frequenza API configurabile; non acquisiscono automaticamente Secret, dischi VM, PVC o etcd."
       ],
       [
         "Seleziona l'identità stabile del guest, LUN o risorsa; verifica che sia la sorgente corretta.",
@@ -312,7 +312,7 @@ CHAPTERS = {
       "Due supporti specializzati per archivi e conservazione.",
       [
         "Il plugin Dovecot/Cyrus acquisisce un export immutabile preparato e attestato dall'operatore tramite SSH con host key fissata. Sono verificati hash e dimensione; export automatico e import nativo della mailbox non sono disponibili in questo flusso.",
-        "Tape usa un volume LTFS montato dall'operatore: scrive o rilegge l'archivio age e la sidecar di integrità, con barcode esplicitamente confermato."
+        "Tape usa un volume LTFS montato dall'operatore: inventario delle ricevute con tape-list, scrittura/rilettura dell'archivio age e verifica con barcode confermato."
       ],
       [
         "Prepara l'export mailbox o monta il volume LTFS esatto e controlla il barcode.",
@@ -349,7 +349,7 @@ CHAPTERS = {
       "Pianificazione e controllo del carico",
       "Proteggi le sorgenti senza saturare rete e dischi.",
       [
-        "Configura numero di lavori concorrenti, thread per job, banda in byte/s e soglie CPU/RAM ove supportate. I controlli CPU/RAM sono cooperativi; le politiche non equivalgono a limiti hardware. I budget di trasferimento sono per job salvo specifica indicazione.",
+        "Configura numero di lavori concorrenti, thread per job, banda in byte/s e soglie CPU/RAM ove supportate. I controlli CPU/RAM sono cooperativi; le politiche non equivalgono a limiti hardware. I budget di trasferimento sono per job salvo specifica indicazione; tape condivide la banda tra copia e rilettura checksum, l'API cluster consente un limite richieste/s.",
         "Le opzioni --input-max-transfer-bps e --output-max-transfer-bps agiscono sui flussi supportati; per le destinazioni montate può servire staging cifrato locale. Non tutti i flussi di verifica o metadati sono limitati."
       ],
       [
@@ -791,7 +791,7 @@ CHAPTERS = {
       "Capture entities using verified identities and snapshots.",
       [
         "PVE/PBS, VMware and oVirt use specific profiles and formats: inventory, backup media or exports depending on the provider. RBD and iSCSI require snapshots or isolated devices; FC and NVMe-oF are not interchangeable automatically.",
-        "Kubernetes, OpenShift/OKD and KubeVirt can export selected manifests using a least-privilege token; they do not automatically capture Secrets, VM disks, PVCs or etcd."
+        "Kubernetes, OpenShift/OKD and KubeVirt can export selected manifests using a least-privilege token, bounded pagination and request pacing; they do not automatically capture Secrets, VM disks, PVCs or etcd."
       ],
       [
         "Select the stable guest, LUN or resource identity; confirm the correct source.",
@@ -815,7 +815,7 @@ CHAPTERS = {
       "Specialized media for archiving and retention.",
       [
         "The Dovecot/Cyrus plugin imports an immutable operator-prepared and attested export through SSH with a pinned host key. Hash and length are verified; automatic export and native mailbox import are not provided in this flow.",
-        "Tape uses an operator-mounted LTFS volume: write or read the age archive and integrity sidecar with an explicitly confirmed barcode."
+        "Tape uses an operator-mounted LTFS volume: tape-list inventories receipts, write/read verifies the age archive using the confirmed barcode."
       ],
       [
         "Prepare the mailbox export or mount the exact LTFS volume and check its barcode.",
@@ -852,7 +852,7 @@ CHAPTERS = {
       "Scheduling and load controls",
       "Protect sources without saturating networks and disks.",
       [
-        "Configure concurrent jobs, threads per job, bandwidth in bytes/s and CPU/RAM thresholds where supported. CPU/RAM checks are cooperative rather than hardware limits. Transfer budgets are per job unless stated otherwise.",
+        "Configure concurrent jobs, threads per job, bandwidth in bytes/s and CPU/RAM thresholds where supported. CPU/RAM checks are cooperative rather than hardware limits. Transfer budgets are per job unless stated otherwise; tape shares the budget across copy and checksum readback, while the cluster API supports a requests/s cap.",
         "The --input-max-transfer-bps and --output-max-transfer-bps options apply to supported streams; mounted output may require local encrypted staging. Not every verification or metadata stream is capped."
       ],
       [

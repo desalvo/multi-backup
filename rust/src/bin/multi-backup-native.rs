@@ -18,6 +18,7 @@ fn usage() -> &'static str {
        multi-backup-native plugins list [--role input|output] [--mode backup|restore] [--json]\n\
        multi-backup-native plugins cluster-resource-backup --profile-json OWNER_ONLY_CLUSTER.json --root STORE --identity AGE_KEY --label LABEL (Kubernetes/OpenShift/OKD/KubeVirt manifests; Preview)\n\
        multi-backup-native plugins mail-server-backup --profile-json OWNER_ONLY_MAIL.json --root STORE --identity AGE_KEY --label LABEL (Dovecot/Cyrus pre-export via pinned SSH; Preview)\n\
+       multi-backup-native plugins tape-list --mount EXACT_LTFS --volume BARCODE --confirm-volume BARCODE (receipt inventory, not integrity proof)\n\
        multi-backup-native plugins tape-write|tape-read --mount EXACT_LTFS --volume BARCODE --confirm-volume BARCODE --filename NAME.tar.gz.age --archive LOCAL.tar.gz.age --identity AGE_KEY [--max-transfer-bps RATE] (Preview)\n\
        multi-backup-native plugins ssh-backup --config OWNER_ONLY_SSH.json --root EXISTING_AGE_STORE --identity AGE_PRIVATE --label LABEL [--top-namespace NS] [--max-transfer-bps RATE] [--json] (pinned host key, single version-attested remote file into age chunks)\n\
        multi-backup-native plugins webdav-http-backup --config OWNER_ONLY_WEBDAV.json --source LOCAL_DIR --filename NEW.tar.gz.age --recipient AGE_PUBLIC --identity AGE_PRIVATE [--json] (native trusted HTTPS conditional create-only PUT and independent GET; env MULTI_BACKUP_WEBDAV_PASSWORD)\n\
@@ -506,6 +507,15 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let profile=multi_backup_core::media_plugins::MailProfile::load(Path::new(required(&flags,"--profile-json")?))?;
         let backup=multi_backup_core::media_plugins::backup_mail(&profile,Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),required(&flags,"--label")?)?;
         println!("{}",serde_json::to_string_pretty(&backup)?);
+        return Ok(());
+    }
+    if family=="plugins" && command=="tape-list"{
+        accepted(&flags,&["--mount","--volume","--confirm-volume"])?;
+        let volume=required(&flags,"--volume")?;
+        if required(&flags,"--confirm-volume")?!=volume{return Err("Confirm exact tape volume".into());}
+        let inventory=multi_backup_core::media_plugins::inventory_tape(Path::new(required(&flags,"--mount")?),volume)?;
+        println!("{}",serde_json::to_string_pretty(&inventory)?);
+        if !inventory.problems.is_empty(){return Err("Tape inventory contains incomplete or invalid archives".into());}
         return Ok(());
     }
     if family=="plugins" && matches!(command,"tape-write"|"tape-read") {

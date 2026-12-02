@@ -293,6 +293,20 @@ impl<R:Read> Read for ThrottledReader<R>{
         Ok(n)
     }
 }
+/// Job-local serialized request rate, with no initial request burst.
+pub struct RequestPacer{interval:Option<Duration>,last:Option<Instant>}
+impl RequestPacer{
+    pub fn new(rate:Option<u16>)->Result<Self,String>{
+        if rate.is_some_and(|r|!(1..=100).contains(&r)){return Err("API request rate must be 1..100/s".into());}
+        Ok(Self{interval:rate.map(|r|Duration::from_secs_f64(1.0/f64::from(r))),last:None})
+    }
+    pub fn wait(&mut self){
+        if let (Some(interval),Some(last))=(self.interval,self.last){
+            thread::sleep(interval.saturating_sub(last.elapsed()));
+        }
+        self.last=Some(Instant::now());
+    }
+}
 /// One monotonic, job-local byte budget shared across all files. Limits
 /// logical payload I/O, not metadata, ciphertext amplification or OS caches.
 pub struct StreamBudget { rate:Option<u64>, window:Instant, used:u64 }
@@ -332,6 +346,14 @@ impl StreamBudget {
 }
 #[cfg(test)]
 mod tests{
+    #[test]fn api_request_pacer_no_initial_burst(){
+        use std::time::{Instant,Duration};
+        assert!(super::RequestPacer::new(Some(0)).is_err());
+        assert!(super::RequestPacer::new(Some(101)).is_err());
+        let mut pace=super::RequestPacer::new(Some(5)).unwrap();
+        let start=Instant::now();for _ in 0..3{pace.wait();}
+        assert!(start.elapsed()>=Duration::from_millis(380));
+    }
     #[test]fn job_budget_is_shared_across_files(){
         let mut budget=super::StreamBudget::new(Some(4096)).unwrap();
         let mut out=[0u8;2048];

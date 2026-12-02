@@ -1,9 +1,9 @@
 //! Preview adapters: no raw tape writes, no arbitrary remote commands.
 //! Physical media ownership and mail export consistency remain operator gates.
-use crate::{archive,chunk_store::LogicalBackup,execution_policy::{ExecutionLimits,ThrottledReader},mount_probe,ssh_input};
+use crate::{archive,chunk_store::LogicalBackup,execution_policy::{ExecutionLimits,StreamBudget},mount_probe,ssh_input};
 use serde::{Deserialize,Serialize};
 use sha2::{Digest,Sha256};
-use std::{fs::{self,File,OpenOptions},io::{Read,Write},path::Path};
+use std::{fs::{self,File,OpenOptions},io::{Read,Write},path::Path,time::{Duration,Instant}};
 type Result<T> = std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 
 #[derive(Debug,Deserialize)]
@@ -48,8 +48,21 @@ pub fn backup_mail(profile:&MailProfile,root:&Path,identity:&Path,label:&str)->R
 pub struct TapeReceipt { pub volume:String,pub archive:String,pub bytes:u64,pub sha256:String }
 fn filename(s:&str)->bool{safe_id(s)&&s.ends_with(".tar.gz.age")}
 fn ordinary(path:&Path)->Result<File>{
-    if !fs::symlink_metadata(path)?.file_type().is_file(){return Err("Expected ordinary file, not link or device".into());}
-    Ok(File::open(path)?)
+    let before=fs::symlink_metadata(path)?;
+    if !before.is_file(){return Err("Expected ordinary file, not link or device".into());}
+    let mut options=OpenOptions::new();options.read(true);
+    #[cfg(unix)]{
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK);
+    }
+    let file=options.open(path)?;
+    let opened=file.metadata()?;
+    if !opened.is_file(){return Err("Expected ordinary file descriptor".into());}
+    #[cfg(unix)]{
+        use std::os::unix::fs::MetadataExt;
+        if before.dev()!=opened.dev()||before.ino()!=opened.ino(){return Err("Media file changed during open".into());}
+    }
+    Ok(file)
 }
 fn tape_mount(mount:&Path,volume:&str,write:bool)->Result<()> {
     if !safe_id(volume){return Err("Invalid tape volume ID".into());}
@@ -60,10 +73,13 @@ fn tape_mount(mount:&Path,volume:&str,write:bool)->Result<()> {
     if marker.trim()!=volume{return Err("LTFS volume marker mismatch".into());}
     Ok(())
 }
-fn copy_hash<R:Read,W:Write>(r:R,mut w:W,limits:&ExecutionLimits)->Result<(u64,String)> {
-    let mut r=ThrottledReader::new(r,limits.clone())?;
+fn copy_hash<R:Read,W:Write>(mut r:R,mut w:W,limits:&ExecutionLimits,budget:&mut StreamBudget)->Result<(u64,String)> {
+    limits.check_host()?;
+    let mut check=Instant::now();
     let mut buf=[0u8;65536];let mut bytes=0u64;let mut hash=Sha256::new();
-    loop {let n=r.read(&mut buf)?;if n==0{break;}
+    loop {
+        if check.elapsed()>=Duration::from_secs(1){limits.check_host()?;check=Instant::now();}
+        let n=budget.read(&mut r,&mut buf)?;if n==0{break;}
         bytes=bytes.checked_add(n as u64).ok_or("size overflow")?;
         hash.update(&buf[..n]);w.write_all(&buf[..n])?;
     }
@@ -74,9 +90,16 @@ fn receipt_path(mount:&Path,name:&str)->std::path::PathBuf{mount.join(format!("{
 /// Never overwrite, format, erase, rewind or automatically delete partial data.
 pub fn write_tape(mount:&Path,volume:&str,name:&str,source:&Path,identity:&Path,
                   limits:&ExecutionLimits)->Result<TapeReceipt>{
+    write_tape_inner(mount,volume,name,source,identity,limits,&||tape_mount(mount,volume,true))
+}
+// The private guard seam is used by tests only; public commands always enforce
+// the kernel LTFS mount probe and volume marker.
+fn write_tape_inner(mount:&Path,volume:&str,name:&str,source:&Path,identity:&Path,
+    limits:&ExecutionLimits,guard:&dyn Fn()->Result<()>)->Result<TapeReceipt>{
     limits.check_host()?;
+    let mut budget=StreamBudget::new(limits.max_transfer_bytes_per_sec)?;
     if !filename(name){return Err("Invalid tape archive filename".into());}
-    tape_mount(mount,volume,true)?;
+    guard()?;
     let source_file=ordinary(source)?;
     if fs::canonicalize(identity)?.starts_with(fs::canonicalize(mount)?){return Err("Age private identity must not be stored on tape".into());}
     archive::verify(source,identity)?;
@@ -84,12 +107,13 @@ pub fn write_tape(mount:&Path,volume:&str,name:&str,source:&Path,identity:&Path,
     let receipt_file=receipt_path(mount,name);
     if fs::symlink_metadata(&receipt_file).is_ok(){return Err("Tape receipt already exists".into());}
     let mut out=OpenOptions::new().write(true).create_new(true).open(&dest)?;
-    let (bytes,sha256)=copy_hash(source_file,&mut out,limits)?;
+    let (bytes,sha256)=copy_hash(source_file,&mut out,limits,&mut budget)?;
     out.sync_all()?;drop(out);
-    tape_mount(mount,volume,true)?;
-    let (actual,digest)=copy_hash(ordinary(&dest)?,std::io::sink(),limits)?;
+    guard()?;
+    let (actual,digest)=copy_hash(ordinary(&dest)?,std::io::sink(),limits,&mut budget)?;
     if actual!=bytes||digest!=sha256{return Err("Tape readback mismatch; no completion receipt".into());}
     archive::verify(&dest,identity)?;
+    guard()?;
     let receipt=TapeReceipt{volume:volume.into(),archive:name.into(),bytes,sha256};
     let mut f=OpenOptions::new().write(true).create_new(true).open(receipt_file)?;
     serde_json::to_writer(&mut f,&receipt)?;f.sync_all()?;
@@ -98,27 +122,70 @@ pub fn write_tape(mount:&Path,volume:&str,name:&str,source:&Path,identity:&Path,
 /// Read ciphertext to a new local file; verify digest and age before publication.
 pub fn read_tape(mount:&Path,volume:&str,name:&str,dest:&Path,identity:&Path,
                  limits:&ExecutionLimits)->Result<TapeReceipt>{
-    limits.check_host()?;
+    read_tape_inner(mount,volume,name,dest,identity,limits,&||tape_mount(mount,volume,false))
+}
+fn load_receipt(mount:&Path,volume:&str,name:&str)->Result<TapeReceipt>{
     if !filename(name){return Err("Invalid tape archive filename".into());}
-    tape_mount(mount,volume,false)?;
     let mut raw=Vec::new();ordinary(&receipt_path(mount,name))?.take(4097).read_to_end(&mut raw)?;
     if raw.len()>4096{return Err("Oversized tape receipt".into());}
     let receipt:TapeReceipt=serde_json::from_slice(&raw)?;
     if receipt.volume!=volume||receipt.archive!=name||receipt.bytes==0||receipt.sha256.len()!=64||!receipt.sha256.bytes().all(|b|b.is_ascii_hexdigit()){
         return Err("Tape receipt identity mismatch".into());
     }
+    Ok(receipt)
+}
+fn read_tape_inner(mount:&Path,volume:&str,name:&str,dest:&Path,identity:&Path,
+    limits:&ExecutionLimits,guard:&dyn Fn()->Result<()>)->Result<TapeReceipt>{
+    limits.check_host()?;
+    let mut budget=StreamBudget::new(limits.max_transfer_bytes_per_sec)?;
+    guard()?;
+    let receipt=load_receipt(mount,volume,name)?;
     if fs::symlink_metadata(dest).is_ok(){return Err("Restore file exists".into());}
     let parent=dest.parent().filter(|p|!p.as_os_str().is_empty()).ok_or("Explicit destination parent required")?;
     let tape_root=fs::canonicalize(mount)?;
     if fs::canonicalize(parent)?.starts_with(&tape_root)||fs::canonicalize(identity)?.starts_with(&tape_root){return Err("Recovery file and private identity must remain outside tape".into());}
     if !dest.to_string_lossy().ends_with(".tar.gz.age"){return Err("Destination must end in .tar.gz.age".into());}
     let mut temp=tempfile::Builder::new().suffix(".tar.gz.age").tempfile_in(parent)?;
-    let (bytes,digest)=copy_hash(ordinary(&mount.join(name))?.take(receipt.bytes.checked_add(1).ok_or("size overflow")?),temp.as_file_mut(),limits)?;
+    let (bytes,digest)=copy_hash(ordinary(&mount.join(name))?.take(receipt.bytes.checked_add(1).ok_or("size overflow")?),temp.as_file_mut(),limits,&mut budget)?;
     if bytes!=receipt.bytes||digest!=receipt.sha256{return Err("Tape archive integrity mismatch".into());}
     temp.as_file().sync_all()?;
     archive::verify(temp.path(),identity)?;
+    guard()?;
     temp.persist_noclobber(dest)?;
     Ok(receipt)
+}
+/// Read-only inventory of the loaded cartridge, without seeking through all
+/// ciphertext. A matching receipt and size are not proof of content integrity.
+#[derive(Debug,Serialize)]
+pub struct TapeInventory{pub volume:String,pub completed:Vec<TapeReceipt>,pub problems:Vec<String>}
+pub fn inventory_tape(mount:&Path,volume:&str)->Result<TapeInventory>{
+    inventory_inner(mount,volume,&||tape_mount(mount,volume,false))
+}
+fn inventory_inner(mount:&Path,volume:&str,guard:&dyn Fn()->Result<()>)->Result<TapeInventory>{
+    guard()?;
+    let mut names=std::collections::BTreeSet::new();
+    for (i,entry) in fs::read_dir(mount)?.enumerate(){
+        if i>=4096{return Err("Tape inventory exceeds 4096 directory entries".into());}
+        let entry=entry?;
+        let name=entry.file_name();
+        let Some(name)=name.to_str() else{continue};
+        if filename(name){names.insert(name.to_string());}
+        else if let Some(base)=name.strip_suffix(".complete.json"){
+            if filename(base){names.insert(base.to_string());}
+        }
+    }
+    let mut completed=Vec::new();let mut problems=Vec::new();
+    for name in names{
+        match load_receipt(mount,volume,&name).and_then(|r|{
+            if ordinary(&mount.join(&name))?.metadata()?.len()!=r.bytes{return Err("Archive length mismatch".into());}
+            Ok(r)
+        }){
+            Ok(r)=>completed.push(r),
+            Err(_)=>problems.push(format!("{name}: missing/invalid receipt or archive length mismatch"))
+        }
+    }
+    guard()?;
+    Ok(TapeInventory{volume:volume.into(),completed,problems})
 }
 #[cfg(test)]
 mod tests{
@@ -129,9 +196,51 @@ mod tests{
     }
     #[test]fn copy_is_bounded_and_hashes_exact_bytes(){
         let mut out=Vec::new();let limits=ExecutionLimits{max_transfer_bytes_per_sec:Some(65536),..Default::default()};
-        let (bytes,hash)=copy_hash(&b"abc"[..],&mut out,&limits).unwrap();
+        let mut budget=StreamBudget::new(limits.max_transfer_bytes_per_sec).unwrap();
+        let (bytes,hash)=copy_hash(&b"abc"[..],&mut out,&limits,&mut budget).unwrap();
         assert_eq!(bytes,3);assert_eq!(out,b"abc");
         assert_eq!(hash,"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    }
+    #[test]fn real_age_media_protocol_on_disposable_filesystem(){
+        use std::process::Command;
+        let temp=tempfile::tempdir().unwrap();
+        let root=temp.path();let key=root.join("key");
+        assert!(Command::new("age-keygen").arg("-o").arg(&key).output().unwrap().status.success());
+        let recipient=String::from_utf8(Command::new("age-keygen").arg("-y").arg(&key).output().unwrap().stdout).unwrap();
+        let src=root.join("source");fs::create_dir(&src).unwrap();fs::write(src.join("proof"),b"tape recovery proof").unwrap();
+        let original=root.join("original.tar.gz.age");archive::create(&src,&original,recipient.trim(),"fixture").unwrap();
+        let tape=root.join("media");fs::create_dir(&tape).unwrap();
+        let marker=tape.join(".multi-backup-volume-id");fs::write(&marker,b"ABC123L9\n").unwrap();
+        let guard=||->Result<()>{
+            if fs::read_to_string(&marker)?.trim()!="ABC123L9"{return Err("Wrong media".into());}Ok(())
+        };
+        let name="backup.tar.gz.age";let limits=ExecutionLimits{max_concurrent_jobs:1,threads_per_job:1,..Default::default()};
+        // Public operation must still refuse ordinary filesystems.
+        assert!(write_tape(&tape,"ABC123L9",name,&original,&key,&limits).is_err());
+        let receipt=write_tape_inner(&tape,"ABC123L9",name,&original,&key,&limits,&guard).unwrap();
+        assert_eq!(inventory_inner(&tape,"ABC123L9",&guard).unwrap().completed,vec![receipt.clone()]);
+        assert!(write_tape_inner(&tape,"ABC123L9",name,&original,&key,&limits,&guard).is_err());
+        fs::write(tape.join("unfinished.tar.gz.age"),b"partial").unwrap();
+        assert_eq!(inventory_inner(&tape,"ABC123L9",&guard).unwrap().problems.len(),1);
+        let recovered=root.join("recovered.tar.gz.age");
+        assert_eq!(read_tape_inner(&tape,"ABC123L9",name,&recovered,&key,&limits,&guard).unwrap(),receipt);
+        assert_eq!(fs::read(&recovered).unwrap(),fs::read(&original).unwrap());
+        let output=root.join("restored");archive::extract(&recovered,&key,&output).unwrap();
+        assert_eq!(fs::read(output.join("fixture/proof")).unwrap(),b"tape recovery proof");
+        assert!(read_tape_inner(&tape,"ABC123L9",name,&recovered,&key,&limits,&guard).is_err());
+        let mut corrupt=fs::read(tape.join(name)).unwrap();corrupt[0]^=1;fs::write(tape.join(name),corrupt).unwrap();
+        let refused=root.join("refused.tar.gz.age");
+        assert!(read_tape_inner(&tape,"ABC123L9",name,&refused,&key,&limits,&guard).is_err());
+        assert!(!refused.exists());
+        fs::write(&marker,b"WRONG").unwrap();
+        assert!(inventory_inner(&tape,"ABC123L9",&guard).is_err());
+    }
+    #[test]fn tape_copy_budget_spans_write_and_readback(){
+        let limits=ExecutionLimits{max_transfer_bytes_per_sec:Some(1024),..Default::default()};
+        let mut budget=StreamBudget::new(limits.max_transfer_bytes_per_sec).unwrap();
+        let start=Instant::now();
+        for _ in 0..2{copy_hash(&[42u8;1024][..],std::io::sink(),&limits,&mut budget).unwrap();}
+        assert!(start.elapsed()>=Duration::from_millis(900));
     }
     #[test]fn ordinary_directory_cannot_be_used_as_tape(){
         let temp=tempfile::tempdir().unwrap();
