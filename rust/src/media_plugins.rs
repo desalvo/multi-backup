@@ -41,7 +41,7 @@ impl MailProfile {
 pub fn backup_mail(profile:&MailProfile,root:&Path,identity:&Path,label:&str)->Result<LogicalBackup>{
     profile.validate()?;
     ssh_input::backup_file_with_limits(&profile.ssh,root,identity,label,
-        &format!("mailboxes/{}/{}",profile.engine.id(),profile.mailbox),&profile.limits)
+        &format!("mailboxes/{}/{}",profile.engine.id(),hex::encode(Sha256::digest(profile.mailbox.as_bytes()))),&profile.limits)
 }
 #[derive(Debug,Clone,PartialEq,Eq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -293,8 +293,57 @@ impl<R:Read> Read for ThrottledReader<R>{
         Ok(n)
     }
 }
+/// One monotonic, job-local byte budget shared across all files. Limits
+/// logical payload I/O, not metadata, ciphertext amplification or OS caches.
+pub struct StreamBudget { rate:Option<u64>, window:Instant, used:u64 }
+impl StreamBudget {
+    pub fn new(rate:Option<u64>)->Result<Self,String>{
+        let limits=ExecutionLimits{max_transfer_bytes_per_sec:rate,..Default::default()};
+        limits.validate()?;
+        Ok(Self{rate,window:Instant::now(),used:0})
+    }
+    fn allowance(&mut self,wanted:usize)->usize{
+        let Some(rate)=self.rate else{return wanted;};
+        if self.window.elapsed()>=Duration::from_secs(1){
+            self.window=Instant::now();self.used=0;
+        }
+        if self.used>=rate {
+            thread::sleep(Duration::from_secs(1).saturating_sub(self.window.elapsed()));
+            self.window=Instant::now();self.used=0;
+        }
+        wanted.min((rate-self.used).min(usize::MAX as u64) as usize)
+    }
+    pub fn read<R:Read>(&mut self,reader:&mut R,buf:&mut[u8])->io::Result<usize>{
+        if buf.is_empty(){return Ok(0);}
+        let allowed=self.allowance(buf.len());
+        let n=reader.read(&mut buf[..allowed])?;
+        self.used=self.used.saturating_add(n as u64);
+        Ok(n)
+    }
+    pub fn write_all<W:Write>(&mut self,writer:&mut W,mut buf:&[u8])->io::Result<()>{
+        while !buf.is_empty(){
+            let allowed=self.allowance(buf.len());
+            writer.write_all(&buf[..allowed])?;
+            self.used=self.used.saturating_add(allowed as u64);
+            buf=&buf[allowed..];
+        }
+        Ok(())
+    }
+}
 #[cfg(test)]
 mod tests{
+    #[test]fn job_budget_is_shared_across_files(){
+        let mut budget=super::StreamBudget::new(Some(4096)).unwrap();
+        let mut out=[0u8;2048];
+        let first=budget.read(&mut &b"abc"[..],&mut out).unwrap();
+        assert_eq!(first,3);
+        let mut target=Vec::new();
+        budget.write_all(&mut target,&b"def"[..]).unwrap();
+        assert_eq!(target,b"def");
+        assert_eq!(budget.used,6);
+        assert!(super::StreamBudget::new(Some(0)).is_err());
+    }
+
     use super::*;
     fn private_tempdir()->tempfile::TempDir{
         let directory=tempfile::tempdir().unwrap();

@@ -316,6 +316,12 @@ impl Store {
                                exclude_attested_davfs_cache:bool,
                                live:&dyn Fn(bool)->Result<(),String>)
         ->Res<LogicalBackup> {
+        self.backup_in_namespace_mode_guard_filtered_limited(identity,label,top_namespace,sources,kind,parent_id,exclude_attested_davfs_cache,live,None)
+    }
+    pub fn backup_in_namespace_mode_guard_filtered_limited(&self,identity:&Path,label:&str,
+        top_namespace:&str,sources:&[Source],kind:BackupKind,parent_id:Option<&str>,
+        exclude_attested_davfs_cache:bool,live:&dyn Fn(bool)->Result<(),String>,source_bps:Option<u64>)->Res<LogicalBackup>{
+        let mut budget=crate::execution_policy::StreamBudget::new(source_bps)?;
         live(false)?;
         if !top_namespace.is_empty() && !crate::backup_policy::safe_namespace(top_namespace) {
             return Err("Unsafe top namespace".into());
@@ -375,9 +381,15 @@ impl Store {
                 let mut bytes = 0u64;
                 loop {
                     live(false)?;
-                    let mut block = Vec::new();
-                    (&mut input).take(self.cfg.chunk_bytes as u64).read_to_end(&mut block)
-                        .map_err(|e|format!("Reading mounted source file {}: {e}",file.path().display()))?;
+                    let mut block = Vec::with_capacity(self.cfg.chunk_bytes);
+                    let mut buf=[0u8;65536];
+                    while block.len()<self.cfg.chunk_bytes {
+                        let count=(self.cfg.chunk_bytes-block.len()).min(buf.len());
+                        let n=budget.read(&mut input,&mut buf[..count])
+                            .map_err(|e|format!("Reading mounted source file {}: {e}",file.path().display()))?;
+                        if n==0{break;}
+                        block.extend_from_slice(&buf[..n]);
+                    }
                     if block.is_empty() { break; }
                     bytes = bytes.checked_add(block.len() as u64).ok_or("File too large")?;
                     chunks.push(self.save_chunk(identity, &block)?);
@@ -536,6 +548,11 @@ impl Store {
     /// the SAME logical backup, with a single atomic fresh destination.
     pub fn restore_many(&self, identity: &Path, id: &str, selections:&[String],
                    dest: &Path) -> Res<usize> {
+        self.restore_many_limited(identity,id,selections,dest,None)
+    }
+    pub fn restore_many_limited(&self,identity:&Path,id:&str,selections:&[String],
+                                dest:&Path,output_bps:Option<u64>)->Res<usize>{
+        let mut budget=crate::execution_policy::StreamBudget::new(output_bps)?;
         // In-flight restore is a live reader; hold the GC/purge lock for its
         // entire verified chunk stream and atomic new-directory publication.
         let _reader_guard=self.app_lock()?;
@@ -558,7 +575,7 @@ impl Store {
             dir(target.parent().ok_or("Invalid target")?)?;
             let mut output=OpenOptions::new().write(true).create_new(true).open(target)?;
             for chunk in &file.chunks {
-                output.write_all(&self.read_chunk(identity,chunk)?)?;
+                budget.write_all(&mut output,&self.read_chunk(identity,chunk)?)?;
             }
             output.sync_all()?;
             count+=1;

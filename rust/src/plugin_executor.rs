@@ -91,6 +91,14 @@ fn backup_with_mode_guard_filtered(input: &str, output: &str, source: &Path,
               parent_id:Option<&str>,exclude_attested_davfs_cache:bool,
               live:&dyn Fn(bool)->std::result::Result<(),String>)
               -> Result<LogicalBackup> {
+    backup_limited(input,output,source,root,identity,label,namespace,top_namespace,snapshot_attested,
+        gpfs_access,kind,parent_id,exclude_attested_davfs_cache,live,None)
+}
+pub fn backup_limited(input:&str,output:&str,source:&Path,root:&Path,identity:&Path,
+        label:&str,namespace:&str,top_namespace:&str,snapshot_attested:bool,gpfs_access:Option<GpfsAccess>,
+        kind:BackupKind,parent_id:Option<&str>,exclude_attested_davfs_cache:bool,
+        live:&dyn Fn(bool)->std::result::Result<(),String>,source_bps:Option<u64>)->Result<LogicalBackup>{
+    crate::execution_policy::StreamBudget::new(source_bps)?;
     live(false)?;
     if exclude_attested_davfs_cache && input!="webdav" {
         return Err("Davfs2 cache exclusion is only valid for a verified WebDAV input".into());
@@ -122,9 +130,9 @@ fn backup_with_mode_guard_filtered(input: &str, output: &str, source: &Path,
         return Err("Backup requires a nonempty label".into());
     }
     let store = Store::open(&root, &identity)?;
-    let snapshot = store.backup_in_namespace_mode_guard_filtered(&identity,label,top_namespace,
+    let snapshot = store.backup_in_namespace_mode_guard_filtered_limited(&identity,label,top_namespace,
         &[Source { namespace: namespace.to_owned(), directory: source }],
-        kind,parent_id,exclude_attested_davfs_cache,live)?;
+        kind,parent_id,exclude_attested_davfs_cache,live,source_bps)?;
     if !store.verify(&identity, &snapshot.id)?.healthy {
         return Err("Created backup did not pass encrypted integrity verification".into());
     }
@@ -143,6 +151,11 @@ pub fn restore(input: &str, output: &str, root: &Path, identity: &Path,
 pub fn restore_with_gpfs_access(input: &str, output: &str, root: &Path, identity: &Path,
                id: &str, destination: &Path, selection: Option<&str>,
                gpfs_access: Option<GpfsAccess>) -> Result<usize> {
+    restore_limited(input,output,root,identity,id,destination,selection,gpfs_access,None)
+}
+pub fn restore_limited(input:&str,output:&str,root:&Path,identity:&Path,id:&str,
+    destination:&Path,selection:Option<&str>,gpfs_access:Option<GpfsAccess>,output_bps:Option<u64>)->Result<usize>{
+    crate::execution_policy::StreamBudget::new(output_bps)?;
     supported_pair(Mode::Restore, input, output)?;
     if (output=="gpfs") != gpfs_access.is_some(){
         return Err("GPFS protocol restore requires --output-gpfs-access ces-nfs|ces-smb and other destinations reject it".into());
@@ -184,7 +197,8 @@ pub fn restore_with_gpfs_access(input: &str, output: &str, root: &Path, identity
             return Err("Refusing to restore a backup with unrecoverable integrity errors".into());
         }
     }
-    store.restore(&identity, id, selection, &full_destination)
+    let selected:Vec<String>=selection.iter().map(|s|s.to_string()).collect();
+    store.restore_many_limited(&identity,id,&selected,&full_destination,output_bps)
 }
 
 #[cfg(test)]

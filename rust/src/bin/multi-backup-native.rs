@@ -67,8 +67,8 @@ fn usage() -> &'static str {
        multi-backup-native plugins afs-restore-plan --target-json NEW_VOLUME_TARGET.json [--json]\n\
        multi-backup-native plugins afs-restore-new --target-json NEW_VOLUME_TARGET.json --root STORE --identity AGE_KEY --id BACKUP_ID --confirm-target CELL:SERVER:/vicepXX:NEWNAME [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins probe --plugin gpfs|sshfs|webdav|nfs|smb|cephfs|glusterfs|lustre --mount PREMOUNTED_DIR [--access ces-nfs|ces-smb] [--json]\n\
-       multi-backup-native plugins backup --input posix|nfs|smb|sshfs|gpfs|webdav|cephfs|glusterfs|lustre --output posix --source DIR --root STORE --identity AGE_KEY --label NAME [--namespace NAME] [--top-namespace PATH] [--source-snapshot-attested] [--davfs-cache-not-on-remote] [--input-gpfs-access ces-nfs|ces-smb] [--json]\n\
-       multi-backup-native plugins restore --input posix --output posix|nfs|smb|gpfs|sshfs|cephfs|glusterfs|lustre --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--selection PATH] [--output-gpfs-access ces-nfs|ces-smb] [--json]\n\
+       multi-backup-native plugins backup --input posix|nfs|smb|sshfs|gpfs|webdav|cephfs|glusterfs|lustre --output posix --source DIR --root STORE --identity AGE_KEY --label NAME [--namespace NAME] [--top-namespace PATH] [--source-snapshot-attested] [--davfs-cache-not-on-remote] [--input-gpfs-access ces-nfs|ces-smb] [--input-max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins restore --input posix --output posix|nfs|smb|gpfs|sshfs|cephfs|glusterfs|lustre --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--selection PATH] [--output-gpfs-access ces-nfs|ces-smb] [--output-max-transfer-bps RATE] [--json]\n\
        multi-backup-native schedule run --config JOBS.json --state PRIVATE_STATE.json [--force] [--json]\n\
        multi-backup-native schedule daemon --config JOBS.json --state PRIVATE_STATE.json [--poll-seconds 60]\n\
        multi-backup-native storage init --root DIR --recipient age1KEY [--chunk-mib 4] [--compressor zstd|xz|gzip|none]\n\
@@ -1055,11 +1055,11 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 accepted(&flags, &["--input","--output","--source","--root",
                                     "--identity","--label","--namespace","--top-namespace",
                                     "--source-snapshot-attested","--davfs-cache-not-on-remote","--input-gpfs-access",
-                                    "--mode","--parent"])?;
+                                    "--mode","--parent","--input-max-transfer-bps"])?;
                 let kind=chunk_store::BackupKind::parse(
                     flags.get("--mode").copied().unwrap_or("full"))?;
-                let snapshot = if flags.contains_key("--davfs-cache-not-on-remote") {
-                    plugin_executor::backup_with_mode_davfs_cache_attested(
+                let source_bps=flags.get("--input-max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?;
+                let snapshot=plugin_executor::backup_limited(
                     required(&flags,"--input")?,required(&flags,"--output")?,
                     Path::new(required(&flags,"--source")?),
                     Path::new(required(&flags,"--root")?),
@@ -1069,35 +1069,24 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                     flags.get("--top-namespace").copied().unwrap_or(""),
                     flags.contains_key("--source-snapshot-attested"),
                     flags.get("--input-gpfs-access").map(|v|plugins::GpfsAccess::parse(v)).transpose()?,
-                    kind,flags.get("--parent").copied())
-                } else {
-                    plugin_executor::backup_with_mode(
-                    required(&flags,"--input")?,required(&flags,"--output")?,
-                    Path::new(required(&flags,"--source")?),
-                    Path::new(required(&flags,"--root")?),
-                    Path::new(required(&flags,"--identity")?),
-                    required(&flags,"--label")?,
-                    flags.get("--namespace").copied().unwrap_or("files"),
-                    flags.get("--top-namespace").copied().unwrap_or(""),
-                    flags.contains_key("--source-snapshot-attested"),
-                    flags.get("--input-gpfs-access").map(|v|plugins::GpfsAccess::parse(v)).transpose()?,
-                    kind,flags.get("--parent").copied())
-                }?;
+                    kind,flags.get("--parent").copied(),flags.contains_key("--davfs-cache-not-on-remote"),
+                    &|_|Ok(()),source_bps)?;
                 if json { println!("{}",serde_json::to_string_pretty(&snapshot)?); }
                 else {println!("Verified encrypted plugin backup {} ({} files)",
                               snapshot.id,snapshot.entries.len());}
             },
             "restore" => {
                 accepted(&flags, &["--input","--output","--root","--identity",
-                                    "--id","--destination","--selection","--output-gpfs-access"])?;
-                let count = plugin_executor::restore_with_gpfs_access(
+                                    "--id","--destination","--selection","--output-gpfs-access","--output-max-transfer-bps"])?;
+                let output_bps=flags.get("--output-max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?;
+                let count = plugin_executor::restore_limited(
                     required(&flags,"--input")?,required(&flags,"--output")?,
                     Path::new(required(&flags,"--root")?),
                     Path::new(required(&flags,"--identity")?),
                     required(&flags,"--id")?,
                     Path::new(required(&flags,"--destination")?),
                     flags.get("--selection").copied(),
-                    flags.get("--output-gpfs-access").map(|v|plugins::GpfsAccess::parse(v)).transpose()?)?;
+                    flags.get("--output-gpfs-access").map(|v|plugins::GpfsAccess::parse(v)).transpose()?,output_bps)?;
                 if json { println!("{}",serde_json::json!({"restored_files":count})); }
                 else {println!("Restored {count} verified files to a new directory");}
             },
