@@ -1,7 +1,7 @@
 //! Standalone native Rust encrypted backup CLI. Native plugin execution is
 //! the primary development path; Python data migration is optional.
 #[cfg(target_os="linux")]
-use multi_backup_core::{iscsi_snapshot, iscsi_new_lun, pve_media, pve_guest_restore, pbs_pve_guest_restore, pbs_native};
+use multi_backup_core::{nvmeof_snapshot, iscsi_snapshot, iscsi_new_lun, pve_media, pve_guest_restore, pbs_pve_guest_restore, pbs_native};
 use multi_backup_core::{portable, chunk_store, archive, archive_management, checkpoint_audit, dropbox_client, dropbox_hash, icloud_drive, cloud_drive, github_client, journal, remote_restore, updater, vault, immutable_vault, worm_vault, s3_vault, plugins, virtualization_inventory, hypervisor_inventory, vmware_ovf, ovirt_imageio, plugin_executor, mounted_output, webdav_output, ssh_input, oracle_rman, rbd_native, fs_metadata_archive, backup_chain, account_restore, scheduler, afs_volume, database, execution_policy::ExecutionLimits};
 use zeroize::Zeroizing;
 use std::io::{self, Read};
@@ -61,6 +61,8 @@ fn usage() -> &'static str {
        multi-backup-native plugins pve-media-restore-offline --root STORE --identity KEY --id HASH --destination NEW_DIR [--json]\n\
        multi-backup-native plugins pbs-disk-backup --snapshot-json PBS.json --root STORE --identity KEY --label NAME [--json] (official PBS client VM image to age chunks)\n\
        multi-backup-native plugins pbs-disk-restore-offline --root STORE --identity KEY --id HASH --destination NEW_DIR [--json]\n\
+       multi-backup-native plugins nvmeof-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--json] (read-only NVMe/TCP preview)\n\
+       multi-backup-native plugins nvmeof-restore-image --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json] (offline raw image only)\n\
        multi-backup-native plugins iscsi-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--json] (read-only attested iSCSI LUN to age chunks)\n\
        multi-backup-native plugins iscsi-restore-image --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json] (offline raw image only; never writes to a LUN)\n\
        multi-backup-native plugins iscsi-restore-new-tgt --root STORE --identity AGE_KEY --id BACKUP_ID --backing-dir EXISTING_PRIVATE_DIR --target-iqn UNIQUE_IQN --target-id HIGH_ID [--json] (localhost Linux TGT only: NEW LUN, SHA256 readback)\n\
@@ -396,6 +398,28 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             Path::new(required(&flags,"--destination")?))?;
         if json{println!("{}",serde_json::to_string_pretty(&r)?);}
         else{println!("PBS disk image restored offline: {}",r.id);}
+        return Ok(());
+    }
+    #[cfg(target_os="linux")]
+    if family=="plugins" && command=="nvmeof-snapshot-backup" {
+        if password_stdin{return Err("NVMe/TCP requires an owner-only snapshot attestation".into());}
+        accepted(&flags,&["--snapshot-json","--root","--identity","--label"])?;
+        let snapshot=nvmeof_snapshot::Snapshot::load(Path::new(required(&flags,"--snapshot-json")?))?;
+        let item=nvmeof_snapshot::backup(&snapshot,Path::new(required(&flags,"--root")?),
+            Path::new(required(&flags,"--identity")?),required(&flags,"--label")?)?;
+        if json{println!("{}",serde_json::to_string_pretty(&item)?);}
+        else{println!("Verified read-only NVMe/TCP namespace encrypted: {}",item.backup_id);}
+        return Ok(());
+    }
+    #[cfg(target_os="linux")]
+    if family=="plugins" && command=="nvmeof-restore-image" {
+        if password_stdin{return Err("NVMe offline restore requires an age identity".into());}
+        accepted(&flags,&["--root","--identity","--id","--destination"])?;
+        let item=nvmeof_snapshot::restore_new_local(Path::new(required(&flags,"--root")?),
+            Path::new(required(&flags,"--identity")?),required(&flags,"--id")?,
+            Path::new(required(&flags,"--destination")?))?;
+        if json{println!("{}",serde_json::to_string_pretty(&item)?);}
+        else{println!("Encrypted NVMe image restored into NEW local directory: {}",item.backup_id);}
         return Ok(());
     }
     #[cfg(target_os="linux")]
