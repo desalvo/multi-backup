@@ -731,6 +731,28 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
         tokio::task::spawn_blocking(monitoring::snmp_status).await??;
         return Ok(());
     }
+    let args:Vec<String>=std::env::args().skip(1).collect();
+    if args.first().is_some_and(|s|s=="recover-local-storage"){
+        if args.len()!=5||args[4]!="FENCED"{return Err("Usage: multi-backup-server recover-local-storage STORAGE_ID OLD_REPLICA NEW_REPLICA FENCED (both servers stopped; exclusive disk attachment)".into());}
+        tokio::task::spawn_blocking(move||->Result<(),Box<dyn std::error::Error+Send+Sync>>{
+            let registry=multi_backup_core::local_recovery::Registry::load(&PathBuf::from(std::env::var_os("MULTI_BACKUP_LOCAL_RECOVERY_REGISTRY").ok_or("Missing recovery registry")?))?;
+            let key=PathBuf::from(std::env::var_os("MULTI_BACKUP_AGE_IDENTITY_FILE").ok_or("Missing original age identity")?);
+            let report=registry.discover(&key)?;
+            let context=cluster_worker::RecoveryContext{report,identity:key,primary_alias:std::env::var("MULTI_BACKUP_CLUSTER_CATALOG_STORAGE_ID").ok()};
+            let entity=context.report.entities.iter().find(|e|e.kind==multi_backup_core::local_recovery::Kind::Store&&context.matches_store(&args[1],&e.id)).ok_or("No authenticated registered store for this cluster ID")?;
+            let (path,id)=context.report.resolve_checked(&entity.previous_path,multi_backup_core::local_recovery::Kind::Store,&context.identity)?;
+            if !context.matches_store(&args[1],&id){return Err("Storage identity mismatch".into());}
+            let store=multi_backup_core::chunk_store::Store::open(&path,&context.identity)?;
+            for snapshot in store.list(&context.identity)?{
+                if !store.verify(&context.identity,&snapshot.id)?.healthy{return Err("Store contains an unhealthy snapshot; transfer blocked".into());}
+            }
+            let db=cluster::Database::configured()?.ok_or("Cluster DB not configured")?;
+            let count=db.transfer_local_storage(&args[1],&args[2],&args[3],true,&|lease|context.validate_local_job(lease))?;
+            println!("Transferred authenticated local storage; {count} pending job specifications checked. Quarantined jobs remain quarantined.");
+            Ok(())
+        }).await??;
+        return Ok(());
+    }
     let name=std::env::var("MULTI_BACKUP_ADMIN_USER")?;
     let hash=read_hash(&std::env::var("MULTI_BACKUP_ADMIN_HASH_FILE")?)?;
     let origin=std::env::var("MULTI_BACKUP_PUBLIC_ORIGIN")?;
@@ -744,6 +766,7 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
     let identity=std::env::var_os("MULTI_BACKUP_AGE_IDENTITY_FILE").map(PathBuf::from);
     let mut immutable_vault_root=std::env::var_os("MULTI_BACKUP_IMMUTABLE_VAULT_ROOT").map(PathBuf::from);
     let mut expected_storage_id=None;
+    let mut recovery_context=None;
     // Opt-in registry: discover only before registering a replica or starting workers.
     // Missing, duplicate, inaccessible or wrong-key entities fail startup rather
     // than falling back to an empty directory or a different valid store.
@@ -758,12 +781,10 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
         expected_storage_id=Some(report.primary_id()?.to_string());
         if let Some(vault)=immutable_vault_root.as_mut(){*vault=report.remap_registered(vault)?;}
         root=resolved;
-        // The existing distributed executor stores absolute paths in PostgreSQL.
-        // Never start it after relocation until its jobs have been explicitly
-        // reconciled and ownership/fencing checked by the administrator.
-        if std::env::var("MULTI_BACKUP_CLUSTER_EXECUTOR").ok().as_deref()==Some("enabled"){
-            return Err("Local recovery registry requires distributed executor disabled pending explicit job-path and replica ownership reconciliation".into());
-        }
+        recovery_context=Some(cluster_worker::RecoveryContext{
+            report,identity:identity.clone().ok_or("Missing recovery identity")?,
+            primary_alias:std::env::var("MULTI_BACKUP_CLUSTER_CATALOG_STORAGE_ID").ok()
+        });
     }
     if let Some(vault_root)=&immutable_vault_root {
         // Independent filesystem is an operator responsibility. Never allow
@@ -835,7 +856,7 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
             // Explicit opt-in only: shared filesystem jobs can be processed by
             // any replica. Local filesystems stay pinned to their owner.
             // Fencing of commits after lease loss is still an RC requirement.
-            tokio::spawn(cluster_worker::spawn(db.clone(),replica.clone()));
+            tokio::spawn(cluster_worker::spawn(db.clone(),replica.clone(),recovery_context.clone()));
         }
         // Bare metal and Kubernetes share the same PostgreSQL inventory.
         // Each replica publishes only its own cryptographically decoded local
@@ -848,6 +869,7 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
             let catalog_db=db.clone();
             let catalog_root=root.clone();
             let catalog_replica=replica.clone();
+            let catalog_expected=expected_storage_id.clone();
             tokio::spawn(async move{
                 let mut timer=tokio::time::interval(Duration::from_secs(60));
                 loop {
@@ -857,8 +879,10 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
                     let key=key.clone();
                     let id=catalog_replica.clone();
                     let store_id=storage_id.clone();
+                    let expected=catalog_expected.clone();
                     let result=tokio::task::spawn_blocking(move||{
                         let store=multi_backup_core::chunk_store::Store::open(&root,&key)?;
+                        if expected.as_ref().is_some_and(|id|*id!=store.storage_id()){return Err("Catalog storage identity changed".into());}
                         let entries=store.list(&key)?.into_iter().map(|b|json!({
                             "id":b.id,"label":b.label,
                             "files":b.entries.into_iter()

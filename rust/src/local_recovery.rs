@@ -155,6 +155,35 @@ impl Report{
     }
     pub fn primary_root(&self)->Res<&Path>{self.complete()?;Ok(self.entities.iter().find(|e|e.primary).ok_or("Missing primary")?.candidates[0].as_path())}
     pub fn primary_id(&self)->Res<&str>{self.complete()?;Ok(&self.entities.iter().find(|e|e.primary).ok_or("Missing primary")?.id)}
+    /// Resolve a registered entity by kind, reauthenticating it before use.
+    /// The stable original paths remain in job specifications; paths already
+    /// resolved on the replacement host are also accepted, without guessing.
+    pub fn resolve_checked(&self,old:&Path,kind:Kind,identity:&Path)->Res<(PathBuf,String)>{
+        self.complete()?;
+        if !valid_path(old){return Err("Job path is not a safe absolute path".into());}
+        let mut matches=Vec::new();
+        for e in self.entities.iter().filter(|e|e.kind==kind){
+            for base in [&e.previous_path,&e.candidates[0]]{
+                if let Ok(rel)=old.strip_prefix(base){
+                    if kind==Kind::Store&&!rel.as_os_str().is_empty(){continue;}
+                    matches.push((base.components().count(),e,e.candidates[0].join(rel)));
+                }
+            }
+        }
+        let max=matches.iter().map(|m|m.0).max().ok_or("Job path has no registered entity")?;
+        let mut matches=matches.into_iter().filter(|m|m.0==max);
+        let (_,e,path)=matches.next().ok_or("Missing entity mapping")?;
+        if matches.any(|(_,other,p)|other.id!=e.id||p!=path){
+            return Err("Ambiguous historical/current path mapping".into());
+        }
+        if !real_dir(&path)||!real_dir(&e.candidates[0]){return Err("Reattached path is missing or unsafe".into());}
+        let actual=match kind{
+            Kind::Store=>Store::open(&e.candidates[0],identity)?.storage_id(),
+            Kind::Directory=>read_marker(&e.candidates[0])?
+        };
+        if actual!=e.id{return Err("Reattached entity identity changed".into());}
+        Ok((path,e.id.clone()))
+    }
     pub fn remap_registered(&self,old:&Path)->Res<PathBuf>{
         self.complete()?;
         let e=self.entities.iter().filter(|e|old.starts_with(&e.previous_path))

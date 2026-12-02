@@ -388,13 +388,52 @@ impl Database {
         let visibility=match location.visibility{
             StorageVisibility::Shared=>"shared",StorageVisibility::NodeLocal=>"node_local"
         };
-        db.execute("INSERT INTO mb_cluster_storage
+        let n=db.execute("INSERT INTO mb_cluster_storage
             (storage_id,backend,visibility,owner_replica) VALUES ($1,$2,$3,$4)
-            ON CONFLICT (storage_id) DO UPDATE SET
-              backend=EXCLUDED.backend,visibility=EXCLUDED.visibility,
-              owner_replica=EXCLUDED.owner_replica",
+            ON CONFLICT (storage_id) DO UPDATE SET backend=EXCLUDED.backend
+            WHERE mb_cluster_storage.backend=EXCLUDED.backend
+              AND mb_cluster_storage.visibility=EXCLUDED.visibility
+              AND mb_cluster_storage.owner_replica IS NOT DISTINCT FROM EXCLUDED.owner_replica",
             &[&location.storage_id,&location.backend,&visibility,&location.owner_replica])?;
+        if n!=1{return Err(error("Storage identity/ownership conflict; use fenced recovery transfer"));}
         Ok(())
+    }
+    pub(crate) fn job_storage_is_local(&self,replica:&str,storage:&str)->Result<bool,BoxError>{
+        let row=self.connect()?.query_one("SELECT visibility,owner_replica FROM mb_cluster_storage WHERE storage_id=$1",&[&storage])?;
+        let visibility:String=row.get(0);let owner:Option<String>=row.get(1);
+        if visibility=="shared"{return Ok(false);}
+        if visibility!="node_local"||owner.as_deref()!=Some(replica){return Err(error("Replica no longer owns local storage"));}
+        Ok(true)
+    }
+    /// Operator-confirmed transfer, serialized against queue admission and heartbeats.
+    /// No automatic quarantine release: uncertain prior manifests must be reconciled.
+    pub(crate) fn transfer_local_storage(&self,storage:&str,old:&str,new:&str,
+        fenced:bool,validate:&dyn Fn(&Lease)->Result<(),BoxError>)->Result<u64,BoxError>{
+        if !fenced||old==new||![storage,old,new].iter().all(|v|ident(v)){
+            return Err(error("Explicit fencing and distinct valid replica IDs required"));
+        }
+        let mut db=self.connect()?;let mut tx=db.transaction()?;
+        // Fail closed rather than wait behind admission or a catalog writer.
+        tx.batch_execute("LOCK TABLE mb_cluster_replicas, mb_cluster_storage, mb_cluster_jobs IN SHARE ROW EXCLUSIVE MODE NOWAIT")?;
+        let row=tx.query_one("SELECT visibility,owner_replica FROM mb_cluster_storage WHERE storage_id=$1",&[&storage])?;
+        let visibility:String=row.get(0);let owner:Option<String>=row.get(1);
+        if visibility!="node_local"||owner.as_deref()!=Some(old){return Err(error("Storage is not owned by the specified old replica"));}
+        let live:bool=tx.query_one("SELECT EXISTS(SELECT 1 FROM mb_cluster_replicas WHERE replica_id IN ($1,$2) AND last_seen>now()-interval '90 seconds')",&[&old,&new])?.get(0);
+        if live{return Err(error("Stop both servers and wait for heartbeat expiry before transfer"));}
+        let running:bool=tx.query_one("SELECT EXISTS(SELECT 1 FROM mb_cluster_jobs WHERE storage_id=$1 AND status='running')",&[&storage])?.get(0);
+        if running{return Err(error("Running jobs must first be quarantined and reconciled"));}
+        let jobs=tx.query("SELECT job_id,plugin_id,source_transport,job_spec,execution_limits,attempts FROM mb_cluster_jobs WHERE storage_id=$1 AND status IN ('queued','needs_reconciliation') ORDER BY job_id LIMIT 1001",&[&storage])?;
+        if jobs.len()>1000{return Err(error("Too many pending jobs for bounded transfer"));}
+        for r in &jobs{
+            validate(&Lease{job_id:r.get(0),plugin_id:r.get(1),storage_id:storage.into(),
+                source_transport:r.get(2),spec:r.get(3),limits:r.get(4),token:String::new(),attempts:r.get(5)})?;
+        }
+        let n=tx.execute("UPDATE mb_cluster_storage SET owner_replica=$2 WHERE storage_id=$1 AND owner_replica=$3",&[&storage,&new,&old])?;
+        if n!=1{return Err(error("Storage owner changed concurrently"));}
+        // Old replica may reappear, but cannot claim this storage or publish its catalog.
+        tx.execute("UPDATE mb_cluster_replicas SET storage_ids=storage_ids-$2::text WHERE replica_id=$1",&[&old,&storage])?;
+        // Historical catalog is retained until the new owner republishes it.
+        tx.commit()?;Ok(jobs.len() as u64)
     }
     pub fn heartbeat_replica(&self,id:&str,capacity:u16,
                              accessible_storage:&[String])->Result<(),BoxError>{

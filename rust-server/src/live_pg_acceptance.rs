@@ -505,3 +505,32 @@ fn real_pg_agent_encrypted_upload_no_clobber_and_restore(){
     assert_eq!(revoked.status(),StatusCode::UNAUTHORIZED);
     std::env::remove_var("MULTI_BACKUP_AGENT_UPLOAD_ROOT");
 }
+
+#[test]
+#[ignore = "requires disposable genuine PostgreSQL 16"]
+fn real_pg_fenced_local_storage_transfer(){
+    let db=live_pg_ci_fixture();
+    let tag=Uuid::new_v4().simple().to_string();
+    let old=format!("old{tag}");let new=format!("new{tag}");
+    let storage=format!("local{tag}");let job=format!("job{tag}");
+    let mut location=StorageLocation{storage_id:storage.clone(),backend:"posix".into(),
+        visibility:StorageVisibility::NodeLocal,owner_replica:Some(old.clone())};
+    db.register_storage(&location).unwrap();
+    db.heartbeat_replica(&old,1,&[storage.clone()]).unwrap();
+    db.enqueue(&job,"posix",&storage,SourceTransport::ServerLocal,&ExecutionLimits::default(),&json!({}),0).unwrap();
+    location.owner_replica=Some(new.clone());
+    assert!(db.register_storage(&location).is_err());
+    assert!(db.transfer_local_storage(&storage,&old,&new,false,&|_|Ok(())).is_err());
+    assert!(db.transfer_local_storage(&storage,&old,&new,true,&|_|Ok(())).is_err());
+    let mut sql=db.connect().unwrap();
+    sql.execute("UPDATE mb_cluster_replicas SET last_seen=now()-interval '3 minutes' WHERE replica_id=$1",&[&old]).unwrap();
+    assert!(db.transfer_local_storage(&storage,&old,&new,true,&|_|Err("unresolved path".into())).is_err());
+    assert!(db.job_storage_is_local(&old,&storage).unwrap());
+    assert_eq!(db.transfer_local_storage(&storage,&old,&new,true,&|l|{assert_eq!(l.job_id,job);Ok(())}).unwrap(),1);
+    db.heartbeat_replica(&old,1,&[storage.clone()]).unwrap();
+    assert!(db.claim(&old,60).unwrap().is_none());
+    db.heartbeat_replica(&new,1,&[storage.clone()]).unwrap();
+    let lease=db.claim(&new,60).unwrap().unwrap();
+    assert_eq!(lease.job_id,job);
+    assert!(db.finish(&new,&job,&lease.token,true,&json!({})).unwrap());
+}

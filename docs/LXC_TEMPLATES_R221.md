@@ -4,17 +4,17 @@
 
 The exact-source integrated RC workflow and the independently dispatchable `lxc-templates-r221.yml` workflow build two amd64 system-container rootfs archives (not OCI images or vzdump backups):
 
-- `multi-backup-server_0.1.0-r223-debian12_amd64.tar.zst`
-- `multi-backup-server_0.1.0-r223-debian13_amd64.tar.zst`
+- `multi-backup-server_0.1.0-r224-debian12_amd64.tar.zst`
+- `multi-backup-server_0.1.0-r224-debian13_amd64.tar.zst`
 
-Download the artifact `multi-backup-lxc-templates-r223` from a successful Actions run, extract the outer artifact ZIP, check `SOURCE_SHA` against the requested commit and `sha256sum -c SHA256SUMS`. These are unsigned development artifacts, not a stable release. Do not rely on checksums obtained from an untrusted third party.
+Download the artifact `multi-backup-lxc-templates-r224` from a successful Actions run, extract the outer artifact ZIP, check `SOURCE_SHA` against the requested commit and `sha256sum -c SHA256SUMS`. These are unsigned development artifacts, not a stable release. Do not rely on checksums obtained from an untrusted third party.
 
 In Proxmox VE choose a storage supporting Container template (vztmpl), upload the selected .tar.zst via the UI or copy it to the template cache (default directory storage local: /var/lib/vz/template/cache). Create CT, set hostname and a unique root password or authorized SSH key, select the uploaded template, choose unprivileged, 2 cores, 2048–4096 MiB RAM, 16 GiB root disk as an initial estimate; add dedicated persistent data storage according to the backup workload. No privileged mode, nesting or device passthrough required. Set network/VLAN, DNS and firewall according to your site.
 
 Example on the Proxmox host (choose an UNUSED CT ID and your own storage and bridge):
 
 ```bash
-pct create 220 local:vztmpl/multi-backup-server_0.1.0-r223-debian13_amd64.tar.zst \
+pct create 220 local:vztmpl/multi-backup-server_0.1.0-r224-debian13_amd64.tar.zst \
   --hostname multi-backup --ostype debian --unprivileged 1 \
   --cores 2 --memory 4096 --swap 512 --rootfs local-lvm:16 \
   --net0 name=eth0,bridge=vmbr0,ip=dhcp --onboot 1
