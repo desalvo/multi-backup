@@ -2,6 +2,15 @@
 
 **Multi Backup `0.1.0-r018-rc1`** is a cross-platform, encrypted, resumable backup client with independent source plugins. It is licensed under **EUPL-1.2**.
 
+> **Documentazione r218 Preview (interfaccia Rust):** i manuali e le brochure
+> tecniche in italiano e inglese sono consultabili in
+> [docs/previews/r218/](docs/previews/r218/README.md).
+> Il materiale non modifica la release stabile. Le nuove copertine
+> fotografiche approvate il 2 dicembre 2026 sono state generate in PDF
+> e consegnate nell'archivio della conversazione; la loro pubblicazione
+> binaria nel repository è ancora distinta dalla baseline tecnica su main.
+> [Note sui diritti delle immagini](docs/previews/r218/PHOTO_COVER_PROVENANCE.md).
+
 ![Multi Backup dashboard](docs/screenshots/dashboard.png)
 
 **Release-candidate status:** GitHub backup and archive browsing are inherited from the previous `github-backup` tool. Dropbox incremental export and release discovery are new and require integration testing with real accounts. Native packages and RPM repository publishing are defined by CI but are not certified until their complete runners, installer validation, and signing checks have passed.
