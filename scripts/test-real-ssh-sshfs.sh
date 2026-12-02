@@ -154,6 +154,57 @@ PY
       --destination "$WORK/ssh-recovered"
     cmp "$WORK/remote/scp-sftp.dat" \
       "$WORK/ssh-recovered/ssh/127.0.0.1/$NAME/${WORK#/}/remote/scp-sftp.dat"
+    # r219: exercise both mail profiles over the genuine pinned OpenSSH
+    # transport. This is an attested fixture export, NOT a live mail-server
+    # or application-native mailbox restore qualification.
+    python3 - <<'PYMAIL'
+import copy, json, os
+from pathlib import Path
+root = Path(os.environ["WORK"])
+ssh = json.loads((root / "ssh-source.json").read_text())
+for engine in ("dovecot", "cyrus"):
+    profile = {"engine": engine, "mailbox": "rc.fixture+test@example.invalid",
+               "export_snapshot_attested": True, "ssh": ssh,
+               "limits": {"max_concurrent_jobs": 1, "threads_per_job": 1,
+                          "max_transfer_bytes_per_sec": 1048576}}
+    cases = {"ok": profile}
+    for case in ("unattested", "bad-hash", "bad-size", "bad-host", "invalid-limit"):
+        cases[case] = copy.deepcopy(profile)
+    cases["unattested"]["export_snapshot_attested"] = False
+    cases["bad-hash"]["ssh"]["expected_sha256"] = "0" * 64
+    cases["bad-size"]["ssh"]["expected_bytes"] -= 1
+    cases["bad-host"]["ssh"]["known_hosts_file"] = str(root / "wrong_hosts")
+    cases["invalid-limit"]["limits"]["max_transfer_bytes_per_sec"] = 1
+    for name, cfg in cases.items():
+        path = root / f"mail-{engine}-{name}.json"
+        with path.open("x") as handle:
+            json.dump(cfg, handle)
+        path.chmod(0o600)
+PYMAIL
+    MAIL_HASH="$(printf '%s' 'rc.fixture+test@example.invalid' | sha256sum | awk '{print $1}')"
+    MANIFESTS="$WORK/stream-store/.multi-backup-v1/manifests"
+    for engine in dovecot cyrus; do
+        "$CLI" plugins mail-server-backup --profile-json "$WORK/mail-$engine-ok.json" \
+          --root "$WORK/stream-store" --identity "$WORK/stream-age-identity" \
+          --label "Pinned $engine fixture" > "$WORK/mail-$engine-result.json"
+        MAIL_ID="$(jq -er .id "$WORK/mail-$engine-result.json")"
+        test "$(jq -er .top_namespace "$WORK/mail-$engine-result.json")" = "mailboxes/$engine/$MAIL_HASH"
+        "$CLI" storage verify --root "$WORK/stream-store" --identity "$WORK/stream-age-identity" --id "$MAIL_ID"
+        "$CLI" storage restore --root "$WORK/stream-store" --identity "$WORK/stream-age-identity" \
+          --id "$MAIL_ID" --destination "$WORK/mail-$engine-recovered"
+        cmp "$WORK/remote/scp-sftp.dat" \
+          "$WORK/mail-$engine-recovered/mailboxes/$engine/$MAIL_HASH/ssh/127.0.0.1/$NAME/${WORK#/}/remote/scp-sftp.dat"
+        BEFORE="$(find "$MANIFESTS" -maxdepth 1 -type f -name '*.json.age' | wc -l)"
+        for case in unattested bad-hash bad-size bad-host invalid-limit; do
+            if "$CLI" plugins mail-server-backup --profile-json "$WORK/mail-$engine-$case.json" \
+                --root "$WORK/stream-store" --identity "$WORK/stream-age-identity" \
+                --label "Must reject $engine $case" >/dev/null 2>&1; then
+                echo "FAIL: mail profile $engine accepted $case" >&2; exit 1
+            fi
+            test "$(find "$MANIFESTS" -maxdepth 1 -type f -name '*.json.age' | wc -l)" = "$BEFORE"
+        done
+    done
+    echo 'PASS Dovecot/Cyrus attested fixture over real pinned SSH, age export recovery and fail-closed negatives (NOT native mail-server restore)'
     # Supplying an untrusted digest must never publish a valid backup.
     python3 - "$WORK/ssh-source.json" <<'PY'
 import sys,json
