@@ -1,10 +1,10 @@
 {
-  "revision": "r240",
-  "base_sha": "fbe8c5eac0080649a90938586b50dfbdeaa5f4a9",
+  "revision": "r241",
+  "base_sha": "93ec8e240721e880650b3e4607d589932da40774",
   "counts": {
     "ready": 19,
-    "preview": 9,
-    "planned": 8,
+    "preview": 13,
+    "planned": 4,
     "unsupported": 0
   },
   "plugins": [
@@ -35,17 +35,17 @@
     {
       "id": "google-drive",
       "title": "Google Drive",
-      "backup_input": "planned",
-      "backup_output": "planned",
-      "restore_input": "planned",
+      "backup_input": "preview",
+      "backup_output": "preview",
+      "restore_input": "preview",
       "restore_output": "planned"
     },
     {
       "id": "onedrive",
       "title": "OneDrive / SharePoint drive",
-      "backup_input": "planned",
-      "backup_output": "planned",
-      "restore_input": "planned",
+      "backup_input": "preview",
+      "backup_output": "preview",
+      "restore_input": "preview",
       "restore_output": "planned"
     },
     {
@@ -147,17 +147,17 @@
     {
       "id": "owncloud",
       "title": "ownCloud",
-      "backup_input": "planned",
-      "backup_output": "planned",
-      "restore_input": "planned",
+      "backup_input": "preview",
+      "backup_output": "preview",
+      "restore_input": "preview",
       "restore_output": "planned"
     },
     {
       "id": "nextcloud",
       "title": "Nextcloud",
-      "backup_input": "planned",
-      "backup_output": "planned",
-      "restore_input": "planned",
+      "backup_input": "preview",
+      "backup_output": "preview",
+      "restore_input": "preview",
       "restore_output": "planned"
     },
     {

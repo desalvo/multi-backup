@@ -9,8 +9,10 @@ jobs:
     uses: ./.github/workflows/vmware-govc-vcsim-r212.yml
   vmware-vmdk:
     uses: ./.github/workflows/vmware-ovf-offline-r212.yml
+  cloud-files:
+    uses: ./.github/workflows/cloud-files-r241.yml
   scoped-ready:
-    needs: [vmware-vcsim, vmware-vmdk]
+    needs: [vmware-vcsim, vmware-vmdk, cloud-files]
     if: always()
     name: Native Rust READY roles, exact dispatcher and age restore
     runs-on: ubuntu-24.04
@@ -20,9 +22,10 @@ jobs:
         env:
           VC: ${{ needs.vmware-vcsim.result }}
           VMDK: ${{ needs.vmware-vmdk.result }}
+          CLOUD: ${{ needs.cloud-files.result }}
         run: |
           set -euo pipefail
-          test "$VC" = success && test "$VMDK" = success
+          test "$VC" = success && test "$VMDK" = success && test "$CLOUD" = success
       - uses: actions/checkout@v4
       - name: Real age and native executable prerequisites
         run: |

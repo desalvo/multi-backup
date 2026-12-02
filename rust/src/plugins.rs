@@ -211,12 +211,12 @@ pub const CATALOG: &[PluginDescriptor] = &[
     PluginDescriptor::new("icloud", "Apple iCloud Drive (rclone 2FA external backend)", DataKind::Files, PREVIEW, PREVIEW,
         "Exact iCloud Drive remote file with independently pinned SHA256; age ciphertext and verified new random remote archive",
         "PREVIEW only: B-In single remote iCloud Drive file -> age-encrypted local create-only object without plaintext temp; B-Out verified age ciphertext -> random new iCloud Drive object with readback SHA256. Operator supplies private rclone iclouddrive config and renews Apple 2FA trust token. No iCloud Photos writes, no CloudKit, no native Apple API/atomic remote create-only guarantee, and no Apple-account end-to-end field certification"),
-    PluginDescriptor::new("google-drive", "Google Drive", DataKind::Files, PLAN, PLAN,
-        "File ID+revision/export format and shared-drive inventory",
-        "OAuth-scoped Drive app folder and Google-native export; upload encrypted objects to a new destination with no overwrite").with_access_gate(AccessGate::OAuthScopeReview),
-    PluginDescriptor::new("onedrive", "OneDrive / SharePoint drive", DataKind::Files, PLAN, PLAN,
-        "Microsoft Graph driveItem+eTag/delta token",
-        "Graph OAuth/tenant consent, upload-session retry and explicit conflict handling for new encrypted objects").with_access_gate(AccessGate::OAuthScopeReview),
+    PluginDescriptor::new("google-drive", "Google Drive", DataKind::Files, PREVIEW, PREVIEW,
+        "Exact remote byte file, independently pinned SHA256, streaming age import and authenticated ciphertext retrieval",
+        "Dedicated rclone cloud-file commands, owner-private configuration, unique ciphertext upload with independent readback. Not native revisions/metadata/ACL, plaintext remote restore or atomic remote creation").with_access_gate(AccessGate::OAuthScopeReview).with_restore_output_stage(PLAN),
+    PluginDescriptor::new("onedrive", "OneDrive / SharePoint drive", DataKind::Files, PREVIEW, PREVIEW,
+        "Exact remote byte file, independently pinned SHA256, streaming age import and authenticated ciphertext retrieval",
+        "Dedicated rclone cloud-file commands, owner-private configuration, unique ciphertext upload with independent readback. Not native revisions/metadata/ACL, plaintext remote restore or atomic remote creation").with_access_gate(AccessGate::OAuthScopeReview).with_restore_output_stage(PLAN),
     PluginDescriptor::new("posix", "Local POSIX regular-file data (content-only)", DataKind::Files, READY, READY,
         "Quiesced source tree; file-content-only, no metadata/ACL/xattr/symlink fidelity",
         "READY ONLY for a quiesced local tree of ordinary readable files, including nested files, age ciphertext, parity repair and new-directory content restore. Deliberately refuses symlink/special source files; empty directories, file modes, timestamps, ownership, ACLs, xattrs, hardlink identities and live application consistency are NOT captured. Not a general-purpose complete POSIX filesystem backup")
@@ -265,12 +265,12 @@ pub const CATALOG: &[PluginDescriptor] = &[
     PluginDescriptor::new("alfresco", "Alfresco Content Services", DataKind::DocumentRepository, PLAN, PLAN,
         "Alfresco REST node ID, content revisions, type/aspects, ACL, metadata and relationships",
         "Use public REST/CMIS integrations only; enterprise-specific functions and editions require rights and API checks"),
-    PluginDescriptor::new("owncloud", "ownCloud", DataKind::Files, PLAN, PLAN,
-        "ownCloud WebDAV/OCS file ID, ETag, sharing, versions and metadata",
-        "External WebDAV/OCS protocol integration; validate server edition, upload semantics, permissions and conflict control"),
-    PluginDescriptor::new("nextcloud", "Nextcloud", DataKind::Files, PLAN, PLAN,
-        "Nextcloud WebDAV/OCS file ID, ETag, sharing, versions and chunked upload",
-        "External WebDAV/OCS protocol integration; validate server version and atomic verified commits; never overwrite"),
+    PluginDescriptor::new("owncloud", "ownCloud", DataKind::Files, PREVIEW, PREVIEW,
+        "Exact remote byte file, independently pinned SHA256, streaming age import and authenticated ciphertext retrieval",
+        "Dedicated rclone cloud-file commands, owner-private configuration, unique ciphertext upload with independent readback. Not native revisions/metadata/ACL, plaintext remote restore or atomic remote creation").with_restore_output_stage(PLAN),
+    PluginDescriptor::new("nextcloud", "Nextcloud", DataKind::Files, PREVIEW, PREVIEW,
+        "Exact remote byte file, independently pinned SHA256, streaming age import and authenticated ciphertext retrieval",
+        "Dedicated rclone cloud-file commands, owner-private configuration, unique ciphertext upload with independent readback. Not native revisions/metadata/ACL, plaintext remote restore or atomic remote creation").with_restore_output_stage(PLAN),
     PluginDescriptor::new("rbd", "Ceph RBD pinned full snapshot (genuine 3 OSD)", DataKind::BlockDevice, READY, NONE,
         "Exact numeric RBD snapshot ID + independent size/SHA256, encrypted full export and NEW RBD image readback",
         "READY for one complete immutable RBD snapshot export using actual rbd, authenticated age store and CREATE-ONLY different RBD image verified by independent block readback. Backup into RBD is unsupported; no online VM/CT quiesce, CBT/diff, incremental chains, mirroring, namespaces or production fencing")
@@ -697,7 +697,7 @@ mod tests {
         assert_eq!(catalog_for(Mode::Restore, true).len(), 27);
         assert_eq!(catalog_for(Mode::Restore, false).len(), 34);
         for entry in CATALOG {
-            if matches!(entry.id,"s3"|"ssh"|"webdav"|"proxmox"|"pbs"|"mail-server"|"kubernetes") {
+            if matches!(entry.id,"s3"|"ssh"|"webdav"|"proxmox"|"pbs"|"mail-server"|"kubernetes"|"google-drive"|"onedrive"|"owncloud"|"nextcloud") {
                 // No S3/SSH/PVE/PBS full native provider-side remote restore.
                 assert_eq!(entry.backup_input,
                     if matches!(entry.id,"s3"|"ssh"|"webdav"|"mail-server"){Stage::Ready}else{Stage::Preview});

@@ -15,6 +15,7 @@ READY_ROLES.update({
     "vmware": (("ready","unsupported","unsupported","ready"), "vmware_govc_vcsim_offline_ovf_vmdk_new_poweredoff_vm"),
 })
 STAGES = {"ready","preview","planned","unsupported","experimental"}
+CLOUD = {"google-drive","onedrive","owncloud","nextcloud"}
 
 def validate(catalog):
     if len(catalog)!=36 or len({p["id"] for p in catalog})!=36:
@@ -26,6 +27,8 @@ def validate(catalog):
         if not set(role)<=STAGES:
             raise ValueError("Invalid role")
         counts[next(k for k in counts if k in role)]+=1
+        if p["id"] in CLOUD and role!=("preview","preview","preview","planned"):
+            raise ValueError("Cloud role cannot imply native plaintext restore")
         if "ready" in role:
             expected=READY_ROLES.get(p["id"])
             if expected is None or role!=expected[0] or expected[1] not in p["ready_scope"] or ";" not in p["ready_scope"]:

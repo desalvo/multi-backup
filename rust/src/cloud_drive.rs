@@ -265,6 +265,205 @@ pub fn mount_foreground(config:&Path,id:&str,mountpoint:&Path,read_write:bool)->
     if !status.success(){return Err(error("Cloud mount failed; check OS FUSE/WinFsp and credentials"))}
     Ok(())
 }
+/// Dedicated single-file B-In/B-Out/R-In, distinct from raw GUI file commands.
+/// No plaintext staging or arbitrary backend. Random keys do not imply
+/// provider-side atomic conditional creation.
+fn backup_config(config:&Path,id:&str)->Result<()> {
+    check_config(config,id)?;
+    let text=fs::read_to_string(config)?;
+    let mut selected=false;
+    let mut sections=0;
+    let mut url=None;
+    let mut keys=std::collections::HashSet::new();
+    for line in text.lines(){
+        let line=line.trim();
+        if line.starts_with('[')&&line.ends_with(']'){
+            selected=&line[1..line.len()-1]==id;
+            if selected{sections+=1;}
+        }else if selected&&!line.starts_with('#')&&!line.starts_with(';'){
+            if let Some((key,value))=line.split_once('='){
+                let key=key.trim().to_ascii_lowercase();
+                if !keys.insert(key.clone()){return Err(error("Duplicate remote option"))}
+                if key=="url"{url=Some(value.trim());}
+                if matches!(key.as_str(),"no_check_certificate"|"insecure"|"no_check_certificate_path"){
+                    return Err(error("Insecure remote option is not accepted"))
+                }
+            }
+        }
+    }
+    if sections!=1{return Err(error("Expected exactly one approved remote section"))}
+    if matches!(id,"owncloud"|"nextcloud")&&
+        !url.is_some_and(|v|v.starts_with("https://")&&v.len()>8){
+        return Err(error("Cloud WebDAV backup requires HTTPS"))
+    }
+    Ok(())
+}
+fn backup_command(config:&Path,args:&[&str])->Command{
+    let mut cmd=command(config,args);
+    // Private external configuration is the only credential/backend authority.
+    for (key,_) in std::env::vars_os(){
+        if key.to_string_lossy().to_ascii_uppercase().starts_with("RCLONE_"){
+            cmd.env_remove(key);
+        }
+    }
+    cmd
+}
+fn backup_digest(value:&str)->Result<String>{
+    if value.len()!=64||!value.bytes().all(|b|b.is_ascii_hexdigit()){
+        return Err(error("An independently pinned SHA256 is required"))
+    }
+    Ok(value.to_ascii_lowercase())
+}
+fn backup_cap(cap:u64)->Result<()>{
+    if cap==0||cap>32*1024*1024*1024{return Err(error("Cloud object limit must be 1 byte..32 GiB"))}
+    Ok(())
+}
+fn private_new_target(path:&Path)->Result<&Path>{
+    let parent=path.parent().filter(|p|!p.as_os_str().is_empty())
+        .ok_or_else(||error("Expected explicit destination parent"))?;
+    let meta=fs::symlink_metadata(parent)?;
+    if !meta.is_dir()||fs::symlink_metadata(path).is_ok(){
+        return Err(error("Destination must be new within a private ordinary directory"))
+    }
+    #[cfg(unix)]{
+        use std::os::unix::fs::PermissionsExt;
+        if meta.permissions().mode()&0o077!=0{return Err(error("Destination parent must be owner-only"))}
+    }
+    if path.extension().and_then(|v|v.to_str())!=Some("age"){
+        return Err(error("Expected encrypted .age destination"))
+    }
+    Ok(parent)
+}
+fn backup_copy(mut src:impl Read,mut dst:impl Write,cap:u64)->Result<(u64,String)>{
+    let mut hash=Sha256::new();
+    let mut size=0u64;
+    let mut buffer=[0u8;65536];
+    loop{
+        let n=src.read(&mut buffer)?;
+        if n==0{break;}
+        size=size.checked_add(n as u64).ok_or_else(||error("Size overflow"))?;
+        if size>cap{return Err(error("Cloud object exceeds selected byte limit"))}
+        dst.write_all(&buffer[..n])?;
+        hash.update(&buffer[..n]);
+    }
+    dst.flush()?;
+    Ok((size,hex::encode(hash.finalize())))
+}
+fn backup_remote(config:&Path,id:&str,path:&str,dst:impl Write,cap:u64)->Result<(u64,String)>{
+    let addr=remote(id,path);
+    let mut child=backup_command(config,&["cat",&addr]).stdout(Stdio::piped()).spawn()?;
+    let data=match child.stdout.take(){
+        Some(output)=>backup_copy(output,dst,cap),
+        None=>Err(error("Missing cloud backup pipe")),
+    };
+    if data.is_err(){let _=child.kill();}
+    let success=child.wait()?.success();
+    if !success{return Err(error("Cloud backup read failed"))}
+    data
+}
+fn private_cipher(path:&Path)->Result<File>{
+    let meta=fs::symlink_metadata(path)?;
+    if !meta.is_file(){return Err(error("Expected ordinary encrypted file or identity"))}
+    #[cfg(unix)]{
+        use std::os::unix::fs::{OpenOptionsExt,MetadataExt,PermissionsExt};
+        if meta.permissions().mode()&0o077!=0{return Err(error("Encrypted source and identity must be owner-only"))}
+        let f=fs::OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK).open(path)?;
+        let after=f.metadata()?;
+        if !after.is_file()||meta.ino()!=after.ino()||meta.dev()!=after.dev(){return Err(error("Source changed during open"))}
+        Ok(f)
+    }
+    #[cfg(not(unix))]
+    {Ok(File::open(path)?)}
+}
+fn auth_age(cipher:&Path,identity:&Path)->Result<()>{
+    let _=private_cipher(identity)?;
+    let status=Command::new("age").args(["-d","-i"]).arg(identity).arg(cipher)
+        .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status()?;
+    if !status.success(){return Err(error("Age ciphertext authentication failed"))}
+    Ok(())
+}
+fn create_private_cipher(path:&Path)->Result<File>{
+    let mut options=fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]{
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    Ok(options.open(path)?)
+}
+pub fn backup_import(config:&Path,id:&str,path:&str,recipient:&str,
+                     expected_sha:&str,dest:&Path,cap:u64)->Result<Value>{
+    backup_config(config,id)?;valid_path(path,false)?;backup_cap(cap)?;
+    let expected=backup_digest(expected_sha)?;
+    if !recipient.starts_with("age1")||recipient.len()>160||
+        !recipient.bytes().all(|b|b.is_ascii_alphanumeric()){
+        return Err(error("Expected public age1 recipient"))
+    }
+    let parent=private_new_target(dest)?;
+    let work=tempfile::tempdir_in(parent)?;
+    let cipher=work.path().join("sealed.age");
+    let output=create_private_cipher(&cipher)?;
+    let mut age=Command::new("age").args(["-r",recipient])
+        .stdin(Stdio::piped()).stdout(Stdio::from(output)).stderr(Stdio::null()).spawn()?;
+    let data=match age.stdin.take(){
+        Some(pipe)=>backup_remote(config,id,path,pipe,cap),
+        None=>Err(error("Missing age input pipe")),
+    };
+    if data.is_err(){let _=age.kill();}
+    let sealed=age.wait()?.success();
+    if !sealed{return Err(error("Age stream encryption failed"))}
+    let (size,digest)=data?;
+    if digest!=expected{return Err(error("Cloud source SHA256 mismatch"))}
+    let file=private_cipher(&cipher)?;file.sync_all()?;
+    let (cipher_bytes,cipher_sha)=backup_copy(file,std::io::sink(),cap.saturating_add(16*1024*1024))?;
+    fs::hard_link(&cipher,dest)?;
+    Ok(json!({"plugin":id,"direction":"b-in","stage":"preview",
+      "source_sha256":digest,"source_bytes":size,"ciphertext_sha256":cipher_sha,
+      "ciphertext_bytes":cipher_bytes,"encrypted":true,"destination":dest}))
+}
+pub fn backup_upload(config:&Path,id:&str,directory:&str,archive:&Path,
+                     identity:&Path,expected_sha:&str,cap:u64)->Result<Value>{
+    backup_config(config,id)?;valid_path(directory,true)?;backup_cap(cap)?;
+    let expected=backup_digest(expected_sha)?;
+    if archive.extension().and_then(|v|v.to_str())!=Some("age"){return Err(error("Only .age ciphertext can be uploaded"))}
+    let work=tempfile::tempdir()?;
+    let cipher=work.path().join("upload.age");
+    let mut out=create_private_cipher(&cipher)?;
+    let (bytes,digest)=backup_copy(private_cipher(archive)?,&mut out,cap)?;
+    out.sync_all()?;drop(out);
+    if bytes==0||digest!=expected{return Err(error("Local ciphertext SHA256 mismatch"))}
+    auth_age(&cipher,identity)?;
+    let mut entropy=[0u8;16];OsRng.fill_bytes(&mut entropy);
+    let name=format!("mb-{}.age",hex::encode(entropy));
+    let path=if directory.is_empty(){name}else{format!("{directory}/{name}")};
+    let addr=remote(id,&path);
+    let local=cipher.to_str().ok_or_else(||error("Non-UTF8 local staging path"))?;
+    let status=backup_command(config,&["copyto","--ignore-existing",local,&addr])
+        .stdout(Stdio::null()).status()?;
+    if !status.success(){return Err(error("Cloud encrypted upload failed"))}
+    let (read_bytes,read_sha)=backup_remote(config,id,&path,std::io::sink(),bytes)?;
+    if read_bytes!=bytes||read_sha!=digest{return Err(error("Cloud upload readback mismatch"))}
+    Ok(json!({"plugin":id,"direction":"b-out","stage":"preview","path":path,
+      "ciphertext_bytes":bytes,"ciphertext_sha256":digest,"verified_remote_readback":true,
+      "atomic_create_guaranteed":false}))
+}
+pub fn backup_recover(config:&Path,id:&str,path:&str,identity:&Path,
+                      expected_sha:&str,dest:&Path,cap:u64)->Result<Value>{
+    backup_config(config,id)?;valid_path(path,false)?;backup_cap(cap)?;
+    let expected=backup_digest(expected_sha)?;
+    let parent=private_new_target(dest)?;
+    let work=tempfile::tempdir_in(parent)?;
+    let cipher=work.path().join("recovered.age");
+    let mut out=create_private_cipher(&cipher)?;
+    let (bytes,digest)=backup_remote(config,id,path,&mut out,cap)?;
+    out.sync_all()?;drop(out);
+    if digest!=expected{return Err(error("Cloud recovery ciphertext SHA256 mismatch"))}
+    auth_age(&cipher,identity)?;
+    fs::hard_link(&cipher,dest)?;
+    Ok(json!({"plugin":id,"direction":"r-in","stage":"preview","ciphertext_bytes":bytes,
+      "ciphertext_sha256":digest,"age_authenticated":true,"destination":dest}))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -32,6 +32,9 @@ fn usage() -> &'static str {
        multi-backup-native plugins s3-object-backup --config S3.json --object-key KEY --version-id VERSION --sha256 RAW_SHA256 --root EXISTING_CHUNK_STORE --identity AGE_ID --label LABEL [--top-namespace NS] [--json] (B-In versioned S3 / Ceph RGW / RustFS -> age chunk store)\n\
        multi-backup-native plugins cloud-backup-inspect --config PRIVATE_RCLONE.conf --provider PROVIDER --directory REMOTE_PORTABLE_ZIP_DIR --identity AGE_ID --work-dir PRIVATE_EXISTING_DIR [--max-bytes N] [--json] (verified encrypted index, ZIP64 volumes, manifest and file listing)
        multi-backup-native plugins cloud-backup-restore --config PRIVATE_RCLONE.conf --provider PROVIDER --directory REMOTE_PORTABLE_ZIP_DIR --identity AGE_ID --work-dir PRIVATE_EXISTING_DIR --destination NEW_LOCAL_DIR --confirm RESTORE:PROVIDER:REMOTE_PORTABLE_ZIP_DIR [--selection FILE_OR_FOLDER] [--max-bytes N] [--json] (full authentication before create-only selective restore)
+       multi-backup-native plugins cloud-file-import --config PRIVATE_RCLONE.conf --provider ID --path FILE --recipient age1PUBLIC --expected-sha256 SHA --destination NEW.age [--max-bytes N] [--rate-bps N] [--json]
+       multi-backup-native plugins cloud-file-upload --config PRIVATE_RCLONE.conf --provider ID --directory DIR --archive FILE.age --identity KEY --expected-sha256 SHA [--max-bytes N] [--rate-bps N] [--json]
+       multi-backup-native plugins cloud-file-recover --config PRIVATE_RCLONE.conf --provider ID --path FILE.age --identity KEY --expected-sha256 SHA --destination NEW.age [--max-bytes N] [--rate-bps N] [--json]
        multi-backup-native plugins cloud-list --config PRIVATE_RCLONE.conf --provider dropbox|google-drive|icloud|onedrive|owncloud|nextcloud|box [--directory PATH] [--json]
        multi-backup-native plugins cloud-download --config PRIVATE_RCLONE.conf --provider PROVIDER --path FILE --destination NEW_FILE [--json]
        multi-backup-native plugins cloud-upload --config PRIVATE_RCLONE.conf --provider PROVIDER --directory PATH --file EXISTING_LOCAL_FILE [--json] (create unique new file, <=8MiB)
@@ -702,6 +705,40 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         };
         if json{println!("{}",serde_json::to_string_pretty(&result)?);}
         else{println!("{result}");}
+        return Ok(());
+    }
+    if family=="plugins" && matches!(command,"cloud-file-import"|"cloud-file-upload"|"cloud-file-recover"){
+        if password_stdin{return Err("Cloud credentials require an external private rclone configuration".into());}
+        let provider=required(&flags,"--provider")?;
+        let config=Path::new(required(&flags,"--config")?);
+        let expected=required(&flags,"--expected-sha256")?;
+        let cap:u64=flags.get("--max-bytes").copied().unwrap_or("8589934592").parse()?;
+        let rate=flags.get("--rate-bps").map(|v|v.parse::<u64>()).transpose()?;
+        let result=match command{
+            "cloud-file-import"=>{
+                accepted(&flags,&["--config","--provider","--path","--recipient","--expected-sha256","--destination","--max-bytes","--rate-bps"])?;
+                let path=required(&flags,"--path")?;
+                let recipient=required(&flags,"--recipient")?;
+                let dest=Path::new(required(&flags,"--destination")?);
+                cloud_drive::with_transfer_limit(rate,||cloud_drive::backup_import(config,provider,path,recipient,expected,dest,cap))?
+            },
+            "cloud-file-upload"=>{
+                accepted(&flags,&["--config","--provider","--directory","--archive","--identity","--expected-sha256","--max-bytes","--rate-bps"])?;
+                let archive=Path::new(required(&flags,"--archive")?);
+                let identity=Path::new(required(&flags,"--identity")?);
+                let directory=flags.get("--directory").copied().unwrap_or("");
+                cloud_drive::with_transfer_limit(rate,||cloud_drive::backup_upload(config,provider,directory,archive,identity,expected,cap))?
+            },
+            "cloud-file-recover"=>{
+                accepted(&flags,&["--config","--provider","--path","--identity","--expected-sha256","--destination","--max-bytes","--rate-bps"])?;
+                let path=required(&flags,"--path")?;
+                let identity=Path::new(required(&flags,"--identity")?);
+                let dest=Path::new(required(&flags,"--destination")?);
+                cloud_drive::with_transfer_limit(rate,||cloud_drive::backup_recover(config,provider,path,identity,expected,dest,cap))?
+            },
+            _=>unreachable!(),
+        };
+        if json{println!("{}",serde_json::to_string_pretty(&result)?);}else{println!("{result}");}
         return Ok(());
     }
     if family=="plugins" && matches!(command,
