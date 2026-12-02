@@ -72,6 +72,9 @@ async fn endpoint_operation<T:Send+'static>(
     state:&AppState,provider:&str,read:bool,write:bool,
     work:impl FnOnce()->Result<T,Box<dyn std::error::Error+Send+Sync>>+Send+'static
 )->Result<T,ApiError>{
+    if !super::plugin_access::admin_allowed(provider,&state.0.name,&state.0.name){
+        return Err(denied(StatusCode::FORBIDDEN,"personal_provider_requires_owner_profile"));
+    }
     let db=state.0.cluster.clone();let selector=format!("cloud:{provider}");
     tokio::task::spawn_blocking(move||{
         let reservation=if let Some(db)=db{
@@ -90,9 +93,10 @@ pub async fn remotes(State(state):State<AppState>,headers:HeaderMap)
     ->Result<Json<Value>,ApiError>{
     can_read(&state,&headers).await?;
     let cfg=config(&state)?;
-    let providers=tokio::task::spawn_blocking(move||cloud_drive::configured(&cfg))
+    let mut providers=tokio::task::spawn_blocking(move||cloud_drive::configured(&cfg))
         .await.map_err(|_|denied(StatusCode::SERVICE_UNAVAILABLE,"cloud_worker_failed"))?
         .map_err(|_|denied(StatusCode::SERVICE_UNAVAILABLE,"cloud_config_invalid"))?;
+    providers.retain(|p|super::plugin_access::admin_allowed(p,&state.0.name,&state.0.name));
     Ok(Json(json!({"providers":providers,
         "write_enabled":state.0.cloud_write_enabled && state.0.security.hardened(),
         "delete_enabled":state.0.cloud_delete_enabled && state.0.cloud_write_enabled &&

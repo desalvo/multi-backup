@@ -73,7 +73,7 @@ fn list(db:&Database,actor:&str,admin:bool)->Res<Value>{
         "quota_bytes":r.get::<_,i64>(3).to_string(),"used_bytes":r.get::<_,i64>(4).to_string(),
         "enabled":r.get::<_,bool>(5),"expires_at":r.get::<_,Option<String>>(6),
         "not_expired":r.get::<_,bool>(7)
-    })).collect::<Vec<_>>(),"truncated":rows.len()>500,"actor_is_admin":admin}))
+    })).collect::<Vec<_>>(),"truncated":rows.len()>500,"actor_is_admin":admin,"actor_user":actor}))
 }
 // The conditional UPDATE locks the grant row; competing replicas cannot
 // both reserve the same space. Store reservation and object in ONE transaction.

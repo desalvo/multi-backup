@@ -255,12 +255,12 @@ fn real_pg_parallel_claims_and_signed_nonce_single_winner(){
 fn real_pg_monitor_token_issue_revoke_and_single_db_backup_lease(){
     let db=live_pg_ci_fixture();
     // After concurrent-safe auto-migration the real PG catalog must contain
-    // all six schema versions exactly once, with SHA256 digests. Repeat the
+    // all seven schema versions exactly once, with SHA256 digests. Repeat the
     // schema initializer to assert that restarting another server replica
     // preserves the ledger rather than attempting a destructive rebuild.
     let before=db.connect().unwrap().query(
        "SELECT version, checksum_sha256 FROM mb_schema_migrations ORDER BY version",&[]).unwrap();
-    assert_eq!(before.len(),6);
+    assert_eq!(before.len(),7);
     for (idx,row) in before.iter().enumerate(){
         assert_eq!(row.get::<_,i64>(0),(idx+1) as i64);
         assert_eq!(row.get::<_,String>(1).len(),64);
@@ -268,7 +268,7 @@ fn real_pg_monitor_token_issue_revoke_and_single_db_backup_lease(){
     let _another_replica=live_pg_ci_fixture();
     let after=db.connect().unwrap().query(
        "SELECT version, checksum_sha256 FROM mb_schema_migrations ORDER BY version",&[]).unwrap();
-    assert_eq!(after.len(),6);
+    assert_eq!(after.len(),7);
     for (a,b) in before.iter().zip(after.iter()) {
         assert_eq!(a.get::<_,i64>(0),b.get::<_,i64>(0));
         assert_eq!(a.get::<_,String>(1),b.get::<_,String>(1));
@@ -399,7 +399,7 @@ fn real_pg_agent_encrypted_upload_no_clobber_and_restore(){
         password_hash:String::new(),
         origin:"http://127.0.0.1:8080".into(),
         security:SecurityPolicy::from_env("http://127.0.0.1:8080").unwrap(),
-        cloud_config:None,delegated_root:None,cloud_write_enabled:false,cloud_delete_enabled:false,cloud_recovery_enabled:false,
+        cloud_config:None,delegated_root:None,personal_vault:None,cloud_write_enabled:false,cloud_delete_enabled:false,cloud_recovery_enabled:false,
         root:PathBuf::from(temp.path()),
         expected_storage_id:None,
         identity:None,

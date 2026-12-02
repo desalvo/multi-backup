@@ -299,6 +299,19 @@ CREATE TABLE mb_delegated_objects (
 CREATE INDEX mb_delegated_owner ON mb_delegated_grants(owner_user);
 CREATE INDEX mb_delegated_object_grant ON mb_delegated_objects(grant_id);
 "#;
+const PERSONAL_VAULT_SCHEMA:&str=r#"
+CREATE TABLE mb_personal_credentials (
+  profile_id TEXT PRIMARY KEY,
+  owner_user TEXT NOT NULL,
+  provider TEXT NOT NULL CHECK(provider IN ('github','dropbox','google-drive','onedrive')),
+  declared_scopes TEXT[] NOT NULL,
+  nonce BYTEA NOT NULL CHECK(octet_length(nonce)=12),
+  sealed BYTEA NOT NULL CHECK(octet_length(sealed)>16),
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX mb_personal_credentials_owner ON mb_personal_credentials(owner_user);
+"#;
 const MIGRATIONS:&[(i64,&str)]=&[
     (1,SCHEMA),
     (2,DB_BACKUP_SCHEMA),
@@ -306,6 +319,7 @@ const MIGRATIONS:&[(i64,&str)]=&[
     (4,MONITORING_SCHEMA),
     (5,ENDPOINT_MIGRATION),
     (6,DELEGATED_SCHEMA),
+    (7,PERSONAL_VAULT_SCHEMA),
 ];
 fn migrate_schema(db:&mut Client)->Result<(),BoxError>{
     let mut tx=db.transaction()?;
@@ -1349,7 +1363,7 @@ mod tests {
         assert!(SCHEMA.contains("storage_ids"));
     }
     #[test]fn migration_ledger_is_versioned_and_hash_pinned(){
-        assert_eq!(MIGRATIONS.len(),6);
+        assert_eq!(MIGRATIONS.len(),7);
         assert!(DB_BACKUP_SCHEMA.contains("mb_internal_backup_policy"));
         assert!(DB_BACKUP_SCHEMA.contains("mb_internal_backup_history"));
         assert!(Sha256::digest(SCHEMA.as_bytes()) != Sha256::digest(DB_BACKUP_SCHEMA.as_bytes()));
@@ -1391,7 +1405,7 @@ fn real_pg_upgrade_known_preview_migration_ledgers(){
         }
         client.execute("INSERT INTO mb_cluster_storage(storage_id,backend,visibility) VALUES('preserved','posix','shared')",&[]).unwrap();
         migrate_schema(&mut client).unwrap();
-        assert_eq!(client.query_one("SELECT count(*) FROM mb_schema_migrations",&[]).unwrap().get::<_,i64>(0),6);
+        assert_eq!(client.query_one("SELECT count(*) FROM mb_schema_migrations",&[]).unwrap().get::<_,i64>(0),7);
         assert_eq!(client.query_one("SELECT count(*) FROM mb_cluster_storage WHERE storage_id='preserved'",&[]).unwrap().get::<_,i64>(0),1);
         assert!(client.query_one("SELECT count(*) FROM mb_endpoint_transfers",&[]).is_ok());
         migrate_schema(&mut client).unwrap();

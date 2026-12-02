@@ -17,6 +17,7 @@ mod monitoring;
 mod cloud_api;
 mod plugin_access;
 mod delegated_output;
+mod personal_vault;
 use security::SecurityPolicy;
 use dav::DavConfig;
 use smtp::SmtpConfig;
@@ -44,6 +45,7 @@ struct AppConfig {
     security: SecurityPolicy,
     cloud_config: Option<PathBuf>,
     delegated_root: Option<PathBuf>,
+    personal_vault: Option<personal_vault::Vault>,
     cloud_write_enabled: bool,
     cloud_delete_enabled: bool,
     cloud_recovery_enabled: bool,
@@ -1005,12 +1007,16 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
     if delegated_root.is_some()&&(!security.hardened()||cluster.is_none()){
         return Err("Delegated output requires hardened HTTPS and shared PostgreSQL".into());
     }
+    let personal_vault=personal_vault::Vault::from_env()?;
+    if personal_vault.is_some()&&(!security.hardened()||cluster.is_none()){
+        return Err("Personal vault requires hardened HTTPS and shared PostgreSQL".into());
+    }
     let smtp=SmtpConfig::from_env()?;
     let dav=DavConfig::from_env(&origin)?;
     let ldap=LdapConfig::from_env()?;
     let oidc=OidcConfig::from_env(&origin)?;
     let state=AppState(Arc::new(AppConfig {
-        name,password_hash:hash,origin,security,cloud_config,delegated_root,
+        name,password_hash:hash,origin,security,cloud_config,delegated_root,personal_vault,
         cloud_write_enabled,cloud_delete_enabled,cloud_recovery_enabled,
         root,expected_storage_id,exports,identity,immutable_vault_root,s3_vault_config,audit,smtp,dav,ldap,oidc,
         pending_oidc:Mutex::new(HashMap::new()),
@@ -1028,6 +1034,9 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
         .route("/app.css",get(css)).route("/app.js",get(js))
         .route("/api/backups",get(backups))
         .route("/api/plugins/access",get(plugin_access::catalog))
+        .route("/api/personal/profiles",get(personal_vault::profiles).post(personal_vault::create)
+            .layer(personal_vault::body_limit()))
+        .route("/api/personal/profiles/:id/revoke",post(personal_vault::remove))
         .route("/api/delegated/grants",get(delegated_output::grants).post(delegated_output::create))
         .route("/api/delegated/grants/:id",post(delegated_output::update))
         .route("/api/delegated/grants/:id/objects",get(delegated_output::objects).post(delegated_output::upload)

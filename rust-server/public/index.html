@@ -50,7 +50,16 @@ un filesystem locale resta assegnato soltanto alla replica che lo possiede.</p>
 <section id="plugin-access">
 <div class="controls"><h2>Plugin personali e amministrativi</h2><button id="pa-refresh" type="button">Aggiorna</button></div>
 <p class="muted">Classificazione indipendente dalla readiness. I profili personali e lo scheduler sono ancora in sviluppo.</p>
-<div id="pa-catalog"></div><h3>Destinazioni amministrative concesse</h3>
+<div id="pa-catalog"></div>
+<h3>Le mie credenziali personali</h3><div id="pa-vault-status" role="status"></div><div id="pa-profiles"></div>
+<form id="pa-enroll" hidden>
+<label>Provider<select id="pa-token-provider"><option>github</option><option>dropbox</option><option>google-drive</option><option>onedrive</option></select></label>
+<label>Access token a privilegi limitati<input id="pa-token" type="password" maxlength="8192" autocomplete="off" required></label>
+<label>Scope dichiarati (separati da virgola)<input id="pa-scopes" required maxlength="1024"></label>
+<label>Scadenza locale in ore<input id="pa-token-hours" type="number" min="1" max="2160" value="24" required></label>
+<button type="submit">Cifra e salva il token</button></form>
+<p class="muted">Il token non può essere riletto. Gli scope dichiarati non sono ancora verificati dal provider; esecuzione e scheduler sono disabilitati. Revoca anche presso il provider quando necessario.</p>
+<h3>Destinazioni amministrative concesse</h3>
 <p>Area privata e quota sui byte cifrati; la sospensione blocca nuovi accessi e conserva i dati. Upload singolo massimo 8 MiB.</p>
 <div id="pa-status" role="status"></div><div id="pa-grants"></div>
 <form id="pa-create" hidden>
@@ -58,7 +67,7 @@ un filesystem locale resta assegnato soltanto alla replica che lo possiede.</p>
 <label>Plugin<select id="pa-plugin"><option value="posix">POSIX — area gestita</option></select></label>
 <label>Quota GiB<input id="pa-quota" type="number" min="1" max="1048576" step="1" value="5" required></label>
 <label>Scadenza in ore (facoltativa)<input id="pa-expiry" type="number" min="1" max="87600"></label>
-<button type="submit">Concedi destinazione</button></form>
+<p class="muted">Per modificare concessioni e quote immettere prima il codice di approvazione offline nella sezione Esportazione.</p><button type="submit">Concedi destinazione</button></form>
 </section>
 <section id="cloud-drives">
 <div class="controls"><h2>Cloud Drive · esplora e gestisci</h2>

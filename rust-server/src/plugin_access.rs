@@ -41,7 +41,7 @@ pub async fn catalog(axum::extract::State(state):axum::extract::State<super::App
     }).collect::<Vec<_>>();
     Ok(axum::Json(serde_json::json!({"actor_is_admin":admin,"plugins":rows,
         "delegated_output_enabled":state.0.delegated_root.is_some()&&state.0.cluster.is_some(),
-        "personal_scheduler_enabled":false,"policy_is_not_execution_qualification":true})))
+        "personal_vault_enabled":state.0.personal_vault.is_some(),"personal_scheduler_enabled":false,"policy_is_not_execution_qualification":true})))
 }
 #[cfg(test)]
 mod tests{

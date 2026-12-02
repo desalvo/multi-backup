@@ -748,9 +748,14 @@ cloudUpload.addEventListener("click",()=>cloudUploadFileAction());
 cloudRefresh().catch(e=>cloudStatus.textContent=e.message);
 
 const paStatus=document.getElementById("pa-status"),paForm=document.getElementById("pa-create");
-async function paRequest(url,body){
+async function paRequest(url,body,adminChange=false){
+  const headers={"Content-Type":"application/json","x-csrf-token":csrf};
+  if(adminChange){
+    const approval=document.getElementById("recovery-authorization");
+    headers["X-Multi-Backup-Recovery-Authorization"]=approval.value.trim();approval.value="";
+  }
   const r=await fetch(url,{credentials:"same-origin",...(body===undefined?{}:{
-    method:"POST",headers:{"Content-Type":"application/json","x-csrf-token":csrf},body:JSON.stringify(body)})});
+    method:"POST",headers,body:JSON.stringify(body)})});
   if(!r.ok)throw Error("Operazione non autorizzata o non disponibile ("+r.status+")");
   return r.json();
 }
@@ -768,6 +773,7 @@ async function paRefresh(){
     table.append(row);
   }
   area.append(table);paForm.hidden=!(p.actor_is_admin&&p.delegated_output_enabled);
+  await paProfiles(p.personal_vault_enabled);
   const target=document.getElementById("pa-grants");target.replaceChildren();
   if(!p.delegated_output_enabled){paStatus.textContent="Destinazioni concesse non configurate sul server.";return;}
   const g=await paRequest("/api/delegated/grants");
@@ -785,11 +791,33 @@ async function paRefresh(){
       const change=async(enabled)=>{
         const n=Number(quota.value);
         if(!Number.isSafeInteger(n)||n<=0)throw Error("Quota byte non valida");
-        await paRequest("/api/delegated/grants/"+item.id,{quota_bytes:n,enabled});await paRefresh();
+        await paRequest("/api/delegated/grants/"+item.id,{quota_bytes:n,enabled},true);await paRefresh();
       };
       save.onclick=()=>change(item.enabled).catch(e=>paStatus.textContent=e.message);
       toggle.onclick=()=>{if(confirm("Confermi la modifica di accesso?"))change(!item.enabled).catch(e=>paStatus.textContent=e.message);};
       panel.append(quota,save,toggle);
+    }
+    if(item.owner===g.actor_user&&item.enabled&&item.not_expired){
+      const files=el("div"),select=el("input");select.type="file";select.accept=".age";
+      const send=el("button","Carica archivio age");send.type="button";
+      const browse=el("button","I miei archivi");browse.type="button";
+      browse.onclick=async()=>{try{
+        const r=await paRequest("/api/delegated/grants/"+item.id+"/objects");files.replaceChildren();
+        for(const o of r.objects){
+          const a=el("a",o.id+".age · "+o.bytes+" B");
+          a.href="/api/delegated/grants/"+item.id+"/objects/"+o.id;
+          const line=el("p");line.append(a,el("small"," SHA-256 "+o.sha256));files.append(line);
+        }
+      }catch(e){paStatus.textContent=e.message;}};
+      send.onclick=async()=>{try{
+        const f=select.files[0];if(!f||f.size>8388608)throw Error("Selezionare un archivio age entro 8 MiB");
+        const buf=new Uint8Array(await f.arrayBuffer());
+        const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",buf)),x=>x.toString(16).padStart(2,"0")).join("");
+        let binary="";for(let i=0;i<buf.length;i+=32768)binary+=String.fromCharCode(...buf.subarray(i,i+32768));
+        await paRequest("/api/delegated/grants/"+item.id+"/objects",{content_base64:btoa(binary),sha256:hash});
+        await paRefresh();
+      }catch(e){paStatus.textContent=e.message;}};
+      panel.append(select,send,browse,files);
     }
     target.append(panel);
   }
@@ -801,9 +829,39 @@ paForm.addEventListener("submit",async e=>{
     if(!Number.isSafeInteger(quota)||quota<=0)throw Error("Quota non valida");
     const hours=document.getElementById("pa-expiry").value;
     await paRequest("/api/delegated/grants",{owner:document.getElementById("pa-owner").value,
-      plugin:document.getElementById("pa-plugin").value,quota_bytes:quota,expires_hours:hours?Number(hours):null});
+      plugin:document.getElementById("pa-plugin").value,quota_bytes:quota,expires_hours:hours?Number(hours):null},true);
     paForm.reset();await paRefresh();
   }catch(e){paStatus.textContent=e.message;}
 });
 document.getElementById("pa-refresh").addEventListener("click",()=>paRefresh().catch(e=>paStatus.textContent=e.message));
+
+const paEnroll=document.getElementById("pa-enroll"),paVaultStatus=document.getElementById("pa-vault-status");
+async function paProfiles(enabled){
+  paEnroll.hidden=!enabled;
+  const target=document.getElementById("pa-profiles");target.replaceChildren();
+  if(!enabled){paVaultStatus.textContent="Vault personale non configurato.";return;}
+  const r=await paRequest("/api/personal/profiles");
+  paVaultStatus.textContent=r.truncated?"Elenco limitato a 100 profili":"";
+  for(const p of r.profiles){
+    const line=el("div",undefined,"logical-backup");
+    line.append(el("p",p.provider+" · "+p.declared_scopes.join(", ")+" · "+p.expires_at));
+    const b=el("button","Revoca localmente");b.type="button";
+    b.onclick=async()=>{try{
+      if(!confirm("Revocare questo token nel vault locale?"))return;
+      await paRequest("/api/personal/profiles/"+p.id+"/revoke",{});await paProfiles(true);
+    }catch(e){paVaultStatus.textContent=e.message;}};
+    line.append(b);target.append(line);
+  }
+}
+paEnroll.addEventListener("submit",async e=>{
+  e.preventDefault();
+  const token=document.getElementById("pa-token");
+  const body={provider:document.getElementById("pa-token-provider").value,access_token:token.value,
+    declared_scopes:document.getElementById("pa-scopes").value.split(",").map(x=>x.trim()).filter(Boolean),
+    expires_hours:Number(document.getElementById("pa-token-hours").value)};
+  token.value="";
+  try{await paRequest("/api/personal/profiles",body);paEnroll.reset();await paProfiles(true);}
+  catch(e){paVaultStatus.textContent=e.message;}
+  finally{body.access_token="";}
+});
 paRefresh().catch(e=>paStatus.textContent=e.message);
