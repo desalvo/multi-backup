@@ -29,6 +29,10 @@ if FONTS.is_dir():
     BASE, BOLD = "MB", "MBB"
 else:
     BASE, BOLD = "Helvetica", "Helvetica-Bold"
+import os
+REVISION=os.environ.get("MB_DOC_REVISION","r219")
+CATALOG_COUNT=os.environ.get("MB_DOC_PLUGIN_COUNT","36")
+READY_COUNT=os.environ.get("MB_DOC_READY_COUNT","16")
 STYLES = {
     "title": ParagraphStyle("mb_title", fontName=BOLD, fontSize=28, leading=35, textColor=NAVY, spaceAfter=12),
     "h1": ParagraphStyle("mb_h1", fontName=BOLD, fontSize=16, leading=22, textColor=NAVY, spaceBefore=14, spaceAfter=8, keepWithNext=True),
@@ -66,7 +70,7 @@ def mark(page, doc):
     page.rect(0, h - 10 * mm, w, 10 * mm, stroke=0, fill=1)
     page.setFillColor(colors.white)
     page.setFont(BOLD, 8)
-    page.drawString(18 * mm, h - 6.7 * mm, "MULTI BACKUP  |  r218 DEVELOPMENT PREVIEW")
+    page.drawString(18 * mm, h - 6.7 * mm, f"MULTI BACKUP  |  {REVISION} DEVELOPMENT PREVIEW")
     page.setFillColor(GRAY)
     page.setFont(BASE, 7.3)
     page.drawString(18 * mm, 12 * mm, "EUPL-1.2  |  github.com/desalvo/multi-backup")
@@ -76,7 +80,7 @@ def mark(page, doc):
 TEXT = {
  "IT": {
  "tag": "Backup cifrati, restore verificato e gestione remota multi-piattaforma.",
- "notice": "Edizione di sviluppo 18 novembre 2026. La r218 aggiunge client mobili e cloud remoti; il gate CI della RC0 r217 è verde ma la distribuzione pubblica firmata non è ancora certificata.",
+ "notice": f"Edizione di sviluppo {REVISION}. Client mobili, cloud remoti, nuovi adapter tape/mail e controllo carico; il gate CI della RC0 r217 è verde ma la distribuzione pubblica firmata non è ancora certificata.",
  "intro": "Una piattaforma, più ambienti",
  "intro_text": "Motore Rust, server web autenticato, agenti e catalogo plugin per acquisire dati e ripristinarli in destinazioni nuove senza sovrascrivere gli originali. Archivi cifrati age, verifica SHA-256, checkpoint, audit e regole di sicurezza a privilegi minimi.",
  "news": "Principali novità dalla brochure precedente (r038)",
@@ -85,7 +89,7 @@ TEXT = {
   "Compressione selezionabile nel nuovo storage cifrato a chunk: zstd (default), xz/LZMA2, gzip o nessuna compressione; compatibilità dei vecchi archivi zstd.",
   "Client nativi REMOTI iOS/iPadOS (SwiftUI e WKWebView) e Android (Java e WebView), stessa console server e layout responsive per smartphone/tablet.",
   "App Rust desktop con installer reali: Ubuntu 24 .deb; macOS Apple Silicon e Intel .dmg; Windows x64 Inno con rendering software su host senza GPU.",
-  "16 percorsi di provider READY soltanto per operazioni circoscritte, testati con laboratori veri; catalogo completo di 34 plugin. Ogni altro scenario resta preview.",
+  f"{READY_COUNT} percorsi di provider READY soltanto per operazioni circoscritte, testati con laboratori veri; catalogo completo di {CATALOG_COUNT} plugin. Ogni altro scenario resta preview.",
   "Server Rust con cluster PostgreSQL, agenti, Kubernetes, gestione job, audit, REST monitoraggio, SNMP, SMTP e policy di accesso.",
   "Vault cifrato con esperimenti MinIO Object Lock COMPLIANCE e IAM separato; l'immunità contro root/guasti fisici non è certificata.",
   "Laboratori reali MySQL 8.4, PostgreSQL/MariaDB, Oracle Free RMAN, CephFS/RBD, iSCSI, S3, NFS, SMB, GlusterFS, SSH/SSHFS, WebDAV e Lustre."
@@ -93,7 +97,7 @@ TEXT = {
  "operations": "Plugin e perimetri verificati",
  "scope": "READY descrive almeno un percorso operativo precisamente delimitato, non la certificazione universale di un intero prodotto/provider.",
  "platform": "Piattaforme supportate e canali",
- "plthead": ["Componente", "Piattaforme", "Stato r218"],
+ "plthead": ["Componente", "Piattaforme", f"Stato {REVISION}"],
  "platforms": [
   ("Desktop nativo Rust", "Windows x64; macOS Apple Silicon/Intel; Ubuntu 24 x86_64", "Build/installazione reali collaudate in r217; artefatti preview non firmati"),
   ("Server e agenti", "Linux; container OCI; Kubernetes; PostgreSQL condiviso", "Test software/cluster verdi; HA fisica a tre host non certificata"),
@@ -115,7 +119,7 @@ TEXT = {
  },
  "EN": {
  "tag": "Encrypted backups, verified recovery and cross-platform remote operations.",
- "notice": "Development edition, 18 November 2026. r218 adds unsigned mobile clients and cloud browsing; r217 RC0 exact-source CI is green, but signed public distribution remains uncertified.",
+ "notice": f"Development edition {REVISION}. Mobile clients, cloud browsing, new tape/mail adapters and load controls; r217 RC0 exact-source CI is green, but signed public distribution remains uncertified.",
  "intro": "One platform, many environments",
  "intro_text": "Rust engine, authenticated web server, agents and a pluggable provider catalog for acquisition and new-target restore without overwriting original data. Age encryption, SHA-256 verification, checkpoints, audit logs and least-privilege security controls.",
  "news": "What's new since the previous r038 brochure",
@@ -124,7 +128,7 @@ TEXT = {
   "Select the per-store encrypted chunk codec: zstd (default), xz/LZMA2, gzip or none, while keeping legacy zstd stores readable.",
   "Native REMOTE iOS/iPadOS (SwiftUI/WKWebView) and Android (Java/WebView) clients, sharing the server console with responsive mobile/tablet layouts.",
   "Rust desktop native installers: Ubuntu 24 .deb; macOS Apple Silicon and Intel .dmg; Windows x64 Inno with software rendering on GPU-less hosts.",
-  "16 provider paths READY only for tightly bounded operations, field-tested in genuine labs; 34 total catalog entries. Other scopes remain preview.",
+  f"{READY_COUNT} provider paths READY only for tightly bounded operations, field-tested in genuine labs; {CATALOG_COUNT} total catalog entries. Other scopes remain preview.",
   "Rust server with PostgreSQL shared cluster, agents, Kubernetes, job orchestration, audit, monitoring REST, SNMP, SMTP and access policy.",
   "Encrypted vault and real MinIO Object Lock COMPLIANCE with separate IAM; root/physical immunity is not certified.",
   "Real labs for MySQL 8.4, PostgreSQL/MariaDB, Oracle Free RMAN, CephFS/RBD, iSCSI, S3, NFS, SMB, GlusterFS, SSH/SSHFS, WebDAV and Lustre."
@@ -132,7 +136,7 @@ TEXT = {
  "operations": "Verified provider operation boundaries",
  "scope": "READY describes at least one precisely delimited operation, not universal certification of the entire provider.",
  "platform": "Platforms and distribution channels",
- "plthead": ["Component", "Platforms", "r218 status"],
+ "plthead": ["Component", "Platforms", f"{REVISION} status"],
  "platforms": [
   ("Native Rust desktop", "Windows x64; macOS Apple Silicon/Intel; Ubuntu 24 x86_64", "Actual installed previews tested in r217, unsigned"),
   ("Server and agents", "Linux; OCI containers; Kubernetes; shared PostgreSQL", "Software/cluster tests passing; physical three-host HA not certified"),
@@ -190,7 +194,7 @@ def build(lang, destination, screenshots):
     doc = SimpleDocTemplate(str(destination), pagesize=A4,
         leftMargin=18*mm, rightMargin=18*mm,
         topMargin=20*mm, bottomMargin=20*mm,
-        title=f"Multi Backup r218 - {lang}",
+        title=f"Multi Backup {REVISION} - {lang}",
         author="Multi Backup Project", subject="Cross-platform development brochure")
     story = [Spacer(1,12*mm)]
     logo = ROOT/"assets/icon-256.png"
@@ -202,6 +206,16 @@ def build(lang, destination, screenshots):
     story.append(Spacer(1,4*mm))
     story.append(p(content["news"],"h1"))
     for item in content["news_items"]:
+        story.append(p("•  "+item))
+    for item in ([
+        "Controllo carico: limiti di banda per job su sorgenti e restore filesystem, SSH e nuovi adapter; controlli CPU/RAM cooperativi e parallelismo core. Non tutti i provider applicano ancora tutti i limiti.",
+        "Tape Library B-Out (Preview): archivi age su LTFS già montato, rilettura e verifica SHA-256; robotica e librerie fisiche da collaudare.",
+        "Mail Server B-In (Preview): profili Dovecot e Cyrus per importazione SSH di export immutabili già preparati. Agente ed export/restore nativi da integrare."
+    ] if lang=="IT" else [
+        "Load controls: job-wide bandwidth for filesystem source and restore, SSH and new adapters; cooperative CPU/RAM checks and core parallelism. Universal provider enforcement remains unfinished.",
+        "Tape Library B-Out (Preview): age archives on mounted LTFS, retrieval and SHA-256 verification; robotics and physical libraries remain untested.",
+        "Mail Server B-In (Preview): Dovecot and Cyrus profiles import pre-generated immutable exports over SSH. Agent and native export/restore are pending."
+    ]):
         story.append(p("•  "+item))
     # Flow naturally after news: forced breaks previously orphaned content.
     add_text(story,content["operations"],content["scope"])

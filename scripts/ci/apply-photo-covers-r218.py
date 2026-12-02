@@ -32,9 +32,13 @@ def main() -> None:
         p.error("Output must be separate from technical input")
     with ZipFile(args.approved_covers_zip) as z:
         names=set(z.namelist())
-        if not set(FILES).issubset(names):
+        if not set(FILES).issubset(names) or "SHA256SUMS" not in names:
             p.error("Photo ZIP must contain each of the four approved PDF editions")
+        hashes=dict((name,digest) for digest,name in
+                    (line.split("  ",1) for line in z.read("SHA256SUMS").decode("ascii").splitlines()))
         for name in FILES:
+            if hashlib.sha256(z.read(name)).hexdigest()!=hashes.get(name):
+                raise RuntimeError(f"Approved cover bundle checksum mismatch: {name}")
             source=args.technical_pdfs/name
             if not source.is_file():
                 p.error("Missing current-Rust original PDF: "+str(source))
@@ -52,6 +56,13 @@ def main() -> None:
             if result.page_count != original.page_count+1:
                 raise RuntimeError(f"Lost a technical page: {name}")
             target=args.output/name
+            result.set_metadata({k:v for k,v in original.metadata.items()
+                                 if k in {"title","author","subject","keywords","creator","producer","creationDate","modDate","trapped"}})
+            for page in range(len(original)):
+                if original[page].get_text()!=result[page+1].get_text():
+                    raise RuntimeError(f"Technical text changed: {name} page {page+1}")
+                if len(original[page].get_images())!=len(result[page+1].get_images()):
+                    raise RuntimeError(f"Technical images changed: {name} page {page+1}")
             result.save(target,garbage=4,deflate=True)
             result.close();photo.close();original.close()
             print(name,target.stat().st_size,"bytes",

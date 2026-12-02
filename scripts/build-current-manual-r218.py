@@ -21,6 +21,11 @@ from reportlab.platypus import (
 )
 from PIL import Image as PIL
 PAGES=A4
+REVISION=os.environ.get("MB_DOC_REVISION","r219")
+CATALOG_COUNT=os.environ.get("MB_DOC_PLUGIN_COUNT","36")
+B_IN_COUNT=os.environ.get("MB_DOC_B_IN_COUNT","34")
+B_OUT_COUNT=os.environ.get("MB_DOC_B_OUT_COUNT","27")
+READY_COUNT=os.environ.get("MB_DOC_READY_COUNT","16")
 NAVY=colors.HexColor("#122549")
 BLUE=colors.HexColor("#245aa2")
 GRAY=colors.HexColor("#5b6881")
@@ -49,7 +54,7 @@ def banner(c,doc):
     c.setFillColor(NAVY)
     c.rect(0,h-11*mm,w,11*mm,stroke=0,fill=1)
     c.setFillColor(WHITE);c.setFont(BOLD,8)
-    c.drawString(18*mm,h-7.3*mm,"MULTI BACKUP · CURRENT RUST INTERFACE · r218 PREVIEW")
+    c.drawString(18*mm,h-7.3*mm,f"MULTI BACKUP · CURRENT RUST INTERFACE · {REVISION} PREVIEW")
     c.setFillColor(GRAY);c.setFont(REG,7.2)
     c.drawString(18*mm,12*mm,"EUPL-1.2 · GitHub desalvo/multi-backup")
     c.drawRightString(w-18*mm,12*mm,str(doc.page))
@@ -67,7 +72,7 @@ def screen(root,name,caption):
 DOC={
 "IT":{
 "title":"Manuale utente · interfacce Rust",
-"notice":"Versione di sviluppo r218, non distribuzione stabile. Immagini desktop acquisite dall'applicazione Rust in esecuzione sotto Xvfb; immagini server/mobile acquisite dal frontend Rust corrente usando dati sintetici di test, non account reali.",
+"notice":f"Versione di sviluppo {REVISION}, non distribuzione stabile. Immagini desktop acquisite dall'applicazione Rust in esecuzione sotto Xvfb; immagini server/mobile acquisite dal frontend Rust corrente usando dati sintetici di test, non account reali.",
 "overview":"Panoramica e stato",
 "overview_p":["Multi Backup integra motore Rust, console server HTTPS, agenti e plugin per backup cifrati e ripristini su destinazioni nuove. La release r217 ha superato il gate CI della RC0 non firmata; cloud e mobile r218 restano Preview.","I pulsanti nella console operano secondo autorizzazioni, disponibilità dei provider e verifiche effettive. Un provider elencato non implica certificazione completa delle operazioni."],
 "dashboard":"Desktop Rust · Dashboard",
@@ -78,7 +83,7 @@ DOC={
 "backup":"Desktop Rust · Esecuzione del backup",
 "backup_p":["Selezionare sorgente, destinazione e identità richiesta dal job. Monitorare progressi, eventuali warning e completamento reale; un job interrotto non è un successo. Le schermate contengono solo operazioni disponibili per il relativo plugin.","Per GitHub e Dropbox la procedura completa dipende dai permessi autorizzati e dalla disponibilità dei servizi. Conservare la chiave privata age lontano dal disco di backup."],
 "plugins":"Desktop Rust · Catalogo plugin",
-"plugins_p":["Il catalogo comprende 34 plugin; READY identifica soltanto alcuni perimetri operativi esplicitamente collaudati, non una compatibilità universale. Verificare sempre il ruolo B-In/B-Out, il tipo di restore e lo stato del test sul provider reale.","I sette Cloud Drive (Dropbox, Google Drive, iCloud, OneDrive, ownCloud, Nextcloud, Box) usano una configurazione rclone privata e restano Preview fino a collaudo con account veri."],
+"plugins_p":[f"Il catalogo comprende {CATALOG_COUNT} plugin; READY identifica soltanto alcuni perimetri operativi esplicitamente collaudati, non una compatibilità universale. Verificare sempre il ruolo B-In/B-Out, il tipo di restore e lo stato del test sul provider reale.","I sette Cloud Drive (Dropbox, Google Drive, iCloud, OneDrive, ownCloud, Nextcloud, Box) usano una configurazione rclone privata e restano Preview fino a collaudo con account veri."],
 "archive":"Archivi e recupero selettivo",
 "archive_p":["Il server /api/backups elenca manifest logici autenticati; l'API /api/export ricostruisce file/cartelle selezionati su una directory nuova del server. Il restore non sovrascrive per impostazione predefinita.","La console cloud può elencare file di una directory remota, ma non deve confondere tali nomi con il contenuto verificato dei backup ZIP64. Per questi si utilizza la specifica funzione cloud-backup-inspect/restore."],
 "cloud":"Server Rust · Cloud Drive",
@@ -88,11 +93,11 @@ DOC={
 "security":"Sicurezza, policy e limitazioni",
 "security_p":["L'import remoto scarica soltanto indice cifrato e volumi attesi; verifica SHA-256 per ogni ZIP, autenticazione age e integrità dei chunk/manifest prima di pubblicare un restore selettivo create-only. Richiede area di lavoro privata e disponibilità di spazio, fino al limite di trasferimento configurato.","Le API server /api/cloud/backup/inspect e /api/cloud/backup/restore richiedono MULTI_BACKUP_CLOUD_RECOVERY_ENABLED=1, HTTPS hardened, amministratore, CSRF e autorizzazione offline. Si tratta ancora di un flusso Preview: le versioni remote non sono bloccate atomicamente e il restore remoto diretto ad altro provider non è implementato.","Le schermate mobile mostrano il frontend responsive effettivo. I client iOS/iPadOS e Android sono contenitori remoti unsigned, non motori per il backup dei dati del dispositivo."],
 "final":"Ambito delle verifiche",
-"final_p":["I PDF rigenerati non costituiscono una certificazione di firma, notarizzazione o disponibilità pubblica. La CI deve acquisire le immagini dallo stesso commit del codice e rifiutare qualsiasi schermata legacy come rappresentazione attuale.","La release r217 è il riferimento della RC0 testata; r218 cloud e mobile restano separati, in revisione nella PR #55."]
+"final_p":["I PDF rigenerati non costituiscono una certificazione di firma, notarizzazione o disponibilità pubblica. La CI deve acquisire le immagini dallo stesso commit del codice e rifiutare qualsiasi schermata legacy come rappresentazione attuale.",f"La release r217 è il riferimento della RC0 testata; {REVISION} cloud, mobile, tape, mail e limiti di carico restano separati, in revisione nella PR #55."]
 },
 "EN":{
 "title":"User manual · current Rust UI",
-"notice":"r218 development preview, not a stable distribution. Native desktop screenshots are captured from the real running Rust egui app under Xvfb. Web/mobile screenshots use current Rust-server frontend assets and explicit synthetic API fixtures, not real customer data.",
+"notice":f"{REVISION} development preview, not a stable distribution. Native desktop screenshots are captured from the real running Rust egui app under Xvfb. Web/mobile screenshots use current Rust-server frontend assets and explicit synthetic API fixtures, not real customer data.",
 "overview":"Overview and readiness",
 "overview_p":["Multi Backup includes a Rust engine, HTTPS web server, agents and plugins for encrypted backup and create-only recovery. r217 passed the unsigned RC0 CI gate; r218 cloud and mobile remain Preview.","Visible providers and buttons never imply universal field certification; check the precise role, test scope and permissions."],
 "dashboard":"Rust desktop · Dashboard",
@@ -103,7 +108,7 @@ DOC={
 "backup":"Rust desktop · Backup execution",
 "backup_p":["Choose an authorized input plugin and a new output workspace and provide the required secret material separately. Monitor actual job progress, warnings and final validation. An interrupted job is not a success.","Keep the age private identity separate from the backup media. GitHub and Dropbox integration depend on their actual account permissions."],
 "plugins":"Rust desktop · Plugin catalog",
-"plugins_p":["There are 34 listed plugins; READY is limited to explicitly certified narrow scopes, never the whole backend in all configurations. Review B-In/B-Out operations, restore target type and live tests.","Seven supported Cloud Drive browser backends (Dropbox, Google Drive, iCloud, OneDrive, ownCloud, Nextcloud and Box) use a private external rclone configuration and are still Preview."],
+"plugins_p":[f"There are {CATALOG_COUNT} listed plugins; READY is limited to explicitly certified narrow scopes, never the whole backend in all configurations. Review B-In/B-Out operations, restore target type and live tests.","Seven supported Cloud Drive browser backends (Dropbox, Google Drive, iCloud, OneDrive, ownCloud, Nextcloud and Box) use a private external rclone configuration and are still Preview."],
 "archive":"Logical archives and selective recovery",
 "archive_p":["The server /api/backups route lists authenticated logical manifests; /api/export restores selected files and folders into a new server-side directory. Never assume existing data will be overwritten.","A cloud-directory listing is not the same as inspecting the authenticated contents of an encrypted backup. Portable ZIP64 bundles require cloud-backup-inspect and cloud-backup-restore."],
 "cloud":"Rust server · Cloud Drive",
@@ -113,7 +118,7 @@ DOC={
 "security":"Security and open boundaries",
 "security_p":["Cloud recovery downloads only encrypted index and declared volumes, checks each ZIP SHA-256, age authenticity, chunk integrity and manifest before create-only selective restore. Staging uses a private local workspace and a configured byte cap.","The server's /api/cloud/backup/inspect and /api/cloud/backup/restore endpoints require MULTI_BACKUP_CLOUD_RECOVERY_ENABLED=1, hardened HTTPS, admin, CSRF and offline recovery authorization. Cloud version fencing and direct restore into a new cloud destination are still missing.","The mobile screenshot is of the responsive real server frontend. Unsigned iOS/iPadOS/Android clients are remote containers, not local device-backup engines."],
 "final":"Scope of evidence",
-"final_p":["The regenerated PDF does not certify installer signing, notarization or public release. All screenshots must be taken from the same Rust source commit and historical Python/Tk screenshots must never be labeled current.","r217 is the tested RC0 baseline; r218 cloud and mobile are under review in draft PR #55."]
+"final_p":["The regenerated PDF does not certify installer signing, notarization or public release. All screenshots must be taken from the same Rust source commit and historical Python/Tk screenshots must never be labeled current.",f"r217 is the tested RC0 baseline; {REVISION} cloud, mobile, tape, mail and load limits are under review in draft PR #55."]
 }}
 def chapter(story,root,title,paragraphs,photo=None,caption=None,command=None):
     story.append(par(title,"h"))
@@ -133,6 +138,21 @@ def build(lang,root,destination):
            "Real Rust desktop backup page / Pagina backup Rust reale.")
     chapter(story,root,d["plugins"],d["plugins_p"],"desktop-plugins.png",
            "Actual Rust plugin registry / Registro plugin nell'applicazione Rust.")
+    chapter(story,root,
+        "Limiti di carico e nuovi plugin r219" if lang=="IT" else "Load controls and new r219 plugins",
+        [
+          f"Catalogo: {CATALOG_COUNT} plugin, {B_IN_COUNT} B-In e {B_OUT_COUNT} B-Out; {READY_COUNT} provider con almeno un ruolo READY circoscritto. I nuovi adapter restano Preview.",
+          "Per POSIX, NFS, SMB, SSHFS, GPFS, WebDAV, CephFS, GlusterFS e Lustre il backup generico accetta --input-max-transfer-bps (byte/s); il restore su destinazioni supportate accetta --output-max-transfer-bps. Il budget è condiviso fra i file del job, non fra job diversi. Non limita metadati, parità o I/O cifrato.",
+          "I limiti core comprendono job concorrenti, thread per job, banda, soglie CPU/RAM e RAM libera minima. Il controllo CPU/RAM è cooperativo. IOPS, richieste API/s, parallelismo per endpoint, limiti distribuiti e configurazione GUI uniforme non sono ancora completati.",
+          "Tape Library B-Out: plugins tape-write / tape-read con mount Linux LTFS gestito dall'operatore, volume confermato, archivio .tar.gz.age, SHA-256 e verifica age. Nessun controllo automatico robotica, spanning, WORM o collaudo fisico.",
+          "Mail Server B-In: plugins mail-server-backup con profilo JSON privato Dovecot/Cyrus, export immutabile pre-generato e attestato, SSH con host key fissata, digest e dimensione verificati. Export automatico, agente e restore nativo mailbox non ancora integrati."
+        ] if lang=="IT" else [
+          f"Catalog: {CATALOG_COUNT} plugins, {B_IN_COUNT} B-In and {B_OUT_COUNT} B-Out; {READY_COUNT} providers with at least one bounded READY role. Both new adapters remain Preview.",
+          "Generic backup for POSIX, NFS, SMB, SSHFS, GPFS, WebDAV, CephFS, GlusterFS and Lustre accepts --input-max-transfer-bps (bytes/s); supported restore targets accept --output-max-transfer-bps. The budget is shared across files in a job, not across jobs. It does not cap metadata, parity or encrypted I/O.",
+          "Core controls include concurrent jobs, threads per job, bandwidth, CPU/RAM thresholds and minimum free memory. CPU/RAM checks are cooperative. Endpoint parallelism, IOPS, API rate, distributed quotas and uniform GUI controls remain unfinished.",
+          "Tape Library B-Out: plugins tape-write / tape-read with operator-managed Linux LTFS mount, explicit volume confirmation, .tar.gz.age archive, SHA-256 and age verification. No robotic control, spanning, WORM or physical hardware acceptance yet.",
+          "Mail Server B-In: plugins mail-server-backup with private Dovecot/Cyrus JSON profile, pre-generated attested immutable export, pinned SSH host key, size and digest checks. Automatic export, agent dispatch and native mailbox restore remain unfinished."
+        ])
     chapter(story,root,d["archive"],d["archive_p"],"web-archives-fixture.png",
            "Real Rust-server frontend with SYNTHETIC test data / Interfaccia server Rust con dati SIMULATI.")
     chapter(story,root,d["cloud"],d["cloud_p"],"web-cloud-drives-fixture.png",
@@ -145,7 +165,7 @@ def build(lang,root,destination):
     for text in d["final_p"]:story.append(par(text))
     destination.parent.mkdir(parents=True,exist_ok=True)
     doc=SimpleDocTemplate(str(destination),pagesize=A4,leftMargin=19*mm,rightMargin=19*mm,
-        topMargin=21*mm,bottomMargin=21*mm,title="Multi Backup r218 - "+d["title"],
+        topMargin=21*mm,bottomMargin=21*mm,title=f"Multi Backup {REVISION} - "+d["title"],
         author="Multi Backup Project",subject="Current Rust interface user manual")
     doc.build(story,onFirstPage=banner,onLaterPages=banner)
 def main():
