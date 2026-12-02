@@ -69,11 +69,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker pull ghcr.io/gitleaks/gitleaks:v8.28.0
+          docker pull ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
           docker run --rm --network none --read-only --cap-drop ALL \
             --user "$(id -u):$(id -g)" --env HOME=/tmp --tmpfs /tmp:rw,noexec,nosuid,size=64m \
             -v "$GITHUB_WORKSPACE:/repo:ro" \
-            ghcr.io/gitleaks/gitleaks:v8.28.0 git --redact=100 --no-banner /repo \
+            ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git --redact=100 --no-banner /repo \
             > "$RUNNER_TEMP/mb-gitleaks.log" 2>&1
       - name: Aggregate scan results without exposing source or credentials
         if: always()
