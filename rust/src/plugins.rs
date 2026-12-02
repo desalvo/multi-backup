@@ -222,6 +222,48 @@ pub fn authorize_resource(actor: ResourceActor<'_>, context: ResourceContext,
     }
 }
 
+/// Archive ownership is separate from the storage resource. A personal
+/// archive written onto delegated shared storage remains personal. Permission
+/// to read from a tape or vault is NOT permission to read every archive on it.
+#[derive(Clone, Copy, Debug)]
+pub enum ArchiveOwnership<'a> { Personal(&'a str), Administrative }
+
+#[derive(Clone, Copy, Debug)]
+pub struct ArchiveBinding<'a> {
+    pub id: &'a str,
+    pub storage_resource_id: &'a str,
+    pub ownership: ArchiveOwnership<'a>,
+}
+#[derive(Clone, Copy, Debug)]
+pub struct ArchiveReadGrant<'a> {
+    pub principal: &'a str,
+    pub archive_id: &'a str,
+    pub storage_resource_id: &'a str,
+}
+
+/// Resource permission and archive permission must both pass. Grants are
+/// resolved by the trusted server, never supplied by a requesting client.
+/// This is a policy primitive; cryptographic key access and restore target
+/// authorization must be checked independently by the eventual dispatcher.
+pub fn authorize_archive_read(actor: ResourceActor<'_>, context: ResourceContext,
+    resource: ResourceBinding<'_>, archive: ArchiveBinding<'_>,
+    resource_grants: &[ResourceGrant<'_>], archive_grants: &[ArchiveReadGrant<'_>]) -> bool {
+    if !valid_policy_id(archive.id) || archive.storage_resource_id != resource.id ||
+        !authorize_resource(actor, context, resource, ResourceAction::Use(ResourceRole::RestoreInput), resource_grants) {
+        return false;
+    }
+    match archive.ownership {
+        ArchiveOwnership::Personal(owner) =>
+            valid_policy_id(owner) && actor.principal == owner &&
+                matches!(context, ResourceContext::Personal | ResourceContext::Delegated),
+        ArchiveOwnership::Administrative =>
+            (context == ResourceContext::Administrative && actor.administrator) ||
+            (context == ResourceContext::Delegated &&
+                archive_grants.iter().any(|grant| grant.principal == actor.principal &&
+                    grant.archive_id == archive.id && grant.storage_resource_id == resource.id)),
+    }
+}
+
 #[cfg(test)]
 mod resource_access_tests {
     use super::*;
@@ -286,6 +328,30 @@ mod resource_access_tests {
             let stale = ResourceBinding { id: "shared:v2", ..resource };
             assert!(!authorize_resource(ALICE, Delegated, stale, Use(RestoreInput), &[grant]));
         }
+    }
+    #[test]
+    fn delegated_archive_storage_does_not_grant_access_to_other_archives() {
+        let resource = ResourceBinding { id: "shared:v1", plugin: "tape-library",
+            ownership: ResourceOwnership::Shared, allowed_roles: &[BackupOutput, RestoreInput] };
+        let grant = ResourceGrant { principal: ALICE.principal, resource_id: resource.id,
+            plugin: resource.plugin, roles: &[BackupOutput, RestoreInput] };
+        let own = ArchiveBinding { id: "alice-backup", storage_resource_id: resource.id,
+            ownership: ArchiveOwnership::Personal(ALICE.principal) };
+        let other = ArchiveBinding { id: "bob-backup",
+            ownership: ArchiveOwnership::Personal(BOB.principal), ..own };
+        let system = ArchiveBinding { id: "system-backup",
+            ownership: ArchiveOwnership::Administrative, ..own };
+        assert!(authorize_archive_read(ALICE, Delegated, resource, own, &[grant], &[]));
+        assert!(!authorize_archive_read(ALICE, Delegated, resource, other, &[grant], &[]));
+        assert!(!authorize_archive_read(ADMIN, Administrative, resource, own, &[], &[]));
+        assert!(!authorize_archive_read(ALICE, Delegated, resource, system, &[grant], &[]));
+        assert!(authorize_archive_read(ADMIN, Administrative, resource, system, &[], &[]));
+        let archive_grant = ArchiveReadGrant { principal: ALICE.principal,
+            archive_id: system.id, storage_resource_id: resource.id };
+        assert!(authorize_archive_read(ALICE, Delegated, resource, system, &[grant], &[archive_grant]));
+        assert!(!authorize_archive_read(ALICE, Delegated, resource, system, &[], &[archive_grant]));
+        let foreign = ArchiveBinding { storage_resource_id: "another:v1", ..system };
+        assert!(!authorize_archive_read(ALICE, Delegated, resource, foreign, &[grant], &[archive_grant]));
     }
     #[test]
     fn role_resource_and_provider_grants_do_not_cross_boundaries() {
