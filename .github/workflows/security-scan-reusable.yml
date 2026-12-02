@@ -1,0 +1,93 @@
+name: Mandatory exact-source security scan
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Python dependency and static scan
+        id: python
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/mb-audit"
+          source "$RUNNER_TEMP/mb-audit/bin/activate"
+          python -m pip install 'pip-audit==2.10.1' 'bandit>=1.7,<2' || exit 1
+          rc=0
+          for req in requirements.txt requirements-docs.txt; do
+            python -m pip_audit -r "$req" --format json --output "$RUNNER_TEMP/mb-$req.json" > "$RUNNER_TEMP/mb-$req.log" 2>&1 || rc=1
+            # Only counts are public; advisory details remain in the private review process.
+            if [ -s "$RUNNER_TEMP/mb-$req.json" ]; then
+              python -c 'import json,sys; p=json.load(open(sys.argv[1])); print("Dependency advisories:",sum(len(d.get("vulns",[])) for d in p.get("dependencies",[])))' "$RUNNER_TEMP/mb-$req.json" || rc=1
+            else
+              rc=1
+            fi
+          done
+          # Never publish potentially sensitive scanner output from source lines.
+          bandit -q -r . -x ./tests,./.git -ll > "$RUNNER_TEMP/mb-bandit.log" 2>&1 || rc=1
+          exit "$rc"
+      - name: Rust dependency advisory audit
+        id: rust
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p test_security_audit_summary.py -v || exit 1
+          cargo install cargo-audit --version 0.22.2 --locked > "$RUNNER_TEMP/mb-rust-install.log" 2>&1 || exit 1
+          rc=0
+          for component in rust rust-server rust-desktop; do
+            test -f "$component/Cargo.toml" || { rc=1; continue; }
+            if ! git ls-files --error-unmatch "$component/Cargo.lock" >/dev/null 2>&1; then
+              echo "::error::Missing committed lockfile for $component; resolved audit is not reproducible."
+              rc=1
+              cargo generate-lockfile --manifest-path "$component/Cargo.toml" > "$RUNNER_TEMP/mb-cargo-resolve.log" 2>&1 || continue
+            fi
+            cargo metadata --locked --format-version 1 --manifest-path "$component/Cargo.toml" >/dev/null 2>"$RUNNER_TEMP/mb-lock-$component.log" || { echo "::error::Lockfile does not resolve with --locked for $component"; rc=1; }
+            result="$RUNNER_TEMP/mb-rust-$component.json"
+            cargo audit --file "$component/Cargo.lock" --json --deny warnings > "$result" 2>"$RUNNER_TEMP/mb-rust-$component.log" || rc=1
+            # Emit only public advisory IDs, crate names, versions and warning classes.
+            python3 scripts/ci/summarize-rust-audit.py "$component" "$result" || rc=1
+          done
+          exit "$rc"
+      - name: Secret exposure scan (redacted; no report upload)
+        id: secrets
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          rc=0
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --user "$(id -u):$(id -g)" --env HOME=/tmp --tmpfs /tmp:rw,noexec,nosuid,size=64m \
+            -v "$GITHUB_WORKSPACE:/repo:ro" \
+            ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git --gitleaks-ignore-path /repo/.gitleaksignore --ignore-gitleaks-allow --redact=100 --no-banner --exit-code 23 /repo \
+            > "$RUNNER_TEMP/mb-gitleaks.log" 2>&1 || rc=$?
+          case "$rc" in
+            0) echo "Secret scanner completed without findings";;
+            23) echo "::error::Potential secret exposure; private review and rotation required";;
+            *) echo "::error::Secret scanner execution failed (exit $rc); coverage incomplete";;
+          esac
+          exit "$rc"
+      - name: Aggregate scan results without exposing source or credentials
+        if: always()
+        env:
+          PYTHON: ${{ steps.python.outcome }}
+          RUST: ${{ steps.rust.outcome }}
+          SECRETS: ${{ steps.secrets.outcome }}
+        run: |
+          {
+            echo '## Weekly security review'
+            echo "Source: $GITHUB_SHA"
+            echo "- Python dependencies and static analysis: $PYTHON"
+            echo "- Rust dependencies and lockfile coverage: $RUST"
+            echo "- Secret exposure: $SECRETS"
+            echo 'Failure, skipped scans, or missing lockfiles require owner review; no automatic waiver.'
+          } >> "$GITHUB_STEP_SUMMARY"
+          test "$PYTHON" = success && test "$RUST" = success && test "$SECRETS" = success

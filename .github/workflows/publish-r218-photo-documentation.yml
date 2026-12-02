@@ -1,0 +1,104 @@
+name: Multi Backup r218 - publish approved photographic docs (preview only)
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/previews/r218/Multi-Backup-r218-Documentazione-Fotografica-IT-EN.zip"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: mb-r218-approved-photo-pdf-main
+  cancel-in-progress: false
+
+jobs:
+  publish-photo-preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require exact owner-approved ZIP with four photographic editions
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = 'refs/heads/main'
+          test -s docs/previews/r218/Multi-Backup-r218-Documentazione-Fotografica-IT-EN.zip
+          python3 - <<'PY'
+          import hashlib, pathlib, zipfile
+          f=pathlib.Path('docs/previews/r218/Multi-Backup-r218-Documentazione-Fotografica-IT-EN.zip')
+          assert 0 < f.stat().st_size <= 20000000, 'unbounded archive'
+          expect={
+              'Multi-Backup-Brochure-IT.pdf',
+              'Multi-Backup-Brochure-EN.pdf',
+              'Multi-Backup-Manuale-Utente-IT.pdf',
+              'Multi-Backup-User-Manual-EN.pdf'
+          }
+          with zipfile.ZipFile(f) as z:
+              members={v.filename for v in z.infolist()}
+              assert expect.issubset(members)
+              assert 'SHA256SUMS' in members and {'PHOTO_PROVENANCE.md','PROVENIENZA.md'}.intersection(members)
+              for item in z.infolist():
+                  assert not item.filename.startswith('/') and '..' not in item.filename.split('/')
+                  assert item.file_size<15000000, 'oversized member'
+              hashes={}
+              for line in z.read('SHA256SUMS').decode('ascii').splitlines():
+                  digest,name=line.split('  ',1)
+                  assert len(digest)==64 and all(ch in '0123456789abcdef' for ch in digest)
+                  hashes[name]=digest
+              assert expect.issubset(hashes)
+              for name,digest in hashes.items():
+                  assert hashlib.sha256(z.read(name)).hexdigest()==digest, name
+          print('PASS 4 photographic PDFs and all approved bundle SHA256 checks')
+          PY
+      - name: Install local PDF merging dependency
+        run: python3 -m pip install 'pymupdf>=1.24,<2'
+      - name: Preserve Rust technical pages and prepend approved photo cover
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/apply-photo-covers-r218.py \
+            --approved-covers-zip docs/previews/r218/Multi-Backup-r218-Documentazione-Fotografica-IT-EN.zip \
+            --technical-pdfs docs/previews/r218 \
+            --output "$RUNNER_TEMP/r218-photo"
+      - name: Verify every technical page and original screenshot is preserved
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, fitz
+          source=pathlib.Path('docs/previews/r218')
+          result=pathlib.Path(os.environ['RUNNER_TEMP'])/'r218-photo'
+          for name in ('Multi-Backup-Brochure-IT.pdf','Multi-Backup-Brochure-EN.pdf',
+                       'Multi-Backup-Manuale-Utente-IT.pdf','Multi-Backup-User-Manual-EN.pdf'):
+              old=fitz.open(source/name)
+              new=fitz.open(result/name)
+              assert len(new)==len(old)+1, name
+              assert len(new[0].get_images())>=1, name
+              for p in range(len(old)):
+                  assert old[p].get_text()==new[p+1].get_text(),(name,p)
+                  assert len(old[p].get_images())==len(new[p+1].get_images()),(name,p)
+              print(name, len(new),'pages, verified')
+          PY
+      - name: Publish only r218 preview PDFs and immutable verification hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in Multi-Backup-Brochure-IT.pdf Multi-Backup-Brochure-EN.pdf \
+                      Multi-Backup-Manuale-Utente-IT.pdf Multi-Backup-User-Manual-EN.pdf; do
+            cp "$RUNNER_TEMP/r218-photo/$name" "docs/previews/r218/$name"
+          done
+          (
+            cd docs/previews/r218
+            sha256sum Multi-Backup-*.pdf > PHOTO_PDF_SHA256SUMS
+          )
+          printf 'Photographic r218 Preview PDFs verified from approved bundle in Actions run %s, source %s.\n' \
+            "$GITHUB_RUN_ID" "$GITHUB_SHA" > docs/previews/r218/PHOTO_PUBLICATION_STATUS.md
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/previews/r218/Multi-Backup-*.pdf \
+                  docs/previews/r218/PHOTO_PDF_SHA256SUMS \
+                  docs/previews/r218/PHOTO_PUBLICATION_STATUS.md
+          if git diff --cached --quiet; then
+            echo 'Photographic preview PDFs already current' >> "$GITHUB_STEP_SUMMARY"
+          else
+            git commit -m 'Publish approved r218 photographic preview manuals and brochures'
+            git push origin HEAD:main
+          fi
+          echo 'PASS Photographic preview docs; no stable package, tags or main source merge.' >> "$GITHUB_STEP_SUMMARY"

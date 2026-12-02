@@ -20,6 +20,7 @@ REQUIRED_FAMILIES = {
     "four_native_installers",
     "lxc_templates",
     "release_security",
+    "mandatory_exact_source_security_scan",
     "real_database",
     "mysql84",
     "ceph_rbd_cephfs",

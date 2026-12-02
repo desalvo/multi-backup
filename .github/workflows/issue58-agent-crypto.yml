@@ -1,0 +1,90 @@
+name: Issue 58 agent crypto compatibility
+on:
+  push:
+    branches: ['security/issue-58-agent-crypto']
+    paths:
+      - '.github/workflows/issue58-agent-crypto.yml'
+      - 'rust/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: github.ref == 'refs/heads/security/issue-58-agent-crypto'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Resolve core and downstream locks
+        run: |
+          set -euo pipefail
+          for component in rust rust-server rust-desktop; do
+            cargo metadata --format-version 1 --manifest-path "$component/Cargo.toml" > /dev/null
+            cargo metadata --locked --format-version 1 --manifest-path "$component/Cargo.toml" > /dev/null
+          done
+          python3 - <<'PY'
+          from pathlib import Path
+          import tomllib
+          for c in ("rust","rust-desktop"):
+              lock=tomllib.loads(Path(c,"Cargo.lock").read_text())
+              assert not any(p["name"]=="curve25519-dalek" for p in lock["package"]), c
+          PY
+      - name: Agent RFC8032 and authenticated envelope regression
+        run: |
+          set -euo pipefail
+          cargo test --locked --manifest-path rust/Cargo.toml agent_protocol
+          cargo check --locked --manifest-path rust-server/Cargo.toml
+      - name: Prepare verified source lockfiles
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/agent-locks"
+          mkdir "$dir"
+          for c in rust rust-server rust-desktop; do
+            mkdir "$dir/$c"
+            cp "$c/Cargo.lock" "$dir/$c/"
+          done
+          cd "$dir"
+          printf '%s\n' "$GITHUB_SHA" > SOURCE_SHA
+          sha256sum */Cargo.lock > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: agent-locks-${{ github.sha }}
+          path: ${{ runner.temp }}/agent-locks
+          if-no-files-found: error
+          retention-days: 14
+  record-locks:
+    needs: qualify
+    if: github.ref == 'refs/heads/security/issue-58-agent-crypto'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Record only tested same-source dependency locks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          branch=security/issue-58-agent-crypto
+          dir="$RUNNER_TEMP/agent-locks"
+          gh run download "$GITHUB_RUN_ID" --name "agent-locks-$GITHUB_SHA" --dir "$dir"
+          test "$(cat "$dir/SOURCE_SHA")" = "$GITHUB_SHA"
+          (cd "$dir"; sha256sum --check SHA256SUMS)
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/$branch" --jq .object.sha)" = "$GITHUB_SHA"
+          for c in rust rust-server rust-desktop; do
+            cp "$dir/$c/Cargo.lock" "$c/"
+            git add -- "$c/Cargo.lock"
+          done
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Record tested agent crypto dependency locks"
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/$branch"
