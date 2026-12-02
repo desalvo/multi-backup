@@ -83,6 +83,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Validate console JavaScript syntax
+        run: node --check rust-server/public/app.js
       - name: Compile/test server identity, mount and notifications
         run: cargo test --manifest-path rust-server/Cargo.toml --all-targets
 

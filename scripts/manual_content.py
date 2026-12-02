@@ -484,6 +484,7 @@ CHAPTERS = {
       "Riaggancia i dati senza dipendere dal vecchio path.",
       [
         "Il registry identifica gli store cifrati e le directory registrate. Conserva off-host il registry, la chiave age, i profili, le credenziali e i backup del DB. La nuova istanza può trovare i dati anche se il mount cambia percorso.",
+        "Nella sezione Plugin e destinazioni concesse consulta i ruoli personali/amministrativi e la readiness. Il vault personale, se configurato, salva token GitHub, Dropbox, Google Drive e OneDrive cifrati AES-256-GCM; scope e scadenza sono dichiarati, non ancora verificati dal provider, e lo scheduler non è attivo. Gli admin possono concedere aree POSIX dedicate con quota, scadenza e sospensione, previa approvazione offline. Solo il proprietario carica o recupera gli oggetti age; la quota conta anche le riserve incomplete. La GUI carica fino a 8 MiB, l’API streaming fino a 32 GiB per oggetto. Conserva la chiave del vault separatamente dal DB; revoca i token anche presso il provider.",
         "Il rilevamento segnala corrispondenze, spostamenti, assenze e duplicati. Un'identità errata o ambigua blocca il recupero: non viene inizializzato automaticamente un nuovo store."
       ],
       [
@@ -987,6 +988,7 @@ CHAPTERS = {
       "Reattach data without depending on its old path.",
       [
         "The registry identifies encrypted stores and registered directories. Keep the registry, age key, profiles, credentials and database backups off-host. A replacement instance can discover data at a different mount path.",
+        "In Plugins and delegated destinations, review personal/admin eligibility and readiness. The optional personal vault seals GitHub, Dropbox, Google Drive and OneDrive tokens with AES-256-GCM; scopes and expiry are declared, not provider-verified, and scheduling is not enabled. Admins may grant dedicated POSIX areas with quota, expiry and suspension after offline approval. Only the owner uploads or retrieves age objects; incomplete reservations also count toward the quota. GUI uploads are limited to 8 MiB, streaming API objects to 32 GiB. Keep the vault key separate from the database and revoke tokens at the provider when needed.",
         "Discovery reports matches, moved entities, missing entities and duplicates. An incorrect or ambiguous identity blocks recovery; a new store is never automatically initialized."
       ],
       [

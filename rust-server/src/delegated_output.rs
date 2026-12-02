@@ -144,7 +144,6 @@ fn read_object(db:&Database,root:&Path,actor:&str,g:&str,o:&str)->Res<Option<Vec
     let path=dir.join(format!("{o}.age"));
     let mut opts=fs::OpenOptions::new();opts.read(true);
     #[cfg(unix)]{
-        use std::os::unix::fs::OpenOptionsExt;
         // The entire root is private to the trusted server process.
         // No arbitrary caller path or symlink is accepted.
         if !fs::symlink_metadata(&path)?.is_file(){return Err("Invalid object file".into())}

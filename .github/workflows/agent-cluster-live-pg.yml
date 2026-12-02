@@ -6,6 +6,11 @@ on:
     branches: ["feature/**", "!feature/r218-mobile-clients"]
     paths:
       - "rust-server/src/cluster.rs"
+      - "rust-server/src/delegated_output.rs"
+      - "rust-server/src/personal_vault.rs"
+      - "rust-server/src/plugin_access.rs"
+      - "rust-server/src/main.rs"
+      - "rust-server/Cargo.toml"
       - "rust-server/src/live_pg_acceptance.rs"
       - "rust-server/src/agent_registry.rs"
       - "rust-server/src/internal_db_backup.rs"
