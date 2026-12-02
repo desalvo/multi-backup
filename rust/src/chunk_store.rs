@@ -391,6 +391,9 @@ impl Store {
                     let mut block = Vec::with_capacity(self.cfg.chunk_bytes);
                     let mut buf=[0u8;65536];
                     while block.len()<self.cfg.chunk_bytes {
+                        // Slow I/O under an explicit rate may take longer than a
+                        // chunk; check lease/host policy between bounded reads.
+                        live(false)?;
                         let count=(self.cfg.chunk_bytes-block.len()).min(buf.len());
                         let n=budget.read(&mut input,&mut buf[..count])
                             .map_err(|e|format!("Reading mounted source file {}: {e}",file.path().display()))?;

@@ -357,7 +357,7 @@ CHAPTERS = {
         "Scagliona le attività e controlla durata, errori e spazio temporaneo.",
         "Adatta retention e frequenza usando risultati e restore di prova, non solo il throughput."
       ],
-      "Limiti IOPS, richieste API e quote distribuite non sono uniformi fra tutti i plugin.",
+      "Per i job filesystem del cluster configura anche il budget aggregato per ID storage: configure-storage-budget limita job e somma delle bande di lettura logica. IOPS fisici e quote degli agenti non sono uniformi.",
       [
         "diagram",
         [
@@ -860,7 +860,7 @@ CHAPTERS = {
         "Stagger work and monitor duration, errors and temporary disk use.",
         "Adjust retention and frequency using results and test restores, not throughput alone."
       ],
-      "IOPS, API rates and distributed quotas are not uniform across plugins.",
+      "For cluster filesystem jobs, configure-storage-budget limits concurrent jobs and the sum of logical input rates per storage ID. Physical IOPS and agent quotas are not uniform.",
       [
         "diagram",
         [

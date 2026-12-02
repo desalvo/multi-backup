@@ -88,8 +88,16 @@ pub(crate) fn run(lease:&Lease,live:&dyn Fn(bool)->Result<(),String>,recovery:Op
         .transpose()?;
     // Recheck identity before forced publication checkpoints; keep lease check
     // even for legacy/external jobs. Source bytes are not authenticated by a marker.
+    let last_host_check=Mutex::new(Instant::now());
     let checked=|force:bool|->Result<(),String>{
         live(force)?;
+        {
+            let mut last=last_host_check.lock().map_err(|_|"Host check poisoned")?;
+            if force||last.elapsed()>=Duration::from_secs(1){
+                limits.check_host()?;
+                *last=Instant::now();
+            }
+        }
         if force{
             if let Some((context,local))=recovery{
                 let mut current:FilesystemSpec=serde_json::from_value(lease.spec.clone()).map_err(|e|e.to_string())?;
@@ -99,11 +107,11 @@ pub(crate) fn run(lease:&Lease,live:&dyn Fn(bool)->Result<(),String>,recovery:Op
         }
         Ok(())
     };
-    let snapshot=plugin_executor::backup_with_mode_guard(&lease.plugin_id,"posix",
+    let snapshot=plugin_executor::backup_limited(&lease.plugin_id,"posix",
         &profile.source,&profile.store,&profile.identity,&profile.label,
         &profile.namespace,&profile.top_namespace,
         profile.snapshot_attested,access,profile.mode,
-        profile.parent_id.as_deref(),&checked)?;
+        profile.parent_id.as_deref(),false,&checked,limits.max_transfer_bytes_per_sec)?;
     Ok(json!({"backup_id":snapshot.id,"label":snapshot.label,
         "logical_files":snapshot.entries.len(),"transport":"server_local",
         "replica_lease_attempt":lease.attempts}))

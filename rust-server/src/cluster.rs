@@ -40,6 +40,13 @@ CREATE TABLE IF NOT EXISTS mb_cluster_storage (
   CHECK ((visibility='shared' AND owner_replica IS NULL)
       OR (visibility='node_local' AND owner_replica IS NOT NULL))
 );
+-- Explicit per-storage admission policy: logical input bandwidth reservations,
+-- NOT physical storage-write bandwidth or distributed network policing.
+CREATE TABLE IF NOT EXISTS mb_cluster_storage_budget (
+  storage_id TEXT PRIMARY KEY REFERENCES mb_cluster_storage(storage_id),
+  max_jobs INTEGER NOT NULL CHECK (max_jobs BETWEEN 1 AND 256),
+  max_input_bps BIGINT NOT NULL CHECK (max_input_bps >= 1024)
+);
 CREATE TABLE IF NOT EXISTS mb_cluster_replicas (
   replica_id TEXT PRIMARY KEY,
   max_jobs INTEGER NOT NULL CHECK (max_jobs BETWEEN 1 AND 256),
@@ -474,6 +481,22 @@ impl Database {
         if result!=1{return Err(error("Duplicate or previously used job ID"));}
         Ok(())
     }
+    /// Change a policy only when no writer is active or awaiting fencing.
+    /// The common advisory lock serializes configuration with claims across
+    /// replicas. It is intentionally short-lived; never held during I/O.
+    pub(crate) fn configure_storage_budget(&self,storage:&str,max_jobs:i32,max_input_bps:i64)->Result<(),BoxError>{
+        if !ident(storage)||!(1..=256).contains(&max_jobs)||max_input_bps<1024{
+            return Err(error("Invalid storage budget (1..256 jobs, >=1024 logical input bytes/s)"));
+        }
+        let mut db=self.connect()?;let mut tx=db.transaction()?;
+        tx.query_one("SELECT pg_advisory_xact_lock(1296192083,226)",&[])?;
+        let busy:bool=tx.query_one("SELECT EXISTS(SELECT 1 FROM mb_cluster_jobs WHERE storage_id=$1 AND status IN ('running','needs_reconciliation'))",&[&storage])?.get(0);
+        if busy{return Err(error("Stop or reconcile all active jobs before changing storage policy"));}
+        tx.execute("INSERT INTO mb_cluster_storage_budget(storage_id,max_jobs,max_input_bps) VALUES ($1,$2,$3)
+            ON CONFLICT(storage_id) DO UPDATE SET max_jobs=EXCLUDED.max_jobs,max_input_bps=EXCLUDED.max_input_bps",
+            &[&storage,&max_jobs,&max_input_bps])?;
+        tx.commit()?;Ok(())
+    }
     pub fn claim(&self,replica_id:&str,lease_secs:i32)
         ->Result<Option<Lease>,BoxError>{
         if !ident(replica_id)||!(30..=3600).contains(&lease_secs){
@@ -488,6 +511,9 @@ impl Database {
         // This transaction keeps the row lock through the subsequent claim,
         // while the second statement observes newly committed active leases.
         let mut tx=db.transaction()?;
+        // Cross-replica budget snapshot must be taken AFTER acquiring the
+        // common transaction lock. Concurrent claims cannot overreserve.
+        tx.query_one("SELECT pg_advisory_xact_lock(1296192083,226)",&[])?;
         let locked=tx.query_opt(
             "SELECT replica_id FROM mb_cluster_replicas
              WHERE replica_id=$1 AND last_seen>now()-interval '90 seconds'
@@ -511,6 +537,7 @@ impl Database {
             candidate AS (
               SELECT j.job_id FROM mb_cluster_jobs j
               JOIN mb_cluster_storage s ON s.storage_id=j.storage_id
+              LEFT JOIN mb_cluster_storage_budget b ON b.storage_id=j.storage_id
               JOIN node n ON n.replica_id=$1
               WHERE n.last_seen>now()-interval '90 seconds'
                 AND n.storage_ids ? j.storage_id
@@ -520,6 +547,26 @@ impl Database {
                 -- requests must stay queued for the dedicated authenticated
                 -- dispatch path: never steal them and mark them failed.
                 AND j.source_transport='server_local'
+                -- Under a configured budget, only the filesystem executor
+                -- with an explicit positive rate is admitted. Unknown/unbounded
+                -- active work consumes the whole budget, including quarantined
+                -- writers: lease expiry alone does not release reservations.
+                AND (b.storage_id IS NULL OR (
+                  j.plugin_id IN ('posix','nfs','smb','sshfs','gpfs','cephfs','glusterfs','lustre')
+                  AND jsonb_typeof(j.execution_limits->'max_transfer_bytes_per_sec')='number'
+                  AND (j.execution_limits->>'max_transfer_bytes_per_sec')::numeric BETWEEN 1024 AND b.max_input_bps
+                  AND (SELECT count(*) FROM mb_cluster_jobs active
+                       WHERE active.storage_id=j.storage_id AND active.status IN ('running','needs_reconciliation')) < b.max_jobs
+                  AND (j.execution_limits->>'max_transfer_bytes_per_sec')::numeric +
+                      COALESCE((SELECT sum(CASE
+                        WHEN jsonb_typeof(active.execution_limits->'max_transfer_bytes_per_sec')='number'
+                         AND active.plugin_id IN ('posix','nfs','smb','sshfs','gpfs','cephfs','glusterfs','lustre')
+                         AND active.source_transport='server_local'
+                        THEN (active.execution_limits->>'max_transfer_bytes_per_sec')::numeric
+                        ELSE b.max_input_bps::numeric END)
+                        FROM mb_cluster_jobs active WHERE active.storage_id=j.storage_id
+                        AND active.status IN ('running','needs_reconciliation')),0) <= b.max_input_bps
+                ))
                 AND (
                   SELECT count(*) FROM mb_cluster_jobs running
                   WHERE running.replica_id=$1 AND running.status='running'

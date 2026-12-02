@@ -732,6 +732,17 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
         return Ok(());
     }
     let args:Vec<String>=std::env::args().skip(1).collect();
+    if args.first().is_some_and(|s|s=="configure-storage-budget"){
+        if args.len()!=4{return Err("Usage: multi-backup-server configure-storage-budget STORAGE_ID MAX_JOBS MAX_LOGICAL_INPUT_BPS".into());}
+        let storage=args[1].clone();let jobs=args[2].parse::<i32>()?;let rate=args[3].parse::<i64>()?;
+        tokio::task::spawn_blocking(move||->Result<(),Box<dyn std::error::Error+Send+Sync>>{
+            let db=cluster::Database::configured()?.ok_or("Cluster DB not configured")?;
+            db.configure_storage_budget(&storage,jobs,rate)?;
+            println!("Configured aggregate storage admission policy");
+            Ok(())
+        }).await??;
+        return Ok(());
+    }
     if args.first().is_some_and(|s|s=="recover-local-storage"){
         if args.len()!=5||args[4]!="FENCED"{return Err("Usage: multi-backup-server recover-local-storage STORAGE_ID OLD_REPLICA NEW_REPLICA FENCED (both servers stopped; exclusive disk attachment)".into());}
         tokio::task::spawn_blocking(move||->Result<(),Box<dyn std::error::Error+Send+Sync>>{

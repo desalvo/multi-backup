@@ -590,3 +590,43 @@ fn real_pg_relocated_filesystem_job_and_encrypted_restore(){
     mark_directory(&new_source).unwrap();
     assert!(context.validate_local_job(&lease).is_err());
 }
+
+#[test]
+#[ignore = "requires disposable genuine PostgreSQL 16"]
+fn real_pg_aggregate_storage_budget_across_replicas(){
+    use std::{sync::{Arc,Barrier},thread};
+    let db=live_pg_ci_fixture();
+    let tag=Uuid::new_v4().simple().to_string();
+    let storage=format!("budget{tag}");
+    let a=format!("a{tag}");let b=format!("b{tag}");
+    db.register_storage(&StorageLocation{storage_id:storage.clone(),backend:"posix".into(),
+        visibility:StorageVisibility::Shared,owner_replica:None}).unwrap();
+    db.configure_storage_budget(&storage,2,8192).unwrap();
+    for replica in [&a,&b]{db.heartbeat_replica(replica,4,&[storage.clone()]).unwrap();}
+    let rate=ExecutionLimits{max_transfer_bytes_per_sec:Some(6144),..Default::default()};
+    for n in 0..2{db.enqueue(&format!("bounded{n}{tag}"),"posix",&storage,SourceTransport::ServerLocal,&rate,&json!({}),0).unwrap();}
+    db.enqueue(&format!("unbounded{tag}"),"posix",&storage,SourceTransport::ServerLocal,&ExecutionLimits::default(),&json!({}),100).unwrap();
+    let barrier=Arc::new(Barrier::new(3));
+    let handles=[a.clone(),b.clone()].into_iter().map(|replica|{
+        let db=db.clone();let barrier=barrier.clone();
+        thread::spawn(move||{barrier.wait();let lease=db.claim(&replica,60).unwrap();(replica,lease)})
+    }).collect::<Vec<_>>();
+    barrier.wait();
+    let mut claims=handles.into_iter().filter_map(|h|{let (replica,lease)=h.join().unwrap();lease.map(|l|(replica,l))}).collect::<Vec<_>>();
+    assert_eq!(claims.len(),1,"sum of reserved input rates must not exceed storage limit");
+    let (owner,lease)=claims.pop().unwrap();
+    assert!(db.configure_storage_budget(&storage,3,16384).is_err());
+    let other=if owner==a{&b}else{&a};
+    db.connect().unwrap().execute("UPDATE mb_cluster_jobs SET lease_until=now()-interval '1 second' WHERE job_id=$1",&[&lease.job_id]).unwrap();
+    db.quarantine_expired().unwrap();
+    assert!(db.claim(other,60).unwrap().is_none(),"quarantine still holds budget");
+    db.connect().unwrap().execute("UPDATE mb_cluster_replicas SET last_seen=now()-interval '3 minutes' WHERE replica_id=$1",&[&owner]).unwrap();
+    assert!(db.recover_quarantined(&lease.job_id,&owner,lease.attempts,true,true).unwrap());
+    let next=db.claim(other,60).unwrap().unwrap();
+    assert!(next.job_id.starts_with("bounded"));
+    assert!(db.finish(other,&next.job_id,&next.token,true,&json!({})).unwrap());
+    let last=db.claim(other,60).unwrap().unwrap();
+    assert!(db.finish(other,&last.job_id,&last.token,true,&json!({})).unwrap());
+    assert!(db.claim(other,60).unwrap().is_none(),"unlimited job cannot bypass configured budget");
+    db.configure_storage_budget(&storage,1,4096).unwrap();
+}
