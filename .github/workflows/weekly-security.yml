@@ -9,6 +9,8 @@ on:
       - '.github/workflows/weekly-security.yml'
       - 'docs/SECURITY_CREDENTIALS_AND_RISK.md'
       - '.github/dependabot.yml'
+      - '**/Cargo.lock'
+      - '**/Cargo.toml'
 permissions:
   contents: read
 concurrency:
@@ -60,7 +62,7 @@ jobs:
               rc=1
               cargo generate-lockfile --manifest-path "$component/Cargo.toml" > "$RUNNER_TEMP/mb-cargo-resolve.log" 2>&1 || continue
             fi
-            cargo audit --file "$component/Cargo.lock" --deny warnings > "$RUNNER_TEMP/mb-rust-audit.log" 2>&1 || rc=1
+            cargo audit --file "$component/Cargo.lock" --deny warnings > "$RUNNER_TEMP/mb-rust-$component.log" 2>&1 || { echo "::error::Rust advisory audit failed for $component"; rc=1; }
           done
           exit "$rc"
       - name: Secret exposure scan (redacted; no report upload)
@@ -70,11 +72,18 @@ jobs:
         run: |
           set -euo pipefail
           docker pull ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          rc=0
           docker run --rm --network none --read-only --cap-drop ALL \
             --user "$(id -u):$(id -g)" --env HOME=/tmp --tmpfs /tmp:rw,noexec,nosuid,size=64m \
             -v "$GITHUB_WORKSPACE:/repo:ro" \
-            ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git --redact=100 --no-banner /repo \
-            > "$RUNNER_TEMP/mb-gitleaks.log" 2>&1
+            ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git --redact=100 --no-banner --exit-code 23 /repo \
+            > "$RUNNER_TEMP/mb-gitleaks.log" 2>&1 || rc=$?
+          case "$rc" in
+            0) echo "Secret scanner completed without findings";;
+            23) echo "::error::Potential secret exposure; private review and rotation required";;
+            *) echo "::error::Secret scanner execution failed (exit $rc); coverage incomplete";;
+          esac
+          exit "$rc"
       - name: Aggregate scan results without exposing source or credentials
         if: always()
         env:
