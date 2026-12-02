@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{collections::HashSet, fs::{self,File,OpenOptions},io::{Read,Write},
  path::{Path,PathBuf}};
-use zip::{ZipWriter,ZipArchive,CompressionMethod,write::FileOptions};
+use zip::{ZipWriter,ZipArchive,CompressionMethod,write::SimpleFileOptions};
 type Res<T>=Result<T,Box<dyn std::error::Error+Send+Sync>>;
 pub const DEFAULT_VOLUME_MIB:u64=2048;
 #[derive(Clone,Serialize,Deserialize)]
@@ -83,7 +83,7 @@ pub fn export(store:&Store,key:&Path,id:&str,destination:&Path,volume_mib:u64)
         let path=stage.path().join(&name);
         let output=OpenOptions::new().create_new(true).write(true).open(&path)?;
         let mut zip=ZipWriter::new(output);
-        let opts=FileOptions::default()
+        let opts=SimpleFileOptions::default()
             .compression_method(CompressionMethod::Stored).large_file(true);
         for (member,source) in group {
             zip.start_file(format!("payload/{}",member.path),opts)?;
@@ -174,19 +174,20 @@ pub fn import(package:&Path,key:&Path,destination:&Path)->Res<String>{
             return Err("ZIP volume checksum mismatch".into());
         }
         let mut zip=ZipArchive::new(File::open(part)?)?;
+        zip.validate_header_consistency()?;
         if zip.len()!=volume.members.len(){return Err("Unexpected ZIP members".into());}
         for (i,member) in volume.members.iter().enumerate(){
             if !safe_object(&member.path)||!safe_hash(&member.sha256)||
                !seen.insert(member.path.clone()){return Err("Invalid ZIP object name".into());}
-            let mut zipped=zip.by_index(i)?;
-            if zipped.name()!=format!("payload/{}",member.path)||
-               zipped.is_dir()||zipped.size()!=member.size{
+            let zipped=zip.by_index(i)?;
+            if zipped.name()?.as_ref()!=format!("payload/{}",member.path)||
+               !zipped.is_file()||zipped.encrypted()||zipped.size()!=member.size{
                 return Err("ZIP member mismatch".into());
             }
             let target=stage.path().join(".multi-backup-v1").join(&member.path);
             dir(target.parent().ok_or("Missing target parent")?)?;
             let mut out=OpenOptions::new().write(true).create_new(true).open(&target)?;
-            let bytes=std::io::copy(&mut zipped.take(member.size+1),&mut out)?;
+            let bytes=std::io::copy(&mut zipped.take(member.size.checked_add(1).ok_or("ZIP member size overflow")?),&mut out)?;
             if bytes!=member.size {return Err("ZIP object size mismatch".into());}
             out.sync_all()?;
             let (size,sha)=hash_file(&target)?;
