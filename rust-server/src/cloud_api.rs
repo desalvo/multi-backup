@@ -45,7 +45,7 @@ fn config(state:&AppState)->Result<PathBuf,ApiError>{
 }
 async fn can_read(state:&AppState,headers:&HeaderMap)->Result<String,ApiError>{
     let user=session(headers,&state.0).await.ok_or_else(unauthorized)?.1.user;
-    if !state.0.security.can_browse(&user,&state.0.name){
+    if user!=state.0.name{
         return Err(denied(StatusCode::FORBIDDEN,"cloud_browse_denied"))
     }
     Ok(user)

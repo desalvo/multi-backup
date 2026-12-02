@@ -1363,3 +1363,7 @@ See [LXC templates and first-run guide](LXC_TEMPLATES_R221.md).
 ### r242 follow-up: desktop readiness regression
 
 The r241 real cloud laboratory passed for Google Drive, OneDrive, ownCloud and Nextcloud (Actions run 46955742738, job 143729914902). The r241 full gate exposed stale catalog expectations, not a cloud transfer failure. Core expectations were updated in r242; desktop exact-ID assertions now match the 19 scoped READY entries, without changing generic dispatcher privileges. The r241 manual publication succeeded (run 46955742580). The r242 HDFS and Alfresco laboratories and full exact-source gate still require their own results.
+
+
+## r243 — personal/admin policy and delegated output foundation
+- Separate access policy for all 36 providers from readiness. New server catalog and admin-only shared legacy cloud config. Personal owner-bound execution, credential vault and scheduling remain disabled until implemented. First actual POSIX delegated ciphertext output with PostgreSQL migration 6, transactional exact-byte quota, owner isolation, expiry/suspension, admin CSRF/offline approval, bounded 8 MiB object API, hash verification, management UI and real PG age/concurrency test. No generic access to administrative backends, no automatic quota reclaim, per-grant rate/parallelism still planned. Separate development branch preserves r242 candidate and ongoing gate. No main merge until merged-tree validation; PR #55 targets r217 feature branch, not main, and main diverged.

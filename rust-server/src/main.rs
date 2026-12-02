@@ -15,6 +15,8 @@ mod cluster_worker;
 mod internal_db_backup;
 mod monitoring;
 mod cloud_api;
+mod plugin_access;
+mod delegated_output;
 use security::SecurityPolicy;
 use dav::DavConfig;
 use smtp::SmtpConfig;
@@ -41,6 +43,7 @@ struct AppConfig {
     origin: String,
     security: SecurityPolicy,
     cloud_config: Option<PathBuf>,
+    delegated_root: Option<PathBuf>,
     cloud_write_enabled: bool,
     cloud_delete_enabled: bool,
     cloud_recovery_enabled: bool,
@@ -998,12 +1001,16 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
         let configured=multi_backup_core::cloud_drive::configured(cfg)?;
         if configured.is_empty(){return Err("No supported cloud remotes in private rclone config".into())}
     }
+    let delegated_root=delegated_output::configured_root()?;
+    if delegated_root.is_some()&&(!security.hardened()||cluster.is_none()){
+        return Err("Delegated output requires hardened HTTPS and shared PostgreSQL".into());
+    }
     let smtp=SmtpConfig::from_env()?;
     let dav=DavConfig::from_env(&origin)?;
     let ldap=LdapConfig::from_env()?;
     let oidc=OidcConfig::from_env(&origin)?;
     let state=AppState(Arc::new(AppConfig {
-        name,password_hash:hash,origin,security,cloud_config,
+        name,password_hash:hash,origin,security,cloud_config,delegated_root,
         cloud_write_enabled,cloud_delete_enabled,cloud_recovery_enabled,
         root,expected_storage_id,exports,identity,immutable_vault_root,s3_vault_config,audit,smtp,dav,ldap,oidc,
         pending_oidc:Mutex::new(HashMap::new()),
@@ -1020,6 +1027,12 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
         .route("/",get(dashboard))
         .route("/app.css",get(css)).route("/app.js",get(js))
         .route("/api/backups",get(backups))
+        .route("/api/plugins/access",get(plugin_access::catalog))
+        .route("/api/delegated/grants",get(delegated_output::grants).post(delegated_output::create))
+        .route("/api/delegated/grants/:id",post(delegated_output::update))
+        .route("/api/delegated/grants/:id/objects",get(delegated_output::objects).post(delegated_output::upload)
+            .layer(delegated_output::body_limit()))
+        .route("/api/delegated/grants/:id/objects/:object",get(delegated_output::download))
         .route("/api/cloud/remotes",get(cloud_api::remotes))
         .route("/api/cloud/list",get(cloud_api::list))
         .route("/api/cloud/download",get(cloud_api::download))

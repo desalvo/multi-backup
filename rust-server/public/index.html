@@ -4,6 +4,7 @@
 <option value="archives">Archivi e ripristino</option>
 <option value="cluster-overview">Cluster e agenti</option>
 <option value="cloud-drives">Cloud Drive</option>
+<option value="plugin-access">Plugin e destinazioni concesse</option>
 <option value="monitoring">Monitoraggio</option>
 <option value="internal-db">Database e HA</option>
 <option value="immutable-vault">Vault anti-ransomware</option>
@@ -45,6 +46,19 @@ un filesystem locale resta assegnato soltanto alla replica che lo possiede.</p>
 <p class="muted">Le modifiche richiedono l'autorizzazione offline nell'area Esportazione. Arrestare o riconciliare prima i job coinvolti.</p>
 <div id="endpoint-feedback" role="status"></div>
 <div id="endpoint-policies" class="cluster-columns"></div>
+</section>
+<section id="plugin-access">
+<div class="controls"><h2>Plugin personali e amministrativi</h2><button id="pa-refresh" type="button">Aggiorna</button></div>
+<p class="muted">Classificazione indipendente dalla readiness. I profili personali e lo scheduler sono ancora in sviluppo.</p>
+<div id="pa-catalog"></div><h3>Destinazioni amministrative concesse</h3>
+<p>Area privata e quota sui byte cifrati; la sospensione blocca nuovi accessi e conserva i dati. Upload singolo massimo 8 MiB.</p>
+<div id="pa-status" role="status"></div><div id="pa-grants"></div>
+<form id="pa-create" hidden>
+<label>Identità utente esatta<input id="pa-owner" required maxlength="256" placeholder="oidc:subject / ldap:subject"></label>
+<label>Plugin<select id="pa-plugin"><option value="posix">POSIX — area gestita</option></select></label>
+<label>Quota GiB<input id="pa-quota" type="number" min="1" max="1048576" step="1" value="5" required></label>
+<label>Scadenza in ore (facoltativa)<input id="pa-expiry" type="number" min="1" max="87600"></label>
+<button type="submit">Concedi destinazione</button></form>
 </section>
 <section id="cloud-drives">
 <div class="controls"><h2>Cloud Drive · esplora e gestisci</h2>

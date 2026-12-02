@@ -199,7 +199,8 @@ pub struct EnqueueCluster {
 pub async fn enqueue_cluster(State(state):State<AppState>,headers:HeaderMap,
                       Json(req):Json<EnqueueCluster>)->Response{
     let db=match admin(&state,&headers,true).await{Ok(v)=>v,Err(r)=>return r};
-    if multi_backup_core::plugins::find(&req.plugin_id).is_none(){
+    if multi_backup_core::plugins::find(&req.plugin_id).is_none() ||
+       !crate::plugin_access::admin_allowed(&req.plugin_id,&state.0.name,&state.0.name){
         return error(StatusCode::BAD_REQUEST,"unregistered_input_plugin");
     }
     match tokio::task::spawn_blocking(move||{

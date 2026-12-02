@@ -277,12 +277,35 @@ CREATE TABLE IF NOT EXISTS mb_monitor_tokens (
 CREATE INDEX IF NOT EXISTS mb_monitor_tokens_live
   ON mb_monitor_tokens(expires_at) WHERE revoked=FALSE;
 "#;
+const DELEGATED_SCHEMA:&str=r#"CREATE TABLE mb_delegated_grants (
+  grant_id TEXT PRIMARY KEY,
+  owner_user TEXT NOT NULL,
+  plugin_id TEXT NOT NULL CHECK(plugin_id='posix'),
+  quota_bytes BIGINT NOT NULL CHECK(quota_bytes>0),
+  used_bytes BIGINT NOT NULL DEFAULT 0 CHECK(used_bytes>=0 AND used_bytes<=quota_bytes),
+  enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  expires_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_by TEXT NOT NULL
+);
+CREATE TABLE mb_delegated_objects (
+  object_id TEXT PRIMARY KEY,
+  grant_id TEXT NOT NULL REFERENCES mb_delegated_grants(grant_id),
+  bytes BIGINT NOT NULL CHECK(bytes>0),
+  sha256 TEXT NOT NULL CHECK(length(sha256)=64),
+  complete BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX mb_delegated_owner ON mb_delegated_grants(owner_user);
+CREATE INDEX mb_delegated_object_grant ON mb_delegated_objects(grant_id);
+"#;
 const MIGRATIONS:&[(i64,&str)]=&[
     (1,SCHEMA),
     (2,DB_BACKUP_SCHEMA),
     (3,DB_BACKUP_LEASE_SCHEMA),
     (4,MONITORING_SCHEMA),
     (5,ENDPOINT_MIGRATION),
+    (6,DELEGATED_SCHEMA),
 ];
 fn migrate_schema(db:&mut Client)->Result<(),BoxError>{
     let mut tx=db.transaction()?;
@@ -1326,7 +1349,7 @@ mod tests {
         assert!(SCHEMA.contains("storage_ids"));
     }
     #[test]fn migration_ledger_is_versioned_and_hash_pinned(){
-        assert_eq!(MIGRATIONS.len(),5);
+        assert_eq!(MIGRATIONS.len(),6);
         assert!(DB_BACKUP_SCHEMA.contains("mb_internal_backup_policy"));
         assert!(DB_BACKUP_SCHEMA.contains("mb_internal_backup_history"));
         assert!(Sha256::digest(SCHEMA.as_bytes()) != Sha256::digest(DB_BACKUP_SCHEMA.as_bytes()));
@@ -1368,7 +1391,7 @@ fn real_pg_upgrade_known_preview_migration_ledgers(){
         }
         client.execute("INSERT INTO mb_cluster_storage(storage_id,backend,visibility) VALUES('preserved','posix','shared')",&[]).unwrap();
         migrate_schema(&mut client).unwrap();
-        assert_eq!(client.query_one("SELECT count(*) FROM mb_schema_migrations",&[]).unwrap().get::<_,i64>(0),5);
+        assert_eq!(client.query_one("SELECT count(*) FROM mb_schema_migrations",&[]).unwrap().get::<_,i64>(0),6);
         assert_eq!(client.query_one("SELECT count(*) FROM mb_cluster_storage WHERE storage_id='preserved'",&[]).unwrap().get::<_,i64>(0),1);
         assert!(client.query_one("SELECT count(*) FROM mb_endpoint_transfers",&[]).is_ok());
         migrate_schema(&mut client).unwrap();

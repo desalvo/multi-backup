@@ -746,3 +746,64 @@ document.getElementById("cloud-up").addEventListener("click",()=>{
 cloudProvider.addEventListener("change",()=>{cloudDir.value="";cloudList().catch(e=>cloudStatus.textContent=e.message);});
 cloudUpload.addEventListener("click",()=>cloudUploadFileAction());
 cloudRefresh().catch(e=>cloudStatus.textContent=e.message);
+
+const paStatus=document.getElementById("pa-status"),paForm=document.getElementById("pa-create");
+async function paRequest(url,body){
+  const r=await fetch(url,{credentials:"same-origin",...(body===undefined?{}:{
+    method:"POST",headers:{"Content-Type":"application/json","x-csrf-token":csrf},body:JSON.stringify(body)})});
+  if(!r.ok)throw Error("Operazione non autorizzata o non disponibile ("+r.status+")");
+  return r.json();
+}
+async function paRefresh(){
+  const p=await paRequest("/api/plugins/access");
+  const area=document.getElementById("pa-catalog");area.replaceChildren();
+  const table=el("table"),head=el("tr");
+  for(const name of ["Plugin","Personale","Admin","B-In","B-Out","R-In","R-Out"])head.append(el("th",name));
+  table.append(head);
+  for(const plugin of p.plugins){
+    const row=el("tr");
+    for(const value of [plugin.title,plugin.access?.personal||"no",plugin.access?.admin?"Sì":"No",
+      plugin.readiness.backup_input,plugin.readiness.backup_output,plugin.readiness.restore_input,plugin.readiness.restore_output])
+      row.append(el("td",value));
+    table.append(row);
+  }
+  area.append(table);paForm.hidden=!(p.actor_is_admin&&p.delegated_output_enabled);
+  const target=document.getElementById("pa-grants");target.replaceChildren();
+  if(!p.delegated_output_enabled){paStatus.textContent="Destinazioni concesse non configurate sul server.";return;}
+  const g=await paRequest("/api/delegated/grants");
+  paStatus.textContent=g.truncated?"Elenco limitato a 500 concessioni":"";
+  for(const item of g.grants){
+    const panel=el("div",undefined,"logical-backup");
+    panel.append(el("h3",item.owner+" · "+item.plugin),el("p","ID: "+item.id),
+      el("p",item.used_bytes+" / "+item.quota_bytes+" byte · "+(item.enabled&&item.not_expired?"Attiva":"Sospesa o scaduta")));
+    const progress=el("progress");progress.max=100;
+    progress.value=Number(BigInt(item.used_bytes)*10000n/BigInt(item.quota_bytes))/100;panel.append(progress);
+    if(g.actor_is_admin){
+      const quota=el("input");quota.type="text";quota.inputMode="numeric";quota.value=item.quota_bytes;quota.setAttribute("aria-label","Quota byte");
+      const save=el("button","Aggiorna quota");save.type="button";
+      const toggle=el("button",item.enabled?"Sospendi":"Riattiva");toggle.type="button";
+      const change=async(enabled)=>{
+        const n=Number(quota.value);
+        if(!Number.isSafeInteger(n)||n<=0)throw Error("Quota byte non valida");
+        await paRequest("/api/delegated/grants/"+item.id,{quota_bytes:n,enabled});await paRefresh();
+      };
+      save.onclick=()=>change(item.enabled).catch(e=>paStatus.textContent=e.message);
+      toggle.onclick=()=>{if(confirm("Confermi la modifica di accesso?"))change(!item.enabled).catch(e=>paStatus.textContent=e.message);};
+      panel.append(quota,save,toggle);
+    }
+    target.append(panel);
+  }
+}
+paForm.addEventListener("submit",async e=>{
+  e.preventDefault();
+  try{
+    const quota=Number(document.getElementById("pa-quota").value)*1073741824;
+    if(!Number.isSafeInteger(quota)||quota<=0)throw Error("Quota non valida");
+    const hours=document.getElementById("pa-expiry").value;
+    await paRequest("/api/delegated/grants",{owner:document.getElementById("pa-owner").value,
+      plugin:document.getElementById("pa-plugin").value,quota_bytes:quota,expires_hours:hours?Number(hours):null});
+    paForm.reset();await paRefresh();
+  }catch(e){paStatus.textContent=e.message;}
+});
+document.getElementById("pa-refresh").addEventListener("click",()=>paRefresh().catch(e=>paStatus.textContent=e.message));
+paRefresh().catch(e=>paStatus.textContent=e.message);
