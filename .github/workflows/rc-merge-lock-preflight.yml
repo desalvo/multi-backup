@@ -27,6 +27,13 @@ jobs:
             if ! git ls-files --error-unmatch "$component/Cargo.lock" >/dev/null 2>&1; then
               cargo generate-lockfile --manifest-path "$component/Cargo.toml"
             fi
+            # Issue #58: precisely scoped, reviewed dependency upgrades only.
+            if grep -Fq 'zip = { version = "=9.9.0"' rust/Cargo.toml; then
+              cargo update --manifest-path "$component/Cargo.toml" -p zip --precise 9.9.0
+            fi
+            if [ "$component" = rust-server ] && grep -Fq 'lettre = { version = "=0.11.24"' rust-server/Cargo.toml; then
+              cargo update --manifest-path "$component/Cargo.toml" -p lettre --precise 0.11.24
+            fi
             cargo metadata --locked --format-version 1 --manifest-path "$component/Cargo.toml" > /dev/null
             mkdir -p "$RUNNER_TEMP/rc-locks/$component"
             cp "$component/Cargo.lock" "$RUNNER_TEMP/rc-locks/$component/Cargo.lock"
@@ -99,6 +106,8 @@ jobs:
               expected[name] = digest
           if set(expected) != names:
               raise SystemExit("Incomplete lockfile manifest")
+          zip_upgrade = tomllib.loads(pathlib.Path("rust/Cargo.toml").read_text())["dependencies"]["zip"]["version"] == "=9.9.0"
+          mail_upgrade = tomllib.loads(pathlib.Path("rust-server/Cargo.toml").read_text())["dependencies"]["lettre"]["version"] == "=0.11.24"
           for name in sorted(names):
               source = p / name
               if source.is_symlink() or not source.is_file():
@@ -113,10 +122,20 @@ jobs:
               if target.is_symlink() or target.parent.is_symlink():
                   raise SystemExit("Unsafe target")
               if target.exists() and target.read_bytes() != data:
-                  raise SystemExit("Refusing to overwrite an existing lockfile")
+                  old = tomllib.loads(target.read_text())
+                  def versions(lock, name):
+                      return {pkg["version"] for pkg in lock["package"] if pkg["name"] == name}
+                  zip_change = zip_upgrade and versions(old, "zip") == {"0.6.6"} and versions(obj, "zip") == {"9.9.0"}
+                  mail_change = name == "rust-server/Cargo.lock" and mail_upgrade and versions(old, "lettre") == {"0.11.23"} and versions(obj, "lettre") == {"0.11.24"}
+                  if not (zip_change or mail_change):
+                      raise SystemExit("Refusing unrelated replacement of an existing lockfile")
+                  if zip_upgrade and versions(obj, "zip") != {"9.9.0"}:
+                      raise SystemExit("ZIP upgrade missing from candidate")
+                  if name == "rust-server/Cargo.lock" and mail_upgrade and versions(obj, "lettre") != {"0.11.24"}:
+                      raise SystemExit("SMTP upgrade missing from candidate")
               target.write_bytes(data)
           PY
-      - name: Commit only missing lockfiles to the exact candidate (never force)
+      - name: Commit missing or explicitly upgraded lockfiles to exact candidate (never force)
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -130,6 +149,6 @@ jobs:
           if git diff --cached --quiet; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Track reproducible Cargo lockfiles for security review"
+          git commit -m "Track reproducible Cargo lockfiles for reviewed security upgrades"
           gh auth setup-git
           git push origin HEAD:refs/heads/feature/r218-mobile-clients
