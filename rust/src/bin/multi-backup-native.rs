@@ -72,6 +72,10 @@ fn usage() -> &'static str {
        multi-backup-native plugins restore --input posix --output posix|nfs|smb|gpfs|sshfs|cephfs|glusterfs|lustre --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--selection PATH] [--output-gpfs-access ces-nfs|ces-smb] [--output-max-transfer-bps RATE] [--json]\n\
        multi-backup-native schedule run --config JOBS.json --state PRIVATE_STATE.json [--force] [--json]\n\
        multi-backup-native schedule daemon --config JOBS.json --state PRIVATE_STATE.json [--poll-seconds 60]\n\
+       multi-backup-native recovery identify --root DIR --identity AGE_KEY\n\
+       multi-backup-native recovery create-registry --root DIR --identity AGE_KEY --registry NEW_JSON\n\
+       multi-backup-native recovery mark-directory --root DIR\n\
+       multi-backup-native recovery discover|resolve-root --registry PRIVATE_JSON --identity AGE_KEY\n\
        multi-backup-native storage init --root DIR --recipient age1KEY [--chunk-mib 4] [--compressor zstd|xz|gzip|none]\n\
        multi-backup-native storage backup --root DIR --identity IDENTITY --label NAME --sources-json SOURCES.json [--mode full|incremental] [--parent BACKUP_ID] [--top-namespace PATH]\n\
        multi-backup-native storage info --root DIR --identity IDENTITY --id HASH [--json]\n\
@@ -189,6 +193,35 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let family = args[0].as_str();
     let command = args[1].as_str();
     let (flags, json, password_stdin) = options(&args[2..])?;
+    if family=="recovery" {
+        use multi_backup_core::local_recovery as recovery;
+        if password_stdin{return Err("Recovery requires an existing age identity file".into());}
+        match command{
+            "identify"=>{
+                accepted(&flags,&["--root","--identity"])?;
+                println!("{}",chunk_store::Store::open(Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?))?.storage_id());
+            }
+            "create-registry"=>{
+                accepted(&flags,&["--root","--identity","--registry"])?;
+                recovery::Registry::create_primary(Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),Path::new(required(&flags,"--registry")?))?;
+                println!("Recovery registry created; preserve it and the original age identity separately.");
+            }
+            "mark-directory"=>{
+                accepted(&flags,&["--root"])?;
+                println!("{}",recovery::mark_directory(Path::new(required(&flags,"--root")?))?);
+            }
+            "discover"|"resolve-root"=>{
+                accepted(&flags,&["--registry","--identity"])?;
+                let registry=recovery::Registry::load(Path::new(required(&flags,"--registry")?))?;
+                let report=registry.discover(Path::new(required(&flags,"--identity")?))?;
+                if command=="discover"{println!("{}",serde_json::to_string_pretty(&report)?);}
+                let root=report.primary_root()?;
+                if command=="resolve-root"{println!("{}",root.display());}
+            }
+            _=>return Err("Unknown recovery command".into())
+        }
+        return Ok(());
+    }
     if family=="plugins" && command=="vmware-ovf-backup" {
         if password_stdin{return Err("VMware export requires separate owner-only profile and age identity".into());}
         accepted(&flags,&["--profile-json","--root","--identity","--stage-root","--label"])?;

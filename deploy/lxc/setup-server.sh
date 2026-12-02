@@ -28,10 +28,22 @@ case "$mode" in
     hardened=true ;;
   *) echo "Invalid mode." >&2; exit 1 ;;
 esac
-echo "Generate a NEW encryption identity and initialize a NEW empty store."
-echo "If you need to import existing storage, cancel and use manual configuration."
-read -r -p 'Type INITIALIZE to continue: ' confirm
-[[ "$confirm" == INITIALIZE ]] || exit 1
+read -r -p 'Storage [new / recover] (default new): ' storage_mode
+storage_mode="${storage_mode:-new}"
+case "$storage_mode" in
+  new)
+    echo "Generate a NEW encryption identity and initialize a NEW empty store."
+    read -r -p 'Type INITIALIZE to continue: ' confirm
+    [[ "$confirm" == INITIALIZE ]] || exit 1 ;;
+  recover)
+    echo "Reattach existing filesystems first; use ORIGINAL age identity and off-host registry."
+    read -r -p 'Original age identity file: ' recovery_key
+    read -r -p 'Original storage registry JSON: ' recovery_registry
+    [[ -f "$recovery_key" && ! -L "$recovery_key" && -f "$recovery_registry" && ! -L "$recovery_registry" ]] || exit 1
+    read -r -p 'Confirm old VM/CT is fenced and cannot write (type FENCED): ' confirm
+    [[ "$confirm" == FENCED ]] || exit 1 ;;
+  *) exit 1 ;;
+esac
 stage="$(mktemp -d "$conf/.first-run.XXXXXXXX")"
 trap 'rm -rf -- "$stage"' EXIT
 if [[ "$mode" == https || "$mode" == http ]]; then
@@ -43,7 +55,18 @@ fi
 # Capture only the PHC output in a private file; never expose the password.
  /usr/bin/multi-backup-server hash-password > "$stage/admin-hash"
 grep -q '^\$argon2id\$' "$stage/admin-hash"
-age-keygen -o "$stage/age-identity" >/dev/null 2>&1
+if [[ "$storage_mode" == recover ]]; then
+  install -m0600 "$recovery_key" "$stage/age-identity"
+  install -m0600 "$recovery_registry" "$stage/storage-registry.json"
+  # Validate the registry/key while still staged; do not generate a new identity.
+  /usr/bin/multi-backup-native recovery discover --registry "$stage/storage-registry.json" --identity "$stage/age-identity"
+  data="$(/usr/bin/multi-backup-native recovery resolve-root --registry "$stage/storage-registry.json" --identity "$stage/age-identity")"
+  [[ "$data" =~ ^/[a-zA-Z0-9._/-]+$ && "$data" != / ]] || { echo "Use a simple absolute mount path for systemd." >&2; exit 1; }
+  # The actual service account must have access, not just root.
+  echo "Reusing authenticated store at $data"
+else
+  age-keygen -o "$stage/age-identity" >/dev/null 2>&1
+fi
 recipient="$(age-keygen -y "$stage/age-identity")"
 [[ "$recipient" =~ ^age1[0-9a-z]+$ ]]
 if [[ "$hardened" == true ]]; then
@@ -64,7 +87,19 @@ if [[ "$hardened" == true ]]; then
     ln "$stage/$name" "$conf/secrets/$name"
   done
 fi
-runuser -u multi-backup -- /usr/bin/multi-backup-native storage init --root "$data" --recipient "$recipient"
+if [[ "$storage_mode" == new ]]; then
+  runuser -u multi-backup -- /usr/bin/multi-backup-native storage init --root "$data" --recipient "$recipient"
+  /usr/bin/multi-backup-native recovery create-registry --root "$data" --identity "$conf/secrets/age-identity" --registry "$stage/storage-registry.json"
+fi
+chown multi-backup:multi-backup "$stage/storage-registry.json"
+chmod 0600 "$stage/storage-registry.json"
+ln "$stage/storage-registry.json" "$conf/secrets/storage-registry.json"
+runuser -u multi-backup -- /usr/bin/multi-backup-native recovery discover --registry "$conf/secrets/storage-registry.json" --identity "$conf/secrets/age-identity"
+if [[ "$storage_mode" == recover ]]; then
+  # Only the verified store path is writable in the hardened systemd sandbox.
+  install -d -m0755 /etc/systemd/system/multi-backup-server.service.d
+  printf '[Service]\nReadWritePaths=%s\n' "$data" > /etc/systemd/system/multi-backup-server.service.d/30-recovered-store.conf
+fi
 sed -e "s|^MULTI_BACKUP_PUBLIC_ORIGIN=.*|MULTI_BACKUP_PUBLIC_ORIGIN=$origin|" \
     -e "s|^MULTI_BACKUP_HARDENED_MODE=.*|MULTI_BACKUP_HARDENED_MODE=$hardened|" \
     "$conf/server.env.example" > "$stage/server.env"
@@ -72,7 +107,7 @@ if [[ "$hardened" == false ]]; then
   sed -i '/^MULTI_BACKUP_PRIVATE_GATE_SECRET_FILE=/d; /^MULTI_BACKUP_RECOVERY_SECRET_FILE=/d' "$stage/server.env"
 fi
 chmod 0600 "$stage/server.env"
-printf '\nMULTI_BACKUP_LXC_APPLIANCE=true\n' >> "$stage/server.env"
+printf '\nMULTI_BACKUP_LXC_APPLIANCE=true\nMULTI_BACKUP_LOCAL_RECOVERY_REGISTRY=/etc/multi-backup/secrets/storage-registry.json\n' >> "$stage/server.env"
 ln "$stage/server.env" "$conf/server.env"
 systemctl daemon-reload
 systemctl enable --now multi-backup-server.service
@@ -80,7 +115,7 @@ systemctl is-active --quiet multi-backup-server.service
 for _ in {1..20}; do
   if curl -fsS --max-time 2 http://127.0.0.1:8080/healthz >/dev/null; then
     echo "Multi Backup server health: OK"
-    echo "Back up $conf/secrets/age-identity securely OFF this CT before storing data."
+    echo "Back up $conf/secrets/age-identity AND $conf/secrets/storage-registry.json securely OFF this CT before storing data."
     if [[ "$mode" == https || "$mode" == http ]]; then
       /usr/sbin/multi-backup-https activate "$stage/https"
       if [[ "$mode" == https ]]; then

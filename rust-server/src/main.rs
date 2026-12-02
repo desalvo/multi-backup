@@ -45,6 +45,7 @@ struct AppConfig {
     cloud_delete_enabled: bool,
     cloud_recovery_enabled: bool,
     root: PathBuf,
+    expected_storage_id: Option<String>,
     identity: Option<PathBuf>,
     immutable_vault_root: Option<PathBuf>,
     s3_vault_config: Option<multi_backup_core::s3_vault::Config>,
@@ -137,6 +138,13 @@ fn secure_headers<R:IntoResponse>(response:R)->Response {
 }
 async fn health()->impl IntoResponse {(StatusCode::OK,"ok")}
 async fn readiness(State(state):State<AppState>)->Response{
+    if let Some(expected)=state.0.expected_storage_id.clone(){
+        let root=state.0.root.clone();
+        let identity=state.0.identity.clone();
+        let verified=tokio::task::spawn_blocking(move||identity.is_some_and(|key|
+            multi_backup_core::chunk_store::Store::open(&root,&key).is_ok_and(|s|s.storage_id()==expected))).await;
+        if !matches!(verified,Ok(true)){return secure_headers(StatusCode::SERVICE_UNAVAILABLE);}
+    }
     if let Some(db)=&state.0.cluster{
         let probe=db.clone();
         let healthy=tokio::task::spawn_blocking(move||probe.status()).await;
@@ -515,6 +523,9 @@ async fn backups(State(state):State<AppState>,headers:HeaderMap)
         StatusCode::SERVICE_UNAVAILABLE,Json(json!({"error":"vault_not_configured"}))))?;
     let store=multi_backup_core::chunk_store::Store::open(&state.0.root,identity)
         .map_err(|_|(StatusCode::SERVICE_UNAVAILABLE,Json(json!({"error":"storage_unavailable"}))))?;
+    if state.0.expected_storage_id.as_ref().is_some_and(|id|*id!=store.storage_id()){
+        return Err((StatusCode::SERVICE_UNAVAILABLE,Json(json!({"error":"storage_identity_changed"}))));
+    }
     let list=store.list(identity).map_err(|_|(
         StatusCode::INTERNAL_SERVER_ERROR,Json(json!({"error":"manifest_verification_failed"}))))?;
     Ok(Json(json!({"backups":list.into_iter().map(|s|json!({
@@ -542,6 +553,9 @@ async fn export(State(state):State<AppState>,headers:HeaderMap,Json(req):Json<Ex
     let dir=state.0.exports.join(format!("export-{}",&random_token()[..24]));
     let store=multi_backup_core::chunk_store::Store::open(&state.0.root,identity)
         .map_err(|_|(StatusCode::SERVICE_UNAVAILABLE,Json(json!({"error":"storage_unavailable"}))))?;
+    if state.0.expected_storage_id.as_ref().is_some_and(|id|*id!=store.storage_id()){
+        return Err((StatusCode::SERVICE_UNAVAILABLE,Json(json!({"error":"storage_identity_changed"}))));
+    }
     if req.selection.is_some() && req.selections.is_some() {
         return Err((StatusCode::BAD_REQUEST,Json(json!({"error":"ambiguous_selection"}))));
     }
@@ -580,6 +594,7 @@ async fn security_status(State(state):State<AppState>,headers:HeaderMap)
     // Do not disclose vault paths, network topology, secrets or key material.
     Ok(Json(json!({"hardened":state.0.security.hardened(),
         "private_gateway_required":state.0.security.private_gate_enabled(),
+        "local_recovery_registry_enabled":state.0.expected_storage_id.is_some(),
         "recovery_approval_required":state.0.security.approval_enabled(),
         "vault_storage_write_api":state.0.immutable_vault_root.is_some(),
         "vault_delete_api":false,
@@ -722,12 +737,34 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
     if !origin.starts_with("https://") && origin!="http://127.0.0.1:8080" {
         return Err("Production MUST use an HTTPS public origin".into());
     }
-    let root=PathBuf::from(std::env::var("MULTI_BACKUP_DATA_ROOT")
+    let mut root=PathBuf::from(std::env::var("MULTI_BACKUP_DATA_ROOT")
         .unwrap_or_else(|_|"/data/backups".into()));
     let exports=PathBuf::from(std::env::var("MULTI_BACKUP_EXPORT_ROOT")
         .unwrap_or_else(|_|"/data/exports".into()));
     let identity=std::env::var_os("MULTI_BACKUP_AGE_IDENTITY_FILE").map(PathBuf::from);
-    let immutable_vault_root=std::env::var_os("MULTI_BACKUP_IMMUTABLE_VAULT_ROOT").map(PathBuf::from);
+    let mut immutable_vault_root=std::env::var_os("MULTI_BACKUP_IMMUTABLE_VAULT_ROOT").map(PathBuf::from);
+    let mut expected_storage_id=None;
+    // Opt-in registry: discover only before registering a replica or starting workers.
+    // Missing, duplicate, inaccessible or wrong-key entities fail startup rather
+    // than falling back to an empty directory or a different valid store.
+    if let Some(registry_path)=std::env::var_os("MULTI_BACKUP_LOCAL_RECOVERY_REGISTRY"){
+        let key=identity.clone().ok_or("Local recovery requires the original age identity")?;
+        let report=tokio::task::spawn_blocking(move||{
+            let registry=multi_backup_core::local_recovery::Registry::load(&PathBuf::from(registry_path))?;
+            registry.discover(&key)
+        }).await??;
+        eprintln!("Local storage reconciliation: {}",serde_json::to_string(&report)?);
+        let resolved=report.primary_root()?.to_path_buf();
+        expected_storage_id=Some(report.primary_id()?.to_string());
+        if let Some(vault)=immutable_vault_root.as_mut(){*vault=report.remap_registered(vault)?;}
+        root=resolved;
+        // The existing distributed executor stores absolute paths in PostgreSQL.
+        // Never start it after relocation until its jobs have been explicitly
+        // reconciled and ownership/fencing checked by the administrator.
+        if std::env::var("MULTI_BACKUP_CLUSTER_EXECUTOR").ok().as_deref()==Some("enabled"){
+            return Err("Local recovery registry requires distributed executor disabled pending explicit job-path and replica ownership reconciliation".into());
+        }
+    }
     if let Some(vault_root)=&immutable_vault_root {
         // Independent filesystem is an operator responsibility. Never allow
         // vault and live backup store to overlap, even by symlink aliases.
@@ -906,7 +943,7 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
     let state=AppState(Arc::new(AppConfig {
         name,password_hash:hash,origin,security,cloud_config,
         cloud_write_enabled,cloud_delete_enabled,cloud_recovery_enabled,
-        root,exports,identity,immutable_vault_root,s3_vault_config,audit,smtp,dav,ldap,oidc,
+        root,expected_storage_id,exports,identity,immutable_vault_root,s3_vault_config,audit,smtp,dav,ldap,oidc,
         pending_oidc:Mutex::new(HashMap::new()),
         sessions:Mutex::new(HashMap::new()),
         failed_logins:Mutex::new(HashMap::new()),

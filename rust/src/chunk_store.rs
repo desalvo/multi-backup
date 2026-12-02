@@ -234,6 +234,13 @@ impl Store {
         let key: [u8;32] = decoded_key.try_into().map_err(|_| "Invalid store key")?;
         Ok(Self {root: private, cfg, key})
     }
+    /// Stable, domain-separated identity derived from the authenticated store key.
+    /// No path, filesystem UUID, host or age public key is part of this ID.
+    pub fn storage_id(&self)->String{
+        let mut h=<HmacSha as Mac>::new_from_slice(&self.key).expect("fixed HMAC key");
+        h.update(b"multi-backup:local-storage-id:v1");
+        hex::encode(h.finalize().into_bytes())
+    }
     /// On-demand integrity checked block read for read-only mounts.
     pub fn read_chunk_ref(&self,identity:&Path,chunk:&ChunkRef)->Res<Vec<u8>>{
         self.read_chunk(identity,chunk)

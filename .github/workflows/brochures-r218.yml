@@ -13,6 +13,7 @@ on:
       - "docs/DOCUMENTATION_REVISION"
       - "docs/PLATFORMS_R220.md"
       - "docs/LXC_TEMPLATES_R221.md"
+      - "docs/LOCAL_RECOVERY_R223.md"
       - "deploy/**"
       - "Dockerfile"
       - "scripts/ci/capture-rust-desktop-r218.py"
