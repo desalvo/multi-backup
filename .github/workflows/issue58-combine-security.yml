@@ -1,0 +1,83 @@
+name: Reconcile identity and agent security changes
+on:
+  push:
+    branches: ['security/issue-58-identity-deps']
+    paths: ['.github/workflows/issue58-combine-security.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  combine:
+    if: github.ref == 'refs/heads/security/issue-58-identity-deps'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Combine reviewed changes without accepting unrelated conflicts
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=$(git rev-parse refs/remotes/origin/feature/r218-mobile-clients)
+          git merge-base --is-ancestor 8a29b460cf7b72642cdf18403864208498d698c3 "$base"
+          printf '%s\n' "$base" > "$RUNNER_TEMP/combined-base"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git merge --no-ff --no-commit "$base"; then
+            test "$(git diff --name-only --diff-filter=U)" = rust-server/Cargo.lock || { git merge --abort; exit 1; }
+            git checkout --theirs -- rust-server/Cargo.lock
+            git add -- rust-server/Cargo.lock
+          fi
+          test -z "$(git diff --name-only --diff-filter=U)"
+          cargo update --manifest-path rust-server/Cargo.toml -p ldap3 -p openidconnect
+          cargo metadata --locked --format-version 1 --manifest-path rust-server/Cargo.toml >/dev/null
+          python3 - <<'PY'
+          from pathlib import Path
+          import tomllib
+          p=tomllib.loads(Path("rust-server/Cargo.lock").read_text())["package"]
+          v={}
+          for x in p:
+              v.setdefault(x["name"],set()).add(x["version"])
+          assert v["ldap3"]=={"0.12.1"}
+          assert v["openidconnect"]=={"4.1.0"}
+          assert not ({"0.16.20"} & v.get("ring",set()))
+          assert not ({"0.21.12"} & v.get("rustls",set()))
+          assert not ({"0.101.7"} & v.get("rustls-webpki",set()))
+          assert not ({"4.1.3"} & v.get("curve25519-dalek",set()))
+          PY
+          git add -- rust-server/Cargo.lock
+          git diff --cached --check
+          git commit -m "Combine LDAP OIDC and agent Ed25519 security remediation"
+          test "$(git rev-parse HEAD^2)" = "$base"
+      - name: Validate combined native server and agent
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age
+          cargo test --locked --manifest-path rust/Cargo.toml agent_protocol
+          cargo test --locked --manifest-path rust-server/Cargo.toml
+          git diff --exit-code -- rust/Cargo.lock rust-server/Cargo.lock rust-desktop/Cargo.lock
+      - name: Push only tested combined head to security branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          branch=security/issue-58-identity-deps
+          base=$(cat "$RUNNER_TEMP/combined-base")
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/$branch" --jq .object.sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/feature/r218-mobile-clients" --jq .object.sha)" = "$base"
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/$branch"
+      - name: Report residual audit without accepting any risks
+        run: |
+          set -euo pipefail
+          cargo install cargo-audit --version 0.22.2 --locked
+          rc=0
+          cargo audit --file rust-server/Cargo.lock --json --deny warnings > "$RUNNER_TEMP/audit.json" 2>"$RUNNER_TEMP/audit.log" || rc=1
+          python3 scripts/ci/summarize-rust-audit.py rust-server "$RUNNER_TEMP/audit.json" || rc=1
+          exit "$rc"
