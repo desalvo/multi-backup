@@ -109,14 +109,17 @@ impl Read for Checked<'_>{
 pub fn backup(s:&Snapshot,root:&Path,key:&Path,label:&str)->Res<Receipt>{
     s.validate()?;
     if label.trim().is_empty()||label.len()>256{return Err("Invalid backup label".into());}
-    let reader=OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_CLOEXEC).open(&s.device)?;
+    if !fs::symlink_metadata(&s.device)?.file_type().is_block_device(){
+        return Err("Expected genuine block device before open".into());
+    }
+    let reader=OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_CLOEXEC|libc::O_NONBLOCK).open(&s.device)?;
     attest(s,&reader)?;
     let store=Store::open(root,key)?;
     let state=Rc::new(RefCell::new(Proof{hash:Sha256::new(),bytes:0}));
     let mut checked=Checked{reader:&reader,proof:Rc::clone(&state),limit:s.bytes};
     let name=format!("nvmeof/{}/ns_{}.raw",hex::encode(s.subsystem_nqn.as_bytes()),s.namespace_id);
     let result=store.backup_stream(key,label,"",&name,&mut checked,BackupKind::Full,None,||{
-        attest(s,&reader)?;
+        attest(s,&reader).map_err(|_|"NVMe namespace changed during backup".to_owned())?;
         let p=state.borrow();
         if p.bytes!=s.bytes||hex::encode(p.hash.clone().finalize())!=s.sha256 {
             return Err("NVMe bytes differ from independent snapshot attestation".into());
