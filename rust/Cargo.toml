@@ -33,7 +33,7 @@ hmac = "0.12"
 hex = "0.4"
 ring = "=0.17.14"
 sysinfo = "0.30"
-reed-solomon-erasure = "6.0"
+rusty_erasure = "=0.4.4"
 ureq = { version = "2.12", default-features = false, features = ["tls", "native-certs", "json"] }
 url = "2.5"
 zip = { version = "=9.9.0", default-features = false, features = ["deflate"] }

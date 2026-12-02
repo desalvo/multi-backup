@@ -1,5 +1,5 @@
 //! Reed-Solomon 8+2 protection over AGE CIPHERTEXT SHARDS, not plaintext.
-use reed_solomon_erasure::galois_8::ReedSolomon;
+use rusty_erasure::{coder, compat::reed_solomon_erasure_matrix};
 use sha2::{Digest, Sha256};
 pub const DATA: usize = 8;
 pub const PARITY: usize = 2;
@@ -25,7 +25,13 @@ pub fn encode(ciphertexts: &[Vec<u8>]) -> Res<(Stripe, Vec<Vec<u8>>)> {
         all.push(buf);
     }
     for _ in 0..PARITY { all.push(vec![0;max]); }
-    ReedSolomon::new(DATA,PARITY)?.encode(&mut all)?;
+    // Preserve the original systematic Vandermonde matrix over GF(2^8).
+    // New engine must produce the exact legacy 8+2 bytes.
+    let engine = coder(reed_solomon_erasure_matrix(DATA, PARITY)?)?;
+    let (data, parity) = all.split_at_mut(DATA);
+    let inputs: Vec<&[u8]> = data.iter().map(Vec::as_slice).collect();
+    let mut outputs: Vec<&mut [u8]> = parity.iter_mut().map(Vec::as_mut_slice).collect();
+    engine.encode(&inputs, &mut outputs)?;
     for p in all.iter().skip(DATA) { info.push(Info {length:max,sha256:sha(p)}); }
     Ok((Stripe {shard_size:max, info}, all))
 }
@@ -41,7 +47,20 @@ pub fn recover(meta: &Stripe, provided: &[Option<Vec<u8>>]) -> Res<Vec<Vec<u8>>>
     if shards.iter().filter(|x|x.is_none()).count()>PARITY {
         return Err("Insufficient surviving shards".into());
     }
-    ReedSolomon::new(DATA,PARITY)?.reconstruct(&mut shards)?;
+    let missing: Vec<usize> = shards.iter().enumerate()
+        .filter_map(|(i, v)| v.is_none().then_some(i)).collect();
+    if !missing.is_empty() {
+        let engine = coder(reed_solomon_erasure_matrix(DATA, PARITY)?)?;
+        let mut recovered = vec![vec![0u8; meta.shard_size]; missing.len()];
+        {
+            let inputs: Vec<Option<&[u8]>> = shards.iter().map(|v| v.as_deref()).collect();
+            let mut outputs: Vec<&mut [u8]> = recovered.iter_mut().map(Vec::as_mut_slice).collect();
+            engine.recover(&inputs, &missing, &mut outputs)?;
+        }
+        for (i, data) in missing.into_iter().zip(recovered) {
+            shards[i] = Some(data);
+        }
+    }
     let mut out=Vec::new();
     for (i, shard) in shards.into_iter().enumerate() {
         let mut data = shard.ok_or("Missing reconstructed shard")?;
@@ -65,6 +84,27 @@ mod tests {
         bad[1].as_mut().unwrap()[0]^=127;
         bad[7]=None;
         assert_eq!(recover(&meta,&bad).unwrap(),input);
+    }
+    #[test]
+    fn all_one_and_two_erasure_patterns_with_odd_length_and_padding(){
+        for n in [1, 7, 8] {
+            let input: Vec<Vec<u8>> = (0..n).map(|i|
+                (0..(257+i*13)).map(|j| ((i*97+j*31+j/7)%256) as u8).collect()
+            ).collect();
+            let mut expected = input.clone();
+            expected.resize_with(DATA,Vec::new);
+            let (meta, encoded)=encode(&input).unwrap();
+            let intact:Vec<_>=encoded.into_iter().map(Some).collect();
+            assert_eq!(recover(&meta,&intact).unwrap(),expected);
+            for i in 0..TOTAL {
+                for j in i..TOTAL {
+                    let mut damaged=intact.clone();
+                    damaged[i]=None;
+                    damaged[j]=None;
+                    assert_eq!(recover(&meta,&damaged).unwrap(),expected);
+                }
+            }
+        }
     }
     #[test]
     fn three_fail_closed(){
