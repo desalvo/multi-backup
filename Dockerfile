@@ -7,6 +7,8 @@ RUN cargo build --manifest-path rust-server/Cargo.toml --release
 
 # Optional LXC appliance build; not part of the OCI runtime image.
 FROM builder AS lxc-builder
+# Bookworm's updated archive keyring includes Trixie signing keys.
+RUN apt-get update && apt-get install -y --no-install-recommends debian-archive-keyring && rm -rf /var/lib/apt/lists/*
 RUN cargo build --manifest-path rust/Cargo.toml --release --bin multi-backup-native --target-dir /build/rust-server/target
 
 FROM debian:bookworm-slim

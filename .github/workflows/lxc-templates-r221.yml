@@ -23,14 +23,15 @@ jobs:
           for name in multi-backup-server multi-backup-native; do
             docker cp "$ct:/build/rust-server/target/release/$name" "$RUNNER_TEMP/mb-lxc-bins/$name"
           done
+          docker cp "$ct:/usr/share/keyrings/debian-archive-keyring.gpg" "$RUNNER_TEMP/mb-lxc-bins/debian-archive-keyring.gpg"
       - name: Build both complete system-container archives
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends debootstrap debian-archive-keyring zstd
+          sudo apt-get install -y --no-install-recommends debootstrap zstd
           for script in setup-server build-template test-template; do bash -n "deploy/lxc/$script.sh"; done
           for suite in bookworm trixie; do
-            sudo bash deploy/lxc/build-template.sh "$suite" "$RUNNER_TEMP/mb-lxc-bins" "$PWD/lxc-assets" "$GITHUB_SHA"
+            sudo unshare --mount --propagation private bash deploy/lxc/build-template.sh "$suite" "$RUNNER_TEMP/mb-lxc-bins" "$PWD/lxc-assets" "$GITHUB_SHA"
           done
       - name: Extract and validate both exact-source archives and native server
         run: |

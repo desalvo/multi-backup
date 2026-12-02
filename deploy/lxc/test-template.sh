@@ -56,4 +56,14 @@ done
 curl -fsS http://127.0.0.1:18921/readyz
 curl -fsS http://127.0.0.1:18921/login >/dev/null
 test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18921/api/backups)" = 401
+# Confirm actual authenticated login and listing on the seeded empty age store.
+login="$(curl -sS -D "$tmp/headers" -o /dev/null -w '%{http_code}' \
+  -H 'Origin: http://127.0.0.1:8080' \
+  --data-urlencode 'username=ciadmin' \
+  --data-urlencode 'password=MB-CI-Only-Password-2026!' \
+  http://127.0.0.1:18921/login)"
+test "$login" = 303
+token="$(sed -nE 's/^[Ss]et-[Cc]ookie:[[:space:]]*mb_session=([[:xdigit:]]{64}).*/\1/p' "$tmp/headers" | tr -d '\r' | head -n1)"
+[[ "$token" =~ ^[[:xdigit:]]{64}$ ]]
+curl -fsS -H "Cookie: mb_session=$token" http://127.0.0.1:18921/api/backups >/dev/null
 echo "PASS Debian $version rootfs archive, native binary execution, age store init, HTTP smoke as non-root; no PVE boot claim."

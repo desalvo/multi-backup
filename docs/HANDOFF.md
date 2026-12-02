@@ -1213,3 +1213,5 @@ One-line English commit summary: Normalize Ubuntu SHA checksum path and version 
 - CI builds both archives, extracts and checks rootfs, starts actual server as unprivileged service account in a chroot with ephemeral fixture keys, verifies storage init, health and login; checksums/source SHA and both archives required by integrated RC gate. Chroot smoke is NOT an actual Proxmox CT boot/systemd/SCC certification. Manual PVE field acceptance remains pending. Documentation and approved photographic PDF sources updated; no stable publish.
 
 See [LXC templates and first-run guide](LXC_TEMPLATES_R221.md).
+
+- LXC rootfs build explicitly checks Debian Release signatures using the updated archive keyring obtained from signed Bookworm packages, applies signed security updates, records installed Debian package versions and uses a private mount namespace. Extraction smoke also tests authenticated login and backup list; actual PVE boot and interactive first-run remain pending.

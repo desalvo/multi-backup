@@ -11,11 +11,19 @@ repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 name="multi-backup-server_0.1.0-r221-debian${version}_amd64.tar.zst"
 [[ -d "$out" && ! -e "$out/$name" ]] || exit 1
 tmp="$(mktemp -d)"
-trap 'rm -rf -- "$tmp"' EXIT
 root="$tmp/root"
+cleanup() {
+  # Never recursively remove a rootfs that still contains a mount.
+  if findmnt -rn -o TARGET | grep -F "$root/" >/dev/null; then
+    echo "Unexpected mount remains; preserving disposable build tree" >&2
+    return
+  fi
+  rm -rf -- "$tmp"
+}
+trap cleanup EXIT
 mkdir "$root"
 debootstrap --arch=amd64 --variant=minbase \
-  --keyring=/usr/share/keyrings/debian-archive-keyring.gpg \
+  --force-check-gpg --keyring="$bins/debian-archive-keyring.gpg" \
   --include=systemd-sysv,dbus,age,ca-certificates,iproute2,ifupdown,iputils-ping,netbase,passwd,locales,procps,openssl,curl,libgcc-s1 \
   "$suite" "$root" https://deb.debian.org/debian
 # Keep Debian security updates configured; Proxmox will assign hostname/network.
@@ -24,6 +32,13 @@ deb https://deb.debian.org/debian $suite main
 deb https://deb.debian.org/debian $suite-updates main
 deb https://security.debian.org/debian-security $suite-security main
 EOF
+# Apply current signed security updates before sealing the template. Prevent
+# package maintainer scripts from starting services in the build environment.
+printf '#!/bin/sh\nexit 101\n' > "$root/usr/sbin/policy-rc.d"
+chmod 0755 "$root/usr/sbin/policy-rc.d"
+chroot "$root" apt-get update -qq
+chroot "$root" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends upgrade
+rm -f "$root/usr/sbin/policy-rc.d"
 chroot "$root" groupadd --system multi-backup
 chroot "$root" useradd --system --gid multi-backup --home-dir /var/lib/multi-backup --shell /usr/sbin/nologin multi-backup
 chroot "$root" passwd -l root
@@ -50,10 +65,10 @@ rm -f "$root/etc/resolv.conf"
 : > "$root/etc/resolv.conf"
 rm -f "$root"/etc/ssh/ssh_host_* "$root"/var/cache/apt/archives/*.deb
 rm -rf "$root/var/lib/apt/lists/"* "$root/tmp/"* "$root/var/tmp/"*
+# Debootstrap must leave no host mounts. Refuse before touching /dev.
+if findmnt -rn -o TARGET | grep -F "$root/" >/dev/null; then echo "Unexpected mount beneath rootfs" >&2; exit 1; fi
 # The container runtime supplies /dev, /proc and /sys, not the template.
 find "$root/dev" -mindepth 1 -delete
-# Debootstrap runs without mounted host proc/sys/dev filesystems. Refuse any
-# unexpected submount before archiving.
-if findmnt -rn -o TARGET | grep -Fq "$root/"; then echo "Unexpected mount beneath rootfs" >&2; exit 1; fi
+chroot "$root" dpkg-query -W > "$root/usr/share/doc/multi-backup/DEBIAN_PACKAGES"
 tar --numeric-owner --xattrs --acls -C "$root" -cf - . | zstd -T0 -10 -q -o "$tmp/$name"
 install -m0644 "$tmp/$name" "$out/$name"
