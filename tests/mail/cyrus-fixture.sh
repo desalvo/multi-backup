@@ -32,6 +32,7 @@ sasl_mech_list: PLAIN
 allowplaintext: yes
 virtdomains: off
 unixhierarchysep: yes
+altnamespace: no
 EOF
 cat > "$root/cyrus.conf" <<'EOF'
 START {

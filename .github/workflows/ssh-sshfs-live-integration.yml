@@ -34,6 +34,8 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y openssh-client openssh-server age jq dovecot-core dovecot-imapd
+      - name: Test Cyrus archive extraction safety independently of engine fixture
+        run: python3 -m unittest discover -s tests/mail -p 'test_cyrus_cold.py' -v
       - name: Build native SSH encrypted streaming adapter
         run: cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
       - name: Test real SSH/SCP/SFTP and pinned SSH encrypted B-In

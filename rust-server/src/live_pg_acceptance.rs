@@ -552,7 +552,8 @@ fn real_pg_relocated_filesystem_job_and_encrypted_restore(){
     let old_source=root.join("old-source");let new_source=root.join("new-source");
     fs::create_dir(&old_source).unwrap();
     let source_id=mark_directory(&old_source).unwrap();
-    fs::write(old_source.join("proof.txt"),b"original source after VM replacement").unwrap();
+    let proof=b"original source after VM replacement".repeat(256);
+    fs::write(old_source.join("proof.txt"),&proof).unwrap();
     Store::init(&old_store,recipient.trim(),DEFAULT_CHUNK).unwrap();
     let id=Store::open(&old_store,&key).unwrap().storage_id();
     let registry=Registry{schema:1,entities:vec![
@@ -564,7 +565,8 @@ fn real_pg_relocated_filesystem_job_and_encrypted_restore(){
     db.register_storage(&StorageLocation{storage_id:id.clone(),backend:"posix".into(),
         visibility:StorageVisibility::NodeLocal,owner_replica:Some(old.clone())}).unwrap();
     db.heartbeat_replica(&old,1,&[id.clone()]).unwrap();
-    db.enqueue(&job,"posix",&id,SourceTransport::ServerLocal,&ExecutionLimits::default(),
+    let rate=ExecutionLimits{max_transfer_bytes_per_sec:Some(4096),..Default::default()};
+    db.enqueue(&job,"posix",&id,SourceTransport::ServerLocal,&rate,
         &json!({"source":old_source,"store":old_store,"identity":"/old-guest/key","label":"relocated","namespace":"fixture","snapshot_attested":false}),0).unwrap();
     fs::rename(&old_store,&new_store).unwrap();fs::rename(&old_source,&new_source).unwrap();
     // Wrong or replacement data at historical paths must never be selected.
@@ -577,13 +579,15 @@ fn real_pg_relocated_filesystem_job_and_encrypted_restore(){
     db.heartbeat_replica(&new,1,&[id.clone()]).unwrap();
     let lease=db.claim(&new,120).unwrap().unwrap();
     let guard=|_:bool|if db.is_current(&new,&job,&lease.token).unwrap(){Ok(())}else{Err("lease lost".into())};
+    let started=std::time::Instant::now();
     let result=run(&lease,&guard,Some((&context,true))).unwrap();
+    assert!(started.elapsed()>=std::time::Duration::from_millis(1800),"worker must enforce actual source-read bandwidth cap");
     let snapshot=result["backup_id"].as_str().unwrap();
     let store=Store::open(&new_store,&key).unwrap();
     assert!(store.verify(&key,snapshot).unwrap().healthy);
     let restored=root.join("restored");
     store.restore(&key,snapshot,None,&restored).unwrap();
-    assert_eq!(fs::read(restored.join("fixture/proof.txt")).unwrap(),b"original source after VM replacement");
+    assert_eq!(fs::read(restored.join("fixture/proof.txt")).unwrap(),proof);
     assert!(db.finish(&new,&job,&lease.token,true,&result).unwrap());
     // Changing the marker after discovery invalidates the resolved source.
     fs::remove_file(new_source.join(".multi-backup-local-id")).unwrap();
