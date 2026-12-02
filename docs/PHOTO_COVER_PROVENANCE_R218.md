@@ -1,0 +1,23 @@
+# Provenienza e diritti — copertine fotografiche r218
+
+**Data di verifica:** 2 dicembre 2026.
+
+Le copertine della nuova edizione fotografica sono immagini sintetiche
+generate con ChatGPT/ImageGen in questa conversazione e **approvate
+dall'utente**. Non sono fotografie licenziate da banche immagini.
+
+Le [Condizioni d'uso OpenAI per l'Europa](https://openai.com/policies/eu-terms-of-use/)
+(aggiornate il 16 gennaio 2026) attribuiscono all'utente, rispetto a OpenAI
+e nei limiti consentiti dalla legge, i diritti sugli Output. Non è richiesta
+una seconda licenza fotografica OpenAI. Questo non significa che l'Output
+sia di pubblico dominio, esclusivo o garantito esente da rivendicazioni
+di terzi; è necessaria verifica prima di ogni uso commerciale sensibile.
+
+Nelle copertine persona, ambiente data center e dashboard su laptop sono
+**rappresentazioni artistiche**; non sono fotografie documentali né prove
+di interfacce operative. All'interno dei PDF tecnici le screenshot del
+desktop provengono dall'eseguibile Rust e quelle server dal frontend Rust
+reale con dati di prova sintetici chiaramente etichettati.
+
+La documentazione r218 è **Preview** e non certifica account cloud reali,
+tre host fisici HA, notarizzazione/firma o app mobili su hardware reale.
