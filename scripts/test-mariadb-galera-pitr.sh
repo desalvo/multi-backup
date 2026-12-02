@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Genuine three-node Galera 4. Backup/PITR use actual Multi Backup Rust CLI.
 # No simulated wsrep, docker privilege escalation or production databases.
-set -euo pipefail
+set -Eeuo pipefail
+# Do not trace shell arguments: the lab handles disposable credentials.
+phase=initialization
+trap 'rc=$?; printf "Galera lab failed: phase=%s line=%s exit=%s\\n" "$phase" "$LINENO" "$rc" >&2' ERR
 umask 077
 for binary in docker age-keygen jq mariadb mariadb-binlog; do command -v "$binary"; done
 CLI=rust/target/debug/multi-backup-native
@@ -22,6 +25,7 @@ cleanup(){
 trap cleanup EXIT
 mkdir -p "$WORK/cnf" "$WORK/store" "$WORK/binlog"
 docker build --progress=plain -f ci/galera/Dockerfile -t "$IMAGE" .
+phase=network-and-configuration
 docker network create "$NET" >/dev/null
 for index in 1 2 3; do
     case "$index" in
@@ -94,6 +98,7 @@ ready(){
     for name in "$N1" "$N2" "$N3"; do docker logs "$name" 2>&1 | tail -35 || :; done
     return 1
 }
+phase=bootstrap-and-join
 # Bootstrap first Primary Component, then join two real SST/IST members.
 docker run -d --name "$N1" --hostname "$N1" --network "$NET" \
     -e MARIADB_ROOT_PASSWORD=galera_ci_password -p 127.0.0.1:13316:3306 \
@@ -110,8 +115,12 @@ for index in 2 3; do
     ready "$port" "$index"
 done
 for port in 13316 13317 13318; do ready "$port" 3; done
-test "$(mysql 13317 "SHOW GLOBAL VARIABLES LIKE 'wsrep_gtid_mode'" | cut -f2)" = ON
-test "$(mysql 13317 "SHOW GLOBAL VARIABLES LIKE 'log_slave_updates'" | cut -f2)" = ON
+phase=verify-cluster-options
+for var in wsrep_gtid_mode log_slave_updates; do
+    value=$(mysql 13317 "SHOW GLOBAL VARIABLES LIKE '$var'" | cut -f2)
+    case "$value" in ON|1) ;; *) printf 'Required Galera boolean %s is not enabled\n' "$var" >&2; exit 1;; esac
+done
+phase=initial-replication
 # Write from all three different nodes and ensure full convergence.
 mysql 13316 'CREATE DATABASE mb_galera_live CHARACTER SET utf8mb4'
 mysql 13316 'CREATE TABLE mb_galera_live.records(id INT PRIMARY KEY,payload VARCHAR(64) NOT NULL) ENGINE=InnoDB'
@@ -133,6 +142,7 @@ wait_rows(){
     return 1
 }
 wait_rows 30
+phase=quorum-failover
 # Lose one node. Remaining two must retain Primary quorum and accept writes.
 docker kill "$N3" >/dev/null
 ready 13316 2
@@ -148,6 +158,7 @@ docker start "$N3" >/dev/null
 for port in 13316 13317 13318; do ready "$port" 3; done
 wait_rows 40
 
+phase=encrypted-full-backup
 # Quiescent logical full dump from Galera node2. It must use Rust's actual
 # encrypted chunk store rather than an external SQL dump written to disk.
 age-keygen -o "$WORK/identity" 2>/dev/null
@@ -165,6 +176,7 @@ jq -n --arg creds "$WORK/credentials.cnf" \
 BASE_ID=$(jq -r '.id' "$WORK/base.json")
 test "$BASE_ID" != null && test -n "$BASE_ID"
 "$CLI" storage verify --root "$WORK/store" --identity "$WORK/identity" --id "$BASE_ID"
+phase=reject-degraded-backup
 # A healthy two-node Primary must fail the explicit 3-node backup policy.
 docker kill "$N3" >/dev/null
 ready 13316 2
@@ -180,6 +192,7 @@ test "$("$CLI" storage list --root "$WORK/store" --identity "$WORK/identity" --j
 docker start "$N3" >/dev/null
 for port in 13316 13317 13318; do ready "$port" 3; done
 wait_rows 40
+phase=replicated-binlog-capture
 # Stable start position after Rust full dump (no concurrent writes).
 mysql 13317 'FLUSH BINARY LOGS'
 STATUS=$(mysql 13317 'SHOW MASTER STATUS')
@@ -210,6 +223,7 @@ test -s "$WORK/binlog/$BINFILE"
     --identity "$WORK/identity"
 "$CLI" archive extract --archive "$WORK/galera-binlog.tar.gz.age" \
     --identity "$WORK/identity" --destination "$WORK/recovered-binlog"
+phase=isolated-pitr-restore
 # Restore to isolated, NON-Galera MariaDB. Never touch a production member.
 docker run -d --name "$TARGET" --network "$NET" \
     -e MARIADB_ROOT_PASSWORD=galera_ci_password \
