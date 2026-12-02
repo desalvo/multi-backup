@@ -1,4 +1,4 @@
-name: Multi Backup r218 - 19 bounded READY in 36-provider catalog and POSIX acceptance
+name: Multi Backup r218 - 20 bounded READY in 36-provider catalog and POSIX acceptance
 on:
   workflow_call:
   workflow_dispatch:
@@ -72,7 +72,7 @@ jobs:
               p=json.load(open('/tmp/posix-'+mode+'.json'))
               assert p['executable'] and not p['preview_executable']
               assert p['confirmation_required_before_writes']
-          print('PASS r218 compiled Rust catalog: 19 qualified scoped READY providers and 17 not READY')
+          print('PASS r218 compiled Rust catalog: 20 candidate scoped READY providers and 16 not READY')
           PY
           python3 scripts/ci/readiness-r240.py --catalog /tmp/mb-r215.json --out plugin-readiness
       - uses: actions/upload-artifact@v4
@@ -84,5 +84,5 @@ jobs:
       - name: Explicit per-provider Ready versus general production limits
         if: success()
         run: |
-          echo 'PASS r218 READY stage/role scope. Generic dispatcher remains POSIX-only; all other provider commands are individually typed.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'PASS r218 candidate READY stage/role scope; complete RC gate still required. Generic dispatcher remains POSIX-only; all other provider commands are individually typed.' >> "$GITHUB_STEP_SUMMARY"
           echo 'Genuine provider hardware/IAM/Oracle/MySQL/3OSD labs are separate mandatory same-source jobs, never a simulated substitute.' >> "$GITHUB_STEP_SUMMARY"
