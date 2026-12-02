@@ -2448,7 +2448,7 @@ mod provider_gui_tests{
             matches!(p.backup_output,plugins::Stage::Ready)).collect::<Vec<_>>();
         assert_eq!(ready.iter().map(|p|p.id).collect::<Vec<_>>(),
             vec!["posix","s3","webdav","nfs","smb","cephfs","glusterfs","lustre","rbd",
-                 "iscsi","mysql","postgresql","oracle","ssh","sshfs","anti-ransomware-vault"]);
+                 "iscsi","vmware","mysql","postgresql","oracle","ssh","sshfs","mail-server","tape-library","anti-ransomware-vault"]);
         assert!(ready.iter().all(|p|p.ready_scope.is_some()),
             "Every visible Ready label must reveal the exact supported scope");
         assert!(plugins::CATALOG.iter().filter(|p|p.ready_scope.is_none())
