@@ -79,6 +79,7 @@ oc get nodes -o wide > "$MB_OKD_EVIDENCE/nodes.txt"
 oc wait --for=condition=Ready nodes --all --timeout=300s
 oc create namespace mb-okd-r237
 oc -n mb-okd-r237 create serviceaccount image-publisher
+oc -n mb-okd-r237 create imagestream multi-backup
 oc -n mb-okd-r237 adm policy add-role-to-user system:image-builder -z image-publisher
 oc patch configs.imageregistry.operator.openshift.io/cluster --type=merge -p '{"spec":{"defaultRoute":true}}'
 oc -n openshift-image-registry rollout status deployment/image-registry --timeout=300s
@@ -94,7 +95,11 @@ printf '%s' "$token" | skopeo login --cert-dir "$work/certs" --authfile "$work/a
 unset token
 skopeo copy --dest-cert-dir "$work/certs" --dest-authfile "$work/auth.json" docker-daemon:multi-backup:okd-r237 "docker://$host/mb-okd-r237/multi-backup:$GITHUB_SHA"
 rm -f "$work/auth.json"
-digest="$(oc -n mb-okd-r237 get imagestreamtag "multi-backup:$GITHUB_SHA" -o jsonpath='{.image.metadata.name}')"
+for attempt in $(seq 1 30); do
+  digest="$(oc -n mb-okd-r237 get imagestreamtag "multi-backup:$GITHUB_SHA" -o jsonpath='{.image.metadata.name}' 2>/dev/null || true)"
+  if [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]; then break; fi
+  sleep 2
+done
 [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
 export MB_OKD_IMAGE="image-registry.openshift-image-registry.svc:5000/mb-okd-r237/multi-backup@$digest"
 printf '%s\n' "$MB_OKD_IMAGE" > "$MB_OKD_EVIDENCE/image.txt"

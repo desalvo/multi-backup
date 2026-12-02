@@ -28,7 +28,7 @@ jobs:
     timeout-minutes: 100
     env:
       MB_CRC_PRESET: ${{ inputs.preset || 'okd' }}
-      MB_CRC_PULL_SECRET: ${{ secrets.CRC_PULL_SECRET }}
+      MB_CRC_PULL_SECRET: ${{ inputs.preset == 'openshift' && secrets.CRC_PULL_SECRET || '' }}
     steps:
       - uses: actions/checkout@v4
         with:

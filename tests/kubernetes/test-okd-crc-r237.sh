@@ -136,7 +136,9 @@ check_http
 # Recover and authenticate the exact persisted encrypted snapshot using native CLI.
 mkdir "$tmp/returned"
 oc -n "$ns" exec deployment/multi-backup -- tar -C /data/backups -cf - . | tar -C "$tmp/returned" -xf -
-"$cli" storage verify --root "$tmp/returned" --identity "$tmp/age-identity" --snapshot "$id"
+"$cli" storage verify --root "$tmp/returned" --identity "$tmp/age-identity" --id "$id"
+"$cli" storage restore --root "$tmp/returned" --identity "$tmp/age-identity" --id "$id" --destination "$tmp/restored"
+cmp "$tmp/fixture/proof.txt" "$tmp/restored/fixture/proof.txt"
 cp "$tmp/scc-negative.log" "$MB_OKD_EVIDENCE/scc-negative.log"
 printf '%s\n' "$GITHUB_SHA" > "$MB_OKD_EVIDENCE/SOURCE_SHA"
 echo 'PASS actual OpenShift/OKD restricted SCC, negative admission, namespace UID, private secrets, persistent encrypted catalog and native verification after pod restart' | tee "$MB_OKD_EVIDENCE/PASS"
