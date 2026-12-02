@@ -9,6 +9,7 @@ on:
       - "scripts/ci/test-cloud-explorer-r218.sh"
       - ".github/workflows/cloud-explorer-preview-r218.yml"
       - ".github/workflows/rc-preflight-r218.yml"
+      - ".github/workflows/tape-vtl-live-r231.yml"
       - ".github/workflows/rust-focused.yml"
       - ".github/workflows/software-readiness-r168.yml"
       - ".github/workflows/native-installers-r217.yml"
@@ -95,6 +96,10 @@ jobs:
   nfs_smb_gluster:
     uses: ./.github/workflows/network-filesystems-live-r042.yml
 
+  tape-virtual:
+    name: Native changer and reference LTFS virtual acceptance
+    uses: ./.github/workflows/tape-vtl-live-r231.yml
+
   release-security:
     name: RC policy regression; no publishing credentials
     runs-on: ubuntu-24.04
@@ -134,7 +139,7 @@ jobs:
   exact-source-gate:
     name: Reject skipped / failed exact-SHA jobs; record candidate evidence
     needs: [scoped-ready, software, cloud-recovery, native-installers, release-security, lxc-templates,
-            real_database, mysql84, ceph_rbd_cephfs, iscsi_tgt, oracle_free, minio_worm_iam, minio_s3_object, openssh_sshfs, webdav_https, lustre_qemu, nfs_smb_gluster]
+            real_database, mysql84, ceph_rbd_cephfs, iscsi_tgt, oracle_free, minio_worm_iam, minio_s3_object, openssh_sshfs, webdav_https, lustre_qemu, nfs_smb_gluster, tape-virtual]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -158,6 +163,7 @@ jobs:
           LAB_OPENSSH_SSHFS: ${{ needs.openssh_sshfs.result }}
           LAB_WEBDAV_HTTPS: ${{ needs.webdav_https.result }}
           LAB_LUSTRE_QEMU: ${{ needs.lustre_qemu.result }}
+          TAPE_VIRTUAL: ${{ needs.tape-virtual.result }}
           LAB_NFS_SMB_GLUSTER: ${{ needs.nfs_smb_gluster.result }}
         run: |
           set -euo pipefail
@@ -182,6 +188,7 @@ jobs:
               'webdav_https':os.environ['LAB_WEBDAV_HTTPS'],
               'lustre_qemu':os.environ['LAB_LUSTRE_QEMU'],
               'nfs_smb_gluster':os.environ['LAB_NFS_SMB_GLUSTER'],
+              'virtual_tape_scsi_and_ltfs':os.environ['TAPE_VIRTUAL'],
           }
           complete=all(value=='success' for value in names.values())
           report={
@@ -190,6 +197,8 @@ jobs:
               'run_id':os.environ['GITHUB_RUN_ID'],'jobs':names,
               'unsigned_candidate_software_gate':complete,
               'stable_release_certified':False,
+              'physical_tape_library_verified':False,
+              'ltfs_over_scsi_verified':False,
               'physical_three_host_ha_verified':False,
               'live_cloud_provider_accounts_verified':False,
               'provider_atomic_version_fencing_verified':False,

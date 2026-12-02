@@ -113,6 +113,21 @@ cmp "$archive" "$work/single.tar.gz.age"
 "$cli" plugins tape-span-read --mount "$mount" --volume MB0001 --confirm-volume MB0001 \
   --plan "$work/plan.age" --parts-dir "$work/parts" --identity "$work/key"
 unmount
+# Reference file backend supports physical-style write-protect simulation.
+python3 - "$work/MB0001/filedebug_tc_conf.xml" <<'PY'
+import sys,xml.etree.ElementTree as ET
+p=sys.argv[1]
+tree=ET.parse(p)
+root=tree.getroot()
+assert root.find("dummy_io").text.strip().lower()=="false"
+root.find("emulate_readonly").text="true"
+tree.write(p,encoding="UTF-8",xml_declaration=True)
+PY
+mount_tape MB0001 protected
+fail_if_success "$cli" plugins tape-write --mount "$mount" --volume MB0001 --confirm-volume MB0001 \
+  --filename protected.tar.gz.age --archive "$archive" --identity "$work/key"
+test ! -e "$mount/protected.tar.gz.age.complete.json"
+unmount
 "$cli" plugins tape-span-assemble --plan "$work/plan.age" --parts-dir "$work/parts" \
   --identity "$work/key" --archive "$work/recovered.tar.gz.age"
 cmp "$archive" "$work/recovered.tar.gz.age"

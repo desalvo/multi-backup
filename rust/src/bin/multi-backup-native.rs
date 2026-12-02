@@ -18,6 +18,8 @@ fn usage() -> &'static str {
        multi-backup-native plugins list [--role input|output] [--mode backup|restore] [--json]\n\
        multi-backup-native plugins cluster-resource-backup --profile-json OWNER_ONLY_CLUSTER.json --root STORE --identity AGE_KEY --label LABEL (Kubernetes/OpenShift/OKD/KubeVirt manifests; Preview)\n\
        multi-backup-native plugins mail-server-backup --profile-json OWNER_ONLY_MAIL.json --root STORE --identity AGE_KEY --label LABEL (Dovecot/Cyrus pre-export via pinned SSH; Preview)\n\
+       multi-backup-native plugins tape-robot-inventory --changer /dev/sgN --serial SERIAL [--json]\n\
+       multi-backup-native plugins tape-robot-load|tape-robot-unload --changer /dev/sgN --serial SERIAL --slot N --drive N --volume BARCODE --confirm EXCLUSIVE:SERIAL:BARCODE:SLOT:DRIVE:load|unload\n\
        multi-backup-native plugins tape-span-plan --archive LOCAL.tar.gz.age --identity AGE_KEY --recipient AGE_RECIPIENT --volumes VOL1,VOL2 --max-part-bytes N --plan NEW.age\n\
        multi-backup-native plugins tape-span-write|tape-span-read|tape-span-assemble --plan TRUSTED.age --identity AGE_KEY (see media guide for arguments)\n\
        multi-backup-native plugins tape-list --mount EXACT_LTFS --volume BARCODE --confirm-volume BARCODE (receipt inventory, not integrity proof)\n\
@@ -510,6 +512,24 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let backup=multi_backup_core::media_plugins::backup_mail(&profile,Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),required(&flags,"--label")?)?;
         println!("{}",serde_json::to_string_pretty(&backup)?);
         return Ok(());
+    }
+    if family=="plugins" && matches!(command,"tape-robot-inventory"|"tape-robot-load"|"tape-robot-unload"){
+        #[cfg(not(target_os="linux"))]
+        return Err("SCSI medium changer operations require Linux".into());
+        #[cfg(target_os="linux")]
+        {
+            if password_stdin{return Err("Unexpected password input".into());}
+            let result=if command=="tape-robot-inventory"{
+                accepted(&flags,&["--changer","--serial"])?;
+                multi_backup_core::tape_robotics::inventory(Path::new(required(&flags,"--changer")?),required(&flags,"--serial")?)?
+            }else{
+                accepted(&flags,&["--changer","--serial","--slot","--drive","--volume","--confirm"])?;
+                multi_backup_core::tape_robotics::movement(Path::new(required(&flags,"--changer")?),
+                    required(&flags,"--serial")?,command=="tape-robot-load",required(&flags,"--slot")?.parse()?,
+                    required(&flags,"--drive")?.parse()?,required(&flags,"--volume")?,required(&flags,"--confirm")?)?
+            };
+            println!("{}",serde_json::to_string_pretty(&result)?);return Ok(());
+        }
     }
     if family=="plugins" && command=="tape-span-plan"{
         accepted(&flags,&["--archive","--identity","--recipient","--volumes","--max-part-bytes","--plan"])?;

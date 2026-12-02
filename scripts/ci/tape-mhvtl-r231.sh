@@ -131,11 +131,25 @@ pattern=rf"^\s*{re.escape(kind)}\s+{element}\s*:\s*Full\b.*VolumeTag\s*=\s*{re.e
 assert re.search(pattern,pathlib.Path(path).read_text(),re.M), (kind,element,barcode)
 PY
 }
+serial=MBCI000010
+native_robot(){
+  local verb="$1" slot="$2" drive="$3" barcode="$4"
+  sudo "$cli" plugins "tape-robot-$verb" --changer "$changer" --serial "$serial" \
+    --slot "$slot" --drive "$drive" --volume "$barcode" \
+    --confirm "EXCLUSIVE:$serial:$barcode:$slot:$drive:$verb" --json \
+    > "$evidence/native-$verb-$slot-$drive.json"
+}
+sudo "$cli" plugins tape-robot-inventory --changer "$changer" --serial "$serial" --json > "$evidence/native-initial.json"
+if sudo "$cli" plugins tape-robot-inventory --changer "$changer" --serial WRONGSERIAL --json >/dev/null 2>&1; then
+  echo "Wrong changer serial accepted" >&2; exit 1
+fi
+if native_robot load 1 0 WRONG; then echo "Wrong barcode accepted" >&2; exit 1; fi
 status initial
 assert_barcode "$evidence/initial.txt" 'Storage Element' 1 MB0001L8
 assert_barcode "$evidence/initial.txt" 'Storage Element' 2 MB0002L8
-robot load 1 0
-robot load 2 1
+native_robot load 1 0 MB0001L8
+native_robot load 2 1 MB0002L8
+if native_robot load 3 0 MB0003L8; then echo "Occupied drive accepted" >&2; exit 1; fi
 status loaded
 assert_barcode "$evidence/loaded.txt" 'Data Transfer Element' 0 MB0001L8
 assert_barcode "$evidence/loaded.txt" 'Data Transfer Element' 1 MB0002L8
@@ -154,14 +168,14 @@ sudo timeout 90 dd if="$work/part-0" of="$tape1" bs=64K status=none
 sudo timeout 90 dd if="$work/part-1" of="$tape2" bs=64K status=none
 tape "$tape1" rewind
 tape "$tape2" rewind
-robot unload 1 0
-robot unload 2 1
+native_robot unload 1 0 MB0001L8
+native_robot unload 2 1 MB0002L8
 status unloaded
 assert_barcode "$evidence/unloaded.txt" 'Storage Element' 1 MB0001L8
 assert_barcode "$evidence/unloaded.txt" 'Storage Element' 2 MB0002L8
 # Deliberately swap drives. The barcode identifies each segment.
-robot load 2 0
-robot load 1 1
+native_robot load 2 0 MB0002L8
+native_robot load 1 1 MB0001L8
 status swapped
 assert_barcode "$evidence/swapped.txt" 'Data Transfer Element' 0 MB0002L8
 assert_barcode "$evidence/swapped.txt" 'Data Transfer Element' 1 MB0001L8
@@ -183,8 +197,8 @@ cat "$work/read-1" "$work/read-0" > "$work/wrong.tar.gz.age"
 if "$cli" archive verify --archive "$work/wrong.tar.gz.age" --identity "$work/key" >/dev/null 2>&1; then
   echo "Reversed cartridges unexpectedly verified" >&2; exit 1
 fi
-robot unload 2 0
-robot unload 1 1
+native_robot unload 2 0 MB0002L8
+native_robot unload 1 1 MB0001L8
 status final
 assert_barcode "$evidence/final.txt" 'Storage Element' 1 MB0001L8
 assert_barcode "$evidence/final.txt" 'Storage Element' 2 MB0002L8

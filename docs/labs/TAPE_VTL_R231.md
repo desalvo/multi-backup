@@ -17,3 +17,6 @@ The dedicated Actions workflow runs only on disposable GitHub-hosted Ubuntu VMs.
 
 ## Qualification boundary
 A green dedicated gate qualifies the two scopes above; not a physical robot, hardware EOM, physical SAS/FC/IB/Ethernet, LTFS over SCSI, hardware WORM, durability, multipath or physical fault domain. For a combined end-to-end LTFS+SCSI library test evaluate QUADStor VTL after confirming licensing/redistribution and partition support, or use a dedicated physical lab. No production erase/format/move commands are introduced. The dedicated workflow is separate from the integrated RC gate until evidence from its first run is reviewed.
+
+## r232 extension
+The mhVTL workflow now performs load/unload through the production Linux CLI (not direct mtx commands), then independently observes status via mtx. Native checks include exact SCSI serial page 0x80, type 8, device number, barcode, empty target, local advisory lock, no current-namespace LTFS mount and explicit operator fencing confirmation. Wrong serial/barcode and occupied drive must fail. The LTFS file lab also toggles real emulator write-protect and requires refusal of write with no completion receipt. Virtual tape is now mandatory in the exact-source integrated unsigned gate. No combined LTFS-over-SCSI certification, no automatic or distributed fencing, no claim of physical media qualification.

@@ -319,7 +319,7 @@ CHAPTERS = {
         "Esegui il profilo mail-server-backup o tape-write / tape-read con la chiave corretta.",
         "Verifica SHA-256 e decifratura; prova la rilettura su un'area locale nuova."
       ],
-      "Per più cartucce usa tape-span-plan, write, read e assemble con piano cifrato conservato separatamente. La robotica, il fine nastro automatico e WORM fisico non sono gestiti.",
+      "Per più cartucce usa tape-span-plan, write, read e assemble con piano cifrato conservato separatamente. Su Linux tape-robot-inventory rileva slot e drive tramite mtx, con seriale SCSI verificato; tape-robot-load/unload richiedono barcode, slot, drive e conferma EXCLUSIVE:SERIALE:BARCODE:SLOT:DRIVE:load|unload. Smonta LTFS e isola tutti gli altri initiator prima del movimento; il lock è solo locale. Il fine nastro automatico e WORM fisico non sono gestiti.",
       [
         "photo",
         1
@@ -822,7 +822,7 @@ CHAPTERS = {
         "Run the mail-server-backup or tape-write / tape-read profile with the appropriate identity.",
         "Verify SHA-256 and decryption; test reading into a new local area."
       ],
-      "For multiple cartridges use tape-span-plan, write, read and assemble with the encrypted plan kept separately. Robotics, automatic end-of-medium handling and physical WORM are not managed.",
+      "For multiple cartridges use tape-span-plan, write, read and assemble with the encrypted plan kept separately. On Linux tape-robot-inventory discovers slots and drives using mtx with verified SCSI serial; tape-robot-load/unload require barcode, slot, drive and EXCLUSIVE:SERIAL:BARCODE:SLOT:DRIVE:load|unload confirmation. Unmount LTFS and fence every other initiator before moving media; locking is local only. Automatic end-of-medium handling and physical WORM are not managed.",
       [
         "photo",
         1

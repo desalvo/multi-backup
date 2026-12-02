@@ -51,6 +51,7 @@ pub mod fs_metadata_archive;
 pub mod agent_protocol;
 pub mod execution_policy;
 pub mod media_plugins;
+#[cfg(target_os="linux")] pub mod tape_robotics;
 pub mod cluster_resources;
 pub mod local_recovery;
 pub mod cluster_placement;

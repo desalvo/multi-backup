@@ -6,6 +6,7 @@ on:
       - ".github/workflows/tape-vtl-live-r231.yml"
       - "scripts/ci/tape-*-r231.sh"
       - "rust/src/media_plugins.rs"
+      - "rust/src/tape_robotics.rs"
       - "rust/src/mount_probe.rs"
       - "rust/src/archive.rs"
       - "rust/src/bin/multi-backup-native.rs"
@@ -34,6 +35,8 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - name: Native changer parser and fail-closed guards
+        run: cargo test --locked --manifest-path rust/Cargo.toml tape_robotics::tests -- --nocapture
       - name: Actual Linux SCSI sequential and medium changer commands
         run: bash scripts/ci/tape-mhvtl-r231.sh
       - uses: actions/upload-artifact@v4
