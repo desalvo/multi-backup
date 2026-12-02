@@ -56,6 +56,7 @@ install -d -m0700 -o "$uid" -g "$gid" "$root/var/lib/multi-backup" "$root/var/lo
 install -d -m0750 -o 0 -g "$gid" "$root/etc/multi-backup" "$root/etc/multi-backup/secrets"
 install -m0755 "$bins/multi-backup-server" "$root/usr/bin/multi-backup-server"
 install -m0755 "$bins/multi-backup-native" "$root/usr/bin/multi-backup-native"
+install -m0755 "$bins/multi-backup-net-allowlist" "$root/usr/bin/multi-backup-net-allowlist"
 install -m0755 "$repo/deploy/lxc/setup-server.sh" "$root/usr/sbin/multi-backup-setup"
 install -m0755 "$repo/deploy/lxc/enable-ssh.sh" "$root/usr/sbin/multi-backup-enable-ssh"
 install -m0755 "$repo/deploy/lxc/https.sh" "$root/usr/sbin/multi-backup-https"

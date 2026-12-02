@@ -23,7 +23,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/mb-lxc-bins" lxc-assets
           ct="$(docker create multi-backup-lxc-builder:ci)"
           trap 'docker rm "$ct" >/dev/null 2>&1 || :' EXIT
-          for name in multi-backup-server multi-backup-native; do
+          for name in multi-backup-server multi-backup-native multi-backup-net-allowlist; do
             docker cp "$ct:/build/rust-server/target/release/$name" "$RUNNER_TEMP/mb-lxc-bins/$name"
           done
           docker cp "$ct:/usr/share/keyrings/debian-archive-keyring.gpg" "$RUNNER_TEMP/mb-lxc-bins/debian-archive-keyring.gpg"

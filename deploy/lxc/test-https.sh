@@ -84,7 +84,12 @@ kill "$proxy"; wait "$proxy" || :; proxy=""
 if printf '127.0.0.1\nANY\n' | chroot "$root" /usr/sbin/multi-backup-https prepare /etc/multi-backup/test-http-denied http; then
   echo "HTTP ANY unexpectedly accepted" >&2; exit 1
 fi
-printf '127.0.0.1\n127.0.0.1/32\n' | chroot "$root" /usr/sbin/multi-backup-https prepare /etc/multi-backup/test-http http
+printf '127.0.0.1\n127.0.0.1-127.0.0.3, 10.10.0.0/24 fd00::5 fd00::10-fd00::1f\n' | chroot "$root" /usr/sbin/multi-backup-https prepare /etc/multi-backup/test-http http
+grep -qx 'allow 127.0.0.1/32;' "$root/etc/multi-backup/test-http/access.conf"
+grep -qx 'allow 127.0.0.2/31;' "$root/etc/multi-backup/test-http/access.conf"
+grep -qx 'allow 10.10.0.0/24;' "$root/etc/multi-backup/test-http/access.conf"
+grep -qx 'allow fd00::5/128;' "$root/etc/multi-backup/test-http/access.conf"
+grep -qx 'allow fd00::10/124;' "$root/etc/multi-backup/test-http/access.conf"
 test ! -e "$root/etc/multi-backup/test-http/tls.key"
 chroot "$root" /usr/sbin/multi-backup-https render /etc/multi-backup/test-http
 sed -i 's/listen 80 default_server;/listen 127.0.0.1:19080 default_server;/; /listen \[::\]:80 default_server;/d' "$root/etc/multi-backup/test-http/site.conf"
@@ -98,6 +103,10 @@ for _ in {1..20}; do
   kill -0 "$proxy"; sleep 1
 done
 curl -fsS -H 'X-Forwarded-Proto: https' "$http/login" >/dev/null
+for ip in 127.0.0.2 127.0.0.3; do
+  curl --interface "$ip" -fsS -H 'X-Forwarded-Proto: https' "$http/login" >/dev/null
+done
+test "$(curl --interface 127.0.0.4 -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-Proto: https' -H 'X-Forwarded-For: 127.0.0.2' "$http/login")" = 403
 test "$(curl -s -o /dev/null -w '%{http_code}' "$http/login")" = 403
 test "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-Proto: http' "$http/login")" = 403
 test "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-Proto: https' -H 'Host: wrong.example' "$http/login")" = 421

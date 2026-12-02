@@ -7,6 +7,7 @@ check() {
   [[ "$(id -u)" == 0 ]] || { echo "Run as root inside the CT." >&2; exit 1; }
   command -v nginx >/dev/null
   command -v openssl >/dev/null
+  command -v multi-backup-net-allowlist >/dev/null
 }
 # Strict host and CIDR character checks prevent nginx config injection.
 host_san() {
@@ -35,29 +36,14 @@ prepare() {
   printf 'https://%s\n' "$host" > "$dir/origin"
   printf '%s\n' "$host" > "$dir/host"
   if [[ "$mode" == http ]]; then
-    echo "Enter ONLY the trusted reverse proxy source IP(s), e.g. 192.168.10.5/32 fd00::5/128."
-    read -r -p 'Trusted proxy IP CIDRs (no ANY): ' cidrs
+    echo "Enter trusted reverse proxy source IPs, subnets or inclusive ranges."
+    echo "Example: 192.168.10.5 10.1.0.0/24 192.168.20.10-192.168.20.30 fd00::5-fd00::a"
+    read -r -p 'Trusted proxy addresses/subnets/ranges (no ANY): ' cidrs
   else
-    echo "Enter allowed client networks, e.g. 192.168.10.0/24 10.1.0.5/32 fd00::/64."
-    read -r -p 'Allowed CIDRs (or type ANY explicitly): ' cidrs
+    echo "Enter allowed client IPs, subnets or inclusive ranges."
+    read -r -p 'Allowed addresses/subnets/ranges (or type ANY explicitly): ' cidrs
   fi
-  [[ -n "$cidrs" ]] || { echo "An explicit access policy is required." >&2; exit 1; }
-  if [[ "$cidrs" == ANY ]]; then
-    [[ "$mode" == https ]] || { echo "HTTP requires explicit trusted proxy IPs." >&2; exit 1; }
-    printf '%s\n' 'allow all;' > "$dir/access.conf"
-  else
-    read -r -a networks <<< "$cidrs"
-    for net in "${networks[@]}"; do
-      [[ "$net" =~ ^[0-9a-fA-F:.]+/[0-9]{1,3}$ ]] || { echo "Invalid CIDR." >&2; exit 1; }
-      if [[ "$mode" == http ]]; then
-        # Exact IPv4/IPv6 proxy addresses only, no broad network trust.
-        if [[ "$net" == *:* ]]; then [[ "$net" == */128 ]] || exit 1
-        else [[ "$net" == */32 ]] || exit 1; fi
-      fi
-      printf 'allow %s;\n' "$net"
-    done > "$dir/access.conf"
-    printf 'deny all;\n' >> "$dir/access.conf"
-  fi
+  printf '%s\n' "$cidrs" | /usr/bin/multi-backup-net-allowlist "$mode" > "$dir/access.conf"
   # Validate network policy before generating irreversible storage/credentials.
   printf 'events {}\nhttp { server { listen 127.0.0.1:19444; include %s/access.conf; } }\n' "$dir" > "$dir/access-check.conf"
   nginx -t -c "$dir/access-check.conf"

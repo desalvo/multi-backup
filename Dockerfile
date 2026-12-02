@@ -11,6 +11,10 @@ FROM builder AS lxc-builder
 RUN apt-get update && apt-get install -y --no-install-recommends debian-archive-keyring && rm -rf /var/lib/apt/lists/*
 RUN cargo build --manifest-path rust/Cargo.toml --release --bin multi-backup-native --target-dir /build/rust-server/target
 
+COPY deploy/lxc/allowlist.rs /build/lxc-allowlist.rs
+RUN rustc --edition=2021 --test /build/lxc-allowlist.rs -o /tmp/lxc-allowlist-tests && /tmp/lxc-allowlist-tests \
+    && rustc --edition=2021 -O /build/lxc-allowlist.rs -o /build/rust-server/target/release/multi-backup-net-allowlist
+
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends age ca-certificates tini \
     && rm -rf /var/lib/apt/lists/* \
