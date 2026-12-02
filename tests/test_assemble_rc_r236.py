@@ -34,11 +34,10 @@ class CandidateBundle(unittest.TestCase):
         for name in ("debian12.tar.zst", "debian13.tar.zst"):
             (self.lxc / name).write_bytes(name.encode() * 100)
         (self.lxc / "SHA256SUMS").write_text("".join(
-            f"{rc.sha256(p)}  {p.name}\n" for p in sorted(self.lxc.glob("*.tar.zst"))))
+            f"{rc.sha256(p)}  {p.name}\n" for p in sorted([*self.lxc.glob("*.tar.zst"), self.lxc / "SOURCE_SHA"])))
         self.report = {"source_sha": SHA, "run_id": "test", "rc_software_qualified": True,
                        "unsigned_candidate_software_gate": True,
-                       "jobs": {**{f"family{i}": "success" for i in range(17)},
-                                "virtual_tape_scsi_and_ltfs": "success"},
+                       "jobs": dict.fromkeys(rc.REQUIRED_FAMILIES, "success"),
                        "physical_tape_library_verified": False}
         self.save()
 
@@ -67,7 +66,14 @@ class CandidateBundle(unittest.TestCase):
         self.assertFalse(self.out.exists())
 
     def test_missing_family_blocks(self):
-        self.report["jobs"].pop("family0")
+        self.report["jobs"].pop("bounded_ready")
+        self.save()
+        with self.assertRaises(ValueError):
+            self.build()
+
+    def test_substitute_family_blocks(self):
+        self.report["jobs"].pop("bounded_ready")
+        self.report["jobs"]["unrelated"] = "success"
         self.save()
         with self.assertRaises(ValueError):
             self.build()

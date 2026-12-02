@@ -13,6 +13,27 @@ SPEC = importlib.util.spec_from_file_location("platform_verify", HERE / "verify-
 platform = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(platform)
 
+REQUIRED_FAMILIES = {
+    "bounded_ready",
+    "software_pg_agent_gui_k8s",
+    "cloud_age_xz_zip64",
+    "four_native_installers",
+    "lxc_templates",
+    "release_security",
+    "real_database",
+    "mysql84",
+    "ceph_rbd_cephfs",
+    "iscsi_tgt",
+    "oracle_free",
+    "minio_worm_iam",
+    "minio_s3_object",
+    "openssh_sshfs",
+    "webdav_https",
+    "lustre_qemu",
+    "nfs_smb_gluster",
+    "virtual_tape_scsi_and_ltfs",
+}
+
 
 def sha256(path):
     h = hashlib.sha256()
@@ -29,7 +50,7 @@ def assemble(platforms, lxc, evidence, sha, out):
     jobs = report["jobs"]
     if (report["source_sha"] != sha or report["rc_software_qualified"] is not True
             or report["unsigned_candidate_software_gate"] is not True
-            or not isinstance(jobs, dict) or len(jobs) != 18
+            or not isinstance(jobs, dict) or set(jobs) != REQUIRED_FAMILIES
             or jobs.get("virtual_tape_scsi_and_ltfs") != "success"
             or any(value != "success" for value in jobs.values())):
         raise ValueError("No complete same-SHA software gate")
@@ -47,8 +68,10 @@ def assemble(platforms, lxc, evidence, sha, out):
         if not match or match[2] in checks:
             raise ValueError("Malformed LXC checksum")
         checks[match[2]] = match[1]
-    if set(checks) != {p.name for p in images}:
+    if set(checks) != {p.name for p in images} | {"SOURCE_SHA"}:
         raise ValueError("LXC checksum inventory mismatch")
+    if sha256(lxc / "SOURCE_SHA") != checks["SOURCE_SHA"]:
+        raise ValueError("LXC source receipt hash mismatch")
     sources = []
     for r in records:
         source = platforms / r["artifact"] / r["filename"]
