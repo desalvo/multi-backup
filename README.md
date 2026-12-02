@@ -6,9 +6,9 @@
 > tecniche in italiano e inglese sono consultabili in
 > [docs/previews/r218/](docs/previews/r218/README.md).
 > Il materiale non modifica la release stabile. Le nuove copertine
-> fotografiche approvate il 2 dicembre 2026 sono state generate in PDF
-> e consegnate nell'archivio della conversazione; la loro pubblicazione
-> binaria nel repository è ancora distinta dalla baseline tecnica su main.
+> fotografiche approvate il 2 dicembre 2026 sono pubblicate in questi PDF
+> Preview su main (commit 2a3f6b9, workflow 46868708926), senza promozione
+> della release stabile.
 > [Note sui diritti delle immagini](docs/previews/r218/PHOTO_COVER_PROVENANCE.md).
 
 ![Multi Backup dashboard](docs/screenshots/dashboard.png)
