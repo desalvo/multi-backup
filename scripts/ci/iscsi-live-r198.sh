@@ -45,6 +45,17 @@ chmod 0600 "$WORK/source.json"
 age-keygen -o "$WORK/identity" >/dev/null 2>&1
 RECIPIENT=$(age-keygen -y "$WORK/identity")
 "$CLI" storage init --root "$WORK/store" --recipient "$RECIPIENT"
+# Privileged block-device commands must use credentials owned by their effective UID.
+# Keep the owner check fail-closed: prove rejection before transferring this disposable fixture.
+if sudo "$CLI" plugins iscsi-snapshot-backup --snapshot-json "$WORK/source.json" \
+ --root "$WORK/store" --identity "$WORK/identity" --label wrong-owner >/dev/null 2>&1; then
+ echo "FAIL: foreign-owned credential accepted" >&2; exit 1
+fi
+sudo chown root:root "$WORK/source.json" "$WORK/identity"
+sudo chmod 0600 "$WORK/source.json" "$WORK/identity"
+sudo chown -R root:root "$WORK/store"
+test "$(sudo stat -c '%u:%a' "$WORK/source.json")" = 0:600
+test "$(sudo stat -c '%u:%a' "$WORK/identity")" = 0:600
 sudo "$CLI" plugins iscsi-snapshot-backup --snapshot-json "$WORK/source.json" \
  --root "$WORK/store" --identity "$WORK/identity" --label real-iscsi-ro \
  --json >"$WORK/backup.json"
