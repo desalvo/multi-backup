@@ -53,6 +53,8 @@ def main() -> None:
             result=fitz.open()
             result.insert_pdf(photo,from_page=0,to_page=0)
             result.insert_pdf(original)
+            if original.get_toc():
+                result.set_toc([[level,title,page+1] for level,title,page in original.get_toc()])
             if result.page_count != original.page_count+1:
                 raise RuntimeError(f"Lost a technical page: {name}")
             target=args.output/name

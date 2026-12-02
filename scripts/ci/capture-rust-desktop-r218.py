@@ -21,7 +21,10 @@ PAGES={"Dashboard":"desktop-dashboard.png",
        "Ripristina":"desktop-restore.png",
        "Plugin":"desktop-plugins.png",
        "Server e agenti":"desktop-server.png",
-       "Vault e chiavi":"desktop-vault.png"}
+       "Vault e chiavi":"desktop-vault.png",
+       "Storage chunk":"desktop-storage.png",
+       "Aggiornamenti":"desktop-updates.png",
+       "Impostazioni":"desktop-settings.png"}
 def main():
     if len(sys.argv)!=2:
         raise SystemExit("Usage: capture-rust-desktop-r218.py SCREENSHOT_DIR")

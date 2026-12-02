@@ -1,0 +1,1066 @@
+# -*- coding: utf-8 -*-
+"""Editorial content: user workflows, not development history."""
+
+LABELS = {
+  "IT": {
+    "guide": "MANUALE D'USO E AMMINISTRAZIONE",
+    "filename": "Multi-Backup-Manuale-Utente-IT.pdf",
+    "contents": "Indice",
+    "intro": "Proteggi i dati. Verifica le copie. Riparti quando serve. Una guida pratica per operatori e amministratori.",
+    "procedure": "Come procedere",
+    "note": "Da ricordare",
+    "fixture": "Interfaccia web reale con dati dimostrativi; nessun account reale.",
+    "screen": "Schermata dell'applicazione desktop (profilo dimostrativo).",
+    "photo": "Illustrazione editoriale da materiale fotografico approvato.",
+    "reference": "Appendice",
+    "catalog_intro": "Quattro ruoli distinti: acquisizione e destinazione del backup, lettura dell'archivio e destinazione del ripristino.",
+    "provider": "Provider / plugin",
+    "statuses": {
+      "ready": "Disponibile*",
+      "preview": "Anteprima",
+      "experimental": "Sperimentale",
+      "planned": "Previsto",
+      "unsupported": "—"
+    },
+    "catalog_note": "* Disponibile nel perimetro documentato, non per ogni variante del provider. Anteprima: verificare su ambiente isolato. Previsto / —: non usare per operazioni reali. Consultare i profili dei plugin e le procedure del progetto.",
+    "catalog_titles": [
+      "Compatibilità dei plugin · A",
+      "Compatibilità dei plugin · B"
+    ]
+  },
+  "EN": {
+    "guide": "USER AND ADMINISTRATOR GUIDE",
+    "filename": "Multi-Backup-User-Manual-EN.pdf",
+    "contents": "Contents",
+    "intro": "Protect your data. Verify your copies. Recover when it matters. A practical guide for operators and administrators.",
+    "procedure": "How to proceed",
+    "note": "Keep in mind",
+    "fixture": "Actual web interface with demonstration data; no real account.",
+    "screen": "Desktop application screenshot (demonstration profile).",
+    "photo": "Editorial illustration from approved photographic artwork.",
+    "reference": "Appendix",
+    "catalog_intro": "Four distinct roles: backup source and destination, archive input and restore destination.",
+    "provider": "Provider / plugin",
+    "statuses": {
+      "ready": "Available*",
+      "preview": "Preview",
+      "experimental": "Experimental",
+      "planned": "Planned",
+      "unsupported": "—"
+    },
+    "catalog_note": "* Available within the documented scope, not every provider variant. Preview: validate in isolation. Planned / —: do not use for real operations. Consult project plugin profiles and procedures.",
+    "catalog_titles": [
+      "Plugin compatibility · A",
+      "Plugin compatibility · B"
+    ]
+  }
+}
+
+CHAPTERS = {
+  "IT": [
+    [
+      "Inizia",
+      "Scegli come proteggere i tuoi dati",
+      "Un'unica strategia, dal portatile al datacenter.",
+      [
+        "Multi Backup è un progetto gratuito e open source per acquisire dati, conservarli in archivi cifrati, verificarli e recuperare file o insiemi di dati. Puoi utilizzare il client desktop per attività locali oppure un server per la consultazione remota e l'orchestrazione.",
+        "Il flusso distingue sorgente (B-In), destinazione (B-Out), archivio da leggere (R-In) e destinazione del recupero (R-Out). Non tutti i provider offrono tutti i ruoli."
+      ],
+      [
+        "Definisci cosa non puoi perdere e quanto tempo puoi tollerare senza accesso.",
+        "Scegli almeno una copia indipendente dal sistema sorgente.",
+        "Prova subito un ripristino e conserva la chiave fuori dallo storage."
+      ],
+      "Il risultato di un backup è utile soltanto se può essere letto e ripristinato.",
+      [
+        "photo",
+        0
+      ]
+    ],
+    [
+      "Inizia",
+      "Installazione e primo accesso",
+      "Desktop, server o client remoto: scegli il punto di partenza.",
+      [
+        "Per il desktop usa il pacchetto della piattaforma (macOS, Windows o Linux) disponibile nelle distribuzioni del progetto. Verifica provenienza e SHA-256 prima di installarlo. Sul server configura l'identità di cifratura, il deposito persistente e una connessione HTTPS.",
+        "Il client mobile accede al server: non è un agente che acquisisce i dati del telefono. Usa una connessione attendibile."
+      ],
+      [
+        "Installa l'applicazione e avviala con un profilo utente dedicato.",
+        "Apri Vault e chiavi; crea o recupera l'identità e proteggila con password.",
+        "Nella Dashboard controlla le cartelle configurate e apri Backup o Storage chunk."
+      ],
+      "Non importare una chiave sconosciuta né affidare l'unica copia delle credenziali al computer protetto.",
+      [
+        "screen",
+        "desktop-dashboard.png"
+      ]
+    ],
+    [
+      "Uso quotidiano",
+      "Il primo backup",
+      "Dalla sorgente alla copia protetta.",
+      [
+        "La pagina Backup gestisce il lavoro locale; per repository GitHub autorizza l'accesso tramite le credenziali richieste e scegli una directory di destinazione con spazio sufficiente. Per sorgenti di file montate usa il plugin adatto nella sezione Storage chunk.",
+        "Un lavoro interrotto può essere ripreso quando la modalità lo permette. Non rinominare o eliminare lo staging durante una ripresa."
+      ],
+      [
+        "Seleziona la sorgente o il profilo e verifica i permessi di lettura.",
+        "Imposta il percorso di output e l'identità prevista; avvia Start nuovo backup.",
+        "Leggi avanzamento e risultato; usa Resume senza rinominare soltanto per il lavoro compatibile."
+      ],
+      "Controlla lo spazio libero e prova il ripristino; il 100% di avanzamento da solo non è prova di integrità.",
+      [
+        "screen",
+        "desktop-backup.png"
+      ]
+    ],
+    [
+      "Uso quotidiano",
+      "Storage a chunk e catene",
+      "Un archivio logico, molti file, copie incrementali.",
+      [
+        "Uno store a chunk conserva contenuti cifrati e manifest logici; i dati identici possono essere riutilizzati. Scegli zstd (predefinito), xz/LZMA2, gzip o nessuna compressione alla creazione. La scelta vale per lo store.",
+        "Il backup completo costituisce una base; l'incrementale usa un genitore identificato. Non eliminare manualmente i blocchi di una catena."
+      ],
+      [
+        "Apri Storage chunk, specifica un percorso nuovo e il destinatario age.",
+        "Usa Crea storage v1, quindi scegli la sorgente e crea un backup logico.",
+        "Aggiorna l'elenco, visualizza Informazioni e dimensioni della catena e verifica l'integrità."
+      ],
+      "Per cambiare compressore crea uno store distinto; non riscrivere i chunk esistenti.",
+      [
+        "screen",
+        "desktop-storage.png"
+      ]
+    ],
+    [
+      "Uso quotidiano",
+      "Archivi, ricerca e protezione",
+      "Trova la copia giusta prima di intervenire.",
+      [
+        "In Archivi puoi consultare i backup protetti e selezionare il set da utilizzare. In Storage chunk il browser logico consente di vedere i percorsi interni e le informazioni della catena; Proteggi backup impedisce le operazioni di eliminazione previste dal prodotto.",
+        "La protezione logica non equivale a immutabilità hardware. Un amministratore del filesystem può aggirarla."
+      ],
+      [
+        "Aggiorna l'elenco e seleziona il backup desiderato.",
+        "Verifica data, etichetta, contenuti e integrità; proteggi le copie importanti.",
+        "Usa anteprima retention e GC prima di liberare spazio."
+      ],
+      "Rimuovi una protezione soltanto dopo autorizzazione e conferma; non cancellare a mano i file interni.",
+      [
+        "screen",
+        "desktop-archives.png"
+      ]
+    ],
+    [
+      "Uso quotidiano",
+      "Ripristino completo e selettivo",
+      "Recupera in una directory nuova, senza sovrascrivere l'originale.",
+      [
+        "Il ripristino richiede l'identità age originale e un archivio integro. Puoi recuperare tutto il backup oppure una selezione di file o directory; il server crea l'export sul proprio filesystem.",
+        "Per verificare senza sostituire i dati di produzione, usa una destinazione temporanea separata e confronta i file recuperati."
+      ],
+      [
+        "Apri Ripristina o il browser dello store, seleziona l'archivio e Verifica integrità.",
+        "Indica una directory nuova, seleziona i file e avvia Ripristina o Restore selezione.",
+        "Controlla contenuto, dimensioni e permessi; trasferisci nella destinazione finale solo dopo verifica."
+      ],
+      "Non tutti i plugin ripristinano direttamente su un provider; consulta la tabella in appendice.",
+      [
+        "screen",
+        "desktop-restore.png"
+      ]
+    ],
+    [
+      "Uso quotidiano",
+      "Archivi portabili e manutenzione",
+      "Sposta le copie, non i problemi.",
+      [
+        "Lo store permette export ZIP64 multivolume, import in una directory nuova, esportazione age compatibile e copia verificata dello storage. L'indice cifrato identifica i volumi attesi; verifica ogni volume prima di usare il set.",
+        "La retention conserva le copie previste; la garbage collection elimina soltanto i blocchi divenuti orfani dopo il purge e il periodo di grazia."
+      ],
+      [
+        "Seleziona un backup e Esporta ZIP64; conserva indice e tutte le parti insieme.",
+        "Importa in uno store nuovo e verifica il contenuto con la chiave originale.",
+        "Prima di una cancellazione controlla dipendenze, protezioni e Anteprima spazio liberabile."
+      ],
+      "Non usare la copia manuale di alcuni chunk come archivio portabile.",
+      [
+        "diagram",
+        [
+          "Store cifrato",
+          "Indice + volumi",
+          "Verifica",
+          "Nuovo store"
+        ]
+      ]
+    ],
+    [
+      "Connettori",
+      "Il catalogo dei plugin",
+      "Associa sorgente e destinazione per l'operazione richiesta.",
+      [
+        "Apri Plugin per scegliere la coppia compatibile. Le voci locali POSIX, NFS, SMB, SSHFS, CephFS, GlusterFS, Lustre e GPFS via NFS/SMB usano mount preparati dall'operatore. WebDAV dispone anche di profili HTTPS dedicati.",
+        "I connettori per blocchi, database, hypervisor e servizi cloud richiedono credenziali e profili specifici; una voce elencata non rende disponibile qualsiasi tipo di restore."
+      ],
+      [
+        "Verifica il ruolo B-In/B-Out oppure R-In/R-Out nella tabella in appendice.",
+        "Configura la sorgente montata o il profilo privato e testa su dati non critici.",
+        "Avvia il backup, conserva il manifest e verifica il recupero su una nuova destinazione."
+      ],
+      "La copia di file regolari non garantisce da sola ACL, xattr, snapshot consistenti o database applicativi.",
+      [
+        "screen",
+        "desktop-plugins.png"
+      ]
+    ],
+    [
+      "Connettori",
+      "File, NAS e object storage",
+      "Conserva i dati su filesystem locali o remoti.",
+      [
+        "Per NFS, SMB, CephFS, GlusterFS, Lustre, SSHFS e GPFS prepara il mount esatto e controlla che non sia una directory locale vuota. I profili S3 richiedono endpoint, bucket, chiavi autorizzate e TLS verificato; Ceph RGW, MinIO e RustFS richiedono la verifica del comportamento specifico.",
+        "Per AFS usa il profilo di volume e le credenziali previste. I dump e le acquisizioni a livello di file hanno requisiti differenti."
+      ],
+      [
+        "Monta la sorgente in sola lettura o usa uno snapshot consistente ove disponibile.",
+        "Configura il plugin e l'output cifrato; limita banda e parallelismo se supportati.",
+        "Verifica l'archivio e ripristina in un filesystem nuovo; controlla i metadati richiesti."
+      ],
+      "Non montare una destinazione non attendibile come amministratore del server; non assumere compatibilità S3 completa.",
+      [
+        "diagram",
+        [
+          "File / NAS",
+          "Plugin",
+          "Cifratura",
+          "Store / S3"
+        ]
+      ]
+    ],
+    [
+      "Connettori",
+      "GitHub e Cloud Drive",
+      "Proteggi repository e documenti condivisi.",
+      [
+        "Per GitHub scegli account/organizzazione e directory di backup. L'accesso a repository, LFS, metadati e asset dipende dai permessi effettivi. I segreti GitHub non sono esportabili in chiaro; conserva separatamente le credenziali di ripristino.",
+        "Per Dropbox, Google Drive, iCloud, OneDrive, ownCloud, Nextcloud e Box il browser remoto usa una configurazione rclone privata. Navigazione e download sono normalmente in sola lettura; upload e delete richiedono abilitazione esplicita."
+      ],
+      [
+        "Autorizza il servizio con i permessi minimi e conserva il profilo fuori dagli archivi.",
+        "Nella console Cloud Drive seleziona provider e cartella, quindi esplora il contenuto.",
+        "Per un backup ZIP64 usa ispezione e ripristino autenticati; non confondere file remoti e manifest logici."
+      ],
+      "iCloud può richiedere 2FA; i provider cloud non offrono tutti le stesse operazioni atomiche.",
+      [
+        "screen",
+        "web-cloud-drives-fixture.png"
+      ]
+    ],
+    [
+      "Connettori",
+      "Database e consistenza applicativa",
+      "Una copia dei file non sostituisce un backup del database.",
+      [
+        "PostgreSQL/Patroni, MySQL/MariaDB/Galera e Oracle usano profili dedicati: dump logico, acquisizione fisica o conservazione dei media RMAN secondo la modalità disponibile. WAL/binlog e PITR richiedono una base e una sequenza continua dei log.",
+        "Il backup di una macchina che ospita un database non garantisce il recupero transazionale senza una procedura coerente."
+      ],
+      [
+        "Prepara account di backup dedicato e spazio per dump o log.",
+        "Scegli il metodo supportato, crea il backup e conserva i metadati di consistenza.",
+        "Ripristina su una nuova istanza isolata; verifica schema, query e punto temporale prima dello switch."
+      ],
+      "Il restore fisico Oracle/PDB/CDB e le topologie distribuite richiedono qualificazione specifica; non promuovere un dump a prova di PITR.",
+      [
+        "diagram",
+        [
+          "Database",
+          "Base consistente",
+          "WAL / binlog",
+          "Istanza di prova"
+        ]
+      ]
+    ],
+    [
+      "Connettori",
+      "Macchine virtuali, SAN e cluster",
+      "Acquisisci entità con identità e snapshot verificati.",
+      [
+        "PVE/PBS, VMware e oVirt usano profili e formati specifici: inventario, media di backup o esportazione secondo il provider. RBD e iSCSI richiedono snapshot o device isolati; FC e NVMe-oF non sono sostituti automaticamente equivalenti.",
+        "Kubernetes, OpenShift/OKD e KubeVirt consentono l'esportazione dei manifest selezionati con token a privilegi minimi; non acquisiscono automaticamente Secret, dischi VM, PVC o etcd."
+      ],
+      [
+        "Seleziona l'identità stabile del guest, LUN o risorsa; verifica che sia la sorgente corretta.",
+        "Crea uno snapshot o export coerente prima di leggere; usa permessi read-only quando possibile.",
+        "Ripristina su una nuova entità, controlla il boot o il servizio prima di collegarlo alla rete."
+      ],
+      "Non scrivere su LUN o VM esistenti; verifica i ruoli e i limiti in appendice.",
+      [
+        "diagram",
+        [
+          "VM / LUN",
+          "Snapshot",
+          "Archivio",
+          "Nuova entità"
+        ]
+      ]
+    ],
+    [
+      "Connettori",
+      "Mail server e Tape Library",
+      "Due supporti specializzati per archivi e conservazione.",
+      [
+        "Il plugin Dovecot/Cyrus acquisisce un export immutabile preparato e attestato dall'operatore tramite SSH con host key fissata. Sono verificati hash e dimensione; export automatico e import nativo della mailbox non sono disponibili in questo flusso.",
+        "Tape usa un volume LTFS montato dall'operatore: scrive o rilegge l'archivio age e la sidecar di integrità, con barcode esplicitamente confermato."
+      ],
+      [
+        "Prepara l'export mailbox o monta il volume LTFS esatto e controlla il barcode.",
+        "Esegui il profilo mail-server-backup o tape-write / tape-read con la chiave corretta.",
+        "Verifica SHA-256 e decifratura; prova la rilettura su un'area locale nuova."
+      ],
+      "La robotica della libreria, lo spanning e WORM fisico non sono gestiti automaticamente.",
+      [
+        "photo",
+        1
+      ]
+    ],
+    [
+      "Amministrazione",
+      "Chiavi, vault e anti-ransomware",
+      "Tieni una copia che il sistema compromesso non può cancellare.",
+      [
+        "Vault e chiavi gestisce la protezione dell'identità age; sul desktop usa una password robusta e, dove disponibile, lo sblocco biometrico. Esporta una copia protetta della chiave e conservala separatamente.",
+        "Il vault locale e S3 WORM sono strumenti distinti: la protezione locale non sostituisce un deposito indipendente. Per S3 verifica Object Lock, retention e permessi di cancellazione."
+      ],
+      [
+        "Apri Vault e chiavi; crea o sblocca la chiave e conserva una copia offline.",
+        "Configura il deposito separato e verifica l'accesso senza privilegi distruttivi.",
+        "Crea, elenca e verifica uno snapshot; prova il restore da una copia indipendente."
+      ],
+      "Perdere la chiave originale rende inaccessibili gli archivi cifrati.",
+      [
+        "screen",
+        "desktop-vault.png"
+      ]
+    ],
+    [
+      "Amministrazione",
+      "Pianificazione e controllo del carico",
+      "Proteggi le sorgenti senza saturare rete e dischi.",
+      [
+        "Configura numero di lavori concorrenti, thread per job, banda in byte/s e soglie CPU/RAM ove supportate. I controlli CPU/RAM sono cooperativi; le politiche non equivalgono a limiti hardware. I budget di trasferimento sono per job salvo specifica indicazione.",
+        "Le opzioni --input-max-transfer-bps e --output-max-transfer-bps agiscono sui flussi supportati; per le destinazioni montate può servire staging cifrato locale. Non tutti i flussi di verifica o metadati sono limitati."
+      ],
+      [
+        "Stima finestra di backup e throughput disponibile; imposta limiti prudenziali.",
+        "Scagliona le attività e controlla durata, errori e spazio temporaneo.",
+        "Adatta retention e frequenza usando risultati e restore di prova, non solo il throughput."
+      ],
+      "Limiti IOPS, richieste API e quote distribuite non sono uniformi fra tutti i plugin.",
+      [
+        "diagram",
+        [
+          "Finestra",
+          "Limiti per job",
+          "Monitoraggio",
+          "Verifica"
+        ]
+      ]
+    ],
+    [
+      "Amministrazione",
+      "Console server e accesso mobile",
+      "Consulta gli archivi e gestisci il recupero da browser.",
+      [
+        "Usa l'URL HTTPS configurato e accedi con l'account autorizzato. Archivi logici elenca i backup autenticati; la sezione Esportazione selettiva ricostruisce i file sul server. Audit, Cloud Drive e cluster dipendono dalle autorizzazioni e dalla configurazione.",
+        "Il client responsive consente l'accesso da smartphone/tablet: non avvia un backup dei contenuti locali del dispositivo."
+      ],
+      [
+        "Accedi al server, aggiorna Archivi logici e seleziona il backup.",
+        "Seleziona i file da esportare e fornisci l'autorizzazione di recupero se richiesta.",
+        "Controlla il risultato nella directory di export del server e chiudi la sessione."
+      ],
+      "La UI può mostrare funzioni non abilitate per quel server; non condividere token o autorizzazioni offline.",
+      [
+        "screen",
+        "web-archives-fixture.png"
+      ]
+    ],
+    [
+      "Amministrazione",
+      "Installare il server in Proxmox LXC",
+      "Un container sostituibile, uno storage persistente.",
+      [
+        "Carica nello storage CT Templates di Proxmox l'archivio Debian 12 o 13 amd64 distribuito dal progetto. Crea un CT non privilegiato, senza nesting, con rete, DNS e disco separato dimensionato per i backup.",
+        "Avvia il CT e apri la console: multi-backup-setup propone nuova installazione o recupero. HTTPS diretto è il default; HTTP per proxy esterno, locale e gateway mTLS sono alternative."
+      ],
+      [
+        "Carica il template .tar.zst, crea il CT e aggiungi i mount persistenti.",
+        "Esegui multi-backup-setup; scegli origin, allowlist e certificato.",
+        "Opzionale: installa la chiave SSH pubblica e usa multi-backup-enable-ssh; apri l'URL configurato."
+      ],
+      "Conserva chiave age e registry fuori dal CT. Usa multi-backup-https configure per cambiare certificato o accessi.",
+      [
+        "diagram",
+        [
+          "Template CT",
+          "Setup",
+          "HTTPS / proxy",
+          "Storage persistente"
+        ]
+      ]
+    ],
+    [
+      "Amministrazione",
+      "Server in VM, container e Kubernetes",
+      "Scegli il deployment in base alla tua infrastruttura.",
+      [
+        "Il server può essere installato come servizio Linux, immagine OCI oppure mediante manifest Kubernetes/Helm. Usa volumi persistenti, secret separati, policy di rete e un gateway HTTPS. OpenShift/OKD ha manifest dedicati per UID assegnato dalla SCC.",
+        "Su Kubernetes configura namespace, PVC, origin pubblico e secret TLS, quindi esamina i manifest prima di applicarli. Il wizard Kustomize prepara un overlay; non applica da solo le risorse."
+      ],
+      [
+        "Prepara identità, hash admin, storage persistente e DNS.",
+        "Configura ingress/gateway e segreti, quindi installa il servizio.",
+        "Verifica healthz/readyz, login e un ripristino; controlla la persistenza dopo restart."
+      ],
+      "Un deployment con più repliche non è automaticamente HA; richiede DB condiviso, storage qualificato e fencing.",
+      [
+        "diagram",
+        [
+          "Browser",
+          "Gateway TLS",
+          "Server",
+          "PVC / DB"
+        ]
+      ]
+    ],
+    [
+      "Amministrazione",
+      "HTTPS, identità e accesso",
+      "Autentica utenti e limita la superficie esposta.",
+      [
+        "Il setup LXC genera un certificato self-signed con SAN sul nome/IP scelto; verifica il fingerprint e installa la fiducia sul client. Puoi importare certificato e chiave PEM da una CA. Per HTTP dietro proxy TLS, autorizza soltanto gli IP, subnet o range del proxy.",
+        "Il server supporta login locale, integrazioni LDAP e OIDC configurate e notifiche SMTP(S). Conserva password hash, client secret, CA e token nei file privati. Il gateway interno non deve fornire l'autorizzazione separata al restore."
+      ],
+      [
+        "Imposta HTTPS origin esatto; configura firewall e allowlist IPv4/IPv6.",
+        "Configura gli account autorizzati e le eventuali integrazioni LDAP/OIDC con TLS verificato.",
+        "Prova login, rifiuto di accessi non autorizzati e notifiche; ruota i segreti secondo policy."
+      ],
+      "Non esporre la porta interna 8080; il tratto HTTP dal proxy al CT richiede una rete fidata.",
+      [
+        "diagram",
+        [
+          "Utente",
+          "TLS / firewall",
+          "Login",
+          "Recovery separato"
+        ]
+      ]
+    ],
+    [
+      "Amministrazione",
+      "Cluster, agenti e monitoraggio",
+      "Distribuisci il lavoro senza duplicare i writer.",
+      [
+        "Il server con PostgreSQL gestisce repliche, catalogo, capacità, job e agenti. Uno storage locale appartiene a un nodo; uno condiviso richiede registrazione esplicita e accesso verificato. Gli agenti devono essere approvati e usare profili autorizzati.",
+        "La sezione Cluster, agenti e backup paralleli mostra inventario e job; Monitoraggio e Audit aiutano a individuare problemi. Proteggi anche il database interno con backup separati."
+      ],
+      [
+        "Configura PostgreSQL, identità uniche delle repliche e storage raggiungibili.",
+        "Registra e approva gli agenti, verifica profili e limiti di concorrenza.",
+        "Controlla lease, job in riconciliazione, stato del database e notifiche."
+      ],
+      "Un lease scaduto non dimostra che il vecchio writer sia fermo; isola il nodo prima di riprovare il job.",
+      [
+        "screen",
+        "web-cluster-fixture.png"
+      ]
+    ],
+    [
+      "Amministrazione",
+      "Disaster recovery di VM e CT",
+      "Riaggancia i dati senza dipendere dal vecchio path.",
+      [
+        "Il registry identifica gli store cifrati e le directory registrate. Conserva off-host il registry, la chiave age, i profili, le credenziali e i backup del DB. La nuova istanza può trovare i dati anche se il mount cambia percorso.",
+        "Il rilevamento segnala corrispondenze, spostamenti, assenze e duplicati. Un'identità errata o ambigua blocca il recupero: non viene inizializzato automaticamente un nuovo store."
+      ],
+      [
+        "Isola il server originale; riaggancia i filesystem con UID/GID corretti.",
+        "Nel setup scegli recover e fornisci chiave e registry originali; controlla il rapporto.",
+        "Per cluster trasferisci la proprietà dopo fencing e verifica; riconcilia i job sospesi prima di ripartire."
+      ],
+      "Il trasferimento automatico di entità raw e il fencing fisico richiedono procedure specifiche; non collegare due writer.",
+      [
+        "diagram",
+        [
+          "Vecchia VM isolata",
+          "Storage riagganciato",
+          "Verifica ID",
+          "Nuovo server"
+        ]
+      ]
+    ],
+    [
+      "Amministrazione",
+      "Aggiornamenti, impostazioni e diagnosi",
+      "Mantieni l'ambiente ripristinabile anche dopo un aggiornamento.",
+      [
+        "In Aggiornamenti scegli il canale previsto e controlla disponibilità e checksum. Il download verificato non installa automaticamente il pacchetto; segui il percorso di attivazione/rollback per la piattaforma. Impostazioni conserva i parametri del client.",
+        "Per errori controlla permessi, credenziali, CA, spazio libero, mount esatti e journal del servizio. Una copia protetta della configurazione e una procedura di ritorno sono indispensabili."
+      ],
+      [
+        "Salva configurazione, chiavi e backup del DB; verifica un restore.",
+        "Controlla aggiornamenti e SHA-256; applica il pacchetto compatibile a servizio fermo quando richiesto.",
+        "Verifica login, catalogo e restore; in caso di regressione usa il rollback documentato."
+      ],
+      "Non cancellare staging, registry o chiavi per tentare di correggere un errore.",
+      [
+        "screen",
+        "desktop-updates.png"
+      ]
+    ],
+    [
+      "Appendice",
+      "Riferimento operativo e assistenza",
+      "Comandi essenziali, da eseguire con identità e permessi corretti.",
+      [
+        "multi-backup-setup configura il CT; multi-backup-https configure modifica certificato e allowlist; multi-backup-enable-ssh abilita SSH con chiave pubblica.",
+        "multi-backup-native storage list / verify / restore lavorano sullo store cifrato; recovery identify / discover / resolve-root verificano le identità. Usa --root, --identity e --registry secondo il comando; restore richiede anche --id e --destination nuova."
+      ],
+      [
+        "Consulta multi-backup-native senza argomenti per la sintassi completa.",
+        "Per assistenza raccogli log e descrizione del problema senza segreti, token o chiavi.",
+        "Consulta la documentazione tecnica e le segnalazioni nel repository ufficiale."
+      ],
+      "Conserva una procedura scritta di restore e verifica periodicamente che sia eseguibile da un altro operatore.",
+      [
+        "table",
+        [
+          [
+            "Problema",
+            "Controllo"
+          ],
+          [
+            [
+              "Login rifiutato",
+              "Origin HTTPS, account, CA e allowlist"
+            ],
+            [
+              "Storage assente",
+              "Mount, permessi, chiave e registry"
+            ],
+            [
+              "Restore fallito",
+              "Integrità, spazio, destinazione nuova"
+            ]
+          ]
+        ]
+      ]
+    ]
+  ],
+  "EN": [
+    [
+      "Getting started",
+      "Choose how to protect your data",
+      "One strategy, from a laptop to the data centre.",
+      [
+        "Multi Backup is a free, open-source project for capturing data, retaining encrypted archives, verifying them and recovering files or data sets. Use the desktop client for local work or a server for remote browsing and orchestration.",
+        "The workflow separates the source (B-In), destination (B-Out), archive input (R-In) and recovery target (R-Out). Providers do not necessarily offer every role."
+      ],
+      [
+        "Identify what you cannot lose and how much downtime you can tolerate.",
+        "Choose at least one copy independent of the source system.",
+        "Test recovery immediately and keep the encryption key away from the backup media."
+      ],
+      "A backup is valuable only if it can be read and restored.",
+      [
+        "photo",
+        0
+      ]
+    ],
+    [
+      "Getting started",
+      "Installation and first access",
+      "Desktop, server or remote client: choose your starting point.",
+      [
+        "For desktop use the package for your platform (macOS, Windows or Linux) available from the project. Verify origin and SHA-256 before installation. On the server configure the encryption identity, persistent repository and HTTPS connection.",
+        "The mobile client connects to the server; it is not an agent capturing data from your phone. Use a trusted connection."
+      ],
+      [
+        "Install the application and start it using a dedicated user profile.",
+        "Open Keys and Vault; create or recover your identity and protect it with a password.",
+        "Check configured folders on the Dashboard, then open Backup or Chunk Storage."
+      ],
+      "Never import an unknown key or keep the only credentials on the protected computer.",
+      [
+        "screen",
+        "desktop-dashboard.png"
+      ]
+    ],
+    [
+      "Daily use",
+      "Your first backup",
+      "From the source to a protected copy.",
+      [
+        "The Backup page manages local work; for GitHub repositories authorize the requested access and choose a destination directory with sufficient space. For mounted file sources use the appropriate plugin in Chunk Storage.",
+        "An interrupted job can be resumed where supported. Do not rename or delete its staging area during a resume."
+      ],
+      [
+        "Choose the source or profile and check read permissions.",
+        "Specify the output path and required identity; start a new backup (Start nuovo backup).",
+        "Read progress and the final result; use Resume without renaming only for a compatible interrupted job."
+      ],
+      "Check free space and test restoration; 100% progress alone does not demonstrate integrity.",
+      [
+        "screen",
+        "desktop-backup.png"
+      ]
+    ],
+    [
+      "Daily use",
+      "Chunk storage and backup chains",
+      "One logical archive, many files, incremental copies.",
+      [
+        "A chunk store retains encrypted content and logical manifests; identical data may be reused. Select zstd (default), xz/LZMA2, gzip or no compression at creation. The setting belongs to the store.",
+        "A full backup is a base; an incremental uses an identified parent. Never manually remove the blocks of a chain."
+      ],
+      [
+        "Open Chunk Storage (Storage chunk), specify a new path and the age recipient.",
+        "Choose Create storage v1, then choose the source and create a logical backup.",
+        "Refresh the list, view chain information and size, and verify integrity."
+      ],
+      "To change compression, create a separate store; never rewrite existing chunks.",
+      [
+        "screen",
+        "desktop-storage.png"
+      ]
+    ],
+    [
+      "Daily use",
+      "Archives, browsing and protection",
+      "Find the right copy before taking action.",
+      [
+        "Archives lets you browse protected backups and select the set to use. The logical browser in Chunk Storage displays internal paths and chain information; Protect backup prevents supported deletion operations.",
+        "Logical protection is not hardware immutability. A filesystem administrator can bypass it."
+      ],
+      [
+        "Refresh the list and choose the desired backup.",
+        "Check its date, label, contents and integrity; protect important copies.",
+        "Use retention and garbage collection previews before releasing space."
+      ],
+      "Remove protection only with authorization and confirmation; do not delete internal files by hand.",
+      [
+        "screen",
+        "desktop-archives.png"
+      ]
+    ],
+    [
+      "Daily use",
+      "Full and selective restoration",
+      "Recover into a new directory without overwriting the original.",
+      [
+        "Restoration requires the original age identity and an intact archive. Recover an entire backup or selected files and folders; server exports are created on the server filesystem.",
+        "To verify without replacing production data, restore to a separate temporary destination and compare the recovered files."
+      ],
+      [
+        "Open Restore or the storage browser, select an archive and verify integrity.",
+        "Choose a new directory, select files and start Restore or Restore selection.",
+        "Check content, sizes and permissions; transfer to the final target only after verification."
+      ],
+      "Not every plugin restores directly to a provider; consult the appendix.",
+      [
+        "screen",
+        "desktop-restore.png"
+      ]
+    ],
+    [
+      "Daily use",
+      "Portable archives and maintenance",
+      "Move your copies, not your problems.",
+      [
+        "The store supports multi-volume ZIP64 export, import into a new directory, compatible age archive export and verified store copying. The encrypted index identifies expected volumes; verify all volumes before using the set.",
+        "Retention keeps required backups; garbage collection removes only orphaned blocks after purge and the grace period."
+      ],
+      [
+        "Select a backup and Export ZIP64; keep its index and every part together.",
+        "Import into a new store and verify content using the original key.",
+        "Before deletion check dependencies, protections and the reclaimable-space preview."
+      ],
+      "Manually copying a few chunks is not a portable backup.",
+      [
+        "diagram",
+        [
+          "Encrypted store",
+          "Index + volumes",
+          "Verify",
+          "New store"
+        ]
+      ]
+    ],
+    [
+      "Connectors",
+      "The plugin catalogue",
+      "Match the source and destination to the operation.",
+      [
+        "Open Plugins to choose a compatible pair. Local POSIX, NFS, SMB, SSHFS, CephFS, GlusterFS, Lustre and GPFS via NFS/SMB use operator-prepared mounts. WebDAV also has dedicated HTTPS profiles.",
+        "Block, database, hypervisor and cloud connectors require their own credentials and profiles; a catalogue entry does not imply every recovery method is available."
+      ],
+      [
+        "Check B-In/B-Out or R-In/R-Out in the appendix table.",
+        "Configure the mounted source or private profile and test with noncritical data.",
+        "Start the backup, retain the manifest and verify recovery to a new target."
+      ],
+      "Regular-file copying alone does not guarantee ACLs, xattrs, consistent snapshots or application databases.",
+      [
+        "screen",
+        "desktop-plugins.png"
+      ]
+    ],
+    [
+      "Connectors",
+      "Files, NAS and object storage",
+      "Retain data on local or remote filesystems.",
+      [
+        "For NFS, SMB, CephFS, GlusterFS, Lustre, SSHFS and GPFS prepare the exact mount and confirm it is not an empty local directory. S3 profiles require an endpoint, bucket, authorized keys and verified TLS; validate the specific behaviour of Ceph RGW, MinIO and RustFS.",
+        "For AFS use the volume profile and required credentials. Volume dumps and file-level capture have different requirements."
+      ],
+      [
+        "Mount the source read-only or use a consistent snapshot where available.",
+        "Configure the plugin and encrypted output; limit bandwidth and concurrency where supported.",
+        "Verify the archive and restore to a new filesystem; check required metadata."
+      ],
+      "Do not mount an untrusted target as server administrator or assume complete S3 compatibility.",
+      [
+        "diagram",
+        [
+          "Files / NAS",
+          "Plugin",
+          "Encryption",
+          "Store / S3"
+        ]
+      ]
+    ],
+    [
+      "Connectors",
+      "GitHub and Cloud Drive",
+      "Protect repositories and shared documents.",
+      [
+        "For GitHub choose the account/organization and backup directory. Access to repositories, LFS, metadata and assets depends on actual permissions. GitHub secrets cannot be exported in plaintext; preserve recovery credentials separately.",
+        "For Dropbox, Google Drive, iCloud, OneDrive, ownCloud, Nextcloud and Box the remote browser uses private rclone configuration. Browsing and downloads are normally read-only; upload and delete require explicit enablement."
+      ],
+      [
+        "Authorize the service with least privilege and keep the profile outside the archives.",
+        "In Cloud Drive select provider and folder, then browse the contents.",
+        "For a ZIP64 backup use authenticated inspection and restoration; distinguish remote files from logical manifests."
+      ],
+      "iCloud may require 2FA; cloud providers do not all offer identical atomic operations.",
+      [
+        "screen",
+        "web-cloud-drives-fixture.png"
+      ]
+    ],
+    [
+      "Connectors",
+      "Databases and application consistency",
+      "File copies are not a substitute for database backups.",
+      [
+        "PostgreSQL/Patroni, MySQL/MariaDB/Galera and Oracle use dedicated profiles: logical dump, physical capture or RMAN media preservation according to the supported mode. WAL/binlog and PITR require a base and uninterrupted log sequence.",
+        "Backing up a machine hosting a database does not guarantee transactional recovery without a consistent procedure."
+      ],
+      [
+        "Prepare a dedicated backup account and space for dumps or logs.",
+        "Choose the supported method, create a backup and retain consistency metadata.",
+        "Restore on a new isolated instance; validate schema, queries and target time before switching."
+      ],
+      "Physical Oracle/PDB/CDB restore and distributed topologies require specific qualification; a dump alone does not demonstrate PITR.",
+      [
+        "diagram",
+        [
+          "Database",
+          "Consistent base",
+          "WAL / binlog",
+          "Test instance"
+        ]
+      ]
+    ],
+    [
+      "Connectors",
+      "Virtual machines, SAN and clusters",
+      "Capture entities using verified identities and snapshots.",
+      [
+        "PVE/PBS, VMware and oVirt use specific profiles and formats: inventory, backup media or exports depending on the provider. RBD and iSCSI require snapshots or isolated devices; FC and NVMe-oF are not interchangeable automatically.",
+        "Kubernetes, OpenShift/OKD and KubeVirt can export selected manifests using a least-privilege token; they do not automatically capture Secrets, VM disks, PVCs or etcd."
+      ],
+      [
+        "Select the stable guest, LUN or resource identity; confirm the correct source.",
+        "Create a consistent snapshot or export before reading; use read-only access where possible.",
+        "Restore into a new entity and validate boot or service before connecting it to the network."
+      ],
+      "Do not write to existing LUNs or VMs; check roles and boundaries in the appendix.",
+      [
+        "diagram",
+        [
+          "VM / LUN",
+          "Snapshot",
+          "Archive",
+          "New entity"
+        ]
+      ]
+    ],
+    [
+      "Connectors",
+      "Mail servers and Tape Library",
+      "Specialized media for archiving and retention.",
+      [
+        "The Dovecot/Cyrus plugin imports an immutable operator-prepared and attested export through SSH with a pinned host key. Hash and length are verified; automatic export and native mailbox import are not provided in this flow.",
+        "Tape uses an operator-mounted LTFS volume: write or read the age archive and integrity sidecar with an explicitly confirmed barcode."
+      ],
+      [
+        "Prepare the mailbox export or mount the exact LTFS volume and check its barcode.",
+        "Run the mail-server-backup or tape-write / tape-read profile with the appropriate identity.",
+        "Verify SHA-256 and decryption; test reading into a new local area."
+      ],
+      "Library robotics, spanning and physical WORM are not automatically managed.",
+      [
+        "photo",
+        1
+      ]
+    ],
+    [
+      "Administration",
+      "Keys, vault and ransomware protection",
+      "Keep a copy a compromised system cannot erase.",
+      [
+        "Keys and Vault manages protection of the age identity; on desktop use a strong password and biometric unlocking where available. Export a protected copy of the key and retain it separately.",
+        "The local vault and S3 WORM are distinct tools: local protection is not an independent repository. For S3 verify Object Lock, retention and deletion permissions."
+      ],
+      [
+        "Open Keys and Vault; create or unlock your key and retain an offline copy.",
+        "Configure a separate repository and verify access without destructive privileges.",
+        "Create, list and verify a snapshot; test restoration from an independent copy."
+      ],
+      "Losing the original key makes encrypted archives inaccessible.",
+      [
+        "screen",
+        "desktop-vault.png"
+      ]
+    ],
+    [
+      "Administration",
+      "Scheduling and load controls",
+      "Protect sources without saturating networks and disks.",
+      [
+        "Configure concurrent jobs, threads per job, bandwidth in bytes/s and CPU/RAM thresholds where supported. CPU/RAM checks are cooperative rather than hardware limits. Transfer budgets are per job unless stated otherwise.",
+        "The --input-max-transfer-bps and --output-max-transfer-bps options apply to supported streams; mounted output may require local encrypted staging. Not every verification or metadata stream is capped."
+      ],
+      [
+        "Estimate the backup window and available throughput; set conservative limits.",
+        "Stagger work and monitor duration, errors and temporary disk use.",
+        "Adjust retention and frequency using results and test restores, not throughput alone."
+      ],
+      "IOPS, API rates and distributed quotas are not uniform across plugins.",
+      [
+        "diagram",
+        [
+          "Window",
+          "Per-job limits",
+          "Monitoring",
+          "Verification"
+        ]
+      ]
+    ],
+    [
+      "Administration",
+      "Web console and mobile access",
+      "Browse archives and manage recovery from a browser.",
+      [
+        "Use the configured HTTPS URL and sign in with an authorized account. Logical archives lists authenticated backups; Selective export reconstructs files on the server. Audit, Cloud Drive and cluster views depend on authorization and configuration.",
+        "The responsive client supports smartphone/tablet access; it does not back up local device content."
+      ],
+      [
+        "Sign in, refresh Logical archives and select a backup.",
+        "Choose files to export and supply recovery authorization when required.",
+        "Check the result in the server export directory and sign out."
+      ],
+      "The UI may show features disabled on that server; never share tokens or offline approvals.",
+      [
+        "screen",
+        "web-archives-fixture.png"
+      ]
+    ],
+    [
+      "Administration",
+      "Deploy the server in Proxmox LXC",
+      "A replaceable container, persistent storage.",
+      [
+        "Upload the distributed Debian 12 or 13 amd64 archive to Proxmox CT Templates storage. Create an unprivileged CT without nesting, with network, DNS and separate storage sized for backups.",
+        "Start the CT and open its console: multi-backup-setup offers new installation or recovery. Direct HTTPS is default; HTTP for an external proxy, local and hardened mTLS gateway are alternatives."
+      ],
+      [
+        "Upload the .tar.zst template, create the CT and attach persistent mounts.",
+        "Run multi-backup-setup; choose origin, allowlist and certificate.",
+        "Optional: install your SSH public key and use multi-backup-enable-ssh; open the configured URL."
+      ],
+      "Keep the age key and registry outside the CT. Use multi-backup-https configure to replace certificates or access rules.",
+      [
+        "diagram",
+        [
+          "CT template",
+          "Setup",
+          "HTTPS / proxy",
+          "Persistent storage"
+        ]
+      ]
+    ],
+    [
+      "Administration",
+      "Server in VMs, containers and Kubernetes",
+      "Choose the deployment for your infrastructure.",
+      [
+        "Install the server as a Linux service, OCI image or through Kubernetes/Helm manifests. Use persistent volumes, separate secrets, network policy and an HTTPS gateway. OpenShift/OKD has dedicated manifests for SCC-assigned UID.",
+        "On Kubernetes configure namespace, PVC, public origin and TLS secret, then review manifests before applying them. The Kustomize wizard prepares an overlay but does not apply resources itself."
+      ],
+      [
+        "Prepare identity, admin hash, persistent storage and DNS.",
+        "Configure ingress/gateway and secrets, then install the service.",
+        "Check healthz/readyz, login and test restoration; verify persistence after restart."
+      ],
+      "Multiple replicas are not automatically HA: shared DB, qualified storage and fencing are required.",
+      [
+        "diagram",
+        [
+          "Browser",
+          "TLS gateway",
+          "Server",
+          "PVC / DB"
+        ]
+      ]
+    ],
+    [
+      "Administration",
+      "HTTPS, identities and access",
+      "Authenticate users and minimize the exposed surface.",
+      [
+        "LXC setup generates a self-signed certificate with the chosen hostname/IP SAN; verify its fingerprint and install client trust. Import a PEM chain and key from a CA if desired. For HTTP behind TLS termination, authorize only proxy IPs, subnets or ranges.",
+        "The server supports local login, configured LDAP/OIDC integration and SMTP(S) notifications. Keep password hashes, client secrets, CA and tokens private. The internal gateway must never supply separate recovery authorization."
+      ],
+      [
+        "Set exact HTTPS origin; configure firewall and IPv4/IPv6 allowlist.",
+        "Configure authorized users and optional LDAP/OIDC integrations with verified TLS.",
+        "Test login, denial of unauthorized access and notifications; rotate secrets according to policy."
+      ],
+      "Never expose internal port 8080; the HTTP hop from proxy to CT needs a trusted network.",
+      [
+        "diagram",
+        [
+          "User",
+          "TLS / firewall",
+          "Login",
+          "Separate recovery"
+        ]
+      ]
+    ],
+    [
+      "Administration",
+      "Cluster, agents and monitoring",
+      "Distribute work without duplicate writers.",
+      [
+        "A PostgreSQL-backed server manages replicas, catalogue, capacity, jobs and agents. Local storage belongs to one node; shared storage needs explicit registration and verified access. Agents require approval and authorized profiles.",
+        "Cluster, agents and parallel backup displays inventory and jobs; Monitoring and Audit help identify problems. Protect the internal database with separate backups."
+      ],
+      [
+        "Configure PostgreSQL, unique replica identities and accessible storage.",
+        "Register and approve agents, verify profiles and concurrency limits.",
+        "Monitor leases, jobs requiring reconciliation, database health and notifications."
+      ],
+      "An expired lease does not prove a writer has stopped; fence the old node before retrying.",
+      [
+        "screen",
+        "web-cluster-fixture.png"
+      ]
+    ],
+    [
+      "Administration",
+      "VM and CT disaster recovery",
+      "Reattach data without depending on its old path.",
+      [
+        "The registry identifies encrypted stores and registered directories. Keep the registry, age key, profiles, credentials and database backups off-host. A replacement instance can discover data at a different mount path.",
+        "Discovery reports matches, moved entities, missing entities and duplicates. An incorrect or ambiguous identity blocks recovery; a new store is never automatically initialized."
+      ],
+      [
+        "Fence the original server; reattach filesystems with correct UID/GID.",
+        "Select recover in setup and provide original key and registry; review the report.",
+        "For clusters transfer ownership after fencing and verification; reconcile suspended jobs before resuming."
+      ],
+      "Automatic raw-entity transfer and physical fencing need specific procedures; never connect two writers.",
+      [
+        "diagram",
+        [
+          "Old VM fenced",
+          "Reattached store",
+          "Verify ID",
+          "New server"
+        ]
+      ]
+    ],
+    [
+      "Administration",
+      "Updates, settings and troubleshooting",
+      "Keep the environment recoverable after an update.",
+      [
+        "In Updates choose the intended channel and check availability and checksum. Verified download does not automatically install the package; follow the platform activation/rollback procedure. Settings retains client parameters.",
+        "For errors check permissions, credentials, CA, free space, exact mounts and the service journal. Keep protected configuration and a rollback procedure."
+      ],
+      [
+        "Save configuration, keys and database backups; verify a restore.",
+        "Check updates and SHA-256; apply the compatible package with service stopped when required.",
+        "Check login, catalogue and restore; use the documented rollback if a regression occurs."
+      ],
+      "Do not delete staging, registry or keys in an attempt to fix an error.",
+      [
+        "screen",
+        "desktop-updates.png"
+      ]
+    ],
+    [
+      "Appendix",
+      "Operational reference and assistance",
+      "Essential commands, with the correct identity and permissions.",
+      [
+        "multi-backup-setup configures the CT; multi-backup-https configure changes certificates and allowlists; multi-backup-enable-ssh enables public-key SSH.",
+        "multi-backup-native storage list / verify / restore work on encrypted stores; recovery identify / discover / resolve-root verify identities. Use --root, --identity and --registry as appropriate; restore also requires --id and a new --destination."
+      ],
+      [
+        "Run multi-backup-native without arguments for full syntax.",
+        "For assistance collect logs and a problem description without secrets, tokens or keys.",
+        "Consult the technical documentation and issue tracker in the official repository."
+      ],
+      "Keep a written restore procedure and periodically verify that another operator can execute it.",
+      [
+        "table",
+        [
+          [
+            "Problem",
+            "Check"
+          ],
+          [
+            [
+              "Login denied",
+              "HTTPS origin, account, CA and allowlist"
+            ],
+            [
+              "Storage missing",
+              "Mount, permissions, key and registry"
+            ],
+            [
+              "Restore failed",
+              "Integrity, free space, new destination"
+            ]
+          ]
+        ]
+      ]
+    ]
+  ]
+}

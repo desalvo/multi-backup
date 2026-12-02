@@ -87,7 +87,7 @@ jobs:
           PY
           source "$RUNNER_TEMP/mb-doc-counts.sh"
           python3 scripts/build-current-manual-r218.py \
-            --screenshots generated-screenshots --out generated-publications
+            --screenshots generated-screenshots --out generated-publications --catalog "$RUNNER_TEMP/mb-doc-catalog.json"
           python3 scripts/build-brochure-r218.py \
             --screenshots generated-screenshots --out generated-publications
           python3 - <<'PY'
@@ -95,8 +95,8 @@ jobs:
           from pypdf import PdfReader
           base=Path("generated-publications")
           files=[
-              ("Multi-Backup-Manuale-Utente-IT.pdf",8,("Rust","xz","cloud","Tape","Cyrus","--input-max-transfer-bps")),
-              ("Multi-Backup-User-Manual-EN.pdf",8,("Rust","xz","cloud","Tape","Cyrus","--input-max-transfer-bps")),
+              ("Multi-Backup-Manuale-Utente-IT.pdf",25,("Indice","Proxmox","xz","Tape","Cyrus","--input-max-transfer-bps","Disaster recovery")),
+              ("Multi-Backup-User-Manual-EN.pdf",25,("Contents","Proxmox","xz","Tape","Cyrus","--input-max-transfer-bps","disaster recovery")),
               ("Multi-Backup-Brochure-IT.pdf",5,("Rust","Cloud","Tape","Cyrus")),
               ("Multi-Backup-Brochure-EN.pdf",5,("Rust","Cloud","Tape","Cyrus")),
           ]
@@ -117,7 +117,7 @@ jobs:
                           for ref in xobjects.get_object().values():
                               if ref.get_object().get("/Subtype")=="/Image":
                                   embedded+=1
-              minimum_images=4 if "Manual" in filename else 3
+              minimum_images=10 if "Manual" in filename else 3
               assert embedded>=minimum_images,(filename,embedded,"missing real UI screenshots")
               print(filename,len(pdf.pages),"pages",embedded,"embedded raster images")
           PY
@@ -142,8 +142,15 @@ jobs:
               with fitz.open(p) as doc, fitz.open(Path("generated-publications")/p.name) as src:
                   assert len(doc)==len(src)+1 and doc[0].get_images(), p
                   text=" ".join(page.get_text() for page in doc)
-                  for marker in ("Tape", "Cyrus", revision):
+                  manual="Manual" in p.name
+                  for marker in (("Tape","Cyrus","Proxmox") if manual else ("Tape", "Cyrus", revision)):
                       assert marker.lower() in text.lower(), (p,marker)
+                  if manual:
+                      assert len(doc.get_toc())>=25, (p,"missing outline")
+                      assert len(doc[1].get_links())>=24, (p,"missing index links")
+                      manual_text=" ".join(page.get_text() for page in list(doc)[1:])
+                      import re
+                      assert not re.search(r"\br\d{3}\b|\bRC0\b|\bCI gate\b|current Rust",manual_text,re.I),(p,"development metadata in handbook")
                   for page in doc:
                       assert 590 <= page.rect.width <= 600 and 835 <= page.rect.height <= 850,(p,page.rect)
           PY
@@ -172,7 +179,7 @@ jobs:
             cd docs
             sha256sum manuals/Multi-Backup-*.pdf brochures/Multi-Backup-*.pdf > PUBLICATION_SHA256SUMS
           )
-          printf '# Default manuals and brochures\n\nDevelopment preview %s, source %s, Actions run %s. Approved photographic covers and current Rust technical pages. Not a stable release.\n' "$(cat docs/DOCUMENTATION_REVISION)" "$GITHUB_SHA" "$GITHUB_RUN_ID" > docs/PUBLICATION_STATUS.md
+          printf '# Default manuals and brochures\n\nDevelopment preview %s, source %s, Actions run %s. Approved photographic covers, illustrated task-oriented manuals and source-matched UI captures. Not a stable release.\n' "$(cat docs/DOCUMENTATION_REVISION)" "$GITHUB_SHA" "$GITHUB_RUN_ID" > docs/PUBLICATION_STATUS.md
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/PUBLICATION_STATUS.md docs/PUBLICATION_SHA256SUMS docs/screenshots-current docs/manuals/Multi-Backup-Manuale-Utente-IT.pdf \
@@ -182,7 +189,7 @@ jobs:
           # Allow handoff-only commits made during rendering; never publish
           # stale code-derived pages over a newer functional revision.
           if ! git diff --cached --quiet; then
-            git commit -m "Refresh current Rust UI documentation with source-matched screenshots"
+            git commit -m "Refresh illustrated user documentation with source-matched screenshots"
             publication_commit="$(git rev-parse HEAD)"
             for attempt in 1 2 3; do
               git fetch origin feature/r218-mobile-clients

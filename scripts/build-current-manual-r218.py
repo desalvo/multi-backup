@@ -1,183 +1,284 @@
 #!/usr/bin/env python3
-"""Authentic current-Rust (r218) EN/IT manuals.
-
-Every screenshot MUST be captured from current Rust binaries/web assets in
-the same CI SHA; legacy r018 Tk screenshots are forbidden. Web/mobile API
-records are named fixtures, never misrepresented as live production.
-"""
+"""Bilingual task-oriented illustrated handbook. Build from checked-out UI captures."""
 from __future__ import annotations
+
 import argparse
-import os
+import io
+import json
 from html import escape
 from pathlib import Path
+from zipfile import ZipFile
+
+import fitz
+from PIL import Image as PIL
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import (
-    Image,PageBreak,Paragraph,SimpleDocTemplate,Spacer,Table,TableStyle,
-)
-from PIL import Image as PIL
-PAGES=A4
-REVISION=os.environ.get("MB_DOC_REVISION","r219")
-CATALOG_COUNT=os.environ.get("MB_DOC_PLUGIN_COUNT","36")
-B_IN_COUNT=os.environ.get("MB_DOC_B_IN_COUNT","34")
-B_OUT_COUNT=os.environ.get("MB_DOC_B_OUT_COUNT","27")
-READY_COUNT=os.environ.get("MB_DOC_READY_COUNT","16")
-NAVY=colors.HexColor("#122549")
-BLUE=colors.HexColor("#245aa2")
-GRAY=colors.HexColor("#5b6881")
-WHITE=colors.white
-ROOT=Path(__file__).resolve().parents[1]
-FONT_PATH=Path("/usr/share/fonts/truetype/dejavu")
-if FONT_PATH.is_dir():
-    pdfmetrics.registerFont(TTFont("MBA",str(FONT_PATH/"DejaVuSans.ttf")))
-    pdfmetrics.registerFont(TTFont("MBB",str(FONT_PATH/"DejaVuSans-Bold.ttf")))
-    REG,BOLD="MBA","MBB"
-else:REG,BOLD="Helvetica","Helvetica-Bold"
-ST={
-    "title":ParagraphStyle("m_title",fontName=BOLD,fontSize=25,leading=33,textColor=NAVY,spaceAfter=14),
-    "h":ParagraphStyle("m_h",fontName=BOLD,fontSize=16,leading=23,textColor=NAVY,spaceBefore=16,spaceAfter=11),
-    "p":ParagraphStyle("m_p",fontName=REG,fontSize=9.4,leading=15.4,spaceAfter=11),
-    "label":ParagraphStyle("m_label",fontName=BOLD,fontSize=9.4,leading=14,textColor=BLUE,spaceBefore=8,spaceAfter=7),
-    "small":ParagraphStyle("m_small",fontName=REG,fontSize=8.2,leading=12.5,textColor=GRAY,spaceAfter=9),
-    "cli":ParagraphStyle("m_cli",fontName=REG,fontSize=8.2,leading=14,textColor=NAVY,
-        backColor=colors.HexColor("#eaf1fa"),borderPadding=9,spaceAfter=13),
+from reportlab.pdfgen import canvas
+from reportlab.platypus import Paragraph, Table, TableStyle
+
+from manual_content import CHAPTERS, LABELS
+
+NAVY = colors.HexColor("#14274B")
+INK = colors.HexColor("#23354C")
+BLUE = colors.HexColor("#1766B1")
+TEAL = colors.HexColor("#007C83")
+GOLD = colors.HexColor("#C07822")
+PALE = colors.HexColor("#EAF3F8")
+MUTED = colors.HexColor("#53647A")
+WHITE = colors.white
+W, H = A4
+LEFT = 18 * mm
+WIDTH = W - 2 * LEFT
+FONT = Path("/usr/share/fonts/truetype/dejavu")
+if FONT.is_dir():
+    pdfmetrics.registerFont(TTFont("Guide", str(FONT / "DejaVuSans.ttf")))
+    pdfmetrics.registerFont(TTFont("GuideBold", str(FONT / "DejaVuSans-Bold.ttf")))
+    REG, BOLD = "Guide", "GuideBold"
+else:
+    REG, BOLD = "Helvetica", "Helvetica-Bold"
+
+ST = {
+    "title": ParagraphStyle("title", fontName=BOLD, fontSize=24, leading=29, textColor=NAVY),
+    "lead": ParagraphStyle("lead", fontName=REG, fontSize=11, leading=16, textColor=BLUE),
+    "body": ParagraphStyle("body", fontName=REG, fontSize=9.6, leading=14.1, textColor=INK),
+    "step": ParagraphStyle("step", fontName=REG, fontSize=9.2, leading=13.2, textColor=INK),
+    "sub": ParagraphStyle("sub", fontName=BOLD, fontSize=11.4, leading=15, textColor=TEAL),
+    "caption": ParagraphStyle("caption", fontName=REG, fontSize=7.6, leading=10.4, textColor=MUTED),
+    "cell": ParagraphStyle("cell", fontName=REG, fontSize=8.1, leading=11.2, textColor=INK),
+    "head": ParagraphStyle("head", fontName=BOLD, fontSize=8.1, leading=11.2, textColor=WHITE),
+    "code": ParagraphStyle("code", fontName="Courier", fontSize=7.8, leading=11, textColor=NAVY),
 }
-def par(text,style="p"):
-    return Paragraph(escape(text),ST[style])
-def banner(c,doc):
-    w,h=PAGES
-    c.saveState()
+
+
+def p(value, kind="body"):
+    return Paragraph(escape(str(value)).replace("\n", "<br/>"), ST[kind])
+
+
+def put(c, item, y, x=LEFT, width=WIDTH, gap=7):
+    _, height = item.wrap(width, y)
+    if y - height < 22 * mm:
+        raise RuntimeError(f"Page {c.getPageNumber()} overflow ({height:.1f} pt at {y:.1f})")
+    item.drawOn(c, x, y - height)
+    return y - height - gap
+
+
+def page(c, lang, section, label, title, lead=None):
     c.setFillColor(NAVY)
-    c.rect(0,h-11*mm,w,11*mm,stroke=0,fill=1)
-    c.setFillColor(WHITE);c.setFont(BOLD,8)
-    c.drawString(18*mm,h-7.3*mm,f"MULTI BACKUP · CURRENT RUST INTERFACE · {REVISION} PREVIEW")
-    c.setFillColor(GRAY);c.setFont(REG,7.2)
-    c.drawString(18*mm,12*mm,"EUPL-1.2 · GitHub desalvo/multi-backup")
-    c.drawRightString(w-18*mm,12*mm,str(doc.page))
-    c.restoreState()
-def screen(root,name,caption):
-    path=root/name
+    c.rect(0, H - 11 * mm, W, 11 * mm, fill=1, stroke=0)
+    c.setFont(BOLD, 8)
+    c.setFillColor(WHITE)
+    c.drawString(LEFT, H - 7.4 * mm, "MULTI BACKUP  /  " + LABELS[lang]["guide"])
+    c.drawRightString(W - LEFT, H - 7.4 * mm, section.upper())
+    c.setFillColor(TEAL)
+    c.rect(LEFT, H - 22 * mm, 16 * mm, 1.5 * mm, fill=1, stroke=0)
+    c.setFont(BOLD, 9)
+    c.drawString(LEFT + 20 * mm, H - 22 * mm, label.upper())
+    c.setFillColor(MUTED)
+    c.setFont(REG, 7.6)
+    c.drawString(LEFT, 12 * mm, "Multi Backup  |  EUPL-1.2  |  github.com/desalvo/multi-backup")
+    c.drawRightString(W - LEFT, 12 * mm, str(c.getPageNumber() + 1))
+    y = put(c, p(title, "title"), H - 29 * mm, gap=9)
+    if lead:
+        y = put(c, p(lead, "lead"), y, gap=11)
+    return y
+
+
+def table(head, rows, widths):
+    t = Table([[p(x, "head") for x in head]] + [[p(x, "cell") for x in row] for row in rows],
+              colWidths=widths, hAlign="LEFT")
+    t.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), NAVY),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [PALE, WHITE]),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("TOPPADDING", (0, 0), (-1, -1), 5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ("LEFTPADDING", (0, 0), (-1, -1), 7),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+    ]))
+    return t
+
+
+def diagram(c, nodes, y):
+    """Editorial process map: distinct from an application screenshot."""
+    height = 39 * mm
+    if y - height < 23 * mm:
+        raise RuntimeError("Diagram overflow")
+    c.setFillColor(PALE)
+    c.roundRect(LEFT, y-height, WIDTH, height, 9, fill=1, stroke=0)
+    gap = 11 * mm
+    box_width = (WIDTH - 14 * mm - gap * (len(nodes)-1)) / len(nodes)
+    for i, label in enumerate(nodes):
+        x = LEFT + 7 * mm + i * (box_width + gap)
+        c.setFillColor([BLUE, TEAL, NAVY, GOLD][i % 4])
+        c.roundRect(x, y - 28 * mm, box_width, 17 * mm, 7, fill=1, stroke=0)
+        q = Paragraph(escape(label), ParagraphStyle("node", fontName=BOLD, fontSize=9,
+                          leading=12, textColor=WHITE, alignment=1))
+        _, h = q.wrap(box_width - 8, 60)
+        if h > 42:
+            raise RuntimeError("Oversized process label")
+        q.drawOn(c, x+4, y-19.5*mm-h/2)
+        if i < len(nodes)-1:
+            c.setStrokeColor(BLUE)
+            c.setLineWidth(1.7)
+            yy = y-19.5*mm
+            xx = x+box_width+2*mm
+            c.line(xx, yy, xx+gap-4*mm, yy)
+            c.line(xx+gap-4*mm, yy, xx+gap-6*mm, yy+2*mm)
+            c.line(xx+gap-4*mm, yy, xx+gap-6*mm, yy-2*mm)
+    return y-height-9
+
+
+def picture(c, path, caption, y, max_mm=90):
     if not path.is_file():
-        raise FileNotFoundError(f"Missing real UI capture {path}; refusing legacy replacement")
+        raise FileNotFoundError(path)
     with PIL.open(path) as im:
-        width,height=im.size
-    if width<360 or height<300:raise RuntimeError(f"Invalid UI capture {path}")
-    scale=min((171*mm)/width,(112*mm)/height)
-    return [Image(str(path),width=width*scale,height=height*scale),
-            par(caption,"small")]
-DOC={
-"IT":{
-"title":"Manuale utente · interfacce Rust",
-"notice":f"Versione di sviluppo {REVISION}, non distribuzione stabile. Immagini desktop acquisite dall'applicazione Rust in esecuzione sotto Xvfb; immagini server/mobile acquisite dal frontend Rust corrente usando dati sintetici di test, non account reali.",
-"overview":"Panoramica e stato",
-"overview_p":["Multi Backup integra motore Rust, console server HTTPS, agenti e plugin per backup cifrati e ripristini su destinazioni nuove. La release r217 ha superato il gate CI della RC0 non firmata; cloud e mobile r218 restano Preview.","I pulsanti nella console operano secondo autorizzazioni, disponibilità dei provider e verifiche effettive. Un provider elencato non implica certificazione completa delle operazioni."],
-"dashboard":"Desktop Rust · Dashboard",
-"dashboard_p":["Questa è la dashboard egui nativa corrente, non una schermata Python/Tk. Le sezioni includono Dashboard, Backup, Archivi, Ripristina, Storage chunk, Plugin, Server e agenti, Vault e chiavi, Aggiornamenti e Impostazioni.","Le schermate esemplificative vengono acquisite da un profilo temporaneo senza credenziali. L'assenza di job o account è intenzionale."],
-"storage":"Compressione e preparazione del backup",
-"storage_p":["Un nuovo storage a chunk usa zstd livello 3 come compressore predefinito. Sono selezionabili xz (contenitore XZ con algoritmo LZMA2, livello 6), gzip e none. La scelta è salvata nella configurazione cifrata del singolo storage e vale per tutti i suoi chunk.","Un vecchio storage privo del campo compressore viene letto come zstd: non riscrivere o ricomprimere in-place i chunk immutabili. Per cambiare algoritmo creare un nuovo storage e verificare backup, esportazione ZIP64 e restore.", "La cifratura age protegge i chunk compressi; i manifest e gli identificativi verificano la ricostruzione. Le modalità none/gzip/xz non modificano le regole di overwrite o di protezione."],
-"storage_cli":"multi-backup-native storage init --root /private/new-store --recipient age1... --chunk-mib 4 --compressor xz",
-"backup":"Desktop Rust · Esecuzione del backup",
-"backup_p":["Selezionare sorgente, destinazione e identità richiesta dal job. Monitorare progressi, eventuali warning e completamento reale; un job interrotto non è un successo. Le schermate contengono solo operazioni disponibili per il relativo plugin.","Per GitHub e Dropbox la procedura completa dipende dai permessi autorizzati e dalla disponibilità dei servizi. Conservare la chiave privata age lontano dal disco di backup."],
-"plugins":"Desktop Rust · Catalogo plugin",
-"plugins_p":[f"Il catalogo comprende {CATALOG_COUNT} plugin; READY identifica soltanto alcuni perimetri operativi esplicitamente collaudati, non una compatibilità universale. Verificare sempre il ruolo B-In/B-Out, il tipo di restore e lo stato del test sul provider reale.","I sette Cloud Drive (Dropbox, Google Drive, iCloud, OneDrive, ownCloud, Nextcloud, Box) usano una configurazione rclone privata e restano Preview fino a collaudo con account veri."],
-"archive":"Archivi e recupero selettivo",
-"archive_p":["Il server /api/backups elenca manifest logici autenticati; l'API /api/export ricostruisce file/cartelle selezionati su una directory nuova del server. Il restore non sovrascrive per impostazione predefinita.","La console cloud può elencare file di una directory remota, ma non deve confondere tali nomi con il contenuto verificato dei backup ZIP64. Per questi si utilizza la specifica funzione cloud-backup-inspect/restore."],
-"cloud":"Server Rust · Cloud Drive",
-"cloud_p":["L'immagine mostra il vero HTML, CSS e JavaScript del frontend server Rust corrente, eseguito con dati di test. Navigazione e download sono in sola lettura per default. Upload e delete sono opt-in amministrativi; la cancellazione non garantisce controllo atomico di versione su tutti i provider.","Il server non rivela mai i token rclone al browser. Per la ricerca di backup remoti, selezionare una cartella con bundle.index.age e part-NNNNNN.zip; verificare l'intero bundle prima dell'estrazione."],
-"cloud_cli":"multi-backup-native plugins cloud-backup-inspect --config private-rclone.conf --provider nextcloud --directory Backups/snap1 --identity private-key.txt --work-dir /private/work --json",
-"restore_cli":"multi-backup-native plugins cloud-backup-restore --config private-rclone.conf --provider nextcloud --directory Backups/snap1 --identity private-key.txt --work-dir /private/work --destination /private/new-restore --selection documents/example.txt --confirm RESTORE:nextcloud:Backups/snap1 --json",
-"security":"Sicurezza, policy e limitazioni",
-"security_p":["L'import remoto scarica soltanto indice cifrato e volumi attesi; verifica SHA-256 per ogni ZIP, autenticazione age e integrità dei chunk/manifest prima di pubblicare un restore selettivo create-only. Richiede area di lavoro privata e disponibilità di spazio, fino al limite di trasferimento configurato.","Le API server /api/cloud/backup/inspect e /api/cloud/backup/restore richiedono MULTI_BACKUP_CLOUD_RECOVERY_ENABLED=1, HTTPS hardened, amministratore, CSRF e autorizzazione offline. Si tratta ancora di un flusso Preview: le versioni remote non sono bloccate atomicamente e il restore remoto diretto ad altro provider non è implementato.","Le schermate mobile mostrano il frontend responsive effettivo. I client iOS/iPadOS e Android sono contenitori remoti unsigned, non motori per il backup dei dati del dispositivo."],
-"final":"Ambito delle verifiche",
-"final_p":["I PDF rigenerati non costituiscono una certificazione di firma, notarizzazione o disponibilità pubblica. La CI deve acquisire le immagini dallo stesso commit del codice e rifiutare qualsiasi schermata legacy come rappresentazione attuale.",f"La release r217 è il riferimento della RC0 testata; {REVISION} cloud, mobile, tape, mail e limiti di carico restano separati, in revisione nella PR #55."]
-},
-"EN":{
-"title":"User manual · current Rust UI",
-"notice":f"{REVISION} development preview, not a stable distribution. Native desktop screenshots are captured from the real running Rust egui app under Xvfb. Web/mobile screenshots use current Rust-server frontend assets and explicit synthetic API fixtures, not real customer data.",
-"overview":"Overview and readiness",
-"overview_p":["Multi Backup includes a Rust engine, HTTPS web server, agents and plugins for encrypted backup and create-only recovery. r217 passed the unsigned RC0 CI gate; r218 cloud and mobile remain Preview.","Visible providers and buttons never imply universal field certification; check the precise role, test scope and permissions."],
-"dashboard":"Rust desktop · Dashboard",
-"dashboard_p":["This is the actual current native egui dashboard, not historical Python/Tk. The sidebar has Dashboard, Backup, Archives, Restore, Chunk Storage, Plugins, Server and Agents, Keys and Vault, Updates and Settings.","Documentation screenshots are taken with a disposable, credential-free user profile. Empty jobs and unconfigured accounts are intentional."],
-"storage":"Compression and storage initialization",
-"storage_p":["New encrypted chunk stores default to zstd level 3. Additional codecs: xz container using LZMA2 level 6, gzip and none. The selection is stored in encrypted per-store configuration and applies to its immutable chunks.","An existing store without the codec attribute is interpreted as zstd, retaining backward compatibility. Do not rewrite or recompress immutable chunks in place; initialize a new store and test ZIP64 export/import and restore.","All compression choices are followed by age encryption and the same authenticated manifest, chunk hashes and create-only recovery policy."],
-"storage_cli":"multi-backup-native storage init --root /private/new-store --recipient age1... --chunk-mib 4 --compressor xz",
-"backup":"Rust desktop · Backup execution",
-"backup_p":["Choose an authorized input plugin and a new output workspace and provide the required secret material separately. Monitor actual job progress, warnings and final validation. An interrupted job is not a success.","Keep the age private identity separate from the backup media. GitHub and Dropbox integration depend on their actual account permissions."],
-"plugins":"Rust desktop · Plugin catalog",
-"plugins_p":[f"There are {CATALOG_COUNT} listed plugins; READY is limited to explicitly certified narrow scopes, never the whole backend in all configurations. Review B-In/B-Out operations, restore target type and live tests.","Seven supported Cloud Drive browser backends (Dropbox, Google Drive, iCloud, OneDrive, ownCloud, Nextcloud and Box) use a private external rclone configuration and are still Preview."],
-"archive":"Logical archives and selective recovery",
-"archive_p":["The server /api/backups route lists authenticated logical manifests; /api/export restores selected files and folders into a new server-side directory. Never assume existing data will be overwritten.","A cloud-directory listing is not the same as inspecting the authenticated contents of an encrypted backup. Portable ZIP64 bundles require cloud-backup-inspect and cloud-backup-restore."],
-"cloud":"Rust server · Cloud Drive",
-"cloud_p":["The screenshot is made from the real HTML/CSS/JS served by the current Rust server, with test fixture data. Browsing and downloads are read-only by default. Upload/delete require administrative opt-in; atomic remote version compare/delete is not universally available.","rclone tokens remain on the server. A remote portable backup directory consists of bundle.index.age and exact part-NNNNNN.zip volumes; they are verified before restoration."],
-"cloud_cli":"multi-backup-native plugins cloud-backup-inspect --config private-rclone.conf --provider nextcloud --directory Backups/snap1 --identity private-key.txt --work-dir /private/work --json",
-"restore_cli":"multi-backup-native plugins cloud-backup-restore --config private-rclone.conf --provider nextcloud --directory Backups/snap1 --identity private-key.txt --work-dir /private/work --destination /private/new-restore --selection documents/example.txt --confirm RESTORE:nextcloud:Backups/snap1 --json",
-"security":"Security and open boundaries",
-"security_p":["Cloud recovery downloads only encrypted index and declared volumes, checks each ZIP SHA-256, age authenticity, chunk integrity and manifest before create-only selective restore. Staging uses a private local workspace and a configured byte cap.","The server's /api/cloud/backup/inspect and /api/cloud/backup/restore endpoints require MULTI_BACKUP_CLOUD_RECOVERY_ENABLED=1, hardened HTTPS, admin, CSRF and offline recovery authorization. Cloud version fencing and direct restore into a new cloud destination are still missing.","The mobile screenshot is of the responsive real server frontend. Unsigned iOS/iPadOS/Android clients are remote containers, not local device-backup engines."],
-"final":"Scope of evidence",
-"final_p":["The regenerated PDF does not certify installer signing, notarization or public release. All screenshots must be taken from the same Rust source commit and historical Python/Tk screenshots must never be labeled current.",f"r217 is the tested RC0 baseline; {REVISION} cloud, mobile, tape, mail and load limits are under review in draft PR #55."]
-}}
-def chapter(story,root,title,paragraphs,photo=None,caption=None,command=None):
-    story.append(par(title,"h"))
-    for text in paragraphs:story.append(par(text))
-    if command:story.append(par(command,"cli"))
-    if photo:story.extend(screen(root,photo,caption))
-    story.append(PageBreak())
-def build(lang,root,destination):
-    d=DOC[lang]
-    story=[Spacer(1,12*mm),par("Multi Backup","title"),par(d["title"],"h"),
-           par(d["notice"]),Spacer(1,8*mm)]
-    chapter(story,root,d["overview"],d["overview_p"])
-    chapter(story,root,d["dashboard"],d["dashboard_p"],"desktop-dashboard.png",
-           "Real native Rust desktop application / Applicazione Rust reale.")
-    chapter(story,root,d["storage"],d["storage_p"],command=d["storage_cli"])
-    chapter(story,root,d["backup"],d["backup_p"],"desktop-backup.png",
-           "Real Rust desktop backup page / Pagina backup Rust reale.")
-    chapter(story,root,d["plugins"],d["plugins_p"],"desktop-plugins.png",
-           "Actual Rust plugin registry / Registro plugin nell'applicazione Rust.")
-    chapter(story,root,
-        f"Limiti di carico e plugin {REVISION}" if lang=="IT" else f"Load controls and plugins {REVISION}",
-        [
-          f"Catalogo: {CATALOG_COUNT} plugin, {B_IN_COUNT} B-In e {B_OUT_COUNT} B-Out; {READY_COUNT} provider con almeno un ruolo READY circoscritto. I nuovi adapter restano Preview.",
-          "Per POSIX, NFS, SMB, SSHFS, GPFS, WebDAV, CephFS, GlusterFS e Lustre il backup generico accetta --input-max-transfer-bps (byte/s); il restore su destinazioni supportate accetta --output-max-transfer-bps. Il budget è condiviso fra i file del job, non fra job diversi. Per plugins mounted-backup, --output-max-transfer-bps limita la scrittura del ciphertext e della sidecar sul mount; richiede spazio temporaneo locale per l'archivio cifrato. Non limita le letture di verifica. Non limita metadati, parità o I/O cifrato.",
-          "I limiti core comprendono job concorrenti, thread per job, banda, soglie CPU/RAM e RAM libera minima. Il controllo CPU/RAM è cooperativo. IOPS, richieste API/s, parallelismo per endpoint, limiti distribuiti e configurazione GUI uniforme non sono ancora completati.",
-          "Deployment Preview: server nativo in LXC non privilegiato (Proxmox, LXC/LXD/Incus) e OpenShift/OKD con UID assegnato da SCC e gateway mTLS separato. Template Proxmox Debian 12/13 amd64 .tar.zst con server e CLI preinstallati; avvio guidato multi-backup-setup, HTTPS diretto (certificato self-signed sostituibile) o HTTP per reverse proxy esterno con terminazione TLS, allowlist IPv4/IPv6 (IP, subnet, range); SSH con chiave pubblica opzionale, MOTD con i comandi di setup, nessun segreto predefinito. Disaster recovery: registry delle identità persistenti e ricerca di store/directory riagganciati, anche su path diversi; recupero con chiave age originale, mai reinizializzazione automatica; rimappatura dei job POSIX e trasferimento di proprietà PostgreSQL dopo fencing esplicito. Consultare docs/LOCAL_RECOVERY_R223.md, docs/LXC_TEMPLATES_R221.md e docs/PLATFORMS_R220.md. Backup Kubernetes/OpenShift/OKD/KubeVirt dei manifest selezionati via cluster-resource-backup; non include Secret, dischi VM o contenuti PVC e non ripristina il cluster.",
-          "Tape Library B-Out: plugins tape-write / tape-read con mount Linux LTFS gestito dall'operatore, volume confermato, archivio .tar.gz.age, SHA-256 e verifica age. Nessun controllo automatico robotica, spanning, WORM o collaudo fisico.",
-          "Mail Server B-In: plugins mail-server-backup con profilo JSON privato Dovecot/Cyrus, export immutabile pre-generato e attestato, SSH con host key fissata, digest e dimensione verificati. Export automatico, agente e restore nativo mailbox non ancora integrati."
-        ] if lang=="IT" else [
-          f"Catalog: {CATALOG_COUNT} plugins, {B_IN_COUNT} B-In and {B_OUT_COUNT} B-Out; {READY_COUNT} providers with at least one bounded READY role. Both new adapters remain Preview.",
-          "Generic backup for POSIX, NFS, SMB, SSHFS, GPFS, WebDAV, CephFS, GlusterFS and Lustre accepts --input-max-transfer-bps (bytes/s); supported restore targets accept --output-max-transfer-bps. The budget is shared across files in a job, not across jobs. For plugins mounted-backup, --output-max-transfer-bps caps ciphertext and sidecar writes to the mount, requiring local encrypted staging space. Verification reads are not capped. It does not cap metadata, parity or encrypted I/O.",
-          "Core controls include concurrent jobs, threads per job, bandwidth, CPU/RAM thresholds and minimum free memory. CPU/RAM checks are cooperative. Endpoint parallelism, IOPS, API rate, distributed quotas and uniform GUI controls remain unfinished.",
-          "Deployment Preview: native server in unprivileged LXC (Proxmox, LXC/LXD/Incus) and OpenShift/OKD with SCC-assigned UID and separate mTLS gateway. Proxmox Debian 12/13 amd64 .tar.zst templates include server and CLI; multi-backup-setup creates unique credentials; direct HTTPS with replaceable self-signed certificate or HTTP behind trusted external TLS proxy, IPv4/IPv6 IP/subnet/range allowlist; optional key-only SSH and MOTD setup reminders. Disaster recovery: persistent identity registry discovers reattached stores/directories at new paths using the original age identity, never auto-initializes; POSIX job path remapping and explicit fenced PostgreSQL ownership transfer. See docs/LOCAL_RECOVERY_R223.md, docs/LXC_TEMPLATES_R221.md and docs/PLATFORMS_R220.md. Kubernetes/OpenShift/OKD/KubeVirt selected manifest export via cluster-resource-backup; no Secret objects, VM disks, PVC data or cluster restore.",
-          "Tape Library B-Out: plugins tape-write / tape-read with operator-managed Linux LTFS mount, explicit volume confirmation, .tar.gz.age archive, SHA-256 and age verification. No robotic control, spanning, WORM or physical hardware acceptance yet.",
-          "Mail Server B-In: plugins mail-server-backup with private Dovecot/Cyrus JSON profile, pre-generated attested immutable export, pinned SSH host key, size and digest checks. Automatic export, agent dispatch and native mailbox restore remain unfinished."
-        ])
-    chapter(story,root,d["archive"],d["archive_p"],"web-archives-fixture.png",
-           "Real Rust-server frontend with SYNTHETIC test data / Interfaccia server Rust con dati SIMULATI.")
-    chapter(story,root,d["cloud"],d["cloud_p"],"web-cloud-drives-fixture.png",
-           "Actual Rust-server Cloud UI, synthetic API fixture / UI Cloud Rust reale, dati di test.",
-           d["cloud_cli"])
-    chapter(story,root,d["security"],d["security_p"],"mobile-cloud-drive-fixture.png",
-           "Real responsive server UI, synthetic fixture; NOT an iOS/Android device capture.",
-           d["restore_cli"])
-    story.append(par(d["final"],"h"))
-    for text in d["final_p"]:story.append(par(text))
-    destination.parent.mkdir(parents=True,exist_ok=True)
-    doc=SimpleDocTemplate(str(destination),pagesize=A4,leftMargin=19*mm,rightMargin=19*mm,
-        topMargin=21*mm,bottomMargin=21*mm,title=f"Multi Backup {REVISION} - "+d["title"],
-        author="Multi Backup Project",subject="Current Rust interface user manual")
-    doc.build(story,onFirstPage=banner,onLaterPages=banner)
+        w, h = im.size
+    scale = min(WIDTH/w, max_mm*mm/h)
+    iw, ih = w*scale, h*scale
+    if y-ih < 28*mm:
+        raise RuntimeError(f"Picture overflow {path}")
+    c.setFillColor(PALE)
+    c.roundRect(LEFT, y-ih-2, WIDTH, ih+4, 5, fill=1, stroke=0)
+    c.drawImage(str(path), LEFT+(WIDTH-iw)/2, y-ih, iw, ih, mask="auto")
+    return put(c, p(caption, "caption"), y-ih-7, gap=9)
+
+
+def editorial_photos(archive, lang, folder):
+    """Reuse only owner-approved artwork; crop photographic panels, not UI."""
+    names = {
+        "IT": ("Multi-Backup-Manuale-Utente-IT.pdf", "Multi-Backup-Brochure-IT.pdf"),
+        "EN": ("Multi-Backup-User-Manual-EN.pdf", "Multi-Backup-Brochure-EN.pdf"),
+    }[lang]
+    paths = []
+    with ZipFile(archive) as z:
+        for i, name in enumerate(names):
+            with fitz.open(stream=z.read(name), filetype="pdf") as doc:
+                imgs = doc[0].get_images(full=True)
+                if not imgs:
+                    raise RuntimeError("Approved photo artwork missing")
+                best = max(imgs, key=lambda x: x[2]*x[3])
+                extracted = doc.extract_image(best[0])["image"]
+            with PIL.open(io.BytesIO(extracted)) as im:
+                im = im.convert("RGB")
+                w, h = im.size
+                # A photographic detail rather than another cover or a UI mockup.
+                crop_h = min(h, int(w*0.36))
+                y0 = max(0, int(h*0.56-crop_h/2))
+                y0 = min(y0, h-crop_h)
+                strip = im.crop((0, y0, w, y0+crop_h))
+                path = folder / f"editorial-{lang}-{i}.jpg"
+                strip.save(path, quality=90)
+                paths.append(path)
+    return paths
+
+
+def content_page(c, lang, chapter, number, screenshots, photos):
+    section, title, lead, paragraphs, steps, note, visual = chapter
+    c.bookmarkPage(f"chapter-{number}")
+    c.addOutlineEntry(title, f"chapter-{number}", level=0)
+    y = page(c, lang, section, f"{number:02d}", title, lead)
+    for text in paragraphs:
+        y = put(c, p(text), y, gap=8)
+    if steps:
+        y = put(c, p(LABELS[lang]["procedure"], "sub"), y, gap=5)
+        for i, text in enumerate(steps, 1):
+            y = put(c, p(f"{i:02d}   {text}", "step"), y, gap=5)
+    if visual:
+        typ, value = visual
+        if typ == "screen":
+            caption = LABELS[lang]["fixture" if "fixture" in value else "screen"]
+            y = picture(c, screenshots/value, caption, y, max_mm=76)
+        elif typ == "diagram":
+            y = diagram(c, value, y)
+        elif typ == "photo":
+            y = picture(c, photos[value], LABELS[lang]["photo"], y, max_mm=53)
+        elif typ == "table":
+            head, rows = value
+            y = put(c, table(head, rows, [WIDTH/len(head)]*len(head)), y)
+    if note:
+        y = put(c, p(LABELS[lang]["note"], "sub"), y, gap=4)
+        put(c, p(note, "body"), y, gap=0)
+    c.showPage()
+
+
+def catalog_page(c, lang, catalog, group, title):
+    key = f"catalog-{group}"
+    c.bookmarkPage(key)
+    c.addOutlineEntry(title, key, level=0)
+    y = page(c, lang, LABELS[lang]["reference"], f"A{group}", title, LABELS[lang]["catalog_intro"])
+    status = LABELS[lang]["statuses"]
+    rows = []
+    for row in catalog:
+        rows.append([row["id"]] + [status[row[k]] for k in
+                    ("backup_input","backup_output","restore_input","restore_output")])
+    y = put(c, table([LABELS[lang]["provider"], "B-In", "B-Out", "R-In", "R-Out"], rows,
+                     [WIDTH*0.36]+[WIDTH*0.16]*4), y)
+    put(c, p(LABELS[lang]["catalog_note"], "caption"), y)
+    c.showPage()
+
+
+def build(lang, screenshots, out, catalog, covers):
+    data = CHAPTERS[lang]
+    path = out / LABELS[lang]["filename"]
+    c = canvas.Canvas(str(path), pagesize=A4, pageCompression=1)
+    c.setTitle("Multi Backup - " + LABELS[lang]["guide"])
+    c.setAuthor("Multi Backup Project")
+    photos = editorial_photos(covers, lang, out)
+    # The approved photographic cover is added by the publication step. Page
+    # numbers in the visible index already include that cover.
+    c.bookmarkPage("contents")
+    c.addOutlineEntry(LABELS[lang]["contents"], "contents", level=0)
+    y = page(c, lang, LABELS[lang]["guide"], "00", LABELS[lang]["contents"], LABELS[lang]["intro"])
+    for i, chapter in enumerate(data, 1):
+        title = chapter[1]
+        q = p(f"{i:02d}   {title}", "step")
+        y = put(c, q, y, width=WIDTH-21*mm, gap=3)
+        c.setFillColor(BLUE)
+        c.setFont(BOLD, 9)
+        c.drawRightString(W-LEFT, y+5, str(i+2))
+        c.linkRect("", f"chapter-{i}", (LEFT,y,W-LEFT,y+17), relative=0, thickness=0)
+    for group in (1, 2):
+        title = LABELS[lang]["catalog_titles"][group-1]
+        y = put(c, p(f"A{group}   {title}", "step"), y, width=WIDTH-21*mm, gap=3)
+        c.setFont(BOLD, 9)
+        c.setFillColor(BLUE)
+        c.drawRightString(W-LEFT, y+5, str(len(data)+2+group))
+        c.linkRect("", f"catalog-{group}", (LEFT,y,W-LEFT,y+17), relative=0, thickness=0)
+    c.showPage()
+    for i, chapter in enumerate(data, 1):
+        content_page(c, lang, chapter, i, screenshots, photos)
+    middle = (len(catalog)+1)//2
+    for group, part in enumerate((catalog[:middle],catalog[middle:]),1):
+        catalog_page(c, lang, part, group, LABELS[lang]["catalog_titles"][group-1])
+    c.save()
+    for photo in photos:
+        photo.unlink()
+    with fitz.open(path) as doc:
+        assert len(doc)==len(data)+3
+        assert len(doc.get_toc())==len(data)+3
+        for i, pg in enumerate(doc):
+            assert pg.get_text().strip(), (path,i)
+            assert all(b[0]>=0 and b[1]>=0 and b[2]<=pg.rect.width+1 and b[3]<=pg.rect.height+1
+                       for b in pg.get_text("blocks")), (path,i,"text outside page")
+    print(path, len(data)+3, "pages plus approved cover")
+
+
 def main():
-    parser=argparse.ArgumentParser()
-    parser.add_argument("--screenshots",type=Path,required=True)
-    parser.add_argument("--out",type=Path,required=True)
-    args=parser.parse_args()
-    for lang in ("IT","EN"):
-        name="Multi-Backup-Manuale-Utente-IT.pdf" if lang=="IT" else "Multi-Backup-User-Manual-EN.pdf"
-        path=args.out/name
-        build(lang,args.screenshots,path)
-        print(lang,path,path.stat().st_size)
-if __name__=="__main__":main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--screenshots", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--catalog", type=Path, required=True)
+    parser.add_argument("--covers", type=Path, default=Path("docs/assets/approved-photographic-covers.zip"))
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    catalog = json.loads(args.catalog.read_text())
+    for lang in ("IT", "EN"):
+        build(lang,args.screenshots,args.out,catalog,args.covers)
+
+
+if __name__ == "__main__":
+    main()
