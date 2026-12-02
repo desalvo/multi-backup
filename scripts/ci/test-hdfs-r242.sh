@@ -76,9 +76,7 @@ if ! "$ready"; then
   echo 'No usable authenticated HDFS DataNode after bounded write/read probes' >&2
   exit 1
 fi
-docker exec "$ct" hdfs dfs -cat "/$probe" | cmp "$work/source.bin" -
-# Reuse the independently verified immutable test input; do not race a second
-# create against the single-node fixture's block replication bookkeeping.
+# Reuse the independently verified immutable test input.
 test -n "$probe"
 docker exec "$ct" hdfs dfs -cat "/$probe" | cmp "$work/source.bin" -
 hash="$(sha256sum "$work/source.bin" | cut -d' ' -f1)"
@@ -90,6 +88,29 @@ cfg="$work/rclone.conf"
   --max-bytes 1048576 --json > "$evidence/import.json"
 age -d -i "$work/private/key" "$work/private/import.age" | cmp "$work/source.bin" -
 cipher_hash="$(sha256sum "$work/private/import.age" | cut -d' ' -f1)"
+# Qualify a pre-provisioned destination directory and the same throttled
+# rclone transport as the app. Only disposable probes may be retried.
+# Never retry an ambiguous application write or suppress its failure.
+rclone --config "$cfg" --retries 1 mkdir hdfs:Backups
+write_ready=false
+for attempt in $(seq 1 12); do
+  target="Backups/transport-probe-$attempt.age"
+  if timeout 30 rclone --config "$cfg" --retries 1 --disable-http2 \
+    --bwlimit 128k --transfers 1 --checkers 1 --multi-thread-streams 0 \
+    copyto --ignore-existing "$work/private/import.age" "hdfs:$target" \
+    >> "$evidence/datanode-readiness.log" 2>&1 &&
+    timeout 30 rclone --config "$cfg" cat "hdfs:$target" 2>> "$evidence/datanode-readiness.log" |
+    cmp -s "$work/private/import.age" -; then
+    write_ready=true
+    break
+  fi
+  sleep 3
+done
+if ! "$write_ready"; then
+  docker exec "$ct" hdfs dfsadmin -report > "$evidence/datanode-report.txt" 2>&1 || :
+  echo 'HDFS nested throttled ciphertext transport not ready' >&2
+  exit 1
+fi
 "$cli" plugins cloud-file-upload --config "$cfg" --provider hdfs --directory Backups \
   --archive "$work/private/import.age" --identity "$work/private/key" --expected-sha256 "$cipher_hash" \
   --rate-bps 131072 --max-bytes 2097152 --json > "$evidence/upload.json"
