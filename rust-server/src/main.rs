@@ -732,6 +732,18 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
         return Ok(());
     }
     let args:Vec<String>=std::env::args().skip(1).collect();
+    if args.first().is_some_and(|s|s=="configure-endpoint-budget"){
+        if args.len()<5{return Err("Usage: multi-backup-server configure-endpoint-budget source|destination GROUP MAX_JOBS|- MAX_LOGICAL_BPS|- [ALIAS ...] (both '-' and no aliases removes policy)".into());}
+        let jobs=if args[3]=="-"{None}else{Some(args[3].parse::<i32>()?)};
+        let rate=if args[4]=="-"{None}else{Some(args[4].parse::<i64>()?)};
+        tokio::task::spawn_blocking(move||->Result<(),Box<dyn std::error::Error+Send+Sync>>{
+            let db=cluster::Database::configured()?.ok_or("Cluster DB not configured")?;
+            db.configure_endpoint_budget(&args[1],&args[2],jobs,rate,&args[5..])?;
+            println!("Updated aggregate endpoint admission policy");
+            Ok(())
+        }).await??;
+        return Ok(());
+    }
     if args.first().is_some_and(|s|s=="configure-storage-budget"){
         if args.len()!=4{return Err("Usage: multi-backup-server configure-storage-budget STORAGE_ID MAX_JOBS MAX_LOGICAL_INPUT_BPS".into());}
         let storage=args[1].clone();let jobs=args[2].parse::<i32>()?;let rate=args[3].parse::<i64>()?;
