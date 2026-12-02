@@ -75,7 +75,7 @@ fn usage() -> &'static str {
        multi-backup-native recovery identify --root DIR --identity AGE_KEY\n\
        multi-backup-native recovery create-registry --root DIR --identity AGE_KEY --registry NEW_JSON\n\
        multi-backup-native recovery mark-directory --root DIR\n\
-       multi-backup-native recovery discover|resolve-root --registry PRIVATE_JSON --identity AGE_KEY\n\
+       multi-backup-native recovery discover|resolve-root|resolve-stores --registry PRIVATE_JSON --identity AGE_KEY\n\
        multi-backup-native storage init --root DIR --recipient age1KEY [--chunk-mib 4] [--compressor zstd|xz|gzip|none]\n\
        multi-backup-native storage backup --root DIR --identity IDENTITY --label NAME --sources-json SOURCES.json [--mode full|incremental] [--parent BACKUP_ID] [--top-namespace PATH]\n\
        multi-backup-native storage info --root DIR --identity IDENTITY --id HASH [--json]\n\
@@ -210,13 +210,24 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 accepted(&flags,&["--root"])?;
                 println!("{}",recovery::mark_directory(Path::new(required(&flags,"--root")?))?);
             }
-            "discover"|"resolve-root"=>{
+            "discover"|"resolve-root"|"resolve-stores"=>{
                 accepted(&flags,&["--registry","--identity"])?;
                 let registry=recovery::Registry::load(Path::new(required(&flags,"--registry")?))?;
                 let report=registry.discover(Path::new(required(&flags,"--identity")?))?;
                 if command=="discover"{println!("{}",serde_json::to_string_pretty(&report)?);}
                 let root=report.primary_root()?;
                 if command=="resolve-root"{println!("{}",root.display());}
+                if command=="resolve-stores"{
+                    let identity=Path::new(required(&flags,"--identity")?);
+                    for entity in &report.entities{
+                        if entity.kind==recovery::Kind::Store{
+                            let (path,_)=report.resolve_checked(&entity.previous_path,recovery::Kind::Store,identity)?;
+                            let text=path.to_str().ok_or("Non-UTF8 store path")?;
+                            if text.chars().any(char::is_control){return Err("Unsafe store path".into());}
+                            println!("{text}");
+                        }
+                    }
+                }
             }
             _=>return Err("Unknown recovery command".into())
         }

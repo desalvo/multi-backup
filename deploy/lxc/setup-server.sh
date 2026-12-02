@@ -10,7 +10,6 @@ exec 9>/run/lock/multi-backup-setup.lock
 flock -n 9 || { echo "Another first-run setup is active." >&2; exit 1; }
 [[ ! -e "$conf/server.env" && ! -L "$conf/server.env" ]] || { echo "Already configured; refusing to overwrite." >&2; exit 1; }
 [[ -d "$conf/secrets" && ! -L "$conf/secrets" && -z "$(ls -A "$conf/secrets")" ]] || { echo "Existing credentials; refusing to overwrite." >&2; exit 1; }
-[[ ! -e "$data" && ! -L "$data" ]] || { echo "Existing storage; use manual recovery/configuration." >&2; exit 1; }
 echo "Multi Backup — new appliance setup"
 echo "The backend binds only to 127.0.0.1:8080."
 echo "HTTPS mode provides direct browser access on port 443, with a network allowlist."
@@ -32,6 +31,7 @@ read -r -p 'Storage [new / recover] (default new): ' storage_mode
 storage_mode="${storage_mode:-new}"
 case "$storage_mode" in
   new)
+    [[ ! -e "$data" && ! -L "$data" ]] || { echo "Existing storage; select recover instead of initializing." >&2; exit 1; }
     echo "Generate a NEW encryption identity and initialize a NEW empty store."
     read -r -p 'Type INITIALIZE to continue: ' confirm
     [[ "$confirm" == INITIALIZE ]] || exit 1 ;;
@@ -61,7 +61,12 @@ if [[ "$storage_mode" == recover ]]; then
   # Validate the registry/key while still staged; do not generate a new identity.
   /usr/bin/multi-backup-native recovery discover --registry "$stage/storage-registry.json" --identity "$stage/age-identity"
   data="$(/usr/bin/multi-backup-native recovery resolve-root --registry "$stage/storage-registry.json" --identity "$stage/age-identity")"
+  /usr/bin/multi-backup-native recovery resolve-stores --registry "$stage/storage-registry.json" --identity "$stage/age-identity" > "$stage/store-paths"
   [[ "$data" =~ ^/[a-zA-Z0-9._/-]+$ && "$data" != / ]] || { echo "Use a simple absolute mount path for systemd." >&2; exit 1; }
+  # Validate all writable store paths before publishing any credentials.
+  while IFS= read -r path; do
+    [[ "$path" =~ ^/[a-zA-Z0-9._/-]+$ && "$path" != / ]] || { echo "Unsupported systemd mount path." >&2; exit 1; }
+  done < "$stage/store-paths"
   # The actual service account must have access, not just root.
   echo "Reusing authenticated store at $data"
 else
@@ -96,9 +101,14 @@ chmod 0600 "$stage/storage-registry.json"
 ln "$stage/storage-registry.json" "$conf/secrets/storage-registry.json"
 runuser -u multi-backup -- /usr/bin/multi-backup-native recovery discover --registry "$conf/secrets/storage-registry.json" --identity "$conf/secrets/age-identity"
 if [[ "$storage_mode" == recover ]]; then
-  # Only the verified store path is writable in the hardened systemd sandbox.
+  # Only authenticated store roots are added to the hardened sandbox.
   install -d -m0755 /etc/systemd/system/multi-backup-server.service.d
-  printf '[Service]\nReadWritePaths=%s\n' "$data" > /etc/systemd/system/multi-backup-server.service.d/30-recovered-store.conf
+  {
+    printf '[Service]\n'
+    while IFS= read -r path; do
+      printf 'ReadWritePaths=%s\nRequiresMountsFor=%s\n' "$path" "$path"
+    done < "$stage/store-paths"
+  } > /etc/systemd/system/multi-backup-server.service.d/30-recovered-store.conf
 fi
 sed -e "s|^MULTI_BACKUP_PUBLIC_ORIGIN=.*|MULTI_BACKUP_PUBLIC_ORIGIN=$origin|" \
     -e "s|^MULTI_BACKUP_HARDENED_MODE=.*|MULTI_BACKUP_HARDENED_MODE=$hardened|" \
