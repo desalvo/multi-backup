@@ -17,27 +17,19 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Resolve missing locks and verify existing locks without builds
+      - name: Verify committed locks without dependency resolution or repository writes
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/rc-locks"
           for component in rust rust-server rust-desktop; do
             test -f "$component/Cargo.toml"
-            if ! git ls-files --error-unmatch "$component/Cargo.lock" >/dev/null 2>&1; then
-              cargo generate-lockfile --manifest-path "$component/Cargo.toml"
-            fi
-            # Issue #58: precisely scoped, reviewed dependency upgrades only.
-            if grep -Fq 'zip = { version = "=9.9.0"' rust/Cargo.toml; then
-              cargo update --manifest-path "$component/Cargo.toml" -p zip --precise 9.9.0
-            fi
-            if [ "$component" = rust-server ] && grep -Fq 'lettre = { version = "=0.11.24"' rust-server/Cargo.toml; then
-              cargo update --manifest-path "$component/Cargo.toml" -p lettre --precise 0.11.24
-            fi
-            cargo metadata --locked --format-version 1 --manifest-path "$component/Cargo.toml" > /dev/null
+            git ls-files --error-unmatch "$component/Cargo.lock" >/dev/null
+            cargo metadata --locked --format-version 1 --manifest-path "$component/Cargo.toml" >/dev/null
             mkdir -p "$RUNNER_TEMP/rc-locks/$component"
             cp "$component/Cargo.lock" "$RUNNER_TEMP/rc-locks/$component/Cargo.lock"
           done
+          git diff --exit-code -- rust/Cargo.lock rust-server/Cargo.lock rust-desktop/Cargo.lock
           cd "$RUNNER_TEMP/rc-locks"
           printf '%s\n' "$GITHUB_SHA" > SOURCE_SHA
           sha256sum */Cargo.lock > SHA256SUMS
@@ -71,84 +63,3 @@ jobs:
             echo "::error::Merge conflicts or merge-tree failure; reconcile without overwriting published documentation."
           fi
           exit "$rc"
-
-  publish-lockfiles:
-    needs: lockfiles
-    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/r218-mobile-clients'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - name: Fetch and validate same-run lockfile artifact
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          dest="$RUNNER_TEMP/rc-verified-locks"
-          gh run download "$GITHUB_RUN_ID" --name "rc-lockfiles-$GITHUB_SHA" --dir "$dest"
-          test "$(cat "$dest/SOURCE_SHA")" = "$GITHUB_SHA"
-          python3 - "$dest" <<'PY'
-          import hashlib, pathlib, sys, tomllib
-          p = pathlib.Path(sys.argv[1])
-          names = {"rust/Cargo.lock", "rust-server/Cargo.lock", "rust-desktop/Cargo.lock"}
-          expected = {}
-          for line in (p / "SHA256SUMS").read_text().splitlines():
-              digest, name = line.split()
-              if name not in names or name in expected:
-                  raise SystemExit("Unexpected manifest entry")
-              expected[name] = digest
-          if set(expected) != names:
-              raise SystemExit("Incomplete lockfile manifest")
-          zip_upgrade = tomllib.loads(pathlib.Path("rust/Cargo.toml").read_text())["dependencies"]["zip"]["version"] == "=9.9.0"
-          mail_upgrade = tomllib.loads(pathlib.Path("rust-server/Cargo.toml").read_text())["dependencies"]["lettre"]["version"] == "=0.11.24"
-          for name in sorted(names):
-              source = p / name
-              if source.is_symlink() or not source.is_file():
-                  raise SystemExit("Invalid artifact path")
-              data = source.read_bytes()
-              if len(data) > 2_000_000 or hashlib.sha256(data).hexdigest() != expected[name]:
-                  raise SystemExit("Invalid lockfile checksum or size")
-              obj = tomllib.loads(data.decode())
-              if obj.get("version") not in (3, 4) or not obj.get("package"):
-                  raise SystemExit("Invalid Cargo lockfile")
-              target = pathlib.Path(name)
-              if target.is_symlink() or target.parent.is_symlink():
-                  raise SystemExit("Unsafe target")
-              if target.exists() and target.read_bytes() != data:
-                  old = tomllib.loads(target.read_text())
-                  def versions(lock, name):
-                      return {pkg["version"] for pkg in lock["package"] if pkg["name"] == name}
-                  zip_change = zip_upgrade and versions(old, "zip") == {"0.6.6"} and versions(obj, "zip") == {"9.9.0"}
-                  mail_change = name == "rust-server/Cargo.lock" and mail_upgrade and versions(old, "lettre") == {"0.11.23"} and versions(obj, "lettre") == {"0.11.24"}
-                  if not (zip_change or mail_change):
-                      raise SystemExit("Refusing unrelated replacement of an existing lockfile")
-                  if zip_upgrade and versions(obj, "zip") != {"9.9.0"}:
-                      raise SystemExit("ZIP upgrade missing from candidate")
-                  if name == "rust-server/Cargo.lock" and mail_upgrade and versions(obj, "lettre") != {"0.11.24"}:
-                      raise SystemExit("SMTP upgrade missing from candidate")
-              target.write_bytes(data)
-          PY
-      - name: Commit missing or explicitly upgraded lockfiles to exact candidate (never force)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$GITHUB_REF" = refs/heads/feature/r218-mobile-clients
-          current=$(gh api "repos/$GH_REPO/git/ref/heads/feature/r218-mobile-clients" --jq .object.sha)
-          test "$current" = "$GITHUB_SHA" || { echo "::error::Candidate advanced; refusing stale write"; exit 1; }
-          git add -f -- rust/Cargo.lock rust-server/Cargo.lock rust-desktop/Cargo.lock
-          if git diff --cached --quiet; then exit 0; fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Track reproducible Cargo lockfiles for reviewed security upgrades"
-          gh auth setup-git
-          git push origin HEAD:refs/heads/feature/r218-mobile-clients
