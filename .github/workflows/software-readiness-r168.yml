@@ -54,6 +54,11 @@ jobs:
           docker build --progress plain --tag multi-backup:ci-kind .
       - name: Reuse existing hardened OCI gateway acceptance
         run: bash scripts/test-server-gateway-container.sh multi-backup:ci-kind
+      - name: Test arbitrary UID restricted container runtime and deployment policy
+        run: |
+          bash -n deploy/lxc/install-server.sh
+          bash scripts/ci/test-openshift-runtime-r220.sh multi-backup:ci-kind
+          python3 -m unittest discover -s tests -p test_platforms_r220.py -v
       - name: Install pinned Kubernetes test tools
         shell: bash
         run: |

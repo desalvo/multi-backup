@@ -16,6 +16,7 @@ fn usage() -> &'static str {
        multi-backup-native updates activate-portable --active DIR --candidate DIR --rollback NEW_DIR --binary REL --expected-sha256 SHA (APP STOPPED; portable only)\n\
        multi-backup-native updates rollback-portable --active DIR --rollback DIR --rejected NEW_DIR --binary REL --expected-sha256 OLD_SHA (APP STOPPED)\n\
        multi-backup-native plugins list [--role input|output] [--mode backup|restore] [--json]\n\
+       multi-backup-native plugins cluster-resource-backup --profile-json OWNER_ONLY_CLUSTER.json --root STORE --identity AGE_KEY --label LABEL (Kubernetes/OpenShift/OKD/KubeVirt manifests; Preview)\n\
        multi-backup-native plugins mail-server-backup --profile-json OWNER_ONLY_MAIL.json --root STORE --identity AGE_KEY --label LABEL (Dovecot/Cyrus pre-export via pinned SSH; Preview)\n\
        multi-backup-native plugins tape-write|tape-read --mount EXACT_LTFS --volume BARCODE --confirm-volume BARCODE --filename NAME.tar.gz.age --archive LOCAL.tar.gz.age --identity AGE_KEY [--max-transfer-bps RATE] (Preview)\n\
        multi-backup-native plugins ssh-backup --config OWNER_ONLY_SSH.json --root EXISTING_AGE_STORE --identity AGE_PRIVATE --label LABEL [--top-namespace NS] [--max-transfer-bps RATE] [--json] (pinned host key, single version-attested remote file into age chunks)\n\
@@ -445,6 +446,14 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             required(&flags,"--label")?)?;
         if json{println!("{}",serde_json::to_string_pretty(&receipt)?);}
         else{println!("oVirt READY VM imageio disk sealed to verified age chunks: {}",receipt.id);}
+        return Ok(());
+    }
+    if family=="plugins" && command=="cluster-resource-backup" {
+        if password_stdin {return Err("Cluster export requires a private API token profile".into());}
+        accepted(&flags,&["--profile-json","--root","--identity","--label"])?;
+        let profile=multi_backup_core::cluster_resources::Config::load(Path::new(required(&flags,"--profile-json")?))?;
+        let backup=multi_backup_core::cluster_resources::backup(&profile,Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),required(&flags,"--label")?)?;
+        println!("{}",serde_json::to_string_pretty(&backup)?);
         return Ok(());
     }
     if family=="plugins" && command=="mail-server-backup" {

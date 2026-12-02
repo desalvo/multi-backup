@@ -24,6 +24,8 @@ on:
       - "tests/**"
       - "requirements*.txt"
       - "docs/DOCUMENTATION_REVISION"
+      - "deploy/**"
+      - "Dockerfile"
   workflow_dispatch:
 permissions:
   contents: read

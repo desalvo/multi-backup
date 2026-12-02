@@ -1,0 +1,10 @@
+# Apply ONLY after installing a separately trusted TLS/mTLS gateway service.
+# Passthrough preserves client TLS/mTLS; no direct Route to the backend.
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata: {name: multi-backup-gateway}
+spec:
+  host: backup.example.org
+  to: {kind: Service, name: multi-backup-trusted-gateway}
+  port: {targetPort: https}
+  tls: {termination: passthrough, insecureEdgeTerminationPolicy: None}

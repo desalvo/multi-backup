@@ -51,6 +51,7 @@ pub mod fs_metadata_archive;
 pub mod agent_protocol;
 pub mod execution_policy;
 pub mod media_plugins;
+pub mod cluster_resources;
 pub mod cluster_placement;
 
 use std::collections::HashSet;

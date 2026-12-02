@@ -295,8 +295,9 @@ pub const CATALOG: &[PluginDescriptor] = &[
     PluginDescriptor::new("pbs", "Proxmox Backup Server (PBS)", DataKind::Virtualization, PREVIEW, PLAN,
         "Distinct PBS datastore and snapshot groups for VM/CT/host backup archives",
         "PBS B-In preview streams one signed/verified VM image through official proxmox-backup-client after validated snapshot file inventory, fingerprint/CA TLS, independent SHA256 and age encryption. Only offline image recovery; PBS write-back, CT pxar, live provider restore and field E2E remain planned").with_restore_output_stage(PLAN),
-    PluginDescriptor::new("kubernetes", "Kubernetes / OpenShift / OKD", DataKind::Cluster, PLAN, NONE,
-        "API object resourceVersion, CSI VolumeSnapshots and etcd/CRD scope", "Never capture Secrets without explicit policy; cluster restore requires name remapping"),
+    PluginDescriptor::new("kubernetes", "Kubernetes / OpenShift / OKD / KubeVirt", DataKind::Cluster, PREVIEW, NONE,
+        "Explicit namespace and resource list via trusted HTTPS; encrypted object inventories with resourceVersion",
+        "Preview: dedicated cluster-resource-backup captures selected Deployment, StatefulSet, PVC, Service, Route and KubeVirt VM manifests into age storage. Does not read Secret objects or VM disk data; no cluster-wide consistency, CSI snapshot, etcd or live cluster restore certification").with_restore_output_stage(PLAN),
     PluginDescriptor::new("vmware", "VMware vSphere", DataKind::Virtualization, PREVIEW, NONE,
         "Offline vSphere OVF+VMDK full export through verified govmomi/govc into age-encrypted chunks",
         "Compiled VMware OVF offline B-In requires powered-off exact MoRef and owner-only export principal; separate import principal creates a NEW powered-off VM on named datastore, with TLS verified, no guest autostart and strict no-overwrite. Real vCenter/ESXi field lab, guest boot/data verification, online backup VADP/CBT, hot snapshot and production certification NOT DONE; CT disabled; NO guest-agent/container-runtime CT fallback.").with_restore_output_stage(PREVIEW),
@@ -688,7 +689,7 @@ mod tests {
         assert_eq!(catalog_for(Mode::Restore, true).len(), 27);
         assert_eq!(catalog_for(Mode::Restore, false).len(), 34);
         for entry in CATALOG {
-            if matches!(entry.id,"s3"|"ssh"|"webdav"|"proxmox"|"pbs"|"mail-server") {
+            if matches!(entry.id,"s3"|"ssh"|"webdav"|"proxmox"|"pbs"|"mail-server"|"kubernetes") {
                 // No S3/SSH/PVE/PBS full native provider-side remote restore.
                 assert_eq!(entry.backup_input,
                     if matches!(entry.id,"s3"|"ssh"|"webdav"){Stage::Ready}else{Stage::Preview});

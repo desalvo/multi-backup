@@ -100,7 +100,7 @@ TEXT = {
  "plthead": ["Componente", "Piattaforme", f"Stato {REVISION}"],
  "platforms": [
   ("Desktop nativo Rust", "Windows x64; macOS Apple Silicon/Intel; Ubuntu 24 x86_64", "Build/installazione reali collaudate in r217; artefatti preview non firmati"),
-  ("Server e agenti", "Linux; container OCI; Kubernetes; PostgreSQL condiviso", "Test software/cluster verdi; HA fisica a tre host non certificata"),
+  ("Server e agenti", "Linux; OCI; Kubernetes; LXC e OpenShift/OKD (Preview); PostgreSQL condiviso", "Test software precedenti verdi; LXC/SCC reali e HA fisica da qualificare"),
   ("RPM / altri Linux", "Rocky/Alma 8/9/10; Debian 12/13", "Ricette e target presenti, matrice firmata end-to-end da completare"),
   ("Mobile universale", "iOS 16+, iPadOS 16+; iOS Simulator", "Solo codice e build unsigned opzionali; nessun App Store"),
   ("Mobile Android", "Android 8+ / API 26+ su smartphone/tablet", "Solo codice e APK unsigned opzionale; nessun Play Store"),
@@ -139,7 +139,7 @@ TEXT = {
  "plthead": ["Component", "Platforms", f"{REVISION} status"],
  "platforms": [
   ("Native Rust desktop", "Windows x64; macOS Apple Silicon/Intel; Ubuntu 24 x86_64", "Actual installed previews tested in r217, unsigned"),
-  ("Server and agents", "Linux; OCI containers; Kubernetes; shared PostgreSQL", "Software/cluster tests passing; physical three-host HA not certified"),
+  ("Server and agents", "Linux; OCI; Kubernetes; LXC and OpenShift/OKD (Preview); shared PostgreSQL", "Previous software tests passed; actual LXC/SCC and physical HA pending"),
   ("RPM / other Linux", "Rocky/Alma 8/9/10; Debian 12/13", "Recipes/targets exist; signed full OS matrix remains open"),
   ("Universal mobile", "iOS 16+, iPadOS 16+; iOS Simulator", "Optional unsigned source/build, no App Store release"),
   ("Android mobile", "Android 8+ / API 26+, phones and tablets", "Optional unsigned APK source/build, no Play Store release"),
@@ -209,10 +209,12 @@ def build(lang, destination, screenshots):
         story.append(p("•  "+item))
     for item in ([
         "Controllo carico: limiti di banda per job su sorgenti e restore filesystem, SSH e nuovi adapter; controlli CPU/RAM cooperativi e parallelismo core. Anche il B-Out su filesystem montati offre un limite opzionale sui byte cifrati scritti. Le letture di verifica non sono limitate. Non tutti i provider applicano ancora tutti i limiti.",
+        "OpenShift/OKD/KubeVirt: backup cifrato di manifest selezionati; dischi VM e restore cluster non ancora supportati.",
         "Tape Library B-Out (Preview): archivi age su LTFS già montato, rilettura e verifica SHA-256; robotica e librerie fisiche da collaudare.",
         "Mail Server B-In (Preview): profili Dovecot e Cyrus per importazione SSH di export immutabili già preparati. Agente ed export/restore nativi da integrare."
     ] if lang=="IT" else [
         "Load controls: job-wide bandwidth for filesystem source and restore, SSH and new adapters; cooperative CPU/RAM checks and core parallelism. Mounted filesystem B-Out also offers an optional ciphertext write cap; verification reads are uncapped. Universal provider enforcement remains unfinished.",
+        "OpenShift/OKD/KubeVirt: encrypted selected manifest export; VM disks and cluster restore not yet supported.",
         "Tape Library B-Out (Preview): age archives on mounted LTFS, retrieval and SHA-256 verification; robotics and physical libraries remain untested.",
         "Mail Server B-In (Preview): Dovecot and Cyrus profiles import pre-generated immutable exports over SSH. Agent and native export/restore are pending."
     ]):
