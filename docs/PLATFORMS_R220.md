@@ -15,3 +15,5 @@ Install the cluster CA into the host trust store. Use a short-lived namespace-on
 
 ## Italiano
 LXC aggiunge il server nativo in container Debian non privilegiati, senza richiedere Docker annidato o accesso al socket Proxmox. OpenShift/OKD usa manifest dedicati con UID assegnato da SCC, PVC persistente, credenziali protette e gateway HTTPS/mTLS separato. Il plugin esistente Kubernetes acquisisce manifest di workload, PVC (solo definizione), Route e VM KubeVirt, in modo cifrato. Il recupero dei dischi e il ripristino automatico nel cluster restano da realizzare; i test OCI con UID arbitrario non equivalgono a un vero collaudo OpenShift, né a un collaudo LXC.
+
+- Mandatory same-source software CI additionally exercises the cluster manifest adapter against a real disposable multi-worker Kind Kubernetes API using a namespace-only service-account token and trusted CA, verifies age recovery and rejects Secret, cross-namespace and invalid-limit profiles without publishing a new manifest. No OpenShift Route/KubeVirt disk acceptance is implied. Await actual CI conclusion.

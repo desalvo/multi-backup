@@ -81,6 +81,12 @@ jobs:
           kind load docker-image multi-backup:ci-kind --name multi-backup-ci
       - name: Reuse existing two-live-server-pod PostgreSQL TLS and failover tests
         run: bash tests/kubernetes/test-kind-cluster.sh
+      - name: Real namespace-scoped API backup and encrypted manifest recovery
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age
+          cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
+          bash tests/kubernetes/test-resource-backup-r220.sh
       - name: Preserve failure diagnostics without disclosing secrets
         if: failure()
         run: |
