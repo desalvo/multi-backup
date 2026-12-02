@@ -47,6 +47,25 @@ CREATE TABLE IF NOT EXISTS mb_cluster_storage_budget (
   max_jobs INTEGER NOT NULL CHECK (max_jobs BETWEEN 1 AND 256),
   max_input_bps BIGINT NOT NULL CHECK (max_input_bps >= 1024)
 );
+-- Opt-in endpoint groups. Selectors are operator-managed exact source paths
+-- or destination storage IDs; multiple aliases can share one policy.
+CREATE TABLE IF NOT EXISTS mb_cluster_endpoint_budget (
+  direction TEXT NOT NULL CHECK (direction IN ('source','destination')),
+  endpoint_id TEXT NOT NULL,
+  max_jobs INTEGER CHECK (max_jobs BETWEEN 1 AND 256),
+  max_bps BIGINT CHECK (max_bps >= 1024),
+  PRIMARY KEY(direction,endpoint_id),
+  CHECK (max_jobs IS NOT NULL OR max_bps IS NOT NULL),
+  CHECK (max_bps IS NULL OR max_bps >= 1024 * COALESCE(max_jobs,1))
+);
+CREATE TABLE IF NOT EXISTS mb_cluster_endpoint_alias (
+  direction TEXT NOT NULL,
+  selector TEXT NOT NULL,
+  endpoint_id TEXT NOT NULL,
+  PRIMARY KEY(direction,selector),
+  FOREIGN KEY(direction,endpoint_id)
+    REFERENCES mb_cluster_endpoint_budget(direction,endpoint_id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS mb_cluster_replicas (
   replica_id TEXT PRIMARY KEY,
   max_jobs INTEGER NOT NULL CHECK (max_jobs BETWEEN 1 AND 256),
@@ -72,6 +91,7 @@ CREATE TABLE IF NOT EXISTS mb_cluster_jobs (
   result JSONB,
   CHECK (priority BETWEEN -100 AND 100)
 );
+ALTER TABLE mb_cluster_jobs ADD COLUMN IF NOT EXISTS reserved_input_bps BIGINT;
 -- Migrations are forward-compatible with an existing r039 preview DB.
 -- A crashed writer may continue running after losing PG connectivity: never
 -- recycle its lease before proving the old process is stopped.
@@ -497,6 +517,45 @@ impl Database {
             &[&storage,&max_jobs,&max_input_bps])?;
         tx.commit()?;Ok(())
     }
+    /// Endpoint admission policies are independent of job specifications.
+    /// Both limits are optional; neither means delete the policy. A source
+    /// selector is an exact configured filesystem path, not physical identity.
+    /// Destination selectors are registered cluster storage IDs.
+    pub(crate) fn configure_endpoint_budget(&self,direction:&str,endpoint:&str,
+        max_jobs:Option<i32>,max_bps:Option<i64>,selectors:&[String])->Result<(),BoxError>{
+        if !matches!(direction,"source"|"destination")||!ident(endpoint)
+            ||max_jobs.is_some_and(|n|!(1..=256).contains(&n))
+            ||max_bps.is_some_and(|n|n<1024*i64::from(max_jobs.unwrap_or(1)))
+            ||selectors.len()>256
+            ||((max_jobs.is_some()||max_bps.is_some()) && selectors.is_empty())
+            ||(max_jobs.is_none()&&max_bps.is_none()&&!selectors.is_empty()){
+            return Err(error("Invalid endpoint budget or aliases"));
+        }
+        let mut db=self.connect()?;let mut tx=db.transaction()?;
+        tx.query_one("SELECT pg_advisory_xact_lock(1296192083,226)",&[])?;
+        // Conservative: do not change resource membership while any previous
+        // admission may still own a lease, including expired/quarantined jobs.
+        let busy:bool=tx.query_one("SELECT EXISTS(SELECT 1 FROM mb_cluster_jobs WHERE status IN ('running','needs_reconciliation'))",&[])?.get(0);
+        if busy{return Err(error("Stop or reconcile all active cluster jobs before changing endpoint policies"));}
+        for selector in selectors{
+            if direction=="source"{
+                let p=std::path::Path::new(selector);
+                if selector.len()>4096||!p.is_absolute()||p.components().any(|c|matches!(c,std::path::Component::ParentDir)){
+                    return Err(error("Source alias must be an explicit absolute path without parent traversal"));
+                }
+            }else if !ident(selector)||tx.query_opt("SELECT storage_id FROM mb_cluster_storage WHERE storage_id=$1",&[selector])?.is_none(){
+                return Err(error("Destination alias must be a registered storage ID"));
+            }
+        }
+        tx.execute("DELETE FROM mb_cluster_endpoint_budget WHERE direction=$1 AND endpoint_id=$2",&[&direction,&endpoint])?;
+        if max_jobs.is_some()||max_bps.is_some(){
+            tx.execute("INSERT INTO mb_cluster_endpoint_budget(direction,endpoint_id,max_jobs,max_bps) VALUES ($1,$2,$3,$4)",&[&direction,&endpoint,&max_jobs,&max_bps])?;
+            for selector in selectors{
+                tx.execute("INSERT INTO mb_cluster_endpoint_alias(direction,selector,endpoint_id) VALUES ($1,$2,$3)",&[&direction,selector,&endpoint])?;
+            }
+        }
+        tx.commit()?;Ok(())
+    }
     pub fn claim(&self,replica_id:&str,lease_secs:i32)
         ->Result<Option<Lease>,BoxError>{
         if !ident(replica_id)||!(30..=3600).contains(&lease_secs){
@@ -535,10 +594,21 @@ impl Database {
               WHERE replica_id=$1 AND last_seen>now()-interval '90 seconds'
             ),
             candidate AS (
-              SELECT j.job_id FROM mb_cluster_jobs j
+              SELECT j.job_id,rate.effective_bps FROM mb_cluster_jobs j
               JOIN mb_cluster_storage s ON s.storage_id=j.storage_id
               LEFT JOIN mb_cluster_storage_budget b ON b.storage_id=j.storage_id
               JOIN node n ON n.replica_id=$1
+              LEFT JOIN mb_cluster_endpoint_alias src ON src.direction='source'
+                  AND src.selector=j.job_spec->>'source'
+              LEFT JOIN mb_cluster_endpoint_alias dst ON dst.direction='destination'
+                  AND dst.selector=j.storage_id
+              CROSS JOIN LATERAL (
+                SELECT LEAST((j.execution_limits->>'max_transfer_bytes_per_sec')::bigint,
+                    (SELECT min(p.max_bps / COALESCE(p.max_jobs,1))
+                     FROM mb_cluster_endpoint_budget p
+                     WHERE (p.direction='source' AND p.endpoint_id=src.endpoint_id)
+                        OR (p.direction='destination' AND p.endpoint_id=dst.endpoint_id))) AS effective_bps
+              ) rate
               WHERE n.last_seen>now()-interval '90 seconds'
                 AND n.storage_ids ? j.storage_id
                 AND (s.visibility='shared' OR s.owner_replica=$1)
@@ -567,6 +637,32 @@ impl Database {
                         FROM mb_cluster_jobs active WHERE active.storage_id=j.storage_id
                         AND active.status IN ('running','needs_reconciliation')),0) <= b.max_input_bps
                 ))
+                -- New opt-in group budgets apply together; a single rate
+                -- reservation is charged to both endpoints. Unbounded jobs
+                -- inherit a bounded rate automatically, without changing
+                -- their persisted requested execution limits.
+                AND ((src.endpoint_id IS NULL AND dst.endpoint_id IS NULL) OR (
+                  j.plugin_id IN ('posix','nfs','smb','sshfs','gpfs','cephfs','glusterfs','lustre')
+                  AND NOT EXISTS (
+                    SELECT 1 FROM mb_cluster_endpoint_budget p
+                    CROSS JOIN LATERAL (
+                      SELECT count(*) AS jobs,
+                             COALESCE(sum(COALESCE(active.reserved_input_bps,p.max_bps)),0) AS bps
+                      FROM mb_cluster_jobs active
+                      JOIN mb_cluster_endpoint_alias alias
+                        ON alias.direction=p.direction AND alias.endpoint_id=p.endpoint_id
+                       AND alias.selector=CASE WHEN p.direction='source'
+                            THEN active.job_spec->>'source' ELSE active.storage_id END
+                      WHERE active.status IN ('running','needs_reconciliation')
+                    ) used
+                    WHERE ((p.direction='source' AND p.endpoint_id=src.endpoint_id)
+                        OR (p.direction='destination' AND p.endpoint_id=dst.endpoint_id))
+                      AND ((p.max_jobs IS NOT NULL AND used.jobs>=p.max_jobs)
+                        OR (p.max_bps IS NOT NULL AND
+                            (rate.effective_bps IS NULL OR rate.effective_bps<1024
+                             OR used.bps+rate.effective_bps>p.max_bps)))
+                  )
+                ))
                 AND (
                   SELECT count(*) FROM mb_cluster_jobs running
                   WHERE running.replica_id=$1 AND running.status='running'
@@ -578,10 +674,13 @@ impl Database {
             UPDATE mb_cluster_jobs j SET
                 status='running',replica_id=$1,lease_token=$2,
                 lease_until=now()+($3::int * interval '1 second'),
-                attempts=j.attempts+1
+                attempts=j.attempts+1,reserved_input_bps=candidate.effective_bps
             FROM candidate WHERE candidate.job_id=j.job_id
             RETURNING j.job_id,j.plugin_id,j.storage_id,
-                j.source_transport,j.job_spec,j.execution_limits,
+                j.source_transport,j.job_spec,
+                CASE WHEN j.reserved_input_bps IS NULL THEN j.execution_limits
+                     ELSE jsonb_set(j.execution_limits,'{max_transfer_bytes_per_sec}',
+                                    to_jsonb(j.reserved_input_bps),true) END,
                 j.lease_token,j.attempts
         "#,&[&replica_id,&token,&lease_secs])?;
         tx.commit()?;
