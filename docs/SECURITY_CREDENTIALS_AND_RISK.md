@@ -29,3 +29,19 @@ Closing a tracking issue, dismissing an alert or accepting risk administratively
 ## Required verification before credential readiness
 
 Test user A vs user B vs administrator, cross-tenant and ID substitution, tampering with owner/provider AAD, revoked/expired grants including queued jobs, rotation/restart/HA, vault unavailable, data migration, restore target authorization, key export, log/HTTP response/artefact leakage using synthetic canary secrets, MFA/re-authentication and audit immutability. Test backup/restore independently for every role and plugin. Do not mark new READY or merge a candidate merely because the weekly scan workflow exists. Physical hardware is optional for RC/production; real or emulated software acceptance and exact-source CI remain mandatory.
+
+## Residual dependency review — r244
+
+Latest combined Rust audit: 9 entries across 3 components (2 core, 3 server, 4 desktop); no exceptions or acceptance. Gitleaks and Python checks passed independently. The following reverse-dependency paths are derived from committed Cargo.lock files:
+
+| Advisory | Scope | Dependency path / required action |
+|---|---|---|
+| RUSTSEC-2023-0071 | Server | openidconnect 4.1.0 -> rsa 0.9.10. Private-key timing side channel; the current relying-party login path uses IdP signature verification, but review reachable private-key operations and prove the boundary before claiming non-exploitability. No stable upstream fix verified; replace dependency or obtain explicit, narrowly reviewed owner decision if policy permits. |
+| RUSTSEC-2025-0134 | Core, server, desktop | ureq 2.12 -> rustls-native-certs 0.7.3 -> rustls-pemfile 2.2.0; server also axum-server 0.7.3. PR #65 updates server listener to 0.8.0, which uses rustls-pki-types; separate client migration must preserve system trust roots, certificate validation, redirects, proxy policy and native packaging. |
+| RUSTSEC-2026-0543 | Core, server, desktop | chrono 0.4.45 direct core/server and transitive OAuth/OIDC/serde_with. Plan migration to maintained jiff/time, with UTC timestamps, serialized manifests, retention and scheduler compatibility. Direct-only replacement will not eliminate all server paths. |
+| RUSTSEC-2024-0436 | Desktop | metal 0.29.0 -> paste 1.0.15; update GUI/GPU stack with macOS and Windows WARP regression. |
+| RUSTSEC-2026-0192 | Desktop | owned_ttf_parser 0.25.1 -> ttf-parser 0.25.1; follow upstream font stack migration and verify rendered GUI/font regressions. |
+
+References: https://rustsec.org/advisories/RUSTSEC-2023-0071.html ; https://rustsec.org/advisories/RUSTSEC-2025-0134.html ; https://rustsec.org/advisories/RUSTSEC-2026-0543.html ; https://rustsec.org/advisories/RUSTSEC-2024-0436.html ; https://rustsec.org/advisories/RUSTSEC-2026-0192.html ; https://docs.rs/crate/axum-server/0.8.0/source/CHANGELOG.md .
+
+Maintenance warnings are not equivalent to demonstrated exploitable vulnerabilities, but current release policy intentionally fails closed on both. This register is tracking only, never an exception list. No automatic waiver, broad rule suppression, dependency renaming to hide advisory, or disabled authentication feature is permitted. OIDC/SMTP owner-only file protection PR #63 passed dedicated tests and was integrated at 3578277c; the complete personal vault and delegated job security remain unqualified. The owner must explicitly approve any future risk exception separately from GitHub Actions run approvals.
