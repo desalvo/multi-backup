@@ -20,9 +20,9 @@ zeroize = "1.8"
 
 lettre = { version = "=0.11.24", default-features = false, features = ["builder","smtp-transport","rustls-tls"] }
 
-ldap3 = { version = "=0.11.5", default-features = false, features = ["sync","tls-rustls"] }
+ldap3 = { version = "=0.12.1", default-features = false, features = ["sync","tls-rustls-aws-lc-rs"] }
 
-openidconnect = { version = "=4.0.1", default-features = true }
+openidconnect = { version = "=4.1.0", default-features = true }
 
 base64 = "0.22"
 bytes = "1"
