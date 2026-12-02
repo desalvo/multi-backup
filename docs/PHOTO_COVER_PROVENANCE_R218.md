@@ -21,3 +21,6 @@ reale con dati di prova sintetici chiaramente etichettati.
 
 La documentazione r218 è **Preview** e non certifica account cloud reali,
 tre host fisici HA, notarizzazione/firma o app mobili su hardware reale.
+
+## Edizione illustrativa in due pagine
+Le brochure riutilizzano un ritaglio dell'opera sintetica approvata, verificata con SHA-256, e screenshot dell'applicazione acquisiti dalla pipeline. Diagrammi e impaginazione sono disegnati dal generatore; nessuna immagine stock o fotografia di terzi viene scaricata. La didascalia distingue l'illustrazione sintetica dall'interfaccia effettiva. Non sono richieste licenze fotografiche aggiuntive per il materiale approvato; restano i limiti sui diritti di terzi sopra indicati.

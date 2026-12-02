@@ -97,14 +97,14 @@ jobs:
           files=[
               ("Multi-Backup-Manuale-Utente-IT.pdf",25,("Indice","Proxmox","xz","Tape","Cyrus","--input-max-transfer-bps","Disaster recovery")),
               ("Multi-Backup-User-Manual-EN.pdf",25,("Contents","Proxmox","xz","Tape","Cyrus","--input-max-transfer-bps","disaster recovery")),
-              ("Multi-Backup-Brochure-IT.pdf",5,("Cloud","Tape","Cyrus","Proxmox")),
-              ("Multi-Backup-Brochure-EN.pdf",5,("Cloud","Tape","Cyrus","Proxmox")),
+              ("Multi-Backup-Brochure-IT.pdf",2,("Cloud","Tape","Cyrus","Proxmox")),
+              ("Multi-Backup-Brochure-EN.pdf",2,("Cloud","Tape","Cyrus","Proxmox")),
           ]
           for filename,pages,markers in files:
               file=base/filename
               assert file.stat().st_size>20000,filename
               pdf=PdfReader(str(file))
-              assert len(pdf.pages)>=pages,(filename,len(pdf.pages))
+              assert (len(pdf.pages)>=pages if "Manual" in filename else len(pdf.pages)==2),(filename,len(pdf.pages))
               text=" ".join(p.extract_text() or "" for p in pdf.pages)
               assert all(marker.lower() in text.lower() for marker in markers),(filename,markers)
               embedded=0
@@ -139,9 +139,11 @@ jobs:
           assert len(files)==4
           for p in files:
               with fitz.open(p) as doc, fitz.open(Path("generated-publications")/p.name) as src:
-                  assert len(doc)==len(src)+1 and doc[0].get_images(), p
-                  text=" ".join(page.get_text() for page in doc)
                   manual="Manual" in p.name
+                  assert len(doc)==len(src)+int(manual) and doc[0].get_images(), p
+                  if not manual:
+                      assert len(doc)==2,(p,"brochure must be two pages")
+                  text=" ".join(page.get_text() for page in doc)
                   for marker in ("Tape","Cyrus","Proxmox"):
                       assert marker.lower() in text.lower(), (p,marker)
                   if manual:
@@ -153,7 +155,7 @@ jobs:
                   for page in doc:
                       assert 590 <= page.rect.width <= 600 and 835 <= page.rect.height <= 850,(p,page.rect)
           PY
-      - name: Render handbook page thumbnails for visual review
+      - name: Render handbook and brochure pages for visual review
         run: |
           set -euo pipefail
           mkdir -p generated-review
@@ -161,14 +163,15 @@ jobs:
           from pathlib import Path
           import fitz
           from PIL import Image,ImageDraw
-          for p in Path("generated-photographic").glob("*Manual*.pdf"):
+          for p in Path("generated-photographic").glob("*.pdf"):
               with fitz.open(p) as doc:
                   thumbs=[]
                   for i,page in enumerate(doc):
-                      pix=page.get_pixmap(matrix=fitz.Matrix(.48,.48),alpha=False)
+                      scale=1.5 if "Brochure" in p.name else .48
+                      pix=page.get_pixmap(matrix=fitz.Matrix(scale,scale),alpha=False)
                       im=Image.frombytes("RGB",(pix.width,pix.height),pix.samples)
                       thumbs.append(im)
-                  cols=4
+                  cols=2 if "Brochure" in p.name else 4
                   for start in range(0,len(thumbs),12):
                       part=thumbs[start:start+12]
                       w,h=part[0].size

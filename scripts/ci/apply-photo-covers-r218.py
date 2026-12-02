@@ -91,26 +91,26 @@ def main() -> None:
             original=fitz.open(source)
             if photo.page_count<2 or not photo[0].get_images():
                 raise RuntimeError(f"Missing photographic cover: {name}")
-            if original.page_count<3:
+            manual = "Manual" in name
+            if (manual and original.page_count<3) or (not manual and original.page_count!=2):
                 raise RuntimeError(f"Unexpectedly short Rust technical PDF: {name}")
             result=fitz.open()
-            if "Manual" in name:
+            offset = int(manual)
+            if manual:
                 with handbook_cover(photo,name) as cover:
                     result.insert_pdf(cover)
-            else:
-                result.insert_pdf(photo,from_page=0,to_page=0)
             result.insert_pdf(original)
             if original.get_toc():
-                result.set_toc([[level,title,page+1] for level,title,page in original.get_toc()])
-            if result.page_count != original.page_count+1:
+                result.set_toc([[level,title,page+offset] for level,title,page in original.get_toc()])
+            if result.page_count != original.page_count+offset:
                 raise RuntimeError(f"Lost a technical page: {name}")
             target=args.output/name
             result.set_metadata({k:v for k,v in original.metadata.items()
                                  if k in {"title","author","subject","keywords","creator","producer","creationDate","modDate","trapped"}})
             for page in range(len(original)):
-                if original[page].get_text()!=result[page+1].get_text():
+                if original[page].get_text()!=result[page+offset].get_text():
                     raise RuntimeError(f"Technical text changed: {name} page {page+1}")
-                if len(original[page].get_images())!=len(result[page+1].get_images()):
+                if len(original[page].get_images())!=len(result[page+offset].get_images()):
                     raise RuntimeError(f"Technical images changed: {name} page {page+1}")
             result.save(target,garbage=4,deflate=True)
             result.close();photo.close();original.close()

@@ -170,7 +170,8 @@ impl Report{
             for base in [&e.previous_path,&e.candidates[0]]{
                 if let Ok(rel)=old.strip_prefix(base){
                     if kind==Kind::Store&&!rel.as_os_str().is_empty(){continue;}
-                    matches.push((base.components().count(),e,e.candidates[0].join(rel)));
+                    let resolved=if rel.as_os_str().is_empty(){e.candidates[0].clone()}else{e.candidates[0].join(rel)};
+                    matches.push((base.components().count(),e,resolved));
                 }
             }
         }
@@ -192,7 +193,8 @@ impl Report{
         self.complete()?;
         let e=self.entities.iter().filter(|e|old.starts_with(&e.previous_path))
             .max_by_key(|e|e.previous_path.components().count()).ok_or("Path is not a registered local entity")?;
-        let path=e.candidates[0].join(old.strip_prefix(&e.previous_path)?);
+        let rel=old.strip_prefix(&e.previous_path)?;
+        let path=if rel.as_os_str().is_empty(){e.candidates[0].clone()}else{e.candidates[0].join(rel)};
         if !real_dir(&path){return Err("Mapped directory does not exist or is unsafe".into());}
         Ok(path)
     }
@@ -207,6 +209,19 @@ mod tests{
 12 1 0:42 / /mnt/net rw - nfs server:/ rw
 13 1 0:43 / /etc/hosts rw - ext4 /dev/sda1 rw"#;
         assert_eq!(local_mount_roots(raw),vec![PathBuf::from("/new disk")]);
+    }
+    #[test]fn exact_root_resolution_has_no_trailing_separator(){
+        let tmp=tempfile::tempdir().unwrap();
+        let root=fs::canonicalize(tmp.path()).unwrap();
+        let moved=root.join("moved");
+        fs::create_dir(&moved).unwrap();
+        let id=mark_directory(&moved).unwrap();
+        let old=root.join("old");
+        let report=Report{entities:vec![Match{id,kind:Kind::Directory,primary:false,
+            previous_path:old.clone(),candidates:vec![moved.clone()],status:"moved".into()}],problems:vec![]};
+        let (actual,_)=report.resolve_checked(&old,Kind::Directory,Path::new("/unused")).unwrap();
+        assert_eq!(actual.as_os_str(),moved.as_os_str());
+        assert_eq!(report.remap_registered(&old).unwrap().as_os_str(),moved.as_os_str());
     }
     #[test]fn marker_relocation_duplicate_and_missing(){
         let tmp=tempfile::tempdir().unwrap();let root=fs::canonicalize(tmp.path()).unwrap();

@@ -1,59 +1,262 @@
 #!/usr/bin/env python3
-"""Illustrated bilingual product overview; no engineering changelog."""
+"""Two-page A4 promotional brochure; approved synthetic artwork and actual UI."""
 from __future__ import annotations
 
 import argparse
-import importlib.util
+import io
+from html import escape
 from pathlib import Path
+from zipfile import ZipFile
+import hashlib
 
+import fitz
+from PIL import Image
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
+from reportlab.lib.utils import ImageReader
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
+from reportlab.platypus import Paragraph
 
-SPEC = importlib.util.spec_from_file_location("handbook_layout", Path(__file__).with_name("build-current-manual-r218.py"))
-assert SPEC is not None and SPEC.loader is not None
-layout = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(layout)
+W, H = A4
+NAVY = colors.HexColor("#101D39")
+DARK = colors.HexColor("#172C4E")
+TEAL = colors.HexColor("#087F83")
+MINT = colors.HexColor("#70E7D4")
+BLUE = colors.HexColor("#245DA5")
+INK = colors.HexColor("#20344C")
+GRAY = colors.HexColor("#4D6479")
+PALE = colors.HexColor("#EAF3F6")
+WHITE = colors.white
+FONT = Path("/usr/share/fonts/truetype/dejavu")
+if FONT.is_dir():
+    pdfmetrics.registerFont(TTFont("BrochureRegular", str(FONT/"DejaVuSans.ttf")))
+    pdfmetrics.registerFont(TTFont("BrochureBold", str(FONT/"DejaVuSans-Bold.ttf")))
+    REG, BOLD = "BrochureRegular", "BrochureBold"
+else:
+    REG, BOLD = "Helvetica", "Helvetica-Bold"
 
 TEXT = {
-    "IT": [
-        ("Proteggi ciò che conta", "Backup cifrati, verificati e recuperabili.", ["Una soluzione gratuita e open source per documenti, repository, infrastrutture, database e servizi remoti. Proteggi i dati con archivi cifrati, copie indipendenti e verifiche d'integrità.", "Un backup non è soltanto una copia: è la possibilità di ripartire dopo un errore, un guasto o una compromissione."], ["Acquisisci","Cifra","Verifica","Ripristina"], "desktop-dashboard.png"),
-        ("Un ecosistema di connettori", "Una strategia per ambienti diversi.", ["Dai filesystem POSIX e NAS (NFS, SMB, CephFS, Lustre, GlusterFS, GPFS) agli object store S3, GitHub e Cloud Drive: scegli il connettore adatto al ruolo. PVE/PBS, VMware, oVirt, database PostgreSQL/MySQL/Oracle e SAN hanno profili dedicati.", "Tape Library usa volumi LTFS montati; Dovecot/Cyrus acquisisce export mailbox preparati. Le operazioni disponibili variano per provider e modalità: consulta la matrice del manuale."], ["Sorgente","Plugin B-In","Archivio","Destinazione"], "desktop-plugins.png"),
-        ("La sicurezza è parte del flusso", "Crittografia, identità e recupero controllato.", ["Proteggi gli archivi con age, verifica chunk e manifest, conserva la chiave fuori dal sistema e usa destinazioni nuove per il recupero. Le copie ZIP64 portabili facilitano il trasferimento.", "Abbina vault indipendenti e S3 WORM a politiche di retention, credenziali separate e verifiche periodiche. Un deposito locale da solo non garantisce immunità al ransomware."], ["Chiave privata","Backup cifrato","Vault separato","Restore"], "desktop-vault.png"),
-        ("Ovunque ti serva", "Dal desktop alla console del datacenter.", ["Client per Windows, macOS e Linux; server Linux, OCI, Kubernetes, Proxmox LXC e manifest dedicati OpenShift/OKD. Accedi alla console responsive da browser, smartphone o tablet.", "HTTPS diretto o reverse proxy TLS, autenticazione configurata, audit, agenti, PostgreSQL e limiti di carico. Il client remoto non è un motore di backup del telefono."], ["Desktop","HTTPS","Server","Storage"], "web-cloud-drives-fixture.png"),
-        ("Riparti senza ricostruire tutto", "La continuità inizia da un restore provato.", ["In caso di sostituzione di VM o CT, riconcilia gli store locali identificati con la chiave originale anche su percorsi diversi. Mantieni credenziali, registry e configurazione del database fuori dal server.", "Scegli una copia, controlla l'integrità, ripristina in un'area nuova e confronta i dati. In cluster isola il vecchio writer prima del trasferimento di proprietà. Consulta il manuale per i limiti operativi."], ["VM isolata","Storage","Verifica","Nuovo server"], "mobile-cloud-drive-fixture.png"),
-    ],
-    "EN": [
-        ("Protect what matters", "Encrypted, verified, recoverable backups.", ["A free and open-source solution for documents, repositories, infrastructure, databases and remote services. Protect data with encrypted archives, independent copies and integrity checks.", "A backup is more than a copy: it is the ability to recover from error, failure or compromise."], ["Capture","Encrypt","Verify","Recover"], "desktop-dashboard.png"),
-        ("An ecosystem of connectors", "One strategy for different environments.", ["From POSIX and NAS filesystems (NFS, SMB, CephFS, Lustre, GlusterFS, GPFS) to S3 object stores, GitHub and Cloud Drive: choose a connector for each role. PVE/PBS, VMware, oVirt, PostgreSQL/MySQL/Oracle databases and SAN have dedicated profiles.", "Tape Library uses mounted LTFS volumes; Dovecot/Cyrus imports prepared mailbox exports. Available operations vary by provider and mode: consult the handbook matrix."], ["Source","B-In plugin","Archive","Destination"], "desktop-plugins.png"),
-        ("Security is part of the workflow", "Encryption, identity and controlled recovery.", ["Protect archives with age, verify chunks and manifests, retain keys away from the protected system and use new restoration targets. Portable ZIP64 bundles simplify transfers.", "Combine independent vaults and S3 WORM with retention policies, separate credentials and periodic verification. A local repository alone does not guarantee ransomware immunity."], ["Private key","Encrypted backup","Separate vault","Restore"], "desktop-vault.png"),
-        ("Wherever you need it", "From desktop to the data-centre console.", ["Windows, macOS and Linux clients; Linux server, OCI, Kubernetes, Proxmox LXC and dedicated OpenShift/OKD manifests. Access the responsive console from a browser, smartphone or tablet.", "Direct HTTPS or external TLS proxy, configured authentication, audit, agents, PostgreSQL and load controls. Remote clients are not local phone backup engines."], ["Desktop","HTTPS","Server","Storage"], "web-cloud-drives-fixture.png"),
-        ("Recover without rebuilding everything", "Continuity begins with a tested restore.", ["When replacing a VM or CT, reconcile identified local stores with the original key even at different paths. Preserve credentials, registry and database configuration outside the server.", "Choose a copy, check integrity, restore into a new area and compare data. In a cluster fence the previous writer before transferring ownership. See the handbook for operational boundaries."], ["Fenced VM","Storage","Verify","New server"], "mobile-cloud-drive-fixture.png"),
-    ]
+    "IT": {
+        "headline": ["Proteggi oggi.", "Riparti domani."],
+        "tag": "Backup cifrati e ripristino verificato, dal computer al datacenter.",
+        "free": "LIBERO • GRATUITO • OPEN SOURCE",
+        "intro": "Multi Backup riunisce backup, archiviazione e recupero dei dati in una piattaforma per utenti, team IT e infrastrutture. Scegli le sorgenti e le destinazioni, conserva copie indipendenti e verifica che siano davvero recuperabili.",
+        "features": [
+            ("01", "Salva con intelligenza", "Backup completi e incrementali, deduplicazione, compressione e archivi ZIP64 portabili."),
+            ("02", "Proteggi le copie", "Cifratura age, verifica d'integrità, chiavi protette e vault S3 WORM nei profili compatibili."),
+            ("03", "Recupera ciò che serve", "Ripristino completo o selettivo su nuove destinazioni e riconciliazione degli store locali dopo un guasto."),
+            ("04", "Gestisci da ovunque", "Console HTTPS, agenti, audit, monitoraggio, orchestrazione e limiti di carico nei flussi supportati."),
+        ],
+        "caption": "Interfaccia desktop effettiva, profilo dimostrativo. Immagine hero: illustrazione sintetica.",
+        "page2": "Un ecosistema. Molte possibilità.",
+        "sub": "Connetti i tuoi ambienti, organizza le copie e prova il ripristino.",
+        "flow": ["Sorgenti", "Multi Backup", "Store cifrato", "Ripristino"],
+        "flow_note": "Acquisizione → compressione e cifratura → verifica → recupero su nuova destinazione.",
+        "platform_title": "Dove puoi utilizzarlo",
+        "platforms": [
+            ("Desktop", "Windows x64, macOS Apple Silicon / Intel, Linux"),
+            ("Server", "Linux, Docker / Podman, Kubernetes, Proxmox LXC Debian 12/13; OpenShift / OKD in anteprima"),
+            ("Accesso remoto", "Browser responsive, client iOS / iPadOS e Android in anteprima"),
+        ],
+        "connect_title": "Un catalogo per infrastrutture reali",
+        "connect": [
+            ("File e NAS", "POSIX, NFS, SMB, SSHFS, CephFS, Lustre, GlusterFS, GPFS"),
+            ("Cloud e repository", "S3, Ceph RGW, MinIO, RustFS, GitHub, Dropbox e Cloud Drive"),
+            ("Database e VM", "PostgreSQL, MySQL / MariaDB, Oracle; PVE / PBS, VMware, oVirt, RBD, iSCSI"),
+            ("Supporti specializzati", "Tape Library (LTFS), Dovecot / Cyrus, manifest Kubernetes / KubeVirt"),
+        ],
+        "scope": "I ruoli di backup e ripristino variano per connettore. Alcuni profili sono in anteprima; consulta la matrice del manuale. I client mobili sono remoti, non eseguono backup del dispositivo.",
+        "cta": "Scopri Multi Backup",
+        "cta_sub": "Documentazione, codice e distribuzioni del progetto",
+        "web_caption": "Console web responsive, dati dimostrativi."
+    },
+    "EN": {
+        "headline": ["Protect today.", "Recover tomorrow."],
+        "tag": "Encrypted backups and verified recovery, from laptop to data centre.",
+        "free": "FREE • OPEN SOURCE • YOUR DATA",
+        "intro": "Multi Backup brings backup, archiving and data recovery together for individuals, IT teams and infrastructure. Choose sources and destinations, retain independent copies and verify that your data can actually be recovered.",
+        "features": [
+            ("01", "Back up intelligently", "Full and incremental backups, deduplication, compression and portable ZIP64 archives."),
+            ("02", "Protect your copies", "Age encryption, integrity checks, protected keys and S3 WORM vaults with compatible profiles."),
+            ("03", "Recover what matters", "Full or selective recovery to new destinations and local store reconciliation after failure."),
+            ("04", "Manage from anywhere", "HTTPS console, agents, audit, monitoring, orchestration and load controls on supported flows."),
+        ],
+        "caption": "Actual desktop interface, demonstration profile. Hero: synthetic illustration.",
+        "page2": "One ecosystem. Many possibilities.",
+        "sub": "Connect your environments, organize copies and test recovery.",
+        "flow": ["Sources", "Multi Backup", "Encrypted store", "Recovery"],
+        "flow_note": "Capture → compression and encryption → verification → recovery to a new target.",
+        "platform_title": "Where you can use it",
+        "platforms": [
+            ("Desktop", "Windows x64, macOS Apple Silicon / Intel, Linux"),
+            ("Server", "Linux, Docker / Podman, Kubernetes, Proxmox LXC Debian 12/13; OpenShift / OKD preview"),
+            ("Remote access", "Responsive browser, iOS / iPadOS and Android clients in preview"),
+        ],
+        "connect_title": "A catalogue for real infrastructure",
+        "connect": [
+            ("Files and NAS", "POSIX, NFS, SMB, SSHFS, CephFS, Lustre, GlusterFS, GPFS"),
+            ("Cloud and repositories", "S3, Ceph RGW, MinIO, RustFS, GitHub, Dropbox and Cloud Drive"),
+            ("Databases and VMs", "PostgreSQL, MySQL / MariaDB, Oracle; PVE / PBS, VMware, oVirt, RBD, iSCSI"),
+            ("Specialized media", "Tape Library (LTFS), Dovecot / Cyrus, Kubernetes / KubeVirt manifests"),
+        ],
+        "scope": "Backup and restore roles vary by connector. Some profiles are previews; see the handbook matrix. Mobile clients access the server, not local device backups.",
+        "cta": "Discover Multi Backup",
+        "cta_sub": "Project documentation, source and distributions",
+        "web_caption": "Responsive web console, demonstration data."
+    }
 }
 
 
-def build(lang, out, screenshots):
-    name = out / f"Multi-Backup-Brochure-{lang}.pdf"
-    c = canvas.Canvas(str(name), pagesize=layout.A4, pageCompression=1)
+def para(c, text, x, top, width, size=10, leading=14, color=INK, bold=False, max_h=None):
+    """Fixed editorial regions; overflow is a build error, not silent clipping."""
+    p = Paragraph(escape(text), ParagraphStyle("block", fontName=BOLD if bold else REG,
+                  fontSize=size, leading=leading, textColor=color))
+    _, h = p.wrap(width*mm, H)
+    if max_h is not None and h > max_h*mm+0.1:
+        raise RuntimeError(f"Brochure text overflow: {text[:70]}")
+    if top*mm-h < 0:
+        raise RuntimeError("Text outside page")
+    p.drawOn(c,x*mm,top*mm-h)
+    return top-h/mm
+
+
+def rect(c,x,y,w,h,color,r=0):
+    c.setFillColor(color)
+    if r:
+        c.roundRect(x*mm,y*mm,w*mm,h*mm,r*mm,fill=1,stroke=0)
+    else:
+        c.rect(x*mm,y*mm,w*mm,h*mm,fill=1,stroke=0)
+
+
+def fit(c,path,x,y,w,h):
+    with Image.open(path) as im:
+        iw,ih=im.size
+        scale=min(w*mm/iw,h*mm/ih)
+        c.drawImage(ImageReader(im.convert("RGB")), x*mm+(w*mm-iw*scale)/2,
+                    y*mm+(h*mm-ih*scale)/2,iw*scale,ih*scale)
+
+
+def artwork(archive,lang):
+    name=f"Multi-Backup-Brochure-{lang}.pdf"
+    with ZipFile(archive) as z:
+        hashes=dict((n,d) for d,n in (line.split("  ",1) for line in
+                    z.read("SHA256SUMS").decode("ascii").splitlines()))
+        raw=z.read(name)
+        if hashlib.sha256(raw).hexdigest()!=hashes.get(name):
+            raise RuntimeError("Approved artwork checksum mismatch")
+        with fitz.open(stream=raw,filetype="pdf") as doc:
+            ref=max(doc[0].get_images(full=True),key=lambda q:q[2]*q[3])[0]
+            raw=doc.extract_image(ref)["image"]
+    with Image.open(io.BytesIO(raw)) as im:
+        im=im.convert("RGB")
+        w,h=im.size
+        ratio=210/82
+        ch=min(h,int(w/ratio))
+        cw=min(w,int(ch*ratio))
+        left=(w-cw)//2
+        top=max(0,min(h-ch,int(h*.55-ch/2)))
+        return ImageReader(im.crop((left,top,left+cw,top+ch)))
+
+
+def header(c,t):
+    rect(c,0,0,210,297,NAVY)
+    c.drawImage(t,0,133*mm,210*mm,82*mm)
+    rect(c,0,215,210,82,NAVY)
+    rect(c,0,212,210,3,TEAL)
+
+
+def first(c,d,art,screens):
+    header(c,art)
+    para(c,"MULTI BACKUP",14,285,182,12,15,MINT,True,7)
+    for i,line in enumerate(d["headline"]):
+        para(c,line,14,271-i*17,182,34,40,WHITE,True,16)
+    para(c,d["tag"],14,234,178,11.5,15,WHITE,False,14)
+    # Authentic application screenshot layered as a product window, not a mock UI.
+    rect(c,99,137,103,63,NAVY,3)
+    rect(c,101,139,99,59,WHITE,2)
+    fit(c,screens/"desktop-dashboard.png",103,141,95,55)
+    rect(c,0,0,210,133,WHITE)
+    para(c,d["intro"],14,126,182,10.3,14,INK,False,22)
+    for i,(num,title,body) in enumerate(d["features"]):
+        x=14+(i%2)*94
+        top=99-(i//2)*37
+        rect(c,x,top-33,88,33,PALE,2.4)
+        para(c,num,x+4,top-3,13,12,14,TEAL,True,6)
+        para(c,title,x+18,top-3,66,10.8,13,INK,True,10)
+        para(c,body,x+4,top-15,80,8.7,11.2,GRAY,False,16)
+    para(c,d["caption"],14,24,182,7,9,GRAY,False,7)
+    rect(c,0,0,210,14,NAVY)
+    para(c,d["free"],14,10.6,182,9,11,MINT,True,6)
+    c.showPage()
+
+
+def second(c,d,screens):
+    rect(c,0,246,210,51,NAVY)
+    para(c,"MULTI BACKUP",14,285,182,10,12,MINT,True,6)
+    para(c,d["page2"],14,274,182,22.5,27,WHITE,True,20)
+    para(c,d["sub"],14,255,182,9.5,12,WHITE,False,9)
+    # Compact original process illustration.
+    for i,label in enumerate(d["flow"]):
+        x=14+i*47
+        rect(c,x,227,41,12,[BLUE,TEAL,DARK,TEAL][i],2)
+        para(c,label,x+3,235.9,35,8.1,10,WHITE,True,9)
+        if i<3:
+            c.setStrokeColor(TEAL);c.setLineWidth(1.3)
+            c.line((x+42)*mm,233*mm,(x+46)*mm,233*mm)
+            c.line((x+46)*mm,233*mm,(x+44)*mm,235*mm)
+            c.line((x+46)*mm,233*mm,(x+44)*mm,231*mm)
+    para(c,d["flow_note"],14,224,182,8.1,10,GRAY,False,8)
+    para(c,d["platform_title"],14,210,117,13.2,16,TEAL,True,8)
+    y=200
+    for i,(title,body) in enumerate(d["platforms"]):
+        rect(c,14,y-15,113,15,PALE if i%2==0 else WHITE,1.3)
+        para(c,title,17,y-2,28,8.5,10,INK,True,12)
+        para(c,body,47,y-2,77,8,10,INK,False,13)
+        y-=16
+    rect(c,132,153,64,48,NAVY,2.8)
+    fit(c,screens/"web-cloud-drives-fixture.png",134,155,60,44)
+    para(c,d["web_caption"],132,150,64,7,9,GRAY,False,8)
+    para(c,d["connect_title"],14,139,182,13.2,16,TEAL,True,8)
+    for i,(title,body) in enumerate(d["connect"]):
+        x=14+(i%2)*94
+        y=128-(i//2)*28
+        rect(c,x,y-25,88,25,PALE,2)
+        para(c,title,x+4,y-3,80,10,12,INK,True,9)
+        para(c,body,x+4,y-12,80,8.4,11,GRAY,False,12)
+    para(c,d["scope"],14,69,182,8,10.5,GRAY,False,19)
+    rect(c,0,0,210,44,NAVY)
+    para(c,d["cta"],14,36,182,19,23,WHITE,True,12)
+    para(c,d["cta_sub"],14,23,182,9,12,MINT,False,7)
+    para(c,"github.com/desalvo/multi-backup  |  EUPL-1.2",14,11,182,9,12,WHITE,True,6)
+    c.linkURL("https://github.com/desalvo/multi-backup",(14*mm,3*mm,196*mm,13*mm),relative=0)
+    c.showPage()
+
+
+def build(lang,out,screens,covers):
+    name=out/f"Multi-Backup-Brochure-{lang}.pdf"
+    c=canvas.Canvas(str(name),pagesize=A4,pageCompression=1)
     c.setTitle("Multi Backup")
     c.setAuthor("Multi Backup Project")
-    layout.LABELS[lang]["guide"] = "BROCHURE ILLUSTRATIVA" if lang == "IT" else "ILLUSTRATED OVERVIEW"
-    for i, (title, lead, paragraphs, flow, shot) in enumerate(TEXT[lang], 1):
-        y = layout.page(c, lang, "Multi Backup", f"{i:02d}", title, lead)
-        for paragraph in paragraphs:
-            y = layout.put(c, layout.p(paragraph), y, gap=9)
-        y = layout.diagram(c, flow, y)
-        y = layout.picture(c, screenshots/shot, layout.LABELS[lang]["fixture" if "fixture" in shot else "screen"], y, max_mm=95)
-        layout.put(c, layout.p("Software libero e gratuito · EUPL-1.2" if lang == "IT" else "Free and open-source software · EUPL-1.2", "sub"), y)
-        c.showPage()
+    first(c,TEXT[lang],artwork(covers,lang),screens)
+    second(c,TEXT[lang],screens)
     c.save()
+    with fitz.open(name) as doc:
+        assert len(doc)==2 and len(doc[0].get_images())>=2 and doc[1].get_images()
+        for page in doc:
+            assert all(b[0]>=0 and b[1]>=0 and b[2]<=page.rect.width+1 and b[3]<=page.rect.height+1
+                       for b in page.get_text("blocks"))
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--screenshots", type=Path, required=True)
-    args = parser.parse_args()
-    args.out.mkdir(parents=True, exist_ok=True)
-    for lang in ("IT", "EN"):
-        build(lang, args.out, args.screenshots)
+if __name__=="__main__":
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--out",type=Path,required=True)
+    parser.add_argument("--screenshots",type=Path,required=True)
+    parser.add_argument("--covers",type=Path,default=Path("docs/assets/approved-photographic-covers.zip"))
+    args=parser.parse_args()
+    args.out.mkdir(parents=True,exist_ok=True)
+    for lang in ("IT","EN"):
+        build(lang,args.out,args.screenshots,args.covers)

@@ -29,7 +29,8 @@ snapshot="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["id"
 mv "$root$old" "$root$new"
 test "$(native recovery identify --root "$new" --identity "$key")" = "$id"
 test "$(native recovery resolve-root --registry "$registry" --identity "$key")" = "$new"
-test "$(native recovery resolve-stores --registry "$registry" --identity "$key")" = "$new"
+resolved="$(native recovery resolve-stores --registry "$registry" --identity "$key")"
+[[ "$resolved" == "$new" ]] || { printf "Expected exact store path %s, got %s\\n" "$new" "$resolved" >&2; exit 1; }
 native storage verify --root "$new" --identity "$key" --id "$snapshot"
 native storage restore --root "$new" --identity "$key" --id "$snapshot" --destination /var/lib/multi-backup/recovery-output
 cmp "$root/var/lib/multi-backup/recovery-fixture/proof" "$root/var/lib/multi-backup/recovery-output/fixture/proof"
