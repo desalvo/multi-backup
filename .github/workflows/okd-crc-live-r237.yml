@@ -1,0 +1,47 @@
+name: Multi Backup - real virtual OKD/OpenShift CRC acceptance r237
+on:
+  push:
+    branches: ["ci/r237-okd-crc"]
+    paths:
+      - ".github/workflows/okd-crc-live-r237.yml"
+      - "scripts/ci/okd-crc-r237.sh"
+      - "tests/kubernetes/test-okd-crc-r237.sh"
+      - "deploy/openshift/**"
+      - "Dockerfile"
+      - "rust/**"
+      - "rust-server/**"
+  workflow_dispatch:
+    inputs:
+      preset:
+        type: choice
+        options: [okd, openshift]
+        default: okd
+permissions:
+  contents: read
+concurrency:
+  group: mb-okd-crc-r237-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  crc:
+    name: Actual CRC VM SCC admission, encrypted PVC and native restore
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env:
+      MB_CRC_PRESET: ${{ inputs.preset || 'okd' }}
+      MB_CRC_PULL_SECRET: ${{ secrets.CRC_PULL_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Disposable runner preflight and real local CRC cluster
+        run: |
+          bash -n scripts/ci/okd-crc-r237.sh
+          bash -n tests/kubernetes/test-okd-crc-r237.sh
+          bash scripts/ci/okd-crc-r237.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r237-crc-${{ inputs.preset || 'okd' }}-evidence
+          path: okd-evidence/
+          retention-days: 14
+          if-no-files-found: error
