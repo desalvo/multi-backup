@@ -1324,3 +1324,8 @@ See [LXC templates and first-run guide](LXC_TEMPLATES_R221.md).
 
 ## r233 candidate supersession
 - Direct run lookup showed obsolete integrated r231 46924711473 still in progress at Lustre after PG failed and four Rust unit jobs were cancelled. Root exact-source gate now cancels only superseded runs in the same dedicated branch group (not independent subworkflows); only a fully green current-SHA run can produce evidence. This avoids queueing new candidates behind a known-failing obsolete run. No direct workflow cancellation/dispatch permission exposed in the connected API; use the normal push trigger. Full r233 acceptance pending.
+
+
+## r234 — verified native virtual robotics, repair LTFS upstream checkout
+- r233 integrated 46928130077 observed 34/37 check runs green, LTFS job and tape aggregate failed; macOS Intel still running at observation. Native mhVTL 143628964162 passed actual changer LTO-8, three guard tests, native movement, barcode checks, cartridge swap and byte-identical age recovery (artifact 15632223335). Actual r233 PG also passed. LTFS failed before runtime at missing uthash_submodule header. Initialize pinned submodule and attest gitlink/HEAD 2031adfd8cd6f8f498e0f4a9055648b19496f12e; retain build log and submodule list. No weakened checks or mock fallback.
+- r233 documentation artifact 15631863112 generated; publication intentionally refused because later commits changed source. Regenerate once for r234 via documentation revision. No claim of full current SHA gate or physical qualification.

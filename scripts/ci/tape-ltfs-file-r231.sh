@@ -41,13 +41,21 @@ git -C "$work/ltfs" fetch --depth 1 https://github.com/LinearTapeFileSystem/ltfs
 git -C "$work/ltfs" checkout -q --detach FETCH_HEAD
 test "$(git -C "$work/ltfs" rev-parse HEAD)" = "$pin"
 printf '%s\n' "$pin" > "$evidence/ltfs-sha"
+# The upstream gitlink is pinned by the LTFS commit; never follow a floating
+# dependency branch or replace the library with an unverified system header.
+uthash_pin=2031adfd8cd6f8f498e0f4a9055648b19496f12e
+test "$(git -C "$work/ltfs" ls-tree HEAD src/libltfs/uthash_submodule | awk '{print $3}')" = "$uthash_pin"
+git -C "$work/ltfs" submodule update --init --recursive --depth 1
+test "$(git -C "$work/ltfs/src/libltfs/uthash_submodule" rev-parse HEAD)" = "$uthash_pin"
+test -s "$work/ltfs/src/libltfs/uthash_submodule/src/uthash.h"
+git -C "$work/ltfs" submodule status --recursive > "$evidence/ltfs-submodules.txt"
 (
   cd "$work/ltfs"
   ./autogen.sh
   ./configure --disable-snmp --prefix=/usr/local
   make -j2
   sudo make install
-)
+) 2>&1 | tee "$evidence/ltfs-build.log"
 sudo ldconfig
 command -v ltfs
 command -v mkltfs
