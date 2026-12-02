@@ -24,3 +24,5 @@ tre host fisici HA, notarizzazione/firma o app mobili su hardware reale.
 
 ## Edizione illustrativa in due pagine
 Le brochure riutilizzano un ritaglio dell'opera sintetica approvata, verificata con SHA-256, e screenshot dell'applicazione acquisiti dalla pipeline. Diagrammi e impaginazione sono disegnati dal generatore; nessuna immagine stock o fotografia di terzi viene scaricata. La didascalia distingue l'illustrazione sintetica dall'interfaccia effettiva. Non sono richieste licenze fotografiche aggiuntive per il materiale approvato; restano i limiti sui diritti di terzi sopra indicati.
+
+Both brochure pages now include prominent photographic artwork: the hero uses the approved brochure image and the second-page infrastructure panel uses approved handbook artwork, each verified against its original checksum. Both also contain actual UI screenshots. No third-party stock image retrieval or separate image license is involved; the earlier third-party-rights caveat remains.

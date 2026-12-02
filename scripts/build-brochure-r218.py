@@ -72,7 +72,8 @@ TEXT = {
         "scope": "I ruoli di backup e ripristino variano per connettore. Alcuni profili sono in anteprima; consulta la matrice del manuale. I client mobili sono remoti, non eseguono backup del dispositivo.",
         "cta": "Scopri Multi Backup",
         "cta_sub": "Documentazione, codice e distribuzioni del progetto",
-        "web_caption": "Console web responsive, dati dimostrativi."
+        "web_caption": "Console web responsive, dati dimostrativi.",
+        "photo_caption": "Illustrazione fotografica sintetica"
     },
     "EN": {
         "headline": ["Protect today.", "Recover tomorrow."],
@@ -106,7 +107,8 @@ TEXT = {
         "scope": "Backup and restore roles vary by connector. Some profiles are previews; see the handbook matrix. Mobile clients access the server, not local device backups.",
         "cta": "Discover Multi Backup",
         "cta_sub": "Project documentation, source and distributions",
-        "web_caption": "Responsive web console, demonstration data."
+        "web_caption": "Responsive web console, demonstration data.",
+        "photo_caption": "Synthetic photographic illustration"
     }
 }
 
@@ -140,8 +142,9 @@ def fit(c,path,x,y,w,h):
                     y*mm+(h*mm-ih*scale)/2,iw*scale,ih*scale)
 
 
-def artwork(archive,lang):
-    name=f"Multi-Backup-Brochure-{lang}.pdf"
+def artwork(archive,lang,secondary=False):
+    name=({"IT":"Multi-Backup-Manuale-Utente-IT.pdf","EN":"Multi-Backup-User-Manual-EN.pdf"}[lang]
+          if secondary else f"Multi-Backup-Brochure-{lang}.pdf")
     with ZipFile(archive) as z:
         hashes=dict((n,d) for d,n in (line.split("  ",1) for line in
                     z.read("SHA256SUMS").decode("ascii").splitlines()))
@@ -154,7 +157,7 @@ def artwork(archive,lang):
     with Image.open(io.BytesIO(raw)) as im:
         im=im.convert("RGB")
         w,h=im.size
-        ratio=210/82
+        ratio=77/51 if secondary else 210/82
         ch=min(h,int(w/ratio))
         cw=min(w,int(ch*ratio))
         left=(w-cw)//2
@@ -194,11 +197,16 @@ def first(c,d,art,screens):
     c.showPage()
 
 
-def second(c,d,screens):
+def second(c,d,screens,photo):
+    # A second prominent photographic panel, not stock art or a fake UI.
     rect(c,0,246,210,51,NAVY)
-    para(c,"MULTI BACKUP",14,285,182,10,12,MINT,True,6)
-    para(c,d["page2"],14,274,182,22.5,27,WHITE,True,20)
-    para(c,d["sub"],14,255,182,9.5,12,WHITE,False,9)
+    c.drawImage(photo,133*mm,246*mm,77*mm,51*mm)
+    rect(c,131.5,246,1.5,51,TEAL)
+    para(c,"MULTI BACKUP",14,285,112,10,12,MINT,True,6)
+    para(c,d["page2"],14,274,112,21,24,WHITE,True,19)
+    para(c,d["sub"],14,254,112,9,11,WHITE,False,8)
+    rect(c,133,246,77,5,NAVY)
+    para(c,d["photo_caption"],135,250,73,6.6,8,WHITE,False,4)
     # Compact original process illustration.
     for i,label in enumerate(d["flow"]):
         x=14+i*47
@@ -242,10 +250,10 @@ def build(lang,out,screens,covers):
     c.setTitle("Multi Backup")
     c.setAuthor("Multi Backup Project")
     first(c,TEXT[lang],artwork(covers,lang),screens)
-    second(c,TEXT[lang],screens)
+    second(c,TEXT[lang],screens,artwork(covers,lang,secondary=True))
     c.save()
     with fitz.open(name) as doc:
-        assert len(doc)==2 and len(doc[0].get_images())>=2 and doc[1].get_images()
+        assert len(doc)==2 and all(len(page.get_images())>=2 for page in doc)
         for page in doc:
             assert all(b[0]>=0 and b[1]>=0 and b[2]<=page.rect.width+1 and b[3]<=page.rect.height+1
                        for b in page.get_text("blocks"))

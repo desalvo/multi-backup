@@ -58,16 +58,20 @@ grep -q '^\$argon2id\$' "$stage/admin-hash"
 if [[ "$storage_mode" == recover ]]; then
   install -m0600 "$recovery_key" "$stage/age-identity"
   install -m0600 "$recovery_registry" "$stage/storage-registry.json"
-  # Validate the registry/key while still staged; do not generate a new identity.
-  /usr/bin/multi-backup-native recovery discover --registry "$stage/storage-registry.json" --identity "$stage/age-identity"
-  data="$(/usr/bin/multi-backup-native recovery resolve-root --registry "$stage/storage-registry.json" --identity "$stage/age-identity")"
-  /usr/bin/multi-backup-native recovery resolve-stores --registry "$stage/storage-registry.json" --identity "$stage/age-identity" > "$stage/store-paths"
+  # Preflight with the actual service account BEFORE publishing irreversible
+  # credentials. The stage remains root-owned and only traversable by its group.
+  chgrp multi-backup "$stage"
+  chmod 0710 "$stage"
+  chown multi-backup:multi-backup "$stage/age-identity" "$stage/storage-registry.json"
+  recover_native() { runuser -u multi-backup -- /usr/bin/multi-backup-native recovery "$@" --registry "$stage/storage-registry.json" --identity "$stage/age-identity"; }
+  recover_native discover
+  data="$(recover_native resolve-root)"
+  recover_native resolve-stores > "$stage/store-paths"
   [[ "$data" =~ ^/[a-zA-Z0-9._/-]+$ && "$data" != / ]] || { echo "Use a simple absolute mount path for systemd." >&2; exit 1; }
   # Validate all writable store paths before publishing any credentials.
   while IFS= read -r path; do
     [[ "$path" =~ ^/[a-zA-Z0-9._/-]+$ && "$path" != / ]] || { echo "Unsupported systemd mount path." >&2; exit 1; }
   done < "$stage/store-paths"
-  # The actual service account must have access, not just root.
   echo "Reusing authenticated store at $data"
 else
   age-keygen -o "$stage/age-identity" >/dev/null 2>&1

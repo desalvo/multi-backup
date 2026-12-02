@@ -117,7 +117,7 @@ jobs:
                           for ref in xobjects.get_object().values():
                               if ref.get_object().get("/Subtype")=="/Image":
                                   embedded+=1
-              minimum_images=10 if "Manual" in filename else 3
+              minimum_images=10 if "Manual" in filename else 4
               assert embedded>=minimum_images,(filename,embedded,"missing real UI screenshots")
               print(filename,len(pdf.pages),"pages",embedded,"embedded raster images")
           PY
@@ -143,6 +143,7 @@ jobs:
                   assert len(doc)==len(src)+int(manual) and doc[0].get_images(), p
                   if not manual:
                       assert len(doc)==2,(p,"brochure must be two pages")
+                      assert all(len(page.get_images())>=2 for page in doc),(p,"each brochure page needs artwork and UI")
                   text=" ".join(page.get_text() for page in doc)
                   for marker in ("Tape","Cyrus","Proxmox"):
                       assert marker.lower() in text.lower(), (p,marker)

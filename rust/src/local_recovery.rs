@@ -95,7 +95,7 @@ impl Registry{
         self.validate()?;
         let mut found:BTreeMap<(Kind,String),Vec<PathBuf>>=BTreeMap::new();
         let mut problems=Vec::new();
-        let mut seen=BTreeSet::new();
+        let mut seen:BTreeMap<PathBuf,usize>=BTreeMap::new();
         let mut dirs=0usize;
         let mut roots=self.entities.iter().map(|e|e.previous_path.clone()).collect::<Vec<_>>();
         roots.extend(self.search_roots.iter().cloned());
@@ -118,7 +118,7 @@ impl Registry{
                 let entry=match entry{Ok(v)=>v,Err(e)=>{problems.push(format!("Search error: {e}"));continue;}};
                 if !entry.file_type().is_dir(){continue;}
                 let p=entry.path();
-                if !seen.insert(p.to_path_buf()){walk.skip_current_dir();continue;}
+                // An explicit root nested in a broader search can have more\n                // remaining depth. Do not lose that deeper search budget.\n                let remaining=3usize.saturating_sub(entry.depth());\n                if seen.get(p).is_some_and(|depth|*depth>=remaining){walk.skip_current_dir();continue;}\n                seen.insert(p.to_path_buf(),remaining);
                 dirs+=1;
                 if dirs>MAX_DIRS{return Err("Recovery search exceeded 4096 directories; narrow search roots".into());}
                 if entry.depth()>0&&entry.file_name().to_string_lossy().starts_with('.') {walk.skip_current_dir();continue;}
@@ -222,6 +222,21 @@ mod tests{
         let (actual,_)=report.resolve_checked(&old,Kind::Directory,Path::new("/unused")).unwrap();
         assert_eq!(actual.as_os_str(),moved.as_os_str());
         assert_eq!(report.remap_registered(&old).unwrap().as_os_str(),moved.as_os_str());
+    }
+    #[test]fn nested_explicit_search_root_gets_full_depth_budget(){
+        let tmp=tempfile::tempdir().unwrap();
+        let root=fs::canonicalize(tmp.path()).unwrap();
+        let nested=root.join("one/two");
+        let moved=nested.join("three/four");
+        fs::create_dir_all(&moved).unwrap();
+        let marker=mark_directory(&moved).unwrap();
+        let registry=Registry{schema:1,entities:vec![
+            Entity{id:"a".repeat(64),kind:Kind::Store,previous_path:root.join("missing-store"),primary:true},
+            Entity{id:marker,kind:Kind::Directory,previous_path:root.join("missing-source"),primary:false}
+        ],search_roots:vec![root.clone(),nested],scan_local_mounts:false};
+        let report=registry.discover(Path::new("/unused")).unwrap();
+        assert_eq!(report.entities[1].candidates,vec![moved]);
+        assert_eq!(report.entities[1].status,"moved");
     }
     #[test]fn marker_relocation_duplicate_and_missing(){
         let tmp=tempfile::tempdir().unwrap();let root=fs::canonicalize(tmp.path()).unwrap();
