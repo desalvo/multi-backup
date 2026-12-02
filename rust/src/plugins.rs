@@ -828,7 +828,7 @@ mod tests {
             if any_ready {assert!(matches!(plugin.id,
                 "posix"|"s3"|"cephfs"|"rbd"|"iscsi"|"mysql"|
                 "postgresql"|"oracle"|"anti-ransomware-vault"|
-                "webdav"|"ssh"|"sshfs"|"lustre"|"nfs"|"smb"|"glusterfs"|"mail-server"|"tape-library"|"vmware"));}
+                "webdav"|"ssh"|"sshfs"|"lustre"|"nfs"|"smb"|"glusterfs"|"mail-server"|"tape-library"|"vmware"|"hdfs"));}
         }
         let p=plan(Mode::Backup,"posix","posix").unwrap();
         assert_eq!(p.source_stage,Stage::Ready);
