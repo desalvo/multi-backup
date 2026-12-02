@@ -1,0 +1,15 @@
+name: HDFS bounded readiness candidate
+on:
+  push:
+    branches: ['feature/plugin-hdfs-ready-candidate']
+    paths:
+      - '.github/workflows/hdfs-ready-candidate.yml'
+      - '.github/workflows/scoped-ready-r218.yml'
+      - 'rust/src/plugins.rs'
+      - 'scripts/ci/readiness-r240.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  provider-qualification:
+    uses: ./.github/workflows/scoped-ready-r218.yml
