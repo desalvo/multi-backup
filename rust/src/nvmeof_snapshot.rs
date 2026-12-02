@@ -68,14 +68,36 @@ fn attr(p:PathBuf)->Res<String>{
 }
 fn attest(s:&Snapshot,opened:&File)->Res<()>{
     s.validate()?;
-    let (controller,name)=device_parts(&s.device)?;
-    let c=Path::new("/sys/class/nvme").join(controller);
+    let (_,name)=device_parts(&s.device)?;
     let b=Path::new("/sys/class/block").join(name);
-    let ctrl=fs::canonicalize(&c)?;
     let ns=fs::canonicalize(&b)?;
-    if !ns.starts_with(&ctrl) {
-        return Err("Namespace not directly attached to pinned controller (multipath unsupported)".into());
+    // The block namespace index is not necessarily the controller index:
+    // Linux native multipath exposes a subsystem head even with one path.
+    // Bind through kernel topology; reject more than one eligible controller.
+    let mut candidates=Vec::new();
+    for item in fs::read_dir("/sys/class/nvme")? {
+        let item=item?;
+        let name=item.file_name();
+        let name=name.to_str().ok_or("Non-UTF8 controller name")?;
+        if !name.strip_prefix("nvme").is_some_and(numeric){continue;}
+        let c=item.path();
+        let ctrl=fs::canonicalize(&c)?;
+        let direct=ns.starts_with(&ctrl);
+        let head=ns.parent().filter(|p|
+            p.file_name().and_then(|x|x.to_str()).is_some_and(|x|
+                x.strip_prefix("nvme-subsys").is_some_and(numeric)));
+        let linked=if let Some(subsys)=head {
+            let class=Path::new("/sys/class/nvme-subsystem")
+                .join(subsys.file_name().ok_or("Invalid subsystem path")?);
+            fs::canonicalize(&class).ok().as_deref()==Some(subsys)&&
+                fs::canonicalize(subsys.join(name)).ok().as_ref()==Some(&ctrl)
+        }else{false};
+        if direct||linked {candidates.push(c);}
     }
+    if candidates.len()!=1 {
+        return Err("Namespace must have exactly one kernel-attested controller".into());
+    }
+    let c=candidates.pop().ok_or("Missing controller")?;
     let m=opened.metadata()?;
     let current=fs::symlink_metadata(&s.device)?;
     if !m.file_type().is_block_device()||!current.file_type().is_block_device()||m.rdev()!=current.rdev(){
