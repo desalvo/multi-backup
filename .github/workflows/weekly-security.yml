@@ -8,6 +8,7 @@ on:
     paths:
       - '.github/workflows/weekly-security.yml'
       - 'docs/SECURITY_CREDENTIALS_AND_RISK.md'
+      - '.github/dependabot.yml'
 permissions:
   contents: read
 concurrency:
@@ -27,13 +28,19 @@ jobs:
         id: python
         shell: bash
         run: |
-          set -uo pipefail
+          set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/mb-audit"
           source "$RUNNER_TEMP/mb-audit/bin/activate"
           python -m pip install 'pip-audit==2.10.1' 'bandit>=1.7,<2' || exit 1
           rc=0
           for req in requirements.txt requirements-docs.txt; do
-            python -m pip_audit -r "$req" > "$RUNNER_TEMP/mb-pip-audit.log" 2>&1 || rc=1
+            python -m pip_audit -r "$req" --format json --output "$RUNNER_TEMP/mb-$req.json" > "$RUNNER_TEMP/mb-$req.log" 2>&1 || rc=1
+            # Only counts are public; advisory details remain in the private review process.
+            if [ -s "$RUNNER_TEMP/mb-$req.json" ]; then
+              python -c 'import json,sys; p=json.load(open(sys.argv[1])); print("Dependency advisories:",sum(len(d.get("vulns",[])) for d in p.get("dependencies",[])))' "$RUNNER_TEMP/mb-$req.json" || rc=1
+            else
+              rc=1
+            fi
           done
           # Never publish potentially sensitive scanner output from source lines.
           bandit -q -r . -x ./tests,./.git -ll > "$RUNNER_TEMP/mb-bandit.log" 2>&1 || rc=1
@@ -43,7 +50,7 @@ jobs:
         if: always()
         shell: bash
         run: |
-          set -uo pipefail
+          set -euo pipefail
           cargo install cargo-audit --version 0.22.2 --locked > "$RUNNER_TEMP/mb-rust-install.log" 2>&1 || exit 1
           rc=0
           for component in rust rust-server rust-desktop; do
@@ -64,6 +71,7 @@ jobs:
           set -euo pipefail
           docker pull ghcr.io/gitleaks/gitleaks:v8.28.0
           docker run --rm --network none --read-only --cap-drop ALL \
+            --user "$(id -u):$(id -g)" --env HOME=/tmp --tmpfs /tmp:rw,noexec,nosuid,size=64m \
             -v "$GITHUB_WORKSPACE:/repo:ro" \
             ghcr.io/gitleaks/gitleaks:v8.28.0 git --redact=100 --no-banner /repo \
             > "$RUNNER_TEMP/mb-gitleaks.log" 2>&1
