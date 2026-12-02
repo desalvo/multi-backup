@@ -732,6 +732,21 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
         return Ok(());
     }
     let args:Vec<String>=std::env::args().skip(1).collect();
+    if args.first().is_some_and(|s|s=="list-endpoint-transfers"){
+        if args.len()!=1{return Err("Usage: multi-backup-server list-endpoint-transfers".into());}
+        tokio::task::spawn_blocking(move||->Result<(),Box<dyn std::error::Error+Send+Sync>>{
+            let db=cluster::Database::configured()?.ok_or("Cluster DB not configured")?;
+            println!("{}",serde_json::to_string_pretty(&db.external_transfers()?)?);Ok(())
+        }).await??;return Ok(());
+    }
+    if args.first().is_some_and(|s|s=="release-endpoint-transfer"){
+        if args.len()!=3||args[2]!="FENCED"{return Err("Usage: multi-backup-server release-endpoint-transfer TICKET FENCED (all owning processes stopped and I/O verified terminated)".into());}
+        tokio::task::spawn_blocking(move||->Result<(),Box<dyn std::error::Error+Send+Sync>>{
+            let db=cluster::Database::configured()?.ok_or("Cluster DB not configured")?;
+            if !db.release_external(&args[1])?{return Err("Unknown transfer ticket".into());}
+            println!("Released explicitly fenced external transfer");Ok(())
+        }).await??;return Ok(());
+    }
     if args.first().is_some_and(|s|s=="configure-endpoint-budget"){
         if args.len()<5{return Err("Usage: multi-backup-server configure-endpoint-budget source|destination GROUP MAX_JOBS|- MAX_LOGICAL_BPS|- [ALIAS ...] (both '-' and no aliases removes policy)".into());}
         let jobs=if args[3]=="-"{None}else{Some(args[3].parse::<i32>()?)};

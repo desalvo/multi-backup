@@ -249,7 +249,7 @@ async function loadEndpointBudgets(){
   for(const p of data.policies){
     const row=el("div",undefined,"cluster-record");
     row.append(el("strong",(p.direction==="source"?"Sorgente":"Destinazione")+" · "+p.endpoint_id),
-      el("small",p.active_jobs+"/"+(p.max_jobs??"∞")+" job attivi/in riconciliazione · "+p.reserved_bps+"/"+(p.max_bps??"∞")+" byte/s prenotati"),
+      el("small",p.active_jobs+"/"+(p.max_jobs??"∞")+" job attivi/in riconciliazione · "+p.reserved_bps+"/"+(p.max_bps??"∞")+" byte/s payload prenotati"),
       el("small","Job senza prenotazione banda: "+p.unaccounted_jobs+" · alias: "+p.aliases.join(", "),"muted"));
     const edit=el("button","Modifica");edit.type="button";edit.addEventListener("click",()=>{
       endpointField("direction").value=p.direction;endpointField("id").value=p.endpoint_id;

@@ -40,7 +40,23 @@ jobs:
         with:
           packages: "platforms;android-35 build-tools;35.0.0 platform-tools"
       - name: Compile genuine native unsigned APK
-        run: gradle -p mobile/android --no-daemon :app:assembleRelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4; do
+            log="$(mktemp)"
+            if gradle -p mobile/android --no-daemon :app:assembleRelease 2>&1 | tee "$log"; then
+              rm -f "$log"
+              exit 0
+            fi
+            if ! grep -Eq 'Received status code (429|502|503|504) from server' "$log" || [ "$attempt" -eq 4 ]; then
+              rm -f "$log"
+              exit 1
+            fi
+            rm -f "$log"
+            sleep "$((attempt * 45))"
+          done
+          exit 1
       - name: Verify unsigned output and source SHA
         run: |
           set -euo pipefail

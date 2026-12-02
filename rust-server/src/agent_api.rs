@@ -379,6 +379,15 @@ pub async fn upload(State(state):State<AppState>,headers:HeaderMap,
         .map_or(true,|result|result.is_err()){
         return error(StatusCode::SERVICE_UNAVAILABLE,"server_resource_threshold_reached");
     }
+    let reservation_db=db.clone();
+    let selector=format!("agent:{}",verified.agent_id);
+    let requested=verified.limits.max_transfer_bytes_per_sec;
+    let reservation=match tokio::task::spawn_blocking(move||
+        reservation_db.reserve_external(Some(&selector),Some("agent:spool"),requested)).await{
+        Ok(Ok(Some(ticket)))=>ticket,
+        Ok(Ok(None))=>return error(StatusCode::TOO_MANY_REQUESTS,"endpoint_budget_busy_retry"),
+        _=>return error(StatusCode::SERVICE_UNAVAILABLE,"endpoint_budget_unavailable")
+    };
     let folder=match spool_directory(){
         Ok(v)=>v,Err(_)=>return error(StatusCode::SERVICE_UNAVAILABLE,"encrypted_spool_unavailable")
     };
@@ -399,31 +408,27 @@ pub async fn upload(State(state):State<AppState>,headers:HeaderMap,
     let mut digest=Sha256::new();
     let mut bytes=0u64;
     let mut prefix=Vec::with_capacity(24);
-    let transfer_rate=verified.limits.max_transfer_bytes_per_sec;
-    let mut transfer_window=tokio::time::Instant::now();
-    let mut bytes_this_second=0u64;
+    let transfer_rate=reservation.rate;
     let mut failed=false;
     while let Some(chunk)=stream.next().await{
         let Ok(data)=chunk else {failed=true;break};
         bytes=bytes.saturating_add(data.len() as u64);
         if bytes>MAX_UPLOAD_BYTES || bytes>form.encrypted_bytes {failed=true;break;}
+        // Pace *every* byte, including a transport frame larger than a
+        // full second's budget. Do not accumulate idle-time burst credit.
         if let Some(limit)=transfer_rate {
-            if transfer_window.elapsed()>=std::time::Duration::from_secs(1){
-                transfer_window=tokio::time::Instant::now();bytes_this_second=0;
+            let quantum=(limit/10).clamp(1,65536) as usize;
+            for part in data.chunks(quantum){
+                tokio::time::sleep(std::time::Duration::from_secs_f64(part.len() as f64/limit as f64)).await;
+                if output.write_all(part).await.is_err(){failed=true;break;}
             }
-            if bytes_this_second.saturating_add(data.len() as u64)>limit{
-                tokio::time::sleep(std::time::Duration::from_secs(1)
-                    .saturating_sub(transfer_window.elapsed())).await;
-                transfer_window=tokio::time::Instant::now();bytes_this_second=0;
-            }
-            bytes_this_second=bytes_this_second.saturating_add(data.len() as u64);
-        }
+            if failed{break;}
+        }else if output.write_all(&data).await.is_err(){failed=true;break;}
         digest.update(&data);
         if prefix.len()<24 {
             let n=(24-prefix.len()).min(data.len());
             prefix.extend_from_slice(&data[..n]);
         }
-        if output.write_all(&data).await.is_err(){failed=true;break;}
     }
     if output.flush().await.is_err()||output.sync_all().await.is_err(){failed=true;}
     drop(output);

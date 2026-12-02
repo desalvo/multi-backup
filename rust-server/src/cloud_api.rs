@@ -66,6 +66,26 @@ async fn can_write(state:&AppState,headers:&HeaderMap,delete:bool)
     }
     Ok(auth.user)
 }
+// The guard is owned by the blocking worker, not by the HTTP future.
+// A disconnected browser cannot free capacity while rclone still runs.
+async fn endpoint_operation<T:Send+'static>(
+    state:&AppState,provider:&str,read:bool,write:bool,
+    work:impl FnOnce()->Result<T,Box<dyn std::error::Error+Send+Sync>>+Send+'static
+)->Result<T,ApiError>{
+    let db=state.0.cluster.clone();let selector=format!("cloud:{provider}");
+    tokio::task::spawn_blocking(move||{
+        let reservation=if let Some(db)=db{
+            Some(db.reserve_external(read.then_some(selector.as_str()),write.then_some(selector.as_str()),None)
+              .map_err(|_|denied(StatusCode::SERVICE_UNAVAILABLE,"endpoint_budget_unavailable"))?
+              .ok_or_else(||denied(StatusCode::TOO_MANY_REQUESTS,"endpoint_budget_busy_retry"))?)
+        }else{None};
+        let rate=reservation.as_ref().and_then(|v|v.rate);
+        let result=cloud_drive::with_transfer_limit(rate,work)
+            .map_err(|_|denied(StatusCode::BAD_GATEWAY,"cloud_provider_operation_failed"));
+        drop(reservation);
+        result
+    }).await.map_err(|_|denied(StatusCode::SERVICE_UNAVAILABLE,"cloud_worker_failed"))?
+}
 pub async fn remotes(State(state):State<AppState>,headers:HeaderMap)
     ->Result<Json<Value>,ApiError>{
     can_read(&state,&headers).await?;
@@ -83,20 +103,18 @@ pub async fn list(State(state):State<AppState>,headers:HeaderMap,
                   Query(req):Query<Selection>)->Result<Json<Value>,ApiError>{
     can_read(&state,&headers).await?;
     let cfg=config(&state)?;
-    let list=tokio::task::spawn_blocking(move||
-            cloud_drive::list(&cfg,&req.provider,&req.path))
-        .await.map_err(|_|denied(StatusCode::SERVICE_UNAVAILABLE,"cloud_worker_failed"))?
-        .map_err(|_|denied(StatusCode::BAD_GATEWAY,"cloud_provider_listing_failed"))?;
+    let provider=req.provider.clone();
+    let list=endpoint_operation(&state,&provider,true,false,move||
+        cloud_drive::list(&cfg,&req.provider,&req.path)).await?;
     Ok(Json(list))
 }
 pub async fn download(State(state):State<AppState>,headers:HeaderMap,
               Query(req):Query<Selection>)->Result<Response,ApiError>{
     can_read(&state,&headers).await?;
     let cfg=config(&state)?;
-    let bytes=tokio::task::spawn_blocking(move||
-            cloud_drive::read(&cfg,&req.provider,&req.path,64*1024*1024))
-        .await.map_err(|_|denied(StatusCode::SERVICE_UNAVAILABLE,"cloud_worker_failed"))?
-        .map_err(|_|denied(StatusCode::BAD_GATEWAY,"cloud_download_failed_or_exceeds_64mib"))?;
+    let provider=req.provider.clone();
+    let bytes=endpoint_operation(&state,&provider,true,false,move||
+        cloud_drive::read(&cfg,&req.provider,&req.path,64*1024*1024)).await?;
     let mut response=(StatusCode::OK,bytes).into_response();
     response.headers_mut().insert(header::CONTENT_TYPE,
         HeaderValue::from_static("application/octet-stream"));
@@ -117,10 +135,9 @@ pub async fn upload(State(state):State<AppState>,headers:HeaderMap,
         return Err(denied(StatusCode::PAYLOAD_TOO_LARGE,"cloud_upload_exceeds_8mib"))
     }
     let cfg=config(&state)?;
-    let result=tokio::task::spawn_blocking(move||
-        cloud_drive::write_new(&cfg,&req.provider,&req.directory,&req.filename,&decoded))
-        .await.map_err(|_|denied(StatusCode::SERVICE_UNAVAILABLE,"cloud_worker_failed"))?
-        .map_err(|_|denied(StatusCode::BAD_GATEWAY,"cloud_create_new_or_verification_failed"))?;
+    let provider=req.provider.clone();
+    let result=endpoint_operation(&state,&provider,true,true,move||
+        cloud_drive::write_new(&cfg,&req.provider,&req.directory,&req.filename,&decoded)).await?;
     audit_actor(&state.0,"cloud_create_new_uploaded",&actor);
     Ok(Json(result))
 }
@@ -128,11 +145,9 @@ pub async fn delete(State(state):State<AppState>,headers:HeaderMap,
                     Json(req):Json<Deletion>)->Result<Json<Value>,ApiError>{
     let actor=can_write(&state,&headers,true).await?;
     let cfg=config(&state)?;
-    let result=tokio::task::spawn_blocking(move||
-        cloud_drive::delete_file(&cfg,&req.provider,&req.path,
-                                 &req.expected_sha256,&req.confirmation))
-        .await.map_err(|_|denied(StatusCode::SERVICE_UNAVAILABLE,"cloud_worker_failed"))?
-        .map_err(|_|denied(StatusCode::BAD_GATEWAY,"cloud_delete_denied_changed_or_failed"))?;
+    let provider=req.provider.clone();
+    let result=endpoint_operation(&state,&provider,true,true,move||
+        cloud_drive::delete_file(&cfg,&req.provider,&req.path,&req.expected_sha256,&req.confirmation)).await?;
     audit_actor(&state.0,"cloud_exact_file_deleted",&actor);
     Ok(Json(result))
 }
@@ -171,12 +186,12 @@ pub async fn inspect_backup(State(state):State<AppState>,headers:HeaderMap,
     let identity=state.0.identity.clone().ok_or_else(||denied(
         StatusCode::SERVICE_UNAVAILABLE,"age_identity_not_configured"))?;
     let workspace=state.0.exports.clone();
-    let result=tokio::task::spawn_blocking(move||{
+    let provider=req.provider.clone();
+    let result=endpoint_operation(&state,&provider,true,false,move||{
         std::fs::create_dir_all(&workspace)?;
         cloud_recovery::inspect(&cfg,&req.provider,&req.directory,
              &identity,&workspace,cloud_recovery::DEFAULT_MAX_BYTES)
-    }).await.map_err(|_|denied(StatusCode::SERVICE_UNAVAILABLE,"recovery_worker_failed"))?
-      .map_err(|_|denied(StatusCode::BAD_GATEWAY,"cloud_backup_authentication_failed"))?;
+    }).await?;
     audit_actor(&state.0,"cloud_backup_manifest_verified",&actor);
     Ok(Json(result))
 }
@@ -191,13 +206,13 @@ pub async fn restore_backup(State(state):State<AppState>,headers:HeaderMap,
         StatusCode::SERVICE_UNAVAILABLE,"age_identity_not_configured"))?;
     let workspace=state.0.exports.clone();
     let destination=workspace.join(format!("cloud-restore-{}",&super::random_token()[..24]));
-    let result=tokio::task::spawn_blocking(move||{
+    let provider=req.provider.clone();
+    let result=endpoint_operation(&state,&provider,true,false,move||{
         std::fs::create_dir_all(&workspace)?;
         cloud_recovery::restore(&cfg,&req.provider,&req.directory,
             &identity,&workspace,&destination,&req.selections,
             cloud_recovery::DEFAULT_MAX_BYTES)
-    }).await.map_err(|_|denied(StatusCode::SERVICE_UNAVAILABLE,"recovery_worker_failed"))?
-      .map_err(|_|denied(StatusCode::BAD_GATEWAY,"cloud_backup_restore_failed"))?;
+    }).await?;
     audit_actor(&state.0,"cloud_backup_selected_restore_completed",&actor);
     Ok(Json(result))
 }

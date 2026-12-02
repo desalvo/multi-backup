@@ -40,32 +40,6 @@ CREATE TABLE IF NOT EXISTS mb_cluster_storage (
   CHECK ((visibility='shared' AND owner_replica IS NULL)
       OR (visibility='node_local' AND owner_replica IS NOT NULL))
 );
--- Explicit per-storage admission policy: logical input bandwidth reservations,
--- NOT physical storage-write bandwidth or distributed network policing.
-CREATE TABLE IF NOT EXISTS mb_cluster_storage_budget (
-  storage_id TEXT PRIMARY KEY REFERENCES mb_cluster_storage(storage_id),
-  max_jobs INTEGER NOT NULL CHECK (max_jobs BETWEEN 1 AND 256),
-  max_input_bps BIGINT NOT NULL CHECK (max_input_bps >= 1024)
-);
--- Opt-in endpoint groups. Selectors are operator-managed exact source paths
--- or destination storage IDs; multiple aliases can share one policy.
-CREATE TABLE IF NOT EXISTS mb_cluster_endpoint_budget (
-  direction TEXT NOT NULL CHECK (direction IN ('source','destination')),
-  endpoint_id TEXT NOT NULL,
-  max_jobs INTEGER CHECK (max_jobs BETWEEN 1 AND 256),
-  max_bps BIGINT CHECK (max_bps >= 1024),
-  PRIMARY KEY(direction,endpoint_id),
-  CHECK (max_jobs IS NOT NULL OR max_bps IS NOT NULL),
-  CHECK (max_bps IS NULL OR max_bps >= 1024 * COALESCE(max_jobs,1))
-);
-CREATE TABLE IF NOT EXISTS mb_cluster_endpoint_alias (
-  direction TEXT NOT NULL,
-  selector TEXT NOT NULL,
-  endpoint_id TEXT NOT NULL,
-  PRIMARY KEY(direction,selector),
-  FOREIGN KEY(direction,endpoint_id)
-    REFERENCES mb_cluster_endpoint_budget(direction,endpoint_id) ON DELETE CASCADE
-);
 CREATE TABLE IF NOT EXISTS mb_cluster_replicas (
   replica_id TEXT PRIMARY KEY,
   max_jobs INTEGER NOT NULL CHECK (max_jobs BETWEEN 1 AND 256),
@@ -91,7 +65,6 @@ CREATE TABLE IF NOT EXISTS mb_cluster_jobs (
   result JSONB,
   CHECK (priority BETWEEN -100 AND 100)
 );
-ALTER TABLE mb_cluster_jobs ADD COLUMN IF NOT EXISTS reserved_input_bps BIGINT;
 -- Migrations are forward-compatible with an existing r039 preview DB.
 -- A crashed writer may continue running after losing PG connectivity: never
 -- recycle its lease before proving the old process is stopped.
@@ -169,6 +142,86 @@ CREATE TABLE IF NOT EXISTS mb_agent_uploads (
 ALTER TABLE mb_agent_uploads
   ADD COLUMN IF NOT EXISTS profile_sha256 TEXT;
 "#;
+// Historical preview builds accidentally changed migration 1. Recognize
+// exactly their reconstructed bytes, never accept an arbitrary checksum.
+const STORAGE_ADDITION:&str=r#"-- Explicit per-storage admission policy: logical input bandwidth reservations,
+-- NOT physical storage-write bandwidth or distributed network policing.
+CREATE TABLE IF NOT EXISTS mb_cluster_storage_budget (
+  storage_id TEXT PRIMARY KEY REFERENCES mb_cluster_storage(storage_id),
+  max_jobs INTEGER NOT NULL CHECK (max_jobs BETWEEN 1 AND 256),
+  max_input_bps BIGINT NOT NULL CHECK (max_input_bps >= 1024)
+);
+"#;
+const ENDPOINT_ADDITION:&str=r#"-- Opt-in endpoint groups. Selectors are operator-managed exact source paths
+-- or destination storage IDs; multiple aliases can share one policy.
+CREATE TABLE IF NOT EXISTS mb_cluster_endpoint_budget (
+  direction TEXT NOT NULL CHECK (direction IN ('source','destination')),
+  endpoint_id TEXT NOT NULL,
+  max_jobs INTEGER CHECK (max_jobs BETWEEN 1 AND 256),
+  max_bps BIGINT CHECK (max_bps >= 1024),
+  PRIMARY KEY(direction,endpoint_id),
+  CHECK (max_jobs IS NOT NULL OR max_bps IS NOT NULL),
+  CHECK (max_bps IS NULL OR max_bps >= 1024 * COALESCE(max_jobs,1))
+);
+CREATE TABLE IF NOT EXISTS mb_cluster_endpoint_alias (
+  direction TEXT NOT NULL,
+  selector TEXT NOT NULL,
+  endpoint_id TEXT NOT NULL,
+  PRIMARY KEY(direction,selector),
+  FOREIGN KEY(direction,endpoint_id)
+    REFERENCES mb_cluster_endpoint_budget(direction,endpoint_id) ON DELETE CASCADE
+);
+"#;
+const RATE_ADDITION:&str="ALTER TABLE mb_cluster_jobs ADD COLUMN IF NOT EXISTS reserved_input_bps BIGINT;\n";
+const ENDPOINT_MIGRATION:&str=r#"-- Explicit per-storage admission policy: logical input bandwidth reservations,
+-- NOT physical storage-write bandwidth or distributed network policing.
+CREATE TABLE IF NOT EXISTS mb_cluster_storage_budget (
+  storage_id TEXT PRIMARY KEY REFERENCES mb_cluster_storage(storage_id),
+  max_jobs INTEGER NOT NULL CHECK (max_jobs BETWEEN 1 AND 256),
+  max_input_bps BIGINT NOT NULL CHECK (max_input_bps >= 1024)
+);
+-- Opt-in endpoint groups. Selectors are operator-managed exact source paths
+-- or destination storage IDs; multiple aliases can share one policy.
+CREATE TABLE IF NOT EXISTS mb_cluster_endpoint_budget (
+  direction TEXT NOT NULL CHECK (direction IN ('source','destination')),
+  endpoint_id TEXT NOT NULL,
+  max_jobs INTEGER CHECK (max_jobs BETWEEN 1 AND 256),
+  max_bps BIGINT CHECK (max_bps >= 1024),
+  PRIMARY KEY(direction,endpoint_id),
+  CHECK (max_jobs IS NOT NULL OR max_bps IS NOT NULL),
+  CHECK (max_bps IS NULL OR max_bps >= 1024 * COALESCE(max_jobs,1))
+);
+CREATE TABLE IF NOT EXISTS mb_cluster_endpoint_alias (
+  direction TEXT NOT NULL,
+  selector TEXT NOT NULL,
+  endpoint_id TEXT NOT NULL,
+  PRIMARY KEY(direction,selector),
+  FOREIGN KEY(direction,endpoint_id)
+    REFERENCES mb_cluster_endpoint_budget(direction,endpoint_id) ON DELETE CASCADE
+);
+ALTER TABLE mb_cluster_jobs ADD COLUMN IF NOT EXISTS reserved_input_bps BIGINT;
+
+-- Durable reservations for authenticated server-side cloud and agent streams.
+-- No time-based eviction: a disconnected process might still transfer data.
+CREATE TABLE IF NOT EXISTS mb_endpoint_transfers (
+  ticket TEXT PRIMARY KEY,
+  source_selector TEXT,
+  destination_selector TEXT,
+  reserved_bps BIGINT CHECK(reserved_bps >= 1024),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK(source_selector IS NOT NULL OR destination_selector IS NOT NULL)
+);
+CREATE INDEX IF NOT EXISTS mb_endpoint_transfers_source ON mb_endpoint_transfers(source_selector);
+CREATE INDEX IF NOT EXISTS mb_endpoint_transfers_destination ON mb_endpoint_transfers(destination_selector);
+"#;
+fn historical_schema(version:u8)->String{
+    let anchor="CREATE TABLE IF NOT EXISTS mb_cluster_replicas (";
+    let additions=if version==227{STORAGE_ADDITION.to_owned()}
+        else{format!("{STORAGE_ADDITION}{ENDPOINT_ADDITION}")};
+    let text=SCHEMA.replacen(anchor,&format!("{additions}{anchor}"),1);
+    if version==227{text}else{text.replacen("-- Migrations are forward-compatible",
+        &format!("{RATE_ADDITION}-- Migrations are forward-compatible"),1)}
+}
 // Each migration is applied once under a PostgreSQL advisory transaction
 // lock, and the SHA256 is pinned. In future: APPEND a new migration, never
 // modify a previously applied version. Existing legacy deployments are
@@ -229,6 +282,7 @@ const MIGRATIONS:&[(i64,&str)]=&[
     (2,DB_BACKUP_SCHEMA),
     (3,DB_BACKUP_LEASE_SCHEMA),
     (4,MONITORING_SCHEMA),
+    (5,ENDPOINT_MIGRATION),
 ];
 fn migrate_schema(db:&mut Client)->Result<(),BoxError>{
     let mut tx=db.transaction()?;
@@ -250,8 +304,17 @@ fn migrate_schema(db:&mut Client)->Result<(),BoxError>{
         let checksum:String=row.get(1);
         let (expected_version,sql)=MIGRATIONS[position];
         let expected=hex::encode(Sha256::digest(sql.as_bytes()));
-        if version!=expected_version || checksum!=expected {
-            return Err(error("Database migration checksum/version mismatch: refusing startup"));
+        if version!=expected_version {
+            return Err(error("Database migration version mismatch: refusing startup"));
+        }
+        if checksum!=expected {
+            let known=version==1 && installed.len()<=4 && [227u8,228u8].iter().any(|v|
+                checksum==hex::encode(Sha256::digest(historical_schema(*v).as_bytes())));
+            if !known{return Err(error("Database migration checksum mismatch: refusing startup"));}
+            // The idempotent append-only migration below restores the full
+            // schema before commit. Unknown or partially modified ledgers fail.
+            tx.execute("UPDATE mb_schema_migrations SET checksum_sha256=$1 WHERE version=1 AND checksum_sha256=$2",
+                &[&expected,&checksum])?;
         }
     }
     for &(version,sql) in MIGRATIONS.iter().skip(installed.len()){
@@ -268,6 +331,15 @@ fn error(message:impl Display)->BoxError{message.to_string().into()}
 fn ident(value:&str)->bool{
     !value.is_empty()&&value.len()<=128&&
     value.bytes().all(|b|b.is_ascii_alphanumeric()||b"._-".contains(&b))
+}
+fn external_selector(direction:&str,selector:&str)->bool{
+    if let Some(provider)=selector.strip_prefix("cloud:"){
+        return matches!(provider,"dropbox"|"google-drive"|"icloud"|"onedrive"|"owncloud"|"nextcloud"|"box");
+    }
+    if let Some(agent)=selector.strip_prefix("agent:"){
+        return if direction=="source"{ident(agent)}else{agent=="spool"};
+    }
+    false
 }
 /// postgres 0.19 accepts sslmode=require but does not expose the libpq
 /// verify-full enum. We require the ADMINISTRATOR to spell verify-full in
@@ -311,6 +383,22 @@ fn strict_tls_dsn(input:&str)->Result<String,BoxError>{
 }
 #[derive(Clone)]
 pub struct Database {dsn:String}
+pub(crate) struct ExternalTransfer{db:Database,pub(crate) ticket:String,pub(crate) rate:Option<u64>}
+impl Drop for ExternalTransfer{
+    fn drop(&mut self){
+        let db=self.db.clone();let ticket=self.ticket.clone();
+        let release=move||{
+            if let Err(e)=db.release_external(&ticket){
+                eprintln!("Endpoint transfer {ticket} requires offline reconciliation: {e}");
+            }
+        };
+        // Never block a Tokio HTTP executor with the synchronous PG client.
+        // If process/DB dies before release, durable ticket safely remains.
+        if let Ok(handle)=tokio::runtime::Handle::try_current(){
+            handle.spawn_blocking(release);
+        }else{release();}
+    }
+}
 impl Database {
     /// Read-only monitoring must NEVER create or upgrade the database schema
     /// on a timer/poll. The regular service startup is the sole migration path.
@@ -544,7 +632,18 @@ impl Database {
                     UNION SELECT unnest($3::text[])))",
             &[&direction,&endpoint,&selectors])?.get(0);
         if busy{return Err(error("Stop or reconcile affected cluster jobs before changing endpoint policies"));}
+        let external_count=selectors.iter().filter(|v|external_selector(direction,v)).count();
+        if external_count>0&&external_count!=selectors.len(){
+            return Err(error("Do not mix logical filesystem and external transfer aliases in one policy"));
+        }
+        let external_busy:bool=tx.query_one("SELECT EXISTS(
+            SELECT 1 FROM mb_endpoint_transfers t
+            WHERE (CASE WHEN $1='source' THEN t.source_selector ELSE t.destination_selector END)
+            IN (SELECT selector FROM mb_cluster_endpoint_alias WHERE direction=$1 AND endpoint_id=$2
+                UNION SELECT unnest($3::text[])))",&[&direction,&endpoint,&selectors])?.get(0);
+        if external_busy{return Err(error("Stop or reconcile affected endpoint transfers first"));}
         for selector in selectors{
+            if external_selector(direction,selector){continue;}
             if direction=="source"{
                 let p=std::path::Path::new(selector);
                 if selector.len()>4096||!p.is_absolute()||p.components().any(|c|matches!(c,std::path::Component::ParentDir)){
@@ -563,6 +662,67 @@ impl Database {
         }
         tx.commit()?;Ok(())
     }
+    /// Atomically reserve a share of both endpoint budgets across replicas.
+    /// Record even uncapped requests so enabling a policy cannot race with
+    /// active older requests. Reservation remains on process death.
+    pub(crate) fn reserve_external(&self,source:Option<&str>,destination:Option<&str>,
+        requested:Option<u64>)->Result<Option<ExternalTransfer>,BoxError>{
+        if source.is_none()&&destination.is_none()
+            ||source.is_some_and(|s|!external_selector("source",s))
+            ||destination.is_some_and(|s|!external_selector("destination",s))
+            ||requested.is_some_and(|v|v<1024){
+            return Err(error("Invalid external endpoint reservation"));
+        }
+        let mut db=self.connect()?;let mut tx=db.transaction()?;
+        tx.query_one("SELECT pg_advisory_xact_lock(1296192083,226)",&[])?;
+        let rows=tx.query("SELECT p.direction,p.endpoint_id,p.max_jobs,p.max_bps
+            FROM mb_cluster_endpoint_alias a JOIN mb_cluster_endpoint_budget p
+              ON a.direction=p.direction AND a.endpoint_id=p.endpoint_id
+            WHERE (a.direction='source' AND a.selector=$1)
+               OR (a.direction='destination' AND a.selector=$2)",
+            &[&source,&destination])?;
+        let mut rate=requested.map(|v|v.min(i64::MAX as u64) as i64);
+        for row in &rows{
+            let jobs:Option<i32>=row.get(2);let cap:Option<i64>=row.get(3);
+            if let Some(cap)=cap{
+                let share=cap/i64::from(jobs.unwrap_or(1));
+                rate=Some(rate.map_or(share,|r|r.min(share)));
+            }
+        }
+        for row in &rows{
+            let direction:String=row.get(0);let id:String=row.get(1);
+            let jobs:Option<i32>=row.get(2);let cap:Option<i64>=row.get(3);
+            let used=tx.query_one("SELECT count(*),
+                COALESCE(sum(COALESCE(t.reserved_bps,$3::bigint)),0)::text
+                FROM mb_endpoint_transfers t JOIN mb_cluster_endpoint_alias a
+                  ON a.direction=$1 AND a.endpoint_id=$2
+                 AND a.selector=CASE WHEN $1='source' THEN t.source_selector ELSE t.destination_selector END",
+                &[&direction,&id,&cap])?;
+            let active:i64=used.get(0);let consumed=used.get::<_,String>(1).parse::<i128>()?;
+            if jobs.is_some_and(|n|active>=i64::from(n))
+              ||cap.is_some_and(|n|rate.is_none_or(|r|consumed+i128::from(r)>i128::from(n))){
+                return Ok(None);
+            }
+        }
+        let ticket=Uuid::new_v4().to_string();
+        tx.execute("INSERT INTO mb_endpoint_transfers(ticket,source_selector,destination_selector,reserved_bps)
+            VALUES($1,$2,$3,$4)",&[&ticket,&source,&destination,&rate])?;
+        tx.commit()?;
+        Ok(Some(ExternalTransfer{db:self.clone(),ticket,rate:rate.map(|r|r as u64)}))
+    }
+    pub(crate) fn release_external(&self,ticket:&str)->Result<bool,BoxError>{
+        if Uuid::parse_str(ticket).is_err(){return Err(error("Invalid transfer ticket"));}
+        Ok(self.connect()?.execute("DELETE FROM mb_endpoint_transfers WHERE ticket=$1",&[&ticket])?==1)
+    }
+    pub(crate) fn external_transfers(&self)->Result<Value,BoxError>{
+        let rows=self.connect()?.query("SELECT ticket,source_selector,destination_selector,
+            reserved_bps::text,created_at::text FROM mb_endpoint_transfers ORDER BY created_at LIMIT 501",&[])?;
+        let truncated=rows.len()>500;
+        Ok(json!({"truncated":truncated,"transfers":rows.into_iter().take(500).map(|r|json!({
+            "ticket":r.get::<_,String>(0),"source":r.get::<_,Option<String>>(1),
+            "destination":r.get::<_,Option<String>>(2),"reserved_bps":r.get::<_,Option<String>>(3),
+            "created":r.get::<_,String>(4)})).collect::<Vec<_>>()}))
+    }
     /// Reservations are admission accounting, not measured network throughput.
     pub(crate) fn endpoint_budgets(&self)->Result<Value,BoxError>{
         let mut db=self.connect()?;
@@ -574,14 +734,22 @@ impl Database {
             FROM mb_cluster_endpoint_budget p
             CROSS JOIN LATERAL (
                 SELECT count(*) AS jobs,
-                       COALESCE(sum(j.reserved_input_bps),0) AS bps,
-                       count(*) FILTER(WHERE j.reserved_input_bps IS NULL) AS unaccounted
-                FROM mb_cluster_jobs j
-                JOIN mb_cluster_endpoint_alias a ON a.direction=p.direction
-                    AND a.endpoint_id=p.endpoint_id
-                    AND a.selector=CASE WHEN p.direction='source'
-                         THEN j.job_spec->>'source' ELSE j.storage_id END
-                WHERE j.status IN ('running','needs_reconciliation')
+                       COALESCE(sum(active.rate),0) AS bps,
+                       count(*) FILTER(WHERE active.rate IS NULL) AS unaccounted
+                FROM (
+                    SELECT j.reserved_input_bps AS rate FROM mb_cluster_jobs j
+                    JOIN mb_cluster_endpoint_alias a ON a.direction=p.direction
+                      AND a.endpoint_id=p.endpoint_id
+                      AND a.selector=CASE WHEN p.direction='source'
+                           THEN j.job_spec->>'source' ELSE j.storage_id END
+                    WHERE j.status IN ('running','needs_reconciliation')
+                    UNION ALL
+                    SELECT t.reserved_bps FROM mb_endpoint_transfers t
+                    JOIN mb_cluster_endpoint_alias a ON a.direction=p.direction
+                      AND a.endpoint_id=p.endpoint_id
+                      AND a.selector=CASE WHEN p.direction='source'
+                           THEN t.source_selector ELSE t.destination_selector END
+                ) active
             ) used ORDER BY p.direction,p.endpoint_id LIMIT 501",&[])?;
         let truncated=rows.len()>500;
         let policies=rows.into_iter().take(500).map(|r|json!({
@@ -591,7 +759,7 @@ impl Database {
             "reserved_bps":r.get::<_,String>(6),"unaccounted_jobs":r.get::<_,i64>(7)
         })).collect::<Vec<_>>();
         Ok(json!({"policies":policies,"truncated":truncated,
-            "metric":"reserved_logical_input_bps"}))
+            "metric":"reserved_payload_bps"}))
     }
     pub fn claim(&self,replica_id:&str,lease_secs:i32)
         ->Result<Option<Lease>,BoxError>{
@@ -1158,7 +1326,7 @@ mod tests {
         assert!(SCHEMA.contains("storage_ids"));
     }
     #[test]fn migration_ledger_is_versioned_and_hash_pinned(){
-        assert_eq!(MIGRATIONS.len(),4);
+        assert_eq!(MIGRATIONS.len(),5);
         assert!(DB_BACKUP_SCHEMA.contains("mb_internal_backup_policy"));
         assert!(DB_BACKUP_SCHEMA.contains("mb_internal_backup_history"));
         assert!(Sha256::digest(SCHEMA.as_bytes()) != Sha256::digest(DB_BACKUP_SCHEMA.as_bytes()));
@@ -1178,6 +1346,35 @@ mod tests {
         let bad=StorageLocation{storage_id:"local".into(),backend:"posix".into(),
             visibility:StorageVisibility::NodeLocal,owner_replica:None};
         assert!(bad.validate().is_err());
+    }
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "requires disposable genuine PostgreSQL 16"]
+fn real_pg_upgrade_known_preview_migration_ledgers(){
+    let db=live_pg_ci_fixture();
+    for variant in [0u8,227,228]{
+        let mut client=db.connect().unwrap();
+        let namespace=format!("upgrade_{}",Uuid::new_v4().simple());
+        client.batch_execute(&format!("CREATE SCHEMA {namespace}; SET search_path TO {namespace}")).unwrap();
+        let historical=if variant==0{SCHEMA.to_owned()}else{historical_schema(variant)};
+        client.batch_execute(&historical).unwrap();
+        for sql in [DB_BACKUP_SCHEMA,DB_BACKUP_LEASE_SCHEMA,MONITORING_SCHEMA]{client.batch_execute(sql).unwrap();}
+        client.batch_execute("CREATE TABLE mb_schema_migrations(version BIGINT PRIMARY KEY,checksum_sha256 TEXT NOT NULL)").unwrap();
+        for (i,sql) in [&historical[..],DB_BACKUP_SCHEMA,DB_BACKUP_LEASE_SCHEMA,MONITORING_SCHEMA].iter().enumerate(){
+            let version=(i+1) as i64;let digest=hex::encode(Sha256::digest(sql.as_bytes()));
+            client.execute("INSERT INTO mb_schema_migrations VALUES($1,$2)",&[&version,&digest]).unwrap();
+        }
+        client.execute("INSERT INTO mb_cluster_storage(storage_id,backend,visibility) VALUES('preserved','posix','shared')",&[]).unwrap();
+        migrate_schema(&mut client).unwrap();
+        assert_eq!(client.query_one("SELECT count(*) FROM mb_schema_migrations",&[]).unwrap().get::<_,i64>(0),5);
+        assert_eq!(client.query_one("SELECT count(*) FROM mb_cluster_storage WHERE storage_id='preserved'",&[]).unwrap().get::<_,i64>(0),1);
+        assert!(client.query_one("SELECT count(*) FROM mb_endpoint_transfers",&[]).is_ok());
+        migrate_schema(&mut client).unwrap();
+        client.execute("UPDATE mb_schema_migrations SET checksum_sha256=repeat('0',64) WHERE version=1",&[]).unwrap();
+        assert!(migrate_schema(&mut client).is_err());
+        client.batch_execute(&format!("SET search_path TO public; DROP SCHEMA {namespace} CASCADE")).unwrap();
     }
 }
 

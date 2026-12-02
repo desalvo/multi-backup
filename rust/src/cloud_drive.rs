@@ -76,11 +76,30 @@ fn check_config(config:&Path, id:&str)->Result<()> {
 fn remote(id:&str,path:&str)->String{
     if path.is_empty(){format!("{id}:")}else{format!("{id}:{path}")}
 }
+thread_local! {
+    static TRANSFER_RATE:std::cell::Cell<Option<u64>>=const{std::cell::Cell::new(None)};
+}
+/// Scope the transport cap to one synchronous server operation and every
+/// child rclone command, including upload readback and all recovery volumes.
+/// Never mutate process environment or another worker thread's policy.
+pub fn with_transfer_limit<T>(rate:Option<u64>,operation:impl FnOnce()->Result<T>)->Result<T>{
+    if rate.is_some_and(|v|v<1024){return Err(error("Cloud transfer rate must be at least 1024 bytes/s"));}
+    let previous=TRANSFER_RATE.with(|cell|cell.replace(rate));
+    struct Reset(Option<u64>);
+    impl Drop for Reset{fn drop(&mut self){TRANSFER_RATE.with(|cell|cell.set(self.0));}}
+    let _reset=Reset(previous);
+    operation()
+}
 fn command(config:&Path, args:&[&str])->Command{
     let mut command=Command::new("rclone");
     command.arg("--config").arg(config)
-        .args(["--retries","1","--disable-http2"])
-        .args(args).stdin(Stdio::null()).stderr(Stdio::null());
+        .args(["--retries","1","--disable-http2"]);
+    if let Some(rate)=TRANSFER_RATE.with(|cell|cell.get()){
+        // rclone SizeSuffix k means KiB/s. Round down, never above quota.
+        command.arg("--bwlimit").arg(format!("{}k",rate/1024))
+            .args(["--transfers","1","--checkers","1","--multi-thread-streams","0"]);
+    }
+    command.args(args).stdin(Stdio::null()).stderr(Stdio::null());
     command
 }
 fn collect_limited(mut stream:impl Read,cap:usize)->Result<Vec<u8>>{
@@ -249,6 +268,19 @@ pub fn mount_foreground(config:&Path,id:&str,mountpoint:&Path,read_write:bool)->
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn transport_cap_scoped_to_thread_and_restored_after_error(){
+        let args=||command(Path::new("config"),&["cat","dropbox:test"]).get_args()
+            .map(|s|s.to_string_lossy().into_owned()).collect::<Vec<_>>();
+        assert!(!args().contains(&"--bwlimit".into()));
+        let result=with_transfer_limit(Some(4607),||{
+            assert!(args().windows(2).any(|w|w[0]=="--bwlimit"&&w[1]=="4k"));
+            assert!(std::thread::spawn(move||!args().contains(&"--bwlimit".into())).join().unwrap());
+            Err::<(),_>(error("test failure"))
+        });
+        assert!(result.is_err());
+        assert!(!args().contains(&"--bwlimit".into()));
+    }
     #[test]
     fn rejects_traversal_unknown_backend_and_unsafe_names(){
         for s in ["/etc","../x","x/../y","x/./z","x//y","x\\test",

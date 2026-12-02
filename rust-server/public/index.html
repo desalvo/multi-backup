@@ -28,14 +28,14 @@ un filesystem locale resta assegnato soltanto alla replica che lo possiede.</p>
 <div><h3>Job e agenti</h3><div id="cluster-jobs"></div><div id="cluster-agents"></div></div>
 </div>
 <h3>Limiti aggregati delle risorse</h3>
-<p class="muted">Facoltativi, indipendenti dai singoli job filesystem del cluster. Nessuna policy per default. La banda è una prenotazione di lettura logica, non traffico fisico misurato; agenti, cloud e restore non sono ancora coperti.</p>
+<p class="muted">Facoltativi, indipendenti dai singoli job. Nessuna policy per default. Banda prenotata, non misurata: lettura logica per filesystem, payload per upload agenti e operazioni cloud della console. Cloud e agenti richiedono PostgreSQL; non copre job CLI autonomi o acquisizione dati sul server remoto.</p>
 <div class="controls">
 <label>Direzione <select id="endpoint-direction"><option value="source">Sorgente</option><option value="destination">Destinazione</option></select></label>
 <label>Gruppo <input id="endpoint-id" maxlength="128" autocomplete="off"></label>
 <label>Max job <input id="endpoint-jobs" type="number" min="1" max="256" placeholder="Illimitato"></label>
 <label>Max byte/s <input id="endpoint-rate" type="number" min="1024" max="9007199254740991" step="1" placeholder="Illimitato"></label>
 </div>
-<label>Alias (uno per riga): percorsi sorgente esatti o ID storage destinazione
+<label>Alias (uno per riga): percorsi sorgente esatti, ID storage destinazione, cloud:dropbox, agent:ID o agent:spool (destinazione). Non mescolare filesystem ed endpoint esterni.
 <textarea id="endpoint-aliases" rows="3" maxlength="65536" spellcheck="false"></textarea></label>
 <div class="controls">
 <button id="endpoint-refresh" type="button">Aggiorna policy</button>

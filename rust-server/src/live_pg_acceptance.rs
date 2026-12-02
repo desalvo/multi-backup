@@ -762,3 +762,61 @@ fn real_pg_endpoint_inherited_rate_two_encrypted_jobs(){
     for h in handles{h.join().unwrap();}
     db.configure_endpoint_budget("source",&group,None,None,&[]).unwrap();
 }
+
+
+#[test]
+#[ignore = "requires disposable genuine PostgreSQL 16"]
+fn real_pg_external_endpoint_reservations(){
+    use std::{sync::{Arc,Barrier},thread};
+    let db=live_pg_ci_fixture();
+    let tag=Uuid::new_v4().simple().to_string();
+    let source=format!("agent:agent{tag}");let alias=format!("agent:other{tag}");
+    let group=format!("ext{tag}");
+    db.configure_endpoint_budget("source",&group,Some(2),Some(8192),&[source.clone(),alias.clone()]).unwrap();
+    let barrier=Arc::new(Barrier::new(4));
+    let handles=[source.clone(),alias.clone(),source.clone()].into_iter().map(|selector|{
+        let db=db.clone();let barrier=barrier.clone();
+        thread::spawn(move||{barrier.wait();db.reserve_external(Some(&selector),Some("agent:spool"),None).unwrap()})
+    }).collect::<Vec<_>>();
+    barrier.wait();
+    let mut tickets=handles.into_iter().filter_map(|h|h.join().unwrap()).collect::<Vec<_>>();
+    assert_eq!(tickets.len(),2);
+    assert!(tickets.iter().all(|t|t.rate==Some(4096)));
+    assert!(db.configure_endpoint_budget("source",&group,None,None,&[]).is_err());
+    let policies=db.endpoint_budgets().unwrap();
+    let policy=policies["policies"].as_array().unwrap().iter().find(|p|p["endpoint_id"]==group).unwrap();
+    assert_eq!(policy["active_jobs"],2);
+    assert_eq!(policy["reserved_bps"],"8192");
+    let abandoned=tickets.pop().unwrap();
+    let id=abandoned.ticket.clone();
+    // Simulate process death: Drop is never run, no expiry may free capacity.
+    std::mem::forget(abandoned);
+    assert!(db.reserve_external(Some(&alias),None,None).unwrap().is_none());
+    drop(tickets);
+    assert!(db.release_external(&id).unwrap());
+    db.configure_endpoint_budget("source",&group,None,None,&[]).unwrap();
+    let unrestricted=db.reserve_external(Some(&source),None,None).unwrap().unwrap();
+    assert_eq!(unrestricted.rate,None);
+    assert!(db.configure_endpoint_budget("source",&group,Some(1),None,&[source]).is_err());
+    drop(unrestricted);
+}
+
+#[test]
+#[ignore = "requires disposable genuine PostgreSQL 16"]
+fn real_pg_cloud_directional_reservations(){
+    let db=live_pg_ci_fixture();
+    let tag=Uuid::new_v4().simple().to_string();
+    let group=format!("cloud{tag}");
+    let aliases=["cloud:dropbox".to_string(),"cloud:box".to_string()];
+    db.configure_endpoint_budget("source",&group,Some(2),Some(8192),&aliases).unwrap();
+    db.configure_endpoint_budget("destination",&group,Some(1),Some(2048),&aliases).unwrap();
+    let write=db.reserve_external(Some("cloud:dropbox"),Some("cloud:dropbox"),None).unwrap().unwrap();
+    assert_eq!(write.rate,Some(2048));
+    let read=db.reserve_external(Some("cloud:box"),None,None).unwrap().unwrap();
+    assert_eq!(read.rate,Some(4096));
+    assert!(db.reserve_external(Some("cloud:box"),Some("cloud:box"),None).unwrap().is_none());
+    assert!(db.reserve_external(None,Some("cloud:box"),None).unwrap().is_none());
+    drop(write);drop(read);
+    db.configure_endpoint_budget("source",&group,None,None,&[]).unwrap();
+    db.configure_endpoint_budget("destination",&group,None,None,&[]).unwrap();
+}
