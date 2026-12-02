@@ -104,10 +104,10 @@ if [[ "$storage_mode" == recover ]]; then
   # Only authenticated store roots are added to the hardened sandbox.
   install -d -m0755 /etc/systemd/system/multi-backup-server.service.d
   {
+    printf '[Unit]\n'
+    while IFS= read -r path; do printf 'RequiresMountsFor=%s\n' "$path"; done < "$stage/store-paths"
     printf '[Service]\n'
-    while IFS= read -r path; do
-      printf 'ReadWritePaths=%s\nRequiresMountsFor=%s\n' "$path" "$path"
-    done < "$stage/store-paths"
+    while IFS= read -r path; do printf 'ReadWritePaths=%s\n' "$path"; done < "$stage/store-paths"
   } > /etc/systemd/system/multi-backup-server.service.d/30-recovered-store.conf
 fi
 sed -e "s|^MULTI_BACKUP_PUBLIC_ORIGIN=.*|MULTI_BACKUP_PUBLIC_ORIGIN=$origin|" \
