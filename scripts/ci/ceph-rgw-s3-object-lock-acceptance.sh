@@ -64,11 +64,20 @@ dd if=/dev/urandom of="$WORK/source/data.bin" bs=1024 count=256 status=none
 S3_SOURCE_KEY=ceph/real/ci/r188/source-versioned.bin
 OLD_VERSION="$(s3 put-object --bucket "$BUCKET" --key "$S3_SOURCE_KEY" \
   --body "$WORK/source/data.bin" --query VersionId --output text)"
-test -n "$OLD_VERSION" && test "$OLD_VERSION" != None && test "$OLD_VERSION" != null
+valid_version(){
+  # Version IDs are opaque and can start with '-' (AWS CLI then needs =).
+  # Reject absent/sentinel/whitespace IDs without rejecting valid leading '-'.
+  if [[ -z "$1" || "$1" == None || "$1" == null || "$1" =~ [[:space:][:cntrl:]] ]]; then
+    echo "FAIL: missing or malformed S3 version ID" >&2
+    return 1
+  fi
+}
+valid_version "$OLD_VERSION"
 printf 'later Ceph RGW object version\n' > "$WORK/latest-s3-source.txt"
 NEW_VERSION="$(s3 put-object --bucket "$BUCKET" --key "$S3_SOURCE_KEY" \
   --body "$WORK/latest-s3-source.txt" --query VersionId --output text)"
-test -n "$NEW_VERSION" && test "$NEW_VERSION" != "$OLD_VERSION"
+valid_version "$NEW_VERSION"
+test "$NEW_VERSION" != "$OLD_VERSION"
 DIGEST="$(sha256sum "$WORK/source/data.bin" | awk '{print $1}')"
 mkdir -p "$WORK/s3-import-store"
 "$CLI" storage init --root "$WORK/s3-import-store" --recipient "$PUB" >/dev/null
@@ -104,8 +113,8 @@ PY
 )
 KEY="ceph/real/ci/snapshots/$ID.tar.gz.age"
 MANIFEST="ceph/real/ci/manifests/$ID.json"
-test "$VERSION" != null
-s3 get-object-retention --bucket "$BUCKET" --key "$KEY" --version-id "$VERSION" \
+valid_version "$VERSION"
+s3 get-object-retention --bucket "$BUCKET" --key "$KEY" --version-id="${VERSION}" \
   > "$WORK/object-retention.json"
 python3 - "$WORK/object-retention.json" <<'PY'
 import datetime,json,sys
@@ -116,8 +125,8 @@ assert (expire-datetime.datetime.now(datetime.timezone.utc)).total_seconds()>24*
 PY
 # Require a manifest version and the lock on that version too.
 MANIFEST_VER="$(s3 head-object --bucket "$BUCKET" --key "$MANIFEST" --query VersionId --output text)"
-test -n "$MANIFEST_VER" && test "$MANIFEST_VER" != "None" && test "$MANIFEST_VER" != "null"
-s3 get-object-retention --bucket "$BUCKET" --key "$MANIFEST" --version-id "$MANIFEST_VER" \
+valid_version "$MANIFEST_VER"
+s3 get-object-retention --bucket "$BUCKET" --key "$MANIFEST" --version-id="${MANIFEST_VER}" \
   --query 'Retention.Mode' --output text | grep -qx COMPLIANCE
 "$CLI" s3-vault verify --config "$WORK/ceph.json" --id "$ID" --identity "$WORK/key.age"
 if "$CLI" s3-vault verify --config "$WORK/ceph.json" --id "$ID" \
@@ -137,7 +146,7 @@ fi
 
 # SAME administrative bucket owner's credentials, proven able to DELETE.
 # A specific COMPLIANCE version cannot be deleted, even by bucket owner.
-if s3 delete-object --bucket "$BUCKET" --key "$KEY" --version-id "$VERSION" \
+if s3 delete-object --bucket "$BUCKET" --key "$KEY" --version-id="${VERSION}" \
     > "$WORK/delete-result.txt" 2>&1; then
   echo "FAIL: RGW removed retained COMPLIANCE snapshot version" >&2; exit 1
 fi
@@ -148,12 +157,12 @@ if ! grep -Eqi 'AccessDenied|Forbidden|retention|object.?lock|403' "$WORK/delete
 fi
 # A COMPLIANCE object must not permit shortening its retain-until date.
 SOON="$(date -u -d '+3 hours' +%Y-%m-%dT%H:%M:%SZ)"
-if s3 put-object-retention --bucket "$BUCKET" --key "$KEY" --version-id "$VERSION" \
+if s3 put-object-retention --bucket "$BUCKET" --key "$KEY" --version-id="${VERSION}" \
   --retention "Mode=COMPLIANCE,RetainUntilDate=$SOON" \
   > "$WORK/reduce-result.txt" 2>&1;then
   echo "FAIL: RGW accepted shortening COMPLIANCE retention" >&2;exit 1
 fi
-s3 get-object-retention --bucket "$BUCKET" --key "$KEY" --version-id "$VERSION" \
+s3 get-object-retention --bucket "$BUCKET" --key "$KEY" --version-id="${VERSION}" \
   > "$WORK/retention-after.json"
 python3 - "$WORK/object-retention.json" "$WORK/retention-after.json" <<'PY'
 import json,sys,datetime

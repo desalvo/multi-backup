@@ -668,6 +668,13 @@ fn real_pg_endpoint_budget_aliases_independent_jobs(){
     assert_eq!(claims.len(),1,"destination aliases must share one parallel slot");
     let (owner,lease)=claims.pop().unwrap();
     assert_eq!(lease.limits["max_transfer_bytes_per_sec"],4096);
+    let policies=db.endpoint_budgets().unwrap();
+    let source=policies["policies"].as_array().unwrap().iter()
+        .find(|p|p["direction"]=="source"&&p["endpoint_id"]==group).unwrap();
+    assert_eq!(source["active_jobs"],1);
+    assert_eq!(source["reserved_bps"],"4096");
+    assert_eq!(source["max_bps"],"8192");
+    assert_eq!(source["aliases"].as_array().unwrap().len(),2);
     let requested:serde_json::Value=db.connect().unwrap().query_one(
         "SELECT execution_limits FROM mb_cluster_jobs WHERE job_id=$1",&[&lease.job_id]).unwrap().get(0);
     assert!(requested["max_transfer_bytes_per_sec"].is_null(),"job policy must remain unchanged");
@@ -694,4 +701,64 @@ fn real_pg_endpoint_budget_aliases_independent_jobs(){
     let unrestricted=db.claim(other,60).unwrap().unwrap();
     assert!(unrestricted.limits["max_transfer_bytes_per_sec"].is_null());
     assert!(db.finish(other,&unrestricted.job_id,&unrestricted.token,true,&json!({})).unwrap());
+}
+
+
+#[test]
+#[ignore = "requires disposable genuine PostgreSQL 16 plus age"]
+fn real_pg_endpoint_inherited_rate_two_encrypted_jobs(){
+    use crate::cluster_worker::run;
+    use multi_backup_core::chunk_store::{Store,DEFAULT_CHUNK};
+    use std::{fs,process::Command,sync::{Arc,Barrier},thread,time::{Instant,Duration}};
+    let db=live_pg_ci_fixture();
+    let temp=tempfile::tempdir().unwrap();
+    let root=fs::canonicalize(temp.path()).unwrap();
+    let tag=Uuid::new_v4().simple().to_string();
+    let source=root.join("source");
+    fs::create_dir(&source).unwrap();
+    let proof=vec![42u8;12288];
+    fs::write(source.join("proof.bin"),&proof).unwrap();
+    let identity=root.join("identity.age");
+    assert!(Command::new("age-keygen").arg("-o").arg(&identity).output().unwrap().status.success());
+    let recipient=String::from_utf8(Command::new("age-keygen").arg("-y").arg(&identity).output().unwrap().stdout).unwrap();
+    let source_alias=source.to_str().unwrap().to_string();
+    let group=format!("rate{tag}");
+    db.configure_endpoint_budget("source",&group,Some(2),Some(8192),&[source_alias]).unwrap();
+    let mut tasks=Vec::new();
+    for n in 0..2{
+        let replica=format!("rep{n}{tag}");
+        let store_id=format!("dst{n}{tag}");
+        let job=format!("ratejob{n}{tag}");
+        let store_path=root.join(format!("store{n}"));
+        Store::init(&store_path,recipient.trim(),DEFAULT_CHUNK).unwrap();
+        db.register_storage(&StorageLocation{storage_id:store_id.clone(),backend:"posix".into(),visibility:StorageVisibility::NodeLocal,owner_replica:Some(replica.clone())}).unwrap();
+        db.heartbeat_replica(&replica,1,&[store_id.clone()]).unwrap();
+        db.enqueue(&job,"posix",&store_id,SourceTransport::ServerLocal,&ExecutionLimits::default(),
+            &json!({"source":source,"store":store_path,"identity":identity,"label":"endpoint rate","namespace":"fixture","snapshot_attested":false}),0).unwrap();
+        let lease=db.claim(&replica,120).unwrap().unwrap();
+        assert_eq!(lease.limits["max_transfer_bytes_per_sec"],4096);
+        tasks.push((replica,job,store_path,lease));
+    }
+    let barrier=Arc::new(Barrier::new(3));
+    let handles=tasks.into_iter().map(|(replica,job,store_path,lease)|{
+        let db=db.clone();let barrier=barrier.clone();
+        let key=identity.clone();let proof=proof.clone();
+        thread::spawn(move||{
+            let guard=|_:bool|if db.is_current(&replica,&job,&lease.token).unwrap(){Ok(())}else{Err("lease lost".into())};
+            barrier.wait();
+            let start=Instant::now();
+            let result=run(&lease,&guard,None).unwrap();
+            assert!(start.elapsed()>=Duration::from_millis(2700),"inherited rate must pace real payload, not just admission");
+            let id=result["backup_id"].as_str().unwrap();
+            let store=Store::open(&store_path,&key).unwrap();
+            assert!(store.verify(&key,id).unwrap().healthy);
+            let restored=store_path.with_extension("recovered");
+            store.restore(&key,id,None,&restored).unwrap();
+            assert_eq!(fs::read(restored.join("fixture/proof.bin")).unwrap(),proof);
+            assert!(db.finish(&replica,&job,&lease.token,true,&result).unwrap());
+        })
+    }).collect::<Vec<_>>();
+    barrier.wait();
+    for h in handles{h.join().unwrap();}
+    db.configure_endpoint_budget("source",&group,None,None,&[]).unwrap();
 }

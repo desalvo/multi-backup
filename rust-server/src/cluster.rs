@@ -563,6 +563,36 @@ impl Database {
         }
         tx.commit()?;Ok(())
     }
+    /// Reservations are admission accounting, not measured network throughput.
+    pub(crate) fn endpoint_budgets(&self)->Result<Value,BoxError>{
+        let mut db=self.connect()?;
+        let rows=db.query("SELECT p.direction,p.endpoint_id,p.max_jobs,p.max_bps::text,
+            ARRAY(SELECT a.selector FROM mb_cluster_endpoint_alias a
+                  WHERE a.direction=p.direction AND a.endpoint_id=p.endpoint_id
+                  ORDER BY a.selector),
+            used.jobs,used.bps::text,used.unaccounted
+            FROM mb_cluster_endpoint_budget p
+            CROSS JOIN LATERAL (
+                SELECT count(*) AS jobs,
+                       COALESCE(sum(j.reserved_input_bps),0) AS bps,
+                       count(*) FILTER(WHERE j.reserved_input_bps IS NULL) AS unaccounted
+                FROM mb_cluster_jobs j
+                JOIN mb_cluster_endpoint_alias a ON a.direction=p.direction
+                    AND a.endpoint_id=p.endpoint_id
+                    AND a.selector=CASE WHEN p.direction='source'
+                         THEN j.job_spec->>'source' ELSE j.storage_id END
+                WHERE j.status IN ('running','needs_reconciliation')
+            ) used ORDER BY p.direction,p.endpoint_id LIMIT 501",&[])?;
+        let truncated=rows.len()>500;
+        let policies=rows.into_iter().take(500).map(|r|json!({
+            "direction":r.get::<_,String>(0),"endpoint_id":r.get::<_,String>(1),
+            "max_jobs":r.get::<_,Option<i32>>(2),"max_bps":r.get::<_,Option<String>>(3),
+            "aliases":r.get::<_,Vec<String>>(4),"active_jobs":r.get::<_,i64>(5),
+            "reserved_bps":r.get::<_,String>(6),"unaccounted_jobs":r.get::<_,i64>(7)
+        })).collect::<Vec<_>>();
+        Ok(json!({"policies":policies,"truncated":truncated,
+            "metric":"reserved_logical_input_bps"}))
+    }
     pub fn claim(&self,replica_id:&str,lease_secs:i32)
         ->Result<Option<Lease>,BoxError>{
         if !ident(replica_id)||!(30..=3600).contains(&lease_secs){

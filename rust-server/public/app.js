@@ -237,6 +237,56 @@ async function loadCluster(){
   }finally{clusterRefresh.disabled=false;}
 }
 clusterRefresh.addEventListener("click",loadCluster);
+const endpointField=id=>document.getElementById("endpoint-"+id);
+async function loadEndpointBudgets(){
+  const target=endpointField("policies");
+  const response=await fetch("/api/cluster/endpoint-budgets",{credentials:"same-origin",cache:"no-store"});
+  target.replaceChildren();
+  if(!response.ok){target.textContent="Policy non disponibili per questa sessione o cluster.";return;}
+  const data=await response.json();
+  if(!Array.isArray(data.policies))return;
+  if(!data.policies.length)target.textContent="Nessuna limitazione aggregata configurata.";
+  for(const p of data.policies){
+    const row=el("div",undefined,"cluster-record");
+    row.append(el("strong",(p.direction==="source"?"Sorgente":"Destinazione")+" · "+p.endpoint_id),
+      el("small",p.active_jobs+"/"+(p.max_jobs??"∞")+" job attivi/in riconciliazione · "+p.reserved_bps+"/"+(p.max_bps??"∞")+" byte/s prenotati"),
+      el("small","Job senza prenotazione banda: "+p.unaccounted_jobs+" · alias: "+p.aliases.join(", "),"muted"));
+    const edit=el("button","Modifica");edit.type="button";edit.addEventListener("click",()=>{
+      endpointField("direction").value=p.direction;endpointField("id").value=p.endpoint_id;
+      endpointField("jobs").value=p.max_jobs??"";endpointField("rate").value=p.max_bps??"";
+      endpointField("aliases").value=p.aliases.join("\n");
+    });row.append(edit);target.append(row);
+  }
+  if(data.truncated)target.append(el("p","Elenco limitato alle prime 500 policy.","muted"));
+}
+async function changeEndpointBudget(remove){
+  const feedback=endpointField("feedback"),id=endpointField("id").value.trim();
+  const number=field=>field.value.trim()===""?null:Number(field.value);
+  const max_jobs=remove?null:number(endpointField("jobs"));
+  const max_bps=remove?null:number(endpointField("rate"));
+  const aliases=remove?[]:endpointField("aliases").value.split("\n").map(v=>v.trim()).filter(Boolean);
+  if(!id||(!remove&&(!aliases.length||(max_jobs===null&&max_bps===null)))||
+     (max_jobs!==null&&(!Number.isSafeInteger(max_jobs)||max_jobs<1||max_jobs>256))||
+     (max_bps!==null&&(!Number.isSafeInteger(max_bps)||max_bps<1024*(max_jobs??1)))){
+    feedback.textContent="Controlla gruppo, alias e limiti.";return;
+  }
+  if(remove&&!window.confirm("Rimuovere la policy aggregata del gruppo "+id+"?"))return;
+  const approval=document.getElementById("recovery-authorization");
+  const code=approval.value.trim();approval.value="";
+  const headers={"Content-Type":"application/json","X-CSRF-Token":csrf};
+  if(code)headers["X-Multi-Backup-Recovery-Authorization"]=code;
+  endpointField("save").disabled=true;endpointField("remove").disabled=true;
+  try{
+    const response=await fetch("/api/cluster/endpoint-budgets",{method:"POST",credentials:"same-origin",headers,
+      body:JSON.stringify({direction:endpointField("direction").value,endpoint_id:id,max_jobs,max_bps,aliases})});
+    feedback.textContent=response.ok?"Policy aggiornata.":response.status===403?"Autorizzazione amministrativa/offline richiesta.":"Policy rifiutata: verifica alias, limiti e job attivi.";
+    if(response.ok)await loadEndpointBudgets();
+  }catch(e){feedback.textContent="Servizio policy non disponibile.";}
+  finally{delete headers["X-Multi-Backup-Recovery-Authorization"];endpointField("save").disabled=false;endpointField("remove").disabled=false;}
+}
+endpointField("refresh").addEventListener("click",()=>loadEndpointBudgets().catch(()=>{endpointField("feedback").textContent="Servizio non disponibile.";}));
+endpointField("save").addEventListener("click",()=>changeEndpointBudget(false));
+endpointField("remove").addEventListener("click",()=>changeEndpointBudget(true));
 loadCluster();
 document.addEventListener("visibilitychange",()=>{
   if(!document.hidden)loadCluster();

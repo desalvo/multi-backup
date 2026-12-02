@@ -1029,6 +1029,7 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
         .route("/api/export",post(export))
         .route("/api/audit",get(audit_list))
         .route("/api/cluster/status",get(agent_api::cluster_status))
+        .route("/api/cluster/endpoint-budgets",get(agent_api::endpoint_budgets).post(agent_api::change_endpoint_budget))
         .route("/api/cluster/backups",get(agent_api::cluster_backups))
         .route("/api/internal-db/status",get(agent_api::internal_db_backup_status))
         .route("/api/internal-db/policy",post(agent_api::internal_db_backup_policy))

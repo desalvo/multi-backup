@@ -144,6 +144,32 @@ pub async fn poll(State(state):State<AppState>,headers:HeaderMap)->Response{
     }
 }
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EndpointBudgetChange{
+    pub direction:String,pub endpoint_id:String,
+    pub max_jobs:Option<i32>,pub max_bps:Option<i64>,pub aliases:Vec<String>,
+}
+pub async fn endpoint_budgets(State(state):State<AppState>,headers:HeaderMap)->Response{
+    let db=match admin(&state,&headers,false).await{Ok(v)=>v,Err(r)=>return r};
+    match tokio::task::spawn_blocking(move||db.endpoint_budgets()).await{
+        Ok(Ok(value))=>response(StatusCode::OK,value),
+        _=>error(StatusCode::SERVICE_UNAVAILABLE,"endpoint_budget_unavailable")
+    }
+}
+pub async fn change_endpoint_budget(State(state):State<AppState>,headers:HeaderMap,
+                      Json(req):Json<EndpointBudgetChange>)->Response{
+    let db=match admin(&state,&headers,true).await{Ok(v)=>v,Err(r)=>return r};
+    // Removal or loosening affects all independent jobs sharing an endpoint.
+    if !state.0.security.recovery_ok(&headers){
+        return error(StatusCode::FORBIDDEN,"endpoint_budget_requires_recovery_authorization");
+    }
+    match tokio::task::spawn_blocking(move||db.configure_endpoint_budget(
+        &req.direction,&req.endpoint_id,req.max_jobs,req.max_bps,&req.aliases)).await{
+        Ok(Ok(()))=>response(StatusCode::OK,json!({"updated":true})),
+        _=>error(StatusCode::CONFLICT,"endpoint_budget_rejected_check_aliases_and_active_jobs")
+    }
+}
+#[derive(Deserialize)]
 pub struct CreateStorage{
     pub storage:StorageLocation,
     /// No automatic inference of shared storage merely from a mount path.
