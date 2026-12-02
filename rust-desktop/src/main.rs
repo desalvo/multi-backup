@@ -1108,6 +1108,13 @@ impl NativeApp {
                 egui::CollapsingHeader::new(format!("{} — {}",descriptor.id,descriptor.title))
                     .default_open(matches!(descriptor.id,"github"|"dropbox"))
                     .show(ui,|ui|{
+                        let access = match descriptor.access_scope {
+                            plugins::AccessScope::Personal => "Personale",
+                            plugins::AccessScope::Hybrid => "Misto",
+                            plugins::AccessScope::Administrative => "Amministrativo (utilizzo delegabile)",
+                        };
+                        ui.label(RichText::new(format!("Accesso predefinito: {access}")).color(MUTED));
+                        ui.label(RichText::new("Backup e restore dipendono dai ruoli autorizzati sulla risorsa; la categoria non concede accesso.").small().color(MUTED));
                         ui.horizontal_wrapped(|ui|{
                             ui.label(format!("Backup input: {:?}",descriptor.backup_input));
                             ui.label(format!("Backup output: {:?}",descriptor.backup_output));
