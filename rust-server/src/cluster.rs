@@ -603,11 +603,14 @@ impl Database {
               LEFT JOIN mb_cluster_endpoint_alias dst ON dst.direction='destination'
                   AND dst.selector=j.storage_id
               CROSS JOIN LATERAL (
-                SELECT LEAST((j.execution_limits->>'max_transfer_bytes_per_sec')::bigint,
-                    (SELECT min(p.max_bps / COALESCE(p.max_jobs,1))
-                     FROM mb_cluster_endpoint_budget p
-                     WHERE (p.direction='source' AND p.endpoint_id=src.endpoint_id)
-                        OR (p.direction='destination' AND p.endpoint_id=dst.endpoint_id))) AS effective_bps
+                SELECT CASE WHEN caps.share IS NOT NULL THEN
+                    LEAST((j.execution_limits->>'max_transfer_bytes_per_sec')::numeric,
+                          caps.share)::bigint
+                    ELSE NULL END AS effective_bps
+                FROM (SELECT min(p.max_bps / COALESCE(p.max_jobs,1)) AS share
+                      FROM mb_cluster_endpoint_budget p
+                      WHERE (p.direction='source' AND p.endpoint_id=src.endpoint_id)
+                         OR (p.direction='destination' AND p.endpoint_id=dst.endpoint_id)) caps
               ) rate
               WHERE n.last_seen>now()-interval '90 seconds'
                 AND n.storage_ids ? j.storage_id
