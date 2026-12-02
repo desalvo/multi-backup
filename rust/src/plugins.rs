@@ -327,7 +327,7 @@ pub const CATALOG: &[PluginDescriptor] = &[
         .with_ready_scope("sshfs_fuse_attested_regular_file_bytes_new_rw_restore_ciphertext_bout; no ACL/xattr/remote-snapshot/root-immunity"),
     PluginDescriptor::new("mail-server", "Dovecot / Cyrus mailbox export via pinned SSH", DataKind::Mailboxes, PREVIEW, NONE,
         "Administrator-generated immutable native mailbox export, exact SHA256 and length, encrypted SSH import",
-        "Preview: typed Dovecot/Cyrus export profile and bandwidth cap; source-side Dovecot export helper; no automatic agent dispatch or native Cyrus restore yet").with_restore_output_stage(PLAN),
+        "Preview: typed Dovecot/Cyrus export profile and bandwidth cap; source-side Dovecot dsync and isolated single-partition Cyrus cold-instance recovery helpers; no automatic agent dispatch or individual Cyrus mailbox merge").with_restore_output_stage(PLAN),
     PluginDescriptor::new("tape-library", "Tape library via operator-mounted LTFS", DataKind::TapeLibrary, NONE, PREVIEW,
         "Verified encrypted tar.gz.age, attested volume identity, create-only archive, readback, completion receipt and read-only inventory",
         "Preview: Linux exact LTFS mount, one transfer, verified ciphertext retrieval; operator-managed planned multi-cartridge ciphertext segments; no robot, raw SCSI control, automatic EOM handling or physical hardware certification"),

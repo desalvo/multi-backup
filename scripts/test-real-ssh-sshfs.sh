@@ -208,6 +208,7 @@ PYMAIL
     # A native Dovecot dsync export, encrypted through the same actual SSH adapter.
     # No production mailbox, no network IMAP daemon or external mail account.
     bash scripts/ci/test-dovecot-mail-r225.sh "$WORK" "$NAME" "$CLI"
+    bash scripts/ci/test-cyrus-mail-r227.sh "$WORK" "$NAME" "$CLI"
     # Supplying an untrusted digest must never publish a valid backup.
     python3 - "$WORK/ssh-source.json" <<'PY'
 import sys,json

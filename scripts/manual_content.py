@@ -311,7 +311,7 @@ CHAPTERS = {
       "Mail server e Tape Library",
       "Due supporti specializzati per archivi e conservazione.",
       [
-        "Il plugin Dovecot/Cyrus acquisisce un export immutabile preparato e attestato dall'operatore tramite SSH con host key fissata. Sono verificati hash e dimensione. L'helper dovecot-export.sh prepara l'export nativo con dsync come utente della mailbox; discovery e dispatch agent non sono automatici.",
+        "Il plugin Dovecot/Cyrus acquisisce un export immutabile preparato e attestato dall'operatore tramite SSH con host key fissata. Sono verificati hash e dimensione. L'helper dovecot-export.sh usa dsync; cyrus-cold.py prepara e recupera un'istanza a singola partizione da una copia a freddo. Discovery e dispatch agent non sono automatici.",
         "Tape usa un volume LTFS montato dall'operatore: inventario delle ricevute con tape-list, scrittura/rilettura dell'archivio age e verifica con barcode confermato."
       ],
       [
@@ -814,7 +814,7 @@ CHAPTERS = {
       "Mail servers and Tape Library",
       "Specialized media for archiving and retention.",
       [
-        "The Dovecot/Cyrus plugin imports an immutable operator-prepared and attested export through SSH with a pinned host key. Hash and length are verified. The dovecot-export.sh helper prepares a native dsync export as mailbox owner; discovery and agent dispatch are not automatic.",
+        "The Dovecot/Cyrus plugin imports an immutable operator-prepared and attested export through SSH with a pinned host key. Hash and length are verified. The dovecot-export.sh helper uses dsync; cyrus-cold.py captures and recovers a cold single-partition instance. Discovery and agent dispatch are not automatic.",
         "Tape uses an operator-mounted LTFS volume: tape-list inventories receipts, write/read verifies the age archive using the confirmed barcode."
       ],
       [
