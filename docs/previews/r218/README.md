@@ -37,3 +37,23 @@ Provenienza e limiti: [PHOTO_COVER_PROVENANCE.md](PHOTO_COVER_PROVENANCE.md).
 con screenshot desktop Rust autentici e frontend server Rust con fixture API
 sintetiche dichiarate; publicazione della baseline `10ace3d1`.
 Codice r218: PR #55, ancora in bozza.
+
+
+## Pubblicazione automatica delle copertine approvate
+
+Il workflow [publish-r218-photo-documentation.yml](../../../.github/workflows/publish-r218-photo-documentation.yml)
+verifica l'archivio fotografico approvato (SHA-256 e quattro PDF), conserva
+tutte le pagine e screenshot Rust dei PDF tecnici qui presenti, aggiunge
+solo la copertina e infine aggiorna **soltanto** questi quattro PDF Preview.
+
+Per eseguire il passaggio, dalla cartella GitHub
+`docs/previews/r218/` su `main` scegliere **Add file → Upload files**
+e caricare il file
+`Multi-Backup-r218-Documentazione-Fotografica-IT-EN.zip`
+scaricato dalla conversazione, senza rinominarlo. Dopo il commit dello
+ZIP, la CI parte automaticamente. Il documento
+`PHOTO_PUBLICATION_STATUS.md` e `PHOTO_PDF_SHA256SUMS`
+compaiono solo quando la pubblicazione verificata è passata.
+
+**Fino alla presenza di entrambi questi file di prova, i PDF su main
+sono quelli tecnici pre-fotografici, non la nuova edizione.**
