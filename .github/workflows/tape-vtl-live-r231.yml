@@ -1,15 +1,5 @@
 name: Multi Backup - virtual LTO robotics and genuine LTFS acceptance
 on:
-  push:
-    branches: ["feature/r218-mobile-clients"]
-    paths:
-      - ".github/workflows/tape-vtl-live-r231.yml"
-      - "scripts/ci/tape-*-r231.sh"
-      - "rust/src/media_plugins.rs"
-      - "rust/src/tape_robotics.rs"
-      - "rust/src/mount_probe.rs"
-      - "rust/src/archive.rs"
-      - "rust/src/bin/multi-backup-native.rs"
   workflow_dispatch:
   workflow_call:
 permissions:

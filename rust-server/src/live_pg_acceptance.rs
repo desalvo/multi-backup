@@ -255,12 +255,12 @@ fn real_pg_parallel_claims_and_signed_nonce_single_winner(){
 fn real_pg_monitor_token_issue_revoke_and_single_db_backup_lease(){
     let db=live_pg_ci_fixture();
     // After concurrent-safe auto-migration the real PG catalog must contain
-    // all four schema versions exactly once, with SHA256 digests. Repeat the
+    // all five schema versions exactly once, with SHA256 digests. Repeat the
     // schema initializer to assert that restarting another server replica
     // preserves the ledger rather than attempting a destructive rebuild.
     let before=db.connect().unwrap().query(
        "SELECT version, checksum_sha256 FROM mb_schema_migrations ORDER BY version",&[]).unwrap();
-    assert_eq!(before.len(),4);
+    assert_eq!(before.len(),5);
     for (idx,row) in before.iter().enumerate(){
         assert_eq!(row.get::<_,i64>(0),(idx+1) as i64);
         assert_eq!(row.get::<_,String>(1).len(),64);
@@ -268,7 +268,7 @@ fn real_pg_monitor_token_issue_revoke_and_single_db_backup_lease(){
     let _another_replica=live_pg_ci_fixture();
     let after=db.connect().unwrap().query(
        "SELECT version, checksum_sha256 FROM mb_schema_migrations ORDER BY version",&[]).unwrap();
-    assert_eq!(after.len(),4);
+    assert_eq!(after.len(),5);
     for (a,b) in before.iter().zip(after.iter()) {
         assert_eq!(a.get::<_,i64>(0),b.get::<_,i64>(0));
         assert_eq!(a.get::<_,String>(1),b.get::<_,String>(1));
@@ -359,11 +359,11 @@ fn real_pg_agent_encrypted_upload_no_clobber_and_restore(){
     let recipient=String::from_utf8(public.stdout).unwrap().trim().to_owned();
     assert!(recipient.starts_with("age1"));
     let cipher=temp.path().join("out.age");
-    let payload=b"Multi Backup real signed agent encrypted upload restore fixture\n";
+    let payload=b"Multi Backup real signed agent encrypted upload restore fixture\n".repeat(160);
     let mut writer=Command::new("age").arg("-r").arg(&recipient)
         .arg("-o").arg(&cipher)
         .stdin(Stdio::piped()).spawn().expect("age binary missing");
-    writer.stdin.take().unwrap().write_all(payload).unwrap();
+    writer.stdin.take().unwrap().write_all(&payload).unwrap();
     assert!(writer.wait().unwrap().success());
     let ciphertext=fs::read(&cipher).unwrap();
     assert!(ciphertext.starts_with(b"age-encryption.org/v1"));
@@ -426,9 +426,31 @@ fn real_pg_agent_encrypted_upload_no_clobber_and_restore(){
         headers.insert("x-mb-agent-metadata",B64.encode(&metadata).parse().unwrap());
         headers
     };
-    let response=runtime.block_on(agent_api::upload(State(state.clone()),build_headers(1),
+    // Hold the only source-group reservation from another independent worker.
+    // The real signed HTTP upload must refuse admission without creating media.
+    let selector=format!("agent:{agent_id}");
+    let endpoint=format!("upload{}",Uuid::new_v4().simple());
+    db.configure_endpoint_budget("source",&endpoint,Some(1),Some(4096),&[selector.clone()]).unwrap();
+    let occupied=db.reserve_external(Some(&selector),Some("agent:spool"),None).unwrap().unwrap();
+    let denied=runtime.block_on(agent_api::upload(State(state.clone()),build_headers(1),
+        Body::from(ciphertext.clone())));
+    assert_eq!(denied.status(),StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(fs::read_dir(&private_spool).unwrap().count(),0);
+    drop(occupied);
+    let start=std::time::Instant::now();
+    let response=runtime.block_on(agent_api::upload(State(state.clone()),build_headers(2),
         Body::from(ciphertext.clone())));
     assert_eq!(response.status(),StatusCode::CREATED);
+    assert!(start.elapsed().as_secs_f64()>=ciphertext.len() as f64/4096.0,
+        "real encrypted HTTP upload must inherit and enforce the global source payload rate");
+    // Drop releases on a blocking worker; poll the exact alias rather than
+    // racing an asynchronous DB deletion before the duplicate-upload test.
+    let mut removed=false;
+    for _ in 0..50{
+        if db.configure_endpoint_budget("source",&endpoint,None,None,&[]).is_ok(){removed=true;break;}
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    assert!(removed,"completed upload must release its distributed reservation");
     let committed=private_spool.join(format!("{backup_id}.age"));
     assert_eq!(fs::read(&committed).unwrap(),ciphertext);
     let rows:i64=db.connect().unwrap().query_one(
@@ -492,7 +514,7 @@ fn real_pg_agent_encrypted_upload_no_clobber_and_restore(){
 
     // Another valid signed device request with the SAME backup ID must get
     // conflict and never replace the committed age file or add a PG receipt.
-    let duplicate=runtime.block_on(agent_api::upload(State(state.clone()),build_headers(2),
+    let duplicate=runtime.block_on(agent_api::upload(State(state.clone()),build_headers(3),
         Body::from(ciphertext.clone())));
     assert_eq!(duplicate.status(),StatusCode::CONFLICT);
     assert_eq!(fs::read(&committed).unwrap(),ciphertext);
@@ -501,7 +523,7 @@ fn real_pg_agent_encrypted_upload_no_clobber_and_restore(){
         .unwrap().get(0);
     assert_eq!(rows,1);
     assert!(agent::set_approval(&db,&agent_id,false,true).unwrap());
-    let revoked=runtime.block_on(agent_api::upload(State(state),build_headers(3),
+    let revoked=runtime.block_on(agent_api::upload(State(state),build_headers(4),
         Body::from(ciphertext)));
     assert_eq!(revoked.status(),StatusCode::UNAUTHORIZED);
     std::env::remove_var("MULTI_BACKUP_AGENT_UPLOAD_ROOT");
