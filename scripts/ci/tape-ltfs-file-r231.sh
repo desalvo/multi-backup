@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# Real reference LTFS + FUSE file-backed virtual cartridges; not a fake mount.
+set -Eeuo pipefail
+umask 077
+if [[ "$GITHUB_ACTIONS" != true || "$RUNNER_ENVIRONMENT" != github-hosted ]]; then
+  echo "REFUSED: disposable GitHub-hosted VM only" >&2; exit 3
+fi
+root="$(pwd)"
+test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+cli="$root/rust/target/debug/multi-backup-native"
+test -x "$cli"
+evidence="$root/tape-evidence/ltfs"
+mkdir -p "$evidence"
+work="$(mktemp -d)"
+pin=41b843fb1b5cebb2f3d38a0566dbd9320543fb85
+mount="$work/mount"
+pid=""
+unmount(){
+  if mountpoint -q "$mount"; then fusermount -u "$mount"; fi
+  if [[ -n "$pid" ]]; then wait "$pid"; pid=""; fi
+}
+cleanup(){
+  code=$?
+  set +e
+  if mountpoint -q "$mount"; then fusermount -u "$mount"; fi
+  if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; fi
+  rm -rf -- "$work"
+  exit "$code"
+}
+trap cleanup EXIT
+sudo modprobe fuse
+test -c /dev/fuse
+git init -q "$work/ltfs"
+git -C "$work/ltfs" fetch --depth 1 https://github.com/LinearTapeFileSystem/ltfs.git "$pin"
+git -C "$work/ltfs" checkout -q --detach FETCH_HEAD
+test "$(git -C "$work/ltfs" rev-parse HEAD)" = "$pin"
+printf '%s\n' "$pin" > "$evidence/ltfs-sha"
+(
+  cd "$work/ltfs"
+  ./autogen.sh
+  ./configure --disable-snmp --prefix=/usr/local
+  make -j2
+  sudo make install
+)
+sudo ldconfig
+command -v ltfs
+command -v mkltfs
+mkdir -p "$mount" "$work/MB0001" "$work/MB0002" "$work/cache" "$work/source" "$work/parts"
+for volume in MB0001 MB0002; do
+  mkltfs -e file -d "$work/$volume" -s "$volume" -n "$volume" > "$evidence/format-$volume.log" 2>&1
+done
+mount_tape(){
+  local volume="$1" label="$2"
+  test -z "$pid"
+  ! mountpoint -q "$mount"
+  ltfs -f -o tape_backend=file -o "devname=$work/$volume" \
+    -o "work_directory=$work/cache" "$mount" > "$evidence/mount-$label.log" 2>&1 &
+  pid=$!
+  for attempt in $(seq 1 60); do
+    if mountpoint -q "$mount"; then break; fi
+    kill -0 "$pid"
+    sleep 1
+  done
+  test "$(findmnt -rn -M "$mount" -o FSTYPE)" = fuse.ltfs
+  findmnt -rn -M "$mount" -o FSTYPE,OPTIONS > "$evidence/mount-$label.txt"
+}
+fail_if_success(){
+  if "$@" > "$evidence/negative-last.log" 2>&1; then
+    echo "Expected rejection: $*" >&2; exit 1
+  fi
+}
+dd if=/dev/urandom of="$work/source/payload.bin" bs=64K count=16 status=none
+printf 'reference LTFS restore\n' > "$work/source/proof.txt"
+age-keygen -o "$work/key" 2>/dev/null
+recipient="$(age-keygen -y "$work/key")"
+archive="$work/original.tar.gz.age"
+"$cli" archive create --source "$work/source" --output "$archive" --recipient "$recipient" --prefix fixture
+"$cli" archive verify --archive "$archive" --identity "$work/key"
+size="$(stat -c %s "$archive")"
+"$cli" plugins tape-span-plan --archive "$archive" --identity "$work/key" --recipient "$recipient" \
+  --volumes MB0001,MB0002 --max-part-bytes "$(( (size+1)/2 ))" --plan "$work/plan.age"
+printf 'MB0001\n' > "$mount/.multi-backup-volume-id"
+fail_if_success "$cli" plugins tape-list --mount "$mount" --volume MB0001 --confirm-volume MB0001
+rm "$mount/.multi-backup-volume-id"
+mount_tape MB0001 write1
+printf 'MB0001\n' > "$mount/.multi-backup-volume-id"
+"$cli" plugins tape-write --mount "$mount" --volume MB0001 --confirm-volume MB0001 \
+  --filename fixture.tar.gz.age --archive "$archive" --identity "$work/key"
+fail_if_success "$cli" plugins tape-write --mount "$mount" --volume MB0001 --confirm-volume MB0001 \
+  --filename fixture.tar.gz.age --archive "$archive" --identity "$work/key"
+"$cli" plugins tape-list --mount "$mount" --volume MB0001 --confirm-volume MB0001
+"$cli" plugins tape-span-write --mount "$mount" --volume MB0001 --confirm-volume MB0001 \
+  --plan "$work/plan.age" --archive "$archive" --identity "$work/key"
+unmount
+mount_tape MB0002 write2
+printf 'MB0002\n' > "$mount/.multi-backup-volume-id"
+fail_if_success "$cli" plugins tape-span-write --mount "$mount" --volume MB0001 --confirm-volume MB0001 \
+  --plan "$work/plan.age" --archive "$archive" --identity "$work/key"
+"$cli" plugins tape-span-write --mount "$mount" --volume MB0002 --confirm-volume MB0002 \
+  --plan "$work/plan.age" --archive "$archive" --identity "$work/key"
+unmount
+mount_tape MB0002 read2
+"$cli" plugins tape-span-read --mount "$mount" --volume MB0002 --confirm-volume MB0002 \
+  --plan "$work/plan.age" --parts-dir "$work/parts" --identity "$work/key"
+unmount
+fail_if_success "$cli" plugins tape-span-assemble --plan "$work/plan.age" --parts-dir "$work/parts" \
+  --identity "$work/key" --archive "$work/missing.tar.gz.age"
+test ! -e "$work/missing.tar.gz.age"
+mount_tape MB0001 read1
+"$cli" plugins tape-read --mount "$mount" --volume MB0001 --confirm-volume MB0001 \
+  --filename fixture.tar.gz.age --archive "$work/single.tar.gz.age" --identity "$work/key"
+cmp "$archive" "$work/single.tar.gz.age"
+"$cli" plugins tape-span-read --mount "$mount" --volume MB0001 --confirm-volume MB0001 \
+  --plan "$work/plan.age" --parts-dir "$work/parts" --identity "$work/key"
+unmount
+"$cli" plugins tape-span-assemble --plan "$work/plan.age" --parts-dir "$work/parts" \
+  --identity "$work/key" --archive "$work/recovered.tar.gz.age"
+cmp "$archive" "$work/recovered.tar.gz.age"
+"$cli" archive extract --archive "$work/recovered.tar.gz.age" --identity "$work/key" --destination "$work/restored"
+cmp "$work/source/payload.bin" "$work/restored/fixture/payload.bin"
+cmp "$work/source/proof.txt" "$work/restored/fixture/proof.txt"
+fail_if_success "$cli" plugins tape-span-assemble --plan "$work/plan.age" --parts-dir "$work/parts" \
+  --identity "$work/key" --archive "$work/recovered.tar.gz.age"
+part="$(find "$work/parts" -maxdepth 1 -type f -name 'mb-span-*.bin' | sort | head -1)"
+test -n "$part"
+printf X >> "$part"
+fail_if_success "$cli" plugins tape-span-assemble --plan "$work/plan.age" --parts-dir "$work/parts" \
+  --identity "$work/key" --archive "$work/corrupt.tar.gz.age"
+test ! -e "$work/corrupt.tar.gz.age"
+printf '%s\n' "$GITHUB_SHA" > "$evidence/SOURCE_SHA"
+printf 'PASS: real LTFS FUSE file backend, native single and multivolume tape plugins, reopen, wrong volume, missing/corrupt part and no-clobber; no physical tape\n' | tee "$evidence/PASS"
+cat "$evidence/PASS" >> "$GITHUB_STEP_SUMMARY"
