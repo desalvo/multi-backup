@@ -1,4 +1,4 @@
-name: Multi Backup r218 - exact-source integrated unsigned RC gate
+name: Multi Backup - exact-source integrated unsigned RC gate
 on:
   push:
     branches: ["feature/r218-mobile-clients"]
@@ -14,6 +14,16 @@ on:
       - ".github/workflows/native-installers-r217.yml"
       - ".github/workflows/scoped-ready-r217.yml"
       - ".github/workflows/scoped-ready-r218.yml"
+      - ".github/workflows/*live*.yml"
+      - ".github/workflows/mysql84-real-r209.yml"
+      - ".github/workflows/cephfs-kind-real-r182.yml"
+      - ".github/workflows/s3-worm-iam-real-r211.yml"
+      - ".github/workflows/lustre-qemu-rust-e2e-r182.yml"
+      - "scripts/ci/**"
+      - "scripts/test-*.sh"
+      - "tests/**"
+      - "requirements*.txt"
+      - "docs/DOCUMENTATION_REVISION"
   workflow_dispatch:
 permissions:
   contents: read
@@ -43,6 +53,41 @@ jobs:
     name: Actual Ubuntu, macOS Apple/Intel, Windows native install and self-test
     uses: ./.github/workflows/native-installers-r217.yml
 
+  real_database:
+    uses: ./.github/workflows/database-live-integration.yml
+
+  mysql84:
+    uses: ./.github/workflows/mysql84-real-r209.yml
+
+  ceph_rbd_cephfs:
+    uses: ./.github/workflows/cephfs-kind-real-r182.yml
+
+  iscsi_tgt:
+    uses: ./.github/workflows/iscsi-live-r198.yml
+
+  oracle_free:
+    uses: ./.github/workflows/oracle-free-live.yml
+
+  minio_worm_iam:
+    uses: ./.github/workflows/s3-worm-iam-real-r211.yml
+
+  minio_s3_object:
+    uses: ./.github/workflows/s3-minio-live-r048.yml
+    with:
+      run_under_scoped_ready: true
+
+  openssh_sshfs:
+    uses: ./.github/workflows/ssh-sshfs-live-integration.yml
+
+  webdav_https:
+    uses: ./.github/workflows/webdav-live-r046.yml
+
+  lustre_qemu:
+    uses: ./.github/workflows/lustre-qemu-rust-e2e-r182.yml
+
+  nfs_smb_gluster:
+    uses: ./.github/workflows/network-filesystems-live-r042.yml
+
   release-security:
     name: RC policy regression; no publishing credentials
     runs-on: ubuntu-24.04
@@ -66,6 +111,14 @@ jobs:
           python3 -m unittest discover -s tests -p test_platform_artifacts_r217.py -v
           bash -n scripts/ci/test-cloud-explorer-r218.sh
           node --check rust-server/public/app.js
+      - name: Mandatory static and dependency security checks
+        run: |
+          set -euo pipefail
+          python3 -m pip install 'bandit>=1.7,<2' 'ruff>=0.9,<1' 'pip-audit>=2.7,<3'
+          ruff check --select E4,E9,F63,F7,F82 --extend-select E722 .
+          bandit -q -r . -x ./tests,./.git -ll
+          python3 -m pip_audit -r requirements.txt
+          python3 -m pip_audit -r requirements-docs.txt
       - name: Restrict candidate to unsigned and never call stable release publisher
         run: |
           test "$GITHUB_REF" = "refs/heads/feature/r218-mobile-clients"
@@ -73,7 +126,8 @@ jobs:
 
   exact-source-gate:
     name: Reject skipped / failed exact-SHA jobs; record candidate evidence
-    needs: [scoped-ready, software, cloud-recovery, native-installers, release-security]
+    needs: [scoped-ready, software, cloud-recovery, native-installers, release-security,
+            real_database, mysql84, ceph_rbd_cephfs, iscsi_tgt, oracle_free, minio_worm_iam, minio_s3_object, openssh_sshfs, webdav_https, lustre_qemu, nfs_smb_gluster]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -86,6 +140,17 @@ jobs:
           CLOUD_RESULT: ${{ needs.cloud-recovery.result }}
           INSTALL_RESULT: ${{ needs.native-installers.result }}
           SECURITY_RESULT: ${{ needs.release-security.result }}
+          LAB_REAL_DATABASE: ${{ needs.real_database.result }}
+          LAB_MYSQL84: ${{ needs.mysql84.result }}
+          LAB_CEPH_RBD_CEPHFS: ${{ needs.ceph_rbd_cephfs.result }}
+          LAB_ISCSI_TGT: ${{ needs.iscsi_tgt.result }}
+          LAB_ORACLE_FREE: ${{ needs.oracle_free.result }}
+          LAB_MINIO_WORM_IAM: ${{ needs.minio_worm_iam.result }}
+          LAB_MINIO_S3_OBJECT: ${{ needs.minio_s3_object.result }}
+          LAB_OPENSSH_SSHFS: ${{ needs.openssh_sshfs.result }}
+          LAB_WEBDAV_HTTPS: ${{ needs.webdav_https.result }}
+          LAB_LUSTRE_QEMU: ${{ needs.lustre_qemu.result }}
+          LAB_NFS_SMB_GLUSTER: ${{ needs.nfs_smb_gluster.result }}
         run: |
           set -euo pipefail
           mkdir -p evidence
@@ -97,6 +162,17 @@ jobs:
               'cloud_age_xz_zip64':os.environ['CLOUD_RESULT'],
               'four_native_installers':os.environ['INSTALL_RESULT'],
               'release_security':os.environ['SECURITY_RESULT'],
+              'real_database':os.environ['LAB_REAL_DATABASE'],
+              'mysql84':os.environ['LAB_MYSQL84'],
+              'ceph_rbd_cephfs':os.environ['LAB_CEPH_RBD_CEPHFS'],
+              'iscsi_tgt':os.environ['LAB_ISCSI_TGT'],
+              'oracle_free':os.environ['LAB_ORACLE_FREE'],
+              'minio_worm_iam':os.environ['LAB_MINIO_WORM_IAM'],
+              'minio_s3_object':os.environ['LAB_MINIO_S3_OBJECT'],
+              'openssh_sshfs':os.environ['LAB_OPENSSH_SSHFS'],
+              'webdav_https':os.environ['LAB_WEBDAV_HTTPS'],
+              'lustre_qemu':os.environ['LAB_LUSTRE_QEMU'],
+              'nfs_smb_gluster':os.environ['LAB_NFS_SMB_GLUSTER'],
           }
           complete=all(value=='success' for value in names.values())
           report={
@@ -123,10 +199,23 @@ jobs:
           if not complete:
               sys.exit('DENIED: missing, skipped or failing current-SHA acceptance family')
           PY
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: rc217-*
+          path: platform-assets
+          merge-multiple: false
+      - name: Independently verify native installer checksums and source SHA
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 scripts/ci/verify-platform-artifacts-r217.py --root platform-assets --source-sha "$GITHUB_SHA" --output evidence/platform-assets-manifest.json
       - name: Attach machine-readable evidence only if every job actually passed
         uses: actions/upload-artifact@v4
         with:
           name: multi-backup-r218-exact-sha-unsigned-gate
-          path: evidence/r218-exact-source-gate.json
+          path: evidence/
           retention-days: 30
           if-no-files-found: error
