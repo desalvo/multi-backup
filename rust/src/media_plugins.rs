@@ -3,7 +3,7 @@
 use crate::{archive,chunk_store::LogicalBackup,execution_policy::{ExecutionLimits,StreamBudget},mount_probe,ssh_input};
 use serde::{Deserialize,Serialize};
 use sha2::{Digest,Sha256};
-use std::{fs::{self,File,OpenOptions},io::{Read,Write},path::Path,time::{Duration,Instant}};
+use std::{fs::{self,File,OpenOptions},io::{Read,Write,Seek,SeekFrom},path::Path,time::{Duration,Instant}};
 type Result<T> = std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 
 #[derive(Debug,Deserialize)]
@@ -187,6 +187,134 @@ fn inventory_inner(mount:&Path,volume:&str,guard:&dyn Fn()->Result<()>)->Result<
     guard()?;
     Ok(TapeInventory{volume:volume.into(),completed,problems})
 }
+
+/// Operator-managed multi-cartridge transport of one already encrypted age
+/// archive. The trusted external plan is mandatory; no autonomous robotics,
+/// media formatting or end-of-medium recovery is attempted.
+#[derive(Clone,Debug,Serialize,Deserialize,PartialEq,Eq)]
+#[serde(deny_unknown_fields)]
+pub struct TapePart{pub volume:String,pub offset:u64,pub bytes:u64,pub sha256:String}
+#[derive(Clone,Debug,Serialize,Deserialize,PartialEq,Eq)]
+#[serde(deny_unknown_fields)]
+pub struct TapeSpanPlan{pub schema:u8,pub bytes:u64,pub sha256:String,pub parts:Vec<TapePart>}
+fn span_digest(s:&str)->bool{s.len()==64&&s.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'))}
+impl TapeSpanPlan{
+    fn validate(&self)->Result<()>{
+        if self.schema!=1||self.bytes==0||!span_digest(&self.sha256)||self.parts.is_empty()||self.parts.len()>128{
+            return Err("Invalid tape span plan".into());
+        }
+        let mut offset=0u64;let mut volumes=std::collections::BTreeSet::new();
+        for p in &self.parts{
+            if !safe_id(&p.volume)||!volumes.insert(&p.volume)||p.offset!=offset||p.bytes==0||!span_digest(&p.sha256){
+                return Err("Invalid or duplicate tape segment".into());
+            }
+            offset=offset.checked_add(p.bytes).ok_or("Tape span length overflow")?;
+        }
+        if offset!=self.bytes{return Err("Tape span length mismatch".into());}Ok(())
+    }
+    fn part(&self,volume:&str)->Result<(usize,&TapePart)>{
+        self.validate()?;
+        self.parts.iter().enumerate().find(|(_,p)|p.volume==volume).ok_or_else(||"Volume not in trusted tape plan".into())
+    }
+    fn name(&self,i:usize)->String{format!("mb-span-{}-{:04}.bin",&self.sha256[..24],i+1)}
+}
+pub fn load_tape_plan(path:&Path,identity:&Path)->Result<TapeSpanPlan>{
+    let mut raw=Vec::new();ordinary(path)?.take(1024*1024+1).read_to_end(&mut raw)?;
+    if raw.is_empty()||raw.len()>1024*1024{return Err("Invalid encrypted tape plan size".into());}
+    let decoded=crate::chunk_store::age(&raw,None,Some(identity))?;
+    if decoded.len()>1024*1024{return Err("Invalid decoded tape plan size".into());}
+    let plan:TapeSpanPlan=serde_json::from_slice(&decoded)?;plan.validate()?;Ok(plan)
+}
+pub fn plan_tape_span(source:&Path,identity:&Path,recipient:&str,volumes:&[String],max_part_bytes:u64,output:&Path)->Result<TapeSpanPlan>{
+    if max_part_bytes<1024||volumes.is_empty()||volumes.len()>128||fs::symlink_metadata(output).is_ok(){
+        return Err("Need new plan, 1..128 volume IDs and part size >=1024 bytes".into());
+    }
+    if volumes.iter().any(|v|!safe_id(v))||volumes.iter().collect::<std::collections::BTreeSet<_>>().len()!=volumes.len(){
+        return Err("Tape plan requires distinct safe volume IDs".into());
+    }
+    archive::verify(source,identity)?;
+    let mut file=ordinary(source)?;let bytes=file.metadata()?.len();
+    if bytes==0||bytes.div_ceil(max_part_bytes)!=volumes.len() as u64{return Err("Supply exactly one volume ID per planned part".into());}
+    let mut all=Sha256::new();let mut offset=0u64;let mut parts=Vec::new();
+    let mut buf=[0u8;65536];
+    for volume in volumes{
+        let len=max_part_bytes.min(bytes-offset);let mut remaining=len;let mut hash=Sha256::new();
+        while remaining>0{
+            let count=remaining.min(buf.len() as u64) as usize;
+            file.read_exact(&mut buf[..count])?;hash.update(&buf[..count]);all.update(&buf[..count]);remaining-=count as u64;
+        }
+        parts.push(TapePart{volume:volume.clone(),offset,bytes:len,sha256:hex::encode(hash.finalize())});
+        offset+=len;
+    }
+    if file.read(&mut buf[..1])?!=0{return Err("Source grew while planning".into());}
+    let plan=TapeSpanPlan{schema:1,bytes,sha256:hex::encode(all.finalize()),parts};plan.validate()?;
+    let encoded=serde_json::to_vec(&plan)?;
+    let encrypted=crate::chunk_store::age(&encoded,Some(recipient),None)?;
+    if crate::chunk_store::age(&encrypted,None,Some(identity))?!=encoded{return Err("Plan recipient and identity mismatch".into());}
+    let parent=output.parent().filter(|p|!p.as_os_str().is_empty()).ok_or("Explicit plan parent required")?;
+    let mut temp=tempfile::NamedTempFile::new_in(parent)?;temp.write_all(&encrypted)?;temp.as_file().sync_all()?;temp.persist_noclobber(output)?;
+    Ok(plan)
+}
+fn span_write_inner(plan:&TapeSpanPlan,mount:&Path,volume:&str,source:&Path,limits:&ExecutionLimits,guard:&dyn Fn()->Result<()>)->Result<TapePart>{
+    let (i,p)=plan.part(volume)?;guard()?;
+    let mut file=ordinary(source)?;
+    if file.metadata()?.len()!=plan.bytes{return Err("Source length differs from plan".into());}
+    file.seek(SeekFrom::Start(p.offset))?;
+    let name=plan.name(i);let dest=mount.join(&name);
+    let receipt=mount.join(format!("{name}.complete.json"));
+    if fs::symlink_metadata(&receipt).is_ok(){return Err("Segment receipt already exists".into());}
+    let mut budget=StreamBudget::new(limits.max_transfer_bytes_per_sec)?;
+    limits.check_host()?;
+    let mut out=OpenOptions::new().write(true).create_new(true).open(&dest)?;
+    let (bytes,hash)=copy_hash(file.take(p.bytes),&mut out,limits,&mut budget)?;
+    out.sync_all()?;drop(out);
+    if bytes!=p.bytes||hash!=p.sha256{return Err("Source segment mismatch; no receipt".into());}
+    guard()?;
+    let (bytes,hash)=copy_hash(ordinary(&dest)?.take(p.bytes.checked_add(1).ok_or("Segment size overflow")?),std::io::sink(),limits,&mut budget)?;
+    if bytes!=p.bytes||hash!=p.sha256{return Err("Tape segment readback mismatch; no receipt".into());}
+    guard()?;
+    let mut out=OpenOptions::new().write(true).create_new(true).open(receipt)?;
+    serde_json::to_writer(&mut out,p)?;out.sync_all()?;Ok(p.clone())
+}
+pub fn write_tape_span(plan:&TapeSpanPlan,mount:&Path,volume:&str,source:&Path,identity:&Path,limits:&ExecutionLimits)->Result<TapePart>{
+    if fs::canonicalize(identity)?.starts_with(fs::canonicalize(mount)?){return Err("Private identity must stay off tape".into());}
+    span_write_inner(plan,mount,volume,source,limits,&||tape_mount(mount,volume,true))
+}
+fn span_read_inner(plan:&TapeSpanPlan,mount:&Path,volume:&str,parts_dir:&Path,limits:&ExecutionLimits,guard:&dyn Fn()->Result<()>)->Result<TapePart>{
+    let (i,p)=plan.part(volume)?;guard()?;
+    if fs::canonicalize(parts_dir)?.starts_with(fs::canonicalize(mount)?){return Err("Recovery staging must stay off tape".into());}
+    let name=plan.name(i);let mut raw=Vec::new();
+    ordinary(&mount.join(format!("{name}.complete.json")))?.take(4097).read_to_end(&mut raw)?;
+    if raw.len()>4096||serde_json::from_slice::<TapePart>(&raw)?!=*p{return Err("Missing or mismatched tape segment receipt".into());}
+    let mut budget=StreamBudget::new(limits.max_transfer_bytes_per_sec)?;
+    let mut stage=tempfile::NamedTempFile::new_in(parts_dir)?;
+    let (bytes,hash)=copy_hash(ordinary(&mount.join(&name))?.take(p.bytes.checked_add(1).ok_or("Segment size overflow")?),stage.as_file_mut(),limits,&mut budget)?;
+    if bytes!=p.bytes||hash!=p.sha256{return Err("Tape segment digest mismatch".into());}
+    stage.as_file().sync_all()?;guard()?;stage.persist_noclobber(parts_dir.join(name))?;Ok(p.clone())
+}
+pub fn read_tape_span(plan:&TapeSpanPlan,mount:&Path,volume:&str,parts_dir:&Path,identity:&Path,limits:&ExecutionLimits)->Result<TapePart>{
+    if fs::canonicalize(identity)?.starts_with(fs::canonicalize(mount)?){return Err("Private identity must stay off tape".into());}
+    span_read_inner(plan,mount,volume,parts_dir,limits,&||tape_mount(mount,volume,false))
+}
+pub fn assemble_tape_span(plan:&TapeSpanPlan,parts_dir:&Path,identity:&Path,destination:&Path,limits:&ExecutionLimits)->Result<()>{
+    plan.validate()?;
+    if !destination.to_string_lossy().ends_with(".tar.gz.age")||fs::symlink_metadata(destination).is_ok(){
+        return Err("Assembly requires a new .tar.gz.age destination".into());
+    }
+    let parent=destination.parent().filter(|p|!p.as_os_str().is_empty()).ok_or("Explicit destination parent required")?;
+    let mut stage=tempfile::Builder::new().suffix(".tar.gz.age").tempfile_in(parent)?;
+    let mut budget=StreamBudget::new(limits.max_transfer_bytes_per_sec)?;
+    for (i,p) in plan.parts.iter().enumerate(){
+        let (bytes,hash)=copy_hash(ordinary(&parts_dir.join(plan.name(i)))?.take(p.bytes.checked_add(1).ok_or("Segment size overflow")?),stage.as_file_mut(),limits,&mut budget)?;
+        if bytes!=p.bytes||hash!=p.sha256{return Err("Missing, corrupt or wrong segment".into());}
+    }
+    stage.as_file().sync_all()?;
+    let (bytes,hash)=crate::portable::hash_file(stage.path())?;
+    if bytes!=plan.bytes||hash!=plan.sha256{return Err("Assembled archive differs from trusted plan".into());}
+    archive::verify(stage.path(),identity)?;
+    stage.persist_noclobber(destination)?;Ok(())
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
@@ -234,6 +362,36 @@ mod tests{
         assert!(!refused.exists());
         fs::write(&marker,b"WRONG").unwrap();
         assert!(inventory_inner(&tape,"ABC123L9",&guard).is_err());
+    }
+    #[test]fn multicartridge_ciphertext_roundtrip_and_missing_part_rejection(){
+        use std::process::Command;
+        use rand::RngCore;
+        let temp=tempfile::tempdir().unwrap();let root=temp.path();let key=root.join("key");
+        assert!(Command::new("age-keygen").arg("-o").arg(&key).output().unwrap().status.success());
+        let recipient=String::from_utf8(Command::new("age-keygen").arg("-y").arg(&key).output().unwrap().stdout).unwrap();
+        let src=root.join("source");fs::create_dir(&src).unwrap();let mut proof=vec![0u8;8192];rand::thread_rng().fill_bytes(&mut proof);fs::write(src.join("proof"),&proof).unwrap();
+        let original=root.join("original.tar.gz.age");archive::create(&src,&original,recipient.trim(),"fixture").unwrap();
+        let volumes=vec!["VOL001".to_string(),"VOL002".to_string()];
+        let path=root.join("span-plan.age");
+        let plan=plan_tape_span(&original,&key,recipient.trim(),&volumes,fs::metadata(&original).unwrap().len().div_ceil(2),&path).unwrap();
+        assert_eq!(load_tape_plan(&path,&key).unwrap(),plan);
+        let stage=root.join("parts");fs::create_dir(&stage).unwrap();let limits=ExecutionLimits::default();
+        for (i,volume) in volumes.iter().enumerate(){
+            let mount=root.join(volume);fs::create_dir(&mount).unwrap();
+            let guard=||Ok(());
+            assert!(write_tape_span(&plan,&mount,volume,&original,&key,&limits).is_err());
+            span_write_inner(&plan,&mount,volume,&original,&limits,&guard).unwrap();
+            assert!(span_write_inner(&plan,&mount,volume,&original,&limits,&guard).is_err());
+            span_read_inner(&plan,&mount,volume,&stage,&limits,&guard).unwrap();
+            if i==0{let missing=root.join("missing.tar.gz.age");assert!(assemble_tape_span(&plan,&stage,&key,&missing,&limits).is_err());assert!(!missing.exists());}
+        }
+        let restored=root.join("restored.tar.gz.age");
+        assemble_tape_span(&plan,&stage,&key,&restored,&limits).unwrap();
+        assert_eq!(fs::read(&restored).unwrap(),fs::read(&original).unwrap());
+        let output=root.join("recovered");archive::extract(&restored,&key,&output).unwrap();
+        assert_eq!(fs::read(output.join("fixture/proof")).unwrap(),proof);
+        fs::write(stage.join(plan.name(1)),b"corruption").unwrap();
+        let bad=root.join("bad.tar.gz.age");assert!(assemble_tape_span(&plan,&stage,&key,&bad,&limits).is_err());assert!(!bad.exists());
     }
     #[test]fn tape_copy_budget_spans_write_and_readback(){
         let limits=ExecutionLimits{max_transfer_bytes_per_sec:Some(1024),..Default::default()};

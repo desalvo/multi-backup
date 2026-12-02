@@ -39,17 +39,19 @@ Date: Tue, 14 Nov 2023 22:13:21 +0000
 Original archived message, flagged and seen.
 MAIL
 # Read from the actual mailbox engine; no live spool tar used as source.
-doveadm -c "$base/dovecot.conf" backup "maildir:$base/export"
+bash scripts/mail/dovecot-export.sh --config "$base/dovecot.conf" --mailbox native@example.invalid --output "$work/remote/dovecot-native.tar"
 doveadm -c "$base/dovecot.conf" -f tab fetch 'mailbox uid guid flags hdr.message-id' ALL > "$base/original.tsv"
 test -s "$base/original.tsv"
-tar -C "$base" -cf "$work/remote/dovecot-native.tar" export
+test -s "$work/remote/dovecot-native.tar.receipt.json"
 python3 - "$work" <<'PY'
 import hashlib,json,sys
 from pathlib import Path
 w=Path(sys.argv[1])
 ssh=json.loads((w/"ssh-source.json").read_text())
 p=w/"remote/dovecot-native.tar"
-ssh.update(remote_file=str(p),expected_bytes=p.stat().st_size,expected_sha256=hashlib.sha256(p.read_bytes()).hexdigest())
+receipt=json.loads(Path(str(p)+".receipt.json").read_text())
+assert receipt["bytes"]==p.stat().st_size and receipt["sha256"]==hashlib.sha256(p.read_bytes()).hexdigest()
+ssh.update(remote_file=str(p),expected_bytes=receipt["bytes"],expected_sha256=receipt["sha256"])
 (w/"dovecot-native.json").write_text(json.dumps({"engine":"dovecot","mailbox":"native@example.invalid","export_snapshot_attested":True,"ssh":ssh,"limits":{"max_concurrent_jobs":1,"threads_per_job":1,"max_transfer_bytes_per_sec":1048576}}))
 PY
 "$cli" plugins mail-server-backup --profile-json "$work/dovecot-native.json" --root "$work/stream-store" --identity "$work/stream-age-identity" --label native-dovecot > "$base/snapshot.json"

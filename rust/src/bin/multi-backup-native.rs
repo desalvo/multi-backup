@@ -18,6 +18,8 @@ fn usage() -> &'static str {
        multi-backup-native plugins list [--role input|output] [--mode backup|restore] [--json]\n\
        multi-backup-native plugins cluster-resource-backup --profile-json OWNER_ONLY_CLUSTER.json --root STORE --identity AGE_KEY --label LABEL (Kubernetes/OpenShift/OKD/KubeVirt manifests; Preview)\n\
        multi-backup-native plugins mail-server-backup --profile-json OWNER_ONLY_MAIL.json --root STORE --identity AGE_KEY --label LABEL (Dovecot/Cyrus pre-export via pinned SSH; Preview)\n\
+       multi-backup-native plugins tape-span-plan --archive LOCAL.tar.gz.age --identity AGE_KEY --recipient AGE_RECIPIENT --volumes VOL1,VOL2 --max-part-bytes N --plan NEW.age\n\
+       multi-backup-native plugins tape-span-write|tape-span-read|tape-span-assemble --plan TRUSTED.age --identity AGE_KEY (see media guide for arguments)\n\
        multi-backup-native plugins tape-list --mount EXACT_LTFS --volume BARCODE --confirm-volume BARCODE (receipt inventory, not integrity proof)\n\
        multi-backup-native plugins tape-write|tape-read --mount EXACT_LTFS --volume BARCODE --confirm-volume BARCODE --filename NAME.tar.gz.age --archive LOCAL.tar.gz.age --identity AGE_KEY [--max-transfer-bps RATE] (Preview)\n\
        multi-backup-native plugins ssh-backup --config OWNER_ONLY_SSH.json --root EXISTING_AGE_STORE --identity AGE_PRIVATE --label LABEL [--top-namespace NS] [--max-transfer-bps RATE] [--json] (pinned host key, single version-attested remote file into age chunks)\n\
@@ -508,6 +510,34 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let backup=multi_backup_core::media_plugins::backup_mail(&profile,Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),required(&flags,"--label")?)?;
         println!("{}",serde_json::to_string_pretty(&backup)?);
         return Ok(());
+    }
+    if family=="plugins" && command=="tape-span-plan"{
+        accepted(&flags,&["--archive","--identity","--recipient","--volumes","--max-part-bytes","--plan"])?;
+        let volumes:Vec<String>=required(&flags,"--volumes")?.split(',').map(str::to_string).collect();
+        let plan=multi_backup_core::media_plugins::plan_tape_span(Path::new(required(&flags,"--archive")?),Path::new(required(&flags,"--identity")?),required(&flags,"--recipient")?,&volumes,required(&flags,"--max-part-bytes")?.parse()?,Path::new(required(&flags,"--plan")?))?;
+        println!("{}",serde_json::to_string_pretty(&plan)?);return Ok(());
+    }
+    if family=="plugins" && matches!(command,"tape-span-write"|"tape-span-read"|"tape-span-assemble"){
+        if password_stdin{return Err("Tape span requires original age identity file".into());}
+        let identity=Path::new(required(&flags,"--identity")?);
+        let plan=multi_backup_core::media_plugins::load_tape_plan(Path::new(required(&flags,"--plan")?),identity)?;
+        let limits=ExecutionLimits{max_concurrent_jobs:1,threads_per_job:1,max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
+        if command=="tape-span-assemble"{
+            accepted(&flags,&["--plan","--identity","--parts-dir","--archive","--max-transfer-bps"])?;
+            multi_backup_core::media_plugins::assemble_tape_span(&plan,Path::new(required(&flags,"--parts-dir")?),identity,Path::new(required(&flags,"--archive")?),&limits)?;
+            println!("Verified complete age archive assembled");return Ok(());
+        }
+        let volume=required(&flags,"--volume")?;
+        if required(&flags,"--confirm-volume")?!=volume{return Err("Confirm exact tape volume".into());}
+        let mount=Path::new(required(&flags,"--mount")?);
+        let part=if command=="tape-span-write"{
+            accepted(&flags,&["--plan","--identity","--mount","--volume","--confirm-volume","--archive","--max-transfer-bps"])?;
+            multi_backup_core::media_plugins::write_tape_span(&plan,mount,volume,Path::new(required(&flags,"--archive")?),identity,&limits)?
+        }else{
+            accepted(&flags,&["--plan","--identity","--mount","--volume","--confirm-volume","--parts-dir","--max-transfer-bps"])?;
+            multi_backup_core::media_plugins::read_tape_span(&plan,mount,volume,Path::new(required(&flags,"--parts-dir")?),identity,&limits)?
+        };
+        println!("{}",serde_json::to_string_pretty(&part)?);return Ok(());
     }
     if family=="plugins" && command=="tape-list"{
         accepted(&flags,&["--mount","--volume","--confirm-volume"])?;

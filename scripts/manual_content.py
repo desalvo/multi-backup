@@ -311,7 +311,7 @@ CHAPTERS = {
       "Mail server e Tape Library",
       "Due supporti specializzati per archivi e conservazione.",
       [
-        "Il plugin Dovecot/Cyrus acquisisce un export immutabile preparato e attestato dall'operatore tramite SSH con host key fissata. Sono verificati hash e dimensione; export automatico e import nativo della mailbox non sono disponibili in questo flusso.",
+        "Il plugin Dovecot/Cyrus acquisisce un export immutabile preparato e attestato dall'operatore tramite SSH con host key fissata. Sono verificati hash e dimensione. L'helper dovecot-export.sh prepara l'export nativo con dsync come utente della mailbox; discovery e dispatch agent non sono automatici.",
         "Tape usa un volume LTFS montato dall'operatore: inventario delle ricevute con tape-list, scrittura/rilettura dell'archivio age e verifica con barcode confermato."
       ],
       [
@@ -319,7 +319,7 @@ CHAPTERS = {
         "Esegui il profilo mail-server-backup o tape-write / tape-read con la chiave corretta.",
         "Verifica SHA-256 e decifratura; prova la rilettura su un'area locale nuova."
       ],
-      "La robotica della libreria, lo spanning e WORM fisico non sono gestiti automaticamente.",
+      "Per più cartucce usa tape-span-plan, write, read e assemble con piano cifrato conservato separatamente. La robotica, il fine nastro automatico e WORM fisico non sono gestiti.",
       [
         "photo",
         1
@@ -814,7 +814,7 @@ CHAPTERS = {
       "Mail servers and Tape Library",
       "Specialized media for archiving and retention.",
       [
-        "The Dovecot/Cyrus plugin imports an immutable operator-prepared and attested export through SSH with a pinned host key. Hash and length are verified; automatic export and native mailbox import are not provided in this flow.",
+        "The Dovecot/Cyrus plugin imports an immutable operator-prepared and attested export through SSH with a pinned host key. Hash and length are verified. The dovecot-export.sh helper prepares a native dsync export as mailbox owner; discovery and agent dispatch are not automatic.",
         "Tape uses an operator-mounted LTFS volume: tape-list inventories receipts, write/read verifies the age archive using the confirmed barcode."
       ],
       [
@@ -822,7 +822,7 @@ CHAPTERS = {
         "Run the mail-server-backup or tape-write / tape-read profile with the appropriate identity.",
         "Verify SHA-256 and decryption; test reading into a new local area."
       ],
-      "Library robotics, spanning and physical WORM are not automatically managed.",
+      "For multiple cartridges use tape-span-plan, write, read and assemble with the encrypted plan kept separately. Robotics, automatic end-of-medium handling and physical WORM are not managed.",
       [
         "photo",
         1
