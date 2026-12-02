@@ -634,3 +634,64 @@ fn real_pg_aggregate_storage_budget_across_replicas(){
     assert!(db.claim(other,60).unwrap().is_none(),"unlimited job cannot bypass configured budget");
     db.configure_storage_budget(&storage,1,4096).unwrap();
 }
+
+
+#[test]
+#[ignore = "requires disposable genuine PostgreSQL 16"]
+fn real_pg_endpoint_budget_aliases_independent_jobs(){
+    use std::{sync::{Arc,Barrier},thread};
+    let db=live_pg_ci_fixture();
+    let tag=Uuid::new_v4().simple().to_string();
+    let a=format!("a{tag}");let b=format!("b{tag}");
+    let d1=format!("d1{tag}");let d2=format!("d2{tag}");
+    let group=format!("g{tag}");
+    let p1=format!("/fixture/{tag}/source-a");let p2=format!("/fixture/{tag}/source-b");
+    for storage in [&d1,&d2]{
+        db.register_storage(&StorageLocation{storage_id:storage.clone(),backend:"posix".into(),
+            visibility:StorageVisibility::Shared,owner_replica:None}).unwrap();
+    }
+    for replica in [&a,&b]{db.heartbeat_replica(replica,4,&[d1.clone(),d2.clone()]).unwrap();}
+    db.configure_endpoint_budget("source",&group,Some(2),Some(8192),&[p1.clone(),p2.clone()]).unwrap();
+    // Two aliases representing one destination share a stricter policy.
+    db.configure_endpoint_budget("destination",&group,Some(1),None,&[d1.clone(),d2.clone()]).unwrap();
+    for (n,(source,destination)) in [(&p1,&d1),(&p2,&d2)].into_iter().enumerate(){
+        db.enqueue(&format!("endpoint{n}{tag}"),"posix",destination,SourceTransport::ServerLocal,
+            &ExecutionLimits::default(),&json!({"source":source}),0).unwrap();
+    }
+    let barrier=Arc::new(Barrier::new(3));
+    let handles=[a.clone(),b.clone()].into_iter().map(|replica|{
+        let db=db.clone();let barrier=barrier.clone();
+        thread::spawn(move||{barrier.wait();let claim=db.claim(&replica,60).unwrap();(replica,claim)})
+    }).collect::<Vec<_>>();
+    barrier.wait();
+    let mut claims=handles.into_iter().filter_map(|h|{let (r,l)=h.join().unwrap();l.map(|lease|(r,lease))}).collect::<Vec<_>>();
+    assert_eq!(claims.len(),1,"destination aliases must share one parallel slot");
+    let (owner,lease)=claims.pop().unwrap();
+    assert_eq!(lease.limits["max_transfer_bytes_per_sec"],4096);
+    let requested:serde_json::Value=db.connect().unwrap().query_one(
+        "SELECT execution_limits FROM mb_cluster_jobs WHERE job_id=$1",&[&lease.job_id]).unwrap().get(0);
+    assert!(requested["max_transfer_bytes_per_sec"].is_null(),"job policy must remain unchanged");
+    assert!(db.configure_endpoint_budget("source",&group,None,None,&[]).is_err());
+    assert!(db.configure_endpoint_budget("destination",&group,None,None,&[]).is_err());
+    let other=if owner==a{&b}else{&a};
+    db.connect().unwrap().execute("UPDATE mb_cluster_jobs SET lease_until=now()-interval '1 second' WHERE job_id=$1",&[&lease.job_id]).unwrap();
+    db.quarantine_expired().unwrap();
+    assert!(db.claim(other,60).unwrap().is_none(),"expired writer retains endpoint reservation");
+    db.connect().unwrap().execute("UPDATE mb_cluster_replicas SET last_seen=now()-interval '3 minutes' WHERE replica_id=$1",&[&owner]).unwrap();
+    assert!(db.recover_quarantined(&lease.job_id,&owner,lease.attempts,true,true).unwrap());
+    db.configure_endpoint_budget("destination",&group,None,None,&[]).unwrap();
+    // Two independent replicas may now run, but both inherit a 4096 B/s cap.
+    db.heartbeat_replica(&owner,4,&[d1.clone(),d2.clone()]).unwrap();
+    let first=db.claim(&owner,60).unwrap().unwrap();
+    let second=db.claim(other,60).unwrap().unwrap();
+    for claimed in [&first,&second]{assert_eq!(claimed.limits["max_transfer_bytes_per_sec"],4096);}
+    db.enqueue(&format!("third{tag}"),"posix",&d2,SourceTransport::ServerLocal,
+        &ExecutionLimits::default(),&json!({"source":p2}),0).unwrap();
+    assert!(db.claim(other,60).unwrap().is_none(),"source aliases share slots across destinations");
+    assert!(db.finish(&owner,&first.job_id,&first.token,true,&json!({})).unwrap());
+    assert!(db.finish(other,&second.job_id,&second.token,true,&json!({})).unwrap());
+    db.configure_endpoint_budget("source",&group,None,None,&[]).unwrap();
+    let unrestricted=db.claim(other,60).unwrap().unwrap();
+    assert!(unrestricted.limits["max_transfer_bytes_per_sec"].is_null());
+    assert!(db.finish(other,&unrestricted.job_id,&unrestricted.token,true,&json!({})).unwrap());
+}
