@@ -6,6 +6,7 @@ on:
       - '.github/workflows/hdfs-ready-candidate.yml'
       - '.github/workflows/scoped-ready-r218.yml'
       - 'rust/src/plugins.rs'
+      - 'scripts/ci/test-hdfs-r242.sh'
       - 'scripts/ci/readiness-r240.py'
   workflow_dispatch:
 permissions:
