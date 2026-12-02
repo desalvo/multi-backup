@@ -12,8 +12,15 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Reject confidential artifacts from public source
+        id: confidentiality
+        run: |
+          set -euo pipefail
+          python3 scripts/check-confidential-artifacts.py
+          python3 -m unittest discover -s tests -p test_confidential_artifacts.py -v
       - name: Python dependency and static scan
         id: python
+        if: always()
         shell: bash
         run: |
           set -euo pipefail
@@ -78,6 +85,7 @@ jobs:
       - name: Aggregate scan results without exposing source or credentials
         if: always()
         env:
+          CONFIDENTIALITY: ${{ steps.confidentiality.outcome }}
           PYTHON: ${{ steps.python.outcome }}
           RUST: ${{ steps.rust.outcome }}
           SECRETS: ${{ steps.secrets.outcome }}
@@ -85,9 +93,10 @@ jobs:
           {
             echo '## Weekly security review'
             echo "Source: $GITHUB_SHA"
+            echo "- Public confidentiality boundary: $CONFIDENTIALITY"
             echo "- Python dependencies and static analysis: $PYTHON"
             echo "- Rust dependencies and lockfile coverage: $RUST"
             echo "- Secret exposure: $SECRETS"
             echo 'Failure, skipped scans, or missing lockfiles require owner review; no automatic waiver.'
           } >> "$GITHUB_STEP_SUMMARY"
-          test "$PYTHON" = success && test "$RUST" = success && test "$SECRETS" = success
+          test "$CONFIDENTIALITY" = success && test "$PYTHON" = success && test "$RUST" = success && test "$SECRETS" = success
