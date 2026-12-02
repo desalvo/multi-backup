@@ -81,7 +81,12 @@ impl<R:Read> Read for GuardedReader<R>{
 }
 pub fn backup_file(config:&Config,root:&Path,identity:&Path,label:&str,
                    namespace:&str)->Result<LogicalBackup>{
+    backup_file_with_limits(config, root, identity, label, namespace, &crate::execution_policy::ExecutionLimits::default())
+}
+pub fn backup_file_with_limits(config:&Config,root:&Path,identity:&Path,label:&str,
+                   namespace:&str,limits:&crate::execution_policy::ExecutionLimits)->Result<LogicalBackup>{
     config.validate()?;
+    limits.check_host()?;
     if label.is_empty()||label.len()>256 {
         return Err("SSH B-In requires a label".into());
     }
@@ -117,7 +122,8 @@ pub fn backup_file(config:&Config,root:&Path,identity:&Path,label:&str,
     let check=Rc::clone(&proof);
     let expected=config.expected_sha256.to_ascii_lowercase();
     let length=config.expected_bytes;
-    let mut reader=GuardedReader{source:&mut stdout,proof,limit:length};
+    let guarded=GuardedReader{source:&mut stdout,proof,limit:length};
+    let mut reader=crate::execution_policy::ThrottledReader::new(guarded,limits.clone())?;
     let logical=format!("ssh/{}/{}/{}",config.host,config.user,
                        config.remote_file.trim_start_matches('/'));
     let result=store.backup_stream(identity,label,namespace,&logical,&mut reader,

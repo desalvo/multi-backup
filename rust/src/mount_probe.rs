@@ -59,7 +59,7 @@ fn parse_mountinfo(raw:&str)->Vec<MountEvidence>{
 /// authenticate SSH host keys, verify the GPFS backend or prove consistency.
 pub fn probe(plugin:&str,mountpoint:&Path,access:Option<GpfsAccess>)
     ->Result<MountEvidence,String>{
-    if !matches!(plugin,"gpfs"|"sshfs"|"nfs"|"smb"|"webdav"|"cephfs"|"glusterfs"|"lustre"){
+    if !matches!(plugin,"gpfs"|"sshfs"|"nfs"|"smb"|"webdav"|"cephfs"|"glusterfs"|"lustre"|"tape-library"){
         return Err("Unsupported filesystem source; use nfs/smb/gpfs/sshfs/cephfs/glusterfs/lustre".into());
     }
     if plugin=="gpfs"&&access.is_none(){
@@ -97,6 +97,7 @@ pub fn probe(plugin:&str,mountpoint:&Path,access:Option<GpfsAccess>)
             // Only the explicitly mounted client, never direct brick access.
             ("glusterfs",None)=>&["fuse.glusterfs"],
             ("lustre",None)=>&["lustre"],
+            ("tape-library",None)=>&["fuse.ltfs"],
             _=>return Err("Unsupported mount protocol".into()),
         };
         let mut entry=parse_mountinfo(&mountinfo).into_iter().find(|item|

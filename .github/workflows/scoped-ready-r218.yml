@@ -1,4 +1,4 @@
-name: Multi Backup r218 - 16 bounded READY in 34-provider catalog and POSIX acceptance
+name: Multi Backup r218 - 16 bounded READY in 36-provider catalog and POSIX acceptance
 on:
   workflow_call:
   workflow_dispatch:
@@ -20,6 +20,8 @@ jobs:
         run: |
           set -euo pipefail
           cargo test --manifest-path rust/Cargo.toml --lib plugins -- --nocapture
+          cargo test --manifest-path rust/Cargo.toml --lib media_plugins
+          cargo test --manifest-path rust/Cargo.toml --lib execution_policy
           cargo test --manifest-path rust/Cargo.toml --lib plugin_executor
           cargo test --manifest-path rust/Cargo.toml --test plugin_dispatch_roundtrip -- --nocapture
       - name: Check compiled native catalog matches the r217 audited role matrix
@@ -35,7 +37,7 @@ jobs:
           mod=runpy.run_path('scripts/ci/rc-preflight-r217.py')
           catalog=json.load(open('/tmp/mb-r215.json'))
           roles=mod['READY_ROLES']
-          assert len(catalog)==34
+          assert len(catalog)==36
           observed={}
           for p in catalog:
               stages=tuple(p[x] for x in mod['FIELDS'])
@@ -51,7 +53,7 @@ jobs:
               p=json.load(open('/tmp/posix-'+mode+'.json'))
               assert p['executable'] and not p['preview_executable']
               assert p['confirmation_required_before_writes']
-          print('PASS r218 compiled Rust catalog: 16 qualified scoped READY providers and 18 not READY')
+          print('PASS r218 compiled Rust catalog: 16 qualified scoped READY providers and 20 not READY')
           PY
       - name: Explicit per-provider Ready versus general production limits
         if: success()

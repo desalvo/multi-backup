@@ -445,16 +445,40 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         else{println!("oVirt READY VM imageio disk sealed to verified age chunks: {}",receipt.id);}
         return Ok(());
     }
+    if family=="plugins" && command=="mail-server-backup" {
+        if password_stdin {return Err("Mail profile requires pinned external SSH credentials".into());}
+        accepted(&flags,&["--profile-json","--root","--identity","--label"])?;
+        let profile=multi_backup_core::media_plugins::MailProfile::load(Path::new(required(&flags,"--profile-json")?))?;
+        let backup=multi_backup_core::media_plugins::backup_mail(&profile,Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),required(&flags,"--label")?)?;
+        println!("{}",serde_json::to_string_pretty(&backup)?);
+        return Ok(());
+    }
+    if family=="plugins" && matches!(command,"tape-write"|"tape-read") {
+        if password_stdin {return Err("Tape preview requires external age identity".into());}
+        accepted(&flags,&["--mount","--volume","--filename","--archive","--identity","--confirm-volume","--max-transfer-bps"])?;
+        let volume=required(&flags,"--volume")?;
+        if required(&flags,"--confirm-volume")?!=volume {return Err("Confirm exact tape volume".into());}
+        let limits=ExecutionLimits{max_concurrent_jobs:1,threads_per_job:1,max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
+        let mount=Path::new(required(&flags,"--mount")?);
+        let file=Path::new(required(&flags,"--archive")?);
+        let name=required(&flags,"--filename")?;
+        let identity=Path::new(required(&flags,"--identity")?);
+        let result=if command=="tape-write"{multi_backup_core::media_plugins::write_tape(mount,volume,name,file,identity,&limits)?}
+            else{multi_backup_core::media_plugins::read_tape(mount,volume,name,file,identity,&limits)?};
+        println!("{}",serde_json::to_string_pretty(&result)?);
+        return Ok(());
+    }
     if family=="plugins" && command=="ssh-backup" {
         if password_stdin {return Err("SSH requires a pinned external key file, not console password".into());}
-        accepted(&flags,&["--config","--root","--identity","--label","--top-namespace"])?;
+        accepted(&flags,&["--config","--root","--identity","--label","--top-namespace","--max-transfer-bps"])?;
         plugins::plan(plugins::Mode::Backup,"ssh","posix")?;
         let cfg=ssh_input::Config::load(Path::new(required(&flags,"--config")?))?;
-        let backup=ssh_input::backup_file(&cfg,
+        let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
+        let backup=ssh_input::backup_file_with_limits(&cfg,
             Path::new(required(&flags,"--root")?),
             Path::new(required(&flags,"--identity")?),
             required(&flags,"--label")?,
-            flags.get("--top-namespace").copied().unwrap_or(""))?;
+            flags.get("--top-namespace").copied().unwrap_or(""),&limits)?;
         if json {println!("{}",serde_json::to_string_pretty(&backup)?);}
         else {println!("Pinned SSH input encrypted and verified: {}",backup.id);}
         return Ok(());

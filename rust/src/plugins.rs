@@ -47,6 +47,8 @@ pub enum DataKind {
     Cluster,
     Database,
     RemoteShell,
+    TapeLibrary,
+    Mailboxes,
     SourceControl,
 }
 /// Preflight profiles are descriptive and cannot grant disk or vault writes.
@@ -131,6 +133,8 @@ pub struct PluginDescriptor {
     pub notes: &'static str,
     /// Narrow Ready promise: empty for any unqualified provider. No general provider certification.
     pub ready_scope: Option<&'static str>,
+    /// Resource policy schema is shared; runtime support must be verified per adapter.
+    pub load_policy: &'static str,
     pub safety: SafetyProfile,
     pub access_gate: AccessGate,
     pub gpfs_access: &'static [GpfsAccess],
@@ -145,6 +149,7 @@ impl PluginDescriptor {
         Self {
             id, title, kind,
             ready_scope: None,
+            load_policy: "execution_limits_v1; endpoint enforcement varies; unsupported limits must not be silently accepted",
             backup_input: backup_source,
             backup_output: backup_target,
             restore_input: backup_target,
@@ -319,6 +324,12 @@ pub const CATALOG: &[PluginDescriptor] = &[
         "Pinned SSH host key, exact FUSE SSHFS RO/RW mount, age chunks, create-only NEW remote directory and ciphertext B-Out",
         "READY only on authenticated SSHFS real FUSE source with exact verified mount, RO quiescence attest and regular-file bytes; age backup, NEW RW SSHFS restore, create-only encrypted archive and independent remote readback. No ACL/xattr/owner/mode fidelity, server-side snapshots, symlink traversal, remote host compromise protection or SFTP recursive native adapter")
         .with_ready_scope("sshfs_fuse_attested_regular_file_bytes_new_rw_restore_ciphertext_bout; no ACL/xattr/remote-snapshot/root-immunity"),
+    PluginDescriptor::new("mail-server", "Dovecot / Cyrus mailbox export via pinned SSH", DataKind::Mailboxes, PREVIEW, NONE,
+        "Administrator-generated immutable native mailbox export, exact SHA256 and length, encrypted SSH import",
+        "Preview: typed Dovecot/Cyrus export profile and bandwidth cap; no automatic native export, agent dispatch or server-side mailbox restore yet").with_restore_output_stage(PLAN),
+    PluginDescriptor::new("tape-library", "Tape library via operator-mounted LTFS", DataKind::TapeLibrary, NONE, PREVIEW,
+        "Verified encrypted tar.gz.age, attested volume identity, create-only archive, readback and completion receipt",
+        "Preview: Linux exact LTFS mount, one transfer, verified ciphertext retrieval; no robot or raw SCSI control, EOM spanning or physical hardware certification"),
     PluginDescriptor::new("anti-ransomware-vault", "S3 WORM vault (MinIO Object Lock scope)",
         DataKind::ProtectedVault, NONE, READY,
         "Independent provider-enforced S3 COMPLIANCE retention, immutable version IDs, writer/recovery credentials, age restore",
@@ -403,6 +414,12 @@ pub fn plan_profiles(mode: Mode, source_id: &str, destination_id: &str,
             AccessGate::OAuthScopeReview =>
                 required_preflight.push("verify OAuth app consent, provider API restrictions and least-privilege drive/tenant scopes"),
             AccessGate::ExternalProtocolOrMountedClient => {}
+        }
+        if plugin.id == "tape-library" {
+            required_preflight.push("require exact LTFS mount, independently attested cartridge barcode, exclusive media ownership, new file and verified age readback; external library management");
+        }
+        if plugin.id == "mail-server" {
+            required_preflight.push("require authorized Dovecot/Cyrus export from a consistent immutable snapshot, pinned SSH host key, independent size and SHA256; native mail restore remains planned");
         }
         if plugin.id == "postgresql" || plugin.id == "mysql" {
             required_preflight.push("require transaction-consistent FULL dump with verified role privileges; native client version must match server compatibility");
@@ -647,20 +664,20 @@ mod tests {
         assert!(find("gpfs").unwrap().ready_scope.is_none());
     }
     #[test]
-    fn all_33_requested_input_plugins_and_26_outputs_are_listed() {
+    fn all_34_requested_input_plugins_and_27_outputs_are_listed() {
         let inputs = ["github", "dropbox", "icloud", "google-drive", "onedrive", "posix",
             "s3", "webdav", "nfs", "smb", "cephfs", "rbd", "proxmox", "pbs",
             "kubernetes", "vmware", "ovirt", "mysql", "postgresql", "ssh",
             "iscsi", "fc", "nvmeof", "glusterfs", "lustre", "gpfs",
             "hdfs", "afs", "alfresco", "owncloud", "nextcloud", "sshfs",
-            "oracle"];
+            "oracle", "mail-server"];
         let outputs = ["posix", "dropbox", "icloud", "s3", "webdav", "cephfs", "nfs", "ssh", "pbs",
             "iscsi", "fc", "nvmeof", "anti-ransomware-vault", "glusterfs",
             "lustre", "gpfs", "hdfs", "afs", "alfresco", "google-drive", "onedrive",
-            "owncloud", "nextcloud", "sshfs", "smb", "proxmox"];
-        assert_eq!(catalog_for(Mode::Backup, true).len(), 33);
-        assert_eq!(catalog_for(Mode::Backup, false).len(), 26);
-        assert_eq!(CATALOG.len(), 34);
+            "owncloud", "nextcloud", "sshfs", "smb", "proxmox", "tape-library"];
+        assert_eq!(catalog_for(Mode::Backup, true).len(), 34);
+        assert_eq!(catalog_for(Mode::Backup, false).len(), 27);
+        assert_eq!(CATALOG.len(), 36);
         for id in inputs { assert!(find(id).unwrap().backup_input.listed(), "{id}"); }
         for id in outputs { assert!(find(id).unwrap().backup_output.listed(), "{id}"); }
         let distinct: HashSet<_> = CATALOG.iter().map(|x| x.id).collect();
@@ -668,10 +685,10 @@ mod tests {
     }
     #[test]
     fn restore_reverses_backup_roles_without_claiming_write_support() {
-        assert_eq!(catalog_for(Mode::Restore, true).len(), 26);
-        assert_eq!(catalog_for(Mode::Restore, false).len(), 33);
+        assert_eq!(catalog_for(Mode::Restore, true).len(), 27);
+        assert_eq!(catalog_for(Mode::Restore, false).len(), 34);
         for entry in CATALOG {
-            if matches!(entry.id,"s3"|"ssh"|"webdav"|"proxmox"|"pbs") {
+            if matches!(entry.id,"s3"|"ssh"|"webdav"|"proxmox"|"pbs"|"mail-server") {
                 // No S3/SSH/PVE/PBS full native provider-side remote restore.
                 assert_eq!(entry.backup_input,
                     if matches!(entry.id,"s3"|"ssh"|"webdav"){Stage::Ready}else{Stage::Preview});

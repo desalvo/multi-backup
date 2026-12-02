@@ -1,0 +1,14 @@
+# r219 preview media adapters
+
+No stable qualification. One transfer per tape command; use externally managed LTFS on SAS/FC drives or a properly presented SCSI tape gateway, with explicit barcode and exclusive mount ownership. Ethernet/IB may provide a remote media server, not a native tape command protocol. The preview accepts only exact Linux fuse.ltfs mounts. It does not initialize media or control robotics. Provision .multi-backup-volume-id on each approved cartridge with its barcode. Do not re-use names. An archive without a valid completion receipt is incomplete. Readback before unloading does not prove physical persistence; require unload/reload and independent restore in hardware qualification.
+
+Commands:
+```
+multi-backup-native plugins tape-write --mount /mnt/ltfs --volume ABC123L9 --confirm-volume ABC123L9 --filename backup.tar.gz.age --archive /private/backup.tar.gz.age --identity /private/age.txt --max-transfer-bps 104857600
+multi-backup-native plugins tape-read --mount /mnt/ltfs --volume ABC123L9 --confirm-volume ABC123L9 --filename backup.tar.gz.age --archive /private/recovered.tar.gz.age --identity /private/age.txt
+multi-backup-native plugins mail-server-backup --profile-json /private/mail.json --root /private/store --identity /private/age.txt --label mailbox-backup
+```
+
+Mail profile (owner-only JSON): engine dovecot or cyrus, mailbox, export_snapshot_attested=true, ssh object matching ssh_input::Config (host, port, user, identity_file, known_hosts_file, remote_file, expected_sha256, expected_bytes), limits object matching ExecutionLimits. The remote administrator must generate a consistent Dovecot doveadm backup / dsync export or a Cyrus native replication/export snapshot with metadata and mailbox inventory, package it as one immutable ordinary file in a private directory, and attest size/digest independently. The native adapter retrieves that file via pinned SSH, encrypts into the chunk store, and records the engine/account namespace. Existing chunk restore retrieves the export into a new local directory; application-native restore is not yet automated. Do not treat raw live mail spool copies as consistent. Additional Maildir, Exchange and IMAP support require separate contracts and labs.
+
+Resource controls: existing ExecutionLimits supports job/thread ceilings, per-transfer bytes/s, host CPU/RAM thresholds and free memory reserve. SSH/mail streams now use its reader; tape uses the same reader for transfer and readback. Caps do not constrain all archive verification reads or provider-native operations; the older per-host shared budget is host-local. Planned: independent source/destination profiles, global endpoint semaphore, requests/s, IOPS, retries/backoff and bandwidth across concurrent transfers, time windows, provider-native flags and fail-closed unsupported limits. Never treat a declared catalog policy as implemented enforcement.
