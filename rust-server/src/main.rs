@@ -99,6 +99,25 @@ fn oidc_cookie_state(headers:&HeaderMap)->Option<String>{
     }else{None}
 }
 
+// Keep local administration and external authentication namespaces disjoint.
+// Legacy LDAP sessions stored a bare name; require a fresh login rather than
+// silently assigning a new principal to existing shared-session records.
+fn valid_admin_name(name:&str)->bool{
+    !name.is_empty() && name.len()<=128 && name.trim()==name &&
+        !name.contains(':') && !name.chars().any(char::is_control)
+}
+fn login_principal(name:&str,local:bool)->String{
+    if local{name.to_owned()}else{format!("ldap:{name}")}
+}
+fn valid_session_principal(user:&str,admin:&str)->bool{
+    if user==admin{return valid_admin_name(admin);}
+    if let Some(name)=user.strip_prefix("ldap:"){
+        return (3..=80).contains(&name.len()) && name.bytes().all(|b|
+            b.is_ascii_alphanumeric() || matches!(b,b'_'|b'-'|b'.'|b'@'));
+    }
+    user.strip_prefix("oidc:").is_some_and(|subject|
+        !subject.is_empty() && subject.len()<=512 && !subject.chars().any(char::is_control))
+}
 async fn session(headers:&HeaderMap,state:&AppConfig)->Option<(String,Session)> {
     let cookie=headers.get(header::COOKIE)?.to_str().ok()?;
     let token=cookie.split(';').find_map(|part|
@@ -115,13 +134,15 @@ async fn session(headers:&HeaderMap,state:&AppConfig)->Option<(String,Session)> 
         let db=db.clone();
         let lookup=token.to_owned();
         return tokio::task::spawn_blocking(move||db.get_session(&lookup))
-            .await.ok().and_then(Result::ok).flatten().map(|(user,csrf)|
+            .await.ok().and_then(Result::ok).flatten()
+            .filter(|(user,_)|valid_session_principal(user,&state.name)).map(|(user,csrf)|
                 (token.to_owned(),Session{user,csrf,
                     until:Instant::now()+Duration::from_secs(60)}));
     }
     let mut sessions=state.sessions.lock().ok()?;
     sessions.retain(|_,session|session.until>Instant::now());
-    sessions.get(token).cloned().map(|s|(token.to_owned(),s))
+    sessions.get(token).filter(|s|valid_session_principal(&s.user,&state.name))
+        .cloned().map(|s|(token.to_owned(),s))
 }
 fn same_origin(headers:&HeaderMap,state:&AppConfig)->bool {
     headers.get(header::ORIGIN).and_then(|x|x.to_str().ok())==Some(state.origin.as_str())
@@ -227,11 +248,12 @@ async fn do_login(State(state):State<AppState>,headers:HeaderMap,
     }
     let token=random_token();
     let csrf=random_token();
+    let principal=login_principal(&login.username,local);
     if let Some(db)=&state.0.cluster {
         // Shared session write must succeed before publishing the cookie.
         let db=db.clone();
         let write_token=token.clone();
-        let write_user=login.username.clone();
+        let write_user=principal.clone();
         let write_csrf=csrf.clone();
         if !matches!(tokio::task::spawn_blocking(move||
                 db.put_session(&write_token,&write_user,&write_csrf)).await,
@@ -245,10 +267,10 @@ async fn do_login(State(state):State<AppState>,headers:HeaderMap,
     if sessions.len()>=100{return secure_headers(StatusCode::TOO_MANY_REQUESTS);}
     sessions.insert(token.clone(),Session{
         csrf,until:Instant::now()+Duration::from_secs(8*3600),
-        user:login.username.clone()
+        user:principal.clone()
     });
     drop(sessions);
-    audit_actor(&state.0,if local{"login_local_success"}else{"login_ldaps_success"},&login.username);
+    audit_actor(&state.0,if local{"login_local_success"}else{"login_ldaps_success"},&principal);
     let secure=if state.0.origin.starts_with("https://"){"; Secure"}else{""};
     let cookie=format!("mb_session={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=28800{secure}");
     let mut response=Redirect::to("/").into_response();
@@ -805,6 +827,7 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
         return Ok(());
     }
     let name=std::env::var("MULTI_BACKUP_ADMIN_USER")?;
+    if !valid_admin_name(&name){return Err("Local administrator name must be nonempty and outside external identity namespaces".into());}
     let hash=read_hash(&std::env::var("MULTI_BACKUP_ADMIN_HASH_FILE")?)?;
     let origin=std::env::var("MULTI_BACKUP_PUBLIC_ORIGIN")?;
     if !origin.starts_with("https://") && origin!="http://127.0.0.1:8080" {
@@ -1095,6 +1118,21 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
 #[cfg(test)]
 mod security_tests{
     use super::*;
+    #[test]
+    fn external_identities_cannot_collide_with_local_admin_or_legacy_sessions(){
+        assert!(valid_admin_name("admin"));
+        assert!(!valid_admin_name("oidc:alice"));
+        assert!(!valid_admin_name("ldap:alice"));
+        assert!(!valid_admin_name(" admin"));
+        assert_eq!(login_principal("admin",true),"admin");
+        assert_eq!(login_principal("alice",false),"ldap:alice");
+        assert!(valid_session_principal("admin","admin"));
+        assert!(valid_session_principal("ldap:alice","admin"));
+        assert!(valid_session_principal("oidc:alice","admin"));
+        assert!(!valid_session_principal("alice","admin"));
+        assert!(!valid_session_principal("ldap:","admin"));
+        assert!(!valid_session_principal("oidc:alice","oidc:alice"));
+    }
     #[test]
     fn oidc_browser_binding_rejects_missing_or_untrusted_cookie(){
         let mut headers=HeaderMap::new();
