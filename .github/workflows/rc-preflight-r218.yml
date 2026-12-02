@@ -259,12 +259,28 @@ jobs:
           test "$(find lxc-assets -maxdepth 1 -name '*.tar.zst' | wc -l)" -eq 2
           (cd lxc-assets && sha256sum --strict -c SHA256SUMS)
           cp lxc-assets/SHA256SUMS evidence/lxc-SHA256SUMS
+      - uses: actions/download-artifact@v4
+        with:
+          name: current-compiled-plugin-readiness
+          path: plugin-readiness
+      - name: Independently match compiled plugin readiness to exact source and run
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/readiness-r240.py --catalog <(python3 -c 'import json;print(json.dumps(json.load(open("plugin-readiness/PLUGIN_READINESS.json"))["plugins"]))') --out verified-readiness
+          python3 - <<'PY'
+          import json,os
+          p=json.load(open("plugin-readiness/PLUGIN_READINESS.json"))
+          q=json.load(open("verified-readiness/PLUGIN_READINESS.json"))
+          assert p==q and p["source_sha"]==os.environ["GITHUB_SHA"] and p["run_id"]==os.environ["GITHUB_RUN_ID"]
+          PY
       - name: Assemble installable RC candidate bundle only after exact-SHA acceptance
         run: |
           set -euo pipefail
           test -s evidence/r218-exact-source-gate.json
           python3 scripts/ci/assemble-rc-r236.py --platforms platform-assets --lxc lxc-assets \
             --evidence evidence --sha "$GITHUB_SHA" --out qualified-rc
+          cp verified-readiness/PLUGIN_READINESS.* qualified-rc/
+          (cd qualified-rc && rm SHA256SUMS && sha256sum -- * > SHA256SUMS && sha256sum --strict -c SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: multi-backup-0.1.0-rc-candidate

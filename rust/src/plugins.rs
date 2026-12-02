@@ -256,15 +256,15 @@ pub const CATALOG: &[PluginDescriptor] = &[
         "Client protocol compatibility with NFSv3/v4 or SMB3 mount; source consistency proved separately",
         "Optional RC NFS/SMB protocol client preview only. Generic NFS and Samba tests do NOT certify IBM GPFS native ACLs, snapshot, CES failover or IBM filesystem metadata. Mounted CES-protocol NFS/SMB encrypted create-only B-Out preview; real IBM CES field qualification separately deferred.")
         .with_gpfs_ces(),
-    PluginDescriptor::new("hdfs", "Hadoop HDFS", DataKind::DistributedFilesystem, PLAN, PLAN,
-        "SWebHDFS/WebHDFS, HDFS snapshot/directory metadata, ACL/xattrs, checksums",
-        "Kerberos/delegation token, TLS and redirect allowlist; write only new paths, commit encrypted manifest last"),
+    PluginDescriptor::new("hdfs", "Hadoop HDFS", DataKind::DistributedFilesystem, PREVIEW, PREVIEW,
+        "Native HDFS rclone protocol with Kerberos service principal and data transfer privacy, exact byte file and pinned SHA256",
+        "Dedicated encrypted file import, unique ciphertext upload and authenticated retrieval. No native HDFS snapshots, ACL/xattrs, namespace metadata, erasure coding or plaintext remote restore; no simple-auth fallback").with_restore_output_stage(PLAN),
     PluginDescriptor::new("afs", "Andrew File System / OpenAFS", DataKind::DistributedFilesystem, PREVIEW, PREVIEW,
         "AFS cell+volume IDs and VLDB inventory; read-only/backup volume snapshot, vos full/incremental dump chain and ACLs",
         "Operator-supplied OpenAFS client/tools under IBM Public License; preserve cell, mountpoints and ACLs; restore new volume only"),
-    PluginDescriptor::new("alfresco", "Alfresco Content Services", DataKind::DocumentRepository, PLAN, PLAN,
-        "Alfresco REST node ID, content revisions, type/aspects, ACL, metadata and relationships",
-        "Use public REST/CMIS integrations only; enterprise-specific functions and editions require rights and API checks"),
+    PluginDescriptor::new("alfresco", "Alfresco Content Services", DataKind::DocumentRepository, PREVIEW, PREVIEW,
+        "HTTPS WebDAV document-byte access, independently pinned digest, age ciphertext and readback",
+        "Dedicated encrypted file import, unique ciphertext upload and authenticated retrieval via authorized WebDAV; not native CMIS/REST node IDs, versions, types/aspects, ACLs or repository relationships").with_restore_output_stage(PLAN),
     PluginDescriptor::new("owncloud", "ownCloud", DataKind::Files, PREVIEW, PREVIEW,
         "Exact remote byte file, independently pinned SHA256, streaming age import and authenticated ciphertext retrieval",
         "Dedicated rclone cloud-file commands, owner-private configuration, unique ciphertext upload with independent readback. Not native revisions/metadata/ACL, plaintext remote restore or atomic remote creation").with_restore_output_stage(PLAN),
@@ -697,7 +697,7 @@ mod tests {
         assert_eq!(catalog_for(Mode::Restore, true).len(), 27);
         assert_eq!(catalog_for(Mode::Restore, false).len(), 34);
         for entry in CATALOG {
-            if matches!(entry.id,"s3"|"ssh"|"webdav"|"proxmox"|"pbs"|"mail-server"|"kubernetes"|"google-drive"|"onedrive"|"owncloud"|"nextcloud") {
+            if matches!(entry.id,"s3"|"ssh"|"webdav"|"proxmox"|"pbs"|"mail-server"|"kubernetes"|"google-drive"|"onedrive"|"owncloud"|"nextcloud"|"hdfs"|"alfresco") {
                 // No S3/SSH/PVE/PBS full native provider-side remote restore.
                 assert_eq!(entry.backup_input,
                     if matches!(entry.id,"s3"|"ssh"|"webdav"|"mail-server"){Stage::Ready}else{Stage::Preview});
@@ -945,9 +945,9 @@ mod tests {
             let d = find(id).unwrap();
             // GPFS via standard NFS/SMB now has protocol-only input and
             // create-only mounted output preview, not native GPFS support.
-            assert_eq!(d.backup_input, if id=="lustre"{Stage::Ready}else if matches!(id,"gpfs"|"afs"){Stage::Preview}else{Stage::Planned}, "{id}");
-            assert_eq!(d.backup_output, if id=="lustre"{Stage::Ready}else if matches!(id,"afs"|"gpfs"){Stage::Preview}else{Stage::Planned}, "{id}");
-            assert_eq!(d.restore_input, if id=="lustre"{Stage::Ready}else if matches!(id,"afs"|"gpfs"){Stage::Preview}else{Stage::Planned}, "{id}");
+            assert_eq!(d.backup_input, if id=="lustre"{Stage::Ready}else if matches!(id,"gpfs"|"afs"|"google-drive"|"onedrive"|"owncloud"|"nextcloud"|"hdfs"|"alfresco"){Stage::Preview}else{Stage::Planned}, "{id}");
+            assert_eq!(d.backup_output, if id=="lustre"{Stage::Ready}else if matches!(id,"afs"|"gpfs"|"google-drive"|"onedrive"|"owncloud"|"nextcloud"|"hdfs"|"alfresco"){Stage::Preview}else{Stage::Planned}, "{id}");
+            assert_eq!(d.restore_input, if id=="lustre"{Stage::Ready}else if matches!(id,"afs"|"gpfs"|"google-drive"|"onedrive"|"owncloud"|"nextcloud"|"hdfs"|"alfresco"){Stage::Preview}else{Stage::Planned}, "{id}");
             assert_eq!(d.restore_output, if id=="lustre"{Stage::Ready}else if matches!(id,"gpfs"|"afs"){Stage::Preview}else{Stage::Planned}, "{id}");
             assert!(!plan(Mode::Backup, id, "anti-ransomware-vault").unwrap().executable);
             assert!(!plan(Mode::Restore, "anti-ransomware-vault", id).unwrap().executable);

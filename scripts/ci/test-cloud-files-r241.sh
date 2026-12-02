@@ -48,6 +48,12 @@ url = https://localhost:18742/
 vendor = nextcloud
 user = mb-ci
 pass = $password
+[alfresco]
+type = webdav
+url = https://localhost:18742/
+vendor = other
+user = mb-ci
+pass = $password
 [google-drive]
 type = drive
 [onedrive]
@@ -90,6 +96,7 @@ roundtrip(){
 }
 roundtrip owncloud
 roundtrip nextcloud
+roundtrip alfresco
 cat > "$work/bin/rclone" <<'PY'
 #!/usr/bin/env python3
 import pathlib, shutil, sys

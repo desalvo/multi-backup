@@ -1,10 +1,10 @@
 {
-  "revision": "r241",
-  "base_sha": "93ec8e240721e880650b3e4607d589932da40774",
+  "revision": "r242",
+  "base_sha": "7cdb2dc6c268187e816f21fef5080117879be14e",
   "counts": {
     "ready": 19,
-    "preview": 13,
-    "planned": 4,
+    "preview": 15,
+    "planned": 2,
     "unsupported": 0
   },
   "plugins": [
@@ -123,9 +123,9 @@
     {
       "id": "hdfs",
       "title": "Hadoop HDFS",
-      "backup_input": "planned",
-      "backup_output": "planned",
-      "restore_input": "planned",
+      "backup_input": "preview",
+      "backup_output": "preview",
+      "restore_input": "preview",
       "restore_output": "planned"
     },
     {
@@ -139,9 +139,9 @@
     {
       "id": "alfresco",
       "title": "Alfresco Content Services",
-      "backup_input": "planned",
-      "backup_output": "planned",
-      "restore_input": "planned",
+      "backup_input": "preview",
+      "backup_output": "preview",
+      "restore_input": "preview",
       "restore_output": "planned"
     },
     {

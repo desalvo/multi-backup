@@ -1,6 +1,6 @@
-# Current plugin readiness — r241
+# Current plugin readiness — r242
 
-19 bounded READY, 13 Preview, 4 Planned. Actual same-source acceptance pending. Exact-source compiled matrix is generated and attached by scoped readiness workflow on every run. READY never means every role or vendor feature.
+19 bounded READY, 15 Preview, 2 Planned. Same-source acceptance pending. Exact-source compiled matrix is generated and attached by scoped readiness workflow on every run and included in the qualified RC bundle. READY never means every role or vendor feature.
 
 | Plugin | B-In | B-Out | R-In | R-Out |
 |---|---|---|---|---|
@@ -18,9 +18,9 @@
 | glusterfs | ready | ready | ready | ready |
 | lustre | ready | ready | ready | ready |
 | gpfs | preview | preview | preview | preview |
-| hdfs | planned | planned | planned | planned |
+| hdfs | preview | preview | preview | planned |
 | afs | preview | preview | preview | preview |
-| alfresco | planned | planned | planned | planned |
+| alfresco | preview | preview | preview | planned |
 | owncloud | preview | preview | preview | planned |
 | nextcloud | preview | preview | preview | planned |
 | rbd | ready | unsupported | unsupported | ready |
@@ -41,4 +41,4 @@
 | tape-library | unsupported | ready | ready | unsupported |
 | anti-ransomware-vault | unsupported | ready | ready | unsupported |
 
-New cloud-file-import, cloud-file-upload and cloud-file-recover commands use independently verified SHA256, private rclone configuration, age identity/recipient, optional rate-bps, max-bytes. No native remote plaintext restore, provider atomic write or account/API certification. Lab uses real rclone TLS WebDAV protocol for ownCloud/Nextcloud and synthetic Google/Microsoft transport.
+New cloud-file-import, cloud-file-upload and cloud-file-recover commands use independently verified SHA256, private rclone configuration, age identity/recipient, optional rate-bps, max-bytes. No native remote plaintext restore, provider atomic write or account/API certification. HDFS requires Kerberos hdfs service principal and data_transfer_protection=privacy, no simple auth. Alfresco uses authorized HTTPS WebDAV (vendor=other); no native CMIS/REST metadata. HDFS real fixture separate CI, protocol WebDAV lab mandatory. FC/NVMe-oF remain Planned; no generic raw device write enabled.

@@ -39,8 +39,10 @@ pub fn valid_path(path:&str,allow_root:bool)->Result<()>{
     }
     Ok(())
 }
-fn check_config(config:&Path, id:&str)->Result<()> {
-    let p=provider(id)?;
+fn check_config(config:&Path,id:&str)->Result<()>{
+    check_config_kind(config,id,provider(id)?)
+}
+fn check_config_kind(config:&Path,id:&str,p:Provider)->Result<()> {
     let meta=fs::symlink_metadata(config)?;
     if !meta.file_type().is_file() || meta.len()>131072 {
         return Err(error("Rclone config must be an ordinary private file <=128KiB"));
@@ -269,11 +271,20 @@ pub fn mount_foreground(config:&Path,id:&str,mountpoint:&Path,read_write:bool)->
 /// No plaintext staging or arbitrary backend. Random keys do not imply
 /// provider-side atomic conditional creation.
 fn backup_config(config:&Path,id:&str)->Result<()> {
-    check_config(config,id)?;
+    // These are backup-only remotes, not raw cloud GUI/delete/mount providers.
+    let p=match id{
+        "hdfs"=>Provider{id:"hdfs",kind:"hdfs",vendor:None},
+        "alfresco"=>Provider{id:"alfresco",kind:"webdav",vendor:Some("other")},
+        _=>provider(id)?,
+    };
+    check_config_kind(config,id,p)?;
     let text=fs::read_to_string(config)?;
     let mut selected=false;
     let mut sections=0;
     let mut url=None;
+    let mut namenode=None;
+    let mut service_principal=None;
+    let mut protection=None;
     let mut keys=std::collections::HashSet::new();
     for line in text.lines(){
         let line=line.trim();
@@ -284,7 +295,13 @@ fn backup_config(config:&Path,id:&str)->Result<()> {
             if let Some((key,value))=line.split_once('='){
                 let key=key.trim().to_ascii_lowercase();
                 if !keys.insert(key.clone()){return Err(error("Duplicate remote option"))}
-                if key=="url"{url=Some(value.trim());}
+                match key.as_str(){
+                    "url"=>url=Some(value.trim()),
+                    "namenode"=>namenode=Some(value.trim()),
+                    "service_principal_name"=>service_principal=Some(value.trim()),
+                    "data_transfer_protection"=>protection=Some(value.trim()),
+                    _=>{},
+                }
                 if matches!(key.as_str(),"no_check_certificate"|"insecure"|"no_check_certificate_path"){
                     return Err(error("Insecure remote option is not accepted"))
                 }
@@ -292,9 +309,14 @@ fn backup_config(config:&Path,id:&str)->Result<()> {
         }
     }
     if sections!=1{return Err(error("Expected exactly one approved remote section"))}
-    if matches!(id,"owncloud"|"nextcloud")&&
+    if matches!(id,"owncloud"|"nextcloud"|"alfresco")&&
         !url.is_some_and(|v|v.starts_with("https://")&&v.len()>8){
         return Err(error("Cloud WebDAV backup requires HTTPS"))
+    }
+    if id=="hdfs"&&(!namenode.is_some_and(|v|!v.is_empty())||
+        !service_principal.is_some_and(|v|v.starts_with("hdfs/")&&v.len()>5)||
+        protection!=Some("privacy")){
+        return Err(error("HDFS backup requires explicit NameNode, Kerberos hdfs service principal and data transfer privacy"))
     }
     Ok(())
 }
@@ -404,7 +426,7 @@ pub fn backup_import(config:&Path,id:&str,path:&str,recipient:&str,
     let cipher=work.path().join("sealed.age");
     let output=create_private_cipher(&cipher)?;
     let mut age=Command::new("age").args(["-r",recipient])
-        .stdin(Stdio::piped()).stdout(Stdio::from(output)).stderr(Stdio::null()).spawn()?;
+        .stdin(Stdio::piped()).stdout(Stdio::from(output.try_clone()?)).stderr(Stdio::null()).spawn()?;
     let data=match age.stdin.take(){
         Some(pipe)=>backup_remote(config,id,path,pipe,cap),
         None=>Err(error("Missing age input pipe")),
@@ -414,8 +436,8 @@ pub fn backup_import(config:&Path,id:&str,path:&str,recipient:&str,
     if !sealed{return Err(error("Age stream encryption failed"))}
     let (size,digest)=data?;
     if digest!=expected{return Err(error("Cloud source SHA256 mismatch"))}
-    let file=private_cipher(&cipher)?;file.sync_all()?;
-    let (cipher_bytes,cipher_sha)=backup_copy(file,std::io::sink(),cap.saturating_add(16*1024*1024))?;
+    output.sync_all()?;drop(output);
+    let (cipher_bytes,cipher_sha)=backup_copy(private_cipher(&cipher)?,std::io::sink(),cap.saturating_add(16*1024*1024))?;
     fs::hard_link(&cipher,dest)?;
     Ok(json!({"plugin":id,"direction":"b-in","stage":"preview",
       "source_sha256":digest,"source_bytes":size,"ciphertext_sha256":cipher_sha,
@@ -504,6 +526,25 @@ mod tests {
         assert!(check_config(&file,"dropbox").is_ok());
         assert!(check_config(&file,"owncloud").is_ok());
         assert!(check_config(&file,"nextcloud").is_err());
+    }
+    #[test]
+    fn repository_backup_requires_secure_typed_config_and_preserves_gui_boundary(){
+        let tmp=tempfile::tempdir().unwrap();
+        let file=tmp.path().join("config");
+        fs::write(&file,"[hdfs]\ntype=hdfs\nnamenode=localhost:8020\nusername=root\n").unwrap();
+        #[cfg(unix)]{
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&file,fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        assert!(backup_config(&file,"hdfs").is_err());
+        fs::write(&file,"[hdfs]\ntype=hdfs\nnamenode=localhost:8020\nservice_principal_name=hdfs/localhost\ndata_transfer_protection=privacy\n").unwrap();
+        assert!(backup_config(&file,"hdfs").is_ok());
+        assert!(check_config(&file,"hdfs").is_err());
+        fs::write(&file,"[alfresco]\ntype=webdav\nvendor=other\nurl=http://localhost/alfresco/webdav\n").unwrap();
+        assert!(backup_config(&file,"alfresco").is_err());
+        fs::write(&file,"[alfresco]\ntype=webdav\nvendor=other\nurl=https://localhost/alfresco/webdav\n").unwrap();
+        assert!(backup_config(&file,"alfresco").is_ok());
+        assert!(check_config(&file,"alfresco").is_err());
     }
     #[test]
     fn delete_confirmation_never_accepts_implicit_wildcards(){

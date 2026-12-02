@@ -245,7 +245,7 @@ CHAPTERS = {
       "Proteggi repository e documenti condivisi.",
       [
         "Per GitHub scegli account/organizzazione e directory di backup. L'accesso a repository, LFS, metadati e asset dipende dai permessi effettivi. I segreti GitHub non sono esportabili in chiaro; conserva separatamente le credenziali di ripristino.",
-        "Per Dropbox, Google Drive, iCloud, OneDrive, ownCloud, Nextcloud e Box il browser remoto usa una configurazione rclone privata. Navigazione e download sono normalmente in sola lettura; upload e delete richiedono abilitazione esplicita."
+        "Per Dropbox, Google Drive, iCloud, OneDrive, ownCloud, Nextcloud e Box il browser remoto usa una configurazione rclone privata. Navigazione e download sono normalmente in sola lettura; upload e delete richiedono abilitazione esplicita. Per il backup di file singoli usa i comandi dedicati cloud-file-import, cloud-file-upload e cloud-file-recover, con SHA-256 atteso indipendente, destinatario/identità age, configurazione privata, --max-bytes e --rate-bps opzionale. Sono supportati anche i profili backup-only HDFS (Kerberos, privacy) e Alfresco (WebDAV HTTPS); non il ripristino nativo di ACL e revisioni. L'upload crea un nome casuale e verifica la rilettura, senza garanzia atomica del provider."
       ],
       [
         "Autorizza il servizio con i permessi minimi e conserva il profilo fuori dagli archivi.",
@@ -748,7 +748,7 @@ CHAPTERS = {
       "Protect repositories and shared documents.",
       [
         "For GitHub choose the account/organization and backup directory. Access to repositories, LFS, metadata and assets depends on actual permissions. GitHub secrets cannot be exported in plaintext; preserve recovery credentials separately.",
-        "For Dropbox, Google Drive, iCloud, OneDrive, ownCloud, Nextcloud and Box the remote browser uses private rclone configuration. Browsing and downloads are normally read-only; upload and delete require explicit enablement."
+        "For Dropbox, Google Drive, iCloud, OneDrive, ownCloud, Nextcloud and Box the remote browser uses private rclone configuration. Browsing and downloads are normally read-only; upload and delete require explicit enablement. For single-file backup use cloud-file-import, cloud-file-upload and cloud-file-recover, with independently pinned SHA-256, age recipient/identity, private configuration, optional --max-bytes and --rate-bps. Backup-only HDFS (Kerberos, privacy) and Alfresco (HTTPS WebDAV) profiles are also available; native ACL and revision restore are not supported. Upload uses a random new name and verified readback, not a provider-side atomic creation guarantee."
       ],
       [
         "Authorize the service with least privilege and keep the profile outside the archives.",

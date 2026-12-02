@@ -15,7 +15,7 @@ READY_ROLES.update({
     "vmware": (("ready","unsupported","unsupported","ready"), "vmware_govc_vcsim_offline_ovf_vmdk_new_poweredoff_vm"),
 })
 STAGES = {"ready","preview","planned","unsupported","experimental"}
-CLOUD = {"google-drive","onedrive","owncloud","nextcloud"}
+CLOUD = {"google-drive","onedrive","owncloud","nextcloud","hdfs","alfresco"}
 
 def validate(catalog):
     if len(catalog)!=36 or len({p["id"] for p in catalog})!=36:
