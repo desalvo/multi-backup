@@ -88,6 +88,8 @@ test "$login" = 303
 token="$(sed -nE 's/^[Ss]et-[Cc]ookie:[[:space:]]*mb_session=([[:xdigit:]]{64}).*/\1/p' "$tmp/headers" | tr -d '\r' | head -n1)"
 [[ "$token" =~ ^[[:xdigit:]]{64}$ ]]
 curl -fsS -H "Cookie: mb_session=$token" http://127.0.0.1:18921/api/backups >/dev/null
+# Exercise genuine age store relocation and recovery from a different path.
+bash deploy/lxc/test-recovery.sh "$root" "$uid" "$gid"
 # Stop the local test and exercise the real HTTPS proxy against a hardened backend.
 kill "$pid"; wait "$pid" || :; pid=""
 bash deploy/lxc/test-https.sh "$root" "$uid" "$gid"

@@ -68,7 +68,10 @@ prepare() {
     DNS:*) openssl x509 -in "$dir/tls.crt" -noout -checkhost "$host" | grep -q 'does match certificate' ;;
   esac
   openssl x509 -in "$dir/tls.crt" -checkend 0 -noout
-  cmp <(openssl x509 -in "$dir/tls.crt" -pubkey -noout) <(openssl pkey -in "$dir/tls.key" -pubout)
+  local cert_public key_public
+  cert_public="$(openssl x509 -in "$dir/tls.crt" -pubkey -noout)"
+  key_public="$(openssl pkey -in "$dir/tls.key" -pubout)"
+  [[ -n "$cert_public" && "$cert_public" == "$key_public" ]] || { echo "Certificate/key mismatch." >&2; exit 1; }
   chmod 0600 "$dir/tls.key" "$dir/tls.crt"
 }
 # Render in an isolated candidate directory; nginx validation catches malformed

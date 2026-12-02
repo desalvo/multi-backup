@@ -8,7 +8,7 @@ case "$suite" in bookworm) version=12;; trixie) version=13;; *) exit 1;; esac
 [[ "$sha" =~ ^[0-9a-f]{40}$ && "$(dpkg --print-architecture)" == amd64 ]] || exit 1
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 [[ -f "$bins/multi-backup-server" && -f "$bins/multi-backup-native" ]] || exit 1
-name="multi-backup-server_0.1.0-r222-debian${version}_amd64.tar.zst"
+name="multi-backup-server_0.1.0-r223-debian${version}_amd64.tar.zst"
 [[ -d "$out" && ! -e "$out/$name" ]] || exit 1
 tmp="$(mktemp -d)"
 root="$tmp/root"

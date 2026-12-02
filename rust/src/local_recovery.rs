@@ -7,7 +7,7 @@ type Res<T>=Result<T,Box<dyn std::error::Error+Send+Sync>>;
 const MARKER:&str=".multi-backup-local-id";
 const STORE:&str=".multi-backup-v1/config.json.age";
 const MAX_DIRS:usize=4096;
-#[derive(Clone,Copy,Debug,Serialize,Deserialize,PartialEq,Eq)]
+#[derive(Clone,Copy,Debug,Serialize,Deserialize,PartialEq,Eq,PartialOrd,Ord)]
 #[serde(rename_all="snake_case")]
 pub enum Kind{Store,Directory}
 #[derive(Clone,Debug,Serialize,Deserialize)]
@@ -28,6 +28,21 @@ fn real_dir(p:&Path)->bool{
     fs::canonicalize(p).is_ok_and(|q|q==p)
 }
 fn id(s:&str)->bool{crate::chunk_store::safe_hash(s)}
+#[cfg(target_os="linux")]
+fn local_mount_roots(raw:&str)->Vec<PathBuf>{
+    let mut roots=BTreeSet::new();
+    for line in raw.lines(){
+        let Some((lhs,rhs))=line.split_once(" - ") else{continue};
+        let Some(fs_type)=rhs.split_whitespace().next() else{continue};
+        if !matches!(fs_type,"ext2"|"ext3"|"ext4"|"xfs"|"btrfs"|"zfs"|"f2fs"|"jfs"|"bcachefs"|"reiserfs"|"fuse.zfs"){continue;}
+        let Some(field)=lhs.split_whitespace().nth(4) else{continue};
+        let path=field.replace("\\040"," ").replace("\\011","\t").replace("\\012","\n").replace("\\134","\\");
+        let p=PathBuf::from(path);
+        if !valid_path(&p)||["/proc","/sys","/dev","/run","/etc","/boot","/usr"].iter().any(|base|p.starts_with(base)){continue;}
+        roots.insert(p);
+    }
+    roots.into_iter().collect()
+}
 fn read_marker(root:&Path)->Res<String>{
     let p=root.join(MARKER);
     let bytes=crate::protected_config::read_owner_only(&p,128)?;
@@ -77,14 +92,22 @@ impl Registry{
     }
     pub fn discover(&self,identity:&Path)->Res<Report>{
         self.validate()?;
-        let mut found:BTreeMap<String,Vec<PathBuf>>=BTreeMap::new();
+        let mut found:BTreeMap<(Kind,String),Vec<PathBuf>>=BTreeMap::new();
         let mut problems=Vec::new();
         let mut seen=BTreeSet::new();
         let mut dirs=0usize;
         let mut roots=self.entities.iter().map(|e|e.previous_path.clone()).collect::<Vec<_>>();
         roots.extend(self.search_roots.iter().cloned());
+        #[cfg(all(target_os="linux",not(test)))]
+        if let Ok(raw)=fs::read_to_string("/proc/self/mountinfo"){
+            roots.extend(local_mount_roots(&raw));
+        }
         for root in roots{
-            if !root.exists(){continue;}
+            match fs::symlink_metadata(&root){
+                Err(e) if e.kind()==std::io::ErrorKind::NotFound=>continue,
+                Err(_)=>{problems.push(format!("Inaccessible search root: {}",root.display()));continue;}
+                Ok(_)=>{}
+            }
             if !real_dir(&root){problems.push(format!("Unsafe or inaccessible search root: {}",root.display()));continue;}
             let mut walk=walkdir::WalkDir::new(&root).max_depth(3).follow_links(false).into_iter();
             while let Some(entry)=walk.next(){
@@ -105,18 +128,18 @@ impl Registry{
                     let meta=fs::symlink_metadata(&store)?;
                     if !meta.is_file()||meta.len()>1024*1024{problems.push(format!("Unsafe store config: {}",p.display()));}
                     else{match Store::open(p,identity){
-                        Ok(s)=>{found.entry(s.storage_id()).or_default().push(p.to_path_buf());}
+                        Ok(s)=>{found.entry((Kind::Store,s.storage_id())).or_default().push(p.to_path_buf());}
                         Err(_)=>problems.push(format!("Cannot authenticate store: {}",p.display()))
                     }}
                 }
                 if has_marker{
-                    match read_marker(p){Ok(v)=>{found.entry(v).or_default().push(p.to_path_buf());},Err(_)=>problems.push(format!("Invalid/inaccessible entity marker: {}",p.display()))}
+                    match read_marker(p){Ok(v)=>{found.entry((Kind::Directory,v)).or_default().push(p.to_path_buf());},Err(_)=>problems.push(format!("Invalid/inaccessible entity marker: {}",p.display()))}
                 }
                 if has_store||has_marker{walk.skip_current_dir();}
             }
         }
         let entities=self.entities.iter().map(|e|{
-            let mut candidates=found.remove(&e.id).unwrap_or_default();
+            let mut candidates=found.remove(&(e.kind,e.id.clone())).unwrap_or_default();
             candidates.sort();candidates.dedup();
             let status=match candidates.len(){0=>"missing",1 if candidates[0]==e.previous_path=>"matched",1=>"moved",_=>"ambiguous"};
             Match{id:e.id.clone(),kind:e.kind,primary:e.primary,previous_path:e.previous_path.clone(),candidates,status:status.into()}
@@ -144,6 +167,14 @@ impl Report{
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[cfg(target_os="linux")]
+    #[test]fn local_mount_selection(){
+        let raw=r#"10 1 8:1 / / rw - ext4 /dev/sda1 rw
+11 1 8:2 / /new\040disk rw - xfs /dev/sdb rw
+12 1 0:42 / /mnt/net rw - nfs server:/ rw
+13 1 0:43 / /etc/hosts rw - ext4 /dev/sda1 rw"#;
+        assert_eq!(local_mount_roots(raw),vec![PathBuf::from("/new disk")]);
+    }
     #[test]fn marker_relocation_duplicate_and_missing(){
         let tmp=tempfile::tempdir().unwrap();let root=fs::canonicalize(tmp.path()).unwrap();
         let old=root.join("old");fs::create_dir(&old).unwrap();

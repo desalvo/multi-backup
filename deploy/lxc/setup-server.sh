@@ -102,6 +102,7 @@ if [[ "$storage_mode" == recover ]]; then
 fi
 sed -e "s|^MULTI_BACKUP_PUBLIC_ORIGIN=.*|MULTI_BACKUP_PUBLIC_ORIGIN=$origin|" \
     -e "s|^MULTI_BACKUP_HARDENED_MODE=.*|MULTI_BACKUP_HARDENED_MODE=$hardened|" \
+    -e "s|^MULTI_BACKUP_DATA_ROOT=.*|MULTI_BACKUP_DATA_ROOT=$data|" \
     "$conf/server.env.example" > "$stage/server.env"
 if [[ "$hardened" == false ]]; then
   sed -i '/^MULTI_BACKUP_PRIVATE_GATE_SECRET_FILE=/d; /^MULTI_BACKUP_RECOVERY_SECRET_FILE=/d' "$stage/server.env"

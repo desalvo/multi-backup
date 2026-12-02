@@ -224,7 +224,7 @@ jobs:
           python3 scripts/ci/verify-platform-artifacts-r217.py --root platform-assets --source-sha "$GITHUB_SHA" --output evidence/platform-assets-manifest.json
       - uses: actions/download-artifact@v4
         with:
-          name: multi-backup-lxc-templates-r222
+          name: multi-backup-lxc-templates-r223
           path: lxc-assets
       - name: Independently verify LXC archive digests and exact source
         run: |
