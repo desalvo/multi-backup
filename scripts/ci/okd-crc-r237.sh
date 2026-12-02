@@ -32,8 +32,22 @@ test -c /dev/kvm
 # Reclaim only predefined unused hosted runner SDKs, never workspace or user files.
 sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost
 sudo apt-get update -qq
-sudo apt-get install -y --no-install-recommends qemu-kvm libvirt-daemon libvirt-daemon-system virtiofsd network-manager skopeo age jq
+sudo apt-get install -y --no-install-recommends qemu-kvm qemu-system-x86 ovmf libvirt-daemon libvirt-daemon-system virtiofsd network-manager skopeo age jq
 sudo usermod -aG libvirt,kvm "$USER"
+# --no-install-recommends omits OVMF on minimal runners. The previous CRC
+# setup and signed OKD bundle extraction succeeded but EFI VM creation failed.
+dpkg-query -W ovmf qemu-system-x86 libvirt-daemon-system > "$MB_OKD_EVIDENCE/virtualization-packages.txt"
+dpkg -L ovmf > "$MB_OKD_EVIDENCE/ovmf-files.txt"
+sudo systemctl restart libvirtd
+sudo virsh -c qemu:///system domcapabilities --virttype kvm --arch x86_64 --machine q35 > "$MB_OKD_EVIDENCE/kvm-domain-capabilities.xml"
+python3 - "$MB_OKD_EVIDENCE/kvm-domain-capabilities.xml" <<'PY'
+import sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+firmware = [v.text for v in root.findall("./os/enum[@name='firmware']/value")]
+assert "efi" in firmware, "libvirt KVM Q35 does not advertise EFI firmware"
+assert root.find("./os/loader").get("supported") == "yes"
+print("PASS: real KVM/Q35 EFI firmware advertised by libvirt")
+PY
 # Build the exact server image and native verifier before starting the VM.
 cargo build --manifest-path rust/Cargo.toml --release --bin multi-backup-native
 cp rust/target/release/multi-backup-native "$MB_OKD_CLI"
