@@ -1,3 +1,3 @@
 # Default manuals and brochures
 
-Development preview r225, source 9b9df81f3b54557b94e3ff0ba2f8bebf8ba6e921, Actions run 46905025992. Approved photographic covers, illustrated task-oriented manuals and source-matched UI captures. Not a stable release.
+Development preview r226, source 9a6bacebd55d79c02d01e7a6edbc2c50f0f8c2d0, Actions run 46907532608. Approved photographic covers, illustrated task-oriented manuals and source-matched UI captures. Not a stable release.
