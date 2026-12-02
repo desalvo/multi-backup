@@ -11,10 +11,11 @@ on:
       - 'ci/galera/**'
       - 'scripts/test-mariadb-galera-pitr.sh'
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: galera-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   galera-three-node-recovery:
@@ -32,6 +33,6 @@ jobs:
           command -v age-keygen
           docker version
       - name: Build Multi Backup Rust CLI
-        run: cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
+        run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
       - name: Test real multi-node Galera failure and cross-node PITR
         run: bash scripts/test-mariadb-galera-pitr.sh
