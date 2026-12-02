@@ -49,6 +49,16 @@ git -C "$work/ltfs" submodule update --init --recursive --depth 1
 test "$(git -C "$work/ltfs/src/libltfs/uthash_submodule" rev-parse HEAD)" = "$uthash_pin"
 test -s "$work/ltfs/src/libltfs/uthash_submodule/src/uthash.h"
 git -C "$work/ltfs" submodule status --recursive > "$evidence/ltfs-submodules.txt"
+# On Linux arch_open passes its fourth parameter as the POSIX create mode.
+# Upstream filedebug_write used SHARE_FLAG_DENYWR (0220), leaving data records
+# write-only, then searched EOD with O_RDWR on a later process. Correct that
+# one virtual-backend create call; do not modify physical drivers or run as root.
+patch="$root/scripts/ci/patches/ltfs-filedebug-owner-rw-r236.patch"
+git -C "$work/ltfs" apply --check "$patch"
+git -C "$work/ltfs" apply "$patch"
+git -C "$work/ltfs" diff --check
+git -C "$work/ltfs" diff -- src/tape_drivers/generic/file/filedebug_tc.c > "$evidence/ltfs-filedebug-patch.diff"
+sha256sum "$patch" > "$evidence/ltfs-filedebug-patch.sha256"
 (
   # Keep private archive fixtures at umask 077; upstream installation
   # copies a public, credential-free config using cp rather than install.
@@ -75,6 +85,22 @@ mkdir -p "$mount" "$work/MB0001" "$work/MB0002" "$work/cache" "$work/source" "$w
 for volume in MB0001 MB0002; do
   cp "$work/ltfs/docs/filedebug_tc_conf.xml" "$work/$volume/filedebug_tc_conf.xml"
   mkltfs -e file -d "$work/$volume" -s "$volume" -n "$volume" > "$evidence/format-$volume.log" 2>&1
+  grep -F 'Medium formatted successfully' "$evidence/format-$volume.log"
+  python3 - "$work/$volume" <<'PY'
+from pathlib import Path
+import os, re, stat, sys
+root = Path(sys.argv[1])
+records = [p for p in root.iterdir() if re.fullmatch(r"[01]_[0-9]+_R", p.name)]
+assert records, "No actual data records created"
+for p in records:
+    assert p.is_file() and not p.is_symlink()
+    assert p.stat().st_uid == os.getuid()
+    assert stat.S_IMODE(p.stat().st_mode) == 0o600, (p, oct(p.stat().st_mode))
+    with p.open("r+b") as f:
+        assert f.read(1), "Empty data record"
+print(f"Verified {len(records)} actual owner-only readable/writable tape records")
+PY
+  find "$work/$volume" -maxdepth 1 -type f -printf '%m %s %f\n' | sort > "$evidence/records-$volume.txt"
 done
 mount_tape(){
   local volume="$1" label="$2"
@@ -89,6 +115,7 @@ mount_tape(){
     sleep 1
   done
   test "$(findmnt -rn -M "$mount" -o FSTYPE)" = fuse.ltfs
+  kill -0 "$pid"
   # The underlying reference emulator must be using the correct real image.
   test -s "$work/$volume/filedebug_tc_conf.xml"
   findmnt -rn -M "$mount" -o FSTYPE,OPTIONS > "$evidence/mount-$label.txt"

@@ -27,3 +27,9 @@ The mhVTL workflow now performs load/unload through the production Linux CLI (no
 
 ## r235
 r234 job 143636853270 built and installed upstream LTFS successfully but mkltfs failed reading /usr/local/etc/ltfs.conf.local (-13) because the private build umask propagated to the upstream cp install. Scope umask 022 to upstream build/install and explicitly install public config 0644 root:root; private fixtures remain 077. Explicit FUSE subtype ltfs. Physical library and LTFS-over-SCSI field evidence is optional for release; the mandatory independent virtual labs still must pass.
+
+
+
+## r236 — LTFS virtual record permission fix and installable RC bundle
+- r235 exact gate 46932932776: 34/37 jobs PASS, one root failure LTFS job 143646603323, plus two aggregate gates. Both mkltfs volumes formatted successfully, but fresh-process mount failed EOD with -20301 (EDEV_RW_PERM). Pinned upstream Linux arch_open maps its fourth parameter to POSIX mode; filedebug_write uses SHARE_FLAG_DENYWR (0220), creates write-only data records under private umask 077, then filedebug_search_eod reopens O_RDWR. Apply one-line version-pinned virtual-backend-only patch using SHARE_FLAG_DENYRW (0664, masked 0600), preserve patch diff/hash, assert real records are regular owner-only 0600 and readable/writable. No root mount, chmod workaround, or physical driver modification. Re-run real LTFS mount/read/write/protect and native recovery.
+- Add installable exact-SHA RC artifact (4 native installers, 2 LXC archives, manifest, complete gate evidence and SHA256SUMS), assembled only after all 18 mandatory families green, independent binary hash and source verification. Add negative tests. The RC candidate is not signed stable and no physical hardware gate is required. No merge/tag or stable publication. Current complete gate not yet green; only new CI can qualify bundle. r235 documentation bot completed at 6bc540bc.

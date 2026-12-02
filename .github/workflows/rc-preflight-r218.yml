@@ -133,6 +133,7 @@ jobs:
           bash -n scripts/ci/tape-ltfs-file-r231.sh
           python3 -m unittest discover -s tests -p test_tape_gate_r233.py -v
           python3 -m unittest discover -s tests -p test_release_qualification_r235.py -v
+          python3 -m unittest discover -s tests -p test_assemble_rc_r236.py -v
           node --check rust-server/public/app.js
       - name: Mandatory static and dependency security checks
         run: |
@@ -258,6 +259,17 @@ jobs:
           test "$(find lxc-assets -maxdepth 1 -name '*.tar.zst' | wc -l)" -eq 2
           (cd lxc-assets && sha256sum --strict -c SHA256SUMS)
           cp lxc-assets/SHA256SUMS evidence/lxc-SHA256SUMS
+      - name: Assemble installable RC candidate bundle only after exact-SHA acceptance
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/assemble-rc-r236.py --platforms platform-assets --lxc lxc-assets \
+            --evidence evidence --sha "$GITHUB_SHA" --out qualified-rc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: multi-backup-0.1.0-rc-candidate
+          path: qualified-rc/
+          retention-days: 30
+          if-no-files-found: error
       - name: Attach machine-readable evidence only if every job actually passed
         uses: actions/upload-artifact@v4
         with:

@@ -1,0 +1,12 @@
+diff --git a/src/tape_drivers/generic/file/filedebug_tc.c b/src/tape_drivers/generic/file/filedebug_tc.c
+--- a/src/tape_drivers/generic/file/filedebug_tc.c
++++ b/src/tape_drivers/generic/file/filedebug_tc.c
+@@ -935,7 +935,7 @@
+ 			ret = -EDEV_NO_MEMORY;
+ 			return ret;
+ 		}
+-		arch_open(&fd, fname, (O_WRONLY | O_CREAT | O_TRUNC | O_BINARY), SHARE_FLAG_DENYWR, PERMISSION_READWRITE);
++		arch_open(&fd, fname, (O_WRONLY | O_CREAT | O_TRUNC | O_BINARY), SHARE_FLAG_DENYRW, PERMISSION_READWRITE);
+ 		if (fd < 0) {
+ 			ltfsmsg(LTFS_ERR, 30024E, fname, errno);
+ 			free(fname);
