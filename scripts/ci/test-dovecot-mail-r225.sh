@@ -5,7 +5,7 @@ set -euo pipefail
 umask 077
 work="$1"; account="$2"; cli="$3"
 [[ "$work" == "$HOME"/.mb-ssh-ci.* && "$account" == "$(id -un)" ]] || exit 1
-doveadm --version
+dovecot --version
 base="$work/dovecot"
 mkdir -p "$base"/{source/{cur,new,tmp},home,run}
 cat > "$base/dovecot.conf" <<EOF

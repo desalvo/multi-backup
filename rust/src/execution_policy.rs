@@ -156,6 +156,7 @@ pub struct SharedHostBudget {
 struct HostBudgetState {
     epoch_second:u64,
     reserved_bytes:u64,
+    #[serde(default)] rate:Option<u64>,
 }
 impl SharedHostBudget {
     pub fn new(private_directory:&Path,rate:u64)->io::Result<Self>{
@@ -181,15 +182,19 @@ impl SharedHostBudget {
             options.read(true).write(true).create(true);
             #[cfg(unix)] {
                 use std::os::unix::fs::OpenOptionsExt;
-                options.mode(0o600);
+                options.mode(0o600).custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK);
             }
             let mut file=options.open(&self.state_file)?;
-            let metadata=fs::symlink_metadata(&self.state_file)?;
-            if !metadata.file_type().is_file(){
+            let metadata=file.metadata()?;
+            let named=fs::symlink_metadata(&self.state_file)?;
+            if !metadata.file_type().is_file()||!named.file_type().is_file(){
                 return Err(io::Error::other("Host budget file must not be a symlink"));
             }
             #[cfg(unix)] {
-                use std::os::unix::fs::PermissionsExt;
+                use std::os::unix::fs::{PermissionsExt,MetadataExt};
+                if metadata.dev()!=named.dev()||metadata.ino()!=named.ino()||metadata.nlink()!=1{
+                    return Err(io::Error::other("Host budget file replaced or hard-linked"));
+                }
                 if metadata.permissions().mode()&0o077!=0{
                     return Err(io::Error::other("Host budget file must be private (0600)"));
                 }
@@ -206,11 +211,20 @@ impl SharedHostBudget {
                 let now=SystemTime::now().duration_since(UNIX_EPOCH)
                     .map_err(|_|io::Error::other("System clock predates Unix epoch"))?;
                 let mut state:HostBudgetState=if bytes.is_empty(){
-                    HostBudgetState{epoch_second:now.as_secs(),reserved_bytes:0}
+                    HostBudgetState{epoch_second:now.as_secs(),reserved_bytes:0,rate:Some(self.rate)}
                 }else{
                     serde_json::from_slice(&bytes).map_err(|_|
                         io::Error::other("Corrupted host budget state: operator repair required"))?
                 };
+                if state.rate.is_some_and(|rate|rate!=self.rate){
+                    return Err(io::Error::other("Conflicting host upload rate; stop all jobs before reconfiguration"));
+                }
+                // A pre-upgrade counter lacks a rate; don't reuse an active
+                // old accounting window whose original ceiling is unknown.
+                if state.rate.is_none()&&state.epoch_second>=now.as_secs(){
+                    return Err(io::Error::other("Legacy active host budget window; retry after expiry"));
+                }
+                state.rate=Some(self.rate);
                 if state.epoch_second>now.as_secs() || state.reserved_bytes>self.rate{
                     return Err(io::Error::other(
                         "Invalid host budget counter or clock rollback: failing closed"));
@@ -434,6 +448,18 @@ mod tests{
         assert_eq!(state.reserved_bytes,
             if state.epoch_second==first.epoch_second {10}else{5});
     }
+    #[test]fn conflicting_independent_host_budget_rates_fail_closed(){
+        let directory=private_tempdir();
+        let original=SharedHostBudget::new(directory.path(),2048).unwrap();
+        assert_eq!(original.reserve(1).unwrap(),1);
+        let higher=SharedHostBudget::new(directory.path(),4096).unwrap();
+        let lower=SharedHostBudget::new(directory.path(),1024).unwrap();
+        assert!(higher.reserve(1).is_err());
+        assert!(lower.reserve(1).is_err());
+        assert_eq!(original.reserve(1).unwrap(),1);
+        let state:HostBudgetState=serde_json::from_slice(&fs::read(&original.state_file).unwrap()).unwrap();
+        assert_eq!(state.rate,Some(2048));
+    }
     #[test]fn malformed_or_future_host_budget_fails_closed(){
         let directory=private_tempdir();
         let budget=SharedHostBudget::new(directory.path(),2048).unwrap();
@@ -441,7 +467,7 @@ mod tests{
         assert!(budget.reserve(1).is_err());
         fs::write(&budget.state_file,
             serde_json::to_vec(&HostBudgetState{
-                epoch_second:u64::MAX,reserved_bytes:1}).unwrap()).unwrap();
+                epoch_second:u64::MAX,reserved_bytes:1,rate:Some(2048)}).unwrap()).unwrap();
         assert!(budget.reserve(1).is_err());
         assert!(SharedHostBudget::new(directory.path(),100).is_err());
     }

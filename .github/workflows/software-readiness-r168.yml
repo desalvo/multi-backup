@@ -87,6 +87,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends age
           cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
           bash tests/kubernetes/test-resource-backup-r220.sh
+      - name: Restricted Kubernetes deployment with SCC-like UID and real persistent volume restart
+        run: bash tests/kubernetes/test-openshift-restricted-r225.sh
       - name: Preserve failure diagnostics without disclosing secrets
         if: failure()
         run: |
