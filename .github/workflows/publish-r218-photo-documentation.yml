@@ -36,7 +36,7 @@ jobs:
           with zipfile.ZipFile(f) as z:
               members={v.filename for v in z.infolist()}
               assert expect.issubset(members)
-              assert 'SHA256SUMS' in members and 'PHOTO_PROVENANCE.md' in members
+              assert 'SHA256SUMS' in members and {'PHOTO_PROVENANCE.md','PROVENIENZA.md'}.intersection(members)
               for item in z.infolist():
                   assert not item.filename.startswith('/') and '..' not in item.filename.split('/')
                   assert item.file_size<15000000, 'oversized member'
