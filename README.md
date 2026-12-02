@@ -2,14 +2,11 @@
 
 **Multi Backup `0.1.0-r018-rc1`** is a cross-platform, encrypted, resumable backup client with independent source plugins. It is licensed under **EUPL-1.2**.
 
-> **Documentazione r218 Preview (interfaccia Rust):** i manuali e le brochure
-> tecniche in italiano e inglese sono consultabili in
-> [docs/previews/r218/](docs/previews/r218/README.md).
-> Il materiale non modifica la release stabile. Le nuove copertine
-> fotografiche approvate il 2 dicembre 2026 sono pubblicate in questi PDF
-> Preview su main (commit 2a3f6b9, workflow 46868708926), senza promozione
-> della release stabile.
-> [Note sui diritti delle immagini](docs/previews/r218/PHOTO_COVER_PROVENANCE.md).
+> **Documentazione predefinita:** i manuali e le brochure fotografiche IT/EN
+> sono pubblicati nei percorsi canonici [docs/manuals](docs/manuals/) e
+> [docs/brochures](docs/brochures/). Descrivono la Preview Rust corrente,
+> non una promozione della release stabile. La baseline r218 approvata
+> rimane in [docs/previews/r218](docs/previews/r218/).
 
 ![Multi Backup dashboard](docs/screenshots/dashboard.png)
 
