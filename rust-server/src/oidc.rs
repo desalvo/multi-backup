@@ -6,7 +6,8 @@ use openidconnect::{
     reqwest,AccessTokenHash,AuthorizationCode,ClientId,ClientSecret,CsrfToken,IssuerUrl,
     Nonce,PkceCodeChallenge,PkceCodeVerifier,RedirectUrl,Scope,TokenResponse,OAuth2TokenResponse
 };
-use std::{collections::HashSet,env,fs,path::PathBuf,time::{Duration,Instant}};
+use std::{collections::HashSet,env,path::PathBuf,time::{Duration,Instant}};
+use zeroize::Zeroizing;
 type Res<T>=Result<T,Box<dyn std::error::Error+Send+Sync>>;
 
 #[derive(Clone)]
@@ -18,6 +19,16 @@ pub struct Pending {
     pub verifier:String,
     pub nonce:String,
     pub created:Instant,
+}
+fn read_secret(path:&std::path::Path)->Res<Zeroizing<String>> {
+    let bytes=Zeroizing::new(multi_backup_core::protected_config::read_owner_only(path,4096)
+        .map_err(|_|"OIDC client secret must be an owner-only bounded regular file")?);
+    let value=std::str::from_utf8(&bytes).map_err(|_|"Invalid OIDC secret encoding")?;
+    let value=value.trim_end_matches(['\r','\n']);
+    if value.is_empty()||value.chars().any(char::is_control) {
+        return Err("Invalid OIDC client secret".into());
+    }
+    Ok(Zeroizing::new(value.to_owned()))
 }
 impl OidcConfig {
     pub fn from_env(origin:&str)->Res<Option<Self>>{
@@ -39,10 +50,8 @@ impl OidcConfig {
            allowed_subjects.iter().any(|s|s.len()>512||s.chars().any(char::is_control)){
             return Err("OIDC requires a client ID and an explicit subject allow-list".into());
         }
-        let meta=fs::symlink_metadata(&secret_file)?;
-        if !meta.file_type().is_file()||meta.len()>4096 {
-            return Err("OIDC client secret file is unsafe".into());
-        }
+        // Validate at startup; re-open securely on each authorization/exchange.
+        let _secret=read_secret(&secret_file)?;
         let redirect_uri=format!("{}/oidc/callback",origin.trim_end_matches('/'));
         Ok(Some(Self{issuer,client_id,secret_file,redirect_uri,allowed_subjects}))
     }
@@ -57,10 +66,8 @@ impl OidcConfig {
             IssuerUrl::new(self.issuer.clone())?,http).await?)
     }
     fn secret(&self)->Res<ClientSecret> {
-        let password=fs::read_to_string(&self.secret_file)?;
-        let secret=password.trim_end_matches(['\r','\n']);
-        if secret.is_empty(){return Err("Empty OIDC client secret".into());}
-        Ok(ClientSecret::new(secret.to_owned()))
+        let password=read_secret(&self.secret_file)?;
+        Ok(ClientSecret::new(password.trim_end_matches(['\r','\n']).to_owned()))
     }
     pub async fn start(&self)->Res<(String,String,Pending)>{
         let http=Self::http()?;
@@ -114,6 +121,24 @@ impl OidcConfig {
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[cfg(unix)]
+    #[test]
+    fn client_secret_refuses_unsafe_permissions_symlinks_and_hardlinks() {
+        use std::{fs,os::unix::fs::{PermissionsExt,symlink}};
+        let dir=tempfile::tempdir().unwrap();
+        let file=dir.path().join("credential");
+        fs::write(&file,b"disposable-ci-value\n").unwrap();
+        fs::set_permissions(&file,fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(read_secret(&file).is_err());
+        fs::set_permissions(&file,fs::Permissions::from_mode(0o600)).unwrap();
+        assert_eq!(read_secret(&file).unwrap().as_str(),"disposable-ci-value");
+        let alias=dir.path().join("alias");
+        symlink(&file,&alias).unwrap();
+        assert!(read_secret(&alias).is_err());
+        fs::remove_file(alias).unwrap();
+        fs::hard_link(&file,dir.path().join("hard")).unwrap();
+        assert!(read_secret(&file).is_err());
+    }
     #[test]
     fn pending_login_expiration_is_strict(){
         let p=Pending{verifier:"random".into(),nonce:"secret".into(),
