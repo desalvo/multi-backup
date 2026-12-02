@@ -1452,3 +1452,7 @@ See [LXC templates and first-run guide](LXC_TEMPLATES_R221.md).
 
 ## r233 CI isolation follow-up
 - Observed r231 integrated 46924711473 Rust focused family cancelled while a later commit launched its standalone focused suite. Separate concurrency by caller workflow, exclude the integrated RC branch from standalone Rust/PG push triggers, retain reusable calls and PG manual dispatch. Cloud standalone push removed on same branch; manual dispatch and exact gate reuse remain. Add CI cost policy regression. Integrated exact gate remains mandatory, not weakened. No claim of current full gate success.
+
+
+## r233 candidate supersession
+- Direct run lookup showed obsolete integrated r231 46924711473 still in progress at Lustre after PG failed and four Rust unit jobs were cancelled. Root exact-source gate now cancels only superseded runs in the same dedicated branch group (not independent subworkflows); only a fully green current-SHA run can produce evidence. This avoids queueing new candidates behind a known-failing obsolete run. No direct workflow cancellation/dispatch permission exposed in the connected API; use the normal push trigger. Full r233 acceptance pending.

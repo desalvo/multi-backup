@@ -36,6 +36,8 @@ class TapeGate(unittest.TestCase):
     def test_exact_gate_requires_tape(self):
         data = (ROOT / ".github/workflows/rc-preflight-r218.yml").read_text()
         self.assertIn("uses: ./.github/workflows/tape-vtl-live-r231.yml", data)
+        self.assertIn('group: mb-r218-exact-source-', data)
+        self.assertIn('cancel-in-progress: true', data)
         self.assertIn("nfs_smb_gluster, tape-virtual]", data)
         self.assertIn("'virtual_tape_scsi_and_ltfs':os.environ['TAPE_VIRTUAL']", data)
         self.assertIn("'physical_tape_library_verified':False", data)

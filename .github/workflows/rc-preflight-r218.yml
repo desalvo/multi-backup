@@ -37,7 +37,9 @@ permissions:
   pull-requests: read
 concurrency:
   group: mb-r218-exact-source-${{ github.ref }}
-  cancel-in-progress: false
+  # Only another exact-source candidate on this branch can supersede this run.
+  # The cancelled SHA can never produce a candidate evidence artifact.
+  cancel-in-progress: true
 
 # A single SHA across all jobs. Never publish stable/early-release tags here.
 # On this branch focused Rust, PG and cloud standalone push triggers are excluded
