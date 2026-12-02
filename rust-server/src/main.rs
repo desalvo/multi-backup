@@ -136,6 +136,19 @@ fn secure_headers<R:IntoResponse>(response:R)->Response {
        "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'".parse().unwrap());
     result
 }
+// Public capability metadata only for authenticated sessions. This endpoint
+// never exposes a resource profile, credential, grant, or implied job permission.
+async fn plugin_catalog(State(state):State<AppState>,headers:HeaderMap)->Response {
+    if session(&headers,&state.0).await.is_none(){
+        return secure_headers(StatusCode::UNAUTHORIZED);
+    }
+    secure_headers(Json(json!({
+        "plugins":multi_backup_core::plugins::CATALOG,
+        "access_classification":"default_provisioning_not_authorization",
+        "personal_resource_execution_enabled":false,
+        "delegated_resource_execution_enabled":false
+    })))
+}
 async fn health()->impl IntoResponse {(StatusCode::OK,"ok")}
 async fn readiness(State(state):State<AppState>)->Response{
     if let Some(expected)=state.0.expected_storage_id.clone(){
@@ -1019,6 +1032,7 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
         .route("/oidc/callback",get(oidc_callback))
         .route("/",get(dashboard))
         .route("/app.css",get(css)).route("/app.js",get(js))
+        .route("/api/plugins/catalog",get(plugin_catalog))
         .route("/api/backups",get(backups))
         .route("/api/cloud/remotes",get(cloud_api::remotes))
         .route("/api/cloud/list",get(cloud_api::list))
