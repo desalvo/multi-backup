@@ -56,12 +56,33 @@ jobs:
           path: ${{ runner.temp }}/identity-lock
           if-no-files-found: error
           retention-days: 14
+  audit:
+    needs: qualify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Retrieve exact-source tested lock
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/identity-lock"
+          gh run download "$GITHUB_RUN_ID" --name "identity-lock-$GITHUB_SHA" --dir "$dir"
+          test "$(cat "$dir/SOURCE_SHA")" = "$GITHUB_SHA"
+          (cd "$dir"; sha256sum --check SHA256SUMS)
       - name: Report remaining RustSec findings (no waivers)
         run: |
           set -euo pipefail
           cargo install cargo-audit --version 0.22.2 --locked
           rc=0
-          cargo audit --file rust-server/Cargo.lock --json --deny warnings > "$RUNNER_TEMP/audit.json" 2>"$RUNNER_TEMP/audit.log" || rc=1
+          cargo audit --file "$RUNNER_TEMP/identity-lock/Cargo.lock" --json --deny warnings > "$RUNNER_TEMP/audit.json" 2>"$RUNNER_TEMP/audit.log" || rc=1
           python3 scripts/ci/summarize-rust-audit.py rust-server "$RUNNER_TEMP/audit.json" || rc=1
           exit "$rc"
   record-reviewed-lock:
