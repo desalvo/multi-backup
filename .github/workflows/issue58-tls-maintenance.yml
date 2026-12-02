@@ -1,0 +1,86 @@
+name: Issue 58 TLS dependency maintenance
+on:
+  push:
+    branches: ['security/issue-58-tls-maintenance']
+    paths:
+      - '.github/workflows/issue58-tls-maintenance.yml'
+      - 'rust-server/Cargo.toml'
+      - 'rust-server/src/monitoring.rs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Resolve only reviewed TLS listener dependency
+        run: |
+          set -euo pipefail
+          cargo update --manifest-path rust-server/Cargo.toml -p axum-server --precise 0.8.0
+          cargo metadata --locked --format-version 1 --manifest-path rust-server/Cargo.toml >/dev/null
+          python3 - <<'PY'
+          import tomllib
+          from pathlib import Path
+          pkgs=tomllib.loads(Path("rust-server/Cargo.lock").read_text())["package"]
+          p=next(x for x in pkgs if x["name"]=="axum-server")
+          assert p["version"]=="0.8.0"
+          assert not any(d.split()[0]=="rustls-pemfile" for d in p["dependencies"])
+          print("PASS maintained PEM parser in TLS listener; other reverse dependencies reviewed separately")
+          PY
+      - name: Locked server regression
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age
+          cargo test --locked --manifest-path rust-server/Cargo.toml
+      - name: Publish reviewed lock evidence (not a release)
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/tls-lock"
+          mkdir "$dir"
+          cp rust-server/Cargo.lock "$dir/"
+          cd "$dir"
+          printf '%s\n' "$GITHUB_SHA" > SOURCE_SHA
+          sha256sum Cargo.lock > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: tls-lock-${{ github.sha }}
+          path: ${{ runner.temp }}/tls-lock
+          retention-days: 14
+          if-no-files-found: error
+  record-lock:
+    needs: qualify
+    if: github.ref == 'refs/heads/security/issue-58-tls-maintenance'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Record verified lock on exact source branch only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          branch=security/issue-58-tls-maintenance
+          dir="$RUNNER_TEMP/tls-lock"
+          gh run download "$GITHUB_RUN_ID" --name "tls-lock-$GITHUB_SHA" --dir "$dir"
+          test "$(cat "$dir/SOURCE_SHA")" = "$GITHUB_SHA"
+          (cd "$dir"; sha256sum --strict -c SHA256SUMS)
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/$branch" --jq .object.sha)" = "$GITHUB_SHA"
+          cp "$dir/Cargo.lock" rust-server/Cargo.lock
+          git add -- rust-server/Cargo.lock
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Record qualified TLS listener dependency lock"
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/$branch"
