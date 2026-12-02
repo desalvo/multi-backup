@@ -95,7 +95,7 @@ hex=$(printf '%s' "$nqn" | xxd -p -c 1000)
 sudo cmp "$work/namespace.img" "$work/recovered/nvmeof/$hex/ns_1.raw"
 if sudo "$cli" plugins nvmeof-restore-image --root "$work/store" --identity "$work/identity" \
   --id "$id" --destination "$work/recovered"; then exit 1;fi
-jq '.expected_wwid="wrong-id"' "$work/source.json" > "$work/bad.json"
+sudo jq '.expected_wwid="wrong-id"' "$work/source.json" > "$work/bad.json"
 sudo chown root:root "$work/bad.json";sudo chmod 0600 "$work/bad.json"
 if sudo "$cli" plugins nvmeof-snapshot-backup --snapshot-json "$work/bad.json" \
   --root "$work/store" --identity "$work/identity" --label wrong-wwid;then exit 1;fi
