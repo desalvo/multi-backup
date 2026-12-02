@@ -65,7 +65,7 @@ impl RecoveryContext{
     }
 }
 
-fn run(lease:&Lease,live:&dyn Fn(bool)->Result<(),String>,recovery:Option<(&RecoveryContext,bool)>)->Res<Value>{
+pub(crate) fn run(lease:&Lease,live:&dyn Fn(bool)->Result<(),String>,recovery:Option<(&RecoveryContext,bool)>)->Res<Value>{
     live(true)?;
     // SSH/agent delegated work is deliberately executed only via a
     // separately authorized agent dispatch route, not as a shell on a pod.

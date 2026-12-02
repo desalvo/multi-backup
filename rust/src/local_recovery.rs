@@ -15,7 +15,8 @@ pub enum Kind{Store,Directory}
 pub struct Entity{pub id:String,pub kind:Kind,pub previous_path:PathBuf,#[serde(default)]pub primary:bool}
 #[derive(Clone,Debug,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Registry{pub schema:u8,pub entities:Vec<Entity>,pub search_roots:Vec<PathBuf>}
+pub struct Registry{pub schema:u8,pub entities:Vec<Entity>,pub search_roots:Vec<PathBuf>,#[serde(default="default_mount_scan")]pub scan_local_mounts:bool}
+fn default_mount_scan()->bool{true}
 #[derive(Clone,Debug,Serialize)]
 pub struct Match{pub id:String,pub kind:Kind,pub primary:bool,pub previous_path:PathBuf,pub candidates:Vec<PathBuf>,pub status:String}
 #[derive(Clone,Debug,Serialize)]
@@ -83,7 +84,7 @@ impl Registry{
         let storage_id=Store::open(&root,identity)?.storage_id();
         let mut search_roots=vec![root.clone()];
         #[cfg(target_os="linux")]{search_roots.extend(["/mnt","/media","/srv"].into_iter().map(PathBuf::from));}
-        let r=Self{schema:1,entities:vec![Entity{id:storage_id,kind:Kind::Store,previous_path:root,primary:true}],search_roots};
+        let r=Self{schema:1,entities:vec![Entity{id:storage_id,kind:Kind::Store,previous_path:root,primary:true}],search_roots,scan_local_mounts:true};
         r.validate()?;
         let mut opts=OpenOptions::new();opts.write(true).create_new(true);
         #[cfg(unix)]{use std::os::unix::fs::OpenOptionsExt;opts.mode(0o600);}
@@ -99,8 +100,11 @@ impl Registry{
         let mut roots=self.entities.iter().map(|e|e.previous_path.clone()).collect::<Vec<_>>();
         roots.extend(self.search_roots.iter().cloned());
         #[cfg(all(target_os="linux",not(test)))]
-        if let Ok(raw)=fs::read_to_string("/proc/self/mountinfo"){
-            roots.extend(local_mount_roots(&raw));
+        if self.scan_local_mounts{
+            match fs::read_to_string("/proc/self/mountinfo"){
+                Ok(raw)=>roots.extend(local_mount_roots(&raw)),
+                Err(_)=>problems.push("Cannot inspect Linux mountinfo".into())
+            }
         }
         for root in roots{
             match fs::symlink_metadata(&root){
@@ -209,7 +213,7 @@ mod tests{
         let old=root.join("old");fs::create_dir(&old).unwrap();
         let v=mark_directory(&old).unwrap();
         assert!(mark_directory(&old).is_err());
-        let registry=Registry{schema:1,entities:vec![Entity{id:"a".repeat(64),kind:Kind::Store,previous_path:root.join("primary"),primary:true},Entity{id:v,kind:Kind::Directory,previous_path:old.clone(),primary:false}],search_roots:vec![root.clone()]};
+        let registry=Registry{schema:1,entities:vec![Entity{id:"a".repeat(64),kind:Kind::Store,previous_path:root.join("primary"),primary:true},Entity{id:v,kind:Kind::Directory,previous_path:old.clone(),primary:false}],search_roots:vec![root.clone()],scan_local_mounts:false};
         let moved=root.join("new");fs::rename(&old,&moved).unwrap();
         let r=registry.discover(Path::new("/nonexistent")).unwrap();
         assert_eq!(r.entities[1].status,"moved");assert!(r.primary_root().is_err());

@@ -534,3 +534,58 @@ fn real_pg_fenced_local_storage_transfer(){
     assert_eq!(lease.job_id,job);
     assert!(db.finish(&new,&job,&lease.token,true,&json!({})).unwrap());
 }
+
+#[test]
+#[ignore = "requires disposable genuine PostgreSQL 16 plus age"]
+fn real_pg_relocated_filesystem_job_and_encrypted_restore(){
+    use crate::cluster_worker::{RecoveryContext,run};
+    use multi_backup_core::{chunk_store::{Store,DEFAULT_CHUNK},local_recovery::{Registry,Entity,Kind,mark_directory}};
+    use std::{fs,process::Command};
+    let db=live_pg_ci_fixture();
+    let tmp=tempfile::tempdir().unwrap();
+    let root=fs::canonicalize(tmp.path()).unwrap();
+    let key=root.join("age.key");
+    assert!(Command::new("age-keygen").arg("-o").arg(&key).output().unwrap().status.success());
+    let recipient=String::from_utf8(Command::new("age-keygen").arg("-y").arg(&key).output().unwrap().stdout).unwrap();
+    let old_store=root.join("old-store");let new_store=root.join("new-store");
+    let old_source=root.join("old-source");let new_source=root.join("new-source");
+    fs::create_dir(&old_source).unwrap();
+    let source_id=mark_directory(&old_source).unwrap();
+    fs::write(old_source.join("proof.txt"),b"original source after VM replacement").unwrap();
+    Store::init(&old_store,recipient.trim(),DEFAULT_CHUNK).unwrap();
+    let id=Store::open(&old_store,&key).unwrap().storage_id();
+    let registry=Registry{schema:1,entities:vec![
+        Entity{id:id.clone(),kind:Kind::Store,previous_path:old_store.clone(),primary:true},
+        Entity{id:source_id,kind:Kind::Directory,previous_path:old_source.clone(),primary:false}
+    ],search_roots:vec![root.clone()],scan_local_mounts:false};
+    let tag=Uuid::new_v4().simple().to_string();
+    let old=format!("old{tag}");let new=format!("new{tag}");let job=format!("job{tag}");
+    db.register_storage(&StorageLocation{storage_id:id.clone(),backend:"posix".into(),
+        visibility:StorageVisibility::NodeLocal,owner_replica:Some(old.clone())}).unwrap();
+    db.heartbeat_replica(&old,1,&[id.clone()]).unwrap();
+    db.enqueue(&job,"posix",&id,SourceTransport::ServerLocal,&ExecutionLimits::default(),
+        &json!({"source":old_source,"store":old_store,"identity":"/old-guest/key","label":"relocated","namespace":"fixture","snapshot_attested":true}),0).unwrap();
+    fs::rename(&old_store,&new_store).unwrap();fs::rename(&old_source,&new_source).unwrap();
+    // Wrong or replacement data at historical paths must never be selected.
+    fs::create_dir(&old_source).unwrap();fs::write(old_source.join("proof.txt"),b"wrong source").unwrap();
+    let report=registry.discover(&key).unwrap();
+    let context=RecoveryContext{report,identity:key.clone(),primary_alias:None};
+    assert_eq!(context.report.primary_root().unwrap(),new_store.as_path());
+    db.connect().unwrap().execute("UPDATE mb_cluster_replicas SET last_seen=now()-interval '3 minutes' WHERE replica_id=$1",&[&old]).unwrap();
+    assert_eq!(db.transfer_local_storage(&id,&old,&new,true,&|l|context.validate_local_job(l)).unwrap(),1);
+    db.heartbeat_replica(&new,1,&[id.clone()]).unwrap();
+    let lease=db.claim(&new,120).unwrap().unwrap();
+    let guard=|_:bool|if db.is_current(&new,&job,&lease.token).unwrap(){Ok(())}else{Err("lease lost".into())};
+    let result=run(&lease,&guard,Some((&context,true))).unwrap();
+    let snapshot=result["backup_id"].as_str().unwrap();
+    let store=Store::open(&new_store,&key).unwrap();
+    assert!(store.verify(&key,snapshot).unwrap().healthy);
+    let restored=root.join("restored");
+    store.restore(&key,snapshot,None,&restored).unwrap();
+    assert_eq!(fs::read(restored.join("fixture/proof.txt")).unwrap(),b"original source after VM replacement");
+    assert!(db.finish(&new,&job,&lease.token,true,&result).unwrap());
+    // Changing the marker after discovery invalidates the resolved source.
+    fs::remove_file(new_source.join(".multi-backup-local-id")).unwrap();
+    mark_directory(&new_source).unwrap();
+    assert!(context.validate_local_job(&lease).is_err());
+}
