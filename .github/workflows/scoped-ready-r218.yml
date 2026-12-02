@@ -11,21 +11,24 @@ jobs:
     uses: ./.github/workflows/vmware-ovf-offline-r212.yml
   cloud-files:
     uses: ./.github/workflows/cloud-files-r241.yml
+  hdfs:
+    uses: ./.github/workflows/hdfs-live-r242.yml
   scoped-ready:
-    needs: [vmware-vcsim, vmware-vmdk, cloud-files]
+    needs: [vmware-vcsim, vmware-vmdk, cloud-files, hdfs]
     if: always()
     name: Native Rust READY roles, exact dispatcher and age restore
     runs-on: ubuntu-24.04
     timeout-minutes: 32
     steps:
-      - name: Require actual VMware simulator suites before catalog acceptance
+      - name: Require actual VMware simulator, cloud and HDFS suites before catalog acceptance
         env:
           VC: ${{ needs.vmware-vcsim.result }}
           VMDK: ${{ needs.vmware-vmdk.result }}
           CLOUD: ${{ needs.cloud-files.result }}
+          HDFS: ${{ needs.hdfs.result }}
         run: |
           set -euo pipefail
-          test "$VC" = success && test "$VMDK" = success && test "$CLOUD" = success
+          test "$VC" = success && test "$VMDK" = success && test "$CLOUD" = success && test "$HDFS" = success
       - uses: actions/checkout@v4
       - name: Real age and native executable prerequisites
         run: |
@@ -40,7 +43,7 @@ jobs:
           cargo test --manifest-path rust/Cargo.toml --lib execution_policy
           cargo test --manifest-path rust/Cargo.toml --lib plugin_executor
           cargo test --manifest-path rust/Cargo.toml --test plugin_dispatch_roundtrip -- --nocapture
-      - name: Check compiled native catalog matches the r217 audited role matrix
+      - name: Check compiled native catalog matches the current audited role matrix
         run: |
           set -euo pipefail
           cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
