@@ -533,10 +533,17 @@ impl Database {
         }
         let mut db=self.connect()?;let mut tx=db.transaction()?;
         tx.query_one("SELECT pg_advisory_xact_lock(1296192083,226)",&[])?;
-        // Conservative: do not change resource membership while any previous
-        // admission may still own a lease, including expired/quarantined jobs.
-        let busy:bool=tx.query_one("SELECT EXISTS(SELECT 1 FROM mb_cluster_jobs WHERE status IN ('running','needs_reconciliation'))",&[])?.get(0);
-        if busy{return Err(error("Stop or reconcile all active cluster jobs before changing endpoint policies"));}
+        // Guard both the old and new membership. Unrelated running jobs
+        // must not prevent administration of an independent endpoint.
+        let busy:bool=tx.query_one("SELECT EXISTS(
+            SELECT 1 FROM mb_cluster_jobs j
+            WHERE j.status IN ('running','needs_reconciliation')
+            AND (CASE WHEN $1='source' THEN j.job_spec->>'source' ELSE j.storage_id END)
+                IN (SELECT selector FROM mb_cluster_endpoint_alias
+                    WHERE direction=$1 AND endpoint_id=$2
+                    UNION SELECT unnest($3::text[])))",
+            &[&direction,&endpoint,&selectors])?.get(0);
+        if busy{return Err(error("Stop or reconcile affected cluster jobs before changing endpoint policies"));}
         for selector in selectors{
             if direction=="source"{
                 let p=std::path::Path::new(selector);
