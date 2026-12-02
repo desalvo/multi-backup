@@ -8,6 +8,8 @@ on:
     paths:
       - '.github/workflows/weekly-security.yml'
       - '.github/workflows/security-scan-reusable.yml'
+      - 'scripts/check-confidential-artifacts.py'
+      - 'tests/test_confidential_artifacts.py'
       - 'docs/SECURITY_CREDENTIALS_AND_RISK.md'
       - '.github/dependabot.yml'
       - '.gitleaksignore'
