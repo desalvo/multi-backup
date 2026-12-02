@@ -6,7 +6,9 @@
 > sono pubblicati nei percorsi canonici [docs/manuals](docs/manuals/) e
 > [docs/brochures](docs/brochures/). Descrivono la Preview Rust corrente,
 > non una promozione della release stabile. La baseline r218 approvata
-> rimane in [docs/previews/r218](docs/previews/r218/).
+> rimane in [docs/previews/r218](docs/previews/r218/). Vedere anche
+> [stato e sorgente dei PDF](docs/PUBLICATION_STATUS.md) e
+> [policy di aggiornamento obbligatorio](docs/DOCUMENTATION_POLICY.md).
 
 ![Multi Backup dashboard](docs/screenshots/dashboard.png)
 
