@@ -12,6 +12,8 @@ on:
       - ".github/workflows/cloud-explorer-preview-r218.yml"
       - ".github/workflows/rc-preflight-r218.yml"
       - ".github/workflows/weekly-security.yml"
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/nvmeof-live-r244.yml"
       - ".github/workflows/security-scan-reusable.yml"
       - ".gitleaksignore"
       - ".github/dependabot.yml"
@@ -153,13 +155,17 @@ jobs:
           test "$GITHUB_REF" = "refs/heads/feature/r218-mobile-clients"
           echo "Preview only: no production credentials, release/tag mutation or stable promotion." >> "$GITHUB_STEP_SUMMARY"
 
+  nvmeof-live:
+    name: Real Linux NVMe/TCP read-only namespace acceptance
+    uses: ./.github/workflows/nvmeof-live-r244.yml
+
   mandatory-security-scan:
     name: Exact-source RustSec, Python and history secret scan
     uses: ./.github/workflows/security-scan-reusable.yml
 
   exact-source-gate:
     name: Reject skipped / failed exact-SHA jobs; record candidate evidence
-    needs: [scoped-ready, software, cloud-recovery, native-installers, release-security, mandatory-security-scan, lxc-templates,
+    needs: [scoped-ready, software, cloud-recovery, native-installers, release-security, mandatory-security-scan, nvmeof-live, lxc-templates,
             real_database, mysql84, ceph_rbd_cephfs, iscsi_tgt, oracle_free, minio_worm_iam, minio_s3_object, openssh_sshfs, webdav_https, lustre_qemu, nfs_smb_gluster, tape-virtual]
     if: always()
     runs-on: ubuntu-24.04
@@ -178,6 +184,7 @@ jobs:
           LXC_RESULT: ${{ needs.lxc-templates.result }}
           SECURITY_RESULT: ${{ needs.release-security.result }}
           MANDATORY_SCAN_RESULT: ${{ needs.mandatory-security-scan.result }}
+          NVME_TCP_RESULT: ${{ needs.nvmeof-live.result }}
           LAB_REAL_DATABASE: ${{ needs.real_database.result }}
           LAB_MYSQL84: ${{ needs.mysql84.result }}
           LAB_CEPH_RBD_CEPHFS: ${{ needs.ceph_rbd_cephfs.result }}
@@ -203,6 +210,7 @@ jobs:
               'lxc_templates':os.environ['LXC_RESULT'],
               'release_security':os.environ['SECURITY_RESULT'],
               'mandatory_exact_source_security_scan':os.environ['MANDATORY_SCAN_RESULT'],
+              'nvme_tcp_readonly_offline_recovery':os.environ['NVME_TCP_RESULT'],
               'real_database':os.environ['LAB_REAL_DATABASE'],
               'mysql84':os.environ['LAB_MYSQL84'],
               'ceph_rbd_cephfs':os.environ['LAB_CEPH_RBD_CEPHFS'],
