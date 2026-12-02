@@ -18,8 +18,9 @@ cleanup(){
 }
 trap cleanup EXIT
 # Upstream's documented real integration image; record resolved immutable digest.
-docker pull rclone/test-hdfs:latest
-image="$(docker image inspect --format '{{index .RepoDigests 0}}' rclone/test-hdfs:latest)"
+image="rclone/test-hdfs@sha256:7f62d4970ee78a178f1900614eaed88ec7a2ef0cf52c776d59094874a9c2bfc7"
+docker pull "$image"
+docker image inspect "$image" --format '{{json .RepoDigests}}' > "$evidence/image-resolved.json"
 [[ "$image" =~ ^rclone/test-hdfs@sha256:[a-f0-9]{64}$ ]]
 printf '%s\n' "$image" > "$evidence/image.txt"
 docker run -d --name "$ct" --hostname rclone-hdfs -e KERBEROS=true \
@@ -57,6 +58,25 @@ docker exec "$ct" hdfs version > "$evidence/hadoop-version.txt"
 rclone version > "$evidence/rclone-version.txt"
 mkdir "$work/private"
 dd if=/dev/urandom of="$work/source.bin" bs=1024 count=512 status=none
+# A responding NameNode does not imply a registered, writable DataNode.
+# Require an actual privacy-protected block write and independent byte readback.
+# Each attempt uses a new disposable name; no overwrite or retry of app data.
+ready=false
+for attempt in $(seq 1 60); do
+  probe="mb-readiness-$attempt.bin"
+  if timeout 20 rclone --config "$work/rclone.conf" --retries 1 --low-level-retries 1 copyto "$work/source.bin" "hdfs:$probe" >> "$evidence/datanode-readiness.log" 2>&1 &&
+     timeout 20 rclone --config "$work/rclone.conf" cat "hdfs:$probe" 2>> "$evidence/datanode-readiness.log" | cmp -s "$work/source.bin" -; then
+    ready=true
+    break
+  fi
+  sleep 3
+done
+if ! "$ready"; then
+  docker exec "$ct" hdfs dfsadmin -report > "$evidence/datanode-report.txt" 2>&1 || :
+  echo 'No usable authenticated HDFS DataNode after bounded write/read probes' >&2
+  exit 1
+fi
+docker exec "$ct" hdfs dfs -cat "/$probe" | cmp "$work/source.bin" -
 rclone --config "$work/rclone.conf" copyto "$work/source.bin" hdfs:source.bin
 docker exec "$ct" hdfs dfs -cat /source.bin | cmp "$work/source.bin" -
 hash="$(sha256sum "$work/source.bin" | cut -d' ' -f1)"
