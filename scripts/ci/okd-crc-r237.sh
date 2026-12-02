@@ -21,9 +21,9 @@ cleanup(){
     oc get clusterversion,clusteroperators,nodes > "$MB_OKD_EVIDENCE/cluster-final.txt" 2>&1
     oc -n mb-okd-r237 get pods,pvc,events > "$MB_OKD_EVIDENCE/workloads-final.txt" 2>&1
   fi
-  crc status > "$MB_OKD_EVIDENCE/crc-status.txt" 2>&1
-  crc stop >/dev/null 2>&1
-  crc delete -f >/dev/null 2>&1
+  sudo -Hu "$USER" /usr/local/bin/crc status > "$MB_OKD_EVIDENCE/crc-status.txt" 2>&1
+  sudo -Hu "$USER" /usr/local/bin/crc stop >/dev/null 2>&1
+  sudo -Hu "$USER" /usr/local/bin/crc delete -f >/dev/null 2>&1
   rm -rf "$work"
   exit "$code"
 }
@@ -86,7 +86,9 @@ crc config set pull-secret-file "$work/pull-secret"
 # Refresh supplementary groups via sudo as the same unprivileged user.
 sudo -Hu "$USER" /usr/local/bin/crc setup
 sudo -Hu "$USER" /usr/local/bin/crc start
-crc generate-kubeconfig > "$KUBECONFIG"
+# The original runner shell predates usermod and cannot access libvirt.
+# Use the same non-root identity with refreshed supplementary groups as start.
+sudo -Hu "$USER" /usr/local/bin/crc generate-kubeconfig > "$KUBECONFIG"
 test -s "$KUBECONFIG"
 test "$(oc config view --minify -o jsonpath='{.clusters[0].cluster.server}')" = https://api.crc.testing:6443
 oc get clusterversion version -o json > "$MB_OKD_EVIDENCE/clusterversion.json"
