@@ -1064,3 +1064,261 @@ CHAPTERS = {
     ]
   ]
 }
+
+# Detailed workflows inserted into the corresponding chapters.
+CHAPTERS["IT"][6:6] = [
+  [
+    "Uso quotidiano",
+    "Esempio pratico: recupero di un documento",
+    "Esegui una prova completa prima di affidarti al backup.",
+    [
+      "Prepara una cartella di esempio con un documento e una seconda directory vuota da usare per il ripristino. In Storage chunk registra la sorgente POSIX e crea un backup con un'etichetta riconoscibile. Non usare dati riservati in una prova condivisa.",
+      "Il browser del backup visualizza i percorsi interni e permette di selezionare un singolo file. La verifica dell'integrità e il restore sono operazioni diverse: eseguile entrambe."
+    ],
+    [
+      "Seleziona il backup logico, quindi Verifica integrità.",
+      "Seleziona il documento nel browser e scegli Restore selezione, indicando una directory non esistente.",
+      "Apri il documento recuperato e confrontalo con l'originale. Ripeti dopo un backup incrementale."
+    ],
+    "Una prova documentata con esito positivo rende misurabili le procedure di recupero.",
+    [
+      "screen",
+      "desktop-storage.png"
+    ]
+  ]
+]
+CHAPTERS["IT"][11:11] = [
+  [
+    "Connettori",
+    "Recuperare un backup dal cloud",
+    "Ispeziona l'archivio cifrato, non soltanto i file remoti.",
+    [
+      "Nel browser Cloud Drive scegli il provider e la directory che contiene bundle.index.age e tutti i part-NNNNNN.zip. La funzione di ispezione usa l'identità originale e verifica l'indice, i volumi e i manifest. I volumi possono richiedere spazio temporaneo locale.",
+      "L'amministratore deve abilitare il recupero cloud e la protezione HTTPS, configurare un profilo rclone privato e conservare l'autorizzazione offline separatamente."
+    ],
+    [
+      "Seleziona la directory del backup e avvia l'ispezione.",
+      "Scegli uno o più percorsi del manifest verificato e la destinazione nuova sul server.",
+      "Fornisci l'autorizzazione al recupero prevista; verifica il contenuto ripristinato."
+    ],
+    "Il browser responsive può essere usato da telefono o tablet; non è una cattura nativa del dispositivo.",
+    [
+      "screen",
+      "mobile-cloud-drive-fixture.png"
+    ]
+  ]
+]
+CHAPTERS["IT"][21:21] = [
+  [
+    "Amministrazione",
+    "Configurare LDAP, OIDC e SMTP",
+    "Accesso centralizzato e notifiche controllate.",
+    [
+      "Configura le integrazioni nel file di ambiente protetto del servizio, usando TLS attendibile. Non inserire password o token direttamente nei manifest pubblici. Per OIDC registra presso l'identity provider il callback HTTPS del server /oidc/callback; limita i subject ammessi. LDAP richiede URL, DN template e lista utenti/gruppo.",
+      "SMTP(S) richiede host, porta, modalità TLS (STARTTLS o TLS implicito), mittente, destinatario ed eventuali credenziali protette."
+    ],
+    [
+      "LDAP: imposta MULTI_BACKUP_LDAP_URL, LDAP_USER_DN_TEMPLATE e LDAP_ALLOWED_USERS con il prefisso MULTI_BACKUP_.",
+      "OIDC: imposta MULTI_BACKUP_OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_SECRET_FILE e OIDC_ALLOWED_SUBJECTS con lo stesso prefisso.",
+      "SMTP: imposta MULTI_BACKUP_SMTP_HOST, SMTP_TLS, SMTP_PORT, SMTP_FROM, SMTP_TO e, se necessario, SMTP_USER/SMTP_PASSWORD_FILE; testa l'invio."
+    ],
+    "Prima di disabilitare un accesso precedente, verifica il nuovo login e mantieni una procedura di recupero amministrativo.",
+    [
+      "screen",
+      "web-smtp-fixture.png"
+    ]
+  ],
+  [
+    "Amministrazione",
+    "Monitoraggio, audit e backup del DB",
+    "Controlla il servizio e la possibilità di ricostruirlo.",
+    [
+      "Nella console Monitoraggio genera token REST con scope monitor.read e durata limitata. Conserva il token al momento della creazione, non condividerlo e revocalo se compromesso. La configurazione Prometheus, REST e SNMP richiede listener e credenziali specifici; proteggi i listener dalla rete pubblica.",
+      "Nella sezione Database interno configura il piano di backup automatico verso S3 WORM COMPLIANCE e controlla storico e standby. Audit è riservato all'amministratore e permette ricerca e paginazione."
+    ],
+    [
+      "Apri Monitoraggio, crea un token con descrizione e scadenza, verifica accesso in sola lettura.",
+      "Apri Database e HA, seleziona frequenza e destinazione WORM; esegui Backup database adesso.",
+      "Controlla lo storico, esegui un recupero isolato e usa Audit per identificare gli eventi."
+    ],
+    "Non utilizzare lo stesso segreto per monitoraggio, gestione degli agenti e autorizzazione di recupero.",
+    [
+      "screen",
+      "web-monitoring-fixture.png"
+    ]
+  ]
+]
+CHAPTERS["IT"].append([
+  "Appendice",
+  "Parametri di installazione del server",
+  "Riferimento rapido per servizio Linux, OCI e orchestratori.",
+  [
+    "Imposta le variabili nel file EnvironmentFile del servizio o tramite secret protetti. Per Proxmox il wizard prepara /etc/multi-backup/server.env e le credenziali; non pubblicare questo file. Nei container OCI e Kubernetes il gateway gestisce il TLS esterno.",
+    "Il mount dei backup deve essere persistente; la directory degli export deve essere distinta. Il server va eseguito con un account dedicato e privilegi minimi."
+  ],
+  [],
+  "Per il recupero mantieni separatamente MULTI_BACKUP_LOCAL_RECOVERY_REGISTRY e la chiave originale; configura anche i mount e la proprietà degli storage.",
+  [
+    "table",
+    [
+      [
+        "Variabile (prefisso MULTI_BACKUP_)",
+        "Significato"
+      ],
+      [
+        [
+          "ADMIN_USER / ADMIN_HASH_FILE",
+          "Account locale e file hash Argon2id"
+        ],
+        [
+          "PUBLIC_ORIGIN / BIND",
+          "Origin browser HTTPS esatto / listener interno"
+        ],
+        [
+          "DATA_ROOT / EXPORT_ROOT",
+          "Store cifrato / destinazione export"
+        ],
+        [
+          "AGE_IDENTITY_FILE",
+          "Identità originale in file privato"
+        ],
+        [
+          "AUDIT_LOG",
+          "Log persistente degli eventi"
+        ],
+        [
+          "PRIVATE_GATE_SECRET_FILE / RECOVERY_SECRET_FILE",
+          "Segreti distinti del gateway e del recupero"
+        ]
+      ]
+    ]
+  ]
+])
+CHAPTERS["EN"][6:6] = [
+  [
+    "Daily use",
+    "Worked example: recover a document",
+    "Complete a test before relying on your backup.",
+    [
+      "Prepare a sample folder containing a document and a separate empty area for restoration. In Chunk Storage register the POSIX source and create a backup with a recognizable label. Never use confidential data in a shared demonstration.",
+      "The backup browser displays internal paths and lets you select a single file. Integrity checking and restoration are different operations: perform both."
+    ],
+    [
+      "Select the logical backup, then Verify integrity.",
+      "Select the document in the browser and choose Restore selection, specifying a new directory.",
+      "Open the recovered document and compare it with the original. Repeat after an incremental backup."
+    ],
+    "A documented successful test makes recovery procedures measurable.",
+    [
+      "screen",
+      "desktop-storage.png"
+    ]
+  ]
+]
+CHAPTERS["EN"][11:11] = [
+  [
+    "Connectors",
+    "Recover a backup from the cloud",
+    "Inspect the encrypted archive, not just remote files.",
+    [
+      "In Cloud Drive choose the provider and directory containing bundle.index.age and all part-NNNNNN.zip files. Inspection uses the original identity and verifies the index, volumes and manifests. Volumes may require temporary local space.",
+      "The administrator must enable cloud recovery and HTTPS protection, configure a private rclone profile and retain offline authorization separately."
+    ],
+    [
+      "Select the backup directory and inspect it.",
+      "Choose one or more paths from the verified manifest and a new destination on the server.",
+      "Provide required recovery authorization and verify restored content."
+    ],
+    "The responsive browser can be used on phones and tablets; this is not a native device screenshot.",
+    [
+      "screen",
+      "mobile-cloud-drive-fixture.png"
+    ]
+  ]
+]
+CHAPTERS["EN"][21:21] = [
+  [
+    "Administration",
+    "Configure LDAP, OIDC and SMTP",
+    "Centralized access and controlled notifications.",
+    [
+      "Configure integrations in the protected service environment using trusted TLS. Never embed passwords or tokens in public manifests. For OIDC register the server HTTPS callback /oidc/callback with the identity provider and restrict allowed subjects. LDAP requires the URL, DN template and allowed user/group configuration.",
+      "SMTP(S) needs host, port, TLS mode (STARTTLS or implicit TLS), sender, recipient and any protected credentials."
+    ],
+    [
+      "LDAP: set MULTI_BACKUP_LDAP_URL, LDAP_USER_DN_TEMPLATE and LDAP_ALLOWED_USERS with the MULTI_BACKUP_ prefix.",
+      "OIDC: set MULTI_BACKUP_OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_SECRET_FILE and OIDC_ALLOWED_SUBJECTS with the same prefix.",
+      "SMTP: set MULTI_BACKUP_SMTP_HOST, SMTP_TLS, SMTP_PORT, SMTP_FROM, SMTP_TO and optionally SMTP_USER/SMTP_PASSWORD_FILE; test delivery."
+    ],
+    "Before disabling previous access, test the new login and retain an administrative recovery procedure.",
+    [
+      "screen",
+      "web-smtp-fixture.png"
+    ]
+  ],
+  [
+    "Administration",
+    "Monitoring, audit and database backups",
+    "Monitor service health and the ability to rebuild it.",
+    [
+      "In Monitoring generate REST tokens with monitor.read scope and limited lifetime. Save a token at creation, never share it and revoke it if compromised. Prometheus, REST and SNMP require configured listeners and credentials; keep listeners off public networks.",
+      "In Internal database configure scheduled backups to S3 WORM COMPLIANCE and monitor history and standbys. Audit is administrator-only and supports search and pagination."
+    ],
+    [
+      "Open Monitoring, create a named token with expiry and test read-only access.",
+      "Open Database and HA, select frequency and WORM destination; run Backup database now.",
+      "Check history, perform isolated recovery and use Audit to identify events."
+    ],
+    "Never use the same secret for monitoring, agent administration and recovery approval.",
+    [
+      "screen",
+      "web-monitoring-fixture.png"
+    ]
+  ]
+]
+CHAPTERS["EN"].append([
+  "Appendix",
+  "Server installation parameters",
+  "Quick reference for Linux service, OCI and orchestrators.",
+  [
+    "Set variables in the protected service EnvironmentFile or through protected secrets. On Proxmox the wizard prepares /etc/multi-backup/server.env and credentials; do not publish that file. In OCI and Kubernetes deployments the gateway handles external TLS.",
+    "The backup mount must be persistent; the export directory must be distinct. Run the server under a dedicated least-privilege account."
+  ],
+  [],
+  "For recovery retain MULTI_BACKUP_LOCAL_RECOVERY_REGISTRY and the original key separately; also configure mounts and storage ownership.",
+  [
+    "table",
+    [
+      [
+        "Variable (MULTI_BACKUP_ prefix)",
+        "Purpose"
+      ],
+      [
+        [
+          "ADMIN_USER / ADMIN_HASH_FILE",
+          "Local account and Argon2id hash file"
+        ],
+        [
+          "PUBLIC_ORIGIN / BIND",
+          "Exact browser HTTPS origin / internal listener"
+        ],
+        [
+          "DATA_ROOT / EXPORT_ROOT",
+          "Encrypted store / export target"
+        ],
+        [
+          "AGE_IDENTITY_FILE",
+          "Original identity in private file"
+        ],
+        [
+          "AUDIT_LOG",
+          "Persistent event log"
+        ],
+        [
+          "PRIVATE_GATE_SECRET_FILE / RECOVERY_SECRET_FILE",
+          "Separate gateway and recovery secrets"
+        ]
+      ]
+    ]
+  ]
+])

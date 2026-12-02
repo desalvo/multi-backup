@@ -97,8 +97,8 @@ jobs:
           files=[
               ("Multi-Backup-Manuale-Utente-IT.pdf",25,("Indice","Proxmox","xz","Tape","Cyrus","--input-max-transfer-bps","Disaster recovery")),
               ("Multi-Backup-User-Manual-EN.pdf",25,("Contents","Proxmox","xz","Tape","Cyrus","--input-max-transfer-bps","disaster recovery")),
-              ("Multi-Backup-Brochure-IT.pdf",5,("Rust","Cloud","Tape","Cyrus")),
-              ("Multi-Backup-Brochure-EN.pdf",5,("Rust","Cloud","Tape","Cyrus")),
+              ("Multi-Backup-Brochure-IT.pdf",5,("Cloud","Tape","Cyrus","Proxmox")),
+              ("Multi-Backup-Brochure-EN.pdf",5,("Cloud","Tape","Cyrus","Proxmox")),
           ]
           for filename,pages,markers in files:
               file=base/filename
@@ -135,7 +135,6 @@ jobs:
           python3 - <<'PY'
           import fitz
           from pathlib import Path
-          revision=Path("docs/DOCUMENTATION_REVISION").read_text().strip()
           files=list(Path("generated-photographic").glob("*.pdf"))
           assert len(files)==4
           for p in files:
@@ -143,7 +142,7 @@ jobs:
                   assert len(doc)==len(src)+1 and doc[0].get_images(), p
                   text=" ".join(page.get_text() for page in doc)
                   manual="Manual" in p.name
-                  for marker in (("Tape","Cyrus","Proxmox") if manual else ("Tape", "Cyrus", revision)):
+                  for marker in ("Tape","Cyrus","Proxmox"):
                       assert marker.lower() in text.lower(), (p,marker)
                   if manual:
                       assert len(doc.get_toc())>=25, (p,"missing outline")

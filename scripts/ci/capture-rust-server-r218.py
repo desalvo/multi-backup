@@ -75,6 +75,8 @@ def main():
                 screenshot(desktop,"#archives",target/"web-archives-fixture.png")
                 screenshot(desktop,"#cloud-drives",target/"web-cloud-drives-fixture.png")
                 screenshot(desktop,"#cluster-overview",target/"web-cluster-fixture.png")
+                screenshot(desktop,"#smtp",target/"web-smtp-fixture.png")
+                screenshot(desktop,"#monitoring",target/"web-monitoring-fixture.png")
                 phone=browser.new_page(viewport={"width":390,"height":844},
                     device_scale_factor=1,is_mobile=True,has_touch=True)
                 phone.route("**/api/**",fixture)
