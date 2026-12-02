@@ -26,6 +26,8 @@ on:
       - ".github/workflows/scoped-ready-r218.yml"
       - ".github/workflows/*live*.yml"
       - ".github/workflows/mysql84-real-r209.yml"
+      - ".github/workflows/database-galera-integration.yml"
+      - "ci/galera/**"
       - ".github/workflows/cephfs-kind-real-r182.yml"
       - ".github/workflows/s3-worm-iam-real-r211.yml"
       - ".github/workflows/lustre-qemu-rust-e2e-r182.yml"
@@ -77,6 +79,10 @@ jobs:
 
   real_database:
     uses: ./.github/workflows/database-live-integration.yml
+
+  galera_live:
+    name: Real three-node Galera quorum and encrypted PITR
+    uses: ./.github/workflows/database-galera-integration.yml
 
   mysql84:
     uses: ./.github/workflows/mysql84-real-r209.yml
@@ -166,7 +172,7 @@ jobs:
   exact-source-gate:
     name: Reject skipped / failed exact-SHA jobs; record candidate evidence
     needs: [scoped-ready, software, cloud-recovery, native-installers, release-security, mandatory-security-scan, nvmeof-live, lxc-templates,
-            real_database, mysql84, ceph_rbd_cephfs, iscsi_tgt, oracle_free, minio_worm_iam, minio_s3_object, openssh_sshfs, webdav_https, lustre_qemu, nfs_smb_gluster, tape-virtual]
+            real_database, galera_live, mysql84, ceph_rbd_cephfs, iscsi_tgt, oracle_free, minio_worm_iam, minio_s3_object, openssh_sshfs, webdav_https, lustre_qemu, nfs_smb_gluster, tape-virtual]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -186,6 +192,7 @@ jobs:
           MANDATORY_SCAN_RESULT: ${{ needs.mandatory-security-scan.result }}
           NVME_TCP_RESULT: ${{ needs.nvmeof-live.result }}
           LAB_REAL_DATABASE: ${{ needs.real_database.result }}
+          LAB_GALERA: ${{ needs.galera_live.result }}
           LAB_MYSQL84: ${{ needs.mysql84.result }}
           LAB_CEPH_RBD_CEPHFS: ${{ needs.ceph_rbd_cephfs.result }}
           LAB_ISCSI_TGT: ${{ needs.iscsi_tgt.result }}
@@ -212,6 +219,7 @@ jobs:
               'mandatory_exact_source_security_scan':os.environ['MANDATORY_SCAN_RESULT'],
               'nvme_tcp_readonly_offline_recovery':os.environ['NVME_TCP_RESULT'],
               'real_database':os.environ['LAB_REAL_DATABASE'],
+              'galera_quorum_encrypted_pitr':os.environ['LAB_GALERA'],
               'mysql84':os.environ['LAB_MYSQL84'],
               'ceph_rbd_cephfs':os.environ['LAB_CEPH_RBD_CEPHFS'],
               'iscsi_tgt':os.environ['LAB_ISCSI_TGT'],
