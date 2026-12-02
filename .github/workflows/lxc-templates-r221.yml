@@ -40,14 +40,14 @@ jobs:
         run: |
           set -euo pipefail
           for version in 12 13; do
-            sudo bash deploy/lxc/test-template.sh "$PWD/lxc-assets/multi-backup-server_0.1.0-r221-debian${version}_amd64.tar.zst" "$version" "$GITHUB_SHA"
+            sudo bash deploy/lxc/test-template.sh "$PWD/lxc-assets/multi-backup-server_0.1.0-r222-debian${version}_amd64.tar.zst" "$version" "$GITHUB_SHA"
           done
           printf '%s\n' "$GITHUB_SHA" > lxc-assets/SOURCE_SHA
           (cd lxc-assets && sha256sum *.tar.zst SOURCE_SHA > SHA256SUMS && sha256sum -c SHA256SUMS)
           echo "Two Debian amd64 system-container archives built and chroot-tested; actual PVE boot remains pending." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: multi-backup-lxc-templates-r221
+          name: multi-backup-lxc-templates-r222
           path: lxc-assets/
           if-no-files-found: error
           retention-days: 30

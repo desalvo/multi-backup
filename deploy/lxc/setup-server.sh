@@ -14,11 +14,11 @@ flock -n 9 || { echo "Another first-run setup is active." >&2; exit 1; }
 echo "Multi Backup — new appliance setup"
 echo "The backend binds only to 127.0.0.1:8080."
 echo "HTTPS mode provides direct browser access on port 443, with a network allowlist."
-read -r -p 'Mode [https / local / hardened] (default https): ' mode
+read -r -p 'Mode [https / http / local / hardened] (default https): ' mode
 mode="${mode:-https}"
 case "$mode" in
   local) origin=http://127.0.0.1:8080; hardened=false ;;
-  https)
+  https|http)
     /usr/sbin/multi-backup-https check
     origin=""
     hardened=true ;;
@@ -34,9 +34,9 @@ read -r -p 'Type INITIALIZE to continue: ' confirm
 [[ "$confirm" == INITIALIZE ]] || exit 1
 stage="$(mktemp -d "$conf/.first-run.XXXXXXXX")"
 trap 'rm -rf -- "$stage"' EXIT
-if [[ "$mode" == https ]]; then
+if [[ "$mode" == https || "$mode" == http ]]; then
   # Read configuration before creating irreversible storage/credentials.
-  /usr/sbin/multi-backup-https prepare "$stage/https"
+  /usr/sbin/multi-backup-https prepare "$stage/https" "$mode"
   origin="$(cat "$stage/https/origin")"
 fi
 # The hash-password command reads a password securely from the console.
@@ -81,9 +81,13 @@ for _ in {1..20}; do
   if curl -fsS --max-time 2 http://127.0.0.1:8080/healthz >/dev/null; then
     echo "Multi Backup server health: OK"
     echo "Back up $conf/secrets/age-identity securely OFF this CT before storing data."
-    if [[ "$mode" == https ]]; then
+    if [[ "$mode" == https || "$mode" == http ]]; then
       /usr/sbin/multi-backup-https activate "$stage/https"
-      echo "Direct browser access: $origin (port 443); no SSH tunnel required."
+      if [[ "$mode" == https ]]; then
+        echo "Direct browser access: $origin (port 443); no SSH tunnel required."
+      else
+        echo "External TLS termination: $origin via your trusted proxy to CT port 80."
+      fi
     elif [[ "$hardened" == true ]]; then
       echo "Configure a trusted HTTPS/mTLS gateway inside the guest and keep the recovery credential offline."
     else

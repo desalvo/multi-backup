@@ -51,7 +51,23 @@ test "$(curl --cacert "$cert" -s -o /dev/null -w '%{http_code}' -H 'X-Multi-Back
 test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/login)" = 404
 test "$(curl --cacert "$cert" -s -o /dev/null -w '%{http_code}' "$url/healthz")" = 404
 test "$(curl --cacert "$cert" -s -o /dev/null -w '%{http_code}' -H 'Host: wrong.example' "$url/login")" = 421
-test "$(curl --cacert "$cert" -s -o /dev/null -w '%{http_code}' -H 'Origin: https://127.0.0.1:19443' --data-urlencode 'username=ciadmin' --data-urlencode 'password=MB-CI-Only-Password-2026!' "$url/login")" = 303
+headers="$(mktemp)"
+trap 'rm -f "$headers"; cleanup' EXIT
+test "$(curl --cacert "$cert" -s -D "$headers" -o /dev/null -w '%{http_code}' -H 'Origin: https://127.0.0.1:19443' --data-urlencode 'username=ciadmin' --data-urlencode 'password=MB-CI-Only-Password-2026!' "$url/login")" = 303
+token="$(sed -nE 's/^[Ss]et-[Cc]ookie:[[:space:]]*mb_session=([[:xdigit:]]{64}).*/\1/p' "$headers" | tr -d '\r' | head -n1)"
+[[ "$token" =~ ^[[:xdigit:]]{64}$ ]]
+grep -qi '^set-cookie:.*; Secure' "$headers"
+csrf="$(curl --cacert "$cert" -fsS -H "Cookie: mb_session=$token" "$url/" | sed -nE 's/.*name="csrf-token" content="([[:xdigit:]]{64})".*/\1/p' | head -n1)"
+[[ "$csrf" =~ ^[[:xdigit:]]{64}$ ]]
+export_probe() {
+  curl --cacert "$cert" -sS -H "Cookie: mb_session=$token" -H "x-csrf-token: $csrf" \
+    -H "Origin: $url" -H 'Content-Type: application/json' \
+    --data '{"backup_id":"nonexistent","selections":[]}' "$@" "$url/api/export"
+}
+# The proxy must never manufacture an offline recovery authorization.
+grep -q recovery_approval_required <<< "$(export_probe)"
+grep -q recovery_approval_required <<< "$(export_probe -H 'X-Multi-Backup-Recovery-Authorization: wrong')"
+grep -q restore_failed_integrity_or_selection <<< "$(export_probe -H "X-Multi-Backup-Recovery-Authorization: $recovery")"
 # Client source denial, independent of any spoofed forwarded header.
 printf 'deny all;\n' > "$root/etc/multi-backup/test-https/access.conf"
 kill -HUP "$proxy"
@@ -62,3 +78,37 @@ for _ in {1..20}; do
 done
 test "$status" = 403
 echo "PASS TLS SAN, direct HTTPS login, MOTD, header sanitation, backend gate and CIDR deny."
+
+# Exercise the HTTP listener behind a simulated external TLS terminator.
+kill "$proxy"; wait "$proxy" || :; proxy=""
+if printf '127.0.0.1\nANY\n' | chroot "$root" /usr/sbin/multi-backup-https prepare /etc/multi-backup/test-http-denied http; then
+  echo "HTTP ANY unexpectedly accepted" >&2; exit 1
+fi
+printf '127.0.0.1\n127.0.0.1/32\n' | chroot "$root" /usr/sbin/multi-backup-https prepare /etc/multi-backup/test-http http
+test ! -e "$root/etc/multi-backup/test-http/tls.key"
+chroot "$root" /usr/sbin/multi-backup-https render /etc/multi-backup/test-http
+sed -i 's/listen 80 default_server;/listen 127.0.0.1:19080 default_server;/; /listen \[::\]:80 default_server;/d' "$root/etc/multi-backup/test-http/site.conf"
+sed -i 's|test-https/site.conf|test-http/site.conf|' "$root/etc/nginx/test-appliance.conf"
+chroot "$root" nginx -t -c /etc/nginx/test-appliance.conf
+chroot "$root" nginx -c /etc/nginx/test-appliance.conf &
+proxy=$!
+http=http://127.0.0.1:19080
+for _ in {1..20}; do
+  if curl -fsS -H 'X-Forwarded-Proto: https' "$http/login" >/dev/null; then break; fi
+  kill -0 "$proxy"; sleep 1
+done
+curl -fsS -H 'X-Forwarded-Proto: https' "$http/login" >/dev/null
+test "$(curl -s -o /dev/null -w '%{http_code}' "$http/login")" = 403
+test "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-Proto: http' "$http/login")" = 403
+test "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-Proto: https' -H 'Host: wrong.example' "$http/login")" = 421
+test "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-Proto: https' -H "Origin: $url" --data-urlencode 'username=ciadmin' --data-urlencode 'password=MB-CI-Only-Password-2026!' "$http/login")" = 303
+# Spoofing forwarded headers cannot bypass the actual peer IP allowlist.
+printf 'deny all;\n' > "$root/etc/multi-backup/test-http/access.conf"
+kill -HUP "$proxy"
+for _ in {1..20}; do
+  status="$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-Proto: https' -H 'X-Forwarded-For: 127.0.0.1' "$http/login")"
+  [[ "$status" == 403 ]] && break
+  sleep 1
+done
+test "$status" = 403
+echo "PASS trusted HTTP proxy, external HTTPS origin, denial of missing TLS header and disallowed source."

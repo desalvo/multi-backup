@@ -100,7 +100,7 @@ TEXT = {
  "plthead": ["Componente", "Piattaforme", f"Stato {REVISION}"],
  "platforms": [
   ("Desktop nativo Rust", "Windows x64; macOS Apple Silicon/Intel; Ubuntu 24 x86_64", "Build/installazione reali collaudate in r217; artefatti preview non firmati"),
-  ("Server e agenti", "Linux; OCI; Kubernetes; LXC (Debian 12/13, HTTPS diretto); OpenShift/OKD (Preview); PostgreSQL", "Test software precedenti verdi; LXC/SCC reali e HA fisica da qualificare"),
+  ("Server e agenti", "Linux; OCI; Kubernetes; LXC (Debian 12/13, HTTPS/HTTP proxy); OpenShift/OKD (Preview); PostgreSQL", "Test software precedenti verdi; LXC/SCC reali e HA fisica da qualificare"),
   ("RPM / altri Linux", "Rocky/Alma 8/9/10; Debian 12/13", "Ricette e target presenti, matrice firmata end-to-end da completare"),
   ("Mobile universale", "iOS 16+, iPadOS 16+; iOS Simulator", "Solo codice e build unsigned opzionali; nessun App Store"),
   ("Mobile Android", "Android 8+ / API 26+ su smartphone/tablet", "Solo codice e APK unsigned opzionale; nessun Play Store"),
@@ -139,7 +139,7 @@ TEXT = {
  "plthead": ["Component", "Platforms", f"{REVISION} status"],
  "platforms": [
   ("Native Rust desktop", "Windows x64; macOS Apple Silicon/Intel; Ubuntu 24 x86_64", "Actual installed previews tested in r217, unsigned"),
-  ("Server and agents", "Linux; OCI; Kubernetes; LXC (Debian 12/13, direct HTTPS); OpenShift/OKD (Preview); PostgreSQL", "Previous software tests passed; actual LXC/SCC and physical HA pending"),
+  ("Server and agents", "Linux; OCI; Kubernetes; LXC (Debian 12/13, HTTPS/HTTP proxy); OpenShift/OKD (Preview); PostgreSQL", "Previous software tests passed; actual LXC/SCC and physical HA pending"),
   ("RPM / other Linux", "Rocky/Alma 8/9/10; Debian 12/13", "Recipes/targets exist; signed full OS matrix remains open"),
   ("Universal mobile", "iOS 16+, iPadOS 16+; iOS Simulator", "Optional unsigned source/build, no App Store release"),
   ("Android mobile", "Android 8+ / API 26+, phones and tablets", "Optional unsigned APK source/build, no Play Store release"),

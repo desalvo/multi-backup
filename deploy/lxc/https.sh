@@ -20,26 +20,49 @@ host_san() {
   else return 1; fi
 }
 prepare() {
-  local dir="$1" host san cidrs certmode crt key
+  local dir="$1" mode="${2:-https}" host san cidrs certmode crt key net
+  [[ "$mode" == https || "$mode" == http ]] || exit 1
   mkdir -m0700 "$dir"
-  read -r -p 'DNS name or IPv4 of CT (browser URL): ' host
+  printf '%s\n' "$mode" > "$dir/mode"
+  if [[ "$mode" == http ]]; then
+    echo "HTTP is for a trusted external TLS-terminating reverse proxy only."
+    read -r -p 'Public HTTPS DNS name or IPv4 (browser URL): ' host
+  else
+    read -r -p 'DNS name or IPv4 of CT (browser URL): ' host
+  fi
   host="${host,,}"
   san="$(host_san "$host")" || { echo "Invalid host." >&2; exit 1; }
   printf 'https://%s\n' "$host" > "$dir/origin"
   printf '%s\n' "$host" > "$dir/host"
-  echo "Enter allowed client networks, e.g. 192.168.10.0/24 10.1.0.5/32 fd00::/64."
-  read -r -p 'Allowed CIDRs (or type ANY explicitly): ' cidrs
+  if [[ "$mode" == http ]]; then
+    echo "Enter ONLY the trusted reverse proxy source IP(s), e.g. 192.168.10.5/32 fd00::5/128."
+    read -r -p 'Trusted proxy IP CIDRs (no ANY): ' cidrs
+  else
+    echo "Enter allowed client networks, e.g. 192.168.10.0/24 10.1.0.5/32 fd00::/64."
+    read -r -p 'Allowed CIDRs (or type ANY explicitly): ' cidrs
+  fi
   [[ -n "$cidrs" ]] || { echo "An explicit access policy is required." >&2; exit 1; }
   if [[ "$cidrs" == ANY ]]; then
+    [[ "$mode" == https ]] || { echo "HTTP requires explicit trusted proxy IPs." >&2; exit 1; }
     printf '%s\n' 'allow all;' > "$dir/access.conf"
   else
     read -r -a networks <<< "$cidrs"
     for net in "${networks[@]}"; do
       [[ "$net" =~ ^[0-9a-fA-F:.]+/[0-9]{1,3}$ ]] || { echo "Invalid CIDR." >&2; exit 1; }
+      if [[ "$mode" == http ]]; then
+        # Exact IPv4/IPv6 proxy addresses only, no broad network trust.
+        if [[ "$net" == *:* ]]; then [[ "$net" == */128 ]] || exit 1
+        else [[ "$net" == */32 ]] || exit 1; fi
+      fi
       printf 'allow %s;\n' "$net"
     done > "$dir/access.conf"
     printf 'deny all;\n' >> "$dir/access.conf"
   fi
+  # Validate network policy before generating irreversible storage/credentials.
+  printf 'events {}\nhttp { server { listen 127.0.0.1:19444; include %s/access.conf; } }\n' "$dir" > "$dir/access-check.conf"
+  nginx -t -c "$dir/access-check.conf"
+  rm -f "$dir/access-check.conf"
+  if [[ "$mode" == http ]]; then return 0; fi
   read -r -p 'Certificate [self-signed / import] (default self-signed): ' certmode
   case "${certmode:-self-signed}" in
     self-signed)
@@ -65,19 +88,33 @@ prepare() {
 # Render in an isolated candidate directory; nginx validation catches malformed
 # CIDRs before replacing live configuration. Recovery approval is NEVER injected.
 render() {
-  local dir="$1" host gate
+  local dir="$1" host gate mode listen tls_guard
+  mode="$(cat "$dir/mode")"
+  case "$mode" in
+    https)
+      listen="listen 443 ssl default_server;
+    listen [::]:443 ssl default_server;
+    ssl_certificate $dir/tls.crt;
+    ssl_certificate_key $dir/tls.key;
+    ssl_protocols TLSv1.2 TLSv1.3;"
+      tls_guard="" ;;
+    http)
+      listen="listen 80 default_server;
+    listen [::]:80 default_server;"
+      # Do not accept direct browser HTTP or any proxy lacking TLS termination.
+      # Source IP is additionally enforced by access.conf (no real_ip trust).
+      tls_guard='if ($http_x_forwarded_proto != "https") { return 403; }' ;;
+    *) exit 1 ;;
+  esac
   host="$(cat "$dir/host")"
   host_san "$host" >/dev/null
   gate="$(cat "$conf/secrets/private-gate")"
   [[ "$gate" =~ ^[a-fA-F0-9]{64}$ ]] || exit 1
   cat > "$dir/site.conf" <<EOF
 server {
-    listen 443 ssl default_server;
-    listen [::]:443 ssl default_server;
+    $listen
     server_name $host;
-    ssl_certificate $dir/tls.crt;
-    ssl_certificate_key $dir/tls.key;
-    ssl_protocols TLSv1.2 TLSv1.3;
+    $tls_guard
     server_tokens off;
     if (\$host != "$host") { return 421; }
     include $dir/access.conf;
@@ -108,7 +145,10 @@ activate() {
   local prepared="$1" target old link=/etc/nginx/sites-enabled/multi-backup candidate
   # All path components are generated locally; no spaces or config metacharacters.
   target="$(mktemp -d "$conf/https.XXXXXXXX")"
-  install -m0600 "$prepared"/{host,origin,access.conf,tls.key,tls.crt} "$target/"
+  install -m0600 "$prepared"/{host,origin,mode,access.conf} "$target/"
+  if [[ "$(cat "$target/mode")" == https ]]; then
+    install -m0600 "$prepared"/{tls.key,tls.crt} "$target/"
+  fi
   render "$target"
   # Validate the candidate in an isolated configuration before switching symlink.
   candidate="$(mktemp /run/multi-backup-nginx.XXXXXXXX)"
@@ -122,15 +162,26 @@ activate() {
     if [[ -n "$old" ]]; then ln -sfn "$old" "$link"; else rm -f "$link"; fi
     echo "HTTPS activation failed; previous configuration retained." >&2; exit 1
   fi
-  systemctl enable --now nginx.service
-  systemctl reload nginx.service
-  echo "HTTPS origin: $(cat "$target/origin")"
-  openssl x509 -in "$target/tls.crt" -noout -fingerprint -sha256
-  echo "Certificate: $target/tls.crt (verify fingerprint before trusting on client)."
+  if ! systemctl enable --now nginx.service || ! systemctl reload nginx.service; then
+    if [[ -n "$old" ]]; then ln -sfn "$old" "$link"; systemctl reload nginx.service || :
+    else rm -f "$link"; systemctl disable --now nginx.service || :; fi
+    echo "NGINX activation failed; previous configuration restored where possible." >&2; exit 1
+  fi
+  echo "Public HTTPS origin: $(cat "$target/origin")"
+  if [[ "$(cat "$target/mode")" == https ]]; then
+    openssl x509 -in "$target/tls.crt" -noout -fingerprint -sha256
+    echo "Certificate: $target/tls.crt (verify fingerprint before trusting on client)."
+  else
+    echo "HTTP port 80 is restricted to configured proxy IPs; TLS MUST terminate at that proxy."
+  fi
+  # Remove only the previous managed generation after successful reload.
+  if [[ "$old" =~ ^/etc/multi-backup/https\.[A-Za-z0-9]+/site\.conf$ && "$old" != "$target/site.conf" ]]; then
+    rm -rf -- "${old%/site.conf}"
+  fi
 }
 case "${1:-}" in
   check) check ;;
-  prepare) check; [[ $# == 2 ]]; prepare "$2" ;;
+  prepare) check; [[ $# == 2 || $# == 3 ]]; prepare "$2" "${3:-https}" ;;
   render) check; [[ $# == 2 ]]; render "$2" ;;
   activate) check; [[ $# == 2 ]]; activate "$2" ;;
   configure)
@@ -141,9 +192,10 @@ case "${1:-}" in
     flock -n 9 || exit 1
     stage="$(mktemp -d "$conf/.https-reconfigure.XXXXXXXX")"
     trap 'rm -rf "$stage"' EXIT
-    prepare "$stage/new"
+    read -r -p 'Listener [https / http] (default https): ' mode
+    prepare "$stage/new" "${mode:-https}"
     current="$(sed -n 's/^MULTI_BACKUP_PUBLIC_ORIGIN=//p' "$conf/server.env")"
     [[ "$(cat "$stage/new/origin")" == "$current" && "$current" == https://* ]] || { echo "Keep the existing origin; changing the hostname requires a coordinated manual server migration." >&2; exit 1; }
     activate "$stage/new" ;;
-  *) echo "Usage: multi-backup-https configure" >&2; exit 1 ;;
+  *) echo "Usage: multi-backup-https configure (HTTPS certificate / HTTP trusted proxy)" >&2; exit 1 ;;
 esac

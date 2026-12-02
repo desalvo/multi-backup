@@ -4,7 +4,7 @@ Initial configuration / Configurazione iniziale:
   multi-backup-setup
 Optional key-only SSH / SSH opzionale con chiave:
   multi-backup-enable-ssh
-HTTPS certificate and access rules / Certificato e regole HTTPS:
+HTTPS certificate / HTTP proxy / Certificato e regole proxy:
   multi-backup-https configure
 
 Run these commands as root inside the CT.
