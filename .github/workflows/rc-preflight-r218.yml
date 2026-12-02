@@ -6,6 +6,8 @@ on:
       - "rust/**"
       - "rust-desktop/**"
       - "rust-server/**"
+      - "mobile/**"
+      - ".github/workflows/mobile-unsigned-preview.yml"
       - "scripts/ci/test-cloud-explorer-r218.sh"
       - ".github/workflows/cloud-explorer-preview-r218.yml"
       - ".github/workflows/rc-preflight-r218.yml"
@@ -122,6 +124,9 @@ jobs:
           python3 -m unittest discover -s tests -p test_rc_security_r214.py -v
           python3 -m unittest discover -s tests -p test_platform_artifacts_r217.py -v
           bash -n scripts/ci/test-cloud-explorer-r218.sh
+          bash -n scripts/ci/tape-mhvtl-r231.sh
+          bash -n scripts/ci/tape-ltfs-file-r231.sh
+          python3 -m unittest discover -s tests -p test_tape_gate_r233.py -v
           node --check rust-server/public/app.js
       - name: Mandatory static and dependency security checks
         run: |

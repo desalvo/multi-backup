@@ -1443,3 +1443,8 @@ See [LXC templates and first-run guide](LXC_TEMPLATES_R221.md).
 
 ## r232 Android CI dependency transport
 - Observed r230 optional mobile 46922966815: mobile contract and iOS/iPadOS unsigned PASS; Android 143609573183 failed after all bounded retries with Maven Central HTTP 429. Add CI-only opt-in fixed HTTPS Google Cloud-hosted Maven Central mirror before canonical Maven Central; no arbitrary mirror URL, no TLS bypass, local default unchanged, no version or signing changes. Mirror is documented at https://docs.cloud.google.com/docs/buildpacks/java and is not an officially supported Google product. Fresh unsigned APK build still required.
+
+
+## r233 — tape CI build unblock and verified r232 evidence
+- Actual r232 PG acceptance run 46925676566, job 143619634388: 14/14 live tests PASS including real signed HTTP quota and five-version ledger. Android/iOS/iPadOS and source-contract run 46925841418: 3/3 PASS. Docs run 46925841405 PASS; source 43e7b7bc, bot publication 7479221b.
+- Actual r231/r232 tape standalone runs 46924711447 and 46925433971 failed BOTH labs at cargo --locked before emulator launch because rust/Cargo.lock was absent. Resolve once using cargo generate-lockfile in each job, retain dependency lock and SHA in evidence, build/test locked. Add bash syntax and gate contract checks, explicit file-backed LTFS cartridge config, diagnostic logs, module info and kernel version. No claim of emulator runtime success yet. Keep native tape mandatory and add mobile paths to integrated gate so the final Android source change also triggers exact-source acceptance.

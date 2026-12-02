@@ -22,6 +22,12 @@ unmount(){
 cleanup(){
   code=$?
   set +e
+  if (( code != 0 )); then
+    echo "LTFS runtime failure: last logs"
+    for log in "$evidence"/*.log; do
+      [[ -f "$log" ]] && { echo "=== $log ==="; tail -n 100 "$log"; }
+    done
+  fi
   if mountpoint -q "$mount"; then fusermount -u "$mount"; fi
   if [[ -n "$pid" ]]; then kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; fi
   rm -rf -- "$work"
@@ -46,7 +52,9 @@ sudo ldconfig
 command -v ltfs
 command -v mkltfs
 mkdir -p "$mount" "$work/MB0001" "$work/MB0002" "$work/cache" "$work/source" "$work/parts"
+# Explicit virtual cartridge geometry and real I/O, not dummy_io.
 for volume in MB0001 MB0002; do
+  cp "$work/ltfs/docs/filedebug_tc_conf.xml" "$work/$volume/filedebug_tc_conf.xml"
   mkltfs -e file -d "$work/$volume" -s "$volume" -n "$volume" > "$evidence/format-$volume.log" 2>&1
 done
 mount_tape(){
@@ -62,6 +70,8 @@ mount_tape(){
     sleep 1
   done
   test "$(findmnt -rn -M "$mount" -o FSTYPE)" = fuse.ltfs
+  # The underlying reference emulator must be using the correct real image.
+  test -s "$work/$volume/filedebug_tc_conf.xml"
   findmnt -rn -M "$mount" -o FSTYPE,OPTIONS > "$evidence/mount-$label.txt"
 }
 fail_if_success(){

@@ -23,7 +23,15 @@ jobs:
             mtx mt-st lsscsi sg3-utils age
       - name: Compile exact source
         run: |
+          set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bash -n scripts/ci/tape-mhvtl-r231.sh
+          mkdir -p tape-evidence/mhvtl
+          # The repository does not track Cargo.lock. Resolve once per job,
+          # retain the exact dependency lock as evidence, then build locked.
+          cargo generate-lockfile --manifest-path rust/Cargo.toml
+          cp rust/Cargo.lock tape-evidence/mhvtl/Cargo.lock
+          sha256sum rust/Cargo.lock > tape-evidence/mhvtl/Cargo.lock.sha256
           cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
       - name: Native changer parser and fail-closed guards
         run: cargo test --locked --manifest-path rust/Cargo.toml tape_robotics::tests -- --nocapture
@@ -53,7 +61,15 @@ jobs:
             libxml2-dev uuid-dev libicu-dev libattr1-dev gettext age
       - name: Compile exact source
         run: |
+          set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bash -n scripts/ci/tape-ltfs-file-r231.sh
+          mkdir -p tape-evidence/ltfs
+          # The repository does not track Cargo.lock. Resolve once per job,
+          # retain the exact dependency lock as evidence, then build locked.
+          cargo generate-lockfile --manifest-path rust/Cargo.toml
+          cp rust/Cargo.lock tape-evidence/ltfs/Cargo.lock
+          sha256sum rust/Cargo.lock > tape-evidence/ltfs/Cargo.lock.sha256
           cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
       - name: Actual LTFS filesystem and production tape adapter
         run: bash scripts/ci/tape-ltfs-file-r231.sh

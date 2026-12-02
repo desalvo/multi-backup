@@ -18,6 +18,10 @@ cleanup(){
   set +e
   sudo journalctl -u 'vtllibrary@*' -u 'vtltape@*' -u mhvtl-media.service --no-pager -n 150 > "$evidence/services.log" 2>&1
   sudo lsscsi -g > "$evidence/devices-final.txt" 2>&1
+  if (( code != 0 )); then
+    cat "$evidence/devices-final.txt" "$evidence/services.log"
+    sudo dmesg | tail -n 100
+  fi
   if [[ -e "$work/started" ]]; then sudo systemctl stop mhvtl.target; fi
   rm -rf -- "$work"
   exit "$code"
@@ -34,6 +38,8 @@ printf '%s\n' "$pin" > "$evidence/emulator-sha"
 make -C "$work/mhvtl"
 make -C "$work/mhvtl" kernel
 test -s "$work/mhvtl/kernel/mhvtl.ko"
+modinfo "$work/mhvtl/kernel/mhvtl.ko" | tee "$evidence/module-info.txt"
+uname -a > "$evidence/kernel.txt"
 sudo make -C "$work/mhvtl" install
 sudo modprobe sg
 sudo modprobe st
