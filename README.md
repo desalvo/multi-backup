@@ -27,6 +27,14 @@ La documentazione valida per la corrente anteprima Rust r038 è l'[indice docume
 
 **Multi Backup `0.1.0-r018-rc1`** is the last published Python/Tk compatibility build. **Rust-native `0.1.0-r038`** is the active development preview, not yet a certified public RC. License: **EUPL-1.2**.
 
+> **Documentazione predefinita:** i manuali e le brochure fotografiche IT/EN
+> sono pubblicati nei percorsi canonici [docs/manuals](docs/manuals/) e
+> [docs/brochures](docs/brochures/). Descrivono la Preview Rust corrente,
+> non una promozione della release stabile. La baseline r218 approvata
+> rimane in [docs/previews/r218](docs/previews/r218/). Vedere anche
+> [stato e sorgente dei PDF](docs/PUBLICATION_STATUS.md) e
+> [policy di aggiornamento obbligatorio](docs/DOCUMENTATION_POLICY.md).
+
 ![Multi Backup dashboard](docs/screenshots/dashboard.png)
 
 **Release-candidate status:** GitHub backup and archive browsing are inherited from the previous `github-backup` tool. Dropbox incremental export and release discovery are new and require integration testing with real accounts. Native packages and RPM repository publishing are defined by CI but are not certified until their complete runners, installer validation, and signing checks have passed.
