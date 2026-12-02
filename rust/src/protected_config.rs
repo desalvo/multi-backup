@@ -54,6 +54,66 @@ pub fn read_owner_only(path:&Path,max_bytes:u64)->Result<Vec<u8>>{
     if bytes.is_empty(){return Err("Credential configuration became empty".into());}
     Ok(std::mem::take(&mut *bytes))
 }
+/// Read an explicitly provisioned gateway token, including Kubernetes Secret
+/// projections. Trust only root/service-owned, non-group/world-writable
+/// directories and files. A projection rotation may fail closed; retry the
+/// startup after the mount is stable. This is not a generic symlink exemption.
+#[cfg(unix)]
+pub fn read_projected_service_secret(path:&Path,max_bytes:u64)->Result<Vec<u8>>{
+    use std::os::unix::fs::{MetadataExt,OpenOptionsExt};
+    if max_bytes==0||max_bytes>4096{return Err("Invalid projected secret limit".into());}
+    let uid=unsafe{libc::geteuid()};
+    let trusted=|meta:&fs::Metadata| meta.uid()==0||meta.uid()==uid;
+    let parent=path.parent().filter(|p|!p.as_os_str().is_empty())
+        .ok_or("Expected explicit secret directory")?;
+    let root=fs::canonicalize(parent)?;
+    let resolved=fs::canonicalize(path)?;
+    if !resolved.starts_with(&root)||resolved==root{
+        return Err("Secret projection escapes trusted directory".into());
+    }
+    // Validate the canonical directory tree, not the projection symlink
+    // names. This permits Kubernetes' atomic ..data rotation but refuses
+    // writable intermediate directories inside the mounted secret root.
+    let mut directory=resolved.parent().ok_or("Missing secret parent")?;
+    loop{
+        let meta=fs::symlink_metadata(directory)?;
+        if !meta.is_dir()||!trusted(&meta)||meta.mode()&0o022!=0{
+            return Err("Unsafe projected secret directory".into());
+        }
+        if directory==root{break;}
+        directory=directory.parent().ok_or("Invalid secret directory chain")?;
+    }
+    let before=fs::symlink_metadata(&resolved)?;
+    let safe=|m:&fs::Metadata|m.is_file()&&trusted(m)&&m.nlink()==1&&
+        m.mode()&0o037==0&&m.len()>0&&m.len()<=max_bytes;
+    if !safe(&before){return Err("Unsafe projected service secret file".into());}
+    let input=OpenOptions::new().read(true)
+        .custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK|libc::O_CLOEXEC)
+        .open(&resolved)?;
+    let opened=input.metadata()?;
+    if !safe(&opened)||before.dev()!=opened.dev()||before.ino()!=opened.ino(){
+        return Err("Projected secret changed while opening".into());
+    }
+    let mut bytes=Zeroizing::new(Vec::new());
+    (&input).take(max_bytes+1).read_to_end(&mut *bytes)?;
+    let after=input.metadata()?;
+    let current=fs::symlink_metadata(&resolved)?;
+    if bytes.is_empty()||bytes.len() as u64>max_bytes||
+        bytes.len() as u64!=after.len()||!safe(&after)||!safe(&current)||
+        current.dev()!=opened.dev()||current.ino()!=opened.ino()||
+        after.mtime()!=opened.mtime()||after.mtime_nsec()!=opened.mtime_nsec()||
+        after.ctime()!=opened.ctime()||after.ctime_nsec()!=opened.ctime_nsec()||
+        fs::canonicalize(path)?!=resolved{
+        return Err("Projected secret changed during bounded read".into());
+    }
+    Ok(std::mem::take(&mut *bytes))
+}
+#[cfg(not(unix))]
+pub fn read_projected_service_secret(path:&Path,max_bytes:u64)->Result<Vec<u8>>{
+    // Non-Unix deployments have no Kubernetes symlink-projection contract.
+    // OS ACL provisioning remains an operator prerequisite.
+    read_owner_only(path,max_bytes)
+}
 #[cfg(test)]
 mod tests{
     use super::*;
@@ -71,6 +131,39 @@ mod tests{
         assert!(read_owner_only(&path,1).is_err());
         fs::write(&path,vec![b'a';16_385]).unwrap();
         assert!(read_owner_only(&path,16_384).is_err());
+    }
+    #[cfg(unix)]
+    #[test]
+    fn projected_secret_allows_private_mount_and_denies_unsafe_links(){
+        use std::os::unix::fs::{symlink,PermissionsExt};
+        let root=tempfile::tempdir().unwrap();
+        let data=root.path().join("..fixture");
+        fs::create_dir(&data).unwrap();
+        fs::set_permissions(&data,fs::Permissions::from_mode(0o750)).unwrap();
+        let file=data.join("token");
+        fs::write(&file,b"disposable-ci-token").unwrap();
+        fs::set_permissions(&file,fs::Permissions::from_mode(0o440)).unwrap();
+        symlink("..fixture",root.path().join("..data")).unwrap();
+        let entry=root.path().join("token");
+        symlink("..data/token",&entry).unwrap();
+        assert_eq!(read_projected_service_secret(&entry,256).unwrap(),b"disposable-ci-token");
+        fs::set_permissions(&file,fs::Permissions::from_mode(0o640)).unwrap();
+        assert!(read_projected_service_secret(&entry,4).is_err());
+        fs::set_permissions(&file,fs::Permissions::from_mode(0o660)).unwrap();
+        assert!(read_projected_service_secret(&entry,256).is_err());
+        fs::set_permissions(&file,fs::Permissions::from_mode(0o440)).unwrap();
+        fs::set_permissions(&data,fs::Permissions::from_mode(0o770)).unwrap();
+        assert!(read_projected_service_secret(&entry,256).is_err());
+        fs::set_permissions(&data,fs::Permissions::from_mode(0o750)).unwrap();
+        let outside=tempfile::tempdir().unwrap();
+        let foreign=outside.path().join("token");
+        fs::write(&foreign,b"outside").unwrap();
+        fs::set_permissions(&foreign,fs::Permissions::from_mode(0o600)).unwrap();
+        let escape=root.path().join("escape");
+        symlink(foreign, &escape).unwrap();
+        assert!(read_projected_service_secret(&escape,256).is_err());
+        fs::hard_link(&file,root.path().join("extra")).unwrap();
+        assert!(read_projected_service_secret(&entry,256).is_err());
     }
     #[cfg(unix)]
     #[test]
