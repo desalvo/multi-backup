@@ -50,12 +50,23 @@ test "$(git -C "$work/ltfs/src/libltfs/uthash_submodule" rev-parse HEAD)" = "$ut
 test -s "$work/ltfs/src/libltfs/uthash_submodule/src/uthash.h"
 git -C "$work/ltfs" submodule status --recursive > "$evidence/ltfs-submodules.txt"
 (
+  # Keep private archive fixtures at umask 077; upstream installation
+  # copies a public, credential-free config using cp rather than install.
+  umask 022
   cd "$work/ltfs"
   ./autogen.sh
   ./configure --disable-snmp --prefix=/usr/local
   make -j2
   sudo make install
 ) 2>&1 | tee "$evidence/ltfs-build.log"
+# Explicitly install the upstream public local config as readable by
+# the unprivileged FUSE process; do not broaden fixture/key permissions.
+sudo install -d -m 0755 /usr/local/etc
+sudo install -o root -g root -m 0644 "$work/ltfs/conf/ltfs.conf.local" /usr/local/etc/ltfs.conf.local
+sudo chmod 0644 /usr/local/etc/ltfs.conf
+test -r /usr/local/etc/ltfs.conf.local
+test -r /usr/local/etc/ltfs.conf
+stat -c '%a %U %n' /usr/local/etc/ltfs.conf /usr/local/etc/ltfs.conf.local > "$evidence/ltfs-config-permissions.txt"
 sudo ldconfig
 command -v ltfs
 command -v mkltfs
@@ -69,7 +80,7 @@ mount_tape(){
   local volume="$1" label="$2"
   test -z "$pid"
   ! mountpoint -q "$mount"
-  ltfs -f -o tape_backend=file -o "devname=$work/$volume" \
+  ltfs -f -o subtype=ltfs -o tape_backend=file -o "devname=$work/$volume" \
     -o "work_directory=$work/cache" "$mount" > "$evidence/mount-$label.log" 2>&1 &
   pid=$!
   for attempt in $(seq 1 60); do
@@ -161,5 +172,5 @@ fail_if_success "$cli" plugins tape-span-assemble --plan "$work/plan.age" --part
   --identity "$work/key" --archive "$work/corrupt.tar.gz.age"
 test ! -e "$work/corrupt.tar.gz.age"
 printf '%s\n' "$GITHUB_SHA" > "$evidence/SOURCE_SHA"
-printf 'PASS: real LTFS FUSE file backend, native single and multivolume tape plugins, reopen, wrong volume, missing/corrupt part and no-clobber; no physical tape\n' | tee "$evidence/PASS"
+printf 'PASS: real LTFS FUSE file backend, native single and multivolume tape plugins, reopen, wrong volume, write-protect, missing/corrupt part and no-clobber; no physical tape\n' | tee "$evidence/PASS"
 cat "$evidence/PASS" >> "$GITHUB_STEP_SUMMARY"

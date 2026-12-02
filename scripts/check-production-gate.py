@@ -163,15 +163,17 @@ def validate():
     assert 's3-vault-minio-real' in jobs, 'Missing real S3 WORM acceptance job'
     assert jobs['s3-vault-minio-real']['needs']==['production-gate'], 'S3 test bypasses Production Gate'
     assert 's3-worm-minio-live.sh' in str(jobs['s3-vault-minio-real']['steps']), 'Missing real MinIO test'
+    assert jobs['virtual-tape-acceptance']['needs']==['production-gate']
+    assert jobs['virtual-tape-acceptance']['uses']=='./.github/workflows/tape-vtl-live-r231.yml'
     assert jobs['native-release']['needs']==[
-        'production-gate','s3-vault-minio-real','publications-smoke',
+        'production-gate','virtual-tape-acceptance','s3-vault-minio-real','publications-smoke',
         'rust-server-validation','kubernetes-real-cluster','rust-desktop-smoke',
         'rust-macos-native-preview','rust-windows-native-preview',
         'rust-linux-rpm-native-preview','rust-linux-debian-native-preview',
         'rust-agent-macos','rust-agent-windows','rust-agent-debian','rust-agent-rpm'
     ], 'Native Rust release cannot bypass same-run GUI/agent gate'
     assert jobs['publish-container']['needs']==[
-        'production-gate','s3-vault-minio-real','rust-server-validation','kubernetes-real-cluster','rust-desktop-smoke',
+        'production-gate','virtual-tape-acceptance','s3-vault-minio-real','rust-server-validation','kubernetes-real-cluster','rust-desktop-smoke',
         'rust-macos-native-preview','rust-windows-native-preview',
         'rust-linux-rpm-native-preview','rust-linux-debian-native-preview','publications-smoke'
     ], 'Docker Hub publication cannot bypass Rust-only cross-platform acceptance'

@@ -25,6 +25,10 @@ class TapeGate(unittest.TestCase):
         self.assertIn("submodule update --init --recursive --depth 1", data)
         self.assertIn("2031adfd8cd6f8f498e0f4a9055648b19496f12e", data)
         self.assertIn("src/libltfs/uthash_submodule/src/uthash.h", data)
+        self.assertIn("umask 077", data)
+        self.assertIn("umask 022", data)
+        self.assertIn('test -r /usr/local/etc/ltfs.conf.local', data)
+        self.assertIn('install -o root -g root -m 0644', data)
 
     def test_lock_generated_before_locked_build_in_both_jobs(self):
         data = (ROOT / ".github/workflows/tape-vtl-live-r231.yml").read_text()

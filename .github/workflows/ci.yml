@@ -191,9 +191,14 @@ jobs:
         if: always()
         run: kind delete cluster --name multi-backup-ci || true
 
+  virtual-tape-acceptance:
+    name: Mandatory virtual SCSI and LTFS acceptance after Production Gate
+    needs: [production-gate]
+    uses: ./.github/workflows/tape-vtl-live-r231.yml
+
   publish-container:
     name: Push Multi Backup OCI image to Docker Hub
-    needs: [production-gate, s3-vault-minio-real, rust-server-validation, kubernetes-real-cluster, rust-desktop-smoke, rust-macos-native-preview, rust-windows-native-preview, rust-linux-rpm-native-preview, rust-linux-debian-native-preview, publications-smoke]
+    needs: [production-gate, virtual-tape-acceptance, s3-vault-minio-real, rust-server-validation, kubernetes-real-cluster, rust-desktop-smoke, rust-macos-native-preview, rust-windows-native-preview, rust-linux-rpm-native-preview, rust-linux-debian-native-preview, publications-smoke]
     runs-on: ubuntu-24.04
     if: >-
       github.event_name != 'pull_request' &&
@@ -646,7 +651,7 @@ jobs:
 
   native-release:
     name: Native packages and publication (after Production Gate and macOS smoke)
-    needs: [production-gate, s3-vault-minio-real, publications-smoke, rust-server-validation, kubernetes-real-cluster, rust-desktop-smoke, rust-macos-native-preview, rust-windows-native-preview, rust-linux-rpm-native-preview, rust-linux-debian-native-preview, rust-agent-macos, rust-agent-windows, rust-agent-debian, rust-agent-rpm]
+    needs: [production-gate, virtual-tape-acceptance, s3-vault-minio-real, publications-smoke, rust-server-validation, kubernetes-real-cluster, rust-desktop-smoke, rust-macos-native-preview, rust-windows-native-preview, rust-linux-rpm-native-preview, rust-linux-debian-native-preview, rust-agent-macos, rust-agent-windows, rust-agent-debian, rust-agent-rpm]
     if: >-
       github.event_name != 'pull_request' &&
       ((github.ref == 'refs/heads/main' &&

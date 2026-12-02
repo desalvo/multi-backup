@@ -1,5 +1,7 @@
 # Multi Backup r218 — matrice di pre-RC verificabile
 
+**Aggiornamento r235:** [politica di qualifica](RELEASE_QUALIFICATION_POLICY.md): hardware fisico non obbligatorio per RC o production. Le sezioni storiche relative a laboratori fisici descrivono ambiti non verificati, non prerequisiti di rilascio. Restano obbligatori test software, simulatori disponibili, sicurezza e ripristino.
+
 **Data:** 18 novembre 2026
 **Branch di lavoro:** `feature/r218-mobile-clients`
 **Pull request:** [#55](https://github.com/desalvo/multi-backup/pull/55) (draft)

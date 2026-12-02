@@ -27,6 +27,7 @@ on:
       - "tests/**"
       - "requirements*.txt"
       - "docs/DOCUMENTATION_REVISION"
+      - "docs/RELEASE_QUALIFICATION_POLICY.json"
       - "deploy/**"
       - "Dockerfile"
       - ".github/workflows/lxc-templates-r221.yml"
@@ -131,6 +132,7 @@ jobs:
           bash -n scripts/ci/tape-mhvtl-r231.sh
           bash -n scripts/ci/tape-ltfs-file-r231.sh
           python3 -m unittest discover -s tests -p test_tape_gate_r233.py -v
+          python3 -m unittest discover -s tests -p test_release_qualification_r235.py -v
           node --check rust-server/public/app.js
       - name: Mandatory static and dependency security checks
         run: |
@@ -205,6 +207,10 @@ jobs:
               'source_sha':os.environ['GITHUB_SHA'],
               'run_id':os.environ['GITHUB_RUN_ID'],'jobs':names,
               'unsigned_candidate_software_gate':complete,
+              'rc_software_qualified':complete,
+              'physical_hardware_required_for_rc':False,
+              'physical_hardware_required_for_production':False,
+              'hardware_qualification_policy':'optional field evidence; not a release blocker',
               'stable_release_certified':False,
               'physical_tape_library_verified':False,
               'ltfs_over_scsi_verified':False,
@@ -223,7 +229,8 @@ jobs:
               for name,value in names.items():
                   print(f'- {name}: {value}',file=output)
               print('Unsigned candidate software gate: '+('PASS' if complete else 'FAIL'),file=output)
-              print('Not a signed/stable release; live cloud, physical HA, notarization and mobile hardware remain unverified.',file=output)
+              print('Physical hardware validation is optional for RC and production; unverified field scope is disclosed, not a blocking criterion.',file=output)
+              print('Not a signed/stable release; live cloud and notarization remain unverified.',file=output)
           if not complete:
               sys.exit('DENIED: missing, skipped or failing current-SHA acceptance family')
           PY

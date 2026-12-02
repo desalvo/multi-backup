@@ -51,6 +51,8 @@ jobs:
           bash -n scripts/ci/ceph-rgw-s3-object-lock-acceptance.sh
           python3 -m unittest discover -s tests -p test_rust_release_collection.py -v
           python3 scripts/check-production-gate.py
+          python3 -m unittest discover -s tests -p test_release_qualification_r235.py -v
+          python3 -m unittest discover -s tests -p test_tape_gate_r233.py -v
           python3 scripts/ci/check-private-db-exposure.py
           python3 -m unittest discover -s tests -p test_db_network_isolation_r081.py -v
           bash -n scripts/db-disaster-restore.sh
