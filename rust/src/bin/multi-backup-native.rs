@@ -20,6 +20,7 @@ fn usage() -> &'static str {
        multi-backup-native plugins github-repository-backup --repository OWNER/REPO --output-dir PRIVATE --recipient AGE_RECIPIENT --identity AGE_KEY [--json]\n\
        multi-backup-native plugins github-repository-restore-offline --repository OWNER/REPO --archive ARCHIVE --identity AGE_KEY --destination NEW_DIR [--json]\n\
        multi-backup-native plugins list [--role input|output] [--mode backup|restore] [--json]\n\
+       multi-backup-native plugins cluster-restore-services --config OWNER_ONLY.json --root STORE --identity AGE_KEY --id HASH --confirm-target NEW-SERVICES:SOURCE_NS:DEST_NS [--json]\n\
        multi-backup-native plugins cluster-resource-backup --profile-json OWNER_ONLY_CLUSTER.json --root STORE --identity AGE_KEY --label LABEL (Kubernetes/OpenShift/OKD/KubeVirt manifests; Preview)\n\
        multi-backup-native plugins mail-server-backup --profile-json OWNER_ONLY_MAIL.json --root STORE --identity AGE_KEY --label LABEL (Dovecot/Cyrus pre-export via pinned SSH; Preview)\n\
        multi-backup-native plugins tape-robot-inventory --changer /dev/sgN --serial SERIAL [--json]\n\
@@ -641,6 +642,14 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             required(&flags,"--label")?)?;
         if json{println!("{}",serde_json::to_string_pretty(&receipt)?);}
         else{println!("oVirt READY VM imageio disk sealed to verified age chunks: {}",receipt.id);}
+        return Ok(());
+    }
+    if family=="plugins" && command=="cluster-restore-services" {
+        if password_stdin{return Err("Cluster service recovery requires explicit protected restore configuration".into());}
+        accepted(&flags,&["--config","--root","--identity","--id","--confirm-target"])?;
+        let c=cluster_resources::RestoreConfig::load(Path::new(required(&flags,"--config")?))?;
+        let result=cluster_resources::restore_services(&c,Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),required(&flags,"--id")?,required(&flags,"--confirm-target")?)?;
+        println!("{}",serde_json::to_string_pretty(&result)?);
         return Ok(());
     }
     if family=="plugins" && command=="cluster-resource-backup" {
