@@ -4,7 +4,7 @@
 //! per-principal private directory (not a backup/restore target).
 use serde::{Deserialize,Serialize};
 use std::{cell::RefCell, fs::{self,File,OpenOptions},io::{self,Write},path::{Path,PathBuf},
-    rc::Rc,time::{Instant,SystemTime,UNIX_EPOCH}};
+    rc::Rc,time::Instant};
 const MAX_EVENTS:u64=4096;
 const MAX_JOURNAL:u64=2*1024*1024;
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
@@ -18,12 +18,12 @@ pub enum Outcome { Started, Success, Failed, Interrupted }
 #[derive(Debug,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Event {
-    sequence:u64, unix_ms:u64, elapsed_ms:u64, phase:Phase, outcome:Outcome,
+    sequence:u64, offset_ms:u64, elapsed_ms:u64, phase:Phase, outcome:Outcome,
     provider:Option<String>,
     #[serde(default)] http_status:Option<u16>,
     #[serde(default)] byte_count:Option<u64>,
 }
-struct Inner { file:File, count:u64, bytes:u64, fault:bool }
+struct Inner { file:File, count:u64, bytes:u64, fault:bool, started:Instant }
 thread_local! {
     static ACTIVE:RefCell<Option<Rc<RefCell<Inner>>>>=const { RefCell::new(None) };
 }
@@ -66,7 +66,7 @@ impl Session {
         let file=match create_journal(&directory.join("events.jsonl")) {
             Ok(f)=>f,Err(e)=>{let _=fs::remove_dir(&directory);return Err(e.into());}
         };
-        let session=Self{id,directory,inner:Rc::new(RefCell::new(Inner{file,count:0,bytes:0,fault:false}))};
+        let session=Self{id,directory,inner:Rc::new(RefCell::new(Inner{file,count:0,bytes:0,fault:false,started:Instant::now()}))};
         session.scope(|| record(Phase::Manual,Outcome::Started,None,0));
         if session.capture_failed(){return Err("Diagnostic journal initialization failed".into());}
         Ok(Some(session))
@@ -105,19 +105,22 @@ pub fn record(phase:Phase,outcome:Outcome,provider:Option<&str>,elapsed_ms:u64){
 pub fn record_http(phase:Phase,outcome:Outcome,provider:&str,status:Option<u16>,elapsed_ms:u64){
     emit(phase,outcome,Some(provider),elapsed_ms,status.filter(|v|(100..=599).contains(v)),None);
 }
-/// Aggregate byte counts, never individual object/file names.
+/// Aggregate byte counts are reduced to a power-of-two bucket at capture.
 pub fn record_bytes(phase:Phase,outcome:Outcome,provider:&str,bytes:u64,elapsed_ms:u64){
     emit(phase,outcome,Some(provider),elapsed_ms,None,Some(bytes));
 }
+// Time resolution is 100 ms; no wall clock, exact file size or account ID.
+fn coarse_ms(n:u64)->u64{n/100*100}
+fn byte_bucket(n:u64)->u64{if n==0{0}else{1u64<<(63-n.leading_zeros())}}
 fn emit(phase:Phase,outcome:Outcome,provider:Option<&str>,elapsed_ms:u64,http_status:Option<u16>,byte_count:Option<u64>){
     ACTIVE.with(|a|{
         let slot=a.borrow();
         let Some(inner)=slot.as_ref() else{return};
         let Ok(mut i)=inner.try_borrow_mut() else{return};
         if i.fault||i.count>=MAX_EVENTS{return;}
-        let unix_ms=SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis()
-            .min(u64::MAX as u128) as u64;
-        let event=Event{sequence:i.count,unix_ms,elapsed_ms,phase,outcome,provider:provider_id(provider),http_status,byte_count};
+        let offset_ms=coarse_ms(i.started.elapsed().as_millis().min(u64::MAX as u128) as u64);
+        let event=Event{sequence:i.count,offset_ms,elapsed_ms:coarse_ms(elapsed_ms),phase,outcome,
+            provider:provider_id(provider),http_status,byte_count:byte_count.map(byte_bucket)};
         let Ok(mut line)=serde_json::to_vec(&event) else{i.fault=true;return;};
         line.push(b'\n');
         if i.bytes.saturating_add(line.len() as u64)>MAX_JOURNAL{i.fault=true;return;}
@@ -167,14 +170,18 @@ pub fn recover(root:&Path,id:&str)->Result<Vec<u8>>{
         events.push(event);
     }
     let metadata=serde_json::to_vec_pretty(&serde_json::json!({
-        "schema":1,"session":id,"core_version":env!("CARGO_PKG_VERSION"),
+        "schema":2,"privacy":"relative_time_100ms_power_of_two_byte_buckets_no_local_session_id","core_version":env!("CARGO_PKG_VERSION"),
         "exporter_os":std::env::consts::OS,"exporter_arch":std::env::consts::ARCH,
         "event_count":events.len(),"limit_reached":events.len() as u64>=MAX_EVENTS,
         "partial_tail":incomplete,
         "note":"Unmatched started events indicate incomplete observation; not proof of crash."
     }))?;
     let mut jsonl=Vec::new();
-    for event in events{serde_json::to_writer(&mut jsonl,&event)?;jsonl.push(b'\n');}
+    for mut event in events{
+        event.offset_ms=coarse_ms(event.offset_ms);event.elapsed_ms=coarse_ms(event.elapsed_ms);
+        event.byte_count=event.byte_count.map(byte_bucket);
+        serde_json::to_writer(&mut jsonl,&event)?;jsonl.push(b'\n');
+    }
     let mut tar=tar::Builder::new(flate2::write::GzEncoder::new(Vec::new(),flate2::Compression::default()));
     add(&mut tar,"manifest.json",&metadata)?;
     add(&mut tar,"events.jsonl",&jsonl)?;
@@ -210,18 +217,25 @@ mod tests{
         let b=Session::start(true,r.path()).unwrap().unwrap();
         let e:std::result::Result<(),&str>=a.scope(||{
             record_http(Phase::RequestHead,Outcome::Failed,"swift",Some(404),12);
-            record_bytes(Phase::Transfer,Outcome::Success,"swift",1024,30);
+            record_bytes(Phase::Transfer,Outcome::Success,"swift",1437,30);
+            record(Phase::Manual,Outcome::Failed,Some("user@example.invalid"),19);
             observe(Phase::Backup,Some("posix"),||Err("private error text"))
         });
         assert!(e.is_err());
         let raw=fs::read_to_string(a.directory.join("events.jsonl")).unwrap();
         assert!(raw.contains("posix")&&raw.contains("failed")&&!raw.contains("private error text"));
         assert!(raw.contains("\"http_status\":404")&&raw.contains("\"byte_count\":1024"));
+        assert!(!raw.contains("1437")&&!raw.contains("unix_ms")&&!raw.contains("user@example.invalid")&&!raw.contains(a.id()));
         assert!(!fs::read_to_string(b.directory.join("events.jsonl")).unwrap().contains("failed"));
         let bundle=a.export().unwrap();
         let mut archive=tar::Archive::new(flate2::read::GzDecoder::new(bundle.as_slice()));
         let mut names=Vec::new();
-        for item in archive.entries().unwrap(){let item=item.unwrap();names.push(item.path().unwrap().into_owned());}
+        for item in archive.entries().unwrap(){
+            use std::io::Read;
+            let mut item=item.unwrap();names.push(item.path().unwrap().into_owned());
+            let mut payload=String::new();item.read_to_string(&mut payload).unwrap();
+            assert!(!payload.contains(a.id())&&!payload.contains("unix_ms")&&!payload.contains("user@example.invalid"));
+        }
         assert_eq!(names,vec![PathBuf::from("manifest.json"),PathBuf::from("events.jsonl")]);
         let out=r.path().join("diagnostic.tar.gz");export_to(r.path(),a.id(),&out).unwrap();
         assert!(export_to(r.path(),a.id(),&out).is_err());
