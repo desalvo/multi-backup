@@ -1,7 +1,7 @@
 //! Standalone native Rust encrypted backup CLI. Native plugin execution is
 //! the primary development path; Python data migration is optional.
 #[cfg(target_os="linux")]
-use multi_backup_core::{fc_snapshot, nvmeof_snapshot, iscsi_snapshot, iscsi_new_lun, pve_media, pve_guest_restore, pbs_pve_guest_restore, pbs_native};
+use multi_backup_core::{fc_snapshot, lvm_snapshot, block_archive, nvmeof_snapshot, iscsi_snapshot, iscsi_new_lun, pve_media, pve_guest_restore, pbs_pve_guest_restore, pbs_native};
 use multi_backup_core::{portable, chunk_store, archive, archive_management, checkpoint_audit, dropbox_client, dropbox_hash, icloud_drive, cloud_drive, github_client, journal, remote_restore, updater, vault, immutable_vault, worm_vault, s3_vault, plugins, virtualization_inventory, hypervisor_inventory, vmware_ovf, ovirt_imageio, plugin_executor, mounted_output, webdav_output, ssh_input, oracle_rman, rbd_native, fs_metadata_archive, backup_chain, account_restore, scheduler, afs_volume, database, execution_policy::ExecutionLimits};
 use zeroize::Zeroizing;
 use std::io::{self, Read};
@@ -61,6 +61,10 @@ fn usage() -> &'static str {
        multi-backup-native plugins pve-media-restore-offline --root STORE --identity KEY --id HASH --destination NEW_DIR [--json]\n\
        multi-backup-native plugins pbs-disk-backup --snapshot-json PBS.json --root STORE --identity KEY --label NAME [--json] (official PBS client VM image to age chunks)\n\
        multi-backup-native plugins pbs-disk-restore-offline --root STORE --identity KEY --id HASH --destination NEW_DIR [--json]\n\
+       multi-backup-native plugins lvm-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins lvm-restore-image --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json]\n\
+       multi-backup-native plugins {fc,lvm}-output-backup --config OWNER_ONLY.json --source DIR --filename NAME.tar.gz.age --recipient AGE_RECIPIENT --identity AGE_KEY [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins {fc,lvm}-output-restore --config OWNER_ONLY.json --filename NAME.tar.gz.age --identity AGE_KEY --destination NEW_DIR [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins fc-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--max-transfer-bps RATE] [--json] (read-only FC LUN preview)\n\
        multi-backup-native plugins fc-restore-image --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json] (offline raw image only)\n\
        multi-backup-native plugins nvmeof-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--json] (read-only NVMe/TCP preview)\n\
@@ -400,6 +404,40 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             Path::new(required(&flags,"--destination")?))?;
         if json{println!("{}",serde_json::to_string_pretty(&r)?);}
         else{println!("PBS disk image restored offline: {}",r.id);}
+        return Ok(());
+    }
+    #[cfg(target_os="linux")]
+    if family=="plugins" && command=="lvm-snapshot-backup" {
+        if password_stdin{return Err("LVM requires owner-only snapshot attestation".into());}
+        accepted(&flags,&["--snapshot-json","--root","--identity","--label","--max-transfer-bps"])?;
+        let snap=lvm_snapshot::Snapshot::load(Path::new(required(&flags,"--snapshot-json")?))?;
+        let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
+        let result=lvm_snapshot::backup(&snap,Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),required(&flags,"--label")?,&limits)?;
+        if json{println!("{}",serde_json::to_string_pretty(&result)?);}else{println!("Encrypted LVM snapshot: {}",result.backup_id);}
+        return Ok(());
+    }
+    #[cfg(target_os="linux")]
+    if family=="plugins" && command=="lvm-restore-image" {
+        if password_stdin{return Err("LVM requires age identity".into());}
+        accepted(&flags,&["--root","--identity","--id","--destination"])?;
+        let result=lvm_snapshot::restore_image(Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),required(&flags,"--id")?,Path::new(required(&flags,"--destination")?))?;
+        if json{println!("{}",serde_json::to_string_pretty(&result)?);}else{println!("Recovered offline LV image: {}",result.backup_id);}
+        return Ok(());
+    }
+    #[cfg(target_os="linux")]
+    if family=="plugins" && matches!(command,"fc-output-backup"|"lvm-output-backup"|"fc-output-restore"|"lvm-output-restore") {
+        if password_stdin{return Err("Block archive requires owner-only config and age identity".into());}
+        let backup=command.ends_with("-backup");
+        if backup{accepted(&flags,&["--config","--source","--filename","--recipient","--identity","--max-transfer-bps"])?;}else{accepted(&flags,&["--config","--filename","--identity","--destination","--max-transfer-bps"])?;}
+        let cfg=block_archive::Config::load(Path::new(required(&flags,"--config")?))?;
+        let expected=if command.starts_with("fc-"){"fc"}else{"lvm"};
+        if cfg.provider()!=expected{return Err("Configured provider differs from CLI".into());}
+        let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
+        let key=Path::new(required(&flags,"--identity")?);
+        let name=required(&flags,"--filename")?;
+        let result=if backup{block_archive::backup(&cfg,Path::new(required(&flags,"--source")?),name,required(&flags,"--recipient")?,key,&limits)?}
+        else{block_archive::restore(&cfg,name,key,Path::new(required(&flags,"--destination")?),&limits)?};
+        if json{println!("{}",serde_json::to_string_pretty(&result)?);}else{println!("Verified {} encrypted archive: {}",result.provider,result.archive);}
         return Ok(());
     }
     #[cfg(target_os="linux")]
