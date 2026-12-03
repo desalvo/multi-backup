@@ -2,7 +2,7 @@ name: Cluster vault and removable storage native contract
 
 on:
   push:
-    branches: ["feature/clustered-vault-removable-v1"]
+    branches: ["feature/clustered-vault-removable-v1", "feature/rc-release-notices-integration", "feature/r218-mobile-clients"]
     paths:
       - "rust/**"
       - ".github/workflows/cluster-vault-native.yml"
@@ -68,5 +68,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'age unavailable' }
           cargo "+$tc" test --locked --manifest-path rust/Cargo.toml --lib cluster_vault::tests
           if ($LASTEXITCODE -ne 0) { throw 'Cluster EC or reshard test failed' }
+          cargo "+$tc" test --locked --manifest-path rust/Cargo.toml --lib cluster_vault_registry::tests
+          if ($LASTEXITCODE -ne 0) { throw 'Topology snapshot validation failed' }
           cargo "+$tc" test --locked --manifest-path rust/Cargo.toml --test removable_store_roundtrip
           if ($LASTEXITCODE -ne 0) { throw 'Removable encrypted roundtrip failed' }
