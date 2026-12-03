@@ -29,8 +29,10 @@ def validate(catalog):
         if not set(role)<=STAGES:
             raise ValueError("Invalid role")
         counts[next(k for k in counts if k in role)]+=1
-        if p["id"] in {"fc","lvm"} and role != ("preview","preview","preview","planned"):
+        if p["id"] == "fc" and role != ("preview","preview","preview","planned"):
             raise ValueError("Block volume preview must not imply unqualified raw write or hardware readiness")
+        if p["id"] == "lvm" and role != ("preview","preview","preview","preview"):
+            raise ValueError("LVM remains bounded preview until real lab and cluster qualification")
         if p["id"] == "hdfs" and role != ("ready","ready","ready","planned"):
             raise ValueError("HDFS scope cannot imply remote plaintext restore")
         if p["id"] in CLOUD and role!=("preview","preview","preview","planned"):
