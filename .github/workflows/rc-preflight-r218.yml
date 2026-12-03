@@ -184,7 +184,7 @@ jobs:
   exact-source-gate:
     name: Reject skipped / failed exact-SHA jobs; record candidate evidence
     needs: [scoped-ready, software, cloud-recovery, native-installers, release-security, mandatory-security-scan, nvmeof-live, lxc-templates,
-            real_database, galera_live, mysql84, ceph_rbd_cephfs, iscsi_tgt, oracle_free, minio_worm_iam, minio_s3_object, openssh_sshfs, webdav_https, lustre_qemu, nfs_smb_gluster, tape-virtual, clustered-vault-native, signed-module-native, release-notices]
+            real_database, galera_live, mysql84, ceph_rbd_cephfs, iscsi_tgt, oracle_free, minio_worm_iam, minio_s3_object, openssh_sshfs, webdav_https, lustre_qemu, clustered-vault-native, signed-module-native, release-notices, nfs_smb_gluster, tape-virtual]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10
