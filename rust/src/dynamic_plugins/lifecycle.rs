@@ -29,14 +29,15 @@ pub struct Entry{
 #[serde(deny_unknown_fields)]
 struct State{
     schema:u32,generation:u64,feed_sequence:u64,feed_digest:String,
+    #[serde(default)] bundle_initialized:bool,
     entries:BTreeMap<String,Entry>,
 }
 impl Default for State{
-    fn default()->Self{Self{schema:1,generation:0,feed_sequence:0,feed_digest:String::new(),entries:BTreeMap::new()}}
+    fn default()->Self{Self{schema:1,generation:0,feed_sequence:0,feed_digest:String::new(),bundle_initialized:false,entries:BTreeMap::new()}}
 }
 #[derive(Clone,Debug,Serialize)]
 pub struct Snapshot{
-    pub generation:u64,pub entries:BTreeMap<String,Entry>,pub inventory:Inventory,
+    pub generation:u64,pub bundle_initialized:bool,pub entries:BTreeMap<String,Entry>,pub inventory:Inventory,
     pub verified:BTreeMap<String,bool>,
 }
 #[derive(Clone,Copy,Debug,Deserialize,Serialize,PartialEq,Eq)]
@@ -136,6 +137,30 @@ fn protected_lock_mode(path:&Path,exclusive:bool)->Result<File>{
     Ok(f)
 }
 fn protected_lock(path:&Path)->Result<File>{protected_lock_mode(path,true)}
+fn read_bundle_blob(path:&Path,r:&Release)->Result<Vec<u8>>{
+    let before=fs::symlink_metadata(path)?;
+    if !before.is_file()||before.len()!=r.package_bytes||before.len()>MAX_BLOB_BYTES{
+        return Err("Invalid bundle package".into())
+    }
+    let mut opts=OpenOptions::new();opts.read(true);
+    #[cfg(unix)]{
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK);
+    }
+    let f=opts.open(path)?;let m=f.metadata()?;
+    if !m.is_file()||m.len()!=r.package_bytes{return Err("Bundle package replaced".into())}
+    #[cfg(unix)]{
+        use std::os::unix::fs::MetadataExt;
+        if m.uid()!=unsafe{libc::geteuid()}||m.mode()&0o077!=0||m.nlink()!=1||
+            m.ino()!=before.ino()||m.dev()!=before.dev(){return Err("Unsafe bundle package".into())}
+    }
+    use std::io::Read;
+    let mut bytes=Vec::new();f.take(r.package_bytes+1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64!=r.package_bytes||digest(&bytes)!=r.package_sha256{
+        return Err("Bundle package integrity failed".into())
+    }
+    Ok(bytes)
+}
 fn verify_package_bytes(raw:&[u8],r:&Release,policy:&Policy,channel:&str)->Result<super::Verified>{
     if !matches!(channel,"stable"|"early-release")||!r.valid()||
         !r.compatible(numeric(env!("CARGO_PKG_VERSION")).ok_or("Core version invalid")?,
@@ -313,6 +338,46 @@ impl Store{
         }
         Ok(feed)
     }
+    /// One-time bootstrap from an offline, signed, platform-specific bundle.
+    /// The caller provisions the exact policy and private bundle directory.
+    /// Existing entries, including tombstones, are never overwritten.
+    /// The signed catalog is verified before any blob becomes selected.
+    pub fn bootstrap(&self,bundle:&Path,channel:&str,now:i64)->Result<usize>{
+        if !bundle.is_absolute()||!matches!(channel,"stable"|"early-release"){
+            return Err("Invalid plugin bundle configuration".into())
+        }
+        directory(bundle)?;
+        let _lock=self.lock()?;let mut s=self.load()?;
+        if s.bundle_initialized{return Ok(0)}
+        let policy=Policy::load(&self.policy)?;
+        let raw=crate::protected_config::read_owner_only(&bundle.join("catalog.json"),512*1024)?;
+        let feed=self.accept_feed(&mut s,&raw,&policy,now)?;
+        let offers=release_catalog::offers(&feed,&Inventory::default(),
+            env!("CARGO_PKG_VERSION"),std::env::consts::OS,std::env::consts::ARCH,channel)?;
+        let mut selected=Vec::new();
+        for offer in offers{
+            let r=offer.release;
+            if offer.status=="compiled_provider"||s.entries.contains_key(&r.id){continue}
+            // A bundle is explicit, but the normal exact approval is still
+            // required. An incomplete/invalid bundle fails atomically.
+            let path=bundle.join(format!("mbp-{}.json",r.package_sha256));
+            let bytes=read_bundle_blob(&path,&r)?;
+            verify_package(&bytes,&r,&policy,channel)?;
+            self.put_blob(&r,&bytes)?;
+            selected.push(r);
+        }
+        let count=selected.len();
+        if s.entries.len().saturating_add(count)>MAX_RECORDS{return Err("Plugin bundle inventory limit exceeded".into())}
+        let current_policy=Policy::load(&self.policy)?;
+        for r in selected{
+            verify_package(&self.read_blob(&r)?,&r,&current_policy,channel)?;
+            s.entries.insert(r.id.clone(),Entry{current:r,previous:None,enabled:true,removed:false});
+        }
+        s.bundle_initialized=true;
+        s.generation=s.generation.checked_add(1).ok_or("Plugin generation exhausted")?;
+        self.save(&s)?;
+        Ok(count)
+    }
     pub fn refresh(&self,now:i64)->Result<Catalog>{
         let raw=release_catalog::fetch_raw()?;
         let _lock=self.lock()?;let policy=Policy::load(&self.policy)?;let mut s=self.load()?;
@@ -328,7 +393,7 @@ impl Store{
                 Err(_)=>{inventory.rejected+=1;verified.insert(name.clone(),false);}
             }
         }
-        Ok(Snapshot{generation:s.generation,entries:s.entries,inventory,verified})
+        Ok(Snapshot{generation:s.generation,bundle_initialized:s.bundle_initialized,entries:s.entries,inventory,verified})
     }
     pub fn apply(&self,req:&Request,channel:&str,now:i64)->Result<()>{
         let raw=if matches!(req.action,Action::Install|Action::Update){Some(release_catalog::fetch_raw()?)}else{None};
@@ -487,6 +552,32 @@ mod tests{
         reopened.apply_with(&request(Action::Install,6,Some(&one)),"stable",150,Some(&f3),&download1).unwrap();
         assert!(reopened.snapshot("stable").unwrap().entries[&one.id].enabled);
         assert!(reopened.snapshot("stable").unwrap().verified[&one.id]);
+    }
+    #[test]fn offline_bootstrap_is_one_time_and_keeps_tombstones(){
+        let base=tempfile::tempdir().unwrap();
+        let bundle=tempfile::tempdir().unwrap();
+        #[cfg(unix)]{
+            use std::os::unix::fs::PermissionsExt;
+            for dir in [base.path(),bundle.path()]{
+                fs::set_permissions(dir,fs::Permissions::from_mode(0o700)).unwrap();
+            }
+        }
+        let policy=base.path().join("policy.json");
+        let store=Store::new(base.path().to_owned(),policy.clone()).unwrap();
+        let key=Ed25519KeyPair::from_seed_unchecked(&[15;32]).unwrap();
+        let (one,b1)=package(&key,"0.1.1",b"fixture never executable");
+        approve(&policy,&key,&one);
+        private_file(&bundle.path().join("catalog.json"),&feed(&key,1,vec![one.clone()])).unwrap();
+        assert!(store.bootstrap(bundle.path(),"stable",150).is_err());
+        assert!(!store.snapshot("stable").unwrap().bundle_initialized);
+        private_file(&bundle.path().join(format!("mbp-{}.json",one.package_sha256)),&b1).unwrap();
+        assert_eq!(store.bootstrap(bundle.path(),"stable",150).unwrap(),1);
+        assert!(store.snapshot("stable").unwrap().bundle_initialized);
+        let offline=|_:&Release|->Result<Vec<u8>>{Err("network not expected".into())};
+        store.apply_with(&request(Action::Remove,1,None),"stable",150,None,&offline).unwrap();
+        let reopened=Store::new(base.path().to_owned(),policy).unwrap();
+        assert_eq!(reopened.bootstrap(bundle.path(),"stable",150).unwrap(),0);
+        assert!(reopened.snapshot("stable").unwrap().entries[&one.id].removed);
     }
     #[test]fn active_leases_pin_version_and_block_mutations(){
         let base=tempfile::tempdir().unwrap();
