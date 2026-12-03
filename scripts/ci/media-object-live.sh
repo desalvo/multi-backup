@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Disposable image-backed ext4 lab, never select an existing physical disk.
-set -euo pipefail
+set -eEuo pipefail
+trap 'echo "Media lab failed at line $LINENO" >&2' ERR
 umask 077
 CLI="$(realpath rust/target/debug/multi-backup-native)"
 W=$(mktemp -d)
@@ -20,8 +21,9 @@ LOOP=$(sudo losetup --find --show "$W/disposable.img")
 sudo mkfs.ext4 -q -F "$LOOP"
 sudo mount -o nodev,nosuid,noexec "$LOOP" "$M"
 sudo chown "$(id -u):$(id -g)" "$M";chmod 0700 "$M"
-UUID=$(findmnt -n -M "$M" -o UUID)
+UUID=$(blkid -p -s UUID -o value "$LOOP")
 test -n "$UUID"
+findmnt -n -M "$M" -o ID,TARGET,SOURCE,FSTYPE,UUID,MAJ:MIN,OPTIONS
 jq -n --arg mount "$M" --arg fs_uuid "$UUID" --arg device "$LOOP" --arg loop_backing "$W/disposable.img" \
  '{mount:$mount,fs_uuid:$fs_uuid,device:$device,loop_backing:$loop_backing}' > "$W/media.json"
 jq '.fs_uuid="wrong-uuid"' "$W/media.json" > "$W/wrong.json"
