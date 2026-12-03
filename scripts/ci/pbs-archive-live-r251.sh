@@ -77,8 +77,11 @@ test "${#FP}" = 95
 proxmox-backup-manager datastore create mbstore /srv/mbstore >"$D/datastore.log" 2>&1
 for user in mbwriter mbreader;do
   proxmox-backup-manager user create "$user@pbs" >/dev/null
-  proxmox-backup-manager user generate-token "$user@pbs" lab --output-format json > "$D/$user.json"
-  jq -er .value "$D/$user.json" > "$D/$user.token"
+  # The vendor CLI on PBS 4.2 prints a Result: JSON object, not --output-format.
+  # Keep the entire output private and validate the expected token identity.
+  proxmox-backup-manager user generate-token "$user@pbs" lab > "$D/$user.result"
+  sed '1s/^Result:[[:space:]]*//' "$D/$user.result" > "$D/$user.json"
+  jq -er --arg id "$user@pbs!lab" 'select(.tokenid == $id) | .value | select(type == "string" and length > 0)' "$D/$user.json" > "$D/$user.token"
 done
 for principal in mbwriter@pbs 'mbwriter@pbs!lab';do
   proxmox-backup-manager acl update /datastore/mbstore DatastoreBackup --auth-id "$principal" >/dev/null
