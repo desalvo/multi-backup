@@ -325,6 +325,23 @@ CHAPTERS = {
     ],
     [
       "Connettori",
+      "iSCSI, CephFS, S3 e OpenAFS",
+      "Percorsi di backup e ripristino distinti, con identità verificata.",
+      [
+        "iSCSI: B-In da LUN read-only con IQN, LUN, seriale, byte e digest fissati. Il ripristino raw crea una nuova LUN locale TGT. B-Out/R-In su filesystem ext4/XFS dedicato già montato usa iscsi-output-backup/restore, profilo privato, limite di banda e checksum pubblicato dopo la rilettura. Non montare simultaneamente filesystem locali da più initiator.",
+        "CephFS: il percorso montato per file ordinari e archivio cifrato è collaudato sul laboratorio reale Rook con tre OSD. Il percorso PAX con ACL/xattr è separato. S3: importazione di oggetti versionati e archivio cifrato con Object Lock COMPLIANCE sono collaudati con MinIO e Ceph RGW; bucket non protetti e restore plaintext non sono qualificati.",
+        "OpenAFS: il backup FULL/incrementale di volume con vos e il recupero su nuovo volume sono stati verificati con cella, Kerberos, VLDB e volserver reali. Il modulo e la fixture restano identici alla revisione collaudata. I ruoli di archivio montato sono ancora in anteprima."
+      ],
+      [
+        "Configura il profilo appropriato e verifica l'identità della sorgente.",
+        "Crea archivi cifrati distinti, senza sovrascrittura.",
+        "Rileggi e prova il ripristino in una destinazione nuova."
+      ],
+      "Le qualifiche sono specifiche per operazione e configurazione; non implicano HA, multipath, ACL generiche o provisioning automatico.",
+      ["diagram",["Sorgente","Identità","Archivio age","Rilettura"]]
+    ],
+    [
+      "Connettori",
       "Fibre Channel e LVM: sorgenti e destinazioni",
       "Separa il trasporto SAN dalla gestione dei volumi logici.",
       [
@@ -859,6 +876,23 @@ CHAPTERS = {
           "New entity"
         ]
       ]
+    ],
+    [
+      "Connectors",
+      "iSCSI, CephFS, S3 and OpenAFS",
+      "Separate backup and recovery paths with verified identity.",
+      [
+        "iSCSI: B-In from a read-only LUN with pinned IQN, LUN, serial, bytes and digest. Raw recovery creates a new local TGT LUN. Mounted B-Out/R-In on a dedicated pre-mounted ext4/XFS filesystem uses iscsi-output-backup/restore, private profile, bandwidth cap and checksum published after readback. Never simultaneously mount local filesystems from multiple initiators.",
+        "CephFS ordinary-file and encrypted mounted archive paths are tested on a genuine three-OSD Rook lab. The PAX ACL/xattr path is separate. S3 pinned version import and Object Lock COMPLIANCE ciphertext archives are tested with MinIO and Ceph RGW; unlocked buckets and plaintext remote restore remain unqualified.",
+        "OpenAFS volume FULL/incremental vos dump and new-volume recovery were tested with a genuine cell, Kerberos, VLDB and volserver. The adapter and field fixture remain identical to the tested revision. Mounted archive roles remain Preview."
+      ],
+      [
+        "Configure the appropriate profile and verify source identity.",
+        "Create separate encrypted archives with no overwrite.",
+        "Read back and test recovery to a fresh destination."
+      ],
+      "Qualification is operation- and configuration-specific, not blanket HA, multipath, generic ACL or automatic provisioning support.",
+      ["diagram",["Source","Identity","Age archive","Readback"]]
     ],
     [
       "Connectors",
