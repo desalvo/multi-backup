@@ -6,15 +6,15 @@ umask 077
 CLI=rust/target/debug/multi-backup-native
 test -x "$CLI"
 W=$(mktemp -d /tmp/mb-alfresco.XXXXXXXX)
-NET="mb-alfresco-$$"; DB="$NET-db"; ACS="$NET-acs"
+NET="mb-alfresco-$"; DB="$NET-db"; ACS="$NET-acs"; MQ="$NET-mq"; TRANSFORM="$NET-transform"
 PORT=19122; HTTP=18122; ORIGIN="https://127.0.0.1:$PORT"
-DBPASS=$(openssl rand -hex 18); PASS=$(openssl rand -hex 18)
+DBPASS=$(openssl rand -hex 18); PASS=$(openssl rand -hex 18); MQPASS=$(openssl rand -hex 18)
 # ACS accepts the initial admin password as an MD4 hex hash.
 ADMIN_HASH=$(printf %s "$PASS" | iconv -f UTF-8 -t UTF-16LE | openssl dgst -provider legacy -md4 | awk '{print $NF}')
 cleanup(){
  set +e
  sudo nginx -s stop -c "$W/nginx.conf" -p "$W/" >/dev/null 2>&1 || :
- docker rm -f "$ACS" "$DB" >/dev/null 2>&1 || :
+ docker rm -f "$ACS" "$DB" "$MQ" "$TRANSFORM" >/dev/null 2>&1 || :
  docker network rm "$NET" >/dev/null 2>&1 || :
  sudo rm -f /usr/local/share/ca-certificates/mb-alfresco-ci.crt
  sudo update-ca-certificates >/dev/null 2>&1 || :
@@ -30,10 +30,25 @@ docker run -d --name "$DB" --network "$NET" --network-alias postgres -e POSTGRES
  -e POSTGRES_USER=alfresco -e POSTGRES_PASSWORD="$DBPASS" postgres:16 >/dev/null
 for _ in $(seq 1 60);do docker exec "$DB" pg_isready -U alfresco -d alfresco >/dev/null 2>&1 && break; sleep 2;done
 docker exec "$DB" pg_isready -U alfresco -d alfresco
-# Repository only: no Share/search/transform/ActiveMQ required for content bytes.
-JAVA_OPTS="-Xms512m -Xmx2200m -Ddb.driver=org.postgresql.Driver -Ddb.url=jdbc:postgresql://postgres:5432/alfresco -Ddb.username=alfresco -Ddb.password=$DBPASS -Dalfresco_user_store.adminpassword=$ADMIN_HASH -Dindex.subsystem.name=noindex -Dmessaging.subsystem.autoStart=false -Dlocal.transform.service.enabled=false -Dtransform.service.enabled=false -Dalfresco.host=127.0.0.1 -Dalfresco.port=$PORT -Dalfresco.protocol=https"
+# Official Community 25.2 companion versions. Retain the actual broker
+# and transform service rather than disabling startup subsystems. Search
+# indexing stays disabled for this document-byte-only lab.
+MQIMAGE=alfresco/alfresco-activemq:5.18-jre17-rockylinux8
+TRANSIMAGE=alfresco/alfresco-transform-core-aio:5.2.0
+docker pull "$MQIMAGE"
+docker pull "$TRANSIMAGE"
+docker image inspect "$MQIMAGE" "$TRANSIMAGE" --format '{{json .RepoDigests}}' > alfresco-evidence/dependencies.jsonl
+docker run -d --name "$MQ" --network "$NET" --network-alias activemq \
+ -e ACTIVEMQ_ADMIN_LOGIN=admin -e ACTIVEMQ_ADMIN_PASSWORD="$MQPASS" "$MQIMAGE" >/dev/null
+docker run -d --name "$TRANSFORM" --network "$NET" --network-alias transform-core-aio \
+ -e JAVA_OPTS="-Xms256m -Xmx768m" "$TRANSIMAGE" >/dev/null
+# The official image includes a development metadata keystore. Its public
+# fixture passwords are for this throwaway CI container ONLY. Never reuse
+# this keystore for production or real user backups.
+JAVA_TOOL_OPTIONS="-Dencryption.keystore.type=JCEKS -Dencryption.cipherAlgorithm=DESede/CBC/PKCS5Padding -Dencryption.keyAlgorithm=DESede -Dencryption.keystore.location=/usr/local/tomcat/shared/classes/alfresco/extension/keystore/keystore -Dmetadata-keystore.password=mp6yc0UD9e -Dmetadata-keystore.aliases=metadata -Dmetadata-keystore.metadata.password=oKIWzVdEdA -Dmetadata-keystore.metadata.algorithm=DESede"
+JAVA_OPTS="-Xms512m -Xmx2200m -Ddb.driver=org.postgresql.Driver -Ddb.url=jdbc:postgresql://postgres:5432/alfresco -Ddb.username=alfresco -Ddb.password=$DBPASS -Dalfresco_user_store.adminpassword=$ADMIN_HASH -Dindex.subsystem.name=noindex -Dmessaging.broker.url=tcp://activemq:61616 -Dmessaging.broker.username=admin -Dmessaging.broker.password=$MQPASS -DlocalTransform.core-aio.url=http://transform-core-aio:8090/ -Ddeployment.method=DOCKER_COMPOSE -Dalfresco.host=127.0.0.1 -Dalfresco.port=$PORT -Dalfresco.protocol=https"
 docker run -d --name "$ACS" --network "$NET" -p "127.0.0.1:$HTTP:8080" \
- -e JAVA_OPTS="$JAVA_OPTS" "$IMAGE" >/dev/null
+ -e JAVA_OPTS="$JAVA_OPTS" -e JAVA_TOOL_OPTIONS="$JAVA_TOOL_OPTIONS" "$IMAGE" >/dev/null
 openssl req -x509 -newkey rsa:3072 -nodes -sha256 -days 2 -subj '/CN=Disposable Alfresco CA' \
  -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' \
  -keyout "$W/ca.key" -out "$W/ca.crt" >/dev/null 2>&1
@@ -76,10 +91,13 @@ for _ in $(seq 1 120);do
  if curl -fsS --max-time 8 -u "admin:$PASS" "$ORIGIN/alfresco/api/discovery" > "$W/discovery.json" 2>/dev/null &&
     jq -e '.entry.repository.edition and .entry.repository.version.display' "$W/discovery.json" >/dev/null;then READY=true;break;fi
  test "$(docker inspect -f '{{.State.Running}}' "$ACS")" = true || break
+ # Tomcat may remain alive after the repository context has irreversibly failed.
+ if docker logs "$ACS" 2>&1 | grep -Fq "Context [/alfresco] startup failed";then break;fi
  sleep 5
 done
 if ! "$READY";then
- docker logs --tail 100 "$ACS" 2>&1 | sed -e "s/$DBPASS/[redacted]/g" -e "s/$PASS/[redacted]/g" -e "s/$ADMIN_HASH/[redacted]/g" | tail -60 >&2
+ docker logs "$ACS" 2>&1 | sed -e "s/$DBPASS/[redacted]/g" -e "s/$PASS/[redacted]/g" -e "s/$ADMIN_HASH/[redacted]/g" -e "s/$MQPASS/[redacted]/g" > alfresco-evidence/repository-startup.log
+ grep -nE "Context initialization failed|Caused by:|ERROR|SEVERE" alfresco-evidence/repository-startup.log | head -60 >&2 || :
  echo 'Actual Alfresco repository startup/authentication failed' >&2;exit 1
 fi
 jq '.entry.repository|{edition,version}' "$W/discovery.json" > alfresco-evidence/product.json
