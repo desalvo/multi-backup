@@ -460,8 +460,9 @@ const PREVIEW: Stage = Stage::Preview;
 const READY: Stage = Stage::Ready;
 const EXPERIMENTAL: Stage = Stage::Experimental;
 pub const CATALOG: &[PluginDescriptor] = &[
-    PluginDescriptor::new("github", "GitHub", DataKind::SourceControl, PREVIEW, NONE,
-        "Git mirror+LFS and remote metadata checkpoint", "Repository/settings/Actions; remote restore creates new repositories only"),
+    PluginDescriptor::new("github", "GitHub scoped repository mirror", DataKind::SourceControl, READY, NONE,
+        "Authenticated one-repository Git mirror and encrypted metadata, offline fsck", "Bounded public repository Git mirror and separate metadata acceptance, verified offline recovery. LFS fetch command runs; nonempty LFS, private organization scopes, complete metadata/Actions and remote repository creation are not qualified").with_restore_output_stage(PLAN)
+        .with_ready_scope("github_public_scoped_git_mirror_metadata_age_offline_fsck; no private-org/nonempty-lfs/remote-repository-write"),
     PluginDescriptor::new("dropbox", "Dropbox", DataKind::Files, PREVIEW, PREVIEW,
         "File ID+revision and content hash",
         "B-In read by file-id/revision and hash; dedicated Rust B-Out accepts only verified age archives, create-only upload sessions, no auto-rename or overwrite, then confirms independent remote metadata id/rev/hash; remote restore still needs an end-to-end qualification"),
@@ -470,10 +471,10 @@ pub const CATALOG: &[PluginDescriptor] = &[
         "PREVIEW only: B-In single remote iCloud Drive file -> age-encrypted local create-only object without plaintext temp; B-Out verified age ciphertext -> random new iCloud Drive object with readback SHA256. Operator supplies private rclone iclouddrive config and renews Apple 2FA trust token. No iCloud Photos writes, no CloudKit, no native Apple API/atomic remote create-only guarantee, and no Apple-account end-to-end field certification"),
     PluginDescriptor::new("google-drive", "Google Drive", DataKind::Files, PREVIEW, PREVIEW,
         "Exact remote byte file, independently pinned SHA256, streaming age import and authenticated ciphertext retrieval",
-        "Dedicated rclone cloud-file commands, owner-private configuration, unique ciphertext upload with independent readback. Not native revisions/metadata/ACL, plaintext remote restore or atomic remote creation").with_access_gate(AccessGate::OAuthScopeReview).with_restore_output_stage(PLAN),
+        "Dedicated rclone file import and native product-attested HTTPS create-only archive B-Out/R-In preview, owner-private configuration, bounded transfer and independent readback. Not native revisions/metadata/ACL or plaintext remote restore").with_access_gate(AccessGate::OAuthScopeReview).with_restore_output_stage(PLAN),
     PluginDescriptor::new("onedrive", "OneDrive / SharePoint drive", DataKind::Files, PREVIEW, PREVIEW,
         "Exact remote byte file, independently pinned SHA256, streaming age import and authenticated ciphertext retrieval",
-        "Dedicated rclone cloud-file commands, owner-private configuration, unique ciphertext upload with independent readback. Not native revisions/metadata/ACL, plaintext remote restore or atomic remote creation").with_access_gate(AccessGate::OAuthScopeReview).with_restore_output_stage(PLAN),
+        "Dedicated rclone file import and native product-attested HTTPS create-only archive B-Out/R-In preview, owner-private configuration, bounded transfer and independent readback. Not native revisions/metadata/ACL or plaintext remote restore").with_access_gate(AccessGate::OAuthScopeReview).with_restore_output_stage(PLAN),
     PluginDescriptor::new("posix", "Local POSIX regular-file data (content-only)", DataKind::Files, READY, READY,
         "Quiesced source tree; file-content-only, no metadata/ACL/xattr/symlink fidelity",
         "READY ONLY for a quiesced local tree of ordinary readable files, including nested files, age ciphertext, parity repair and new-directory content restore. Deliberately refuses symlink/special source files; empty directories, file modes, timestamps, ownership, ACLs, xattrs, hardlink identities and live application consistency are NOT captured. Not a general-purpose complete POSIX filesystem backup")
@@ -525,10 +526,10 @@ pub const CATALOG: &[PluginDescriptor] = &[
         "Dedicated encrypted file import, unique ciphertext upload and authenticated retrieval via authorized WebDAV; not native CMIS/REST node IDs, versions, types/aspects, ACLs or repository relationships").with_restore_output_stage(PLAN),
     PluginDescriptor::new("owncloud", "ownCloud", DataKind::Files, PREVIEW, PREVIEW,
         "Exact remote byte file, independently pinned SHA256, streaming age import and authenticated ciphertext retrieval",
-        "Dedicated rclone cloud-file commands, owner-private configuration, unique ciphertext upload with independent readback. Not native revisions/metadata/ACL, plaintext remote restore or atomic remote creation").with_restore_output_stage(PLAN),
+        "Dedicated rclone file import and native product-attested HTTPS create-only archive B-Out/R-In preview, owner-private configuration, bounded transfer and independent readback. Not native revisions/metadata/ACL or plaintext remote restore").with_restore_output_stage(PLAN),
     PluginDescriptor::new("nextcloud", "Nextcloud", DataKind::Files, PREVIEW, PREVIEW,
         "Exact remote byte file, independently pinned SHA256, streaming age import and authenticated ciphertext retrieval",
-        "Dedicated rclone cloud-file commands, owner-private configuration, unique ciphertext upload with independent readback. Not native revisions/metadata/ACL, plaintext remote restore or atomic remote creation").with_restore_output_stage(PLAN),
+        "Dedicated rclone file import and native product-attested HTTPS create-only archive B-Out/R-In preview, owner-private configuration, bounded transfer and independent readback. Not native revisions/metadata/ACL or plaintext remote restore").with_restore_output_stage(PLAN),
     PluginDescriptor::new("rbd", "Ceph RBD pinned full snapshot (genuine 3 OSD)", DataKind::BlockDevice, READY, NONE,
         "Exact numeric RBD snapshot ID + independent size/SHA256, encrypted full export and NEW RBD image readback",
         "READY for one complete immutable RBD snapshot export using actual rbd, authenticated age store and CREATE-ONLY different RBD image verified by independent block readback. Backup into RBD is unsupported; no online VM/CT quiesce, CBT/diff, incremental chains, mirroring, namespaces or production fencing")
@@ -541,13 +542,14 @@ pub const CATALOG: &[PluginDescriptor] = &[
         .with_ready_scope("linux_tgt_loopback_readonly_pinned_snapshot_new_lun_readback; no remote-san/multipath/fencing"),
     PluginDescriptor::new("fc", "Fibre Channel raw and LVM-backed (preview)", DataKind::BlockTransport, PREVIEW, PREVIEW,
         "Externally quiesced read-only FC LUN, pinned initiator/target WWPN, LUN, WWID, bytes and SHA256",
-        "Dedicated Linux CLI preview: authenticated kernel FC topology and read-only block descriptor, encrypted full snapshot and NEW offline raw image recovery. B-Out/R-In encrypted archives on pinned FC ext4/XFS or FC-backed LVM mount; LVM snapshots use the dedicated LVM adapter. Synthetic topology tests only; no physical FC qualification, multipath, zoning or remote LUN creation. Generic dispatch remains disabled").with_san_lvm().with_restore_output_stage(PLAN),
-    PluginDescriptor::new("lvm", "LVM local and clustered (preview)", DataKind::BlockDevice, PREVIEW, PREVIEW,
+        "Dedicated Linux CLI preview: authenticated kernel FC topology and read-only block descriptor, encrypted full snapshot and NEW offline raw image recovery. B-Out/R-In encrypted archives on pinned FC ext4/XFS or FC-backed LVM mount; LVM snapshots use the dedicated LVM adapter. Explicit R-Out to separately provisioned fully zero-filled isolated LUN with exclusive descriptor and readback. Synthetic topology and stream tests only; no actual FC fabric, multipath, zoning or array provisioning qualification. Generic dispatch remains disabled").with_san_lvm(),
+    PluginDescriptor::new("lvm", "LVM local and clustered (bounded local READY candidate)", DataKind::BlockDevice, READY, READY,
         "Pinned VG/LV UUIDs, quiescent RO snapshot; verified exclusive lvmlockd lock for shared VG",
-        "Dedicated Linux CLI: encrypted snapshot B-In, offline image recovery, encrypted archive B-Out/R-In on exact mounted LV. Local and externally fenced clustered profiles, guarded shared GFS2/DLM archive mount preview; explicit local new-LV raw recovery. No automated fencing or clustered raw provisioning. Generic dispatch disabled").with_san_lvm(),
-    PluginDescriptor::new("nvmeof", "NVMe/TCP single-controller namespace (bounded READY candidate)", DataKind::BlockTransport, READY, PLAN,
+        "Dedicated Linux CLI: encrypted snapshot B-In, offline image recovery, encrypted archive B-Out/R-In on exact mounted LV. Local and externally fenced clustered profiles, guarded shared GFS2/DLM archive mount preview; explicit local new-LV raw recovery. No automated fencing or clustered raw provisioning. Generic dispatch disabled").with_san_lvm()
+        .with_ready_scope("linux_lvm2_local_classic_snapshot_age_new_lv_readback_ext4_ciphertext_bout_rin; no clustered/fc/thin/automatic-fencing qualification"),
+    PluginDescriptor::new("nvmeof", "NVMe/TCP single-controller namespace (bounded READY candidate)", DataKind::BlockTransport, READY, PREVIEW,
         "Externally quiesced read-only namespace, pinned NQN, NSID, WWID, bytes and SHA256",
-        "Dedicated Linux CLI with genuine NVMe/TCP software lab: encrypted full namespace backup and NEW offline raw image recovery. RDMA/FC, multipath, remote namespace provisioning/write and generic dispatch are not qualified").with_restore_output_stage(PLAN)
+        "Dedicated Linux CLI: bounded read-only namespace backup and offline image recovery; new mounted encrypted archive B-Out/R-In and explicitly blank namespace raw R-Out are Preview pending real three-namespace lab. No RDMA/FC, multipath, automatic provisioning or generic dispatch").with_restore_output_stage(PREVIEW)
         .with_ready_scope("linux_nvme_tcp_pinned_single_controller_readonly_namespace_age_import_offline_image; no remote writes/multipath/RDMA/FC"),
     // Keep the historical "proxmox" ID for backward compatibility with
     // saved jobs, but never conflate a PVE hypervisor with a PBS datastore.
@@ -580,9 +582,9 @@ pub const CATALOG: &[PluginDescriptor] = &[
         "READY only for complete, validated, ordinary .bkp media piece files: age encrypt, verify and create-new local media restore with exact file bytes. Real Oracle Free RMAN RESTORE VALIDATE and separate PDB/CDB/SCN-PITR lab exercised, but native provider does NOT orchestrate Oracle DB restore/recovery. No RAC, ASM, TDE, online DB PITR orchestration, proprietary binaries or production claim")
         .with_restore_output_stage(READY)
         .with_ready_scope("oracle_rman_media_pieces_new_directory_age_verified; not database-restore/RAC/ASM/TDE"),
-    PluginDescriptor::new("ssh", "OpenSSH pinned single remote file import", DataKind::RemoteShell, READY, PLAN,
+    PluginDescriptor::new("ssh", "OpenSSH pinned input and encrypted output", DataKind::RemoteShell, READY, PREVIEW,
         "Trusted known_hosts, expected one remote file SHA256/length, authenticated encrypted Rust B-In",
-        "READY solely for pinned SSH known_hosts single remote file backed by independent byte length/SHA256 and age-encrypted stream, verified NEW local archive restore. SCP/SFTP transport smoke real, but NO recursive source, SFTP directory B-In, arbitrary remote shell commands, remote B-Out/restore or application-consistent source")
+        "READY solely for pinned SSH known_hosts single remote file backed by independent byte length/SHA256 and age-encrypted stream, verified NEW local archive restore. Dedicated SSH/SFTP encrypted create-only B-Out/R-In preview with bounded transfer and independent readback. No recursive source, SFTP directory B-In, arbitrary remote shell, plaintext remote R-Out or application-consistent source")
         .with_restore_output_stage(PLAN)
         .with_ready_scope("openssh_known_hosts_one_pinned_remote_file_sha256_age_import; no recursive-sftp/remote-write/application-snapshot"),
     PluginDescriptor::new("sshfs", "SSHFS exact mounted RO/RW bytes and encrypted archive", DataKind::Files, READY, READY,
@@ -832,7 +834,7 @@ mod tests {
             if any_ready {assert!(matches!(plugin.id,
                 "posix"|"s3"|"cephfs"|"rbd"|"iscsi"|"mysql"|
                 "postgresql"|"oracle"|"anti-ransomware-vault"|
-                "webdav"|"ssh"|"sshfs"|"lustre"|"nfs"|"smb"|"glusterfs"|"mail-server"|"tape-library"|"vmware"|"hdfs"|"nvmeof"));}
+                "webdav"|"ssh"|"sshfs"|"lustre"|"nfs"|"smb"|"glusterfs"|"mail-server"|"tape-library"|"vmware"|"hdfs"|"nvmeof"|"lvm"|"github"));}
         }
         let p=plan(Mode::Backup,"posix","posix").unwrap();
         assert_eq!(p.source_stage,Stage::Ready);
@@ -863,13 +865,15 @@ mod tests {
             ("cephfs", [Stage::Ready,Stage::Preview,Stage::Preview,Stage::Ready]),
             ("rbd", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
             ("iscsi", [Stage::Ready,Stage::Planned,Stage::Planned,Stage::Ready]),
-            ("nvmeof", [Stage::Ready,Stage::Planned,Stage::Planned,Stage::Planned]),
+            ("nvmeof", [Stage::Ready,Stage::Preview,Stage::Preview,Stage::Preview]),
+            ("lvm", [Stage::Ready;4]),
+            ("github", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Planned]),
             ("mysql", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
             ("postgresql", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
             ("oracle", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
             ("anti-ransomware-vault", [Stage::Unsupported,Stage::Ready,Stage::Ready,Stage::Unsupported]),
             ("webdav",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Planned]),
-            ("ssh",[Stage::Ready,Stage::Planned,Stage::Planned,Stage::Planned]),
+            ("ssh",[Stage::Ready,Stage::Preview,Stage::Preview,Stage::Planned]),
             ("sshfs",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Ready]),
             ("lustre",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Ready]),
             ("nfs",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Ready]),
@@ -909,7 +913,7 @@ mod tests {
     fn r216_transport_fields_match_only_the_real_lab_paths(){
         for (id,expected) in [
             ("webdav",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Planned]),
-            ("ssh",[Stage::Ready,Stage::Planned,Stage::Planned,Stage::Planned]),
+            ("ssh",[Stage::Ready,Stage::Preview,Stage::Preview,Stage::Planned]),
             ("sshfs",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Ready]),
             ("lustre",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Ready])
         ] {
@@ -918,7 +922,7 @@ mod tests {
             assert!(d.ready_scope.unwrap().contains("; no "));
             assert!(!plan(Mode::Backup,id,"posix").unwrap().executable);
         }
-        assert_eq!(CATALOG.iter().filter(|p|p.ready_scope.is_some()).count(),21);
+        assert_eq!(CATALOG.iter().filter(|p|p.ready_scope.is_some()).count(),23);
         assert!(plan(Mode::Restore,"posix","webdav").unwrap().executable==false);
     }
     #[test]
@@ -961,11 +965,14 @@ mod tests {
         assert_eq!(catalog_for(Mode::Restore, true).len(), 28);
         assert_eq!(catalog_for(Mode::Restore, false).len(), 35);
         for entry in CATALOG {
-            if matches!(entry.id,"s3"|"ssh"|"webdav"|"proxmox"|"pbs"|"mail-server"|"kubernetes"|"google-drive"|"onedrive"|"owncloud"|"nextcloud"|"hdfs"|"alfresco"|"fc"|"nvmeof") {
+            if matches!(entry.id,"s3"|"ssh"|"webdav"|"proxmox"|"pbs"|"mail-server"|"kubernetes"|"google-drive"|"onedrive"|"owncloud"|"nextcloud"|"hdfs"|"alfresco"|"github") {
                 // No unqualified native provider-side remote restore.
                 assert_eq!(entry.backup_input,
-                    if matches!(entry.id,"s3"|"ssh"|"webdav"|"mail-server"|"hdfs"|"nvmeof"){Stage::Ready}else{Stage::Preview});
+                    if matches!(entry.id,"s3"|"ssh"|"webdav"|"mail-server"|"hdfs"|"github"){Stage::Ready}else{Stage::Preview});
                 assert_eq!(entry.restore_output,Stage::Planned);
+            } else if entry.id=="nvmeof" {
+                assert_eq!(entry.backup_input,Stage::Ready);
+                assert_eq!(entry.restore_output,Stage::Preview);
             } else {
                 assert_eq!(entry.backup_input, entry.restore_output);
             }
@@ -1066,7 +1073,7 @@ mod tests {
     #[test]
     fn preview_does_not_masquerade_as_qualified_plugin() {
         let p=plan(Mode::Backup, "github", "posix").unwrap();
-        assert_eq!(p.source_stage, Stage::Preview);
+        assert_eq!(p.source_stage, Stage::Ready);
         assert_eq!(p.destination_stage, Stage::Ready);
         assert!(!p.executable);
         assert_eq!(find("postgresql").unwrap().kind, DataKind::Database);
@@ -1087,9 +1094,9 @@ mod tests {
             assert_eq!(descriptor.kind, DataKind::BlockTransport);
             assert_eq!(descriptor.safety, SafetyProfile::SnapshotBlockDevice);
             assert_eq!(descriptor.backup_input, if id=="fc" {Stage::Preview} else {Stage::Ready});
-            assert_eq!(descriptor.backup_output, if id=="fc"{Stage::Preview}else{Stage::Planned});
+            assert_eq!(descriptor.backup_output, if id=="iscsi"{Stage::Planned}else{Stage::Preview});
             assert_eq!(descriptor.restore_input, if id=="fc"{Stage::Preview}else{Stage::Planned});
-            assert_eq!(descriptor.restore_output, if id=="iscsi"{Stage::Ready}else{Stage::Planned});
+            assert_eq!(descriptor.restore_output, if id=="iscsi"{Stage::Ready}else{Stage::Preview});
             assert!(!plan(Mode::Backup, id, "anti-ransomware-vault").unwrap().executable);
             assert!(!plan(Mode::Restore, "anti-ransomware-vault", id).unwrap().executable);
         }
