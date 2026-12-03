@@ -72,3 +72,27 @@ fn authentic_library_with_wrong_exported_abi_is_rejected_by_host(){
     let verified=dp::verify(&root,"external-ci-fixture",&policy).unwrap();
     assert!(dp::probe(&verified,&policy,Path::new(env!("CARGO_BIN_EXE_multi-backup-plugin-host"))).is_err());
 }
+
+#[test]
+fn mixed_cpu_cluster_accepts_same_logical_release_but_warns_on_real_drift(){
+    let temp=tempfile::tempdir().unwrap();
+    let root=temp.path().join("modules");fs::create_dir(&root).unwrap();
+    let (policy,_)=fixture(&root,1);
+    let name="external-ci-fixture";
+    let x86=dp::scan(&root,&policy).unwrap();
+    let mut arm=x86.clone();
+    let original=&x86.modules[name].manifest;
+    let m=&mut arm.modules.get_mut(name).unwrap().manifest;
+    m.arch=if original.arch=="x86_64"{"aarch64".into()}else{"x86_64".into()};
+    m.sha256="a".repeat(64);
+    assert!(!dp::imbalanced(&BTreeMap::from([("a".into(),x86.clone()),("b".into(),arm.clone())])));
+    let mut drift=arm.clone();
+    drift.modules.get_mut(name).unwrap().manifest.version="1.0.1".into();
+    assert!(dp::imbalanced(&BTreeMap::from([("a".into(),x86.clone()),("b".into(),drift)])));
+    let mut duplicate=arm.clone();
+    duplicate.modules.get_mut(name).unwrap().manifest.sha256="b".repeat(64);
+    assert!(dp::imbalanced(&BTreeMap::from([("a".into(),x86.clone()),("b".into(),arm),("c".into(),duplicate)])));
+    let mut missing=x86.clone();
+    missing.modules.clear();
+    assert!(dp::imbalanced(&BTreeMap::from([("a".into(),x86),("b".into(),missing)])));
+}
