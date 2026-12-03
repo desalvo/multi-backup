@@ -46,6 +46,7 @@ fn usage() -> &'static str {
        multi-backup-native plugins cloud-mount --config PRIVATE_RCLONE.conf --provider PROVIDER --mountpoint EMPTY_DIR [--access ro|rw] [--confirm-rw EXACT_PROVIDER] (foreground FUSE/WinFsp; RO by default)
        multi-backup-native plugins icloud-import --config PRIVATE_RCLONE.conf --remote icloud:path/file --recipient age1PUBLIC --expected-sha256 SHA256 --destination NEW.age [--max-bytes N] [--json] (B-In single pinned iCloud Drive file; age stream)
        multi-backup-native plugins icloud-upload --config PRIVATE_RCLONE.conf --remote-parent icloud:NewBackup --archive VERIFIED.age --identity AGE_PRIVATE --expected-sha256 SHA256 [--max-bytes N] [--json] (B-Out unique encrypted object + remote SHA256 readback; PREVIEW)
+       multi-backup-native plugins dropbox-restore-pinned --receipt OWNER_ONLY.json --identity AGE_KEY --destination NEW_DIR [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins dropbox-upload --archive VERIFIED.tar.gz.age --remote-path /New/Archive.tar.gz.age [--json] (B-Out Dropbox: create-only encrypted upload)\n\
        multi-backup-native plugins dropbox-backup --source LOCAL_DIR --remote-path /New/Archive.tar.gz.age --recipient AGE_PUBLIC [--json] (B-Out encrypted, no plaintext archive)\n\
        multi-backup-native plugins virtualization-inventory --config-json OWNER_ONLY_PVE_OR_PBS.json [--json] (READ-ONLY; no backup/restore)\n\
@@ -1003,6 +1004,15 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if json {println!("{}",serde_json::to_string_pretty(&receipt)?);}
         else{println!("iCloud Drive {} preview verified: {}",
             receipt["direction"],receipt["ciphertext_sha256"]);}
+        return Ok(());
+    }
+    if family=="plugins" && command=="dropbox-restore-pinned" {
+        if password_stdin{return Err("Dropbox pinned recovery requires explicit age identity and authorized Dropbox credential".into());}
+        accepted(&flags,&["--receipt","--identity","--destination","--max-transfer-bps"])?;
+        let pin=dropbox_client::RecoveryPin::load(Path::new(required(&flags,"--receipt")?))?;
+        let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
+        let result=dropbox_client::restore_pinned_archive(&pin,Path::new(required(&flags,"--identity")?),Path::new(required(&flags,"--destination")?),&limits)?;
+        if json{println!("{}",serde_json::to_string_pretty(&result)?);}else{println!("Pinned Dropbox revision verified and restored");}
         return Ok(());
     }
     if family=="plugins" && matches!(command,"dropbox-upload"|"dropbox-backup"){
