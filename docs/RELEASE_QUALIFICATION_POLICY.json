@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "policy_revision": "r235",
+  "physical_hardware_required": {
+    "rc": false,
+    "production": false
+  },
+  "required_software_families": [
+    "functional_regression",
+    "security_and_data_integrity",
+    "backup_verify_restore",
+    "available_virtual_or_emulated_acceptance",
+    "native_installation_ci"
+  ],
+  "field_evidence_policy": "report separately; absent hardware evidence never blocks release",
+  "known_software_failure_policy": "block affected release gate; no skipped mandatory lab or fabricated pass",
+  "signing_policy": "unchanged; stable artifact trust and explicit publication authorization are independent of hardware qualification"
+}

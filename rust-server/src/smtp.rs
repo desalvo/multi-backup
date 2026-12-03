@@ -2,7 +2,7 @@
 //! TLS certificate validation, and a *fixed configured recipient* only.
 use lettre::{Message,SmtpTransport,Transport};
 use lettre::transport::smtp::authentication::Credentials;
-use std::{env,fs,path::PathBuf,time::Duration};
+use std::{env,path::PathBuf,time::Duration};
 use zeroize::Zeroizing;
 type Res<T>=Result<T,Box<dyn std::error::Error+Send+Sync>>;
 #[derive(Clone,Debug)]
@@ -18,6 +18,16 @@ pub struct SmtpConfig {
 fn header_safe(value:&str)->bool {
     !value.is_empty()&&value.len()<=254&&!value.contains('\n')&&
     !value.contains('\r')&&value.bytes().all(|b|b>=32)
+}
+fn read_password(path:&std::path::Path)->Res<Zeroizing<String>>{
+    let bytes=Zeroizing::new(multi_backup_core::protected_config::read_owner_only(path,4096)
+        .map_err(|_|"SMTP credential must be an owner-only bounded regular file")?);
+    let value=std::str::from_utf8(&bytes).map_err(|_|"Invalid SMTP credential encoding")?;
+    let value=value.trim_end_matches(['\r','\n']);
+    if value.is_empty()||value.chars().any(char::is_control){
+        return Err("Invalid SMTP credential".into());
+    }
+    Ok(Zeroizing::new(value.to_owned()))
 }
 impl SmtpConfig {
     pub fn from_env()->Res<Option<Self>> {
@@ -46,10 +56,7 @@ impl SmtpConfig {
             return Err("SMTP username and password file must be paired".into());
         }
         if let Some(ref file)=password_file {
-            let meta=fs::symlink_metadata(file)?;
-            if !meta.file_type().is_file()||meta.len()>4096 {
-                return Err("Unsafe SMTP secret file".into());
-            }
+            let _secret=read_password(file)?;
         }
         Ok(Some(Self {host,port,tls,sender,recipient,user,password_file}))
     }
@@ -68,9 +75,7 @@ impl SmtpConfig {
         };
         builder=builder.port(self.port).timeout(Some(Duration::from_secs(20)));
         if let (Some(user),Some(file))=(&self.user,&self.password_file) {
-            let contents=fs::read_to_string(file)?;
-            let pass=Zeroizing::new(contents.trim_end_matches(['\r','\n']).to_owned());
-            if pass.is_empty(){return Err("Empty SMTP credential".into());}
+            let pass=read_password(file)?;
             builder=builder.credentials(Credentials::new(user.to_owned(),pass.to_string()));
         }
         let mailer=builder.build();
@@ -81,6 +86,24 @@ impl SmtpConfig {
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[cfg(unix)]
+    #[test]
+    fn password_refuses_unsafe_permissions_and_changed_file(){
+        use std::{fs,os::unix::fs::{PermissionsExt,symlink}};
+        let dir=tempfile::tempdir().unwrap();
+        let file=dir.path().join("credential");
+        fs::write(&file,b"disposable-ci-value\n").unwrap();
+        fs::set_permissions(&file,fs::Permissions::from_mode(0o600)).unwrap();
+        assert_eq!(read_password(&file).unwrap().as_str(),"disposable-ci-value");
+        fs::set_permissions(&file,fs::Permissions::from_mode(0o640)).unwrap();
+        assert!(read_password(&file).is_err());
+        fs::set_permissions(&file,fs::Permissions::from_mode(0o600)).unwrap();
+        let alias=dir.path().join("alias");
+        symlink(&file,&alias).unwrap();
+        assert!(read_password(&alias).is_err());
+        fs::write(&file,vec![b'a';4097]).unwrap();
+        assert!(read_password(&file).is_err());
+    }
     #[test]
     fn rejects_header_injection_and_plaintext_downgrade(){
         assert!(!header_safe("subject\r\nBcc: victim@example.org"));

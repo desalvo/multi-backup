@@ -1,0 +1,314 @@
+[
+  {
+    "id": "start",
+    "title": {
+      "it": "Prima di iniziare",
+      "en": "Before you start"
+    },
+    "blocks": [
+      {
+        "title": {
+          "it": "Scopo e ruoli",
+          "en": "Purpose and roles"
+        },
+        "text": {
+          "it": "Multi Backup protegge dati in archivi age; B-In acquisisce, B-Out deposita, R-In legge l'archivio, R-Out recupera. Scegli il percorso qualificato per ogni ruolo e non assumere compatibilità fra tutte le coppie. Il catalogo è quello del binario compilato. READY significa perimetro circoscritto, non prodotto stabile.",
+          "en": "Multi Backup protects data in age archives; B-In acquires, B-Out stores, R-In reads the archive, R-Out recovers. Select a qualified path for each role; not every pair is supported. The catalog comes from the compiled binary. READY means bounded scope, not stable product."
+        }
+      },
+      {
+        "title": {
+          "it": "Installazione server",
+          "en": "Server installation"
+        },
+        "text": {
+          "it": "Usa il pacchetto ufficiale compatibile con OS/CPU; per Docker/Kubernetes/OKD verifica manifest, UID, TLS, volumi persistenti, secret e versione. Configura repository dati, identity age e account amministratore iniziale con i parametri del manuale di installazione esistente. Non esporre HTTP in Internet. Prima di produzione: verifica backup e restore in ambiente isolato. La RC non è ancora pubblicata.",
+          "en": "Use official package for OS/CPU; Docker/Kubernetes/OKD require verified manifests, UID, TLS, persistent volumes, secrets and version. Configure data store, age identity and initial administrator with existing installation guide parameters. Do not expose HTTP to Internet. Verify backup/restore in isolation before production. RC not yet published."
+        }
+      },
+      {
+        "title": {
+          "it": "Chiavi e primo accesso",
+          "en": "Keys and first login"
+        },
+        "text": {
+          "it": "Accedi via HTTPS con l'account personale. Configura un'identità age protetta e conserva export cifrato offline; non condividere chiavi tra utenti. Il destinatario pubblico può essere usato per cifrare; la chiave privata serve per decifrare. Se perdi l'identità privata originale, non esiste master key universale per recuperarla.",
+          "en": "Sign in over HTTPS with your own account. Configure protected age identity and keep an encrypted offline export; never share private keys across users. Public recipient encrypts; private identity decrypts. There is no universal master key if original identity is lost."
+        }
+      }
+    ]
+  },
+  {
+    "id": "users",
+    "title": {
+      "it": "Utenti, amministratori e profili",
+      "en": "Users, administrators and profiles"
+    },
+    "blocks": [
+      {
+        "title": {
+          "it": "Responsabilità",
+          "en": "Responsibilities"
+        },
+        "text": {
+          "it": "Il proprietario accede ai propri account e risorse; l'admin configura infrastruttura, plugin, ruoli e deleghe, ma non eredita automaticamente credenziali personali. Per risorse condivise usare delega esplicita sul profilo esatto. Le schede indicano la classe di provisioning, non il permesso effettivo. Il dispatch personale/delegato universale non è qualificato.",
+          "en": "Owners access their own accounts and resources; administrators configure infrastructure, plugins, roles and grants, without automatically inheriting personal credentials. Use explicit delegation for exact shared resource profiles. Sheets show provisioning class, not authorization. Universal personal/delegated dispatch is not qualified."
+        }
+      },
+      {
+        "title": {
+          "it": "Configurazione sicura",
+          "en": "Secure configuration"
+        },
+        "text": {
+          "it": "Prepara i profili JSON e le configurazioni rclone come file privati (0600 su Unix, ACL equivalenti su Windows); niente token nella riga di comando, screenshot o log. Usa TLS/known_hosts verificati e principal separati per lettura, writer e restore ove previsto. Controlla id risorsa, host, porta, namespace e limiti prima del job.",
+          "en": "Prepare JSON profiles and rclone configuration as private files (0600 on Unix, equivalent Windows ACLs); no tokens in command line, screenshots or logs. Verify TLS/known_hosts and use separate source, writer, and recovery principals where supported. Check resource ID, host, port, namespace and limits before job."
+        }
+      },
+      {
+        "title": {
+          "it": "Interfaccia server",
+          "en": "Server interface"
+        },
+        "text": {
+          "it": "Dalla navigazione server usa Archivi logici per inventario, Cluster/agenti per stato e limiti, Cloud Drive per esplorare i percorsi effettivamente supportati, Esportazione selettiva per recupero. Il server crea export sul filesystem server, non necessariamente sul computer del browser. Se il provider ha solo CLI dedicata, esegui da host/agent autorizzato; non cercare un pulsante non esistente.",
+          "en": "Use Logical archives for inventory, Cluster/agents for status and limits, Cloud Drive for supported paths, Selective export for recovery. Server exports onto server filesystem, not necessarily browser device. If a provider has a dedicated CLI only, run from authorized host/agent; do not look for nonexistent buttons."
+        }
+      }
+    ]
+  },
+  {
+    "id": "backup",
+    "title": {
+      "it": "Eseguire il primo backup",
+      "en": "Run the first backup"
+    },
+    "blocks": [
+      {
+        "title": {
+          "it": "1. Scegliere sorgente e deposito",
+          "en": "1. Select source and store"
+        },
+        "text": {
+          "it": "Consulta la scheda provider: scegli B-In e deposito supportati. Verifica spazio, consistenza della sorgente, credenziali e permessi di lettura. Per i mount, predisponi snapshot fermo RO e verifica mount; per database usa dump coerente. Non promettere metadati o snapshot se il percorso è content-only.",
+          "en": "Consult provider sheet; select supported B-In and destination. Check capacity, source consistency and read permissions. For mounted sources use frozen RO snapshot and validate mount; for databases use consistent dump. Do not assume metadata/snapshot fidelity for content-only paths."
+        }
+      },
+      {
+        "title": {
+          "it": "2. Preparare store e acquisire",
+          "en": "2. Prepare store and acquire"
+        },
+        "text": {
+          "it": "Esempio POSIX: storage init --root STORE --recipient AGE_RECIPIENT. Poi plugins backup --input posix --output posix --source SOURCE --root STORE --identity AGE_KEY --label FIRST. Anteporre multi-backup-native a tutti i comandi. STORE e SOURCE distinti; sostituire i segnaposto. Per altri provider seguire sintassi e profilo nelle schede.",
+          "en": "POSIX example: storage init --root STORE --recipient AGE_RECIPIENT. Then plugins backup --input posix --output posix --source SOURCE --root STORE --identity AGE_KEY --label FIRST. Prefix every command with multi-backup-native. STORE and SOURCE separate; substitute placeholders. Other providers use sheet-specific syntax/profile."
+        }
+      },
+      {
+        "title": {
+          "it": "3. Verificare esito e ricevuta",
+          "en": "3. Verify result and receipt"
+        },
+        "text": {
+          "it": "Registra ID del backup, data, sorgente, parent, digest/receipt e versione del software. Esegui storage verify-chain --root STORE --identity AGE_KEY --id ID per store a chunk; per un archivio singolo archive verify --archive FILE --identity AGE_KEY. Conserva ricevute remote e prova subito un restore nuovo.",
+          "en": "Record backup ID, date, source, parent, digest/receipt and software version. Run storage verify-chain --root STORE --identity AGE_KEY --id ID for chunk stores; for single archive archive verify --archive FILE --identity AGE_KEY. Retain remote receipts and test a new-target restore immediately."
+        }
+      }
+    ]
+  },
+  {
+    "id": "retention",
+    "title": {
+      "it": "Gestire backup, retention e purge",
+      "en": "Manage backups, retention and purge"
+    },
+    "blocks": [
+      {
+        "title": {
+          "it": "Inventario e protezione",
+          "en": "Inventory and protection"
+        },
+        "text": {
+          "it": "Dalla pagina Archivi logici aggiorna inventario e seleziona ID. CLI storage list/info/verify-chain/protect-backup con --root STORE --identity AGE_KEY e --id ID dove previsto. Non usare il nome dell'archivio come prova di integrità. Per depositi esterni consulta ricevute e version ID.",
+          "en": "Refresh Logical archives and select ID. CLI storage list/info/verify-chain/protect-backup with --root STORE --identity AGE_KEY and --id ID where required. Archive names do not prove integrity. External stores require receipts/version IDs."
+        }
+      },
+      {
+        "title": {
+          "it": "Retention e rimozione logica",
+          "en": "Retention and logical removal"
+        },
+        "text": {
+          "it": "Esegui storage retention-preview --root STORE --identity AGE_KEY --days 30 --keep-last 5 (esempio, non default universale). Verifica copie protette, catene e obblighi legali. Se autorizzato: storage delete-backup --root STORE --identity AGE_KEY --id ID --confirm-id ID. Il motore gestisce rebase dipendenti; controlla la catena dopo l'operazione.",
+          "en": "Run storage retention-preview --root STORE --identity AGE_KEY --days 30 --keep-last 5 (example, not universal default). Check protected copies, chains and legal obligations. If authorized: storage delete-backup --root STORE --identity AGE_KEY --id ID --confirm-id ID. Engine handles dependent rebase; verify chain afterward."
+        }
+      },
+      {
+        "title": {
+          "it": "GC e depositi esterni",
+          "en": "GC and external stores"
+        },
+        "text": {
+          "it": "Esegui storage gc-preview --root STORE --identity AGE_KEY --grace-hours 48; verifica orfani, spazio e grace. Solo dopo approvazione usa storage gc-collect --root STORE --identity AGE_KEY --confirm ERASE-ORPHANS --grace-hours 48. Mai cancellare chunk a mano. Per tar age usa archive protect/unprotect/delete con conferma esatta. PBS prune/GC, tape recycling, snapshot e versioni cloud sono operazioni separate. WORM COMPLIANCE non ammette purge anticipato.",
+          "en": "Run storage gc-preview --root STORE --identity AGE_KEY --grace-hours 48; check orphans, space and grace. Only after approval run storage gc-collect --root STORE --identity AGE_KEY --confirm ERASE-ORPHANS --grace-hours 48. Never delete chunks manually. For tar age use archive protect/unprotect/delete with exact confirmation. PBS prune/GC, tape recycling, snapshots and cloud versions are separate. WORM COMPLIANCE forbids early purge."
+        }
+      }
+    ]
+  },
+  {
+    "id": "restore",
+    "title": {
+      "it": "Ripristino e verifica",
+      "en": "Restore and validation"
+    },
+    "blocks": [
+      {
+        "title": {
+          "it": "1. Scegliere la copia",
+          "en": "1. Choose copy"
+        },
+        "text": {
+          "it": "Identifica backup ID o ricevuta, origine, data e dipendenze; verifica integrità con chiave age e usa principal recovery distinto. Seleziona un target nuovo e isolato, spazio sufficiente e permessi di scrittura limitati. Non usare il backup originale come target.",
+          "en": "Identify backup ID/receipt, source, date and dependencies; verify integrity with age key and separate recovery principal. Choose new isolated target, sufficient space and limited write permissions. Never use original backup as target."
+        }
+      },
+      {
+        "title": {
+          "it": "2. Ripristinare in modo non distruttivo",
+          "en": "2. Restore non-destructively"
+        },
+        "text": {
+          "it": "Per chunk: storage restore --root STORE --identity AGE_KEY --id ID --destination NEW_DIR [--selection PATH]. Per archivio singolo: archive extract --archive FILE --identity AGE_KEY --destination NEW_DIR. NEW_DIR non deve esistere. Per ripristino nativo seguire solo il ruolo R-Out qualificato; R-In non equivale a restore diretto sul provider.",
+          "en": "For chunks: storage restore --root STORE --identity AGE_KEY --id ID --destination NEW_DIR [--selection PATH]. For single archive: archive extract --archive FILE --identity AGE_KEY --destination NEW_DIR. NEW_DIR must not exist. Native restore requires qualified R-Out; R-In is not direct provider restore."
+        }
+      },
+      {
+        "title": {
+          "it": "3. Collaudare e rientrare",
+          "en": "3. Validate and cut over"
+        },
+        "text": {
+          "it": "Verifica byte/hash, inventario, query DB o avvio isolato VM secondo il perimetro; ripristina ACL/metadati con procedure esterne se non acquisiti. Solo dopo validazione, pianifica switch con responsabile risorsa. Registra esito e non eliminare copia precedente prima del periodo di sicurezza.",
+          "en": "Verify bytes/hash, inventory, DB queries or isolated VM boot within scope; restore ACL/metadata separately if not captured. After validation, plan cutover with resource owner. Record outcome and retain previous copy through safety period."
+        }
+      }
+    ]
+  },
+  {
+    "id": "lifecycle",
+    "title": {
+      "it": "Gestione e aggiornamento dei plugin",
+      "en": "Plugin management and updates"
+    },
+    "blocks": [
+      {
+        "title": {
+          "it": "Versioni e stato corrente",
+          "en": "Versions and current state"
+        },
+        "text": {
+          "it": "I 37 adapter presenti nel catalogo compilato seguono la versione core indicata in copertina; non hanno SemVer indipendente o intervallo dichiarato. Aggiornare solo con build compatibile. Le funzionalità di pacchetto indipendente r252–r254 sono su PR separate non integrate in questa base. Non confondere le schermate future con controlli disponibili.",
+          "en": "The 37 compiled catalog adapters track core version on cover; no independent SemVer or declared compatibility interval. Update only with matching build. Independent package features r252–r254 remain in separate PRs, not integrated in this baseline. Do not confuse future screens with available controls."
+        }
+      },
+      {
+        "title": {
+          "it": "Gestione prevista dei moduli firmati",
+          "en": "Candidate signed module management"
+        },
+        "text": {
+          "it": "Nel candidato r253: amministratore/owner apre Plugin dinamici → Catalogo release plugin / Pacchetti gestiti localmente, aggiorna catalogo, sceglie Installa/Aggiorna e conferma versione, firma e digest, dopo approvazione esatta locale. Abilita, Disabilita, Rimuovi (tombstone), Rollback sono per moduli esterni; non per gli adapter compilati. Il candidato r254 aggiunge Drena job e bundle iniziale una tantum. Non esegue backup provider dinamici.",
+          "en": "In r253 candidate: administrator/owner opens Dynamic plugins → Release catalog / Local managed packages, refreshes catalog, selects Install/Update, confirms version, signer/digest after exact local approval. Enable, Disable, Remove (tombstone), Rollback apply to external modules, not compiled adapters. r254 adds Drain jobs and one-time initial bundle. No dynamic provider backups."
+        }
+      },
+      {
+        "title": {
+          "it": "Compatibilità e sicurezza",
+          "en": "Compatibility and security"
+        },
+        "text": {
+          "it": "Per moduli futuri confrontare core_min <= core < core_max_exclusive, ABI, OS, CPU, ruoli, canale e firma; nessuna installazione di moduli revocati. Per adapter compilato disattivare uso nei profili/job e rimuovere delega; non cancellare librerie o archivi a mano. Rimozione plugin non deve cancellare backup o credenziali senza azione separata.",
+          "en": "Future modules require core_min <= core < core_max_exclusive, ABI, OS, CPU, roles, channel and signature; never install revoked modules. For compiled adapter stop its use in profiles/jobs and revoke grants; do not manually delete libraries or archives. Plugin removal must not delete backups/credentials without separate action."
+        }
+      }
+    ]
+  },
+  {
+    "id": "admin",
+    "title": {
+      "it": "Amministrazione, scheduling e monitoraggio",
+      "en": "Administration, scheduling and monitoring"
+    },
+    "blocks": [
+      {
+        "title": {
+          "it": "Limiti e schedulazione",
+          "en": "Limits and scheduling"
+        },
+        "text": {
+          "it": "Configurare profili approvati per sorgenti e destinazioni, timeout, banda e parallelismo nei percorsi che dichiarano supporto. Per CLI dedicata consultare i flag --max-transfer-bps / --rate-bps. Non assumere enforcement aggregato per ogni provider. In Cluster, agenti e backup paralleli verificare repliche, store, job, agenti e limiti aggregati; per store node-local usare proprietario.",
+          "en": "Configure approved source/destination profiles, timeouts, bandwidth and parallelism on supported paths. Dedicated CLI may expose --max-transfer-bps / --rate-bps. Do not assume aggregate enforcement for every provider. In Cluster, agents and parallel backup verify replicas, stores, jobs, agents and aggregate limits; use owner for node-local store."
+        }
+      },
+      {
+        "title": {
+          "it": "Monitoraggio e audit",
+          "en": "Monitoring and audit"
+        },
+        "text": {
+          "it": "Raccogli esito backup e restore, errori, durata, code, spazio e ricevute; impostare notifiche SMTP(S) dove configurate e accesso monitor.read dedicato. Audit e log devono omettere credenziali. Separare DB interno PostgreSQL e dati backup; testare DR e ripristino identità. Conservare il manuale del build in uso.",
+          "en": "Collect backup/restore result, errors, duration, queue, space and receipts; configure SMTP(S) notifications where available and dedicated monitor.read access. Audit/logs must omit credentials. Separate internal PostgreSQL DB from backup data; test DR and identity recovery. Keep manual for deployed build."
+        }
+      },
+      {
+        "title": {
+          "it": "Diagnostica",
+          "en": "Troubleshooting"
+        },
+        "text": {
+          "it": "Errore autorizzazione: verifica identità e profilo, non ampliare grant indiscriminatamente. Integrità errata: blocca purge e conserva ricevute, prova copia indipendente. Destinazione esistente: usa target nuovo, non bypassare create-only. Aggiornamento plugin: controlla versione/canale/firmatario e attendi drenaggio. Invia solo log redatti e identificativo build.",
+          "en": "Authorization error: verify identity/profile, do not broaden grants indiscriminately. Integrity failure: stop purge, preserve receipts, test independent copy. Existing target: use new target, never bypass create-only. Plugin update: check version/channel/signer and drain. Share only redacted logs and build identifier."
+        }
+      }
+    ]
+  },
+  {
+    "id": "native",
+    "title": {
+      "it": "App native e client mobile",
+      "en": "Native apps and mobile client"
+    },
+    "blocks": [
+      {
+        "title": {
+          "it": "Desktop",
+          "en": "Desktop"
+        },
+        "text": {
+          "it": "Installare il pacchetto appropriato Linux/macOS/Windows x86_64 o ARM64. Dashboard: stato locale; Backup: job; Storage chunk: store e catene; Archivi: inventario; Ripristina: recupero; Vault e chiavi: protezione; Plugin: catalogo e controlli disponibili; Aggiornamenti: canale e verifica. Alcuni provider richiedono CLI Linux e strumenti esterni; non promettere la GUI su ogni OS.",
+          "en": "Install matching Linux/macOS/Windows x86_64 or ARM64 package. Dashboard: local status; Backup: jobs; Chunk storage: stores/chains; Archives: inventory; Restore: recovery; Vault and keys: protection; Plugins: catalog and available controls; Updates: channel and verification. Some providers require Linux CLI/external tools; do not promise GUI on every OS."
+        }
+      },
+      {
+        "title": {
+          "it": "Mobile e server remoto",
+          "en": "Mobile and remote server"
+        },
+        "text": {
+          "it": "Il mobile è un client remoto del server tramite HTTPS. Non acquisisce automaticamente i dati del telefono. Usa account e permessi propri, verifica l'URL; export e operazioni storage sono sul server salvo esplicito download supportato. Non memorizzare password in note o log.",
+          "en": "Mobile is a remote server client over HTTPS. It does not automatically acquire phone data. Use own account/permissions, verify URL; exports/storage happen on server unless supported explicit download. Do not store passwords in notes/logs."
+        }
+      },
+      {
+        "title": {
+          "it": "Aggiornamenti",
+          "en": "Updates"
+        },
+        "text": {
+          "it": "Usare stable solo per build qualificati e early-release per sviluppo; verificare firme e hash e conservare chiavi/configurazioni e dati persistenti. Il nuovo sistema di aggiornamento indipendente dei plugin resta candidato. Non confondere la versione di manuale con quella del software installato.",
+          "en": "Use stable only for qualified builds and early-release for development; verify signatures/hash and preserve keys/configuration and persistent data. New independent plugin update system remains candidate. Do not confuse manual version with installed software."
+        }
+      }
+    ]
+  }
+]

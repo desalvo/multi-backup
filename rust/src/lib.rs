@@ -1,10 +1,10 @@
-//! Native reliability-policy core for the staged Python -> Rust migration.
+//! Native Rust backup/restore core and plugin execution foundation.
 //!
-//! Python still provides the working GUI, encrypted format and providers until
-//! differential compatibility tests and all native E2E workflows are certified.
-//! This Rust module intentionally does not open or modify existing archives.
+//! The Python engine is frozen as a fallback; legacy archive byte compatibility
+//! is no longer a release gate. Complete functional recovery remains mandatory.
 
 pub mod archive;
+pub mod utc_time;
 pub mod chunk_store;
 pub mod portable;
 pub mod parity;
@@ -13,13 +13,60 @@ pub mod checkpoint_audit;
 pub mod journal;
 pub mod remote_restore;
 pub mod updater;
+pub mod http_tls;
 pub mod dropbox_hash;
 pub mod dropbox_client;
+pub mod icloud_drive;
+pub mod cloud_drive;
+pub mod cloud_recovery;
 pub mod github_client;
 pub mod vault;
+pub mod immutable_vault;
+pub mod worm_vault;
+pub mod s3_vault;
 pub mod plugins;
+pub mod virtualization_inventory;
+pub mod hypervisor_inventory;
+pub mod vmware_ovf;
+pub mod ovirt_imageio;
+pub mod protected_config;
+pub mod plugin_executor;
+pub mod dynamic_plugins;
 pub mod backup_policy;
+pub mod backup_chain;
+pub mod account_restore;
+pub mod scheduler;
 pub mod mount_probe;
+pub mod mounted_output;
+pub mod webdav_output;
+pub mod ssh_input;
+pub mod ssh_output;
+pub mod cloud_dav;
+pub mod afs_volume;
+pub mod database;
+pub mod oracle_rman;
+pub mod rbd_native;
+#[cfg(target_os="linux")] pub mod iscsi_snapshot;
+#[cfg(target_os="linux")] pub mod nvmeof_snapshot;
+#[cfg(target_os="linux")] pub mod fc_snapshot;
+#[cfg(target_os="linux")] pub mod lvm_snapshot;
+#[cfg(target_os="linux")] pub mod block_archive;
+#[cfg(target_os="linux")] pub mod iscsi_new_lun;
+#[cfg(target_os="linux")] pub mod pve_media;
+#[cfg(target_os="linux")] pub mod pve_guest_restore;
+#[cfg(target_os="linux")] pub mod pbs_pve_guest_restore;
+#[cfg(target_os="linux")] pub mod pbs_native;
+pub mod fs_metadata_archive;
+pub mod agent_protocol;
+pub mod execution_policy;
+pub mod media_plugins;
+#[cfg(target_os="linux")] pub mod tape_robotics;
+pub mod cluster_resources;
+pub mod local_recovery;
+pub mod cluster_placement;
+pub mod cluster_vault;
+pub mod cluster_vault_registry;
+pub mod removable_store;
 
 use std::collections::HashSet;
 

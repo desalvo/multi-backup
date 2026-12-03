@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{collections::HashSet, fs::{self,File,OpenOptions},io::{Read,Write},
  path::{Path,PathBuf}};
-use zip::{ZipWriter,ZipArchive,CompressionMethod,write::FileOptions};
+use zip::{ZipWriter,ZipArchive,CompressionMethod,write::SimpleFileOptions};
 type Res<T>=Result<T,Box<dyn std::error::Error+Send+Sync>>;
 pub const DEFAULT_VOLUME_MIB:u64=2048;
 #[derive(Clone,Serialize,Deserialize)]
@@ -83,7 +83,7 @@ pub fn export(store:&Store,key:&Path,id:&str,destination:&Path,volume_mib:u64)
         let path=stage.path().join(&name);
         let output=OpenOptions::new().create_new(true).write(true).open(&path)?;
         let mut zip=ZipWriter::new(output);
-        let opts=FileOptions::default()
+        let opts=SimpleFileOptions::default()
             .compression_method(CompressionMethod::Stored).large_file(true);
         for (member,source) in group {
             zip.start_file(format!("payload/{}",member.path),opts)?;
@@ -106,6 +106,42 @@ pub fn export(store:&Store,key:&Path,id:&str,destination:&Path,volume_mib:u64)
 }
 /// Import validates encrypted index, all volume SHA256s and every member,
 /// followed by age authenticated chunk + parity verification. Never overwrite.
+
+/// Authenticated portable volume inventory used before remote cloud downloads.
+#[derive(Clone,Debug)]
+pub struct PortableVolume { pub name:String,pub size:u64,pub sha256:String }
+#[derive(Clone,Debug)]
+pub struct PortableInventory { pub backup_id:String,pub volumes:Vec<PortableVolume> }
+pub fn inventory(encrypted_index:&[u8],identity:&Path)->Res<PortableInventory>{
+    if encrypted_index.is_empty()||encrypted_index.len()>8*1024*1024 {
+        return Err("Cloud index must be nonempty and <=8MiB".into());
+    }
+    let decoded=age(encrypted_index,None,Some(identity))?;
+    if decoded.len()>8*1024*1024 {return Err("Decoded cloud index too large".into());}
+    let index:Catalog=serde_json::from_slice(&decoded)?;
+    if index.version!=1||!safe_hash(&index.backup_id)||
+       index.volumes.is_empty()||index.volumes.len()>4096 {
+        return Err("Invalid portable cloud index".into());
+    }
+    let mut members=HashSet::new();
+    let mut volumes=Vec::with_capacity(index.volumes.len());
+    for (i,v) in index.volumes.iter().enumerate() {
+        if v.name!=format!("part-{:06}.zip",i+1)||
+           v.size==0||!safe_hash(&v.sha256)||
+           v.members.is_empty()||v.members.len()>100000 {
+            return Err("Invalid cloud volume inventory".into());
+        }
+        for m in &v.members {
+            if !safe_object(&m.path)||!safe_hash(&m.sha256)||
+               !members.insert(m.path.clone()) {
+                return Err("Unsafe or duplicate encrypted object".into());
+            }
+        }
+        volumes.push(PortableVolume{name:v.name.clone(),size:v.size,sha256:v.sha256.clone()});
+    }
+    Ok(PortableInventory{backup_id:index.backup_id,volumes})
+}
+
 pub fn import(package:&Path,key:&Path,destination:&Path)->Res<String>{
     if destination.exists(){return Err("Import destination already exists".into());}
     if !fs::symlink_metadata(package)?.file_type().is_dir(){
@@ -138,19 +174,20 @@ pub fn import(package:&Path,key:&Path,destination:&Path)->Res<String>{
             return Err("ZIP volume checksum mismatch".into());
         }
         let mut zip=ZipArchive::new(File::open(part)?)?;
+        zip.validate_header_consistency()?;
         if zip.len()!=volume.members.len(){return Err("Unexpected ZIP members".into());}
         for (i,member) in volume.members.iter().enumerate(){
             if !safe_object(&member.path)||!safe_hash(&member.sha256)||
                !seen.insert(member.path.clone()){return Err("Invalid ZIP object name".into());}
-            let mut zipped=zip.by_index(i)?;
-            if zipped.name()!=format!("payload/{}",member.path)||
-               zipped.is_dir()||zipped.size()!=member.size{
+            let zipped=zip.by_index(i)?;
+            if zipped.name()?.as_ref()!=format!("payload/{}",member.path)||
+               !zipped.is_file()||zipped.encrypted()||zipped.size()!=member.size{
                 return Err("ZIP member mismatch".into());
             }
             let target=stage.path().join(".multi-backup-v1").join(&member.path);
             dir(target.parent().ok_or("Missing target parent")?)?;
             let mut out=OpenOptions::new().write(true).create_new(true).open(&target)?;
-            let bytes=std::io::copy(&mut zipped.take(member.size+1),&mut out)?;
+            let bytes=std::io::copy(&mut zipped.take(member.size.checked_add(1).ok_or("ZIP member size overflow")?),&mut out)?;
             if bytes!=member.size {return Err("ZIP object size mismatch".into());}
             out.sync_all()?;
             let (size,sha)=hash_file(&target)?;

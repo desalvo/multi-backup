@@ -9,7 +9,7 @@ cleanup() {
   if [[ -n "$container" ]]; then
     docker rm -f "$container" >/dev/null 2>&1 || true
   fi
-  rm -rf "$tmp" || true
+  sudo rm -rf -- "$tmp" || true
 }
 trap cleanup EXIT
 chmod 0755 "$tmp"
@@ -23,6 +23,8 @@ printf '%s\n' "$recovery" > "$tmp/recovery-secret"
 chmod 0640 "$tmp"/{admin-hash,private-gate,recovery-secret}
 # The OCI runtime uses UID:GID 10001:10001, not the host runner user.
 sudo chown 10001:10001 "$tmp"/{admin-hash,private-gate,recovery-secret}
+# Mount root must itself be trusted by the projected-secret reader.
+sudo chown root:root "$tmp"
 container="$(docker run -d --publish 127.0.0.1::8080 \
     --mount "type=bind,src=$tmp,dst=/run/secrets,readonly" \
     --env MULTI_BACKUP_ADMIN_USER=ciadmin \
@@ -32,7 +34,11 @@ container="$(docker run -d --publish 127.0.0.1::8080 \
     --env MULTI_BACKUP_PRIVATE_GATE_SECRET_FILE=/run/secrets/private-gate \
     --env MULTI_BACKUP_RECOVERY_SECRET_FILE=/run/secrets/recovery-secret \
     "$IMAGE")"
-port="$(docker port "$container" 8080/tcp | head -n1)"
+if ! port="$(docker port "$container" 8080/tcp | head -n1)" || [[ -z "$port" ]]; then
+  echo "Gateway container stopped before publishing its port" >&2
+  docker logs "$container" >&2 || true
+  exit 1
+fi
 [[ "$port" == 127.0.0.1:* ]] || { echo "Refusing non-loopback published port: $port" >&2; exit 1; }
 url="http://$port"
 ready=0

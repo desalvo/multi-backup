@@ -4,6 +4,13 @@
 **Repository:** https://github.com/desalvo/multi-backup  
 **Baseline:** migrated from desalvo/github-backup 0.1.0-r001; new project namespace and plugin architecture.
 
+## r255 — operational manuals and architecture atlas
+
+- r251 consolidated provider gate 47074449593 passed 6/6; merged #75 into integration at 1191782b355110d4dc51e0679ee445452cf76725. Genuine PBS run 47074449671 passed encrypted archive B-Out/R-In with distinct non-admin principals and independent restore.
+- r255 now also promotes the bounded PBS VM image B-In path after actual vendor PBS 4.2 CI 47083984761 passed exact-source acquisition and offline byte-identical recovery, including bad SHA/size/inventory/TLS rejection. R-Out native guest restore remains Planned. Candidate catalog 28/37 providers with scoped READY; 81/128 applicable roles READY, 32 Preview, 15 Planned, 20 unsupported. Final combined gate must pass on latest source.
+- r254 Linux restricted workers passed x86_64 and ARM64, but Windows ABI host build failed; fixed on #78 in 5b36d040a4c2ae159ccaad79d1505b435ca87fe8. macOS ARM64 desktop cancellation and security gate remain unresolved. Runtime branch remains separate.
+- Added bilingual 37-provider operational source, 21 reconstructed architecture diagrams, 12 actual native/web/mobile UI captures (web/mobile synthetic API fixture), and source-bound PDF generation/validation on pushes and PRs. 70+23 pages per language, 186 pages total, verified generation and 9 release collector tests on CI 47083984761. The production gate and release assembly now require matching source/run, input/PDF digests and compiled readiness. Current independent plugin lifecycle remains candidate, not operational for compiled providers.
+
 ## Completed in this cycle
 
 - Rebranded main executable, native installers, desktop entry, README EN/IT, UI and icon.
@@ -588,3 +595,996 @@ The v1 Store exports a complete unified logical backup to a new encrypted tar.gz
 ## Aggiornamento operatore — CES funzionale anche su 16 GiB (16 novembre 2026)
 
 L'operatore ha installato e verificato su tutti e tre i nodi RHEL 9.8 **kernel-devel esatto, gcc, gcc-c++, cpp, ksh e make**; gli stessi kernel RHEL 9.8 rimangono in esecuzione. Su ogni disco candidato NSD `wipefs --no-act` non rileva firme visibili (nessuna prova di assenza di dati nascosti o di identita hypervisor). **Decisione aggiornata:** testare CES autentico NFSv4 poi SMB3 anche con 16 GiB, un client e carico minimo; registrare PASS esclusivamente per funzionalita reale, non per hardware/performance IBM. L'evento IBM `total_memory_small` e un TIP e non necessariamente blocca il servizio, ma OOM, servizi unhealthy e perdita VIP invalidano il test. Il nuovo piano si trova in `docs/GPFS_ADSNET_CES_16GB_FUNCTIONAL_R044_IT.md` e il monitor read-only e `scripts/gpfs-lab/11-adsnet-observe-ces-lowmem.sh`. L'installazione IBM, NSD e CES non e stata ancora eseguita dall'assistente.
+
+## r047 — Ceph RGW S3 / MinIO S3 vault and parallel RC gates (16 Nov 2026)
+
+- Stacked on experimental r046 Rust candidate branch (NOT merged to main).
+- New direct Rust S3 SigV4 transport: config validation, HTTPS-only remote,
+  versioning+bucket COMPLIANCE default preflight, create-only encrypted archive
+  upload, response version ID, per-version GetObjectRetention check, manifest-last
+  snapshot publish, digest+age verify and new-directory restore.
+- Provider configuration allows ceph-rgw/minio; AWS keys from environment only.
+  HTTP restricted to explicitly enabled local loopback tests.
+- The real MinIO integration workflow is gated after Production Gate and blocks
+  package/container publication; negative test attempts to delete a locked
+  object version with MinIO admin privileges. Test is NOT PASS until CI finishes.
+- Ceph RGW live Object Lock qualification remains NOT RUN; do not assume
+  MinIO's observed behavior proves Ceph RGW compatibility.
+- New doc docs/S3_WORM_VAULT_R047_IT.md includes the explicit threat model,
+  required independent storage administration and remaining feature gaps.
+- Open RC blockers: native CLI compilation and MinIO live test; Ceph field test;
+  S3 multipart/resume; desktop/server/agent/HA S3 integration; signed manifest
+  catalog and delete-marker recovery; GitHub+Dropbox live account acceptance;
+  strict fencing/limits and signed cross-platform artifacts. GPFS remains
+  experimental and NON-BLOCKING.
+- No stable tag, early-release publication or WORM certification on this
+  development-only branch until real CI and security evidence is reviewed.
+
+- Ulteriore integrazione r047: la GUI Rust espone i comandi S3 preflight,
+  backup, verify e restore con identità age sbloccata in memoria; il server
+  Rust espone status/backup/verify/restore protetti da sessione, CSRF,
+  origin e approvazione recovery. Ancora da certificare con CI e ambiente
+  reale: nessuna dichiarazione di WORM/RC sulla sola presenza delle API.
+- Primo Production Gate r047 fallito per asserzioni statiche della vecchia
+  dependency list; aggiornati scripts/check-production-gate.py e
+  tests/test_multibackup.py. Real WebDAV CI ha fallito senza dettaglio:
+  aggiunti messaggi diagnostici fail-closed sull'attestazione FSTYPE/RO.
+  Il CI più recente deve essere riesaminato, senza considerare i lavori
+  skipped come PASS.
+
+## r048 — WebDAV davfs2 and MinIO S3 WORM CI repairs (16 Nov 2026)
+
+- Hosted WebDAV initially failed from davfs2 Linux readdir EINVAL.
+  The CI runner now configures buf_size 64 before mounting (upstream
+  davfs2 1.7.2 fixes this kernel compatibility regression).
+  Subsequent CI progressed into the Rust scanner but failed on the
+  local davfs2 virtual lost+found recovery directory (EACCES), not on
+  an actual remote WebDAV object.
+- Rust chunk storage has a narrowly scoped exclusion only for the
+  top-level davfs2 virtual lost+found and only when an operator explicitly
+  sets --davfs-cache-not-on-remote on an attested WebDAV input.
+  Hosted CI verifies via HTTPS PROPFIND that the directory is absent on
+  the REMOTE server before opt-in. Any other unreadable path remains a
+  fatal backup error; no silent partial success.
+- Added contextual mounted source scan/open/read errors for diagnosis.
+- MinIO image quay.io/minio/minio:latest is unavailable (registry
+  unauthorized following upstream withdrawal). Hosted S3 CI now builds
+  the pinned official MinIO source RELEASE.2025-10-15T17-29-55Z using
+  Go, starts an isolated temporary real MinIO server, and uses awscli.
+  It checks bucket versioning, Object Lock COMPLIANCE, encrypted backup,
+  pinned-version verification/restore, bad age identity, working delete
+  control on the unlocked test bucket, and denied version-specific delete
+  of the WORM-retained object.
+- No certification claim from code alone. The newest feature head must
+  finish real WebDAV, MinIO, and Production Gate acceptance successfully.
+  Ceph RGW requires its own independent field test; not certified here.
+- All work remains in draft PR #20 on r047; no release or merge promoted.
+
+## r050 — Supporto RustFS S3 WORM e CI reale (16 Nov 2026)
+
+- Nuovo provider di storage vault S3 `rustfs` nel core Rust e nella GUI,
+  con identici requisiti di sicurezza di MinIO e Ceph: HTTPS o HTTP solo
+  su loopback per test, bucket versioning Enabled, Object Lock COMPLIANCE,
+  versionId valido, retention sulle versioni, archivio cifrato age e
+  restore sicuro.
+- Nuovo test CI con server reale, non mock:
+  .github/workflows/s3-rustfs-live-r050.yml e
+  scripts/ci/s3-worm-rustfs-live.sh. Usa l'immagine ufficiale versionata
+  rustfs/rustfs:1.0.3, storage tmpfs effimero, account S3 generato per
+  il job, due bucket, verifica object lock, backup/restore, bad key,
+  rifiuto DELETE su versione WORM e rifiuto accorciamento retention.
+- La matrice multi-backend è in docs/S3_VAULT_STORAGE_MATRIX_R050_IT.md.
+  MinIO: PASS reale precedente. Ceph: NOT PASS finché il nuovo workflow
+  con Rook v1.20.9 non è verde; corretto l'errore d'installazione delle
+  CR CSI non necessarie per object-store-only. RustFS: NOT PASS fino
+  all'esito reale del workflow dedicato.
+- Il PASS RustFS qualifica solo il percorso server singolo e API
+  COMPLIANCE testate, non storage distribuito né resistenza ad
+  amministratore host/root o cancellazione distruttiva del cluster.
+- Ramo feature/r049-ceph-rgw-real-cluster-s3-certification e PR #21:
+  nessun merge/RC prima dei test Ceph e RustFS e delle verifiche
+  rimanenti di production gate.
+
+## r052 — CI minutes optimization (16 Nov 2026)
+
+CI trigger policy corrected to use actual changed files in feature push events, not the cumulative pull request diff. Fast component selection now compares the pushed SHA range. Heavy real protocol/database/Oracle checks run automatically only on relevant push modifications; Ceph RGW and duplicate independent MinIO run only on explicit PR labels / workflow_dispatch. Full Production CI for draft PR is opt-in and required on the final SHA before RC, but still runs for code on main and v* tags. Lightweight static CI policy validation replaces expensive automatic workflow-self-change acceptance runs. Current Ceph RGW genuine 3 MON/3 OSD qualification remains FAIL after timeout, do not mark certified or retry without diagnosis. RustFS/MinIO real S3 WORM last tested successfully. Details: docs/CI_MINUTES_POLICY_R051_IT.md. No release or merge performed.
+
+## r055 — Rust RC evidence inventory (16 Nov 2026)
+
+Rust S3 vault native dedicated plugin catalog PREVIEW on destination/restore-source only; no generic S3 input certification. Rust core/server/agent/desktop builds previously PASS, but provider parity not complete. Explicit verified real test coverage and missing provider gaps: docs/PLUGIN_CERTIFICATION_R055_IT.md. RC candidate scope and blockers: docs/RC_R055_CANDIDATE_SCOPE_IT.md. Ceph RGW diagnostic real CI 43829457157 has been started; no Ceph certification until PASS. Avoid broad real NFS/SMB and Lustre CI on plugin registry metadata-only changes (focused Rust tests suffice). PR #21 remains draft, no RC published.
+
+## r067 — fix and targeted RC validation (16 Nov 2026)
+
+- Corrected live PostgreSQL 16 monitoring-token issuance failure: `$4::integer * INTERVAL '1 day'` explicitly types token lifetime; prior run 43839136135 failed with PostgreSQL Float8 vs Rust i32 (`ToSql(3)`).
+- Extended real PostgreSQL test with exactly 4 checksum-pinned migrations, repeated initializer preserving versions/checksums, token revocation and out-of-range validation. This is real PostgreSQL, not an offline mock.
+- Monitoring REST (scope `monitor.read`) now removes encrypted-backup manifests from the returned status JSON. Full detailed manifests remain within the authenticated admin-only backup UI.
+- Narrowed real PostgreSQL HA acceptance workflow triggers to DB/monitoring/agent modules; Rust focused compile covers unrelated server Rust files. Do not repeat full CI on every small patch.
+- Latest upstream Ceph run 43832467180 is **FAIL despite 3 MON quorum, 3 OSD UP+IN and RGW running**, because the three OSDs are reported under a single kind worker/CRUSH host. The multi-node placement attestation is mandatory; a green MinIO/RustFS result is not Ceph certification. Need truly isolated per-worker OSD devices or a PVC-backed Ceph lab.
+- The stack of draft PRs (#10–14, #20–22) remains unmerged; no RC tag or new stable assets. For exact gate evidence see `docs/RC_READINESS_R067_IT.md`.
+
+## r071-r082 — evidenza RC verificata, 16 novembre 2026
+
+- PostgreSQL: r071 aggiunge heartbeat lease 45s e fencing anti-replay per backup DB nel WORM; CI PostgreSQL reale https://github.com/desalvo/multi-backup/actions/runs/43843182470 e Rust https://github.com/desalvo/multi-backup/actions/runs/43843182685 sono PASS. SNMP standalone read-only evita le migrazioni dello schema al polling; PG https://github.com/desalvo/multi-backup/actions/runs/43846716012 e Rust https://github.com/desalvo/multi-backup/actions/runs/43846715919 PASS nei job eseguiti.
+- Bare metal: RPM nativo Rust installato, testato con vere dipendenze DNF e disinstallato su Rocky Linux 9 x86_64, preservando dati: PASS https://github.com/desalvo/multi-backup/actions/runs/43846119136. Matrice 12 OS/CPU, aggiornamenti e certificazioni firma non ancora finali.
+- RustFS: real server 1.0.3 con backup/verify/restore age e Object Lock COMPLIANCE PASS https://github.com/desalvo/multi-backup/actions/runs/43844964347. MinIO PASS precedente. Ceph RGW https://github.com/desalvo/multi-backup/actions/runs/43846329965 FAIL nonostante MON, OSD e RGW reali: pod OSD non collocati sulle rispettive allocazioni disco-worker; correzione guardata r079 e singolo collaudo reale https://github.com/desalvo/multi-backup/actions/runs/43848726571 avviato. NON dichiarare Ceph certificato prima di esito positivo.
+- PVE/PBS: Rust API read-only per inventario QEMU/LXC e datastore, con HTTPS e token scoped, test focused https://github.com/desalvo/multi-backup/actions/runs/43845460116 PASS. Nessun backup live/offline/restauro PVE/PBS pronto. VMware/oVirt VM-only Planned, CT solo su API native vendor documentate e validate per versione.
+- Distribuzione Rust: il workflow release ora raccoglie senza ricompilazione PyInstaller i veri artefatti GUI/CLI/agent prodotti dalla stessa Production CI, con matrice obbligatoria, checksum e manifest; stable resta bloccata fino alle firme. Workflow legacy mantenuto soltanto come riferimento e non chiamato dal nuovo publisher. Non ancora eseguita full CI di release sul SHA finale.
+- Sicurezza: gate statici anti-esposizione PostgreSQL 5432, Patroni 8008, etcd 2379/2380 e HAProxy loopback 6432, TLS verificato, guard OSD. CI leggera https://github.com/desalvo/multi-backup/actions/runs/43849085464 PASS. Non sostituisce scansioni reali dall'esterno né failover Patroni.
+- RC: ancora necessari DR combinato database+dati su cluster vuoto, real Patroni 3-nodi/split-brain/failback, test sicurezza monitoring REST/SNMPv3 e rete esterna, installer/update/rollback e firme, ultima full Production CI sullo SHA finale, merge ordinato della catena PR. GitHub/Dropbox test-account e hypervisor non qualificati restano fuori da RC limitata.
+
+One-line English commit summary: Harden PostgreSQL WORM leases, certify Rocky 9 Rust RPM installation, replace Python release repackaging with verified Rust artifacts, gate private database networking, and extend guarded Ceph/PVE-PBS acceptance.
+
+
+## r083 — WORM-pinned isolated disaster recovery script hardening (16 Nov 2026)
+
+- Fixed offline `scripts/db-disaster-restore.sh`: pinned S3 manifest versions must be used for **both verify and restore**. The DB variable `MULTI_BACKUP_DR_DB_MANIFEST_VERSION` now reaches restore; the paired data archive supports `MULTI_BACKUP_DR_DATA_MANIFEST_VERSION` on verify and restore. This permits access to retained versions hidden by S3 delete markers when the operator supplies the recorded version IDs.
+- Fail closed if the stage root is not operator-owned or is not empty, and reject a data manifest pin without a paired data snapshot. Existing guards still require isolated NEW EMPTY PostgreSQL primary, explicit opt-in, local service stopped, private 0700 staging, and no overwrite.
+- Seven isolated shell drill tests verify pinned flags, unpinned mode, empty-root, standby, existing user objects, missing confirmation, and unmatched data receipt; all 7 PASS locally. The lightweight CI policy workflow runs `bash -n` plus the drill on relevant changes.
+- **Not a live DR qualification**: these tests use mocked commands. Combined DB+data consistency and genuine pg_dump→age→S3 WORM→pg_restore in an isolated PostgreSQL cluster remain a blocking RC acceptance. Patroni HA / split brain / release signing / final Production Gate also remain outstanding.
+
+One-line English commit summary: Preserve pinned WORM manifest versions across database and data disaster restores, refuse unsafe staging, and add seven isolated RC regression drills.
+
+
+## r084 — disposable real DB+data disaster-restore acceptance lab (16 Nov 2026)
+
+- Added `scripts/ci/db-disaster-rustfs-live.sh` to the existing **real RustFS S3 WORM** CI suite (reuses its actual disposable RustFS 1.0.3 bucket/container to avoid a second expensive provider spin-up). The test provisions a separate ephemeral PostgreSQL 16 instance and a source/empty target database; streams a real `pg_dump -Fc` into age, commits both the encrypted PostgreSQL dump and associated data archive through the native Rust S3 WORM adapter.
+- The test creates unversioned S3 delete markers over **both** retained manifests, invokes the hardened offline DR script with independent pinned `manifest_version` receipts, compares restored SQL rows and files byte-for-byte, and checks refusal of a second restore to a now-populated target. Host-only credentials, loopback-only ports, container cleanup, ephemeral keys and fresh data.
+- **Qualification is pending** until the real GitHub Actions job completes successfully on this SHA. A syntactically correct script does NOT count as a successful PostgreSQL/RustFS test. Even PASS will certify only this ephemeral RustFS+PG16 lab, not synchronized production DB+data snapshots, Patroni failover, Ceph RGW, physical failure domains, release signing or cross-OS installers.
+
+One-line English commit summary: Add a real ephemeral PostgreSQL-to-RustFS WORM disaster-restore drill with pinned DB/data receipts and fail-closed repeated-restore checks.
+
+
+## r085 — real PG16 + RustFS WORM disaster-recovery evidence (16 Nov 2026)
+
+- **PASS on exact functional SHA `aca51a4ed6d126b3e2af7e1c94a8fbfea412995e`**: GitHub Actions https://github.com/desalvo/multi-backup/actions/runs/43866257791 ran real RustFS 1.0.3 S3 Object Lock COMPLIANCE plus ephemeral real PostgreSQL 16. The logs confirm `DB logical restore completed into new empty cluster`, `PASS real isolated PG16 -> age -> RustFS WORM -> pinned DB+data restore`, and final RustFS negative-delete/retention suite PASS. The current lightweight static CI https://github.com/desalvo/multi-backup/actions/runs/43866257960 is also **PASS**.
+- Scope of certification: encrypted PostgreSQL logical dump, separate data backup, S3 WORM retained-version recovery after paired manifest delete markers, byte-exact data/row verification and fail-closed repeat restore, all on **one disposable GitHub-hosted runner**, not a live production environment.
+- Does NOT certify coordinated transactional point-in-time snapshots of a production DB with an independently running filesystem data backup, server application resume, three-node Patroni/etcd, recovery on distinct failure-domain hosts, Ceph RGW, OS installer signatures or native update/rollback.
+- Remaining narrow RC release gates: final SHA full Production Gate, release installation/update/rollback/firma on supported native target platforms, HTTPS monitor token revocation/SNMPv3 and network isolation acceptance, review of PR stacking/mergeability and a documented limited-provider scope. HA RC additionally requires real 3-node primary kill, DCS partition, fencing, synchronous standby promotion, no split brain, node rejoin and client failover.
+- Ceph 3-node kind RGW trial https://github.com/desalvo/multi-backup/actions/runs/43848726571 remains **FAIL** despite running MON/OSD/RGW; 89 PG remained remapped and a 320s readiness deadline expired after CRUSH reconciliation. Ceph remains outside limited RC, GPFS experimental and non-blocking; PVE/PBS backup engines, VMware/oVirt, GitHub/Dropbox authenticated field integrations are not certified.
+
+One-line English commit summary: Record real PostgreSQL and RustFS WORM disaster-recovery PASS evidence while keeping HA, Ceph and signed RC publication gated.
+
+
+## r086–r112 — Ceph RGW and real HA acceptance engineering (16 Nov 2026)
+
+- **Ceph RGW**: r086–r088 repair the Rook OSD pod's *actual* `ROOK_CRUSHMAP_HOSTNAME` as well as its Kubernetes nodeSelector and require three distinct CRUSH hosts, real OSD IDs/devices, 3 MON quorum, 3 OSD UP/IN and all PGs `active+clean` without remapping. The real Rook/Ceph 20.2.4 lab [43868812396](https://github.com/desalvo/multi-backup/actions/runs/43868812396) confirmed three distributed OSDs/89 clean PGs, but the first guard incorrectly read `num_remapped_pgs` from `pgmap` rather than `osdmap`: false-negative. r097 repaired this with negative tests. [43870989879](https://github.com/desalvo/multi-backup/actions/runs/43870989879) again proved 3 MON, 3 real OSD, 89 clean PG, RGW live but was blocked by another conservative false-negative: Ceph 20.2.4 status contains `monmap.num_mons=3` without optional `monmap.mons`. r107 repaired the strict MON count/quorum parser and added compact-format regression tests; cheap CI [43873254293](https://github.com/desalvo/multi-backup/actions/runs/43873254293) PASS. One-shot real Ceph [43873411605](https://github.com/desalvo/multi-backup/actions/runs/43873411605) checks genuine RGW Object Lock COMPLIANCE, denied retained-version deletion/shortening and age encrypted pinned manifest rescue after delete marker. **Do not certify Ceph WORM without the final end-to-end job PASS.** Three kind workers share one physical runner, not independent physical failure domains.
+- **HAProxy**: r089–r090 add actual HAProxy/TLS three-backend test verifying `GET /primary`, valid server CA/SNI, automatic routing change, no stale write fallback and invalid-SAN refusal. [43869197926](https://github.com/desalvo/multi-backup/actions/runs/43869197926) PASS, but responders intentionally simulate Patroni.
+- **Patroni PostgreSQL16 / etcd**: r091–r112 introduce a real disposable three-process PG16/Patroni + three-member mutually authenticated TLS etcd test. Once the loopback certificate included its actual 127.0.0.1 source IP SAN (without disabling verification), real etcd quorum and three genuine PostgreSQL instances with streaming replicas were achieved [43871725242](https://github.com/desalvo/multi-backup/actions/runs/43871725242). The HA release gate remains FAIL: a leader crash happened before DCS publication of a sync candidate or the test incorrectly interpreted PostgreSQL/Patroni readiness. r103–r111 separate elected write primary from DCS-confirmed sync election and accept real `streaming` state, with independent `GET /sync` check; one-shot [43874152163](https://github.com/desalvo/multi-backup/actions/runs/43874152163) still requires final examination. Do not claim failover, rejoin or split-brain fencing certified until the actual code path passes.
+- r105/r106 add cheap fail-closed CI regression guards for HTTPS/mTLS/private PostgreSQL/etcd, synchronous strict, one-shot targeted real HA tests, no synthetic PASS, and Python syntax. Lightweight runs [43872963782](https://github.com/desalvo/multi-backup/actions/runs/43872963782) and [43873629288](https://github.com/desalvo/multi-backup/actions/runs/43873629288) PASS.
+- Earlier isolated PG16+RustFS WORM database/data disaster restore [43866257791](https://github.com/desalvo/multi-backup/actions/runs/43866257791) remains PASS within its real single-runner profile. Final candidate SHA full Production Gate, native installers/signatures/notarization, monitoring REST HTTPS/SNMPv3, private network field acceptance, HA three-independent-host validation and PR-stack reconciliation **still block an HA RC**. GPFS experimental/nonblocking. PVE/PBS backup engines and VMware/oVirt VM integrations remain planned/unqualified; inventory-only is not backup.
+
+One-line English commit summary: Repair real Ceph CRUSH and compact status attestation, add Patroni HTTPS primary routing and genuine mTLS etcd/PG HA fault-injection gates, and preserve fail-closed RC qualification.
+
+
+## r115 — GENUINE Ceph RGW S3 WORM multi-node virtual acceptance PASS (16 Nov 2026)
+
+- **CERTIFIED for the EXACT tested Ceph/Rook profile:** [real GitHub Actions #43873411605](https://github.com/desalvo/multi-backup/actions/runs/43873411605), tested SHA `05c128a57f4050c927d975bf59b390005d0471b0`, **SUCCESS**, including actual Rook 1.20.9 / Ceph 20.2.4, three MON in quorum, 3 real UP/IN OSDs on three distinct virtual kind worker/CRUSH host nodes and 89 placement groups all `active+clean` (zero remapped).
+- The very same real S3 RGW account confirms delete of unprotected control object, Ceph S3 bucket versioning and Object Lock COMPLIANCE preflight; Rust CLI age-encrypted backup, authenticated verify and byte-identical restore; denies deletion of retained object *version* and shortening of retention, verifies retention unchanged, rejects wrong age identity and overwrite, creates malicious unversioned manifest delete marker, verifies unpinned lookup fails and pinned manifest version restores ciphertext byte-for-byte. Logs include `CEPH REAL CLUSTER: PASS`, `PASS: real Ceph RGW S3 COMPLIANCE retention, denied deletion, Rust age restore and pinned recovery after delete marker`, and `PASS: real multi-node Ceph RGW S3 native Rust WORM acceptance`.
+- **Scope limitation:** 3 virtual kind workers on one physical hosted runner, ephemeral loop-backed OSD devices, not 3 physically independent hosts, server/admin-root compromise certification, sustained multi-TB resilience or Ceph storage fault-domain disaster recovery. This is genuine Ceph RGW S3 interoperability/WORM functional evidence; it must not be described as physical HA certification.
+- Remaining RC/HA release blockers are real Patroni failure+rejoin and quorum fencing, full Production Gate on final SHA, signed/notarized native installers, live HTTP REST+SNMPv3/network security acceptance and PR mergeability. GPFS experimental; hypervisor backup/restore and live Dropbox/GitHub accounts unqualified.
+
+One-line English commit summary: Certify genuine three-worker Ceph RGW Object Lock WORM backup, deletion denial and pinned age restore with real CI PASS.
+
+
+## r116–r121 — Patroni sync-mode fault injection and real SNMPv3 transport acceptance (16 Nov 2026)
+
+- Real Net-SNMP v3 SHA/AES **authPriv** on `127.0.0.1:11611` with owner-only ephemeral credential files, correct scoped read-only view and extend output: actual hosted CI [43875372585](https://github.com/desalvo/multi-backup/actions/runs/43875372585) **PASS**. Actual wrong auth-key rejected; v2c `public` rejected with v3-only configuration; process bound only on loopback. The metrics producer in this isolated protocol test is a synthetic echo replacement, so it does **not** qualify full Rust-native metrics delivery or external SNMPv3 network deployments.
+- Patroni real 3-etcd mTLS and 3-PG16 HA [43874152163](https://github.com/desalvo/multi-backup/actions/runs/43874152163) **FAIL** as a complete gate, but the log confirms a pre-crash Patroni DCS-approved synchronous standby and automatic new-primary promotion after the former leader crash. The strict-mode CI originally demanded a new synchronous standby immediately before allowing former-primary rejoin. r114 corrected the acceptance order: verify durable acknowledged row on newly elected primary, reject unsafe writes when no synchronous standby, rejoin old leader and wait for DCS-qualified sync, then test protected writes and DCS majority-loss fencing.
+- Subsequent complete real test [43874914217](https://github.com/desalvo/multi-backup/actions/runs/43874914217) **FAIL** during startup due inconsistent role/state representation of the DCS sync standby. r119 now consults actual Patroni `GET /sync` 200 as the authoritative DCS role check, retains PostgreSQL sync-state confirmation before crashing primary, waits for safe initial election and records redacted /cluster/replication diagnostics on a failure. One-shot real run [r120 one-shot run pending confirmation](https://github.com/desalvo/multi-backup/actions/workflows/patroni-etcd-real-ha-r093.yml) is NOT CERTIFIED in this status document until its exact run ID and outcome are checked. Never equate HAProxy mock-responder acceptance with full Patroni/etcd distributed failover.
+- Ceph real Rook-Ceph RGW WORM [43873411605](https://github.com/desalvo/multi-backup/actions/runs/43873411605) remains PASS on exact SHA and scope in r115; full signed RC and physical-host HA acceptance remain separate.
+
+One-line English commit summary: Qualify real Ceph RGW WORM and SNMPv3 authPriv, and harden genuine Patroni synchronous failover and quorum-fencing acceptance without relaxing release gates.
+
+
+## r127 — Production Gate Python matrix PyYAML bootstrap repair
+
+- The exact [full Production CI failure 43881879293](https://github.com/desalvo/multi-backup/actions/runs/43881879293) on the security fix PR is a reproducible **CI environment error**: Python 3.11 test discovery loads `tests/test_db_network_isolation_r081.py` which imports `scripts/ci/check-private-db-exposure.py`, requiring `yaml`, but PyYAML was installed only *later* in the security-audit setup. The 158 discovered tests stopped with `ModuleNotFoundError: No module named 'yaml'`.
+- Install `PyYAML>=6,<7` in the **three existing Python runtime setup steps** (3.11, 3.12, 3.13) before their unit suite, avoiding CI-only dependency additions to the shipped application. Added an independent cheap workflow-regression test that checks all three environment setups.
+- Full Production Gate remains **NOT CERTIFIED** until a successful exact-candidate-SHA run; this repair only removes the evidenced environment blocker. The previously verified PostgreSQL/MinIO/RustFS/Ceph test results and HA failures retain their own scope. GPFS remains suspended/outside the RC.
+
+One-line English commit summary: Install CI-only PyYAML before all Python test suites and prevent production-gate dependency regression.
+
+
+## r128 — eliminate HA strict-mode race by genuine two-standby kill (16 November 2026)
+
+- The latest real [Patroni/etcd job #43876968124](https://github.com/desalvo/multi-backup/actions/runs/43876968124) reached automatic promotion and recovered the pre-crash acknowledged row, but incorrectly inferred an unsafe new-primary write solely from a missing DCS `/sync` response immediately before a SQL commit. Its own diagnostics show PostgreSQL's new synchronous sender was already connected by the error report (`mb-node1|sync|streaming`), a **time-of-check/time-of-use ambiguity**.
+- The r128 acceptance drill now explicitly terminates the **remaining second standby** and its PostgreSQL process in addition to the old primary, independently confirms the new primary has **zero streaming synchronous senders** and no DCS `/sync` endpoint, then submits a timed write while BOTH peers remain down. Any successful commit under this controlled absence remains a blocking real HA FAIL, never silently reclassified as success.
+- The old primary must rejoin and become a DCS-qualified synchronous standby, an acknowledged write must survive, then the other standby must rejoin before an independent DCS-quorum-loss write-fencing drill. No mock. Existing real mTLS etcd and private PG guards remain mandatory; one-shot CI request r128 is bounded to the disposable GitHub-hosted runner.
+- Scope: three real PG/Patroni processes and three actual TLS etcd members on one runner, not physical three-host failure domains. No RC or HA certification unless this entire exact-SHA real job passes.
+
+One-line English commit summary: Prove strict Patroni fencing with both genuine standbys stopped and require both nodes to rejoin before quorum fault injection.
+
+
+## r130 — HA strict-sync client timeout vs real write fence
+
+- The exact [real HA r128 run 43882693772](https://github.com/desalvo/multi-backup/actions/runs/43882693772) proved a new PostgreSQL primary held `synchronous_standby_names='*'` and `synchronous_commit='remote_apply'` after **both physical standby PostgreSQL processes were stopped**; the timed INSERT never ACKed and `subprocess.run` raised `TimeoutExpired` after nine seconds. Thus the prior complete CI job is **FAIL because the test harness did not handle a blocked client**, not because a committed write bypassed strict replication.
+- The negative probe now configures statement timeout before SQL via `PGOPTIONS`; a PostgreSQL cancellation is accepted only when it specifically reports statement timeout/cancellation. If the backend continues waiting until the client deadline, only this deliberate subprocess timeout is accepted. In both cases the test independently proves the elected primary still answers read-only SQL and no DCS synchronous replica returned. A successful write or unrelated TLS/auth/permission failure remains an immediate HA failure.
+- The test continues after this negative fence and must verify old-leader rejoin, the former second standby's rejoin, acknowledged post-rejoin writes, and failure of stale writes after etcd majority loss. No change to production Patroni strict settings or emergency fail-open override; run one focused bounded real lab r130. GPFS unchanged suspended/out of RC.
+
+One-line English commit summary: Treat validated strict PostgreSQL commit blocking as expected and complete rejoin plus DCS-majority fault injection.
+
+
+## r134 — integrate reviewed native Proxmox PVE/PBS Rust workstreams into RC development branch
+
+- Consolidates the three executable Rust files that passed [r125 real Rust CI 43881321237](https://github.com/desalvo/multi-backup/actions/runs/43881321237) and [r129 real Rust CI 43883196245](https://github.com/desalvo/multi-backup/actions/runs/43883196245) from stacked draft PRs #24/#25 into active `feature/r060-baremetal-server-cluster-vault`. The two provider paths are independent and neither allows deleting existing archives.
+- **PVE preview:** explicitly confirmed one-guest native QEMU VM/LXC CT `vzdump` task trigger (snapshot/suspend/stop), exact HTTPS inventory+node+kind+VMID match, `remove=0`, scoped token, protected UPID and read-only task status; task success is **not** a Multi Backup archive verification.
+- **PBS preview:** scoped TLS read-only datastore snapshot inventory `vm`, `ct`, `host`, strict namespace/identity validation and provenance: PBS verification OK is NOT independently verified encrypted backup or restore.
+- Field work still required: PVE live/offline backup archive ingestion, PBS export verification, create-only restores of VM/CT, test account and real hypervisor certification. VMware/oVirt VM adapters remain planned; CT disabled without documented native support. GPFS suspended/excluded from RC.
+- Production Gate on the final release candidate is mandatory; the integration is a development branch commit, not a stable tag or a released installer.
+
+One-line English commit summary: Integrate passed native PVE vzdump and PBS snapshot inventory Rust adapters into the RC development line.
+
+
+## r138 — verified native HTTPS metrics and TLS cryptoprovider in main RC line
+
+- Integrate previously reviewed secure native Rust monitor+TLS runtime fixes from the r131–r135 branch. Focused Rust [43885772022](https://github.com/desalvo/multi-backup/actions/runs/43885772022) **PASS**; real PostgreSQL [43885772144](https://github.com/desalvo/multi-backup/actions/runs/43885772144) **PASS**; native server HTTPS Prometheus with X.509 CA verification, correct/wrong/missing bearer and plaintext-denial [43885771957](https://github.com/desalvo/multi-backup/actions/runs/43885771957) **PASS**. The test caught and led to a fix for a real rustls multi-provider startup panic.
+- Remote/private VLAN Prometheus now requires TLS **and** bearer; HTTP only loopback. Both REST and Prometheus use owner-only (0600), regular, non-symlinked private TLS keys. One-shot CI request r138 revalidates the integrated development branch SHA (not a stable release).
+- Outstanding: genuine 3-independent-host Patroni split-brain/network partitions, PostgreSQL-backed live REST monitor.read HTTPS, PVE/PBS actual backup-media/restore qualification, VMware/oVirt real backup/restore, signed installers and full final Production Gate. GPFS suspended and excluded.
+
+One-line English commit summary: Consolidate real native Rust HTTPS monitoring, TLS key hardening and cryptoprovider startup fix.
+
+
+## r140 — real SNMPv3 polling now reads the native Rust server's monitoring output
+
+- The earlier real [SNMPv3 acceptance 43875372585](https://github.com/desalvo/multi-backup/actions/runs/43875372585) already verified real Net-SNMP authPriv SHA/AES, wrong auth key rejection, loopback-only bind and v2c denial, but replaced the actual Rust metrics producer with a synthetic `/bin/echo` fixture.
+- The r140 CI compiles the **real Rust `multi-backup-server`** and configures Net-SNMP `extend` to execute its native `monitor-snmp-status`; assertions now require real standalone counters `multi_backup_cluster_nodes_total=1`, `multi_backup_database_primary=0`, plus all previous negative network/auth checks.
+- A PASS proves end-to-end local SNMPv3 → real Rust metrics producer, not cluster-backed remote polling or production host network separation. No fake readings. The change is a targeted CI acceptance gate; release remains blocked until exact final Production Gate and remaining field tests.
+
+One-line English commit summary: Verify SNMPv3 authPriv against the genuine Rust monitoring producer instead of a synthetic echo.
+
+
+## r141 — tested VMware/oVirt native read-only VM inventory merged into active RC development
+
+- Integrated the Rust native `hypervisor-inventory` CLI and module from [r137/PR #27](https://github.com/desalvo/multi-backup/pull/27); source [Rust CI #43886521933](https://github.com/desalvo/multi-backup/actions/runs/43886521933) **PASS**, including native core, desktop and server component tests. vCenter `GET /api/vcenter/vm` with session header and oVirt Engine REST v4 `GET /ovirt-engine/api/vms` with Bearer use TLS, 0600 owner-only config, bounded responses, no redirects or mutation. **VM-only inventory**; CT remains disabled and provider-specific live/offline backup+restore needs real field tests. Remote list may be paginated/incomplete; output explicitly says `inventory_complete=false`.
+- Consolidated PVE QEMU/LXC native `vzdump` task start/status and PBS vm/ct/host snapshot read-only inventory in r134; both previously passed real Rust unit CI and are in active branch. These are not certified encrypted archives or create-only restores.
+- Independent confirmed tests: Ceph RGW Rook 3 virtual workers full S3 COMPLIANCE WORM [43873411605](https://github.com/desalvo/multi-backup/actions/runs/43873411605) PASS; PostgreSQL16/RustFS age+paired DB/data WORM offline disaster restore [43866257791](https://github.com/desalvo/multi-backup/actions/runs/43866257791) PASS; functional 3x actual Patroni PG16 + 3x TLS etcd promotion/strict fencing/rejoin/quorum-loss [43883579584](https://github.com/desalvo/multi-backup/actions/runs/43883579584) PASS, **same ephemeral host** (not 3 distinct physical host/network-fault certification). Integrated real native Rust Prometheus HTTPS/bearer/X.509 [43886988152](https://github.com/desalvo/multi-backup/actions/runs/43886988152), focused Rust [43886988008](https://github.com/desalvo/multi-backup/actions/runs/43886988008), real PostgreSQL [43886987919](https://github.com/desalvo/multi-backup/actions/runs/43886987919) PASS on r138.
+- New SNMPv3 with genuine native Rust metric generator requested in r140; its own job result must be checked (earlier SNMPv3 transport-only [43875372585](https://github.com/desalvo/multi-backup/actions/runs/43875372585) PASS). **No release**: final Production Gate has not passed on the latest branch; earlier full workflow [43881879293](https://github.com/desalvo/multi-backup/actions/runs/43881879293) failed on missing Python PyYAML fixed in r127, but a fresh final-sha Production run must confirm.
+- Remaining RC gates: true independent 3-host network isolation, split-brain/fencing and failback/rejoin; real HTTPS REST monitor.read token lifecycle and external VLAN TLS; real PVE/PBS backup archive/restore and VMware/oVirt native VM backup/restore, or explicitly excluded from a limited RC; macOS/Windows/Linux native install/update/rollback including signature+notarization; end-to-end Production/security gate on exact final SHA; manual operator acceptance. GPFS suspended and excluded from all RC gates.
+
+One-line English commit summary: Consolidate tested VMware and oVirt native VM inventory and refresh evidence-based release gate inventory.
+
+
+## r142 — final targeted acceptance ledger and RC gating, 16 November 2026
+
+The latest consolidated source SHA is r141 `8ebfcde4c12f0212111fab462af19ba722db715f`, with **all three Rust focused component jobs PASS** in [#43887673635](https://github.com/desalvo/multi-backup/actions/runs/43887673635): encrypted core, native desktop compile and server tests. The r140 genuine SNMPv3 authPriv + **actual Rust native monitor-snmp-status** acceptance [#43887445516](https://github.com/desalvo/multi-backup/actions/runs/43887445516) is also **PASS**; wrong key and SNMPv2c were rejected on the isolated loopback lab. The earlier SNMP-only test's synthetic metric limitation is now addressed.
+
+Consolidated code-level acceptance:
+- Real 3-process Patroni/PG16 + 3-process etcd mTLS strict synchronous leader crash/promotion/rejoin/DCS fencing: [#43883579584](https://github.com/desalvo/multi-backup/actions/runs/43883579584) PASS; single host only
+- Rook/Ceph RGW actual 3 virtual Kubernetes worker/OSD+MON WORM COMPLIANCE/negative deletes: [#43873411605](https://github.com/desalvo/multi-backup/actions/runs/43873411605) PASS
+- PostgreSQL16 and RustFS WORM age encrypted paired database/data disaster restore: [#43866257791](https://github.com/desalvo/multi-backup/actions/runs/43866257791) PASS
+- Native Rust Prometheus HTTPS verified CA + bearer and wrong-token/CA/plaintext rejections on integrated r138: [#43886988152](https://github.com/desalvo/multi-backup/actions/runs/43886988152) PASS
+- Native Rust PVE QEMU/LXC single-VM/CT backup task submit/poll and PBS VM/CT/host snapshots: [#43885350815](https://github.com/desalvo/multi-backup/actions/runs/43885350815) PASS, integration r134
+- Native Rust VMware and oVirt VM-only read-only inventories: [#43887673635](https://github.com/desalvo/multi-backup/actions/runs/43887673635) PASS, integration r141; no CT claims
+- Genuine Net-SNMPv3 with native Rust producer: [#43887445516](https://github.com/desalvo/multi-backup/actions/runs/43887445516) PASS, integration r140
+
+**No complete RC:** entire full Production/security gate still NOT PASS on final SHA (earlier failed environment bootstrap fixed in r127 but no final full run); signed/notarized cross-platform native installers and update/rollback, 3-independent-host PostgreSQL/etcd partition/fencing, real REST monitor.read HTTPS+PG lifecycle, and real native hypervisor backup archive+create-only restore remain open. GPFS suspended and excluded from required RC gates. No main merge, release tag or stable publication occurred.
+
+One-line English commit summary: Record green native Rust/SNMP integration evidence and explicit remaining RC release gates.
+
+
+## r154 — integrate parallel tested Rust GUI, server/agents and GPFS protocol plugin (16 Nov 2026)
+
+- GUI r147/r150: real Rust eframe all-provider searchable registry and safe navigation, nonsecret native prefs atomic owner-only 0600. Native GUI focused compile CI [#43897809149](https://github.com/desalvo/multi-backup/actions/runs/43897809149) PASS; updated prefs [#43900053687](https://github.com/desalvo/multi-backup/actions/runs/43900053687) PASS. This is not a finished signed installer/GUI E2E.
+- Server r148: Rust cluster replica now obtains a bounded 1..64 job execution permit **before** claim; default max 4, queued work left durable in PostgreSQL when at capacity. Focused Rust server CI [#43897999559](https://github.com/desalvo/multi-backup/actions/runs/43897999559) PASS. Distributed actual multi-machine and storage manifest fencing remain RC gates.
+- Plugin r143–r145: GPFS client compatibility using standard NFS or Samba mounted protocol, FULL/INC age encrypted and create-only network recovery. Real five-job [#43891408917](https://github.com/desalvo/multi-backup/actions/runs/43891408917) PASS and focused Rust core [#43891649347](https://github.com/desalvo/multi-backup/actions/runs/43891649347) PASS. Explicitly **NOT** real IBM CES/native GPFS certification.
+- Created `docs/PLUGIN_READINESS_R154_IT.md` with all 33 registered input/output source/target statuses and verified CI references. No claims that catalog-only Planned stages imply executable backup.
+- Dedicated Patroni separate-stack netns fault injection being debugged in independent branch; latest documented original functional three-process same-host HA remains PASS #43883579584, physical host HA unqualified. This integration deliberately excludes unpassed netns script.
+- Repeat focused Rust GUI+server+core tests and real NFS/SMB matrix on this exact SHA before any RC promotion. No publication/merge to main.
+
+One-line English commit summary: Integrate verified Rust desktop, guarded server workers and GPFS protocol-only NFS/SMB with a complete 33-plugin readiness matrix.
+
+
+## r157 — genuine three-namespace real network Patroni/etcd acceptance integrated
+
+- [Real HA run 43901963939](https://github.com/desalvo/multi-backup/actions/runs/43901963939) **PASS** with three actual PostgreSQL 16/Patroni and three mutually TLS-authenticated etcd members, each on an independently routed Linux network namespace and point-to-point veth stack on one disposable hosted runner.
+- Six namespace reachability probes PASS; witness transaction ACKed on strict synchronous primary; real `iptables DROP` severed the primary from both peers; surviving etcd majority elected a new primary; previously ACKed WAL remained readable; old isolated primary did NOT acknowledge a write; after healing the old leader rejoined as replica and exactly one primary remained. Explicit teardown cleans only ephemeral host subnetwork/forwarding and namespaces.
+- Earlier [functional HA 43883579584](https://github.com/desalvo/multi-backup/actions/runs/43883579584) remains PASS for leader process crash, strict no-sync write fencing, both standby rejoin and DCS majority-loss blocking.
+- This is **NOT 3 physical hosts/racks or certified external network appliance fault domains**; it certifies genuine isolated Linux network stacks and real peer network partitions. This new integration triggers a one-shot exact-SHA rerun on the active RC feature branch.
+- This r157 work does not complete native installer notarization/signatures, hypervisor backup media+restore or final Production Gate. No main merge or release tag.
+
+One-line English commit summary: Integrate real isolated Patroni PG16 and TLS etcd partition, strict fencing and confirmed failover acceptance.
+
+
+## r158 — server/agent replica capacity and admission startup fail-closed (16 Nov 2026)
+
+- Rust server validates `MULTI_BACKUP_REPLICA_MAX_JOBS` is 1..64 and, when execution is explicitly enabled, that `MULTI_BACKUP_CLUSTER_MAX_ACTIVE_JOBS` is a valid 1..64 number **not exceeding the replica's published PostgreSQL worker capacity**. Invalid configurations abort the server startup instead of accepting jobs the process cannot safely execute.
+- Actual native worker already obtains and holds a local semaphore permit before any durable PG job claim and through lease heartbeat and final status commit (r148). A saturated replica leaves pending jobs in PostgreSQL for other eligible workers. Rust unit tests cover boundary/rejection cases. [Focused server CI 43902435010](https://github.com/desalvo/multi-backup/actions/runs/43902435010) **PASS**.
+- This is admission control, not a certified global exactly-once transaction/storage write fence; real multi-replica network failure testing and manifest atomic fencing remain open. No signed RC/stable release has been issued.
+
+One-line English commit summary: Reject mismatched replica admission limits at server startup before distributing jobs.
+
+
+## r160 — extend PVE Rust recovery prerequisites with actual remote backup media inventory
+
+- Native `plugins pve-backup-media --config-json CONFIG --node NODE --storage STORAGE --guest-id VMID --json` lists provider-identified PVE `vzdump` backup media using the read-only endpoint `GET /api2/json/nodes/NODE/storage/STORAGE/content?content=backup&vmid=VMID`. Bounded HTTPS/no redirect, owner-only scoped token; rejects other guest's VMID, another datastore, unsafe volume paths, duplicates, oversized or malformed responses and cross-provider credentials.
+- Information includes VM/CT subtype when source explicitly provides it, format, volume ID, size/time, protected flag and provider verification outcome. Crucially `multibackup_archive_verified=false`, `exported_to_multibackup=false` and `multibackup_restore_certified=false` regardless of the provider state.
+- [Focused Rust core unit CI 43904400603](https://github.com/desalvo/multi-backup/actions/runs/43904400603) **PASS** on source r159. A real authenticated Proxmox cluster, ciphertext archive capture, restore-new VM/CT and verification against source remain RC/field blockers.
+- Integrated into current Rust RC development line, not main or a release tag; full final Production Gate remains mandatory.
+
+One-line English commit summary: Integrate tested PVE native backup-media inventory with strict per-guest verification provenance.
+
+
+## r161 — native GUI secure provider inventory panels (PVE/PBS/VMware/oVirt)
+
+- The real Rust egui Plugin page now offers owner-only JSON API configuration paths (never persisted in native settings) and read-only actions: PVE/PBS inventory, native PVE per-VMID backup media listing, PBS datastore/namespace snapshot list and VMware/oVirt native VM inventory. Uses actual typed Rust adapters, verified HTTPS and bounded response; no subprocess, shell, destructive VM actions or hidden automatic backup claims.
+- Async worker keeps UI responsive and writes only sanitized/redacted, at most 12k characters, into local inventory preview; a separate success message explicitly says not archived/restored/verified by Multi Backup. Native GUI tests reject persistence of API config path and other credentials, and guard all unavailable operations.
+- PVE per-VMID backup media parser and direct CLI came from r159 and have separate [Rust core CI 43904400603](https://github.com/desalvo/multi-backup/actions/runs/43904400603) PASS. A real physical PVE/PBS/VMware/oVirt lab and create-only VM/CT restore are still unqualified; compile and native GUI runtime acceptance must pass on this branch before merge.
+
+One-line English commit summary: Expose typed read-only PVE/PBS and VMware/oVirt inventories in native Rust GUI without persisting API secrets.
+
+
+## r163 — genuine native Rust egui/Xvfb runtime acceptance
+
+- An opt-in disposable GitHub-hosted runner compiles the actual Rust desktop app, runs its built-in artwork/gradient/catalog self-test, and executes `--smoke` against an actual Xvfb X11 framebuffer and Mesa software OpenGL. This exercises the eframe application loop, native window creation, three rendered frames and graceful close, rather than only `cargo check`.
+- The job uses isolated temporary HOME/XDG config, no real credentials or production archives, and deletes all temporary files on exit. A startup panic, broken graphics/OpenGL setup or inability to close fails CI.
+- A passing job is limited to native Linux GUI runtime. It is not a visual screenshot certification, signed/notarized macOS/Windows installer qualification or complete UI backup and restore journey.
+
+One-line English commit summary: Verify native Rust egui GUI startup and rendering through isolated Xvfb CI.
+
+
+## r164 — secure Rust native hypervisor credential reads (16 Nov 2026)
+
+- On branch `feature/r164-protected-hypervisor-config` (based on r163 Xvfb), all four VMware/oVirt/PVE/PBS read-only inventory adapters now consume token/session files with a common bounded reader. On Unix this opens with O_NOFOLLOW/O_NONBLOCK, checks the descriptor's device/inode against lstat, enforces owner-only mode and verifies maximum size after read; symlink swapping, group-readable tokens and growing files fail closed. Token JSON input buffers are zeroized on drop. Windows permission/TOCTOU parity is still a separate OS acceptance requirement.
+- The first focused CI #43908977857 compiled 115 tests: 114 passed and a NEW fixture failed because it wrote a test file with 0644 rather than required 0600. r164 corrects the fixture without reducing production protections; a new exact-SHA Rust CI PASS is mandatory before claiming certification.
+- r163 separate native Linux GUI Xvfb run #43906909522 PASS, but no cross-platform signing, UI E2E or release acceptance is implied.
+- Keep draft/stacked branch; do not merge to main, tag RC or publish installers until the final unified Production Gate and remaining field acceptance.
+
+One-line English commit summary: Harden native hypervisor credential loading against symlink races and oversized token files, and correct permission test fixture.
+
+
+## r166 — GUI Rust server/agent monitor, atomically fenced agent upload and three-host HA field preflight (16 Nov 2026)
+
+- Branch: `feature/r166-ha-gui-agents-acceptance`, based on exact-SHA tested r164 `adb14dd0`. New GUI page "Server e agenti" connects to a verified HTTPS monitor.read REST endpoint, reads a token from a bounded owner-only file (not persisted) and displays aggregate agent/replica/job/DB health. This is not a native agent job-management GUI, and no credentials are stored in preferences.
+- Server extends the read-only authenticated REST with `GET /v1/agents` returning only counts (online/approved/revoked), not agent identities or profile secrets. Separate read-only API admin access remains scoped and protected.
+- Agent-to-server ciphertext publication uses atomic, same-directory hard link with **no replace** instead of `exists()` followed by `rename()`; concurrency tests verify exactly one winner for a colliding backup ID. An uncommitted ciphertext is retained for reconciliation rather than silently declaring a successful receipt. Agent credential reads use the bounded secure native reader and new agent identity files use no-clobber persistence.
+- New `scripts/ci/ha-three-host-field-r166.py` and manual self-hosted field workflow validate three distinct kernel boot IDs, machine identities, service state and consistent single-leader Patroni membership across independently connected SSH hosts; automatic safe fixture tests are separate. They are **read-only preflight only**, not an executed physical three-node failure test.
+- REQUIRE exact-SHA Rust core/server/desktop focused CI, actual Linux Xvfb GUI runtime, real separate physical host Patroni+etcd failover/fencing/rejoin, agent multi-machine encrypted transfer/restore, signed installers/rollback, production/security CI before RC. Legacy GPFS native certification remains deferred; the NFS/SMB protocol subset is the only supported profile.
+- Do not merge to main, tag RC or distribute unverified installers based on focused tests.
+
+One-line English commit summary: Add native Rust server-agent monitoring, atomic no-clobber encrypted uploads and guarded three-host HA field preflight.
+
+
+### r166 native signed-agent encrypted transfer E2E extension
+
+- Added an ignored-only live PostgreSQL16 test `real_pg_agent_encrypted_upload_no_clobber_and_restore` to the existing disposable DB workflow: generates a real age recipient and ciphertext with the native age CLI; enrolls and approves an Ed25519 device/profile in PG; calls the actual streaming Rust upload handler with signed hash; attests one PostgreSQL receipt and byte-identical age decrypt; blocks duplicate backup ID overwrite and rejects a revoked device. The job installs `age` explicitly; no real account secrets.
+- This tests an in-process handler with genuine PostgreSQL and cryptography, **NOT independent physical agent/server machines, WAN TLS proxy or recovery to a live AFS/VM source**. A passing CI remains scope-limited. Exact SHA CI evidence is needed.
+
+
+## r168 — single-SHA software gate and private self-hosted three-physical-host lab orchestration (16 Nov 2026)
+
+- New **single-SHA** software gate `.github/workflows/software-readiness-r168.yml` on dedicated branch `ci/r168-software-field-gates`: calls the existing Rust unit, real PG16 signed-age agent receipt/restore and native Linux Rust egui Xvfb workflows as **reusable** jobs; builds **one** OCI image for existing gateway and three-Kind-node Kubernetes PostgreSQL verify-full, two-server-replica recovery scripts. Final aggregation requires all four job families SUCCESS; any skipped/failed/cancelled job rejects closure.
+- Existing workflows gain `workflow_call`; full-suite option on Rust-focused workflow reuses its existing jobs, without modifying the original push-path fast filters. Explicit separate concurrency groups avoid calls cancelling one another; on the CI gate branch, old feature-only push workflows are not redundantly triggered.
+- Existing physical three-host HA workflow stays manual; redundant negative fixtures removed from self-hosted execution (already covered by hosted `r166-validation-fast`), runner must be non-root with trusted SSH host fingerprints, serializes lab runs. Added private-repo wrapper and setup guide rather than registering a sensitive lab runner to a public repo; self-hosted is **not installed/connected** here.
+- Real three-physical-host failover/partition fencing and multi-host agent transport still open. Software gate results must be recorded from CI exact commit before any component can be promoted. No main merge, tag or distribution merely because workflow exists.
+
+One-line English commit summary: Reuse single-SHA Rust, PostgreSQL agent, OCI Kubernetes and GUI gates while isolating physical HA on a private ephemeral runner.
+
+
+## r170 — REST monitoring agent/PG integration and full native GUI page render sweep (16 Nov 2026)
+
+- On top of r168 single-SHA software gate, the existing **real PostgreSQL16 signed-age agent upload test** now also calls the same read-only `/v1/status` and `/v1/agents` Rust Axum handlers used by the native GUI, validates schema and aggregate counts, rejects missing/wrong/revoked `monitor.read` token and verifies no secrets/agent profiles or identities are exposed. This extends the existing test fixture, **not a duplicate test job**. It remains an in-process HTTP handler test on genuine PG16, **not remote HTTPS TLS certification**.
+- Native egui GUI monitor response parsing is now separately unit-tested for schema, fail-closed missing counters and actual multiline display, fixing literal escaped `\\n` text. In the **existing** Xvfb smoke job, a single GUI process visits all **ten** sidebar pages and About (three animation/render frames per page), checking visited page labels and successful exit. This is real Linux GUI render acceptance, still not screenshot-perfect UX or Windows/macOS installer acceptance.
+- The existing focused Rust workflow executes full desktop **unit tests**, not only `cargo check`. Existing r168 single-SHA workflow now triggers on changed core/server/desktop/test scripts and still reuses existing PostgreSQL, egui and Kind jobs. Full gate PASS must be confirmed for the new exact SHA.
+- The authoritative **33-plugin and 4-direction RC readiness matrix** is in `docs/RC_READINESS_R170_IT.md`; no untested plugin was promoted to production `Ready`. Field-only items (three independent physical machines, HA disruption, full remote agent TLS, vendor authentication, signed installers, root-resistant WORM) remain open. No release, tag or main merge.
+
+One-line English commit summary: Exercise PostgreSQL-backed monitoring and every Rust GUI page with existing CI suites while retaining honest 33-plugin RC readiness gates.
+
+
+## r173 — fix agent native packaging revision gates without disabling checks (16 Nov 2026)
+
+- The full Production CI primary **security/compatibility gate** passed on exact commit `daec34bb7a951908b322359fbf156b9d5d64c50c` (workflow [#43930325464](https://github.com/desalvo/multi-backup/actions/runs/43930325464)), after fixing Ruff E401 and Bandit B310 without changing their thresholds.
+- Its release matrix uncovered a deterministic obsolete **agent package version assertion**: `scripts/package-rust-agent-unix.sh` and Debian post-install CI demanded literal `r039`, but the compiled Rust agent's reported revision is `0.1.0-r057-native-preview`. Successful Cargo release compilation was being rejected with exit 1 before packaging. Replace both fixed markers with a checked native-preview semantic version plus a numeric revision. This does not change the agent's source version or claim production packaging certification.
+- The r173 fix requires **exact SHA** rerun of the full packaging matrix and pass of every required packaging job. Until the new CI passes, packaging/RC readiness remains open. Physical 3-host Patroni failover and remote TLS agent field acceptance remain open.
+
+One-line English commit summary: Fix stale hardcoded agent revision assertions so native DEB/RPM/PKG packaging validates current Rust preview versions.
+
+
+## r174 — complete software RC1, keep macOS notarization optional ONLY for prerelease (16 Nov 2026)
+
+- **Production CI is now fully green** after the r173 fix: [#43932195582](https://github.com/desalvo/multi-backup/actions/runs/43932195582), final run attempt #2, 32 successful required jobs, 3 intentionally skipped publication/legacy jobs, no failed/cancelled jobs; all **27 Rust-native GUI/agent artifact families** exist, including Darwin arm64/x86_64 DMG and agent PKG, Windows x64, Debian 12/13 amd64+arm64, Rocky/Alma EL8/9/10.
+- Operator explicitly accepted **non-notarized macOS apps in RC only**, not stable. `docs/RELEASE_CANDIDATE_R174_IT.md` declares Gatekeeper limitations, SHA validation and scope. Stable signing policy is unchanged.
+- New `scripts/ci/validate-rc-evidence.py` and negative fixture unit suite `tests/test_rc_evidence_r174.py` pin source commit r173 and CI run #43932195582, require all 32 mandatory jobs, require permitted 3 skip jobs, and check all 27 authentic Rust artifacts from the existing collector. No repeated source test or package compilation.
+- `.github/workflows/rc-candidate-r174.yml` calls **existing distinct** live native Prometheus HTTPS, real SNMPv3 authPriv and real Patroni/etcd netns partition/fencing suites once on the RC policy commit, aggregates them with exact source evidence, collects previously built native Rust outputs and only then publishes immutable `rc-0.1.0-rc.1` **prerelease**. It cannot promote stable, main or legacy code.
+- All 33 plugin stages remain unchanged: do not invent `Ready` for provider plans. Physical three-host network/DR, remote agent TLS field, root-resistant vault and stable signing still require external infrastructure evidence.
+
+One-line English commit summary: Release gated Rust-native RC1 from proven one-SHA artifacts while qualifying monitoring and Patroni netns without requiring notarization in prerelease.
+
+
+## r175 — recover Windows artifact directory layout without retesting qualified binaries (16 Nov 2026)
+
+- RC1 qualification [#43945759433](https://github.com/desalvo/multi-backup/actions/runs/43945759433) passed **four independent jobs** on commit `f314bc3b5043e9ef70fe43c573d6ba84f360158d`: exact native r173 32-job/27-artifact provenance, real Rust Prometheus HTTPS, Net-SNMPv3 authPriv with native Rust producer, and real Patroni/etcd PostgreSQL16 netns network-partition failover/fencing. Its fifth job **correctly denied publishing** because native Windows EXEs from real GitHub artifacts live inside `installers/`, whereas the strict collector accepts only root-level native archives. No RC release was created by the failed job.
+- Added `scripts/ci/normalize-rust-native-artifacts-r175.sh`: checks the *known, exact* two Windows native EXE names and expected artifact directories, rejects symlink/destination overwrite, copies bytes without modification and checks both content and SHA-256; `tests/test_rc_windows_normalize_r175.py` verifies positive, overwrite rejection and symlink rejection.
+- r174 workflow is now manual-only and shares this normalization step. **New** `.github/workflows/rc-publish-r175.yml` reuses the exact four successful r174 jobs through GitHub-provided status at pinned SHA, revalidates **all 32 successful r173 production jobs and 27 native artifacts** without repeating them, and assembles/publicizes only a prerelease in distinct `rc-0.1.0-rc.1` tag namespace (not `v*`, avoiding a duplicate stable full CI). Stable release policy and production notarization requirement remain unchanged.
+- RC is a **software prerelease scope**. Three independent physical hosts, remote multi-machine TLS for agents, root-resistant vault trust-domain separation and vendor plugin integrations remain outside the certified CI scope and must stay described explicitly as open.
+
+One-line English commit summary: Normalize nested Windows installer artifacts byte-for-byte and publish only the already qualified native Rust RC without re-running monitored HA tests.
+
+
+## r177 — RC1 PUBLISHED, exact evidence and remaining external qualification (16 Nov 2026)
+
+- GitHub prerelease **published and API-verified** at https://github.com/desalvo/multi-backup/releases/tag/rc-0.1.0-rc.1 . It is an actual non-draft GitHub release with `prerelease=true` and `target_commitish=1f1a726a3ffed7b46a7498b99891bfb935570865`.
+- Production source CI https://github.com/desalvo/multi-backup/actions/runs/43932195582 **PASS** (32 required successful build/security/platform jobs); additional functional RC run https://github.com/desalvo/multi-backup/actions/runs/43945759433 individually **PASS** for Prometheus HTTPS, SNMPv3 authPriv and real PostgreSQL16/Patroni/etcd NetNS partition/fencing. Its old publisher failed on Windows artifact path; after byte-identical nested/flat layout normalization and regression tests, the final RC publisher https://github.com/desalvo/multi-backup/actions/runs/43947524553 completed **SUCCESS** (2/2 jobs). No duplicated service/HA/production tests in publisher continuation.
+- GitHub release API verified **31 uploaded, nonempty assets**: 12 RPM, 8 DEB, 2 macOS DMG, 2 macOS PKG, 2 Windows EXE, 1 Linux tar.gz, 1 Windows zip, `SHA256SUMS`, `release-manifest.json`, `README-RC-IT.md`. All 27 Rust-native artifact groups are included and all executable binaries are sourced from the one previously certified SHA.
+- **RC-only** exception: macOS notarization and publisher signing omitted per operator request, tagged prerelease (not `v*` stable), stable Production Gate unchanged. `main` unchanged, PR #30 remains Draft for further field work.
+- **Field qualification OPEN:** independent 3-physical-host HA failover, external machine-to-machine agent HTTPS field, WORM Linux root-resistant trust-domain security, full vendor authenticated plugin E2E, Windows/macOS stable-code-signing/notarization and updater rollback. Do not promote such components to physical-production `Ready` based on the software RC.
+
+One-line English commit summary: Record published native Rust RC1 with 31 verified release assets and preserve clear physical/third-party qualification exclusions.
+
+
+## r176 — RC-aware updater, native GUI runtime, queue safety and WORM confirmation
+
+See `docs/RC2_READINESS_R176_IT.md`. Release RC1 is immutable and already published; all new functionality is pending CI on r176 SHA. One-line English commit summary: Add RC-aware native update and rollback groundwork, independent GUI runtime checks, PostgreSQL remote queue safety and WORM manifest readback.
+
+
+## r177 — Native Windows hardware-neutral renderer qualification (16 Nov 2026)
+
+- r176 core/GUI Rust all-target suites PASS #43951219206, live PostgreSQL lease/agent acceptance PASS #43951219113, real RustFS S3 WORM #43951219262 PASS, real MinIO Object Lock #43951357852 PASS.
+- RC1 published macOS GUI window tests arm64 and Intel x86_64 PASS #43951219161; Windows RC1 OpenGL/Glow GUI window **FAIL code 1** on hosted Windows-2025 runner. Do not suppress or reclassify this outcome.
+- New r177 **candidate** switches Windows Rust desktop to native WGPU (DirectX12 capable) while leaving Mac/Linux proven Glow; tests current WGPU build on real Windows-2025 runner, exercising all ten tabs and About, emitting stderr on actual window failure. The published RC1 Windows exe is unchanged; this backend fix must qualify a *new* RC to affect downloadable binaries.
+- Until actual Windows WGPU window CI passes, Mac/Windows GUI cross-platform remains partial. Protected vault under compromised local root, remote distributed dispatcher and privileged system-wide auto-update/rollback remain outstanding; no false global Ready.
+- One-line English commit summary: Add native DirectX/WGPU Windows renderer with real-window CI diagnostics while preserving verified macOS/Linux Glow backend.
+
+
+## r178 — S3/Ceph RGW/RustFS B-In and Dropbox B-Out native Rust previews
+
+Implemented the dedicated S3 version-pinned, independently SHA256-validated streamed input to encrypted age chunks and Dropbox new-object-only, encrypted output with Dropbox metadata content-hash readback. Real RustFS integration test extended for newer-version drift and age restore. A manual, explicitly owner-approved isolated Dropbox test-account workflow is prepared but NOT run automatically. Both registry stages are Preview, never global Ready; direct restore to cloud, multipart resume, physical Ceph field and verified Dropbox credentials remain open. See `docs/PLUGIN_S3_DROPBOX_R178_IT.md`.
+
+One-line English commit summary: Add pinned S3 input and create-only Dropbox output backed by encryption, digest verification and scoped live-test gates.
+
+
+## r179 — protocol-mounted encrypted backup output and restore source
+
+See `docs/PROVIDER_PLUGIN_READINESS_R179_IT.md`. Added dedicated Rust exact-mounted NFS/SMB/WebDAV/CephFS/GlusterFS/Lustre/GPFS-CES/SSHFS encrypted create-only output and remote encrypted readback into a new local directory; instrumented existing NFS/Samba/GlusterFS live workflow. The remaining requested SAN, Oracle, Proxmox, cloud E2E requirements are **not** complete. No overall Ready or RC2 claim. One-line English commit summary: Add safe ciphertext-only mounted output with real network field tests and fail-closed restore.
+
+
+## r180 — pinned SSH stream adapter
+
+Native `ssh_input.rs` streams an exact remote read-only file over strict pinned OpenSSH host keys into encrypted chunk store. The supplied SHA256/length and SSH process success must pass before publish. Existing real OpenSSH CI expanded to test encrypted byte-identical restore and wrong-digest fail-closed. SCP/SFTP B-In batch and any direct SSH B-Out are still Planned; no cross-remote backups claimed. One-line English commit summary: Add strictly pinned SSH B-In streaming encryption, independent digest checks and real-sshd acceptance.
+
+
+## r181 — RBD/PVE output planning, pinned SSH argument compatibility
+
+RBD and PVE B-Out can now be selected in the planner but remain non-executable Stage::Planned, requiring RBD immutable snapshot + new unmapped image / PVE verified vzdump media and non-overwrite restore. Fixed OpenSSH UserKnownHostsFile=KEYFILE argument after real-sshd refusal. Await exact SHA live SSH tests; no fake PASS. One-line English commit summary: Declare secure RBD/PVE output prerequisites and fix pinned OpenSSH known-hosts option.
+
+
+## r182 — Genuine Rook/CephFS 3-OSD field CI, Lustre/KVM native Rust roundtrip and Oracle Free verification
+
+Created genuine CephFS Rook MDS/OSD/Kubernetes FUSE client E2E and genuine Lustre Rocky9 KVM Rust static native FULL/verify/restore + mounted-output E2E CI. Reuses proven Ceph and Lustre labs; no fake mounts or green PASS without actual CI. Oracle Free RMAN/PDB real CI previously PASS; now verifies wrong-age-key refusal and retriggers. OpenAFS **was field-certified** at #43747477666 with exact unchanged AFS Rust module and field script; preserve scope. See docs/PLUGIN_FIELD_READINESS_R182_IT.md. One-line English commit summary: Exercise CephFS and Lustre real lab encrypted backup and recovery, requalify Oracle Free, and recognize verified OpenAFS cell acceptance.
+
+
+## r183 — Real WebDAV and SSHFS mounted B-Out acceptance
+
+Existing authenticated TLS rclone WebDAV/davfs2 live workflow extended with a genuine second writable server/mount, create-only age remote B-Out, independently fetched HTTPS ciphertext, age restore, RO denial and overwrite checks. Existing OpenSSH/SSHFS live workflow extended with real SSHFS RW age B-Out/readback/restore, no-overwrite. No claim before exact-SHA CI. See docs/PLUGIN_FIELD_READINESS_R182_IT.md. One-line English commit summary: Qualify genuine WebDAV and SSHFS encrypted output against writable authenticated remote services.
+
+
+## r187 — Scoped real Lustre and SSHFS PASS; WebDAV DAVFS2 writeback verification
+
+Verified real QEMU Rocky9 Lustre Rust encrypted B-In/B-Out and bytewise create-only recovery (#43993244568 PASS), and authenticated SSHFS RW B-Out (#43992703261 PASS); Oracle Free PDB RMAN pieces (#43992293341 PASS), AFS genuine cell (#43747477666 PASS with identical adapter). WebDAV davfs2 could not use hardlink rename; native WebDAV B-Out now writes ciphertext-only through O_EXCL and its SHA256 marker LAST; CI verifies independently over HTTPS with bounded retries because FUSE writeback can be deferred. Do not call WebDAV independent durability PASS before the next CI completes. CephFS Rook 3-OSD field still running. See docs/PLUGIN_FIELD_READINESS_R182_IT.md.
+
+One-line English commit summary: Add fail-closed DAVFS2 ciphertext publication and real HTTP verification after proven Lustre/SSHFS acceptance.
+
+
+## r188 — Real Ceph RGW versioned S3 input acceptance prepared
+
+Existing 3-MON/3-OSD Rook Ceph RGW S3 WORM live acceptance now includes dedicated S3 B-In from an explicitly pinned old version under a newer current version, independent SHA256, age chunks and bytewise restore; wrong hash refuses commit. Lab execution on the updated SHA is still pending; keep source role Preview. This extends the same lab, never starts a duplicate mock. See docs/PLUGIN_FIELD_READINESS_R182_IT.md.
+
+One-line English commit summary: Extend genuine multi-OSD Ceph RGW lab with version-pinned S3 encrypted input and byte-verified recovery.
+
+
+## r189 — Native HTTPS WebDAV ciphertext B-Out and R-In
+
+Real davfs2 RW CI failed independent remote GET even after bounded 120s, demonstrating deferred FUSE writeback is not sufficient as verified B-Out. Native \`webdav_output.rs\` now uses strict HTTPS BasicAuth scoped config, age-encrypted local-only staging, conditional create-only PUT, exact encrypted remote GET SHA256/size verification and checksum-marker-last. Dedicated CLI also restores remote verified ciphertext to NEW local directory. Real HTTPS rclone server CI rerun required. See docs/PLUGIN_FIELD_READINESS_R182_IT.md. One-line English commit summary: Implement encrypted WebDAV native conditional PUT with independent HTTPS GET and safe create-only restore after FUSE writeback failure.
+
+
+## r190 — Fix Ceph Tentacle actual-MDS status parser
+CephFS first real cluster lab #43992291655 provisioned 3 real OSDs, MON quorum, 1 active MDS, PGs active+clean but CI falsely failed on JSON output shape (`mdsmap` list rather than dict). Fix readiness detection recursively across Ceph versions and rerun genuine Lustre/CephFS field with S3 Ceph RGW B-In. Preserve fail-closed on no active MDS; no synthetic skips. One-line English commit summary: Accept Ceph Tentacle list/dict MDS status while requiring an actual active CephFS daemon.
+
+
+## r191 — WebDAV OS trust-store TLS (strict verification)
+
+First native HTTPS WebDAV test [#43994967648](https://github.com/desalvo/multi-backup/actions/runs/43994967648) **FAILED CLOSED** at \`HEAD\` before any remote write. The native ureq 2.x \`tls\` feature trusts bundled Mozilla roots by default and does not see the disposable CA installed by \`update-ca-certificates\`. Enable the supported ureq \`native-certs\` feature, retaining TLS certificate validation and zero redirects. Transport failures now report ONLY the safe error kind, not URL credentials or token; no \`danger_accept_invalid_certs\` or insecure HTTP fallback. Retest the real TLS WebDAV provider on new SHA before any PASS. Independent PUT/GET and checksum-last remain mandatory.
+
+One-line English commit summary: Honor system-trusted CA certificates for native WebDAV HTTPS without relaxing TLS verification.
+
+
+## r192 — WebDAV native IPv4 lab preflight
+
+The new direct HTTP/WebDAV adapter compiled successfully, but CI [#43995446149](https://github.com/desalvo/multi-backup/actions/runs/43995446149) still failed closed at HEAD with \`ureq::Transport::ConnectionFailed\` (before any writes). The disposable HTTPS server is explicitly bound to \`127.0.0.1\`, while the URL used \`localhost\` and may select IPv6 ::1; the server certificate includes IP SAN 127.0.0.1. The lab now targets the explicit HTTPS **IPv4 loopback** and logs the safe ureq transport reason. TLS remains validated with OS-installed CA, no insecure fallbacks. Await real HTTPS conditional PUT/GET CI PASS before promotion. The registered WebDAV mounted B-In remains separately proven on davfs2 RO.
+
+One-line English commit summary: Pin real WebDAV TLS field host to IPv4 loopback while retaining certificate validation and safe diagnostics.
+
+## r193 — CephFS CephX-v20 and WebDAV certificate chain corrective acceptance
+- Genuine 3-MON / 3-OSD CephFS lab on run 43995191250 had an active MDS but **FAILED** on its Ubuntu 24.04 Ceph 19.2.3 client, incompatible with Ceph Tentacle 20.2.4 aes256k key material. Use a version-pinned Ceph 20.2.4 client image; retain strong keys and actual FUSE mounts; do not log keyring parsing errors or mark E2E PASS until green.
+- Real WebDAV TLS native output on run 43995889270 **FAILED CLOSED** at HEAD without uploads. Replace CI's self-signed leaf used as a root certificate with a distinct disposable CA:TRUE issuer and CA:FALSE server TLS certificate with DNS/IP SAN and serverAuth EKU. Continue strict native root verification, independently download ciphertext and checksum; no insecure fallback.
+- Tests must run on the exact new SHA and complete before RC2 promotion. No release/merge from this change alone.
+
+One-line English commit summary: Fix real CephFS client CephX compatibility and WebDAV trust-chain fixtures without relaxing security.
+
+
+## r194 — native Oracle RMAN-media adapter and Oracle Free CI
+A dedicated Rust Oracle RMAN media provider now rejects non-.bkp and symlinked/empty inputs, encrypts a full verified set in age chunk storage and supports create-only restoration of the pieces. The existing **real Oracle Free RMAN PDB** workflow is updated to exercise the native Rust plugin in both directions, ensure a wrong age key fails, and finish with RMAN RESTORE VALIDATE using only recovered pieces. CI must pass on the exact branch SHA before counting as qualified. The adapter does not yet directly orchestrate RMAN backup, restore a live PDB, perform SCN/redo PITR or preserve advanced Oracle metadata. There is no broad RC2 promotion or physical HA certification by this change.
+
+One-line English commit summary: Add fail-closed native Rust Oracle RMAN media backup and create-only restore with real Oracle Free acceptance.
+
+
+## r195 — native Ceph RBD immutable snapshot provider (CI qualification)
+Implemented a Rust rbd CLI adapter (not raw shell) for a separately approved snapshot with pinned numeric ID, size and SHA256. Uses age chunks, insists on verified source export, restores only into a NEW RBD image with explicit confirmation and exports the result remotely for independent byte verification; refuses overwrite. One actual 3-MON/3-OSD Rook CI cluster is reused to run CephFS and RBD; no false PASS until exact-SHA CI is green. Consistent snapshots for running VM disks, CephFS/RBD cross-service atomicity and host physical loss remain OPEN. One-line English commit summary: Add genuine pinned RBD snapshot encrypted backup and new-image restore to existing three-OSD field acceptance.
+
+
+## r196 — concurrent CephFS .snap and ACL/xattr encrypted metadata path
+New Rust fs_metadata_archive provider streams an ACL/xattr/owner/mtime capable PAX archive from an exact externally attested RO filesystem mount into age chunks without local plaintext staging. Restore uses verified archive into a private RW-mount staging area and Linux renameat2 RENAME_NOREPLACE; never replace existing paths. Genuine Rook/CephFS CI now creates a .snap subtree, mutates the live tree concurrently, mounts the immutable subtree via native ceph-fuse -r, captures ACL/xattrs through libarchive, and verifies restored file bytes, named UID ACL and user xattr. This is **pending exact-SHA CI**; physical-host resilience and coordinated CephFS+RBD/VM snapshots remain unqualified.
+
+One-line English commit summary: Add real CephFS concurrent snapshot ACL/xattr-preserving native Rust PAX backups with create-only recovery tests.
+
+## r196.4 — actual CephFS ACL/xattr lab failure and strict prerequisite correction
+Run [#44000523851](https://github.com/desalvo/multi-backup/actions/runs/44000523851) failed immediately after the proven CephFS/RBD phases because the metadata tools were installed conditionally on MB_FSMETA_LAB inside the client container, but this variable existed only on the GitHub runner. The real metadata acceptance script's silent command -v guard then exited without diagnosis. The pinned client installs bsdtar, acl, attr unconditionally; now missing tools report an explicit error, and Rust rejects symlinks/special file entries before passing source trees to libarchive. No PASS until the new exact-SHA lab finishes fully and verifies ACL/xattr after restore.
+
+One-line English commit summary: Install real CephFS metadata tools in the pod and fail closed on symlinked snapshot entries with clear CI diagnostics.
+
+## r209 — anti-ransomware vault WORM, real DB/PITR and oVirt IMAGEIO Preview (2026-11-17)
+- Native `worm_vault.rs` and CLI `vault-worm` only certify externally enforced S3 Object Lock COMPLIANCE ciphertext, versioned manifest-last, pinned receipt version escrow and age-verified create-only recovery. Separate local `immutable_vault` is **not** root-proof. Genuine RustFS external-service test [#44070336929](https://github.com/desalvo/multi-backup/actions/runs/44070336929) **PASS**, including deletion denial, attacker delete marker and pinned recovery. Neither physical independent host nor root/remote-service takeover was field tested.
+- PostgreSQL 16 native Rust encrypted logical backup/create-only restore [#44072156248](https://github.com/desalvo/multi-backup/actions/runs/44072156248) **PASS**; genuine PostgreSQL WAL PITR plus MariaDB ROW-binlog PITR [#44072156266](https://github.com/desalvo/multi-backup/actions/runs/44072156266) **PASS**. MariaDB Galera 11.4 three-server HA/PITR [#44072156212](https://github.com/desalvo/multi-backup/actions/runs/44072156212) **PASS**; genuine Oracle MySQL 8.4 native InnoDB encrypted B-In/new restore with 150 row/BLOB comparison [#44072156604](https://github.com/desalvo/multi-backup/actions/runs/44072156604) **PASS**. Do not infer complete GTID/PITR or DDL snapshot consistency.
+- Optional native Patroni `Profile.patroni_api` and `patroni_expected_members` enforce leader-lock /primary, trusted HTTPS same host, 3-member healthy cluster and pinned leader/timeline before-and-after the dump and restore. Exact real integrated hosted lab uses three independently running PG16 Patroni/etcd TLS processes and new DB age recovery, without any three-physical-host claim. Real integrated native Patroni database acceptance [#44073298429](https://github.com/desalvo/multi-backup/actions/runs/44073298429) **PASS**: 3 genuine PG16 Patroni/etcd TLS members, leader HTTP /primary (role master in Patroni3), verified encrypted age backup, negative replica gate, create-only new-db restore with SQL witness, leader crash/promotion and PostgreSQL sync safety. Real test does not prove three physical hosts or Patroni coordinated physical WAL PITR.
+- New Rust `ovirt_imageio.rs` and CLI B-In for an independently pre-authorized oVirt READY VM backup and exact IMAGEIO DOWNLOAD ticket, SHA256+bytes before age commit; no remote writes, no native CT, no direct PVE-like VM restore, no OVF/multi-disk. Focused Rust [#44071509315](https://github.com/desalvo/multi-backup/actions/runs/44071509315) **PASS**; hosted-safe preflight [#44071743748](https://github.com/desalvo/multi-backup/actions/runs/44071743748) **PASS**, but real oVirt self-hosted job SKIPPED until a genuine VM backup fixture/approved runner exists.
+- Exact per-provider qualification, limitations, real service and security boundaries are in `docs/PROVIDER_READINESS_R209_IT.md`. No release tag, merge or broad RC2 readiness from these draft paths. 33 total plugin catalog entries remain; other planned adapters are not retroactively implemented.
+
+One-line English commit summary: Implement externally enforced WORM vault and real MySQL/MariaDB/PostgreSQL recovery gates, add strict Patroni leader-lock checks and guarded oVirt IMAGEIO source preview.
+
+
+## r209.5 — Patroni integrated native acceptance green
+On SHA `16b25052a507ee92535be2dc9919e43be040c249`, [CI #44073298429](https://github.com/desalvo/multi-backup/actions/runs/44073298429) **PASS**. Live Patroni 3.2.2 returned `role=master` with `GET /primary HTTP 200`; our adapter now accepts Patroni 3.x `master` OR newer `primary` only when the independent /cluster DCS leader, healthy full membership and timeline agree. Exact real run validated encrypted new-db recovery and fencing before and after a leader crash; all adjacent real database, Galera, WAL/PITR, Oracle, MySQL8.4 and Rust focused suites [#44073214298](https://github.com/desalvo/multi-backup/actions/runs/44073214298), [#44073214023](https://github.com/desalvo/multi-backup/actions/runs/44073214023), [#44073214010](https://github.com/desalvo/multi-backup/actions/runs/44073214010), [#44073213992](https://github.com/desalvo/multi-backup/actions/runs/44073213992), [#44073213941](https://github.com/desalvo/multi-backup/actions/runs/44073213941) **PASS**. Scope remains three real services on one hosted runner, not physical HA test or all-plugins RC gate.
+
+
+## r209.6 — oVirt IMAGEIO format correction
+Do not label an arbitrary imageio byte stream QCOW2. Strict `expected_format` ("raw" or "qcow2") mandatory; use exact extension in encrypted manifest. The field lab independently probes `qemu-img info` (and `qemu-img check` for QCOW2), compares byte SHA and denies wrong key/overwrite. Real oVirt Engine field acceptance remains unperformed absent protected fixture.
+
+One-line English commit summary: Preserve explicit oVirt RAW versus QCOW2 IMAGEIO format through encrypted import and offline verification.
+
+
+## r210 — Vault WORM role separation and oVirt backup-evidence hardening (2026-11-17)
+
+- r209 inherited without merging to `main`. Development on `feature/r210-vault-credential-isolation-ovirt`. Protected release/RC status is unchanged.
+- Native Rust WORM writer now requires only public age recipient and separately scoped `MB_WORM_WRITER_*` S3 credentials, NOT a private age recovery identity. `vault-worm backup --identity` is rejected.
+- Native Rust WORM recovery requires separate `MB_WORM_RECOVERY_*` principal and private age identity. The signed S3 client rejects wrong-role operations, unscoped AWS credentials and the opposite principal in one process. Existing ambient `s3-vault` transport remains compatible.
+- New attestation distinguishes remotely locked ciphertext receipt from **independently verified recoverability**. External IAM and same-host root-compromise guarantees are still explicitly false until field certification.
+- New IAM example policies (separate writer/recovery, prefix scoping, explicit deny on delete/admin) with static CI policy validator and an Italian three-domain (A writer / B Vault / C recovery) real-fault and negative-authentication field qualification runbook in `docs/VAULT_HARDENING_R210_IT.md`.
+- oVirt IMAGEIO pre-issued READ-ONLY backup checks now require actual Engine backup disk membership, snapshot image UUID, exact transfer-to-backup binding, exact disk-format mapping and refuse incomplete incremental checkpoint chains; no actual Engine field test or VM creation/boot/complete restoration.
+- VERIFIED GitHub Actions: RustFS S3 WORM real provider [#44079837799](https://github.com/desalvo/multi-backup/actions/runs/44079837799) PASS; Rust core [#44079974782](https://github.com/desalvo/multi-backup/actions/runs/44079974782) PASS; oVirt Rust/hosted fail-closed [#44080039584](https://github.com/desalvo/multi-backup/actions/runs/44080039584) PASS (**real oVirt job not executed**); static IAM [#44080781351](https://github.com/desalvo/multi-backup/actions/runs/44080781351) PASS. Earlier superseded per-push workflow cancellations are not failures on latest tested code.
+- NOT VERIFIED: provider-side IAM denial under two independently created non-admin credentials, end-to-end oVirt Engine+IMAGEIO genuine VM guest recovery, 3 distinct physical vault/HA hosts, full 33-provider readiness. Remote backup/restore, Oracle/PVE/PBS/VMware and other planned field roles remain explicitly incomplete where no authentic acceptance exists.
+
+One-line English commit summary: Separate WORM writer and recovery authority without age private keys on backup hosts, validate scoped IAM policies, and harden oVirt disk and transfer provenance.
+
+
+## r211 — integrated provider recovery + genuine split IAM field gate (2026-11-17)
+
+- Integration branch `feature/r211-provider-field-certification` stacks on r210/r209/r194; **not merged to main, no release**.
+- Reused and integrated native Rust iSCSI source snapshot, create-only loopback TGT new-LUN restore, PVE vzdump media, PBS image, PVE QEMU/LXC new VM/CT restore and PBS→PVE guest restore. Linux-only commands and pre-existing age store contracts; preview until real PVE/PBS hosts and guest boots. Protected provider runner and field handbook from r205 included. Rust native core [#44083776753](https://github.com/desalvo/multi-backup/actions/runs/44083776753) **PASS**.
+- Real Linux TGT iSCSI network target/initiator B-In and new-LUN B-Out, independent SHA and no overwrite **PASS** [#44084216177](https://github.com/desalvo/multi-backup/actions/runs/44084216177). Earlier [#44083604870](https://github.com/desalvo/multi-backup/actions/runs/44083604870) failed on an intermediate integration commit before the CLI wiring was added; now superseded.
+- Actual Oracle Free PDB/CDB physical RMAN RESTORE/RECOVER and SCN PITR age-roundtrip **PASS** [#44083604906](https://github.com/desalvo/multi-backup/actions/runs/44083604906) from r202 test script integrated into r211.
+- **Real independent IAM principals**: pinned-source MinIO server + mc and two genuinely separate non-admin IAM users, writer create-only and recovery version-specific GET, negative AccessDenied direct S3 GET/DELETE/LIST/PUT/bucket admin, COMPLIANCE retention, exact-age verified NEW restore and wrong-key/overwrite deny **PASS** [#44083904597](https://github.com/desalvo/multi-backup/actions/runs/44083904597). Initial [#44082724618](https://github.com/desalvo/multi-backup/actions/runs/44082724618) rejected unsupported `s3:PutObjectAcl` in disposable MinIO policy; only the MinIO fixture was adjusted, production IAM example retains explicit deny. Not evidence of three independent physical root/host domains.
+- Real RBD 3 OSD, CephFS .snap concurrency ACL/xattr and Lustre QEMU kernel/MDS/OST remain based on verified inherited source and referenced exact test runs: [RBD #44000026264](https://github.com/desalvo/multi-backup/actions/runs/44000026264), [CephFS #44040852185](https://github.com/desalvo/multi-backup/actions/runs/44040852185), [Lustre #43996885195](https://github.com/desalvo/multi-backup/actions/runs/43996885195). Missing physical fault and some metadata fidelity constraints remain.
+- Reused protected bare-metal Redfish HA field tool and corrected callable software readiness workflow. Real PVE/PBS, oVirt Engine and VMware vCenter guest restore field tests remain **NOT EXECUTED**, therefore not READY. The hosted PVE/PBS safety [#44083604986](https://github.com/desalvo/multi-backup/actions/runs/44083604986) PASS proves only denial/syntax, not hypervisor VM/CT execution.
+- Full per-area status, proof scope, external lab prerequisites and explicit noncertifications in `docs/PROVIDER_FIELD_CERTIFICATION_R211_IT.md`.
+
+One-line English commit summary: Integrate genuine iSCSI new-LUN and Oracle PDB/CDB/PITR recovery, qualify separate MinIO WORM IAM principals, and wire protected PVE/PBS and physical HA field gates.
+
+## r212 — native VMware vSphere offline full OVF encryption and create-only recovery (2026-11-17)
+
+- Branch `feature/r212-vmware-native-provider-and-field-gates`, draft PR #49 on r211; no main merge/release.
+- New `rust/src/vmware_ovf.rs` and three native commands: `vmware-ovf-backup` (real powered-off VM only), `vmware-ovf-package-backup` (pre-exported locally fingerprinted OVF+VMDK with **NO VM provenance**), `vmware-ovf-restore-new` (create-only VM import, remain powered-off). Source exact VMware MoRef, owner-only role-scoped VMware credentials, govc SHA256 executable pin, authenticated TLS CA, no ambient proxy/GOVC, strict temporary package member validation, streaming age encrypted chunks/restore, fresh VM name/datastore confirmation and no overwrite. **Offline only**, not full VADP/CBT, online snapshot or live incremental.
+- Rust focused PASS on integrated package path: [#44092243993](https://github.com/desalvo/multi-backup/actions/runs/44092243993). Guarded genuine vCenter/ESXi field workflow hosted-safety PASS [#44091122559](https://github.com/desalvo/multi-backup/actions/runs/44091122559); its real self-hosted job **SKIPPED/NOT RUN** without provider VM and dedicated runner.
+- Upstream official govmomi `vcsim` does not implement actual `ExportVm` NFC. Simulator CI tests a genuine tagged `govc` binary over verified TLS with a deterministic `qemu-img` streamOptimized VMDK/OVF package, age store and `govc import.ovf` NEW simulator VM; it cannot certify true export or vendor guest data. CI result must be checked for exact SHA before claiming simulator PASS.
+- Status is VMware **Preview**, not globally Collaudato; verified field vCenter/ESXi, guest boot/data, VADP/CBT, runtime snapshot/failure modes and license/api permissions remain missing. Same honest flags apply to PVE/PBS, oVirt Engine, 3 real physical HA hosts and physical WORM root resilience; see `docs/PROVIDER_FIELD_CERTIFICATION_R211_IT.md`.
+- Full operator instructions `docs/VMWARE_VSPHERE_NATIVE_R212_IT.md`. No fake VM boot certifications or unsupported CT claims.
+
+One-line English commit summary: Add role-scoped VMware offline OVF encrypted backup and create-only VM restore, independently pinned package import, and protected official provider acceptance gates.
+
+## r212 verifiche finali su GitHub Actions (17 novembre 2026)
+- **PASS** <https://github.com/desalvo/multi-backup/actions/runs/44092243993> — Rust native focused compilation/unit/regression sull'adapter VMware e i plugin integrati.
+- **PASS** <https://github.com/desalvo/multi-backup/actions/runs/44095177198> — official `govc/vcsim` v0.56.2, trusted TLS, generazione OVF e VMDK streamOptimized, fingerprint indipendente, backup age, importazione VM nuova in simulator e controlli negativi. Il simulator non supporta il reale `ExportVm` NFC; il suo manifest lease SHA-1 legacy è usato **esclusivamente nella fixture**. Il SHA256 indipendente del pacchetto e age rimangono obbligatori.
+- **PASS** <https://github.com/desalvo/multi-backup/actions/runs/44095656045> — vero file VMDK `qemu-img` passato da OVF-package B-In a chunk encryption age, restore OVF/VMDK, confronto binario contro la fonte e conversione a RAW con confronto del disco originale; digest errato, chiave errata, overwrite e symlink rifiutati.
+- **PASS hosted SAFETY ONLY** <https://github.com/desalvo/multi-backup/actions/runs/44091122559> — il test distruttivo vCenter rifiuta un runner ordinario. **SKIPPED** vera esecuzione ESXi/vCenter fino a un self-hosted runner autorizzato e una VM usa-e-getta predisposta.
+- **Non collaudati / non implementati completamente**: VMware VADP/CBT, full/incremental live VM, snapshot coerenti con guest application, vero ESXi/vCenter export NFC e clone/new guest boot/integrity; analoghi field per PVE/PBS, oVirt, 3 host fisici, WAL+Patroni e Lustre MDT/OST coordinated restano aperti.
+- La PR r212 è <https://github.com/desalvo/multi-backup/pull/49>, **DRAFT**; non viene promosso alcun plugin universale a READY sulla base di test simulati.
+
+## r213 — nested oVirt and VMware disposable lab provisioning (2026-11-17)
+
+- On cumulative feature branch `feature/r213-ovirt-vmware-laboratories` above r212, no merge to main, no release.
+- New disposable read-only TLS oVirt Engine/IMAGEIO protocol fixture `scripts/ci/ovirt-https-imageio-fixture-r213.py` + native byte-exact encrypted client test `scripts/ci/ovirt-https-imageio-r213.sh`. Strict READY backup, disk membership, bound transfer ticket, independent SHA-256 length, native age ciphertext, new-path recovery; negative wrong-phase/disk/chain/direction/body and owner-only JSON. Hosted CI **PASS** [#44134574398](https://github.com/desalvo/multi-backup/actions/runs/44134574398). **Simulated protocol, NOT genuine oVirt Engine, multi-disk, new VM or boot.**
+- Isolated create-only KVM nested lab provisioner `scripts/labs/provision-hypervisor-r213.py` with safe plan and guarded actual provision. Prebuilt oVirt EL9 Engine VM (8GiB) and EL9 host VM (16GiB) from operator-supplied SHA256-pinned qcow2; optionally nested ESXi VM (16GiB) from legally obtained ISO, NEVER bundles licenses/media. Requires pre-existing non-forwarding isolated libvirt network, 0600 cloud-init, root-owned physical sentinel and dedicated self-hosted nonroot runner, GitHub protected environment plus typed approval. Tests refuse existing VM/disks. No automatic Engine install, ESXi/VCSA install, backup VM restore, running guest modification or cleanup.
+- Hosted plan + negative unsafe-provision checks **PASS** [#44135600536](https://github.com/desalvo/multi-backup/actions/runs/44135600536); actual provisioning job **SKIPPED**, no target KVM host connected.
+- VMware govc simulator and VMDK-age integrity inherited **PASS** [#44095177198](https://github.com/desalvo/multi-backup/actions/runs/44095177198), [#44095656045](https://github.com/desalvo/multi-backup/actions/runs/44095656045). Free Broadcom ESXi U3e is insufficient for VADP/CBT; require licensed vSphere API on genuine host for provider certification.
+- Read full deployment/operator and gating instructions `docs/OVIRT_VMWARE_LABS_R213_IT.md`. Neither oVirt nor VMware is universally READY; actual API versions, VM multi-disk content, VM restore and boot remain unqualified, as do three physically independent HA nodes.
+
+One-line English commit summary: Prepare isolated oVirt and VMware nested KVM laboratories with verified TLS IMAGEIO protocol tests and protected create-only provisioning gates.
+
+## r214 — scoped POSIX and PostgreSQL16 Ready + exact-SHA RC preflight (2026-11-17)
+
+- Branch feature/r214-ready-posix-rc-gate is stacked on r213, NOT merged to main and NOT published as release/tag.
+- Native Rust catalog: 33 plugin IDs, exactly **2 narrowly scoped READY**: POSIX quiesced ordinary regular-file CONTENT-only age backup/restore into new directory (all four roles), PostgreSQL16 single-database FULL logical age backup with create-only restore (input and dedicated restore-output roles ONLY). None of the other 31 provider IDs is Ready.
+- Machine-readable ready_scope guarantees POSIX excludes ACL/xattr, uid/gid, modes, timestamps, hardlinks/symlinks/empty dirs and live consistency; PostgreSQL excludes global roles/ACL, physical PITR/Patroni DCS orchestration and HA. Separate database logical restore is dedicated CLI, NOT a generic filesystem plugin.
+- Generic executable flag now requires two actual Ready roles AND compiled allowlisted POSIX/posix dispatcher; dedicated provider previews cannot acquire generic write rights from stage alone.
+- POSIX encrypted roundtrip unit/integration includes wrong age key, overwrites, symlinks, fake NFS and parity repair. Real PostgreSQL16/MariaDB11 encrypted restore workflow reused from database-live-integration.yml via workflow_call on exact SHA.
+- New rc-preflight-r214.yml fans out full Rust/server/PG agents/GUI/Kubernetes OCI acceptance, actual POSIX age + SQL container suites, Python RC false-READY tests, and only if all positive creates source-matched Linux CLI/agent pre-RC artifact with SHA256SUMS and machine-readable limitations. Never publishes a GitHub Release, stable or tag. Older r174/r175 RC publisher is pinned to old source commit and must NOT be reused.
+- Actual first CI found a test type ambiguity (fixed at 1d1f1fa) and Python RC policy stage-values shadowing (fixed at c86cb817). Follow only the latest exact-SHA Actions run, not superseded failures/cancellations.
+- Operator instructions: docs/RC_READINESS_R214_IT.md. Real full VMware ESXi/VADP, oVirt VM, PVE/PBS and three physical host HA still not accepted and MUST remain Preview.
+- No release, main merge or artifact promotion until all mandatory gates pass.
+
+One-line English commit summary: Qualify scoped POSIX data and PostgreSQL16 logical recovery as Ready and enforce one-source RC preflight across Rust, DB, GUI and Kubernetes.
+
+## r215 — expand nine narrowly scoped Ready paths, exact-SHA real-provider RC gate (2026-11-18)
+
+- Branch feature/r215-scoped-provider-ready-and-rc, stacked above **r214 full CI PASS** run 44187545286 and r213 VMware/oVirt. Draft PR #52; no main merge, tag or official release.
+- 33 catalog plugins. Exactly 9 intended READY only in explicitly declared roles: posix (regular file bytes), s3 (MinIO pinned one versioned object B-In), cephfs (snapshot-attested mounted regular file content B-In + new-directory restore), rbd (pinned full snapshot -> separate NEW RBD image readback), iscsi (kernel RO pinned LUN -> new local loopback TGT LUN), mysql (single MariaDB11.4/MySQL8.4 database full InnoDB logical create-only recovery), postgresql (PG16 single DB logical), oracle (ONLY pre-created RMAN media pieces age/new directory; not auto DB restore), anti-ransomware-vault (MinIO genuine COMPLIANCE ciphertext/manifest versioning, distinct writer/recovery principals, no root-immune claim).
+- Each READY has a public ready_scope with unsupported capability exclusions. 24 other provider IDs remain Preview/Planned/Unsupported. This is NOT complete vendor certification. Native GUI displays the scope.
+- Generic plugin execution stays exclusively compiled POSIX↔POSIX, preventing database/RBD/iSCSI/S3/vault READY role combinations from becoming unsafe arbitrary copy/restore workflows.
+- New scripts/ci/rc-preflight-r215.py validates exact 9 role matrices/33 catalog IDs and same GitHub source SHA/run ID; six field-lab outcomes are mandatory and non-skippable: MySQL8.4, 3OSD CephFS+RBD, kernel TGT iSCSI, Oracle Free RMAN PDB/CDB/PITR, two-principal S3 MinIO WORM.
+- New reusable workflows: scoped-ready-r215.yml (native compiled unit and age test), plus workflow_call on original real-provider workflows for the six field labs (no duplicate scripts). New rc-preflight-r215.yml inherits r214 full software test, SQL live, security audits and adds all six authentic field gates. If every job SUCCESS, builds ONLY same-SHA Linux CLI/agent *CI pre-RC artifact* and machine-readable attested boundaries. No actual publication or Mac/Win binaries.
+- CI first identified outdated Oracle parser expectations in old plugin unit tests (fixed in b779246... and 07c2d3a...) and Oracle/SQL reusable job concurrency collision (fixed in ef0461... / 6a94dd...), neither was ignored.
+- Most recent gate for branch source 07c2d3af137fd4f56bfd71a056c2aa16e84455ed: https://github.com/desalvo/multi-backup/actions/runs/44201723457. Use real run conclusion; when appended it was RUNNING, not yet certified.
+- Remaining provider blockers: genuine VMware vCenter/ESXi VADP+CBT and VM boot; oVirt Engine VM full recovery boot, PVE/PBS VM+CT restore; 3 separate physical HA hosts/fencing; remote SAN multipath/CHAP; GTID/PITR full orchestration, Oracle RAC/ASM/TDE; full filesystem metadata/ACL on generic exports; multi-vendor S3 Object Lock and root/physical ransomware protections.
+- Remaining official cross-platform RC blockers: Mac Silicon+Intel native installer same SHA and verified GUI, Windows installer and actual Windows launch, complete Debian/RPM package installation, signed/provenance/checksums and distribution channels. r174/r175 publisher pinned to old SHA must NOT be invoked as r215.
+- Handoff source of truth: docs/RC_READINESS_R215_IT.md, .github/workflows/rc-preflight-r215.yml, docs/HANDOFF.md and docs/DEVELOPMENT_STATUS.md.
+
+One-line English commit summary: Expand qualified provider READY scopes to nine with five authentic same-SHA field labs and fail-closed pre-RC gates.
+
+- Sixth independent real same-SHA lab added: official MinIO version-pinned single S3 object B-In, independently supplied SHA256, age encrypted store and restore, wrong SHA/version denied. The separate MinIO two-principal IAM WORM lab does not substitute for this test. Workflow run #44202462665 is the exact code SHA 76b34f781b12072ee7682ca4ba442613a55fef33; do not mark success before all six vendor labs complete.
+
+## r216 — 13 scoped READY candidates, 9 vendor labs, true four-platform installable RC0 preview (2026-11-18)
+
+- Branch feature/r216-installable-rc-and-provider-field based on r215; Draft PR #53 https://github.com/desalvo/multi-backup/pull/53 . NO main merge, stable tag, GitHub Release or signed official RC.
+- **CERTIFIED BASELINE**: r215 exact-source full CI 18/18 PASS https://github.com/desalvo/multi-backup/actions/runs/44202991407, nine scoped Ready IDs and Linux CLI+agent CI artifact.
+- Native Rust catalog/GUI expanded four new scoped Ready CANDIDATES: ssh (one hash/length-pinned known_hosts remote file, B-In ONLY); sshfs (exact authenticated FUSE mount quiesced regular bytes; new remote dir + encrypted ciphertext B-Out); webdav (actual TLS Basic Auth davfs2 RO snapshot-attested bytes, conditional ciphertext HTTPS PUT+independent GET+NEW local restore, not generic plaintext output); lustre (real Rocky9 KVM MDT+OST full ordinary-file byte content, new restore and ciphertext B-Out, not full coherent live snapshot or metadata). Catalog total 13 scoped Ready out of 33, remaining 20 not Ready; generic dispatcher remains only POSIX->POSIX.
+- Current run #44210280386 https://github.com/desalvo/multi-backup/actions/runs/44210280386, exact tested source SHA c3a930dc530ea6116238694952242c956506a16b. At last query PASS: Python security/Ruff/Bandit/pip-audit, native 13 Ready Rust contract, genuine OpenSSH, SSHFS FUSE, TLS WebDAV, real MySQL 8.4, PG16/MariaDB11.4, Linux TGT iSCSI, independent MinIO WORM IAM + S3 vault, encrypted chunk/core, signed software agents/PG, genuine 3-node OCI Kubernetes, plus actual native **Ubuntu24 amd64 DEB install/GUI Xvfb/age authenticated recovery/overwrite denial/uninstall**. Native Ubuntu installer artifact #14384928896 (GitHub artifact name rc216-ubuntu24-amd64-native-deb) is available on run.
+- Exact-source remaining when recorded: macOS arm64+x86_64 native Rust Preview.app copied from ad-hoc-signed DMGs with genuine GUI smoke; Windows2025 x64 real Rust Inno installer installed and GUI smoke; Oracle Free physical RMAN PDB/CDB/PITR; KVM Lustre guest; Rook 3 OSD CephFS/RBD; Linux desktop unit/Xvfb. Do NOT promote full r216 RC unless the final Actions conclusion is success. Inspect latest run and avoid treating superseded cancelled runs as certification.
+- .github/workflows/rc-preflight-r216.yml fan-in gates all 9 genuine current-SHA field labs, full Rust+server/agent/GUI/Kubernetes software acceptance, security checks, plus .github/workflows/native-installers-r216.yml on Ubuntu24, macOS Apple+Intel, Windows. On all-green only: 4 platform artifacts, checksum/provenance verification by scripts/ci/verify-platform-artifacts-r216.py, exact-source gate by scripts/ci/rc-preflight-r216.py, and combined Actions RC-preview tarball. No tag/release. Doc docs/RC_READINESS_R216_IT.md and tests/test_rc_preflight_r216.py / tests/test_platform_artifacts_r216.py.
+- **Still NOT READY as a whole infrastructure**: genuine VMware ESXi/vCenter VADP/CBT and guest boot, full oVirt/PVE/PBS VM/CT recovery, three distinct physical hosts HA/fencing, authentic remote SAN CHAP/multipath, complete POSIX ACL/xattr file metadata, Oracle RAC/ASM/TDE, MySQL GTID PITR, provider/host/root physical ransomware immunity, signed Apple Developer ID notarization, Windows Authenticode, Rocky/Alma10 RPM Debian12/13 signed distro matrices and safe auto-update/rollback. Do not mislabel an ad-hoc-signed or unsigned installer as stable/trusted.
+- Earlier c3 build fixed legacy Rust test asserting Lustre=Preview, adjusted to bounded Lustre Ready and kept GPFS/AFS Preview. The first r216 run #44209906643 failed this outdated test and was superseded; #44210280386 is the correct source run.
+- Critical remaining known bug in r213 physical nested lab: root-owned 0600 sentinel required while non-root runner must read it. An operator-owned protected-runner root-owned 0644 public approval marker + protected environment is a possible fix; NOT yet implemented or field-qualified. Keep the physical lab flagged BLOCKED.
+
+One-line English commit summary: Qualify four narrow SSH SSHFS WebDAV Lustre operations and gate installable Rust RC preview on genuine labs and OS installers.
+
+### r216 exact SHA patch and resuming native installation field proof (2026-11-18)
+
+- Full run #44210280386 on c3a930dc530ea6116238694952242c956506a16b proved genuine Ubuntu24 AMD64 DEB install, macOS arm64 ad-hoc DMG GUI app copy, real Oracle Free PDB/CDB/SCN PITR, CephFS/RBD, HTTPS WebDAV, SSH/SSHFS, Rust 13 Ready policy and server Kubernetes software; macOS Intel, Windows and Lustre were not concluded when revised source superseded this run. Do NOT call cancelled final run fully green.
+- Identified deterministically that the Ubuntu installer generator produces SHA256SUMS recorded as packages/filename.deb before artifact upload flattens the path. Hardened scripts/ci/verify-platform-artifacts-r216.py allows only that precise packages/ prefix in the Ubuntu record, still excludes all arbitrary paths/traversal and independently hashes every installer. The test fixture now matches real output.
+- Corrected historical native install metadata: macOS Rust CFBundleVersion 216 (was 38), Windows Rust Inno AppVersion 0.1.0-r216-rc0 and VersionInfoVersion 0.1.0.216 (was r038).
+- Correct current source full test: GitHub Actions #44211992378 at source SHA 059ebcd3906f77c435748282ae86a2883ab3d3f5. Status at this handoff still QUEUED/RUNNING; do not predeclare success. Last fully green baseline r215 #44202991407.
+- No main merge, stable tag, release, Apple Developer ID notarization or Windows Authenticode. Real VM/hypervisor/three physical host HA remain outside certified scope.
+
+One-line English commit summary: Normalize Ubuntu SHA checksum path and version native Mac and Windows RC0 installers with exact-source evidence.
+
+## 2026-11-18 — r217 Ceph CRUSH fail-closed repair and RC resumption
+
+- Exact source branch: `feature/r217-win-warp-installable-rc`; open draft PR #54, based on r216; do not merge to main/tag/stable without full gate.
+- CI #44235174489: 30/32 jobs green, Ceph 3 MON / 3 OSD Rook field job failed, and the final RC artifact fan-in failed closed. All four actual native installation jobs and remaining software/provider field jobs passed on that prior SHA.
+- Evidence: Rook Ceph OSD placement corrected, then startup of a replacement OSD reverted the CRUSH host. Final Ceph status: 3 MON quorum, 3 OSD UP+IN, but CRUSH only two populated hosts, 89 PGs active+clean+remapped. Properly NOT READY.
+- Implemented patch in `scripts/ci/ceph-rgw-kind-cluster.sh`: bounded guarded CRUSH corrections with independent OSD/pod proof, kind-only context guard; final assertion still requires three actual hosts and zero remapped PGs.
+- Implemented `scripts/ci/ceph-osd-crush-align.py` validation of actual OSD container ready/running; added negative tests rejecting unready/restarting/missing status. Added these code paths to full r217 workflow path filter.
+- Next step: wait for latest exact-SHA r217 full CI, inspect Ceph and final artifact jobs. No claims of r217 readiness/RC publication until complete. Still open: signed/notarized native installers, true physical 3-host HA, hypervisor VM boot restores and vendor-specific provider gaps.
+- Commit one-line summary: Repair real Ceph OSD CRUSH convergence with bounded fail-closed retries and exact-source r217 RC validation.
+
+## 2026-11-18 — r218 universal cloud mount and server explorer; iCloud B-In/B-Out; mobile apps
+
+- Fully green r217 exact-source CI #44246558178, SHA b085abc81f986e053fd0655e0fb24656a47665aa. All mandatory native installer, CephFS/RBD, Oracle/MySQL/PostgreSQL, S3 WORM, iSCSI, Lustre, NFS/SMB/Gluster, SSH/WebDAV and final installable unsigned CI RC0 job succeeded. No signed public stable release/physical HA certification.
+- r218 branch feature/r218-mobile-clients adds unsigned native SwiftUI+WKWebView iPhone/iPad and Android Java/WebView server remotes, responsive section navigation. iOS/iPadOS device+Simulator actual build succeeded #44250859335; Android initial setup failed due missing Android cmdline SDK, switched to maintained setup-android@v4 with explicit SDK package list; verify next run before claiming APK.
+- iCloud Drive new Rust B-In single pinned SHA256 file streamed directly into age ciphertext; B-Out verifies local age archive and uploads to random remote name with independent SHA256 readback. Requires external authenticated rclone iclouddrive 2FA config, no private Apple credentials in process args, no iCloud Photos. Independent iCloud Rust+age integration with synthetic rclone passed #44250859598. Apple live credentials/2FA/remote tests NOT performed; iCloud B-In/B-Out = Preview, not Ready.
+- Generic cloud_drive Rust module supports validated rclone configurations for Dropbox, Google Drive, iCloud Drive, OneDrive, ownCloud, Nextcloud and Box. Provides foreground FUSE/WinFsp mount default read-only, directory listing, bounded plain download, create-random-name upload, exact-object SHA256-gated delete. CLI commands: cloud-list/download/upload/delete/mount.
+- Rust server authenticated cloud_api requires provider and config registered by operator; remote credentials NEVER go to browser. Read allowed for authorized browser users. Upload/delete disabled default; require hardened HTTPS, admin, CSRF, offline recovery token and separate env switches. Delete never recursive, not atomic against concurrent edits, preview only. Responsive web has Cloud Drive browser, download/upload/delete controls.
+- Existing /api/backups and /api/export already implement verified local encrypted manifest browsing/selected local restore. Cloud drive browsing/download/mount is NOT yet same as cloud encrypted backup internal browsing. End-to-end cloud archive-to-store/manifest-selection-to-restore remains open and mandatory for full Ready.
+- CI r218 source patches: added plugin changes forced legacy counts 32/25 to 33/26, fixed live_pg_acceptance AppConfig test fixtures with new cloud fields, Android SDK setup action upgraded. Rust cloud core and fake rclone E2E passed in initial run #44250859538, server test compile failed on missing AppConfig fields and was corrected. Check new exact-SHA run before Ready; do not merge unvalidated r218.
+- Updated source-driven bilingual r218 brochures, readmes, platform matrix, mobile and cloud guides. The old tracked PDF brochures belong to previous edition; use independent PDF artifact from same r218 SHA, not old files.
+- Separate local sample-data server demo (Python standard-library) with real browse/upload/delete/download/selective restore API simulation; tests 3/3 PASS. It is NOT the production Rust server or a hosted Internet website; never expose it with real secrets.
+- Preserve EUPL-1.2, exact-source CI, independent mobile/cloud release scope, final approval for stable signing/physical HA tests. One-line commit: Add fail-closed multicloud POSIX mounts and authorized browser operations while retaining exact-source r217 RC success.
+
+
+### r218 — aggiornamento corrente 18 novembre 2026: UI Rust, cloud recovery, compression
+- Nuovo motore di ispezione bundle ZIP64 cloud: scarica ciphertext con limiti, autentica indice age, verifica i volumi SHA-256 e il chunk store, permette restore selettivo SOLO in nuova directory locale. API server indipendentemente protette e opt-in; lab rclone simulato, non certificazione account reali.
+- Compressori nuovi per chunk store: zstd di default, xz/LZMA2 livello 6, gzip, none, configurabili alla creazione da CLI o GUI Rust. Vecchi storage senza campo codec = zstd. Test round-trip e negative decompress in CI.
+- Nuove pubblicazioni IT/EN: raccolta screenshot desktop reali egui da Xvfb, frontend server HTML/CSS/JS attuale con fixture sintetica marcata, mobile responsive; generate manuali e brochure PDF solo dopo verifiche reali; vecchie schermate Tk restano storiche.
+- r218 permane preview in PR #55 draft; r217 RC0 green indipendente; firme, provider reali, restore cloud-to-cloud e HA a tre host fisici restano aperti. Leggere le evidenze della CI sullo SHA esatto prima di dichiarare READY.
+
+
+### r218 — publication closure 18 November 2026 (current Rust UI PDFs)
+- **CI GREEN:** [run #44295235864](https://github.com/desalvo/multi-backup/actions/runs/44295235864), source `1ea5c44b4c6c447c3c36ad7ea4de2421fe993042`. All stages succeeded: Ubuntu native deps/compilation/self-test, seven real Rust egui desktop captures, four actual current web/mobile-view captures with labelled synthetic API fixture, bilingual manuals and brochures, image/text/page acceptance, SHA256SUMS, artifact upload, and Git push of PDF/PNG files.
+- **Published commit:** `10ace3d15cfb3136ad3cf5a4a5738a477de77979`. The published PDFs are `docs/manuals/Multi-Backup-Manuale-Utente-IT.pdf`, `Multi-Backup-User-Manual-EN.pdf` (9 pages each), and `docs/brochures/Multi-Backup-Brochure-IT.pdf`, `Multi-Backup-Brochure-EN.pdf` (5 pages each). Original screenshot set in `docs/screenshots-current/` with `SOURCE_SHA`.
+- **Visual QA:** render-reviewed A4 brochure, removed almost-blank orphan page and heading widow; 5-page IT brochure verified from final artifact. All four PDF SHA-256 checks pass. The full artifact is reproducible and kept by CI for 30 days. Legacy Python/Tk screenshots must not be used for current UI.
+- **r218 code:** ZIP64 remote age-authenticated inspect/selective local restore, bounded SHA256 volume verification; per-store zstd/xz-LZMA2/gzip/none fixed compressor, legacy zstd fallback; server/CLI/desktop UI tests. Prior synthetic rclone+real age/xz lab passed [run #44256037007](https://github.com/desalvo/multi-backup/actions/runs/44256037007).
+- **Not certified:** physical multi-site/three-host HA, external real cloud account remote fencing/OAuth, mobile physical device sign/install, stable package signing and notarization. PR #55 remains draft; r217 RC0 remains independently green.
+
+
+### r218 — unified exact-source gate (18 November 2026)
+- New `.github/workflows/rc-preflight-r218.yml` aggregates r218 exact-SHA bounded READY, rust/PG/agent/K8s software, cloud age/xz ZIP64 and four native installers; denies skipped/failed and never publishes stable. First run #44297591424 exposed test-environment dependency `defusedxml` and old r217 catalog count 33; corrected on `c8e05cdf` by new 34-item scoped-ready-r218 workflow, pip dependency and real-AGE all-codec smoke. Corrected run #44298666402; verify actual conclusion before qualifying.
+- Cloud after-transfer ciphertext index revalidation + simulated concurrent catalog-swap failure on `f2cc3f08` passed #44296979122; all four codec real-age CLI smoke passed cloud CI #44298666614. Remote atomic provider fencing remains unsupported.
+- Authoritative limitation/status and next commands: [`docs/RC_READINESS_R218_IT.md`](RC_READINESS_R218_IT.md). r218 remains draft PR #55; 16 tightly bounded READY scopes of 34 catalog records, never product-wide certification.
+
+
+### 2026-12-02 — approved photographic covers and main preview documentation
+- The owner approved photographic AI-generated covers for Multi Backup brochure and manual. License review: https://openai.com/policies/eu-terms-of-use/ (Europe, 16 Jan 2026) assigns outputs to the user as between user and OpenAI, subject to law; no third-party stock image license purchased/needed, but exclusivity and non-infringement are not guaranteed. Photographic persons and laptop UI on the cover are synthetic, NOT real screenshots.
+- Four actual cover-first PDFs were generated and visually reviewed locally on 2 Dec 2026: IT/EN manuals 10 pages each, IT/EN brochures 6 pages each, with exact previous current-Rust technical pages preserved. Bundle `Multi-Backup-r218-Documentazione-Fotografica-IT-EN.zip` contains four photo PDFs, provenance, SHA-256; user can download it in the chat.
+- GitHub `main` doc-only commit `b7475256` now publishes the VERIFIED earlier Rust technical PDFs in `docs/previews/r218/` (9/9/5/5 pages), rights note, README and `scripts/ci/apply-photo-covers-r218.py` without merging draft code or replacing stable docs.
+- **Outstanding publication step:** binary photo PDF ZIP is attached in ChatGPT, not yet available in GitHub as binary input. The GitHub connector can manage text and refer to existing Git blob SHAs but cannot ingest arbitrary local binary in this session. Thus main's preview PDFs remain clearly labeled TECHNICAL BASELINE, not the new approved photographic edition. Once photo bundle is placed in an accessible repo/workflow artifact, run the supplied apply-photo-covers script and commit the regenerated 4 photo PDFs to `docs/previews/r218/` after validation.
+- Do NOT claim photographic PDFs are on main before their Git blob SHAs are verified. No stable software release, main code merge, or PR #55 promotion was performed.
+
+
+## r219 development: endpoint limits, tape and mail previews (2026-12-02)
+- Add 36 catalog entries (34 B-In, 27 B-Out), retain 16 bounded READY providers. New dedicated commands are Preview only; generic dispatcher unchanged.
+- Reuse ExecutionLimits for pinned SSH and mail export streams; tape has single-transfer cap. Existing server/agent host thresholds and AFS caps retained. Universal per-provider enforcement, per-endpoint parallelism, API/IOPS quotas, GUI settings and distributed limits remain incomplete; do not claim enforcement for adapters not wired.
+- Tape requires an externally managed exact Linux fuse.ltfs mount, preprovisioned .multi-backup-volume-id marker, independent exclusive cartridge ownership and matching confirmation; writes verified age archive create-only, sync, independent readback and receipt last. Retrieve ciphertext to fresh local archive and verify age. No raw device or library robot actions, spanning, durable unload/reload or hardware acceptance yet.
+- Mail profile accepts Dovecot/Cyrus administrator-generated immutable server-side export, exact digest/size through pinned SSH to encrypted chunks. No automatic native dump, agent job dispatch or native mailbox restore yet; no live mail lab certification.
+- Main photographic PDFs published by commit 2a3f6b9 (Actions 46868708926). Previous r218 exact-source gate 44298666402 all 17 jobs successful; new source requires new CI. Do not merge draft or tag stable.
+
+
+### Follow-up: job-wide payload bandwidth for mounted and local data
+- Generic POSIX/NFS/SMB/SSHFS/GPFS/WebDAV/CephFS/GlusterFS/Lustre B-In now accepts `--input-max-transfer-bps`; one monotonic budget is shared across all ordinary-file reads in the job. Generic supported R-Out targets accept `--output-max-transfer-bps` for restored plaintext writes, with a single shared budget across files. Old APIs retain defaults and existing admission/lease gates. These are payload I/O caps, not OS/remote metadata/verification, parity, ciphertext write or aggregate cross-job quotas. Dedicated database and AFS commands already support `--max-transfer-bps`. Parallel job admission remains existing server/agent policy; per-endpoint cross-job semaphores are not implemented. Mail account namespace uses SHA256 of mailbox ID to accommodate `@` safely and avoid exposing names in the namespace. New tests require current-SHA CI.
+
+
+## Mandatory photographic documentation refresh (2026-12-02)
+- Main canonical PDFs promoted from verified r218 photographic blobs by commit 52a5bbb. Preserve approved cover bundle in docs/assets/approved-photographic-covers.zip; never reuse old technical pages when software changes.
+- r219 bilingual source documents now cover 36 plugins, bandwidth policies, LTFS tape preview and pre-generated Dovecot/Cyrus SSH export preview. The docs CI captures current Rust UI, merges one approved cover into each regenerated document, validates and publishes default PDF paths on branch and main only, without merging code. Check exact-source workflow and docs/PUBLICATION_STATUS.md before claiming updated binaries are published. Future features require updating both generators and publication policy.
+
+## r219 — RC gate and mail transport acceptance (2026-12-02)
+
+- Default photographic IT/EN manuals and brochures were promoted to canonical paths on branch and main; publication source `34dde732e28c1688512fc342a9162c2efbf350d7`, [successful documentation run 46871379933](https://github.com/desalvo/multi-backup/actions/runs/46871379933). Development preview, not stable; no code merge into main.
+- `eaf132d2388dea9eb7953385067c94db134e7b51` restores the ten genuine provider field groups, real PostgreSQL/MariaDB roundtrip, mandatory Ruff/Bandit/pip-audit, and independent same-SHA native installer manifest checks to the integrated unsigned RC gate. No stable publication or release mutation. The initial gate run was cancelled, not passed.
+- `ea516f2111edce2f57f137a4e4b077b7febe6189` extends the existing real OpenSSH fixture lab with both Dovecot/Cyrus mail profiles, SHA256 mailbox namespaces, encrypted export recovery, and negative cases (unattested export, wrong digest/length/host key, invalid bandwidth cap). Failed inputs must not publish a manifest. This is a genuine SSH transport test against synthetic pre-exported bytes, not a live Dovecot/Cyrus server or native mail restore.
+- Exact-source [integrated RC gate 46873016690](https://github.com/desalvo/multi-backup/actions/runs/46873016690), [SSH/mail test 46873016550](https://github.com/desalvo/multi-backup/actions/runs/46873016550), [document regeneration 46873016615](https://github.com/desalvo/multi-backup/actions/runs/46873016615) were pending/running at handoff. Verify final job conclusions and manifests before declaring any new acceptance. The r217 baseline is retained.
+- Still open: real mail-server export/discovery/agent/native restore, LTFS physical unload/reload and robotic library tests, distributed endpoint-wide bandwidth/concurrency and IOPS/API ceilings, full physical HA, live cloud accounts and full VM recovery. Catalog has 36 providers, 16 with bounded READY scope (44.4% of providers, not product completion). New tape/mail roles remain Preview. Do not tag stable or merge draft PR #55 until appropriate gates and review pass.
+
+## r219 RC corrective cycle — 2026-12-02
+- Run 46873016690: provider labs, four native installers, scoped catalog and core software jobs passed; release security failed at Ruff E402 in scripts/build-brochure-r218.py. Bandit and pip-audit were not reached. Move os import to the module header; no rule suppression.
+- Run 46873016550: PASS genuine OpenSSH fixture import and encrypted recovery for both mail profiles plus negative cases. Still not a native Dovecot/Cyrus export or mailbox restore qualification.
+- Run 46873016615: all four photographic PDF validations passed and artifact 15597274918 uploaded, but branch publication rejected non-fast-forward after handoff-only commits. Publication now verifies ancestry, allows only intervening HANDOFF/DEVELOPMENT_STATUS changes, replays the generated doc commit onto the current remote head and retries bounded fast-forward pushes; refuses substantive concurrent changes. No force pushes. Verify new runs before asserting green.
+
+### Mounted archive B-Out bandwidth
+`plugins mounted-backup --output-max-transfer-bps N` now applies one job-local monotonic byte budget to ciphertext archive and SHA256 sidecar writes for NFS, SMB, WebDAV, CephFS, GlusterFS, Lustre, GPFS via NFS/SMB and SSHFS. When configured, stage only encrypted archives in local private temporary storage, then copy create-only; the existing unlimited path remains the default. Requires sufficient temporary disk space. Readback verification, metadata, kernel caches and other jobs are not capped. Age key must stay outside the source and destination trees. Unit test checks elapsed time and create-only behavior; genuine SSHFS fixture now exercises the new flag. Await exact-source CI before claiming PASS.
+
+## r220 — LXC and OpenShift/OKD deployment and cluster inventory (2026-12-02)
+- Add native server installation into existing Debian 12/13 unprivileged LXC (Proxmox or LXC/LXD/Incus), using checksum-checked matching-architecture executable, service user, hardened systemd, no auto-start, no host privileges/nesting. Actual LXC engine lab still required.
+- Add restricted-v2-compatible OpenShift/OKD deployment preview using arbitrary UID, SCC-provided groups, read-only root, private runtime credentials copied from projected Secret, PVC and ClusterIP. Expose only via separately configured trusted mTLS gateway; optional Route targets that gateway, not the backend. No privileged SCC or cluster-admin permission.
+- Extend existing kubernetes catalog ID (still 36 providers, 16 bounded READY) with dedicated TLS-authenticated, explicit namespace manifest backup for Kubernetes/OpenShift/OKD and KubeVirt. Excludes Secret objects, captures no VM disk/PVC data, uses bounded sequential API requests and age-encrypted storage; local export recovery only. Native VM/volume restore, CSI, OADP integration and real OpenShift cluster acceptance pending. Static tests and arbitrary UID runtime smoke are mandatory same-source CI; no claim of actual SCC/LXC hardware certification before evidence.
+
+- Mandatory same-source software CI additionally exercises the cluster manifest adapter against a real disposable multi-worker Kind Kubernetes API using a namespace-only service-account token and trusted CA, verifies age recovery and rejects Secret, cross-namespace and invalid-limit profiles without publishing a new manifest. No OpenShift Route/KubeVirt disk acceptance is implied. Await actual CI conclusion.
+
+## r221 — native Proxmox LXC appliance templates
+- Build Debian 12/bookworm and Debian 13/trixie amd64 system-container rootfs .tar.zst artifacts, native Rust server and CLI built against Debian 12 libc, no Python/Docker runtime. Standard Proxmox CT creation, unprivileged, no nesting or privileged devices; deployment scripts for existing guest remain available.
+- Fresh credentials and age store initialized per CT through interactive multi-backup-setup; no default password, identity, machine ID, SSH host keys or enabled server in distributed archive. Local loopback-only setup or hardened HTTPS/mTLS gateway mode, no automatic public exposure. Setup refuses any existing configuration/data and does not silently rotate keys.
+- CI builds both archives, extracts and checks rootfs, starts actual server as unprivileged service account in a chroot with ephemeral fixture keys, verifies storage init, health and login; checksums/source SHA and both archives required by integrated RC gate. Chroot smoke is NOT an actual Proxmox CT boot/systemd/SCC certification. Manual PVE field acceptance remains pending. Documentation and approved photographic PDF sources updated; no stable publish.
+
+See [LXC templates and first-run guide](LXC_TEMPLATES_R221.md).
+
+- LXC rootfs build explicitly checks Debian Release signatures using the updated archive keyring obtained from signed Bookworm packages, applies signed security updates, records installed Debian package versions and uses a private mount namespace. Extraction smoke also tests authenticated login and backup list; actual PVE boot and interactive first-run remain pending.
+
+## r221 — focused appliance preview delivery
+- r220 exact-source integrated gate 46882249847 PASS at 04096cd0; r221 documentation run 46884156545 PASS and published. r221 integrated gate 46884156635 queued, no LXC artifact at time of verification.
+- Allow focused LXC workflow to run independently when its own workflow file changes (or manual dispatch), so users need not wait for all unrelated provider labs before testing an unsigned isolated CT. Only successful archive tests upload the artifact. Integrated RC still requires same-source LXC acceptance.
+- Bundle OpenSSH disabled, with key-only access opt-in via multi-backup-enable-ssh; fresh host keys generated inside guest only. Local HTTP remains bound to loopback; tunnel forwarding limited to 127.0.0.1:8080. Static/effective sshd tests and credential absence checks added. Serialize first-run with flock. Actual PVE boot and interactive first-run are not yet certified.
+
+## r222 — direct TLS access for LXC appliances
+- Default first-run mode https: NGINX inside CT on port 443; Rust stays bound to 127.0.0.1:8080 and retains hardened gateway/recovery checks. Explicit DNS or IPv4 HTTPS origin, self-signed SAN certificate generated per CT or existing trusted certificate/key supplied, IPv4/IPv6 CIDR source allowlist or explicit ANY. No plain HTTP exposure. No client certificate or tunnel required in this mode. Existing external mTLS and local tunnel modes remain available.
+- Root-only configuration, no automatic recovery authorization header injection; incoming private gateway header replaced by trusted NGINX value. Existing certificate/allowlist can be updated via multi-backup-https configure without touching store credentials. MOTD (console/SSH) and LXC-only web login reminders: multi-backup-setup and multi-backup-enable-ssh.
+- CI exercises actual TLS, name/IP SAN, source denial and explicit recovery header separation inside extracted rootfs. PVE actual boot still pending. Documentation and brochures refreshed. Previous focused build 46885900423 in progress at start; r222 source must be separately validated.
+
+- r222 adds HTTP listener mode for external TLS termination: explicit exact trusted proxy IPs (/32 or /128), no ANY, external HTTPS Host/Origin and Secure cookies, mandatory X-Forwarded-Proto=https, private Rust loopback gate and separate restore authorization unchanged. HTTPS is default with per-CT self-signed certificate, configurable from CT console via multi-backup-https configure (validated PEM/key or regenerate, access list, listener switch preserving public origin). Artifacts/filenames use r222 to distinguish the already green r221 builds; CI adds HTTP denial and TLS recovery header tests. Real PVE boot still pending.
+
+- LXC r222 access policy accepts mixed IPv4/IPv6 single IPs, strict CIDR subnets and inclusive ranges separated by whitespace, commas or semicolons in both HTTPS and trusted HTTP proxy modes. A small dependency-free native Rust utility normalizes ranges to exact CIDR covers, rejects unsafe input and unrestricted HTTP, no Python runtime required. Unit tests plus actual NGINX source boundary tests are required before template upload.
+
+## r223 — portable local storage recovery
+- Add stable HMAC-derived native store ID from the authenticated existing encrypted store key, no format migration. Recovery registry records IDs and old paths, searches bounded explicitly configured directories, checks actual age decryption and marker IDs, reports matched/moved/missing/ambiguous/unreadable and refuses incomplete startup. Generic explicitly marked local directories are discoverable, not arbitrary block devices. No auto-mount, formatting, recreation or ownership reassignment. External storage adapters remain independent of host identity; their own credentials and metadata still required.
+- Server resolves primary root before starting replicas/jobs, checks identity again on listing/export/readiness, can remap an explicitly registered immutable vault root. Cluster executor with absolute persisted jobs is deliberately refused when registry is enabled until safe explicit job path/replica reconciliation is implemented; no automatic split-brain takeover. LXC setup offers new or recover, original age identity + off-host registry, explicit fencing confirmation, exact recovered path systemd write permission. Keep credentials and control-plane DB backups independently. Actual VM/CT reattachment, provider-specific local entities and distributed job remapping still require qualification.
+
+- r223 recovery follow-up: inspect Linux mountinfo for nonstandard local mountpoints; require kind as well as ID, report inaccessible roots, add real encrypted store move/duplicate/wrong-key/missing/restore tests to appliance CI. Correct r222 TLS chroot failure (cmp /dev/fd/63 missing) by comparing successful openssl public-key outputs without process substitution. Version LXC artifact and filenames r223; no published binaries until exact-source build passes.
+
+## r224 — fenced node-local job recovery
+- Enable registry-aware filesystem executor: registered POSIX source and node-local encrypted store paths resolve from stable identities, original key, checked current path and publication checkpoints. External mounts retain provider checks. Introduce explicit offline recover-local-storage command with full snapshot verification and PostgreSQL transactional owner transfer, heartbeat/active lease denial, pending job validation, no automatic release of quarantined jobs. Normal storage registration cannot overwrite owner/visibility. Actual PG acceptance added; physical hypervisor fencing and raw-provider identity adapters pending. r223 exact-source LXC build 46889752536 PASS, artifact 15607949480; Rust focused 46889752535 PASS; docs 46889752388 PASS.
+
+- r224 additional live PG16 + age test: old source/store paths, new paths, wrong data at old source, fenced owner transfer, actual worker backup/verify/restore and changed marker denial. Optional registry scan_local_mounts=false limits discovery to explicit roots; default true. No physical takeover claim.
+
+- r224 fix: allow original path reattachment in recover mode while refusing any existing store in new mode; resolve all authenticated store roots and generate exact systemd write/mount dependencies; no blanket writable directories. Added resolve-stores smoke assertion.
+
+## Editorial handbook redesign
+- Replace chronological engineering notes with bilingual task-oriented user and administrator handbook: 23 chapters plus navigable contents and 2 catalogue reference pages, procedure steps, original approved photographic details, diagrams and source-matched desktop/web captures. No revision/CI gate/language-of-implementation banners inside handbook. Actual limitations described at point of use; engineering status remains in handoff. Canonical files unchanged. Publication gate checks PDF structure, outline/index links, image count, text bounds, feature coverage and absence of development metadata. r224 gate on c0f1c614 is still pending; earlier r223 failure was the test AppConfig missing expected_storage_id, fixed in c0f1c614.
+
+- Handbook covers redesigned from owner-approved photographic panels, not legacy cover text; render all handbook pages to contact sheets for review. Fix actual r224 gate regressions: extraction chroot lacks /proc (explicit fixture search roots only, production defaults preserved) and POSIX fixture must not claim remote snapshot attestation. Latest known integrated run 46894863658 had these two failures; compile error previously fixed. Revalidation required.
+
+- Expand bilingual handbook to 28 task-oriented chapters (including practical file restore, cloud bundle recovery, LDAP/OIDC/SMTP configuration, monitoring and DB backup, environment reference) plus 2 catalogue pages and contents. Add real SMTP/monitoring frontend screenshots and responsive cloud view. Replace brochure engineering changelog with five illustrated product overview pages; preserve approved photographic brochure cover. Canonical publication still CI-gated.
+
+- Redesign IT/EN brochure as exactly two A4 pages including the photographic hero (no separate cover), original vector flow, real UI screenshots, compact platform and connector matrix, free/open-source call to action. Source-approved synthetic art only, checksum verified; no stock images. CI enforces exactly two pages, preserves manuals, renders both brochures for visual review. r224 LXC failure after successful registry creation likely due to empty relative join adding a trailing separator; normalize exact-root return in recovery and add unit regression plus explicit shell diagnostic. PostgreSQL and Rust focused acceptance passed 46896900927 / 46896900923. New gate required.
+
+- RC hardening: nested recovery root discovery no longer drops the remaining depth budget of an explicit root; added regression for an entity at depth four of the parent and depth two of its explicit root. LXC recover preflight runs as service account before publishing credentials to catch UID/GID and mount access issues early. Two-page promotional brochure now requires photographic artwork plus authentic UI on each page, with a second large approved synthetic photo panel and checksum validation; no external stock art. Exact-source Rust focused validation 46900529920 PASS; integrated gate, LXC and docs still pending at inspection.
+
+## r225 — priority media, cluster and load acceptance
+- Tape: read-only receipt inventory, safe non-following descriptor open, shared transfer/readback budget, recheck volume before publication, real age archive roundtrip with injected private media guard (ordinary directory still rejected by public API), corruption/duplicate/incomplete/wrong volume negatives. Not a physical LTFS or robotics qualification.
+- Mail: actual Dovecot dsync fixture through existing pinned SSH, encrypted store and new-mailbox recovery; no automated native source dispatch or live Cyrus engine claim. Cyrus pre-export test retained.
+- Kubernetes/OpenShift/KubeVirt: bounded pagination, stable per-kind resourceVersion, exact unique names, request pacing 1..100/s, existing payload cap, real Kind API fixture Route/VM CRDs. Real OKD SCC/CSI and VM disks still pending. All tests reuse mandatory Rust, SSH and software gate jobs. r224 exact-source focused Rust, LXC and docs PASS (46901599191, 46901599512, 46901599318); new SHA requires validation. Manuals updated in functional chapters, no changelog inside PDF.
+
+- r225 additional RC gates: actual restricted Kubernetes namespace deployment from OpenShift manifest with test-only high UID/GID and fsGroup, real PVC, age store upload and authenticated listing before/after Pod replacement, secret permissions and read-only root. Host agent upload accounting persists configured rate and rejects conflicting processes, non-following descriptor and link validation; test covers higher/lower mismatched caps. Dovecot version probe corrected. Actual SCC/hardware remain field gates.
+
+## r226 — media workflows
+- Implement encrypted multi-cartridge span plan, exact barcode-bound segment write/read receipts, shared bandwidth cap per command, no-clobber assembly and complete age verification. Real age test simulates two cartridges, rejects missing/corrupt segments and overwrite; no raw tape or autonomous robotics. Production LTFS mount probe remains mandatory. Add reusable non-root Dovecot dsync export helper with private staging, independently supplied receipt, no-clobber tar; mandatory live SSH acceptance now invokes the production helper. Latest r225 core 46905025943, SSH/Dovecot 46905026117 and publications 46905025992 PASS; integrated gate 46905025980 still running. All new tests require exact-source CI.
+
+## r227 — aggregate cluster storage admission
+- PostgreSQL per-storage policy, atomic cross-replica claims serialized before quota snapshot, reservations include expired and quarantined writers. Unknown/unlimited jobs cannot consume capped storage. Explicit admin console configure-storage-budget, changes only when no active/quarantined jobs. Worker now uses actual logical input stream cap and periodic host checks, lease guard checked between bounded reads. Added actual PostgreSQL concurrent claims/fencing/reconciliation acceptance. Scope is logical input rate grouped by storage ID, not physical destination IOPS or agent network QoS; homogeneous worker upgrade required. r226 focused Rust and SSH/Dovecot acceptance PASS 46907532667 / 46907532579; r225 Kind restricted PVC restart and paginated Route/VM CRD acceptance PASS. Exact-source r227 CI pending.
+
+- r227 Cyrus native cold-instance preview: reusable bounded non-root export/restore helper, single partition, native ctl_mboxlist inventory, offline attestation, fresh restore directory and validated tar paths, no service auto-stop, no mailbox merge. Actual Cyrus 3.8 disposable container creates messages over local IMAP; cold export is ingested via genuine pinned SSH and age, restored into a separate instance and checked for message bytes, flags and UIDVALIDITY. Mandatory SSH lab updated; actual new run must pass. No deprecated Cyrus Backups protocol. Server config/auth secrets and external metadata remain separate.
+
+- r227 PostgreSQL aggregate admission and core PASS at 086bb3b2 (46908789133 / 46908789160). Extend live PG relocated job test with >2 bandwidth windows and elapsed-time assertion, not only configured quota. Cyrus extraction negatives: path traversal, symlinks, duplicate member, oversized data, existing destination; explicit non-alternative IMAP namespace in engine fixture. Actual new engine run pending.
+
+- r227 first native Cyrus CI 46909459697 failed in disposable engine initialization before backup: Ubuntu makedirs ignored its positional config and initialized package default paths. Install isolated fixture config at /etc/imapd.conf, set package CONF, assert correct state/spool structure and capture daemon syslog. No production recovery claim until new engine test passes. r225 integrated gate completed 29/30 successful, macOS ARM64 cancelled (not a qualified RC). r226 publications successfully updated canonical main PDFs (46907532608).
+
+
+## r228 — independent endpoint load policies
+- Add opt-in PostgreSQL source and destination endpoint groups with independently optional maximum active jobs and logical input bytes/s. Administrator command configure-endpoint-budget source|destination GROUP MAX_JOBS|- MAX_LOGICAL_BPS|- [ALIAS ...]; both '-' with no aliases deletes policy. Source aliases are exact configured paths, destination aliases registered storage IDs. Operators must group all paths/IDs referring to the same physical endpoint; no automatic canonicalization, descendant matching or provider account discovery. All replicas must run the same upgraded build. Unconfigured resources retain existing behavior.
+- Atomic admission under the common PostgreSQL transaction lock; inherited per-job effective rate is the minimum of configured job rate and each endpoint's static share (total divided by configured job count, or total if count absent). Persist reservation separately; never mutate job request. Both groups count running and quarantined jobs. Policy changes reject affected active/quarantined jobs; unrelated groups remain independent. Existing legacy storage policy is unchanged.
+- Add ignored genuine PostgreSQL acceptance for aliases spanning distinct storage IDs, concurrent claims, inherited caps, policy independence, quarantine, removal and uncapped behavior; exact-source CI has not yet been verified. Update both handbook sources; rebuilt default PDFs require successful publication CI.
+- Scope only server-local cluster filesystem backup logical input. No claim of physical destination/network bandwidth, dynamic fair sharing, restore, autonomous CLI, agents, cloud, tape, per-transfer parallelism, physical IOPS/API ceilings or GUI integration. These remain RC work; policy is not a security fence against unmanaged workloads. Do not mark READY or publish RC until actual tests and release gate pass.
+
+
+## r229 — endpoint policy console and real RGW gate repair
+- r228 source e9c5073b: actual PG16 10/10 including independent endpoint quota test PASS (46912695586 job 143573239578); native Cyrus 3.8 UID/UIDVALIDITY/flags/content, real pinned SSH age backup and cold restore PASS (job 143573235386); all four native installer jobs PASS. Integrated gate failed in RGW WORM test after real three-MON/three-OSD attestation and pinned S3 B-In PASS. AWS CLI rejected an opaque version ID as an option; bind version flags with equals, strictly reject missing/sentinel/whitespace IDs, retain all real compliance/retention/delete/restore checks.
+- Add authenticated admin GET/POST endpoint-budget console; use same-origin/CSRF and independent recovery approval for writes, bounded list, exact alias fields, independent optional caps and removal. Show reserved logical input and active/quarantined jobs; not measured network rate. No default policies. New live PG+age test runs two independent inherited-rate jobs concurrently and verifies encrypted restores and elapsed-time cap. Exact r229 CI not yet verified.
+- Update bilingual handbook source and documentation revision r229. No promotion without full gate; cloud/agent/tape/restore aggregate limits and physical endpoint identity/fair sharing remain incomplete, physical qualification still required.
+
+
+## r230 — durable endpoint transfers and upgrade safety
+- r229 exact-source integrated unsigned gate 46919065004 PASS 34/34, PG live 11/11 including two concurrent encrypted jobs, real Ceph RGW and CephFS PASS; cloud 46919065028 and canonical documents 46919064957 PASS. Android unsigned job 143595233077 failed Maven Central HTTP 429; iOS/iPadOS and mobile contract passed. Add bounded retry only for observed HTTP 429/502/503/504, never suppress compile errors.
+- Restore immutable pre-r227 schema migration 1 exactly; recognize only reconstructed known r227/r228 preview checksums, normalize ledger and append idempotent migration 5 in one transaction. Unknown checksums still fail closed. New live PG migration test checks all three known variants, retained data and tampered ledger. Stop ALL older replicas before upgrading; do not downgrade.
+- PostgreSQL durable external transfer reservations for authenticated server agent uploads and cloud-console operations incl ZIP64 read/restore. Aliases agent:ID source, agent:spool destination, cloud:PROVIDER source/destination. Atomic group quotas with optional count and static payload rate; cloud rclone command uses rounded-down KiB/s and one transfer/checker, agent writer paces every chunk including oversized frames. Cloud writes/readback reserve both directions. No policy by default; when PG configured track active transfers even uncapped so policy changes cannot race. Reject mixing logical filesystem and external aliases. Abandoned tickets remain until console operator verifies all old I/O stopped; list-endpoint-transfers and release-endpoint-transfer TICKET FENCED. No lease-expiry bypass.
+- Add actual PG concurrency/alias/directional/fencing tests and scoped rclone argument unit test, update manuals. Exact r230 CI pending. No claim of provider network/API-rate physical enforcement, independent CLI/cloud backup adapters, local restore targets, agent acquisition or real hardware acceptance. GUI metrics are reservations, not measured traffic. Keep unsigned release gate separate from field/signing qualification.
+
+
+## r231 — dedicated virtual tape lab
+- Add two separate actual-runtime CI jobs: pinned mhVTL kernel SCSI changer and 2 LTO-8 drives, barcode inventory, multi-cartridge raw age write/reload/swapped-drive read/restore; reference LTFS file backend with real fuse.ltfs mount and production tape CLI single and spanning recovery, wrong media, duplicate/no-clobber, missing and corrupt data negatives. Strict disposable runner, explicit source/emulator SHA evidence; no simulated command fallback. See docs/labs/TAPE_VTL_R231.md.
+- Dedicated virtual tape gate added; exact-source first run not yet verified. Not combined LTFS-over-SCSI or physical qualification, no autonomous production robotics. Keep separate from integrated RC gate until first acceptance evidence is reviewed; QUADStor/physical lab still required for combined qualification.
+
+
+## r232 — native SCSI changer operations and mandatory virtual tape gate
+- Add Linux native inventory, explicit load/unload, SCSI generic type and serial attestation, local nonblocking lock, exact barcode/empty destination and post-move validation. No erase/format/force/automatic retry; independent operator fencing remains mandatory. Unit parser negatives plus actual mhVTL CLI calls with independent mtx evidence and wrong serial/barcode/occupied drive refusal. Add LTFS reference file backend write-protect negative.
+- Include virtual tape gate as mandatory exact-SHA integrated family, with physical tape and LTFS-over-SCSI explicitly false. Update IT/EN manuals and r232 revision. No observed r231 CI result yet; r232 runtime and compilation unverified, no release promotion. Remaining: automatic library scheduler, cross-host reservation/fencing, iSCSI and combined LTFS-on-SCSI, EOM and physical qualification.
+
+
+## r232 follow-up — observed r230 PostgreSQL gate repair
+- Observed r230 integrated run 46922967080: 31/34 success, the only original failure PG job 143609485314 was stale assertion expected 4 schema versions instead of 5; downstream aggregate jobs failed as designed. Live PG: 13/14; the migration upgrade, external/source/destination reservations, concurrent encrypted jobs and real agent receipt/restore tests all passed. Correct exact ledger count to 5 in existing restart/monitor test, retain version and checksum equality checks.
+- Strengthen actual signed HTTP upload test: independent reservation saturates endpoint, request refused 429 with no spool writes, release then new signed nonce, inherited 4096 B/s cap on >10 KiB actual age stream, exact ciphertext/decryption proof and asynchronous release before duplicate/revoked negatives. Keep dedicated tape workflow dispatchable but use mandatory integrated gate for push to avoid duplicate expensive labs. No current-source PASS yet.
+
+
+## r232 Android CI dependency transport
+- Observed r230 optional mobile 46922966815: mobile contract and iOS/iPadOS unsigned PASS; Android 143609573183 failed after all bounded retries with Maven Central HTTP 429. Add CI-only opt-in fixed HTTPS Google Cloud-hosted Maven Central mirror before canonical Maven Central; no arbitrary mirror URL, no TLS bypass, local default unchanged, no version or signing changes. Mirror is documented at https://docs.cloud.google.com/docs/buildpacks/java and is not an officially supported Google product. Fresh unsigned APK build still required.
+
+
+## r233 — tape CI build unblock and verified r232 evidence
+- Actual r232 PG acceptance run 46925676566, job 143619634388: 14/14 live tests PASS including real signed HTTP quota and five-version ledger. Android/iOS/iPadOS and source-contract run 46925841418: 3/3 PASS. Docs run 46925841405 PASS; source 43e7b7bc, bot publication 7479221b.
+- Actual r231/r232 tape standalone runs 46924711447 and 46925433971 failed BOTH labs at cargo --locked before emulator launch because rust/Cargo.lock was absent. Resolve once using cargo generate-lockfile in each job, retain dependency lock and SHA in evidence, build/test locked. Add bash syntax and gate contract checks, explicit file-backed LTFS cartridge config, diagnostic logs, module info and kernel version. No claim of emulator runtime success yet. Keep native tape mandatory and add mobile paths to integrated gate so the final Android source change also triggers exact-source acceptance.
+
+
+## r233 CI isolation follow-up
+- Observed r231 integrated 46924711473 Rust focused family cancelled while a later commit launched its standalone focused suite. Separate concurrency by caller workflow, exclude the integrated RC branch from standalone Rust/PG push triggers, retain reusable calls and PG manual dispatch. Cloud standalone push removed on same branch; manual dispatch and exact gate reuse remain. Add CI cost policy regression. Integrated exact gate remains mandatory, not weakened. No claim of current full gate success.
+
+
+## r233 candidate supersession
+- Direct run lookup showed obsolete integrated r231 46924711473 still in progress at Lustre after PG failed and four Rust unit jobs were cancelled. Root exact-source gate now cancels only superseded runs in the same dedicated branch group (not independent subworkflows); only a fully green current-SHA run can produce evidence. This avoids queueing new candidates behind a known-failing obsolete run. No direct workflow cancellation/dispatch permission exposed in the connected API; use the normal push trigger. Full r233 acceptance pending.
+
+
+## r234 — verified native virtual robotics, repair LTFS upstream checkout
+- r233 integrated 46928130077 observed 34/37 check runs green, LTFS job and tape aggregate failed; macOS Intel still running at observation. Native mhVTL 143628964162 passed actual changer LTO-8, three guard tests, native movement, barcode checks, cartridge swap and byte-identical age recovery (artifact 15632223335). Actual r233 PG also passed. LTFS failed before runtime at missing uthash_submodule header. Initialize pinned submodule and attest gitlink/HEAD 2031adfd8cd6f8f498e0f4a9055648b19496f12e; retain build log and submodule list. No weakened checks or mock fallback.
+- r233 documentation artifact 15631863112 generated; publication intentionally refused because later commits changed source. Regenerate once for r234 via documentation revision. No claim of full current SHA gate or physical qualification.
+
+
+## r235 — user-approved simulator-first RC/production policy and LTFS permission repair
+- Explicit decision 2026-12-02: no physical hardware availability requirement for either RC or production; mandatory software/virtual labs, restore, integrity and security remain fail-closed. Field evidence separate, never fabricated, corrective releases for issues discovered. Signing/trust and explicit publication authorization unchanged. Add bilingual policy and JSON, regressions, exact-source gate metadata, production virtual tape prerequisite for both OCI/native publishing, static production checks and lightweight tests. Historical documents superseded where physical availability previously blocked.
+- r234 integrated 46930251961: 35/38 commit checks success; only upstream LTFS configuration permission failure (job 143636853270, LTFS11268E -13 reading ltfs.conf.local) plus two dependent gates. mhVTL and PG PASS, all native installer jobs PASS. LTFS compilation/submodule succeeded. Scope public build umask 022 and explicitly install public configs root:root 0644, retain private key/workspace umask 077, enforce unprivileged readability and explicit LTFS subtype. New runtime acceptance pending. Update bilingual manual source and revision r235. No tag/merge/release mutation.
+
+
+## r236 — LTFS virtual record permission fix and installable RC bundle
+- r235 exact gate 46932932776: 34/37 jobs PASS, one root failure LTFS job 143646603323, plus two aggregate gates. Both mkltfs volumes formatted successfully, but fresh-process mount failed EOD with -20301 (EDEV_RW_PERM). Pinned upstream Linux arch_open maps its fourth parameter to POSIX mode; filedebug_write uses SHARE_FLAG_DENYWR (0220), creates write-only data records under private umask 077, then filedebug_search_eod reopens O_RDWR. Apply one-line version-pinned virtual-backend-only patch using SHARE_FLAG_DENYRW (0664, masked 0600), preserve patch diff/hash, assert real records are regular owner-only 0600 and readable/writable. No root mount, chmod workaround, or physical driver modification. Re-run real LTFS mount/read/write/protect and native recovery.
+- Add installable exact-SHA RC artifact (4 native installers, 2 LXC archives, manifest, complete gate evidence and SHA256SUMS), assembled only after all 18 mandatory families green, independent binary hash and source verification. Add negative tests. The RC candidate is not signed stable and no physical hardware gate is required. No merge/tag or stable publication. Current complete gate not yet green; only new CI can qualify bundle. r235 documentation bot completed at 6bc540bc.
+
+- r236 bundle contract follow-up: actual LXC producer hashes both .tar.zst and SOURCE_SHA; require exactly this inventory and independently verify the source receipt digest. Require the exact 18 gate family names (not only count), regression rejects substitution. No functional scope change.
+
+
+## r238 — r236 all software families PASS, finalization repair and exact-artifact recovery
+- Original integrated run 46939357931 on f2e160710b6453190e19ed97a5cffabef9b7346b: 36/37 Actions jobs PASS; 38/39 commit checks PASS including separate documentation and security checks. Both mhVTL and LTFS genuine labs green. All 18 required families accepted, all four installer hashes and both LXC archives plus SOURCE_SHA independently checked. Final assembly job 143680195326 failed ONLY because checkout ran after generating untracked evidence/r218-exact-source-gate.json and deleted it. Move checkout to start, require receipt, add regression. No software test skipped or reclassified. Docs published on bot commit 53ce066c, matched source r236.
+- One-time read-only recovery workflow pins exact original source, run attempt, all 37 job IDs and all artifact IDs/digests; validates GitHub API and original final gate/checksum steps, runs original r236 assembler on original six packages, verifies and includes four source-matched IT/EN PDFs, records original failure explicitly and hashes all bytes. No new-source, physical, signed stable or OKD certification. Recovery artifact only after workflow success; no tag/merge.
+- OKD branch ci/r237-okd-crc: original run 46941621903 compiled OCI/CLI and verified/extracted official OKD bundle; VM creation failed on missing EFI. Lab branch commit c69f6696b7fd28392c8b4308c6571cca6e23cadc installs OVMF, requires EFI-capable KVM/Q35 and preserves evidence; actual SCC/restore still pending. Commercial OCP requires separate pull secret.
+
+
+## r240 — bounded provider readiness expansion
+- r238 gate 46948715572 PASS 37/37; RC artifact 15642679154 SHA256 8569437a90a3df74ede5cca3dd89d4542cbbe64ba10e7aa9aec8d6a3daa4528e. r239 gate 46950876140 PASS 7/7: govc/vcsim, VMDK, oVirt HTTPS fixture, Galera, Patroni, iCloud synthetic. Promote only tape B-Out/R-In, mail B-In, VMware offline B-In/R-Out; 19 scoped READY, no generic dispatcher escalation. Add simulator workflows to mandatory scoped gate and generate exact-source JSON/MD matrix. Current r240 CI not yet verified. OKD EFI succeeded but missing qemu-img fixed in branch b98b19ff. Documentation capture retries increased with X11 diagnostics; no fake pixels. No main merge/tag.
+
+
+## r241 — dedicated streaming cloud backup adapters
+- Google Drive, OneDrive, ownCloud and Nextcloud Planned -> Preview for B-In/B-Out/R-In; native plaintext R-Out remains Planned. New typed commands stream remote byte file into age ciphertext with independent source digest, stage only encrypted upload bytes, authenticate age before unique object upload, re-read exact SHA256/length, and restore authenticated encrypted object create-only. Optional per-job rate-bps and max-bytes. No automatic server dispatch, standalone cluster quota, native metadata or atomic provider write guarantee. Private config and HTTPS for WebDAV; refuse duplicate selected config keys, insecure flags and environment override. Reusable required lab uses real rclone TLS transport plus explicit synthetic Google/Microsoft fixture; exact-source CI pending. 19 READY, 13 Preview, 4 Planned. Preserve older qualified r238 bundle. Revision r241.
+
+
+## r242 — HDFS and Alfresco bounded file previews and persistent CI readiness
+- Add backup-only HDFS native rclone backend, requires explicit NameNode, hdfs Kerberos principal and data transfer privacy; no simple-auth fallback. Add Alfresco HTTPS WebDAV vendor=other; no repository native metadata claim. Reuse typed B-In/B-Out/R-In, R-Out remains Planned. Genuine upstream HDFS/Kerberos integration image CI (record resolved digest, independent Hadoop CLI byte comparison and fail-closed negatives), separate preview qualification; extend real WebDAV transport lab for Alfresco. Both actual lab results pending. Fix stale catalog assertions and sync output through write handle on import. Exactly 19 READY declarations, 15 Preview, 2 Planned (FC/NVMe-oF), further role gaps remain. Include exact-source compiled and independently validated matrix in new RC artifact SHA256SUMS. Bilingual manual source updated. No hardware prerequisite, no tag/main merge or false ready from pending CI. Preserve previous r238 candidate.
+
+### r242 follow-up: desktop readiness regression
+
+The r241 real cloud laboratory passed for Google Drive, OneDrive, ownCloud and Nextcloud (Actions run 46955742738, job 143729914902). The r241 full gate exposed stale catalog expectations, not a cloud transfer failure. Core expectations were updated in r242; desktop exact-ID assertions now match the 19 scoped READY entries, without changing generic dispatcher privileges. The r241 manual publication succeeded (run 46955742580). The r242 HDFS and Alfresco laboratories and full exact-source gate still require their own results.
+
+## r243 — personal/delegated access foundation and verified HDFS lab
+
+- User-approved model: encrypted backup and restore are common to personal, delegated and administrative contexts; resource use and administration are separate. New native catalog access classes 10 personal, 16 hybrid, 10 administrative (delegatable); no readiness escalation. Core resource policy requires trusted principal, immutable resource/profile version, exact plugin, operation and grant. Archive ownership is independently checked: permission to use shared storage is not permission to read all stored archives. Admin personal context does not inherit another user's credentials. Tests cover owner isolation, role/resource/provider matching, tape/vault delegation and archive grants.
+- Desktop shows default access class; authenticated GET /api/plugins/catalog exposes capability metadata only, explicitly reports personal/delegated server execution disabled. The compiled matrix independently validates classifications. LDAP session identities now use ldap: namespace, OIDC remains oidc:, and local admin names cannot contain colon; legacy bare-name LDAP sessions require fresh login. Existing system cloud/restore/admin gates remain unchanged. Durable per-user credential isolation, immutable LDAP directory identities, profile/grant persistence, per-archive metadata and checks at every dispatcher/worker/agent, quota and revocation enforcement are still OPEN. No claim of multi-tenant production execution.
+- r242 integrated CI 46957987679 PASS, source 8d3f26b0b78a44603b2e709f7765aceaa3804c49, RC artifact 15649557453 (SHA256 c91cc1120a3594b0333c6b8fc34fd94a1a9ba68e697ff471eab3d9be3c46130b). Subsequent HDFS-required gate 46962241847 failed at first DataNode addBlock, not the native compiler. Pin observed upstream HDFS fixture digest and require bounded successful Kerberos/privacy block-write/read probe plus independent Hadoop CLI before app acceptance. Actual dedicated HDFS CI 46966029914 PASS, job 143767086847, evidence artifact 15651981885. Keep HDFS Preview until current exact-source integrated gate verifies it, then promote bounded B-In/B-Out/R-In only; R-Out remains Planned. No hardware prerequisite.
+- Real OKD CRC run 46954426998 booted and stabilized all operators; kubeconfig failed because original shell did not refresh libvirt groups. Fix uses same unprivileged user with refreshed groups for kubeconfig and cleanup on separate branch cdd0efba; retest 46962214706 still pending at observation. Do not equate OKD boot with workload/SCC/restore qualification.
+- Integration PR #57 opened draft to main; comparison at creation was diverged (580 ahead, 34 behind) and GitHub reported not mergeable. No main merge or release publication. Resolve integration conflicts and qualify merged source before merging; old r242 RC remains usable. Bilingual manual source updated, new compiled catalog and all-source gate pending.
+
+
+## r243 security hardening follow-up — 2026-12-02
+
+- User mandates maximum credential protection for every user and administrator and weekly owner-directed security reviews. See [SECURITY_CREDENTIALS_AND_RISK.md](SECURITY_CREDENTIALS_AND_RISK.md). This is a persistent architectural/release requirement, not a declaration of full credential certification.
+- New weekly-security.yml: Monday 03:37 UTC, manual and development push validation; separate read-only scanning job and default-branch-only issues:write notification job; no provider credentials, raw scanner logs or source lines published. Dependabot weekly update proposals for pip, three Cargo manifests and Actions. Scheduled operation requires merge to default branch. The owner must enable/check private security alerts and notification settings; time-bounded documented risk acceptance does not waive the existing production gate automatically.
+- First weekly scan 46968923225: Python/static step PASS, Rust audit FAIL (all three committed Cargo.lock files absent, resolution-only is not reproducible), Gitleaks FAIL (no secret values emitted; cause not yet determined), aggregate FAIL. Notification job skipped on feature branch as designed. Scanner revision pins Gitleaks to published immutable v8.30.1 digest and executes without network/credentials; current scan still requires verified result. Resolve lockfiles and investigate redacted Gitleaks status before qualifying. Remaining scan coverage includes container/OS/mobile dependencies and binaries; no full security certification.
+- Native credential reader now checks effective UID, restrictive Unix mode, exact descriptor inode/device and single hard link; zeroizes partial reads on failure. Native age vault unlock/verify and encrypted rollback reads reuse this descriptor-based path rather than path-check-then-open. New synthetic regression tests for symlink/hard-link/permission rejection; current native/full CI not yet verified. Windows ACL and parent-directory trust, per-identity encrypted persistence/KMS, grants and worker enforcement remain open. No user/admin secrets touched.
+- OKD real CRC acceptance 46962214706 now PASS (SCC admission, encrypted PVC and native restore); dedicated qualification on separate branch, not yet integrated on exact merged source. HDFS dedicated acceptance remains PASS and integrated promotion pending. No plugin readiness promotion yet; 19 READY / 15 Preview / 2 Planned. Keep PR #57 draft until conflicts resolved and current merged software gate qualified. Physical hardware remains optional for RC/production.
+
+## r244 continuation — 2026-12-03: security, parity and provider qualification
+
+- Owner requirements persist: maximum credential protection for ALL principals including admins; personal credentials cannot become shared admin credentials; backup and restore depend on exact grant and technical role. Weekly security scan owner notification, no implicit acceptance. Real software/emulators mandatory where feasible; physical hardware optional for RC and production.
+- Issue #58: owner local Gitleaks and CI scan clean after seven exact historical fingerprint exceptions (no broad rule/path exclusions). Original 28 Rust advisory/warning entries reduced to 9 across components by combined audit 46991035238 and weekly review 46991708865: core 2 (chrono, rustls-pemfile); server 3 (same plus RSA RUSTSEC-2023-0071); desktop 4 (same two plus paste, ttf-parser). No accepted risk; issue stays open. RSA is only remaining vulnerability-class entry in those audits; unmaintained warnings still block. OIDC uses external identity-provider public signature verification; no conclusion of exploitability or waiver until full call-path review and owner decision or removal. Full per-user vault/tenant execution remains unqualified.
+- PR #59 LDAP 0.12.1/OIDC 4.1.0 merged into development at 5ec960dc; PR #60 agent Ed25519 Ring migration merged at 8a29b460. PR #61 erasure coding migration to rusty_erasure 0.4.4 merged at 624726b3, after independent real legacy 8+2 exact-byte differential and bidirectional loss recovery plus combined server/agent/parity tests. lru and instant removed from all production locks. CI 46989564981 and 46990192176 qualified differential and lock publication; combined 46991035238 tests passed, overall failed on residual audit. Do not equate unit tests (36 server passed/14 ignored) to full integration.
+- PR #62 NVMe/TCP adapter merged at 29c35e20 after genuine Linux kernel target/initiator run 46991740201 and focused Rust validation 46991740200 PASS. Read-only externally attested single-controller NQN/NSID/WWID/device/size/hash, encrypted backup, create-new offline image recovery and negative checks. No target writes, FC/RDMA/multi-controller, or plaintext remote namespace restore. Catalog remains Planned until scoped role audit and new integrated gate. NVMe lab added to mandatory RC receipt (b2563d75). HDFS READY candidate PR #64 runs full scoped lab on B-In/B-Out/R-In only, R-Out Planned; certified matrix unchanged pending full gate. PR #63 owner-only OIDC/SMTP credential file read hardening (zeroized buffers; no claim third-party API zeroization) awaiting tests; deployment must provision service-owned private regular secret files rather than symlink projections for these two credentials.
+- Read-only committed Cargo lockfile preflight now replaces temporary automated writer (55c374b7). Prior lockfiles and merge-preview passed, old publisher correctly refused unexpected changes. Galera image build failure 46991708896 addressed by verbose logs, package retries, exact provider verification and no clobber (2d55ef21/4cd2f73d); retest required, not certified. Main reconciliation passed and PR #57 mergeable at last inspection, not merged. Mandatory RustSec/Gitleaks/Python scan applies to exact-source RC and stable production gates, including artifact verification. RC/stable not released; no automatic risk acceptance. Preserve approved photographic docs and regenerate source-matched docs on successful candidate.
+- Current certified readiness remains 19/36 bounded READY (52.8%), 15 Preview, 2 Planned (r242 evidence 46957987679). Candidate HDFS and NVMe advances not formal promotions. FC and all remaining Preview scopes, credential/grant dispatch, platform/OKD and other integration tests still need qualification. Next: review #63/#64 CI, combined new exact-source gate, resolve remaining RSA/maintenance advisories, retest Galera, update matrix with precise scopes, merge only when gate green.
+
+### r244 — independent installations, public boundary and HDFS qualification (2026-12-03)
+
+- Owner confirmed Multi Backup is open-source and independently self-hosted for anyone: no developer-controlled universal credential, escrow, mandatory telemetry, registration, private runtime dependency, or implicit access to users' credentials. Each installation owns its secrets and recovery. Public code/security implementation remains inspectable; confidential deployment documents stay outside public Git, even encrypted. Updated public policy and guard, tests and reusable weekly/RC audit (105b57af, 3365c66d, d3999c60, f6e189df, ce9e9346, ed2cb8d3). Path/name guard is supplementary to history/secret scan, not proof no sensitive contents. No private source, PDF or operational credentials copied into public repo.
+- PR #64 HDFS scoped provider gate 46997259373 passed all 5 jobs after test-only nested throttled ciphertext transport readiness and real single application upload, independent readback. Merged c78a68e0 into RC development. Candidate 20 READY/14 Preview/2 Planned, baseline 19/15/2 still last fully qualified. HDFS remote plaintext R-Out stays Planned. PR #66 integrated 86632c52 after CI 46997554421 PASS (protected config 3 tests, security 6, full server 39 passed/14 ignored), descriptor-verified trusted secret projection and rejection of other installation's gateway/recovery tokens. Actual Kubernetes/OKD projected mount and full platform gate remain mandatory; no claim complete user vault isolation. No live secrets used.
+- Issue #58 remains open; 9 previously observed combined Rust advisory/warning entries, TLS listener path fixed but ureq/native-certs PEM path, RSA, chrono and desktop warnings need remediation. No waiver. Earlier gate 46997776991 and security 46997776904 were scheduled for previous source, not a qualification of new merges. New exact-source gate required. Four earlier Actions on automated documentation commit requested fresh approval (46995496392, 46995496436, 46995496497, 46995496234); check latest PR before requesting more. No main merge or publication. Physical hardware optional, real software/emulators mandatory within scope.
+
+### r245 continuation — dynamic signed plugins and release notifications (2026-12-03)
+
+- Owner requirements: every provider should become a separately deployable native module; x86_64 and ARM64 across server/native apps, bundled at build, signed and authorized before activation, hot install/remove/rescan without server restart, cluster per-node version/role/ABI inventory and capability-aware durable job placement, mismatch warning and convergence. GitHub discovery and early/stable channels, startup/periodic update notice after login and native launch, default channel based on stable tagged build provenance. Every successfully qualified package publication produces rolling early-release; stable only tagged and signed. No unauthenticated arbitrary code, hidden universal credentials or developer escrow. Private operational design remains outside public Git.
+- PR #67 dynamic module foundation: six native architecture fixtures passed in run 47001008772 (Linux, macOS, Windows each x86_64/aarch64). Signed manifest, locally approved exact signer/version/hash/role, revocation, actual cdylib isolated-process probe, mixed-architecture logical inventory comparison. Added Registry atomic snapshot and fail-closed policy reload, optional server startup and 60-second discovery, authenticated administrator rescan and read-only inventory UI; run 47001740816 on be19ed86 tests extended source, not fully qualified at checkpoint. These are discovery/probe only; no external provider work admitted. Worker OS sandbox/least privilege, Windows ACL and process-tree enforcement, native execution/data ABI, authenticated durable inventory/placement, signed feed and atomic install/drain/remove, adapter extraction and default bundle remain unimplemented/unqualified. Existing compiled adapters remain functional, cannot be shadowed by external ID.
+- PR #68 release notices: exact official release tag commit resolution, stable vX.Y.Z provenance default or early otherwise, persistent local server settings, asynchronous six-hour poll and authenticated bottom banner, nonblocking native startup check, OCI build provenance and locked builds. Initial workflow failed before jobs due YAML updater:: scalar, fixed 21237f28. Retest required. Local build with unknown SHA cannot be compared; differing build is not necessarily newer (channel switch can downgrade). All native package provenance, Windows ARM64 installer mapping, shared cluster settings, stable signing and complete publication orchestration remain outstanding. No auto-install. No risk waiver.
+- RC run 46998118094 failed: desktop READY allowlist omitted HDFS (fixed 408b3ea7), OCI early stop likely due untrusted mount directory owner after #66 (fixture root-owner and logs fixed 74104820; retest needed), remaining 9 RustSec entries (1 vulnerability + 8 maintenance entries incl shared duplicates). Many real provider jobs passed, including NVMe/TCP, Galera, Oracle, iSCSI, CephFS, MinIO WORM and tape. New gate 47001503046 on 74104820; docs bot advanced to acbcd716, PR #57 mergeable false at latest inspection; check actual conflict and reconcile without discarding reviewed documentation. No release/main merge. Certified baseline 19/36 bounded READY; development HDFS candidate 20/36, 14 Preview, 2 Planned. New dynamic architecture does not confer provider READY. Check latest CI, approvals, #58 audit and PR #67/#68; preserve both handoffs. Hardware physical tests remain optional; real software/emulators within scope mandatory.
+
+### r246 continuation — integrated previews and fail-closed RC (2026-12-03)
+- PR #67 merged d85619ee and PR #69 merged 295cc976 into development, not main. Independent native signed module and EC/removable encrypted storage contracts verified on Linux/macOS/Windows x86_64 and ARM64. The user-facing Vault manuals have eight bilingual illustrated chapters, paginated linked index and clear planned availability. Publication preview CI 47013900326 PASS, artifact 15675248978; integrated source-matched publication still required before default PDFs are replaced. No confidential deployment material in public docs.
+- #68 overlapped three additive server/frontend changes with #67; reconciled them without dropping either feature in #70. Local authenticated immutable topology generation snapshots, explicit externally committed epoch and no-clobber/replay/conflict regressions are added; no consensus, network enrollment, live shard I/O or distributed reshard qualification. Manual sources refined for topology staging. New RC and production gates require exact-source signed module, Vault native and release notification contracts; RC assembler rejects missing/skipped/cancelled/failing family evidence. No hardware-physical gate added.
+- Integrated preview contract run 47015560292 (source 3dd8ed38): 6/6 Vault native, 6/6 module native, server inventory, notification policy + desktop tests, actual OCI arbitrary-UID smoke and RC policy test all PASS. The OpenShift runtime correction creates service-owned 0700 private directory beneath emptyDir, 0600 copies and no security relaxation; actual OpenShift SCC/OKD cluster remains unqualified. Overall integrated contract FAIL on RustSec, not a release. Subsequent policy and manual changes require exact-source integrated gate.
+- Security issue #58 remains open. Last confirmed scanner 47001503046: no history secret findings, Python/static and public confidentiality pass, Rust scan fails (9 component advisory/warning entries, no waivers). New draft #71 migrates native CA loading to maintained 0.8.5, explicit Ring, no embedded-store fallback or verification bypass; dedicated actual HTTPS trust/hostname negative fixture and lockfile graph check. First run 47016196902 correctly found cluster_resources direct AgentBuilder; fixed 15bb1da6 and rerun. Candidate locks must be reviewed/committed before locked full CI. RSA, chrono, desktop maintenance findings still require remediation.
+- Certified baseline remains 19/36 bounded READY (52.8%), 15 Preview/2 Planned, candidate 20/36 HDFS (55.6%). No new readiness claim or tag. No signing waiver, no merge to main. Complete durable distributed placement/consensus, live shard repair/reshard, detachable namespace dump, native removable-device provisioning, signed module execution/sandbox/installation and remaining provider scopes before claiming full readiness.
+
+### r247 — PR consolidation, current manuals and SAN provider candidates (2026-12-03)
+- 39 open PRs at start. Closed 23 superseded PRs with explicit evidence: #20, #22, #28–#35, #46–#55 by complete ancestry; #37, #40, #42 after source/workflow comparison. No branch deleted. 17 open after new #72; #57 remains sole integration into main. Divergent #10–#14, #21, #36, #38, #39, #41, #43–#45, #56 remain for audit; #43 SSH/SFTP and #45 product-specific cloud DAV contain useful non-integrated source.
+- Manuals including eight illustrated Vault chapters are on main, latest source 22dc679642d8a7cb59f8b05d27faea3adee16f07, CI 47018503988 PASS including both publication steps; receipt/checksums match development. Main history integrated into development by 47019680343 PASS, candidate d4f734d96e6edcff1c069a5fd7c23c93d35ecdcd; #57 mergeable, remains draft. No main code merge, no new release.
+- #71 strict maintained native CA: 47018428920 six successful jobs (Linux/Windows both architectures, macOS Intel, and private CA/negative verification + core/server/desktop checks); macOS ARM in progress at inspection. Windows Unix-only live DB fixture corrected with cfg(unix), preserving secure Unix permissions. Merge after exact complete native gate and reconcile current base; four remaining distinct dependency findings need remediation. Full candidate 47016628571 failed mandatory Rust audit; no waiver.
+- #72 consolidates FC read-only single-path preview and bounded NVMe/TCP READY candidate (B-In only; remote write remains Planned), bandwidth limit for FC, encrypted typed offline recovery, synthetic FC sysfs negative tests + real age restore PASS, actual NVMe/TCP lab PASS. Initial catalog CI failed on explicit old role/count assertions; corrected at 18756382a373b1b9488fe9176714887b569fadf8. Retest 47019879066 and Rust focused 47019879096 in progress; no READY promotion pending tests. Candidate would be 21 READY /15 Preview /0 entirely Planned; individual Planned operations remain. Last qualified baseline 19/36 (52.8%). Manuals IT/EN source updated; new SAN material not yet published. See #72 docs/RC_CONSOLIDATION_R247.md. Continue completing all providers and distributed Vault/reshard/removable and dynamic signed execution, full OKD software, security, exact-source packages; do not make physical hardware tests mandatory.
+
+### r248 — FC B-In/B-Out and standalone LVM local/clustered (2026-12-03)
+- #71 merged after exact native trust CI 47018428920 PASS (all six architectures/OS targets plus CA verification), merge 18a0643b61147c8317a5d8979ca16e571133e014. New weekly security scan 47021310164 FAIL: six entries across four distinct dependencies (chrono in all three components, rsa in server via openidconnect, paste via metal and ttf-parser via owned_ttf_parser in desktop). Native PEM warning removed. No waiver. Integrated RC 47021310308 remains failed on mandatory dependency audit; no release.
+- #72 expanded, latest candidate 753ff737916e97381c59eebac949b62613533c3d, exact CI 47022831786 queued at checkpoint. Dedicated Linux FC raw B-In, encrypted archive B-Out/R-In (direct mounted ext4/XFS and FC-backed LVM), standalone administrative LVM provider (catalog 37 IDs; 35 B-In, 28 B-Out). LVM pinned VG/LV UUID/device mapper/RO snapshot/type/origin/bytes/digest; optional all FC backing leaves. Local/cluster-local, DLM/sanlock shared-exclusive/HA-exclusive, cluster-shared with exclusive raw snapshot and guarded GFS2 lock_dlm B-Out/R-In only when DLM lock, quorum, configured STONITH and pinned mount evidence agree. No automatic fencing; real multi-node cluster/failover still unqualified. Local raw R-Out creates new mbrestore_ LV in pinned VG, explicit confirmation, exact extent alignment, transaction tag, O_EXCL, store GC lock, verified chunk streaming/readback, optional pinned FC PV allocation. No raw FC direct or clustered raw provisioning, no multipath/OCFS2/clvmd, no generic dispatch qualification. No existing target write.
+- Prior focused FC/NVMe gate 47019879066 PASS before expansion; first expanded 47021167438 FC/catalog and NVMe PASS, LVM unit tests/compilation PASS but genuine local LVM2 live fixture FAIL on classic COW segment classifier; corrected using snapshot LV type and origin (1821d37b), later added local new-LV and GFS2 guard, exact full retest queued. Do not mark new paths READY or merge #72 until successful relevant tests. Candidate 21/37 bounded READY (56.8%), 16 Preview, no entirely Planned providers, individual planned roles remain; last qualified 19/36. Gate requires san_volume_contract, separate NVMe lab reused by RC. Current full RC/production not reached.
+- Added bilingual illustrated handbook chapters and docs/FC_LVM_OPERATIONS_IT_EN.md with public diagrams, configuration examples and boundaries on #72. Latest changes not yet published on main; default earlier manuals remain available. No private information in public docs. Continue remaining provider roles, recovery of historical SSH/DAV/GitHub branches, clustered Vault, detachable export, signed runtime, actual OKD, security fixes. All physical hardware tests optional; exact simulator/software acceptance mandatory.
+
+### r249 — consolidated provider completion (2026-12-03)
+- #73 reverse-sync merged development into #72 (5e058a7467313f7d9964d081a526523ce26c786f), retaining qualified TLS source/locks and SAN implementation. No main code merge. #72 remains consolidated draft; historical #43/#44/#45 retained until their recovered code is verified and integrated.
+- Prior exact SAN 47022831786: all 3 jobs PASS, including genuine local LVM2 snapshot, age import, new raw LV byte recovery, ext4 encrypted B-Out/R-In and rejection cases. The new NVMe/TCP three-namespace lab 47031501021 PASS, proving actual read-only input, new offline image, separate blank namespace raw restore and ext4 B-Out/R-In, denial of nonblank target and unmounted fallback. FC now includes explicit external blank LUN raw R-Out preview, O_EXCL, complete zero scan before write, store GC lock, pinned kernel identity, independent streamed readback and transfer limits; no genuine FC fabric/multipath/array provisioning or clustered failover claim. The shared raw writer is exercised with actual NVMe block I/O; FC synthetic topology/age raw stream tests require final exact gate.
+- Restored #43 SSH/SFTP B-Out/R-In (strict host keys, no global config, no agent forwarding, unique remote directory, ciphertext only, independent readback, bandwidth cap, Unix child file size bound, no overwrite) and #45 product-specific ownCloud/Nextcloud HTTPS (same origin status+DAV, maintained TLS, conditional creation and readback, rate limits). SSH real shell and ForceCommand internal-sftp-only suite 47031832010 PASS including wrong host key, duplicate denial, wrong age key, tampered archive. Actual vendor DAV CI 47031837511 still running at checkpoint. SFTP-only execution currently Unix, no remote plaintext R-Out.
+- Restored #44 single authorized GitHub repo B-In, mirror+LFS fetch command, separately versioned encrypted metadata, preflight requested repo prefix, staged Git fsck before fresh destination publication. Genuine public octocat/Hello-World repo CI 47030650690 PASS including wrong repo/key and duplicate restore; consolidated previous source GitHub 47031625680 PASS. Does not certify nonempty LFS, private organization scopes, full metadata/Actions, remote repo creation or complete transfer throttling. Local private git staging required.
+- Current compiled catalog candidate: 37 providers, 23 bounded READY (62.16%), 14 Preview, 0 entirely Planned; new ready IDs GitHub (bounded B-In) and local LVM (four bounded roles); NVMe/TCP upgraded to four bounded roles. FC all Preview, SSH B-In READY, new B-Out/R-In Preview pending final exact-source policy, no generic dispatch grant. Last fully qualified baseline 19/36 (52.8%). Mandatory scoped readiness now includes real GitHub/SSH/DAV labs; SAN acceptance in RC and production gate. Old catalog NVMe R-In assertion failed (222 pass, one fail) and was fixed 738eef63, then revised for real four-role NVMe evidence. Reusable workflow concurrency isolated from standalone branch triggers. Exact consolidated source e227d592c58847f8ea2a50e55d3acca1509f0f41 CI 47032036044 running at checkpoint: six native hosts, desktop catalog test, FC/LVM/NVMe/SSH/ownCloud/Nextcloud/GitHub. Prior consolidated 47031625680 had desktop, LVM, NVMe, GitHub PASS; older role regression failed, SSH/DAV cancelled by overlapping concurrency, not treated as failures in providers or evidence of readiness. Do not merge #72 until successful relevant exact-source checks.
+- Updated bilingual illustrated manual chapters for SAN and GitHub/SSH/vendor DAV; preview publication CI 47032029301 active, no new default PDFs claimed on main. Existing main publications remain. Public FC/LVM operations document updated with explicit blank target contract.
+- Overall RC still blocked by remaining six dependency audit entries across chrono, rsa, paste, ttf-parser (47021310164); no waiver. Other incomplete provider roles, clustered LVM lab/cluster raw recovery, distributed Vault, detachable export, signed module execution and OKD cluster require work. Physical hardware tests optional; real software/emulators acceptable, do not claim readiness without evidence.
+
+#### r249 final scoped candidate update
+Both genuine vendor HTTPS application labs completed successfully (ownCloud and Nextcloud 2/2, 47031837511); SSH/SFTP 47031832010 also PASS. Candidate role matrix now 25/37 bounded READY (67.57%), 12 Preview, no wholly Planned providers: ownCloud/Nextcloud B-Out/R-In scoped READY, B-In Preview/R-Out Planned; SSH B-In/B-Out/R-In scoped READY/R-Out Planned; NVMe/TCP and local LVM all four bounded roles. These are candidate declarations from successful separate labs, not a fully qualified release. Exact combined gate 47032384250 on 55c8d38622bd2a453f00bdee87648334ce1ba626 pending; earlier 47032036044 native filter also selected two media_plugins tests and lacked age binaries. Corrected by building pinned age and age-keygen v1.3.2 on all six native hosts, not skipping tests. Manual preview 47032288499 running. No merge to main, no RC tag, #72 remains draft; require complete combined checks and security remediation. Prior historical count 23/37 superseded by this candidate. Historical PR closure only after merge. 
+
+### r250 additional provider checkpoint (2026-12-03)
+- r249 exact consolidated provider gate 47032384250: 15/15 jobs PASS, including six native targets, desktop, actual vendor labs and SAN. #72 merged into integration at 4f234a43c3a54d2ba659b195476a41f65bce211c. Historical #43/#44/#45 closed as superseded. Default manuals published to main, source 4f234a43..., workflow 47057929110 verified PASS; not a stable release.
+- #74 adds pinned mounted iSCSI ciphertext B-Out/R-In, actual separate TGT archive LUN lab with raw source/new-target recovery. Initial lab 47058274470 succeeded in data paths and duplicate denial but failed reading root-only negative fixture; fixed with sudo jq. Consolidated 47059149235 actual iSCSI job PASS; catalog cancelled by newer source, aggregate NOT passed. Four iSCSI roles now scoped READY candidate; no multipath/CHAP/fencing/remote-array provisioning claim.
+- Dropbox owner-only pinned revision receipt (id, rev, bytes, SHA256, Dropbox content hash); revision download, bounded ciphertext verification and age recovery into fresh directory. Local negative/positive fixture test pending current gate, no real Dropbox account qualification. Official Dropbox revision-in-path semantics checked. No credentials or external user files used.
+- Reconcile CephFS mounted B-Out/R-In and S3 Object Lock archive B-Out/R-In against genuine 3-OSD Rook/Ceph RGW and MinIO proof 47021310308. These are bounded candidate declarations; no unlocked S3 buckets, generic metadata fidelity, or plaintext remote S3 write. AFS actual cell 43747477666 KDC/VLDB/volserver FULL+incremental/new volume PASS; unchanged source and fixture git blobs 2df693ce5b6dac442f836abbf0f87b4bffbd1fd9 and 98cbdd9d0b2dc27912a18a759dd003e65de0c707 are enforced by readiness CI. AFS B-In/R-Out candidate, B-Out/R-In Preview.
+- Catalog r250: 26/37 providers with at least one bounded READY role (70.27%); 11 Preview-only; 74 READY/34 Preview/18 Planned/22 Unsupported roles across 148 slots, or 74/126 applicable roles (58.73%). r249 integrated scoped gate: 25/37 (67.57%); not full RC. Latest exact-source candidate gate 47059549564 on 410bbf0b00e9ec671ff24dde28ee6edd1c26fa02 active; final handoff-only additions follow. No merge #74 yet. PVE/PBS/ovirt genuine VM/CT guest acceptance, FC physical/simulated fabric beyond synthetic topology, clustered LVM, cloud OAuth live account, full metadata and other roles still outstanding. PVE/PBS existing guarded direct restore code already integrated; do not claim new live tests.
+- Integrated RC gate 47057929247 remains blocked: mandatory security job 144085889029 confirms six findings across chrono, rsa, paste, ttf-parser. No waiver. New public manuals source chapters and docs/PROVIDER_OPERATIONS_R250_IT_EN.md updated, not published for r250. Exact data-path gate and full production security still required.
+
+### r251 checkpoint — RBD, Kubernetes and PBS archive paths (2026-12-03)
+- r250 exact additional provider gate 47059549564: 3/3 PASS; #74 merged into integration at 4139c74b9eb0123da1b1fde3c3e143d8987453a8. Default manual/brochure publication to main from that source PASS 47061210321. Integrated 26/37 scoped READY, 74/126 applicable roles. Overall integrated RC 47061210705 mandatory security scan failed; no waiver, stable release or main code merge.
+- #75 feature/rc-provider-r251: dedicated RBD encrypted archive image B-Out/R-In, new image only, exact FSID/image ID, bounded stream, independent readback/hash/age, no raw guest disk mapping. Genuine Rook Ceph 47061524640 PASS, marker explicitly verified, wrong confirmation/key, changed image ID and duplicate denial. RBD four bounded roles candidate; excludes arbitrary existing image overwrite, guest consistency, CBT/diff and namespaces.
+- Kubernetes native create-only internal ClusterIP Services to a different namespace. Encrypted typed manifest, sanitized spec, separate RBAC principal, server dry-run before mutations, no overwrite/force/cleanup. Genuine kind HTTPS 47063013693 PASS including read-only principal denied, cross-namespace permission denial and duplicate unchanged UID. Candidate B-In/R-Out scoped to Service only. Other resource types, PVC data, workload restore and real OKD/OpenShift still unqualified. First lab failed on missing fully qualified CLI module; next failed on incorrect --config instead of --profile-json; both fixed.
+- PBS new encrypted image archive B-Out/R-In with separate writer/recovery principals and owner-only profiles, unique host group, pinned TLS fingerprint and snapshot, official-client rate and independent bounded SHA256+age readback. Corrected source VM image restore to use official archive name without .fidx suffix. Preview only. Initial PBS 47062518643 returned success after package install without running heredoc (docker exec lacked -i), NOT field evidence; fixed 35f9ea82 and require final marker. Genuine retry 47062910864 failed during daemon startup; fdb26618 adds runtime directory owner/mode, tmpfiles, safe pre-credential startup diagnostics. No live PBS qualification or VM/CT guest certification claimed. Corrected lab still active.
+- Candidate 27/37 bounded READY (72.97%), 10 Preview-only, 78 READY/35 Preview/15 Planned/20 Unsupported roles, 78/128 applicable (60.94%). Earlier 74/126 baseline preserved; RBD B-Out/R-In now applicable, Kubernetes Service B-In/R-Out newly bounded READY. Exact final consolidated gate on eb1a492a6cae3fb77bdb68fcd9106ff489fea378 pending; includes real Ceph, PBS, kind, compiled catalog and desktop matrix. Prior 47062797911 catalog job PASS before promotion, other jobs not a full acceptance. Do not merge #75 until genuine checks passed. Scope-specific readiness never grants generic dispatcher.
+- Updated bilingual manual source chapters; r250 default PDFs on main verified. No r251 PDF publication yet. Current remaining work: PVE/PBS/ovirt VM/CT, FC fabric and clustered LVM, cloud OAuth, metadata and incomplete roles, Vault distribution and signed runtime, actual OKD, mandatory RustSec findings chrono/rsa/paste/ttf-parser. Physical hardware tests optional, software/emulator proof required. Always report full 37-provider role matrix and overall infrastructure/RC status, not just provider count.

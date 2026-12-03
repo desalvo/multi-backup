@@ -1,0 +1,47 @@
+name: Multi Backup - real database WAL and binlog PITR acceptance
+on:
+  push:
+    branches: ["feature/**"]
+    paths:
+      - 'rust/src/database.rs'
+      - 'rust/src/archive.rs'
+      - 'rust/src/chunk_store.rs'
+      - 'rust/Cargo.toml'
+      - 'rust/Cargo.lock'
+      - 'scripts/test-postgresql-wal-pitr.sh'
+      - 'scripts/test-mariadb-binlog-pitr.sh'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  postgresql-wal-pitr:
+    name: PostgreSQL 16 physical base and archived WAL PITR
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native clients and age
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y age postgresql-client jq
+      - name: Build actual native Rust CLI
+        run: cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - name: Run primary, encrypted backups, isolated recovery and negative PITR checks
+        run: bash scripts/test-postgresql-wal-pitr.sh
+  mariadb-binlog-pitr:
+    name: MariaDB 11.4 ROW binlog position PITR
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native clients and age
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y age mariadb-client jq
+      - name: Build actual native Rust CLI
+        run: cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - name: Run source, encrypted snapshots, isolated binlog replay and checks
+        run: bash scripts/test-mariadb-binlog-pitr.sh

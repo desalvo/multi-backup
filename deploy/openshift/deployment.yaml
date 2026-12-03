@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: multi-backup
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: multi-backup}}
+  template:
+    metadata: {labels: {app: multi-backup}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: server
+          image: desalvo/multi-backup:early-release
+          command: ["/usr/bin/tini","--","/bin/sh","-ec"]
+          args:
+            - |
+              umask 077
+              # The writable emptyDir itself is not a trusted secret directory.
+              # Use a fresh private directory for this process, even on restart.
+              credentials_dir="$(mktemp -d /run/private/credentials.XXXXXXXX)"
+              chmod 0700 "$credentials_dir"
+              for name in admin-hash private-gate recovery-secret age-identity; do
+                cp "/run/input-secrets/$name" "$credentials_dir/$name"
+                chmod 0600 "$credentials_dir/$name"
+              done
+              export MULTI_BACKUP_ADMIN_HASH_FILE="$credentials_dir/admin-hash"
+              export MULTI_BACKUP_PRIVATE_GATE_SECRET_FILE="$credentials_dir/private-gate"
+              export MULTI_BACKUP_RECOVERY_SECRET_FILE="$credentials_dir/recovery-secret"
+              export MULTI_BACKUP_AGE_IDENTITY_FILE="$credentials_dir/age-identity"
+              exec /usr/local/bin/multi-backup-server
+          ports: [{name: http, containerPort: 8080}]
+          env:
+            - {name: MULTI_BACKUP_ADMIN_USER, value: admin}
+            - {name: MULTI_BACKUP_BIND, value: "0.0.0.0:8080"}
+            - {name: MULTI_BACKUP_PUBLIC_ORIGIN, value: "https://backup.example.org"}
+            - {name: MULTI_BACKUP_HARDENED_MODE, value: "true"}
+            - {name: MULTI_BACKUP_DATA_ROOT, value: /data/backups}
+            - {name: MULTI_BACKUP_EXPORT_ROOT, value: /data/exports}
+            - {name: MULTI_BACKUP_AUDIT_LOG, value: /data/audit/events.jsonl}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          readinessProbe: {httpGet: {path: /readyz, port: http}, periodSeconds: 10}
+          livenessProbe: {httpGet: {path: /healthz, port: http}, periodSeconds: 30}
+          resources: {requests: {cpu: 250m, memory: 256Mi}, limits: {cpu: "2", memory: 2Gi}}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: input-secrets, mountPath: /run/input-secrets, readOnly: true}
+            - {name: private, mountPath: /run/private}
+            - {name: temp, mountPath: /tmp}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: multi-backup-data}
+        - name: input-secrets
+          secret: {secretName: multi-backup-auth, defaultMode: 0440}
+        - name: private
+          emptyDir: {medium: Memory, sizeLimit: 1Mi}
+        - name: temp
+          emptyDir: {sizeLimit: 64Mi}

@@ -262,3 +262,15 @@ The chart's Ingress remains disabled by default. The running-image smoke
 test in `scripts/test-server-gateway-container.sh` exercises the HTTP gateway
 boundary with disposable CI-only credentials; the test is not a penetration
 test or a substitute for live deployment qualification.
+
+## r220 — LXC and OpenShift/OKD deployment and cluster inventory (2026-12-02)
+- Add native server installation into existing Debian 12/13 unprivileged LXC (Proxmox or LXC/LXD/Incus), using checksum-checked matching-architecture executable, service user, hardened systemd, no auto-start, no host privileges/nesting. Actual LXC engine lab still required.
+- Add restricted-v2-compatible OpenShift/OKD deployment preview using arbitrary UID, SCC-provided groups, read-only root, private runtime credentials copied from projected Secret, PVC and ClusterIP. Expose only via separately configured trusted mTLS gateway; optional Route targets that gateway, not the backend. No privileged SCC or cluster-admin permission.
+- Extend existing kubernetes catalog ID (still 36 providers, 16 bounded READY) with dedicated TLS-authenticated, explicit namespace manifest backup for Kubernetes/OpenShift/OKD and KubeVirt. Excludes Secret objects, captures no VM disk/PVC data, uses bounded sequential API requests and age-encrypted storage; local export recovery only. Native VM/volume restore, CSI, OADP integration and real OpenShift cluster acceptance pending. Static tests and arbitrary UID runtime smoke are mandatory same-source CI; no claim of actual SCC/LXC hardware certification before evidence.
+
+## r221 — native Proxmox LXC appliance templates
+- Build Debian 12/bookworm and Debian 13/trixie amd64 system-container rootfs .tar.zst artifacts, native Rust server and CLI built against Debian 12 libc, no Python/Docker runtime. Standard Proxmox CT creation, unprivileged, no nesting or privileged devices; deployment scripts for existing guest remain available.
+- Fresh credentials and age store initialized per CT through interactive multi-backup-setup; no default password, identity, machine ID, SSH host keys or enabled server in distributed archive. Local loopback-only setup or hardened HTTPS/mTLS gateway mode, no automatic public exposure. Setup refuses any existing configuration/data and does not silently rotate keys.
+- CI builds both archives, extracts and checks rootfs, starts actual server as unprivileged service account in a chroot with ephemeral fixture keys, verifies storage init, health and login; checksums/source SHA and both archives required by integrated RC gate. Chroot smoke is NOT an actual Proxmox CT boot/systemd/SCC certification. Manual PVE field acceptance remains pending. Documentation and approved photographic PDF sources updated; no stable publish.
+
+See [LXC templates and first-run guide](LXC_TEMPLATES_R221.md).

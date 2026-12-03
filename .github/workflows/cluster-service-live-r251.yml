@@ -1,0 +1,35 @@
+name: Real Kubernetes scoped Service backup and restore r251
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: ['feature/rc-provider-r251']
+    paths:
+      - '.github/workflows/cluster-service-live-r251.yml'
+      - 'scripts/ci/cluster-service-live-r251.sh'
+      - 'rust/src/cluster_resources.rs'
+      - 'rust/src/bin/multi-backup-native.rs'
+permissions:
+  contents: read
+concurrency:
+  group: cluster-service-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  kind-live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y age jq
+          curl --fail --location --retry 4 --silent --show-error -o /tmp/kind https://kind.sigs.k8s.io/dl/v0.27.0/kind-linux-amd64
+          curl --fail --location --retry 4 --silent --show-error -o /tmp/kubectl https://dl.k8s.io/release/v1.32.3/bin/linux/amd64/kubectl
+          sudo install -m 0755 /tmp/kind /usr/local/bin/kind
+          sudo install -m 0755 /tmp/kubectl /usr/local/bin/kubectl
+          bash -n scripts/ci/cluster-service-live-r251.sh
+      - run: cargo test --locked --manifest-path rust/Cargo.toml --lib cluster_resources
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - run: bash scripts/ci/cluster-service-live-r251.sh

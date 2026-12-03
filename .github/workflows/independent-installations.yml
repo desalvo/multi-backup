@@ -1,0 +1,30 @@
+name: Independent installations and protected gateway credentials
+on:
+  push:
+    branches: ['security/independent-installations']
+    paths:
+      - '.github/workflows/independent-installations.yml'
+      - 'rust/src/protected_config.rs'
+      - 'rust-server/src/security.rs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Locked credential file and independent authority regressions
+        run: |
+          set -euo pipefail
+          cargo test --locked --manifest-path rust/Cargo.toml protected_config
+          cargo test --locked --manifest-path rust-server/Cargo.toml security::
+      - name: Full server regression using isolated synthetic credentials
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age
+          cargo test --locked --manifest-path rust-server/Cargo.toml

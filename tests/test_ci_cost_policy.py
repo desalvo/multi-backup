@@ -1,0 +1,76 @@
+"""Static regression checks: costly CI jobs must not trigger on unrelated PR commits."""
+from pathlib import Path
+import unittest
+ROOT=Path(__file__).resolve().parents[1]/'.github'/'workflows'
+class CostPolicyTests(unittest.TestCase):
+    def read(self,name): return (ROOT/name).read_text(encoding='utf-8')
+    def test_full_ci_opt_in_and_required_minio(self):
+        s=self.read('ci.yml')
+        self.assertIn('types: [ready_for_review, labeled]',s)
+        self.assertIn("github.event.label.name == 'full-ci'",s)
+        self.assertIn('s3-vault-minio-real:',s)
+        self.assertIn('native-release:',s)
+        self.assertIn('build-rust-release.yml',s)
+        release=self.read('build-rust-release.yml')
+        self.assertNotIn('  push:',release)
+        self.assertNotIn('  pull_request:',release)
+        self.assertIn('rust-only-*',release)
+        self.assertIn('rust-agent-*',release)
+        self.assertNotIn('cargo build',release)
+    def test_python_matrix_provisions_yaml_before_loading_all_tests(self):
+        # The PostgreSQL isolation suite imports scripts/ci/check-private-db-exposure.py
+        # which imports yaml at module load time. Installing it only in the later
+        # security-audit environment is too late for Python 3.11/3.12/3.13.
+        s=self.read('ci.yml')
+        for minor in ('11','12','13'):
+            name=f"Install runtime dependencies for Python 3.{minor}"
+            self.assertIn(name,s)
+            section=s.split(name,1)[1].split("      - name:",1)[0]
+            self.assertIn("requirements.txt 'PyYAML>=6,<7'",section,
+                          f"Missing PyYAML before Python 3.{minor} unittest discovery")
+
+    def test_heavy_s3_is_manual_or_labeled(self):
+        for wf,label in [('ceph-rgw-s3-real-r049.yml','run-ceph-ci'),('s3-minio-live-r048.yml','run-minio-ci')]:
+            with self.subTest(wf=wf):
+                s=self.read(wf)
+                self.assertIn('types: [labeled]',s)
+                self.assertIn(label,s)
+                self.assertNotIn("- 'rust/**'",s)
+    def test_provider_integrations_are_scoped(self):
+        files=['database-galera-integration.yml','database-live-integration.yml','database-pitr-integration.yml','oracle-free-live.yml','network-filesystems-live-r042.yml','posix-real-integration.yml','ssh-sshfs-live-integration.yml','webdav-live-r046.yml','lustre-oracle-guards.yml','s3-rustfs-live-r050.yml']
+        for wf in files:
+            with self.subTest(wf=wf):
+                s=self.read(wf)
+                self.assertNotIn("- 'rust/**'",s)
+                self.assertNotIn('      - "rust/**"',s)
+                self.assertIn('workflow_dispatch:',s)
+                self.assertNotIn('rust/src/bin/multi-backup-native.rs',s)
+                self.assertIn('  push:',s)
+                self.assertNotIn("      - '.github/workflows/"+wf+"'",s)
+                if wf == 's3-rustfs-live-r050.yml':
+                    self.assertNotIn("      - 'rust/src/lib.rs'",s)
+    def test_fast_component_selection(self):
+        s=self.read('rust-focused.yml')
+        self.assertIn('dorny/paths-filter@v3',s)
+        self.assertIn('  push:',s)
+        self.assertIn('github.event.before',s)
+        self.assertNotIn('  pull_request:',s)
+        self.assertIn("needs.changes.outputs.core == 'true'",s)
+        self.assertIn("needs.changes.outputs.server == 'true'",s)
+        self.assertIn("needs.changes.outputs.desktop == 'true'",s)
+        self.assertIn('  push:',self.read('agent-cluster-live-pg.yml'))
+    def test_integrated_rc_owns_expensive_reusable_suites(self):
+        for name in ('rust-focused.yml','agent-cluster-live-pg.yml'):
+            data=self.read(name)
+            self.assertIn('!feature/r218-mobile-clients',data)
+            self.assertIn('github.workflow',data)
+            self.assertIn('workflow_call:',data)
+        data=self.read('cloud-explorer-preview-r218.yml')
+        self.assertNotIn('  push:',data)
+        self.assertIn('workflow_call:',data)
+        self.assertIn('workflow_dispatch:',data)
+        gate=self.read('rc-preflight-r218.yml')
+        self.assertIn('uses: ./.github/workflows/software-readiness-r168.yml',gate)
+        self.assertIn('uses: ./.github/workflows/cloud-explorer-preview-r218.yml',gate)
+        self.assertIn('uses: ./.github/workflows/tape-vtl-live-r231.yml',gate)
+if __name__=='__main__': unittest.main()

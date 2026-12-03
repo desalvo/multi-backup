@@ -1,0 +1,276 @@
+name: Multi Backup - default photographic manuals and brochures (IT EN)
+on:
+  push:
+    branches: ["feature/r218-mobile-clients", "feature/clustered-vault-removable-v1", "feature/rc-provider-completion"]
+    paths:
+      - "rust/**"
+      - "rust-desktop/**"
+      - "rust-server/**"
+      - "agents/**"
+      - "mobile/**"
+      - "scripts/**"
+      - "docs/MEDIA_PLUGINS_R219.md"
+      - "docs/DOCUMENTATION_REVISION"
+      - "docs/PLATFORMS_R220.md"
+      - "docs/LXC_TEMPLATES_R221.md"
+      - "docs/LOCAL_RECOVERY_R223.md"
+      - "deploy/**"
+      - "Dockerfile"
+      - "scripts/ci/capture-rust-desktop-r218.py"
+      - "scripts/ci/capture-rust-server-r218.py"
+      - "scripts/build-current-manual-r218.py"
+      - "scripts/build-brochure-r218.py"
+      - ".github/workflows/brochures-r218.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: mb-current-rust-publications-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  capture-and-publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+          fetch-depth: 0
+      - name: Install real Rust GUI screenshot dependencies
+        run: |
+          set -euo pipefail
+          # GitHub-hosted Ubuntu 24 already ships headless Chrome system libs.
+          # Avoid Playwright's second apt transaction (slow/hanging mirrors).
+          # egui/eframe needs Mesa's software DRI ICD to render under Xvfb.\n          # egui/eframe uses native X11 + GL here, not GTK. GTK development
+          # headers pulled 100+ unnecessary packages and timed out on slow
+          # Ubuntu mirrors; install only the libraries this binary requires.
+          timeout 180 sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 update -qq
+          timeout 900 sudo env DEBIAN_FRONTEND=noninteractive apt-get \
+            -o Acquire::Retries=2 -o Acquire::http::Timeout=45 \
+            install -y --no-install-recommends \
+            libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev \
+            libasound2-dev libgl1-mesa-dri xvfb xauth imagemagick x11-utils
+          python3 -m pip install --timeout 30 --retries 2 \
+            'Pillow>=13,<14' 'reportlab>=4.2,<5' 'pypdf>=5,<7' 'playwright>=1.55,<2' 'pymupdf>=1.24,<2'
+          timeout 180 python3 -m playwright install --only-shell chromium
+      - name: Compile actual current native Rust desktop UI
+        run: |
+          set -euo pipefail
+          cargo build --locked --manifest-path rust-desktop/Cargo.toml
+          rust-desktop/target/debug/multi-backup-desktop --self-test
+      - name: Capture genuine Rust desktop pixels in private Xvfb session
+        run: |
+          set -euo pipefail
+          mkdir -p generated-screenshots
+          xvfb-run -a -s "-screen 0 1440x900x24" \
+            python3 scripts/ci/capture-rust-desktop-r218.py generated-screenshots
+      - name: Capture real Rust server HTML/CSS/JS with marked synthetic API fixture
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/capture-rust-server-r218.py generated-screenshots
+      - name: Rebuild complete IT and EN manuals and brochures from genuine UI captures
+        run: |
+          set -euo pipefail
+          mkdir -p generated-publications
+          export MB_DOC_REVISION="$(cat docs/DOCUMENTATION_REVISION)"
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+          rust/target/debug/multi-backup-native plugins list --json > "$RUNNER_TEMP/mb-doc-catalog.json"
+          python3 - <<'PY' > "$RUNNER_TEMP/mb-doc-counts.sh"
+          import json,os
+          c=json.load(open(os.path.join(os.environ["RUNNER_TEMP"],"mb-doc-catalog.json")))
+          counts={"PLUGIN_COUNT":len(c),"B_IN_COUNT":sum(p["backup_input"]!="unsupported" for p in c),
+                  "B_OUT_COUNT":sum(p["backup_output"]!="unsupported" for p in c),
+                  "READY_COUNT":sum(p["ready_scope"] is not None for p in c)}
+          for k,v in counts.items():
+              print(f"export MB_DOC_{k}={v}")
+          PY
+          source "$RUNNER_TEMP/mb-doc-counts.sh"
+          python3 scripts/build-current-manual-r218.py \
+            --screenshots generated-screenshots --out generated-publications --catalog "$RUNNER_TEMP/mb-doc-catalog.json"
+          python3 scripts/build-brochure-r218.py \
+            --screenshots generated-screenshots --out generated-publications
+          python3 - <<'PY'
+          from pathlib import Path
+          from pypdf import PdfReader
+          base=Path("generated-publications")
+          files=[
+              ("Multi-Backup-Manuale-Utente-IT.pdf",25,("Indice","Proxmox","xz","Tape","Cyrus","--input-max-transfer-bps","Disaster recovery")),
+              ("Multi-Backup-User-Manual-EN.pdf",25,("Contents","Proxmox","xz","Tape","Cyrus","--input-max-transfer-bps","disaster recovery")),
+              ("Multi-Backup-Brochure-IT.pdf",2,("Cloud","Tape","Cyrus","Proxmox")),
+              ("Multi-Backup-Brochure-EN.pdf",2,("Cloud","Tape","Cyrus","Proxmox")),
+          ]
+          for filename,pages,markers in files:
+              file=base/filename
+              assert file.stat().st_size>20000,filename
+              pdf=PdfReader(str(file))
+              assert (len(pdf.pages)>=pages if "Manual" in filename else len(pdf.pages)==2),(filename,len(pdf.pages))
+              text=" ".join(p.extract_text() or "" for p in pdf.pages)
+              assert all(marker.lower() in text.lower() for marker in markers),(filename,markers)
+              embedded=0
+              for page in pdf.pages:
+                  resources=page.get("/Resources")
+                  if resources:
+                      resources=resources.get_object()
+                      xobjects=resources.get("/XObject")
+                      if xobjects:
+                          for ref in xobjects.get_object().values():
+                              if ref.get_object().get("/Subtype")=="/Image":
+                                  embedded+=1
+              minimum_images=10 if "Manual" in filename else 4
+              assert embedded>=minimum_images,(filename,embedded,"missing real UI screenshots")
+              print(filename,len(pdf.pages),"pages",embedded,"embedded raster images")
+          PY
+          printf '%s\n' "$GITHUB_SHA" > generated-publications/SOURCE_SHA
+          (cd generated-publications && sha256sum *.pdf > SHA256SUMS)
+      - name: Apply original approved photographic covers and validate all four PDFs
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/apply-photo-covers-r218.py \
+            --approved-covers-zip docs/assets/approved-photographic-covers.zip \
+            --technical-pdfs generated-publications \
+            --output generated-photographic
+          cp generated-publications/SOURCE_SHA generated-photographic/
+          (cd generated-photographic && sha256sum *.pdf > SHA256SUMS)
+          python3 - <<'PY'
+          import fitz, sys
+          sys.path.insert(0, "scripts")
+          from pathlib import Path
+          files=list(Path("generated-photographic").glob("*.pdf"))
+          assert len(files)==4
+          for p in files:
+              with fitz.open(p) as doc, fitz.open(Path("generated-publications")/p.name) as src:
+                  manual="Manual" in p.name
+                  assert len(doc)==len(src)+int(manual) and doc[0].get_images(), p
+                  if not manual:
+                      assert len(doc)==2,(p,"brochure must be two pages")
+                      assert all(len(page.get_images())>=2 for page in doc),(p,"each brochure page needs artwork and UI")
+                  text=" ".join(page.get_text() for page in doc)
+                  for marker in ("Tape","Cyrus","Proxmox"):
+                      assert marker.lower() in text.lower(), (p,marker)
+                  if manual:
+                      assert len(doc.get_toc())>=25, (p,"missing outline")
+                      from manual_vault_content import VAULT_CHAPTERS
+                      lang = "IT" if p.name.endswith("-IT.pdf") else "EN"
+                      outline = doc.get_toc()
+                      for title, _, _, _, _, _ in VAULT_CHAPTERS[lang]:
+                          matches = [entry for entry in outline if entry[1] == title]
+                          assert len(matches) == 1, (p, title, "missing or duplicated chapter")
+                          page = doc[matches[0][2]-1]
+                          assert len(page.get_drawings()) >= 8, (p, title, "missing vector diagram")
+                          assert ("Anteprima di configurazione" if lang == "IT" else "Planned configuration") in page.get_text(), (p, title, "missing availability notice")
+                      indices = [entry[2]-1 for entry in outline if entry[1].startswith("Indice" if lang == "IT" else "Contents")]
+                      links = [link for n in indices for link in doc[n].get_links() if link["kind"] == fitz.LINK_GOTO]
+                      targets = {link["page"] for link in links}
+                      assert len(links) >= 32 and all(entry[2]-1 in targets for entry in outline if entry[2]-1 not in indices), (p,"missing index links")
+                      manual_text=" ".join(page.get_text() for page in doc)
+                      import re
+                      assert not re.search(r"\br\d{3}\b|\bRC0\b|\bCI gate\b|current Rust",manual_text,re.I),(p,"development metadata in handbook")
+                  for page in doc:
+                      assert 590 <= page.rect.width <= 600 and 835 <= page.rect.height <= 850,(p,page.rect)
+          PY
+      - name: Render handbook and brochure pages for visual review
+        run: |
+          set -euo pipefail
+          mkdir -p generated-review
+          python3 - <<'PY'
+          from pathlib import Path
+          import fitz
+          from PIL import Image,ImageDraw
+          for p in Path("generated-photographic").glob("*.pdf"):
+              with fitz.open(p) as doc:
+                  thumbs=[]
+                  for i,page in enumerate(doc):
+                      scale=1.5 if "Brochure" in p.name else .48
+                      pix=page.get_pixmap(matrix=fitz.Matrix(scale,scale),alpha=False)
+                      im=Image.frombytes("RGB",(pix.width,pix.height),pix.samples)
+                      thumbs.append(im)
+                  cols=2 if "Brochure" in p.name else 4
+                  for start in range(0,len(thumbs),12):
+                      part=thumbs[start:start+12]
+                      w,h=part[0].size
+                      sheet=Image.new("RGB",(cols*(w+16),((len(part)+cols-1)//cols)*(h+28)),"#e7edf3")
+                      draw=ImageDraw.Draw(sheet)
+                      for j,im in enumerate(part):
+                          x=(j%cols)*(w+16)+8;y=(j//cols)*(h+28)+8
+                          sheet.paste(im,(x,y))
+                          draw.text((x,y+h+3),str(start+j+1),fill="#14274b")
+                      sheet.save(Path("generated-review")/f"{p.stem}-{start+1:02d}.png")
+          PY
+      - name: Upload reproducible UI captures and rendered PDFs
+        uses: actions/upload-artifact@v4
+        with:
+          name: multi-backup-r218-current-rust-manuals-brochures-screenshots
+          path: |
+            generated-publications/
+            generated-photographic/
+            generated-screenshots/
+            generated-review/
+          retention-days: 30
+          if-no-files-found: error
+      - name: Publish default photographic documents only after all checks pass
+        if: github.ref == 'refs/heads/feature/r218-mobile-clients'
+        run: |
+          set -euo pipefail
+          mkdir -p docs/screenshots-current docs/manuals docs/brochures
+          cp generated-screenshots/*.png docs/screenshots-current/
+          cp generated-photographic/Multi-Backup-Manuale-Utente-IT.pdf docs/manuals/
+          cp generated-photographic/Multi-Backup-User-Manual-EN.pdf docs/manuals/
+          cp generated-photographic/Multi-Backup-Brochure-IT.pdf docs/brochures/
+          cp generated-photographic/Multi-Backup-Brochure-EN.pdf docs/brochures/
+          printf '%s\n' "$GITHUB_SHA" > docs/screenshots-current/SOURCE_SHA
+          (
+            cd docs
+            sha256sum manuals/Multi-Backup-*.pdf brochures/Multi-Backup-*.pdf > PUBLICATION_SHA256SUMS
+          )
+          printf '# Default manuals and brochures\n\nDevelopment preview %s, source %s, Actions run %s. Approved photographic covers, illustrated task-oriented manuals and source-matched UI captures. Not a stable release.\n' "$(cat docs/DOCUMENTATION_REVISION)" "$GITHUB_SHA" "$GITHUB_RUN_ID" > docs/PUBLICATION_STATUS.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/PUBLICATION_STATUS.md docs/PUBLICATION_SHA256SUMS docs/screenshots-current docs/manuals/Multi-Backup-Manuale-Utente-IT.pdf \
+            docs/manuals/Multi-Backup-User-Manual-EN.pdf \
+            docs/brochures/Multi-Backup-Brochure-IT.pdf \
+            docs/brochures/Multi-Backup-Brochure-EN.pdf
+          # Allow handoff-only commits made during rendering; never publish
+          # stale code-derived pages over a newer functional revision.
+          if ! git diff --cached --quiet; then
+            git commit -m "Refresh illustrated user documentation with source-matched screenshots"
+            publication_commit="$(git rev-parse HEAD)"
+            for attempt in 1 2 3; do
+              git fetch origin feature/r218-mobile-clients
+              remote="$(git rev-parse origin/feature/r218-mobile-clients)"
+              git merge-base --is-ancestor "$GITHUB_SHA" "$remote"
+              changed="$(git diff --name-only "$GITHUB_SHA" "$remote" -- . ':!docs/HANDOFF.md' ':!docs/DEVELOPMENT_STATUS.md')"
+              if test -n "$changed"; then
+                echo "Refusing stale publication: non-handoff source changes since capture" >&2
+                exit 1
+              fi
+              git reset --hard "$remote"
+              git cherry-pick "$publication_commit"
+              if git push origin HEAD:feature/r218-mobile-clients; then
+                break
+              fi
+              test "$attempt" -lt 3
+            done
+          fi
+      - name: Publish verified development documents to main without merging code
+        if: github.ref == 'refs/heads/feature/r218-mobile-clients'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main feature/r218-mobile-clients
+          test "$(git rev-parse origin/feature/r218-mobile-clients)" = "$(git rev-parse HEAD)"
+          git worktree add --detach "$RUNNER_TEMP/main-docs" origin/main
+          target="$RUNNER_TEMP/main-docs"
+          mkdir -p "$target/docs/manuals" "$target/docs/brochures"
+          cp generated-photographic/Multi-Backup-Manuale-Utente-IT.pdf generated-photographic/Multi-Backup-User-Manual-EN.pdf "$target/docs/manuals/"
+          cp generated-photographic/Multi-Backup-Brochure-IT.pdf generated-photographic/Multi-Backup-Brochure-EN.pdf "$target/docs/brochures/"
+          cp docs/PUBLICATION_STATUS.md docs/PUBLICATION_SHA256SUMS "$target/docs/"
+          git -C "$target" add docs/manuals/Multi-Backup-*.pdf docs/brochures/Multi-Backup-*.pdf docs/PUBLICATION_STATUS.md docs/PUBLICATION_SHA256SUMS
+          if ! git -C "$target" diff --cached --quiet; then
+            git -C "$target" commit -m "Refresh default photographic documentation from verified development source"
+            git -C "$target" push origin HEAD:main
+          fi
+      - name: Certification boundary
+        run: |
+          echo 'Current Rust desktop pixels captured by actual egui app; server and mobile screenshots use REAL current frontend with synthetic API fixture.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Manuals and brochures regenerated IT/EN at source SHA; not a live-provider, physical mobile device or signed product acceptance.' >> "$GITHUB_STEP_SUMMARY"

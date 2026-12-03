@@ -1,0 +1,97 @@
+name: Multi Backup - virtual LTO robotics and genuine LTFS acceptance
+on:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  scsi-robotics:
+    name: mhVTL LTO-8 changer, two drives, unload/reload and encrypted recovery
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install kernel and genuine SCSI tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            "linux-headers-$(uname -r)" build-essential pkg-config \
+            zlib1g-dev liblzo2-dev liblz4-dev libzstd-dev libssl-dev libudev-dev \
+            mtx mt-st lsscsi sg3-utils age
+      - name: Compile exact source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bash -n scripts/ci/tape-mhvtl-r231.sh
+          mkdir -p tape-evidence/mhvtl
+          # The repository does not track Cargo.lock. Resolve once per job,
+          # retain the exact dependency lock as evidence, then build locked.
+          cargo generate-lockfile --manifest-path rust/Cargo.toml
+          cp rust/Cargo.lock tape-evidence/mhvtl/Cargo.lock
+          sha256sum rust/Cargo.lock > tape-evidence/mhvtl/Cargo.lock.sha256
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - name: Native changer parser and fail-closed guards
+        run: cargo test --locked --manifest-path rust/Cargo.toml tape_robotics::tests -- --nocapture
+      - name: Actual Linux SCSI sequential and medium changer commands
+        run: bash scripts/ci/tape-mhvtl-r231.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r231-mhvtl-evidence
+          path: tape-evidence/mhvtl/
+          retention-days: 14
+          if-no-files-found: warn
+  ltfs-plugin:
+    name: Reference LTFS FUSE file backend, native plugin backup and multi-volume restore
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install build dependencies and FUSE
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential autoconf automake libtool pkg-config libfuse-dev fuse \
+            libxml2-dev uuid-dev libicu-dev libattr1-dev gettext age
+      - name: Compile exact source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bash -n scripts/ci/tape-ltfs-file-r231.sh
+          mkdir -p tape-evidence/ltfs
+          # The repository does not track Cargo.lock. Resolve once per job,
+          # retain the exact dependency lock as evidence, then build locked.
+          cargo generate-lockfile --manifest-path rust/Cargo.toml
+          cp rust/Cargo.lock tape-evidence/ltfs/Cargo.lock
+          sha256sum rust/Cargo.lock > tape-evidence/ltfs/Cargo.lock.sha256
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - name: Actual LTFS filesystem and production tape adapter
+        run: bash scripts/ci/tape-ltfs-file-r231.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r231-ltfs-evidence
+          path: tape-evidence/ltfs/
+          retention-days: 14
+          if-no-files-found: warn
+  tape-gate:
+    name: Require both independently scoped virtual tape acceptance jobs
+    runs-on: ubuntu-24.04
+    needs: [scsi-robotics, ltfs-plugin]
+    if: always()
+    env:
+      ROBOTICS: ${{ needs.scsi-robotics.result }}
+      LTFS: ${{ needs.ltfs-plugin.result }}
+    steps:
+      - name: Reject any missing or failing acceptance
+        run: |
+          set -euo pipefail
+          test "$ROBOTICS" = success
+          test "$LTFS" = success
+          printf 'Source SHA: %s\nBoth virtual tape acceptance jobs passed.\nNot physical hardware or LTFS-over-SCSI certification.\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

@@ -1,7 +1,7 @@
 //! Audited local deletion parity for the existing Python archive management.
 //! Never touches provider APIs; only explicitly selected registered ciphertext
 //! and its same-directory verification metadata can be deleted.
-use chrono::Utc;
+use crate::utc_time;
 use serde_json::{json, Value};
 use std::{
     fs::{self, File, OpenOptions},
@@ -222,7 +222,7 @@ pub fn delete(output: &Path, archive: &Path,
         Ok(())
     })();
     let record = json!({
-        "utc": Utc::now().to_rfc3339(),
+        "utc": utc_time::rfc3339_auto(utc_time::now()),
         "requested": files[0].strip_prefix(&root)?.to_string_lossy().replace('\\', "/"),
         "removed": removed,
         "complete": outcome.is_ok() && removed.len() == files.len(),

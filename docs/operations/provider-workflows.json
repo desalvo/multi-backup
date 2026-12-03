@@ -1,0 +1,728 @@
+{
+  "github": {
+    "it": {
+      "source": "Repository Git pubblico, OWNER/REPO; credenziali proprie per risorse private (non qualificate).",
+      "backup": "Usa il mirror di un repository esatto; registra commit e metadati, salva copia age in directory privata, verifica fsck offline.",
+      "restore": "Recupera in nuova directory, confronta refs e fsck; la creazione remota del repo non è READY.",
+      "retention": "Conserva mirror e metadati abbinati; non cancellare Actions o repository sorgente dalla retention degli archivi."
+    },
+    "en": {
+      "source": "Public Git repository, OWNER/REPO; own credentials for private resources (not qualified).",
+      "backup": "Mirror one exact repository; retain commits and metadata, store age copy in private directory and verify offline fsck.",
+      "restore": "Recover to new directory, compare refs and fsck; remote repository creation is not READY.",
+      "retention": "Keep matching mirror and metadata; archive retention must not delete source repositories or Actions."
+    },
+    "commands": [
+      "github-repository-backup",
+      "github-repository-restore-offline"
+    ]
+  },
+  "dropbox": {
+    "it": {
+      "source": "File/account Dropbox, ID e revisione esatti; token dell'utente con scope minimo.",
+      "backup": "Per acquisire usa il percorso Dropbox dedicato; per deposito invia solo archivio age verificato a nome nuovo e conserva ricevuta ID/rev/hash.",
+      "restore": "Recupera la revisione fissata con la ricevuta, verifica hash e decifra in nuova directory; restore remoto solo preview.",
+      "retention": "Conserva ricevuta e revisione; nessuna eliminazione remota automatica certificata."
+    },
+    "en": {
+      "source": "Dropbox file/account, exact ID and revision; user's least-scope token.",
+      "backup": "Use dedicated Dropbox source path; for storage upload verified age archive at a new name and retain ID/rev/hash receipt.",
+      "restore": "Recover pinned revision with receipt, verify hashes and decrypt to a new directory; remote restore is preview.",
+      "retention": "Keep receipt and revision; no certified automatic remote deletion."
+    },
+    "commands": [
+      "dropbox backup",
+      "dropbox-upload",
+      "dropbox-restore-pinned"
+    ]
+  },
+  "icloud": {
+    "it": {
+      "source": "File iCloud Drive, rclone privato e sessione Apple 2FA; non iCloud Photos.",
+      "backup": "Acquisisci un file esatto con SHA-256 indipendente, crea .age nuovo; per deposito carica ciphertext con nome unico e readback.",
+      "restore": "Recupera ciphertext con hash fissato e decifra in nuova directory; scrittura remota in anteprima.",
+      "retention": "Conserva identificativo remoto e hash; rinnova 2FA senza condividere il token."
+    },
+    "en": {
+      "source": "iCloud Drive file, private rclone configuration and Apple 2FA; not iCloud Photos.",
+      "backup": "Import one exact file with independently attested SHA-256 to a new .age; upload ciphertext with unique name and readback.",
+      "restore": "Retrieve pinned ciphertext and decrypt to new directory; remote writes are preview.",
+      "retention": "Keep remote identifier and hash; renew 2FA without sharing token."
+    },
+    "commands": [
+      "icloud-import",
+      "icloud-upload",
+      "cloud-file-recover"
+    ]
+  },
+  "google-drive": {
+    "it": {
+      "source": "File binario Drive, account OAuth/rclone privato e SHA-256 attestato; non conversione Docs.",
+      "backup": "Importa file esatto in .age; carica solo archivio cifrato in directory remota autorizzata, verifica readback.",
+      "restore": "Recupera oggetto cifrato con digest; estrai localmente. Restore nativo Drive non disponibile.",
+      "retention": "Conserva path, digest e ricevuta; non usare eliminazione remota come GC dei chunk."
+    },
+    "en": {
+      "source": "Drive binary file, private OAuth/rclone account and independently attested SHA-256; not Docs conversion.",
+      "backup": "Import exact file to .age; upload encrypted archive only to authorized remote directory and verify readback.",
+      "restore": "Recover ciphertext by digest and extract locally; native Drive restore unavailable.",
+      "retention": "Keep path, digest and receipt; never use remote deletion as chunk GC."
+    },
+    "commands": [
+      "cloud-file-import",
+      "cloud-file-upload",
+      "cloud-file-recover"
+    ]
+  },
+  "onedrive": {
+    "it": {
+      "source": "File OneDrive/SharePoint, account OAuth/rclone personale, path e hash esatti.",
+      "backup": "Importa un file binario con digest attestato; deposito con nome nuovo e verifica indipendente.",
+      "restore": "Recupera archivio cifrato fissato e decifra localmente; niente restore nativo su SharePoint.",
+      "retention": "Conserva ricevute e versioni necessarie; policy tenant separate."
+    },
+    "en": {
+      "source": "OneDrive/SharePoint file, personal OAuth/rclone account, exact path and digest.",
+      "backup": "Import one attested binary file; store under a new name with independent verification.",
+      "restore": "Recover pinned ciphertext and decrypt locally; no native SharePoint restore.",
+      "retention": "Keep required receipts and versions; tenant policies are separate."
+    },
+    "commands": [
+      "cloud-file-import",
+      "cloud-file-upload",
+      "cloud-file-recover"
+    ]
+  },
+  "posix": {
+    "it": {
+      "source": "Albero locale fermo, file regolari leggibili, store su percorso distinto; anche USB montato in modo sicuro.",
+      "backup": "Crea store age; usa backup posix→posix; seleziona sorgente, etichetta e verifica catena; output nuovo.",
+      "restore": "Seleziona ID e directory inesistente, ripristina tutto o selezione e confronta byte.",
+      "retention": "Usa list/info/protect/retention-preview/delete-backup/gc-preview/gc-collect; mai cancellare chunk a mano."
+    },
+    "en": {
+      "source": "Quiescent local tree of readable regular files, separate store; safely mounted USB also possible.",
+      "backup": "Create age store; use posix→posix backup with source and label, verify chain; new output.",
+      "restore": "Choose ID and nonexistent directory, restore all or selected paths, compare bytes.",
+      "retention": "Use list/info/protect/retention-preview/delete-backup/gc-preview/gc-collect; never delete chunks manually."
+    },
+    "commands": [
+      "plugins backup",
+      "plugins restore",
+      "storage backup",
+      "storage restore"
+    ]
+  },
+  "s3": {
+    "it": {
+      "source": "Oggetto S3 con key/version-id, SHA-256 indipendente; bucket Object Lock COMPLIANCE per deposito; IAM distinto.",
+      "backup": "Importa oggetto singolo pinning versione; per B-Out usa vault S3 cifrato, verifica versione e manifest.",
+      "restore": "Recupera manifest/versione esatta con principal di sola lettura, decifra in nuova directory; non ripristino plaintext in S3.",
+      "retention": "Retention WORM lato servizio: nessun purge anticipato; conserva version ID e ricevute."
+    },
+    "en": {
+      "source": "S3 object with key/version-id and independent SHA-256; Object Lock COMPLIANCE bucket for output; separate IAM.",
+      "backup": "Import one pinned object; use encrypted S3 vault output, verify version and manifest.",
+      "restore": "Recover exact manifest/version using read-only principal, decrypt to new directory; no plaintext S3 restore.",
+      "retention": "Service-enforced WORM retention: no early purge; retain version IDs and receipts."
+    },
+    "commands": [
+      "s3-object-backup",
+      "s3-vault backup",
+      "s3-vault restore"
+    ]
+  },
+  "webdav": {
+    "it": {
+      "source": "Mount davfs2 RO attestato con cache non remota; HTTPS fidato e Basic Auth privato per archivio.",
+      "backup": "Acquisisci file regolari dal mount fermo; per B-Out esegui PUT condizionale di archivio age nuovo e GET di verifica.",
+      "restore": "Recupera con GET e verifica SHA-256, decifra in directory nuova; niente restore remoto plaintext.",
+      "retention": "Conserva nome archivio/hash; purge locale su store, cancellazione server WebDAV solo con policy separata."
+    },
+    "en": {
+      "source": "Attested read-only davfs2 mount with nonremote cache; trusted HTTPS and private Basic Auth for archive.",
+      "backup": "Import regular files from frozen mount; for B-Out use conditional PUT of new age archive and verify GET.",
+      "restore": "Recover via GET, verify SHA-256 and decrypt to new directory; no plaintext remote restore.",
+      "retention": "Retain archive name/hash; local store purge, WebDAV server deletion only by separate policy."
+    },
+    "commands": [
+      "plugins backup",
+      "webdav-http-backup",
+      "webdav-http-restore"
+    ]
+  },
+  "nfs": {
+    "it": {
+      "source": "Export NFSv3, mount kernel RO autorizzato e sorgente ferma; RW distinto per restore.",
+      "backup": "Verifica mount con probe, attesta snapshot/quiescenza; backup file regolari verso store; output archivio cifrato montato.",
+      "restore": "Ripristina in path nuovo su mount RW autorizzato; confronta contenuti, oppure recupera archivio montato.",
+      "retention": "Retention dello store; non cancellare file dell'export sorgente; non reclamare chunk manualmente."
+    },
+    "en": {
+      "source": "NFSv3 export, authorized kernel RO mount, quiescent source; separate RW restore mount.",
+      "backup": "Probe mount and attest quiescence; back up regular files to store; mounted ciphertext output.",
+      "restore": "Restore into new path on authorized RW mount and compare contents, or recover mounted archive.",
+      "retention": "Store retention only; do not delete source export files or manually reclaim chunks."
+    },
+    "commands": [
+      "plugins probe",
+      "plugins backup",
+      "plugins restore",
+      "mounted-backup",
+      "mounted-restore"
+    ]
+  },
+  "smb": {
+    "it": {
+      "source": "Share Samba SMB3.0 con CIFS autenticato, mount RO fermo; RW nuovo per restore.",
+      "backup": "Probe mount; acquisisci contenuti file regolari; B-Out archivio age e readback sul mount.",
+      "restore": "Ripristina in directory nuova sul mount RW; non presumere ACL/ADS conservati.",
+      "retention": "Retention dello store e gestione separata dei file age sullo share."
+    },
+    "en": {
+      "source": "Authenticated Samba SMB3.0 CIFS share, frozen RO mount; new RW restore mount.",
+      "backup": "Probe mount; import regular file contents; B-Out age archive and mounted readback.",
+      "restore": "Restore to new directory on RW mount; do not assume ACL/ADS preservation.",
+      "retention": "Store retention and separate age archive administration on share."
+    },
+    "commands": [
+      "plugins probe",
+      "plugins backup",
+      "plugins restore",
+      "mounted-backup",
+      "mounted-restore"
+    ]
+  },
+  "cephfs": {
+    "it": {
+      "source": "CephFS mount esatto RO, snapshot congelato attestato esternamente, credenziali Ceph ristrette.",
+      "backup": "Probe mount e backup contenuti; archivio age nuovo su mount autorizzato con readback.",
+      "restore": "Recupero in directory nuova su mount RW separato; verifica byte; niente snapshot globale automatico.",
+      "retention": "Retention store; snapshot CephFS gestiti separatamente dall'operatore."
+    },
+    "en": {
+      "source": "Exact RO CephFS mount, externally attested frozen snapshot, restricted Ceph credentials.",
+      "backup": "Probe mount and back up contents; new age archive on authorized mount with readback.",
+      "restore": "Recover to new directory on separate RW mount; verify bytes; no automatic global snapshot.",
+      "retention": "Store retention; CephFS snapshots separately managed by operator."
+    },
+    "commands": [
+      "plugins probe",
+      "plugins backup",
+      "plugins restore",
+      "mounted-backup",
+      "mounted-restore"
+    ]
+  },
+  "glusterfs": {
+    "it": {
+      "source": "Volume GlusterFS FUSE autorizzato e fermo; laboratorio single-node.",
+      "backup": "Probe mount RO, acquisisci file regolari full/inc in age; deposita ciphertext con nome nuovo.",
+      "restore": "Ripristina path RW nuovo e confronta byte; non ricreare topologia brick/GFID.",
+      "retention": "Retention store; gestione brick e snapshot esterna."
+    },
+    "en": {
+      "source": "Authorized quiescent GlusterFS FUSE volume; single-node lab.",
+      "backup": "Probe RO mount, import regular files full/inc to age; store new ciphertext.",
+      "restore": "Restore to new RW path and compare bytes; no brick/GFID topology recreation.",
+      "retention": "Store retention; external brick and snapshot management."
+    },
+    "commands": [
+      "plugins backup",
+      "plugins restore",
+      "mounted-backup",
+      "mounted-restore"
+    ]
+  },
+  "lustre": {
+    "it": {
+      "source": "Mount Lustre autorizzato, MDT/OST quiescenti; solo dati regolari nel perimetro qualificato.",
+      "backup": "Attesta sorgente stabile e acquisisci full; scrivi archivio age su mount separato.",
+      "restore": "Ripristina in directory nuova su mount RW; verifica byte, stripe e metadati non ricreati.",
+      "retention": "Retention store; gestione snapshot/topologia MDT/OST separata."
+    },
+    "en": {
+      "source": "Authorized Lustre mount, quiescent MDT/OST; regular data only in qualified scope.",
+      "backup": "Attest stable source and acquire full backup; write age archive on separate mount.",
+      "restore": "Recover to new RW directory, verify bytes; stripes and metadata not recreated.",
+      "retention": "Store retention; MDT/OST snapshots and topology managed separately."
+    },
+    "commands": [
+      "plugins backup",
+      "plugins restore",
+      "mounted-backup",
+      "mounted-restore"
+    ]
+  },
+  "gpfs": {
+    "it": {
+      "source": "CES NFS/SMB montato dall'operatore; non client GPFS nativo.",
+      "backup": "Solo laboratorio: scegli ces-nfs/ces-smb, probe, sorgente stabile e archivio cifrato.",
+      "restore": "Restore di prova su path nuovo con protocollo CES, non certificazione IBM.",
+      "retention": "Retention store, nessun purge di snapshot GPFS."
+    },
+    "en": {
+      "source": "Operator-mounted CES NFS/SMB; not native GPFS client.",
+      "backup": "Lab only: choose ces-nfs/ces-smb, probe, stable source and encrypted archive.",
+      "restore": "Test restore to new path through CES, not IBM qualification.",
+      "retention": "Store retention, no GPFS snapshot purge."
+    },
+    "commands": [
+      "plugins probe",
+      "plugins backup",
+      "plugins restore",
+      "mounted-backup",
+      "mounted-restore"
+    ]
+  },
+  "hdfs": {
+    "it": {
+      "source": "File HDFS singolo, Kerberos e privacy trasferimento, hash attestato; rclone privato.",
+      "backup": "Importa file esatto e deposita ciphertext con nome unico verificato; niente fallback simple auth.",
+      "restore": "Recupera ciphertext autenticato e decifra localmente; restore plaintext HDFS pianificato.",
+      "retention": "Retention archivio e gestione namespace HDFS separate."
+    },
+    "en": {
+      "source": "Single HDFS file, Kerberos and transfer privacy, attested hash; private rclone.",
+      "backup": "Import exact file and store verified uniquely named ciphertext; no simple-auth fallback.",
+      "restore": "Recover authenticated ciphertext and decrypt locally; plaintext HDFS restore planned.",
+      "retention": "Archive retention separate from HDFS namespace management."
+    },
+    "commands": [
+      "cloud-file-import",
+      "cloud-file-upload",
+      "cloud-file-recover"
+    ]
+  },
+  "afs": {
+    "it": {
+      "source": "Cell/volume OpenAFS, VLDB, KDC e job autorizzato; snapshot RO/backup e dump vos.",
+      "backup": "Crea job volume, full o catena incrementale, salva in store age e verifica la catena.",
+      "restore": "Pianifica nuovo volume, cell/server/partizione/nome esatti, conferma destinazione; verifica volume recuperato prima dello switch.",
+      "retention": "Non eliminare dump base o genitori; usa retention con rebase verificato; conservare inventario VLDB."
+    },
+    "en": {
+      "source": "OpenAFS cell/volume, VLDB, KDC and authorized job; RO/backup snapshot and vos dump.",
+      "backup": "Create volume job, full or incremental chain, store in age and verify chain.",
+      "restore": "Plan new volume, exact cell/server/partition/name, confirm target; verify recovered volume before switching.",
+      "retention": "Do not delete base or parents; verified rebase retention; preserve VLDB inventory."
+    },
+    "commands": [
+      "afs-backup",
+      "afs-restore-plan",
+      "afs-restore-new"
+    ]
+  },
+  "alfresco": {
+    "it": {
+      "source": "Documento via WebDAV HTTPS autorizzato, hash indipendente; non repository CMIS completo.",
+      "backup": "Anteprima: importa byte esatti e carica archivio age nuovo mediante profilo WebDAV.",
+      "restore": "Recupera ciphertext con verifica e decifra localmente; niente ricostruzione nativa del repository.",
+      "retention": "Conserva path e hash; policy repository/ACL e versioni non fanno parte del purge store."
+    },
+    "en": {
+      "source": "Document through authorized HTTPS WebDAV, independent hash; not full CMIS repository.",
+      "backup": "Preview: import exact bytes and upload new age archive using WebDAV profile.",
+      "restore": "Recover verified ciphertext and decrypt locally; no native repository reconstruction.",
+      "retention": "Keep path and hash; repository ACL/version policies are separate from store purge."
+    },
+    "commands": [
+      "cloud-file-import",
+      "cloud-dav-backup",
+      "cloud-dav-restore"
+    ]
+  },
+  "owncloud": {
+    "it": {
+      "source": "Account ownCloud, endpoint prodotto HTTPS verificato; rclone per singolo file B-In preview.",
+      "backup": "Per deposito usa profilo cloud-dav e archivio age condizionale create-only con readback.",
+      "restore": "Recupera archivio con cloud-dav in nuova directory, verifica hash; no plaintext restore remoto.",
+      "retention": "Retention store, ricevuta archivio; non eliminare sorgente ownCloud."
+    },
+    "en": {
+      "source": "ownCloud account, product-attested HTTPS endpoint; rclone single-file B-In preview.",
+      "backup": "Use cloud-dav profile for conditional create-only age archive output with readback.",
+      "restore": "Recover cloud-dav archive to new directory and verify hash; no remote plaintext restore.",
+      "retention": "Store retention and archive receipt; do not delete ownCloud source."
+    },
+    "commands": [
+      "cloud-file-import",
+      "cloud-dav-backup",
+      "cloud-dav-restore"
+    ]
+  },
+  "nextcloud": {
+    "it": {
+      "source": "Account Nextcloud, endpoint prodotto HTTPS verificato; rclone per singolo file B-In preview.",
+      "backup": "Per deposito usa cloud-dav, PUT create-only di archivio age e verifica GET.",
+      "restore": "Recupera archivio con cloud-dav e decifra in directory nuova; no restore plaintext sul cloud.",
+      "retention": "Retention store, ricevute e policy Nextcloud distinte."
+    },
+    "en": {
+      "source": "Nextcloud account, product-attested HTTPS endpoint; rclone single-file B-In preview.",
+      "backup": "Use cloud-dav conditional create-only age PUT and verified GET for output.",
+      "restore": "Recover cloud-dav archive and decrypt to new directory; no cloud plaintext restore.",
+      "retention": "Store retention, receipts and separate Nextcloud policies."
+    },
+    "commands": [
+      "cloud-file-import",
+      "cloud-dav-backup",
+      "cloud-dav-restore"
+    ]
+  },
+  "rbd": {
+    "it": {
+      "source": "Snapshot RBD immutabile con ID numerico, FSID/pool/image, dimensione e hash indipendente.",
+      "backup": "Esporta snapshot intero in age; oppure crea immagine archivio ciphertext nuova con FSID e nome fissati.",
+      "restore": "Recupera da store verso nuova immagine RBD con conferma pool/nome; oppure da immagine archivio con ricevuta; readback.",
+      "retention": "Conserva ID snapshot, FSID, ricevuta; retention store non rimuove snapshot Ceph; niente diff/CBT."
+    },
+    "en": {
+      "source": "Immutable RBD snapshot, numeric ID, FSID/pool/image, independent size/hash.",
+      "backup": "Export full snapshot into age; or create new ciphertext archive image with pinned FSID/name.",
+      "restore": "Recover from store to new RBD image with pool/name confirmation or from archive receipt; readback.",
+      "retention": "Preserve snapshot ID, FSID and receipt; store retention does not remove Ceph snapshots; no diff/CBT."
+    },
+    "commands": [
+      "rbd-snapshot-backup",
+      "rbd-restore-new",
+      "rbd-output-backup",
+      "rbd-output-restore"
+    ]
+  },
+  "iscsi": {
+    "it": {
+      "source": "LUN RO dedicata TGT Linux, IQN/LUN/WWID/dimensione/hash attestati.",
+      "backup": "Backup snapshot RO; deposito ciphertext su mount ext4 di LUN dedicata e pinning identità.",
+      "restore": "Recupera immagine offline o crea nuova LUN TGT isolata e verifica byte; mai scrivere LUN sorgente.",
+      "retention": "Retention store e ricevute; dismettere LUN solo con procedura SAN separata."
+    },
+    "en": {
+      "source": "Dedicated Linux TGT RO LUN, pinned IQN/LUN/WWID/size/hash.",
+      "backup": "Back up RO snapshot; ciphertext output on dedicated ext4 LUN mount with identity pinning.",
+      "restore": "Recover offline image or create new isolated TGT LUN and verify bytes; never write source LUN.",
+      "retention": "Store retention and receipts; retire LUNs only via separate SAN procedure."
+    },
+    "commands": [
+      "iscsi-snapshot-backup",
+      "iscsi-restore-image",
+      "iscsi-restore-new-tgt",
+      "iscsi-output-backup",
+      "iscsi-output-restore"
+    ]
+  },
+  "fc": {
+    "it": {
+      "source": "LUN Fibre Channel RO quiescente, WWPN initiator/target, LUN, WWID, byte e SHA; oppure LV su FC.",
+      "backup": "Solo preview: verifica topologia e snapshot, backup raw in age; deposito su mount FC/LVM esatto.",
+      "restore": "Preferisci immagine offline nuova; LUN vuota separata solo dopo verifica esclusiva e conferma; no fabric reale qualificata.",
+      "retention": "Retention store, non alterare zoning o LUN durante purge."
+    },
+    "en": {
+      "source": "Quiescent RO Fibre Channel LUN, initiator/target WWPN, LUN, WWID, bytes/SHA; or FC-backed LV.",
+      "backup": "Preview only: verify topology and snapshot, raw age backup; output on exact FC/LVM mount.",
+      "restore": "Prefer new offline image; separate blank LUN only after exclusive verification and confirmation; no real fabric qualification.",
+      "retention": "Store retention; do not change zoning or LUN during purge."
+    },
+    "commands": [
+      "fc-snapshot-backup",
+      "fc-restore-image",
+      "fc-restore-blank-lun",
+      "fc-output-backup",
+      "fc-output-restore"
+    ]
+  },
+  "lvm": {
+    "it": {
+      "source": "VG/LV UUID e snapshot classico locale RO; profili clustered solo preview con lock/fencing esterno.",
+      "backup": "Backup snapshot LVM; deposito age su mount LV identificato, verifica readback; evitare scritture su LV originale.",
+      "restore": "Recupera immagine offline o nuovo LV locale, conferma VG UUID/nome; verifica prima di attivare.",
+      "retention": "Retention store; rimozione snapshot LV a parte; evitare lock condivisi non coordinati."
+    },
+    "en": {
+      "source": "VG/LV UUIDs and local classic RO snapshot; clustered profiles preview with external lock/fencing.",
+      "backup": "Back up LVM snapshot; age output on identified LV mount, verify readback; no source LV writes.",
+      "restore": "Recover offline image or new local LV, confirm VG UUID/name; verify before activation.",
+      "retention": "Store retention; separate LV snapshot cleanup; avoid uncoordinated shared locks."
+    },
+    "commands": [
+      "lvm-snapshot-backup",
+      "lvm-restore-image",
+      "lvm-restore-new-lv",
+      "lvm-output-backup",
+      "lvm-output-restore"
+    ]
+  },
+  "nvmeof": {
+    "it": {
+      "source": "Namespace NVMe/TCP RO, NQN/NSID/WWID/bytes/hash; singolo controller.",
+      "backup": "Backup snapshot namespace attestato; deposito su ext4 montato e pinning identità.",
+      "restore": "Recupera immagine offline o namespace vuoto isolato con conferma esatta e readback; no RDMA/FC.",
+      "retention": "Retention store; namespace cleanup separato, non automatizzare provisioning."
+    },
+    "en": {
+      "source": "RO NVMe/TCP namespace, NQN/NSID/WWID/bytes/hash; single controller.",
+      "backup": "Back up attested namespace snapshot; output to pinned ext4 mount.",
+      "restore": "Recover offline image or isolated blank namespace with exact confirmation and readback; no RDMA/FC.",
+      "retention": "Store retention; separate namespace cleanup, no automatic provisioning."
+    },
+    "commands": [
+      "nvmeof-snapshot-backup",
+      "nvmeof-restore-image",
+      "nvmeof-restore-blank-namespace",
+      "nvmeof-output-backup",
+      "nvmeof-output-restore"
+    ]
+  },
+  "proxmox": {
+    "it": {
+      "source": "PVE nodo, VM/CT, storage e UPID di vzdump completato; TLS e hash/byte attestati.",
+      "backup": "Avvia task PVE se autorizzato, verifica esito e inventario media, importa media esatto in age (preview).",
+      "restore": "Recupera media in nuova directory offline; restore VM/CT automatizzato non qualificato.",
+      "retention": "Conserva UPID/volid e manifest; retention PVE/vzdump separata da age."
+    },
+    "en": {
+      "source": "PVE node, VM/CT, storage and completed vzdump UPID; TLS and attested hash/size.",
+      "backup": "Start authorized PVE task, verify status and media inventory, import exact media into age (preview).",
+      "restore": "Recover media to new offline directory; automated VM/CT restore unqualified.",
+      "retention": "Keep UPID/volid and manifest; PVE/vzdump retention separate from age."
+    },
+    "commands": [
+      "pve-start-backup",
+      "pve-task-status",
+      "pve-backup-media",
+      "pve-media-backup",
+      "pve-media-restore-offline"
+    ]
+  },
+  "pbs": {
+    "it": {
+      "source": "PBS datastore/namespace, TLS fingerprint o CA secondo il percorso, due principal non admin distinti per B-Out/R-In; per B-In VM specificare vm/ID/timestamp UTC, .img.fidx, SHA-256 e byte attestati, credenziale protetta assoluta.",
+      "backup": "B-Out: crea nuovo host snapshot di archivio age con config writer e recovery. B-In READY circoscritto al laboratorio PBS 4.2: acquisisci una immagine VM non cifrata lato PBS via client ufficiale, fingerprint TLS fissato, verifica inventario, SHA e byte; imposta --max-transfer-bps. Nessun avvio guest.",
+      "restore": "R-In: usa profilo recovery e ricevuta fissata per recupero indipendente in nuova directory. Per immagine VM B-In usa pbs-disk-restore-offline verso directory nuova e confronta SHA/byte. Non ripristina direttamente guest VM/CT.",
+      "retention": "Conserva receipt e snapshot group; prune/GC PBS sono separati e devono rispettare privilegi e dipendenze."
+    },
+    "en": {
+      "source": "PBS datastore/namespace, TLS fingerprint or CA per path, two distinct non-admin principals for B-Out/R-In; VM B-In requires vm/ID/UTC timestamp, .img.fidx, independently attested SHA-256 and bytes, absolute protected credential path.",
+      "backup": "B-Out: create new age archive host snapshot using writer and recovery config. B-In scoped READY in PBS 4.2 lab: acquire one unencrypted PBS VM image through official client, pinned TLS fingerprint, verify inventory, SHA and bytes; set --max-transfer-bps. No guest boot.",
+      "restore": "R-In: use recovery profile and pinned receipt for independent new-directory recovery. For imported VM image, use pbs-disk-restore-offline into a new directory and compare SHA/bytes. No direct guest VM/CT restore.",
+      "retention": "Retain receipt and snapshot group; PBS prune/GC is separate, subject to permissions and dependencies."
+    },
+    "commands": [
+      "pbs-output-backup",
+      "pbs-output-restore",
+      "pbs-snapshots",
+      "pbs-disk-backup",
+      "pbs-disk-restore-offline"
+    ]
+  },
+  "kubernetes": {
+    "it": {
+      "source": "Namespace e tipi risorsa espliciti, API HTTPS, RBAC sorgente separato; no Secret.",
+      "backup": "Acquisisci manifest Service con profilo limitato; solo Service ClusterIP interni qualificati in kind; altri tipi preview.",
+      "restore": "Dry-run server-side e crea solo Service ClusterIP in nuovo namespace con principal restore; niente PVC bytes/etcd.",
+      "retention": "Retention store, non cancellare oggetti cluster dal purge; verificare inventario e resourceVersion."
+    },
+    "en": {
+      "source": "Explicit namespace/resources, HTTPS API, separate source RBAC; no Secrets.",
+      "backup": "Acquire Service manifests via scoped profile; only internal ClusterIP Services qualified in kind; other types preview.",
+      "restore": "Server-side dry run and create-only ClusterIP Services in different namespace with restore principal; no PVC bytes/etcd.",
+      "retention": "Store retention; no cluster object deletion from purge; check inventory and resourceVersion."
+    },
+    "commands": [
+      "cluster-resource-backup",
+      "cluster-restore-services"
+    ]
+  },
+  "vmware": {
+    "it": {
+      "source": "VM spenta con MoRef esatto, govc/vCenter TLS, staging cifrato privato.",
+      "backup": "Esporta OVF/VMDK in age, verifica inventario e fingerprint; qualificazione simulatore vcsim/qemu.",
+      "restore": "Importa nuova VM spenta con principal distinto e nome/datastore confermati; nessun avvio automatico; test boot separato.",
+      "retention": "Retention store e staging protetto; snapshot vSphere e inventario separati."
+    },
+    "en": {
+      "source": "Powered-off VM with exact MoRef, govc/vCenter TLS, private encrypted staging.",
+      "backup": "Export OVF/VMDK to age, verify inventory/fingerprint; vcsim/qemu simulator qualification.",
+      "restore": "Import new powered-off VM with separate principal and confirmed name/datastore; no autostart; boot test separate.",
+      "retention": "Store retention and protected staging; separate vSphere snapshot/inventory policy."
+    },
+    "commands": [
+      "vmware-ovf-backup",
+      "vmware-ovf-restore-new"
+    ]
+  },
+  "ovirt": {
+    "it": {
+      "source": "Engine/ImageIO ticket READY già emesso, VM/disk UUID e URL TLS, byte/hash attestati.",
+      "backup": "Solo preview: leggi un disco QCOW2 tramite ticket e salva age; no snapshot completo VM.",
+      "restore": "Recupero offline create-only del disco; non creazione nativa VM o boot.",
+      "retention": "Conserva UUID/ricevute e gestisci ticket lato Engine; retention store."
+    },
+    "en": {
+      "source": "Preissued READY Engine/ImageIO ticket, VM/disk UUIDs and TLS URL, attested bytes/hash.",
+      "backup": "Preview only: read one QCOW2 disk through ticket and store in age; not full VM snapshot.",
+      "restore": "Create-only offline disk recovery; no native VM creation or boot.",
+      "retention": "Keep UUIDs/receipts and manage Engine tickets; store retention."
+    },
+    "commands": [
+      "ovirt-imageio-backup",
+      "storage restore"
+    ]
+  },
+  "mysql": {
+    "it": {
+      "source": "Un database InnoDB MySQL 8.4/MariaDB 11.4, credenziali DB minime, DDL fermo.",
+      "backup": "Profilo DB sorgente, dump logico full transazionale in age, verifica catena.",
+      "restore": "Profilo DB nuovo e principal restore, conferma engine/host/port/nome, verifica righe/binari; no PITR/Galera.",
+      "retention": "Retention full nello store; binlog, ruoli e grants sono esterni."
+    },
+    "en": {
+      "source": "One InnoDB MySQL 8.4/MariaDB 11.4 database, least-privilege DB credentials, quiescent DDL.",
+      "backup": "Source DB profile, full transactional logical dump to age, verify chain.",
+      "restore": "New DB profile and restore principal, confirm engine/host/port/name, verify rows/binary; no PITR/Galera.",
+      "retention": "Full backup retention in store; binlogs, roles and grants external."
+    },
+    "commands": [
+      "database-backup",
+      "database-restore-new"
+    ]
+  },
+  "postgresql": {
+    "it": {
+      "source": "Database PostgreSQL 16 singolo, credenziali ristrette, DDL fermo; non intero cluster Patroni.",
+      "backup": "Dump pg_dump custom full da profilo sorgente, cifratura age e verifica.",
+      "restore": "pg_restore su DB nuovo e profilo distinto, conferma destinazione; verifica schema/dati; no owner/ACL/PITR.",
+      "retention": "Retention store; WAL, globals, ruoli e tablespace gestiti separatamente."
+    },
+    "en": {
+      "source": "Single PostgreSQL 16 database, restricted credentials, quiescent DDL; not entire Patroni cluster.",
+      "backup": "Full pg_dump custom through source profile, age encryption and verification.",
+      "restore": "pg_restore to new DB with separate profile, confirm destination; verify schema/data; no owner/ACL/PITR.",
+      "retention": "Store retention; WAL, globals, roles and tablespaces separate."
+    },
+    "commands": [
+      "database-backup",
+      "database-restore-new"
+    ]
+  },
+  "oracle": {
+    "it": {
+      "source": "Pezzi RMAN .bkp ordinari e completi già creati/validati da DBA; Oracle Free test.",
+      "backup": "Importa directory pezzi RMAN in age, verifica byte e manifest; il job RMAN avviene separatamente.",
+      "restore": "Recupera pezzi in directory nuova; DBA esegue catalog/RESTORE VALIDATE e recovery RMAN separatamente.",
+      "retention": "Non eliminare pezzi richiesti da recovery window RMAN; retention store distinta da RMAN."
+    },
+    "en": {
+      "source": "Complete ordinary RMAN .bkp pieces already generated/validated by DBA; Oracle Free test.",
+      "backup": "Import RMAN media directory to age; verify bytes and manifest; RMAN job separate.",
+      "restore": "Recover pieces to new directory; DBA runs catalog/RESTORE VALIDATE and RMAN recovery separately.",
+      "retention": "Do not delete pieces required by RMAN recovery window; store retention separate from RMAN."
+    },
+    "commands": [
+      "oracle-rman-media-backup",
+      "oracle-rman-media-restore"
+    ]
+  },
+  "ssh": {
+    "it": {
+      "source": "Host SSH con known_hosts fissato, file remoto singolo, byte/hash attestati, chiave privata protetta.",
+      "backup": "Acquisisci con profilo SSH; B-Out via SSH/SFTP ciphertext create-only con verifica indipendente.",
+      "restore": "Recupera archivio esatto con profilo SSH e decifra in directory nuova; restore plaintext remoto pianificato.",
+      "retention": "Conserva path/hash; non eseguire shell o cancellazioni arbitrarie via retention."
+    },
+    "en": {
+      "source": "SSH host with pinned known_hosts, single remote file, attested bytes/hash, protected private key.",
+      "backup": "Acquire using SSH profile; ciphertext create-only B-Out via SSH/SFTP with independent verification.",
+      "restore": "Recover exact archive using SSH profile and decrypt to new directory; remote plaintext restore planned.",
+      "retention": "Keep path/hash; no arbitrary shell or deletion via retention."
+    },
+    "commands": [
+      "ssh-backup",
+      "ssh-output-backup",
+      "ssh-output-restore"
+    ]
+  },
+  "sshfs": {
+    "it": {
+      "source": "Mount FUSE SSHFS con host key fissata, sorgente RO ferma e RW separato.",
+      "backup": "Probe mount, acquisisci file regolari e deposita archivio age nuovo con readback.",
+      "restore": "Ripristina su directory nuova del mount RW o recupera archivio montato; verifica byte.",
+      "retention": "Retention store, non toccare sorgente SSHFS; ACL/xattr non garantiti."
+    },
+    "en": {
+      "source": "SSHFS FUSE mount with pinned host key, quiescent RO source and separate RW target.",
+      "backup": "Probe mount, acquire regular files and store new age archive with readback.",
+      "restore": "Restore to new RW mount directory or recover mounted archive; verify bytes.",
+      "retention": "Store retention; do not touch SSHFS source; ACL/xattr not guaranteed."
+    },
+    "commands": [
+      "plugins probe",
+      "plugins backup",
+      "plugins restore",
+      "mounted-backup",
+      "mounted-restore"
+    ]
+  },
+  "mail-server": {
+    "it": {
+      "source": "Export nativo immutabile Dovecot dsync o Cyrus, prodotto da admin e trasportato SSH con hash/byte.",
+      "backup": "Esegui export lato server mail, poi importa file esatto con profilo SSH in age; non copia mailbox live inconsistente.",
+      "restore": "Recupera export localmente; usa helper nativi separati su mailbox/istanza isolata e verifica messaggi; R-Out unificato planned.",
+      "retention": "Retention store con policy legale posta; non cancellare mailbox sorgente."
+    },
+    "en": {
+      "source": "Immutable native Dovecot dsync or Cyrus export, produced by admin and transferred over pinned SSH with hash/size.",
+      "backup": "Export on mail server, then import exact file with SSH profile into age; no inconsistent live mailbox copy.",
+      "restore": "Recover export locally; use separate native helpers on isolated mailbox/instance and verify messages; unified R-Out planned.",
+      "retention": "Store retention with mail legal policy; no source mailbox deletion."
+    },
+    "commands": [
+      "mail-server-backup",
+      "storage restore"
+    ]
+  },
+  "tape-library": {
+    "it": {
+      "source": "Volume LTFS montato da operatore, barcode, identità mount; archivio age verificato già disponibile.",
+      "backup": "Scrivi ciphertext create-only, verifica readback e ricevuta; per più volumi pianifica segmenti e cambi operatore.",
+      "restore": "Seleziona barcode/receipt, leggi parti, assembla archivio, verifica age e recupera in directory nuova.",
+      "retention": "Inventario barcode e catena segmenti; rotazione/riciclo supporto solo dopo scadenza retention; non auto-EOM."
+    },
+    "en": {
+      "source": "Operator-mounted LTFS volume, barcode, mount identity; existing verified age archive.",
+      "backup": "Write create-only ciphertext, verify readback and receipt; plan segments and operator changes for multiple volumes.",
+      "restore": "Select barcode/receipt, read segments, assemble archive, verify age and recover new directory.",
+      "retention": "Barcode/segment inventory; recycle media only after retention expiry; no automatic EOM."
+    },
+    "commands": [
+      "tape-list",
+      "tape-write",
+      "tape-read",
+      "tape-span-plan",
+      "tape-span-write",
+      "tape-span-read",
+      "tape-span-assemble"
+    ]
+  },
+  "anti-ransomware-vault": {
+    "it": {
+      "source": "MinIO S3 Object Lock COMPLIANCE versionato, credenziali writer e recovery separate non admin.",
+      "backup": "Preflight verifica retention provider; writer senza chiave privata salva ciphertext e manifest immutabile, registra version ID.",
+      "restore": "Principal recovery indipendente, manifest/versione fissata e identità age offline; verifica e recupera in directory nuova.",
+      "retention": "Nessun purge anticipato WORM; conserva ricevute/versioni e verifica indipendenza; non promette immunità ransomware."
+    },
+    "en": {
+      "source": "Versioned MinIO S3 Object Lock COMPLIANCE, separate non-admin writer/recovery credentials.",
+      "backup": "Preflight checks provider retention; writer without private key stores ciphertext and immutable manifest, record version ID.",
+      "restore": "Independent recovery principal, pinned manifest/version and offline age identity; verify and recover to new directory.",
+      "retention": "No early WORM purge; keep receipts/versions and verify independence; no ransomware immunity."
+    },
+    "commands": [
+      "vault-worm preflight",
+      "vault-worm backup",
+      "vault-worm verify",
+      "vault-worm restore"
+    ]
+  }
+}

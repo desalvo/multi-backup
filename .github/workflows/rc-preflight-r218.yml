@@ -1,0 +1,350 @@
+name: Multi Backup - exact-source integrated unsigned RC gate
+on:
+  push:
+    branches: ["feature/r218-mobile-clients"]
+    paths:
+      - "rust/**"
+      - "rust-desktop/**"
+      - "rust-server/**"
+      - "mobile/**"
+      - ".github/workflows/mobile-unsigned-preview.yml"
+      - "scripts/ci/test-cloud-explorer-r218.sh"
+      - ".github/workflows/cloud-explorer-preview-r218.yml"
+      - ".github/workflows/rc-preflight-r218.yml"
+      - ".github/workflows/cluster-vault-native.yml"
+      - ".github/workflows/dynamic-plugins-v1.yml"
+      - ".github/workflows/release-notices-v1.yml"
+      - ".github/workflows/san-provider-preview.yml"
+      - "scripts/ci/lvm-live-roundtrip.sh"
+      - ".github/workflows/weekly-security.yml"
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/nvmeof-live-r244.yml"
+      - ".github/workflows/security-scan-reusable.yml"
+      - ".gitleaksignore"
+      - ".github/dependabot.yml"
+      - "docs/SECURITY_CREDENTIALS_AND_RISK.md"
+      - ".github/workflows/tape-vtl-live-r231.yml"
+      - ".github/workflows/rust-focused.yml"
+      - ".github/workflows/software-readiness-r168.yml"
+      - ".github/workflows/native-installers-r217.yml"
+      - ".github/workflows/scoped-ready-r217.yml"
+      - ".github/workflows/scoped-ready-r218.yml"
+      - ".github/workflows/*live*.yml"
+      - ".github/workflows/mysql84-real-r209.yml"
+      - ".github/workflows/database-galera-integration.yml"
+      - "ci/galera/**"
+      - ".github/workflows/cephfs-kind-real-r182.yml"
+      - ".github/workflows/s3-worm-iam-real-r211.yml"
+      - ".github/workflows/lustre-qemu-rust-e2e-r182.yml"
+      - "scripts/ci/**"
+      - "scripts/test-*.sh"
+      - "tests/**"
+      - "requirements*.txt"
+      - "docs/DOCUMENTATION_REVISION"
+      - "docs/RELEASE_QUALIFICATION_POLICY.json"
+      - "deploy/**"
+      - "Dockerfile"
+      - ".github/workflows/lxc-templates-r221.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+concurrency:
+  group: mb-r218-exact-source-${{ github.ref }}
+  # Only another exact-source candidate on this branch can supersede this run.
+  # The cancelled SHA can never produce a candidate evidence artifact.
+  cancel-in-progress: true
+
+# A single SHA across all jobs. Never publish stable/early-release tags here.
+# On this branch focused Rust, PG and cloud standalone push triggers are excluded
+# so their reusable calls cannot be cancelled by duplicate workflow executions.
+# Uses the native r217 installer *recipe* on r218 source; filenames still
+# identify the recipe, not an r217 source commit.
+jobs:
+  scoped-ready:
+    name: Exact-SHA bounded provider READY acceptance
+    uses: ./.github/workflows/scoped-ready-r218.yml
+
+  software:
+    name: Rust core/server/GUI, PG agents, OCI and Kind
+    uses: ./.github/workflows/software-readiness-r168.yml
+
+  cloud-recovery:
+    name: age/XZ ZIP64 authenticated cloud recovery with catalog-swap negative
+    uses: ./.github/workflows/cloud-explorer-preview-r218.yml
+
+  native-installers:
+    name: Actual Ubuntu, macOS Apple/Intel, Windows native install and self-test
+    uses: ./.github/workflows/native-installers-r217.yml
+
+  lxc-templates:
+    name: Debian 12 and 13 Proxmox LXC appliance archives
+    uses: ./.github/workflows/lxc-templates-r221.yml
+
+  real_database:
+    uses: ./.github/workflows/database-live-integration.yml
+
+  galera_live:
+    name: Real three-node Galera quorum and encrypted PITR
+    uses: ./.github/workflows/database-galera-integration.yml
+
+  mysql84:
+    uses: ./.github/workflows/mysql84-real-r209.yml
+
+  ceph_rbd_cephfs:
+    uses: ./.github/workflows/cephfs-kind-real-r182.yml
+
+  iscsi_tgt:
+    uses: ./.github/workflows/iscsi-live-r198.yml
+
+  oracle_free:
+    uses: ./.github/workflows/oracle-free-live.yml
+
+  minio_worm_iam:
+    uses: ./.github/workflows/s3-worm-iam-real-r211.yml
+
+  minio_s3_object:
+    uses: ./.github/workflows/s3-minio-live-r048.yml
+    with:
+      run_under_scoped_ready: true
+
+  openssh_sshfs:
+    uses: ./.github/workflows/ssh-sshfs-live-integration.yml
+
+  webdav_https:
+    uses: ./.github/workflows/webdav-live-r046.yml
+
+  lustre_qemu:
+    uses: ./.github/workflows/lustre-qemu-rust-e2e-r182.yml
+
+  nfs_smb_gluster:
+    uses: ./.github/workflows/network-filesystems-live-r042.yml
+
+  tape-virtual:
+    name: Native changer and reference LTFS virtual acceptance
+    uses: ./.github/workflows/tape-vtl-live-r231.yml
+
+  release-security:
+    name: RC policy regression; no publishing credentials
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install XML entity-expansion prevention dependency
+        run: python3 -m pip install 'defusedxml>=0.7.1,<1'
+      - name: Validate preflight and packaging security fail-closed cases
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 -m unittest discover -s tests -p test_rc_preflight_r217.py -v
+          python3 -m unittest discover -s tests -p test_rc_security_r214.py -v
+          python3 -m unittest discover -s tests -p test_platform_artifacts_r217.py -v
+          bash -n scripts/ci/test-cloud-explorer-r218.sh
+          bash -n scripts/ci/tape-mhvtl-r231.sh
+          bash -n scripts/ci/tape-ltfs-file-r231.sh
+          python3 -m unittest discover -s tests -p test_tape_gate_r233.py -v
+          python3 -m unittest discover -s tests -p test_release_qualification_r235.py -v
+          python3 -m unittest discover -s tests -p test_assemble_rc_r236.py -v
+          node --check rust-server/public/app.js
+      - name: Mandatory static and dependency security checks
+        run: |
+          set -euo pipefail
+          python3 -m pip install 'bandit>=1.7,<2' 'ruff>=0.9,<1' 'pip-audit>=2.7,<3'
+          ruff check --select E4,E9,F63,F7,F82 --extend-select E722 .
+          bandit -q -r . -x ./tests,./.git -ll
+          python3 -m pip_audit -r requirements.txt
+          python3 -m pip_audit -r requirements-docs.txt
+      - name: Restrict candidate to unsigned and never call stable release publisher
+        run: |
+          test "$GITHUB_REF" = "refs/heads/feature/r218-mobile-clients"
+          echo "Preview only: no production credentials, release/tag mutation or stable promotion." >> "$GITHUB_STEP_SUMMARY"
+
+  nvmeof-live:
+    name: Real Linux NVMe/TCP read-only namespace acceptance
+    uses: ./.github/workflows/nvmeof-live-r244.yml
+
+  mandatory-security-scan:
+    name: Exact-source RustSec, Python and history secret scan
+    uses: ./.github/workflows/security-scan-reusable.yml
+
+  clustered-vault-native:
+    uses: ./.github/workflows/cluster-vault-native.yml
+
+  signed-module-native:
+    uses: ./.github/workflows/dynamic-plugins-v1.yml
+
+  release-notices:
+    uses: ./.github/workflows/release-notices-v1.yml
+
+  san-volume-contract:
+    uses: ./.github/workflows/san-provider-preview.yml
+    with:
+      skip_nvme: true
+
+  exact-source-gate:
+    name: Reject skipped / failed exact-SHA jobs; record candidate evidence
+    needs: [scoped-ready, software, cloud-recovery, native-installers, release-security, mandatory-security-scan, nvmeof-live, lxc-templates,
+            real_database, galera_live, mysql84, ceph_rbd_cephfs, iscsi_tgt, oracle_free, minio_worm_iam, minio_s3_object, openssh_sshfs, webdav_https, lustre_qemu, clustered-vault-native, signed-module-native, release-notices, san-volume-contract, nfs_smb_gluster, tape-virtual]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Require every family green; produce immutable readiness status
+        shell: bash
+        env:
+          READY_RESULT: ${{ needs.scoped-ready.result }}
+          SOFTWARE_RESULT: ${{ needs.software.result }}
+          CLOUD_RESULT: ${{ needs.cloud-recovery.result }}
+          INSTALL_RESULT: ${{ needs.native-installers.result }}
+          LXC_RESULT: ${{ needs.lxc-templates.result }}
+          SECURITY_RESULT: ${{ needs.release-security.result }}
+          MANDATORY_SCAN_RESULT: ${{ needs.mandatory-security-scan.result }}
+          SAN_VOLUME_RESULT: ${{ needs.san-volume-contract.result }}
+          VAULT_NATIVE_RESULT: ${{ needs.clustered-vault-native.result }}
+          SIGNED_MODULE_RESULT: ${{ needs.signed-module-native.result }}
+          RELEASE_NOTICE_RESULT: ${{ needs.release-notices.result }}
+          NVME_TCP_RESULT: ${{ needs.nvmeof-live.result }}
+          LAB_REAL_DATABASE: ${{ needs.real_database.result }}
+          LAB_GALERA: ${{ needs.galera_live.result }}
+          LAB_MYSQL84: ${{ needs.mysql84.result }}
+          LAB_CEPH_RBD_CEPHFS: ${{ needs.ceph_rbd_cephfs.result }}
+          LAB_ISCSI_TGT: ${{ needs.iscsi_tgt.result }}
+          LAB_ORACLE_FREE: ${{ needs.oracle_free.result }}
+          LAB_MINIO_WORM_IAM: ${{ needs.minio_worm_iam.result }}
+          LAB_MINIO_S3_OBJECT: ${{ needs.minio_s3_object.result }}
+          LAB_OPENSSH_SSHFS: ${{ needs.openssh_sshfs.result }}
+          LAB_WEBDAV_HTTPS: ${{ needs.webdav_https.result }}
+          LAB_LUSTRE_QEMU: ${{ needs.lustre_qemu.result }}
+          TAPE_VIRTUAL: ${{ needs.tape-virtual.result }}
+          LAB_NFS_SMB_GLUSTER: ${{ needs.nfs_smb_gluster.result }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          python3 - <<'PY'
+          import json,os,pathlib,sys
+          names={
+              'san_volume_contract':os.environ['SAN_VOLUME_RESULT'],
+              'bounded_ready':os.environ['READY_RESULT'],
+              'software_pg_agent_gui_k8s':os.environ['SOFTWARE_RESULT'],
+              'cloud_age_xz_zip64':os.environ['CLOUD_RESULT'],
+              'four_native_installers':os.environ['INSTALL_RESULT'],
+              'lxc_templates':os.environ['LXC_RESULT'],
+              'release_security':os.environ['SECURITY_RESULT'],
+              'mandatory_exact_source_security_scan':os.environ['MANDATORY_SCAN_RESULT'],
+              'clustered_vault_native_contract':os.environ['VAULT_NATIVE_RESULT'],
+              'signed_module_native_contract':os.environ['SIGNED_MODULE_RESULT'],
+              'release_notification_contract':os.environ['RELEASE_NOTICE_RESULT'],
+              'nvme_tcp_readonly_offline_recovery':os.environ['NVME_TCP_RESULT'],
+              'real_database':os.environ['LAB_REAL_DATABASE'],
+              'galera_quorum_encrypted_pitr':os.environ['LAB_GALERA'],
+              'mysql84':os.environ['LAB_MYSQL84'],
+              'ceph_rbd_cephfs':os.environ['LAB_CEPH_RBD_CEPHFS'],
+              'iscsi_tgt':os.environ['LAB_ISCSI_TGT'],
+              'oracle_free':os.environ['LAB_ORACLE_FREE'],
+              'minio_worm_iam':os.environ['LAB_MINIO_WORM_IAM'],
+              'minio_s3_object':os.environ['LAB_MINIO_S3_OBJECT'],
+              'openssh_sshfs':os.environ['LAB_OPENSSH_SSHFS'],
+              'webdav_https':os.environ['LAB_WEBDAV_HTTPS'],
+              'lustre_qemu':os.environ['LAB_LUSTRE_QEMU'],
+              'nfs_smb_gluster':os.environ['LAB_NFS_SMB_GLUSTER'],
+              'virtual_tape_scsi_and_ltfs':os.environ['TAPE_VIRTUAL'],
+          }
+          complete=all(value=='success' for value in names.values())
+          report={
+              'project':'multi-backup','branch':'feature/r218-mobile-clients',
+              'source_sha':os.environ['GITHUB_SHA'],
+              'run_id':os.environ['GITHUB_RUN_ID'],'jobs':names,
+              'unsigned_candidate_software_gate':complete,
+              'rc_software_qualified':complete,
+              'physical_hardware_required_for_rc':False,
+              'physical_hardware_required_for_production':False,
+              'hardware_qualification_policy':'optional field evidence; not a release blocker',
+              'stable_release_certified':False,
+              'physical_tape_library_verified':False,
+              'ltfs_over_scsi_verified':False,
+              'physical_three_host_ha_verified':False,
+              'live_cloud_provider_accounts_verified':False,
+              'provider_atomic_version_fencing_verified':False,
+              'apple_notarization_or_authenticode_verified':False,
+              'physical_mobile_device_verified':False,
+              'actual_proxmox_lxc_boot_verified':False
+          }
+          pathlib.Path('evidence/r218-exact-source-gate.json').write_text(
+              json.dumps(report,indent=2,sort_keys=True)+'\n',encoding='utf-8')
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as output:
+              print('## r218 unsigned current-SHA acceptance',file=output)
+              print('Commit: '+os.environ['GITHUB_SHA'],file=output)
+              for name,value in names.items():
+                  print(f'- {name}: {value}',file=output)
+              print('Unsigned candidate software gate: '+('PASS' if complete else 'FAIL'),file=output)
+              print('Physical hardware validation is optional for RC and production; unverified field scope is disclosed, not a blocking criterion.',file=output)
+              print('Not a signed/stable release; live cloud and notarization remain unverified.',file=output)
+          if not complete:
+              sys.exit('DENIED: missing, skipped or failing current-SHA acceptance family')
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: rc217-*
+          path: platform-assets
+          merge-multiple: false
+      - name: Independently verify native installer checksums and source SHA
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 scripts/ci/verify-platform-artifacts-r217.py --root platform-assets --source-sha "$GITHUB_SHA" --output evidence/platform-assets-manifest.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: multi-backup-lxc-templates-r224
+          path: lxc-assets
+      - name: Independently verify LXC archive digests and exact source
+        run: |
+          set -euo pipefail
+          test "$(cat lxc-assets/SOURCE_SHA)" = "$GITHUB_SHA"
+          test "$(find lxc-assets -maxdepth 1 -name '*.tar.zst' | wc -l)" -eq 2
+          (cd lxc-assets && sha256sum --strict -c SHA256SUMS)
+          cp lxc-assets/SHA256SUMS evidence/lxc-SHA256SUMS
+      - uses: actions/download-artifact@v4
+        with:
+          name: current-compiled-plugin-readiness
+          path: plugin-readiness
+      - name: Independently match compiled plugin readiness to exact source and run
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/readiness-r240.py --catalog <(python3 -c 'import json;print(json.dumps(json.load(open("plugin-readiness/PLUGIN_READINESS.json"))["plugins"]))') --out verified-readiness
+          python3 - <<'PY'
+          import json,os
+          p=json.load(open("plugin-readiness/PLUGIN_READINESS.json"))
+          q=json.load(open("verified-readiness/PLUGIN_READINESS.json"))
+          assert p==q and p["source_sha"]==os.environ["GITHUB_SHA"] and p["run_id"]==os.environ["GITHUB_RUN_ID"]
+          PY
+      - name: Assemble installable RC candidate bundle only after exact-SHA acceptance
+        run: |
+          set -euo pipefail
+          test -s evidence/r218-exact-source-gate.json
+          python3 scripts/ci/assemble-rc-r236.py --platforms platform-assets --lxc lxc-assets \
+            --evidence evidence --sha "$GITHUB_SHA" --out qualified-rc
+          cp verified-readiness/PLUGIN_READINESS.* qualified-rc/
+          (cd qualified-rc && rm SHA256SUMS && sha256sum -- * > SHA256SUMS && sha256sum --strict -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: multi-backup-0.1.0-rc-candidate
+          path: qualified-rc/
+          retention-days: 30
+          if-no-files-found: error
+      - name: Attach machine-readable evidence only if every job actually passed
+        uses: actions/upload-artifact@v4
+        with:
+          name: multi-backup-r218-exact-sha-unsigned-gate
+          path: evidence/
+          retention-days: 30
+          if-no-files-found: error

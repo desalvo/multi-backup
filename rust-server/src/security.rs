@@ -8,7 +8,7 @@ use axum::{
     middleware::Next,
     response::{IntoResponse, Response},
 };
-use std::{collections::HashSet, env, fs, path::Path, sync::Arc};
+use std::{collections::HashSet, env, path::Path, sync::Arc};
 use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;
 use super::AppState;
@@ -23,24 +23,8 @@ pub struct SecurityPolicy {
 
 type ErrBox = Box<dyn std::error::Error + Send + Sync>;
 fn read_token(path: &Path) -> Result<Arc<Zeroizing<Vec<u8>>>, ErrBox> {
-    // Kubernetes Secret projections use symlinks within the same Secret
-    // volume. Resolve only to a regular file beneath the same trusted root.
-    let parent = fs::canonicalize(path.parent().ok_or("Secret path has no parent")?)?;
-    let resolved = fs::canonicalize(path)?;
-    if !resolved.starts_with(&parent) {
-        return Err("Secret symlink escapes its directory".into());
-    }
-    let metadata = fs::metadata(&resolved)?;
-    if !metadata.is_file() || metadata.len() > 256 {
-        return Err("Invalid secret file".into());
-    }
-    #[cfg(unix)] {
-        use std::os::unix::fs::PermissionsExt;
-        if metadata.permissions().mode() & 0o007 != 0 {
-            return Err("Secret must not be readable by other users".into());
-        }
-    }
-    let mut data = Zeroizing::new(fs::read(&resolved)?);
+    let mut data = Zeroizing::new(
+        multi_backup_core::protected_config::read_projected_service_secret(path,256)?);
     while data.last().is_some_and(|b| *b == b'\n' || *b == b'\r') {data.pop();}
     if data.len() != 64 || !data.iter().all(|b| b.is_ascii_hexdigit()) {
         return Err("Expected a 64-hex-character random secret".into());
@@ -128,7 +112,27 @@ impl SecurityPolicy {
 }
 pub async fn enforce_gateway(State(state):State<AppState>,request:Request,next:Next)->Response {
     // Only a liveness endpoint is exempt; ingress MUST NOT publish it.
-    if request.uri().path()=="/healthz" {
+    if request.uri().path()=="/healthz" || request.uri().path()=="/readyz" {
+        return next.run(request).await;
+    }
+    // Agent transport is isolated from browser sessions. The ingress MUST
+    // inject a 64+ character private secret over a trusted pod network after
+    // validating the public TLS connection. The agent has its own bearer +
+    // approved Ed25519 proof. Without both, fail closed, not an exemption.
+    if request.uri().path()=="/api/agents/poll" ||
+       request.uri().path()=="/api/agents/policy" ||
+       request.uri().path()=="/api/agents/upload" {
+        use subtle::ConstantTimeEq;
+        let value=request.headers().get("x-mb-trusted-https-proxy")
+            .and_then(|h|h.to_str().ok());
+        let tls=request.headers().get("x-forwarded-proto")
+            .and_then(|h|h.to_str().ok())==Some("https");
+        let ok=state.0.agent_proxy_key.as_ref().and_then(|secret|
+            value.map(|actual|secret.as_bytes()
+                .ct_eq(actual.as_bytes()).unwrap_u8()==1)).unwrap_or(false);
+        if !tls || !state.0.origin.starts_with("https://") || !ok {
+            return StatusCode::NOT_FOUND.into_response();
+        }
         return next.run(request).await;
     }
     if !state.0.security.gateway_ok(request.headers()) {
@@ -187,6 +191,32 @@ mod tests {
         assert!(!p.recovery_ok(&h));
         h.insert("x-multi-backup-recovery-authorization","b".repeat(64).parse().unwrap());
         assert!(p.recovery_ok(&h));
+    }
+    #[test]
+    fn independently_provisioned_installations_reject_each_others_credentials(){
+        use rand::RngCore;
+        fn token()->Arc<Zeroizing<Vec<u8>>>{
+            let mut raw=Zeroizing::new([0u8;32]);
+            rand::rngs::OsRng.fill_bytes(&mut *raw);
+            Arc::new(Zeroizing::new(hex::encode(&*raw).into_bytes()))
+        }
+        let first=SecurityPolicy{hardened:true,gate:Some(token()),recovery:Some(token()),
+            readers:HashSet::from(["oidc:instance-a-reader".into()])};
+        let second=SecurityPolicy{hardened:true,gate:Some(token()),recovery:Some(token()),
+            readers:HashSet::from(["oidc:instance-b-reader".into()])};
+        for (own,other) in [(&first,&second),(&second,&first)]{
+            let mut headers=HeaderMap::new();
+            headers.insert("x-multi-backup-private-gate",
+                axum::http::HeaderValue::from_bytes(own.gate.as_ref().unwrap().as_slice()).unwrap());
+            headers.insert("x-multi-backup-recovery-authorization",
+                axum::http::HeaderValue::from_bytes(own.recovery.as_ref().unwrap().as_slice()).unwrap());
+            assert!(own.gateway_ok(&headers)&&own.recovery_ok(&headers));
+            assert!(!other.gateway_ok(&headers)&&!other.recovery_ok(&headers));
+        }
+        assert!(!second.can_browse("oidc:instance-a-reader","admin-b"));
+        assert!(!first.can_browse("oidc:instance-b-reader","admin-a"));
+        assert!(!second.can_restore("admin-a","admin-b"));
+        assert!(!first.can_restore("admin-b","admin-a"));
     }
     #[test]
     fn user_privileges_are_deny_by_default() {

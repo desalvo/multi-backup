@@ -1,4 +1,4 @@
-//! Read-only Linux mount evidence for pre-mounted GPFS CES and SSHFS.
+//! Read-only Linux mount evidence for pre-mounted NFS/SMB/GPFS CES/SSHFS.
 //! No mount/umount, network, customer-file, SSH credential or write operations.
 use crate::plugins::GpfsAccess;
 use serde::Serialize;
@@ -12,6 +12,8 @@ pub struct MountEvidence {
     /// Kernel mount rw flag only, never an ACL or remote permission check.
     pub rw_mount_option: bool,
     pub source_redacted: bool,
+    #[serde(skip_serializing)]
+    source_is_https_webdav: bool,
 }
 #[cfg(target_os="linux")]
 fn decode_mount_field(value:&str)->Option<String>{
@@ -48,6 +50,7 @@ fn parse_mountinfo(raw:&str)->Vec<MountEvidence>{
             fs_type:right[0].to_string(),
             rw_mount_option:left[5].split(',').any(|v|v=="rw"),
             source_redacted:true,
+            source_is_https_webdav:right[1].starts_with("https://"),
         });
     }
     entries
@@ -56,14 +59,14 @@ fn parse_mountinfo(raw:&str)->Vec<MountEvidence>{
 /// authenticate SSH host keys, verify the GPFS backend or prove consistency.
 pub fn probe(plugin:&str,mountpoint:&Path,access:Option<GpfsAccess>)
     ->Result<MountEvidence,String>{
-    if plugin!="gpfs"&&plugin!="sshfs"{
-        return Err("Only gpfs and sshfs mount types are supported".into());
+    if !matches!(plugin,"gpfs"|"sshfs"|"nfs"|"smb"|"webdav"|"cephfs"|"glusterfs"|"lustre"|"tape-library"){
+        return Err("Unsupported filesystem source; use nfs/smb/gpfs/sshfs/cephfs/glusterfs/lustre".into());
     }
     if plugin=="gpfs"&&access.is_none(){
         return Err("GPFS requires explicit ces-nfs or ces-smb mode".into());
     }
-    if plugin=="sshfs"&&access.is_some(){
-        return Err("SSHFS must not receive a GPFS access setting".into());
+    if plugin!="gpfs"&&access.is_some(){
+        return Err("Only GPFS may receive a CES access setting".into());
     }
     #[cfg(not(target_os="linux"))]{
         let _=(mountpoint,access);
@@ -85,10 +88,22 @@ pub fn probe(plugin:&str,mountpoint:&Path,access:Option<GpfsAccess>)
             ("gpfs",Some(GpfsAccess::CesNfs))=>&["nfs","nfs4"],
             ("gpfs",Some(GpfsAccess::CesSmb))=>&["cifs","smb3"],
             ("sshfs",None)=>&["fuse.sshfs"],
+            ("webdav",None)=>&["fuse.davfs","fuse"],
+            ("nfs",None)=>&["nfs","nfs4"],
+            ("smb",None)=>&["cifs","smb3"],
+            // Native CephFS and the operator-installed FUSE client. Neither
+            // proves snapshot consistency or validates the backing cluster.
+            ("cephfs",None)=>&["ceph","fuse.ceph-fuse"],
+            // Only the explicitly mounted client, never direct brick access.
+            ("glusterfs",None)=>&["fuse.glusterfs"],
+            ("lustre",None)=>&["lustre"],
+            ("tape-library",None)=>&["fuse.ltfs"],
             _=>return Err("Unsupported mount protocol".into()),
         };
         let mut entry=parse_mountinfo(&mountinfo).into_iter().find(|item|
             item.mountpoint==location && allowed.contains(&item.fs_type.as_str())
+              && (plugin!="webdav" || item.fs_type=="fuse.davfs"
+                  || item.source_is_https_webdav)
         ).ok_or("Exact mountpoint is not a matching network/FUSE filesystem")?;
         entry.plugin=plugin.to_owned();
         Ok(entry)
@@ -111,13 +126,26 @@ mod tests{
         assert_eq!(v[1].fs_type,"fuse.sshfs");
         assert!(!v[1].rw_mount_option);
         assert!(v[0].source_redacted);
+        // Ubuntu davfs2 can expose the generic "fuse" kernel type, not
+        // "fuse.davfs"; require an HTTPS WebDAV source on that fallback.
+        let more=parse_mountinfo("33 20 0:43 / /mnt/dav ro,nodev - fuse https://localhost:18919/ ro\n34 20 0:44 / /mnt/unsafe ro - fuse /tmp/fake ro");
+        assert_eq!(more.len(),2);
+        assert!(more[0].source_is_https_webdav);
+        assert!(!more[1].source_is_https_webdav);
+
     }
     #[test]
     fn reject_bad_plugin_and_protocol_selection(){
         let tmp=tempfile::tempdir().unwrap();
         assert!(probe("gpfs",tmp.path(),None).is_err());
         assert!(probe("sshfs",tmp.path(),Some(GpfsAccess::CesNfs)).is_err());
+        assert!(probe("webdav",tmp.path(),Some(GpfsAccess::CesNfs)).is_err());
         assert!(probe("posix",tmp.path(),None).is_err());
+        assert!(probe("nfs",tmp.path(),Some(GpfsAccess::CesNfs)).is_err());
+        assert!(probe("smb",tmp.path(),Some(GpfsAccess::CesSmb)).is_err());
+        for plugin in ["cephfs","glusterfs","lustre"] {
+            assert!(probe(plugin,tmp.path(),Some(GpfsAccess::CesNfs)).is_err());
+        }
     }
     #[cfg(target_os="linux")]
     #[test]
@@ -126,5 +154,11 @@ mod tests{
         assert!(probe("gpfs",tmp.path(),Some(GpfsAccess::CesNfs)).is_err());
         assert!(probe("gpfs",tmp.path(),Some(GpfsAccess::CesSmb)).is_err());
         assert!(probe("sshfs",tmp.path(),None).is_err());
+        assert!(probe("webdav",tmp.path(),None).is_err());
+        assert!(probe("nfs",tmp.path(),None).is_err());
+        assert!(probe("smb",tmp.path(),None).is_err());
+        for plugin in ["cephfs","glusterfs","lustre"] {
+            assert!(probe(plugin,tmp.path(),None).is_err());
+        }
     }
 }

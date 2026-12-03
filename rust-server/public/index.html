@@ -1,17 +1,157 @@
 <!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="csrf-token" content="CSRF_TOKEN"><title>Multi Backup</title><link rel="stylesheet" href="/app.css"></head><body>
 <div class="layout"><aside><div class="logo"><span>◈</span> Multi Backup</div><div class="footer">Alessandro De Salvo<br>EUPL-1.2 · Rust server preview</div></aside>
-<main><div class="hero"><div><h1>Multi Backup</h1><p>Backup logici unificati, chunk cifrati e browsing verificato</p></div><div class="cloud" aria-hidden="true">☁</div></div>
-<section><div class="controls"><h2>Archivi logici</h2><button id="refresh" type="button">Aggiorna</button><button id="logout" type="button">Esci</button></div>
+<main><nav class="mobile-nav" aria-label="Sezioni della console"><label for="section-jump">Sezione <select id="section-jump">
+<option value="archives">Archivi e ripristino</option>
+<option value="cluster-overview">Cluster e agenti</option>
+<option value="dynamic-plugins">Plugin dinamici</option>
+<option value="cloud-drives">Cloud Drive</option>
+<option value="monitoring">Monitoraggio</option>
+<option value="internal-db">Database e HA</option>
+<option value="immutable-vault">Vault anti-ransomware</option>
+<option value="smtp">Notifiche</option>
+<option value="recovery">Esportazione</option>
+<option value="release-settings">Aggiornamenti</option>
+<option value="audit">Audit</option></select></label></nav><div class="hero"><div><h1>Multi Backup</h1><p>Backup logici unificati, chunk cifrati e browsing verificato</p></div><div class="cloud" aria-hidden="true">☁</div></div>
+<section id="archives"><div class="controls"><h2>Archivi logici</h2><button id="refresh" type="button">Aggiorna</button><button id="logout" type="button">Esci</button></div>
 <div class="controls"><label class="search">Cerca nei file <input id="search" type="search" placeholder="Nome, percorso..."></label>
 <button id="view" type="button" aria-pressed="false">Vista a icone</button>
 <button id="export-selected" type="button" disabled>Esporta selezione</button>
 <span id="selected-count" class="muted">0 elementi selezionati</span></div><div id="alert" role="status"></div><div id="backups"></div></section>
-<section><h2>Notifiche SMTP(S)</h2>
+<section id="cluster-overview">
+<div class="controls"><h2>Cluster, agenti e backup paralleli</h2>
+<button id="cluster-refresh" type="button">Aggiorna cluster</button></div>
+<p class="muted">Stato condiviso fra tutte le repliche. I dati sono visibili all'amministratore;
+un filesystem locale resta assegnato soltanto alla replica che lo possiede.</p>
+<div class="cluster-summary" id="cluster-summary" role="status"></div>
+<div class="cluster-summary" id="cluster-backup-summary" role="status"></div>
+<div id="cluster-backup-inventory" class="cluster-columns"></div>
+<div class="cluster-columns">
+<div><h3>Repliche e storage</h3><div id="cluster-replicas"></div><div id="cluster-storage"></div></div>
+<div><h3>Job e agenti</h3><div id="cluster-jobs"></div><div id="cluster-agents"></div></div>
+</div>
+<h3>Limiti aggregati delle risorse</h3>
+<p class="muted">Facoltativi, indipendenti dai singoli job. Nessuna policy per default. Banda prenotata, non misurata: lettura logica per filesystem, payload per upload agenti e operazioni cloud della console. Cloud e agenti richiedono PostgreSQL; non copre job CLI autonomi o acquisizione dati sul server remoto.</p>
+<div class="controls">
+<label>Direzione <select id="endpoint-direction"><option value="source">Sorgente</option><option value="destination">Destinazione</option></select></label>
+<label>Gruppo <input id="endpoint-id" maxlength="128" autocomplete="off"></label>
+<label>Max job <input id="endpoint-jobs" type="number" min="1" max="256" placeholder="Illimitato"></label>
+<label>Max byte/s <input id="endpoint-rate" type="number" min="1024" max="9007199254740991" step="1" placeholder="Illimitato"></label>
+</div>
+<label>Alias (uno per riga): percorsi sorgente esatti, ID storage destinazione, cloud:dropbox, agent:ID o agent:spool (destinazione). Non mescolare filesystem ed endpoint esterni.
+<textarea id="endpoint-aliases" rows="3" maxlength="65536" spellcheck="false"></textarea></label>
+<div class="controls">
+<button id="endpoint-refresh" type="button">Aggiorna policy</button>
+<button id="endpoint-save" type="button">Salva policy</button>
+<button id="endpoint-remove" type="button">Rimuovi policy</button>
+</div>
+<p class="muted">Le modifiche richiedono l'autorizzazione offline nell'area Esportazione. Arrestare o riconciliare prima i job coinvolti.</p>
+<div id="endpoint-feedback" role="status"></div>
+<div id="endpoint-policies" class="cluster-columns"></div>
+</section>
+<section id="dynamic-plugins">
+<div class="controls"><h2>Plugin dinamici</h2><button id="dynamic-plugins-rescan" type="button">Rescan</button></div>
+<p class="muted">Inventario dei moduli con firma e autorizzazione locale verificate. Anteprima di discovery: i nuovi moduli non eseguono ancora job.</p>
+<div id="dynamic-plugins-status" role="status"></div><div id="dynamic-plugins-list"></div>
+</section>
+<section id="cloud-drives">
+<div class="controls"><h2>Cloud Drive · esplora e gestisci</h2>
+<button id="cloud-refresh" type="button">Ricarica drive</button></div>
+<p class="muted">I cloud remoti sono configurati esclusivamente sul server. Download e navigazione sono disponibili in sola lettura; upload e cancellazione richiedono attivazione amministrativa e autorizzazione offline. La lista dei backup cifrati non equivale ad accesso ai loro contenuti in chiaro.</p>
+<div class="controls">
+<label>Provider<select id="cloud-provider" aria-label="Cloud provider"></select></label>
+<label>Cartella corrente<input id="cloud-dir" type="text" maxlength="768" value="" placeholder="radice"></label>
+<button id="cloud-open" type="button">Apri</button>
+<button id="cloud-up" type="button">Cartella superiore</button>
+</div>
+<p id="cloud-status" class="muted" role="status"></p>
+<div id="cloud-files" role="region" aria-label="File del cloud" class="cloud-files"></div>
+<div class="controls"><label>Upload di un nuovo file (max 8 MiB)
+<input type="file" id="cloud-upload-file"></label>
+<button id="cloud-upload" type="button" disabled>Carica nuovo</button></div>
+<p class="muted">L'upload aggiunge un identificatore casuale al nome, senza sostituire file preesistenti. Per la cancellazione di un singolo file occorre confermare il percorso esatto e il suo SHA-256; la cancellazione è disabilitata per default.</p>
+<div class="cloud-recovery">
+<h3>Backup cifrati · ZIP64 · ripristino selettivo</h3>
+<p class="muted">Indica una cartella cloud contenente bundle.index.age e part-NNNNNN.zip. La verifica scarica e autentica tutti i volumi prima di visualizzare il contenuto. Questa funzione è Preview e disabilitata per default; richiede amministratore, HTTPS, CSRF e autorizzazione offline.</p>
+<div class="controls">
+<label>Cartella del backup ZIP64<input id="cloud-backup-dir" type="text" maxlength="768" placeholder="Backups/ID"></label>
+<button type="button" id="cloud-backup-inspect" disabled>Verifica ed esplora il backup</button>
+</div>
+<p class="muted" id="cloud-backup-status" role="status">Recupero cloud disabilitato finché non viene abilitato dall'amministratore.</p>
+<div id="cloud-backup-files" class="cloud-files" role="region" aria-label="Voci verificate del backup remoto"></div>
+<div class="controls">
+<label><input id="cloud-backup-all" type="checkbox"> Ripristina l'intero backup</label>
+<button type="button" id="cloud-backup-restore" disabled>Ripristina selezione in nuova directory server</button>
+</div>
+<p class="muted">Il ripristino scrive esclusivamente su una nuova directory privata del server. Il ripristino direttamente verso un altro cloud remoto non è ancora disponibile.</p>
+</div>
+</section>
+<section id="monitoring">
+<div class="controls"><h2>Monitoraggio e API di stato</h2>
+<button id="monitoring-tokens-refresh" type="button">Aggiorna token</button></div>
+<p class="muted">Prometheus 9502 e REST HTTPS 8443 sono abilitabili separatamente
+nella configurazione del server; SNMP usa Net-SNMP con accesso read-only.
+La REST accetta solo token scope monitor.read generati dall'applicazione,
+revocabili e salvati nel database soltanto come hash SHA-256.</p>
+<div class="controls">
+<label>Descrizione token <input id="monitor-token-name" maxlength="128" type="text" placeholder="Grafana / monitoring"></label>
+<label>Durata
+<select id="monitor-token-days"><option value="1">1 giorno</option>
+<option value="7">7 giorni</option><option value="30" selected>30 giorni</option>
+<option value="90">90 giorni</option><option value="365">365 giorni</option></select></label>
+<button type="button" id="monitor-token-create">Crea token REST</button>
+</div>
+<p class="muted">La creazione/revoca richiede il codice offline di approvazione.
+Un nuovo token compare una sola volta: copiarlo in un secret manager.</p>
+<div id="monitor-token-result" role="status"></div>
+<div id="monitor-token-list"></div>
+</section>
+<section id="internal-db">
+<div class="controls"><h2>Database interno · PostgreSQL HA e disaster recovery</h2>
+<button id="internal-db-refresh" type="button">Aggiorna</button></div>
+<p class="muted">La primaria PostgreSQL e le repliche Patroni sono comuni a tutti i server fisici
+e Kubernetes. I dump schedulati vengono cifrati prima della scrittura su disco
+e conservati nel vault S3 con Object Lock COMPLIANCE. La ricostruzione del
+database avviene soltanto in manutenzione offline, non da una pagina web.</p>
+<div id="internal-db-health" role="status" class="cluster-summary"></div>
+<div id="internal-db-standbys" class="cluster-columns"></div>
+<div class="controls">
+<label><input id="internal-db-enabled" type="checkbox"> Backup automatico database</label>
+<label>Ogni
+<select id="internal-db-interval">
+<option value="60">1 ora</option>
+<option value="360">6 ore</option>
+<option value="720">12 ore</option>
+<option value="1440" selected>24 ore</option>
+<option value="10080">7 giorni</option>
+</select></label>
+<label>Destinazione
+<select id="internal-db-target"><option value="s3_worm">Vault S3 COMPLIANCE (obbligatorio)</option></select>
+</label>
+<button id="internal-db-save" type="button">Salva piano</button>
+<button id="internal-db-run" type="button">Backup database adesso</button>
+</div>
+<p class="muted">Le operazioni richiedono amministratore, token CSRF e autorizzazione offline
+già inserita nell'area esportazione. Una replica che perde il lease viene posta in
+riconciliazione: non viene eseguito automaticamente un secondo writer.</p>
+<div id="internal-db-feedback" role="status"></div>
+<div id="internal-db-history"></div>
+</section>
+<section id="immutable-vault">
+<div class="controls"><h2>Vault backup anti-ransomware</h2><button id="vault-refresh" type="button">Aggiorna vault</button></div>
+<p class="muted">Lato server: copia cifrata verificabile dello store Multi Backup in uno storage separato. Ogni versione è nuova; nessuna API di delete o overwrite. Protezione ransomware effettiva solo con WORM/append-only applicato fuori dal processo.</p>
+<div id="vault-state" role="status" class="muted"></div>
+<div class="controls"><button id="vault-backup" type="button">Crea nuovo backup cifrato nel vault</button>
+<button id="vault-restore" type="button">Ripristina snapshot scelto in nuova cartella</button></div>
+<label>ID snapshot vault da ripristinare <input id="vault-snapshot" type="text" maxlength="32" autocomplete="off" placeholder="32 caratteri esadecimali"></label>
+<p class="muted">Il restore richiede l’autorizzazione offline già presente nella sezione esportazione. Non scrive mai sullo store originale.</p>
+<div id="vault-snapshots" role="status"></div>
+</section>
+<section id="smtp"><h2>Notifiche SMTP(S)</h2>
 <p class="muted">Il server può inviare un messaggio di prova al destinatario configurato.
 La password viene letta da un Secret separato; TLS e certificato server sono obbligatori.</p>
 <div class="controls"><button type="button" id="smtp-test">Invia messaggio di prova</button>
 <span id="smtp-result" role="status" class="muted"></span></div></section>
-<section><h2>Esportazione selettiva</h2>
+<section id="recovery"><h2>Esportazione selettiva</h2>
 <p class="muted">In modalità protetta, il ripristino richiede l'accesso amministrativo
 e un codice di approvazione indipendente, che non viene salvato dal browser.</p>
 <label for="recovery-authorization">Autorizzazione temporanea di recupero</label>
@@ -19,9 +159,15 @@ e un codice di approvazione indipendente, che non viene salvato dal browser.</p>
   spellcheck="false" placeholder="Codice offline (64 caratteri)" maxlength="128">
 <p class="muted">Non condividere il codice di recupero con gli altri utenti. Il server non espone mai il vault.</p>
 <p class="muted">Seleziona un singolo file o una cartella. Il restore viene verificato e scritto in una nuova directory sul server, senza sovrascrivere l'origine.</p><div id="result" role="status"></div></section>
-<section><h2>Audit · amministratore</h2>
+<section id="audit"><h2>Audit · amministratore</h2>
 <div class="controls"><input id="audit-search" type="search" placeholder="Cerca evento o utente">
 <button id="audit-refresh" type="button">Aggiorna audit</button>
 <button id="audit-older" type="button">Pagina successiva</button></div>
 <div id="audit-events" role="status"></div></section>
+<section id="release-settings"><h2>Aggiornamenti software</h2>
+<p class="muted">Controllo GitHub in sola lettura ogni sei ore. Nessun aggiornamento automatico e nessun dato di backup trasmesso.</p>
+<div class="controls"><label>Canale <select id="release-channel"><option value="stable">Stable</option><option value="early-release">Early release</option></select></label>
+<label><input id="release-enabled" type="checkbox"> Controllo automatico</label><button id="release-save" type="button" disabled>Salva</button></div>
+<p id="release-feedback" role="status"></p></section>
+<div id="release-banner" role="status" hidden></div>
 </main></div><script src="/app.js"></script></body></html>

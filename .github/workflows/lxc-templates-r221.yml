@@ -1,0 +1,54 @@
+name: Multi Backup - Debian 12 and 13 native LXC appliances
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: ["feature/r218-mobile-clients"]
+    paths: [".github/workflows/lxc-templates-r221.yml", "deploy/lxc/**"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build exact-source Debian 12-compatible Rust binaries once
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          docker build --target lxc-builder --tag multi-backup-lxc-builder:ci .
+          mkdir -p "$RUNNER_TEMP/mb-lxc-bins" lxc-assets
+          ct="$(docker create multi-backup-lxc-builder:ci)"
+          trap 'docker rm "$ct" >/dev/null 2>&1 || :' EXIT
+          for name in multi-backup-server multi-backup-native multi-backup-net-allowlist; do
+            docker cp "$ct:/build/rust-server/target/release/$name" "$RUNNER_TEMP/mb-lxc-bins/$name"
+          done
+          docker cp "$ct:/usr/share/keyrings/debian-archive-keyring.gpg" "$RUNNER_TEMP/mb-lxc-bins/debian-archive-keyring.gpg"
+      - name: Build both complete system-container archives
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends debootstrap zstd
+          for script in setup-server build-template test-template enable-ssh https test-https test-recovery motd-status; do bash -n "deploy/lxc/$script.sh"; done
+          for suite in bookworm trixie; do
+            sudo unshare --mount --propagation private bash deploy/lxc/build-template.sh "$suite" "$RUNNER_TEMP/mb-lxc-bins" "$PWD/lxc-assets" "$GITHUB_SHA"
+          done
+      - name: Extract and validate both exact-source archives and native server
+        run: |
+          set -euo pipefail
+          for version in 12 13; do
+            sudo bash deploy/lxc/test-template.sh "$PWD/lxc-assets/multi-backup-server_0.1.0-r224-debian${version}_amd64.tar.zst" "$version" "$GITHUB_SHA"
+          done
+          printf '%s\n' "$GITHUB_SHA" > lxc-assets/SOURCE_SHA
+          (cd lxc-assets && sha256sum *.tar.zst SOURCE_SHA > SHA256SUMS && sha256sum -c SHA256SUMS)
+          echo "Two Debian amd64 system-container archives built and chroot-tested; actual PVE boot remains pending." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: multi-backup-lxc-templates-r224
+          path: lxc-assets/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0

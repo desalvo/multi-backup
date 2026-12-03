@@ -1,0 +1,40 @@
+name: Real NVMe TCP snapshot, blank namespace and mounted archive
+on:
+  push:
+    branches: ['feature/plugin-nvmeof-readonly']
+    paths:
+      - '.github/workflows/nvmeof-live-r244.yml'
+      - 'scripts/ci/nvmeof-live-r244.sh'
+      - 'rust/**'
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  nvme-tcp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install kernel initiator tools and check test syntax
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends nvme-cli age jq xxd e2fsprogs
+          bash -n scripts/ci/nvmeof-live-r244.sh
+      - name: Compile native preview and validate rejection cases
+        run: |
+          set -euo pipefail
+          cargo test --locked --manifest-path rust/Cargo.toml nvmeof_snapshot
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - name: Genuine Linux kernel target and initiator (no emulated success)
+        run: bash scripts/ci/nvmeof-live-r244.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: success()
+        with:
+          name: nvmeof-preview-evidence
+          path: nvmeof-evidence/
+          if-no-files-found: error
+          retention-days: 14

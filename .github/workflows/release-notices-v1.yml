@@ -1,0 +1,40 @@
+name: Release notification contract
+on:
+  push:
+    branches: ['feature/release-notices-v1']
+    paths:
+      - '.github/workflows/release-notices-v1.yml'
+      - 'rust/src/updater.rs'
+      - 'rust-server/src/**'
+      - 'rust-server/public/**'
+      - 'rust-desktop/src/main.rs'
+      - 'Dockerfile'
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  release-policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: 'cargo test --locked --manifest-path rust/Cargo.toml updater::'
+      - run: node --check rust-server/public/app.js
+      - run: cargo test --locked --manifest-path rust-server/Cargo.toml
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libgl1-mesa-dev libx11-dev libxi-dev
+      - run: cargo test --locked --manifest-path rust-desktop/Cargo.toml

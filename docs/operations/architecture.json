@@ -1,0 +1,662 @@
+[
+  {
+    "id": "decentralized",
+    "title": {
+      "it": "Installazioni autonome e confini di fiducia",
+      "en": "Autonomous installations and trust boundaries"
+    },
+    "levels": [
+      [
+        "Progetto ufficiale / Official project"
+      ],
+      [
+        "Server A",
+        "Server B",
+        "Server C"
+      ],
+      [
+        "Vault A + chiavi A",
+        "Vault B + chiavi B",
+        "Vault C + chiavi C"
+      ]
+    ],
+    "text": {
+      "it": "Non esiste un server di controllo universale: ogni installazione amministra account, identità age, credenziali e Vault separati. La distribuzione pubblica non riceve le chiavi. Le linee verticali indicano installazioni indipendenti, non replica obbligatoria.",
+      "en": "No universal control server: each installation manages independent accounts, age identities, credentials and Vault. Public distribution receives no keys. Vertical lines represent independent deployments, not mandatory replication."
+    },
+    "status": "Design / existing self-hosted model"
+  },
+  {
+    "id": "components",
+    "title": {
+      "it": "Componenti e interfacce",
+      "en": "Components and interfaces"
+    },
+    "levels": [
+      [
+        "Browser HTTPS",
+        "Desktop Rust",
+        "Mobile client"
+      ],
+      [
+        "Server Rust / API"
+      ],
+      [
+        "IAM + audit",
+        "Scheduler / agenti",
+        "Catalogo / storage"
+      ],
+      [
+        "PostgreSQL / stato",
+        "Worker / adapter",
+        "Depositi cifrati"
+      ]
+    ],
+    "text": {
+      "it": "Il server espone consultazione e orchestrazione; le app native gestiscono anche operazioni locali. Il mobile è un client remoto, non un agente di acquisizione. Il server non deve caricare librerie native non fidate nel proprio processo. Separare metadati, dati, identità e policy.",
+      "en": "The server exposes browsing and orchestration; native apps also handle local operations. Mobile is a remote client, not an acquisition agent. The server must not load untrusted native modules in-process. Separate metadata, data, identities and policies."
+    },
+    "status": "Mixed implementation; scoped features only"
+  },
+  {
+    "id": "roles",
+    "title": {
+      "it": "Quattro ruoli dei plugin",
+      "en": "Four plugin roles"
+    },
+    "levels": [
+      [
+        "Sorgente dati / Source"
+      ],
+      [
+        "B-In: acquisizione / acquire"
+      ],
+      [
+        "Motore age + chunk / archive"
+      ],
+      [
+        "B-Out: deposito / store"
+      ],
+      [
+        "R-In: lettura archivio / read"
+      ],
+      [
+        "R-Out: nuovo target / restore"
+      ]
+    ],
+    "text": {
+      "it": "B-In legge la sorgente; B-Out scrive una copia cifrata. R-In legge una copia identificata e R-Out recupera il contenuto. I quattro ruoli sono indipendenti: la stabilità del plugin non implica che ogni combinazione o percorso sia eseguibile. I ruoli READY sono limitati al perimetro del catalogo.",
+      "en": "B-In reads source; B-Out writes encrypted copy. R-In reads identified copy and R-Out recovers content. Four roles are independent; readiness does not imply every pair or route is executable. READY is scoped to the catalog."
+    },
+    "status": "Compiled catalog r251; independent runtime candidate"
+  },
+  {
+    "id": "identity",
+    "title": {
+      "it": "Identità, ruoli e autorizzazioni",
+      "en": "Identity, roles and authorization"
+    },
+    "levels": [
+      [
+        "Utente / admin autenticato"
+      ],
+      [
+        "Contesto personale",
+        "Contesto delegato",
+        "Contesto amministrativo"
+      ],
+      [
+        "Profilo risorsa + proprietario + grant"
+      ],
+      [
+        "Permessi provider + ruolo plugin"
+      ],
+      [
+        "Ammissione job + audit"
+      ]
+    ],
+    "text": {
+      "it": "Il ruolo admin non implica proprietà delle credenziali personali. Ogni azione deve essere autorizzata rispetto a identità, profilo/versione risorsa, delega, ruolo B/R, permessi del provider. Gli scope di provisioning non sono grant. Le credenziali sorgente, writer e restore devono essere separate quando supportato.",
+      "en": "Admin status does not imply ownership of personal credentials. Authorize each action against identity, exact resource/version, delegation, B/R role and provider permissions. Provisioning scope is not a grant. Separate source, writer and recovery credentials where supported."
+    },
+    "status": "Policy contract; universal delegated dispatch not qualified"
+  },
+  {
+    "id": "crypto",
+    "title": {
+      "it": "Cifratura e recupero delle chiavi",
+      "en": "Encryption and key recovery"
+    },
+    "levels": [
+      [
+        "Sorgente / cleartext"
+      ],
+      [
+        "Compressione + chunk / manifest"
+      ],
+      [
+        "age: destinatario pubblico"
+      ],
+      [
+        "Archivio cifrato + parità"
+      ],
+      [
+        "Identità privata offline",
+        "Verifica integrità"
+      ],
+      [
+        "Nuova destinazione / recover"
+      ]
+    ],
+    "text": {
+      "it": "Il destinatario pubblico è sufficiente per produrre ciphertext; l'identità privata originale serve per decifrare e verificare. Proteggere il vault chiavi con password, esportare una copia cifrata separata. Il writer WORM non deve ricevere la chiave privata. La parità protegge da alcuni guasti, non sostituisce copie indipendenti.",
+      "en": "The public recipient produces ciphertext; original private identity is required for decryption and verification. Password-protect the key vault and export an independent encrypted copy. WORM writer must not receive private key. Parity covers some failures, not independent copies."
+    },
+    "status": "Existing age archive/store and key vault"
+  },
+  {
+    "id": "chain",
+    "title": {
+      "it": "Full, incrementale, retention e GC",
+      "en": "Full, incremental, retention and GC"
+    },
+    "levels": [
+      [
+        "FULL A"
+      ],
+      [
+        "INC B → A"
+      ],
+      [
+        "INC C → B"
+      ],
+      [
+        "Retention preview + protezione"
+      ],
+      [
+        "Delete/rebase autorizzato"
+      ],
+      [
+        "GC preview → grace → collect"
+      ]
+    ],
+    "text": {
+      "it": "Eliminare un backup logico non equivale a eliminare i chunk. Il sistema deve mantenere i dati necessari ai figli o effettuare rebase previsto dal motore, rispettare copie protette, verificare catena e mostrare gli orfani prima della raccolta. Non rimuovere chunk o manifest con rm.",
+      "en": "Deleting a logical backup does not mean deleting chunks. Preserve data required by children or perform supported rebase; honor protected copies, verify chain, preview orphan collection. Never remove chunks/manifests manually."
+    },
+    "status": "Existing storage CLI; provider-native pruning separate"
+  },
+  {
+    "id": "agents",
+    "title": {
+      "it": "Acquisizione distribuita e agenti",
+      "en": "Distributed acquisition and agents"
+    },
+    "levels": [
+      [
+        "Operatore / scheduler"
+      ],
+      [
+        "Server: autorizzazione + job"
+      ],
+      [
+        "Agente gestito",
+        "SSH agentless",
+        "Server locale"
+      ],
+      [
+        "Sorgente autorizzata"
+      ],
+      [
+        "Ciphertext + ricevuta → store"
+      ]
+    ],
+    "text": {
+      "it": "Il server pianifica; la sorgente può risiedere sul nodo locale o remoto. L'agente usa trasporto autenticato e pubblica dati cifrati atomicamente dove previsto. Il broker deve limitare credenziali al job. Monitoraggio e controllo hanno privilegi distinti; non tutti gli adapter sono integrati nel dispatch.",
+      "en": "Server schedules; source may be local or remote. Managed agent uses authenticated transport and atomic ciphertext publication where supported. Broker must restrict credentials to each job. Monitoring/control privileges differ; not all adapters are integrated in dispatch."
+    },
+    "status": "Partially qualified"
+  },
+  {
+    "id": "ha",
+    "title": {
+      "it": "Cluster applicativo e coordinatore HA",
+      "en": "Application cluster and HA coordinator"
+    },
+    "levels": [
+      [
+        "Client / gateway HTTPS"
+      ],
+      [
+        "Replica A",
+        "Replica B",
+        "Replica C"
+      ],
+      [
+        "PostgreSQL + Patroni + etcd"
+      ],
+      [
+        "Lease job + limiti + stato"
+      ],
+      [
+        "Storage condiviso",
+        "Storage node-local"
+      ]
+    ],
+    "text": {
+      "it": "Le repliche condividono coordinamento PostgreSQL; l'allocazione richiede lease durevole e fencing. I depositi shared devono essere registrati esplicitamente; uno store node-local si usa sul proprietario. Il cluster dei Vault è concettualmente distinto dal cluster applicativo. Tre host fisici e failover completo non sono certificati.",
+      "en": "Replicas share PostgreSQL coordination; scheduling needs durable leases and fencing. Shared stores must be explicitly registered; node-local store uses its owner. Vault cluster is distinct from application cluster. Three physical hosts and full failover are not certified."
+    },
+    "status": "HA foundations; complete field gate pending"
+  },
+  {
+    "id": "resource",
+    "title": {
+      "it": "Limiti aggregati e alias delle risorse",
+      "en": "Aggregate limits and resource aliases"
+    },
+    "levels": [
+      [
+        "Job 1",
+        "Job 2",
+        "Job 3"
+      ],
+      [
+        "Policy gruppo NAS: alias /mnt/nas-*"
+      ],
+      [
+        "PostgreSQL coordinator"
+      ],
+      [
+        "Prenotazione atomica: 3/4 job, 75/100 MB/s"
+      ],
+      [
+        "Executor / agent upload / cloud transfer"
+      ]
+    ],
+    "text": {
+      "it": "I numeri sono un esempio illustrativo (non misure). Separare policy ingresso e uscita, raggruppare alias della stessa risorsa e ammettere job solo entro budget. Prenotazioni orfane devono essere recuperate/quarantinate; IOPS, richieste API, CPU/RAM ed enforcement universale non sono garantiti.",
+      "en": "Values are illustrative, not measurements. Separate ingress/egress policy, group aliases of one resource and admit work within budgets. Orphan reservations require recovery/quarantine; IOPS, API rate, CPU/RAM and universal enforcement not guaranteed."
+    },
+    "status": "Scoped coordinator and enforcement paths"
+  },
+  {
+    "id": "vault",
+    "title": {
+      "it": "Multi-Vault e domini di guasto",
+      "en": "Multi-Vault and failure domains"
+    },
+    "levels": [
+      [
+        "Cluster applicativo / application"
+      ],
+      [
+        "No Vault",
+        "Local Vault",
+        "Clustered Vault",
+        "Local + Clustered"
+      ],
+      [
+        "Site A / server A",
+        "Site B / server B",
+        "Site C / server C"
+      ],
+      [
+        "Esempio EC 2+1 / failure domains"
+      ],
+      [
+        "Dump offline staccabile: dati + manifest + parità"
+      ]
+    ],
+    "text": {
+      "it": "Modalità e layout sono configurazioni architetturali; non equivalgono a collaudo di ogni combinazione. Il posizionamento per server o site deve evitare domini duplicati; non sommare Site+Server incompatibili. Una copia offline deve includere chunk, manifest, metadata e parità necessari, indipendentemente dal cluster (esempio EC locale 8+2).",
+      "en": "Modes/layouts are architectural configurations, not evidence for every combination. Placement by server or site must avoid duplicate failure domains; do not combine incompatible site/server declarations. Offline copy needs chunks, manifests, metadata and parity independently of cluster (example local EC 8+2)."
+    },
+    "status": "Design / mixed qualification"
+  },
+  {
+    "id": "reshard",
+    "title": {
+      "it": "Cambio generazione e resharding",
+      "en": "Generation change and resharding"
+    },
+    "levels": [
+      [
+        "Generazione originale EC 4+2"
+      ],
+      [
+        "Ricostruzione e verifica ciphertext"
+      ],
+      [
+        "Nuova generazione EC 8+4"
+      ],
+      [
+        "Verifica completa"
+      ],
+      [
+        "Commit atomico catalogo"
+      ],
+      [
+        "Dismissione differita"
+      ]
+    ],
+    "text": {
+      "it": "Esempio di migrazione non distruttiva: la nuova generazione non è attiva prima della verifica e del commit. Conservare generazione precedente fino alla scadenza prevista. Non eseguire un cambio di layout su copie non verificate. I rapporti sono illustrativi e non costituiscono qualifica di produzione.",
+      "en": "Non-destructive migration example: new generation not active before verification/commit. Retain previous generation through designated period. Never change layout on unverified backups. Ratios are illustrative, not production qualification."
+    },
+    "status": "Design / verify concrete implementation before use"
+  },
+  {
+    "id": "worm",
+    "title": {
+      "it": "Vault WORM e separazione anti-ransomware",
+      "en": "WORM Vault and anti-ransomware separation"
+    },
+    "levels": [
+      [
+        "Writer non-admin (pubkey only)"
+      ],
+      [
+        "S3 Object Lock COMPLIANCE"
+      ],
+      [
+        "Ciphertext immutabile + manifest versionato"
+      ],
+      [
+        "Principal recovery indipendente"
+      ],
+      [
+        "Identità age privata offline"
+      ],
+      [
+        "Restore in nuovo ambiente"
+      ]
+    ],
+    "text": {
+      "it": "Il laboratorio MinIO qualifica il deposito ciphertext e la lettura da principal distinti; il provider applica retention COMPLIANCE. Non rimuovere versioni prima della scadenza. Un vault locale append-only non è equivalente a WORM e nessuna configurazione è immune a root o al compromesso del provider.",
+      "en": "MinIO lab qualifies ciphertext storage and retrieval by distinct principals; provider enforces COMPLIANCE retention. Do not remove versions before expiry. Local append-only vault is not WORM; no configuration is immune to root/provider compromise."
+    },
+    "status": "Scoped real MinIO lab"
+  },
+  {
+    "id": "openshift",
+    "title": {
+      "it": "Distribuzione OpenShift/OKD",
+      "en": "OpenShift/OKD deployment"
+    },
+    "levels": [
+      [
+        "Browser / client"
+      ],
+      [
+        "Route TLS passthrough"
+      ],
+      [
+        "Gateway HTTPS / mTLS"
+      ],
+      [
+        "Server Rust (UID dinamico / SCC)"
+      ],
+      [
+        "PVC storage",
+        "Secret separati",
+        "PostgreSQL"
+      ]
+    ],
+    "text": {
+      "it": "Schema di distribuzione: usare TLS verificato, UID non privilegiato, volumi persistenti, secret gestiti, readiness e policy di rete. Una prova Kubernetes kind non certifica tutta la piattaforma OKD/Route o ogni SCC. Verificare manifest e ambiente target prima del rollout.",
+      "en": "Deployment blueprint: verified TLS, unprivileged UID, persistent volumes, managed secrets, readiness and network policy. A kind lab is not full OKD/Route/SCC certification. Verify manifests and target environment before rollout."
+    },
+    "status": "Deployment design; OKD acceptance pending"
+  },
+  {
+    "id": "lxc",
+    "title": {
+      "it": "Appliance LXC e VM",
+      "en": "LXC and VM appliance"
+    },
+    "levels": [
+      [
+        "Proxmox Create CT"
+      ],
+      [
+        "Debian 12/13 template"
+      ],
+      [
+        "CT non privilegiato + setup"
+      ],
+      [
+        "Rust server / systemd"
+      ],
+      [
+        "Storage persistente",
+        "age vault",
+        "HTTPS / SSH tunnel opt."
+      ]
+    ],
+    "text": {
+      "it": "L'appliance è un modello self-hosted; mantenere chiavi e storage fuori dal ciclo del container, scegliere HTTPS/reverse proxy o tunnel SSH opzionale. Non confondere backup del server con backup del container ospite e verificare aggiornamento e recovery.",
+      "en": "Appliance is self-hosted; retain keys and storage outside container lifecycle, use HTTPS/reverse proxy or optional SSH tunnel. Do not confuse server backup with guest CT backup; verify update and recovery."
+    },
+    "status": "Deployment blueprint / installer scope varies"
+  },
+  {
+    "id": "catalog",
+    "title": {
+      "it": "Catalogo, versioni e due canali",
+      "en": "Catalog, versions and two channels"
+    },
+    "levels": [
+      [
+        "GitHub release core",
+        "GitHub catalogo plugin firmato"
+      ],
+      [
+        "App update checker",
+        "Plugin update checker (6h + manual)"
+      ],
+      [
+        "Core range / ABI / OS / CPU / ruolo"
+      ],
+      [
+        "Policy locale + revoche"
+      ],
+      [
+        "Offerte / banner / installazione selettiva"
+      ]
+    ],
+    "text": {
+      "it": "r252: discovery e notifiche sono separate dagli aggiornamenti core. Un package esterno deve dichiarare SemVer e intervallo core min/max esclusivo, ABI e target. Catalogo firmato, anti-replay persistente r253 e policy locale sono distinti; i provider compilati seguono il core. Feed e asset di produzione non pubblicati.",
+      "en": "r252: discovery and notices independent of core updates. External packages declare SemVer, min/max-exclusive core, ABI and target. Signed feed, r253 persistent anti-replay and local policy are distinct. Compiled providers track core. Production feed/assets not published."
+    },
+    "status": "r252/r253 candidate; not merged"
+  },
+  {
+    "id": "transaction",
+    "title": {
+      "it": "Installazione e aggiornamento transazionali",
+      "en": "Transactional install and update"
+    },
+    "levels": [
+      [
+        "Catalogo firmato Ed25519"
+      ],
+      [
+        "Policy locale: versione / digest / ruoli"
+      ],
+      [
+        "Verifica e staging privato"
+      ],
+      [
+        "Store immutabile content-addressed"
+      ],
+      [
+        "Commit atomico stato + generation + replay"
+      ],
+      [
+        "Versione nuova",
+        "Precedente per rollback"
+      ]
+    ],
+    "text": {
+      "it": "r253: mutazione sotto lock; il blob viene verificato e scritto prima del puntatore stato. Fallimenti possono lasciare blob orfani ma non una versione parzialmente selezionata. Rimozione logica con tombstone, rollback solo se autorizzato. Rifiutare shadowing dei provider compilati e legacy.",
+      "en": "r253: mutation under lock; verify/write blob before state pointer. Failures may leave orphan blobs but not partly selected version. Logical removal with tombstone, rollback only when authorized. Refuse compiled/legacy shadowing."
+    },
+    "status": "r253/r254 candidate; native lifecycle functional tests passed, security gate red"
+  },
+  {
+    "id": "bootstrap",
+    "title": {
+      "it": "Bootstrap iniziale e disinstallazione",
+      "en": "Initial bootstrap and uninstall"
+    },
+    "levels": [
+      [
+        "Bundle offline firmato per target"
+      ],
+      [
+        "Verifica compatibilità + policy"
+      ],
+      [
+        "Selezione provider non presenti"
+      ],
+      [
+        "Commit una tantum / bundle_initialized"
+      ],
+      [
+        "Installati",
+        "Tombstone preservati"
+      ]
+    ],
+    "text": {
+      "it": "r254: una inizializzazione valida installa pacchetti esterni idonei una sola volta. I tombstone e gli stati amministrati non sono sovrascritti. Non è ancora l'integrazione dei 37 provider negli installer.",
+      "en": "r254: valid initialization selects eligible external packages once. Preserve tombstones and administrator state. Not yet integration of all 37 providers into installers."
+    },
+    "status": "r254 candidate"
+  },
+  {
+    "id": "drain",
+    "title": {
+      "it": "Drenaggio dei job e pinning delle versioni",
+      "en": "Job draining and version pinning"
+    },
+    "levels": [
+      [
+        "Plugin v0.1.3 (esempio)"
+      ],
+      [
+        "Job A / lease",
+        "Job B / lease",
+        "Job C / lease"
+      ],
+      [
+        "Drain: blocca nuove ammissioni"
+      ],
+      [
+        "Rilascio lease attive"
+      ],
+      [
+        "Lock esclusivo → update v0.1.4"
+      ],
+      [
+        "Riprendi / rollback autorizzato"
+      ]
+    ],
+    "text": {
+      "it": "r254: lease condivise cross-process bloccano update/remove/disable/rollback; drain impedisce nuove ammissioni senza uccidere job attivi. Il lock esclusivo si ottiene dopo il rilascio; revalidare policy prima del launch. Non è uno scheduler di produzione né revoca immediata di job in esecuzione.",
+      "en": "r254: cross-process shared leases block mutation; drain blocks new admissions without killing active jobs. Acquire exclusive lock after release; revalidate before launch. Not production scheduler or immediate revocation of active jobs."
+    },
+    "status": "r254 candidate; six-platform functional matrix passed, security gate remains blocked"
+  },
+  {
+    "id": "worker",
+    "title": {
+      "it": "Worker dinamico isolato",
+      "en": "Restricted dynamic worker"
+    },
+    "levels": [
+      [
+        "Server / desktop → ammissione"
+      ],
+      [
+        "Lease versione + policy ricaricata"
+      ],
+      [
+        "Processo host / bubblewrap Linux"
+      ],
+      [
+        "Namespace + rete isolata + FS ristretto"
+      ],
+      [
+        "ABI byte-task 1 MiB"
+      ],
+      [
+        "Output limitato + timeout"
+      ]
+    ],
+    "text": {
+      "it": "r254: laboratorio Linux x86_64/ARM64 reale superato. Processo non-root, ambiente svuotato, mount readonly e limiti di risorse. Non è il protocollo streaming dei provider; nessun accesso a credenziali o path risorsa dal trasporto. Servono broker, limiti aggregati e sandbox macOS/Windows prima di ammettere job reali.",
+      "en": "r254: genuine Linux x86_64/ARM64 labs passed. Non-root process, cleared environment, read-only mounts and resource limits. Not provider streaming ABI; no resource paths or credentials supplied. Broker, aggregate limits and macOS/Windows sandbox required before real jobs."
+    },
+    "status": "Experimental; Linux lab only"
+  },
+  {
+    "id": "placement",
+    "title": {
+      "it": "Posizionamento per capacità e architettura",
+      "en": "Capability and architecture placement"
+    },
+    "levels": [
+      [
+        "Job: plugin/versione/ruolo/firmatario"
+      ],
+      [
+        "Digest previsto per OS/CPU + storage"
+      ],
+      [
+        "Nodo A x86_64: idoneo",
+        "Nodo B ARM64: idoneo",
+        "Nodo C: escluso"
+      ],
+      [
+        "Lease locale + claim distribuito (required)"
+      ]
+    ],
+    "text": {
+      "it": "r254: helper filtra nodi per versione, ABI, ruolo, firmatario e digest target oltre a capacità/visibilità storage. Digest differenti tra CPU sono normali. L'annuncio deve essere autenticato e fresco e il claim distribuito deve garantire fencing; non è ancora integrato nello scheduler.",
+      "en": "r254: helper filters nodes by version, ABI, role, signer and target digest plus capacity/storage visibility. Different CPU digests are normal. Advertisements must be authenticated/fresh and distributed claims fenced; scheduler integration pending."
+    },
+    "status": "r254 candidate"
+  },
+  {
+    "id": "release",
+    "title": {
+      "it": "Pipeline di verifica e pubblicazione",
+      "en": "Verification and release pipeline"
+    },
+    "levels": [
+      [
+        "Commit / source SHA"
+      ],
+      [
+        "Test + lab",
+        "Audit security",
+        "Manuali da catalogo"
+      ],
+      [
+        "Gate obbligatorio"
+      ],
+      [
+        "Build per OS/CPU + firma"
+      ],
+      [
+        "Early release / stable tag"
+      ]
+    ],
+    "text": {
+      "it": "Una CI verde su un perimetro non autorizza automaticamente stable. Il production gate richiede la generazione dei manuali dal catalogo compilato e CLI dello stesso SHA, con 12 schermate autentiche di quel checkout (web/mobile dati dimostrativi). La raccolta release verifica SHA, run CI, hash dei sorgenti editoriali, matrice e PDF prima di includerli. La pubblicazione richiede inoltre gate di sicurezza e packaging; firmare i plugin senza introdurre chiavi nel repository.",
+      "en": "A scoped green CI does not authorize stable automatically. Production gate requires manuals generated from compiled catalog and CLI of the same SHA, with 12 authentic captures from that checkout (web/mobile fixture data). Release collection verifies source SHA, CI run, editorial hashes, readiness matrix and PDF digests before inclusion. Security and packaging gates are also required; sign plugins without committing keys."
+    },
+    "status": "r255 release collection implementation; documentation build/assembly passed, security gate blocked"
+  }
+]

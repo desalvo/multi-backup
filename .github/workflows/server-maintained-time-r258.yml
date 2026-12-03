@@ -1,0 +1,32 @@
+name: r258 server audit timestamp compatibility
+on:
+  push:
+    branches: ['feature/r258-server-maintained-time']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit-and-auth:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          if git grep -nE '(^|[^a-zA-Z_])chrono::|use chrono' -- rust-server/src; then
+            echo "Unexpected direct server chrono usage"; exit 1
+          fi
+          cargo metadata --locked --format-version 1 --manifest-path rust-server/Cargo.toml >/dev/null
+          git diff --exit-code -- rust-server/Cargo.lock
+          cargo test --locked --manifest-path rust/Cargo.toml --lib utc_time::tests
+          cargo check --locked --manifest-path rust-server/Cargo.toml --all-targets
+          cargo test --locked --manifest-path rust-server/Cargo.toml audit_tests
+          cargo test --locked --manifest-path rust-server/Cargo.toml oidc
+          cargo test --locked --manifest-path rust-server/Cargo.toml security_tests
+      - name: Explicit unresolved OIDC advisory dependency chain
+        if: always()
+        run: |
+          cargo tree --locked --manifest-path rust-server/Cargo.toml -i chrono
+          cargo tree --locked --manifest-path rust-server/Cargo.toml -i rsa

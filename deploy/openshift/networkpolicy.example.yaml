@@ -1,0 +1,10 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: multi-backup-gateway-only}
+spec:
+  podSelector: {matchLabels: {app: multi-backup}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: multi-backup-trusted-gateway}}
+      ports: [{protocol: TCP, port: 8080}]

@@ -1,0 +1,97 @@
+{
+  "source_sha": "f2e160710b6453190e19ed97a5cffabef9b7346b",
+  "run_id": 46939357931,
+  "run_attempt": 1,
+  "final_job_id": 143680195326,
+  "job_ids": [
+    143669905413,
+    143669905826,
+    143669905850,
+    143669905893,
+    143669906019,
+    143669906092,
+    143669906122,
+    143669906153,
+    143669906168,
+    143669906183,
+    143669906293,
+    143669906387,
+    143669906404,
+    143669906465,
+    143669906629,
+    143669906757,
+    143669906862,
+    143669906877,
+    143669907064,
+    143669907113,
+    143669907121,
+    143669907141,
+    143669907150,
+    143669907213,
+    143669907296,
+    143669907367,
+    143669907793,
+    143669908861,
+    143669908887,
+    143669909121,
+    143671257775,
+    143671257824,
+    143671258038,
+    143672953352,
+    143676362788,
+    143680109412,
+    143680195326
+  ],
+  "families": [
+    "bounded_ready",
+    "software_pg_agent_gui_k8s",
+    "cloud_age_xz_zip64",
+    "four_native_installers",
+    "lxc_templates",
+    "release_security",
+    "real_database",
+    "mysql84",
+    "ceph_rbd_cephfs",
+    "iscsi_tgt",
+    "oracle_free",
+    "minio_worm_iam",
+    "minio_s3_object",
+    "openssh_sshfs",
+    "webdav_https",
+    "lustre_qemu",
+    "nfs_smb_gluster",
+    "virtual_tape_scsi_and_ltfs"
+  ],
+  "artifacts": {
+    "rc217-ubuntu24-amd64-native-deb": {
+      "id": 15640046473,
+      "digest": "sha256:2ec10ecd0aeac7980db5081e80a4e762b6adedbc5bdcd35bdf9a6965a8c053f2"
+    },
+    "rc217-macos-arm64-adhoc-dmg": {
+      "id": 15639717461,
+      "digest": "sha256:a99ecd41d404599d843919934b530743c6e0500e14f8af0cd26d1ea6e3961f87"
+    },
+    "multi-backup-lxc-templates-r224": {
+      "id": 15638907412,
+      "digest": "sha256:2e2ff0f6a84f4d9c9b4d429308220916bcb79ddc6c99177d637d7c2f18140c9c"
+    },
+    "r231-mhvtl-evidence": {
+      "id": 15638906991,
+      "digest": "sha256:c7ce469c0acd15fbb39a033977c1a9243bc928164968d3129ce3091b9eeb3838"
+    },
+    "r231-ltfs-evidence": {
+      "id": 15638895798,
+      "digest": "sha256:b0d0b11d4b237c9530fd00ddd48e2d5aa84b0ce91f461c98e99e82d651e84e6d"
+    },
+    "rc217-macos-x86_64-adhoc-dmg": {
+      "id": 15638447415,
+      "digest": "sha256:c1b464ab3673ab78c2390eb8296816c9fd1e3e5b47fbdeef3cc2a740762e9ad1"
+    },
+    "rc217-windows-x64-unsigned-inno": {
+      "id": 15637598889,
+      "digest": "sha256:16b2458e8bf327f7a4380b614701c8ab30a81c3ad94217cde280def1c37cc6f5"
+    }
+  },
+  "docs_sha": "53ce066cd172dcad990a1026e93351ebf0bee089",
+  "docs_run": 46939357726
+}

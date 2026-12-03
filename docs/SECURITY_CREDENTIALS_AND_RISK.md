@@ -1,0 +1,55 @@
+# Credential security and vulnerability governance — r243 follow-up
+
+Status: mandatory design and acceptance requirements. The weekly workflow is implemented; its CI and activation on main must be verified. This document does not assert that the existing vault or all provider adapters satisfy these requirements.
+
+## Identity and authorization
+
+- Personal provider credentials belong to the authenticated user, including an administrator acting personally. GitHub (including authorized organization/repository access), Dropbox, iCloud, Google Drive, OneDrive, ownCloud, Nextcloud, WebDAV, Alfresco and S3 use personal or explicitly delegated credentials. An administrative resource is not a shared personal credential.
+- Deny by default. A backup/restore grant must bind tenant, subject, resource, provider, allowed operation, destination and validity; enforce it at API submission, execution, retry, restore and revocation. A backup grant does not imply restore, delete, export or credential retrieval.
+- Administrative actions require separate role, least privilege and step-up MFA for high-risk actions. No admin UI, API or job log may display another user's secret. Recovery/break-glass access is separate, time-limited, audited and requires explicit approval.
+- Account passwords are one-way Argon2id hashes with independent random salts and calibrated resource costs. Provider tokens, refresh tokens, SSH keys, API keys, database passwords, signing keys and age private identities require authenticated encryption, not password hashing. Use per-identity or per-credential data encryption keys; bind owner, tenant, provider and credential identifier as associated data. Wrap keys with a separately controlled KEK, preferably KMS/HSM/OS secure storage; version and rotate keys without exposing plaintext. Secure migration and backup of the vault must preserve isolation. Fail closed if unavailable.
+- Use macOS Keychain, Windows protected credential storage, Linux Secret Service or an equivalent protected vault; secure server/agent transport with verified TLS and appropriate mutual authentication. No credentials in CLI arguments, URLs, environment dumps, shell traces, browser local storage, repository, release artefacts, crash dumps or telemetry. Limit process exposure and zeroize buffers where supported. Never rely on masking as the only defense.
+- Jobs receive only scoped credentials needed for their lifetime; prefer short-lived OAuth or workload identity. Refresh, revoke and rotate without broadening access. Protect unattended operations through explicit scoped grants and key custody, not plaintext persistence.
+- Recovery keys are independent of provider credentials. Export requires step-up authentication and explicit consent; preserve authenticated encryption and use restrictive file permissions. No implicit admin decrypt-all path. Explain the operational boundary: a fully compromised process or host with access to decrypted keys cannot be made harmless by encryption at rest alone.
+
+## Weekly security monitoring
+
+The workflow .github/workflows/weekly-security.yml runs Mondays at 03:37 UTC, on demand, and on relevant development-branch changes. Scheduled execution becomes active only after the workflow is on the default branch. The scanner runner has read-only repository access, no persisted checkout credentials, and no deployment/provider secrets. An isolated owner notification job has issues:write only on the trusted default branch. Public tracking issues contain only generic status and run link, not scanner findings or secret material. Review findings privately and reproduce as necessary.
+
+Scans: Python runtime and documentation dependencies (pip-audit), static Python analysis (Bandit), Rust advisory database (cargo-audit), and redacted Git history secret scanning (Gitleaks). Missing committed Cargo lockfiles are explicitly a failed coverage check, even when a temporary resolution is audited. Nonzero scanner status, skipped steps or unavailable advisory services must not be interpreted as clean. Current scope does not certify containers, OS packages, Gradle/Swift, compiled binaries or complete code security; add their SBOM/advisory/SAST jobs before claiming complete coverage.
+
+Use GitHub private security alerts/advisories when enabled; the owner reviews each finding and chooses remediation or documented acceptance. Update dependency/tool versions through reviewable PRs and require exact-source CI. Configure GitHub security and issue notifications for the owner; do not assume email delivery from a successful issue API call.
+
+## Risk acceptance
+
+A risk acceptance must identify the advisory, affected package/version and scope, severity and exploitability, rationale, compensating controls, named owner/approver, review date and expiry (maximum 30 days by default). Critical/actively exploited defects, exposed credentials, authentication/authorization bypass and loss of backup integrity require remediation or credential revocation; no routine release waiver. Public issues must not contain secrets or detailed vulnerabilities. Use a private security advisory or controlled risk register; GitHub alert dismissal requires an explicit reason and comment, not a bulk suppression. Reassess upon a new version, new evidence, expiry or change of severity.
+
+Closing a tracking issue, dismissing an alert or accepting risk administratively does not automatically override an existing release gate. No CI exception mechanism is enabled in this revision; a future bounded exception policy must check owner approval, expiry, exact advisory/component/version and deny forbidden classes, with fail-closed regression tests.
+
+## Required verification before credential readiness
+
+Test user A vs user B vs administrator, cross-tenant and ID substitution, tampering with owner/provider AAD, revoked/expired grants including queued jobs, rotation/restart/HA, vault unavailable, data migration, restore target authorization, key export, log/HTTP response/artefact leakage using synthetic canary secrets, MFA/re-authentication and audit immutability. Test backup/restore independently for every role and plugin. Do not mark new READY or merge a candidate merely because the weekly scan workflow exists. Physical hardware is optional for RC/production; real or emulated software acceptance and exact-source CI remain mandatory.
+
+## Residual dependency review — r244
+
+Latest combined Rust audit: 9 entries across 3 components (2 core, 3 server, 4 desktop); no exceptions or acceptance. Gitleaks and Python checks passed independently. The following reverse-dependency paths are derived from committed Cargo.lock files:
+
+| Advisory | Scope | Dependency path / required action |
+|---|---|---|
+| RUSTSEC-2023-0071 | Server | openidconnect 4.1.0 -> rsa 0.9.10. Private-key timing side channel; the current relying-party login path uses IdP signature verification, but review reachable private-key operations and prove the boundary before claiming non-exploitability. No stable upstream fix verified; replace dependency or obtain explicit, narrowly reviewed owner decision if policy permits. |
+| RUSTSEC-2025-0134 | Core, server, desktop | ureq 2.12 -> rustls-native-certs 0.7.3 -> rustls-pemfile 2.2.0; server also axum-server 0.7.3. PR #65 updates server listener to 0.8.0, which uses rustls-pki-types; separate client migration must preserve system trust roots, certificate validation, redirects, proxy policy and native packaging. |
+| RUSTSEC-2026-0543 | Core, server, desktop | chrono 0.4.45 direct core/server and transitive OAuth/OIDC/serde_with. Plan migration to maintained jiff/time, with UTC timestamps, serialized manifests, retention and scheduler compatibility. Direct-only replacement will not eliminate all server paths. |
+| RUSTSEC-2024-0436 | Desktop | metal 0.29.0 -> paste 1.0.15; update GUI/GPU stack with macOS and Windows WARP regression. |
+| RUSTSEC-2026-0192 | Desktop | owned_ttf_parser 0.25.1 -> ttf-parser 0.25.1; follow upstream font stack migration and verify rendered GUI/font regressions. |
+
+References: https://rustsec.org/advisories/RUSTSEC-2023-0071.html ; https://rustsec.org/advisories/RUSTSEC-2025-0134.html ; https://rustsec.org/advisories/RUSTSEC-2026-0543.html ; https://rustsec.org/advisories/RUSTSEC-2024-0436.html ; https://rustsec.org/advisories/RUSTSEC-2026-0192.html ; https://docs.rs/crate/axum-server/0.8.0/source/CHANGELOG.md .
+
+Maintenance warnings are not equivalent to demonstrated exploitable vulnerabilities, but current release policy intentionally fails closed on both. This register is tracking only, never an exception list. No automatic waiver, broad rule suppression, dependency renaming to hide advisory, or disabled authentication feature is permitted. OIDC/SMTP owner-only file protection PR #63 passed dedicated tests and was integrated at 3578277c; the complete personal vault and delegated job security remain unqualified. The owner must explicitly approve any future risk exception separately from GitHub Actions run approvals.
+
+## Independent installation and open-source trust contract
+
+Multi Backup must remain independently installable, including in an isolated network with locally supplied packages and provider endpoints. The complete operational source, public interfaces, cryptographic algorithms, security enforcement and build instructions remain public. No developer-operated account, escrow, universal credential, proprietary private component, required telemetry or developer storage is part of the runtime trust boundary. Update checks may be explicitly enabled by operators; they cannot transmit backup credentials or require developer registration to perform backup/recovery. Each installation generates its own secrets, salts, identities and trust roots; do not share defaults across unrelated instances. Local administrators manage their own infrastructure, not users' personal provider secrets; project maintainers have no implicit access to deployments. Provider credentials and recovery material never leave their authorized scope.
+
+Acceptance must include two independently provisioned installations, denial of cross-instance gateway/recovery credentials and grants, offline startup and local backup/restore without developer services, credential isolation and revoke/retry enforcement. PR #66 adds focused gateway/recovery isolation tests and a descriptor-verified projected secret reader; full server, Kubernetes/OKD and personal/delegated job qualification are still required. No claim that all requirements are implemented yet.
+
+Private operator architecture and custody artifacts, even ciphertext, must not be tracked in the public repository. The public confidentiality guard checks reserved paths/names and runs in mandatory security scans; it is supplementary to history/secret scanning, not proof of no sensitive content. No private repository or private document is a build/runtime dependency.

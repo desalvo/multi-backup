@@ -1,0 +1,56 @@
+name: Weekly security review
+on:
+  schedule:
+    - cron: '37 3 * * 1'
+  workflow_dispatch:
+  push:
+    branches: ['feature/r218-mobile-clients']
+    paths:
+      - '.github/workflows/weekly-security.yml'
+      - '.github/workflows/security-scan-reusable.yml'
+      - 'scripts/check-confidential-artifacts.py'
+      - 'tests/test_confidential_artifacts.py'
+      - 'docs/SECURITY_CREDENTIALS_AND_RISK.md'
+      - '.github/dependabot.yml'
+      - '.gitleaksignore'
+      - 'scripts/security-review-local.sh'
+      - 'scripts/ci/summarize-rust-audit.py'
+      - 'tests/test_security_audit_summary.py'
+      - '**/Cargo.lock'
+      - '**/Cargo.toml'
+permissions:
+  contents: read
+concurrency:
+  group: weekly-security-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    uses: ./.github/workflows/security-scan-reusable.yml
+
+  notify-owner:
+    needs: scan
+    if: always() && needs.scan.result != 'success' && github.ref_name == github.event.repository.default_branch && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Notify owner using one open tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          title='Security review required (weekly scan)'
+          body="Automated security review needs owner attention. Scan status: not successful. Run: $RUN_URL. Review privately, update affected software or document a time-limited risk acceptance in the private security process. Never paste secrets or exploit details here. Closing this issue does not waive the production gate."
+          number=$(gh issue list --state open --limit 100 --json number,title --jq '.[] | select(.title == "Security review required (weekly scan)") | .number' | head -n 1)
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body" --assignee "$OWNER"
+          fi

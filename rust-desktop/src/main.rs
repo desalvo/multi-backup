@@ -1,18 +1,19 @@
 //! Standalone Rust GUI preview. This is NOT a Python/Tk wrapper.
 //! Backend functions are the same compiled Rust operations as the native CLI.
 use eframe::egui::{self, Align, Color32, Context, RichText, TextureHandle, Vec2};
-use multi_backup_core::{chunk_store, portable, archive, archive_management, dropbox_client, github_client, progress_rgb, remote_restore, updater, vault};
+use multi_backup_core::{chunk_store, portable, archive, archive_management, dropbox_client, github_client, progress_rgb, remote_restore, updater, vault, immutable_vault, s3_vault, plugins, plugin_executor, backup_chain, virtualization_inventory, hypervisor_inventory};
 use std::{
     path::{Path, PathBuf},
     sync::{mpsc::{self, Receiver}, Arc},
     process::{Command, Stdio},
-    io::Write,
+    io::{Read, Write},
     thread,
     time::{Duration, Instant},
 };
 use zeroize::{Zeroize, Zeroizing};
 
-const VERSION: &str = "0.1.0-r020-native-preview";
+const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), "-r057-native-preview");
+const BUILD_SHA: &str = match option_env!("GITHUB_SHA") { Some(v) => v, None => "local" };
 const AUTHOR: &str = "Alessandro De Salvo";
 const REPO: &str = "https://github.com/desalvo/multi-backup";
 const NAVY: Color32 = Color32::from_rgb(10, 26, 60);
@@ -24,22 +25,114 @@ const VIOLET: Color32 = Color32::from_rgb(113, 87, 231);
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 enum Page {
-    Dashboard, Backup, Archives, Restore, Storage, Plugins, Vault, Updates, Settings,
+    Dashboard, Backup, Archives, Restore, Storage, Plugins, Server, Vault, Updates, Settings,
 }
 impl Page {
-    const ALL: [Self; 9] = [
+    const ALL: [Self; 10] = [
         Self::Dashboard, Self::Backup, Self::Archives, Self::Restore, Self::Storage,
-        Self::Plugins, Self::Vault, Self::Updates, Self::Settings,
+        Self::Plugins, Self::Server, Self::Vault, Self::Updates, Self::Settings,
     ];
     fn label(self) -> &'static str {
         match self {
             Self::Dashboard => "Dashboard", Self::Backup => "Backup",
             Self::Archives => "Archivi", Self::Restore => "Ripristina", Self::Storage => "Storage chunk",
-            Self::Plugins => "Plugin", Self::Vault => "Vault e chiavi",
+            Self::Plugins => "Plugin", Self::Server => "Server e agenti", Self::Vault => "Vault e chiavi",
             Self::Updates => "Aggiornamenti", Self::Settings => "Impostazioni",
         }
     }
 }
+/// The GUI lists the authoritative Rust registry, not a hardcoded two-item
+/// provider subset. Search is read-only and never grants execution rights.
+/// Monitor endpoints accept only bare HTTPS origins: credentials are never
+/// embedded into the URL, persisted in native settings or used over HTTP.
+fn validated_monitor_origin(origin:&str)->Result<url::Url,String>{
+    let value=url::Url::parse(origin.trim()).map_err(|_|"Origine server HTTPS non valida")?;
+    if value.scheme()!="https"||value.host_str().is_none()||
+       !value.username().is_empty()||value.password().is_some()||
+       value.query().is_some()||value.fragment().is_some()||
+       value.path()!="/"{
+        return Err("Richiesta una sola origine HTTPS senza token o percorsi".into());
+    }
+    Ok(value)
+}
+/// Fetch only authenticated read-only status. Tokens are read when needed
+/// from an owner-only file, never kept in GUI settings or displayed.
+fn monitor_server(origin:&str,token_file:&str)->Result<String,String>{
+    let base=validated_monitor_origin(origin)?;
+    let bytes=multi_backup_core::protected_config::read_owner_only(
+        Path::new(token_file),256).map_err(|_|
+        "Token monitor.read non accessibile: serve un file privato 0600")?;
+    let secret=Zeroizing::new(bytes);
+    let token=std::str::from_utf8(secret.as_slice())
+        .map_err(|_|"Token REST non valido")?
+        .trim_end_matches(['\r','\n']);
+    if token.len()!=70 || !token.starts_with("mbmon_") ||
+       !token[6..].bytes().all(|c|c.is_ascii_hexdigit()&&!c.is_ascii_uppercase()){
+        return Err("Token monitor.read malformato".into());
+    }
+    let client=multi_backup_core::http_tls::agent_builder().redirects(0)
+        .timeout_connect(Duration::from_secs(10))
+        .timeout_read(Duration::from_secs(15)).build();
+    let get=|route:&str|->Result<serde_json::Value,String>{
+        let mut endpoint=base.clone();
+        endpoint.set_path(route);
+        let reply=client.get(endpoint.as_str())
+            .set("Authorization",&format!("Bearer {token}"))
+            .set("Accept","application/json")
+            .call().map_err(|_|"HTTPS REST: TLS, rete o autorizzazione non validi")?;
+        if reply.status()!=200 {return Err("Risposta REST non valida".into());}
+        let mut body=Vec::new();
+        reply.into_reader().take(1_048_577).read_to_end(&mut body)
+            .map_err(|_|"Impossibile leggere la risposta REST")?;
+        if body.len()>1_048_576{return Err("Risposta REST oltre il limite".into());}
+        serde_json::from_slice(&body).map_err(|_|"Schema REST non valido".into())
+    };
+    let state=get("/v1/status")?;
+    let agents=get("/v1/agents")?;
+    summarize_monitor_status(&state,&agents)
+}
+
+/// Validate the server REST contract before any values enter native GUI text.
+fn summarize_monitor_status(state:&serde_json::Value,agents:&serde_json::Value)->Result<String,String>{
+    if state["schema"]!=1||state["read_only"]!=true||
+       agents["schema"]!=1||agents["read_only"]!=true{
+        return Err("REST non conforme al protocollo read-only v1".into());
+    }
+    let replicas=state["cluster"]["replicas"].as_array()
+        .ok_or("Inventario repliche mancante")?;
+    let jobs=state["cluster"]["jobs"].as_array()
+        .ok_or("Inventario job mancante")?;
+    let counts=&agents["agents"];
+    let count=|field:&str|->Result<u64,String>{
+        counts[field].as_u64().ok_or_else(||
+            format!("Contatore agente {field} mancante"))
+    };
+    let mut report=format!(
+        "Cluster: {} repliche, {} attive\nJob: {} in coda, {} in esecuzione, {} falliti\nPostgreSQL: {}\nAgenti: {} totali, {} online, {} approvati, {} revocati\n",
+        replicas.len(),replicas.iter().filter(|r|r["healthy"]==true).count(),
+        jobs.iter().filter(|j|j["status"]=="queued").count(),
+        jobs.iter().filter(|j|j["status"]=="running").count(),
+        jobs.iter().filter(|j|j["status"]=="failed").count(),
+        state["database"]["database"]["role"].as_str().unwrap_or("non disponibile"),
+        count("total")?,count("online")?,count("approved")?,count("revoked")?
+    );
+    for replica in replicas.iter().take(32){
+        report.push_str(&format!("Replica {}: {}\n",
+            replica["id"].as_str().unwrap_or("sconosciuta"),
+            if replica["healthy"]==true{"OK"}else{"NON DISPONIBILE"}));
+    }
+    Ok(report)
+}
+fn matching_providers(query:&str)->Vec<&'static plugins::PluginDescriptor>{
+    let needle=query.trim().to_lowercase();
+    plugins::CATALOG.iter().filter(|provider|{
+        needle.is_empty()||
+        provider.id.to_lowercase().contains(&needle)||
+        provider.title.to_lowercase().contains(&needle)||
+        provider.notes.to_lowercase().contains(&needle)
+    }).collect()
+}
+
 enum Event {
     Status(String),
     Progress(f32, String),
@@ -47,6 +140,8 @@ enum Event {
     Failure(String),
     UpdateInfo(updater::ReleaseInfo),
     ChunkCatalog(Vec<chunk_store::LogicalBackup>),
+    ProviderInventory(String),
+    ServerMonitor(String),
 }
 #[derive(Default)]
 struct Fields {
@@ -56,6 +151,10 @@ struct Fields {
     selected_archive: String,
     destination: String,
     vault_path: String,
+    immutable_vault_root: String,
+    immutable_vault_source: String,
+    immutable_vault_snapshot: String,
+    s3_vault_config: String,
     password: String,
     password_confirm: String,
     recovery_path: String,
@@ -73,10 +172,27 @@ struct Fields {
     chunk_dropbox: String,
     chunk_label: String,
     chunk_top_namespace: String,
+    chunk_mode: String,
+    chunk_verify_full_chain: bool,
+    chunk_gc_grace: String,
     chunk_selection: String,
     chunk_legacy_json: String,
     chunk_volume_mib: String,
     chunk_size_mib: String,
+    chunk_compressor: String,
+    plugin_source: String,
+    plugin_input: String,
+    plugin_namespace: String,
+    plugin_gpfs_access: String,
+    plugin_snapshot_attested: bool,
+    plugin_search: String,
+    plugin_api_config: String,
+    plugin_pve_node: String,
+    plugin_pve_storage: String,
+    plugin_pve_guest_id: String,
+    plugin_pbs_namespace: String,
+    server_monitor_origin: String,
+    server_monitor_token_file: String,
 }
 fn load_photo(ctx: &Context, key: &str, raw: &[u8]) -> Option<TextureHandle> {
     let input = image::load_from_memory(raw).ok()?.to_rgba8();
@@ -132,6 +248,99 @@ fn read_legacy_settings() -> Result<serde_json::Value, String> {
     if !data.is_object() { return Err("Invalid legacy settings JSON object".into()); }
     Ok(data)
 }
+/// Native app preferences are always a non-secret allowlist. In particular
+/// neither the decrypted vault identity nor tokens/passwords are serialized.
+fn native_settings_path()->PathBuf{
+    default_vault_path().parent().and_then(Path::parent)
+        .unwrap_or_else(||Path::new(".")).join("native-settings.json")
+}
+fn build_native_prefs(fields:&Fields,provider:&str,channel:&str)
+    ->Result<serde_json::Value,String>{
+    if !matches!(provider,"github"|"dropbox") ||
+       !matches!(channel,"stable"|"early-release"|"rc") ||
+       fields.output.len()>4096 || fields.dropbox_path.len()>4096 ||
+       fields.recipient.len()>256{
+        return Err("Invalid native setting".into());
+    }
+    let runs=fields.max_runs.parse::<u64>()
+        .map_err(|_|"GitHub CI limit must be an integer")?;
+    if runs>1000{return Err("GitHub CI limit out of range".into());}
+    Ok(serde_json::json!({
+        "version":1,
+        "output_directory":fields.output,
+        "default_recipient":fields.recipient,
+        "enabled_backends":[provider],
+        "backup_ci_runs":runs,
+        "dropbox_path":fields.dropbox_path,
+        "update_channel":channel
+    }))
+}
+fn native_read()->Result<serde_json::Value,String>{
+    let path=native_settings_path();
+    let meta=match std::fs::symlink_metadata(&path){
+        Ok(md)=>md,
+        Err(e) if e.kind()==std::io::ErrorKind::NotFound=>return read_legacy_settings(),
+        Err(e)=>return Err(e.to_string()),
+    };
+    if !meta.file_type().is_file()||meta.len()>128*1024{
+        return Err("Unsafe native settings file".into());
+    }
+    #[cfg(unix)]{
+        use std::os::unix::fs::PermissionsExt;
+        if meta.permissions().mode()&0o077!=0{
+            return Err("Native settings must have 0600 permissions".into());
+        }
+    }
+    let value:serde_json::Value=serde_json::from_reader(
+        std::fs::File::open(path).map_err(|e|e.to_string())?)
+        .map_err(|e|e.to_string())?;
+    if value["version"]!=1 || !value.is_object(){
+        return Err("Unknown native settings version".into());
+    }
+    Ok(value)
+}
+fn native_save_at(path:&Path,value:&serde_json::Value)->Result<(),String>{
+    let directory=path.parent().ok_or("No native settings directory")?;
+    std::fs::create_dir_all(directory).map_err(|e|e.to_string())?;
+    let dir=std::fs::symlink_metadata(directory).map_err(|e|e.to_string())?;
+    if !dir.is_dir()||dir.file_type().is_symlink(){
+        return Err("Refusing symlinked settings directory".into());
+    }
+    #[cfg(unix)]{
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(directory,
+            std::fs::Permissions::from_mode(0o700)).map_err(|e|e.to_string())?;
+    }
+    if let Ok(existing)=std::fs::symlink_metadata(path){
+        if !existing.file_type().is_file()||existing.file_type().is_symlink(){
+            return Err("Refusing unsafe existing settings path".into());
+        }
+    }
+    let body=serde_json::to_vec_pretty(value).map_err(|e|e.to_string())?;
+    if body.len()>128*1024{return Err("Oversized settings".into());}
+    let tick=std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH).map_err(|e|e.to_string())?
+        .as_nanos();
+    let temporary=directory.join(format!(".multi-backup-prefs-{}-{tick}.tmp",
+                                        std::process::id()));
+    let outcome=(||->Result<(),String>{
+        let mut open=std::fs::OpenOptions::new();
+        open.create_new(true).write(true);
+        #[cfg(unix)]{
+            use std::os::unix::fs::OpenOptionsExt;
+            open.mode(0o600);
+        }
+        let mut f=open.open(&temporary).map_err(|e|e.to_string())?;
+        f.write_all(&body).map_err(|e|e.to_string())?;
+        f.sync_all().map_err(|e|e.to_string())?;
+        drop(f);
+        std::fs::rename(&temporary,path).map_err(|e|e.to_string())?;
+        Ok(())
+    })();
+    if outcome.is_err(){let _=std::fs::remove_file(temporary);}
+    outcome
+}
+
 fn imported_provider(preferences: &serde_json::Value) -> String {
     if let Some(list) = preferences["enabled_backends"].as_array() {
         for item in list {
@@ -177,10 +386,14 @@ struct NativeApp {
     remote_confirm: Option<String>,
     update_channel: String,
     update_info: Option<updater::ReleaseInfo>,
+    update_receiver: Option<Receiver<Result<updater::ReleaseInfo,String>>>,
+    update_checked: bool,
     chunk_backups: Vec<chunk_store::LogicalBackup>,
     chunk_selected: String,
     /// (action, immutable backup id) captured when confirmation opens.
     chunk_confirmation: Option<(String,String)>,
+    provider_inventory_result: String,
+    server_monitor_result: String,
 }
 impl NativeApp {
     fn new(ctx: &egui::Context, smoke: bool) -> Self {
@@ -197,7 +410,7 @@ impl NativeApp {
         });
         let vault_path = default_vault_path();
         let must_unlock_on_start = std::fs::symlink_metadata(&vault_path).is_ok();
-        let migrated = read_legacy_settings();
+        let migrated = native_read();
         let empty_prefs = serde_json::Value::Null;
         let prefs = migrated.as_ref().unwrap_or(&empty_prefs);
         let output = prefs["output_directory"].as_str()
@@ -210,19 +423,30 @@ impl NativeApp {
         let max_runs = prefs["backup_ci_runs"].as_u64()
             .filter(|v| (1..=1000).contains(v)).unwrap_or(5);
         let update_channel = match prefs["update_channel"].as_str() {
-            Some("stable") => "stable", Some("early-release") => "early-release",
-            _ => "stable",
+            Some("stable") => "stable", Some("early-release") => "early-release", Some("rc") => "rc",
+            _ => updater::default_channel(option_env!("GITHUB_REF")),
         };
         let provider = imported_provider(prefs);
         let fields = Fields {
             output: default_output_path.clone(),
             recipient: age_recipient,
             vault_path: vault_path.display().to_string(),
+            immutable_vault_root: String::new(),
+            immutable_vault_source: String::new(),
+            immutable_vault_snapshot: String::new(),
+            s3_vault_config: String::new(),
             max_runs: max_runs.to_string(),
             chunk_root: default_output_path.clone(),
             chunk_label: "Backup completo".into(),
+            chunk_mode: "full".into(),
+            chunk_verify_full_chain: true,
+            chunk_gc_grace: "48".into(),
             chunk_volume_mib: "2048".into(),
             chunk_size_mib: "4".into(),
+            chunk_compressor: "zstd".into(),
+            plugin_input: "posix".into(),
+            plugin_namespace: "files".into(),
+            plugin_gpfs_access: "ces-nfs".into(),
             ..Fields::default()
         };
         let entries = archive_catalog(Path::new(&fields.output));
@@ -231,7 +455,7 @@ impl NativeApp {
             provider,
             status: match migrated {
                 Ok(serde_json::Value::Null) => "Nessun backup attivo".into(),
-                Ok(_) => "Impostazioni r018 importate in sola lettura".into(),
+                Ok(_) => "Preferenze caricate dal formato nativo o legacy".into(),
                 Err(error) => format!("Impostazioni legacy non importate: {error}"),
             },
             active: false, started: Instant::now(),
@@ -245,9 +469,13 @@ impl NativeApp {
             remote_confirm: None,
             update_channel: update_channel.into(),
             update_info: None,
+            update_receiver: None,
+            update_checked: false,
             chunk_backups: Vec::new(),
             chunk_selected: String::new(),
             chunk_confirmation: None,
+            provider_inventory_result: String::new(),
+            server_monitor_result: String::new(),
         }
     }
     fn rescan(&mut self) {
@@ -395,21 +623,23 @@ impl NativeApp {
         });
     }
     fn check_native_updates(&mut self) {
-        if self.active { return; }
-        let channel = self.update_channel.clone();
-        let (tx, rx) = mpsc::channel();
-        self.receiver = Some(rx);
-        self.active = true;
-        self.progress = None;
-        self.last_activity = Instant::now();
-        thread::spawn(move || {
-            let _ = tx.send(Event::Status("Controllo release Rust autenticata…".into()));
-            match updater::get_release(&channel) {
-                Ok(info) => { let _ = tx.send(Event::UpdateInfo(info)); },
-                Err(error) => { let _ = tx.send(Event::Failure(
-                    format!("Aggiornamento non disponibile: {error}"))); }
-            }
+        if self.update_receiver.is_some(){return;}
+        self.update_checked=true;
+        let channel=self.update_channel.clone();
+        let (tx,rx)=mpsc::channel();
+        self.update_receiver=Some(rx);
+        thread::spawn(move||{
+            let result=updater::get_release(&channel).map_err(|_|"Controllo release non disponibile".to_owned());
+            let _=tx.send(result);
         });
+    }
+    fn poll_native_updates(&mut self,ctx:&Context){
+        let Some(receiver)=&self.update_receiver else{return;};
+        match receiver.try_recv(){
+            Ok(Ok(info))=>{self.update_info=Some(info);self.update_receiver=None;},
+            Ok(Err(_))|Err(mpsc::TryRecvError::Disconnected)=>{self.update_receiver=None;},
+            Err(mpsc::TryRecvError::Empty)=>ctx.request_repaint_after(Duration::from_millis(250)),
+        }
     }
     fn stage_native_update(&mut self) {
         if self.active { return; }
@@ -450,6 +680,8 @@ impl NativeApp {
                         self.status = format!("Errore: {}", s.chars().take(320).collect::<String>());
                         self.active = false; completed = true;
                     }
+                    Event::ProviderInventory(text) => self.provider_inventory_result = text,
+                    Event::ServerMonitor(text) => self.server_monitor_result = text,
                     Event::ChunkCatalog(backups) => {
                         if !backups.iter().any(|b| b.id == self.chunk_selected) {
                             self.chunk_selected = backups.first()
@@ -704,18 +936,332 @@ impl NativeApp {
         ui.label(RichText::new(&self.status).color(INK));
         self.draw_progress(ui);
     }
-    fn plugins(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Provider nativi");
-        Self::card(ui, "GitHub", |ui| {
-            ui.label("Git mirror, metadata e Actions CI tramite gh/git con Rust.");
-            if ui.button("Seleziona GitHub").clicked() {
-                self.provider = "github".into(); self.page = Page::Backup;
+    /// Provider account/API credentials are never entered in the GUI or saved
+    /// to native settings: the independently owner-only JSON config file is
+    /// loaded through the core Rust adapter in a bounded read-only worker.
+    fn run_server_monitor(&mut self){
+        if self.active{return;}
+        let origin=self.fields.server_monitor_origin.trim().to_owned();
+        let token_file=self.fields.server_monitor_token_file.trim().to_owned();
+        if origin.is_empty()||token_file.is_empty(){
+            self.status="Indicare endpoint HTTPS e percorso token monitor.read".into();
+            return;
+        }
+        let (tx,rx)=mpsc::channel();
+        self.receiver=Some(rx);
+        self.active=true;
+        self.progress=None;
+        self.server_monitor_result.clear();
+        self.started=Instant::now();
+        self.last_activity=Instant::now();
+        thread::spawn(move||match monitor_server(&origin,&token_file){
+            Ok(result)=>{
+                let _=tx.send(Event::ServerMonitor(result));
+                let _=tx.send(Event::Success("Stato server e agenti aggiornato".into()));
+            },
+            Err(reason)=>{let _=tx.send(Event::Failure(reason));}
+        });
+    }
+    fn server_page(&mut self,ui:&mut egui::Ui){
+        ui.heading("Server e agenti");
+        ui.label("Monitoraggio remoto Rust read-only tramite HTTPS e token monitor.read.");
+        ui.label("Origine HTTPS server (es. https://backup.example.org:8443)");
+        ui.text_edit_singleline(&mut self.fields.server_monitor_origin);
+        ui.label("File del token monitor.read privato (0600, non salvato nelle preferenze)");
+        ui.text_edit_singleline(&mut self.fields.server_monitor_token_file);
+        if ui.add_enabled(!self.active,egui::Button::new("Aggiorna stato cluster, DB e agenti"))
+            .clicked(){self.run_server_monitor();}
+        ui.separator();
+        if !self.server_monitor_result.is_empty(){
+            ui.label(RichText::new(&self.server_monitor_result).monospace().color(INK));
+        }
+        ui.label(RichText::new(&self.status).color(MUTED));
+        self.draw_progress(ui);
+        ui.label("Solo lettura: nessun segreto agenti viene restituito dalla API di monitoraggio.");
+    }
+    fn run_provider_inventory(&mut self,action:&str){
+        if self.active{return;}
+        if !matches!(action,"pve-inventory"|"pve-backup-media"|
+                          "pbs-snapshots"|"hypervisor-inventory"){
+            self.status="Azione provider sconosciuta; sola lettura consentita".into();
+            return;
+        }
+        let config=self.fields.plugin_api_config.trim().to_owned();
+        if config.is_empty(){
+            self.status="Seleziona un file JSON privato 0600 per l'API del provider".into();
+            return;
+        }
+        let node=self.fields.plugin_pve_node.trim().to_owned();
+        let store=self.fields.plugin_pve_storage.trim().to_owned();
+        let guest=self.fields.plugin_pve_guest_id.trim().to_owned();
+        let namespace=self.fields.plugin_pbs_namespace.trim().to_owned();
+        let action=action.to_owned();
+        let (tx,rx)=mpsc::channel();
+        self.receiver=Some(rx);
+        self.active=true;
+        self.provider_inventory_result.clear();
+        self.started=Instant::now();
+        self.last_activity=Instant::now();
+        self.status=format!("Inventario {}: interrogazione HTTPS read-only",action);
+        thread::spawn(move||{
+            let result:Result<String,String>=(||{
+                let value=match action.as_str(){
+                    "hypervisor-inventory"=>{
+                        let cfg=hypervisor_inventory::Config::load(Path::new(&config))
+                            .map_err(|e|e.to_string())?;
+                        let result=hypervisor_inventory::inventory(&cfg)
+                            .map_err(|e|e.to_string())?;
+                        serde_json::to_value(&result).map_err(|e|e.to_string())?
+                    },
+                    "pve-inventory"=>{
+                        let cfg=virtualization_inventory::Config::load(Path::new(&config))
+                            .map_err(|e|e.to_string())?;
+                        let result=virtualization_inventory::inventory(&cfg)
+                            .map_err(|e|e.to_string())?;
+                        serde_json::to_value(&result).map_err(|e|e.to_string())?
+                    },
+                    "pve-backup-media"=>{
+                        let vmid=guest.parse::<u32>().map_err(|_|
+                            "Inserire un ID VM/CT numerico valido")?;
+                        let cfg=virtualization_inventory::Config::load(Path::new(&config))
+                            .map_err(|e|e.to_string())?;
+                        let result=virtualization_inventory::pve_backup_media(
+                            &cfg,&node,&store,vmid).map_err(|e|e.to_string())?;
+                        serde_json::to_value(&result).map_err(|e|e.to_string())?
+                    },
+                    "pbs-snapshots"=>{
+                        let cfg=virtualization_inventory::Config::load(Path::new(&config))
+                            .map_err(|e|e.to_string())?;
+                        let result=virtualization_inventory::pbs_snapshots(
+                            &cfg,&store,&namespace).map_err(|e|e.to_string())?;
+                        serde_json::to_value(&result).map_err(|e|e.to_string())?
+                    },
+                    _=>return Err("Azione provider non consentita".into())
+                };
+                let body=serde_json::to_string_pretty(&value)
+                    .map_err(|e|e.to_string())?;
+                let mut visible: String=body.chars().take(12_000).collect();
+                if body.chars().count()>12_000{
+                    visible.push_str("\n[Anteprima troncata: usare il CLI Rust JSON per l'inventario completo]");
+                }
+                Ok(visible)
+            })();
+            match result{
+                Ok(body)=>{
+                    let _=tx.send(Event::ProviderInventory(body));
+                    let _=tx.send(Event::Success(
+                        "Inventario HTTPS completato in sola lettura. Nessun backup o restore certificato.".into()));
+                },
+                Err(reason)=>{let _=tx.send(Event::Failure(
+                    format!("Inventario read-only rifiutato: {reason}")));}
             }
         });
-        Self::card(ui, "Dropbox", |ui| {
-            ui.label("Download TLS read-only, revisioni e archivi cifrati.");
-            if ui.button("Seleziona Dropbox").clicked() {
-                self.provider = "dropbox".into(); self.page = Page::Backup;
+    }
+    fn plugins(&mut self, ui: &mut egui::Ui) {
+        ui.heading("Catalogo plugin Rust");
+        ui.label("Input = origine del backup; Output = destinazione dell'archivio. "
+            .to_owned() + "Le operazioni di restore hanno uno stato separato.");
+        ui.horizontal(|ui| {
+            ui.label("Cerca provider:");
+            ui.add(egui::TextEdit::singleline(&mut self.fields.plugin_search)
+                .hint_text("Nome, ID o funzionalità…").desired_width(280.0));
+            if ui.button("Pulisci").clicked() {self.fields.plugin_search.clear();}
+        });
+        let visible=matching_providers(&self.fields.plugin_search);
+        ui.label(RichText::new(format!("{} di {} provider — contratto dal motore Rust",
+            visible.len(),plugins::CATALOG.len())).color(MUTED));
+        ui.label(RichText::new("Preview NON significa collaudo produttivo. "
+            .to_owned() + "Nessun comando di backup viene avviato soltanto selezionando un provider.")
+            .small().color(MUTED));
+        ui.separator();
+        egui::CollapsingHeader::new("Inventari remoti sicuri (PVE/PBS/VMware/oVirt)")
+            .default_open(false).show(ui,|ui|{
+                ui.label("Solo lettura; nessuna operazione distruttiva. File di configurazione API JSON privato (0600), senza password memorizzate nella GUI.");
+                ui.label("Configurazione provider (percorso assoluto JSON):");
+                ui.text_edit_singleline(&mut self.fields.plugin_api_config);
+                ui.label("PVE: nodo (es. pve1). PBS/PVE: storage o datastore:");
+                ui.horizontal(|ui|{
+                    ui.text_edit_singleline(&mut self.fields.plugin_pve_node);
+                    ui.text_edit_singleline(&mut self.fields.plugin_pve_storage);
+                });
+                ui.horizontal(|ui|{
+                    ui.label("VMID PVE:");ui.text_edit_singleline(&mut self.fields.plugin_pve_guest_id);
+                    ui.label("Namespace PBS:");ui.text_edit_singleline(&mut self.fields.plugin_pbs_namespace);
+                });
+                ui.horizontal_wrapped(|ui|{
+                    for (action,label) in [
+                        ("pve-inventory","Inventario PVE/PBS"),
+                        ("pve-backup-media","Archivi di backup PVE"),
+                        ("pbs-snapshots","Snapshot PBS"),
+                        ("hypervisor-inventory","VMware/oVirt VM")
+                    ]{
+                        if ui.add_enabled(!self.active,egui::Button::new(label)).clicked(){
+                            self.run_provider_inventory(action);
+                        }
+                    }
+                });
+                ui.label(RichText::new("Un UPID riuscito e una verifica dichiarata dal provider non dimostrano che Multi Backup abbia cifrato l'archivio o verificato il restore.")
+                    .color(MUTED).small());
+                if !self.provider_inventory_result.is_empty(){
+                    egui::ScrollArea::vertical().max_height(250.0).show(ui,|ui|{
+                        ui.label(RichText::new(&self.provider_inventory_result)
+                            .monospace().small().color(INK));
+                    });
+                }
+            });
+        egui::ScrollArea::vertical().max_height(700.0).show(ui,|ui|{
+            for descriptor in visible {
+                egui::CollapsingHeader::new(format!("{} — {}",descriptor.id,descriptor.title))
+                    .default_open(matches!(descriptor.id,"github"|"dropbox"))
+                    .show(ui,|ui|{
+                        let access = match descriptor.access_scope {
+                            plugins::AccessScope::Personal => "Personale",
+                            plugins::AccessScope::Hybrid => "Misto",
+                            plugins::AccessScope::Administrative => "Amministrativo (utilizzo delegabile)",
+                        };
+                        ui.label(RichText::new(format!("Accesso predefinito: {access}")).color(MUTED));
+                        ui.label(RichText::new("Backup e restore dipendono dai ruoli autorizzati sulla risorsa; la categoria non concede accesso.").small().color(MUTED));
+                        ui.horizontal_wrapped(|ui|{
+                            ui.label(format!("Backup input: {:?}",descriptor.backup_input));
+                            ui.label(format!("Backup output: {:?}",descriptor.backup_output));
+                        });
+                        ui.horizontal_wrapped(|ui|{
+                            ui.label(format!("Restore input: {:?}",descriptor.restore_input));
+                            ui.label(format!("Restore output: {:?}",descriptor.restore_output));
+                        });
+                        ui.label(RichText::new(descriptor.notes).color(MUTED).small());
+                        if let Some(scope)=descriptor.ready_scope {
+                            ui.label(RichText::new(format!("READY LIMITATO A: {scope}"))
+                                .color(Color32::from_rgb(34,125,75)).small().strong());
+                        } else {
+                            ui.label(RichText::new("NON READY: Preview/Planned nel perimetro indicato")
+                                .color(MUTED).small());
+                        }
+                        ui.label(RichText::new(format!("Coerenza: {}",descriptor.consistency))
+                            .color(MUTED).small());
+                        if matches!(descriptor.id,"github"|"dropbox"){
+                            if ui.add_enabled(!self.active,
+                                egui::Button::new("Apri backup nativo")).clicked(){
+                                self.provider=descriptor.id.into();
+                                self.page=Page::Backup;
+                            }
+                        }else if matches!(descriptor.id,"posix"|"nfs"|"smb"|"sshfs"|"gpfs"){
+                            if ui.add_enabled(!self.active,
+                                egui::Button::new("Configura sorgente montata")).clicked(){
+                                self.fields.plugin_input=descriptor.id.into();
+                                self.page=Page::Storage;
+                            }
+                        }else{
+                            ui.label(RichText::new(
+                                "Nessun comando generico abilitato dalla GUI per questo provider.")
+                                .color(MUTED).small());
+                        }
+                    });
+            }
+        });
+    }
+    fn run_immutable_vault(&mut self, action: &str) {
+        if self.active {return;}
+        let root=PathBuf::from(self.fields.immutable_vault_root.trim());
+        let source=PathBuf::from(self.fields.immutable_vault_source.trim());
+        let target=PathBuf::from(self.fields.destination.trim());
+        let id=self.fields.immutable_vault_snapshot.trim().to_owned();
+        let recipient=self.fields.recipient.trim().to_owned();
+        let identity=self.fields.identity.trim().to_owned();
+        let secret=self.session_identity.clone();
+        let action=action.to_string();
+        let (tx,rx)=mpsc::channel();
+        self.receiver=Some(rx);
+        self.active=true;
+        self.started=Instant::now();
+        self.last_activity=Instant::now();
+        self.status="Vault anti-ransomware: verifica e operazione in corso…".into();
+        thread::spawn(move||{
+            let result: Result<String,String>=(||{
+                match action.as_str(){
+                    "init"=>immutable_vault::init(&root,&recipient)
+                        .map(|_|"Deposito cifrato append-only creato (WORM esterno non verificato)".into())
+                        .map_err(|e|e.to_string()),
+                    "backup"=>immutable_vault::backup(&root,&source)
+                        .map(|r|format!("Backup vault cifrato {} - {} B",r.id,r.encrypted_bytes))
+                        .map_err(|e|e.to_string()),
+                    "list"=>immutable_vault::list(&root)
+                        .map(|v|format!("Vault: {} snapshot cifrati, nessuna API delete",v.len()))
+                        .map_err(|e|e.to_string()),
+                    "restore"=>{
+                        if let Some(secret)=&secret {
+                            immutable_vault::restore_from_memory(&root,&id,secret,&target)
+                                .map(|r|format!("Ripristino vault {} in {}",r.id,target.display()))
+                                .map_err(|e|e.to_string())
+                        }else if !identity.is_empty() {
+                            immutable_vault::restore(&root,&id,Path::new(&identity),&target)
+                                .map(|r|format!("Ripristino vault {} in {}",r.id,target.display()))
+                                .map_err(|e|e.to_string())
+                        }else{Err("Sblocca il vault della chiave age o specifica una identity".into())}
+                    },
+                    _=>Err("Operazione vault non supportata".into()),
+                }
+            })();
+            match result {
+                Ok(done)=>{let _=tx.send(Event::Success(done));},
+                Err(error)=>{let _=tx.send(Event::Failure(error));},
+            }
+        });
+    }
+    fn run_s3_vault(&mut self, action:&str) {
+        if self.active {return;}
+        let config_path=PathBuf::from(self.fields.s3_vault_config.trim());
+        let source=PathBuf::from(self.fields.immutable_vault_source.trim());
+        let target=PathBuf::from(self.fields.destination.trim());
+        let snapshot=self.fields.immutable_vault_snapshot.trim().to_owned();
+        let identity=self.fields.identity.trim().to_owned();
+        let secret=self.session_identity.clone();
+        let action=action.to_owned();
+        let (tx,rx)=mpsc::channel();
+        self.receiver=Some(rx);
+        self.active=true;
+        self.started=Instant::now();
+        self.last_activity=Instant::now();
+        self.status="S3 Vault WORM: verifica Object Lock e trasferimento cifrato...".into();
+        thread::spawn(move|| {
+            let result:Result<String,String>=(||{
+                let config=s3_vault::Config::load(&config_path)
+                    .map_err(|e|e.to_string())?;
+                match action.as_str() {
+                    "preflight"=>s3_vault::preflight(&config)
+                        .map(|_|"S3 Ceph RGW/MinIO/RustFS: versioning + COMPLIANCE preflight PASS".into())
+                        .map_err(|e|e.to_string()),
+                    "backup"=>s3_vault::backup(&config,&source)
+                        .map(|r|format!("S3 backup {} cifrato e trattenuto fino a {}",r.id,r.retain_until))
+                        .map_err(|e|e.to_string()),
+                    "verify"=>{
+                        if let Some(secret)=&secret {
+                            s3_vault::verify_from_memory(&config,&snapshot,secret)
+                                .map(|r|format!("S3: snapshot {} verificato, {} B",r.id,r.bytes))
+                                .map_err(|e|e.to_string())
+                        }else if !identity.is_empty(){
+                            s3_vault::verify(&config,&snapshot,Path::new(&identity))
+                                .map(|r|format!("S3: snapshot {} verificato",r.id))
+                                .map_err(|e|e.to_string())
+                        }else{Err("Sblocca il vault age oppure specifica una identity privata".into())}
+                    },
+                    "restore"=>{
+                        if let Some(secret)=&secret {
+                            s3_vault::restore_from_memory(&config,&snapshot,secret,&target)
+                                .map(|r|format!("Restore S3 {} in {}",r.id,target.display()))
+                                .map_err(|e|e.to_string())
+                        }else if !identity.is_empty(){
+                            s3_vault::restore(&config,&snapshot,Path::new(&identity),&target)
+                                .map(|r|format!("Restore S3 {} in {}",r.id,target.display()))
+                                .map_err(|e|e.to_string())
+                        }else{Err("Sblocca il vault age oppure specifica una identity privata".into())}
+                    },
+                    _=>Err("Azione S3 non riconosciuta".into())
+                }
+            })();
+            match result {
+                Ok(done)=>{let _=tx.send(Event::Success(done));},
+                Err(error)=>{let _=tx.send(Event::Failure(error));},
             }
         });
     }
@@ -766,6 +1312,51 @@ impl NativeApp {
         ui.label(RichText::new(if self.vault_verified {
             "Vault sbloccato in RAM fino alla chiusura dell'app" }
             else { "Vault non sbloccato" }).color(MUTED));
+        ui.separator();
+        ui.heading("Deposito backup anti-ransomware");
+        ui.label("Archivi age append-only, identificativi univoci, verifica SHA256, recupero in cartella NUOVA.");
+        ui.label("La resistenza al ransomware richiede WORM/append-only su uno storage fisicamente indipendente. La sola directory locale NON è WORM.");
+        ui.label("Directory deposito (deve esistere, separata dalla sorgente)");
+        ui.text_edit_singleline(&mut self.fields.immutable_vault_root);
+        ui.label("Directory di origine da cifrare");
+        ui.text_edit_singleline(&mut self.fields.immutable_vault_source);
+        ui.horizontal_wrapped(|ui|{
+            if ui.add_enabled(!self.active,egui::Button::new("Inizializza deposito")).clicked(){
+                self.run_immutable_vault("init");
+            }
+            if ui.add_enabled(!self.active,egui::Button::new("Backup nel vault")).clicked(){
+                self.run_immutable_vault("backup");
+            }
+            if ui.add_enabled(!self.active,egui::Button::new("Elenca snapshot")).clicked(){
+                self.run_immutable_vault("list");
+            }
+        });
+        ui.label("ID snapshot da ripristinare (32 caratteri esadecimali)");
+        ui.text_edit_singleline(&mut self.fields.immutable_vault_snapshot);
+        ui.label("Directory NUOVA di restore (usata anche nella pagina Ripristina)");
+        ui.text_edit_singleline(&mut self.fields.destination);
+        if ui.add_enabled(!self.active,egui::Button::new("Ripristina dallo snapshot vault")).clicked(){
+            self.run_immutable_vault("restore");
+        }
+        ui.separator();
+        ui.heading("Vault S3 WORM: Ceph RGW / MinIO / RustFS (anteprima)");
+        ui.label("Richiede bucket dedicato con versioning e Object Lock COMPLIANCE. Credenziali solo dal keyring/ambiente isolato, mai nel file JSON.");
+        ui.label("Configurazione S3 JSON (senza secret)");
+        ui.text_edit_singleline(&mut self.fields.s3_vault_config);
+        ui.horizontal_wrapped(|ui|{
+            if ui.add_enabled(!self.active,egui::Button::new("Controlla S3 WORM")).clicked(){
+                self.run_s3_vault("preflight");
+            }
+            if ui.add_enabled(!self.active,egui::Button::new("Backup S3 cifrato")).clicked(){
+                self.run_s3_vault("backup");
+            }
+            if ui.add_enabled(!self.active,egui::Button::new("Verifica snapshot S3")).clicked(){
+                self.run_s3_vault("verify");
+            }
+            if ui.add_enabled(!self.active,egui::Button::new("Restore S3 nuovo")).clicked(){
+                self.run_s3_vault("restore");
+            }
+        });
         ui.label(RichText::new(&self.status).color(INK));
     }
     /// Existing native Swift LocalAuthentication + device-bound Keychain
@@ -904,13 +1495,23 @@ impl NativeApp {
             if ui.selectable_value(&mut self.update_channel,
                 "early-release".to_string(), "Early release").changed() {
                 self.update_info = None;
+                self.update_receiver = None;
+                self.update_checked = false;
+            }
+            if ui.selectable_value(&mut self.update_channel,
+                "rc".to_string(), "RC").changed() {
+                self.update_info = None;
+                self.update_receiver = None;
+                self.update_checked = false;
             }
             if ui.selectable_value(&mut self.update_channel,
                 "stable".to_string(), "Stable").changed() {
                 self.update_info = None;
+                self.update_receiver = None;
+                self.update_checked = false;
             }
         });
-        if ui.add_enabled(!self.active, egui::Button::new("Controlla aggiornamenti"))
+        if ui.add_enabled(self.update_receiver.is_none(), egui::Button::new("Controlla aggiornamenti"))
             .clicked() { self.check_native_updates(); }
         if let Some(info) = &self.update_info {
             ui.label(format!("Release: {} — {}", info.channel, info.tag));
@@ -925,7 +1526,7 @@ impl NativeApp {
         }
         ui.hyperlink_to("Release ufficiali", format!("{REPO}/releases"));
         ui.label(RichText::new(
-            "Nessuna installazione automatica: verificare sempre la firma del sistema operativo."
+            "L'aggiornamento scaricato viene verificato ma non eseguito automaticamente. Il rollback atomico è disponibile per installazioni portabili gestite, ad applicazione chiusa."
         ).color(MUTED));
         ui.label(RichText::new(&self.status).color(INK));
         self.draw_progress(ui);
@@ -944,10 +1545,19 @@ impl NativeApp {
         let destination=self.fields.chunk_destination.trim().to_string();
         let label=self.fields.chunk_label.trim().to_string();
         let top_namespace=self.fields.chunk_top_namespace.trim().to_string();
+        let mode=self.fields.chunk_mode.clone();
+        let check_chain=self.fields.chunk_verify_full_chain;
+        let gc_grace=self.fields.chunk_gc_grace.clone();
         let selection=self.fields.chunk_selection.clone();
         let legacy=self.fields.chunk_legacy_json.clone();
         let volume=self.fields.chunk_volume_mib.clone();
         let chunk_size=self.fields.chunk_size_mib.clone();
+        let compressor_name=self.fields.chunk_compressor.clone();
+        let plugin_source=self.fields.plugin_source.clone();
+        let plugin_input=self.fields.plugin_input.clone();
+        let plugin_namespace=self.fields.plugin_namespace.clone();
+        let plugin_gpfs_access=self.fields.plugin_gpfs_access.clone();
+        let plugin_snapshot_attested=self.fields.plugin_snapshot_attested;
         let id=self.chunk_selected.clone();
         let sources=[
             ("github",self.fields.chunk_git.clone()),
@@ -972,8 +1582,10 @@ impl NativeApp {
                     let size=chunk_size.parse::<usize>()
                         .map_err(|_|"Dimensione chunk non valida")?;
                     let bytes=size.checked_mul(1024*1024).ok_or("Chunk size overflow")?;
-                    chunk_store::Store::init(root,&recipient,bytes).map_err(|e|e.to_string())?;
-                    return Ok("Storage v1 creato senza toccare i backup esistenti".into());
+                    let compressor=chunk_store::Compressor::parse(&compressor_name)?;
+                    chunk_store::Store::init_compressed(root,&recipient,bytes,compressor)
+                        .map_err(|e|e.to_string())?;
+                    return Ok(format!("Storage v1 creato con compressione {} (backup precedenti invariati)",compressor_name));
                 }
                 if action=="import-zip" {
                     let id=portable::import(Path::new(&destination),key,root)
@@ -992,10 +1604,33 @@ impl NativeApp {
                                 directory:PathBuf::from(path.trim())
                             }).collect();
                         if input.is_empty(){return Err("Nessuna directory fonte selezionata".into());}
-                        let b=store.backup_in_namespace(key,&label,&top_namespace,&input)
-                            .map_err(|e|e.to_string())?;
+                        let kind=chunk_store::BackupKind::parse(&mode)?;
+                        let parent=if kind==chunk_store::BackupKind::Incremental {
+                            if id.is_empty(){return Err("Selezionare il backup precedente per l'incrementale".into());}
+                            Some(id.as_str())
+                        }else{None};
+                        let b=store.backup_in_namespace_mode(key,&label,&top_namespace,&input,
+                            kind,parent).map_err(|e|e.to_string())?;
                         format!("Creato un solo backup logico {} con {} file",
                             b.id,b.entries.len())
+                    },
+                    "plugin-backup"=>{
+                        let access=if plugin_input=="gpfs" {
+                            Some(plugins::GpfsAccess::parse(&plugin_gpfs_access)
+                                .map_err(|e|e.to_string())?)
+                        } else { None };
+                        let kind=chunk_store::BackupKind::parse(&mode)?;
+                        let parent=if kind==chunk_store::BackupKind::Incremental {
+                            if id.is_empty(){return Err("Selezionare il backup precedente per l'incrementale".into());}
+                            Some(id.as_str())
+                        }else{None};
+                        let b=plugin_executor::backup_with_mode(
+                            &plugin_input,"posix",Path::new(&plugin_source),root,key,
+                            &label,&plugin_namespace,&top_namespace,
+                            plugin_snapshot_attested,access,kind,parent
+                        ).map_err(|e|e.to_string())?;
+                        format!("Plugin Rust {}→POSIX: backup logico {} con {} file verificati",
+                            plugin_input,b.id,b.entries.len())
                     },
                     "migrate-legacy"=>{
                         let json=std::fs::read_to_string(&legacy)
@@ -1029,15 +1664,41 @@ impl NativeApp {
                             if changed {"protezione rimossa"}else{"già non protetto"})
                     },
                     "delete-backup"=>{
-                        store.delete_backup(key,&id,&id).map_err(|e|e.to_string())?;
-                        format!("Backup {} eliminato dal catalogo. Chunk condivisi conservati fino al GC sicuro.",&id)
+                        let moved=store.delete_backup_rebase(key,&id,&id)
+                            .map_err(|e|e.to_string())?;
+                        format!("Backup {} rimosso e {} successori riconciliati. Chunk condivisi conservati fino alla garbage collection.",&id,moved)
+                    },
+                    "gc-preview" | "gc-collect"=>{
+                        let grace=gc_grace.parse::<u64>()
+                            .map_err(|_|"Ore di conservazione GC non valide")?;
+                        let report=store.garbage_collect(key,grace,action=="gc-collect")
+                            .map_err(|e|e.to_string())?;
+                        format!("GC {}: {} chunk candidati, {} stripe obsolete, {} chunk vincolati da parità condivisa; {} B recuperabili; eliminati {} chunk e {} stripe ({} B).",
+                            if action=="gc-preview"{"ANTEPRIMA"}else{"ESEGUITA"},
+                            report.orphan_chunk_candidates,report.obsolete_stripe_candidates,
+                            report.blocked_chunks_by_shared_parity,
+                            report.reclaimable_bytes,report.deleted_chunks,
+                            report.deleted_stripes,report.reclaimed_bytes)
+                    },
+                    "info"=>{
+                        let info=backup_chain::details(&store,key,&id)
+                            .map_err(|e|e.to_string())?;
+                        let s=&info.snapshot;
+                        format!("Backup {:?} | file {} | non compressi {} B | compressi {} B | deduplicati e compressi {} B | nuove parti incrementali {} B | catena {} snapshot | totale {}",
+                            info.kind,s.file_count,s.uncompressed_bytes,
+                            s.compressed_bytes,s.deduplicated_compressed_bytes,
+                            s.incremental_new_compressed_bytes,info.chain.len(),
+                            info.full_reference_id)
                     },
                     "verify"=>{
-                        let r=store.verify(key,&id).map_err(|e|e.to_string())?;
+                        let r=backup_chain::verify_chain(&store,key,&id,check_chain)
+                            .map_err(|e|e.to_string())?;
                         if !r.healthy{return Err(format!("Integrità compromessa: {}",
                             r.issues.join("; ")))}
-                        format!("Integrità age/HMAC/parità OK: {} chunk in {} file",
-                            r.unique_chunks,r.logical_files)
+                        format!("Integrità verificata: {} backup (catena {}), totale di riferimento {}",
+                            r.verified_ids.len(),
+                            if check_chain {"completa"}else{"singolo"},
+                            r.full_reference_id)
                     },
                     "repair"=>{
                         let n=store.repair(key,&id).map_err(|e|e.to_string())?;
@@ -1091,6 +1752,23 @@ impl NativeApp {
         ui.text_edit_singleline(&mut self.fields.chunk_identity);
         ui.label("Recipient pubblico age");
         ui.text_edit_singleline(&mut self.fields.recipient);
+        egui::ComboBox::from_label("Compressione del NUOVO storage")
+            .selected_text(match self.fields.chunk_compressor.as_str(){
+                "xz"=>"XZ / LZMA2 (livello 6)","gzip"=>"Gzip",
+                "none"=>"Nessuna","zstd"=>"Zstandard",
+                _=>"Zstandard"
+            })
+            .show_ui(ui,|ui|{
+                ui.selectable_value(&mut self.fields.chunk_compressor,"zstd".into(),
+                                    "Zstandard (default, livello 3)");
+                ui.selectable_value(&mut self.fields.chunk_compressor,"xz".into(),
+                                    "XZ / LZMA2 (livello 6)");
+                ui.selectable_value(&mut self.fields.chunk_compressor,"gzip".into(),
+                                    "Gzip");
+                ui.selectable_value(&mut self.fields.chunk_compressor,"none".into(),
+                                    "Nessuna compressione");
+            });
+        ui.label("Il compressore è fissato nello storage cifrato; i backup esistenti restano invariati.");
         ui.horizontal_wrapped(|ui|{
             ui.label("Chunk MiB");ui.text_edit_singleline(&mut self.fields.chunk_size_mib);
             if ui.add_enabled(!self.active,egui::Button::new("Crea storage v1"))
@@ -1099,10 +1777,52 @@ impl NativeApp {
                 .clicked(){self.run_chunk_action("list");}
         });
         ui.separator();
-        ui.label("Etichetta del backup logico completo");
+        ui.label("Etichetta del backup logico");
         ui.text_edit_singleline(&mut self.fields.chunk_label);
+        egui::ComboBox::from_label("Modalità")
+            .selected_text(if self.fields.chunk_mode=="incremental"{"Incrementale"}else{"Totale"})
+            .show_ui(ui,|ui|{
+                ui.selectable_value(&mut self.fields.chunk_mode,"full".into(),"Totale");
+                ui.selectable_value(&mut self.fields.chunk_mode,"incremental".into(),"Incrementale");
+            });
+        if self.fields.chunk_mode=="incremental" {
+            ui.label("Incrementale: seleziona nel browser il backup precedente. I chunk invariati saranno deduplicati.");
+        }
         ui.label("Namespace superiore (opzionale; può contenere cartelle annidate: Roma1/Cluster/VM)");
         ui.text_edit_singleline(&mut self.fields.chunk_top_namespace);
+        ui.separator();
+        ui.heading("Plugin Rust eseguibile → Storage POSIX cifrato");
+        ui.label("Sorgente POSIX, oppure su Linux mount NFS/SMB/SSHFS/GPFS CES preesistente e readonly");
+        egui::ComboBox::from_label("Plugin sorgente")
+            .selected_text(self.fields.plugin_input.clone())
+            .show_ui(ui,|ui|{
+                for id in ["posix","nfs","smb","sshfs","gpfs"] {
+                    ui.selectable_value(&mut self.fields.plugin_input,id.to_string(),id);
+                }
+            });
+        ui.label("Directory sorgente (mountpoint esatto per i filesystem remoti)");
+        ui.text_edit_singleline(&mut self.fields.plugin_source);
+        ui.label("Namespace del plugin nel backup logico");
+        ui.text_edit_singleline(&mut self.fields.plugin_namespace);
+        if self.fields.plugin_input!="posix" {
+            ui.checkbox(&mut self.fields.plugin_snapshot_attested,
+                "Attesto che questa sorgente è uno snapshot coerente su mount read-only");
+            if self.fields.plugin_input=="gpfs" {
+                egui::ComboBox::from_label("Protocollo GPFS CES")
+                    .selected_text(self.fields.plugin_gpfs_access.clone())
+                    .show_ui(ui,|ui|{
+                        for mode in ["ces-nfs","ces-smb"] {
+                            ui.selectable_value(&mut self.fields.plugin_gpfs_access,
+                                mode.to_string(),mode);
+                        }
+                    });
+            }
+            ui.label("La dichiarazione NON verifica indipendentemente lo snapshot remoto né ACL/xattr.");
+        }
+        if ui.add_enabled(!self.active,
+            egui::Button::new("Crea backup tramite plugin nativo Rust").fill(VIOLET))
+            .clicked(){self.run_chunk_action("plugin-backup");}
+        ui.separator();
         ui.label("Directory Git (opzionale; preparata dal motore/provider)");
         ui.text_edit_singleline(&mut self.fields.chunk_git);
         ui.label("Directory CI / Actions (opzionale)");
@@ -1119,9 +1839,9 @@ impl NativeApp {
         egui::ScrollArea::vertical().max_height(300.0).show(ui,|ui|{
             for backup in backup_list {
                 let selected=self.chunk_selected==backup.id;
-                let name=format!("{} {} [{}] ({} file) · {}",
+                let name=format!("{} {:?} {} [{}] ({} file) · {}",
                     if backup.protected {"🔒 PROTETTO"} else {"◯"},
-                    backup.label,
+                    backup.kind,backup.label,
                     if backup.top_namespace.is_empty() {"/"}else{&backup.top_namespace},
                     backup.entries.len(),&backup.id[..12]);
                 if ui.selectable_label(selected,name).clicked() {
@@ -1153,6 +1873,10 @@ impl NativeApp {
             } else {
                 "Questo backup non è protetto. Puoi attivare la protezione in qualsiasi momento."
             });
+            ui.label(format!("Tipo: {:?} · precedente: {}",
+                backup.kind,backup.parent_id.as_deref().unwrap_or("nessuno")));
+            if ui.add_enabled(!self.active,egui::Button::new("Informazioni e dimensioni della catena"))
+                .clicked(){self.run_chunk_action("info");}
             ui.horizontal_wrapped(|ui|{
                 if !backup.protected {
                     if ui.add_enabled(!self.active,egui::Button::new("🔒 Proteggi backup"))
@@ -1174,6 +1898,8 @@ impl NativeApp {
         ui.add(egui::TextEdit::multiline(&mut self.fields.chunk_selection).desired_rows(3));
         ui.label("Nuova directory destinazione (restore, ZIP, import o copia storage)");
         ui.text_edit_singleline(&mut self.fields.chunk_destination);
+        ui.checkbox(&mut self.fields.chunk_verify_full_chain,
+            "Verifica completa catena (default, dal full fino a questo incremento)");
         ui.horizontal_wrapped(|ui|{
             if ui.add_enabled(!self.active,egui::Button::new("Verifica integrità"))
                 .clicked(){self.run_chunk_action("verify");}
@@ -1193,6 +1919,18 @@ impl NativeApp {
             if ui.add_enabled(!self.active,egui::Button::new("Copia storage verificato"))
                 .clicked(){self.run_chunk_action("relocate");}
         });
+        ui.separator();
+        ui.heading("Garbage collection: libera spazio solo dopo il purge");
+        ui.label("Un purge elimina o riconcilia i manifest, ma NON cancella i chunk. La GC usa un periodo di sicurezza e rispetta i riferimenti di tutti i backup.");
+        ui.horizontal_wrapped(|ui|{
+            ui.label("Grace period (ore, minimo 24):");
+            ui.text_edit_singleline(&mut self.fields.chunk_gc_grace);
+            if ui.add_enabled(!self.active,egui::Button::new("Anteprima spazio liberabile"))
+                .clicked(){self.run_chunk_action("gc-preview");}
+            if ui.add_enabled(!self.active,egui::Button::new("Esegui GC..."))
+                .clicked(){self.chunk_confirmation=Some(("gc-collect".into(),"GC".into()));}
+        });
+        ui.label("Le stripe di parità miste (chunk ancora utilizzati e orfani) restano integre finché il repack non è certificato.");
         ui.label("File JSON con gli archivi tar.gz.age legacy da riunire nello stesso backup");
         ui.text_edit_singleline(&mut self.fields.chunk_legacy_json);
         if ui.add_enabled(!self.active,egui::Button::new("Migra archivi legacy nel manifest unico"))
@@ -1212,7 +1950,15 @@ impl NativeApp {
         ui.text_edit_singleline(&mut self.fields.max_runs);
         ui.label("Cartella Dropbox di origine");
         ui.text_edit_singleline(&mut self.fields.dropbox_path);
-        ui.label("Le password private non vengono mai salvate nel file di configurazione.");
+        ui.label("Le impostazioni salvate contengono soltanto preferenze NON segrete.");
+        if ui.add_enabled(!self.active,egui::Button::new("Salva impostazioni")).clicked(){
+            match build_native_prefs(&self.fields,&self.provider,&self.update_channel)
+                .and_then(|prefs|native_save_at(&native_settings_path(),&prefs)){
+                Ok(())=>self.status="Impostazioni native salvate in file privato".into(),
+                Err(error)=>self.status=format!("Impostazioni rifiutate: {error}"),
+            }
+        }
+        ui.label(RichText::new(&self.status).color(MUTED));
         if ui.button("Aggiorna archivi").clicked() {
             self.rescan();
             self.status = "Inventario aggiornato".into();
@@ -1286,6 +2032,7 @@ impl NativeApp {
                 ui.label("Native Rust desktop");
                 ui.separator();
                 ui.label(format!("Versione: {VERSION}"));
+                ui.label(format!("Build: {BUILD_SHA}"));
                 ui.label(format!("Autore: {AUTHOR}"));
                 ui.label("Licenza: EUPL-1.2");
                 ui.label("Sicurezza: age / scrypt / AES-256-GCM");
@@ -1302,7 +2049,19 @@ impl eframe::App for NativeApp {
     fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
         if let Some(frames) = &mut self.smoke_frames {
             *frames += 1;
-            if *frames >= 3 {
+            // A single native GUI process visits every sidebar page instead
+            // of re-running the entire UI test ten times.
+            let index=(*frames-1)/3;
+            if index<Page::ALL.len(){
+                self.page=Page::ALL[index];
+                if (*frames-1)%3==0{
+                    println!("RUST_GUI_PAGE_SMOKE={}",self.page.label());
+                }
+            }else if *frames==Page::ALL.len()*3+1{
+                self.about=true;
+                println!("RUST_GUI_PAGE_SMOKE=About");
+            }
+            if *frames>=Page::ALL.len()*3+4{
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
             ctx.request_repaint_after(Duration::from_millis(90));
@@ -1312,6 +2071,19 @@ impl eframe::App for NativeApp {
             self.unlock_screen(ctx);
             if self.about { self.about(ctx); }
             return;
+        }
+        if self.smoke_frames.is_none()&&!self.update_checked{self.check_native_updates();}
+        self.poll_native_updates(ctx);
+        if let Some(info)=&self.update_info{
+            if BUILD_SHA.len()==40&&info.source_commit!=BUILD_SHA&&info.asset.is_some(){
+                let message=format!("Release {} disponibile sul canale {}. Verificare prima di aggiornare.",info.tag,info.channel);
+                egui::TopBottomPanel::bottom("native-release-notice").show(ctx,|ui|{
+                    ui.horizontal_wrapped(|ui|{
+                        ui.label(message);
+                        if ui.button("Aggiornamenti").clicked(){self.page=Page::Updates;}
+                    });
+                });
+            }
         }
         if self.active { ctx.request_repaint_after(Duration::from_millis(100)); }
         egui::TopBottomPanel::top("app-toolbar").frame(egui::Frame::none().fill(NAVY))
@@ -1372,6 +2144,7 @@ impl eframe::App for NativeApp {
                         Page::Restore => self.restore(ui),
                         Page::Storage => self.storage(ui),
                         Page::Plugins => self.plugins(ui),
+                        Page::Server => self.server_page(ui),
                         Page::Vault => self.vault(ui),
                         Page::Updates => self.updates(ui),
                         Page::Settings => self.settings(ui),
@@ -1383,20 +2156,26 @@ impl eframe::App for NativeApp {
             let mut open=true;
             egui::Window::new(if operation=="unprotect-backup" {
                     "Conferma rimozione protezione"
+                } else if operation=="gc-collect" {
+                    "Conferma garbage collection fisica"
                 } else { "Conferma eliminazione backup" })
                 .collapsible(false).resizable(false)
                 .open(&mut open).show(ctx,|ui|{
                     ui.label(if operation=="unprotect-backup" {
                         "Il backup tornerà eliminabile manualmente o tramite retention, se scaduto."
+                    } else if operation=="gc-collect" {
+                        "La garbage collection ELIMINERÀ FISICAMENTE solo ciphertext orfani oltre il grace period. I chunk delle stripe condivise restano preservati."
                     } else {
-                        "Verrà eliminato il manifest logico. I chunk condivisi rimangono fino a GC sicura."
+                        "I successori verranno ricondotti al backup precedente, o promossi a full. Solo il manifest sarà rimosso; i chunk resteranno fino alla GC."
                     });
                     ui.monospace(&backup_id);
                     ui.horizontal(|ui|{
                         if ui.button("Annulla").clicked(){self.chunk_confirmation=None;}
                         if ui.button("Conferma operazione").clicked(){
                             self.chunk_confirmation=None;
-                            self.chunk_selected=backup_id.clone();
+                            if operation!="gc-collect" {
+                                self.chunk_selected=backup_id.clone();
+                            }
                             self.run_chunk_action(&operation);
                         }
                     });
@@ -1449,6 +2228,59 @@ fn configure_bundled_helpers() {
     }
 }
 
+/// On virtual Windows hosts (including GitHub's Windows 2025 runner) a D3D12
+/// device may be present only as Microsoft WARP. eframe 0.30 explicitly asks
+/// wgpu for force_fallback_adapter=false, so the default window cannot start.
+/// Create the real D3D12 WARP device instead and give eframe its real adapter,
+/// device and queue. This is actual egui rendering, not a placeholder window.
+#[cfg(windows)]
+fn windows_warp_wgpu() -> Result<eframe::egui_wgpu::WgpuConfiguration,String> {
+    use eframe::{egui_wgpu::WgpuSetup, wgpu};
+    let instance=wgpu::Instance::new(wgpu::InstanceDescriptor{
+        backends:wgpu::Backends::DX12, ..Default::default()
+    });
+    let adapter=pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions{
+        power_preference:wgpu::PowerPreference::LowPower,
+        compatible_surface:None,
+        force_fallback_adapter:true,
+    })).ok_or("No genuine Microsoft WARP / CPU D3D12 adapter is available")?;
+    let info=adapter.get_info();
+    if !matches!(info.device_type,wgpu::DeviceType::Cpu|wgpu::DeviceType::Other){
+        return Err(format!("Software renderer unexpectedly selected non-CPU device: {}",info.name));
+    }
+    let limits=wgpu::Limits{max_texture_dimension_2d:8192.min(adapter.limits().max_texture_dimension_2d),
+        ..wgpu::Limits::downlevel_defaults()};
+    let (device,queue)=pollster::block_on(adapter.request_device(
+        &wgpu::DeviceDescriptor{
+            label:Some("Multi Backup Windows CPU renderer"),
+            required_features:wgpu::Features::empty(),
+            required_limits:limits,
+            memory_hints:wgpu::MemoryHints::default(),
+        },None)).map_err(|e|format!("Cannot initialize genuine software device: {e}"))?;
+    let mut config=eframe::egui_wgpu::WgpuConfiguration::default();
+    config.wgpu_setup=WgpuSetup::Existing{
+        instance:Arc::new(instance),
+        adapter:Arc::new(adapter),
+        device:Arc::new(device),
+        queue:Arc::new(queue),
+    };
+    println!("MULTI_BACKUP_GUI_RENDERER=Windows_D3D12_WARP name={}",info.name);
+    Ok(config)
+}
+
+#[cfg(windows)]
+fn windows_requires_software_renderer()->bool{
+    use eframe::wgpu;
+    // Explicit opt-in is useful for verifying WARP on actual GPU hosts.
+    if std::env::var_os("MULTI_BACKUP_FORCE_WARP").is_some(){return true;}
+    let instance=wgpu::Instance::new(wgpu::InstanceDescriptor{
+        backends:wgpu::Backends::DX12,..Default::default()
+    });
+    !instance.enumerate_adapters(wgpu::Backends::DX12)
+        .iter().any(|a|matches!(a.get_info().device_type,
+            wgpu::DeviceType::DiscreteGpu|wgpu::DeviceType::IntegratedGpu|wgpu::DeviceType::VirtualGpu))
+}
+
 fn main() -> eframe::Result {
     configure_bundled_helpers();
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -1461,16 +2293,204 @@ fn main() -> eframe::Result {
         assert!(image::load_from_memory(include_bytes!("../../assets/icon-256.png")).is_ok());
         assert_eq!(progress_rgb(0.), (232,32,32));
         assert_eq!(progress_rgb(100.), (32,232,32));
+        assert_eq!(matching_providers("").len(),plugins::CATALOG.len());
+        assert!(matching_providers("gpfs").iter().any(|p|p.id=="gpfs"));
         println!("Native Rust GUI self-test OK"); return Ok(());
     }
     let smoke = args.len() == 1 && args[0] == "--smoke";
-    let options = eframe::NativeOptions {
+    // Documentation screenshots MUST come from the real running Rust app.
+    // Explicit opt-in refuses accidental captures from a normal user session.
+    let docs_page=if args.len()==2 && args[0]=="--docs-page" {
+        if std::env::var("MULTI_BACKUP_DOCUMENTATION_CAPTURE").ok().as_deref()!=Some("1"){
+            eprintln!("Documentation capture needs a disposable profile and explicit opt-in");
+            std::process::exit(2);
+        }
+        let match_page=Page::ALL.into_iter().find(|p|p.label()==args[1]);
+        if match_page.is_none(){
+            eprintln!("Unknown Rust GUI documentation capture page");
+            std::process::exit(2);
+        }
+        match_page
+    }else{None};
+    #[cfg(windows)]
+    let software_rendering=windows_requires_software_renderer();
+    #[cfg(windows)]
+    let mesa_software_rendering=std::env::var_os("MULTI_BACKUP_FORCE_LLVMPIPE").is_some() ||
+        (software_rendering && std::env::var_os("MULTI_BACKUP_FORCE_WARP").is_none());
+    let mut options = eframe::NativeOptions {
+        #[cfg(windows)]
+        renderer: if mesa_software_rendering { eframe::Renderer::Glow } else { eframe::Renderer::Wgpu },
         viewport: egui::ViewportBuilder::default()
             .with_title(format!("Multi Backup · {VERSION}"))
             .with_inner_size([1320.0, 890.0])
             .with_min_inner_size([860.0, 620.0]),
         ..Default::default()
     };
-    eframe::run_native("Multi Backup", options,
-        Box::new(move |cc| Ok(Box::new(NativeApp::new(&cc.egui_ctx, smoke)))))
+    #[cfg(windows)]
+    if software_rendering && !mesa_software_rendering {
+        // Request a real WARP D3D12 device; fail closed if no such adapter can
+        // create a real surface. No synthetic PASS in software-only CI.
+        options.wgpu_options=match windows_warp_wgpu(){
+            Ok(config)=>config,
+            Err(error)=>{
+                eprintln!("No actual Windows software GUI renderer: {error}");
+                return Err(eframe::Error::Wgpu(
+                    eframe::egui_wgpu::WgpuError::NoSuitableAdapterFound));
+            }
+        };
+    }
+    // Do not turn graphical-runner failure into a fake green smoke.
+    // Real backend errors are reported and returned to the caller.
+    let result=eframe::run_native("Multi Backup", options,
+        Box::new(move |cc| {
+            #[cfg(windows)]
+            if mesa_software_rendering {
+                use eframe::glow::HasContext;
+                // Verify the REAL native GL renderer, not only an environment
+                // variable, before counting the Windows GPU-less GUI as PASS.
+                let gl=cc.gl.as_ref().ok_or_else(||std::io::Error::other(
+                    "Cannot create a native Windows OpenGL context"))?;
+                let renderer=unsafe {gl.get_parameter_string(eframe::glow::RENDERER)};
+                if !renderer.to_ascii_lowercase().contains("llvmpipe") {
+                    return Err(std::io::Error::other(
+                        format!("Mesa software renderer required; actual OpenGL adapter={renderer}")).into());
+                }
+                println!("MULTI_BACKUP_GUI_RENDERER=Windows_Mesa_LLVMpipe actual={renderer}");
+            }
+            let mut app=NativeApp::new(&cc.egui_ctx,smoke);
+            if let Some(page)=docs_page{app.page=page;}
+            Ok(Box::new(app))
+        }));
+    if let Err(ref failure)=result {
+        eprintln!("Native GUI startup failed: {failure}");
+    }
+    result
+}
+
+#[cfg(test)]
+mod provider_gui_tests{
+    use super::*;
+    #[test]
+    fn monitor_v1_readonly_payload_is_validated_and_rendered_multiline(){
+        let status=serde_json::json!({
+            "schema":1,"read_only":true,
+            "cluster":{"replicas":[{"id":"worker-a","healthy":true},
+                                   {"id":"worker-b","healthy":false}],
+                       "jobs":[{"status":"queued"},{"status":"failed"}]},
+            "database":{"database":{"role":"primary"}}
+        });
+        let agents=serde_json::json!({
+            "schema":1,"read_only":true,
+            "agents":{"total":3,"online":2,"approved":1,"revoked":1}
+        });
+        let text=summarize_monitor_status(&status,&agents).unwrap();
+        assert!(text.contains("Cluster: 2 repliche, 1 attive\nJob:"));
+        assert!(text.contains("PostgreSQL: primary\nAgenti: 3 totali"));
+        assert!(text.contains("Replica worker-b: NON DISPONIBILE\n"));
+        assert!(!text.contains("\\n"),"GUI must show real line breaks");
+        let mut malformed=agents.clone();
+        malformed["agents"]["online"]=serde_json::Value::Null;
+        assert!(summarize_monitor_status(&status,&malformed).is_err());
+        let mut unsafe_status=status.clone();
+        unsafe_status["read_only"]=serde_json::json!(false);
+        assert!(summarize_monitor_status(&unsafe_status,&agents).is_err());
+    }
+    #[test]
+    fn every_catalog_plugin_is_discoverable_and_missing_plugins_are_not_invented(){
+        assert_eq!(matching_providers("").len(),plugins::CATALOG.len());
+        assert_eq!(matching_providers("   ").len(),plugins::CATALOG.len());
+        assert_eq!(matching_providers("GPFS").len(),1);
+        assert_eq!(matching_providers("missing-provider-not-registered").len(),0);
+        for id in ["github","dropbox","pbs","proxmox","vmware","ovirt",
+                   "gpfs","nfs","smb","postgresql","anti-ransomware-vault"]{
+            assert!(matching_providers(id).iter().any(|d|d.id==id));
+        }
+    }
+    #[test]
+    fn native_settings_include_no_secret_and_are_privately_written(){
+        let mut fields=Fields::default();
+        fields.output="/tmp/backup".into();
+        fields.max_runs="5".into();
+        fields.password="SECRET_PASSWORD_NEVER_SAVE".into();
+        fields.identity="SECRET_AGE_IDENTITY_NEVER_SAVE".into();
+        let prefs=build_native_prefs(&fields,"github","stable").unwrap();
+        assert!(!prefs.to_string().contains("SECRET_PASSWORD"));
+        assert!(!prefs.to_string().contains("SECRET_AGE_IDENTITY"));
+        let d=std::env::temp_dir().join(format!("mb-desktop-prefs-{}-{}",
+            std::process::id(),std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        let path=d.join("prefs.json");
+        native_save_at(&path,&prefs).unwrap();
+        let saved:serde_json::Value=serde_json::from_reader(
+            std::fs::File::open(&path).unwrap()).unwrap();
+        assert_eq!(saved["backup_ci_runs"],5);
+        #[cfg(unix)]{
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode()&0o777,0o600);
+        }
+        std::fs::remove_dir_all(d).unwrap();
+    }
+    #[test]
+    fn private_api_config_is_not_written_to_native_preferences(){
+        let mut fields=Fields::default();
+        fields.max_runs="5".into();
+        fields.plugin_api_config="/private/not-to-be-saved/pve.json".into();
+        fields.plugin_pve_guest_id="101".into();
+        let prefs=build_native_prefs(&fields,"github","stable").unwrap();
+        assert!(!prefs.to_string().contains("not-to-be-saved"));
+        assert!(!prefs.to_string().contains("plugin_pve_guest_id"));
+    }
+    #[test]
+    fn bad_provider_or_limits_cannot_be_persisted(){
+        let mut fields=Fields::default();
+        fields.max_runs="5000".into();
+        assert!(build_native_prefs(&fields,"github","stable").is_err());
+        fields.max_runs="5".into();
+        assert!(build_native_prefs(&fields,"unregistered","stable").is_err());
+        assert!(build_native_prefs(&fields,"github","beta").is_err());
+        assert!(build_native_prefs(&fields,"github","rc").is_ok());
+    }
+    #[test]
+    fn server_monitor_only_allows_bare_https_without_embedded_secrets(){
+        assert!(validated_monitor_origin("https://example.test:8443").is_ok());
+        for uri in ["http://example.test:8443",
+                    "https://user:password@example.test",
+                    "https://example.test/v1/status",
+                    "https://example.test/?token=secret",
+                    "https://example.test/#secret",
+                    "not an endpoint"]{
+            assert!(validated_monitor_origin(uri).is_err(),"{uri}");
+        }
+    }
+    #[test]
+    fn native_settings_never_persist_monitor_token_or_server_origin(){
+        let mut f=Fields::default();
+        f.max_runs="5".into();
+        f.server_monitor_origin="https://private.example.test:8443".into();
+        f.server_monitor_token_file="/private/monitor-secret".into();
+        let prefs=build_native_prefs(&f,"github","stable").unwrap();
+        assert!(!prefs.to_string().contains("private.example.test"));
+        assert!(!prefs.to_string().contains("monitor-secret"));
+    }
+    #[test]
+    fn no_catalog_source_is_implicitly_production_ready(){
+        assert!(!plugins::CATALOG.is_empty());
+        let ready=plugins::CATALOG.iter().filter(|p|
+            matches!(p.backup_input,plugins::Stage::Ready) ||
+            matches!(p.backup_output,plugins::Stage::Ready)).collect::<Vec<_>>();
+        assert_eq!(ready.iter().map(|p|p.id).collect::<Vec<_>>(),
+            vec!["github","posix","s3","webdav","nfs","smb","cephfs","glusterfs","lustre","hdfs","afs","owncloud","nextcloud","rbd",
+                 "iscsi","lvm","nvmeof","pbs","kubernetes","vmware","mysql","postgresql","oracle","ssh","sshfs","mail-server","tape-library","anti-ransomware-vault"]);
+        assert!(ready.iter().all(|p|p.ready_scope.is_some()),
+            "Every visible Ready label must reveal the exact supported scope");
+        assert!(plugins::CATALOG.iter().filter(|p|p.ready_scope.is_none())
+            .all(|p|p.backup_input!=plugins::Stage::Ready &&
+                     p.backup_output!=plugins::Stage::Ready));
+        // READY is identified by stable plugin ID, never display/catalog index.
+        assert!(plugins::find("posix").unwrap().ready_scope.unwrap().contains("content_only"));
+        assert!(plugins::find("postgresql").unwrap().ready_scope.unwrap().contains("single_database"));
+        assert!(plugins::find("s3").unwrap().ready_scope.unwrap().contains("version_pinned"));
+        assert!(plugins::find("anti-ransomware-vault").unwrap().ready_scope.unwrap()
+            .contains("object_lock_compliance"));
+    }
 }

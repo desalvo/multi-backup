@@ -1,9 +1,22 @@
 # syntax=docker/dockerfile:1
 FROM rust:1-bookworm AS builder
 WORKDIR /build
+ARG GITHUB_SHA=local
+ARG GITHUB_REF=refs/heads/local
+ENV GITHUB_SHA=${GITHUB_SHA} GITHUB_REF=${GITHUB_REF}
 COPY rust/ rust/
 COPY rust-server/ rust-server/
-RUN cargo build --manifest-path rust-server/Cargo.toml --release
+RUN cargo build --locked --manifest-path rust-server/Cargo.toml --release
+
+# Optional LXC appliance build; not part of the OCI runtime image.
+FROM builder AS lxc-builder
+# Bookworm's updated archive keyring includes Trixie signing keys.
+RUN apt-get update && apt-get install -y --no-install-recommends debian-archive-keyring && rm -rf /var/lib/apt/lists/*
+RUN cargo build --manifest-path rust/Cargo.toml --release --bin multi-backup-native --target-dir /build/rust-server/target
+
+COPY deploy/lxc/allowlist.rs /build/lxc-allowlist.rs
+RUN rustc --edition=2021 --test /build/lxc-allowlist.rs -o /tmp/lxc-allowlist-tests && /tmp/lxc-allowlist-tests \
+    && rustc --edition=2021 -O /build/lxc-allowlist.rs -o /build/rust-server/target/release/multi-backup-net-allowlist
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends age ca-certificates tini \

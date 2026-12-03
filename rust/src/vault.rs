@@ -8,8 +8,8 @@ use rand::{rngs::OsRng, RngCore};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
-    fs::{self, File},
-    io::{Read, Write},
+    fs,
+    io::Write,
     path::Path,
     process::{Command, Stdio},
 };
@@ -52,23 +52,9 @@ fn validate_password(password: &str, creating: bool) -> VaultResult<()> {
 }
 
 fn open(path: &Path, password: &str) -> VaultResult<(Zeroizing<Vec<u8>>, String)> {
-    let meta = fs::symlink_metadata(path)?;
-    if !meta.file_type().is_file() || meta.len() == 0 || meta.len() > MAX_BYTES {
-        return Err("Invalid or unsafe encrypted identity vault".into());
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        if meta.permissions().mode() & 0o077 != 0 {
-            return Err("Encrypted vault permissions must be mode 0600".into());
-        }
-    }
     validate_password(password, false)?;
-    let mut raw = Vec::with_capacity(meta.len() as usize);
-    File::open(path)?.take(MAX_BYTES + 1).read_to_end(&mut raw)?;
-    if raw.len() as u64 > MAX_BYTES {
-        return Err("Vault exceeds permitted size".into());
-    }
+    // Use the same bounded, descriptor-verified reader as provider credentials.
+    let raw = Zeroizing::new(crate::protected_config::read_owner_only(path, MAX_BYTES)?);
     let envelope: Envelope = serde_json::from_slice(&raw)?;
     if envelope.schema != 1 || envelope.kdf != "scrypt" ||
        envelope.n != 32_768 || envelope.r != 8 || envelope.p != 1 ||
@@ -253,7 +239,7 @@ pub fn change_password(path: &Path, password: &str, new_password: &str)
     -> VaultResult<String>
 {
     let (identity, recipient) = open(path, password)?;
-    let original = fs::read(path)?; // only encrypted bytes; retained for rollback
+    let original = crate::protected_config::read_owner_only(path, MAX_BYTES)?; // bounded encrypted bytes for rollback
     let replacement = seal(&identity, &recipient, new_password)?;
     save_vault(path, &replacement, true)?;
     match verify(path, new_password) {
@@ -288,4 +274,30 @@ mod tests {
         }
         assert!(verify(&file, "anything").is_err());
     }
+    #[cfg(unix)]
+    #[test]
+    fn encrypted_identity_rejects_aliases_and_insecure_permissions() {
+        use std::os::unix::fs::{symlink, PermissionsExt};
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("test.agevault");
+        // Valid synthetic identity format; never a live user's key.
+        let recipient = "age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq";
+        let password = "synthetic-password-for-test";
+        let envelope = seal(b"AGE-SECRET-KEY-FAKE123", recipient, password).unwrap();
+        save_vault(&file, &envelope, false).unwrap();
+        assert_eq!(verify(&file, password).unwrap(), recipient);
+        let link = tmp.path().join("symlink");
+        symlink(&file, &link).unwrap();
+        assert!(verify(&link, password).is_err());
+        let hard = tmp.path().join("hard-link");
+        fs::hard_link(&file, &hard).unwrap();
+        assert!(verify(&file, password).is_err());
+        assert!(verify(&hard, password).is_err());
+        fs::remove_file(hard).unwrap();
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(verify(&file, password).is_err());
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
+        assert_eq!(verify(&file, password).unwrap(), recipient);
+    }
+
 }

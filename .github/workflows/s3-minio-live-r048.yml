@@ -1,0 +1,36 @@
+name: Multi Backup - real MinIO S3 Object Lock Rust acceptance
+on:
+  workflow_call:
+    inputs:
+      run_under_scoped_ready:
+        required: true
+        type: boolean
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: multi-backup-s3-worm-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+jobs:
+  minio-real:
+    if: inputs.run_under_scoped_ready == true || github.event_name == 'workflow_dispatch' || github.event.label.name == 'run-minio-ci'
+    name: Actual MinIO server, Compliance Object Lock, encrypted Rust restore
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+      - name: Prepare isolated official-source MinIO and native backup tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y age
+          python3 -m pip install 'awscli>=1.42,<2'
+          bash -n scripts/ci/s3-worm-minio-live.sh
+      - name: Compile native Rust vault executable
+        run: cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - name: Execute REAL MinIO S3 WORM acceptance (no mock, no release)
+        run: bash scripts/ci/s3-worm-minio-live.sh

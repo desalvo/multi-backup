@@ -1,0 +1,23 @@
+name: Multi Backup - real rclone TLS and synthetic cloud-file backup r241
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  encrypted-file-roundtrip:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install real rclone, age and HTTPS fixture tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age rclone openssl jq
+          bash -n scripts/ci/test-cloud-files-r241.sh
+      - name: Compile actual native cloud adapter
+        run: |
+          cargo test --manifest-path rust/Cargo.toml --lib cloud_drive
+          cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - name: Real TLS WebDAV transport with ownCloud and Nextcloud profiles, synthetic Google and Microsoft transport
+        run: bash scripts/ci/test-cloud-files-r241.sh

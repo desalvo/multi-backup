@@ -1,0 +1,12 @@
+# Issue #58: reviewed historical findings only. No path/rule-wide exclusions.
+# Local disposable WebDAV fixture, same test-only authentication at two lines.
+0a7c8c34fdd1073de754fbf9ae5183c2ba4934cd:scripts/ci/test-cloud-files-r241.sh:curl-auth-user:33
+0a7c8c34fdd1073de754fbf9ae5183c2ba4934cd:scripts/ci/test-cloud-files-r241.sh:curl-auth-user:36
+# Public source commit identifiers in release evidence, not API keys.
+17104ed6bf161773480fef47be8994bf1dc4c8de:docs/HANDOFF.md:generic-api-key:1102
+17104ed6bf161773480fef47be8994bf1dc4c8de:docs/DEVELOPMENT_STATUS.md:generic-api-key:1234
+# Synthetic sequential UUID used only in the Rust unit test fixture.
+6b66442f52d334d2710db80bc6224bce1a542b12:rust/src/virtualization_inventory.rs:generic-api-key:151
+# OpenAFS lab documentation, no keytab/token value.
+32b8dbde94c0fd0d4828b08252f13d2ab170b4c5:docs/AGENTS_AFS_R039_IT.md:generic-api-key:121
+b3d47c0b59f66e1326ff3738be30d96f1e348d55:docs/AGENTS_AFS_R039_IT.md:generic-api-key:121

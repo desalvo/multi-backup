@@ -1,0 +1,39 @@
+name: Multi Backup - real HDFS Kerberos privacy acceptance
+on:
+  push:
+    branches: ["feature/r218-mobile-clients"]
+    paths:
+      - ".github/workflows/hdfs-live-r242.yml"
+      - "scripts/ci/test-hdfs-r242.sh"
+      - "rust/src/cloud_drive.rs"
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mb-hdfs-r242-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  hdfs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install genuine Kerberos client, rclone and age
+        run: |
+          sudo apt-get update -qq
+          sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends age rclone krb5-user jq
+          bash -n scripts/ci/test-hdfs-r242.sh
+      - name: Build exact-source CLI and test secure profile guards
+        run: |
+          cargo test --manifest-path rust/Cargo.toml --lib cloud_drive
+          cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - name: Run real HDFS software with authenticated encrypted transport
+        run: bash scripts/ci/test-hdfs-r242.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r242-hdfs-evidence
+          path: hdfs-evidence/
+          retention-days: 21
+          if-no-files-found: warn
