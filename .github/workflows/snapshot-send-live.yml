@@ -4,6 +4,7 @@ on:
     branches: ["feature/**"]
     paths:
       - "rust/src/snapshot_send.rs"
+      - "rust/src/snapshot_archive.rs"
       - "rust/src/https_object.rs"
       - "rust/src/bin/multi-backup-native.rs"
       - "scripts/ci/snapshot-send-live.sh"

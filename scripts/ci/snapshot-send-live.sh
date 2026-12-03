@@ -89,3 +89,55 @@ cmp "$SOURCE/nested/text" "$DEST/nested/text"
 test "$(stat -c %a "$DEST/nested/text")" = 640
 test "$(stat -c %i "$DEST/nested/text")" = "$(stat -c %i "$DEST/hardlink")"
 echo "PASS genuine $KIND full native snapshot B-In age stream and independent native receive content/mode/hardlink verification; no plugin R-Out claim"
+
+# Native filesystem repository, separate from the source snapshot.
+if [ "$KIND" = zfs ];then
+ ROOT="$W/archive-root"
+ zfs create -o mountpoint="$ROOT" -o exec=off -o setuid=off -o devices=off "$POOL/archive"
+ DG=$(zfs get -H -p -o value guid "$POOL/archive")
+ IDENT="$PG:$DG"
+else
+ ROOT="$W/receive/archive"
+ btrfs subvolume create "$ROOT"
+ DU=$(btrfs subvolume show "$ROOT"|awk '$1=="UUID:"{print $2}')
+ DI=$(btrfs subvolume show "$ROOT"|awk '$1=="Subvolume"&&$2=="ID:"{print $3}')
+ DF=$(blkid -p -s UUID -o value "$DST_LOOP")
+ IDENT="$DF:$DU"
+fi
+mkdir -m 700 "$ROOT/multi-backup-archives"
+DEV=$(stat -c %d "$ROOT/multi-backup-archives");INO=$(stat -c %i "$ROOT/multi-backup-archives")
+if [ "$KIND" = zfs ];then
+ jq -n --arg dataset "$POOL/archive" --arg pool_guid "$PG" --arg dataset_guid "$DG" --arg root "$ROOT" \
+ --argjson archive_dev "$DEV" --argjson archive_ino "$INO" \
+ '{provider:"zfs",dataset:$dataset,pool_guid:$pool_guid,dataset_guid:$dataset_guid,root:$root,archive_dev:$archive_dev,archive_ino:$archive_ino}' > "$W/archive.json"
+else
+ jq -n --arg root "$ROOT" --arg filesystem_uuid "$DF" --arg subvolume_uuid "$DU" --argjson subvolume_id "$DI" \
+ --argjson archive_dev "$DEV" --argjson archive_ino "$INO" \
+ '{provider:"btrfs",root:$root,filesystem_uuid:$filesystem_uuid,subvolume_uuid:$subvolume_uuid,subvolume_id:$subvolume_id,archive_dev:$archive_dev,archive_ino:$archive_ino}' > "$W/archive.json"
+fi
+jq '.archive_ino+=1' "$W/archive.json" > "$W/wrong-archive.json"
+age-keygen -o "$W/wrong-age" >/dev/null 2>&1
+CSHA=$(sha256sum "$W/snapshot.age"|cut -d' ' -f1);CBYTES=$(stat -c %s "$W/snapshot.age")
+CONFIRM="NEW-SNAPSHOT-ARCHIVE:$KIND:$IDENT:$DEV:$INO:snapshot-full.age"
+upload(){
+ "$CLI" plugins snapshot-archive-upload --config "$1" --filename snapshot-full.age --archive "$W/snapshot.age" \
+ --identity "$2" --expected-bytes "$CBYTES" --expected-sha256 "$CSHA" --confirm-target "$3" --json
+}
+if upload "$W/wrong-archive.json" "$W/key" "$CONFIRM" >/dev/null 2>&1;then echo 'FAIL wrong archive inode';exit 1;fi
+if upload "$W/archive.json" "$W/wrong-age" "$CONFIRM" >/dev/null 2>&1;then echo 'FAIL wrong age key';exit 1;fi
+if upload "$W/archive.json" "$W/key" WRONG >/dev/null 2>&1;then echo 'FAIL wrong confirmation';exit 1;fi
+test ! -e "$ROOT/multi-backup-archives/snapshot-full.age"
+upload "$W/archive.json" "$W/key" "$CONFIRM" > "$W/bout.json"
+cmp "$W/snapshot.age" "$ROOT/multi-backup-archives/snapshot-full.age"
+if upload "$W/archive.json" "$W/key" "$CONFIRM" >/dev/null 2>&1;then echo 'FAIL overwrite';exit 1;fi
+recover(){
+ "$CLI" plugins snapshot-archive-recover --config "$W/archive.json" --filename snapshot-full.age \
+ --identity "$1" --expected-bytes "$CBYTES" --expected-sha256 "$CSHA" --destination "$W/recovered.age" --json
+}
+if recover "$W/wrong-age" >/dev/null 2>&1;then echo 'FAIL wrong recovery identity';exit 1;fi
+test ! -e "$W/recovered.age"
+recover "$W/key" > "$W/rin.json"
+cmp "$W/snapshot.age" "$W/recovered.age"
+age -d -i "$W/key" "$W/recovered.age" | cmp "$W/reference.stream" -
+if recover "$W/key" >/dev/null 2>&1;then echo 'FAIL overwrite R-In';exit 1;fi
+echo "PASS genuine $KIND pinned native archive B-Out/R-In, independent content readback and age authentication"
