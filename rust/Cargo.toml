@@ -42,3 +42,12 @@ zip = { version = "=9.9.0", default-features = false, features = ["deflate"] }
 
 # S3 Object Lock PutObject requires Content-MD5 on many endpoints.
 md-5 = "0.10"
+
+[features]
+default = ["legacy-swift"]
+legacy-swift = []
+
+[workspace]
+members = ["plugins/swift"]
+default-members = ["."]
+resolver = "2"
