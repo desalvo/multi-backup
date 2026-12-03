@@ -3,7 +3,11 @@ on:
   push:
     branches: ["feature/**"]
     paths:
-      - 'rust/src/database.rs'
+      - 'scripts/ci/database-dynamic-call.sh'
+      - 'scripts/ci/signed-task-fixture.sh'
+      - 'rust/plugins/logical-database-common/**'
+      - 'rust/plugins/postgresql/**'
+      - 'rust/plugins/mysql/**'
       - 'rust/src/archive.rs'
       - 'rust/src/chunk_store.rs'
       - 'rust/Cargo.toml'
@@ -28,11 +32,13 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y age jq mariadb-client
+          sudo apt-get install -y age jq mariadb-client openssl
           command -v mariadb-binlog
           command -v age-keygen
           docker version
       - name: Build Multi Backup Rust CLI
-        run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+        run: |
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-mysql
       - name: Test real multi-node Galera failure and cross-node PITR
         run: bash scripts/test-mariadb-galera-pitr.sh

@@ -94,7 +94,12 @@ def run():
                   "patroni_api":f"https://{host}:{rest}/",
                   "patroni_expected_members":3}
             src=w/"source.json";private(src,base)
-            source=cmd(CLI,"plugins","database-backup",
+            helper=Path(__file__).with_name("database-dynamic-call.sh").resolve()
+            signed=w/"signed"
+            cmd("bash",helper,signed,"postgresql","setup",timeout=120)
+            def db_task(*args,**kwargs):
+                return cmd("bash",helper,signed,"postgresql",*args,**kwargs)
+            source=db_task("database-backup",
                        "--profile-json",src,"--root",store,
                        "--identity",age,"--label","real-patroni-3-nodes",
                        "--json",timeout=110)
@@ -112,7 +117,7 @@ def run():
                      port=ha.PGPORTS[replica],
                      patroni_api=f"https://{ha.ADDRESSES[replica]}:{ha.RESTPORTS[replica]}/")
             deny=w/"replica.json";private(deny,bad)
-            result=cmd(CLI,"plugins","database-backup",
+            result=db_task("database-backup",
                        "--profile-json",deny,"--root",store,
                        "--identity",age,"--label","unsafe-replica",
                        "--json",okay=False,timeout=35)
@@ -123,7 +128,7 @@ def run():
             target=dict(base,database=restored_db)
             target_path=w/"target.json";private(target_path,target)
             confirm=f"postgresql:{host}:{port}:{restored_db}"
-            result=cmd(CLI,"plugins","database-restore-new",
+            result=db_task("database-restore-new",
                        "--profile-json",target_path,"--root",store,
                        "--identity",age,"--id",backup_id,
                        "--confirm-target",confirm,"--json",timeout=100)
@@ -140,7 +145,7 @@ def run():
                       env=env,timeout=15)
             if query.stdout.strip()!="acknowledged-before-failover":
                 raise RuntimeError("Restored Patroni data missing acknowledged synchronous write")
-            bad_restore=cmd(CLI,"plugins","database-restore-new",
+            bad_restore=db_task("database-restore-new",
                        "--profile-json",target_path,"--root",store,
                        "--identity",age,"--id",backup_id,
                        "--confirm-target",confirm,okay=False,timeout=35)
