@@ -1,4 +1,4 @@
-name: Multi Backup r218 - 20 bounded READY in 36-provider catalog and POSIX acceptance
+name: Multi Backup r218 - 21 bounded READY in 37-provider catalog and POSIX acceptance
 on:
   workflow_call:
   workflow_dispatch:
@@ -56,7 +56,7 @@ jobs:
           mod=runpy.run_path('scripts/ci/readiness-r240.py')
           catalog=json.load(open('/tmp/mb-r215.json'))
           roles=mod['READY_ROLES']
-          assert len(catalog)==36
+          assert len(catalog)==37
           observed={}
           for p in catalog:
               stages=tuple(p[x] for x in mod['FIELDS'])
