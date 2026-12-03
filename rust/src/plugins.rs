@@ -129,7 +129,7 @@ const fn default_access_scope(id: &str) -> AccessScope {
         b"github" | b"dropbox" | b"icloud" | b"google-drive" | b"onedrive" |
         b"s3" | b"webdav" | b"alfresco" | b"owncloud" | b"nextcloud" =>
             AccessScope::Personal,
-        b"rbd" | b"iscsi" | b"fc" | b"nvmeof" | b"proxmox" | b"pbs" |
+        b"rbd" | b"iscsi" | b"fc" | b"lvm" | b"nvmeof" | b"proxmox" | b"pbs" |
         b"vmware" | b"ovirt" | b"tape-library" | b"anti-ransomware-vault" =>
             AccessScope::Administrative,
         _ => AccessScope::Hybrid,
@@ -539,9 +539,12 @@ pub const CATALOG: &[PluginDescriptor] = &[
         "READY only on dedicated Linux lab TGT + initiator: pinned source RO LUN, kernel IQN/LUN WWID/bytes/SHA256, age backup, create-new isolated local TGT target+LUN with byte-for-byte independent readback. Backup direct to remote LUN remains Planned. No arbitrary SAN B-Out, CHAP/multipath, virtual machine quiesce, distributed LVM or physical fencing")
         .with_san_lvm().with_restore_output_stage(READY)
         .with_ready_scope("linux_tgt_loopback_readonly_pinned_snapshot_new_lun_readback; no remote-san/multipath/fencing"),
-    PluginDescriptor::new("fc", "Fibre Channel single-path RO LUN (preview)", DataKind::BlockTransport, PREVIEW, PLAN,
+    PluginDescriptor::new("fc", "Fibre Channel raw and LVM-backed (preview)", DataKind::BlockTransport, PREVIEW, PREVIEW,
         "Externally quiesced read-only FC LUN, pinned initiator/target WWPN, LUN, WWID, bytes and SHA256",
-        "Dedicated Linux CLI preview: authenticated kernel FC topology and read-only block descriptor, encrypted full snapshot and NEW offline raw image recovery. Synthetic topology tests only; no physical FC qualification, multipath, LVM execution, zoning or remote LUN creation. Generic dispatch remains disabled").with_san_lvm().with_restore_output_stage(PLAN),
+        "Dedicated Linux CLI preview: authenticated kernel FC topology and read-only block descriptor, encrypted full snapshot and NEW offline raw image recovery. B-Out/R-In encrypted archives on pinned FC ext4/XFS or FC-backed LVM mount; LVM snapshots use the dedicated LVM adapter. Synthetic topology tests only; no physical FC qualification, multipath, zoning or remote LUN creation. Generic dispatch remains disabled").with_san_lvm().with_restore_output_stage(PLAN),
+    PluginDescriptor::new("lvm", "LVM local and clustered (preview)", DataKind::BlockDevice, PREVIEW, PREVIEW,
+        "Pinned VG/LV UUIDs, quiescent RO snapshot; verified exclusive lvmlockd lock for shared VG",
+        "Dedicated Linux CLI: encrypted snapshot B-In, offline image recovery, encrypted archive B-Out/R-In on exact mounted LV. Local and externally fenced clustered profiles; no shared activation, automatic fencing, raw LV write or provisioning. Generic dispatch disabled").with_san_lvm().with_restore_output_stage(PLAN),
     PluginDescriptor::new("nvmeof", "NVMe/TCP single-controller namespace (bounded READY candidate)", DataKind::BlockTransport, READY, PLAN,
         "Externally quiesced read-only namespace, pinned NQN, NSID, WWID, bytes and SHA256",
         "Dedicated Linux CLI with genuine NVMe/TCP software lab: encrypted full namespace backup and NEW offline raw image recovery. RDMA/FC, multipath, remote namespace provisioning/write and generic dispatch are not qualified").with_restore_output_stage(PLAN)
@@ -934,20 +937,20 @@ mod tests {
         assert!(find("gpfs").unwrap().ready_scope.is_none());
     }
     #[test]
-    fn all_34_requested_input_plugins_and_27_outputs_are_listed() {
+    fn all_35_requested_input_plugins_and_28_outputs_are_listed() {
         let inputs = ["github", "dropbox", "icloud", "google-drive", "onedrive", "posix",
             "s3", "webdav", "nfs", "smb", "cephfs", "rbd", "proxmox", "pbs",
             "kubernetes", "vmware", "ovirt", "mysql", "postgresql", "ssh",
-            "iscsi", "fc", "nvmeof", "glusterfs", "lustre", "gpfs",
+            "iscsi", "fc", "lvm", "nvmeof", "glusterfs", "lustre", "gpfs",
             "hdfs", "afs", "alfresco", "owncloud", "nextcloud", "sshfs",
             "oracle", "mail-server"];
         let outputs = ["posix", "dropbox", "icloud", "s3", "webdav", "cephfs", "nfs", "ssh", "pbs",
-            "iscsi", "fc", "nvmeof", "anti-ransomware-vault", "glusterfs",
+            "iscsi", "fc", "lvm", "nvmeof", "anti-ransomware-vault", "glusterfs",
             "lustre", "gpfs", "hdfs", "afs", "alfresco", "google-drive", "onedrive",
             "owncloud", "nextcloud", "sshfs", "smb", "proxmox", "tape-library"];
-        assert_eq!(catalog_for(Mode::Backup, true).len(), 34);
-        assert_eq!(catalog_for(Mode::Backup, false).len(), 27);
-        assert_eq!(CATALOG.len(), 36);
+        assert_eq!(catalog_for(Mode::Backup, true).len(), 35);
+        assert_eq!(catalog_for(Mode::Backup, false).len(), 28);
+        assert_eq!(CATALOG.len(), 37);
         for id in inputs { assert!(find(id).unwrap().backup_input.listed(), "{id}"); }
         for id in outputs { assert!(find(id).unwrap().backup_output.listed(), "{id}"); }
         let distinct: HashSet<_> = CATALOG.iter().map(|x| x.id).collect();
@@ -955,10 +958,10 @@ mod tests {
     }
     #[test]
     fn restore_reverses_backup_roles_without_claiming_write_support() {
-        assert_eq!(catalog_for(Mode::Restore, true).len(), 27);
-        assert_eq!(catalog_for(Mode::Restore, false).len(), 34);
+        assert_eq!(catalog_for(Mode::Restore, true).len(), 28);
+        assert_eq!(catalog_for(Mode::Restore, false).len(), 35);
         for entry in CATALOG {
-            if matches!(entry.id,"s3"|"ssh"|"webdav"|"proxmox"|"pbs"|"mail-server"|"kubernetes"|"google-drive"|"onedrive"|"owncloud"|"nextcloud"|"hdfs"|"alfresco"|"fc"|"nvmeof") {
+            if matches!(entry.id,"s3"|"ssh"|"webdav"|"proxmox"|"pbs"|"mail-server"|"kubernetes"|"google-drive"|"onedrive"|"owncloud"|"nextcloud"|"hdfs"|"alfresco"|"fc"|"lvm"|"nvmeof") {
                 // No unqualified native provider-side remote restore.
                 assert_eq!(entry.backup_input,
                     if matches!(entry.id,"s3"|"ssh"|"webdav"|"mail-server"|"hdfs"|"nvmeof"){Stage::Ready}else{Stage::Preview});
@@ -1084,8 +1087,8 @@ mod tests {
             assert_eq!(descriptor.kind, DataKind::BlockTransport);
             assert_eq!(descriptor.safety, SafetyProfile::SnapshotBlockDevice);
             assert_eq!(descriptor.backup_input, if id=="fc" {Stage::Preview} else {Stage::Ready});
-            assert_eq!(descriptor.backup_output, Stage::Planned);
-            assert_eq!(descriptor.restore_input, Stage::Planned);
+            assert_eq!(descriptor.backup_output, if id=="fc"{Stage::Preview}else{Stage::Planned});
+            assert_eq!(descriptor.restore_input, if id=="fc"{Stage::Preview}else{Stage::Planned});
             assert_eq!(descriptor.restore_output, if id=="iscsi"{Stage::Ready}else{Stage::Planned});
             assert!(!plan(Mode::Backup, id, "anti-ransomware-vault").unwrap().executable);
             assert!(!plan(Mode::Restore, "anti-ransomware-vault", id).unwrap().executable);
@@ -1165,7 +1168,7 @@ mod tests {
     }
     #[test]
     fn iscsi_and_fc_support_distinct_local_cluster_and_shared_lvm_profiles() {
-        for transport in ["iscsi", "fc"] {
+        for transport in ["iscsi", "fc", "lvm"] {
             let d=find(transport).unwrap();
             assert_eq!(d.lvm_modes.len(), 5);
             for mode in SAN_LVM_MODES {
