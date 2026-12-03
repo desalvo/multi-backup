@@ -29,7 +29,7 @@ DOCKER
 docker build -t mb-pbs-r251:lab "$W"
 docker run -d --name "$NAME" --hostname mb-pbs-r251 --init --network none --tmpfs /run:rw --tmpfs /tmp:rw,size=2g mb-pbs-r251:lab >/dev/null
 docker cp "$CLI" "$NAME:/usr/local/bin/multi-backup-native"
-docker exec "$NAME" bash -se <<'INNER'
+docker exec -i "$NAME" bash -se <<'INNER' | tee "$W/acceptance.log"
 set -Eeuo pipefail
 umask 077
 D=/tmp/mb-pbs
@@ -85,3 +85,4 @@ if "$CLI" plugins pbs-output-restore --config "$D/mbreader-config.json" --receip
 if "$CLI" plugins pbs-output-backup --config "$D/mbreader-config.json" --recovery-config "$D/mbwriter-config.json" --source "$D/source" --recipient "$RECIPIENT" --identity "$D/key" --confirm-target "$CONFIRM";then echo 'FAIL reader wrote PBS archive';exit 1;fi
 echo 'PASS genuine PBS datastore encrypted archive B-Out/R-In, distinct non-admin principals and independent restore'
 INNER
+grep -Fxq 'PASS genuine PBS datastore encrypted archive B-Out/R-In, distinct non-admin principals and independent restore' "$W/acceptance.log"
