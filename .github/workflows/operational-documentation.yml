@@ -1,0 +1,78 @@
+name: Source-bound operational documentation
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  manuals:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Require documentation review for product-facing changes
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          git diff --name-only "$BASE...$HEAD" > /tmp/mb-doc-changes
+          if grep -Eq '^(rust/src/|rust-server/(src/|public/)|rust-desktop/src/|rust-mobile/|deploy/|packaging/|scripts/(plugin_release|build_plugin_bundle|publish_plugin_release))' /tmp/mb-doc-changes; then
+            grep -Eq '^(docs/operations/|scripts/manual_content.py$|docs/DYNAMIC_PLUGIN_ARCHITECTURE.md$)' /tmp/mb-doc-changes || {
+              echo 'Update user/admin workflows and architecture, or record a specific no-user-visible-change rationale in docs/operations/REVIEW.md.'
+              exit 1
+            }
+          fi
+      - name: Prepare PDF renderer
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fonts-dejavu-core poppler-utils
+          python3 -m venv .docs-venv
+          .docs-venv/bin/pip install --disable-pip-version-check reportlab==4.2.5
+      - name: Compile exact native provider catalog
+        run: |
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+          rust/target/debug/multi-backup-native plugins list --json > /tmp/mb-compiled-catalog.json
+      - name: Validate role scope, workflows, commands and build IT/EN PDFs
+        run: |
+          mkdir -p documentation
+          python3 scripts/ci/readiness-r240.py --catalog /tmp/mb-compiled-catalog.json --out documentation/readiness
+          .docs-venv/bin/python scripts/build_operational_manuals.py --catalog /tmp/mb-compiled-catalog.json --out documentation --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
+      - name: Verify PDF outputs and source manifest
+        run: |
+          set -euo pipefail
+          for lang in IT EN; do
+            for name in Server-Operations Architecture; do
+              file="documentation/Multi-Backup-$name-$lang.pdf"
+              test -s "$file"
+              pdfinfo "$file" | grep -E '^Pages:'
+              pdftotext "$file" "/tmp/$name-$lang.txt"
+              test -s "/tmp/$name-$lang.txt"
+              pdftoppm -f 1 -l 1 -r 100 -png "$file" "/tmp/$name-$lang"
+            done
+          done
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          p=Path("documentation")
+          m=json.loads((p/"DOCUMENTATION-MANIFEST.json").read_text())
+          assert m["sha"]==os.environ["GITHUB_SHA"]
+          assert len(m["pdf_sha256"])==4
+          for name,digest in m["pdf_sha256"].items():
+              assert hashlib.sha256((p/name).read_bytes()).hexdigest()==digest
+          print("PASS exact-source documentation manifest",m["providers"],m["diagrams"])
+          PY
+      - name: Upload source-matched manuals and readiness matrix
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: multi-backup-operational-manuals-${{ github.sha }}
+          path: documentation/
+          if-no-files-found: error
+          retention-days: 30
