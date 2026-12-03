@@ -141,11 +141,22 @@ fn mixed_cpu_cluster_accepts_same_logical_release_but_warns_on_real_drift(){
     m.sha256="a".repeat(64);
     assert!(!dp::imbalanced(&BTreeMap::from([("a".into(),x86.clone()),("b".into(),arm.clone())])));
     let mut drift=arm.clone();
-    drift.modules.get_mut(name).unwrap().manifest.version="1.0.1".into();
+    // The fixture starts at 1.0.1; use a genuinely different release.
+    drift.modules.get_mut(name).unwrap().manifest.version="2.0.0".into();
+    assert_ne!(drift.modules[name].manifest.version,x86.modules[name].manifest.version);
     assert!(dp::imbalanced(&BTreeMap::from([("a".into(),x86.clone()),("b".into(),drift)])));
     let mut duplicate=arm.clone();
     duplicate.modules.get_mut(name).unwrap().manifest.sha256="b".repeat(64);
     assert!(dp::imbalanced(&BTreeMap::from([("a".into(),x86.clone()),("b".into(),arm),("c".into(),duplicate)])));
+    let mut signer_drift=x86.clone();
+    signer_drift.modules.get_mut(name).unwrap().signer="c".repeat(64);
+    assert!(dp::imbalanced(&BTreeMap::from([("a".into(),x86.clone()),("b".into(),signer_drift)])));
+    let mut role_drift=x86.clone();
+    role_drift.modules.get_mut(name).unwrap().manifest.roles=vec!["r-out".into()];
+    assert!(dp::imbalanced(&BTreeMap::from([("a".into(),x86.clone()),("b".into(),role_drift)])));
+    let mut rejected=x86.clone();
+    rejected.rejected=1;
+    assert!(dp::imbalanced(&BTreeMap::from([("a".into(),x86.clone()),("b".into(),rejected)])));
     let mut missing=x86.clone();
     missing.modules.clear();
     assert!(dp::imbalanced(&BTreeMap::from([("a".into(),x86),("b".into(),missing)])));

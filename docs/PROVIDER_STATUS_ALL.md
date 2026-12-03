@@ -1,4 +1,4 @@
-# Multi Backup r321 — complete status matrix
+# Multi Backup r329 — complete status matrix
 
 37 legacy runtime providers + 53 approved expansion providers. R=READY (bounded compiled scope), PV=Preview, L=lab_verified (not READY), C=candidate, PL=Planned, —=not applicable. The expansion matrix is not a signed runtime catalog. The exact compiled catalog will be validated by the source-bound CI export.
 
@@ -68,12 +68,12 @@
 | Seafile | PL | PL | PL | PL |
 | XRootD / EOS | PL | PL | PL | PL |
 | MongoDB | PL | — | — | PL |
-| Redis / Valkey | PL | — | — | PL |
+| Redis / Valkey | L | — | — | L |
 | Microsoft SQL Server | PL | — | — | PL |
-| SQLite | PL | — | — | PL |
-| etcd | PL | — | — | PL |
-| LDAP / OpenLDAP / 389 DS | PL | — | — | PL |
-| KVM / QEMU / libvirt | PL | — | — | PL |
+| SQLite | L | — | — | L |
+| etcd | L | — | — | L |
+| LDAP / OpenLDAP / 389 DS | C | — | — | C |
+| KVM / QEMU / libvirt | L | — | — | L |
 | GitLab | PL | — | — | PL |
 
 ## Expansion tranche 3
@@ -116,4 +116,4 @@ Evidence and per-provider scope: `PROVIDER_EXPANSION_BACKLOG.json`. Full combine
 
 ## Dynamic migration
 
-All 90 approved providers (284 applicable roles) must be independently versioned signed runtime modules before production RC. The Swift source is extracted and its four task entry points are implemented; signed dynamic lab acceptance is pending. The legacy feature remains temporarily enabled in the main binary; 0 providers have completed removal of static execution. See `PLUGIN_DYNAMIC_MIGRATION.json`.
+90 providers / 284 applicable roles. 16 independent dynamic candidates / 50 roles (14 candidates with previous signed laboratory evidence). 36 legacy providers / 126 roles still compiled; 38 expansion providers / 108 roles planned. Expansion: 42 lab_verified, 6 candidate, 108 planned. Legacy scoped readiness: 94 READY, 34 Preview; mail-server historical READY is not dynamic production qualification. No provider is yet fully dynamic_qualified for production. See `PLUGIN_DYNAMIC_MIGRATION.json`.

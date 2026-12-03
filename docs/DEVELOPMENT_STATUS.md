@@ -1,3 +1,10 @@
+## r329 — unblock six-target contract, isolate LDAP readback and record libvirt qualification
+
+- r328 code source 0353b426: signed libvirt native offline backup/recovery acceptance 47208933379 PASS; both expansion roles become lab_verified, not READY. 14/16 independent dynamic candidates now have earlier signed lab evidence. Expansion 42 lab_verified, 6 candidate, 108 Planned. No production promotion.
+- Rust focused 47208933191 and six-platform dynamic contract 47208933335 failed the same mixed-CPU drift regression: the fixture already uses version 1.0.1. Correct the test to use genuinely distinct 2.0.0, assert inequality, and add signer/role/rejection drift cases. Do not weaken cluster comparison or authorization. Exact CI required.
+- LDAP 47208933316 successfully completed authenticated backup and create-only restore but independent slapd bind failed with errno 13 on the Unix socket. Use a private network namespace and loopback TCP, leaving AppArmor enabled; keep independent LDAP content verification and all negative cases. Exact CI required.
+- r328 documentation-only source b7ceaece: diagnostics 47209218146 and documentation 47209217960 PASS. Refresh stale full provider matrix from the authoritative expansion and migration inventories. No code merge on main, no RC release. Remaining common gates: integrated signed routing/worker isolation, credentials, lifecycle and exact-source native qualification.
+
 ## r328 — qualify mail collision exception and fix independent LDAP service startup
 
 - First corrected mail dynamic lab PASS 47207627204 on ad992c07. Record exact evidence without claiming current-source or production qualification.

@@ -804,11 +804,11 @@
       "qualification": "domain XML, consistent disk and new VM",
       "tranche": 2,
       "role_status": {
-        "b-in": "candidate",
-        "r-out": "candidate"
+        "b-in": "lab_verified",
+        "r-out": "lab_verified"
       },
       "implementation_scope": "Signed Linux libvirt local offline conventional BIOS x86_64 VM, single standalone virtio QCOW2 <=64 GiB, native state/XML and pinned digest verification, encrypted streaming chunk store, create-only recovery package and validated new XML, operator-controlled virsh define; no boot, live, multi-disk, external backing, UEFI or full device-fidelity qualification",
-      "evidence": "r328 implementation candidate; genuine independent local QEMU/libvirt lab pending"
+      "evidence": "47208933379: signed offline libvirt QEMU native backup and create-only recovery package, independent inactive domain definition and disk readback PASS on 0353b426ca945615d1a820a9e8ced6caa3f24486; exact r329 and integrated runtime qualification pending"
     },
     {
       "id": "xen",

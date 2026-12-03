@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 umask 077
+# Re-execute in a private network namespace. The native LDAP service can
+# then use loopback TCP without depending on distribution-specific UNIX
+# socket path permissions. Never disable AppArmor or expose a listener.
+if [[ ${1:-} != --isolated-net ]]; then
+ exec unshare --net -- bash "$0" --isolated-net
+fi
+ip link set lo up
 # Use the distribution's normal AppArmor-allowed locations. Each is
 # a unique disposable private subdirectory; never disable confinement.
 W=$(mktemp -d /var/lib/ldap/mb-ci.XXXXXXXX)
@@ -96,8 +103,8 @@ if restore "$W/key.age-id" "$SHA" "$CONF" >/dev/null 2>&1;then echo 'FAIL overwr
 if mb_task b-out '{}' >/dev/null 2>&1;then echo 'FAIL unauthorized role';exit 1;fi
 test -z "$(find "$W/ram" -mindepth 1 -print -quit)"
 config "$C/restore.conf" "$DEST"
-# Only a private lab socket; no externally accessible LDAP listener.
-URI="ldapi://$(python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1],safe=""))' "$R/ldap.sock")"
+# Only loopback in the isolated network namespace; no external listener.
+URI="ldap://127.0.0.1:1389"
 # Independent configuration validation and foreground service startup.
 # Log output is confined to this synthetic CI fixture, never user diagnostics.
 slaptest -u -f "$C/restore.conf"
