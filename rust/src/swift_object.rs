@@ -5,6 +5,8 @@ use serde::Deserialize;
 use serde_json::{json,Value};
 use std::{fs::{self,File,OpenOptions},io::{Read,Write,Cursor},path::{Path,PathBuf},time::Duration};
 use zeroize::Zeroizing;
+use crate::plugin_diagnostics::{self as diag,Phase,Outcome};
+use std::time::Instant;
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 const MAX:u64=32*1024*1024*1024;
 #[derive(Deserialize)]
@@ -12,6 +14,14 @@ const MAX:u64=32*1024*1024*1024;
 pub struct Profile{
     pub storage_url:String,pub account:String,pub container:String,pub token_file:PathBuf,
     #[serde(default)]pub single_writer_lock:Option<PathBuf>,#[serde(default)]pub lock_dev:Option<u64>,#[serde(default)]pub lock_ino:Option<u64>
+}
+fn record_response(phase:Phase,response:&std::result::Result<ureq::Response,ureq::Error>,started:Instant){
+    let (outcome,status)=match response{
+        Ok(r)=>(if (200..300).contains(&r.status()){Outcome::Success}else{Outcome::Failed},Some(r.status())),
+        Err(ureq::Error::Status(code,_))=>(Outcome::Failed,Some(*code)),
+        Err(ureq::Error::Transport(_))=>(Outcome::Failed,None),
+    };
+    diag::record_http(phase,outcome,"swift",status,started.elapsed().as_millis().min(u64::MAX as u128) as u64);
 }
 fn component(s:&str)->bool{
     !s.is_empty()&&s.len()<=128&&!s.contains("..")&&s.as_bytes()[0].is_ascii_alphanumeric()&&
@@ -54,8 +64,12 @@ impl Profile{
         let url=format!("{base}?symlink=get&multipart-manifest=get");
         let if_match=format!("\"{etag}\"");
         for method in ["HEAD","GET"]{
-            let r=agent.request(method,&url).set("X-Auth-Token",token).set("If-Match",&if_match)
-                .set("Accept-Encoding","identity").call().map_err(|_|"Swift pinned object request refused; no redirect/retry")?;
+            let phase=if method=="HEAD"{Phase::RequestHead}else{Phase::RequestGet};
+            let start=Instant::now();
+            let response=agent.request(method,&url).set("X-Auth-Token",token).set("If-Match",&if_match)
+                .set("Accept-Encoding","identity").call();
+            record_response(phase,&response,start);
+            let r=response.map_err(|_|"Swift pinned object request refused; no redirect/retry")?;
             if r.status()!=200||r.header("ETag").and_then(self::etag).as_deref()!=Some(etag.as_str())||
                 r.header("Content-Range").is_some()||r.header("Content-Encoding").is_some_and(|v|!v.eq_ignore_ascii_case("identity"))||
                 r.header("Content-Length").is_some_and(|v|v.parse::<u64>().ok()!=Some(bytes))||
@@ -119,7 +133,7 @@ impl Profile{
     #[cfg(not(target_os="linux"))]
     fn writer(&self)->Result<File>{Err("Swift single-writer transport currently requires Linux flock".into())}
     fn put_single_writer(&self,object:&str,data:&[u8],sha:&str,rate:Option<u64>)->Result<String>{
-        let _lock=self.writer()?;
+        let _lock=diag::observe(Phase::Lock,Some("swift"),||self.writer())?;
         let raw=Zeroizing::new(crate::protected_config::read_owner_only(&self.token_file,16384)?);
         let token=std::str::from_utf8(&raw)?.trim();
         if token.is_empty()||!token.bytes().all(|b|b.is_ascii_graphic()){return Err("Invalid private Swift token".into())}
@@ -135,7 +149,10 @@ impl Profile{
         // Never reinterpret a transport failure as HTTP 404.
         let absence_agent=crate::http_tls::agent_builder().redirects(0).timeout_connect(Duration::from_secs(20))
             .timeout_read(Duration::from_secs(180)).build();
-        match absence_agent.head(&url).set("X-Auth-Token",token).set("Connection","close").call(){
+        let start=Instant::now();
+        let absence=absence_agent.head(&url).set("X-Auth-Token",token).set("Connection","close").call();
+        record_response(Phase::RequestHead,&absence,start);
+        match absence{
             Err(ureq::Error::Status(404,_))=>{},
             Ok(r) if r.status()==404=>{},
             Ok(r)=>return Err(format!("Swift target not proven absent under exclusive writer lock (HTTP {})",r.status()).into()),
@@ -143,9 +160,11 @@ impl Profile{
             Err(ureq::Error::Transport(t))=>return Err(format!("Swift target absence transport failed ({:?}); no write",t.kind()).into())
         }
         let limits=ExecutionLimits{max_transfer_bytes_per_sec:rate,..Default::default()};limits.check_host()?;
+        let started=Instant::now();
         let response=agent.put(&url).set("X-Auth-Token",token).set("If-None-Match","*")
             .set("Content-Type","application/octet-stream").set("Content-Length",&data.len().to_string())
             .send(ThrottledReader::new(Cursor::new(data),limits.clone())?);
+        record_response(Phase::RequestPut,&response,started);
         let r=match response{
             Ok(r) if r.status()==201=>r,
             Err(ureq::Error::Status(409|412,_))=>return Err("Swift conditional creation refused".into()),
@@ -153,7 +172,9 @@ impl Profile{
         };
         let version=r.header("ETag").and_then(etag).ok_or("Missing created Swift ETag")?;
         let read=self.get(object,&version,data.len() as u64)?;
-        pinned_copy(ThrottledReader::new(read.into_reader(),limits)?,std::io::sink(),data.len() as u64,sha)?;
+        let started=Instant::now();
+        diag::observe(Phase::Integrity,Some("swift"),||pinned_copy(ThrottledReader::new(read.into_reader(),limits)?,std::io::sink(),data.len() as u64,sha))?;
+        diag::record_bytes(Phase::Transfer,Outcome::Success,"swift",data.len() as u64,started.elapsed().as_millis().min(u64::MAX as u128) as u64);
         Ok(version)
     }
 }
