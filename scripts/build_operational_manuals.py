@@ -571,7 +571,7 @@ def build_server(path, lang, metadata, catalog, workflows, general, usages, coun
         pid=p["id"];w=workflows[pid];localized=w[lang]
         story.extend([para(f"Plugin {i:02d} / {pid}","h1"),
                       para(p["title"],"subtitle"),
-                      para(("Modulo dinamico firmato candidato 0.1.0; pacchetto indipendente non ancora pubblicato." if it else "Signed dynamic module candidate 0.1.0; no independently published package yet.") if pid=="mail-server" else
+                      para(("Modulo dinamico firmato candidato 0.1.0; pacchetto indipendente non ancora pubblicato." if it else "Signed dynamic module candidate 0.1.0; no independently published package yet.") if pid in {"mail-server","tape-library"} else
                            ("Versione: adapter compilato, core " if it else "Version: compiled adapter, core ")+metadata["core"]+
                            ("; stesso build. Nessuna versione autonoma pubblicata." if it else "; matching build. No independent published version."),"small"),
                       para(SCOPE_LABELS[lang][p["access_scope"]]),
@@ -584,7 +584,7 @@ def build_server(path, lang, metadata, catalog, workflows, general, usages, coun
             block(story,it_name if it else en_name,localized[k])
         block(story,"Gestione del plugin" if it else "Manage plugin",
               ("Modulo dinamico candidato: firma, policy, ruoli e versione approvati; nessun fallback statico. Qualificazione esatta, GUI e distribuzione ancora aperte." if it else
-               "Dynamic module candidate: signed policy, approved roles and version, no static fallback. Exact qualification, GUI and distribution remain open.") if pid=="mail-server" else
+               "Dynamic module candidate: signed policy, approved roles and version, no static fallback. Exact qualification, GUI and distribution remain open.") if pid in {"mail-server","tape-library"} else
               ("Adapter compilato: aggiornare con il core; abilitazione/disabilitazione tramite uso dei profili e grant, non disinstallazione del binario. Per moduli esterni vedere il capitolo Gestione e aggiornamento dei plugin (candidato, non operativo per questo adapter)." if it else
               "Compiled adapter: update with core; enable/disable use through profiles/grants, not binary removal. For external modules see Plugin management and updates (candidate, not operational for this adapter)."))
         story.append(para(("Comandi verificati (sintassi in appendice): " if it else "Verified CLI names (syntax in appendix): ")+

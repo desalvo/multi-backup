@@ -1,3 +1,8 @@
+## r335 — migrate Tape Library to an independent signed native module
+
+- r334 exact b3c1954c: all six workflows PASS, including eight-job dynamic native contract and real HTTP SQLite replay/status 47222350627, Rust core 47222350702, diagnostic and operational PDF checks. No new READY claim.
+- Tape Library B-Out/R-In: move LTFS create-only ciphertext, receipt inventory, encrypted multi-cartridge plan/write/read/assembly and Linux SCSI changer inventory/movement into independent cdylib; remove old core modules and direct CLI commands, restrict collision exception to exact catalog roles. B-Out includes expressly confirmed robot load/unload, R-In inventory/read/assembly only. Existing native guards preserved; no raw tape write by module, no formatting or physical certification. CI real LTFS and mhVTL scripts migrated to signed install/task adapter; exact tests pending. 18 independent modules/54 roles, 16 prior signed field evidence, 35 legacy still compiled/124 roles, 37 new planned/106 roles. Catalog scoped READY 94 unchanged, not dynamic production qualification.
+
 ## r334 — durable standalone dynamic invocation reconciliation
 
 - r333 initial exact code 7befab03: Raw Disk, OpenLDAP, SQLite, Redis/etcd, Libvirt, SSH/SSHFS, FTPS, Swift, HTTPS and Azurite native acceptance PASS; final e259a634 Linux x86_64/aarch64, macOS x86_64/aarch64 module contracts and server unit/inventory PASS when checked; Windows and new HTTP lab still running. Superseded diagnostic macOS job cancelled, not failed test.

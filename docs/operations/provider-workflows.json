@@ -704,28 +704,19 @@
   },
   "tape-library": {
     "it": {
-      "source": "Volume LTFS montato da operatore, barcode, identità mount; archivio age verificato già disponibile.",
-      "backup": "Scrivi ciphertext create-only, verifica readback e ricevuta; per più volumi pianifica segmenti e cambi operatore. Per più cartucce conserva il piano segmenti cifrato separatamente. Su Linux tape-robot-inventory identifica slot/drive e seriale SCSI; tape-robot-load/unload richiedono barcode, slot, drive e conferma EXCLUSIVE:SERIALE:BARCODE:SLOT:DRIVE:load|unload. Smonta LTFS e isola tutti gli altri initiator prima del movimento; il lock è solo locale.",
-      "restore": "Seleziona barcode/receipt, leggi parti, assembla archivio, verifica age e recupera in directory nuova.",
+      "source": "Volume LTFS montato da operatore, barcode, identità mount; archivio age verificato già disponibile. Solo modulo tape-library firmato; profili operativi JSON privati, ruoli b-out e r-in.",
+      "backup": "Scrivi ciphertext create-only, verifica readback e ricevuta; per più volumi pianifica segmenti e cambi operatore. Per più cartucce conserva il piano segmenti cifrato separatamente. Su Linux action robot-inventory (R-In) identifica slot/drive e seriale SCSI; action robot-load/robot-unload (B-Out) richiedono barcode, slot, drive e conferma EXCLUSIVE:SERIALE:BARCODE:SLOT:DRIVE:load|unload. Smonta LTFS e isola tutti gli altri initiator prima del movimento; il lock è solo locale. Azioni B-Out: write (mount, volume, filename, archive, identity, confirm_volume, rate opzionale), span-plan (archive, identity, recipient, volumes, max_part_bytes, plan), span-write (mount, volume, confirm_volume, plan, archive, identity, rate opzionale).",
+      "restore": "Seleziona barcode/receipt, leggi parti, assembla archivio, verifica age e recupera in directory nuova. Azioni R-In: list (mount, volume, confirm_volume), read (come write), span-read (come span-write con parts_dir al posto di archive), span-assemble (plan, parts_dir, identity, archive, rate opzionale), robot-inventory (changer, serial).",
       "retention": "Inventario barcode e catena segmenti; rotazione/riciclo supporto solo dopo scadenza retention; non auto-EOM."
     },
     "en": {
-      "source": "Operator-mounted LTFS volume, barcode, mount identity; existing verified age archive.",
-      "backup": "Write create-only ciphertext, verify readback and receipt; plan segments and operator changes for multiple volumes. Keep encrypted multi-cartridge segment plan separately. On Linux tape-robot-inventory identifies slots/drives and SCSI serial; tape-robot-load/unload require barcode, slot, drive and EXCLUSIVE:SERIAL:BARCODE:SLOT:DRIVE:load|unload confirmation. Unmount LTFS and isolate all other initiators before movement; lock is local only.",
-      "restore": "Select barcode/receipt, read segments, assemble archive, verify age and recover new directory.",
+      "source": "Operator-mounted LTFS volume, barcode, mount identity; existing verified age archive. Signed tape-library module only; private JSON task requests, b-out and r-in.",
+      "backup": "Write create-only ciphertext, verify readback and receipt; plan segments and operator changes for multiple volumes. Keep encrypted multi-cartridge segment plan separately. On Linux action robot-inventory (R-In) identifies slots/drives and SCSI serial; actions robot-load/robot-unload (B-Out) require barcode, slot, drive and EXCLUSIVE:SERIAL:BARCODE:SLOT:DRIVE:load|unload confirmation. Unmount LTFS and isolate all other initiators before movement; lock is local only. B-Out actions: write (mount, volume, filename, archive, identity, confirm_volume, optional rate), span-plan (archive, identity, recipient, volumes, max_part_bytes, plan), span-write (mount, volume, confirm_volume, plan, archive, identity, optional rate).",
+      "restore": "Select barcode/receipt, read segments, assemble archive, verify age and recover new directory. R-In actions: list (mount, volume, confirm_volume), read (same fields as write), span-read (same as span-write with parts_dir instead of archive), span-assemble (plan, parts_dir, identity, archive, optional rate), robot-inventory (changer, serial).",
       "retention": "Barcode/segment inventory; recycle media only after retention expiry; no automatic EOM."
     },
     "commands": [
-      "tape-list",
-      "tape-write",
-      "tape-read",
-      "tape-span-plan",
-      "tape-span-write",
-      "tape-span-read",
-      "tape-span-assemble",
-      "tape-robot-inventory",
-      "tape-robot-load",
-      "tape-robot-unload"
+      "dynamic-execute"
     ]
   },
   "anti-ransomware-vault": {
