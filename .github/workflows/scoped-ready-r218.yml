@@ -72,7 +72,7 @@ jobs:
               p=json.load(open('/tmp/posix-'+mode+'.json'))
               assert p['executable'] and not p['preview_executable']
               assert p['confirmation_required_before_writes']
-          print('PASS r218 compiled Rust catalog: 20 candidate scoped READY providers and 16 not READY')
+          print('PASS r218 compiled Rust catalog: 21 candidate scoped READY providers and 16 not READY')
           PY
           python3 scripts/ci/readiness-r240.py --catalog /tmp/mb-r215.json --out plugin-readiness
       - uses: actions/upload-artifact@v4
