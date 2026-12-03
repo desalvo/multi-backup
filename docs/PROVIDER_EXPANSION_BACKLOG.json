@@ -25,11 +25,12 @@
       "qualification": "Azurite then Azure real account; conditional create, version and immutable policies",
       "tranche": 1,
       "role_status": {
-        "b-in": "candidate",
-        "b-out": "candidate",
-        "r-in": "candidate",
-        "r-out": "candidate"
-      }
+        "b-in": "lab_verified",
+        "b-out": "lab_verified",
+        "r-in": "lab_verified",
+        "r-out": "lab_verified"
+      },
+      "evidence": "47120581939: genuine Azurite HTTPS and independent Azure SDK; real Azure cloud field required"
     },
     {
       "id": "gcs",
@@ -49,7 +50,8 @@
         "b-out": "candidate",
         "r-in": "candidate",
         "r-out": "candidate"
-      }
+      },
+      "evidence": "47120581951: core compilation and boundary tests; actual GCS field not run"
     },
     {
       "id": "swift",
@@ -163,9 +165,10 @@
       "qualification": "HTTPS exact source, SHA and length; no generic write",
       "tranche": 1,
       "role_status": {
-        "b-in": "candidate",
-        "r-in": "candidate"
-      }
+        "b-in": "lab_verified",
+        "r-in": "lab_verified"
+      },
+      "evidence": "47120581992: actual HTTPS 12 MiB roundtrip with TLS and negative checks"
     },
     {
       "id": "box",

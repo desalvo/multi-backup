@@ -4,6 +4,13 @@
 **Repository:** https://github.com/desalvo/multi-backup  
 **Baseline:** migrated from desalvo/github-backup 0.1.0-r001; new project namespace and plugin architecture.
 
+## r294 — expansion first lab acceptance and mounted media
+
+- r292 core CI 47120581951 passed 236 tests, 2 ignored; HTTPS 47120581992 passed actual TLS 12 MiB B-In/R-In; Azurite 47120581939 passed actual emulator four-role roundtrip with independent Azure SDK and conditional concurrent no-overwrite. Earlier TLS test failure fixed using separate CA/leaf. GCS remains candidate pending real cloud field. Azure emulator is not Azure cloud qualification.
+- r293 Linux removable media four-role candidate pins exact filesystem UUID, mount ID, block device and physical by-id or explicit loop backing, holds mount descriptor. r294 adds real disposable mounted ext4 lab, tests removal/read-only and duplicate/negative checks. Cross-platform device guards and physical partition management pending.
+- Original catalog 94 READY, 34 Preview, 0 Planned (128 applicable), exact r292 Rust gate PASS; 34 roles still need genuine field evidence. New expansion: 53 providers/156 roles approved, 6 lab_verified, 8 candidate, 142 planned. No expansion READY or signed runtime catalog additions yet. 
+- Expansion manuals currently separate draft chapter sources, not yet integrated into six production PDFs.
+
 ## r291 — native expansion and legacy planned implementation closure
 
 - r287 all four CI green; core 234 passed, 2 ignored, including PVE exact directory-storage boundary. Four legacy Planned roles (PVE B-Out/R-In/R-Out and PBS R-Out) now implemented Preview, not production qualified. Candidate legacy catalog 94 READY, 34 Preview, 0 Planned, 20 unsupported. Full PVE/PBS field lab and exact-head CI still required.

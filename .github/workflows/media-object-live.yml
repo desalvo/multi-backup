@@ -1,0 +1,23 @@
+name: Multi Backup - mounted removable media expansion acceptance
+on:
+  push:
+    branches: ["feature/**"]
+    paths:
+      - "rust/src/media_object.rs"
+      - "rust/src/https_object.rs"
+      - "rust/src/bin/multi-backup-native.rs"
+      - "scripts/ci/media-object-live.sh"
+      - ".github/workflows/media-object-live.yml"
+permissions:
+  contents: read
+jobs:
+  mounted-image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y age jq e2fsprogs util-linux
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - run: bash scripts/ci/media-object-live.sh
