@@ -2,7 +2,7 @@
 //! admitted yet; signature verification is not a functional readiness claim.
 use super::{AppState,session,same_origin,audit_actor,secure_headers};
 use axum::{extract::State,http::{HeaderMap,StatusCode},response::Response,Json};
-use multi_backup_core::dynamic_plugins::{Registry,Policy,lifecycle::{Store,Request,Action},release_catalog::{self,Catalog}};
+use multi_backup_core::dynamic_plugins::{Registry,Policy,lifecycle::{self,Store,Request,Action},release_catalog::{self,Catalog}};
 use serde_json::json;
 use std::{path::PathBuf,sync::{Mutex,OnceLock},time::Duration};
 static REGISTRY:OnceLock<Registry>=OnceLock::new();
@@ -36,12 +36,13 @@ pub async fn catalog(State(state):State<AppState>,headers:HeaderMap)->Response{
         return secure_headers(Json(json!({"configured":false,"offers":[],"channel":channel()})));
     };
     let Ok(mut inventory)=registry.snapshot() else{return secure_headers(StatusCode::SERVICE_UNAVAILABLE)};
-    if let Some(store)=STORE.get(){
+    let managed=if let Some(store)=STORE.get(){
         let selected=channel();
         let Ok(Ok(managed))=tokio::task::spawn_blocking(move||store.snapshot(&selected)).await else{return secure_headers(StatusCode::SERVICE_UNAVAILABLE)};
         inventory.rejected+=managed.inventory.rejected;
-        for (id,module) in managed.inventory.modules{inventory.modules.entry(id).or_insert(module);}
-    }
+        for (id,module) in &managed.inventory.modules{inventory.modules.entry(id.clone()).or_insert_with(||module.clone());}
+        Some(managed)
+    }else{None};
     let Ok(cache)=CATALOG.lock() else{return secure_headers(StatusCode::SERVICE_UNAVAILABLE)};
     let feed=cache.feed.as_ref().filter(|f|f.expires_at>now());
     let Some(feed)=feed else{
@@ -50,9 +51,12 @@ pub async fn catalog(State(state):State<AppState>,headers:HeaderMap)->Response{
     };
     let selected=channel();
     match release_catalog::offers(feed,&inventory,env!("CARGO_PKG_VERSION"),std::env::consts::OS,std::env::consts::ARCH,&selected){
-        Ok(offers)=>secure_headers(Json(json!({"configured":true,"available":true,
-            "channel":selected,"sequence":feed.sequence,"expires_at":feed.expires_at,
-            "offers":offers,"management_enabled":STORE.get().is_some()}))),
+        Ok(mut offers)=>{
+            if let Some(snapshot)=&managed{lifecycle::reconcile_offers(&mut offers,snapshot);}
+            secure_headers(Json(json!({"configured":true,"available":true,
+                "channel":selected,"sequence":feed.sequence,"expires_at":feed.expires_at,
+                "offers":offers,"management_enabled":STORE.get().is_some()})))
+        },
         Err(_)=>secure_headers(StatusCode::SERVICE_UNAVAILABLE)
     }
 }
