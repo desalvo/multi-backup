@@ -16,14 +16,16 @@ p="$cfg/ports/$port"
 created_sub=false; created_h=false; created_p=false; connected=false
 cleanup(){
   set +e
+  if mountpoint -q "$work/mount";then sudo umount "$work/mount";fi
   if "$connected"; then sudo nvme disconnect -n "$nqn" >/dev/null 2>&1; fi
   if "$created_p"; then
     sudo rm -f "$p/subsystems/$nqn"
     sudo rmdir "$p"
   fi
   if "$created_sub"; then
-    printf 0 | sudo tee "$sub/namespaces/1/enable" >/dev/null
-    sudo rmdir "$sub/namespaces/1"
+    for ns in 3 2 1;do
+      if sudo test -d "$sub/namespaces/$ns";then printf 0 | sudo tee "$sub/namespaces/$ns/enable" >/dev/null;sudo rmdir "$sub/namespaces/$ns";fi
+    done
     sudo rm -f "$sub/allowed_hosts/$host"
     sudo rmdir "$sub"
   fi
@@ -45,6 +47,14 @@ dd if=/dev/urandom of="$work/namespace.img" bs=1M count=8 status=none
 sudo mkdir "$sub/namespaces/1"
 printf '%s' "$work/namespace.img" | sudo tee "$sub/namespaces/1/device_path" >/dev/null
 printf 1 | sudo tee "$sub/namespaces/1/enable" >/dev/null
+truncate -s 8M "$work/blank.img"
+truncate -s 96M "$work/archive.img"
+for ns in 2 3;do
+  sudo mkdir "$sub/namespaces/$ns"
+  backing=blank.img;test "$ns" = 2 || backing=archive.img
+  printf "%s" "$work/$backing" | sudo tee "$sub/namespaces/$ns/device_path" >/dev/null
+  printf 1 | sudo tee "$sub/namespaces/$ns/enable" >/dev/null
+done
 printf tcp | sudo tee "$p/addr_trtype" >/dev/null
 printf ipv4 | sudo tee "$p/addr_adrfam" >/dev/null
 printf 127.0.0.1 | sudo tee "$p/addr_traddr" >/dev/null
@@ -103,7 +113,48 @@ sudo blockdev --setrw "$device"
 if sudo "$cli" plugins nvmeof-snapshot-backup --snapshot-json "$work/source.json" \
   --root "$work/store" --identity "$work/identity" --label writable;then exit 1;fi
 sudo blockdev --setro "$device"
+# Separate genuine blank and archive namespaces belonging to the same pinned
+# kernel controller; no existing host device or target is modified.
+prefix="${device%n*}"
+raw=""
+out=""
+for b in /sys/class/block/"${prefix##*/}"n*;do
+  test -f "$b/nsid" || continue
+  case "$(cat "$b/nsid")" in
+    2) raw="/dev/${b##*/}";;
+    3) out="/dev/${b##*/}";;
+  esac
+done
+test -b "$raw";test -b "$out";test "$raw" != "$device";test "$out" != "$raw"
+test "$(sudo blockdev --getsize64 "$raw")" = 8388608
+test "$(sudo blockdev --getsize64 "$out")" = 100663296
+raw_wid="$(cat "/sys/class/block/${raw##*/}/wwid")"
+out_wid="$(cat "/sys/class/block/${out##*/}/wwid")"
+jq -n --arg d "$raw" --arg n "$nqn" --arg w "$raw_wid" '{device:$d,subsystem_nqn:$n,namespace_id:2,expected_wwid:$w,bytes:8388608}' > "$work/raw.json"
+sudo chown root:root "$work/raw.json";sudo chmod 0600 "$work/raw.json"
+confirm="BLANK-NVME:$nqn:2:$raw_wid:8388608"
+if sudo "$cli" plugins nvmeof-restore-blank-namespace --config "$work/raw.json" --root "$work/store" --identity "$work/identity" --id "$id" --confirm-target wrong;then exit 1;fi
+sudo cmp "$raw" "$work/blank.img"
+sudo "$cli" plugins nvmeof-restore-blank-namespace --config "$work/raw.json" --root "$work/store" --identity "$work/identity" --id "$id" --confirm-target "$confirm" --max-transfer-bps 10485760 --json > "$work/raw-receipt.json"
+jq -e '.blank_before_write and .verified_block_readback and .namespace_id==2' "$work/raw-receipt.json"
+sudo cmp "$raw" "$work/namespace.img"
+if sudo "$cli" plugins nvmeof-restore-blank-namespace --config "$work/raw.json" --root "$work/store" --identity "$work/identity" --id "$id" --confirm-target "$confirm";then echo 'FAIL nonblank target';exit 1;fi
+sudo cmp "$raw" "$work/namespace.img"
+mkdir "$work/mount" "$work/source"
+printf 'NVMe TCP archive fixture\n' > "$work/source/message.txt"
+sudo mkfs.ext4 -q "$out"
+sudo mount "$out" "$work/mount"
+jq -n --arg m "$work/mount" --arg d "$out" --arg n "$nqn" --arg w "$out_wid" '{mountpoint:$m,device:{kind:"nvmeof",device:{device:$d,subsystem_nqn:$n,namespace_id:3,expected_wwid:$w,bytes:100663296}}}' > "$work/output.json"
+sudo chown root:root "$work/output.json";sudo chmod 0600 "$work/output.json"
+recipient="$(sudo age-keygen -y "$work/identity")"
+sudo "$cli" plugins nvmeof-output-backup --config "$work/output.json" --source "$work/source" --filename fixture.tar.gz.age --recipient "$recipient" --identity "$work/identity" --max-transfer-bps 10485760 --json > "$work/output-receipt.json"
+jq -e '.encrypted and .verified and .provider=="nvmeof"' "$work/output-receipt.json"
+sudo "$cli" plugins nvmeof-output-restore --config "$work/output.json" --filename fixture.tar.gz.age --identity "$work/identity" --destination "$work/archive-recovered" --json
+sudo cmp "$work/source/message.txt" "$work/archive-recovered/multi-backup/block-volume/message.txt"
+sudo umount "$work/mount"
+if sudo "$cli" plugins nvmeof-output-backup --config "$work/output.json" --source "$work/source" --filename unmounted.tar.gz.age --recipient "$recipient" --identity "$work/identity";then echo 'FAIL unmounted fallback';exit 1;fi
+test ! -e "$work/mount/unmounted.tar.gz.age"
 mkdir -p nvmeof-evidence
-cp "$work/backup.json" "$work/restore.json" nvmeof-evidence/
+cp "$work/backup.json" "$work/restore.json" "$work/raw-receipt.json" "$work/output-receipt.json" nvmeof-evidence/
 printf '%s\n' "$GITHUB_SHA" > nvmeof-evidence/SOURCE_SHA
-echo 'PASS genuine loopback NVMe/TCP encrypted snapshot, new offline restore and independent byte readback' | tee nvmeof-evidence/PASS
+echo 'PASS genuine loopback NVMe/TCP snapshot, new offline image, blank raw namespace recovery and encrypted mounted B-Out/R-In' | tee nvmeof-evidence/PASS
