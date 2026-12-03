@@ -2,7 +2,7 @@
 //! No mount, format, zoning, allocation or write to a raw block device.
 //! The open directory descriptor pins the actual filesystem even during a
 //! lazy unmount. Refuse mismatched or changed mount identities before commit.
-use crate::{archive,execution_policy::{ExecutionLimits,ThrottledReader,ThrottledWriter},fc_snapshot::FcDevice,lvm_snapshot::Volume,nvmeof_snapshot::NvmeDevice};
+use crate::{archive,execution_policy::{ExecutionLimits,ThrottledReader,ThrottledWriter},fc_snapshot::FcDevice,lvm_snapshot::Volume,nvmeof_snapshot::NvmeDevice,iscsi_snapshot::IscsiDevice};
 use serde::{Deserialize,Serialize};
 use sha2::{Sha256,Digest};
 use std::{fs::{self,File,OpenOptions},io::{Read,Write},os::fd::AsRawFd,
@@ -10,7 +10,7 @@ use std::{fs::{self,File,OpenOptions},io::{Read,Write},os::fd::AsRawFd,
 type Res<T>=Result<T,Box<dyn std::error::Error+Send+Sync>>;
 #[derive(Debug,Deserialize)]
 #[serde(tag="kind",rename_all="kebab-case",deny_unknown_fields)]
-pub enum Device{Fc{device:FcDevice},Lvm{volume:Volume},FcLvm{volume:Volume},Nvmeof{device:NvmeDevice}}
+pub enum Device{Fc{device:FcDevice},Lvm{volume:Volume},FcLvm{volume:Volume},Nvmeof{device:NvmeDevice},Iscsi{device:IscsiDevice}}
 #[derive(Debug,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config{pub mountpoint:PathBuf,pub device:Device}
@@ -21,11 +21,12 @@ impl Config{
         let b=zeroize::Zeroizing::new(crate::protected_config::read_owner_only(path,65536)?);
         Ok(serde_json::from_slice(&b)?)
     }
-    pub fn provider(&self)->&'static str{match &self.device{Device::Fc{..}|Device::FcLvm{..}=>"fc",Device::Lvm{..}=>"lvm",Device::Nvmeof{..}=>"nvmeof"}}
+    pub fn provider(&self)->&'static str{match &self.device{Device::Fc{..}|Device::FcLvm{..}=>"fc",Device::Lvm{..}=>"lvm",Device::Nvmeof{..}=>"nvmeof",Device::Iscsi{..}=>"iscsi"}}
     fn device(&self)->Res<(String,bool)>{
         match &self.device{
             Device::Fc{device}=>Ok((device.attest(false,false)?.1,false)),
             Device::Nvmeof{device}=>Ok((device.attest_mount()?,false)),
+            Device::Iscsi{device}=>Ok((device.attest_mount()?,false)),
             Device::Lvm{volume}=>volume.attest_mount(),
             Device::FcLvm{volume}=>{
                 if volume.fc_backing.is_empty(){return Err("FC-backed LVM requires every underlying FC device pinned".into());}
