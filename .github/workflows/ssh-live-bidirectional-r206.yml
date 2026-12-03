@@ -4,6 +4,7 @@ on:
     branches: ["feature/rc-provider-completion","feature/r264-ssh-sftp-remote-recovery"]
     paths:
       - "rust/src/ssh_output.rs"
+      - "rust/src/rsync_object.rs"
       - "rust/src/plugins.rs"
       - "rust/src/webdav_output.rs"
       - "rust/src/http_tls.rs"
@@ -32,7 +33,7 @@ jobs:
           set -euo pipefail
           test "$RUNNER_ENVIRONMENT" = github-hosted
           sudo apt-get update -qq
-          sudo apt-get install -y openssh-server openssh-client age jq
+          sudo apt-get install -y openssh-server openssh-client age jq rsync
           bash -n scripts/ci/ssh-live-bidirectional-r206.sh
       - name: Native Rust compile and safe shell command preflight
         run: |

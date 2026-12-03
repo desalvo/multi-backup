@@ -9,6 +9,7 @@ W=$(mktemp -d /tmp/mb-ssh-real.XXXXXXXX)
 PORT=22999
 cleanup(){
  set +e
+ if mountpoint -q "$W/ram-stage";then sudo umount "$W/ram-stage";fi
  if test -r "$W/sshd-sftp.pid";then sudo kill "$(cat "$W/sshd-sftp.pid")" >/dev/null 2>&1 || :;fi
  if test -r "$W/sshd.pid";then sudo kill "$(cat "$W/sshd.pid")" >/dev/null 2>&1 || :;fi
  sudo rm -rf -- "$W"
@@ -198,3 +199,40 @@ cmp "$W/large-input.bin" "$W/remote/restored-large.bin"
 if large_restore "$W/large-in.json" >/dev/null 2>&1;then echo 'FAIL duplicate multichunk stream';exit 1;fi
 cmp "$W/large-input.bin" "$W/remote/restored-large.bin"
 echo 'PASS genuine forced SFTP multichunk 12 MiB verified streaming R-Out without plaintext spool'
+
+# Native rsync file import, with actual OpenSSH and nonswappable RAM staging.
+mkdir "$W/ram-stage"
+sudo mount -t ramfs -o nodev,nosuid,noexec ramfs "$W/ram-stage"
+sudo chown "$(id -u):$(id -g)" "$W/ram-stage";chmod 0700 "$W/ram-stage"
+jq -n --arg host 127.0.0.1 --argjson port "$PORT" --arg user "$RUNNER_NAME" \
+ --arg identity_file "$W/client" --arg known_hosts_file "$W/known_hosts" \
+ --arg remote_file "$W/remote-input.bin" --arg ram_stage "$W/ram-stage" \
+ '{host:$host,port:$port,user:$user,identity_file:$identity_file,known_hosts_file:$known_hosts_file,remote_file:$remote_file,ram_stage:$ram_stage}' > "$W/rsync.json"
+jq --arg root "$W" '.ram_stage=$root' "$W/rsync.json" > "$W/rsync-unsafe.json"
+jq --arg kh "$W/wrong-known" '.known_hosts_file=$kh' "$W/rsync.json" > "$W/rsync-wrong-host.json"
+rsync_backup(){
+ "$CLI" plugins rsync-object-backup --config "$1" --expected-bytes "$DATA_BYTES" --expected-sha256 "$2" \
+ --recipient "$RECIPIENT" --destination "$W/rsync-source.age" --json
+}
+for bad in rsync-unsafe rsync-wrong-host;do
+ if rsync_backup "$W/$bad.json" "$DATA_SHA" >/dev/null 2>&1;then echo "FAIL $bad";exit 1;fi
+ test ! -e "$W/rsync-source.age"
+done
+if rsync_backup "$W/rsync.json" "$(printf '%064d' 0)" >/dev/null 2>&1;then echo 'FAIL wrong SHA';exit 1;fi
+rsync_backup "$W/rsync.json" "$DATA_SHA" > "$W/rsync-bin.json"
+age -d -i "$W/agekey" "$W/rsync-source.age" | cmp "$W/remote-input.bin" -
+if rsync_backup "$W/rsync.json" "$DATA_SHA" >/dev/null 2>&1;then echo 'FAIL duplicate rsync backup';exit 1;fi
+cp "$W/rsync-source.age" "$W/remote/rsync-archive.age"
+jq --arg remote "$W/remote/rsync-archive.age" '.remote_file=$remote' "$W/rsync.json" > "$W/rsync-recovery.json"
+RCSHA=$(sha256sum "$W/rsync-source.age"|cut -d' ' -f1);RCBYTES=$(stat -c %s "$W/rsync-source.age")
+rsync_recover(){
+ "$CLI" plugins rsync-archive-recover --config "$W/rsync-recovery.json" --expected-bytes "$RCBYTES" \
+ --expected-sha256 "$RCSHA" --identity "$1" --destination "$W/rsync-recovered.age" --json
+}
+if rsync_recover "$W/wrong-age" >/dev/null 2>&1;then echo 'FAIL wrong rsync age key';exit 1;fi
+test ! -e "$W/rsync-recovered.age"
+rsync_recover "$W/agekey" > "$W/rsync-rin.json"
+cmp "$W/rsync-source.age" "$W/rsync-recovered.age"
+if rsync_recover "$W/agekey" >/dev/null 2>&1;then echo 'FAIL duplicate rsync recovery';exit 1;fi
+test -z "$(find "$W/ram-stage" -mindepth 1 -print -quit)"
+echo 'PASS genuine rsync over pinned OpenSSH, B-In/R-In non-swappable ramfs, wrong host/hash/key and duplicate refusal'

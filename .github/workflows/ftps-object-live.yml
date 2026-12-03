@@ -1,0 +1,25 @@
+name: Multi Backup - explicit FTPS expansion acceptance
+on:
+  push:
+    branches: ["feature/**"]
+    paths:
+      - "rust/src/ftps_object.rs"
+      - "rust/src/bin/multi-backup-native.rs"
+      - "scripts/ci/ftps-object-*"
+      - ".github/workflows/ftps-object-live.yml"
+permissions:
+  contents: read
+jobs:
+  explicit-ftps:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y age jq openssl ca-certificates curl python3-venv
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - run: |
+          python3 -m venv .ftps-venv
+          .ftps-venv/bin/pip install pyftpdlib==2.1.0 pyopenssl
+          PATH="$PWD/.ftps-venv/bin:$PATH" bash scripts/ci/ftps-object-live.sh
