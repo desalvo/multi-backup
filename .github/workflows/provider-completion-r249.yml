@@ -47,10 +47,30 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Build native age and age-keygen from pinned Go modules
+        shell: pwsh
+        env:
+          GOSUMDB: sum.golang.org
+          GOPROXY: https://proxy.golang.org
+        run: |
+          $ErrorActionPreference = 'Stop'
+          go install filippo.io/age/cmd/age@v1.3.2
+          if ($LASTEXITCODE -ne 0) { throw 'age build failed' }
+          go install filippo.io/age/cmd/age-keygen@v1.3.2
+          if ($LASTEXITCODE -ne 0) { throw 'age-keygen build failed' }
+          $bin = (go env GOBIN).Trim()
+          if (!$bin) { $bin = Join-Path (go env GOPATH).Trim() 'bin' }
+          Add-Content -Path $env:GITHUB_PATH -Value $bin
       - name: Native architecture
         shell: bash
         run: |
           rustc -vV | grep -E '^host: ${{ matrix.arch }}-'
+          age --version
+          age-keygen --version
       - run: cargo check --locked --manifest-path rust/Cargo.toml --all-targets
       - run: 'cargo test --locked --manifest-path rust/Cargo.toml --lib plugins::'
       - run: git diff --exit-code -- rust/Cargo.lock
