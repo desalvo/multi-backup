@@ -19,7 +19,7 @@ pub struct Manifest {
 pub struct Installed {pub manifest:Manifest,pub signer:String}
 #[derive(Clone,Debug,Default,Serialize,PartialEq,Eq)]
 pub struct Inventory {pub modules:BTreeMap<String,Installed>,pub rejected:usize}
-pub struct Verified {installed:Installed,bytes:Vec<u8>}
+pub struct Verified {installed:Installed,bytes:Vec<u8>,raw_manifest:Vec<u8>,signature:Vec<u8>}
 impl Verified { pub fn installed(&self)->&Installed{&self.installed} }
 fn id(s:&str)->bool{
     !s.is_empty()&&s.len()<=80&&s.bytes().all(|b|b.is_ascii_lowercase()||b.is_ascii_digit()||b==b'-')
@@ -146,7 +146,7 @@ pub fn verify(root:&Path,plugin:&str,policy:&Policy)->Result<Verified>{
     if hex::encode(Sha256::digest(&bytes))!=manifest.sha256{
         return Err("Module binary digest mismatch".into());
     }
-    Ok(Verified{installed:Installed{manifest,signer},bytes})
+    Ok(Verified{installed:Installed{manifest,signer},bytes,raw_manifest:raw,signature})
 }
 pub fn scan(root:&Path,policy:&Policy)->Result<Inventory>{
     policy.keys_checked()?;
@@ -157,6 +157,10 @@ pub fn scan(root:&Path,policy:&Policy)->Result<Inventory>{
         let item=item?;
         let name=item.file_name();
         let Some(name)=name.to_str() else {result.rejected+=1;continue};
+        if name==".mb-package-state"{
+            if lifecycle::state_is_private(&item.path()){continue;}
+            result.rejected+=1;continue;
+        }
         match verify(root,name,policy){
             Ok(v)=>{result.modules.insert(name.to_owned(),v.installed);},
             Err(_)=>result.rejected+=1,
@@ -448,5 +452,179 @@ impl Registry{
             Ok(inventory)=>{*current=inventory.clone();Ok(inventory)},
             Err(e)=>{*current=Inventory::default();Err(e)}
         }
+    }
+}
+
+
+/// Local package mutation is separate from task admission and authorization.
+/// It does not change policy, fetch a remote package, or interrupt live tasks.
+pub mod lifecycle {
+    use super::*;
+    const STATE:&str=".mb-package-state";
+    #[derive(Debug,Serialize)]
+    pub struct Change{
+        pub id:String,pub operation:&'static str,pub old_digest:Option<String>,
+        pub new_digest:Option<String>,pub requires_rescan:bool,
+    }
+    pub(super) fn state_is_private(path:&Path)->bool{
+        #[cfg(unix)]{
+            use std::os::unix::fs::MetadataExt;
+            fs::symlink_metadata(path).is_ok_and(|m|m.is_dir()&&m.uid()==unsafe{libc::geteuid()}&&m.mode()&0o077==0)
+        }
+        #[cfg(not(unix))]{let _=path;false}
+    }
+    #[cfg(target_os="linux")]
+    mod linux{
+        use super::*;
+        use std::{ffi::CString,os::unix::{ffi::OsStrExt,fs::{DirBuilderExt,OpenOptionsExt,MetadataExt}}};
+        fn ensure_root(root:&Path)->Result<()>{
+            if !root.is_absolute()||root.canonicalize()?!=root||!state_is_private(root){
+                return Err("Canonical owner-private package root required".into());
+            }
+            Ok(())
+        }
+        fn lock(root:&Path)->Result<(PathBuf,fs::File)>{
+            ensure_root(root)?;
+            let state=root.join(STATE);
+            match fs::DirBuilder::new().mode(0o700).create(&state){
+                Ok(())=>{},
+                Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists=>{},
+                Err(e)=>return Err(e.into())
+            }
+            if !state_is_private(&state){return Err("Invalid private lifecycle state".into());}
+            let file=fs::OpenOptions::new().read(true).write(true).create(true).mode(0o600)
+                .custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK).open(state.join("lock"))?;
+            let m=file.metadata()?;
+            if !m.is_file()||m.nlink()!=1||m.uid()!=unsafe{libc::geteuid()}||m.mode()&0o077!=0{
+                return Err("Unsafe lifecycle lock".into());
+            }
+            fs2::FileExt::try_lock_exclusive(&file)?;
+            // Interrupted mutations are quarantined. Never silently delete
+            // them or reuse stale transactions; the administrator inspects.
+            for e in fs::read_dir(&state)?{
+                if e?.file_name()!="lock"{return Err("Unresolved package transaction; inspect private lifecycle state".into());}
+            }
+            Ok((state,file))
+        }
+        fn write(path:&Path,bytes:&[u8])->Result<()>{
+            let mut f=fs::OpenOptions::new().write(true).create_new(true).mode(0o600)
+                .custom_flags(libc::O_NOFOLLOW).open(path)?;
+            f.write_all(bytes)?;f.sync_all()?;Ok(())
+        }
+        fn exact_package(root:&Path,name:&str,digest:&str)->Result<Manifest>{
+            if !id(name)||!hex_digest(digest){return Err("Exact ID and digest required".into());}
+            let dir=root.join(name);
+            if !state_is_private(&dir){return Err("Installed package must be owner-private".into());}
+            let expected=BTreeSet::from(["manifest.json".to_owned(),"manifest.sig".to_owned(),library_name().to_owned()]);
+            let mut actual=BTreeSet::new();
+            for entry in fs::read_dir(&dir)?.take(4){
+                let e=entry?;
+                actual.insert(e.file_name().into_string().map_err(|_|"Invalid package entry")?);
+            }
+            if actual!=expected{return Err("Unexpected installed package layout".into());}
+            let raw=crate::protected_config::read_owner_only(&dir.join("manifest.json"),16384)?;
+            let m:Manifest=serde_json::from_slice(&raw)?;
+            if !manifest_ok(&m,name)||m.sha256!=digest{return Err("Installed manifest does not match expected digest".into());}
+            let sig=crate::protected_config::read_owner_only(&dir.join("manifest.sig"),128)?;
+            if sig.len()!=64{return Err("Invalid installed signature length".into());}
+            let bytes=crate::protected_config::read_owner_only(&dir.join(library_name()),MAX_LIB)?;
+            if hex::encode(Sha256::digest(bytes))!=digest{return Err("Installed binary digest mismatch".into());}
+            Ok(m)
+        }
+        fn rename(from:&Path,to:&Path,flags:libc::c_uint)->Result<()>{
+            let a=CString::new(from.as_os_str().as_bytes())?;
+            let b=CString::new(to.as_os_str().as_bytes())?;
+            if unsafe{libc::renameat2(libc::AT_FDCWD,a.as_ptr(),libc::AT_FDCWD,b.as_ptr(),flags)}!=0{
+                return Err(std::io::Error::last_os_error().into());
+            }
+            Ok(())
+        }
+        pub fn install(root:&Path,policy_path:&Path,source:&Path,name:&str,new_digest:&str,old_digest:Option<&str>,confirm:&str)->Result<Change>{
+            if !policy_path.is_absolute()||!source.is_absolute()||source.canonicalize()?!=source||
+               source==root||source.starts_with(root)||!id(name)||!hex_digest(new_digest){
+                return Err("Separate canonical package source and exact approved digest required".into());
+            }
+            let expected=match old_digest{
+                None=>format!("INSTALL:{name}:{new_digest}"),
+                Some(old) if hex_digest(old)&&old!=new_digest=>format!("UPDATE:{name}:{old}:{new_digest}"),
+                _=>return Err("Invalid expected previous package digest".into())
+            };
+            if confirm!=expected{return Err("Explicit exact package change confirmation required".into());}
+            let (state,_lock)=lock(root)?;
+            let policy=Policy::load(policy_path)?;
+            let v=verify(source,name,&policy)?;
+            if v.installed.manifest.sha256!=new_digest{return Err("Source digest differs from requested package".into());}
+            let target=root.join(name);
+            if let Some(old)=old_digest{exact_package(root,name,old)?;}
+            else if !matches!(fs::symlink_metadata(&target),Err(e) if e.kind()==std::io::ErrorKind::NotFound){
+                return Err("Package already installed".into());
+            }
+            let stage=tempfile::Builder::new().prefix("txn-").tempdir_in(&state)?;
+            let candidate=stage.path().join(name);
+            fs::DirBuilder::new().mode(0o700).create(&candidate)?;
+            write(&candidate.join("manifest.json"),&v.raw_manifest)?;
+            write(&candidate.join("manifest.sig"),&v.signature)?;
+            write(&candidate.join(library_name()),&v.bytes)?;
+            fs::File::open(&candidate)?.sync_all()?;
+            let latest=Policy::load(policy_path)?;
+            let checked=verify(stage.path(),name,&latest)?;
+            if checked.installed.manifest.sha256!=new_digest{return Err("Staged package changed".into());}
+            if let Some(old)=old_digest{
+                exact_package(root,name,old)?;
+                rename(&candidate,&target,libc::RENAME_EXCHANGE)?;
+            }else{
+                rename(&candidate,&target,libc::RENAME_NOREPLACE)?;
+            }
+            // After publication keep interrupted transactions available for
+            // manual recovery instead of allowing TempDir to silently purge.
+            let stage_path=stage.keep();
+            fs::File::open(root)?.sync_all()?;
+            fs::File::open(&stage_path)?.sync_all()?;
+            if let Some(old)=old_digest{
+                exact_package(&stage_path,name,old)?;
+                delete_exact(&stage_path.join(name))?;
+            }
+            fs::remove_dir(&stage_path)?;
+            fs::File::open(&state)?.sync_all()?;
+            Ok(Change{id:name.into(),operation:if old_digest.is_some(){"update"}else{"install"},
+                old_digest:old_digest.map(str::to_owned),new_digest:Some(new_digest.into()),requires_rescan:true})
+        }
+        fn delete_exact(dir:&Path)->Result<()>{
+            for name in ["manifest.json","manifest.sig",library_name()]{fs::remove_file(dir.join(name))?;}
+            fs::remove_dir(dir)?;Ok(())
+        }
+        pub fn remove(root:&Path,policy_path:&Path,name:&str,digest:&str,confirm:&str)->Result<Change>{
+            if !policy_path.is_absolute()||!id(name)||!hex_digest(digest)||confirm!=format!("REMOVE:{name}:{digest}"){
+                return Err("Explicit exact package removal confirmation required".into());
+            }
+            let (state,_lock)=lock(root)?;
+            exact_package(root,name,digest)?;
+            // Deliberately refuse to remove a currently approved binary.
+            // Administrator must revoke or withdraw approval separately.
+            let policy=Policy::load(policy_path)?;
+            if let Some(a)=policy.approved.get(name){
+                if a.sha256==digest&&!policy.revoked_digests.contains(digest)&&!policy.revoked_signers.contains(&a.signer){
+                    return Err("Withdraw or revoke exact package approval before removal".into());
+                }
+            }
+            let stage=tempfile::Builder::new().prefix("txn-").tempdir_in(&state)?;
+            rename(&root.join(name),&stage.path().join(name),libc::RENAME_NOREPLACE)?;
+            let stage_path=stage.keep();
+            fs::File::open(root)?.sync_all()?;
+            fs::File::open(&stage_path)?.sync_all()?;
+            exact_package(&stage_path,name,digest)?;
+            delete_exact(&stage_path.join(name))?;
+            fs::remove_dir(&stage_path)?;
+            fs::File::open(&state)?.sync_all()?;
+            Ok(Change{id:name.into(),operation:"remove",old_digest:Some(digest.into()),new_digest:None,requires_rescan:true})
+        }
+    }
+    pub fn install(root:&Path,policy:&Path,source:&Path,name:&str,digest:&str,old:Option<&str>,confirm:&str)->Result<Change>{
+        #[cfg(target_os="linux")]{linux::install(root,policy,source,name,digest,old,confirm)}
+        #[cfg(not(target_os="linux"))]{let _=(root,policy,source,name,digest,old,confirm);Err("Package lifecycle requires qualified Linux private atomic directories".into())}
+    }
+    pub fn remove(root:&Path,policy:&Path,name:&str,digest:&str,confirm:&str)->Result<Change>{
+        #[cfg(target_os="linux")]{linux::remove(root,policy,name,digest,confirm)}
+        #[cfg(not(target_os="linux"))]{let _=(root,policy,name,digest,confirm);Err("Package lifecycle requires qualified Linux private atomic directories".into())}
     }
 }

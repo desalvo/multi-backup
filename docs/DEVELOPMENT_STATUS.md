@@ -1,5 +1,7 @@
 ## r328 — qualify mail collision exception and fix independent LDAP service startup
 
+- Add Linux local signed package install/update/remove CLI and broker lifecycle: fresh independent approval, exact digest/confirmation, private staging and lock, atomic no-clobber/exchange, removal after revocation, strict known-file cleanup. Interrupted transaction blocks further mutations. Unit/integration fixture covers tamper, stale approval, duplicate, update, revocation and preservation. No automatic policy mutation, remote delivery, cluster or GUI execution; exact CI pending.
+
 - r327 exact 4d0fa6a: core 47192363620, signed native matrix 47192363659, diagnostics 47192363704, SQLite 47192363780, Redis/etcd 47192363687, Ceph 47192363762, documentation 47192363601 PASS. Eight PDFs verified on main. LDAP 47192363886 failed only at independent service contact after successful encrypted backup/restore. Mail 47192363740 failed at broker legacy ID collision; SSHFS job passed.
 - Permit only the fully extracted mail-server catalog ID, only B-In/R-Out; other compiled IDs remain reserved. Signed fixture tests wrong role and still-reserved SSH ID. Inventory gate enforces exact agreement with removed legacy routes.
 - LDAP independent lab uses disposable private directories in standard distribution AppArmor paths, foreground service, explicit readiness and synthetic-only startup log on error; no security policy disabled. Exact rerun pending.

@@ -158,3 +158,20 @@ Synthetic signed fixture checks the privilege flags and orphan rejection.
 This is not containment of malicious code escaping the process group or
 using existing root privileges. Namespace/identity/capability isolation,
 macOS/Windows task containment and qualification remain mandatory.
+
+## r328 — local signed package lifecycle (Linux candidate)
+
+The CLI commands dynamic-install, dynamic-update and dynamic-remove require
+a canonical owner-private module root, a separate owner-only policy, an exact
+module ID/digest and explicit confirmation. Installation verifies the signed
+source against fresh policy, stages exact signed bytes, checks again and
+publishes using renameat2 NOREPLACE. Update requires the previous digest,
+checks the existing three-file layout and uses atomic EXCHANGE. Removal
+requires prior withdrawal/revocation of that digest; no recursive removal
+of arbitrary installed content. Lifecycle operations are serialized by a
+private lock, an interrupted transaction blocks further mutations until
+inspected. No automatic download, approval, rollback, migration of live
+jobs or cross-node mutation. Verify/probe and task admission remain separate;
+a valid signature alone does not establish operational readiness. The server
+continues to expose discovery only; a trusted local administrator must act.
+Windows/macOS lifecycle operations fail closed until ACL/atomicity qualified.

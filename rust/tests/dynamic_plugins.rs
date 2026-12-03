@@ -248,3 +248,57 @@ fn migrated_catalog_id_accepts_only_its_removed_roles_and_other_ids_remain_reser
     let (policy,_)=named_fixture(&root,1,"ssh",vec!["b-in".into()]);
     assert!(dp::verify(&root,"ssh",&policy).is_err());
 }
+
+#[cfg(target_os="linux")]
+#[test]
+fn signed_lifecycle_is_atomic_exact_and_separate_from_policy(){
+    use std::os::unix::fs::PermissionsExt;
+    let temp=tempfile::tempdir().unwrap();
+    let root=temp.path().join("installed");let source=temp.path().join("incoming");
+    for p in [&root,&source]{fs::create_dir(p).unwrap();fs::set_permissions(p,fs::Permissions::from_mode(0o700)).unwrap();}
+    let name="external-ci-fixture";
+    let (old_policy,old_binary)=fixture(&source,1);
+    let old=old_policy.approved[name].sha256.clone();
+    let policy_file=temp.path().join("policy.json");
+    private_write(&policy_file,&serde_json::to_vec(&old_policy).unwrap());
+    let policy_bytes=fs::read(&policy_file).unwrap();
+    assert!(dp::lifecycle::install(&root,&policy_file,&source,name,&old,None,"wrong").is_err());
+    let confirm=format!("INSTALL:{name}:{old}");
+    dp::lifecycle::install(&root,&policy_file,&source,name,&old,None,&confirm).unwrap();
+    assert_eq!(fs::read(&policy_file).unwrap(),policy_bytes);
+    assert_eq!(dp::scan(&root,&old_policy).unwrap().modules.len(),1);
+    assert_eq!(dp::scan(&root,&old_policy).unwrap().rejected,0);
+    assert!(dp::lifecycle::install(&root,&policy_file,&source,name,&old,None,&confirm).is_err());
+    assert!(dp::lifecycle::remove(&root,&policy_file,name,&old,&format!("REMOVE:{name}:{old}")).is_err());
+    // Tampered source cannot replace an already installed valid package.
+    private_write(&old_binary,b"tamper");
+    assert!(dp::lifecycle::install(&root,&policy_file,&source,name,&old,None,&confirm).is_err());
+    fs::remove_dir_all(source.join(name)).unwrap();
+    let (new_policy,_)=fixture(&source,2);
+    let new=new_policy.approved[name].sha256.clone();
+    assert_ne!(old,new);
+    let update=format!("UPDATE:{name}:{old}:{new}");
+    assert!(dp::lifecycle::install(&root,&policy_file,&source,name,&new,Some(&old),&update).is_err());
+    private_write(&policy_file,&serde_json::to_vec(&new_policy).unwrap());
+    assert!(dp::verify(&root,name,&new_policy).is_err());
+    dp::lifecycle::install(&root,&policy_file,&source,name,&new,Some(&old),&update).unwrap();
+    assert!(dp::verify(&root,name,&new_policy).is_ok());
+    // The fixture ABI 2 is intentionally unsuitable for tasks: signed
+    // installation proves package identity, not health qualification.
+    assert!(dp::verify(&root,name,&old_policy).is_err());
+    let mut revoked=new_policy.clone();
+    revoked.revoked_digests.insert(new.clone());
+    private_write(&policy_file,&serde_json::to_vec(&revoked).unwrap());
+    assert!(dp::verify(&root,name,&revoked).is_err());
+    // Unknown files must never be purged.
+    let marker=root.join(name).join("unrelated");
+    private_write(&marker,b"preserve");
+    let remove=format!("REMOVE:{name}:{new}");
+    assert!(dp::lifecycle::remove(&root,&policy_file,name,&new,&remove).is_err());
+    assert_eq!(fs::read(&marker).unwrap(),b"preserve");
+    fs::remove_file(marker).unwrap();
+    dp::lifecycle::remove(&root,&policy_file,name,&new,&remove).unwrap();
+    assert!(!root.join(name).exists());
+    let scan=dp::scan(&root,&revoked).unwrap();
+    assert!(scan.modules.is_empty()&&scan.rejected==0);
+}
