@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 umask 077
-W=$(mktemp -d)
+# Use the distribution's normal AppArmor-allowed locations. Each is
+# a unique disposable private subdirectory; never disable confinement.
+W=$(mktemp -d /var/lib/ldap/mb-ci.XXXXXXXX)
+C=$(mktemp -d /etc/ldap/mb-ci.XXXXXXXX)
+install -d -m 755 /run/slapd
+R=$(mktemp -d /run/slapd/mb-ci.XXXXXXXX)
 P=""
 cleanup(){
  if test -n "$P";then kill "$P" 2>/dev/null||true;wait "$P" 2>/dev/null||true;fi
  if mountpoint -q "$W/ram";then umount "$W/ram";fi
- rm -rf "$W"
+ rm -rf "$W" "$C" "$R"
 }
 trap cleanup EXIT
 mkdir -m 700 "$W/ram" "$W/source"
@@ -27,8 +32,8 @@ include /etc/ldap/schema/cosine.schema
 include /etc/ldap/schema/inetorgperson.schema
 modulepath /usr/lib/ldap
 moduleload back_mdb
-pidfile $W/slapd.pid
-argsfile $W/slapd.args
+pidfile $R/slapd.pid
+argsfile $R/slapd.args
 database mdb
 maxsize 67108864
 suffix "$DN"
@@ -90,11 +95,24 @@ jq -e '.age_authenticated and .native_ldif_import and .entry_count_verified and 
 if restore "$W/key.age-id" "$SHA" "$CONF" >/dev/null 2>&1;then echo 'FAIL overwrite restore';exit 1;fi
 if mb_task b-out '{}' >/dev/null 2>&1;then echo 'FAIL unauthorized role';exit 1;fi
 test -z "$(find "$W/ram" -mindepth 1 -print -quit)"
-config "$W/restore.conf" "$DEST"
+config "$C/restore.conf" "$DEST"
 # Only a private lab socket; no externally accessible LDAP listener.
-URI="ldapi://$(python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1],safe=""))' "$W/ldap.sock")"
-slapd -f "$W/restore.conf" -h "$URI" -d 0 > "$W/slapd.log" 2>&1 & P=$!
-for i in $(seq 1 60);do if ldapsearch -x -H "$URI" -b "$DN" -s base dn >/dev/null 2>&1;then break;fi;sleep .2;done
+URI="ldapi://$(python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1],safe=""))' "$R/ldap.sock")"
+# Independent configuration validation and foreground service startup.
+# Log output is confined to this synthetic CI fixture, never user diagnostics.
+slaptest -u -f "$C/restore.conf"
+slapd -f "$C/restore.conf" -h "$URI" -d 256 > "$W/slapd.log" 2>&1 & P=$!
+ready=0
+for i in $(seq 1 100);do
+ if ldapsearch -x -H "$URI" -b "$DN" -s base dn >/dev/null 2>&1;then ready=1;break;fi
+ if ! kill -0 "$P" 2>/dev/null;then break;fi
+ sleep .2
+done
+if test "$ready" != 1;then
+ echo 'FAIL isolated slapd readiness (synthetic fixture only)'
+ tail -n 40 "$W/slapd.log"
+ exit 1
+fi
 ldapsearch -x -LLL -H "$URI" -b "$DN" '(uid=alice)' uid mail cn > "$W/readback"
 grep -Fx 'uid: alice' "$W/readback"
 grep -Fx 'mail: alice@example.invalid' "$W/readback"

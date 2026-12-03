@@ -11,7 +11,9 @@ fn private_write(path:&Path,bytes:&[u8]){
     }
 }
 fn fixture(root:&Path,abi:u32)->(Policy,PathBuf){
-    let name="external-ci-fixture";
+    named_fixture(root,abi,"external-ci-fixture",vec!["b-in".into()])
+}
+fn named_fixture(root:&Path,abi:u32,name:&str,roles:Vec<String>)->(Policy,PathBuf){
     let folder=root.join(name);fs::create_dir(&folder).unwrap();
     let source=root.parent().unwrap().join("fixture.rs");
     fs::write(&source,format!("#[no_mangle] pub extern \"C\" fn multi_backup_plugin_abi()->u32{{{abi}}}\n#[no_mangle] pub extern \"C\" fn multi_backup_plugin_probe()->i32{{0}}")).unwrap();
@@ -74,7 +76,7 @@ fn fixture(root:&Path,abi:u32)->(Policy,PathBuf){
     let sha256=hex::encode(Sha256::digest(&bytes));
     let signer=hex::encode(Sha256::digest(key.public_key().as_ref()));
     let m=Manifest{id:name.into(),version:"1.0.0".into(),abi:1,os:std::env::consts::OS.into(),
-        arch:std::env::consts::ARCH.into(),library:library.into(),sha256:sha256.clone(),roles:vec!["b-in".into()]};
+        arch:std::env::consts::ARCH.into(),library:library.into(),sha256:sha256.clone(),roles};
     let raw=serde_json::to_vec(&m).unwrap();
     private_write(&folder.join("manifest.json"),&raw);
     private_write(&folder.join("manifest.sig"),key.sign(&raw).as_ref());
@@ -232,4 +234,17 @@ fn signed_task_crash_and_role_denial_are_anonymous_and_recoverable(){
     revoked.revoked_digests.insert(policy.approved["external-ci-fixture"].sha256.clone());
     private_write(&policy_file,&serde_json::to_vec(&revoked).unwrap());
     assert!(run(Role::BackupInput,b"ok").is_err());
+}
+
+#[test]
+fn migrated_catalog_id_accepts_only_its_removed_roles_and_other_ids_remain_reserved(){
+    let temp=tempfile::tempdir().unwrap();
+    let root=temp.path().join("modules");fs::create_dir(&root).unwrap();
+    let (policy,_)=named_fixture(&root,1,"mail-server",vec!["b-in".into(),"r-out".into()]);
+    assert!(dp::verify(&root,"mail-server",&policy).is_ok());
+    fs::remove_dir_all(root.join("mail-server")).unwrap();
+    let (policy,_)=named_fixture(&root,1,"mail-server",vec!["b-out".into()]);
+    assert!(dp::verify(&root,"mail-server",&policy).is_err());
+    let (policy,_)=named_fixture(&root,1,"ssh",vec!["b-in".into()]);
+    assert!(dp::verify(&root,"ssh",&policy).is_err());
 }

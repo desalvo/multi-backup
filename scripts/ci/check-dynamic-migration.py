@@ -54,6 +54,14 @@ def main():
     assert "plugins mail-server-backup" not in cli and "plugins mail-server-stage-restore" not in cli
     mail=next(p for p in actual if p["id"]=="mail-server")
     assert mail["static_execution_removed"] and (ROOT/mail["module"]/"Cargo.toml").is_file()
+    # Catalog collision exceptions must exactly match independently extracted
+    # legacy providers; no metadata-only or partially migrated exception.
+    import re
+    broker=(ROOT/"rust/src/dynamic_plugins.rs").read_text()
+    allow=re.search(r'MIGRATED_CATALOG_IDS:&\[&str\]=&\[(.*?)\];',broker)
+    assert allow is not None
+    ids=set(re.findall(r'"([a-z0-9-]+)"',allow.group(1)))
+    assert ids=={p["id"] for p in actual if p["origin"]=="legacy" and p["static_execution_removed"]}
     assert "plugins dynamic-execute" in cli
     counts = collections.Counter()
     for p in actual:

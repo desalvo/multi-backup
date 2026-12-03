@@ -111,12 +111,23 @@ impl Policy{
         Ok(())
     }
 }
+/// Catalog IDs whose entire provider-specific execution path has been removed
+/// from the core. This is intentionally a code allowlist, not a mutable
+/// policy switch. A descriptor retained for documentation is not dispatch.
+pub const MIGRATED_CATALOG_IDS:&[&str]=&["mail-server"];
+fn catalog_role_allowed(m:&Manifest)->bool{
+    if !crate::plugins::CATALOG.iter().any(|p|p.id==m.id){return true;}
+    match m.id.as_str(){
+        "mail-server"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-out")),
+        _=>false,
+    }
+}
 pub fn verify(root:&Path,plugin:&str,policy:&Policy)->Result<Verified>{
     let keys=policy.keys_checked()?;
     if !id(plugin){return Err("Invalid module ID".into());}
     // Prevent shadowing the statically dispatched legacy providers until
     // those providers have explicitly migrated to the external contract.
-    if crate::plugins::CATALOG.iter().any(|p|p.id==plugin){
+    if crate::plugins::CATALOG.iter().any(|p|p.id==plugin)&&!MIGRATED_CATALOG_IDS.contains(&plugin){
         return Err("Module ID collides with compiled provider".into());
     }
     directory(root)?;
@@ -128,7 +139,7 @@ pub fn verify(root:&Path,plugin:&str,policy:&Policy)->Result<Verified>{
     let key=keys.iter().find(|k|UnparsedPublicKey::new(&ED25519,k.as_slice()).verify(&raw,&signature).is_ok())
         .ok_or("Module signature not trusted")?;
     let manifest:Manifest=serde_json::from_slice(&raw)?;
-    if !manifest_ok(&manifest,plugin){return Err("Incompatible module manifest".into());}
+    if !manifest_ok(&manifest,plugin)||!catalog_role_allowed(&manifest){return Err("Incompatible module manifest".into());}
     let signer=hex::encode(Sha256::digest(key));
     policy.authorize(&manifest,&signer)?;
     let bytes=crate::protected_config::read_owner_only(&folder.join(&manifest.library),MAX_LIB)?;
