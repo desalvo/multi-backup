@@ -11,7 +11,7 @@ type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 
 #[derive(Clone,Copy,Debug,Serialize,Deserialize,PartialEq,Eq)]
 #[serde(rename_all="snake_case")]
-pub enum Phase { Backup, Restore, ModuleProbe, Authorization, Launch, Verify, Timeout, Transfer, Cleanup, Manual }
+pub enum Phase { Backup, Restore, BackupInput, BackupOutput, RestoreInput, RestoreOutput, ModuleProbe, Authorization, Launch, Verify, Timeout, Transfer, Cleanup, Manual }
 #[derive(Clone,Copy,Debug,Serialize,Deserialize,PartialEq,Eq)]
 #[serde(rename_all="snake_case")]
 pub enum Outcome { Started, Success, Failed, Interrupted }
