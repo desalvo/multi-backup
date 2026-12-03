@@ -11,7 +11,7 @@ type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 
 #[derive(Clone,Copy,Debug,Serialize,Deserialize,PartialEq,Eq)]
 #[serde(rename_all="snake_case")]
-pub enum Phase { PluginCommand, Backup, Restore, BackupInput, BackupOutput, RestoreInput, RestoreOutput, ModuleProbe, Authorization, Launch, Verify, Timeout, Transfer, Cleanup, Manual, RequestHead, RequestGet, RequestPut, Lock, Integrity }
+pub enum Phase { PluginCommand, Backup, Restore, BackupInput, BackupOutput, RestoreInput, RestoreOutput, ModuleProbe, Authorization, Launch, Verify, Timeout, Transfer, Cleanup, Manual, RequestHead, RequestGet, RequestPut, Lock, Integrity, WorkerCrash }
 #[derive(Clone,Copy,Debug,Serialize,Deserialize,PartialEq,Eq)]
 #[serde(rename_all="snake_case")]
 pub enum Outcome { Started, Success, Failed, Interrupted }
@@ -256,5 +256,16 @@ mod tests{
         use std::os::unix::fs::PermissionsExt;
         let r=root();fs::set_permissions(r.path(),fs::Permissions::from_mode(0o755)).unwrap();
         assert!(Session::start(true,r.path()).is_err());
+    }
+}
+
+#[cfg(all(test,not(unix)))]
+mod unsupported_persistence_tests{
+    use super::*;
+    #[test]fn opt_in_fails_closed_without_qualified_private_acl(){
+        let root=tempfile::tempdir().unwrap();
+        assert!(Session::start(false,root.path()).unwrap().is_none());
+        assert!(Session::start(true,root.path()).is_err());
+        assert_eq!(fs::read_dir(root.path()).unwrap().count(),0);
     }
 }
