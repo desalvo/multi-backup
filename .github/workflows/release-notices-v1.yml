@@ -1,7 +1,7 @@
 name: Release notification contract
 on:
   push:
-    branches: ['feature/release-notices-v1', 'feature/rc-release-notices-integration', 'feature/r218-mobile-clients']
+    branches: ['feature/release-notices-v1']
     paths:
       - '.github/workflows/release-notices-v1.yml'
       - 'rust/src/updater.rs'
