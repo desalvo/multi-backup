@@ -14,6 +14,8 @@ on:
       - ".github/workflows/cluster-vault-native.yml"
       - ".github/workflows/dynamic-plugins-v1.yml"
       - ".github/workflows/release-notices-v1.yml"
+      - ".github/workflows/san-provider-preview.yml"
+      - "scripts/ci/lvm-live-roundtrip.sh"
       - ".github/workflows/weekly-security.yml"
       - ".github/workflows/ci.yml"
       - ".github/workflows/nvmeof-live-r244.yml"
@@ -181,10 +183,15 @@ jobs:
   release-notices:
     uses: ./.github/workflows/release-notices-v1.yml
 
+  san-volume-contract:
+    uses: ./.github/workflows/san-provider-preview.yml
+    with:
+      skip_nvme: true
+
   exact-source-gate:
     name: Reject skipped / failed exact-SHA jobs; record candidate evidence
     needs: [scoped-ready, software, cloud-recovery, native-installers, release-security, mandatory-security-scan, nvmeof-live, lxc-templates,
-            real_database, galera_live, mysql84, ceph_rbd_cephfs, iscsi_tgt, oracle_free, minio_worm_iam, minio_s3_object, openssh_sshfs, webdav_https, lustre_qemu, clustered-vault-native, signed-module-native, release-notices, nfs_smb_gluster, tape-virtual]
+            real_database, galera_live, mysql84, ceph_rbd_cephfs, iscsi_tgt, oracle_free, minio_worm_iam, minio_s3_object, openssh_sshfs, webdav_https, lustre_qemu, clustered-vault-native, signed-module-native, release-notices, san-volume-contract, nfs_smb_gluster, tape-virtual]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -202,6 +209,7 @@ jobs:
           LXC_RESULT: ${{ needs.lxc-templates.result }}
           SECURITY_RESULT: ${{ needs.release-security.result }}
           MANDATORY_SCAN_RESULT: ${{ needs.mandatory-security-scan.result }}
+          SAN_VOLUME_RESULT: ${{ needs.san-volume-contract.result }}
           VAULT_NATIVE_RESULT: ${{ needs.clustered-vault-native.result }}
           SIGNED_MODULE_RESULT: ${{ needs.signed-module-native.result }}
           RELEASE_NOTICE_RESULT: ${{ needs.release-notices.result }}
@@ -225,6 +233,7 @@ jobs:
           python3 - <<'PY'
           import json,os,pathlib,sys
           names={
+              'san_volume_contract':os.environ['SAN_VOLUME_RESULT'],
               'bounded_ready':os.environ['READY_RESULT'],
               'software_pg_agent_gui_k8s':os.environ['SOFTWARE_RESULT'],
               'cloud_age_xz_zip64':os.environ['CLOUD_RESULT'],
