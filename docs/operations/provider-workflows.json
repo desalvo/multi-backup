@@ -282,13 +282,13 @@
     "it": {
       "source": "File HDFS singolo, Kerberos e privacy trasferimento, hash attestato; rclone privato.",
       "backup": "Importa file esatto e deposita ciphertext con nome unico verificato; niente fallback simple auth.",
-      "restore": "R-In: recupera ciphertext autenticato e decifra localmente. R-Out candidato: file .age singolo fino a 8 MiB, SHA/byte attestati, client Hadoop Java con JAR verificato e Kerberos principal esatto; FileSystem.create(overwrite=false), hsync e GET indipendente. Nessun fallback simple/rclone, helper da compilare con SDK fidato. Collaudo reale obbligatorio.",
+      "restore": "R-In: recupera ciphertext autenticato e decifra localmente. R-Out READY limitato a file .age singolo fino a 8 MiB: SHA/byte attestati, client Hadoop Java con JAR verificato e principal Kerberos esatto; FileSystem.create(overwrite=false), hsync e GET indipendente. Nessun fallback simple/rclone, helper da compilare con SDK fidato. CI reale 47108817106: baseline e native R-Out PASS. Non qualifica snapshot namespace, ACL, HA o file grandi.",
       "retention": "Retention archivio e gestione namespace HDFS separate."
     },
     "en": {
       "source": "Single HDFS file, Kerberos and transfer privacy, attested hash; private rclone.",
       "backup": "Import exact file and store verified uniquely named ciphertext; no simple-auth fallback.",
-      "restore": "R-In: recover authenticated ciphertext and decrypt locally. Candidate R-Out: one raw .age file up to 8 MiB, pinned bytes/SHA, trusted pinned Hadoop JAR and exact Kerberos principal; native FileSystem.create(overwrite=false), hsync and independent readback. No simple/rclone fallback, helper built using trusted SDK. Real acceptance required.",
+      "restore": "R-In: recover authenticated ciphertext and decrypt locally. READY R-Out limited to one raw .age file up to 8 MiB: pinned bytes/SHA, trusted pinned Hadoop SDK JAR and exact Kerberos principal; native FileSystem.create(overwrite=false), hsync and independent readback. No simple/rclone fallback; build helper with trusted SDK. Genuine CI 47108817106: baseline and native R-Out PASS. No namespace snapshot, ACL, HA or large-file qualification.",
       "retention": "Archive retention separate from HDFS namespace management."
     },
     "commands": [

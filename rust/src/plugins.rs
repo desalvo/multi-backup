@@ -516,8 +516,8 @@ pub const CATALOG: &[PluginDescriptor] = &[
         .with_gpfs_ces(),
     PluginDescriptor::new("hdfs", "Hadoop HDFS Kerberos single-file transfer", DataKind::DistributedFilesystem, READY, READY,
         "Native HDFS rclone protocol with Kerberos service principal and data transfer privacy, exact byte file and pinned SHA256",
-        "READY candidate only for Kerberos HDFS privacy-protected, independently SHA256-pinned single-file import, unique ciphertext upload and authenticated retrieval. No native HDFS snapshots, ACL/xattrs, namespace metadata, atomic remote creation, erasure coding or plaintext remote restore; no simple-auth fallback").with_restore_output_stage(PLAN)
-        .with_ready_scope("hdfs_kerberos_privacy_pinned_single_file_age_import_ciphertext_upload_retrieval; no atomic namespace snapshot/ACL/remote plaintext restore"),
+        "READY scoped to Kerberos HDFS privacy-protected, independently SHA256-pinned single-file import, unique ciphertext upload and authenticated retrieval; dedicated native R-Out of bounded raw age single-file payload with pinned trusted Hadoop SDK helper, exact Kerberos principal, NameNode create(overwrite=false), hsync and independent byte readback. No native HDFS snapshots, ACL/xattrs, namespace metadata, erasure coding, HA or simple-auth fallback").with_restore_output_stage(READY)
+        .with_ready_scope("hdfs_kerberos_privacy_pinned_single_file_age_import_ciphertext_upload_retrieval_native_create_false_rout; no namespace snapshot/ACL/HA/large files"),
     PluginDescriptor::new("afs", "Andrew File System / OpenAFS scoped volume recovery", DataKind::DistributedFilesystem, READY, PREVIEW,
         "AFS cell+volume IDs and VLDB inventory; read-only/backup volume snapshot, vos full/incremental dump chain and ACLs",
         "READY for genuine Kerberos KDC, VLDB and volserver with encrypted full/incremental volume dump chain and isolated new-volume byte-identical recovery on unchanged native AFS module. Mounted ciphertext B-Out/R-In remain Preview; no blanket cell/ACL/HA guarantee").with_ready_scope("openafs_real_kdc_vldb_volserver_full_incremental_age_new_volume_restore; no generic cell/ACL/HA qualification"),
@@ -710,7 +710,7 @@ pub fn plan_profiles(mode: Mode, source_id: &str, destination_id: &str,
         if plugin.id == "hdfs" {
             required_preflight.push("verify HDFS snapshot, NameNode/DataNode TLS redirection policy, Kerberos and inode/ACL consistency");
             if writing {
-                required_preflight.push("publish encrypted objects into a new HDFS directory, checksum content and commit manifest last");
+                required_preflight.push("publish encrypted objects into a new HDFS directory, checksum content and commit manifest last; dedicated R-Out uses pinned Hadoop SDK helper with exact Kerberos principal, create(false) and independent readback");
             }
         }
         if plugin.id == "gpfs" {
@@ -890,7 +890,7 @@ mod tests {
             ("mail-server",[Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
             ("tape-library",[Stage::Unsupported,Stage::Ready,Stage::Ready,Stage::Unsupported]),
             ("vmware",[Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
-            ("hdfs",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Planned]),
+            ("hdfs",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Ready]),
             ("pbs",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Planned]),
         ];
         let mut actual=0;
@@ -974,7 +974,7 @@ mod tests {
         assert_eq!(catalog_for(Mode::Restore, true).len(), 29);
         assert_eq!(catalog_for(Mode::Restore, false).len(), 35);
         for entry in CATALOG {
-            if matches!(entry.id,"proxmox"|"pbs"|"google-drive"|"onedrive"|"hdfs"|"alfresco"|"github") {
+            if matches!(entry.id,"proxmox"|"pbs"|"google-drive"|"onedrive"|"alfresco"|"github") {
                 // No unqualified native provider-side remote restore.
                 assert_eq!(entry.backup_input,
                     if matches!(entry.id,"s3"|"ssh"|"webdav"|"mail-server"|"hdfs"|"github"|"pbs"){Stage::Ready}else{Stage::Preview});
@@ -1230,7 +1230,7 @@ mod tests {
             assert_eq!(d.backup_input, if matches!(id,"lustre"|"hdfs"|"afs"|"owncloud"|"nextcloud"){Stage::Ready}else if matches!(id,"gpfs"|"afs"|"google-drive"|"onedrive"|"owncloud"|"nextcloud"|"hdfs"|"alfresco"){Stage::Preview}else{Stage::Planned}, "{id}");
             assert_eq!(d.backup_output, if matches!(id,"lustre"|"hdfs"|"owncloud"|"nextcloud"){Stage::Ready}else if matches!(id,"afs"|"gpfs"|"google-drive"|"onedrive"|"hdfs"|"alfresco"){Stage::Preview}else{Stage::Planned}, "{id}");
             assert_eq!(d.restore_input, if matches!(id,"lustre"|"hdfs"|"owncloud"|"nextcloud"){Stage::Ready}else if matches!(id,"afs"|"gpfs"|"google-drive"|"onedrive"|"hdfs"|"alfresco"){Stage::Preview}else{Stage::Planned}, "{id}");
-            assert_eq!(d.restore_output, if matches!(id,"lustre"|"afs"|"owncloud"|"nextcloud"){Stage::Ready}else if matches!(id,"gpfs"|"afs"){Stage::Preview}else{Stage::Planned}, "{id}");
+            assert_eq!(d.restore_output, if matches!(id,"lustre"|"afs"|"owncloud"|"nextcloud"|"hdfs"){Stage::Ready}else if matches!(id,"gpfs"|"afs"){Stage::Preview}else{Stage::Planned}, "{id}");
             assert!(!plan(Mode::Backup, id, "anti-ransomware-vault").unwrap().executable);
             assert!(!plan(Mode::Restore, "anti-ransomware-vault", id).unwrap().executable);
         }
