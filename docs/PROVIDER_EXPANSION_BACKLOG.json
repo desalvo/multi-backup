@@ -67,11 +67,12 @@
       "qualification": "Keystone scoped token, segments and conditional create; real Swift",
       "tranche": 1,
       "role_status": {
-        "b-in": "planned",
+        "b-in": "candidate",
         "b-out": "planned",
-        "r-in": "planned",
+        "r-in": "candidate",
         "r-out": "planned"
-      }
+      },
+      "implementation_scope": "Native HTTPS Swift account/container/token, HEAD+GET strong ETag and independent SHA; simple objects only, writes pending distributed create-only qualification."
     },
     {
       "id": "b2-native",
@@ -364,12 +365,13 @@
       "qualification": "USB/Thunderbolt/SD/internal, device ID, owner isolation, LUKS2/BitLocker/APFS; cross-platform",
       "tranche": 1,
       "role_status": {
-        "b-in": "candidate",
-        "b-out": "candidate",
-        "r-in": "candidate",
-        "r-out": "candidate"
+        "b-in": "lab_verified",
+        "b-out": "lab_verified",
+        "r-in": "lab_verified",
+        "r-out": "lab_verified"
       },
-      "implementation_scope": "Linux mounted media, single file <=8 MiB / ciphertext <=16 MiB; macOS/Windows identity guards, physical USB, full store and partition management pending."
+      "implementation_scope": "Linux mounted media, single file <=8 MiB / ciphertext <=16 MiB; macOS/Windows identity guards, physical USB, full store and partition management pending.",
+      "evidence": "47122620275: genuine ext4 loop-backed mounted four-role lab; USB and Windows/macOS/partition provisioning remain outstanding"
     },
     {
       "id": "zfs",

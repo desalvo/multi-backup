@@ -75,6 +75,7 @@ pub mod cluster_vault_registry;
 pub mod removable_store;
 pub mod media_object;
 pub mod snapshot_send;
+pub mod swift_object;
 
 use std::collections::HashSet;
 
