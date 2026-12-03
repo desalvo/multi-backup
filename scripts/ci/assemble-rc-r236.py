@@ -15,6 +15,7 @@ SPEC.loader.exec_module(platform)
 
 REQUIRED_FAMILIES = {
     "bounded_ready",
+    "san_volume_contract",
     "software_pg_agent_gui_k8s",
     "cloud_age_xz_zip64",
     "four_native_installers",
