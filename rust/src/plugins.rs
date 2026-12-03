@@ -537,11 +537,11 @@ pub const CATALOG: &[PluginDescriptor] = &[
         "READY for one complete immutable RBD snapshot export using actual rbd, authenticated age store and CREATE-ONLY different RBD image verified by independent block readback. Backup into RBD is unsupported; no online VM/CT quiesce, CBT/diff, incremental chains, mirroring, namespaces or production fencing")
         .with_restore_output_stage(READY)
         .with_ready_scope("ceph_rbd_pinned_snapshot_full_image_new_image_readback; no guest-consistency/diff/fencing"),
-    PluginDescriptor::new("iscsi", "iSCSI LUN (loopback TGT isolated)", DataKind::BlockTransport, READY, PREVIEW,
+    PluginDescriptor::new("iscsi", "iSCSI LUN and mounted archive (loopback TGT isolated)", DataKind::BlockTransport, READY, READY,
         "Pinned read-only kernel IQN/LUN serial and SHA256 -> age archive -> NEW isolated local TGT LUN",
-        "READY only on dedicated Linux lab TGT + initiator: pinned source RO LUN, kernel IQN/LUN WWID/bytes/SHA256, age backup, create-new isolated local TGT target+LUN with byte-for-byte independent readback. Mounted encrypted archive B-Out/R-In on pinned iSCSI ext4/XFS LUN implemented as Preview, pending exact live lab. No arbitrary SAN B-Out, CHAP/multipath, virtual machine quiesce, distributed LVM or physical fencing")
+        "READY only on dedicated Linux lab TGT + initiator: pinned source RO LUN, kernel IQN/LUN WWID/bytes/SHA256, age backup, create-new isolated local TGT target+LUN with byte-for-byte independent readback. Mounted encrypted archive B-Out/R-In on dedicated pinned iSCSI ext4 LUN qualified in genuine TGT target and initiator lab. No arbitrary SAN B-Out, CHAP/multipath, virtual machine quiesce, distributed LVM or physical fencing")
         .with_san_lvm().with_restore_output_stage(READY)
-        .with_ready_scope("linux_tgt_loopback_readonly_pinned_snapshot_new_lun_readback; no remote-san/multipath/fencing"),
+        .with_ready_scope("linux_tgt_loopback_readonly_pinned_snapshot_new_lun_readback_ext4_ciphertext_bout_rin; no remote-san/CHAP/multipath/fencing"),
     PluginDescriptor::new("fc", "Fibre Channel raw and LVM-backed (preview)", DataKind::BlockTransport, PREVIEW, PREVIEW,
         "Externally quiesced read-only FC LUN, pinned initiator/target WWPN, LUN, WWID, bytes and SHA256",
         "Dedicated Linux CLI preview: authenticated kernel FC topology and read-only block descriptor, encrypted full snapshot and NEW offline raw image recovery. B-Out/R-In encrypted archives on pinned FC ext4/XFS or FC-backed LVM mount; LVM snapshots use the dedicated LVM adapter. Explicit R-Out to separately provisioned fully zero-filled isolated LUN with exclusive descriptor and readback. Synthetic topology and stream tests only; no actual FC fabric, multipath, zoning or array provisioning qualification. Generic dispatch remains disabled").with_san_lvm(),
@@ -866,7 +866,7 @@ mod tests {
             ("s3", [Stage::Ready,Stage::Ready,Stage::Ready,Stage::Planned]),
             ("cephfs", [Stage::Ready;4]),
             ("rbd", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
-            ("iscsi", [Stage::Ready,Stage::Preview,Stage::Preview,Stage::Ready]),
+            ("iscsi", [Stage::Ready;4]),
             ("nvmeof", [Stage::Ready;4]),
             ("lvm", [Stage::Ready;4]),
             ("github", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Planned]),
@@ -1096,8 +1096,8 @@ mod tests {
             assert_eq!(descriptor.kind, DataKind::BlockTransport);
             assert_eq!(descriptor.safety, SafetyProfile::SnapshotBlockDevice);
             assert_eq!(descriptor.backup_input, if id=="fc" {Stage::Preview} else {Stage::Ready});
-            assert_eq!(descriptor.backup_output, if id=="nvmeof"{Stage::Ready}else{Stage::Preview});
-            assert_eq!(descriptor.restore_input, if id=="nvmeof"{Stage::Ready}else{Stage::Preview});
+            assert_eq!(descriptor.backup_output, if id=="fc"{Stage::Preview}else{Stage::Ready});
+            assert_eq!(descriptor.restore_input, if id=="fc"{Stage::Preview}else{Stage::Ready});
             assert_eq!(descriptor.restore_output, if id=="fc"{Stage::Preview}else{Stage::Ready});
             assert!(!plan(Mode::Backup, id, "anti-ransomware-vault").unwrap().executable);
             assert!(!plan(Mode::Restore, "anti-ransomware-vault", id).unwrap().executable);
