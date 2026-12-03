@@ -11,7 +11,7 @@ type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 
 #[derive(Clone,Copy,Debug,Serialize,Deserialize,PartialEq,Eq)]
 #[serde(rename_all="snake_case")]
-pub enum Phase { Backup, Restore, BackupInput, BackupOutput, RestoreInput, RestoreOutput, ModuleProbe, Authorization, Launch, Verify, Timeout, Transfer, Cleanup, Manual }
+pub enum Phase { PluginCommand, Backup, Restore, BackupInput, BackupOutput, RestoreInput, RestoreOutput, ModuleProbe, Authorization, Launch, Verify, Timeout, Transfer, Cleanup, Manual }
 #[derive(Clone,Copy,Debug,Serialize,Deserialize,PartialEq,Eq)]
 #[serde(rename_all="snake_case")]
 pub enum Outcome { Started, Success, Failed, Interrupted }
@@ -80,6 +80,7 @@ impl Session {
         let _reset=Reset(old);
         f()
     }
+    pub fn finish(&self,success:bool){self.scope(||record(Phase::Manual,if success{Outcome::Success}else{Outcome::Failed},None,0));}
     pub fn export(&self)->Result<Vec<u8>> {
         if self.capture_failed(){return Err("Diagnostic capture encountered a write error".into());}
         recover(self.directory.parent().ok_or("Missing diagnostic root")?,&self.id)
@@ -87,7 +88,13 @@ impl Session {
 }
 /// Only catalog-owned provider identifiers are accepted; never arbitrary text.
 fn provider_id(provider:Option<&str>)->Option<String>{
-    provider.and_then(crate::plugins::find).map(|p|p.id.to_owned())
+    provider.and_then(|id| {
+        if let Some(p)=crate::plugins::find(id){return Some(p.id.to_owned());}
+        // Fixed expansion IDs, not user-supplied arbitrary names.
+        if matches!(id,"swift"|"rados"|"ftps"|"rsync"|"azure-blob"|"gcs"|"https"|"openzfs"|"btrfs"|"removable-disk"){
+            Some(id.to_owned())
+        }else{None}
+    })
 }
 pub fn record(phase:Phase,outcome:Outcome,provider:Option<&str>,elapsed_ms:u64){
     ACTIVE.with(|a|{
@@ -141,7 +148,7 @@ pub fn recover(root:&Path,id:&str)->Result<Vec<u8>>{
         if !line.ends_with(b"\n"){incomplete=true;break;}
         let event:Event=serde_json::from_slice(line)?;
         if event.sequence!=events.len() as u64||event.sequence>=MAX_EVENTS||
-            event.provider.as_deref().is_some_and(|p|crate::plugins::find(p).is_none()){
+            event.provider.as_deref().is_some_and(|p|provider_id(Some(p)).is_none()){
             return Err("Invalid diagnostic event".into());
         }
         events.push(event);
@@ -159,6 +166,17 @@ pub fn recover(root:&Path,id:&str)->Result<Vec<u8>>{
     add(&mut tar,"manifest.json",&metadata)?;
     add(&mut tar,"events.jsonl",&jsonl)?;
     Ok(tar.into_inner()?.finish()?)
+}
+
+/// Publish an explicit export to a new file under a private directory.
+pub fn export_to(root:&Path,id:&str,destination:&Path)->Result<()>{
+    private_dir(destination.parent().ok_or("Missing private output directory")?)?;
+    let bundle=recover(root,id)?;
+    let mut output=create_journal(destination)?;
+    if let Err(e)=output.write_all(&bundle).and_then(|_|output.sync_all()){
+        drop(output);let _=fs::remove_file(destination);return Err(e.into());
+    }
+    Ok(())
 }
 
 #[cfg(all(test,unix))]
@@ -182,7 +200,13 @@ mod tests{
         let raw=fs::read_to_string(a.directory.join("events.jsonl")).unwrap();
         assert!(raw.contains("posix")&&raw.contains("failed")&&!raw.contains("private error text"));
         assert!(!fs::read_to_string(b.directory.join("events.jsonl")).unwrap().contains("failed"));
-        assert!(!a.export().unwrap().is_empty());
+        let bundle=a.export().unwrap();
+        let mut archive=tar::Archive::new(flate2::read::GzDecoder::new(bundle.as_slice()));
+        let mut names=Vec::new();
+        for item in archive.entries().unwrap(){let item=item.unwrap();names.push(item.path().unwrap().into_owned());}
+        assert_eq!(names,vec![PathBuf::from("manifest.json"),PathBuf::from("events.jsonl")]);
+        let out=r.path().join("diagnostic.tar.gz");export_to(r.path(),a.id(),&out).unwrap();
+        assert!(export_to(r.path(),a.id(),&out).is_err());
         assert!(recover(r.path(),"../escape").is_err());
     }
     #[test]fn interrupted_and_recovered_tail(){
