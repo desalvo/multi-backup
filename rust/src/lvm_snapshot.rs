@@ -1,7 +1,8 @@
 //! Dedicated Linux LVM provider: no activation, allocation, formatting or
 //! raw destination overwrite. Clustered operation assumes an administrator
-//! has established a fenced lockspace and exclusive LV activation; a live
-//! lvmlockd lock check is required, not a substitute for cluster fencing.
+//! has established a fenced lockspace. Raw snapshots need exclusive activation;
+//! shared archive mounts require DLM, GFS2 and quorum/fencing preflight.
+//! Live lock checks are not a substitute for cluster fencing.
 use crate::{chunk_store::{BackupKind,Store},execution_policy::{ExecutionLimits,ThrottledReader},fc_snapshot::FcDevice};
 use serde::{Deserialize,Serialize};
 use serde_json::Value;
