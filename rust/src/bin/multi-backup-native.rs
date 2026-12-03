@@ -259,6 +259,21 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
     let family = args[0].as_str();
     let command = args[1].as_str();
     let (flags, json, password_stdin) = options(&args[2..])?;
+    if family=="plugins" && command=="dynamic-execute"{
+        use multi_backup_core::{dynamic_plugins,dynamic_task::Role};
+        if password_stdin{return Err("Dynamic tasks require an owner-only request file".into());}
+        accepted(&flags,&["--module-root","--policy","--module","--role","--host","--request","--timeout-seconds"])?;
+        let role=Role::parse(required(&flags,"--role")?).ok_or("Unknown dynamic role")?;
+        let seconds:u64=required(&flags,"--timeout-seconds")?.parse()?;
+        let request=Zeroizing::new(multi_backup_core::protected_config::read_owner_only(
+            Path::new(required(&flags,"--request")?),multi_backup_core::dynamic_task::MAX_REQUEST as u64)?);
+        dynamic_plugins::execute_local(Path::new(required(&flags,"--module-root")?),
+            Path::new(required(&flags,"--policy")?),required(&flags,"--module")?,role,
+            Path::new(required(&flags,"--host")?),&request,std::time::Duration::from_secs(seconds))?;
+        if json{println!("{}",serde_json::json!({"success":true,"execution":"dynamic_task_v1"}));}
+        else{println!("Authorized dynamic task completed.");}
+        return Ok(());
+    }
     if family=="recovery" {
         use multi_backup_core::local_recovery as recovery;
         if password_stdin{return Err("Recovery requires an existing age identity file".into());}
