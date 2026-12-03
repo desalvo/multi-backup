@@ -248,3 +248,5 @@ impl Registry{
 }
 
 pub mod release_catalog;
+
+pub mod lifecycle;
