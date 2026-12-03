@@ -1,0 +1,3 @@
+# r266 WebDAV scoped compatibility and RGW diagnostic
+
+r265 live proof passed rclone single-process exclusive lock restore plus three races, but Apache legacy lock-null returned 200 to LOCK on unmapped path. Treat Apache as a genuine negative compatibility test: require safe refusal before any real target writes, never accept ambiguous 200 and never delete an unproven synthetic creation. No universal DAV support or Apache R-Out claim. The actual Ceph RGW test had AWS CLI error decoding failure (NoneType); the independent probe now validates raw HTTP 412 using signed curl and byte-for-byte unchanged object. Catalog unchanged until exact-head acceptance.

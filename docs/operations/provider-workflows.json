@@ -2,19 +2,20 @@
   "github": {
     "it": {
       "source": "Repository Git pubblico, OWNER/REPO; credenziali proprie per risorse private (non qualificate).",
-      "backup": "Usa il mirror di un repository esatto; registra commit e metadati, salva copia age in directory privata, verifica fsck offline.",
-      "restore": "Recupera in nuova directory, confronta refs e fsck; la creazione remota del repo non è READY.",
+      "backup": "Usa il mirror di un repository esatto; registra commit e metadati, salva copia age in directory privata, verifica fsck offline. Il mirror tenta LFS completo e mantiene metadati in archivio separato; LFS non vuoto e organizzazioni private non sono ancora qualificati.",
+      "restore": "Recupera in nuova directory, confronta refs e fsck; la creazione remota del repo non è READY. R-Out Preview (Git reale locale, CI 47117068682): github-repository-restore-remote crea un repository privato nuovo nel solo account personale fissato (ID numerico), disabilita Actions prima di inviare branch/tag, verifica indipendentemente tutti i ref. Nessun overwrite, LFS, metadati o organizzazioni; 64 ref max, staging privato Git, collaudo account reale necessario.",
       "retention": "Conserva mirror e metadati abbinati; non cancellare Actions o repository sorgente dalla retention degli archivi."
     },
     "en": {
       "source": "Public Git repository, OWNER/REPO; own credentials for private resources (not qualified).",
-      "backup": "Mirror one exact repository; retain commits and metadata, store age copy in private directory and verify offline fsck.",
-      "restore": "Recover to new directory, compare refs and fsck; remote repository creation is not READY.",
+      "backup": "Mirror one exact repository; retain commits and metadata, store age copy in private directory and verify offline fsck. Mirror attempts full LFS and stores metadata separately; nonempty LFS and private organizations are not qualified yet.",
+      "restore": "Recover to new directory, compare refs and fsck; remote repository creation is not READY. Preview R-Out (real local Git, CI 47117068682): github-repository-restore-remote creates a new private repository in the pinned personal account (numeric ID), disables Actions before pushing branches/tags, independently verifies refs. No overwrite, LFS, metadata or organizations; 64 refs max, private Git staging, real account acceptance required.",
       "retention": "Keep matching mirror and metadata; archive retention must not delete source repositories or Actions."
     },
     "commands": [
       "github-repository-backup",
-      "github-repository-restore-offline"
+      "github-repository-restore-offline",
+      "github-repository-restore-remote"
     ]
   },
   "dropbox": {
@@ -59,38 +60,41 @@
     "it": {
       "source": "File binario Drive, account OAuth/rclone privato e SHA-256 attestato; non conversione Docs.",
       "backup": "Importa file esatto in .age; carica solo archivio cifrato in directory remota autorizzata, verifica readback.",
-      "restore": "Recupera oggetto cifrato con digest; estrai localmente. Restore nativo Drive non disponibile.",
+      "restore": "Recupera oggetto cifrato con digest; estrai localmente. Restore nativo Drive non disponibile. Candidato nativo: google-drive-reserve-id fissa un ID nuovo (i nomi Drive non sono unici), cloud-native-restore usa POST create con ID riservato, account permissionId e cartella fissati, SHA e byte del file .age decifrato (max 8 MiB) e GET indipendente. Token OAuth breve in file privato, niente PATCH o overwrite. Collaudo account reale necessario.",
       "retention": "Conserva path, digest e ricevuta; non usare eliminazione remota come GC dei chunk."
     },
     "en": {
       "source": "Drive binary file, private OAuth/rclone account and independently attested SHA-256; not Docs conversion.",
       "backup": "Import exact file to .age; upload encrypted archive only to authorized remote directory and verify readback.",
-      "restore": "Recover ciphertext by digest and extract locally; native Drive restore unavailable.",
+      "restore": "Recover ciphertext by digest and extract locally; native Drive restore unavailable. Native candidate: google-drive-reserve-id allocates a new ID (Drive names are not unique), cloud-native-restore uses POST create with reserved ID, pinned account permissionId and folder, pinned decrypted age bytes/SHA (8 MiB max), independent GET. Short-lived OAuth token in private file, no PATCH/overwrite. Real account acceptance required.",
       "retention": "Keep path, digest and receipt; never use remote deletion as chunk GC."
     },
     "commands": [
       "cloud-file-import",
       "cloud-file-upload",
-      "cloud-file-recover"
+      "cloud-file-recover",
+      "google-drive-reserve-id",
+      "cloud-native-restore"
     ]
   },
   "onedrive": {
     "it": {
       "source": "File OneDrive/SharePoint, account OAuth/rclone personale, path e hash esatti.",
       "backup": "Importa un file binario con digest attestato; deposito con nome nuovo e verifica indipendente.",
-      "restore": "Recupera archivio cifrato fissato e decifra localmente; niente restore nativo su SharePoint.",
+      "restore": "Recupera archivio cifrato fissato e decifra localmente; niente restore nativo su SharePoint. Candidato nativo: cloud-native-restore con account/drive/cartella fissati, sessione Microsoft Graph conflictBehavior=fail, nuovo file e verifica GET tramite URL preautorizzato senza inoltrare token. Max 8 MiB; token breve in file protetto. Collaudo account reale necessario.",
       "retention": "Conserva ricevute e versioni necessarie; policy tenant separate."
     },
     "en": {
       "source": "OneDrive/SharePoint file, personal OAuth/rclone account, exact path and digest.",
       "backup": "Import one attested binary file; store under a new name with independent verification.",
-      "restore": "Recover pinned ciphertext and decrypt locally; no native SharePoint restore.",
+      "restore": "Recover pinned ciphertext and decrypt locally; no native SharePoint restore. Native candidate: cloud-native-restore pins account/drive/folder, Microsoft Graph upload session conflictBehavior=fail, new file and independent GET through preauthorized URL without forwarding token. 8 MiB bound, short-lived token in protected file. Real account acceptance required.",
       "retention": "Keep required receipts and versions; tenant policies are separate."
     },
     "commands": [
       "cloud-file-import",
       "cloud-file-upload",
-      "cloud-file-recover"
+      "cloud-file-recover",
+      "cloud-native-restore"
     ]
   },
   "posix": {
@@ -117,13 +121,13 @@
     "it": {
       "source": "Oggetto S3 con key/version-id, SHA-256 indipendente; bucket Object Lock COMPLIANCE per deposito; IAM distinto.",
       "backup": "Importa oggetto singolo pinning versione; per B-Out usa vault S3 cifrato, verifica versione e manifest.",
-      "restore": "Recupera manifest/versione esatta con principal di sola lettura, decifra in nuova directory; non ripristino plaintext in S3. Candidato R-Out: singolo file fino a 8 MiB, chiave distinta restored/, conferma endpoint/bucket/key, versioning, PUT condizionale e readback della nuova versione. Non ancora READY; principal separato da WORM.",
+      "restore": "R-In: recupera manifest/versione esatta con principal di sola lettura e decifra in nuova directory. R-Out READY circoscritto a MinIO e Ceph RGW: singolo file fino a 8 MiB, chiave distinta restored/, conferma esatta endpoint/bucket/key, bucket destinazione versionato separato (--target-config), PUT condizionale e readback della nuova versione. Principal separato dal vault WORM; non inviare plaintext al vault. CI reali 47103858990 e 47105180624.",
       "retention": "Retention WORM lato servizio: nessun purge anticipato; conserva version ID e ricevute."
     },
     "en": {
       "source": "S3 object with key/version-id and independent SHA-256; Object Lock COMPLIANCE bucket for output; separate IAM.",
       "backup": "Import one pinned object; use encrypted S3 vault output, verify version and manifest.",
-      "restore": "Recover exact manifest/version using read-only principal, decrypt to new directory; no plaintext S3 restore. Candidate R-Out: single file up to 8 MiB, distinct restored/ key, exact target confirmation, versioning, conditional PUT and version readback. Not READY; separate principal from WORM.",
+      "restore": "R-In: recover exact manifest/version using read-only principal and decrypt to a new directory. READY R-Out scoped to MinIO and Ceph RGW: one file up to 8 MiB, distinct restored/ key, exact endpoint/bucket/key confirmation, separate versioned recovery bucket (--target-config), conditional PUT and readback of new version. Principal separate from WORM vault; never send plaintext to ciphertext vault. Genuine CI 47103858990 and 47105180624.",
       "retention": "Service-enforced WORM retention: no early purge; retain version IDs and receipts."
     },
     "commands": [
@@ -136,14 +140,14 @@
   "webdav": {
     "it": {
       "source": "Mount davfs2 RO attestato con cache non remota; HTTPS fidato e Basic Auth privato per archivio.",
-      "backup": "Acquisisci file regolari dal mount fermo; per B-Out esegui PUT condizionale di archivio age nuovo e GET di verifica.",
-      "restore": "R-In: GET e verifica SHA-256, decifra in nuova directory. R-Out candidato: singolo file fino a 8 MiB, destinazione nuova, conferma esatta URL/account/nome; prima di inviare dati reali verifica creazione condizionale con oggetto sintetico casuale e ne verifica la cancellazione. Il profilo deve consentire create/read/delete del probe. Server non conformi (rclone del laboratorio) rifiutati. Apache mod_dav_fs: collaudo reale e concorrenza obbligatori; non ancora READY.",
+      "backup": "Acquisisci file regolari dal mount fermo; B-Out cifrato: nuovo archivio age e marker checksum per ultimo, entrambi con lock esclusivo e GET di verifica. Rclone e Apache verificati in CI 47109126505. Non usare fallback dopo scrittura reale.",
+      "restore": "R-In: GET e verifica SHA-256, decifra in nuova directory. R-Out READY limitato a file singolo fino a 8 MiB: rclone single-process usa LOCK esclusivo risorsa (201); Apache mod_dav_fs usa LOCK esclusivo Depth: infinity sulla collezione dedicata con If associato all'URL. Probe sintetico con scrittura priva di token rifiutata, conferma esatta URL/account/nome, verifica SHA indipendente e UNLOCK. Entrambi verificati in CI 47108537954 con tre gare concorrenti. Nessuna qualifica HA, ACL o file grandi; tutti i writer devono rispettare la stessa autorità lock.",
       "retention": "Conserva nome archivio/hash; purge locale su store, cancellazione server WebDAV solo con policy separata."
     },
     "en": {
       "source": "Attested read-only davfs2 mount with nonremote cache; trusted HTTPS and private Basic Auth for archive.",
-      "backup": "Import regular files from frozen mount; for B-Out use conditional PUT of new age archive and verify GET.",
-      "restore": "R-In: GET, SHA-256 verification, decrypt to new directory. Candidate R-Out: one file up to 8 MiB, new destination and exact URL/account/name confirmation; before sending real data challenge conditional creation with a random synthetic object and verify its deletion. Profile must permit probe create/read/delete. Nonconforming servers (lab rclone) refused. Apache mod_dav_fs genuine and concurrent tests mandatory; not yet READY.",
+      "backup": "Import frozen regular files; encrypted B-Out publishes a new age archive followed by checksum marker, both protected by exclusive locks and independent GET. rclone and Apache verified by CI 47109126505. No fallback after actual writes.",
+      "restore": "R-In: GET and SHA-256 verification, decrypt to a new directory. R-Out READY scoped to one file up to 8 MiB: single-process rclone uses exclusive resource LOCK (201); Apache mod_dav_fs uses exclusive Depth: infinity lock on a dedicated collection with a collection-tagged If header. Synthetic tokenless-write denial challenge, exact URL/account/name confirmation, independent SHA and UNLOCK. Both verified by CI 47108537954 with three concurrent races. No HA, ACL or large-file qualification; all writers must honor the same lock authority.",
       "retention": "Retain archive name/hash; local store purge, WebDAV server deletion only by separate policy."
     },
     "commands": [
@@ -282,57 +286,61 @@
     "it": {
       "source": "File HDFS singolo, Kerberos e privacy trasferimento, hash attestato; rclone privato.",
       "backup": "Importa file esatto e deposita ciphertext con nome unico verificato; niente fallback simple auth.",
-      "restore": "Recupera ciphertext autenticato e decifra localmente; restore plaintext HDFS pianificato.",
+      "restore": "R-In: recupera ciphertext autenticato e decifra localmente. R-Out READY limitato a file .age singolo fino a 8 MiB: SHA/byte attestati, client Hadoop Java con JAR verificato e principal Kerberos esatto; FileSystem.create(overwrite=false), hsync e GET indipendente. Nessun fallback simple/rclone, helper da compilare con SDK fidato. CI reale 47108817106: baseline e native R-Out PASS. Non qualifica snapshot namespace, ACL, HA o file grandi.",
       "retention": "Retention archivio e gestione namespace HDFS separate."
     },
     "en": {
       "source": "Single HDFS file, Kerberos and transfer privacy, attested hash; private rclone.",
       "backup": "Import exact file and store verified uniquely named ciphertext; no simple-auth fallback.",
-      "restore": "Recover authenticated ciphertext and decrypt locally; plaintext HDFS restore planned.",
+      "restore": "R-In: recover authenticated ciphertext and decrypt locally. READY R-Out limited to one raw .age file up to 8 MiB: pinned bytes/SHA, trusted pinned Hadoop SDK JAR and exact Kerberos principal; native FileSystem.create(overwrite=false), hsync and independent readback. No simple/rclone fallback; build helper with trusted SDK. Genuine CI 47108817106: baseline and native R-Out PASS. No namespace snapshot, ACL, HA or large-file qualification.",
       "retention": "Archive retention separate from HDFS namespace management."
     },
     "commands": [
       "cloud-file-import",
       "cloud-file-upload",
-      "cloud-file-recover"
+      "cloud-file-recover",
+      "hdfs-file-restore"
     ]
   },
   "afs": {
     "it": {
       "source": "Cell/volume OpenAFS, VLDB, KDC e job autorizzato; snapshot RO/backup e dump vos.",
-      "backup": "Crea job volume, full o catena incrementale, salva in store age e verifica la catena.",
-      "restore": "Pianifica nuovo volume, cell/server/partizione/nome esatti, conferma destinazione; verifica volume recuperato prima dello switch.",
+      "backup": "Crea job volume, full o catena incrementale, salva in store age e verifica la catena. B-Out Preview: afs-archive-backup su mount RW esatto, cella, volume e ID FID fissati, token AFS e diritti espliciti. Cifra localmente, crea nuovo archivio age, forza flush e rilettura SHA prima del marker finale.",
+      "restore": "Pianifica nuovo volume, cell/server/partizione/nome esatti, conferma destinazione; verifica volume recuperato prima dello switch. R-In Preview: afs-archive-recover recupera ciphertext con byte/hash attestati e marker, verifica age e pubblica directory nuova fuori da AFS. Nessuna cancellazione automatica; laboratorio reale richiesto.",
       "retention": "Non eliminare dump base o genitori; usa retention con rebase verificato; conservare inventario VLDB."
     },
     "en": {
       "source": "OpenAFS cell/volume, VLDB, KDC and authorized job; RO/backup snapshot and vos dump.",
-      "backup": "Create volume job, full or incremental chain, store in age and verify chain.",
-      "restore": "Plan new volume, exact cell/server/partition/name, confirm target; verify recovered volume before switching.",
+      "backup": "Create volume job, full or incremental chain, store in age and verify chain. B-Out Preview: afs-archive-backup pins exact RW mount, cell, volume and FID volume ID, AFS token and caller rights. Encrypt locally, create new age archive, flush and verify SHA before final marker.",
+      "restore": "Plan new volume, exact cell/server/partition/name, confirm target; verify recovered volume before switching. R-In Preview: afs-archive-recover reads pinned ciphertext bytes/hash and marker, verifies age and publishes a new directory outside AFS. No automatic deletion; real cell acceptance required.",
       "retention": "Do not delete base or parents; verified rebase retention; preserve VLDB inventory."
     },
     "commands": [
       "afs-backup",
       "afs-restore-plan",
-      "afs-restore-new"
+      "afs-restore-new",
+      "afs-archive-backup",
+      "afs-archive-recover"
     ]
   },
   "alfresco": {
     "it": {
-      "source": "Documento via WebDAV HTTPS autorizzato, hash indipendente; non repository CMIS completo.",
-      "backup": "Anteprima: importa byte esatti e carica archivio age nuovo mediante profilo WebDAV.",
-      "restore": "Recupera ciphertext con verifica e decifra localmente; niente ricostruzione nativa del repository.",
-      "retention": "Conserva path e hash; policy repository/ACL e versioni non fanno parte del purge store."
+      "source": "Documento tramite REST HTTPS nativa; UUID documento e UUID cartella fissati, byte e SHA-256 indipendenti. Profilo JSON privato con origin HTTPS e username; password separata. Identità e grant dedicati.",
+      "backup": "READY nel perimetro CI Community 47112518578: alfresco-file-backup cifra un singolo documento fino a 8 MiB in nuovo .age locale senza spool in chiaro; alfresco-archive-upload autentica ciphertext e crea un nodo archive-*.age nuovo (max 16 MiB), senza overwrite/autorename e con rilettura indipendente.",
+      "restore": "R-In: alfresco-archive-recover fissa UUID nodo/cartella, byte/SHA ciphertext e chiave age, crea destinazione privata nuova. R-Out: alfresco-file-restore, UUID cartella, nome restored-* nuovo, conferma esatta account/origin/cartella/nome, POST REST e verifica SHA. Non qualifica ACL, versioni, repository intero o profili delegati field.",
+      "retention": "Conserva UUID, byte/hash e ricevute; retention store non elimina nodi o versioni Alfresco."
     },
     "en": {
-      "source": "Document through authorized HTTPS WebDAV, independent hash; not full CMIS repository.",
-      "backup": "Preview: import exact bytes and upload new age archive using WebDAV profile.",
-      "restore": "Recover verified ciphertext and decrypt locally; no native repository reconstruction.",
-      "retention": "Keep path and hash; repository ACL/version policies are separate from store purge."
+      "source": "Native HTTPS REST document, pinned document/parent UUID and independent bytes/SHA-256. Private JSON origin/username profile; separate password. Dedicated identity and grants.",
+      "backup": "READY in Community CI 47112518578 scope: alfresco-file-backup encrypts one document up to 8 MiB into a new local age archive without plaintext spool; alfresco-archive-upload authenticates ciphertext and creates a new archive-*.age node (16 MiB max), no overwrite/autorename and independent readback.",
+      "restore": "R-In: alfresco-archive-recover pins node/parent UUID, ciphertext bytes/SHA and age key, creates new private destination. R-Out: alfresco-file-restore, exact folder UUID, new restored-* name, explicit origin/account/folder/name confirmation, REST POST and SHA verification. No ACL, version history, whole repository or delegated field qualification.",
+      "retention": "Keep UUID, byte/hash and receipt; store retention does not delete Alfresco nodes or versions."
     },
     "commands": [
-      "cloud-file-import",
-      "cloud-dav-backup",
-      "cloud-dav-restore"
+      "alfresco-file-backup",
+      "alfresco-archive-upload",
+      "alfresco-archive-recover",
+      "alfresco-file-restore"
     ]
   },
   "owncloud": {
@@ -421,13 +429,13 @@
   "fc": {
     "it": {
       "source": "LUN Fibre Channel RO quiescente, WWPN initiator/target, LUN, WWID, byte e SHA; oppure LV su FC.",
-      "backup": "Solo preview: verifica topologia e snapshot, backup raw in age; deposito su mount FC/LVM esatto.",
+      "backup": "Solo preview: verifica topologia e snapshot, backup raw in age; deposito su mount FC/LVM esatto. Per FC+LVM vincola anche tutti i device FC sottostanti. Ext4/XFS dedicato su LUN diretta o LV; niente mount condiviso senza filesystem e locking cluster appropriati.",
       "restore": "Preferisci immagine offline nuova; LUN vuota separata solo dopo verifica esclusiva e conferma; no fabric reale qualificata.",
       "retention": "Retention store, non alterare zoning o LUN durante purge."
     },
     "en": {
       "source": "Quiescent RO Fibre Channel LUN, initiator/target WWPN, LUN, WWID, bytes/SHA; or FC-backed LV.",
-      "backup": "Preview only: verify topology and snapshot, raw age backup; output on exact FC/LVM mount.",
+      "backup": "Preview only: verify topology and snapshot, raw age backup; output on exact FC/LVM mount. For FC+LVM pin all underlying FC devices as well. Dedicated ext4/XFS on direct LUN or LV; no shared mount without appropriate clustered filesystem and locking.",
       "restore": "Prefer new offline image; separate blank LUN only after exclusive verification and confirmation; no real fabric qualification.",
       "retention": "Store retention; do not change zoning or LUN during purge."
     },
@@ -441,13 +449,13 @@
   },
   "lvm": {
     "it": {
-      "source": "VG/LV UUID e snapshot classico locale RO; profili clustered solo preview con lock/fencing esterno.",
+      "source": "VG/LV UUID e snapshot classico locale RO; profili clustered solo preview con lock/fencing esterno. LVM non clustered e cluster-local usano VG locali; shared-exclusive e HA-exclusive richiedono VG DLM/sanlock e lock LV esclusivo. Per cluster-shared, B-In raw richiede sempre lock esclusivo; B-Out/R-In condivisi Preview richiedono GFS2 lock_dlm, VG DLM, quorum Corosync e STONITH configurato. Mai ext4/XFS con attivazione condivisa. Fencing a carico dell'amministratore.",
       "backup": "Backup snapshot LVM; deposito age su mount LV identificato, verifica readback; evitare scritture su LV originale.",
       "restore": "Recupera immagine offline o nuovo LV locale, conferma VG UUID/nome; verifica prima di attivare.",
       "retention": "Retention store; rimozione snapshot LV a parte; evitare lock condivisi non coordinati."
     },
     "en": {
-      "source": "VG/LV UUIDs and local classic RO snapshot; clustered profiles preview with external lock/fencing.",
+      "source": "VG/LV UUIDs and local classic RO snapshot; clustered profiles preview with external lock/fencing. Nonclustered and cluster-local LVM use local VGs; shared-exclusive and HA-exclusive require DLM/sanlock VG and exclusive LV lock. Cluster-shared raw B-In always requires exclusive lock; shared Preview B-Out/R-In require GFS2 lock_dlm, DLM VG, Corosync quorum and configured STONITH. Never use ext4/XFS with shared activation. Administrator is responsible for effective fencing.",
       "backup": "Back up LVM snapshot; age output on identified LV mount, verify readback; no source LV writes.",
       "restore": "Recover offline image or new local LV, confirm VG UUID/name; verify before activation.",
       "retention": "Store retention; separate LV snapshot cleanup; avoid uncoordinated shared locks."
@@ -484,14 +492,14 @@
   "proxmox": {
     "it": {
       "source": "PVE nodo, VM/CT, storage e UPID di vzdump completato; TLS e hash/byte attestati.",
-      "backup": "Avvia task PVE se autorizzato, verifica esito e inventario media, importa media esatto in age (preview).",
-      "restore": "Recupera media in nuova directory offline; restore VM/CT automatizzato non qualificato.",
+      "backup": "Avvia task PVE se autorizzato, verifica esito e inventario media, importa media esatto in age (preview). Candidati B-Out/R-In: pve-archive-backup e pve-archive-recover usano storage PVE locale di tipo dir, attivo e non condiviso, directory multi-backup-archives precreata privata, dev/inode dello storage e namespace fissati. Cifratura, marker finale e SHA indipendente; retention separata da vzdump. Non scrive dump/ o images/ né crea guest.",
+      "restore": "Recupera media in nuova directory offline; restore VM/CT automatizzato Preview, non qualificato. Il candidato pve-restore-new-guest usa staging dedicato root 0700 su storage protetto, disgiunto da store e chiave; dopo creazione imposta onboot=0 e verifica guest fermo. Nessuna prova di boot o contenuti guest prima del field lab.",
       "retention": "Conserva UPID/volid e manifest; retention PVE/vzdump separata da age."
     },
     "en": {
       "source": "PVE node, VM/CT, storage and completed vzdump UPID; TLS and attested hash/size.",
-      "backup": "Start authorized PVE task, verify status and media inventory, import exact media into age (preview).",
-      "restore": "Recover media to new offline directory; automated VM/CT restore unqualified.",
+      "backup": "Start authorized PVE task, verify status and media inventory, import exact media into age (preview). Candidate B-Out/R-In: pve-archive-backup and pve-archive-recover use active non-shared node-local PVE dir storage, pre-created private multi-backup-archives directory, pinned storage/namespace dev and inode. Encryption, final marker and independent SHA; retention separate from vzdump. No writes to dump/ or images/ and no guest creation.",
+      "restore": "Recover media to new offline directory; automated VM/CT restore Preview, field unqualified. Candidate pve-restore-new-guest requires dedicated root-owned 0700 staging on protected storage, disjoint from store/key; after creation sets onboot=0 and verifies stopped guest. No guest boot/content certification before field lab.",
       "retention": "Keep UPID/volid and manifest; PVE/vzdump retention separate from age."
     },
     "commands": [
@@ -499,20 +507,23 @@
       "pve-task-status",
       "pve-backup-media",
       "pve-media-backup",
-      "pve-media-restore-offline"
+      "pve-media-restore-offline",
+      "pve-restore-new-guest",
+      "pve-archive-backup",
+      "pve-archive-recover"
     ]
   },
   "pbs": {
     "it": {
       "source": "PBS datastore/namespace, TLS fingerprint o CA secondo il percorso, due principal non admin distinti per B-Out/R-In; per B-In VM specificare vm/ID/timestamp UTC, .img.fidx, SHA-256 e byte attestati, credenziale protetta assoluta.",
       "backup": "B-Out: crea nuovo host snapshot di archivio age con config writer e recovery. B-In READY circoscritto al laboratorio PBS 4.2: acquisisci una immagine VM non cifrata lato PBS via client ufficiale, fingerprint TLS fissato, verifica inventario, SHA e byte; imposta --max-transfer-bps. Nessun avvio guest.",
-      "restore": "R-In: usa profilo recovery e ricevuta fissata per recupero indipendente in nuova directory. Per immagine VM B-In usa pbs-disk-restore-offline verso directory nuova e confronta SHA/byte. Non ripristina direttamente guest VM/CT.",
+      "restore": "R-In: usa profilo recovery e ricevuta fissata per recupero indipendente in nuova directory. Per immagine VM B-In usa pbs-disk-restore-offline verso directory nuova e confronta SHA/byte. Non ripristina direttamente guest VM/CT. Per restore guest nativo esiste un percorso dedicato dal client PVE locale (PBS-to-PVE); non equivale a restore dall'archivio age ed è ora Preview per assenza del collaudo field. Il candidato PBS-to-PVE imposta onboot=0 e verifica guest fermo; solo snapshot PBS nativo, non archivio age.",
       "retention": "Conserva receipt e snapshot group; prune/GC PBS sono separati e devono rispettare privilegi e dipendenze."
     },
     "en": {
       "source": "PBS datastore/namespace, TLS fingerprint or CA per path, two distinct non-admin principals for B-Out/R-In; VM B-In requires vm/ID/UTC timestamp, .img.fidx, independently attested SHA-256 and bytes, absolute protected credential path.",
       "backup": "B-Out: create new age archive host snapshot using writer and recovery config. B-In scoped READY in PBS 4.2 lab: acquire one unencrypted PBS VM image through official client, pinned TLS fingerprint, verify inventory, SHA and bytes; set --max-transfer-bps. No guest boot.",
-      "restore": "R-In: use recovery profile and pinned receipt for independent new-directory recovery. For imported VM image, use pbs-disk-restore-offline into a new directory and compare SHA/bytes. No direct guest VM/CT restore.",
+      "restore": "R-In: use recovery profile and pinned receipt for independent new-directory recovery. For imported VM image, use pbs-disk-restore-offline into a new directory and compare SHA/bytes. No direct guest VM/CT restore. A dedicated local PVE native PBS-to-PVE guest path exists; it is not age archive restore and is Preview without field acceptance. PBS-to-PVE candidate sets onboot=0 and verifies stopped guest; native PBS snapshot only, not an age archive.",
       "retention": "Retain receipt and snapshot group; PBS prune/GC is separate, subject to permissions and dependencies."
     },
     "commands": [
@@ -520,7 +531,8 @@
       "pbs-output-restore",
       "pbs-snapshots",
       "pbs-disk-backup",
-      "pbs-disk-restore-offline"
+      "pbs-disk-restore-offline",
+      "pbs-restore-new-pve-guest"
     ]
   },
   "kubernetes": {
@@ -635,19 +647,20 @@
     "it": {
       "source": "Host SSH con known_hosts fissato, file remoto singolo, byte/hash attestati, chiave privata protetta.",
       "backup": "Acquisisci con profilo SSH; B-Out via SSH/SFTP ciphertext create-only con verifica indipendente.",
-      "restore": "Recupera archivio esatto con profilo SSH e decifra in directory nuova; restore plaintext remoto pianificato.",
+      "restore": "R-In: recupera archivio cifrato in nuova directory. R-Out READY file singolo con doppia verifica a chunk e SFTP v3 OPEN CREAT|EXCL, conferma esatta host/porta/account/path, rilettura indipendente; nessuno spool plaintext, nessun SCP legacy. CI reale 47110006191 con 12 MiB oltre il precedente limite di 8 MiB; limite configurato 256 MiB, non una certificazione di ogni dimensione.",
       "retention": "Conserva path/hash; non eseguire shell o cancellazioni arbitrarie via retention."
     },
     "en": {
       "source": "SSH host with pinned known_hosts, single remote file, attested bytes/hash, protected private key.",
       "backup": "Acquire using SSH profile; ciphertext create-only B-Out via SSH/SFTP with independent verification.",
-      "restore": "Recover exact archive using SSH profile and decrypt to new directory; remote plaintext restore planned.",
+      "restore": "R-In: recover encrypted archive into new directory. READY R-Out single-file with two-pass chunk verification and SFTP v3 OPEN CREAT|EXCL, exact host/port/account/path confirmation and independent readback; no plaintext spool or legacy SCP. Genuine CI 47110006191 with 12 MiB beyond the previous 8 MiB cap; configured 256 MiB bound, not certification of every size.",
       "retention": "Keep path/hash; no arbitrary shell or deletion via retention."
     },
     "commands": [
       "ssh-backup",
       "ssh-output-backup",
-      "ssh-output-restore"
+      "ssh-output-restore",
+      "ssh-source-restore"
     ]
   },
   "sshfs": {
@@ -673,32 +686,33 @@
   },
   "mail-server": {
     "it": {
-      "source": "Export nativo immutabile Dovecot dsync o Cyrus, prodotto da admin e trasportato SSH con hash/byte.",
+      "source": "Export nativo immutabile Dovecot dsync o Cyrus, prodotto da admin e trasportato SSH con hash/byte. Helper dovecot-export.sh usa dsync; cyrus-cold.py prepara una copia a freddo di un'istanza a partizione singola. Non leggere mailbox attive come normali file.",
       "backup": "Esegui export lato server mail, poi importa file esatto con profilo SSH in age; non copia mailbox live inconsistente.",
-      "restore": "Recupera export localmente; usa helper nativi separati su mailbox/istanza isolata e verifica messaggi; R-Out unificato planned.",
+      "restore": "R-Out READY circoscritto a due fasi: trasferisci l'export autenticato (max 8 MiB) via SFTP esclusivo a nuovo percorso con mailbox/engine/host/account espliciti, verifica SHA; importa con dovecot-restore.sh o cold restore Cyrus su istanza isolata. La ricevuta staging non certifica l'import. CI 47105635606 verifica contenuti e UID/GUID/flags; nessuna fusione in-place o dispatch automatico.",
       "retention": "Retention store con policy legale posta; non cancellare mailbox sorgente."
     },
     "en": {
-      "source": "Immutable native Dovecot dsync or Cyrus export, produced by admin and transferred over pinned SSH with hash/size.",
+      "source": "Immutable native Dovecot dsync or Cyrus export, produced by admin and transferred over pinned SSH with hash/size. dovecot-export.sh uses dsync; cyrus-cold.py prepares a cold copy of a single-partition instance. Do not copy live mailboxes as ordinary files.",
       "backup": "Export on mail server, then import exact file with SSH profile into age; no inconsistent live mailbox copy.",
-      "restore": "Recover export locally; use separate native helpers on isolated mailbox/instance and verify messages; unified R-Out planned.",
+      "restore": "READY scoped two-step R-Out: stage authenticated export (8 MiB cap) via exclusive SFTP to a new path with explicit mailbox/engine/host/account, verify SHA; use dovecot-restore.sh or Cyrus cold import into isolated instance. Staging receipt does not certify import. CI 47105635606 verifies contents and UID/GUID/flags; no in-place merge or automatic dispatch.",
       "retention": "Store retention with mail legal policy; no source mailbox deletion."
     },
     "commands": [
       "mail-server-backup",
-      "storage restore"
+      "storage restore",
+      "mail-server-stage-restore"
     ]
   },
   "tape-library": {
     "it": {
       "source": "Volume LTFS montato da operatore, barcode, identità mount; archivio age verificato già disponibile.",
-      "backup": "Scrivi ciphertext create-only, verifica readback e ricevuta; per più volumi pianifica segmenti e cambi operatore.",
+      "backup": "Scrivi ciphertext create-only, verifica readback e ricevuta; per più volumi pianifica segmenti e cambi operatore. Per più cartucce conserva il piano segmenti cifrato separatamente. Su Linux tape-robot-inventory identifica slot/drive e seriale SCSI; tape-robot-load/unload richiedono barcode, slot, drive e conferma EXCLUSIVE:SERIALE:BARCODE:SLOT:DRIVE:load|unload. Smonta LTFS e isola tutti gli altri initiator prima del movimento; il lock è solo locale.",
       "restore": "Seleziona barcode/receipt, leggi parti, assembla archivio, verifica age e recupera in directory nuova.",
       "retention": "Inventario barcode e catena segmenti; rotazione/riciclo supporto solo dopo scadenza retention; non auto-EOM."
     },
     "en": {
       "source": "Operator-mounted LTFS volume, barcode, mount identity; existing verified age archive.",
-      "backup": "Write create-only ciphertext, verify readback and receipt; plan segments and operator changes for multiple volumes.",
+      "backup": "Write create-only ciphertext, verify readback and receipt; plan segments and operator changes for multiple volumes. Keep encrypted multi-cartridge segment plan separately. On Linux tape-robot-inventory identifies slots/drives and SCSI serial; tape-robot-load/unload require barcode, slot, drive and EXCLUSIVE:SERIAL:BARCODE:SLOT:DRIVE:load|unload confirmation. Unmount LTFS and isolate all other initiators before movement; lock is local only.",
       "restore": "Select barcode/receipt, read segments, assemble archive, verify age and recover new directory.",
       "retention": "Barcode/segment inventory; recycle media only after retention expiry; no automatic EOM."
     },
@@ -709,7 +723,10 @@
       "tape-span-plan",
       "tape-span-write",
       "tape-span-read",
-      "tape-span-assemble"
+      "tape-span-assemble",
+      "tape-robot-inventory",
+      "tape-robot-load",
+      "tape-robot-unload"
     ]
   },
   "anti-ransomware-vault": {

@@ -1,0 +1,3 @@
+# r270 Apache protocol interoperability
+
+Real Apache 2.4.68 Debian mod_dav_fs was exercised locally on a disposable loopback HTTP listener. Exclusive parent lock returned 200; second lock 423; unmapped child PUT without token returned 207 containing child 424 and parent 423; untagged child token returned 412. Collection-tagged If (<collection-url> (token)) plus If-None-Match: * returned 201, tokenless overwrite 423, conditional duplicate 412, readback unchanged, tagged DELETE 204 and UNLOCK 204. Adapter now uses the tagged header and recognizes only this specific bounded 207 denial with independent absent HEAD. Full real TLS+authentication Rust acceptance is still required. No relaxed status for actual target writes.

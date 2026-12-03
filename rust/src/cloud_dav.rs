@@ -102,7 +102,7 @@ impl Config{
 pub fn backup(config:Config,source:&Path,filename:&str,
               recipient:&str,identity:&Path)->Result<Receipt>{
     config.status_attestation()?;
-    let out=webdav_output::backup_directory_limited(config.webdav(),source,
+    let out=webdav_output::backup_directory_vendor_limited(config.webdav(),source,
                                               filename,recipient,identity,config.max_transfer_bps)?;
     Ok(Receipt{provider:config.provider,archive:out.remote_file,
         bytes:out.bytes,sha256:out.sha256,encrypted:out.encrypted,

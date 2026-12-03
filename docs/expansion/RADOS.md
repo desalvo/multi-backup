@@ -1,0 +1,7 @@
+# Ceph RADOS native — four-role candidate
+
+IT: Profilo privato con FSID, pool e ID numerico, namespace non vuoto, client non-admin, monitor v2 IPv4, key_file owner-only contenente la chiave CephX. Usa binding di sistema librados e msgr2 secure, senza RGW. B-In/R-In verificano versione oggetto, byte/SHA e age; B-Out/R-Out operazione OSD atomica exclusive create + write_full e rilettura tramite nuovo ioctx. Conferma NEW-RADOS:FSID:POOL_ID:NAMESPACE:KEY. Scope singolo oggetto 8 MiB plaintext /16 MiB ciphertext, archive/*.age e restored/* separati; non usa overwrite, delete, pool amministrativi, xattrs/omap o rete non cifrata; pacing ancora assente. CephX grant minimo per pool/namespace e runtime Python di sistema richiesti. Retention tramite policy amministrativa, nessuna cancellazione automatica. Test Ceph reale da completare.
+
+EN: Private exact FSID/pool ID/namespace/nonadmin CephX profile and v2 monitor list, system Python librados binding, secure messenger. Pin object version and independent bytes/SHA. Atomic exclusive create plus write_full in one OSD operation, independent new-ioctx readback. 8/16 MiB; no deletion, overwrite, metadata/omap, network pacing or WORM claim. Real cluster field acceptance pending.
+
+Four-role lab evidence: 47129156914 actual three-MON/three-OSD native RADOS, exact version, scoped nonadmin CephX and atomic race/readback. Scope remains bounded and not signed production READY.

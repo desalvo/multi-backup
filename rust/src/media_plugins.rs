@@ -43,6 +43,32 @@ pub fn backup_mail(profile:&MailProfile,root:&Path,identity:&Path,label:&str)->R
     ssh_input::backup_file_with_limits(&profile.ssh,root,identity,label,
         &format!("mailboxes/{}/{}",profile.engine.id(),hex::encode(Sha256::digest(profile.mailbox.as_bytes()))),&profile.limits)
 }
+/// Stage an authenticated native mailbox export on an explicitly selected
+/// recovery server; native Dovecot/Cyrus import is a separate operator step.
+pub fn stage_mail_restore(profile:&MailProfile,destination:&mut crate::ssh_output::Config,
+    new_name:&str,root:&Path,identity:&Path,id:&str,confirm:&str)->Result<serde_json::Value>{
+    profile.validate()?;
+    if !new_name.ends_with(".tar")||profile.ssh.expected_bytes>8*1024*1024{return Err("Mail recovery requires a new native .tar export name and bounded 8 MiB profile".into());}
+    let path=format!("{}/{}",destination.remote_directory,new_name);
+    let engine=profile.engine.id();
+    if confirm!=format!("NEW-MAIL:{}:{}:{}:{}:{}:{}",engine,profile.mailbox,
+        destination.host,destination.port,destination.user,path){
+        return Err("Confirm exact mail engine, source mailbox, recovery host, account and path".into());
+    }
+    if let Some(rate)=profile.limits.max_transfer_bytes_per_sec{
+        destination.max_transfer_bps=Some(destination.max_transfer_bps.map_or(rate,|old|old.min(rate)));
+    }
+    let ns=format!("mailboxes/{}/{}",engine,hex::encode(Sha256::digest(profile.mailbox.as_bytes())));
+    let target=format!("NEW-SFTP:{}:{}:{}:{}",destination.host,destination.port,destination.user,path);
+    let mut receipt=crate::ssh_output::restore_pinned_source(&profile.ssh,destination,new_name,
+        root,identity,id,&ns,&target)?;
+    receipt["provider"]=serde_json::json!("mail-server");
+    receipt["engine"]=serde_json::json!(engine);
+    receipt["mailbox"]=serde_json::json!(profile.mailbox);
+    receipt["native_import_required"]=serde_json::json!(true);
+    receipt["mailbox_restored"]=serde_json::json!(false);
+    Ok(receipt)
+}
 #[derive(Debug,Clone,PartialEq,Eq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TapeReceipt { pub volume:String,pub archive:String,pub bytes:u64,pub sha256:String }

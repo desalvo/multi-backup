@@ -449,10 +449,11 @@ pub fn backup_object_to_store(
 
 
 /// Candidate R-Out, exact single file from an encrypted manifest, no plaintext spool.
-pub fn restore_object_to_new_key(config:&Config,source_key:&str,new_key:&str,
+pub fn restore_object_to_new_key(config:&Config,destination:&Config,source_key:&str,new_key:&str,
     expected_bytes:u64,expected_sha:&str,store_root:&Path,identity:&Path,id:&str,
     top_namespace:&str,confirm:&str)->Result<serde_json::Value>{
     config.validate()?;
+    destination.validate()?;
     if !valid_key(source_key)||!valid_key(new_key)||source_key==new_key||
        !new_key.starts_with("restored/")||expected_bytes==0||expected_bytes>8*1024*1024||
        expected_sha.len()!=64||!expected_sha.bytes().all(|b|b.is_ascii_hexdigit())||
@@ -460,12 +461,12 @@ pub fn restore_object_to_new_key(config:&Config,source_key:&str,new_key:&str,
         return Err("Invalid bounded S3 restore: distinct restored/ key and exact SHA-256 required".into());
     }
     let source=config.object_key(source_key);
-    let target=config.object_key(new_key);
+    let target=destination.object_key(new_key);
     if !valid_key(&source)||!valid_key(&target)||
-       confirm!=format!("NEW-S3:{}:{}:{}",config.endpoint,config.bucket,target){
+       confirm!=format!("NEW-S3:{}:{}:{}",destination.endpoint,destination.bucket,target){
         return Err("Exact S3 endpoint, bucket and destination key confirmation required".into());
     }
-    let client=Client::new(config)?;
+    let client=Client::new(destination)?;
     let (versioning,_)=client.small_get(None,&[("versioning","")],MAX_XML)?;
     if xml_value(&versioning,"Status")!=Some("Enabled"){
         return Err("S3 restore requires enabled versioning".into());
@@ -508,7 +509,7 @@ pub fn restore_object_to_new_key(config:&Config,source_key:&str,new_key:&str,
     if p.bytes!=expected_bytes||hex::encode(p.digest.clone().finalize())!=expected{
         return Err("S3 version readback mismatched; inspect target, never overwrite".into());
     }
-    Ok(serde_json::json!({"provider":config.provider,"bucket":config.bucket,
+    Ok(serde_json::json!({"provider":destination.provider,"bucket":destination.bucket,
         "key":target,"version_id":version,"bytes":expected_bytes,"sha256":expected,
         "create_only":true,"independent_version_readback":true,
         "plaintext_remote_restore":true,"plaintext_spool":false}))

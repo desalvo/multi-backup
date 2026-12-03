@@ -1,0 +1,22 @@
+name: Multi Backup - authenticated HTTPS expansion acceptance
+on:
+  push:
+    branches: ["feature/**"]
+    paths:
+      - "rust/src/https_object.rs"
+      - "rust/src/bin/multi-backup-native.rs"
+      - "scripts/ci/https-object-*"
+      - ".github/workflows/https-object-live.yml"
+permissions:
+  contents: read
+jobs:
+  real-tls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y age jq openssl ca-certificates
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - run: bash scripts/ci/https-object-live.sh

@@ -1,0 +1,3 @@
+# r264 follow-up: isolate WebDAV laboratory and S3 recovery destination
+
+The r263 negative rclone test passed: real user data was not written. Apache's host system service failed to start before positive testing, so use an isolated Apache process with only the dedicated TLS listener, independent pid/error files, and explicit diagnostics. MinIO r262 passed; RGW previous WORM checks passed but new conditional probe failed without exposed error detail. Retest against a separately configured versioned non-WORM recovery bucket, independently of source WORM retention. The CLI now requires a separate target config; IAM separation still requires real tests, no catalog promotion. No release.

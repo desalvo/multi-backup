@@ -1,0 +1,5 @@
+# r273 Alfresco real repository fixture repair
+
+The previous ACS 25.2.0 Tomcat process started but `/alfresco` context failed; the tail-only log hid the initialization cause. Retain real companion images ActiveMQ 5.18 and Transform Core AIO 5.2.0 published in the 25.2 Community release notes; add the image's documented disposable metadata keystore configuration from official compose, broker/transform settings, and capture redacted full initialization diagnostics. The public development keystore is used solely inside ephemeral CI, not as production defaults. Search indexing remains disabled in this document-byte-only fixture. Neither startup nor R-Out is considered verified until actual REST tests pass.
+
+Sources: https://community.hyland.com/kb/articles/1779-alfresco-community-edition-25-2-release-notes ; https://github.com/Alfresco/acs-deployment/blob/master/docker-compose/community-compose.yaml ; https://docs.hyland.com/r/Alfresco/Alfresco-Content-Services-Community-Edition/25.2/Alfresco-Content-Services-Community-Edition/Configure/Configure-ActiveMQ/Set-up-ActiveMQ

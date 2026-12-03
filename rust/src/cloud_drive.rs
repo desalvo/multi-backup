@@ -330,7 +330,7 @@ fn backup_command(config:&Path,args:&[&str])->Command{
     }
     cmd
 }
-fn backup_digest(value:&str)->Result<String>{
+pub(crate) fn backup_digest(value:&str)->Result<String>{
     if value.len()!=64||!value.bytes().all(|b|b.is_ascii_hexdigit()){
         return Err(error("An independently pinned SHA256 is required"))
     }
@@ -340,7 +340,7 @@ fn backup_cap(cap:u64)->Result<()>{
     if cap==0||cap>32*1024*1024*1024{return Err(error("Cloud object limit must be 1 byte..32 GiB"))}
     Ok(())
 }
-fn private_new_target(path:&Path)->Result<&Path>{
+pub(crate) fn private_new_target(path:&Path)->Result<&Path>{
     let parent=path.parent().filter(|p|!p.as_os_str().is_empty())
         .ok_or_else(||error("Expected explicit destination parent"))?;
     let meta=fs::symlink_metadata(parent)?;
@@ -356,7 +356,7 @@ fn private_new_target(path:&Path)->Result<&Path>{
     }
     Ok(parent)
 }
-fn backup_copy(mut src:impl Read,mut dst:impl Write,cap:u64)->Result<(u64,String)>{
+pub(crate) fn backup_copy(mut src:impl Read,mut dst:impl Write,cap:u64)->Result<(u64,String)>{
     let mut hash=Sha256::new();
     let mut size=0u64;
     let mut buffer=[0u8;65536];
@@ -383,7 +383,7 @@ fn backup_remote(config:&Path,id:&str,path:&str,dst:impl Write,cap:u64)->Result<
     if !success{return Err(error("Cloud backup read failed"))}
     data
 }
-fn private_cipher(path:&Path)->Result<File>{
+pub(crate) fn private_cipher(path:&Path)->Result<File>{
     let meta=fs::symlink_metadata(path)?;
     if !meta.is_file(){return Err(error("Expected ordinary encrypted file or identity"))}
     #[cfg(unix)]{
@@ -397,14 +397,14 @@ fn private_cipher(path:&Path)->Result<File>{
     #[cfg(not(unix))]
     {Ok(File::open(path)?)}
 }
-fn auth_age(cipher:&Path,identity:&Path)->Result<()>{
+pub(crate) fn auth_age(cipher:&Path,identity:&Path)->Result<()>{
     let _=private_cipher(identity)?;
     let status=Command::new("age").args(["-d","-i"]).arg(identity).arg(cipher)
         .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status()?;
     if !status.success(){return Err(error("Age ciphertext authentication failed"))}
     Ok(())
 }
-fn create_private_cipher(path:&Path)->Result<File>{
+pub(crate) fn create_private_cipher(path:&Path)->Result<File>{
     let mut options=fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]{
@@ -484,6 +484,89 @@ pub fn backup_recover(config:&Path,id:&str,path:&str,identity:&Path,
     fs::hard_link(&cipher,dest)?;
     Ok(json!({"plugin":id,"direction":"r-in","stage":"preview","ciphertext_bytes":bytes,
       "ciphertext_sha256":digest,"age_authenticated":true,"destination":dest}))
+}
+
+/// Authenticate an exact independently pinned raw .age payload before
+/// releasing any plaintext to a provider. The bounded buffer is zeroized.
+pub(crate) fn decrypt_pinned_raw(archive:&Path,identity:&Path,expected_bytes:u64,
+    expected_sha:&str)->Result<zeroize::Zeroizing<Vec<u8>>>{
+    if archive.extension().and_then(|v|v.to_str())!=Some("age")||
+       expected_bytes==0||expected_bytes>8*1024*1024{
+        return Err(error("Expected bounded raw .age payload (1 byte..8 MiB)"));
+    }
+    let expected=backup_digest(expected_sha)?;
+    let source=private_cipher(archive)?;let _key=private_cipher(identity)?;
+    let mut child=Command::new("age").args(["-d","-i"]).arg(identity)
+        .stdin(Stdio::from(source)).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
+    let mut data=zeroize::Zeroizing::new(Vec::with_capacity(expected_bytes as usize));
+    let read=(||->Result<()>{
+        child.stdout.take().ok_or("Missing age plaintext pipe")?
+            .take(expected_bytes+1).read_to_end(&mut data)?;
+        if data.len() as u64!=expected_bytes{return Err("Raw age plaintext length mismatch".into());}
+        Ok(())
+    })();
+    if read.is_err(){let _=child.kill();}
+    let status=child.wait()?;read?;
+    if !status.success()||hex::encode(Sha256::digest(data.as_slice()))!=expected{
+        return Err(error("Raw age authentication or independent plaintext SHA256 failed"));
+    }
+    Ok(data)
+}
+/// Native Hadoop helper invokes the actual FileSystem.create(overwrite=false)
+/// API, not rclone copy/ignore-existing or an ambiguous rename.
+pub fn restore_hdfs_native(archive:&Path,identity:&Path,expected_bytes:u64,expected_sha:&str,
+    helper:&Path,helper_sha:&str,target:&str,principal:&str,confirm:&str,
+    rate:Option<u64>)->Result<Value>{
+    let uri=url::Url::parse(target)?;
+    if uri.scheme()!="hdfs"||uri.host_str().is_none()||uri.port().is_none()||
+       !uri.username().is_empty()||uri.password().is_some()||uri.query().is_some()||uri.fragment().is_some()||
+       !target.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b':'|b'/'|b'.'|b'_'|b'-'))||
+       uri.path().trim_start_matches('/').split('/').any(|p|p.is_empty()||p=="."||p=="..")||
+       !uri.path().rsplit('/').next().is_some_and(|p|p.starts_with("restored-"))||
+       principal.len()>256||principal.matches('@').count()!=1||
+       !principal.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'@'|b'.'|b'_'|b'-'|b'/'))||
+       confirm!=format!("NEW-HDFS:{principal}:{target}"){
+        return Err(error("Explicit Kerberos principal and new exact HDFS URI required"));
+    }
+    if !helper.is_absolute()||helper.extension().and_then(|v|v.to_str())!=Some("jar"){
+        return Err(error("Expected absolute trusted Hadoop restore helper JAR"));
+    }
+    let (_,actual_helper)=backup_copy(private_cipher(helper)?,std::io::sink(),4*1024*1024)?;
+    if actual_helper!=backup_digest(helper_sha)?{return Err(error("Pinned Hadoop helper SHA256 mismatch"))}
+    let limits=crate::execution_policy::ExecutionLimits{max_transfer_bytes_per_sec:rate,..Default::default()};
+    limits.check_host()?;
+    let data=decrypt_pinned_raw(archive,identity,expected_bytes,expected_sha)?;
+    let expected=backup_digest(expected_sha)?;
+    let make=|action:&str|{
+        let mut c=Command::new("hadoop");
+        c.arg("jar").arg(helper).args(["MultiBackupHdfsRestore",action,target,principal])
+          .arg(expected_bytes.to_string()).stderr(Stdio::null());
+        c
+    };
+    let mut child=make("write").stdin(Stdio::piped()).stdout(Stdio::null()).spawn()?;
+    let written=(||->Result<()>{
+        let mut input=child.stdin.take().ok_or("Missing Hadoop helper input")?;
+        let mut reader=crate::execution_policy::ThrottledReader::new(std::io::Cursor::new(data.as_slice()),limits.clone())?;
+        if std::io::copy(&mut reader,&mut input)?!=expected_bytes{return Err("HDFS upload length mismatch".into());}
+        Ok(())
+    })();
+    if written.is_err(){let _=child.kill();}
+    let status=child.wait()?;written?;
+    if !status.success(){return Err(error("Native HDFS exclusive create rejected or uncertain; inspect target"))}
+    let mut child=make("read").stdin(Stdio::null()).stdout(Stdio::piped()).spawn()?;
+    let read=(||->Result<(u64,String)>{
+        let out=child.stdout.take().ok_or("Missing Hadoop readback output")?;
+        let reader=crate::execution_policy::ThrottledReader::new(out,limits)?;
+        backup_copy(reader,std::io::sink(),expected_bytes)
+    })();
+    if read.is_err(){let _=child.kill();}
+    let status=child.wait()?;let (n,hash)=read?;
+    if !status.success()||n!=expected_bytes||hash!=expected{
+        return Err(error("Independent native HDFS readback mismatch; inspect target"));
+    }
+    Ok(json!({"plugin":"hdfs","direction":"r-out","target":target,
+        "principal":principal,"bytes":n,"sha256":hash,"create_only":true,
+        "independent_remote_readback":true,"plaintext_spool":false}))
 }
 
 #[cfg(test)]

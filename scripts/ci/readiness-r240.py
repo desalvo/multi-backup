@@ -12,24 +12,26 @@ READY_ROLES = dict(old["READY_ROLES"])
 READY_ROLES.update({
     "rbd": (("ready","ready","ready","ready"), "ceph_rbd_pinned_snapshot_full_image_new_image_readback_ciphertext_image_bout_rin"),
     "kubernetes": (("ready","unsupported","unsupported","ready"), "kubernetes_kind_https_scoped_service_manifest_age_create_only_clusterip_rbac"),
+    "alfresco": (("ready","ready","ready","ready"), "alfresco_community_rest_uuid_pinned_age_sha256_all_four_roles"),
     "afs": (("ready","preview","preview","ready"), "openafs_real_kdc_vldb_volserver_full_incremental_age_new_volume_restore"),
     "cephfs": (("ready","ready","ready","ready"), "cephfs_snapshot_attested_mounted_regular_file_content_create_only_ciphertext_bout_rin"),
-    "s3": (("ready","ready","ready","planned"), "minio_version_pinned_single_object_sha256_age_import_object_lock_archive_bout_rin_ceph_rgw"),
+    "s3": (("ready","ready","ready","ready"), "minio_version_pinned_single_object_sha256_age_import_object_lock_archive_bout_rin_ceph_rgw_conditional_new_version_rout"),
     "iscsi": (("ready","ready","ready","ready"), "linux_tgt_loopback_readonly_pinned_snapshot_new_lun_readback_ext4_ciphertext_bout_rin"),
-    "github": (("ready","unsupported","unsupported","planned"), "github_public_scoped_git_mirror_metadata_age_offline_fsck"),
+    "github": (("ready","unsupported","unsupported","preview"), "github_public_scoped_git_mirror_metadata_age_offline_fsck"),
     "lvm": (("ready","ready","ready","ready"), "linux_lvm2_local_classic_snapshot_age_new_lv_readback_ext4_ciphertext_bout_rin"),
-    "ssh": (("ready","ready","ready","planned"), "openssh_known_hosts_one_pinned_remote_file_sha256_age_import_ciphertext_ssh_sftp_bout_rin"),
+    "webdav": (("ready","ready","ready","ready"), "webdav_authenticated_ro_davfs2_bytes_create_only_https_ciphertext_put_get_exclusive_lock_single_file_rout"),
+    "ssh": (("ready","ready","ready","ready"), "openssh_known_hosts_one_pinned_remote_file_sha256_age_import_ciphertext_ssh_sftp_bout_rin_exclusive_sftp_single_file_rout"),
     "owncloud": (("ready","ready","ready","ready"), "owncloud_native_product_status_https_conditional_create_age_ciphertext_put_get_pinned_single_file_bin_bounded_8mib_rout"),
     "nextcloud": (("ready","ready","ready","ready"), "nextcloud_native_product_status_https_conditional_create_age_ciphertext_put_get_pinned_single_file_bin_bounded_8mib_rout"),
     "nvmeof": (("ready","ready","ready","ready"), "linux_nvme_tcp_pinned_single_controller_readonly_namespace_age_import_blank_target_readback_ext4_ciphertext_bout_rin"),
-    "hdfs": (("ready","ready","ready","planned"), "hdfs_kerberos_privacy_pinned_single_file_age_import_ciphertext_upload_retrieval"),
+    "hdfs": (("ready","ready","ready","ready"), "hdfs_kerberos_privacy_pinned_single_file_age_import_ciphertext_upload_retrieval_native_create_false_rout"),
     "tape-library": (("unsupported","ready","ready","unsupported"), "reference_ltfs_fuse_single_and_multicartridge_age_roundtrip"),
-    "mail-server": (("ready","unsupported","unsupported","planned"), "dovecot_dsync_cyrus_cold_export_pinned_ssh_age_import"),
-    "pbs": (("ready","ready","ready","planned"), "pbs_4_2_distinct_nonadmin_host_ciphertext_archive_bout_rin_pinned_receipt_vm_disk_bin_pinned_tls_offline_readback"),
+    "mail-server": (("ready","unsupported","unsupported","ready"), "dovecot_dsync_cyrus_cold_export_pinned_ssh_age_import_sftp_stage_and_native_isolated_mail_rout"),
+    "pbs": (("ready","ready","ready","preview"), "pbs_4_2_distinct_nonadmin_host_ciphertext_archive_bout_rin_pinned_receipt_vm_disk_bin_pinned_tls_offline_readback"),
     "vmware": (("ready","unsupported","unsupported","ready"), "vmware_govc_vcsim_offline_ovf_vmdk_new_poweredoff_vm"),
 })
 STAGES = {"ready","preview","planned","unsupported","experimental"}
-CLOUD = {"google-drive","onedrive","alfresco"}
+CLOUD = {"google-drive","onedrive"}
 
 def validate(catalog):
     if len(catalog)!=37 or len({p["id"] for p in catalog})!=37:
@@ -43,9 +45,9 @@ def validate(catalog):
         counts[next(k for k in counts if k in role)]+=1
         if p["id"] == "fc" and role != ("preview","preview","preview","preview"):
             raise ValueError("Block volume preview must not imply unqualified raw write or hardware readiness")
-        if p["id"] == "hdfs" and role != ("ready","ready","ready","planned"):
-            raise ValueError("HDFS scope cannot imply remote plaintext restore")
-        if p["id"] in CLOUD and role!=("preview","preview","preview","planned"):
+        if p["id"] == "hdfs" and role != ("ready","ready","ready","ready"):
+            raise ValueError("Unexpected scoped HDFS native recovery role")
+        if p["id"] in CLOUD and role!=("preview","preview","preview","preview"):
             raise ValueError("Cloud role cannot imply native plaintext restore")
         if "ready" in role:
             expected=READY_ROLES.get(p["id"])

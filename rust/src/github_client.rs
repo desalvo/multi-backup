@@ -476,6 +476,205 @@ pub fn restore_single_offline(archive_path:&Path,identity:&Path,
         "remote_repository_recreated":false}))
 }
 
+
+/// A deliberately narrow Git-only remote recovery. Archive metadata, hooks,
+/// remotes, credentials and arbitrary config are NOT executed or restored.
+/// Private repository in the authenticated personal account, Actions disabled,
+/// no overwrite of existing repo or ref. LFS objects are excluded.
+fn recovery_git(args:&[&str],cwd:&Path)->GithubResult<Vec<u8>>{
+    let mut cmd=Command::new("git");
+    for (key,_) in std::env::vars_os(){
+        if key.to_string_lossy().to_ascii_uppercase().starts_with("GIT_"){cmd.env_remove(key);}
+    }
+    cmd.env("GIT_CONFIG_NOSYSTEM","1").env("GIT_CONFIG_GLOBAL",if cfg!(windows){"NUL"}else{"/dev/null"})
+        .env("GIT_TERMINAL_PROMPT","0").env("GIT_LFS_SKIP_SMUDGE","1").env("GIT_NO_REPLACE_OBJECTS","1")
+        .env("GH_HOST","github.com")
+        .args(["-c","credential.helper=","-c","credential.helper=!gh auth git-credential",
+            "-c","http.followRedirects=false","-c","core.hooksPath="])
+        .args(args).current_dir(cwd).stdin(Stdio::null()).stderr(Stdio::null());
+    let o=cmd.output()?;
+    if !o.status.success()||o.stdout.len()>8*1024*1024{
+        return Err(err("Isolated Git recovery command failed; inspect any newly created target"));
+    }
+    Ok(o.stdout)
+}
+fn recovery_gh(method:&str,path:&str,body:Option<Value>)->GithubResult<Value>{
+    let mut cmd=Command::new("gh");
+    cmd.env("GH_HOST","github.com").env("GH_PROMPT_DISABLED","1")
+        .args(["api","--hostname","github.com","--method",method,path])
+        .stderr(Stdio::null()).stdout(Stdio::piped());
+    if let Some(value)=body{
+        cmd.args(["--input","-"]).stdin(Stdio::piped());
+        let mut child=cmd.spawn()?;
+        let written=child.stdin.take().ok_or("Missing GitHub input")?.write_all(&serde_json::to_vec(&value)?);
+        if written.is_err(){let _=child.kill();}
+        let out=child.wait_with_output()?;written?;
+        if !out.status.success()||out.stdout.len()>2*1024*1024{
+            return Err(err("GitHub create or security configuration refused/uncertain; inspect target, do not retry blindly"))
+        }
+        if out.stdout.is_empty(){return Ok(Value::Null)}
+        return Ok(serde_json::from_slice(&out.stdout)?)
+    }
+    let out=cmd.stdin(Stdio::null()).output()?;
+    if !out.status.success()||out.stdout.len()>2*1024*1024{return Err(err("GitHub identity or target inspection failed"))}
+    Ok(serde_json::from_slice(&out.stdout)?)
+}
+fn copy_recovery_tree(source:&Path,dest:&Path)->GithubResult<()>{
+    let meta=fs::symlink_metadata(source)?;
+    if meta.is_dir(){
+        fs::create_dir_all(dest)?;
+        for item in fs::read_dir(source)?{
+            let item=item?;copy_recovery_tree(&item.path(),&dest.join(item.file_name()))?;
+        }
+    }else if meta.is_file(){fs::copy(source,dest)?;}
+    else{return Err(err("Unsafe special Git archive member"))}
+    Ok(())
+}
+fn pinned_git_refs(raw:&[u8])->GithubResult<Vec<(String,String)>>{
+    let mut refs:Vec<(String,String)>=Vec::new();
+    for line in std::str::from_utf8(raw)?.lines(){
+        let mut parts=line.splitn(3,' ');
+        let name=parts.next().unwrap_or("");
+        let oid=parts.next().unwrap_or("");
+        let sym=parts.next().unwrap_or("");
+        if !(name.starts_with("refs/heads/")||name.starts_with("refs/tags/"))||name.len()>160||
+            !name.is_ascii()||name.bytes().any(|b|b.is_ascii_whitespace()||b.is_ascii_control())||
+            name.contains(':')||name.contains("..")||!sym.is_empty()||
+            oid.len()!=40||!oid.bytes().all(|b|b.is_ascii_hexdigit()){
+            return Err(err("Unsupported Git branch/tag ref, symbolic ref or object format"))
+        }
+        refs.push((name.into(),oid.to_ascii_lowercase()));
+    }
+    refs.sort();
+    if refs.is_empty()||refs.len()>64||!refs.iter().any(|(n,_)|n.starts_with("refs/heads/"))||
+        refs.windows(2).any(|p|p[0].0==p[1].0)||refs.iter().map(|(n,_)|2*n.len()+50).sum::<usize>()>10000{
+        return Err(err("Recovery requires 1..64 bounded refs, at least one branch, no duplicates"))
+    }
+    Ok(refs)
+}
+fn prepare_clean_mirror(source:&Path,clean:&Path)->GithubResult<Vec<(String,String)>>{
+    // Never use archived Git config, hooks, external object stores or
+    // replacement objects. Only SHA-1 loose/pack data and refs are copied.
+    for forbidden in ["shallow","commondir","objects/info/alternates","objects/info/http-alternates",
+                      "info/grafts","refs/replace","lfs/objects"]{
+        if fs::symlink_metadata(source.join(forbidden)).is_ok(){
+            // An empty LFS directory is harmless, any other entry fails closed.
+            if forbidden=="lfs/objects"&&fs::read_dir(source.join(forbidden))?.next().is_none(){continue}
+            return Err(err("Unsupported shallow, alternate, graft, replacement or LFS object store"))
+        }
+    }
+    fs::create_dir(clean)?;
+    recovery_git(&["init","--bare","--object-format=sha1","--template="],clean)?;
+    for item in fs::read_dir(source.join("objects"))?{
+        let item=item?;let name=item.file_name();let n=name.to_str().ok_or("Non-UTF8 Git object directory")?;
+        if n=="info"{continue}
+        if n=="pack"{
+            for pack in fs::read_dir(item.path())?{
+                let pack=pack?;let name=pack.file_name();let n=name.to_str().ok_or("Non-UTF8 pack name")?;
+                if n.ends_with(".promisor"){return Err(err("Partial Git clone is not a full backup"))}
+                if !n.starts_with("pack-")||!matches!(n.rsplit('.').next(),Some("pack"|"idx"|"rev"|"bitmap")){
+                    return Err(err("Unrecognized Git pack member"))
+                }
+                copy_recovery_tree(&pack.path(),&clean.join("objects/pack").join(name))?;
+            }
+        }else{
+            if n.len()!=2||!n.bytes().all(|b|b.is_ascii_hexdigit()){return Err(err("Unrecognized loose Git object directory"))}
+            copy_recovery_tree(&item.path(),&clean.join("objects").join(name))?;
+        }
+    }
+    for file in ["refs","packed-refs","HEAD"]{
+        let path=source.join(file);
+        if fs::symlink_metadata(&path).is_ok(){copy_recovery_tree(&path,&clean.join(file))?;}
+    }
+    recovery_git(&["fsck","--full"],clean)?;
+    let raw=recovery_git(&["for-each-ref","--format=%(refname) %(objectname) %(symref)","refs/heads","refs/tags"],clean)?;
+    let refs=pinned_git_refs(&raw)?;
+    for (name,_) in &refs{recovery_git(&["check-ref-format",name],clean)?;}
+    Ok(refs)
+}
+fn remote_git_refs(raw:&[u8])->GithubResult<Vec<(String,String)>>{
+    let mut refs=Vec::new();
+    for line in std::str::from_utf8(raw)?.lines(){
+        let (oid,name)=line.split_once('\t').ok_or("Invalid independent Git ref listing")?;
+        if oid.len()!=40||!oid.bytes().all(|b|b.is_ascii_hexdigit())||name.len()>160{
+            return Err(err("Invalid remote ref identity"))
+        }
+        refs.push((name.to_owned(),oid.to_ascii_lowercase()));
+    }
+    refs.sort();Ok(refs)
+}
+fn push_new_refs(clean:&Path,url:&str,refs:&[(String,String)])->GithubResult<()>{
+    if !remote_git_refs(&recovery_git(&["ls-remote","--refs",url],clean)?)?.is_empty(){
+        return Err(err("Remote repository not empty: refusing all writes"))
+    }
+    let mut args=vec!["push".to_owned(),"--atomic".into(),"--no-follow-tags".into()];
+    // An empty expected value is a compare-and-swap assertion of absence,
+    // never a lease to overwrite an existing ref.
+    for (name,_) in refs{args.push(format!("--force-with-lease={name}:"));}
+    args.push(url.into());
+    for (name,_) in refs{args.push(format!("{name}:{name}"));}
+    recovery_git(&args.iter().map(String::as_str).collect::<Vec<_>>(),clean)?;
+    if remote_git_refs(&recovery_git(&["ls-remote","--refs",url],clean)?)?!=refs{
+        return Err(err("Independent Git ref verification differs; inspect new repository"))
+    }
+    Ok(())
+}
+pub fn restore_single_remote(archive_path:&Path,identity:&Path,source:&str,target:&str,
+                             expected_user_id:u64,confirm:&str)->GithubResult<Value>{
+    let (_,source_name)=safe_slug(source)?;
+    let (owner,name)=safe_slug(target)?;
+    if source.eq_ignore_ascii_case(target)||!name.starts_with("restored-")||expected_user_id==0||
+        confirm!=format!("NEW-GITHUB-PRIVATE:{owner}:{expected_user_id}:{name}"){
+        return Err(err("Exact new private personal repository confirmation required"))
+    }
+    verify_existing_archive(archive_path)?;
+    let prefix=format!("multi-backup/repositories/{source}/git/");
+    let inv=archive::list(archive_path,identity)?;
+    if inv.is_empty()||inv.iter().any(|m|!m.path.starts_with(&prefix)&&m.path.trim_end_matches('/')!=prefix.trim_end_matches('/')){
+        return Err(err("Archive does not represent the pinned source repository"))
+    }
+    let stage=TempDir::new()?;
+    let extracted=stage.path().join("source");
+    if archive::extract(archive_path,identity,&extracted)?.len()!=inv.len(){
+        return Err(err("Incomplete verified Git recovery"))
+    }
+    let mirror=extracted.join("multi-backup/repositories").join(source).join("git").join(format!("{source_name}.git"));
+    let clean=stage.path().join("clean.git");
+    let refs=prepare_clean_mirror(&mirror,&clean)?;
+    let account=recovery_gh("GET","/user",None)?;
+    if account["login"].as_str()!=Some(owner)||account["id"].as_u64()!=Some(expected_user_id){
+        return Err(err("GitHub authenticated account is not the pinned personal owner"))
+    }
+    // API POST rejects an existing name; never PATCH an existing repository.
+    let created=recovery_gh("POST","/user/repos",Some(json!({"name":name,"private":true,"auto_init":false,
+        "has_issues":false,"has_projects":false,"has_wiki":false})))?;
+    let id=created["id"].as_u64().filter(|v|*v!=0).ok_or("Missing new repository ID")?;
+    if created["full_name"].as_str()!=Some(target)||created["private"].as_bool()!=Some(true)||
+        created["owner"]["id"].as_u64()!=Some(expected_user_id){
+        return Err(err("GitHub new repository identity differs; inspect manually"))
+    }
+    let path=format!("/repos/{target}/actions/permissions");
+    recovery_gh("PUT",&path,Some(json!({"enabled":false})))?;
+    if recovery_gh("GET",&path,None)?["enabled"].as_bool()!=Some(false){
+        return Err(err("Cannot verify Actions disabled; no Git history pushed"))
+    }
+    let remote=recovery_gh("GET",&format!("/repos/{target}"),None)?;
+    if remote["id"].as_u64()!=Some(id)||remote["private"].as_bool()!=Some(true){
+        return Err(err("New private repository identity changed before push"))
+    }
+    let url=format!("https://github.com/{target}.git");
+    push_new_refs(&clean,&url,&refs)?;
+    let after=recovery_gh("GET",&format!("/repos/{target}"),None)?;
+    if after["id"].as_u64()!=Some(id)||after["private"].as_bool()!=Some(true)||
+        recovery_gh("GET",&path,None)?["enabled"].as_bool()!=Some(false){
+        return Err(err("GitHub final repository security/identity verification failed"))
+    }
+    Ok(json!({"provider":"github","direction":"r-out","source_repository":source,"repository":target,
+        "repository_id":id,"private":true,"actions_disabled":true,"new_ref_count":refs.len(),
+        "independent_ref_readback":true,"create_only":true,"git_history_only":true,
+        "metadata_lfs_restored":false,"stage":"preview"}))
+}
+
 pub fn backup(output: &Path, recipient: &str, resume: bool, max_runs: usize)
     -> GithubResult<Value> {
     backup_with_progress(output, recipient, resume, max_runs, |_,_,_|{})
@@ -484,6 +683,27 @@ pub fn backup(output: &Path, recipient: &str, resume: bool, max_runs: usize)
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test] fn real_git_create_only_ref_roundtrip(){
+        let tmp=tempfile::tempdir().unwrap();
+        let work=tmp.path().join("work");fs::create_dir(&work).unwrap();
+        recovery_git(&["init","--initial-branch=main","--template="],&work).unwrap();
+        fs::write(work.join("example.txt"),b"verified fixture").unwrap();
+        recovery_git(&["add","example.txt"],&work).unwrap();
+        recovery_git(&["-c","user.name=CI","-c","user.email=ci@example.invalid","commit","-m","fixture"],&work).unwrap();
+        recovery_git(&["tag","v1"],&work).unwrap();
+        let source=tmp.path().join("original.git");
+        recovery_git(&["clone","--mirror",work.to_str().unwrap(),source.to_str().unwrap()],tmp.path()).unwrap();
+        // Archived config must never affect the clean mirror.
+        fs::write(source.join("config"),b"[core]\n bare=true\n[remote \"origin\"]\n url=https://example.invalid/\n").unwrap();
+        let clean=tmp.path().join("clean.git");
+        let refs=prepare_clean_mirror(&source,&clean).unwrap();
+        assert_eq!(refs.len(),2);
+        let remote=tmp.path().join("remote.git");fs::create_dir(&remote).unwrap();
+        recovery_git(&["init","--bare","--template="],&remote).unwrap();
+        push_new_refs(&clean,remote.to_str().unwrap(),&refs).unwrap();
+        assert!(push_new_refs(&clean,remote.to_str().unwrap(),&refs).is_err());
+        assert_eq!(remote_git_refs(&recovery_git(&["ls-remote","--refs",remote.to_str().unwrap()],&clean).unwrap()).unwrap(),refs);
+    }
     #[test] fn rejects_unsafe_repo_slugs() {
         for value in ["../root","foo/../bar","foo","a/b/c","owner/\\bad","a/.","a/.."] {
             assert!(safe_slug(value).is_err(), "{value}");

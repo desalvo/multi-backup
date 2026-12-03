@@ -9,6 +9,7 @@ W=$(mktemp -d /tmp/mb-ssh-real.XXXXXXXX)
 PORT=22999
 cleanup(){
  set +e
+ if mountpoint -q "$W/ram-stage";then sudo umount "$W/ram-stage";fi
  if test -r "$W/sshd-sftp.pid";then sudo kill "$(cat "$W/sshd-sftp.pid")" >/dev/null 2>&1 || :;fi
  if test -r "$W/sshd.pid";then sudo kill "$(cat "$W/sshd.pid")" >/dev/null 2>&1 || :;fi
  sudo rm -rf -- "$W"
@@ -149,3 +150,131 @@ echo 'PASS genuine ForceCommand internal-sftp-only server: create-only B-Out, in
 echo 'PASS real OpenSSH B-In with SHA-pinned source and encrypted age chunk recovery'
 echo 'PASS real OpenSSH B-Out create-only ciphertext and SHA marker, independent remote GET and age restore'
 echo 'NOT CERTIFIED large transfer resume, hostile same-account writers or physical HA'
+
+# r264: genuine SFTP-v3 exclusive OPEN on both regular SSH and
+# ForceCommand internal-sftp; no shell or plaintext tempfile.
+for mode in ssh sftp; do
+  cfg="$W/$mode-output.json"
+  port=$(jq -er .port "$cfg")
+  target="restored-$mode.bin"
+  confirm="NEW-SFTP:127.0.0.1:$port:$RUNNER_NAME:$W/remote/$target"
+  restore_source(){
+    "$CLI" plugins ssh-source-restore --source-config "$1" --config "$cfg" \
+      --new-filename "$target" --root "$W/store" --identity "$2" --id "$ID" --confirm-target "$3" --json
+  }
+  jq '.expected_sha256="0000000000000000000000000000000000000000000000000000000000000000"' "$W/ssh-in.json" > "$W/bad-source.json"
+  if restore_source "$W/ssh-in.json" "$W/agekey" WRONG;then echo 'FAIL wrong confirmation';exit 1;fi
+  if restore_source "$W/bad-source.json" "$W/agekey" "$confirm";then echo 'FAIL wrong digest';exit 1;fi
+  if restore_source "$W/ssh-in.json" "$W/wrong-age" "$confirm";then echo 'FAIL wrong age key';exit 1;fi
+  test ! -e "$W/remote/$target"
+  restore_source "$W/ssh-in.json" "$W/agekey" "$confirm" > "$W/r264-$mode.json"
+  jq -e '.create_only and .independent_remote_readback and .plaintext_remote_restore and (.plaintext_spool|not)' "$W/r264-$mode.json"
+  cmp "$W/remote-input.bin" "$W/remote/$target"
+  test "$(stat -c '%a' "$W/remote/$target")" = 600
+  if restore_source "$W/ssh-in.json" "$W/agekey" "$confirm";then echo 'FAIL SFTP exclusive open overwrote';exit 1;fi
+  cmp "$W/remote-input.bin" "$W/remote/$target"
+done
+echo 'PASS genuine regular SSH and forced SFTP-only R-Out with exclusive OPEN and independent readback'
+
+# r275: exceed the old 8 MiB memory cap using a multichunk, incompressible
+# 12 MiB source and the actual forced SFTP-only subsystem.
+dd if=/dev/urandom of="$W/large-input.bin" bs=1M count=12 status=none
+LARGE_SHA=$(sha256sum "$W/large-input.bin" | cut -d' ' -f1)
+jq --arg remote "$W/large-input.bin" --arg sha "$LARGE_SHA" \
+ '.remote_file=$remote | .expected_sha256=$sha | .expected_bytes=12582912' "$W/ssh-in.json" > "$W/large-in.json"
+"$CLI" plugins ssh-backup --config "$W/large-in.json" \
+ --root "$W/store" --identity "$W/agekey" --label multichunk-sftp --json > "$W/large-source.json"
+LARGE_ID=$(jq -er .id "$W/large-source.json")
+large_restore(){
+ "$CLI" plugins ssh-source-restore --source-config "$1" --config "$W/sftp-output.json" \
+ --new-filename restored-large.bin --root "$W/store" --identity "$W/agekey" --id "$LARGE_ID" \
+ --confirm-target "NEW-SFTP:127.0.0.1:22998:$RUNNER_NAME:$W/remote/restored-large.bin" --json
+}
+jq '.expected_sha256="0000000000000000000000000000000000000000000000000000000000000000"' "$W/large-in.json" > "$W/large-bad.json"
+if large_restore "$W/large-bad.json" >/dev/null 2>&1;then echo 'FAIL wrong digest on multichunk stream';exit 1;fi
+test ! -e "$W/remote/restored-large.bin"
+large_restore "$W/large-in.json" > "$W/large-restored.json"
+jq -e '.bytes==12582912 and .verified_chunk_stream and .create_only and .independent_remote_readback and (.plaintext_spool|not)' "$W/large-restored.json"
+cmp "$W/large-input.bin" "$W/remote/restored-large.bin"
+if large_restore "$W/large-in.json" >/dev/null 2>&1;then echo 'FAIL duplicate multichunk stream';exit 1;fi
+cmp "$W/large-input.bin" "$W/remote/restored-large.bin"
+echo 'PASS genuine forced SFTP multichunk 12 MiB verified streaming R-Out without plaintext spool'
+
+# Native rsync file import, with actual OpenSSH and nonswappable RAM staging.
+mkdir "$W/ram-stage"
+sudo mount -t ramfs -o nodev,nosuid,noexec ramfs "$W/ram-stage"
+sudo chown "$(id -u):$(id -g)" "$W/ram-stage";chmod 0700 "$W/ram-stage"
+jq -n --arg host 127.0.0.1 --argjson port "$PORT" --arg user "$RUNNER_NAME" \
+ --arg identity_file "$W/client" --arg known_hosts_file "$W/known_hosts" \
+ --arg remote_file "$W/remote-input.bin" --arg ram_stage "$W/ram-stage" \
+ '{host:$host,port:$port,user:$user,identity_file:$identity_file,known_hosts_file:$known_hosts_file,remote_file:$remote_file,ram_stage:$ram_stage}' > "$W/rsync.json"
+jq --arg root "$W" '.ram_stage=$root' "$W/rsync.json" > "$W/rsync-unsafe.json"
+jq --arg kh "$W/wrong-known" '.known_hosts_file=$kh' "$W/rsync.json" > "$W/rsync-wrong-host.json"
+rsync_backup(){
+ "$CLI" plugins rsync-object-backup --config "$1" --expected-bytes "$DATA_BYTES" --expected-sha256 "$2" \
+ --recipient "$RECIPIENT" --destination "$W/rsync-source.age" --json
+}
+for bad in rsync-unsafe rsync-wrong-host;do
+ if rsync_backup "$W/$bad.json" "$DATA_SHA" >/dev/null 2>&1;then echo "FAIL $bad";exit 1;fi
+ test ! -e "$W/rsync-source.age"
+done
+if rsync_backup "$W/rsync.json" "$(printf '%064d' 0)" >/dev/null 2>&1;then echo 'FAIL wrong SHA';exit 1;fi
+rsync_backup "$W/rsync.json" "$DATA_SHA" > "$W/rsync-bin.json"
+age -d -i "$W/agekey" "$W/rsync-source.age" | cmp "$W/remote-input.bin" -
+if rsync_backup "$W/rsync.json" "$DATA_SHA" >/dev/null 2>&1;then echo 'FAIL duplicate rsync backup';exit 1;fi
+cp "$W/rsync-source.age" "$W/remote/rsync-archive.age"
+jq --arg remote "$W/remote/rsync-archive.age" '.remote_file=$remote' "$W/rsync.json" > "$W/rsync-recovery.json"
+RCSHA=$(sha256sum "$W/rsync-source.age"|cut -d' ' -f1);RCBYTES=$(stat -c %s "$W/rsync-source.age")
+rsync_recover(){
+ "$CLI" plugins rsync-archive-recover --config "$W/rsync-recovery.json" --expected-bytes "$RCBYTES" \
+ --expected-sha256 "$RCSHA" --identity "$1" --destination "$W/rsync-recovered.age" --json
+}
+if rsync_recover "$W/wrong-age" >/dev/null 2>&1;then echo 'FAIL wrong rsync age key';exit 1;fi
+test ! -e "$W/rsync-recovered.age"
+rsync_recover "$W/agekey" > "$W/rsync-rin.json"
+cmp "$W/rsync-source.age" "$W/rsync-recovered.age"
+if rsync_recover "$W/agekey" >/dev/null 2>&1;then echo 'FAIL duplicate rsync recovery';exit 1;fi
+test -z "$(find "$W/ram-stage" -mindepth 1 -print -quit)"
+echo 'PASS genuine rsync over pinned OpenSSH, B-In/R-In non-swappable ramfs, wrong host/hash/key and duplicate refusal'
+
+# All four roles with real rsync plus explicit create-only publication.
+mkdir -m 700 "$W/rsync-out"
+RDEV=$(stat -c %d "$W/rsync-out");RINO=$(stat -c %i "$W/rsync-out")
+jq --arg remote "$W/rsync-out/archive-test.age" --argjson dev "$RDEV" --argjson ino "$RINO" \
+ '.remote_file=$remote|.remote_parent_dev=$dev|.remote_parent_ino=$ino' "$W/rsync.json" > "$W/rsync-out.json"
+BCONF="NEW-RSYNC:127.0.0.1:$PORT:$RUNNER_NAME:$RDEV:$RINO:$W/rsync-out/archive-test.age"
+rsync_upload(){
+ "$CLI" plugins rsync-archive-upload --config "$W/rsync-out.json" --archive "$W/rsync-source.age" --identity "$1" \
+ --expected-bytes "$RCBYTES" --expected-sha256 "$RCSHA" --confirm-target "$2" --json
+}
+if rsync_upload "$W/wrong-age" "$BCONF" >/dev/null 2>&1;then echo 'FAIL wrong key';exit 1;fi
+if rsync_upload "$W/agekey" WRONG >/dev/null 2>&1;then echo 'FAIL wrong target';exit 1;fi
+rsync_upload "$W/agekey" "$BCONF" > "$W/rsync-bout.json"
+cmp "$W/rsync-source.age" "$W/rsync-out/archive-test.age"
+if rsync_upload "$W/agekey" "$BCONF" >/dev/null 2>&1;then echo 'FAIL duplicate B-Out';exit 1;fi
+"$CLI" plugins rsync-archive-recover --config "$W/rsync-out.json" --expected-bytes "$RCBYTES" --expected-sha256 "$RCSHA" \
+ --identity "$W/agekey" --destination "$W/rsync-final.age" --json > "$W/rsync-final.json"
+rsync_restore(){
+ local n="$1";local conf="NEW-RSYNC:127.0.0.1:$PORT:$RUNNER_NAME:$RDEV:$RINO:$W/rsync-out/$n"
+ jq --arg remote "$W/rsync-out/$n" '.remote_file=$remote' "$W/rsync-out.json" > "$W/rsync-target-$n.json"
+ "$CLI" plugins rsync-object-restore --config "$W/rsync-target-$n.json" --archive "$W/rsync-final.age" --identity "$W/agekey" \
+ --expected-bytes "$DATA_BYTES" --expected-sha256 "$DATA_SHA" --confirm-target "$conf" --json
+}
+rsync_restore restored-test.bin > "$W/rsync-rout.json"
+cmp "$W/remote-input.bin" "$W/rsync-out/restored-test.bin"
+if rsync_restore restored-test.bin >/dev/null 2>&1;then echo 'FAIL duplicate R-Out';exit 1;fi
+# Concurrent test shares an immutable prepared config, not a mutable temp file.
+jq --arg remote "$W/rsync-out/restored-race.bin" '.remote_file=$remote' "$W/rsync-out.json" > "$W/rsync-race.json"
+race(){
+ "$CLI" plugins rsync-object-restore --config "$W/rsync-race.json" --archive "$W/rsync-final.age" --identity "$W/agekey" \
+ --expected-bytes "$DATA_BYTES" --expected-sha256 "$DATA_SHA" \
+ --confirm-target "NEW-RSYNC:127.0.0.1:$PORT:$RUNNER_NAME:$RDEV:$RINO:$W/rsync-out/restored-race.bin" --json
+}
+set +e
+race > "$W/rsync-race1.json" 2>/dev/null & A=$!
+race > "$W/rsync-race2.json" 2>/dev/null & B=$!
+wait "$A";RA=$?;wait "$B";RB=$?
+set -e
+test "$(( (RA == 0) + (RB == 0) ))" = 1
+cmp "$W/remote-input.bin" "$W/rsync-out/restored-race.bin"
+echo 'PASS genuine rsync four roles, pinned remote parent, exclusive atomic link publication and independent readback'

@@ -1,0 +1,210 @@
+{
+  "azure-blob": {
+    "access": "hybrid",
+    "commands": [
+      "native-object-backup",
+      "native-object-upload",
+      "native-object-recover",
+      "native-object-restore"
+    ],
+    "it": {
+      "source": "Account e container esatti, file SAS privato HTTPS-only con scope container/blob senza delete; ETag forte. Azurite solo laboratorio loopback.",
+      "backup": "B-In cifra un blob fissato da ETag/byte/SHA. B-Out autentica age e scrive archive/*.age tramite If-None-Match: *. Limiti 8 MiB dati/16 MiB ciphertext.",
+      "restore": "R-In legge la versione ETag e autentica age. R-Out crea restored/* e verifica GET indipendente; conservare ETag e ricevuta.",
+      "retention": "Retention e versioning nel container. Nessuna cancellazione automatica; WORM e Azure reale ancora da qualificare."
+    },
+    "en": {
+      "source": "Exact account/container and private HTTPS-only SAS without delete; strong ETag. Azurite loopback lab only.",
+      "backup": "B-In encrypts pinned ETag/length/SHA blob. B-Out authenticates age and conditionally creates archive/*.age. 8/16 MiB limits.",
+      "restore": "R-In authenticates pinned ciphertext; R-Out creates restored/* and independently reads back. Keep ETag/receipt.",
+      "retention": "Provider retention/versioning; no automated delete. Real Azure and WORM not qualified."
+    }
+  },
+  "gcs": {
+    "access": "hybrid",
+    "commands": [
+      "native-object-backup",
+      "native-object-upload",
+      "native-object-recover",
+      "native-object-restore"
+    ],
+    "it": {
+      "source": "Progetto billing, bucket, token OAuth breve in file privato, generation esatta.",
+      "backup": "B-In legge generation fissata; B-Out age autenticato e ifGenerationMatch=0. 8/16 MiB.",
+      "restore": "R-In verifica generation, SHA e age; R-Out nuovo restored/* con GET della generazione creata.",
+      "retention": "Retention/versioning del bucket; niente delete automatico. Servizio GCS reale da qualificare."
+    },
+    "en": {
+      "source": "Billing project, bucket, short-lived OAuth in private file, exact generation.",
+      "backup": "Pinned generation B-In; authenticated archive B-Out with ifGenerationMatch=0. 8/16 MiB.",
+      "restore": "R-In pins generation/SHA/age; R-Out creates restored/* and reads back exact new generation.",
+      "retention": "Bucket retention/versioning; no automatic deletion. Actual GCS field pending."
+    }
+  },
+  "swift": {
+    "access": "hybrid",
+    "commands": [
+      "swift-object-backup",
+      "swift-archive-upload",
+      "swift-archive-recover",
+      "swift-object-restore"
+    ],
+    "it": {
+      "source": "URL HTTPS /v1/AUTH_account, container e token privato. Oggetti semplici, non DLO/SLO/symlink. Scrittura solo un host writer autorizzato e unico flock privato fissato.",
+      "backup": "B-In HEAD+GET ETag/SHA. B-Out age autenticato, lock esclusivo locale, HEAD assenza e PUT condizionale; scritture 16 MiB.",
+      "restore": "R-In age e SHA; R-Out restored/* fino a 8 MiB, lock e GET indipendente. Letture fino a 32 GiB.",
+      "retention": "Retention amministrativa; no delete. Nessuna garanzia di fencing distribuito o failover writer. Non distribuire credenziale di scrittura."
+    },
+    "en": {
+      "source": "Exact HTTPS Swift account/container/token; simple objects, no DLO/SLO/symlinks. Writes require one authorized writer host and one pinned private flock.",
+      "backup": "B-In pinned ETag/SHA HEAD+GET. B-Out authenticates age, locks, verifies absence, conditional PUT; 16 MiB writes.",
+      "restore": "R-In authenticates age/SHA; R-Out new restored/* up to 8 MiB with lock and independent GET. Reads up to 32 GiB.",
+      "retention": "Admin retention; no delete. No distributed fencing or writer failover. Do not distribute writer credentials."
+    }
+  },
+  "ftp-ftps": {
+    "access": "hybrid",
+    "commands": [
+      "ftps-object-backup",
+      "ftps-archive-upload",
+      "ftps-archive-recover",
+      "ftps-object-restore"
+    ],
+    "it": {
+      "source": "URL oggetto esatto, modalità explicit/implicit TLS e credenziale privata JSON. TLS su controllo e dati. Scrittura qualificabile solo explicit STOU.",
+      "backup": "B-In cifra lettura fissata fino a 32 GiB. B-Out STOU con prefisso archive-*.age, 16 MiB, nome effettivo assegnato dal server.",
+      "restore": "R-In legge remote_path ricevuto, verifica SHA e age. R-Out STOU restored-* fino a 8 MiB; verifica indipendente.",
+      "retention": "Conservare il nome effettivo univoco. Nessuna STOR/RNTO/delete. FTP non cifrato e modalità implicit non qualificati in laboratorio."
+    },
+    "en": {
+      "source": "Exact URL, explicit/implicit TLS mode, owner-private credential JSON. TLS control/data. Writes only explicit STOU scope.",
+      "backup": "B-In encrypts pinned read up to 32 GiB. B-Out STOU archive prefix, 16 MiB, server-assigned actual name.",
+      "restore": "R-In uses actual remote_path, verifies SHA and age. R-Out STOU restored-* up to 8 MiB, separate readback.",
+      "retention": "Keep actual unique path. No STOR/RNTO/delete. Plain FTP and implicit mode not lab-qualified."
+    }
+  },
+  "rsync": {
+    "access": "hybrid",
+    "commands": [
+      "rsync-object-backup",
+      "rsync-archive-upload",
+      "rsync-archive-recover",
+      "rsync-object-restore"
+    ],
+    "it": {
+      "source": "Host/user/porta/chiavi SSH fissate, file remoto esatto, staging Linux ramfs o tmpfs noswap 0700. Scrittura parent remoto owner 0700 con dev/inode fissati.",
+      "backup": "B-In rsync nativo e age. B-Out rsync ciphertext in staging esclusivo, verifica SHA e link atomico senza sovrascrittura. 8/16 MiB.",
+      "restore": "R-In verifica age/SHA; R-Out trasferisce in staging RAM e pubblica remoto restored-* via link atomico, rilettura rsync indipendente.",
+      "retention": "Purge amministrativo. Rimuove solo staging proprio dopo successo; residui dopo errore da riconciliare. No daemon, nessun writer ostile stesso UID."
+    },
+    "en": {
+      "source": "Pinned SSH endpoint/keys, exact remote path, Linux private ramfs/tmpfs noswap. Writes require owner-0700 remote parent pinned dev/inode.",
+      "backup": "B-In actual rsync then age. B-Out stages ciphertext, verifies SHA and atomically links without replacement. 8/16 MiB.",
+      "restore": "R-In authenticates age/SHA; R-Out stages locally in RAM and publishes restored-* via atomic link, independent rsync readback.",
+      "retention": "Administrative purge only; removes only own staging after success. Failed staging reconciled manually. No daemon or hostile same-UID writer certification."
+    }
+  },
+  "http": {
+    "access": "hybrid",
+    "commands": [
+      "https-object-backup",
+      "https-archive-recover"
+    ],
+    "it": {
+      "source": "URL HTTPS esatto, ETag forte opzionale, token opzionale owner-private. Niente query, credenziali URL o redirect.",
+      "backup": "B-In cifra direttamente oggetto fino a 32 GiB, byte e SHA attestati fuori banda.",
+      "restore": "R-In scarica ciphertext fissato, autentica age e pubblica nuovo file. Nessuna scrittura remota.",
+      "retention": "Retention locale, ricevute SHA, nessun delete remoto. HTTP non cifrato non abilitato."
+    },
+    "en": {
+      "source": "Exact HTTPS URL, optional strong ETag and private bearer token. No query credentials or redirect.",
+      "backup": "B-In streams pinned object (up to 32 GiB) into age using independent bytes/SHA.",
+      "restore": "R-In reads pinned ciphertext, authenticates age, publishes new file. No remote write role.",
+      "retention": "Local retention and receipts; no remote deletion. Plain HTTP disabled."
+    }
+  },
+  "removable": {
+    "access": "administrative",
+    "commands": [
+      "media-file-backup",
+      "media-archive-upload",
+      "media-archive-recover",
+      "media-file-restore"
+    ],
+    "it": {
+      "source": "Linux: mount canonico, UUID, block device/by-id o loop backing di laboratorio, mount ID. Provisioning separato.",
+      "backup": "B-In file singolo 8 MiB, B-Out archive-*.age 16 MiB, descrittore del mount mantenuto, create_new, fsync e SHA.",
+      "restore": "R-In age autenticato; R-Out nuovo restored-* 8 MiB, verifica rilettura. Rifiuta mount assente o RO in scrittura.",
+      "retention": "Nessun raw write/formattazione/partizionamento automatico. USB fisico, macOS/Windows e LUKS2/BitLocker/APFS ancora da completare."
+    },
+    "en": {
+      "source": "Linux canonical mount, UUID, block device/by-id or test loop backing, mount ID. Separate provisioning.",
+      "backup": "Single-file B-In 8 MiB; archive-*.age B-Out 16 MiB, open mount descriptor, create_new, fsync and SHA.",
+      "restore": "R-In authenticates age; R-Out new restored-* 8 MiB, independent readback. Missing/RO mount refused for writes.",
+      "retention": "No raw writes or automated formatting/partitioning. Physical USB, macOS/Windows and encrypted partition setup pending."
+    }
+  },
+  "zfs": {
+    "access": "administrative",
+    "commands": [
+      "snapshot-stream-backup",
+      "snapshot-archive-upload",
+      "snapshot-archive-recover",
+      "snapshot-stream-restore"
+    ],
+    "it": {
+      "source": "Linux, pool/dataset/snapshot GUID esatti, snapshot full fidato. Deposito su dataset montato con namespace privato e dev/inode fissati.",
+      "backup": "B-In zfs send full, byte/SHA e age. B-Out deposito ciphertext nuovo e rilettura indipendente. Stream fino a 32 GiB.",
+      "restore": "R-In autentica age/SHA; R-Out doppia passata, parent non montabile e nuovo restored-* dataset readonly, canmount=off, mountpoint=none, senza force.",
+      "retention": "Gestione snapshot e retention amministrative; niente destroy/rollback automatico. Incrementali, raw encrypted sends e HA da completare."
+    },
+    "en": {
+      "source": "Linux exact pool/dataset/snapshot GUID, trusted full snapshot. Mounted dataset repository with pinned private namespace.",
+      "backup": "B-In native full send into age with bytes/SHA; B-Out new ciphertext and independent readback. Streams up to 32 GiB.",
+      "restore": "R-In authenticates age/SHA; R-Out two-pass check, pinned nonmountable parent and new readonly nonmounted restored-* dataset, no force.",
+      "retention": "Administrative retention/snapshot lifecycle; no automatic destroy/rollback. Incrementals, raw encrypted sends and HA pending."
+    }
+  },
+  "btrfs": {
+    "access": "administrative",
+    "commands": [
+      "snapshot-stream-backup",
+      "snapshot-archive-upload",
+      "snapshot-archive-recover",
+      "snapshot-stream-restore"
+    ],
+    "it": {
+      "source": "Linux, subvolume read-only con UUID e ID e UUID filesystem. Deposito subvolume separato con dev/inode privati.",
+      "backup": "B-In send full protocollo 1 verso age, B-Out nuovo ciphertext e verifica. Stream fino a 32 GiB.",
+      "restore": "R-In age autenticato; R-Out solo stream fidato full su filesystem top-level nuovo vuoto, 0700,nodev,nosuid,noexec, receive --chroot. UUID ricevuto/readonly verificati.",
+      "retention": "Nessuna cancellazione automatica; non usare stream non fidati. Incrementali, file speciali e HA non qualificati."
+    },
+    "en": {
+      "source": "Linux readonly subvolume UUID/ID and filesystem UUID. Separate repository subvolume with pinned private dev/inode.",
+      "backup": "Full protocol-1 send B-In into age; create-only B-Out and verification. Streams up to 32 GiB.",
+      "restore": "R-In authenticates age; R-Out trusted full stream only to dedicated empty top-level filesystem, 0700,nodev,nosuid,noexec and chroot receive. Received UUID/readonly verified.",
+      "retention": "No auto deletion, never use untrusted streams. Incrementals, special files and HA not qualified."
+    }
+  },
+  "rados": {
+    "access": "administrative",
+    "commands": [
+      "rados-object-backup",
+      "rados-archive-upload",
+      "rados-archive-recover",
+      "rados-object-restore"
+    ],
+    "it": {
+      "source": "Linux, librados Python di sistema, FSID, pool ID, namespace, client CephX non-admin, monitor v2 IPv4, chiave privata, msgr2 secure.",
+      "backup": "B-In oggetto fissato per versione/SHA; B-Out ciphertext 16 MiB, exclusive create + write_full in una sola operazione OSD.",
+      "restore": "R-In ciphertext fissato, age autenticato; R-Out restored/* fino a 8 MiB, verifica versione e contenuto da ioctx indipendente.",
+      "retention": "Retention amministrativa separata, niente delete, overwrite, omap/xattr o pacing. Tre MON/OSD virtuali, non prova di HA fisica."
+    },
+    "en": {
+      "source": "Linux system Python librados, exact FSID/pool ID/namespace/nonadmin CephX and v2 monitor list, secure messenger.",
+      "backup": "Pinned version/SHA B-In; 16 MiB ciphertext B-Out with exclusive create plus write_full in one OSD operation.",
+      "restore": "R-In pinned ciphertext/age; R-Out restored/* up to 8 MiB, independent ioctx version/content readback.",
+      "retention": "Administrative retention, no delete/overwrite/omap/xattrs/pacing. Three virtual MON/OSD nodes do not certify physical HA."
+    }
+  }
+}

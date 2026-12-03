@@ -1,11 +1,13 @@
 name: Multi Backup - genuine 3-node Ceph RGW S3 WORM acceptance
 on:
   push:
-    branches: ["feature/r060-baremetal-server-cluster-vault", "feature/r262-s3-remote-recovery"]
+    branches: ["feature/r060-baremetal-server-cluster-vault", "feature/r262-s3-remote-recovery", "feature/r264-ssh-sftp-remote-recovery"]
     paths:
       - 'scripts/ci/ceph-rgw-s3-object-lock-acceptance.sh'
       - '.github/workflows/ceph-rgw-s3-real-r049.yml'
       - 'rust/src/s3_vault.rs'
+      - 'rust/src/rados_object*'
+      - 'scripts/ci/rados-object-*'
       - '.github/ci-requests/ceph-rgw-r076.request'
       - '.github/ci-requests/ceph-rgw-r080.request'
       - '.github/ci-requests/ceph-rgw-r088.request'
@@ -56,4 +58,7 @@ jobs:
       - name: Compile Rust engine that will operate the genuine Ceph cluster
         run: cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
       - name: Start physical Ceph daemons on 3 disposable kind workers and verify S3 WORM
+        env:
+          MB_RADOS_LAB: 1
+          RUNNER_ENVIRONMENT: github-hosted
         run: bash scripts/ci/ceph-rgw-kind-cluster.sh

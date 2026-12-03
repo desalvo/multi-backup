@@ -1,0 +1,3 @@
+# r277 native Alfresco all-role candidate
+
+The r275 genuine REST R-Out is qualified. Add native B-In document/parent UUID and independent bytes/SHA to encrypted age archive, B-Out authenticated ciphertext create-only REST node, R-In pinned ciphertext node and authenticated create-only local recovery. Actual Community lab now uses native B-In -> B-Out -> R-In -> R-Out, including wrong key/hash and duplicates. 8 MiB document / 16 MiB ciphertext cap, byte-only, admin lab identity; no metadata/ACL, generic dispatcher, or least-privilege field claim. Keep other three roles Preview until genuine evidence.

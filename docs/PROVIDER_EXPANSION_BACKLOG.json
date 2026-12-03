@@ -1,0 +1,1017 @@
+{
+  "schema": 1,
+  "baseline": "0.1.0-r281",
+  "status": "approved_implementation_backlog",
+  "roles": {
+    "all": [
+      "b-in",
+      "b-out",
+      "r-in",
+      "r-out"
+    ]
+  },
+  "proposals": [
+    {
+      "id": "azure-blob",
+      "title": "Azure Blob Storage",
+      "category": "object",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "Azurite then Azure real account; conditional create, version and immutable policies",
+      "tranche": 1,
+      "role_status": {
+        "b-in": "lab_verified",
+        "b-out": "lab_verified",
+        "r-in": "lab_verified",
+        "r-out": "lab_verified"
+      },
+      "evidence": "47120581939: genuine Azurite HTTPS and independent Azure SDK; real Azure cloud field required"
+    },
+    {
+      "id": "gcs",
+      "title": "Google Cloud Storage",
+      "category": "object",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "generation preconditions, retention policy; fake-gcs-server plus real GCS",
+      "tranche": 1,
+      "role_status": {
+        "b-in": "candidate",
+        "b-out": "candidate",
+        "r-in": "candidate",
+        "r-out": "candidate"
+      },
+      "evidence": "47120581951: core compilation and boundary tests; actual GCS field not run"
+    },
+    {
+      "id": "swift",
+      "title": "OpenStack Swift",
+      "category": "object",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "Keystone scoped token, segments and conditional create; real Swift",
+      "tranche": 1,
+      "role_status": {
+        "b-in": "candidate",
+        "b-out": "candidate",
+        "r-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation_scope": "Native HTTPS Swift account/container/token, HEAD+GET strong ETag and independent SHA; simple objects only, writes pending distributed create-only qualification. B-Out/R-Out only single authorized credential-holding Linux writer host with same private pinned scoped flock, conditional PUT and independent GET. Not distributed fencing, no multi-host write or external writers."
+    },
+    {
+      "id": "b2-native",
+      "title": "Backblaze B2 native",
+      "category": "object",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "native authorization, version IDs, Object Lock; isolated account",
+      "tranche": 2,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "azure-files",
+      "title": "Azure Files REST",
+      "category": "file",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "share snapshots and conditional file creation; Azure field",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "ftp-ftps",
+      "title": "FTP / FTPS",
+      "category": "file",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "FTPS mandatory by default; plaintext FTP isolated opt-in; verify server exclusive semantics, never assume RNTO is no-clobber",
+      "tranche": 1,
+      "role_status": {
+        "b-in": "lab_verified",
+        "b-out": "lab_verified",
+        "r-in": "lab_verified",
+        "r-out": "lab_verified"
+      },
+      "implementation_scope": "Native FTP protocol through system curl, explicit/implicit FTPS only, mandatory control/data TLS, no downgrade, pinned exact object bytes/SHA, ciphertext age; write and plaintext FTP remain pending. Explicit TLS STOU server-assigned unique name with strict preliminary response, separate authenticated readback, no STOR or RNTO, bounded 8/16 MiB. Implicit writes pending.",
+      "evidence": "47131513552 actual explicit FTPS all four roles with STOU distinct concurrent names, sentinel preserved and independent readback; implicit/cleartext not qualified."
+    },
+    {
+      "id": "rsync",
+      "title": "rsync / rsync over SSH",
+      "category": "file",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "dedicated SSH/daemon policies, encrypted output, no delete and no overwrite; real rsync",
+      "tranche": 1,
+      "role_status": {
+        "b-in": "lab_verified",
+        "b-out": "lab_verified",
+        "r-in": "lab_verified",
+        "r-out": "lab_verified"
+      },
+      "implementation_scope": "Single file rsync over pinned OpenSSH, Linux private ramfs or tmpfs noswap staging, 8/16 MiB, no daemon/write/delete; field acceptance pending. B-Out/R-Out candidate uses actual rsync to dedicated owner-only pinned remote POSIX parent, fixed SSH control script and atomic ln -T no-overwrite publication; independent rsync readback, only own staging removed; no daemon.",
+      "evidence": "47130807024 actual rsync all four roles, pinned remote parent, exclusive hardlink race and independent readback."
+    },
+    {
+      "id": "http",
+      "title": "HTTP / HTTPS",
+      "category": "file",
+      "roles": [
+        "b-in",
+        "r-in"
+      ],
+      "priority": "high",
+      "qualification": "HTTPS exact source, SHA and length; no generic write",
+      "tranche": 1,
+      "role_status": {
+        "b-in": "lab_verified",
+        "r-in": "lab_verified"
+      },
+      "evidence": "47120581992: actual HTTPS 12 MiB roundtrip with TLS and negative checks"
+    },
+    {
+      "id": "box",
+      "title": "Box",
+      "category": "cloud",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "user OAuth and exact file/folder IDs, immutable revisions, live account",
+      "tranche": 2,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "oci-object",
+      "title": "OCI Object Storage native",
+      "category": "object",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "native OCI auth; S3 compatibility already a separate profile",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "seafile",
+      "title": "Seafile",
+      "category": "cloud",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "native library and encrypted library semantics; real Community",
+      "tranche": 2,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "pcloud",
+      "title": "pCloud",
+      "category": "cloud",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "live account, folder/object IDs",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "mega",
+      "title": "MEGA",
+      "category": "cloud",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "native account, client encryption, live account",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "proton-drive",
+      "title": "Proton Drive",
+      "category": "cloud",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "native E2EE provider; live account and supported SDK",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "kdrive",
+      "title": "kDrive",
+      "category": "cloud",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "evaluate native API vs qualified WebDAV profile",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "storj-native",
+      "title": "Storj native",
+      "category": "object",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "native Uplink, scoped grants; S3 gateway is existing profile",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "sia",
+      "title": "Sia",
+      "category": "object",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "low",
+      "qualification": "decentralized storage, contract persistence and real recovery",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "removable",
+      "title": "Local and removable disks",
+      "category": "media",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "USB/Thunderbolt/SD/internal, device ID, owner isolation, LUKS2/BitLocker/APFS; cross-platform",
+      "tranche": 1,
+      "role_status": {
+        "b-in": "lab_verified",
+        "b-out": "lab_verified",
+        "r-in": "lab_verified",
+        "r-out": "lab_verified"
+      },
+      "implementation_scope": "Linux mounted media, single file <=8 MiB / ciphertext <=16 MiB; macOS/Windows identity guards, physical USB, full store and partition management pending.",
+      "evidence": "47122620275: genuine ext4 loop-backed mounted four-role lab; USB and Windows/macOS/partition provisioning remain outstanding"
+    },
+    {
+      "id": "zfs",
+      "title": "OpenZFS",
+      "category": "filesystem",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "snapshot send/receive, incremental lineage, raw encrypted streams, new datasets",
+      "tranche": 1,
+      "role_status": {
+        "b-in": "lab_verified",
+        "b-out": "lab_verified",
+        "r-in": "lab_verified",
+        "r-out": "lab_verified"
+      },
+      "implementation_scope": "Native full snapshot send, independent bytes/SHA, age stream, no plaintext spool, no receive/incremental yet. Ciphertext archive B-Out/R-In candidate on pinned native dataset/subvolume with descriptor-held private namespace; no receive/incremental yet. Full trusted-stream R-Out candidate, double age pass, independent stream/cipher digests, new isolated native destination; no incrementals.",
+      "evidence": "47130317038 both ZFS/Btrfs jobs PASS native four-role full snapshot roundtrip, actual receive GUID/UUID and content/mode/hardlink, duplicate refusal"
+    },
+    {
+      "id": "btrfs",
+      "title": "Btrfs",
+      "category": "filesystem",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "read-only subvolume, send/receive, parent lineage, new subvolume",
+      "tranche": 1,
+      "role_status": {
+        "b-in": "lab_verified",
+        "b-out": "lab_verified",
+        "r-in": "lab_verified",
+        "r-out": "lab_verified"
+      },
+      "implementation_scope": "Native full snapshot send, independent bytes/SHA, age stream, no plaintext spool, no receive/incremental yet. Ciphertext archive B-Out/R-In candidate on pinned native dataset/subvolume with descriptor-held private namespace; no receive/incremental yet. Full trusted-stream R-Out candidate, double age pass, independent stream/cipher digests, new isolated native destination; no incrementals.",
+      "evidence": "47130317038 both ZFS/Btrfs jobs PASS native four-role full snapshot roundtrip, actual receive GUID/UUID and content/mode/hardlink, duplicate refusal"
+    },
+    {
+      "id": "rados",
+      "title": "Ceph RADOS native",
+      "category": "object",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "cephx minimal pool namespace scopes, exclusive create; real multi-node Ceph",
+      "tranche": 1,
+      "role_status": {
+        "b-in": "lab_verified",
+        "b-out": "lab_verified",
+        "r-in": "lab_verified",
+        "r-out": "lab_verified"
+      },
+      "implementation_scope": "Native librados via pinned embedded Python helper, CephX msgr2 secure, exact FSID/pool ID/namespace/nonadmin principal, atomic exclusive create+write_full; 8/16 MiB, no network pacing, metadata or real field evidence yet.",
+      "evidence": "47129156914 actual three-MON/three-OSD native RADOS, scoped CephX, independent version/content, atomic concurrent create"
+    },
+    {
+      "id": "beegfs",
+      "title": "BeeGFS",
+      "category": "hpc",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "real client, snapshot/consistency, metadata limits",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "orangefs",
+      "title": "OrangeFS / PVFS",
+      "category": "hpc",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "low",
+      "qualification": "real mount + distinct filesystem verification",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "daos",
+      "title": "DAOS",
+      "category": "hpc",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "native containers/objects, snapshots, access control",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "xrootd",
+      "title": "XRootD / EOS",
+      "category": "hpc",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "XRootD/SciTokens/X.509, exact file identity and checksum; no assumed create semantics",
+      "tranche": 2,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "dcache",
+      "title": "dCache",
+      "category": "hpc",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "reuse XRootD/WebDAV where possible; native namespace/tape policy only if needed",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "optical-rdx",
+      "title": "Optical / RDX media",
+      "category": "media",
+      "roles": [
+        "b-out",
+        "r-in"
+      ],
+      "priority": "medium",
+      "qualification": "media identity, write-once sessions and readback",
+      "tranche": 3,
+      "role_status": {
+        "b-out": "planned",
+        "r-in": "planned"
+      }
+    },
+    {
+      "id": "raw-disk",
+      "title": "Raw disk and partition images",
+      "category": "media",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "GPT/MBR, partition ID, offline consistent image, new blank target; bare-metal",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "mongodb",
+      "title": "MongoDB",
+      "category": "database",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "logical dump/restore, replica set oplog and sharded consistency later",
+      "tranche": 2,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "redis",
+      "title": "Redis / Valkey",
+      "category": "database",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "RDB, AOF and isolated recovery",
+      "tranche": 2,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "mssql",
+      "title": "Microsoft SQL Server",
+      "category": "database",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "native full/diff/log backup and restore, Linux/Windows",
+      "tranche": 2,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "sqlite",
+      "title": "SQLite",
+      "category": "database",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "online backup API, integrity_check, new file",
+      "tranche": 2,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "etcd",
+      "title": "etcd",
+      "category": "database",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "snapshot save/restore, cluster identity, separate Kubernetes etcd",
+      "tranche": 2,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "opensearch",
+      "title": "OpenSearch / Elasticsearch",
+      "category": "database",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "native snapshots and repository permissions; isolated restore",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "cassandra",
+      "title": "Cassandra / ScyllaDB",
+      "category": "database",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "sstable snapshots, schema and topology",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "clickhouse",
+      "title": "ClickHouse",
+      "category": "database",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "native backup and restore, replicated scope",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "influxdb",
+      "title": "InfluxDB",
+      "category": "database",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "version-aware native backup/restore",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "ldap",
+      "title": "LDAP / OpenLDAP / 389 DS",
+      "category": "directory",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "LDIF/schema/ACL and isolated directory; sensitive secrets",
+      "tranche": 2,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "ad",
+      "title": "Active Directory / Samba AD",
+      "category": "directory",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "system state/domain backup, authoritative vs nonauthoritative restore",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "openstack",
+      "title": "OpenStack Cinder / Glance / Nova",
+      "category": "virtualization",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "volume/image backup and VM reconstruction, separate Swift transport",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "hyperv",
+      "title": "Hyper-V",
+      "category": "virtualization",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "VSS/export, checkpoints, new isolated VM",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "libvirt",
+      "title": "KVM / QEMU / libvirt",
+      "category": "virtualization",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "domain XML, consistent disk and new VM",
+      "tranche": 2,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "xen",
+      "title": "XCP-ng / XenServer",
+      "category": "virtualization",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "XAPI export, snapshot, isolated import",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "container",
+      "title": "Docker / Podman / OCI volumes",
+      "category": "application",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "container config, volumes, images, no live database claim",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "registry",
+      "title": "OCI registry / Harbor",
+      "category": "application",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "digest-pinned manifests, blobs, multi-arch, referrers/signatures",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "gitlab",
+      "title": "GitLab",
+      "category": "application",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "repository, metadata, artifact/registry optional; self-hosted isolated test",
+      "tranche": 2,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "gitea",
+      "title": "Gitea / Forgejo",
+      "category": "application",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "native service backup and restore; repositories and metadata",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "bitbucket",
+      "title": "Bitbucket",
+      "category": "application",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "repository and API metadata; dedicated account",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "m365",
+      "title": "Microsoft 365",
+      "category": "saas",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "Exchange/SharePoint/Teams object model, Graph, permissions and retention",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "gworkspace",
+      "title": "Google Workspace",
+      "category": "saas",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "Gmail/Drive/Calendar APIs, export and safe item-level restore",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "imap",
+      "title": "IMAP / IMAPS",
+      "category": "mail",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "mailbox IDs, flags and message fidelity; no universal UID preservation",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "cmis",
+      "title": "CMIS",
+      "category": "document",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "repository-agnostic content and metadata; not duplicate Alfresco REST",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
+    },
+    {
+      "id": "restic-borg-import",
+      "title": "Restic / Borg / Kopia import",
+      "category": "interoperability",
+      "roles": [
+        "b-in",
+        "r-in"
+      ],
+      "priority": "medium",
+      "qualification": "read-only migration/restore; no claim of repository format compatibility",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-in": "planned"
+      }
+    }
+  ],
+  "references": [
+    "https://rclone.org/",
+    "https://rclone.org/tiers/",
+    "https://restic.readthedocs.io/en/stable/",
+    "https://docs.openstack.org/cinder/latest/",
+    "https://xrootd.org/docs.html",
+    "https://www.mongodb.com/docs/manual/core/backups/",
+    "https://redis.io/docs/latest/management/persistence/"
+  ],
+  "policy": {
+    "new_proposals_do_not_change_current_rc_denominator": true,
+    "prefer_existing_protocol_profiles": [
+      "AWS S3",
+      "Wasabi",
+      "Cloudflare R2",
+      "OVH",
+      "Hetzner",
+      "Scaleway",
+      "DigitalOcean Spaces",
+      "RustFS",
+      "Garage",
+      "SeaweedFS",
+      "AIStore",
+      "NetApp SMB/NFS/S3",
+      "Synology SMB/NFS/SFTP/WebDAV",
+      "TrueNAS SMB/NFS/S3"
+    ],
+    "qualification": "Provider-specific real behavior, no silent fallback, least privilege, encrypted archives, explicit create-only restore, independent verification, signed plugin bundles, x86_64/arm64; external field approvals when needed"
+  },
+  "approved_on": "2026-12-03",
+  "approval": "All proposed providers and roles approved by project owner; preserve scope and prioritization.",
+  "last_review_revision": "0.1.0-r319",
+  "status_definitions": {
+    "planned": "Approved but not yet implemented",
+    "candidate": "Native/CLI candidate; exact role qualification incomplete",
+    "lab_verified": "Bounded actual protocol lab passed; not production READY",
+    "field_verified": "Actual scoped provider field evidence; still subject to signed catalog, GUI and release gate"
+  }
+}

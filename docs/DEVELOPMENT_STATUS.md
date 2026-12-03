@@ -4,6 +4,84 @@
 **Repository:** https://github.com/desalvo/multi-backup  
 **Baseline:** migrated from desalvo/github-backup 0.1.0-r001; new project namespace and plugin architecture.
 
+## r319 — first tranche implementation closed, lab evidence and manual integration
+
+- 37 original providers /128 applicable: 94 READY, 34 Preview, 0 Planned. Original field gates still open; no READY promotions or production release.
+- Expansion 53/156: 30 lab_verified, 8 candidates, 118 Planned. All 38 first-tranche roles now have bounded implementation; 30 lab PASS, 8 candidates (GCS and Swift). Other two tranches unchanged. Combined 166/284 implemented, 94 scoped READY.
+- RADOS actual 3 MON/3 OSD native field acceptance 47129156914 PASS all four roles with non-admin namespace-scoped CephX, exclusive OSD operation, independent readback and race. Fixed pool identifier lookup in the disposable fixture.
+- OpenZFS/Btrfs 47130317038 both PASS full native all four roles: independently pinned and authenticated encrypted stream, native repository and new isolated receive destination, content/mode/hardlink/identity verification. Incremental/raw/special-file/HA gaps remain.
+- rsync 47130807024 PASS all four roles; SSH fixed remote create-only hardlink publication and independent readback, trusted dedicated POSIX parent and RAM staging. FTPS 47131513552 PASS all four explicit TLS roles with native STOU unique filenames and concurrent distinct objects. No implicit FTPS or daemon qualification.
+- Swift single-writer conditional create candidate: only one authorized credential-holding Linux host with pinned flock, no distributed fencing. Genuine Swift TLS service lab 47132463697 read path completed, stopped on absence check prior to confirmed B-Out. Diagnostic retry adds exact HTTP statuses and independent HEAD; no Swift lab promotion yet.
+- Core 245 tests PASS at 47130806977. New source-bound manuals include separate chapters for all 53 expansion providers, compact index and role matrix; planned providers explicitly not available. Exact PDF build/layout validation pending. Existing approved photographic covers and prior illustrations retained.
+- No main merge, signed expansion catalog/GUI integration, external account test or RC release.
+
+## r306 — rsync acceptance and consolidated role status
+
+- Actual OpenSSH + rsync acceptance 47125124802 PASS: B-In/R-In pinned SSH, nonswappable ramfs, wrong host/hash/key, duplicate refusal and no residual staged data. Mark the two read roles lab_verified for Linux SSH/ramfs scope only.
+- Legacy compiled catalog: 37 plugins / 128 applicable roles; 94 READY, 34 Preview, 0 Planned (20 unsupported). Expansion: 53 plugins / 156 roles; 16 lab_verified, 10 candidates, 130 Planned. First tranche 10 providers / 38 roles, 26 implemented (68.42%), 16 lab verified, 10 candidate, 12 planned. All 10 have initial code. Combined approved scope 90 plugins/284 roles, not a released runtime catalog.
+- RADOS actual field retry 47125773606 pending; earlier lab stopped in initial profile setup after RGW PASS. Swift live field and GCS account tests not run. No new expansion READY. Source-matched PDF build and combined matrix check pending on latest SHA. No main merge or release.
+
+## r305 — explicit FTPS lab acceptance and RADOS fixture diagnosis
+
+- r304 core CI 47124922583 PASS: 242 tests, 2 ignored; FTPS and rsync guard tests pass. Explicit FTPS lab 47125124952 PASS; mark the two FTPS read roles lab_verified for explicit mode only.
+- RGW 47124198254 recorded successful existing RGW WORM and conditional R-Out, then RADOS lab stopped during initial pool/monmap profile setup before any RADOS role test. r305 improves precise failure diagnostics, verifies all three v2 endpoints and, only in disposable CI, uses ceph mon enable-msgr2 if required. New actual field run pending; no RADOS qualification.
+- Expansion current: 14 lab_verified, 12 candidates, 130 planned (26 implemented of 156, first tranche 26/38). Rsync actual SSH/RAM acceptance still pending. Legacy catalog unchanged. No main merge or release.
+
+## r303 — first expansion tranche implemented in part and role inventory
+
+- Original 37-provider catalog unchanged: 94 READY, 34 Preview, 0 Planned, 20 unsupported (128 applicable). No full RC gate/merge or external-field promotion.
+- r295 mounted ext4 disposable image acceptance 47122620275 PASS all four roles, UUID/key/hash, exclusive race, absent and RO mount refusal, independent remount readback. Physical USB, Windows/macOS, LUKS2/BitLocker/APFS provisioning not certified.
+- r296–r300 Btrfs/OpenZFS full snapshot B-In native streams, CI 47124198148 both jobs PASS independent native receive content/mode/hardlink (ZFS snapshot GUID). Native plugin B-Out/R-In/R-Out and incrementals still Planned. Initial ZFS fixture pool name corrected.
+- r298 native Swift B-In/R-In candidates: scoped HTTPS account/token, pinned ETag/SHA, simple objects only, writes withheld pending safe distributed create-only field semantics.
+- r299 native RADOS all four roles candidate with embedded system librados helper, pinned FSID/pool/namespace, non-admin CephX msgr2 secure, atomic exclusive create + write_full and independent readback. CI 47123856306 core 240 passed/2 ignored; real 3-MON/3-OSD field workflow 47124198254 pending at time of record.
+- r301–r303 FTPS explicit/implicit TLS read and rsync over pinned SSH read candidates, B-In/R-In; write roles still Planned. FTPS real explicit TLS test and rsync ramfs field test submitted, no field PASS claim yet.
+- Expansion 53 plugins / 156 roles: 12 lab_verified, 14 candidates, 130 planned; 26/38 first tranche roles implemented (68.42%). All 10 first-tranche providers have at least one candidate. No expansion READY or runtime signed catalog/GUI integration yet.
+- New automated expansion inventory check compares exact compiled 37-provider catalog and approved 53-provider roadmap and exports all 90 provider role rows in JSON/Markdown in documentation artifact. Independent IT/EN draft chapter sources for all ten first-tranche providers; integration in production PDFs still pending.
+
+## r294 — expansion first lab acceptance and mounted media
+
+- r292 core CI 47120581951 passed 236 tests, 2 ignored; HTTPS 47120581992 passed actual TLS 12 MiB B-In/R-In; Azurite 47120581939 passed actual emulator four-role roundtrip with independent Azure SDK and conditional concurrent no-overwrite. Earlier TLS test failure fixed using separate CA/leaf. GCS remains candidate pending real cloud field. Azure emulator is not Azure cloud qualification.
+- r293 Linux removable media four-role candidate pins exact filesystem UUID, mount ID, block device and physical by-id or explicit loop backing, holds mount descriptor. r294 adds real disposable mounted ext4 lab, tests removal/read-only and duplicate/negative checks. Cross-platform device guards and physical partition management pending.
+- Original catalog 94 READY, 34 Preview, 0 Planned (128 applicable), exact r292 Rust gate PASS; 34 roles still need genuine field evidence. New expansion: 53 providers/156 roles approved, 6 lab_verified, 8 candidate, 142 planned. No expansion READY or signed runtime catalog additions yet. 
+- Expansion manuals currently separate draft chapter sources, not yet integrated into six production PDFs.
+
+## r291 — native expansion and legacy planned implementation closure
+
+- r287 all four CI green; core 234 passed, 2 ignored, including PVE exact directory-storage boundary. Four legacy Planned roles (PVE B-Out/R-In/R-Out and PBS R-Out) now implemented Preview, not production qualified. Candidate legacy catalog 94 READY, 34 Preview, 0 Planned, 20 unsupported. Full PVE/PBS field lab and exact-head CI still required.
+- Approved expansion 53 plugins, 156 roles: HTTPS 2 candidates; Azure Blob and GCS 8 candidates. Native conditional create and independent readback; actual Azure/GCS cloud qualification pending. HTTPS and Azurite automated acceptance workflows added. No new expansion roles published in the signed runtime catalog yet.
+
+## r288 — approved provider expansion and HTTPS candidate
+
+All 53 proposed plugins and their applicable roles approved. Track separately from legacy 37-plugin RC denominator; initial HTTPS B-In/R-In native candidate, real TLS test next. No READY promotion. r287 four push workflows passed.
+
+## r287 — GitHub remote recovery Preview and provider field gates
+
+- r284 Rust focused CI 47117068682 passed 233 core tests, 2 ignored, including real local Git bare branch/tag create-only recovery and duplicate refusal, AFS FID/volume/cell guards and ciphertext transport. Promote only GitHub R-Out from Planned to Preview; live GitHub API/account qualification is not complete.
+- r285 hardens PVE/PBS native guest restores with dedicated disjoint root-owned staging for PVE, onboot=0, stopped-state verification and duplicate refusal tests in protected field harness. Rust 47117525502 and docs 47117525580 passed. New manual GitHub isolated-account workflow requires explicit confirmation, exact SHA, protected environment and separate test account.
+- r286 adds node-local PVE directory ciphertext archive B-Out/R-In candidate, pinned device and inode, verified active storage, independent readback and marker-last. Real PVE profile/field test needed; exact-source CI pending. No PVE role promotion at this time.
+- Candidate catalog 94 READY / 128 applicable (73.4375%), 30 Preview, 4 Planned, 20 unsupported. No new READY claim; no full RC gate/merge. AFS B-Out/R-In and PVE/PBS guest field acceptance still need separately authorized labs.
+- 53 proposed future provider additions are tracked separately in docs/PROVIDER_EXPANSION_BACKLOG.{md,json}, not included in the existing RC denominator.
+
+## r284 — protocol gap analysis and existing-role candidates
+
+- r281 all four push CI workflows PASS, including desktop catalog correction. Catalog baseline 94 READY, 29 Preview, 5 Planned, 20 unsupported (128 applicable).
+- r282 implements GitHub R-Out candidate (private personal repository, Actions disabled, atomic create-only refs). r283 implements AFS encrypted archive B-Out/R-In candidate with exact cell/volume ID and independent readback; protected real-cell acceptance extended. r284 fixes Rust type inference discovered by r282 CI and records new provider research proposals in separate backlog. Pending exact-source CI; no READY promotions yet. External accounts and AFS lab require approved isolated environments.
+- New protocol backlog: docs/PROVIDER_EXPANSION_BACKLOG.md and docs/PROVIDER_EXPANSION_BACKLOG.json. This is a separate proposal, not part of the existing 128-role RC denominator.
+
+## r279 — Alfresco all four roles qualified
+
+- Genuine Community REST CI 47112518578 passed native B-In, encrypted create-only B-Out, pinned authenticated R-In and R-Out, including wrong key/hash and duplicate refusal. Promote remaining three Alfresco roles within single-document byte scope (8 MiB plaintext/16 MiB ciphertext); lab used admin account, delegated production field certification and full repository metadata are still excluded.
+- Candidate catalog 94 READY / 128 applicable roles (73.4375%), 27 Preview, 7 Planned; 20 unsupported. Latest catalog/documentation regression CI pending. No generic dispatcher/production RC promotion.
+- r278 manual layout quality gate pending; previous six-PDF r276 generation is verified.
+
+## r278 — compact manuals and scoped provider qualification
+
+- r275 genuine WebDAV Apache/rclone R-Out and locked B-Out/R-In, Kerberos native HDFS R-Out, SFTP verified 12 MiB multichunk streaming, Alfresco Community REST R-Out and Rust/database/filesystem regressions passed. S3 MinIO and Ceph RGW and Dovecot/Cyrus native two-step recovery previously qualified.
+- r276 catalog: 91 READY / 128 applicable roles, 30 Preview, 7 Planned; 20 unsupported. 29 of 37 providers have some scoped READY; no full production RC. Fixed three old catalog test expectations; Rust focused CI 47112013434 passed.
+- r276 six manuals rendered from exact compiled catalog, all covers and navigation verified (47111310530). User guide and server handbook contain separate chapters for all 37 plugins; no grouped provider chapters. Manual user pages IT 50/EN 49; server IT 50/EN 49; architecture IT 16/EN 15. r278 compacts index into two columns, shrinks only excessive image/CLI spacing, restores individual operational detail and checks actual PDF page density.
+- r277 implements native Alfresco B-In/B-Out/R-In candidate; real lab and exact-head CI pending. No new role promotion without that evidence. External cloud-account, FC fabric, IBM Storage Scale, oVirt and PVE/PBS native guest field qualifications remain separate.
+- Current integration stack is draft #87; no merge to main or RC release.
+
 ## r255 — operational manuals and architecture atlas
 
 - r251 consolidated provider gate 47074449593 passed 6/6; merged #75 into integration at 1191782b355110d4dc51e0679ee445452cf76725. Genuine PBS run 47074449671 passed encrypted archive B-Out/R-In with distinct non-admin principals and independent restore.

@@ -9,7 +9,7 @@ use sha2::{Digest,Sha256};
 use std::{fs::{self,File,OpenOptions},io::{Read,Write},
           path::{Path,PathBuf},process::{Command,Stdio}};
 use tempfile::TempDir;
-use zeroize::Zeroizing;
+use zeroize::{Zeroize,Zeroizing};
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 #[derive(Debug,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -85,7 +85,7 @@ impl Config{
         Ok(())
     }
     fn limits(&self)->ExecutionLimits{ExecutionLimits{max_transfer_bytes_per_sec:self.max_transfer_bps,..Default::default()}}
-    fn ssh(&self,remote:&str)->Result<Command>{
+    fn ssh_command(&self)->Result<Command>{
         self.validate()?;
         let mut cmd=Command::new("ssh");
         cmd.args(["-F","none","-T","-p"]).arg(self.port.to_string())
@@ -100,8 +100,17 @@ impl Config{
             cmd.arg("-o").arg(flag);
         }
         cmd.arg("-o").arg(format!("UserKnownHostsFile=\"{}\"",self.known_hosts_file.display()));
-        cmd.arg(format!("{}@{}",self.user,self.host)).arg(remote);
         cmd.stderr(Stdio::null()).stdout(Stdio::piped());
+        Ok(cmd)
+    }
+    fn ssh(&self,remote:&str)->Result<Command>{
+        let mut cmd=self.ssh_command()?;
+        cmd.arg(format!("{}@{}",self.user,self.host)).arg(remote);
+        Ok(cmd)
+    }
+    fn sftp_subsystem(&self)->Result<Command>{
+        let mut cmd=self.ssh_command()?;
+        cmd.arg("-s").arg(format!("{}@{}",self.user,self.host)).arg("sftp");
         Ok(cmd)
     }
     fn sftp(&self,batch:&str,max_download:Option<u64>)->Result<()>{
@@ -305,6 +314,159 @@ pub fn restore(c:&Config,name:&str,identity:&Path,destination:&Path)->Result<usi
     let entries=archive::extract(&local,identity,destination)?;
     if members!=entries.len(){return Err("SSH restore verified member count mismatch".into());}
     Ok(members)
+}
+// Small strict SFTP v3 client for a bounded plaintext R-Out. Use OpenSSH
+// solely as pinned authenticated transport; never use a shell, SCP fallback,
+// local plaintext tempfile, or ordinary SFTP put (which can truncate).
+struct SftpSession { child:std::process::Child, id:u32 }
+fn wire_string(buf:&mut Vec<u8>,s:&[u8]){
+    buf.extend_from_slice(&(s.len() as u32).to_be_bytes());buf.extend_from_slice(s);
+}
+fn wire_u32(b:&[u8])->Result<u32>{
+    Ok(u32::from_be_bytes(b.get(..4).ok_or("Truncated SFTP integer")?.try_into()?))
+}
+fn wire_read_string(b:&[u8],cap:usize)->Result<&[u8]>{
+    let n=wire_u32(b)? as usize;
+    if n>cap||b.len()!=n+4{return Err("Malformed or oversized SFTP string".into());}
+    Ok(&b[4..])
+}
+impl Drop for SftpSession{
+    fn drop(&mut self){let _=self.child.kill();let _=self.child.wait();}
+}
+impl SftpSession{
+    fn connect(c:&Config)->Result<Self>{
+        let child=c.sftp_subsystem()?.stdin(Stdio::piped()).spawn()?;
+        let mut s=Self{child,id:0};
+        s.send(1,&3u32.to_be_bytes())?;
+        let (kind,p)=s.recv()?;
+        if kind!=2||wire_u32(&p)?!=3{return Err("SFTP server must negotiate protocol version 3".into());}
+        Ok(s)
+    }
+    fn send(&mut self,kind:u8,payload:&[u8])->Result<()>{
+        if payload.len()>128*1024{return Err("SFTP request exceeds bound".into());}
+        let input=self.child.stdin.as_mut().ok_or("Missing SFTP stdin")?;
+        input.write_all(&((payload.len()+1) as u32).to_be_bytes())?;
+        input.write_all(&[kind])?;input.write_all(payload)?;input.flush()?;Ok(())
+    }
+    fn recv(&mut self)->Result<(u8,Zeroizing<Vec<u8>>)>{
+        let out=self.child.stdout.as_mut().ok_or("Missing SFTP stdout")?;
+        let mut size=[0u8;4];out.read_exact(&mut size)?;
+        let n=u32::from_be_bytes(size) as usize;
+        if !(1..=128*1024).contains(&n){return Err("SFTP response outside packet bound".into());}
+        let mut kind=[0u8;1];out.read_exact(&mut kind)?;
+        let mut payload=Zeroizing::new(vec![0u8;n-1]);out.read_exact(payload.as_mut_slice())?;
+        Ok((kind[0],payload))
+    }
+    fn request(&mut self,kind:u8,body:&[u8])->Result<(u8,Zeroizing<Vec<u8>>)>{
+        self.id=self.id.checked_add(1).ok_or("SFTP request ID overflow")?;
+        let mut packet=Zeroizing::new(Vec::with_capacity(body.len()+4));
+        packet.extend_from_slice(&self.id.to_be_bytes());packet.extend_from_slice(body);
+        self.send(kind,packet.as_slice())?;
+        let (k,mut response)=self.recv()?;
+        if wire_u32(&response)?!=self.id{return Err("SFTP response ID mismatch".into());}
+        // Retain zeroization on all plaintext-containing packets.
+        let payload=Zeroizing::new(response[4..].to_vec());response.zeroize();
+        Ok((k,payload))
+    }
+    fn ok(&mut self,kind:u8,body:&[u8])->Result<()>{
+        let (k,r)=self.request(kind,body)?;
+        if k!=101||wire_u32(&r)?!=0{return Err("SFTP operation rejected; inspect target, do not overwrite".into());}
+        Ok(())
+    }
+    fn open(&mut self,name:&str,create:bool)->Result<Vec<u8>>{
+        let mut p=Vec::new();wire_string(&mut p,name.as_bytes());
+        // SSH_FXF_WRITE | CREAT | EXCL, deliberately NO TRUNC.
+        let flags:u32=if create{2|8|32}else{1};
+        p.extend_from_slice(&flags.to_be_bytes());
+        if create{p.extend_from_slice(&4u32.to_be_bytes());p.extend_from_slice(&0o600u32.to_be_bytes());}
+        else{p.extend_from_slice(&0u32.to_be_bytes());}
+        let (k,r)=self.request(3,&p)?;
+        if k!=102{return Err("SFTP exclusive open/read rejected; no overwrite fallback".into());}
+        let handle=wire_read_string(&r,256)?;
+        if handle.is_empty(){return Err("Empty SFTP handle".into());}
+        Ok(handle.to_vec())
+    }
+    fn write_at(&mut self,h:&[u8],offset:u64,data:&[u8])->Result<()>{
+        let mut p=Zeroizing::new(Vec::new());wire_string(&mut p,h);
+        p.extend_from_slice(&offset.to_be_bytes());wire_string(&mut p,data);
+        self.ok(6,p.as_slice())
+    }
+    fn read_at(&mut self,h:&[u8],offset:u64,size:u32)->Result<Option<Zeroizing<Vec<u8>>>>{
+        let mut p=Vec::new();wire_string(&mut p,h);p.extend_from_slice(&offset.to_be_bytes());
+        p.extend_from_slice(&size.to_be_bytes());
+        let (k,r)=self.request(5,&p)?;
+        if k==101&&wire_u32(&r)?==1{return Ok(None);}
+        if k!=103{return Err("SFTP independent readback failed".into());}
+        let data=wire_read_string(&r,size as usize)?;
+        if data.is_empty(){return Err("Empty SFTP data without EOF".into());}
+        Ok(Some(Zeroizing::new(data.to_vec())))
+    }
+    fn close(&mut self,h:&[u8])->Result<()>{let mut p=Vec::new();wire_string(&mut p,h);self.ok(4,&p)}
+    fn finish(mut self)->Result<()>{
+        drop(self.child.stdin.take());
+        if !self.child.wait()?.success(){return Err("SFTP transport exited unsuccessfully".into());}
+        Ok(())
+    }
+}
+/// R-Out uses the SFTP subsystem for both SSH and SFTP-only accounts.
+/// Source profile pins the exact original path, size and digest; destination
+/// profile pins its own endpoint, account and trusted remote base directory.
+pub fn restore_pinned_source(source:&crate::ssh_input::Config,c:&Config,new_name:&str,
+    root:&Path,identity:&Path,id:&str,namespace:&str,confirm:&str)->Result<serde_json::Value>{
+    c.validate()?;
+    if !ident(new_name,160)||new_name.contains("..")||!new_name.starts_with("restored-")||
+       source.expected_bytes==0||source.expected_bytes>256*1024*1024||
+       source.expected_sha256.len()!=64||!source.expected_sha256.bytes().all(|b|b.is_ascii_hexdigit())||
+       (!namespace.is_empty()&&!crate::backup_policy::safe_namespace(namespace)){
+        return Err("Invalid bounded SFTP restore source or restored- target name".into());
+    }
+    let target=format!("{}/{}",c.remote_directory,new_name);
+    if target==source.remote_file||!path(&target)||
+       confirm!=format!("NEW-SFTP:{}:{}:{}:{}",c.host,c.port,c.user,target){
+        return Err("Exact destination host, port, user and path confirmation required".into());
+    }
+    let logical=format!("ssh/{}/{}/{}",source.host,source.user,source.remote_file.trim_start_matches('/'));
+    let logical=if namespace.is_empty(){logical}else{format!("{namespace}/{logical}")};
+    let store=crate::chunk_store::Store::open(root,identity)?;
+    let expected=source.expected_sha256.to_ascii_lowercase();
+    let limits=c.limits();limits.check_host()?;
+    store.with_verified_single_reader(identity,id,&logical,source.expected_bytes,&expected,256*1024*1024,|data|{
+        let mut send=SftpSession::connect(c)?;
+        let handle=send.open(&target,true)?;
+        let mut reader=ThrottledReader::new(data,limits.clone())?;
+        let mut offset=0u64;let mut buf=Zeroizing::new(vec![0u8;32768]);
+        loop{
+            let n=reader.read(buf.as_mut_slice())?;if n==0{break;}
+            send.write_at(&handle,offset,&buf[..n])?;
+            offset=offset.checked_add(n as u64).ok_or("SFTP length overflow")?;
+        }
+        if offset!=source.expected_bytes{return Err("SFTP write stream differs from pinned length".into());}
+        send.close(&handle)?;send.finish()?;
+        Ok(())
+    })?;
+    // Separate authenticated subsystem session and exact EOF, not stat/hash
+    // metadata reported by the write session. Never delete on uncertain result.
+    let mut read=SftpSession::connect(c)?;
+    let handle=read.open(&target,false)?;
+    let mut offset=0u64;let mut hash=Sha256::new();
+    loop{
+        limits.check_host()?;
+        let cap=source.expected_bytes.saturating_sub(offset).min(32768).max(1) as u32;
+        let Some(block)=read.read_at(&handle,offset,cap)? else{break;};
+        offset=offset.checked_add(block.len() as u64).ok_or("SFTP length overflow")?;
+        if offset>source.expected_bytes{return Err("SFTP target exceeds pinned size".into());}
+        hash.update(block.as_slice());
+        if let Some(rate)=c.max_transfer_bps{
+            std::thread::sleep(std::time::Duration::from_secs_f64(block.len() as f64/rate as f64));
+        }
+    }
+    read.close(&handle)?;read.finish()?;
+    if offset!=source.expected_bytes||hex::encode(hash.finalize())!=expected{
+        return Err("Independent SFTP readback differs; inspect target".into());
+    }
+    Ok(serde_json::json!({"provider":"ssh","transport":"sftp-v3","remote_file":target,
+        "bytes":offset,"sha256":expected,"create_only":true,"independent_remote_readback":true,
+        "plaintext_remote_restore":true,"plaintext_spool":false,"verified_chunk_stream":true}))
 }
 #[cfg(test)]
 mod tests{

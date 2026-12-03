@@ -1,7 +1,7 @@
 name: r262 real MinIO remote restore candidate
 on:
   push:
-    branches: ['feature/r262-s3-remote-recovery']
+    branches: ['feature/r262-s3-remote-recovery','feature/r264-ssh-sftp-remote-recovery']
   workflow_dispatch:
 permissions:
   contents: read

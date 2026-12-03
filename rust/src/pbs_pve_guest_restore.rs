@@ -93,6 +93,15 @@ pub fn restore(source_store:&str,kind:&str,source_id:u32,date:&str,
         entry.get("type").and_then(|v|v.as_str())==Some(if kind=="vm"{"qemu"}else{"lxc"})){
         return Err("PVE did not publish a correctly typed NEW VM/CT from native PBS storage".into());
     }
+    let ctl=if kind=="vm"{"qm"}else{"pct"};
+    run(ctl,&["set",&new_string,"--onboot","0"])?;
+    if String::from_utf8(run(ctl,&["status",&new_string])?)?.trim()!="status: stopped"{
+        return Err("New PBS-backed guest is not stopped; inspect manually".into());
+    }
+    let config=String::from_utf8(run(ctl,&["config",&new_string])?)?;
+    if config.lines().any(|l|l.trim()=="onboot: 1"){
+        return Err("New PBS-backed guest retains automatic boot; inspect manually".into());
+    }
     Ok(Receipt{provider:"pbs",source_storage:source_store.into(),source_volid:source,
         kind:kind.into(),source_vmid:source_id,new_vmid:new_id,
         destination_storage:dest_store.into(),native_pve_guest_created:true,

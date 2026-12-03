@@ -1,0 +1,35 @@
+name: Multi Backup - native snapshot send expansion acceptance
+on:
+  push:
+    branches: ["feature/**"]
+    paths:
+      - "rust/src/snapshot_send.rs"
+      - "rust/src/snapshot_archive.rs"
+      - "rust/src/snapshot_receive.rs"
+      - "rust/src/https_object.rs"
+      - "rust/src/bin/multi-backup-native.rs"
+      - "scripts/ci/snapshot-send-live.sh"
+      - ".github/workflows/snapshot-send-live.yml"
+permissions:
+  contents: read
+jobs:
+  native-snapshot:
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: [btrfs, zfs]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq
+          if [ "${{ matrix.provider }}" = zfs ]; then
+            sudo apt-get install -y age jq zfsutils-linux
+          else
+            sudo apt-get install -y age jq btrfs-progs util-linux
+          fi
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - run: sudo bash scripts/ci/snapshot-send-live.sh "${{ matrix.provider }}"

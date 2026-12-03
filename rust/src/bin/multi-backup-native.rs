@@ -22,11 +22,13 @@ fn usage() -> &'static str {
        multi-backup-native plugins {ssh-output,cloud-dav}-backup --config OWNER_ONLY.json --source DIR --filename NAME.tar.gz.age --recipient AGE_RECIPIENT --identity AGE_KEY [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins {ssh-output,cloud-dav}-restore --config OWNER_ONLY.json --filename NAME.tar.gz.age --identity AGE_KEY --destination NEW_DIR [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins github-repository-backup --repository OWNER/REPO --output-dir PRIVATE --recipient AGE_RECIPIENT --identity AGE_KEY [--json]\n\
+       multi-backup-native plugins github-repository-restore-remote --repository OWNER/REPO --archive ARCHIVE --identity AGE_KEY --target-repository OWNER/restored-NAME --expected-user-id ID --confirm-target NEW-GITHUB-PRIVATE:OWNER:ID:NAME [--json]\n\
        multi-backup-native plugins github-repository-restore-offline --repository OWNER/REPO --archive ARCHIVE --identity AGE_KEY --destination NEW_DIR [--json]\n\
        multi-backup-native plugins list [--role input|output] [--mode backup|restore] [--json]\n\
        multi-backup-native plugins cluster-restore-services --config OWNER_ONLY.json --root STORE --identity AGE_KEY --id HASH --confirm-target NEW-SERVICES:SOURCE_NS:DEST_NS [--json]\n\
        multi-backup-native plugins cluster-resource-backup --profile-json OWNER_ONLY_CLUSTER.json --root STORE --identity AGE_KEY --label LABEL (Kubernetes/OpenShift/OKD/KubeVirt manifests; Preview)\n\
        multi-backup-native plugins mail-server-backup --profile-json OWNER_ONLY_MAIL.json --root STORE --identity AGE_KEY --label LABEL (Dovecot/Cyrus pre-export via pinned SSH; Preview)\n\
+       multi-backup-native plugins mail-server-stage-restore --profile-json MAIL.json --config RECOVERY_SFTP.json --new-filename restored-NAME.tar --root STORE --identity AGE_KEY --id ID --confirm-target NEW-MAIL:ENGINE:MAILBOX:HOST:PORT:USER:ABSOLUTE_PATH (candidate remote export staging; native import separate)\n\
        multi-backup-native plugins tape-robot-inventory --changer /dev/sgN --serial SERIAL [--json]\n\
        multi-backup-native plugins tape-robot-load|tape-robot-unload --changer /dev/sgN --serial SERIAL --slot N --drive N --volume BARCODE --confirm EXCLUSIVE:SERIAL:BARCODE:SLOT:DRIVE:load|unload\n\
        multi-backup-native plugins tape-span-plan --archive LOCAL.tar.gz.age --identity AGE_KEY --recipient AGE_RECIPIENT --volumes VOL1,VOL2 --max-part-bytes N --plan NEW.age\n\
@@ -34,17 +36,25 @@ fn usage() -> &'static str {
        multi-backup-native plugins tape-list --mount EXACT_LTFS --volume BARCODE --confirm-volume BARCODE (receipt inventory, not integrity proof)\n\
        multi-backup-native plugins tape-write|tape-read --mount EXACT_LTFS --volume BARCODE --confirm-volume BARCODE --filename NAME.tar.gz.age --archive LOCAL.tar.gz.age --identity AGE_KEY [--max-transfer-bps RATE] (Preview)\n\
        multi-backup-native plugins ssh-backup --config OWNER_ONLY_SSH.json --root EXISTING_AGE_STORE --identity AGE_PRIVATE --label LABEL [--top-namespace NS] [--max-transfer-bps RATE] [--json] (pinned host key, single version-attested remote file into age chunks)\n\
+       multi-backup-native plugins ssh-source-restore --source-config SSH_IN.json --config SSH_OUT.json --new-filename restored-NAME --root STORE --identity AGE_ID --id ID --confirm-target NEW-SFTP:HOST:PORT:USER:ABSOLUTE_PATH [--top-namespace NS] [--max-transfer-bps RATE] [--json] (candidate SFTP exclusive R-Out)\n\
        multi-backup-native plugins webdav-http-backup --config OWNER_ONLY_WEBDAV.json --source LOCAL_DIR --filename NEW.tar.gz.age --recipient AGE_PUBLIC --identity AGE_PRIVATE [--json] (native trusted HTTPS conditional create-only PUT and independent GET; env MULTI_BACKUP_WEBDAV_PASSWORD)\n\
        multi-backup-native plugins webdav-http-restore --config OWNER_ONLY_WEBDAV.json --filename VERIFIED.tar.gz.age --identity AGE_PRIVATE --destination NEW_LOCAL_DIR [--json]\n\
        multi-backup-native plugins mounted-backup --output nfs|smb|webdav|cephfs|glusterfs|lustre|gpfs|sshfs --mount EXACT_MOUNT --source LOCAL_DIR --filename NEW.tar.gz.age --recipient AGE_PUBLIC --identity AGE_PRIVATE [--output-gpfs-access ces-nfs|ces-smb] [--output-max-transfer-bps N] [--json]\n\
        multi-backup-native plugins mounted-restore --input MOUNT_PROVIDER --mount EXACT_MOUNT --filename VERIFIED.tar.gz.age --identity AGE_PRIVATE --destination NEW_DIR [--input-gpfs-access ces-nfs|ces-smb] [--json]\n\
        multi-backup-native plugins s3-object-backup --config S3.json --object-key KEY --version-id VERSION --sha256 RAW_SHA256 --root EXISTING_CHUNK_STORE --identity AGE_ID --label LABEL [--top-namespace NS] [--json] (B-In versioned S3 / Ceph RGW / RustFS -> age chunk store)\n\
-       multi-backup-native plugins s3-object-restore --config S3.json --object-key KEY --new-key restored/KEY --expected-bytes BYTES --sha256 RAW_SHA256 --root STORE --identity AGE_ID --id ID --confirm-target NEW-S3:ENDPOINT:BUCKET:FULL_KEY [--top-namespace NS] [--json] (candidate R-Out)\n\
+       multi-backup-native plugins s3-object-restore --config S3.json --target-config DEST.json --object-key KEY --new-key restored/KEY --expected-bytes BYTES --sha256 RAW_SHA256 --root STORE --identity AGE_ID --id ID --confirm-target NEW-S3:ENDPOINT:BUCKET:FULL_KEY [--top-namespace NS] [--json] (candidate R-Out)\n\
        multi-backup-native plugins cloud-backup-inspect --config PRIVATE_RCLONE.conf --provider PROVIDER --directory REMOTE_PORTABLE_ZIP_DIR --identity AGE_ID --work-dir PRIVATE_EXISTING_DIR [--max-bytes N] [--json] (verified encrypted index, ZIP64 volumes, manifest and file listing)
        multi-backup-native plugins cloud-backup-restore --config PRIVATE_RCLONE.conf --provider PROVIDER --directory REMOTE_PORTABLE_ZIP_DIR --identity AGE_ID --work-dir PRIVATE_EXISTING_DIR --destination NEW_LOCAL_DIR --confirm RESTORE:PROVIDER:REMOTE_PORTABLE_ZIP_DIR [--selection FILE_OR_FOLDER] [--max-bytes N] [--json] (full authentication before create-only selective restore)
        multi-backup-native plugins cloud-file-import --config PRIVATE_RCLONE.conf --provider ID --path FILE --recipient age1PUBLIC --expected-sha256 SHA --destination NEW.age [--max-bytes N] [--rate-bps N] [--json]
        multi-backup-native plugins cloud-file-upload --config PRIVATE_RCLONE.conf --provider ID --directory DIR --archive FILE.age --identity KEY --expected-sha256 SHA [--max-bytes N] [--rate-bps N] [--json]
        multi-backup-native plugins cloud-file-recover --config PRIVATE_RCLONE.conf --provider ID --path FILE.age --identity KEY --expected-sha256 SHA --destination NEW.age [--max-bytes N] [--rate-bps N] [--json]
+       multi-backup-native plugins google-drive-reserve-id --config PRIVATE.json --confirm-parent RESERVE-GOOGLE-ID:PRINCIPAL:PARENT [--json]
+       multi-backup-native plugins cloud-native-restore --config PRIVATE.json --archive FILE.age --identity KEY --expected-bytes N --expected-sha256 SHA --name restored-NAME [--new-id RESERVED_GOOGLE_ID] --confirm-target NEW-CLOUD:PROVIDER:PRINCIPAL:DRIVE_OR_DASH:PARENT:NAME:NEW_ID_OR_DASH [--rate-bps N] [--json]
+       multi-backup-native plugins alfresco-file-backup --config PRIVATE.json --node UUID --parent UUID --expected-bytes N --expected-sha256 SHA --recipient AGE --destination NEW.age [--rate-bps N] [--json]
+       multi-backup-native plugins alfresco-archive-upload --config PRIVATE.json --archive FILE.age --identity KEY --parent UUID --name archive-NAME.age --confirm-target NEW-ALFRESCO-ARCHIVE:ORIGIN:USER:PARENT:NAME --expected-bytes N --expected-sha256 SHA [--rate-bps N] [--json]
+       multi-backup-native plugins alfresco-archive-recover --config PRIVATE.json --node UUID --parent UUID --identity KEY --expected-bytes N --expected-sha256 SHA --destination NEW.age [--rate-bps N] [--json]
+       multi-backup-native plugins alfresco-file-restore --config PRIVATE.json --archive FILE.age --identity KEY --expected-bytes N --expected-sha256 SHA --parent UUID --name restored-NAME --confirm-target NEW-ALFRESCO:ORIGIN:USER:PARENT:NAME [--rate-bps N] [--json]
+       multi-backup-native plugins hdfs-file-restore --archive FILE.age --identity KEY --expected-bytes N --expected-sha256 SHA --helper-jar ABSOLUTE.jar --helper-sha256 SHA --target hdfs://HOST:PORT/DIR/restored-NAME --principal USER@REALM --confirm-target NEW-HDFS:PRINCIPAL:URI [--rate-bps N] [--json]
        multi-backup-native plugins cloud-list --config PRIVATE_RCLONE.conf --provider dropbox|google-drive|icloud|onedrive|owncloud|nextcloud|box [--directory PATH] [--json]
        multi-backup-native plugins cloud-download --config PRIVATE_RCLONE.conf --provider PROVIDER --path FILE --destination NEW_FILE [--json]
        multi-backup-native plugins cloud-upload --config PRIVATE_RCLONE.conf --provider PROVIDER --directory PATH --file EXISTING_LOCAL_FILE [--json] (create unique new file, <=8MiB)
@@ -67,6 +77,27 @@ fn usage() -> &'static str {
        multi-backup-native plugins metadata-snapshot-backup --input cephfs|lustre|nfs|smb|glusterfs|sshfs --source EXACT_RO_SNAPSHOT_MOUNT --root STORE --identity AGE_KEY --label LABEL --source-snapshot-attested [--json] (ACL/xattr/PAX stream encrypted)\n\
        multi-backup-native plugins metadata-snapshot-restore --output PROVIDER --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json] (ACL/xattr create-only same-mount restore)\n\
        multi-backup-native plugins pbs-restore-new-pve-guest --source-storage PBS --kind vm|ct --source-vmid ID --snapshot-time YYYY-MM-DDTHH:MM:SSZ --new-vmid NEW_ID --destination-storage STORE --confirm-new-guest vm|ct:NEW_ID:STORE [--json] (restore a NATIVE PBS PVE backup via qmrestore/pct, not from age)\n\
+       multi-backup-native plugins rsync-archive-upload|rsync-object-restore --config PRIVATE.json --archive FILE.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --confirm-target NEW-RSYNC:HOST:PORT:USER:DEV:INO:PATH [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins rsync-object-backup|rsync-archive-recover --config PRIVATE.json --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT|--identity AGE_KEY --destination NEW.age [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins ftps-archive-upload|ftps-object-restore --config PRIVATE.json --archive FILE.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --confirm-target NEW-FTPS-UNIQUE:HOST:PORT:DIRECTORY:PREFIX [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins ftps-object-backup|ftps-archive-recover --config PRIVATE.json --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT|--identity AGE_KEY --destination NEW.age [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins rados-object-backup|rados-archive-recover --config PRIVATE.json --object KEY --version VERSION --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT|--identity AGE_KEY --destination NEW.age [--json]\n\
+       multi-backup-native plugins rados-archive-upload|rados-object-restore --config PRIVATE.json --object KEY --archive FILE.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --confirm-target NEW-RADOS:FSID:POOL_ID:NAMESPACE:KEY [--json]\n\
+       multi-backup-native plugins swift-archive-upload|swift-object-restore --config PRIVATE.json --object KEY --archive FILE.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --confirm-target NEW-SWIFT-SINGLE-WRITER:URL:ACCOUNT:CONTAINER:DEV:INO:KEY [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins swift-object-backup|swift-archive-recover --config PRIVATE.json --object KEY --etag ETAG --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT|--identity AGE_KEY --destination NEW.age [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins snapshot-stream-restore --config PRIVATE.json --archive FILE.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --ciphertext-bytes N --ciphertext-sha256 SHA --confirm-target NEW_NATIVE_TARGET [--json]\n\
+       multi-backup-native plugins snapshot-archive-upload --config PRIVATE.json --filename snapshot-NAME.age --archive FILE.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --confirm-target NEW-SNAPSHOT-ARCHIVE:PROVIDER:IDENTITIES:DEV:INO:NAME [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins snapshot-archive-recover --config PRIVATE.json --filename snapshot-NAME.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --destination NEW.age [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins snapshot-stream-backup --config PRIVATE.json --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT --destination NEW.age [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins media-file-backup --config PRIVATE.json --filename NAME --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT --destination NEW.age [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins media-archive-recover --config PRIVATE.json --filename NAME --expected-bytes N --expected-sha256 SHA --identity AGE_KEY --destination NEW.age [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins media-archive-upload|media-file-restore --config PRIVATE.json --filename NAME --expected-bytes N --expected-sha256 SHA --archive FILE.age --identity AGE_KEY --confirm-target NEW-MEDIA:UUID:NAME [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins native-object-backup|native-object-recover --config PRIVATE.json --object KEY --version ETAG_OR_GENERATION --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT|--identity AGE_KEY --destination NEW.age [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins native-object-upload|native-object-restore --config PRIVATE.json --object KEY --archive FILE.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --confirm-target NEW-OBJECT:PROVIDER:ACCOUNT:BUCKET:KEY [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins https-object-backup --config PRIVATE.json --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT --destination NEW.age [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins https-archive-recover --config PRIVATE.json --expected-bytes N --expected-sha256 SHA --identity AGE_KEY --destination NEW.age [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins pve-archive-backup --config PRIVATE.json --source DIR --filename NAME.tar.gz.age --recipient AGE_RECIPIENT --identity AGE_KEY --confirm-target NEW-PVE-ARCHIVE:NODE:STORAGE:DEV:INO:NAME [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins pve-archive-recover --config PRIVATE.json --filename NAME.tar.gz.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --destination NEW_DIR [--json]\n\
        multi-backup-native plugins pve-restore-new-guest --root AGE_STORE --identity AGE_KEY --id BACKUP_ID --new-guest-id 9999 --storage local-lvm --stage-root EXISTING_TMP --confirm-new-guest qemu:9999:local-lvm [--json] (REAL qmrestore/pct restore create-only; no auto-start)\n\
        multi-backup-native plugins pve-media-backup --config-json PVE.json --node NODE --storage STORE --guest-kind qemu|lxc --guest-id ID --upid UPID --volid STORAGE:backup/FILE --sha256 HASH --bytes SIZE --root STORE --identity KEY --label NAME [--json] (PVE node-local verified vzdump to age chunks)\n\
        multi-backup-native plugins pve-media-restore-offline --root STORE --identity KEY --id HASH --destination NEW_DIR [--json]\n\
@@ -98,6 +129,8 @@ fn usage() -> &'static str {
        multi-backup-native plugins plan --input PLUGIN --output PLUGIN --mode backup|restore [--input-lvm MODE] [--output-lvm MODE] [--input-gpfs-access ces-nfs|ces-smb] [--output-gpfs-access ces-nfs|ces-smb] [--json]\n\
        multi-backup-native plugins database-backup --profile-json DB.json --root STORE --identity AGE_KEY --label NAME [--json]\n\
        multi-backup-native plugins database-restore-new --profile-json NEW_TARGET.json --root STORE --identity AGE_KEY --id BACKUP_ID --confirm-target ENGINE:HOST:PORT:NAME [--json]\n\
+       multi-backup-native plugins afs-archive-backup --config PRIVATE.json --source DIR --filename NAME.tar.gz.age --recipient AGE_RECIPIENT --identity AGE_KEY --confirm-target NEW-AFS-ARCHIVE:CELL:VOLUME:ID:NAME [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins afs-archive-recover --config PRIVATE.json --filename NAME.tar.gz.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --destination NEW_DIR [--json]\n\
        multi-backup-native plugins afs-backup --job-json APPROVED_VOLUME_JOB.json --root STORE --identity AGE_KEY --label NAME [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins afs-restore-plan --target-json NEW_VOLUME_TARGET.json [--json]\n\
        multi-backup-native plugins afs-restore-new --target-json NEW_VOLUME_TARGET.json --root STORE --identity AGE_KEY --id BACKUP_ID --confirm-target CELL:SERVER:/vicepXX:NEWNAME [--max-transfer-bps RATE] [--json]\n\
@@ -350,6 +383,201 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         return Ok(());
     }
     #[cfg(target_os="linux")]
+    if family=="plugins" && matches!(command,"rsync-archive-upload"|"rsync-object-restore"){
+        if password_stdin{return Err("Rsync requires pinned SSH keys and separate age identity".into());}
+        accepted(&flags,&["--config","--archive","--identity","--expected-bytes","--expected-sha256","--confirm-target","--max-transfer-bps"])?;
+        let p=multi_backup_core::rsync_object::Profile::load(Path::new(required(&flags,"--config")?))?;
+        let r=multi_backup_core::rsync_object::write(p,Path::new(required(&flags,"--archive")?),Path::new(required(&flags,"--identity")?),
+            required(&flags,"--expected-bytes")?.parse()?,required(&flags,"--expected-sha256")?,required(&flags,"--confirm-target")?,
+            command=="rsync-object-restore",flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?)?;
+        println!("{}",serde_json::to_string_pretty(&r)?);return Ok(());
+    }
+    if family=="plugins" && matches!(command,"rsync-object-backup"|"rsync-archive-recover"){
+        if password_stdin{return Err("Rsync requires pinned SSH keys and separate age identity".into());}
+        let importing=command=="rsync-object-backup";
+        if importing{accepted(&flags,&["--config","--expected-bytes","--expected-sha256","--recipient","--destination","--max-transfer-bps"])?;}
+        else{accepted(&flags,&["--config","--expected-bytes","--expected-sha256","--identity","--destination","--max-transfer-bps"])?;}
+        let p=multi_backup_core::rsync_object::Profile::load(Path::new(required(&flags,"--config")?))?;
+        let r=multi_backup_core::rsync_object::read(p,required(&flags,"--expected-bytes")?.parse()?,
+            required(&flags,"--expected-sha256")?,Path::new(required(&flags,"--destination")?),
+            if importing{Some(required(&flags,"--recipient")?)}else{None},
+            if importing{None}else{Some(Path::new(required(&flags,"--identity")?))},
+            flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?)?;
+        println!("{}",serde_json::to_string_pretty(&r)?);return Ok(());
+    }
+    if family=="plugins" && matches!(command,"ftps-archive-upload"|"ftps-object-restore"){
+        if password_stdin{return Err("FTPS requires separate age identity and protected credentials".into());}
+        accepted(&flags,&["--config","--archive","--identity","--expected-bytes","--expected-sha256","--confirm-target","--max-transfer-bps"])?;
+        let p=multi_backup_core::ftps_object::Profile::load(Path::new(required(&flags,"--config")?))?;
+        let r=multi_backup_core::ftps_object::write(p,Path::new(required(&flags,"--archive")?),Path::new(required(&flags,"--identity")?),
+            required(&flags,"--expected-bytes")?.parse()?,required(&flags,"--expected-sha256")?,required(&flags,"--confirm-target")?,
+            command=="ftps-object-restore",flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?)?;
+        println!("{}",serde_json::to_string_pretty(&r)?);return Ok(());
+    }
+    if family=="plugins" && matches!(command,"ftps-object-backup"|"ftps-archive-recover"){
+        if password_stdin{return Err("FTPS requires private credential and separate age identity".into());}
+        let importing=command=="ftps-object-backup";
+        if importing{accepted(&flags,&["--config","--expected-bytes","--expected-sha256","--recipient","--destination","--max-transfer-bps"])?;}
+        else{accepted(&flags,&["--config","--expected-bytes","--expected-sha256","--identity","--destination","--max-transfer-bps"])?;}
+        let p=multi_backup_core::ftps_object::Profile::load(Path::new(required(&flags,"--config")?))?;
+        let r=multi_backup_core::ftps_object::read(p,required(&flags,"--expected-bytes")?.parse()?,
+            required(&flags,"--expected-sha256")?,Path::new(required(&flags,"--destination")?),
+            if importing{Some(required(&flags,"--recipient")?)}else{None},
+            if importing{None}else{Some(Path::new(required(&flags,"--identity")?))},
+            flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?)?;
+        println!("{}",serde_json::to_string_pretty(&r)?);return Ok(());
+    }
+    if family=="plugins" && matches!(command,"rados-object-backup"|"rados-archive-recover"|"rados-archive-upload"|"rados-object-restore"){
+        if password_stdin{return Err("RADOS requires private CephX key and separate age identity".into());}
+        let p=multi_backup_core::rados_object::Profile::load(Path::new(required(&flags,"--config")?))?;
+        let n=required(&flags,"--object")?;let bytes=required(&flags,"--expected-bytes")?.parse()?;let sha=required(&flags,"--expected-sha256")?;
+        let r=match command{
+            "rados-object-backup"|"rados-archive-recover"=>{
+                let importing=command=="rados-object-backup";
+                if importing{accepted(&flags,&["--config","--object","--version","--expected-bytes","--expected-sha256","--destination","--recipient"])?;}
+                else{accepted(&flags,&["--config","--object","--version","--expected-bytes","--expected-sha256","--destination","--identity"])?;}
+                multi_backup_core::rados_object::read(p,n,required(&flags,"--version")?.parse()?,bytes,sha,Path::new(required(&flags,"--destination")?),
+                    if importing{Some(required(&flags,"--recipient")?)}else{None},if importing{None}else{Some(Path::new(required(&flags,"--identity")?))},None)?
+            },
+            _=>{
+                accepted(&flags,&["--config","--object","--expected-bytes","--expected-sha256","--archive","--identity","--confirm-target"])?;
+                multi_backup_core::rados_object::write(p,n,Path::new(required(&flags,"--archive")?),Path::new(required(&flags,"--identity")?),
+                    bytes,sha,required(&flags,"--confirm-target")?,command=="rados-object-restore",None)?
+            }
+        };
+        println!("{}",serde_json::to_string_pretty(&r)?);return Ok(());
+    }
+    if family=="plugins" && matches!(command,"swift-archive-upload"|"swift-object-restore"){
+        if password_stdin{return Err("Swift requires private token and separate age identity".into());}
+        accepted(&flags,&["--config","--object","--archive","--identity","--expected-bytes","--expected-sha256","--confirm-target","--max-transfer-bps"])?;
+        let p=multi_backup_core::swift_object::Profile::load(Path::new(required(&flags,"--config")?))?;
+        let r=multi_backup_core::swift_object::write(p,required(&flags,"--object")?,Path::new(required(&flags,"--archive")?),Path::new(required(&flags,"--identity")?),
+            required(&flags,"--expected-bytes")?.parse()?,required(&flags,"--expected-sha256")?,required(&flags,"--confirm-target")?,
+            command=="swift-object-restore",flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?)?;
+        println!("{}",serde_json::to_string_pretty(&r)?);return Ok(());
+    }
+    if family=="plugins" && matches!(command,"swift-object-backup"|"swift-archive-recover"){
+        if password_stdin{return Err("Swift requires private token and separate age identity".into());}
+        let importing=command=="swift-object-backup";
+        if importing{accepted(&flags,&["--config","--object","--etag","--expected-bytes","--expected-sha256","--recipient","--destination","--max-transfer-bps"])?;}
+        else{accepted(&flags,&["--config","--object","--etag","--expected-bytes","--expected-sha256","--identity","--destination","--max-transfer-bps"])?;}
+        let p=multi_backup_core::swift_object::Profile::load(Path::new(required(&flags,"--config")?))?;
+        let r=multi_backup_core::swift_object::read(p,required(&flags,"--object")?,required(&flags,"--etag")?,
+            required(&flags,"--expected-bytes")?.parse()?,required(&flags,"--expected-sha256")?,Path::new(required(&flags,"--destination")?),
+            if importing{Some(required(&flags,"--recipient")?)}else{None},
+            if importing{None}else{Some(Path::new(required(&flags,"--identity")?))},
+            flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?)?;
+        println!("{}",serde_json::to_string_pretty(&r)?);return Ok(());
+    }
+    if family=="plugins" && command=="snapshot-stream-restore"{
+        if password_stdin{return Err("Native receive requires separate age identity".into());}
+        accepted(&flags,&["--config","--archive","--identity","--expected-bytes","--expected-sha256","--ciphertext-bytes","--ciphertext-sha256","--confirm-target"])?;
+        let p=multi_backup_core::snapshot_receive::Target::load(Path::new(required(&flags,"--config")?))?;
+        let r=multi_backup_core::snapshot_receive::restore(p,Path::new(required(&flags,"--archive")?),Path::new(required(&flags,"--identity")?),
+            required(&flags,"--expected-bytes")?.parse()?,required(&flags,"--expected-sha256")?,required(&flags,"--ciphertext-bytes")?.parse()?,
+            required(&flags,"--ciphertext-sha256")?,required(&flags,"--confirm-target")?)?;
+        println!("{}",serde_json::to_string_pretty(&r)?);return Ok(());
+    }
+    if family=="plugins" && matches!(command,"snapshot-archive-upload"|"snapshot-archive-recover"){
+        if password_stdin{return Err("Snapshot archive requires separate age identity".into());}
+        let p=multi_backup_core::snapshot_archive::Profile::load(Path::new(required(&flags,"--config")?))?;
+        let n=required(&flags,"--filename")?;let bytes=required(&flags,"--expected-bytes")?.parse()?;
+        let sha=required(&flags,"--expected-sha256")?;let identity=Path::new(required(&flags,"--identity")?);
+        let rate=flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?;
+        let r=if command=="snapshot-archive-upload"{
+            accepted(&flags,&["--config","--filename","--archive","--identity","--expected-bytes","--expected-sha256","--confirm-target","--max-transfer-bps"])?;
+            multi_backup_core::snapshot_archive::upload(p,n,Path::new(required(&flags,"--archive")?),identity,bytes,sha,required(&flags,"--confirm-target")?,rate)?
+        }else{
+            accepted(&flags,&["--config","--filename","--identity","--expected-bytes","--expected-sha256","--destination","--max-transfer-bps"])?;
+            multi_backup_core::snapshot_archive::recover(p,n,identity,bytes,sha,Path::new(required(&flags,"--destination")?),rate)?
+        };
+        println!("{}",serde_json::to_string_pretty(&r)?);return Ok(());
+    }
+    if family=="plugins" && command=="snapshot-stream-backup"{
+        if password_stdin{return Err("Snapshot export requires public age recipient".into());}
+        accepted(&flags,&["--config","--expected-bytes","--expected-sha256","--recipient","--destination","--max-transfer-bps"])?;
+        let p=multi_backup_core::snapshot_send::Profile::load(Path::new(required(&flags,"--config")?))?;
+        let r=multi_backup_core::snapshot_send::backup(p,required(&flags,"--expected-bytes")?.parse()?,
+            required(&flags,"--expected-sha256")?,required(&flags,"--recipient")?,Path::new(required(&flags,"--destination")?),
+            flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?)?;
+        println!("{}",serde_json::to_string_pretty(&r)?);return Ok(());
+    }
+    if family=="plugins" && matches!(command,"media-file-backup"|"media-archive-recover"|"media-archive-upload"|"media-file-restore"){
+        if password_stdin{return Err("Media requires separate age identity".into());}
+        let p=multi_backup_core::media_object::Profile::load(Path::new(required(&flags,"--config")?))?;
+        let n=required(&flags,"--filename")?;let bytes=required(&flags,"--expected-bytes")?.parse()?;let sha=required(&flags,"--expected-sha256")?;
+        let rate=flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?;
+        let r=match command{
+            "media-file-backup"|"media-archive-recover"=>{
+                let importing=command=="media-file-backup";
+                if importing{accepted(&flags,&["--config","--filename","--expected-bytes","--expected-sha256","--destination","--recipient","--max-transfer-bps"])?;}
+                else{accepted(&flags,&["--config","--filename","--expected-bytes","--expected-sha256","--destination","--identity","--max-transfer-bps"])?;}
+                multi_backup_core::media_object::read_media(p,n,bytes,sha,Path::new(required(&flags,"--destination")?),
+                    if importing{Some(required(&flags,"--recipient")?)}else{None},if importing{None}else{Some(Path::new(required(&flags,"--identity")?))},rate)?
+            },
+            _=>{
+                accepted(&flags,&["--config","--filename","--expected-bytes","--expected-sha256","--archive","--identity","--confirm-target","--max-transfer-bps"])?;
+                multi_backup_core::media_object::write_media(p,n,Path::new(required(&flags,"--archive")?),Path::new(required(&flags,"--identity")?),
+                    bytes,sha,required(&flags,"--confirm-target")?,command=="media-file-restore",rate)?
+            }
+        };
+        println!("{}",serde_json::to_string_pretty(&r)?);return Ok(());
+    }
+    if family=="plugins" && matches!(command,"native-object-backup"|"native-object-recover"|"native-object-upload"|"native-object-restore"){
+        if password_stdin{return Err("Object cloud requires separate age identity and protected provider credential".into());}
+        let p=multi_backup_core::native_object_cloud::Profile::load(Path::new(required(&flags,"--config")?))?;
+        let k=required(&flags,"--object")?;let bytes=required(&flags,"--expected-bytes")?.parse()?;
+        let sha=required(&flags,"--expected-sha256")?;let rate=flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?;
+        let r=match command{
+            "native-object-backup"=>{
+                accepted(&flags,&["--config","--object","--version","--expected-bytes","--expected-sha256","--recipient","--destination","--max-transfer-bps"])?;
+                multi_backup_core::native_object_cloud::backup(p,k,required(&flags,"--version")?,bytes,sha,required(&flags,"--recipient")?,Path::new(required(&flags,"--destination")?),rate)?
+            },
+            "native-object-recover"=>{
+                accepted(&flags,&["--config","--object","--version","--expected-bytes","--expected-sha256","--identity","--destination","--max-transfer-bps"])?;
+                multi_backup_core::native_object_cloud::recover(p,k,required(&flags,"--version")?,bytes,sha,Path::new(required(&flags,"--identity")?),Path::new(required(&flags,"--destination")?),rate)?
+            },
+            _=>{
+                accepted(&flags,&["--config","--object","--expected-bytes","--expected-sha256","--identity","--archive","--confirm-target","--max-transfer-bps"])?;
+                let archive=Path::new(required(&flags,"--archive")?);let id=Path::new(required(&flags,"--identity")?);let confirm=required(&flags,"--confirm-target")?;
+                if command=="native-object-upload"{multi_backup_core::native_object_cloud::upload(p,k,archive,id,bytes,sha,confirm,rate)?}
+                else{multi_backup_core::native_object_cloud::restore(p,k,archive,id,bytes,sha,confirm,rate)?}
+            }
+        };
+        println!("{}",serde_json::to_string_pretty(&r)?);return Ok(());
+    }
+    if family=="plugins" && matches!(command,"https-object-backup"|"https-archive-recover"){
+        if password_stdin{return Err("HTTPS requires separate age identity and optional private bearer file".into());}
+        let p=multi_backup_core::https_object::Profile::load(Path::new(required(&flags,"--config")?))?;
+        let bytes=required(&flags,"--expected-bytes")?.parse()?;
+        let sha=required(&flags,"--expected-sha256")?;
+        let dest=Path::new(required(&flags,"--destination")?);
+        let rate=flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?;
+        let receipt=if command=="https-object-backup"{
+            accepted(&flags,&["--config","--expected-bytes","--expected-sha256","--destination","--recipient","--max-transfer-bps"])?;
+            multi_backup_core::https_object::backup(p,bytes,sha,required(&flags,"--recipient")?,dest,rate)?
+        }else{
+            accepted(&flags,&["--config","--expected-bytes","--expected-sha256","--destination","--identity","--max-transfer-bps"])?;
+            multi_backup_core::https_object::recover(p,bytes,sha,Path::new(required(&flags,"--identity")?),dest,rate)?
+        };
+        println!("{}",serde_json::to_string_pretty(&receipt)?);return Ok(());
+    }
+    if family=="plugins" && matches!(command,"pve-archive-backup"|"pve-archive-recover"){
+        if password_stdin{return Err("PVE archive requires separate age identity".into());}
+        let p=multi_backup_core::pve_archive::Profile::load(Path::new(required(&flags,"--config")?))?;
+        let name=required(&flags,"--filename")?;
+        let identity=Path::new(required(&flags,"--identity")?);
+        let receipt=if command=="pve-archive-backup"{
+            accepted(&flags,&["--config","--filename","--source","--recipient","--identity","--confirm-target","--max-transfer-bps"])?;
+            multi_backup_core::pve_archive::backup(p,Path::new(required(&flags,"--source")?),name,required(&flags,"--recipient")?,identity,
+                required(&flags,"--confirm-target")?,flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?)?
+        }else{
+            accepted(&flags,&["--config","--filename","--identity","--expected-bytes","--expected-sha256","--destination"])?;
+            multi_backup_core::pve_archive::recover(p,name,identity,required(&flags,"--expected-bytes")?.parse()?,
+                required(&flags,"--expected-sha256")?,Path::new(required(&flags,"--destination")?))?
+        };
+        println!("{}",serde_json::to_string_pretty(&receipt)?);return Ok(());
+    }
     if family=="plugins" && command=="pve-restore-new-guest" {
         if password_stdin{return Err("PVE restore requires age identity file".into());}
         accepted(&flags,&["--root","--identity","--id","--new-guest-id",
@@ -687,6 +915,18 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         println!("{}",serde_json::to_string_pretty(&backup)?);
         return Ok(());
     }
+    if family=="plugins" && command=="mail-server-stage-restore" {
+        if password_stdin{return Err("Mail recovery requires a separate age identity file".into());}
+        accepted(&flags,&["--profile-json","--config","--new-filename","--root","--identity","--id","--confirm-target"])?;
+        let profile=multi_backup_core::media_plugins::MailProfile::load(Path::new(required(&flags,"--profile-json")?))?;
+        let mut destination=ssh_output::Config::load(Path::new(required(&flags,"--config")?))?;
+        let receipt=multi_backup_core::media_plugins::stage_mail_restore(&profile,&mut destination,
+            required(&flags,"--new-filename")?,Path::new(required(&flags,"--root")?),
+            Path::new(required(&flags,"--identity")?),required(&flags,"--id")?,
+            required(&flags,"--confirm-target")?)?;
+        println!("{}",serde_json::to_string_pretty(&receipt)?);
+        return Ok(());
+    }
     if family=="plugins" && command=="mail-server-backup" {
         if password_stdin {return Err("Mail profile requires pinned external SSH credentials".into());}
         accepted(&flags,&["--profile-json","--root","--identity","--label"])?;
@@ -777,6 +1017,30 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         else{println!("GitHub scoped mirror and metadata encrypted: {}",r["repository"]);}
         return Ok(());
     }
+    if family=="plugins" && matches!(command,"afs-archive-backup"|"afs-archive-recover"){
+        if password_stdin{return Err("AFS archive requires separate age identity".into());}
+        let p=multi_backup_core::afs_archive::Profile::load(Path::new(required(&flags,"--config")?))?;
+        let name=required(&flags,"--filename")?;
+        let identity=Path::new(required(&flags,"--identity")?);
+        let receipt=if command=="afs-archive-backup"{
+            accepted(&flags,&["--config","--filename","--source","--recipient","--identity","--confirm-target","--max-transfer-bps"])?;
+            multi_backup_core::afs_archive::backup(p,Path::new(required(&flags,"--source")?),name,required(&flags,"--recipient")?,identity,
+                required(&flags,"--confirm-target")?,flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?)?
+        }else{
+            accepted(&flags,&["--config","--filename","--identity","--expected-bytes","--expected-sha256","--destination"])?;
+            multi_backup_core::afs_archive::recover(p,name,identity,required(&flags,"--expected-bytes")?.parse()?,
+                required(&flags,"--expected-sha256")?,Path::new(required(&flags,"--destination")?))?
+        };
+        println!("{}",serde_json::to_string_pretty(&receipt)?);return Ok(());
+    }
+    if family=="plugins" && command=="github-repository-restore-remote" {
+        if password_stdin{return Err("GitHub remote restore requires age key and separate gh account".into());}
+        accepted(&flags,&["--repository","--archive","--identity","--target-repository","--expected-user-id","--confirm-target"])?;
+        let r=github_client::restore_single_remote(Path::new(required(&flags,"--archive")?),Path::new(required(&flags,"--identity")?),
+            required(&flags,"--repository")?,required(&flags,"--target-repository")?,
+            required(&flags,"--expected-user-id")?.parse()?,required(&flags,"--confirm-target")?)?;
+        println!("{}",serde_json::to_string_pretty(&r)?);return Ok(());
+    }
     if family=="plugins" && command=="github-repository-restore-offline" {
         if password_stdin{return Err("GitHub offline recovery requires age key file".into());}
         accepted(&flags,&["--repository","--archive","--identity","--destination"])?;
@@ -787,6 +1051,21 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             required(&flags,"--repository")?)?;
         if json{println!("{}",serde_json::to_string_pretty(&r)?);}
         else{println!("GitHub git mirror restored with git fsck to NEW local path");}
+        return Ok(());
+    }
+    if family=="plugins" && command=="ssh-source-restore" {
+        if password_stdin{return Err("SSH source restore requires separate age identity file".into());}
+        accepted(&flags,&["--source-config","--config","--new-filename","--root","--identity","--id","--top-namespace","--confirm-target","--max-transfer-bps"])?;
+        let src=ssh_input::Config::load(Path::new(required(&flags,"--source-config")?))?;
+        let mut cfg=ssh_output::Config::load(Path::new(required(&flags,"--config")?))?;
+        if let Some(rate)=flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?{
+            cfg.max_transfer_bps=Some(cfg.max_transfer_bps.map_or(rate,|old|old.min(rate)));
+        }
+        let result=ssh_output::restore_pinned_source(&src,&cfg,required(&flags,"--new-filename")?,
+            Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),
+            required(&flags,"--id")?,flags.get("--top-namespace").copied().unwrap_or(""),
+            required(&flags,"--confirm-target")?)?;
+        println!("{}",serde_json::to_string_pretty(&result)?);
         return Ok(());
     }
     if family=="plugins" && command=="ssh-backup" {
@@ -954,10 +1233,11 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     }
     if family=="plugins" && command=="s3-object-restore" {
         if password_stdin {return Err("S3 restore uses scoped AWS environment credentials".into());}
-        accepted(&flags,&["--config","--object-key","--new-key","--expected-bytes","--sha256",
+        accepted(&flags,&["--config","--target-config","--object-key","--new-key","--expected-bytes","--sha256",
             "--root","--identity","--id","--top-namespace","--confirm-target"])?;
         let cfg=s3_vault::Config::load(Path::new(required(&flags,"--config")?))?;
-        let result=s3_vault::restore_object_to_new_key(&cfg,
+        let target=s3_vault::Config::load(Path::new(required(&flags,"--target-config")?))?;
+        let result=s3_vault::restore_object_to_new_key(&cfg,&target,
             required(&flags,"--object-key")?,required(&flags,"--new-key")?,
             required(&flags,"--expected-bytes")?.parse()?,required(&flags,"--sha256")?,
             Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),
@@ -995,6 +1275,70 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         };
         if json{println!("{}",serde_json::to_string_pretty(&result)?);}
         else{println!("{result}");}
+        return Ok(());
+    }
+    if family=="plugins" && command=="google-drive-reserve-id"{
+        if password_stdin{return Err("Cloud OAuth token must use a separate protected file".into());}
+        accepted(&flags,&["--config","--confirm-parent"])?;
+        let c=multi_backup_core::native_cloud_restore::Config::load(Path::new(required(&flags,"--config")?))?;
+        let receipt=multi_backup_core::native_cloud_restore::reserve_google_id(c,required(&flags,"--confirm-parent")?)?;
+        println!("{}",serde_json::to_string_pretty(&receipt)?);return Ok(());
+    }
+    if family=="plugins" && command=="cloud-native-restore"{
+        if password_stdin{return Err("Cloud OAuth token must use a separate protected file".into());}
+        accepted(&flags,&["--config","--archive","--identity","--expected-bytes","--expected-sha256","--name","--new-id","--confirm-target","--rate-bps"])?;
+        let c=multi_backup_core::native_cloud_restore::Config::load(Path::new(required(&flags,"--config")?))?;
+        let receipt=multi_backup_core::native_cloud_restore::restore(c,Path::new(required(&flags,"--archive")?),
+            Path::new(required(&flags,"--identity")?),required(&flags,"--expected-bytes")?.parse()?,
+            required(&flags,"--expected-sha256")?,required(&flags,"--name")?,flags.get("--new-id").copied(),
+            required(&flags,"--confirm-target")?,flags.get("--rate-bps").map(|v|v.parse::<u64>()).transpose()?)?;
+        println!("{}",serde_json::to_string_pretty(&receipt)?);return Ok(());
+    }
+    if family=="plugins" && matches!(command,"alfresco-file-backup"|"alfresco-archive-upload"|"alfresco-archive-recover"){
+        if password_stdin{return Err("Alfresco uses separate age identity and environment credential".into());}
+        let c=multi_backup_core::alfresco_restore::Config::load(Path::new(required(&flags,"--config")?))?;
+        let bytes=required(&flags,"--expected-bytes")?.parse()?;
+        let sha=required(&flags,"--expected-sha256")?;
+        let parent=required(&flags,"--parent")?;
+        let rate=flags.get("--rate-bps").map(|v|v.parse::<u64>()).transpose()?;
+        let result=match command{
+            "alfresco-file-backup"=>{
+                accepted(&flags,&["--config","--node","--parent","--expected-bytes","--expected-sha256","--recipient","--destination","--rate-bps"])?;
+                multi_backup_core::alfresco_restore::backup(c,required(&flags,"--node")?,parent,bytes,sha,required(&flags,"--recipient")?,Path::new(required(&flags,"--destination")?),rate)?
+            },
+            "alfresco-archive-upload"=>{
+                accepted(&flags,&["--config","--archive","--identity","--parent","--name","--confirm-target","--expected-bytes","--expected-sha256","--rate-bps"])?;
+                multi_backup_core::alfresco_restore::upload(c,Path::new(required(&flags,"--archive")?),Path::new(required(&flags,"--identity")?),bytes,sha,parent,required(&flags,"--name")?,required(&flags,"--confirm-target")?,rate)?
+            },
+            _=>{
+                accepted(&flags,&["--config","--node","--parent","--identity","--expected-bytes","--expected-sha256","--destination","--rate-bps"])?;
+                multi_backup_core::alfresco_restore::recover(c,required(&flags,"--node")?,parent,Path::new(required(&flags,"--identity")?),bytes,sha,Path::new(required(&flags,"--destination")?),rate)?
+            }
+        };
+        println!("{}",serde_json::to_string_pretty(&result)?);return Ok(());
+    }
+    if family=="plugins" && command=="alfresco-file-restore"{
+        if password_stdin{return Err("Alfresco uses separate age identity and environment credential".into());}
+        accepted(&flags,&["--config","--archive","--identity","--expected-bytes","--expected-sha256","--parent","--name","--confirm-target","--rate-bps"])?;
+        let result=multi_backup_core::alfresco_restore::restore(
+            multi_backup_core::alfresco_restore::Config::load(Path::new(required(&flags,"--config")?))?,
+            Path::new(required(&flags,"--archive")?),Path::new(required(&flags,"--identity")?),
+            required(&flags,"--expected-bytes")?.parse()?,required(&flags,"--expected-sha256")?,
+            required(&flags,"--parent")?,required(&flags,"--name")?,required(&flags,"--confirm-target")?,
+            flags.get("--rate-bps").map(|v|v.parse::<u64>()).transpose()?)?;
+        println!("{}",serde_json::to_string_pretty(&result)?);
+        return Ok(());
+    }
+    if family=="plugins" && command=="hdfs-file-restore"{
+        if password_stdin{return Err("HDFS restore requires separate age identity and Kerberos ticket".into());}
+        accepted(&flags,&["--archive","--identity","--expected-bytes","--expected-sha256","--helper-jar","--helper-sha256","--target","--principal","--confirm-target","--rate-bps"])?;
+        let result=multi_backup_core::cloud_drive::restore_hdfs_native(
+            Path::new(required(&flags,"--archive")?),Path::new(required(&flags,"--identity")?),
+            required(&flags,"--expected-bytes")?.parse()?,required(&flags,"--expected-sha256")?,
+            Path::new(required(&flags,"--helper-jar")?),required(&flags,"--helper-sha256")?,
+            required(&flags,"--target")?,required(&flags,"--principal")?,required(&flags,"--confirm-target")?,
+            flags.get("--rate-bps").map(|v|v.parse::<u64>()).transpose()?)?;
+        println!("{}",serde_json::to_string_pretty(&result)?);
         return Ok(());
     }
     if family=="plugins" && matches!(command,"cloud-file-import"|"cloud-file-upload"|"cloud-file-recover"){

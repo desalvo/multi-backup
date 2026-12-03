@@ -1,0 +1,3 @@
+# r286 PVE directory archive transport candidate
+
+New B-Out and R-In use actual PVE node/storage configuration and active status via pvesh, restricted to node-local `dir` storage, exact pinned device/inode and pre-existing private `multi-backup-archives` subdirectory. This is a Multi Backup ciphertext archive, not native vzdump, VM disk import, or PVE prune data. Ciphertext only, create-new, SHA sidecar last after independent readback, authenticated R-In to new location. Actual protected PVE lab adds optional distinct archive-profile acceptance; no field claim before real success. Unit tests cover provider config/status boundaries. Stage remains Planned until compilation/validation passes, then Preview only. Existing native guest recovery is separate.

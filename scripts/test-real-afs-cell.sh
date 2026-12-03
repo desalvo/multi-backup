@@ -149,3 +149,41 @@ fi
 AFTER=$("$CLI" storage list --root "$ROOT_DIR/store" --identity "$ROOT_DIR/identity" --json | jq 'length')
 test "$BEFORE" = "$AFTER"
 echo "PASS: authentic KDC + AFS token + VLDB/volserver + encrypted full/incremental + isolated byte-identical new-volume restore"
+
+# r283 real archive B-Out / R-In on the isolated NEW RW restored volume.
+# Reuses the real Kerberos token and volume already created above; no source writes.
+FID=$(fs getfid -path "$RESTORE_MOUNT" | sed -nE 's/.*\(([0-9]+)\.1\.1\) contained in volume [0-9]+.*/\1/p')
+test -n "$FID"
+jq -n --arg cell "$CELL" --arg vol "$NEW_VOLUME" --arg mount "$RESTORE_MOUNT" --argjson fid "$FID" \
+ '{cell:$cell,volume:$vol,mount:$mount,volume_id:$fid}' > "$ROOT_DIR/archive-profile.json"
+chmod 0600 "$ROOT_DIR/archive-profile.json"
+mkdir "$ROOT_DIR/archive-src"
+dd if=/dev/urandom of="$ROOT_DIR/archive-src/content.bin" bs=1024 count=1024 status=none
+NAME="archive-$RUN_SUFFIX-$ATTEMPT.tar.gz.age"
+CONFIRM="NEW-AFS-ARCHIVE:$CELL:$NEW_VOLUME:$FID:$NAME"
+archive_backup(){
+ "$CLI" plugins afs-archive-backup --config "$1" --source "$ROOT_DIR/archive-src" --filename "$NAME" \
+ --recipient "$RECIPIENT" --identity "$ROOT_DIR/identity" --confirm-target "$2" --json
+}
+if archive_backup "$ROOT_DIR/archive-profile.json" wrong >/dev/null 2>&1;then echo 'FAIL wrong AFS archive target confirmation';exit 1;fi
+jq '.volume_id+=1' "$ROOT_DIR/archive-profile.json" > "$ROOT_DIR/wrong-afs-profile.json"
+chmod 0600 "$ROOT_DIR/wrong-afs-profile.json"
+if archive_backup "$ROOT_DIR/wrong-afs-profile.json" "NEW-AFS-ARCHIVE:$CELL:$NEW_VOLUME:$((FID+1)):$NAME" >/dev/null 2>&1;then echo 'FAIL wrong AFS volume ID';exit 1;fi
+test ! -e "$RESTORE_MOUNT/$NAME"
+archive_backup "$ROOT_DIR/archive-profile.json" "$CONFIRM" > "$ROOT_DIR/archive-receipt.json"
+SHA=$(jq -er .ciphertext_sha256 "$ROOT_DIR/archive-receipt.json")
+BYTES=$(jq -er .ciphertext_bytes "$ROOT_DIR/archive-receipt.json")
+test "$SHA" = "$(sha256sum "$RESTORE_MOUNT/$NAME" | cut -d' ' -f1)"
+if archive_backup "$ROOT_DIR/archive-profile.json" "$CONFIRM" >/dev/null 2>&1;then echo 'FAIL duplicate AFS archive';exit 1;fi
+recover(){
+ "$CLI" plugins afs-archive-recover --config "$ROOT_DIR/archive-profile.json" --filename "$NAME" \
+ --identity "$1" --expected-bytes "$BYTES" --expected-sha256 "$2" --destination "$ROOT_DIR/archive-restored" --json
+}
+age-keygen -o "$ROOT_DIR/wrong-key" >/dev/null 2>&1
+if recover "$ROOT_DIR/wrong-key" "$SHA" >/dev/null 2>&1;then echo 'FAIL wrong AFS recovery key';exit 1;fi
+test ! -e "$ROOT_DIR/archive-restored"
+if recover "$ROOT_DIR/identity" "$(printf '%064d' 0)" >/dev/null 2>&1;then echo 'FAIL wrong AFS recovery SHA';exit 1;fi
+recover "$ROOT_DIR/identity" "$SHA" > "$ROOT_DIR/archive-recover.json"
+cmp "$ROOT_DIR/archive-src/content.bin" "$ROOT_DIR/archive-restored/multi-backup/afs-output/content.bin"
+if recover "$ROOT_DIR/identity" "$SHA" >/dev/null 2>&1;then echo 'FAIL duplicate AFS recovery';exit 1;fi
+echo 'PASS genuine authenticated OpenAFS volume ciphertext B-Out and R-In, independent readback and no overwrite'

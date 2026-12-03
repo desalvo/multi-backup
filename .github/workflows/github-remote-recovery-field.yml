@@ -1,0 +1,48 @@
+name: Multi Backup - approved isolated GitHub remote recovery
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: "Exact reviewed commit SHA"
+        required: true
+        type: string
+      confirmation:
+        description: "CREATE-PRIVATE-GITHUB-RECOVERY-FIXTURE"
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: mb-github-remote-field
+  cancel-in-progress: false
+jobs:
+  isolated-recovery:
+    if: github.actor == 'desalvo'
+    runs-on: ubuntu-24.04
+    environment: multi-backup-github-recovery-field
+    timeout-minutes: 30
+    steps:
+      - name: Require exact source and explicit isolated account authorization
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          CONFIRM: ${{ inputs.confirmation }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_SHA" = "$EXPECTED_SHA"
+          [[ "$EXPECTED_SHA" =~ ^[a-f0-9]{40}$ ]]
+          test "$CONFIRM" = CREATE-PRIVATE-GITHUB-RECOVERY-FIXTURE
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build exact core
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age git-lfs
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - name: Real private repository create-only recovery
+        env:
+          GH_TOKEN: ${{ secrets.MULTI_BACKUP_GITHUB_RECOVERY_TEST_TOKEN }}
+          MB_TEST_ACCOUNT: ${{ vars.MULTI_BACKUP_GITHUB_RECOVERY_TEST_ACCOUNT }}
+          MB_TEST_ACCOUNT_ID: ${{ vars.MULTI_BACKUP_GITHUB_RECOVERY_TEST_ACCOUNT_ID }}
+          MB_TEST_SOURCE: ${{ vars.MULTI_BACKUP_GITHUB_RECOVERY_TEST_SOURCE }}
+        run: bash scripts/ci/github-remote-recovery-field.sh

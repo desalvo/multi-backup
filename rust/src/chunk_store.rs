@@ -574,6 +574,67 @@ impl Store {
         if out.len()!=expected_bytes as usize{return Err("Recovered file has wrong length".into());}
         Ok(out)
     }
+    /// Validate the complete independently pinned file BEFORE any destination
+    /// writes. Hold the purge/GC guard across both passes; on the second pass
+    /// reauthenticate each immutable chunk before exposing it to the caller.
+    /// No plaintext file, and memory is bounded by the configured chunk size.
+    pub(crate) fn with_verified_single_reader<T,F>(&self,identity:&Path,id:&str,
+        exact_path:&str,expected_bytes:u64,expected_sha:&str,max_bytes:u64,consume:F)->Res<T>
+        where F:FnOnce(&mut dyn Read)->Res<T>{
+        if !safe_path(exact_path)||expected_bytes==0||expected_bytes>max_bytes||
+            !safe_hash(expected_sha){
+            return Err("Invalid independently pinned streaming source".into());
+        }
+        let _reader_guard=self.app_lock()?;
+        let manifest=self.load(identity,id)?;
+        if manifest.entries.len()!=1||manifest.entries[0].path!=exact_path||
+            manifest.entries[0].bytes!=expected_bytes{
+            return Err("Expected exactly the independently identified single source file".into());
+        }
+        let entry=&manifest.entries[0];
+        let mut count=0u64;let mut digest=Sha256::new();
+        for chunk in &entry.chunks{
+            let plain=zeroize::Zeroizing::new(self.read_chunk(identity,chunk)?);
+            count=count.checked_add(plain.len() as u64).ok_or("Stream length overflow")?;
+            if count>expected_bytes{return Err("Stream exceeds pinned length".into());}
+            digest.update(plain.as_slice());
+        }
+        if count!=expected_bytes||hex::encode(digest.finalize())!=expected_sha.to_ascii_lowercase(){
+            return Err("Verified source differs from independent length or SHA256".into());
+        }
+        struct Reader<'a>{
+            store:&'a Store,identity:&'a Path,chunks:std::slice::Iter<'a,ChunkRef>,
+            current:zeroize::Zeroizing<Vec<u8>>,offset:usize,consumed:u64,expected:u64,
+        }
+        impl Read for Reader<'_>{
+            fn read(&mut self,buf:&mut[u8])->std::io::Result<usize>{
+                if buf.is_empty(){return Ok(0);}
+                while self.offset==self.current.len(){
+                    let Some(chunk)=self.chunks.next() else{
+                        return if self.consumed==self.expected{Ok(0)}else{Err(std::io::Error::other("Verified stream ended early"))};
+                    };
+                    // Drop/zeroize the previous chunk before allocating the next.
+                    self.current=zeroize::Zeroizing::new(Vec::new());
+                    self.current=zeroize::Zeroizing::new(self.store.read_chunk(self.identity,chunk)
+                        .map_err(|_|std::io::Error::other("Encrypted source chunk failed second-pass authentication"))?);
+                    self.offset=0;
+                }
+                let n=buf.len().min(self.current.len()-self.offset);
+                let next=self.consumed.checked_add(n as u64).ok_or_else(||std::io::Error::other("Stream length overflow"))?;
+                if next>self.expected{return Err(std::io::Error::other("Stream exceeds verified length"));}
+                buf[..n].copy_from_slice(&self.current[self.offset..self.offset+n]);
+                self.offset+=n;self.consumed=next;Ok(n)
+            }
+        }
+        let mut reader=Reader{store:self,identity,chunks:entry.chunks.iter(),
+            current:zeroize::Zeroizing::new(Vec::new()),offset:0,consumed:0,expected:expected_bytes};
+        let receipt=consume(&mut reader)?;
+        let mut extra=[0u8;1];
+        if reader.consumed!=expected_bytes||reader.read(&mut extra)?!=0{
+            return Err("Remote writer did not consume the exact verified stream".into());
+        }
+        Ok(receipt)
+    }
     /// Restore a file, folder, or whole logical backup into a fresh directory.
     pub fn restore(&self, identity: &Path, id: &str, selection: Option<&str>,
                    dest: &Path) -> Res<usize> {

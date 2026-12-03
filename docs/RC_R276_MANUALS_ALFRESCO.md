@@ -1,0 +1,3 @@
+# r276 manual layout and Alfresco qualification
+
+Real Alfresco Community REST R-Out and 12 MiB SFTP streaming passed r275. Promote only Alfresco R-Out; other three Alfresco roles remain Preview. Manuals now use natural Platypus pagination, compact dynamic linked TOC, split/repeated table headers, heading keep-with-next, and one independently indexed chapter per provider in the native user guide as well as server guide. Remove grouped outdated connector prose from the published user manual, preserve existing illustrations and authoritative current per-provider procedures. Keep approved photographic first page. Architecture also flows naturally. Exact-source PDF rendering/visual checks pending. No claim of release readiness.
