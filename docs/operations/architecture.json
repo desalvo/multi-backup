@@ -658,5 +658,36 @@
       "en": "A scoped green CI does not authorize stable automatically. Production gate requires manuals generated from compiled catalog and CLI of the same SHA, with 12 authentic captures from that checkout (web/mobile fixture data). Release collection verifies source SHA, CI run, editorial hashes, readiness matrix and PDF digests before inclusion. Security and packaging gates are also required; sign plugins without committing keys."
     },
     "status": "r255 release collection implementation; documentation build/assembly passed, security gate blocked"
+  },
+  {
+    "id": "plugin-diagnostic",
+    "title": {
+      "it": "Diagnostica opt-in e recupero dopo interruzione",
+      "en": "Opt-in diagnostics and interrupted-session recovery"
+    },
+    "levels": [
+      [
+        "Explicit session (off by default)"
+      ],
+      [
+        "CLI / dispatcher",
+        "Module probe",
+        "Swift protocol"
+      ],
+      [
+        "Typed events, no raw secrets"
+      ],
+      [
+        "Private bounded JSONL journal"
+      ],
+      [
+        "Explicit recovery / tar.gz export"
+      ]
+    ],
+    "text": {
+      "it": "Il candidato r320 registra eventi tipizzati e contatori; la persistenza Unix richiede directory privata per identità. Il registro viene sincronizzato a ogni evento, così la sessione è recuperabile dopo abort. L'export non include stdout, stderr, token o payload. La GUI, la cifratura dell'export, le ACL Windows, l'integrazione dei worker e i limiti globali sono ancora da qualificare.",
+      "en": "The r320 candidate records typed events and counters; Unix persistence requires a private per-principal directory. The journal is synchronized per event so a session can be recovered after abort. Export excludes stdout, stderr, tokens and payloads. GUI, export encryption, Windows ACLs, worker integration and global limits remain unqualified."
+    },
+    "status": "r320 development candidate; exact-head CI pending"
   }
 ]
