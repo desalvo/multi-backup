@@ -2,7 +2,7 @@
 //! the primary development path; Python data migration is optional.
 #[cfg(target_os="linux")]
 use multi_backup_core::{fc_snapshot, lvm_snapshot, block_archive, nvmeof_snapshot, iscsi_snapshot, iscsi_new_lun, pve_media, pve_guest_restore, pbs_pve_guest_restore, pbs_native};
-use multi_backup_core::{portable, chunk_store, archive, archive_management, checkpoint_audit, dropbox_client, dropbox_hash, icloud_drive, cloud_drive, github_client, journal, remote_restore, updater, vault, immutable_vault, worm_vault, s3_vault, plugins, virtualization_inventory, hypervisor_inventory, vmware_ovf, ovirt_imageio, plugin_executor, mounted_output, webdav_output, ssh_input, oracle_rman, rbd_native, fs_metadata_archive, backup_chain, account_restore, scheduler, afs_volume, database, execution_policy::ExecutionLimits};
+use multi_backup_core::{portable, chunk_store, archive, archive_management, checkpoint_audit, dropbox_client, dropbox_hash, icloud_drive, cloud_drive, github_client, journal, remote_restore, updater, vault, immutable_vault, worm_vault, s3_vault, plugins, virtualization_inventory, hypervisor_inventory, vmware_ovf, ovirt_imageio, plugin_executor, mounted_output, webdav_output, ssh_input, ssh_output, cloud_dav, oracle_rman, rbd_native, fs_metadata_archive, backup_chain, account_restore, scheduler, afs_volume, database, execution_policy::ExecutionLimits};
 use zeroize::Zeroizing;
 use std::io::{self, Read};
 use std::{collections::BTreeMap, env, path::{Path,Component}, process};
@@ -15,6 +15,8 @@ fn usage() -> &'static str {
        multi-backup-native updates check|stage --channel rc|stable|early-release [--directory PRIVATE]\n\
        multi-backup-native updates activate-portable --active DIR --candidate DIR --rollback NEW_DIR --binary REL --expected-sha256 SHA (APP STOPPED; portable only)\n\
        multi-backup-native updates rollback-portable --active DIR --rollback DIR --rejected NEW_DIR --binary REL --expected-sha256 OLD_SHA (APP STOPPED)\n\
+       multi-backup-native plugins {ssh-output,cloud-dav}-backup --config OWNER_ONLY.json --source DIR --filename NAME.tar.gz.age --recipient AGE_RECIPIENT --identity AGE_KEY [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins {ssh-output,cloud-dav}-restore --config OWNER_ONLY.json --filename NAME.tar.gz.age --identity AGE_KEY --destination NEW_DIR [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins list [--role input|output] [--mode backup|restore] [--json]\n\
        multi-backup-native plugins cluster-resource-backup --profile-json OWNER_ONLY_CLUSTER.json --root STORE --identity AGE_KEY --label LABEL (Kubernetes/OpenShift/OKD/KubeVirt manifests; Preview)\n\
        multi-backup-native plugins mail-server-backup --profile-json OWNER_ONLY_MAIL.json --root STORE --identity AGE_KEY --label LABEL (Dovecot/Cyrus pre-export via pinned SSH; Preview)\n\
@@ -701,25 +703,46 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         else {println!("Pinned SSH input encrypted and verified: {}",backup.id);}
         return Ok(());
     }
+    if family=="plugins" && matches!(command,"ssh-output-backup"|"ssh-output-restore"|"cloud-dav-backup"|"cloud-dav-restore") {
+        if password_stdin{return Err("Provider requires explicit external identity and configured credentials".into());}
+        let backup=command.ends_with("-backup");
+        if backup{accepted(&flags,&["--config","--source","--filename","--recipient","--identity","--max-transfer-bps"])?;}else{accepted(&flags,&["--config","--filename","--identity","--destination","--max-transfer-bps"])?;}
+        let key=Path::new(required(&flags,"--identity")?);
+        let name=required(&flags,"--filename")?;
+        let rate=flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?;
+        let value=if command.starts_with("ssh-"){
+            let mut cfg=ssh_output::Config::load(Path::new(required(&flags,"--config")?))?;
+            if let Some(rate)=rate{cfg.max_transfer_bps=Some(cfg.max_transfer_bps.map_or(rate,|old|old.min(rate)));}
+            if backup{serde_json::to_value(ssh_output::backup(&cfg,Path::new(required(&flags,"--source")?),name,required(&flags,"--recipient")?,key)?)?}
+            else{serde_json::json!({"provider":cfg.transport.as_deref().unwrap_or("ssh"),"restored_members":ssh_output::restore(&cfg,name,key,Path::new(required(&flags,"--destination")?))?,"verified":true})}
+        }else{
+            let mut cfg=cloud_dav::Config::load(Path::new(required(&flags,"--config")?))?;
+            if let Some(rate)=rate{cfg.max_transfer_bps=Some(cfg.max_transfer_bps.map_or(rate,|old|old.min(rate)));}
+            if backup{serde_json::to_value(cloud_dav::backup(cfg,Path::new(required(&flags,"--source")?),name,required(&flags,"--recipient")?,key)?)?}
+            else{cloud_dav::restore(cfg,name,key,Path::new(required(&flags,"--destination")?))?}
+        };
+        if json{println!("{}",serde_json::to_string_pretty(&value)?);}else{println!("Encrypted provider operation verified");}
+        return Ok(());
+    }
     if family=="plugins" && command=="webdav-http-backup" {
         if password_stdin {return Err("WebDAV credentials must use environment variable".into());}
-        accepted(&flags,&["--config","--source","--filename","--recipient","--identity"])?;
+        accepted(&flags,&["--config","--source","--filename","--recipient","--identity","--max-transfer-bps"])?;
         let cfg=webdav_output::Config::load(Path::new(required(&flags,"--config")?))?;
-        let receipt=webdav_output::backup_directory(cfg,
+        let receipt=webdav_output::backup_directory_limited(cfg,
             Path::new(required(&flags,"--source")?),
             required(&flags,"--filename")?,required(&flags,"--recipient")?,
-            Path::new(required(&flags,"--identity")?))?;
+            Path::new(required(&flags,"--identity")?),flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?)?;
         if json {println!("{}",serde_json::to_string_pretty(&receipt)?);}
         else {println!("WebDAV encrypted upload confirmed by independent HTTPS GET: {}",receipt.remote_file);}
         return Ok(());
     }
     if family=="plugins" && command=="webdav-http-restore" {
         if password_stdin {return Err("WebDAV credentials must use environment variable".into());}
-        accepted(&flags,&["--config","--filename","--identity","--destination"])?;
+        accepted(&flags,&["--config","--filename","--identity","--destination","--max-transfer-bps"])?;
         let cfg=webdav_output::Config::load(Path::new(required(&flags,"--config")?))?;
-        let members=webdav_output::restore_archive(cfg,
+        let members=webdav_output::restore_archive_limited(cfg,
             required(&flags,"--filename")?,Path::new(required(&flags,"--identity")?),
-            Path::new(required(&flags,"--destination")?))?;
+            Path::new(required(&flags,"--destination")?),flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?)?;
         if json {println!("{}",serde_json::json!({"restored_members":members,"provider":"webdav"}));}
         else {println!("WebDAV remote archive authenticated, {} members restored into NEW destination",members);}
         return Ok(());
