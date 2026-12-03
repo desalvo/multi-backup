@@ -46,7 +46,10 @@ mod linux{
         if !p.offline_attested||!c::safe_path(&p.device)||!p.device.starts_with("/dev")||p.device.canonicalize()?!=p.device{
             return Err("Canonical offline block device attestation required".into());
         }
-        c::parent(&r.destination)?;c::absent(&r.destination)?;
+        let parent=c::parent(&r.destination)?;c::absent(&r.destination)?;
+        if r.destination.extension().and_then(|v|v.to_str())!=Some("age"){return Err("New .age archive required".into());}
+        let stage=tempfile::Builder::new().prefix(".mb-raw-sealed-").tempdir_in(parent)?;
+        let sealed=stage.path().join("sealed.age");
         // O_EXCL with a block device refuses a device already held by a mount.
         let mut f=OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_EXCL|libc::O_CLOEXEC).open(&p.device)?;
         diag::observe(Phase::Authorization,Some("raw-disk"),||device_check(&f,&p))?;
@@ -54,8 +57,13 @@ mod linux{
         // encryption. The exclusive descriptor remains held throughout.
         https_object::pinned_copy(&mut f,std::io::sink(),p.bytes,&p.sha256)?;
         f.seek(SeekFrom::Start(0))?;device_check(&f,&p)?;
-        let (ciphertext_bytes,ciphertext_sha256)=diag::observe(Phase::Transfer,Some("raw-disk"),||https_object::encrypt_reader(&mut f,p.bytes,&p.sha256,&r.recipient,&r.destination))?;
+        let (ciphertext_bytes,ciphertext_sha256)=diag::observe(Phase::Transfer,Some("raw-disk"),||https_object::encrypt_reader(&mut f,p.bytes,&p.sha256,&r.recipient,&sealed))?;
         device_check(&f,&p)?;
+        // Publish only after the final identity/size/read-only proof. The
+        // ciphertext remains in private staging on every prepublication failure.
+        File::open(&sealed)?.sync_all()?;
+        fs::hard_link(&sealed,&r.destination)?;
+        File::open(parent)?.sync_all()?;
         diag::record_bytes(Phase::Integrity,Outcome::Success,"raw-disk",p.bytes,0);
         Ok(serde_json::json!({"plugin":"raw-disk","direction":"b-in","bytes":p.bytes,"sha256":p.sha256,"ciphertext_bytes":ciphertext_bytes,"ciphertext_sha256":ciphertext_sha256,"exclusive_read_only":true,"stage":"preview"}))
     }

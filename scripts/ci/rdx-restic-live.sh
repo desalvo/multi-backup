@@ -6,6 +6,7 @@ test "${GITHUB_ACTIONS:-}" = true && test "${RUNNER_ENVIRONMENT:-}" = github-hos
 W=$(mktemp -d)
 LOOP=""
 cleanup(){
+ if mountpoint -q "$W/borg-ro";then umount "$W/borg-ro";fi
  if mountpoint -q "$W/readonly";then umount "$W/readonly";fi
  if mountpoint -q "$W/media";then umount "$W/media";fi
  if test -n "$LOOP";then losetup -d "$LOOP"||true;fi
@@ -94,3 +95,45 @@ if mb_task b-out '{}' >/dev/null 2>&1;then echo 'FAIL unapproved role';exit 1;fi
 find "$W/repository" -type f -print0 | sort -z | xargs -0 sha256sum > "$W/after.sha"
 cmp "$W/before.sha" "$W/after.sha"
 echo 'PASS signed native Restic read-only snapshot B-In/R-In, exact age recovery, unchanged repository; Borg/Kopia unqualified'
+
+# Genuine Borg 1.x repokey repository, exact archive ID and exact regular item.
+mkdir -m 700 "$W/borg-repo" "$W/borg-ro" "$W/borg-home"
+printf '%s\n' 'disposable-ci-borg-password' > "$W/borg-password"
+export BORG_PASSCOMMAND="/usr/bin/cat $W/borg-password"
+export BORG_BASE_DIR="$W/borg-home"
+borg init --encryption=repokey "$W/borg-repo"
+(cd "$W/source"; borg create "$W/borg-repo::fixture" proof.bin source.age)
+BORG_ID=$(borg info --json "$W/borg-repo::fixture"|jq -er '.archives[0].id')
+test "${#BORG_ID}" = 64
+unset BORG_PASSCOMMAND BORG_BASE_DIR
+find "$W/borg-repo" -type f -print0 | sort -z | xargs -0 sha256sum > "$W/borg-before.sha"
+mount --bind "$W/borg-repo" "$W/borg-ro"
+mount -o remount,bind,ro "$W/borg-ro"
+borg_profile(){
+ jq -n --arg repo "$1" --arg password "$2" --arg id "$3" --arg file "$4" '{engine:"borg",repository:$repo,password_file:$password,snapshot:$id,archive:"fixture",file:$file,offline_attested:true}' > "$5"
+}
+borg_profile "$W/borg-ro" "$W/borg-password" "$BORG_ID" /proof.bin "$W/borg.json"
+borg_profile "$W/borg-ro" "$W/borg-password" "$BORG_ID" /source.age "$W/borg-age.json"
+borg_profile "$W/borg-ro" "$W/borg-password" "$(printf '%064d' 0)" /proof.bin "$W/borg-bad-id.json"
+borg_profile "$W/borg-repo" "$W/borg-password" "$BORG_ID" /proof.bin "$W/borg-rw.json"
+borg_profile "$W/borg-ro" "$W/wrong-password" "$BORG_ID" /proof.bin "$W/borg-wrong.json"
+borg_import(){
+ mb_task b-in "$(jq -n --arg p "$1" --arg d "$W/borg-import.age" --argjson b "$BYTES" --arg s "$SHA" --arg r "$RECIPIENT" '{profile:$p,destination:$d,bytes:$b,sha256:$s,recipient:$r}')"
+}
+for p in borg-bad-id borg-rw borg-wrong;do
+ if borg_import "$W/$p.json" >/dev/null 2>&1;then echo "FAIL Borg negative case $p";exit 1;fi
+done
+test ! -e "$W/borg-import.age"
+borg_import "$W/borg.json"|jq -e '.encrypted and .read_only and .engine=="borg"'
+age -d -i "$W/key" "$W/borg-import.age"|cmp "$W/source/proof.bin" -
+if borg_import "$W/borg.json" >/dev/null 2>&1;then echo 'FAIL Borg duplicate';exit 1;fi
+borg_recover(){
+ mb_task r-in "$(jq -n --arg p "$W/borg-age.json" --arg d "$W/borg-recovered.age" --argjson b "$CBYTES" --arg s "$CSHA" --arg i "$1" '{profile:$p,destination:$d,bytes:$b,sha256:$s,identity:$i}')"
+}
+if borg_recover "$W/wrong-key" >/dev/null 2>&1;then echo 'FAIL Borg wrong age identity';exit 1;fi
+borg_recover "$W/key"|jq -e '.age_authenticated and .read_only and .engine=="borg"'
+cmp "$W/source/source.age" "$W/borg-recovered.age"
+find "$W/borg-repo" -type f -print0 | sort -z | xargs -0 sha256sum > "$W/borg-after.sha"
+cmp "$W/borg-before.sha" "$W/borg-after.sha"
+umount "$W/borg-ro"
+echo 'PASS signed native Borg 1.x pinned archive ordinary-file B-In/R-In; unchanged repository; Kopia pending'

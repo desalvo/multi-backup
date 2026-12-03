@@ -1,4 +1,4 @@
-//! Read-only native Restic snapshot file import. Borg/Kopia remain pending.
+//! Read-only native Restic and Borg 1.x exact file import. Kopia remains pending.
 use serde::Deserialize;
 use std::path::PathBuf;
 use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};
@@ -12,32 +12,96 @@ mod linux{
     use super::*;
     use crate::common as c;
     use multi_backup_core::{https_object,protected_config,plugin_diagnostics::{self as diag,Phase}};
-    use std::{fs,io::Read,process::{Command,Stdio}};
+    use std::{fs,path::Path,os::unix::fs::MetadataExt,process::{Command,Stdio}};
     use zeroize::Zeroizing;
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
-    struct Profile{repository:PathBuf,password_file:PathBuf,snapshot:String,file:PathBuf,offline_attested:bool}
+    struct Profile{repository:PathBuf,password_file:PathBuf,snapshot:String,file:PathBuf,offline_attested:bool,
+        #[serde(default="restic")]engine:String,archive:Option<String>}
+    fn restic()->String{"restic".into()}
     fn pin(s:&str)->bool{s.len()==64&&s.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'))}
-    fn readonly(path:&std::path::Path)->Result<()>{
+    fn readonly(path:&Path)->Result<(u64,u64,u64)>{
         if !c::safe_path(path)||path.canonicalize()?!=path||!fs::symlink_metadata(path)?.is_dir(){return Err("Canonical local repository required".into());}
-        let o=Command::new("/usr/bin/findmnt").args(["-n","-T"]).arg(path).args(["-o","OPTIONS"]).output()?;
-        if !o.status.success()||o.stdout.len()>16384||!std::str::from_utf8(&o.stdout)?.trim().split(',').any(|v|v=="ro"){
-            return Err("Restic repository must be mounted read-only".into());
-        } Ok(())
+        let mut cmd=Command::new("/usr/bin/findmnt");
+        cmd.args(["-n","-T"]).arg(path).args(["-o","ID,OPTIONS"]);
+        let o=c::run(cmd)?;
+        let mut fields=std::str::from_utf8(&o)?.split_whitespace();
+        let id:u64=fields.next().ok_or("Missing mount ID")?.parse()?;
+        let options=fields.next().ok_or("Missing mount options")?;
+        if fields.next().is_some()||!options.split(',').any(|v|v=="ro"){
+            return Err("Repository must be mounted read-only".into());
+        }
+        let m=fs::metadata(path)?;Ok((id,m.dev(),m.ino()))
+    }
+    fn archive_name(name:&str)->bool{
+        !name.is_empty()&&name.len()<=128&&name.as_bytes()[0].is_ascii_alphanumeric()&&
+            name.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'-'|b'_'|b'.'))
+    }
+    fn borg(p:&Profile,stage:&Path)->Result<Command>{
+        let mut cmd=Command::new("/usr/bin/borg");
+        // Only fixed binary + safe-path password command; no arbitrary
+        // executable or shell fragments supplied by the profile.
+        cmd.env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C.UTF-8")
+            .env("HOME",stage).env("BORG_CACHE_DIR",stage.join("cache"))
+            .env("BORG_CONFIG_DIR",stage.join("config"))
+            .env("BORG_SECURITY_DIR",stage.join("security"))
+            .env("BORG_KEYS_DIR",stage.join("keys"))
+            .env("BORG_PASSCOMMAND",format!("/usr/bin/cat {}",p.password_file.display()))
+            .env("BORG_RELOCATED_REPO_ACCESS_IS_OK","no")
+            .env("BORG_UNKNOWN_UNENCRYPTED_REPO_ACCESS_IS_OK","no")
+            .current_dir(stage);
+        Ok(cmd)
+    }
+    fn borg_location(p:&Profile)->Result<String>{
+        let name=p.archive.as_deref().filter(|n|archive_name(n)).ok_or("Exact Borg archive name required")?;
+        Ok(format!("{}::{name}",p.repository.display()))
+    }
+    fn borg_prove(p:&Profile,stage:&Path,bytes:u64)->Result<()>{
+        let location=borg_location(p)?;
+        let mut info=borg(p,stage)?;info.args(["info","--bypass-lock","--json"]).arg(&location);
+        let info:serde_json::Value=serde_json::from_slice(&c::run_with_limit(info,64*1024*1024)?)?;
+        let entries=info["archives"].as_array().filter(|a|a.len()==1).ok_or("Expected one Borg archive")?;
+        if entries[0]["id"].as_str()!=Some(p.snapshot.as_str())||
+           entries[0]["name"].as_str()!=p.archive.as_deref(){return Err("Borg archive fingerprint mismatch".into());}
+        let file=p.file.to_str().and_then(|s|s.strip_prefix('/')).ok_or("Invalid archive file")?;
+        let mut list=borg(p,stage)?;list.args(["list","--bypass-lock","--json-lines","--format","{type}{size}{path}"])
+            .arg(&location).arg(format!("pf:{file}"));
+        let raw=c::run_with_limit(list,64*1024*1024)?;
+        let mut lines=std::str::from_utf8(&raw)?.lines();
+        let item:serde_json::Value=serde_json::from_str(lines.next().ok_or("Missing Borg item")?)?;
+        if lines.next().is_some()||item["path"].as_str()!=Some(file)||item["type"]!="-"||item["size"].as_u64()!=Some(bytes){
+            return Err("Borg exact ordinary item size/type mismatch".into());
+        }
+        Ok(())
     }
     pub fn run(role:u32,r:Request)->Result<serde_json::Value>{
         if r.bytes==0||r.bytes>16*1024*1024||!pin(&r.sha256){return Err("Exact bounded file SHA256 required".into());}
         if (role==1&&(r.recipient.is_none()||r.identity.is_some()))||(role==3&&(r.recipient.is_some()||r.identity.is_none())){return Err("Wrong role credentials".into());}
         let p:Profile=c::profile(&r.profile)?;
         if !p.offline_attested||!pin(&p.snapshot)||!c::safe_path(&p.file){return Err("Full snapshot ID, exact file and offline attestation required".into());}
-        readonly(&p.repository)?;c::parent(&p.password_file)?;
+        let proof=readonly(&p.repository)?;c::parent(&p.password_file)?;
+        if role==3{c::parent(r.identity.as_ref().ok_or("Missing identity")?)?;}
+        if !matches!(p.engine.as_str(),"restic"|"borg")||p.engine=="restic"&&p.archive.is_some(){
+            return Err("Unsupported repository engine or unexpected archive name".into());
+        }
         let _password=Zeroizing::new(protected_config::read_owner_only(&p.password_file,65536)?);
         if p.password_file.starts_with(&p.repository){return Err("Password must be separate from repository".into());}
         let parent=c::parent(&r.destination)?;c::absent(&r.destination)?;
         if parent.starts_with(&p.repository)||!r.destination.extension().is_some_and(|e|e=="age"){return Err("New local .age destination required".into());}
         let temp=tempfile::tempdir_in(parent)?;let staged=temp.path().join("import.age");
-        let mut child=Command::new("/usr/bin/restic").args(["--no-lock","--no-cache","-r"]).arg(&p.repository)
-            .arg("--password-file").arg(&p.password_file).arg("dump").arg(&p.snapshot).arg(&p.file)
-            .env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
+        let mut cmd=if p.engine=="restic"{
+            let mut cmd=Command::new("/usr/bin/restic");
+            cmd.args(["--no-lock","--no-cache","-r"]).arg(&p.repository)
+                .arg("--password-file").arg(&p.password_file).arg("dump").arg(&p.snapshot).arg(&p.file)
+                .env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C");
+            cmd
+        }else{
+            borg_prove(&p,temp.path(),r.bytes)?;
+            let mut cmd=borg(&p,temp.path())?;
+            let file=p.file.to_str().and_then(|s|s.strip_prefix('/')).ok_or("Invalid archive file")?;
+            cmd.args(["extract","--bypass-lock","--stdout"]).arg(borg_location(&p)?).arg(format!("pf:{file}"));
+            cmd
+        };
+        let mut child=cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
         let pipe=child.stdout.take().ok_or("Missing Restic data stream")?;
         let result=diag::observe(Phase::Transfer,Some("restic-borg-import"),||{
             if role==1{
@@ -51,9 +115,12 @@ mod linux{
         });
         if result.is_err(){let _=child.kill();}
         let status=child.wait()?;let mut result=result?;
-        if !status.success(){return Err("Native Restic dump failed".into());}
-        readonly(&p.repository)?;fs::hard_link(&staged,&r.destination)?;fs::File::open(parent)?.sync_all()?;
-        result["plugin"]=serde_json::json!("restic-borg-import");result["engine"]=serde_json::json!("restic");
+        if !status.success(){return Err("Native repository extraction failed".into());}
+        if p.engine=="borg"{borg_prove(&p,temp.path(),r.bytes)?;}
+        if readonly(&p.repository)?!=proof{return Err("Repository mount changed".into());}
+        fs::File::open(&staged)?.sync_all()?;
+        fs::hard_link(&staged,&r.destination)?;fs::File::open(parent)?.sync_all()?;
+        result["plugin"]=serde_json::json!("restic-borg-import");result["engine"]=serde_json::json!(p.engine);
         result["direction"]=serde_json::json!(if role==1{"b-in"}else{"r-in"});result["read_only"]=serde_json::json!(true);
         Ok(result)
     }

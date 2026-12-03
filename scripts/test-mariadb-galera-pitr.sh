@@ -189,7 +189,10 @@ if db_task database-backup --profile-json "$WORK/source.json" \
     echo "SECURITY FAILURE: degraded 2-node cluster bypassed backup policy" >&2
     exit 1
 fi
-grep -F 'Galera backup refused' "$WORK/degraded.log"
+# Dynamic workers intentionally suppress native error strings. Independently
+# prove the exact degraded quorum and that no success receipt or snapshot exists.
+test ! -s "$WORK/degraded.json"
+test "$(mysql 13317 "SHOW GLOBAL STATUS LIKE 'wsrep_cluster_size'" | awk '{print $2}')" = 2
 test "$("$CLI" storage list --root "$WORK/store" --identity "$WORK/identity" --json | jq length)" = 1
 docker start "$N3" >/dev/null
 for port in 13316 13317 13318; do ready "$port" 3; done
