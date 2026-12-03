@@ -1,0 +1,123 @@
+name: Publish verified development documentation to main
+on:
+  workflow_run:
+    workflows: ["Source-bound operational documentation"]
+    branches: ["feature/r320-plugin-diagnostics"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Successful source-bound documentation Actions run ID"
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: mb-verified-documents-main
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+      - name: Fetch and authenticate completed documentation run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.source_run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          test "$GITHUB_REPOSITORY" = desalvo/multi-backup
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/mb-run.json"
+          python3 - <<'PY'
+          import json,os,re
+          from pathlib import Path
+          r=json.loads((Path(os.environ["RUNNER_TEMP"])/"mb-run.json").read_text())
+          assert r["name"]=="Source-bound operational documentation"
+          assert r["path"].split("@")[0]==".github/workflows/operational-documentation.yml"
+          assert r["status"]=="completed" and r["conclusion"]=="success"
+          assert r["event"]=="push" and r["head_branch"]=="feature/r320-plugin-diagnostics"
+          assert r["head_repository"]["full_name"]=="desalvo/multi-backup"
+          assert re.fullmatch(r"[a-f0-9]{40}",r["head_sha"])
+          print("Verified source",r["head_sha"],"run",r["id"])
+          PY
+          sha="$(jq -er .head_sha "$RUNNER_TEMP/mb-run.json")"
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name "multi-backup-operational-manuals-$sha" --dir "$RUNNER_TEMP/mb-documents"
+      - name: Publish only eight validated PDFs and provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib,json,os,re,shutil
+          from pathlib import Path
+          root=Path(os.environ["RUNNER_TEMP"])
+          run=json.loads((root/"mb-run.json").read_text())
+          sha=run["head_sha"]; run_id=int(run["id"])
+          source=root/"mb-documents"; docs=Path("docs")
+          previous=docs/"PUBLICATION_MANIFEST.json"
+          if previous.exists():
+              old=json.loads(previous.read_text())
+              if int(old["run_id"])>=run_id:
+                  print("Already published an equal or newer verified run")
+                  raise SystemExit(0)
+          def read_manifest(path):
+              assert path.is_file() and not path.is_symlink() and path.stat().st_size<1000000
+              result=json.loads(path.read_text())
+              assert result["sha"]==sha and int(result["run_id"])==run_id
+              return result
+          manuals=read_manifest(source/"DOCUMENTATION-MANIFEST.json")
+          brochures=read_manifest(source/"brochures"/"BROCHURE-MANIFEST.json")
+          assert manuals["providers"]==37 and manuals["expansion_providers"]==53
+          assert brochures["providers"]==90 and brochures["roles"]==284
+          layout=json.loads((source/"LAYOUT-AUDIT.json").read_text())
+          names={"Multi-Backup-Manuale-Utente-IT.pdf","Multi-Backup-User-Manual-EN.pdf",
+                 "Multi-Backup-Server-Operations-IT.pdf","Multi-Backup-Server-Operations-EN.pdf",
+                 "Multi-Backup-Architecture-IT.pdf","Multi-Backup-Architecture-EN.pdf"}
+          bnames={"Multi-Backup-Brochure-IT.pdf","Multi-Backup-Brochure-EN.pdf"}
+          assert set(manuals["pdf_sha256"])==names and set(layout)==names
+          assert set(brochures["pdf_sha256"])==bnames
+          assert set(manuals["approved_covers"])==names
+          for name,report in layout.items():
+              assert not report["internal_pages_below_half"],name
+              assert report["median_body_vertical_use"]>=.75,name
+          files={}
+          for group,manifest,nset,prefix in [("manuals",manuals,names,source),("brochures",brochures,bnames,source/"brochures")]:
+              target=docs/group
+              target.mkdir(exist_ok=True)
+              for name in sorted(nset):
+                  p=prefix/name
+                  assert p.is_file() and not p.is_symlink() and 10000<p.stat().st_size<50000000
+                  raw=p.read_bytes()
+                  assert raw.startswith(b"%PDF-")
+                  digest=hashlib.sha256(raw).hexdigest()
+                  assert digest==manifest["pdf_sha256"][name]
+                  destination=target/name
+                  assert not destination.is_symlink()
+                  destination.write_bytes(raw)
+                  files[group+"/"+name]=digest
+          record={"schema":1,"sha":sha,"run_id":run_id,"qualification":"development preview; not stable release",
+                  "files":files,"manuals":manuals,"brochures":brochures}
+          previous.write_text(json.dumps(record,indent=2)+"\n")
+          (docs/"PUBLICATION_SHA256SUMS").write_text("".join(f"{h}  {n}\n" for n,h in sorted(files.items())))
+          (docs/"PUBLICATION_STATUS.md").write_text(
+              "# Default manuals and brochures\n\n"
+              f"Verified development documentation from source `{sha}`, Actions run {run_id}. "
+              "Six bilingual manuals/architecture PDFs and two brochures, including the complete final provider/role matrix. "
+              "Documentation-only publication, not a production release or code merge.\n")
+          print("Validated and staged",len(files),"PDFs")
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/manuals docs/brochures docs/PUBLICATION_STATUS.md docs/PUBLICATION_SHA256SUMS docs/PUBLICATION_MANIFEST.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'Publish verified bilingual development manuals architecture and complete brochures'
+          git push origin HEAD:main
