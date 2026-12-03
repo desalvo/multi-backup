@@ -111,7 +111,7 @@ pub fn offers(feed:&Catalog,installed:&Inventory,core:&str,os:&str,arch:&str,cha
             match numeric(&i.manifest.version).cmp(&numeric(&r.version)){
                 std::cmp::Ordering::Less=>"update_available",
                 std::cmp::Ordering::Greater=>"installed_newer",
-                std::cmp::Ordering::Equal if i.manifest.sha256!=r.sha256||i.signer!=r.signer=>"artifact_conflict",
+                std::cmp::Ordering::Equal if i.manifest.sha256!=r.sha256||i.signer!=r.signer||i.manifest.roles.iter().collect::<BTreeSet<_>>()!=r.roles.iter().collect::<BTreeSet<_>>()=>"artifact_conflict",
                 _=>"current"
             }
         }else{"available"};
@@ -191,6 +191,24 @@ mod tests{
         assert_eq!(select("0.1.0","aarch64","early-release")[0].release.version,"2.0.0");
         assert!(select("0.2.0","aarch64","stable").is_empty());
         assert!(select("0.1.0","x86_64","stable").is_empty());
+    }
+    #[test]fn installed_versions_and_same_version_conflicts(){
+        use crate::dynamic_plugins::{Installed,Manifest};
+        let (p,k,f)=fixture();let f=verify(&signed(&k,&f),&p,150,0).unwrap();
+        let r=&f.releases[0];
+        let mut inv=Inventory::default();
+        inv.modules.insert(r.id.clone(),Installed{signer:r.signer.clone(),manifest:Manifest{
+            id:r.id.clone(),version:"1.2.8".into(),abi:ABI,os:r.os.clone(),arch:r.arch.clone(),
+            library:"plugin.so".into(),sha256:r.sha256.clone(),roles:r.roles.clone()
+        }});
+        let status=|i:&Inventory|offers(&f,i,"0.1.0","linux","aarch64","stable").unwrap()[0].status;
+        assert_eq!(status(&inv),"update_available");
+        inv.modules.get_mut(&r.id).unwrap().manifest.version="1.2.9".into();
+        assert_eq!(status(&inv),"current");
+        inv.modules.get_mut(&r.id).unwrap().manifest.sha256="c".repeat(64);
+        assert_eq!(status(&inv),"artifact_conflict");
+        inv.modules.get_mut(&r.id).unwrap().manifest.version="1.3.0".into();
+        assert_eq!(status(&inv),"installed_newer");
     }
     #[test]fn duplicate_release_fails_closed(){
         let(p,k,mut f)=fixture();f.releases.push(f.releases[0].clone());
