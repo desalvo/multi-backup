@@ -7,9 +7,9 @@
 ## r255 — operational manuals and architecture atlas
 
 - r251 consolidated provider gate 47074449593 passed 6/6; merged #75 into integration at 1191782b355110d4dc51e0679ee445452cf76725. Genuine PBS run 47074449671 passed encrypted archive B-Out/R-In with distinct non-admin principals and independent restore.
-- r255 promotes only scoped PBS B-Out/R-In in the candidate catalog; requires exact-source requalification. 28/37 providers with scoped READY; 80/128 applicable roles READY, 33 Preview, 15 Planned, 20 unsupported.
+- r255 now also promotes the bounded PBS VM image B-In path after actual vendor PBS 4.2 CI 47083984761 passed exact-source acquisition and offline byte-identical recovery, including bad SHA/size/inventory/TLS rejection. R-Out native guest restore remains Planned. Candidate catalog 28/37 providers with scoped READY; 81/128 applicable roles READY, 32 Preview, 15 Planned, 20 unsupported. Final combined gate must pass on latest source.
 - r254 Linux restricted workers passed x86_64 and ARM64, but Windows ABI host build failed; fixed on #78 in 5b36d040a4c2ae159ccaad79d1505b435ca87fe8. macOS ARM64 desktop cancellation and security gate remain unresolved. Runtime branch remains separate.
-- Added bilingual 37-provider operational source, 21 reconstructed architecture diagrams, and source-bound PDF generation/validation on pushes and PRs. Publish only verified exact-source PDFs. Current independent plugin lifecycle remains candidate, not operational for compiled providers.
+- Added bilingual 37-provider operational source, 21 reconstructed architecture diagrams, 12 actual native/web/mobile UI captures (web/mobile synthetic API fixture), and source-bound PDF generation/validation on pushes and PRs. 70+23 pages per language, 186 pages total, verified generation and 9 release collector tests on CI 47083984761. The production gate and release assembly now require matching source/run, input/PDF digests and compiled readiness. Current independent plugin lifecycle remains candidate, not operational for compiled providers.
 
 ## Completed in this cycle
 
