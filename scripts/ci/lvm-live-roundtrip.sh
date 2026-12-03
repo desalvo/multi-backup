@@ -36,6 +36,7 @@ dd if="$W/expected.raw" of="/dev/$VG/origin" bs=1M conv=fsync status=none
 lvcreate -s -L 32M -n frozen -pr "$VG/origin"
 udevadm settle
 test "$(blockdev --getro "/dev/$VG/frozen")" = 1
+lvs -o lv_name,lv_attr,origin,segtype,vg_lock_type,lv_size "$VG"
 make_volume(){
   local lv="$1" path="/dev/$VG/$1" vg_id lv_id bytes
   vg_id="$(vgs --noheadings -o vg_uuid "$VG" | xargs)"
