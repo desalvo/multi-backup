@@ -15,6 +15,7 @@ mod cluster_worker;
 mod internal_db_backup;
 mod monitoring;
 mod cloud_api;
+mod release_status;
 use security::SecurityPolicy;
 use dav::DavConfig;
 use smtp::SmtpConfig;
@@ -1048,6 +1049,10 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
         last_smtp_test:Mutex::new(None),
         cluster,agent_proxy_key,
     }));
+    let update_path=std::env::var_os("MULTI_BACKUP_UPDATE_SETTINGS_FILE").map(PathBuf::from)
+        .unwrap_or_else(||state.0.root.parent().unwrap_or(std::path::Path::new("/data")).join("update-settings.json"));
+    // An unavailable notification configuration must never prevent offline backup.
+    if release_status::start(update_path).is_err(){eprintln!("Release notifications unavailable; local operation unaffected");}
     monitoring::start(state.clone()).await?;
     let app=Router::new().route("/healthz",get(health)).route("/readyz",get(readiness))
         .route("/login",get(login_page).post(do_login))
@@ -1056,6 +1061,8 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
         .route("/",get(dashboard))
         .route("/app.css",get(css)).route("/app.js",get(js))
         .route("/api/plugins/catalog",get(plugin_catalog))
+        .route("/api/updates/status",get(release_status::status))
+        .route("/api/updates/settings",post(release_status::settings))
         .route("/api/backups",get(backups))
         .route("/api/cloud/remotes",get(cloud_api::remotes))
         .route("/api/cloud/list",get(cloud_api::list))
