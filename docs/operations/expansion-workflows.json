@@ -2,19 +2,16 @@
   "azure-blob": {
     "access": "hybrid",
     "commands": [
-      "native-object-backup",
-      "native-object-upload",
-      "native-object-recover",
-      "native-object-restore"
+      "dynamic-execute"
     ],
     "it": {
-      "source": "Account e container esatti, file SAS privato HTTPS-only con scope container/blob senza delete; ETag forte. Azurite solo laboratorio loopback.",
+      "source": "Account e container esatti, file SAS privato HTTPS-only con scope container/blob senza delete; ETag forte. Azurite solo laboratorio loopback. Solo modulo dinamico firmato azure-blob, con identità provider vincolata al modulo.",
       "backup": "B-In cifra un blob fissato da ETag/byte/SHA. B-Out autentica age e scrive archive/*.age tramite If-None-Match: *. Limiti 8 MiB dati/16 MiB ciphertext.",
       "restore": "R-In legge la versione ETag e autentica age. R-Out crea restored/* e verifica GET indipendente; conservare ETag e ricevuta.",
       "retention": "Retention e versioning nel container. Nessuna cancellazione automatica; WORM e Azure reale ancora da qualificare."
     },
     "en": {
-      "source": "Exact account/container and private HTTPS-only SAS without delete; strong ETag. Azurite loopback lab only.",
+      "source": "Exact account/container and private HTTPS-only SAS without delete; strong ETag. Azurite loopback lab only. Signed azure-blob dynamic module only; profile identity must match the signed provider.",
       "backup": "B-In encrypts pinned ETag/length/SHA blob. B-Out authenticates age and conditionally creates archive/*.age. 8/16 MiB limits.",
       "restore": "R-In authenticates pinned ciphertext; R-Out creates restored/* and independently reads back. Keep ETag/receipt.",
       "retention": "Provider retention/versioning; no automated delete. Real Azure and WORM not qualified."
@@ -23,19 +20,16 @@
   "gcs": {
     "access": "hybrid",
     "commands": [
-      "native-object-backup",
-      "native-object-upload",
-      "native-object-recover",
-      "native-object-restore"
+      "dynamic-execute"
     ],
     "it": {
-      "source": "Progetto billing, bucket, token OAuth breve in file privato, generation esatta.",
+      "source": "Progetto billing, bucket, token OAuth breve in file privato, generation esatta. Solo modulo dinamico firmato gcs, con identità provider vincolata al modulo.",
       "backup": "B-In legge generation fissata; B-Out age autenticato e ifGenerationMatch=0. 8/16 MiB.",
       "restore": "R-In verifica generation, SHA e age; R-Out nuovo restored/* con GET della generazione creata.",
       "retention": "Retention/versioning del bucket; niente delete automatico. Servizio GCS reale da qualificare."
     },
     "en": {
-      "source": "Billing project, bucket, short-lived OAuth in private file, exact generation.",
+      "source": "Billing project, bucket, short-lived OAuth in private file, exact generation. Signed gcs dynamic module only; profile identity must match the signed provider.",
       "backup": "Pinned generation B-In; authenticated archive B-Out with ifGenerationMatch=0. 8/16 MiB.",
       "restore": "R-In pins generation/SHA/age; R-Out creates restored/* and reads back exact new generation.",
       "retention": "Bucket retention/versioning; no automatic deletion. Actual GCS field pending."

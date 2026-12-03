@@ -40,9 +40,12 @@ age-keygen -o "$W/key" >/dev/null 2>&1
 age-keygen -o "$W/wrong-key" >/dev/null 2>&1
 SHA=$(sha256sum "$W/source.bin" | cut -d' ' -f1);BYTES=$(stat -c %s "$W/source.bin")
 ETAG=$(cat "$W/source-etag")
+source scripts/ci/signed-task-fixture.sh
+MB_TASK_ROOT="$W"; MB_TASK_ID=azure-blob
+MB_TASK_HOST="$(realpath rust/target/debug/multi-backup-plugin-host)"
+mb_sign_fixture azure-blob rust/target/release/libmulti_backup_plugin_azure_blob.so "$W"
 backup(){
- "$CLI" plugins native-object-backup --config "$W/source.json" --object data.bin --version "$1" \
- --expected-bytes "$BYTES" --expected-sha256 "$2" --recipient "$(age-keygen -y "$W/key")" --destination "$W/source.age" --json
+ mb_task b-in "$(jq -n --arg profile "$W/source.json" --arg version "$1" --argjson bytes "$BYTES" --arg sha "$2" --arg recipient "$(age-keygen -y "$W/key")" --arg destination "$W/source.age" '{profile:$profile,object:"data.bin",version:$version,bytes:$bytes,sha256:$sha,recipient:$recipient,destination:$destination}')"
 }
 if backup '"wrong"' "$SHA" >/dev/null 2>&1;then echo 'FAIL wrong ETag';exit 1;fi
 if backup "$ETAG" "$(printf '%064d' 0)" >/dev/null 2>&1;then echo 'FAIL wrong source SHA';exit 1;fi
@@ -51,26 +54,21 @@ backup "$ETAG" "$SHA" > "$W/bin.json"
 age -d -i "$W/key" "$W/source.age" | cmp "$W/source.bin" -
 CSHA=$(sha256sum "$W/source.age" | cut -d' ' -f1);CBYTES=$(stat -c %s "$W/source.age")
 upload(){
- "$CLI" plugins native-object-upload --config "$W/archive.json" --object archive/fixture.age \
- --archive "$W/source.age" --identity "$1" --expected-bytes "$CBYTES" --expected-sha256 "$CSHA" \
- --confirm-target NEW-OBJECT:azure-blob:mbtestaccount:archive:archive/fixture.age --json
+ mb_task b-out "$(jq -n --arg profile "$W/archive.json" --arg archive "$W/source.age" --arg identity "$1" --argjson bytes "$CBYTES" --arg sha "$CSHA" '{profile:$profile,object:"archive/fixture.age",archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:"NEW-OBJECT:azure-blob:mbtestaccount:archive:archive/fixture.age"}')"
 }
 if upload "$W/wrong-key" >/dev/null 2>&1;then echo 'FAIL wrong archive key';exit 1;fi
 upload "$W/key" > "$W/bout.json"
 AV=$(jq -er .version "$W/bout.json")
 if upload "$W/key" >/dev/null 2>&1;then echo 'FAIL duplicate B-Out';exit 1;fi
 recover(){
- "$CLI" plugins native-object-recover --config "$W/archive.json" --object archive/fixture.age \
- --version "$AV" --expected-bytes "$CBYTES" --expected-sha256 "$CSHA" --identity "$1" --destination "$W/recovered.age" --json
+ mb_task r-in "$(jq -n --arg profile "$W/archive.json" --arg version "$AV" --argjson bytes "$CBYTES" --arg sha "$CSHA" --arg identity "$1" --arg destination "$W/recovered.age" '{profile:$profile,object:"archive/fixture.age",version:$version,bytes:$bytes,sha256:$sha,identity:$identity,destination:$destination}')"
 }
 if recover "$W/wrong-key" >/dev/null 2>&1;then echo 'FAIL wrong R-In key';exit 1;fi
 test ! -e "$W/recovered.age"
 recover "$W/key" > "$W/rin.json"
 cmp "$W/source.age" "$W/recovered.age"
 restore(){
- "$CLI" plugins native-object-restore --config "$W/recovery.json" --object "$1" --archive "$W/recovered.age" \
- --identity "$W/key" --expected-bytes "$BYTES" --expected-sha256 "$SHA" \
- --confirm-target "NEW-OBJECT:azure-blob:mbtestaccount:recovery:$1" --json
+ mb_task r-out "$(jq -n --arg profile "$W/recovery.json" --arg object "$1" --arg archive "$W/recovered.age" --arg identity "$W/key" --argjson bytes "$BYTES" --arg sha "$SHA" --arg confirm "NEW-OBJECT:azure-blob:mbtestaccount:recovery:$1" '{profile:$profile,object:$object,archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:$confirm}')"
 }
 restore restored/data.bin > "$W/rout.json"
 if restore restored/data.bin >/dev/null 2>&1;then echo 'FAIL duplicate R-Out';exit 1;fi

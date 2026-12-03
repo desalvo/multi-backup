@@ -437,8 +437,10 @@
         "r-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/azure-blob",
+      "dynamic_field_evidence": null
     },
     {
       "id": "gcs",
@@ -449,8 +451,10 @@
         "r-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/gcs",
+      "dynamic_field_evidence": null
     },
     {
       "id": "swift",

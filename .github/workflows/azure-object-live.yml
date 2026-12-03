@@ -3,7 +3,12 @@ on:
   push:
     branches: ["feature/**"]
     paths:
-      - "rust/src/native_object_cloud.rs"
+      - "rust/plugins/azure-blob/**"
+      - "rust/plugins/gcs/**"
+      - "rust/plugins/object-cloud-common/**"
+      - "scripts/ci/signed-task-fixture.sh"
+      - "rust/src/dynamic_task.rs"
+      - "rust/src/dynamic_plugins.rs"
       - "rust/src/https_object.rs"
       - "rust/src/bin/multi-backup-native.rs"
       - "scripts/ci/azure-object-*"
@@ -19,7 +24,9 @@ jobs:
         with:
           persist-credentials: false
       - run: sudo apt-get update -qq && sudo apt-get install -y age jq openssl ca-certificates python3-venv
-      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+      - run: cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-azure-blob -p multi-backup-plugin-gcs
+      - run: cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-azure-blob
       - run: |
           python3 -m venv .azure-venv
           .azure-venv/bin/pip install azure-storage-blob==12.20.0

@@ -611,6 +611,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-azure-blob"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-ftp-ftps"
 version = "0.1.0"
 dependencies = [
@@ -618,6 +633,21 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-gcs"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
  "url",
  "zeroize",
 ]
