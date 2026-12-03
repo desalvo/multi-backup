@@ -287,7 +287,7 @@ pub fn restore_new_lv(root:&Path,key:&Path,id:&str,target:&NewLv,confirmation:&s
     use rand::RngCore;
     use crate::execution_policy::ThrottledWriter;
     if unsafe{libc::geteuid()}!=0||!name(&target.vg)||!uuid(&target.vg_uuid)||!name(&target.lv)||
-        !target.lv.starts_with("mbrestore_")||!matches!(target.mode,Mode::Local|Mode::ClusterLocal)||
+        !target.lv.starts_with("mbrestore_")||target.fc_backing.len()>32||!matches!(target.mode,Mode::Local|Mode::ClusterLocal)||
         confirmation!=format!("NEW-LV:{}/{}",target.vg_uuid,target.lv){
         return Err("Direct restore requires root, pinned local VG, a new mbrestore_ LV and exact confirmation".into());
     }
@@ -311,7 +311,18 @@ pub fn restore_new_lv(root:&Path,key:&Path,id:&str,target:&NewLv,confirmation:&s
     let mut random=[0u8;16];rand::rngs::OsRng.fill_bytes(&mut random);
     let tag=format!("mb_restore_{}",hex::encode(random));
     let bytes=format!("{}B",entry.bytes);
-    command("lvcreate",&["--yes","--activate","y","--size",&bytes,"--name",&target.lv,"--addtag",&tag,&target.vg])?;
+    let mut args=vec!["--yes","--activate","y","--size",&bytes,"--name",&target.lv,"--addtag",&tag,&target.vg];
+    let mut pv_names=BTreeSet::new();
+    for fc in &target.fc_backing{
+        fc.attest(false,true)?;
+        if !pv_names.insert(fc.device.as_str()){return Err("Duplicate FC PV".into());}
+        let pv=one_row(&command("pvs",&["--reportformat","json","-o","vg_uuid,pv_name",&fc.device])?,"pv")?;
+        if field(&pv,"vg_uuid")?!=target.vg_uuid||fs::canonicalize(field(&pv,"pv_name")?)?!=fs::canonicalize(&fc.device)?{
+            return Err("Pinned FC device is not a PV of the authorized target VG".into());
+        }
+        args.push(&fc.device);
+    }
+    command("lvcreate",&args)?;
     let pathstr=path.to_str().ok_or("Invalid LV path")?;
     let row=one_row(&command("lvs",&["--reportformat","json","-o","vg_uuid,lv_uuid,lv_tags",pathstr])?,"lv")?;
     if field(&row,"vg_uuid")?!=target.vg_uuid||
