@@ -1,3 +1,8 @@
+## r337 — engine-bound PostgreSQL and MySQL signed migration
+
+- r335 signed LTFS/FUSE and mhVTL acceptance 47224097860 PASS, r336 signed RDX/Restic acceptance 47225289012 PASS, six native platform + server contract 47225288678 and core 47225288704 PASS; r336 25 successful, one duplicate skipped and one running at initial check. Tape, RDX and Restic evidence consolidated; 50 expansion lab_verified, 4 GCS candidate, 102 planned. Evidence is bounded to tested scope; no new READY or production dynamic_qualified.
+- Move shared logical DB adapter outside core, remove static CLI dispatch and build separate signed postgresql and mysql cdylibs with fixed engine and role authorization, owner-only profile/credential/key validation, no inherited DB env and suppressed client stderr. Keep full logical streaming encrypted store, exact target confirmation, native create-new restore, Galera/Patroni leader guards; reject wrong engine and existing target. PostgreSQL/MySQL/MariaDB real native test, Galera, binlog PITR, MySQL 8.4 and Patroni labs use actual signed installation via CI-only request adapter. No native physical WAL/GTID orchestration or new production readiness claim. 22 modules/62 roles, 19 prior field evidence; 33 legacy/120 roles still compiled and 35 expansion/102 roles planned. Exact r337 CI pending.
+
 ## r336 — batched independent RDX and native Restic import candidates; avoid duplicate CI
 
 - r335 exact 78fd52c8 partial native regressions green at initial check; virtual tape and remaining checks not yet confirmed. Preserve historical scope; no dynamic READY promotion.

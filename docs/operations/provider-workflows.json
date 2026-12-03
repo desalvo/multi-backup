@@ -591,38 +591,36 @@
   },
   "mysql": {
     "it": {
-      "source": "Un database InnoDB MySQL 8.4/MariaDB 11.4, credenziali DB minime, DDL fermo.",
-      "backup": "Profilo DB sorgente, dump logico full transazionale in age, verifica catena.",
-      "restore": "Profilo DB nuovo e principal restore, conferma engine/host/port/nome, verifica righe/binari; no PITR/Galera.",
+      "source": "Un database InnoDB MySQL 8.4/MariaDB 11.4, credenziali DB minime, DDL fermo. Modulo firmato indipendente mysql; profilo JSON privato con engine corrispondente e credenziali 0600.",
+      "backup": "Profilo DB sorgente, dump logico full transazionale in age, verifica catena. Richiesta B-In: profile,root,identity,label,rate opzionale; store canonico e identity separata.",
+      "restore": "Profilo DB nuovo e principal restore, conferma engine/host/port/nome, verifica righe/binari; no PITR/Galera. R-Out: profile,root,identity,id,confirm,rate opzionale; id completo dal backup; conferma engine:host:port:database. Verificare dati indipendentemente.",
       "retention": "Retention full nello store; binlog, ruoli e grants sono esterni."
     },
     "en": {
-      "source": "One InnoDB MySQL 8.4/MariaDB 11.4 database, least-privilege DB credentials, quiescent DDL.",
-      "backup": "Source DB profile, full transactional logical dump to age, verify chain.",
-      "restore": "New DB profile and restore principal, confirm engine/host/port/name, verify rows/binary; no PITR/Galera.",
+      "source": "One InnoDB MySQL 8.4/MariaDB 11.4 database, least-privilege DB credentials, quiescent DDL. Independent signed mysql module; private JSON profile with matching engine and mode-0600 credentials.",
+      "backup": "Source DB profile, full transactional logical dump to age, verify chain. B-In request: profile,root,identity,label,optional rate; canonical store and separate identity.",
+      "restore": "New DB profile and restore principal, confirm engine/host/port/name, verify rows/binary; no PITR/Galera. R-Out: profile,root,identity,id,confirm,optional rate; full backup ID and engine:host:port:database confirmation. Independently validate data.",
       "retention": "Full backup retention in store; binlogs, roles and grants external."
     },
     "commands": [
-      "database-backup",
-      "database-restore-new"
+      "dynamic-execute"
     ]
   },
   "postgresql": {
     "it": {
-      "source": "Database PostgreSQL 16 singolo, credenziali ristrette, DDL fermo; non intero cluster Patroni.",
-      "backup": "Dump pg_dump custom full da profilo sorgente, cifratura age e verifica.",
-      "restore": "pg_restore su DB nuovo e profilo distinto, conferma destinazione; verifica schema/dati; no owner/ACL/PITR.",
+      "source": "Database PostgreSQL 16 singolo, credenziali ristrette, DDL fermo; non intero cluster Patroni. Modulo firmato indipendente postgresql; profilo JSON privato con engine corrispondente e credenziali 0600.",
+      "backup": "Dump pg_dump custom full da profilo sorgente, cifratura age e verifica. Richiesta B-In: profile,root,identity,label,rate opzionale; store canonico e identity separata.",
+      "restore": "pg_restore su DB nuovo e profilo distinto, conferma destinazione; verifica schema/dati; no owner/ACL/PITR. R-Out: profile,root,identity,id,confirm,rate opzionale; id completo dal backup; conferma engine:host:port:database. Verificare dati indipendentemente.",
       "retention": "Retention store; WAL, globals, ruoli e tablespace gestiti separatamente."
     },
     "en": {
-      "source": "Single PostgreSQL 16 database, restricted credentials, quiescent DDL; not entire Patroni cluster.",
-      "backup": "Full pg_dump custom through source profile, age encryption and verification.",
-      "restore": "pg_restore to new DB with separate profile, confirm destination; verify schema/data; no owner/ACL/PITR.",
+      "source": "Single PostgreSQL 16 database, restricted credentials, quiescent DDL; not entire Patroni cluster. Independent signed postgresql module; private JSON profile with matching engine and mode-0600 credentials.",
+      "backup": "Full pg_dump custom through source profile, age encryption and verification. B-In request: profile,root,identity,label,optional rate; canonical store and separate identity.",
+      "restore": "pg_restore to new DB with separate profile, confirm destination; verify schema/data; no owner/ACL/PITR. R-Out: profile,root,identity,id,confirm,optional rate; full backup ID and engine:host:port:database confirmation. Independently validate data.",
       "retention": "Store retention; WAL, globals, roles and tablespaces separate."
     },
     "commands": [
-      "database-backup",
-      "database-restore-new"
+      "dynamic-execute"
     ]
   },
   "oracle": {

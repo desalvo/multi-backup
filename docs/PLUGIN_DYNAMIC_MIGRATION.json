@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r336",
+  "revision": "r337",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -351,8 +351,10 @@
         "b-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/mysql",
+      "dynamic_field_evidence": null
     },
     {
       "id": "postgresql",
@@ -361,8 +363,10 @@
         "b-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/postgresql",
+      "dynamic_field_evidence": null
     },
     {
       "id": "oracle",
@@ -420,7 +424,7 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/tape-library",
-      "dynamic_field_evidence": null
+      "dynamic_field_evidence": "47224097860: exact 78fd52c89feeb6e6314393b431a094c59b08a019 signed installation, genuine LTFS reference FUSE cartridge I/O and multivolume assembly, mhVTL SCSI LTO-8 changer load/unload, all three jobs PASS. Physical media and LTFS-over-SCSI unqualified."
     },
     {
       "id": "anti-ransomware-vault",
@@ -777,7 +781,7 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/optical-rdx",
-      "dynamic_field_evidence": null
+      "dynamic_field_evidence": "47225289012: exact 22f38a893e07063bc6d87208589e48b99de679fd signed B-Out/R-In, actual ext4 loop-backed mount and read-only remount, independent encrypted readback, wrong media kind/key/confirmation and no-clobber checks PASS. Physical RDX and optical WORM pending."
     },
     {
       "id": "raw-disk",
@@ -1051,7 +1055,7 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/restic-borg-import",
-      "dynamic_field_evidence": null
+      "dynamic_field_evidence": "47225289012: exact 22f38a893e07063bc6d87208589e48b99de679fd native Restic snapshot in read-only mounted repository, signed pinned B-In/R-In, age verification and unchanged repository SHA256, wrong hash/key/RW repository/no-clobber rejection PASS. Single file <=16 MiB only, Borg/Kopia and full tree pending."
     }
   ]
 }
