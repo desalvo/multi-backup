@@ -784,8 +784,12 @@ async function refreshDynamicTasks(){
       if(!window.confirm("Eseguire il task amministrativo "+t.id+" ("+t.role+")?"))return;
       button.disabled=true;result.textContent="Task in esecuzione";
       try{
+        const approval=document.getElementById("recovery-authorization");
+        const headers={"Content-Type":"application/json","X-CSRF-Token":csrf};
+        if(approval.value.trim())headers["X-Multi-Backup-Recovery-Authorization"]=approval.value.trim();
+        approval.value="";
         const r=await fetch("/api/plugins/dynamic/tasks/"+encodeURIComponent(t.id)+"/run",{method:"POST",credentials:"same-origin",
-          headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},
+          headers,
           body:JSON.stringify({confirm:"RUN:"+t.id+":"+t.revision})});
         result.textContent=r.ok?JSON.stringify((await r.json()).receipt,null,2):
           (r.status===409?"Altro task attivo":"Task rifiutato o fallito; verificare configurazione e stato prima di riprovare");

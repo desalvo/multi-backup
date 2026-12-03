@@ -158,6 +158,12 @@ pub async fn run(State(state):State<AppState>,headers:HeaderMap,Path(id):Path<St
         headers.get("x-csrf-token").and_then(|h|h.to_str().ok())!=Some(actor.csrf.as_str()){
         return secure_headers(StatusCode::FORBIDDEN);
     }
+    // The local task may perform a restore or another privileged provider
+    // operation. Preserve the existing independent recovery authorization.
+    if !state.0.security.recovery_ok(&headers){
+        audit_actor(&state.0,"external_plugin_task_approval_denied",&actor.user);
+        return secure_headers(StatusCode::FORBIDDEN);
+    }
     if !token(&id)||body.confirm.len()>160{return secure_headers(StatusCode::BAD_REQUEST);}
     let (Some(service),Some(registry))=(TASKS.get(),REGISTRY.get()) else{return secure_headers(StatusCode::SERVICE_UNAVAILABLE)};
     let Ok(permit)=service.slots.try_acquire() else{return secure_headers(StatusCode::CONFLICT)};
