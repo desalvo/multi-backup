@@ -547,10 +547,10 @@ pub const CATALOG: &[PluginDescriptor] = &[
         "Pinned VG/LV UUIDs, quiescent RO snapshot; verified exclusive lvmlockd lock for shared VG",
         "Dedicated Linux CLI: encrypted snapshot B-In, offline image recovery, encrypted archive B-Out/R-In on exact mounted LV. Local and externally fenced clustered profiles, guarded shared GFS2/DLM archive mount preview; explicit local new-LV raw recovery. No automated fencing or clustered raw provisioning. Generic dispatch disabled").with_san_lvm()
         .with_ready_scope("linux_lvm2_local_classic_snapshot_age_new_lv_readback_ext4_ciphertext_bout_rin; no clustered/fc/thin/automatic-fencing qualification"),
-    PluginDescriptor::new("nvmeof", "NVMe/TCP single-controller namespace (bounded READY candidate)", DataKind::BlockTransport, READY, PREVIEW,
+    PluginDescriptor::new("nvmeof", "NVMe/TCP single-controller namespace (bounded READY candidate)", DataKind::BlockTransport, READY, READY,
         "Externally quiesced read-only namespace, pinned NQN, NSID, WWID, bytes and SHA256",
-        "Dedicated Linux CLI: bounded read-only namespace backup and offline image recovery; new mounted encrypted archive B-Out/R-In and explicitly blank namespace raw R-Out are Preview pending real three-namespace lab. No RDMA/FC, multipath, automatic provisioning or generic dispatch").with_restore_output_stage(PREVIEW)
-        .with_ready_scope("linux_nvme_tcp_pinned_single_controller_readonly_namespace_age_import_offline_image; no remote writes/multipath/RDMA/FC"),
+        "Genuine Linux three-namespace loopback lab: read-only snapshot, offline image, explicitly isolated blank namespace raw restore and exact ext4 mounted encrypted archive B-Out/R-In. No RDMA/FC, multipath, automatic provisioning or generic dispatch").with_restore_output_stage(READY)
+        .with_ready_scope("linux_nvme_tcp_pinned_single_controller_readonly_namespace_age_import_blank_target_readback_ext4_ciphertext_bout_rin; no multipath/RDMA/FC/automatic-provisioning"),
     // Keep the historical "proxmox" ID for backward compatibility with
     // saved jobs, but never conflate a PVE hypervisor with a PBS datastore.
     PluginDescriptor::new("proxmox", "Proxmox Virtual Environment (PVE)", DataKind::Virtualization, PREVIEW, PLAN,
@@ -865,7 +865,7 @@ mod tests {
             ("cephfs", [Stage::Ready,Stage::Preview,Stage::Preview,Stage::Ready]),
             ("rbd", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
             ("iscsi", [Stage::Ready,Stage::Planned,Stage::Planned,Stage::Ready]),
-            ("nvmeof", [Stage::Ready,Stage::Preview,Stage::Preview,Stage::Preview]),
+            ("nvmeof", [Stage::Ready;4]),
             ("lvm", [Stage::Ready;4]),
             ("github", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Planned]),
             ("mysql", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
@@ -970,9 +970,6 @@ mod tests {
                 assert_eq!(entry.backup_input,
                     if matches!(entry.id,"s3"|"ssh"|"webdav"|"mail-server"|"hdfs"|"github"){Stage::Ready}else{Stage::Preview});
                 assert_eq!(entry.restore_output,Stage::Planned);
-            } else if entry.id=="nvmeof" {
-                assert_eq!(entry.backup_input,Stage::Ready);
-                assert_eq!(entry.restore_output,Stage::Preview);
             } else {
                 assert_eq!(entry.backup_input, entry.restore_output);
             }
@@ -1094,9 +1091,9 @@ mod tests {
             assert_eq!(descriptor.kind, DataKind::BlockTransport);
             assert_eq!(descriptor.safety, SafetyProfile::SnapshotBlockDevice);
             assert_eq!(descriptor.backup_input, if id=="fc" {Stage::Preview} else {Stage::Ready});
-            assert_eq!(descriptor.backup_output, if id=="iscsi"{Stage::Planned}else{Stage::Preview});
-            assert_eq!(descriptor.restore_input, if id=="iscsi"{Stage::Planned}else{Stage::Preview});
-            assert_eq!(descriptor.restore_output, if id=="iscsi"{Stage::Ready}else{Stage::Preview});
+            assert_eq!(descriptor.backup_output, match id{"iscsi"=>Stage::Planned,"nvmeof"=>Stage::Ready,_=>Stage::Preview});
+            assert_eq!(descriptor.restore_input, match id{"iscsi"=>Stage::Planned,"nvmeof"=>Stage::Ready,_=>Stage::Preview});
+            assert_eq!(descriptor.restore_output, if id=="fc"{Stage::Preview}else{Stage::Ready});
             assert!(!plan(Mode::Backup, id, "anti-ransomware-vault").unwrap().executable);
             assert!(!plan(Mode::Restore, "anti-ransomware-vault", id).unwrap().executable);
         }
