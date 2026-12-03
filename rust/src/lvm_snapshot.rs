@@ -84,16 +84,32 @@ fn report(v:&Volume,raw:&str,ro:bool)->Res<String>{
     let minor:u32=field(row,"lv_kernel_minor")?.parse()?;
     Ok(format!("{major}:{minor}"))
 }
-fn exclusive_lock(raw:&str,id:&str)->bool{
-    let mut matched=0;
+fn lock_mode(raw:&str,id:&str)->Option<&'static str>{
+    let mut matched=None;
     for line in raw.lines(){
         let w:Vec<_>=line.split_whitespace().collect();
         if w.len()>=4&&w[0]=="LK"&&w[1]=="LV"&&w[3]==id{
-            if w[2]!="ex"{return false;}
-            matched+=1;
+            let mode=match w[2]{"ex"=>"ex","sh"=>"sh",_=>return None};
+            if matched.replace(mode).is_some(){return None;}
         }
     }
-    matched==1
+    matched
+}
+#[cfg(test)]
+fn exclusive_lock(raw:&str,id:&str)->bool{lock_mode(raw,id)==Some("ex")}
+
+fn check_cluster_quorum_and_fencing_config()->Res<()>{
+    let quorum=command("corosync-quorumtool",&["-s"])?;
+    if quorum.lines().filter_map(|l|l.split_once(':')).filter(|(k,_)|k.trim()=="Quorate").map(|(_,v)|v.trim()).collect::<Vec<_>>()!=["Yes"]{
+        return Err("Shared DLM volume requires current Corosync quorum".into());
+    }
+    let stonith=command("crm_attribute",&["--type","crm_config","--name","stonith-enabled","--query","--quiet"])?;
+    if stonith.trim()!="true"{return Err("Shared DLM volume requires explicit enabled STONITH".into());}
+    let devices=command("stonith_admin",&["--list-registered"])?;
+    if devices.trim().is_empty(){return Err("No registered cluster fencing device".into());}
+    // These are preflight/live configuration checks, not a fencing proof.
+    // The operator owns the cluster's actual fencing and storage exclusion.
+    Ok(())
 }
 fn attr(p:PathBuf)->Res<String>{let s=fs::read_to_string(p)?;if s.len()>4096{return Err("Oversized sysfs attr".into());}Ok(s.trim().into())}
 fn leaves(p:&Path,depth:u8,seen:&mut BTreeSet<PathBuf>,out:&mut BTreeSet<String>)->Res<()>{
@@ -119,16 +135,29 @@ impl Volume {
         Ok(())
     }
     fn path(&self)->PathBuf{Path::new("/dev").join(&self.vg).join(&self.lv)}
-    pub(crate) fn attest(&self,ro:bool)->Res<String>{
+    pub(crate) fn attest(&self,ro:bool)->Res<String>{Ok(self.attest_access(ro,false)?.0)}
+    pub(crate) fn attest_mount(&self)->Res<(String,bool)>{self.attest_access(false,true)}
+    fn attest_access(&self,ro:bool,allow_shared_mount:bool)->Res<(String,bool)>{
         self.validate()?;
         let path=self.path();
         let raw=command("lvs",&["--reportformat","json","--units","b","--nosuffix",
           "-o","vg_name,lv_name,vg_uuid,lv_uuid,lv_attr,lv_size,lv_kernel_major,lv_kernel_minor,vg_lock_type,origin,segtype",
           path.to_str().ok_or("Invalid LV path")?])?;
         let dev=report(self,&raw,ro)?;
+        let mut shared=false;
         if !matches!(self.mode,Mode::Local|Mode::ClusterLocal){
-            if !exclusive_lock(&command("lvmlockctl",&["-i"])?,&self.lv_uuid){
-                return Err("Clustered LV requires a live exclusive lvmlockd lock; shared activation is not accepted".into());
+            let state=command("lvmlockctl",&["-i"])?;
+            match lock_mode(&state,&self.lv_uuid){
+                Some("ex")=>{},
+                Some("sh") if allow_shared_mount&&!ro&&self.mode==Mode::ClusterShared=>{
+                    // Only DLM + a real clustered filesystem can accept
+                    // simultaneous activation; never use ext4/XFS here.
+                    let row=one_row(&raw,"lv")?;
+                    if field(&row,"vg_lock_type")?!="dlm"{return Err("Shared mounted LV requires DLM".into());}
+                    check_cluster_quorum_and_fencing_config()?;
+                    shared=true;
+                },
+                _=>return Err("Missing required live LV lock; shared activation allowed only for a qualified clustered mount".into()),
             }
         }
         let sys=fs::canonicalize(Path::new("/sys/dev/block").join(&dev))?;
@@ -154,7 +183,7 @@ impl Volume {
             }
             if actual!=expected{return Err("LVM backing devices differ from pinned FC topology".into());}
         }
-        Ok(dev)
+        Ok((dev,shared))
     }
 }
 impl Snapshot {
