@@ -47,6 +47,8 @@ fn usage() -> &'static str {
        multi-backup-native plugins cloud-file-import --config PRIVATE_RCLONE.conf --provider ID --path FILE --recipient age1PUBLIC --expected-sha256 SHA --destination NEW.age [--max-bytes N] [--rate-bps N] [--json]
        multi-backup-native plugins cloud-file-upload --config PRIVATE_RCLONE.conf --provider ID --directory DIR --archive FILE.age --identity KEY --expected-sha256 SHA [--max-bytes N] [--rate-bps N] [--json]
        multi-backup-native plugins cloud-file-recover --config PRIVATE_RCLONE.conf --provider ID --path FILE.age --identity KEY --expected-sha256 SHA --destination NEW.age [--max-bytes N] [--rate-bps N] [--json]
+       multi-backup-native plugins google-drive-reserve-id --config PRIVATE.json --confirm-parent RESERVE-GOOGLE-ID:PRINCIPAL:PARENT [--json]
+       multi-backup-native plugins cloud-native-restore --config PRIVATE.json --archive FILE.age --identity KEY --expected-bytes N --expected-sha256 SHA --name restored-NAME [--new-id RESERVED_GOOGLE_ID] --confirm-target NEW-CLOUD:PROVIDER:PRINCIPAL:DRIVE_OR_DASH:PARENT:NAME:NEW_ID_OR_DASH [--rate-bps N] [--json]
        multi-backup-native plugins alfresco-file-backup --config PRIVATE.json --node UUID --parent UUID --expected-bytes N --expected-sha256 SHA --recipient AGE --destination NEW.age [--rate-bps N] [--json]
        multi-backup-native plugins alfresco-archive-upload --config PRIVATE.json --archive FILE.age --identity KEY --parent UUID --name archive-NAME.age --confirm-target NEW-ALFRESCO-ARCHIVE:ORIGIN:USER:PARENT:NAME --expected-bytes N --expected-sha256 SHA [--rate-bps N] [--json]
        multi-backup-native plugins alfresco-archive-recover --config PRIVATE.json --node UUID --parent UUID --identity KEY --expected-bytes N --expected-sha256 SHA --destination NEW.age [--rate-bps N] [--json]
@@ -1031,6 +1033,23 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if json{println!("{}",serde_json::to_string_pretty(&result)?);}
         else{println!("{result}");}
         return Ok(());
+    }
+    if family=="plugins" && command=="google-drive-reserve-id"{
+        if password_stdin{return Err("Cloud OAuth token must use a separate protected file".into());}
+        accepted(&flags,&["--config","--confirm-parent"])?;
+        let c=multi_backup_core::native_cloud_restore::Config::load(Path::new(required(&flags,"--config")?))?;
+        let receipt=multi_backup_core::native_cloud_restore::reserve_google_id(c,required(&flags,"--confirm-parent")?)?;
+        println!("{}",serde_json::to_string_pretty(&receipt)?);return Ok(());
+    }
+    if family=="plugins" && command=="cloud-native-restore"{
+        if password_stdin{return Err("Cloud OAuth token must use a separate protected file".into());}
+        accepted(&flags,&["--config","--archive","--identity","--expected-bytes","--expected-sha256","--name","--new-id","--confirm-target","--rate-bps"])?;
+        let c=multi_backup_core::native_cloud_restore::Config::load(Path::new(required(&flags,"--config")?))?;
+        let receipt=multi_backup_core::native_cloud_restore::restore(c,Path::new(required(&flags,"--archive")?),
+            Path::new(required(&flags,"--identity")?),required(&flags,"--expected-bytes")?.parse()?,
+            required(&flags,"--expected-sha256")?,required(&flags,"--name")?,flags.get("--new-id").copied(),
+            required(&flags,"--confirm-target")?,flags.get("--rate-bps").map(|v|v.parse::<u64>()).transpose()?)?;
+        println!("{}",serde_json::to_string_pretty(&receipt)?);return Ok(());
     }
     if family=="plugins" && matches!(command,"alfresco-file-backup"|"alfresco-archive-upload"|"alfresco-archive-recover"){
         if password_stdin{return Err("Alfresco uses separate age identity and environment credential".into());}

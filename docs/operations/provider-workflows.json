@@ -59,38 +59,41 @@
     "it": {
       "source": "File binario Drive, account OAuth/rclone privato e SHA-256 attestato; non conversione Docs.",
       "backup": "Importa file esatto in .age; carica solo archivio cifrato in directory remota autorizzata, verifica readback.",
-      "restore": "Recupera oggetto cifrato con digest; estrai localmente. Restore nativo Drive non disponibile.",
+      "restore": "Recupera oggetto cifrato con digest; estrai localmente. Restore nativo Drive non disponibile. Candidato nativo: google-drive-reserve-id fissa un ID nuovo (i nomi Drive non sono unici), cloud-native-restore usa POST create con ID riservato, account permissionId e cartella fissati, SHA e byte del file .age decifrato (max 8 MiB) e GET indipendente. Token OAuth breve in file privato, niente PATCH o overwrite. Collaudo account reale necessario.",
       "retention": "Conserva path, digest e ricevuta; non usare eliminazione remota come GC dei chunk."
     },
     "en": {
       "source": "Drive binary file, private OAuth/rclone account and independently attested SHA-256; not Docs conversion.",
       "backup": "Import exact file to .age; upload encrypted archive only to authorized remote directory and verify readback.",
-      "restore": "Recover ciphertext by digest and extract locally; native Drive restore unavailable.",
+      "restore": "Recover ciphertext by digest and extract locally; native Drive restore unavailable. Native candidate: google-drive-reserve-id allocates a new ID (Drive names are not unique), cloud-native-restore uses POST create with reserved ID, pinned account permissionId and folder, pinned decrypted age bytes/SHA (8 MiB max), independent GET. Short-lived OAuth token in private file, no PATCH/overwrite. Real account acceptance required.",
       "retention": "Keep path, digest and receipt; never use remote deletion as chunk GC."
     },
     "commands": [
       "cloud-file-import",
       "cloud-file-upload",
-      "cloud-file-recover"
+      "cloud-file-recover",
+      "google-drive-reserve-id",
+      "cloud-native-restore"
     ]
   },
   "onedrive": {
     "it": {
       "source": "File OneDrive/SharePoint, account OAuth/rclone personale, path e hash esatti.",
       "backup": "Importa un file binario con digest attestato; deposito con nome nuovo e verifica indipendente.",
-      "restore": "Recupera archivio cifrato fissato e decifra localmente; niente restore nativo su SharePoint.",
+      "restore": "Recupera archivio cifrato fissato e decifra localmente; niente restore nativo su SharePoint. Candidato nativo: cloud-native-restore con account/drive/cartella fissati, sessione Microsoft Graph conflictBehavior=fail, nuovo file e verifica GET tramite URL preautorizzato senza inoltrare token. Max 8 MiB; token breve in file protetto. Collaudo account reale necessario.",
       "retention": "Conserva ricevute e versioni necessarie; policy tenant separate."
     },
     "en": {
       "source": "OneDrive/SharePoint file, personal OAuth/rclone account, exact path and digest.",
       "backup": "Import one attested binary file; store under a new name with independent verification.",
-      "restore": "Recover pinned ciphertext and decrypt locally; no native SharePoint restore.",
+      "restore": "Recover pinned ciphertext and decrypt locally; no native SharePoint restore. Native candidate: cloud-native-restore pins account/drive/folder, Microsoft Graph upload session conflictBehavior=fail, new file and independent GET through preauthorized URL without forwarding token. 8 MiB bound, short-lived token in protected file. Real account acceptance required.",
       "retention": "Keep required receipts and versions; tenant policies are separate."
     },
     "commands": [
       "cloud-file-import",
       "cloud-file-upload",
-      "cloud-file-recover"
+      "cloud-file-recover",
+      "cloud-native-restore"
     ]
   },
   "posix": {
