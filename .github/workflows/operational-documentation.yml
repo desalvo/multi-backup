@@ -89,6 +89,8 @@ jobs:
               assert hashlib.sha256((p/name).read_bytes()).hexdigest()==digest
           print("PASS exact-source documentation manifest",m["providers"],m["diagrams"])
           PY
+      - name: Validate rendered page density and independent plugin chapters
+        run: .docs-venv/bin/python scripts/ci/check-manual-layout.py --directory documentation --catalog /tmp/mb-compiled-catalog.json
       - name: Test release assembly with this generated PDF set and negative fixtures
         run: |
           python3 -m unittest discover -s tests -p test_operational_docs_release.py -v

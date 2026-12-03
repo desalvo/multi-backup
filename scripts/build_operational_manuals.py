@@ -85,7 +85,7 @@ def register_fonts():
         "h2": ParagraphStyle("MBSection", fontName="MB-Bold", fontSize=10.6, leading=14, textColor=TEAL, spaceBefore=6, spaceAfter=2, keepWithNext=True),
         "body": ParagraphStyle("MBBody", fontName="MB", fontSize=10, leading=13.8, textColor=NAVY, spaceAfter=5),
         "small": ParagraphStyle("MBSmall", fontName="MB", fontSize=8.3, leading=12, textColor=MUTED, spaceAfter=5),
-        "code": ParagraphStyle("MBCode", fontName="MB-Mono", fontSize=8.1, leading=11.4, textColor=NAVY, backColor=PALE, borderPadding=4, spaceAfter=6, splitLongWords=True),
+        "code": ParagraphStyle("MBCode", fontName="MB-Mono", fontSize=8.1, leading=10.4, textColor=NAVY, backColor=PALE, borderPadding=3, spaceAfter=3, splitLongWords=True),
         "cell": ParagraphStyle("MBCell", fontName="MB", fontSize=8.4, leading=12, textColor=NAVY, alignment=TA_CENTER),
     }
 
@@ -266,11 +266,40 @@ class Manual(BaseDocTemplate):
             self.notify("TOCEntry",(0,title,self.page,key))
 
 
+class CompactContents(TableOfContents):
+    """Two-column linked index with actual page numbers from multiBuild.
+
+    The left column reads top-to-bottom, followed by the right column.
+    Each title and page number link to the exact chapter heading.
+    """
+    def wrap(self, availWidth, availHeight):
+        entries=self._lastEntries or [(0,"Contents",0,None)]
+        mid=(len(entries)+1)//2
+        style=ParagraphStyle("compact-toc",fontName="MB",fontSize=8.5,leading=10.4,
+                             textColor=NAVY,spaceAfter=0,splitLongWords=True)
+        number=ParagraphStyle("compact-page",parent=style,alignment=2,fontName="MB-Bold")
+        def pair(entry):
+            if entry is None:return ["",""]
+            level,title,page,key=entry
+            text=html.escape(title);num=str(page)
+            if key:
+                text=f'<a href="#{key}">{text}</a>'
+                num=f'<a href="#{key}">{num}</a>'
+            return [Paragraph(text,style),Paragraph(num,number)]
+        rows=[]
+        for i in range(mid):
+            rows.append(pair(entries[i])+[""]+pair(entries[mid+i] if mid+i<len(entries) else None))
+        half=(availWidth-12)/2
+        self._table=Table(rows,colWidths=[half-21,21,12,half-21,21],
+                          style=TableStyle([("VALIGN",(0,0),(-1,-1),"TOP"),
+                            ("TOPPADDING",(0,0),(-1,-1),1),("BOTTOMPADDING",(0,0),(-1,-1),1),
+                            ("LEFTPADDING",(0,0),(-1,-1),0),("RIGHTPADDING",(0,0),(-1,-1),2)]))
+        self.width,self.height=self._table.wrapOn(self.canv,availWidth,availHeight)
+        return self.width,self.height
+
 def toc(story, lang):
     story.append(para("Indice" if lang=="it" else "Contents","title"))
-    t=TableOfContents()
-    t.levelStyles=[ParagraphStyle("toc",fontName="MB",fontSize=8.8,leading=11.2,
-                                  leftIndent=0,rightIndent=10,textColor=NAVY)]
+    t=CompactContents()
     story.extend([t,Spacer(1,5*mm)])
 
 
@@ -384,7 +413,7 @@ def add_screenshots(story, screenshots, lang, selected=None):
         if not p.is_file() or p.is_symlink() or p.stat().st_size<12000:
             raise ValueError("Missing or invalid exact-source screenshot "+filename)
         pic=Image(str(p))
-        factor=min(170*mm/pic.imageWidth,108*mm/pic.imageHeight)
+        factor=min(170*mm/pic.imageWidth,96*mm/pic.imageHeight)
         pic.drawWidth=pic.imageWidth*factor
         pic.drawHeight=pic.imageHeight*factor
         pic.hAlign="CENTER"
@@ -441,7 +470,7 @@ def build_server(path, lang, metadata, catalog, workflows, general, usages, coun
     command_index={}
     for i,p in enumerate(catalog,1):
         pid=p["id"];w=workflows[pid];localized=w[lang]
-        story.extend([para(f"{i:02d} / {pid}","h1"),
+        story.extend([para(f"Plugin {i:02d} / {pid}","h1"),
                       para(p["title"],"subtitle"),
                       para(("Versione: adapter compilato, core " if it else "Version: compiled adapter, core ")+metadata["core"]+
                            ("; stesso build. Nessuna versione autonoma pubblicata." if it else "; matching build. No independent published version."),"small"),

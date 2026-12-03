@@ -267,7 +267,7 @@ def build(lang, screenshots, out, catalog, covers, reserve_approved_cover=False)
             pic.drawWidth=pic.imageWidth*factor;pic.drawHeight=pic.imageHeight*factor;pic.hAlign="CENTER"
             caption=LABELS[lang]["photo"] if typ=="photo" else LABELS[lang]["fixture" if "fixture" in value else "screen"]
             return [KeepTogether([pic,op.para(caption,"small")])]
-        if typ=="diagram":return [op.AtlasDiagram([value])]
+        if typ=="diagram":return [op.AtlasDiagram([[node] for node in value])]
         if typ=="vault_vector":return [VaultVector(value)]
         if typ=="table":
             head,rows=value

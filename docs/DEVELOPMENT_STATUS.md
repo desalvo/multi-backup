@@ -4,6 +4,14 @@
 **Repository:** https://github.com/desalvo/multi-backup  
 **Baseline:** migrated from desalvo/github-backup 0.1.0-r001; new project namespace and plugin architecture.
 
+## r278 — compact manuals and scoped provider qualification
+
+- r275 genuine WebDAV Apache/rclone R-Out and locked B-Out/R-In, Kerberos native HDFS R-Out, SFTP verified 12 MiB multichunk streaming, Alfresco Community REST R-Out and Rust/database/filesystem regressions passed. S3 MinIO and Ceph RGW and Dovecot/Cyrus native two-step recovery previously qualified.
+- r276 catalog: 91 READY / 128 applicable roles, 30 Preview, 7 Planned; 20 unsupported. 29 of 37 providers have some scoped READY; no full production RC. Fixed three old catalog test expectations; Rust focused CI 47112013434 passed.
+- r276 six manuals rendered from exact compiled catalog, all covers and navigation verified (47111310530). User guide and server handbook contain separate chapters for all 37 plugins; no grouped provider chapters. Manual user pages IT 50/EN 49; server IT 50/EN 49; architecture IT 16/EN 15. r278 compacts index into two columns, shrinks only excessive image/CLI spacing, restores individual operational detail and checks actual PDF page density.
+- r277 implements native Alfresco B-In/B-Out/R-In candidate; real lab and exact-head CI pending. No new role promotion without that evidence. External cloud-account, FC fabric, IBM Storage Scale, oVirt and PVE/PBS native guest field qualifications remain separate.
+- Current integration stack is draft #87; no merge to main or RC release.
+
 ## r255 — operational manuals and architecture atlas
 
 - r251 consolidated provider gate 47074449593 passed 6/6; merged #75 into integration at 1191782b355110d4dc51e0679ee445452cf76725. Genuine PBS run 47074449671 passed encrypted archive B-Out/R-In with distinct non-admin principals and independent restore.
