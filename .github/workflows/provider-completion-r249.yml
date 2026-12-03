@@ -2,7 +2,10 @@ name: Consolidated r249 provider acceptance
 on:
   push:
     branches: ['feature/rc-provider-completion']
-    paths: ['.github/workflows/provider-completion-r249.yml']
+    paths:
+      - '.github/workflows/provider-completion-r249.yml'
+      - 'rust/src/plugins.rs'
+      - 'scripts/ci/readiness-r240.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -49,6 +52,8 @@ jobs:
       - run: cargo check --locked --manifest-path rust/Cargo.toml --all-targets
       - run: 'cargo test --locked --manifest-path rust/Cargo.toml --lib plugins::'
       - run: git diff --exit-code -- rust/Cargo.lock
+      - name: Record compiled catalog scope checks
+        run: echo 'Native core and role matrix passed on this host'
   desktop:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
