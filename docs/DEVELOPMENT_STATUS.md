@@ -4,6 +4,10 @@
 **Repository:** https://github.com/desalvo/multi-backup  
 **Baseline:** migrated from desalvo/github-backup 0.1.0-r001; new project namespace and plugin architecture.
 
+## r288 — approved provider expansion and HTTPS candidate
+
+All 53 proposed plugins and their applicable roles approved. Track separately from legacy 37-plugin RC denominator; initial HTTPS B-In/R-In native candidate, real TLS test next. No READY promotion. r287 four push workflows passed.
+
 ## r287 — GitHub remote recovery Preview and provider field gates
 
 - r284 Rust focused CI 47117068682 passed 233 core tests, 2 ignored, including real local Git bare branch/tag create-only recovery and duplicate refusal, AFS FID/volume/cell guards and ciphertext transport. Promote only GitHub R-Out from Planned to Preview; live GitHub API/account qualification is not complete.

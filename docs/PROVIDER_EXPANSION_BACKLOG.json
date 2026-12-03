@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "baseline": "0.1.0-r281",
-  "status": "proposal_only_not_added_to_catalog",
+  "status": "approved_implementation_backlog",
   "roles": {
     "all": [
       "b-in",
@@ -22,7 +22,14 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "Azurite then Azure real account; conditional create, version and immutable policies"
+      "qualification": "Azurite then Azure real account; conditional create, version and immutable policies",
+      "tranche": 1,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "gcs",
@@ -35,7 +42,14 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "generation preconditions, retention policy; fake-gcs-server plus real GCS"
+      "qualification": "generation preconditions, retention policy; fake-gcs-server plus real GCS",
+      "tranche": 1,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "swift",
@@ -48,7 +62,14 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "Keystone scoped token, segments and conditional create; real Swift"
+      "qualification": "Keystone scoped token, segments and conditional create; real Swift",
+      "tranche": 1,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "b2-native",
@@ -61,7 +82,14 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "native authorization, version IDs, Object Lock; isolated account"
+      "qualification": "native authorization, version IDs, Object Lock; isolated account",
+      "tranche": 2,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "azure-files",
@@ -74,7 +102,14 @@
         "r-out"
       ],
       "priority": "medium",
-      "qualification": "share snapshots and conditional file creation; Azure field"
+      "qualification": "share snapshots and conditional file creation; Azure field",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "ftp-ftps",
@@ -87,7 +122,14 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "FTPS mandatory by default; plaintext FTP isolated opt-in; verify server exclusive semantics, never assume RNTO is no-clobber"
+      "qualification": "FTPS mandatory by default; plaintext FTP isolated opt-in; verify server exclusive semantics, never assume RNTO is no-clobber",
+      "tranche": 1,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "rsync",
@@ -100,7 +142,14 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "dedicated SSH/daemon policies, encrypted output, no delete and no overwrite; real rsync"
+      "qualification": "dedicated SSH/daemon policies, encrypted output, no delete and no overwrite; real rsync",
+      "tranche": 1,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "http",
@@ -111,7 +160,12 @@
         "r-in"
       ],
       "priority": "high",
-      "qualification": "HTTPS exact source, SHA and length; no generic write"
+      "qualification": "HTTPS exact source, SHA and length; no generic write",
+      "tranche": 1,
+      "role_status": {
+        "b-in": "candidate",
+        "r-in": "candidate"
+      }
     },
     {
       "id": "box",
@@ -124,7 +178,14 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "user OAuth and exact file/folder IDs, immutable revisions, live account"
+      "qualification": "user OAuth and exact file/folder IDs, immutable revisions, live account",
+      "tranche": 2,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "oci-object",
@@ -137,7 +198,14 @@
         "r-out"
       ],
       "priority": "medium",
-      "qualification": "native OCI auth; S3 compatibility already a separate profile"
+      "qualification": "native OCI auth; S3 compatibility already a separate profile",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "seafile",
@@ -150,7 +218,14 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "native library and encrypted library semantics; real Community"
+      "qualification": "native library and encrypted library semantics; real Community",
+      "tranche": 2,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "pcloud",
@@ -163,7 +238,14 @@
         "r-out"
       ],
       "priority": "medium",
-      "qualification": "live account, folder/object IDs"
+      "qualification": "live account, folder/object IDs",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "mega",
@@ -176,7 +258,14 @@
         "r-out"
       ],
       "priority": "medium",
-      "qualification": "native account, client encryption, live account"
+      "qualification": "native account, client encryption, live account",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "proton-drive",
@@ -189,7 +278,14 @@
         "r-out"
       ],
       "priority": "medium",
-      "qualification": "native E2EE provider; live account and supported SDK"
+      "qualification": "native E2EE provider; live account and supported SDK",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "kdrive",
@@ -202,7 +298,14 @@
         "r-out"
       ],
       "priority": "medium",
-      "qualification": "evaluate native API vs qualified WebDAV profile"
+      "qualification": "evaluate native API vs qualified WebDAV profile",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "storj-native",
@@ -215,7 +318,14 @@
         "r-out"
       ],
       "priority": "medium",
-      "qualification": "native Uplink, scoped grants; S3 gateway is existing profile"
+      "qualification": "native Uplink, scoped grants; S3 gateway is existing profile",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "sia",
@@ -228,7 +338,14 @@
         "r-out"
       ],
       "priority": "low",
-      "qualification": "decentralized storage, contract persistence and real recovery"
+      "qualification": "decentralized storage, contract persistence and real recovery",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "removable",
@@ -241,7 +358,14 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "USB/Thunderbolt/SD/internal, device ID, owner isolation, LUKS2/BitLocker/APFS; cross-platform"
+      "qualification": "USB/Thunderbolt/SD/internal, device ID, owner isolation, LUKS2/BitLocker/APFS; cross-platform",
+      "tranche": 1,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "zfs",
@@ -254,7 +378,14 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "snapshot send/receive, incremental lineage, raw encrypted streams, new datasets"
+      "qualification": "snapshot send/receive, incremental lineage, raw encrypted streams, new datasets",
+      "tranche": 1,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "btrfs",
@@ -267,7 +398,14 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "read-only subvolume, send/receive, parent lineage, new subvolume"
+      "qualification": "read-only subvolume, send/receive, parent lineage, new subvolume",
+      "tranche": 1,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "rados",
@@ -280,7 +418,14 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "cephx minimal pool namespace scopes, exclusive create; real multi-node Ceph"
+      "qualification": "cephx minimal pool namespace scopes, exclusive create; real multi-node Ceph",
+      "tranche": 1,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "beegfs",
@@ -293,7 +438,14 @@
         "r-out"
       ],
       "priority": "medium",
-      "qualification": "real client, snapshot/consistency, metadata limits"
+      "qualification": "real client, snapshot/consistency, metadata limits",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "orangefs",
@@ -306,7 +458,14 @@
         "r-out"
       ],
       "priority": "low",
-      "qualification": "real mount + distinct filesystem verification"
+      "qualification": "real mount + distinct filesystem verification",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "daos",
@@ -319,7 +478,14 @@
         "r-out"
       ],
       "priority": "medium",
-      "qualification": "native containers/objects, snapshots, access control"
+      "qualification": "native containers/objects, snapshots, access control",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "xrootd",
@@ -332,7 +498,14 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "XRootD/SciTokens/X.509, exact file identity and checksum; no assumed create semantics"
+      "qualification": "XRootD/SciTokens/X.509, exact file identity and checksum; no assumed create semantics",
+      "tranche": 2,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "dcache",
@@ -345,7 +518,14 @@
         "r-out"
       ],
       "priority": "medium",
-      "qualification": "reuse XRootD/WebDAV where possible; native namespace/tape policy only if needed"
+      "qualification": "reuse XRootD/WebDAV where possible; native namespace/tape policy only if needed",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "optical-rdx",
@@ -356,7 +536,12 @@
         "r-in"
       ],
       "priority": "medium",
-      "qualification": "media identity, write-once sessions and readback"
+      "qualification": "media identity, write-once sessions and readback",
+      "tranche": 3,
+      "role_status": {
+        "b-out": "planned",
+        "r-in": "planned"
+      }
     },
     {
       "id": "raw-disk",
@@ -367,7 +552,12 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "GPT/MBR, partition ID, offline consistent image, new blank target; bare-metal"
+      "qualification": "GPT/MBR, partition ID, offline consistent image, new blank target; bare-metal",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "mongodb",
@@ -378,7 +568,12 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "logical dump/restore, replica set oplog and sharded consistency later"
+      "qualification": "logical dump/restore, replica set oplog and sharded consistency later",
+      "tranche": 2,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "redis",
@@ -389,7 +584,12 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "RDB, AOF and isolated recovery"
+      "qualification": "RDB, AOF and isolated recovery",
+      "tranche": 2,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "mssql",
@@ -400,7 +600,12 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "native full/diff/log backup and restore, Linux/Windows"
+      "qualification": "native full/diff/log backup and restore, Linux/Windows",
+      "tranche": 2,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "sqlite",
@@ -411,7 +616,12 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "online backup API, integrity_check, new file"
+      "qualification": "online backup API, integrity_check, new file",
+      "tranche": 2,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "etcd",
@@ -422,7 +632,12 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "snapshot save/restore, cluster identity, separate Kubernetes etcd"
+      "qualification": "snapshot save/restore, cluster identity, separate Kubernetes etcd",
+      "tranche": 2,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "opensearch",
@@ -433,7 +648,12 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "native snapshots and repository permissions; isolated restore"
+      "qualification": "native snapshots and repository permissions; isolated restore",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "cassandra",
@@ -444,7 +664,12 @@
         "r-out"
       ],
       "priority": "medium",
-      "qualification": "sstable snapshots, schema and topology"
+      "qualification": "sstable snapshots, schema and topology",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "clickhouse",
@@ -455,7 +680,12 @@
         "r-out"
       ],
       "priority": "medium",
-      "qualification": "native backup and restore, replicated scope"
+      "qualification": "native backup and restore, replicated scope",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "influxdb",
@@ -466,7 +696,12 @@
         "r-out"
       ],
       "priority": "medium",
-      "qualification": "version-aware native backup/restore"
+      "qualification": "version-aware native backup/restore",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "ldap",
@@ -477,7 +712,12 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "LDIF/schema/ACL and isolated directory; sensitive secrets"
+      "qualification": "LDIF/schema/ACL and isolated directory; sensitive secrets",
+      "tranche": 2,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "ad",
@@ -488,7 +728,12 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "system state/domain backup, authoritative vs nonauthoritative restore"
+      "qualification": "system state/domain backup, authoritative vs nonauthoritative restore",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "openstack",
@@ -499,7 +744,12 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "volume/image backup and VM reconstruction, separate Swift transport"
+      "qualification": "volume/image backup and VM reconstruction, separate Swift transport",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "hyperv",
@@ -510,7 +760,12 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "VSS/export, checkpoints, new isolated VM"
+      "qualification": "VSS/export, checkpoints, new isolated VM",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "libvirt",
@@ -521,7 +776,12 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "domain XML, consistent disk and new VM"
+      "qualification": "domain XML, consistent disk and new VM",
+      "tranche": 2,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "xen",
@@ -532,7 +792,12 @@
         "r-out"
       ],
       "priority": "medium",
-      "qualification": "XAPI export, snapshot, isolated import"
+      "qualification": "XAPI export, snapshot, isolated import",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "container",
@@ -543,7 +808,12 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "container config, volumes, images, no live database claim"
+      "qualification": "container config, volumes, images, no live database claim",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "registry",
@@ -554,7 +824,12 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "digest-pinned manifests, blobs, multi-arch, referrers/signatures"
+      "qualification": "digest-pinned manifests, blobs, multi-arch, referrers/signatures",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "gitlab",
@@ -565,7 +840,12 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "repository, metadata, artifact/registry optional; self-hosted isolated test"
+      "qualification": "repository, metadata, artifact/registry optional; self-hosted isolated test",
+      "tranche": 2,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "gitea",
@@ -576,7 +856,12 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "native service backup and restore; repositories and metadata"
+      "qualification": "native service backup and restore; repositories and metadata",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "bitbucket",
@@ -587,7 +872,12 @@
         "r-out"
       ],
       "priority": "medium",
-      "qualification": "repository and API metadata; dedicated account"
+      "qualification": "repository and API metadata; dedicated account",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "m365",
@@ -598,7 +888,12 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "Exchange/SharePoint/Teams object model, Graph, permissions and retention"
+      "qualification": "Exchange/SharePoint/Teams object model, Graph, permissions and retention",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "gworkspace",
@@ -609,7 +904,12 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "Gmail/Drive/Calendar APIs, export and safe item-level restore"
+      "qualification": "Gmail/Drive/Calendar APIs, export and safe item-level restore",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "imap",
@@ -620,7 +920,12 @@
         "r-out"
       ],
       "priority": "high",
-      "qualification": "mailbox IDs, flags and message fidelity; no universal UID preservation"
+      "qualification": "mailbox IDs, flags and message fidelity; no universal UID preservation",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "cmis",
@@ -631,7 +936,12 @@
         "r-out"
       ],
       "priority": "medium",
-      "qualification": "repository-agnostic content and metadata; not duplicate Alfresco REST"
+      "qualification": "repository-agnostic content and metadata; not duplicate Alfresco REST",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      }
     },
     {
       "id": "restic-borg-import",
@@ -642,7 +952,12 @@
         "r-in"
       ],
       "priority": "medium",
-      "qualification": "read-only migration/restore; no claim of repository format compatibility"
+      "qualification": "read-only migration/restore; no claim of repository format compatibility",
+      "tranche": 3,
+      "role_status": {
+        "b-in": "planned",
+        "r-in": "planned"
+      }
     }
   ],
   "references": [
@@ -673,5 +988,7 @@
       "TrueNAS SMB/NFS/S3"
     ],
     "qualification": "Provider-specific real behavior, no silent fallback, least privilege, encrypted archives, explicit create-only restore, independent verification, signed plugin bundles, x86_64/arm64; external field approvals when needed"
-  }
+  },
+  "approved_on": "2026-12-03",
+  "approval": "All proposed providers and roles approved by project owner; preserve scope and prioritization."
 }
