@@ -20,8 +20,11 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update -qq && apt-get install -y --no-install-recommends ca-certificates curl openssl jq age procps && \
     curl --fail --location --retry 4 --silent --show-error https://enterprise.proxmox.com/debian/proxmox-archive-keyring-trixie.gpg -o /usr/share/keyrings/proxmox-archive-keyring.gpg && \
     echo '136673be77aba35dcce385b28737689ad64fd785a797e57897589aed08db6e45  /usr/share/keyrings/proxmox-archive-keyring.gpg' | sha256sum -c - && \
-    printf 'deb [signed-by=/usr/share/keyrings/proxmox-archive-keyring.gpg] https://download.proxmox.com/debian/pbs trixie pbs-no-subscription\n' > /etc/apt/sources.list.d/pbs-test.list && \
-    printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d && chmod 0755 /usr/sbin/policy-rc.d && \
+    printf 'deb [signed-by=/usr/share/keyrings/proxmox-archive-keyring.gpg] https://download.proxmox.com/debian/pbs trixie pbs-no-subscription
+' > /etc/apt/sources.list.d/pbs-test.list && \
+    printf '#!/bin/sh
+exit 101
+' > /usr/sbin/policy-rc.d && chmod 0755 /usr/sbin/policy-rc.d && \
     apt-get update -qq && apt-get install -y --no-install-recommends proxmox-backup-server proxmox-backup-client && \
     rm -rf /var/lib/apt/lists/*
 CMD ["sleep","infinity"]
@@ -31,6 +34,7 @@ docker run -d --name "$NAME" --hostname mb-pbs-r251 --init --network none --tmpf
 docker cp "$CLI" "$NAME:/usr/local/bin/multi-backup-native"
 docker exec -i "$NAME" bash -se <<'INNER' | tee "$W/acceptance.log"
 set -Eeuo pipefail
+trap 'rc=$?; echo "FAIL PBS acceptance at fixture line $LINENO (rc=$rc)" >&2; exit "$rc"' ERR
 umask 077
 D=/tmp/mb-pbs
 mkdir -p "$D" /srv/mbstore
@@ -43,7 +47,9 @@ runuser -u backup -- test -w /var/lib/proxmox-backup/rrdb
 systemd-tmpfiles --create --prefix=/run/proxmox-backup >/dev/null 2>&1 || :
 chmod 0700 "$D"
 # Use the actual installed daemon paths, not a simulator or fake client.
-proxmox-backup-manager cert update --force >/dev/null 2>&1
+if ! proxmox-backup-manager cert update --force >"$D/cert.log" 2>&1;then
+  echo "FAIL PBS certificate initialization";tail -n 15 "$D/cert.log";exit 1
+fi
 API=$(find /usr/lib -type f -name proxmox-backup-api -print -quit)
 PROXY=$(find /usr/lib -type f -name proxmox-backup-proxy -print -quit)
 test -x "$API";test -x "$PROXY"
@@ -54,7 +60,11 @@ API_PID=$!
 PROXY_PID=$!
 ready=0
 for n in $(seq 1 60);do
-  if curl -ksSf https://127.0.0.1:8007/api2/json/version >/dev/null 2>&1;then ready=1;break;fi
+  # The vendor version endpoint requires credentials on PBS 4.2. A 401
+  # proves the TLS proxy is listening, not that any backup has passed.
+  if code=$(curl -ksS --max-time 3 -o /dev/null -w "%{http_code}" https://127.0.0.1:8007/api2/json/version 2>/dev/null);then
+    case "$code" in 200|401) ready=1;break;; esac
+  fi
   if ! kill -0 "$API_PID" 2>/dev/null || ! kill -0 "$PROXY_PID" 2>/dev/null;then break;fi
   sleep 1
 done
@@ -64,6 +74,7 @@ if test "$ready" != 1;then
   exit 1
 fi
 # No insecure TLS in provider traffic. The above health probe does not carry credentials.
+echo "PBS TLS proxy reached; authenticated end-to-end acceptance begins"
 FP=$(openssl x509 -in /etc/proxmox-backup/proxy.pem -noout -fingerprint -sha256 | cut -d= -f2)
 test "${#FP}" = 95
 proxmox-backup-manager datastore create mbstore /srv/mbstore >"$D/datastore.log" 2>&1
@@ -84,7 +95,8 @@ done
 age-keygen -o "$D/key" >/dev/null 2>&1
 RECIPIENT=$(age-keygen -y "$D/key")
 mkdir "$D/source"
-printf 'PBS authenticated ciphertext archive fixture\n' > "$D/source/message.txt"
+printf 'PBS authenticated ciphertext archive fixture
+' > "$D/source/message.txt"
 CLI=/usr/local/bin/multi-backup-native
 CONFIRM=NEW-PBS-ARCHIVE:127.0.0.1:mbstore:/
 if "$CLI" plugins pbs-output-backup --config "$D/mbwriter-config.json" --recovery-config "$D/mbwriter-config.json" --source "$D/source" --recipient "$RECIPIENT" --identity "$D/key" --confirm-target "$CONFIRM";then echo 'FAIL same principal';exit 1;fi
