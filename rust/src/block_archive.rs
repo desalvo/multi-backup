@@ -120,6 +120,7 @@ fn copy(m:&Mount<'_>,src:&Path,dst:&Path,limit:u64,limits:&ExecutionLimits)->Res
 pub fn backup(c:&Config,source:&Path,name:&str,recipient:&str,key:&Path,limits:&ExecutionLimits)->Res<Receipt>{
     filename(name)?;limits.check_host()?;
     let m=Mount::open(c,true)?;
+    if !fs::symlink_metadata(source)?.file_type().is_dir()||!fs::symlink_metadata(key)?.file_type().is_file(){return Err("Source and age identity must be ordinary non-symlink paths".into());}
     let source=fs::canonicalize(source)?;let key=fs::canonicalize(key)?;
     disjoint(&source,&m.root)?;disjoint(&key,&m.root)?;disjoint(&source,&key)?;
     let tmp=tempfile::tempdir()?;disjoint(&source,&fs::canonicalize(tmp.path())?)?;
@@ -147,6 +148,7 @@ pub fn restore(c:&Config,name:&str,key:&Path,dest:&Path,limits:&ExecutionLimits)
     if !dest.is_absolute()||fs::symlink_metadata(dest).is_ok(){return Err("Restore requires a new absolute destination".into());}
     let parent=fs::canonicalize(dest.parent().ok_or("Missing restore parent")?)?;
     let dest=parent.join(dest.file_name().ok_or("Invalid destination")?);
+    if !fs::symlink_metadata(key)?.file_type().is_file(){return Err("Age identity must be an ordinary non-symlink file".into());}
     let key=fs::canonicalize(key)?;disjoint(&dest,&m.root)?;disjoint(&key,&m.root)?;disjoint(&key,&dest)?;
     let tmp=tempfile::tempdir()?;
     let local=tmp.path().join(name);let marker=format!("{name}.sha256");let side=tmp.path().join(&marker);
