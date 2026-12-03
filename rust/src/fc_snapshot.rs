@@ -105,15 +105,14 @@ fn topology(s:&Snapshot,sys:&Path)->Res<String>{
     }
     // Reject a path that belongs to a device-mapper/multipath holder; also
     // deny additional visible SCSI paths with the same WWID. Only one path
-    // is in scope. An unreadable identity fails closed rather than guessing.
+    // is in scope. Refuse an unreadable identity on another SCSI disk.
     if fs::read_dir(block.join("holders"))?.next().is_some(){return Err("FC LUN has block holders".into());}
     for item in fs::read_dir(sys.join("class/block"))?{
         let item=item?;let n=item.file_name();
-        if n.to_str()==Some(name){continue;}
+        let Some(n)=n.to_str() else {continue;};
+        if n==name||device_name(&format!("/dev/{n}")).is_err(){continue;}
         let other=item.path().join("device/wwid");
-        if let Ok(w)=fs::read_to_string(other){
-            if w.trim()==s.expected_wwid{return Err("FC LUN has another visible SCSI path".into());}
-        }
+        if attr(other)?==s.expected_wwid{return Err("FC LUN has another visible SCSI path".into());}
     }
     attr(block.join("dev"))
 }
@@ -138,7 +137,11 @@ impl Read for Checked<'_>{
     }
 }
 pub fn backup(s:&Snapshot,root:&Path,key:&Path,label:&str)->Res<Receipt>{
+    backup_limited(s,root,key,label,&crate::execution_policy::ExecutionLimits::default())
+}
+pub fn backup_limited(s:&Snapshot,root:&Path,key:&Path,label:&str,limits:&crate::execution_policy::ExecutionLimits)->Res<Receipt>{
     s.validate()?;
+    limits.check_host()?;
     if label.trim().is_empty()||label.len()>256{return Err("Invalid backup label".into());}
     if !fs::symlink_metadata(&s.device)?.file_type().is_block_device(){
         return Err("Expected genuine block device before open".into());
@@ -147,7 +150,8 @@ pub fn backup(s:&Snapshot,root:&Path,key:&Path,label:&str)->Res<Receipt>{
     attest(s,&reader)?;
     let store=Store::open(root,key)?;
     let state=Rc::new(RefCell::new(Proof{hash:Sha256::new(),bytes:0}));
-    let mut checked=Checked{reader:&reader,proof:Rc::clone(&state),limit:s.bytes};
+    let checked=Checked{reader:&reader,proof:Rc::clone(&state),limit:s.bytes};
+    let mut checked=crate::execution_policy::ThrottledReader::new(checked,limits.clone())?;
     let name=format!("fc/{}/lun_{}.raw",s.target_wwpn,s.lun);
     let result=store.backup_stream(key,label,"",&name,&mut checked,BackupKind::Full,None,||{
         attest(s,&reader).map_err(|_|"FC LUN changed during backup".to_owned())?;
