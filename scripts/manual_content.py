@@ -287,7 +287,7 @@ CHAPTERS = {
       "Macchine virtuali, SAN e cluster",
       "Acquisisci entità con identità e snapshot verificati.",
       [
-        "PVE/PBS, VMware e oVirt usano profili e formati specifici: inventario, media di backup o esportazione secondo il provider. RBD e iSCSI richiedono snapshot o device isolati. Per NVMe/TCP il percorso dedicato accetta solo namespace esterni quiescenti e read-only, NQN/NSID/WWID e SHA-256 indipendenti, e recupera un file immagine in una directory nuova. Fibre Channel è in anteprima: richiede un LUN read-only a percorso singolo, WWPN initiator/target, LUN, WWID, lunghezza e SHA-256 verificati; non scrive sui LUN. Multipath, LVM condiviso e provisioning remoto non sono qualificati.",
+        "PVE/PBS, VMware e oVirt usano profili e formati specifici: inventario, media di backup o esportazione secondo il provider. RBD e iSCSI richiedono snapshot o device isolati. Per NVMe/TCP il percorso dedicato accetta solo namespace esterni quiescenti e read-only, NQN/NSID/WWID e SHA-256 indipendenti, e recupera un file immagine in una directory nuova. Fibre Channel è in anteprima: richiede un LUN read-only a percorso singolo, WWPN initiator/target, LUN, WWID, lunghezza e SHA-256 verificati; non scrive sui LUN. Multipath e provisioning remoto non sono qualificati; il percorso LVM è descritto nel capitolo seguente.",
         "Kubernetes, OpenShift/OKD e KubeVirt consentono l'esportazione dei manifest selezionati con token a privilegi minimi, paginazione limitata e frequenza API configurabile; non acquisiscono automaticamente Secret, dischi VM, PVC o etcd."
       ],
       [
@@ -305,6 +305,23 @@ CHAPTERS = {
           "Nuova entità"
         ]
       ]
+    ],
+    [
+      "Connettori",
+      "Fibre Channel e LVM: sorgenti e destinazioni",
+      "Separa il trasporto SAN dalla gestione dei volumi logici.",
+      [
+        "B-In FC raw: presenta al nodo Linux un LUN quiescente read-only, con WWPN initiator/target, LUN, WWID, lunghezza e SHA-256 indipendenti. B-In LVM: prepara uno snapshot RO con UUID di VG/LV e digest; per FC+LVM vincola anche tutti i device FC sottostanti. L'immagine cifrata si recupera in una directory nuova.",
+        "B-Out e R-In: monta un filesystem ext4/XFS dedicato su LUN FC diretto oppure LV (anche su FC). Usa il profilo fc-output-backup/restore o lvm-output-backup/restore. Scrittura di soli archivi age nuovi, rilettura e verifica, marker SHA-256 finale e limite di banda configurabile.",
+        "LVM non clustered e cluster-local usano VG locali; shared-exclusive, HA-exclusive e cluster-shared richiedono un VG con DLM/sanlock e lock LV esclusivo verificato. Il cluster deve essere già quorato e fenced dall'amministratore; l'applicazione non effettua fencing. L'attivazione simultanea condivisa è rifiutata."
+      ],
+      [
+        "Prepara snapshot o filesystem su nodo autorizzato; non usare un volume di sistema.",
+        "Fissa UUID, identità FC, mountpoint e chiave in configurazioni private; verifica il profilo e il lock.",
+        "Esegui il backup e controlla la ricevuta; ripristina in una nuova directory, non su un device esistente."
+      ],
+      "Anteprima: provisioning e ripristino raw diretto, multipath, fencing automatico e test di failover cluster non sono ancora qualificati. Il nodo Linux esegue l'I/O; i client remoti non montano direttamente SAN.",
+      ["diagram",["FC / disco","PV / VG / LV","Snapshot o mount","Archivio age"]]
     ],
     [
       "Connettori",
@@ -790,7 +807,7 @@ CHAPTERS = {
       "Virtual machines, SAN and clusters",
       "Capture entities using verified identities and snapshots.",
       [
-        "PVE/PBS, VMware and oVirt use specific profiles and formats: inventory, backup media or exports depending on the provider. RBD and iSCSI require snapshots or isolated devices. The dedicated NVMe/TCP path accepts only externally quiesced read-only namespaces with pinned NQN/NSID/WWID, size and independent SHA-256; recovery creates an image file in a new directory. Fibre Channel is a preview requiring a single-path read-only LUN, pinned initiator/target WWPN, LUN, WWID, length and SHA-256. Neither writes to remote LUNs. Multipath, shared LVM and remote provisioning are not qualified.",
+        "PVE/PBS, VMware and oVirt use specific profiles and formats: inventory, backup media or exports depending on the provider. RBD and iSCSI require snapshots or isolated devices. The dedicated NVMe/TCP path accepts only externally quiesced read-only namespaces with pinned NQN/NSID/WWID, size and independent SHA-256; recovery creates an image file in a new directory. Fibre Channel is a preview requiring a single-path read-only LUN, pinned initiator/target WWPN, LUN, WWID, length and SHA-256. Neither writes to remote LUNs. Multipath and remote provisioning are not qualified; the following chapter covers LVM.",
         "Kubernetes, OpenShift/OKD and KubeVirt can export selected manifests using a least-privilege token, bounded pagination and request pacing; they do not automatically capture Secrets, VM disks, PVCs or etcd."
       ],
       [
@@ -808,6 +825,23 @@ CHAPTERS = {
           "New entity"
         ]
       ]
+    ],
+    [
+      "Connectors",
+      "Fibre Channel and LVM: sources and destinations",
+      "Separate SAN transport from logical volume management.",
+      [
+        "Raw FC B-In: expose an externally quiesced read-only LUN to Linux, with pinned initiator/target WWPN, LUN, WWID, independent length and SHA-256. LVM B-In: prepare a read-only snapshot with VG/LV UUIDs and digest; for FC-backed LVM also pin all underlying FC devices. Recover the encrypted image into a new directory.",
+        "B-Out and R-In: mount a dedicated ext4/XFS filesystem on a direct FC LUN or LV (including FC-backed LVM). Use fc-output-backup/restore or lvm-output-backup/restore. New age archives only, independent readback, final SHA-256 marker and configurable bandwidth limit.",
+        "Local and cluster-local LVM use local VGs; shared-exclusive, HA-exclusive and cluster-shared require a DLM/sanlock VG and a verified exclusive LV lock. The administrator must already establish quorum and fencing; the app does not perform fencing. Concurrent shared activation is rejected."
+      ],
+      [
+        "Prepare a snapshot or filesystem on an authorized node; never use a system volume.",
+        "Pin UUIDs, FC identity, mountpoint and key in private configurations; verify profile and lock.",
+        "Run the backup and verify the receipt; recover into a new directory, never an existing device."
+      ],
+      "Preview: direct raw restore/provisioning, multipath, automated fencing and cluster failover acceptance are not qualified. Linux nodes perform I/O; remote clients do not mount SAN directly.",
+      ["diagram",["FC / disk","PV / VG / LV","Snapshot or mount","Age archive"]]
     ],
     [
       "Connectors",
