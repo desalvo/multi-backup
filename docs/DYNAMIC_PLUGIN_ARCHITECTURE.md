@@ -115,8 +115,10 @@ signed feed publishing job remain prerequisites before mutation is enabled.
 
 The currently compiled provider IDs remain protected against shadowing.
 They must migrate to real dynamic task ABI modules before independent
-installation/uninstallation is advertised as functional. Native desktop
-presentation, cross-platform atomic installation, durable anti-rollback,
+installation/uninstallation is advertised as functional. The desktop preview now
+checks the same feed after unlock and every six hours, shows a distinct banner
+and manual refresh under Plugins; no package is changed. Cross-platform atomic
+installation, durable anti-rollback,
 publisher signing/publishing, restricted execution, and production qualification
 are still open. No production release is authorized by catalog discovery alone.
 
