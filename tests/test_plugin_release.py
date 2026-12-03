@@ -9,6 +9,7 @@ import unittest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts/plugin_release.py"
 PUBLISH = SCRIPT.with_name("publish_plugin_release.py")
+BUNDLE = SCRIPT.with_name("build_plugin_bundle.py")
 
 
 class PluginReleaseTests(unittest.TestCase):
@@ -46,6 +47,14 @@ class PluginReleaseTests(unittest.TestCase):
             public.write_bytes(der[-32:])
             subprocess.run([sys.executable, str(PUBLISH), "--catalog", str(feed),
                             "--catalog-public", str(public), "--packages", str(out)], check=True)
+            bundle = folder / "bundle"
+            subprocess.run([sys.executable, str(BUNDLE), "--catalog", str(feed),
+                            "--catalog-public", str(public), "--packages", str(out),
+                            "--os", "linux", "--arch", "x86_64", "--channel", "stable",
+                            "--output", str(bundle)], check=True)
+            self.assertEqual((bundle / blob.name).read_bytes(), blob.read_bytes())
+            self.assertEqual((bundle / "catalog.json").read_bytes(), feed.read_bytes())
+            self.assertFalse((bundle / "policy.json").exists())
             payload = json.loads(json.loads(feed.read_bytes())["payload"])
             self.assertEqual(payload["sequence"], 1)
             self.assertEqual(payload["releases"], [release])
