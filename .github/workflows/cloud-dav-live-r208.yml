@@ -17,7 +17,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: mb-cloud-dav-real-${{ github.ref }}
+  group: mb-cloud-dav-real-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   real-provider:
