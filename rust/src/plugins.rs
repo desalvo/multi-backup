@@ -953,7 +953,7 @@ mod tests {
             "iscsi", "fc", "lvm", "nvmeof", "glusterfs", "lustre", "gpfs",
             "hdfs", "afs", "alfresco", "owncloud", "nextcloud", "sshfs",
             "oracle", "mail-server"];
-        let outputs = ["posix", "dropbox", "icloud", "s3", "webdav", "cephfs", "nfs", "ssh", "pbs",
+        let outputs = ["posix", "dropbox", "icloud", "s3", "webdav", "cephfs", "rbd", "nfs", "ssh", "pbs",
             "iscsi", "fc", "lvm", "nvmeof", "anti-ransomware-vault", "glusterfs",
             "lustre", "gpfs", "hdfs", "afs", "alfresco", "google-drive", "onedrive",
             "owncloud", "nextcloud", "sshfs", "smb", "proxmox", "tape-library"];
