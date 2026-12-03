@@ -66,7 +66,7 @@ impl Profile{
         }
         let token=Command::new("tokens").env("LC_ALL","C").stdin(Stdio::null()).stderr(Stdio::null()).output()?;
         if !token.status.success()||token.stdout.len()>32768||
-            !String::from_utf8(token.stdout)?.lines().any(|l|l.contains(&format!("afs@{}",self.cell))&&l.contains("[Expires")){
+            !String::from_utf8(token.stdout)?.lines().any(|l|l.contains(&format!("afs@{} ",self.cell))&&l.contains("[Expires")){
             return Err("Authenticated AFS cell token required".into())
         }
         let rights=fs_call(&["getcalleraccess","-path",m])?;
@@ -112,6 +112,7 @@ const MAX:u64=32*1024*1024*1024;
 pub fn backup(profile:Profile,source:&Path,filename:&str,recipient:&str,identity:&Path,confirm:&str,rate:Option<u64>)->Result<Value>{
     if !name(filename)||confirm!=profile.confirmation(filename){return Err("Exact AFS volume ID/new archive confirmation required".into())}
     let mount=profile.prove(true)?;
+    if !fs::symlink_metadata(source)?.is_dir()||!fs::symlink_metadata(identity)?.is_file(){return Err("Ordinary source directory and private identity required".into())}
     let source=source.canonicalize()?;let identity=identity.canonicalize()?;
     if source.starts_with(&mount)||mount.starts_with(&source)||identity.starts_with(&mount)||identity.starts_with(&source){
         return Err("Source, private identity and AFS destination must be separate".into())

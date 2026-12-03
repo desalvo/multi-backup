@@ -531,7 +531,7 @@ fn copy_recovery_tree(source:&Path,dest:&Path)->GithubResult<()>{
     Ok(())
 }
 fn pinned_git_refs(raw:&[u8])->GithubResult<Vec<(String,String)>>{
-    let mut refs=Vec::new();
+    let mut refs:Vec<(String,String)>=Vec::new();
     for line in std::str::from_utf8(raw)?.lines(){
         let mut parts=line.splitn(3,' ');
         let name=parts.next().unwrap_or("");

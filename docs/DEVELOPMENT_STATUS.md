@@ -4,6 +4,12 @@
 **Repository:** https://github.com/desalvo/multi-backup  
 **Baseline:** migrated from desalvo/github-backup 0.1.0-r001; new project namespace and plugin architecture.
 
+## r284 — protocol gap analysis and existing-role candidates
+
+- r281 all four push CI workflows PASS, including desktop catalog correction. Catalog baseline 94 READY, 29 Preview, 5 Planned, 20 unsupported (128 applicable).
+- r282 implements GitHub R-Out candidate (private personal repository, Actions disabled, atomic create-only refs). r283 implements AFS encrypted archive B-Out/R-In candidate with exact cell/volume ID and independent readback; protected real-cell acceptance extended. r284 fixes Rust type inference discovered by r282 CI and records new provider research proposals in separate backlog. Pending exact-source CI; no READY promotions yet. External accounts and AFS lab require approved isolated environments.
+- New protocol backlog: docs/PROVIDER_EXPANSION_BACKLOG.md and docs/PROVIDER_EXPANSION_BACKLOG.json. This is a separate proposal, not part of the existing 128-role RC denominator.
+
 ## r279 — Alfresco all four roles qualified
 
 - Genuine Community REST CI 47112518578 passed native B-In, encrypted create-only B-Out, pinned authenticated R-In and R-Out, including wrong key/hash and duplicate refusal. Promote remaining three Alfresco roles within single-document byte scope (8 MiB plaintext/16 MiB ciphertext); lab used admin account, delegated production field certification and full repository metadata are still excluded.

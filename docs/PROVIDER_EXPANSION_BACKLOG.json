@@ -1,0 +1,677 @@
+{
+  "schema": 1,
+  "baseline": "0.1.0-r281",
+  "status": "proposal_only_not_added_to_catalog",
+  "roles": {
+    "all": [
+      "b-in",
+      "b-out",
+      "r-in",
+      "r-out"
+    ]
+  },
+  "proposals": [
+    {
+      "id": "azure-blob",
+      "title": "Azure Blob Storage",
+      "category": "object",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "Azurite then Azure real account; conditional create, version and immutable policies"
+    },
+    {
+      "id": "gcs",
+      "title": "Google Cloud Storage",
+      "category": "object",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "generation preconditions, retention policy; fake-gcs-server plus real GCS"
+    },
+    {
+      "id": "swift",
+      "title": "OpenStack Swift",
+      "category": "object",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "Keystone scoped token, segments and conditional create; real Swift"
+    },
+    {
+      "id": "b2-native",
+      "title": "Backblaze B2 native",
+      "category": "object",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "native authorization, version IDs, Object Lock; isolated account"
+    },
+    {
+      "id": "azure-files",
+      "title": "Azure Files REST",
+      "category": "file",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "share snapshots and conditional file creation; Azure field"
+    },
+    {
+      "id": "ftp-ftps",
+      "title": "FTP / FTPS",
+      "category": "file",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "FTPS mandatory by default; plaintext FTP isolated opt-in; verify server exclusive semantics, never assume RNTO is no-clobber"
+    },
+    {
+      "id": "rsync",
+      "title": "rsync / rsync over SSH",
+      "category": "file",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "dedicated SSH/daemon policies, encrypted output, no delete and no overwrite; real rsync"
+    },
+    {
+      "id": "http",
+      "title": "HTTP / HTTPS",
+      "category": "file",
+      "roles": [
+        "b-in",
+        "r-in"
+      ],
+      "priority": "high",
+      "qualification": "HTTPS exact source, SHA and length; no generic write"
+    },
+    {
+      "id": "box",
+      "title": "Box",
+      "category": "cloud",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "user OAuth and exact file/folder IDs, immutable revisions, live account"
+    },
+    {
+      "id": "oci-object",
+      "title": "OCI Object Storage native",
+      "category": "object",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "native OCI auth; S3 compatibility already a separate profile"
+    },
+    {
+      "id": "seafile",
+      "title": "Seafile",
+      "category": "cloud",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "native library and encrypted library semantics; real Community"
+    },
+    {
+      "id": "pcloud",
+      "title": "pCloud",
+      "category": "cloud",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "live account, folder/object IDs"
+    },
+    {
+      "id": "mega",
+      "title": "MEGA",
+      "category": "cloud",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "native account, client encryption, live account"
+    },
+    {
+      "id": "proton-drive",
+      "title": "Proton Drive",
+      "category": "cloud",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "native E2EE provider; live account and supported SDK"
+    },
+    {
+      "id": "kdrive",
+      "title": "kDrive",
+      "category": "cloud",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "evaluate native API vs qualified WebDAV profile"
+    },
+    {
+      "id": "storj-native",
+      "title": "Storj native",
+      "category": "object",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "native Uplink, scoped grants; S3 gateway is existing profile"
+    },
+    {
+      "id": "sia",
+      "title": "Sia",
+      "category": "object",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "low",
+      "qualification": "decentralized storage, contract persistence and real recovery"
+    },
+    {
+      "id": "removable",
+      "title": "Local and removable disks",
+      "category": "media",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "USB/Thunderbolt/SD/internal, device ID, owner isolation, LUKS2/BitLocker/APFS; cross-platform"
+    },
+    {
+      "id": "zfs",
+      "title": "OpenZFS",
+      "category": "filesystem",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "snapshot send/receive, incremental lineage, raw encrypted streams, new datasets"
+    },
+    {
+      "id": "btrfs",
+      "title": "Btrfs",
+      "category": "filesystem",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "read-only subvolume, send/receive, parent lineage, new subvolume"
+    },
+    {
+      "id": "rados",
+      "title": "Ceph RADOS native",
+      "category": "object",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "cephx minimal pool namespace scopes, exclusive create; real multi-node Ceph"
+    },
+    {
+      "id": "beegfs",
+      "title": "BeeGFS",
+      "category": "hpc",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "real client, snapshot/consistency, metadata limits"
+    },
+    {
+      "id": "orangefs",
+      "title": "OrangeFS / PVFS",
+      "category": "hpc",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "low",
+      "qualification": "real mount + distinct filesystem verification"
+    },
+    {
+      "id": "daos",
+      "title": "DAOS",
+      "category": "hpc",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "native containers/objects, snapshots, access control"
+    },
+    {
+      "id": "xrootd",
+      "title": "XRootD / EOS",
+      "category": "hpc",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "XRootD/SciTokens/X.509, exact file identity and checksum; no assumed create semantics"
+    },
+    {
+      "id": "dcache",
+      "title": "dCache",
+      "category": "hpc",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "reuse XRootD/WebDAV where possible; native namespace/tape policy only if needed"
+    },
+    {
+      "id": "optical-rdx",
+      "title": "Optical / RDX media",
+      "category": "media",
+      "roles": [
+        "b-out",
+        "r-in"
+      ],
+      "priority": "medium",
+      "qualification": "media identity, write-once sessions and readback"
+    },
+    {
+      "id": "raw-disk",
+      "title": "Raw disk and partition images",
+      "category": "media",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "GPT/MBR, partition ID, offline consistent image, new blank target; bare-metal"
+    },
+    {
+      "id": "mongodb",
+      "title": "MongoDB",
+      "category": "database",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "logical dump/restore, replica set oplog and sharded consistency later"
+    },
+    {
+      "id": "redis",
+      "title": "Redis / Valkey",
+      "category": "database",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "RDB, AOF and isolated recovery"
+    },
+    {
+      "id": "mssql",
+      "title": "Microsoft SQL Server",
+      "category": "database",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "native full/diff/log backup and restore, Linux/Windows"
+    },
+    {
+      "id": "sqlite",
+      "title": "SQLite",
+      "category": "database",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "online backup API, integrity_check, new file"
+    },
+    {
+      "id": "etcd",
+      "title": "etcd",
+      "category": "database",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "snapshot save/restore, cluster identity, separate Kubernetes etcd"
+    },
+    {
+      "id": "opensearch",
+      "title": "OpenSearch / Elasticsearch",
+      "category": "database",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "native snapshots and repository permissions; isolated restore"
+    },
+    {
+      "id": "cassandra",
+      "title": "Cassandra / ScyllaDB",
+      "category": "database",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "sstable snapshots, schema and topology"
+    },
+    {
+      "id": "clickhouse",
+      "title": "ClickHouse",
+      "category": "database",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "native backup and restore, replicated scope"
+    },
+    {
+      "id": "influxdb",
+      "title": "InfluxDB",
+      "category": "database",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "version-aware native backup/restore"
+    },
+    {
+      "id": "ldap",
+      "title": "LDAP / OpenLDAP / 389 DS",
+      "category": "directory",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "LDIF/schema/ACL and isolated directory; sensitive secrets"
+    },
+    {
+      "id": "ad",
+      "title": "Active Directory / Samba AD",
+      "category": "directory",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "system state/domain backup, authoritative vs nonauthoritative restore"
+    },
+    {
+      "id": "openstack",
+      "title": "OpenStack Cinder / Glance / Nova",
+      "category": "virtualization",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "volume/image backup and VM reconstruction, separate Swift transport"
+    },
+    {
+      "id": "hyperv",
+      "title": "Hyper-V",
+      "category": "virtualization",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "VSS/export, checkpoints, new isolated VM"
+    },
+    {
+      "id": "libvirt",
+      "title": "KVM / QEMU / libvirt",
+      "category": "virtualization",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "domain XML, consistent disk and new VM"
+    },
+    {
+      "id": "xen",
+      "title": "XCP-ng / XenServer",
+      "category": "virtualization",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "XAPI export, snapshot, isolated import"
+    },
+    {
+      "id": "container",
+      "title": "Docker / Podman / OCI volumes",
+      "category": "application",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "container config, volumes, images, no live database claim"
+    },
+    {
+      "id": "registry",
+      "title": "OCI registry / Harbor",
+      "category": "application",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "digest-pinned manifests, blobs, multi-arch, referrers/signatures"
+    },
+    {
+      "id": "gitlab",
+      "title": "GitLab",
+      "category": "application",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "repository, metadata, artifact/registry optional; self-hosted isolated test"
+    },
+    {
+      "id": "gitea",
+      "title": "Gitea / Forgejo",
+      "category": "application",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "native service backup and restore; repositories and metadata"
+    },
+    {
+      "id": "bitbucket",
+      "title": "Bitbucket",
+      "category": "application",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "repository and API metadata; dedicated account"
+    },
+    {
+      "id": "m365",
+      "title": "Microsoft 365",
+      "category": "saas",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "Exchange/SharePoint/Teams object model, Graph, permissions and retention"
+    },
+    {
+      "id": "gworkspace",
+      "title": "Google Workspace",
+      "category": "saas",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "Gmail/Drive/Calendar APIs, export and safe item-level restore"
+    },
+    {
+      "id": "imap",
+      "title": "IMAP / IMAPS",
+      "category": "mail",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "high",
+      "qualification": "mailbox IDs, flags and message fidelity; no universal UID preservation"
+    },
+    {
+      "id": "cmis",
+      "title": "CMIS",
+      "category": "document",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "priority": "medium",
+      "qualification": "repository-agnostic content and metadata; not duplicate Alfresco REST"
+    },
+    {
+      "id": "restic-borg-import",
+      "title": "Restic / Borg / Kopia import",
+      "category": "interoperability",
+      "roles": [
+        "b-in",
+        "r-in"
+      ],
+      "priority": "medium",
+      "qualification": "read-only migration/restore; no claim of repository format compatibility"
+    }
+  ],
+  "references": [
+    "https://rclone.org/",
+    "https://rclone.org/tiers/",
+    "https://restic.readthedocs.io/en/stable/",
+    "https://docs.openstack.org/cinder/latest/",
+    "https://xrootd.org/docs.html",
+    "https://www.mongodb.com/docs/manual/core/backups/",
+    "https://redis.io/docs/latest/management/persistence/"
+  ],
+  "policy": {
+    "new_proposals_do_not_change_current_rc_denominator": true,
+    "prefer_existing_protocol_profiles": [
+      "AWS S3",
+      "Wasabi",
+      "Cloudflare R2",
+      "OVH",
+      "Hetzner",
+      "Scaleway",
+      "DigitalOcean Spaces",
+      "RustFS",
+      "Garage",
+      "SeaweedFS",
+      "AIStore",
+      "NetApp SMB/NFS/S3",
+      "Synology SMB/NFS/SFTP/WebDAV",
+      "TrueNAS SMB/NFS/S3"
+    ],
+    "qualification": "Provider-specific real behavior, no silent fallback, least privilege, encrypted archives, explicit create-only restore, independent verification, signed plugin bundles, x86_64/arm64; external field approvals when needed"
+  }
+}
