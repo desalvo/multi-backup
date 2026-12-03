@@ -11,7 +11,7 @@ type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 
 #[derive(Clone,Copy,Debug,Serialize,Deserialize,PartialEq,Eq)]
 #[serde(rename_all="snake_case")]
-pub enum Phase { PluginCommand, Backup, Restore, BackupInput, BackupOutput, RestoreInput, RestoreOutput, ModuleProbe, Authorization, Launch, Verify, Timeout, Transfer, Cleanup, Manual }
+pub enum Phase { PluginCommand, Backup, Restore, BackupInput, BackupOutput, RestoreInput, RestoreOutput, ModuleProbe, Authorization, Launch, Verify, Timeout, Transfer, Cleanup, Manual, RequestHead, RequestGet, RequestPut, Lock, Integrity }
 #[derive(Clone,Copy,Debug,Serialize,Deserialize,PartialEq,Eq)]
 #[serde(rename_all="snake_case")]
 pub enum Outcome { Started, Success, Failed, Interrupted }
@@ -20,6 +20,8 @@ pub enum Outcome { Started, Success, Failed, Interrupted }
 struct Event {
     sequence:u64, unix_ms:u64, elapsed_ms:u64, phase:Phase, outcome:Outcome,
     provider:Option<String>,
+    #[serde(default)] http_status:Option<u16>,
+    #[serde(default)] byte_count:Option<u64>,
 }
 struct Inner { file:File, count:u64, bytes:u64, fault:bool }
 thread_local! {
@@ -97,6 +99,17 @@ fn provider_id(provider:Option<&str>)->Option<String>{
     })
 }
 pub fn record(phase:Phase,outcome:Outcome,provider:Option<&str>,elapsed_ms:u64){
+    emit(phase,outcome,provider,elapsed_ms,None,None);
+}
+/// Only a numeric HTTP status is accepted. Never headers, body or endpoint.
+pub fn record_http(phase:Phase,outcome:Outcome,provider:&str,status:Option<u16>,elapsed_ms:u64){
+    emit(phase,outcome,Some(provider),elapsed_ms,status.filter(|v|(100..=599).contains(v)),None);
+}
+/// Aggregate byte counts, never individual object/file names.
+pub fn record_bytes(phase:Phase,outcome:Outcome,provider:&str,bytes:u64,elapsed_ms:u64){
+    emit(phase,outcome,Some(provider),elapsed_ms,None,Some(bytes));
+}
+fn emit(phase:Phase,outcome:Outcome,provider:Option<&str>,elapsed_ms:u64,http_status:Option<u16>,byte_count:Option<u64>){
     ACTIVE.with(|a|{
         let slot=a.borrow();
         let Some(inner)=slot.as_ref() else{return};
@@ -104,7 +117,7 @@ pub fn record(phase:Phase,outcome:Outcome,provider:Option<&str>,elapsed_ms:u64){
         if i.fault||i.count>=MAX_EVENTS{return;}
         let unix_ms=SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis()
             .min(u64::MAX as u128) as u64;
-        let event=Event{sequence:i.count,unix_ms,elapsed_ms,phase,outcome,provider:provider_id(provider)};
+        let event=Event{sequence:i.count,unix_ms,elapsed_ms,phase,outcome,provider:provider_id(provider),http_status,byte_count};
         let Ok(mut line)=serde_json::to_vec(&event) else{i.fault=true;return;};
         line.push(b'\n');
         if i.bytes.saturating_add(line.len() as u64)>MAX_JOURNAL{i.fault=true;return;}
@@ -147,7 +160,7 @@ pub fn recover(root:&Path,id:&str)->Result<Vec<u8>>{
     for line in &mut lines{
         if !line.ends_with(b"\n"){incomplete=true;break;}
         let event:Event=serde_json::from_slice(line)?;
-        if event.sequence!=events.len() as u64||event.sequence>=MAX_EVENTS||
+        if event.sequence!=events.len() as u64||event.sequence>=MAX_EVENTS||event.http_status.is_some_and(|s|!(100..=599).contains(&s))||
             event.provider.as_deref().is_some_and(|p|provider_id(Some(p)).is_none()){
             return Err("Invalid diagnostic event".into());
         }
@@ -195,10 +208,15 @@ mod tests{
     #[test]fn journal_is_scoped_and_excludes_raw_errors(){
         let r=root();let a=Session::start(true,r.path()).unwrap().unwrap();
         let b=Session::start(true,r.path()).unwrap().unwrap();
-        let e:std::result::Result<(),&str>=a.scope(||observe(Phase::Backup,Some("posix"),||Err("private error text")));
+        let e:std::result::Result<(),&str>=a.scope(||{
+            record_http(Phase::RequestHead,Outcome::Failed,"swift",Some(404),12);
+            record_bytes(Phase::Transfer,Outcome::Success,"swift",1024,30);
+            observe(Phase::Backup,Some("posix"),||Err("private error text"))
+        });
         assert!(e.is_err());
         let raw=fs::read_to_string(a.directory.join("events.jsonl")).unwrap();
         assert!(raw.contains("posix")&&raw.contains("failed")&&!raw.contains("private error text"));
+        assert!(raw.contains("\"http_status\":404")&&raw.contains("\"byte_count\":1024"));
         assert!(!fs::read_to_string(b.directory.join("events.jsonl")).unwrap().contains("failed"));
         let bundle=a.export().unwrap();
         let mut archive=tar::Archive::new(flate2::read::GzDecoder::new(bundle.as_slice()));
