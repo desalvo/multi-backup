@@ -337,3 +337,105 @@ impl Store{
         self.save(&s)
     }
 }
+
+#[cfg(test)]
+mod tests{
+    use super::*;
+    use ring::signature::{Ed25519KeyPair,KeyPair};
+    use crate::dynamic_plugins::{Approval,Manifest,ABI};
+    use std::collections::BTreeSet;
+    fn package(key:&Ed25519KeyPair,version:&str,bytes:&[u8])->(Release,Vec<u8>){
+        let roles=vec!["b-in".into()];
+        let signer=digest(key.public_key().as_ref());
+        let manifest=Manifest{id:"lifecycle-test".into(),version:version.into(),abi:ABI,
+            os:std::env::consts::OS.into(),arch:std::env::consts::ARCH.into(),
+            library:library_name().into(),sha256:digest(bytes),roles:roles.clone()};
+        let raw=serde_json::to_vec(&manifest).unwrap();
+        let package=serde_json::to_vec(&Package{schema:1,manifest:STANDARD.encode(&raw),
+            signature:STANDARD.encode(key.sign(&raw).as_ref()),library:STANDARD.encode(bytes)}).unwrap();
+        (Release{id:manifest.id,version:manifest.version,abi:ABI,core_min:"0.1.0".into(),
+            core_max_exclusive:"0.2.0".into(),os:manifest.os,arch:manifest.arch,
+            sha256:manifest.sha256,signer,roles,package_sha256:digest(&package),
+            package_bytes:package.len() as u64,channel:"stable".into()},package)
+    }
+    fn feed(key:&Ed25519KeyPair,seq:u64,releases:Vec<Release>)->Vec<u8>{
+        let payload=serde_json::to_string(&Catalog{schema:1,sequence:seq,issued_at:100,expires_at:200,releases}).unwrap();
+        serde_json::to_vec(&serde_json::json!({"payload":payload,"signature":hex::encode(key.sign(payload.as_bytes()).as_ref())})).unwrap()
+    }
+    fn approve(path:&Path,key:&Ed25519KeyPair,r:&Release){
+        let policy=Policy{schema:1,keys:vec![hex::encode(key.public_key().as_ref())],
+            approved:BTreeMap::from([(r.id.clone(),Approval{version:r.version.clone(),sha256:r.sha256.clone(),
+                signer:r.signer.clone(),roles:r.roles.clone()})]),revoked_signers:BTreeSet::new(),revoked_digests:BTreeSet::new()};
+        if path.exists(){fs::remove_file(path).unwrap();}
+        private_file(path,&serde_json::to_vec(&policy).unwrap()).unwrap();
+    }
+    fn request(action:Action,generation:u64,r:Option<&Release>)->Request{
+        Request{action,id:"lifecycle-test".into(),generation,
+            version:r.map(|r|r.version.clone()),package_sha256:r.map(|r|r.package_sha256.clone())}
+    }
+    #[test]fn complete_lifecycle_and_fail_closed_reapproval(){
+        let base=tempfile::tempdir().unwrap();
+        #[cfg(unix)]{
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(base.path(),fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        let policy=base.path().join("policy.json");
+        let store=Store::new(base.path().to_owned(),policy.clone()).unwrap();
+        let key=Ed25519KeyPair::from_seed_unchecked(&[12;32]).unwrap();
+        let (one,b1)=package(&key,"0.1.1",b"fixture one; never executable");
+        let (two,b2)=package(&key,"0.1.2",b"fixture two; never executable");
+        let f1=feed(&key,1,vec![one.clone()]);
+        let f2=feed(&key,2,vec![two.clone()]);
+        approve(&policy,&key,&one);
+        let download1=|_:&Release|Ok(b1.clone());
+        let download2=|_:&Release|Ok(b2.clone());
+        let offline=|_:&Release|->Result<Vec<u8>>{Err("network not expected".into())};
+        store.apply_with(&request(Action::Install,0,Some(&one)),"stable",150,Some(&f1),&download1).unwrap();
+        assert_eq!(store.snapshot("stable").unwrap().generation,1);
+        assert!(store.apply_with(&request(Action::Disable,0,None),"stable",150,None,&offline).is_err());
+        store.apply_with(&request(Action::Disable,1,None),"stable",150,None,&offline).unwrap();
+        assert!(!store.snapshot("stable").unwrap().entries[&one.id].enabled);
+        assert!(store.apply_with(&request(Action::Update,2,Some(&two)),"stable",150,Some(&f2),&download2).is_err());
+        assert_eq!(store.snapshot("stable").unwrap().generation,2);
+        approve(&policy,&key,&two);
+        assert!(store.apply_with(&request(Action::Update,2,Some(&two)),"stable",150,Some(&f2),&download1).is_err());
+        store.apply_with(&request(Action::Update,2,Some(&two)),"stable",150,Some(&f2),&download2).unwrap();
+        let s=store.snapshot("stable").unwrap();
+        assert_eq!(s.entries[&one.id].current.version,two.version);
+        assert!(!s.entries[&one.id].enabled);
+        assert!(store.apply_with(&request(Action::Rollback,3,None),"stable",150,None,&offline).is_err());
+        approve(&policy,&key,&one);
+        store.apply_with(&request(Action::Rollback,3,None),"stable",150,None,&offline).unwrap();
+        store.apply_with(&request(Action::Enable,4,None),"stable",150,None,&offline).unwrap();
+        store.apply_with(&request(Action::Remove,5,None),"stable",150,None,&offline).unwrap();
+        let reopened=Store::new(base.path().to_owned(),policy.clone()).unwrap();
+        let state=reopened.snapshot("stable").unwrap();
+        assert!(state.entries[&one.id].removed);
+        assert!(state.inventory.modules.is_empty());
+        assert!(reopened.apply_with(&request(Action::Enable,6,None),"stable",150,None,&offline).is_err());
+        assert!(reopened.apply_with(&request(Action::Install,6,Some(&one)),"stable",150,Some(&f1),&download1).is_err());
+        let conflict=feed(&key,2,vec![one.clone()]);
+        assert!(reopened.apply_with(&request(Action::Install,6,Some(&one)),"stable",150,Some(&conflict),&download1).is_err());
+        let f3=feed(&key,3,vec![one.clone()]);
+        reopened.apply_with(&request(Action::Install,6,Some(&one)),"stable",150,Some(&f3),&download1).unwrap();
+        assert!(reopened.snapshot("stable").unwrap().entries[&one.id].enabled);
+        assert!(reopened.snapshot("stable").unwrap().verified[&one.id]);
+    }
+    #[test]fn concurrent_writer_and_corrupt_state_are_rejected(){
+        let base=tempfile::tempdir().unwrap();
+        #[cfg(unix)]{
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(base.path(),fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        let policy=base.path().join("policy.json");
+        let key=Ed25519KeyPair::from_seed_unchecked(&[13;32]).unwrap();
+        let(r,_)=package(&key,"0.1.1",b"fixture");
+        approve(&policy,&key,&r);
+        let store=Store::new(base.path().to_owned(),policy).unwrap();
+        let held=store.lock().unwrap();
+        assert!(store.snapshot("stable").is_err());
+        drop(held);
+        private_file(&base.path().join("state.json"),b"invalid").unwrap();
+        assert!(store.snapshot("stable").is_err());
+    }
+}
