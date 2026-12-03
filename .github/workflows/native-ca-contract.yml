@@ -85,6 +85,7 @@ jobs:
           persist-credentials: false
       - name: Verify native Rust host architecture
         shell: bash
-        run: rustc -vV | grep -E '^host: ${{ matrix.arch }}-'
+        run: |
+          rustc -vV | grep -E '^host: ${{ matrix.arch }}-'
       - run: cargo check --locked --manifest-path rust/Cargo.toml --all-targets
       - run: git diff --exit-code -- rust/Cargo.lock
