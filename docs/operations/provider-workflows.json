@@ -137,13 +137,13 @@
     "it": {
       "source": "Mount davfs2 RO attestato con cache non remota; HTTPS fidato e Basic Auth privato per archivio.",
       "backup": "Acquisisci file regolari dal mount fermo; per B-Out esegui PUT condizionale di archivio age nuovo e GET di verifica.",
-      "restore": "R-In: GET e verifica SHA-256, decifra in nuova directory. R-Out candidato: singolo file fino a 8 MiB, destinazione nuova, conferma esatta URL/account/nome; prima di inviare dati reali verifica creazione condizionale con oggetto sintetico casuale e ne verifica la cancellazione. Il profilo deve consentire create/read/delete del probe. Server non conformi (rclone del laboratorio) rifiutati. Apache mod_dav_fs: collaudo reale e concorrenza obbligatori; non ancora READY.",
+      "restore": "R-In: GET e verifica SHA-256, decifra in nuova directory. R-Out candidato: file singolo fino a 8 MiB, conferma esatta URL/account/nome; RFC 4918 LOCK esclusivo su URL non mappato (201), PUT con token If, GET SHA indipendente, UNLOCK. Prima del restore prova sintetica di lock, rifiuto scrittura senza token e cancellazione probe; richiede una sola autorità lock per tutti i writer, niente bypass al backend. Rclone single-process e Apache sono collaudati separatamente; non READY fino al gate.",
       "retention": "Conserva nome archivio/hash; purge locale su store, cancellazione server WebDAV solo con policy separata."
     },
     "en": {
       "source": "Attested read-only davfs2 mount with nonremote cache; trusted HTTPS and private Basic Auth for archive.",
       "backup": "Import regular files from frozen mount; for B-Out use conditional PUT of new age archive and verify GET.",
-      "restore": "R-In: GET, SHA-256 verification, decrypt to new directory. Candidate R-Out: one file up to 8 MiB, new destination and exact URL/account/name confirmation; before sending real data challenge conditional creation with a random synthetic object and verify its deletion. Profile must permit probe create/read/delete. Nonconforming servers (lab rclone) refused. Apache mod_dav_fs genuine and concurrent tests mandatory; not yet READY.",
+      "restore": "R-In: GET and SHA-256 verification, decrypt to new directory. Candidate R-Out: one file up to 8 MiB, exact URL/account/name confirmation; RFC 4918 exclusive LOCK on unmapped URL (201), token-authenticated If PUT, independent SHA GET and UNLOCK. Synthetic lock challenge, denial of tokenless write and probe cleanup required; one shared lock authority for all writers, no backend bypass. Single-process rclone and Apache tested separately; not READY pending gate.",
       "retention": "Retain archive name/hash; local store purge, WebDAV server deletion only by separate policy."
     },
     "commands": [
