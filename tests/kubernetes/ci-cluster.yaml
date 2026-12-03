@@ -88,7 +88,7 @@ spec:
         - name: prepare-private-secrets
           image: busybox:1.36
           command: [sh, -ec]
-          args: ["cp /source/* /private/; chown 10001:10001 /private/*; chmod 0600 /private/*"]
+          args: ["umask 077; cp /source/* /private/; chown 10001:10001 /private/* /private; chmod 0600 /private/*; chmod 0700 /private; test \"$(stat -c %a /private)\" = 700"]
           securityContext: {runAsUser: 0, runAsNonRoot: false}
           volumeMounts:
             - {name: source, mountPath: /source, readOnly: true}

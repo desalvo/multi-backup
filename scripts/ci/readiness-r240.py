@@ -19,8 +19,8 @@ READY_ROLES.update({
     "github": (("ready","unsupported","unsupported","planned"), "github_public_scoped_git_mirror_metadata_age_offline_fsck"),
     "lvm": (("ready","ready","ready","ready"), "linux_lvm2_local_classic_snapshot_age_new_lv_readback_ext4_ciphertext_bout_rin"),
     "ssh": (("ready","ready","ready","planned"), "openssh_known_hosts_one_pinned_remote_file_sha256_age_import_ciphertext_ssh_sftp_bout_rin"),
-    "owncloud": (("preview","ready","ready","planned"), "owncloud_native_product_status_https_conditional_create_age_ciphertext_put_get"),
-    "nextcloud": (("preview","ready","ready","planned"), "nextcloud_native_product_status_https_conditional_create_age_ciphertext_put_get"),
+    "owncloud": (("ready","ready","ready","ready"), "owncloud_native_product_status_https_conditional_create_age_ciphertext_put_get_pinned_single_file_bin_bounded_8mib_rout"),
+    "nextcloud": (("ready","ready","ready","ready"), "nextcloud_native_product_status_https_conditional_create_age_ciphertext_put_get_pinned_single_file_bin_bounded_8mib_rout"),
     "nvmeof": (("ready","ready","ready","ready"), "linux_nvme_tcp_pinned_single_controller_readonly_namespace_age_import_blank_target_readback_ext4_ciphertext_bout_rin"),
     "hdfs": (("ready","ready","ready","planned"), "hdfs_kerberos_privacy_pinned_single_file_age_import_ciphertext_upload_retrieval"),
     "tape-library": (("unsupported","ready","ready","unsupported"), "reference_ltfs_fuse_single_and_multicartridge_age_roundtrip"),
@@ -73,6 +73,20 @@ def validate_access(catalog):
         raise ValueError("Unexpected access class counts")
     return counts
 
+def role_summary(catalog):
+    counts=dict.fromkeys(("ready","preview","planned","experimental","unsupported"),0)
+    backlog=[]
+    for p in catalog:
+        for field in FIELDS:
+            stage=p[field]
+            counts[stage]+=1
+            if stage in ("preview","planned","experimental"):
+                backlog.append({"plugin":p["id"],"role":field,"stage":stage})
+    applicable=sum(counts.values())-counts["unsupported"]
+    return {"role_counts":counts,"applicable_roles":applicable,
+            "ready_percent":round(100*counts["ready"]/applicable,2) if applicable else 0,
+            "non_ready_roles":backlog}
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--catalog",type=Path,required=True)
@@ -89,9 +103,10 @@ def main():
           "personal_and_delegated_server_execution_qualified":False,
           "qualification":"bounded role declarations; complete gate result separately required",
           "physical_hardware_required":False}
+    data.update(role_summary(catalog))
     (args.out/"PLUGIN_READINESS.json").write_text(json.dumps(data,indent=2)+"\n")
     lines=["# Current native plugin readiness", "", f"Source: {data['source_sha']}; CI: {data['run_id']}.",
-        "", str(counts), "", str(access_counts), "", "Default access class is not a permission grant.", "", "| Plugin | Access class | B-In | B-Out | R-In | R-Out |", "|---|---|---|---|---|---|"]
+        "", str(counts), "", "Role totals: "+str(data["role_counts"]), "", f"Applicable READY: {data['ready_percent']}%; outstanding: {len(data['non_ready_roles'])}.", "", str(access_counts), "", "Default access class is not a permission grant.", "", "| Plugin | Access class | B-In | B-Out | R-In | R-Out |", "|---|---|---|---|---|---|"]
     for p in catalog:
         lines.append("| "+p["id"]+" | "+p["access_scope"]+" | "+" | ".join(p[f] for f in FIELDS)+" |")
     (args.out/"PLUGIN_READINESS.md").write_text("\n".join(lines)+"\n")

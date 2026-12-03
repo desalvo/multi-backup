@@ -1,0 +1,21 @@
+name: r259 genuine cloud DAV source acceptance
+on:
+  push:
+    branches: ['feature/r259-cloud-dav-source-acceptance']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-cloud:
+    uses: ./.github/workflows/cloud-dav-live-r208.yml
+  manuals:
+    uses: ./.github/workflows/operational-documentation.yml
+  gate:
+    needs: [real-cloud, manuals]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          CLOUD: ${{ needs.real-cloud.result }}
+          DOCS: ${{ needs.manuals.result }}
+        run: test "$CLOUD" = success && test "$DOCS" = success

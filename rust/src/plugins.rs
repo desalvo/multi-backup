@@ -524,14 +524,14 @@ pub const CATALOG: &[PluginDescriptor] = &[
     PluginDescriptor::new("alfresco", "Alfresco Content Services", DataKind::DocumentRepository, PREVIEW, PREVIEW,
         "HTTPS WebDAV document-byte access, independently pinned digest, age ciphertext and readback",
         "Dedicated encrypted file import, unique ciphertext upload and authenticated retrieval via authorized WebDAV; not native CMIS/REST node IDs, versions, types/aspects, ACLs or repository relationships").with_restore_output_stage(PLAN),
-    PluginDescriptor::new("owncloud", "ownCloud", DataKind::Files, PREVIEW, READY,
+    PluginDescriptor::new("owncloud", "ownCloud", DataKind::Files, READY, READY,
         "Exact remote byte file, independently pinned SHA256, streaming age import and authenticated ciphertext retrieval",
-        "READY for genuine product-attested ownCloud HTTPS conditional create-only archive B-Out/R-In and independent age readback; rclone file B-In remains Preview. No native revisions/metadata/ACL or plaintext remote restore").with_restore_output_stage(PLAN)
-        .with_ready_scope("owncloud_native_product_status_https_conditional_create_age_ciphertext_put_get; no native revisions/metadata/ACL/plaintext remote restore"),
-    PluginDescriptor::new("nextcloud", "Nextcloud", DataKind::Files, PREVIEW, READY,
+        "READY scoped to genuine product-attested ownCloud HTTPS conditional create-only encrypted archive B-Out/R-In, independently pinned single root-file B-In and explicit bounded 8 MiB create-only R-Out with independent SHA256 readback. No native revisions/metadata/ACL, larger remote plaintext restores, or server dispatch").with_restore_output_stage(READY)
+        .with_ready_scope("owncloud_native_product_status_https_conditional_create_age_ciphertext_put_get_pinned_single_file_bin_bounded_8mib_rout; no revisions/metadata/ACL/larger remote restore/server dispatch"),
+    PluginDescriptor::new("nextcloud", "Nextcloud", DataKind::Files, READY, READY,
         "Exact remote byte file, independently pinned SHA256, streaming age import and authenticated ciphertext retrieval",
-        "READY for genuine product-attested Nextcloud HTTPS conditional create-only archive B-Out/R-In and independent age readback; rclone file B-In remains Preview. No native revisions/metadata/ACL or plaintext remote restore").with_restore_output_stage(PLAN)
-        .with_ready_scope("nextcloud_native_product_status_https_conditional_create_age_ciphertext_put_get; no native revisions/metadata/ACL/plaintext remote restore"),
+        "READY scoped to genuine product-attested Nextcloud HTTPS conditional create-only encrypted archive B-Out/R-In, independently pinned single root-file B-In and explicit bounded 8 MiB create-only R-Out with independent SHA256 readback. No native revisions/metadata/ACL, larger remote plaintext restores, or server dispatch").with_restore_output_stage(READY)
+        .with_ready_scope("nextcloud_native_product_status_https_conditional_create_age_ciphertext_put_get_pinned_single_file_bin_bounded_8mib_rout; no revisions/metadata/ACL/larger remote restore/server dispatch"),
     PluginDescriptor::new("rbd", "Ceph RBD pinned snapshot and encrypted archive image", DataKind::BlockDevice, READY, READY,
         "Exact numeric RBD snapshot ID + independent size/SHA256, encrypted full export and NEW RBD image readback",
         "READY for one complete immutable RBD snapshot export using actual rbd, authenticated age store and CREATE-ONLY different RBD image verified by independent block readback. Dedicated ciphertext archive image B-Out/R-In with pinned FSID, image ID, SHA256 and independent readback passed genuine Rook Ceph; no online VM/CT quiesce, CBT/diff, incremental chains, mirroring, namespaces or production fencing")
@@ -874,8 +874,8 @@ mod tests {
             ("lvm", [Stage::Ready;4]),
             ("github", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Planned]),
             ("afs", [Stage::Ready,Stage::Preview,Stage::Preview,Stage::Ready]),
-            ("owncloud", [Stage::Preview,Stage::Ready,Stage::Ready,Stage::Planned]),
-            ("nextcloud", [Stage::Preview,Stage::Ready,Stage::Ready,Stage::Planned]),
+            ("owncloud", [Stage::Ready;4]),
+            ("nextcloud", [Stage::Ready;4]),
             ("mysql", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
             ("postgresql", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
             ("oracle", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
@@ -974,7 +974,7 @@ mod tests {
         assert_eq!(catalog_for(Mode::Restore, true).len(), 29);
         assert_eq!(catalog_for(Mode::Restore, false).len(), 35);
         for entry in CATALOG {
-            if matches!(entry.id,"s3"|"ssh"|"webdav"|"proxmox"|"pbs"|"mail-server"|"google-drive"|"onedrive"|"owncloud"|"nextcloud"|"hdfs"|"alfresco"|"github") {
+            if matches!(entry.id,"s3"|"ssh"|"webdav"|"proxmox"|"pbs"|"mail-server"|"google-drive"|"onedrive"|"hdfs"|"alfresco"|"github") {
                 // No unqualified native provider-side remote restore.
                 assert_eq!(entry.backup_input,
                     if matches!(entry.id,"s3"|"ssh"|"webdav"|"mail-server"|"hdfs"|"github"|"pbs"){Stage::Ready}else{Stage::Preview});
@@ -1227,10 +1227,10 @@ mod tests {
             let d = find(id).unwrap();
             // GPFS via standard NFS/SMB now has protocol-only input and
             // create-only mounted output preview, not native GPFS support.
-            assert_eq!(d.backup_input, if matches!(id,"lustre"|"hdfs"|"afs"){Stage::Ready}else if matches!(id,"gpfs"|"afs"|"google-drive"|"onedrive"|"owncloud"|"nextcloud"|"hdfs"|"alfresco"){Stage::Preview}else{Stage::Planned}, "{id}");
+            assert_eq!(d.backup_input, if matches!(id,"lustre"|"hdfs"|"afs"|"owncloud"|"nextcloud"){Stage::Ready}else if matches!(id,"gpfs"|"afs"|"google-drive"|"onedrive"|"owncloud"|"nextcloud"|"hdfs"|"alfresco"){Stage::Preview}else{Stage::Planned}, "{id}");
             assert_eq!(d.backup_output, if matches!(id,"lustre"|"hdfs"|"owncloud"|"nextcloud"){Stage::Ready}else if matches!(id,"afs"|"gpfs"|"google-drive"|"onedrive"|"hdfs"|"alfresco"){Stage::Preview}else{Stage::Planned}, "{id}");
             assert_eq!(d.restore_input, if matches!(id,"lustre"|"hdfs"|"owncloud"|"nextcloud"){Stage::Ready}else if matches!(id,"afs"|"gpfs"|"google-drive"|"onedrive"|"hdfs"|"alfresco"){Stage::Preview}else{Stage::Planned}, "{id}");
-            assert_eq!(d.restore_output, if matches!(id,"lustre"|"afs"){Stage::Ready}else if matches!(id,"gpfs"|"afs"){Stage::Preview}else{Stage::Planned}, "{id}");
+            assert_eq!(d.restore_output, if matches!(id,"lustre"|"afs"|"owncloud"|"nextcloud"){Stage::Ready}else if matches!(id,"gpfs"|"afs"){Stage::Preview}else{Stage::Planned}, "{id}");
             assert!(!plan(Mode::Backup, id, "anti-ransomware-vault").unwrap().executable);
             assert!(!plan(Mode::Restore, "anti-ransomware-vault", id).unwrap().executable);
         }
