@@ -29,7 +29,7 @@ pub struct Catalog {
 #[serde(deny_unknown_fields)]
 struct Envelope {payload:String,signature:String}
 
-fn numeric(s:&str)->Option<[u32;3]> {
+pub(super) fn numeric(s:&str)->Option<[u32;3]> {
     if !version(s){return None}
     let mut p=s.split('.').map(|x|x.parse::<u32>().ok());
     Some([p.next()??,p.next()??,p.next()??])
@@ -40,7 +40,7 @@ fn roles_ok(roles:&[String])->bool {
         roles.iter().collect::<BTreeSet<_>>().len()==roles.len()
 }
 impl Release {
-    fn valid(&self)->bool {
+    pub(super) fn valid(&self)->bool {
         id(&self.id)&&version(&self.version)&&self.abi>0&&
         matches!((numeric(&self.core_min),numeric(&self.core_max_exclusive)),(Some(a),Some(b)) if a<b)&&
         matches!(self.os.as_str(),"linux"|"macos"|"windows")&&matches!(self.arch.as_str(),"x86_64"|"aarch64")&&
@@ -48,7 +48,7 @@ impl Release {
         roles_ok(&self.roles)&&self.package_bytes>0&&self.package_bytes<=32*1024*1024&&
         matches!(self.channel.as_str(),"stable"|"early-release")
     }
-    fn compatible(&self,core:[u32;3],os:&str,arch:&str,channel:&str)->bool {
+    pub(super) fn compatible(&self,core:[u32;3],os:&str,arch:&str,channel:&str)->bool {
         self.abi==ABI&&self.os==os&&self.arch==arch&&
         numeric(&self.core_min).is_some_and(|v|v<=core)&&
         numeric(&self.core_max_exclusive).is_some_and(|v|core<v)&&
@@ -122,9 +122,13 @@ pub fn offers(feed:&Catalog,installed:&Inventory,core:&str,os:&str,arch:&str,cha
 /// Only the official fixed GitHub release asset is requested. No credentials,
 /// installation data, arbitrary catalog URLs, or automatic redirects.
 pub fn fetch(policy:&Policy,now:i64,floor:u64)->Result<Catalog>{
+    verify(&fetch_raw()?,policy,now,floor)
+}
+pub(super) fn fetch_raw()->Result<Vec<u8>>{download(FEED,LIMIT as u64)}
+pub(super) fn download(source:&str,limit:u64)->Result<Vec<u8>>{
     let agent=crate::http_tls::agent_builder().redirects(0)
         .timeout_connect(Duration::from_secs(10)).timeout_read(Duration::from_secs(20)).build();
-    let mut url=Url::parse(FEED)?;
+    let mut url=Url::parse(source)?;
     for _ in 0..5{
         if url.scheme()!="https"||!url.username().is_empty()||url.password().is_some()||
             url.port_or_known_default()!=Some(443)||
@@ -135,8 +139,9 @@ pub fn fetch(policy:&Policy,now:i64,floor:u64)->Result<Catalog>{
         match response.status(){
             200=>{
                 let mut raw=Vec::new();
-                response.into_reader().take((LIMIT+1) as u64).read_to_end(&mut raw)?;
-                return verify(&raw,policy,now,floor)
+                response.into_reader().take(limit+1).read_to_end(&mut raw)?;
+                if raw.len() as u64>limit{return Err("Plugin asset exceeds limit".into())}
+                return Ok(raw)
             },
             301|302|303|307|308=>{
                 url=url.join(response.header("Location").ok_or("Missing catalog redirect")?)?;
