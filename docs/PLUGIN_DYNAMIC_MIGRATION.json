@@ -464,7 +464,7 @@
       "migration": "dynamic_candidate_with_legacy_bridge",
       "static_execution_removed": false,
       "module": "rust/plugins/swift",
-      "dynamic_field_evidence": null
+      "dynamic_field_evidence": "47143272205 / 144384293091: actual signed independent Swift Linux four-role TLS roundtrip, negative authorization, concurrent no-overwrite under single writer lock; earlier SHA dbb2e3d2, exact r322 rerun required"
     },
     {
       "id": "b2-native",

@@ -6,6 +6,9 @@
 
 ## r322 — crash-safe diagnostic support and second native provider candidate
 
+- Verified Swift dynamic Linux parity on earlier SHA: 47143272205, actual service, signed Ed25519 native module all four roles PASS including unauthorized role denial. Native contract 47143935347: Linux x86_64/ARM64, Windows x86_64/ARM64 and macOS Intel PASS; macOS ARM64 pending. Earlier evidence retained; new exact-head tests required.
+- User PDF layout uses bounded deterministic typography/illustration reflow retries on measured density failure; final strict six-PDF gate unchanged. Main documentation-only publication workflow awaits valid source-bound artifact.
+
 - Preserve old private Dropbox folder: three documents, one encrypted original and two historical Paper notes; handoff is not proven duplicated. No deletion or transfer of confidential content.
 - Signed task broker uses a sealed anonymous Linux memory descriptor, no regular request spool. Worker prevents conventional core dumps and zeroizes request on normal exits. Signal termination is classified without signal number, raw stderr or request contents. Added real subprocess crash/revocation/role denial regression.
 - Add encrypted diagnostic export with an explicit public age recipient and create-only destination; CI checks independent decryption and duplicate/invalid recipient denial. Raw local archive remains an explicit option. Windows persistence still fail-closed. Child detailed events, quotas, GUI/API, ACL and full sandbox remain pending.
