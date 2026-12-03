@@ -35,6 +35,8 @@ fn library_name()->&'static str {
 }
 fn manifest_ok(m:&Manifest,expected:&str)->bool{
     id(&m.id)&&m.id==expected&&version(&m.version)&&m.abi==ABI&&
+        matches!(m.os.as_str(),"linux"|"macos"|"windows")&&
+        matches!(m.arch.as_str(),"x86_64"|"aarch64")&&
         m.os==std::env::consts::OS&&m.arch==std::env::consts::ARCH&&
         m.library==library_name()&&hex_digest(&m.sha256)&&
         !m.roles.is_empty()&&m.roles.len()<=4&&
@@ -184,9 +186,30 @@ pub fn probe(module:&Verified,policy:&Policy,host:&Path)->Result<()>{
         thread::sleep(Duration::from_millis(20));
     }
 }
-/// Inventory comparison is content/version/ABI aware, not just provider name.
+/// A heterogeneous cluster may legitimately use distinct binaries for the
+/// same release on x86_64 and ARM64. Compare logical capabilities everywhere,
+/// and exact binary digests only among peers on the same OS/architecture.
 pub fn imbalanced(nodes:&BTreeMap<String,Inventory>)->bool{
-    nodes.values().next().is_some_and(|first|nodes.values().any(|v|v.modules!=first.modules||v.rejected!=0))
+    let Some(first)=nodes.values().next() else{return false;};
+    let mut digests=BTreeMap::new();
+    for inventory in nodes.values(){
+        if inventory.rejected!=0||inventory.modules.len()!=first.modules.len(){return true;}
+        for (name,item) in &inventory.modules{
+            let Some(reference)=first.modules.get(name) else{return true;};
+            let m=&item.manifest;
+            let r=&reference.manifest;
+            if m.id!=r.id||m.version!=r.version||m.abi!=r.abi||
+                item.signer!=reference.signer||
+                m.roles.iter().collect::<BTreeSet<_>>()!=r.roles.iter().collect::<BTreeSet<_>>(){
+                return true;
+            }
+            let target=(name.as_str(),m.os.as_str(),m.arch.as_str());
+            if let Some(previous)=digests.insert(target,m.sha256.as_str()){
+                if previous!=m.sha256.as_str(){return true;}
+            }
+        }
+    }
+    false
 }
 pub fn package_dir(root:&Path,plugin:&str)->Result<PathBuf>{
     if !id(plugin){return Err("Invalid module ID".into());}
