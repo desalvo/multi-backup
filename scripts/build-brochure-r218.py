@@ -321,7 +321,7 @@ def build(lang,out,screens,covers,catalog=None,backlog=None,source_sha=None):
         if catalog is not None:
             text=doc[-1].get_text()
             assert all(re.search(r"(?m)^(?:\* )?"+re.escape(row[0])+r"$",text) for row in rows), "Missing final-page provider ID"
-            assert all(text.count(label)==2 for label in ("B-In","B-Out","R-In","R-Out")), "Missing column headings"
+            assert all(text.splitlines().count(label)==2 for label in ("B-In","B-Out","R-In","R-Out")), "Missing column headings"
         for page in doc:
             assert all(b[0]>=0 and b[1]>=0 and b[2]<=page.rect.width+1 and b[3]<=page.rect.height+1
                        for b in page.get_text("blocks"))
