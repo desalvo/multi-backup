@@ -392,6 +392,8 @@ struct NativeApp {
     chunk_confirmation: Option<(String,String)>,
     provider_inventory_result: String,
     server_monitor_result: String,
+    local_media: Vec<multi_backup_core::local_media::MountedVolume>,
+    local_media_receiver: Option<Receiver<Vec<multi_backup_core::local_media::MountedVolume>>>,
 }
 impl NativeApp {
     fn new(ctx: &egui::Context, smoke: bool) -> Self {
@@ -472,6 +474,8 @@ impl NativeApp {
             chunk_confirmation: None,
             provider_inventory_result: String::new(),
             server_monitor_result: String::new(),
+            local_media: Vec::new(),
+            local_media_receiver: None,
         }
     }
     fn rescan(&mut self) {
@@ -1053,6 +1057,26 @@ impl NativeApp {
     }
     fn plugins(&mut self, ui: &mut egui::Ui) {
         ui.heading("Catalogo plugin Rust");
+        ui.collapsing("Dischi locali e supporti rimovibili (Preview)",|ui|{
+            ui.label("Inventario dei filesystem montati. Nessuna formattazione o scrittura automatica; i dati possono già essere gestiti tramite POSIX. Il flag rimovibile è indicativo.");
+            if ui.add_enabled(self.local_media_receiver.is_none(),egui::Button::new("Rileva / aggiorna dischi")).clicked(){
+                let (tx,rx)=mpsc::channel();
+                self.local_media_receiver=Some(rx);
+                thread::spawn(move||{let _=tx.send(multi_backup_core::local_media::inventory());});
+            }
+            if let Some(rx)=&self.local_media_receiver{
+                match rx.try_recv(){
+                    Ok(disks)=>{self.local_media=disks;self.local_media_receiver=None;},
+                    Err(mpsc::TryRecvError::Disconnected)=>self.local_media_receiver=None,
+                    Err(mpsc::TryRecvError::Empty)=>ui.ctx().request_repaint_after(Duration::from_millis(250)),
+                }
+            }
+            for d in &self.local_media{
+                ui.label(format!("{} · {} · {:.1} GiB liberi / {:.1} GiB · {}",
+                    d.mountpoint.display(),d.filesystem,d.available_bytes as f64/1073741824.,
+                    d.total_bytes as f64/1073741824.,if d.removable_hint{"rimovibile (indicazione OS)"}else{"locale (indicazione OS)"}));
+            }
+        });
         ui.label("Input = origine del backup; Output = destinazione dell'archivio. "
             .to_owned() + "Le operazioni di restore hanno uno stato separato.");
         ui.horizontal(|ui| {
