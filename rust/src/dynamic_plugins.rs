@@ -246,3 +246,5 @@ impl Registry{
         }
     }
 }
+
+pub mod release_catalog;
