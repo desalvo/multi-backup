@@ -36,6 +36,10 @@ D=/tmp/mb-pbs
 mkdir -p "$D" /srv/mbstore
 # The vendor systemd mount normally provides this writable runtime directory.
 install -d -m 0770 -o backup -g backup /run/proxmox-backup
+# Manual daemon startup replaces vendor systemd preparation in this isolated lab.
+install -d -m 0750 -o backup -g backup /var/lib/proxmox-backup /var/lib/proxmox-backup/rrdb /var/lib/proxmox-backup/jobstates /var/lib/proxmox-backup/tape
+runuser -u backup -- test -w /var/lib/proxmox-backup/jobstates
+runuser -u backup -- test -w /var/lib/proxmox-backup/rrdb
 systemd-tmpfiles --create --prefix=/run/proxmox-backup >/dev/null 2>&1 || :
 chmod 0700 "$D"
 # Use the actual installed daemon paths, not a simulator or fake client.
@@ -43,10 +47,10 @@ proxmox-backup-manager cert update --force >/dev/null 2>&1
 API=$(find /usr/lib -type f -name proxmox-backup-api -print -quit)
 PROXY=$(find /usr/lib -type f -name proxmox-backup-proxy -print -quit)
 test -x "$API";test -x "$PROXY"
-"$API" >"$D/api.log" 2>&1 &
+(umask 0027; exec "$API") >"$D/api.log" 2>&1 &
 API_PID=$!
 # Vendor proxy normally runs as backup.
-runuser -u backup -- "$PROXY" >"$D/proxy.log" 2>&1 &
+(umask 0027; exec runuser -u backup -- "$PROXY") >"$D/proxy.log" 2>&1 &
 PROXY_PID=$!
 ready=0
 for n in $(seq 1 60);do
