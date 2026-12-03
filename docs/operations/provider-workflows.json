@@ -676,18 +676,19 @@
     "it": {
       "source": "Export nativo immutabile Dovecot dsync o Cyrus, prodotto da admin e trasportato SSH con hash/byte.",
       "backup": "Esegui export lato server mail, poi importa file esatto con profilo SSH in age; non copia mailbox live inconsistente.",
-      "restore": "Recupera export localmente; usa helper nativi separati su mailbox/istanza isolata e verifica messaggi; R-Out unificato planned.",
+      "restore": "R-Out candidato: trasferimento export nativo autenticato a nuovo percorso SFTP con mailbox/engine/host/account espliciti, max 8 MiB e readback; import separato Dovecot con helper dovecot-restore.sh o Cyrus cold restore su istanza isolata. La ricevuta staging non certifica mailbox importata; laboratorio verifica UID/GUID/flags e messaggi.",
       "retention": "Retention store con policy legale posta; non cancellare mailbox sorgente."
     },
     "en": {
       "source": "Immutable native Dovecot dsync or Cyrus export, produced by admin and transferred over pinned SSH with hash/size.",
       "backup": "Export on mail server, then import exact file with SSH profile into age; no inconsistent live mailbox copy.",
-      "restore": "Recover export locally; use separate native helpers on isolated mailbox/instance and verify messages; unified R-Out planned.",
+      "restore": "Candidate R-Out: authenticated native export staged to a new SFTP path with explicit mailbox/engine/host/account, 8 MiB cap and readback; separate Dovecot helper or isolated Cyrus cold import. Staging receipt does not certify mailbox imported; lab verifies UID/GUID/flags and messages.",
       "retention": "Store retention with mail legal policy; no source mailbox deletion."
     },
     "commands": [
       "mail-server-backup",
-      "storage restore"
+      "storage restore",
+      "mail-server-stage-restore"
     ]
   },
   "tape-library": {

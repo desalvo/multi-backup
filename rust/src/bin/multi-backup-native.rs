@@ -27,6 +27,7 @@ fn usage() -> &'static str {
        multi-backup-native plugins cluster-restore-services --config OWNER_ONLY.json --root STORE --identity AGE_KEY --id HASH --confirm-target NEW-SERVICES:SOURCE_NS:DEST_NS [--json]\n\
        multi-backup-native plugins cluster-resource-backup --profile-json OWNER_ONLY_CLUSTER.json --root STORE --identity AGE_KEY --label LABEL (Kubernetes/OpenShift/OKD/KubeVirt manifests; Preview)\n\
        multi-backup-native plugins mail-server-backup --profile-json OWNER_ONLY_MAIL.json --root STORE --identity AGE_KEY --label LABEL (Dovecot/Cyrus pre-export via pinned SSH; Preview)\n\
+       multi-backup-native plugins mail-server-stage-restore --profile-json MAIL.json --config RECOVERY_SFTP.json --new-filename restored-NAME.tar --root STORE --identity AGE_KEY --id ID --confirm-target NEW-MAIL:ENGINE:MAILBOX:HOST:PORT:USER:ABSOLUTE_PATH (candidate remote export staging; native import separate)\n\
        multi-backup-native plugins tape-robot-inventory --changer /dev/sgN --serial SERIAL [--json]\n\
        multi-backup-native plugins tape-robot-load|tape-robot-unload --changer /dev/sgN --serial SERIAL --slot N --drive N --volume BARCODE --confirm EXCLUSIVE:SERIAL:BARCODE:SLOT:DRIVE:load|unload\n\
        multi-backup-native plugins tape-span-plan --archive LOCAL.tar.gz.age --identity AGE_KEY --recipient AGE_RECIPIENT --volumes VOL1,VOL2 --max-part-bytes N --plan NEW.age\n\
@@ -686,6 +687,18 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let profile=multi_backup_core::cluster_resources::Config::load(Path::new(required(&flags,"--profile-json")?))?;
         let backup=multi_backup_core::cluster_resources::backup(&profile,Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),required(&flags,"--label")?)?;
         println!("{}",serde_json::to_string_pretty(&backup)?);
+        return Ok(());
+    }
+    if family=="plugins" && command=="mail-server-stage-restore" {
+        if password_stdin{return Err("Mail recovery requires a separate age identity file".into());}
+        accepted(&flags,&["--profile-json","--config","--new-filename","--root","--identity","--id","--confirm-target"])?;
+        let profile=multi_backup_core::media_plugins::MailProfile::load(Path::new(required(&flags,"--profile-json")?))?;
+        let mut destination=ssh_output::Config::load(Path::new(required(&flags,"--config")?))?;
+        let receipt=multi_backup_core::media_plugins::stage_mail_restore(&profile,&mut destination,
+            required(&flags,"--new-filename")?,Path::new(required(&flags,"--root")?),
+            Path::new(required(&flags,"--identity")?),required(&flags,"--id")?,
+            required(&flags,"--confirm-target")?)?;
+        println!("{}",serde_json::to_string_pretty(&receipt)?);
         return Ok(());
     }
     if family=="plugins" && command=="mail-server-backup" {

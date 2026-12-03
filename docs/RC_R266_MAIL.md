@@ -1,0 +1,3 @@
+# r266 mail R-Out candidate
+
+Explicit mailbox/engine and SFTP recovery target, exclusive new native tar stage, age/hash/size verification, no plaintext staging on backup host. New Dovecot safe tar parser and create-only Maildir import helper; Cyrus existing cold import helper. Real lab feeds the SFTP-staged export to the actual engines and compares recovered metadata/messages. The CLI receipt distinguishes stage from actual mailbox import; production remote native import orchestration, ACL and cross-account policy remain incomplete. 8 MiB stage bound. No READY promotion or release before evidence.
