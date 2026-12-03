@@ -195,6 +195,10 @@ fn signed_task_execution_requires_fresh_policy_and_exact_role(){
     private_write(&policy_path,&serde_json::to_vec(&policy).unwrap());
     let run=|role,request:&[u8]|dp::execute_local(&root,&policy_path,name,role,host,request,Duration::from_secs(5));
     assert_eq!(run(Role::BackupInput,b"{}").unwrap(),serde_json::json!({"success":true}));
+    let pinned=|digest:&str|dp::execute_local_pinned(&root,&policy_path,name,Role::BackupInput,host,b"{}",Duration::from_secs(5),digest);
+    assert!(pinned(&"0".repeat(64)).is_err());
+    assert!(pinned("invalid").is_err());
+    assert_eq!(pinned(&policy.approved[name].sha256).unwrap(),serde_json::json!({"success":true}));
     assert!(run(Role::BackupInput,b"invalid-receipt").is_err());
     let start=std::time::Instant::now();
     assert!(run(Role::BackupInput,b"synthetic-orphan").is_err());

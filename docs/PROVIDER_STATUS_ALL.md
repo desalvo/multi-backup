@@ -1,4 +1,4 @@
-# Multi Backup r332 — complete status matrix
+# Multi Backup r333 — complete status matrix
 
 37 legacy runtime providers + 53 approved expansion providers. R=READY (bounded compiled scope), PV=Preview, L=lab_verified (not READY), C=candidate, PL=Planned, —=not applicable. The expansion matrix is not a signed runtime catalog. The exact compiled catalog will be validated by the source-bound CI export.
 
@@ -93,7 +93,7 @@
 | DAOS | PL | PL | PL | PL |
 | dCache | PL | PL | PL | PL |
 | Optical / RDX media | — | PL | PL | — |
-| Raw disk and partition images | C | — | — | C |
+| Raw disk and partition images | L | — | — | L |
 | OpenSearch / Elasticsearch | PL | — | — | PL |
 | Cassandra / ScyllaDB | PL | — | — | PL |
 | ClickHouse | PL | — | — | PL |
@@ -116,4 +116,4 @@ Evidence and per-provider scope: `PROVIDER_EXPANSION_BACKLOG.json`. Full combine
 
 ## Dynamic migration
 
-90 providers / 284 applicable roles. 17 independent dynamic candidates / 52 roles (15 candidates with previous signed laboratory evidence). 36 legacy providers / 126 roles still compiled; 37 expansion providers / 106 roles planned. Expansion: 44 lab_verified, 6 candidate, 106 planned. Legacy scoped readiness: 94 READY, 34 Preview; mail-server historical READY is not dynamic production qualification. No provider is yet fully dynamic_qualified for production. See `PLUGIN_DYNAMIC_MIGRATION.json`.
+90 providers / 284 applicable roles. 17 independent dynamic candidates / 52 roles (16 candidates with previous signed laboratory evidence). 36 legacy providers / 126 roles still compiled; 37 expansion providers / 106 roles planned. Expansion: 46 lab_verified, 4 candidate, 106 planned. Legacy scoped readiness: 94 READY, 34 Preview; mail-server historical READY is not dynamic production qualification. No provider is yet fully dynamic_qualified for production. See `PLUGIN_DYNAMIC_MIGRATION.json`.

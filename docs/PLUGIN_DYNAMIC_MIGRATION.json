@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r332",
+  "revision": "r333",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -785,7 +785,7 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/raw-disk",
-      "dynamic_field_evidence": null
+      "dynamic_field_evidence": "47218019941: signed installation and Linux offline read-only loop block ext4 backup, authenticated age restore into a new regular image, byte-for-byte and independent read-only ext4 mount verification PASS on 9977f66a913c9572e82d2c6efa8599f200821faf. Physical/bare-metal and integrated qualification pending."
     },
     {
       "id": "mongodb",

@@ -716,10 +716,10 @@
       ]
     ],
     "text": {
-      "it": "Diciassette provider candidati / 52 ruoli: prima tranche, SQLite, Redis, etcd, OpenLDAP, Libvirt, immagini raw e mail-server Dovecot/Cyrus. Quindici hanno evidenze precedenti di laboratorio dinamico, inclusi Libvirt e OpenLDAP; GCS e immagini raw ancora da qualificare. Isolamento dei worker, distribuzione firmata, routing e qualificazione esatta restano obbligatori.",
-      "en": "Seventeen candidate providers / 52 roles: tranche one, SQLite, Redis, etcd, OpenLDAP, Libvirt, raw disk images and Dovecot/Cyrus mail-server. Fifteen have previous dynamic lab evidence, including Libvirt and OpenLDAP; GCS and raw disk images remain unqualified. Worker isolation, signed distribution, routing and exact-source qualification remain mandatory."
+      "it": "Diciassette provider candidati / 52 ruoli: prima tranche, SQLite, Redis, etcd, OpenLDAP, Libvirt, immagini raw e mail-server Dovecot/Cyrus. Sedici hanno evidenze precedenti di laboratorio dinamico, inclusi Libvirt, OpenLDAP e immagini raw; GCS ancora da qualificare. Isolamento dei worker, distribuzione firmata, routing e qualificazione esatta restano obbligatori.",
+      "en": "Seventeen candidate providers / 52 roles: tranche one, SQLite, Redis, etcd, OpenLDAP, Libvirt, raw disk images and Dovecot/Cyrus mail-server. Sixteen have previous dynamic lab evidence, including Libvirt, OpenLDAP and raw disk images; GCS remains unqualified. Worker isolation, signed distribution, routing and exact-source qualification remain mandatory."
     },
-    "status": "r332 dynamic-only candidates / task ABI v2"
+    "status": "r333 dynamic-only candidates / task ABI v2"
   },
   {
     "id": "signed-package-lifecycle",

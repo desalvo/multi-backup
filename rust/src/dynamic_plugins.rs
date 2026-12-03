@@ -246,6 +246,17 @@ mod task_input_tests{
 /// until process-tree cancellation and filesystem isolation are qualified.
 pub fn execute_local(root:&Path,policy_path:&Path,plugin:&str,role:crate::dynamic_task::Role,
     host:&Path,request:&[u8],timeout:Duration)->Result<serde_json::Value>{
+    execute_local_inner(root,policy_path,plugin,role,host,request,timeout,None)
+}
+/// Admission pin for preconfigured service tasks. Verify inside the package
+/// lease, not against a stale discovery snapshot or before acquiring a lease.
+pub fn execute_local_pinned(root:&Path,policy_path:&Path,plugin:&str,role:crate::dynamic_task::Role,
+    host:&Path,request:&[u8],timeout:Duration,expected_digest:&str)->Result<serde_json::Value>{
+    if !hex_digest(expected_digest){return Err("Invalid exact task module digest".into());}
+    execute_local_inner(root,policy_path,plugin,role,host,request,timeout,Some(expected_digest))
+}
+fn execute_local_inner(root:&Path,policy_path:&Path,plugin:&str,role:crate::dynamic_task::Role,
+    host:&Path,request:&[u8],timeout:Duration,expected_digest:Option<&str>)->Result<serde_json::Value>{
     use crate::plugin_diagnostics::{observe,record,Phase,Outcome};
     if !cfg!(target_os="linux"){return Err("Dynamic task execution currently requires Linux".into());}
     if request.is_empty()||request.len()>crate::dynamic_task::MAX_REQUEST||
@@ -262,6 +273,9 @@ pub fn execute_local(root:&Path,policy_path:&Path,plugin:&str,role:crate::dynami
     // Read policy from disk for every task; never treat discovery as admission.
     let policy=Policy::load(policy_path)?;
     let module=observe(Phase::Authorization,Some(plugin),||verify(root,plugin,&policy))?;
+    if expected_digest.is_some_and(|expected|expected!=module.installed.manifest.sha256.as_str()){
+        return Err("Approved module differs from pinned task digest".into());
+    }
     if !module.installed.manifest.roles.iter().any(|r|r==role.as_str()){
         return Err("Dynamic module role is not approved".into());
     }
@@ -444,6 +458,11 @@ impl Registry{
         }
         Ok(Self{root,policy,snapshot:std::sync::RwLock::new(Inventory::default()),
             refresh:std::sync::Mutex::new(())})
+    }
+    /// Execute a locally provisioned pinned task with fresh authorization.
+    pub fn execute_pinned(&self,plugin:&str,role:crate::dynamic_task::Role,host:&Path,
+        request:&[u8],timeout:Duration,digest:&str)->Result<serde_json::Value>{
+        execute_local_pinned(&self.root,&self.policy,plugin,role,host,request,timeout,digest)
     }
     pub fn snapshot(&self)->Result<Inventory>{
         Ok(self.snapshot.read().map_err(|_|"Module registry unavailable")?.clone())

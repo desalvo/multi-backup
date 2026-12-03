@@ -751,6 +751,7 @@ async function refreshDynamicPlugins(rescan=false){
   const status=document.getElementById("dynamic-plugins-status");
   const list=document.getElementById("dynamic-plugins-list");
   list.replaceChildren();
+  document.getElementById("dynamic-tasks-list").replaceChildren();
   try{
     const response=await fetch("/api/plugins/dynamic"+(rescan?"/rescan":""),{
       method:rescan?"POST":"GET",credentials:"same-origin",
@@ -760,13 +761,39 @@ async function refreshDynamicPlugins(rescan=false){
     const body=await response.json();
     if(!body.enabled){status.textContent="Discovery non configurato";return;}
     status.textContent=Object.keys(body.modules).length+" moduli verificati · "+body.rejected+
-      " rifiutati · esecuzione dinamica non ancora abilitata";
+      " rifiutati · "+(body.execution_enabled?"task locali amministrativi configurati":"esecuzione dinamica non abilitata");
     for(const entry of Object.values(body.modules)){
       const m=entry.manifest;
       list.append(el("p",m.id+" · "+m.version+" · ABI "+m.abi+" · "+m.os+"/"+m.arch+
         " · "+m.roles.join(", ")));
     }
+    if(body.execution_enabled)await refreshDynamicTasks();
   }catch(_){status.textContent="Inventario non disponibile";}
+}
+async function refreshDynamicTasks(){
+  const target=document.getElementById("dynamic-tasks-list");target.replaceChildren();
+  const response=await fetch("/api/plugins/dynamic/tasks",{credentials:"same-origin"});
+  if(!response.ok)return;
+  const body=await response.json();
+  if(!body.enabled)return;
+  for(const t of body.tasks){
+    const row=el("div",t.id+" · "+t.plugin+" · "+t.role+" · "+t.digest.slice(0,12));
+    const button=el("button","Esegui task");button.type="button";
+    const result=el("pre","");
+    button.addEventListener("click",async()=>{
+      if(!window.confirm("Eseguire il task amministrativo "+t.id+" ("+t.role+")?"))return;
+      button.disabled=true;result.textContent="Task in esecuzione";
+      try{
+        const r=await fetch("/api/plugins/dynamic/tasks/"+encodeURIComponent(t.id)+"/run",{method:"POST",credentials:"same-origin",
+          headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},
+          body:JSON.stringify({confirm:"RUN:"+t.id+":"+t.revision})});
+        result.textContent=r.ok?JSON.stringify((await r.json()).receipt,null,2):
+          (r.status===409?"Altro task attivo":"Task rifiutato o fallito; verificare configurazione e stato prima di riprovare");
+      }catch(_){result.textContent="Esito sconosciuto; verificare lo stato prima di riprovare";}
+      finally{button.disabled=false;}
+    });
+    row.append(button,result);target.append(row);
+  }
 }
 document.getElementById("dynamic-plugins-rescan").addEventListener("click",()=>refreshDynamicPlugins(true));
 refreshDynamicPlugins();
