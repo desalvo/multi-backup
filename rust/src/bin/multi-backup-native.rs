@@ -2374,13 +2374,27 @@ fn dispatch(args:Vec<String>)->Result<(),Box<dyn std::error::Error+Send+Sync>>{
             if session.capture_failed(){eprintln!("Warning: diagnostic capture incomplete");}
             result
         }
+        Some("purge-expired") if args.len()==6&&args[2]=="--directory"&&args[4]=="--retention-days"=>{
+            let removed=diag::purge_expired(Path::new(&args[3]),args[5].parse()?)?;
+            println!("{}",serde_json::json!({"removed_sessions":removed}));Ok(())
+        }
+        Some("run") if args.len()>=9&&args[2]=="--directory"&&args[4]=="--retention-days"&&args[6]=="--"&&args[7]=="plugins"=>{
+            let session=Session::start_with_retention(true,Path::new(&args[3]),args[5].parse()?)?.ok_or("Missing enabled diagnostic session")?;
+            eprintln!("Diagnostic session: {}",session.id());
+            let provider=diagnostic_provider(&args[8]);
+            let command=args[7..].to_vec();
+            let result=session.scope(||diag::observe(Phase::PluginCommand,provider,||run(command)));
+            session.finish(result.is_ok());
+            if session.capture_failed(){eprintln!("Warning: diagnostic capture incomplete");}
+            result
+        }
         Some("export") if args.len()==10&&args[2]=="--directory"&&args[4]=="--session"&&args[6]=="--output"&&args[8]=="--recipient"=>{
             diag::export_to_age(Path::new(&args[3]),&args[5],Path::new(&args[7]),&args[9])
         }
         Some("export") if args.len()==8&&args[2]=="--directory"&&args[4]=="--session"&&args[6]=="--output"=>{
             diag::export_to(Path::new(&args[3]),&args[5],Path::new(&args[7]))
         }
-        _=>Err("Usage: diagnostics run --directory PRIVATE_DIR -- plugins COMMAND ... | diagnostics export --directory PRIVATE_DIR --session ID --output NEW_PRIVATE_FILE [--recipient AGE_PUBLIC_KEY]".into())
+        _=>Err("Usage: diagnostics run --directory PRIVATE_DIR [--retention-days N] -- plugins COMMAND ... | diagnostics purge-expired --directory PRIVATE_DIR --retention-days N | diagnostics export --directory PRIVATE_DIR --session ID --output NEW_PRIVATE_FILE [--recipient AGE_PUBLIC_KEY]".into())
     }
 }
 fn main() {

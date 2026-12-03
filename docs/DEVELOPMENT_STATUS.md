@@ -6,6 +6,8 @@
 
 ## r324 — verified dynamic-only labs and document reflow
 
+- Unix local diagnostic retention (30d default, 1–365 configurable), 64 sessions per owner-private root, 2 MiB/event cap per session; root/session locks, no recursive arbitrary deletion, skip active sessions and exports. New quota/cleanup regression tests. Server-wide quota, export retention, GUI/ACL and child events remain pending. Worker fixed trusted system command search path includes sbin for storage utilities; no inherited PATH.
+
 - All ten tranche-one providers (38 roles) now have independent task modules, with no former direct native CLI route. Azure Blob/GCS and ZFS/Btrfs share protocol source outside core, but bind profile identity to the separately signed provider. Mounted removable media retains UUID/device/detach protections. Existing generic attached-store services remain core; no raw disk partition/format or Windows/macOS media certification is claimed. Existing real labs reworked to exercise signed module task receipts; real GCS, Azure cloud, native task sandbox, lifecycle and exact-head CI still pending.
 
 - On source 04cd6aac2869fddc1d5409b3259a8ba07f18cba4: real signed Swift (47151433521), HTTPS (47151432929), FTPS (47151432878), rsync (47151433056), three-node RADOS (47151432732) and native six-target contract (47151432783) all PASS. On 0bc55827 diagnostics PASS (47151617606). No production promotion: packaging, isolation and application routing remain incomplete.

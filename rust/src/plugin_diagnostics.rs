@@ -7,6 +7,8 @@ use std::{cell::RefCell, fs::{self,File,OpenOptions},io::{self,Write},path::{Pat
     rc::Rc,time::Instant};
 const MAX_EVENTS:u64=4096;
 const MAX_JOURNAL:u64=2*1024*1024;
+pub const DEFAULT_RETENTION_DAYS:u64=30;
+const MAX_SESSIONS:usize=64;
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 
 #[derive(Clone,Copy,Debug,Serialize,Deserialize,PartialEq,Eq)]
@@ -55,17 +57,99 @@ fn create_journal(path:&Path)->io::Result<File> {
     #[cfg(unix)] { use std::os::unix::fs::OpenOptionsExt; o.mode(0o600); }
     o.open(path)
 }
+/// Local housekeeping metadata is never included in a support archive.
+/// A per-root advisory lock serializes session creation, recovery and purge.
+#[cfg(unix)]
+fn root_lock(root:&Path)->Result<File>{
+    use std::os::unix::fs::{OpenOptionsExt,MetadataExt};
+    private_dir(root)?;
+    let f=OpenOptions::new().read(true).write(true).create(true).mode(0o600)
+        .custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK).open(root.join(".diagnostics.lock"))?;
+    let m=f.metadata()?;
+    if !m.is_file()||m.uid()!=unsafe{libc::geteuid()}||m.mode()&0o077!=0||m.nlink()!=1{
+        return Err("Invalid private diagnostic lock".into());
+    }
+    fs2::FileExt::lock_exclusive(&f)?;
+    Ok(f)
+}
+#[cfg(not(unix))]
+fn root_lock(_: &Path)->Result<File>{Err("Diagnostic retention requires qualified private directory ACLs".into())}
+#[cfg(unix)]
+fn journal_for_cleanup(path:&Path)->Result<File>{
+    use std::os::unix::fs::{OpenOptionsExt,MetadataExt};
+    let f=OpenOptions::new().read(true).write(true).custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK).open(path)?;
+    let m=f.metadata()?;
+    if !m.is_file()||m.uid()!=unsafe{libc::geteuid()}||m.mode()&0o077!=0||m.nlink()!=1||m.len()>MAX_JOURNAL{
+        return Err("Invalid diagnostic journal".into());
+    }
+    Ok(f)
+}
+#[cfg(unix)]
+fn cleanup_locked(root:&Path,days:u64,now:std::time::SystemTime)->Result<(usize,usize)>{
+    use std::time::Duration;
+    if !(1..=365).contains(&days){return Err("Diagnostic retention must be 1..365 days".into());}
+    let max_age=Duration::from_secs(days*86400);
+    let mut remaining=0usize;let mut removed=0usize;
+    for entry in fs::read_dir(root)?{
+        let entry=entry?;
+        let name=entry.file_name();
+        let Some(id)=name.to_str() else{continue;};
+        if !valid_id(id){continue;}
+        // Fail closed on unexpected session layout; never recursively delete
+        // arbitrary content, symlinks, exports or other user directories.
+        let dir=entry.path();
+        private_dir(&dir)?;
+        let mut children=fs::read_dir(&dir)?;
+        let first=children.next().transpose()?.ok_or("Missing session journal")?;
+        if first.file_name()!="events.jsonl"||children.next().is_some(){return Err("Unexpected diagnostic session contents".into());}
+        let journal=journal_for_cleanup(&first.path())?;
+        let expired=now.duration_since(journal.metadata()?.modified()?).is_ok_and(|age|age>=max_age);
+        if expired{
+            match fs2::FileExt::try_lock_exclusive(&journal){
+                Ok(())=>{
+                    fs::remove_file(first.path())?;
+                    fs::remove_dir(&dir)?;
+                    removed+=1;
+                    continue;
+                }
+                Err(e) if e.kind()==io::ErrorKind::WouldBlock=>{},
+                Err(e)=>return Err(e.into())
+            }
+        }
+        remaining+=1;
+    }
+    Ok((remaining,removed))
+}
+#[cfg(not(unix))]
+fn cleanup_locked(_:&Path,_:u64,_:std::time::SystemTime)->Result<(usize,usize)>{
+    Err("Diagnostic retention requires qualified private directory ACLs".into())
+}
+/// Explicit owner-scoped cleanup. Active sessions and exported bundles survive.
+pub fn purge_expired(root:&Path,days:u64)->Result<usize>{
+    let _lock=root_lock(root)?;
+    let (_,removed)=cleanup_locked(root,days,std::time::SystemTime::now())?;
+    Ok(removed)
+}
 impl Session {
     /// Disabled means no filesystem access, allocation of a session or capture.
     pub fn start(enabled:bool,root:&Path)->Result<Option<Self>> {
+        Self::start_with_retention(enabled,root,DEFAULT_RETENTION_DAYS)
+    }
+    pub fn start_with_retention(enabled:bool,root:&Path,days:u64)->Result<Option<Self>>{
         if !enabled {return Ok(None);}
-        private_dir(root)?;
+        let _lock=root_lock(root)?;
+        let (remaining,_)=cleanup_locked(root,days,std::time::SystemTime::now())?;
+        if remaining>=MAX_SESSIONS{return Err("Diagnostic session quota reached; export/purge expired sessions".into());}
         let id=hex::encode(rand::random::<[u8;16]>());
         let directory=root.join(&id);
         create_private_dir(&directory)?;
         let file=match create_journal(&directory.join("events.jsonl")) {
             Ok(f)=>f,Err(e)=>{let _=fs::remove_dir(&directory);return Err(e.into());}
         };
+        if let Err(e)=fs2::FileExt::try_lock_exclusive(&file){
+            drop(file);let _=fs::remove_file(directory.join("events.jsonl"));let _=fs::remove_dir(&directory);
+            return Err(e.into());
+        }
         let session=Self{id,directory,inner:Rc::new(RefCell::new(Inner{file,count:0,bytes:0,fault:false,started:Instant::now()}))};
         session.scope(|| record(Phase::Manual,Outcome::Started,None,0));
         if session.capture_failed(){return Err("Diagnostic journal initialization failed".into());}
@@ -157,7 +241,7 @@ fn add<W:Write>(tar:&mut tar::Builder<W>,name:&str,bytes:&[u8])->io::Result<()>{
 /// Unknown fields, invalid sequences and non-catalog identifiers are refused.
 pub fn recover(root:&Path,id:&str)->Result<Vec<u8>>{
     if !valid_id(id){return Err("Invalid diagnostic session identifier".into());}
-    private_dir(root)?;
+    let _lock=root_lock(root)?;
     let dir=root.join(id);private_dir(&dir)?;
     let raw=crate::protected_config::read_owner_only(&dir.join("events.jsonl"),MAX_JOURNAL)?;
     let mut events=Vec::new();
@@ -266,6 +350,29 @@ mod tests{
         let id=s.id().to_owned();drop(s);
         OpenOptions::new().append(true).open(p).unwrap().write_all(b"{").unwrap();
         assert!(!recover(r.path(),&id).unwrap().is_empty());
+    }
+    #[test]fn retention_skips_active_and_exports_and_refuses_unknown_contents(){
+        use std::time::{Duration,SystemTime};
+        let r=root();let active=Session::start(true,r.path()).unwrap().unwrap();
+        let closed=Session::start(true,r.path()).unwrap().unwrap();
+        let closed_id=closed.id().to_owned();drop(closed);
+        let output=r.path().join("export.tar.gz");
+        export_to(r.path(),active.id(),&output).unwrap();
+        let later=SystemTime::now()+Duration::from_secs(31*86400);
+        {
+            let _guard=root_lock(r.path()).unwrap();
+            assert_eq!(cleanup_locked(r.path(),30,later).unwrap(),(1,1));
+        }
+        assert!(active.directory.is_dir()&&!r.path().join(closed_id).exists()&&output.is_file());
+        fs::write(active.directory.join("unexpected"),b"preserve").unwrap();
+        assert!(purge_expired(r.path(),30).is_err());
+        assert!(active.directory.join("unexpected").exists());
+    }
+    #[test]fn session_limit_and_disabled_capture(){
+        let r=root();
+        for _ in 0..MAX_SESSIONS{drop(Session::start(true,r.path()).unwrap().unwrap());}
+        assert!(Session::start(true,r.path()).is_err());
+        assert!(Session::start(false,r.path()).unwrap().is_none());
     }
     #[test]fn rejects_unprivate_root(){
         use std::os::unix::fs::PermissionsExt;

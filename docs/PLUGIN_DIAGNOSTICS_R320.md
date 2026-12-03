@@ -113,3 +113,17 @@ child events, secure UI, quotas and retention remain pending.
 multi-backup-native diagnostics export --directory PRIVATE_DIR --session SESSION_ID \\
   --output NEW_REPORT.tar.gz.age --recipient AGE_PUBLIC_KEY
 ```
+
+## r324 — local retention and capture quota
+
+Unix owner-private diagnostic roots now serialize creation, export and purge
+with a root lock. Default retention 30 days, configurable per capture 1–365
+via `--retention-days`. Maximum 64 sessions per root, at most 2 MiB / 4096
+records each; capture fails closed when the quota is reached. Active journals
+are locked and skipped. Cleanup uses journal mtime locally only, removes only
+recognized expired sessions with exactly one validated ordinary journal, and
+never recursively removes arbitrary directories or exported bundles. Explicit
+`diagnostics purge-expired --directory PRIVATE_DIR --retention-days 30`
+returns only the number removed. The root must be protected by the service;
+server-wide aggregate quota, GUI authorization, retention of exports and
+Windows ACL qualification remain open. No wall-clock timestamp is exported.
