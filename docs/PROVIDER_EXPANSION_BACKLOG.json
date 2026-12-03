@@ -556,9 +556,11 @@
       "qualification": "media identity, write-once sessions and readback",
       "tranche": 3,
       "role_status": {
-        "b-out": "planned",
-        "r-in": "planned"
-      }
+        "b-out": "candidate",
+        "r-in": "candidate"
+      },
+      "implementation_scope": "Linux RDX-class operator-mounted filesystem, explicit media kind and pinned UUID/device, signed B-Out/R-In create-only encrypted age transfer and authenticated readback. Loop-backed laboratory only; optical WORM sessions and physical RDX pending.",
+      "evidence": "r336 native signed acceptance pending"
     },
     {
       "id": "raw-disk",
@@ -984,9 +986,11 @@
       "qualification": "read-only migration/restore; no claim of repository format compatibility",
       "tranche": 3,
       "role_status": {
-        "b-in": "planned",
-        "r-in": "planned"
-      }
+        "b-in": "candidate",
+        "r-in": "candidate"
+      },
+      "implementation_scope": "Linux native Restic local read-only repository, full snapshot ID and exact ordinary file path, separate private password file, explicit offline attestation, pinned size/SHA256 up to 16 MiB, B-In encrypts and R-In authenticates existing age ciphertext. No repository mutation, Borg/Kopia or whole-tree import yet.",
+      "evidence": "r336 native signed acceptance pending"
     }
   ],
   "references": [

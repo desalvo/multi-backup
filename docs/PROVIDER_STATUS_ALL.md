@@ -1,4 +1,4 @@
-# Multi Backup r335 — complete status matrix
+# Multi Backup r336 — complete status matrix
 
 37 legacy runtime providers + 53 approved expansion providers. R=READY (bounded compiled scope), PV=Preview, L=lab_verified (not READY), C=candidate, PL=Planned, —=not applicable. The expansion matrix is not a signed runtime catalog. The exact compiled catalog will be validated by the source-bound CI export.
 
@@ -92,7 +92,7 @@
 | OrangeFS / PVFS | PL | PL | PL | PL |
 | DAOS | PL | PL | PL | PL |
 | dCache | PL | PL | PL | PL |
-| Optical / RDX media | — | PL | PL | — |
+| Optical / RDX media | — | C | C | — |
 | Raw disk and partition images | L | — | — | L |
 | OpenSearch / Elasticsearch | PL | — | — | PL |
 | Cassandra / ScyllaDB | PL | — | — | PL |
@@ -110,10 +110,10 @@
 | Google Workspace | PL | — | — | PL |
 | IMAP / IMAPS | PL | — | — | PL |
 | CMIS | PL | — | — | PL |
-| Restic / Borg / Kopia import | PL | — | PL | — |
+| Restic / Borg / Kopia import | C | — | C | — |
 
 Evidence and per-provider scope: `PROVIDER_EXPANSION_BACKLOG.json`. Full combined automated report generated in documentation CI.
 
 ## Dynamic migration
 
-90 providers / 284 applicable roles. 18 independent dynamic candidates / 54 roles (16 candidates with previous signed laboratory evidence). 35 legacy providers / 124 roles still compiled; 37 expansion providers / 106 roles planned. Expansion: 46 lab_verified, 4 candidate, 106 planned. Legacy scoped readiness: 94 READY, 34 Preview; mail-server historical READY is not dynamic production qualification. No provider is yet fully dynamic_qualified for production. See `PLUGIN_DYNAMIC_MIGRATION.json`.
+90 providers / 284 applicable roles. 20 independent dynamic candidates / 58 roles (16 candidates with previous signed laboratory evidence). 35 legacy providers / 124 roles still compiled; 35 expansion providers / 102 roles planned. Expansion: 46 lab_verified, 8 candidate, 102 planned. Legacy scoped readiness: 94 READY, 34 Preview; mail-server historical READY is not dynamic production qualification. No provider is yet fully dynamic_qualified for production. See `PLUGIN_DYNAMIC_MIGRATION.json`.

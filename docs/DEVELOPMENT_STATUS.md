@@ -1,3 +1,9 @@
+## r336 — batched independent RDX and native Restic import candidates; avoid duplicate CI
+
+- r335 exact 78fd52c8 partial native regressions green at initial check; virtual tape and remaining checks not yet confirmed. Preserve historical scope; no dynamic READY promotion.
+- Two independent signed modules added together: optical-rdx B-Out/R-In mounted RDX-class filesystem (shared removable guards; optical WORM and physical RDX pending), restic-borg-import B-In/R-In native Restic local read-only pinned snapshot file import (Borg/Kopia pending). Both have explicit bounded candidate scopes, negative role tests and real disposable acceptance configured. 20 independent modules/58 roles, 16 prior signed field evidence, 35 legacy still compiled/124 roles, 35 new planned/102 roles. Expansion 46 lab_verified, 8 candidate, 102 planned. No merge or release.
+- Single batch push; avoid duplicated expensive diagnostics and PDF generation for this same-repository integration PR, retain lightweight PR documentation review, full gate unchanged. Provider labs remain triggered by changed common dependencies and actual affected provider paths; no skipped-as-PASS claim.
+
 ## r335 — migrate Tape Library to an independent signed native module
 
 - r334 exact b3c1954c: all six workflows PASS, including eight-job dynamic native contract and real HTTP SQLite replay/status 47222350627, Rust core 47222350702, diagnostic and operational PDF checks. No new READY claim.
