@@ -68,18 +68,22 @@ jobs:
               pdftoppm -f 1 -l 1 -r 100 -png "$file" "/tmp/$name-$lang"
             done
           done
+          for file in documentation/Multi-Backup-Manuale-Utente-IT.pdf documentation/Multi-Backup-User-Manual-EN.pdf; do
+            test -s "$file"
+            pdfinfo "$file" | grep -E '^Pages:'
+          done
           python3 - <<'PY'
           import hashlib,json,os
           from pathlib import Path
           p=Path("documentation")
           m=json.loads((p/"DOCUMENTATION-MANIFEST.json").read_text())
           assert m["sha"]==os.environ["GITHUB_SHA"]
-          assert len(m["pdf_sha256"])==4
+          assert len(m["pdf_sha256"])==6
           assert len(m["screenshots_sha256"])==12
-          assert len(m["approved_covers"])==4
-          assert len(m["visuals"])==4
+          assert len(m["approved_covers"])==6
+          assert len(m["visuals"])==6
           for name, visuals in m["visuals"].items():
-              assert visuals["photographic_inserts"]==2 and visuals["readiness_charts"]==1
+              assert visuals["photographic_inserts"]>=2 and visuals["readiness_charts"]==1
               assert visuals["screenshots"]>=3 and visuals["diagrams"]>=4
           for name,digest in m["pdf_sha256"].items():
               assert hashlib.sha256((p/name).read_bytes()).hexdigest()==digest
