@@ -10,16 +10,16 @@ concurrency:
   group: mb-source-docs-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  manuals:
+  review:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
           fetch-depth: 0
       - name: Require documentation review for product-facing changes
-        if: github.event_name == 'pull_request'
         shell: bash
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -27,12 +27,23 @@ jobs:
         run: |
           set -euo pipefail
           git diff --name-only "$BASE...$HEAD" > /tmp/mb-doc-changes
-          if grep -Eq '^(rust/src/|rust-server/(src/|public/)|rust-desktop/src/|rust-mobile/|deploy/|packaging/|scripts/(plugin_release|build_plugin_bundle|publish_plugin_release))' /tmp/mb-doc-changes; then
+          if grep -Eq '^(rust/src/|rust/plugins/|rust-server/(src/|public/)|rust-desktop/src/|rust-mobile/|deploy/|packaging/|scripts/(plugin_release|build_plugin_bundle|publish_plugin_release))' /tmp/mb-doc-changes; then
             grep -Eq '^(docs/operations/|scripts/manual_content.py$|docs/DYNAMIC_PLUGIN_ARCHITECTURE.md$)' /tmp/mb-doc-changes || {
               echo 'Update user/admin workflows and architecture, or record a specific no-user-visible-change rationale in docs/operations/REVIEW.md.'
               exit 1
             }
           fi
+  manuals:
+    # Same-repository integration pushes already build exact-source PDFs.
+    # PR review stays mandatory; never skip fork PRs or reusable release calls.
+    if: github.event_name != 'pull_request' || github.head_ref != 'feature/r320-plugin-diagnostics' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
       - name: Prepare PDF renderer
         run: |
           sudo apt-get update -qq

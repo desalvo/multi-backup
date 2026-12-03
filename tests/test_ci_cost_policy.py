@@ -49,6 +49,16 @@ class CostPolicyTests(unittest.TestCase):
                 self.assertNotIn("      - '.github/workflows/"+wf+"'",s)
                 if wf == 's3-rustfs-live-r050.yml':
                     self.assertNotIn("      - 'rust/src/lib.rs'",s)
+    def test_same_repo_batch_deduplicates_heavy_pr_jobs_without_skipping_review(self):
+        for name in ('operational-documentation.yml','plugin-diagnostics-r320.yml'):
+            s=self.read(name)
+            self.assertIn("github.head_ref != 'feature/r320-plugin-diagnostics'",s)
+            self.assertIn("github.event.pull_request.head.repo.full_name != github.repository",s)
+            self.assertIn("github.event_name != 'pull_request'",s)
+        s=self.read('operational-documentation.yml')
+        self.assertIn("if: github.event_name == 'pull_request'",s)
+        self.assertIn('rust/plugins/',s)
+        self.assertIn('workflow_call:',s)
     def test_fast_component_selection(self):
         s=self.read('rust-focused.yml')
         self.assertIn('dorny/paths-filter@v3',s)

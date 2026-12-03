@@ -2,6 +2,16 @@ name: r320 plugin diagnostic qualification
 on:
   push:
     branches: [feature/r320-plugin-diagnostics]
+    paths:
+      - 'rust/src/plugin_diagnostics.rs'
+      - 'rust/src/plugin_executor.rs'
+      - 'rust/src/dynamic_plugins.rs'
+      - 'rust/src/dynamic_task.rs'
+      - 'rust/src/bin/multi-backup-native.rs'
+      - 'rust/src/bin/multi-backup-plugin-host.rs'
+      - 'rust/Cargo.toml'
+      - 'rust/Cargo.lock'
+      - '.github/workflows/plugin-diagnostics-r320.yml'
   pull_request:
     branches: [feature/r264-ssh-sftp-remote-recovery]
     paths:
@@ -17,6 +27,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   diagnostic-core:
+    if: github.event_name != 'pull_request' || github.head_ref != 'feature/r320-plugin-diagnostics' || github.event.pull_request.head.repo.full_name != github.repository
     strategy:
       fail-fast: false
       matrix:
