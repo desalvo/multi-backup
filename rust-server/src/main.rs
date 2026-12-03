@@ -15,6 +15,7 @@ mod cluster_worker;
 mod internal_db_backup;
 mod monitoring;
 mod cloud_api;
+mod dynamic_inventory;
 use security::SecurityPolicy;
 use dav::DavConfig;
 use smtp::SmtpConfig;
@@ -1048,6 +1049,7 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
         last_smtp_test:Mutex::new(None),
         cluster,agent_proxy_key,
     }));
+    dynamic_inventory::start().await?;
     monitoring::start(state.clone()).await?;
     let app=Router::new().route("/healthz",get(health)).route("/readyz",get(readiness))
         .route("/login",get(login_page).post(do_login))
@@ -1056,6 +1058,8 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
         .route("/",get(dashboard))
         .route("/app.css",get(css)).route("/app.js",get(js))
         .route("/api/plugins/catalog",get(plugin_catalog))
+        .route("/api/plugins/dynamic",get(dynamic_inventory::inventory))
+        .route("/api/plugins/dynamic/rescan",post(dynamic_inventory::rescan))
         .route("/api/backups",get(backups))
         .route("/api/cloud/remotes",get(cloud_api::remotes))
         .route("/api/cloud/list",get(cloud_api::list))
