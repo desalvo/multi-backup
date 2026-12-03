@@ -848,7 +848,7 @@ async function refreshPluginCatalog(force=false){
     if(!body.available){status.textContent="Catalogo firmato non disponibile; funzionamento locale invariato";return;}
     const messages={available:"Disponibile",update_available:"Aggiornamento disponibile",current:"Aggiornato",
       installed_newer:"Versione locale più recente",artifact_conflict:"Conflitto di integrità",
-      compiled_provider:"Integrato nel core; migrazione richiesta"};
+      compiled_provider:"Integrato nel core; migrazione richiesta",approval_required:"Approvazione locale necessaria"};
     status.textContent="Catalogo verificato · "+body.channel+" · "+body.offers.length+" offerte compatibili";
     let updates=0;
     for(const entry of body.offers){
