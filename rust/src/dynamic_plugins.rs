@@ -1,0 +1,136 @@
+//! Signed, versioned external native module packages. Discovery is data-only;
+//! actual native code is loaded only in the dedicated probe process.
+//! Trusted signatures are an execution authority, not a sandbox.
+use serde::{Deserialize,Serialize};
+use ring::signature::{UnparsedPublicKey,ED25519};
+use sha2::{Digest,Sha256};
+use std::{collections::{BTreeMap,BTreeSet},fs,path::{Path,PathBuf},
+    io::Write,process::{Command,Stdio},thread,time::{Duration,Instant}};
+pub type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
+pub const ABI:u32=1;
+const MAX_LIB:u64=16*1024*1024;
+#[derive(Clone,Debug,Serialize,Deserialize,PartialEq,Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Manifest {
+    pub id:String,pub version:String,pub abi:u32,pub os:String,pub arch:String,
+    pub library:String,pub sha256:String,pub roles:Vec<String>,
+}
+#[derive(Clone,Debug,Serialize,PartialEq,Eq)]
+pub struct Installed {pub manifest:Manifest,pub signer:String}
+#[derive(Clone,Debug,Default,Serialize,PartialEq,Eq)]
+pub struct Inventory {pub modules:BTreeMap<String,Installed>,pub rejected:usize}
+pub struct Verified {pub installed:Installed,bytes:Vec<u8>}
+fn id(s:&str)->bool{
+    !s.is_empty()&&s.len()<=80&&s.bytes().all(|b|b.is_ascii_lowercase()||b.is_ascii_digit()||b==b'-')
+}
+fn version(s:&str)->bool{
+    let p:Vec<_>=s.split('.').collect();
+    p.len()==3&&p.iter().all(|v|!v.is_empty()&&v.len()<=9&&
+        v.bytes().all(|b|b.is_ascii_digit())&&(v.len()==1||!v.starts_with('0')))
+}
+fn hex_digest(s:&str)->bool{s.len()==64&&s.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'))}
+fn library_name()->&'static str {
+    if cfg!(target_os="windows"){"plugin.dll"}else if cfg!(target_os="macos"){"plugin.dylib"}else{"plugin.so"}
+}
+fn manifest_ok(m:&Manifest,expected:&str)->bool{
+    id(&m.id)&&m.id==expected&&version(&m.version)&&m.abi==ABI&&
+        m.os==std::env::consts::OS&&m.arch==std::env::consts::ARCH&&
+        m.library==library_name()&&hex_digest(&m.sha256)&&
+        !m.roles.is_empty()&&m.roles.len()<=4&&
+        m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out"))&&
+        m.roles.iter().collect::<BTreeSet<_>>().len()==m.roles.len()
+}
+fn directory(p:&Path)->Result<()>{
+    let m=fs::symlink_metadata(p)?;
+    if !m.is_dir(){return Err("Expected ordinary module directory".into());}
+    #[cfg(unix)]{
+        use std::os::unix::fs::MetadataExt;
+        if m.uid()!=unsafe{libc::geteuid()}||m.mode()&0o022!=0{
+            return Err("Module directory must be service-owned and not group/world writable".into());
+        }
+    }
+    Ok(())
+}
+pub fn trusted_keys(path:&Path)->Result<Vec<[u8;32]>>{
+    let raw=crate::protected_config::read_owner_only(path,16384)?;
+    let keys:Vec<String>=serde_json::from_slice(&raw)?;
+    if keys.is_empty()||keys.len()>64{return Err("Invalid module trust root count".into());}
+    keys.into_iter().map(|k|hex::decode(k)?.try_into().map_err(|_|"Invalid Ed25519 public key".into())).collect()
+}
+pub fn verify(root:&Path,plugin:&str,keys:&[[u8;32]])->Result<Verified>{
+    if !id(plugin){return Err("Invalid module ID".into());}
+    // Prevent shadowing the statically dispatched legacy providers until
+    // those providers have explicitly migrated to the external contract.
+    if crate::plugins::CATALOG.iter().any(|p|p.id==plugin){
+        return Err("Module ID collides with compiled provider".into());
+    }
+    directory(root)?;
+    let folder=root.join(plugin);
+    directory(&folder)?;
+    let raw=crate::protected_config::read_owner_only(&folder.join("manifest.json"),16384)?;
+    let signature=crate::protected_config::read_owner_only(&folder.join("manifest.sig"),128)?;
+    if signature.len()!=64{return Err("Invalid detached signature size".into());}
+    let key=keys.iter().find(|k|UnparsedPublicKey::new(&ED25519,k).verify(&raw,&signature).is_ok())
+        .ok_or("Module signature not trusted")?;
+    let manifest:Manifest=serde_json::from_slice(&raw)?;
+    if !manifest_ok(&manifest,plugin){return Err("Incompatible module manifest".into());}
+    let bytes=crate::protected_config::read_owner_only(&folder.join(&manifest.library),MAX_LIB)?;
+    if hex::encode(Sha256::digest(&bytes))!=manifest.sha256{
+        return Err("Module binary digest mismatch".into());
+    }
+    Ok(Verified{installed:Installed{manifest,signer:hex::encode(Sha256::digest(key))},bytes})
+}
+pub fn scan(root:&Path,keys:&[[u8;32]])->Result<Inventory>{
+    directory(root)?;
+    let mut result=Inventory::default();
+    let mut entries=fs::read_dir(root)?;
+    for item in entries.by_ref().take(256){
+        let item=item?;
+        let name=item.file_name();
+        let Some(name)=name.to_str() else {result.rejected+=1;continue};
+        match verify(root,name,keys){
+            Ok(v)=>{result.modules.insert(name.to_owned(),v.installed);},
+            Err(_)=>result.rejected+=1,
+        }
+    }
+    if entries.next().is_some(){return Err("Module directory exceeds inventory limit".into());}
+    Ok(result)
+}
+/// Use the verified bytes, not the mutable original path. Probe runs in a
+/// separate process with no inherited credential environment and a deadline.
+pub fn probe(module:&Verified,host:&Path)->Result<()>{
+    if !host.is_absolute()||!fs::symlink_metadata(host)?.is_file(){
+        return Err("Expected explicitly provisioned module host executable".into());
+    }
+    let dir=tempfile::tempdir()?;
+    let library=dir.path().join(&module.installed.manifest.library);
+    let mut file=fs::OpenOptions::new().write(true).create_new(true).open(&library)?;
+    #[cfg(unix)]{
+        use std::os::unix::fs::PermissionsExt;
+        file.set_permissions(fs::Permissions::from_mode(0o500))?;
+    }
+    file.write_all(&module.bytes)?;file.sync_all()?;drop(file);
+    let mut child=Command::new(host).arg(&library)
+        .env_clear().current_dir(dir.path()).stdin(Stdio::null())
+        .stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
+    let deadline=Instant::now()+Duration::from_secs(5);
+    loop{
+        if let Some(status)=child.try_wait()?{
+            return if status.success(){Ok(())}else{Err("Module host rejected ABI or probe".into())};
+        }
+        if Instant::now()>=deadline{
+            let _=child.kill();let _=child.wait();
+            return Err("Module health probe timed out".into());
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+/// Inventory comparison is content/version/ABI aware, not just provider name.
+pub fn imbalanced(nodes:&BTreeMap<String,Inventory>)->bool{
+    nodes.values().next().is_some_and(|first|nodes.values().any(|v|v.modules!=first.modules||v.rejected!=0))
+}
+pub fn package_dir(root:&Path,plugin:&str)->Result<PathBuf>{
+    if !id(plugin){return Err("Invalid module ID".into());}
+    directory(root)?;
+    Ok(root.join(plugin))
+}
