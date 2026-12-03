@@ -258,3 +258,5 @@ impl Registry{
 pub mod release_catalog;
 
 pub mod lifecycle;
+
+pub mod restricted_worker;
