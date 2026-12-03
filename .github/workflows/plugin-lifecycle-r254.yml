@@ -1,7 +1,7 @@
 name: Independent plugin lifecycle r254
 on:
   push:
-    branches: ['feature/rc-plugin-lifecycle-r254']
+    branches: ['feature/rc-plugin-runtime-r254']
   workflow_dispatch:
 permissions:
   contents: read
