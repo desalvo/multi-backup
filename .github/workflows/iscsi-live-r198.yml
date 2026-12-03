@@ -2,9 +2,10 @@ name: Multi Backup - real iSCSI target initiator pinned snapshot test
 on:
   workflow_call:
   push:
-    branches: ["feature/r198-iscsi-snapshot-native-field","feature/r211-provider-field-certification"]
+    branches: ["feature/r198-iscsi-snapshot-native-field","feature/r211-provider-field-certification","feature/rc-provider-r250"]
     paths:
       - "rust/src/iscsi_snapshot.rs"
+      - "rust/src/block_archive.rs"
       - "rust/src/iscsi_new_lun.rs"
       - "rust/src/bin/multi-backup-native.rs"
       - "rust/src/lib.rs"
@@ -14,7 +15,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: mb-iscsi-real-${{ github.ref }}
+  group: mb-iscsi-real-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   real-iscsi:
@@ -28,17 +29,17 @@ jobs:
           set -euo pipefail
           test "$RUNNER_ENVIRONMENT" = github-hosted
           sudo apt-get update -qq
-          sudo apt-get install -y tgt open-iscsi age jq xxd kmod
+          sudo apt-get install -y tgt open-iscsi age jq xxd kmod e2fsprogs
           bash -n scripts/ci/iscsi-live-r198.sh
       - name: Compile actual Rust plugin and run negative unit tests
         run: |
-          cargo test --manifest-path rust/Cargo.toml --lib iscsi_snapshot
-          cargo test --manifest-path rust/Cargo.toml --lib iscsi_new_lun
-          cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
+          cargo test --locked --manifest-path rust/Cargo.toml --lib iscsi_snapshot
+          cargo test --locked --manifest-path rust/Cargo.toml --lib iscsi_new_lun
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
       - name: Real network iSCSI kernel LUN and encrypted copy
         run: bash scripts/ci/iscsi-live-r198.sh
       - name: Record strict certification boundaries
         if: success()
         run: |
-          echo "PASS real iSCSI target+initiator B-In and NEW locally provisioned TGT LUN B-Out, byte-for-byte readback and overwrite refusal." >> "$GITHUB_STEP_SUMMARY"
+          echo "PASS real iSCSI target+initiator B-In and NEW locally provisioned TGT raw R-Out plus mounted encrypted archive B-Out/R-In, byte-for-byte readback and overwrite refusal." >> "$GITHUB_STEP_SUMMARY"
           echo "NOT CERTIFIED: remote SAN LUN create, CHAP/multipath, physical-host fencing and live guest/LVM consistency." >> "$GITHUB_STEP_SUMMARY"
