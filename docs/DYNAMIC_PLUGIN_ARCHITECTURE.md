@@ -64,3 +64,39 @@ filesystem ACL enforcement, sandboxing, actual task ABI, live registry,
 authenticated UI and runtime install/uninstall, signed release feed,
 migration of all existing adapters, package bundling and update banners
 remain unqualified or not implemented. Do not promote the RC on this basis.
+
+## r321 mandatory migration
+
+All 90 approved providers (284 roles) must become independently signed and
+versioned dynamic modules, including all 37 previously compiled providers.
+New planned providers are dynamic-only. The shared core retains generic
+archive, crypto, security, scheduling and runtime interfaces; it must not
+retain a production static provider fallback.
+
+The v1 task ABI now supports an explicit role, bounded request via an anonymous
+input descriptor and integer completion status. The local Linux broker
+rechecks the signature, exact manifest, role grant and revocation immediately
+before launch; the verified bytes are staged in a private directory. The host
+loads the library out of process. Timeout kills the process group, but this
+is NOT a sandbox, and successful status is not proof of backup integrity.
+Production still requires OS-level restricted worker isolation, resource
+grants, credential brokerage, fencing, typed receipts and cluster routing.
+
+Swift is the first actual separately versioned cdylib; its adapter code is
+moved to rust/plugins/swift. The temporary legacy-swift feature remains
+enabled for static/dynamic lab parity. Do not remove the bridge before
+the signed dynamic live-service roundtrip and runtime integration pass.
+The earlier static Swift lab passed all four roles (47140350333), not the
+new dynamic path. Migration remains incomplete for every provider.
+The exact inventory and --require-complete validation cover all 90 entries;
+the gate must be called by the future production RC orchestration and
+supplements, not replaces, exact-SHA signed package and execution evidence.
+
+Diagnostics schema 2 collects no absolute time or local session ID in
+exports, rounds relative and operation timing to 100 ms, buckets byte counts,
+and accepts only fixed public provider IDs, typed phases/outcomes and HTTP
+status. It is not a guarantee of statistical anonymity. Old schema-1
+journals are refused by the schema-2 exporter. Never attach raw logs.
+The dynamic task broker currently records its authorization, launch,
+role result and timeout; adapter-internal diagnostic forwarding remains
+to be implemented.
