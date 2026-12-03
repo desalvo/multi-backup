@@ -415,6 +415,7 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         }
         return Ok(());
     }
+    #[cfg(target_os="linux")]
     if family=="plugins" && command=="pbs-disk-backup" {
         if password_stdin{return Err("PBS requires external owner-only scoped secret file".into());}
         accepted(&flags,&["--snapshot-json","--root","--identity","--label","--max-transfer-bps"])?;
