@@ -328,8 +328,8 @@
     },
     "commands": [
       "cloud-file-import",
-      "ssh-output,cloud-dav-backup",
-      "ssh-output,cloud-dav-restore"
+      "cloud-dav-backup",
+      "cloud-dav-restore"
     ]
   },
   "owncloud": {
