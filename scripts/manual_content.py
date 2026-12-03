@@ -320,7 +320,7 @@ CHAPTERS = {
         "Fissa UUID, identità FC, mountpoint e chiave in configurazioni private; verifica il profilo e il lock.",
         "Esegui il backup e controlla la ricevuta; ripristina in una nuova directory, non su un device esistente."
       ],
-      "Anteprima: provisioning e ripristino raw diretto, multipath, fencing automatico e test di failover cluster non sono ancora qualificati. Il nodo Linux esegue l'I/O; i client remoti non montano direttamente SAN.",
+      "Anteprima: il comando lvm-restore-new-lv può creare un LV nuovo in un VG locale con conferma esplicita, senza sovrascrivere. Provisioning FC raw, ripristino raw clustered, multipath, fencing automatico e failover cluster non sono ancora qualificati. Il nodo Linux esegue l'I/O; i client remoti non montano direttamente SAN.",
       ["diagram",["FC / disco","PV / VG / LV","Snapshot o mount","Archivio age"]]
     ],
     [
@@ -840,7 +840,7 @@ CHAPTERS = {
         "Pin UUIDs, FC identity, mountpoint and key in private configurations; verify profile and lock.",
         "Run the backup and verify the receipt; recover into a new directory, never an existing device."
       ],
-      "Preview: direct raw restore/provisioning, multipath, automated fencing and cluster failover acceptance are not qualified. Linux nodes perform I/O; remote clients do not mount SAN directly.",
+      "Preview: lvm-restore-new-lv can create a fresh LV in a local VG with explicit confirmation and no overwrite. Raw FC provisioning, clustered raw restore, multipath, automated fencing and cluster failover acceptance are not qualified. Linux nodes perform I/O; remote clients do not mount SAN directly.",
       ["diagram",["FC / disk","PV / VG / LV","Snapshot or mount","Age archive"]]
     ],
     [
