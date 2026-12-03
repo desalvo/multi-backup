@@ -106,7 +106,7 @@ fn check_cluster_quorum_and_fencing_config()->Res<()>{
     let stonith=command("crm_attribute",&["--type","crm_config","--name","stonith-enabled","--query","--quiet"])?;
     if stonith.trim()!="true"{return Err("Shared DLM volume requires explicit enabled STONITH".into());}
     let devices=command("stonith_admin",&["--list-registered"])?;
-    if devices.trim().is_empty(){return Err("No registered cluster fencing device".into());}
+    if !devices.lines().map(str::trim).any(|l|name(l)&&l.bytes().any(|b|b.is_ascii_alphabetic())&&!l.eq_ignore_ascii_case("none")){return Err("No registered cluster fencing device".into());}
     // These are preflight/live configuration checks, not a fencing proof.
     // The operator owns the cluster's actual fencing and storage exclusion.
     Ok(())
@@ -250,6 +250,7 @@ mod tests{
         let id="abcdef-abcd-abcd-abcd-abcd-abcd-abcdef";
         assert!(uuid(id));assert!(exclusive_lock(&format!("LK LV ex {id}\n"),id));
         assert!(!exclusive_lock(&format!("LK LV sh {id}\n"),id));
+        assert_eq!(lock_mode(&format!("LK LV sh {id}\n"),id),Some("sh"));
         assert!(!exclusive_lock(&format!("LK LV ex {id}X\n"),id));
         assert!(!exclusive_lock(&format!("LK LV ex {id}\nLK LV ex {id}\n"),id));
     }
