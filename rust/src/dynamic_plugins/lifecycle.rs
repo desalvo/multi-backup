@@ -24,24 +24,43 @@ pub struct Entry{
     pub previous:Option<Release>,
     pub enabled:bool,
     pub removed:bool,
+    #[serde(default)] pub draining:bool,
 }
 #[derive(Clone,Debug,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct State{
     schema:u32,generation:u64,feed_sequence:u64,feed_digest:String,
+    #[serde(default)] bundle_initialized:bool,
     entries:BTreeMap<String,Entry>,
 }
 impl Default for State{
-    fn default()->Self{Self{schema:1,generation:0,feed_sequence:0,feed_digest:String::new(),entries:BTreeMap::new()}}
+    fn default()->Self{Self{schema:1,generation:0,feed_sequence:0,feed_digest:String::new(),bundle_initialized:false,entries:BTreeMap::new()}}
 }
 #[derive(Clone,Debug,Serialize)]
 pub struct Snapshot{
-    pub generation:u64,pub entries:BTreeMap<String,Entry>,pub inventory:Inventory,
+    pub generation:u64,pub bundle_initialized:bool,pub entries:BTreeMap<String,Entry>,pub inventory:Inventory,
     pub verified:BTreeMap<String,bool>,
+}
+impl Snapshot{
+    /// Data-only advertisement for a future authenticated replica scheduler.
+    /// A lease-time local recheck is mandatory; inventory is not execution permission.
+    pub fn admission_inventory(&self)->Inventory{
+        let mut inventory=Inventory::default();
+        for (name,entry) in &self.entries{
+            if !entry.enabled||entry.removed||entry.draining{continue}
+            if self.verified.get(name)==Some(&true){
+                if let Some(module)=self.inventory.modules.get(name){
+                    inventory.modules.insert(name.clone(),module.clone());continue
+                }
+            }
+            inventory.rejected+=1;
+        }
+        inventory
+    }
 }
 #[derive(Clone,Copy,Debug,Deserialize,Serialize,PartialEq,Eq)]
 #[serde(rename_all="snake_case")]
-pub enum Action{Install,Update,Enable,Disable,Remove,Rollback}
+pub enum Action{Install,Update,Enable,Disable,Remove,Rollback,Drain}
 #[derive(Clone,Debug,Deserialize,Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Request{
@@ -53,6 +72,29 @@ pub struct Request{
 struct Package{schema:u32,manifest:String,signature:String,library:String}
 
 pub struct Store{root:PathBuf,policy:PathBuf}
+/// Immutable reference to an admitted job's exact plugin artifact. Holding
+/// the lease prevents an update/removal/disable/rollback of that provider
+/// across local processes. This is not resource IAM or permission to execute
+/// native code. The eventual worker must independently enforce both.
+pub struct JobLease{
+    _lock:File,verified:super::Verified,release:Release,role:String,policy_path:PathBuf,
+}
+impl JobLease{
+    pub fn installed(&self)->&Installed{self.verified.installed()}
+    pub fn release(&self)->&Release{&self.release}
+    pub fn role(&self)->&str{&self.role}
+    pub(crate) fn verified(&self)->&super::Verified{&self.verified}
+    pub(crate) fn reload_policy(&self)->Result<Policy>{Policy::load(&self.policy_path)}
+    /// An execution path must re-check revocation immediately before launch.
+    pub fn revalidate(&self,policy:&Policy)->Result<()>{
+        let keys=policy.keys_checked()?;
+        if !keys.iter().any(|k|digest(k)==self.verified.installed().signer)||
+            policy.revoked_digests.contains(&self.release.package_sha256){
+            return Err("Pinned plugin publisher or package revoked".into())
+        }
+        policy.authorize(&self.verified.installed().manifest,&self.verified.installed().signer)
+    }
+}
 /// Reconcile catalogue offers with installed metadata even if the currently
 /// installed artifact has lost its exact approval. Do not mark it verified.
 pub fn reconcile_offers(offers:&mut [release_catalog::Offer],snapshot:&Snapshot){
@@ -91,7 +133,7 @@ fn private_dir(path:&Path)->Result<()>{
     }
     Ok(())
 }
-fn protected_lock(path:&Path)->Result<File>{
+fn protected_lock_mode(path:&Path,exclusive:bool)->Result<File>{
     let mut opts=OpenOptions::new();opts.read(true).write(true).create(true);
     #[cfg(unix)]{
         use std::os::unix::fs::OpenOptionsExt;
@@ -111,10 +153,35 @@ fn protected_lock(path:&Path)->Result<File>{
         let current=fs::symlink_metadata(path)?;
         if current.ino()!=m.ino()||current.dev()!=m.dev(){return Err("Plugin store lock replaced".into())}
     }
-    FileExt::try_lock_exclusive(&f)?;
+    if exclusive{FileExt::try_lock_exclusive(&f)?;}else{FileExt::try_lock_shared(&f)?;}
     Ok(f)
 }
-fn verify_package(raw:&[u8],r:&Release,policy:&Policy,channel:&str)->Result<Installed>{
+fn protected_lock(path:&Path)->Result<File>{protected_lock_mode(path,true)}
+fn read_bundle_blob(path:&Path,r:&Release)->Result<Vec<u8>>{
+    let before=fs::symlink_metadata(path)?;
+    if !before.is_file()||before.len()!=r.package_bytes||before.len()>MAX_BLOB_BYTES{
+        return Err("Invalid bundle package".into())
+    }
+    let mut opts=OpenOptions::new();opts.read(true);
+    #[cfg(unix)]{
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK);
+    }
+    let f=opts.open(path)?;let m=f.metadata()?;
+    if !m.is_file()||m.len()!=r.package_bytes{return Err("Bundle package replaced".into())}
+    #[cfg(unix)]{
+        use std::os::unix::fs::MetadataExt;
+        if m.uid()!=unsafe{libc::geteuid()}||m.mode()&0o077!=0||m.nlink()!=1||
+            m.ino()!=before.ino()||m.dev()!=before.dev(){return Err("Unsafe bundle package".into())}
+    }
+    use std::io::Read;
+    let mut bytes=Vec::new();f.take(r.package_bytes+1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64!=r.package_bytes||digest(&bytes)!=r.package_sha256{
+        return Err("Bundle package integrity failed".into())
+    }
+    Ok(bytes)
+}
+fn verify_package_bytes(raw:&[u8],r:&Release,policy:&Policy,channel:&str)->Result<super::Verified>{
     if !matches!(channel,"stable"|"early-release")||!r.valid()||
         !r.compatible(numeric(env!("CARGO_PKG_VERSION")).ok_or("Core version invalid")?,
         std::env::consts::OS,std::env::consts::ARCH,channel){
@@ -156,7 +223,10 @@ fn verify_package(raw:&[u8],r:&Release,policy:&Policy,channel:&str)->Result<Inst
         m.roles.iter().collect::<std::collections::BTreeSet<_>>()!=r.roles.iter().collect::<std::collections::BTreeSet<_>>(){
         return Err("Signed manifest differs from catalog offer".into())
     }
-    Ok(installed.clone())
+    Ok(verified)
+}
+fn verify_package(raw:&[u8],r:&Release,policy:&Policy,channel:&str)->Result<Installed>{
+    Ok(verify_package_bytes(raw,r,policy,channel)?.installed().clone())
 }
 impl Store{
     /// The private store is provisioned explicitly, not inside the legacy
@@ -167,6 +237,29 @@ impl Store{
         Ok(Self{root,policy})
     }
     fn lock(&self)->Result<File>{private_dir(&self.root)?;protected_lock(&self.root.join("state.lock"))}
+    fn plugin_lock(&self,name:&str,exclusive:bool)->Result<File>{
+        if !id(name){return Err("Invalid lease plugin ID".into())}
+        private_dir(&self.root)?;
+        protected_lock_mode(&self.root.join(format!("lease-{name}.lock")),exclusive)
+    }
+    /// Admit only a current, enabled, exact locally approved package for a
+    /// declared role. No network, job credentials or untrusted execution.
+    /// The caller must enforce resource IAM independently before admission.
+    pub fn admit(&self,name:&str,role:&str,channel:&str)->Result<JobLease>{
+        if !id(name)||!matches!(role,"b-in"|"b-out"|"r-in"|"r-out"){
+            return Err("Invalid plugin job role".into())
+        }
+        let lease=self.plugin_lock(name,false)?;
+        let _state_lock=self.lock()?;
+        let state=self.load()?;
+        let e=state.entries.get(name).ok_or("Plugin not installed")?;
+        if e.removed||!e.enabled||e.draining||!e.current.roles.iter().any(|r|r==role){
+            return Err("Plugin disabled, removed or role unavailable".into())
+        }
+        let policy=Policy::load(&self.policy)?;
+        let verified=verify_package_bytes(&self.read_blob(&e.current)?,&e.current,&policy,channel)?;
+        Ok(JobLease{_lock:lease,verified,release:e.current.clone(),role:role.to_owned(),policy_path:self.policy.clone()})
+    }
     fn load(&self)->Result<State>{
         let path=self.root.join("state.json");
         match fs::symlink_metadata(&path){
@@ -178,7 +271,7 @@ impl Store{
             (s.feed_sequence==0&&!s.feed_digest.is_empty())||
             (s.feed_sequence!=0&&!hex_digest(&s.feed_digest))||
             s.entries.iter().any(|(name,e)|!id(name)||name!=&e.current.id||!e.current.valid()||
-            (e.removed&&e.enabled)||e.previous.as_ref().is_some_and(|p|p.id!=*name||!p.valid())){
+            (e.removed&&(e.enabled||e.draining))||e.previous.as_ref().is_some_and(|p|p.id!=*name||!p.valid())){
             return Err("Invalid plugin store state".into())
         }
         Ok(s)
@@ -265,6 +358,50 @@ impl Store{
         }
         Ok(feed)
     }
+    /// One-time bootstrap from an offline, signed, platform-specific bundle.
+    /// The caller provisions the exact policy and private bundle directory.
+    /// Existing entries, including tombstones, are never overwritten.
+    /// The signed catalog is verified before any blob becomes selected.
+    pub fn bootstrap(&self,bundle:&Path,channel:&str,now:i64)->Result<usize>{
+        self.bootstrap_checked(bundle,channel,now,&|_|Ok(false))
+    }
+    pub fn bootstrap_checked(&self,bundle:&Path,channel:&str,now:i64,legacy_exists:&dyn Fn(&str)->Result<bool>)->Result<usize>{
+        if !bundle.is_absolute()||!matches!(channel,"stable"|"early-release"){
+            return Err("Invalid plugin bundle configuration".into())
+        }
+        directory(bundle)?;
+        let _lock=self.lock()?;let mut s=self.load()?;
+        if s.bundle_initialized{return Ok(0)}
+        let policy=Policy::load(&self.policy)?;
+        let raw=crate::protected_config::read_owner_only(&bundle.join("catalog.json"),512*1024)?;
+        let feed=self.accept_feed(&mut s,&raw,&policy,now)?;
+        let offers=release_catalog::offers(&feed,&Inventory::default(),
+            env!("CARGO_PKG_VERSION"),std::env::consts::OS,std::env::consts::ARCH,channel)?;
+        let mut selected=Vec::new();
+        for offer in offers{
+            let r=offer.release;
+            if offer.status=="compiled_provider"||s.entries.contains_key(&r.id){continue}
+            if legacy_exists(&r.id)?{return Err("Legacy package migration required before bootstrap".into())}
+            // A bundle is explicit, but the normal exact approval is still
+            // required. An incomplete/invalid bundle fails atomically.
+            let path=bundle.join(format!("mbp-{}.json",r.package_sha256));
+            let bytes=read_bundle_blob(&path,&r)?;
+            verify_package(&bytes,&r,&policy,channel)?;
+            self.put_blob(&r,&bytes)?;
+            selected.push(r);
+        }
+        let count=selected.len();
+        if s.entries.len().saturating_add(count)>MAX_RECORDS{return Err("Plugin bundle inventory limit exceeded".into())}
+        let current_policy=Policy::load(&self.policy)?;
+        for r in selected{
+            verify_package(&self.read_blob(&r)?,&r,&current_policy,channel)?;
+            s.entries.insert(r.id.clone(),Entry{current:r,previous:None,enabled:true,removed:false,draining:false});
+        }
+        s.bundle_initialized=true;
+        s.generation=s.generation.checked_add(1).ok_or("Plugin generation exhausted")?;
+        self.save(&s)?;
+        Ok(count)
+    }
     pub fn refresh(&self,now:i64)->Result<Catalog>{
         let raw=release_catalog::fetch_raw()?;
         let _lock=self.lock()?;let policy=Policy::load(&self.policy)?;let mut s=self.load()?;
@@ -280,7 +417,7 @@ impl Store{
                 Err(_)=>{inventory.rejected+=1;verified.insert(name.clone(),false);}
             }
         }
-        Ok(Snapshot{generation:s.generation,entries:s.entries,inventory,verified})
+        Ok(Snapshot{generation:s.generation,bundle_initialized:s.bundle_initialized,entries:s.entries,inventory,verified})
     }
     pub fn apply(&self,req:&Request,channel:&str,now:i64)->Result<()>{
         let raw=if matches!(req.action,Action::Install|Action::Update){Some(release_catalog::fetch_raw()?)}else{None};
@@ -294,6 +431,8 @@ impl Store{
             crate::plugins::CATALOG.iter().any(|p|p.id==req.id){
             return Err("Invalid or compiled plugin ID".into())
         }
+        // Lock order: provider lease before store state; never wait while a job runs.
+        let _lease=if req.action==Action::Drain{None}else{Some(self.plugin_lock(&req.id,true)?)};
         let _lock=self.lock()?;let mut s=self.load()?;let policy=Policy::load(&self.policy)?;
         if req.generation!=s.generation{return Err("Plugin inventory changed; refresh and confirm again".into())}
         let old=s.entries.get(&req.id).cloned();
@@ -325,23 +464,24 @@ impl Store{
                 let previous=old.as_ref().and_then(|e|if e.current.package_sha256==target.package_sha256{
                     e.previous.clone()
                 }else{Some(e.current.clone())});
-                Entry{current:target,previous,enabled:old.as_ref().is_none_or(|e|e.removed||e.enabled),removed:false}
+                Entry{current:target,previous,enabled:old.as_ref().is_none_or(|e|e.removed||e.enabled),removed:false,draining:false}
             },
             action=>{
                 if req.version.is_some()||req.package_sha256.is_some(){return Err("Unexpected version selector".into())}
                 let mut e=old.ok_or("Plugin not installed")?;
                 if e.removed{return Err("Plugin removed; explicit install required".into())}
                 match action{
-                    Action::Disable=>e.enabled=false,
-                    Action::Remove=>{e.enabled=false;e.removed=true;},
+                    Action::Disable=>{e.enabled=false;e.draining=false;},
+                    Action::Remove=>{e.enabled=false;e.removed=true;e.draining=false;},
+                    Action::Drain=>{if !e.enabled{return Err("Disabled plugin cannot drain".into())}e.draining=true;},
                     Action::Enable=>{
                         verify_package(&self.read_blob(&e.current)?,&e.current,&policy,channel)?;
-                        e.enabled=true;
+                        e.enabled=true;e.draining=false;
                     },
                     Action::Rollback=>{
                         let previous=e.previous.clone().ok_or("No retained previous release")?;
                         verify_package(&self.read_blob(&previous)?,&previous,&policy,channel)?;
-                        e.previous=Some(e.current);e.current=previous;
+                        e.previous=Some(e.current);e.current=previous;e.draining=false;
                     },
                     _=>unreachable!()
                 }
@@ -437,6 +577,69 @@ mod tests{
         reopened.apply_with(&request(Action::Install,6,Some(&one)),"stable",150,Some(&f3),&download1).unwrap();
         assert!(reopened.snapshot("stable").unwrap().entries[&one.id].enabled);
         assert!(reopened.snapshot("stable").unwrap().verified[&one.id]);
+    }
+    #[test]fn offline_bootstrap_is_one_time_and_keeps_tombstones(){
+        let base=tempfile::tempdir().unwrap();
+        let bundle=tempfile::tempdir().unwrap();
+        #[cfg(unix)]{
+            use std::os::unix::fs::PermissionsExt;
+            for dir in [base.path(),bundle.path()]{
+                fs::set_permissions(dir,fs::Permissions::from_mode(0o700)).unwrap();
+            }
+        }
+        let policy=base.path().join("policy.json");
+        let store=Store::new(base.path().to_owned(),policy.clone()).unwrap();
+        let key=Ed25519KeyPair::from_seed_unchecked(&[15;32]).unwrap();
+        let (one,b1)=package(&key,"0.1.1",b"fixture never executable");
+        approve(&policy,&key,&one);
+        private_file(&bundle.path().join("catalog.json"),&feed(&key,1,vec![one.clone()])).unwrap();
+        assert!(store.bootstrap(bundle.path(),"stable",150).is_err());
+        assert!(!store.snapshot("stable").unwrap().bundle_initialized);
+        private_file(&bundle.path().join(format!("mbp-{}.json",one.package_sha256)),&b1).unwrap();
+        assert_eq!(store.bootstrap(bundle.path(),"stable",150).unwrap(),1);
+        assert!(store.snapshot("stable").unwrap().bundle_initialized);
+        let offline=|_:&Release|->Result<Vec<u8>>{Err("network not expected".into())};
+        store.apply_with(&request(Action::Remove,1,None),"stable",150,None,&offline).unwrap();
+        let reopened=Store::new(base.path().to_owned(),policy).unwrap();
+        assert_eq!(reopened.bootstrap(bundle.path(),"stable",150).unwrap(),0);
+        assert!(reopened.snapshot("stable").unwrap().entries[&one.id].removed);
+    }
+    #[test]fn active_leases_pin_version_and_block_mutations(){
+        let base=tempfile::tempdir().unwrap();
+        #[cfg(unix)]{
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(base.path(),fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        let policy=base.path().join("policy.json");
+        let store=Store::new(base.path().to_owned(),policy.clone()).unwrap();
+        let key=Ed25519KeyPair::from_seed_unchecked(&[14;32]).unwrap();
+        let (one,b1)=package(&key,"0.1.1",b"fixture never executable");
+        approve(&policy,&key,&one);
+        let f1=feed(&key,1,vec![one.clone()]);
+        let download=|_:&Release|Ok(b1.clone());
+        store.apply_with(&request(Action::Install,0,Some(&one)),"stable",150,Some(&f1),&download).unwrap();
+        assert!(store.admit(&one.id,"r-out","stable").is_err());
+        let job=store.admit(&one.id,"b-in","stable").unwrap();
+        let concurrent=store.admit(&one.id,"b-in","stable").unwrap();
+        assert_eq!(job.release().version,"0.1.1");
+        assert_eq!(job.role(),"b-in");
+        assert!(job.revalidate(&Policy::load(&policy).unwrap()).is_ok());
+        let offline=|_:&Release|->Result<Vec<u8>>{Err("network not expected".into())};
+        assert!(store.apply_with(&request(Action::Disable,1,None),"stable",150,None,&offline).is_err());
+        store.apply_with(&request(Action::Drain,1,None),"stable",150,None,&offline).unwrap();
+        let drained=store.snapshot("stable").unwrap();
+        assert!(drained.entries[&one.id].draining);
+        assert!(drained.admission_inventory().modules.is_empty());
+        assert!(store.admit(&one.id,"b-in","stable").is_err());
+        assert!(store.apply_with(&request(Action::Disable,2,None),"stable",150,None,&offline).is_err());
+        drop(concurrent);drop(job);
+        store.apply_with(&request(Action::Disable,2,None),"stable",150,None,&offline).unwrap();
+        assert!(store.admit(&one.id,"b-in","stable").is_err());
+        store.apply_with(&request(Action::Enable,3,None),"stable",150,None,&offline).unwrap();
+        let job=store.admit(&one.id,"b-in","stable").unwrap();
+        let mut revoked=Policy::load(&policy).unwrap();
+        revoked.revoked_digests.insert(one.package_sha256.clone());
+        assert!(job.revalidate(&revoked).is_err());
     }
     #[test]fn concurrent_writer_and_corrupt_state_are_rejected(){
         let base=tempfile::tempdir().unwrap();

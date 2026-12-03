@@ -230,3 +230,76 @@ conserva il pacchetto nel deposito per recupero esplicito, non cancella
 archivi o credenziali. Un cambio di policy può rendere non verificato un
 pacchetto: correggere l'autorizzazione prima di riabilitarlo.
 Questa anteprima non esegue ancora i provider dinamici.
+
+## r254: initial bundle, pinned job admission and restricted task ABI
+
+### Initial provisioning
+
+Use scripts/build_plugin_bundle.py to build an offline, target-specific bundle
+from the verified signed catalog and content-addressed package files. It
+creates owner-private files, writes the catalog last, selects the highest
+compatible version, and never creates local authorization policy. Configure
+MULTI_BACKUP_PLUGIN_BUNDLE with its absolute path on server or native
+desktop. The store initializes once, atomically selects valid packages,
+and persists bundle_initialized. Existing entries and removal tombstones
+are preserved; existing compiled providers or legacy module paths cannot
+be shadowed. All selected external packages must be independently approved
+in the protected policy file. A missing, invalid or incomplete bundle does
+not authorize any package. The actual production installer integration and
+complete set of signed provider bundles are not yet present.
+
+### Job draining and capability-based placement
+
+Each admitted local job obtains a shared cross-process lease on the
+exact verified package and role. Update, disable, remove and rollback
+require an exclusive provider lease; they fail without mutating that
+provider if an admitted job is active. Drain is a persistent explicit
+transition that blocks new admissions while existing leases are released.
+Then the operator can retry the update or removal. Enable/resume clears
+drain after re-verification. No new job is admitted when a plugin is disabled,
+removed, draining, incompatible or unapproved. The worker must revalidate
+the current local policy immediately before launch. This lease mechanism
+does not kill a running job on revocation and does not substitute for
+resource IAM or distributed fencing.
+
+The local eligibility inventory is distinct from discovery. The new
+capability-aware placement helper checks the required plugin ID, role,
+version, ABI, publisher and per-OS/CPU binary digest in addition to
+registered storage visibility, node health and capacity. Mixed architectures
+may have different binary digests. The helper is data-only: authenticated
+fresh node advertisements, durable distributed claims and real scheduler
+integration remain prerequisites for HA use.
+
+### Experimental native byte-task ABI
+
+The dedicated host supports multi_backup_plugin_task_v1:
+  int32_t task(uint32_t role, const uint8_t *input, size_t input_len,
+               uint8_t *output, size_t output_capacity, size_t *output_len);
+
+Role codes 1=B-In, 2=B-Out, 3=R-In, 4=R-Out. At most 1 MiB per invocation,
+with no credentials or provider resource paths supplied by the transport.
+The ABI is a bounded byte operation, not a streaming full-backup protocol.
+The Linux-only candidate runner requires a trusted /usr/bin/bwrap,
+non-root execution, isolated user/PID/network namespaces, no capabilities,
+an empty root with only necessary system library directories and the
+verified binary and host mounted read-only, cleared environment, bounded
+CPU/address space/file size and deadline. It fails closed if namespace
+setup fails. The acceptance test builds and signs a real native library,
+then checks the result, isolation from a disposable host-only path,
+environment and network negative, input bound and revocation. An endpoint
+or production scheduler does not invoke this runner. macOS and Windows
+restricted execution explicitly fail closed. PID/cgroup aggregate limits,
+filesystem allowlist review, process containment, syscall policy,
+trusted executable provisioning, secret broker, real streaming provider
+operations and platform security qualification remain open.
+
+### Configurazione IT
+
+Il bundle iniziale firmato viene applicato una sola volta e non
+reinstalla i plugin rimossi dall'amministratore. Prima di aggiornare
+un plugin impegnato in un job, usare Drena job: i nuovi job vengono
+rifiutati, le lease correnti mantengono la versione selezionata.
+Al termine delle lease riprovare l'aggiornamento; Abilita / riprendi
+annulla il drenaggio previa verifica. Queste sono funzionalità
+del gestore in anteprima; lo scheduler di produzione non esegue
+ancora gli adapter dinamici. I provider compilati non cambiano.

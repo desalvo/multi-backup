@@ -163,3 +163,77 @@ mod tests{
         assert!(result.is_empty(),"Never schedule locally pinned volumes on a different node");
     }
 }
+/// Exact version and publisher pin, with a binary digest for every permitted
+/// OS/CPU target. Different architectures may have different signed binaries.
+/// This input must originate from the trusted server, never a remote user.
+#[derive(Clone,Debug)]
+pub struct PluginRequirement{
+    pub version:String,pub signer:String,pub role:String,
+    pub target_digests:BTreeMap<(String,String),String>,
+}
+fn hex_digest(s:&str)->bool{s.len()==64&&s.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'))}
+impl PluginRequirement{
+    fn matches(&self,id:&str,inventory:&crate::dynamic_plugins::Inventory)->bool{
+        if inventory.rejected!=0||!matches!(self.role.as_str(),"b-in"|"b-out"|"r-in"|"r-out")||
+            !hex_digest(&self.signer){return false}
+        let Some(installed)=inventory.modules.get(id) else{return false};
+        let m=&installed.manifest;
+        m.id==id&&m.version==self.version&&installed.signer==self.signer&&
+            m.abi==crate::dynamic_plugins::ABI&&m.roles.contains(&self.role)&&
+            self.target_digests.get(&(m.os.clone(),m.arch.clone())).is_some_and(|d|hex_digest(d)&&d==&m.sha256)
+    }
+}
+/// Capability-aware planning foundation. Only authenticated, fresh,
+/// enabled/verified node advertisements should reach this function.
+/// It does not claim distributed fencing or authorize actual execution.
+pub fn plan_external(jobs:&[BackupWork],nodes:&[Replica],storages:&[StorageLocation],
+    requirements:&BTreeMap<String,PluginRequirement>,
+    advertised:&BTreeMap<String,crate::dynamic_plugins::Inventory>)->Result<Vec<Assignment>,String>{
+    // Validate all node and storage metadata even if no provider qualifies.
+    plan(&[],nodes,storages)?;
+    let mut nodes=nodes.to_vec();let mut result=Vec::new();let mut ids=HashSet::new();
+    for job in jobs{
+        if !ids.insert(job.id.as_str()){return Err("Duplicate external job ID".into())}
+        let requirement=requirements.get(&job.id).ok_or("Missing exact external plugin requirement")?;
+        let candidates:Vec<_>=nodes.iter().filter(|n|
+            advertised.get(&n.id).is_some_and(|i|requirement.matches(&job.plugin_id,i))).cloned().collect();
+        let assignment=plan(std::slice::from_ref(job),&candidates,storages)?;
+        if let Some(item)=assignment.into_iter().next(){
+            let node=nodes.iter_mut().find(|n|n.id==item.replica_id).ok_or("Unknown assigned node")?;
+            node.currently_running_jobs+=1;
+            result.push(item);
+        }
+    }
+    Ok(result)
+}
+#[cfg(test)]
+mod external_tests{
+    use super::*;
+    use crate::dynamic_plugins::{Installed,Inventory,Manifest};
+    fn node(id:&str)->Replica{Replica{id:id.into(),healthy:true,max_concurrent_jobs:2,
+        currently_running_jobs:0,accessible_storage_ids:vec!["shared".into()]}}
+    fn inventory(arch:&str,digest:&str,version:&str)->Inventory{
+        Inventory{modules:BTreeMap::from([("external-test".into(),Installed{
+            signer:"c".repeat(64),manifest:Manifest{id:"external-test".into(),version:version.into(),
+            abi:crate::dynamic_plugins::ABI,os:"linux".into(),arch:arch.into(),library:"plugin.so".into(),
+            sha256:digest.repeat(64),roles:vec!["b-in".into()]}})]),rejected:0}
+    }
+    #[test]fn exact_capability_excludes_missing_wrong_version_and_wrong_binary(){
+        let storage=[StorageLocation{storage_id:"shared".into(),backend:"posix".into(),
+            visibility:StorageVisibility::Shared,owner_replica:None}];
+        let job=BackupWork{id:"job".into(),plugin_id:"external-test".into(),storage_id:"shared".into(),
+            transport:SourceTransport::ServerLocal,limits:ExecutionLimits::default(),splittable:false};
+        let req=BTreeMap::from([("job".into(),PluginRequirement{version:"0.1.1".into(),signer:"c".repeat(64),
+            role:"b-in".into(),target_digests:BTreeMap::from([(("linux".into(),"aarch64".into()),"a".repeat(64)),
+                (("linux".into(),"x86_64".into()),"b".repeat(64))])})]);
+        let nodes=[node("a-missing"),node("b-wrong-version"),node("c-wrong-binary"),node("d-arm"),node("e-x86")];
+        let mut ads=BTreeMap::from([("b-wrong-version".into(),inventory("aarch64","a","0.1.0")),
+            ("c-wrong-binary".into(),inventory("x86_64","f","0.1.1")),("d-arm".into(),inventory("aarch64","a","0.1.1")),
+            ("e-x86".into(),inventory("x86_64","b","0.1.1"))]);
+        assert_eq!(plan_external(&[job.clone()],&nodes,&storage,&req,&ads).unwrap()[0].replica_id,"d-arm");
+        ads.remove("d-arm");
+        assert_eq!(plan_external(&[job.clone()],&nodes,&storage,&req,&ads).unwrap()[0].replica_id,"e-x86");
+        ads.remove("e-x86");
+        assert!(plan_external(&[job],&nodes,&storage,&req,&ads).unwrap().is_empty());
+    }
+}

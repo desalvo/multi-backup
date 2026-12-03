@@ -53,8 +53,10 @@ jobs:
         run: cargo test --locked --manifest-path rust/Cargo.toml --test dynamic_plugins
       - name: Verify independent plugin catalog compatibility and security
         run: cargo test --locked --manifest-path rust/Cargo.toml --lib dynamic_plugins::release_catalog::tests
-      - name: Verify transactional lifecycle and persistent anti-replay
+      - name: Verify transactional lifecycle, persistent anti-replay, bundle and job drain
         run: cargo test --locked --manifest-path rust/Cargo.toml --lib dynamic_plugins::lifecycle::tests
+      - name: Verify exact provider placement across heterogeneous nodes
+        run: 'cargo test --locked --manifest-path rust/Cargo.toml --lib cluster_placement::'
   server-inventory:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
