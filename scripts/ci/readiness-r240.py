@@ -12,7 +12,9 @@ READY_ROLES = dict(old["READY_ROLES"])
 READY_ROLES.update({
     "github": (("ready","unsupported","unsupported","planned"), "github_public_scoped_git_mirror_metadata_age_offline_fsck"),
     "lvm": (("ready","ready","ready","ready"), "linux_lvm2_local_classic_snapshot_age_new_lv_readback_ext4_ciphertext_bout_rin"),
-    "ssh": (("ready","preview","preview","planned"), "openssh_known_hosts_one_pinned_remote_file_sha256_age_import"),
+    "ssh": (("ready","ready","ready","planned"), "openssh_known_hosts_one_pinned_remote_file_sha256_age_import_ciphertext_ssh_sftp_bout_rin"),
+    "owncloud": (("preview","ready","ready","planned"), "owncloud_native_product_status_https_conditional_create_age_ciphertext_put_get"),
+    "nextcloud": (("preview","ready","ready","planned"), "nextcloud_native_product_status_https_conditional_create_age_ciphertext_put_get"),
     "nvmeof": (("ready","ready","ready","ready"), "linux_nvme_tcp_pinned_single_controller_readonly_namespace_age_import_blank_target_readback_ext4_ciphertext_bout_rin"),
     "hdfs": (("ready","ready","ready","planned"), "hdfs_kerberos_privacy_pinned_single_file_age_import_ciphertext_upload_retrieval"),
     "tape-library": (("unsupported","ready","ready","unsupported"), "reference_ltfs_fuse_single_and_multicartridge_age_roundtrip"),
@@ -20,7 +22,7 @@ READY_ROLES.update({
     "vmware": (("ready","unsupported","unsupported","ready"), "vmware_govc_vcsim_offline_ovf_vmdk_new_poweredoff_vm"),
 })
 STAGES = {"ready","preview","planned","unsupported","experimental"}
-CLOUD = {"google-drive","onedrive","owncloud","nextcloud","alfresco"}
+CLOUD = {"google-drive","onedrive","alfresco"}
 
 def validate(catalog):
     if len(catalog)!=37 or len({p["id"] for p in catalog})!=37:
