@@ -400,6 +400,40 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         else{println!("PBS disk image restored offline: {}",r.id);}
         return Ok(());
     }
+    if family=="plugins" && command=="local-media-list" {
+        accepted(&flags,&[])?;
+        if password_stdin{return Err("Media inventory needs no password".into());}
+        println!("{}",serde_json::to_string_pretty(&multi_backup_core::local_media::inventory())?);
+        return Ok(());
+    }
+    #[cfg(target_os="linux")]
+    if family=="plugins" && matches!(command,"local-media-inspect"|"local-media-backup-to"|"local-media-backup-from"|"local-media-restore-from") {
+        use multi_backup_core::linux_local_media as media;
+        if password_stdin{return Err("Use an external age identity; no disk password accepted".into());}
+        let mut allowed=vec!["--mount","--uuid","--luks-uuid"];
+        match command{
+            "local-media-backup-to"=>allowed.extend(["--source","--filename","--recipient","--identity","--output-max-transfer-bps"]),
+            "local-media-backup-from"=>allowed.extend(["--folder","--destination","--recipient","--identity","--attested"]),
+            "local-media-restore-from"=>allowed.extend(["--filename","--identity","--destination"]),
+            _=>{}
+        }
+        accepted(&flags,&allowed)?;
+        let m=media::Media{mountpoint:Path::new(required(&flags,"--mount")?).to_path_buf(),
+            uuid:required(&flags,"--uuid")?.to_owned(),luks_uuid:flags.get("--luks-uuid").cloned()};
+        let result=match command{
+            "local-media-inspect"=>serde_json::to_value(media::inspect(&m)?)?,
+            "local-media-backup-to"=>serde_json::json!({"verified_members":media::backup_to(&m,
+                Path::new(required(&flags,"--source")?),required(&flags,"--filename")?,required(&flags,"--recipient")?,
+                Path::new(required(&flags,"--identity")?),flags.get("--output-max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?)?}),
+            "local-media-backup-from"=>serde_json::json!({"verified_members":media::backup_from(&m,
+                required(&flags,"--folder")?,Path::new(required(&flags,"--destination")?),required(&flags,"--recipient")?,
+                Path::new(required(&flags,"--identity")?),flags.get("--attested").is_some_and(|v|v=="true"))?}),
+            _=>serde_json::json!({"restored_members":media::restore_from(&m,required(&flags,"--filename")?,
+                Path::new(required(&flags,"--identity")?),Path::new(required(&flags,"--destination")?))?})
+        };
+        println!("{}",serde_json::to_string_pretty(&result)?);
+        return Ok(());
+    }
     #[cfg(target_os="linux")]
     if family=="plugins" && command=="nvmeof-snapshot-backup" {
         if password_stdin{return Err("NVMe/TCP requires an owner-only snapshot attestation".into());}
