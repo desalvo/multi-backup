@@ -1,0 +1,29 @@
+name: Scoped SAN provider preview qualification
+on:
+  push:
+    branches: ['feature/rc-provider-completion']
+    paths:
+      - 'rust/**'
+      - '.github/workflows/san-provider-preview.yml'
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  fc-preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends age
+      - run: 'cargo test --locked --manifest-path rust/Cargo.toml --lib fc_snapshot::'
+      - run: cargo test --locked --manifest-path rust/Cargo.toml --test fc_snapshot_roundtrip
+      - run: 'cargo test --locked --manifest-path rust/Cargo.toml --lib plugins::'
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - name: Record actual scope
+        run: |
+          echo 'Synthetic kernel topology and genuine age offline restore; no FC fabric or physical HBA claim.' >> "$GITHUB_STEP_SUMMARY"
+  nvme-tcp:
+    uses: ./.github/workflows/nvmeof-live-r244.yml
