@@ -164,7 +164,7 @@ class Manual(BaseDocTemplate):
 
 
 def toc(story, lang):
-    story.append(para("Indice" if lang=="it" else "Contents","h1"))
+    story.append(para("Indice" if lang=="it" else "Contents","title"))
     t=TableOfContents()
     t.levelStyles=[ParagraphStyle("toc",fontName="MB",fontSize=9.5,leading=14,
                                   leftIndent=0,rightIndent=10,textColor=NAVY)]
@@ -259,7 +259,7 @@ def build_server(path, lang, metadata, catalog, workflows, general, usages, coun
     it=lang=="it"
     title="Manuale operativo server" if it else "Server operations handbook"
     story=[]
-    cover(story,title,"Utenti e amministratori / 37 schede operative" if it else "Users and administrators / 37 provider workflows",lang,metadata,counts)
+    cover(story,title,f"Utenti e amministratori / {len(catalog)} schede operative" if it else f"Users and administrators / {len(catalog)} provider workflows",lang,metadata,counts)
     for section in general:
         story.append(para(section["title"][lang],"h1"))
         for b in section["blocks"]:
