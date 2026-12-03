@@ -54,6 +54,7 @@ jobs:
         run: |
           mkdir -p documentation
           python3 scripts/ci/readiness-r240.py --catalog /tmp/mb-compiled-catalog.json --out documentation/readiness
+          python3 scripts/ci/check-provider-expansion.py --catalog /tmp/mb-compiled-catalog.json --out documentation/expansion
           .docs-venv/bin/python scripts/build_operational_manuals.py --catalog /tmp/mb-compiled-catalog.json --out documentation --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --screenshots generated-screenshots
       - name: Verify PDF outputs and source manifest
         run: |

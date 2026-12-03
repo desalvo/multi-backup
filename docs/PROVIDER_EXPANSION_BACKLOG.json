@@ -1003,5 +1003,12 @@
     "qualification": "Provider-specific real behavior, no silent fallback, least privilege, encrypted archives, explicit create-only restore, independent verification, signed plugin bundles, x86_64/arm64; external field approvals when needed"
   },
   "approved_on": "2026-12-03",
-  "approval": "All proposed providers and roles approved by project owner; preserve scope and prioritization."
+  "approval": "All proposed providers and roles approved by project owner; preserve scope and prioritization.",
+  "last_review_revision": "0.1.0-r303",
+  "status_definitions": {
+    "planned": "Approved but not yet implemented",
+    "candidate": "Native/CLI candidate; exact role qualification incomplete",
+    "lab_verified": "Bounded actual protocol lab passed; not production READY",
+    "field_verified": "Actual scoped provider field evidence; still subject to signed catalog, GUI and release gate"
+  }
 }

@@ -4,6 +4,17 @@
 **Repository:** https://github.com/desalvo/multi-backup  
 **Baseline:** migrated from desalvo/github-backup 0.1.0-r001; new project namespace and plugin architecture.
 
+## r303 — first expansion tranche implemented in part and role inventory
+
+- Original 37-provider catalog unchanged: 94 READY, 34 Preview, 0 Planned, 20 unsupported (128 applicable). No full RC gate/merge or external-field promotion.
+- r295 mounted ext4 disposable image acceptance 47122620275 PASS all four roles, UUID/key/hash, exclusive race, absent and RO mount refusal, independent remount readback. Physical USB, Windows/macOS, LUKS2/BitLocker/APFS provisioning not certified.
+- r296–r300 Btrfs/OpenZFS full snapshot B-In native streams, CI 47124198148 both jobs PASS independent native receive content/mode/hardlink (ZFS snapshot GUID). Native plugin B-Out/R-In/R-Out and incrementals still Planned. Initial ZFS fixture pool name corrected.
+- r298 native Swift B-In/R-In candidates: scoped HTTPS account/token, pinned ETag/SHA, simple objects only, writes withheld pending safe distributed create-only field semantics.
+- r299 native RADOS all four roles candidate with embedded system librados helper, pinned FSID/pool/namespace, non-admin CephX msgr2 secure, atomic exclusive create + write_full and independent readback. CI 47123856306 core 240 passed/2 ignored; real 3-MON/3-OSD field workflow 47124198254 pending at time of record.
+- r301–r303 FTPS explicit/implicit TLS read and rsync over pinned SSH read candidates, B-In/R-In; write roles still Planned. FTPS real explicit TLS test and rsync ramfs field test submitted, no field PASS claim yet.
+- Expansion 53 plugins / 156 roles: 12 lab_verified, 14 candidates, 130 planned; 26/38 first tranche roles implemented (68.42%). All 10 first-tranche providers have at least one candidate. No expansion READY or runtime signed catalog/GUI integration yet.
+- New automated expansion inventory check compares exact compiled 37-provider catalog and approved 53-provider roadmap and exports all 90 provider role rows in JSON/Markdown in documentation artifact. Independent IT/EN draft chapter sources for all ten first-tranche providers; integration in production PDFs still pending.
+
 ## r294 — expansion first lab acceptance and mounted media
 
 - r292 core CI 47120581951 passed 236 tests, 2 ignored; HTTPS 47120581992 passed actual TLS 12 MiB B-In/R-In; Azurite 47120581939 passed actual emulator four-role roundtrip with independent Azure SDK and conditional concurrent no-overwrite. Earlier TLS test failure fixed using separate CA/leaf. GCS remains candidate pending real cloud field. Azure emulator is not Azure cloud qualification.
