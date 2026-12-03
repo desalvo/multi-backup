@@ -1,6 +1,6 @@
 //! Transactional Rust-native schema-1 journal compatible with checkpoint.py.
 //! A locked directory journal preserves immutable archives on any failure.
-use chrono::Utc;
+use crate::utc_time;
 use fs2::FileExt;
 use rand::{rngs::OsRng, RngCore};
 use serde_json::{json, Value};
@@ -192,11 +192,11 @@ impl Journal {
                 drop(saved);
                 atomic_json(&parked, &state)?;
             }
-            let cycle = format!("{}-{}", Utc::now().format("%Y%m%dT%H%M%S%6fZ"), unique_hex());
+            let cycle = format!("{}-{}", utc_time::compact_micros(utc_time::now()), unique_hex());
             let value = json!({
                 "schema": 1, "cycle": cycle, "config_hash": digest,
                 "steps": {}, "finished": false,
-                "started_utc": Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Micros, true)
+                "started_utc": utc_time::rfc3339_micros(utc_time::now())
             });
             atomic_json(&active, &value)?;
             value
@@ -243,7 +243,7 @@ impl Journal {
             return Err(err("Cannot finalize: a recorded archive is missing or damaged"));
         }
         self.data["finished"] = json!(true);
-        self.data["finished_utc"] = json!(Utc::now().to_rfc3339());
+        self.data["finished_utc"] = json!(utc_time::rfc3339_auto(utc_time::now()));
         let record = self.directory.join(format!("cycle-{}.json", self.cycle()?));
         if fs::symlink_metadata(&record).is_ok() {
             return Err(err("Final cycle record already exists"));
