@@ -4,6 +4,14 @@
 **Repository:** https://github.com/desalvo/multi-backup  
 **Baseline:** migrated from desalvo/github-backup 0.1.0-r001; new project namespace and plugin architecture.
 
+## r321 — mandatory signed dynamic migration and anonymous-by-design diagnostics
+
+- Swift static live TLS four-role acceptance 47140350333 PASS, core 249 unit tests PASS in 47140350472. Expansion 34 lab_verified, 4 GCS candidates, 118 Planned; legacy 94 READY/34 Preview unchanged. Combined implemented 166/284.
+- Remove absolute event timestamps and exported local session identifiers; quantize timing to 100 ms and aggregate bytes to power-of-two buckets. Schema 2 rejects old raw schema-1 journals. No unconditional anonymity claim.
+- Fix Windows CLI Linux-only PVE compile guard and manual heading count collision; exact-head rebuild pending.
+- Added real role-specific dynamic task ABI, signed local Linux broker and separate Swift cdylib containing actual adapter implementation. Temporary legacy-swift feature remains enabled for parity; signed Swift dynamic field CI pending. No completed static-provider removal; all 90 providers/284 roles tracked in PLUGIN_DYNAMIC_MIGRATION.json. No production RC until dynamic-only qualification, signed package and routing evidence; gate helper available, future integrated RC workflow must call it.
+- Pending: restricted worker/credential broker, dynamic child diagnostics, UI/API/download, Windows persistence, native execution all platforms, retention/encrypted export, remaining 89 provider migrations or implementations. No merge on main or publication.
+
 ## r320 — plugin diagnostic core (development candidate)
 
 - Opt-in typed persistent diagnostic journal and bounded tar.gz recovery/export; generic dispatcher role envelopes and dynamic-module health probe events. No raw errors, credentials, command output or payloads. Unix private-directory scope; Windows persistence not yet qualified.
