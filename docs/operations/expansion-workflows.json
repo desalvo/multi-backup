@@ -270,7 +270,7 @@
     }
   },
   "raw-disk": {
-    "access": "local",
+    "access": "administrative",
     "commands": [
       "dynamic-execute"
     ],
