@@ -11,10 +11,16 @@ cleanup(){
  rm -rf "$W"
 }
 trap cleanup EXIT
-openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' \
- -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' -addext 'basicConstraints=critical,CA:TRUE' \
- -keyout "$W/key.pem" -out "$W/cert.pem" >/dev/null 2>&1
-sudo install -m 0644 "$W/cert.pem" "$CA"
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=Multi Backup isolated CI CA' \
+ -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' \
+ -keyout "$W/ca-key.pem" -out "$W/ca.pem" >/dev/null 2>&1
+openssl req -new -newkey rsa:2048 -nodes -subj '/CN=localhost' \
+ -keyout "$W/key.pem" -out "$W/server.csr" >/dev/null 2>&1
+printf '%s\n' 'basicConstraints=critical,CA:FALSE' 'keyUsage=critical,digitalSignature,keyEncipherment' \
+ 'extendedKeyUsage=serverAuth' 'subjectAltName=DNS:localhost,IP:127.0.0.1' > "$W/server.ext"
+openssl x509 -req -in "$W/server.csr" -CA "$W/ca.pem" -CAkey "$W/ca-key.pem" -CAcreateserial \
+ -days 1 -extfile "$W/server.ext" -out "$W/cert.pem" >/dev/null 2>&1
+sudo install -m 0644 "$W/ca.pem" "$CA"
 sudo update-ca-certificates >/dev/null
 dd if=/dev/urandom of="$W/source.bin" bs=1M count=12 status=none
 openssl rand -hex 32 > "$W/token"

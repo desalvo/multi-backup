@@ -5,7 +5,7 @@ from pathlib import Path
 from azure.storage.blob import BlobServiceClient,generate_container_sas,ContainerSasPermissions
 root=Path(sys.argv[1]);origin=sys.argv[2];account="mbtestaccount"
 svc=BlobServiceClient(account_url=f"{origin}/{account}",credential=(root/"account-key").read_text().strip(),
-    api_version="2021-12-02",connection_verify=str(root/"cert.pem"))
+    api_version="2021-12-02",connection_verify=str(root/"ca.pem"))
 for container in ("source","archive","recovery"):
     svc.create_container(container)
     sas=generate_container_sas(account,container,account_key=(root/"account-key").read_text().strip(),

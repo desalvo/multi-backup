@@ -46,7 +46,10 @@ impl Profile{
             *token=format!("Bearer {value}");
             req=req.set("Authorization",token.as_str());
         }
-        let r=req.call().map_err(|_|"HTTPS source request refused; no redirect or retry")?;
+        let r=req.call().map_err(|e|match e{
+            ureq::Error::Status(_,_)=>"HTTPS source status refused; no redirect or retry",
+            ureq::Error::Transport(_)=>"HTTPS source transport or TLS verification failed; no retry",
+        })?;
         if r.status()!=200||r.header("Content-Encoding").is_some_and(|v|!v.eq_ignore_ascii_case("identity"))||
             r.header("Content-Range").is_some()||
             r.header("Content-Length").is_some_and(|v|v.parse::<u64>().ok()!=Some(bytes))||
