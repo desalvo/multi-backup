@@ -1,0 +1,35 @@
+name: Review candidate native CA lockfile bytes
+on:
+  push:
+    branches: ['feature/rc-maintained-native-ca']
+    paths: ['.github/workflows/native-ca-lock-review.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          repository: desalvo/multi-backup
+          run-id: 47016364219
+          name: native-ca-reviewed-locks
+          path: candidate
+      - name: Expose only previously tested public dependency lockfiles for review
+        run: |
+          set -euo pipefail
+          test "$(cat candidate/SOURCE_SHA)" = a583d12ddfdde71d634b9feabf25ad21e4fbc1b5
+          (cd candidate && sha256sum --strict -c SHA256SUMS)
+          python3 - <<'PY'
+          import base64,hashlib,pathlib
+          for c in ("rust","rust-server","rust-desktop"):
+              b=(pathlib.Path("candidate")/c/"Cargo.lock").read_bytes()
+              assert 1000<len(b)<500000
+              print(f"MBLOCKMETA|{c}|{len(b)}|{hashlib.sha256(b).hexdigest()}")
+              s=base64.b64encode(b).decode("ascii")
+              for i in range(0,len(s),1024):
+                  print(f"MBLOCK|{c}|{i//1024}|{s[i:i+1024]}")
+          PY
