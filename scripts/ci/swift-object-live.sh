@@ -152,7 +152,35 @@ age-keygen -o "$W/key" >/dev/null 2>&1
 age-keygen -o "$W/wrong-key" >/dev/null 2>&1
 SHA=$(sha256sum "$W/source.bin"|cut -d' ' -f1);BYTES=$(stat -c %s "$W/source.bin")
 ETAG=$(md5sum "$W/source.bin"|cut -d' ' -f1)
+DYNAMIC="${MB_SWIFT_DYNAMIC:-0}"
+if test "$DYNAMIC" = 1;then
+  HOST="$(realpath rust/target/debug/multi-backup-plugin-host)"
+  mkdir -m 700 "$W/modules" "$W/modules/swift"
+  cp rust/target/release/libmulti_backup_plugin_swift.so "$W/modules/swift/plugin.so"
+  chmod 600 "$W/modules/swift/plugin.so"
+  openssl genpkey -algorithm ED25519 -out "$W/test-signer.pem"
+  PUB=$(openssl pkey -in "$W/test-signer.pem" -pubout -outform DER | tail -c 32 | xxd -p -c 32)
+  SIGNER=$(printf '%s' "$PUB" | xxd -r -p | sha256sum | cut -d' ' -f1)
+  DIGEST=$(sha256sum "$W/modules/swift/plugin.so"|cut -d' ' -f1)
+  ARCH=$(uname -m);test "$ARCH" = x86_64 || test "$ARCH" = aarch64
+  jq -n --arg arch "$ARCH" --arg digest "$DIGEST" '{id:"swift",version:"0.1.0",abi:1,os:"linux",arch:$arch,library:"plugin.so",sha256:$digest,roles:["b-in","b-out","r-in","r-out"]}' > "$W/modules/swift/manifest.json"
+  openssl pkeyutl -sign -inkey "$W/test-signer.pem" -rawin -in "$W/modules/swift/manifest.json" -out "$W/modules/swift/manifest.sig"
+  rm "$W/test-signer.pem"
+  jq -n --arg pub "$PUB" --arg signer "$SIGNER" --arg digest "$DIGEST" '{schema:1,keys:[$pub],approved:{swift:{version:"0.1.0",sha256:$digest,signer:$signer,roles:["b-in","b-out","r-in","r-out"]}},revoked_signers:[],revoked_digests:[]}' > "$W/policy.json"
+fi
+task(){
+ local role="$1" payload="$2" req
+ req=$(mktemp "$W/request.XXXXXXXX")
+ printf '%s' "$payload" > "$req"
+ local rc=0
+ "$CLI" plugins dynamic-execute --module-root "$W/modules" --policy "$W/policy.json" --module swift --role "$role" --host "$HOST" --request "$req" --timeout-seconds 120 --json || rc=$?
+ rm -f "$req"
+ return "$rc"
+}
 backup(){
+ if test "$DYNAMIC" = 1;then
+  task b-in "$(jq -n --arg profile "$W/source.json" --arg etag "$1" --arg sha "$2" --argjson bytes "$BYTES" --arg recipient "$(age-keygen -y "$W/key")" --arg destination "$W/source.age" '{profile:$profile,object:"data.bin",etag:$etag,bytes:$bytes,sha256:$sha,recipient:$recipient,destination:$destination}')";return
+ fi
  "$CLI" plugins swift-object-backup --config "$W/source.json" --object data.bin --etag "$1" \
  --expected-bytes "$BYTES" --expected-sha256 "$2" --recipient "$(age-keygen -y "$W/key")" --destination "$W/source.age" --json
 }
@@ -164,6 +192,9 @@ age -d -i "$W/key" "$W/source.age" | cmp "$W/source.bin" -
 CSHA=$(sha256sum "$W/source.age"|cut -d' ' -f1);CBYTES=$(stat -c %s "$W/source.age")
 ACONF="NEW-SWIFT-SINGLE-WRITER:$URL:AUTH_mb:archive:$(stat -c %d "$W/archive.lock"):$(stat -c %i "$W/archive.lock"):archive/fixture.age"
 upload(){
+ if test "$DYNAMIC" = 1;then
+  task b-out "$(jq -n --arg profile "$W/$1.json" --arg archive "$W/source.age" --arg identity "$2" --argjson bytes "$CBYTES" --arg sha "$CSHA" --arg confirm "$3" '{profile:$profile,object:"archive/fixture.age",archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:$confirm}')";return
+ fi
  "$CLI" plugins swift-archive-upload --config "$W/$1.json" --object archive/fixture.age --archive "$W/source.age" \
  --identity "$2" --expected-bytes "$CBYTES" --expected-sha256 "$CSHA" --confirm-target "$3" --json
 }
@@ -179,11 +210,16 @@ for who in owner reader writer;do
  test "$code" = 404 || { echo 'FAIL fresh archive key not proven absent';exit 1; }
 done
 upload archive "$W/key" "$ACONF" > "$W/bout.json"
-AV=$(jq -er .etag "$W/bout.json")
+if test "$DYNAMIC" = 1;then
+ AV=$(md5sum "$W/source.age"|cut -d' ' -f1)
+else AV=$(jq -er .etag "$W/bout.json");fi
 request reader "$URL/archive/archive/fixture.age" -o "$W/independent.age"
 cmp "$W/source.age" "$W/independent.age"
 if upload archive "$W/key" "$ACONF" >/dev/null 2>&1;then echo 'FAIL duplicate B-Out';exit 1;fi
 recover(){
+ if test "$DYNAMIC" = 1;then
+  task r-in "$(jq -n --arg profile "$W/archive-reader.json" --arg etag "$AV" --arg identity "$1" --argjson bytes "$CBYTES" --arg sha "$CSHA" --arg destination "$W/recovered.age" '{profile:$profile,object:"archive/fixture.age",etag:$etag,identity:$identity,bytes:$bytes,sha256:$sha,destination:$destination}')";return
+ fi
  "$CLI" plugins swift-archive-recover --config "$W/archive-reader.json" --object archive/fixture.age --etag "$AV" \
  --expected-bytes "$CBYTES" --expected-sha256 "$CSHA" --identity "$1" --destination "$W/recovered.age" --json
 }
@@ -191,6 +227,9 @@ if recover "$W/wrong-key" >/dev/null 2>&1;then echo 'FAIL wrong R-In key';exit 1
 recover "$W/key" > "$W/rin.json"
 cmp "$W/source.age" "$W/recovered.age"
 restore(){
+ if test "$DYNAMIC" = 1;then
+  task r-out "$(jq -n --arg profile "$W/recovery.json" --arg object "$1" --arg archive "$W/recovered.age" --arg identity "$W/key" --argjson bytes "$BYTES" --arg sha "$SHA" --arg confirm "NEW-SWIFT-SINGLE-WRITER:$URL:AUTH_mb:recovery:$(stat -c %d "$W/recovery.lock"):$(stat -c %i "$W/recovery.lock"):$1" '{profile:$profile,object:$object,archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:$confirm}')";return
+ fi
  "$CLI" plugins swift-object-restore --config "$W/recovery.json" --object "$1" --archive "$W/recovered.age" \
  --identity "$W/key" --expected-bytes "$BYTES" --expected-sha256 "$SHA" \
  --confirm-target "NEW-SWIFT-SINGLE-WRITER:$URL:AUTH_mb:recovery:$(stat -c %d "$W/recovery.lock"):$(stat -c %i "$W/recovery.lock"):$1" --json
@@ -206,4 +245,11 @@ test "$(( (RA == 0) + (RB == 0) ))" = 1
 for f in data.bin race.bin;do
  request reader "$URL/recovery/restored/$f" -o "$W/independent-$f";cmp "$W/source.bin" "$W/independent-$f"
 done
+if test "$DYNAMIC" = 1;then
+ # A signed binary without an exact role grant cannot execute.
+ jq '.approved.swift.roles=["b-in"]' "$W/policy.json" > "$W/denied.json"
+ mv "$W/denied.json" "$W/policy.json"
+ if restore restored/unauthorized.bin >/dev/null 2>&1;then echo 'FAIL unauthorized task';exit 1;fi
+ echo 'PASS independently compiled signed Swift task ABI and role denial'
+fi
 echo 'PASS genuine Swift TLS proxy/account/container/object three replicated devices, all four roles under one pinned writer lock, scoped ACL, independent readback and concurrent no-overwrite; no distributed fencing claim'
