@@ -202,7 +202,7 @@ CHAPTERS = {
       "Associa sorgente e destinazione per l'operazione richiesta.",
       [
         "Apri Plugin per scegliere la coppia compatibile. Le voci locali POSIX, NFS, SMB, SSHFS, CephFS, GlusterFS, Lustre e GPFS via NFS/SMB usano mount preparati dall'operatore. WebDAV dispone anche di profili HTTPS dedicati.",
-        "I connettori per blocchi, database, hypervisor e servizi cloud richiedono credenziali e profili specifici; una voce elencata non rende disponibile qualsiasi tipo di restore. Il catalogo release firmato (anteprima) mostra versioni dei plugin indipendenti dal core e notifica gli aggiornamenti compatibili; le modifiche ai pacchetti non sono ancora abilitate."
+        "I connettori per blocchi, database, hypervisor e servizi cloud richiedono credenziali e profili specifici; una voce elencata non rende disponibile qualsiasi tipo di restore. Il catalogo release firmato (anteprima) mostra versioni dei plugin indipendenti dal core e notifica gli aggiornamenti compatibili; lo store privato opzionale consente installazione, aggiornamento, abilitazione, disabilitazione, rimozione logica e rollback dei pacchetti esterni esattamente autorizzati. L'esecuzione dinamica non è ancora abilitata."
       ],
       [
         "Verifica il ruolo B-In/B-Out oppure R-In/R-Out nella tabella in appendice.",
@@ -756,7 +756,7 @@ CHAPTERS = {
       "Match the source and destination to the operation.",
       [
         "Open Plugins to choose a compatible pair. Local POSIX, NFS, SMB, SSHFS, CephFS, GlusterFS, Lustre and GPFS via NFS/SMB use operator-prepared mounts. WebDAV also has dedicated HTTPS profiles.",
-        "Block, database, hypervisor and cloud connectors require their own credentials and profiles; a catalogue entry does not imply every recovery method is available. The signed release catalogue (preview) shows independent plugin versions and notifies compatible updates; package mutations are not enabled yet."
+        "Block, database, hypervisor and cloud connectors require their own credentials and profiles; a catalogue entry does not imply every recovery method is available. The signed release catalogue (preview) shows independent plugin versions and notifies compatible updates; the optional private store supports installation, update, enable, disable, logical removal and rollback of explicitly approved external packages. Dynamic execution is not enabled yet."
       ],
       [
         "Check B-In/B-Out or R-In/R-Out in the appendix table.",
