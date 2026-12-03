@@ -474,6 +474,15 @@ mod tests {
         assert!(e.eligible(&["local-4".into()]).is_err());
         assert!(e.eligible(&["disk-5".into()]).is_err());
         assert!(e.profiles(&live[..2]).unwrap().is_empty());
+        let key=[42;32];
+        let (meta,shards)=encode(Profile{k:2,m:1},"v","mixed",1,&e,&live,&[vec![1;17],vec![2;31]],&key).unwrap();
+        let mut survivors:Vec<_>=shards.iter().cloned().map(Some).collect();
+        let site_slot=meta.manifest.shards.iter().position(|s|s.target.site=="a.example").unwrap();
+        survivors[site_slot]=None;
+        assert_eq!(recover(&meta,"v","mixed",1,&survivors,&key).unwrap(),shards);
+        let mut altered=meta.clone();
+        altered.manifest.shards[site_slot].target.failure_domain=FailureDomain::Server;
+        assert!(recover(&altered,"v","mixed",1,&survivors,&key).is_err());
         // Offline conflicting member still invalidates enrollment.
         nodes[1].clustered.as_mut().unwrap().failure_domain=FailureDomain::Server;
         assert!(Enrollment::new(&nodes).is_err());
