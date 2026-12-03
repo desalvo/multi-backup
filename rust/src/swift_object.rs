@@ -129,14 +129,18 @@ impl Profile{
             .timeout_read(Duration::from_secs(180)).timeout_write(Duration::from_secs(180)).build();
         // Confirm authenticated container before accepting an object 404.
         let container=format!("{}/{}",u.as_str().trim_end_matches('/'),self.container);
-        let c=agent.head(&container).set("X-Auth-Token",token).call().map_err(|_|"Swift container identity not accessible")?;
+        let c=agent.head(&container).set("X-Auth-Token",token).set("Connection","close").call().map_err(|_|"Swift container identity not accessible")?;
         if !matches!(c.status(),200|204){return Err("Swift container not proven accessible".into())}
-        match agent.head(&url).set("X-Auth-Token",token).call(){
+        // Use a fresh TLS connection for the independent absence check.
+        // Never reinterpret a transport failure as HTTP 404.
+        let absence_agent=crate::http_tls::agent_builder().redirects(0).timeout_connect(Duration::from_secs(20))
+            .timeout_read(Duration::from_secs(180)).build();
+        match absence_agent.head(&url).set("X-Auth-Token",token).set("Connection","close").call(){
             Err(ureq::Error::Status(404,_))=>{},
             Ok(r) if r.status()==404=>{},
             Ok(r)=>return Err(format!("Swift target not proven absent under exclusive writer lock (HTTP {})",r.status()).into()),
             Err(ureq::Error::Status(code,_))=>return Err(format!("Swift target not proven absent under exclusive writer lock (HTTP {code})").into()),
-            Err(ureq::Error::Transport(_))=>return Err("Swift target absence transport failed; no write".into())
+            Err(ureq::Error::Transport(t))=>return Err(format!("Swift target absence transport failed ({:?}); no write",t.kind()).into())
         }
         let limits=ExecutionLimits{max_transfer_bytes_per_sec:rate,..Default::default()};limits.check_host()?;
         let response=agent.put(&url).set("X-Auth-Token",token).set("If-None-Match","*")
