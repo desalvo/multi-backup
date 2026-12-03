@@ -1,4 +1,4 @@
-name: Real NVMe TCP read-only snapshot preview
+name: Real NVMe TCP snapshot, blank namespace and mounted archive
 on:
   push:
     branches: ['feature/plugin-nvmeof-readonly']
@@ -22,7 +22,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends nvme-cli age jq xxd
+          sudo apt-get install -y --no-install-recommends nvme-cli age jq xxd e2fsprogs
           bash -n scripts/ci/nvmeof-live-r244.sh
       - name: Compile native preview and validate rejection cases
         run: |
