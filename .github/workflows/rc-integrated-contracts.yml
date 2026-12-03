@@ -1,0 +1,53 @@
+name: Reconciled RC contracts and OpenShift runtime
+on:
+  push:
+    branches: ['feature/rc-release-notices-integration']
+    paths:
+      - '.github/workflows/rc-integrated-contracts.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: rc-reconciled-contracts-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  vault:
+    uses: ./.github/workflows/cluster-vault-native.yml
+  signed-modules:
+    uses: ./.github/workflows/dynamic-plugins-v1.yml
+  notifications:
+    uses: ./.github/workflows/release-notices-v1.yml
+  security:
+    uses: ./.github/workflows/security-scan-reusable.yml
+  openshift-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: docker build --build-arg GITHUB_SHA="$GITHUB_SHA" --build-arg GITHUB_REF="$GITHUB_REF" -t mb:reconciled .
+      - run: bash scripts/test-server-gateway-container.sh mb:reconciled
+      - run: bash scripts/ci/test-openshift-runtime-r220.sh mb:reconciled
+      - run: python3 -m unittest discover -s tests -p test_platforms_r220.py -v
+      - run: python3 -m unittest discover -s tests -p test_assemble_rc_r236.py -v
+  integrated-contracts:
+    if: always()
+    needs: [vault, signed-modules, notifications, security, openshift-runtime]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require all exact-source checks
+        env:
+          VAULT: ${{ needs.vault.result }}
+          SIGNED: ${{ needs.signed-modules.result }}
+          NOTICES: ${{ needs.notifications.result }}
+          SECURITY: ${{ needs.security.result }}
+          OCI: ${{ needs.openshift-runtime.result }}
+        run: |
+          set -euo pipefail
+          for name in VAULT SIGNED NOTICES SECURITY OCI; do
+            printf '%s: %s\n' "$name" "${!name}" >> "$GITHUB_STEP_SUMMARY"
+            test "${!name}" = success || failed=1
+          done
+          test "${failed:-0}" = 0
