@@ -76,6 +76,7 @@ pub mod removable_store;
 pub mod media_object;
 pub mod snapshot_send;
 pub mod snapshot_archive;
+pub mod snapshot_receive;
 pub mod swift_object;
 pub mod rados_object;
 pub mod ftps_object;

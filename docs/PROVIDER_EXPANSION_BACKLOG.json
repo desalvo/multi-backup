@@ -394,9 +394,9 @@
         "b-in": "lab_verified",
         "b-out": "candidate",
         "r-in": "candidate",
-        "r-out": "planned"
+        "r-out": "candidate"
       },
-      "implementation_scope": "Native full snapshot send, independent bytes/SHA, age stream, no plaintext spool, no receive/incremental yet. Ciphertext archive B-Out/R-In candidate on pinned native dataset/subvolume with descriptor-held private namespace; no receive/incremental yet.",
+      "implementation_scope": "Native full snapshot send, independent bytes/SHA, age stream, no plaintext spool, no receive/incremental yet. Ciphertext archive B-Out/R-In candidate on pinned native dataset/subvolume with descriptor-held private namespace; no receive/incremental yet. Full trusted-stream R-Out candidate, double age pass, independent stream/cipher digests, new isolated native destination; no incrementals.",
       "evidence": "47124198148 native-snapshot (zfs) PASS: full native send and independent native receive content, mode, hardlink and snapshot GUID."
     },
     {
@@ -416,9 +416,9 @@
         "b-in": "lab_verified",
         "b-out": "candidate",
         "r-in": "candidate",
-        "r-out": "planned"
+        "r-out": "candidate"
       },
-      "implementation_scope": "Native full snapshot send, independent bytes/SHA, age stream, no plaintext spool, no receive/incremental yet. Ciphertext archive B-Out/R-In candidate on pinned native dataset/subvolume with descriptor-held private namespace; no receive/incremental yet.",
+      "implementation_scope": "Native full snapshot send, independent bytes/SHA, age stream, no plaintext spool, no receive/incremental yet. Ciphertext archive B-Out/R-In candidate on pinned native dataset/subvolume with descriptor-held private namespace; no receive/incremental yet. Full trusted-stream R-Out candidate, double age pass, independent stream/cipher digests, new isolated native destination; no incrementals.",
       "evidence": "47123349452 native-snapshot (btrfs) PASS: mounted actual Btrfs full send, independent receive verified data, file mode and hardlink; plugin R-Out still Planned."
     },
     {
