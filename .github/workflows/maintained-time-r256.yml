@@ -22,14 +22,13 @@ jobs:
           if git grep -nE '(^|[^a-zA-Z_])chrono::|use chrono' -- rust/src rust/tests; then
             echo "Core still uses chrono"; exit 1
           fi
-      - name: Resolve only the changed dependency with existing lockfiles
+      - name: Verify committed CI-resolved lockfiles without implicit changes
         run: |
           set -euo pipefail
           for package in rust rust-server rust-desktop; do
-            cargo metadata --format-version 1 --manifest-path "$package/Cargo.toml" >/dev/null
+            cargo metadata --locked --format-version 1 --manifest-path "$package/Cargo.toml" >/dev/null
           done
-          git diff --stat -- rust/Cargo.lock rust-server/Cargo.lock rust-desktop/Cargo.lock
-          git diff -- rust/Cargo.lock rust-server/Cargo.lock rust-desktop/Cargo.lock
+          git diff --exit-code -- rust/Cargo.lock rust-server/Cargo.lock rust-desktop/Cargo.lock
           mkdir -p dependency-candidate/{rust,rust-server,rust-desktop}
           for package in rust rust-server rust-desktop; do cp "$package/Cargo.lock" "dependency-candidate/$package/"; done
           printf '%s\n' "$GITHUB_SHA" > dependency-candidate/SOURCE_SHA
