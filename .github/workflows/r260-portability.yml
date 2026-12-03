@@ -17,5 +17,32 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Install real age tools (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends age
+      - name: Install real age tools (macOS)
+        if: runner.os == 'macOS'
+        run: brew install age
+      - name: Build pinned age tools for the native Windows runner
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:GOBIN = Join-Path $env:RUNNER_TEMP 'mb-age-tools'
+          New-Item -ItemType Directory -Force $env:GOBIN | Out-Null
+          go version
+          if ($LASTEXITCODE -ne 0) { throw 'Go is required to build the age test tools' }
+          $env:GOARCH = if ('${{ runner.arch }}' -eq 'ARM64') { 'arm64' } else { 'amd64' }
+          go install filippo.io/age/cmd/age@v1.2.1
+          if ($LASTEXITCODE -ne 0) { throw 'age build failed' }
+          go install filippo.io/age/cmd/age-keygen@v1.2.1
+          if ($LASTEXITCODE -ne 0) { throw 'age-keygen build failed' }
+          $env:GOBIN | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Verify genuine age prerequisites
+        run: |
+          age --version
+          age-keygen --version
       - run: cargo check --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
       - run: 'cargo test --locked --manifest-path rust/Cargo.toml --lib plugins::'
