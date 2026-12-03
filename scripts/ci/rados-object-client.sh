@@ -3,6 +3,9 @@ set -Eeuo pipefail
 umask 077
 cd /tmp/mb-rados
 CLI=./native
+source ./signed-task-fixture.sh
+MB_TASK_ROOT="$PWD"; MB_TASK_ID=rados; MB_TASK_HOST="$PWD/plugin-host"
+mb_sign_fixture rados "$PWD/plugin-rados.so" "$PWD"
 age-keygen -o age.key >/dev/null 2>&1
 age-keygen -o wrong-age.key >/dev/null 2>&1
 # Independent official library readback, not the embedded Rust helper.
@@ -24,8 +27,7 @@ PY
 VERSION=$(independent source.json source.bin reference.bin)
 SHA=$(sha256sum reference.bin | cut -d' ' -f1);BYTES=$(stat -c %s reference.bin)
 backup(){
- "$CLI" plugins rados-object-backup --config source.json --object source.bin --version "$1" \
- --expected-bytes "$BYTES" --expected-sha256 "$2" --recipient "$(age-keygen -y age.key)" --destination "$PWD/source.age" --json
+ mb_task b-in "$(jq -n --arg profile "$PWD/source.json" --argjson version "$1" --argjson bytes "$BYTES" --arg sha "$2" --arg recipient "$(age-keygen -y age.key)" --arg destination "$PWD/source.age" '{profile:$profile,object:"source.bin",version:$version,bytes:$bytes,sha256:$sha,recipient:$recipient,destination:$destination}')"
 }
 if backup "$((VERSION+1))" "$SHA" >/dev/null 2>&1;then echo 'FAIL wrong version';exit 1;fi
 if backup "$VERSION" "$(printf '%064d' 0)" >/dev/null 2>&1;then echo 'FAIL wrong hash';exit 1;fi
@@ -35,8 +37,7 @@ age -d -i age.key source.age | cmp reference.bin -
 CSHA=$(sha256sum source.age|cut -d' ' -f1);CBYTES=$(stat -c %s source.age)
 FSID=$(jq -er .fsid archive.json);POOLID=$(jq -er .pool_id archive.json)
 upload(){
- "$CLI" plugins rados-archive-upload --config "$1" --object archive/fixture.age --archive source.age --identity "$2" \
- --expected-bytes "$CBYTES" --expected-sha256 "$CSHA" --confirm-target "NEW-RADOS:$FSID:$POOLID:archive:archive/fixture.age" --json
+ mb_task b-out "$(jq -n --arg profile "$PWD/$1" --arg archive "$PWD/source.age" --arg identity "$PWD/$2" --argjson bytes "$CBYTES" --arg sha "$CSHA" --arg confirm "NEW-RADOS:$FSID:$POOLID:archive:archive/fixture.age" '{profile:$profile,object:"archive/fixture.age",archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:$confirm}')"
 }
 if upload reader.json age.key >/dev/null 2>&1;then echo 'FAIL readonly CephX accepted write';exit 1;fi
 if upload archive.json wrong-age.key >/dev/null 2>&1;then echo 'FAIL wrong age key';exit 1;fi
@@ -45,16 +46,14 @@ AV=$(jq -er .version bout.json)
 test "$(independent reader.json archive/fixture.age source.age)" = "$AV"
 if upload archive.json age.key >/dev/null 2>&1;then echo 'FAIL overwrite';exit 1;fi
 recover(){
- "$CLI" plugins rados-archive-recover --config reader.json --object archive/fixture.age --version "$AV" \
- --expected-bytes "$CBYTES" --expected-sha256 "$CSHA" --identity "$1" --destination "$PWD/recovered.age" --json
+ mb_task r-in "$(jq -n --arg profile "$PWD/reader.json" --argjson version "$AV" --argjson bytes "$CBYTES" --arg sha "$CSHA" --arg identity "$PWD/$1" --arg destination "$PWD/recovered.age" '{profile:$profile,object:"archive/fixture.age",version:$version,bytes:$bytes,sha256:$sha,identity:$identity,destination:$destination}')"
 }
 if recover wrong-age.key >/dev/null 2>&1;then echo 'FAIL wrong recovery key';exit 1;fi
 test ! -e recovered.age
 recover age.key > rin.json
 cmp source.age recovered.age
 restore(){
- "$CLI" plugins rados-object-restore --config recovery.json --object "$1" --archive recovered.age --identity age.key \
- --expected-bytes "$BYTES" --expected-sha256 "$SHA" --confirm-target "NEW-RADOS:$FSID:$POOLID:recovery:$1" --json
+ mb_task r-out "$(jq -n --arg profile "$PWD/recovery.json" --arg object "$1" --arg archive "$PWD/recovered.age" --arg identity "$PWD/age.key" --argjson bytes "$BYTES" --arg sha "$SHA" --arg confirm "NEW-RADOS:$FSID:$POOLID:recovery:$1" '{profile:$profile,object:$object,archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:$confirm}')"
 }
 restore restored/data.bin > rout.json
 test "$(independent recovery.json restored/data.bin reference.bin)" = "$(jq -er .version rout.json)"

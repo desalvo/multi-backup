@@ -63,6 +63,7 @@ client bash -lc '
  set -euo pipefail
  if ! /usr/bin/python3 -I -c "import rados"; then dnf -y install python3-rados; fi
  if ! command -v jq >/dev/null; then dnf -y install jq;fi
+ if ! command -v openssl >/dev/null; then dnf -y install openssl;fi
  if ! command -v age-keygen >/dev/null; then
    dnf -y install https://dl.fedoraproject.org/pub/epel/epel-release-latest-9.noarch.rpm
    dnf -y install age
@@ -82,6 +83,10 @@ done
 tool bash -c 'umask 077; dd if=/dev/urandom of=/tmp/mb-rados-source.bin bs=1M count=2 status=none; rados -p mb-rados-ci -N source put source.bin /tmp/mb-rados-source.bin'
 tool cat /tmp/mb-rados-source.bin | kubectl -n rook-ceph exec -i "$POD" -- bash -c 'umask 077;cat > /tmp/mb-rados/reference.bin'
 kubectl -n rook-ceph cp "$ROOT/rust/target/debug/multi-backup-native" "$POD":/tmp/mb-rados/native
+kubectl -n rook-ceph cp "$ROOT/rust/target/debug/multi-backup-plugin-host" "$POD":/tmp/mb-rados/plugin-host
+kubectl -n rook-ceph cp "$ROOT/rust/target/release/libmulti_backup_plugin_rados.so" "$POD":/tmp/mb-rados/plugin-rados.so
+kubectl -n rook-ceph cp "$ROOT/scripts/ci/signed-task-fixture.sh" "$POD":/tmp/mb-rados/signed-task-fixture.sh
 kubectl -n rook-ceph cp "$ROOT/scripts/ci/rados-object-client.sh" "$POD":/tmp/mb-rados/test.sh
+client chmod 700 /tmp/mb-rados/plugin-host /tmp/mb-rados/native
 client bash /tmp/mb-rados/test.sh
 echo 'PASS genuine three-MON three-OSD Ceph native RADOS namespace-scoped four-role acceptance'

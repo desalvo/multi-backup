@@ -210,9 +210,12 @@ jq -n --arg host 127.0.0.1 --argjson port "$PORT" --arg user "$RUNNER_NAME" \
  '{host:$host,port:$port,user:$user,identity_file:$identity_file,known_hosts_file:$known_hosts_file,remote_file:$remote_file,ram_stage:$ram_stage}' > "$W/rsync.json"
 jq --arg root "$W" '.ram_stage=$root' "$W/rsync.json" > "$W/rsync-unsafe.json"
 jq --arg kh "$W/wrong-known" '.known_hosts_file=$kh' "$W/rsync.json" > "$W/rsync-wrong-host.json"
+source scripts/ci/signed-task-fixture.sh
+MB_TASK_ROOT="$W"; MB_TASK_ID=rsync
+MB_TASK_HOST="$(realpath rust/target/debug/multi-backup-plugin-host)"
+mb_sign_fixture rsync rust/target/release/libmulti_backup_plugin_rsync.so "$W"
 rsync_backup(){
- "$CLI" plugins rsync-object-backup --config "$1" --expected-bytes "$DATA_BYTES" --expected-sha256 "$2" \
- --recipient "$RECIPIENT" --destination "$W/rsync-source.age" --json
+ mb_task b-in "$(jq -n --arg profile "$1" --argjson bytes "$DATA_BYTES" --arg sha "$2" --arg recipient "$RECIPIENT" --arg destination "$W/rsync-source.age" '{profile:$profile,bytes:$bytes,sha256:$sha,recipient:$recipient,destination:$destination}')"
 }
 for bad in rsync-unsafe rsync-wrong-host;do
  if rsync_backup "$W/$bad.json" "$DATA_SHA" >/dev/null 2>&1;then echo "FAIL $bad";exit 1;fi
@@ -226,8 +229,7 @@ cp "$W/rsync-source.age" "$W/remote/rsync-archive.age"
 jq --arg remote "$W/remote/rsync-archive.age" '.remote_file=$remote' "$W/rsync.json" > "$W/rsync-recovery.json"
 RCSHA=$(sha256sum "$W/rsync-source.age"|cut -d' ' -f1);RCBYTES=$(stat -c %s "$W/rsync-source.age")
 rsync_recover(){
- "$CLI" plugins rsync-archive-recover --config "$W/rsync-recovery.json" --expected-bytes "$RCBYTES" \
- --expected-sha256 "$RCSHA" --identity "$1" --destination "$W/rsync-recovered.age" --json
+ mb_task r-in "$(jq -n --arg profile "$W/rsync-recovery.json" --argjson bytes "$RCBYTES" --arg sha "$RCSHA" --arg identity "$1" --arg destination "$W/rsync-recovered.age" '{profile:$profile,bytes:$bytes,sha256:$sha,identity:$identity,destination:$destination}')"
 }
 if rsync_recover "$W/wrong-age" >/dev/null 2>&1;then echo 'FAIL wrong rsync age key';exit 1;fi
 test ! -e "$W/rsync-recovered.age"
@@ -244,21 +246,18 @@ jq --arg remote "$W/rsync-out/archive-test.age" --argjson dev "$RDEV" --argjson 
  '.remote_file=$remote|.remote_parent_dev=$dev|.remote_parent_ino=$ino' "$W/rsync.json" > "$W/rsync-out.json"
 BCONF="NEW-RSYNC:127.0.0.1:$PORT:$RUNNER_NAME:$RDEV:$RINO:$W/rsync-out/archive-test.age"
 rsync_upload(){
- "$CLI" plugins rsync-archive-upload --config "$W/rsync-out.json" --archive "$W/rsync-source.age" --identity "$1" \
- --expected-bytes "$RCBYTES" --expected-sha256 "$RCSHA" --confirm-target "$2" --json
+ mb_task b-out "$(jq -n --arg profile "$W/rsync-out.json" --arg archive "$W/rsync-source.age" --arg identity "$1" --argjson bytes "$RCBYTES" --arg sha "$RCSHA" --arg confirm "$2" '{profile:$profile,archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:$confirm}')"
 }
 if rsync_upload "$W/wrong-age" "$BCONF" >/dev/null 2>&1;then echo 'FAIL wrong key';exit 1;fi
 if rsync_upload "$W/agekey" WRONG >/dev/null 2>&1;then echo 'FAIL wrong target';exit 1;fi
 rsync_upload "$W/agekey" "$BCONF" > "$W/rsync-bout.json"
 cmp "$W/rsync-source.age" "$W/rsync-out/archive-test.age"
 if rsync_upload "$W/agekey" "$BCONF" >/dev/null 2>&1;then echo 'FAIL duplicate B-Out';exit 1;fi
-"$CLI" plugins rsync-archive-recover --config "$W/rsync-out.json" --expected-bytes "$RCBYTES" --expected-sha256 "$RCSHA" \
- --identity "$W/agekey" --destination "$W/rsync-final.age" --json > "$W/rsync-final.json"
+mb_task r-in "$(jq -n --arg profile "$W/rsync-out.json" --argjson bytes "$RCBYTES" --arg sha "$RCSHA" --arg identity "$W/agekey" --arg destination "$W/rsync-final.age" '{profile:$profile,bytes:$bytes,sha256:$sha,identity:$identity,destination:$destination}')" > "$W/rsync-final.json"
 rsync_restore(){
  local n="$1";local conf="NEW-RSYNC:127.0.0.1:$PORT:$RUNNER_NAME:$RDEV:$RINO:$W/rsync-out/$n"
  jq --arg remote "$W/rsync-out/$n" '.remote_file=$remote' "$W/rsync-out.json" > "$W/rsync-target-$n.json"
- "$CLI" plugins rsync-object-restore --config "$W/rsync-target-$n.json" --archive "$W/rsync-final.age" --identity "$W/agekey" \
- --expected-bytes "$DATA_BYTES" --expected-sha256 "$DATA_SHA" --confirm-target "$conf" --json
+ mb_task r-out "$(jq -n --arg profile "$W/rsync-target-$n.json" --arg archive "$W/rsync-final.age" --arg identity "$W/agekey" --argjson bytes "$DATA_BYTES" --arg sha "$DATA_SHA" --arg confirm "$conf" '{profile:$profile,archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:$confirm}')"
 }
 rsync_restore restored-test.bin > "$W/rsync-rout.json"
 cmp "$W/remote-input.bin" "$W/rsync-out/restored-test.bin"
@@ -266,9 +265,7 @@ if rsync_restore restored-test.bin >/dev/null 2>&1;then echo 'FAIL duplicate R-O
 # Concurrent test shares an immutable prepared config, not a mutable temp file.
 jq --arg remote "$W/rsync-out/restored-race.bin" '.remote_file=$remote' "$W/rsync-out.json" > "$W/rsync-race.json"
 race(){
- "$CLI" plugins rsync-object-restore --config "$W/rsync-race.json" --archive "$W/rsync-final.age" --identity "$W/agekey" \
- --expected-bytes "$DATA_BYTES" --expected-sha256 "$DATA_SHA" \
- --confirm-target "NEW-RSYNC:127.0.0.1:$PORT:$RUNNER_NAME:$RDEV:$RINO:$W/rsync-out/restored-race.bin" --json
+ mb_task r-out "$(jq -n --arg profile "$W/rsync-race.json" --arg archive "$W/rsync-final.age" --arg identity "$W/agekey" --argjson bytes "$DATA_BYTES" --arg sha "$DATA_SHA" --arg confirm "NEW-RSYNC:127.0.0.1:$PORT:$RUNNER_NAME:$RDEV:$RINO:$W/rsync-out/restored-race.bin" '{profile:$profile,archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:$confirm}')"
 }
 set +e
 race > "$W/rsync-race1.json" 2>/dev/null & A=$!
