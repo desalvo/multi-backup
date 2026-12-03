@@ -1,0 +1,204 @@
+//! Opt-in, bounded, structured plugin diagnostics. Never record raw errors,
+//! command output, environment, paths, URLs, credentials or backup contents.
+//! The caller must authorize the session and supply an application-owned,
+//! per-principal private directory (not a backup/restore target).
+use serde::{Deserialize,Serialize};
+use std::{cell::RefCell, fs::{self,File,OpenOptions},io::{self,Write},path::{Path,PathBuf},
+    rc::Rc,time::{Instant,SystemTime,UNIX_EPOCH}};
+const MAX_EVENTS:u64=4096;
+const MAX_JOURNAL:u64=2*1024*1024;
+type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
+
+#[derive(Clone,Copy,Debug,Serialize,Deserialize,PartialEq,Eq)]
+#[serde(rename_all="snake_case")]
+pub enum Phase { Backup, Restore, ModuleProbe, Authorization, Launch, Verify, Timeout, Transfer, Cleanup, Manual }
+#[derive(Clone,Copy,Debug,Serialize,Deserialize,PartialEq,Eq)]
+#[serde(rename_all="snake_case")]
+pub enum Outcome { Started, Success, Failed, Interrupted }
+#[derive(Debug,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Event {
+    sequence:u64, unix_ms:u64, elapsed_ms:u64, phase:Phase, outcome:Outcome,
+    provider:Option<String>,
+}
+struct Inner { file:File, count:u64, bytes:u64, fault:bool }
+thread_local! {
+    static ACTIVE:RefCell<Option<Rc<RefCell<Inner>>>>=const { RefCell::new(None) };
+}
+pub struct Session { id:String, directory:PathBuf, inner:Rc<RefCell<Inner>> }
+
+#[cfg(unix)]
+fn private_dir(path:&Path)->Result<()> {
+    use std::os::unix::fs::MetadataExt;
+    let m=fs::symlink_metadata(path)?;
+    if !path.is_absolute()||!m.is_dir()||m.uid()!=unsafe{libc::geteuid()}||m.mode()&0o077!=0 {
+        return Err("Diagnostic directory must be absolute, private and service-owned".into());
+    }
+    Ok(())
+}
+#[cfg(not(unix))]
+fn private_dir(_: &Path)->Result<()> {
+    Err("Persistent diagnostic capture requires qualified private directory ACLs on this platform".into())
+}
+fn valid_id(id:&str)->bool {
+    id.len()==32 && id.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'))
+}
+fn create_private_dir(path:&Path)->io::Result<()> {
+    let mut b=fs::DirBuilder::new();
+    #[cfg(unix)] { use std::os::unix::fs::DirBuilderExt; b.mode(0o700); }
+    b.create(path)
+}
+fn create_journal(path:&Path)->io::Result<File> {
+    let mut o=OpenOptions::new(); o.write(true).create_new(true);
+    #[cfg(unix)] { use std::os::unix::fs::OpenOptionsExt; o.mode(0o600); }
+    o.open(path)
+}
+impl Session {
+    /// Disabled means no filesystem access, allocation of a session or capture.
+    pub fn start(enabled:bool,root:&Path)->Result<Option<Self>> {
+        if !enabled {return Ok(None);}
+        private_dir(root)?;
+        let id=hex::encode(rand::random::<[u8;16]>());
+        let directory=root.join(&id);
+        create_private_dir(&directory)?;
+        let file=match create_journal(&directory.join("events.jsonl")) {
+            Ok(f)=>f,Err(e)=>{let _=fs::remove_dir(&directory);return Err(e.into());}
+        };
+        let session=Self{id,directory,inner:Rc::new(RefCell::new(Inner{file,count:0,bytes:0,fault:false}))};
+        session.scope(|| record(Phase::Manual,Outcome::Started,None,0));
+        if session.capture_failed(){return Err("Diagnostic journal initialization failed".into());}
+        Ok(Some(session))
+    }
+    pub fn id(&self)->&str{&self.id}
+    pub fn capture_failed(&self)->bool{self.inner.borrow().fault}
+    /// Scope is deliberately thread-local: never shares personal sessions
+    /// between jobs. Asynchronous workers must explicitly bind their own scope.
+    pub fn scope<T>(&self,f:impl FnOnce()->T)->T{
+        struct Reset(Option<Rc<RefCell<Inner>>>);
+        impl Drop for Reset {fn drop(&mut self){ACTIVE.with(|a|{a.replace(self.0.take());});}}
+        let old=ACTIVE.with(|a|a.replace(Some(self.inner.clone())));
+        let _reset=Reset(old);
+        f()
+    }
+    pub fn export(&self)->Result<Vec<u8>> {
+        if self.capture_failed(){return Err("Diagnostic capture encountered a write error".into());}
+        recover(self.directory.parent().ok_or("Missing diagnostic root")?,&self.id)
+    }
+}
+/// Only catalog-owned provider identifiers are accepted; never arbitrary text.
+fn provider_id(provider:Option<&str>)->Option<String>{
+    provider.and_then(crate::plugins::find).map(|p|p.id.to_owned())
+}
+pub fn record(phase:Phase,outcome:Outcome,provider:Option<&str>,elapsed_ms:u64){
+    ACTIVE.with(|a|{
+        let slot=a.borrow();
+        let Some(inner)=slot.as_ref() else{return};
+        let Ok(mut i)=inner.try_borrow_mut() else{return};
+        if i.fault||i.count>=MAX_EVENTS{return;}
+        let unix_ms=SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis()
+            .min(u64::MAX as u128) as u64;
+        let event=Event{sequence:i.count,unix_ms,elapsed_ms,phase,outcome,provider:provider_id(provider)};
+        let Ok(mut line)=serde_json::to_vec(&event) else{i.fault=true;return;};
+        line.push(b'\n');
+        if i.bytes.saturating_add(line.len() as u64)>MAX_JOURNAL{i.fault=true;return;}
+        if i.file.write_all(&line).and_then(|_|i.file.sync_data()).is_err(){i.fault=true;return;}
+        i.count+=1;i.bytes+=line.len() as u64;
+    });
+}
+/// Records only typed outcomes. Raw errors are returned to the original caller,
+/// never to the diagnostic collector. A panic produces an interrupted event
+/// on unwind; an abort leaves a durable unmatched Started event.
+pub fn observe<T,E>(phase:Phase,provider:Option<&str>,f:impl FnOnce()->std::result::Result<T,E>)
+    ->std::result::Result<T,E>{
+    if !ACTIVE.with(|a|a.borrow().is_some()){return f();}
+    struct Guard<'a>{phase:Phase,provider:Option<&'a str>,start:Instant,done:bool}
+    impl Guard<'_>{fn elapsed(&self)->u64{self.start.elapsed().as_millis().min(u64::MAX as u128) as u64}}
+    impl Drop for Guard<'_>{fn drop(&mut self){if !self.done{record(self.phase,Outcome::Interrupted,self.provider,self.elapsed());}}}
+    record(phase,Outcome::Started,provider,0);
+    let mut guard=Guard{phase,provider,start:Instant::now(),done:false};
+    let result=f();
+    record(phase,if result.is_ok(){Outcome::Success}else{Outcome::Failed},provider,guard.elapsed());
+    guard.done=true;
+    result
+}
+fn add<W:Write>(tar:&mut tar::Builder<W>,name:&str,bytes:&[u8])->io::Result<()>{
+    let mut h=tar::Header::new_gnu();
+    h.set_size(bytes.len() as u64);h.set_mode(0o600);h.set_cksum();
+    tar.append_data(&mut h,name,bytes)
+}
+/// Recovery/export is explicit, never automatically uploads or copies a
+/// diagnostic bundle. The trusted caller must enforce exact session ownership.
+/// Unknown fields, invalid sequences and non-catalog identifiers are refused.
+pub fn recover(root:&Path,id:&str)->Result<Vec<u8>>{
+    if !valid_id(id){return Err("Invalid diagnostic session identifier".into());}
+    private_dir(root)?;
+    let dir=root.join(id);private_dir(&dir)?;
+    let raw=crate::protected_config::read_owner_only(&dir.join("events.jsonl"),MAX_JOURNAL)?;
+    let mut events=Vec::new();
+    let mut lines=raw.split_inclusive(|b|*b==b'\n');
+    let mut incomplete=false;
+    for line in &mut lines{
+        if !line.ends_with(b"\n"){incomplete=true;break;}
+        let event:Event=serde_json::from_slice(line)?;
+        if event.sequence!=events.len() as u64||event.sequence>=MAX_EVENTS||
+            event.provider.as_deref().is_some_and(|p|crate::plugins::find(p).is_none()){
+            return Err("Invalid diagnostic event".into());
+        }
+        events.push(event);
+    }
+    let metadata=serde_json::to_vec_pretty(&serde_json::json!({
+        "schema":1,"session":id,"core_version":env!("CARGO_PKG_VERSION"),
+        "exporter_os":std::env::consts::OS,"exporter_arch":std::env::consts::ARCH,
+        "event_count":events.len(),"limit_reached":events.len() as u64>=MAX_EVENTS,
+        "partial_tail":incomplete,
+        "note":"Unmatched started events indicate incomplete observation; not proof of crash."
+    }))?;
+    let mut jsonl=Vec::new();
+    for event in events{serde_json::to_writer(&mut jsonl,&event)?;jsonl.push(b'\n');}
+    let mut tar=tar::Builder::new(flate2::write::GzEncoder::new(Vec::new(),flate2::Compression::default()));
+    add(&mut tar,"manifest.json",&metadata)?;
+    add(&mut tar,"events.jsonl",&jsonl)?;
+    Ok(tar.into_inner()?.finish()?)
+}
+
+#[cfg(all(test,unix))]
+mod tests{
+    use super::*;
+    fn root()->tempfile::TempDir{
+        use std::os::unix::fs::PermissionsExt;
+        let t=tempfile::tempdir().unwrap();
+        fs::set_permissions(t.path(),fs::Permissions::from_mode(0o700)).unwrap();t
+    }
+    #[test]fn disabled_has_no_side_effect(){
+        assert!(Session::start(false,Path::new("/nonexistent-diagnostic-root")).unwrap().is_none());
+        let x:std::result::Result<u8,&str>=observe(Phase::Backup,Some("posix"),||Ok(7));
+        assert_eq!(x,Ok(7));
+    }
+    #[test]fn journal_is_scoped_and_excludes_raw_errors(){
+        let r=root();let a=Session::start(true,r.path()).unwrap().unwrap();
+        let b=Session::start(true,r.path()).unwrap().unwrap();
+        let e:std::result::Result<(),&str>=a.scope(||observe(Phase::Backup,Some("posix"),||Err("private error text")));
+        assert!(e.is_err());
+        let raw=fs::read_to_string(a.directory.join("events.jsonl")).unwrap();
+        assert!(raw.contains("posix")&&raw.contains("failed")&&!raw.contains("private error text"));
+        assert!(!fs::read_to_string(b.directory.join("events.jsonl")).unwrap().contains("failed"));
+        assert!(!a.export().unwrap().is_empty());
+        assert!(recover(r.path(),"../escape").is_err());
+    }
+    #[test]fn interrupted_and_recovered_tail(){
+        let r=root();let s=Session::start(true,r.path()).unwrap().unwrap();
+        let _=std::panic::catch_unwind(std::panic::AssertUnwindSafe(||s.scope(||{
+            let _:std::result::Result<(),()>=observe(Phase::Restore,Some("posix"),||panic!("not collected"));
+        })));
+        let p=s.directory.join("events.jsonl");
+        assert!(fs::read_to_string(&p).unwrap().contains("interrupted"));
+        let id=s.id().to_owned();drop(s);
+        OpenOptions::new().append(true).open(p).unwrap().write_all(b"{").unwrap();
+        assert!(!recover(r.path(),&id).unwrap().is_empty());
+    }
+    #[test]fn rejects_unprivate_root(){
+        use std::os::unix::fs::PermissionsExt;
+        let r=root();fs::set_permissions(r.path(),fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(Session::start(true,r.path()).is_err());
+    }
+}
