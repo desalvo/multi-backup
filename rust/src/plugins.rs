@@ -860,6 +860,7 @@ mod tests {
             ("cephfs", [Stage::Ready,Stage::Preview,Stage::Preview,Stage::Ready]),
             ("rbd", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
             ("iscsi", [Stage::Ready,Stage::Planned,Stage::Planned,Stage::Ready]),
+            ("nvmeof", [Stage::Ready,Stage::Planned,Stage::Planned,Stage::Planned]),
             ("mysql", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
             ("postgresql", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
             ("oracle", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
@@ -890,7 +891,7 @@ mod tests {
             }
         }
         assert_eq!(actual,roles.len());
-        for provider in ["mysql","oracle","iscsi","rbd","s3","cephfs","anti-ransomware-vault","webdav","ssh","sshfs","lustre"] {
+        for provider in ["mysql","oracle","iscsi","nvmeof","rbd","s3","cephfs","anti-ransomware-vault","webdav","ssh","sshfs","lustre"] {
             let p=find(provider).unwrap();
             assert!(p.ready_scope.unwrap().contains(';'),"Scope needs exclusions: {provider}");
             // Dedicated provider commands are never mistaken for POSIX dispatcher.
@@ -914,7 +915,7 @@ mod tests {
             assert!(d.ready_scope.unwrap().contains("; no "));
             assert!(!plan(Mode::Backup,id,"posix").unwrap().executable);
         }
-        assert_eq!(CATALOG.iter().filter(|p|p.ready_scope.is_some()).count(),20);
+        assert_eq!(CATALOG.iter().filter(|p|p.ready_scope.is_some()).count(),21);
         assert!(plan(Mode::Restore,"posix","webdav").unwrap().executable==false);
     }
     #[test]
@@ -957,10 +958,10 @@ mod tests {
         assert_eq!(catalog_for(Mode::Restore, true).len(), 27);
         assert_eq!(catalog_for(Mode::Restore, false).len(), 34);
         for entry in CATALOG {
-            if matches!(entry.id,"s3"|"ssh"|"webdav"|"proxmox"|"pbs"|"mail-server"|"kubernetes"|"google-drive"|"onedrive"|"owncloud"|"nextcloud"|"hdfs"|"alfresco") {
-                // No S3/SSH/PVE/PBS full native provider-side remote restore.
+            if matches!(entry.id,"s3"|"ssh"|"webdav"|"proxmox"|"pbs"|"mail-server"|"kubernetes"|"google-drive"|"onedrive"|"owncloud"|"nextcloud"|"hdfs"|"alfresco"|"fc"|"nvmeof") {
+                // No unqualified native provider-side remote restore.
                 assert_eq!(entry.backup_input,
-                    if matches!(entry.id,"s3"|"ssh"|"webdav"|"mail-server"|"hdfs"){Stage::Ready}else{Stage::Preview});
+                    if matches!(entry.id,"s3"|"ssh"|"webdav"|"mail-server"|"hdfs"|"nvmeof"){Stage::Ready}else{Stage::Preview});
                 assert_eq!(entry.restore_output,Stage::Planned);
             } else {
                 assert_eq!(entry.backup_input, entry.restore_output);
