@@ -15,6 +15,25 @@ fn fixture(root:&Path,abi:u32)->(Policy,PathBuf){
     let folder=root.join(name);fs::create_dir(&folder).unwrap();
     let source=root.parent().unwrap().join("fixture.rs");
     fs::write(&source,format!("#[no_mangle] pub extern \"C\" fn multi_backup_plugin_abi()->u32{{{abi}}}\n#[no_mangle] pub extern \"C\" fn multi_backup_plugin_probe()->i32{{0}}\n#[no_mangle] pub unsafe extern \"C\" fn multi_backup_plugin_execute_v1(role:u32,p:*const u8,n:usize)->i32{{if role==1&&!p.is_null()&&n==2&&std::slice::from_raw_parts(p,n)==b\"{{}}\"{{0}}else{{3}}}}")).unwrap();
+    // Real task ABI fixture. No network or provider data; deliberate signal
+    // termination exercises parent-side crash reporting.
+    {
+        use std::io::Write;
+        let mut f=fs::OpenOptions::new().append(true).open(&source).unwrap();
+        f.write_all(br#"
+#[no_mangle] pub unsafe extern "C" fn multi_backup_plugin_execute_v1(role:u32,p:*const u8,n:usize)->i32{
+    if role!=1||p.is_null()||n>64{return 2;}
+    let body=unsafe{std::slice::from_raw_parts(p,n)};
+    #[cfg(target_os="linux")]
+    if body==b"synthetic-crash"{
+        extern "C"{fn raise(signal:i32)->i32;}
+        unsafe{raise(9);}
+        return 2;
+    }
+    if body==b"ok"{0}else{3}
+}
+"#).unwrap();
+    }
     let library=if cfg!(target_os="windows"){"plugin.dll"}else if cfg!(target_os="macos"){"plugin.dylib"}else{"plugin.so"};
     let binary=folder.join(library);
     assert!(Command::new("rustc").args(["--crate-type","cdylib","--edition","2021","-o"])
@@ -139,4 +158,40 @@ fn signed_task_execution_requires_fresh_policy_and_exact_role(){
     private_write(&policy_path,&serde_json::to_vec(&policy).unwrap());
     private_write(&binary,b"corrupt");
     assert!(run(Role::BackupInput,b"{}").is_err());
+}
+
+#[cfg(target_os="linux")]
+#[test]
+fn signed_task_crash_and_role_denial_are_anonymous_and_recoverable(){
+    use std::{io::Read,time::Duration,os::unix::fs::PermissionsExt};
+    use multi_backup_core::{dynamic_task::Role,plugin_diagnostics::Session};
+    let temp=tempfile::tempdir().unwrap();
+    let root=temp.path().join("modules");fs::create_dir(&root).unwrap();
+    let (policy,_)=fixture(&root,1);
+    let policy_file=temp.path().join("policy.json");
+    private_write(&policy_file,&serde_json::to_vec(&policy).unwrap());
+    let host=Path::new(env!("CARGO_BIN_EXE_multi-backup-plugin-host"));
+    let diag=temp.path().join("diagnostics");fs::create_dir(&diag).unwrap();
+    fs::set_permissions(&diag,fs::Permissions::from_mode(0o700)).unwrap();
+    let session=Session::start(true,&diag).unwrap().unwrap();
+    let run=|role,request:&[u8]|dp::execute_local(&root,&policy_file,"external-ci-fixture",role,host,request,Duration::from_secs(5));
+    session.scope(||{
+        assert!(run(Role::BackupInput,b"ok").is_ok());
+        assert!(run(Role::RestoreOutput,b"ok").is_err());
+        assert!(run(Role::BackupInput,b"synthetic-crash").is_err());
+    });
+    session.finish(false);
+    let bytes=session.export().unwrap();
+    let mut archive=tar::Archive::new(flate2::read::GzDecoder::new(bytes.as_slice()));
+    let mut journal=String::new();
+    for item in archive.entries().unwrap(){
+        let mut item=item.unwrap();
+        if item.path().unwrap()==Path::new("events.jsonl"){item.read_to_string(&mut journal).unwrap();}
+    }
+    assert!(journal.contains("worker_crash")&&journal.contains("interrupted"));
+    assert!(!journal.contains("synthetic-crash")&&!journal.contains("external-ci-fixture")&&!journal.contains(session.id()));
+    let mut revoked=policy.clone();
+    revoked.revoked_digests.insert(policy.approved["external-ci-fixture"].sha256.clone());
+    private_write(&policy_file,&serde_json::to_vec(&revoked).unwrap());
+    assert!(run(Role::BackupInput,b"ok").is_err());
 }
