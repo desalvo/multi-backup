@@ -709,6 +709,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-libvirt"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-mail-server"
 version = "0.1.0"
 dependencies = [

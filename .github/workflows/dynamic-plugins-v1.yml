@@ -58,7 +58,7 @@ jobs:
       - name: Verify actual dynamically linked module and negative authorization cases
         run: cargo test --locked --manifest-path rust/Cargo.toml --test dynamic_plugins
       - name: Compile independent Swift, HTTP, FTPS, rsync and RADOS native packages on exact OS and CPU
-        run: cargo build --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-swift -p multi-backup-plugin-http -p multi-backup-plugin-ftp-ftps -p multi-backup-plugin-rsync -p multi-backup-plugin-rados -p multi-backup-plugin-azure-blob -p multi-backup-plugin-gcs -p multi-backup-plugin-removable -p multi-backup-plugin-zfs -p multi-backup-plugin-btrfs -p multi-backup-plugin-sqlite -p multi-backup-plugin-redis -p multi-backup-plugin-etcd -p multi-backup-plugin-ldap -p multi-backup-plugin-mail-server
+        run: cargo build --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-swift -p multi-backup-plugin-http -p multi-backup-plugin-ftp-ftps -p multi-backup-plugin-rsync -p multi-backup-plugin-rados -p multi-backup-plugin-azure-blob -p multi-backup-plugin-gcs -p multi-backup-plugin-removable -p multi-backup-plugin-zfs -p multi-backup-plugin-btrfs -p multi-backup-plugin-sqlite -p multi-backup-plugin-redis -p multi-backup-plugin-etcd -p multi-backup-plugin-ldap -p multi-backup-plugin-mail-server -p multi-backup-plugin-libvirt
   server-inventory:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
