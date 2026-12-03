@@ -1276,10 +1276,16 @@ impl NativeApp {
                     });
                 }
             }
-            if let Some(req)=self.plugin_pending.clone(){
+        });
+        if let Some(req)=self.plugin_pending.clone(){
                 ui.separator();
                 ui.label(format!("Conferma {:?} {} {}",req.action,req.id,req.version.as_deref().unwrap_or("")));
-                if let Some(digest)=&req.package_sha256{ui.label(format!("SHA-256 pacchetto: {digest}"));}
+                if let Some(digest)=&req.package_sha256{
+                    ui.label(format!("SHA-256 pacchetto: {digest}"));
+                    if let Some(offer)=self.plugin_offers.iter().find(|o|o.release.id==req.id&&o.release.package_sha256==*digest){
+                        ui.label(format!("Firmatario: {} · ruoli: {}",offer.release.signer,offer.release.roles.join(", ")));
+                    }
+                }
                 ui.label("Approvazione locale esatta obbligatoria. Nessun job dinamico viene avviato.");
                 ui.horizontal(|ui|{
                     if ui.button("Annulla").clicked(){self.plugin_pending=None;}
@@ -1287,8 +1293,7 @@ impl NativeApp {
                         self.plugin_pending=None;self.refresh_plugin_management(Some(req));
                     }
                 });
-            }
-        });
+        }
         ui.label("Input = origine del backup; Output = destinazione dell'archivio. "
             .to_owned() + "Le operazioni di restore hanno uno stato separato.");
         ui.horizontal(|ui| {
