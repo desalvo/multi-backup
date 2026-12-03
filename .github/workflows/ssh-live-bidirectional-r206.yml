@@ -16,7 +16,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: mb-real-ssh-output-${{ github.ref }}
+  group: mb-real-ssh-output-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   genuine-ssh:
