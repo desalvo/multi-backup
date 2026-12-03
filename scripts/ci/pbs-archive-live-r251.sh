@@ -33,7 +33,10 @@ docker exec -i "$NAME" bash -se <<'INNER' | tee "$W/acceptance.log"
 set -Eeuo pipefail
 umask 077
 D=/tmp/mb-pbs
-mkdir -p "$D" /srv/mbstore /run/proxmox-backup
+mkdir -p "$D" /srv/mbstore
+# The vendor systemd mount normally provides this writable runtime directory.
+install -d -m 0770 -o backup -g backup /run/proxmox-backup
+systemd-tmpfiles --create --prefix=/run/proxmox-backup >/dev/null 2>&1 || :
 chmod 0700 "$D"
 # Use the actual installed daemon paths, not a simulator or fake client.
 proxmox-backup-manager cert update --force >/dev/null 2>&1
@@ -45,10 +48,17 @@ API_PID=$!
 # Vendor proxy normally runs as backup.
 runuser -u backup -- "$PROXY" >"$D/proxy.log" 2>&1 &
 PROXY_PID=$!
+ready=0
 for n in $(seq 1 60);do
-  if curl -ksSf https://127.0.0.1:8007/api2/json/version >/dev/null 2>&1;then break;fi
-  kill -0 "$API_PID";kill -0 "$PROXY_PID";sleep 1
+  if curl -ksSf https://127.0.0.1:8007/api2/json/version >/dev/null 2>&1;then ready=1;break;fi
+  if ! kill -0 "$API_PID" 2>/dev/null || ! kill -0 "$PROXY_PID" 2>/dev/null;then break;fi
+  sleep 1
 done
+if test "$ready" != 1;then
+  echo "FAIL PBS service startup before creation of any credentials"
+  tail -n 25 "$D/api.log" "$D/proxy.log"
+  exit 1
+fi
 # No insecure TLS in provider traffic. The above health probe does not carry credentials.
 FP=$(openssl x509 -in /etc/proxmox-backup/proxy.pem -noout -fingerprint -sha256 | cut -d= -f2)
 test "${#FP}" = 95
