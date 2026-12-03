@@ -361,11 +361,12 @@
       "qualification": "USB/Thunderbolt/SD/internal, device ID, owner isolation, LUKS2/BitLocker/APFS; cross-platform",
       "tranche": 1,
       "role_status": {
-        "b-in": "planned",
-        "b-out": "planned",
-        "r-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "b-out": "candidate",
+        "r-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation_scope": "Linux mounted media, single file <=8 MiB / ciphertext <=16 MiB; macOS/Windows identity guards, physical USB, full store and partition management pending."
     },
     {
       "id": "zfs",

@@ -368,6 +368,27 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         return Ok(());
     }
     #[cfg(target_os="linux")]
+    if family=="plugins" && matches!(command,"media-file-backup"|"media-archive-recover"|"media-archive-upload"|"media-file-restore"){
+        if password_stdin{return Err("Media requires separate age identity".into());}
+        let p=multi_backup_core::media_object::Profile::load(Path::new(required(&flags,"--config")?))?;
+        let n=required(&flags,"--filename")?;let bytes=required(&flags,"--expected-bytes")?.parse()?;let sha=required(&flags,"--expected-sha256")?;
+        let rate=flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?;
+        let r=match command{
+            "media-file-backup"|"media-archive-recover"=>{
+                let importing=command=="media-file-backup";
+                if importing{accepted(&flags,&["--config","--filename","--expected-bytes","--expected-sha256","--destination","--recipient","--max-transfer-bps"])?;}
+                else{accepted(&flags,&["--config","--filename","--expected-bytes","--expected-sha256","--destination","--identity","--max-transfer-bps"])?;}
+                multi_backup_core::media_object::read_media(p,n,bytes,sha,Path::new(required(&flags,"--destination")?),
+                    if importing{Some(required(&flags,"--recipient")?)}else{None},if importing{None}else{Some(Path::new(required(&flags,"--identity")?))},rate)?
+            },
+            _=>{
+                accepted(&flags,&["--config","--filename","--expected-bytes","--expected-sha256","--archive","--identity","--confirm-target","--max-transfer-bps"])?;
+                multi_backup_core::media_object::write_media(p,n,Path::new(required(&flags,"--archive")?),Path::new(required(&flags,"--identity")?),
+                    bytes,sha,required(&flags,"--confirm-target")?,command=="media-file-restore",rate)?
+            }
+        };
+        println!("{}",serde_json::to_string_pretty(&r)?);return Ok(());
+    }
     if family=="plugins" && matches!(command,"native-object-backup"|"native-object-recover"|"native-object-upload"|"native-object-restore"){
         if password_stdin{return Err("Object cloud requires separate age identity and protected provider credential".into());}
         let p=multi_backup_core::native_object_cloud::Profile::load(Path::new(required(&flags,"--config")?))?;

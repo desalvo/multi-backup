@@ -73,6 +73,7 @@ pub mod cluster_placement;
 pub mod cluster_vault;
 pub mod cluster_vault_registry;
 pub mod removable_store;
+pub mod media_object;
 
 use std::collections::HashSet;
 
