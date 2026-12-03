@@ -124,7 +124,7 @@ jq -e '.provider=="iscsi" and .encrypted and .verified' "$WORK/archive-receipt.j
 sudo "$CLI" plugins iscsi-output-restore --config "$WORK/archive.json" --filename fixture.tar.gz.age --identity "$WORK/identity" --destination "$WORK/archive-recovered" --json
 sudo cmp "$WORK/archive-source/message.txt" "$WORK/archive-recovered/multi-backup/block-volume/message.txt"
 if sudo "$CLI" plugins iscsi-output-backup --config "$WORK/archive.json" --source "$WORK/archive-source" --filename fixture.tar.gz.age --recipient "$RECIPIENT" --identity "$WORK/identity";then echo 'FAIL duplicate archive';exit 1;fi
-jq '.device.device.expected_serial="wrong"' "$WORK/archive.json" > "$WORK/wrong-archive.json"
+sudo jq '.device.device.expected_serial="wrong"' "$WORK/archive.json" > "$WORK/wrong-archive.json"
 sudo chown root:root "$WORK/wrong-archive.json";sudo chmod 0600 "$WORK/wrong-archive.json"
 if sudo "$CLI" plugins iscsi-output-restore --config "$WORK/wrong-archive.json" --filename fixture.tar.gz.age --identity "$WORK/identity" --destination "$WORK/wrong";then echo 'FAIL wrong serial';exit 1;fi
 sudo umount "$WORK/mount"
