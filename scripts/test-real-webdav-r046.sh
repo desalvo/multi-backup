@@ -14,8 +14,8 @@ WRITE_PID=""
 cleanup() {
   set +e
   if test -n "${APACHE_ROOT:-}"; then
-    sudo a2dissite mb-r263 >/dev/null 2>&1; sudo rm -f /etc/apache2/sites-available/mb-r263.conf
-    sudo systemctl restart apache2 >/dev/null 2>&1; sudo rm -rf -- "$APACHE_ROOT"
+    sudo apache2 -f "$APACHE_ROOT/httpd.conf" -k stop >/dev/null 2>&1 || :
+    sudo rm -rf -- "$APACHE_ROOT"
   fi
   if test -n "${RW:-}" && mountpoint -q "$RW"; then sudo umount "$RW"; fi
   if mountpoint -q "$RO"; then sudo umount "$RO"; fi
@@ -247,7 +247,17 @@ sudo install -o root -g www-data -m 0640 "$WORK/htpasswd" "$APACHE_ROOT/htpasswd
 sudo install -o root -g root -m 0644 "$WORK/webdav.crt" "$APACHE_ROOT/leaf.crt"
 sudo install -o root -g root -m 0600 "$WORK/webdav.key" "$APACHE_ROOT/leaf.key"
 sudo a2enmod dav dav_fs ssl >/dev/null
-sudo tee /etc/apache2/sites-available/mb-r263.conf >/dev/null <<APACHE
+sudo tee "$APACHE_ROOT/httpd.conf" >/dev/null <<APACHE
+ServerRoot /etc/apache2
+ServerName localhost
+PidFile "$APACHE_ROOT/httpd.pid"
+ErrorLog "$APACHE_ROOT/error.log"
+LogLevel warn
+DefaultRuntimeDir "$APACHE_ROOT"
+User www-data
+Group www-data
+IncludeOptional /etc/apache2/mods-enabled/*.load
+IncludeOptional /etc/apache2/mods-enabled/*.conf
 Listen 127.0.0.1:18921 https
 <VirtualHost 127.0.0.1:18921>
  ServerName localhost
@@ -267,9 +277,15 @@ Listen 127.0.0.1:18921 https
  </Directory>
 </VirtualHost>
 APACHE
-sudo a2ensite mb-r263 >/dev/null
-sudo apache2ctl configtest
-sudo systemctl restart apache2
+sudo apache2 -f "$APACHE_ROOT/httpd.conf" -t
+if ! sudo apache2 -f "$APACHE_ROOT/httpd.conf" -k start; then
+  sudo cat "$APACHE_ROOT/error.log" >&2 || :
+  exit 1
+fi
+for attempt in $(seq 1 20); do
+  if curl -fsS -u "mbci:$AUTH_PASS" https://localhost:18921/test.bin >/dev/null 2>&1; then break; fi
+  sleep 1
+done
 curl -fsS -u "mbci:$AUTH_PASS" https://localhost:18921/test.bin -o "$WORK/apache-source"
 cmp "$ROOT/test.bin" "$WORK/apache-source"
 jq -n '{"endpoint":"https://127.0.0.1:18921/","username":"mbci"}' > "$WORK/apache-dav.json"

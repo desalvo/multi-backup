@@ -117,13 +117,13 @@
     "it": {
       "source": "Oggetto S3 con key/version-id, SHA-256 indipendente; bucket Object Lock COMPLIANCE per deposito; IAM distinto.",
       "backup": "Importa oggetto singolo pinning versione; per B-Out usa vault S3 cifrato, verifica versione e manifest.",
-      "restore": "Recupera manifest/versione esatta con principal di sola lettura, decifra in nuova directory; non ripristino plaintext in S3. Candidato R-Out: singolo file fino a 8 MiB, chiave distinta restored/, conferma endpoint/bucket/key, versioning, PUT condizionale e readback della nuova versione. Non ancora READY; principal separato da WORM.",
+      "restore": "Recupera manifest/versione esatta con principal di sola lettura, decifra in nuova directory; non ripristino plaintext in S3. Candidato R-Out: singolo file fino a 8 MiB, chiave distinta restored/, conferma endpoint/bucket/key, versioning, PUT condizionale e readback della nuova versione. Non ancora READY; principal separato da WORM. Profilo destinazione separato obbligatorio (--target-config), preferibilmente bucket versionato non WORM dedicato al restore; i dati plaintext non devono finire nel vault cifrato.",
       "retention": "Retention WORM lato servizio: nessun purge anticipato; conserva version ID e ricevute."
     },
     "en": {
       "source": "S3 object with key/version-id and independent SHA-256; Object Lock COMPLIANCE bucket for output; separate IAM.",
       "backup": "Import one pinned object; use encrypted S3 vault output, verify version and manifest.",
-      "restore": "Recover exact manifest/version using read-only principal, decrypt to new directory; no plaintext S3 restore. Candidate R-Out: single file up to 8 MiB, distinct restored/ key, exact target confirmation, versioning, conditional PUT and version readback. Not READY; separate principal from WORM.",
+      "restore": "Recover exact manifest/version using read-only principal, decrypt to new directory; no plaintext S3 restore. Candidate R-Out: single file up to 8 MiB, distinct restored/ key, exact target confirmation, versioning, conditional PUT and version readback. Not READY; separate principal from WORM. Separate target profile required (--target-config), preferably a dedicated versioned non-WORM recovery bucket; plaintext must not be sent into the ciphertext vault.",
       "retention": "Service-enforced WORM retention: no early purge; retain version IDs and receipts."
     },
     "commands": [
