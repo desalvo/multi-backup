@@ -34,6 +34,7 @@ pub struct ReleaseInfo {
     pub channel: String,
     pub tag: String,
     pub published: String,
+    pub source_commit: String,
     pub asset: Option<ReleaseAsset>,
 }
 fn checked_url(input: &str) -> UpdateResult<Url> {
@@ -101,7 +102,45 @@ fn agent() -> ureq::Agent {
         .timeout_read(Duration::from_secs(60))
         .build()
 }
-pub fn get_release(channel: &str) -> UpdateResult<ReleaseInfo> {
+fn stable_tag(tag:&str)->bool{
+    let Some(v)=tag.strip_prefix('v') else{return false;};
+    let fields:Vec<_>=v.split('.').collect();
+    fields.len()==3&&fields.iter().all(|n|!n.is_empty()&&n.len()<=9&&
+        n.bytes().all(|b|b.is_ascii_digit())&&(n.len()==1||!n.starts_with('0')))
+}
+pub fn default_channel(build_ref:Option<&str>)->&'static str{
+    if build_ref.and_then(|r|r.strip_prefix("refs/tags/")).is_some_and(stable_tag){"stable"}
+    else{"early-release"}
+}
+fn valid_commit(sha:&str)->bool{
+    sha.len()==40&&sha.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'))
+}
+fn github_json(url:&str)->UpdateResult<Value>{
+    let reply=agent().get(url).set("User-Agent","MultiBackupRust/0.1.0")
+        .set("Accept","application/vnd.github+json").call()?;
+    if reply.status()!=200{return Err(err("Unexpected GitHub API status"));}
+    let mut bytes=Vec::new();
+    reply.into_reader().take(MAX_RELEASE_JSON+1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64>MAX_RELEASE_JSON{return Err(err("GitHub metadata exceeds limit"));}
+    Ok(serde_json::from_slice(&bytes)?)
+}
+fn release_commit(tag:&str)->UpdateResult<String>{
+    if tag!="early-release"&&!stable_tag(tag)&&rc_number(tag).is_none(){
+        return Err(err("Unsafe release tag"));
+    }
+    const REPO_API:&str="https://api.github.com/repos/desalvo/multi-backup";
+    let mut obj=github_json(&format!("{REPO_API}/git/ref/tags/{tag}"))?["object"].clone();
+    for _ in 0..4{
+        let sha=obj["sha"].as_str().filter(|v|valid_commit(v)).ok_or_else(||err("Invalid release commit"))?;
+        match obj["type"].as_str(){
+            Some("commit")=>return Ok(sha.to_owned()),
+            Some("tag")=>obj=github_json(&format!("{REPO_API}/git/tags/{sha}"))?["object"].clone(),
+            _=>return Err(err("Invalid tag target type"))
+        }
+    }
+    Err(err("Nested tag limit exceeded"))
+}
+fn fetch_release(channel:&str)->UpdateResult<Value>{
     let endpoint = match channel {
         "stable" => format!("{API}/latest"),
         "early-release" => format!("{API}/tags/early-release"),
@@ -128,15 +167,35 @@ pub fn get_release(channel: &str) -> UpdateResult<ReleaseInfo> {
     }else {response_value};
     let tag = release["tag_name"].as_str()
         .ok_or_else(|| err("Release tag missing"))?;
-    if channel == "early-release" && tag != "early-release" {
+    if release["draft"]!=false{return Err(err("Draft release rejected"));}
+    if channel == "early-release" && (tag != "early-release" || release["prerelease"]!=true) {
         return Err(err("Unexpected early-release tag"));
     }
     if channel=="rc" && rc_number(tag).is_none(){
         return Err(err("Unexpected RC tag"));
     }
-    if channel == "stable" && release["prerelease"] != false {
+    if channel == "stable" && (release["prerelease"] != false || !stable_tag(tag)) {
         return Err(err("Stable release is flagged prerelease"));
     }
+    Ok(release)
+}
+#[derive(Clone,Debug,Serialize)]
+pub struct ReleaseNotice{
+    pub channel:String,pub tag:String,pub source_commit:String,
+    pub published:String,pub different_build:Option<bool>,
+}
+pub fn notice(channel:&str,installed_sha:&str)->UpdateResult<ReleaseNotice>{
+    let release=fetch_release(channel)?;
+    let tag=release["tag_name"].as_str().ok_or_else(||err("Release tag missing"))?;
+    let source_commit=release_commit(tag)?;
+    let different_build=valid_commit(installed_sha).then(||installed_sha!=source_commit);
+    Ok(ReleaseNotice{channel:channel.into(),tag:tag.into(),source_commit,
+        published:release["published_at"].as_str().unwrap_or("").into(),different_build})
+}
+pub fn get_release(channel:&str)->UpdateResult<ReleaseInfo>{
+    let release=fetch_release(channel)?;
+    let tag=release["tag_name"].as_str().ok_or_else(||err("Release tag missing"))?;
+    let source_commit=release_commit(tag)?;
     let (prefix,suffix) = local_asset_target()?;
     let assets = release["assets"].as_array()
         .ok_or_else(|| err("Release asset list missing"))?;
@@ -169,6 +228,7 @@ pub fn get_release(channel: &str) -> UpdateResult<ReleaseInfo> {
     Ok(ReleaseInfo {
         channel:channel.into(),tag:tag.into(),
         published:release["published_at"].as_str().unwrap_or("").into(),
+        source_commit,
         asset:candidates.into_iter().next(),
     })
 }
@@ -385,6 +445,15 @@ mod tests {
     }
 
 
+    #[test] fn channel_defaults_follow_immutable_stable_build_tag(){
+        assert_eq!(default_channel(Some("refs/tags/v0.1.0")),"stable");
+        for r in [None,Some("refs/heads/main"),Some("refs/tags/early-release"),
+                  Some("refs/tags/v0.1.0-rc.1"),Some("refs/tags/v01.0.0")]{
+            assert_eq!(default_channel(r),"early-release");
+        }
+        assert!(valid_commit(&"a".repeat(40)));
+        assert!(!valid_commit("main"));
+    }
     #[test] fn rejects_untrusted_update_urls() {
         assert!(checked_url("http://github.com/example").is_err());
         assert!(checked_url("https://example.org/file").is_err());
@@ -413,7 +482,7 @@ mod tests {
         let d=tempfile::tempdir().unwrap();
         let info=ReleaseInfo {
             channel:"early-release".into(),tag:"early-release".into(),
-            published:"".into(),
+            published:"".into(),source_commit:"a".repeat(40),
             asset:Some(ReleaseAsset {
                 name:"../evil.exe".into(),download_url:"https://github.com/evil".into(),
                 sha256:"0".repeat(64),bytes:1,
