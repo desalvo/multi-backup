@@ -149,3 +149,28 @@ echo 'PASS genuine ForceCommand internal-sftp-only server: create-only B-Out, in
 echo 'PASS real OpenSSH B-In with SHA-pinned source and encrypted age chunk recovery'
 echo 'PASS real OpenSSH B-Out create-only ciphertext and SHA marker, independent remote GET and age restore'
 echo 'NOT CERTIFIED large transfer resume, hostile same-account writers or physical HA'
+
+# r264: genuine SFTP-v3 exclusive OPEN on both regular SSH and
+# ForceCommand internal-sftp; no shell or plaintext tempfile.
+for mode in ssh sftp; do
+  cfg="$W/$mode-output.json"
+  port=$(jq -er .port "$cfg")
+  target="restored-$mode.bin"
+  confirm="NEW-SFTP:127.0.0.1:$port:$RUNNER_NAME:$W/remote/$target"
+  restore_source(){
+    "$CLI" plugins ssh-source-restore --source-config "$1" --config "$cfg" \
+      --new-filename "$target" --root "$W/store" --identity "$2" --id "$ID" --confirm-target "$3" --json
+  }
+  jq '.expected_sha256="0000000000000000000000000000000000000000000000000000000000000000"' "$W/ssh-in.json" > "$W/bad-source.json"
+  if restore_source "$W/ssh-in.json" "$W/agekey" WRONG;then echo 'FAIL wrong confirmation';exit 1;fi
+  if restore_source "$W/bad-source.json" "$W/agekey" "$confirm";then echo 'FAIL wrong digest';exit 1;fi
+  if restore_source "$W/ssh-in.json" "$W/wrong-age" "$confirm";then echo 'FAIL wrong age key';exit 1;fi
+  test ! -e "$W/remote/$target"
+  restore_source "$W/ssh-in.json" "$W/agekey" "$confirm" > "$W/r264-$mode.json"
+  jq -e '.create_only and .independent_remote_readback and .plaintext_remote_restore and (.plaintext_spool|not)' "$W/r264-$mode.json"
+  cmp "$W/remote-input.bin" "$W/remote/$target"
+  test "$(stat -c '%a' "$W/remote/$target")" = 600
+  if restore_source "$W/ssh-in.json" "$W/agekey" "$confirm";then echo 'FAIL SFTP exclusive open overwrote';exit 1;fi
+  cmp "$W/remote-input.bin" "$W/remote/$target"
+done
+echo 'PASS genuine regular SSH and forced SFTP-only R-Out with exclusive OPEN and independent readback'

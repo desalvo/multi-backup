@@ -1,0 +1,3 @@
+# r264 SSH/SFTP candidate R-Out
+
+Native pinned OpenSSH transport and strict bounded SFTP v3 packets, exclusive OPEN, no TRUNC, authenticated separate readback and exact length/SHA. Single file up to 8 MiB; source and destination profiles, explicit target confirmation. A trusted remote directory/account and genuine exclusive-create semantics are prerequisites; no legacy SCP or arbitrary shell, no plaintext staging, no cleanup of uncertain real objects. Source profile still requires its protected source key and known_hosts to load; this is a current limitation. Tests on real regular OpenSSH and ForceCommand internal-sftp plus wrong key/hash/confirmation and duplicate refusal. Catalog unchanged, no READY until genuine acceptance, no release.

@@ -1,7 +1,7 @@
 name: Multi Backup - genuine pinned OpenSSH B-In and encrypted create-only B-Out
 on:
   push:
-    branches: ["feature/rc-provider-completion"]
+    branches: ["feature/rc-provider-completion","feature/r264-ssh-sftp-remote-recovery"]
     paths:
       - "rust/src/ssh_output.rs"
       - "rust/src/plugins.rs"

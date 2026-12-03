@@ -635,19 +635,20 @@
     "it": {
       "source": "Host SSH con known_hosts fissato, file remoto singolo, byte/hash attestati, chiave privata protetta.",
       "backup": "Acquisisci con profilo SSH; B-Out via SSH/SFTP ciphertext create-only con verifica indipendente.",
-      "restore": "Recupera archivio esatto con profilo SSH e decifra in directory nuova; restore plaintext remoto pianificato.",
+      "restore": "R-In: recupera archivio cifrato in nuova directory. R-Out candidato: file singolo fino a 8 MiB, profili sorgente/destinazione separati, nuovo nome restored-, conferma host/porta/account/path, SFTP v3 OPEN con CREAT|EXCL senza TRUNC e GET indipendente; niente staging plaintext o fallback SCP legacy. Collaudo SSH e server SFTP-only obbligatorio.",
       "retention": "Conserva path/hash; non eseguire shell o cancellazioni arbitrarie via retention."
     },
     "en": {
       "source": "SSH host with pinned known_hosts, single remote file, attested bytes/hash, protected private key.",
       "backup": "Acquire using SSH profile; ciphertext create-only B-Out via SSH/SFTP with independent verification.",
-      "restore": "Recover exact archive using SSH profile and decrypt to new directory; remote plaintext restore planned.",
+      "restore": "R-In: recover encrypted archive into new directory. Candidate R-Out: single file up to 8 MiB, distinct source/destination profiles, restored- name, exact host/port/account/path confirmation, SFTP v3 OPEN with CREAT|EXCL and no TRUNC, independent GET. No plaintext spool or legacy SCP fallback. Real SSH and SFTP-only acceptance mandatory.",
       "retention": "Keep path/hash; no arbitrary shell or deletion via retention."
     },
     "commands": [
       "ssh-backup",
       "ssh-output-backup",
-      "ssh-output-restore"
+      "ssh-output-restore",
+      "ssh-source-restore"
     ]
   },
   "sshfs": {

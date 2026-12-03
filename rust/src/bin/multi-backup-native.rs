@@ -34,6 +34,7 @@ fn usage() -> &'static str {
        multi-backup-native plugins tape-list --mount EXACT_LTFS --volume BARCODE --confirm-volume BARCODE (receipt inventory, not integrity proof)\n\
        multi-backup-native plugins tape-write|tape-read --mount EXACT_LTFS --volume BARCODE --confirm-volume BARCODE --filename NAME.tar.gz.age --archive LOCAL.tar.gz.age --identity AGE_KEY [--max-transfer-bps RATE] (Preview)\n\
        multi-backup-native plugins ssh-backup --config OWNER_ONLY_SSH.json --root EXISTING_AGE_STORE --identity AGE_PRIVATE --label LABEL [--top-namespace NS] [--max-transfer-bps RATE] [--json] (pinned host key, single version-attested remote file into age chunks)\n\
+       multi-backup-native plugins ssh-source-restore --source-config SSH_IN.json --config SSH_OUT.json --new-filename restored-NAME --root STORE --identity AGE_ID --id ID --confirm-target NEW-SFTP:HOST:PORT:USER:ABSOLUTE_PATH [--top-namespace NS] [--max-transfer-bps RATE] [--json] (candidate SFTP exclusive R-Out)\n\
        multi-backup-native plugins webdav-http-backup --config OWNER_ONLY_WEBDAV.json --source LOCAL_DIR --filename NEW.tar.gz.age --recipient AGE_PUBLIC --identity AGE_PRIVATE [--json] (native trusted HTTPS conditional create-only PUT and independent GET; env MULTI_BACKUP_WEBDAV_PASSWORD)\n\
        multi-backup-native plugins webdav-http-restore --config OWNER_ONLY_WEBDAV.json --filename VERIFIED.tar.gz.age --identity AGE_PRIVATE --destination NEW_LOCAL_DIR [--json]\n\
        multi-backup-native plugins mounted-backup --output nfs|smb|webdav|cephfs|glusterfs|lustre|gpfs|sshfs --mount EXACT_MOUNT --source LOCAL_DIR --filename NEW.tar.gz.age --recipient AGE_PUBLIC --identity AGE_PRIVATE [--output-gpfs-access ces-nfs|ces-smb] [--output-max-transfer-bps N] [--json]\n\
@@ -787,6 +788,21 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             required(&flags,"--repository")?)?;
         if json{println!("{}",serde_json::to_string_pretty(&r)?);}
         else{println!("GitHub git mirror restored with git fsck to NEW local path");}
+        return Ok(());
+    }
+    if family=="plugins" && command=="ssh-source-restore" {
+        if password_stdin{return Err("SSH source restore requires separate age identity file".into());}
+        accepted(&flags,&["--source-config","--config","--new-filename","--root","--identity","--id","--top-namespace","--confirm-target","--max-transfer-bps"])?;
+        let src=ssh_input::Config::load(Path::new(required(&flags,"--source-config")?))?;
+        let mut cfg=ssh_output::Config::load(Path::new(required(&flags,"--config")?))?;
+        if let Some(rate)=flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?{
+            cfg.max_transfer_bps=Some(cfg.max_transfer_bps.map_or(rate,|old|old.min(rate)));
+        }
+        let result=ssh_output::restore_pinned_source(&src,&cfg,required(&flags,"--new-filename")?,
+            Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),
+            required(&flags,"--id")?,flags.get("--top-namespace").copied().unwrap_or(""),
+            required(&flags,"--confirm-target")?)?;
+        println!("{}",serde_json::to_string_pretty(&result)?);
         return Ok(());
     }
     if family=="plugins" && command=="ssh-backup" {
