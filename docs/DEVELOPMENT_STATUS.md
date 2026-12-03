@@ -4,6 +4,12 @@
 **Repository:** https://github.com/desalvo/multi-backup  
 **Baseline:** migrated from desalvo/github-backup 0.1.0-r001; new project namespace and plugin architecture.
 
+## r279 — Alfresco all four roles qualified
+
+- Genuine Community REST CI 47112518578 passed native B-In, encrypted create-only B-Out, pinned authenticated R-In and R-Out, including wrong key/hash and duplicate refusal. Promote remaining three Alfresco roles within single-document byte scope (8 MiB plaintext/16 MiB ciphertext); lab used admin account, delegated production field certification and full repository metadata are still excluded.
+- Candidate catalog 94 READY / 128 applicable roles (73.4375%), 27 Preview, 7 Planned; 20 unsupported. Latest catalog/documentation regression CI pending. No generic dispatcher/production RC promotion.
+- r278 manual layout quality gate pending; previous six-PDF r276 generation is verified.
+
 ## r278 — compact manuals and scoped provider qualification
 
 - r275 genuine WebDAV Apache/rclone R-Out and locked B-Out/R-In, Kerberos native HDFS R-Out, SFTP verified 12 MiB multichunk streaming, Alfresco Community REST R-Out and Rust/database/filesystem regressions passed. S3 MinIO and Ceph RGW and Dovecot/Cyrus native two-step recovery previously qualified.

@@ -521,10 +521,10 @@ pub const CATALOG: &[PluginDescriptor] = &[
     PluginDescriptor::new("afs", "Andrew File System / OpenAFS scoped volume recovery", DataKind::DistributedFilesystem, READY, PREVIEW,
         "AFS cell+volume IDs and VLDB inventory; read-only/backup volume snapshot, vos full/incremental dump chain and ACLs",
         "READY for genuine Kerberos KDC, VLDB and volserver with encrypted full/incremental volume dump chain and isolated new-volume byte-identical recovery on unchanged native AFS module. Mounted ciphertext B-Out/R-In remain Preview; no blanket cell/ACL/HA guarantee").with_ready_scope("openafs_real_kdc_vldb_volserver_full_incremental_age_new_volume_restore; no generic cell/ACL/HA qualification"),
-    PluginDescriptor::new("alfresco", "Alfresco Content Services", DataKind::DocumentRepository, PREVIEW, PREVIEW,
-        "HTTPS WebDAV document-byte access, independently pinned digest, age ciphertext and readback",
-        "Preview encrypted WebDAV import/upload/retrieval. READY R-Out only: real Alfresco Community REST creates one new document up to 8 MiB under pinned parent UUID, no overwrite/autorename and independent node content SHA256. No versions, types/aspects, ACLs or full repository reconstruction").with_restore_output_stage(READY)
-        .with_ready_scope("alfresco_community_rest_new_document_uuid_pinned_age_sha256_rout; no version history/ACL/whole repository"),
+    PluginDescriptor::new("alfresco", "Alfresco Content Services", DataKind::DocumentRepository, READY, READY,
+        "Native HTTPS REST node and parent UUID, independently pinned byte length/digest, age ciphertext and readback",
+        "READY scoped to actual Alfresco Community native REST single-document B-In and new document R-Out up to 8 MiB, create-only authenticated ciphertext node B-Out and pinned ciphertext R-In up to 16 MiB, independent SHA256 and no overwrite/autorename. Lab identity administrator; least-privilege delegated deployment, versions, types/aspects, ACLs, whole repository and generic dispatch not qualified").with_restore_output_stage(READY)
+        .with_ready_scope("alfresco_community_rest_uuid_pinned_age_sha256_all_four_roles; no delegated field/versions/ACL/whole repository"),
     PluginDescriptor::new("owncloud", "ownCloud", DataKind::Files, READY, READY,
         "Exact remote byte file, independently pinned SHA256, streaming age import and authenticated ciphertext retrieval",
         "READY scoped to genuine product-attested ownCloud HTTPS conditional create-only encrypted archive B-Out/R-In, independently pinned single root-file B-In and explicit bounded 8 MiB create-only R-Out with independent SHA256 readback. No native revisions/metadata/ACL, larger remote plaintext restores, or server dispatch").with_restore_output_stage(READY)
@@ -875,7 +875,7 @@ mod tests {
             ("lvm", [Stage::Ready;4]),
             ("github", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Planned]),
             ("afs", [Stage::Ready,Stage::Preview,Stage::Preview,Stage::Ready]),
-            ("alfresco", [Stage::Preview,Stage::Preview,Stage::Preview,Stage::Ready]),
+            ("alfresco", [Stage::Ready;4]),
             ("owncloud", [Stage::Ready;4]),
             ("nextcloud", [Stage::Ready;4]),
             ("mysql", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
@@ -976,10 +976,7 @@ mod tests {
         assert_eq!(catalog_for(Mode::Restore, true).len(), 29);
         assert_eq!(catalog_for(Mode::Restore, false).len(), 35);
         for entry in CATALOG {
-            if entry.id=="alfresco" {
-                assert_eq!(entry.backup_input,Stage::Preview);
-                assert_eq!(entry.restore_output,Stage::Ready);
-            } else if matches!(entry.id,"proxmox"|"pbs"|"google-drive"|"onedrive"|"github") {
+            if matches!(entry.id,"proxmox"|"pbs"|"google-drive"|"onedrive"|"github") {
                 // No unqualified native provider-side remote restore.
                 assert_eq!(entry.backup_input,
                     if matches!(entry.id,"s3"|"ssh"|"webdav"|"mail-server"|"hdfs"|"github"|"pbs"){Stage::Ready}else{Stage::Preview});
@@ -1232,9 +1229,9 @@ mod tests {
             let d = find(id).unwrap();
             // GPFS via standard NFS/SMB now has protocol-only input and
             // create-only mounted output preview, not native GPFS support.
-            assert_eq!(d.backup_input, if matches!(id,"lustre"|"hdfs"|"afs"|"owncloud"|"nextcloud"){Stage::Ready}else if matches!(id,"gpfs"|"afs"|"google-drive"|"onedrive"|"owncloud"|"nextcloud"|"hdfs"|"alfresco"){Stage::Preview}else{Stage::Planned}, "{id}");
-            assert_eq!(d.backup_output, if matches!(id,"lustre"|"hdfs"|"owncloud"|"nextcloud"){Stage::Ready}else if matches!(id,"afs"|"gpfs"|"google-drive"|"onedrive"|"hdfs"|"alfresco"){Stage::Preview}else{Stage::Planned}, "{id}");
-            assert_eq!(d.restore_input, if matches!(id,"lustre"|"hdfs"|"owncloud"|"nextcloud"){Stage::Ready}else if matches!(id,"afs"|"gpfs"|"google-drive"|"onedrive"|"hdfs"|"alfresco"){Stage::Preview}else{Stage::Planned}, "{id}");
+            assert_eq!(d.backup_input, if matches!(id,"lustre"|"hdfs"|"afs"|"owncloud"|"nextcloud"|"alfresco"){Stage::Ready}else if matches!(id,"gpfs"|"afs"|"google-drive"|"onedrive"|"owncloud"|"nextcloud"|"hdfs"|"alfresco"){Stage::Preview}else{Stage::Planned}, "{id}");
+            assert_eq!(d.backup_output, if matches!(id,"lustre"|"hdfs"|"owncloud"|"nextcloud"|"alfresco"){Stage::Ready}else if matches!(id,"afs"|"gpfs"|"google-drive"|"onedrive"|"hdfs"|"alfresco"){Stage::Preview}else{Stage::Planned}, "{id}");
+            assert_eq!(d.restore_input, if matches!(id,"lustre"|"hdfs"|"owncloud"|"nextcloud"|"alfresco"){Stage::Ready}else if matches!(id,"afs"|"gpfs"|"google-drive"|"onedrive"|"hdfs"|"alfresco"){Stage::Preview}else{Stage::Planned}, "{id}");
             assert_eq!(d.restore_output, if matches!(id,"lustre"|"afs"|"owncloud"|"nextcloud"|"hdfs"|"alfresco"){Stage::Ready}else if matches!(id,"gpfs"|"afs"){Stage::Preview}else{Stage::Planned}, "{id}");
             assert!(!plan(Mode::Backup, id, "anti-ransomware-vault").unwrap().executable);
             assert!(!plan(Mode::Restore, "anti-ransomware-vault", id).unwrap().executable);

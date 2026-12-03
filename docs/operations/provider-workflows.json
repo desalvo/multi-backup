@@ -319,16 +319,16 @@
   },
   "alfresco": {
     "it": {
-      "source": "Documento via WebDAV HTTPS autorizzato, hash indipendente; non repository CMIS completo.",
-      "backup": "Candidato nativo: alfresco-file-backup legge UUID documento e cartella fissati con byte/SHA e crea .age locale senza spool plaintext. alfresco-archive-upload autentica ciphertext e crea un nuovo nodo archive-*.age con rilettura indipendente. Ruoli B-In/B-Out/R-In Preview fino al collaudo.",
-      "restore": "R-In in anteprima. R-Out READY limitato a documento singolo fino a 8 MiB, alfresco-file-restore con UUID cartella, nome nuovo, HTTPS, POST REST senza overwrite/autorename, rilettura indipendente SHA-256. CI reale Community 47110006472. Nessuna qualifica di versioni, ACL o repository intero. Candidato R-In: alfresco-archive-recover con UUID archivio/cartella, hash/byte ciphertext e identità age, nuova destinazione privata.",
-      "retention": "Conserva path e hash; policy repository/ACL e versioni non fanno parte del purge store."
+      "source": "Documento tramite REST HTTPS nativa; UUID documento e UUID cartella fissati, byte e SHA-256 indipendenti. Profilo JSON privato con origin HTTPS e username; password separata. Identità e grant dedicati.",
+      "backup": "READY nel perimetro CI Community 47112518578: alfresco-file-backup cifra un singolo documento fino a 8 MiB in nuovo .age locale senza spool in chiaro; alfresco-archive-upload autentica ciphertext e crea un nodo archive-*.age nuovo (max 16 MiB), senza overwrite/autorename e con rilettura indipendente.",
+      "restore": "R-In: alfresco-archive-recover fissa UUID nodo/cartella, byte/SHA ciphertext e chiave age, crea destinazione privata nuova. R-Out: alfresco-file-restore, UUID cartella, nome restored-* nuovo, conferma esatta account/origin/cartella/nome, POST REST e verifica SHA. Non qualifica ACL, versioni, repository intero o profili delegati field.",
+      "retention": "Conserva UUID, byte/hash e ricevute; retention store non elimina nodi o versioni Alfresco."
     },
     "en": {
-      "source": "Document through authorized HTTPS WebDAV, independent hash; not full CMIS repository.",
-      "backup": "Native candidate: alfresco-file-backup reads pinned document/parent UUID and bytes/SHA into a new local age archive without plaintext spool. alfresco-archive-upload authenticates ciphertext and creates a new archive-*.age node with independent readback. B-In/B-Out/R-In remain Preview pending acceptance.",
-      "restore": "Preview R-In. READY R-Out limited to one document up to 8 MiB, alfresco-file-restore with folder UUID, new name, HTTPS REST POST without overwrite/autorename and independent SHA-256 readback. Genuine Community CI 47110006472. No version history, ACL or whole repository qualification. Candidate R-In: alfresco-archive-recover with pinned archive/parent UUID, ciphertext hash/bytes and age identity, new private destination.",
-      "retention": "Keep path and hash; repository ACL/version policies are separate from store purge."
+      "source": "Native HTTPS REST document, pinned document/parent UUID and independent bytes/SHA-256. Private JSON origin/username profile; separate password. Dedicated identity and grants.",
+      "backup": "READY in Community CI 47112518578 scope: alfresco-file-backup encrypts one document up to 8 MiB into a new local age archive without plaintext spool; alfresco-archive-upload authenticates ciphertext and creates a new archive-*.age node (16 MiB max), no overwrite/autorename and independent readback.",
+      "restore": "R-In: alfresco-archive-recover pins node/parent UUID, ciphertext bytes/SHA and age key, creates new private destination. R-Out: alfresco-file-restore, exact folder UUID, new restored-* name, explicit origin/account/folder/name confirmation, REST POST and SHA verification. No ACL, version history, whole repository or delegated field qualification.",
+      "retention": "Keep UUID, byte/hash and receipt; store retention does not delete Alfresco nodes or versions."
     },
     "commands": [
       "alfresco-file-backup",

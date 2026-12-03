@@ -12,7 +12,7 @@ READY_ROLES = dict(old["READY_ROLES"])
 READY_ROLES.update({
     "rbd": (("ready","ready","ready","ready"), "ceph_rbd_pinned_snapshot_full_image_new_image_readback_ciphertext_image_bout_rin"),
     "kubernetes": (("ready","unsupported","unsupported","ready"), "kubernetes_kind_https_scoped_service_manifest_age_create_only_clusterip_rbac"),
-    "alfresco": (("preview","preview","preview","ready"), "alfresco_community_rest_new_document_uuid_pinned_age_sha256_rout"),
+    "alfresco": (("ready","ready","ready","ready"), "alfresco_community_rest_uuid_pinned_age_sha256_all_four_roles"),
     "afs": (("ready","preview","preview","ready"), "openafs_real_kdc_vldb_volserver_full_incremental_age_new_volume_restore"),
     "cephfs": (("ready","ready","ready","ready"), "cephfs_snapshot_attested_mounted_regular_file_content_create_only_ciphertext_bout_rin"),
     "s3": (("ready","ready","ready","ready"), "minio_version_pinned_single_object_sha256_age_import_object_lock_archive_bout_rin_ceph_rgw_conditional_new_version_rout"),
