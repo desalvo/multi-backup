@@ -1,0 +1,57 @@
+name: r251 RBD PBS and Kubernetes provider acceptance
+on:
+  push:
+    branches: ['feature/rc-provider-r251']
+    paths:
+      - '.github/workflows/provider-completion-r251.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: provider-r251-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ceph:
+    uses: ./.github/workflows/cephfs-kind-real-r182.yml
+  kubernetes:
+    uses: ./.github/workflows/cluster-service-live-r251.yml
+  pbs:
+    uses: ./.github/workflows/pbs-archive-live-r251.yml
+  catalog:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age jq
+      - run: cargo check --locked --manifest-path rust/Cargo.toml --all-targets
+      - run: 'cargo test --locked --manifest-path rust/Cargo.toml --lib plugins::'
+      - run: cargo test --locked --manifest-path rust/Cargo.toml --lib pbs_native
+      - run: cargo test --locked --manifest-path rust/Cargo.toml --lib cluster_resources
+      - run: cargo test --locked --manifest-path rust/Cargo.toml --lib rbd_native
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - run: |
+          rust/target/debug/multi-backup-native plugins list --json > /tmp/mb-r251.json
+          python3 scripts/ci/readiness-r240.py --catalog /tmp/mb-r251.json --out plugin-readiness
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r251-compiled-provider-readiness
+          path: plugin-readiness/
+          if-no-files-found: error
+  gate:
+    needs: [ceph, kubernetes, pbs, catalog]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          CEPH: ${{ needs.ceph.result }}
+          KUBE: ${{ needs.kubernetes.result }}
+          PBS: ${{ needs.pbs.result }}
+          CATALOG: ${{ needs.catalog.result }}
+        run: |
+          for name in CEPH KUBE PBS CATALOG; do
+            printf '%s: %s\n' "$name" "${!name}" >> "$GITHUB_STEP_SUMMARY"
+            test "${!name}" = success || failed=1
+          done
+          test "${failed:-0}" = 0
