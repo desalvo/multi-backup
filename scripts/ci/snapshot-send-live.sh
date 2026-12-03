@@ -64,9 +64,12 @@ else
  zfs send "$POOL/src@snap" > "$W/reference.stream"
 fi
 SHA=$(sha256sum "$W/reference.stream" | cut -d' ' -f1);BYTES=$(stat -c %s "$W/reference.stream")
+source scripts/ci/signed-task-fixture.sh
+MB_TASK_ROOT="$W"; MB_TASK_ID="$KIND"
+MB_TASK_HOST="$(realpath rust/target/debug/multi-backup-plugin-host)"
+mb_sign_fixture "$KIND" "rust/target/release/libmulti_backup_plugin_${KIND}.so" "$W"
 backup(){
- "$CLI" plugins snapshot-stream-backup --config "$1" --expected-bytes "$BYTES" --expected-sha256 "$2" \
- --recipient "$(age-keygen -y "$W/key")" --destination "$W/snapshot.age" --json
+ mb_task b-in "$(jq -n --arg profile "$1" --argjson bytes "$BYTES" --arg sha "$2" --arg recipient "$(age-keygen -y "$W/key")" --arg destination "$W/snapshot.age" '{profile:$profile,bytes:$bytes,sha256:$sha,recipient:$recipient,destination:$destination}')"
 }
 if backup "$W/wrong.json" "$SHA" >/dev/null 2>&1;then echo 'FAIL wrong snapshot identity';exit 1;fi
 if [ "$KIND" = btrfs ] && backup "$W/writable.json" "$SHA" >/dev/null 2>&1;then echo 'FAIL writable subvolume';exit 1;fi
@@ -121,8 +124,7 @@ age-keygen -o "$W/wrong-age" >/dev/null 2>&1
 CSHA=$(sha256sum "$W/snapshot.age"|cut -d' ' -f1);CBYTES=$(stat -c %s "$W/snapshot.age")
 CONFIRM="NEW-SNAPSHOT-ARCHIVE:$KIND:$IDENT:$DEV:$INO:snapshot-full.age"
 upload(){
- "$CLI" plugins snapshot-archive-upload --config "$1" --filename snapshot-full.age --archive "$W/snapshot.age" \
- --identity "$2" --expected-bytes "$CBYTES" --expected-sha256 "$CSHA" --confirm-target "$3" --json
+ mb_task b-out "$(jq -n --arg profile "$1" --arg archive "$W/snapshot.age" --arg identity "$2" --argjson bytes "$CBYTES" --arg sha "$CSHA" --arg confirm "$3" '{profile:$profile,filename:"snapshot-full.age",archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:$confirm}')"
 }
 if upload "$W/wrong-archive.json" "$W/key" "$CONFIRM" >/dev/null 2>&1;then echo 'FAIL wrong archive inode';exit 1;fi
 if upload "$W/archive.json" "$W/wrong-age" "$CONFIRM" >/dev/null 2>&1;then echo 'FAIL wrong age key';exit 1;fi
@@ -132,8 +134,7 @@ upload "$W/archive.json" "$W/key" "$CONFIRM" > "$W/bout.json"
 cmp "$W/snapshot.age" "$ROOT/multi-backup-archives/snapshot-full.age"
 if upload "$W/archive.json" "$W/key" "$CONFIRM" >/dev/null 2>&1;then echo 'FAIL overwrite';exit 1;fi
 recover(){
- "$CLI" plugins snapshot-archive-recover --config "$W/archive.json" --filename snapshot-full.age \
- --identity "$1" --expected-bytes "$CBYTES" --expected-sha256 "$CSHA" --destination "$W/recovered.age" --json
+ mb_task r-in "$(jq -n --arg profile "$W/archive.json" --argjson bytes "$CBYTES" --arg sha "$CSHA" --arg identity "$1" --arg destination "$W/recovered.age" '{profile:$profile,filename:"snapshot-full.age",bytes:$bytes,sha256:$sha,identity:$identity,destination:$destination}')"
 }
 if recover "$W/wrong-age" >/dev/null 2>&1;then echo 'FAIL wrong recovery identity';exit 1;fi
 test ! -e "$W/recovered.age"
@@ -166,9 +167,7 @@ else
  RCONF="NEW-BTRFS-RECEIVE:$NF:snap:$UUID"
 fi
 restore(){
- "$CLI" plugins snapshot-stream-restore --config "$W/target.json" --archive "$W/recovered.age" \
- --identity "$1" --expected-bytes "$BYTES" --expected-sha256 "$2" --ciphertext-bytes "$CBYTES" \
- --ciphertext-sha256 "$CSHA" --confirm-target "$3" --json
+ mb_task r-out "$(jq -n --arg profile "$W/target.json" --arg archive "$W/recovered.age" --arg identity "$1" --argjson bytes "$BYTES" --arg sha "$2" --argjson cbytes "$CBYTES" --arg csha "$CSHA" --arg confirm "$3" '{profile:$profile,archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,ciphertext_bytes:$cbytes,ciphertext_sha256:$csha,confirm:$confirm}')"
 }
 if restore "$W/wrong-age" "$SHA" "$RCONF" >/dev/null 2>&1;then echo 'FAIL wrong key native R-Out';exit 1;fi
 if restore "$W/key" "$(printf '%064d' 0)" "$RCONF" >/dev/null 2>&1;then echo 'FAIL wrong digest native R-Out';exit 1;fi

@@ -626,6 +626,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-btrfs"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-ftp-ftps"
 version = "0.1.0"
 dependencies = [
@@ -678,6 +692,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-removable"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-rsync"
 version = "0.1.0"
 dependencies = [
@@ -700,6 +726,20 @@ dependencies = [
  "tempfile",
  "ureq",
  "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-zfs"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
  "zeroize",
 ]
 
