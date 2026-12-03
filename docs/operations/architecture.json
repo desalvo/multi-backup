@@ -502,7 +502,7 @@
       "it": "r253: mutazione sotto lock; il blob viene verificato e scritto prima del puntatore stato. Fallimenti possono lasciare blob orfani ma non una versione parzialmente selezionata. Rimozione logica con tombstone, rollback solo se autorizzato. Rifiutare shadowing dei provider compilati e legacy.",
       "en": "r253: mutation under lock; verify/write blob before state pointer. Failures may leave orphan blobs but not partly selected version. Logical removal with tombstone, rollback only when authorized. Refuse compiled/legacy shadowing."
     },
-    "status": "r253 candidate; functional CI partial (security gate red)"
+    "status": "r253/r254 candidate; native lifecycle functional tests passed, security gate red"
   },
   {
     "id": "bootstrap",
@@ -566,7 +566,7 @@
       "it": "r254: lease condivise cross-process bloccano update/remove/disable/rollback; drain impedisce nuove ammissioni senza uccidere job attivi. Il lock esclusivo si ottiene dopo il rilascio; revalidare policy prima del launch. Non è uno scheduler di produzione né revoca immediata di job in esecuzione.",
       "en": "r254: cross-process shared leases block mutation; drain blocks new admissions without killing active jobs. Acquire exclusive lock after release; revalidate before launch. Not production scheduler or immediate revocation of active jobs."
     },
-    "status": "r254 candidate; test matrix incomplete"
+    "status": "r254 candidate; six-platform functional matrix passed, security gate remains blocked"
   },
   {
     "id": "worker",
@@ -654,9 +654,9 @@
       ]
     ],
     "text": {
-      "it": "Una CI verde su un perimetro non autorizza automaticamente stable. I manuali devono usare catalogo compilato e CLI dello stesso SHA, con inventario completo e fonti versionate. La pubblicazione richiede gate di sicurezza e packaging; firmare i plugin senza introdurre chiavi nel repository.",
-      "en": "A scoped green CI does not authorize stable automatically. Manuals must use compiled catalog and CLI from same SHA with full inventory and versioned sources. Release requires security and packaging gates; sign plugins without committing keys."
+      "it": "Una CI verde su un perimetro non autorizza automaticamente stable. Il production gate richiede la generazione dei manuali dal catalogo compilato e CLI dello stesso SHA, con 12 schermate autentiche di quel checkout (web/mobile dati dimostrativi). La raccolta release verifica SHA, run CI, hash dei sorgenti editoriali, matrice e PDF prima di includerli. La pubblicazione richiede inoltre gate di sicurezza e packaging; firmare i plugin senza introdurre chiavi nel repository.",
+      "en": "A scoped green CI does not authorize stable automatically. Production gate requires manuals generated from compiled catalog and CLI of the same SHA, with 12 authentic captures from that checkout (web/mobile fixture data). Release collection verifies source SHA, CI run, editorial hashes, readiness matrix and PDF digests before inclusion. Security and packaging gates are also required; sign plugins without committing keys."
     },
-    "status": "Release policy; security gate still blocking"
+    "status": "r255 release collection implementation; documentation build/assembly passed, security gate blocked"
   }
 ]
