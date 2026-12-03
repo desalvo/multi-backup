@@ -47,6 +47,7 @@ fn usage() -> &'static str {
        multi-backup-native plugins cloud-file-import --config PRIVATE_RCLONE.conf --provider ID --path FILE --recipient age1PUBLIC --expected-sha256 SHA --destination NEW.age [--max-bytes N] [--rate-bps N] [--json]
        multi-backup-native plugins cloud-file-upload --config PRIVATE_RCLONE.conf --provider ID --directory DIR --archive FILE.age --identity KEY --expected-sha256 SHA [--max-bytes N] [--rate-bps N] [--json]
        multi-backup-native plugins cloud-file-recover --config PRIVATE_RCLONE.conf --provider ID --path FILE.age --identity KEY --expected-sha256 SHA --destination NEW.age [--max-bytes N] [--rate-bps N] [--json]
+       multi-backup-native plugins alfresco-file-restore --config PRIVATE.json --archive FILE.age --identity KEY --expected-bytes N --expected-sha256 SHA --parent UUID --name restored-NAME --confirm-target NEW-ALFRESCO:ORIGIN:USER:PARENT:NAME [--rate-bps N] [--json]
        multi-backup-native plugins hdfs-file-restore --archive FILE.age --identity KEY --expected-bytes N --expected-sha256 SHA --helper-jar ABSOLUTE.jar --helper-sha256 SHA --target hdfs://HOST:PORT/DIR/restored-NAME --principal USER@REALM --confirm-target NEW-HDFS:PRINCIPAL:URI [--rate-bps N] [--json]
        multi-backup-native plugins cloud-list --config PRIVATE_RCLONE.conf --provider dropbox|google-drive|icloud|onedrive|owncloud|nextcloud|box [--directory PATH] [--json]
        multi-backup-native plugins cloud-download --config PRIVATE_RCLONE.conf --provider PROVIDER --path FILE --destination NEW_FILE [--json]
@@ -1026,6 +1027,18 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         };
         if json{println!("{}",serde_json::to_string_pretty(&result)?);}
         else{println!("{result}");}
+        return Ok(());
+    }
+    if family=="plugins" && command=="alfresco-file-restore"{
+        if password_stdin{return Err("Alfresco uses separate age identity and environment credential".into());}
+        accepted(&flags,&["--config","--archive","--identity","--expected-bytes","--expected-sha256","--parent","--name","--confirm-target","--rate-bps"])?;
+        let result=multi_backup_core::alfresco_restore::restore(
+            multi_backup_core::alfresco_restore::Config::load(Path::new(required(&flags,"--config")?))?,
+            Path::new(required(&flags,"--archive")?),Path::new(required(&flags,"--identity")?),
+            required(&flags,"--expected-bytes")?.parse()?,required(&flags,"--expected-sha256")?,
+            required(&flags,"--parent")?,required(&flags,"--name")?,required(&flags,"--confirm-target")?,
+            flags.get("--rate-bps").map(|v|v.parse::<u64>()).transpose()?)?;
+        println!("{}",serde_json::to_string_pretty(&result)?);
         return Ok(());
     }
     if family=="plugins" && command=="hdfs-file-restore"{

@@ -321,19 +321,20 @@
     "it": {
       "source": "Documento via WebDAV HTTPS autorizzato, hash indipendente; non repository CMIS completo.",
       "backup": "Anteprima: importa byte esatti e carica archivio age nuovo mediante profilo WebDAV.",
-      "restore": "Recupera ciphertext con verifica e decifra localmente; niente ricostruzione nativa del repository.",
+      "restore": "R-In: recupera ciphertext e verifica age. R-Out candidato: alfresco-file-restore, documento singolo fino a 8 MiB verso UUID di cartella e nome nuovo, HTTPS, POST REST senza overwrite/autorename e GET indipendente. Nessun recupero di versioni, ACL o repository intero; collaudo vendor obbligatorio.",
       "retention": "Conserva path e hash; policy repository/ACL e versioni non fanno parte del purge store."
     },
     "en": {
       "source": "Document through authorized HTTPS WebDAV, independent hash; not full CMIS repository.",
       "backup": "Preview: import exact bytes and upload new age archive using WebDAV profile.",
-      "restore": "Recover verified ciphertext and decrypt locally; no native repository reconstruction.",
+      "restore": "R-In: recover ciphertext and verify age. Candidate R-Out: alfresco-file-restore, one document up to 8 MiB to explicit folder UUID and new name, HTTPS REST POST without overwrite/autorename and independent GET. No version history, ACL or whole repository recovery; genuine vendor acceptance required.",
       "retention": "Keep path and hash; repository ACL/version policies are separate from store purge."
     },
     "commands": [
       "cloud-file-import",
       "cloud-dav-backup",
-      "cloud-dav-restore"
+      "cloud-dav-restore",
+      "alfresco-file-restore"
     ]
   },
   "owncloud": {
