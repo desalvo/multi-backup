@@ -68,11 +68,11 @@
       "tranche": 1,
       "role_status": {
         "b-in": "candidate",
-        "b-out": "planned",
+        "b-out": "candidate",
         "r-in": "candidate",
-        "r-out": "planned"
+        "r-out": "candidate"
       },
-      "implementation_scope": "Native HTTPS Swift account/container/token, HEAD+GET strong ETag and independent SHA; simple objects only, writes pending distributed create-only qualification."
+      "implementation_scope": "Native HTTPS Swift account/container/token, HEAD+GET strong ETag and independent SHA; simple objects only, writes pending distributed create-only qualification. B-Out/R-Out only single authorized credential-holding Linux writer host with same private pinned scoped flock, conditional PUT and independent GET. Not distributed fencing, no multi-host write or external writers."
     },
     {
       "id": "b2-native",
@@ -129,12 +129,12 @@
       "tranche": 1,
       "role_status": {
         "b-in": "lab_verified",
-        "b-out": "candidate",
+        "b-out": "lab_verified",
         "r-in": "lab_verified",
-        "r-out": "candidate"
+        "r-out": "lab_verified"
       },
       "implementation_scope": "Native FTP protocol through system curl, explicit/implicit FTPS only, mandatory control/data TLS, no downgrade, pinned exact object bytes/SHA, ciphertext age; write and plaintext FTP remain pending. Explicit TLS STOU server-assigned unique name with strict preliminary response, separate authenticated readback, no STOR or RNTO, bounded 8/16 MiB. Implicit writes pending.",
-      "evidence": "47125124952 actual explicit FTPS with required control/data TLS, B-In/R-In 3 MiB, rejection of plaintext fallback, wrong auth/hash/key, duplicates. Implicit FTPS and writes not qualified."
+      "evidence": "47131513552 actual explicit FTPS all four roles with STOU distinct concurrent names, sentinel preserved and independent readback; implicit/cleartext not qualified."
     },
     {
       "id": "rsync",
@@ -151,12 +151,12 @@
       "tranche": 1,
       "role_status": {
         "b-in": "lab_verified",
-        "b-out": "candidate",
+        "b-out": "lab_verified",
         "r-in": "lab_verified",
-        "r-out": "candidate"
+        "r-out": "lab_verified"
       },
       "implementation_scope": "Single file rsync over pinned OpenSSH, Linux private ramfs or tmpfs noswap staging, 8/16 MiB, no daemon/write/delete; field acceptance pending. B-Out/R-Out candidate uses actual rsync to dedicated owner-only pinned remote POSIX parent, fixed SSH control script and atomic ln -T no-overwrite publication; independent rsync readback, only own staging removed; no daemon.",
-      "evidence": "47125124802 actual rsync over pinned OpenSSH and nonswappable ramfs, wrong host/hash/key, duplicate refusal and no residual staging. Write/daemon and other platforms pending."
+      "evidence": "47130807024 actual rsync all four roles, pinned remote parent, exclusive hardlink race and independent readback."
     },
     {
       "id": "http",

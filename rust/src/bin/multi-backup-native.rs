@@ -83,6 +83,7 @@ fn usage() -> &'static str {
        multi-backup-native plugins ftps-object-backup|ftps-archive-recover --config PRIVATE.json --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT|--identity AGE_KEY --destination NEW.age [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins rados-object-backup|rados-archive-recover --config PRIVATE.json --object KEY --version VERSION --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT|--identity AGE_KEY --destination NEW.age [--json]\n\
        multi-backup-native plugins rados-archive-upload|rados-object-restore --config PRIVATE.json --object KEY --archive FILE.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --confirm-target NEW-RADOS:FSID:POOL_ID:NAMESPACE:KEY [--json]\n\
+       multi-backup-native plugins swift-archive-upload|swift-object-restore --config PRIVATE.json --object KEY --archive FILE.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --confirm-target NEW-SWIFT-SINGLE-WRITER:URL:ACCOUNT:CONTAINER:DEV:INO:KEY [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins swift-object-backup|swift-archive-recover --config PRIVATE.json --object KEY --etag ETAG --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT|--identity AGE_KEY --destination NEW.age [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins snapshot-stream-restore --config PRIVATE.json --archive FILE.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --ciphertext-bytes N --ciphertext-sha256 SHA --confirm-target NEW_NATIVE_TARGET [--json]\n\
        multi-backup-native plugins snapshot-archive-upload --config PRIVATE.json --filename snapshot-NAME.age --archive FILE.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --confirm-target NEW-SNAPSHOT-ARCHIVE:PROVIDER:IDENTITIES:DEV:INO:NAME [--max-transfer-bps RATE] [--json]\n\
@@ -441,6 +442,15 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                     bytes,sha,required(&flags,"--confirm-target")?,command=="rados-object-restore",None)?
             }
         };
+        println!("{}",serde_json::to_string_pretty(&r)?);return Ok(());
+    }
+    if family=="plugins" && matches!(command,"swift-archive-upload"|"swift-object-restore"){
+        if password_stdin{return Err("Swift requires private token and separate age identity".into());}
+        accepted(&flags,&["--config","--object","--archive","--identity","--expected-bytes","--expected-sha256","--confirm-target","--max-transfer-bps"])?;
+        let p=multi_backup_core::swift_object::Profile::load(Path::new(required(&flags,"--config")?))?;
+        let r=multi_backup_core::swift_object::write(p,required(&flags,"--object")?,Path::new(required(&flags,"--archive")?),Path::new(required(&flags,"--identity")?),
+            required(&flags,"--expected-bytes")?.parse()?,required(&flags,"--expected-sha256")?,required(&flags,"--confirm-target")?,
+            command=="swift-object-restore",flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?)?;
         println!("{}",serde_json::to_string_pretty(&r)?);return Ok(());
     }
     if family=="plugins" && matches!(command,"swift-object-backup"|"swift-archive-recover"){
