@@ -1,3 +1,3 @@
 # Default manuals and brochures
 
-Development preview r243, source 7fba41bdbd055be1c9fdfb0bfa057e2247b785a0, Actions run 47096604987. Approved photographic covers, illustrated task-oriented manuals and source-matched UI captures. Not a stable release.
+Verified development documentation from source `f23996f596622369e01d5d9abce513d21991aaaa`, Actions run 47172938681. Six bilingual manuals/architecture PDFs and two brochures, including the complete final provider/role matrix. Documentation-only publication, not a production release or code merge.
