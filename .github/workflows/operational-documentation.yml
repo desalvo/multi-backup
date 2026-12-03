@@ -6,6 +6,9 @@ on:
   workflow_call:
 permissions:
   contents: read
+concurrency:
+  group: mb-source-docs-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   manuals:
     runs-on: ubuntu-24.04
@@ -119,6 +122,16 @@ jobs:
               result["pdf_sha256"][n]=hashlib.sha256(p.read_bytes()).hexdigest()
           (root/"brochures"/"BROCHURE-MANIFEST.json").write_text(json.dumps(result,indent=2)+"\n")
           PY
+      - name: Retain failed layout evidence for repair (never publish)
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: failed-documentation-layout-${{ github.sha }}
+          path: |
+            documentation/*.pdf
+            documentation/DOCUMENTATION-MANIFEST.json
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Upload source-matched manuals, brochures and readiness matrix
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
