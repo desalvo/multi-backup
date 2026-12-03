@@ -14,7 +14,7 @@ fn fixture(root:&Path,abi:u32)->(Policy,PathBuf){
     let name="external-ci-fixture";
     let folder=root.join(name);fs::create_dir(&folder).unwrap();
     let source=root.parent().unwrap().join("fixture.rs");
-    fs::write(&source,format!("#[no_mangle] pub extern \"C\" fn multi_backup_plugin_abi()->u32{{{abi}}}\n#[no_mangle] pub extern \"C\" fn multi_backup_plugin_probe()->i32{{0}}")).unwrap();
+    fs::write(&source,format!("#[no_mangle] pub extern \"C\" fn multi_backup_plugin_abi()->u32{{{abi}}}\n#[no_mangle] pub extern \"C\" fn multi_backup_plugin_probe()->i32{{0}}\n#[no_mangle] pub unsafe extern \"C\" fn multi_backup_plugin_execute_v1(role:u32,p:*const u8,n:usize)->i32{{if role==1&&!p.is_null()&&n==2&&std::slice::from_raw_parts(p,n)==b\"{{}}\"{{0}}else{{3}}}}")).unwrap();
     let library=if cfg!(target_os="windows"){"plugin.dll"}else if cfg!(target_os="macos"){"plugin.dylib"}else{"plugin.so"};
     let binary=folder.join(library);
     assert!(Command::new("rustc").args(["--crate-type","cdylib","--edition","2021","-o"])
@@ -114,4 +114,29 @@ fn live_registry_reloads_approval_without_restart_and_clears_failed_policy(){
     private_write(&policy_file,b"invalid JSON");
     assert!(registry.rescan().is_err());
     assert!(registry.snapshot().unwrap().modules.is_empty());
+}
+
+#[cfg(target_os="linux")]
+#[test]
+fn signed_task_execution_requires_fresh_policy_and_exact_role(){
+    use multi_backup_core::dynamic_task::Role;
+    use std::time::Duration;
+    let temp=tempfile::tempdir().unwrap();
+    let root=temp.path().join("modules");fs::create_dir(&root).unwrap();
+    let (policy,binary)=fixture(&root,1);
+    let name="external-ci-fixture";
+    let host=Path::new(env!("CARGO_BIN_EXE_multi-backup-plugin-host"));
+    let policy_path=temp.path().join("policy.json");
+    private_write(&policy_path,&serde_json::to_vec(&policy).unwrap());
+    let run=|role,request:&[u8]|dp::execute_local(&root,&policy_path,name,role,host,request,Duration::from_secs(5));
+    assert!(run(Role::BackupInput,b"{}").is_ok());
+    assert!(run(Role::RestoreOutput,b"{}").is_err());
+    assert!(run(Role::BackupInput,b"bad").is_err());
+    let mut revoked=policy.clone();
+    revoked.revoked_digests.insert(policy.approved[name].sha256.clone());
+    private_write(&policy_path,&serde_json::to_vec(&revoked).unwrap());
+    assert!(run(Role::BackupInput,b"{}").is_err());
+    private_write(&policy_path,&serde_json::to_vec(&policy).unwrap());
+    private_write(&binary,b"corrupt");
+    assert!(run(Role::BackupInput,b"{}").is_err());
 }
