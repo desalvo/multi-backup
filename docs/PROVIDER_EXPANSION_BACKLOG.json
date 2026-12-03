@@ -150,12 +150,13 @@
       "qualification": "dedicated SSH/daemon policies, encrypted output, no delete and no overwrite; real rsync",
       "tranche": 1,
       "role_status": {
-        "b-in": "candidate",
+        "b-in": "lab_verified",
         "b-out": "planned",
-        "r-in": "candidate",
+        "r-in": "lab_verified",
         "r-out": "planned"
       },
-      "implementation_scope": "Single file rsync over pinned OpenSSH, Linux private ramfs or tmpfs noswap staging, 8/16 MiB, no daemon/write/delete; field acceptance pending."
+      "implementation_scope": "Single file rsync over pinned OpenSSH, Linux private ramfs or tmpfs noswap staging, 8/16 MiB, no daemon/write/delete; field acceptance pending.",
+      "evidence": "47125124802 actual rsync over pinned OpenSSH and nonswappable ramfs, wrong host/hash/key, duplicate refusal and no residual staging. Write/daemon and other platforms pending."
     },
     {
       "id": "http",
@@ -1005,7 +1006,7 @@
   },
   "approved_on": "2026-12-03",
   "approval": "All proposed providers and roles approved by project owner; preserve scope and prioritization.",
-  "last_review_revision": "0.1.0-r305",
+  "last_review_revision": "0.1.0-r306",
   "status_definitions": {
     "planned": "Approved but not yet implemented",
     "candidate": "Native/CLI candidate; exact role qualification incomplete",

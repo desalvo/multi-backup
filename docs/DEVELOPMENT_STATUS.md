@@ -4,6 +4,12 @@
 **Repository:** https://github.com/desalvo/multi-backup  
 **Baseline:** migrated from desalvo/github-backup 0.1.0-r001; new project namespace and plugin architecture.
 
+## r306 — rsync acceptance and consolidated role status
+
+- Actual OpenSSH + rsync acceptance 47125124802 PASS: B-In/R-In pinned SSH, nonswappable ramfs, wrong host/hash/key, duplicate refusal and no residual staged data. Mark the two read roles lab_verified for Linux SSH/ramfs scope only.
+- Legacy compiled catalog: 37 plugins / 128 applicable roles; 94 READY, 34 Preview, 0 Planned (20 unsupported). Expansion: 53 plugins / 156 roles; 16 lab_verified, 10 candidates, 130 Planned. First tranche 10 providers / 38 roles, 26 implemented (68.42%), 16 lab verified, 10 candidate, 12 planned. All 10 have initial code. Combined approved scope 90 plugins/284 roles, not a released runtime catalog.
+- RADOS actual field retry 47125773606 pending; earlier lab stopped in initial profile setup after RGW PASS. Swift live field and GCS account tests not run. No new expansion READY. Source-matched PDF build and combined matrix check pending on latest SHA. No main merge or release.
+
 ## r305 — explicit FTPS lab acceptance and RADOS fixture diagnosis
 
 - r304 core CI 47124922583 PASS: 242 tests, 2 ignored; FTPS and rsync guard tests pass. Explicit FTPS lab 47125124952 PASS; mark the two FTPS read roles lab_verified for explicit mode only.
