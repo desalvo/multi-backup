@@ -282,19 +282,20 @@
     "it": {
       "source": "File HDFS singolo, Kerberos e privacy trasferimento, hash attestato; rclone privato.",
       "backup": "Importa file esatto e deposita ciphertext con nome unico verificato; niente fallback simple auth.",
-      "restore": "Recupera ciphertext autenticato e decifra localmente; restore plaintext HDFS pianificato.",
+      "restore": "R-In: recupera ciphertext autenticato e decifra localmente. R-Out candidato: file .age singolo fino a 8 MiB, SHA/byte attestati, client Hadoop Java con JAR verificato e Kerberos principal esatto; FileSystem.create(overwrite=false), hsync e GET indipendente. Nessun fallback simple/rclone, helper da compilare con SDK fidato. Collaudo reale obbligatorio.",
       "retention": "Retention archivio e gestione namespace HDFS separate."
     },
     "en": {
       "source": "Single HDFS file, Kerberos and transfer privacy, attested hash; private rclone.",
       "backup": "Import exact file and store verified uniquely named ciphertext; no simple-auth fallback.",
-      "restore": "Recover authenticated ciphertext and decrypt locally; plaintext HDFS restore planned.",
+      "restore": "R-In: recover authenticated ciphertext and decrypt locally. Candidate R-Out: one raw .age file up to 8 MiB, pinned bytes/SHA, trusted pinned Hadoop JAR and exact Kerberos principal; native FileSystem.create(overwrite=false), hsync and independent readback. No simple/rclone fallback, helper built using trusted SDK. Real acceptance required.",
       "retention": "Archive retention separate from HDFS namespace management."
     },
     "commands": [
       "cloud-file-import",
       "cloud-file-upload",
-      "cloud-file-recover"
+      "cloud-file-recover",
+      "hdfs-file-restore"
     ]
   },
   "afs": {

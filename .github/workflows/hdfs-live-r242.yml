@@ -1,11 +1,12 @@
 name: Multi Backup - real HDFS Kerberos privacy acceptance
 on:
   push:
-    branches: ["feature/r218-mobile-clients"]
+    branches: ["feature/r218-mobile-clients","feature/r264-ssh-sftp-remote-recovery"]
     paths:
       - ".github/workflows/hdfs-live-r242.yml"
       - "scripts/ci/test-hdfs-r242.sh"
       - "rust/src/cloud_drive.rs"
+      - "scripts/hdfs/**"
   workflow_call:
   workflow_dispatch:
 permissions:

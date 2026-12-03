@@ -47,6 +47,7 @@ fn usage() -> &'static str {
        multi-backup-native plugins cloud-file-import --config PRIVATE_RCLONE.conf --provider ID --path FILE --recipient age1PUBLIC --expected-sha256 SHA --destination NEW.age [--max-bytes N] [--rate-bps N] [--json]
        multi-backup-native plugins cloud-file-upload --config PRIVATE_RCLONE.conf --provider ID --directory DIR --archive FILE.age --identity KEY --expected-sha256 SHA [--max-bytes N] [--rate-bps N] [--json]
        multi-backup-native plugins cloud-file-recover --config PRIVATE_RCLONE.conf --provider ID --path FILE.age --identity KEY --expected-sha256 SHA --destination NEW.age [--max-bytes N] [--rate-bps N] [--json]
+       multi-backup-native plugins hdfs-file-restore --archive FILE.age --identity KEY --expected-bytes N --expected-sha256 SHA --helper-jar ABSOLUTE.jar --helper-sha256 SHA --target hdfs://HOST:PORT/DIR/restored-NAME --principal USER@REALM --confirm-target NEW-HDFS:PRINCIPAL:URI [--rate-bps N] [--json]
        multi-backup-native plugins cloud-list --config PRIVATE_RCLONE.conf --provider dropbox|google-drive|icloud|onedrive|owncloud|nextcloud|box [--directory PATH] [--json]
        multi-backup-native plugins cloud-download --config PRIVATE_RCLONE.conf --provider PROVIDER --path FILE --destination NEW_FILE [--json]
        multi-backup-native plugins cloud-upload --config PRIVATE_RCLONE.conf --provider PROVIDER --directory PATH --file EXISTING_LOCAL_FILE [--json] (create unique new file, <=8MiB)
@@ -1025,6 +1026,18 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         };
         if json{println!("{}",serde_json::to_string_pretty(&result)?);}
         else{println!("{result}");}
+        return Ok(());
+    }
+    if family=="plugins" && command=="hdfs-file-restore"{
+        if password_stdin{return Err("HDFS restore requires separate age identity and Kerberos ticket".into());}
+        accepted(&flags,&["--archive","--identity","--expected-bytes","--expected-sha256","--helper-jar","--helper-sha256","--target","--principal","--confirm-target","--rate-bps"])?;
+        let result=multi_backup_core::cloud_drive::restore_hdfs_native(
+            Path::new(required(&flags,"--archive")?),Path::new(required(&flags,"--identity")?),
+            required(&flags,"--expected-bytes")?.parse()?,required(&flags,"--expected-sha256")?,
+            Path::new(required(&flags,"--helper-jar")?),required(&flags,"--helper-sha256")?,
+            required(&flags,"--target")?,required(&flags,"--principal")?,required(&flags,"--confirm-target")?,
+            flags.get("--rate-bps").map(|v|v.parse::<u64>()).transpose()?)?;
+        println!("{}",serde_json::to_string_pretty(&result)?);
         return Ok(());
     }
     if family=="plugins" && matches!(command,"cloud-file-import"|"cloud-file-upload"|"cloud-file-recover"){

@@ -1,0 +1,3 @@
+# r267 HDFS R-Out candidate
+
+The existing raw age single-file B-In/R-In receipt is consumed with independently pinned plaintext SHA and bytes; no local plaintext spool. Trusted pinned Java helper uses native HDFS FileSystem.create(overwrite=false), exact Kerberos principal, RPC integrity/privacy, requested data privacy and AES transfer cipher, hsync and independent second read. Real upstream HDFS laboratory compiles the helper with its installed SDK and invokes it in the real container via an explicit CI-only launcher. No production wrapper or package yet; helper integrity, credential isolation and broader HDFS versions still need qualification. No catalog promotion pending actual gate.
