@@ -4,6 +4,12 @@
 **Repository:** https://github.com/desalvo/multi-backup  
 **Baseline:** migrated from desalvo/github-backup 0.1.0-r001; new project namespace and plugin architecture.
 
+## r305 — explicit FTPS lab acceptance and RADOS fixture diagnosis
+
+- r304 core CI 47124922583 PASS: 242 tests, 2 ignored; FTPS and rsync guard tests pass. Explicit FTPS lab 47125124952 PASS; mark the two FTPS read roles lab_verified for explicit mode only.
+- RGW 47124198254 recorded successful existing RGW WORM and conditional R-Out, then RADOS lab stopped during initial pool/monmap profile setup before any RADOS role test. r305 improves precise failure diagnostics, verifies all three v2 endpoints and, only in disposable CI, uses ceph mon enable-msgr2 if required. New actual field run pending; no RADOS qualification.
+- Expansion current: 14 lab_verified, 12 candidates, 130 planned (26 implemented of 156, first tranche 26/38). Rsync actual SSH/RAM acceptance still pending. Legacy catalog unchanged. No main merge or release.
+
 ## r303 — first expansion tranche implemented in part and role inventory
 
 - Original 37-provider catalog unchanged: 94 READY, 34 Preview, 0 Planned, 20 unsupported (128 applicable). No full RC gate/merge or external-field promotion.

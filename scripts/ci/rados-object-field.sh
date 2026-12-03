@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs only on the already attested disposable three-OSD Rook CI cluster.
 set -Eeuo pipefail
+trap 'echo "RADOS lab failed at line $LINENO" >&2' ERR
 umask 077
 test "$GITHUB_ACTIONS" = true && test "$RUNNER_ENVIRONMENT" = github-hosted
 test "$CEPH_REAL_CLUSTER_ATTESTED" = true
@@ -14,10 +15,32 @@ client(){ kubectl -n rook-ceph exec "$POD" -- "$@"; }
 tool ceph osd pool create "$POOL" 8
 tool ceph osd pool application enable "$POOL" rados
 tool ceph osd pool set "$POOL" size 3
+# Fail with useful non-secret diagnostics if the disposable lab did not
+# provision msgr2. Never fall back to plaintext msgr1.
 FSID=$(tool ceph fsid)
-POOLID=$(tool ceph osd pool ls detail -f json | jq -er --arg p "$POOL" '.[]|select(.pool_name==$p)|.pool')
-MONS=$(tool ceph mon dump -f json | jq -ce '[.mons[].public_addrs.addrvec[]|select(.type=="v2")|"v2:"+.addr]')
-test "$(jq length <<< "$MONS")" = 3
+tool ceph osd pool ls detail -f json > "$W/rados-pool-list.json"
+POOLID=$(jq -er --arg p "$POOL" '[.[]|select(.pool_name==$p)|.pool] | if length==1 then .[0] else error("Expected one exact pool") end' "$W/rados-pool-list.json")
+echo "RADOS test pool ID verified: $POOLID"
+# Rook can initially expose only the v1 monmap. Enable v2 using Ceph's
+# official control command on THIS disposable lab only, then verify every
+# advertised v2 endpoint from the actual monmap. No fabricated addresses.
+tool ceph mon dump -f json > "$W/rados-monmap.json"
+mon_v2(){
+ jq -ce '[.mons[] | (.public_addrs.addrvec // [])[] | select(.type=="v2") | "v2:"+(.addr|split("/")[0])] | unique' "$W/rados-monmap.json"
+}
+MONS=$(mon_v2)
+if [ "$(jq length <<< "$MONS")" != 3 ]; then
+ echo "RADOS disposable monmap missing three v2 endpoints; enabling msgr2"
+ tool ceph mon enable-msgr2
+ for attempt in $(seq 1 30);do
+  tool ceph mon dump -f json > "$W/rados-monmap.json"
+  MONS=$(mon_v2)
+  if [ "$(jq length <<< "$MONS")" = 3 ];then break;fi
+  sleep 2
+ done
+fi
+echo "RADOS verified v2 monitor count: $(jq length <<< "$MONS")"
+test "$(jq length <<< "$MONS")" = 3 || { echo 'FAIL three actual msgr2 endpoints not proven';exit 1; }
 cat > "$W/rados-client.yaml" <<'YAML'
 apiVersion: v1
 kind: Pod

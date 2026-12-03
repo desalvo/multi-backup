@@ -128,12 +128,13 @@
       "qualification": "FTPS mandatory by default; plaintext FTP isolated opt-in; verify server exclusive semantics, never assume RNTO is no-clobber",
       "tranche": 1,
       "role_status": {
-        "b-in": "candidate",
+        "b-in": "lab_verified",
         "b-out": "planned",
-        "r-in": "candidate",
+        "r-in": "lab_verified",
         "r-out": "planned"
       },
-      "implementation_scope": "Native FTP protocol through system curl, explicit/implicit FTPS only, mandatory control/data TLS, no downgrade, pinned exact object bytes/SHA, ciphertext age; write and plaintext FTP remain pending."
+      "implementation_scope": "Native FTP protocol through system curl, explicit/implicit FTPS only, mandatory control/data TLS, no downgrade, pinned exact object bytes/SHA, ciphertext age; write and plaintext FTP remain pending.",
+      "evidence": "47125124952 actual explicit FTPS with required control/data TLS, B-In/R-In 3 MiB, rejection of plaintext fallback, wrong auth/hash/key, duplicates. Implicit FTPS and writes not qualified."
     },
     {
       "id": "rsync",
@@ -1004,7 +1005,7 @@
   },
   "approved_on": "2026-12-03",
   "approval": "All proposed providers and roles approved by project owner; preserve scope and prioritization.",
-  "last_review_revision": "0.1.0-r303",
+  "last_review_revision": "0.1.0-r305",
   "status_definitions": {
     "planned": "Approved but not yet implemented",
     "candidate": "Native/CLI candidate; exact role qualification incomplete",
