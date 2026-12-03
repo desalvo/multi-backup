@@ -430,7 +430,7 @@ def add_screenshots(story, screenshots, lang, selected=None):
 
 def diagnostic_intro(story,lang):
     it=lang=="it"
-    story.append(para("Diagnostica dei plugin (candidata r320)" if it else "Plugin diagnostics (r320 candidate)","h1"))
+    story.append(para("Diagnostica dei plugin (candidata r321)" if it else "Diagnostics for providers (r321 candidate)","h1"))
     story.append(para("Disattivata per default; attivare solo per riprodurre un'anomalia. CLI Unix con directory privata, ID di sessione su stderr, esportazione esplicita dopo successo, errore o riavvio. GUI, ACL Windows, quote e cifratura del pacchetto non ancora qualificate." if it else
                       "Disabled by default; enable only to reproduce an anomaly. Unix CLI with a private directory, session ID on stderr and explicit export after success, failure or restart. GUI, Windows ACLs, quotas and bundle encryption not yet qualified."))
     for cmd in ('mkdir -m 700 "$HOME/.multi-backup-diagnostics"',
