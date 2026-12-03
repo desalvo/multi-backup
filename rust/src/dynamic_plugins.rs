@@ -255,6 +255,10 @@ pub fn execute_local(root:&Path,policy_path:&Path,plugin:&str,role:crate::dynami
     if !root.is_absolute()||!policy_path.is_absolute()||!host.is_absolute()||!fs::symlink_metadata(host)?.is_file(){
         return Err("Absolute approved module root, policy and provisioned host required".into());
     }
+    // Hold a shared package-root lease from admission through worker cleanup.
+    // Lifecycle mutation takes the same lock exclusively and fails while busy.
+    #[cfg(target_os="linux")]
+    let _task_lease=lifecycle::task_lease(root)?;
     // Read policy from disk for every task; never treat discovery as admission.
     let policy=Policy::load(policy_path)?;
     let module=observe(Phase::Authorization,Some(plugin),||verify(root,plugin,&policy))?;
@@ -458,6 +462,7 @@ impl Registry{
 
 /// Local package mutation is separate from task admission and authorization.
 /// It does not change policy, fetch a remote package, or interrupt live tasks.
+/// A root-wide shared execution lease prevents concurrent local mutation.
 pub mod lifecycle {
     use super::*;
     const STATE:&str=".mb-package-state";
@@ -489,8 +494,11 @@ pub mod lifecycle {
             }
             Ok(())
         }
-        fn lock(root:&Path)->Result<(PathBuf,fs::File)>{
-            ensure_root(root)?;
+        pub(super) fn lock(root:&Path,exclusive:bool)->Result<(PathBuf,fs::File)>{
+            if exclusive{ensure_root(root)?;}else{
+                if !root.is_absolute()||root.canonicalize()?!=root{return Err("Canonical module root required".into());}
+                directory(root)?;
+            }
             let state=root.join(STATE);
             match fs::DirBuilder::new().mode(0o700).create(&state){
                 Ok(())=>{},
@@ -504,7 +512,8 @@ pub mod lifecycle {
             if !m.is_file()||m.nlink()!=1||m.uid()!=unsafe{libc::geteuid()}||m.mode()&0o077!=0{
                 return Err("Unsafe lifecycle lock".into());
             }
-            fs2::FileExt::try_lock_exclusive(&file)?;
+            if exclusive{fs2::FileExt::try_lock_exclusive(&file)?;}
+            else{fs2::FileExt::try_lock_shared(&file)?;}
             // Interrupted mutations are quarantined. Never silently delete
             // them or reuse stale transactions; the administrator inspects.
             for e in fs::read_dir(&state)?{
@@ -556,7 +565,7 @@ pub mod lifecycle {
                 _=>return Err("Invalid expected previous package digest".into())
             };
             if confirm!=expected{return Err("Explicit exact package change confirmation required".into());}
-            let (state,_lock)=lock(root)?;
+            let (state,_lock)=lock(root,true)?;
             let policy=Policy::load(policy_path)?;
             let v=verify(source,name,&policy)?;
             if v.installed.manifest.sha256!=new_digest{return Err("Source digest differs from requested package".into());}
@@ -607,7 +616,7 @@ pub mod lifecycle {
             if !policy_path.is_absolute()||!id(name)||!hex_digest(digest)||confirm!=format!("REMOVE:{name}:{digest}"){
                 return Err("Explicit exact package removal confirmation required".into());
             }
-            let (state,_lock)=lock(root)?;
+            let (state,_lock)=lock(root,true)?;
             exact_package(root,name,digest)?;
             // Deliberately refuse to remove a currently approved binary.
             // Administrator must revoke or withdraw approval separately.
@@ -628,6 +637,10 @@ pub mod lifecycle {
             fs::File::open(&state)?.sync_all()?;
             Ok(Change{id:name.into(),operation:"remove",old_digest:Some(digest.into()),new_digest:None,requires_rescan:true})
         }
+    }
+    #[cfg(target_os="linux")]
+    pub(super) fn task_lease(root:&Path)->Result<fs::File>{
+        let (_,file)=linux::lock(root,false)?;Ok(file)
     }
     pub fn install(root:&Path,policy:&Path,source:&Path,host:&Path,name:&str,digest:&str,old:Option<&str>,confirm:&str)->Result<Change>{
         #[cfg(target_os="linux")]{linux::install(root,policy,source,host,name,digest,old,confirm)}

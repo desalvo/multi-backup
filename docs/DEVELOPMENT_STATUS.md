@@ -1,3 +1,10 @@
+## r330 — coordinate signed task admission with package mutation
+
+- r329 source 247398bb: Rust focused validation 47214482747 PASS and all six native contract platforms plus server inventory 47214482811 PASS. Source 4a63de1f: diagnostics 47214582776 and source-bound documentation 47214582786 PASS. These are historical exact-source results, not r330 certification.
+- Local Linux signed execution now takes a shared root-wide lifecycle lock before policy verification and holds it through child receipt and cleanup. Install/update/remove require the same exclusive lock, fail immediately if busy; unresolved private transactions deny new tasks as well as mutations. No automatic drain queue, active revocation, hostile-worker containment or cross-node enforcement. Tests cover exclusive mutation blocking admission, shared lock blocking removal, interrupted transaction and re-admission. Exact r330 CI pending.
+- LDAP 47214582851 got past socket bind but failed writing its nonstandard PID file. Keep AppArmor and private network namespace, add private mount namespace with a disposable bind-mounted runtime directory at /run/slapd and canonical PID/args paths. Independent content verification and negative cases unchanged. Exact rerun pending.
+- Counts unchanged: 94 historical scoped READY, 34 Preview, 42 expansion lab_verified, 6 candidate, 108 Planned. Sixteen dynamic candidates/50 roles, 14 with prior lab evidence; no fully production-qualified module. No code merge or release.
+
 ## r329 — unblock six-target contract, isolate LDAP readback and record libvirt qualification
 
 - r328 code source 0353b426: signed libvirt native offline backup/recovery acceptance 47208933379 PASS; both expansion roles become lab_verified, not READY. 14/16 independent dynamic candidates now have earlier signed lab evidence. Expansion 42 lab_verified, 6 candidate, 108 Planned. No production promotion.

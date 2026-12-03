@@ -5,7 +5,7 @@ umask 077
 # then use loopback TCP without depending on distribution-specific UNIX
 # socket path permissions. Never disable AppArmor or expose a listener.
 if [[ ${1:-} != --isolated-net ]]; then
- exec unshare --net -- bash "$0" --isolated-net
+ exec unshare --net --mount --propagation private -- bash "$0" --isolated-net
 fi
 ip link set lo up
 # Use the distribution's normal AppArmor-allowed locations. Each is
@@ -13,11 +13,15 @@ ip link set lo up
 W=$(mktemp -d /var/lib/ldap/mb-ci.XXXXXXXX)
 C=$(mktemp -d /etc/ldap/mb-ci.XXXXXXXX)
 install -d -m 755 /run/slapd
-R=$(mktemp -d /run/slapd/mb-ci.XXXXXXXX)
+R=$(mktemp -d /run/mb-ldap-ci.XXXXXXXX)
+# AppArmor permits the distribution runtime paths, not arbitrary nested PID files.
+# Bind only in the private mount namespace, without touching host slapd state.
+mount --bind "$R" /run/slapd
 P=""
 cleanup(){
  if test -n "$P";then kill "$P" 2>/dev/null||true;wait "$P" 2>/dev/null||true;fi
  if mountpoint -q "$W/ram";then umount "$W/ram";fi
+ umount /run/slapd
  rm -rf "$W" "$C" "$R"
 }
 trap cleanup EXIT
@@ -39,8 +43,8 @@ include /etc/ldap/schema/cosine.schema
 include /etc/ldap/schema/inetorgperson.schema
 modulepath /usr/lib/ldap
 moduleload back_mdb
-pidfile $R/slapd.pid
-argsfile $R/slapd.args
+pidfile /run/slapd/slapd.pid
+argsfile /run/slapd/slapd.args
 database mdb
 maxsize 67108864
 suffix "$DN"
