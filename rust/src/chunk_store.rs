@@ -154,7 +154,7 @@ fn write_new(path: &Path, payload: &[u8]) -> Res<bool> {
         Err(error) => Err(error.error.into()),
     }
 }
-pub(crate) fn age(payload: &[u8], recipient: Option<&str>, identity: Option<&Path>) -> Res<Vec<u8>> {
+pub fn age(payload: &[u8], recipient: Option<&str>, identity: Option<&Path>) -> Res<Vec<u8>> {
     if recipient.is_some() == identity.is_some() { return Err("Age needs recipient XOR identity".into()); }
     let mut cmd = Command::new("age");
     if let Some(recipient) = recipient {

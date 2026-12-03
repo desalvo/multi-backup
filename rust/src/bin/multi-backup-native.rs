@@ -27,12 +27,6 @@ fn usage() -> &'static str {
        multi-backup-native plugins list [--role input|output] [--mode backup|restore] [--json]\n\
        multi-backup-native plugins cluster-restore-services --config OWNER_ONLY.json --root STORE --identity AGE_KEY --id HASH --confirm-target NEW-SERVICES:SOURCE_NS:DEST_NS [--json]\n\
        multi-backup-native plugins cluster-resource-backup --profile-json OWNER_ONLY_CLUSTER.json --root STORE --identity AGE_KEY --label LABEL (Kubernetes/OpenShift/OKD/KubeVirt manifests; Preview)\n\
-       multi-backup-native plugins tape-robot-inventory --changer /dev/sgN --serial SERIAL [--json]\n\
-       multi-backup-native plugins tape-robot-load|tape-robot-unload --changer /dev/sgN --serial SERIAL --slot N --drive N --volume BARCODE --confirm EXCLUSIVE:SERIAL:BARCODE:SLOT:DRIVE:load|unload\n\
-       multi-backup-native plugins tape-span-plan --archive LOCAL.tar.gz.age --identity AGE_KEY --recipient AGE_RECIPIENT --volumes VOL1,VOL2 --max-part-bytes N --plan NEW.age\n\
-       multi-backup-native plugins tape-span-write|tape-span-read|tape-span-assemble --plan TRUSTED.age --identity AGE_KEY (see media guide for arguments)\n\
-       multi-backup-native plugins tape-list --mount EXACT_LTFS --volume BARCODE --confirm-volume BARCODE (receipt inventory, not integrity proof)\n\
-       multi-backup-native plugins tape-write|tape-read --mount EXACT_LTFS --volume BARCODE --confirm-volume BARCODE --filename NAME.tar.gz.age --archive LOCAL.tar.gz.age --identity AGE_KEY [--max-transfer-bps RATE] (Preview)\n\
        multi-backup-native plugins ssh-backup --config OWNER_ONLY_SSH.json --root EXISTING_AGE_STORE --identity AGE_PRIVATE --label LABEL [--top-namespace NS] [--max-transfer-bps RATE] [--json] (pinned host key, single version-attested remote file into age chunks)\n\
        multi-backup-native plugins ssh-source-restore --source-config SSH_IN.json --config SSH_OUT.json --new-filename restored-NAME --root STORE --identity AGE_ID --id ID --confirm-target NEW-SFTP:HOST:PORT:USER:ABSOLUTE_PATH [--top-namespace NS] [--max-transfer-bps RATE] [--json] (candidate SFTP exclusive R-Out)\n\
        multi-backup-native plugins webdav-http-backup --config OWNER_ONLY_WEBDAV.json --source LOCAL_DIR --filename NEW.tar.gz.age --recipient AGE_PUBLIC --identity AGE_PRIVATE [--json] (native trusted HTTPS conditional create-only PUT and independent GET; env MULTI_BACKUP_WEBDAV_PASSWORD)\n\
@@ -756,76 +750,6 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
         let profile=multi_backup_core::cluster_resources::Config::load(Path::new(required(&flags,"--profile-json")?))?;
         let backup=multi_backup_core::cluster_resources::backup(&profile,Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),required(&flags,"--label")?)?;
         println!("{}",serde_json::to_string_pretty(&backup)?);
-        return Ok(());
-    }
-    if family=="plugins" && matches!(command,"tape-robot-inventory"|"tape-robot-load"|"tape-robot-unload"){
-        #[cfg(not(target_os="linux"))]
-        return Err("SCSI medium changer operations require Linux".into());
-        #[cfg(target_os="linux")]
-        {
-            if password_stdin{return Err("Unexpected password input".into());}
-            let result=if command=="tape-robot-inventory"{
-                accepted(&flags,&["--changer","--serial"])?;
-                multi_backup_core::tape_robotics::inventory(Path::new(required(&flags,"--changer")?),required(&flags,"--serial")?)?
-            }else{
-                accepted(&flags,&["--changer","--serial","--slot","--drive","--volume","--confirm"])?;
-                multi_backup_core::tape_robotics::movement(Path::new(required(&flags,"--changer")?),
-                    required(&flags,"--serial")?,command=="tape-robot-load",required(&flags,"--slot")?.parse()?,
-                    required(&flags,"--drive")?.parse()?,required(&flags,"--volume")?,required(&flags,"--confirm")?)?
-            };
-            println!("{}",serde_json::to_string_pretty(&result)?);return Ok(());
-        }
-    }
-    if family=="plugins" && command=="tape-span-plan"{
-        accepted(&flags,&["--archive","--identity","--recipient","--volumes","--max-part-bytes","--plan"])?;
-        let volumes:Vec<String>=required(&flags,"--volumes")?.split(',').map(str::to_string).collect();
-        let plan=multi_backup_core::media_plugins::plan_tape_span(Path::new(required(&flags,"--archive")?),Path::new(required(&flags,"--identity")?),required(&flags,"--recipient")?,&volumes,required(&flags,"--max-part-bytes")?.parse()?,Path::new(required(&flags,"--plan")?))?;
-        println!("{}",serde_json::to_string_pretty(&plan)?);return Ok(());
-    }
-    if family=="plugins" && matches!(command,"tape-span-write"|"tape-span-read"|"tape-span-assemble"){
-        if password_stdin{return Err("Tape span requires original age identity file".into());}
-        let identity=Path::new(required(&flags,"--identity")?);
-        let plan=multi_backup_core::media_plugins::load_tape_plan(Path::new(required(&flags,"--plan")?),identity)?;
-        let limits=ExecutionLimits{max_concurrent_jobs:1,threads_per_job:1,max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
-        if command=="tape-span-assemble"{
-            accepted(&flags,&["--plan","--identity","--parts-dir","--archive","--max-transfer-bps"])?;
-            multi_backup_core::media_plugins::assemble_tape_span(&plan,Path::new(required(&flags,"--parts-dir")?),identity,Path::new(required(&flags,"--archive")?),&limits)?;
-            println!("Verified complete age archive assembled");return Ok(());
-        }
-        let volume=required(&flags,"--volume")?;
-        if required(&flags,"--confirm-volume")?!=volume{return Err("Confirm exact tape volume".into());}
-        let mount=Path::new(required(&flags,"--mount")?);
-        let part=if command=="tape-span-write"{
-            accepted(&flags,&["--plan","--identity","--mount","--volume","--confirm-volume","--archive","--max-transfer-bps"])?;
-            multi_backup_core::media_plugins::write_tape_span(&plan,mount,volume,Path::new(required(&flags,"--archive")?),identity,&limits)?
-        }else{
-            accepted(&flags,&["--plan","--identity","--mount","--volume","--confirm-volume","--parts-dir","--max-transfer-bps"])?;
-            multi_backup_core::media_plugins::read_tape_span(&plan,mount,volume,Path::new(required(&flags,"--parts-dir")?),identity,&limits)?
-        };
-        println!("{}",serde_json::to_string_pretty(&part)?);return Ok(());
-    }
-    if family=="plugins" && command=="tape-list"{
-        accepted(&flags,&["--mount","--volume","--confirm-volume"])?;
-        let volume=required(&flags,"--volume")?;
-        if required(&flags,"--confirm-volume")?!=volume{return Err("Confirm exact tape volume".into());}
-        let inventory=multi_backup_core::media_plugins::inventory_tape(Path::new(required(&flags,"--mount")?),volume)?;
-        println!("{}",serde_json::to_string_pretty(&inventory)?);
-        if !inventory.problems.is_empty(){return Err("Tape inventory contains incomplete or invalid archives".into());}
-        return Ok(());
-    }
-    if family=="plugins" && matches!(command,"tape-write"|"tape-read") {
-        if password_stdin {return Err("Tape preview requires external age identity".into());}
-        accepted(&flags,&["--mount","--volume","--filename","--archive","--identity","--confirm-volume","--max-transfer-bps"])?;
-        let volume=required(&flags,"--volume")?;
-        if required(&flags,"--confirm-volume")?!=volume {return Err("Confirm exact tape volume".into());}
-        let limits=ExecutionLimits{max_concurrent_jobs:1,threads_per_job:1,max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
-        let mount=Path::new(required(&flags,"--mount")?);
-        let file=Path::new(required(&flags,"--archive")?);
-        let name=required(&flags,"--filename")?;
-        let identity=Path::new(required(&flags,"--identity")?);
-        let result=if command=="tape-write"{multi_backup_core::media_plugins::write_tape(mount,volume,name,file,identity,&limits)?}
-            else{multi_backup_core::media_plugins::read_tape(mount,volume,name,file,identity,&limits)?};
-        println!("{}",serde_json::to_string_pretty(&result)?);
         return Ok(());
     }
     if family=="plugins" && command=="github-repository-backup" {

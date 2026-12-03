@@ -826,6 +826,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-tape-library"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "rand",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+]
+
+[[package]]
 name = "multi-backup-plugin-zfs"
 version = "0.1.0"
 dependencies = [
