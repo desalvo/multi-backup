@@ -1,0 +1,363 @@
+#!/usr/bin/env python3
+"""Build source-bound operational PDF manuals and architecture atlas.
+
+The provider catalog is obtained from the native binary built in this job.
+Editorial workflows are validated against that catalog and actual CLI usage.
+No deployment credentials, screenshots with real user data, or keys are read.
+"""
+from __future__ import annotations
+import argparse
+from collections import Counter
+import hashlib
+import html
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tomllib
+
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import mm
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.platypus import (
+    BaseDocTemplate, Frame, PageTemplate, Paragraph, Spacer, PageBreak,
+    Table, TableStyle, KeepTogether, Flowable,
+)
+from reportlab.platypus.tableofcontents import TableOfContents
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT / "docs" / "operations"
+FIELDS = ("backup_input", "backup_output", "restore_input", "restore_output")
+STATES = {"ready", "preview", "planned", "unsupported", "experimental"}
+STATE_LABELS = {
+    "it": {"ready": "READY*", "preview": "Anteprima", "planned": "Previsto",
+           "unsupported": "Non supportato", "experimental": "Sperimentale"},
+    "en": {"ready": "READY*", "preview": "Preview", "planned": "Planned",
+           "unsupported": "Unsupported", "experimental": "Experimental"},
+}
+SCOPE_LABELS = {
+    "it": {"personal": "Personale: proprietario account/risorsa; admin solo nel proprio contesto o con delega.",
+           "administrative": "Amministrativo: amministratore o operatore con delega esplicita sul profilo.",
+           "hybrid": "Ibrido: utente o amministratore con risorsa propria, oppure delega esplicita."},
+    "en": {"personal": "Personal: account/resource owner; admin only in own context or with explicit delegation.",
+           "administrative": "Administrative: administrator or explicitly delegated resource operator.",
+           "hybrid": "Hybrid: user or administrator with own resource or explicit delegation."},
+}
+NAVY = colors.HexColor("#142d42")
+TEAL = colors.HexColor("#006d77")
+LIGHT = colors.HexColor("#eaf3f3")
+MUTED = colors.HexColor("#4d6574")
+PALE = colors.HexColor("#f1f5f8")
+STAGE_COLORS = {"ready":"#dcefe1","preview":"#fff0c7","planned":"#f2e0d7",
+                "unsupported":"#e7ebef","experimental":"#e7e1fb"}
+STYLES = None
+
+
+def load(name):
+    return json.loads((DATA / name).read_text(encoding="utf-8"))
+
+
+def register_fonts():
+    global STYLES
+    family = Path(os.environ.get("MB_DOC_FONT_DIR", "/usr/share/fonts/truetype/dejavu"))
+    for name, file in (("MB", "DejaVuSans.ttf"), ("MB-Bold", "DejaVuSans-Bold.ttf"),
+                       ("MB-Mono", "DejaVuSansMono.ttf")):
+        pdfmetrics.registerFont(TTFont(name, str(family / file)))
+    pdfmetrics.registerFontFamily("MB", normal="MB", bold="MB-Bold", italic="MB", boldItalic="MB-Bold")
+    STYLES = {
+        "title": ParagraphStyle("MBTitle", fontName="MB-Bold", fontSize=28, leading=34, textColor=NAVY, spaceAfter=12),
+        "subtitle": ParagraphStyle("MBSubtitle", fontName="MB", fontSize=13, leading=19, textColor=MUTED, spaceAfter=12),
+        "h1": ParagraphStyle("MBHeading", fontName="MB-Bold", fontSize=19, leading=24, textColor=NAVY, spaceAfter=10),
+        "h2": ParagraphStyle("MBSection", fontName="MB-Bold", fontSize=10.6, leading=14, textColor=TEAL, spaceBefore=8, spaceAfter=3),
+        "body": ParagraphStyle("MBBody", fontName="MB", fontSize=10, leading=15, textColor=NAVY, spaceAfter=6),
+        "small": ParagraphStyle("MBSmall", fontName="MB", fontSize=8.3, leading=12, textColor=MUTED, spaceAfter=5),
+        "code": ParagraphStyle("MBCode", fontName="MB-Mono", fontSize=8.1, leading=11.4, textColor=NAVY, backColor=PALE, borderPadding=4, spaceAfter=6, splitLongWords=True),
+        "cell": ParagraphStyle("MBCell", fontName="MB", fontSize=8.4, leading=12, textColor=NAVY, alignment=TA_CENTER),
+    }
+
+
+def para(text, style="body"):
+    return Paragraph(html.escape(str(text)).replace("\n", "<br/>"), STYLES[style])
+
+
+def block(story, title, content):
+    story.extend([para(title,"h2"), para(content)])
+
+
+def table(headers, rows, widths, fills=None):
+    data = [[para(x,"cell") for x in headers]]
+    data.extend([[para(x,"cell") for x in row] for row in rows])
+    t = Table(data, colWidths=widths, repeatRows=1, hAlign="LEFT")
+    commands=[("BACKGROUND",(0,0),(-1,0),LIGHT),("VALIGN",(0,0),(-1,-1),"MIDDLE"),
+              ("GRID",(0,0),(-1,-1),0.35,colors.HexColor("#cfdce1")),
+              ("TOPPADDING",(0,0),(-1,-1),6),("BOTTOMPADDING",(0,0),(-1,-1),6)]
+    for i,fill in enumerate(fills or []):
+        commands.append(("BACKGROUND",(i,1),(i,1),colors.HexColor(fill)))
+    t.setStyle(TableStyle(commands))
+    return t
+
+
+class AtlasDiagram(Flowable):
+    """Layered conceptual diagram. Layout arrows show order/dependency, not network wiring."""
+    def __init__(self, levels):
+        super().__init__()
+        self.levels=levels
+        self.width=170*mm
+        self.height=len(levels)*16*mm-3*mm
+    def draw(self):
+        c=self.canv
+        h=12*mm; gap=4*mm
+        prev=None
+        for i, row in enumerate(self.levels):
+            y=self.height-i*(h+gap)-h
+            n=len(row); w=(self.width-(n-1)*3*mm)/n
+            coords=[]
+            for j,label in enumerate(row):
+                x=j*(w+3*mm); coords.append(x+w/2)
+                c.setFillColor(LIGHT if i%2==0 else PALE)
+                c.setStrokeColor(TEAL if i%2==0 else colors.HexColor("#9aadb8"))
+                c.roundRect(x,y,w,h,4,fill=1,stroke=1)
+                style=ParagraphStyle("diagram",fontName="MB-Bold",fontSize=9.0,leading=11,
+                                     textColor=NAVY,alignment=TA_CENTER)
+                p=Paragraph(html.escape(label),style)
+                _,ph=p.wrap(w-8,h)
+                p.drawOn(c,x+4,y+(h-ph)/2)
+            if prev is not None:
+                mid=y+h+gap/2
+                c.setStrokeColor(MUTED); c.setLineWidth(0.65)
+                for x in prev:
+                    c.line(x,y+h+gap,x,mid)
+                c.line(min(prev+coords),mid,max(prev+coords),mid)
+                for x in coords:
+                    c.line(x,mid,x,y+h)
+                    c.line(x,y+h,x-2.2,y+h+3.2);c.line(x,y+h,x+2.2,y+h+3.2)
+            prev=coords
+
+
+class Manual(BaseDocTemplate):
+    def __init__(self, path, title, revision, lang):
+        super().__init__(str(path),pagesize=A4,leftMargin=20*mm,rightMargin=20*mm,
+                         topMargin=22*mm,bottomMargin=20*mm,title=title,author="Multi Backup project")
+        self.title_text=title;self.rev=revision;self.lang=lang
+        self.addPageTemplates(PageTemplate(id="body",frames=[Frame(self.leftMargin,self.bottomMargin,
+             self.width,self.height,leftPadding=0,rightPadding=0,topPadding=0,bottomPadding=0)],onPage=self.decorate))
+    def decorate(self,c,doc):
+        w,h=A4
+        c.setStrokeColor(TEAL);c.setLineWidth(1)
+        c.line(20*mm,h-15*mm,w-20*mm,h-15*mm)
+        c.setFont("MB",8);c.setFillColor(MUTED)
+        c.drawString(20*mm,h-11*mm,"MULTI BACKUP  /  "+self.title_text)
+        c.drawString(20*mm,12*mm,self.rev)
+        c.drawRightString(w-20*mm,12*mm,str(doc.page))
+    def afterFlowable(self,flowable):
+        if isinstance(flowable,Paragraph) and flowable.style.name=="MBHeading":
+            title=flowable.getPlainText()
+            key=hashlib.sha256(title.encode()).hexdigest()[:16]
+            self.canv.bookmarkPage(key)
+            self.canv.addOutlineEntry(title,key,level=0)
+            self.notify("TOCEntry",(0,title,self.page,key))
+
+
+def toc(story, lang):
+    story.append(para("Indice" if lang=="it" else "Contents","h1"))
+    t=TableOfContents()
+    t.levelStyles=[ParagraphStyle("toc",fontName="MB",fontSize=9.5,leading=14,
+                                  leftIndent=0,rightIndent=10,textColor=NAVY)]
+    story.extend([t,PageBreak()])
+
+
+def cover(story, title, sub, lang, metadata, counts):
+    story.extend([Spacer(1,18*mm),para("MULTI BACKUP","subtitle"),para(title,"title"),
+                  para(sub,"subtitle"),Spacer(1,9*mm)])
+    text = (
+        "Edizione di sviluppo - non certifica la RC. READY indica soltanto il perimetro documentato. "
+        "Le configurazioni e gli esempi non contengono segreti. Verificare sempre la versione del proprio binario."
+        if lang=="it" else
+        "Development edition - not RC certification. READY means documented bounded scope only. "
+        "Configuration and examples contain no secrets. Always verify your own binary version."
+    )
+    story.extend([para(text),Spacer(1,5*mm),
+       table(["Core","Source SHA","CI"],[[metadata["core"],metadata["sha"][:12],metadata["run_id"]]],
+             [37*mm,77*mm,56*mm]),Spacer(1,5*mm),
+       para(("Catalogo: " if lang=="it" else "Catalog: ")+str(metadata["providers"])+" provider; "+
+            ", ".join(f"{STATE_LABELS[lang][k]} {v}" for k,v in sorted(counts.items())),"small"),
+       para("https://github.com/desalvo/multi-backup","small"),PageBreak()])
+    toc(story,lang)
+
+
+def expand_braces(line):
+    m=re.search(r"\{([^{}]+)\}",line)
+    if not m:
+        yield line
+        return
+    for part in m.group(1).split(","):
+        yield from expand_braces(line[:m.start()]+part+line[m.end():])
+
+
+def cli_usages():
+    source=(ROOT/"rust/src/bin/multi-backup-native.rs").read_text(encoding="utf-8")
+    start=source.index("fn usage()")
+    end=source.index("\nfn options(",start)
+    raw=source[start:end]
+    out={}
+    for line in raw.splitlines():
+        if "multi-backup-native " not in line:
+            continue
+        line=line.strip().split(r"\n")[0].rstrip("\\").strip()
+        for expanded in expand_braces(line):
+            words=expanded.split()
+            if len(words)<3 or words[0]!="multi-backup-native":
+                continue
+            # Expand pipe-delimited alternatives in the command token only.
+            for cmd in words[2].split("|"):
+                key=words[1]+" "+cmd
+                syntax=" ".join([words[0],words[1],cmd]+words[3:])
+                out.setdefault(key,syntax)
+    return out
+
+
+def command_key(name):
+    return name if name.startswith(("plugins ","storage ","archive ","vault-worm ","s3-vault ","dropbox ","github ","restore ")) else "plugins "+name
+
+
+def verify_inputs(catalog, workflows, architecture, general, usages):
+    ids=[p["id"] for p in catalog]
+    if len(ids)!=len(set(ids)) or set(ids)!=set(workflows):
+        raise SystemExit("Provider workflows must cover exactly the compiled catalog: "+
+                         str(set(ids)^set(workflows)))
+    for p in catalog:
+        if p["access_scope"] not in SCOPE_LABELS["en"] or not all(p[f] in STATES for f in FIELDS):
+            raise SystemExit("Unknown provider role or scope: "+p["id"])
+        if ("ready" in [p[f] for f in FIELDS])!=bool(p.get("ready_scope")):
+            raise SystemExit("READY scope missing/misleading: "+p["id"])
+        w=workflows[p["id"]]
+        for lang in ("it","en"):
+            for k in ("source","backup","restore","retention"):
+                if not w[lang][k].strip():
+                    raise SystemExit("Missing localized procedure: "+p["id"]+"/"+lang+"/"+k)
+        for command in w["commands"]:
+            if command_key(command) not in usages:
+                raise SystemExit("Unknown CLI operation in documentation: "+p["id"]+"/"+command)
+    if len({s["id"] for s in architecture})!=len(architecture) or len(architecture)<21:
+        raise SystemExit("Architecture diagram inventory incomplete")
+    for item in architecture:
+        if len(item["levels"])<2 or not all(item["levels"]) or any(len(row)>4 for row in item["levels"]):
+            raise SystemExit("Invalid architecture diagram "+item["id"])
+        for lang in ("it","en"):
+            if not item["title"][lang] or not item["text"][lang]:
+                raise SystemExit("Missing diagram localization")
+    if len({s["id"] for s in general})!=len(general):
+        raise SystemExit("Duplicate guide section")
+
+
+def build_server(path, lang, metadata, catalog, workflows, general, usages, counts):
+    it=lang=="it"
+    title="Manuale operativo server" if it else "Server operations handbook"
+    story=[]
+    cover(story,title,"Utenti e amministratori / 37 schede operative" if it else "Users and administrators / 37 provider workflows",lang,metadata,counts)
+    for section in general:
+        story.append(para(section["title"][lang],"h1"))
+        for b in section["blocks"]:
+            block(story,b["title"][lang],b["text"][lang])
+        story.append(PageBreak())
+    story.extend([para("Matrice dei ruoli" if it else "Role matrix","h1"),
+                  para("* READY circoscritto; consultare la scheda. Non implica disponibilità in ogni GUI o coppia." if it else "* Scoped READY; see individual sheet. Does not imply all GUIs/pairs are supported.")])
+    for offset in range(0,len(catalog),18):
+        if offset:
+            story.extend([PageBreak(),para("Matrice dei ruoli (continua)" if it else "Role matrix (continued)","h1")])
+        rows=[[p["id"],p["access_scope"]]+[STATE_LABELS[lang][p[f]] for f in FIELDS] for p in catalog[offset:offset+18]]
+        story.append(table(["ID","Scope","B-In","B-Out","R-In","R-Out"],rows,[35*mm,27*mm,27*mm,27*mm,27*mm,27*mm]))
+    story.append(PageBreak())
+    command_index={}
+    for i,p in enumerate(catalog,1):
+        pid=p["id"];w=workflows[pid];localized=w[lang]
+        story.extend([para(f"{i:02d} / {pid}","h1"),
+                      para(p["title"],"subtitle"),
+                      para(("Versione: adapter compilato, core " if it else "Version: compiled adapter, core ")+metadata["core"]+
+                           ("; stesso build. Nessuna versione autonoma pubblicata." if it else "; matching build. No independent published version."),"small"),
+                      para(SCOPE_LABELS[lang][p["access_scope"]]),
+                      table(["B-In","B-Out","R-In","R-Out"],[[STATE_LABELS[lang][p[f]] for f in FIELDS]],[42.5*mm]*4,
+                            [STAGE_COLORS[p[f]] for f in FIELDS]),Spacer(1,3*mm)])
+        for k,it_name,en_name in [("source","Sorgente e prerequisiti","Source and prerequisites"),
+                                ("backup","Come eseguire il backup","How to back up"),
+                                ("retention","Gestione, retention e purge","Management, retention and purge"),
+                                ("restore","Come eseguire il restore","How to restore")]:
+            block(story,it_name if it else en_name,localized[k])
+        block(story,"Gestione del plugin" if it else "Manage plugin",
+              "Adapter compilato: aggiornare con il core; abilitazione/disabilitazione tramite uso dei profili e grant, non disinstallazione del binario. Per moduli esterni vedere il capitolo Gestione e aggiornamento dei plugin (candidato, non operativo per questo adapter)." if it else
+              "Compiled adapter: update with core; enable/disable use through profiles/grants, not binary removal. For external modules see Plugin management and updates (candidate, not operational for this adapter).")
+        story.append(para(("Comandi verificati (sintassi in appendice): " if it else "Verified CLI names (syntax in appendix): ")+
+                          "; ".join(command_key(n) for n in w["commands"]),"small"))
+        # Preserve the source's exact boundary; localization above explains operational implications.
+        story.append(para(("Perimetro tecnico canonico del catalogo (EN): " if it else "Canonical catalog scope: ")+p["notes"],"small"))
+        for n in w["commands"]:
+            key=command_key(n)
+            command_index.setdefault(key,[]).append(pid)
+        story.append(PageBreak())
+    story.extend([para("Appendice - sintassi CLI" if it else "Appendix - CLI syntax","h1"),
+                  para("Sintassi estratta dal sorgente CLI di questo build. Sostituire tutti i segnaposto; non copiare comandi distruttivi senza verifica della destinazione. I profili JSON devono seguire lo schema del relativo adapter. Le operazioni Preview richiedono laboratorio isolato." if it else
+                       "Syntax from this build's CLI source. Replace all placeholders; never copy destructive commands without target verification. JSON profiles must follow the relevant adapter schema. Preview operations require isolated lab.")])
+    for key,pids in sorted(command_index.items()):
+        story.extend([para(", ".join(pids)+" / "+key,"h2"),para(usages[key],"code")])
+    Manual(path,"Server guide",metadata["sha"][:12]+"  |  "+lang.upper(),lang).multiBuild(story)
+
+
+def build_architecture(path,lang,metadata,architecture,counts):
+    it=lang=="it";title="Architettura di Multi Backup" if it else "Multi Backup architecture"
+    story=[]
+    cover(story,title,("Atlante tecnico / "+str(len(architecture))+" diagrammi ricostruiti") if it else
+          ("Technical atlas / "+str(len(architecture))+" reconstructed diagrams"),lang,metadata,counts)
+    for i,s in enumerate(architecture,1):
+        story.extend([para(f"{i:02d} / {s['title'][lang]}","h1"),
+                      para(("Qualificazione: " if it else "Qualification: ")+s["status"],"small"),
+                      AtlasDiagram(s["levels"]),Spacer(1,5*mm),
+                      para(s["text"][lang]),
+                      para("Schema logico: frecce di dipendenza/ordine, non cablaggio o topologia fisica." if it else
+                           "Logical diagram: arrows indicate dependency/order, not physical wiring or topology.","small"),PageBreak()])
+    story.pop()
+    Manual(path,"Architecture",metadata["sha"][:12]+"  |  "+lang.upper(),lang).multiBuild(story)
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--catalog",type=Path,required=True,help="JSON from this build's plugins list --json")
+    parser.add_argument("--out",type=Path,required=True)
+    parser.add_argument("--sha",required=True)
+    parser.add_argument("--run-id",default="local")
+    parser.add_argument("--validate-only",action="store_true")
+    args=parser.parse_args()
+    if not re.fullmatch(r"[0-9a-f]{40}",args.sha):
+        raise SystemExit("Full source SHA required")
+    core=tomllib.loads((ROOT/"rust/Cargo.toml").read_text())["package"]["version"]
+    catalog=json.loads(args.catalog.read_text())
+    workflows=load("provider-workflows.json");architecture=load("architecture.json");general=load("general-guide.json")
+    usages=cli_usages()
+    verify_inputs(catalog,workflows,architecture,general,usages)
+    counts=Counter(p[f] for p in catalog for f in FIELDS)
+    metadata={"schema":1,"sha":args.sha,"core":core,"run_id":args.run_id,
+              "providers":len(catalog),"ready_providers":sum(any(p[f]=="ready" for f in FIELDS) for p in catalog),
+              "role_counts":dict(counts),"diagrams":len(architecture),
+              "inputs":{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(DATA.glob("*.json"))},
+              "catalog_sha256":hashlib.sha256(args.catalog.read_bytes()).hexdigest(),
+              "qualification":"scoped candidate; source-bound documentation, not release authorization"}
+    print("Validated catalog and operational workflows",json.dumps(metadata,sort_keys=True))
+    if args.validate_only:
+        return
+    register_fonts()
+    args.out.mkdir(parents=True,exist_ok=True)
+    for lang in ("it","en"):
+        suffix=lang.upper()
+        build_server(args.out/("Multi-Backup-Server-Operations-"+suffix+".pdf"),lang,metadata,catalog,workflows,general,usages,counts)
+        build_architecture(args.out/("Multi-Backup-Architecture-"+suffix+".pdf"),lang,metadata,architecture,counts)
+    metadata["pdf_sha256"]={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(args.out.glob("*.pdf"))}
+    (args.out/"DOCUMENTATION-MANIFEST.json").write_text(json.dumps(metadata,indent=2)+"\n")
+    print("Built four source-bound PDFs")
+
+
+if __name__=="__main__":
+    main()
