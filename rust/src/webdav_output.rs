@@ -304,6 +304,55 @@ pub(crate) fn backup_source_limited(config:Config,provider:&str,name:&str,
     if !store.verify(identity,&result.id)?.healthy{return Err("Encrypted DAV source verification failed".into());}
     Ok(result)
 }
+/// Test the actual collection/account's conditional creation behavior before
+/// releasing recovered plaintext. Only a random synthetic object is touched.
+/// The profile must authorize creation and deletion of this disposable probe.
+/// Any unknown outcome fails closed, without touching the actual target.
+fn attest_conditional_put(client:&Client)->Result<()> {
+    let name=format!("mb-conditional-probe-{:032x}.txt",rand::random::<u128>());
+    let mut url=Url::parse(&client.config.endpoint)?;
+    {let mut p=url.path_segments_mut().map_err(|_|"Invalid DAV collection")?;
+     p.pop_if_empty().push(&name);}
+    let req=|method:&str|client.agent.request(method,url.as_str())
+        .set("Authorization",client.auth.as_str());
+    match req("HEAD").call(){
+        Err(ureq::Error::Status(404,_))=>{},
+        _=>return Err("DAV capability probe target not proven absent".into()),
+    }
+    const FIRST:&[u8]=b"multi-backup conditional create probe v1";
+    const SECOND:&[u8]=b"multi-backup conditional conflict probe v2";
+    match req("PUT").set("If-None-Match","*").send_bytes(FIRST){
+        Ok(r) if r.status()==201=>{},
+        _=>return Err("DAV conditional probe creation uncertain; no restore attempted".into()),
+    }
+    // Only delete the synthetic object whose creation this request confirmed.
+    // Always try cleanup, including when a server fails the challenge.
+    let outcome=(||->Result<()>{
+        match req("PUT").set("If-None-Match","*").send_bytes(SECOND){
+            Err(ureq::Error::Status(412,_))=>{},
+            _=>return Err("DAV server did not reject conflicting conditional PUT".into()),
+        }
+        let r=req("GET").set("Accept-Encoding","identity").call()
+            .map_err(|_|"DAV conditional probe readback failed")?;
+        if r.status()!=200||r.header("Content-Encoding").is_some_and(|s|!s.eq_ignore_ascii_case("identity")){
+            return Err("DAV conditional probe did not return unencoded HTTP 200".into());
+        }
+        let mut b=Vec::new();
+        r.into_reader().take(1024).read_to_end(&mut b)?;
+        if b!=FIRST{return Err("DAV conditional probe content changed".into());}
+        Ok(())
+    })();
+    match req("DELETE").call(){
+        Ok(r) if matches!(r.status(),200|204)=>{},
+        _=>return Err("DAV synthetic capability probe cleanup uncertain; no restore attempted".into()),
+    }
+    match req("HEAD").call(){
+        Err(ureq::Error::Status(404,_))=>{},
+        _=>return Err("DAV synthetic probe cleanup not verified; no restore attempted".into()),
+    }
+    outcome
+}
+
 /// Explicit, bounded plaintext R-Out to a distinct new account object.
 pub(crate) fn restore_source_limited(config:Config,provider:&str,source_name_arg:&str,
     new_name:&str,expected_bytes:u64,expected_sha:&str,root:&Path,identity:&Path,
@@ -329,6 +378,7 @@ pub(crate) fn restore_source_limited(config:Config,provider:&str,source_name_arg
         Err(ureq::Error::Status(404,_))=>{},
         _=>return Err("Remote restore target is not proven absent; no PUT".into()),
     }
+    if provider=="webdav"{attest_conditional_put(&client)?;}
     let response=client.agent.request("PUT",url.as_str())
         .set("Authorization",client.auth.as_str()).set("If-None-Match","*")
         .set("Content-Type","application/octet-stream")
@@ -355,7 +405,8 @@ pub(crate) fn restore_source_limited(config:Config,provider:&str,source_name_arg
     }
     Ok(serde_json::json!({"provider":provider,"remote_file":new_name,"bytes":expected_bytes,
         "sha256":expected,"create_only":true,"independent_https_readback":true,
-        "plaintext_remote_restore":true,"plaintext_spool":false}))
+        "plaintext_remote_restore":true,"plaintext_spool":false,
+        "conditional_put_probed":provider=="webdav"}))
 }
 /// Dedicated generic HTTPS DAV source profile; no vendor-specific claims.
 pub fn backup_pinned_file(config:Config,name:&str,expected_bytes:u64,expected_sha:&str,
