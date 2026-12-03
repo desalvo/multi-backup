@@ -15,7 +15,7 @@ fn channel()->String{
     std::env::var("MULTI_BACKUP_PLUGIN_CHANNEL").unwrap_or_else(|_|multi_backup_core::updater::default_channel(option_env!("GITHUB_REF")).into())
 }
 fn fetch_catalog()->Result<(),Box<dyn std::error::Error+Send+Sync>>{
-    let _guard=FETCH_LOCK.lock().map_err(|_|"Plugin catalog refresh unavailable")?;
+    let _guard=FETCH_LOCK.try_lock().map_err(|_|"Plugin catalog refresh unavailable")?;
     let floor=CATALOG.lock().map_err(|_|"Plugin catalog unavailable")?.floor;
     let result=(||{
         let path=std::env::var_os("MULTI_BACKUP_PLUGIN_POLICY").ok_or("Plugin trust not configured")?;
