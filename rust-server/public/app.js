@@ -770,3 +770,40 @@ async function refreshDynamicPlugins(rescan=false){
 }
 document.getElementById("dynamic-plugins-rescan").addEventListener("click",()=>refreshDynamicPlugins(true));
 refreshDynamicPlugins();
+
+async function refreshReleaseNotice(initial=false){
+  const banner=document.getElementById("release-banner");
+  const feedback=document.getElementById("release-feedback");
+  try{
+    const reply=await fetch("/api/updates/status",{credentials:"same-origin"});
+    if(!reply.ok){banner.hidden=true;return;}
+    const body=await reply.json();
+    if(initial){
+      document.getElementById("release-channel").value=body.settings.channel;
+      document.getElementById("release-enabled").checked=body.settings.enabled;
+    }
+    document.getElementById("release-save").disabled=!body.admin;
+    feedback.textContent=!body.settings.enabled?"Controllo automatico disattivato":
+      body.error?"Controllo non disponibile; funzionamento locale invariato":
+      body.notice?("Release del canale "+body.notice.channel+": "+body.notice.tag):"Controllo in corso";
+    banner.hidden=!(body.settings.enabled&&body.notice?.different_build===true);
+    if(!banner.hidden){
+      banner.replaceChildren(el("strong","Release disponibile: "+body.notice.tag+" · "+body.notice.channel),
+        el("p","La build del canale è diversa da quella installata. Verificare la versione e aggiornare tramite il proprio gestore di pacchetti."));
+      const link=el("a","Release ufficiali");link.href="https://github.com/desalvo/multi-backup/releases";link.rel="noopener noreferrer";banner.append(link);
+    }
+  }catch(_){banner.hidden=true;}
+}
+document.getElementById("release-save").addEventListener("click",async()=>{
+  const feedback=document.getElementById("release-feedback");
+  try{
+    const reply=await fetch("/api/updates/settings",{method:"POST",credentials:"same-origin",
+      headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},
+      body:JSON.stringify({channel:document.getElementById("release-channel").value,
+        enabled:document.getElementById("release-enabled").checked})});
+    if(!reply.ok){feedback.textContent="Impostazioni non salvate";return;}
+    await refreshReleaseNotice(true);
+  }catch(_){feedback.textContent="Impostazioni non salvate";}
+});
+refreshReleaseNotice(true);
+setInterval(()=>refreshReleaseNotice(false),60000);

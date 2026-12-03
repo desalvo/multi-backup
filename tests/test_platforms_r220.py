@@ -10,7 +10,9 @@ class PlatformPolicyTest(unittest.TestCase):
             self.assertNotIn(forbidden, manifest)
         for required in ("runAsNonRoot: true", "allowPrivilegeEscalation: false",
                          "automountServiceAccountToken: false", "readOnlyRootFilesystem: true",
-                         "MULTI_BACKUP_HARDENED_MODE", "chmod 0600"):
+                         "MULTI_BACKUP_HARDENED_MODE", "chmod 0600", "chmod 0700",
+                         "mktemp -d /run/private/credentials.",
+                         "export MULTI_BACKUP_PRIVATE_GATE_SECRET_FILE"):
             self.assertIn(required, manifest)
 
     def test_route_never_targets_backend(self):

@@ -1,7 +1,7 @@
 name: Dynamic signed native module contract
 on:
   push:
-    branches: ['feature/dynamic-plugins-v1']
+    branches: ['feature/dynamic-plugins-v1', 'feature/rc-release-notices-integration', 'feature/r218-mobile-clients']
     paths:
       - '.github/workflows/dynamic-plugins-v1.yml'
       - 'rust/src/dynamic_plugins.rs'
@@ -12,6 +12,7 @@ on:
       - 'rust-server/src/main.rs'
       - 'rust-server/public/**'
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:

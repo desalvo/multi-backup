@@ -70,7 +70,7 @@ VAULT_CHAPTERS = {
         "Migra, verifica e attiva il nuovo layout; solo dopo rimuovi quello precedente secondo retention."
       ],
       "reshard",
-      "La procedura distribuita non è ancora disponibile. Non disabilitare manualmente membri con shard senza una procedura verificata."
+      "Le generazioni di configurazione possono essere preparate separatamente nel core; la procedura distribuita e la sua interfaccia non sono ancora disponibili. Non disabilitare membri con shard senza una procedura verificata."
     ],
     [
       "Dischi locali e rimovibili",
@@ -184,7 +184,7 @@ VAULT_CHAPTERS = {
         "Migrate, verify and activate the new layout; retire the previous one only according to retention."
       ],
       "reshard",
-      "The distributed procedure is not yet available. Do not manually disable members holding shards without a verified procedure."
+      "Configuration generations can be staged separately in the core; the distributed workflow and its interface are not available yet. Do not disable members holding shards without a verified procedure."
     ],
     [
       "Local and removable disks",
