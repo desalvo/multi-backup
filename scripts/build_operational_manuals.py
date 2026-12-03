@@ -522,7 +522,16 @@ def main():
     metadata["approved_cover_ref"]=APPROVED_REF
     metadata["approved_covers"]={}
     metadata["visuals"]={}
+    from manual_content import CHAPTERS
+    from manual_vault_content import chapters as vault_chapters
     with tempfile.TemporaryDirectory(prefix="mb-approved-artwork-") as temp:
+        bundle_path=Path(temp)/"approved-covers.zip"
+        bundle_path.write_bytes(subprocess.check_output(["git","show",APPROVED_REF+":"+APPROVED_ZIP],cwd=ROOT))
+        subprocess.run([os.sys.executable,str(ROOT/"scripts/build-current-manual-r218.py"),
+            "--screenshots",str(args.screenshots.resolve()),"--out",str(args.out.resolve()),
+            "--catalog",str(args.catalog.resolve()),"--covers",str(bundle_path),
+            "--reserve-approved-cover"],check=True,cwd=ROOT,
+            env={**os.environ,"MB_DOC_SOURCE_SHA":args.sha,"MB_DOC_RUN_ID":args.run_id})
         for lang in ("it","en"):
             suffix=lang.upper()
             approved,photos,source_hash,bundle_hash=approved_media(Path(temp),lang)
@@ -530,21 +539,25 @@ def main():
             atlas=args.out/("Multi-Backup-Architecture-"+suffix+".pdf")
             build_server(server,lang,metadata,catalog,workflows,general,usages,counts,args.screenshots,architecture,photos)
             build_architecture(atlas,lang,metadata,architecture,counts,args.screenshots,photos)
-            for path,screen_count,diagram_count in ((server,12,4),(atlas,3,len(architecture))):
+            legacy=args.out/COVER_NAMES[lang]
+            visuals=Counter(ch[-1][0] for ch in [*CHAPTERS[suffix],*vault_chapters(suffix)] if ch[-1])
+            if visuals["screen"]<6 or visuals["photo"]<2 or visuals["diagram"]+visuals["vault_vector"]<4:
+                raise ValueError("Insufficient illustrated user guide content")
+            for path,screen_count,diagram_count,photo_count in ((server,12,4,2),(atlas,3,len(architecture),2),(legacy,visuals["screen"],visuals["diagram"]+visuals["vault_vector"],visuals["photo"])):
                 rendered=apply_approved_cover(path,approved)
                 with fitz.open(path) as doc:
-                    if sum(bool(page.get_images(full=True)) for page in doc)<screen_count+3:
+                    if sum(bool(page.get_images(full=True)) for page in doc)<screen_count+photo_count+1:
                         # Architecture has two inserts on one page, so count image occurrences.
-                        if sum(len(page.get_images(full=True)) for page in doc)<screen_count+3:
+                        if sum(len(page.get_images(full=True)) for page in doc)<screen_count+photo_count+1:
                             raise ValueError("Missing illustrations or screenshots")
                     metadata["visuals"][path.name]={"pages":len(doc),"screenshots":screen_count,
-                        "diagrams":diagram_count,"photographic_inserts":2,"readiness_charts":1}
+                        "diagrams":diagram_count,"photographic_inserts":photo_count,"readiness_charts":1}
                 metadata["approved_covers"][path.name]={"reference_pdf_sha256":source_hash,
                     "bundle_sha256":bundle_hash,"render_sha256":rendered}
 
     metadata["pdf_sha256"]={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(args.out.glob("*.pdf"))}
     (args.out/"DOCUMENTATION-MANIFEST.json").write_text(json.dumps(metadata,indent=2)+"\n")
-    print("Built four source-bound PDFs")
+    print("Built six source-bound PDFs")
 
 
 if __name__=="__main__":
