@@ -68,8 +68,8 @@ fn usage() -> &'static str {
        multi-backup-native plugins {lvm,fc-lvm}-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins {lvm,fc-lvm}-restore-new-lv --config OWNER_ONLY.json --root STORE --identity AGE_KEY --id HASH --confirm-target NEW-LV:VG_UUID/NEW_LV [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins lvm-restore-image --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json]\n\
-       multi-backup-native plugins {fc,lvm,nvmeof}-output-backup --config OWNER_ONLY.json --source DIR --filename NAME.tar.gz.age --recipient AGE_RECIPIENT --identity AGE_KEY [--max-transfer-bps RATE] [--json]\n\
-       multi-backup-native plugins {fc,lvm,nvmeof}-output-restore --config OWNER_ONLY.json --filename NAME.tar.gz.age --identity AGE_KEY --destination NEW_DIR [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins {fc,lvm,nvmeof,iscsi}-output-backup --config OWNER_ONLY.json --source DIR --filename NAME.tar.gz.age --recipient AGE_RECIPIENT --identity AGE_KEY [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins {fc,lvm,nvmeof,iscsi}-output-restore --config OWNER_ONLY.json --filename NAME.tar.gz.age --identity AGE_KEY --destination NEW_DIR [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins fc-restore-blank-lun --config OWNER_ONLY.json --root STORE --identity AGE_KEY --id HASH --confirm-target BLANK-FC:WWPN:LUN:WWID:BYTES [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins nvmeof-restore-blank-namespace --config OWNER_ONLY.json --root STORE --identity AGE_KEY --id HASH --confirm-target BLANK-NVME:NQN:NSID:WWID:BYTES [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins fc-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--max-transfer-bps RATE] [--json] (read-only FC LUN preview)\n\
@@ -444,12 +444,12 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         return Ok(());
     }
     #[cfg(target_os="linux")]
-    if family=="plugins" && matches!(command,"fc-output-backup"|"lvm-output-backup"|"fc-output-restore"|"lvm-output-restore"|"nvmeof-output-backup"|"nvmeof-output-restore") {
+    if family=="plugins" && matches!(command,"fc-output-backup"|"lvm-output-backup"|"fc-output-restore"|"lvm-output-restore"|"nvmeof-output-backup"|"nvmeof-output-restore"|"iscsi-output-backup"|"iscsi-output-restore") {
         if password_stdin{return Err("Block archive requires owner-only config and age identity".into());}
         let backup=command.ends_with("-backup");
         if backup{accepted(&flags,&["--config","--source","--filename","--recipient","--identity","--max-transfer-bps"])?;}else{accepted(&flags,&["--config","--filename","--identity","--destination","--max-transfer-bps"])?;}
         let cfg=block_archive::Config::load(Path::new(required(&flags,"--config")?))?;
-        let expected=if command.starts_with("fc-"){"fc"}else if command.starts_with("nvmeof-"){"nvmeof"}else{"lvm"};
+        let expected=if command.starts_with("fc-"){"fc"}else if command.starts_with("nvmeof-"){"nvmeof"}else if command.starts_with("iscsi-"){"iscsi"}else{"lvm"};
         if cfg.provider()!=expected{return Err("Configured provider differs from CLI".into());}
         let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
         let key=Path::new(required(&flags,"--identity")?);
