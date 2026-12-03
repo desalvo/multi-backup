@@ -65,6 +65,8 @@ fn usage() -> &'static str {
        multi-backup-native plugins pve-restore-new-guest --root AGE_STORE --identity AGE_KEY --id BACKUP_ID --new-guest-id 9999 --storage local-lvm --stage-root EXISTING_TMP --confirm-new-guest qemu:9999:local-lvm [--json] (REAL qmrestore/pct restore create-only; no auto-start)\n\
        multi-backup-native plugins pve-media-backup --config-json PVE.json --node NODE --storage STORE --guest-kind qemu|lxc --guest-id ID --upid UPID --volid STORAGE:backup/FILE --sha256 HASH --bytes SIZE --root STORE --identity KEY --label NAME [--json] (PVE node-local verified vzdump to age chunks)\n\
        multi-backup-native plugins pve-media-restore-offline --root STORE --identity KEY --id HASH --destination NEW_DIR [--json]\n\
+       multi-backup-native plugins pbs-output-backup --config OWNER_ONLY.json --recovery-config RECOVERY.json --source DIR --recipient AGE_RECIPIENT --identity AGE_KEY --confirm-target NEW-PBS-ARCHIVE:SERVER:DATASTORE:NAMESPACE [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins pbs-output-restore --config OWNER_ONLY.json --receipt OWNER_ONLY.json --identity AGE_KEY --destination NEW_DIR [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins pbs-disk-backup --snapshot-json PBS.json --root STORE --identity KEY --label NAME [--json] (official PBS client VM image to age chunks)\n\
        multi-backup-native plugins pbs-disk-restore-offline --root STORE --identity KEY --id HASH --destination NEW_DIR [--json]\n\
        multi-backup-native plugins {lvm,fc-lvm}-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--max-transfer-bps RATE] [--json]\n\
@@ -393,6 +395,24 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         return Ok(());
     }
     #[cfg(target_os="linux")]
+    if family=="plugins" && matches!(command,"pbs-output-backup"|"pbs-output-restore") {
+        if password_stdin{return Err("PBS archive requires protected scoped credentials and explicit identity".into());}
+        let backup=command.ends_with("-backup");
+        if backup{accepted(&flags,&["--config","--recovery-config","--source","--recipient","--identity","--confirm-target","--max-transfer-bps"])?;}else{accepted(&flags,&["--config","--receipt","--identity","--destination","--max-transfer-bps"])?;}
+        let cfg=pbs_native::ArchiveConfig::load(Path::new(required(&flags,"--config")?))?;
+        let key=Path::new(required(&flags,"--identity")?);
+        let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
+        if backup {
+            let recovery=pbs_native::ArchiveConfig::load(Path::new(required(&flags,"--recovery-config")?))?;
+            let receipt=pbs_native::backup_archive(&cfg,&recovery,Path::new(required(&flags,"--source")?),required(&flags,"--recipient")?,key,required(&flags,"--confirm-target")?,&limits)?;
+            println!("{}",serde_json::to_string_pretty(&receipt)?);
+        } else {
+            let pin=pbs_native::ArchivePin::load(Path::new(required(&flags,"--receipt")?))?;
+            let n=pbs_native::restore_archive(&cfg,&pin,key,Path::new(required(&flags,"--destination")?),&limits)?;
+            println!("{}",serde_json::json!({"provider":"pbs","verified":true,"restored_members":n}));
+        }
+        return Ok(());
+    }
     if family=="plugins" && command=="pbs-disk-backup" {
         if password_stdin{return Err("PBS requires external owner-only scoped secret file".into());}
         accepted(&flags,&["--snapshot-json","--root","--identity","--label"])?;
