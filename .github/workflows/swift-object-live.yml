@@ -4,6 +4,12 @@ on:
     branches: ["feature/**"]
     paths:
       - "rust/src/swift_object.rs"
+      - "rust/plugins/swift/**"
+      - "rust/src/dynamic_plugins.rs"
+      - "rust/src/dynamic_task.rs"
+      - "rust/src/bin/multi-backup-plugin-host.rs"
+      - "rust/Cargo.toml"
+      - "rust/Cargo.lock"
       - "rust/src/bin/multi-backup-native.rs"
       - "scripts/ci/swift-object-live.sh"
       - ".github/workflows/swift-object-live.yml"
@@ -12,13 +18,20 @@ permissions:
 jobs:
   real-swift:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends age jq openssl ca-certificates swift swift-proxy swift-account swift-container swift-object memcached
+          sudo apt-get install -y --no-install-recommends age jq openssl xxd ca-certificates swift swift-proxy swift-account swift-container swift-object memcached
       - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
       - run: bash scripts/ci/swift-object-live.sh
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-plugin-host
+      - run: cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-swift
+      - run: cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-swift
+      - name: Real Swift roundtrip through signed dynamic module
+        env:
+          MB_SWIFT_DYNAMIC: "1"
+        run: bash scripts/ci/swift-object-live.sh
