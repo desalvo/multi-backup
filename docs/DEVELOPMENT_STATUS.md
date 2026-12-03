@@ -6,6 +6,8 @@
 
 ## r324 — verified dynamic-only labs and document reflow
 
+- All ten tranche-one providers (38 roles) now have independent task modules, with no former direct native CLI route. Azure Blob/GCS and ZFS/Btrfs share protocol source outside core, but bind profile identity to the separately signed provider. Mounted removable media retains UUID/device/detach protections. Existing generic attached-store services remain core; no raw disk partition/format or Windows/macOS media certification is claimed. Existing real labs reworked to exercise signed module task receipts; real GCS, Azure cloud, native task sandbox, lifecycle and exact-head CI still pending.
+
 - On source 04cd6aac2869fddc1d5409b3259a8ba07f18cba4: real signed Swift (47151433521), HTTPS (47151432929), FTPS (47151432878), rsync (47151433056), three-node RADOS (47151432732) and native six-target contract (47151432783) all PASS. On 0bc55827 diagnostics PASS (47151617606). No production promotion: packaging, isolation and application routing remain incomplete.
 - Documentation 47151617563 failed only after PDF rendering at English server guide page 62 (39% vertical use). Anchor the expansion matrix heading to four rows rather than the whole 53-row table; preserve all entries, repeat headers, keep final independent layout threshold unchanged. Exact-source rebuild required.
 

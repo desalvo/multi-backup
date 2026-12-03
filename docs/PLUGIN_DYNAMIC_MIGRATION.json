@@ -655,8 +655,10 @@
         "r-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/removable",
+      "dynamic_field_evidence": null
     },
     {
       "id": "zfs",
@@ -667,8 +669,10 @@
         "r-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/zfs",
+      "dynamic_field_evidence": null
     },
     {
       "id": "btrfs",
@@ -679,8 +683,10 @@
         "r-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/btrfs",
+      "dynamic_field_evidence": null
     },
     {
       "id": "rados",

@@ -717,9 +717,9 @@
       ]
     ],
     "text": {
-      "it": "Cinque provider con percorso esclusivamente dinamico: Swift, HTTP, FTPS, rsync, RADOS. Firma, digest, architettura e ruoli verificati; nessun fallback statico. La ricevuta privata resta separata dalla diagnostica anonima. Isolamento dei worker, distribuzione firmata, routing cluster e collaudi della revisione esatta restano obbligatori.",
-      "en": "Five dynamic-only provider candidates: Swift, HTTP, FTPS, rsync and RADOS. Signer, digest, platform and role grants verified; no static fallback. Private operational receipts are separate from anonymous diagnostics. Worker isolation, signed distribution, cluster routing and exact-source tests remain mandatory."
+      "it": "Dieci provider candidati della prima tranche eseguono i ruoli esclusivamente tramite moduli dinamici firmati: Azure Blob, GCS, Swift, FTPS, rsync, HTTP, supporti rimovibili, ZFS, Btrfs, RADOS. Verifiche di firma, digest, architettura e ruoli; i profili dei moduli condivisi devono corrispondere al provider. I primi cinque hanno superato CI reali sulla revisione precedente. Isolamento dei worker, distribuzione, routing e qualificazione esatta restano obbligatori.",
+      "en": "Ten tranche-one candidate providers have dynamic-only signed task modules: Azure Blob, GCS, Swift, FTPS, rsync, HTTP, removable media, ZFS, Btrfs, RADOS. Signer, digest, platform, roles and shared-profile provider identity are verified. The first five passed earlier real-service CI. Worker isolation, distribution, routing and exact-source qualification remain mandatory."
     },
-    "status": "r323 dynamic-only candidate / task ABI v2"
+    "status": "r324 tranche-one dynamic-only candidate / task ABI v2"
   }
 ]

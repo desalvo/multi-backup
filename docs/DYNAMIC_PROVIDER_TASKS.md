@@ -58,3 +58,27 @@ B-Out/R-Out use the Swift write schema. No network pacing is qualified; omit
 rate. Requires exact FSID, pool ID, namespace, scoped nonadmin CephX, secure
 msgr2 and native system librados. Receipt version must agree with independent
 readback. Exclusive create and race checks remain mandatory.
+
+## Azure Blob / azure-blob and Google Cloud Storage / gcs
+
+Four roles per separately signed module. Read schema: profile, object, version
+(string ETag/generation), bytes, sha256, destination, recipient or identity,
+optional rate. Write schema: profile, object, archive, identity, bytes, sha256,
+confirm, optional rate. Profiles must match module ID. Real Azure/GCS cloud
+qualification remains outstanding; Azurite is a lab only.
+
+## Removable media / removable
+
+Four Linux mounted-media file roles; read/write schemas like FTPS with required
+filename. The original device, mount, UUID, and detached/read-only rejection
+remain mandatory. No partitioning or formatting in the module.
+
+## Native ZFS and Btrfs / zfs, btrfs
+
+B-In: profile, bytes, sha256, recipient, destination, optional rate.
+B-Out: profile, filename, archive, identity, bytes, sha256, confirm, optional rate.
+R-In: profile, filename, identity, bytes, sha256, destination, optional rate.
+R-Out: profile, archive, identity, bytes, sha256, ciphertext_bytes,
+ciphertext_sha256, confirm. Native full receive only; no forced overwrite.
+Each profile must match the signed filesystem provider. Existing lab scope
+retained; no automatic snapshot deletion or mount management.

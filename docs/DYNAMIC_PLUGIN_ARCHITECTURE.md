@@ -129,3 +129,10 @@ compatibility required. Task ABI v2 provides bounded operational receipts
 for authorized callers, distinct from minimized support diagnostics. Real
 service qualification now uses exclusively signed modules. Remaining 85
 providers and full runtime integration are not complete; no stable RC.
+
+## r324 — complete first-tranche extraction
+
+Ten independent signed task candidates / 38 roles have static native provider
+entry points removed. Shared code for Azure/GCS and ZFS/Btrfs is built outside
+the core; module requests bind the provider identity. Exact-source live tests,
+secure lifecycle, application routing and native worker isolation remain gates.
