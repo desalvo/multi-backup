@@ -13,6 +13,7 @@ struct Restore{profile:PathBuf,archive:PathBuf,identity:PathBuf,bytes:u64,sha256
 mod linux{
     use super::*;
     use crate::common as c;
+    use multi_backup_core::plugin_diagnostics::{self as diag,Phase,Outcome};
     use std::{fs,path::Path,ffi::CString,os::unix::{ffi::OsStrExt,fs::MetadataExt},process::Command};
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct Source{ram_stage:PathBuf,endpoint:String,cluster_id:u64,ca:PathBuf,cert:PathBuf,key:PathBuf}
@@ -58,15 +59,16 @@ mod linux{
         Ok(())
     }
     pub fn backup(r:Backup)->Result<serde_json::Value>{
-        let p:Source=c::profile(&r.profile)?;cluster(&p)?;
+        let p:Source=c::profile(&r.profile)?;diag::observe(Phase::Authorization,Some("etcd"),||cluster(&p))?;
         let proof=c::ram_proof(&p.ram_stage)?;
         c::parent(&r.destination)?;c::absent(&r.destination)?;
         let stage=tempfile::Builder::new().prefix("mb-etcd-").tempdir_in(&p.ram_stage)?;
         let file=stage.path().join("snapshot.db");
-        let mut cmd=remote(&p)?;cmd.args(["snapshot","save"]).arg(&file);c::run(cmd)?;
+        let mut cmd=remote(&p)?;cmd.args(["snapshot","save"]).arg(&file);diag::observe(Phase::Transfer,Some("etcd"),||c::run(cmd))?;
         if c::ram_proof(&p.ram_stage)?!=proof{return Err("RAM stage changed".into());}
-        cluster(&p)?;check(&file)?;
-        let (bytes,sha256,ciphertext_bytes,ciphertext_sha256)=c::seal(&file,&r.destination,&r.recipient)?;
+        cluster(&p)?;diag::observe(Phase::Integrity,Some("etcd"),||check(&file))?;
+        let (bytes,sha256,ciphertext_bytes,ciphertext_sha256)=diag::observe(Phase::Verify,Some("etcd"),||c::seal(&file,&r.destination,&r.recipient))?;
+        diag::record_bytes(Phase::Transfer,Outcome::Success,"etcd",bytes,0);
         Ok(serde_json::json!({"plugin":"etcd","direction":"b-in","bytes":bytes,"sha256":sha256,
             "ciphertext_bytes":ciphertext_bytes,"ciphertext_sha256":ciphertext_sha256,
             "native_snapshot":true,"cluster_pinned":true,"stage":"preview"}))
@@ -79,7 +81,7 @@ mod linux{
         }
         let parent=c::parent(&p.destination)?;c::absent(&p.destination)?;
         let proof=c::ram_proof(&p.ram_stage)?;
-        let data=c::decrypt(&r.archive,&r.identity,r.bytes,&r.sha256)?;
+        let data=diag::observe(Phase::Integrity,Some("etcd"),||c::decrypt(&r.archive,&r.identity,r.bytes,&r.sha256))?;
         let ram=tempfile::Builder::new().prefix("mb-etcd-").tempdir_in(&p.ram_stage)?;
         let file=ram.path().join("verified.db");c::write_new(&file,&data)?;check(&file)?;
         if c::ram_proof(&p.ram_stage)?!=proof{return Err("RAM stage changed".into());}
@@ -94,7 +96,7 @@ mod linux{
             .arg("--initial-cluster-token").arg(&p.cluster_token);
         // etcd preallocates native WAL segments (normally 64 MiB).
         // Keep the 8 MiB snapshot cap but allow bounded native output segments.
-        c::run_with_limit(cmd,128*1024*1024)?;
+        diag::observe(Phase::RestoreOutput,Some("etcd"),||c::run_with_limit(cmd,128*1024*1024))?;
         let db=member.join("member/snap/db");
         let m=fs::symlink_metadata(&db)?;
         if !m.is_file()||m.uid()!=unsafe{libc::geteuid()}||m.len()==0||m.mode()&0o077!=0{

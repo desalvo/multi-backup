@@ -136,3 +136,12 @@ Ten independent signed task candidates / 38 roles have static native provider
 entry points removed. Shared code for Azure/GCS and ZFS/Btrfs is built outside
 the core; module requests bind the provider identity. Exact-source live tests,
 secure lifecycle, application routing and native worker isolation remain gates.
+
+## r326 — second-tranche native snapshots and telemetry
+
+13 signed independent candidates / 44 applicable roles. Redis RDB and etcd
+snapshot modules are native from inception, scoped to Linux and bounded
+isolated restore. SQLite/Azurite/ZFS/Btrfs labs now recorded. Linux opt-in
+worker telemetry is a separate fixed-size typed channel, distinct from
+private operational receipts. Exact-source qualification, routing, signed
+packages, per-identity isolation and native worker sandbox remain required.

@@ -21,9 +21,11 @@ mb_sign_fixture(){
 }
 mb_task(){
  local role="$1" payload="$2" request rc=0
+ local prefix=()
+ if test -n "${MB_TASK_DIAGNOSTICS:-}";then prefix=(diagnostics run --directory "$MB_TASK_DIAGNOSTICS" --);fi
  request=$(mktemp "$MB_TASK_ROOT/request.XXXXXXXX")
  printf '%s' "$payload" > "$request"
- "$CLI" plugins dynamic-execute --module-root "$MB_TASK_ROOT/modules" --policy "$MB_TASK_ROOT/policy.json" --module "$MB_TASK_ID" --role "$role" --host "$MB_TASK_HOST" --request "$request" --timeout-seconds 120 --json || rc=$?
+ "$CLI" "${prefix[@]}" plugins dynamic-execute --module-root "$MB_TASK_ROOT/modules" --policy "$MB_TASK_ROOT/policy.json" --module "$MB_TASK_ID" --role "$role" --host "$MB_TASK_HOST" --request "$request" --timeout-seconds 120 --json || rc=$?
  rm -f "$request"
  return "$rc"
 }

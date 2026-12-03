@@ -384,7 +384,7 @@ pub fn recover(root:&Path,id:&str)->Result<Vec<u8>>{
         events.push(event);
     }
     let metadata=serde_json::to_vec_pretty(&serde_json::json!({
-        "schema":3,"worker_event_order":"worker events collected after completion or termination; durations are local, offsets are broker collection times","privacy":"relative_time_100ms_power_of_two_byte_buckets_no_local_session_id","core_version":env!("CARGO_PKG_VERSION"),
+        "schema":3,"worker_event_order":"worker events collected during task and after termination; durations are local, offsets are broker collection times","privacy":"relative_time_100ms_power_of_two_byte_buckets_no_local_session_id","core_version":env!("CARGO_PKG_VERSION"),
         "exporter_os":std::env::consts::OS,"exporter_arch":std::env::consts::ARCH,
         "event_count":events.len(),"limit_reached":events.len() as u64>=MAX_EVENTS,
         "partial_tail":incomplete,

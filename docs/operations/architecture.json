@@ -670,25 +670,24 @@
         "Explicit session (off by default)"
       ],
       [
-        "CLI / dispatcher",
-        "Module probe",
-        "Protocol stages"
+        "Broker stages",
+        "Worker protocol stages"
       ],
       [
-        "Typed events, no raw secrets"
+        "Validated fixed-size event channel"
       ],
       [
-        "Private bounded JSONL journal"
+        "Private bounded JSONL journal / retention"
       ],
       [
         "Explicit recovery / encrypted age export"
       ]
     ],
     "text": {
-      "it": "Tempi relativi a 100 ms, classi di dimensione e stati tipizzati. Nessuna credenziale, identificativo locale, percorso, payload, ricevuta operativa o stderr. Export age con recipient esplicito; worker Linux con crash classificato e richiesta su memfd. GUI, ACL Windows, inoltro eventi dai worker e quote globali restano da qualificare.",
-      "en": "Relative timing, bucketed sizes and typed events only. No credential, local ID, path, payload, operational receipt or stderr. Explicit age-encrypted export, classified worker crash and Linux sealed memfd request. GUI, Windows ACLs, child-event forwarding and quotas remain unqualified."
+      "it": "Tempi relativi a 100 ms, classi di dimensione e stati tipizzati. Il canale Linux opt-in accetta solo datagrammi binari di otto byte, con provider assegnato dal broker, massimo 256 messaggi per task. Nessun testo libero, credenziale, percorso, payload, ricevuta o stderr. Export age; retention 30 giorni per default, 64 sessioni per area privata. GUI, ACL Windows, sandbox, quote aggregate e collaudi della nuova telemetria restano aperti.",
+      "en": "Relative timing, bucketed sizes and typed events only. Opt-in Linux channel accepts eight-byte binary datagrams, broker-assigned provider, maximum 256 messages per task. No arbitrary text, credential, path, payload, receipt or stderr. Age export; default 30-day retention, 64 sessions per private root. GUI, Windows ACLs, sandbox, global quota and new telemetry qualification remain open."
     },
-    "status": "r323 encrypted diagnostic export candidate"
+    "status": "r326 typed worker telemetry candidate"
   },
   {
     "id": "dynamic-task-migration",
@@ -717,9 +716,9 @@
       ]
     ],
     "text": {
-      "it": "Dieci provider candidati della prima tranche eseguono i ruoli esclusivamente tramite moduli dinamici firmati: Azure Blob, GCS, Swift, FTPS, rsync, HTTP, supporti rimovibili, ZFS, Btrfs, RADOS. Verifiche di firma, digest, architettura e ruoli; i profili dei moduli condivisi devono corrispondere al provider. I primi cinque hanno superato CI reali sulla revisione precedente. Isolamento dei worker, distribuzione, routing e qualificazione esatta restano obbligatori.",
-      "en": "Ten tranche-one candidate providers have dynamic-only signed task modules: Azure Blob, GCS, Swift, FTPS, rsync, HTTP, removable media, ZFS, Btrfs, RADOS. Signer, digest, platform, roles and shared-profile provider identity are verified. The first five passed earlier real-service CI. Worker isolation, distribution, routing and exact-source qualification remain mandatory."
+      "it": "Tredici provider candidati / 44 ruoli: dieci della prima tranche e SQLite, Redis, etcd. Nessun percorso statico per questi ruoli; i profili dei moduli condivisi devono corrispondere al provider. Dieci provider hanno evidenze di laboratorio reali precedenti (GCS, Redis ed etcd ancora da qualificare). Isolamento dei worker, distribuzione firmata, routing e qualificazione esatta restano obbligatori.",
+      "en": "Thirteen candidate providers / 44 roles: all ten first-tranche providers plus SQLite, Redis and etcd. No static execution path for these roles; shared-module profiles must match the provider. Ten providers have earlier real lab evidence (GCS, Redis and etcd remain unqualified). Worker isolation, signed distribution, routing and exact-source qualification remain mandatory."
     },
-    "status": "r324 tranche-one dynamic-only candidate / task ABI v2"
+    "status": "r326 dynamic-only candidates / task ABI v2"
   }
 ]

@@ -13,6 +13,7 @@ struct Restore{profile:PathBuf,archive:PathBuf,identity:PathBuf,bytes:u64,sha256
 mod linux{
     use super::*;
     use crate::common as c;
+    use multi_backup_core::plugin_diagnostics::{self as diag,Phase,Outcome};
     use std::{fs,path::Path,process::Command,os::unix::fs::{FileTypeExt,MetadataExt}};
     use zeroize::Zeroizing;
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
@@ -50,11 +51,12 @@ mod linux{
             cmd.arg("--user").arg(user);
         }
         cmd.arg("--rdb").arg(&file);
-        c::run(cmd)?;
+        diag::observe(Phase::Transfer,Some("redis"),||c::run(cmd))?;
         // Credential never travels through argv, a receipt or diagnostic event.
         if c::ram_proof(&p.ram_stage)?!=proof{return Err("RAM stage changed".into());}
-        socket(&p)?;check(&file)?;
-        let (bytes,sha256,ciphertext_bytes,ciphertext_sha256)=c::seal(&file,&r.destination,&r.recipient)?;
+        socket(&p)?;diag::observe(Phase::Integrity,Some("redis"),||check(&file))?;
+        let (bytes,sha256,ciphertext_bytes,ciphertext_sha256)=diag::observe(Phase::Verify,Some("redis"),||c::seal(&file,&r.destination,&r.recipient))?;
+        diag::record_bytes(Phase::Transfer,Outcome::Success,"redis",bytes,0);
         Ok(serde_json::json!({"plugin":"redis","direction":"b-in","bytes":bytes,"sha256":sha256,
             "ciphertext_bytes":ciphertext_bytes,"ciphertext_sha256":ciphertext_sha256,
             "native_rdb":true,"integrity_check":true,"stage":"preview"}))
@@ -65,7 +67,7 @@ mod linux{
            p.destination.extension().and_then(|v|v.to_str())!=Some("rdb"){return Err("Exact new RDB confirmation required".into());}
         c::parent(&p.destination)?;c::absent(&p.destination)?;
         let proof=c::ram_proof(&p.ram_stage)?;
-        let data=c::decrypt(&r.archive,&r.identity,r.bytes,&r.sha256)?;
+        let data=diag::observe(Phase::Integrity,Some("redis"),||c::decrypt(&r.archive,&r.identity,r.bytes,&r.sha256))?;
         let stage=tempfile::Builder::new().prefix("mb-redis-").tempdir_in(&p.ram_stage)?;
         let file=stage.path().join("verified.rdb");c::write_new(&file,&data)?;check(&file)?;
         if c::ram_proof(&p.ram_stage)?!=proof{return Err("RAM stage changed".into());}

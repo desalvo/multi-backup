@@ -46,7 +46,20 @@ backup(){
  mb_task b-in "$(jq -n --arg profile "$1" --arg recipient "$(age-keygen -y "$W/key")" --arg destination "$W/db.age" '{profile:$profile,recipient:$recipient,destination:$destination}')"
 }
 if backup "$W/unsafe.json" >/dev/null 2>&1;then echo 'FAIL unsafe disk staging';exit 1;fi
-backup "$W/source.json" > "$W/bin.json"
+mkdir -m 700 "$W/diagnostics"
+MB_TASK_DIAGNOSTICS="$W/diagnostics" backup "$W/source.json" > "$W/bin.json" 2> "$W/diag-stderr"
+DIAG_ID=$(sed -n 's/^Diagnostic session: //p' "$W/diag-stderr")
+test "${#DIAG_ID}" = 32
+"$CLI" diagnostics export --directory "$W/diagnostics" --session "$DIAG_ID" --output "$W/diagnostic.age" --recipient "$(age-keygen -y "$W/key")"
+age -d -i "$W/key" "$W/diagnostic.age" | python3 -c '
+import json,sys,tarfile,io
+with tarfile.open(fileobj=io.BytesIO(sys.stdin.buffer.read()),mode="r:gz") as t:
+    payload=t.extractfile("events.jsonl").read()
+    rows=[json.loads(line) for line in payload.splitlines()]
+    assert any(r["origin"]=="worker" and r["phase"]=="integrity" and r["outcome"]=="success" and r["provider"]=="sqlite" for r in rows)
+    assert b"snapshot.db" not in payload and b"source.db" not in payload and b"sha256" not in payload
+'
+
 jq -e '.online_backup and .integrity_check' "$W/bin.json"
 if backup "$W/source.json" >/dev/null 2>&1;then echo 'FAIL overwrite backup';exit 1;fi
 BYTES=$(jq -er .bytes "$W/bin.json");SHA=$(jq -er .sha256 "$W/bin.json")

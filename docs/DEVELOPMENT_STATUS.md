@@ -6,6 +6,8 @@
 
 ## r326 — two more second-tranche candidates and verified documentation
 
+- Instrument Redis and etcd transfer, integrity, authorization and native restore phases; verify real SQLite worker integrity events via encrypted support export in the live test. Architecture diagrams and manuals track 13 dynamic candidates and typed worker channel. No production qualification claim until exact CI.
+
 - Add opt-in Linux worker telemetry transport: fixed 8-byte typed datagrams, strict broker decoding, max 256 messages/task, canonical provider assigned by broker, origin tagged, no text or operational receipt. Close-on-exec prevents helper inheritance; synthetic signed fixture tests malformed message and crash capture. Best-effort transport, not a hostile-code anonymity guarantee or sandbox. etcd native restore allows bounded 128 MiB file segments for its preallocated WAL while snapshot stays <=8 MiB.
 
 - r325 exact source f23996f5: SQLite signed WAL online/restore lab 47172938627 PASS, six native target builds 47172938651 PASS, Rust core 47172938778 PASS, diagnostics push 47172938682 PASS. Duplicate PR diagnostic 47172949484 had macOS cancelled (no test failure), Linux/Windows PASS. Signed Azurite 47172801695 and ZFS/Btrfs 47172801708 PASS on 4b866e2e. GCS field, actual Azure and physical media pending.
