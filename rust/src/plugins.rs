@@ -544,7 +544,7 @@ pub const CATALOG: &[PluginDescriptor] = &[
         "Dedicated Linux CLI preview: authenticated kernel FC topology and read-only block descriptor, encrypted full snapshot and NEW offline raw image recovery. B-Out/R-In encrypted archives on pinned FC ext4/XFS or FC-backed LVM mount; LVM snapshots use the dedicated LVM adapter. Synthetic topology tests only; no physical FC qualification, multipath, zoning or remote LUN creation. Generic dispatch remains disabled").with_san_lvm().with_restore_output_stage(PLAN),
     PluginDescriptor::new("lvm", "LVM local and clustered (preview)", DataKind::BlockDevice, PREVIEW, PREVIEW,
         "Pinned VG/LV UUIDs, quiescent RO snapshot; verified exclusive lvmlockd lock for shared VG",
-        "Dedicated Linux CLI: encrypted snapshot B-In, offline image recovery, encrypted archive B-Out/R-In on exact mounted LV. Local and externally fenced clustered profiles; no shared activation, automatic fencing, raw LV write or provisioning. Generic dispatch disabled").with_san_lvm().with_restore_output_stage(PLAN),
+        "Dedicated Linux CLI: encrypted snapshot B-In, offline image recovery, encrypted archive B-Out/R-In on exact mounted LV. Local and externally fenced clustered profiles; explicit local new-LV raw recovery, no shared activation, automated fencing or clustered raw provisioning. Generic dispatch disabled").with_san_lvm(),
     PluginDescriptor::new("nvmeof", "NVMe/TCP single-controller namespace (bounded READY candidate)", DataKind::BlockTransport, READY, PLAN,
         "Externally quiesced read-only namespace, pinned NQN, NSID, WWID, bytes and SHA256",
         "Dedicated Linux CLI with genuine NVMe/TCP software lab: encrypted full namespace backup and NEW offline raw image recovery. RDMA/FC, multipath, remote namespace provisioning/write and generic dispatch are not qualified").with_restore_output_stage(PLAN)
@@ -961,7 +961,7 @@ mod tests {
         assert_eq!(catalog_for(Mode::Restore, true).len(), 28);
         assert_eq!(catalog_for(Mode::Restore, false).len(), 35);
         for entry in CATALOG {
-            if matches!(entry.id,"s3"|"ssh"|"webdav"|"proxmox"|"pbs"|"mail-server"|"kubernetes"|"google-drive"|"onedrive"|"owncloud"|"nextcloud"|"hdfs"|"alfresco"|"fc"|"lvm"|"nvmeof") {
+            if matches!(entry.id,"s3"|"ssh"|"webdav"|"proxmox"|"pbs"|"mail-server"|"kubernetes"|"google-drive"|"onedrive"|"owncloud"|"nextcloud"|"hdfs"|"alfresco"|"fc"|"nvmeof") {
                 // No unqualified native provider-side remote restore.
                 assert_eq!(entry.backup_input,
                     if matches!(entry.id,"s3"|"ssh"|"webdav"|"mail-server"|"hdfs"|"nvmeof"){Stage::Ready}else{Stage::Preview});
