@@ -59,26 +59,39 @@ fn run(path:&std::path::Path, task:Option<(u32,&[u8])>)->Result<(),Box<dyn std::
 }
 #[cfg(not(any(unix,windows)))]
 fn run(_: &std::path::Path,_:Option<(u32,&[u8])>)->Result<(),Box<dyn std::error::Error>>{Err("Unsupported module host".into())}
-fn main(){
+#[cfg(target_os="linux")]
+fn protect_task_process()->bool{
+    // Do not allow a task process to create a conventional memory/core dump.
+    // OS-wide crash collection and swap policy must also be managed separately.
+    let limit=libc::rlimit{rlim_cur:0,rlim_max:0};
+    unsafe{libc::setrlimit(libc::RLIMIT_CORE,&limit)==0&&
+        libc::prctl(libc::PR_SET_DUMPABLE,0,0,0,0)==0}
+}
+#[cfg(not(target_os="linux"))]
+fn protect_task_process()->bool{false}
+fn main()->std::process::ExitCode{
+    use std::process::ExitCode;
     let mut args=std::env::args_os().skip(1);
-    let Some(path)=args.next().map(std::path::PathBuf::from) else {std::process::exit(2)};
-    if !path.is_absolute()||!path.is_file(){std::process::exit(2);}
+    let Some(path)=args.next().map(std::path::PathBuf::from) else {return ExitCode::from(2)};
+    if !path.is_absolute()||!path.is_file(){return ExitCode::from(2);}
     let mut body=zeroize::Zeroizing::new(Vec::new());
     let role=match args.next(){
         None=>None,
         Some(flag) if flag=="--task-v1"=>{
             use std::io::Read;
+            if !protect_task_process(){return ExitCode::from(2);}
             let role=args.next().and_then(|s|s.into_string().ok())
                 .and_then(|s|multi_backup_core::dynamic_task::Role::parse(&s));
-            let Some(role)=role else{std::process::exit(2)};
+            let Some(role)=role else{return ExitCode::from(2)};
             if std::io::stdin().take((multi_backup_core::dynamic_task::MAX_REQUEST+1) as u64)
                 .read_to_end(&mut *body).is_err()||body.is_empty()||body.len()>multi_backup_core::dynamic_task::MAX_REQUEST{
-                std::process::exit(2);
+                return ExitCode::from(2);
             }
             Some(role as u32)
         }
-        _=>std::process::exit(2)
+        _=>return ExitCode::from(2)
     };
-    if args.next().is_some()||run(&path,role.map(|r|(r,body.as_slice()))).is_err(){std::process::exit(2);}
-    // Do not call process::exit on success: zeroize the request on scope exit.
+    if args.next().is_some()||run(&path,role.map(|r|(r,body.as_slice()))).is_err(){return ExitCode::from(2);}
+    // Return normally on both success and error to zeroize the request.
+    ExitCode::SUCCESS
 }
