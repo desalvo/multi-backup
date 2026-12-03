@@ -129,6 +129,10 @@ def main():
         # Store and temp area are local ephemeral and only used by THIS fixture.
         native(["storage","init","--root",base/"store","--recipient",pub])
         results=[]
+        # The plaintext restore staging directory must be disjoint from the
+        # encrypted store and private identity, including ancestor relations.
+        stage=base/"guest-stage"
+        run(["install","-d","-m","0700","-o","root","-g","root",stage],root=True)
         for kind in ("vm","ct"):
             source=int(c[f"source_{kind}_id"])
             dest=int(c[f"new_{kind}_id"])
@@ -146,7 +150,7 @@ def main():
             recovered=native(["plugins","pve-restore-new-guest",
                 "--root",base/"store","--identity",base/"identity",
                 "--id",receipt["id"],"--new-guest-id",str(dest),
-                "--storage",c["restore_storage"],"--stage-root",base,
+                "--storage",c["restore_storage"],"--stage-root",stage,
                 "--confirm-new-guest",
                 f"{'qemu' if kind=='vm' else 'lxc'}:{dest}:{c['restore_storage']}",
                 "--json"])
@@ -154,6 +158,19 @@ def main():
                     "Native PVE new guest was not created with autostart OFF")
             output=run(["qm" if kind=="vm" else "pct","config",dest],root=True)
             require(output,"PVE newly restored guest has no native configuration")
+            program="qm" if kind=="vm" else "pct"
+            require(run([program,"status",dest],root=True).strip()=="status: stopped",
+                    "Restored PVE guest must remain stopped")
+            require(re.search(r"(?m)^onboot:\s*1\s*$",output)==None,
+                    "Restored PVE guest must not boot automatically")
+            duplicate=subprocess.run(["sudo","-n",str(CLI),"plugins","pve-restore-new-guest",
+                "--root",str(base/"store"),"--identity",str(base/"identity"),"--id",receipt["id"],
+                "--new-guest-id",str(dest),"--storage",c["restore_storage"],"--stage-root",str(stage),
+                "--confirm-new-guest",f"{'qemu' if kind=='vm' else 'lxc'}:{dest}:{c['restore_storage']}","--json"],
+                capture_output=True,timeout=60)
+            require(duplicate.returncode!=0,"Existing PVE guest accepted a second restore")
+            require(run([program,"config",dest],root=True)==output,
+                    "Duplicate restore changed existing PVE guest")
             results.append({"family":f"PVE-{kind}","source":source,"restored":dest,
                  "encrypted":True,"new_guest":True,"boot_certified":False})
         pbs=c["pbs_source_config"]
@@ -191,6 +208,19 @@ def main():
                     "PVE did not accept native PBS snapshot as NEW guest")
             config=run(["qm" if kind=="vm" else "pct","config",target],root=True)
             require(config,"PBS-backed restored guest has no native PVE config")
+            program="qm" if kind=="vm" else "pct"
+            require(run([program,"status",target],root=True).strip()=="status: stopped",
+                    "PBS-backed guest must remain stopped")
+            require(re.search(r"(?m)^onboot:\s*1\s*$",config)==None,
+                    "PBS-backed guest must not boot automatically")
+            duplicate=subprocess.run(["sudo","-n",str(CLI),"plugins","pbs-restore-new-pve-guest",
+                "--source-storage",c["pbs_storage"],"--kind",kind,"--source-vmid",str(source),
+                "--snapshot-time",b["time"],"--new-vmid",str(target),"--destination-storage",c["restore_storage"],
+                "--confirm-new-guest",f"{kind}:{target}:{c['restore_storage']}","--json"],
+                capture_output=True,timeout=60)
+            require(duplicate.returncode!=0,"Existing PBS-backed guest accepted a second restore")
+            require(run([program,"config",target],root=True)==config,
+                    "Duplicate PBS restore changed existing guest")
             results.append({"family":f"PBS-PVE-{kind}","new_guest":target,
                             "boot_certified":False,"age_roundtrip":False})
         print(json.dumps({"result":"PASS provider-mediated VM/CT CREATE-ONLY",

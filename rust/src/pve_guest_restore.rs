@@ -63,6 +63,15 @@ pub fn restore_new_guest(
     }
     let stage_root=fs::canonicalize(stage_root)?;
     let store_root=fs::canonicalize(root)?;
+    #[cfg(unix)]{
+        use std::os::unix::fs::{MetadataExt,PermissionsExt};
+        let m=fs::metadata(&stage_root)?;
+        if m.uid()!=0||m.permissions().mode()&0o077!=0{
+            return Err("PVE plaintext staging must be a dedicated root-owned 0700 directory on protected storage".into());
+        }
+    }
+    let key=fs::canonicalize(key)?;
+    let key=key.as_path();
     if stage_root.starts_with(&store_root)||store_root.starts_with(&stage_root)||
        key.starts_with(&stage_root){
         return Err("PVE restore staging must not overlap encrypted backup store".into());
@@ -130,6 +139,17 @@ pub fn restore_new_guest(
     }
     if !guest_present(new_id,kind)?{
         return Err("PVE native restore returned success but new guest is missing".into());
+    }
+    // Native restore can preserve onboot from the source configuration.
+    // Only the just-created target is changed; never start or stop a guest.
+    let ctl=if kind=="qemu"{"qm"}else{"pct"};
+    cmd(ctl,&["set",&guest_id,"--onboot","0"])?;
+    if String::from_utf8(cmd(ctl,&["status",&guest_id])?)?.trim()!="status: stopped"{
+        return Err("New PVE guest is not stopped; inspect manually".into());
+    }
+    let config=String::from_utf8(cmd(ctl,&["config",&guest_id])?)?;
+    if config.lines().any(|l|l.trim()=="onboot: 1"){
+        return Err("New PVE guest retains automatic boot; inspect manually".into());
     }
     Ok(Receipt{provider:"proxmox",backup_id:id.into(),guest_kind:kind.into(),
         source_id,new_guest_id:new_id,storage:storage.into(),

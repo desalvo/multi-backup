@@ -1,0 +1,3 @@
+# r285 field lab and guest recovery safeguards
+
+Fix PVE field test staging overlap: dedicated root-owned 0700 directory disjoint from encrypted store/key. Native new guest PVE/PBS restore now disables onboot and checks actual stopped state; duplicate test compares native configuration before/after. This is not a boot/content qualification and the staging contains plaintext media, requiring protected storage. Add protected manually approved GitHub field workflow for separate disposable personal account, actual create-only repository, independent refs and duplicate rejection. No live account/guest mutation during hosted CI; no READY promotions.
