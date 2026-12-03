@@ -200,6 +200,71 @@ pub fn recover(signed: &SignedManifest, expected_vault: &str, expected_stripe: &
         Ok(b)
     }).collect()
 }
+
+/// Bounded re-encoding batch: caller supplies the trusted catalog ordering,
+/// expected old stripe IDs and new IDs. No disk writes, catalog commit or GC.
+/// Partial final stripes must be handled by the higher-level padding policy.
+pub struct OldStripe<'a> {
+    pub expected_id: &'a str,
+    pub manifest: &'a SignedManifest,
+    pub shards: &'a [Option<Vec<u8>>],
+}
+pub struct ReencodedBatch {
+    pub stripes: Vec<(SignedManifest,Vec<Vec<u8>>)>,
+    /// (old stripe ID, old data slot, new stripe ID, new data slot).
+    pub mapping: Vec<(String,usize,String,usize)>,
+}
+pub fn reencode_batch(vault:&str,old_epoch:u64,new_epoch:u64,
+                      old:&[OldStripe<'_>],new_profile:Profile,
+                      new_ids:&[String],eligible:&[Target],key:&[u8;32])->Res<ReencodedBatch>{
+    new_profile.validate()?;
+    if old_epoch==0 || new_epoch<=old_epoch || old.is_empty() || old.len()>8 {
+        return Err("Require a bounded batch and strictly newer generation".into());
+    }
+    let mut budget=0usize;
+    let mut seen=BTreeSet::new();
+    let mut data=Vec::new();
+    let mut origins=Vec::new();
+    for stripe in old{
+        if !seen.insert(stripe.expected_id){return Err("Duplicate source stripe".into());}
+        let m=&stripe.manifest.manifest;
+        validate(m)?;
+        budget=budget.checked_add(m.shard_size.checked_mul(m.shards.len()).ok_or("Batch overflow")?)
+            .ok_or("Batch overflow")?;
+        if budget>64*1024*1024 {return Err("Reshard source batch exceeds 64 MiB".into());}
+        let recovered=recover(stripe.manifest,vault,stripe.expected_id,old_epoch,stripe.shards,key)?;
+        for (i,mut bytes) in recovered.into_iter().take(m.profile.k).enumerate(){
+            bytes.truncate(m.shards[i].length);
+            origins.push((stripe.expected_id.to_string(),i));
+            data.push(bytes);
+        }
+    }
+    if data.len()%new_profile.k!=0 || new_ids.len()!=data.len()/new_profile.k{
+        return Err("Reshard batch needs exact grouping and new stripe IDs".into());
+    }
+    let mut mapping=Vec::new();let mut stripes=Vec::new();let mut output_bytes=0usize;
+    for (i,chunk) in data.chunks(new_profile.k).enumerate(){
+        let new_id=&new_ids[i];
+        if !seen.insert(new_id.as_str()){return Err("New stripe IDs must be unique and disjoint".into());}
+        let size=chunk.iter().map(Vec::len).max().ok_or("Empty reshard stripe")?;
+        output_bytes=output_bytes.checked_add(size.checked_mul(new_profile.total()?).ok_or("Batch overflow")?)
+            .ok_or("Batch overflow")?;
+        if output_bytes>64*1024*1024{return Err("Reshard output batch exceeds 64 MiB".into());}
+        let (manifest,shards)=encode(new_profile,vault,new_id,new_epoch,eligible,chunk,key)?;
+        let intact:Vec<_>=shards.iter().cloned().map(Some).collect();
+        let checked=recover(&manifest,vault,new_id,new_epoch,&intact,key)?;
+        for (j,original) in chunk.iter().enumerate(){
+            if checked[j].get(..original.len())!=Some(original.as_slice()){
+                return Err("Reencoded ciphertext mismatch".into());
+            }
+            let (origin,slot)=&origins[i*new_profile.k+j];
+            mapping.push((origin.clone(),*slot,new_id.clone(),j));
+        }
+        stripes.push((manifest,shards));
+    }
+    Ok(ReencodedBatch{stripes,mapping})
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -229,6 +294,29 @@ mod tests {
             let mut tampered=meta.clone();tampered.manifest.shards[0].length-=1;
             assert!(recover(&tampered,"vault","stripe",1,&intact,&[9;32]).is_err());
         }}
+    }
+    #[test] fn reshard_two_plus_one_to_four_plus_four_without_plaintext(){
+        let p=Profile{k:2,m:1,failure_domain:FailureDomain::Server};
+        let q=Profile{k:4,m:4,failure_domain:FailureDomain::Site};
+        let t=targets();let key=[7;32];
+        let (a,av)=encode(p,"v","old-a",1,&t,&[vec![1;13],vec![2;31]],&key).unwrap();
+        let (b,bv)=encode(p,"v","old-b",1,&t,&[vec![3;17],vec![4;29]],&key).unwrap();
+        let mut aa:Vec<_>=av.into_iter().map(Some).collect();aa[1]=None;
+        let bb:Vec<_>=bv.into_iter().map(Some).collect();
+        let input=[OldStripe{expected_id:"old-a",manifest:&a,shards:&aa},OldStripe{expected_id:"old-b",manifest:&b,shards:&bb}];
+        let ids=["new-a".to_string()];
+        let result=reencode_batch("v",1,2,&input,q,&ids,&t,&key).unwrap();
+        assert_eq!(result.mapping.len(),4);
+        assert_eq!(result.mapping[2],("old-b".into(),0,"new-a".into(),2));
+        let (meta,shards)=&result.stripes[0];
+        let mut surviving:Vec<_>=shards.iter().cloned().map(Some).collect();
+        for slot in surviving.iter_mut().take(4){*slot=None;}
+        let restored=recover(meta,"v","new-a",2,&surviving,&key).unwrap();
+        assert_eq!(&restored[0][..13],&[1;13]);
+        assert_eq!(&restored[3][..29],&[4;29]);
+        assert!(reencode_batch("v",1,1,&input,q,&ids,&t,&key).is_err());
+        assert!(reencode_batch("v",1,2,&input,q,&["old-a".into()],&t,&key).is_err());
+        assert!(reencode_batch("v",1,2,&input[..1],q,&ids,&t,&key).is_err());
     }
     #[test] fn profiles_match_domain_capacity() {
         assert_eq!(available_profiles(2,FailureDomain::Server).len(),0);
