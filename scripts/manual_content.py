@@ -284,6 +284,23 @@ CHAPTERS = {
     ],
     [
       "Connettori",
+      "GitHub, SSH e cloud DAV",
+      "Identità fissate e archivi cifrati con recupero verificato.",
+      [
+        "GitHub: il comando github-repository-backup acquisisce un singolo repository autorizzato con Git mirror, tentativo completo LFS e metadati in due archivi age. github-repository-restore-offline controlla il nome del repository, verifica Git fsck in staging privato e pubblica una nuova directory. LFS non vuoto, organizzazioni private e creazione remota restano da qualificare.",
+        "SSH: ssh-backup legge un file con dimensione e hash indipendenti. ssh-output-backup/restore supportano archiviazione cifrata in una nuova directory remota, host key fissata, banda limitabile e rilettura; il profilo sftp non usa shell, richiede un nodo Unix. Non è restore plaintext remoto.",
+        "ownCloud/Nextcloud: cloud-dav-backup/restore verifica prodotto e stato HTTPS alla stessa origine DAV, poi usa PUT condizionale e GET indipendente con chiave age. Limite di banda via profilo o CLI; nessuna sovrascrittura. Revisioni, ACL e dati delle applicazioni non sono inclusi."
+      ],
+      [
+        "Autorizza il singolo account o repository, salva i profili in file privati e verifica la CA o host key.",
+        "Scegli una nuova destinazione e imposta i limiti di trasferimento.",
+        "Verifica la ricevuta e prova il ripristino in una directory nuova."
+      ],
+      "Le operazioni sono CLI dedicate; il dispatcher generico e il restore remoto in chiaro non vengono abilitati automaticamente. Staging Git locale privato; nessun token nei comandi o nei log.",
+      ["diagram",["Sorgente","Identità fissata","Archivio age","Rilettura"]]
+    ],
+    [
+      "Connettori",
       "Macchine virtuali, SAN e cluster",
       "Acquisisci entità con identità e snapshot verificati.",
       [
@@ -801,6 +818,23 @@ CHAPTERS = {
           "Test instance"
         ]
       ]
+    ],
+    [
+      "Connectors",
+      "GitHub, SSH and cloud DAV",
+      "Pinned identities and verified encrypted archive recovery.",
+      [
+        "GitHub: github-repository-backup imports one authorized repository using a Git mirror, full LFS fetch attempt and separate age metadata archive. github-repository-restore-offline verifies the requested repo name, runs Git fsck in private staging and publishes a new directory. Nonempty LFS, private organizations and remote creation remain unqualified.",
+        "SSH: ssh-backup reads one independently size/hash-pinned file. ssh-output-backup/restore use a new remote ciphertext folder, pinned host key, configurable bandwidth and independent readback; SFTP profile is shell-less and requires a Unix node. No remote plaintext restore.",
+        "ownCloud/Nextcloud: cloud-dav-backup/restore verifies vendor identity and health on the same HTTPS origin as DAV, then performs conditional PUT and independent GET with age verification. Profile or CLI bandwidth limit, no overwrite. Revisions, ACLs and application data are not included."
+      ],
+      [
+        "Authorize only the selected account or repository, use private profiles and verify CA or host key.",
+        "Choose a new target and set transfer limits.",
+        "Inspect the receipt and test recovery into a new directory."
+      ],
+      "Dedicated CLI operations do not enable generic dispatch or remote plaintext restore. Git uses private local staging; no tokens in command arguments or logs.",
+      ["diagram",["Source","Pinned identity","Age archive","Readback"]]
     ],
     [
       "Connectors",
