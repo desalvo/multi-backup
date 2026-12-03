@@ -1,17 +1,18 @@
 //! Native rsync-over-SSH exact-file read. Plaintext may exist only in
 //! explicitly approved owner-private nonswappable RAM staging. No remote
-//! writes, daemon/plaintext transport, remote shell interpolation or delete.
-use crate::{cloud_drive::{backup_digest,private_new_target,private_cipher},https_object::{encrypt_reader,recover_reader}};
+//! writes except dedicated atomic publication, daemon/plaintext transport or arbitrary remote shell.
+use crate::{cloud_drive::{backup_digest,private_new_target,private_cipher,create_private_cipher,auth_age,decrypt_pinned_raw},https_object::{encrypt_reader,recover_reader,pinned_copy}};
 use serde::Deserialize;
 use serde_json::{json,Value};
-use std::{fs,path::{Path,PathBuf},process::{Command,Stdio}};
+use std::{fs,io::Write,path::{Path,PathBuf},process::{Command,Stdio}};
 use zeroize::Zeroizing;
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 const PLAIN:u64=8*1024*1024;const CIPHER:u64=16*1024*1024;
-#[derive(Deserialize)]
+#[derive(Deserialize,Clone)]
 #[serde(deny_unknown_fields)]
 pub struct Profile{pub host:String,pub port:u16,pub user:String,pub identity_file:PathBuf,pub known_hosts_file:PathBuf,
-    pub remote_file:String,pub ram_stage:PathBuf}
+    pub remote_file:String,pub ram_stage:PathBuf,
+    #[serde(default)]pub remote_parent_dev:Option<u64>,#[serde(default)]pub remote_parent_ino:Option<u64>}
 fn part(s:&str)->bool{
     !s.is_empty()&&s.len()<=128&&!s.contains("..")&&s.as_bytes()[0].is_ascii_alphanumeric()&&
         s.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'.'|b'-'|b'_'))
@@ -123,6 +124,131 @@ pub fn read(p:Profile,bytes:u64,sha:&str,dest:&Path,recipient:Option<&str>,ident
     if p.stage_proof()?!=proof{return Err("RAM staging identity changed before publication".into())}
     fs::hard_link(&sealed,dest)?;Ok(result)
 }
+
+// The fixed remote script receives only validated tokens (no user shell code).
+// Dedicated POSIX parent, owner-only, exact dev/inode. Atomic hardlink is the
+// publication primitive, not rsync's --ignore-existing. No force or delete
+// of any existing final object. Failed staging is retained for reconciliation.
+const REMOTE:&str=r#"set -euo pipefail
+umask 077
+mode=$1; parent=$2; stage=$3; target=$4; dev=$5; ino=$6; bytes=$7; sha=$8
+test "$(realpath -e -- "$parent")" = "$parent"
+test -d "$parent" && test ! -L "$parent"
+test "$(stat -c '%d:%i:%u:%a' -- "$parent")" = "$dev:$ino:$(id -u):700"
+case "$mode" in
+ prepare)
+  test ! -e "$target" && test ! -L "$target"
+  mkdir -m 700 -- "$stage"
+  ;;
+ publish)
+  test -d "$stage" && test ! -L "$stage"
+  test "$(stat -c '%u:%a' -- "$stage")" = "$(id -u):700"
+  test -f "$stage/payload" && test ! -L "$stage/payload"
+  test "$(stat -c '%s:%u:%a:%h' -- "$stage/payload")" = "$bytes:$(id -u):600:1"
+  test "$(sha256sum -- "$stage/payload" | cut -d' ' -f1)" = "$sha"
+  sync -f "$stage/payload"
+  ln -T -- "$stage/payload" "$target"
+  sync -f "$parent"
+  ;;
+ cleanup)
+  test -d "$stage" && test ! -L "$stage"
+  test -f "$stage/payload" && test ! -L "$stage/payload"
+  test -f "$target" && test ! -L "$target"
+  test "$(stat -c '%d:%i' -- "$stage/payload")" = "$(stat -c '%d:%i' -- "$target")"
+  test "$(sha256sum -- "$target" | cut -d' ' -f1)" = "$sha"
+  rm -- "$stage/payload"
+  rmdir -- "$stage"
+  sync -f "$parent"
+  ;;
+ *) exit 2;;
+esac
+"#;
+impl Profile{
+    fn confirmation(&self)->Result<String>{
+        let d=self.remote_parent_dev.filter(|v|*v>0).ok_or("Pinned remote parent device required")?;
+        let i=self.remote_parent_ino.filter(|v|*v>0).ok_or("Pinned remote parent inode required")?;
+        Ok(format!("NEW-RSYNC:{}:{}:{}:{d}:{i}:{}",self.host,self.port,self.user,self.remote_file))
+    }
+    fn ssh_command(&self)->Command{
+        let mut c=Command::new("ssh");
+        c.args(["-F","/dev/null","-T","-p",&self.port.to_string(),"-i"])
+            .arg(&self.identity_file)
+            .args(["-o","BatchMode=yes","-o","IdentitiesOnly=yes","-o","StrictHostKeyChecking=yes","-o"])
+            .arg(format!("UserKnownHostsFile={}",self.known_hosts_file.display()))
+            .args(["-o","GlobalKnownHostsFile=/dev/null","-o","PasswordAuthentication=no","-o","KbdInteractiveAuthentication=no",
+                "-o","ForwardAgent=no","-o","ClearAllForwardings=yes","-o","ProxyCommand=none","-o","ProxyJump=none","-o","PermitLocalCommand=no",
+                "-o","ControlMaster=no","-o","ConnectTimeout=20","--"])
+            .arg(format!("{}@{}",self.user,self.host)).env_remove("SSH_AUTH_SOCK");
+        c
+    }
+    fn remote(&self,mode:&str,stage:&str,bytes:u64,sha:&str)->Result<()>{
+        let parent=self.remote_file.rsplit_once('/').ok_or("Expected remote parent")?.0;
+        if !path(parent)||!path(stage)||!stage.starts_with(&format!("{parent}/mb-stage-"))||
+           !matches!(mode,"prepare"|"publish"|"cleanup")||backup_digest(sha)?!=sha{
+            return Err("Invalid fixed remote publication tokens".into())
+        }
+        let d=self.remote_parent_dev.ok_or("Missing pinned remote device")?.to_string();
+        let i=self.remote_parent_ino.ok_or("Missing pinned remote inode")?.to_string();
+        let mut child=self.ssh_command().args(["bash","-s","--",mode,parent,stage,&self.remote_file,&d,&i,&bytes.to_string(),sha])
+            .stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
+        let written=(||->Result<()>{child.stdin.take().ok_or("Missing remote control input")?.write_all(REMOTE.as_bytes())?;Ok(())})();
+        if written.is_err(){let _=child.kill();}
+        let exit=child.wait()?;written?;
+        if !exit.success(){return Err("Remote create-only publication not confirmed; inspect dedicated namespace before retry".into())}
+        Ok(())
+    }
+    fn push(&self,local:&Path,stage:&str,rate:Option<u64>)->Result<()>{
+        let ssh=format!("ssh -F /dev/null -T -p {} -i {} -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile={} -o GlobalKnownHostsFile=/dev/null -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no -o ForwardAgent=no -o ClearAllForwardings=yes -o ProxyCommand=none -o ProxyJump=none -o PermitLocalCommand=no -o ControlMaster=no -o ConnectTimeout=20",
+            self.port,self.identity_file.display(),self.known_hosts_file.display());
+        let target=format!("{}@{}:{stage}/payload",self.user,self.host);
+        let mut c=Command::new("rsync");
+        c.args(["--secluded-args","--no-recursive","--no-links","--no-devices","--no-specials","--no-owner","--no-group","--no-times",
+            "--perms","--chmod=F600","--timeout=120","--rsync-path=/usr/bin/rsync","--rsh",&ssh]);
+        if let Some(rate)=rate{
+            if rate<1024||rate>1024*1024*1024{return Err("Rsync pacing requires 1 KiB/s..1 GiB/s".into())}
+            c.arg(format!("--bwlimit={}",rate/1024));
+        }
+        if !c.arg("--").arg(local).arg(target).env_remove("RSYNC_RSH").env_remove("RSYNC_PROXY").env_remove("SSH_AUTH_SOCK")
+            .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status()?.success(){
+            return Err("Rsync staged upload failed; no final publication".into())
+        }
+        Ok(())
+    }
+}
+pub fn write(p:Profile,archive:&Path,identity:&Path,bytes:u64,sha:&str,confirm:&str,restore:bool,rate:Option<u64>)->Result<Value>{
+    p.check()?;let proof=p.stage_proof()?;
+    let name=p.remote_file.rsplit_once('/').ok_or("Missing remote filename")?.1;
+    if confirm!=p.confirmation()?||bytes==0||bytes>if restore{PLAIN}else{CIPHER}||
+       (restore&&!name.starts_with("restored-"))||(!restore&&(!name.starts_with("archive-")||!name.ends_with(".age"))){
+        return Err("Exact new remote rsync filename, parent and role confirmation required".into())
+    }
+    let sha=backup_digest(sha)?;
+    let work=tempfile::Builder::new().prefix("mb-stage-").tempdir_in(&p.ram_stage)?;
+    let local=work.path().join("payload");let mut out=create_private_cipher(&local)?;
+    if restore{
+        let plain=decrypt_pinned_raw(archive,identity,bytes,&sha)?;out.write_all(plain.as_slice())?;
+    }else{
+        pinned_copy(private_cipher(archive)?,&mut out,bytes,&sha)?;
+    }
+    out.sync_all()?;drop(out);
+    if !restore{auth_age(&local,identity)?;}
+    if p.stage_proof()?!=proof{return Err("Local RAM staging identity changed".into())}
+    let stage_name=work.path().file_name().and_then(|v|v.to_str()).filter(|v|part(v)).ok_or("Invalid generated staging name")?;
+    let parent=p.remote_file.rsplit_once('/').ok_or("Missing remote parent")?.0;
+    let stage=format!("{parent}/{stage_name}");
+    p.remote("prepare",&stage,bytes,&sha)?;
+    p.push(&local,&stage,rate)?;
+    p.remote("publish",&stage,bytes,&sha)?;
+    let readback=work.path().join("readback");
+    p.pull(&readback,bytes,rate)?;
+    pinned_copy(private_cipher(&readback)?,std::io::sink(),bytes,&sha)?;
+    if p.stage_proof()?!=proof{return Err("RAM staging changed during readback".into())}
+    p.remote("cleanup",&stage,bytes,&sha)?;
+    Ok(json!({"plugin":"rsync","direction":if restore{"r-out"}else{"b-out"},"bytes":bytes,"sha256":sha,
+        "encrypted":!restore,"create_only":true,"atomic_hardlink_publication":true,"independent_readback":true,
+        "ram_only_local_staging":true,"stage":"preview"}))
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;

@@ -236,3 +236,45 @@ cmp "$W/rsync-source.age" "$W/rsync-recovered.age"
 if rsync_recover "$W/agekey" >/dev/null 2>&1;then echo 'FAIL duplicate rsync recovery';exit 1;fi
 test -z "$(find "$W/ram-stage" -mindepth 1 -print -quit)"
 echo 'PASS genuine rsync over pinned OpenSSH, B-In/R-In non-swappable ramfs, wrong host/hash/key and duplicate refusal'
+
+# All four roles with real rsync plus explicit create-only publication.
+mkdir -m 700 "$W/rsync-out"
+RDEV=$(stat -c %d "$W/rsync-out");RINO=$(stat -c %i "$W/rsync-out")
+jq --arg remote "$W/rsync-out/archive-test.age" --argjson dev "$RDEV" --argjson ino "$RINO" \
+ '.remote_file=$remote|.remote_parent_dev=$dev|.remote_parent_ino=$ino' "$W/rsync.json" > "$W/rsync-out.json"
+BCONF="NEW-RSYNC:127.0.0.1:$PORT:$RUNNER_NAME:$RDEV:$RINO:$W/rsync-out/archive-test.age"
+rsync_upload(){
+ "$CLI" plugins rsync-archive-upload --config "$W/rsync-out.json" --archive "$W/rsync-source.age" --identity "$1" \
+ --expected-bytes "$RCBYTES" --expected-sha256 "$RCSHA" --confirm-target "$2" --json
+}
+if rsync_upload "$W/wrong-age" "$BCONF" >/dev/null 2>&1;then echo 'FAIL wrong key';exit 1;fi
+if rsync_upload "$W/agekey" WRONG >/dev/null 2>&1;then echo 'FAIL wrong target';exit 1;fi
+rsync_upload "$W/agekey" "$BCONF" > "$W/rsync-bout.json"
+cmp "$W/rsync-source.age" "$W/rsync-out/archive-test.age"
+if rsync_upload "$W/agekey" "$BCONF" >/dev/null 2>&1;then echo 'FAIL duplicate B-Out';exit 1;fi
+"$CLI" plugins rsync-archive-recover --config "$W/rsync-out.json" --expected-bytes "$RCBYTES" --expected-sha256 "$RCSHA" \
+ --identity "$W/agekey" --destination "$W/rsync-final.age" --json > "$W/rsync-final.json"
+rsync_restore(){
+ local n="$1";local conf="NEW-RSYNC:127.0.0.1:$PORT:$RUNNER_NAME:$RDEV:$RINO:$W/rsync-out/$n"
+ jq --arg remote "$W/rsync-out/$n" '.remote_file=$remote' "$W/rsync-out.json" > "$W/rsync-target-$n.json"
+ "$CLI" plugins rsync-object-restore --config "$W/rsync-target-$n.json" --archive "$W/rsync-final.age" --identity "$W/agekey" \
+ --expected-bytes "$DATA_BYTES" --expected-sha256 "$DATA_SHA" --confirm-target "$conf" --json
+}
+rsync_restore restored-test.bin > "$W/rsync-rout.json"
+cmp "$W/remote-input.bin" "$W/rsync-out/restored-test.bin"
+if rsync_restore restored-test.bin >/dev/null 2>&1;then echo 'FAIL duplicate R-Out';exit 1;fi
+# Concurrent test shares an immutable prepared config, not a mutable temp file.
+jq --arg remote "$W/rsync-out/restored-race.bin" '.remote_file=$remote' "$W/rsync-out.json" > "$W/rsync-race.json"
+race(){
+ "$CLI" plugins rsync-object-restore --config "$W/rsync-race.json" --archive "$W/rsync-final.age" --identity "$W/agekey" \
+ --expected-bytes "$DATA_BYTES" --expected-sha256 "$DATA_SHA" \
+ --confirm-target "NEW-RSYNC:127.0.0.1:$PORT:$RUNNER_NAME:$RDEV:$RINO:$W/rsync-out/restored-race.bin" --json
+}
+set +e
+race > "$W/rsync-race1.json" 2>/dev/null & A=$!
+race > "$W/rsync-race2.json" 2>/dev/null & B=$!
+wait "$A";RA=$?;wait "$B";RB=$?
+set -e
+test "$(( (RA == 0) + (RB == 0) ))" = 1
+cmp "$W/remote-input.bin" "$W/rsync-out/restored-race.bin"
+echo 'PASS genuine rsync four roles, pinned remote parent, exclusive atomic link publication and independent readback'

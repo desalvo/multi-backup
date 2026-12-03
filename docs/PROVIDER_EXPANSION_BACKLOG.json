@@ -151,11 +151,11 @@
       "tranche": 1,
       "role_status": {
         "b-in": "lab_verified",
-        "b-out": "planned",
+        "b-out": "candidate",
         "r-in": "lab_verified",
-        "r-out": "planned"
+        "r-out": "candidate"
       },
-      "implementation_scope": "Single file rsync over pinned OpenSSH, Linux private ramfs or tmpfs noswap staging, 8/16 MiB, no daemon/write/delete; field acceptance pending.",
+      "implementation_scope": "Single file rsync over pinned OpenSSH, Linux private ramfs or tmpfs noswap staging, 8/16 MiB, no daemon/write/delete; field acceptance pending. B-Out/R-Out candidate uses actual rsync to dedicated owner-only pinned remote POSIX parent, fixed SSH control script and atomic ln -T no-overwrite publication; independent rsync readback, only own staging removed; no daemon.",
       "evidence": "47125124802 actual rsync over pinned OpenSSH and nonswappable ramfs, wrong host/hash/key, duplicate refusal and no residual staging. Write/daemon and other platforms pending."
     },
     {
