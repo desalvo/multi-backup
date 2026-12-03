@@ -1067,6 +1067,8 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
         .route("/api/plugins/dynamic/rescan",post(dynamic_inventory::rescan))
         .route("/api/plugins/dynamic/catalog",get(dynamic_inventory::catalog))
         .route("/api/plugins/dynamic/catalog/refresh",post(dynamic_inventory::catalog_refresh))
+        .route("/api/plugins/dynamic/managed",get(dynamic_inventory::managed))
+        .route("/api/plugins/dynamic/manage",post(dynamic_inventory::manage))
         .route("/api/updates/status",get(release_status::status))
         .route("/api/updates/settings",post(release_status::settings))
         .route("/api/backups",get(backups))
