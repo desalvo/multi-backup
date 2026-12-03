@@ -27,7 +27,7 @@ fn run(path:&std::path::Path,role:Option<u32>)->Result<(),Box<dyn std::error::Er
     }
 }
 #[cfg(windows)]
-fn run(path:&std::path::Path)->Result<(),Box<dyn std::error::Error>>{
+fn run(path:&std::path::Path,role:Option<u32>)->Result<(),Box<dyn std::error::Error>>{
     use std::{ffi::c_void,os::windows::ffi::OsStrExt};
     #[link(name="kernel32")]
     extern "system"{
