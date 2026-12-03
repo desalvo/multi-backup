@@ -839,7 +839,7 @@ mod tests {
             if any_ready {assert!(matches!(plugin.id,
                 "posix"|"s3"|"cephfs"|"rbd"|"iscsi"|"mysql"|
                 "postgresql"|"oracle"|"anti-ransomware-vault"|
-                "webdav"|"ssh"|"sshfs"|"lustre"|"nfs"|"smb"|"glusterfs"|"mail-server"|"tape-library"|"vmware"|"hdfs"|"nvmeof"|"lvm"|"github"|"owncloud"|"nextcloud"|"afs"|"kubernetes"|"pbs"));}
+                "webdav"|"ssh"|"sshfs"|"lustre"|"nfs"|"smb"|"glusterfs"|"mail-server"|"tape-library"|"vmware"|"hdfs"|"nvmeof"|"lvm"|"github"|"owncloud"|"nextcloud"|"afs"|"kubernetes"|"pbs"|"alfresco"));}
         }
         let p=plan(Mode::Backup,"posix","posix").unwrap();
         assert_eq!(p.source_stage,Stage::Ready);
@@ -875,6 +875,7 @@ mod tests {
             ("lvm", [Stage::Ready;4]),
             ("github", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Planned]),
             ("afs", [Stage::Ready,Stage::Preview,Stage::Preview,Stage::Ready]),
+            ("alfresco", [Stage::Preview,Stage::Preview,Stage::Preview,Stage::Ready]),
             ("owncloud", [Stage::Ready;4]),
             ("nextcloud", [Stage::Ready;4]),
             ("mysql", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
@@ -932,7 +933,7 @@ mod tests {
             assert!(d.ready_scope.unwrap().contains("; no "));
             assert!(!plan(Mode::Backup,id,"posix").unwrap().executable);
         }
-        assert_eq!(CATALOG.iter().filter(|p|p.ready_scope.is_some()).count(),28);
+        assert_eq!(CATALOG.iter().filter(|p|p.ready_scope.is_some()).count(),29);
         assert!(plan(Mode::Restore,"posix","webdav").unwrap().executable==false);
     }
     #[test]
