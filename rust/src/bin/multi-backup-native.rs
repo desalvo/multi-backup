@@ -17,6 +17,8 @@ fn usage() -> &'static str {
        multi-backup-native updates rollback-portable --active DIR --rollback DIR --rejected NEW_DIR --binary REL --expected-sha256 OLD_SHA (APP STOPPED)\n\
        multi-backup-native plugins {ssh-output,cloud-dav}-backup --config OWNER_ONLY.json --source DIR --filename NAME.tar.gz.age --recipient AGE_RECIPIENT --identity AGE_KEY [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins {ssh-output,cloud-dav}-restore --config OWNER_ONLY.json --filename NAME.tar.gz.age --identity AGE_KEY --destination NEW_DIR [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins github-repository-backup --repository OWNER/REPO --output-dir PRIVATE --recipient AGE_RECIPIENT --identity AGE_KEY [--json]\n\
+       multi-backup-native plugins github-repository-restore-offline --repository OWNER/REPO --archive ARCHIVE --identity AGE_KEY --destination NEW_DIR [--json]\n\
        multi-backup-native plugins list [--role input|output] [--mode backup|restore] [--json]\n\
        multi-backup-native plugins cluster-resource-backup --profile-json OWNER_ONLY_CLUSTER.json --root STORE --identity AGE_KEY --label LABEL (Kubernetes/OpenShift/OKD/KubeVirt manifests; Preview)\n\
        multi-backup-native plugins mail-server-backup --profile-json OWNER_ONLY_MAIL.json --root STORE --identity AGE_KEY --label LABEL (Dovecot/Cyrus pre-export via pinned SSH; Preview)\n\
@@ -686,6 +688,30 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let result=if command=="tape-write"{multi_backup_core::media_plugins::write_tape(mount,volume,name,file,identity,&limits)?}
             else{multi_backup_core::media_plugins::read_tape(mount,volume,name,file,identity,&limits)?};
         println!("{}",serde_json::to_string_pretty(&result)?);
+        return Ok(());
+    }
+    if family=="plugins" && command=="github-repository-backup" {
+        if password_stdin{return Err("GitHub backup requires explicit age key and gh account".into());}
+        accepted(&flags,&["--repository","--output-dir","--recipient","--identity"])?;
+        let r=github_client::backup_single_repository(
+            Path::new(required(&flags,"--output-dir")?),
+            required(&flags,"--recipient")?,
+            Path::new(required(&flags,"--identity")?),
+            required(&flags,"--repository")?)?;
+        if json{println!("{}",serde_json::to_string_pretty(&r)?);}
+        else{println!("GitHub scoped mirror and metadata encrypted: {}",r["repository"]);}
+        return Ok(());
+    }
+    if family=="plugins" && command=="github-repository-restore-offline" {
+        if password_stdin{return Err("GitHub offline recovery requires age key file".into());}
+        accepted(&flags,&["--repository","--archive","--identity","--destination"])?;
+        let r=github_client::restore_single_offline(
+            Path::new(required(&flags,"--archive")?),
+            Path::new(required(&flags,"--identity")?),
+            Path::new(required(&flags,"--destination")?),
+            required(&flags,"--repository")?)?;
+        if json{println!("{}",serde_json::to_string_pretty(&r)?);}
+        else{println!("GitHub git mirror restored with git fsck to NEW local path");}
         return Ok(());
     }
     if family=="plugins" && command=="ssh-backup" {
