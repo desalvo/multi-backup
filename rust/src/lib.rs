@@ -4,6 +4,7 @@
 //! is no longer a release gate. Complete functional recovery remains mandatory.
 
 pub mod archive;
+pub mod utc_time;
 pub mod chunk_store;
 pub mod portable;
 pub mod parity;
