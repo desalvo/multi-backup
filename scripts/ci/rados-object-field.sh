@@ -18,8 +18,10 @@ tool ceph osd pool set "$POOL" size 3
 # Fail with useful non-secret diagnostics if the disposable lab did not
 # provision msgr2. Never fall back to plaintext msgr1.
 FSID=$(tool ceph fsid)
-tool ceph osd pool ls detail -f json > "$W/rados-pool-list.json"
-POOLID=$(jq -er --arg p "$POOL" '[.[]|select(.pool_name==$p)|.pool] | if length==1 then .[0] else error("Expected one exact pool") end' "$W/rados-pool-list.json")
+# Use documented stable two-column lspools output, not release-specific
+# pool ls detail JSON keys. Reject ambiguous/missing identity.
+tool ceph osd lspools > "$W/rados-pool-list.txt"
+POOLID=$(awk -v pool="$POOL" '$2==pool && $1 ~ /^[0-9]+$/ {id=$1; n++} END {if(n!=1)exit 1;print id}' "$W/rados-pool-list.txt")
 echo "RADOS test pool ID verified: $POOLID"
 # Rook can initially expose only the v1 monmap. Enable v2 using Ceph's
 # official control command on THIS disposable lab only, then verify every
