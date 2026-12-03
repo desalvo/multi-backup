@@ -120,3 +120,7 @@ select{color:#f3f6ff;background:#0a1f49;border:1px solid #7286bd;
 
 #release-banner:not([hidden]){position:sticky;bottom:0;z-index:5;padding:1rem;margin-top:1rem;border:1px solid #d9a441;border-radius:.6rem;background:#fff2cf;color:#342609;box-shadow:0 -4px 16px #0002}
 #release-banner p{margin:.35rem 0}#release-banner a{color:#174c89;text-decoration:underline}
+
+#plugin-update-banner[hidden]{display:none}
+#plugin-update-banner:not([hidden]){padding:.8rem;margin:0 0 1rem;border:1px solid #d9a441;border-radius:.6rem;background:#fff2cf;color:#342609}
+#plugin-update-banner a{color:#174c89;text-decoration:underline}

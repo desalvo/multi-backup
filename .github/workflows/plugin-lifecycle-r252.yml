@@ -1,0 +1,65 @@
+name: Independent plugin lifecycle r252
+on:
+  push:
+    branches: ['feature/rc-plugin-lifecycle-r252']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: plugin-lifecycle-r252-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  signed-catalog:
+    uses: ./.github/workflows/dynamic-plugins-v1.yml
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+          - runner: macos-15-intel
+            arch: x86_64
+          - runner: macos-15
+            arch: aarch64
+          - runner: windows-2025
+            arch: x86_64
+          - runner: windows-11-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libgl1-mesa-dev libx11-dev libxi-dev
+      - name: Require actual native target
+        shell: bash
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          host="$(rustc -vV | sed -n 's/^host: //p')"
+          test "${host%%-*}" = "$EXPECTED_ARCH"
+      - run: cargo test --locked --manifest-path rust-desktop/Cargo.toml
+  security:
+    uses: ./.github/workflows/security-scan-reusable.yml
+  lifecycle-gate:
+    if: always()
+    needs: [signed-catalog, desktop, security]
+    runs-on: ubuntu-24.04
+    env:
+      CATALOG: ${{ needs.signed-catalog.result }}
+      DESKTOP: ${{ needs.desktop.result }}
+      SECURITY: ${{ needs.security.result }}
+    steps:
+      - run: |
+          set -euo pipefail
+          for name in CATALOG DESKTOP SECURITY; do
+            printf '%s: %s\n' "$name" "${!name}" >> "$GITHUB_STEP_SUMMARY"
+            test "${!name}" = success || failed=1
+          done
+          test "${failed:-0}" = 0
