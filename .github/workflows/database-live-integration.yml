@@ -66,6 +66,7 @@ jobs:
         run: |
           set -euo pipefail
           cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-postgresql -p multi-backup-plugin-mysql
           cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-postgresql -p multi-backup-plugin-mysql
           cargo test --locked --manifest-path rust/Cargo.toml --test database_live_roundtrip -- --nocapture
       - name: Ensure no plaintext dump files were put in checkout
