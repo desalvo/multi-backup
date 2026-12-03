@@ -282,6 +282,7 @@ def build(lang, screenshots, out, catalog, covers, reserve_approved_cover=False)
                 for i,provider in enumerate(catalog,1):
                     work=workflows[provider["id"]]
                     op.provider_chapter(story,provider,work[locale],work["commands"],locale,core,i)
+                op.expansion_chapters(story,locale)
                 story.append(op.para("Illustrazioni dei flussi operativi" if it else "Operational workflow illustrations","h1"))
                 inserted=True
             # These diagrams and images illustrate cross-cutting workflows,

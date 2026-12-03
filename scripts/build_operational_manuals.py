@@ -447,6 +447,67 @@ def provider_chapter(story, p, localized, commands, lang, core, number, usages=N
     block(story,"Comandi dedicati" if it else "Dedicated commands","; ".join(command_key(n) for n in commands))
     story.append(para(p["notes"],"small"))
 
+
+EXP_ROLES=("b-in","b-out","r-in","r-out")
+EXP_LABELS={"it":{"lab_verified":"Lab PASS","field_verified":"Field PASS","candidate":"Candidato","planned":"Previsto","unsupported":"N/A"},
+            "en":{"lab_verified":"Lab PASS","field_verified":"Field PASS","candidate":"Candidate","planned":"Planned","unsupported":"N/A"}}
+EXP_COLORS={"lab_verified":"#dce9f8","field_verified":"#dce9f8","candidate":"#fff0c7","planned":"#f2e0d7","unsupported":"#e7ebef"}
+def expansion_data():
+    raw=json.loads((ROOT/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_text(encoding="utf-8"))
+    rows=raw["proposals"];work=load("expansion-workflows.json")
+    assert len(rows)==53 and len({p["id"] for p in rows})==53
+    assert sum(len(p["roles"]) for p in rows)==156
+    implemented={p["id"] for p in rows if any(v!="planned" for v in p["role_status"].values())}
+    assert set(work)==implemented,(set(work),implemented)
+    usage=cli_usages()
+    for pid,w in work.items():
+        assert w["access"] in SCOPE_LABELS["en"]
+        for cmd in w["commands"]:
+            assert command_key(cmd) in usage,(pid,cmd)
+        for lang in ("it","en"):
+            assert all(w[lang][k].strip() for k in ("source","backup","restore","retention"))
+    return rows,work,usage
+
+def expansion_chapters(story,lang,include_commands=False):
+    it=lang=="it"
+    rows,work,usage=expansion_data()
+    story.extend([para("Espansione approvata: perimetro di sviluppo" if it else "Approved expansion: development scope","h1"),
+                  para("53 plugin aggiuntivi, separati dal catalogo compilato. Lab PASS non equivale a READY, firma o disponibilità in GUI. Usare soltanto in ambiente autorizzato di collaudo; non installare moduli non firmati." if it else
+                       "53 additional providers, separate from the compiled catalogue. Lab PASS is not READY, signing or GUI availability. Use only in an authorized test environment; never install unsigned modules.")])
+    for n,p in enumerate(sorted(rows,key=lambda x:(x["tranche"],x["id"])),1):
+        states=[p["role_status"].get(r,"unsupported") for r in EXP_ROLES]
+        story.extend([para(f"Expansion {n:02d} / {p['id']}","h1"),
+                      para(p["title"]+"  |  Tranche "+str(p["tranche"]),"subtitle"),
+                      para("Adapter in sviluppo, nessun bundle indipendente rilasciato." if it else "Development adapter, no independent bundle released.","small"),
+                      table(["B-In","B-Out","R-In","R-Out"],[[EXP_LABELS[lang][v] for v in states]],[42.5*mm]*4,
+                            [EXP_COLORS[v] for v in states])])
+        if p["id"] in work:
+            w=work[p["id"]];localized=w[lang]
+            story.append(para(SCOPE_LABELS[lang][w["access"]],"small"))
+            for k,il,el in [("source","Sorgente e prerequisiti","Source and prerequisites"),
+                           ("backup","Come eseguire il backup","How to back up"),
+                           ("restore","Come eseguire il restore","How to restore"),
+                           ("retention","Retention e gestione","Retention and management")]:
+                block(story,il if it else el,localized[k])
+            block(story,"Gestione del plugin" if it else "Manage plugin",
+                  "Disponibile come candidato CLI nel core di sviluppo; integrazione runtime firmato, grant e GUI ancora da completare. Nessun aggiornamento indipendente." if it else
+                  "Development core CLI candidate; signed runtime, grants and GUI integration still pending. No independent upgrade.")
+            story.append(para(("Comandi: " if it else "Commands: ")+"; ".join(command_key(cmd) for cmd in w["commands"]),"small"))
+            if p.get("evidence"):
+                story.append(para(("Evidenza CI: " if it else "CI evidence: ")+p["evidence"],"small"))
+            if include_commands:
+                for cmd in w["commands"]:
+                    story.append(para(usage[command_key(cmd)],"code"))
+        else:
+            story.append(para("Non ancora implementato: non eseguire backup, restore, purge o installazione. Requisiti canonici (EN) da soddisfare prima della disponibilità." if it else
+                              "Not implemented: no backup, restore, purge or installation operation available. Qualification required before availability.","small"))
+            story.append(para(p["qualification"]))
+    story.append(para("Matrice dell'espansione" if it else "Expansion role matrix","h1"))
+    story.append(table(["ID","B-In","B-Out","R-In","R-Out"],
+        [[p["id"]]+[EXP_LABELS[lang][p["role_status"].get(r,"unsupported")] for r in EXP_ROLES] for p in sorted(rows,key=lambda x:(x["tranche"],x["id"]))],
+        [50*mm]+[30*mm]*4))
+
+
 def build_server(path, lang, metadata, catalog, workflows, general, usages, counts, screenshots, architecture, photos):
     it=lang=="it"
     title="Manuale operativo server" if it else "Server operations handbook"
@@ -492,6 +553,7 @@ def build_server(path, lang, metadata, catalog, workflows, general, usages, coun
         for n in w["commands"]:
             key=command_key(n)
             command_index.setdefault(key,[]).append(pid)
+    expansion_chapters(story,lang,include_commands=True)
     story.extend([para("Appendice - sintassi CLI" if it else "Appendix - CLI syntax","h1"),
                   para("Sintassi estratta dal sorgente CLI di questo build. Sostituire tutti i segnaposto; non copiare comandi distruttivi senza verifica della destinazione. I profili JSON devono seguire lo schema del relativo adapter. Le operazioni Preview richiedono laboratorio isolato." if it else
                        "Syntax from this build's CLI source. Replace all placeholders; never copy destructive commands without target verification. JSON profiles must follow the relevant adapter schema. Preview operations require isolated lab.")])
@@ -514,6 +576,12 @@ def build_architecture(path,lang,metadata,architecture,counts,screenshots,photos
                            "Logical diagram: arrows indicate dependency/order, not physical wiring or topology.","small")])
     story.extend([para("Qualificazione dei ruoli" if it else "Role qualification","h1"),
                   ReadinessChart(counts,lang),para("Conteggi effettivi del catalogo, non benchmark." if it else "Actual catalog counts, not benchmarks.","small")])
+    expansion_rows,_,_=expansion_data()
+    exp_counts=Counter(v for p in expansion_rows for v in p["role_status"].values())
+    story.extend([para("Qualificazione dell'espansione" if it else "Expansion qualification","h1"),
+                  para("90 provider approvati: 37 nel catalogo compilato e 53 nell'espansione. Le qualificazioni restano distinte." if it else "90 approved providers: 37 compiled and 53 expansion. Qualification remains separate."),
+                  AtlasDiagram([["53 expansion providers"],["Planned","Candidate","Lab / field verified"],["Signed lifecycle + grants + GUI + release gate"],["READY only after promotion"]]),
+                  table(["State","Roles"],[[EXP_LABELS[lang][k],v] for k,v in sorted(exp_counts.items())],[115*mm,55*mm])])
     for photo in photos:photo_panel(story,photo,lang)
     # Architecture UI references use the exact same source captures as the handbook.
     add_screenshots(story,screenshots,lang,("web-cluster-fixture.png","desktop-plugins.png","desktop-vault.png"))
@@ -537,8 +605,11 @@ def main():
     usages=cli_usages()
     verify_inputs(catalog,workflows,architecture,general,usages)
     counts=Counter(p[f] for p in catalog for f in FIELDS)
+    expansion_rows,_,_=expansion_data()
     metadata={"schema":1,"sha":args.sha,"core":core,"run_id":args.run_id,
-              "providers":len(catalog),"ready_providers":sum(any(p[f]=="ready" for f in FIELDS) for p in catalog),
+              "providers":len(catalog),"expansion_providers":len(expansion_rows),
+              "expansion_role_counts":dict(Counter(v for p in expansion_rows for v in p["role_status"].values())),
+              "expansion_backlog_sha256":hashlib.sha256((ROOT/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_bytes()).hexdigest(),"ready_providers":sum(any(p[f]=="ready" for f in FIELDS) for p in catalog),
               "role_counts":dict(counts),"diagrams":len(architecture),
               "inputs":{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(DATA.glob("*.json"))},
               "catalog_sha256":hashlib.sha256(args.catalog.read_bytes()).hexdigest(),

@@ -23,6 +23,8 @@ def main():
     parser.add_argument("--catalog",type=Path,required=True)
     args=parser.parse_args()
     ids={p["id"] for p in json.loads(args.catalog.read_text())}
+    expansion_ids={p["id"] for p in json.loads((Path(__file__).resolve().parents[2]/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_text())["proposals"]}
+    assert len(expansion_ids)==53
     report={}
     for path in sorted(args.directory.glob("*.pdf")):
         with fitz.open(path) as doc:
@@ -33,6 +35,8 @@ def main():
             if "Architecture" not in path.name:
                 observed=[m.group(1) for m in chapters if m]
                 assert len(observed)==len(ids) and set(observed)==ids,(path,observed)
+                expanded=[m.group(1) for _,title,_ in toc if (m:=re.fullmatch(r"Expansion \d+ / (.+)",title))]
+                assert len(expanded)==len(expansion_ids) and set(expanded)==expansion_ids,(path,expanded)
                 assert not any("Mail server e Tape" in title or "Mail servers and Tape" in title for _,title,_ in toc),path
             links=[link for page in doc for link in page.get_links() if link.get("kind")==fitz.LINK_GOTO]
             assert len(links)>=len(toc) and all(0<=link.get("page",-1)<len(doc) for link in links),path
@@ -47,5 +51,5 @@ def main():
                 "toc_entries":len(toc),"linked_destinations":len(links)}
     assert len(report)==6,report
     (args.directory/"LAYOUT-AUDIT.json").write_text(json.dumps(report,indent=2)+"\n")
-    print("PASS six PDFs: exact individual chapters, linked compact index, internal page fill",json.dumps(report))
+    print("PASS six PDFs: exact 37 compiled + 53 separate expansion chapters, linked compact index, internal page fill",json.dumps(report))
 if __name__=="__main__":main()
