@@ -14,7 +14,7 @@ use std::{
     time::Duration,
 };
 use tempfile::{NamedTempFile, TempDir};
-use ureq::{Agent, AgentBuilder, Response};
+use ureq::{Agent, Response};
 
 pub type DropboxResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 fn err(message: &'static str) -> Box<dyn std::error::Error + Send + Sync> {
@@ -176,7 +176,7 @@ impl DropboxClient {
         if token.trim().len() < 12 || token.contains('\n') || token.contains('\r') {
             return Err(err("Dropbox access token is absent or malformed"));
         }
-        let agent = AgentBuilder::new()
+        let agent = crate::http_tls::agent_builder()
             .timeout_connect(Duration::from_secs(15))
             .timeout_read(Duration::from_secs(180))
             .timeout_write(Duration::from_secs(120))

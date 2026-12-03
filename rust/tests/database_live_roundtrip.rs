@@ -1,6 +1,8 @@
 //! Real PostgreSQL + MariaDB container CI integration for native Rust CLI.
 //! This is a LIVE database test when MULTI_BACKUP_LIVE_DATABASE_CI=1.
 //! Normal core CI skips it (no implicit external host/network required).
+//! The live database lab requires Unix file modes and Unix database tooling.
+#![cfg(unix)]
 use multi_backup_core::chunk_store::{Store,DEFAULT_CHUNK};
 use serde_json::{json,Value};
 use std::{fs,os::unix::fs::PermissionsExt,path::Path,process::{Command,Output}};

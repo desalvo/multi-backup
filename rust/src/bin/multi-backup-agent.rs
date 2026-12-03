@@ -228,7 +228,7 @@ fn request(config:&Config,method:&str,route:&str,body:Option<&Path>,
     }else{wire::hex_sha(b"")};
     let headers=signed_headers(config,method,route,&expected,metadata)?;
     let endpoint=format!("{}{}",config.server_url.trim_end_matches('/'),route);
-    let agent=ureq::AgentBuilder::new().timeout_connect(Duration::from_secs(20))
+    let agent=multi_backup_core::http_tls::agent_builder().timeout_connect(Duration::from_secs(20))
         .timeout_read(Duration::from_secs(300))
         .timeout_write(Duration::from_secs(300)).redirects(0).build();
     let mut r=agent.request(method,&endpoint);

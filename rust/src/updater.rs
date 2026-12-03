@@ -96,7 +96,7 @@ fn rc_number(tag:&str)->Option<u64>{
 }
 
 fn agent() -> ureq::Agent {
-    ureq::AgentBuilder::new()
+    crate::http_tls::agent_builder()
         .redirects(0)
         .timeout_connect(Duration::from_secs(15))
         .timeout_read(Duration::from_secs(60))

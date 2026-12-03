@@ -278,7 +278,7 @@ impl Client {
         // Signed S3 requests must never follow a server-supplied Location to
         // another authority or path: redirects can leak authorization or
         // change the capability being exercised.
-        let agent=ureq::AgentBuilder::new().redirects(0).timeout_connect(Timeout::from_secs(10))
+        let agent=crate::http_tls::agent_builder().redirects(0).timeout_connect(Timeout::from_secs(10))
             .timeout_read(Timeout::from_secs(120)).build();
         let mut req=agent.request(method,&url).set("Authorization",&auth);
         for (key,value) in headers {

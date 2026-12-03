@@ -11,7 +11,7 @@ use std::{
     time::Duration,
 };
 use tempfile::TempDir;
-use ureq::{Agent, AgentBuilder};
+use ureq::{Agent};
 
 pub type RestoreResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 fn err(message: &'static str) -> Box<dyn std::error::Error + Send + Sync> {
@@ -118,7 +118,7 @@ impl DropboxWriter {
             return Err(err("Dropbox write token not provided"));
         }
         let result=Self {
-            agent: AgentBuilder::new()
+            agent: crate::http_tls::agent_builder()
                 .timeout_connect(Duration::from_secs(20))
                 .timeout_read(Duration::from_secs(180))
                 .timeout_write(Duration::from_secs(180))

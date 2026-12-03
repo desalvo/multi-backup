@@ -85,7 +85,7 @@ pub fn backup(c:&Config,root:&Path,identity:&Path,label:&str)->Result<LogicalBac
     let token=std::str::from_utf8(&secret)?.trim();
     if token.is_empty()||!token.bytes().all(|b|b.is_ascii_graphic()){return Err("Invalid API token".into());}
     let auth=Zeroizing::new(format!("Bearer {token}"));
-    let client=ureq::AgentBuilder::new().redirects(0).timeout_connect(Duration::from_secs(10))
+    let client=crate::http_tls::agent_builder().redirects(0).timeout_connect(Duration::from_secs(10))
         .timeout_read(Duration::from_secs(30)).timeout(Duration::from_secs(90)).build();
     let mut budget=crate::execution_policy::StreamBudget::new(c.limits.max_transfer_bytes_per_sec)?;
     let mut lists=serde_json::Map::new();let mut total=0usize;
