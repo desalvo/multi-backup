@@ -82,6 +82,8 @@ fn usage() -> &'static str {
        multi-backup-native plugins rados-object-backup|rados-archive-recover --config PRIVATE.json --object KEY --version VERSION --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT|--identity AGE_KEY --destination NEW.age [--json]\n\
        multi-backup-native plugins rados-archive-upload|rados-object-restore --config PRIVATE.json --object KEY --archive FILE.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --confirm-target NEW-RADOS:FSID:POOL_ID:NAMESPACE:KEY [--json]\n\
        multi-backup-native plugins swift-object-backup|swift-archive-recover --config PRIVATE.json --object KEY --etag ETAG --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT|--identity AGE_KEY --destination NEW.age [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins snapshot-archive-upload --config PRIVATE.json --filename snapshot-NAME.age --archive FILE.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --confirm-target NEW-SNAPSHOT-ARCHIVE:PROVIDER:IDENTITIES:DEV:INO:NAME [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins snapshot-archive-recover --config PRIVATE.json --filename snapshot-NAME.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --destination NEW.age [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins snapshot-stream-backup --config PRIVATE.json --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT --destination NEW.age [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins native-object-backup|native-object-recover --config PRIVATE.json --object KEY --version ETAG_OR_GENERATION --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT|--identity AGE_KEY --destination NEW.age [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins native-object-upload|native-object-restore --config PRIVATE.json --object KEY --archive FILE.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --confirm-target NEW-OBJECT:PROVIDER:ACCOUNT:BUCKET:KEY [--max-transfer-bps RATE] [--json]\n\
@@ -431,6 +433,21 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             if importing{Some(required(&flags,"--recipient")?)}else{None},
             if importing{None}else{Some(Path::new(required(&flags,"--identity")?))},
             flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?)?;
+        println!("{}",serde_json::to_string_pretty(&r)?);return Ok(());
+    }
+    if family=="plugins" && matches!(command,"snapshot-archive-upload"|"snapshot-archive-recover"){
+        if password_stdin{return Err("Snapshot archive requires separate age identity".into());}
+        let p=multi_backup_core::snapshot_archive::Profile::load(Path::new(required(&flags,"--config")?))?;
+        let n=required(&flags,"--filename")?;let bytes=required(&flags,"--expected-bytes")?.parse()?;
+        let sha=required(&flags,"--expected-sha256")?;let identity=Path::new(required(&flags,"--identity")?);
+        let rate=flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?;
+        let r=if command=="snapshot-archive-upload"{
+            accepted(&flags,&["--config","--filename","--archive","--identity","--expected-bytes","--expected-sha256","--confirm-target","--max-transfer-bps"])?;
+            multi_backup_core::snapshot_archive::upload(p,n,Path::new(required(&flags,"--archive")?),identity,bytes,sha,required(&flags,"--confirm-target")?,rate)?
+        }else{
+            accepted(&flags,&["--config","--filename","--identity","--expected-bytes","--expected-sha256","--destination","--max-transfer-bps"])?;
+            multi_backup_core::snapshot_archive::recover(p,n,identity,bytes,sha,Path::new(required(&flags,"--destination")?),rate)?
+        };
         println!("{}",serde_json::to_string_pretty(&r)?);return Ok(());
     }
     if family=="plugins" && command=="snapshot-stream-backup"{

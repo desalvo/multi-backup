@@ -5,3 +5,7 @@ IT: Profilo privato con provider `zfs`, snapshot dataset@tag, GUID pool e snapsh
 EN: Private exact dataset snapshot and pool/snapshot GUIDs; full nonrecursive native send, pinned bytes/SHA, age encryption without plaintext spool. Verify identity before/after and process exit before new-file publication. B-Out/R-In/R-Out, incrementals, lifecycle integration pending. Explicit administrative/delegated authority; no automatic deletion.
 
 Lab evidence: CI 47124198148 native-snapshot (zfs) passed genuine ZFS pool, full send and independent receive, content/mode/hardlink plus preserved snapshot GUID. B-In lab only; plugin R-Out still Planned.
+
+## B-Out / R-In candidate
+
+IT: Deposito separato su dataset/subvolume nativo identificato da GUID/UUID e dev/inode della directory privata multi-backup-archives. snapshot-archive-upload autentica age e SHA prima di creare il nuovo file, verifica la rilettura; snapshot-archive-recover verifica byte/SHA e age prima della pubblicazione locale. Nessuna cancellazione, sovrascrittura o receive nativa. Conservare ricevute e hash indipendenti; archivi incompleti richiedono riconciliazione amministrativa. EN: Dedicated native dataset/subvolume and pinned private archive namespace; authenticated create-only ciphertext upload, independent readback and pinned age recovery to a new local file. No native receive or automatic purge.

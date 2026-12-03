@@ -392,11 +392,11 @@
       "tranche": 1,
       "role_status": {
         "b-in": "lab_verified",
-        "b-out": "planned",
-        "r-in": "planned",
+        "b-out": "candidate",
+        "r-in": "candidate",
         "r-out": "planned"
       },
-      "implementation_scope": "Native full snapshot send, independent bytes/SHA, age stream, no plaintext spool, no receive/incremental yet.",
+      "implementation_scope": "Native full snapshot send, independent bytes/SHA, age stream, no plaintext spool, no receive/incremental yet. Ciphertext archive B-Out/R-In candidate on pinned native dataset/subvolume with descriptor-held private namespace; no receive/incremental yet.",
       "evidence": "47124198148 native-snapshot (zfs) PASS: full native send and independent native receive content, mode, hardlink and snapshot GUID."
     },
     {
@@ -414,11 +414,11 @@
       "tranche": 1,
       "role_status": {
         "b-in": "lab_verified",
-        "b-out": "planned",
-        "r-in": "planned",
+        "b-out": "candidate",
+        "r-in": "candidate",
         "r-out": "planned"
       },
-      "implementation_scope": "Native full snapshot send, independent bytes/SHA, age stream, no plaintext spool, no receive/incremental yet.",
+      "implementation_scope": "Native full snapshot send, independent bytes/SHA, age stream, no plaintext spool, no receive/incremental yet. Ciphertext archive B-Out/R-In candidate on pinned native dataset/subvolume with descriptor-held private namespace; no receive/incremental yet.",
       "evidence": "47123349452 native-snapshot (btrfs) PASS: mounted actual Btrfs full send, independent receive verified data, file mode and hardlink; plugin R-Out still Planned."
     },
     {

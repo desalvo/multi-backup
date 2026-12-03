@@ -13,20 +13,20 @@ pub enum Profile{
     Zfs{snapshot:String,pool_guid:String,snapshot_guid:String},
     Btrfs{snapshot:PathBuf,filesystem_uuid:String,subvolume_uuid:String,subvolume_id:u64}
 }
-fn part(s:&str)->bool{
+pub(crate) fn part(s:&str)->bool{
     !s.is_empty()&&s.len()<=128&&!s.starts_with('-')&&!s.starts_with('.')&&!s.contains("..")&&
         s.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'-'|b'_'|b'.'))
 }
-fn guid(s:&str)->bool{s.len()<=20&&s.parse::<u64>().is_ok_and(|n|n>0)}
-fn uuid(s:&str)->bool{
+pub(crate) fn guid(s:&str)->bool{s.len()<=20&&s.parse::<u64>().is_ok_and(|n|n>0)}
+pub(crate) fn uuid(s:&str)->bool{
     s.len()==36&&s.bytes().enumerate().all(|(i,b)|if matches!(i,8|13|18|23){b==b'-'}else{b.is_ascii_hexdigit()})
 }
-fn output(program:&str,args:&[&str])->Result<String>{
+pub(crate) fn output(program:&str,args:&[&str])->Result<String>{
     let out=Command::new(program).args(args).env("LC_ALL","C").stdin(Stdio::null()).stderr(Stdio::null()).output()?;
     if !out.status.success()||out.stdout.len()>262144{return Err("Native snapshot identity query failed".into())}
     Ok(String::from_utf8(out.stdout)?)
 }
-fn btrfs_show(raw:&str)->Result<(String,u64)>{
+pub(crate) fn btrfs_show(raw:&str)->Result<(String,u64)>{
     let mut uid=None;let mut id=None;
     for line in raw.lines(){
         let line=line.trim();
