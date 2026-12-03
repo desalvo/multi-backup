@@ -216,3 +216,33 @@ pub fn package_dir(root:&Path,plugin:&str)->Result<PathBuf>{
     directory(root)?;
     Ok(root.join(plugin))
 }
+
+/// A local immutable inventory snapshot for discovery, not execution admission.
+/// Each scan re-reads the current policy; a failed policy or directory read
+/// publishes an empty inventory rather than retaining stale approvals.
+pub struct Registry{
+    root:PathBuf,policy:PathBuf,
+    snapshot:std::sync::RwLock<Inventory>,
+    refresh:std::sync::Mutex<()>,
+}
+impl Registry{
+    pub fn new(root:PathBuf,policy:PathBuf)->Result<Self>{
+        if !root.is_absolute()||!policy.is_absolute(){
+            return Err("Module root and authorization policy must be absolute paths".into());
+        }
+        Ok(Self{root,policy,snapshot:std::sync::RwLock::new(Inventory::default()),
+            refresh:std::sync::Mutex::new(())})
+    }
+    pub fn snapshot(&self)->Result<Inventory>{
+        Ok(self.snapshot.read().map_err(|_|"Module registry unavailable")?.clone())
+    }
+    pub fn rescan(&self)->Result<Inventory>{
+        let _lock=self.refresh.lock().map_err(|_|"Module rescan unavailable")?;
+        let next=Policy::load(&self.policy).and_then(|policy|scan(&self.root,&policy));
+        let mut current=self.snapshot.write().map_err(|_|"Module registry unavailable")?;
+        match next{
+            Ok(inventory)=>{*current=inventory.clone();Ok(inventory)},
+            Err(e)=>{*current=Inventory::default();Err(e)}
+        }
+    }
+}
