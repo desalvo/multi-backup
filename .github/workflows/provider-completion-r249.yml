@@ -1,0 +1,108 @@
+name: Consolidated r249 provider acceptance
+on:
+  push:
+    branches: ['feature/rc-provider-completion']
+    paths:
+      - '.github/workflows/provider-completion-r249.yml'
+      - 'rust/src/plugins.rs'
+      - 'scripts/ci/readiness-r240.py'
+      - 'rust-desktop/src/main.rs'
+      - '.github/workflows/scoped-ready-r218.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: provider-completion-r249-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  san:
+    uses: ./.github/workflows/san-provider-preview.yml
+  ssh:
+    uses: ./.github/workflows/ssh-live-bidirectional-r206.yml
+  cloud-dav:
+    uses: ./.github/workflows/cloud-dav-live-r208.yml
+  github-source:
+    uses: ./.github/workflows/github-real-source-r207.yml
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+          - runner: macos-15-intel
+            arch: x86_64
+          - runner: macos-15
+            arch: aarch64
+          - runner: windows-2025
+            arch: x86_64
+          - runner: windows-11-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Build native age and age-keygen from pinned Go modules
+        shell: pwsh
+        env:
+          GOSUMDB: sum.golang.org
+          GOPROXY: https://proxy.golang.org
+        run: |
+          $ErrorActionPreference = 'Stop'
+          go install filippo.io/age/cmd/age@v1.3.2
+          if ($LASTEXITCODE -ne 0) { throw 'age build failed' }
+          go install filippo.io/age/cmd/age-keygen@v1.3.2
+          if ($LASTEXITCODE -ne 0) { throw 'age-keygen build failed' }
+          $bin = (go env GOBIN).Trim()
+          if (!$bin) { $bin = Join-Path (go env GOPATH).Trim() 'bin' }
+          Add-Content -Path $env:GITHUB_PATH -Value $bin
+      - name: Native architecture
+        shell: bash
+        run: |
+          rustc -vV | grep -E '^host: ${{ matrix.arch }}-'
+          age --version
+          age-keygen --version
+      - run: cargo check --locked --manifest-path rust/Cargo.toml --all-targets
+      - run: 'cargo test --locked --manifest-path rust/Cargo.toml --lib plugins::'
+      - run: git diff --exit-code -- rust/Cargo.lock
+      - name: Record compiled catalog scope checks
+        run: echo 'Native core and role matrix passed on this host'
+  desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libgl1-mesa-dev libx11-dev libxi-dev
+      - run: cargo test --locked --manifest-path rust-desktop/Cargo.toml no_catalog_source_is_implicitly_production_ready
+  gate:
+    if: always()
+    needs: [san, ssh, cloud-dav, github-source, native, desktop]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require each source-matched result
+        env:
+          SAN: ${{ needs.san.result }}
+          SSH: ${{ needs.ssh.result }}
+          DAV: ${{ needs.cloud-dav.result }}
+          GITHUB_SOURCE: ${{ needs.github-source.result }}
+          NATIVE: ${{ needs.native.result }}
+          DESKTOP: ${{ needs.desktop.result }}
+        run: |
+          set -euo pipefail
+          for name in SAN SSH DAV GITHUB_SOURCE NATIVE DESKTOP; do
+            printf '%s: %s\n' "$name" "${!name}" >> "$GITHUB_STEP_SUMMARY"
+            test "${!name}" = success || failed=1
+          done
+          test "${failed:-0}" = 0
+          echo 'Bounded provider acceptance only; mandatory overall security and production gate still apply.' >> "$GITHUB_STEP_SUMMARY"

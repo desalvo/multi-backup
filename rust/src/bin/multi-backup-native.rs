@@ -1,8 +1,8 @@
 //! Standalone native Rust encrypted backup CLI. Native plugin execution is
 //! the primary development path; Python data migration is optional.
 #[cfg(target_os="linux")]
-use multi_backup_core::{nvmeof_snapshot, iscsi_snapshot, iscsi_new_lun, pve_media, pve_guest_restore, pbs_pve_guest_restore, pbs_native};
-use multi_backup_core::{portable, chunk_store, archive, archive_management, checkpoint_audit, dropbox_client, dropbox_hash, icloud_drive, cloud_drive, github_client, journal, remote_restore, updater, vault, immutable_vault, worm_vault, s3_vault, plugins, virtualization_inventory, hypervisor_inventory, vmware_ovf, ovirt_imageio, plugin_executor, mounted_output, webdav_output, ssh_input, oracle_rman, rbd_native, fs_metadata_archive, backup_chain, account_restore, scheduler, afs_volume, database, execution_policy::ExecutionLimits};
+use multi_backup_core::{fc_snapshot, lvm_snapshot, block_archive, nvmeof_snapshot, iscsi_snapshot, iscsi_new_lun, pve_media, pve_guest_restore, pbs_pve_guest_restore, pbs_native};
+use multi_backup_core::{portable, chunk_store, archive, archive_management, checkpoint_audit, dropbox_client, dropbox_hash, icloud_drive, cloud_drive, github_client, journal, remote_restore, updater, vault, immutable_vault, worm_vault, s3_vault, plugins, virtualization_inventory, hypervisor_inventory, vmware_ovf, ovirt_imageio, plugin_executor, mounted_output, webdav_output, ssh_input, ssh_output, cloud_dav, oracle_rman, rbd_native, fs_metadata_archive, backup_chain, account_restore, scheduler, afs_volume, database, execution_policy::ExecutionLimits};
 use zeroize::Zeroizing;
 use std::io::{self, Read};
 use std::{collections::BTreeMap, env, path::{Path,Component}, process};
@@ -15,6 +15,10 @@ fn usage() -> &'static str {
        multi-backup-native updates check|stage --channel rc|stable|early-release [--directory PRIVATE]\n\
        multi-backup-native updates activate-portable --active DIR --candidate DIR --rollback NEW_DIR --binary REL --expected-sha256 SHA (APP STOPPED; portable only)\n\
        multi-backup-native updates rollback-portable --active DIR --rollback DIR --rejected NEW_DIR --binary REL --expected-sha256 OLD_SHA (APP STOPPED)\n\
+       multi-backup-native plugins {ssh-output,cloud-dav}-backup --config OWNER_ONLY.json --source DIR --filename NAME.tar.gz.age --recipient AGE_RECIPIENT --identity AGE_KEY [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins {ssh-output,cloud-dav}-restore --config OWNER_ONLY.json --filename NAME.tar.gz.age --identity AGE_KEY --destination NEW_DIR [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins github-repository-backup --repository OWNER/REPO --output-dir PRIVATE --recipient AGE_RECIPIENT --identity AGE_KEY [--json]\n\
+       multi-backup-native plugins github-repository-restore-offline --repository OWNER/REPO --archive ARCHIVE --identity AGE_KEY --destination NEW_DIR [--json]\n\
        multi-backup-native plugins list [--role input|output] [--mode backup|restore] [--json]\n\
        multi-backup-native plugins cluster-resource-backup --profile-json OWNER_ONLY_CLUSTER.json --root STORE --identity AGE_KEY --label LABEL (Kubernetes/OpenShift/OKD/KubeVirt manifests; Preview)\n\
        multi-backup-native plugins mail-server-backup --profile-json OWNER_ONLY_MAIL.json --root STORE --identity AGE_KEY --label LABEL (Dovecot/Cyrus pre-export via pinned SSH; Preview)\n\
@@ -61,6 +65,15 @@ fn usage() -> &'static str {
        multi-backup-native plugins pve-media-restore-offline --root STORE --identity KEY --id HASH --destination NEW_DIR [--json]\n\
        multi-backup-native plugins pbs-disk-backup --snapshot-json PBS.json --root STORE --identity KEY --label NAME [--json] (official PBS client VM image to age chunks)\n\
        multi-backup-native plugins pbs-disk-restore-offline --root STORE --identity KEY --id HASH --destination NEW_DIR [--json]\n\
+       multi-backup-native plugins {lvm,fc-lvm}-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins {lvm,fc-lvm}-restore-new-lv --config OWNER_ONLY.json --root STORE --identity AGE_KEY --id HASH --confirm-target NEW-LV:VG_UUID/NEW_LV [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins lvm-restore-image --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json]\n\
+       multi-backup-native plugins {fc,lvm,nvmeof}-output-backup --config OWNER_ONLY.json --source DIR --filename NAME.tar.gz.age --recipient AGE_RECIPIENT --identity AGE_KEY [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins {fc,lvm,nvmeof}-output-restore --config OWNER_ONLY.json --filename NAME.tar.gz.age --identity AGE_KEY --destination NEW_DIR [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins fc-restore-blank-lun --config OWNER_ONLY.json --root STORE --identity AGE_KEY --id HASH --confirm-target BLANK-FC:WWPN:LUN:WWID:BYTES [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins nvmeof-restore-blank-namespace --config OWNER_ONLY.json --root STORE --identity AGE_KEY --id HASH --confirm-target BLANK-NVME:NQN:NSID:WWID:BYTES [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins fc-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--max-transfer-bps RATE] [--json] (read-only FC LUN preview)\n\
+       multi-backup-native plugins fc-restore-image --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json] (offline raw image only)\n\
        multi-backup-native plugins nvmeof-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--json] (read-only NVMe/TCP preview)\n\
        multi-backup-native plugins nvmeof-restore-image --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json] (offline raw image only)\n\
        multi-backup-native plugins iscsi-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--json] (read-only attested iSCSI LUN to age chunks)\n\
@@ -401,12 +414,99 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         return Ok(());
     }
     #[cfg(target_os="linux")]
+    if family=="plugins" && matches!(command,"lvm-snapshot-backup"|"fc-lvm-snapshot-backup") {
+        if password_stdin{return Err("LVM requires owner-only snapshot attestation".into());}
+        accepted(&flags,&["--snapshot-json","--root","--identity","--label","--max-transfer-bps"])?;
+        let snap=lvm_snapshot::Snapshot::load(Path::new(required(&flags,"--snapshot-json")?))?;
+        if command=="fc-lvm-snapshot-backup"&&snap.volume.fc_backing.is_empty(){return Err("FC+LVM requires pinned backing FC devices".into());}
+        let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
+        let result=lvm_snapshot::backup(&snap,Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),required(&flags,"--label")?,&limits)?;
+        if json{println!("{}",serde_json::to_string_pretty(&result)?);}else{println!("Encrypted LVM snapshot: {}",result.backup_id);}
+        return Ok(());
+    }
+    #[cfg(target_os="linux")]
+    if family=="plugins" && matches!(command,"lvm-restore-new-lv"|"fc-lvm-restore-new-lv") {
+        if password_stdin{return Err("New LV restore requires a file-based age identity".into());}
+        accepted(&flags,&["--config","--root","--identity","--id","--confirm-target","--max-transfer-bps"])?;
+        let target=lvm_snapshot::NewLv::load(Path::new(required(&flags,"--config")?))?;
+        if command=="fc-lvm-restore-new-lv"&&target.fc_backing.is_empty(){return Err("FC+LVM requires pinned backing FC devices".into());}
+        let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
+        let result=lvm_snapshot::restore_new_lv(Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),required(&flags,"--id")?,&target,required(&flags,"--confirm-target")?,&limits)?;
+        if json{println!("{}",serde_json::to_string_pretty(&result)?);}else{println!("Verified newly created LV: {}",result.device);}
+        return Ok(());
+    }
+    #[cfg(target_os="linux")]
+    if family=="plugins" && command=="lvm-restore-image" {
+        if password_stdin{return Err("LVM requires age identity".into());}
+        accepted(&flags,&["--root","--identity","--id","--destination"])?;
+        let result=lvm_snapshot::restore_image(Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),required(&flags,"--id")?,Path::new(required(&flags,"--destination")?))?;
+        if json{println!("{}",serde_json::to_string_pretty(&result)?);}else{println!("Recovered offline LV image: {}",result.backup_id);}
+        return Ok(());
+    }
+    #[cfg(target_os="linux")]
+    if family=="plugins" && matches!(command,"fc-output-backup"|"lvm-output-backup"|"fc-output-restore"|"lvm-output-restore"|"nvmeof-output-backup"|"nvmeof-output-restore") {
+        if password_stdin{return Err("Block archive requires owner-only config and age identity".into());}
+        let backup=command.ends_with("-backup");
+        if backup{accepted(&flags,&["--config","--source","--filename","--recipient","--identity","--max-transfer-bps"])?;}else{accepted(&flags,&["--config","--filename","--identity","--destination","--max-transfer-bps"])?;}
+        let cfg=block_archive::Config::load(Path::new(required(&flags,"--config")?))?;
+        let expected=if command.starts_with("fc-"){"fc"}else if command.starts_with("nvmeof-"){"nvmeof"}else{"lvm"};
+        if cfg.provider()!=expected{return Err("Configured provider differs from CLI".into());}
+        let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
+        let key=Path::new(required(&flags,"--identity")?);
+        let name=required(&flags,"--filename")?;
+        let result=if backup{block_archive::backup(&cfg,Path::new(required(&flags,"--source")?),name,required(&flags,"--recipient")?,key,&limits)?}
+        else{block_archive::restore(&cfg,name,key,Path::new(required(&flags,"--destination")?),&limits)?};
+        if json{println!("{}",serde_json::to_string_pretty(&result)?);}else{println!("Verified {} encrypted archive: {}",result.provider,result.archive);}
+        return Ok(());
+    }
+    #[cfg(target_os="linux")]
+    if family=="plugins" && command=="fc-snapshot-backup" {
+        if password_stdin{return Err("FC requires an owner-only snapshot attestation".into());}
+        accepted(&flags,&["--snapshot-json","--root","--identity","--label","--max-transfer-bps"])?;
+        let snapshot=fc_snapshot::Snapshot::load(Path::new(required(&flags,"--snapshot-json")?))?;
+        let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
+        let item=fc_snapshot::backup_limited(&snapshot,Path::new(required(&flags,"--root")?),
+            Path::new(required(&flags,"--identity")?),required(&flags,"--label")?,&limits)?;
+        if json{println!("{}",serde_json::to_string_pretty(&item)?);}
+        else{println!("Verified read-only FC LUN encrypted: {}",item.backup_id);}
+        return Ok(());
+    }
+    #[cfg(target_os="linux")]
+    if family=="plugins" && command=="fc-restore-image" {
+        if password_stdin{return Err("FC offline restore requires an age identity".into());}
+        accepted(&flags,&["--root","--identity","--id","--destination"])?;
+        let item=fc_snapshot::restore_new_local(Path::new(required(&flags,"--root")?),
+            Path::new(required(&flags,"--identity")?),required(&flags,"--id")?,
+            Path::new(required(&flags,"--destination")?))?;
+        if json{println!("{}",serde_json::to_string_pretty(&item)?);}
+        else{println!("Encrypted FC image restored into NEW local directory: {}",item.backup_id);}
+        return Ok(());
+    }
+    #[cfg(target_os="linux")]
+    if family=="plugins" && matches!(command,"fc-restore-blank-lun"|"nvmeof-restore-blank-namespace") {
+        if password_stdin{return Err("Raw SAN recovery requires an explicit identity and owner-only target attestation".into());}
+        accepted(&flags,&["--config","--root","--identity","--id","--confirm-target","--max-transfer-bps"])?;
+        let root=Path::new(required(&flags,"--root")?);let key=Path::new(required(&flags,"--identity")?);
+        let id=required(&flags,"--id")?;let confirm=required(&flags,"--confirm-target")?;
+        let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
+        let value=if command.starts_with("fc-"){
+            let target=fc_snapshot::FcDevice::load(Path::new(required(&flags,"--config")?))?;
+            serde_json::to_value(fc_snapshot::restore_blank_lun(root,key,id,&target,confirm,&limits)?)?
+        }else{
+            let target=nvmeof_snapshot::NvmeDevice::load(Path::new(required(&flags,"--config")?))?;
+            serde_json::to_value(nvmeof_snapshot::restore_blank_namespace(root,key,id,&target,confirm,&limits)?)?
+        };
+        if json{println!("{}",serde_json::to_string_pretty(&value)?);}else{println!("Verified recovery to explicitly provisioned blank SAN target");}
+        return Ok(());
+    }
+    #[cfg(target_os="linux")]
     if family=="plugins" && command=="nvmeof-snapshot-backup" {
         if password_stdin{return Err("NVMe/TCP requires an owner-only snapshot attestation".into());}
-        accepted(&flags,&["--snapshot-json","--root","--identity","--label"])?;
+        accepted(&flags,&["--snapshot-json","--root","--identity","--label","--max-transfer-bps"])?;
         let snapshot=nvmeof_snapshot::Snapshot::load(Path::new(required(&flags,"--snapshot-json")?))?;
-        let item=nvmeof_snapshot::backup(&snapshot,Path::new(required(&flags,"--root")?),
-            Path::new(required(&flags,"--identity")?),required(&flags,"--label")?)?;
+        let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
+        let item=nvmeof_snapshot::backup_limited(&snapshot,Path::new(required(&flags,"--root")?),
+            Path::new(required(&flags,"--identity")?),required(&flags,"--label")?,&limits)?;
         if json{println!("{}",serde_json::to_string_pretty(&item)?);}
         else{println!("Verified read-only NVMe/TCP namespace encrypted: {}",item.backup_id);}
         return Ok(());
@@ -610,6 +710,30 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         println!("{}",serde_json::to_string_pretty(&result)?);
         return Ok(());
     }
+    if family=="plugins" && command=="github-repository-backup" {
+        if password_stdin{return Err("GitHub backup requires explicit age key and gh account".into());}
+        accepted(&flags,&["--repository","--output-dir","--recipient","--identity"])?;
+        let r=github_client::backup_single_repository(
+            Path::new(required(&flags,"--output-dir")?),
+            required(&flags,"--recipient")?,
+            Path::new(required(&flags,"--identity")?),
+            required(&flags,"--repository")?)?;
+        if json{println!("{}",serde_json::to_string_pretty(&r)?);}
+        else{println!("GitHub scoped mirror and metadata encrypted: {}",r["repository"]);}
+        return Ok(());
+    }
+    if family=="plugins" && command=="github-repository-restore-offline" {
+        if password_stdin{return Err("GitHub offline recovery requires age key file".into());}
+        accepted(&flags,&["--repository","--archive","--identity","--destination"])?;
+        let r=github_client::restore_single_offline(
+            Path::new(required(&flags,"--archive")?),
+            Path::new(required(&flags,"--identity")?),
+            Path::new(required(&flags,"--destination")?),
+            required(&flags,"--repository")?)?;
+        if json{println!("{}",serde_json::to_string_pretty(&r)?);}
+        else{println!("GitHub git mirror restored with git fsck to NEW local path");}
+        return Ok(());
+    }
     if family=="plugins" && command=="ssh-backup" {
         if password_stdin {return Err("SSH requires a pinned external key file, not console password".into());}
         accepted(&flags,&["--config","--root","--identity","--label","--top-namespace","--max-transfer-bps"])?;
@@ -625,25 +749,46 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         else {println!("Pinned SSH input encrypted and verified: {}",backup.id);}
         return Ok(());
     }
+    if family=="plugins" && matches!(command,"ssh-output-backup"|"ssh-output-restore"|"cloud-dav-backup"|"cloud-dav-restore") {
+        if password_stdin{return Err("Provider requires explicit external identity and configured credentials".into());}
+        let backup=command.ends_with("-backup");
+        if backup{accepted(&flags,&["--config","--source","--filename","--recipient","--identity","--max-transfer-bps"])?;}else{accepted(&flags,&["--config","--filename","--identity","--destination","--max-transfer-bps"])?;}
+        let key=Path::new(required(&flags,"--identity")?);
+        let name=required(&flags,"--filename")?;
+        let rate=flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?;
+        let value=if command.starts_with("ssh-"){
+            let mut cfg=ssh_output::Config::load(Path::new(required(&flags,"--config")?))?;
+            if let Some(rate)=rate{cfg.max_transfer_bps=Some(cfg.max_transfer_bps.map_or(rate,|old|old.min(rate)));}
+            if backup{serde_json::to_value(ssh_output::backup(&cfg,Path::new(required(&flags,"--source")?),name,required(&flags,"--recipient")?,key)?)?}
+            else{serde_json::json!({"provider":cfg.transport.as_deref().unwrap_or("ssh"),"restored_members":ssh_output::restore(&cfg,name,key,Path::new(required(&flags,"--destination")?))?,"verified":true})}
+        }else{
+            let mut cfg=cloud_dav::Config::load(Path::new(required(&flags,"--config")?))?;
+            if let Some(rate)=rate{cfg.max_transfer_bps=Some(cfg.max_transfer_bps.map_or(rate,|old|old.min(rate)));}
+            if backup{serde_json::to_value(cloud_dav::backup(cfg,Path::new(required(&flags,"--source")?),name,required(&flags,"--recipient")?,key)?)?}
+            else{cloud_dav::restore(cfg,name,key,Path::new(required(&flags,"--destination")?))?}
+        };
+        if json{println!("{}",serde_json::to_string_pretty(&value)?);}else{println!("Encrypted provider operation verified");}
+        return Ok(());
+    }
     if family=="plugins" && command=="webdav-http-backup" {
         if password_stdin {return Err("WebDAV credentials must use environment variable".into());}
-        accepted(&flags,&["--config","--source","--filename","--recipient","--identity"])?;
+        accepted(&flags,&["--config","--source","--filename","--recipient","--identity","--max-transfer-bps"])?;
         let cfg=webdav_output::Config::load(Path::new(required(&flags,"--config")?))?;
-        let receipt=webdav_output::backup_directory(cfg,
+        let receipt=webdav_output::backup_directory_limited(cfg,
             Path::new(required(&flags,"--source")?),
             required(&flags,"--filename")?,required(&flags,"--recipient")?,
-            Path::new(required(&flags,"--identity")?))?;
+            Path::new(required(&flags,"--identity")?),flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?)?;
         if json {println!("{}",serde_json::to_string_pretty(&receipt)?);}
         else {println!("WebDAV encrypted upload confirmed by independent HTTPS GET: {}",receipt.remote_file);}
         return Ok(());
     }
     if family=="plugins" && command=="webdav-http-restore" {
         if password_stdin {return Err("WebDAV credentials must use environment variable".into());}
-        accepted(&flags,&["--config","--filename","--identity","--destination"])?;
+        accepted(&flags,&["--config","--filename","--identity","--destination","--max-transfer-bps"])?;
         let cfg=webdav_output::Config::load(Path::new(required(&flags,"--config")?))?;
-        let members=webdav_output::restore_archive(cfg,
+        let members=webdav_output::restore_archive_limited(cfg,
             required(&flags,"--filename")?,Path::new(required(&flags,"--identity")?),
-            Path::new(required(&flags,"--destination")?))?;
+            Path::new(required(&flags,"--destination")?),flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?)?;
         if json {println!("{}",serde_json::json!({"restored_members":members,"provider":"webdav"}));}
         else {println!("WebDAV remote archive authenticated, {} members restored into NEW destination",members);}
         return Ok(());

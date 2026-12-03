@@ -1,4 +1,4 @@
-name: Multi Backup r218 - 20 bounded READY in 36-provider catalog and POSIX acceptance
+name: Multi Backup r218 - 25 bounded READY in 37-provider catalog and POSIX acceptance
 on:
   workflow_call:
   workflow_dispatch:
@@ -13,8 +13,14 @@ jobs:
     uses: ./.github/workflows/cloud-files-r241.yml
   hdfs:
     uses: ./.github/workflows/hdfs-live-r242.yml
+  github-scoped:
+    uses: ./.github/workflows/github-real-source-r207.yml
+  ssh-output:
+    uses: ./.github/workflows/ssh-live-bidirectional-r206.yml
+  cloud-dav:
+    uses: ./.github/workflows/cloud-dav-live-r208.yml
   scoped-ready:
-    needs: [vmware-vcsim, vmware-vmdk, cloud-files, hdfs]
+    needs: [vmware-vcsim, vmware-vmdk, cloud-files, hdfs, github-scoped, ssh-output, cloud-dav]
     if: always()
     name: Native Rust READY roles, exact dispatcher and age restore
     runs-on: ubuntu-24.04
@@ -26,9 +32,12 @@ jobs:
           VMDK: ${{ needs.vmware-vmdk.result }}
           CLOUD: ${{ needs.cloud-files.result }}
           HDFS: ${{ needs.hdfs.result }}
+          GITHUB_SCOPE: ${{ needs.github-scoped.result }}
+          SSH_OUT: ${{ needs.ssh-output.result }}
+          DAV_VENDOR: ${{ needs.cloud-dav.result }}
         run: |
           set -euo pipefail
-          test "$VC" = success && test "$VMDK" = success && test "$CLOUD" = success && test "$HDFS" = success
+          test "$VC" = success && test "$VMDK" = success && test "$CLOUD" = success && test "$HDFS" = success && test "$GITHUB_SCOPE" = success && test "$SSH_OUT" = success && test "$DAV_VENDOR" = success
       - uses: actions/checkout@v4
       - name: Real age and native executable prerequisites
         run: |
@@ -38,15 +47,15 @@ jobs:
       - name: Run native provider policy, source signatures and POSIX end-to-end tests
         run: |
           set -euo pipefail
-          cargo test --manifest-path rust/Cargo.toml --lib plugins -- --nocapture
-          cargo test --manifest-path rust/Cargo.toml --lib media_plugins
-          cargo test --manifest-path rust/Cargo.toml --lib execution_policy
-          cargo test --manifest-path rust/Cargo.toml --lib plugin_executor
-          cargo test --manifest-path rust/Cargo.toml --test plugin_dispatch_roundtrip -- --nocapture
+          cargo test --locked --manifest-path rust/Cargo.toml --lib plugins -- --nocapture
+          cargo test --locked --manifest-path rust/Cargo.toml --lib media_plugins
+          cargo test --locked --manifest-path rust/Cargo.toml --lib execution_policy
+          cargo test --locked --manifest-path rust/Cargo.toml --lib plugin_executor
+          cargo test --locked --manifest-path rust/Cargo.toml --test plugin_dispatch_roundtrip -- --nocapture
       - name: Check compiled native catalog matches the current audited role matrix
         run: |
           set -euo pipefail
-          cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
           BIN=rust/target/debug/multi-backup-native
           "$BIN" plugins list --json > /tmp/mb-r215.json
           "$BIN" plugins plan --mode backup --input posix --output posix --json > /tmp/posix-backup.json
@@ -56,7 +65,7 @@ jobs:
           mod=runpy.run_path('scripts/ci/readiness-r240.py')
           catalog=json.load(open('/tmp/mb-r215.json'))
           roles=mod['READY_ROLES']
-          assert len(catalog)==36
+          assert len(catalog)==37
           observed={}
           for p in catalog:
               stages=tuple(p[x] for x in mod['FIELDS'])
@@ -72,7 +81,7 @@ jobs:
               p=json.load(open('/tmp/posix-'+mode+'.json'))
               assert p['executable'] and not p['preview_executable']
               assert p['confirmation_required_before_writes']
-          print('PASS r218 compiled Rust catalog: 20 candidate scoped READY providers and 16 not READY')
+          print('PASS r218 compiled Rust catalog: 25 candidate scoped READY providers and 12 not READY')
           PY
           python3 scripts/ci/readiness-r240.py --catalog /tmp/mb-r215.json --out plugin-readiness
       - uses: actions/upload-artifact@v4

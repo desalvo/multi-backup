@@ -1,7 +1,7 @@
 //! Direct HTTPS/WebDAV ciphertext B-Out and restore input. This avoids
 //! davfs2 delayed writeback while preserving no-overwrite semantics.
 //! Only age ciphertext is uploaded; no raw user files or passwords in logs.
-use crate::archive;
+use crate::{archive,execution_policy::{ExecutionLimits,ThrottledReader}};
 use base64::Engine as _;
 use serde::{Deserialize,Serialize};
 use sha2::{Digest,Sha256};
@@ -78,10 +78,13 @@ struct Client{
     agent:Agent,
     config:Config,
     auth:Zeroizing<String>,
+    limits:ExecutionLimits,
 }
 impl Client {
-    fn new(config:Config)->Result<Self>{
+    fn new(config:Config,rate:Option<u64>)->Result<Self>{
         config.check()?;
+        let limits=ExecutionLimits{max_transfer_bytes_per_sec:rate,..Default::default()};
+        limits.check_host()?;
         let pass=Zeroizing::new(std::env::var("MULTI_BACKUP_WEBDAV_PASSWORD")?);
         if pass.is_empty() || pass.len()>4096 ||
            pass.bytes().any(|c|c==b'\r'||c==b'\n') {
@@ -94,7 +97,7 @@ impl Client {
                 .timeout_read(Duration::from_secs(180))
                 .timeout_write(Duration::from_secs(180))
                 .redirects(0).build(),
-            config,auth:Zeroizing::new(format!("Basic {}",token.as_str()))
+            config,auth:Zeroizing::new(format!("Basic {}",token.as_str())),limits
         })
     }
     fn request(&self,method:&str,name:&str)->Result<ureq::Request>{
@@ -125,7 +128,7 @@ impl Client {
             .set("Content-Type","application/octet-stream")
             .set("Content-Length",&size.to_string())
             .set("If-None-Match","*")
-            .send(File::open(source)?);
+            .send(ThrottledReader::new(File::open(source)?,self.limits.clone())?);
         match response{
             Ok(r) if r.status()==201=>Ok(()),
             Ok(_)=>Err("WebDAV did not confirm creation of a NEW object; outcome requires inspection".into()),
@@ -139,7 +142,7 @@ impl Client {
         if response.status()!=200 {
             return Err("Independent HTTPS/WebDAV GET did not return 200".into());
         }
-        let mut reader=response.into_reader();
+        let mut reader=ThrottledReader::new(response.into_reader(),self.limits.clone())?;
         let mut hasher=Sha256::new();
         let mut buf=[0u8;65536];
         let mut total=0u64;
@@ -162,7 +165,7 @@ impl Client {
         let response=self.request("GET",name)?.call()
             .map_err(|_|"WebDAV encrypted archive GET rejected")?;
         if response.status()!=200 {return Err("WebDAV GET must return HTTP 200".into());}
-        let mut reader=response.into_reader();
+        let mut reader=ThrottledReader::new(response.into_reader(),self.limits.clone())?;
         let mut dest=OpenOptions::new().write(true).create_new(true).open(path)?;
         let bytes=std::io::copy(&mut reader.take(maximum+1),&mut dest)?;
         if bytes>maximum{return Err("WebDAV encrypted download exceeds limit".into());}
@@ -192,8 +195,12 @@ fn temp_archive(path:&Path)->Result<(TempDir,PathBuf)>{
 }
 pub fn backup_directory(config:Config,source:&Path,filename:&str,
     recipient:&str,identity:&Path)->Result<Receipt>{
+    backup_directory_limited(config,source,filename,recipient,identity,None)
+}
+pub fn backup_directory_limited(config:Config,source:&Path,filename:&str,
+    recipient:&str,identity:&Path,rate:Option<u64>)->Result<Receipt>{
     basename(filename)?;
-    let client=Client::new(config)?;
+    let client=Client::new(config,rate)?;
     // Fail early before locally encrypting sensitive sources.
     let side_name=format!("{filename}.sha256");
     client.assert_absent(filename)?;
@@ -218,11 +225,15 @@ pub fn backup_directory(config:Config,source:&Path,filename:&str,
 }
 pub fn restore_archive(config:Config,filename:&str,identity:&Path,
     destination:&Path)->Result<usize>{
+    restore_archive_limited(config,filename,identity,destination,None)
+}
+pub fn restore_archive_limited(config:Config,filename:&str,identity:&Path,
+    destination:&Path,rate:Option<u64>)->Result<usize>{
     basename(filename)?;
     if fs::symlink_metadata(destination).is_ok(){
         return Err("WebDAV restore refuses an existing destination".into());
     }
-    let client=Client::new(config)?;
+    let client=Client::new(config,rate)?;
     let (temp,local)=temp_archive(Path::new(filename))?;
     let side_name=format!("{filename}.sha256");
     client.get_into(&side_name,&PathBuf::from(format!("{}.sha256",local.display())),4096)?;

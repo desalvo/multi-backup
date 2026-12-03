@@ -284,10 +284,27 @@ CHAPTERS = {
     ],
     [
       "Connettori",
+      "GitHub, SSH e cloud DAV",
+      "Identità fissate e archivi cifrati con recupero verificato.",
+      [
+        "GitHub: il comando github-repository-backup acquisisce un singolo repository autorizzato con Git mirror, tentativo completo LFS e metadati in due archivi age. github-repository-restore-offline controlla il nome del repository, verifica Git fsck in staging privato e pubblica una nuova directory. LFS non vuoto, organizzazioni private e creazione remota restano da qualificare.",
+        "SSH: ssh-backup legge un file con dimensione e hash indipendenti. ssh-output-backup/restore supportano archiviazione cifrata in una nuova directory remota, host key fissata, banda limitabile e rilettura; il profilo sftp non usa shell, richiede un nodo Unix. Non è restore plaintext remoto.",
+        "ownCloud/Nextcloud: cloud-dav-backup/restore verifica prodotto e stato HTTPS alla stessa origine DAV, poi usa PUT condizionale e GET indipendente con chiave age. Limite di banda via profilo o CLI; nessuna sovrascrittura. Revisioni, ACL e dati delle applicazioni non sono inclusi."
+      ],
+      [
+        "Autorizza il singolo account o repository, salva i profili in file privati e verifica la CA o host key.",
+        "Scegli una nuova destinazione e imposta i limiti di trasferimento.",
+        "Verifica la ricevuta e prova il ripristino in una directory nuova."
+      ],
+      "Le operazioni sono CLI dedicate; il dispatcher generico e il restore remoto in chiaro non vengono abilitati automaticamente. Staging Git locale privato; nessun token nei comandi o nei log.",
+      ["diagram",["Sorgente","Identità fissata","Archivio age","Rilettura"]]
+    ],
+    [
+      "Connettori",
       "Macchine virtuali, SAN e cluster",
       "Acquisisci entità con identità e snapshot verificati.",
       [
-        "PVE/PBS, VMware e oVirt usano profili e formati specifici: inventario, media di backup o esportazione secondo il provider. RBD e iSCSI richiedono snapshot o device isolati; FC e NVMe-oF non sono sostituti automaticamente equivalenti.",
+        "PVE/PBS, VMware e oVirt usano profili e formati specifici: inventario, media di backup o esportazione secondo il provider. RBD e iSCSI richiedono snapshot o device isolati. Per NVMe/TCP il percorso dedicato accetta solo namespace esterni quiescenti e read-only, NQN/NSID/WWID e SHA-256 indipendenti, e recupera un file immagine in una directory nuova. Fibre Channel è in anteprima: richiede un LUN read-only a percorso singolo, WWPN initiator/target, LUN, WWID, lunghezza e SHA-256 verificati; non scrive sui LUN. Il ripristino raw verso namespace NVMe/TCP o LUN FC predisposti e completamente azzerati è in anteprima: richiede conferma esplicita, esclusività e rilettura. Multipath e provisioning automatico non sono qualificati; il percorso LVM è descritto nel capitolo seguente.",
         "Kubernetes, OpenShift/OKD e KubeVirt consentono l'esportazione dei manifest selezionati con token a privilegi minimi, paginazione limitata e frequenza API configurabile; non acquisiscono automaticamente Secret, dischi VM, PVC o etcd."
       ],
       [
@@ -305,6 +322,23 @@ CHAPTERS = {
           "Nuova entità"
         ]
       ]
+    ],
+    [
+      "Connettori",
+      "Fibre Channel e LVM: sorgenti e destinazioni",
+      "Separa il trasporto SAN dalla gestione dei volumi logici.",
+      [
+        "B-In FC raw: presenta al nodo Linux un LUN quiescente read-only, con WWPN initiator/target, LUN, WWID, lunghezza e SHA-256 indipendenti. B-In LVM: prepara uno snapshot RO con UUID di VG/LV e digest; per FC+LVM vincola anche tutti i device FC sottostanti. L'immagine cifrata si recupera in una directory nuova.",
+        "B-Out e R-In: monta un filesystem ext4/XFS dedicato su LUN FC diretto oppure LV (anche su FC). Usa il profilo fc-output-backup/restore o lvm-output-backup/restore. Scrittura di soli archivi age nuovi, rilettura e verifica, marker SHA-256 finale e limite di banda configurabile.",
+        "LVM non clustered e cluster-local usano VG locali; shared-exclusive e HA-exclusive richiedono un VG DLM/sanlock e un lock LV esclusivo. Per cluster-shared, il B-In raw richiede sempre lock esclusivo dello snapshot; B-Out/R-In condivisi in anteprima richiedono GFS2 lock_dlm, VG DLM, quorum Corosync e STONITH configurato. Mai ext4/XFS con attivazione condivisa. L'amministratore deve garantire fencing effettivo; il controllo non lo sostituisce."
+      ],
+      [
+        "Prepara snapshot o filesystem su nodo autorizzato; non usare un volume di sistema.",
+        "Fissa UUID, identità FC, mountpoint e chiave in configurazioni private; verifica il profilo e il lock.",
+        "Esegui il backup e controlla la ricevuta; ripristina in una nuova directory, non su un device esistente."
+      ],
+      "Anteprima: il comando lvm-restore-new-lv può creare un LV nuovo in un VG locale con conferma esplicita, senza sovrascrivere. Il recupero FC raw su LUN nuova completamente vuota è in anteprima; provisioning automatico, ripristino raw clustered, multipath, fencing automatico e failover cluster non sono qualificati. Il nodo Linux esegue l'I/O; i client remoti non montano direttamente SAN.",
+      ["diagram",["FC / disco","PV / VG / LV","Snapshot o mount","Archivio age"]]
     ],
     [
       "Connettori",
@@ -787,10 +821,27 @@ CHAPTERS = {
     ],
     [
       "Connectors",
+      "GitHub, SSH and cloud DAV",
+      "Pinned identities and verified encrypted archive recovery.",
+      [
+        "GitHub: github-repository-backup imports one authorized repository using a Git mirror, full LFS fetch attempt and separate age metadata archive. github-repository-restore-offline verifies the requested repo name, runs Git fsck in private staging and publishes a new directory. Nonempty LFS, private organizations and remote creation remain unqualified.",
+        "SSH: ssh-backup reads one independently size/hash-pinned file. ssh-output-backup/restore use a new remote ciphertext folder, pinned host key, configurable bandwidth and independent readback; SFTP profile is shell-less and requires a Unix node. No remote plaintext restore.",
+        "ownCloud/Nextcloud: cloud-dav-backup/restore verifies vendor identity and health on the same HTTPS origin as DAV, then performs conditional PUT and independent GET with age verification. Profile or CLI bandwidth limit, no overwrite. Revisions, ACLs and application data are not included."
+      ],
+      [
+        "Authorize only the selected account or repository, use private profiles and verify CA or host key.",
+        "Choose a new target and set transfer limits.",
+        "Inspect the receipt and test recovery into a new directory."
+      ],
+      "Dedicated CLI operations do not enable generic dispatch or remote plaintext restore. Git uses private local staging; no tokens in command arguments or logs.",
+      ["diagram",["Source","Pinned identity","Age archive","Readback"]]
+    ],
+    [
+      "Connectors",
       "Virtual machines, SAN and clusters",
       "Capture entities using verified identities and snapshots.",
       [
-        "PVE/PBS, VMware and oVirt use specific profiles and formats: inventory, backup media or exports depending on the provider. RBD and iSCSI require snapshots or isolated devices; FC and NVMe-oF are not interchangeable automatically.",
+        "PVE/PBS, VMware and oVirt use specific profiles and formats: inventory, backup media or exports depending on the provider. RBD and iSCSI require snapshots or isolated devices. The dedicated NVMe/TCP path accepts only externally quiesced read-only namespaces with pinned NQN/NSID/WWID, size and independent SHA-256; recovery creates an image file in a new directory. Fibre Channel is a preview requiring a single-path read-only LUN, pinned initiator/target WWPN, LUN, WWID, length and SHA-256. Neither writes to remote LUNs. Raw recovery onto explicitly provisioned fully zero-filled NVMe/TCP or FC targets is preview, requiring exact confirmation, exclusive access and readback. Multipath and automatic provisioning are not qualified; the following chapter covers LVM.",
         "Kubernetes, OpenShift/OKD and KubeVirt can export selected manifests using a least-privilege token, bounded pagination and request pacing; they do not automatically capture Secrets, VM disks, PVCs or etcd."
       ],
       [
@@ -808,6 +859,23 @@ CHAPTERS = {
           "New entity"
         ]
       ]
+    ],
+    [
+      "Connectors",
+      "Fibre Channel and LVM: sources and destinations",
+      "Separate SAN transport from logical volume management.",
+      [
+        "Raw FC B-In: expose an externally quiesced read-only LUN to Linux, with pinned initiator/target WWPN, LUN, WWID, independent length and SHA-256. LVM B-In: prepare a read-only snapshot with VG/LV UUIDs and digest; for FC-backed LVM also pin all underlying FC devices. Recover the encrypted image into a new directory.",
+        "B-Out and R-In: mount a dedicated ext4/XFS filesystem on a direct FC LUN or LV (including FC-backed LVM). Use fc-output-backup/restore or lvm-output-backup/restore. New age archives only, independent readback, final SHA-256 marker and configurable bandwidth limit.",
+        "Local and cluster-local LVM use local VGs; shared-exclusive and HA-exclusive require a DLM/sanlock VG with an exclusive LV lock. For cluster-shared, raw B-In always requires exclusive snapshot activation; shared B-Out/R-In preview requires GFS2 lock_dlm, a DLM VG, Corosync quorum and configured STONITH. Never use ext4/XFS with shared activation. Administrators must ensure effective fencing; preflight checks do not replace it."
+      ],
+      [
+        "Prepare a snapshot or filesystem on an authorized node; never use a system volume.",
+        "Pin UUIDs, FC identity, mountpoint and key in private configurations; verify profile and lock.",
+        "Run the backup and verify the receipt; recover into a new directory, never an existing device."
+      ],
+      "Preview: lvm-restore-new-lv can create a fresh LV in a local VG with explicit confirmation and no overwrite. Raw FC recovery on a separately provisioned blank LUN is preview; automated provisioning, clustered raw restore, multipath, automated fencing and cluster failover acceptance are not qualified. Linux nodes perform I/O; remote clients do not mount SAN directly.",
+      ["diagram",["FC / disk","PV / VG / LV","Snapshot or mount","Age archive"]]
     ],
     [
       "Connectors",

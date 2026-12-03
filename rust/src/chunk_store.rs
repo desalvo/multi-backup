@@ -1283,7 +1283,7 @@ impl Store {
 /// operator can still modify underlying files. Real ransomware resistance
 /// requires an independently permissioned append-only vault.
 impl Store {
-    fn app_lock(&self) -> Res<File> {
+    pub(crate) fn app_lock(&self) -> Res<File> {
         let lock=self.root.join(".lock");
         match fs::symlink_metadata(&lock) {
             Ok(meta) if !meta.file_type().is_file() => return Err("Unsafe store lock".into()),
