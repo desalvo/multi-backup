@@ -445,7 +445,7 @@ fn dav_absent_url(client:&Client,url:&str)->Result<()>{
     }
 }
 fn dav_collection_put(client:&Client,url:&str,token:&str,data:&[u8])->Result<()>{
-    let condition=Zeroizing::new(format!("({token})"));
+    let condition=Zeroizing::new(format!("<{}> ({token})",client.config.endpoint));
     let r=client.agent.request("PUT",url).set("Authorization",client.auth.as_str())
         .set("If",condition.as_str()).set("If-None-Match","*")
         .set("Content-Type","application/octet-stream")
@@ -469,6 +469,17 @@ fn attest_collection_lock(client:&Client,token:&str)->Result<()>{
     }
     match client.agent.request("PUT",url).set("Authorization",client.auth.as_str()).send_bytes(b"synthetic forbidden"){
         Err(ureq::Error::Status(423|412,_))=>{},
+        // Apache DAV reports a 424 child plus 423 locked parent via
+        // Multi-Status for an unmapped child. This is not a success.
+        Ok(r) if r.status()==207=>{
+            let mut raw=Vec::new();
+            r.into_reader().take(16385).read_to_end(&mut raw)?;
+            let xml=std::str::from_utf8(&raw)?;
+            if raw.len()>16384||!xml.contains("<D:status>HTTP/1.1 423 Locked</D:status>")||
+                !xml.contains("<D:status>HTTP/1.1 424 Failed Dependency</D:status>"){
+                return Err("DAV unexpected tokenless child multistatus".into());
+            }
+        },
         _=>return Err("DAV inherited lock failed to deny tokenless child creation".into()),
     }
     dav_absent_url(client,url)?;
@@ -479,7 +490,7 @@ fn attest_collection_lock(client:&Client,token:&str)->Result<()>{
             Err(ureq::Error::Status(423|412,_))=>{},
             _=>return Err("DAV inherited lock failed to deny tokenless child overwrite".into()),
         }
-        let condition=Zeroizing::new(format!("({token})"));
+        let condition=Zeroizing::new(format!("<{}> ({token})",client.config.endpoint));
         match client.agent.request("PUT",url).set("Authorization",client.auth.as_str())
             .set("If",condition.as_str()).set("If-None-Match","*").send_bytes(b"synthetic duplicate"){
             Err(ureq::Error::Status(412,_))=>{},
@@ -487,7 +498,7 @@ fn attest_collection_lock(client:&Client,token:&str)->Result<()>{
         }
         dav_readback(client,url,TEST.len() as u64,&hex::encode(Sha256::digest(TEST)))
     })();
-    let condition=Zeroizing::new(format!("({token})"));
+    let condition=Zeroizing::new(format!("<{}> ({token})",client.config.endpoint));
     match client.agent.request("DELETE",url).set("Authorization",client.auth.as_str())
         .set("If",condition.as_str()).call(){
         Ok(r) if matches!(r.status(),200|204)=>{},
