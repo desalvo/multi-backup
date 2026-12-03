@@ -6,7 +6,7 @@ umask 077
 KIND="$1"
 CLI="$(realpath rust/target/debug/multi-backup-native)"
 W=$(mktemp -d)
-POOL="mbci-$RANDOM-$"
+POOL="mbci-$RANDOM-$$"
 LOOP="";DST_LOOP=""
 cleanup(){
  if [ "$KIND" = zfs ];then

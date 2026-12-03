@@ -408,12 +408,13 @@
       "qualification": "read-only subvolume, send/receive, parent lineage, new subvolume",
       "tranche": 1,
       "role_status": {
-        "b-in": "candidate",
+        "b-in": "lab_verified",
         "b-out": "planned",
         "r-in": "planned",
         "r-out": "planned"
       },
-      "implementation_scope": "Native full snapshot send, independent bytes/SHA, age stream, no plaintext spool, no receive/incremental yet."
+      "implementation_scope": "Native full snapshot send, independent bytes/SHA, age stream, no plaintext spool, no receive/incremental yet.",
+      "evidence": "47123349452 native-snapshot (btrfs) PASS: mounted actual Btrfs full send, independent receive verified data, file mode and hardlink; plugin R-Out still Planned."
     },
     {
       "id": "rados",
