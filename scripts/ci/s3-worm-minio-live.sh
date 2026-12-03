@@ -138,3 +138,33 @@ if "$NATIVE" plugins s3-object-backup --config "$TMP/s3.json" \
 fi
 echo "PASS: real MinIO S3 B-In old-version snapshot, encrypted chunk restore, wrong-hash denial"
 echo "PASS: real MinIO source build, Object Lock COMPLIANCE negative delete, encrypted backup/verify/restore"
+
+# r262: real conditional-create plaintext restore.
+TARGET=restored/r262.txt
+FULL_TARGET="ci/test-r047/$TARGET"
+CONFIRM="NEW-S3:http://localhost:9000:vault-worm:$FULL_TARGET"
+BYTES="$(stat -c %s "$TMP/input-old.txt")"
+PROBE=ci/test-r047/restored/conditional-probe
+s3 put-object --bucket vault-worm --key "$PROBE" --body "$TMP/input-old.txt" --if-none-match '*' >/dev/null
+if s3 put-object --bucket vault-worm --key "$PROBE" --body "$TMP/input-new.txt" --if-none-match '*'; then
+  echo 'FAIL S3 server ignored conditional create' >&2; exit 1
+fi
+s3 get-object --bucket vault-worm --key "$PROBE" "$TMP/probe-check" >/dev/null
+cmp "$TMP/input-old.txt" "$TMP/probe-check"
+restore_s3(){
+  "$NATIVE" plugins s3-object-restore --config "$TMP/s3.json" --object-key source-20261116.txt \
+    --new-key "$TARGET" --expected-bytes "$BYTES" --sha256 "$1" --root "$TMP/import-store" \
+    --identity "$2" --id "$SNAPSHOT" --confirm-target "$3" --json
+}
+if restore_s3 "$HASH" "$TMP/identity" WRONG; then echo 'FAIL wrong confirmation'; exit 1; fi
+if restore_s3 "$(printf '%064d' 0)" "$TMP/identity" "$CONFIRM"; then echo 'FAIL wrong SHA'; exit 1; fi
+if restore_s3 "$HASH" "$TMP/wrong-identity" "$CONFIRM"; then echo 'FAIL wrong age key'; exit 1; fi
+if s3 head-object --bucket vault-worm --key "$FULL_TARGET" >/dev/null 2>&1; then echo 'FAIL target exists before restore'; exit 1; fi
+restore_s3 "$HASH" "$TMP/identity" "$CONFIRM" > "$TMP/r262-restore.json"
+RVER="$(python3 -c 'import json,sys;r=json.load(open(sys.argv[1])); assert r["create_only"] and r["independent_version_readback"] and not r["plaintext_spool"]; print(r["version_id"])' "$TMP/r262-restore.json")"
+s3 get-object --bucket vault-worm --key "$FULL_TARGET" --version-id "$RVER" "$TMP/r262-readback" >/dev/null
+cmp "$TMP/input-old.txt" "$TMP/r262-readback"
+if restore_s3 "$HASH" "$TMP/identity" "$CONFIRM"; then echo 'FAIL overwrite'; exit 1; fi
+s3 get-object --bucket vault-worm --key "$FULL_TARGET" "$TMP/r262-current" >/dev/null
+cmp "$TMP/input-old.txt" "$TMP/r262-current"
+echo 'PASS genuine MinIO conditional-create S3 R-Out with pinned version and independent byte readback'
