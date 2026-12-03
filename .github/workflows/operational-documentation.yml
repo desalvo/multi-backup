@@ -69,6 +69,11 @@ jobs:
               assert hashlib.sha256((p/name).read_bytes()).hexdigest()==digest
           print("PASS exact-source documentation manifest",m["providers"],m["diagrams"])
           PY
+      - name: Test release assembly with this generated PDF set and negative fixtures
+        run: |
+          python3 -m unittest discover -s tests -p test_operational_docs_release.py -v
+          mkdir /tmp/mb-doc-release
+          python3 scripts/ci/collect-operational-docs.py --source documentation --target /tmp/mb-doc-release --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
       - name: Upload source-matched manuals and readiness matrix
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
