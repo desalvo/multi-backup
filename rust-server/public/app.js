@@ -771,6 +771,52 @@ async function refreshDynamicPlugins(rescan=false){
 document.getElementById("dynamic-plugins-rescan").addEventListener("click",()=>refreshDynamicPlugins(true));
 refreshDynamicPlugins();
 
+async function refreshPluginCatalog(force=false){
+  const status=document.getElementById("plugin-catalog-status");
+  const list=document.getElementById("plugin-catalog-list");
+  const banner=document.getElementById("plugin-update-banner");
+  const refresh=document.getElementById("plugin-catalog-refresh");
+  refresh.disabled=true;
+  list.replaceChildren();banner.replaceChildren();banner.hidden=true;
+  try{
+    if(force){
+      const result=await fetch("/api/plugins/dynamic/catalog/refresh",{
+        method:"POST",credentials:"same-origin",headers:{"X-CSRF-Token":csrf}
+      });
+      if(!result.ok)throw new Error("refresh unavailable");
+    }
+    const result=await fetch("/api/plugins/dynamic/catalog",{credentials:"same-origin"});
+    if(!result.ok){status.textContent=result.status===403?"Solo amministratore":"Catalogo non disponibile";return;}
+    const body=await result.json();
+    if(!body.configured){status.textContent="Trust dei plugin non configurato";return;}
+    if(!body.available){status.textContent="Catalogo firmato non disponibile; funzionamento locale invariato";return;}
+    const messages={available:"Disponibile",update_available:"Aggiornamento disponibile",current:"Aggiornato",
+      installed_newer:"Versione locale più recente",artifact_conflict:"Conflitto di integrità",
+      compiled_provider:"Integrato nel core; migrazione richiesta"};
+    status.textContent="Catalogo verificato · "+body.channel+" · "+body.offers.length+" offerte compatibili";
+    let updates=0;
+    for(const entry of body.offers){
+      const r=entry.release;
+      if(entry.status==="update_available")updates++;
+      const item=el("div","");
+      item.append(el("strong",r.id+" · "+(messages[entry.status]||"Non disponibile")),
+        el("p","Installato: "+(entry.installed_version||"—")+" · disponibile: "+r.version+
+        " · core "+r.core_min+" – < "+r.core_max_exclusive+" · ABI "+r.abi+" · "+r.os+"/"+r.arch),
+        el("p","Ruoli: "+r.roles.join(", ")));
+      list.append(item);
+    }
+    if(updates){
+      banner.hidden=false;
+      const link=el("a","Apri configurazione plugin");link.href="#dynamic-plugins";
+      banner.append(el("strong",updates+" aggiornamenti plugin disponibili"),link);
+    }
+  }catch(_){status.textContent="Catalogo firmato non disponibile; funzionamento locale invariato";}
+  finally{refresh.disabled=false;}
+}
+document.getElementById("plugin-catalog-refresh").addEventListener("click",()=>refreshPluginCatalog(true));
+refreshPluginCatalog();
+setInterval(()=>refreshPluginCatalog(),60000);
+
 async function refreshReleaseNotice(initial=false){
   const banner=document.getElementById("release-banner");
   const feedback=document.getElementById("release-feedback");
