@@ -539,12 +539,12 @@ pub const CATALOG: &[PluginDescriptor] = &[
         "READY only on dedicated Linux lab TGT + initiator: pinned source RO LUN, kernel IQN/LUN WWID/bytes/SHA256, age backup, create-new isolated local TGT target+LUN with byte-for-byte independent readback. Backup direct to remote LUN remains Planned. No arbitrary SAN B-Out, CHAP/multipath, virtual machine quiesce, distributed LVM or physical fencing")
         .with_san_lvm().with_restore_output_stage(READY)
         .with_ready_scope("linux_tgt_loopback_readonly_pinned_snapshot_new_lun_readback; no remote-san/multipath/fencing"),
-    PluginDescriptor::new("fc", "Fibre Channel LUN", DataKind::BlockTransport, PLAN, PLAN,
-        "FC WWPN, SCSI WWID, multipath and snapshot epoch",
-        "Respect multipath aliases, WWID and ownership; raw FC LUN or LVM local/clustered/shared, with fencing/locking and snapshot consistency").with_san_lvm(),
-    PluginDescriptor::new("nvmeof", "NVMe over Fabrics (NVMe-oF)", DataKind::BlockTransport, PLAN, PLAN,
-        "NVMe NQN, NSID, EUI/NGUID and snapshot epoch",
-        "Distinguish transport TCP/RDMA/FC, namespace and multipath; output/restore may write only an explicitly created isolated namespace"),
+    PluginDescriptor::new("fc", "Fibre Channel single-path RO LUN (preview)", DataKind::BlockTransport, PREVIEW, PLAN,
+        "Externally quiesced read-only FC LUN, pinned initiator/target WWPN, LUN, WWID, bytes and SHA256",
+        "Dedicated Linux CLI preview: authenticated kernel FC topology and read-only block descriptor, encrypted full snapshot and NEW offline raw image recovery. Synthetic topology tests only; no physical FC qualification, multipath, LVM execution, zoning or remote LUN creation. Generic dispatch remains disabled").with_san_lvm(),
+    PluginDescriptor::new("nvmeof", "NVMe/TCP single-controller namespace (preview)", DataKind::BlockTransport, PREVIEW, PLAN,
+        "Externally quiesced read-only namespace, pinned NQN, NSID, WWID, bytes and SHA256",
+        "Dedicated Linux CLI with genuine NVMe/TCP software lab: encrypted full namespace backup and NEW offline raw image recovery. RDMA/FC, multipath, remote namespace provisioning/write and generic dispatch are not qualified"),
     // Keep the historical "proxmox" ID for backward compatibility with
     // saved jobs, but never conflate a PVE hypervisor with a PBS datastore.
     PluginDescriptor::new("proxmox", "Proxmox Virtual Environment (PVE)", DataKind::Virtualization, PREVIEW, PLAN,
@@ -1081,7 +1081,7 @@ mod tests {
             let descriptor=find(id).unwrap();
             assert_eq!(descriptor.kind, DataKind::BlockTransport);
             assert_eq!(descriptor.safety, SafetyProfile::SnapshotBlockDevice);
-            assert_eq!(descriptor.backup_input, if id=="iscsi" {Stage::Ready} else {Stage::Planned});
+            assert_eq!(descriptor.backup_input, if id=="iscsi" {Stage::Ready} else {Stage::Preview});
             assert_eq!(descriptor.backup_output, Stage::Planned);
             assert_eq!(descriptor.restore_input, Stage::Planned);
             assert_eq!(descriptor.restore_output, if id=="iscsi"{Stage::Ready}else{Stage::Planned});
