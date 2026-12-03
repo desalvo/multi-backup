@@ -67,12 +67,13 @@
       "qualification": "Keystone scoped token, segments and conditional create; real Swift",
       "tranche": 1,
       "role_status": {
-        "b-in": "candidate",
-        "b-out": "candidate",
-        "r-in": "candidate",
-        "r-out": "candidate"
+        "b-in": "lab_verified",
+        "b-out": "lab_verified",
+        "r-in": "lab_verified",
+        "r-out": "lab_verified"
       },
-      "implementation_scope": "Native HTTPS Swift account/container/token, HEAD+GET strong ETag and independent SHA; simple objects only, writes pending distributed create-only qualification. B-Out/R-Out only single authorized credential-holding Linux writer host with same private pinned scoped flock, conditional PUT and independent GET. Not distributed fencing, no multi-host write or external writers."
+      "implementation_scope": "Native HTTPS Swift account/container/token, HEAD+GET strong ETag and independent SHA; simple objects only, writes pending distributed create-only qualification. B-Out/R-Out only single authorized credential-holding Linux writer host with same private pinned scoped flock, conditional PUT and independent GET. Not distributed fencing, no multi-host write or external writers.",
+      "evidence": "47140350333 actual Swift TLS proxy/account/container/object services and 3 replicated devices; all four roles, scoped ACL, conditional create under pinned single host lock, independent readback and concurrent no-overwrite. Static/legacy execution only; signed dynamic task CI separate."
     },
     {
       "id": "b2-native",
@@ -1007,7 +1008,7 @@
   },
   "approved_on": "2026-12-03",
   "approval": "All proposed providers and roles approved by project owner; preserve scope and prioritization.",
-  "last_review_revision": "0.1.0-r319",
+  "last_review_revision": "r321",
   "status_definitions": {
     "planned": "Approved but not yet implemented",
     "candidate": "Native/CLI candidate; exact role qualification incomplete",
