@@ -43,7 +43,7 @@ pub fn run(lease:&JobLease,host:&Path,input:&[u8])->Result<Vec<u8>>{
     let mut cmd=Command::new(sandbox);
     cmd.env_clear().current_dir(staging.path())
         .args(["--unshare-all","--disable-userns","--die-with-parent","--new-session",
-            "--cap-drop","ALL","--clearenv","--tmpfs","/","--dir","/usr","--dir","/tmp"]);
+            "--cap-drop","ALL","--clearenv","--dir","/usr","--dir","/tmp"]);
     // Only system dynamic loader/library directories, not /usr/local, /etc,
     // /home, /run, /var, the installation tree or the host's /proc.
     for source in ["/lib","/lib64","/usr/lib","/usr/lib64"]{
