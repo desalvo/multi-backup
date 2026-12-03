@@ -13,6 +13,7 @@ on:
       - "rust/Cargo.toml"
       - "rust/Cargo.lock"
       - "scripts/test-real-webdav-r046.sh"
+      - ".github/workflows/webdav-live-r046.yml"
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,7 +32,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y davfs2 rclone apache2-utils ca-certificates age jq openssl curl
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y davfs2 rclone apache2 apache2-utils ca-certificates age jq openssl curl
           test -c /dev/fuse
           bash -n scripts/test-real-webdav-r046.sh
       - name: Build compiled Rust native plugin dispatcher

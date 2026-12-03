@@ -13,6 +13,10 @@ SERVER_PID=""
 WRITE_PID=""
 cleanup() {
   set +e
+  if test -n "${APACHE_ROOT:-}"; then
+    sudo a2dissite mb-r263 >/dev/null 2>&1; sudo rm -f /etc/apache2/sites-available/mb-r263.conf
+    sudo systemctl restart apache2 >/dev/null 2>&1; sudo rm -rf -- "$APACHE_ROOT"
+  fi
   if test -n "${RW:-}" && mountpoint -q "$RW"; then sudo umount "$RW"; fi
   if mountpoint -q "$RO"; then sudo umount "$RO"; fi
   if [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2>/dev/null || :; wait "$SERVER_PID" 2>/dev/null || :; fi
@@ -209,18 +213,9 @@ if "$CLI" plugins webdav-http-restore --config "$WORK/webdav-output.json" \
   --destination "$WORK/restored-from-webdav" >/dev/null 2>&1;then
   echo 'FAIL: WebDAV native restore overwrote existing local directory' >&2;exit 1
 fi
-# r261: generic DAV plaintext R-Out candidate, exact source and target.
-# Independently verify that this actual server enforces conditional creation
-# before running the provider restore. Test only a disposable lab object.
-printf 'first\n' > "$WORK/conditional-first"
-printf 'second\n' > "$WORK/conditional-second"
-PROBE_URL=https://localhost:18920/conditional-r261.txt
-code=$(curl -sS -u "mbci:$AUTH_PASS" -H 'If-None-Match: *' -T "$WORK/conditional-first" -o /dev/null -w '%{http_code}' "$PROBE_URL")
-test "$code" = 201
-code=$(curl -sS -u "mbci:$AUTH_PASS" -H 'If-None-Match: *' -T "$WORK/conditional-second" -o /dev/null -w '%{http_code}' "$PROBE_URL")
-test "$code" = 412 || { echo "FAIL DAV server ignored conditional PUT; no R-Out certification"; exit 1; }
-curl -fsS -u "mbci:$AUTH_PASS" "$PROBE_URL" -o "$WORK/conditional-check"
-cmp "$WORK/conditional-first" "$WORK/conditional-check"
+
+# r263: actual rclone server is known not to enforce conditional PUT in this
+# laboratory. Exercise the Rust runtime rejection, not just curl.
 PIN_STORE="$WORK/pinned-store"
 BYTES=$(stat -c %s "$ROOT/test.bin")
 "$CLI" storage init --root "$PIN_STORE" --recipient "$RECEIVER"
@@ -231,25 +226,86 @@ PIN_ID=$(jq -er '.id | select(length==64)' "$WORK/pinned.json")
 "$CLI" storage verify --root "$PIN_STORE" --identity "$IDENTITY" --id "$PIN_ID"
 "$CLI" storage restore --root "$PIN_STORE" --identity "$IDENTITY" --id "$PIN_ID" --destination "$WORK/pin-recovered"
 cmp "$ROOT/test.bin" "$WORK/pin-recovered/cloud-dav/webdav/test.bin"
-TARGET=restored-r261.bin
-CONFIRM="NEW-DAV:https://127.0.0.1:18920/:mbci:$TARGET"
+if "$CLI" plugins webdav-source-restore --config "$WORK/webdav-output.json" --filename test.bin \
+  --new-filename refused-rclone.bin --expected-bytes "$BYTES" --expected-sha256 "$HASH" \
+  --root "$PIN_STORE" --identity "$IDENTITY" --id "$PIN_ID" \
+  --confirm-target NEW-DAV:https://127.0.0.1:18920/:mbci:refused-rclone.bin --json >"$WORK/rclone-reject.log" 2>&1;then
+  echo 'FAIL expected nonconforming rclone backend refusal';exit 1
+fi
+grep -F 'DAV server did not reject conflicting conditional PUT' "$WORK/rclone-reject.log"
+test ! -e "$ROOT/refused-rclone.bin"
+test -z "$(find "$ROOT" -maxdepth 1 -name 'mb-conditional-probe-*' -print -quit)"
+echo 'PASS rclone unsafe conditional PUT rejected before actual restore target'
+
+# Genuine separate Apache mod_dav_fs HTTPS lab, same pinned backup source.
+# Use the distro's real DAV handler, no mock or custom protocol shim.
+APACHE_ROOT=$(mktemp -d /var/tmp/mb-dav-r263.XXXXXXXX)
+sudo chmod 0755 "$APACHE_ROOT"
+sudo install -d -o www-data -g www-data -m 0700 "$APACHE_ROOT/data" "$APACHE_ROOT/locks"
+sudo install -o www-data -g www-data -m 0600 "$ROOT/test.bin" "$APACHE_ROOT/data/test.bin"
+sudo install -o root -g www-data -m 0640 "$WORK/htpasswd" "$APACHE_ROOT/htpasswd"
+sudo install -o root -g root -m 0644 "$WORK/webdav.crt" "$APACHE_ROOT/leaf.crt"
+sudo install -o root -g root -m 0600 "$WORK/webdav.key" "$APACHE_ROOT/leaf.key"
+sudo a2enmod dav dav_fs ssl >/dev/null
+sudo tee /etc/apache2/sites-available/mb-r263.conf >/dev/null <<APACHE
+Listen 127.0.0.1:18921 https
+<VirtualHost 127.0.0.1:18921>
+ ServerName localhost
+ DocumentRoot "$APACHE_ROOT/data"
+ SSLEngine on
+ SSLCertificateFile "$APACHE_ROOT/leaf.crt"
+ SSLCertificateKeyFile "$APACHE_ROOT/leaf.key"
+ DavLockDB "$APACHE_ROOT/locks/dav"
+ <Directory "$APACHE_ROOT/data">
+  DAV On
+  Options None
+  AllowOverride None
+  AuthType Basic
+  AuthName "Multi Backup disposable DAV"
+  AuthUserFile "$APACHE_ROOT/htpasswd"
+  Require valid-user
+ </Directory>
+</VirtualHost>
+APACHE
+sudo a2ensite mb-r263 >/dev/null
+sudo apache2ctl configtest
+sudo systemctl restart apache2
+curl -fsS -u "mbci:$AUTH_PASS" https://localhost:18921/test.bin -o "$WORK/apache-source"
+cmp "$ROOT/test.bin" "$WORK/apache-source"
+jq -n '{"endpoint":"https://127.0.0.1:18921/","username":"mbci"}' > "$WORK/apache-dav.json"
+chmod 0600 "$WORK/apache-dav.json"
+TARGET=restored-r263.bin
+CONFIRM="NEW-DAV:https://127.0.0.1:18921/:mbci:$TARGET"
 restore_pin(){
- "$CLI" plugins webdav-source-restore --config "$WORK/webdav-output.json" --filename test.bin \
+ "$CLI" plugins webdav-source-restore --config "$WORK/apache-dav.json" --filename test.bin \
  --new-filename "$TARGET" --expected-bytes "$BYTES" --expected-sha256 "$1" \
  --root "$PIN_STORE" --identity "$2" --id "$PIN_ID" --confirm-target "$3" --json
 }
-age-keygen -o "$WORK/wrong-r261-key" >/dev/null 2>&1
+age-keygen -o "$WORK/wrong-r263-key" >/dev/null 2>&1
 if restore_pin "$HASH" "$IDENTITY" INVALID;then echo 'FAIL wrong confirmation';exit 1;fi
 if restore_pin "$(printf '%064d' 0)" "$IDENTITY" "$CONFIRM";then echo 'FAIL wrong digest';exit 1;fi
-if restore_pin "$HASH" "$WORK/wrong-r261-key" "$CONFIRM";then echo 'FAIL wrong key';exit 1;fi
-test ! -e "$ROOT/$TARGET"
+if restore_pin "$HASH" "$WORK/wrong-r263-key" "$CONFIRM";then echo 'FAIL wrong key';exit 1;fi
+sudo test ! -e "$APACHE_ROOT/data/$TARGET"
 restore_pin "$HASH" "$IDENTITY" "$CONFIRM" > "$WORK/remote-pin.json"
-jq -e '.create_only and .independent_https_readback and .plaintext_remote_restore' "$WORK/remote-pin.json"
-curl -fsS -u "mbci:$AUTH_PASS" "https://localhost:18920/$TARGET" -o "$WORK/remote-pin-readback"
+jq -e '.create_only and .independent_https_readback and .plaintext_remote_restore and .conditional_put_probed' "$WORK/remote-pin.json"
+curl -fsS -u "mbci:$AUTH_PASS" "https://localhost:18921/$TARGET" -o "$WORK/remote-pin-readback"
 cmp "$ROOT/test.bin" "$WORK/remote-pin-readback"
 if restore_pin "$HASH" "$IDENTITY" "$CONFIRM";then echo 'FAIL duplicate target';exit 1;fi
-cmp "$ROOT/test.bin" "$ROOT/$TARGET"
-echo 'PASS genuine generic WebDAV conditional-create plaintext R-Out with independent SHA256 readback'
+# Independent actual server check: two concurrent conditional creates.
+PROBE=https://localhost:18921/race-r263.bin
+printf 'first contender\n' > "$WORK/race-first"
+printf 'second contender\n' > "$WORK/race-second"
+curl -sS -u "mbci:$AUTH_PASS" -H 'If-None-Match: *' -T "$WORK/race-first" -o /dev/null -w '%{http_code}' "$PROBE" >"$WORK/race-status1" &
+P1=$!
+curl -sS -u "mbci:$AUTH_PASS" -H 'If-None-Match: *' -T "$WORK/race-second" -o /dev/null -w '%{http_code}' "$PROBE" >"$WORK/race-status2" &
+P2=$!
+wait "$P1";wait "$P2"
+C1=$(cat "$WORK/race-status1");C2=$(cat "$WORK/race-status2")
+test "$C1:$C2" = 201:412 || test "$C1:$C2" = 412:201
+curl -fsS -u "mbci:$AUTH_PASS" "$PROBE" -o "$WORK/race-content"
+if test "$C1" = 201;then cmp "$WORK/race-first" "$WORK/race-content";else cmp "$WORK/race-second" "$WORK/race-content";fi
+test -z "$(sudo find "$APACHE_ROOT/data" -maxdepth 1 -name 'mb-conditional-probe-*' -print -quit)"
+echo 'PASS genuine Apache HTTPS WebDAV conditional-create R-Out and concurrent no-overwrite'
 unset MULTI_BACKUP_WEBDAV_PASSWORD AUTH_PASS
 echo 'PASS genuine TLS-authenticated WebDAV API ciphertext create-only B-Out, independent GET, sha256 marker and age restore'
 
