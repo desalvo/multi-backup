@@ -685,9 +685,38 @@
       ]
     ],
     "text": {
-      "it": "Il candidato r320 registra eventi tipizzati e contatori; la persistenza Unix richiede directory privata per identità. Il registro viene sincronizzato a ogni evento, così la sessione è recuperabile dopo abort. L'export non include stdout, stderr, token o payload. La GUI, la cifratura dell'export, le ACL Windows, l'integrazione dei worker e i limiti globali sono ancora da qualificare.",
-      "en": "The r320 candidate records typed events and counters; Unix persistence requires a private per-principal directory. The journal is synchronized per event so a session can be recovered after abort. Export excludes stdout, stderr, tokens and payloads. GUI, export encryption, Windows ACLs, worker integration and global limits remain unqualified."
+      "it": "Il candidato r321 registra solo eventi tipizzati, tempi relativi a 100 ms e classi di dimensione. L'export non include timestamp assoluti, ID locali, credenziali, indirizzi, stdout, stderr o payload. La persistenza Unix richiede directory privata; GUI, cifratura, ACL Windows, inoltro eventi dai worker e quote globali restano da qualificare.",
+      "en": "The r321 candidate records typed events, relative timing at 100 ms and size buckets only. Export excludes absolute timestamps, local IDs, credentials, addresses, stdout, stderr and payloads. Unix persistence requires a private directory; GUI, encryption, Windows ACLs, worker event forwarding and global quotas remain unqualified."
     },
-    "status": "r320 development candidate; exact-head CI pending"
+    "status": "r321 minimization candidate; exact-head CI pending"
+  },
+  {
+    "id": "dynamic-task-migration",
+    "title": {
+      "it": "Migrazione verso provider dinamici firmati",
+      "en": "Migration to signed dynamic providers"
+    },
+    "levels": [
+      [
+        "Authorized job / role"
+      ],
+      [
+        "Fresh signed manifest + role grant"
+      ],
+      [
+        "Verified library bytes / private staging"
+      ],
+      [
+        "Separate task host (Linux candidate)"
+      ],
+      [
+        "Swift dynamic adapter / independent verification"
+      ]
+    ],
+    "text": {
+      "it": "Tutti i 90 provider devono diventare moduli dinamici versionati, firmati e autorizzati. Swift è il primo candidato con implementazione reale separata. Il bridge statico temporaneo resta attivo per il confronto; non costituisce migrazione conclusa. L'host separato non è una sandbox: broker credenziali, fencing, isolamento del worker e routing del cluster devono ancora essere qualificati.",
+      "en": "All 90 providers must become independently versioned, signed and authorized dynamic modules. Swift is the first separately implemented candidate. Its temporary static bridge remains for parity; migration is not complete. A separate host is not a sandbox: credential brokerage, fencing, worker isolation and cluster routing remain to be qualified."
+    },
+    "status": "r321 dynamic task ABI / Swift candidate"
   }
 ]
