@@ -136,19 +136,21 @@
     "it": {
       "source": "Mount davfs2 RO attestato con cache non remota; HTTPS fidato e Basic Auth privato per archivio.",
       "backup": "Acquisisci file regolari dal mount fermo; per B-Out esegui PUT condizionale di archivio age nuovo e GET di verifica.",
-      "restore": "Recupera con GET e verifica SHA-256, decifra in directory nuova; niente restore remoto plaintext.",
+      "restore": "Recupera con GET e verifica SHA-256, decifra in directory nuova; niente restore remoto plaintext. Candidato R-Out: webdav-source-backup e webdav-source-restore per un singolo file fino a 8 MiB, nuova destinazione e conferma che include URL esatto, account e nome. Richiede server con PUT condizionale atomico verificato; non qualificato fino a CI reale.",
       "retention": "Conserva nome archivio/hash; purge locale su store, cancellazione server WebDAV solo con policy separata."
     },
     "en": {
       "source": "Attested read-only davfs2 mount with nonremote cache; trusted HTTPS and private Basic Auth for archive.",
       "backup": "Import regular files from frozen mount; for B-Out use conditional PUT of new age archive and verify GET.",
-      "restore": "Recover via GET, verify SHA-256 and decrypt to new directory; no plaintext remote restore.",
+      "restore": "Recover via GET, verify SHA-256 and decrypt to new directory; no plaintext remote restore. Candidate R-Out: webdav-source-backup and webdav-source-restore for a single file up to 8 MiB, new target and explicit exact collection URL/account/name confirmation. Requires independently qualified atomic conditional PUT server; not READY until genuine acceptance.",
       "retention": "Retain archive name/hash; local store purge, WebDAV server deletion only by separate policy."
     },
     "commands": [
       "plugins backup",
       "webdav-http-backup",
-      "webdav-http-restore"
+      "webdav-http-restore",
+      "webdav-source-backup",
+      "webdav-source-restore"
     ]
   },
   "nfs": {
