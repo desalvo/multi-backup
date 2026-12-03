@@ -4,8 +4,8 @@
 La raccolta diagnostica è disattivata per default. Il nucleo Rust espone
 Session::start(false, root), che non accede al filesystem, e Session::start(true,
 root), che apre una sessione esplicitamente autorizzata dal chiamante.
-Il journal JSONL è separato dai dati di backup; registra anche status HTTP numerici e contatori di byte quando disponibili. Swift include richieste HEAD/GET/PUT, lock e verifica integrità. Registra eventi tipizzati,
-sequenza, timestamp UTC in millisecondi, durata, fase, esito e identificatore
+Il journal JSONL è separato dai dati di backup; registra anche status HTTP numerici e classi di dimensione in potenze di due quando disponibili. Swift include richieste HEAD/GET/PUT, lock e verifica integrità. Registra eventi tipizzati,
+sequenza, tempo relativo e durata arrotondati a 100 ms, fase, esito e identificatore
 del provider compilato quando noto. Il dispatcher generico registra i due ruoli
 della coppia (eventi di inviluppo, non prova del punto esatto del guasto);
 il probe dei moduli dinamici registra autorizzazione, avvio e timeout.
@@ -72,3 +72,18 @@ encrypted; do not share before reviewing and protecting it.
   production manuals, retain approved photographic covers and compact layouts,
   and regenerate source-bound PDFs after UI and workflow qualification.
 - No READY promotion or production release on the basis of this change.
+
+## r321 anonymization by design
+
+No wall-clock timestamps, absolute paths, hostnames, IP addresses, account
+names, emails, local session identifiers, raw configuration, error text,
+credentials, or exact transfer sizes enter the exported schema-2 report.
+Relative timings and durations use 100 ms resolution; byte counts are
+bucketed down to powers of two at collection and export. Provider names
+are public catalog IDs, never user-defined names. The local random directory
+identifier is not serialized. Older schema-1 journals are not accepted by
+the new exporter; use a fresh capture and never share raw historical logs.
+Even minimized telemetry may be identifying in combination with other data;
+no unconditional anonymity guarantee is made. GUI consent, retention,
+encrypted delivery, Windows ACLs and cross-process event forwarding remain
+pending.
