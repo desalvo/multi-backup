@@ -737,6 +737,12 @@ impl NativeApp {
             let result=(||->dynamic_plugins::Result<PluginSnapshot>{
                 let store=native_plugin_store()?.ok_or("Plugin store not configured")?;
                 let channel=native_plugin_channel();
+                if request.is_none(){
+                    if let Some(bundle)=std::env::var_os("MULTI_BACKUP_PLUGIN_BUNDLE"){
+                        let now=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs() as i64;
+                        store.bootstrap(&PathBuf::from(bundle),&channel,now)?;
+                    }
+                }
                 if let Some(req)=request{
                     let base=native_settings_path().parent().ok_or("Missing plugin configuration directory")?.to_owned();
                     let root=std::env::var_os("MULTI_BACKUP_PLUGIN_DIR").map(PathBuf::from)
@@ -1260,14 +1266,15 @@ impl NativeApp {
             if let Some(snapshot)=&self.plugin_management{
                 for (id,e) in &snapshot.entries{
                     ui.label(format!("{} · {} · {} · {}",id,e.current.version,
-                        if e.removed{"Rimosso"}else if e.enabled{"Abilitato"}else{"Disabilitato"},
+                        if e.removed{"Rimosso"}else if e.draining{"Drenaggio job"}else if e.enabled{"Abilitato"}else{"Disabilitato"},
                         if snapshot.verified.get(id)==Some(&true){"Verificato"}else{"Non verificato"}));
                     if e.removed{continue}
                     ui.horizontal_wrapped(|ui|{
-                        let toggle=if e.enabled{PluginAction::Disable}else{PluginAction::Enable};
-                        let label=if e.enabled{"Disabilita"}else{"Abilita"};
-                        for (action,label) in [(toggle,label),(PluginAction::Remove,"Rimuovi"),(PluginAction::Rollback,"Rollback")]{
+                        let toggle=if e.enabled&&!e.draining{PluginAction::Disable}else{PluginAction::Enable};
+                        let label=if e.enabled&&!e.draining{"Disabilita"}else{"Abilita / riprendi"};
+                        for (action,label) in [(toggle,label),(PluginAction::Drain,"Drena job"),(PluginAction::Remove,"Rimuovi"),(PluginAction::Rollback,"Rollback")]{
                             if action==PluginAction::Rollback&&e.previous.is_none(){continue}
+                            if action==PluginAction::Drain&&(!e.enabled||e.draining){continue}
                             if ui.add_enabled(self.plugin_management_receiver.is_none(),egui::Button::new(label)).clicked(){
                                 self.plugin_pending=Some(PluginRequest{action,id:id.clone(),generation:snapshot.generation,
                                     version:None,package_sha256:None});
