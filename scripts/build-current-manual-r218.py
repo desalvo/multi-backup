@@ -225,7 +225,7 @@ def catalog_page(c, lang, catalog, group, title):
     c.showPage()
 
 
-def build(lang, screenshots, out, catalog, covers):
+def build(lang, screenshots, out, catalog, covers, reserve_approved_cover=False):
     data = list(CHAPTERS[lang])
     anchor = next(i for i, chapter in enumerate(data) if chapter[1] in ("Chiavi, vault e anti-ransomware", "Keys, vault and ransomware protection"))
     data[anchor+1:anchor+1] = vault_chapters(lang)
@@ -233,6 +233,8 @@ def build(lang, screenshots, out, catalog, covers):
     c = canvas.Canvas(str(path), pagesize=A4, pageCompression=1)
     c.setTitle("Multi Backup - " + LABELS[lang]["guide"])
     c.setAuthor("Multi Backup Project")
+    if reserve_approved_cover:
+        c.showPage()  # Filled by the source-bound builder; index already counts it.
     photos = editorial_photos(covers, lang, out)
     # The approved photographic cover is added by the publication step. Page
     # numbers in the visible index already include that cover.
@@ -271,9 +273,10 @@ def build(lang, screenshots, out, catalog, covers):
     for photo in photos:
         photo.unlink()
     with fitz.open(path) as doc:
-        assert len(doc)==len(data)+index_pages+2
+        assert len(doc)==len(data)+index_pages+2+int(reserve_approved_cover)
         assert len(doc.get_toc())==len(data)+index_pages+2
         for i, pg in enumerate(doc):
+            if i==0 and reserve_approved_cover:continue
             assert pg.get_text().strip(), (path,i)
             assert all(b[0]>=0 and b[1]>=0 and b[2]<=pg.rect.width+1 and b[3]<=pg.rect.height+1
                        for b in pg.get_text("blocks")), (path,i,"text outside page")
@@ -285,12 +288,13 @@ def main():
     parser.add_argument("--screenshots", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--catalog", type=Path, required=True)
+    parser.add_argument("--reserve-approved-cover",action="store_true")
     parser.add_argument("--covers", type=Path, default=Path("docs/assets/approved-photographic-covers.zip"))
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     catalog = json.loads(args.catalog.read_text())
     for lang in ("IT", "EN"):
-        build(lang,args.screenshots,args.out,catalog,args.covers)
+        build(lang,args.screenshots,args.out,catalog,args.covers,args.reserve_approved_cover)
 
 
 if __name__ == "__main__":
