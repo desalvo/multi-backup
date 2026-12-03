@@ -77,6 +77,7 @@ fn usage() -> &'static str {
        multi-backup-native plugins metadata-snapshot-backup --input cephfs|lustre|nfs|smb|glusterfs|sshfs --source EXACT_RO_SNAPSHOT_MOUNT --root STORE --identity AGE_KEY --label LABEL --source-snapshot-attested [--json] (ACL/xattr/PAX stream encrypted)\n\
        multi-backup-native plugins metadata-snapshot-restore --output PROVIDER --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json] (ACL/xattr create-only same-mount restore)\n\
        multi-backup-native plugins pbs-restore-new-pve-guest --source-storage PBS --kind vm|ct --source-vmid ID --snapshot-time YYYY-MM-DDTHH:MM:SSZ --new-vmid NEW_ID --destination-storage STORE --confirm-new-guest vm|ct:NEW_ID:STORE [--json] (restore a NATIVE PBS PVE backup via qmrestore/pct, not from age)\n\
+       multi-backup-native plugins rsync-object-backup|rsync-archive-recover --config PRIVATE.json --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT|--identity AGE_KEY --destination NEW.age [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins ftps-object-backup|ftps-archive-recover --config PRIVATE.json --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT|--identity AGE_KEY --destination NEW.age [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins rados-object-backup|rados-archive-recover --config PRIVATE.json --object KEY --version VERSION --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT|--identity AGE_KEY --destination NEW.age [--json]\n\
        multi-backup-native plugins rados-archive-upload|rados-object-restore --config PRIVATE.json --object KEY --archive FILE.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --confirm-target NEW-RADOS:FSID:POOL_ID:NAMESPACE:KEY [--json]\n\
@@ -373,6 +374,19 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         return Ok(());
     }
     #[cfg(target_os="linux")]
+    if family=="plugins" && matches!(command,"rsync-object-backup"|"rsync-archive-recover"){
+        if password_stdin{return Err("Rsync requires pinned SSH keys and separate age identity".into());}
+        let importing=command=="rsync-object-backup";
+        if importing{accepted(&flags,&["--config","--expected-bytes","--expected-sha256","--recipient","--destination","--max-transfer-bps"])?;}
+        else{accepted(&flags,&["--config","--expected-bytes","--expected-sha256","--identity","--destination","--max-transfer-bps"])?;}
+        let p=multi_backup_core::rsync_object::Profile::load(Path::new(required(&flags,"--config")?))?;
+        let r=multi_backup_core::rsync_object::read(p,required(&flags,"--expected-bytes")?.parse()?,
+            required(&flags,"--expected-sha256")?,Path::new(required(&flags,"--destination")?),
+            if importing{Some(required(&flags,"--recipient")?)}else{None},
+            if importing{None}else{Some(Path::new(required(&flags,"--identity")?))},
+            flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?)?;
+        println!("{}",serde_json::to_string_pretty(&r)?);return Ok(());
+    }
     if family=="plugins" && matches!(command,"ftps-object-backup"|"ftps-archive-recover"){
         if password_stdin{return Err("FTPS requires private credential and separate age identity".into());}
         let importing=command=="ftps-object-backup";

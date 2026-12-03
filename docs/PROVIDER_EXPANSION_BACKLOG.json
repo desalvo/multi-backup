@@ -149,11 +149,12 @@
       "qualification": "dedicated SSH/daemon policies, encrypted output, no delete and no overwrite; real rsync",
       "tranche": 1,
       "role_status": {
-        "b-in": "planned",
+        "b-in": "candidate",
         "b-out": "planned",
-        "r-in": "planned",
+        "r-in": "candidate",
         "r-out": "planned"
-      }
+      },
+      "implementation_scope": "Single file rsync over pinned OpenSSH, Linux private ramfs or tmpfs noswap staging, 8/16 MiB, no daemon/write/delete; field acceptance pending."
     },
     {
       "id": "http",
@@ -388,12 +389,13 @@
       "qualification": "snapshot send/receive, incremental lineage, raw encrypted streams, new datasets",
       "tranche": 1,
       "role_status": {
-        "b-in": "candidate",
+        "b-in": "lab_verified",
         "b-out": "planned",
         "r-in": "planned",
         "r-out": "planned"
       },
-      "implementation_scope": "Native full snapshot send, independent bytes/SHA, age stream, no plaintext spool, no receive/incremental yet."
+      "implementation_scope": "Native full snapshot send, independent bytes/SHA, age stream, no plaintext spool, no receive/incremental yet.",
+      "evidence": "47124198148 native-snapshot (zfs) PASS: full native send and independent native receive content, mode, hardlink and snapshot GUID."
     },
     {
       "id": "btrfs",

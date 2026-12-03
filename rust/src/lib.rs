@@ -78,6 +78,7 @@ pub mod snapshot_send;
 pub mod swift_object;
 pub mod rados_object;
 pub mod ftps_object;
+pub mod rsync_object;
 
 use std::collections::HashSet;
 
