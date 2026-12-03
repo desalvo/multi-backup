@@ -107,7 +107,9 @@ pub fn backup(s:&Source,root:&Path,key:&Path,label:&str)->Result<Receipt>{
     if label.is_empty()||label.len()>256{return Err("Invalid PBS backup label".into());}
     s.prove_snapshot_file()?;
     let mut cmd=s.command();
-    cmd.args(["restore",&s.snapshot,&s.filename,"-","--repository",&s.repository]);
+    // The inventory exposes the .fidx suffix; the official restore CLI uses the archive name without it.
+    let archive_name=s.filename.strip_suffix(".fidx").ok_or("Invalid PBS disk index name")?;
+    cmd.args(["restore",&s.snapshot,archive_name,"-","--repository",&s.repository]);
     if let Some(ns)=&s.namespace{cmd.args(["--ns",ns]);}
     let mut child=cmd.stdin(Stdio::null()).stdout(Stdio::piped())
         .stderr(Stdio::null()).spawn()?;
@@ -174,5 +176,183 @@ mod tests{
         assert!(other.validate().is_err());
         other.filename="root.pxar.didx".into();
         assert!(other.validate().is_err());
+    }
+}
+
+#[derive(Debug,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ArchiveConfig{
+    pub repository:String,pub namespace:Option<String>,
+    pub password_file:PathBuf,pub tls_fingerprint:String,
+}
+impl ArchiveConfig{
+    pub fn load(path:&Path)->Result<Self>{
+        let raw=zeroize::Zeroizing::new(crate::protected_config::read_owner_only(path,16384)?);
+        let c:Self=serde_json::from_slice(&raw)?;c.validate()?;Ok(c)
+    }
+    fn target(&self)->Result<&str>{
+        let (auth,server)=self.repository.rsplit_once('@').ok_or("Explicit PBS identity required")?;
+        if !auth.contains('@')||!safe(auth,200,b"@!_.-")||!safe(server,255,b"_.:-")||
+           !server.contains(':')||server.starts_with('-'){
+            return Err("Invalid explicit PBS repository principal and server/datastore".into());
+        }
+        Ok(server)
+    }
+    fn validate(&self)->Result<()>{
+        self.target()?;
+        if self.tls_fingerprint.split(':').count()!=32||
+            self.tls_fingerprint.split(':').any(|p|p.len()!=2||!p.bytes().all(|b|b.is_ascii_hexdigit())){
+            return Err("PBS archive requires independently pinned TLS fingerprint".into());
+        }
+        if self.namespace.as_ref().is_some_and(|n|!safe(n,256,b"/_.-")||n.split('/').any(|p|p.is_empty()||p==".")){
+            return Err("Invalid PBS namespace".into());
+        }
+        if !self.password_file.is_absolute(){return Err("Use an absolute protected PBS credential path".into());}
+        let secret=zeroize::Zeroizing::new(crate::protected_config::read_owner_only(&self.password_file,4096)?);
+        if secret.is_empty(){return Err("Empty PBS credential".into());}
+        Ok(())
+    }
+    fn command(&self,arguments:&[&str],rate:Option<u64>)->Command{
+        let mut c=Command::new("proxmox-backup-client");
+        for name in ["PBS_PASSWORD","PBS_PASSWORD_CMD","PBS_PASSWORD_FD","PBS_ENCRYPTION_PASSWORD",
+            "PBS_ENCRYPTION_PASSWORD_CMD","PBS_ENCRYPTION_PASSWORD_FILE","PBS_REPOSITORY",
+            "PBS_FINGERPRINT","PBS_NAMESPACE","ALL_PROXY","HTTPS_PROXY","HTTP_PROXY","all_proxy","https_proxy","http_proxy"]{
+            c.env_remove(name);
+        }
+        c.env("PBS_PASSWORD_FILE",&self.password_file).env("PBS_FINGERPRINT",&self.tls_fingerprint)
+            .args(arguments).args(["--repository",&self.repository]);
+        if let Some(ns)=&self.namespace{c.args(["--ns",ns]);}
+        if let Some(n)=rate{c.args(["--rate",&format!("{n}B")]);}
+        c
+    }
+}
+const MAX_ARCHIVE:u64=110*1024*1024*1024;
+#[derive(Debug,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ArchivePin{
+    pub server_datastore:String,pub namespace:Option<String>,pub tls_fingerprint:String,
+    pub snapshot:String,pub bytes:u64,pub padded_bytes:u64,pub sha256:String,pub members:usize,
+}
+impl ArchivePin{
+    pub fn load(path:&Path)->Result<Self>{
+        let raw=zeroize::Zeroizing::new(crate::protected_config::read_owner_only(path,16384)?);
+        let p:Self=serde_json::from_slice(&raw)?;p.validate()?;Ok(p)
+    }
+    fn validate(&self)->Result<()>{
+        let parts:Vec<_>=self.snapshot.split('/').collect();
+        if parts.len()!=3||parts[0]!="host"||parts[1].len()!=35||!parts[1].starts_with("mb-")||
+            !parts[1][3..].bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'))||
+            parts[2].len()!=20||!parts[2].bytes().enumerate().all(|(i,b)|match i{4|7=>b==b'-',10=>b==b'T',13|16=>b==b':',19=>b==b'Z',_=>b.is_ascii_digit()})||
+            self.bytes==0||self.bytes>MAX_ARCHIVE||self.padded_bytes<self.bytes||
+            self.padded_bytes-self.bytes>4095||self.padded_bytes%4096!=0||
+            self.sha256.len()!=64||!self.sha256.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f')){
+            return Err("Invalid pinned PBS ciphertext archive receipt".into());
+        }Ok(())
+    }
+}
+fn check_receipt(c:&ArchiveConfig,pin:&ArchivePin)->Result<()>{
+    c.validate()?;pin.validate()?;
+    if c.target()?!=pin.server_datastore||c.namespace!=pin.namespace||
+        !c.tls_fingerprint.eq_ignore_ascii_case(&pin.tls_fingerprint){
+        return Err("PBS restore connection differs from pinned archive location".into());
+    }Ok(())
+}
+fn download_archive(c:&ArchiveConfig,pin:&ArchivePin,dest:&Path,limits:&crate::execution_policy::ExecutionLimits)->Result<()>{
+    use std::io::Write;
+    check_receipt(c,pin)?;limits.check_host()?;
+    let out=c.command(&["snapshot","files",&pin.snapshot,"--output-format","json"],None)
+        .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).output()?;
+    if !out.status.success()||out.stdout.len()>2_097_152{return Err("PBS snapshot inventory failed".into());}
+    let list:Vec<serde_json::Value>=serde_json::from_slice(&out.stdout)?;
+    if list.iter().filter(|x|x["filename"]=="mb-ciphertext.img.fidx").count()!=1{
+        return Err("PBS archive index missing from pinned snapshot".into());
+    }
+    let mut child=c.command(&["restore",&pin.snapshot,"mb-ciphertext.img","-","--crypt-mode","none"],limits.max_transfer_bytes_per_sec)
+        .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
+    let result=(||->Result<()>{
+        let mut input=crate::execution_policy::ThrottledReader::new(child.stdout.take().ok_or("PBS readback pipe missing")?,limits.clone())?;
+        let mut f=fs::OpenOptions::new().write(true).create_new(true).open(dest)?;
+        let mut buf=[0u8;65536];let mut bytes=0u64;let mut h=Sha256::new();
+        loop{
+            let n=input.read(&mut buf)?;if n==0{break;}
+            let end=bytes.checked_add(n as u64).ok_or("PBS readback overflow")?;
+            if end>pin.padded_bytes{return Err("PBS readback exceeded pinned size".into());}
+            let payload=pin.bytes.saturating_sub(bytes).min(n as u64) as usize;
+            f.write_all(&buf[..payload])?;h.update(&buf[..payload]);
+            if buf[payload..n].iter().any(|b|*b!=0){return Err("Invalid PBS image padding".into());}
+            bytes=end;
+        }
+        f.sync_all()?;
+        if bytes!=pin.padded_bytes||hex::encode(h.finalize())!=pin.sha256{return Err("PBS ciphertext readback mismatch".into());}Ok(())
+    })();
+    if result.is_err(){let _=child.kill();}
+    let status=child.wait()?;result?;
+    if !status.success(){return Err("PBS native restore failed".into());}Ok(())
+}
+pub fn backup_archive(c:&ArchiveConfig,recovery:&ArchiveConfig,source:&Path,recipient:&str,key:&Path,
+    confirm:&str,limits:&crate::execution_policy::ExecutionLimits)->Result<ArchivePin>{
+    use rand::RngCore;
+    use crate::archive;
+    c.validate()?;recovery.validate()?;limits.check_host()?;
+    if c.target()?!=recovery.target()?||c.namespace!=recovery.namespace||
+        !c.tls_fingerprint.eq_ignore_ascii_case(&recovery.tls_fingerprint)||
+        c.repository==recovery.repository||
+        c.password_file.canonicalize()?==recovery.password_file.canonicalize()?||
+        confirm!=format!("NEW-PBS-ARCHIVE:{}:{}",c.target()?,c.namespace.as_deref().unwrap_or("/")){
+        return Err("PBS output needs distinct writer/recovery principals, matching location and exact confirmation".into());
+    }
+    if !fs::symlink_metadata(source)?.file_type().is_dir(){return Err("Expected ordinary source directory".into());}
+    let source=source.canonicalize()?;let key=key.canonicalize()?;
+    for p in [&key,&c.password_file.canonicalize()?,&recovery.password_file.canonicalize()?]{
+        if p.starts_with(&source){return Err("Credential must not be in backup source".into());}
+    }
+    let tmp=tempfile::tempdir()?;
+    if tmp.path().canonicalize()?.starts_with(&source){return Err("Ciphertext staging must be outside source".into());}
+    let file=tmp.path().join("archive.tar.gz.age");
+    let members=archive::create(&source,&file,recipient,"multi-backup/pbs-archive")?;
+    if archive::verify(&file,&key)?!=members{return Err("Local age archive verification failed".into());}
+    let bytes=fs::metadata(&file)?.len();
+    if bytes==0||bytes>MAX_ARCHIVE{return Err("PBS archive exceeds bounded size".into());}
+    let mut hash=Sha256::new();io::copy(&mut fs::File::open(&file)?,&mut hash)?;
+    let padded=(bytes+4095)/4096*4096;
+    let f=fs::OpenOptions::new().write(true).open(&file)?;f.set_len(padded)?;f.sync_all()?;drop(f);
+    let mut nonce=[0u8;16];rand::rngs::OsRng.fill_bytes(&mut nonce);
+    let group=format!("mb-{}",hex::encode(nonce));
+    let epoch=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs().to_string();
+    let date=Command::new("date").args(["-u","-d",&format!("@{epoch}"),"+%Y-%m-%dT%H:%M:%SZ"])
+        .stdin(Stdio::null()).stderr(Stdio::null()).output()?;
+    if !date.status.success(){return Err("PBS archive output requires Linux GNU date".into());}
+    let timestamp=String::from_utf8(date.stdout)?.trim().to_owned();
+    let pin=ArchivePin{server_datastore:c.target()?.into(),namespace:c.namespace.clone(),tls_fingerprint:c.tls_fingerprint.clone(),
+        snapshot:format!("host/{group}/{timestamp}"),bytes,padded_bytes:padded,sha256:hex::encode(hash.finalize()),members};
+    pin.validate()?;
+    let spec=format!("mb-ciphertext.img:{}",file.to_str().ok_or("Non-UTF8 ciphertext path")?);
+    let status=c.command(&["backup",&spec,"--backup-type","host","--backup-id",&group,"--backup-time",&epoch,
+        "--crypt-mode","none"],limits.max_transfer_bytes_per_sec)
+        .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status()?;
+    if !status.success(){return Err("PBS native backup failed; inspect possible partial new group".into());}
+    let back=tmp.path().join("readback.tar.gz.age");download_archive(recovery,&pin,&back,limits)?;
+    if archive::verify(&back,&key)?!=members{return Err("Independent PBS age readback failed".into());}
+    Ok(pin)
+}
+pub fn restore_archive(c:&ArchiveConfig,pin:&ArchivePin,key:&Path,dest:&Path,
+    limits:&crate::execution_policy::ExecutionLimits)->Result<usize>{
+    if !dest.is_absolute()||fs::symlink_metadata(dest).is_ok(){return Err("PBS archive restore requires NEW absolute directory".into());}
+    let tmp=tempfile::tempdir()?;let file=tmp.path().join("archive.tar.gz.age");
+    download_archive(c,pin,&file,limits)?;
+    if crate::archive::verify(&file,key)?!=pin.members{return Err("PBS age verification failed".into());}
+    let members=crate::archive::extract(&file,key,dest)?.len();
+    if members!=pin.members{return Err("PBS archive member count mismatch".into());}Ok(members)
+}
+#[cfg(test)]
+mod archive_tests{
+    use super::*;
+    #[test]fn reject_bad_pin_and_connection(){
+        let mut pin=ArchivePin{server_datastore:"pbs.example:store".into(),namespace:None,tls_fingerprint:"00:".repeat(31)+"00",
+            snapshot:"host/mb-0123456789abcdef0123456789abcdef/2026-12-03T08:00:00Z".into(),bytes:123,padded_bytes:4096,
+            sha256:"a".repeat(64),members:1};
+        assert!(pin.validate().is_ok());
+        pin.padded_bytes=8192;assert!(pin.validate().is_err());
+        pin.padded_bytes=4096;pin.snapshot="vm/100/2026-12-03T08:00:00Z".into();assert!(pin.validate().is_err());
     }
 }
