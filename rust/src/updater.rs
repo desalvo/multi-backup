@@ -2,7 +2,7 @@
 //! A staged package is NEVER executed or installed automatically. Only
 //! release assets from the official repository and allowed HTTPS redirects
 //! are downloaded. The existing vault, checkpoints and backups are untouched.
-use serde::Serialize;
+use serde::{Deserialize,Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{
@@ -232,6 +232,53 @@ pub fn get_release(channel:&str)->UpdateResult<ReleaseInfo>{
         asset:candidates.into_iter().next(),
     })
 }
+/// Non-secret installation-local update policy. Never contains credentials.
+#[derive(Clone,Debug,Deserialize,Serialize,PartialEq,Eq)]
+#[serde(deny_unknown_fields)]
+pub struct NoticeSettings{pub channel:String,pub enabled:bool}
+impl NoticeSettings{
+    pub fn validate(&self)->UpdateResult<()>{
+        if !matches!(self.channel.as_str(),"stable"|"early-release"){
+            return Err(err("Invalid release notification channel"));
+        }
+        Ok(())
+    }
+    pub fn load(path:&Path,default_ref:Option<&str>)->UpdateResult<Self>{
+        match fs::symlink_metadata(path){
+            Ok(_)=>{
+                let raw=crate::protected_config::read_owner_only(path,4096)?;
+                let settings:Self=serde_json::from_slice(&raw)?;
+                settings.validate()?;Ok(settings)
+            },
+            Err(e) if e.kind()==std::io::ErrorKind::NotFound=>
+                Ok(Self{channel:default_channel(default_ref).into(),enabled:true}),
+            Err(e)=>Err(e.into()),
+        }
+    }
+    pub fn save(&self,path:&Path)->UpdateResult<()>{
+        self.validate()?;
+        if !path.is_absolute(){return Err(err("Absolute update settings path required"));}
+        let parent=path.parent().ok_or_else(||err("Missing settings directory"))?;
+        let meta=fs::symlink_metadata(parent)?;
+        if !meta.is_dir(){return Err(err("Update settings directory must be ordinary"));}
+        #[cfg(unix)]{
+            use std::os::unix::fs::MetadataExt;
+            if meta.uid()!=unsafe{libc::geteuid()}||meta.mode()&0o022!=0{
+                return Err(err("Update settings directory must be privately writable by service"));
+            }
+        }
+        if fs::symlink_metadata(path).is_ok(){
+            crate::protected_config::read_owner_only(path,4096)?;
+        }
+        let mut temp=NamedTempFile::new_in(parent)?;
+        serde_json::to_writer(&mut temp,self)?;
+        temp.write_all(b"\n")?;
+        temp.as_file().sync_all()?;
+        temp.persist(path).map_err(|e|e.error)?;
+        #[cfg(unix)] File::open(parent)?.sync_all()?;
+        Ok(())
+    }
+}
 fn safe_output_dir(folder: &Path) -> UpdateResult<()> {
     if fs::symlink_metadata(folder).is_ok_and(|m|m.file_type().is_symlink()) {
         return Err(err("Update staging directory must not be a symlink"));
@@ -445,6 +492,17 @@ mod tests {
     }
 
 
+    #[test] fn notification_channel_persists_and_rejects_bad_policy(){
+        let dir=tempfile::tempdir().unwrap();
+        let path=dir.path().join("settings.json");
+        let mut settings=NoticeSettings::load(&path,Some("refs/tags/v0.1.0")).unwrap();
+        assert_eq!(settings.channel,"stable");
+        settings.channel="early-release".into();settings.enabled=false;
+        settings.save(&path).unwrap();
+        assert_eq!(NoticeSettings::load(&path,None).unwrap(),settings);
+        settings.channel="untrusted".into();
+        assert!(settings.save(&path).is_err());
+    }
     #[test] fn channel_defaults_follow_immutable_stable_build_tag(){
         assert_eq!(default_channel(Some("refs/tags/v0.1.0")),"stable");
         for r in [None,Some("refs/heads/main"),Some("refs/tags/early-release"),
