@@ -4,6 +4,10 @@ on:
     branches: ['feature/rc-maintained-native-ca']
     paths:
       - '.github/workflows/native-ca-contract.yml'
+      - 'rust/**'
+      - 'rust-server/**'
+      - 'rust-desktop/**'
+      - 'scripts/ci/test-native-ca-contract.sh'
   workflow_dispatch:
 permissions:
   contents: read
