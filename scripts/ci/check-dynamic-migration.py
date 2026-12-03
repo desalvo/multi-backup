@@ -41,7 +41,7 @@ def main():
     assert not (ROOT/"rust/src/ftps_object.rs").exists()
     for module in ("native_object_cloud","media_object","snapshot_send","snapshot_archive","snapshot_receive"):
         assert "mod "+module not in core and not (ROOT/("rust/src/"+module+".rs")).exists(), module
-    for provider in ("azure-blob","gcs","removable","zfs","btrfs","sqlite","redis","etcd","ldap","libvirt","raw-disk"):
+    for provider in ("azure-blob","gcs","removable","zfs","btrfs","sqlite","redis","etcd","ldap","libvirt","raw-disk","optical-rdx","restic-borg-import"):
         entry=next(p for p in actual if p["id"]==provider)
         assert entry["static_execution_removed"] is True,entry
         assert (ROOT/entry["module"]/"Cargo.toml").is_file(),entry
