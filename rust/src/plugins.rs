@@ -1095,7 +1095,7 @@ mod tests {
             assert_eq!(descriptor.safety, SafetyProfile::SnapshotBlockDevice);
             assert_eq!(descriptor.backup_input, if id=="fc" {Stage::Preview} else {Stage::Ready});
             assert_eq!(descriptor.backup_output, if id=="iscsi"{Stage::Planned}else{Stage::Preview});
-            assert_eq!(descriptor.restore_input, if id=="fc"{Stage::Preview}else{Stage::Planned});
+            assert_eq!(descriptor.restore_input, if id=="iscsi"{Stage::Planned}else{Stage::Preview});
             assert_eq!(descriptor.restore_output, if id=="iscsi"{Stage::Ready}else{Stage::Preview});
             assert!(!plan(Mode::Backup, id, "anti-ransomware-vault").unwrap().executable);
             assert!(!plan(Mode::Restore, "anti-ransomware-vault", id).unwrap().executable);
