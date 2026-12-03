@@ -2,7 +2,7 @@ name: Cluster vault and removable storage native contract
 
 on:
   push:
-    branches: ["feature/clustered-vault-removable-v1", "feature/rc-release-notices-integration", "feature/r218-mobile-clients"]
+    branches: ["feature/clustered-vault-removable-v1"]
     paths:
       - "rust/**"
       - ".github/workflows/cluster-vault-native.yml"
@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: cluster-vault-native-${{ github.ref }}
+  group: cluster-vault-native-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
