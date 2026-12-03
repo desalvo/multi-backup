@@ -48,13 +48,15 @@ fn batch_path(path:&Path)->Result<String>{
 }
 fn secret(path:&Path)->Result<()>{
     let meta=fs::symlink_metadata(path)?;
+    let p=path.to_str().ok_or("Non-UTF8 SSH identity path")?;
+    if p.chars().any(|c|c.is_control()||c=='%'||c=='"'){return Err("Unsafe OpenSSH option path".into());}
     if !path.is_absolute()||!meta.file_type().is_file()||meta.file_type().is_symlink()||
        meta.len()==0 {
         return Err("SSH source secrets must be existing regular absolute files".into());
     }
     #[cfg(unix)]{
-        use std::os::unix::fs::PermissionsExt;
-        if meta.permissions().mode()&0o077!=0{
+        use std::os::unix::fs::{PermissionsExt,MetadataExt};
+        if meta.permissions().mode()&0o077!=0||meta.uid()!=unsafe{libc::geteuid()}||meta.nlink()!=1{
             return Err("SSH private key and known_hosts must be 0600".into());
         }
     }
@@ -76,6 +78,7 @@ impl Config{
                 return Err("SSH B-Out transport must be ssh or sftp".into());
             }
         }
+        #[cfg(not(unix))] if self.is_sftp(){return Err("Bounded SFTP operation requires Unix execution node".into());}
         self.limits().validate()?;
         secret(&self.identity_file)?;
         secret(&self.known_hosts_file)?;
@@ -96,7 +99,7 @@ impl Config{
           "GlobalKnownHostsFile=none"]{
             cmd.arg("-o").arg(flag);
         }
-        cmd.arg("-o").arg(format!("UserKnownHostsFile={}",self.known_hosts_file.display()));
+        cmd.arg("-o").arg(format!("UserKnownHostsFile=\"{}\"",self.known_hosts_file.display()));
         cmd.arg(format!("{}@{}",self.user,self.host)).arg(remote);
         cmd.stderr(Stdio::null()).stdout(Stdio::piped());
         Ok(cmd)
