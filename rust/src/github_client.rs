@@ -487,7 +487,7 @@ fn recovery_git(args:&[&str],cwd:&Path)->GithubResult<Vec<u8>>{
         if key.to_string_lossy().to_ascii_uppercase().starts_with("GIT_"){cmd.env_remove(key);}
     }
     cmd.env("GIT_CONFIG_NOSYSTEM","1").env("GIT_CONFIG_GLOBAL",if cfg!(windows){"NUL"}else{"/dev/null"})
-        .env("GIT_TERMINAL_PROMPT","0").env("GIT_LFS_SKIP_SMUDGE","1")
+        .env("GIT_TERMINAL_PROMPT","0").env("GIT_LFS_SKIP_SMUDGE","1").env("GIT_NO_REPLACE_OBJECTS","1")
         .env("GH_HOST","github.com")
         .args(["-c","credential.helper=","-c","credential.helper=!gh auth git-credential",
             "-c","http.followRedirects=false","-c","core.hooksPath="])

@@ -17,7 +17,7 @@ READY_ROLES.update({
     "cephfs": (("ready","ready","ready","ready"), "cephfs_snapshot_attested_mounted_regular_file_content_create_only_ciphertext_bout_rin"),
     "s3": (("ready","ready","ready","ready"), "minio_version_pinned_single_object_sha256_age_import_object_lock_archive_bout_rin_ceph_rgw_conditional_new_version_rout"),
     "iscsi": (("ready","ready","ready","ready"), "linux_tgt_loopback_readonly_pinned_snapshot_new_lun_readback_ext4_ciphertext_bout_rin"),
-    "github": (("ready","unsupported","unsupported","planned"), "github_public_scoped_git_mirror_metadata_age_offline_fsck"),
+    "github": (("ready","unsupported","unsupported","preview"), "github_public_scoped_git_mirror_metadata_age_offline_fsck"),
     "lvm": (("ready","ready","ready","ready"), "linux_lvm2_local_classic_snapshot_age_new_lv_readback_ext4_ciphertext_bout_rin"),
     "webdav": (("ready","ready","ready","ready"), "webdav_authenticated_ro_davfs2_bytes_create_only_https_ciphertext_put_get_exclusive_lock_single_file_rout"),
     "ssh": (("ready","ready","ready","ready"), "openssh_known_hosts_one_pinned_remote_file_sha256_age_import_ciphertext_ssh_sftp_bout_rin_exclusive_sftp_single_file_rout"),

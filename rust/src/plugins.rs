@@ -461,7 +461,7 @@ const READY: Stage = Stage::Ready;
 const EXPERIMENTAL: Stage = Stage::Experimental;
 pub const CATALOG: &[PluginDescriptor] = &[
     PluginDescriptor::new("github", "GitHub scoped repository mirror", DataKind::SourceControl, READY, NONE,
-        "Authenticated one-repository Git mirror and encrypted metadata, offline fsck", "Bounded public repository Git mirror and separate metadata acceptance, verified offline recovery. LFS fetch command runs; nonempty LFS, private organization scopes, complete metadata/Actions and remote repository creation are not qualified").with_restore_output_stage(PLAN)
+        "Authenticated one-repository Git mirror and encrypted metadata, offline fsck", "Bounded public repository Git mirror and separate metadata acceptance, verified offline recovery. Preview private personal repository create-only R-Out: clean SHA1 Git objects, bounded heads/tags, Actions disabled, atomic absent-ref leases and independent readback; actual Git local acceptance, GitHub API field pending. LFS, private organizations and metadata/Actions recovery not qualified").with_restore_output_stage(PREVIEW)
         .with_ready_scope("github_public_scoped_git_mirror_metadata_age_offline_fsck; no private-org/nonempty-lfs/remote-repository-write"),
     PluginDescriptor::new("dropbox", "Dropbox", DataKind::Files, PREVIEW, PREVIEW,
         "File ID+revision and content hash",
@@ -873,7 +873,7 @@ mod tests {
             ("iscsi", [Stage::Ready;4]),
             ("nvmeof", [Stage::Ready;4]),
             ("lvm", [Stage::Ready;4]),
-            ("github", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Planned]),
+            ("github", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Preview]),
             ("afs", [Stage::Ready,Stage::Preview,Stage::Preview,Stage::Ready]),
             ("alfresco", [Stage::Ready;4]),
             ("owncloud", [Stage::Ready;4]),
@@ -976,7 +976,10 @@ mod tests {
         assert_eq!(catalog_for(Mode::Restore, true).len(), 29);
         assert_eq!(catalog_for(Mode::Restore, false).len(), 35);
         for entry in CATALOG {
-            if matches!(entry.id,"proxmox"|"pbs"|"github") {
+            if entry.id=="github" {
+                assert_eq!(entry.backup_input,Stage::Ready);
+                assert_eq!(entry.restore_output,Stage::Preview);
+            } else if matches!(entry.id,"proxmox"|"pbs") {
                 // No unqualified native provider-side remote restore.
                 assert_eq!(entry.backup_input,
                     if matches!(entry.id,"s3"|"ssh"|"webdav"|"mail-server"|"hdfs"|"github"|"pbs"){Stage::Ready}else{Stage::Preview});

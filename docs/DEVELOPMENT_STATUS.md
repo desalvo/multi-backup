@@ -4,6 +4,14 @@
 **Repository:** https://github.com/desalvo/multi-backup  
 **Baseline:** migrated from desalvo/github-backup 0.1.0-r001; new project namespace and plugin architecture.
 
+## r287 — GitHub remote recovery Preview and provider field gates
+
+- r284 Rust focused CI 47117068682 passed 233 core tests, 2 ignored, including real local Git bare branch/tag create-only recovery and duplicate refusal, AFS FID/volume/cell guards and ciphertext transport. Promote only GitHub R-Out from Planned to Preview; live GitHub API/account qualification is not complete.
+- r285 hardens PVE/PBS native guest restores with dedicated disjoint root-owned staging for PVE, onboot=0, stopped-state verification and duplicate refusal tests in protected field harness. Rust 47117525502 and docs 47117525580 passed. New manual GitHub isolated-account workflow requires explicit confirmation, exact SHA, protected environment and separate test account.
+- r286 adds node-local PVE directory ciphertext archive B-Out/R-In candidate, pinned device and inode, verified active storage, independent readback and marker-last. Real PVE profile/field test needed; exact-source CI pending. No PVE role promotion at this time.
+- Candidate catalog 94 READY / 128 applicable (73.4375%), 30 Preview, 4 Planned, 20 unsupported. No new READY claim; no full RC gate/merge. AFS B-Out/R-In and PVE/PBS guest field acceptance still need separately authorized labs.
+- 53 proposed future provider additions are tracked separately in docs/PROVIDER_EXPANSION_BACKLOG.{md,json}, not included in the existing RC denominator.
+
 ## r284 — protocol gap analysis and existing-role candidates
 
 - r281 all four push CI workflows PASS, including desktop catalog correction. Catalog baseline 94 READY, 29 Preview, 5 Planned, 20 unsupported (128 applicable).
