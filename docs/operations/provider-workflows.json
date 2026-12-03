@@ -492,13 +492,13 @@
   "proxmox": {
     "it": {
       "source": "PVE nodo, VM/CT, storage e UPID di vzdump completato; TLS e hash/byte attestati.",
-      "backup": "Avvia task PVE se autorizzato, verifica esito e inventario media, importa media esatto in age (preview).",
+      "backup": "Avvia task PVE se autorizzato, verifica esito e inventario media, importa media esatto in age (preview). Candidati B-Out/R-In: pve-archive-backup e pve-archive-recover usano storage PVE locale di tipo dir, attivo e non condiviso, directory multi-backup-archives precreata privata, dev/inode dello storage e namespace fissati. Cifratura, marker finale e SHA indipendente; retention separata da vzdump. Non scrive dump/ o images/ né crea guest.",
       "restore": "Recupera media in nuova directory offline; restore VM/CT automatizzato non qualificato. Il candidato pve-restore-new-guest usa staging dedicato root 0700 su storage protetto, disgiunto da store e chiave; dopo creazione imposta onboot=0 e verifica guest fermo. Nessuna prova di boot o contenuti guest prima del field lab.",
       "retention": "Conserva UPID/volid e manifest; retention PVE/vzdump separata da age."
     },
     "en": {
       "source": "PVE node, VM/CT, storage and completed vzdump UPID; TLS and attested hash/size.",
-      "backup": "Start authorized PVE task, verify status and media inventory, import exact media into age (preview).",
+      "backup": "Start authorized PVE task, verify status and media inventory, import exact media into age (preview). Candidate B-Out/R-In: pve-archive-backup and pve-archive-recover use active non-shared node-local PVE dir storage, pre-created private multi-backup-archives directory, pinned storage/namespace dev and inode. Encryption, final marker and independent SHA; retention separate from vzdump. No writes to dump/ or images/ and no guest creation.",
       "restore": "Recover media to new offline directory; automated VM/CT restore unqualified. Candidate pve-restore-new-guest requires dedicated root-owned 0700 staging on protected storage, disjoint from store/key; after creation sets onboot=0 and verifies stopped guest. No guest boot/content certification before field lab.",
       "retention": "Keep UPID/volid and manifest; PVE/vzdump retention separate from age."
     },
@@ -508,7 +508,9 @@
       "pve-backup-media",
       "pve-media-backup",
       "pve-media-restore-offline",
-      "pve-restore-new-guest"
+      "pve-restore-new-guest",
+      "pve-archive-backup",
+      "pve-archive-recover"
     ]
   },
   "pbs": {

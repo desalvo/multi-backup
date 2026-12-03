@@ -223,6 +223,34 @@ def main():
                     "Duplicate PBS restore changed existing guest")
             results.append({"family":f"PBS-PVE-{kind}","new_guest":target,
                             "boot_certified":False,"age_roundtrip":False})
+        # Optional separate PVE directory-storage archive qualification.
+        # Missing dedicated profile is an explicit NOT RUN, never a PASS.
+        if c.get("pve_archive_profile"):
+            profile_path=Path(c["pve_archive_profile"])
+            profile=json.loads(run(["cat",profile_path],root=True))
+            require(profile["node"]==node and profile["storage"]==c["backup_storage"],
+                    "Archive profile is not the approved disposable PVE backup storage")
+            src=base/"pve-archive-source";src.mkdir()
+            (src/"fixture.bin").write_bytes(os.urandom(1048576))
+            name="mb-field-"+os.environ["GITHUB_RUN_ID"]+"-"+os.environ.get("GITHUB_RUN_ATTEMPT","1")+".tar.gz.age"
+            confirm=f"NEW-PVE-ARCHIVE:{node}:{profile['storage']}:{profile['archive_dev']}:{profile['archive_ino']}:{name}"
+            command=["plugins","pve-archive-backup","--config",profile_path,"--source",src,
+                "--filename",name,"--recipient",pub,"--identity",base/"identity","--confirm-target",confirm,"--json"]
+            output=native(command)
+            require(output["encrypted"] and output["create_only"] and output["independent_readback"],
+                    "PVE archive B-Out receipt invalid")
+            recover_cmd=["plugins","pve-archive-recover","--config",profile_path,"--filename",name,
+                "--identity",base/"identity","--expected-bytes",str(output["ciphertext_bytes"]),
+                "--expected-sha256",output["ciphertext_sha256"],"--destination",base/"pve-archive-recovered","--json"]
+            native(recover_cmd)
+            require((base/"pve-archive-recovered/multi-backup/pve-archive/fixture.bin").read_bytes()==(src/"fixture.bin").read_bytes(),
+                    "PVE archive recovery bytes differ")
+            for cmd in (command,recover_cmd):
+                repeat=subprocess.run(["sudo","-n",str(CLI),*map(str,cmd)],capture_output=True,timeout=60)
+                require(repeat.returncode!=0,"Duplicate PVE archive operation accepted")
+            results.append({"family":"PVE-dir-archive","b_out":True,"r_in":True,"content_verified":True})
+        else:
+            results.append({"family":"PVE-dir-archive","status":"NOT RUN: dedicated profile required"})
         print(json.dumps({"result":"PASS provider-mediated VM/CT CREATE-ONLY",
                           "node":node,"results":results,
                           "requires_manual_guest_boot_and_data_verification":True,

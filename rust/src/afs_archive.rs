@@ -78,7 +78,7 @@ impl Profile{
     }
     fn confirmation(&self,name:&str)->String{format!("NEW-AFS-ARCHIVE:{}:{}:{}:{}",self.cell,self.volume,self.volume_id,name)}
 }
-fn side(path:&Path)->PathBuf{PathBuf::from(format!("{}.sha256",path.display()))}
+pub(crate) fn side(path:&Path)->PathBuf{PathBuf::from(format!("{}.sha256",path.display()))}
 fn input(path:&Path)->Result<File>{
     let meta=fs::symlink_metadata(path)?;
     if !meta.is_file(){return Err("Only ordinary AFS ciphertext or checksum marker".into())}
@@ -88,7 +88,7 @@ fn input(path:&Path)->Result<File>{
     if !f.metadata()?.is_file(){return Err("Unsafe opened file".into())}
     Ok(f)
 }
-fn transfer(src:&Path,dst:Option<&Path>,cap:u64,budget:&mut StreamBudget)->Result<(u64,String)>{
+pub(crate) fn transfer(src:&Path,dst:Option<&Path>,cap:u64,budget:&mut StreamBudget)->Result<(u64,String)>{
     let mut reader=input(src)?;
     let mut output=if let Some(dst)=dst{
         let mut o=OpenOptions::new();o.write(true).create_new(true);

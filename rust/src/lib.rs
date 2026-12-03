@@ -57,6 +57,7 @@ pub mod rbd_native;
 #[cfg(target_os="linux")] pub mod iscsi_new_lun;
 #[cfg(target_os="linux")] pub mod pve_media;
 #[cfg(target_os="linux")] pub mod pve_guest_restore;
+pub mod pve_archive;
 #[cfg(target_os="linux")] pub mod pbs_pve_guest_restore;
 #[cfg(target_os="linux")] pub mod pbs_native;
 pub mod fs_metadata_archive;

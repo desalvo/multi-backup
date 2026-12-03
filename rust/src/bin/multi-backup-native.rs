@@ -77,6 +77,8 @@ fn usage() -> &'static str {
        multi-backup-native plugins metadata-snapshot-backup --input cephfs|lustre|nfs|smb|glusterfs|sshfs --source EXACT_RO_SNAPSHOT_MOUNT --root STORE --identity AGE_KEY --label LABEL --source-snapshot-attested [--json] (ACL/xattr/PAX stream encrypted)\n\
        multi-backup-native plugins metadata-snapshot-restore --output PROVIDER --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json] (ACL/xattr create-only same-mount restore)\n\
        multi-backup-native plugins pbs-restore-new-pve-guest --source-storage PBS --kind vm|ct --source-vmid ID --snapshot-time YYYY-MM-DDTHH:MM:SSZ --new-vmid NEW_ID --destination-storage STORE --confirm-new-guest vm|ct:NEW_ID:STORE [--json] (restore a NATIVE PBS PVE backup via qmrestore/pct, not from age)\n\
+       multi-backup-native plugins pve-archive-backup --config PRIVATE.json --source DIR --filename NAME.tar.gz.age --recipient AGE_RECIPIENT --identity AGE_KEY --confirm-target NEW-PVE-ARCHIVE:NODE:STORAGE:DEV:INO:NAME [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins pve-archive-recover --config PRIVATE.json --filename NAME.tar.gz.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --destination NEW_DIR [--json]\n\
        multi-backup-native plugins pve-restore-new-guest --root AGE_STORE --identity AGE_KEY --id BACKUP_ID --new-guest-id 9999 --storage local-lvm --stage-root EXISTING_TMP --confirm-new-guest qemu:9999:local-lvm [--json] (REAL qmrestore/pct restore create-only; no auto-start)\n\
        multi-backup-native plugins pve-media-backup --config-json PVE.json --node NODE --storage STORE --guest-kind qemu|lxc --guest-id ID --upid UPID --volid STORAGE:backup/FILE --sha256 HASH --bytes SIZE --root STORE --identity KEY --label NAME [--json] (PVE node-local verified vzdump to age chunks)\n\
        multi-backup-native plugins pve-media-restore-offline --root STORE --identity KEY --id HASH --destination NEW_DIR [--json]\n\
@@ -362,6 +364,22 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         return Ok(());
     }
     #[cfg(target_os="linux")]
+    if family=="plugins" && matches!(command,"pve-archive-backup"|"pve-archive-recover"){
+        if password_stdin{return Err("PVE archive requires separate age identity".into());}
+        let p=multi_backup_core::pve_archive::Profile::load(Path::new(required(&flags,"--config")?))?;
+        let name=required(&flags,"--filename")?;
+        let identity=Path::new(required(&flags,"--identity")?);
+        let receipt=if command=="pve-archive-backup"{
+            accepted(&flags,&["--config","--filename","--source","--recipient","--identity","--confirm-target","--max-transfer-bps"])?;
+            multi_backup_core::pve_archive::backup(p,Path::new(required(&flags,"--source")?),name,required(&flags,"--recipient")?,identity,
+                required(&flags,"--confirm-target")?,flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?)?
+        }else{
+            accepted(&flags,&["--config","--filename","--identity","--expected-bytes","--expected-sha256","--destination"])?;
+            multi_backup_core::pve_archive::recover(p,name,identity,required(&flags,"--expected-bytes")?.parse()?,
+                required(&flags,"--expected-sha256")?,Path::new(required(&flags,"--destination")?))?
+        };
+        println!("{}",serde_json::to_string_pretty(&receipt)?);return Ok(());
+    }
     if family=="plugins" && command=="pve-restore-new-guest" {
         if password_stdin{return Err("PVE restore requires age identity file".into());}
         accepted(&flags,&["--root","--identity","--id","--new-guest-id",
