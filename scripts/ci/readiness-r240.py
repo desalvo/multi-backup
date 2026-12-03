@@ -20,7 +20,7 @@ STAGES = {"ready","preview","planned","unsupported","experimental"}
 CLOUD = {"google-drive","onedrive","owncloud","nextcloud","alfresco"}
 
 def validate(catalog):
-    if len(catalog)!=36 or len({p["id"] for p in catalog})!=36:
+    if len(catalog)!=37 or len({p["id"] for p in catalog})!=37:
         raise ValueError("Unexpected provider catalog")
     observed={}
     counts=dict.fromkeys(("ready","preview","planned","experimental","unsupported"),0)
@@ -29,8 +29,8 @@ def validate(catalog):
         if not set(role)<=STAGES:
             raise ValueError("Invalid role")
         counts[next(k for k in counts if k in role)]+=1
-        if p["id"] == "fc" and role != ("preview","planned","planned","planned"):
-            raise ValueError("FC preview must not imply unqualified remote write or hardware readiness")
+        if p["id"] in {"fc","lvm"} and role != ("preview","preview","preview","planned"):
+            raise ValueError("Block volume preview must not imply unqualified raw write or hardware readiness")
         if p["id"] == "hdfs" and role != ("ready","ready","ready","planned"):
             raise ValueError("HDFS scope cannot imply remote plaintext restore")
         if p["id"] in CLOUD and role!=("preview","preview","preview","planned"):
@@ -47,7 +47,7 @@ def validate(catalog):
     return counts
 
 PERSONAL = {"github","dropbox","icloud","google-drive","onedrive","owncloud","nextcloud","webdav","alfresco","s3"}
-ADMINISTRATIVE = {"rbd","iscsi","fc","nvmeof","proxmox","pbs","vmware","ovirt","tape-library","anti-ransomware-vault"}
+ADMINISTRATIVE = {"rbd","iscsi","fc","lvm","nvmeof","proxmox","pbs","vmware","ovirt","tape-library","anti-ransomware-vault"}
 
 def validate_access(catalog):
     counts = dict.fromkeys(("personal", "hybrid", "administrative"), 0)
@@ -57,7 +57,7 @@ def validate_access(catalog):
         if plugin.get("access_scope") != expected:
             raise ValueError("Unexpected default access scope: " + pid)
         counts[expected] += 1
-    if counts != {"personal": 10, "hybrid": 16, "administrative": 10}:
+    if counts != {"personal": 10, "hybrid": 16, "administrative": 11}:
         raise ValueError("Unexpected access class counts")
     return counts
 
