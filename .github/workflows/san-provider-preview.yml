@@ -11,8 +11,15 @@ on:
       - '.github/workflows/san-provider-preview.yml'
   workflow_dispatch:
   workflow_call:
+    inputs:
+      skip_nvme:
+        type: boolean
+        default: false
 permissions:
   contents: read
+concurrency:
+  group: san-volume-contract-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   fc-preview:
     runs-on: ubuntu-24.04
@@ -50,4 +57,5 @@ jobs:
       - run: bash -n scripts/ci/lvm-live-roundtrip.sh
       - run: sudo env RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_ACTIONS="$GITHUB_ACTIONS" bash scripts/ci/lvm-live-roundtrip.sh
   nvme-tcp:
+    if: ${{ !inputs.skip_nvme }}
     uses: ./.github/workflows/nvmeof-live-r244.yml
