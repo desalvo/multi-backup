@@ -709,6 +709,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-mail-server"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-rados"
 version = "0.1.0"
 dependencies = [

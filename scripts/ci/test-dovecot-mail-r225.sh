@@ -4,6 +4,10 @@
 set -euo pipefail
 umask 077
 work="$1"; account="$2"; cli="$3"
+CLI="$cli"
+source scripts/ci/signed-task-fixture.sh
+source scripts/ci/signed-mail-task.sh
+mail_task_setup "$work"
 [[ "$work" == "$HOME"/.mb-ssh-ci.* && "$account" == "$(id -un)" ]] || exit 1
 dovecot --version
 base="$work/dovecot"
@@ -54,7 +58,7 @@ assert receipt["bytes"]==p.stat().st_size and receipt["sha256"]==hashlib.sha256(
 ssh.update(remote_file=str(p),expected_bytes=receipt["bytes"],expected_sha256=receipt["sha256"])
 (w/"dovecot-native.json").write_text(json.dumps({"engine":"dovecot","mailbox":"native@example.invalid","export_snapshot_attested":True,"ssh":ssh,"limits":{"max_concurrent_jobs":1,"threads_per_job":1,"max_transfer_bytes_per_sec":1048576}}))
 PY
-"$cli" plugins mail-server-backup --profile-json "$work/dovecot-native.json" --root "$work/stream-store" --identity "$work/stream-age-identity" --label native-dovecot > "$base/snapshot.json"
+mail_backup "$work/dovecot-native.json" "$work/stream-store" "$work/stream-age-identity" "native-dovecot" > "$base/snapshot.json"
 id="$(jq -er .id "$base/snapshot.json")"
 "$cli" storage verify --root "$work/stream-store" --identity "$work/stream-age-identity" --id "$id"
 "$cli" storage restore --root "$work/stream-store" --identity "$work/stream-age-identity" --id "$id" --destination "$base/restored"
@@ -71,8 +75,7 @@ port=$(jq -er .port "$work/mail-recovery.json")
 target=restored-dovecot.tar
 confirm="NEW-MAIL:dovecot:native@example.invalid:127.0.0.1:$port:$account:$stage_root/$target"
 stage_mail(){
- "$cli" plugins mail-server-stage-restore --profile-json "$work/dovecot-native.json" --config "$work/mail-recovery.json" \
-   --new-filename "$target" --root "$work/stream-store" --identity "$work/stream-age-identity" --id "$id" --confirm-target "$1"
+ mail_stage "$work/dovecot-native.json" "$work/mail-recovery.json" "$target" "$work/stream-store" "$work/stream-age-identity" "$id" "$1"
 }
 if stage_mail WRONG;then echo 'FAIL wrong mailbox confirmation';exit 1;fi
 test ! -e "$stage_root/$target"

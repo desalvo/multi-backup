@@ -181,12 +181,14 @@ for engine in ("dovecot", "cyrus"):
             json.dump(cfg, handle)
         path.chmod(0o600)
 PYMAIL
+    source scripts/ci/signed-task-fixture.sh
+    source scripts/ci/signed-mail-task.sh
+    mail_task_setup "$WORK"
+    mb_sign_fixture mail-server rust/target/release/libmulti_backup_plugin_mail_server.so "$WORK" '["b-in","r-out"]'
     MAIL_HASH="$(printf '%s' 'rc.fixture+test@example.invalid' | sha256sum | awk '{print $1}')"
     MANIFESTS="$WORK/stream-store/.multi-backup-v1/manifests"
     for engine in dovecot cyrus; do
-        "$CLI" plugins mail-server-backup --profile-json "$WORK/mail-$engine-ok.json" \
-          --root "$WORK/stream-store" --identity "$WORK/stream-age-identity" \
-          --label "Pinned $engine fixture" > "$WORK/mail-$engine-result.json"
+        mail_backup "$WORK/mail-$engine-ok.json" "$WORK/stream-store" "$WORK/stream-age-identity" "Pinned $engine fixture" > "$WORK/mail-$engine-result.json"
         MAIL_ID="$(jq -er .id "$WORK/mail-$engine-result.json")"
         test "$(jq -er .top_namespace "$WORK/mail-$engine-result.json")" = "mailboxes/$engine/$MAIL_HASH"
         "$CLI" storage verify --root "$WORK/stream-store" --identity "$WORK/stream-age-identity" --id "$MAIL_ID"
@@ -196,9 +198,7 @@ PYMAIL
           "$WORK/mail-$engine-recovered/mailboxes/$engine/$MAIL_HASH/ssh/127.0.0.1/$NAME/${WORK#/}/remote/scp-sftp.dat"
         BEFORE="$(find "$MANIFESTS" -maxdepth 1 -type f -name '*.json.age' | wc -l)"
         for case in unattested bad-hash bad-size bad-host invalid-limit; do
-            if "$CLI" plugins mail-server-backup --profile-json "$WORK/mail-$engine-$case.json" \
-                --root "$WORK/stream-store" --identity "$WORK/stream-age-identity" \
-                --label "Must reject $engine $case" >/dev/null 2>&1; then
+            if mail_backup "$WORK/mail-$engine-$case.json" "$WORK/stream-store" "$WORK/stream-age-identity" "Must reject $engine $case" >/dev/null 2>&1; then
                 echo "FAIL: mail profile $engine accepted $case" >&2; exit 1
             fi
             test "$(find "$MANIFESTS" -maxdepth 1 -type f -name '*.json.age' | wc -l)" = "$BEFORE"
