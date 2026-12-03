@@ -203,12 +203,12 @@
     "blocks": [
       {
         "title": {
-          "it": "Versioni e stato corrente",
-          "en": "Versions and current state"
+          "it": "Gestione locale dei moduli firmati (Linux)",
+          "en": "Local signed module management (Linux)"
         },
         "text": {
-          "it": "I 37 adapter presenti nel catalogo compilato seguono la versione core indicata in copertina; non hanno SemVer indipendente o intervallo dichiarato. Aggiornare solo con build compatibile. Le funzionalità di pacchetto indipendente r252–r254 sono su PR separate non integrate in questa base. Non confondere le schermate future con controlli disponibili.",
-          "en": "The 37 compiled catalog adapters track core version on cover; no independent SemVer or declared compatibility interval. Update only with matching build. Independent package features r252–r254 remain in separate PRs, not integrated in this baseline. Do not confuse future screens with available controls."
+          "it": "r328 candidato: dynamic-install, dynamic-update e dynamic-remove operano su root privata, policy separata e digest esatto confermato. Installazione e update verificano firma, manifest, architettura, ruolo, digest e probe ABI del nuovo binario prima della pubblicazione atomica. L'update richiede il digest precedente. Revocare o ritirare l'approvazione prima della rimozione; nessuna modifica automatica della policy, dei backup o delle credenziali. Il server mostra inventario verificato; UI operativa e routing cluster non ancora qualificati.",
+          "en": "r328 candidate: dynamic-install, dynamic-update and dynamic-remove use a private root, separate policy and exact confirmed digest. Install/update verify signature, manifest, architecture, role, digest and native ABI probe before atomic publication. Update requires the previous digest. Revoke or withdraw approval before removal; no automatic policy, backup or credential changes. Server exposes verified inventory; operational GUI and cluster routing remain unqualified."
         }
       },
       {
@@ -229,6 +229,16 @@
         "text": {
           "it": "Per moduli futuri confrontare core_min <= core < core_max_exclusive, ABI, OS, CPU, ruoli, canale e firma; nessuna installazione di moduli revocati. Per adapter compilato disattivare uso nei profili/job e rimuovere delega; non cancellare librerie o archivi a mano. Rimozione plugin non deve cancellare backup o credenziali senza azione separata.",
           "en": "Future modules require core_min <= core < core_max_exclusive, ABI, OS, CPU, roles, channel and signature; never install revoked modules. For compiled adapter stop its use in profiles/jobs and revoke grants; do not manually delete libraries or archives. Plugin removal must not delete backups/credentials without separate action."
+        }
+      },
+      {
+        "title": {
+          "it": "Aggiornamento senza fallback statico",
+          "en": "Update without static fallback"
+        },
+        "text": {
+          "it": "Prima drenare i job del plugin e approvare esplicitamente il nuovo digest; durante il cambio la vecchia versione non è ammessa per nuovi task. Installare con conferma INSTALL:ID:SHA256 o aggiornare con UPDATE:ID:OLD_SHA256:SHA256; rimuovere con REMOVE:ID:SHA256 dopo revoca. Riscan verificato; transazioni interrotte bloccano ulteriori mutazioni e richiedono ispezione amministrativa. Il probe non certifica backup/restore; consultare le schede e i gate CI. Windows e macOS: gestione operativa ancora bloccata.",
+          "en": "Drain plugin jobs and explicitly approve the new digest first; during change the old release cannot admit new tasks. Install with INSTALL:ID:SHA256 or update with UPDATE:ID:OLD_SHA256:SHA256; remove with REMOVE:ID:SHA256 after revocation. Rescan verified inventory; interrupted transactions block further mutations and require administrator inspection. Probe is not backup/restore certification; consult provider sheets and CI gates. Windows/macOS operational lifecycle remains blocked."
         }
       }
     ]

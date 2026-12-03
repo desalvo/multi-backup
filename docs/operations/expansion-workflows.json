@@ -250,5 +250,23 @@
       "restore": "R-Out age/hash authentication, native LDIF import into new MDB directory, slapcat entry-count verification and atomic no-overwrite publication.",
       "retention": "Separate archive management; no ACL, configuration, replication or source purge. 389 DS unqualified."
     }
+  },
+  "libvirt": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "Linux libvirt locale qemu:///system, dominio spento, directory privata con soli domain.xml e disk.qcow2, UUID e SHA/dimensioni fissati, attesta esclusività. Solo BIOS x86_64 e disco virtio QCOW2 autonomo fino a 64 GiB, senza NIC, passthrough o catene.",
+      "backup": "B-In: verifica stato e XML nativi libvirt, qemu-img check e digest; streaming nel chunk store cifrato senza copia intermedia del disco. Ripete verifiche prima della pubblicazione.",
+      "restore": "R-Out: autenticazione snapshot e membri, ripristino in directory nuova, verifica QCOW2 e nuova definizione XML con UUID distinto. L'operatore verifica e registra con virsh define; nessun avvio o sovrascrittura automatica.",
+      "retention": "Retention del chunk store; non cancellare VM sorgente. Nessuna certificazione live, UEFI, multi-disco, device completi o boot."
+    },
+    "en": {
+      "source": "Linux local qemu:///system libvirt, powered-off domain, private directory with only domain.xml and disk.qcow2, pinned UUID and size/SHA, attest exclusivity. Conventional BIOS x86_64, standalone virtio QCOW2 up to 64 GiB, no NIC/passthrough/backing chain.",
+      "backup": "B-In native libvirt state/XML, qemu-img check and digest, streaming encrypted chunk store with no intermediate disk copy. Recheck before publication.",
+      "restore": "R-Out authenticate snapshot and members, restore to new directory, check QCOW2 and validate new XML with distinct UUID. Operator verifies and registers with virsh define; no automatic boot/overwrite.",
+      "retention": "Chunk-store retention, never delete source VM. No live, UEFI, multi-disk, full device or boot certification."
+    }
   }
 }

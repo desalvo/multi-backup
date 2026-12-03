@@ -136,3 +136,34 @@ operator-controlled as before; R-Out stages an authenticated new export,
 not an automatic mailbox merge. The established native Dovecot/Cyrus CI
 is migrated to signed task execution. Prior READY is scoped historical
 functional evidence, not certification of the new dynamic route.
+
+## Libvirt / libvirt (0.1.0, B-In/R-Out)
+
+Local Linux qemu:///system candidate. B-In profile source (private directory
+containing exactly domain.xml and disk.qcow2), uuid, offline_attested, disk and
+xml (objects bytes, sha256). Task profile, root, identity, label.
+Only powered-off conventional BIOS x86_64, standalone virtio QCOW2 up to
+64 GiB, no external backing, NIC, passthrough or snapshot chain. Verify
+native state and inactive XML, read-only qemu-img check, pinned hashes
+before publication to the encrypted chunk store. R-Out profile destination,
+source_uuid, new_uuid, new_name, disk, xml; task profile, root, identity, id,
+confirm NEW-LIBVIRT-PACKAGE:new-uuid:absolute-directory. Create-only verified
+new disk and XML package; original domain XML is encrypted and preserved,
+never replayed automatically. Native define is an operator step, no automatic
+start or overwrite. Genuine QEMU/libvirt lab defines a fresh inactive
+domain independently and verifies disk contents, not boot or live recovery.
+
+## Local signed package lifecycle (Linux candidate)
+
+The trusted local administrator approves an exact incoming manifest digest,
+signer, version and roles in the separate private policy first. Install:
+plugins dynamic-install --module-root PRIVATE_MODULES --policy OWNER_ONLY.json
+--source-root PACKAGE_ROOT --host TRUSTED_HOST --module ID --digest SHA256
+--confirm-target INSTALL:ID:SHA256. Update adds --previous-digest OLD_SHA256
+and uses dynamic-update with UPDATE:ID:OLD_SHA256:SHA256. Drain live jobs
+before update. Remove after policy withdrawal or revocation:
+dynamic-remove --module-root PRIVATE_MODULES --policy OWNER_ONLY.json
+--module ID --digest SHA256 --confirm-target REMOVE:ID:SHA256.
+Only private exact package files are removed; backup and credentials are
+not touched. Explicit rescan after change; unresolved transaction requires
+administrator inspection. No cross-node or GUI package management certified.

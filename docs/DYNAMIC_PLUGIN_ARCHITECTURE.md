@@ -164,14 +164,16 @@ macOS/Windows task containment and qualification remain mandatory.
 The CLI commands dynamic-install, dynamic-update and dynamic-remove require
 a canonical owner-private module root, a separate owner-only policy, an exact
 module ID/digest and explicit confirmation. Installation verifies the signed
-source against fresh policy, stages exact signed bytes, checks again and
-publishes using renameat2 NOREPLACE. Update requires the previous digest,
+source against fresh policy, stages exact signed bytes, checks again, runs the provisioned native host ABI probe and rechecks policy,
+then publishes using renameat2 NOREPLACE. Update requires the previous digest,
 checks the existing three-file layout and uses atomic EXCHANGE. Removal
 requires prior withdrawal/revocation of that digest; no recursive removal
 of arbitrary installed content. Lifecycle operations are serialized by a
 private lock, an interrupted transaction blocks further mutations until
 inspected. No automatic download, approval, rollback, migration of live
-jobs or cross-node mutation. Verify/probe and task admission remain separate;
+jobs or cross-node mutation. Functional provider qualification and task admission remain separate;
 a valid signature alone does not establish operational readiness. The server
 continues to expose discovery only; a trusted local administrator must act.
 Windows/macOS lifecycle operations fail closed until ACL/atomicity qualified.
+
+Installation and update require --host TRUSTED_HOST; a signed but ABI-invalid module cannot replace the installed package. Stale private transaction state is reported as rejected inventory. Existing tasks must be drained by the administrator before an update; no automatic cancellation or rollback.

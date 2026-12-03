@@ -716,9 +716,41 @@
       ]
     ],
     "text": {
-      "it": "Quindici provider candidati / 48 ruoli: prima tranche, SQLite, Redis, etcd, OpenLDAP e mail-server Dovecot/Cyrus. Dodici hanno precedenti evidenze dinamiche di laboratorio; LDAP, GCS e nuovo percorso mail restano da qualificare. I profili condivisi devono corrispondere al provider; per mail, export/import nativo resta controllato dall'operatore. Isolamento dei worker, distribuzione firmata, routing e qualificazione esatta restano obbligatori.",
-      "en": "Fifteen candidate providers / 48 roles: first tranche, SQLite, Redis, etcd, OpenLDAP and Dovecot/Cyrus mail-server. Twelve have earlier dynamic lab evidence; LDAP, GCS and the new mail path remain unqualified. Shared profiles must match the provider; native mail export/import remains operator-controlled. Worker isolation, signed distribution, routing and exact-source qualification remain mandatory."
+      "it": "Sedici provider candidati / 50 ruoli: prima tranche, SQLite, Redis, etcd, OpenLDAP, Libvirt e mail-server Dovecot/Cyrus. Tredici hanno evidenze precedenti di laboratorio dinamico; LDAP, GCS e Libvirt ancora da qualificare. Isolamento dei worker, distribuzione firmata, routing e qualificazione esatta restano obbligatori.",
+      "en": "Sixteen candidate providers / 50 roles: tranche one, SQLite, Redis, etcd, OpenLDAP, Libvirt and Dovecot/Cyrus mail-server. Thirteen have previous dynamic lab evidence; LDAP, GCS and Libvirt remain unqualified. Worker isolation, signed distribution, routing and exact-source qualification remain mandatory."
     },
-    "status": "r327 dynamic-only candidates / task ABI v2"
+    "status": "r328 dynamic-only candidates / task ABI v2"
+  },
+  {
+    "id": "signed-package-lifecycle",
+    "title": {
+      "it": "Ciclo di vita dei pacchetti dinamici firmati",
+      "en": "Signed dynamic package lifecycle"
+    },
+    "levels": [
+      [
+        "Explicit owner approval / exact digest"
+      ],
+      [
+        "Verified signed incoming package"
+      ],
+      [
+        "Private staging + native ABI probe"
+      ],
+      [
+        "Atomic install / exchange"
+      ],
+      [
+        "Verified inventory rescan / task admission"
+      ],
+      [
+        "Withdraw approval before removal"
+      ]
+    ],
+    "text": {
+      "it": "Candidato Linux r328: installazione create-only, sostituzione atomica con digest precedente, rimozione dopo revoca. Staging privato, lock locale, probe ABI prima di pubblicare, policy riletta. Transazioni interrotte bloccano mutazioni successive; i pacchetti e le credenziali di backup non sono cancellati dalla gestione moduli. Non è distribuzione cluster né isolamento completo.",
+      "en": "Linux r328 candidate: create-only installation, atomic replacement with prior digest, removal after revocation. Private staging, local lock, ABI probe before publish and fresh policy. Interrupted transactions block further mutations; backup archives and credentials are not deleted by package management. Not cluster distribution or complete isolation."
+    },
+    "status": "r328 local signed lifecycle candidate"
   }
 ]
