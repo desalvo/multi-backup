@@ -199,6 +199,18 @@ pub fn export_to(root:&Path,id:&str,destination:&Path)->Result<()>{
     Ok(())
 }
 
+/// Encrypted support archive: only a public age recipient is needed.
+/// The validated, minimized tar.gz remains in memory. Publish only verified
+/// ciphertext through the existing create-only archive helper.
+pub fn export_to_age(root:&Path,id:&str,destination:&Path,recipient:&str)->Result<()>{
+    use sha2::{Digest,Sha256};
+    private_dir(destination.parent().ok_or("Missing private output directory")?)?;
+    let bundle=zeroize::Zeroizing::new(recover(root,id)?);
+    let digest=hex::encode(Sha256::digest(bundle.as_slice()));
+    crate::https_object::encrypt_reader(bundle.as_slice(),bundle.len() as u64,&digest,recipient,destination)?;
+    Ok(())
+}
+
 #[cfg(all(test,unix))]
 mod tests{
     use super::*;
