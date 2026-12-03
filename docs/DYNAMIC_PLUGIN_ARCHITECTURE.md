@@ -134,3 +134,99 @@ early-release; altrimenti vale il canale predefinito della build.
 In r252 questa funzione è di sola consultazione: installazione, rimozione,
 abilitazione, disabilitazione e aggiornamento selettivo dei pacchetti sono
 ancora da integrare con il runtime e il controllo transazionale.
+
+## r253: transactional external package management preview
+
+### Provisioning
+
+The managed store is explicitly provisioned separately from the legacy
+discovery directory. Server:
+- MULTI_BACKUP_PLUGIN_DIR: private legacy discovery directory (can be empty).
+- MULTI_BACKUP_PLUGIN_POLICY: protected exact authorization JSON (existing schema 1).
+- MULTI_BACKUP_PLUGIN_STORE: private state and immutable package blobs; 0700 on Unix.
+- MULTI_BACKUP_PLUGIN_CHANNEL: stable or early-release, independent of application updates.
+
+Desktop uses the same optional variables and defaults to plugin-store,
+plugins and plugin-policy.json alongside native-settings.json under the
+per-user configuration directory. The store directory must be created
+explicitly. Do not mount the store in a shared multi-writer filesystem.
+Windows ACL provisioning and crash/power-loss testing remain required.
+
+A package is a schema-1 JSON envelope with fixed base64 manifest, detached
+Ed25519 signature and binary members (no archive paths). Its name is
+mbp-<package SHA-256>.json. The core verifies the exact byte size/digest,
+the signed manifest, ID, target, ABI, version, roles and publisher against
+the signed catalog and the administrator's exact local approval.
+The existing policy pins version, binary SHA-256, signer fingerprint and
+authorized roles; approval is provisioned out of band in this preview.
+Revocation overrides approval. Confirming an operation in the UI is not a
+substitute for the protected policy file.
+
+### State transitions
+
+- Install: explicit user selection of a signed release, validate the
+  fresh catalog and exact approval, persist immutable blob, atomically select
+  new package. Already present or shadowed compiled/legacy IDs are rejected.
+- Update: verify expected inventory generation and strictly newer version.
+  Preserve disabled state; retain prior release for explicit rollback.
+- Disable/enable: preserve package and data; enable revalidates the
+  package. Neither starts a real job in this preview.
+- Remove: persist a tombstone; keep the previous package bytes in the
+  bounded store. An explicit install is required to restore the entry.
+  Physical garbage collection/secure removal is a separate future operation.
+- Rollback: only to retained, compatible, independently re-authorized
+  and non-revoked release; never silently reactivate a revoked binary.
+
+An exclusive filesystem lock and generation comparison reject concurrent
+mutations. The catalog sequence and exact payload digest are durable;
+a lower sequence or different signed payload at the same sequence is
+rejected after restart. The blob is committed before the state pointer,
+so interruption before pointer commit can leave an orphan, not a partially
+selected release. No changes are made to backup archives, credentials or
+the compiled provider execution engine. The configured private store is
+the trust boundary, and external edits by privileged operators are not
+protected against. Disabled modules are included in the catalog comparison
+but are not an execution admission inventory.
+
+### Independent publication
+
+Use scripts/plugin_release.py package to generate a signed binary package
+and descriptor with a key provisioned outside the checkout. Use its catalog
+subcommand to validate the packages and sign a new monotonic sequence.
+No private key is shipped with any app, uploaded or generated as a production
+key by CI. The publisher script scripts/publish_plugin_release.py defaults
+to offline verification; it publishes only with an explicit confirmation
+and an authenticated owner gh session. The release owner must provision two
+published, non-latest prereleases named plugin-packages-v1 and
+plugin-catalog-v1, serialize publishing, upload immutable digest-addressed
+blobs first, verify the remote readback, then publish the catalog last.
+Catalog replacement via GitHub assets may briefly be unavailable; clients
+fail closed and local backups are unaffected. Refresh the signed catalog
+before its expiration even if no plugin version changes. Actual releases
+remain unprovisioned until a production signing key, provider artifacts
+and the relevant gates are qualified.
+
+### Qualification boundary
+
+r253 adds data-only package mutation in server and native UI, not a
+production execution runtime. Native task ABI, worker isolation and
+credential broker, dynamic migration of all 37 compiled providers, first
+install bundles respecting tombstones, scheduler drain/version pinning,
+HA/cluster orchestration, package garbage collection, power-loss and
+Windows ACL acceptance, independent release signing/publishing and full
+security/RC gates are still outstanding. Do not label a package as READY
+for backup/restore solely because its signature or store state is valid.
+
+### Manuale operativo IT
+
+Configurare la directory dei plugin gestiti separata dalla directory
+di discovery legacy e il file policy protetto. In Plugin dinamici
+(server) o Plugin (desktop), aprire il catalogo firmato, scegliere
+Installa o Aggiorna e confermare la versione, SHA-256 e firmatario.
+Il pacchetto deve essere autorizzato esattamente nella policy locale.
+Il pannello Pacchetti esterni gestiti mostra stato, verifica,
+abilitazione/disabilitazione, rimozione e rollback. La rimozione
+conserva il pacchetto nel deposito per recupero esplicito, non cancella
+archivi o credenziali. Un cambio di policy può rendere non verificato un
+pacchetto: correggere l'autorizzazione prima di riabilitarlo.
+Questa anteprima non esegue ancora i provider dinamici.
