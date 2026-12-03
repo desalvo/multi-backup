@@ -111,3 +111,12 @@ trusted distribution and runtime routing are verified. No legacy provider
 has yet been removed from the production binary. Linux task requests use
 sealed anonymous memory descriptors; this is not full process sandboxing.
 The task host refuses non-Linux execution pending security qualification.
+
+## r323 — no transitional static fallback
+
+Owner confirmed no historical provider usage. Swift and HTTP are now dynamic-only
+candidates: no old feature flags, core provider module imports or legacy CLI
+execution branches. Real service acceptance uses only signed modules. Do not
+retain legacy provider execution merely for compatibility. Production gate still
+requires all remaining modules, signed distributions, worker isolation and
+runtime routing. Shared archive/crypto helpers remain compiled core services.

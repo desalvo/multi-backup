@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "revision": "r322",
+  "revision": "r323",
   "required_for_production_rc": true,
-  "policy": "Every approved provider must execute via an independently signed and locally approved native module. No static execution fallback in production. Core shared archive/security/scheduler primitives are not provider plugins.",
+  "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
     {
       "id": "github",
@@ -461,8 +461,8 @@
         "r-in",
         "r-out"
       ],
-      "migration": "dynamic_candidate_with_legacy_bridge",
-      "static_execution_removed": false,
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
       "module": "rust/plugins/swift",
       "dynamic_field_evidence": "47143272205 / 144384293091: actual signed independent Swift Linux four-role TLS roundtrip, negative authorization, concurrent no-overwrite under single writer lock; earlier SHA dbb2e3d2, exact r322 rerun required"
     },
@@ -521,8 +521,8 @@
         "b-in",
         "r-in"
       ],
-      "migration": "dynamic_candidate_with_legacy_bridge",
-      "static_execution_removed": false,
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
       "module": "rust/plugins/http",
       "dynamic_field_evidence": null
     },

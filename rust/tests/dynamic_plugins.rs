@@ -14,7 +14,7 @@ fn fixture(root:&Path,abi:u32)->(Policy,PathBuf){
     let name="external-ci-fixture";
     let folder=root.join(name);fs::create_dir(&folder).unwrap();
     let source=root.parent().unwrap().join("fixture.rs");
-    fs::write(&source,format!("#[no_mangle] pub extern \"C\" fn multi_backup_plugin_abi()->u32{{{abi}}}\n#[no_mangle] pub extern \"C\" fn multi_backup_plugin_probe()->i32{{0}}\n#[no_mangle] pub unsafe extern \"C\" fn multi_backup_plugin_execute_v1(role:u32,p:*const u8,n:usize)->i32{{if role==1&&!p.is_null()&&n==2&&std::slice::from_raw_parts(p,n)==b\"{{}}\"{{0}}else{{3}}}}")).unwrap();
+    fs::write(&source,format!("#[no_mangle] pub extern \"C\" fn multi_backup_plugin_abi()->u32{{{abi}}}\n#[no_mangle] pub extern \"C\" fn multi_backup_plugin_probe()->i32{{0}}")).unwrap();
     // Real task ABI fixture. No network or provider data; deliberate signal
     // termination exercises parent-side crash reporting.
     {
@@ -30,7 +30,7 @@ fn fixture(root:&Path,abi:u32)->(Policy,PathBuf){
         unsafe{raise(9);}
         return 2;
     }
-    if body==b"ok"{0}else{3}
+    if body==b"ok"||body==b"{}"{0}else{3}
 }
 "#).unwrap();
     }

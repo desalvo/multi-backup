@@ -79,7 +79,6 @@ pub mod media_object;
 pub mod snapshot_send;
 pub mod snapshot_archive;
 pub mod snapshot_receive;
-#[cfg(feature="legacy-swift")] pub mod swift_object;
 pub mod rados_object;
 pub mod ftps_object;
 pub mod rsync_object;

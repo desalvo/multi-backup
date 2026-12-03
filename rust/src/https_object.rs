@@ -1,5 +1,5 @@
-//! Shared pinned stream and age publication primitives plus transitional HTTP adapter.
-//! The protocol implementation is built independently in plugins/http.
+//! Shared pinned stream and age publication primitives only.
+//! HTTP protocol execution lives exclusively in the signed independent plugin.
 use crate::cloud_drive::{private_new_target,private_cipher,create_private_cipher,auth_age};
 use sha2::{Digest,Sha256};
 use std::{fs,io::{Read,Write},path::Path,process::{Command,Stdio}};
@@ -41,8 +41,3 @@ pub fn recover_reader(reader:impl Read,bytes:u64,sha:&str,identity:&Path,dest:&P
     auth_age(&path,identity)?;fs::hard_link(&path,dest)?;Ok(())
 }
 
-#[cfg(feature="legacy-http")]
-#[path="../plugins/http/src/adapter.rs"]
-mod adapter;
-#[cfg(feature="legacy-http")]
-pub use adapter::{Profile,backup,recover};

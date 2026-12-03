@@ -4,6 +4,14 @@
 **Repository:** https://github.com/desalvo/multi-backup  
 **Baseline:** migrated from desalvo/github-backup 0.1.0-r001; new project namespace and plugin architecture.
 
+## r323 — dynamic-only cutover, no historical compatibility requirement
+
+- Owner confirmed no historical plugin has actually been used. Remove both transitional static bridges (Swift and HTTP), compile features, old direct CLI commands and comparative legacy lab paths. Real-service labs now exercise only independently signed modules. Shared streaming/archive primitives remain core services, not adapters.
+- 2 providers / 6 roles have static execution removed; still dynamic candidates until exact-head signed real-service tests, packaging and production routing. All remaining providers must use dynamic-only execution when migrated. No compatibility fallback permitted.
+- Fixed duplicate exported task symbol in the synthetic ABI/crash test fixture, responsible for earlier native contract CI failure. Both normal request forms and signal crash tests retained. New qualification pending.
+- Updated source-bound manual workflows and role matrix metadata for signed-only execution. See DYNAMIC_PROVIDER_TASKS.md. Remaining 88 providers, restricted worker, result contract, diagnostics, signed distribution and release gate integration open.
+- No readiness promotions and no stable release.
+
 ## r322 — crash-safe diagnostic support and second native provider candidate
 
 - Verified Swift dynamic Linux parity on earlier SHA: 47143272205, actual service, signed Ed25519 native module all four roles PASS including unauthorized role denial. Native contract 47143935347: Linux x86_64/ARM64, Windows x86_64/ARM64 and macOS Intel PASS; macOS ARM64 pending. Earlier evidence retained; new exact-head tests required.

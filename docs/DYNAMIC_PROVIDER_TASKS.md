@@ -1,0 +1,43 @@
+# Signed dynamic provider requests — development r323
+
+No compatibility with unused historical provider implementations is required.
+Swift and HTTP/HTTPS no longer compile their protocol adapters into the core;
+the only supported candidate CLI entry point is:
+
+```sh
+multi-backup-native plugins dynamic-execute --module-root PRIVATE_MODULES \
+  --policy OWNER_ONLY_POLICY.json --module swift --role b-in \
+  --host TRUSTED_ABSOLUTE_HOST --request OWNER_ONLY_REQUEST.json \
+  --timeout-seconds 120 --json
+```
+
+All paths in the request are absolute and protected. Never put secrets into
+JSON passed on the shell command line or diagnostics. A private profile names
+credential files. The approved signer, native OS/CPU, SHA256, module version
+and roles must match the locally provisioned policy. Missing/unapproved modules
+fail closed. No static fallback. Linux task execution only pending native
+sandbox and credential isolation qualification. The broker currently returns
+status only; independently verify the outputs. A detailed authenticated result
+contract is required before general production routing.
+
+## Swift / swift (0.1.0, four roles)
+
+B-In request: profile, object, etag, bytes, sha256, destination, recipient;
+optional rate. R-In replaces recipient with identity (absolute age identity).
+B-Out/R-Out: profile, object, archive, identity, bytes, sha256, confirm;
+optional rate. Confirmation and independent readback requirements are
+unchanged. Single pinned writer lock; no distributed fencing.
+
+## HTTP/HTTPS / http (0.1.0, B-In and R-In)
+
+B-In: profile, bytes, sha256, destination, recipient; optional rate.
+R-In replaces recipient with identity. Strict TLS; no redirects, partial
+response, generic writes, or plaintext HTTP. Unauthorized B-Out/R-Out fail.
+
+## Italiano
+
+Nessuna compatibilità con i vecchi plugin inutilizzati. Solo moduli nativi
+firmati e approvati, nessun fallback statico. Per Swift e HTTP usare gli schemi
+sopra, con file JSON e percorsi privati, ruoli espliciti e chiavi age separate.
+La distribuzione firmata, il routing cluster, la GUI e il risultato
+strutturato restano candidati; non è una release di produzione.

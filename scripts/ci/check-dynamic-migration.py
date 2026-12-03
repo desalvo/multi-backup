@@ -29,6 +29,18 @@ def main():
     assert len(actual) == len({p["id"] for p in actual}) == len(expected) == 90
     assert sum(len(p["roles"]) for p in actual) == 284
     complete = []
+    core=(ROOT/"rust/src/lib.rs").read_text()
+    cli=(ROOT/"rust/src/bin/multi-backup-native.rs").read_text()
+    cargo=(ROOT/"rust/Cargo.toml").read_text()
+    removed={"swift":("swift_object","legacy-swift"),"http":("https_object::Profile","legacy-http")}
+    for provider,(symbol,feature) in removed.items():
+        entry=next(p for p in actual if p["id"]==provider)
+        assert entry["static_execution_removed"] is True,entry
+        assert feature not in cargo and feature not in core and symbol+"::" not in cli and symbol not in cli,(provider,"static dispatch")
+    assert "mod swift_object" not in core
+    assert not (ROOT/"rust/src/swift_object.rs").exists()
+    assert "mod adapter" not in (ROOT/"rust/src/https_object.rs").read_text()
+    assert "plugins dynamic-execute" in cli
     counts = collections.Counter()
     for p in actual:
         assert (p["origin"], set(p["roles"])) == expected[p["id"]], p
@@ -46,7 +58,7 @@ def main():
         else:
             assert p["static_execution_removed"] is False or state == "dynamic_candidate", p
     print(json.dumps({"providers": len(actual), "roles": 284,
-                      "migration_role_counts": dict(counts), "fully_migrated": len(complete)}, indent=2))
+                      "migration_role_counts": dict(counts), "fully_migrated": len(complete), "static_removed_providers": sum(p["static_execution_removed"] for p in actual), "static_removed_roles": sum(len(p["roles"]) for p in actual if p["static_execution_removed"])}, indent=2))
     if args.require_complete and len(complete) != len(actual):
         raise SystemExit("PRODUCTION RC BLOCKED: signed dynamic migration is incomplete")
     # Inventory consistency is not sufficient release evidence: actual task,

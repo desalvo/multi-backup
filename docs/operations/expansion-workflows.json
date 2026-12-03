@@ -44,22 +44,19 @@
   "swift": {
     "access": "hybrid",
     "commands": [
-      "swift-object-backup",
-      "swift-archive-upload",
-      "swift-archive-recover",
-      "swift-object-restore"
+      "dynamic-execute"
     ],
     "it": {
-      "source": "URL HTTPS /v1/AUTH_account, container e token privato. Oggetti semplici, non DLO/SLO/symlink. Scrittura solo un host writer autorizzato e unico flock privato fissato.",
+      "source": "URL HTTPS /v1/AUTH_account, container e token privato. Oggetti semplici, non DLO/SLO/symlink. Scrittura solo un host writer autorizzato e unico flock privato fissato. Solo modulo dinamico firmato swift, policy locale e richiesta JSON privata per ruolo; nessun fallback statico.",
       "backup": "B-In HEAD+GET ETag/SHA. B-Out age autenticato, lock esclusivo locale, HEAD assenza e PUT condizionale; scritture 16 MiB.",
       "restore": "R-In age e SHA; R-Out restored/* fino a 8 MiB, lock e GET indipendente. Letture fino a 32 GiB.",
-      "retention": "Retention amministrativa; no delete. Nessuna garanzia di fencing distribuito o failover writer. Non distribuire credenziale di scrittura."
+      "retention": "Retention amministrativa; no delete. Nessuna garanzia di fencing distribuito o failover writer. Non distribuire credenziale di scrittura. Consultare DYNAMIC_PROVIDER_TASKS.md per gli schemi."
     },
     "en": {
-      "source": "Exact HTTPS Swift account/container/token; simple objects, no DLO/SLO/symlinks. Writes require one authorized writer host and one pinned private flock.",
+      "source": "Exact HTTPS Swift account/container/token; simple objects, no DLO/SLO/symlinks. Writes require one authorized writer host and one pinned private flock. Signed dynamic module swift only, local policy and private role-specific JSON request; no static fallback.",
       "backup": "B-In pinned ETag/SHA HEAD+GET. B-Out authenticates age, locks, verifies absence, conditional PUT; 16 MiB writes.",
       "restore": "R-In authenticates age/SHA; R-Out new restored/* up to 8 MiB with lock and independent GET. Reads up to 32 GiB.",
-      "retention": "Admin retention; no delete. No distributed fencing or writer failover. Do not distribute writer credentials."
+      "retention": "Admin retention; no delete. No distributed fencing or writer failover. Do not distribute writer credentials. See DYNAMIC_PROVIDER_TASKS.md for request schemas."
     }
   },
   "ftp-ftps": {
@@ -107,20 +104,19 @@
   "http": {
     "access": "hybrid",
     "commands": [
-      "https-object-backup",
-      "https-archive-recover"
+      "dynamic-execute"
     ],
     "it": {
-      "source": "URL HTTPS esatto, ETag forte opzionale, token opzionale owner-private. Niente query, credenziali URL o redirect.",
+      "source": "URL HTTPS esatto, ETag forte opzionale, token opzionale owner-private. Niente query, credenziali URL o redirect. Solo modulo dinamico firmato http, policy locale e richiesta JSON privata per ruolo; nessun fallback statico.",
       "backup": "B-In cifra direttamente oggetto fino a 32 GiB, byte e SHA attestati fuori banda.",
       "restore": "R-In scarica ciphertext fissato, autentica age e pubblica nuovo file. Nessuna scrittura remota.",
-      "retention": "Retention locale, ricevute SHA, nessun delete remoto. HTTP non cifrato non abilitato."
+      "retention": "Retention locale, ricevute SHA, nessun delete remoto. HTTP non cifrato non abilitato. Consultare DYNAMIC_PROVIDER_TASKS.md per gli schemi."
     },
     "en": {
-      "source": "Exact HTTPS URL, optional strong ETag and private bearer token. No query credentials or redirect.",
+      "source": "Exact HTTPS URL, optional strong ETag and private bearer token. No query credentials or redirect. Signed dynamic module http only, local policy and private role-specific JSON request; no static fallback.",
       "backup": "B-In streams pinned object (up to 32 GiB) into age using independent bytes/SHA.",
       "restore": "R-In reads pinned ciphertext, authenticates age, publishes new file. No remote write role.",
-      "retention": "Local retention and receipts; no remote deletion. Plain HTTP disabled."
+      "retention": "Local retention and receipts; no remote deletion. Plain HTTP disabled. See DYNAMIC_PROVIDER_TASKS.md for request schemas."
     }
   },
   "removable": {
