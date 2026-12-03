@@ -8,6 +8,9 @@ on:
       - 'rust/src/bin/multi-backup-plugin-host.rs'
       - 'rust/tests/dynamic_plugins.rs'
       - 'rust/src/lib.rs'
+      - 'rust-server/src/dynamic_inventory.rs'
+      - 'rust-server/src/main.rs'
+      - 'rust-server/public/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -46,3 +49,12 @@ jobs:
           test "${host%%-*}" = "$EXPECTED_ARCH"
       - name: Verify actual dynamically linked module and negative authorization cases
         run: cargo test --locked --manifest-path rust/Cargo.toml --test dynamic_plugins
+  server-inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node --check rust-server/public/app.js
+      - run: cargo test --locked --manifest-path rust-server/Cargo.toml
