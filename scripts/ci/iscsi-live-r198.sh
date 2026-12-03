@@ -10,6 +10,9 @@ IQN=iqn.2026-11.example.invalid:mb-ci-lun
 DEVLINK="/dev/disk/by-path/ip-127.0.0.1:3260-iscsi-$IQN-lun-1"
 cleanup(){
  set +e
+ if mountpoint -q "$WORK/mount";then sudo umount "$WORK/mount";fi
+ sudo iscsiadm -m node -T "iqn.2026-11.example.invalid:mb-archive" -p 127.0.0.1:3260 --logout >/dev/null 2>&1 || :
+ sudo tgtadm --lld iscsi --mode target --op delete --tid 10002 >/dev/null 2>&1 || :
  sudo iscsiadm -m node -T "$IQN" -p 127.0.0.1:3260 --logout >/dev/null 2>&1 || :
  sudo tgtadm --lld iscsi --mode target --op delete --tid 1 >/dev/null 2>&1 || :
  sudo iscsiadm -m node -T "iqn.2026-11.example.invalid:mb-new-lun" -p 127.0.0.1:3260 --logout >/dev/null 2>&1 || :
@@ -92,3 +95,39 @@ if sudo "$CLI" plugins iscsi-restore-new-tgt --root "$WORK/store" \
 fi
 echo "PASS real NEW iSCSI LUN B-Out over kernel SCSI with independent SHA256 device readback"
 echo "PASS real iSCSI target and kernel initiator, pinned read-only LUN and age backup, offline NEW-image restore, negative tests"
+
+# Real dedicated writable archive LUN, separate from the source and raw restore.
+ARCH_IQN=iqn.2026-11.example.invalid:mb-archive
+ARCH_LINK="/dev/disk/by-path/ip-127.0.0.1:3260-iscsi-$ARCH_IQN-lun-1"
+truncate -s 96M "$WORK/archive.img"
+sudo tgtadm --lld iscsi --mode target --op new --tid 10002 --targetname "$ARCH_IQN"
+sudo tgtadm --lld iscsi --mode logicalunit --op new --tid 10002 --lun 1 -b "$WORK/archive.img"
+sudo tgtadm --lld iscsi --mode target --op bind --tid 10002 -I 127.0.0.1
+sudo iscsiadm -m discovery -t sendtargets -p 127.0.0.1:3260
+sudo iscsiadm -m node -T "$ARCH_IQN" -p 127.0.0.1:3260 --login
+sudo udevadm settle
+for i in $(seq 1 35);do test -L "$ARCH_LINK" && break;sleep 1;done
+test -L "$ARCH_LINK"
+ARCH_DEV=$(readlink -f "$ARCH_LINK")
+test -b "$ARCH_DEV";test "$ARCH_DEV" != "$DEV"
+test "$(sudo blockdev --getsize64 "$ARCH_DEV")" = 100663296
+ARCH_SERIAL=$(sudo udevadm info --query=property --name "$ARCH_DEV" | awk -F= '$1=="ID_SERIAL" {print $2; exit}')
+test -n "$ARCH_SERIAL";test "$ARCH_SERIAL" != "$SERIAL"
+mkdir "$WORK/mount" "$WORK/archive-source"
+printf 'iSCSI mounted ciphertext fixture\n' > "$WORK/archive-source/message.txt"
+sudo mkfs.ext4 -q "$ARCH_DEV"
+sudo mount "$ARCH_DEV" "$WORK/mount"
+jq -n --arg mount "$WORK/mount" --arg dev "$ARCH_LINK" --arg iqn "$ARCH_IQN" --arg serial "$ARCH_SERIAL" '{mountpoint:$mount,device:{kind:"iscsi",device:{device:$dev,target_iqn:$iqn,lun:1,expected_serial:$serial,bytes:100663296}}}' > "$WORK/archive.json"
+sudo chown root:root "$WORK/archive.json";sudo chmod 0600 "$WORK/archive.json"
+sudo "$CLI" plugins iscsi-output-backup --config "$WORK/archive.json" --source "$WORK/archive-source" --filename fixture.tar.gz.age --recipient "$RECIPIENT" --identity "$WORK/identity" --max-transfer-bps 10485760 --json > "$WORK/archive-receipt.json"
+jq -e '.provider=="iscsi" and .encrypted and .verified' "$WORK/archive-receipt.json"
+sudo "$CLI" plugins iscsi-output-restore --config "$WORK/archive.json" --filename fixture.tar.gz.age --identity "$WORK/identity" --destination "$WORK/archive-recovered" --json
+sudo cmp "$WORK/archive-source/message.txt" "$WORK/archive-recovered/multi-backup/block-volume/message.txt"
+if sudo "$CLI" plugins iscsi-output-backup --config "$WORK/archive.json" --source "$WORK/archive-source" --filename fixture.tar.gz.age --recipient "$RECIPIENT" --identity "$WORK/identity";then echo 'FAIL duplicate archive';exit 1;fi
+sudo jq '.device.device.expected_serial="wrong"' "$WORK/archive.json" > "$WORK/wrong-archive.json"
+sudo chown root:root "$WORK/wrong-archive.json";sudo chmod 0600 "$WORK/wrong-archive.json"
+if sudo "$CLI" plugins iscsi-output-restore --config "$WORK/wrong-archive.json" --filename fixture.tar.gz.age --identity "$WORK/identity" --destination "$WORK/wrong";then echo 'FAIL wrong serial';exit 1;fi
+sudo umount "$WORK/mount"
+if sudo "$CLI" plugins iscsi-output-backup --config "$WORK/archive.json" --source "$WORK/archive-source" --filename unmounted.tar.gz.age --recipient "$RECIPIENT" --identity "$WORK/identity";then echo 'FAIL unmounted fallback';exit 1;fi
+test ! -e "$WORK/mount/unmounted.tar.gz.age"
+echo 'PASS genuine iSCSI four-role acceptance with dedicated ext4 archive LUN, readback and negative checks'

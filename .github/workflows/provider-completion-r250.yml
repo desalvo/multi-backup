@@ -1,0 +1,58 @@
+name: r250 additional provider qualification
+on:
+  push:
+    branches: ['feature/rc-provider-r250']
+    paths:
+      - '.github/workflows/provider-completion-r250.yml'
+      - 'rust/src/plugins.rs'
+      - 'rust/src/dropbox_client.rs'
+      - 'rust/src/iscsi_snapshot.rs'
+      - 'rust/src/block_archive.rs'
+      - 'rust/src/bin/multi-backup-native.rs'
+      - 'scripts/ci/iscsi-live-r198.sh'
+      - 'scripts/ci/readiness-r240.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: provider-r250-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  iscsi:
+    uses: ./.github/workflows/iscsi-live-r198.yml
+  catalog-and-dropbox:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends age jq
+      - name: Revalidate bounded AFS historical field evidence
+        run: |
+          test "$(git hash-object rust/src/afs_volume.rs)" = 2df693ce5b6dac442f836abbf0f87b4bffbd1fd9
+          test "$(git hash-object scripts/test-real-afs-cell.sh)" = 98cbdd9d0b2dc27912a18a759dd003e65de0c707
+      - run: cargo test --locked --manifest-path rust/Cargo.toml --lib afs_volume
+      - run: cargo test --locked --manifest-path rust/Cargo.toml --lib dropbox_client
+      - run: cargo test --locked --manifest-path rust/Cargo.toml --lib dropbox_client::recovery_tests -- --ignored
+      - run: 'cargo test --locked --manifest-path rust/Cargo.toml --lib plugins::'
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - name: Validate actual compiled catalog
+        run: |
+          rust/target/debug/multi-backup-native plugins list --json > /tmp/mb-r250.json
+          python3 scripts/ci/readiness-r240.py --catalog /tmp/mb-r250.json --out plugin-readiness
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r250-compiled-provider-readiness
+          path: plugin-readiness/
+          if-no-files-found: error
+  gate:
+    needs: [iscsi, catalog-and-dropbox]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          ISCSI: ${{ needs.iscsi.result }}
+          CATALOG: ${{ needs.catalog-and-dropbox.result }}
+        run: |
+          test "$ISCSI" = success && test "$CATALOG" = success
