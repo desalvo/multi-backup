@@ -23,8 +23,7 @@ senza esito può indicare abort o interruzione, non prova un crash.
 Il recupero scarta una riga finale incompleta, non accetta ID arbitrari,
 campi sconosciuti o sequenze non valide. Nessun upload automatico.
 L'archivio non è cifrato: il trasporto futuro deve essere autenticato e
-cifrato, e il file conservato in uno spazio privato. Non è ancora un
-download disponibile dalla GUI. Windows rifiuta la persistenza finché
+cifrato, e il file conservato in uno spazio privato. Il download dalla GUI non è ancora disponibile. La CLI nativa ora offre una raccolta opt-in su tutti i comandi plugins. Windows rifiuta la persistenza finché
 non sono qualificate le ACL native. Non usare questa API con percorsi
 controllati dagli utenti, né esporla direttamente via HTTP.
 
@@ -39,7 +38,24 @@ command output, credential, endpoint, path or payload is serialized.
 A durable journal on Unix supports manual recovery and a bounded tar.gz
 export with fixed entry names. Unmatched events do not prove a crash.
 Archive is not encrypted at this layer. Windows persistence is denied
-until native ACL qualification. No public GUI/API download is implemented.
+until native ACL qualification. No public GUI/API download is implemented. The native CLI wraps plugin commands with an opt-in scoped session. Detailed per-adapter hooks remain incomplete.
+
+## Native CLI (Unix, development candidate)
+
+```sh
+umask 077
+mkdir -p "$HOME/.multi-backup-diagnostics"
+chmod 700 "$HOME/.multi-backup-diagnostics"
+multi-backup-native diagnostics run --directory "$HOME/.multi-backup-diagnostics" -- plugins COMMAND ...
+multi-backup-native diagnostics export --directory "$HOME/.multi-backup-diagnostics" --session SESSION_ID --output "$HOME/.multi-backup-diagnostics/diagnostic.tar.gz"
+```
+
+The diagnostic ID is printed to stderr before execution; ordinary JSON stdout
+and the plugin exit status are unchanged. Export can be requested after a
+successful or failed command or after process restart. The destination must be
+new and under a private directory. The diagnostic ID is not an authorization
+token. The caller must enforce per-principal ownership. Raw archive is not
+encrypted; do not share before reviewing and protecting it.
 
 ## Acceptance and outstanding integration
 - Core tests: disabled no side effect, separate sessions, omitted raw error,
