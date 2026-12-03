@@ -53,6 +53,22 @@ pub struct Request{
 struct Package{schema:u32,manifest:String,signature:String,library:String}
 
 pub struct Store{root:PathBuf,policy:PathBuf}
+/// Reconcile catalogue offers with installed metadata even if the currently
+/// installed artifact has lost its exact approval. Do not mark it verified.
+pub fn reconcile_offers(offers:&mut [release_catalog::Offer],snapshot:&Snapshot){
+    for offer in offers{
+        if offer.status=="compiled_provider"{continue}
+        let Some(e)=snapshot.entries.get(&offer.release.id).filter(|e|!e.removed) else{continue};
+        offer.installed_version=Some(e.current.version.clone());
+        offer.status=match numeric(&e.current.version).cmp(&numeric(&offer.release.version)){
+            std::cmp::Ordering::Less=>"update_available",
+            std::cmp::Ordering::Greater=>"installed_newer",
+            std::cmp::Ordering::Equal if e.current.package_sha256!=offer.release.package_sha256=>"artifact_conflict",
+            std::cmp::Ordering::Equal if !snapshot.verified.get(&offer.release.id).copied().unwrap_or(false)=>"approval_required",
+            _=>"current",
+        };
+    }
+}
 fn digest(bytes:&[u8])->String{hex::encode(Sha256::digest(bytes))}
 fn sync_dir(path:&Path)->Result<()>{
     #[cfg(unix)] File::open(path)?.sync_all()?;
