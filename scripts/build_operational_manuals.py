@@ -533,10 +533,16 @@ def expansion_chapters(story,lang,include_commands=False):
                               "Not implemented: no backup, restore, purge or installation operation available. Qualification required before availability.","small"))
             story.append(para(p["qualification"]))
         diagnostic_provider_note(story,lang,planned=p["id"] not in work)
-    story.append(para("Matrice dell'espansione" if it else "Expansion role matrix","h1"))
-    story.append(table(["ID","B-In","B-Out","R-In","R-Out"],
-        [[p["id"]]+[EXP_LABELS[lang][p["role_status"].get(r,"unsupported")] for r in EXP_ROLES] for p in sorted(rows,key=lambda x:(x["tranche"],x["id"]))],
-        [50*mm]+[30*mm]*4))
+    matrix_rows=[[p["id"]]+[EXP_LABELS[lang][p["role_status"].get(r,"unsupported")] for r in EXP_ROLES]
+                 for p in sorted(rows,key=lambda x:(x["tranche"],x["id"]))]
+    # A keepWithNext heading followed by the entire 53-row table makes
+    # ReportLab move the whole group to a fresh page. Anchor only four rows
+    # to the title; the remainder is a normal splittable table.
+    headers=["ID","B-In","B-Out","R-In","R-Out"]
+    widths=[50*mm]+[30*mm]*4
+    story.extend([para("Matrice dell'espansione" if it else "Expansion role matrix","h1"),
+                  table(headers,matrix_rows[:4],widths),
+                  table(headers,matrix_rows[4:],widths)])
 
 
 def build_server(path, lang, metadata, catalog, workflows, general, usages, counts, screenshots, architecture, photos):

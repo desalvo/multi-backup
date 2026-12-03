@@ -4,6 +4,11 @@
 **Repository:** https://github.com/desalvo/multi-backup  
 **Baseline:** migrated from desalvo/github-backup 0.1.0-r001; new project namespace and plugin architecture.
 
+## r324 — verified dynamic-only labs and document reflow
+
+- On source 04cd6aac2869fddc1d5409b3259a8ba07f18cba4: real signed Swift (47151433521), HTTPS (47151432929), FTPS (47151432878), rsync (47151433056), three-node RADOS (47151432732) and native six-target contract (47151432783) all PASS. On 0bc55827 diagnostics PASS (47151617606). No production promotion: packaging, isolation and application routing remain incomplete.
+- Documentation 47151617563 failed only after PDF rendering at English server guide page 62 (39% vertical use). Anchor the expansion matrix heading to four rows rather than the whole 53-row table; preserve all entries, repeat headers, keep final independent layout threshold unchanged. Exact-source rebuild required.
+
 ## r323 — dynamic-only cutover, no historical compatibility requirement
 
 - Owner confirmed that no historical plugin has actually been used. No unused provider or archive compatibility fallback is required. Actual protocol source and embedded helpers now live solely in independent Swift, HTTP, FTP/FTPS, rsync and RADOS crates. Removed static imports, feature flags, direct CLI dispatch and old field-lab paths for all five; 18/284 applicable roles have static execution removed, 5/90 provider candidates. Shared streaming/archive helpers are core services.
