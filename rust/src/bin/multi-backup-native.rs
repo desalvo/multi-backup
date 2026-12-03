@@ -61,7 +61,7 @@ fn usage() -> &'static str {
        multi-backup-native plugins pve-media-restore-offline --root STORE --identity KEY --id HASH --destination NEW_DIR [--json]\n\
        multi-backup-native plugins pbs-disk-backup --snapshot-json PBS.json --root STORE --identity KEY --label NAME [--json] (official PBS client VM image to age chunks)\n\
        multi-backup-native plugins pbs-disk-restore-offline --root STORE --identity KEY --id HASH --destination NEW_DIR [--json]\n\
-       multi-backup-native plugins fc-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--json] (read-only FC LUN preview)\n\
+       multi-backup-native plugins fc-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--max-transfer-bps RATE] [--json] (read-only FC LUN preview)\n\
        multi-backup-native plugins fc-restore-image --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json] (offline raw image only)\n\
        multi-backup-native plugins nvmeof-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--json] (read-only NVMe/TCP preview)\n\
        multi-backup-native plugins nvmeof-restore-image --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json] (offline raw image only)\n\
@@ -405,10 +405,11 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     #[cfg(target_os="linux")]
     if family=="plugins" && command=="fc-snapshot-backup" {
         if password_stdin{return Err("FC requires an owner-only snapshot attestation".into());}
-        accepted(&flags,&["--snapshot-json","--root","--identity","--label"])?;
+        accepted(&flags,&["--snapshot-json","--root","--identity","--label","--max-transfer-bps"])?;
         let snapshot=fc_snapshot::Snapshot::load(Path::new(required(&flags,"--snapshot-json")?))?;
-        let item=fc_snapshot::backup(&snapshot,Path::new(required(&flags,"--root")?),
-            Path::new(required(&flags,"--identity")?),required(&flags,"--label")?)?;
+        let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
+        let item=fc_snapshot::backup_limited(&snapshot,Path::new(required(&flags,"--root")?),
+            Path::new(required(&flags,"--identity")?),required(&flags,"--label")?,&limits)?;
         if json{println!("{}",serde_json::to_string_pretty(&item)?);}
         else{println!("Verified read-only FC LUN encrypted: {}",item.backup_id);}
         return Ok(());
