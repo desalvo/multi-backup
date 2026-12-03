@@ -75,8 +75,8 @@ fn usage() -> &'static str {
        multi-backup-native plugins metadata-snapshot-backup --input cephfs|lustre|nfs|smb|glusterfs|sshfs --source EXACT_RO_SNAPSHOT_MOUNT --root STORE --identity AGE_KEY --label LABEL --source-snapshot-attested [--json] (ACL/xattr/PAX stream encrypted)\n\
        multi-backup-native plugins metadata-snapshot-restore --output PROVIDER --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json] (ACL/xattr create-only same-mount restore)\n\
        multi-backup-native plugins pbs-restore-new-pve-guest --source-storage PBS --kind vm|ct --source-vmid ID --snapshot-time YYYY-MM-DDTHH:MM:SSZ --new-vmid NEW_ID --destination-storage STORE --confirm-new-guest vm|ct:NEW_ID:STORE [--json] (restore a NATIVE PBS PVE backup via qmrestore/pct, not from age)\n\
-       multi-backup-native plugins dynamic-install --module-root PRIVATE_MODULES --policy OWNER_ONLY.json --source-root PACKAGE_ROOT --module ID --digest SHA256 --confirm-target INSTALL:ID:SHA256 [--json]\n\
-       multi-backup-native plugins dynamic-update --module-root PRIVATE_MODULES --policy OWNER_ONLY.json --source-root PACKAGE_ROOT --module ID --digest SHA256 --previous-digest OLD_SHA256 --confirm-target UPDATE:ID:OLD_SHA256:SHA256 [--json]\n\
+       multi-backup-native plugins dynamic-install --module-root PRIVATE_MODULES --policy OWNER_ONLY.json --source-root PACKAGE_ROOT --host TRUSTED_HOST --module ID --digest SHA256 --confirm-target INSTALL:ID:SHA256 [--json]\n\
+       multi-backup-native plugins dynamic-update --module-root PRIVATE_MODULES --policy OWNER_ONLY.json --source-root PACKAGE_ROOT --host TRUSTED_HOST --module ID --digest SHA256 --previous-digest OLD_SHA256 --confirm-target UPDATE:ID:OLD_SHA256:SHA256 [--json]\n\
        multi-backup-native plugins dynamic-remove --module-root PRIVATE_MODULES --policy OWNER_ONLY.json --module ID --digest SHA256 --confirm-target REMOVE:ID:SHA256 [--json]\n\
        multi-backup-native plugins dynamic-execute --module-root PRIVATE_MODULES --policy OWNER_ONLY.json --module ID --role b-in|b-out|r-in|r-out --host TRUSTED_HOST --request OWNER_ONLY.json --timeout-seconds N [--json]\n\
        multi-backup-native plugins pve-archive-backup --config PRIVATE.json --source DIR --filename NAME.tar.gz.age --recipient AGE_RECIPIENT --identity AGE_KEY --confirm-target NEW-PVE-ARCHIVE:NODE:STORAGE:DEV:INO:NAME [--max-transfer-bps RATE] [--json]\n\
@@ -255,13 +255,13 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
             lifecycle::remove(root,policy,name,digest,confirm)?
         }else{
             let old=if command=="dynamic-update"{
-                accepted(&flags,&["--module-root","--policy","--source-root","--module","--digest","--previous-digest","--confirm-target"])?;
+                accepted(&flags,&["--module-root","--policy","--source-root","--host","--module","--digest","--previous-digest","--confirm-target"])?;
                 Some(required(&flags,"--previous-digest")?)
             }else{
-                accepted(&flags,&["--module-root","--policy","--source-root","--module","--digest","--confirm-target"])?;
+                accepted(&flags,&["--module-root","--policy","--source-root","--host","--module","--digest","--confirm-target"])?;
                 None
             };
-            lifecycle::install(root,policy,Path::new(required(&flags,"--source-root")?),name,digest,old,confirm)?
+            lifecycle::install(root,policy,Path::new(required(&flags,"--source-root")?),Path::new(required(&flags,"--host")?),name,digest,old,confirm)?
         };
         println!("{}",serde_json::to_string_pretty(&receipt)?);
         return Ok(());

@@ -158,7 +158,7 @@ pub fn scan(root:&Path,policy:&Policy)->Result<Inventory>{
         let name=item.file_name();
         let Some(name)=name.to_str() else {result.rejected+=1;continue};
         if name==".mb-package-state"{
-            if lifecycle::state_is_private(&item.path()){continue;}
+            if lifecycle::state_is_clean(&item.path()){continue;}
             result.rejected+=1;continue;
         }
         match verify(root,name,policy){
@@ -473,6 +473,12 @@ pub mod lifecycle {
         }
         #[cfg(not(unix))]{let _=path;false}
     }
+    pub(super) fn state_is_clean(path:&Path)->bool{
+        if !state_is_private(path){return false;}
+        fs::read_dir(path).is_ok_and(|mut entries|{
+            entries.all(|entry|entry.is_ok_and(|e|e.file_name()=="lock"&&e.file_type().is_ok_and(|t|t.is_file())))
+        })
+    }
     #[cfg(target_os="linux")]
     mod linux{
         use super::*;
@@ -539,7 +545,7 @@ pub mod lifecycle {
             }
             Ok(())
         }
-        pub fn install(root:&Path,policy_path:&Path,source:&Path,name:&str,new_digest:&str,old_digest:Option<&str>,confirm:&str)->Result<Change>{
+        pub fn install(root:&Path,policy_path:&Path,source:&Path,host:&Path,name:&str,new_digest:&str,old_digest:Option<&str>,confirm:&str)->Result<Change>{
             if !policy_path.is_absolute()||!source.is_absolute()||source.canonicalize()?!=source||
                source==root||source.starts_with(root)||!id(name)||!hex_digest(new_digest){
                 return Err("Separate canonical package source and exact approved digest required".into());
@@ -569,6 +575,10 @@ pub mod lifecycle {
             let latest=Policy::load(policy_path)?;
             let checked=verify(stage.path(),name,&latest)?;
             if checked.installed.manifest.sha256!=new_digest{return Err("Staged package changed".into());}
+            probe(&checked,&latest,host)?;
+            let admission=Policy::load(policy_path)?;
+            let final_check=verify(stage.path(),name,&admission)?;
+            if final_check.installed!=checked.installed{return Err("Staged package or policy changed".into());}
             if let Some(old)=old_digest{
                 exact_package(root,name,old)?;
                 rename(&candidate,&target,libc::RENAME_EXCHANGE)?;
@@ -619,9 +629,9 @@ pub mod lifecycle {
             Ok(Change{id:name.into(),operation:"remove",old_digest:Some(digest.into()),new_digest:None,requires_rescan:true})
         }
     }
-    pub fn install(root:&Path,policy:&Path,source:&Path,name:&str,digest:&str,old:Option<&str>,confirm:&str)->Result<Change>{
-        #[cfg(target_os="linux")]{linux::install(root,policy,source,name,digest,old,confirm)}
-        #[cfg(not(target_os="linux"))]{let _=(root,policy,source,name,digest,old,confirm);Err("Package lifecycle requires qualified Linux private atomic directories".into())}
+    pub fn install(root:&Path,policy:&Path,source:&Path,host:&Path,name:&str,digest:&str,old:Option<&str>,confirm:&str)->Result<Change>{
+        #[cfg(target_os="linux")]{linux::install(root,policy,source,host,name,digest,old,confirm)}
+        #[cfg(not(target_os="linux"))]{let _=(root,policy,source,host,name,digest,old,confirm);Err("Package lifecycle requires qualified Linux private atomic directories".into())}
     }
     pub fn remove(root:&Path,policy:&Path,name:&str,digest:&str,confirm:&str)->Result<Change>{
         #[cfg(target_os="linux")]{linux::remove(root,policy,name,digest,confirm)}

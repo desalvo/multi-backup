@@ -14,9 +14,12 @@ fn fixture(root:&Path,abi:u32)->(Policy,PathBuf){
     named_fixture(root,abi,"external-ci-fixture",vec!["b-in".into()])
 }
 fn named_fixture(root:&Path,abi:u32,name:&str,roles:Vec<String>)->(Policy,PathBuf){
+    versioned_fixture(root,abi,name,roles,1)
+}
+fn versioned_fixture(root:&Path,abi:u32,name:&str,roles:Vec<String>,revision:u32)->(Policy,PathBuf){
     let folder=root.join(name);fs::create_dir(&folder).unwrap();
     let source=root.parent().unwrap().join("fixture.rs");
-    fs::write(&source,format!("#[no_mangle] pub extern \"C\" fn multi_backup_plugin_abi()->u32{{{abi}}}\n#[no_mangle] pub extern \"C\" fn multi_backup_plugin_probe()->i32{{0}}")).unwrap();
+    fs::write(&source,format!("#[no_mangle] pub extern \"C\" fn multi_backup_plugin_abi()->u32{{{abi}}}\n#[no_mangle] pub extern \"C\" fn multi_backup_plugin_probe()->i32{{0}}\n#[no_mangle] pub extern \"C\" fn fixture_revision()->u32{{{revision}}}")).unwrap();
     // Real task ABI fixture. No network or provider data; deliberate signal
     // termination exercises parent-side crash reporting.
     {
@@ -75,7 +78,7 @@ fn named_fixture(root:&Path,abi:u32,name:&str,roles:Vec<String>)->(Policy,PathBu
     let key=Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).unwrap();
     let sha256=hex::encode(Sha256::digest(&bytes));
     let signer=hex::encode(Sha256::digest(key.public_key().as_ref()));
-    let m=Manifest{id:name.into(),version:"1.0.0".into(),abi:1,os:std::env::consts::OS.into(),
+    let m=Manifest{id:name.into(),version:format!("1.0.{revision}"),abi:1,os:std::env::consts::OS.into(),
         arch:std::env::consts::ARCH.into(),library:library.into(),sha256:sha256.clone(),roles};
     let raw=serde_json::to_vec(&m).unwrap();
     private_write(&folder.join("manifest.json"),&raw);
@@ -257,34 +260,42 @@ fn signed_lifecycle_is_atomic_exact_and_separate_from_policy(){
     let root=temp.path().join("installed");let source=temp.path().join("incoming");
     for p in [&root,&source]{fs::create_dir(p).unwrap();fs::set_permissions(p,fs::Permissions::from_mode(0o700)).unwrap();}
     let name="external-ci-fixture";
+    let host=Path::new(env!("CARGO_BIN_EXE_multi-backup-plugin-host"));
     let (old_policy,old_binary)=fixture(&source,1);
     let old=old_policy.approved[name].sha256.clone();
     let policy_file=temp.path().join("policy.json");
     private_write(&policy_file,&serde_json::to_vec(&old_policy).unwrap());
     let policy_bytes=fs::read(&policy_file).unwrap();
-    assert!(dp::lifecycle::install(&root,&policy_file,&source,name,&old,None,"wrong").is_err());
+    assert!(dp::lifecycle::install(&root,&policy_file,&source,host,name,&old,None,"wrong").is_err());
     let confirm=format!("INSTALL:{name}:{old}");
-    dp::lifecycle::install(&root,&policy_file,&source,name,&old,None,&confirm).unwrap();
+    dp::lifecycle::install(&root,&policy_file,&source,host,name,&old,None,&confirm).unwrap();
     assert_eq!(fs::read(&policy_file).unwrap(),policy_bytes);
     assert_eq!(dp::scan(&root,&old_policy).unwrap().modules.len(),1);
     assert_eq!(dp::scan(&root,&old_policy).unwrap().rejected,0);
-    assert!(dp::lifecycle::install(&root,&policy_file,&source,name,&old,None,&confirm).is_err());
+    assert!(dp::lifecycle::install(&root,&policy_file,&source,host,name,&old,None,&confirm).is_err());
     assert!(dp::lifecycle::remove(&root,&policy_file,name,&old,&format!("REMOVE:{name}:{old}")).is_err());
     // Tampered source cannot replace an already installed valid package.
     private_write(&old_binary,b"tamper");
-    assert!(dp::lifecycle::install(&root,&policy_file,&source,name,&old,None,&confirm).is_err());
+    assert!(dp::lifecycle::install(&root,&policy_file,&source,host,name,&old,None,&confirm).is_err());
     fs::remove_dir_all(source.join(name)).unwrap();
-    let (new_policy,_)=fixture(&source,2);
+    let (bad_policy,_)=fixture(&source,2);
+    let bad=bad_policy.approved[name].sha256.clone();
+    private_write(&policy_file,&serde_json::to_vec(&bad_policy).unwrap());
+    assert!(dp::lifecycle::install(&root,&policy_file,&source,host,name,&bad,Some(&old),&format!("UPDATE:{name}:{old}:{bad}")).is_err());
+    assert!(dp::verify(&root,name,&old_policy).is_ok());
+    fs::remove_dir_all(source.join(name)).unwrap();
+    let (new_policy,_)=versioned_fixture(&source,1,name,vec!["b-in".into()],2);
     let new=new_policy.approved[name].sha256.clone();
+    private_write(&policy_file,&policy_bytes);
     assert_ne!(old,new);
     let update=format!("UPDATE:{name}:{old}:{new}");
-    assert!(dp::lifecycle::install(&root,&policy_file,&source,name,&new,Some(&old),&update).is_err());
+    assert!(dp::lifecycle::install(&root,&policy_file,&source,host,name,&new,Some(&old),&update).is_err());
     private_write(&policy_file,&serde_json::to_vec(&new_policy).unwrap());
     assert!(dp::verify(&root,name,&new_policy).is_err());
-    dp::lifecycle::install(&root,&policy_file,&source,name,&new,Some(&old),&update).unwrap();
+    dp::lifecycle::install(&root,&policy_file,&source,host,name,&new,Some(&old),&update).unwrap();
     assert!(dp::verify(&root,name,&new_policy).is_ok());
-    // The fixture ABI 2 is intentionally unsuitable for tasks: signed
-    // installation proves package identity, not health qualification.
+    let receipt=dp::execute_local(&root,&policy_file,name,multi_backup_core::dynamic_task::Role::BackupInput,host,b"ok",std::time::Duration::from_secs(5)).unwrap();
+    assert_eq!(receipt,serde_json::json!({"success":true}));
     assert!(dp::verify(&root,name,&old_policy).is_err());
     let mut revoked=new_policy.clone();
     revoked.revoked_digests.insert(new.clone());

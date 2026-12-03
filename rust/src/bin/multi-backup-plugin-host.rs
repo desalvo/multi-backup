@@ -80,6 +80,9 @@ fn main()->std::process::ExitCode{
     let mut args=std::env::args_os().skip(1);
     let Some(path)=args.next().map(std::path::PathBuf::from) else {return ExitCode::from(2)};
     if !path.is_absolute()||!path.is_file(){return ExitCode::from(2);}
+    // Protect Linux probes as well as operational task loading.
+    #[cfg(target_os="linux")]
+    if !protect_task_process(){return ExitCode::from(2);}
     let mut body=zeroize::Zeroizing::new(Vec::new());
     let role=match args.next(){
         None=>None,
