@@ -1,4 +1,4 @@
-name: Multi Backup r218 - 21 bounded READY in 37-provider catalog and POSIX acceptance
+name: Multi Backup r218 - 23 bounded READY in 37-provider catalog and POSIX acceptance
 on:
   workflow_call:
   workflow_dispatch:
@@ -38,15 +38,15 @@ jobs:
       - name: Run native provider policy, source signatures and POSIX end-to-end tests
         run: |
           set -euo pipefail
-          cargo test --manifest-path rust/Cargo.toml --lib plugins -- --nocapture
-          cargo test --manifest-path rust/Cargo.toml --lib media_plugins
-          cargo test --manifest-path rust/Cargo.toml --lib execution_policy
-          cargo test --manifest-path rust/Cargo.toml --lib plugin_executor
-          cargo test --manifest-path rust/Cargo.toml --test plugin_dispatch_roundtrip -- --nocapture
+          cargo test --locked --manifest-path rust/Cargo.toml --lib plugins -- --nocapture
+          cargo test --locked --manifest-path rust/Cargo.toml --lib media_plugins
+          cargo test --locked --manifest-path rust/Cargo.toml --lib execution_policy
+          cargo test --locked --manifest-path rust/Cargo.toml --lib plugin_executor
+          cargo test --locked --manifest-path rust/Cargo.toml --test plugin_dispatch_roundtrip -- --nocapture
       - name: Check compiled native catalog matches the current audited role matrix
         run: |
           set -euo pipefail
-          cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
           BIN=rust/target/debug/multi-backup-native
           "$BIN" plugins list --json > /tmp/mb-r215.json
           "$BIN" plugins plan --mode backup --input posix --output posix --json > /tmp/posix-backup.json
@@ -72,7 +72,7 @@ jobs:
               p=json.load(open('/tmp/posix-'+mode+'.json'))
               assert p['executable'] and not p['preview_executable']
               assert p['confirmation_required_before_writes']
-          print('PASS r218 compiled Rust catalog: 21 candidate scoped READY providers and 16 not READY')
+          print('PASS r218 compiled Rust catalog: 23 candidate scoped READY providers and 14 not READY')
           PY
           python3 scripts/ci/readiness-r240.py --catalog /tmp/mb-r215.json --out plugin-readiness
       - uses: actions/upload-artifact@v4
