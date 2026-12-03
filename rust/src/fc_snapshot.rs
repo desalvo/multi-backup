@@ -77,7 +77,7 @@ fn attr(p:PathBuf)->Res<String>{
     if s.len()>4096 {return Err("Oversized sysfs attribute".into());}
     Ok(s.trim().to_owned())
 }
-fn topology(s:&Snapshot,sys:&Path)->Res<String>{
+fn topology_mode(s:&Snapshot,sys:&Path,read_only:bool,allow_holder:bool)->Res<String>{
     s.validate()?;
     let name=device_name(&s.device)?;
     let block=sys.join("class/block").join(name);
@@ -99,14 +99,14 @@ fn topology(s:&Snapshot,sys:&Path)->Res<String>{
        attr(fc_host.join("port_state"))?!="Online"||
        attr(scsi.join("state"))?!="running"||
        attr(scsi.join("wwid"))?!=s.expected_wwid||
-       attr(block.join("ro"))?!="1"||
+       attr(block.join("ro"))?!=if read_only {"1"} else {"0"}||
        attr(block.join("size"))?.parse::<u64>()?.checked_mul(512)!=Some(s.bytes){
         return Err("FC port, LUN, WWID, state, read-only flag or length mismatch".into());
     }
     // Reject a path that belongs to a device-mapper/multipath holder; also
     // deny additional visible SCSI paths with the same WWID. Only one path
     // is in scope. Refuse an unreadable identity on another SCSI disk.
-    if fs::read_dir(block.join("holders"))?.next().is_some(){return Err("FC LUN has block holders".into());}
+    if !allow_holder&&fs::read_dir(block.join("holders"))?.next().is_some(){return Err("FC LUN has block holders".into());}
     for item in fs::read_dir(sys.join("class/block"))?{
         let item=item?;let n=item.file_name();
         let Some(n)=n.to_str() else {continue;};
@@ -116,8 +116,10 @@ fn topology(s:&Snapshot,sys:&Path)->Res<String>{
     }
     attr(block.join("dev"))
 }
+#[cfg(test)]
+fn topology(s:&Snapshot,sys:&Path)->Res<String>{topology_mode(s,sys,true,false)}
 fn attest(s:&Snapshot,opened:&File)->Res<()>{
-    let sys_dev=topology(s,Path::new("/sys"))?;
+    let sys_dev=topology_mode(s,Path::new("/sys"),true,false)?;
     let m=opened.metadata()?;let current=fs::symlink_metadata(&s.device)?;
     if !m.file_type().is_block_device()||!current.file_type().is_block_device()||m.rdev()!=current.rdev()||
        sys_dev!=format!("{}:{}",libc::major(m.rdev()),libc::minor(m.rdev())){
@@ -229,5 +231,27 @@ mod tests{
         write(r,"class/block/sdy/device/wwid",&s.expected_wwid);assert!(topology(&s,r).is_err());
         fs::remove_dir_all(r.join("class/block/sdy")).unwrap();
         write(r,"class/block/sdz/holders/dm-0","");assert!(topology(&s,r).is_err());
+    }
+}
+
+#[derive(Debug,Clone,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FcDevice {
+    pub device:String,pub initiator_wwpn:String,pub target_wwpn:String,
+    pub lun:u64,pub expected_wwid:String,pub bytes:u64,
+}
+impl FcDevice {
+    pub(crate) fn attest(&self,read_only:bool,allow_holder:bool)->Res<(String,String)>{
+        // Reuse the transport identity validator; the digest is irrelevant
+        // for device identity, and is never used as payload evidence here.
+        let s=Snapshot{device:self.device.clone(),initiator_wwpn:self.initiator_wwpn.clone(),
+            target_wwpn:self.target_wwpn.clone(),lun:self.lun,expected_wwid:self.expected_wwid.clone(),
+            bytes:self.bytes,sha256:"0".repeat(64)};
+        let dev=topology_mode(&s,Path::new("/sys"),read_only,allow_holder)?;
+        let m=fs::symlink_metadata(&self.device)?;
+        if !m.file_type().is_block_device()||dev!=format!("{}:{}",libc::major(m.rdev()),libc::minor(m.rdev())){
+            return Err("FC block node differs from attested kernel identity".into());
+        }
+        Ok((device_name(&self.device)?.into(),dev))
     }
 }
