@@ -191,6 +191,41 @@ pub fn probe(module:&Verified,policy:&Policy,host:&Path)->Result<()>{
     })
 }
 
+/// A request is never written to a regular temporary file. The Linux
+/// broker uses a sealed anonymous memory-backed descriptor, inherited only
+/// as stdin. Host swap policy remains an operational security requirement.
+#[cfg(target_os="linux")]
+fn task_input(request:&[u8])->Result<fs::File>{
+    use std::{io::{Seek,SeekFrom},os::fd::{FromRawFd,AsRawFd}};
+    let fd=unsafe{libc::memfd_create(b"mb-task\0".as_ptr().cast(),
+        libc::MFD_CLOEXEC|libc::MFD_ALLOW_SEALING)};
+    if fd<0{return Err(std::io::Error::last_os_error().into());}
+    let mut input=unsafe{fs::File::from_raw_fd(fd)};
+    input.write_all(request)?;
+    let seals=libc::F_SEAL_WRITE|libc::F_SEAL_GROW|libc::F_SEAL_SHRINK|libc::F_SEAL_SEAL;
+    if unsafe{libc::fcntl(input.as_raw_fd(),libc::F_ADD_SEALS,seals)}<0{
+        return Err(std::io::Error::last_os_error().into());
+    }
+    input.seek(SeekFrom::Start(0))?;
+    Ok(input)
+}
+#[cfg(not(target_os="linux"))]
+fn task_input(_: &[u8])->Result<fs::File>{
+    Err("Anonymous task input currently requires Linux".into())
+}
+#[cfg(all(test,target_os="linux"))]
+mod task_input_tests{
+    use super::*;
+    #[test]fn request_descriptor_is_memory_backed_and_sealed(){
+        use std::{io::Read,os::fd::AsRawFd};
+        let mut f=task_input(b"test request").unwrap();
+        let seals=unsafe{libc::fcntl(f.as_raw_fd(),libc::F_GET_SEALS)};
+        assert!(seals>=0&&seals&libc::F_SEAL_WRITE!=0&&seals&libc::F_SEAL_SEAL!=0);
+        let mut bytes=Vec::new();f.read_to_end(&mut bytes).unwrap();
+        assert_eq!(bytes,b"test request");assert!(f.write_all(b"tamper").is_err());
+    }
+}
+
 /// Execute an explicitly approved local task. This is a migration candidate,
 /// not a sandbox or distributed job admission service. Only Linux is enabled
 /// until process-tree cancellation and filesystem isolation are qualified.
@@ -219,11 +254,7 @@ pub fn execute_local(root:&Path,policy_path:&Path,plugin:&str,role:crate::dynami
         f.set_permissions(fs::Permissions::from_mode(0o500))?;
     }
     f.write_all(&module.bytes)?;f.sync_all()?;drop(f);
-    // Anonymous temporary descriptor; no request in arguments, environment,
-    // persistent diagnostic journal or named staging path.
-    use std::io::{Seek,SeekFrom};
-    let mut input=tempfile::tempfile()?;
-    input.write_all(request)?;input.seek(SeekFrom::Start(0))?;
+    let input=task_input(request)?;
     let current=Policy::load(policy_path)?;
     let keys=current.keys_checked()?;
     if !keys.iter().any(|k|hex::encode(Sha256::digest(k))==module.installed.signer){
@@ -249,7 +280,16 @@ pub fn execute_local(root:&Path,policy_path:&Path,plugin:&str,role:crate::dynami
         let deadline=Instant::now()+timeout;
         loop{
             match child.try_wait(){
-                Ok(Some(status))=>return if status.success(){Ok(())}else{Err("Dynamic plugin task failed or interrupted".into())},
+                Ok(Some(status))=>{
+                    if status.success(){return Ok(());}
+                    #[cfg(unix)]{
+                        use std::os::unix::process::ExitStatusExt;
+                        if status.signal().is_some(){
+                            record(Phase::WorkerCrash,Outcome::Interrupted,Some(plugin),0);
+                        }
+                    }
+                    return Err("Dynamic plugin task failed or interrupted".into());
+                },
                 Ok(None) if Instant::now()<deadline=>thread::sleep(Duration::from_millis(20)),
                 _=>{
                     #[cfg(unix)]{
