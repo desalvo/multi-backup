@@ -8,7 +8,7 @@ use sha2::{Digest,Sha256};
 use std::{fs::{self,File,OpenOptions},io::{Read,Write},
           path::{Path,PathBuf},time::Duration};
 use tempfile::TempDir;
-use ureq::{Agent,AgentBuilder};
+use ureq::{Agent};
 use url::Url;
 use zeroize::Zeroizing;
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
@@ -90,7 +90,7 @@ impl Client {
         let pair=Zeroizing::new(format!("{}:{}",config.username,pass.as_str()));
         let token=Zeroizing::new(base64::engine::general_purpose::STANDARD.encode(pair.as_bytes()));
         Ok(Self{
-            agent:AgentBuilder::new().timeout_connect(Duration::from_secs(20))
+            agent:crate::http_tls::agent_builder().timeout_connect(Duration::from_secs(20))
                 .timeout_read(Duration::from_secs(180))
                 .timeout_write(Duration::from_secs(180))
                 .redirects(0).build(),
