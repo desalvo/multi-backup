@@ -233,6 +233,14 @@ impl Registry{
         Ok(Self{root,policy,snapshot:std::sync::RwLock::new(Inventory::default()),
             refresh:std::sync::Mutex::new(())})
     }
+    pub fn has_local_package(&self,plugin:&str)->Result<bool>{
+        let path=package_dir(&self.root,plugin)?;
+        match fs::symlink_metadata(path){
+            Ok(_)=>Ok(true),
+            Err(e) if e.kind()==std::io::ErrorKind::NotFound=>Ok(false),
+            Err(e)=>Err(e.into()),
+        }
+    }
     pub fn snapshot(&self)->Result<Inventory>{
         Ok(self.snapshot.read().map_err(|_|"Module registry unavailable")?.clone())
     }
