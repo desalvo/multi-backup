@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Two-page A4 promotional brochure; approved synthetic artwork and actual UI."""
+"""A4 brochure with approved artwork, actual UI and exact-source final role matrix."""
 from __future__ import annotations
 
 import argparse
@@ -8,6 +8,8 @@ from html import escape
 from pathlib import Path
 from zipfile import ZipFile
 import hashlib
+import json
+import re
 
 import fitz
 from PIL import Image
@@ -244,16 +246,82 @@ def second(c,d,screens,photo):
     c.showPage()
 
 
-def build(lang,out,screens,covers):
+ROLE_FIELDS=("backup_input","backup_output","restore_input","restore_output")
+EXP_ROLES=("b-in","b-out","r-in","r-out")
+ROLE_CODES={"ready":"R","preview":"PV","experimental":"EX","lab_verified":"L","field_verified":"F",
+            "candidate":"C","planned":"PL","unsupported":"—"}
+ROLE_COLORS={"R":"#DCEFE1","PV":"#FFF0C7","EX":"#E7E1FB","L":"#DCE9F8","F":"#DCE9F8",
+             "C":"#FFE3BD","PL":"#F2E0D7","—":"#E7EBEF"}
+
+def matrix_rows(catalog,backlog):
+    rows=[(p["id"],[ROLE_CODES[p[f]] for f in ROLE_FIELDS],"runtime") for p in catalog]
+    rows.extend((p["id"],[ROLE_CODES[p["role_status"].get(r,"unsupported")] for r in EXP_ROLES],"expansion")
+                for p in sorted(backlog["proposals"],key=lambda p:(p["tranche"],p["id"])))
+    if len(catalog)!=37 or len(rows)!=90 or len({p[0] for p in rows})!=90:
+        raise ValueError("Incomplete or duplicate provider catalogue")
+    if sum(s!="—" for _,states,_ in rows for s in states)!=284:
+        raise ValueError("Incomplete applicable role matrix")
+    return rows
+
+def matrix_page(c,lang,rows,source_sha):
+    it=lang=="IT"
+    rect(c,0,262,210,35,NAVY)
+    para(c,"MULTI BACKUP",10,289,190,9,12,MINT,True,6)
+    para(c,"Catalogo plugin e ruoli" if it else "Plugin and role catalogue",10,280,190,18,22,WHITE,True,10)
+    para(c,"37 adapter del catalogo + 53 provider di espansione approvati" if it else
+         "37 catalogue adapters + 53 approved expansion providers",10,269,190,8,10,WHITE,False,5)
+    # 45 rows per column; keep exact canonical IDs, with explicit provenance.
+    for side in range(2):
+        x=10+side*97
+        y=255
+        rect(c,x,y-5,93,5,DARK,1)
+        para(c,"Plugin / ID",x+1,y-0.8,49,6.6,8,WHITE,True,4)
+        for i,label in enumerate(("B-In","B-Out","R-In","R-Out")):
+            para(c,label,x+50+i*10.4,y-0.8,10.3,6.1,7.2,WHITE,True,4)
+        for i,(name,states,origin) in enumerate(rows[side*45:(side+1)*45]):
+            top=y-5-i*4.65
+            rect(c,x,top-4.55,93,4.55,PALE if i%2==0 else WHITE)
+            # Width check keeps even long canonical names on one line.
+            size=7.1
+            shown=("* " if origin=="expansion" else "")+name
+            while pdfmetrics.stringWidth(shown,REG,size)>48*mm and size>5.5:size-=0.2
+            if pdfmetrics.stringWidth(shown,REG,size)>48*mm:raise ValueError("Plugin name overflow: "+name)
+            c.setFillColor(INK);c.setFont(REG,size);c.drawString((x+1)*mm,(top-3.1)*mm,shown)
+            for j,state in enumerate(states):
+                sx=x+50+j*10.4
+                rect(c,sx,top-4.25,10,3.8,colors.HexColor(ROLE_COLORS[state]),0.5)
+                c.setFont(BOLD,6.6);c.setFillColor(INK)
+                c.drawCentredString((sx+5)*mm,(top-3.0)*mm,state)
+    para(c,"R = READY circoscritto; PV = anteprima; EX = sperimentale; L = test di laboratorio; F = field test; C = candidato; PL = previsto; — = non applicabile." if it else
+         "R = scoped READY; PV = preview; EX = experimental; L = lab test; F = field test; C = candidate; PL = planned; — = not applicable.",
+         10,35,190,6.9,8.5,INK,False,9)
+    para(c,"* Espansione: non ancora catalogo runtime firmato. PL non disponibile; Lab PASS non equivale a READY. B-In/B-Out: ingresso/uscita backup; R-In/R-Out: ingresso/uscita ripristino." if it else
+         "* Expansion: not yet a signed runtime catalogue. PL is unavailable; lab PASS is not READY. B-In/B-Out: backup input/output; R-In/R-Out: restore input/output.",
+         10,24,190,6.9,8.5,GRAY,False,10)
+    rect(c,0,0,210,9,NAVY)
+    para(c,"Source: "+source_sha[:12]+"  |  github.com/desalvo/multi-backup  |  EUPL-1.2",10,7,190,6.7,8,WHITE,False,4)
+    c.showPage()
+
+
+def build(lang,out,screens,covers,catalog=None,backlog=None,source_sha=None):
     name=out/f"Multi-Backup-Brochure-{lang}.pdf"
     c=canvas.Canvas(str(name),pagesize=A4,pageCompression=1)
     c.setTitle("Multi Backup")
     c.setAuthor("Multi Backup Project")
     first(c,TEXT[lang],artwork(covers,lang),screens)
     second(c,TEXT[lang],screens,artwork(covers,lang,secondary=True))
+    if catalog is not None:
+        if not source_sha or not re.fullmatch(r"[a-f0-9]{40}",source_sha) or (screens/"SOURCE_SHA").read_text().strip()!=source_sha:
+            raise ValueError("Exact source SHA and screenshot stamp required")
+        rows=matrix_rows(catalog,backlog)
+        matrix_page(c,lang,rows,source_sha)
     c.save()
     with fitz.open(name) as doc:
-        assert len(doc)==2 and all(len(page.get_images())>=2 for page in doc)
+        assert len(doc)==(3 if catalog is not None else 2) and all(len(doc[i].get_images())>=2 for i in (0,1))
+        if catalog is not None:
+            text=doc[-1].get_text()
+            assert all(re.search(r"(?m)^(?:\* )?"+re.escape(row[0])+r"$",text) for row in rows), "Missing final-page provider ID"
+            assert all(text.count(label)==2 for label in ("B-In","B-Out","R-In","R-Out")), "Missing column headings"
         for page in doc:
             assert all(b[0]>=0 and b[1]>=0 and b[2]<=page.rect.width+1 and b[3]<=page.rect.height+1
                        for b in page.get_text("blocks"))
@@ -264,7 +332,12 @@ if __name__=="__main__":
     parser.add_argument("--out",type=Path,required=True)
     parser.add_argument("--screenshots",type=Path,required=True)
     parser.add_argument("--covers",type=Path,default=Path("docs/assets/approved-photographic-covers.zip"))
-    args=parser.parse_args()
+    parser.add_argument("--catalog",type=Path)
+    parser.add_argument("--expansion",type=Path,default=Path("docs/PROVIDER_EXPANSION_BACKLOG.json"))
+    parser.add_argument("--sha")
+    args = parser.parse_args()
     args.out.mkdir(parents=True,exist_ok=True)
+    catalog=json.loads(args.catalog.read_text()) if args.catalog else None
+    backlog=json.loads(args.expansion.read_text()) if args.catalog else None
     for lang in ("IT","EN"):
-        build(lang,args.out,args.screenshots,args.covers)
+        build(lang,args.out,args.screenshots,args.covers,catalog,backlog,args.sha)
