@@ -27,7 +27,7 @@ RUN apt-get update -qq && apt-get install -y --no-install-recommends ca-certific
 CMD ["sleep","infinity"]
 DOCKER
 docker build -t mb-pbs-r251:lab "$W"
-docker run -d --name "$NAME" --hostname mb-pbs-r251 --init --network none --tmpfs /run:rw --tmpfs /tmp:rw,size=2g mb-pbs-r251:lab >/dev/null
+docker run -d --name "$NAME" --hostname mb-pbs-r251.lab.invalid --dns-search . --init --network none --tmpfs /run:rw --tmpfs /tmp:rw,size=2g mb-pbs-r251:lab >/dev/null
 docker cp "$CLI" "$NAME:/usr/local/bin/multi-backup-native"
 docker exec -i "$NAME" bash -se <<'INNER' | tee "$W/acceptance.log"
 set -Eeuo pipefail
@@ -43,6 +43,12 @@ runuser -u backup -- test -w /var/lib/proxmox-backup/jobstates
 runuser -u backup -- test -w /var/lib/proxmox-backup/rrdb
 systemd-tmpfiles --create --prefix=/run/proxmox-backup >/dev/null 2>&1 || :
 chmod 0700 "$D"
+# Keep the vendor certificate CN independent of the hosted runner DNS suffix.
+# Network remains disabled; this is only a disposable local lab identity.
+printf '\n127.0.1.1 mb-pbs-r251.lab.invalid mb-pbs-r251\n' >> /etc/hosts
+FQDN=$(hostname -f)
+test "$FQDN" = mb-pbs-r251.lab.invalid
+test "${#FQDN}" -le 64
 # Use the actual installed daemon paths, not a simulator or fake client.
 if ! proxmox-backup-manager cert update --force >"$D/cert.log" 2>&1;then
   echo "FAIL PBS certificate initialization";tail -n 15 "$D/cert.log";exit 1
