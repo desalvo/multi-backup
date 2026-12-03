@@ -59,7 +59,7 @@ impl Profile{
         Ok(r)
     }
 }
-pub(crate) fn pinned_copy(mut reader:impl Read,mut out:impl Write,bytes:u64,sha:&str)->Result<()>{
+pub fn pinned_copy(mut reader:impl Read,mut out:impl Write,bytes:u64,sha:&str)->Result<()>{
     let mut hash=Sha256::new();let mut buf=Zeroizing::new([0u8;65536]);let mut n=0u64;
     loop{
         let k=reader.read(&mut buf[..])?;if k==0{break;}
@@ -71,7 +71,7 @@ pub(crate) fn pinned_copy(mut reader:impl Read,mut out:impl Write,bytes:u64,sha:
     if n!=bytes||hex::encode(hash.finalize())!=sha{return Err("Independent object SHA256/length mismatch".into())}
     Ok(())
 }
-pub(crate) fn encrypt_reader(reader:impl Read,bytes:u64,sha:&str,recipient:&str,dest:&Path)->Result<(u64,String)>{
+pub fn encrypt_reader(reader:impl Read,bytes:u64,sha:&str,recipient:&str,dest:&Path)->Result<(u64,String)>{
     if !recipient.starts_with("age1")||recipient.len()>160||!recipient.bytes().all(|b|b.is_ascii_alphanumeric()){
         return Err("Expected public age recipient".into())
     }
@@ -88,7 +88,7 @@ pub(crate) fn encrypt_reader(reader:impl Read,bytes:u64,sha:&str,recipient:&str,
     fs::hard_link(&path,dest)?;
     Ok(result)
 }
-pub(crate) fn recover_reader(reader:impl Read,bytes:u64,sha:&str,identity:&Path,dest:&Path)->Result<()>{
+pub fn recover_reader(reader:impl Read,bytes:u64,sha:&str,identity:&Path,dest:&Path)->Result<()>{
     let dir=private_new_target(dest)?;let tmp=tempfile::tempdir_in(dir)?;
     let path=tmp.path().join("verified.age");let mut f=create_private_cipher(&path)?;
     pinned_copy(reader,&mut f,bytes,sha)?;f.sync_all()?;drop(f);
