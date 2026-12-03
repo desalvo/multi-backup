@@ -811,12 +811,13 @@ async function refreshManagedPlugins(){
       const item=el("div","");
       const verified=body.state.verified[id];
       item.append(el("strong",id+" · "+entry.current.version),
-        el("p",entry.removed?"Rimosso (pacchetto conservato per recupero)":(entry.enabled?"Abilitato":"Disabilitato")+
+        el("p",entry.removed?"Rimosso (pacchetto conservato per recupero)":(entry.draining?"In attesa dei job attivi":entry.enabled?"Abilitato":"Disabilitato")+
         (verified?" · firma e approvazione verificate":" · verifica/autorizzazione non valida")));
       if(!entry.removed){
         const actions=el("div","");actions.className="controls";
+        if(entry.enabled&&!entry.draining)actions.append(pluginActionButton("Drena job","drain",id));
         if(entry.enabled)actions.append(pluginActionButton("Disabilita","disable",id));
-        else actions.append(pluginActionButton("Abilita","enable",id));
+        if(!entry.enabled||entry.draining)actions.append(pluginActionButton("Abilita / riprendi","enable",id));
         actions.append(pluginActionButton("Rimuovi","remove",id));
         if(entry.previous)actions.append(pluginActionButton("Rollback a "+entry.previous.version,"rollback",id));
         item.append(actions);
