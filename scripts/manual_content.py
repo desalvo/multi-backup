@@ -313,7 +313,7 @@ CHAPTERS = {
       [
         "B-In FC raw: presenta al nodo Linux un LUN quiescente read-only, con WWPN initiator/target, LUN, WWID, lunghezza e SHA-256 indipendenti. B-In LVM: prepara uno snapshot RO con UUID di VG/LV e digest; per FC+LVM vincola anche tutti i device FC sottostanti. L'immagine cifrata si recupera in una directory nuova.",
         "B-Out e R-In: monta un filesystem ext4/XFS dedicato su LUN FC diretto oppure LV (anche su FC). Usa il profilo fc-output-backup/restore o lvm-output-backup/restore. Scrittura di soli archivi age nuovi, rilettura e verifica, marker SHA-256 finale e limite di banda configurabile.",
-        "LVM non clustered e cluster-local usano VG locali; shared-exclusive, HA-exclusive e cluster-shared richiedono un VG con DLM/sanlock e lock LV esclusivo verificato. Il cluster deve essere già quorato e fenced dall'amministratore; l'applicazione non effettua fencing. L'attivazione simultanea condivisa è rifiutata."
+        "LVM non clustered e cluster-local usano VG locali; shared-exclusive e HA-exclusive richiedono un VG DLM/sanlock e un lock LV esclusivo. Per cluster-shared, il B-In raw richiede sempre lock esclusivo dello snapshot; B-Out/R-In condivisi in anteprima richiedono GFS2 lock_dlm, VG DLM, quorum Corosync e STONITH configurato. Mai ext4/XFS con attivazione condivisa. L'amministratore deve garantire fencing effettivo; il controllo non lo sostituisce."
       ],
       [
         "Prepara snapshot o filesystem su nodo autorizzato; non usare un volume di sistema.",
@@ -833,7 +833,7 @@ CHAPTERS = {
       [
         "Raw FC B-In: expose an externally quiesced read-only LUN to Linux, with pinned initiator/target WWPN, LUN, WWID, independent length and SHA-256. LVM B-In: prepare a read-only snapshot with VG/LV UUIDs and digest; for FC-backed LVM also pin all underlying FC devices. Recover the encrypted image into a new directory.",
         "B-Out and R-In: mount a dedicated ext4/XFS filesystem on a direct FC LUN or LV (including FC-backed LVM). Use fc-output-backup/restore or lvm-output-backup/restore. New age archives only, independent readback, final SHA-256 marker and configurable bandwidth limit.",
-        "Local and cluster-local LVM use local VGs; shared-exclusive, HA-exclusive and cluster-shared require a DLM/sanlock VG and a verified exclusive LV lock. The administrator must already establish quorum and fencing; the app does not perform fencing. Concurrent shared activation is rejected."
+        "Local and cluster-local LVM use local VGs; shared-exclusive and HA-exclusive require a DLM/sanlock VG with an exclusive LV lock. For cluster-shared, raw B-In always requires exclusive snapshot activation; shared B-Out/R-In preview requires GFS2 lock_dlm, a DLM VG, Corosync quorum and configured STONITH. Never use ext4/XFS with shared activation. Administrators must ensure effective fencing; preflight checks do not replace it."
       ],
       [
         "Prepare a snapshot or filesystem on an authorized node; never use a system volume.",
