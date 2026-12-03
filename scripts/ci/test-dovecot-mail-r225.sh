@@ -62,23 +62,27 @@ hash="$(printf '%s' native@example.invalid | sha256sum | awk '{print $1}')"
 recovered="$base/restored/mailboxes/dovecot/$hash/ssh/127.0.0.1/$account/${work#/}/remote/dovecot-native.tar"
 cmp "$work/remote/dovecot-native.tar" "$recovered"
 # Actual exclusive SFTP R-Out to a new export on the recovery host.
-jq --arg dir "$work/remote" '{host,user,port,identity_file,known_hosts_file,remote_directory:$dir,transport:"sftp"}' "$work/ssh-source.json" > "$work/mail-recovery.json"
+# Use a canonical safe non-dot path accepted by the production SSH policy.
+stage_root="$(mktemp -d /tmp/mb-mail-dovecot.XXXXXXXX)"
+chmod 0700 "$stage_root"
+trap 'rm -rf -- "$stage_root"' EXIT
+jq --arg dir "$stage_root" '{host,user,port,identity_file,known_hosts_file,remote_directory:$dir,transport:"sftp"}' "$work/ssh-source.json" > "$work/mail-recovery.json"
 port=$(jq -er .port "$work/mail-recovery.json")
 target=restored-dovecot.tar
-confirm="NEW-MAIL:dovecot:native@example.invalid:127.0.0.1:$port:$account:$work/remote/$target"
+confirm="NEW-MAIL:dovecot:native@example.invalid:127.0.0.1:$port:$account:$stage_root/$target"
 stage_mail(){
  "$cli" plugins mail-server-stage-restore --profile-json "$work/dovecot-native.json" --config "$work/mail-recovery.json" \
    --new-filename "$target" --root "$work/stream-store" --identity "$work/stream-age-identity" --id "$id" --confirm-target "$1"
 }
 if stage_mail WRONG;then echo 'FAIL wrong mailbox confirmation';exit 1;fi
-test ! -e "$work/remote/$target"
+test ! -e "$stage_root/$target"
 stage_mail "$confirm" > "$base/dovecot-stage-receipt.json"
 jq -e '.provider=="mail-server" and .create_only and .independent_remote_readback and .native_import_required and (.mailbox_restored|not)' "$base/dovecot-stage-receipt.json"
-cmp "$work/remote/dovecot-native.tar" "$work/remote/$target"
+cmp "$work/remote/dovecot-native.tar" "$stage_root/$target"
 if stage_mail "$confirm";then echo 'FAIL duplicate mailbox export';exit 1;fi
-test "$(stat -c '%a' "$work/remote/$target")" = 600
+test "$(stat -c '%a' "$stage_root/$target")" = 600
 bash scripts/mail/dovecot-restore.sh --config "$base/dovecot.conf" --mailbox native@example.invalid \
-  --archive "$work/remote/$target" --sha256 "$(sha256sum "$recovered" | awk '{print $1}')" \
+  --archive "$stage_root/$target" --sha256 "$(sha256sum "$recovered" | awk '{print $1}')" \
   --bytes "$(stat -c %s "$recovered")" --destination "$base/recovered-mailbox" \
   --confirm "NEW-MAILDIR:native@example.invalid:$base/recovered-mailbox"
 
