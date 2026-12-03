@@ -1,0 +1,5 @@
+# OpenZFS — native snapshot send candidate
+
+IT: Profilo privato con provider `zfs`, snapshot dataset@tag, GUID pool e snapshot. `snapshot-stream-backup` verifica le identità prima e dopo `zfs send` full non ricorsivo; byte/SHA indipendenti, stream age, nessuno spool in chiaro; pubblicazione esclusiva solo a processo concluso. B-Out/R-In/R-Out e incrementali ancora da implementare. L'operatore crea snapshot consistenti e conserva GUID/ricevute; nessuna modifica o cancellazione automatica. Accesso amministrativo/delega ZFS esplicita, Linux; supporto altri OS da qualificare.
+
+EN: Private exact dataset snapshot and pool/snapshot GUIDs; full nonrecursive native send, pinned bytes/SHA, age encryption without plaintext spool. Verify identity before/after and process exit before new-file publication. B-Out/R-In/R-Out, incrementals, lifecycle integration pending. Explicit administrative/delegated authority; no automatic deletion.
