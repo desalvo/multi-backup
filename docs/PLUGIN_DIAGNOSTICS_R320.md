@@ -4,7 +4,7 @@
 La raccolta diagnostica è disattivata per default. Il nucleo Rust espone
 Session::start(false, root), che non accede al filesystem, e Session::start(true,
 root), che apre una sessione esplicitamente autorizzata dal chiamante.
-Il journal JSONL è separato dai dati di backup; registra eventi tipizzati,
+Il journal JSONL è separato dai dati di backup; registra anche status HTTP numerici e contatori di byte quando disponibili. Swift include richieste HEAD/GET/PUT, lock e verifica integrità. Registra eventi tipizzati,
 sequenza, timestamp UTC in millisecondi, durata, fase, esito e identificatore
 del provider compilato quando noto. Il dispatcher generico registra i due ruoli
 della coppia (eventi di inviluppo, non prova del punto esatto del guasto);
