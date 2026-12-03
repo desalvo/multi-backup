@@ -6,7 +6,7 @@ This document contains public operator procedures only. No site names, credentia
 
 | Profile | B-In | B-Out / R-In | R-Out |
 |---|---|---|---|
-| FC direct single path | RO quiesced whole LUN | Dedicated ext4/XFS mounted filesystem | Offline image only |
+| FC direct single path | RO quiesced whole LUN | Dedicated ext4/XFS mounted filesystem | Offline image or explicitly provisioned fully blank LUN preview |
 | FC + LVM local | RO LV snapshot, pinned VG/LV and all FC leaves | Dedicated LV mount | New local LV with explicit confirmation and matching FC leaves |
 | LVM local / cluster-local | RO LV snapshot | Dedicated ext4/XFS LV mount | New local LV |
 | Shared-exclusive / HA-exclusive | RO snapshot, verified exclusive DLM or sanlock LV lock | Exclusively activated LV ext4/XFS | Offline image only |
@@ -118,8 +118,8 @@ multi-backup-native plugins lvm-restore-new-lv --config OWNER_ONLY.json \
   --confirm-target NEW-LV:VG_UUID/NEW_LV --max-transfer-bps 10485760 --json
 ```
 
-fc-lvm-restore-new-lv requires explicitly pinned FC backing devices. Raw FC direct new LUN provisioning must use an appropriate storage-array API and remains separate. These operations remain Preview until the exact-source gate succeeds.
+fc-lvm-restore-new-lv requires explicitly pinned FC backing devices. Raw FC direct recovery accepts an already provisioned, separately isolated, fully zero-filled LUN, after explicit confirmation BLANK-FC:WWPN:LUN:WWID:BYTES. The adapter holds an exclusive kernel descriptor, scans every byte before any write, writes authenticated chunks and compares independent readback. Array provisioning/zoning and true remote fencing remain separate. NVMe/TCP uses the same bounded blank-device recovery contract and an exact mounted ext4/XFS archive destination. Its real three-namespace kernel lab passed (47031501021), including nonblank denial and unmounted fallback denial. These operations remain Preview until the exact-source gate succeeds.
 
 ## Validation boundary
 
-The prior FC synthetic topology and genuine age restore, and genuine Linux NVMe/TCP lab passed. Local LVM2 live CI uses a disposable loop-backed VG, real classic snapshot, ext4 and age, with wrong digest/mode/key/confirmation and missing mount denial, plus newly created LV block readback. The first live LVM run failed when classic COW segment allocation was reported as linear; the snapshot classifier now uses LV type and origin. Retest is mandatory. Physical equipment tests are optional, but synthetic parser checks do not certify a real clustered filesystem or fabric.
+The prior FC synthetic topology and genuine age restore, and genuine Linux NVMe/TCP lab passed. Local LVM2 live CI uses a disposable loop-backed VG, real classic snapshot, ext4 and age, with wrong digest/mode/key/confirmation and missing mount denial, plus newly created LV block readback. The first live LVM run failed when classic COW segment allocation was reported as linear; the classifier now uses LV type and origin. CI 47022831786 passed the local real snapshot, archive destination and direct new LV recovery. This qualifies the bounded local path, not clustered failover. Final exact-source combined CI remains required. Physical equipment tests are optional, but synthetic parser checks do not certify a real clustered filesystem or fabric.
