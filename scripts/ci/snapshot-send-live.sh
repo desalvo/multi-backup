@@ -7,15 +7,16 @@ KIND="$1"
 CLI="$(realpath rust/target/debug/multi-backup-native)"
 W=$(mktemp -d)
 POOL="mbci-$RANDOM-$$"
-LOOP="";DST_LOOP=""
+LOOP="";DST_LOOP="";NATIVE_LOOP=""
 cleanup(){
  if [ "$KIND" = zfs ];then
   # Only the randomly named pool created by this fixture.
   if [ -e "$W/pool-created" ];then zpool destroy "$POOL";fi
  else
-  for M in "$W/receive" "$W/source";do if mountpoint -q "$M";then umount "$M";fi;done
+  for M in "$W/native-receive" "$W/receive" "$W/source";do if mountpoint -q "$M";then umount "$M";fi;done
   if [ -n "$LOOP" ];then losetup -d "$LOOP";fi
   if [ -n "$DST_LOOP" ];then losetup -d "$DST_LOOP";fi
+  if [ -n "$NATIVE_LOOP" ];then losetup -d "$NATIVE_LOOP";fi
  fi
  rm -rf "$W"
 }
@@ -141,3 +142,61 @@ cmp "$W/snapshot.age" "$W/recovered.age"
 age -d -i "$W/key" "$W/recovered.age" | cmp "$W/reference.stream" -
 if recover "$W/key" >/dev/null 2>&1;then echo 'FAIL overwrite R-In';exit 1;fi
 echo "PASS genuine $KIND pinned native archive B-Out/R-In, independent content readback and age authentication"
+
+# Plugin R-Out now consumes the actual recovered B-Out/R-In ciphertext.
+if [ "$KIND" = zfs ];then
+ PARENT="$POOL/restore-parent";TARGET="$PARENT/restored-full"
+ zfs create -o mountpoint=none -o canmount=off "$PARENT"
+ PARGUID=$(zfs get -H -p -o value guid "$PARENT")
+ jq -n --arg pool_guid "$PG" --arg parent "$PARENT" --arg parent_guid "$PARGUID" --arg dataset "$TARGET" \
+ --arg source_snapshot "$POOL/src@snap" --arg snapshot_guid "$SG" \
+ '{provider:"zfs",pool_guid:$pool_guid,parent:$parent,parent_guid:$parent_guid,dataset:$dataset,source_snapshot:$source_snapshot,snapshot_guid:$snapshot_guid}' > "$W/target.json"
+ RCONF="NEW-ZFS-RECEIVE:$PG:$PARGUID:$TARGET:$SG"
+else
+ mkdir "$W/native-receive"
+ truncate -s 512M "$W/native.img"
+ NATIVE_LOOP=$(losetup --find --show "$W/native.img")
+ [[ "$NATIVE_LOOP" =~ ^/dev/loop[0-9]+$ && "$NATIVE_LOOP" != "$LOOP" && "$NATIVE_LOOP" != "$DST_LOOP" ]]
+ mkfs.btrfs -q -f "$NATIVE_LOOP"
+ mount -o nodev,nosuid,noexec "$NATIVE_LOOP" "$W/native-receive"
+ chmod 0700 "$W/native-receive"
+ NF=$(blkid -p -s UUID -o value "$NATIVE_LOOP")
+ jq -n --arg mount "$W/native-receive" --arg filesystem_uuid "$NF" --arg source_uuid "$UUID" \
+ '{provider:"btrfs",mount:$mount,filesystem_uuid:$filesystem_uuid,source_subvolume:"snap",source_uuid:$source_uuid}' > "$W/target.json"
+ RCONF="NEW-BTRFS-RECEIVE:$NF:snap:$UUID"
+fi
+restore(){
+ "$CLI" plugins snapshot-stream-restore --config "$W/target.json" --archive "$W/recovered.age" \
+ --identity "$1" --expected-bytes "$BYTES" --expected-sha256 "$2" --ciphertext-bytes "$CBYTES" \
+ --ciphertext-sha256 "$CSHA" --confirm-target "$3" --json
+}
+if restore "$W/wrong-age" "$SHA" "$RCONF" >/dev/null 2>&1;then echo 'FAIL wrong key native R-Out';exit 1;fi
+if restore "$W/key" "$(printf '%064d' 0)" "$RCONF" >/dev/null 2>&1;then echo 'FAIL wrong digest native R-Out';exit 1;fi
+if restore "$W/key" "$SHA" WRONG >/dev/null 2>&1;then echo 'FAIL wrong target confirmation';exit 1;fi
+if [ "$KIND" = zfs ];then
+ if zfs list -H "$TARGET" >/dev/null 2>&1;then echo 'FAIL destination created before authentication';exit 1;fi
+else
+ test -z "$(find "$W/native-receive" -mindepth 1 -print -quit)"
+fi
+restore "$W/key" "$SHA" "$RCONF" > "$W/rout.json"
+jq -e '.native_full_receive and .create_only and .age_authenticated_before_receive and (.plaintext_spool|not)' "$W/rout.json"
+if restore "$W/key" "$SHA" "$RCONF" >/dev/null 2>&1;then echo 'FAIL duplicate native restore';exit 1;fi
+if [ "$KIND" = zfs ];then
+ test "$(zfs get -H -o value mounted "$TARGET")" = no
+ test "$(zfs get -H -o value readonly "$TARGET")" = on
+ test "$(zfs get -H -p -o value guid "$TARGET@snap")" = "$SG"
+ # Operator deliberately mounts only this newly received test dataset.
+ mkdir "$W/native-receive"
+ zfs set mountpoint="$W/native-receive" canmount=noauto "$TARGET"
+ zfs mount "$TARGET"
+ NEW="$W/native-receive"
+else
+ NEW="$W/native-receive/snap"
+ test "$(btrfs property get -ts "$NEW" ro)" = ro=true
+ test "$(btrfs subvolume show "$NEW"|awk '$1=="Received"&&$2=="UUID:"{print $3}')" = "$UUID"
+fi
+cmp "$SOURCE/data.bin" "$NEW/data.bin"
+cmp "$SOURCE/nested/text" "$NEW/nested/text"
+test "$(stat -c %a "$NEW/nested/text")" = 640
+test "$(stat -c %i "$NEW/nested/text")" = "$(stat -c %i "$NEW/hardlink")"
+echo "PASS genuine $KIND native plugin all four roles with trusted full receive, source GUID/UUID, independent content and duplicate refusal"
