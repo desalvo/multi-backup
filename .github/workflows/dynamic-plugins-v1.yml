@@ -1,10 +1,14 @@
 name: Dynamic signed native module contract
 on:
   push:
-    branches: ['feature/dynamic-plugins-v1']
+    branches: ['feature/dynamic-plugins-v1','feature/r320-plugin-diagnostics']
     paths:
       - '.github/workflows/dynamic-plugins-v1.yml'
       - 'rust/src/dynamic_plugins.rs'
+      - 'rust/src/dynamic_task.rs'
+      - 'rust/plugins/**'
+      - 'rust/Cargo.toml'
+      - 'rust/Cargo.lock'
       - 'rust/src/bin/multi-backup-plugin-host.rs'
       - 'rust/tests/dynamic_plugins.rs'
       - 'rust/src/lib.rs'
