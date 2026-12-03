@@ -284,7 +284,7 @@ fn fc_entry(store:&Store,key:&Path,id:&str)->Res<crate::chunk_store::Entry>{
     }
     Ok(entry)
 }
-fn no_partitions(name:&str)->Res<()>{
+pub(crate) fn no_partitions(name:&str)->Res<()>{
     let sys=fs::canonicalize(Path::new("/sys/class/block").join(name))?;
     for child in fs::read_dir(sys)?{
         let child=child?;
@@ -302,10 +302,10 @@ fn check_descriptor(target:&FcDevice,file:&File,expected:&str)->Res<()>{
     }
     Ok(())
 }
-/// Private byte-stream primitive, never exposed as a regular-file or arbitrary
+/// Crate-private byte-stream primitive, never exposed as a regular-file or arbitrary
 /// device writer. The production caller holds the exclusive genuine FC block
 /// descriptor and the GC lock throughout preflight, write and readback.
-fn write_blank<F:FnMut(&File)->Res<()>>(
+pub(crate) fn write_blank<F:FnMut(&File)->Res<()>>(
     file:&mut File,store:&Store,key:&Path,entry:&crate::chunk_store::Entry,
     limits:&crate::execution_policy::ExecutionLimits,mut guard:F
 )->Res<String>{
