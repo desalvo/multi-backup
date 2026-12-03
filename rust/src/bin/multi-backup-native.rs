@@ -667,8 +667,8 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     if family=="plugins" && command=="cluster-restore-services" {
         if password_stdin{return Err("Cluster service recovery requires explicit protected restore configuration".into());}
         accepted(&flags,&["--config","--root","--identity","--id","--confirm-target"])?;
-        let c=cluster_resources::RestoreConfig::load(Path::new(required(&flags,"--config")?))?;
-        let result=cluster_resources::restore_services(&c,Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),required(&flags,"--id")?,required(&flags,"--confirm-target")?)?;
+        let c=multi_backup_core::cluster_resources::RestoreConfig::load(Path::new(required(&flags,"--config")?))?;
+        let result=multi_backup_core::cluster_resources::restore_services(&c,Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),required(&flags,"--id")?,required(&flags,"--confirm-target")?)?;
         println!("{}",serde_json::to_string_pretty(&result)?);
         return Ok(());
     }
