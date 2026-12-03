@@ -513,6 +513,96 @@ pub fn backup_directory_to_dropbox(
     upload_encrypted_archive(&encrypted,remote_path)
 }
 
+
+#[derive(Debug,serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RecoveryPin {
+    pub id:String,pub rev:String,pub bytes:u64,pub sha256:String,pub content_hash:String,
+}
+impl RecoveryPin {
+    pub fn load(path:&Path)->DropboxResult<Self>{
+        let raw=zeroize::Zeroizing::new(crate::protected_config::read_owner_only(path,16384)?);
+        let pin:Self=serde_json::from_slice(&raw)?;
+        pin.validate()?;Ok(pin)
+    }
+    fn validate(&self)->DropboxResult<()>{
+        let token=|s:&str|!s.is_empty()&&s.len()<=256&&s.bytes().all(|b|b.is_ascii_alphanumeric()||b":_-".contains(&b));
+        let hash=|s:&str|s.len()==64&&s.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'));
+        if !self.id.starts_with("id:")||self.id.len()<=3||!token(&self.id)||!token(&self.rev)||
+           self.bytes==0||self.bytes>=MAX_UPLOAD_BYTES||!hash(&self.sha256)||!hash(&self.content_hash){
+            return Err(err("Dropbox recovery requires exact file ID, revision, size and both hashes"));
+        }
+        Ok(())
+    }
+    fn check_metadata(&self,meta:&Value)->DropboxResult<()>{
+        if meta["id"]!=self.id||meta["rev"]!=self.rev||meta["size"].as_u64()!=Some(self.bytes)||meta["content_hash"]!=self.content_hash{
+            return Err(err("Dropbox response differs from the independently pinned receipt"));
+        }
+        Ok(())
+    }
+}
+fn recover_pinned_stream(pin:&RecoveryPin,meta:&Value,reader:impl Read,key:&Path,dest:&Path,
+    limits:&crate::execution_policy::ExecutionLimits)->DropboxResult<usize>{
+    use crate::execution_policy::ThrottledReader;
+    pin.validate()?;pin.check_metadata(meta)?;limits.check_host()?;
+    if !dest.is_absolute()||fs::symlink_metadata(dest).is_ok(){return Err(err("Dropbox archive restore requires a NEW absolute directory"));}
+    let temp=TempDir::new()?;
+    let file=temp.path().join("download.tar.gz.age");
+    let mut out=OpenOptions::new().write(true).create_new(true).open(&file)?;
+    let mut bounded=ThrottledReader::new(reader,limits.clone())?.take(pin.bytes+1);
+    let bytes=io::copy(&mut bounded,&mut out)?;out.sync_all()?;drop(out);
+    if bytes!=pin.bytes||sha256(&file)?!=pin.sha256||dropbox_hash::hash_file(&file)?!=pin.content_hash{
+        return Err(err("Downloaded Dropbox ciphertext failed independent size/SHA256/content-hash verification"));
+    }
+    let members=archive::verify(&file,key)?;
+    if archive::extract(&file,key,dest)?.len()!=members{return Err(err("Dropbox verified member count changed"));}
+    Ok(members)
+}
+/// Fetch the specific immutable revision, never silently accept the newest
+/// revision of a file. An unavailable revision fails closed.
+pub fn restore_pinned_archive(pin:&RecoveryPin,key:&Path,dest:&Path,
+    limits:&crate::execution_policy::ExecutionLimits)->DropboxResult<Value>{
+    pin.validate()?;
+    if !dest.is_absolute()||fs::symlink_metadata(dest).is_ok(){return Err(err("Dropbox restore needs new absolute destination"));}
+    let client=DropboxClient::from_env()?;
+    let response=client.agent.post(DOWNLOAD)
+        .set("Authorization",&format!("Bearer {}",client.token))
+        .set("Dropbox-API-Arg",&json!({"path":format!("rev:{}",pin.rev)}).to_string())
+        .call().map_err(|_|err("Pinned Dropbox revision download refused"))?;
+    let meta:Value=serde_json::from_str(response.header("Dropbox-API-Result").ok_or_else(||err("Missing Dropbox revision metadata"))?)?;
+    let members=recover_pinned_stream(pin,&meta,response.into_reader(),key,dest,limits)?;
+    Ok(json!({"provider":"dropbox","id":pin.id,"rev":pin.rev,"bytes":pin.bytes,
+        "sha256":pin.sha256,"content_hash":pin.content_hash,"verified":true,"restored_members":members,
+        "create_only_local_restore":true}))
+}
+#[cfg(test)]
+mod recovery_tests{
+    use super::*;
+    #[test]
+    #[ignore="requires age binaries; dedicated provider CI"]
+    fn pinned_ciphertext_recovery_rejects_bad_revision_hash_and_overwrite(){
+        let d=TempDir::new().unwrap();
+        let key=d.path().join("key");
+        assert!(std::process::Command::new("age-keygen").arg("-o").arg(&key).output().unwrap().status.success());
+        let txt=fs::read_to_string(&key).unwrap();
+        let recipient=txt.lines().find_map(|s|s.strip_prefix("# public key: ")).unwrap();
+        let src=d.path().join("src");fs::create_dir(&src).unwrap();fs::write(src.join("payload"),b"fixture").unwrap();
+        let file=d.path().join("fixture.tar.gz.age");archive::create(&src,&file,recipient,"fixture").unwrap();
+        let pin=RecoveryPin{id:"id:fixture".into(),rev:"abc123".into(),bytes:fs::metadata(&file).unwrap().len(),
+            sha256:sha256(&file).unwrap(),content_hash:dropbox_hash::hash_file(&file).unwrap()};
+        let meta=json!({"id":pin.id,"rev":pin.rev,"size":pin.bytes,"content_hash":pin.content_hash});
+        let dest=d.path().join("recovered");let limits=crate::execution_policy::ExecutionLimits::default();
+        let mut bad=meta.clone();bad["rev"]=json!("newer");
+        assert!(recover_pinned_stream(&pin,&bad,File::open(&file).unwrap(),&key,&dest,&limits).is_err());
+        assert!(!dest.exists());
+        let mut corrupt=fs::read(&file).unwrap();let last=corrupt.len()-1;corrupt[last]^=1;
+        assert!(recover_pinned_stream(&pin,&meta,&corrupt[..],&key,&dest,&limits).is_err());
+        assert!(!dest.exists());
+        recover_pinned_stream(&pin,&meta,File::open(&file).unwrap(),&key,&dest,&limits).unwrap();
+        assert_eq!(fs::read(dest.join("fixture/payload")).unwrap(),b"fixture");
+        assert!(recover_pinned_stream(&pin,&meta,File::open(&file).unwrap(),&key,&dest,&limits).is_err());
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
