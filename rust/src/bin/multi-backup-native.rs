@@ -79,8 +79,6 @@ fn usage() -> &'static str {
        multi-backup-native plugins pbs-restore-new-pve-guest --source-storage PBS --kind vm|ct --source-vmid ID --snapshot-time YYYY-MM-DDTHH:MM:SSZ --new-vmid NEW_ID --destination-storage STORE --confirm-new-guest vm|ct:NEW_ID:STORE [--json] (restore a NATIVE PBS PVE backup via qmrestore/pct, not from age)\n\
        multi-backup-native plugins rsync-archive-upload|rsync-object-restore --config PRIVATE.json --archive FILE.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --confirm-target NEW-RSYNC:HOST:PORT:USER:DEV:INO:PATH [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins rsync-object-backup|rsync-archive-recover --config PRIVATE.json --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT|--identity AGE_KEY --destination NEW.age [--max-transfer-bps RATE] [--json]\n\
-       multi-backup-native plugins ftps-archive-upload|ftps-object-restore --config PRIVATE.json --archive FILE.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --confirm-target NEW-FTPS-UNIQUE:HOST:PORT:DIRECTORY:PREFIX [--max-transfer-bps RATE] [--json]\n\
-       multi-backup-native plugins ftps-object-backup|ftps-archive-recover --config PRIVATE.json --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT|--identity AGE_KEY --destination NEW.age [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins dynamic-execute --module-root PRIVATE_MODULES --policy OWNER_ONLY.json --module ID --role b-in|b-out|r-in|r-out --host TRUSTED_HOST --request OWNER_ONLY.json --timeout-seconds N [--json]\n\
        multi-backup-native plugins rados-object-backup|rados-archive-recover --config PRIVATE.json --object KEY --version VERSION --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT|--identity AGE_KEY --destination NEW.age [--json]\n\
        multi-backup-native plugins rados-archive-upload|rados-object-restore --config PRIVATE.json --object KEY --archive FILE.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --confirm-target NEW-RADOS:FSID:POOL_ID:NAMESPACE:KEY [--json]\n\
@@ -410,28 +408,6 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
         else{accepted(&flags,&["--config","--expected-bytes","--expected-sha256","--identity","--destination","--max-transfer-bps"])?;}
         let p=multi_backup_core::rsync_object::Profile::load(Path::new(required(&flags,"--config")?))?;
         let r=multi_backup_core::rsync_object::read(p,required(&flags,"--expected-bytes")?.parse()?,
-            required(&flags,"--expected-sha256")?,Path::new(required(&flags,"--destination")?),
-            if importing{Some(required(&flags,"--recipient")?)}else{None},
-            if importing{None}else{Some(Path::new(required(&flags,"--identity")?))},
-            flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?)?;
-        println!("{}",serde_json::to_string_pretty(&r)?);return Ok(());
-    }
-    if family=="plugins" && matches!(command,"ftps-archive-upload"|"ftps-object-restore"){
-        if password_stdin{return Err("FTPS requires separate age identity and protected credentials".into());}
-        accepted(&flags,&["--config","--archive","--identity","--expected-bytes","--expected-sha256","--confirm-target","--max-transfer-bps"])?;
-        let p=multi_backup_core::ftps_object::Profile::load(Path::new(required(&flags,"--config")?))?;
-        let r=multi_backup_core::ftps_object::write(p,Path::new(required(&flags,"--archive")?),Path::new(required(&flags,"--identity")?),
-            required(&flags,"--expected-bytes")?.parse()?,required(&flags,"--expected-sha256")?,required(&flags,"--confirm-target")?,
-            command=="ftps-object-restore",flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?)?;
-        println!("{}",serde_json::to_string_pretty(&r)?);return Ok(());
-    }
-    if family=="plugins" && matches!(command,"ftps-object-backup"|"ftps-archive-recover"){
-        if password_stdin{return Err("FTPS requires private credential and separate age identity".into());}
-        let importing=command=="ftps-object-backup";
-        if importing{accepted(&flags,&["--config","--expected-bytes","--expected-sha256","--recipient","--destination","--max-transfer-bps"])?;}
-        else{accepted(&flags,&["--config","--expected-bytes","--expected-sha256","--identity","--destination","--max-transfer-bps"])?;}
-        let p=multi_backup_core::ftps_object::Profile::load(Path::new(required(&flags,"--config")?))?;
-        let r=multi_backup_core::ftps_object::read(p,required(&flags,"--expected-bytes")?.parse()?,
             required(&flags,"--expected-sha256")?,Path::new(required(&flags,"--destination")?),
             if importing{Some(required(&flags,"--recipient")?)}else{None},
             if importing{None}else{Some(Path::new(required(&flags,"--identity")?))},

@@ -45,6 +45,6 @@ md-5 = "0.10"
 
 
 [workspace]
-members = ["plugins/swift", "plugins/http"]
+members = ["plugins/swift", "plugins/http", "plugins/ftp-ftps"]
 default-members = ["."]
 resolver = "2"

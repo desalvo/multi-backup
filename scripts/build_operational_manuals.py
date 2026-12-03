@@ -502,7 +502,7 @@ def expansion_chapters(story,lang,include_commands=False):
         states=[p["role_status"].get(r,"unsupported") for r in EXP_ROLES]
         story.extend([para(f"Expansion {n:02d} / {p['id']}","h1"),
                       para(p["title"]+"  |  Tranche "+str(p["tranche"]),"subtitle"),
-                      para(("Modulo dinamico indipendente, candidato; nessun fallback statico." if it else "Independent dynamic module candidate; no static fallback.") if p["id"] in {"swift","http"} else
+                      para(("Modulo dinamico indipendente, candidato; nessun fallback statico." if it else "Independent dynamic module candidate; no static fallback.") if p["id"] in {"swift","http","ftp-ftps"} else
                            ("Adapter in sviluppo, nessun bundle indipendente rilasciato." if it else "Development adapter, no independent bundle released."),"small"),
                       table(["B-In","B-Out","R-In","R-Out"],[[EXP_LABELS[lang][v] for v in states]],[42.5*mm]*4,
                             [EXP_COLORS[v] for v in states])])
@@ -514,7 +514,7 @@ def expansion_chapters(story,lang,include_commands=False):
                            ("restore","Come eseguire il restore","How to restore"),
                            ("retention","Retention e gestione","Retention and management")]:
                 block(story,il if it else el,localized[k])
-            if p["id"] in {"swift","http"}:
+            if p["id"] in {"swift","http","ftp-ftps"}:
                 block(story,"Gestione del plugin" if it else "Manage plugin",
                       "Modulo candidato: manifest firmato, digest, versione e ruoli approvati nella policy locale; esecuzione esclusivamente tramite dynamic-execute. Distribuzione, GUI e routing cluster non ancora qualificati." if it else
                       "Candidate module: signed manifest, locally approved digest, version and roles; dynamic-execute is the only execution route. Distribution, GUI and cluster routing are not qualified.")

@@ -80,7 +80,6 @@ pub mod snapshot_send;
 pub mod snapshot_archive;
 pub mod snapshot_receive;
 pub mod rados_object;
-pub mod ftps_object;
 pub mod rsync_object;
 
 use std::collections::HashSet;

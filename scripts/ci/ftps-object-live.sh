@@ -40,9 +40,30 @@ profile "$TLS" source.bin wrong bad-auth
 age-keygen -o "$W/identity" >/dev/null 2>&1
 age-keygen -o "$W/wrong-key" >/dev/null 2>&1
 SHA=$(sha256sum "$W/remote/source.bin"|cut -d' ' -f1);BYTES=$(stat -c %s "$W/remote/source.bin")
+HOST="$(realpath rust/target/debug/multi-backup-plugin-host)"
+mkdir -m 700 "$W/modules" "$W/modules/ftp-ftps"
+cp rust/target/release/libmulti_backup_plugin_ftp_ftps.so "$W/modules/ftp-ftps/plugin.so"
+chmod 600 "$W/modules/ftp-ftps/plugin.so"
+openssl genpkey -algorithm ED25519 -out "$W/test-signer.pem"
+PUB=$(openssl pkey -in "$W/test-signer.pem" -pubout -outform DER | tail -c 32 | xxd -p -c 32)
+SIGNER=$(printf '%s' "$PUB" | xxd -r -p | sha256sum | cut -d' ' -f1)
+DIGEST=$(sha256sum "$W/modules/ftp-ftps/plugin.so"|cut -d' ' -f1)
+ARCH=$(uname -m)
+jq -n --arg arch "$ARCH" --arg digest "$DIGEST" '{id:"ftp-ftps",version:"0.1.0",abi:1,os:"linux",arch:$arch,library:"plugin.so",sha256:$digest,roles:["b-in","b-out","r-in","r-out"]}' > "$W/modules/ftp-ftps/manifest.json"
+openssl pkeyutl -sign -inkey "$W/test-signer.pem" -rawin -in "$W/modules/ftp-ftps/manifest.json" -out "$W/modules/ftp-ftps/manifest.sig"
+rm "$W/test-signer.pem"
+jq -n --arg pub "$PUB" --arg signer "$SIGNER" --arg digest "$DIGEST" '{schema:1,keys:[$pub],approved:{"ftp-ftps":{version:"0.1.0",sha256:$digest,signer:$signer,roles:["b-in","b-out","r-in","r-out"]}},revoked_signers:[],revoked_digests:[]}' > "$W/policy.json"
+task(){
+ local role="$1" payload="$2" req
+ req=$(mktemp "$W/request.XXXXXXXX")
+ printf '%s' "$payload" > "$req"
+ local rc=0
+ "$CLI" plugins dynamic-execute --module-root "$W/modules" --policy "$W/policy.json" --module ftp-ftps --role "$role" --host "$HOST" --request "$req" --timeout-seconds 120 --json || rc=$?
+ rm -f "$req"
+ return "$rc"
+}
 backup(){
- "$CLI" plugins ftps-object-backup --config "$W/$1.json" --expected-bytes "$BYTES" \
- --expected-sha256 "$2" --recipient "$(age-keygen -y "$W/identity")" --destination "$W/source.age" --json
+ task b-in "$(jq -n --arg profile "$W/$1.json" --argjson bytes "$BYTES" --arg sha "$2" --arg recipient "$(age-keygen -y "$W/identity")" --arg destination "$W/source.age" '{profile:$profile,bytes:$bytes,sha256:$sha,recipient:$recipient,destination:$destination}')"
 }
 for bad in insecure bad-auth;do
  if backup "$bad" "$SHA" >/dev/null 2>&1;then echo "FAIL $bad accepted";exit 1;fi
@@ -56,8 +77,7 @@ cp "$W/source.age" "$W/remote/sealed.age"
 profile "$TLS" sealed.age credential archive
 CSHA=$(sha256sum "$W/source.age"|cut -d' ' -f1);CBYTES=$(stat -c %s "$W/source.age")
 recover(){
- "$CLI" plugins ftps-archive-recover --config "$W/archive.json" --expected-bytes "$CBYTES" \
- --expected-sha256 "$CSHA" --identity "$1" --destination "$W/recovered.age" --json
+ task r-in "$(jq -n --arg profile "$W/archive.json" --argjson bytes "$CBYTES" --arg sha "$CSHA" --arg identity "$1" --arg destination "$W/recovered.age" '{profile:$profile,bytes:$bytes,sha256:$sha,identity:$identity,destination:$destination}')"
 }
 if recover "$W/wrong-key" >/dev/null 2>&1;then echo 'FAIL wrong key';exit 1;fi
 test ! -e "$W/recovered.age"
@@ -71,8 +91,7 @@ profile "$TLS" archive-fixture.age writer upload
 profile "$TLS" archive-fixture.age credential forbidden-write
 CONF="NEW-FTPS-UNIQUE:127.0.0.1:$TLS:/:archive-fixture.age"
 upload(){
- "$CLI" plugins ftps-archive-upload --config "$W/$1.json" --archive "$W/source.age" --identity "$2" \
- --expected-bytes "$CBYTES" --expected-sha256 "$CSHA" --confirm-target "$3" --json
+ task b-out "$(jq -n --arg profile "$W/$1.json" --arg archive "$W/source.age" --arg identity "$2" --argjson bytes "$CBYTES" --arg sha "$CSHA" --arg confirm "$3" '{profile:$profile,archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:$confirm}')"
 }
 if upload forbidden-write "$W/identity" "$CONF" >/dev/null 2>&1;then echo 'FAIL readonly account';exit 1;fi
 if upload upload "$W/wrong-key" "$CONF" >/dev/null 2>&1;then echo 'FAIL wrong key';exit 1;fi
@@ -85,14 +104,12 @@ AP=$(jq -er .remote_path "$W/bout.json")
 cmp "$W/source.age" "$W/remote$AP"
 test "$(cat "$W/remote/archive-fixture.age")" = 'must not overwrite'
 profile "$TLS" "$(basename "$AP")" credential remote-archive
-"$CLI" plugins ftps-archive-recover --config "$W/remote-archive.json" --expected-bytes "$CBYTES" \
- --expected-sha256 "$CSHA" --identity "$W/identity" --destination "$W/remote-recovered.age" --json > "$W/remote-rin.json"
+task r-in "$(jq -n --arg profile "$W/remote-archive.json" --argjson bytes "$CBYTES" --arg sha "$CSHA" --arg identity "$W/identity" --arg destination "$W/remote-recovered.age" '{profile:$profile,bytes:$bytes,sha256:$sha,identity:$identity,destination:$destination}')" > "$W/remote-rin.json"
 cmp "$W/source.age" "$W/remote-recovered.age"
 profile "$TLS" restored-fixture.bin writer restore
 RCONF="NEW-FTPS-UNIQUE:127.0.0.1:$TLS:/:restored-fixture.bin"
 restore(){
- "$CLI" plugins ftps-object-restore --config "$W/restore.json" --archive "$W/remote-recovered.age" \
- --identity "$W/identity" --expected-bytes "$BYTES" --expected-sha256 "$SHA" --confirm-target "$RCONF" --json
+ task r-out "$(jq -n --arg profile "$W/restore.json" --arg archive "$W/remote-recovered.age" --arg identity "$W/identity" --argjson bytes "$BYTES" --arg sha "$SHA" --arg confirm "$RCONF" '{profile:$profile,archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:$confirm}')"
 }
 restore > "$W/rout.json"
 RP=$(jq -er .remote_path "$W/rout.json")
@@ -105,3 +122,8 @@ test "$R1" != "$R2" && test "$R1" != "$RP" && test "$R2" != "$RP"
 cmp "$W/remote/source.bin" "$W/remote$R1";cmp "$W/remote/source.bin" "$W/remote$R2"
 cmp "$W/remote/source.bin" "$W/remote$RP"
 echo 'PASS genuine explicit FTPS all four roles with STOU server-assigned distinct concurrent names, sentinel preserved and independent readback'
+
+jq '.approved["ftp-ftps"].roles=["b-in"]' "$W/policy.json" > "$W/deny.json"
+mv "$W/deny.json" "$W/policy.json"
+if restore >/dev/null 2>&1;then echo 'FAIL unauthorized FTPS restore';exit 1;fi
+echo 'PASS signed FTPS receipt and role denial'

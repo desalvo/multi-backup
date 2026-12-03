@@ -62,19 +62,16 @@
   "ftp-ftps": {
     "access": "hybrid",
     "commands": [
-      "ftps-object-backup",
-      "ftps-archive-upload",
-      "ftps-archive-recover",
-      "ftps-object-restore"
+      "dynamic-execute"
     ],
     "it": {
-      "source": "URL oggetto esatto, modalità explicit/implicit TLS e credenziale privata JSON. TLS su controllo e dati. Scrittura qualificabile solo explicit STOU.",
+      "source": "URL oggetto esatto, modalità explicit/implicit TLS e credenziale privata JSON. TLS su controllo e dati. Scrittura qualificabile solo explicit STOU. Solo modulo dinamico firmato ftp-ftps; la ricevuta operativa riporta il nome assegnato dal server, non entra nella diagnostica.",
       "backup": "B-In cifra lettura fissata fino a 32 GiB. B-Out STOU con prefisso archive-*.age, 16 MiB, nome effettivo assegnato dal server.",
       "restore": "R-In legge remote_path ricevuto, verifica SHA e age. R-Out STOU restored-* fino a 8 MiB; verifica indipendente.",
       "retention": "Conservare il nome effettivo univoco. Nessuna STOR/RNTO/delete. FTP non cifrato e modalità implicit non qualificati in laboratorio."
     },
     "en": {
-      "source": "Exact URL, explicit/implicit TLS mode, owner-private credential JSON. TLS control/data. Writes only explicit STOU scope.",
+      "source": "Exact URL, explicit/implicit TLS mode, owner-private credential JSON. TLS control/data. Writes only explicit STOU scope. Signed dynamic ftp-ftps module only. The operational receipt carries the server-assigned name, never included in diagnostics.",
       "backup": "B-In encrypts pinned read up to 32 GiB. B-Out STOU archive prefix, 16 MiB, server-assigned actual name.",
       "restore": "R-In uses actual remote_path, verifies SHA and age. R-Out STOU restored-* up to 8 MiB, separate readback.",
       "retention": "Keep actual unique path. No STOR/RNTO/delete. Plain FTP and implicit mode not lab-qualified."

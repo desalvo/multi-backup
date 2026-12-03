@@ -611,6 +611,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-ftp-ftps"
+version = "0.1.0"
+dependencies = [
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "url",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-http"
 version = "0.1.0"
 dependencies = [
