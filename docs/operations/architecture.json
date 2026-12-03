@@ -716,9 +716,9 @@
       ]
     ],
     "text": {
-      "it": "Tredici provider candidati / 44 ruoli: dieci della prima tranche e SQLite, Redis, etcd. Nessun percorso statico per questi ruoli; i profili dei moduli condivisi devono corrispondere al provider. Dieci provider hanno evidenze di laboratorio reali precedenti (GCS, Redis ed etcd ancora da qualificare). Isolamento dei worker, distribuzione firmata, routing e qualificazione esatta restano obbligatori.",
-      "en": "Thirteen candidate providers / 44 roles: all ten first-tranche providers plus SQLite, Redis and etcd. No static execution path for these roles; shared-module profiles must match the provider. Ten providers have earlier real lab evidence (GCS, Redis and etcd remain unqualified). Worker isolation, signed distribution, routing and exact-source qualification remain mandatory."
+      "it": "Quindici provider candidati / 48 ruoli: prima tranche, SQLite, Redis, etcd, OpenLDAP e mail-server Dovecot/Cyrus. Dodici hanno precedenti evidenze dinamiche di laboratorio; LDAP, GCS e nuovo percorso mail restano da qualificare. I profili condivisi devono corrispondere al provider; per mail, export/import nativo resta controllato dall'operatore. Isolamento dei worker, distribuzione firmata, routing e qualificazione esatta restano obbligatori.",
+      "en": "Fifteen candidate providers / 48 roles: first tranche, SQLite, Redis, etcd, OpenLDAP and Dovecot/Cyrus mail-server. Twelve have earlier dynamic lab evidence; LDAP, GCS and the new mail path remain unqualified. Shared profiles must match the provider; native mail export/import remains operator-controlled. Worker isolation, signed distribution, routing and exact-source qualification remain mandatory."
     },
-    "status": "r326 dynamic-only candidates / task ABI v2"
+    "status": "r327 dynamic-only candidates / task ABI v2"
   }
 ]

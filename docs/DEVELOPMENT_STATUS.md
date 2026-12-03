@@ -6,6 +6,8 @@
 
 ## r327 — verified Redis/etcd and OpenLDAP offline candidate
 
+- Migrate existing mail-server B-In/R-Out to independent signed module, remove direct static mail functions/CLI, retain shared SSH/store primitives and native Dovecot/Cyrus operator import. Existing real SSH native mail tests now use dynamic-execute; exact migration qualification pending. 15 dynamic-only candidates / 48 applicable roles; no READY promotion based on extraction alone.
+
 - Exact r326 source 5bf046c0: Redis and etcd native labs 47188443547 PASS; SQLite encrypted worker telemetry 47188443458 PASS; core 47188443684, diagnostics 47188443874, six-platform contract 47188443779, documentation 47188443541 PASS. Eight PDFs published on main, no code merge. Redis/etcd 4 candidate roles promoted to lab_verified.
 - OpenLDAP signed independent offline MDB B-In/R-Out candidate: exact pinned offline snapshot copy, fixed standard schema, bounded private RAM, native LDIF export, age and digest authentication, native import into new directory, independent isolated LDAP search CI and anonymized telemetry. No live database, config, ACL, replication or 389 DS certification. Planned 112 to 110; 14 dynamic candidates / 46 roles.
  

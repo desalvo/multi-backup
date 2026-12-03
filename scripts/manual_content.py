@@ -384,7 +384,7 @@ CHAPTERS = {
       ],
       [
         "Prepara l'export mailbox o monta il volume LTFS esatto e controlla il barcode.",
-        "Esegui il profilo mail-server-backup o tape-write / tape-read con la chiave corretta.",
+        "Esegui il profilo mail-server dynamic-execute B-In o tape-write / tape-read con la chiave corretta.",
         "Verifica SHA-256 e decifratura; prova la rilettura su un'area locale nuova."
       ],
       "Per più cartucce usa tape-span-plan, write, read e assemble con piano cifrato conservato separatamente. Su Linux tape-robot-inventory rileva slot e drive tramite mtx, con seriale SCSI verificato; tape-robot-load/unload richiedono barcode, slot, drive e conferma EXCLUSIVE:SERIALE:BARCODE:SLOT:DRIVE:load|unload. Smonta LTFS e isola tutti gli altri initiator prima del movimento; il lock è solo locale. Il fine nastro automatico e WORM fisico non sono gestiti. La qualifica release usa test software e simulatori; la compatibilità con hardware fisico specifico non è implicita.",
@@ -955,7 +955,7 @@ CHAPTERS = {
       ],
       [
         "Prepare the mailbox export or mount the exact LTFS volume and check its barcode.",
-        "Run the mail-server-backup or tape-write / tape-read profile with the appropriate identity.",
+        "Run the mail-server dynamic-execute B-In or tape-write / tape-read profile with the appropriate identity.",
         "Verify SHA-256 and decryption; test reading into a new local area."
       ],
       "For multiple cartridges use tape-span-plan, write, read and assemble with the encrypted plan kept separately. On Linux tape-robot-inventory discovers slots and drives using mtx with verified SCSI serial; tape-robot-load/unload require barcode, slot, drive and EXCLUSIVE:SERIAL:BARCODE:SLOT:DRIVE:load|unload confirmation. Unmount LTFS and fence every other initiator before moving media; locking is local only. Automatic end-of-medium handling and physical WORM are not managed. Release qualification uses software tests and simulators; compatibility with specific physical devices is not implied.",

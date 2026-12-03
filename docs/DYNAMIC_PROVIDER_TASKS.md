@@ -126,3 +126,13 @@ Native slapcat and slapadd, LDIF encrypted with age, no overwrite or live
 server access. 8 MiB initial scope. Configuration, ACL, replication, custom
 schema and 389 DS remain unqualified. LDIF contains password hashes: never
 include LDIF or receipts in support diagnostics.
+
+## Dovecot / Cyrus mail-server (0.1.0, B-In/R-Out)
+
+Independent mail-specific module, shared core SSH/chunk services. B-In:
+profile, root, identity, label. R-Out: profile, config (pinned SSH output),
+new_filename, root, identity, id, confirm. Native export and import remain
+operator-controlled as before; R-Out stages an authenticated new export,
+not an automatic mailbox merge. The established native Dovecot/Cyrus CI
+is migrated to signed task execution. Prior READY is scoped historical
+functional evidence, not certification of the new dynamic route.

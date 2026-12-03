@@ -49,6 +49,11 @@ def main():
         assert "mod "+module not in core and not (ROOT/("rust/src/"+module+".rs")).exists()
     assert not (ROOT/"rust/src/swift_object.rs").exists()
     assert "mod adapter" not in (ROOT/"rust/src/https_object.rs").read_text()
+    assert "pub fn backup_mail" not in (ROOT/"rust/src/media_plugins.rs").read_text()
+    assert "pub fn stage_mail_restore" not in (ROOT/"rust/src/media_plugins.rs").read_text()
+    assert "plugins mail-server-backup" not in cli and "plugins mail-server-stage-restore" not in cli
+    mail=next(p for p in actual if p["id"]=="mail-server")
+    assert mail["static_execution_removed"] and (ROOT/mail["module"]/"Cargo.toml").is_file()
     assert "plugins dynamic-execute" in cli
     counts = collections.Counter()
     for p in actual:

@@ -405,8 +405,10 @@
         "b-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/mail-server",
+      "dynamic_field_evidence": null
     },
     {
       "id": "tape-library",

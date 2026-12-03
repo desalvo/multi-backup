@@ -686,21 +686,20 @@
   },
   "mail-server": {
     "it": {
-      "source": "Export nativo immutabile Dovecot dsync o Cyrus, prodotto da admin e trasportato SSH con hash/byte. Helper dovecot-export.sh usa dsync; cyrus-cold.py prepara una copia a freddo di un'istanza a partizione singola. Non leggere mailbox attive come normali file.",
+      "source": "Export nativo immutabile Dovecot dsync o Cyrus, prodotto da admin e trasportato SSH con hash/byte. Helper dovecot-export.sh usa dsync; cyrus-cold.py prepara una copia a freddo di un'istanza a partizione singola. Non leggere mailbox attive come normali file. Il percorso operativo è ora esclusivamente il modulo firmato mail-server, candidato; il precedente collaudo statico non qualifica il nuovo percorso.",
       "backup": "Esegui export lato server mail, poi importa file esatto con profilo SSH in age; non copia mailbox live inconsistente.",
       "restore": "R-Out READY circoscritto a due fasi: trasferisci l'export autenticato (max 8 MiB) via SFTP esclusivo a nuovo percorso con mailbox/engine/host/account espliciti, verifica SHA; importa con dovecot-restore.sh o cold restore Cyrus su istanza isolata. La ricevuta staging non certifica l'import. CI 47105635606 verifica contenuti e UID/GUID/flags; nessuna fusione in-place o dispatch automatico.",
       "retention": "Retention store con policy legale posta; non cancellare mailbox sorgente."
     },
     "en": {
-      "source": "Immutable native Dovecot dsync or Cyrus export, produced by admin and transferred over pinned SSH with hash/size. dovecot-export.sh uses dsync; cyrus-cold.py prepares a cold copy of a single-partition instance. Do not copy live mailboxes as ordinary files.",
+      "source": "Immutable native Dovecot dsync or Cyrus export, produced by admin and transferred over pinned SSH with hash/size. dovecot-export.sh uses dsync; cyrus-cold.py prepares a cold copy of a single-partition instance. Do not copy live mailboxes as ordinary files. Execution is now through the independent signed mail-server module candidate only; earlier static qualification does not certify the new path.",
       "backup": "Export on mail server, then import exact file with SSH profile into age; no inconsistent live mailbox copy.",
       "restore": "READY scoped two-step R-Out: stage authenticated export (8 MiB cap) via exclusive SFTP to a new path with explicit mailbox/engine/host/account, verify SHA; use dovecot-restore.sh or Cyrus cold import into isolated instance. Staging receipt does not certify import. CI 47105635606 verifies contents and UID/GUID/flags; no in-place merge or automatic dispatch.",
       "retention": "Store retention with mail legal policy; no source mailbox deletion."
     },
     "commands": [
-      "mail-server-backup",
-      "storage restore",
-      "mail-server-stage-restore"
+      "dynamic-execute",
+      "storage restore"
     ]
   },
   "tape-library": {
