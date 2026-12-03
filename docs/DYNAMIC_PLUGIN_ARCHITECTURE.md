@@ -145,3 +145,16 @@ isolated restore. SQLite/Azurite/ZFS/Btrfs labs now recorded. Linux opt-in
 worker telemetry is a separate fixed-size typed channel, distinct from
 private operational receipts. Exact-source qualification, routing, signed
 packages, per-identity isolation and native worker sandbox remain required.
+
+## r327 — worker privilege and descendant cleanup guards
+
+Linux task host sets PR_SET_NO_NEW_PRIVS in addition to zero core dump limit
+and PR_SET_DUMPABLE=0 before reading task input or loading native code. This
+prevents elevation through later exec, not access under privileges already
+held by the worker. Broker checks exit using waitid WNOWAIT and terminates
+the ordinary task process group before reaping the leader, including success
+and failure paths. A lingering receipt pipe is a contract error, not success.
+Synthetic signed fixture checks the privilege flags and orphan rejection.
+This is not containment of malicious code escaping the process group or
+using existing root privileges. Namespace/identity/capability isolation,
+macOS/Windows task containment and qualification remain mandatory.

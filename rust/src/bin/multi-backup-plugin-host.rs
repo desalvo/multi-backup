@@ -70,7 +70,8 @@ fn protect_task_process()->bool{
     // OS-wide crash collection and swap policy must also be managed separately.
     let limit=libc::rlimit{rlim_cur:0,rlim_max:0};
     unsafe{libc::setrlimit(libc::RLIMIT_CORE,&limit)==0&&
-        libc::prctl(libc::PR_SET_DUMPABLE,0,0,0,0)==0}
+        libc::prctl(libc::PR_SET_DUMPABLE,0,0,0,0)==0&&
+        libc::prctl(libc::PR_SET_NO_NEW_PRIVS,1,0,0,0)==0}
 }
 #[cfg(not(target_os="linux"))]
 fn protect_task_process()->bool{false}

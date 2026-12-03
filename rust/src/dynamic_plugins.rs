@@ -299,11 +299,26 @@ pub fn execute_local(root:&Path,policy_path:&Path,plugin:&str,role:crate::dynami
 /// Only bounded task output is collected; stderr and result text never enter diagnostics.
 #[cfg(target_os="linux")]
 fn collect_receipt(mut child:std::process::Child,plugin:&str,timeout:Duration,capture:&mut Option<crate::plugin_diagnostics::worker_wire::Capture>)->Result<serde_json::Value>{
-    use std::{io::{Read,ErrorKind},os::fd::AsRawFd,os::unix::process::ExitStatusExt};
+    use std::{io::{self,Read,ErrorKind},os::fd::AsRawFd,os::unix::process::ExitStatusExt};
     use crate::plugin_diagnostics::{record,Phase,Outcome};
     fn cancel(child:&mut std::process::Child){
         let _=unsafe{libc::kill(-(child.id() as i32),libc::SIGKILL)};
         let _=child.kill();let _=child.wait();
+    }
+    // Inspect leader exit without reaping it: the process-group ID is
+    // reserved until wait(), preventing a recycled PID/group from being
+    // signalled during cleanup. This covers ordinary descendants, not
+    // malicious code that leaves the process group.
+    fn exited(child:&std::process::Child)->io::Result<bool>{
+        let mut info:libc::siginfo_t=unsafe{std::mem::zeroed()};
+        let rc=unsafe{libc::waitid(libc::P_PID,child.id() as libc::id_t,&mut info,
+            libc::WEXITED|libc::WNOHANG|libc::WNOWAIT)};
+        if rc!=0{
+            let error=io::Error::last_os_error();
+            if error.kind()==ErrorKind::Interrupted{return Ok(false);}
+            return Err(error);
+        }
+        Ok(unsafe{info.si_pid()}!=0)
     }
     fn drain(pipe:&mut std::process::ChildStdout,data:&mut Vec<u8>)->Result<bool>{
         let mut buf=zeroize::Zeroizing::new([0u8;4096]);
@@ -315,7 +330,7 @@ fn collect_receipt(mut child:std::process::Child,plugin:&str,timeout:Duration,ca
                     data.extend_from_slice(&buf[..n]);
                 },
                 Err(e) if e.kind()==ErrorKind::WouldBlock=>return Ok(false),
-                Err(e) if e.kind()==ErrorKind::Interrupted=>continue,
+                Err(e) if e.kind()==ErrorKind::Interrupted=>return Ok(false),
                 Err(_)=>return Err("Task receipt transport failed".into())
             }
         }
@@ -330,16 +345,27 @@ fn collect_receipt(mut child:std::process::Child,plugin:&str,timeout:Duration,ca
     loop{
         if let Some(c)=capture.as_mut(){c.drain(plugin);}
         if drain(&mut pipe,&mut bytes).is_err(){cancel(&mut child);return Err("Task receipt invalid or exceeds limit".into());}
-        match child.try_wait(){
-            Ok(Some(status))=>{
+        match exited(&child){
+            Ok(true)=>{
+                // Read before signalling: a surviving helper that retains
+                // the receipt channel is a contract failure, even if the
+                // worker leader reports success. Always terminate the group
+                // while the unreaped leader still reserves its ID.
+                let eof=drain(&mut pipe,&mut bytes);
+                let signalled=unsafe{libc::kill(-(child.id() as i32),libc::SIGKILL)};
+                let group_clean=signalled==0||io::Error::last_os_error().raw_os_error()==Some(libc::ESRCH);
+                let status=child.wait()?;
                 if !status.success(){
                     if status.signal().is_some(){record(Phase::WorkerCrash,Outcome::Interrupted,Some(plugin),0);}
                     return Err("Dynamic plugin task failed or interrupted".into());
                 }
-                if !drain(&mut pipe,&mut bytes)?{return Err("Task receipt channel did not close".into());}
+                if !group_clean||!eof.unwrap_or(false){
+                    record(Phase::Cleanup,Outcome::Failed,Some(plugin),0);
+                    return Err("Dynamic worker left an open receipt channel or cleanup failed; inspect target before retry".into());
+                }
                 return Ok(crate::dynamic_task::decode_receipt(&bytes)?);
             }
-            Ok(None) if Instant::now()<deadline=>thread::sleep(Duration::from_millis(20)),
+            Ok(false) if Instant::now()<deadline=>thread::sleep(Duration::from_millis(20)),
             _=>{
                 cancel(&mut child);
                 record(Phase::Timeout,Outcome::Failed,Some(plugin),timeout.as_millis() as u64);

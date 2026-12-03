@@ -37,7 +37,21 @@ fn fixture(root:&Path,abi:u32)->(Policy,PathBuf){
         unsafe{raise(9);}
         return 2;
     }
-    if body==b"ok"||body==b"{}"{
+    #[cfg(target_os="linux")]
+    {
+        extern "C"{fn prctl(option:i32,...)->i32;}
+        // PR_GET_NO_NEW_PRIVS=39, PR_GET_DUMPABLE=3
+        if unsafe{prctl(39,0usize,0usize,0usize,0usize)}!=1||
+           unsafe{prctl(3,0usize,0usize,0usize,0usize)}!=0{return 5;}
+    }
+    #[cfg(target_os="linux")]
+    if body==b"synthetic-orphan"{
+        extern "C"{fn fork()->i32;fn sleep(seconds:u32)->u32;fn _exit(status:i32)->!;}
+        let pid=unsafe{fork()};
+        if pid<0{return 6;}
+        if pid==0{unsafe{sleep(30);_exit(0);}}
+    }
+    if body==b"ok"||body==b"{}"||body==b"synthetic-orphan"{
         let receipt=b"{\"success\":true}";
         if out.is_null()||out_len.is_null()||cap<receipt.len(){return 3;}
         unsafe{std::ptr::copy_nonoverlapping(receipt.as_ptr(),out,receipt.len());*out_len=receipt.len();}
@@ -166,6 +180,9 @@ fn signed_task_execution_requires_fresh_policy_and_exact_role(){
     let run=|role,request:&[u8]|dp::execute_local(&root,&policy_path,name,role,host,request,Duration::from_secs(5));
     assert_eq!(run(Role::BackupInput,b"{}").unwrap(),serde_json::json!({"success":true}));
     assert!(run(Role::BackupInput,b"invalid-receipt").is_err());
+    let start=std::time::Instant::now();
+    assert!(run(Role::BackupInput,b"synthetic-orphan").is_err());
+    assert!(start.elapsed()<Duration::from_secs(5));
     assert!(run(Role::RestoreOutput,b"{}").is_err());
     assert!(run(Role::BackupInput,b"bad").is_err());
     let mut revoked=policy.clone();
