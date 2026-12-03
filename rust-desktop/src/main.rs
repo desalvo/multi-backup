@@ -386,6 +386,8 @@ struct NativeApp {
     remote_confirm: Option<String>,
     update_channel: String,
     update_info: Option<updater::ReleaseInfo>,
+    update_receiver: Option<Receiver<Result<updater::ReleaseInfo,String>>>,
+    update_checked: bool,
     chunk_backups: Vec<chunk_store::LogicalBackup>,
     chunk_selected: String,
     /// (action, immutable backup id) captured when confirmation opens.
@@ -422,7 +424,7 @@ impl NativeApp {
             .filter(|v| (1..=1000).contains(v)).unwrap_or(5);
         let update_channel = match prefs["update_channel"].as_str() {
             Some("stable") => "stable", Some("early-release") => "early-release", Some("rc") => "rc",
-            _ => "stable",
+            _ => updater::default_channel(option_env!("GITHUB_REF")),
         };
         let provider = imported_provider(prefs);
         let fields = Fields {
@@ -467,6 +469,8 @@ impl NativeApp {
             remote_confirm: None,
             update_channel: update_channel.into(),
             update_info: None,
+            update_receiver: None,
+            update_checked: false,
             chunk_backups: Vec::new(),
             chunk_selected: String::new(),
             chunk_confirmation: None,
@@ -619,21 +623,23 @@ impl NativeApp {
         });
     }
     fn check_native_updates(&mut self) {
-        if self.active { return; }
-        let channel = self.update_channel.clone();
-        let (tx, rx) = mpsc::channel();
-        self.receiver = Some(rx);
-        self.active = true;
-        self.progress = None;
-        self.last_activity = Instant::now();
-        thread::spawn(move || {
-            let _ = tx.send(Event::Status("Controllo release Rust autenticata…".into()));
-            match updater::get_release(&channel) {
-                Ok(info) => { let _ = tx.send(Event::UpdateInfo(info)); },
-                Err(error) => { let _ = tx.send(Event::Failure(
-                    format!("Aggiornamento non disponibile: {error}"))); }
-            }
+        if self.update_receiver.is_some(){return;}
+        self.update_checked=true;
+        let channel=self.update_channel.clone();
+        let (tx,rx)=mpsc::channel();
+        self.update_receiver=Some(rx);
+        thread::spawn(move||{
+            let result=updater::get_release(&channel).map_err(|_|"Controllo release non disponibile".to_owned());
+            let _=tx.send(result);
         });
+    }
+    fn poll_native_updates(&mut self,ctx:&Context){
+        let Some(receiver)=&self.update_receiver else{return;};
+        match receiver.try_recv(){
+            Ok(Ok(info))=>{self.update_info=Some(info);self.update_receiver=None;},
+            Ok(Err(_))|Err(mpsc::TryRecvError::Disconnected)=>{self.update_receiver=None;},
+            Err(mpsc::TryRecvError::Empty)=>ctx.request_repaint_after(Duration::from_millis(250)),
+        }
     }
     fn stage_native_update(&mut self) {
         if self.active { return; }
@@ -1489,17 +1495,23 @@ impl NativeApp {
             if ui.selectable_value(&mut self.update_channel,
                 "early-release".to_string(), "Early release").changed() {
                 self.update_info = None;
+                self.update_receiver = None;
+                self.update_checked = false;
             }
             if ui.selectable_value(&mut self.update_channel,
                 "rc".to_string(), "RC").changed() {
                 self.update_info = None;
+                self.update_receiver = None;
+                self.update_checked = false;
             }
             if ui.selectable_value(&mut self.update_channel,
                 "stable".to_string(), "Stable").changed() {
                 self.update_info = None;
+                self.update_receiver = None;
+                self.update_checked = false;
             }
         });
-        if ui.add_enabled(!self.active, egui::Button::new("Controlla aggiornamenti"))
+        if ui.add_enabled(self.update_receiver.is_none(), egui::Button::new("Controlla aggiornamenti"))
             .clicked() { self.check_native_updates(); }
         if let Some(info) = &self.update_info {
             ui.label(format!("Release: {} — {}", info.channel, info.tag));
@@ -2059,6 +2071,19 @@ impl eframe::App for NativeApp {
             self.unlock_screen(ctx);
             if self.about { self.about(ctx); }
             return;
+        }
+        if self.smoke_frames.is_none()&&!self.update_checked{self.check_native_updates();}
+        self.poll_native_updates(ctx);
+        if let Some(info)=&self.update_info{
+            if BUILD_SHA.len()==40&&info.source_commit!=BUILD_SHA&&info.asset.is_some(){
+                let message=format!("Release {} disponibile sul canale {}. Verificare prima di aggiornare.",info.tag,info.channel);
+                egui::TopBottomPanel::bottom("native-release-notice").show(ctx,|ui|{
+                    ui.horizontal_wrapped(|ui|{
+                        ui.label(message);
+                        if ui.button("Aggiornamenti").clicked(){self.page=Page::Updates;}
+                    });
+                });
+            }
         }
         if self.active { ctx.request_repaint_after(Duration::from_millis(100)); }
         egui::TopBottomPanel::top("app-toolbar").frame(egui::Frame::none().fill(NAVY))
