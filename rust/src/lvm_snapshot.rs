@@ -68,7 +68,9 @@ fn report(v:&Volume,raw:&str,ro:bool)->Res<String>{
     let segment=field(row,"segtype")?;
     let origin=field(row,"origin")?;
     if ro {
-        if origin.is_empty()||!matches!(segment,"snapshot"|"thin"){return Err("Use an existing quiesced LVM snapshot".into());}
+        // Classic snapshots may report the COW allocation segment as linear.
+        // The LV type (s) and nonempty origin identify the snapshot itself.
+        if origin.is_empty()||!(a[0]==b's'||(a[0]==b'V'&&segment=="thin")){return Err("Use an existing quiesced LVM snapshot".into());}
     }else if !origin.is_empty()||!matches!(segment,"linear"|"thin"|"striped"|"raid1"|"raid5"|"raid6"|"raid10"){
         return Err("Destination must be a regular data LV, not a snapshot or pool".into());
     }
