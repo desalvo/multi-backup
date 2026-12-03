@@ -287,7 +287,7 @@ CHAPTERS = {
       "Macchine virtuali, SAN e cluster",
       "Acquisisci entità con identità e snapshot verificati.",
       [
-        "PVE/PBS, VMware e oVirt usano profili e formati specifici: inventario, media di backup o esportazione secondo il provider. RBD e iSCSI richiedono snapshot o device isolati. Per NVMe/TCP il percorso dedicato accetta solo namespace esterni quiescenti e read-only, NQN/NSID/WWID e SHA-256 indipendenti, e recupera un file immagine in una directory nuova. Fibre Channel è in anteprima: richiede un LUN read-only a percorso singolo, WWPN initiator/target, LUN, WWID, lunghezza e SHA-256 verificati; non scrive sui LUN. Multipath e provisioning remoto non sono qualificati; il percorso LVM è descritto nel capitolo seguente.",
+        "PVE/PBS, VMware e oVirt usano profili e formati specifici: inventario, media di backup o esportazione secondo il provider. RBD e iSCSI richiedono snapshot o device isolati. Per NVMe/TCP il percorso dedicato accetta solo namespace esterni quiescenti e read-only, NQN/NSID/WWID e SHA-256 indipendenti, e recupera un file immagine in una directory nuova. Fibre Channel è in anteprima: richiede un LUN read-only a percorso singolo, WWPN initiator/target, LUN, WWID, lunghezza e SHA-256 verificati; non scrive sui LUN. Il ripristino raw verso namespace NVMe/TCP o LUN FC predisposti e completamente azzerati è in anteprima: richiede conferma esplicita, esclusività e rilettura. Multipath e provisioning automatico non sono qualificati; il percorso LVM è descritto nel capitolo seguente.",
         "Kubernetes, OpenShift/OKD e KubeVirt consentono l'esportazione dei manifest selezionati con token a privilegi minimi, paginazione limitata e frequenza API configurabile; non acquisiscono automaticamente Secret, dischi VM, PVC o etcd."
       ],
       [
@@ -320,7 +320,7 @@ CHAPTERS = {
         "Fissa UUID, identità FC, mountpoint e chiave in configurazioni private; verifica il profilo e il lock.",
         "Esegui il backup e controlla la ricevuta; ripristina in una nuova directory, non su un device esistente."
       ],
-      "Anteprima: il comando lvm-restore-new-lv può creare un LV nuovo in un VG locale con conferma esplicita, senza sovrascrivere. Provisioning FC raw, ripristino raw clustered, multipath, fencing automatico e failover cluster non sono ancora qualificati. Il nodo Linux esegue l'I/O; i client remoti non montano direttamente SAN.",
+      "Anteprima: il comando lvm-restore-new-lv può creare un LV nuovo in un VG locale con conferma esplicita, senza sovrascrivere. Il recupero FC raw su LUN nuova completamente vuota è in anteprima; provisioning automatico, ripristino raw clustered, multipath, fencing automatico e failover cluster non sono qualificati. Il nodo Linux esegue l'I/O; i client remoti non montano direttamente SAN.",
       ["diagram",["FC / disco","PV / VG / LV","Snapshot o mount","Archivio age"]]
     ],
     [
@@ -807,7 +807,7 @@ CHAPTERS = {
       "Virtual machines, SAN and clusters",
       "Capture entities using verified identities and snapshots.",
       [
-        "PVE/PBS, VMware and oVirt use specific profiles and formats: inventory, backup media or exports depending on the provider. RBD and iSCSI require snapshots or isolated devices. The dedicated NVMe/TCP path accepts only externally quiesced read-only namespaces with pinned NQN/NSID/WWID, size and independent SHA-256; recovery creates an image file in a new directory. Fibre Channel is a preview requiring a single-path read-only LUN, pinned initiator/target WWPN, LUN, WWID, length and SHA-256. Neither writes to remote LUNs. Multipath and remote provisioning are not qualified; the following chapter covers LVM.",
+        "PVE/PBS, VMware and oVirt use specific profiles and formats: inventory, backup media or exports depending on the provider. RBD and iSCSI require snapshots or isolated devices. The dedicated NVMe/TCP path accepts only externally quiesced read-only namespaces with pinned NQN/NSID/WWID, size and independent SHA-256; recovery creates an image file in a new directory. Fibre Channel is a preview requiring a single-path read-only LUN, pinned initiator/target WWPN, LUN, WWID, length and SHA-256. Neither writes to remote LUNs. Raw recovery onto explicitly provisioned fully zero-filled NVMe/TCP or FC targets is preview, requiring exact confirmation, exclusive access and readback. Multipath and automatic provisioning are not qualified; the following chapter covers LVM.",
         "Kubernetes, OpenShift/OKD and KubeVirt can export selected manifests using a least-privilege token, bounded pagination and request pacing; they do not automatically capture Secrets, VM disks, PVCs or etcd."
       ],
       [
@@ -840,7 +840,7 @@ CHAPTERS = {
         "Pin UUIDs, FC identity, mountpoint and key in private configurations; verify profile and lock.",
         "Run the backup and verify the receipt; recover into a new directory, never an existing device."
       ],
-      "Preview: lvm-restore-new-lv can create a fresh LV in a local VG with explicit confirmation and no overwrite. Raw FC provisioning, clustered raw restore, multipath, automated fencing and cluster failover acceptance are not qualified. Linux nodes perform I/O; remote clients do not mount SAN directly.",
+      "Preview: lvm-restore-new-lv can create a fresh LV in a local VG with explicit confirmation and no overwrite. Raw FC recovery on a separately provisioned blank LUN is preview; automated provisioning, clustered raw restore, multipath, automated fencing and cluster failover acceptance are not qualified. Linux nodes perform I/O; remote clients do not mount SAN directly.",
       ["diagram",["FC / disk","PV / VG / LV","Snapshot or mount","Age archive"]]
     ],
     [
