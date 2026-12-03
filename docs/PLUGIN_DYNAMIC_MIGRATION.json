@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r326",
+  "revision": "r327",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -803,7 +803,7 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/redis",
-      "dynamic_field_evidence": null
+      "dynamic_field_evidence": "47188443547: signed genuine native-service snapshot and independent isolated recovered service PASS on 5bf046c07d4649333e2b11875a9f45afb266df5f"
     },
     {
       "id": "mssql",
@@ -837,7 +837,7 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/etcd",
-      "dynamic_field_evidence": null
+      "dynamic_field_evidence": "47188443547: signed genuine native-service snapshot and independent isolated recovered service PASS on 5bf046c07d4649333e2b11875a9f45afb266df5f"
     },
     {
       "id": "opensearch",
@@ -886,8 +886,10 @@
         "b-in",
         "r-out"
       ],
-      "migration": "planned_dynamic_only",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/ldap",
+      "dynamic_field_evidence": null
     },
     {
       "id": "ad",

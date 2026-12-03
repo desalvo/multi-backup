@@ -232,5 +232,23 @@
       "restore": "R-Out authenticated native restore to a new isolated single-member data directory, atomic no-overwrite publication.",
       "retention": "No source cluster contact during restore, no purge, automatic multi-member or Kubernetes recovery."
     }
+  },
+  "ldap": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "Linux, slapcat/slapadd OpenLDAP MDB; snapshot data.mdb offline consistente in directory privata, dimensione e SHA fissati, suffisso dc esplicito, RAM non swappabile. Solo schemi standard core/cosine/inetorgperson.",
+      "backup": "B-In: copia verificata dello snapshot in RAM, esportazione LDIF nativa e cifratura age. Nessun accesso al database live; limite iniziale 8 MiB.",
+      "restore": "R-Out: autenticazione age e SHA, import LDIF nativo in nuova directory MDB, verifica conteggio con slapcat e pubblicazione atomica senza overwrite.",
+      "retention": "Gestione separata degli archivi; nessuna modifica ACL, configurazione, replica o purge della directory sorgente. 389 DS non qualificato."
+    },
+    "en": {
+      "source": "Linux OpenLDAP MDB slapcat/slapadd; consistent offline data.mdb snapshot in private directory, pinned size/SHA, explicit dc suffix, nonswappable RAM. Standard core/cosine/inetorgperson schemas only.",
+      "backup": "B-In verified RAM copy, native LDIF export and age encryption. Never accesses live database; initial 8 MiB cap.",
+      "restore": "R-Out age/hash authentication, native LDIF import into new MDB directory, slapcat entry-count verification and atomic no-overwrite publication.",
+      "retention": "Separate archive management; no ACL, configuration, replication or source purge. 389 DS unqualified."
+    }
   }
 }

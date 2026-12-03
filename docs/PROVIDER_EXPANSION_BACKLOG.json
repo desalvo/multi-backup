@@ -604,11 +604,11 @@
       "qualification": "RDB, AOF and isolated recovery",
       "tranche": 2,
       "role_status": {
-        "b-in": "candidate",
-        "r-out": "candidate"
+        "b-in": "lab_verified",
+        "r-out": "lab_verified"
       },
       "implementation_scope": "Linux signed local Unix-socket RDB snapshot and isolated new RDB file restore, private RAM, age, native checker; AOF/Valkey/cluster pending",
-      "evidence": "r326 implementation candidate; actual signed native-service lab pending"
+      "evidence": "47188443547: signed genuine native-service snapshot and independent isolated recovered service PASS on 5bf046c07d4649333e2b11875a9f45afb266df5f"
     },
     {
       "id": "mssql",
@@ -656,11 +656,11 @@
       "qualification": "snapshot save/restore, cluster identity, separate Kubernetes etcd",
       "tranche": 2,
       "role_status": {
-        "b-in": "candidate",
-        "r-out": "candidate"
+        "b-in": "lab_verified",
+        "r-out": "lab_verified"
       },
       "implementation_scope": "Linux signed etcd v3 mTLS loopback snapshot with pinned cluster identity, native isolated single-member restore; multi-member, Kubernetes and newer releases pending",
-      "evidence": "r326 implementation candidate; actual signed native-service lab pending"
+      "evidence": "47188443547: signed genuine native-service snapshot and independent isolated recovered service PASS on 5bf046c07d4649333e2b11875a9f45afb266df5f"
     },
     {
       "id": "opensearch",
@@ -738,9 +738,11 @@
       "qualification": "LDIF/schema/ACL and isolated directory; sensitive secrets",
       "tranche": 2,
       "role_status": {
-        "b-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation_scope": "Linux signed OpenLDAP offline MDB snapshot, exact size/SHA, standard core/cosine/inetorgperson schemas, age LDIF and native offline import into new directory; no live config, ACL, replication or 389 DS qualification",
+      "evidence": "r327 implementation candidate; actual signed OpenLDAP lab pending"
     },
     {
       "id": "ad",

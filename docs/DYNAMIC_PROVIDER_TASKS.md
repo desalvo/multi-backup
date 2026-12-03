@@ -114,3 +114,15 @@ confirm NEW-ETCD-DIR:absolute-path. Native offline restore into a new
 single-member data directory, no overwrite or live-cluster contact. Maximum
 8 MiB snapshot. Multi-member, revision bump/Kubernetes and newer version
 qualification remain open.
+
+## OpenLDAP / ldap (0.1.0, B-In/R-Out)
+
+Linux offline MDB candidate, fixed standard schemas. Source profile ram_stage,
+snapshot (private consistent offline data.mdb), snapshot_bytes, snapshot_sha256,
+suffix (dc components); B-In request profile, recipient, destination. R-Out
+profile ram_stage, destination, suffix; request profile, archive, identity,
+bytes, sha256, confirm NEW-LDAP-MDB:absolute-directory:dc=example,dc=org.
+Native slapcat and slapadd, LDIF encrypted with age, no overwrite or live
+server access. 8 MiB initial scope. Configuration, ACL, replication, custom
+schema and 389 DS remain unqualified. LDIF contains password hashes: never
+include LDIF or receipts in support diagnostics.
