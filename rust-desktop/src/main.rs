@@ -739,12 +739,19 @@ impl NativeApp {
                 let channel=native_plugin_channel();
                 if let Some(req)=request{
                     let base=native_settings_path().parent().ok_or("Missing plugin configuration directory")?.to_owned();
-                    let policy=std::env::var_os("MULTI_BACKUP_PLUGIN_POLICY").map(PathBuf::from)
-                        .unwrap_or_else(||base.join("plugin-policy.json"));
                     let root=std::env::var_os("MULTI_BACKUP_PLUGIN_DIR").map(PathBuf::from)
                         .unwrap_or_else(||base.join("plugins"));
-                    if root.exists()&&dynamic_plugins::scan(&root,&dynamic_plugins::Policy::load(&policy)?)?.modules.contains_key(&req.id){
-                        return Err("Legacy plugin migration required".into())
+                    match std::fs::symlink_metadata(&root){
+                        Ok(_)=>{
+                            let path=dynamic_plugins::package_dir(&root,&req.id)?;
+                            match std::fs::symlink_metadata(path){
+                                Ok(_)=>return Err("Legacy plugin migration required".into()),
+                                Err(e) if e.kind()==std::io::ErrorKind::NotFound=>{},
+                                Err(e)=>return Err(e.into()),
+                            }
+                        },
+                        Err(e) if e.kind()==std::io::ErrorKind::NotFound=>{},
+                        Err(e)=>return Err(e.into()),
                     }
                     let now=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs() as i64;
                     store.apply(&req,&channel,now)?;
