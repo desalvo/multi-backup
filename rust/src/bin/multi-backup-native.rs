@@ -22,6 +22,7 @@ fn usage() -> &'static str {
        multi-backup-native plugins {ssh-output,cloud-dav}-backup --config OWNER_ONLY.json --source DIR --filename NAME.tar.gz.age --recipient AGE_RECIPIENT --identity AGE_KEY [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins {ssh-output,cloud-dav}-restore --config OWNER_ONLY.json --filename NAME.tar.gz.age --identity AGE_KEY --destination NEW_DIR [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins github-repository-backup --repository OWNER/REPO --output-dir PRIVATE --recipient AGE_RECIPIENT --identity AGE_KEY [--json]\n\
+       multi-backup-native plugins github-repository-restore-remote --repository OWNER/REPO --archive ARCHIVE --identity AGE_KEY --target-repository OWNER/restored-NAME --expected-user-id ID --confirm-target NEW-GITHUB-PRIVATE:OWNER:ID:NAME [--json]\n\
        multi-backup-native plugins github-repository-restore-offline --repository OWNER/REPO --archive ARCHIVE --identity AGE_KEY --destination NEW_DIR [--json]\n\
        multi-backup-native plugins list [--role input|output] [--mode backup|restore] [--json]\n\
        multi-backup-native plugins cluster-restore-services --config OWNER_ONLY.json --root STORE --identity AGE_KEY --id HASH --confirm-target NEW-SERVICES:SOURCE_NS:DEST_NS [--json]\n\
@@ -797,6 +798,14 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if json{println!("{}",serde_json::to_string_pretty(&r)?);}
         else{println!("GitHub scoped mirror and metadata encrypted: {}",r["repository"]);}
         return Ok(());
+    }
+    if family=="plugins" && command=="github-repository-restore-remote" {
+        if password_stdin{return Err("GitHub remote restore requires age key and separate gh account".into());}
+        accepted(&flags,&["--repository","--archive","--identity","--target-repository","--expected-user-id","--confirm-target"])?;
+        let r=github_client::restore_single_remote(Path::new(required(&flags,"--archive")?),Path::new(required(&flags,"--identity")?),
+            required(&flags,"--repository")?,required(&flags,"--target-repository")?,
+            required(&flags,"--expected-user-id")?.parse()?,required(&flags,"--confirm-target")?)?;
+        println!("{}",serde_json::to_string_pretty(&r)?);return Ok(());
     }
     if family=="plugins" && command=="github-repository-restore-offline" {
         if password_stdin{return Err("GitHub offline recovery requires age key file".into());}

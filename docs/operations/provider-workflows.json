@@ -3,18 +3,19 @@
     "it": {
       "source": "Repository Git pubblico, OWNER/REPO; credenziali proprie per risorse private (non qualificate).",
       "backup": "Usa il mirror di un repository esatto; registra commit e metadati, salva copia age in directory privata, verifica fsck offline. Il mirror tenta LFS completo e mantiene metadati in archivio separato; LFS non vuoto e organizzazioni private non sono ancora qualificati.",
-      "restore": "Recupera in nuova directory, confronta refs e fsck; la creazione remota del repo non è READY.",
+      "restore": "Recupera in nuova directory, confronta refs e fsck; la creazione remota del repo non è READY. Candidato R-Out: github-repository-restore-remote crea un repository privato nuovo nel solo account personale fissato (ID numerico), disabilita Actions prima di inviare branch/tag, verifica indipendentemente tutti i ref. Nessun overwrite, LFS, metadati o organizzazioni; 64 ref max, staging privato Git, collaudo account reale necessario.",
       "retention": "Conserva mirror e metadati abbinati; non cancellare Actions o repository sorgente dalla retention degli archivi."
     },
     "en": {
       "source": "Public Git repository, OWNER/REPO; own credentials for private resources (not qualified).",
       "backup": "Mirror one exact repository; retain commits and metadata, store age copy in private directory and verify offline fsck. Mirror attempts full LFS and stores metadata separately; nonempty LFS and private organizations are not qualified yet.",
-      "restore": "Recover to new directory, compare refs and fsck; remote repository creation is not READY.",
+      "restore": "Recover to new directory, compare refs and fsck; remote repository creation is not READY. Candidate R-Out: github-repository-restore-remote creates a new private repository in the pinned personal account (numeric ID), disables Actions before pushing branches/tags, independently verifies refs. No overwrite, LFS, metadata or organizations; 64 refs max, private Git staging, real account acceptance required.",
       "retention": "Keep matching mirror and metadata; archive retention must not delete source repositories or Actions."
     },
     "commands": [
       "github-repository-backup",
-      "github-repository-restore-offline"
+      "github-repository-restore-offline",
+      "github-repository-restore-remote"
     ]
   },
   "dropbox": {

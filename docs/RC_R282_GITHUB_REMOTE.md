@@ -1,0 +1,3 @@
+# r282 — GitHub scoped remote recovery candidate
+
+New private personal repository only. Explicit numeric user ID, source slug, target slug and confirmation; no organization or existing repository update. Rebuild clean SHA-1 Git object/refs staging without archived config, hooks, remotes or alternate stores; full fsck; bounded branches and tags. Disable GitHub Actions before atomic push with empty expected ref leases, independent ref readback. No LFS transfer, metadata, releases or default branch configuration. Local real Git bare-repository regression tests (not GitHub API field proof). Use dedicated disposable account for any genuine field run. Catalog remains Planned pending candidate validation. No real repository created by development automation.
