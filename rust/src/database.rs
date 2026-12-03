@@ -105,7 +105,7 @@ impl Profile {
         let Some(api)=self.patroni_api.as_deref() else {return Ok(None)};
         let n=self.patroni_expected_members.ok_or("Patroni expected size missing")? as usize;
         let endpoint=Url::parse(api).map_err(|_|"Invalid configured Patroni URL")?;
-        let client=ureq::AgentBuilder::new().redirects(0)
+        let client=crate::http_tls::agent_builder().redirects(0)
             .timeout_connect(Duration::from_secs(10))
             .timeout_read(Duration::from_secs(15)).build();
         let get=|route:&str|->Result<Value,String>{
