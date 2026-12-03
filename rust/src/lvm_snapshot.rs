@@ -259,7 +259,7 @@ mod tests{
 
 #[derive(Debug,Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct NewLv {pub vg:String,pub vg_uuid:String,pub lv:String,pub mode:Mode}
+pub struct NewLv {pub vg:String,pub vg_uuid:String,pub lv:String,pub mode:Mode,#[serde(default)] pub fc_backing:Vec<FcDevice>}
 impl NewLv {
     pub fn load(path:&Path)->Res<Self>{
         let raw=zeroize::Zeroizing::new(crate::protected_config::read_owner_only(path,16384)?);
@@ -319,7 +319,7 @@ pub fn restore_new_lv(root:&Path,key:&Path,id:&str,target:&NewLv,confirmation:&s
         return Err("New LV did not carry this recovery transaction tag".into());
     }
     let volume=Volume{vg:target.vg.clone(),lv:target.lv.clone(),vg_uuid:target.vg_uuid.clone(),
-        lv_uuid:field(&row,"lv_uuid")?.into(),bytes:entry.bytes,mode:target.mode,fc_backing:vec![]};
+        lv_uuid:field(&row,"lv_uuid")?.into(),bytes:entry.bytes,mode:target.mode,fc_backing:target.fc_backing.clone()};
     let dev=volume.attest(false)?;
     let node=fs::canonicalize(&path)?;
     if !node.starts_with("/dev")||!fs::symlink_metadata(&node)?.file_type().is_block_device(){return Err("Expected new block device".into());}
