@@ -56,11 +56,13 @@ API_PID=$!
 (umask 0027; exec runuser -u backup -- "$PROXY") >"$D/proxy.log" 2>&1 &
 PROXY_PID=$!
 ready=0
-for n in $(seq 1 60);do
-  # A 401 is a listening TLS proxy, never a successful backup test.
-  if code=$(curl -ksS --max-time 3 -o /dev/null -w "%{http_code}" https://127.0.0.1:8007/api2/json/version 2>/dev/null);then
-    case "$code" in 200|401) ready=1;break;; esac
+for n in $(seq 1 12);do
+  # PBS deliberately delays unauthenticated API requests. Use the actual
+  # login page for liveness, never as provider acceptance.
+  if code=$(curl -ksS --max-time 15 -o /dev/null -w "%{http_code}" https://127.0.0.1:8007/ 2>/dev/null);then
+    case "$code" in 200|301|302|303|401) ready=1;break;; esac
   fi
+  echo "PBS proxy readiness attempt $n: HTTP ${code:-unavailable}"
   if ! kill -0 "$API_PID" 2>/dev/null || ! kill -0 "$PROXY_PID" 2>/dev/null;then break;fi
   sleep 1
 done
