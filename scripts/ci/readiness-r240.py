@@ -10,6 +10,9 @@ old = runpy.run_path(str(ROOT / "scripts/ci/rc-preflight-r217.py"))
 FIELDS = old["FIELDS"]
 READY_ROLES = dict(old["READY_ROLES"])
 READY_ROLES.update({
+    "cephfs": (("ready","ready","ready","ready"), "cephfs_snapshot_attested_mounted_regular_file_content_create_only_ciphertext_bout_rin"),
+    "s3": (("ready","ready","ready","planned"), "minio_version_pinned_single_object_sha256_age_import_object_lock_archive_bout_rin_ceph_rgw"),
+    "iscsi": (("ready","preview","preview","ready"), "linux_tgt_loopback_readonly_pinned_snapshot_new_lun_readback"),
     "github": (("ready","unsupported","unsupported","planned"), "github_public_scoped_git_mirror_metadata_age_offline_fsck"),
     "lvm": (("ready","ready","ready","ready"), "linux_lvm2_local_classic_snapshot_age_new_lv_readback_ext4_ciphertext_bout_rin"),
     "ssh": (("ready","ready","ready","planned"), "openssh_known_hosts_one_pinned_remote_file_sha256_age_import_ciphertext_ssh_sftp_bout_rin"),
