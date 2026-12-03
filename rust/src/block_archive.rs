@@ -22,18 +22,18 @@ impl Config{
         Ok(serde_json::from_slice(&b)?)
     }
     pub fn provider(&self)->&'static str{match &self.device{Device::Fc{..}|Device::FcLvm{..}=>"fc",Device::Lvm{..}=>"lvm"}}
-    fn device(&self)->Res<String>{
+    fn device(&self)->Res<(String,bool)>{
         match &self.device{
-            Device::Fc{device}=>Ok(device.attest(false,false)?.1),
-            Device::Lvm{volume}=>volume.attest(false),
+            Device::Fc{device}=>Ok((device.attest(false,false)?.1,false)),
+            Device::Lvm{volume}=>volume.attest_mount(),
             Device::FcLvm{volume}=>{
                 if volume.fc_backing.is_empty(){return Err("FC-backed LVM requires every underlying FC device pinned".into());}
-                volume.attest(false)
+                volume.attest_mount()
             }
         }
     }
 }
-fn mount_record(raw:&str,root:&Path,dev:&str,write:bool)->Res<String>{
+fn mount_record(raw:&str,root:&Path,dev:&str,write:bool,shared:bool)->Res<String>{
     let p=root.to_str().ok_or("Non-UTF8 mountpoint")?;
     // Deliberately narrow path support: no mountinfo escape ambiguity.
     if p=="/"||!root.is_absolute()||p.bytes().any(|b|b.is_ascii_whitespace()||b==b'\\'){
@@ -45,7 +45,11 @@ fn mount_record(raw:&str,root:&Path,dev:&str,write:bool)->Res<String>{
         let a:Vec<_>=left.split_whitespace().collect();let b:Vec<_>=right.split_whitespace().collect();
         if a.len()<6||b.len()<3{return Err("Invalid mountinfo record".into());}
         if a[4]!=p{continue;}
-        if matched.is_some()||a[2]!=dev||a[3]!="/"||!matches!(b[0],"ext4"|"xfs")||
+        let fstype_ok=if shared {
+            b[0]=="gfs2"&&b[2].split(',').any(|x|x=="lockproto=lock_dlm")&&
+                !b[2].split(',').any(|x|matches!(x,"lockproto=lock_nolock"|"localflocks"|"spectator"))
+        }else{matches!(b[0],"ext4"|"xfs")};
+        if matched.is_some()||a[2]!=dev||a[3]!="/"||!fstype_ok||
            (write&&(!a[5].split(',').any(|x|x=="rw")||!b[2].split(',').any(|x|x=="rw"))){
             return Err("Mountpoint is ambiguous, not exact pinned block filesystem or not writable".into());
         }
@@ -53,19 +57,19 @@ fn mount_record(raw:&str,root:&Path,dev:&str,write:bool)->Res<String>{
     }
     matched.ok_or_else(||"Pinned filesystem is not mounted at this exact path".into())
 }
-struct Mount<'a>{config:&'a Config,dir:File,root:PathBuf,dev:String,id:String,write:bool}
+struct Mount<'a>{config:&'a Config,dir:File,root:PathBuf,dev:String,id:String,write:bool,shared:bool}
 impl<'a> Mount<'a>{
     fn open(c:&'a Config,write:bool)->Res<Self>{
         let root=fs::canonicalize(&c.mountpoint)?;
         if root!=c.mountpoint||!fs::symlink_metadata(&root)?.file_type().is_dir(){return Err("Mountpoint must be a canonical real directory".into());}
-        let dev=c.device()?;
-        let id=mount_record(&fs::read_to_string("/proc/self/mountinfo")?,&root,&dev,write)?;
+        let (dev,shared)=c.device()?;
+        let id=mount_record(&fs::read_to_string("/proc/self/mountinfo")?,&root,&dev,write,shared)?;
         let dir=OpenOptions::new().read(true).custom_flags(libc::O_DIRECTORY|libc::O_NOFOLLOW|libc::O_CLOEXEC).open(&root)?;
-        let m=Self{config:c,dir,root,dev,id,write};m.check()?;Ok(m)
+        let m=Self{config:c,dir,root,dev,id,write,shared};m.check()?;Ok(m)
     }
     fn check(&self)->Res<()>{
-        if self.config.device()?!=self.dev||
-           mount_record(&fs::read_to_string("/proc/self/mountinfo")?,&self.root,&self.dev,self.write)?!=self.id{
+        if self.config.device()? != (self.dev.clone(),self.shared)||
+           mount_record(&fs::read_to_string("/proc/self/mountinfo")?,&self.root,&self.dev,self.write,self.shared)?!=self.id{
             return Err("Mounted volume identity changed".into());
         }
         let m=self.dir.metadata()?;let current=fs::symlink_metadata(&self.root)?;
@@ -160,10 +164,13 @@ mod tests{
     use super::*;
     #[test]fn exact_mount_not_parent_or_bind(){
         let p=Path::new("/backup");
-        assert_eq!(mount_record("31 1 253:7 / /backup rw - ext4 /dev/dm-7 rw",p,"253:7",true).unwrap(),"31");
+        assert_eq!(mount_record("31 1 253:7 / /backup rw - ext4 /dev/dm-7 rw",p,"253:7",true,false).unwrap(),"31");
         for bad in ["31 1 253:7 /sub /backup rw - ext4 /dev/dm-7 rw","31 1 253:8 / /backup rw - ext4 /dev/dm-8 rw","31 1 253:7 / /backup ro - ext4 /dev/dm-7 rw","31 1 253:7 / /backup rw - tmpfs none rw","31 1 253:7 / / rw - ext4 /dev/dm-7 rw"]{
-            assert!(mount_record(bad,p,"253:7",true).is_err());
+            assert!(mount_record(bad,p,"253:7",true,false).is_err());
         }
         assert!(filename("../backup.tar.gz.age").is_err());
+        assert!(mount_record("31 1 253:7 / /backup rw - ext4 /dev/dm-7 rw",p,"253:7",true,true).is_err());
+        assert!(mount_record("31 1 253:7 / /backup rw - gfs2 /dev/dm-7 rw,lockproto=lock_nolock",p,"253:7",true,true).is_err());
+        assert!(mount_record("31 1 253:7 / /backup rw - gfs2 /dev/dm-7 rw,lockproto=lock_dlm",p,"253:7",true,true).is_ok());
     }
 }
