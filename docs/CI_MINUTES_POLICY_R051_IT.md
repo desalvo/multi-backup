@@ -23,3 +23,7 @@ On `pull_request`, GitHub evaluates path filters against the WHOLE PR diff; this
 ## r336 — batch integration
 
 The same-repository r320 integration branch uses one heavy diagnostic and PDF run per push; the PR retains a lightweight review check. A PR from another source still runs normal validation. Batch independent changes into one push; shared dependencies continue to trigger affected regression labs. Full exact-SHA release qualification remains mandatory. No cost saving is estimated before measuring runner usage.
+
+## r338 — full release documentation is not deduplicated
+
+Explicit full-suite reusable calls pass full_suite=true and always build the real source-bound PDFs. Same-repository draft PR review remains lightweight; no skipped heavy generation satisfies the full production documentation gate. Borg shares the existing RDX/Restic lab build. Galera reruns after the corrected test; common core/lock changes remain regression triggers.

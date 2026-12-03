@@ -989,8 +989,8 @@
         "b-in": "lab_verified",
         "r-in": "lab_verified"
       },
-      "implementation_scope": "Linux native Restic local read-only repository, full snapshot ID and exact ordinary file path, separate private password file, explicit offline attestation, pinned size/SHA256 up to 16 MiB, B-In encrypts and R-In authenticates existing age ciphertext. No repository mutation, Borg/Kopia or whole-tree import yet.",
-      "evidence": "47225289012: exact 22f38a893e07063bc6d87208589e48b99de679fd native Restic snapshot in read-only mounted repository, signed pinned B-In/R-In, age verification and unchanged repository SHA256, wrong hash/key/RW repository/no-clobber rejection PASS. Single file <=16 MiB only, Borg/Kopia and full tree pending."
+      "implementation_scope": "Linux native Restic local read-only repository or Borg 1.x repokey local read-only archive, full snapshot/archive fingerprint and exact ordinary file, private password file, explicit offline attestation (no concurrent writers), mount identity before/after, pinned size/SHA256 up to 16 MiB, B-In encrypts and R-In authenticates existing age ciphertext. Restic r336/r337 signed field evidence positive; new Borg r338 lab pending. Kopia, whole-tree import and Borg 2.x pending.",
+      "evidence": "47225289012: exact 22f38a893e07063bc6d87208589e48b99de679fd native Restic snapshot in read-only mounted repository, signed pinned B-In/R-In, age verification and unchanged repository SHA256, wrong hash/key/RW repository/no-clobber rejection PASS. Single file <=16 MiB only, Borg/Kopia and full tree pending.; r337 repeat 47229185826 PASS. r338 extends to Borg 1.x; new Borg evidence pending, existing lab_verified status is Restic scope only."
     }
   ],
   "references": [

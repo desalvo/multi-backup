@@ -625,20 +625,19 @@
   },
   "oracle": {
     "it": {
-      "source": "Pezzi RMAN .bkp ordinari e completi già creati/validati da DBA; Oracle Free test.",
-      "backup": "Importa directory pezzi RMAN in age, verifica byte e manifest; il job RMAN avviene separatamente.",
-      "restore": "Recupera pezzi in directory nuova; DBA esegue catalog/RESTORE VALIDATE e recovery RMAN separatamente.",
+      "source": "Pezzi RMAN .bkp ordinari e completi già creati/validati da DBA; Oracle Free test. Modulo firmato oracle indipendente; soli pezzi chiusi, attestazione completed_media_attested=true.",
+      "backup": "Importa directory pezzi RMAN in age, verifica byte e manifest; il job RMAN avviene separatamente. Richiesta B-In: pieces,root,identity,label,completed_media_attested; verifica SHA256 dell'intero insieme prima della pubblicazione.",
+      "restore": "Recupera pezzi in directory nuova; DBA esegue catalog/RESTORE VALIDATE e recovery RMAN separatamente. R-Out: root,identity,id,destination,confirm NEW-ORACLE-MEDIA:percorso; ID completo, directory nuova.",
       "retention": "Non eliminare pezzi richiesti da recovery window RMAN; retention store distinta da RMAN."
     },
     "en": {
-      "source": "Complete ordinary RMAN .bkp pieces already generated/validated by DBA; Oracle Free test.",
-      "backup": "Import RMAN media directory to age; verify bytes and manifest; RMAN job separate.",
-      "restore": "Recover pieces to new directory; DBA runs catalog/RESTORE VALIDATE and RMAN recovery separately.",
+      "source": "Complete ordinary RMAN .bkp pieces already generated/validated by DBA; Oracle Free test. Independent signed oracle module; closed media only, completed_media_attested=true.",
+      "backup": "Import RMAN media directory to age; verify bytes and manifest; RMAN job separate. B-In request: pieces,root,identity,label,completed_media_attested; whole piece-set SHA256 verification before publication.",
+      "restore": "Recover pieces to new directory; DBA runs catalog/RESTORE VALIDATE and RMAN recovery separately. R-Out: root,identity,id,destination,confirm NEW-ORACLE-MEDIA:path; full ID and new directory.",
       "retention": "Do not delete pieces required by RMAN recovery window; store retention separate from RMAN."
     },
     "commands": [
-      "oracle-rman-media-backup",
-      "oracle-rman-media-restore"
+      "dynamic-execute"
     ]
   },
   "ssh": {

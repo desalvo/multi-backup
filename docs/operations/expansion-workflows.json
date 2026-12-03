@@ -276,13 +276,13 @@
     ],
     "it": {
       "source": "Linux: dispositivo a blocchi offline in sola lettura, percorso canonico /dev, major/minor, dimensione e SHA256 fissati; max 4 GiB. Profilo privato e attestazione esplicita.",
-      "backup": "B-In apre il dispositivo in sola lettura esclusiva, verifica identità e dimensione, cifra in streaming con age verificando SHA256. Destinazione .age nuova.",
+      "backup": "B-In apre il dispositivo in sola lettura esclusiva, verifica identità e dimensione, cifra in streaming con age verificando SHA256. Destinazione .age nuova. Pubblicazione .age dopo verifica finale del device, da staging cifrato privato.",
       "restore": "R-Out autentica age e SHA256 e pubblica solo un nuovo file .img in directory privata; conferma NEW-RAW-IMAGE:percorso. Nessuna scrittura su dispositivi o ripartizionamento.",
       "retention": "Conservare archivio, chiave e pin; purge amministrativo separato. Bare-metal e dispositivi fisici non qualificati."
     },
     "en": {
       "source": "Linux offline read-only canonical /dev block node, pinned major/minor, byte length and SHA256, max 4 GiB; private profile and explicit attestation.",
-      "backup": "B-In exclusively opens read-only block device, verifies identity and size and streams SHA-pinned age encryption to a new .age file.",
+      "backup": "B-In exclusively opens read-only block device, verifies identity and size and streams SHA-pinned age encryption to a new .age file. Publish .age from private encrypted staging only after final device check.",
       "restore": "R-Out authenticates age and SHA256, publishes only a new .img file within a private directory; confirmation NEW-RAW-IMAGE:path. Never writes devices or repartitions.",
       "retention": "Keep archive, key and pins; separate administrative purge. Physical media and bare-metal unqualified."
     }
@@ -311,16 +311,16 @@
       "dynamic-execute"
     ],
     "it": {
-      "source": "Linux Restic locale in mount RO, profilo 0600 repository,password_file,snapshot ID completo,file assoluto,offline_attested=true. Password separata.",
+      "source": "Linux Restic locale in mount RO, profilo 0600 repository,password_file,snapshot ID completo,file assoluto,offline_attested=true. Password separata. Borg 1.x repokey: engine=borg, archive=nome esatto, snapshot=fingerprint completo, file=/percorso relativo nell'archivio. Mount locale RO, nessun writer, passcommand fisso con file password privato.",
       "backup": "B-In: profile,destination nuova .age,bytes,sha256,recipient; dump nativo streaming, max 16 MiB; verifica esito e pin prima della pubblicazione.",
       "restore": "R-In: identity al posto di recipient, importa solo file age già cifrato, verifica digest e autenticazione; destinazione nuova.",
-      "retention": "Repository originale intatto; nessuna prune o scrittura. Import di alberi, Borg e Kopia ancora da implementare."
+      "retention": "Repository originale intatto; nessuna prune o scrittura. Restic collaudato, Borg 1.x candidato; import alberi, Kopia e Borg 2.x aperti."
     },
     "en": {
-      "source": "Linux local Restic read-only mount, mode-0600 profile repository,password_file,full snapshot ID,absolute file,offline_attested=true. Separate password.",
+      "source": "Linux local Restic read-only mount, mode-0600 profile repository,password_file,full snapshot ID,absolute file,offline_attested=true. Separate password. Borg 1.x repokey: engine=borg, archive=exact name, snapshot=full fingerprint, file=/archive-relative path. Local RO mount, no writers, fixed passcommand with private password file.",
       "backup": "B-In: profile,new .age destination,bytes,sha256,recipient; native streaming dump, max 16 MiB; verify exit and pin before publish.",
       "restore": "R-In: identity instead of recipient; import existing age ciphertext only, digest and authentication checked; new destination.",
-      "retention": "Original repository untouched; no prune/write. Whole-tree import, Borg and Kopia pending."
+      "retention": "Original repository untouched; no prune/write. Restic lab verified, Borg 1.x candidate; whole trees, Kopia and Borg 2.x pending."
     }
   }
 }

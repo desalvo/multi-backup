@@ -1,4 +1,4 @@
-# Multi Backup r337 — complete status matrix
+# Multi Backup r338 — complete status matrix
 
 37 legacy runtime providers + 53 approved expansion providers. R=READY (bounded compiled scope), PV=Preview, L=lab_verified (not READY), C=candidate, PL=Planned, —=not applicable. The expansion matrix is not a signed runtime catalog. The exact compiled catalog will be validated by the source-bound CI export.
 
@@ -116,4 +116,4 @@ Evidence and per-provider scope: `PROVIDER_EXPANSION_BACKLOG.json`. Full combine
 
 ## Dynamic migration
 
-90 providers / 284 applicable roles. 22 independent dynamic candidates / 62 roles (19 candidates with previous signed laboratory evidence). 33 legacy providers / 120 roles still compiled; 35 expansion providers / 102 roles planned. Expansion: 50 lab_verified, 4 candidate, 102 planned. Legacy scoped readiness: 94 READY, 34 Preview; mail-server historical READY is not dynamic production qualification. No provider is yet fully dynamic_qualified for production. See `PLUGIN_DYNAMIC_MIGRATION.json`.
+90 providers / 284 applicable roles. 23 independent dynamic candidates / 64 roles (21 candidates with previous signed laboratory evidence; MySQL Galera rerun pending). 32 legacy providers / 118 roles still compiled; 35 expansion providers / 102 roles planned. Expansion: 50 lab_verified, 4 candidate, 102 planned. Legacy scoped readiness: 94 READY, 34 Preview; mail-server historical READY is not dynamic production qualification. No provider is yet fully dynamic_qualified for production. See `PLUGIN_DYNAMIC_MIGRATION.json`.
