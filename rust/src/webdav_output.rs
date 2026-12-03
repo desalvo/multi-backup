@@ -304,6 +304,59 @@ pub(crate) fn backup_source_limited(config:Config,provider:&str,name:&str,
     if !store.verify(identity,&result.id)?.healthy{return Err("Encrypted DAV source verification failed".into());}
     Ok(result)
 }
+/// Explicit, bounded plaintext R-Out to a distinct new account object.
+pub(crate) fn restore_source_limited(config:Config,provider:&str,source_name_arg:&str,
+    new_name:&str,expected_bytes:u64,expected_sha:&str,root:&Path,identity:&Path,
+    id:&str,rate:Option<u64>)->Result<serde_json::Value>{
+    if !matches!(provider,"owncloud"|"nextcloud") || !source_name(source_name_arg) ||
+        !source_name(new_name) || new_name==source_name_arg || expected_bytes==0 ||
+        expected_bytes>8*1024*1024 || expected_sha.len()!=64 ||
+        !expected_sha.bytes().all(|b|b.is_ascii_hexdigit()){
+        return Err("Invalid remote single-file restore or 8 MiB cap".into());
+    }
+    let client=Client::new(config,rate)?;
+    let store=crate::chunk_store::Store::open(root,identity)?;
+    let logical=format!("cloud-dav/{provider}/{source_name_arg}");
+    let data=store.read_single_memory(identity,id,&logical,expected_bytes)?;
+    let expected=expected_sha.to_ascii_lowercase();
+    if hex::encode(Sha256::digest(data.as_slice()))!=expected{
+        return Err("Recovered source differs from independent SHA256".into());
+    }
+    let mut url=Url::parse(&client.config.endpoint)?;
+    {let mut parts=url.path_segments_mut().map_err(|_|"Invalid DAV collection")?;
+     parts.pop_if_empty().push(new_name);}
+    match client.agent.request("HEAD",url.as_str()).set("Authorization",client.auth.as_str()).call(){
+        Err(ureq::Error::Status(404,_))=>{},
+        _=>return Err("Remote restore target is not proven absent; no PUT".into()),
+    }
+    let response=client.agent.request("PUT",url.as_str())
+        .set("Authorization",client.auth.as_str()).set("If-None-Match","*")
+        .set("Content-Type","application/octet-stream")
+        .set("Content-Length",&expected_bytes.to_string())
+        .send(ThrottledReader::new(std::io::Cursor::new(data.as_slice()),client.limits.clone())?);
+    match response{
+        Ok(r) if r.status()==201=>{},
+        Err(ureq::Error::Status(412,_))=>return Err("Remote restore refused overwrite".into()),
+        _=>return Err("Remote restore outcome not confirmed; inspect target before retry".into()),
+    }
+    // Independent GET, not a local or provider metadata-only comparison.
+    let response=client.agent.get(url.as_str()).set("Authorization",client.auth.as_str())
+        .set("Accept-Encoding","identity").call().map_err(|_|"Remote restore GET verification failed; inspect target")?;
+    if response.status()!=200||response.header("Content-Encoding").is_some_and(|s|!s.eq_ignore_ascii_case("identity")){
+        return Err("Remote restore did not return complete unencoded bytes".into());
+    }
+    let proof=std::cell::RefCell::new(SourceProof{bytes:0,hash:Sha256::new()});
+    let guarded=SourceReader{source:response.into_reader(),proof:&proof,limit:expected_bytes};
+    let mut reader=ThrottledReader::new(guarded,client.limits.clone())?;
+    std::io::copy(&mut reader,&mut std::io::sink())?;
+    let p=proof.borrow();
+    if p.bytes!=expected_bytes||hex::encode(p.hash.clone().finalize())!=expected{
+        return Err("Remote restore readback differs; inspect target, do not overwrite".into());
+    }
+    Ok(serde_json::json!({"provider":provider,"remote_file":new_name,"bytes":expected_bytes,
+        "sha256":expected,"create_only":true,"independent_https_readback":true,
+        "plaintext_remote_restore":true,"plaintext_spool":false}))
+}
 #[cfg(test)]
 mod tests{
     #[test] fn pinned_source_rejects_unsafe_names_and_oversize_streams(){

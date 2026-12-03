@@ -84,7 +84,7 @@ fn audit_actor(state:&AppConfig,event:&str,actor:&str) {
         if !meta.file_type().is_file(){return;}
     }
     if let Ok(mut log)=OpenOptions::new().create(true).append(true).open(&state.audit) {
-        let line=json!({"time":chrono::Utc::now().to_rfc3339(),
+        let line=json!({"time":multi_backup_core::utc_time::rfc3339_auto(multi_backup_core::utc_time::now()),
             "event":event,"user":actor});
         let _=writeln!(log,"{}",line);
         let _=log.sync_data();

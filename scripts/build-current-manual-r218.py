@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import os
+from collections import Counter
 import io
 import json
 from html import escape
@@ -82,7 +84,7 @@ def page(c, lang, section, label, title, lead=None):
     c.setFillColor(MUTED)
     c.setFont(REG, 7.6)
     c.drawString(LEFT, 12 * mm, "Multi Backup  |  EUPL-1.2  |  github.com/desalvo/multi-backup")
-    c.drawRightString(W - LEFT, 12 * mm, str(c.getPageNumber() + 1))
+    c.drawRightString(W - LEFT, 12 * mm, str(c.getPageNumber() + (0 if getattr(c,'mb_reserved_cover',False) else 1)))
     y = put(c, p(title, "title"), H - 29 * mm, gap=9)
     if lead:
         y = put(c, p(lead, "lead"), y, gap=11)
@@ -225,7 +227,7 @@ def catalog_page(c, lang, catalog, group, title):
     c.showPage()
 
 
-def build(lang, screenshots, out, catalog, covers):
+def build(lang, screenshots, out, catalog, covers, reserve_approved_cover=False):
     data = list(CHAPTERS[lang])
     anchor = next(i for i, chapter in enumerate(data) if chapter[1] in ("Chiavi, vault e anti-ransomware", "Keys, vault and ransomware protection"))
     data[anchor+1:anchor+1] = vault_chapters(lang)
@@ -233,6 +235,9 @@ def build(lang, screenshots, out, catalog, covers):
     c = canvas.Canvas(str(path), pagesize=A4, pageCompression=1)
     c.setTitle("Multi Backup - " + LABELS[lang]["guide"])
     c.setAuthor("Multi Backup Project")
+    c.mb_reserved_cover=reserve_approved_cover
+    if reserve_approved_cover:
+        c.showPage()  # Filled by the source-bound builder; index already counts it.
     photos = editorial_photos(covers, lang, out)
     # The approved photographic cover is added by the publication step. Page
     # numbers in the visible index already include that cover.
@@ -242,6 +247,8 @@ def build(lang, screenshots, out, catalog, covers):
                for i, chapter in enumerate(data, 1)]
     entries += [(f"A{g}", LABELS[lang]["catalog_titles"][g-1],
                  f"catalog-{g}", len(data)+g) for g in (1, 2)]
+    if reserve_approved_cover:
+        entries.append(("A3","Readiness del catalogo" if lang=="IT" else "Catalog readiness","catalog-summary",len(data)+3))
     per_page = 18
     groups = [entries[i:i+per_page] for i in range(0,len(entries),per_page)]
     index_pages = len(groups)
@@ -267,13 +274,32 @@ def build(lang, screenshots, out, catalog, covers):
     middle = (len(catalog)+1)//2
     for group, part in enumerate((catalog[:middle],catalog[middle:]),1):
         catalog_page(c, lang, part, group, LABELS[lang]["catalog_titles"][group-1])
+    if reserve_approved_cover:
+        c.bookmarkPage("catalog-summary")
+        title="Readiness del catalogo" if lang=="IT" else "Catalog readiness"
+        c.addOutlineEntry(title,"catalog-summary",level=0)
+        y=page(c,lang,LABELS[lang]["reference"],"A3",title)
+        counts=Counter(p[role] for p in catalog for role in ("backup_input","backup_output","restore_input","restore_output"))
+        total=sum(counts.values())
+        for state,color in (("ready",TEAL),("preview",GOLD),("planned",BLUE),("unsupported",MUTED),("experimental",INK)):
+            if not counts[state]:continue
+            c.setFillColor(INK);c.setFont(REG,10)
+            c.drawString(LEFT,y,LABELS[lang]["statuses"][state])
+            x=LEFT+48*mm;w=(WIDTH-62*mm)*counts[state]/total
+            c.setFillColor(color);c.rect(x,y-3,w,13,fill=1,stroke=0)
+            c.setFillColor(INK);c.drawString(x+w+5,y,str(counts[state]))
+            y-=24
+        y=put(c,p("Conteggi dal catalogo compilato; non sono misure di prestazioni." if lang=="IT" else "Counts from compiled catalog; not performance measurements."),y-12)
+        y=put(c,p("Source SHA: "+os.environ.get("MB_DOC_SOURCE_SHA","unknown")+" / CI "+os.environ.get("MB_DOC_RUN_ID","local"),"caption"),y)
+        c.showPage()
     c.save()
     for photo in photos:
         photo.unlink()
     with fitz.open(path) as doc:
-        assert len(doc)==len(data)+index_pages+2
-        assert len(doc.get_toc())==len(data)+index_pages+2
+        assert len(doc)==len(data)+index_pages+2+2*int(reserve_approved_cover)
+        assert len(doc.get_toc())==len(data)+index_pages+2+int(reserve_approved_cover)
         for i, pg in enumerate(doc):
+            if i==0 and reserve_approved_cover:continue
             assert pg.get_text().strip(), (path,i)
             assert all(b[0]>=0 and b[1]>=0 and b[2]<=pg.rect.width+1 and b[3]<=pg.rect.height+1
                        for b in pg.get_text("blocks")), (path,i,"text outside page")
@@ -285,12 +311,13 @@ def main():
     parser.add_argument("--screenshots", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--catalog", type=Path, required=True)
+    parser.add_argument("--reserve-approved-cover",action="store_true")
     parser.add_argument("--covers", type=Path, default=Path("docs/assets/approved-photographic-covers.zip"))
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     catalog = json.loads(args.catalog.read_text())
     for lang in ("IT", "EN"):
-        build(lang,args.screenshots,args.out,catalog,args.covers)
+        build(lang,args.screenshots,args.out,catalog,args.covers,args.reserve_approved_cover)
 
 
 if __name__ == "__main__":

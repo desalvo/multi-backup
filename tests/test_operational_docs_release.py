@@ -33,6 +33,9 @@ class ReleaseDocsTest(unittest.TestCase):
             (self.src / name).write_bytes(b"%PDF-1.4\nfixture")
         self.manifest = {
             "schema": 1, "sha": SHA, "run_id": "123", "providers": 1, "diagrams": 1,
+            "approved_cover_ref": COLLECTOR.APPROVED_REF,
+            "approved_covers": {n: {k:"a"*64 for k in ("reference_pdf_sha256","bundle_sha256","render_sha256")} for n in COLLECTOR.PDF_NAMES},
+            "visuals": {n:{"photographic_inserts":2,"readiness_charts":1,"screenshots":12,"diagrams":21} for n in COLLECTOR.PDF_NAMES},
             "role_counts": {"ready": 2, "planned": 1, "unsupported": 1},
             "inputs": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in self.inputs.glob("*.json")},
             "pdf_sha256": {n: COLLECTOR.digest(self.src / n) for n in COLLECTOR.PDF_NAMES},
@@ -90,6 +93,16 @@ class ReleaseDocsTest(unittest.TestCase):
 
     def test_incomplete_manifest(self):
         self.manifest["pdf_sha256"].pop(next(iter(COLLECTOR.PDF_NAMES)))
+        self.save()
+        self.rejected()
+
+    def test_missing_approved_cover(self):
+        self.manifest['approved_covers'].pop(next(iter(COLLECTOR.PDF_NAMES)))
+        self.save()
+        self.rejected()
+
+    def test_incomplete_visual_inventory(self):
+        self.manifest['visuals'][next(iter(COLLECTOR.PDF_NAMES))]['photographic_inserts']=0
         self.save()
         self.rejected()
 

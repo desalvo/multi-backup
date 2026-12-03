@@ -10,6 +10,11 @@ import argparse
 from collections import Counter
 import hashlib
 import html
+import io
+import tempfile
+from zipfile import ZipFile
+import fitz
+from PIL import Image as PILImage
 import json
 import os
 from pathlib import Path
@@ -56,6 +61,10 @@ PALE = colors.HexColor("#f1f5f8")
 STAGE_COLORS = {"ready":"#dcefe1","preview":"#fff0c7","planned":"#f2e0d7",
                 "unsupported":"#e7ebef","experimental":"#e7e1fb"}
 STYLES = None
+APPROVED_REF = "cbf6cde3f00701ce5a81d068330653f3b851578a"
+APPROVED_ZIP = "docs/assets/approved-photographic-covers.zip"
+COVER_NAMES = {"it":"Multi-Backup-Manuale-Utente-IT.pdf", "en":"Multi-Backup-User-Manual-EN.pdf"}
+
 
 
 def load(name):
@@ -139,6 +148,98 @@ class AtlasDiagram(Flowable):
             prev=coords
 
 
+def approved_media(directory, lang):
+    """Use the exact published approved first page, and artwork from approved ZIP."""
+    name=COVER_NAMES[lang]
+    raw=subprocess.check_output(["git","show",APPROVED_REF+":docs/manuals/"+name],cwd=ROOT)
+    bundle=subprocess.check_output(["git","show",APPROVED_REF+":"+APPROVED_ZIP],cwd=ROOT)
+    with fitz.open(stream=raw,filetype="pdf") as source:
+        if source.page_count<2 or not source[0].get_images(full=True):
+            raise ValueError("Approved photographic cover missing")
+        cover_path=directory/("cover-"+lang+".pdf")
+        with fitz.open() as cover:
+            cover.insert_pdf(source,from_page=0,to_page=0)
+            cover.save(cover_path)
+    photos=[]
+    with ZipFile(io.BytesIO(bundle)) as z:
+        hashes=dict((name,digest) for digest,name in
+                    (line.split("  ",1) for line in z.read("SHA256SUMS").decode("ascii").splitlines()))
+        for i, member in enumerate((name,"Multi-Backup-Brochure-"+lang.upper()+".pdf")):
+            data=z.read(member)
+            if hashlib.sha256(data).hexdigest()!=hashes.get(member):
+                raise ValueError("Approved artwork checksum mismatch")
+            with fitz.open(stream=data,filetype="pdf") as source:
+                image_ref=max(source[0].get_images(full=True),key=lambda x:x[2]*x[3])[0]
+                with PILImage.open(io.BytesIO(source.extract_image(image_ref)["image"])) as img:
+                    img=img.convert("RGB");w,h=img.size
+                    ch=min(h,int(w*.36));top=max(0,min(h-ch,int(h*.56-ch/2)))
+                    path=directory/f"editorial-{lang}-{i}.jpg"
+                    img.crop((0,top,w,top+ch)).save(path,quality=92)
+                    photos.append(path)
+    return cover_path,photos,hashlib.sha256(raw).hexdigest(),hashlib.sha256(bundle).hexdigest()
+
+
+def cover_fingerprint(page):
+    pix=page.get_pixmap(matrix=fitz.Matrix(1,1),alpha=False)
+    return hashlib.sha256(pix.samples).hexdigest()
+
+
+def apply_approved_cover(path,approved):
+    """Fill the reserved first page, preserving internal links and TOC page numbers."""
+    tmp=path.with_suffix(".covered.pdf")
+    with fitz.open(path) as doc, fitz.open(approved) as source:
+        if doc[0].get_text().strip() or doc[0].get_images():
+            raise ValueError("Cover reservation is not blank")
+        if abs(doc[0].rect.width-source[0].rect.width)>1 or abs(doc[0].rect.height-source[0].rect.height)>1:
+            raise ValueError("Approved cover has unexpected page size")
+        original=cover_fingerprint(source[0])
+        doc[0].show_pdf_page(doc[0].rect,source,0,keep_proportion=False)
+        doc.save(tmp,garbage=4,deflate=True)
+    with fitz.open(tmp) as doc:
+        actual=cover_fingerprint(doc[0])
+        if actual!=original:
+            # Tiny PDF page-box rounding can differ; require strict visual similarity.
+            with fitz.open(approved) as source:
+                a=source[0].get_pixmap(matrix=fitz.Matrix(1,1),alpha=False)
+                b=doc[0].get_pixmap(matrix=fitz.Matrix(1,1),alpha=False)
+                if (a.width,a.height)!=(b.width,b.height):
+                    raise ValueError("Cover dimensions changed")
+                from PIL import ImageChops, ImageStat
+                ia=PILImage.frombytes("RGB",(a.width,a.height),a.samples)
+                ib=PILImage.frombytes("RGB",(b.width,b.height),b.samples)
+                if max(ImageStat.Stat(ImageChops.difference(ia,ib)).mean)>0.25:
+                    raise ValueError("Approved cover visually changed")
+        if not doc[0].get_images(full=True) or not doc.get_toc():
+            raise ValueError("Missing cover photography or document navigation")
+    tmp.replace(path)
+    return actual
+
+
+def photo_panel(story, path, lang):
+    pic=Image(str(path))
+    factor=min(170*mm/pic.imageWidth,52*mm/pic.imageHeight)
+    pic.drawWidth=pic.imageWidth*factor;pic.drawHeight=pic.imageHeight*factor
+    pic.hAlign="CENTER"
+    story.extend([Spacer(1,4*mm),pic,para("Inserto fotografico: materiale grafico approvato, non screenshot." if lang=="it" else
+                  "Photographic insert: approved artwork, not a screenshot.","small")])
+
+
+class ReadinessChart(Flowable):
+    def __init__(self, counts, lang):
+        super().__init__();self.counts=counts;self.lang=lang
+        self.width=170*mm;self.height=43*mm
+    def draw(self):
+        c=self.canv;total=sum(self.counts.values())
+        for i,key in enumerate(k for k in ("ready","preview","planned","unsupported","experimental") if self.counts.get(k)):
+            y=self.height-12-i*21
+            label=STATE_LABELS[self.lang][key]
+            c.setFont("MB",9);c.setFillColor(NAVY);c.drawString(0,y,label)
+            x=118;w=(self.width-x-38)*self.counts[key]/total
+            c.setFillColor(colors.HexColor(STAGE_COLORS[key]));c.setStrokeColor(MUTED)
+            c.rect(x,y-3,w,12,fill=1,stroke=1)
+            c.setFillColor(NAVY);c.drawString(x+w+5,y,str(self.counts[key]))
+
+
 class Manual(BaseDocTemplate):
     def __init__(self, path, title, revision, lang):
         super().__init__(str(path),pagesize=A4,leftMargin=20*mm,rightMargin=20*mm,
@@ -147,6 +248,8 @@ class Manual(BaseDocTemplate):
         self.addPageTemplates(PageTemplate(id="body",frames=[Frame(self.leftMargin,self.bottomMargin,
              self.width,self.height,leftPadding=0,rightPadding=0,topPadding=0,bottomPadding=0)],onPage=self.decorate))
     def decorate(self,c,doc):
+        if doc.page==1:
+            return
         w,h=A4
         c.setStrokeColor(TEAL);c.setLineWidth(1)
         c.line(20*mm,h-15*mm,w-20*mm,h-15*mm)
@@ -172,7 +275,7 @@ def toc(story, lang):
 
 
 def cover(story, title, sub, lang, metadata, counts):
-    story.extend([Spacer(1,18*mm),para("MULTI BACKUP","subtitle"),para(title,"title"),
+    story.extend([Spacer(1,1),PageBreak(),Spacer(1,18*mm),para("MULTI BACKUP","subtitle"),para(title,"title"),
                   para(sub,"subtitle"),Spacer(1,9*mm)])
     text = (
         "Edizione di sviluppo - non certifica la RC. READY indica soltanto il perimetro documentato. "
@@ -271,11 +374,12 @@ SCREENSHOTS = {
 }
 
 
-def add_screenshots(story, screenshots, lang):
+def add_screenshots(story, screenshots, lang, selected=None):
     if screenshots is None:
         return
     it=lang=="it"
     for filename, labels in SCREENSHOTS.items():
+        if selected is not None and filename not in selected:continue
         title=labels[0 if it else 1]
         p=screenshots/filename
         if not p.is_file() or p.is_symlink() or p.stat().st_size<12000:
@@ -297,7 +401,7 @@ def add_screenshots(story, screenshots, lang):
                       PageBreak()])
 
 
-def build_server(path, lang, metadata, catalog, workflows, general, usages, counts, screenshots=None):
+def build_server(path, lang, metadata, catalog, workflows, general, usages, counts, screenshots, architecture, photos):
     it=lang=="it"
     title="Manuale operativo server" if it else "Server operations handbook"
     story=[]
@@ -307,9 +411,16 @@ def build_server(path, lang, metadata, catalog, workflows, general, usages, coun
         for b in section["blocks"]:
             block(story,b["title"][lang],b["text"][lang])
         story.append(PageBreak())
+    # Separate visual pages avoid shrinking practical instructions.
+    for j,key in enumerate(("roles","chain","identity","release")):
+        d=next(x for x in architecture if x["id"]==key)
+        story.extend([para(d["title"][lang],"h1"),AtlasDiagram(d["levels"]),Spacer(1,4*mm),para(d["text"][lang])])
+        if j<2:photo_panel(story,photos[j],lang)
+        story.append(PageBreak())
     add_screenshots(story,screenshots,lang)
     story.extend([para("Matrice dei ruoli" if it else "Role matrix","h1"),
                   para("* READY circoscritto; consultare la scheda. Non implica disponibilità in ogni GUI o coppia." if it else "* Scoped READY; see individual sheet. Does not imply all GUIs/pairs are supported.")])
+    story.extend([ReadinessChart(counts,lang),para("Conteggi dal catalogo compilato, non misure di performance." if it else "Compiled catalog counts, not performance measurements.","small"),PageBreak(),para("Tabella dei ruoli" if it else "Role table","h1")])
     for offset in range(0,len(catalog),18):
         if offset:
             story.extend([PageBreak(),para("Matrice dei ruoli (continua)" if it else "Role matrix (continued)","h1")])
@@ -350,7 +461,7 @@ def build_server(path, lang, metadata, catalog, workflows, general, usages, coun
     Manual(path,"Server guide",metadata["sha"][:12]+"  |  "+lang.upper(),lang).multiBuild(story)
 
 
-def build_architecture(path,lang,metadata,architecture,counts):
+def build_architecture(path,lang,metadata,architecture,counts,screenshots,photos):
     it=lang=="it";title="Architettura di Multi Backup" if it else "Multi Backup architecture"
     story=[]
     cover(story,title,("Atlante tecnico / "+str(len(architecture))+" diagrammi ricostruiti") if it else
@@ -362,6 +473,12 @@ def build_architecture(path,lang,metadata,architecture,counts):
                       para(s["text"][lang]),
                       para("Schema logico: frecce di dipendenza/ordine, non cablaggio o topologia fisica." if it else
                            "Logical diagram: arrows indicate dependency/order, not physical wiring or topology.","small"),PageBreak()])
+    story.extend([para("Qualificazione dei ruoli" if it else "Role qualification","h1"),
+                  ReadinessChart(counts,lang),para("Conteggi effettivi del catalogo, non benchmark." if it else "Actual catalog counts, not benchmarks.","small")])
+    for photo in photos:photo_panel(story,photo,lang)
+    story.append(PageBreak())
+    # Architecture UI references use the exact same source captures as the handbook.
+    add_screenshots(story,screenshots,lang,("web-cluster-fixture.png","desktop-plugins.png","desktop-vault.png"))
     story.pop()
     Manual(path,"Architecture",metadata["sha"][:12]+"  |  "+lang.upper(),lang).multiBuild(story)
 
@@ -400,13 +517,47 @@ def main():
         return
     register_fonts()
     args.out.mkdir(parents=True,exist_ok=True)
-    for lang in ("it","en"):
-        suffix=lang.upper()
-        build_server(args.out/("Multi-Backup-Server-Operations-"+suffix+".pdf"),lang,metadata,catalog,workflows,general,usages,counts,args.screenshots)
-        build_architecture(args.out/("Multi-Backup-Architecture-"+suffix+".pdf"),lang,metadata,architecture,counts)
+    if args.screenshots is None:
+        raise SystemExit("Exact-source screenshots required for publication")
+    metadata["approved_cover_ref"]=APPROVED_REF
+    metadata["approved_covers"]={}
+    metadata["visuals"]={}
+    from manual_content import CHAPTERS
+    from manual_vault_content import chapters as vault_chapters
+    with tempfile.TemporaryDirectory(prefix="mb-approved-artwork-") as temp:
+        bundle_path=Path(temp)/"approved-covers.zip"
+        bundle_path.write_bytes(subprocess.check_output(["git","show",APPROVED_REF+":"+APPROVED_ZIP],cwd=ROOT))
+        subprocess.run([os.sys.executable,str(ROOT/"scripts/build-current-manual-r218.py"),
+            "--screenshots",str(args.screenshots.resolve()),"--out",str(args.out.resolve()),
+            "--catalog",str(args.catalog.resolve()),"--covers",str(bundle_path),
+            "--reserve-approved-cover"],check=True,cwd=ROOT,
+            env={**os.environ,"MB_DOC_SOURCE_SHA":args.sha,"MB_DOC_RUN_ID":args.run_id})
+        for lang in ("it","en"):
+            suffix=lang.upper()
+            approved,photos,source_hash,bundle_hash=approved_media(Path(temp),lang)
+            server=args.out/("Multi-Backup-Server-Operations-"+suffix+".pdf")
+            atlas=args.out/("Multi-Backup-Architecture-"+suffix+".pdf")
+            build_server(server,lang,metadata,catalog,workflows,general,usages,counts,args.screenshots,architecture,photos)
+            build_architecture(atlas,lang,metadata,architecture,counts,args.screenshots,photos)
+            legacy=args.out/COVER_NAMES[lang]
+            visuals=Counter(ch[-1][0] for ch in [*CHAPTERS[suffix],*vault_chapters(suffix)] if ch[-1])
+            if visuals["screen"]<6 or visuals["photo"]<2 or visuals["diagram"]+visuals["vault_vector"]<4:
+                raise ValueError("Insufficient illustrated user guide content")
+            for path,screen_count,diagram_count,photo_count in ((server,12,4,2),(atlas,3,len(architecture),2),(legacy,visuals["screen"],visuals["diagram"]+visuals["vault_vector"],visuals["photo"])):
+                rendered=apply_approved_cover(path,approved)
+                with fitz.open(path) as doc:
+                    if sum(bool(page.get_images(full=True)) for page in doc)<screen_count+photo_count+1:
+                        # Architecture has two inserts on one page, so count image occurrences.
+                        if sum(len(page.get_images(full=True)) for page in doc)<screen_count+photo_count+1:
+                            raise ValueError("Missing illustrations or screenshots")
+                    metadata["visuals"][path.name]={"pages":len(doc),"screenshots":screen_count,
+                        "diagrams":diagram_count,"photographic_inserts":photo_count,"readiness_charts":1}
+                metadata["approved_covers"][path.name]={"reference_pdf_sha256":source_hash,
+                    "bundle_sha256":bundle_hash,"render_sha256":rendered}
+
     metadata["pdf_sha256"]={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(args.out.glob("*.pdf"))}
     (args.out/"DOCUMENTATION-MANIFEST.json").write_text(json.dumps(metadata,indent=2)+"\n")
-    print("Built four source-bound PDFs")
+    print("Built six source-bound PDFs")
 
 
 if __name__=="__main__":

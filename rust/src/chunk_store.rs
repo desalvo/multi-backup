@@ -548,6 +548,32 @@ impl Store {
         snapshots.sort_by(|a,b|a.id.cmp(&b.id));
         Ok(snapshots)
     }
+    /// Bounded exact single-file recovery for explicitly authorized remote
+    /// create-only restore. No temporary plaintext file; zeroize held buffers.
+    /// This does not grant authorization or bypass caller/provider policy.
+    pub(crate) fn read_single_memory(&self,identity:&Path,id:&str,exact_path:&str,
+        expected_bytes:u64)->Res<zeroize::Zeroizing<Vec<u8>>>{
+        const LIMIT:u64=8*1024*1024;
+        if !safe_path(exact_path)||expected_bytes==0||expected_bytes>LIMIT{
+            return Err("Invalid exact single-file recovery path or 8 MiB limit".into());
+        }
+        let _reader_guard=self.app_lock()?;
+        let manifest=self.load(identity,id)?;
+        if manifest.entries.len()!=1||manifest.entries[0].path!=exact_path||
+            manifest.entries[0].bytes!=expected_bytes{
+            return Err("Expected exactly the independently identified single source file".into());
+        }
+        let mut out=zeroize::Zeroizing::new(Vec::with_capacity(expected_bytes as usize));
+        for chunk in &manifest.entries[0].chunks{
+            let plain=zeroize::Zeroizing::new(self.read_chunk(identity,chunk)?);
+            if out.len().checked_add(plain.len()).is_none_or(|n|n>expected_bytes as usize){
+                return Err("Recovered chunk length exceeds pinned source".into());
+            }
+            out.extend_from_slice(&plain);
+        }
+        if out.len()!=expected_bytes as usize{return Err("Recovered file has wrong length".into());}
+        Ok(out)
+    }
     /// Restore a file, folder, or whole logical backup into a fresh directory.
     pub fn restore(&self, identity: &Path, id: &str, selection: Option<&str>,
                    dest: &Path) -> Res<usize> {

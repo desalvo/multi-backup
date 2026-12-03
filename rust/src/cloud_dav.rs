@@ -125,6 +125,18 @@ pub fn backup_source(config:Config,filename:&str,expected_bytes:u64,expected_sha
     webdav_output::backup_source_limited(config.webdav(),&config.provider,filename,
         expected_bytes,expected_sha,root,identity,label,config.max_transfer_bps)
 }
+/// Restore exactly one independently identified source to a NEW remote
+/// filename. The explicit confirmation includes provider, account and target.
+pub fn restore_source(config:Config,source_name:&str,new_name:&str,expected_bytes:u64,
+    expected_sha:&str,root:&Path,identity:&Path,id:&str,confirmation:&str)->Result<serde_json::Value>{
+    config.validate()?;
+    if confirmation!=format!("NEW-DAV:{}:{}:{}",config.provider,config.username,new_name){
+        return Err("Explicit new DAV target confirmation mismatch".into());
+    }
+    config.status_attestation()?;
+    webdav_output::restore_source_limited(config.webdav(),&config.provider,source_name,new_name,
+        expected_bytes,expected_sha,root,identity,id,config.max_transfer_bps)
+}
 #[cfg(test)]
 mod tests{
     use super::*;

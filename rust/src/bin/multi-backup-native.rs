@@ -15,6 +15,7 @@ fn usage() -> &'static str {
        multi-backup-native updates check|stage --channel rc|stable|early-release [--directory PRIVATE]\n\
        multi-backup-native updates activate-portable --active DIR --candidate DIR --rollback NEW_DIR --binary REL --expected-sha256 SHA (APP STOPPED; portable only)\n\
        multi-backup-native updates rollback-portable --active DIR --rollback DIR --rejected NEW_DIR --binary REL --expected-sha256 OLD_SHA (APP STOPPED)\n\
+       multi-backup-native plugins cloud-dav-source-restore --config OWNER_ONLY.json --filename SOURCE_FILE --new-filename NEW_FILE --expected-bytes N --expected-sha256 SHA --root STORE --identity AGE_KEY --id HASH --confirm-target NEW-DAV:PROVIDER:USER:NEW_FILE [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins cloud-dav-source-backup --config OWNER_ONLY.json --filename SOURCE_FILE --expected-bytes N --expected-sha256 SHA --root STORE --identity AGE_KEY --label LABEL [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins {ssh-output,cloud-dav}-backup --config OWNER_ONLY.json --source DIR --filename NAME.tar.gz.age --recipient AGE_RECIPIENT --identity AGE_KEY [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins {ssh-output,cloud-dav}-restore --config OWNER_ONLY.json --filename NAME.tar.gz.age --identity AGE_KEY --destination NEW_DIR [--max-transfer-bps RATE] [--json]\n\
@@ -797,6 +798,20 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             flags.get("--top-namespace").copied().unwrap_or(""),&limits)?;
         if json {println!("{}",serde_json::to_string_pretty(&backup)?);}
         else {println!("Pinned SSH input encrypted and verified: {}",backup.id);}
+        return Ok(());
+    }
+    if family=="plugins" && command=="cloud-dav-source-restore" {
+        if password_stdin{return Err("Cloud DAV credentials require explicit configured credentials".into());}
+        accepted(&flags,&["--config","--filename","--new-filename","--expected-bytes","--expected-sha256","--root","--identity","--id","--confirm-target","--max-transfer-bps"])?;
+        let mut cfg=cloud_dav::Config::load(Path::new(required(&flags,"--config")?))?;
+        if let Some(rate)=flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?{
+            cfg.max_transfer_bps=Some(cfg.max_transfer_bps.map_or(rate,|old|old.min(rate)));
+        }
+        let result=cloud_dav::restore_source(cfg,required(&flags,"--filename")?,required(&flags,"--new-filename")?,
+            required(&flags,"--expected-bytes")?.parse()?,required(&flags,"--expected-sha256")?,
+            Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),
+            required(&flags,"--id")?,required(&flags,"--confirm-target")?)?;
+        if json{println!("{}",serde_json::to_string_pretty(&result)?);}else{println!("New cloud DAV file restored and independently verified");}
         return Ok(());
     }
     if family=="plugins" && command=="cloud-dav-source-backup" {

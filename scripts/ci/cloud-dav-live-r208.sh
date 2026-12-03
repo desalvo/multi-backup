@@ -177,6 +177,27 @@ if MULTI_BACKUP_WEBDAV_PASSWORD=invalid source_backup "$W/owner.json" "$SOURCE_N
 cmp "$W/source-before.json" "$W/source-after.json"
 curl -fsS -u "$ACCOUNT:$PASSWORD" "$DAV$SOURCE_NAME" > "$W/source-independent-readback"
 cmp "$W/source/blob.bin" "$W/source-independent-readback"
+# Explicit plaintext remote recovery, distinct target, full digest readback.
+TARGET_NAME=mb-recovered-r259.bin
+restore_source(){
+ "$CLI" plugins cloud-dav-source-restore --config "$W/owner.json" --filename "$SOURCE_NAME" \
+   --new-filename "$TARGET_NAME" --expected-bytes "$SOURCE_BYTES" --expected-sha256 "$1" \
+   --root "$W/source-store" --identity "$2" --id "$SOURCE_ID" --confirm-target "$3" \
+   --max-transfer-bps 10485760 --json
+}
+CONFIRM="NEW-DAV:$PROVIDER:$ACCOUNT:$TARGET_NAME"
+if restore_source "$SOURCE_SHA" "$W/key" INVALID;then echo 'FAIL wrong confirmation';exit 1;fi
+if restore_source "$(printf '%064d' 0)" "$W/key" "$CONFIRM";then echo 'FAIL wrong recovery digest';exit 1;fi
+if restore_source "$SOURCE_SHA" "$W/wrongkey" "$CONFIRM";then echo 'FAIL wrong recovery key';exit 1;fi
+if curl -fsS -u "$ACCOUNT:$PASSWORD" "$DAV$TARGET_NAME" >/dev/null 2>&1;then echo 'FAIL target exists after negatives';exit 1;fi
+restore_source "$SOURCE_SHA" "$W/key" "$CONFIRM" > "$W/remote-restore.json"
+jq -e '.create_only and .independent_https_readback and .plaintext_remote_restore and (.plaintext_spool|not)' "$W/remote-restore.json"
+curl -fsS -u "$ACCOUNT:$PASSWORD" "$DAV$TARGET_NAME" > "$W/remote-restore-independent"
+cmp "$W/source/blob.bin" "$W/remote-restore-independent"
+if restore_source "$SOURCE_SHA" "$W/key" "$CONFIRM";then echo 'FAIL remote overwrite';exit 1;fi
+curl -fsS -u "$ACCOUNT:$PASSWORD" "$DAV$TARGET_NAME" > "$W/remote-restore-after"
+cmp "$W/source/blob.bin" "$W/remote-restore-after"
+echo "PASS genuine $PROVIDER bounded create-only plaintext remote restore, negative key/hash/confirmation and overwrite"
 echo "PASS genuine $PROVIDER pinned read-only source, age chunks, independent byte recovery and negative source tests"
 echo "PASS real $PROVIDER Docker HTTP backend through strict HTTPS CA-verified reverse proxy, native Rust age ciphertext PUT/GET, SHA, no overwrite, independent local decrypt/restore"
 echo "NOT CERTIFIED provider source file revisions/shares/ACL, calendar/contact app metadata, enterprise HA or distributed transaction snapshots"

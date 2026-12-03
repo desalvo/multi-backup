@@ -35,7 +35,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends fonts-dejavu-core poppler-utils libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libxkbcommon-x11-dev libasound2-dev libgl1-mesa-dri xvfb xauth imagemagick x11-utils libwayland-dev libgl1-mesa-dev libx11-dev libxi-dev
           python3 -m venv .docs-venv
-          .docs-venv/bin/pip install --disable-pip-version-check 'reportlab>=4.2,<5' 'Pillow>=13,<14' 'playwright>=1.55,<2'
+          .docs-venv/bin/pip install --disable-pip-version-check 'reportlab>=4.2,<5' 'Pillow>=13,<14' 'playwright>=1.55,<2' 'pymupdf>=1.24,<2'
           timeout 180 .docs-venv/bin/python -m playwright install --only-shell chromium
       - name: Compile exact native provider catalog
         run: |
@@ -68,14 +68,23 @@ jobs:
               pdftoppm -f 1 -l 1 -r 100 -png "$file" "/tmp/$name-$lang"
             done
           done
+          for file in documentation/Multi-Backup-Manuale-Utente-IT.pdf documentation/Multi-Backup-User-Manual-EN.pdf; do
+            test -s "$file"
+            pdfinfo "$file" | grep -E '^Pages:'
+          done
           python3 - <<'PY'
           import hashlib,json,os
           from pathlib import Path
           p=Path("documentation")
           m=json.loads((p/"DOCUMENTATION-MANIFEST.json").read_text())
           assert m["sha"]==os.environ["GITHUB_SHA"]
-          assert len(m["pdf_sha256"])==4
+          assert len(m["pdf_sha256"])==6
           assert len(m["screenshots_sha256"])==12
+          assert len(m["approved_covers"])==6
+          assert len(m["visuals"])==6
+          for name, visuals in m["visuals"].items():
+              assert visuals["photographic_inserts"]>=2 and visuals["readiness_charts"]==1
+              assert visuals["screenshots"]>=3 and visuals["diagrams"]>=4
           for name,digest in m["pdf_sha256"].items():
               assert hashlib.sha256((p/name).read_bytes()).hexdigest()==digest
           print("PASS exact-source documentation manifest",m["providers"],m["diagrams"])
@@ -84,7 +93,7 @@ jobs:
         run: |
           python3 -m unittest discover -s tests -p test_operational_docs_release.py -v
           mkdir /tmp/mb-doc-release
-          python3 scripts/ci/collect-operational-docs.py --source documentation --target /tmp/mb-doc-release --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
+          .docs-venv/bin/python scripts/ci/collect-operational-docs.py --source documentation --target /tmp/mb-doc-release --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
       - name: Upload source-matched manuals and readiness matrix
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

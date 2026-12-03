@@ -336,40 +336,42 @@
     "it": {
       "source": "Account ownCloud, endpoint prodotto HTTPS verificato; rclone per singolo file B-In preview. Nuovo candidato B-In nativo: file ordinario nella radice DAV dell'account, lunghezza e SHA256 acquisiti indipendentemente.",
       "backup": "Per deposito usa profilo cloud-dav e archivio age condizionale create-only con readback. Per B-In usa cloud-dav-source-backup con profilo privato, nome, dimensione, digest, store inizializzato e identità age; nessun file temporaneo in chiaro.",
-      "restore": "Recupera archivio con cloud-dav in nuova directory, verifica hash; no plaintext restore remoto. Per il nuovo B-In usa storage verify e storage restore in directory nuova; confronta il digest indipendente. La qualifica B-In resta Preview fino al collaudo.",
+      "restore": "Recupera archivio con cloud-dav in nuova directory, verifica hash; no plaintext restore remoto. Per il nuovo B-In usa storage verify e storage restore in directory nuova; confronta il digest indipendente. La qualifica B-In resta Preview fino al collaudo. Candidato R-Out: cloud-dav-source-restore per un singolo file fino a 8 MiB verso un nome nuovo nella radice DAV, con conferma esplicita, digest e readback; nessuno spool plaintext, nessuna sovrascrittura. Non ancora qualificato.",
       "retention": "Retention store, ricevuta archivio; non eliminare sorgente ownCloud."
     },
     "en": {
       "source": "ownCloud account, product-attested HTTPS endpoint; rclone single-file B-In preview. New native B-In candidate: ordinary file in the account DAV root, independently obtained size and SHA256.",
       "backup": "Use cloud-dav profile for conditional create-only age archive output with readback. For B-In use cloud-dav-source-backup with a private profile, filename, size, digest, initialized store and age identity; no plaintext spool.",
-      "restore": "Recover cloud-dav archive to new directory and verify hash; no remote plaintext restore. For new B-In use storage verify and storage restore to a new directory; compare independent digest. B-In remains Preview until acceptance.",
+      "restore": "Recover cloud-dav archive to new directory and verify hash; no remote plaintext restore. For new B-In use storage verify and storage restore to a new directory; compare independent digest. B-In remains Preview until acceptance. Candidate R-Out: cloud-dav-source-restore for one file up to 8 MiB into a new DAV root name, explicit confirmation, digest and readback; no plaintext spool or overwrite. Not yet qualified.",
       "retention": "Store retention and archive receipt; do not delete ownCloud source."
     },
     "commands": [
       "cloud-file-import",
       "cloud-dav-backup",
       "cloud-dav-restore",
-      "cloud-dav-source-backup"
+      "cloud-dav-source-backup",
+      "cloud-dav-source-restore"
     ]
   },
   "nextcloud": {
     "it": {
       "source": "Account Nextcloud, endpoint prodotto HTTPS verificato; rclone per singolo file B-In preview. Nuovo candidato B-In nativo: file ordinario nella radice DAV dell'account, lunghezza e SHA256 acquisiti indipendentemente.",
       "backup": "Per deposito usa cloud-dav, PUT create-only di archivio age e verifica GET. Per B-In usa cloud-dav-source-backup con profilo privato, nome, dimensione, digest, store inizializzato e identità age; nessun file temporaneo in chiaro.",
-      "restore": "Recupera archivio con cloud-dav e decifra in directory nuova; no restore plaintext sul cloud. Per il nuovo B-In usa storage verify e storage restore in directory nuova; confronta il digest indipendente. La qualifica B-In resta Preview fino al collaudo.",
+      "restore": "Recupera archivio con cloud-dav e decifra in directory nuova; no restore plaintext sul cloud. Per il nuovo B-In usa storage verify e storage restore in directory nuova; confronta il digest indipendente. La qualifica B-In resta Preview fino al collaudo. Candidato R-Out: cloud-dav-source-restore per un singolo file fino a 8 MiB verso un nome nuovo nella radice DAV, con conferma esplicita, digest e readback; nessuno spool plaintext, nessuna sovrascrittura. Non ancora qualificato.",
       "retention": "Retention store, ricevute e policy Nextcloud distinte."
     },
     "en": {
       "source": "Nextcloud account, product-attested HTTPS endpoint; rclone single-file B-In preview. New native B-In candidate: ordinary file in the account DAV root, independently obtained size and SHA256.",
       "backup": "Use cloud-dav conditional create-only age PUT and verified GET for output. For B-In use cloud-dav-source-backup with a private profile, filename, size, digest, initialized store and age identity; no plaintext spool.",
-      "restore": "Recover cloud-dav archive and decrypt to new directory; no cloud plaintext restore. For new B-In use storage verify and storage restore to a new directory; compare independent digest. B-In remains Preview until acceptance.",
+      "restore": "Recover cloud-dav archive and decrypt to new directory; no cloud plaintext restore. For new B-In use storage verify and storage restore to a new directory; compare independent digest. B-In remains Preview until acceptance. Candidate R-Out: cloud-dav-source-restore for one file up to 8 MiB into a new DAV root name, explicit confirmation, digest and readback; no plaintext spool or overwrite. Not yet qualified.",
       "retention": "Store retention, receipts and separate Nextcloud policies."
     },
     "commands": [
       "cloud-file-import",
       "cloud-dav-backup",
       "cloud-dav-restore",
-      "cloud-dav-source-backup"
+      "cloud-dav-source-backup",
+      "cloud-dav-source-restore"
     ]
   },
   "rbd": {
