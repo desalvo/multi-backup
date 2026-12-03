@@ -78,6 +78,21 @@ class CandidateBundle(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.build()
 
+    def test_new_native_contracts_cannot_be_missing_or_skipped(self):
+        for family in ("clustered_vault_native_contract", "signed_module_native_contract",
+                       "release_notification_contract"):
+            for state in ("failure", "cancelled", "skipped", None):
+                with self.subTest(family=family, state=state):
+                    self.report["jobs"] = dict.fromkeys(rc.REQUIRED_FAMILIES, "success")
+                    if state is None:
+                        del self.report["jobs"][family]
+                    else:
+                        self.report["jobs"][family] = state
+                    self.save()
+                    with self.assertRaises(ValueError):
+                        self.build()
+                    self.assertFalse(self.out.exists())
+
     def test_missing_family_blocks(self):
         self.report["jobs"].pop("bounded_ready")
         self.save()
