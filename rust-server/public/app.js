@@ -776,6 +776,7 @@ async function refreshPluginCatalog(force=false){
   const list=document.getElementById("plugin-catalog-list");
   const banner=document.getElementById("plugin-update-banner");
   const refresh=document.getElementById("plugin-catalog-refresh");
+  if(refresh.disabled)return;
   refresh.disabled=true;
   list.replaceChildren();banner.replaceChildren();banner.hidden=true;
   try{
