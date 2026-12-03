@@ -577,6 +577,7 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
         };
         println!("{}",serde_json::to_string_pretty(&receipt)?);return Ok(());
     }
+    #[cfg(target_os="linux")]
     if family=="plugins" && command=="pve-restore-new-guest" {
         if password_stdin{return Err("PVE restore requires age identity file".into());}
         accepted(&flags,&["--root","--identity","--id","--new-guest-id",
