@@ -279,7 +279,7 @@ mod resource_access_tests {
     fn catalog_has_exact_default_access_classes() {
         let count = |scope| CATALOG.iter().filter(|p| p.access_scope == scope).count();
         assert_eq!((count(AccessScope::Personal), count(AccessScope::Hybrid),
-                    count(AccessScope::Administrative)), (10, 16, 10));
+                    count(AccessScope::Administrative)), (10, 16, 11));
         for id in ["github", "dropbox", "icloud", "google-drive", "onedrive",
                    "owncloud", "nextcloud", "webdav", "alfresco", "s3"] {
             assert_eq!(find(id).unwrap().access_scope, AccessScope::Personal);
