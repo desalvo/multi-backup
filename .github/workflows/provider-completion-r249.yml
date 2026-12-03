@@ -6,6 +6,8 @@ on:
       - '.github/workflows/provider-completion-r249.yml'
       - 'rust/src/plugins.rs'
       - 'scripts/ci/readiness-r240.py'
+      - 'rust-desktop/src/main.rs'
+      - '.github/workflows/scoped-ready-r218.yml'
   workflow_dispatch:
 permissions:
   contents: read
