@@ -287,7 +287,7 @@ CHAPTERS = {
       "Macchine virtuali, SAN e cluster",
       "Acquisisci entità con identità e snapshot verificati.",
       [
-        "PVE/PBS, VMware e oVirt usano profili e formati specifici: inventario, media di backup o esportazione secondo il provider. RBD e iSCSI richiedono snapshot o device isolati; FC e NVMe-oF non sono sostituti automaticamente equivalenti.",
+        "PVE/PBS, VMware e oVirt usano profili e formati specifici: inventario, media di backup o esportazione secondo il provider. RBD e iSCSI richiedono snapshot o device isolati. Per NVMe/TCP il percorso dedicato accetta solo namespace esterni quiescenti e read-only, NQN/NSID/WWID e SHA-256 indipendenti, e recupera un file immagine in una directory nuova. Fibre Channel è in anteprima: richiede un LUN read-only a percorso singolo, WWPN initiator/target, LUN, WWID, lunghezza e SHA-256 verificati; non scrive sui LUN. Multipath, LVM condiviso e provisioning remoto non sono qualificati.",
         "Kubernetes, OpenShift/OKD e KubeVirt consentono l'esportazione dei manifest selezionati con token a privilegi minimi, paginazione limitata e frequenza API configurabile; non acquisiscono automaticamente Secret, dischi VM, PVC o etcd."
       ],
       [
@@ -790,7 +790,7 @@ CHAPTERS = {
       "Virtual machines, SAN and clusters",
       "Capture entities using verified identities and snapshots.",
       [
-        "PVE/PBS, VMware and oVirt use specific profiles and formats: inventory, backup media or exports depending on the provider. RBD and iSCSI require snapshots or isolated devices; FC and NVMe-oF are not interchangeable automatically.",
+        "PVE/PBS, VMware and oVirt use specific profiles and formats: inventory, backup media or exports depending on the provider. RBD and iSCSI require snapshots or isolated devices. The dedicated NVMe/TCP path accepts only externally quiesced read-only namespaces with pinned NQN/NSID/WWID, size and independent SHA-256; recovery creates an image file in a new directory. Fibre Channel is a preview requiring a single-path read-only LUN, pinned initiator/target WWPN, LUN, WWID, length and SHA-256. Neither writes to remote LUNs. Multipath, shared LVM and remote provisioning are not qualified.",
         "Kubernetes, OpenShift/OKD and KubeVirt can export selected manifests using a least-privilege token, bounded pagination and request pacing; they do not automatically capture Secrets, VM disks, PVCs or etcd."
       ],
       [
