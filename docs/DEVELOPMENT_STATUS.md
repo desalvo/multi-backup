@@ -4,6 +4,13 @@
 **Repository:** https://github.com/desalvo/multi-backup  
 **Baseline:** migrated from desalvo/github-backup 0.1.0-r001; new project namespace and plugin architecture.
 
+## r254 — independent plugin runtime foundation
+
+- r253 functional CI: 13/17 successful jobs, two macOS ARM64 jobs cancelled, security and aggregate gate failed.
+- r254 candidate: one-time signed offline bundle, persistent drain state and pinned local job leases, exact plugin capability placement, bounded native byte-task ABI and Linux-only restricted worker acceptance on both CPUs.
+- Server and native desktop package controls and bilingual manual sources updated. No actual provider execution admitted by production scheduler; no signed production bundle or RC published.
+- Provider readiness remains the r251 candidate (27/37 providers with a scoped READY role, 78/128 applicable roles). PBS acceptance is still blocked. Rust dependency security remediation remains mandatory.
+
 ## Completed in this cycle
 
 - Rebranded main executable, native installers, desktop entry, README EN/IT, UI and icon.
