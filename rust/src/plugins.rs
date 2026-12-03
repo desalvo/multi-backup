@@ -486,9 +486,9 @@ pub const CATALOG: &[PluginDescriptor] = &[
         .with_ready_scope("minio_version_pinned_single_object_sha256_age_import_object_lock_archive_bout_rin_ceph_rgw; no batch/ACL/metadata/unlocked-bucket/plaintext-restore-to-s3"),
     PluginDescriptor::new("webdav", "WebDAV authenticated HTTPS archive + frozen davfs2 source", DataKind::Files, READY, READY,
         "Authenticated HTTPS WebDAV mounted RO quiesced source; create-only ciphertext PUT, independent remote GET and decrypted NEW local recovery",
-        "READY ONLY: attested quiescent davfs2 RO mount regular-file bytes and native HTTPS Basic Auth conditional PUT encrypted archive + independent GET SHA256 + NEW local restore. NOT general plaintext remote restore, ETag/ACL/xattr fidelity, resumable large files, FUSE durability or production snapshot consistency")
-        .with_restore_output_stage(PLAN)
-        .with_ready_scope("webdav_authenticated_ro_davfs2_bytes_create_only_https_ciphertext_put_get; no plaintext-dav-restore/ACL/ETag/resumable"),
+        "READY ONLY: attested quiescent davfs2 RO mount regular-file bytes and native HTTPS Basic Auth conditional PUT encrypted archive + independent GET SHA256 + NEW local restore. Dedicated single-file bounded R-Out with RFC 4918 exclusive new-resource LOCK, token PUT, independent SHA256 readback and UNLOCK on qualified single-process rclone HTTPS DAV. NOT general server compatibility, Apache legacy lock-null, shared/HA lock authority, ACL/ETag/xattr fidelity or large/resumable files")
+        .with_restore_output_stage(READY)
+        .with_ready_scope("webdav_authenticated_ro_davfs2_bytes_create_only_https_ciphertext_put_get_exclusive_lock_single_file_rout; no legacy Apache/HA/ACL/ETag/resumable"),
     PluginDescriptor::new("nfs", "NFSv3 genuine kernel mount byte-content", DataKind::Files, READY, READY,
         "Authorized exact read-only NFSv3 client with external frozen source, complete ordinary-file bytes and incremental Rust age chunks",
         "READY ONLY NFSv3 localhost real nfsd exported share with independently attested RO mount and quiescent regular-file FULL/INC, integrity check, create-only NEW RW mounted restore, ciphertext-only B-Out and independent age readback. NOT NFSv4/krb5, server snapshot, ACL/xattr/owner/mode fidelity, multi-host HA/fencing, production network resilience")
@@ -588,9 +588,9 @@ pub const CATALOG: &[PluginDescriptor] = &[
         .with_ready_scope("oracle_rman_media_pieces_new_directory_age_verified; not database-restore/RAC/ASM/TDE"),
     PluginDescriptor::new("ssh", "OpenSSH pinned input and encrypted output", DataKind::RemoteShell, READY, READY,
         "Trusted known_hosts, expected one remote file SHA256/length, authenticated encrypted Rust B-In",
-        "READY scoped to pinned SSH known_hosts single remote file with independent length/SHA256 and age import; dedicated shell SSH or Unix shell-less SFTP encrypted create-only archive B-Out/R-In with bounded transfer and independent readback in a genuine OpenSSH lab. No recursive source, SFTP directory B-In, arbitrary remote shell, plaintext remote R-Out or application-consistent source")
-        .with_restore_output_stage(PLAN)
-        .with_ready_scope("openssh_known_hosts_one_pinned_remote_file_sha256_age_import_ciphertext_ssh_sftp_bout_rin; no recursive-sftp/plaintext-remote-restore/application-snapshot"),
+        "READY scoped to pinned SSH known_hosts single remote file with independent length/SHA256 and age import; dedicated shell SSH or Unix shell-less SFTP encrypted create-only archive B-Out/R-In with bounded transfer and independent readback in a genuine OpenSSH lab. Dedicated R-Out via pinned OpenSSH SFTP v3 exclusive create, bounded single file, independent authenticated readback; regular SSH and forced internal-sftp tested. No recursive source, legacy SCP restore, arbitrary remote shell or application-consistent source")
+        .with_restore_output_stage(READY)
+        .with_ready_scope("openssh_known_hosts_one_pinned_remote_file_sha256_age_import_ciphertext_ssh_sftp_bout_rin_exclusive_sftp_single_file_rout; no recursive-sftp/legacy-scp/application-snapshot"),
     PluginDescriptor::new("sshfs", "SSHFS exact mounted RO/RW bytes and encrypted archive", DataKind::Files, READY, READY,
         "Pinned SSH host key, exact FUSE SSHFS RO/RW mount, age chunks, create-only NEW remote directory and ciphertext B-Out",
         "READY only on authenticated SSHFS real FUSE source with exact verified mount, RO quiescence attest and regular-file bytes; age backup, NEW RW SSHFS restore, create-only encrypted archive and independent remote readback. No ACL/xattr/owner/mode fidelity, server-side snapshots, symlink traversal, remote host compromise protection or SFTP recursive native adapter")
@@ -735,7 +735,7 @@ pub fn plan_profiles(mode: Mode, source_id: &str, destination_id: &str,
         }
         if plugin.id=="ssh" {
             required_preflight.push("SSH B-In requires 0600 pinned known_hosts and private key, safe absolute file path, independently supplied SHA256 and bytes, and successful authenticated SSH exit before manifest commit");
-            if writing {required_preflight.push("Direct SSH/SCP/SFTP B-Out not implemented; no unsafe shell or overwrite fallback");}
+            if writing {required_preflight.push("Use only dedicated qualified SSH/SFTP commands; R-Out requires exclusive SFTP OPEN, pinned host key and independently verified readback; generic dispatch and legacy SCP restore not qualified");}
         }
         if plugin.id == "s3" {
             required_preflight.push("S3 source B-In requires exact immutable version ID and independent raw SHA-256 reference; no mutable latest-object fallback");
@@ -748,7 +748,7 @@ pub fn plan_profiles(mode: Mode, source_id: &str, destination_id: &str,
         }
         if plugin.id == "webdav" {
             required_preflight.push("require exact mounted FUSE davfs2 read-only client, trusted HTTPS server certificate, authentication and out-of-band quiescent snapshot attestation");
-            required_preflight.push("Mounted WebDAV encrypted B-Out is preview-only; native remote DAV metadata ETag/ACL and authenticated RW field acceptance are still pending");
+            required_preflight.push("Native bounded WebDAV R-Out requires qualified shared lock authority, exclusive new-resource LOCK and independent authenticated readback; legacy Apache lock-null, HA, ACL/ETag and generic dispatch are not qualified");
         }
         if plugin.id == "sshfs" {
             required_preflight.push("verify existing patched SSHFS/FUSE mount, pinned SSH host key and secure authentication");
@@ -880,8 +880,8 @@ mod tests {
             ("postgresql", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
             ("oracle", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
             ("anti-ransomware-vault", [Stage::Unsupported,Stage::Ready,Stage::Ready,Stage::Unsupported]),
-            ("webdav",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Planned]),
-            ("ssh",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Planned]),
+            ("webdav",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Ready]),
+            ("ssh",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Ready]),
             ("sshfs",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Ready]),
             ("lustre",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Ready]),
             ("nfs",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Ready]),
@@ -921,8 +921,8 @@ mod tests {
     #[test]
     fn r216_transport_fields_match_only_the_real_lab_paths(){
         for (id,expected) in [
-            ("webdav",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Planned]),
-            ("ssh",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Planned]),
+            ("webdav",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Ready]),
+            ("ssh",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Ready]),
             ("sshfs",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Ready]),
             ("lustre",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Ready])
         ] {
@@ -974,7 +974,7 @@ mod tests {
         assert_eq!(catalog_for(Mode::Restore, true).len(), 29);
         assert_eq!(catalog_for(Mode::Restore, false).len(), 35);
         for entry in CATALOG {
-            if matches!(entry.id,"s3"|"ssh"|"webdav"|"proxmox"|"pbs"|"mail-server"|"google-drive"|"onedrive"|"hdfs"|"alfresco"|"github") {
+            if matches!(entry.id,"s3"|"proxmox"|"pbs"|"mail-server"|"google-drive"|"onedrive"|"hdfs"|"alfresco"|"github") {
                 // No unqualified native provider-side remote restore.
                 assert_eq!(entry.backup_input,
                     if matches!(entry.id,"s3"|"ssh"|"webdav"|"mail-server"|"hdfs"|"github"|"pbs"){Stage::Ready}else{Stage::Preview});
@@ -1299,7 +1299,7 @@ mod tests {
         let d=find("webdav").unwrap();
         assert_eq!(d.backup_input, Stage::Ready);
         assert_eq!(d.backup_output, Stage::Ready);
-        assert_eq!(d.restore_output,Stage::Planned);
+        assert_eq!(d.restore_output,Stage::Ready);
         let webdav_plan=plan(Mode::Backup,"webdav","posix").unwrap();
         assert!(webdav_plan.preview_executable);
         assert!(!webdav_plan.executable);
@@ -1316,7 +1316,7 @@ mod tests {
         assert_eq!(d.restore_output,Stage::Ready);
         assert_ne!(d.id,find("ssh").unwrap().id);
         assert_eq!(find("ssh").unwrap().backup_input,Stage::Ready);
-        assert_eq!(find("ssh").unwrap().restore_output,Stage::Planned);
+        assert_eq!(find("ssh").unwrap().restore_output,Stage::Ready);
         let b=plan(Mode::Backup,"sshfs","anti-ransomware-vault").unwrap();
         assert!(b.required_preflight.iter().any(|x|x.contains("SSH host key")));
         assert!(!b.executable);
