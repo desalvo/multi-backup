@@ -171,8 +171,7 @@ pub async fn manage(State(state):State<AppState>,headers:HeaderMap,Json(req):Jso
     let result=tokio::task::spawn_blocking(move||->multi_backup_core::dynamic_plugins::Result<()>{
         // Refuse to shadow a legacy package. A separately managed ID cannot
         // silently replace the older on-disk discovery location.
-        let legacy=registry.rescan()?;
-        if legacy.modules.contains_key(&req.id){return Err("Legacy plugin migration required".into());}
+        if registry.has_local_package(&req.id)?{return Err("Legacy plugin migration required".into());}
         store.apply(&req,&selected,now())
     }).await;
     if matches!(result,Ok(Ok(()))){
