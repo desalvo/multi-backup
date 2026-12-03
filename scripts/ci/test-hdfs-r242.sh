@@ -87,6 +87,50 @@ cfg="$work/rclone.conf"
   --recipient "$recipient" --expected-sha256 "$hash" --destination "$work/private/import.age" \
   --max-bytes 1048576 --json > "$evidence/import.json"
 age -d -i "$work/private/key" "$work/private/import.age" | cmp "$work/source.bin" -
+if [[ "${MB_HDFS_TEST_R_OUT_ONLY:-false}" == true ]]; then
+# Native R-Out: authenticate the same raw age payload; actual Hadoop SDK
+# executes in the pinned integration container, with the exact user ticket.
+docker exec "$ct" mkdir -p /tmp/mb-r267-sdk
+docker cp "$root/scripts/hdfs/MultiBackupHdfsRestore.java" "$ct:/tmp/mb-r267-sdk/MultiBackupHdfsRestore.java"
+docker exec "$ct" sh -ec 'cd /tmp/mb-r267-sdk; javac -source 8 -target 8 -classpath "$(hadoop classpath --glob)" MultiBackupHdfsRestore.java; jar cf helper.jar MultiBackupHdfsRestore.class'
+docker cp "$ct:/tmp/mb-r267-sdk/helper.jar" "$work/private/helper.jar"
+chmod 0600 "$work/private/helper.jar"
+helper_sha="$(sha256sum "$work/private/helper.jar" | cut -d' ' -f1)"
+docker cp "$work/ccache" "$ct:/tmp/mb-r267-sdk/ccache"
+docker exec "$ct" chmod 0600 /tmp/mb-r267-sdk/ccache
+mkdir "$work/launcher"
+export MB_HDFS_TEST_CONTAINER="$ct" MB_HDFS_TEST_JAR="$work/private/helper.jar" MB_HDFS_TEST_JAR_SHA="$helper_sha"
+cat > "$work/launcher/hadoop" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+test "$1" = jar
+test "$2" = "$MB_HDFS_TEST_JAR"
+test "$3" = MultiBackupHdfsRestore
+test "$(sha256sum "$2" | cut -d' ' -f1)" = "$MB_HDFS_TEST_JAR_SHA"
+test "$(docker exec "$MB_HDFS_TEST_CONTAINER" sha256sum /tmp/mb-r267-sdk/helper.jar | cut -d' ' -f1)" = "$MB_HDFS_TEST_JAR_SHA"
+shift 2
+exec docker exec -i -e KRB5CCNAME=FILE:/tmp/mb-r267-sdk/ccache "$MB_HDFS_TEST_CONTAINER" hadoop jar /tmp/mb-r267-sdk/helper.jar "$@"
+SH
+chmod 0700 "$work/launcher/hadoop"
+target="hdfs://localhost:8020/Backups/restored-r267.bin"
+restore() {
+ PATH="$work/launcher:$PATH" "$cli" plugins hdfs-file-restore --archive "$work/private/import.age" \
+ --identity "$work/private/key" --expected-bytes 524288 --expected-sha256 "$hash" \
+ --helper-jar "$work/private/helper.jar" --helper-sha256 "$helper_sha" \
+ --target "$target" --principal user@KERBEROS.RCLONE --confirm-target "NEW-HDFS:user@KERBEROS.RCLONE:$target" --json
+}
+restore > "$evidence/native-rout.json"
+jq -e '.create_only and .independent_remote_readback and (.bytes == 524288)' "$evidence/native-rout.json"
+docker exec "$ct" hdfs dfs -cat /Backups/restored-r267.bin | cmp "$work/source.bin" -
+if restore > "$evidence/native-rout-duplicate.json" 2> "$evidence/native-rout-duplicate.log"; then
+ echo "Unsafe duplicate HDFS R-Out accepted" >&2; exit 1
+fi
+docker exec "$ct" hdfs dfs -cat /Backups/restored-r267.bin | cmp "$work/source.bin" -
+echo 'PASS genuine native HDFS R-Out, Kerberos principal, exclusive NameNode create and independent readback' | tee "$evidence/PASS_R_OUT"
+
+  printf '%s\n' "$GITHUB_SHA" > "$evidence/SOURCE_SHA"
+  exit 0
+fi
 cipher_hash="$(sha256sum "$work/private/import.age" | cut -d' ' -f1)"
 # Qualify a pre-provisioned destination directory and the same throttled
 # rclone transport as the app. Only disposable probes may be retried.
@@ -129,42 +173,3 @@ test ! -e "$work/private/unsafe.age"
 printf '%s\n' "$GITHUB_SHA" > "$evidence/SOURCE_SHA"
 echo 'PASS genuine Kerberos HDFS byte transfer with privacy, encrypted B-In/B-Out/R-In, independent Hadoop CLI readback and no-clobber' | tee "$evidence/PASS"
 
-# Native R-Out: authenticate the same raw age payload; actual Hadoop SDK
-# executes in the pinned integration container, with the exact user ticket.
-docker exec "$ct" mkdir -p /tmp/mb-r267-sdk
-docker cp "$root/scripts/hdfs/MultiBackupHdfsRestore.java" "$ct:/tmp/mb-r267-sdk/MultiBackupHdfsRestore.java"
-docker exec "$ct" sh -ec 'cd /tmp/mb-r267-sdk; javac -source 8 -target 8 -classpath "$(hadoop classpath --glob)" MultiBackupHdfsRestore.java; jar cf helper.jar MultiBackupHdfsRestore.class'
-docker cp "$ct:/tmp/mb-r267-sdk/helper.jar" "$work/private/helper.jar"
-chmod 0600 "$work/private/helper.jar"
-helper_sha="$(sha256sum "$work/private/helper.jar" | cut -d' ' -f1)"
-docker cp "$work/ccache" "$ct:/tmp/mb-r267-sdk/ccache"
-docker exec "$ct" chmod 0600 /tmp/mb-r267-sdk/ccache
-mkdir "$work/launcher"
-export MB_HDFS_TEST_CONTAINER="$ct" MB_HDFS_TEST_JAR="$work/private/helper.jar" MB_HDFS_TEST_JAR_SHA="$helper_sha"
-cat > "$work/launcher/hadoop" <<'SH'
-#!/usr/bin/env bash
-set -euo pipefail
-test "$1" = jar
-test "$2" = "$MB_HDFS_TEST_JAR"
-test "$3" = MultiBackupHdfsRestore
-test "$(sha256sum "$2" | cut -d' ' -f1)" = "$MB_HDFS_TEST_JAR_SHA"
-test "$(docker exec "$MB_HDFS_TEST_CONTAINER" sha256sum /tmp/mb-r267-sdk/helper.jar | cut -d' ' -f1)" = "$MB_HDFS_TEST_JAR_SHA"
-shift 2
-exec docker exec -i -e KRB5CCNAME=FILE:/tmp/mb-r267-sdk/ccache "$MB_HDFS_TEST_CONTAINER" hadoop jar /tmp/mb-r267-sdk/helper.jar "$@"
-SH
-chmod 0700 "$work/launcher/hadoop"
-target="hdfs://localhost:8020/Backups/restored-r267.bin"
-restore() {
- PATH="$work/launcher:$PATH" "$cli" plugins hdfs-file-restore --archive "$work/private/import.age" \
- --identity "$work/private/key" --expected-bytes 524288 --expected-sha256 "$hash" \
- --helper-jar "$work/private/helper.jar" --helper-sha256 "$helper_sha" \
- --target "$target" --principal user@KERBEROS.RCLONE --confirm-target "NEW-HDFS:user@KERBEROS.RCLONE:$target" --json
-}
-restore > "$evidence/native-rout.json"
-jq -e '.create_only and .independent_remote_readback and (.bytes == 524288)' "$evidence/native-rout.json"
-docker exec "$ct" hdfs dfs -cat /Backups/restored-r267.bin | cmp "$work/source.bin" -
-if restore > "$evidence/native-rout-duplicate.json" 2> "$evidence/native-rout-duplicate.log"; then
- echo "Unsafe duplicate HDFS R-Out accepted" >&2; exit 1
-fi
-docker exec "$ct" hdfs dfs -cat /Backups/restored-r267.bin | cmp "$work/source.bin" -
-echo 'PASS genuine native HDFS R-Out, Kerberos principal, exclusive NameNode create and independent readback' | tee "$evidence/PASS_R_OUT"

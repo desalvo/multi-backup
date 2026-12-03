@@ -1,0 +1,32 @@
+name: Multi Backup - genuine Alfresco REST R-Out candidate
+on:
+  push:
+    branches: ['feature/r264-ssh-sftp-remote-recovery']
+    paths:
+      - 'rust/src/alfresco_restore.rs'
+      - 'rust/src/bin/multi-backup-native.rs'
+      - 'scripts/ci/test-alfresco-r268.sh'
+      - '.github/workflows/alfresco-r268.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-alfresco:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y age jq nginx
+          bash -n scripts/ci/test-alfresco-r268.sh
+          cargo test --manifest-path rust/Cargo.toml --lib alfresco_restore
+          cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - run: bash scripts/ci/test-alfresco-r268.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alfresco-r268-evidence
+          path: alfresco-evidence/
+          if-no-files-found: warn
+          retention-days: 21
