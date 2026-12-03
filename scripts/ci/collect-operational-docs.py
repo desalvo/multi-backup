@@ -16,8 +16,11 @@ PDF_NAMES = {
     "Multi-Backup-Server-Operations-EN.pdf",
     "Multi-Backup-Architecture-IT.pdf",
     "Multi-Backup-Architecture-EN.pdf",
+    "Multi-Backup-Manuale-Utente-IT.pdf",
+    "Multi-Backup-User-Manual-EN.pdf",
 }
 MANIFEST = "DOCUMENTATION-MANIFEST.json"
+APPROVED_REF = "cbf6cde3f00701ce5a81d068330653f3b851578a"
 
 
 def digest(p):
@@ -40,6 +43,17 @@ def collect(source, target, sha, run_id, repository):
         raise ValueError("Documentation belongs to a different source or CI run")
     if set(m.get("pdf_sha256", {})) != PDF_NAMES:
         raise ValueError("Incomplete documentation set")
+    if m.get("approved_cover_ref") != APPROVED_REF or set(m.get("approved_covers", {})) != PDF_NAMES or set(m.get("visuals", {})) != PDF_NAMES:
+        raise ValueError("Missing approved photographic cover evidence or visual inventory")
+    for name in PDF_NAMES:
+        cover=m["approved_covers"][name]
+        if any(not re.fullmatch(r"[a-f0-9]{64}", str(cover.get(k,""))) for k in ("reference_pdf_sha256","bundle_sha256","render_sha256")):
+            raise ValueError("Invalid photographic cover evidence "+name)
+        visual=m["visuals"][name]
+        min_screens=12 if "Server" in name else 3 if "Architecture" in name else 6
+        min_diagrams=21 if "Architecture" in name else 4
+        if visual.get("photographic_inserts",0)<2 or visual.get("readiness_charts")!=1 or visual.get("screenshots",0)<min_screens or visual.get("diagrams",0)<min_diagrams:
+            raise ValueError("Incomplete illustrated manual "+name)
     inputs = repository / "docs" / "operations"
     expected = {p.name: digest(p) for p in sorted(inputs.glob("*.json"))}
     if not expected or m.get("inputs") != expected:
