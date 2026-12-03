@@ -738,11 +738,11 @@
       "qualification": "LDIF/schema/ACL and isolated directory; sensitive secrets",
       "tranche": 2,
       "role_status": {
-        "b-in": "candidate",
-        "r-out": "candidate"
+        "b-in": "lab_verified",
+        "r-out": "lab_verified"
       },
       "implementation_scope": "Linux signed OpenLDAP offline MDB snapshot, exact size/SHA, standard core/cosine/inetorgperson schemas, age LDIF and native offline import into new directory; no live config, ACL, replication or 389 DS qualification",
-      "evidence": "r327 implementation candidate; actual signed OpenLDAP lab pending"
+      "evidence": "47215649674: actual signed OpenLDAP offline MDB backup and create-only native LDIF restore, independent isolated slapd LDAP search and anonymized telemetry PASS on 7e5b3ceaf8796f706ebf3801853dd23c20f1b773; exact r331 and integrated runtime qualification pending"
     },
     {
       "id": "ad",

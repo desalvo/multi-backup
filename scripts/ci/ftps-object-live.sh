@@ -41,18 +41,21 @@ age-keygen -o "$W/identity" >/dev/null 2>&1
 age-keygen -o "$W/wrong-key" >/dev/null 2>&1
 SHA=$(sha256sum "$W/remote/source.bin"|cut -d' ' -f1);BYTES=$(stat -c %s "$W/remote/source.bin")
 HOST="$(realpath rust/target/debug/multi-backup-plugin-host)"
-mkdir -m 700 "$W/modules" "$W/modules/ftp-ftps"
-cp rust/target/release/libmulti_backup_plugin_ftp_ftps.so "$W/modules/ftp-ftps/plugin.so"
-chmod 600 "$W/modules/ftp-ftps/plugin.so"
+mkdir -m 700 "$W/incoming" "$W/incoming/ftp-ftps"
+cp rust/target/release/libmulti_backup_plugin_ftp_ftps.so "$W/incoming/ftp-ftps/plugin.so"
+chmod 600 "$W/incoming/ftp-ftps/plugin.so"
 openssl genpkey -algorithm ED25519 -out "$W/test-signer.pem"
 PUB=$(openssl pkey -in "$W/test-signer.pem" -pubout -outform DER | tail -c 32 | xxd -p -c 32)
 SIGNER=$(printf '%s' "$PUB" | xxd -r -p | sha256sum | cut -d' ' -f1)
-DIGEST=$(sha256sum "$W/modules/ftp-ftps/plugin.so"|cut -d' ' -f1)
+DIGEST=$(sha256sum "$W/incoming/ftp-ftps/plugin.so"|cut -d' ' -f1)
 ARCH=$(uname -m)
-jq -n --arg arch "$ARCH" --arg digest "$DIGEST" '{id:"ftp-ftps",version:"0.1.0",abi:1,os:"linux",arch:$arch,library:"plugin.so",sha256:$digest,roles:["b-in","b-out","r-in","r-out"]}' > "$W/modules/ftp-ftps/manifest.json"
-openssl pkeyutl -sign -inkey "$W/test-signer.pem" -rawin -in "$W/modules/ftp-ftps/manifest.json" -out "$W/modules/ftp-ftps/manifest.sig"
+jq -n --arg arch "$ARCH" --arg digest "$DIGEST" '{id:"ftp-ftps",version:"0.1.0",abi:1,os:"linux",arch:$arch,library:"plugin.so",sha256:$digest,roles:["b-in","b-out","r-in","r-out"]}' > "$W/incoming/ftp-ftps/manifest.json"
+openssl pkeyutl -sign -inkey "$W/test-signer.pem" -rawin -in "$W/incoming/ftp-ftps/manifest.json" -out "$W/incoming/ftp-ftps/manifest.sig"
 rm "$W/test-signer.pem"
 jq -n --arg pub "$PUB" --arg signer "$SIGNER" --arg digest "$DIGEST" '{schema:1,keys:[$pub],approved:{"ftp-ftps":{version:"0.1.0",sha256:$digest,signer:$signer,roles:["b-in","b-out","r-in","r-out"]}},revoked_signers:[],revoked_digests:[]}' > "$W/policy.json"
+chmod 600 "$W/policy.json" "$W/incoming/ftp-ftps/manifest.json" "$W/incoming/ftp-ftps/manifest.sig"
+source scripts/ci/signed-task-fixture.sh
+mb_install_fixture ftp-ftps "$W" "$DIGEST" "$HOST"
 task(){
  local role="$1" payload="$2" req
  req=$(mktemp "$W/request.XXXXXXXX")

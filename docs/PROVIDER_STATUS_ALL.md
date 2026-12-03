@@ -1,4 +1,4 @@
-# Multi Backup r330 — complete status matrix
+# Multi Backup r331 — complete status matrix
 
 37 legacy runtime providers + 53 approved expansion providers. R=READY (bounded compiled scope), PV=Preview, L=lab_verified (not READY), C=candidate, PL=Planned, —=not applicable. The expansion matrix is not a signed runtime catalog. The exact compiled catalog will be validated by the source-bound CI export.
 
@@ -72,7 +72,7 @@
 | Microsoft SQL Server | PL | — | — | PL |
 | SQLite | L | — | — | L |
 | etcd | L | — | — | L |
-| LDAP / OpenLDAP / 389 DS | C | — | — | C |
+| LDAP / OpenLDAP / 389 DS | L | — | — | L |
 | KVM / QEMU / libvirt | L | — | — | L |
 | GitLab | PL | — | — | PL |
 
@@ -116,4 +116,4 @@ Evidence and per-provider scope: `PROVIDER_EXPANSION_BACKLOG.json`. Full combine
 
 ## Dynamic migration
 
-90 providers / 284 applicable roles. 16 independent dynamic candidates / 50 roles (14 candidates with previous signed laboratory evidence). 36 legacy providers / 126 roles still compiled; 38 expansion providers / 108 roles planned. Expansion: 42 lab_verified, 6 candidate, 108 planned. Legacy scoped readiness: 94 READY, 34 Preview; mail-server historical READY is not dynamic production qualification. No provider is yet fully dynamic_qualified for production. See `PLUGIN_DYNAMIC_MIGRATION.json`.
+90 providers / 284 applicable roles. 16 independent dynamic candidates / 50 roles (15 candidates with previous signed laboratory evidence). 36 legacy providers / 126 roles still compiled; 38 expansion providers / 108 roles planned. Expansion: 44 lab_verified, 4 candidate, 108 planned. Legacy scoped readiness: 94 READY, 34 Preview; mail-server historical READY is not dynamic production qualification. No provider is yet fully dynamic_qualified for production. See `PLUGIN_DYNAMIC_MIGRATION.json`.

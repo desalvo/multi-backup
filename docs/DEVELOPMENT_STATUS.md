@@ -1,3 +1,10 @@
+## r331 — OpenLDAP qualification and actual signed installation across real labs
+
+- r330 exact 7e5b3cea: OpenLDAP 47215649674 PASS with independent isolated native LDAP search, encrypted backup/restore and typed diagnostic export. Both roles promoted to lab_verified. Expansion now 44 lab_verified, 4 candidate (GCS), 108 Planned. Sixteen dynamic-only candidates/50 roles; fifteen have prior real signed lab evidence. No new production READY.
+- r330 core 47215648284, diagnostic 47215660294, docs 47215648731, libvirt 47215652981, Redis/etcd 47215652190, SQLite 47215648101, Swift 47215648123, FTPS 47215649756, HTTPS 47215648848, Azurite 47215648352, SSH 47215648099 and SSH/SSHFS 47215651821 PASS; six-platform contract and Ceph RGW not yet complete when checked.
+- Shared CI signing fixture and independent Swift/FTPS/HTTPS labs now stage exact signed packages separately and use the real dynamic-install CLI, check the receipt, unchanged policy, byte-for-byte installed files and duplicate rejection before provider tasks. No direct copy into installed modules, no production signer. Existing native service and negative backup/restore tests remain; exact r331 CI pending. This tests local Linux packaging, not remote distribution or integrated server/desktop routing.
+- Source-bound manuals and inventory synchronized; no merge or release. Remaining common gates: integrated routing, per-user credential isolation, worker sandbox, cross-platform execution and production signed delivery.
+
 ## r330 — coordinate signed task admission with package mutation
 
 - r329 source 247398bb: Rust focused validation 47214482747 PASS and all six native contract platforms plus server inventory 47214482811 PASS. Source 4a63de1f: diagnostics 47214582776 and source-bound documentation 47214582786 PASS. These are historical exact-source results, not r330 certification.

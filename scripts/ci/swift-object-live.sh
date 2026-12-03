@@ -154,18 +154,21 @@ SHA=$(sha256sum "$W/source.bin"|cut -d' ' -f1);BYTES=$(stat -c %s "$W/source.bin
 ETAG=$(md5sum "$W/source.bin"|cut -d' ' -f1)
 # Dynamic-only acceptance; no compiled adapter path.
   HOST="$(realpath rust/target/debug/multi-backup-plugin-host)"
-  mkdir -m 700 "$W/modules" "$W/modules/swift"
-  cp rust/target/release/libmulti_backup_plugin_swift.so "$W/modules/swift/plugin.so"
-  chmod 600 "$W/modules/swift/plugin.so"
+  mkdir -m 700 "$W/incoming" "$W/incoming/swift"
+  cp rust/target/release/libmulti_backup_plugin_swift.so "$W/incoming/swift/plugin.so"
+  chmod 600 "$W/incoming/swift/plugin.so"
   openssl genpkey -algorithm ED25519 -out "$W/test-signer.pem"
   PUB=$(openssl pkey -in "$W/test-signer.pem" -pubout -outform DER | tail -c 32 | xxd -p -c 32)
   SIGNER=$(printf '%s' "$PUB" | xxd -r -p | sha256sum | cut -d' ' -f1)
-  DIGEST=$(sha256sum "$W/modules/swift/plugin.so"|cut -d' ' -f1)
+  DIGEST=$(sha256sum "$W/incoming/swift/plugin.so"|cut -d' ' -f1)
   ARCH=$(uname -m);test "$ARCH" = x86_64 || test "$ARCH" = aarch64
-  jq -n --arg arch "$ARCH" --arg digest "$DIGEST" '{id:"swift",version:"0.1.0",abi:1,os:"linux",arch:$arch,library:"plugin.so",sha256:$digest,roles:["b-in","b-out","r-in","r-out"]}' > "$W/modules/swift/manifest.json"
-  openssl pkeyutl -sign -inkey "$W/test-signer.pem" -rawin -in "$W/modules/swift/manifest.json" -out "$W/modules/swift/manifest.sig"
+  jq -n --arg arch "$ARCH" --arg digest "$DIGEST" '{id:"swift",version:"0.1.0",abi:1,os:"linux",arch:$arch,library:"plugin.so",sha256:$digest,roles:["b-in","b-out","r-in","r-out"]}' > "$W/incoming/swift/manifest.json"
+  openssl pkeyutl -sign -inkey "$W/test-signer.pem" -rawin -in "$W/incoming/swift/manifest.json" -out "$W/incoming/swift/manifest.sig"
   rm "$W/test-signer.pem"
   jq -n --arg pub "$PUB" --arg signer "$SIGNER" --arg digest "$DIGEST" '{schema:1,keys:[$pub],approved:{swift:{version:"0.1.0",sha256:$digest,signer:$signer,roles:["b-in","b-out","r-in","r-out"]}},revoked_signers:[],revoked_digests:[]}' > "$W/policy.json"
+  chmod 600 "$W/policy.json" "$W/incoming/swift/manifest.json" "$W/incoming/swift/manifest.sig"
+  source scripts/ci/signed-task-fixture.sh
+  mb_install_fixture swift "$W" "$DIGEST" "$HOST"
 if "$CLI" plugins swift-object-backup --json >/dev/null 2>&1;then
  echo 'FAIL obsolete direct provider entry point accepted';exit 1
 fi

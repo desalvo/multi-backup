@@ -39,18 +39,21 @@ profile(){
 profile source.bin "$SHA" source
 # Dynamic-only acceptance; no compiled adapter path.
   HOST="$(realpath rust/target/debug/multi-backup-plugin-host)"
-  mkdir -m 700 "$W/modules" "$W/modules/http"
-  cp rust/target/release/libmulti_backup_plugin_http.so "$W/modules/http/plugin.so"
-  chmod 600 "$W/modules/http/plugin.so"
+  mkdir -m 700 "$W/incoming" "$W/incoming/http"
+  cp rust/target/release/libmulti_backup_plugin_http.so "$W/incoming/http/plugin.so"
+  chmod 600 "$W/incoming/http/plugin.so"
   openssl genpkey -algorithm ED25519 -out "$W/test-signer.pem"
   PUB=$(openssl pkey -in "$W/test-signer.pem" -pubout -outform DER | tail -c 32 | xxd -p -c 32)
   SIGNER=$(printf '%s' "$PUB" | xxd -r -p | sha256sum | cut -d' ' -f1)
-  DIGEST=$(sha256sum "$W/modules/http/plugin.so"|cut -d' ' -f1)
+  DIGEST=$(sha256sum "$W/incoming/http/plugin.so"|cut -d' ' -f1)
   ARCH=$(uname -m)
-  jq -n --arg arch "$ARCH" --arg digest "$DIGEST" '{id:"http",version:"0.1.0",abi:1,os:"linux",arch:$arch,library:"plugin.so",sha256:$digest,roles:["b-in","r-in"]}' > "$W/modules/http/manifest.json"
-  openssl pkeyutl -sign -inkey "$W/test-signer.pem" -rawin -in "$W/modules/http/manifest.json" -out "$W/modules/http/manifest.sig"
+  jq -n --arg arch "$ARCH" --arg digest "$DIGEST" '{id:"http",version:"0.1.0",abi:1,os:"linux",arch:$arch,library:"plugin.so",sha256:$digest,roles:["b-in","r-in"]}' > "$W/incoming/http/manifest.json"
+  openssl pkeyutl -sign -inkey "$W/test-signer.pem" -rawin -in "$W/incoming/http/manifest.json" -out "$W/incoming/http/manifest.sig"
   rm "$W/test-signer.pem"
   jq -n --arg pub "$PUB" --arg signer "$SIGNER" --arg digest "$DIGEST" '{schema:1,keys:[$pub],approved:{http:{version:"0.1.0",sha256:$digest,signer:$signer,roles:["b-in","r-in"]}},revoked_signers:[],revoked_digests:[]}' > "$W/policy.json"
+  chmod 600 "$W/policy.json" "$W/incoming/http/manifest.json" "$W/incoming/http/manifest.sig"
+  source scripts/ci/signed-task-fixture.sh
+  mb_install_fixture http "$W" "$DIGEST" "$HOST"
 if "$CLI" plugins https-object-backup --json >/dev/null 2>&1;then
  echo 'FAIL obsolete direct provider entry point accepted';exit 1
 fi
