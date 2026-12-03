@@ -782,10 +782,12 @@ async function refreshDynamicTasks(){
     const result=el("pre","");
     button.addEventListener("click",async()=>{
       if(!window.confirm("Eseguire il task amministrativo "+t.id+" ("+t.role+")?"))return;
-      button.disabled=true;result.textContent="Task in esecuzione";
+      const invocation=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
+      const lookup=document.getElementById("dynamic-job-id");lookup.value=invocation;
+      button.disabled=true;result.textContent="Task in esecuzione · ID "+invocation;
       try{
         const approval=document.getElementById("recovery-authorization");
-        const headers={"Content-Type":"application/json","X-CSRF-Token":csrf};
+        const headers={"Content-Type":"application/json","X-CSRF-Token":csrf,"X-MB-Invocation":invocation};
         if(approval.value.trim())headers["X-Multi-Backup-Recovery-Authorization"]=approval.value.trim();
         approval.value="";
         const r=await fetch("/api/plugins/dynamic/tasks/"+encodeURIComponent(t.id)+"/run",{method:"POST",credentials:"same-origin",
@@ -794,11 +796,22 @@ async function refreshDynamicTasks(){
         result.textContent=r.ok?JSON.stringify((await r.json()).receipt,null,2):
           (r.status===409?"Altro task attivo":"Task rifiutato o fallito; verificare configurazione e stato prima di riprovare");
       }catch(_){result.textContent="Esito sconosciuto; verificare lo stato prima di riprovare";}
-      finally{button.disabled=false;}
+      finally{button.disabled=false;await lookupDynamicJob();}
     });
     row.append(button,result);target.append(row);
   }
 }
+async function lookupDynamicJob(){
+  const id=document.getElementById("dynamic-job-id").value.trim();
+  const status=document.getElementById("dynamic-job-status");
+  if(!/^[a-f0-9]{32}$/.test(id)){status.textContent="Inserire ID esecuzione valido";return;}
+  try{
+    const r=await fetch("/api/plugins/dynamic/jobs/"+id,{credentials:"same-origin"});
+    if(!r.ok){status.textContent="Stato non disponibile; non ripetere automaticamente il task";return;}
+    const j=await r.json();status.textContent=j.task+" · "+j.state+" · "+j.started+(j.finished?" → "+j.finished:"");
+  }catch(_){status.textContent="Stato sconosciuto; verificare prima di riprovare";}
+}
+document.getElementById("dynamic-job-lookup").addEventListener("click",lookupDynamicJob);
 document.getElementById("dynamic-plugins-rescan").addEventListener("click",()=>refreshDynamicPlugins(true));
 refreshDynamicPlugins();
 

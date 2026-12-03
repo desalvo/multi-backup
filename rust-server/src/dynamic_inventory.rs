@@ -11,7 +11,7 @@ use sha2::{Digest,Sha256};
 use zeroize::Zeroizing;
 use multi_backup_core::{dynamic_task::{Role,MAX_REQUEST},protected_config::read_owner_only};
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
-struct TaskService{config:PathBuf,host:PathBuf,slots:tokio::sync::Semaphore}
+struct TaskService{config:PathBuf,host:PathBuf,journal:PathBuf,slots:tokio::sync::Semaphore}
 static TASKS:OnceLock<TaskService>=OnceLock::new();
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -58,21 +58,75 @@ fn load_tasks(path:&FsPath)->Result<TaskFile>{
     }
     Ok(tasks)
 }
+
+const MAX_RECORDS:usize=4096;
+fn invocation(s:&str)->bool{s.len()==32&&s.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'))}
+fn private_journal(path:&FsPath,config:&FsPath)->Result<()>{
+    if !path.is_absolute()||path.canonicalize()?!=path{return Err("Canonical private task journal required".into());}
+    let m=std::fs::symlink_metadata(path)?;
+    if !m.is_dir(){return Err("Task journal must be an ordinary directory".into());}
+    #[cfg(unix)]{
+        use std::os::unix::fs::MetadataExt;
+        // load_tasks checks that the config is owned by the effective UID.
+        if m.mode()&0o077!=0||m.uid()!=std::fs::metadata(config)?.uid(){return Err("Owner-private task journal required".into());}
+    }
+    Ok(())
+}
+fn journal_write(root:&FsPath,name:&str,value:&serde_json::Value)->Result<()>{
+    use std::io::Write;
+    let mut options=std::fs::OpenOptions::new();options.create_new(true).write(true);
+    #[cfg(unix)]{use std::os::unix::fs::OpenOptionsExt;options.mode(0o600);}
+    let mut f=options.open(root.join(name))?;
+    serde_json::to_writer(&mut f,value)?;f.write_all(b"\n")?;f.sync_all()?;
+    std::fs::File::open(root)?.sync_all()?;Ok(())
+}
+fn journal_begin(root:&FsPath,id:&str,task:&str)->Result<()>{
+    if !invocation(id)||!token(task){return Err("Invalid task invocation".into());}
+    // Bounded metadata only. Never delete or replay a prior invocation.
+    if std::fs::read_dir(root)?.take(MAX_RECORDS*2).count()>=MAX_RECORDS*2{
+        return Err("Task journal full; archive after reconciliation".into());
+    }
+    journal_write(root,&format!("{id}.start"),&json!({"invocation":id,"task":task,"state":"unresolved",
+        "started":multi_backup_core::utc_time::rfc3339_auto(multi_backup_core::utc_time::now())}))
+}
+fn journal_finish(root:&FsPath,id:&str,success:bool)->Result<()>{
+    if !invocation(id){return Err("Invalid task invocation".into());}
+    journal_write(root,&format!("{id}.finish"),&json!({"invocation":id,
+        "state":if success{"completed"}else{"failed_requires_reconciliation"},
+        "finished":multi_backup_core::utc_time::rfc3339_auto(multi_backup_core::utc_time::now())}))
+}
+fn journal_status(root:&FsPath,id:&str)->Result<serde_json::Value>{
+    if !invocation(id){return Err("Invalid task invocation".into());}
+    let start:serde_json::Value=serde_json::from_slice(&read_owner_only(&root.join(format!("{id}.start")),4096)?)?;
+    if start["invocation"]!=id||start["state"]!="unresolved"{return Err("Invalid journal start".into());}
+    let mut result=json!({"invocation":id,"task":start["task"],"started":start["started"],"state":"unresolved"});
+    // Missing or incomplete terminal file is deliberately unresolved, not
+    // safe to retry. A crash can happen after external publication.
+    if let Ok(bytes)=read_owner_only(&root.join(format!("{id}.finish")),4096){
+        if let Ok(finish)=serde_json::from_slice::<serde_json::Value>(&bytes){
+            if finish["invocation"]==id&&matches!(finish["state"].as_str(),Some("completed"|"failed_requires_reconciliation")){
+                result["state"]=finish["state"].clone();result["finished"]=finish["finished"].clone();
+            }
+        }
+    }
+    Ok(result)
+}
 fn configure_tasks(clustered:bool)->Result<()>{
-    match (std::env::var_os("MULTI_BACKUP_DYNAMIC_TASKS"),std::env::var_os("MULTI_BACKUP_PLUGIN_HOST")){
-        (None,None)=>Ok(()),
-        (Some(config),Some(host))=>{
+    match (std::env::var_os("MULTI_BACKUP_DYNAMIC_TASKS"),std::env::var_os("MULTI_BACKUP_PLUGIN_HOST"),std::env::var_os("MULTI_BACKUP_DYNAMIC_JOURNAL")){
+        (None,None,None)=>Ok(()),
+        (Some(config),Some(host),Some(journal))=>{
             if clustered||!cfg!(target_os="linux")||REGISTRY.get().is_none(){
                 return Err("Local dynamic tasks require standalone Linux and signed module discovery".into());
             }
             let config=PathBuf::from(config);let host=PathBuf::from(host);
             if !canonical_file(&host){return Err("Canonical provisioned plugin host required".into());}
             load_tasks(&config)?;
-            TASKS.set(TaskService{config,host,slots:tokio::sync::Semaphore::new(1)})
+            let journal=PathBuf::from(journal);private_journal(&journal,&config)?;
+            TASKS.set(TaskService{config,host,journal,slots:tokio::sync::Semaphore::new(1)})
                 .map_err(|_|"Local task service already configured")?;
             Ok(())
         },
-        _=>Err("Both local task allowlist and plugin host must be configured".into())
+        _=>Err("Local task allowlist, plugin host and private journal must all be configured".into())
     }
 }
 fn public_tasks(tasks:&TaskFile)->serde_json::Value{
@@ -164,6 +218,8 @@ pub async fn run(State(state):State<AppState>,headers:HeaderMap,Path(id):Path<St
         audit_actor(&state.0,"external_plugin_task_approval_denied",&actor.user);
         return secure_headers(StatusCode::FORBIDDEN);
     }
+    let Some(job)=headers.get("x-mb-invocation").and_then(|h|h.to_str().ok()).filter(|v|invocation(v)).map(str::to_owned)
+        else{return secure_headers(StatusCode::BAD_REQUEST)};
     if !token(&id)||body.confirm.len()>160{return secure_headers(StatusCode::BAD_REQUEST);}
     let (Some(service),Some(registry))=(TASKS.get(),REGISTRY.get()) else{return secure_headers(StatusCode::SERVICE_UNAVAILABLE)};
     let Ok(permit)=service.slots.try_acquire() else{return secure_headers(StatusCode::CONFLICT)};
@@ -172,18 +228,61 @@ pub async fn run(State(state):State<AppState>,headers:HeaderMap,Path(id):Path<St
     audit_actor(&state.0,"external_plugin_task_requested",&actor.user);
     let result=tokio::task::spawn_blocking(move||{
         let _permit=permit;
+        // Persist before any side effect. A duplicate invocation is never
+        // executed again, including after server restart or browser retry.
+        if private_journal(&service.journal,&service.config).is_err(){return (StatusCode::SERVICE_UNAVAILABLE,None);}
+        if std::fs::symlink_metadata(service.journal.join(format!("{job}.start"))).is_ok(){
+            return (StatusCode::CONFLICT,None);
+        }
+        if journal_begin(&service.journal,&job,&id).is_err(){return (StatusCode::SERVICE_UNAVAILABLE,None);}
         let result=run_task(service,registry,&id,&body.confirm);
+        let saved=journal_finish(&service.journal,&job,result.is_ok());
         audit_actor(&state.0,if result.is_ok(){"external_plugin_task_succeeded"}else{"external_plugin_task_failed"},&actor.user);
-        result
+        if saved.is_err(){return (StatusCode::SERVICE_UNAVAILABLE,None);}
+        match result{Ok(receipt)=>(StatusCode::OK,Some(json!({"completed":true,"invocation":job,"receipt":receipt}))),
+            Err(_)=>(StatusCode::UNPROCESSABLE_ENTITY,None)}
     }).await;
     match result{
-        Ok(Ok(receipt))=>secure_headers(Json(json!({"completed":true,"receipt":receipt}))),
-        _=>secure_headers(StatusCode::UNPROCESSABLE_ENTITY)
+        Ok((_,Some(receipt)))=>secure_headers(Json(receipt)),
+        Ok((status,None))=>secure_headers(status),
+        Err(_)=>secure_headers(StatusCode::SERVICE_UNAVAILABLE)
+    }
+}
+pub async fn job_status(State(state):State<AppState>,headers:HeaderMap,Path(id):Path<String>)->Response{
+    let Some((_,actor))=session(&headers,&state.0).await else{return secure_headers(StatusCode::UNAUTHORIZED)};
+    if actor.user!=state.0.name{return secure_headers(StatusCode::FORBIDDEN);}
+    if !invocation(&id){return secure_headers(StatusCode::BAD_REQUEST);}
+    let Some(service)=TASKS.get() else{return secure_headers(StatusCode::SERVICE_UNAVAILABLE)};
+    match tokio::task::spawn_blocking(move||{
+        private_journal(&service.journal,&service.config)?;
+        journal_status(&service.journal,&id)
+    }).await{
+        Ok(Ok(value))=>secure_headers(Json(value)),
+        _=>secure_headers(StatusCode::NOT_FOUND)
     }
 }
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[cfg(unix)]
+    #[test]fn invocation_is_durable_nonreplayed_and_fail_closed(){
+        let dir=tempfile::tempdir().unwrap();
+        let id="a".repeat(32);
+        journal_begin(dir.path(),&id,"backup").unwrap();
+        assert_eq!(journal_status(dir.path(),&id).unwrap()["state"],"unresolved");
+        assert!(journal_begin(dir.path(),&id,"backup").is_err());
+        journal_finish(dir.path(),&id,true).unwrap();
+        assert_eq!(journal_status(dir.path(),&id).unwrap()["state"],"completed");
+        assert!(journal_finish(dir.path(),&id,false).is_err());
+        let next="b".repeat(32);
+        journal_begin(dir.path(),&next,"restore").unwrap();
+        journal_finish(dir.path(),&next,false).unwrap();
+        assert_eq!(journal_status(dir.path(),&next).unwrap()["state"],"failed_requires_reconciliation");
+        let third="c".repeat(32);
+        journal_begin(dir.path(),&third,"backup").unwrap();
+        assert!(journal_status(dir.path(),"../x").is_err());
+        assert_eq!(journal_status(dir.path(),&third).unwrap()["state"],"unresolved");
+    }
     #[test]fn task_config_pins_private_request_and_exposes_no_paths(){
         let dir=tempfile::tempdir().unwrap();
         let request=dir.path().join("private-request.json");let config=dir.path().join("tasks.json");

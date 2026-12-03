@@ -716,8 +716,8 @@
       ]
     ],
     "text": {
-      "it": "Diciassette provider candidati / 52 ruoli: prima tranche, SQLite, Redis, etcd, OpenLDAP, Libvirt, immagini raw e mail-server Dovecot/Cyrus. Sedici hanno evidenze precedenti di laboratorio dinamico, inclusi Libvirt, OpenLDAP e immagini raw; GCS ancora da qualificare. Isolamento dei worker, distribuzione firmata, routing e qualificazione esatta restano obbligatori.",
-      "en": "Seventeen candidate providers / 52 roles: tranche one, SQLite, Redis, etcd, OpenLDAP, Libvirt, raw disk images and Dovecot/Cyrus mail-server. Sixteen have previous dynamic lab evidence, including Libvirt, OpenLDAP and raw disk images; GCS remains unqualified. Worker isolation, signed distribution, routing and exact-source qualification remain mandatory."
+      "it": "Diciassette provider candidati / 52 ruoli: prima tranche, SQLite, Redis, etcd, OpenLDAP, Libvirt, immagini raw e mail-server Dovecot/Cyrus. Sedici hanno evidenze precedenti di laboratorio dinamico, inclusi Libvirt, OpenLDAP e immagini raw; GCS ancora da qualificare. Server standalone con routing amministrativo vincolato e riconciliazione persistente candidati (r334); isolamento dei worker, distribuzione firmata, routing cluster e qualificazione esatta restano obbligatori.",
+      "en": "Seventeen candidate providers / 52 roles: tranche one, SQLite, Redis, etcd, OpenLDAP, Libvirt, raw disk images and Dovecot/Cyrus mail-server. Sixteen have previous dynamic lab evidence, including Libvirt, OpenLDAP and raw disk images; GCS remains unqualified. Standalone server has pinned administrator task routing and durable invocation reconciliation candidates (r334); worker isolation, signed distribution, cluster routing and exact-source qualification remain mandatory."
     },
     "status": "r333 dynamic-only candidates / task ABI v2"
   },

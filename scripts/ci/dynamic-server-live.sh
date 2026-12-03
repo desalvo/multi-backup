@@ -10,7 +10,7 @@ cleanup(){
  rm -rf "$W"
 }
 trap cleanup EXIT
-mkdir -m 700 "$W/ram" "$W/store" "$W/exports"
+mkdir -m 700 "$W/ram" "$W/store" "$W/exports" "$W/job-journal"
 mount -t ramfs -o nodev,nosuid,noexec ramfs "$W/ram";chmod 700 "$W/ram"
 CLI="$(realpath rust/target/debug/multi-backup-native)"
 SERVER="$(realpath rust-server/target/debug/multi-backup-server)"
@@ -36,6 +36,7 @@ export MULTI_BACKUP_ADMIN_USER=ciadmin MULTI_BACKUP_ADMIN_HASH_FILE="$W/admin-ha
 export MULTI_BACKUP_PRIVATE_GATE_SECRET_FILE="$W/gate" MULTI_BACKUP_RECOVERY_SECRET_FILE="$W/approval"
 export MULTI_BACKUP_DATA_ROOT="$W/store" MULTI_BACKUP_EXPORT_ROOT="$W/exports" MULTI_BACKUP_AUDIT_LOG="$W/audit.jsonl"
 export MULTI_BACKUP_PLUGIN_DIR="$W/modules" MULTI_BACKUP_PLUGIN_POLICY="$W/policy.json" MULTI_BACKUP_DYNAMIC_TASKS="$W/tasks.json" MULTI_BACKUP_PLUGIN_HOST="$MB_TASK_HOST"
+export MULTI_BACKUP_DYNAMIC_JOURNAL="$W/job-journal"
 export MULTI_BACKUP_BIND=127.0.0.1:8080
 "$SERVER" > "$W/server.log" 2>&1 & P=$!
 BASE=http://127.0.0.1:8080; ORIGIN="$MULTI_BACKUP_PUBLIC_ORIGIN"
@@ -44,7 +45,8 @@ curl -fsS "$BASE/healthz" >/dev/null
 expect(){
  local wanted="$1";shift
  local actual
- actual=$(curl -sS --max-time 150 -o "$W/response" -w '%{http_code}' "$@")
+ local invocation="${JOB_OVERRIDE:-$(openssl rand -hex 16)}"
+ actual=$(curl -sS --max-time 150 -H "X-MB-Invocation: $invocation" -o "$W/response" -w '%{http_code}' "$@")
  if test "$actual" != "$wanted";then echo "HTTP test expected $wanted got $actual";return 1;fi
 }
 endpoint="$BASE/api/plugins/dynamic/tasks"
@@ -73,8 +75,15 @@ cp "$W/policy.json" "$W/policy.orig";jq --arg d "$DIGEST" '.revoked_digests=[$d]
 expect 422 "${APPROVED[@]}" --data "$BODY" "$endpoint/backup/run"
 mv "$W/policy.orig" "$W/policy.json"
 test ! -e "$W/db.age"
+JOB_OVERRIDE=$(openssl rand -hex 16)
 expect 200 "${APPROVED[@]}" --data "$BODY" "$endpoint/backup/run"
 jq -e '.completed and .receipt.online_backup and .receipt.integrity_check' "$W/response" >/dev/null
+cp "$W/response" "$W/backup-receipt.json"
+expect 409 "${APPROVED[@]}" --data "$BODY" "$endpoint/backup/run"
+expect 200 "${AUTH[@]}" "$BASE/api/plugins/dynamic/jobs/$JOB_OVERRIDE"
+jq -e '.state=="completed" and .task=="backup"' "$W/response" >/dev/null
+unset JOB_OVERRIDE
+cp "$W/backup-receipt.json" "$W/response"
 BYTES=$(jq -er '.receipt.bytes' "$W/response");SHA=$(jq -er '.receipt.sha256' "$W/response")
 jq -n --arg p "$W/restore.json" --arg a "$W/db.age" --arg i "$W/key" --argjson b "$BYTES" --arg sha "$SHA" --arg c "NEW-SQLITE:$W/restored.db" '{profile:$p,archive:$a,identity:$i,bytes:$b,sha256:$sha,confirm:$c}' > "$W/restore.request"
 jq -n --argjson t "$(task r-out "$W/restore.request")" '{schema:1,tasks:{restore:$t}}' > "$W/tasks.new";mv "$W/tasks.new" "$W/tasks.json"
@@ -87,5 +96,6 @@ expect 200 "${APPROVED[@]}" --data "$BODY" "$endpoint/restore/run"
 jq -e '.completed and .receipt.create_only and .receipt.age_authenticated' "$W/response" >/dev/null
 test "$(sqlite3 -readonly "$W/restored.db" 'SELECT value FROM proof')" = signed-server-fixture
 expect 422 "${APPROVED[@]}" --data "$BODY" "$endpoint/restore/run"
+if grep -F "$W" "$W/job-journal/"*;then echo 'FAIL journal path disclosed';exit 1;fi
 if grep -F "$W" "$W/audit.jsonl";then echo 'FAIL sensitive audit path';exit 1;fi
 echo 'PASS signed native SQLite via hardened server HTTP, session, CSRF, recovery approval, pinned request, revocation and independent readback'
