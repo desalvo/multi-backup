@@ -1,0 +1,60 @@
+name: Dynamic signed native module contract
+on:
+  push:
+    branches: ['feature/dynamic-plugins-v1']
+    paths:
+      - '.github/workflows/dynamic-plugins-v1.yml'
+      - 'rust/src/dynamic_plugins.rs'
+      - 'rust/src/bin/multi-backup-plugin-host.rs'
+      - 'rust/tests/dynamic_plugins.rs'
+      - 'rust/src/lib.rs'
+      - 'rust-server/src/dynamic_inventory.rs'
+      - 'rust-server/src/main.rs'
+      - 'rust-server/public/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  module-contract:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+          - runner: macos-15-intel
+            arch: x86_64
+          - runner: macos-15
+            arch: aarch64
+          - runner: windows-2025
+            arch: x86_64
+          - runner: windows-11-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify native Rust target matches required CPU
+        shell: bash
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          rustc -vV
+          host="$(rustc -vV | sed -n 's/^host: //p')"
+          test "${host%%-*}" = "$EXPECTED_ARCH"
+      - name: Verify actual dynamically linked module and negative authorization cases
+        run: cargo test --locked --manifest-path rust/Cargo.toml --test dynamic_plugins
+  server-inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node --check rust-server/public/app.js
+      - run: cargo test --locked --manifest-path rust-server/Cargo.toml

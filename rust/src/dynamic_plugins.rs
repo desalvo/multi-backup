@@ -1,0 +1,248 @@
+//! Signed, versioned external native module packages. Discovery is data-only;
+//! actual native code is loaded only in the dedicated probe process.
+//! Trusted signatures are an execution authority, not a sandbox.
+use serde::{Deserialize,Serialize};
+use ring::signature::{UnparsedPublicKey,ED25519};
+use sha2::{Digest,Sha256};
+use std::{collections::{BTreeMap,BTreeSet},fs,path::{Path,PathBuf},
+    io::Write,process::{Command,Stdio},thread,time::{Duration,Instant}};
+pub type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
+pub const ABI:u32=1;
+const MAX_LIB:u64=16*1024*1024;
+#[derive(Clone,Debug,Serialize,Deserialize,PartialEq,Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Manifest {
+    pub id:String,pub version:String,pub abi:u32,pub os:String,pub arch:String,
+    pub library:String,pub sha256:String,pub roles:Vec<String>,
+}
+#[derive(Clone,Debug,Serialize,PartialEq,Eq)]
+pub struct Installed {pub manifest:Manifest,pub signer:String}
+#[derive(Clone,Debug,Default,Serialize,PartialEq,Eq)]
+pub struct Inventory {pub modules:BTreeMap<String,Installed>,pub rejected:usize}
+pub struct Verified {installed:Installed,bytes:Vec<u8>}
+impl Verified { pub fn installed(&self)->&Installed{&self.installed} }
+fn id(s:&str)->bool{
+    !s.is_empty()&&s.len()<=80&&s.bytes().all(|b|b.is_ascii_lowercase()||b.is_ascii_digit()||b==b'-')
+}
+fn version(s:&str)->bool{
+    let p:Vec<_>=s.split('.').collect();
+    p.len()==3&&p.iter().all(|v|!v.is_empty()&&v.len()<=9&&
+        v.bytes().all(|b|b.is_ascii_digit())&&(v.len()==1||!v.starts_with('0')))
+}
+fn hex_digest(s:&str)->bool{s.len()==64&&s.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'))}
+fn library_name()->&'static str {
+    if cfg!(target_os="windows"){"plugin.dll"}else if cfg!(target_os="macos"){"plugin.dylib"}else{"plugin.so"}
+}
+fn manifest_ok(m:&Manifest,expected:&str)->bool{
+    id(&m.id)&&m.id==expected&&version(&m.version)&&m.abi==ABI&&
+        matches!(m.os.as_str(),"linux"|"macos"|"windows")&&
+        matches!(m.arch.as_str(),"x86_64"|"aarch64")&&
+        m.os==std::env::consts::OS&&m.arch==std::env::consts::ARCH&&
+        m.library==library_name()&&hex_digest(&m.sha256)&&
+        !m.roles.is_empty()&&m.roles.len()<=4&&
+        m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out"))&&
+        m.roles.iter().collect::<BTreeSet<_>>().len()==m.roles.len()
+}
+fn directory(p:&Path)->Result<()>{
+    let m=fs::symlink_metadata(p)?;
+    if !m.is_dir(){return Err("Expected ordinary module directory".into());}
+    #[cfg(unix)]{
+        use std::os::unix::fs::MetadataExt;
+        if m.uid()!=unsafe{libc::geteuid()}||m.mode()&0o022!=0{
+            return Err("Module directory must be service-owned and not group/world writable".into());
+        }
+    }
+    Ok(())
+}
+/// A locally controlled allowlist, separate from a release's signature.
+/// Exactly one approved artifact per module; replacing it requires an explicit
+/// policy change. Revocation overrides any approval.
+#[derive(Clone,Debug,Deserialize,Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Approval{
+    pub version:String,pub sha256:String,pub signer:String,pub roles:Vec<String>,
+}
+#[derive(Clone,Debug,Deserialize,Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Policy{
+    pub schema:u32,pub keys:Vec<String>,
+    pub approved:BTreeMap<String,Approval>,
+    pub revoked_signers:BTreeSet<String>,
+    pub revoked_digests:BTreeSet<String>,
+}
+impl Policy{
+    pub fn load(path:&Path)->Result<Self>{
+        let raw=crate::protected_config::read_owner_only(path,128*1024)?;
+        let policy:Self=serde_json::from_slice(&raw)?;
+        policy.keys_checked()?;
+        Ok(policy)
+    }
+    fn keys_checked(&self)->Result<Vec<[u8;32]>>{
+        if self.schema!=1||self.keys.len()>64||self.approved.len()>256||
+            self.revoked_signers.len()>1024||self.revoked_digests.len()>4096||
+            self.revoked_signers.iter().chain(self.revoked_digests.iter()).any(|x|!hex_digest(x)){
+            return Err("Invalid module authorization policy".into());
+        }
+        let mut keys=Vec::new();
+        for raw in &self.keys{
+            if !hex_digest(raw){return Err("Invalid trusted public key encoding".into());}
+            let key:[u8;32]=hex::decode(raw)?.try_into().map_err(|_|"Invalid public key")?;
+            if !keys.contains(&key){keys.push(key);}
+        }
+        for (name,a) in &self.approved{
+            if !id(name)||!version(&a.version)||!hex_digest(&a.sha256)||!hex_digest(&a.signer)||
+                a.roles.is_empty()||a.roles.len()>4||
+                a.roles.iter().any(|r|!matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out"))||
+                a.roles.iter().collect::<BTreeSet<_>>().len()!=a.roles.len(){
+                return Err("Invalid explicit module approval".into());
+            }
+        }
+        Ok(keys)
+    }
+    fn authorize(&self,m:&Manifest,signer:&str)->Result<()>{
+        if self.revoked_signers.contains(signer)||self.revoked_digests.contains(&m.sha256){
+            return Err("Module or signer revoked".into());
+        }
+        let a=self.approved.get(&m.id).ok_or("Module not authorized by local administrator")?;
+        if a.version!=m.version||a.sha256!=m.sha256||a.signer!=signer||
+            m.roles.iter().any(|r|!a.roles.contains(r)){
+            return Err("Module differs from approved version, digest, signer or roles".into());
+        }
+        Ok(())
+    }
+}
+pub fn verify(root:&Path,plugin:&str,policy:&Policy)->Result<Verified>{
+    let keys=policy.keys_checked()?;
+    if !id(plugin){return Err("Invalid module ID".into());}
+    // Prevent shadowing the statically dispatched legacy providers until
+    // those providers have explicitly migrated to the external contract.
+    if crate::plugins::CATALOG.iter().any(|p|p.id==plugin){
+        return Err("Module ID collides with compiled provider".into());
+    }
+    directory(root)?;
+    let folder=root.join(plugin);
+    directory(&folder)?;
+    let raw=crate::protected_config::read_owner_only(&folder.join("manifest.json"),16384)?;
+    let signature=crate::protected_config::read_owner_only(&folder.join("manifest.sig"),128)?;
+    if signature.len()!=64{return Err("Invalid detached signature size".into());}
+    let key=keys.iter().find(|k|UnparsedPublicKey::new(&ED25519,k.as_slice()).verify(&raw,&signature).is_ok())
+        .ok_or("Module signature not trusted")?;
+    let manifest:Manifest=serde_json::from_slice(&raw)?;
+    if !manifest_ok(&manifest,plugin){return Err("Incompatible module manifest".into());}
+    let signer=hex::encode(Sha256::digest(key));
+    policy.authorize(&manifest,&signer)?;
+    let bytes=crate::protected_config::read_owner_only(&folder.join(&manifest.library),MAX_LIB)?;
+    if hex::encode(Sha256::digest(&bytes))!=manifest.sha256{
+        return Err("Module binary digest mismatch".into());
+    }
+    Ok(Verified{installed:Installed{manifest,signer},bytes})
+}
+pub fn scan(root:&Path,policy:&Policy)->Result<Inventory>{
+    policy.keys_checked()?;
+    directory(root)?;
+    let mut result=Inventory::default();
+    let mut entries=fs::read_dir(root)?;
+    for item in entries.by_ref().take(256){
+        let item=item?;
+        let name=item.file_name();
+        let Some(name)=name.to_str() else {result.rejected+=1;continue};
+        match verify(root,name,policy){
+            Ok(v)=>{result.modules.insert(name.to_owned(),v.installed);},
+            Err(_)=>result.rejected+=1,
+        }
+    }
+    if entries.next().is_some(){return Err("Module directory exceeds inventory limit".into());}
+    Ok(result)
+}
+/// Use the verified bytes, not the mutable original path. Probe runs in a
+/// separate process with no inherited credential environment and a deadline.
+pub fn probe(module:&Verified,policy:&Policy,host:&Path)->Result<()>{
+    let keys=policy.keys_checked()?;
+    if !keys.iter().any(|k|hex::encode(Sha256::digest(k))==module.installed.signer){return Err("Module signer no longer trusted".into());}
+    policy.authorize(&module.installed.manifest,&module.installed.signer)?;
+    if !host.is_absolute()||!fs::symlink_metadata(host)?.is_file(){
+        return Err("Expected explicitly provisioned module host executable".into());
+    }
+    let dir=tempfile::tempdir()?;
+    let library=dir.path().join(&module.installed.manifest.library);
+    let mut file=fs::OpenOptions::new().write(true).create_new(true).open(&library)?;
+    #[cfg(unix)]{
+        use std::os::unix::fs::PermissionsExt;
+        file.set_permissions(fs::Permissions::from_mode(0o500))?;
+    }
+    file.write_all(&module.bytes)?;file.sync_all()?;drop(file);
+    let mut child=Command::new(host).arg(&library)
+        .env_clear().current_dir(dir.path()).stdin(Stdio::null())
+        .stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
+    let deadline=Instant::now()+Duration::from_secs(5);
+    loop{
+        if let Some(status)=child.try_wait()?{
+            return if status.success(){Ok(())}else{Err("Module host rejected ABI or probe".into())};
+        }
+        if Instant::now()>=deadline{
+            let _=child.kill();let _=child.wait();
+            return Err("Module health probe timed out".into());
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+/// A heterogeneous cluster may legitimately use distinct binaries for the
+/// same release on x86_64 and ARM64. Compare logical capabilities everywhere,
+/// and exact binary digests only among peers on the same OS/architecture.
+pub fn imbalanced(nodes:&BTreeMap<String,Inventory>)->bool{
+    let Some(first)=nodes.values().next() else{return false;};
+    let mut digests=BTreeMap::new();
+    for inventory in nodes.values(){
+        if inventory.rejected!=0||inventory.modules.len()!=first.modules.len(){return true;}
+        for (name,item) in &inventory.modules{
+            let Some(reference)=first.modules.get(name) else{return true;};
+            let m=&item.manifest;
+            let r=&reference.manifest;
+            if m.id!=r.id||m.version!=r.version||m.abi!=r.abi||
+                item.signer!=reference.signer||
+                m.roles.iter().collect::<BTreeSet<_>>()!=r.roles.iter().collect::<BTreeSet<_>>(){
+                return true;
+            }
+            let target=(name.as_str(),m.os.as_str(),m.arch.as_str());
+            if let Some(previous)=digests.insert(target,m.sha256.as_str()){
+                if previous!=m.sha256.as_str(){return true;}
+            }
+        }
+    }
+    false
+}
+pub fn package_dir(root:&Path,plugin:&str)->Result<PathBuf>{
+    if !id(plugin){return Err("Invalid module ID".into());}
+    directory(root)?;
+    Ok(root.join(plugin))
+}
+
+/// A local immutable inventory snapshot for discovery, not execution admission.
+/// Each scan re-reads the current policy; a failed policy or directory read
+/// publishes an empty inventory rather than retaining stale approvals.
+pub struct Registry{
+    root:PathBuf,policy:PathBuf,
+    snapshot:std::sync::RwLock<Inventory>,
+    refresh:std::sync::Mutex<()>,
+}
+impl Registry{
+    pub fn new(root:PathBuf,policy:PathBuf)->Result<Self>{
+        if !root.is_absolute()||!policy.is_absolute(){
+            return Err("Module root and authorization policy must be absolute paths".into());
+        }
+        Ok(Self{root,policy,snapshot:std::sync::RwLock::new(Inventory::default()),
+            refresh:std::sync::Mutex::new(())})
+    }
+    pub fn snapshot(&self)->Result<Inventory>{
+        Ok(self.snapshot.read().map_err(|_|"Module registry unavailable")?.clone())
+    }
+    pub fn rescan(&self)->Result<Inventory>{
+        let _lock=self.refresh.lock().map_err(|_|"Module rescan unavailable")?;
+        let next=Policy::load(&self.policy).and_then(|policy|scan(&self.root,&policy));
+        let mut current=self.snapshot.write().map_err(|_|"Module registry unavailable")?;
+        match next{
+            Ok(inventory)=>{*current=inventory.clone();Ok(inventory)},
+            Err(e)=>{*current=Inventory::default();Err(e)}
+        }
+    }
+}

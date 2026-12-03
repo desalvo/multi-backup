@@ -746,3 +746,27 @@ document.getElementById("cloud-up").addEventListener("click",()=>{
 cloudProvider.addEventListener("change",()=>{cloudDir.value="";cloudList().catch(e=>cloudStatus.textContent=e.message);});
 cloudUpload.addEventListener("click",()=>cloudUploadFileAction());
 cloudRefresh().catch(e=>cloudStatus.textContent=e.message);
+
+async function refreshDynamicPlugins(rescan=false){
+  const status=document.getElementById("dynamic-plugins-status");
+  const list=document.getElementById("dynamic-plugins-list");
+  list.replaceChildren();
+  try{
+    const response=await fetch("/api/plugins/dynamic"+(rescan?"/rescan":""),{
+      method:rescan?"POST":"GET",credentials:"same-origin",
+      headers:rescan?{"X-CSRF-Token":csrf}:{}
+    });
+    if(!response.ok){status.textContent=response.status===403?"Solo amministratore":"Inventario non disponibile";return;}
+    const body=await response.json();
+    if(!body.enabled){status.textContent="Discovery non configurato";return;}
+    status.textContent=Object.keys(body.modules).length+" moduli verificati · "+body.rejected+
+      " rifiutati · esecuzione dinamica non ancora abilitata";
+    for(const entry of Object.values(body.modules)){
+      const m=entry.manifest;
+      list.append(el("p",m.id+" · "+m.version+" · ABI "+m.abi+" · "+m.os+"/"+m.arch+
+        " · "+m.roles.join(", ")));
+    }
+  }catch(_){status.textContent="Inventario non disponibile";}
+}
+document.getElementById("dynamic-plugins-rescan").addEventListener("click",()=>refreshDynamicPlugins(true));
+refreshDynamicPlugins();
