@@ -45,6 +45,8 @@ pub mod rbd_native;
 #[cfg(target_os="linux")] pub mod iscsi_snapshot;
 #[cfg(target_os="linux")] pub mod nvmeof_snapshot;
 #[cfg(target_os="linux")] pub mod fc_snapshot;
+#[cfg(target_os="linux")] pub mod lvm_snapshot;
+#[cfg(target_os="linux")] pub mod block_archive;
 #[cfg(target_os="linux")] pub mod iscsi_new_lun;
 #[cfg(target_os="linux")] pub mod pve_media;
 #[cfg(target_os="linux")] pub mod pve_guest_restore;
