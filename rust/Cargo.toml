@@ -34,7 +34,9 @@ hex = "0.4"
 ring = "=0.17.14"
 sysinfo = "0.30"
 rusty_erasure = "=0.4.4"
-ureq = { version = "2.12", default-features = false, features = ["tls", "native-certs", "json"] }
+ureq = { version = "2.12", default-features = false, features = ["tls", "json"] }
+rustls = { version = "=0.23.47", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-native-certs = "=0.8.5"
 url = "2.5"
 zip = { version = "=9.9.0", default-features = false, features = ["deflate"] }
 
