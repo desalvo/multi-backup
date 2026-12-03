@@ -60,12 +60,14 @@ pub struct Store{root:PathBuf,policy:PathBuf}
 /// across local processes. This is not resource IAM or permission to execute
 /// native code. The eventual worker must independently enforce both.
 pub struct JobLease{
-    _lock:File,verified:super::Verified,release:Release,role:String,
+    _lock:File,verified:super::Verified,release:Release,role:String,policy_path:PathBuf,
 }
 impl JobLease{
     pub fn installed(&self)->&Installed{self.verified.installed()}
     pub fn release(&self)->&Release{&self.release}
     pub fn role(&self)->&str{&self.role}
+    pub(crate) fn verified(&self)->&super::Verified{&self.verified}
+    pub(crate) fn reload_policy(&self)->Result<Policy>{Policy::load(&self.policy_path)}
     /// An execution path must re-check revocation immediately before launch.
     pub fn revalidate(&self,policy:&Policy)->Result<()>{
         let keys=policy.keys_checked()?;
@@ -239,7 +241,7 @@ impl Store{
         }
         let policy=Policy::load(&self.policy)?;
         let verified=verify_package_bytes(&self.read_blob(&e.current)?,&e.current,&policy,channel)?;
-        Ok(JobLease{_lock:lease,verified,release:e.current.clone(),role:role.to_owned()})
+        Ok(JobLease{_lock:lease,verified,release:e.current.clone(),role:role.to_owned(),policy_path:self.policy.clone()})
     }
     fn load(&self)->Result<State>{
         let path=self.root.join("state.json");
@@ -344,6 +346,9 @@ impl Store{
     /// Existing entries, including tombstones, are never overwritten.
     /// The signed catalog is verified before any blob becomes selected.
     pub fn bootstrap(&self,bundle:&Path,channel:&str,now:i64)->Result<usize>{
+        self.bootstrap_checked(bundle,channel,now,&|_|Ok(false))
+    }
+    pub fn bootstrap_checked(&self,bundle:&Path,channel:&str,now:i64,legacy_exists:&dyn Fn(&str)->Result<bool>)->Result<usize>{
         if !bundle.is_absolute()||!matches!(channel,"stable"|"early-release"){
             return Err("Invalid plugin bundle configuration".into())
         }
@@ -359,6 +364,7 @@ impl Store{
         for offer in offers{
             let r=offer.release;
             if offer.status=="compiled_provider"||s.entries.contains_key(&r.id){continue}
+            if legacy_exists(&r.id)?{return Err("Legacy package migration required before bootstrap".into())}
             // A bundle is explicit, but the normal exact approval is still
             // required. An incomplete/invalid bundle fails atomically.
             let path=bundle.join(format!("mbp-{}.json",r.package_sha256));
