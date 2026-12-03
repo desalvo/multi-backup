@@ -230,7 +230,7 @@ mod task_input_tests{
 /// not a sandbox or distributed job admission service. Only Linux is enabled
 /// until process-tree cancellation and filesystem isolation are qualified.
 pub fn execute_local(root:&Path,policy_path:&Path,plugin:&str,role:crate::dynamic_task::Role,
-    host:&Path,request:&[u8],timeout:Duration)->Result<()>{
+    host:&Path,request:&[u8],timeout:Duration)->Result<serde_json::Value>{
     use crate::plugin_diagnostics::{observe,record,Phase,Outcome};
     if !cfg!(target_os="linux"){return Err("Dynamic task execution currently requires Linux".into());}
     if request.is_empty()||request.len()>crate::dynamic_task::MAX_REQUEST||
@@ -269,42 +269,72 @@ pub fn execute_local(root:&Path,policy_path:&Path,plugin:&str,role:crate::dynami
     };
     observe(phase,Some(plugin),||{
         let mut command=Command::new(host);
-        command.arg(&library).arg("--task-v1").arg(role.as_str())
+        command.arg(&library).arg("--task-v2").arg(role.as_str())
             .env_clear().env("PATH","/usr/bin:/bin").current_dir(dir.path())
-            .stdin(Stdio::from(input)).stdout(Stdio::null()).stderr(Stdio::null());
+            .stdin(Stdio::from(input)).stdout(Stdio::piped()).stderr(Stdio::null());
         #[cfg(unix)]{
             use std::os::unix::process::CommandExt;
             command.process_group(0);
         }
-        let mut child=observe(Phase::Launch,Some(plugin),||command.spawn())?;
-        let deadline=Instant::now()+timeout;
+        let child=observe(Phase::Launch,Some(plugin),||command.spawn())?;
+        collect_receipt(child,plugin,timeout)
+    })
+}
+
+/// Only bounded task output is collected; stderr and result text never enter diagnostics.
+#[cfg(target_os="linux")]
+fn collect_receipt(mut child:std::process::Child,plugin:&str,timeout:Duration)->Result<serde_json::Value>{
+    use std::{io::{Read,ErrorKind},os::fd::AsRawFd,os::unix::process::ExitStatusExt};
+    use crate::plugin_diagnostics::{record,Phase,Outcome};
+    fn cancel(child:&mut std::process::Child){
+        let _=unsafe{libc::kill(-(child.id() as i32),libc::SIGKILL)};
+        let _=child.kill();let _=child.wait();
+    }
+    fn drain(pipe:&mut std::process::ChildStdout,data:&mut Vec<u8>)->Result<bool>{
+        let mut buf=zeroize::Zeroizing::new([0u8;4096]);
         loop{
-            match child.try_wait(){
-                Ok(Some(status))=>{
-                    if status.success(){return Ok(());}
-                    #[cfg(unix)]{
-                        use std::os::unix::process::ExitStatusExt;
-                        if status.signal().is_some(){
-                            record(Phase::WorkerCrash,Outcome::Interrupted,Some(plugin),0);
-                        }
-                    }
-                    return Err("Dynamic plugin task failed or interrupted".into());
+            match pipe.read(&mut buf[..]){
+                Ok(0)=>return Ok(true),
+                Ok(n)=>{
+                    if data.len().saturating_add(n)>crate::dynamic_task::MAX_RECEIPT{return Err("Task receipt limit exceeded".into());}
+                    data.extend_from_slice(&buf[..n]);
                 },
-                Ok(None) if Instant::now()<deadline=>thread::sleep(Duration::from_millis(20)),
-                _=>{
-                    #[cfg(unix)]{
-                        // Kill the isolated process group, including normal child
-                        // helpers. A malicious signed module can escape this group;
-                        // production requires a restricted worker/cgroup sandbox.
-                        let _=unsafe{libc::kill(-(child.id() as i32),libc::SIGKILL)};
-                    }
-                    let _=child.kill();let _=child.wait();
-                    record(Phase::Timeout,Outcome::Failed,Some(plugin),timeout.as_millis() as u64);
-                    return Err("Dynamic plugin deadline or worker status failure; inspect target before retry".into());
-                }
+                Err(e) if e.kind()==ErrorKind::WouldBlock=>return Ok(false),
+                Err(e) if e.kind()==ErrorKind::Interrupted=>continue,
+                Err(_)=>return Err("Task receipt transport failed".into())
             }
         }
-    })
+    }
+    let Some(mut pipe)=child.stdout.take() else{cancel(&mut child);return Err("Missing task receipt channel".into());};
+    let flags=unsafe{libc::fcntl(pipe.as_raw_fd(),libc::F_GETFL)};
+    if flags<0||unsafe{libc::fcntl(pipe.as_raw_fd(),libc::F_SETFL,flags|libc::O_NONBLOCK)}<0{
+        cancel(&mut child);return Err("Cannot configure bounded receipt channel".into());
+    }
+    let mut bytes=zeroize::Zeroizing::new(Vec::new());
+    let deadline=Instant::now()+timeout;
+    loop{
+        if drain(&mut pipe,&mut bytes).is_err(){cancel(&mut child);return Err("Task receipt invalid or exceeds limit".into());}
+        match child.try_wait(){
+            Ok(Some(status))=>{
+                if !status.success(){
+                    if status.signal().is_some(){record(Phase::WorkerCrash,Outcome::Interrupted,Some(plugin),0);}
+                    return Err("Dynamic plugin task failed or interrupted".into());
+                }
+                if !drain(&mut pipe,&mut bytes)?{return Err("Task receipt channel did not close".into());}
+                return Ok(crate::dynamic_task::decode_receipt(&bytes)?);
+            }
+            Ok(None) if Instant::now()<deadline=>thread::sleep(Duration::from_millis(20)),
+            _=>{
+                cancel(&mut child);
+                record(Phase::Timeout,Outcome::Failed,Some(plugin),timeout.as_millis() as u64);
+                return Err("Dynamic task deadline or worker status failure; inspect target before retry".into());
+            }
+        }
+    }
+}
+#[cfg(not(target_os="linux"))]
+fn collect_receipt(mut child:std::process::Child,_:&str,_:Duration)->Result<serde_json::Value>{
+    let _=child.kill();let _=child.wait();Err("Task receipt transport requires Linux".into())
 }
 
 /// A heterogeneous cluster may legitimately use distinct binaries for the

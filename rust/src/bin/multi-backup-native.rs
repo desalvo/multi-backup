@@ -264,10 +264,10 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
         let seconds:u64=required(&flags,"--timeout-seconds")?.parse()?;
         let request=Zeroizing::new(multi_backup_core::protected_config::read_owner_only(
             Path::new(required(&flags,"--request")?),multi_backup_core::dynamic_task::MAX_REQUEST as u64)?);
-        dynamic_plugins::execute_local(Path::new(required(&flags,"--module-root")?),
+        let receipt=dynamic_plugins::execute_local(Path::new(required(&flags,"--module-root")?),
             Path::new(required(&flags,"--policy")?),required(&flags,"--module")?,role,
             Path::new(required(&flags,"--host")?),&request,std::time::Duration::from_secs(seconds))?;
-        if json{println!("{}",serde_json::json!({"success":true,"execution":"dynamic_task_v1"}));}
+        if json{println!("{}",serde_json::to_string_pretty(&receipt)?);}
         else{println!("Authorized dynamic task completed.");}
         return Ok(());
     }

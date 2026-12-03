@@ -2,7 +2,7 @@
 //! The caller verifies the signed manifest and passes a private staged binary.
 //! Native code has the worker's OS privileges: this process is not a sandbox.
 #[cfg(unix)]
-fn run(path:&std::path::Path, task:Option<(u32,&[u8])>)->Result<(),Box<dyn std::error::Error>>{
+fn run(path:&std::path::Path, task:Option<(u32,&[u8])>,receipt:&mut Vec<u8>)->Result<(),Box<dyn std::error::Error>>{
     use std::{ffi::CString,os::unix::ffi::OsStrExt};
     let filename=CString::new(path.as_os_str().as_bytes())?;
     unsafe {
@@ -16,10 +16,15 @@ fn run(path:&std::path::Path, task:Option<(u32,&[u8])>)->Result<(),Box<dyn std::
             let probe:unsafe extern "C" fn()->i32=std::mem::transmute(probe);
             if abi()!=1||probe()!=0{return Err("Module ABI or health mismatch".into());}
             if let Some((role,body))=task{
-                let symbol=libc::dlsym(handle,b"multi_backup_plugin_execute_v1\0".as_ptr().cast());
+                let symbol=libc::dlsym(handle,b"multi_backup_plugin_execute_v2\0".as_ptr().cast());
                 if symbol.is_null(){return Err("Module task ABI unavailable".into());}
-                let execute:multi_backup_core::dynamic_task::ExecuteV1=std::mem::transmute(symbol);
-                if execute(role,body.as_ptr(),body.len())!=0{return Err("Module task failed".into());}
+                let execute:multi_backup_core::dynamic_task::ExecuteV2=std::mem::transmute(symbol);
+                receipt.resize(multi_backup_core::dynamic_task::MAX_RECEIPT,0);
+                let mut len=0usize;
+                if execute(role,body.as_ptr(),body.len(),receipt.as_mut_ptr(),receipt.len(),&mut len)!=0||
+                   len==0||len>receipt.len(){return Err("Module task or receipt failed".into());}
+                receipt.truncate(len);
+                multi_backup_core::dynamic_task::decode_receipt(receipt)?;
             }
             Ok(())
         })();
@@ -28,7 +33,7 @@ fn run(path:&std::path::Path, task:Option<(u32,&[u8])>)->Result<(),Box<dyn std::
     }
 }
 #[cfg(windows)]
-fn run(path:&std::path::Path, task:Option<(u32,&[u8])>)->Result<(),Box<dyn std::error::Error>>{
+fn run(path:&std::path::Path, task:Option<(u32,&[u8])>,receipt:&mut Vec<u8>)->Result<(),Box<dyn std::error::Error>>{
     use std::{ffi::c_void,os::windows::ffi::OsStrExt};
     #[link(name="kernel32")]
     extern "system"{
@@ -58,7 +63,7 @@ fn run(path:&std::path::Path, task:Option<(u32,&[u8])>)->Result<(),Box<dyn std::
     }
 }
 #[cfg(not(any(unix,windows)))]
-fn run(_: &std::path::Path,_:Option<(u32,&[u8])>)->Result<(),Box<dyn std::error::Error>>{Err("Unsupported module host".into())}
+fn run(_: &std::path::Path,_:Option<(u32,&[u8])>,_:&mut Vec<u8>)->Result<(),Box<dyn std::error::Error>>{Err("Unsupported module host".into())}
 #[cfg(target_os="linux")]
 fn protect_task_process()->bool{
     // Do not allow a task process to create a conventional memory/core dump.
@@ -77,7 +82,7 @@ fn main()->std::process::ExitCode{
     let mut body=zeroize::Zeroizing::new(Vec::new());
     let role=match args.next(){
         None=>None,
-        Some(flag) if flag=="--task-v1"=>{
+        Some(flag) if flag=="--task-v2"=>{
             use std::io::Read;
             if !protect_task_process(){return ExitCode::from(2);}
             let role=args.next().and_then(|s|s.into_string().ok())
@@ -91,7 +96,12 @@ fn main()->std::process::ExitCode{
         }
         _=>return ExitCode::from(2)
     };
-    if args.next().is_some()||run(&path,role.map(|r|(r,body.as_slice()))).is_err(){return ExitCode::from(2);}
+    let mut receipt=zeroize::Zeroizing::new(Vec::new());
+    if args.next().is_some()||run(&path,role.map(|r|(r,body.as_slice())),&mut receipt).is_err(){return ExitCode::from(2);}
+    if role.is_some(){
+        use std::io::Write;
+        if std::io::stdout().write_all(&receipt).is_err(){return ExitCode::from(2);}
+    }
     // Return normally on both success and error to zeroize the request.
     ExitCode::SUCCESS
 }

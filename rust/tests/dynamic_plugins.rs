@@ -21,7 +21,7 @@ fn fixture(root:&Path,abi:u32)->(Policy,PathBuf){
         use std::io::Write;
         let mut f=fs::OpenOptions::new().append(true).open(&source).unwrap();
         f.write_all(br#"
-#[no_mangle] pub unsafe extern "C" fn multi_backup_plugin_execute_v1(role:u32,p:*const u8,n:usize)->i32{
+#[no_mangle] pub unsafe extern "C" fn multi_backup_plugin_execute_v2(role:u32,p:*const u8,n:usize,out:*mut u8,cap:usize,out_len:*mut usize)->i32{
     if role!=1||p.is_null()||n>64{return 2;}
     let body=unsafe{std::slice::from_raw_parts(p,n)};
     #[cfg(target_os="linux")]
@@ -30,7 +30,16 @@ fn fixture(root:&Path,abi:u32)->(Policy,PathBuf){
         unsafe{raise(9);}
         return 2;
     }
-    if body==b"ok"||body==b"{}"{0}else{3}
+    if body==b"ok"||body==b"{}"{
+        let receipt=b"{\"success\":true}";
+        if out.is_null()||out_len.is_null()||cap<receipt.len(){return 3;}
+        unsafe{std::ptr::copy_nonoverlapping(receipt.as_ptr(),out,receipt.len());*out_len=receipt.len();}
+        0
+    }else if body==b"invalid-receipt"{
+        if out.is_null()||out_len.is_null()||cap<2{return 3;}
+        unsafe{*out=b'[';*out.add(1)=b']';*out_len=2;}
+        0
+    }else{3}
 }
 "#).unwrap();
     }
@@ -148,7 +157,8 @@ fn signed_task_execution_requires_fresh_policy_and_exact_role(){
     let policy_path=temp.path().join("policy.json");
     private_write(&policy_path,&serde_json::to_vec(&policy).unwrap());
     let run=|role,request:&[u8]|dp::execute_local(&root,&policy_path,name,role,host,request,Duration::from_secs(5));
-    assert!(run(Role::BackupInput,b"{}").is_ok());
+    assert_eq!(run(Role::BackupInput,b"{}").unwrap(),serde_json::json!({"success":true}));
+    assert!(run(Role::BackupInput,b"invalid-receipt").is_err());
     assert!(run(Role::RestoreOutput,b"{}").is_err());
     assert!(run(Role::BackupInput,b"bad").is_err());
     let mut revoked=policy.clone();

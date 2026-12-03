@@ -16,9 +16,10 @@ JSON passed on the shell command line or diagnostics. A private profile names
 credential files. The approved signer, native OS/CPU, SHA256, module version
 and roles must match the locally provisioned policy. Missing/unapproved modules
 fail closed. No static fallback. Linux task execution only pending native
-sandbox and credential isolation qualification. The broker currently returns
-status only; independently verify the outputs. A detailed authenticated result
-contract is required before general production routing.
+sandbox and credential isolation qualification. Task ABI v2 returns a bounded JSON operational receipt to the authorized caller
+when --json is requested. No receipt content is captured in diagnostics.
+Independently verify the outputs; receipt data may contain private paths or
+object identifiers, so protect it separately from anonymous support archives.
 
 ## Swift / swift (0.1.0, four roles)
 
