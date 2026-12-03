@@ -320,20 +320,20 @@
   "alfresco": {
     "it": {
       "source": "Documento via WebDAV HTTPS autorizzato, hash indipendente; non repository CMIS completo.",
-      "backup": "Anteprima: importa byte esatti e carica archivio age nuovo mediante profilo WebDAV.",
-      "restore": "R-In in anteprima. R-Out READY limitato a documento singolo fino a 8 MiB, alfresco-file-restore con UUID cartella, nome nuovo, HTTPS, POST REST senza overwrite/autorename, rilettura indipendente SHA-256. CI reale Community 47110006472. Nessuna qualifica di versioni, ACL o repository intero.",
+      "backup": "Candidato nativo: alfresco-file-backup legge UUID documento e cartella fissati con byte/SHA e crea .age locale senza spool plaintext. alfresco-archive-upload autentica ciphertext e crea un nuovo nodo archive-*.age con rilettura indipendente. Ruoli B-In/B-Out/R-In Preview fino al collaudo.",
+      "restore": "R-In in anteprima. R-Out READY limitato a documento singolo fino a 8 MiB, alfresco-file-restore con UUID cartella, nome nuovo, HTTPS, POST REST senza overwrite/autorename, rilettura indipendente SHA-256. CI reale Community 47110006472. Nessuna qualifica di versioni, ACL o repository intero. Candidato R-In: alfresco-archive-recover con UUID archivio/cartella, hash/byte ciphertext e identità age, nuova destinazione privata.",
       "retention": "Conserva path e hash; policy repository/ACL e versioni non fanno parte del purge store."
     },
     "en": {
       "source": "Document through authorized HTTPS WebDAV, independent hash; not full CMIS repository.",
-      "backup": "Preview: import exact bytes and upload new age archive using WebDAV profile.",
-      "restore": "Preview R-In. READY R-Out limited to one document up to 8 MiB, alfresco-file-restore with folder UUID, new name, HTTPS REST POST without overwrite/autorename and independent SHA-256 readback. Genuine Community CI 47110006472. No version history, ACL or whole repository qualification.",
+      "backup": "Native candidate: alfresco-file-backup reads pinned document/parent UUID and bytes/SHA into a new local age archive without plaintext spool. alfresco-archive-upload authenticates ciphertext and creates a new archive-*.age node with independent readback. B-In/B-Out/R-In remain Preview pending acceptance.",
+      "restore": "Preview R-In. READY R-Out limited to one document up to 8 MiB, alfresco-file-restore with folder UUID, new name, HTTPS REST POST without overwrite/autorename and independent SHA-256 readback. Genuine Community CI 47110006472. No version history, ACL or whole repository qualification. Candidate R-In: alfresco-archive-recover with pinned archive/parent UUID, ciphertext hash/bytes and age identity, new private destination.",
       "retention": "Keep path and hash; repository ACL/version policies are separate from store purge."
     },
     "commands": [
-      "cloud-file-import",
-      "cloud-dav-backup",
-      "cloud-dav-restore",
+      "alfresco-file-backup",
+      "alfresco-archive-upload",
+      "alfresco-archive-recover",
       "alfresco-file-restore"
     ]
   },

@@ -113,13 +113,48 @@ curl -fsS -u "admin:$PASS" "$BASE/$SOURCE/content" > "$W/readback.bin"
 cmp "$W/input.bin" "$W/readback.bin"
 SHA=$(sha256sum "$W/readback.bin" | cut -d' ' -f1)
 age-keygen -o "$W/key" >/dev/null 2>&1
-age -r "$(age-keygen -y "$W/key")" -o "$W/input.age" "$W/readback.bin"
-chmod 0600 "$W/input.age"
 jq -n --arg origin "$ORIGIN" '{origin:$origin,username:"admin"}' > "$W/profile.json"
 export MULTI_BACKUP_ALFRESCO_PASSWORD="$PASS"
+# Actual native B-In / B-Out / R-In.
+RECIPIENT=$(age-keygen -y "$W/key")
+backup(){
+ "$CLI" plugins alfresco-file-backup --config "$W/profile.json" --node "$SOURCE" --parent "$PARENT" \
+ --expected-bytes 524288 --expected-sha256 "$1" --recipient "$RECIPIENT" --destination "$W/input.age" --json
+}
+if backup "$(printf '%064d' 0)" >/dev/null 2>&1;then echo 'FAIL wrong B-In SHA';exit 1;fi
+test ! -e "$W/input.age"
+backup "$SHA" > alfresco-evidence/bin.json
+age -d -i "$W/key" "$W/input.age" | cmp "$W/input.bin" -
+if backup "$SHA" >/dev/null 2>&1;then echo 'FAIL duplicate B-In';exit 1;fi
+CIPHER_SHA=$(sha256sum "$W/input.age" | cut -d' ' -f1)
+CIPHER_BYTES=$(stat -c %s "$W/input.age")
+ARCHIVE_NAME=archive-ci.age
+upload(){
+ "$CLI" plugins alfresco-archive-upload --config "$W/profile.json" --archive "$W/input.age" --identity "$1" \
+ --parent "$PARENT" --name "$ARCHIVE_NAME" --confirm-target "NEW-ALFRESCO-ARCHIVE:$ORIGIN:admin:$PARENT:$ARCHIVE_NAME" \
+ --expected-bytes "$CIPHER_BYTES" --expected-sha256 "$CIPHER_SHA" --json
+}
+age-keygen -o "$W/wrong-key" >/dev/null 2>&1
+if upload "$W/wrong-key" >/dev/null 2>&1;then echo 'FAIL wrong B-Out key';exit 1;fi
+upload "$W/key" > alfresco-evidence/bout.json
+ARCHIVE_ID=$(jq -er .node_id alfresco-evidence/bout.json)
+jq -e '.encrypted and .create_only and .independent_remote_readback' alfresco-evidence/bout.json
+curl -fsS -u "admin:$PASS" "$BASE/$ARCHIVE_ID/content" | cmp "$W/input.age" -
+if upload "$W/key" >/dev/null 2>&1;then echo 'FAIL duplicate B-Out';exit 1;fi
+recover(){
+ "$CLI" plugins alfresco-archive-recover --config "$W/profile.json" --node "$ARCHIVE_ID" --parent "$PARENT" \
+ --identity "$1" --expected-bytes "$CIPHER_BYTES" --expected-sha256 "$CIPHER_SHA" --destination "$W/recovered.age" --json
+}
+if recover "$W/wrong-key" >/dev/null 2>&1;then echo 'FAIL wrong R-In key';exit 1;fi
+test ! -e "$W/recovered.age"
+recover "$W/key" > alfresco-evidence/rin.json
+cmp "$W/input.age" "$W/recovered.age"
+age -d -i "$W/key" "$W/recovered.age" | cmp "$W/input.bin" -
+if recover "$W/key" >/dev/null 2>&1;then echo 'FAIL duplicate R-In';exit 1;fi
+echo 'PASS genuine Alfresco native B-In B-Out R-In age archive and independent content'
 NAME=restored-document.bin
 restore(){
- "$CLI" plugins alfresco-file-restore --config "$W/profile.json" --archive "$W/input.age" \
+ "$CLI" plugins alfresco-file-restore --config "$W/profile.json" --archive "$W/recovered.age" \
  --identity "$W/key" --expected-bytes 524288 --expected-sha256 "$1" --parent "$PARENT" \
  --name "$NAME" --confirm-target "$2" --json
 }
