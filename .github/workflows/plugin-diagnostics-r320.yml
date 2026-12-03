@@ -12,6 +12,9 @@ on:
       - '.github/workflows/plugin-diagnostics-r320.yml'
 permissions:
   contents: read
+concurrency:
+  group: mb-diagnostic-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   diagnostic-core:
     strategy:
@@ -21,9 +24,13 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - run: rustup default stable
       - run: cargo test --locked --manifest-path rust/Cargo.toml --lib plugin_diagnostics
       - run: cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age
       - if: runner.os != 'Windows'
         name: CLI failure capture and archive recovery
         shell: bash
@@ -50,6 +57,19 @@ jobs:
               assert any(row["phase"] == "plugin_command" and row["outcome"] == "failed" for row in rows)
               assert b"invalid-diagnostic-command" not in events
           PY
+          if test "$RUNNER_OS" = Linux;then
+            age-keygen -o "$d/identity" >/dev/null 2>&1
+            recipient="$(age-keygen -y "$d/identity")"
+            "$cli" diagnostics export --directory "$d" --session "$id" --output "$d/report.tar.gz.age" --recipient "$recipient"
+            age --decrypt -i "$d/identity" "$d/report.tar.gz.age" | cmp "$d/report.tar.gz" -
+            if "$cli" diagnostics export --directory "$d" --session "$id" --output "$d/report.tar.gz.age" --recipient "$recipient";then
+              echo "Encrypted diagnostic overwritten";exit 1
+            fi
+            if "$cli" diagnostics export --directory "$d" --session "$id" --output "$d/invalid.age" --recipient "invalid";then
+              echo "Invalid recipient accepted";exit 1
+            fi
+            test ! -e "$d/invalid.age"
+          fi
           if "$cli" diagnostics export --directory "$d" --session "$id" --output "$d/report.tar.gz"; then
             echo "Existing diagnostic export overwritten"; exit 1
           fi
