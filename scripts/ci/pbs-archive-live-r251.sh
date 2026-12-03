@@ -27,7 +27,7 @@ RUN apt-get update -qq && apt-get install -y --no-install-recommends ca-certific
 CMD ["sleep","infinity"]
 DOCKER
 docker build -t mb-pbs-r251:lab "$W"
-docker run -d --name "$NAME" --hostname mb-pbs-r251 --init --network none --tmpfs /run:rw --tmpfs /tmp:rw,size=2g mb-pbs-r251:lab >/dev/null
+docker run -d --name "$NAME" --hostname mb-pbs-r251.lab.invalid --dns-search . --init --network none --tmpfs /run:rw --tmpfs /tmp:rw,size=2g mb-pbs-r251:lab >/dev/null
 docker cp "$CLI" "$NAME:/usr/local/bin/multi-backup-native"
 docker exec -i "$NAME" bash -se <<'INNER' | tee "$W/acceptance.log"
 set -Eeuo pipefail
@@ -43,6 +43,12 @@ runuser -u backup -- test -w /var/lib/proxmox-backup/jobstates
 runuser -u backup -- test -w /var/lib/proxmox-backup/rrdb
 systemd-tmpfiles --create --prefix=/run/proxmox-backup >/dev/null 2>&1 || :
 chmod 0700 "$D"
+# Keep the vendor certificate CN independent of the hosted runner DNS suffix.
+# Network remains disabled; this is only a disposable local lab identity.
+printf '\n127.0.1.1 mb-pbs-r251.lab.invalid mb-pbs-r251\n' >> /etc/hosts
+FQDN=$(hostname -f)
+test "$FQDN" = mb-pbs-r251.lab.invalid
+test "${#FQDN}" -le 64
 # Use the actual installed daemon paths, not a simulator or fake client.
 if ! proxmox-backup-manager cert update --force >"$D/cert.log" 2>&1;then
   echo "FAIL PBS certificate initialization";tail -n 15 "$D/cert.log";exit 1
@@ -108,6 +114,54 @@ if "$CLI" plugins pbs-output-restore --config "$D/mbreader-config.json" --receip
 test ! -e "$D/wrong"
 if "$CLI" plugins pbs-output-restore --config "$D/mbreader-config.json" --receipt "$D/receipt.json" --identity "$D/key" --destination "$D/recovered";then echo 'FAIL existing destination';exit 1;fi
 if "$CLI" plugins pbs-output-backup --config "$D/mbreader-config.json" --recovery-config "$D/mbwriter-config.json" --source "$D/source" --recipient "$RECIPIENT" --identity "$D/key" --confirm-target "$CONFIRM";then echo 'FAIL reader wrote PBS archive';exit 1;fi
+# Separate genuine PBS VM image source, not a padded host-archive alias.
+# No running hypervisor or CT/PVE restore claim.
+VMID=9001
+VM_EPOCH=$(date +%s)
+VM_STAMP=$(date -u -d "@$VM_EPOCH" +%Y-%m-%dT%H:%M:%SZ)
+VM_SNAPSHOT="vm/$VMID/$VM_STAMP"
+VM_REPO="mbwriter@pbs!lab@127.0.0.1:mbstore"
+# Aligned real image with nontrivial bytes; its independent digest is recorded
+# before the official vendor client writes the VM snapshot.
+dd if=/dev/urandom of="$D/vm.img" bs=4096 count=16 status=none
+VM_SHA=$(sha256sum "$D/vm.img"|cut -d' ' -f1)
+VM_BYTES=$(stat -c %s "$D/vm.img")
+PBS_PASSWORD_FILE="$D/mbwriter.token" PBS_FINGERPRINT="$FP" \
+  proxmox-backup-client backup "drive-scsi0.img:$D/vm.img" \
+    --repository "$VM_REPO" --backup-type vm --backup-id "$VMID" \
+    --backup-time "$VM_EPOCH" --crypt-mode none >"$D/vm-seed.log" 2>&1
+jq -n --arg repo 'mbreader@pbs!lab@127.0.0.1:mbstore' --arg snap "$VM_SNAPSHOT" \
+  --arg token "$D/mbreader.token" --arg fp "$FP" --arg hash "$VM_SHA" \
+  --argjson bytes "$VM_BYTES" '{repository:$repo,snapshot:$snap,filename:"drive-scsi0.img.fidx",namespace:null,password_file:$token,tls_fingerprint:$fp,expected_bytes:$bytes,sha256:$hash}' >"$D/vm-profile.json"
+"$CLI" storage init --root "$D/vm-store" --recipient "$RECIPIENT"
+"$CLI" plugins pbs-disk-backup --snapshot-json "$D/vm-profile.json" \
+  --root "$D/vm-store" --identity "$D/key" --label PBS_VM_LAB --max-transfer-bps 10485760 --json >"$D/vm-receipt.json"
+VM_ID=$(jq -er '.id | select(type=="string" and length>0)' "$D/vm-receipt.json")
+jq -e --argjson bytes "$VM_BYTES" '.native_pbs_read_verified and .encrypted and (.restored_to_new_guest|not) and (.bytes==$bytes)' "$D/vm-receipt.json"
+"$CLI" plugins pbs-disk-restore-offline --root "$D/vm-store" --identity "$D/key" \
+  --id "$VM_ID" --destination "$D/vm-recovered" --json
+VM_RECOVERED=$(find "$D/vm-recovered" -type f -name drive-scsi0.img.fidx -print -quit)
+test -n "$VM_RECOVERED";cmp "$D/vm.img" "$VM_RECOVERED"
+"$CLI" storage list --root "$D/vm-store" --identity "$D/key" --json >"$D/vm-before.json"
+for neg in hash size filename tls;do
+  case "$neg" in
+    hash) jq '.sha256=("0"*64)' "$D/vm-profile.json" >"$D/vm-negative.json";;
+    size) jq '.expected_bytes+=4096' "$D/vm-profile.json" >"$D/vm-negative.json";;
+    filename) jq '.filename="missing.img.fidx"' "$D/vm-profile.json" >"$D/vm-negative.json";;
+    tls) jq '.tls_fingerprint=(("00:"*31)+"00")' "$D/vm-profile.json" >"$D/vm-negative.json";;
+  esac
+  if "$CLI" plugins pbs-disk-backup --snapshot-json "$D/vm-negative.json" \
+      --root "$D/vm-store" --identity "$D/key" --label NEGATIVE --json;then
+    echo "FAIL PBS VM source accepted invalid $neg";exit 1
+  fi
+done
+"$CLI" storage list --root "$D/vm-store" --identity "$D/key" --json >"$D/vm-after.json"
+cmp "$D/vm-before.json" "$D/vm-after.json"
+if "$CLI" plugins pbs-disk-restore-offline --root "$D/vm-store" --identity "$D/key" \
+   --id "$VM_ID" --destination "$D/vm-recovered";then echo 'FAIL existing VM image target';exit 1;fi
+echo 'PASS genuine PBS VM image B-In and offline byte-identical recovery with negative source and TLS tests'
+
 echo 'PASS genuine PBS datastore encrypted archive B-Out/R-In, distinct non-admin principals and independent restore'
 INNER
+grep -Fxq 'PASS genuine PBS VM image B-In and offline byte-identical recovery with negative source and TLS tests' "$W/acceptance.log"
 grep -Fxq 'PASS genuine PBS datastore encrypted archive B-Out/R-In, distinct non-admin principals and independent restore' "$W/acceptance.log"

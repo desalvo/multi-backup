@@ -3,9 +3,6 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-    paths-ignore:
-      - 'docs/**'
-      - '**/*.md'
   pull_request:
     types: [ready_for_review, labeled]
   workflow_dispatch:
@@ -49,15 +46,23 @@ jobs:
       github.event.label.name == 'full-ci'
     uses: ./.github/workflows/san-provider-preview.yml
 
+  operational-documentation:
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.action == 'ready_for_review' ||
+      github.event.label.name == 'full-ci'
+    uses: ./.github/workflows/operational-documentation.yml
+
   production-gate:
     name: Production Gate - tests, security and release policy
-    needs: [mandatory-security-scan, clustered-vault-contract, signed-module-contract, release-notification-contract, san-volume-contract]
+    needs: [mandatory-security-scan, clustered-vault-contract, signed-module-contract, release-notification-contract, san-volume-contract, operational-documentation]
     if: >-
       needs.mandatory-security-scan.result == 'success' &&
       needs.clustered-vault-contract.result == 'success' &&
       needs.signed-module-contract.result == 'success' &&
       needs.san-volume-contract.result == 'success' &&
       needs.release-notification-contract.result == 'success' &&
+      needs.operational-documentation.result == 'success' &&
       (github.event_name != 'pull_request' ||
       github.event.action == 'ready_for_review' ||
       github.event.label.name == 'full-ci')

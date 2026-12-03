@@ -67,7 +67,7 @@ fn usage() -> &'static str {
        multi-backup-native plugins pve-media-restore-offline --root STORE --identity KEY --id HASH --destination NEW_DIR [--json]\n\
        multi-backup-native plugins pbs-output-backup --config OWNER_ONLY.json --recovery-config RECOVERY.json --source DIR --recipient AGE_RECIPIENT --identity AGE_KEY --confirm-target NEW-PBS-ARCHIVE:SERVER:DATASTORE:NAMESPACE [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins pbs-output-restore --config OWNER_ONLY.json --receipt OWNER_ONLY.json --identity AGE_KEY --destination NEW_DIR [--max-transfer-bps RATE] [--json]\n\
-       multi-backup-native plugins pbs-disk-backup --snapshot-json PBS.json --root STORE --identity KEY --label NAME [--json] (official PBS client VM image to age chunks)\n\
+       multi-backup-native plugins pbs-disk-backup --snapshot-json PBS.json --root STORE --identity KEY --label NAME [--max-transfer-bps RATE] [--json] (official PBS client VM image to age chunks)\n\
        multi-backup-native plugins pbs-disk-restore-offline --root STORE --identity KEY --id HASH --destination NEW_DIR [--json]\n\
        multi-backup-native plugins {lvm,fc-lvm}-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins {lvm,fc-lvm}-restore-new-lv --config OWNER_ONLY.json --root STORE --identity AGE_KEY --id HASH --confirm-target NEW-LV:VG_UUID/NEW_LV [--max-transfer-bps RATE] [--json]\n\
@@ -415,11 +415,12 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     }
     if family=="plugins" && command=="pbs-disk-backup" {
         if password_stdin{return Err("PBS requires external owner-only scoped secret file".into());}
-        accepted(&flags,&["--snapshot-json","--root","--identity","--label"])?;
+        accepted(&flags,&["--snapshot-json","--root","--identity","--label","--max-transfer-bps"])?;
         let source=pbs_native::Source::load(
             Path::new(required(&flags,"--snapshot-json")?))?;
-        let r=pbs_native::backup(&source,Path::new(required(&flags,"--root")?),
-            Path::new(required(&flags,"--identity")?),required(&flags,"--label")?)?;
+        let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
+        let r=pbs_native::backup_with_limits(&source,Path::new(required(&flags,"--root")?),
+            Path::new(required(&flags,"--identity")?),required(&flags,"--label")?,&limits)?;
         if json{println!("{}",serde_json::to_string_pretty(&r)?);}
         else{println!("PBS native disk stream encrypted and verified: {}",r.id);}
         return Ok(());

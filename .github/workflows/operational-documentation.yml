@@ -1,0 +1,94 @@
+name: Source-bound operational documentation
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  manuals:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Require documentation review for product-facing changes
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          git diff --name-only "$BASE...$HEAD" > /tmp/mb-doc-changes
+          if grep -Eq '^(rust/src/|rust-server/(src/|public/)|rust-desktop/src/|rust-mobile/|deploy/|packaging/|scripts/(plugin_release|build_plugin_bundle|publish_plugin_release))' /tmp/mb-doc-changes; then
+            grep -Eq '^(docs/operations/|scripts/manual_content.py$|docs/DYNAMIC_PLUGIN_ARCHITECTURE.md$)' /tmp/mb-doc-changes || {
+              echo 'Update user/admin workflows and architecture, or record a specific no-user-visible-change rationale in docs/operations/REVIEW.md.'
+              exit 1
+            }
+          fi
+      - name: Prepare PDF renderer
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fonts-dejavu-core poppler-utils libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libxkbcommon-x11-dev libasound2-dev libgl1-mesa-dri xvfb xauth imagemagick x11-utils libwayland-dev libgl1-mesa-dev libx11-dev libxi-dev
+          python3 -m venv .docs-venv
+          .docs-venv/bin/pip install --disable-pip-version-check 'reportlab>=4.2,<5' 'Pillow>=13,<14' 'playwright>=1.55,<2'
+          timeout 180 .docs-venv/bin/python -m playwright install --only-shell chromium
+      - name: Compile exact native provider catalog
+        run: |
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+          rust/target/debug/multi-backup-native plugins list --json > /tmp/mb-compiled-catalog.json
+      - name: Capture actual desktop and server frontend from this exact checkout
+        run: |
+          set -euo pipefail
+          cargo build --locked --manifest-path rust-desktop/Cargo.toml
+          rust-desktop/target/debug/multi-backup-desktop --self-test
+          mkdir -p generated-screenshots
+          xvfb-run -a -s "-screen 0 1440x900x24" .docs-venv/bin/python scripts/ci/capture-rust-desktop-r218.py generated-screenshots
+          .docs-venv/bin/python scripts/ci/capture-rust-server-r218.py generated-screenshots
+          printf '%s\n' "$GITHUB_SHA" > generated-screenshots/SOURCE_SHA
+      - name: Validate role scope, workflows, commands and build IT/EN PDFs
+        run: |
+          mkdir -p documentation
+          python3 scripts/ci/readiness-r240.py --catalog /tmp/mb-compiled-catalog.json --out documentation/readiness
+          .docs-venv/bin/python scripts/build_operational_manuals.py --catalog /tmp/mb-compiled-catalog.json --out documentation --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --screenshots generated-screenshots
+      - name: Verify PDF outputs and source manifest
+        run: |
+          set -euo pipefail
+          for lang in IT EN; do
+            for name in Server-Operations Architecture; do
+              file="documentation/Multi-Backup-$name-$lang.pdf"
+              test -s "$file"
+              pdfinfo "$file" | grep -E '^Pages:'
+              pdftotext "$file" "/tmp/$name-$lang.txt"
+              test -s "/tmp/$name-$lang.txt"
+              pdftoppm -f 1 -l 1 -r 100 -png "$file" "/tmp/$name-$lang"
+            done
+          done
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          p=Path("documentation")
+          m=json.loads((p/"DOCUMENTATION-MANIFEST.json").read_text())
+          assert m["sha"]==os.environ["GITHUB_SHA"]
+          assert len(m["pdf_sha256"])==4
+          assert len(m["screenshots_sha256"])==12
+          for name,digest in m["pdf_sha256"].items():
+              assert hashlib.sha256((p/name).read_bytes()).hexdigest()==digest
+          print("PASS exact-source documentation manifest",m["providers"],m["diagrams"])
+          PY
+      - name: Test release assembly with this generated PDF set and negative fixtures
+        run: |
+          python3 -m unittest discover -s tests -p test_operational_docs_release.py -v
+          mkdir /tmp/mb-doc-release
+          python3 scripts/ci/collect-operational-docs.py --source documentation --target /tmp/mb-doc-release --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
+      - name: Upload source-matched manuals and readiness matrix
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: multi-backup-operational-manuals-${{ github.sha }}
+          path: documentation/
+          if-no-files-found: error
+          retention-days: 30

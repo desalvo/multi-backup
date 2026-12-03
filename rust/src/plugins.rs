@@ -558,9 +558,10 @@ pub const CATALOG: &[PluginDescriptor] = &[
     PluginDescriptor::new("proxmox", "Proxmox Virtual Environment (PVE)", DataKind::Virtualization, PREVIEW, PLAN,
         "QEMU VM and native LXC CT inventory with explicit snapshot/suspend/stop modes",
         "PVE B-In preview uses real completed UPID status, TLS media list, node-local pvesm path and independently pinned archive bytes/SHA256 before age backup; offline create-only recovery. Full VM/CT restore, B-Out guest import and field certification remain planned").with_restore_output_stage(PLAN),
-    PluginDescriptor::new("pbs", "Proxmox Backup Server (PBS)", DataKind::Virtualization, PREVIEW, PREVIEW,
+    PluginDescriptor::new("pbs", "Proxmox Backup Server (PBS)", DataKind::Virtualization, READY, READY,
         "Distinct PBS datastore and snapshot groups for VM/CT/host backup archives",
-        "PBS B-In preview streams one signed/verified VM image through official proxmox-backup-client after validated snapshot file inventory, fingerprint/CA TLS, independent SHA256 and age encryption. Dedicated new host snapshot group with padded age ciphertext image B-Out/R-In, distinct writer/recovery principals and pinned receipt is Preview. CT pxar and full native live guest recovery remain unqualified").with_restore_output_stage(PLAN),
+        "READY scoped to genuine PBS 4.2 one unencrypted VM .img.fidx source, exact snapshot/file inventory, pinned TLS fingerprint, independent byte length/SHA256, encrypted full import and byte-identical create-only OFFLINE image recovery; B-Out/R-In new host snapshot group with padded age ciphertext image, distinct non-admin writer/recovery principals, pinned receipt and independent restore. CT pxar, PBS-encrypted VM images, live VM/CT recovery and production fencing remain unqualified").with_restore_output_stage(PLAN)
+        .with_ready_scope("pbs_4_2_distinct_nonadmin_host_ciphertext_archive_bout_rin_pinned_receipt_vm_disk_bin_pinned_tls_offline_readback; no VM/CT native restore, encrypted PBS source or CT pxar"),
     PluginDescriptor::new("kubernetes", "Kubernetes / OpenShift / OKD / KubeVirt", DataKind::Cluster, READY, NONE,
         "Explicit namespace and resource list via trusted HTTPS; bounded paginated encrypted inventories with stable resourceVersion and request pacing",
         "Preview: dedicated cluster-resource-backup captures selected Deployment, StatefulSet, PVC, Service, Route and KubeVirt VM manifests into age storage. Does not read Secret objects or VM disk data. READY scoped only to real Kubernetes kind HTTPS Service list backup and create-only ordinary internal ClusterIP Services to a different namespace with server dry-run and distinct RBAC restore principal. Other manifest types remain Preview; no workloads, PVC bytes, CSI snapshot, etcd or OKD cluster qualification").with_restore_output_stage(READY)
@@ -837,7 +838,7 @@ mod tests {
             if any_ready {assert!(matches!(plugin.id,
                 "posix"|"s3"|"cephfs"|"rbd"|"iscsi"|"mysql"|
                 "postgresql"|"oracle"|"anti-ransomware-vault"|
-                "webdav"|"ssh"|"sshfs"|"lustre"|"nfs"|"smb"|"glusterfs"|"mail-server"|"tape-library"|"vmware"|"hdfs"|"nvmeof"|"lvm"|"github"|"owncloud"|"nextcloud"|"afs"|"kubernetes"));}
+                "webdav"|"ssh"|"sshfs"|"lustre"|"nfs"|"smb"|"glusterfs"|"mail-server"|"tape-library"|"vmware"|"hdfs"|"nvmeof"|"lvm"|"github"|"owncloud"|"nextcloud"|"afs"|"kubernetes"|"pbs"));}
         }
         let p=plan(Mode::Backup,"posix","posix").unwrap();
         assert_eq!(p.source_stage,Stage::Ready);
@@ -890,6 +891,7 @@ mod tests {
             ("tape-library",[Stage::Unsupported,Stage::Ready,Stage::Ready,Stage::Unsupported]),
             ("vmware",[Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
             ("hdfs",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Planned]),
+            ("pbs",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Planned]),
         ];
         let mut actual=0;
         for entry in CATALOG {
@@ -929,7 +931,7 @@ mod tests {
             assert!(d.ready_scope.unwrap().contains("; no "));
             assert!(!plan(Mode::Backup,id,"posix").unwrap().executable);
         }
-        assert_eq!(CATALOG.iter().filter(|p|p.ready_scope.is_some()).count(),27);
+        assert_eq!(CATALOG.iter().filter(|p|p.ready_scope.is_some()).count(),28);
         assert!(plan(Mode::Restore,"posix","webdav").unwrap().executable==false);
     }
     #[test]
@@ -975,7 +977,7 @@ mod tests {
             if matches!(entry.id,"s3"|"ssh"|"webdav"|"proxmox"|"pbs"|"mail-server"|"google-drive"|"onedrive"|"owncloud"|"nextcloud"|"hdfs"|"alfresco"|"github") {
                 // No unqualified native provider-side remote restore.
                 assert_eq!(entry.backup_input,
-                    if matches!(entry.id,"s3"|"ssh"|"webdav"|"mail-server"|"hdfs"|"github"){Stage::Ready}else{Stage::Preview});
+                    if matches!(entry.id,"s3"|"ssh"|"webdav"|"mail-server"|"hdfs"|"github"|"pbs"){Stage::Ready}else{Stage::Preview});
                 assert_eq!(entry.restore_output,Stage::Planned);
             } else {
                 assert_eq!(entry.backup_input, entry.restore_output);
@@ -1014,8 +1016,13 @@ mod tests {
         let pbs=find("pbs").expect("PBS must be separately selectable");
         assert_eq!(pve.backup_input,Stage::Preview);
         assert_eq!(pve.backup_output,Stage::Planned);
-        assert_eq!(pbs.backup_input,Stage::Preview);
-        assert_eq!(pbs.backup_output,Stage::Preview);
+        assert_eq!(pbs.backup_input,Stage::Ready);
+        assert_eq!(pbs.backup_output,Stage::Ready);
+        assert_eq!(pbs.restore_input,Stage::Ready);
+        assert_eq!(pbs.restore_output,Stage::Planned);
+        assert!(pbs.ready_scope.unwrap().contains("pbs_4_2_distinct_nonadmin_host_ciphertext_archive_bout_rin"));
+        assert!(!plan(Mode::Backup,"posix","pbs").unwrap().executable);
+        assert!(!plan(Mode::Restore,"pbs","posix").unwrap().executable);
         assert_ne!(pve.id,pbs.id);
         assert!(!plan(Mode::Backup,"proxmox","posix").unwrap().executable);
         assert!(!plan(Mode::Backup,"pbs","posix").unwrap().preview_executable);
