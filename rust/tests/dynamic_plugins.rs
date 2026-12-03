@@ -1,0 +1,74 @@
+use multi_backup_core::dynamic_plugins::{self as dp,Approval,Manifest,Policy};
+use ring::{rand::SystemRandom,signature::{Ed25519KeyPair,KeyPair}};
+use sha2::{Digest,Sha256};
+use std::{collections::{BTreeMap,BTreeSet},fs,path::{Path,PathBuf},process::Command};
+
+fn private_write(path:&Path,bytes:&[u8]){
+    fs::write(path,bytes).unwrap();
+    #[cfg(unix)]{
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(path,fs::Permissions::from_mode(0o600)).unwrap();
+    }
+}
+fn fixture(root:&Path,abi:u32)->(Policy,PathBuf){
+    let name="external-ci-fixture";
+    let folder=root.join(name);fs::create_dir(&folder).unwrap();
+    let source=root.parent().unwrap().join("fixture.rs");
+    fs::write(&source,format!("#[no_mangle] pub extern \"C\" fn multi_backup_plugin_abi()->u32{{{abi}}}\n#[no_mangle] pub extern \"C\" fn multi_backup_plugin_probe()->i32{{0}}")).unwrap();
+    let library=if cfg!(target_os="windows"){"plugin.dll"}else if cfg!(target_os="macos"){"plugin.dylib"}else{"plugin.so"};
+    let binary=folder.join(library);
+    assert!(Command::new("rustc").args(["--crate-type","cdylib","--edition","2021","-o"])
+        .arg(&binary).arg(&source).status().unwrap().success());
+    let bytes=fs::read(&binary).unwrap();private_write(&binary,&bytes);
+    let pkcs8=Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).unwrap();
+    let key=Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).unwrap();
+    let sha256=hex::encode(Sha256::digest(&bytes));
+    let signer=hex::encode(Sha256::digest(key.public_key().as_ref()));
+    let m=Manifest{id:name.into(),version:"1.0.0".into(),abi:1,os:std::env::consts::OS.into(),
+        arch:std::env::consts::ARCH.into(),library:library.into(),sha256:sha256.clone(),roles:vec!["b-in".into()]};
+    let raw=serde_json::to_vec(&m).unwrap();
+    private_write(&folder.join("manifest.json"),&raw);
+    private_write(&folder.join("manifest.sig"),key.sign(&raw).as_ref());
+    let policy=Policy{schema:1,keys:vec![hex::encode(key.public_key().as_ref())],
+        approved:BTreeMap::from([(name.into(),Approval{version:m.version,sha256,signer,roles:m.roles})]),
+        revoked_signers:BTreeSet::new(),revoked_digests:BTreeSet::new()};
+    (policy,binary)
+}
+#[test]
+fn signed_native_module_requires_local_approval_and_can_be_revoked_without_restart(){
+    let temp=tempfile::tempdir().unwrap();
+    let root=temp.path().join("modules");fs::create_dir(&root).unwrap();
+    let (policy,binary)=fixture(&root,1);
+    let host=Path::new(env!("CARGO_BIN_EXE_multi-backup-plugin-host"));
+    let name="external-ci-fixture";
+    let mut deny=policy.clone();deny.approved.clear();
+    assert!(dp::verify(&root,name,&deny).is_err());
+    let mut foreign=policy.clone();foreign.keys.clear();
+    assert!(dp::verify(&root,name,&foreign).is_err());
+    let mut rollback=policy.clone();rollback.approved.get_mut(name).unwrap().version="2.0.0".into();
+    assert!(dp::verify(&root,name,&rollback).is_err());
+    let mut role=policy.clone();role.approved.get_mut(name).unwrap().roles=vec!["r-out".into()];
+    assert!(dp::verify(&root,name,&role).is_err());
+    let verified=dp::verify(&root,name,&policy).unwrap();
+    dp::probe(&verified,&policy,host).unwrap();
+    let original=dp::scan(&root,&policy).unwrap();
+    assert_eq!(original.modules.len(),1);
+    let mut revoked=policy.clone();
+    revoked.revoked_digests.insert(verified.installed().manifest.sha256.clone());
+    assert!(dp::probe(&verified,&revoked,host).is_err());
+    let after=dp::scan(&root,&revoked).unwrap();
+    assert!(after.modules.is_empty());assert_eq!(after.rejected,1);
+    assert!(dp::imbalanced(&BTreeMap::from([("a".into(),original),("b".into(),after)])));
+    private_write(&binary,b"corrupt");
+    assert!(dp::verify(&root,name,&policy).is_err());
+    fs::remove_dir_all(root.join(name)).unwrap();
+    assert!(dp::scan(&root,&policy).unwrap().modules.is_empty());
+}
+#[test]
+fn authentic_library_with_wrong_exported_abi_is_rejected_by_host(){
+    let temp=tempfile::tempdir().unwrap();
+    let root=temp.path().join("modules");fs::create_dir(&root).unwrap();
+    let (policy,_)=fixture(&root,2);
+    let verified=dp::verify(&root,"external-ci-fixture",&policy).unwrap();
+    assert!(dp::probe(&verified,&policy,Path::new(env!("CARGO_BIN_EXE_multi-backup-plugin-host"))).is_err());
+}
