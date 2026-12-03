@@ -45,10 +45,11 @@ pub fn ram_proof(path:&Path)->Result<(u64,u64)>{
     }
     Ok((m.dev(),m.ino()))
 }
-pub fn run(mut c:Command)->Result<Vec<u8>>{
+pub fn run(c:Command)->Result<Vec<u8>>{run_with_limit(c,MAX+65536)}
+pub fn run_with_limit(mut c:Command,file_limit:u64)->Result<Vec<u8>>{
     c.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).env("LC_ALL","C");
-    unsafe{c.pre_exec(||{
-        let limit=libc::rlimit{rlim_cur:MAX+65536,rlim_max:MAX+65536};
+    unsafe{c.pre_exec(move||{
+        let limit=libc::rlimit{rlim_cur:file_limit,rlim_max:file_limit};
         if libc::setrlimit(libc::RLIMIT_FSIZE,&limit)!=0{return Err(std::io::Error::last_os_error());}
         libc::umask(0o077);Ok(())
     });}
@@ -99,7 +100,7 @@ pub fn publish_file(dest:&Path,data:&[u8],bytes:u64,sha:&str)->Result<()>{
     fs::hard_link(file.path(),dest)?;
     drop(file);
     File::open(p)?.sync_all()?;
-    if hash(open_snapshot(dest)?)?!=(bytes,sha.to_ascii_lowercase()){
+    if hash(open_snapshot(dest)?)? !=(bytes,sha.to_ascii_lowercase()){
         return Err("Restored file digest mismatch; inspect destination".into());
     }
     Ok(())

@@ -127,3 +127,20 @@ never recursively removes arbitrary directories or exported bundles. Explicit
 returns only the number removed. The root must be protected by the service;
 server-wide aggregate quota, GUI authorization, retention of exports and
 Windows ACL qualification remain open. No wall-clock timestamp is exported.
+
+## r326 — typed worker telemetry candidate
+
+Only an explicitly enabled Linux diagnostic session provisions an isolated
+nonblocking Unix datagram channel. The worker host checks the descriptor and
+sets close-on-exec before loading the signed provider. Each message contains
+exactly eight bytes: allowlisted phase/outcome, bounded coarse duration, HTTP
+status or none, power-of-two byte bucket, format marker. No text, credentials,
+paths, receipts, stdout/stderr, environment or local identifiers. The broker
+validates every packet, assigns the canonical provider, caps at 256 messages
+per task, and persists only typed events tagged origin=worker. Malformed or
+capped telemetry records a typed interruption; transport may drop packets
+under pressure and a broker crash can lose uncollected packets. Relative
+worker duration differs from parent collection offset. A signed native module
+is trusted code, not a sandbox; malicious code could encode information even
+through permitted numeric fields. GUI, Windows ACL, server jobs and full
+worker sandbox qualification remain open. No automatic uploads.

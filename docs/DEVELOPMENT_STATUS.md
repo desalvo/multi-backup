@@ -6,6 +6,8 @@
 
 ## r326 — two more second-tranche candidates and verified documentation
 
+- Add opt-in Linux worker telemetry transport: fixed 8-byte typed datagrams, strict broker decoding, max 256 messages/task, canonical provider assigned by broker, origin tagged, no text or operational receipt. Close-on-exec prevents helper inheritance; synthetic signed fixture tests malformed message and crash capture. Best-effort transport, not a hostile-code anonymity guarantee or sandbox. etcd native restore allows bounded 128 MiB file segments for its preallocated WAL while snapshot stays <=8 MiB.
+
 - r325 exact source f23996f5: SQLite signed WAL online/restore lab 47172938627 PASS, six native target builds 47172938651 PASS, Rust core 47172938778 PASS, diagnostics push 47172938682 PASS. Duplicate PR diagnostic 47172949484 had macOS cancelled (no test failure), Linux/Windows PASS. Signed Azurite 47172801695 and ZFS/Btrfs 47172801708 PASS on 4b866e2e. GCS field, actual Azure and physical media pending.
 - Main documentation-only publication verified: six manuals/architecture PDFs and two brochures from 47172938681, source f23996f5. No code merge or stable release.
 - New real native candidates: Redis RDB via pinned private Unix socket, owner-private credential, native checker and new-file restore; etcd v3 mTLS loopback, exact cluster ID, snapshot and isolated member restore. Both use private nonswappable RAM, age, bounded 8 MiB and strict role-specific schemas. Two genuine-service CI labs independently start recovered servers and verify values; no PASS until CI finishes. AOF, Valkey, cluster, Kubernetes and large-scale scope not qualified.

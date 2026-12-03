@@ -25,6 +25,13 @@ fn fixture(root:&Path,abi:u32)->(Policy,PathBuf){
     if role!=1||p.is_null()||n>64{return 2;}
     let body=unsafe{std::slice::from_raw_parts(p,n)};
     #[cfg(target_os="linux")]
+    if std::env::var_os("MB_INTERNAL_WORKER_DIAGNOSTICS_V1").is_some(){
+        extern "C"{fn write(fd:i32,p:*const u8,n:usize)->isize;}
+        let typed=[20u8,2,1,0,0,0,11,0xA7];
+        let secret=b"synthetic-private-diagnostic-string";
+        unsafe{write(198,typed.as_ptr(),typed.len());write(198,secret.as_ptr(),secret.len());}
+    }
+    #[cfg(target_os="linux")]
     if body==b"synthetic-crash"{
         extern "C"{fn raise(signal:i32)->i32;}
         unsafe{raise(9);}
@@ -199,6 +206,10 @@ fn signed_task_crash_and_role_denial_are_anonymous_and_recoverable(){
         if item.path().unwrap()==Path::new("events.jsonl"){item.read_to_string(&mut journal).unwrap();}
     }
     assert!(journal.contains("worker_crash")&&journal.contains("interrupted"));
+    let rows:Vec<serde_json::Value>=journal.lines().map(|l|serde_json::from_str(l).unwrap()).collect();
+    assert!(rows.iter().any(|r|r["origin"]=="worker"&&r["phase"]=="integrity"&&r["byte_count"]==512));
+    assert!(rows.iter().any(|r|r["phase"]=="worker_telemetry"&&r["outcome"]=="interrupted"));
+    assert!(!journal.contains("synthetic-private-diagnostic-string"));
     assert!(!journal.contains("synthetic-crash")&&!journal.contains("external-ci-fixture")&&!journal.contains(session.id()));
     let mut revoked=policy.clone();
     revoked.revoked_digests.insert(policy.approved["external-ci-fixture"].sha256.clone());

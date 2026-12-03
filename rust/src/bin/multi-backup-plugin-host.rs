@@ -84,7 +84,7 @@ fn main()->std::process::ExitCode{
         None=>None,
         Some(flag) if flag=="--task-v2"=>{
             use std::io::Read;
-            if !protect_task_process(){return ExitCode::from(2);}
+            if !protect_task_process()||!multi_backup_core::plugin_diagnostics::prepare_worker_channel(){return ExitCode::from(2);}
             let role=args.next().and_then(|s|s.into_string().ok())
                 .and_then(|s|multi_backup_core::dynamic_task::Role::parse(&s));
             let Some(role)=role else{return ExitCode::from(2)};

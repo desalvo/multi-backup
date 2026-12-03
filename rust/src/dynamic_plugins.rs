@@ -276,14 +276,29 @@ pub fn execute_local(root:&Path,policy_path:&Path,plugin:&str,role:crate::dynami
             use std::os::unix::process::CommandExt;
             command.process_group(0);
         }
-        let child=observe(Phase::Launch,Some(plugin),||command.spawn())?;
-        collect_receipt(child,plugin,timeout)
+        #[cfg(target_os="linux")]
+        {
+            use crate::plugin_diagnostics::{capture_active,worker_wire::Capture};
+            let mut capture=if capture_active(){
+                match Capture::new(){Ok(c)=>Some(c),Err(_)=>{record(Phase::WorkerTelemetry,Outcome::Interrupted,Some(plugin),0);None}}
+            }else{None};
+            if let Some(c)=&capture{c.configure(&mut command);}
+            let child=observe(Phase::Launch,Some(plugin),||command.spawn())?;
+            let result=collect_receipt(child,plugin,timeout,&mut capture);
+            if let Some(c)=capture{c.finish(plugin);}
+            result
+        }
+        #[cfg(not(target_os="linux"))]
+        {
+            let child=observe(Phase::Launch,Some(plugin),||command.spawn())?;
+            collect_receipt(child,plugin,timeout)
+        }
     })
 }
 
 /// Only bounded task output is collected; stderr and result text never enter diagnostics.
 #[cfg(target_os="linux")]
-fn collect_receipt(mut child:std::process::Child,plugin:&str,timeout:Duration)->Result<serde_json::Value>{
+fn collect_receipt(mut child:std::process::Child,plugin:&str,timeout:Duration,capture:&mut Option<crate::plugin_diagnostics::worker_wire::Capture>)->Result<serde_json::Value>{
     use std::{io::{Read,ErrorKind},os::fd::AsRawFd,os::unix::process::ExitStatusExt};
     use crate::plugin_diagnostics::{record,Phase,Outcome};
     fn cancel(child:&mut std::process::Child){
@@ -313,6 +328,7 @@ fn collect_receipt(mut child:std::process::Child,plugin:&str,timeout:Duration)->
     let mut bytes=zeroize::Zeroizing::new(Vec::new());
     let deadline=Instant::now()+timeout;
     loop{
+        if let Some(c)=capture.as_mut(){c.drain(plugin);}
         if drain(&mut pipe,&mut bytes).is_err(){cancel(&mut child);return Err("Task receipt invalid or exceeds limit".into());}
         match child.try_wait(){
             Ok(Some(status))=>{

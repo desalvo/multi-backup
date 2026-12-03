@@ -13,13 +13,17 @@ type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 
 #[derive(Clone,Copy,Debug,Serialize,Deserialize,PartialEq,Eq)]
 #[serde(rename_all="snake_case")]
-pub enum Phase { PluginCommand, Backup, Restore, BackupInput, BackupOutput, RestoreInput, RestoreOutput, ModuleProbe, Authorization, Launch, Verify, Timeout, Transfer, Cleanup, Manual, RequestHead, RequestGet, RequestPut, Lock, Integrity, WorkerCrash }
+pub enum Phase { PluginCommand, Backup, Restore, BackupInput, BackupOutput, RestoreInput, RestoreOutput, ModuleProbe, Authorization, Launch, Verify, Timeout, Transfer, Cleanup, Manual, RequestHead, RequestGet, RequestPut, Lock, Integrity, WorkerCrash, WorkerTelemetry }
 #[derive(Clone,Copy,Debug,Serialize,Deserialize,PartialEq,Eq)]
 #[serde(rename_all="snake_case")]
 pub enum Outcome { Started, Success, Failed, Interrupted }
+#[derive(Clone,Copy,Debug,Default,Serialize,Deserialize,PartialEq,Eq)]
+#[serde(rename_all="snake_case")]
+enum Origin { #[default] Broker, Worker }
 #[derive(Debug,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Event {
+    #[serde(default)] origin:Origin,
     sequence:u64, offset_ms:u64, elapsed_ms:u64, phase:Phase, outcome:Outcome,
     provider:Option<String>,
     #[serde(default)] http_status:Option<u16>,
@@ -200,13 +204,22 @@ pub fn record_bytes(phase:Phase,outcome:Outcome,provider:&str,bytes:u64,elapsed_
 fn coarse_ms(n:u64)->u64{n/100*100}
 fn byte_bucket(n:u64)->u64{if n==0{0}else{1u64<<(63-n.leading_zeros())}}
 fn emit(phase:Phase,outcome:Outcome,provider:Option<&str>,elapsed_ms:u64,http_status:Option<u16>,byte_count:Option<u64>){
+    if !capture_active(){
+        #[cfg(target_os="linux")]
+        worker_wire::send(phase,outcome,elapsed_ms,http_status,byte_count);
+        return;
+    }
+    emit_local(phase,outcome,provider,elapsed_ms,http_status,byte_count,Origin::Broker);
+}
+pub(crate) fn capture_active()->bool{ACTIVE.with(|a|a.borrow().is_some())}
+fn emit_local(phase:Phase,outcome:Outcome,provider:Option<&str>,elapsed_ms:u64,http_status:Option<u16>,byte_count:Option<u64>,origin:Origin){
     ACTIVE.with(|a|{
         let slot=a.borrow();
         let Some(inner)=slot.as_ref() else{return};
         let Ok(mut i)=inner.try_borrow_mut() else{return};
         if i.fault||i.count>=MAX_EVENTS{return;}
         let offset_ms=coarse_ms(i.started.elapsed().as_millis().min(u64::MAX as u128) as u64);
-        let event=Event{sequence:i.count,offset_ms,elapsed_ms:coarse_ms(elapsed_ms),phase,outcome,
+        let event=Event{origin,sequence:i.count,offset_ms,elapsed_ms:coarse_ms(elapsed_ms),phase,outcome,
             provider:provider_id(provider),http_status,byte_count:byte_count.map(byte_bucket)};
         let Ok(mut line)=serde_json::to_vec(&event) else{i.fault=true;return;};
         line.push(b'\n');
@@ -220,7 +233,10 @@ fn emit(phase:Phase,outcome:Outcome,provider:Option<&str>,elapsed_ms:u64,http_st
 /// on unwind; an abort leaves a durable unmatched Started event.
 pub fn observe<T,E>(phase:Phase,provider:Option<&str>,f:impl FnOnce()->std::result::Result<T,E>)
     ->std::result::Result<T,E>{
-    if !ACTIVE.with(|a|a.borrow().is_some()){return f();}
+    let enabled=capture_active();
+    #[cfg(target_os="linux")]
+    let enabled=enabled||worker_wire::enabled();
+    if !enabled{return f();}
     struct Guard<'a>{phase:Phase,provider:Option<&'a str>,start:Instant,done:bool}
     impl Guard<'_>{fn elapsed(&self)->u64{self.start.elapsed().as_millis().min(u64::MAX as u128) as u64}}
     impl Drop for Guard<'_>{fn drop(&mut self){if !self.done{record(self.phase,Outcome::Interrupted,self.provider,self.elapsed());}}}
@@ -230,6 +246,117 @@ pub fn observe<T,E>(phase:Phase,provider:Option<&str>,f:impl FnOnce()->std::resu
     record(phase,if result.is_ok(){Outcome::Success}else{Outcome::Failed},provider,guard.elapsed());
     guard.done=true;
     result
+}
+/// Fixed-size binary worker telemetry. The signed worker is not trusted to
+/// supply provider names, JSON, strings or unrestricted numbers. A private
+/// datagram pair is provisioned only for an active diagnostic session; no
+/// journal paths or filesystem write authority are passed to the worker.
+#[cfg(target_os="linux")]
+pub(crate) mod worker_wire {
+    use super::*;
+    use std::{os::{fd::AsRawFd,unix::{net::UnixDatagram,process::CommandExt}},process::Command};
+    const FD:i32=198;
+    const FLAG:&str="MB_INTERNAL_WORKER_DIAGNOSTICS_V1";
+    const LIMIT:usize=256;
+    const PHASES:&[Phase]=&[Phase::PluginCommand,Phase::Backup,Phase::Restore,Phase::BackupInput,
+        Phase::BackupOutput,Phase::RestoreInput,Phase::RestoreOutput,Phase::ModuleProbe,
+        Phase::Authorization,Phase::Launch,Phase::Verify,Phase::Timeout,Phase::Transfer,
+        Phase::Cleanup,Phase::Manual,Phase::RequestHead,Phase::RequestGet,Phase::RequestPut,
+        Phase::Lock,Phase::Integrity,Phase::WorkerCrash];
+    const OUTCOMES:&[Outcome]=&[Outcome::Started,Outcome::Success,Outcome::Failed,Outcome::Interrupted];
+    pub fn enabled()->bool{std::env::var_os(FLAG).is_some_and(|s|s=="1")}
+    pub fn prepare()->bool{
+        if !enabled(){return true;}
+        let flags=unsafe{libc::fcntl(FD,libc::F_GETFD)};
+        if flags<0{return false;}
+        let mut kind:libc::c_int=0;let mut len=std::mem::size_of::<libc::c_int>() as libc::socklen_t;
+        if unsafe{libc::getsockopt(FD,libc::SOL_SOCKET,libc::SO_TYPE,(&mut kind as *mut libc::c_int).cast(),&mut len)}!=0||
+           kind!=libc::SOCK_DGRAM{return false;}
+        // External protocol helpers do not inherit this descriptor.
+        unsafe{libc::fcntl(FD,libc::F_SETFD,flags|libc::FD_CLOEXEC)==0}
+    }
+    pub fn send(phase:Phase,outcome:Outcome,elapsed:u64,http:Option<u16>,bytes:Option<u64>){
+        if !enabled(){return;}
+        let Some(phase)=PHASES.iter().position(|v|*v==phase) else{return;};
+        let Some(outcome)=OUTCOMES.iter().position(|v|*v==outcome) else{return;};
+        let elapsed=(elapsed/100).min(18000) as u16;
+        let http=http.filter(|v|(100..=599).contains(v)).unwrap_or(0);
+        let bucket=bytes.map(|v|if v==0{1}else{(65-v.leading_zeros()) as u8}).unwrap_or(0);
+        let e=elapsed.to_le_bytes();let h=http.to_le_bytes();
+        let wire=[phase as u8+1,outcome as u8+1,e[0],e[1],h[0],h[1],bucket,0xA7];
+        // Nonblocking, no strings, no raw error or arbitrary memory bytes.
+        let _=unsafe{libc::send(FD,wire.as_ptr().cast(),wire.len(),libc::MSG_DONTWAIT|libc::MSG_NOSIGNAL)};
+    }
+    pub struct Capture{reader:UnixDatagram,writer:UnixDatagram,count:usize,invalid:bool,capped:bool}
+    impl Capture{
+        pub fn new()->Result<Self>{
+            let (reader,writer)=UnixDatagram::pair()?;
+            reader.set_nonblocking(true)?;writer.set_nonblocking(true)?;
+            Ok(Self{reader,writer,count:0,invalid:false,capped:false})
+        }
+        pub fn configure(&self,cmd:&mut Command){
+            let fd=self.writer.as_raw_fd();
+            cmd.env(FLAG,"1");
+            unsafe{cmd.pre_exec(move||{
+                if fd==FD{
+                    if libc::fcntl(FD,libc::F_SETFD,0)<0{return Err(io::Error::last_os_error());}
+                }else if libc::dup2(fd,FD)<0{return Err(io::Error::last_os_error());}
+                Ok(())
+            });}
+        }
+        pub fn drain(&mut self,provider:&str){
+            let mut wire=[0u8;9];
+            while self.count<LIMIT{
+                match self.reader.recv(&mut wire){
+                    Ok(n)=>{
+                        self.count+=1;
+                        if n!=8||wire[7]!=0xA7||wire[0]==0||wire[1]==0{
+                            self.invalid=true;continue;
+                        }
+                        let Some(phase)=PHASES.get((wire[0]-1) as usize).copied() else{self.invalid=true;continue;};
+                        let Some(outcome)=OUTCOMES.get((wire[1]-1) as usize).copied() else{self.invalid=true;continue;};
+                        let elapsed=u16::from_le_bytes([wire[2],wire[3]]);
+                        let http=u16::from_le_bytes([wire[4],wire[5]]);
+                        let bucket=wire[6];
+                        if elapsed>18000||(http!=0&&!(100..=599).contains(&http))||bucket>65{
+                            self.invalid=true;continue;
+                        }
+                        let bytes=match bucket{0=>None,1=>Some(0),v=>Some(1u64<<(v-2))};
+                        emit_local(phase,outcome,Some(provider),u64::from(elapsed)*100,
+                            (http!=0).then_some(http),bytes,Origin::Worker);
+                    }
+                    Err(e) if e.kind()==io::ErrorKind::WouldBlock=>return,
+                    Err(e) if e.kind()==io::ErrorKind::Interrupted=>continue,
+                    Err(_)=>{self.invalid=true;return;}
+                }
+            }
+            self.capped=true;
+        }
+        pub fn finish(mut self,provider:&str){
+            self.drain(provider);
+            record(Phase::WorkerTelemetry,if self.invalid||self.capped{Outcome::Interrupted}else{Outcome::Success},Some(provider),0);
+        }
+    }
+    #[cfg(test)]
+    mod tests{
+        use super::*;
+        #[test]fn fixed_wire_refuses_strings_bad_values_and_bounds(){
+            let mut c=Capture::new().unwrap();
+            c.writer.send(b"private credential or URL").unwrap();
+            c.writer.send(&[255,1,0,0,0,0,0,0xA7]).unwrap();
+            c.writer.send(&[20,2,1,0,0,0,11,0xA7]).unwrap();
+            c.drain("swift");
+            assert!(c.invalid);assert_eq!(c.count,3);
+            // Bound total accepted datagrams even across multiple drain passes.
+            for _ in 3..LIMIT{c.writer.send(&[20,2,0,0,0,0,0,0xA7]).unwrap();c.drain("swift");}
+            assert!(c.capped);assert_eq!(c.count,LIMIT);
+        }
+    }
+}
+/// Host-side descriptor validation and close-on-exec before module loading.
+pub fn prepare_worker_channel()->bool{
+    #[cfg(target_os="linux")]{worker_wire::prepare()}
+    #[cfg(not(target_os="linux"))]{true}
 }
 fn add<W:Write>(tar:&mut tar::Builder<W>,name:&str,bytes:&[u8])->io::Result<()>{
     let mut h=tar::Header::new_gnu();
@@ -257,7 +384,7 @@ pub fn recover(root:&Path,id:&str)->Result<Vec<u8>>{
         events.push(event);
     }
     let metadata=serde_json::to_vec_pretty(&serde_json::json!({
-        "schema":2,"privacy":"relative_time_100ms_power_of_two_byte_buckets_no_local_session_id","core_version":env!("CARGO_PKG_VERSION"),
+        "schema":3,"worker_event_order":"worker events collected after completion or termination; durations are local, offsets are broker collection times","privacy":"relative_time_100ms_power_of_two_byte_buckets_no_local_session_id","core_version":env!("CARGO_PKG_VERSION"),
         "exporter_os":std::env::consts::OS,"exporter_arch":std::env::consts::ARCH,
         "event_count":events.len(),"limit_reached":events.len() as u64>=MAX_EVENTS,
         "partial_tail":incomplete,

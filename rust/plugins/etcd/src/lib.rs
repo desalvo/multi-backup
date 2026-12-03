@@ -92,7 +92,9 @@ mod linux{
             .arg("--name").arg(&p.name).arg("--initial-advertise-peer-urls").arg(&p.peer_url)
             .arg("--initial-cluster").arg(format!("{}={}",p.name,p.peer_url))
             .arg("--initial-cluster-token").arg(&p.cluster_token);
-        c::run(cmd)?;
+        // etcd preallocates native WAL segments (normally 64 MiB).
+        // Keep the 8 MiB snapshot cap but allow bounded native output segments.
+        c::run_with_limit(cmd,128*1024*1024)?;
         let db=member.join("member/snap/db");
         let m=fs::symlink_metadata(&db)?;
         if !m.is_file()||m.uid()!=unsafe{libc::geteuid()}||m.len()==0||m.mode()&0o077!=0{
