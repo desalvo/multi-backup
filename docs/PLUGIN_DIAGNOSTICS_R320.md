@@ -1,0 +1,58 @@
+# Plugin diagnostics — r320 development candidate
+
+## Italiano
+La raccolta diagnostica è disattivata per default. Il nucleo Rust espone
+Session::start(false, root), che non accede al filesystem, e Session::start(true,
+root), che apre una sessione esplicitamente autorizzata dal chiamante.
+Il journal JSONL è separato dai dati di backup; registra eventi tipizzati,
+sequenza, timestamp UTC in millisecondi, durata, fase, esito e identificatore
+del provider compilato quando noto. Il dispatcher generico registra i due ruoli
+della coppia (eventi di inviluppo, non prova del punto esatto del guasto);
+il probe dei moduli dinamici registra autorizzazione, avvio e timeout.
+I messaggi di errore originali restano nel flusso ordinario, non nel journal.
+Non vengono raccolti token, credenziali, argv, ambiente, stdout/stderr,
+URL, nomi dei file, payload, stack dump o contenuti dei backup.
+
+Su Unix il chiamante deve usare una directory assoluta, privata (0700),
+di proprietà dell'utente di servizio, con tutti gli antenati protetti
+e separata per principal. I journal sono creati in modalità 0600,
+con ID casuale e sincronizzazione per evento. Limite 4096 eventi / 2 MiB.
+Session::export o recover(root, id) genera in memoria un tar.gz con due
+file a nomi fissi: manifest.json ed events.jsonl. Un evento iniziato ma
+senza esito può indicare abort o interruzione, non prova un crash.
+Il recupero scarta una riga finale incompleta, non accetta ID arbitrari,
+campi sconosciuti o sequenze non valide. Nessun upload automatico.
+L'archivio non è cifrato: il trasporto futuro deve essere autenticato e
+cifrato, e il file conservato in uno spazio privato. Non è ancora un
+download disponibile dalla GUI. Windows rifiuta la persistenza finché
+non sono qualificate le ACL native. Non usare questa API con percorsi
+controllati dagli utenti, né esporla direttamente via HTTP.
+
+## English
+Opt-in structured journal; no capture or filesystem access by default.
+The trusted caller owns the per-principal directory and authorizes capture,
+recovery, listing, download and eventual purge independently of backup roles.
+The generic pair dispatcher and signed-module health probe emit typed
+events only. A scope is thread-local and must be explicitly propagated to
+workers; a scope must not be held across asynchronous yields. No raw error,
+command output, credential, endpoint, path or payload is serialized.
+A durable journal on Unix supports manual recovery and a bounded tar.gz
+export with fixed entry names. Unmatched events do not prove a crash.
+Archive is not encrypted at this layer. Windows persistence is denied
+until native ACL qualification. No public GUI/API download is implemented.
+
+## Acceptance and outstanding integration
+- Core tests: disabled no side effect, separate sessions, omitted raw error,
+  unwind interruption, truncated tail recovery, non-private root refusal.
+- Required before production: authenticated server/desktop settings and
+  explicit per-job scope, all dedicated adapters and dynamic module ID/version,
+  typed protocol status/error categories, transfer counters and retry/fencing
+  events, isolated worker termination, process/node recovery, bounded retention,
+  global disk quotas, audit, secure archive delivery and cleanup.
+- Test authorization (owner, delegated role, admin isolation), malicious
+  diagnostics, resource exhaustion, concurrency, abort/restart, Windows ACLs,
+  Linux/macOS/Windows x86_64/arm64; no capture of credentials in injected faults.
+- Add an optional diagnostic section per provider chapter in the six IT/EN
+  production manuals, retain approved photographic covers and compact layouts,
+  and regenerate source-bound PDFs after UI and workflow qualification.
+- No READY promotion or production release on the basis of this change.
