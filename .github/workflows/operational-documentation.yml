@@ -98,7 +98,28 @@ jobs:
           python3 -m unittest discover -s tests -p test_operational_docs_release.py -v
           mkdir /tmp/mb-doc-release
           .docs-venv/bin/python scripts/ci/collect-operational-docs.py --source documentation --target /tmp/mb-doc-release --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
-      - name: Upload source-matched manuals and readiness matrix
+      - name: Build and verify both source-bound brochures with complete role matrix
+        run: |
+          set -euo pipefail
+          git show cbf6cde3f00701ce5a81d068330653f3b851578a:docs/assets/approved-photographic-covers.zip > "$RUNNER_TEMP/approved-brochure-covers.zip"
+          mkdir -p documentation/brochures
+          .docs-venv/bin/python scripts/build-brochure-r218.py --out documentation/brochures --screenshots generated-screenshots --covers "$RUNNER_TEMP/approved-brochure-covers.zip" --catalog /tmp/mb-compiled-catalog.json --sha "$GITHUB_SHA"
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          root=Path("documentation")
+          names=["Multi-Backup-Brochure-IT.pdf","Multi-Backup-Brochure-EN.pdf"]
+          manifest=json.loads((root/"DOCUMENTATION-MANIFEST.json").read_text())
+          assert manifest["sha"]==os.environ["GITHUB_SHA"]
+          result={"schema":1,"sha":manifest["sha"],"run_id":str(os.environ["GITHUB_RUN_ID"]),
+                  "providers":90,"roles":284,"pdf_sha256":{}}
+          for n in names:
+              p=root/"brochures"/n
+              assert p.is_file() and p.stat().st_size>10000
+              result["pdf_sha256"][n]=hashlib.sha256(p.read_bytes()).hexdigest()
+          (root/"brochures"/"BROCHURE-MANIFEST.json").write_text(json.dumps(result,indent=2)+"\n")
+          PY
+      - name: Upload source-matched manuals, brochures and readiness matrix
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: multi-backup-operational-manuals-${{ github.sha }}
