@@ -1,10 +1,11 @@
 name: Dynamic signed native module contract
 on:
   push:
-    branches: ['feature/dynamic-plugins-v1']
+    branches: ['feature/dynamic-plugins-v1', 'feature/rc-plugin-lifecycle-r252']
     paths:
       - '.github/workflows/dynamic-plugins-v1.yml'
       - 'rust/src/dynamic_plugins.rs'
+      - 'rust/src/dynamic_plugins/**'
       - 'rust/src/bin/multi-backup-plugin-host.rs'
       - 'rust/tests/dynamic_plugins.rs'
       - 'rust/src/lib.rs'
@@ -50,6 +51,8 @@ jobs:
           test "${host%%-*}" = "$EXPECTED_ARCH"
       - name: Verify actual dynamically linked module and negative authorization cases
         run: cargo test --locked --manifest-path rust/Cargo.toml --test dynamic_plugins
+      - name: Verify independent plugin catalog compatibility and security
+        run: cargo test --locked --manifest-path rust/Cargo.toml --lib dynamic_plugins::release_catalog::tests
   server-inventory:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
