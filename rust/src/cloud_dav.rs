@@ -117,6 +117,14 @@ pub fn restore(config:Config,filename:&str,identity:&Path,dest:&Path)->Result<se
       "age_verified":true,"create_only_local_restore":true,
       "vendor_status_verified":true}))
 }
+/// One exact source file, retrieved over authenticated HTTPS and encrypted
+/// directly into a private chunk store. No source-side write or plaintext spool.
+pub fn backup_source(config:Config,filename:&str,expected_bytes:u64,expected_sha:&str,
+    root:&Path,identity:&Path,label:&str)->Result<crate::chunk_store::LogicalBackup>{
+    config.status_attestation()?;
+    webdav_output::backup_source_limited(config.webdav(),&config.provider,filename,
+        expected_bytes,expected_sha,root,identity,label,config.max_transfer_bps)
+}
 #[cfg(test)]
 mod tests{
     use super::*;

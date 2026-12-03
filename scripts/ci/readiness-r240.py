@@ -73,6 +73,20 @@ def validate_access(catalog):
         raise ValueError("Unexpected access class counts")
     return counts
 
+def role_summary(catalog):
+    counts=dict.fromkeys(("ready","preview","planned","experimental","unsupported"),0)
+    backlog=[]
+    for p in catalog:
+        for field in FIELDS:
+            stage=p[field]
+            counts[stage]+=1
+            if stage in ("preview","planned","experimental"):
+                backlog.append({"plugin":p["id"],"role":field,"stage":stage})
+    applicable=sum(counts.values())-counts["unsupported"]
+    return {"role_counts":counts,"applicable_roles":applicable,
+            "ready_percent":round(100*counts["ready"]/applicable,2) if applicable else 0,
+            "non_ready_roles":backlog}
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--catalog",type=Path,required=True)
@@ -89,9 +103,10 @@ def main():
           "personal_and_delegated_server_execution_qualified":False,
           "qualification":"bounded role declarations; complete gate result separately required",
           "physical_hardware_required":False}
+    data.update(role_summary(catalog))
     (args.out/"PLUGIN_READINESS.json").write_text(json.dumps(data,indent=2)+"\n")
     lines=["# Current native plugin readiness", "", f"Source: {data['source_sha']}; CI: {data['run_id']}.",
-        "", str(counts), "", str(access_counts), "", "Default access class is not a permission grant.", "", "| Plugin | Access class | B-In | B-Out | R-In | R-Out |", "|---|---|---|---|---|---|"]
+        "", str(counts), "", "Role totals: "+str(data["role_counts"]), "", f"Applicable READY: {data['ready_percent']}%; outstanding: {len(data['non_ready_roles'])}.", "", str(access_counts), "", "Default access class is not a permission grant.", "", "| Plugin | Access class | B-In | B-Out | R-In | R-Out |", "|---|---|---|---|---|---|"]
     for p in catalog:
         lines.append("| "+p["id"]+" | "+p["access_scope"]+" | "+" | ".join(p[f] for f in FIELDS)+" |")
     (args.out/"PLUGIN_READINESS.md").write_text("\n".join(lines)+"\n")

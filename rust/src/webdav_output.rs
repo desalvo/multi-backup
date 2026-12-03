@@ -246,8 +246,77 @@ pub fn restore_archive_limited(config:Config,filename:&str,identity:&Path,
     drop(temp);
     Ok(bytes)
 }
+// Read-only single-file source; unlike ciphertext target(), this accepts a
+// narrow ordinary filename, never a URL, directory, escaped path or traversal.
+fn source_name(name:&str)->bool{
+    !name.is_empty() && name.len()<=200 && !name.starts_with('.') &&
+    !name.contains("..") && name.bytes().all(|b|b.is_ascii_alphanumeric()||
+        matches!(b,b'.'|b'-'|b'_'))
+}
+struct SourceProof {bytes:u64,hash:Sha256}
+struct SourceReader<'a,R>{source:R,proof:&'a std::cell::RefCell<SourceProof>,limit:u64}
+impl<R:Read> Read for SourceReader<'_,R>{
+    fn read(&mut self,buf:&mut [u8])->std::io::Result<usize>{
+        let n=self.source.read(buf)?;
+        let mut p=self.proof.borrow_mut();
+        p.bytes=p.bytes.checked_add(n as u64).ok_or_else(||std::io::Error::other("DAV source size overflow"))?;
+        if p.bytes>self.limit{return Err(std::io::Error::other("DAV source exceeds independently pinned size"));}
+        p.hash.update(&buf[..n]);Ok(n)
+    }
+}
+/// Stream a product-attested account's single immutable file into the age
+/// chunk store. The finish callback rejects mismatches before manifest commit.
+/// The caller supplies independent content evidence, not the server's ETag.
+pub(crate) fn backup_source_limited(config:Config,provider:&str,name:&str,
+    expected_bytes:u64,expected_sha:&str,root:&Path,identity:&Path,label:&str,
+    rate:Option<u64>)->Result<crate::chunk_store::LogicalBackup>{
+    use crate::chunk_store::{Store,BackupKind};
+    if !matches!(provider,"owncloud"|"nextcloud") || !source_name(name) ||
+        expected_bytes==0 || expected_bytes>1_099_511_627_776 ||
+        expected_sha.len()!=64 || !expected_sha.bytes().all(|b|b.is_ascii_hexdigit()) {
+        return Err("Invalid cloud DAV source filename, independent size or SHA256".into());
+    }
+    let client=Client::new(config,rate)?;
+    let store=Store::open(root,identity)?;
+    let mut url=Url::parse(&client.config.endpoint)?;
+    {let mut parts=url.path_segments_mut().map_err(|_|"Invalid DAV collection")?;
+     parts.pop_if_empty().push(name);}
+    let response=client.agent.get(url.as_str()).set("Authorization",client.auth.as_str())
+        .set("Accept-Encoding","identity").call().map_err(|_|"Cloud DAV source GET rejected")?;
+    if response.status()!=200 || response.header("Content-Encoding").is_some_and(|s|!s.eq_ignore_ascii_case("identity")){
+        return Err("Expected complete unencoded HTTP 200 source".into());
+    }
+    if let Some(size)=response.header("Content-Length"){
+        if size.parse::<u64>()?!=expected_bytes{return Err("DAV Content-Length differs from pinned size".into());}
+    }
+    let proof=std::cell::RefCell::new(SourceProof{bytes:0,hash:Sha256::new()});
+    let guarded=SourceReader{source:response.into_reader(),proof:&proof,limit:expected_bytes};
+    let mut reader=ThrottledReader::new(guarded,client.limits.clone())?;
+    let logical=format!("cloud-dav/{provider}/{name}");
+    let expected=expected_sha.to_ascii_lowercase();
+    let result=store.backup_stream(identity,label,"",&logical,&mut reader,BackupKind::Full,None,||{
+        let p=proof.borrow();
+        if p.bytes!=expected_bytes || hex::encode(p.hash.clone().finalize())!=expected{
+            return Err("DAV source size or SHA256 differs from independent evidence".into());
+        }
+        Ok(())
+    })?;
+    if !store.verify(identity,&result.id)?.healthy{return Err("Encrypted DAV source verification failed".into());}
+    Ok(result)
+}
 #[cfg(test)]
 mod tests{
+    #[test] fn pinned_source_rejects_unsafe_names_and_oversize_streams(){
+        use super::*;
+        for name in ["","../secret","a/b","a%2fb","https://host/file",".secret","a..b","a\\b","a?x","a#x"]{
+            assert!(!source_name(name),"{name:?}");
+        }
+        assert!(source_name("payload-01.bin"));
+        let proof=std::cell::RefCell::new(SourceProof{bytes:0,hash:Sha256::new()});
+        let mut reader=SourceReader{source:&b"abcdef"[..],proof:&proof,limit:5};
+        assert!(reader.read_to_end(&mut Vec::new()).is_err());
+    }
+
     use super::*;
     #[test] fn reject_unsafe_destinations_and_cleartext(){
         for name in ["","/etc/passwd","../x.tar.gz.age","a//b.tar.gz.age",

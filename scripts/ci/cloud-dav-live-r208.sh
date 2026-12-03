@@ -149,5 +149,34 @@ fi
 other=nextcloud; test "$PROVIDER" != nextcloud || other=owncloud
 jq --arg provider "$other" '.provider=$provider' "$W/owner.json" > "$W/wrong-provider.json"
 if "$CLI" plugins cloud-dav-backup --config "$W/wrong-provider.json" --source "$W/source" --filename wrong-product.tar.gz.age --recipient "$RECIPIENT" --identity "$W/key";then echo 'FAIL wrong provider';exit 1;fi
+# New r259 source qualification: independent vendor HTTPS upload, then native
+# read-only pinned B-In -> encrypted store -> independent new-directory restore.
+SOURCE_NAME=mb-source-r259.bin
+SOURCE_SHA=$(sha256sum "$W/source/blob.bin" | cut -d' ' -f1)
+SOURCE_BYTES=$(stat -c %s "$W/source/blob.bin")
+curl -fsS -u "$ACCOUNT:$PASSWORD" -H 'If-None-Match: *' -T "$W/source/blob.bin" "$DAV$SOURCE_NAME" >/dev/null
+"$CLI" storage init --root "$W/source-store" --recipient "$RECIPIENT"
+source_backup(){
+ "$CLI" plugins cloud-dav-source-backup --config "$1" --filename "$2" \
+   --expected-bytes "$3" --expected-sha256 "$4" --root "$W/source-store" \
+   --identity "$W/key" --label CLOUD_SOURCE --max-transfer-bps 10485760 --json
+}
+source_backup "$W/owner.json" "$SOURCE_NAME" "$SOURCE_BYTES" "$SOURCE_SHA" > "$W/source-receipt.json"
+SOURCE_ID=$(jq -er '.id | select(type=="string" and length>0)' "$W/source-receipt.json")
+"$CLI" storage verify --root "$W/source-store" --identity "$W/key" --id "$SOURCE_ID"
+"$CLI" storage restore --root "$W/source-store" --identity "$W/key" --id "$SOURCE_ID" --destination "$W/source-recovered"
+cmp "$W/source/blob.bin" "$W/source-recovered/cloud-dav/$PROVIDER/$SOURCE_NAME"
+"$CLI" storage list --root "$W/source-store" --identity "$W/key" --json > "$W/source-before.json"
+if source_backup "$W/owner.json" "$SOURCE_NAME" "$SOURCE_BYTES" "$(printf '%064d' 0)";then echo 'FAIL wrong digest';exit 1;fi
+if source_backup "$W/owner.json" "$SOURCE_NAME" "$((SOURCE_BYTES-1))" "$SOURCE_SHA";then echo 'FAIL wrong size';exit 1;fi
+if source_backup "$W/owner.json" "../$SOURCE_NAME" "$SOURCE_BYTES" "$SOURCE_SHA";then echo 'FAIL traversal';exit 1;fi
+if source_backup "$W/owner.json" missing-source.bin "$SOURCE_BYTES" "$SOURCE_SHA";then echo 'FAIL missing source';exit 1;fi
+if source_backup "$W/wrong-provider.json" "$SOURCE_NAME" "$SOURCE_BYTES" "$SOURCE_SHA";then echo 'FAIL wrong product';exit 1;fi
+if MULTI_BACKUP_WEBDAV_PASSWORD=invalid source_backup "$W/owner.json" "$SOURCE_NAME" "$SOURCE_BYTES" "$SOURCE_SHA";then echo 'FAIL wrong password';exit 1;fi
+"$CLI" storage list --root "$W/source-store" --identity "$W/key" --json > "$W/source-after.json"
+cmp "$W/source-before.json" "$W/source-after.json"
+curl -fsS -u "$ACCOUNT:$PASSWORD" "$DAV$SOURCE_NAME" > "$W/source-independent-readback"
+cmp "$W/source/blob.bin" "$W/source-independent-readback"
+echo "PASS genuine $PROVIDER pinned read-only source, age chunks, independent byte recovery and negative source tests"
 echo "PASS real $PROVIDER Docker HTTP backend through strict HTTPS CA-verified reverse proxy, native Rust age ciphertext PUT/GET, SHA, no overwrite, independent local decrypt/restore"
 echo "NOT CERTIFIED provider source file revisions/shares/ACL, calendar/contact app metadata, enterprise HA or distributed transaction snapshots"

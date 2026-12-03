@@ -1,0 +1,3 @@
+# r259: genuine ownCloud and Nextcloud B-In candidate
+
+New source command uses the existing native HTTPS DAV client and vendor status preflight, independent byte size and SHA-256, capped streaming age chunks, no remote mutation or plaintext staging. Actual two-provider test suite includes independent seed, byte recovery, bad digest/size/path/product/credentials and unchanged manifest inventory. No role is promoted until the exact-source gate is green. R-Out to remote plaintext remains Planned. The generated readiness artifact now separately enumerates role counts and each remaining role; provider-level totals retain their existing semantics. Manuals include the new command and scope. No RC publication or security waiver.
