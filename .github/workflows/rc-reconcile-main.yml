@@ -39,6 +39,17 @@ jobs:
           if git merge-base --is-ancestor "$main" "$GITHUB_SHA"; then
             echo "Main is already integrated"; exit 0
           fi
+          # If main advanced only through the verified default PDF publisher,
+          # require identical PDF and receipt blobs before integrating its history.
+          common=$(git merge-base "$GITHUB_SHA" "$main")
+          while IFS= read -r changed; do
+            case "$changed" in
+              docs/PUBLICATION_STATUS.md|docs/PUBLICATION_SHA256SUMS|docs/manuals/Multi-Backup-Manuale-Utente-IT.pdf|docs/manuals/Multi-Backup-User-Manual-EN.pdf|docs/brochures/Multi-Backup-Brochure-IT.pdf|docs/brochures/Multi-Backup-Brochure-EN.pdf)
+                test "$(git rev-parse "$main:$changed")" = "$(git rev-parse "$GITHUB_SHA:$changed")" || { echo "::error::Publication blob differs; manual review required"; exit 1; }
+                ;;
+              *) echo "::error::Unexpected main change; manual review required: $changed"; exit 1;;
+            esac
+          done < <(git diff --name-only "$common" "$main")
           path=scripts/ci/apply-photo-covers-r218.py
           git show "$GITHUB_SHA:$path" > "$RUNNER_TEMP/approved-candidate"
           if ! git merge --no-ff --no-commit "$main"; then
