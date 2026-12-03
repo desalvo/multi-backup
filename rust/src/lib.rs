@@ -45,6 +45,7 @@ pub mod ssh_input;
 pub mod ssh_output;
 pub mod cloud_dav;
 pub mod afs_volume;
+pub mod afs_archive;
 pub mod database;
 pub mod oracle_rman;
 pub mod rbd_native;

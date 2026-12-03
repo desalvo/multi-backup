@@ -305,20 +305,22 @@
   "afs": {
     "it": {
       "source": "Cell/volume OpenAFS, VLDB, KDC e job autorizzato; snapshot RO/backup e dump vos.",
-      "backup": "Crea job volume, full o catena incrementale, salva in store age e verifica la catena.",
-      "restore": "Pianifica nuovo volume, cell/server/partizione/nome esatti, conferma destinazione; verifica volume recuperato prima dello switch.",
+      "backup": "Crea job volume, full o catena incrementale, salva in store age e verifica la catena. B-Out Preview: afs-archive-backup su mount RW esatto, cella, volume e ID FID fissati, token AFS e diritti espliciti. Cifra localmente, crea nuovo archivio age, forza flush e rilettura SHA prima del marker finale.",
+      "restore": "Pianifica nuovo volume, cell/server/partizione/nome esatti, conferma destinazione; verifica volume recuperato prima dello switch. R-In Preview: afs-archive-recover recupera ciphertext con byte/hash attestati e marker, verifica age e pubblica directory nuova fuori da AFS. Nessuna cancellazione automatica; laboratorio reale richiesto.",
       "retention": "Non eliminare dump base o genitori; usa retention con rebase verificato; conservare inventario VLDB."
     },
     "en": {
       "source": "OpenAFS cell/volume, VLDB, KDC and authorized job; RO/backup snapshot and vos dump.",
-      "backup": "Create volume job, full or incremental chain, store in age and verify chain.",
-      "restore": "Plan new volume, exact cell/server/partition/name, confirm target; verify recovered volume before switching.",
+      "backup": "Create volume job, full or incremental chain, store in age and verify chain. B-Out Preview: afs-archive-backup pins exact RW mount, cell, volume and FID volume ID, AFS token and caller rights. Encrypt locally, create new age archive, flush and verify SHA before final marker.",
+      "restore": "Plan new volume, exact cell/server/partition/name, confirm target; verify recovered volume before switching. R-In Preview: afs-archive-recover reads pinned ciphertext bytes/hash and marker, verifies age and publishes a new directory outside AFS. No automatic deletion; real cell acceptance required.",
       "retention": "Do not delete base or parents; verified rebase retention; preserve VLDB inventory."
     },
     "commands": [
       "afs-backup",
       "afs-restore-plan",
-      "afs-restore-new"
+      "afs-restore-new",
+      "afs-archive-backup",
+      "afs-archive-recover"
     ]
   },
   "alfresco": {
