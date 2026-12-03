@@ -96,3 +96,22 @@ fn mixed_cpu_cluster_accepts_same_logical_release_but_warns_on_real_drift(){
     missing.modules.clear();
     assert!(dp::imbalanced(&BTreeMap::from([("a".into(),x86),("b".into(),missing)])));
 }
+
+#[test]
+fn live_registry_reloads_approval_without_restart_and_clears_failed_policy(){
+    let temp=tempfile::tempdir().unwrap();
+    let root=temp.path().join("modules");fs::create_dir(&root).unwrap();
+    let policy_file=temp.path().join("policy.json");
+    let (mut policy,_)=fixture(&root,1);
+    private_write(&policy_file,&serde_json::to_vec(&policy).unwrap());
+    let registry=dp::Registry::new(root,policy_file.clone()).unwrap();
+    assert!(registry.snapshot().unwrap().modules.is_empty());
+    assert_eq!(registry.rescan().unwrap().modules.len(),1);
+    policy.approved.clear();
+    private_write(&policy_file,&serde_json::to_vec(&policy).unwrap());
+    assert!(registry.rescan().unwrap().modules.is_empty());
+    assert_eq!(registry.snapshot().unwrap().rejected,1);
+    private_write(&policy_file,b"invalid JSON");
+    assert!(registry.rescan().is_err());
+    assert!(registry.snapshot().unwrap().modules.is_empty());
+}
