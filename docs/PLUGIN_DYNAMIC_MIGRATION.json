@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r321",
+  "revision": "r322",
   "required_for_production_rc": true,
   "policy": "Every approved provider must execute via an independently signed and locally approved native module. No static execution fallback in production. Core shared archive/security/scheduler primitives are not provider plugins.",
   "providers": [
@@ -521,8 +521,10 @@
         "b-in",
         "r-in"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate_with_legacy_bridge",
+      "static_execution_removed": false,
+      "module": "rust/plugins/http",
+      "dynamic_field_evidence": null
     },
     {
       "id": "box",

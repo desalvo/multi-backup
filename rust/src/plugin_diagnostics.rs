@@ -93,9 +93,12 @@ fn provider_id(provider:Option<&str>)->Option<String>{
     provider.and_then(|id| {
         if let Some(p)=crate::plugins::find(id){return Some(p.id.to_owned());}
         // Fixed expansion IDs, not user-supplied arbitrary names.
-        if matches!(id,"swift"|"rados"|"ftps"|"rsync"|"azure-blob"|"gcs"|"https"|"openzfs"|"btrfs"|"removable-disk"){
-            Some(id.to_owned())
-        }else{None}
+        let canonical=match id{
+            "ftps"|"ftp"=>"ftp-ftps","https"=>"http","openzfs"=>"zfs","removable-disk"=>"removable",
+            "swift"|"rados"|"ftp-ftps"|"rsync"|"azure-blob"|"gcs"|"http"|"zfs"|"btrfs"|"removable"=>id,
+            _=>return None,
+        };
+        Some(canonical.to_owned())
     })
 }
 pub fn record(phase:Phase,outcome:Outcome,provider:Option<&str>,elapsed_ms:u64){

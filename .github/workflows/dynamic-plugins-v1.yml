@@ -19,6 +19,9 @@ on:
   workflow_call:
 permissions:
   contents: read
+concurrency:
+  group: mb-dynamic-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   module-contract:
     strategy:
@@ -54,8 +57,8 @@ jobs:
           test "${host%%-*}" = "$EXPECTED_ARCH"
       - name: Verify actual dynamically linked module and negative authorization cases
         run: cargo test --locked --manifest-path rust/Cargo.toml --test dynamic_plugins
-      - name: Compile independent Swift native package on exact OS and CPU
-        run: cargo build --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-swift
+      - name: Compile independent Swift and HTTP native packages on exact OS and CPU
+        run: cargo build --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-swift -p multi-backup-plugin-http
   server-inventory:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

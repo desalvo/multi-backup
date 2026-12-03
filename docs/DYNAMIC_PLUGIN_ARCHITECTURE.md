@@ -100,3 +100,14 @@ journals are refused by the schema-2 exporter. Never attach raw logs.
 The dynamic task broker currently records its authorization, launch,
 role result and timeout; adapter-internal diagnostic forwarding remains
 to be implemented.
+
+## r322 candidate scope
+
+Swift (four roles) and HTTP/HTTPS (B-In/R-In only) have independent native
+provider crates. HTTP streaming, pinned length/SHA and TLS/ETag validation
+use actual implementation, not a mock. Shared archive helpers are retained
+in core; default legacy bridges remain until live signed task parity,
+trusted distribution and runtime routing are verified. No legacy provider
+has yet been removed from the production binary. Linux task requests use
+sealed anonymous memory descriptors; this is not full process sandboxing.
+The task host refuses non-Linux execution pending security qualification.

@@ -4,6 +4,14 @@
 **Repository:** https://github.com/desalvo/multi-backup  
 **Baseline:** migrated from desalvo/github-backup 0.1.0-r001; new project namespace and plugin architecture.
 
+## r322 — crash-safe diagnostic support and second native provider candidate
+
+- Preserve old private Dropbox folder: three documents, one encrypted original and two historical Paper notes; handoff is not proven duplicated. No deletion or transfer of confidential content.
+- Signed task broker uses a sealed anonymous Linux memory descriptor, no regular request spool. Worker prevents conventional core dumps and zeroizes request on normal exits. Signal termination is classified without signal number, raw stderr or request contents. Added real subprocess crash/revocation/role denial regression.
+- Add encrypted diagnostic export with an explicit public age recipient and create-only destination; CI checks independent decryption and duplicate/invalid recipient denial. Raw local archive remains an explicit option. Windows persistence still fail-closed. Child detailed events, quotas, GUI/API, ACL and full sandbox remain pending.
+- Extract actual HTTP/HTTPS protocol B-In/R-In into independent cdylib; transitional legacy-http feature remains enabled until signed real TLS parity and routing are qualified. Two providers / six applicable roles now have independent module candidates (Swift 4 + HTTP 2), zero fully migrated. Add six-platform build and real HTTPS signed roundtrip CI. Canonical expansion diagnostic provider names replace command aliases.
+- No role-readiness promotion, no stable release, no main source merge. Eight exact-source public PDFs still gated on rendered layout and complete final brochure matrix.
+
 ## r321 — mandatory signed dynamic migration and anonymous-by-design diagnostics
 
 - Swift static live TLS four-role acceptance 47140350333 PASS, core 249 unit tests PASS in 47140350472. Expansion 34 lab_verified, 4 GCS candidates, 118 Planned; legacy 94 READY/34 Preview unchanged. Combined implemented 166/284.

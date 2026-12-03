@@ -87,3 +87,29 @@ Even minimized telemetry may be identifying in combination with other data;
 no unconditional anonymity guarantee is made. GUI consent, retention,
 encrypted delivery, Windows ACLs and cross-process event forwarding remain
 pending.
+
+## r322 — encrypted support export and worker crash classification
+
+IT: per condividere un archivio diagnostico usare un recipient pubblico age
+esplicitamente autorizzato; nessuna chiave privata deve essere inviata al
+supporto. Il tar.gz minimizzato rimane in memoria e si pubblica solo il
+ciphertext in una directory privata, senza sovrascrivere. Il journal locale
+rimane privato e non cifrato a riposo; gestione retention/quote e GUI ancora
+pendenti. Il broker Linux usa memfd sigillato (la politica swap e crash
+collector dell'host va comunque gestita). WorkerCrash indica una terminazione
+per segnale, non una diagnosi della causa. Nessun dump, segnale numerico,
+stdout, stderr o input è inserito nel report. Le fasi interne del modulo
+caricato richiedono ancora un canale diagnostico tipizzato tra processi.
+
+EN: use the explicit approved public recipient for support export; never
+send the recovery private identity. The minimized archive stays in memory;
+only ciphertext is published to a new private destination. The local journal
+is not encrypted at rest. Linux request input is a sealed memfd; host swap
+and system crash collection require separate controls. WorkerCrash is a
+signal termination classification, not a diagnosis of the cause. Detailed
+child events, secure UI, quotas and retention remain pending.
+
+```sh
+multi-backup-native diagnostics export --directory PRIVATE_DIR --session SESSION_ID \\
+  --output NEW_REPORT.tar.gz.age --recipient AGE_PUBLIC_KEY
+```

@@ -44,10 +44,11 @@ zip = { version = "=9.9.0", default-features = false, features = ["deflate"] }
 md-5 = "0.10"
 
 [features]
-default = ["legacy-swift"]
+default = ["legacy-swift", "legacy-http"]
 legacy-swift = []
+legacy-http = []
 
 [workspace]
-members = ["plugins/swift"]
+members = ["plugins/swift", "plugins/http"]
 default-members = ["."]
 resolver = "2"

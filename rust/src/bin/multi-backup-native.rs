@@ -2553,7 +2553,7 @@ fn diagnostic_provider(command:&str)->Option<&str>{
     // Match only the fixed catalog or fixed expansion identifiers; never
     // serialize an arbitrary command, CLI argument or user-chosen label.
     plugins::CATALOG.iter().map(|p|p.id)
-        .chain(["swift","rados","ftps","rsync","azure-blob","gcs","https","openzfs","btrfs","removable-disk"])
+        .chain(["swift","rados","ftp-ftps","ftp","ftps","rsync","azure-blob","gcs","http","https","zfs","openzfs","btrfs","removable","removable-disk"])
         .filter(|id|command.strip_prefix(*id).is_some_and(|rest|rest.is_empty()||rest.starts_with('-')))
         .max_by_key(|id|id.len())
 }

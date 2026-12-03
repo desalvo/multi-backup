@@ -611,6 +611,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-http"
+version = "0.1.0"
+dependencies = [
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "ureq",
+ "url",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-swift"
 version = "0.1.0"
 dependencies = [
