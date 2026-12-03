@@ -3,7 +3,7 @@
 //! Supports consistent FULL logical dumps, isolated NEW-target restores.
 //! WAL/binlog PITR, replicas, snapshot fencing and physical incremental
 //! backups are NOT implemented or certified.
-use crate::{chunk_store::{BackupKind,LogicalBackup,Store},
+use multi_backup_core::{chunk_store::{BackupKind,LogicalBackup,Store},
     execution_policy::{ExecutionLimits,ThrottledReader,ThrottledWriter}};
 use serde::{Deserialize,Serialize};
 use std::{fs,io::{Read,Write},path::{Path,PathBuf},process::{Command,Stdio},
@@ -50,6 +50,7 @@ fn ident(s:&str)->bool {
 }
 fn regular_private(path:&Path)->Result<(),String>{
     if !path.is_absolute(){return Err("Database secret/certificate path must be absolute".into());}
+    let _guard=zeroize::Zeroizing::new(multi_backup_core::protected_config::read_owner_only(path,1024*1024).map_err(|_|"Invalid owner-only database credential/certificate")?);
     let md=fs::symlink_metadata(path).map_err(|e|e.to_string())?;
     if !md.file_type().is_file()||md.file_type().is_symlink(){
         return Err("Database credential/certificate must be a regular file".into());
@@ -105,7 +106,7 @@ impl Profile {
         let Some(api)=self.patroni_api.as_deref() else {return Ok(None)};
         let n=self.patroni_expected_members.ok_or("Patroni expected size missing")? as usize;
         let endpoint=Url::parse(api).map_err(|_|"Invalid configured Patroni URL")?;
-        let client=crate::http_tls::agent_builder().redirects(0)
+        let client=multi_backup_core::http_tls::agent_builder().redirects(0)
             .timeout_connect(Duration::from_secs(10))
             .timeout_read(Duration::from_secs(15)).build();
         let get=|route:&str|->Result<Value,String>{
@@ -193,6 +194,7 @@ impl Profile {
     }
     fn command(&self,executable:&str)->Command{
         let mut cmd=Command::new(executable);
+        cmd.env_clear().env("PATH","/usr/sbin:/usr/bin:/sbin:/bin").env("LC_ALL","C");
         cmd.env_remove("PGPASSWORD").env_remove("MYSQL_PWD")
            .env_remove("PGSERVICE").env_remove("PGHOSTADDR");
         match self.engine {
@@ -204,7 +206,7 @@ impl Profile {
             }
             Engine::Mysql=>{
                 // Must be the first argument to MariaDB command-line clients.
-                cmd.arg(format!("--defaults-extra-file={}",
+                cmd.arg(format!("--defaults-file={}",
                     self.credentials_file.display()));
                 if let Some(ca)=&self.tls_ca_file {
                     cmd.arg(format!("--ssl-ca={}",ca.display()));
@@ -231,7 +233,7 @@ impl Profile {
 }
 fn must_succeed(mut cmd:Command,name:&str)->Result<(),String>{
     let status=cmd.stdin(Stdio::null()).stdout(Stdio::null())
-        .stderr(Stdio::inherit()).status().map_err(|e|e.to_string())?;
+        .stderr(Stdio::null()).status().map_err(|e|e.to_string())?;
     if status.success(){Ok(())}
     else{Err(format!("{name} refused or failed; target needs manual inspection"))}
 }
@@ -259,7 +261,7 @@ pub fn backup(profile:&Profile,root:&Path,identity:&Path,label:&str,
     };
     let store=Store::open(root,identity).map_err(|e|e.to_string())?;
     let mut child=cmd.stdin(Stdio::null()).stdout(Stdio::piped())
-        .stderr(Stdio::inherit()).spawn().map_err(|e|e.to_string())?;
+        .stderr(Stdio::null()).spawn().map_err(|e|e.to_string())?;
     let stdout=child.stdout.take().ok_or("Database dumper stdout missing")?;
     let mut reader=ThrottledReader::new(stdout,limits.clone())?;
     let logical=format!("database/{}/{}.{}",profile.engine.id(),
@@ -341,7 +343,7 @@ pub fn restore_new(profile:&Profile,root:&Path,identity:&Path,id:&str,
         }
     };
     let mut child=cmd.stdin(Stdio::piped()).stdout(Stdio::null())
-        .stderr(Stdio::inherit()).spawn().map_err(|e|e.to_string())?;
+        .stderr(Stdio::null()).spawn().map_err(|e|e.to_string())?;
     let mut stdin=child.stdin.take().ok_or("Restore stdin missing")?;
     let mut writer=ThrottledWriter::new(&mut stdin,limits)?;
     let transferred=(||->Result<u64,String>{

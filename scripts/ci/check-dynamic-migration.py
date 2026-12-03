@@ -58,6 +58,11 @@ def main():
     assert "plugins mail-server-backup" not in cli and "plugins mail-server-stage-restore" not in cli
     mail=next(p for p in actual if p["id"]=="mail-server")
     assert mail["static_execution_removed"] and (ROOT/mail["module"]/"Cargo.toml").is_file()
+    assert "mod database;" not in core and not (ROOT/"rust/src/database.rs").exists()
+    assert "database::" not in cli and "plugins database-backup" not in cli and "plugins database-restore-new" not in cli
+    for provider in ("postgresql","mysql"):
+        entry=next(p for p in actual if p["id"]==provider)
+        assert entry["static_execution_removed"] and (ROOT/entry["module"]/"Cargo.toml").is_file()
     # Catalog collision exceptions must exactly match independently extracted
     # legacy providers; no metadata-only or partially migrated exception.
     import re

@@ -735,6 +735,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-postgresql"
+version = "0.1.0"
+dependencies = [
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "url",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-rados"
 version = "0.1.0"
 dependencies = [
@@ -742,6 +753,17 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-mysql"
+version = "0.1.0"
+dependencies = [
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "url",
  "zeroize",
 ]
 

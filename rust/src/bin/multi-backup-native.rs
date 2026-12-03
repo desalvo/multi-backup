@@ -2,7 +2,7 @@
 //! the primary development path; Python data migration is optional.
 #[cfg(target_os="linux")]
 use multi_backup_core::{fc_snapshot, lvm_snapshot, block_archive, nvmeof_snapshot, iscsi_snapshot, iscsi_new_lun, pve_media, pve_guest_restore, pbs_pve_guest_restore, pbs_native};
-use multi_backup_core::{portable, chunk_store, archive, archive_management, checkpoint_audit, dropbox_client, dropbox_hash, icloud_drive, cloud_drive, github_client, journal, remote_restore, updater, vault, immutable_vault, worm_vault, s3_vault, plugins, virtualization_inventory, hypervisor_inventory, vmware_ovf, ovirt_imageio, plugin_executor, mounted_output, webdav_output, ssh_input, ssh_output, cloud_dav, oracle_rman, rbd_native, fs_metadata_archive, backup_chain, account_restore, scheduler, afs_volume, database, execution_policy::ExecutionLimits};
+use multi_backup_core::{portable, chunk_store, archive, archive_management, checkpoint_audit, dropbox_client, dropbox_hash, icloud_drive, cloud_drive, github_client, journal, remote_restore, updater, vault, immutable_vault, worm_vault, s3_vault, plugins, virtualization_inventory, hypervisor_inventory, vmware_ovf, ovirt_imageio, plugin_executor, mounted_output, webdav_output, ssh_input, ssh_output, cloud_dav, oracle_rman, rbd_native, fs_metadata_archive, backup_chain, account_restore, scheduler, afs_volume, execution_policy::ExecutionLimits};
 use zeroize::Zeroizing;
 use std::io::{self, Read};
 use std::{collections::BTreeMap, env, path::{Path,Component}, process};
@@ -104,8 +104,6 @@ fn usage() -> &'static str {
        multi-backup-native plugins oracle-rman-media-restore --root EXISTING_AGE_STORE --identity AGE_PRIVATE --id HASH --destination NEW_DIR [--json] (create-only piece recovery; separately validate via RMAN)\n\
        multi-backup-native plugins pbs-snapshots --config-json OWNER_ONLY_PBS.json --datastore DATASTORE [--namespace NS] [--json] (read-only native VM/CT/host snapshots; PBS verification is not Multi Backup verification)\n\
        multi-backup-native plugins plan --input PLUGIN --output PLUGIN --mode backup|restore [--input-lvm MODE] [--output-lvm MODE] [--input-gpfs-access ces-nfs|ces-smb] [--output-gpfs-access ces-nfs|ces-smb] [--json]\n\
-       multi-backup-native plugins database-backup --profile-json DB.json --root STORE --identity AGE_KEY --label NAME [--json]\n\
-       multi-backup-native plugins database-restore-new --profile-json NEW_TARGET.json --root STORE --identity AGE_KEY --id BACKUP_ID --confirm-target ENGINE:HOST:PORT:NAME [--json]\n\
        multi-backup-native plugins afs-archive-backup --config PRIVATE.json --source DIR --filename NAME.tar.gz.age --recipient AGE_RECIPIENT --identity AGE_KEY --confirm-target NEW-AFS-ARCHIVE:CELL:VOLUME:ID:NAME [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins afs-archive-recover --config PRIVATE.json --filename NAME.tar.gz.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --destination NEW_DIR [--json]\n\
        multi-backup-native plugins afs-backup --job-json APPROVED_VOLUME_JOB.json --root STORE --identity AGE_KEY --label NAME [--max-transfer-bps RATE] [--json]\n\
@@ -1480,46 +1478,6 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
                     for check in &item.required_preflight {
                         println!("preflight: {check}");
                     }
-                }
-            },
-            "database-backup" | "database-restore-new" => {
-                let backup=command=="database-backup";
-                if backup {
-                    accepted(&flags,&["--profile-json","--root","--identity",
-                                     "--label","--max-transfer-bps"])?;
-                }else{
-                    accepted(&flags,&["--profile-json","--root","--identity",
-                                     "--id","--confirm-target","--max-transfer-bps"])?;
-                }
-                let path=Path::new(required(&flags,"--profile-json")?);
-                let md=std::fs::symlink_metadata(path)?;
-                if !md.file_type().is_file()||md.len()>65536 {
-                    return Err("Database profile must be an ordinary small file".into());
-                }
-                let profile:database::Profile=serde_json::from_reader(
-                    std::fs::File::open(path)?)?;
-                let mut limits=ExecutionLimits::default();
-                if let Some(rate)=flags.get("--max-transfer-bps"){
-                    limits.max_transfer_bytes_per_sec=Some(rate.parse()?);
-                }
-                limits.validate()?;
-                let root=Path::new(required(&flags,"--root")?);
-                let key=Path::new(required(&flags,"--identity")?);
-                if backup{
-                    let snap=database::backup(&profile,root,key,
-                        required(&flags,"--label")?,&limits)?;
-                    if json {println!("{}",serde_json::to_string_pretty(&snap)?);}
-                    else {println!("Verified encrypted database backup: {}",snap.id);}
-                }else{
-                    let n=database::restore_new(&profile,root,key,
-                        required(&flags,"--id")?,
-                        required(&flags,"--confirm-target")?,&limits)?;
-                    if json {println!("{}",serde_json::json!({
-                        "new_database":profile.database,
-                        "streamed_bytes":n,
-                        "overwrote_existing":false
-                    }));}
-                    else {println!("Restored {n} bytes into NEW database {}",profile.database);}
                 }
             },
             "afs-backup" => {
