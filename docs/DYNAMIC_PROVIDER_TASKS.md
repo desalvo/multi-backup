@@ -82,3 +82,15 @@ R-Out: profile, archive, identity, bytes, sha256, ciphertext_bytes,
 ciphertext_sha256, confirm. Native full receive only; no forced overwrite.
 Each profile must match the signed filesystem provider. Existing lab scope
 retained; no automatic snapshot deletion or mount management.
+
+## SQLite / sqlite (0.1.0, B-In and R-Out)
+
+Linux candidate, sqlite3 online backup API, maximum 8 MiB snapshot. B-In
+request: profile, recipient, destination (.age). Profile: ram_stage and
+source, no destination. R-Out request: profile, archive, identity, bytes,
+sha256, confirm (NEW-SQLITE:absolute-database-path). Profile: ram_stage and
+destination, no source. Owner-private local database and canonical paths;
+ramfs or tmpfs noswap. Online backup and integrity checks in RAM, age and
+independent SHA verification, no overwrite. New destination plaintext is
+intentional. WAL consistency and negative tests in dedicated live CI; no
+production or other-platform claim.

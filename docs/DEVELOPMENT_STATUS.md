@@ -4,6 +4,10 @@
 **Repository:** https://github.com/desalvo/multi-backup  
 **Baseline:** migrated from desalvo/github-backup 0.1.0-r001; new project namespace and plugin architecture.
 
+## r325 — first second-tranche provider candidate
+
+- SQLite independent signed module, B-In and R-Out: system SQLite online backup API, real WAL snapshot with 8 MiB limit, private nonswappable RAM staging, integrity_check, age encryption, exact new-file recovery and independent digest. Dedicated real SQLite WAL writer CI and negative tests. 2 planned roles become candidates, not READY. No previous static SQLite adapter; dynamic-only from inception.
+
 ## r324 — verified dynamic-only labs and document reflow
 
 - Unix local diagnostic retention (30d default, 1–365 configurable), 64 sessions per owner-private root, 2 MiB/event cap per session; root/session locks, no recursive arbitrary deletion, skip active sessions and exports. New quota/cleanup regression tests. Server-wide quota, export retention, GUI/ACL and child events remain pending. Worker fixed trusted system command search path includes sbin for storage utilities; no inherited PATH.

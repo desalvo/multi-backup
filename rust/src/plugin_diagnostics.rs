@@ -179,7 +179,7 @@ fn provider_id(provider:Option<&str>)->Option<String>{
         // Fixed expansion IDs, not user-supplied arbitrary names.
         let canonical=match id{
             "ftps"|"ftp"=>"ftp-ftps","https"=>"http","openzfs"=>"zfs","removable-disk"=>"removable",
-            "swift"|"rados"|"ftp-ftps"|"rsync"|"azure-blob"|"gcs"|"http"|"zfs"|"btrfs"|"removable"=>id,
+            "swift"|"rados"|"ftp-ftps"|"rsync"|"azure-blob"|"gcs"|"http"|"zfs"|"btrfs"|"removable"|"sqlite"=>id,
             _=>return None,
         };
         Some(canonical.to_owned())

@@ -636,9 +636,11 @@
       "qualification": "online backup API, integrity_check, new file",
       "tranche": 2,
       "role_status": {
-        "b-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation_scope": "Signed independent Linux online SQLite backup and new-file restore, <=8 MiB snapshot, nonswappable private RAM staging, age and integrity checks; live qualification pending",
+      "evidence": "r325 implementation candidate; actual signed WAL laboratory CI pending"
     },
     {
       "id": "etcd",

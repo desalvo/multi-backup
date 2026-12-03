@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r324",
+  "revision": "r325",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -820,8 +820,10 @@
         "b-in",
         "r-out"
       ],
-      "migration": "planned_dynamic_only",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/sqlite",
+      "dynamic_field_evidence": null
     },
     {
       "id": "etcd",

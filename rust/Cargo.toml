@@ -45,6 +45,6 @@ md-5 = "0.10"
 
 
 [workspace]
-members = ["plugins/swift", "plugins/http", "plugins/ftp-ftps", "plugins/rsync", "plugins/rados", "plugins/azure-blob", "plugins/gcs", "plugins/removable", "plugins/zfs", "plugins/btrfs"]
+members = ["plugins/swift", "plugins/http", "plugins/ftp-ftps", "plugins/rsync", "plugins/rados", "plugins/azure-blob", "plugins/gcs", "plugins/removable", "plugins/zfs", "plugins/btrfs", "plugins/sqlite"]
 default-members = ["."]
 resolver = "2"

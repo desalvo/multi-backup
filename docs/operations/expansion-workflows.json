@@ -178,5 +178,23 @@
       "restore": "R-In pinned ciphertext/age; R-Out restored/* up to 8 MiB, independent ioctx version/content readback.",
       "retention": "Administrative retention, no delete/overwrite/omap/xattrs/pacing. Three virtual MON/OSD nodes do not certify physical HA."
     }
+  },
+  "sqlite": {
+    "access": "hybrid",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "Linux, sqlite3 di sistema, database locale owner-private, directory RAM non swappabile e profilo JSON privato. Modulo firmato sqlite.",
+      "backup": "B-In: API online .backup anche con WAL, verifica integrity_check, digest e age. Limite snapshot 8 MiB.",
+      "restore": "R-Out: autenticazione age e SHA, integrity_check in RAM, pubblicazione su nuovo DB confermato, rilettura indipendente. Nessun overwrite.",
+      "retention": "Gestione degli archivi separata, niente purge del database sorgente; solo staging proprio. Nessuna certificazione di cluster o altri OS."
+    },
+    "en": {
+      "source": "Linux system sqlite3, owner-private local database, nonswappable private RAM and private JSON profile. Signed sqlite module.",
+      "backup": "B-In: online .backup including WAL, integrity_check, digest and age. Snapshot capped at 8 MiB.",
+      "restore": "R-Out: age and SHA authentication, RAM integrity_check, confirmed new database publication and independent readback. No overwrite.",
+      "retention": "Separate archive management; never purge source database. Own staging only. No cluster or other-OS certification."
+    }
   }
 }
