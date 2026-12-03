@@ -838,7 +838,7 @@ mod tests {
             if any_ready {assert!(matches!(plugin.id,
                 "posix"|"s3"|"cephfs"|"rbd"|"iscsi"|"mysql"|
                 "postgresql"|"oracle"|"anti-ransomware-vault"|
-                "webdav"|"ssh"|"sshfs"|"lustre"|"nfs"|"smb"|"glusterfs"|"mail-server"|"tape-library"|"vmware"|"hdfs"|"nvmeof"|"lvm"|"github"|"owncloud"|"nextcloud"|"afs"|"kubernetes"));}
+                "webdav"|"ssh"|"sshfs"|"lustre"|"nfs"|"smb"|"glusterfs"|"mail-server"|"tape-library"|"vmware"|"hdfs"|"nvmeof"|"lvm"|"github"|"owncloud"|"nextcloud"|"afs"|"kubernetes"|"pbs"));}
         }
         let p=plan(Mode::Backup,"posix","posix").unwrap();
         assert_eq!(p.source_stage,Stage::Ready);
@@ -891,6 +891,7 @@ mod tests {
             ("tape-library",[Stage::Unsupported,Stage::Ready,Stage::Ready,Stage::Unsupported]),
             ("vmware",[Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
             ("hdfs",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Planned]),
+            ("pbs",[Stage::Preview,Stage::Ready,Stage::Ready,Stage::Planned]),
         ];
         let mut actual=0;
         for entry in CATALOG {
@@ -930,7 +931,7 @@ mod tests {
             assert!(d.ready_scope.unwrap().contains("; no "));
             assert!(!plan(Mode::Backup,id,"posix").unwrap().executable);
         }
-        assert_eq!(CATALOG.iter().filter(|p|p.ready_scope.is_some()).count(),27);
+        assert_eq!(CATALOG.iter().filter(|p|p.ready_scope.is_some()).count(),28);
         assert!(plan(Mode::Restore,"posix","webdav").unwrap().executable==false);
     }
     #[test]
@@ -1016,7 +1017,12 @@ mod tests {
         assert_eq!(pve.backup_input,Stage::Preview);
         assert_eq!(pve.backup_output,Stage::Planned);
         assert_eq!(pbs.backup_input,Stage::Preview);
-        assert_eq!(pbs.backup_output,Stage::Preview);
+        assert_eq!(pbs.backup_output,Stage::Ready);
+        assert_eq!(pbs.restore_input,Stage::Ready);
+        assert_eq!(pbs.restore_output,Stage::Planned);
+        assert!(pbs.ready_scope.unwrap().contains("pbs_4_2_distinct_nonadmin_host_ciphertext_archive_bout_rin"));
+        assert!(!plan(Mode::Backup,"posix","pbs").unwrap().executable);
+        assert!(!plan(Mode::Restore,"pbs","posix").unwrap().executable);
         assert_ne!(pve.id,pbs.id);
         assert!(!plan(Mode::Backup,"proxmox","posix").unwrap().executable);
         assert!(!plan(Mode::Backup,"pbs","posix").unwrap().preview_executable);
