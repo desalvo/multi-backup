@@ -471,19 +471,19 @@ pub const CATALOG: &[PluginDescriptor] = &[
         "PREVIEW only: B-In single remote iCloud Drive file -> age-encrypted local create-only object without plaintext temp; B-Out verified age ciphertext -> random new iCloud Drive object with readback SHA256. Operator supplies private rclone iclouddrive config and renews Apple 2FA trust token. No iCloud Photos writes, no CloudKit, no native Apple API/atomic remote create-only guarantee, and no Apple-account end-to-end field certification"),
     PluginDescriptor::new("google-drive", "Google Drive", DataKind::Files, PREVIEW, PREVIEW,
         "Exact remote byte file, independently pinned SHA256, streaming age import and authenticated ciphertext retrieval",
-        "Dedicated rclone file import and native product-attested HTTPS create-only archive B-Out/R-In preview, owner-private configuration, bounded transfer and independent readback. Not native revisions/metadata/ACL or plaintext remote restore").with_access_gate(AccessGate::OAuthScopeReview).with_restore_output_stage(PLAN),
+        "Dedicated rclone cloud-file commands, owner-private OAuth configuration, unique ciphertext upload and independent readback. No native revisions/metadata/ACL, plaintext remote restore or atomic remote creation").with_access_gate(AccessGate::OAuthScopeReview).with_restore_output_stage(PLAN),
     PluginDescriptor::new("onedrive", "OneDrive / SharePoint drive", DataKind::Files, PREVIEW, PREVIEW,
         "Exact remote byte file, independently pinned SHA256, streaming age import and authenticated ciphertext retrieval",
-        "Dedicated rclone file import and native product-attested HTTPS create-only archive B-Out/R-In preview, owner-private configuration, bounded transfer and independent readback. Not native revisions/metadata/ACL or plaintext remote restore").with_access_gate(AccessGate::OAuthScopeReview).with_restore_output_stage(PLAN),
+        "Dedicated rclone cloud-file commands, owner-private OAuth configuration, unique ciphertext upload and independent readback. No native revisions/metadata/ACL, plaintext remote restore or atomic remote creation").with_access_gate(AccessGate::OAuthScopeReview).with_restore_output_stage(PLAN),
     PluginDescriptor::new("posix", "Local POSIX regular-file data (content-only)", DataKind::Files, READY, READY,
         "Quiesced source tree; file-content-only, no metadata/ACL/xattr/symlink fidelity",
         "READY ONLY for a quiesced local tree of ordinary readable files, including nested files, age ciphertext, parity repair and new-directory content restore. Deliberately refuses symlink/special source files; empty directories, file modes, timestamps, ownership, ACLs, xattrs, hardlink identities and live application consistency are NOT captured. Not a general-purpose complete POSIX filesystem backup")
         .with_ready_scope("content_only_quiesced_regular_files; no ACL/xattr/owner/mode/timestamps/hardlinks/symlinks/empty dirs"),
-    PluginDescriptor::new("s3", "S3 single-object import (MinIO-verified)", DataKind::ObjectStore, READY, PREVIEW,
+    PluginDescriptor::new("s3", "S3 pinned object and versioned Object Lock archive", DataKind::ObjectStore, READY, READY,
         "Single existing version-pinned object + independently attested byte length/SHA256, encrypted immutable import",
-        "READY only for ONE MinIO-tested immutable version-pinned S3 object read into age chunk store, digest+size verified before commit. B-Out remains Preview; no generic restore-to-S3, bulk object listing, object ACL/metadata, multi-version backups or claims for untested S3 vendors")
+        "READY for one immutable version-pinned object imported into age chunks and Object Lock COMPLIANCE ciphertext archive backup/recovery through dedicated s3-vault commands on genuine MinIO and Ceph RGW. Not general unlocked-bucket upload or plaintext remote restore; no bulk object listing, object ACL/metadata, multi-version backup or claims for untested vendors")
         .with_restore_output_stage(PLAN)
-        .with_ready_scope("minio_version_pinned_single_object_sha256_age_import; no batch/ACL/metadata/restore-to-s3"),
+        .with_ready_scope("minio_version_pinned_single_object_sha256_age_import_object_lock_archive_bout_rin_ceph_rgw; no batch/ACL/metadata/unlocked-bucket/plaintext-restore-to-s3"),
     PluginDescriptor::new("webdav", "WebDAV authenticated HTTPS archive + frozen davfs2 source", DataKind::Files, READY, READY,
         "Authenticated HTTPS WebDAV mounted RO quiesced source; create-only ciphertext PUT, independent remote GET and decrypted NEW local recovery",
         "READY ONLY: attested quiescent davfs2 RO mount regular-file bytes and native HTTPS Basic Auth conditional PUT encrypted archive + independent GET SHA256 + NEW local restore. NOT general plaintext remote restore, ETag/ACL/xattr fidelity, resumable large files, FUSE durability or production snapshot consistency")
@@ -497,11 +497,11 @@ pub const CATALOG: &[PluginDescriptor] = &[
         "Actual Samba SMB3 local daemon and authenticated kernel CIFS RO/RW mounts, stable ordinary-file bytes, age and new-path recovery",
         "READY ONLY authenticated SMB3.0 real CIFS client source, frozen ordinary-file bytes FULL/INC, age-integrity, NEW RW restore and encrypted ciphertext archive B-Out readback. NOT Windows ADS/ACL, durable handle/snapshot, NTFS ACL/owner, remote multipath, production HA or multi-SMB dialect interoperability")
         .with_ready_scope("samba_smb3_authenticated_cifs_attested_regular_file_full_inc_new_restore_ciphertext_bout; no ADS/ACL/snapshots/ha"),
-    PluginDescriptor::new("cephfs", "CephFS regular-file content (genuine Rook client)", DataKind::Files, READY, PREVIEW,
+    PluginDescriptor::new("cephfs", "CephFS regular-file content and encrypted archive (genuine Rook client)", DataKind::Files, READY, READY,
         "Attested read-only CephFS snapshot/mount, only ordinary file content to age chunks and create-only directory recovery",
-        "READY limited to bytes of regular files on an exact verified CephFS mount with independent frozen snapshot attestation; encrypted restore into a NEW directory. Mount-based encrypted B-Out remains Preview. No automatic MDS snapshot barrier, ACL/xattr/uid/gid/mode/empty directory fidelity through generic executor, physical fault/fencing or coordinated multi-FS consistency")
+        "READY limited to bytes of regular files on an exact verified CephFS mount with independent frozen snapshot attestation; encrypted restore into a NEW directory. Genuine Rook three-OSD FUSE client also qualifies mounted create-only ciphertext B-Out and verified R-In. No automatic MDS snapshot barrier, ACL/xattr/uid/gid/mode/empty directory fidelity through generic executor, physical fault/fencing or coordinated multi-FS consistency")
         .with_restore_output_stage(READY)
-        .with_ready_scope("cephfs_snapshot_attested_mounted_regular_file_content_create_only; no atomic-multi-fs/metadata/physical-fault"),
+        .with_ready_scope("cephfs_snapshot_attested_mounted_regular_file_content_create_only_ciphertext_bout_rin; no atomic-multi-fs/generic-metadata/physical-fault"),
     PluginDescriptor::new("glusterfs", "GlusterFS live daemon and FUSE regular bytes", DataKind::Files, READY, READY,
         "Actual GlusterFS server with single disposable volume, verified FUSE RO/RW client, frozen FULL/INC and age new-path recovery",
         "READY ONLY real single-node GlusterFS volume with authenticated/authorized FUSE mounts, quiesced regular-file FULL/INC, create-only isolated restore and encrypted ciphertext B-Out with age readback. NOT GFID topology recreation, rebalance, distributed multi-node replicas, ACL/xattr/owner/mode fidelity, quorum, brick failure or HA")
@@ -537,9 +537,9 @@ pub const CATALOG: &[PluginDescriptor] = &[
         "READY for one complete immutable RBD snapshot export using actual rbd, authenticated age store and CREATE-ONLY different RBD image verified by independent block readback. Backup into RBD is unsupported; no online VM/CT quiesce, CBT/diff, incremental chains, mirroring, namespaces or production fencing")
         .with_restore_output_stage(READY)
         .with_ready_scope("ceph_rbd_pinned_snapshot_full_image_new_image_readback; no guest-consistency/diff/fencing"),
-    PluginDescriptor::new("iscsi", "iSCSI LUN (loopback TGT isolated)", DataKind::BlockTransport, READY, PLAN,
+    PluginDescriptor::new("iscsi", "iSCSI LUN (loopback TGT isolated)", DataKind::BlockTransport, READY, PREVIEW,
         "Pinned read-only kernel IQN/LUN serial and SHA256 -> age archive -> NEW isolated local TGT LUN",
-        "READY only on dedicated Linux lab TGT + initiator: pinned source RO LUN, kernel IQN/LUN WWID/bytes/SHA256, age backup, create-new isolated local TGT target+LUN with byte-for-byte independent readback. Backup direct to remote LUN remains Planned. No arbitrary SAN B-Out, CHAP/multipath, virtual machine quiesce, distributed LVM or physical fencing")
+        "READY only on dedicated Linux lab TGT + initiator: pinned source RO LUN, kernel IQN/LUN WWID/bytes/SHA256, age backup, create-new isolated local TGT target+LUN with byte-for-byte independent readback. Mounted encrypted archive B-Out/R-In on pinned iSCSI ext4/XFS LUN implemented as Preview, pending exact live lab. No arbitrary SAN B-Out, CHAP/multipath, virtual machine quiesce, distributed LVM or physical fencing")
         .with_san_lvm().with_restore_output_stage(READY)
         .with_ready_scope("linux_tgt_loopback_readonly_pinned_snapshot_new_lun_readback; no remote-san/multipath/fencing"),
     PluginDescriptor::new("fc", "Fibre Channel raw and LVM-backed (preview)", DataKind::BlockTransport, PREVIEW, PREVIEW,
@@ -863,10 +863,10 @@ mod tests {
     fn r217_scoped_ready_role_matrix_excludes_unsupported_vendor_write_operations(){
         let roles=[
             ("posix", [Stage::Ready,Stage::Ready,Stage::Ready,Stage::Ready]),
-            ("s3", [Stage::Ready,Stage::Preview,Stage::Preview,Stage::Planned]),
-            ("cephfs", [Stage::Ready,Stage::Preview,Stage::Preview,Stage::Ready]),
+            ("s3", [Stage::Ready,Stage::Ready,Stage::Ready,Stage::Planned]),
+            ("cephfs", [Stage::Ready;4]),
             ("rbd", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
-            ("iscsi", [Stage::Ready,Stage::Planned,Stage::Planned,Stage::Ready]),
+            ("iscsi", [Stage::Ready,Stage::Preview,Stage::Preview,Stage::Ready]),
             ("nvmeof", [Stage::Ready;4]),
             ("lvm", [Stage::Ready;4]),
             ("github", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Planned]),
@@ -984,8 +984,8 @@ mod tests {
     fn mounted_ciphertext_output_is_distinct_from_plaintext_remote_restore(){
         for p in ["nfs","smb","webdav","cephfs","glusterfs","lustre","gpfs","sshfs"]{
             let d=find(p).unwrap();
-            assert_eq!(d.backup_output,if matches!(p,"webdav"|"sshfs"|"lustre"|"nfs"|"smb"|"glusterfs"){Stage::Ready}else{Stage::Preview});
-            assert_eq!(d.restore_input,if matches!(p,"webdav"|"sshfs"|"lustre"|"nfs"|"smb"|"glusterfs"){Stage::Ready}else{Stage::Preview});
+            assert_eq!(d.backup_output,if matches!(p,"webdav"|"sshfs"|"lustre"|"nfs"|"smb"|"glusterfs"|"cephfs"){Stage::Ready}else{Stage::Preview});
+            assert_eq!(d.restore_input,if matches!(p,"webdav"|"sshfs"|"lustre"|"nfs"|"smb"|"glusterfs"|"cephfs"){Stage::Ready}else{Stage::Preview});
             let b=plan(Mode::Backup,"posix",p).unwrap();
             let r=plan(Mode::Restore,p,"posix").unwrap();
             assert!(!b.executable && !b.preview_executable);
@@ -1095,8 +1095,8 @@ mod tests {
             assert_eq!(descriptor.kind, DataKind::BlockTransport);
             assert_eq!(descriptor.safety, SafetyProfile::SnapshotBlockDevice);
             assert_eq!(descriptor.backup_input, if id=="fc" {Stage::Preview} else {Stage::Ready});
-            assert_eq!(descriptor.backup_output, match id{"iscsi"=>Stage::Planned,"nvmeof"=>Stage::Ready,_=>Stage::Preview});
-            assert_eq!(descriptor.restore_input, match id{"iscsi"=>Stage::Planned,"nvmeof"=>Stage::Ready,_=>Stage::Preview});
+            assert_eq!(descriptor.backup_output, if id=="nvmeof"{Stage::Ready}else{Stage::Preview});
+            assert_eq!(descriptor.restore_input, if id=="nvmeof"{Stage::Ready}else{Stage::Preview});
             assert_eq!(descriptor.restore_output, if id=="fc"{Stage::Preview}else{Stage::Ready});
             assert!(!plan(Mode::Backup, id, "anti-ransomware-vault").unwrap().executable);
             assert!(!plan(Mode::Restore, "anti-ransomware-vault", id).unwrap().executable);
@@ -1108,8 +1108,8 @@ mod tests {
         let s3=find("s3").expect("S3 vault registry is required");
         assert_eq!(s3.backup_input,Stage::Ready,
             "S3 version-pinned object import has dedicated native Rust CLI");
-        assert_eq!(s3.backup_output,Stage::Preview);
-        assert_eq!(s3.restore_input,Stage::Preview);
+        assert_eq!(s3.backup_output,Stage::Ready);
+        assert_eq!(s3.restore_input,Stage::Ready);
         assert_eq!(s3.restore_output,Stage::Planned);
         let backup=plan(Mode::Backup,"posix","s3").unwrap();
         let restore=plan(Mode::Restore,"s3","posix").unwrap();
