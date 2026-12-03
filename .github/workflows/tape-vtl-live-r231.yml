@@ -1,5 +1,12 @@
 name: Multi Backup - virtual LTO robotics and genuine LTFS acceptance
 on:
+  push:
+    branches: ['feature/r320-plugin-diagnostics']
+    paths:
+      - 'rust/plugins/tape-library/**'
+      - 'rust/src/dynamic_plugins.rs'
+      - 'scripts/ci/tape-*.sh'
+      - '.github/workflows/tape-vtl-live-r231.yml'
   workflow_dispatch:
   workflow_call:
 permissions:
@@ -20,21 +27,20 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             "linux-headers-$(uname -r)" build-essential pkg-config \
             zlib1g-dev liblzo2-dev liblz4-dev libzstd-dev libssl-dev libudev-dev \
-            mtx mt-st lsscsi sg3-utils age
+            mtx mt-st lsscsi sg3-utils age jq openssl
       - name: Compile exact source
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           bash -n scripts/ci/tape-mhvtl-r231.sh
           mkdir -p tape-evidence/mhvtl
-          # The repository does not track Cargo.lock. Resolve once per job,
-          # retain the exact dependency lock as evidence, then build locked.
-          cargo generate-lockfile --manifest-path rust/Cargo.toml
+          # Retain the checked-in dependency lock as exact-source evidence.
           cp rust/Cargo.lock tape-evidence/mhvtl/Cargo.lock
           sha256sum rust/Cargo.lock > tape-evidence/mhvtl/Cargo.lock.sha256
-          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-tape-library
       - name: Native changer parser and fail-closed guards
-        run: cargo test --locked --manifest-path rust/Cargo.toml tape_robotics::tests -- --nocapture
+        run: cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-tape-library -- --nocapture
       - name: Actual Linux SCSI sequential and medium changer commands
         run: bash scripts/ci/tape-mhvtl-r231.sh
       - uses: actions/upload-artifact@v4
@@ -58,19 +64,18 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential autoconf automake libtool pkg-config libfuse-dev fuse \
-            libxml2-dev uuid-dev libicu-dev libattr1-dev gettext age
+            libxml2-dev uuid-dev libicu-dev libattr1-dev gettext age jq openssl
       - name: Compile exact source
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           bash -n scripts/ci/tape-ltfs-file-r231.sh
           mkdir -p tape-evidence/ltfs
-          # The repository does not track Cargo.lock. Resolve once per job,
-          # retain the exact dependency lock as evidence, then build locked.
-          cargo generate-lockfile --manifest-path rust/Cargo.toml
+          # Retain the checked-in dependency lock as exact-source evidence.
           cp rust/Cargo.lock tape-evidence/ltfs/Cargo.lock
           sha256sum rust/Cargo.lock > tape-evidence/ltfs/Cargo.lock.sha256
-          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-tape-library
       - name: Actual LTFS filesystem and production tape adapter
         run: bash scripts/ci/tape-ltfs-file-r231.sh
       - uses: actions/upload-artifact@v4
