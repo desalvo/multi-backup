@@ -56,6 +56,7 @@ pub mod media_plugins;
 pub mod cluster_resources;
 pub mod local_recovery;
 pub mod local_media;
+#[cfg(target_os="linux")] pub mod linux_local_media;
 pub mod cluster_placement;
 
 use std::collections::HashSet;
