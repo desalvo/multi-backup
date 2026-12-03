@@ -171,6 +171,13 @@ jq --arg token "$W/reader.token" '.token_file=$token' "$W/archive.json" > "$W/fo
 if upload forbidden "$W/key" "$ACONF" >/dev/null 2>&1;then echo 'FAIL readonly token write';exit 1;fi
 if upload archive "$W/wrong-key" "$ACONF" >/dev/null 2>&1;then echo 'FAIL wrong archive key';exit 1;fi
 if upload archive "$W/key" WRONG >/dev/null 2>&1;then echo 'FAIL wrong target confirmation';exit 1;fi
+# Distinguish an ACL denial from any accidental creation; independently
+# prove the namespace is absent before valid publication.
+for who in owner reader writer;do
+ code=$(curl --silent --show-error --cacert "$W/ca.pem" --config "$W/$who.curl" -I -o /dev/null -w '%{http_code}' "$URL/archive/archive/fixture.age")
+ echo "Swift pre-upload HEAD ($who): HTTP $code"
+ test "$code" = 404 || { echo 'FAIL fresh archive key not proven absent';exit 1; }
+done
 upload archive "$W/key" "$ACONF" > "$W/bout.json"
 AV=$(jq -er .etag "$W/bout.json")
 request reader "$URL/archive/archive/fixture.age" -o "$W/independent.age"

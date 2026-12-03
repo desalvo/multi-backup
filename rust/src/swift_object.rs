@@ -133,7 +133,10 @@ impl Profile{
         if !matches!(c.status(),200|204){return Err("Swift container not proven accessible".into())}
         match agent.head(&url).set("X-Auth-Token",token).call(){
             Err(ureq::Error::Status(404,_))=>{},
-            _=>return Err("Swift target not proven absent under exclusive writer lock".into())
+            Ok(r) if r.status()==404=>{},
+            Ok(r)=>return Err(format!("Swift target not proven absent under exclusive writer lock (HTTP {})",r.status()).into()),
+            Err(ureq::Error::Status(code,_))=>return Err(format!("Swift target not proven absent under exclusive writer lock (HTTP {code})").into()),
+            Err(ureq::Error::Transport(_))=>return Err("Swift target absence transport failed; no write".into())
         }
         let limits=ExecutionLimits{max_transfer_bytes_per_sec:rate,..Default::default()};limits.check_host()?;
         let response=agent.put(&url).set("X-Auth-Token",token).set("If-None-Match","*")

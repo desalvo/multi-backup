@@ -4,6 +4,17 @@
 **Repository:** https://github.com/desalvo/multi-backup  
 **Baseline:** migrated from desalvo/github-backup 0.1.0-r001; new project namespace and plugin architecture.
 
+## r319 — first tranche implementation closed, lab evidence and manual integration
+
+- 37 original providers /128 applicable: 94 READY, 34 Preview, 0 Planned. Original field gates still open; no READY promotions or production release.
+- Expansion 53/156: 30 lab_verified, 8 candidates, 118 Planned. All 38 first-tranche roles now have bounded implementation; 30 lab PASS, 8 candidates (GCS and Swift). Other two tranches unchanged. Combined 166/284 implemented, 94 scoped READY.
+- RADOS actual 3 MON/3 OSD native field acceptance 47129156914 PASS all four roles with non-admin namespace-scoped CephX, exclusive OSD operation, independent readback and race. Fixed pool identifier lookup in the disposable fixture.
+- OpenZFS/Btrfs 47130317038 both PASS full native all four roles: independently pinned and authenticated encrypted stream, native repository and new isolated receive destination, content/mode/hardlink/identity verification. Incremental/raw/special-file/HA gaps remain.
+- rsync 47130807024 PASS all four roles; SSH fixed remote create-only hardlink publication and independent readback, trusted dedicated POSIX parent and RAM staging. FTPS 47131513552 PASS all four explicit TLS roles with native STOU unique filenames and concurrent distinct objects. No implicit FTPS or daemon qualification.
+- Swift single-writer conditional create candidate: only one authorized credential-holding Linux host with pinned flock, no distributed fencing. Genuine Swift TLS service lab 47132463697 read path completed, stopped on absence check prior to confirmed B-Out. Diagnostic retry adds exact HTTP statuses and independent HEAD; no Swift lab promotion yet.
+- Core 245 tests PASS at 47130806977. New source-bound manuals include separate chapters for all 53 expansion providers, compact index and role matrix; planned providers explicitly not available. Exact PDF build/layout validation pending. Existing approved photographic covers and prior illustrations retained.
+- No main merge, signed expansion catalog/GUI integration, external account test or RC release.
+
 ## r306 — rsync acceptance and consolidated role status
 
 - Actual OpenSSH + rsync acceptance 47125124802 PASS: B-In/R-In pinned SSH, nonswappable ramfs, wrong host/hash/key, duplicate refusal and no residual staged data. Mark the two read roles lab_verified for Linux SSH/ramfs scope only.
