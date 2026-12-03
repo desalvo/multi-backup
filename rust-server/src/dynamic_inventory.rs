@@ -94,6 +94,10 @@ pub async fn start()->Result<(),Box<dyn std::error::Error+Send+Sync>>{
     }
     let registry=REGISTRY.get().ok_or("Plugin registry missing")?;
     tokio::task::spawn_blocking(move||registry.rescan()).await??;
+    if let (Some(store),Some(bundle))=(STORE.get(),std::env::var_os("MULTI_BACKUP_PLUGIN_BUNDLE")){
+        let result=tokio::task::spawn_blocking(move||store.bootstrap(&PathBuf::from(bundle),&channel(),now())).await;
+        if !matches!(result,Ok(Ok(_))){eprintln!("Signed plugin bundle bootstrap rejected; existing backup operation unchanged");}
+    }
     tokio::spawn(async move{
         let mut interval=tokio::time::interval(Duration::from_secs(60));
         interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -166,7 +170,8 @@ pub async fn manage(State(state):State<AppState>,headers:HeaderMap,Json(req):Jso
     let action=match req.action{
         Action::Install=>"external_plugin_installed",Action::Update=>"external_plugin_updated",
         Action::Enable=>"external_plugin_enabled",Action::Disable=>"external_plugin_disabled",
-        Action::Remove=>"external_plugin_removed",Action::Rollback=>"external_plugin_rollback"
+        Action::Remove=>"external_plugin_removed",Action::Rollback=>"external_plugin_rollback",
+        Action::Drain=>"external_plugin_draining"
     };
     let result=tokio::task::spawn_blocking(move||->multi_backup_core::dynamic_plugins::Result<()>{
         // Refuse to shadow a legacy package. A separately managed ID cannot
