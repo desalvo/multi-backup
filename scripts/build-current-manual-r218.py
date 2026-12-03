@@ -21,6 +21,8 @@ from reportlab.pdfgen import canvas
 from reportlab.platypus import Paragraph, Table, TableStyle
 
 from manual_content import CHAPTERS, LABELS
+from manual_vault_content import chapters as vault_chapters
+from manual_vault_diagrams import draw as draw_vault_diagram
 
 NAVY = colors.HexColor("#14274B")
 INK = colors.HexColor("#23354C")
@@ -194,6 +196,8 @@ def content_page(c, lang, chapter, number, screenshots, photos):
             y = picture(c, screenshots/value, caption, y, max_mm=76)
         elif typ == "diagram":
             y = diagram(c, value, y)
+        elif typ == "vault_vector":
+            y = draw_vault_diagram(c, value, lang, LEFT, y, WIDTH, REG, BOLD)
         elif typ == "photo":
             y = picture(c, photos[value], LABELS[lang]["photo"], y, max_mm=53)
         elif typ == "table":
@@ -222,7 +226,9 @@ def catalog_page(c, lang, catalog, group, title):
 
 
 def build(lang, screenshots, out, catalog, covers):
-    data = CHAPTERS[lang]
+    data = list(CHAPTERS[lang])
+    anchor = next(i for i, chapter in enumerate(data) if chapter[1] in ("Chiavi, vault e anti-ransomware", "Keys, vault and ransomware protection"))
+    data[anchor+1:anchor+1] = vault_chapters(lang)
     path = out / LABELS[lang]["filename"]
     c = canvas.Canvas(str(path), pagesize=A4, pageCompression=1)
     c.setTitle("Multi Backup - " + LABELS[lang]["guide"])
@@ -230,25 +236,32 @@ def build(lang, screenshots, out, catalog, covers):
     photos = editorial_photos(covers, lang, out)
     # The approved photographic cover is added by the publication step. Page
     # numbers in the visible index already include that cover.
-    c.bookmarkPage("contents")
-    c.addOutlineEntry(LABELS[lang]["contents"], "contents", level=0)
-    y = page(c, lang, LABELS[lang]["guide"], "00", LABELS[lang]["contents"], LABELS[lang]["intro"])
-    for i, chapter in enumerate(data, 1):
-        title = chapter[1]
-        q = p(f"{i:02d}   {title}", "step")
-        y = put(c, q, y, width=WIDTH-21*mm, gap=3)
-        c.setFillColor(BLUE)
-        c.setFont(BOLD, 9)
-        c.drawRightString(W-LEFT, y+5, str(i+2))
-        c.linkRect("", f"chapter-{i}", (LEFT,y,W-LEFT,y+17), relative=0, thickness=0)
-    for group in (1, 2):
-        title = LABELS[lang]["catalog_titles"][group-1]
-        y = put(c, p(f"A{group}   {title}", "step"), y, width=WIDTH-21*mm, gap=3)
-        c.setFont(BOLD, 9)
-        c.setFillColor(BLUE)
-        c.drawRightString(W-LEFT, y+5, str(len(data)+2+group))
-        c.linkRect("", f"catalog-{group}", (LEFT,y,W-LEFT,y+17), relative=0, thickness=0)
-    c.showPage()
+    # Paginate the visible index; every link and page number includes the
+    # photographic cover applied by the publication step.
+    entries = [(f"{i:02d}", chapter[1], f"chapter-{i}", i)
+               for i, chapter in enumerate(data, 1)]
+    entries += [(f"A{g}", LABELS[lang]["catalog_titles"][g-1],
+                 f"catalog-{g}", len(data)+g) for g in (1, 2)]
+    per_page = 18
+    groups = [entries[i:i+per_page] for i in range(0,len(entries),per_page)]
+    index_pages = len(groups)
+    for index, group in enumerate(groups, 1):
+        key = f"contents-{index}"
+        title = LABELS[lang]["contents"]
+        if index_pages > 1:
+            title += f"  {index}/{index_pages}"
+        c.bookmarkPage(key)
+        c.addOutlineEntry(title, key, level=0)
+        y = page(c, lang, LABELS[lang]["guide"], "00", title,
+                 LABELS[lang]["intro"] if index==1 else None)
+        for label, name, target, offset in group:
+            top = y
+            y = put(c, p(f"{label}   {name}", "step"), y, width=WIDTH-21*mm, gap=5)
+            c.setFillColor(BLUE)
+            c.setFont(BOLD, 9)
+            c.drawRightString(W-LEFT, top-10, str(index_pages+1+offset))
+            c.linkRect("",target,(LEFT,y,W-LEFT,top),relative=0,thickness=0)
+        c.showPage()
     for i, chapter in enumerate(data, 1):
         content_page(c, lang, chapter, i, screenshots, photos)
     middle = (len(catalog)+1)//2
@@ -258,13 +271,13 @@ def build(lang, screenshots, out, catalog, covers):
     for photo in photos:
         photo.unlink()
     with fitz.open(path) as doc:
-        assert len(doc)==len(data)+3
-        assert len(doc.get_toc())==len(data)+3
+        assert len(doc)==len(data)+index_pages+2
+        assert len(doc.get_toc())==len(data)+index_pages+2
         for i, pg in enumerate(doc):
             assert pg.get_text().strip(), (path,i)
             assert all(b[0]>=0 and b[1]>=0 and b[2]<=pg.rect.width+1 and b[3]<=pg.rect.height+1
                        for b in pg.get_text("blocks")), (path,i,"text outside page")
-    print(path, len(data)+3, "pages plus approved cover")
+    print(path, len(data)+index_pages+2, "pages plus approved cover")
 
 
 def main():
