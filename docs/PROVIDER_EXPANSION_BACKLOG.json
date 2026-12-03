@@ -128,11 +128,12 @@
       "qualification": "FTPS mandatory by default; plaintext FTP isolated opt-in; verify server exclusive semantics, never assume RNTO is no-clobber",
       "tranche": 1,
       "role_status": {
-        "b-in": "planned",
+        "b-in": "candidate",
         "b-out": "planned",
-        "r-in": "planned",
+        "r-in": "candidate",
         "r-out": "planned"
-      }
+      },
+      "implementation_scope": "Native FTP protocol through system curl, explicit/implicit FTPS only, mandatory control/data TLS, no downgrade, pinned exact object bytes/SHA, ciphertext age; write and plaintext FTP remain pending."
     },
     {
       "id": "rsync",
