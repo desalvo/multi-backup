@@ -7,7 +7,7 @@
 ## r320 — plugin diagnostic core (development candidate)
 
 - Opt-in typed persistent diagnostic journal and bounded tar.gz recovery/export; generic dispatcher role envelopes and dynamic-module health probe events. No raw errors, credentials, command output or payloads. Unix private-directory scope; Windows persistence not yet qualified.
-- Added four core regression tests; compilation and CI pending. No UI/API download, retention/quota enforcement, full provider instrumentation, multi-node capture or signed catalog integration yet. See [diagnostic design and acceptance](PLUGIN_DIAGNOSTICS_R320.md).
+- Added four core regression tests; compilation and CI pending. Native CLI explicit diagnostics run/export added; no UI/API download, retention/quota enforcement, full provider instrumentation, multi-node capture or signed catalog integration yet. Swift lab exact-head failure identified as transport failure after independent 404 checks; fresh connection candidate, not qualified. MinIO actual server acceptance passed; its combined gate failed because manual layout page 51 was 44.3% filled. See [diagnostic design and acceptance](PLUGIN_DIAGNOSTICS_R320.md).
 - Provider readiness unchanged from r319: 94 READY, 34 Preview, 30 lab_verified, 8 candidates, 118 Planned; 166/284 implemented. No main merge or RC.
 
 ## r319 — first tranche implementation closed, lab evidence and manual integration
