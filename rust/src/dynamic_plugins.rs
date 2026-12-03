@@ -190,6 +190,83 @@ pub fn probe(module:&Verified,policy:&Policy,host:&Path)->Result<()>{
     }
     })
 }
+
+/// Execute an explicitly approved local task. This is a migration candidate,
+/// not a sandbox or distributed job admission service. Only Linux is enabled
+/// until process-tree cancellation and filesystem isolation are qualified.
+pub fn execute_local(root:&Path,policy_path:&Path,plugin:&str,role:crate::dynamic_task::Role,
+    host:&Path,request:&[u8],timeout:Duration)->Result<()>{
+    use crate::plugin_diagnostics::{observe,record,Phase,Outcome};
+    if !cfg!(target_os="linux"){return Err("Dynamic task execution currently requires Linux".into());}
+    if request.is_empty()||request.len()>crate::dynamic_task::MAX_REQUEST||
+        timeout.is_zero()||timeout>Duration::from_secs(1800){
+        return Err("Invalid dynamic task request or deadline".into());
+    }
+    if !root.is_absolute()||!policy_path.is_absolute()||!host.is_absolute()||!fs::symlink_metadata(host)?.is_file(){
+        return Err("Absolute approved module root, policy and provisioned host required".into());
+    }
+    // Read policy from disk for every task; never treat discovery as admission.
+    let policy=Policy::load(policy_path)?;
+    let module=observe(Phase::Authorization,Some(plugin),||verify(root,plugin,&policy))?;
+    if !module.installed.manifest.roles.iter().any(|r|r==role.as_str()){
+        return Err("Dynamic module role is not approved".into());
+    }
+    let dir=tempfile::tempdir()?;
+    let library=dir.path().join(&module.installed.manifest.library);
+    let mut f=fs::OpenOptions::new().write(true).create_new(true).open(&library)?;
+    #[cfg(unix)]{
+        use std::os::unix::fs::PermissionsExt;
+        f.set_permissions(fs::Permissions::from_mode(0o500))?;
+    }
+    f.write_all(&module.bytes)?;f.sync_all()?;drop(f);
+    // Anonymous temporary descriptor; no request in arguments, environment,
+    // persistent diagnostic journal or named staging path.
+    use std::io::{Seek,SeekFrom};
+    let mut input=tempfile::tempfile()?;
+    input.write_all(request)?;input.seek(SeekFrom::Start(0))?;
+    let current=Policy::load(policy_path)?;
+    let keys=current.keys_checked()?;
+    if !keys.iter().any(|k|hex::encode(Sha256::digest(k))==module.installed.signer){
+        return Err("Module signer no longer trusted".into());
+    }
+    current.authorize(&module.installed.manifest,&module.installed.signer)?;
+    let phase=match role{
+        crate::dynamic_task::Role::BackupInput=>Phase::BackupInput,
+        crate::dynamic_task::Role::BackupOutput=>Phase::BackupOutput,
+        crate::dynamic_task::Role::RestoreInput=>Phase::RestoreInput,
+        crate::dynamic_task::Role::RestoreOutput=>Phase::RestoreOutput,
+    };
+    observe(phase,Some(plugin),||{
+        let mut command=Command::new(host);
+        command.arg(&library).arg("--task-v1").arg(role.as_str())
+            .env_clear().env("PATH","/usr/bin:/bin").current_dir(dir.path())
+            .stdin(Stdio::from(input)).stdout(Stdio::null()).stderr(Stdio::null());
+        #[cfg(unix)]{
+            use std::os::unix::process::CommandExt;
+            command.process_group(0);
+        }
+        let mut child=observe(Phase::Launch,Some(plugin),||command.spawn())?;
+        let deadline=Instant::now()+timeout;
+        loop{
+            match child.try_wait(){
+                Ok(Some(status))=>return if status.success(){Ok(())}else{Err("Dynamic plugin task failed or interrupted".into())},
+                Ok(None) if Instant::now()<deadline=>thread::sleep(Duration::from_millis(20)),
+                _=>{
+                    #[cfg(unix)]{
+                        // Kill the isolated process group, including normal child
+                        // helpers. A malicious signed module can escape this group;
+                        // production requires a restricted worker/cgroup sandbox.
+                        let _=unsafe{libc::kill(-(child.id() as i32),libc::SIGKILL)};
+                    }
+                    let _=child.kill();let _=child.wait();
+                    record(Phase::Timeout,Outcome::Failed,Some(plugin),timeout.as_millis() as u64);
+                    return Err("Dynamic plugin deadline or worker status failure; inspect target before retry".into());
+                }
+            }
+        }
+    })
+}
+
 /// A heterogeneous cluster may legitimately use distinct binaries for the
 /// same release on x86_64 and ARM64. Compare logical capabilities everywhere,
 /// and exact binary digests only among peers on the same OS/architecture.
