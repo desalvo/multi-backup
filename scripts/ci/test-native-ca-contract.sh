@@ -18,5 +18,5 @@ for _ in {1..30}; do
   sleep 1
 done
 curl --fail --silent --cacert "$tmp/ca.crt" --max-time 3 "https://localhost:$port/" >/dev/null
-SSL_CERT_FILE="$tmp/ca.crt" SSL_CERT_DIR= MB_TEST_TLS_PORT="$port" MB_TEST_TLS_TRUSTED=yes cargo test --locked --manifest-path rust/Cargo.toml --test native_ca_contract -- --ignored
-SSL_CERT_FILE="$tmp/other.crt" SSL_CERT_DIR= MB_TEST_TLS_PORT="$port" MB_TEST_TLS_TRUSTED=no cargo test --locked --manifest-path rust/Cargo.toml --test native_ca_contract -- --ignored
+env -u SSL_CERT_DIR SSL_CERT_FILE="$tmp/ca.crt" MB_TEST_TLS_PORT="$port" MB_TEST_TLS_TRUSTED=yes cargo test --locked --manifest-path rust/Cargo.toml --test native_ca_contract -- --ignored
+env -u SSL_CERT_DIR SSL_CERT_FILE="$tmp/other.crt" MB_TEST_TLS_PORT="$port" MB_TEST_TLS_TRUSTED=no cargo test --locked --manifest-path rust/Cargo.toml --test native_ca_contract -- --ignored
