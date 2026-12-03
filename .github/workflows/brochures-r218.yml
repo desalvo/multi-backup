@@ -1,7 +1,7 @@
 name: Multi Backup - default photographic manuals and brochures (IT EN)
 on:
   push:
-    branches: ["feature/r218-mobile-clients"]
+    branches: ["feature/r218-mobile-clients", "feature/clustered-vault-removable-v1"]
     paths:
       - "rust/**"
       - "rust-desktop/**"
@@ -133,7 +133,8 @@ jobs:
           cp generated-publications/SOURCE_SHA generated-photographic/
           (cd generated-photographic && sha256sum *.pdf > SHA256SUMS)
           python3 - <<'PY'
-          import fitz
+          import fitz, sys
+          sys.path.insert(0, "scripts")
           from pathlib import Path
           files=list(Path("generated-photographic").glob("*.pdf"))
           assert len(files)==4
@@ -149,7 +150,19 @@ jobs:
                       assert marker.lower() in text.lower(), (p,marker)
                   if manual:
                       assert len(doc.get_toc())>=25, (p,"missing outline")
-                      assert len(doc[1].get_links())>=24, (p,"missing index links")
+                      from manual_vault_content import VAULT_CHAPTERS
+                      lang = "IT" if p.name.endswith("-IT.pdf") else "EN"
+                      outline = doc.get_toc()
+                      for title, _, _, _, _, _ in VAULT_CHAPTERS[lang]:
+                          matches = [entry for entry in outline if entry[1] == title]
+                          assert len(matches) == 1, (p, title, "missing or duplicated chapter")
+                          page = doc[matches[0][2]-1]
+                          assert len(page.get_drawings()) >= 8, (p, title, "missing vector diagram")
+                          assert ("Anteprima di configurazione" if lang == "IT" else "Planned configuration") in page.get_text(), (p, title, "missing availability notice")
+                      indices = [entry[2]-1 for entry in outline if entry[1].startswith("Indice" if lang == "IT" else "Contents")]
+                      links = [link for n in indices for link in doc[n].get_links() if link["kind"] == fitz.LINK_GOTO]
+                      targets = {link["page"] for link in links}
+                      assert len(links) >= 32 and all(entry[2]-1 in targets for entry in outline if entry[2]-1 not in indices), (p,"missing index links")
                       manual_text=" ".join(page.get_text() for page in doc)
                       import re
                       assert not re.search(r"\br\d{3}\b|\bRC0\b|\bCI gate\b|current Rust",manual_text,re.I),(p,"development metadata in handbook")
