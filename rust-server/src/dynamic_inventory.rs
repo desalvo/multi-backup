@@ -95,7 +95,7 @@ pub async fn start()->Result<(),Box<dyn std::error::Error+Send+Sync>>{
     let registry=REGISTRY.get().ok_or("Plugin registry missing")?;
     tokio::task::spawn_blocking(move||registry.rescan()).await??;
     if let (Some(store),Some(bundle))=(STORE.get(),std::env::var_os("MULTI_BACKUP_PLUGIN_BUNDLE")){
-        let result=tokio::task::spawn_blocking(move||store.bootstrap(&PathBuf::from(bundle),&channel(),now())).await;
+        let result=tokio::task::spawn_blocking(move||store.bootstrap_checked(&PathBuf::from(bundle),&channel(),now(),&|id|registry.has_local_package(id))).await;
         if !matches!(result,Ok(Ok(_))){eprintln!("Signed plugin bundle bootstrap rejected; existing backup operation unchanged");}
     }
     tokio::spawn(async move{
