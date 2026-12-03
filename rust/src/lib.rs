@@ -29,6 +29,7 @@ pub mod vmware_ovf;
 pub mod ovirt_imageio;
 pub mod protected_config;
 pub mod plugin_executor;
+pub mod dynamic_plugins;
 pub mod backup_policy;
 pub mod backup_chain;
 pub mod account_restore;
