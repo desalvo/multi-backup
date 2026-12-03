@@ -37,6 +37,11 @@ jobs:
         with:
           pattern: rust-agent-*
           path: collected/agent
+      - name: Retrieve exact-source operational documentation from the same gated run
+        uses: actions/download-artifact@v4
+        with:
+          name: multi-backup-operational-manuals-${{ github.sha }}
+          path: collected/documentation
       - name: Verify complete cross-platform matrix, integrity and legacy exclusion
         shell: bash
         run: |
@@ -49,6 +54,8 @@ jobs:
           test "$(find release -maxdepth 1 -name '*.deb' | wc -l)" -ge 8
           test "$(find release -maxdepth 1 -name '*.pkg' | wc -l)" -eq 2
           test "$(find release -maxdepth 1 -name '*.exe' | wc -l)" -ge 2
+          python3 -m unittest discover -s tests -p test_operational_docs_release.py -v
+          python3 scripts/ci/collect-operational-docs.py --source collected/documentation --target release --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
           (cd release && sha256sum -- * > SHA256SUMS)
           python3 scripts/make-release-manifest.py release early-release "$GITHUB_SHA"
       - name: Publish rolling preview, replacing legacy release assets only AFTER verification
@@ -74,7 +81,7 @@ jobs:
           done
           gh release edit early-release --prerelease \
             --title 'Multi Backup - Rust Native Early Release' \
-            --notes 'UNSIGNED TEST PREVIEW, NOT STABLE/RC CERTIFIED: only Rust-native GUI/CLI/agent packages from the same production-gated CI. macOS DMGs ad-hoc signed, not notarized. Windows/RPM signing pending; verify SHA256SUMS before any testing.'
+            --notes 'UNSIGNED TEST PREVIEW, NOT STABLE/RC CERTIFIED: Rust-native GUI/CLI/agent packages and matching IT/EN architecture and operational manuals from the same production-gated CI. macOS DMGs ad-hoc signed, not notarized. Windows/RPM signing pending; verify SHA256SUMS before any testing.'
       - uses: actions/upload-artifact@v4
         with:
           name: rust-release-catalog-preview
