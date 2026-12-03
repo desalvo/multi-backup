@@ -19,7 +19,8 @@ pub struct Manifest {
 pub struct Installed {pub manifest:Manifest,pub signer:String}
 #[derive(Clone,Debug,Default,Serialize,PartialEq,Eq)]
 pub struct Inventory {pub modules:BTreeMap<String,Installed>,pub rejected:usize}
-pub struct Verified {pub installed:Installed,bytes:Vec<u8>}
+pub struct Verified {installed:Installed,bytes:Vec<u8>}
+impl Verified { pub fn installed(&self)->&Installed{&self.installed} }
 fn id(s:&str)->bool{
     !s.is_empty()&&s.len()<=80&&s.bytes().all(|b|b.is_ascii_lowercase()||b.is_ascii_digit()||b==b'-')
 }
@@ -51,13 +52,65 @@ fn directory(p:&Path)->Result<()>{
     }
     Ok(())
 }
-pub fn trusted_keys(path:&Path)->Result<Vec<[u8;32]>>{
-    let raw=crate::protected_config::read_owner_only(path,16384)?;
-    let keys:Vec<String>=serde_json::from_slice(&raw)?;
-    if keys.is_empty()||keys.len()>64{return Err("Invalid module trust root count".into());}
-    keys.into_iter().map(|k|hex::decode(k)?.try_into().map_err(|_|"Invalid Ed25519 public key".into())).collect()
+/// A locally controlled allowlist, separate from a release's signature.
+/// Exactly one approved artifact per module; replacing it requires an explicit
+/// policy change. Revocation overrides any approval.
+#[derive(Clone,Debug,Deserialize,Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Approval{
+    pub version:String,pub sha256:String,pub signer:String,pub roles:Vec<String>,
 }
-pub fn verify(root:&Path,plugin:&str,keys:&[[u8;32]])->Result<Verified>{
+#[derive(Clone,Debug,Deserialize,Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Policy{
+    pub schema:u32,pub keys:Vec<String>,
+    pub approved:BTreeMap<String,Approval>,
+    pub revoked_signers:BTreeSet<String>,
+    pub revoked_digests:BTreeSet<String>,
+}
+impl Policy{
+    pub fn load(path:&Path)->Result<Self>{
+        let raw=crate::protected_config::read_owner_only(path,128*1024)?;
+        let policy:Self=serde_json::from_slice(&raw)?;
+        policy.keys_checked()?;
+        Ok(policy)
+    }
+    fn keys_checked(&self)->Result<Vec<[u8;32]>>{
+        if self.schema!=1||self.keys.len()>64||self.approved.len()>256||
+            self.revoked_signers.len()>1024||self.revoked_digests.len()>4096||
+            self.revoked_signers.iter().chain(self.revoked_digests.iter()).any(|x|!hex_digest(x)){
+            return Err("Invalid module authorization policy".into());
+        }
+        let mut keys=Vec::new();
+        for raw in &self.keys{
+            if !hex_digest(raw){return Err("Invalid trusted public key encoding".into());}
+            let key:[u8;32]=hex::decode(raw)?.try_into().map_err(|_|"Invalid public key")?;
+            if !keys.contains(&key){keys.push(key);}
+        }
+        for (name,a) in &self.approved{
+            if !id(name)||!version(&a.version)||!hex_digest(&a.sha256)||!hex_digest(&a.signer)||
+                a.roles.is_empty()||a.roles.len()>4||
+                a.roles.iter().any(|r|!matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out"))||
+                a.roles.iter().collect::<BTreeSet<_>>().len()!=a.roles.len(){
+                return Err("Invalid explicit module approval".into());
+            }
+        }
+        Ok(keys)
+    }
+    fn authorize(&self,m:&Manifest,signer:&str)->Result<()>{
+        if self.revoked_signers.contains(signer)||self.revoked_digests.contains(&m.sha256){
+            return Err("Module or signer revoked".into());
+        }
+        let a=self.approved.get(&m.id).ok_or("Module not authorized by local administrator")?;
+        if a.version!=m.version||a.sha256!=m.sha256||a.signer!=signer||
+            m.roles.iter().any(|r|!a.roles.contains(r)){
+            return Err("Module differs from approved version, digest, signer or roles".into());
+        }
+        Ok(())
+    }
+}
+pub fn verify(root:&Path,plugin:&str,policy:&Policy)->Result<Verified>{
+    let keys=policy.keys_checked()?;
     if !id(plugin){return Err("Invalid module ID".into());}
     // Prevent shadowing the statically dispatched legacy providers until
     // those providers have explicitly migrated to the external contract.
@@ -70,17 +123,20 @@ pub fn verify(root:&Path,plugin:&str,keys:&[[u8;32]])->Result<Verified>{
     let raw=crate::protected_config::read_owner_only(&folder.join("manifest.json"),16384)?;
     let signature=crate::protected_config::read_owner_only(&folder.join("manifest.sig"),128)?;
     if signature.len()!=64{return Err("Invalid detached signature size".into());}
-    let key=keys.iter().find(|k|UnparsedPublicKey::new(&ED25519,k).verify(&raw,&signature).is_ok())
+    let key=keys.iter().find(|k|UnparsedPublicKey::new(&ED25519,k.as_slice()).verify(&raw,&signature).is_ok())
         .ok_or("Module signature not trusted")?;
     let manifest:Manifest=serde_json::from_slice(&raw)?;
     if !manifest_ok(&manifest,plugin){return Err("Incompatible module manifest".into());}
+    let signer=hex::encode(Sha256::digest(key));
+    policy.authorize(&manifest,&signer)?;
     let bytes=crate::protected_config::read_owner_only(&folder.join(&manifest.library),MAX_LIB)?;
     if hex::encode(Sha256::digest(&bytes))!=manifest.sha256{
         return Err("Module binary digest mismatch".into());
     }
-    Ok(Verified{installed:Installed{manifest,signer:hex::encode(Sha256::digest(key))},bytes})
+    Ok(Verified{installed:Installed{manifest,signer},bytes})
 }
-pub fn scan(root:&Path,keys:&[[u8;32]])->Result<Inventory>{
+pub fn scan(root:&Path,policy:&Policy)->Result<Inventory>{
+    policy.keys_checked()?;
     directory(root)?;
     let mut result=Inventory::default();
     let mut entries=fs::read_dir(root)?;
@@ -88,7 +144,7 @@ pub fn scan(root:&Path,keys:&[[u8;32]])->Result<Inventory>{
         let item=item?;
         let name=item.file_name();
         let Some(name)=name.to_str() else {result.rejected+=1;continue};
-        match verify(root,name,keys){
+        match verify(root,name,policy){
             Ok(v)=>{result.modules.insert(name.to_owned(),v.installed);},
             Err(_)=>result.rejected+=1,
         }
@@ -98,7 +154,10 @@ pub fn scan(root:&Path,keys:&[[u8;32]])->Result<Inventory>{
 }
 /// Use the verified bytes, not the mutable original path. Probe runs in a
 /// separate process with no inherited credential environment and a deadline.
-pub fn probe(module:&Verified,host:&Path)->Result<()>{
+pub fn probe(module:&Verified,policy:&Policy,host:&Path)->Result<()>{
+    let keys=policy.keys_checked()?;
+    if !keys.iter().any(|k|hex::encode(Sha256::digest(k))==module.installed.signer){return Err("Module signer no longer trusted".into());}
+    policy.authorize(&module.installed.manifest,&module.installed.signer)?;
     if !host.is_absolute()||!fs::symlink_metadata(host)?.is_file(){
         return Err("Expected explicitly provisioned module host executable".into());
     }
