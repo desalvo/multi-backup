@@ -191,3 +191,35 @@ fi
 cmp "$WORK/source/data.bin" "$WORK/pinned-restored/multi-backup/s3-vault/$ID/data.bin"
 cmp "$WORK/source/nested/example.txt" "$WORK/pinned-restored/multi-backup/s3-vault/$ID/nested/example.txt"
 echo "PASS: real Ceph RGW S3 COMPLIANCE retention, denied deletion, Rust age restore and pinned recovery after delete marker"
+
+# r262: real RGW conditional-create R-Out. A nonconforming backend fails closed.
+TARGET=restored/r262-rgw.bin
+FULL_TARGET="ceph/real/ci/$TARGET"
+CONFIRM="NEW-S3:http://127.0.0.1:9000:$BUCKET:$FULL_TARGET"
+BYTES="$(stat -c %s "$WORK/source/data.bin")"
+PROBE=ceph/real/ci/restored/conditional-probe
+s3 put-object --bucket "$BUCKET" --key "$PROBE" --body "$WORK/source/data.bin" --if-none-match '*' >/dev/null
+if s3 put-object --bucket "$BUCKET" --key "$PROBE" --body "$WORK/latest-s3-source.txt" --if-none-match '*' > "$WORK/r262-probe-reject.log" 2>&1; then
+  echo 'FAIL RGW ignored conditional create' >&2; exit 1
+fi
+grep -Eqi 'PreconditionFailed|412' "$WORK/r262-probe-reject.log"
+s3 get-object --bucket "$BUCKET" --key "$PROBE" "$WORK/r262-probe-check" >/dev/null
+cmp "$WORK/source/data.bin" "$WORK/r262-probe-check"
+restore_rgw(){
+  "$CLI" plugins s3-object-restore --config "$WORK/ceph.json" --object-key r188/source-versioned.bin \
+    --new-key "$TARGET" --expected-bytes "$BYTES" --sha256 "$1" --root "$WORK/s3-import-store" \
+    --identity "$2" --id "$IMPORT_ID" --confirm-target "$3" --json
+}
+if restore_rgw "$DIGEST" "$WORK/key.age" WRONG; then echo 'FAIL wrong confirmation'; exit 1; fi
+if restore_rgw "$(printf '%064d' 0)" "$WORK/key.age" "$CONFIRM"; then echo 'FAIL wrong SHA'; exit 1; fi
+if restore_rgw "$DIGEST" "$WORK/wrong.age" "$CONFIRM"; then echo 'FAIL wrong identity'; exit 1; fi
+if s3 head-object --bucket "$BUCKET" --key "$FULL_TARGET" >/dev/null 2>&1; then echo 'FAIL target exists before restore'; exit 1; fi
+restore_rgw "$DIGEST" "$WORK/key.age" "$CONFIRM" > "$WORK/r262-rgw.json"
+RVER="$(jq -er 'select(.provider=="ceph-rgw" and .create_only and .independent_version_readback and (.plaintext_spool|not)) | .version_id' "$WORK/r262-rgw.json")"
+valid_version "$RVER"
+s3 get-object --bucket "$BUCKET" --key "$FULL_TARGET" --version-id="$RVER" "$WORK/r262-rgw-readback" >/dev/null
+cmp "$WORK/source/data.bin" "$WORK/r262-rgw-readback"
+if restore_rgw "$DIGEST" "$WORK/key.age" "$CONFIRM"; then echo 'FAIL overwrite'; exit 1; fi
+s3 get-object --bucket "$BUCKET" --key "$FULL_TARGET" "$WORK/r262-rgw-current" >/dev/null
+cmp "$WORK/source/data.bin" "$WORK/r262-rgw-current"
+echo 'PASS genuine three-node Ceph RGW S3 R-Out conditional-create and independent version readback'

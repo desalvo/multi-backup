@@ -39,6 +39,7 @@ fn usage() -> &'static str {
        multi-backup-native plugins mounted-backup --output nfs|smb|webdav|cephfs|glusterfs|lustre|gpfs|sshfs --mount EXACT_MOUNT --source LOCAL_DIR --filename NEW.tar.gz.age --recipient AGE_PUBLIC --identity AGE_PRIVATE [--output-gpfs-access ces-nfs|ces-smb] [--output-max-transfer-bps N] [--json]\n\
        multi-backup-native plugins mounted-restore --input MOUNT_PROVIDER --mount EXACT_MOUNT --filename VERIFIED.tar.gz.age --identity AGE_PRIVATE --destination NEW_DIR [--input-gpfs-access ces-nfs|ces-smb] [--json]\n\
        multi-backup-native plugins s3-object-backup --config S3.json --object-key KEY --version-id VERSION --sha256 RAW_SHA256 --root EXISTING_CHUNK_STORE --identity AGE_ID --label LABEL [--top-namespace NS] [--json] (B-In versioned S3 / Ceph RGW / RustFS -> age chunk store)\n\
+       multi-backup-native plugins s3-object-restore --config S3.json --object-key KEY --new-key restored/KEY --expected-bytes BYTES --sha256 RAW_SHA256 --root STORE --identity AGE_ID --id ID --confirm-target NEW-S3:ENDPOINT:BUCKET:FULL_KEY [--top-namespace NS] [--json] (candidate R-Out)\n\
        multi-backup-native plugins cloud-backup-inspect --config PRIVATE_RCLONE.conf --provider PROVIDER --directory REMOTE_PORTABLE_ZIP_DIR --identity AGE_ID --work-dir PRIVATE_EXISTING_DIR [--max-bytes N] [--json] (verified encrypted index, ZIP64 volumes, manifest and file listing)
        multi-backup-native plugins cloud-backup-restore --config PRIVATE_RCLONE.conf --provider PROVIDER --directory REMOTE_PORTABLE_ZIP_DIR --identity AGE_ID --work-dir PRIVATE_EXISTING_DIR --destination NEW_LOCAL_DIR --confirm RESTORE:PROVIDER:REMOTE_PORTABLE_ZIP_DIR [--selection FILE_OR_FOLDER] [--max-bytes N] [--json] (full authentication before create-only selective restore)
        multi-backup-native plugins cloud-file-import --config PRIVATE_RCLONE.conf --provider ID --path FILE --recipient age1PUBLIC --expected-sha256 SHA --destination NEW.age [--max-bytes N] [--rate-bps N] [--json]
@@ -949,6 +950,20 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             flags.get("--top-namespace").copied().unwrap_or(""))?;
         if json {println!("{}",serde_json::to_string_pretty(&result)?);}
         else {println!("S3 versioned object imported into verified age chunks: {}",result.id);}
+        return Ok(());
+    }
+    if family=="plugins" && command=="s3-object-restore" {
+        if password_stdin {return Err("S3 restore uses scoped AWS environment credentials".into());}
+        accepted(&flags,&["--config","--object-key","--new-key","--expected-bytes","--sha256",
+            "--root","--identity","--id","--top-namespace","--confirm-target"])?;
+        let cfg=s3_vault::Config::load(Path::new(required(&flags,"--config")?))?;
+        let result=s3_vault::restore_object_to_new_key(&cfg,
+            required(&flags,"--object-key")?,required(&flags,"--new-key")?,
+            required(&flags,"--expected-bytes")?.parse()?,required(&flags,"--sha256")?,
+            Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),
+            required(&flags,"--id")?,flags.get("--top-namespace").copied().unwrap_or(""),
+            required(&flags,"--confirm-target")?)?;
+        println!("{}",serde_json::to_string_pretty(&result)?);
         return Ok(());
     }
     if family=="plugins" && matches!(command,"cloud-backup-inspect"|"cloud-backup-restore"){

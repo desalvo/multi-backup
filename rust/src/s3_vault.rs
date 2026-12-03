@@ -448,6 +448,72 @@ pub fn backup_object_to_store(
 }
 
 
+/// Candidate R-Out, exact single file from an encrypted manifest, no plaintext spool.
+pub fn restore_object_to_new_key(config:&Config,source_key:&str,new_key:&str,
+    expected_bytes:u64,expected_sha:&str,store_root:&Path,identity:&Path,id:&str,
+    top_namespace:&str,confirm:&str)->Result<serde_json::Value>{
+    config.validate()?;
+    if !valid_key(source_key)||!valid_key(new_key)||source_key==new_key||
+       !new_key.starts_with("restored/")||expected_bytes==0||expected_bytes>8*1024*1024||
+       expected_sha.len()!=64||!expected_sha.bytes().all(|b|b.is_ascii_hexdigit())||
+       (!top_namespace.is_empty()&&!crate::backup_policy::safe_namespace(top_namespace)){
+        return Err("Invalid bounded S3 restore: distinct restored/ key and exact SHA-256 required".into());
+    }
+    let source=config.object_key(source_key);
+    let target=config.object_key(new_key);
+    if !valid_key(&source)||!valid_key(&target)||
+       confirm!=format!("NEW-S3:{}:{}:{}",config.endpoint,config.bucket,target){
+        return Err("Exact S3 endpoint, bucket and destination key confirmation required".into());
+    }
+    let client=Client::new(config)?;
+    let (versioning,_)=client.small_get(None,&[("versioning","")],MAX_XML)?;
+    if xml_value(&versioning,"Status")!=Some("Enabled"){
+        return Err("S3 restore requires enabled versioning".into());
+    }
+    let logical=format!("s3/{}/{}",config.bucket,source);
+    let logical=if top_namespace.is_empty(){logical}else{format!("{top_namespace}/{logical}")};
+    let store=Store::open(store_root,identity)?;
+    let data=store.read_single_memory(identity,id,&logical,expected_bytes)?;
+    let expected=expected_sha.to_ascii_lowercase();
+    if hex_sha(data.as_slice())!=expected{
+        return Err("Recovered S3 source does not match independent SHA-256".into());
+    }
+    match client.sign("HEAD",Some(&target),&[],&[],EMPTY_HASH)?.call(){
+        Err(ureq::Error::Status(404,r)) if r.header("x-amz-delete-marker")!=Some("true")=>{},
+        _=>return Err("S3 current target not proven absent; no PUT".into()),
+    }
+    let md5=base64::engine::general_purpose::STANDARD.encode(Md5::digest(data.as_slice()));
+    let response=client.sign("PUT",Some(&target),&[],
+        &[("if-none-match","*"),("content-md5",&md5)],&expected)?
+        .set("Content-Length",&expected_bytes.to_string()).send_bytes(data.as_slice());
+    let response=match response{
+        Ok(r) if r.status()==200=>r,
+        Err(ureq::Error::Status(412,_))=>return Err("S3 conditional restore refused overwrite".into()),
+        _=>return Err("S3 restore outcome uncertain; inspect target, do not blindly retry".into()),
+    };
+    let version=response.header("x-amz-version-id").unwrap_or("").to_owned();
+    if version.is_empty()||version=="null"{
+        return Err("S3 restore lacks version receipt; inspect target".into());
+    }
+    let response=client.sign("GET",Some(&target),&[("versionId",&version)],&[],EMPTY_HASH)?
+        .set("Accept-Encoding","identity").call()?;
+    if response.status()!=200||response.header("x-amz-version-id")!=Some(version.as_str())||
+       response.header("Content-Encoding").is_some_and(|s|!s.eq_ignore_ascii_case("identity")){
+        return Err("S3 readback did not return exact unencoded target version".into());
+    }
+    let proof=Rc::new(RefCell::new(SourceEvidence{digest:Sha256::new(),bytes:0}));
+    let mut reader=PinnedSource{input:response.into_reader(),proof:Rc::clone(&proof),limit:expected_bytes};
+    std::io::copy(&mut reader,&mut std::io::sink())?;
+    let p=proof.borrow();
+    if p.bytes!=expected_bytes||hex::encode(p.digest.clone().finalize())!=expected{
+        return Err("S3 version readback mismatched; inspect target, never overwrite".into());
+    }
+    Ok(serde_json::json!({"provider":config.provider,"bucket":config.bucket,
+        "key":target,"version_id":version,"bytes":expected_bytes,"sha256":expected,
+        "create_only":true,"independent_version_readback":true,
+        "plaintext_remote_restore":true,"plaintext_spool":false}))
+}
+
 pub fn backup(config:&Config,source:&Path)->Result<Record> {
     backup_for_role(config,source,CredentialRole::Ambient)
 }

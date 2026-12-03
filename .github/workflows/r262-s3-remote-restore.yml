@@ -1,0 +1,23 @@
+name: r262 real MinIO remote restore candidate
+on:
+  push:
+    branches: ['feature/r262-s3-remote-recovery']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  minio:
+    uses: ./.github/workflows/s3-minio-live-r048.yml
+    with:
+      run_under_scoped_ready: true
+  docs:
+    uses: ./.github/workflows/operational-documentation.yml
+  gate:
+    needs: [minio, docs]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          MINIO: ${{ needs.minio.result }}
+          DOCS: ${{ needs.docs.result }}
+        run: test "$MINIO" = success && test "$DOCS" = success
