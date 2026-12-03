@@ -431,8 +431,8 @@ def add_screenshots(story, screenshots, lang, selected=None):
 def diagnostic_intro(story,lang):
     it=lang=="it"
     story.append(para("Diagnostica dei plugin (candidata r321)" if it else "Diagnostics for providers (r321 candidate)","h1"))
-    story.append(para("Disattivata per default; attivare solo per riprodurre un'anomalia. CLI Unix con directory privata, ID di sessione su stderr, esportazione esplicita dopo successo, errore o riavvio. GUI, ACL Windows, quote e cifratura del pacchetto non ancora qualificate." if it else
-                      "Disabled by default; enable only to reproduce an anomaly. Unix CLI with a private directory, session ID on stderr and explicit export after success, failure or restart. GUI, Windows ACLs, quotas and bundle encryption not yet qualified."))
+    story.append(para("Disattivata per default; attivare solo per riprodurre un'anomalia. CLI Unix con directory privata, ID locale su stderr, esportazione esplicita dopo successo, errore o riavvio. Tempi relativi arrotondati a 100 ms, dimensioni per classi; niente ID locale, date assolute, credenziali o payload nell'export. GUI, ACL Windows, quote e cifratura del pacchetto non ancora qualificate." if it else
+                      "Disabled by default; enable only to reproduce an anomaly. Unix CLI with private directory, local ID on stderr and explicit export after success, failure or restart. Relative time rounded to 100 ms, bucketed sizes; no local ID, absolute timestamps, credentials or payload in export. GUI, Windows ACLs, quotas and bundle encryption not yet qualified."))
     for cmd in ('mkdir -m 700 "$HOME/.multi-backup-diagnostics"',
                 'multi-backup-native diagnostics run --directory PRIVATE_DIR -- plugins COMMAND ...',
                 'multi-backup-native diagnostics export --directory PRIVATE_DIR --session ID --output NEW_PRIVATE_FILE'):
@@ -446,7 +446,7 @@ def diagnostic_provider_note(story,lang,planned=False):
     if planned:
         value="Nessuna diagnostica operativa prima dell'implementazione." if it else "No operational capture until implementation."
     else:
-        value="CLI Unix: wrapper diagnostico r320; copertura interna variabile per adapter. GUI e download server non ancora disponibili." if it else "Unix CLI: r320 diagnostic wrapper; internal coverage varies by adapter. GUI and server download not yet available."
+        value="CLI Unix: wrapper diagnostico r321; copertura interna variabile per adapter. GUI e download server non ancora disponibili." if it else "Unix CLI: r321 diagnostic wrapper; internal coverage varies by adapter. GUI and server download not yet available."
     story.append(para(("Diagnostica: " if it else "Diagnostics: ")+value,"small"))
 
 
