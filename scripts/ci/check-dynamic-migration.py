@@ -63,6 +63,10 @@ def main():
     for provider in ("postgresql","mysql"):
         entry=next(p for p in actual if p["id"]==provider)
         assert entry["static_execution_removed"] and (ROOT/entry["module"]/"Cargo.toml").is_file()
+    assert "mod oracle_rman;" not in core and not (ROOT/"rust/src/oracle_rman.rs").exists()
+    assert "oracle_rman::" not in cli and "plugins oracle-rman-media-" not in cli
+    oracle=next(p for p in actual if p["id"]=="oracle")
+    assert oracle["static_execution_removed"] and (ROOT/oracle["module"]/"Cargo.toml").is_file()
     # Catalog collision exceptions must exactly match independently extracted
     # legacy providers; no metadata-only or partially migrated exception.
     import re

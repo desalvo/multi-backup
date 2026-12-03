@@ -263,7 +263,7 @@ fn migrated_catalog_id_accepts_only_its_removed_roles_and_other_ids_remain_reser
     fs::remove_dir_all(root.join("mail-server")).unwrap();
     let (policy,_)=named_fixture(&root,1,"mail-server",vec!["b-out".into()]);
     assert!(dp::verify(&root,"mail-server",&policy).is_err());
-    for name in ["postgresql","mysql"]{
+    for name in ["postgresql","mysql","oracle"]{
         let (policy,_)=named_fixture(&root,1,name,vec!["b-in".into(),"r-out".into()]);
         assert!(dp::verify(&root,name,&policy).is_ok());
         fs::remove_dir_all(root.join(name)).unwrap();

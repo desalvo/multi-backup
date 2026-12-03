@@ -114,11 +114,11 @@ impl Policy{
 /// Catalog IDs whose entire provider-specific execution path has been removed
 /// from the core. This is intentionally a code allowlist, not a mutable
 /// policy switch. A descriptor retained for documentation is not dispatch.
-pub const MIGRATED_CATALOG_IDS:&[&str]=&["mail-server","tape-library","postgresql","mysql"];
+pub const MIGRATED_CATALOG_IDS:&[&str]=&["mail-server","tape-library","postgresql","mysql","oracle"];
 fn catalog_role_allowed(m:&Manifest)->bool{
     if !crate::plugins::CATALOG.iter().any(|p|p.id==m.id){return true;}
     match m.id.as_str(){
-        "mail-server"|"postgresql"|"mysql"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-out")),
+        "mail-server"|"postgresql"|"mysql"|"oracle"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-out")),
         "tape-library"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-out"|"r-in")),
         _=>false,
     }

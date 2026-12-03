@@ -1,8 +1,8 @@
 //! Oracle RMAN media adapter. The Oracle server/operator creates a genuine
-//! RMAN backup set; this compiled Rust provider ingests ONLY validated .bkp
+//! RMAN backup set; this signed dynamic Rust provider ingests ONLY validated .bkp
 //! pieces into the age-encrypted chunk store and restores ONLY to a new path.
 //! It does not claim to perform an RMAN restore, SCN fencing or database PITR.
-use crate::chunk_store::{BackupKind,LogicalBackup,Source,Store};
+use multi_backup_core::chunk_store::{BackupKind,LogicalBackup,Source,Store};
 use serde::Serialize;
 use std::{collections::HashSet,fs,path::{Path,PathBuf}};
 
@@ -39,6 +39,7 @@ fn ordinary_identity(path:&Path)->Result<PathBuf>{
     if !meta.file_type().is_file()||meta.file_type().is_symlink()||meta.len()==0{
         return Err("Oracle age identity must be an ordinary nonempty file".into());
     }
+    let _secret=zeroize::Zeroizing::new(multi_backup_core::protected_config::read_owner_only(path,1024*1024)?);
     Ok(fs::canonicalize(path)?)
 }
 fn require_pieces(source:&Path)->Result<(usize,u64)>{
@@ -96,8 +97,32 @@ pub fn backup_pieces(source:&Path,root:&Path,identity:&Path,label:&str)->Result<
     }
     let (source_count,source_bytes)=require_pieces(&source)?;
     let store=Store::open(&root,&identity)?;
-    let backup=store.backup_in_namespace(&identity,label,"oracle",
-        &[Source{namespace:"rman".into(),directory:source}])?;
+    // RMAN has finished and closed these pieces. Match the exact complete
+    // set and each piece's digest both before reading and at publication.
+    let fingerprint=|dir:&Path|->Result<Vec<(String,u64,String)>>{
+        require_pieces(dir)?;
+        let mut entries=Vec::new();
+        for entry in fs::read_dir(dir)?{
+            let entry=entry?;
+            let name=entry.file_name().into_string().map_err(|_|"Invalid piece name")?;
+            let (bytes,sha)=multi_backup_core::portable::hash_file(&entry.path())?;
+            entries.push((name,bytes,sha));
+        }
+        entries.sort();Ok(entries)
+    };
+    let initial=fingerprint(&source)?;
+    let guard=|final_check:bool|->std::result::Result<(),String>{
+        if final_check{
+            if fingerprint(&source).map_err(|_|"Oracle piece verification failed")?!=initial{
+                return Err("Oracle piece set changed before publication".into());
+            }
+        }else if require_pieces(&source).map_err(|_|"Oracle piece set changed")?!=(source_count,source_bytes){
+            return Err("Oracle piece count/size changed".into());
+        }
+        Ok(())
+    };
+    let backup=store.backup_in_namespace_mode_guard(&identity,label,"oracle",
+        &[Source{namespace:"rman".into(),directory:source.clone()}],BackupKind::Full,None,&guard)?;
     let (count,bytes)=verify_manifest(&backup)?;
     if count!=source_count||bytes!=source_bytes ||
        !store.verify(&identity,&backup.id)?.healthy {

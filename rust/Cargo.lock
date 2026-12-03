@@ -735,6 +735,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-oracle"
+version = "0.1.0"
+dependencies = [
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-postgresql"
 version = "0.1.0"
 dependencies = [

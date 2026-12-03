@@ -49,7 +49,6 @@ pub mod ssh_output;
 pub mod cloud_dav;
 pub mod afs_volume;
 pub mod afs_archive;
-pub mod oracle_rman;
 pub mod rbd_native;
 #[cfg(target_os="linux")] pub mod iscsi_snapshot;
 #[cfg(target_os="linux")] pub mod nvmeof_snapshot;
