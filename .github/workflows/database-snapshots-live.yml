@@ -1,0 +1,45 @@
+name: Multi Backup - signed Redis and etcd native snapshot acceptance
+on:
+  push:
+    branches: ["feature/**"]
+    paths:
+      - "rust/plugins/redis/**"
+      - "rust/plugins/etcd/**"
+      - "rust/plugins/database-snapshot-common/**"
+      - "rust/src/dynamic_plugins.rs"
+      - "rust/src/dynamic_task.rs"
+      - "rust/Cargo.toml"
+      - "rust/Cargo.lock"
+      - "scripts/ci/redis-rdb-live.sh"
+      - "scripts/ci/etcd-snapshot-live.sh"
+      - "scripts/ci/signed-task-fixture.sh"
+      - ".github/workflows/database-snapshots-live.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mb-database-snapshot-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: redis
+            packages: redis-server redis-tools
+            script: redis-rdb-live.sh
+          - id: etcd
+            packages: etcd-server etcd-client
+            script: etcd-snapshot-live.sh
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age jq openssl util-linux ${{ matrix.packages }}
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+      - run: cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-${{ matrix.id }}
+      - run: cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-${{ matrix.id }}
+      - run: sudo bash scripts/ci/${{ matrix.script }}

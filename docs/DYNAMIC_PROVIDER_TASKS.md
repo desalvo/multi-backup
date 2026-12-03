@@ -94,3 +94,23 @@ ramfs or tmpfs noswap. Online backup and integrity checks in RAM, age and
 independent SHA verification, no overwrite. New destination plaintext is
 intentional. WAL consistency and negative tests in dedicated live CI; no
 production or other-platform claim.
+
+## Redis / redis (0.1.0, B-In/R-Out)
+
+Linux RDB candidate: source profile ram_stage, socket, socket_dev, socket_ino,
+password_file, optional username; only owner-private local Unix socket.
+B-In request profile, recipient, destination. R-Out profile ram_stage and
+destination (.rdb), request profile, archive, identity, bytes, sha256,
+confirm NEW-REDIS-RDB:absolute-path. Max 8 MiB. RDB native checker, no live
+mutation or overwrite. AOF, Redis cluster and Valkey still unqualified.
+
+## etcd / etcd (0.1.0, B-In/R-Out)
+
+Linux candidate: source profile ram_stage, endpoint (HTTPS IPv4 loopback),
+cluster_id (exact u64), ca, cert, key. B-In request profile, recipient,
+destination. R-Out profile ram_stage, destination, name, peer_url (HTTPS
+loopback), cluster_token; request profile, archive, identity, bytes, sha256,
+confirm NEW-ETCD-DIR:absolute-path. Native offline restore into a new
+single-member data directory, no overwrite or live-cluster contact. Maximum
+8 MiB snapshot. Multi-member, revision bump/Kubernetes and newer version
+qualification remain open.

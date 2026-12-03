@@ -4,6 +4,13 @@
 **Repository:** https://github.com/desalvo/multi-backup  
 **Baseline:** migrated from desalvo/github-backup 0.1.0-r001; new project namespace and plugin architecture.
 
+## r326 — two more second-tranche candidates and verified documentation
+
+- r325 exact source f23996f5: SQLite signed WAL online/restore lab 47172938627 PASS, six native target builds 47172938651 PASS, Rust core 47172938778 PASS, diagnostics push 47172938682 PASS. Duplicate PR diagnostic 47172949484 had macOS cancelled (no test failure), Linux/Windows PASS. Signed Azurite 47172801695 and ZFS/Btrfs 47172801708 PASS on 4b866e2e. GCS field, actual Azure and physical media pending.
+- Main documentation-only publication verified: six manuals/architecture PDFs and two brochures from 47172938681, source f23996f5. No code merge or stable release.
+- New real native candidates: Redis RDB via pinned private Unix socket, owner-private credential, native checker and new-file restore; etcd v3 mTLS loopback, exact cluster ID, snapshot and isolated member restore. Both use private nonswappable RAM, age, bounded 8 MiB and strict role-specific schemas. Two genuine-service CI labs independently start recovered servers and verify values; no PASS until CI finishes. AOF, Valkey, cluster, Kubernetes and large-scale scope not qualified.
+- 13 independent dynamic candidates, 44 applicable roles. Planned decreases 116 to 112; SQLite 2 candidate roles promoted to lab_verified only. No READY promotion.
+
 ## r325 — first second-tranche provider candidate
 
 - Mounted media signed Linux lab 47172282167 PASS on 1aae09bf (four roles, disposable ext4 image; no USB/macOS/Windows qualification). Standalone SQLite RAM snapshot normalized to DELETE journal mode before digest/encryption, leaving source WAL untouched. 11 independent dynamic-only candidates (40/284 applicable roles); 6 candidates have earlier real signed lab evidence, 5 await qualification. Production routing/package/sandbox still open.

@@ -196,5 +196,41 @@
       "restore": "R-Out: age and SHA authentication, RAM integrity_check, confirmed new database publication and independent readback. No overwrite.",
       "retention": "Separate archive management; never purge source database. Own staging only. No cluster or other-OS certification."
     }
+  },
+  "redis": {
+    "access": "hybrid",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "Linux, socket Unix locale owner-private con dev/inode fissati, credenziale da file privato, redis-cli e redis-check-rdb di sistema, RAM non swappabile.",
+      "backup": "B-In: replica RDB nativa, validazione, SHA e age; snapshot fino a 8 MiB.",
+      "restore": "R-Out: autenticazione age e digest, checker nativo, nuovo file RDB confermato; avvio del server isolato separato.",
+      "retention": "Nessun purge del database, overwrite o modifica del server live. AOF, cluster e Valkey da qualificare."
+    },
+    "en": {
+      "source": "Linux owner-private local Unix socket pinned by dev/inode, password file, system redis-cli/redis-check-rdb, nonswappable RAM.",
+      "backup": "B-In native RDB replication snapshot, validation, SHA and age, max 8 MiB.",
+      "restore": "R-Out age/hash authentication, native checker and exact confirmed new RDB; start isolated server separately.",
+      "retention": "No source purge, overwrite or live-server modification. AOF, cluster and Valkey unqualified."
+    }
+  },
+  "etcd": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "Linux, etcdctl v3, endpoint HTTPS loopback con mTLS, ID cluster numerico fissato, profilo e chiavi privati, RAM non swappabile.",
+      "backup": "B-In: snapshot save nativo, verifica ID prima/dopo, stato snapshot, SHA e age; massimo 8 MiB.",
+      "restore": "R-Out: autentica snapshot, restore nativo in nuova directory di un membro isolato, pubblicazione atomica senza overwrite.",
+      "retention": "Nessun contatto con cluster sorgente durante restore; niente purge, multi-member o Kubernetes automatico."
+    },
+    "en": {
+      "source": "Linux etcdctl v3, loopback HTTPS mTLS, exact cluster ID, owner-private profile and TLS files, nonswappable RAM.",
+      "backup": "B-In native snapshot save, cluster ID before/after, status, SHA and age; max 8 MiB.",
+      "restore": "R-Out authenticated native restore to a new isolated single-member data directory, atomic no-overwrite publication.",
+      "retention": "No source cluster contact during restore, no purge, automatic multi-member or Kubernetes recovery."
+    }
   }
 }

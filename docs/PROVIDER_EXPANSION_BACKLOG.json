@@ -604,9 +604,11 @@
       "qualification": "RDB, AOF and isolated recovery",
       "tranche": 2,
       "role_status": {
-        "b-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation_scope": "Linux signed local Unix-socket RDB snapshot and isolated new RDB file restore, private RAM, age, native checker; AOF/Valkey/cluster pending",
+      "evidence": "r326 implementation candidate; actual signed native-service lab pending"
     },
     {
       "id": "mssql",
@@ -636,11 +638,11 @@
       "qualification": "online backup API, integrity_check, new file",
       "tranche": 2,
       "role_status": {
-        "b-in": "candidate",
-        "r-out": "candidate"
+        "b-in": "lab_verified",
+        "r-out": "lab_verified"
       },
-      "implementation_scope": "Signed independent Linux online SQLite backup and new-file restore, <=8 MiB snapshot, nonswappable private RAM staging, age and integrity checks; live qualification pending",
-      "evidence": "r325 implementation candidate; actual signed WAL laboratory CI pending"
+      "implementation_scope": "Signed independent Linux online SQLite backup and new-file restore, <=8 MiB snapshot, nonswappable private RAM staging, age and integrity checks; signed Linux WAL lab passed; broader platform and production qualification pending",
+      "evidence": "47172938627: signed SQLite WAL online and isolated restore PASS on f23996f596622369e01d5d9abce513d21991aaaa"
     },
     {
       "id": "etcd",
@@ -654,9 +656,11 @@
       "qualification": "snapshot save/restore, cluster identity, separate Kubernetes etcd",
       "tranche": 2,
       "role_status": {
-        "b-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation_scope": "Linux signed etcd v3 mTLS loopback snapshot with pinned cluster identity, native isolated single-member restore; multi-member, Kubernetes and newer releases pending",
+      "evidence": "r326 implementation candidate; actual signed native-service lab pending"
     },
     {
       "id": "opensearch",
