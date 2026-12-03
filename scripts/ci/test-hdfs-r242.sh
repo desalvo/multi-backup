@@ -96,8 +96,17 @@ docker exec "$ct" sh -ec 'cd /tmp/mb-r267-sdk; javac -source 8 -target 8 -classp
 docker cp "$ct:/tmp/mb-r267-sdk/helper.jar" "$work/private/helper.jar"
 chmod 0600 "$work/private/helper.jar"
 helper_sha="$(sha256sum "$work/private/helper.jar" | cut -d' ' -f1)"
-docker cp "$work/ccache" "$ct:/tmp/mb-r267-sdk/ccache"
+# Java 8 GSS in the upstream lab requires the forwardable/proxiable
+# tickets requested by the container's own krb5.conf. The host MIT cache
+# was issued with different flags and Java rejected the TGS request (101).
+# Obtain a fresh ticket from the same real KDC inside the container.
+printf 'user\n' | docker exec -i -e KRB5CCNAME=FILE:/tmp/mb-r267-sdk/ccache "$ct" kinit -f -p user@KERBEROS.RCLONE
 docker exec "$ct" chmod 0600 /tmp/mb-r267-sdk/ccache
+docker exec -e KRB5CCNAME=FILE:/tmp/mb-r267-sdk/ccache "$ct" klist -f > "$evidence/native-ticket-flags.txt"
+grep -F 'user@KERBEROS.RCLONE' "$evidence/native-ticket-flags.txt"
+# Verify a genuine Hadoop CLI using exactly this identity and cache before
+# the application test. No fallback to the daemon's default login cache.
+docker exec -e KRB5CCNAME=FILE:/tmp/mb-r267-sdk/ccache "$ct" hdfs dfs -ls hdfs://localhost:8020/ > "$evidence/native-hdfs-preflight.txt"
 mkdir "$work/launcher"
 export MB_HDFS_TEST_DIAGNOSTICS="$evidence/native-helper.log"
 export MB_HDFS_TEST_CONTAINER="$ct" MB_HDFS_TEST_JAR="$work/private/helper.jar" MB_HDFS_TEST_JAR_SHA="$helper_sha"
