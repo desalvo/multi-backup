@@ -36,7 +36,7 @@ jq -n --arg url "$ENDPOINT" --arg token "$W/write-token" '{endpoint:$url,namespa
 age-keygen -o "$W/key" >/dev/null 2>&1
 RECIPIENT=$(age-keygen -y "$W/key")
 "$CLI" storage init --root "$W/store" --recipient "$RECIPIENT"
-"$CLI" plugins cluster-resource-backup --config "$W/source.json" --root "$W/store" --identity "$W/key" --label real-kind --json > "$W/backup.json"
+"$CLI" plugins cluster-resource-backup --profile-json "$W/source.json" --root "$W/store" --identity "$W/key" --label real-kind --json > "$W/backup.json"
 ID=$(jq -er .id "$W/backup.json")
 if "$CLI" plugins cluster-restore-services --config "$W/restore.json" --root "$W/store" --identity "$W/key" --id "$ID" --confirm-target wrong;then echo 'FAIL wrong confirmation';exit 1;fi
 jq --arg token "$W/read-token" '.token_file=$token' "$W/restore.json" > "$W/read-only.json"
