@@ -20,10 +20,18 @@ spec:
           args:
             - |
               umask 077
+              # The writable emptyDir itself is not a trusted secret directory.
+              # Use a fresh private directory for this process, even on restart.
+              credentials_dir="$(mktemp -d /run/private/credentials.XXXXXXXX)"
+              chmod 0700 "$credentials_dir"
               for name in admin-hash private-gate recovery-secret age-identity; do
-                cp "/run/input-secrets/$name" "/run/private/$name"
-                chmod 0600 "/run/private/$name"
+                cp "/run/input-secrets/$name" "$credentials_dir/$name"
+                chmod 0600 "$credentials_dir/$name"
               done
+              export MULTI_BACKUP_ADMIN_HASH_FILE="$credentials_dir/admin-hash"
+              export MULTI_BACKUP_PRIVATE_GATE_SECRET_FILE="$credentials_dir/private-gate"
+              export MULTI_BACKUP_RECOVERY_SECRET_FILE="$credentials_dir/recovery-secret"
+              export MULTI_BACKUP_AGE_IDENTITY_FILE="$credentials_dir/age-identity"
               exec /usr/local/bin/multi-backup-server
           ports: [{name: http, containerPort: 8080}]
           env:
@@ -31,10 +39,6 @@ spec:
             - {name: MULTI_BACKUP_BIND, value: "0.0.0.0:8080"}
             - {name: MULTI_BACKUP_PUBLIC_ORIGIN, value: "https://backup.example.org"}
             - {name: MULTI_BACKUP_HARDENED_MODE, value: "true"}
-            - {name: MULTI_BACKUP_ADMIN_HASH_FILE, value: /run/private/admin-hash}
-            - {name: MULTI_BACKUP_PRIVATE_GATE_SECRET_FILE, value: /run/private/private-gate}
-            - {name: MULTI_BACKUP_RECOVERY_SECRET_FILE, value: /run/private/recovery-secret}
-            - {name: MULTI_BACKUP_AGE_IDENTITY_FILE, value: /run/private/age-identity}
             - {name: MULTI_BACKUP_DATA_ROOT, value: /data/backups}
             - {name: MULTI_BACKUP_EXPORT_ROOT, value: /data/exports}
             - {name: MULTI_BACKUP_AUDIT_LOG, value: /data/audit/events.jsonl}
