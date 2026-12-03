@@ -99,6 +99,7 @@ helper_sha="$(sha256sum "$work/private/helper.jar" | cut -d' ' -f1)"
 docker cp "$work/ccache" "$ct:/tmp/mb-r267-sdk/ccache"
 docker exec "$ct" chmod 0600 /tmp/mb-r267-sdk/ccache
 mkdir "$work/launcher"
+export MB_HDFS_TEST_DIAGNOSTICS="$evidence/native-helper.log"
 export MB_HDFS_TEST_CONTAINER="$ct" MB_HDFS_TEST_JAR="$work/private/helper.jar" MB_HDFS_TEST_JAR_SHA="$helper_sha"
 cat > "$work/launcher/hadoop" <<'SH'
 #!/usr/bin/env bash
@@ -109,9 +110,11 @@ test "$3" = MultiBackupHdfsRestore
 test "$(sha256sum "$2" | cut -d' ' -f1)" = "$MB_HDFS_TEST_JAR_SHA"
 test "$(docker exec "$MB_HDFS_TEST_CONTAINER" sha256sum /tmp/mb-r267-sdk/helper.jar | cut -d' ' -f1)" = "$MB_HDFS_TEST_JAR_SHA"
 shift 2
-exec docker exec -i -e KRB5CCNAME=FILE:/tmp/mb-r267-sdk/ccache "$MB_HDFS_TEST_CONTAINER" hadoop jar /tmp/mb-r267-sdk/helper.jar "$@"
+exec docker exec -i -e KRB5CCNAME=FILE:/tmp/mb-r267-sdk/ccache "$MB_HDFS_TEST_CONTAINER" hadoop jar /tmp/mb-r267-sdk/helper.jar "$@" 2>> "$MB_HDFS_TEST_DIAGNOSTICS"
 SH
 chmod 0700 "$work/launcher/hadoop"
+rclone --config "$cfg" --retries 1 mkdir hdfs:Backups
+rclone --config "$cfg" lsd hdfs: | grep -F Backups
 target="hdfs://localhost:8020/Backups/restored-r267.bin"
 restore() {
  PATH="$work/launcher:$PATH" "$cli" plugins hdfs-file-restore --archive "$work/private/import.age" \
@@ -119,7 +122,10 @@ restore() {
  --helper-jar "$work/private/helper.jar" --helper-sha256 "$helper_sha" \
  --target "$target" --principal user@KERBEROS.RCLONE --confirm-target "NEW-HDFS:user@KERBEROS.RCLONE:$target" --json
 }
-restore > "$evidence/native-rout.json"
+if ! restore > "$evidence/native-rout.json";then
+  tail -50 "$evidence/native-helper.log" >&2 || :
+  exit 1
+fi
 jq -e '.create_only and .independent_remote_readback and (.bytes == 524288)' "$evidence/native-rout.json"
 docker exec "$ct" hdfs dfs -cat /Backups/restored-r267.bin | cmp "$work/source.bin" -
 if restore > "$evidence/native-rout-duplicate.json" 2> "$evidence/native-rout-duplicate.log"; then

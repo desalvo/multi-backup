@@ -422,6 +422,92 @@ fn attest_exclusive_lock(client:&Client)->Result<()>{
     outcome
 }
 
+// Legacy lock-null servers (notably Apache mod_dav_fs) may return 200
+// for a LOCK on an absent leaf. Never interpret that as creation. Instead
+// reserve the existing recovery collection with an exclusive depth-infinity
+// lock and recheck target absence UNDER that lock. All writers must honor
+// the same lock authority; the collection must be dedicated to recovery.
+fn dav_collection_lock(client:&Client)->Result<Zeroizing<String>>{
+    let url=&client.config.endpoint;
+    let r=dav_lock_request(client,url).set("Depth","infinity").send_string(DAV_LOCK_BODY)
+        .map_err(|_|"DAV recovery collection exclusive lock rejected or busy")?;
+    let token=lock_token(r.header("Lock-Token").ok_or("DAV collection lock token missing")?)?;
+    if r.status()!=200{
+        dav_unlock(client,url,token.as_str())?;
+        return Err("DAV expected existing recovery collection lock HTTP 200".into());
+    }
+    Ok(token)
+}
+fn dav_absent_url(client:&Client,url:&str)->Result<()>{
+    match client.agent.request("HEAD",url).set("Authorization",client.auth.as_str()).call(){
+        Err(ureq::Error::Status(404,_))=>Ok(()),
+        _=>Err("DAV target not proven absent under exclusive collection lock".into()),
+    }
+}
+fn dav_collection_put(client:&Client,url:&str,token:&str,data:&[u8])->Result<()>{
+    let condition=Zeroizing::new(format!("({token})"));
+    let r=client.agent.request("PUT",url).set("Authorization",client.auth.as_str())
+        .set("If",condition.as_str()).set("If-None-Match","*")
+        .set("Content-Type","application/octet-stream")
+        .set("Content-Length",&data.len().to_string())
+        .send(ThrottledReader::new(std::io::Cursor::new(data),client.limits.clone())?);
+    match r{
+        Ok(r) if r.status()==201=>Ok(()),
+        _=>Err("DAV collection-locked create rejected or uncertain; inspect target".into()),
+    }
+}
+fn attest_collection_lock(client:&Client,token:&str)->Result<()>{
+    let mut url=Url::parse(&client.config.endpoint)?;
+    {let mut p=url.path_segments_mut().map_err(|_|"Invalid DAV collection")?;
+     p.pop_if_empty().push(&format!("mb-collection-probe-{:032x}.txt",rand::random::<u128>()));}
+    let url=url.as_str();dav_absent_url(client,url)?;
+    // Challenge inherited depth-infinity locking on a previously absent
+    // child, not merely on the collection itself.
+    match dav_lock_request(client,&client.config.endpoint).set("Depth","infinity").send_string(DAV_LOCK_BODY){
+        Err(ureq::Error::Status(423,_))=>{},
+        _=>return Err("DAV competing collection LOCK was not refused".into()),
+    }
+    match client.agent.request("PUT",url).set("Authorization",client.auth.as_str()).send_bytes(b"synthetic forbidden"){
+        Err(ureq::Error::Status(423|412,_))=>{},
+        _=>return Err("DAV inherited lock failed to deny tokenless child creation".into()),
+    }
+    dav_absent_url(client,url)?;
+    const TEST:&[u8]=b"multi-backup inherited collection lock proof";
+    dav_collection_put(client,url,token,TEST)?;
+    let outcome=(||->Result<()>{
+        match client.agent.request("PUT",url).set("Authorization",client.auth.as_str()).send_bytes(b"synthetic forbidden overwrite"){
+            Err(ureq::Error::Status(423|412,_))=>{},
+            _=>return Err("DAV inherited lock failed to deny tokenless child overwrite".into()),
+        }
+        let condition=Zeroizing::new(format!("({token})"));
+        match client.agent.request("PUT",url).set("Authorization",client.auth.as_str())
+            .set("If",condition.as_str()).set("If-None-Match","*").send_bytes(b"synthetic duplicate"){
+            Err(ureq::Error::Status(412,_))=>{},
+            _=>return Err("DAV collection-locked conditional duplicate was not refused".into()),
+        }
+        dav_readback(client,url,TEST.len() as u64,&hex::encode(Sha256::digest(TEST)))
+    })();
+    let condition=Zeroizing::new(format!("({token})"));
+    match client.agent.request("DELETE",url).set("Authorization",client.auth.as_str())
+        .set("If",condition.as_str()).call(){
+        Ok(r) if matches!(r.status(),200|204)=>{},
+        _=>return Err("DAV collection probe cleanup uncertain; no restore attempted".into()),
+    }
+    dav_absent_url(client,url)?;
+    outcome
+}
+fn restore_with_collection_lock(client:&Client,url:&str,data:&[u8],expected_bytes:u64,expected:&str)->Result<()>{
+    let token=dav_collection_lock(client)?;
+    let outcome=(||->Result<()>{
+        attest_collection_lock(client,token.as_str())?;
+        dav_absent_url(client,url)?;
+        dav_collection_put(client,url,token.as_str(),data)?;
+        dav_readback(client,url,expected_bytes,expected)
+    })();
+    dav_unlock(client,&client.config.endpoint,token.as_str())?;
+    outcome
+}
+
 /// Explicit, bounded plaintext R-Out to a distinct new account object.
 pub(crate) fn restore_source_limited(config:Config,provider:&str,source_name_arg:&str,
     new_name:&str,expected_bytes:u64,expected_sha:&str,root:&Path,identity:&Path,
@@ -447,8 +533,17 @@ pub(crate) fn restore_source_limited(config:Config,provider:&str,source_name_arg
         Err(ureq::Error::Status(404,_))=>{},
         _=>return Err("Remote restore target is not proven absent; no PUT".into()),
     }
+    let mut lock_scope="none";
     if provider=="webdav"{
-        attest_exclusive_lock(&client)?;
+        // Only negotiate legacy behavior during the synthetic probe. Never
+        // fall back or retry after an actual target operation has begun.
+        match attest_exclusive_lock(&client){
+            Err(e) if e.to_string()=="DAV lock did not create an unmapped resource; no data write"=>{
+                restore_with_collection_lock(&client,url.as_str(),data.as_slice(),expected_bytes,&expected)?;
+                lock_scope="collection-infinity";
+            },
+            Err(e)=>return Err(e),
+            Ok(())=>{
         let token=dav_lock_new(&client,url.as_str())?;
         let outcome=(||->Result<()>{
             dav_locked_put(&client,url.as_str(),token.as_str(),data.as_slice())?;
@@ -457,6 +552,9 @@ pub(crate) fn restore_source_limited(config:Config,provider:&str,source_name_arg
         })();
         dav_unlock(&client,url.as_str(),token.as_str())?;
         outcome?;
+        lock_scope="resource";
+            }
+        }
     }else{
         let response=client.agent.request("PUT",url.as_str())
             .set("Authorization",client.auth.as_str()).set("If-None-Match","*")
@@ -473,7 +571,7 @@ pub(crate) fn restore_source_limited(config:Config,provider:&str,source_name_arg
     Ok(serde_json::json!({"provider":provider,"remote_file":new_name,"bytes":expected_bytes,
         "sha256":expected,"create_only":true,"independent_https_readback":true,
         "plaintext_remote_restore":true,"plaintext_spool":false,
-        "exclusive_lock_probed":provider=="webdav"}))
+        "exclusive_lock_probed":provider=="webdav","lock_scope":lock_scope}))
 }
 /// Dedicated generic HTTPS DAV source profile; no vendor-specific claims.
 pub fn backup_pinned_file(config:Config,name:&str,expected_bytes:u64,expected_sha:&str,
