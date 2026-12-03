@@ -129,11 +129,11 @@
       "tranche": 1,
       "role_status": {
         "b-in": "lab_verified",
-        "b-out": "planned",
+        "b-out": "candidate",
         "r-in": "lab_verified",
-        "r-out": "planned"
+        "r-out": "candidate"
       },
-      "implementation_scope": "Native FTP protocol through system curl, explicit/implicit FTPS only, mandatory control/data TLS, no downgrade, pinned exact object bytes/SHA, ciphertext age; write and plaintext FTP remain pending.",
+      "implementation_scope": "Native FTP protocol through system curl, explicit/implicit FTPS only, mandatory control/data TLS, no downgrade, pinned exact object bytes/SHA, ciphertext age; write and plaintext FTP remain pending. Explicit TLS STOU server-assigned unique name with strict preliminary response, separate authenticated readback, no STOR or RNTO, bounded 8/16 MiB. Implicit writes pending.",
       "evidence": "47125124952 actual explicit FTPS with required control/data TLS, B-In/R-In 3 MiB, rejection of plaintext fallback, wrong auth/hash/key, duplicates. Implicit FTPS and writes not qualified."
     },
     {
@@ -392,12 +392,12 @@
       "tranche": 1,
       "role_status": {
         "b-in": "lab_verified",
-        "b-out": "candidate",
-        "r-in": "candidate",
-        "r-out": "candidate"
+        "b-out": "lab_verified",
+        "r-in": "lab_verified",
+        "r-out": "lab_verified"
       },
       "implementation_scope": "Native full snapshot send, independent bytes/SHA, age stream, no plaintext spool, no receive/incremental yet. Ciphertext archive B-Out/R-In candidate on pinned native dataset/subvolume with descriptor-held private namespace; no receive/incremental yet. Full trusted-stream R-Out candidate, double age pass, independent stream/cipher digests, new isolated native destination; no incrementals.",
-      "evidence": "47124198148 native-snapshot (zfs) PASS: full native send and independent native receive content, mode, hardlink and snapshot GUID."
+      "evidence": "47130317038 both ZFS/Btrfs jobs PASS native four-role full snapshot roundtrip, actual receive GUID/UUID and content/mode/hardlink, duplicate refusal"
     },
     {
       "id": "btrfs",
@@ -414,12 +414,12 @@
       "tranche": 1,
       "role_status": {
         "b-in": "lab_verified",
-        "b-out": "candidate",
-        "r-in": "candidate",
-        "r-out": "candidate"
+        "b-out": "lab_verified",
+        "r-in": "lab_verified",
+        "r-out": "lab_verified"
       },
       "implementation_scope": "Native full snapshot send, independent bytes/SHA, age stream, no plaintext spool, no receive/incremental yet. Ciphertext archive B-Out/R-In candidate on pinned native dataset/subvolume with descriptor-held private namespace; no receive/incremental yet. Full trusted-stream R-Out candidate, double age pass, independent stream/cipher digests, new isolated native destination; no incrementals.",
-      "evidence": "47123349452 native-snapshot (btrfs) PASS: mounted actual Btrfs full send, independent receive verified data, file mode and hardlink; plugin R-Out still Planned."
+      "evidence": "47130317038 both ZFS/Btrfs jobs PASS native four-role full snapshot roundtrip, actual receive GUID/UUID and content/mode/hardlink, duplicate refusal"
     },
     {
       "id": "rados",
@@ -435,12 +435,13 @@
       "qualification": "cephx minimal pool namespace scopes, exclusive create; real multi-node Ceph",
       "tranche": 1,
       "role_status": {
-        "b-in": "candidate",
-        "b-out": "candidate",
-        "r-in": "candidate",
-        "r-out": "candidate"
+        "b-in": "lab_verified",
+        "b-out": "lab_verified",
+        "r-in": "lab_verified",
+        "r-out": "lab_verified"
       },
-      "implementation_scope": "Native librados via pinned embedded Python helper, CephX msgr2 secure, exact FSID/pool ID/namespace/nonadmin principal, atomic exclusive create+write_full; 8/16 MiB, no network pacing, metadata or real field evidence yet."
+      "implementation_scope": "Native librados via pinned embedded Python helper, CephX msgr2 secure, exact FSID/pool ID/namespace/nonadmin principal, atomic exclusive create+write_full; 8/16 MiB, no network pacing, metadata or real field evidence yet.",
+      "evidence": "47129156914 actual three-MON/three-OSD native RADOS, scoped CephX, independent version/content, atomic concurrent create"
     },
     {
       "id": "beegfs",
