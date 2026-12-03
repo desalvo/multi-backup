@@ -542,9 +542,10 @@ pub const CATALOG: &[PluginDescriptor] = &[
     PluginDescriptor::new("fc", "Fibre Channel single-path RO LUN (preview)", DataKind::BlockTransport, PREVIEW, PLAN,
         "Externally quiesced read-only FC LUN, pinned initiator/target WWPN, LUN, WWID, bytes and SHA256",
         "Dedicated Linux CLI preview: authenticated kernel FC topology and read-only block descriptor, encrypted full snapshot and NEW offline raw image recovery. Synthetic topology tests only; no physical FC qualification, multipath, LVM execution, zoning or remote LUN creation. Generic dispatch remains disabled").with_san_lvm().with_restore_output_stage(PLAN),
-    PluginDescriptor::new("nvmeof", "NVMe/TCP single-controller namespace (preview)", DataKind::BlockTransport, PREVIEW, PLAN,
+    PluginDescriptor::new("nvmeof", "NVMe/TCP single-controller namespace (bounded READY candidate)", DataKind::BlockTransport, READY, PLAN,
         "Externally quiesced read-only namespace, pinned NQN, NSID, WWID, bytes and SHA256",
-        "Dedicated Linux CLI with genuine NVMe/TCP software lab: encrypted full namespace backup and NEW offline raw image recovery. RDMA/FC, multipath, remote namespace provisioning/write and generic dispatch are not qualified").with_restore_output_stage(PLAN),
+        "Dedicated Linux CLI with genuine NVMe/TCP software lab: encrypted full namespace backup and NEW offline raw image recovery. RDMA/FC, multipath, remote namespace provisioning/write and generic dispatch are not qualified").with_restore_output_stage(PLAN)
+        .with_ready_scope("linux_nvme_tcp_pinned_single_controller_readonly_namespace_age_import_offline_image; no remote writes/multipath/RDMA/FC"),
     // Keep the historical "proxmox" ID for backward compatibility with
     // saved jobs, but never conflate a PVE hypervisor with a PBS datastore.
     PluginDescriptor::new("proxmox", "Proxmox Virtual Environment (PVE)", DataKind::Virtualization, PREVIEW, PLAN,
@@ -828,7 +829,7 @@ mod tests {
             if any_ready {assert!(matches!(plugin.id,
                 "posix"|"s3"|"cephfs"|"rbd"|"iscsi"|"mysql"|
                 "postgresql"|"oracle"|"anti-ransomware-vault"|
-                "webdav"|"ssh"|"sshfs"|"lustre"|"nfs"|"smb"|"glusterfs"|"mail-server"|"tape-library"|"vmware"|"hdfs"));}
+                "webdav"|"ssh"|"sshfs"|"lustre"|"nfs"|"smb"|"glusterfs"|"mail-server"|"tape-library"|"vmware"|"hdfs"|"nvmeof"));}
         }
         let p=plan(Mode::Backup,"posix","posix").unwrap();
         assert_eq!(p.source_stage,Stage::Ready);
@@ -1081,7 +1082,7 @@ mod tests {
             let descriptor=find(id).unwrap();
             assert_eq!(descriptor.kind, DataKind::BlockTransport);
             assert_eq!(descriptor.safety, SafetyProfile::SnapshotBlockDevice);
-            assert_eq!(descriptor.backup_input, if id=="iscsi" {Stage::Ready} else {Stage::Preview});
+            assert_eq!(descriptor.backup_input, if id=="fc" {Stage::Preview} else {Stage::Ready});
             assert_eq!(descriptor.backup_output, Stage::Planned);
             assert_eq!(descriptor.restore_input, Stage::Planned);
             assert_eq!(descriptor.restore_output, if id=="iscsi"{Stage::Ready}else{Stage::Planned});
