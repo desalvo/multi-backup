@@ -1,0 +1,1014 @@
+{
+  "schema": 1,
+  "revision": "r321",
+  "required_for_production_rc": true,
+  "policy": "Every approved provider must execute via an independently signed and locally approved native module. No static execution fallback in production. Core shared archive/security/scheduler primitives are not provider plugins.",
+  "providers": [
+    {
+      "id": "github",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "dropbox",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "icloud",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "google-drive",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "onedrive",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "posix",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "s3",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "webdav",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "nfs",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "smb",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "cephfs",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "glusterfs",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "lustre",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "gpfs",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "hdfs",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "afs",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "alfresco",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "owncloud",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "nextcloud",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "rbd",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "iscsi",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "fc",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "lvm",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "nvmeof",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "proxmox",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "pbs",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "kubernetes",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "vmware",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "ovirt",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "mysql",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "postgresql",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "oracle",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "ssh",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "sshfs",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "mail-server",
+      "origin": "legacy",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "tape-library",
+      "origin": "legacy",
+      "roles": [
+        "b-out",
+        "r-in"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "anti-ransomware-vault",
+      "origin": "legacy",
+      "roles": [
+        "b-out",
+        "r-in"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "azure-blob",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "gcs",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "swift",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "dynamic_candidate_with_legacy_bridge",
+      "static_execution_removed": false,
+      "module": "rust/plugins/swift",
+      "dynamic_field_evidence": null
+    },
+    {
+      "id": "b2-native",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "azure-files",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "ftp-ftps",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "rsync",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "http",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-in"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "box",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "oci-object",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "seafile",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "pcloud",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "mega",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "proton-drive",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "kdrive",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "storj-native",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "sia",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "removable",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "zfs",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "btrfs",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "rados",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "static_pending",
+      "static_execution_removed": false
+    },
+    {
+      "id": "beegfs",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "orangefs",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "daos",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "xrootd",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "dcache",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "optical-rdx",
+      "origin": "expansion",
+      "roles": [
+        "b-out",
+        "r-in"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "raw-disk",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "mongodb",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "redis",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "mssql",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "sqlite",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "etcd",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "opensearch",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "cassandra",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "clickhouse",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "influxdb",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "ldap",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "ad",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "openstack",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "hyperv",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "libvirt",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "xen",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "container",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "registry",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "gitlab",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "gitea",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "bitbucket",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "m365",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "gworkspace",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "imap",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "cmis",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    },
+    {
+      "id": "restic-borg-import",
+      "origin": "expansion",
+      "roles": [
+        "b-in",
+        "r-in"
+      ],
+      "migration": "planned_dynamic_only",
+      "static_execution_removed": false
+    }
+  ]
+}
