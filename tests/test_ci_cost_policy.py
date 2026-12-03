@@ -59,6 +59,8 @@ class CostPolicyTests(unittest.TestCase):
         self.assertIn("if: github.event_name == 'pull_request'",s)
         self.assertIn('rust/plugins/',s)
         self.assertIn('workflow_call:',s)
+        self.assertIn('inputs.full_suite == true',s)
+        self.assertIn('full_suite: true',self.read('ci.yml').split('  operational-documentation:',1)[1].split('  production-gate:',1)[0])
     def test_fast_component_selection(self):
         s=self.read('rust-focused.yml')
         self.assertIn('dorny/paths-filter@v3',s)

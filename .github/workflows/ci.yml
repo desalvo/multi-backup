@@ -52,6 +52,8 @@ jobs:
       github.event.action == 'ready_for_review' ||
       github.event.label.name == 'full-ci'
     uses: ./.github/workflows/operational-documentation.yml
+    with:
+      full_suite: true
 
   production-gate:
     name: Production Gate - tests, security and release policy

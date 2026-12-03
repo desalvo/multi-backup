@@ -4,6 +4,11 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      full_suite:
+        description: Require actual PDF generation on the exact gated source
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -36,7 +41,7 @@ jobs:
   manuals:
     # Same-repository integration pushes already build exact-source PDFs.
     # PR review stays mandatory; never skip fork PRs or reusable release calls.
-    if: github.event_name != 'pull_request' || github.head_ref != 'feature/r320-plugin-diagnostics' || github.event.pull_request.head.repo.full_name != github.repository
+    if: inputs.full_suite == true || github.event_name != 'pull_request' || github.head_ref != 'feature/r320-plugin-diagnostics' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:

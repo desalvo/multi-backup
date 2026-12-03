@@ -17,6 +17,7 @@ fn execute(role:u32,body:&[u8])->Result<serde_json::Value>{
             let r:Backup=serde_json::from_slice(body)?;
             if !r.completed_media_attested{return Err("Completed closed RMAN media attestation required".into());}
             for p in [&r.pieces,&r.root,&r.identity]{canonical(p)?;}
+            if r.identity.starts_with(&r.root){return Err("Identity must remain outside encrypted store".into());}
             let receipt=diag::observe(Phase::BackupInput,Some("oracle"),||adapter::backup_pieces(&r.pieces,&r.root,&r.identity,&r.label))?;
             Ok(serde_json::to_value(receipt)?)
         },
@@ -27,6 +28,7 @@ fn execute(role:u32,body:&[u8])->Result<serde_json::Value>{
                 return Err("Exact new Oracle media destination confirmation required".into());
             }
             canonical(&r.root)?;canonical(&r.identity)?;canonical(r.destination.parent().ok_or("Missing destination parent")?)?;
+            if r.identity.starts_with(&r.root){return Err("Identity must remain outside encrypted store".into());}
             let receipt=diag::observe(Phase::RestoreOutput,Some("oracle"),||adapter::restore_pieces(&r.root,&r.identity,&r.id,&r.destination))?;
             Ok(serde_json::to_value(receipt)?)
         },
