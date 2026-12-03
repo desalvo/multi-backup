@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+CLI="$(realpath "${1:-rust/target/debug/multi-backup-native}")"
+W=$(mktemp -d)
+P=""
+CA=/usr/local/share/ca-certificates/mb-https-"${GITHUB_RUN_ID:-local}"-"$$".crt
+cleanup(){
+ if [ -n "$P" ];then kill "$P" 2>/dev/null || true;wait "$P" 2>/dev/null || true;fi
+ sudo rm -f "$CA";sudo update-ca-certificates >/dev/null 2>&1 || true
+ rm -rf "$W"
+}
+trap cleanup EXIT
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' \
+ -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' -addext 'basicConstraints=critical,CA:TRUE' \
+ -keyout "$W/key.pem" -out "$W/cert.pem" >/dev/null 2>&1
+sudo install -m 0644 "$W/cert.pem" "$CA"
+sudo update-ca-certificates >/dev/null
+dd if=/dev/urandom of="$W/source.bin" bs=1M count=12 status=none
+openssl rand -hex 32 > "$W/token"
+age-keygen -o "$W/identity" >/dev/null 2>&1
+age-keygen -o "$W/wrong-key" >/dev/null 2>&1
+RECIPIENT=$(age-keygen -y "$W/identity")
+SHA=$(sha256sum "$W/source.bin" | cut -d' ' -f1);BYTES=$(stat -c %s "$W/source.bin")
+python3 scripts/ci/https-object-fixture.py "$W" &
+P=$!
+for i in $(seq 1 50);do test -s "$W/port" && break;sleep .1;done
+URL="https://127.0.0.1:$(cat "$W/port")"
+profile(){
+ jq -n --arg url "$URL/$1" --arg token "$W/token" --arg etag "\"$2\"" \
+ '{url:$url,token_file:$token,etag:$etag}' > "$W/$3.json"
+}
+profile source.bin "$SHA" source
+backup(){
+ "$CLI" plugins https-object-backup --config "$1" --expected-bytes "$BYTES" --expected-sha256 "$2" \
+ --recipient "$RECIPIENT" --destination "$W/sealed.age" --json
+}
+if backup "$W/source.json" "$(printf '%064d' 0)" >/dev/null 2>&1;then echo 'FAIL wrong digest';exit 1;fi
+test ! -e "$W/sealed.age"
+for bad in redirect partial encoded;do
+ profile "$bad" "$SHA" "$bad"
+ if backup "$W/$bad.json" "$SHA" >/dev/null 2>&1;then echo "FAIL $bad accepted";exit 1;fi
+ test ! -e "$W/sealed.age"
+done
+profile source.bin "$(printf '%064d' 0)" badetag
+if backup "$W/badetag.json" "$SHA" >/dev/null 2>&1;then echo 'FAIL wrong ETag';exit 1;fi
+backup "$W/source.json" "$SHA" > "$W/backup-receipt.json"
+age -d -i "$W/identity" "$W/sealed.age" | cmp "$W/source.bin" -
+if backup "$W/source.json" "$SHA" >/dev/null 2>&1;then echo 'FAIL duplicate B-In';exit 1;fi
+CSHA=$(sha256sum "$W/sealed.age" | cut -d' ' -f1);CBYTES=$(stat -c %s "$W/sealed.age")
+profile sealed.age "$CSHA" archive
+recover(){
+ "$CLI" plugins https-archive-recover --config "$W/archive.json" --expected-bytes "$CBYTES" \
+ --expected-sha256 "$CSHA" --identity "$1" --destination "$W/recovered.age" --json
+}
+if recover "$W/wrong-key" >/dev/null 2>&1;then echo 'FAIL wrong age key';exit 1;fi
+test ! -e "$W/recovered.age"
+recover "$W/identity" > "$W/recover-receipt.json"
+cmp "$W/sealed.age" "$W/recovered.age"
+if recover "$W/identity" >/dev/null 2>&1;then echo 'FAIL duplicate recovery';exit 1;fi
+age -d -i "$W/identity" "$W/recovered.age" | cmp "$W/source.bin" -
+echo 'PASS authenticated HTTPS 12 MiB streaming B-In/R-In, real TLS, ETag, wrong key/hash, no redirects/partial/overwrite'
