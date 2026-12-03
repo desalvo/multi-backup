@@ -157,9 +157,11 @@ pub fn scan(root:&Path,policy:&Policy)->Result<Inventory>{
 /// Use the verified bytes, not the mutable original path. Probe runs in a
 /// separate process with no inherited credential environment and a deadline.
 pub fn probe(module:&Verified,policy:&Policy,host:&Path)->Result<()>{
+    use crate::plugin_diagnostics::{observe,record,Phase,Outcome};
+    observe(Phase::ModuleProbe,None,||{
     let keys=policy.keys_checked()?;
     if !keys.iter().any(|k|hex::encode(Sha256::digest(k))==module.installed.signer){return Err("Module signer no longer trusted".into());}
-    policy.authorize(&module.installed.manifest,&module.installed.signer)?;
+    observe(Phase::Authorization,None,||policy.authorize(&module.installed.manifest,&module.installed.signer))?;
     if !host.is_absolute()||!fs::symlink_metadata(host)?.is_file(){
         return Err("Expected explicitly provisioned module host executable".into());
     }
@@ -171,9 +173,9 @@ pub fn probe(module:&Verified,policy:&Policy,host:&Path)->Result<()>{
         file.set_permissions(fs::Permissions::from_mode(0o500))?;
     }
     file.write_all(&module.bytes)?;file.sync_all()?;drop(file);
-    let mut child=Command::new(host).arg(&library)
+    let mut child=observe(Phase::Launch,None,||Command::new(host).arg(&library)
         .env_clear().current_dir(dir.path()).stdin(Stdio::null())
-        .stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
+        .stdout(Stdio::null()).stderr(Stdio::null()).spawn())?;
     let deadline=Instant::now()+Duration::from_secs(5);
     loop{
         if let Some(status)=child.try_wait()?{
@@ -181,10 +183,12 @@ pub fn probe(module:&Verified,policy:&Policy,host:&Path)->Result<()>{
         }
         if Instant::now()>=deadline{
             let _=child.kill();let _=child.wait();
+            record(Phase::Timeout,Outcome::Failed,None,5000);
             return Err("Module health probe timed out".into());
         }
         thread::sleep(Duration::from_millis(20));
     }
+    })
 }
 /// A heterogeneous cluster may legitimately use distinct binaries for the
 /// same release on x86_64 and ARM64. Compare logical capabilities everywhere,
