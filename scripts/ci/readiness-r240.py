@@ -14,7 +14,7 @@ READY_ROLES.update({
     "kubernetes": (("ready","unsupported","unsupported","ready"), "kubernetes_kind_https_scoped_service_manifest_age_create_only_clusterip_rbac"),
     "afs": (("ready","preview","preview","ready"), "openafs_real_kdc_vldb_volserver_full_incremental_age_new_volume_restore"),
     "cephfs": (("ready","ready","ready","ready"), "cephfs_snapshot_attested_mounted_regular_file_content_create_only_ciphertext_bout_rin"),
-    "s3": (("ready","ready","ready","planned"), "minio_version_pinned_single_object_sha256_age_import_object_lock_archive_bout_rin_ceph_rgw"),
+    "s3": (("ready","ready","ready","ready"), "minio_version_pinned_single_object_sha256_age_import_object_lock_archive_bout_rin_ceph_rgw_conditional_new_version_rout"),
     "iscsi": (("ready","ready","ready","ready"), "linux_tgt_loopback_readonly_pinned_snapshot_new_lun_readback_ext4_ciphertext_bout_rin"),
     "github": (("ready","unsupported","unsupported","planned"), "github_public_scoped_git_mirror_metadata_age_offline_fsck"),
     "lvm": (("ready","ready","ready","ready"), "linux_lvm2_local_classic_snapshot_age_new_lv_readback_ext4_ciphertext_bout_rin"),
@@ -25,7 +25,7 @@ READY_ROLES.update({
     "nvmeof": (("ready","ready","ready","ready"), "linux_nvme_tcp_pinned_single_controller_readonly_namespace_age_import_blank_target_readback_ext4_ciphertext_bout_rin"),
     "hdfs": (("ready","ready","ready","planned"), "hdfs_kerberos_privacy_pinned_single_file_age_import_ciphertext_upload_retrieval"),
     "tape-library": (("unsupported","ready","ready","unsupported"), "reference_ltfs_fuse_single_and_multicartridge_age_roundtrip"),
-    "mail-server": (("ready","unsupported","unsupported","planned"), "dovecot_dsync_cyrus_cold_export_pinned_ssh_age_import"),
+    "mail-server": (("ready","unsupported","unsupported","ready"), "dovecot_dsync_cyrus_cold_export_pinned_ssh_age_import_sftp_stage_and_native_isolated_mail_rout"),
     "pbs": (("ready","ready","ready","planned"), "pbs_4_2_distinct_nonadmin_host_ciphertext_archive_bout_rin_pinned_receipt_vm_disk_bin_pinned_tls_offline_readback"),
     "vmware": (("ready","unsupported","unsupported","ready"), "vmware_govc_vcsim_offline_ovf_vmdk_new_poweredoff_vm"),
 })

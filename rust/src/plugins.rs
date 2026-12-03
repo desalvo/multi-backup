@@ -481,9 +481,9 @@ pub const CATALOG: &[PluginDescriptor] = &[
         .with_ready_scope("content_only_quiesced_regular_files; no ACL/xattr/owner/mode/timestamps/hardlinks/symlinks/empty dirs"),
     PluginDescriptor::new("s3", "S3 pinned object and versioned Object Lock archive", DataKind::ObjectStore, READY, READY,
         "Single existing version-pinned object + independently attested byte length/SHA256, encrypted immutable import",
-        "READY for one immutable version-pinned object imported into age chunks and Object Lock COMPLIANCE ciphertext archive backup/recovery through dedicated s3-vault commands on genuine MinIO and Ceph RGW. Not general unlocked-bucket upload or plaintext remote restore; no bulk object listing, object ACL/metadata, multi-version backup or claims for untested vendors")
-        .with_restore_output_stage(PLAN)
-        .with_ready_scope("minio_version_pinned_single_object_sha256_age_import_object_lock_archive_bout_rin_ceph_rgw; no batch/ACL/metadata/unlocked-bucket/plaintext-restore-to-s3"),
+        "READY for one immutable version-pinned object imported into age chunks and Object Lock COMPLIANCE ciphertext archive backup/recovery through dedicated s3-vault commands on genuine MinIO and Ceph RGW. Dedicated single-object plaintext R-Out to a distinct approved versioned recovery bucket with signed conditional create and independent version readback on MinIO and Ceph RGW. Not general unlocked-bucket backup, bulk listing, object ACL/metadata, multi-version backup or claims for untested vendors")
+        .with_restore_output_stage(READY)
+        .with_ready_scope("minio_version_pinned_single_object_sha256_age_import_object_lock_archive_bout_rin_ceph_rgw_conditional_new_version_rout; no batch/ACL/metadata/general-unlocked-backup/untested-vendors"),
     PluginDescriptor::new("webdav", "WebDAV authenticated HTTPS archive + frozen davfs2 source", DataKind::Files, READY, READY,
         "Authenticated HTTPS WebDAV mounted RO quiesced source; create-only ciphertext PUT, independent remote GET and decrypted NEW local recovery",
         "READY ONLY: attested quiescent davfs2 RO mount regular-file bytes and native HTTPS Basic Auth conditional PUT encrypted archive + independent GET SHA256 + NEW local restore. Dedicated single-file bounded R-Out with RFC 4918 exclusive new-resource LOCK, token PUT, independent SHA256 readback and UNLOCK on qualified single-process rclone HTTPS DAV. NOT general server compatibility, Apache legacy lock-null, shared/HA lock authority, ACL/ETag/xattr fidelity or large/resumable files")
@@ -597,9 +597,9 @@ pub const CATALOG: &[PluginDescriptor] = &[
         .with_ready_scope("sshfs_fuse_attested_regular_file_bytes_new_rw_restore_ciphertext_bout; no ACL/xattr/remote-snapshot/root-immunity"),
     PluginDescriptor::new("mail-server", "Dovecot / Cyrus mailbox export via pinned SSH", DataKind::Mailboxes, READY, NONE,
         "Administrator-generated immutable native mailbox export, exact SHA256 and length, encrypted SSH import",
-        "READY scoped to actual Dovecot dsync and isolated Cyrus native export, pinned SSH SHA256/length and age-encrypted import. Separate native recovery helpers verified; unified mailbox R-Out remains planned. No automatic agent dispatch or individual Cyrus mailbox merge")
-        .with_restore_output_stage(PLAN)
-        .with_ready_scope("dovecot_dsync_cyrus_cold_export_pinned_ssh_age_import; no automated-agent/individual-Cyrus-merge/native-R-Out"),
+        "READY scoped to actual Dovecot dsync and isolated Cyrus native export, pinned SSH SHA256/length and age-encrypted import. Bounded two-step R-Out: exclusive authenticated SFTP staging with verified readback, followed by operator-controlled native Dovecot dsync or isolated Cyrus cold import; real mailbox content and metadata verified. Stage receipt alone is not mailbox restoration. No automated agent dispatch, in-place recovery or individual Cyrus mailbox merge")
+        .with_restore_output_stage(READY)
+        .with_ready_scope("dovecot_dsync_cyrus_cold_export_pinned_ssh_age_import_sftp_stage_and_native_isolated_mail_rout; no automated-agent/in-place/individual-Cyrus-merge"),
     PluginDescriptor::new("tape-library", "Tape library via operator-mounted LTFS", DataKind::TapeLibrary, NONE, READY,
         "Verified encrypted tar.gz.age, attested volume identity, create-only archive, readback, completion receipt and read-only inventory",
         "READY scoped to actual reference LTFS FUSE file-backed media: exact mount, unique verified ciphertext write/read, operator-managed multi-cartridge segments, wrong volume/write-protect/no-clobber/corruption negatives. Separate native SCSI changer CLI verified on mhVTL. No automatic end-of-medium, autonomous/distributed robotics, combined LTFS-over-SCSI or physical hardware qualification")
@@ -693,7 +693,7 @@ pub fn plan_profiles(mode: Mode, source_id: &str, destination_id: &str,
             required_preflight.push("require exact LTFS mount, independently attested cartridge barcode, exclusive media ownership, new file and verified age readback; external library management");
         }
         if plugin.id == "mail-server" {
-            required_preflight.push("require authorized Dovecot/Cyrus export from a consistent immutable snapshot, pinned SSH host key, independent size and SHA256; native mail restore remains planned");
+            required_preflight.push("require authorized Dovecot/Cyrus export from a consistent immutable snapshot, pinned SSH host key, independent size and SHA256; R-Out stages a verified export via exclusive SFTP and requires separate verified native import into an isolated recovery mailbox or instance");
         }
         if plugin.id == "postgresql" || plugin.id == "mysql" {
             required_preflight.push("require transaction-consistent FULL dump with verified role privileges; native client version must match server compatibility");
@@ -740,7 +740,7 @@ pub fn plan_profiles(mode: Mode, source_id: &str, destination_id: &str,
         if plugin.id == "s3" {
             required_preflight.push("S3 source B-In requires exact immutable version ID and independent raw SHA-256 reference; no mutable latest-object fallback");
             required_preflight.push("S3 source must pass authenticated HTTPS, exact returned version and size; after streaming chunks verify SHA before publishing encrypted manifest");
-            if writing {required_preflight.push("S3 WORM output requires independent versioning and COMPLIANCE retention; generic restore-to-S3 is not implemented");}
+            if writing {required_preflight.push("S3 WORM B-Out requires independent versioning and COMPLIANCE retention; dedicated R-Out requires a distinct versioned target bucket, conditional create and independent version readback; generic dispatch not qualified");}
         }
         if plugin.id == "dropbox" {
             required_preflight.push("Dropbox B-Out requires scoped files.content.write and files.metadata.read; upload only age ciphertext to a NEW destination without overwrite or autorename");
@@ -865,7 +865,7 @@ mod tests {
     fn r217_scoped_ready_role_matrix_excludes_unsupported_vendor_write_operations(){
         let roles=[
             ("posix", [Stage::Ready,Stage::Ready,Stage::Ready,Stage::Ready]),
-            ("s3", [Stage::Ready,Stage::Ready,Stage::Ready,Stage::Planned]),
+            ("s3", [Stage::Ready,Stage::Ready,Stage::Ready,Stage::Ready]),
             ("cephfs", [Stage::Ready;4]),
             ("rbd", [Stage::Ready;4]),
             ("kubernetes", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
@@ -887,7 +887,7 @@ mod tests {
             ("nfs",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Ready]),
             ("smb",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Ready]),
             ("glusterfs",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Ready]),
-            ("mail-server",[Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Planned]),
+            ("mail-server",[Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
             ("tape-library",[Stage::Unsupported,Stage::Ready,Stage::Ready,Stage::Unsupported]),
             ("vmware",[Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
             ("hdfs",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Planned]),
@@ -974,7 +974,7 @@ mod tests {
         assert_eq!(catalog_for(Mode::Restore, true).len(), 29);
         assert_eq!(catalog_for(Mode::Restore, false).len(), 35);
         for entry in CATALOG {
-            if matches!(entry.id,"s3"|"proxmox"|"pbs"|"mail-server"|"google-drive"|"onedrive"|"hdfs"|"alfresco"|"github") {
+            if matches!(entry.id,"proxmox"|"pbs"|"google-drive"|"onedrive"|"hdfs"|"alfresco"|"github") {
                 // No unqualified native provider-side remote restore.
                 assert_eq!(entry.backup_input,
                     if matches!(entry.id,"s3"|"ssh"|"webdav"|"mail-server"|"hdfs"|"github"|"pbs"){Stage::Ready}else{Stage::Preview});
@@ -1120,7 +1120,7 @@ mod tests {
             "S3 version-pinned object import has dedicated native Rust CLI");
         assert_eq!(s3.backup_output,Stage::Ready);
         assert_eq!(s3.restore_input,Stage::Ready);
-        assert_eq!(s3.restore_output,Stage::Planned);
+        assert_eq!(s3.restore_output,Stage::Ready);
         let backup=plan(Mode::Backup,"posix","s3").unwrap();
         let restore=plan(Mode::Restore,"s3","posix").unwrap();
         assert!(!backup.executable && !backup.preview_executable,
@@ -1148,7 +1148,7 @@ mod tests {
         let s3=find("s3").unwrap();
         let dropbox=find("dropbox").unwrap();
         assert_eq!(s3.backup_input,Stage::Ready);
-        assert_eq!(s3.restore_output,Stage::Planned);
+        assert_eq!(s3.restore_output,Stage::Ready);
         assert_eq!(dropbox.backup_output,Stage::Preview);
         assert_eq!(dropbox.restore_input,Stage::Preview);
         let s3_pair=plan(Mode::Backup,"s3","posix").unwrap();
