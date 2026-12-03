@@ -53,12 +53,20 @@ impl Source{
                 return Err("Invalid PBS namespace".into());
             }
         }
+        let parts:Vec<_>=self.snapshot.split('/').collect();
+        if parts[1].is_empty()||!parts[1].bytes().all(|b|b.is_ascii_digit())||
+            parts[2].len()!=20||!parts[2].bytes().enumerate().all(|(i,b)|match i{
+                4|7=>b==b'-',10=>b==b'T',13|16=>b==b':',19=>b==b'Z',_=>b.is_ascii_digit()}){
+            return Err("PBS VM snapshot must identify exact numeric VM and UTC timestamp".into());
+        }
         if let Some(fp)=&self.tls_fingerprint{
-            if fp.len()!=95||!fp.bytes().all(|b|b.is_ascii_hexdigit()||b==b':'){
+            if fp.split(':').count()!=32||fp.split(':').any(|p|p.len()!=2||!p.bytes().all(|b|b.is_ascii_hexdigit())){
                 return Err("Invalid pinned PBS TLS fingerprint".into());
             }
         }
-        crate::protected_config::read_owner_only(&self.password_file,4096)?;
+        if !self.password_file.is_absolute(){return Err("Use an absolute protected PBS credential path".into());}
+        let secret=zeroize::Zeroizing::new(crate::protected_config::read_owner_only(&self.password_file,4096)?);
+        if secret.is_empty(){return Err("Empty PBS credential".into());}
         Ok(())
     }
     fn command(&self)->Command{
@@ -66,7 +74,7 @@ impl Source{
         for secret in ["PBS_PASSWORD","PBS_PASSWORD_CMD","PBS_PASSWORD_FD",
                        "PBS_ENCRYPTION_PASSWORD","PBS_ENCRYPTION_PASSWORD_CMD",
                        "PBS_ENCRYPTION_PASSWORD_FILE","PBS_REPOSITORY",
-                       "PBS_FINGERPRINT","PBS_NAMESPACE","ALL_PROXY"]{
+                       "PBS_FINGERPRINT","PBS_NAMESPACE","ALL_PROXY","HTTPS_PROXY","HTTP_PROXY","all_proxy","https_proxy","http_proxy"]{
             cmd.env_remove(secret);
         }
         cmd.env("PBS_PASSWORD_FILE",&self.password_file);
@@ -78,13 +86,19 @@ impl Source{
         cmd.args(["snapshot","files",&self.snapshot,"--repository",&self.repository,
                   "--output-format","json"]);
         if let Some(ns)=&self.namespace {cmd.args(["--ns",ns]);}
-        let out=cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).output()?;
-        if !out.status.success()||out.stdout.len()>2_097_152{
+        let mut child=cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
+        let mut bytes=Vec::new();
+        let read=child.stdout.take().ok_or("PBS inventory pipe missing")?.take(2_097_153).read_to_end(&mut bytes);
+        if read.is_err()||bytes.len()>2_097_152{
+            let _=child.kill();let _=child.wait();
+            return Err("PBS snapshot inventory exceeded bound or failed".into());
+        }
+        if !child.wait()?.success(){
             return Err("PBS snapshot file inventory was not authenticated".into());
         }
-        let json:serde_json::Value=serde_json::from_slice(&out.stdout)?;
+        let json:serde_json::Value=serde_json::from_slice(&bytes)?;
         let rows=json.as_array().ok_or("PBS file inventory response not an array")?;
-        if !rows.iter().any(|r|r["filename"].as_str()==Some(&self.filename)){
+        if rows.iter().filter(|r|r["filename"].as_str()==Some(&self.filename)).count()!=1{
             return Err("Requested PBS VM disk archive is missing from authenticated snapshot".into());
         }
         Ok(())
@@ -103,23 +117,34 @@ impl<R:Read> Read for Reader<R>{
     }
 }
 pub fn backup(s:&Source,root:&Path,key:&Path,label:&str)->Result<Receipt>{
-    s.validate()?;
+    backup_with_limits(s,root,key,label,&crate::execution_policy::ExecutionLimits::default())
+}
+pub fn backup_with_limits(s:&Source,root:&Path,key:&Path,label:&str,
+    limits:&crate::execution_policy::ExecutionLimits)->Result<Receipt>{
+    s.validate()?;limits.validate()?;limits.check_host()?;
     if label.is_empty()||label.len()>256{return Err("Invalid PBS backup label".into());}
+    // Open/validate the destination before starting any remote transfer.
+    let store=Store::open(root,key)?;
     s.prove_snapshot_file()?;
     let mut cmd=s.command();
     // The inventory exposes the .fidx suffix; the official restore CLI uses the archive name without it.
     let archive_name=s.filename.strip_suffix(".fidx").ok_or("Invalid PBS disk index name")?;
-    cmd.args(["restore",&s.snapshot,archive_name,"-","--repository",&s.repository]);
+    cmd.args(["restore",&s.snapshot,archive_name,"-","--repository",&s.repository,"--crypt-mode","none"]);
     if let Some(ns)=&s.namespace{cmd.args(["--ns",ns]);}
+    if let Some(n)=limits.max_transfer_bytes_per_sec{cmd.args(["--rate",&format!("{n}B")]);}
     let mut child=cmd.stdin(Stdio::null()).stdout(Stdio::piped())
         .stderr(Stdio::null()).spawn()?;
-    let output=child.stdout.take().ok_or("PBS restore stream unavailable")?;
+    let output=match child.stdout.take(){
+        Some(output)=>output,None=>{let _=child.kill();let _=child.wait();return Err("PBS restore stream unavailable".into())}
+    };
     let state=Rc::new(RefCell::new(Check{hash:Sha256::new(),bytes:0}));
     let check=Rc::clone(&state);
-    let mut reader=Reader{inner:output,proof:state,max:s.expected_bytes};
+    let reader=Reader{inner:output,proof:state,max:s.expected_bytes};
+    let mut reader=match crate::execution_policy::ThrottledReader::new(reader,limits.clone()){
+        Ok(r)=>r,Err(e)=>{let _=child.kill();let _=child.wait();return Err(e.into())}
+    };
     let logical=format!("pbs/{}/{}",hex::encode(s.snapshot.as_bytes()),s.filename);
     let expected=s.sha256.clone();let bytes=s.expected_bytes;
-    let store=Store::open(root,key)?;
     let snap=store.backup_stream(key,label,"",&logical,&mut reader,
         BackupKind::Full,None,||{
             if !child.wait().map_err(|_|"PBS client wait failed")?.success(){
