@@ -24,6 +24,7 @@ pub struct Entry{
     pub previous:Option<Release>,
     pub enabled:bool,
     pub removed:bool,
+    #[serde(default)] pub draining:bool,
 }
 #[derive(Clone,Debug,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -42,7 +43,7 @@ pub struct Snapshot{
 }
 #[derive(Clone,Copy,Debug,Deserialize,Serialize,PartialEq,Eq)]
 #[serde(rename_all="snake_case")]
-pub enum Action{Install,Update,Enable,Disable,Remove,Rollback}
+pub enum Action{Install,Update,Enable,Disable,Remove,Rollback,Drain}
 #[derive(Clone,Debug,Deserialize,Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Request{
@@ -233,7 +234,7 @@ impl Store{
         let _state_lock=self.lock()?;
         let state=self.load()?;
         let e=state.entries.get(name).ok_or("Plugin not installed")?;
-        if e.removed||!e.enabled||!e.current.roles.iter().any(|r|r==role){
+        if e.removed||!e.enabled||e.draining||!e.current.roles.iter().any(|r|r==role){
             return Err("Plugin disabled, removed or role unavailable".into())
         }
         let policy=Policy::load(&self.policy)?;
@@ -251,7 +252,7 @@ impl Store{
             (s.feed_sequence==0&&!s.feed_digest.is_empty())||
             (s.feed_sequence!=0&&!hex_digest(&s.feed_digest))||
             s.entries.iter().any(|(name,e)|!id(name)||name!=&e.current.id||!e.current.valid()||
-            (e.removed&&e.enabled)||e.previous.as_ref().is_some_and(|p|p.id!=*name||!p.valid())){
+            (e.removed&&(e.enabled||e.draining))||e.previous.as_ref().is_some_and(|p|p.id!=*name||!p.valid())){
             return Err("Invalid plugin store state".into())
         }
         Ok(s)
@@ -371,7 +372,7 @@ impl Store{
         let current_policy=Policy::load(&self.policy)?;
         for r in selected{
             verify_package(&self.read_blob(&r)?,&r,&current_policy,channel)?;
-            s.entries.insert(r.id.clone(),Entry{current:r,previous:None,enabled:true,removed:false});
+            s.entries.insert(r.id.clone(),Entry{current:r,previous:None,enabled:true,removed:false,draining:false});
         }
         s.bundle_initialized=true;
         s.generation=s.generation.checked_add(1).ok_or("Plugin generation exhausted")?;
@@ -408,7 +409,7 @@ impl Store{
             return Err("Invalid or compiled plugin ID".into())
         }
         // Lock order: provider lease before store state; never wait while a job runs.
-        let _lease=self.plugin_lock(&req.id,true)?;
+        let _lease=if req.action==Action::Drain{None}else{Some(self.plugin_lock(&req.id,true)?)};
         let _lock=self.lock()?;let mut s=self.load()?;let policy=Policy::load(&self.policy)?;
         if req.generation!=s.generation{return Err("Plugin inventory changed; refresh and confirm again".into())}
         let old=s.entries.get(&req.id).cloned();
@@ -440,23 +441,24 @@ impl Store{
                 let previous=old.as_ref().and_then(|e|if e.current.package_sha256==target.package_sha256{
                     e.previous.clone()
                 }else{Some(e.current.clone())});
-                Entry{current:target,previous,enabled:old.as_ref().is_none_or(|e|e.removed||e.enabled),removed:false}
+                Entry{current:target,previous,enabled:old.as_ref().is_none_or(|e|e.removed||e.enabled),removed:false,draining:false}
             },
             action=>{
                 if req.version.is_some()||req.package_sha256.is_some(){return Err("Unexpected version selector".into())}
                 let mut e=old.ok_or("Plugin not installed")?;
                 if e.removed{return Err("Plugin removed; explicit install required".into())}
                 match action{
-                    Action::Disable=>e.enabled=false,
-                    Action::Remove=>{e.enabled=false;e.removed=true;},
+                    Action::Disable=>{e.enabled=false;e.draining=false;},
+                    Action::Remove=>{e.enabled=false;e.removed=true;e.draining=false;},
+                    Action::Drain=>{if !e.enabled{return Err("Disabled plugin cannot drain".into())}e.draining=true;},
                     Action::Enable=>{
                         verify_package(&self.read_blob(&e.current)?,&e.current,&policy,channel)?;
-                        e.enabled=true;
+                        e.enabled=true;e.draining=false;
                     },
                     Action::Rollback=>{
                         let previous=e.previous.clone().ok_or("No retained previous release")?;
                         verify_package(&self.read_blob(&previous)?,&previous,&policy,channel)?;
-                        e.previous=Some(e.current);e.current=previous;
+                        e.previous=Some(e.current);e.current=previous;e.draining=false;
                     },
                     _=>unreachable!()
                 }
@@ -601,10 +603,14 @@ mod tests{
         assert!(job.revalidate(&Policy::load(&policy).unwrap()).is_ok());
         let offline=|_:&Release|->Result<Vec<u8>>{Err("network not expected".into())};
         assert!(store.apply_with(&request(Action::Disable,1,None),"stable",150,None,&offline).is_err());
-        drop(concurrent);drop(job);
-        store.apply_with(&request(Action::Disable,1,None),"stable",150,None,&offline).unwrap();
+        store.apply_with(&request(Action::Drain,1,None),"stable",150,None,&offline).unwrap();
+        assert!(store.snapshot("stable").unwrap().entries[&one.id].draining);
         assert!(store.admit(&one.id,"b-in","stable").is_err());
-        store.apply_with(&request(Action::Enable,2,None),"stable",150,None,&offline).unwrap();
+        assert!(store.apply_with(&request(Action::Disable,2,None),"stable",150,None,&offline).is_err());
+        drop(concurrent);drop(job);
+        store.apply_with(&request(Action::Disable,2,None),"stable",150,None,&offline).unwrap();
+        assert!(store.admit(&one.id,"b-in","stable").is_err());
+        store.apply_with(&request(Action::Enable,3,None),"stable",150,None,&offline).unwrap();
         let job=store.admit(&one.id,"b-in","stable").unwrap();
         let mut revoked=Policy::load(&policy).unwrap();
         revoked.revoked_digests.insert(one.package_sha256.clone());
