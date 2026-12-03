@@ -77,6 +77,8 @@ fn usage() -> &'static str {
        multi-backup-native plugins metadata-snapshot-backup --input cephfs|lustre|nfs|smb|glusterfs|sshfs --source EXACT_RO_SNAPSHOT_MOUNT --root STORE --identity AGE_KEY --label LABEL --source-snapshot-attested [--json] (ACL/xattr/PAX stream encrypted)\n\
        multi-backup-native plugins metadata-snapshot-restore --output PROVIDER --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json] (ACL/xattr create-only same-mount restore)\n\
        multi-backup-native plugins pbs-restore-new-pve-guest --source-storage PBS --kind vm|ct --source-vmid ID --snapshot-time YYYY-MM-DDTHH:MM:SSZ --new-vmid NEW_ID --destination-storage STORE --confirm-new-guest vm|ct:NEW_ID:STORE [--json] (restore a NATIVE PBS PVE backup via qmrestore/pct, not from age)\n\
+       multi-backup-native plugins rados-object-backup|rados-archive-recover --config PRIVATE.json --object KEY --version VERSION --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT|--identity AGE_KEY --destination NEW.age [--json]\n\
+       multi-backup-native plugins rados-archive-upload|rados-object-restore --config PRIVATE.json --object KEY --archive FILE.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --confirm-target NEW-RADOS:FSID:POOL_ID:NAMESPACE:KEY [--json]\n\
        multi-backup-native plugins swift-object-backup|swift-archive-recover --config PRIVATE.json --object KEY --etag ETAG --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT|--identity AGE_KEY --destination NEW.age [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins snapshot-stream-backup --config PRIVATE.json --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT --destination NEW.age [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins native-object-backup|native-object-recover --config PRIVATE.json --object KEY --version ETAG_OR_GENERATION --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT|--identity AGE_KEY --destination NEW.age [--max-transfer-bps RATE] [--json]\n\
@@ -370,6 +372,26 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         return Ok(());
     }
     #[cfg(target_os="linux")]
+    if family=="plugins" && matches!(command,"rados-object-backup"|"rados-archive-recover"|"rados-archive-upload"|"rados-object-restore"){
+        if password_stdin{return Err("RADOS requires private CephX key and separate age identity".into());}
+        let p=multi_backup_core::rados_object::Profile::load(Path::new(required(&flags,"--config")?))?;
+        let n=required(&flags,"--object")?;let bytes=required(&flags,"--expected-bytes")?.parse()?;let sha=required(&flags,"--expected-sha256")?;
+        let r=match command{
+            "rados-object-backup"|"rados-archive-recover"=>{
+                let importing=command=="rados-object-backup";
+                if importing{accepted(&flags,&["--config","--object","--version","--expected-bytes","--expected-sha256","--destination","--recipient"])?;}
+                else{accepted(&flags,&["--config","--object","--version","--expected-bytes","--expected-sha256","--destination","--identity"])?;}
+                multi_backup_core::rados_object::read(p,n,required(&flags,"--version")?.parse()?,bytes,sha,Path::new(required(&flags,"--destination")?),
+                    if importing{Some(required(&flags,"--recipient")?)}else{None},if importing{None}else{Some(Path::new(required(&flags,"--identity")?))},None)?
+            },
+            _=>{
+                accepted(&flags,&["--config","--object","--expected-bytes","--expected-sha256","--archive","--identity","--confirm-target"])?;
+                multi_backup_core::rados_object::write(p,n,Path::new(required(&flags,"--archive")?),Path::new(required(&flags,"--identity")?),
+                    bytes,sha,required(&flags,"--confirm-target")?,command=="rados-object-restore",None)?
+            }
+        };
+        println!("{}",serde_json::to_string_pretty(&r)?);return Ok(());
+    }
     if family=="plugins" && matches!(command,"swift-object-backup"|"swift-archive-recover"){
         if password_stdin{return Err("Swift requires private token and separate age identity".into());}
         let importing=command=="swift-object-backup";

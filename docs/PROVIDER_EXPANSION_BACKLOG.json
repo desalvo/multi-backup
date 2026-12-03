@@ -429,11 +429,12 @@
       "qualification": "cephx minimal pool namespace scopes, exclusive create; real multi-node Ceph",
       "tranche": 1,
       "role_status": {
-        "b-in": "planned",
-        "b-out": "planned",
-        "r-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "b-out": "candidate",
+        "r-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation_scope": "Native librados via pinned embedded Python helper, CephX msgr2 secure, exact FSID/pool ID/namespace/nonadmin principal, atomic exclusive create+write_full; 8/16 MiB, no network pacing, metadata or real field evidence yet."
     },
     {
       "id": "beegfs",
