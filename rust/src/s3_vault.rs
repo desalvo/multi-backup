@@ -6,7 +6,7 @@ use crate::{archive,chunk_store::{BackupKind,LogicalBackup,Store}};
 use std::{cell::RefCell,rc::Rc,io};
 use base64::Engine;
 use md5::Md5;
-use chrono::{DateTime, Duration, SecondsFormat, Utc};
+use crate::utc_time;
 use hmac::{Hmac, Mac};
 use rand::{rngs::OsRng, RngCore};
 use serde::{Deserialize, Serialize};
@@ -244,9 +244,9 @@ impl Client {
         let qs=q.iter().map(|(k,v)|format!("{k}={v}")).collect::<Vec<_>>().join("&");
         let url=format!("{}{}{}",self.cfg.endpoint.trim_end_matches('/'),object,
                         if qs.is_empty(){String::new()}else{format!("?{qs}")});
-        let now=Utc::now();
-        let day=now.format("%Y%m%d").to_string();
-        let stamp=now.format("%Y%m%dT%H%M%SZ").to_string();
+        let now=utc_time::now();
+        let day=utc_time::s3_day(now);
+        let stamp=utc_time::s3_stamp(now);
         let mut headers=BTreeMap::new();
         headers.insert("host".to_string(),host);
         headers.insert("x-amz-date".to_string(),stamp.clone());
@@ -331,8 +331,8 @@ impl Client {
             return Err("S3 object version is NOT compliance-locked".into());
         }
         let current=xml_value(&xml,"RetainUntilDate").ok_or("S3 retention expiry missing")?;
-        let actual=DateTime::parse_from_rfc3339(current)?;
-        let expected=DateTime::parse_from_rfc3339(requested)?;
+        let actual=utc_time::parse(current)?;
+        let expected=utc_time::parse(requested)?;
         if actual<expected {return Err("S3 server retention shorter than requested".into());}
         Ok(())
     }
@@ -465,8 +465,7 @@ pub fn backup_for_role(config:&Config,source:&Path,role:CredentialRole)->Result<
     let output=temp.path().join(format!("{id}.tar.gz.age"));
     let files=archive::create(source,&output,&config.recipient,&format!("multi-backup/s3-vault/{id}"))?;
     let (digest,bytes)=hash_file(&output)?;
-    let until=(Utc::now()+Duration::days(config.retention_days))
-        .to_rfc3339_opts(SecondsFormat::Secs,true);
+    let until=utc_time::retention_until(utc_time::now(),config.retention_days)?;
     let archive_key=config.object_key(&format!("snapshots/{id}.tar.gz.age"));
     let version=client.put_file(&archive_key,&output,&until)?;
     let mut record=Record{schema:1,id:id.clone(),archive_key,archive_version:version,

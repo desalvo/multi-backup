@@ -1,0 +1,68 @@
+name: r256 maintained UTC dependency qualification
+on:
+  push:
+    branches: ['feature/r256-maintained-time']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: maintained-time-r256-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  resolve-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Confirm no direct chrono source usage remains in core
+        run: |
+          set -euo pipefail
+          if git grep -nE '(^|[^a-zA-Z_])chrono::|use chrono' -- rust/src rust/tests; then
+            echo "Core still uses chrono"; exit 1
+          fi
+      - name: Verify committed CI-resolved lockfiles without implicit changes
+        run: |
+          set -euo pipefail
+          for package in rust rust-server rust-desktop; do
+            cargo metadata --locked --format-version 1 --manifest-path "$package/Cargo.toml" >/dev/null
+          done
+          git diff --exit-code -- rust/Cargo.lock rust-server/Cargo.lock rust-desktop/Cargo.lock
+          mkdir -p dependency-candidate/{rust,rust-server,rust-desktop}
+          for package in rust rust-server rust-desktop; do cp "$package/Cargo.lock" "dependency-candidate/$package/"; done
+          printf '%s\n' "$GITHUB_SHA" > dependency-candidate/SOURCE_SHA
+          (cd dependency-candidate && sha256sum rust/Cargo.lock rust-server/Cargo.lock rust-desktop/Cargo.lock > SHA256SUMS)
+      - name: Upload candidate lockfiles for review (never auto-commit)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r256-maintained-time-lockfiles
+          path: dependency-candidate/
+          if-no-files-found: error
+      - name: Confirm core and desktop graph exclude chrono
+        run: |
+          python3 - <<'PY'
+          import tomllib
+          from pathlib import Path
+          for name in ("rust","rust-desktop"):
+              lock=tomllib.loads((Path(name)/"Cargo.lock").read_text())
+              assert all(x["name"]!="chrono" for x in lock["package"]), name+" retains chrono"
+          PY
+      - name: Compile and test wire compatibility and core backup paths
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age git git-lfs libxkbcommon-dev libwayland-dev libgl1-mesa-dev libx11-dev libxi-dev
+          cargo test --locked --manifest-path rust/Cargo.toml --lib utc_time::tests
+          cargo test --locked --manifest-path rust/Cargo.toml --lib archive_management
+          cargo test --locked --manifest-path rust/Cargo.toml --lib journal
+          cargo test --locked --manifest-path rust/Cargo.toml --lib dropbox_client
+          cargo test --locked --manifest-path rust/Cargo.toml --lib s3_vault
+          cargo check --locked --manifest-path rust/Cargo.toml --all-targets
+          cargo check --locked --manifest-path rust-server/Cargo.toml --all-targets
+          cargo check --locked --manifest-path rust-desktop/Cargo.toml --all-targets
+      - name: List unresolved transitive server and GUI advisories without bypass
+        if: always()
+        run: |
+          for dep in chrono rsa; do cargo tree --locked --manifest-path rust-server/Cargo.toml -i "$dep" || true; done
+          for dep in paste ttf-parser; do cargo tree --locked --target all --manifest-path rust-desktop/Cargo.toml -i "$dep" || true; done

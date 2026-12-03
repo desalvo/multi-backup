@@ -1748,7 +1748,6 @@ version = "0.1.0"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
- "chrono",
  "flate2",
  "fs2",
  "hex",
@@ -1768,6 +1767,7 @@ dependencies = [
  "sysinfo",
  "tar",
  "tempfile",
+ "time",
  "ureq",
  "url",
  "walkdir",

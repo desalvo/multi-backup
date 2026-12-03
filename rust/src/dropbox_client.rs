@@ -2,7 +2,7 @@
 //! objects, authenticated revisions and Python-compatible manifest/session v1.
 //! Remote source data is never deleted or moved.
 use crate::{archive, dropbox_hash, journal};
-use chrono::Utc;
+use crate::utc_time;
 use fs2::FileExt;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -142,10 +142,10 @@ impl Session {
                 drop(save);
                 write_state(&parked, &old)?;
             }
-            let name = Utc::now().format("%Y%m%dT%H%M%S%6fZ.tar.gz.age").to_string();
+            let name = format!("{}.tar.gz.age",utc_time::compact_micros(utc_time::now()));
             write_state(&active, &json!({
                 "schema":1, "backend":"dropbox", "config_hash":digest,
-                "manifest_name":name, "started_utc":Utc::now().to_rfc3339()
+                "manifest_name":name, "started_utc":utc_time::rfc3339_auto(utc_time::now())
             }))?;
             name
         };
