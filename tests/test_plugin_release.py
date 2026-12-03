@@ -8,6 +8,7 @@ import tempfile
 import unittest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts/plugin_release.py"
+PUBLISH = SCRIPT.with_name("publish_plugin_release.py")
 
 
 class PluginReleaseTests(unittest.TestCase):
@@ -39,6 +40,12 @@ class PluginReleaseTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(blob.read_bytes()).hexdigest(), release["package_sha256"])
             feed = out / "catalog.json"
             self.invoke("catalog", "--key", key, "--sequence", "1", "--output", feed, descriptor)
+            public = folder / "pub.raw"
+            der = subprocess.run(["openssl", "pkey", "-in", str(key), "-pubout", "-outform", "DER"],
+                                 check=True, stdout=subprocess.PIPE).stdout
+            public.write_bytes(der[-32:])
+            subprocess.run([sys.executable, str(PUBLISH), "--catalog", str(feed),
+                            "--catalog-public", str(public), "--packages", str(out)], check=True)
             payload = json.loads(json.loads(feed.read_bytes())["payload"])
             self.assertEqual(payload["sequence"], 1)
             self.assertEqual(payload["releases"], [release])
