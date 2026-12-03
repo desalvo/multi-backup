@@ -128,7 +128,7 @@ pub fn inventory(cfg:&Config)->Result<Inventory>{
         _=>return Err("Unsupported provider".into()),
     };
     url.set_path(path);
-    let client=ureq::AgentBuilder::new().redirects(0)
+    let client=crate::http_tls::agent_builder().redirects(0)
         .timeout_connect(Duration::from_secs(10))
         .timeout_read(Duration::from_secs(20)).build();
     let mut secret=if cfg.provider=="vmware"{

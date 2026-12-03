@@ -88,7 +88,7 @@ impl Config{
         url.path_segments_mut().map_err(|_|"Invalid oVirt Engine URL")?
             .extend(route);
         let token=Zeroizing::new(format!("Bearer {}",self.bearer_token));
-        let client=ureq::AgentBuilder::new().redirects(0)
+        let client=crate::http_tls::agent_builder().redirects(0)
             .timeout_connect(Duration::from_secs(20))
             .timeout_read(Duration::from_secs(50)).build();
         let response=client.get(url.as_str()).set("Authorization",&token)
@@ -193,7 +193,7 @@ pub fn backup(config:&Config,root:&Path,identity:&Path,label:&str)->Result<Logic
     }
     let store=Store::open(root,identity)?;
     let url=check_url(&config.transfer_url,false)?;
-    let client=ureq::AgentBuilder::new().redirects(0)
+    let client=crate::http_tls::agent_builder().redirects(0)
         .timeout_connect(Duration::from_secs(20))
         .timeout_read(Duration::from_secs(300)).build();
     // Preissued IMAGEIO URL is a short-lived ticket; DO NOT forward the

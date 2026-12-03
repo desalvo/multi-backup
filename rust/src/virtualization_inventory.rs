@@ -127,7 +127,7 @@ pub fn inventory(cfg:&Config)->Result<Inventory>{
         "pbs"=>format!("PBSAPIToken={}:{}",cfg.token_id,cfg.token_secret),
         _=>unreachable!(),
     };
-    let client=ureq::AgentBuilder::new().redirects(0)
+    let client=crate::http_tls::agent_builder().redirects(0)
         .timeout_connect(Duration::from_secs(10))
         .timeout_read(Duration::from_secs(20)).build();
     let response=client.get(url.as_str()).set("Authorization",&auth).call();
@@ -221,7 +221,7 @@ fn pve_backup_form(node:&str,kind:&str,id:u32,mode:&str,storage:&str)->Result<St
         .finish())
 }
 fn pve_authenticated(cfg:&Config,method:&str,url:&Url,body:Option<&str>)->Result<Vec<u8>>{
-    let client=ureq::AgentBuilder::new().redirects(0)
+    let client=crate::http_tls::agent_builder().redirects(0)
         .timeout_connect(Duration::from_secs(10))
         .timeout_read(Duration::from_secs(20)).build();
     let mut authorization=format!("PVEAPIToken={}={}",cfg.token_id,cfg.token_secret);
@@ -419,7 +419,7 @@ pub fn pve_backup_media(cfg:&Config,node:&str,store:&str,vmid:u32)
     parse_pve_media(node,store,vmid,&response)
 }
 fn pve_read_media_https(cfg:&Config,url:&Url)->Result<Vec<u8>>{
-    let agent=ureq::AgentBuilder::new().redirects(0)
+    let agent=crate::http_tls::agent_builder().redirects(0)
         .timeout_connect(Duration::from_secs(10))
         .timeout_read(Duration::from_secs(20)).build();
     let mut authorization=format!("PVEAPIToken={}={}",cfg.token_id,cfg.token_secret);
@@ -522,7 +522,7 @@ pub fn pbs_snapshots(cfg:&Config,store:&str,namespace:&str)->Result<PbsSnapshotI
     url.path_segments_mut().map_err(|_|"Invalid PBS origin")?
         .extend(["api2","json","admin","datastore",store,"snapshots"]);
     if !namespace.is_empty(){url.query_pairs_mut().append_pair("ns",namespace);}
-    let client=ureq::AgentBuilder::new().redirects(0)
+    let client=crate::http_tls::agent_builder().redirects(0)
         .timeout_connect(Duration::from_secs(10))
         .timeout_read(Duration::from_secs(20)).build();
     let mut auth=format!("PBSAPIToken={}:{}",cfg.token_id,cfg.token_secret);
