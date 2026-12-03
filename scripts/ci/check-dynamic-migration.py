@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Check exact migration scope; --require-complete blocks a production RC."""
+import argparse
+import collections
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+ROLES = ("b-in", "b-out", "r-in", "r-out")
+FIELDS = ("backup_input", "backup_output", "restore_input", "restore_output")
+
+def load(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--catalog", type=Path, required=True)
+    parser.add_argument("--require-complete", action="store_true")
+    args = parser.parse_args()
+    inventory = load(ROOT / "docs/PLUGIN_DYNAMIC_MIGRATION.json")
+    catalog = load(args.catalog)
+    expansion = load(ROOT / "docs/PROVIDER_EXPANSION_BACKLOG.json")["proposals"]
+    expected = {p["id"]: ("legacy", {r for r, f in zip(ROLES, FIELDS) if p[f] != "unsupported"}) for p in catalog}
+    for p in expansion:
+        assert p["id"] not in expected, p["id"]
+        expected[p["id"]] = ("expansion", set(p["roles"]))
+    actual = inventory["providers"]
+    assert inventory["required_for_production_rc"] is True
+    assert len(actual) == len({p["id"] for p in actual}) == len(expected) == 90
+    assert sum(len(p["roles"]) for p in actual) == 284
+    complete = []
+    counts = collections.Counter()
+    for p in actual:
+        assert (p["origin"], set(p["roles"])) == expected[p["id"]], p
+        assert len(p["roles"]) == len(set(p["roles"])), p
+        state = p["migration"]
+        assert state in {"static_pending", "planned_dynamic_only", "dynamic_candidate_with_legacy_bridge",
+                         "dynamic_candidate", "dynamic_qualified"}, p
+        counts[state] += len(p["roles"])
+        if state == "dynamic_qualified":
+            assert p["static_execution_removed"] is True, p
+            assert p.get("dynamic_field_evidence"), p
+            assert p.get("signed_package_evidence"), p
+            assert p.get("runtime_routing_evidence"), p
+            complete.append(p["id"])
+        else:
+            assert p["static_execution_removed"] is False or state == "dynamic_candidate", p
+    print(json.dumps({"providers": len(actual), "roles": 284,
+                      "migration_role_counts": dict(counts), "fully_migrated": len(complete)}, indent=2))
+    if args.require_complete and len(complete) != len(actual):
+        raise SystemExit("PRODUCTION RC BLOCKED: signed dynamic migration is incomplete")
+    # Inventory consistency is not sufficient release evidence: actual task,
+    # package signature, negative authorization, routing, and native lab gates
+    # are separately mandatory on the exact release SHA.
+if __name__ == "__main__":
+    main()
