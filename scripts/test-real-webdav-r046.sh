@@ -309,6 +309,19 @@ for provider in rclone apache; do
   if restore_pin "$HASH" "$WORK/wrong-r265-key" "$CONFIRM";then echo 'FAIL wrong key';exit 1;fi
   code=$(curl -sS -u "mbci:$AUTH_PASS" -I -o /dev/null -w '%{http_code}' "https://localhost:$PORT/$TARGET")
   test "$code" = 404
+  if test "$provider" = apache;then
+    # Apache 2.4 in this lab implements the legacy lock-null behavior:
+    # LOCK can return 200 even on a previously unmapped path. Do not equate
+    # that response to a create-only 201 (it could be an existing object).
+    if restore_pin "$HASH" "$IDENTITY" "$CONFIRM" > "$WORK/apache-reject.log" 2>&1;then
+      echo 'FAIL expected legacy Apache LOCK incompatibility; review before changing scope';exit 1
+    fi
+    grep -F 'DAV lock did not create an unmapped resource; no data write' "$WORK/apache-reject.log"
+    code=$(curl -sS -u "mbci:$AUTH_PASS" -I -o /dev/null -w '%{http_code}' "https://localhost:$PORT/$TARGET")
+    test "$code" = 404
+    echo 'PASS genuine Apache legacy lock-null refused before real data write'
+    continue
+  fi
   restore_pin "$HASH" "$IDENTITY" "$CONFIRM" > "$WORK/$provider-remote-pin.json"
   jq -e '.create_only and .independent_https_readback and .plaintext_remote_restore and .exclusive_lock_probed' "$WORK/$provider-remote-pin.json"
   curl -fsS -u "mbci:$AUTH_PASS" "https://localhost:$PORT/$TARGET" -o "$WORK/$provider-readback"
@@ -334,7 +347,10 @@ for provider in rclone apache; do
   echo "PASS genuine $provider HTTPS WebDAV exclusive-lock R-Out and concurrent no-overwrite"
 done
 test -z "$(find "$ROOT" -maxdepth 1 -name 'mb-lock-probe-*' -print -quit)"
-test -z "$(sudo find "$APACHE_ROOT/data" -maxdepth 1 -name 'mb-lock-probe-*' -print -quit)"
+
+# A legacy lock-null synthetic probe may remain after unlock; do not delete
+# any resource whose creation was not proven by a 201 response.
+
 unset MULTI_BACKUP_WEBDAV_PASSWORD AUTH_PASS
 echo 'PASS genuine TLS-authenticated WebDAV API ciphertext create-only B-Out, independent GET, sha256 marker and age restore'
 

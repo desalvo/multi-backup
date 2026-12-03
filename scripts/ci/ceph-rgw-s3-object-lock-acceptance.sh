@@ -200,14 +200,18 @@ CONFIRM="NEW-S3:http://127.0.0.1:9000:$CONTROL:$FULL_TARGET"
 BYTES="$(stat -c %s "$WORK/source/data.bin")"
 PROBE=ceph/real/ci/restored/conditional-probe
 s3 put-object --bucket "$CONTROL" --key "$PROBE" --body "$WORK/source/data.bin" --if-none-match '*' >/dev/null
-if s3 put-object --bucket "$CONTROL" --key "$PROBE" --body "$WORK/latest-s3-source.txt" --if-none-match '*' > "$WORK/r262-probe-reject.log" 2>&1; then
-  echo 'FAIL RGW ignored conditional create' >&2; exit 1
-fi
-if ! grep -Eqi 'PreconditionFailed|412' "$WORK/r262-probe-reject.log"; then
-  echo 'FAIL RGW conditional create did not return expected precondition denial:' >&2
-  sed -n '1,10p' "$WORK/r262-probe-reject.log" >&2
-  exit 1
-fi
+# AWS CLI's error decoder crashes on this real RGW error body
+# ("argument of type NoneType is not iterable"). Verify the actual signed
+# HTTP status instead. No CLI parser failure counts as acceptance.
+PROBE_SHA=$(sha256sum "$WORK/latest-s3-source.txt" | awk '{print $1}')
+code=$(curl --silent --show-error --aws-sigv4 'aws:amz:us-east-1:s3' \
+  --user "$AWS_ACCESS_KEY_ID:$AWS_SECRET_ACCESS_KEY" \
+  -H "x-amz-content-sha256: $PROBE_SHA" -H 'If-None-Match: *' \
+  --upload-file "$WORK/latest-s3-source.txt" \
+  -o "$WORK/r262-probe-reject.xml" -w '%{http_code}' \
+  "http://127.0.0.1:9000/$CONTROL/$PROBE")
+printf 'RGW conflicting signed conditional PUT HTTP %s\n' "$code"
+test "$code" = 412 || { echo 'FAIL RGW did not return HTTP 412; no R-Out certification' >&2;exit 1; }
 s3 get-object --bucket "$CONTROL" --key "$PROBE" "$WORK/r262-probe-check" >/dev/null
 cmp "$WORK/source/data.bin" "$WORK/r262-probe-check"
 restore_rgw(){
