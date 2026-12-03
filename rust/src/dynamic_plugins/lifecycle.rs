@@ -58,7 +58,8 @@ pub struct Store{root:PathBuf,policy:PathBuf}
 pub fn reconcile_offers(offers:&mut [release_catalog::Offer],snapshot:&Snapshot){
     for offer in offers{
         if offer.status=="compiled_provider"{continue}
-        let Some(e)=snapshot.entries.get(&offer.release.id).filter(|e|!e.removed) else{continue};
+        let Some(e)=snapshot.entries.get(&offer.release.id) else{continue};
+        if e.removed{offer.installed_version=None;offer.status="available";continue}
         offer.installed_version=Some(e.current.version.clone());
         offer.status=match numeric(&e.current.version).cmp(&numeric(&offer.release.version)){
             std::cmp::Ordering::Less=>"update_available",
