@@ -61,8 +61,8 @@ fn usage() -> &'static str {
        multi-backup-native plugins pve-media-restore-offline --root STORE --identity KEY --id HASH --destination NEW_DIR [--json]\n\
        multi-backup-native plugins pbs-disk-backup --snapshot-json PBS.json --root STORE --identity KEY --label NAME [--json] (official PBS client VM image to age chunks)\n\
        multi-backup-native plugins pbs-disk-restore-offline --root STORE --identity KEY --id HASH --destination NEW_DIR [--json]\n\
-       multi-backup-native plugins lvm-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--max-transfer-bps RATE] [--json]\n\
-       multi-backup-native plugins lvm-restore-new-lv --config OWNER_ONLY.json --root STORE --identity AGE_KEY --id HASH --confirm-target NEW-LV:VG_UUID/NEW_LV [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins {lvm,fc-lvm}-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins {lvm,fc-lvm}-restore-new-lv --config OWNER_ONLY.json --root STORE --identity AGE_KEY --id HASH --confirm-target NEW-LV:VG_UUID/NEW_LV [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins lvm-restore-image --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json]\n\
        multi-backup-native plugins {fc,lvm}-output-backup --config OWNER_ONLY.json --source DIR --filename NAME.tar.gz.age --recipient AGE_RECIPIENT --identity AGE_KEY [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins {fc,lvm}-output-restore --config OWNER_ONLY.json --filename NAME.tar.gz.age --identity AGE_KEY --destination NEW_DIR [--max-transfer-bps RATE] [--json]\n\
@@ -408,20 +408,22 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         return Ok(());
     }
     #[cfg(target_os="linux")]
-    if family=="plugins" && command=="lvm-snapshot-backup" {
+    if family=="plugins" && matches!(command,"lvm-snapshot-backup"|"fc-lvm-snapshot-backup") {
         if password_stdin{return Err("LVM requires owner-only snapshot attestation".into());}
         accepted(&flags,&["--snapshot-json","--root","--identity","--label","--max-transfer-bps"])?;
         let snap=lvm_snapshot::Snapshot::load(Path::new(required(&flags,"--snapshot-json")?))?;
+        if command=="fc-lvm-snapshot-backup"&&snap.volume.fc_backing.is_empty(){return Err("FC+LVM requires pinned backing FC devices".into());}
         let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
         let result=lvm_snapshot::backup(&snap,Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),required(&flags,"--label")?,&limits)?;
         if json{println!("{}",serde_json::to_string_pretty(&result)?);}else{println!("Encrypted LVM snapshot: {}",result.backup_id);}
         return Ok(());
     }
     #[cfg(target_os="linux")]
-    if family=="plugins" && command=="lvm-restore-new-lv" {
+    if family=="plugins" && matches!(command,"lvm-restore-new-lv"|"fc-lvm-restore-new-lv") {
         if password_stdin{return Err("New LV restore requires a file-based age identity".into());}
         accepted(&flags,&["--config","--root","--identity","--id","--confirm-target","--max-transfer-bps"])?;
         let target=lvm_snapshot::NewLv::load(Path::new(required(&flags,"--config")?))?;
+        if command=="fc-lvm-restore-new-lv"&&target.fc_backing.is_empty(){return Err("FC+LVM requires pinned backing FC devices".into());}
         let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
         let result=lvm_snapshot::restore_new_lv(Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),required(&flags,"--id")?,&target,required(&flags,"--confirm-target")?,&limits)?;
         if json{println!("{}",serde_json::to_string_pretty(&result)?);}else{println!("Verified newly created LV: {}",result.device);}
