@@ -32,13 +32,15 @@ def main():
     core=(ROOT/"rust/src/lib.rs").read_text()
     cli=(ROOT/"rust/src/bin/multi-backup-native.rs").read_text()
     cargo=(ROOT/"rust/Cargo.toml").read_text()
-    removed={"swift":("swift_object","legacy-swift"),"http":("https_object::Profile","legacy-http"),"ftp-ftps":("ftps_object","legacy-ftps")}
+    removed={"swift":("swift_object","legacy-swift"),"http":("https_object::Profile","legacy-http"),"ftp-ftps":("ftps_object","legacy-ftps"),"rsync":("rsync_object","legacy-rsync"),"rados":("rados_object","legacy-rados")}
     for provider,(symbol,feature) in removed.items():
         entry=next(p for p in actual if p["id"]==provider)
         assert entry["static_execution_removed"] is True,entry
         assert feature not in cargo and feature not in core and symbol+"::" not in cli and symbol not in cli,(provider,"static dispatch")
     assert "mod swift_object" not in core and "mod ftps_object" not in core
     assert not (ROOT/"rust/src/ftps_object.rs").exists()
+    for module in ("rsync_object","rados_object"):
+        assert "mod "+module not in core and not (ROOT/("rust/src/"+module+".rs")).exists()
     assert not (ROOT/"rust/src/swift_object.rs").exists()
     assert "mod adapter" not in (ROOT/"rust/src/https_object.rs").read_text()
     assert "plugins dynamic-execute" in cli

@@ -80,19 +80,16 @@
   "rsync": {
     "access": "hybrid",
     "commands": [
-      "rsync-object-backup",
-      "rsync-archive-upload",
-      "rsync-archive-recover",
-      "rsync-object-restore"
+      "dynamic-execute"
     ],
     "it": {
-      "source": "Host/user/porta/chiavi SSH fissate, file remoto esatto, staging Linux ramfs o tmpfs noswap 0700. Scrittura parent remoto owner 0700 con dev/inode fissati.",
+      "source": "Host/user/porta/chiavi SSH fissate, file remoto esatto, staging Linux ramfs o tmpfs noswap 0700. Scrittura parent remoto owner 0700 con dev/inode fissati. Solo modulo dinamico firmato rsync, richiesta JSON privata per ruolo. Nessun fallback statico.",
       "backup": "B-In rsync nativo e age. B-Out rsync ciphertext in staging esclusivo, verifica SHA e link atomico senza sovrascrittura. 8/16 MiB.",
       "restore": "R-In verifica age/SHA; R-Out trasferisce in staging RAM e pubblica remoto restored-* via link atomico, rilettura rsync indipendente.",
       "retention": "Purge amministrativo. Rimuove solo staging proprio dopo successo; residui dopo errore da riconciliare. No daemon, nessun writer ostile stesso UID."
     },
     "en": {
-      "source": "Pinned SSH endpoint/keys, exact remote path, Linux private ramfs/tmpfs noswap. Writes require owner-0700 remote parent pinned dev/inode.",
+      "source": "Pinned SSH endpoint/keys, exact remote path, Linux private ramfs/tmpfs noswap. Writes require owner-0700 remote parent pinned dev/inode. Signed rsync dynamic module only, private role-specific JSON request. No static fallback.",
       "backup": "B-In actual rsync then age. B-Out stages ciphertext, verifies SHA and atomically links without replacement. 8/16 MiB.",
       "restore": "R-In authenticates age/SHA; R-Out stages locally in RAM and publishes restored-* via atomic link, independent rsync readback.",
       "retention": "Administrative purge only; removes only own staging after success. Failed staging reconciled manually. No daemon or hostile same-UID writer certification."
@@ -182,19 +179,16 @@
   "rados": {
     "access": "administrative",
     "commands": [
-      "rados-object-backup",
-      "rados-archive-upload",
-      "rados-archive-recover",
-      "rados-object-restore"
+      "dynamic-execute"
     ],
     "it": {
-      "source": "Linux, librados Python di sistema, FSID, pool ID, namespace, client CephX non-admin, monitor v2 IPv4, chiave privata, msgr2 secure.",
+      "source": "Linux, librados Python di sistema, FSID, pool ID, namespace, client CephX non-admin, monitor v2 IPv4, chiave privata, msgr2 secure. Solo modulo dinamico firmato rados, richiesta JSON privata per ruolo. Nessun fallback statico.",
       "backup": "B-In oggetto fissato per versione/SHA; B-Out ciphertext 16 MiB, exclusive create + write_full in una sola operazione OSD.",
       "restore": "R-In ciphertext fissato, age autenticato; R-Out restored/* fino a 8 MiB, verifica versione e contenuto da ioctx indipendente.",
       "retention": "Retention amministrativa separata, niente delete, overwrite, omap/xattr o pacing. Tre MON/OSD virtuali, non prova di HA fisica."
     },
     "en": {
-      "source": "Linux system Python librados, exact FSID/pool ID/namespace/nonadmin CephX and v2 monitor list, secure messenger.",
+      "source": "Linux system Python librados, exact FSID/pool ID/namespace/nonadmin CephX and v2 monitor list, secure messenger. Signed rados dynamic module only, private role-specific JSON request. No static fallback.",
       "backup": "Pinned version/SHA B-In; 16 MiB ciphertext B-Out with exclusive create plus write_full in one OSD operation.",
       "restore": "R-In pinned ciphertext/age; R-Out restored/* up to 8 MiB, independent ioctx version/content readback.",
       "retention": "Administrative retention, no delete/overwrite/omap/xattrs/pacing. Three virtual MON/OSD nodes do not certify physical HA."

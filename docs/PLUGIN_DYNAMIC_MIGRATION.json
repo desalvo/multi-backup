@@ -513,8 +513,9 @@
         "r-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/rsync"
     },
     {
       "id": "http",
@@ -681,8 +682,9 @@
         "r-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/rados"
     },
     {
       "id": "beegfs",

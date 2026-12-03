@@ -1,7 +1,7 @@
 # Signed dynamic provider requests — development r323
 
 No compatibility with unused historical provider implementations is required.
-Swift and HTTP/HTTPS no longer compile their protocol adapters into the core;
+Swift, HTTP/HTTPS, explicit FTPS, rsync and native RADOS no longer compile their protocol adapters into the core;
 the only supported candidate CLI entry point is:
 
 ```sh
@@ -42,3 +42,19 @@ firmati e approvati, nessun fallback statico. Per Swift e HTTP usare gli schemi
 sopra, con file JSON e percorsi privati, ruoli espliciti e chiavi age separate.
 La distribuzione firmata, il routing cluster, la GUI e il risultato
 strutturato restano candidati; non è una release di produzione.
+
+## Explicit FTPS / ftp-ftps and rsync (0.1.0, four roles each)
+
+B-In/R-In follow the HTTP request schema. B-Out/R-Out use profile, archive,
+identity, bytes, sha256, confirm and optional rate. FTPS returns the remote_path
+assigned by the server, not a guessed object name. rsync requires pinned SSH
+keys, private nonswappable RAM staging and a pinned owner-only remote parent.
+Operational receipts are private authorized job metadata, never diagnostics.
+
+## Native Ceph RADOS / rados (0.1.0, four roles)
+
+B-In/R-In use the Swift read schema with numeric version in place of etag.
+B-Out/R-Out use the Swift write schema. No network pacing is qualified; omit
+rate. Requires exact FSID, pool ID, namespace, scoped nonadmin CephX, secure
+msgr2 and native system librados. Receipt version must agree with independent
+readback. Exclusive create and race checks remain mandatory.

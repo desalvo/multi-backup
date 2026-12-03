@@ -6,11 +6,11 @@
 
 ## r323 — dynamic-only cutover, no historical compatibility requirement
 
-- Owner confirmed no historical plugin has actually been used. Remove both transitional static bridges (Swift and HTTP), compile features, old direct CLI commands and comparative legacy lab paths. Real-service labs now exercise only independently signed modules. Shared streaming/archive primitives remain core services, not adapters.
-- 2 providers / 6 roles have static execution removed; still dynamic candidates until exact-head signed real-service tests, packaging and production routing. All remaining providers must use dynamic-only execution when migrated. No compatibility fallback permitted.
-- Fixed duplicate exported task symbol in the synthetic ABI/crash test fixture, responsible for earlier native contract CI failure. Both normal request forms and signal crash tests retained. New qualification pending.
-- Updated source-bound manual workflows and role matrix metadata for signed-only execution. See DYNAMIC_PROVIDER_TASKS.md. Remaining 88 providers, restricted worker, result contract, diagnostics, signed distribution and release gate integration open.
-- No readiness promotions and no stable release.
+- Owner confirmed that no historical plugin has actually been used. No unused provider or archive compatibility fallback is required. Actual protocol source and embedded helpers now live solely in independent Swift, HTTP, FTP/FTPS, rsync and RADOS crates. Removed static imports, feature flags, direct CLI dispatch and old field-lab paths for all five; 18/284 applicable roles have static execution removed, 5/90 provider candidates. Shared streaming/archive helpers are core services.
+- Introduce task ABI v2 with bounded 64 KiB private operational JSON receipts over a nonblocking pipe; invalid/oversize results fail closed and neither receipt nor stderr enters diagnostics. No older task ABI fallback. Receipts may contain private remote object identifiers; authorized job metadata must remain protected.
+- Signed real Swift four-role tests passed on earlier candidate runs 47143272205 and 47147211366. HTTP previous CI 47147210947 failed on missing dev dependency hex; explicitly added dependency and lock entry. Native contract previous run 47147211423 failed because of duplicate fixture symbol; corrected fixture and retained crash/role/receipt tests. Re-run latest SHA; no claim of latest qualification.
+- Real FTPS STOU, OpenSSH rsync and three-node RADOS field tests invoke only signed modules. Test signers are ephemeral and never published. Cross-platform native compilation and new ABI execution tests configured. No production package publication.
+- Updated source-bound user, server and architecture manuals, complete brochure data, and migration gate. 85 providers remain to be migrated or implemented. Restricted worker, child telemetry, UI, lifecycle, signing trust, cluster routing and full qualification pending. No READY promotion or production RC.
 
 ## r322 — crash-safe diagnostic support and second native provider candidate
 

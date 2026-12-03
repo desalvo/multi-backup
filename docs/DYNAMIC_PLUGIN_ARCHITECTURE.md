@@ -120,3 +120,12 @@ execution branches. Real service acceptance uses only signed modules. Do not
 retain legacy provider execution merely for compatibility. Production gate still
 requires all remaining modules, signed distributions, worker isolation and
 runtime routing. Shared archive/crypto helpers remain compiled core services.
+
+## r323 — mandatory dynamic-only cutover
+
+Five actual provider implementations (18 applicable roles) are independent
+native modules; compiled protocol dispatch removed. No unused historical
+compatibility required. Task ABI v2 provides bounded operational receipts
+for authorized callers, distinct from minimized support diagnostics. Real
+service qualification now uses exclusively signed modules. Remaining 85
+providers and full runtime integration are not complete; no stable RC.
