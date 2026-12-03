@@ -319,9 +319,20 @@ def build(lang,out,screens,covers,catalog=None,backlog=None,source_sha=None):
     with fitz.open(name) as doc:
         assert len(doc)==(3 if catalog is not None else 2) and all(len(doc[i].get_images())>=2 for i in (0,1))
         if catalog is not None:
-            text=doc[-1].get_text()
-            assert all(re.search(r"(?m)^(?:\* )?"+re.escape(row[0])+r"$",text) for row in rows), "Missing final-page provider ID"
-            assert all(text.splitlines().count(label)==2 for label in ("B-In","B-Out","R-In","R-Out")), "Missing column headings"
+            page=doc[-1]
+            def cell_text(x,top,width,height):
+                box=fitz.Rect(x*mm,H-top*mm,(x+width)*mm,H-(top-height)*mm)
+                return " ".join(page.get_textbox(box).split())
+            for side in range(2):
+                x=10+side*97
+                for j,label in enumerate(("B-In","B-Out","R-In","R-Out")):
+                    assert cell_text(x+50+j*10.4,255,10.4,5)==label,(side,label)
+                for i,(provider,states,origin) in enumerate(rows[side*45:(side+1)*45]):
+                    top=250-i*4.65
+                    shown=("* " if origin=="expansion" else "")+provider
+                    assert cell_text(x,top,50,4.65)==shown,(provider,"ID rendering")
+                    for j,state in enumerate(states):
+                        assert cell_text(x+50+j*10.4,top,10.4,4.65)==state,(provider,j,state)
         for page in doc:
             assert all(b[0]>=0 and b[1]>=0 and b[2]<=page.rect.width+1 and b[3]<=page.rect.height+1
                        for b in page.get_text("blocks"))
