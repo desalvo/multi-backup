@@ -640,6 +640,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-etcd"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-ftp-ftps"
 version = "0.1.0"
 dependencies = [
@@ -687,6 +701,20 @@ dependencies = [
  "multi-backup-core",
  "serde",
  "serde_json",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-redis"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
  "tempfile",
  "zeroize",
 ]
