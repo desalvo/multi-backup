@@ -297,6 +297,18 @@ for provider in rclone apache; do
   else
     PROFILE="$WORK/apache-dav.json";PORT=18921
   fi
+  # Ciphertext archive and completion marker must both be protected by the
+  # same real locking semantics used by R-Out; prove actual HTTPS bytes.
+  archive_name="locked-r272-$provider.tar.gz.age"
+  "$CLI" plugins webdav-http-backup --config "$PROFILE" --source "$WORK/local-output" --filename "$archive_name" --recipient "$RECEIVER" --identity "$IDENTITY" --json > "$WORK/$provider-locked-bout.json"
+  jq -e '.create_only and .encrypted and .independent_https_readback' "$WORK/$provider-locked-bout.json"
+  curl -fsS -u "mbci:$AUTH_PASS" "https://localhost:$PORT/$archive_name" -o "$WORK/$provider-locked.age"
+  test "$(sha256sum "$WORK/$provider-locked.age" | cut -d' ' -f1)" = "$(jq -er .sha256 "$WORK/$provider-locked-bout.json")"
+  "$CLI" plugins webdav-http-restore --config "$PROFILE" --filename "$archive_name" --identity "$IDENTITY" --destination "$WORK/$provider-locked-recover" --json
+  cmp "$WORK/local-output/nested/source.txt" "$WORK/$provider-locked-recover/multi-backup/webdav-native/nested/source.txt"
+  if "$CLI" plugins webdav-http-backup --config "$PROFILE" --source "$WORK/local-output" --filename "$archive_name" --recipient "$RECEIVER" --identity "$IDENTITY" >/dev/null 2>&1;then echo 'FAIL ciphertext duplicate';exit 1;fi
+  curl -fsS -u "mbci:$AUTH_PASS" "https://localhost:$PORT/$archive_name" | cmp "$WORK/$provider-locked.age" -
+  echo "PASS genuine $provider locked ciphertext archive and marker B-Out/R-In"
   TARGET="restored-r265-$provider.bin"
   CONFIRM="NEW-DAV:https://127.0.0.1:$PORT/:mbci:$TARGET"
   restore_pin(){

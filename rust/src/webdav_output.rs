@@ -199,6 +199,16 @@ pub fn backup_directory(config:Config,source:&Path,filename:&str,
 }
 pub fn backup_directory_limited(config:Config,source:&Path,filename:&str,
     recipient:&str,identity:&Path,rate:Option<u64>)->Result<Receipt>{
+    backup_directory_mode(config,source,filename,recipient,identity,rate,true)
+}
+// Vendor-specific cloud DAV product adapters retain their separately
+// qualified conditional-create path; generic DAV uses exclusive locks.
+pub(crate) fn backup_directory_vendor_limited(config:Config,source:&Path,filename:&str,
+    recipient:&str,identity:&Path,rate:Option<u64>)->Result<Receipt>{
+    backup_directory_mode(config,source,filename,recipient,identity,rate,false)
+}
+fn backup_directory_mode(config:Config,source:&Path,filename:&str,
+    recipient:&str,identity:&Path,rate:Option<u64>,generic:bool)->Result<Receipt>{
     basename(filename)?;
     let client=Client::new(config,rate)?;
     // Fail early before locally encrypting sensitive sources.
@@ -215,10 +225,16 @@ pub fn backup_directory_limited(config:Config,source:&Path,filename:&str,
     let (side_bytes,side_sha)=sha256_file(&side)?;
     // Never upload the checksum marker before ciphertext is independently
     // readable via the origin's HTTPS endpoint (no davfs2 cache).
-    client.put_create_only(filename,&local)?;
-    client.readback_sha(filename,bytes,&sha)?;
-    client.put_create_only(&side_name,&side)?;
-    client.readback_sha(&side_name,side_bytes,&side_sha)?;
+    if generic{
+        let mode=generic_lock_mode(&client)?;
+        publish_locked_ciphertext(&client,mode,filename,&local,bytes,&sha)?;
+        publish_locked_ciphertext(&client,mode,&side_name,&side,side_bytes,&side_sha)?;
+    }else{
+        client.put_create_only(filename,&local)?;
+        client.readback_sha(filename,bytes,&sha)?;
+        client.put_create_only(&side_name,&side)?;
+        client.readback_sha(&side_name,side_bytes,&side_sha)?;
+    }
     Ok(Receipt{provider:"webdav",remote_file:filename.to_owned(),
         bytes,sha256:sha,encrypted:true,create_only:true,
         independent_https_readback:true,verified_members:members})
@@ -359,16 +375,21 @@ fn dav_lock_new(client:&Client,url:&str)->Result<Zeroizing<String>>{
     if let Err(e)=empty{let _=dav_unlock(client,url,token.as_str());return Err(e);}
     Ok(token)
 }
-fn dav_locked_put(client:&Client,url:&str,token:&str,data:&[u8])->Result<()>{
-    let condition=Zeroizing::new(format!("({token})"));
-    let r=client.agent.request("PUT",url).set("Authorization",client.auth.as_str())
+fn dav_locked_put_reader<R:Read>(client:&Client,url:&str,token:&str,data:R,bytes:u64,
+    collection:bool)->Result<()>{
+    let condition=Zeroizing::new(if collection{format!("<{}> ({token})",client.config.endpoint)}else{format!("({token})")});
+    let mut request=client.agent.request("PUT",url).set("Authorization",client.auth.as_str())
         .set("If",condition.as_str()).set("Content-Type","application/octet-stream")
-        .set("Content-Length",&data.len().to_string())
-        .send(ThrottledReader::new(std::io::Cursor::new(data),client.limits.clone())?);
+        .set("Content-Length",&bytes.to_string());
+    if collection{request=request.set("If-None-Match","*");}
+    let r=request.send(ThrottledReader::new(data,client.limits.clone())?);
     match r{
-        Ok(r) if matches!(r.status(),200|201|204)=>Ok(()),
-        _=>Err("DAV token-authorized write rejected or uncertain; inspect target".into()),
+        Ok(r) if (collection&&r.status()==201)||(!collection&&matches!(r.status(),200|201|204))=>Ok(()),
+        _=>Err("DAV locked write rejected or uncertain; inspect target, do not overwrite".into()),
     }
+}
+fn dav_locked_put(client:&Client,url:&str,token:&str,data:&[u8])->Result<()>{
+    dav_locked_put_reader(client,url,token,std::io::Cursor::new(data),data.len() as u64,false)
 }
 fn dav_readback(client:&Client,url:&str,expected_bytes:u64,expected:&str)->Result<()>{
     let response=client.agent.get(url).set("Authorization",client.auth.as_str())
@@ -445,16 +466,7 @@ fn dav_absent_url(client:&Client,url:&str)->Result<()>{
     }
 }
 fn dav_collection_put(client:&Client,url:&str,token:&str,data:&[u8])->Result<()>{
-    let condition=Zeroizing::new(format!("<{}> ({token})",client.config.endpoint));
-    let r=client.agent.request("PUT",url).set("Authorization",client.auth.as_str())
-        .set("If",condition.as_str()).set("If-None-Match","*")
-        .set("Content-Type","application/octet-stream")
-        .set("Content-Length",&data.len().to_string())
-        .send(ThrottledReader::new(std::io::Cursor::new(data),client.limits.clone())?);
-    match r{
-        Ok(r) if r.status()==201=>Ok(()),
-        _=>Err("DAV collection-locked create rejected or uncertain; inspect target".into()),
-    }
+    dav_locked_put_reader(client,url,token,std::io::Cursor::new(data),data.len() as u64,true)
 }
 fn attest_collection_lock(client:&Client,token:&str)->Result<()>{
     let mut url=Url::parse(&client.config.endpoint)?;
@@ -516,6 +528,48 @@ fn restore_with_collection_lock(client:&Client,url:&str,data:&[u8],expected_byte
         dav_readback(client,url,expected_bytes,expected)
     })();
     dav_unlock(client,&client.config.endpoint,token.as_str())?;
+    outcome
+}
+
+#[derive(Clone,Copy)]
+enum GenericLockMode{Resource,Collection}
+fn generic_lock_mode(client:&Client)->Result<GenericLockMode>{
+    match attest_exclusive_lock(client){
+        Ok(())=>Ok(GenericLockMode::Resource),
+        Err(e) if e.to_string()=="DAV lock did not create an unmapped resource; no data write"=>
+            Ok(GenericLockMode::Collection),
+        Err(e)=>Err(e),
+    }
+}
+fn publish_locked_ciphertext(client:&Client,mode:GenericLockMode,name:&str,source:&Path,
+    bytes:u64,expected:&str)->Result<()>{
+    // Archive and marker are verified owner-created temporary ordinary files.
+    // Stream from disk; never stage plaintext. Lock is held through readback.
+    // Fail before upload if the configured throttle alone exceeds the
+    // requested 300-second lease budget. Larger/slow transfer renewal is not
+    // yet qualified; an interrupted target is never blindly deleted.
+    if let Some(rate)=client.limits.max_transfer_bytes_per_sec{
+        if bytes.saturating_mul(2)>rate.saturating_mul(180){
+            return Err("DAV transfer exceeds bounded lock lease at configured rate".into());
+        }
+    }
+    let file=File::open(source)?;
+    if !file.metadata()?.is_file()||file.metadata()?.len()!=bytes||bytes==0{
+        return Err("DAV ciphertext source changed before locked publication".into());
+    }
+    let url=client.config.target(name)?;
+    let collection=matches!(mode,GenericLockMode::Collection);
+    let token=if collection{dav_collection_lock(client)?}else{dav_lock_new(client,&url)?};
+    let outcome=(||->Result<()>{
+        if collection{
+            attest_collection_lock(client,token.as_str())?;
+            dav_absent_url(client,&url)?;
+        }
+        dav_locked_put_reader(client,&url,token.as_str(),file,bytes,collection)?;
+        dav_readback(client,&url,bytes,expected)
+    })();
+    let lock_url=if collection{client.config.endpoint.as_str()}else{url.as_str()};
+    dav_unlock(client,lock_url,token.as_str())?;
     outcome
 }
 

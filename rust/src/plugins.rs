@@ -486,9 +486,9 @@ pub const CATALOG: &[PluginDescriptor] = &[
         .with_ready_scope("minio_version_pinned_single_object_sha256_age_import_object_lock_archive_bout_rin_ceph_rgw_conditional_new_version_rout; no batch/ACL/metadata/general-unlocked-backup/untested-vendors"),
     PluginDescriptor::new("webdav", "WebDAV authenticated HTTPS archive + frozen davfs2 source", DataKind::Files, READY, READY,
         "Authenticated HTTPS WebDAV mounted RO quiesced source; create-only ciphertext PUT, independent remote GET and decrypted NEW local recovery",
-        "READY ONLY: attested quiescent davfs2 RO mount regular-file bytes and native HTTPS Basic Auth conditional PUT encrypted archive + independent GET SHA256 + NEW local restore. Dedicated single-file bounded R-Out with RFC 4918 exclusive new-resource LOCK, token PUT, independent SHA256 readback and UNLOCK on qualified single-process rclone HTTPS DAV. NOT general server compatibility, Apache legacy lock-null, shared/HA lock authority, ACL/ETag/xattr fidelity or large/resumable files")
+        "READY ONLY: attested quiescent davfs2 RO mount regular-file bytes and native HTTPS Basic Auth encrypted archive + independent GET SHA256 + NEW local restore. Dedicated single-file bounded R-Out on qualified single-process rclone and Apache mod_dav_fs using RFC 4918 exclusive resource or collection lock, token PUT, independent SHA256 readback and UNLOCK. Generic locked ciphertext publication candidate pending real acceptance. NOT general server compatibility, shared/HA lock authority, ACL/ETag/xattr fidelity or large/resumable files")
         .with_restore_output_stage(READY)
-        .with_ready_scope("webdav_authenticated_ro_davfs2_bytes_create_only_https_ciphertext_put_get_exclusive_lock_single_file_rout; no legacy Apache/HA/ACL/ETag/resumable"),
+        .with_ready_scope("webdav_authenticated_ro_davfs2_bytes_create_only_https_ciphertext_put_get_exclusive_lock_single_file_rout_apache_collection; no HA/ACL/ETag/resumable"),
     PluginDescriptor::new("nfs", "NFSv3 genuine kernel mount byte-content", DataKind::Files, READY, READY,
         "Authorized exact read-only NFSv3 client with external frozen source, complete ordinary-file bytes and incremental Rust age chunks",
         "READY ONLY NFSv3 localhost real nfsd exported share with independently attested RO mount and quiescent regular-file FULL/INC, integrity check, create-only NEW RW mounted restore, ciphertext-only B-Out and independent age readback. NOT NFSv4/krb5, server snapshot, ACL/xattr/owner/mode fidelity, multi-host HA/fencing, production network resilience")
@@ -748,7 +748,7 @@ pub fn plan_profiles(mode: Mode, source_id: &str, destination_id: &str,
         }
         if plugin.id == "webdav" {
             required_preflight.push("require exact mounted FUSE davfs2 read-only client, trusted HTTPS server certificate, authentication and out-of-band quiescent snapshot attestation");
-            required_preflight.push("Native bounded WebDAV R-Out requires qualified shared lock authority, exclusive new-resource LOCK and independent authenticated readback; legacy Apache lock-null, HA, ACL/ETag and generic dispatch are not qualified");
+            required_preflight.push("Native bounded WebDAV R-Out requires qualified shared lock authority, exclusive new-resource LOCK and independent authenticated readback; Apache requires a dedicated recovery collection; HA, ACL/ETag and generic dispatch are not qualified");
         }
         if plugin.id == "sshfs" {
             required_preflight.push("verify existing patched SSHFS/FUSE mount, pinned SSH host key and secure authentication");
