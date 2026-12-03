@@ -26,7 +26,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (
     BaseDocTemplate, Frame, PageTemplate, Paragraph, Spacer, PageBreak,
-    Table, TableStyle, KeepTogether, Flowable,
+    Table, TableStyle, KeepTogether, Flowable, Image,
 )
 from reportlab.platypus.tableofcontents import TableOfContents
 
@@ -255,7 +255,49 @@ def verify_inputs(catalog, workflows, architecture, general, usages):
         raise SystemExit("Duplicate guide section")
 
 
-def build_server(path, lang, metadata, catalog, workflows, general, usages, counts):
+SCREENSHOTS = {
+    "web-archives-fixture.png": ("Archivi logici", "Logical archives"),
+    "web-cloud-drives-fixture.png": ("Cloud Drive", "Cloud Drive"),
+    "web-cluster-fixture.png": ("Cluster e agenti", "Cluster and agents"),
+    "web-monitoring-fixture.png": ("Monitoraggio", "Monitoring"),
+    "web-smtp-fixture.png": ("Notifiche SMTP", "SMTP notifications"),
+    "desktop-backup.png": ("Desktop: backup", "Desktop: backup"),
+    "desktop-storage.png": ("Desktop: storage", "Desktop: storage"),
+    "desktop-restore.png": ("Desktop: restore", "Desktop: restore"),
+    "desktop-plugins.png": ("Desktop: plugin", "Desktop: plugins"),
+    "desktop-vault.png": ("Desktop: vault", "Desktop: vault"),
+    "desktop-updates.png": ("Desktop: aggiornamenti", "Desktop: updates"),
+    "mobile-cloud-drive-fixture.png": ("Client mobile: Cloud Drive", "Mobile client: Cloud Drive"),
+}
+
+
+def add_screenshots(story, screenshots, lang):
+    if screenshots is None:
+        return
+    it=lang=="it"
+    for filename, labels in SCREENSHOTS.items():
+        title=labels[0 if it else 1]
+        p=screenshots/filename
+        if not p.is_file() or p.is_symlink() or p.stat().st_size<12000:
+            raise ValueError("Missing or invalid exact-source screenshot "+filename)
+        pic=Image(str(p))
+        factor=min(170*mm/pic.imageWidth,158*mm/pic.imageHeight)
+        pic.drawWidth=pic.imageWidth*factor
+        pic.drawHeight=pic.imageHeight*factor
+        pic.hAlign="CENTER"
+        if "fixture" in filename:
+            caption=("Interfaccia reale del build; dati API dimostrativi, non operazioni effettive."
+                     if it else "Actual frontend from this build; synthetic API fixture, not real operations.")
+        else:
+            caption=("Schermata della vera applicazione Rust con profilo temporaneo isolato."
+                     if it else "Actual Rust application screenshot with an isolated temporary profile.")
+        story.extend([para(title,"h1"),para(caption,"small"),pic,Spacer(1,4*mm),
+                      para(("Le funzionalità disponibili dipendono dai ruoli qualificati; consulta le schede."
+                            if it else "Available operations depend on qualified roles; refer to provider sheets."),"small"),
+                      PageBreak()])
+
+
+def build_server(path, lang, metadata, catalog, workflows, general, usages, counts, screenshots=None):
     it=lang=="it"
     title="Manuale operativo server" if it else "Server operations handbook"
     story=[]
@@ -265,6 +307,7 @@ def build_server(path, lang, metadata, catalog, workflows, general, usages, coun
         for b in section["blocks"]:
             block(story,b["title"][lang],b["text"][lang])
         story.append(PageBreak())
+    add_screenshots(story,screenshots,lang)
     story.extend([para("Matrice dei ruoli" if it else "Role matrix","h1"),
                   para("* READY circoscritto; consultare la scheda. Non implica disponibilità in ogni GUI o coppia." if it else "* Scoped READY; see individual sheet. Does not imply all GUIs/pairs are supported.")])
     for offset in range(0,len(catalog),18):
@@ -330,6 +373,7 @@ def main():
     parser.add_argument("--sha",required=True)
     parser.add_argument("--run-id",default="local")
     parser.add_argument("--validate-only",action="store_true")
+    parser.add_argument("--screenshots",type=Path,help="Exact-source CI capture directory with SOURCE_SHA")
     args=parser.parse_args()
     if not re.fullmatch(r"[0-9a-f]{40}",args.sha):
         raise SystemExit("Full source SHA required")
@@ -345,6 +389,12 @@ def main():
               "inputs":{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(DATA.glob("*.json"))},
               "catalog_sha256":hashlib.sha256(args.catalog.read_bytes()).hexdigest(),
               "qualification":"scoped candidate; source-bound documentation, not release authorization"}
+    if args.screenshots is not None:
+        stamp=args.screenshots/"SOURCE_SHA"
+        if not stamp.is_file() or stamp.read_text().strip()!=args.sha:
+            raise SystemExit("Screenshots must belong to this exact source")
+        metadata["screenshots_sha256"]={name:hashlib.sha256((args.screenshots/name).read_bytes()).hexdigest()
+                                        for name in sorted(SCREENSHOTS)}
     print("Validated catalog and operational workflows",json.dumps(metadata,sort_keys=True))
     if args.validate_only:
         return
@@ -352,7 +402,7 @@ def main():
     args.out.mkdir(parents=True,exist_ok=True)
     for lang in ("it","en"):
         suffix=lang.upper()
-        build_server(args.out/("Multi-Backup-Server-Operations-"+suffix+".pdf"),lang,metadata,catalog,workflows,general,usages,counts)
+        build_server(args.out/("Multi-Backup-Server-Operations-"+suffix+".pdf"),lang,metadata,catalog,workflows,general,usages,counts,args.screenshots)
         build_architecture(args.out/("Multi-Backup-Architecture-"+suffix+".pdf"),lang,metadata,architecture,counts)
     metadata["pdf_sha256"]={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(args.out.glob("*.pdf"))}
     (args.out/"DOCUMENTATION-MANIFEST.json").write_text(json.dumps(metadata,indent=2)+"\n")
