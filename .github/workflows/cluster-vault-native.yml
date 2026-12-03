@@ -1,0 +1,72 @@
+name: Cluster vault and removable storage native contract
+
+on:
+  push:
+    branches: ["feature/clustered-vault-removable-v1"]
+    paths:
+      - "rust/**"
+      - ".github/workflows/cluster-vault-native.yml"
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cluster-vault-native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native:
+    name: Native ${{ matrix.host }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, host: x86_64-unknown-linux-gnu, goarch: amd64}
+          - {runner: ubuntu-24.04-arm, host: aarch64-unknown-linux-gnu, goarch: arm64}
+          - {runner: macos-15-intel, host: x86_64-apple-darwin, goarch: amd64}
+          - {runner: macos-15, host: aarch64-apple-darwin, goarch: arm64}
+          - {runner: windows-2025, host: x86_64-pc-windows-msvc, goarch: amd64}
+          - {runner: windows-11-arm, host: aarch64-pc-windows-msvc, goarch: arm64}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Build pinned age tools from checksum-verified Go modules
+        shell: pwsh
+        env:
+          GOSUMDB: sum.golang.org
+          GOPROXY: https://proxy.golang.org
+          EXPECTED_GOARCH: ${{ matrix.goarch }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((go env GOARCH).Trim() -ne $env:EXPECTED_GOARCH) { throw 'Wrong Go architecture' }
+          go install filippo.io/age/cmd/age@v1.3.2
+          if ($LASTEXITCODE -ne 0) { throw 'age build failed' }
+          go install filippo.io/age/cmd/age-keygen@v1.3.2
+          if ($LASTEXITCODE -ne 0) { throw 'age-keygen build failed' }
+          $bin = (go env GOBIN).Trim()
+          if (!$bin) { $bin = Join-Path (go env GOPATH).Trim() 'bin' }
+          Add-Content -Path $env:GITHUB_PATH -Value $bin
+      - name: Require actual native Rust test executable
+        shell: pwsh
+        env:
+          EXPECTED_HOST: ${{ matrix.host }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tc = "stable-$env:EXPECTED_HOST"
+          rustup toolchain install $tc --profile minimal
+          if ($LASTEXITCODE -ne 0) { throw 'Native Rust installation failed' }
+          $v = rustc "+$tc" -vV
+          if ($v -notcontains "host: $env:EXPECTED_HOST") { throw 'Wrong Rust host architecture' }
+          age --version
+          if ($LASTEXITCODE -ne 0) { throw 'age unavailable' }
+          cargo "+$tc" test --locked --manifest-path rust/Cargo.toml --lib cluster_vault::tests
+          if ($LASTEXITCODE -ne 0) { throw 'Cluster EC or reshard test failed' }
+          cargo "+$tc" test --locked --manifest-path rust/Cargo.toml --test removable_store_roundtrip
+          if ($LASTEXITCODE -ne 0) { throw 'Removable encrypted roundtrip failed' }

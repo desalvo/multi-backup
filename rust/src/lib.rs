@@ -57,6 +57,8 @@ pub mod media_plugins;
 pub mod cluster_resources;
 pub mod local_recovery;
 pub mod cluster_placement;
+pub mod cluster_vault;
+pub mod removable_store;
 
 use std::collections::HashSet;
 
