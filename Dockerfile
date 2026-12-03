@@ -1,9 +1,12 @@
 # syntax=docker/dockerfile:1
 FROM rust:1-bookworm AS builder
 WORKDIR /build
+ARG GITHUB_SHA=local
+ARG GITHUB_REF=refs/heads/local
+ENV GITHUB_SHA=${GITHUB_SHA} GITHUB_REF=${GITHUB_REF}
 COPY rust/ rust/
 COPY rust-server/ rust-server/
-RUN cargo build --manifest-path rust-server/Cargo.toml --release
+RUN cargo build --locked --manifest-path rust-server/Cargo.toml --release
 
 # Optional LXC appliance build; not part of the OCI runtime image.
 FROM builder AS lxc-builder
