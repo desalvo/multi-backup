@@ -68,8 +68,10 @@ fn usage() -> &'static str {
        multi-backup-native plugins {lvm,fc-lvm}-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins {lvm,fc-lvm}-restore-new-lv --config OWNER_ONLY.json --root STORE --identity AGE_KEY --id HASH --confirm-target NEW-LV:VG_UUID/NEW_LV [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins lvm-restore-image --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json]\n\
-       multi-backup-native plugins {fc,lvm}-output-backup --config OWNER_ONLY.json --source DIR --filename NAME.tar.gz.age --recipient AGE_RECIPIENT --identity AGE_KEY [--max-transfer-bps RATE] [--json]\n\
-       multi-backup-native plugins {fc,lvm}-output-restore --config OWNER_ONLY.json --filename NAME.tar.gz.age --identity AGE_KEY --destination NEW_DIR [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins {fc,lvm,nvmeof}-output-backup --config OWNER_ONLY.json --source DIR --filename NAME.tar.gz.age --recipient AGE_RECIPIENT --identity AGE_KEY [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins {fc,lvm,nvmeof}-output-restore --config OWNER_ONLY.json --filename NAME.tar.gz.age --identity AGE_KEY --destination NEW_DIR [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins fc-restore-blank-lun --config OWNER_ONLY.json --root STORE --identity AGE_KEY --id HASH --confirm-target BLANK-FC:WWPN:LUN:WWID:BYTES [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins nvmeof-restore-blank-namespace --config OWNER_ONLY.json --root STORE --identity AGE_KEY --id HASH --confirm-target BLANK-NVME:NQN:NSID:WWID:BYTES [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins fc-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--max-transfer-bps RATE] [--json] (read-only FC LUN preview)\n\
        multi-backup-native plugins fc-restore-image --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json] (offline raw image only)\n\
        multi-backup-native plugins nvmeof-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--json] (read-only NVMe/TCP preview)\n\
@@ -442,12 +444,12 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         return Ok(());
     }
     #[cfg(target_os="linux")]
-    if family=="plugins" && matches!(command,"fc-output-backup"|"lvm-output-backup"|"fc-output-restore"|"lvm-output-restore") {
+    if family=="plugins" && matches!(command,"fc-output-backup"|"lvm-output-backup"|"fc-output-restore"|"lvm-output-restore"|"nvmeof-output-backup"|"nvmeof-output-restore") {
         if password_stdin{return Err("Block archive requires owner-only config and age identity".into());}
         let backup=command.ends_with("-backup");
         if backup{accepted(&flags,&["--config","--source","--filename","--recipient","--identity","--max-transfer-bps"])?;}else{accepted(&flags,&["--config","--filename","--identity","--destination","--max-transfer-bps"])?;}
         let cfg=block_archive::Config::load(Path::new(required(&flags,"--config")?))?;
-        let expected=if command.starts_with("fc-"){"fc"}else{"lvm"};
+        let expected=if command.starts_with("fc-"){"fc"}else if command.starts_with("nvmeof-"){"nvmeof"}else{"lvm"};
         if cfg.provider()!=expected{return Err("Configured provider differs from CLI".into());}
         let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
         let key=Path::new(required(&flags,"--identity")?);
@@ -481,12 +483,30 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         return Ok(());
     }
     #[cfg(target_os="linux")]
+    if family=="plugins" && matches!(command,"fc-restore-blank-lun"|"nvmeof-restore-blank-namespace") {
+        if password_stdin{return Err("Raw SAN recovery requires an explicit identity and owner-only target attestation".into());}
+        accepted(&flags,&["--config","--root","--identity","--id","--confirm-target","--max-transfer-bps"])?;
+        let root=Path::new(required(&flags,"--root")?);let key=Path::new(required(&flags,"--identity")?);
+        let id=required(&flags,"--id")?;let confirm=required(&flags,"--confirm-target")?;
+        let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
+        let value=if command.starts_with("fc-"){
+            let target=fc_snapshot::FcDevice::load(Path::new(required(&flags,"--config")?))?;
+            serde_json::to_value(fc_snapshot::restore_blank_lun(root,key,id,&target,confirm,&limits)?)?
+        }else{
+            let target=nvmeof_snapshot::NvmeDevice::load(Path::new(required(&flags,"--config")?))?;
+            serde_json::to_value(nvmeof_snapshot::restore_blank_namespace(root,key,id,&target,confirm,&limits)?)?
+        };
+        if json{println!("{}",serde_json::to_string_pretty(&value)?);}else{println!("Verified recovery to explicitly provisioned blank SAN target");}
+        return Ok(());
+    }
+    #[cfg(target_os="linux")]
     if family=="plugins" && command=="nvmeof-snapshot-backup" {
         if password_stdin{return Err("NVMe/TCP requires an owner-only snapshot attestation".into());}
-        accepted(&flags,&["--snapshot-json","--root","--identity","--label"])?;
+        accepted(&flags,&["--snapshot-json","--root","--identity","--label","--max-transfer-bps"])?;
         let snapshot=nvmeof_snapshot::Snapshot::load(Path::new(required(&flags,"--snapshot-json")?))?;
-        let item=nvmeof_snapshot::backup(&snapshot,Path::new(required(&flags,"--root")?),
-            Path::new(required(&flags,"--identity")?),required(&flags,"--label")?)?;
+        let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
+        let item=nvmeof_snapshot::backup_limited(&snapshot,Path::new(required(&flags,"--root")?),
+            Path::new(required(&flags,"--identity")?),required(&flags,"--label")?,&limits)?;
         if json{println!("{}",serde_json::to_string_pretty(&item)?);}
         else{println!("Verified read-only NVMe/TCP namespace encrypted: {}",item.backup_id);}
         return Ok(());
