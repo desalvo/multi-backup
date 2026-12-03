@@ -77,6 +77,8 @@ fn usage() -> &'static str {
        multi-backup-native plugins metadata-snapshot-backup --input cephfs|lustre|nfs|smb|glusterfs|sshfs --source EXACT_RO_SNAPSHOT_MOUNT --root STORE --identity AGE_KEY --label LABEL --source-snapshot-attested [--json] (ACL/xattr/PAX stream encrypted)\n\
        multi-backup-native plugins metadata-snapshot-restore --output PROVIDER --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json] (ACL/xattr create-only same-mount restore)\n\
        multi-backup-native plugins pbs-restore-new-pve-guest --source-storage PBS --kind vm|ct --source-vmid ID --snapshot-time YYYY-MM-DDTHH:MM:SSZ --new-vmid NEW_ID --destination-storage STORE --confirm-new-guest vm|ct:NEW_ID:STORE [--json] (restore a NATIVE PBS PVE backup via qmrestore/pct, not from age)\n\
+       multi-backup-native plugins native-object-backup|native-object-recover --config PRIVATE.json --object KEY --version ETAG_OR_GENERATION --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT|--identity AGE_KEY --destination NEW.age [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins native-object-upload|native-object-restore --config PRIVATE.json --object KEY --archive FILE.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --confirm-target NEW-OBJECT:PROVIDER:ACCOUNT:BUCKET:KEY [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins https-object-backup --config PRIVATE.json --expected-bytes N --expected-sha256 SHA --recipient AGE_RECIPIENT --destination NEW.age [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins https-archive-recover --config PRIVATE.json --expected-bytes N --expected-sha256 SHA --identity AGE_KEY --destination NEW.age [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins pve-archive-backup --config PRIVATE.json --source DIR --filename NAME.tar.gz.age --recipient AGE_RECIPIENT --identity AGE_KEY --confirm-target NEW-PVE-ARCHIVE:NODE:STORAGE:DEV:INO:NAME [--max-transfer-bps RATE] [--json]\n\
@@ -366,6 +368,29 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         return Ok(());
     }
     #[cfg(target_os="linux")]
+    if family=="plugins" && matches!(command,"native-object-backup"|"native-object-recover"|"native-object-upload"|"native-object-restore"){
+        if password_stdin{return Err("Object cloud requires separate age identity and protected provider credential".into());}
+        let p=multi_backup_core::native_object_cloud::Profile::load(Path::new(required(&flags,"--config")?))?;
+        let k=required(&flags,"--object")?;let bytes=required(&flags,"--expected-bytes")?.parse()?;
+        let sha=required(&flags,"--expected-sha256")?;let rate=flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?;
+        let r=match command{
+            "native-object-backup"=>{
+                accepted(&flags,&["--config","--object","--version","--expected-bytes","--expected-sha256","--recipient","--destination","--max-transfer-bps"])?;
+                multi_backup_core::native_object_cloud::backup(p,k,required(&flags,"--version")?,bytes,sha,required(&flags,"--recipient")?,Path::new(required(&flags,"--destination")?),rate)?
+            },
+            "native-object-recover"=>{
+                accepted(&flags,&["--config","--object","--version","--expected-bytes","--expected-sha256","--identity","--destination","--max-transfer-bps"])?;
+                multi_backup_core::native_object_cloud::recover(p,k,required(&flags,"--version")?,bytes,sha,Path::new(required(&flags,"--identity")?),Path::new(required(&flags,"--destination")?),rate)?
+            },
+            _=>{
+                accepted(&flags,&["--config","--object","--expected-bytes","--expected-sha256","--identity","--archive","--confirm-target","--max-transfer-bps"])?;
+                let archive=Path::new(required(&flags,"--archive")?);let id=Path::new(required(&flags,"--identity")?);let confirm=required(&flags,"--confirm-target")?;
+                if command=="native-object-upload"{multi_backup_core::native_object_cloud::upload(p,k,archive,id,bytes,sha,confirm,rate)?}
+                else{multi_backup_core::native_object_cloud::restore(p,k,archive,id,bytes,sha,confirm,rate)?}
+            }
+        };
+        println!("{}",serde_json::to_string_pretty(&r)?);return Ok(());
+    }
     if family=="plugins" && matches!(command,"https-object-backup"|"https-archive-recover"){
         if password_stdin{return Err("HTTPS requires separate age identity and optional private bearer file".into());}
         let p=multi_backup_core::https_object::Profile::load(Path::new(required(&flags,"--config")?))?;

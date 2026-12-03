@@ -25,10 +25,10 @@
       "qualification": "Azurite then Azure real account; conditional create, version and immutable policies",
       "tranche": 1,
       "role_status": {
-        "b-in": "planned",
-        "b-out": "planned",
-        "r-in": "planned",
-        "r-out": "planned"
+        "b-in": "candidate",
+        "b-out": "candidate",
+        "r-in": "candidate",
+        "r-out": "candidate"
       }
     },
     {
@@ -45,10 +45,10 @@
       "qualification": "generation preconditions, retention policy; fake-gcs-server plus real GCS",
       "tranche": 1,
       "role_status": {
-        "b-in": "planned",
-        "b-out": "planned",
-        "r-in": "planned",
-        "r-out": "planned"
+        "b-in": "candidate",
+        "b-out": "candidate",
+        "r-in": "candidate",
+        "r-out": "candidate"
       }
     },
     {
