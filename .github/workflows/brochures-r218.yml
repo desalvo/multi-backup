@@ -1,7 +1,7 @@
 name: Multi Backup - default photographic manuals and brochures (IT EN)
 on:
   push:
-    branches: ["feature/r218-mobile-clients", "feature/clustered-vault-removable-v1"]
+    branches: ["feature/r218-mobile-clients", "feature/clustered-vault-removable-v1", "feature/rc-provider-completion"]
     paths:
       - "rust/**"
       - "rust-desktop/**"
