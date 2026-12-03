@@ -225,3 +225,103 @@ mod tests{
         assert!(!exclusive_lock(&format!("LK LV ex {id}\nLK LV ex {id}\n"),id));
     }
 }
+
+#[derive(Debug,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NewLv {pub vg:String,pub vg_uuid:String,pub lv:String,pub mode:Mode}
+impl NewLv {
+    pub fn load(path:&Path)->Res<Self>{
+        let raw=zeroize::Zeroizing::new(crate::protected_config::read_owner_only(path,16384)?);
+        Ok(serde_json::from_slice(&raw)?)
+    }
+}
+#[derive(Debug,Serialize)]
+pub struct NewLvReceipt{
+    pub backup_id:String,pub vg_uuid:String,pub lv_uuid:String,pub device:String,pub bytes:u64,
+    pub sha256:String,pub creation_tag:String,pub created_new_lv:bool,pub verified_block_readback:bool
+}
+fn one_row(raw:&str,kind:&str)->Res<Value>{
+    let value:Value=serde_json::from_str(raw)?;
+    let reports=value["report"].as_array().ok_or("Missing LVM report")?;
+    if reports.len()!=1{return Err("Ambiguous report".into());}
+    let rows=reports[0][kind].as_array().ok_or("Missing LVM rows")?;
+    if rows.len()!=1{return Err("Expected one exact LVM object".into());}
+    Ok(rows[0].clone())
+}
+/// Direct recovery provisions a fresh LV in a pinned local VG. This path
+/// never writes an existing LV, never formats it and never uses force.
+/// A failed created LV is left isolated for operator inspection, not deleted.
+pub fn restore_new_lv(root:&Path,key:&Path,id:&str,target:&NewLv,confirmation:&str,limits:&ExecutionLimits)->Res<NewLvReceipt>{
+    use std::io::{Seek,SeekFrom,Write};
+    use rand::RngCore;
+    use crate::execution_policy::ThrottledWriter;
+    if unsafe{libc::geteuid()}!=0||!name(&target.vg)||!uuid(&target.vg_uuid)||!name(&target.lv)||
+        !target.lv.starts_with("mbrestore_")||!matches!(target.mode,Mode::Local|Mode::ClusterLocal)||
+        confirmation!=format!("NEW-LV:{}/{}",target.vg_uuid,target.lv){
+        return Err("Direct restore requires root, pinned local VG, a new mbrestore_ LV and exact confirmation".into());
+    }
+    limits.check_host()?;
+    let store=Store::open(root,key)?;
+    let _gc_guard=store.app_lock()?;
+    if !store.verify(key,id)?.healthy{return Err("Encrypted source failed verification".into());}
+    let snap=store.load(key,id)?;
+    if snap.kind!=BackupKind::Full||snap.parent_id.is_some()||!snap.top_namespace.is_empty()||snap.entries.len()!=1{return Err("Expected standalone LV image".into());}
+    let entry=&snap.entries[0];let p:Vec<_>=entry.path.split('/').collect();
+    if p.len()!=3||p[0]!="lvm"||!uuid(p[1])||!p[2].strip_suffix(".raw").is_some_and(uuid)||
+       entry.bytes==0||entry.bytes>1_099_511_627_776{return Err("Not a typed LV image".into());}
+    let vg=one_row(&command("vgs",&["--reportformat","json","--units","b","--nosuffix",
+        "-o","vg_name,vg_uuid,vg_lock_type,vg_extent_size",&target.vg])?,"vg")?;
+    if field(&vg,"vg_uuid")?!=target.vg_uuid||field(&vg,"vg_name")?!=target.vg||
+        !matches!(field(&vg,"vg_lock_type")?,""|"none"){return Err("VG is not the pinned local VG".into());}
+    let extent=size(field(&vg,"vg_extent_size")?)?;
+    if extent==0||entry.bytes%extent!=0{return Err("Source size must fit exact target VG extents".into());}
+    let path=Path::new("/dev").join(&target.vg).join(&target.lv);
+    if fs::symlink_metadata(&path).is_ok(){return Err("Never overwrite an existing LV".into());}
+    let mut random=[0u8;16];rand::rngs::OsRng.fill_bytes(&mut random);
+    let tag=format!("mb_restore_{}",hex::encode(random));
+    let bytes=format!("{}B",entry.bytes);
+    command("lvcreate",&["--yes","--activate","y","--size",&bytes,"--name",&target.lv,"--addtag",&tag,&target.vg])?;
+    let pathstr=path.to_str().ok_or("Invalid LV path")?;
+    let row=one_row(&command("lvs",&["--reportformat","json","-o","vg_uuid,lv_uuid,lv_tags",pathstr])?,"lv")?;
+    if field(&row,"vg_uuid")?!=target.vg_uuid||
+       !field(&row,"lv_tags")?.split(',').any(|t|t.trim()==tag){
+        return Err("New LV did not carry this recovery transaction tag".into());
+    }
+    let volume=Volume{vg:target.vg.clone(),lv:target.lv.clone(),vg_uuid:target.vg_uuid.clone(),
+        lv_uuid:field(&row,"lv_uuid")?.into(),bytes:entry.bytes,mode:target.mode,fc_backing:vec![]};
+    let dev=volume.attest(false)?;
+    let node=fs::canonicalize(&path)?;
+    if !node.starts_with("/dev")||!fs::symlink_metadata(&node)?.file_type().is_block_device(){return Err("Expected new block device".into());}
+    // O_EXCL refuses mounted/claimed block devices. Hold it through readback.
+    let f=OpenOptions::new().read(true).write(true).custom_flags(libc::O_EXCL|libc::O_NOFOLLOW|libc::O_CLOEXEC).open(&node)?;
+    let meta=f.metadata()?;
+    if !meta.file_type().is_block_device()||dev!=format!("{}:{}",libc::major(meta.rdev()),libc::minor(meta.rdev())){
+        return Err("New LV descriptor identity changed".into());
+    }
+    let mut writer=ThrottledWriter::new(f,limits)?;
+    let mut sha=Sha256::new();let mut total=0u64;let mut last=Instant::now();
+    for c in &entry.chunks{
+        if last.elapsed()>=Duration::from_secs(2){
+            limits.check_host()?;
+            if volume.attest(false)?!=dev{return Err("New LV identity changed".into());}
+            last=Instant::now();
+        }
+        let data=zeroize::Zeroizing::new(store.read_chunk_ref(key,c)?);
+        total=total.checked_add(data.len() as u64).ok_or("Restore length overflow")?;
+        if total>entry.bytes{return Err("Restore exceeds new LV size".into());}
+        writer.write_all(&data)?;sha.update(&*data);
+    }
+    writer.flush()?;let mut f=writer.into_inner();f.sync_all()?;
+    if total!=entry.bytes||volume.attest(false)?!=dev{return Err("Incomplete new LV write".into());}
+    let expected=hex::encode(sha.finalize());
+    f.seek(SeekFrom::Start(0))?;
+    let mut reader=ThrottledReader::new(f,limits.clone())?;
+    let mut hash=Sha256::new();let mut count=0u64;let mut buf=zeroize::Zeroizing::new(vec![0u8;131072]);
+    loop{let n=reader.read(&mut buf[..])?;if n==0{break;}
+        count=count.checked_add(n as u64).ok_or("Readback overflow")?;
+        if count>total{return Err("Readback exceeded new LV".into());}
+        hash.update(&buf[..n]);}
+    if count!=total||hex::encode(hash.finalize())!=expected||volume.attest(false)?!=dev{return Err("New LV readback mismatch".into());}
+    Ok(NewLvReceipt{backup_id:id.into(),vg_uuid:volume.vg_uuid,lv_uuid:volume.lv_uuid,
+        device:pathstr.into(),bytes:total,sha256:expected,creation_tag:tag,created_new_lv:true,verified_block_readback:true})
+}
