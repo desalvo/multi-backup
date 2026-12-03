@@ -59,9 +59,11 @@ mod linux{
         }
         Ok((m.dev(),m.ino()))
     }
-    fn sqlite(path:&Path,commands:&[&str])->Result<Vec<u8>>{
+    fn sqlite(path:&Path,commands:&[&str],readonly:bool)->Result<Vec<u8>>{
         let mut c=Command::new("/usr/bin/sqlite3");
-        c.args(["-batch","-bail","-readonly","-init","/dev/null","-noheader"]).arg(path)
+        c.args(["-batch","-bail","-init","/dev/null","-noheader"]);
+        if readonly{c.arg("-readonly");}
+        c.arg(path)
             .args(commands).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null())
             .env("LC_ALL","C");
         unsafe{c.pre_exec(||{
@@ -78,7 +80,7 @@ mod linux{
         Ok(result)
     }
     fn integrity(path:&Path)->Result<()>{
-        if sqlite(path,&["PRAGMA integrity_check;"])?!=b"ok\n"{return Err("SQLite integrity check failed".into());}
+        if sqlite(path,&["PRAGMA integrity_check;"],true)?!=b"ok\n"{return Err("SQLite integrity check failed".into());}
         Ok(())
     }
     fn no_sidecars(path:&Path)->Result<()>{
@@ -111,10 +113,16 @@ mod linux{
         let db=stage.path().join("snapshot.db");
         if !safe_path(&db){return Err("Unsafe SQLite dot-command path".into());}
         let cmd=format!(".backup {}",db.display());
-        diag::observe(Phase::BackupInput,Some("sqlite"),||sqlite(&source,&[".timeout 5000",&cmd]))?;
+        diag::observe(Phase::BackupInput,Some("sqlite"),||sqlite(&source,&[".timeout 5000",&cmd],true))?;
         if ram_proof(&p.ram_stage)?!=proof||private_db(&source)?!=source_identity{return Err("Source or RAM stage changed".into());}
         fs::set_permissions(&db,fs::Permissions::from_mode(0o600))?;
-        private_db(&db)?;integrity(&db)?;no_sidecars(&db)?;
+        private_db(&db)?;
+        // SQLite backup may preserve WAL header flags. Convert only the
+        // isolated RAM copy to standalone DELETE journal mode, never source.
+        if sqlite(&db,&["PRAGMA journal_mode=DELETE;"],false)?!=b"delete\n"{
+            return Err("Snapshot is not a standalone SQLite database".into());
+        }
+        integrity(&db)?;no_sidecars(&db)?;
         let (bytes,sha)=hash(&mut File::open(&db)?)?;
         let (ciphertext_bytes,ciphertext_sha256)=https_object::encrypt_reader(File::open(&db)?,bytes,&sha,&r.recipient,&r.destination)?;
         diag::record_bytes(Phase::Integrity,Outcome::Success,"sqlite",bytes,0);

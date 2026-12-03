@@ -6,11 +6,13 @@
 
 ## r325 — first second-tranche provider candidate
 
+- Mounted media signed Linux lab 47172282167 PASS on 1aae09bf (four roles, disposable ext4 image; no USB/macOS/Windows qualification). Standalone SQLite RAM snapshot normalized to DELETE journal mode before digest/encryption, leaving source WAL untouched. 11 independent dynamic-only candidates (40/284 applicable roles); 6 candidates have earlier real signed lab evidence, 5 await qualification. Production routing/package/sandbox still open.
+
 - SQLite independent signed module, B-In and R-Out: system SQLite online backup API, real WAL snapshot with 8 MiB limit, private nonswappable RAM staging, integrity_check, age encryption, exact new-file recovery and independent digest. Dedicated real SQLite WAL writer CI and negative tests. 2 planned roles become candidates, not READY. No previous static SQLite adapter; dynamic-only from inception.
 
 ## r324 — verified dynamic-only labs and document reflow
 
-- Unix local diagnostic retention (30d default, 1–365 configurable), 64 sessions per owner-private root, 2 MiB/event cap per session; root/session locks, no recursive arbitrary deletion, skip active sessions and exports. New quota/cleanup regression tests. Server-wide quota, export retention, GUI/ACL and child events remain pending. Worker fixed trusted system command search path includes sbin for storage utilities; no inherited PATH.
+- Unix local diagnostic retention (30d default, 1–365 configurable), 64 sessions per owner-private root, 2 MiB / 4096 events per session; root/session locks, no recursive arbitrary deletion, skip active sessions and exports. New quota/cleanup regression tests. Server-wide quota, export retention, GUI/ACL and child events remain pending. Worker fixed trusted system command search path includes sbin for storage utilities; no inherited PATH.
 
 - All ten tranche-one providers (38 roles) now have independent task modules, with no former direct native CLI route. Azure Blob/GCS and ZFS/Btrfs share protocol source outside core, but bind profile identity to the separately signed provider. Mounted removable media retains UUID/device/detach protections. Existing generic attached-store services remain core; no raw disk partition/format or Windows/macOS media certification is claimed. Existing real labs reworked to exercise signed module task receipts; real GCS, Azure cloud, native task sandbox, lifecycle and exact-head CI still pending.
 

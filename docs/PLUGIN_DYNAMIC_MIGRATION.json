@@ -658,7 +658,7 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/removable",
-      "dynamic_field_evidence": null
+      "dynamic_field_evidence": "47172282167: signed dynamic-only mounted ext4 disposable image four-role PASS on 1aae09bf852b9079d5d1b6c315634d4ae7808427"
     },
     {
       "id": "zfs",
