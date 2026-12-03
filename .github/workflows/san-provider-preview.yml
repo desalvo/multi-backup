@@ -9,6 +9,8 @@ on:
       - 'scripts/manual_content.py'
       - 'docs/FC_LVM_OPERATIONS_IT_EN.md'
       - 'scripts/ci/lvm-live-roundtrip.sh'
+      - 'scripts/ci/nvmeof-live-r244.sh'
+      - '.github/workflows/nvmeof-live-r244.yml'
       - '.github/workflows/rc-preflight-r218.yml'
       - '.github/workflows/ci.yml'
       - '.github/workflows/scoped-ready-r218.yml'
@@ -37,6 +39,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends age
       - run: 'cargo test --locked --manifest-path rust/Cargo.toml --lib fc_snapshot::'
       - run: cargo test --locked --manifest-path rust/Cargo.toml --test fc_snapshot_roundtrip
+      - run: cargo test --locked --manifest-path rust/Cargo.toml --lib fc_snapshot::raw_restore_tests -- --ignored
       - run: 'cargo test --locked --manifest-path rust/Cargo.toml --lib plugins::'
       - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
       - name: Validate compiled bounded catalog
