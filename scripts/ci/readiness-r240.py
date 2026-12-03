@@ -10,6 +10,7 @@ old = runpy.run_path(str(ROOT / "scripts/ci/rc-preflight-r217.py"))
 FIELDS = old["FIELDS"]
 READY_ROLES = dict(old["READY_ROLES"])
 READY_ROLES.update({
+    "nvmeof": (("ready","planned","planned","planned"), "linux_nvme_tcp_pinned_single_controller_readonly_namespace_age_import_offline_image"),
     "hdfs": (("ready","ready","ready","planned"), "hdfs_kerberos_privacy_pinned_single_file_age_import_ciphertext_upload_retrieval"),
     "tape-library": (("unsupported","ready","ready","unsupported"), "reference_ltfs_fuse_single_and_multicartridge_age_roundtrip"),
     "mail-server": (("ready","unsupported","unsupported","planned"), "dovecot_dsync_cyrus_cold_export_pinned_ssh_age_import"),
@@ -28,6 +29,8 @@ def validate(catalog):
         if not set(role)<=STAGES:
             raise ValueError("Invalid role")
         counts[next(k for k in counts if k in role)]+=1
+        if p["id"] == "fc" and role != ("preview","planned","planned","planned"):
+            raise ValueError("FC preview must not imply unqualified remote write or hardware readiness")
         if p["id"] == "hdfs" and role != ("ready","ready","ready","planned"):
             raise ValueError("HDFS scope cannot imply remote plaintext restore")
         if p["id"] in CLOUD and role!=("preview","preview","preview","planned"):
