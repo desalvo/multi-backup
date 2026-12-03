@@ -4,6 +4,11 @@
 **Repository:** https://github.com/desalvo/multi-backup  
 **Baseline:** migrated from desalvo/github-backup 0.1.0-r001; new project namespace and plugin architecture.
 
+## r291 — native expansion and legacy planned implementation closure
+
+- r287 all four CI green; core 234 passed, 2 ignored, including PVE exact directory-storage boundary. Four legacy Planned roles (PVE B-Out/R-In/R-Out and PBS R-Out) now implemented Preview, not production qualified. Candidate legacy catalog 94 READY, 34 Preview, 0 Planned, 20 unsupported. Full PVE/PBS field lab and exact-head CI still required.
+- Approved expansion 53 plugins, 156 roles: HTTPS 2 candidates; Azure Blob and GCS 8 candidates. Native conditional create and independent readback; actual Azure/GCS cloud qualification pending. HTTPS and Azurite automated acceptance workflows added. No new expansion roles published in the signed runtime catalog yet.
+
 ## r288 — approved provider expansion and HTTPS candidate
 
 All 53 proposed plugins and their applicable roles approved. Track separately from legacy 37-plugin RC denominator; initial HTTPS B-In/R-In native candidate, real TLS test next. No READY promotion. r287 four push workflows passed.

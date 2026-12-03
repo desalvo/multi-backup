@@ -27,7 +27,7 @@ READY_ROLES.update({
     "hdfs": (("ready","ready","ready","ready"), "hdfs_kerberos_privacy_pinned_single_file_age_import_ciphertext_upload_retrieval_native_create_false_rout"),
     "tape-library": (("unsupported","ready","ready","unsupported"), "reference_ltfs_fuse_single_and_multicartridge_age_roundtrip"),
     "mail-server": (("ready","unsupported","unsupported","ready"), "dovecot_dsync_cyrus_cold_export_pinned_ssh_age_import_sftp_stage_and_native_isolated_mail_rout"),
-    "pbs": (("ready","ready","ready","planned"), "pbs_4_2_distinct_nonadmin_host_ciphertext_archive_bout_rin_pinned_receipt_vm_disk_bin_pinned_tls_offline_readback"),
+    "pbs": (("ready","ready","ready","preview"), "pbs_4_2_distinct_nonadmin_host_ciphertext_archive_bout_rin_pinned_receipt_vm_disk_bin_pinned_tls_offline_readback"),
     "vmware": (("ready","unsupported","unsupported","ready"), "vmware_govc_vcsim_offline_ovf_vmdk_new_poweredoff_vm"),
 })
 STAGES = {"ready","preview","planned","unsupported","experimental"}

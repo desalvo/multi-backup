@@ -556,12 +556,12 @@ pub const CATALOG: &[PluginDescriptor] = &[
         .with_ready_scope("linux_nvme_tcp_pinned_single_controller_readonly_namespace_age_import_blank_target_readback_ext4_ciphertext_bout_rin; no multipath/RDMA/FC/automatic-provisioning"),
     // Keep the historical "proxmox" ID for backward compatibility with
     // saved jobs, but never conflate a PVE hypervisor with a PBS datastore.
-    PluginDescriptor::new("proxmox", "Proxmox Virtual Environment (PVE)", DataKind::Virtualization, PREVIEW, PLAN,
+    PluginDescriptor::new("proxmox", "Proxmox Virtual Environment (PVE)", DataKind::Virtualization, PREVIEW, PREVIEW,
         "QEMU VM and native LXC CT inventory with explicit snapshot/suspend/stop modes",
-        "PVE B-In preview uses real completed UPID status, TLS media list, node-local pvesm path and independently pinned archive bytes/SHA256 before age backup; offline create-only recovery. Full VM/CT restore, B-Out guest import and field certification remain planned").with_restore_output_stage(PLAN),
+        "PVE B-In preview uses real completed UPID status, TLS media list, node-local pvesm path and independently pinned archive bytes/SHA256 before age backup; offline create-only recovery. Preview native VM/CT create-only guest restore and node-local dir-storage encrypted B-Out/R-In; real PVE field certification pending").with_restore_output_stage(PREVIEW),
     PluginDescriptor::new("pbs", "Proxmox Backup Server (PBS)", DataKind::Virtualization, READY, READY,
         "Distinct PBS datastore and snapshot groups for VM/CT/host backup archives",
-        "READY scoped to genuine PBS 4.2 one unencrypted VM .img.fidx source, exact snapshot/file inventory, pinned TLS fingerprint, independent byte length/SHA256, encrypted full import and byte-identical create-only OFFLINE image recovery; B-Out/R-In new host snapshot group with padded age ciphertext image, distinct non-admin writer/recovery principals, pinned receipt and independent restore. CT pxar, PBS-encrypted VM images, live VM/CT recovery and production fencing remain unqualified").with_restore_output_stage(PLAN)
+        "READY scoped to genuine PBS 4.2 one unencrypted VM .img.fidx source, exact snapshot/file inventory, pinned TLS fingerprint, independent byte length/SHA256, encrypted full import and byte-identical create-only OFFLINE image recovery; B-Out/R-In new host snapshot group with padded age ciphertext image, distinct non-admin writer/recovery principals, pinned receipt and independent restore. CT pxar, PBS-encrypted VM images, native VM/CT restore candidate remains Preview pending isolated PVE/PBS field validation; production fencing unqualified").with_restore_output_stage(PREVIEW)
         .with_ready_scope("pbs_4_2_distinct_nonadmin_host_ciphertext_archive_bout_rin_pinned_receipt_vm_disk_bin_pinned_tls_offline_readback; no VM/CT native restore, encrypted PBS source or CT pxar"),
     PluginDescriptor::new("kubernetes", "Kubernetes / OpenShift / OKD / KubeVirt", DataKind::Cluster, READY, NONE,
         "Explicit namespace and resource list via trusted HTTPS; bounded paginated encrypted inventories with stable resourceVersion and request pacing",
@@ -893,7 +893,7 @@ mod tests {
             ("tape-library",[Stage::Unsupported,Stage::Ready,Stage::Ready,Stage::Unsupported]),
             ("vmware",[Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
             ("hdfs",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Ready]),
-            ("pbs",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Planned]),
+            ("pbs",[Stage::Ready,Stage::Ready,Stage::Ready,Stage::Preview]),
         ];
         let mut actual=0;
         for entry in CATALOG {
@@ -983,7 +983,7 @@ mod tests {
                 // No unqualified native provider-side remote restore.
                 assert_eq!(entry.backup_input,
                     if matches!(entry.id,"s3"|"ssh"|"webdav"|"mail-server"|"hdfs"|"github"|"pbs"){Stage::Ready}else{Stage::Preview});
-                assert_eq!(entry.restore_output,Stage::Planned);
+                assert_eq!(entry.restore_output,Stage::Preview);
             } else {
                 assert_eq!(entry.backup_input, entry.restore_output);
             }
@@ -1012,7 +1012,7 @@ mod tests {
         assert_eq!(r.destination_stage,Stage::Ready);
         assert!(!r.executable && !r.preview_executable);
         let p=plan(Mode::Backup,"posix","proxmox").unwrap();
-        assert_eq!(p.destination_stage,Stage::Planned);
+        assert_eq!(p.destination_stage,Stage::Preview);
         assert!(!p.executable && !p.preview_executable);
     }
     #[test]
@@ -1020,11 +1020,11 @@ mod tests {
         let pve=find("proxmox").expect("PVE compatibility ID");
         let pbs=find("pbs").expect("PBS must be separately selectable");
         assert_eq!(pve.backup_input,Stage::Preview);
-        assert_eq!(pve.backup_output,Stage::Planned);
+        assert_eq!(pve.backup_output,Stage::Preview);
         assert_eq!(pbs.backup_input,Stage::Ready);
         assert_eq!(pbs.backup_output,Stage::Ready);
         assert_eq!(pbs.restore_input,Stage::Ready);
-        assert_eq!(pbs.restore_output,Stage::Planned);
+        assert_eq!(pbs.restore_output,Stage::Preview);
         assert!(pbs.ready_scope.unwrap().contains("pbs_4_2_distinct_nonadmin_host_ciphertext_archive_bout_rin"));
         assert!(!plan(Mode::Backup,"posix","pbs").unwrap().executable);
         assert!(!plan(Mode::Restore,"pbs","posix").unwrap().executable);

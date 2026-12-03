@@ -1,0 +1,26 @@
+name: Multi Backup - Azurite HTTPS expansion acceptance
+on:
+  push:
+    branches: ["feature/**"]
+    paths:
+      - "rust/src/native_object_cloud.rs"
+      - "rust/src/https_object.rs"
+      - "rust/src/bin/multi-backup-native.rs"
+      - "scripts/ci/azure-object-*"
+      - ".github/workflows/azure-object-live.yml"
+permissions:
+  contents: read
+jobs:
+  azurite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y age jq openssl ca-certificates python3-venv
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - run: |
+          python3 -m venv .azure-venv
+          .azure-venv/bin/pip install azure-storage-blob==12.20.0
+          PATH="$PWD/.azure-venv/bin:$PATH" bash scripts/ci/azure-object-live.sh

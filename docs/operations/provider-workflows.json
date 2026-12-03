@@ -493,13 +493,13 @@
     "it": {
       "source": "PVE nodo, VM/CT, storage e UPID di vzdump completato; TLS e hash/byte attestati.",
       "backup": "Avvia task PVE se autorizzato, verifica esito e inventario media, importa media esatto in age (preview). Candidati B-Out/R-In: pve-archive-backup e pve-archive-recover usano storage PVE locale di tipo dir, attivo e non condiviso, directory multi-backup-archives precreata privata, dev/inode dello storage e namespace fissati. Cifratura, marker finale e SHA indipendente; retention separata da vzdump. Non scrive dump/ o images/ né crea guest.",
-      "restore": "Recupera media in nuova directory offline; restore VM/CT automatizzato non qualificato. Il candidato pve-restore-new-guest usa staging dedicato root 0700 su storage protetto, disgiunto da store e chiave; dopo creazione imposta onboot=0 e verifica guest fermo. Nessuna prova di boot o contenuti guest prima del field lab.",
+      "restore": "Recupera media in nuova directory offline; restore VM/CT automatizzato Preview, non qualificato. Il candidato pve-restore-new-guest usa staging dedicato root 0700 su storage protetto, disgiunto da store e chiave; dopo creazione imposta onboot=0 e verifica guest fermo. Nessuna prova di boot o contenuti guest prima del field lab.",
       "retention": "Conserva UPID/volid e manifest; retention PVE/vzdump separata da age."
     },
     "en": {
       "source": "PVE node, VM/CT, storage and completed vzdump UPID; TLS and attested hash/size.",
       "backup": "Start authorized PVE task, verify status and media inventory, import exact media into age (preview). Candidate B-Out/R-In: pve-archive-backup and pve-archive-recover use active non-shared node-local PVE dir storage, pre-created private multi-backup-archives directory, pinned storage/namespace dev and inode. Encryption, final marker and independent SHA; retention separate from vzdump. No writes to dump/ or images/ and no guest creation.",
-      "restore": "Recover media to new offline directory; automated VM/CT restore unqualified. Candidate pve-restore-new-guest requires dedicated root-owned 0700 staging on protected storage, disjoint from store/key; after creation sets onboot=0 and verifies stopped guest. No guest boot/content certification before field lab.",
+      "restore": "Recover media to new offline directory; automated VM/CT restore Preview, field unqualified. Candidate pve-restore-new-guest requires dedicated root-owned 0700 staging on protected storage, disjoint from store/key; after creation sets onboot=0 and verifies stopped guest. No guest boot/content certification before field lab.",
       "retention": "Keep UPID/volid and manifest; PVE/vzdump retention separate from age."
     },
     "commands": [
@@ -517,13 +517,13 @@
     "it": {
       "source": "PBS datastore/namespace, TLS fingerprint o CA secondo il percorso, due principal non admin distinti per B-Out/R-In; per B-In VM specificare vm/ID/timestamp UTC, .img.fidx, SHA-256 e byte attestati, credenziale protetta assoluta.",
       "backup": "B-Out: crea nuovo host snapshot di archivio age con config writer e recovery. B-In READY circoscritto al laboratorio PBS 4.2: acquisisci una immagine VM non cifrata lato PBS via client ufficiale, fingerprint TLS fissato, verifica inventario, SHA e byte; imposta --max-transfer-bps. Nessun avvio guest.",
-      "restore": "R-In: usa profilo recovery e ricevuta fissata per recupero indipendente in nuova directory. Per immagine VM B-In usa pbs-disk-restore-offline verso directory nuova e confronta SHA/byte. Non ripristina direttamente guest VM/CT. Per restore guest nativo esiste un percorso dedicato dal client PVE locale (PBS-to-PVE); non equivale a restore dall'archivio age ed è ancora Planned per assenza del collaudo field. Il candidato PBS-to-PVE imposta onboot=0 e verifica guest fermo; solo snapshot PBS nativo, non archivio age.",
+      "restore": "R-In: usa profilo recovery e ricevuta fissata per recupero indipendente in nuova directory. Per immagine VM B-In usa pbs-disk-restore-offline verso directory nuova e confronta SHA/byte. Non ripristina direttamente guest VM/CT. Per restore guest nativo esiste un percorso dedicato dal client PVE locale (PBS-to-PVE); non equivale a restore dall'archivio age ed è ora Preview per assenza del collaudo field. Il candidato PBS-to-PVE imposta onboot=0 e verifica guest fermo; solo snapshot PBS nativo, non archivio age.",
       "retention": "Conserva receipt e snapshot group; prune/GC PBS sono separati e devono rispettare privilegi e dipendenze."
     },
     "en": {
       "source": "PBS datastore/namespace, TLS fingerprint or CA per path, two distinct non-admin principals for B-Out/R-In; VM B-In requires vm/ID/UTC timestamp, .img.fidx, independently attested SHA-256 and bytes, absolute protected credential path.",
       "backup": "B-Out: create new age archive host snapshot using writer and recovery config. B-In scoped READY in PBS 4.2 lab: acquire one unencrypted PBS VM image through official client, pinned TLS fingerprint, verify inventory, SHA and bytes; set --max-transfer-bps. No guest boot.",
-      "restore": "R-In: use recovery profile and pinned receipt for independent new-directory recovery. For imported VM image, use pbs-disk-restore-offline into a new directory and compare SHA/bytes. No direct guest VM/CT restore. A dedicated local PVE native PBS-to-PVE guest path exists; it is not age archive restore and remains Planned without field acceptance. PBS-to-PVE candidate sets onboot=0 and verifies stopped guest; native PBS snapshot only, not an age archive.",
+      "restore": "R-In: use recovery profile and pinned receipt for independent new-directory recovery. For imported VM image, use pbs-disk-restore-offline into a new directory and compare SHA/bytes. No direct guest VM/CT restore. A dedicated local PVE native PBS-to-PVE guest path exists; it is not age archive restore and is Preview without field acceptance. PBS-to-PVE candidate sets onboot=0 and verifies stopped guest; native PBS snapshot only, not an age archive.",
       "retention": "Retain receipt and snapshot group; PBS prune/GC is separate, subject to permissions and dependencies."
     },
     "commands": [
