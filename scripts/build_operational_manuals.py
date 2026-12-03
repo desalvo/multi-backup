@@ -428,8 +428,31 @@ def add_screenshots(story, screenshots, lang, selected=None):
                             if it else "Available operations depend on qualified roles; refer to provider sheets."),"small")]))
 
 
+def diagnostic_intro(story,lang):
+    it=lang=="it"
+    story.append(para("Diagnostica dei plugin (candidata r320)" if it else "Plugin diagnostics (r320 candidate)","h1"))
+    story.append(para("Disattivata per default; attivare solo per riprodurre un'anomalia. CLI Unix con directory privata, ID di sessione su stderr, esportazione esplicita dopo successo, errore o riavvio. GUI, ACL Windows, quote e cifratura del pacchetto non ancora qualificate." if it else
+                      "Disabled by default; enable only to reproduce an anomaly. Unix CLI with a private directory, session ID on stderr and explicit export after success, failure or restart. GUI, Windows ACLs, quotas and bundle encryption not yet qualified."))
+    for cmd in ('mkdir -m 700 "$HOME/.multi-backup-diagnostics"',
+                'multi-backup-native diagnostics run --directory PRIVATE_DIR -- plugins COMMAND ...',
+                'multi-backup-native diagnostics export --directory PRIVATE_DIR --session ID --output NEW_PRIVATE_FILE'):
+        story.append(para(cmd,"code"))
+    story.append(para("Verificare il contenuto e proteggere l'archivio prima di condividerlo. Un evento iniziato senza esito segnala una raccolta interrotta, non dimostra un crash." if it else
+                      "Review and protect the archive before sharing. An unmatched started event indicates an interrupted observation, not proof of a crash."))
+
+
+def diagnostic_provider_note(story,lang,planned=False):
+    it=lang=="it"
+    if planned:
+        value="Nessuna diagnostica operativa prima dell'implementazione." if it else "No operational capture until implementation."
+    else:
+        value="CLI Unix: wrapper diagnostico r320; copertura interna variabile per adapter. GUI e download server non ancora disponibili." if it else "Unix CLI: r320 diagnostic wrapper; internal coverage varies by adapter. GUI and server download not yet available."
+    story.append(para(("Diagnostica: " if it else "Diagnostics: ")+value,"small"))
+
+
 def provider_chapter(story, p, localized, commands, lang, core, number, usages=None):
     it=lang=="it"
+    if number==1:diagnostic_intro(story,lang)
     story.extend([para(f"Plugin {number:02d} / {p['id']}","h1"),
                   para(p["title"],"subtitle"),
                   para(("Versione del core: " if it else "Core version: ")+core+
@@ -445,6 +468,7 @@ def provider_chapter(story, p, localized, commands, lang, core, number, usages=N
           "Adapter integrato: aggiornare con il core; abilitare e revocare profili e grant. Non rimuovere file del binario." if it else
           "Built-in adapter: update with core; enable or revoke profiles and grants. Do not remove binary files.")
     block(story,"Comandi dedicati" if it else "Dedicated commands","; ".join(command_key(n) for n in commands))
+    diagnostic_provider_note(story,lang)
     story.append(para(p["notes"],"small"))
 
 
@@ -502,6 +526,7 @@ def expansion_chapters(story,lang,include_commands=False):
             story.append(para("Non ancora implementato: non eseguire backup, restore, purge o installazione. Requisiti canonici (EN) da soddisfare prima della disponibilità." if it else
                               "Not implemented: no backup, restore, purge or installation operation available. Qualification required before availability.","small"))
             story.append(para(p["qualification"]))
+        diagnostic_provider_note(story,lang,planned=p["id"] not in work)
     story.append(para("Matrice dell'espansione" if it else "Expansion role matrix","h1"))
     story.append(table(["ID","B-In","B-Out","R-In","R-Out"],
         [[p["id"]]+[EXP_LABELS[lang][p["role_status"].get(r,"unsupported")] for r in EXP_ROLES] for p in sorted(rows,key=lambda x:(x["tranche"],x["id"]))],
@@ -528,6 +553,7 @@ def build_server(path, lang, metadata, catalog, workflows, general, usages, coun
     story.extend([ReadinessChart(counts,lang),para("Conteggi dal catalogo compilato, non misure di performance." if it else "Compiled catalog counts, not performance measurements.","small")])
     rows=[[p["id"],p["access_scope"]]+[STATE_LABELS[lang][p[f]] for f in FIELDS] for p in catalog]
     story.append(table(["ID","Scope","B-In","B-Out","R-In","R-Out"],rows,[35*mm,27*mm,27*mm,27*mm,27*mm,27*mm]))
+    diagnostic_intro(story,lang)
     command_index={}
     for i,p in enumerate(catalog,1):
         pid=p["id"];w=workflows[pid];localized=w[lang]
@@ -548,6 +574,7 @@ def build_server(path, lang, metadata, catalog, workflows, general, usages, coun
               "Compiled adapter: update with core; enable/disable use through profiles/grants, not binary removal. For external modules see Plugin management and updates (candidate, not operational for this adapter).")
         story.append(para(("Comandi verificati (sintassi in appendice): " if it else "Verified CLI names (syntax in appendix): ")+
                           "; ".join(command_key(n) for n in w["commands"]),"small"))
+        diagnostic_provider_note(story,lang)
         # Preserve the source's exact boundary; localization above explains operational implications.
         story.append(para(("Perimetro tecnico canonico del catalogo (EN): " if it else "Canonical catalog scope: ")+p["notes"],"small"))
         for n in w["commands"]:
