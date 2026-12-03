@@ -572,9 +572,11 @@
       "qualification": "GPT/MBR, partition ID, offline consistent image, new blank target; bare-metal",
       "tranche": 3,
       "role_status": {
-        "b-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation_scope": "Linux bounded offline read-only block device (4 GiB), canonical device node, pinned major/minor, size and SHA256, exclusive read claim and authenticated age streaming. R-Out publishes new regular image file only after independent verification. No writes to block devices, partition resizing, physical hardware or bare-metal recovery qualification.",
+      "evidence": "r332 signed raw block loop-device candidate; native ext4 roundtrip CI pending"
     },
     {
       "id": "mongodb",

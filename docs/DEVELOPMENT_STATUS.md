@@ -1,3 +1,9 @@
+## r332 — independent offline raw disk/partition image candidate
+
+- r331 exact 63b6eebb: signed installation + native OpenLDAP 47217155749, mounted removable media 47217155797 and HTTPS 47217155785 PASS; remaining workflows still active at initial check. No production READY promotion.
+- New raw-disk independent signed module B-In/R-Out: Linux canonical offline read-only block node, exclusive read-only open, pinned major/minor, exact size (up to 4 GiB) and SHA256. Stream into create-only age; restore authenticated data into a private new regular image, independently hash before publishing and refuse existing destinations. No direct writes to devices, no mounting, no bare-metal or physical-media qualification. Real disposable loop/ext4 CI includes signed install, wrong pin/key/confirmation and mounted/writeable device denial, independent restored filesystem readback. Exact CI pending.
+- Planned decreases 108 to 106, 17 independent dynamic candidates/52 roles, 15 with prior real lab evidence. Expansion 44 lab_verified, 6 candidate, 106 Planned; legacy 94 scoped READY/34 Preview unchanged. Updated migration gate, six-platform build, diagnostic provider allowlist and bilingual source manuals. No merge or release.
+
 ## r331 — OpenLDAP qualification and actual signed installation across real labs
 
 - r330 exact 7e5b3cea: OpenLDAP 47215649674 PASS with independent isolated native LDAP search, encrypted backup/restore and typed diagnostic export. Both roles promoted to lab_verified. Expansion now 44 lab_verified, 4 candidate (GCS), 108 Planned. Sixteen dynamic-only candidates/50 roles; fifteen have prior real signed lab evidence. No new production READY.

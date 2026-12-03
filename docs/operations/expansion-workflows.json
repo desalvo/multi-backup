@@ -268,5 +268,23 @@
       "restore": "R-Out authenticate snapshot and members, restore to new directory, check QCOW2 and validate new XML with distinct UUID. Operator verifies and registers with virsh define; no automatic boot/overwrite.",
       "retention": "Chunk-store retention, never delete source VM. No live, UEFI, multi-disk, full device or boot certification."
     }
+  },
+  "raw-disk": {
+    "access": "local",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "Linux: dispositivo a blocchi offline in sola lettura, percorso canonico /dev, major/minor, dimensione e SHA256 fissati; max 4 GiB. Profilo privato e attestazione esplicita.",
+      "backup": "B-In apre il dispositivo in sola lettura esclusiva, verifica identità e dimensione, cifra in streaming con age verificando SHA256. Destinazione .age nuova.",
+      "restore": "R-Out autentica age e SHA256 e pubblica solo un nuovo file .img in directory privata; conferma NEW-RAW-IMAGE:percorso. Nessuna scrittura su dispositivi o ripartizionamento.",
+      "retention": "Conservare archivio, chiave e pin; purge amministrativo separato. Bare-metal e dispositivi fisici non qualificati."
+    },
+    "en": {
+      "source": "Linux offline read-only canonical /dev block node, pinned major/minor, byte length and SHA256, max 4 GiB; private profile and explicit attestation.",
+      "backup": "B-In exclusively opens read-only block device, verifies identity and size and streams SHA-pinned age encryption to a new .age file.",
+      "restore": "R-Out authenticates age and SHA256, publishes only a new .img file within a private directory; confirmation NEW-RAW-IMAGE:path. Never writes devices or repartitions.",
+      "retention": "Keep archive, key and pins; separate administrative purge. Physical media and bare-metal unqualified."
+    }
   }
 }
