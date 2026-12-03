@@ -70,7 +70,7 @@ fn monitor_server(origin:&str,token_file:&str)->Result<String,String>{
        !token[6..].bytes().all(|c|c.is_ascii_hexdigit()&&!c.is_ascii_uppercase()){
         return Err("Token monitor.read malformato".into());
     }
-    let client=ureq::AgentBuilder::new().redirects(0)
+    let client=multi_backup_core::http_tls::agent_builder().redirects(0)
         .timeout_connect(Duration::from_secs(10))
         .timeout_read(Duration::from_secs(15)).build();
     let get=|route:&str|->Result<serde_json::Value,String>{
