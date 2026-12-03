@@ -2,22 +2,6 @@ name: r255 scoped provider and documentation acceptance
 on:
   push:
     branches: ['feature/r255-operational-documentation']
-    paths:
-      - '.github/workflows/provider-completion-r255.yml'
-      - '.github/workflows/operational-documentation.yml'
-      - 'docs/operations/**'
-      - 'scripts/build_operational_manuals.py'
-      - 'rust/src/rbd_native.rs'
-      - 'rust/src/pbs_native.rs'
-      - 'rust/src/cluster_resources.rs'
-      - 'rust/src/bin/multi-backup-native.rs'
-      - 'rust/src/plugins.rs'
-      - 'rust-desktop/src/main.rs'
-      - '.github/workflows/scoped-ready-r218.yml'
-      - 'scripts/ci/readiness-r240.py'
-      - 'scripts/ci/pbs-archive-live-r251.sh'
-      - 'scripts/ci/cluster-service-live-r251.sh'
-      - 'tests/cephfs/rook-real-rbd-r195.sh'
   workflow_dispatch:
 permissions:
   contents: read
