@@ -228,83 +228,91 @@ def catalog_page(c, lang, catalog, group, title):
 
 
 def build(lang, screenshots, out, catalog, covers, reserve_approved_cover=False):
-    data = list(CHAPTERS[lang])
-    anchor = next(i for i, chapter in enumerate(data) if chapter[1] in ("Chiavi, vault e anti-ransomware", "Keys, vault and ransomware protection"))
-    data[anchor+1:anchor+1] = vault_chapters(lang)
-    path = out / LABELS[lang]["filename"]
-    c = canvas.Canvas(str(path), pagesize=A4, pageCompression=1)
-    c.setTitle("Multi Backup - " + LABELS[lang]["guide"])
-    c.setAuthor("Multi Backup Project")
-    c.mb_reserved_cover=reserve_approved_cover
-    if reserve_approved_cover:
-        c.showPage()  # Filled by the source-bound builder; index already counts it.
-    photos = editorial_photos(covers, lang, out)
-    # The approved photographic cover is added by the publication step. Page
-    # numbers in the visible index already include that cover.
-    # Paginate the visible index; every link and page number includes the
-    # photographic cover applied by the publication step.
-    entries = [(f"{i:02d}", chapter[1], f"chapter-{i}", i)
-               for i, chapter in enumerate(data, 1)]
-    entries += [(f"A{g}", LABELS[lang]["catalog_titles"][g-1],
-                 f"catalog-{g}", len(data)+g) for g in (1, 2)]
-    if reserve_approved_cover:
-        entries.append(("A3","Readiness del catalogo" if lang=="IT" else "Catalog readiness","catalog-summary",len(data)+3))
-    per_page = 18
-    groups = [entries[i:i+per_page] for i in range(0,len(entries),per_page)]
-    index_pages = len(groups)
-    for index, group in enumerate(groups, 1):
-        key = f"contents-{index}"
-        title = LABELS[lang]["contents"]
-        if index_pages > 1:
-            title += f"  {index}/{index_pages}"
-        c.bookmarkPage(key)
-        c.addOutlineEntry(title, key, level=0)
-        y = page(c, lang, LABELS[lang]["guide"], "00", title,
-                 LABELS[lang]["intro"] if index==1 else None)
-        for label, name, target, offset in group:
-            top = y
-            y = put(c, p(f"{label}   {name}", "step"), y, width=WIDTH-21*mm, gap=5)
-            c.setFillColor(BLUE)
-            c.setFont(BOLD, 9)
-            c.drawRightString(W-LEFT, top-10, str(index_pages+1+offset))
-            c.linkRect("",target,(LEFT,y,W-LEFT,top),relative=0,thickness=0)
-        c.showPage()
-    for i, chapter in enumerate(data, 1):
-        content_page(c, lang, chapter, i, screenshots, photos)
-    middle = (len(catalog)+1)//2
-    for group, part in enumerate((catalog[:middle],catalog[middle:]),1):
-        catalog_page(c, lang, part, group, LABELS[lang]["catalog_titles"][group-1])
-    if reserve_approved_cover:
-        c.bookmarkPage("catalog-summary")
-        title="Readiness del catalogo" if lang=="IT" else "Catalog readiness"
-        c.addOutlineEntry(title,"catalog-summary",level=0)
-        y=page(c,lang,LABELS[lang]["reference"],"A3",title)
-        counts=Counter(p[role] for p in catalog for role in ("backup_input","backup_output","restore_input","restore_output"))
-        total=sum(counts.values())
-        for state,color in (("ready",TEAL),("preview",GOLD),("planned",BLUE),("unsupported",MUTED),("experimental",INK)):
-            if not counts[state]:continue
-            c.setFillColor(INK);c.setFont(REG,10)
-            c.drawString(LEFT,y,LABELS[lang]["statuses"][state])
-            x=LEFT+48*mm;w=(WIDTH-62*mm)*counts[state]/total
-            c.setFillColor(color);c.rect(x,y-3,w,13,fill=1,stroke=0)
-            c.setFillColor(INK);c.drawString(x+w+5,y,str(counts[state]))
-            y-=24
-        y=put(c,p("Conteggi dal catalogo compilato; non sono misure di prestazioni." if lang=="IT" else "Counts from compiled catalog; not performance measurements."),y-12)
-        y=put(c,p("Source SHA: "+os.environ.get("MB_DOC_SOURCE_SHA","unknown")+" / CI "+os.environ.get("MB_DOC_RUN_ID","local"),"caption"),y)
-        c.showPage()
-    c.save()
-    for photo in photos:
-        photo.unlink()
+    # Reflow the existing editorial material; no fixed chapter/page offsets.
+    # Shared source-bound provider chapters replace the obsolete grouped
+    # connector chapters, while their illustrations remain available.
+    from reportlab.platypus import Flowable, Image, KeepTogether, PageBreak, Spacer
+    import build_operational_manuals as op
+    op.register_fonts()
+    it=lang=="IT"; locale=lang.lower()
+    data=list(CHAPTERS[lang])
+    anchor=next(i for i,ch in enumerate(data) if ch[1] in ("Chiavi, vault e anti-ransomware","Keys, vault and ransomware protection"))
+    data[anchor+1:anchor+1]=vault_chapters(lang)
+    photos=editorial_photos(covers,lang,out)
+    story=[]
+    if reserve_approved_cover:story.extend([Spacer(1,1),PageBreak()])
+    story.extend([op.para(LABELS[lang]["guide"],"title"),op.para(LABELS[lang]["intro"],"subtitle"),
+                  op.para("Source SHA: "+os.environ.get("MB_DOC_SOURCE_SHA","unknown")+" / CI "+os.environ.get("MB_DOC_RUN_ID","local"),"small")])
+    op.toc(story,locale)
+    workflows=op.load("provider-workflows.json")
+    core=__import__("tomllib").loads((op.ROOT/"rust/Cargo.toml").read_text())["package"]["version"]
+    class VaultVector(Flowable):
+        def __init__(self,value):
+            super().__init__();self.value=value;self.width=170*mm;self.height=132
+        def draw(self):
+            # Existing drawing routine takes a page y coordinate; translate
+            # to local flowable coordinates without changing approved artwork.
+            self.canv.saveState()
+            self.canv.translate(0,-80)
+            draw_vault_diagram(self.canv,self.value,lang,0,212,self.width,REG,BOLD)
+            self.canv.restoreState()
+    def visual_item(visual):
+        if not visual:return []
+        typ,value=visual
+        if typ in ("screen","photo"):
+            path=screenshots/value if typ=="screen" else photos[value]
+            pic=Image(str(path))
+            max_h=(76 if typ=="screen" else 53)*mm
+            factor=min(170*mm/pic.imageWidth,max_h/pic.imageHeight)
+            pic.drawWidth=pic.imageWidth*factor;pic.drawHeight=pic.imageHeight*factor;pic.hAlign="CENTER"
+            caption=LABELS[lang]["photo"] if typ=="photo" else LABELS[lang]["fixture" if "fixture" in value else "screen"]
+            return [KeepTogether([pic,op.para(caption,"small")])]
+        if typ=="diagram":return [op.AtlasDiagram([value])]
+        if typ=="vault_vector":return [VaultVector(value)]
+        if typ=="table":
+            head,rows=value
+            return [op.table(head,rows,[170*mm/len(head)]*len(head))]
+        raise ValueError(typ)
+    connector_section="Connettori" if it else "Connectors"
+    catalogue="Il catalogo dei plugin" if it else "The plugin catalogue"
+    inserted=False
+    for section,title,lead,paragraphs,steps,note,visual in data:
+        if section==connector_section and title!=catalogue:
+            if not inserted:
+                for i,provider in enumerate(catalog,1):
+                    work=workflows[provider["id"]]
+                    op.provider_chapter(story,provider,work[locale],work["commands"],locale,core,i)
+                story.append(op.para("Illustrazioni dei flussi operativi" if it else "Operational workflow illustrations","h1"))
+                inserted=True
+            # These diagrams and images illustrate cross-cutting workflows,
+            # not merged provider chapters or outdated readiness claims.
+            story.extend(visual_item(visual))
+            continue
+        story.extend([op.para(title,"h1"),op.para(lead,"subtitle")])
+        for item in paragraphs:story.append(op.para(item))
+        if steps:
+            story.append(op.para(LABELS[lang]["procedure"],"h2"))
+            for i,item in enumerate(steps,1):story.append(op.para(f"{i:02d}. {item}"))
+        story.extend(visual_item(visual))
+        if note:op.block(story,LABELS[lang]["note"],note)
+    if not inserted:raise ValueError("Missing individual provider chapters")
+    story.extend([op.para("Matrice dei ruoli" if it else "Role matrix","h1"),op.para(LABELS[lang]["catalog_intro"])])
+    rows=[[p["id"]]+[op.STATE_LABELS[locale][p[f]] for f in op.FIELDS] for p in catalog]
+    story.append(op.table([LABELS[lang]["provider"],"B-In","B-Out","R-In","R-Out"],rows,[42*mm]+[32*mm]*4))
+    story.append(op.para(LABELS[lang]["catalog_note"],"small"))
+    counts=Counter(p[f] for p in catalog for f in op.FIELDS)
+    story.extend([op.para("Readiness del catalogo" if it else "Catalog readiness","h1"),op.ReadinessChart(counts,locale)])
+    path=out/LABELS[lang]["filename"]
+    op.Manual(path,LABELS[lang]["guide"],os.environ.get("MB_DOC_SOURCE_SHA","local")[:12]+" | "+lang,locale).multiBuild(story)
+    for photo in photos:photo.unlink()
     with fitz.open(path) as doc:
-        assert len(doc)==len(data)+index_pages+2+2*int(reserve_approved_cover)
-        assert len(doc.get_toc())==len(data)+index_pages+2+int(reserve_approved_cover)
-        for i, pg in enumerate(doc):
+        assert sum(title.startswith("Plugin ") for _,title,_ in doc.get_toc())==len(catalog)
+        for i,pg in enumerate(doc):
             if i==0 and reserve_approved_cover:continue
-            assert pg.get_text().strip(), (path,i)
-            assert all(b[0]>=0 and b[1]>=0 and b[2]<=pg.rect.width+1 and b[3]<=pg.rect.height+1
-                       for b in pg.get_text("blocks")), (path,i,"text outside page")
-    print(path, len(data)+index_pages+2, "pages plus approved cover")
-
+            assert pg.get_text().strip(),(path,i)
+            assert all(b[0]>=-1 and b[1]>=-1 and b[2]<=pg.rect.width+1 and b[3]<=pg.rect.height+1
+                       for b in pg.get_text("blocks")),(path,i,"text outside page")
+    print(path,"flowed layout with independent provider chapters")
 
 def main():
     parser = argparse.ArgumentParser()

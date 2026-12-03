@@ -81,9 +81,9 @@ def register_fonts():
     STYLES = {
         "title": ParagraphStyle("MBTitle", fontName="MB-Bold", fontSize=28, leading=34, textColor=NAVY, spaceAfter=12),
         "subtitle": ParagraphStyle("MBSubtitle", fontName="MB", fontSize=13, leading=19, textColor=MUTED, spaceAfter=12),
-        "h1": ParagraphStyle("MBHeading", fontName="MB-Bold", fontSize=19, leading=24, textColor=NAVY, spaceAfter=10),
-        "h2": ParagraphStyle("MBSection", fontName="MB-Bold", fontSize=10.6, leading=14, textColor=TEAL, spaceBefore=8, spaceAfter=3),
-        "body": ParagraphStyle("MBBody", fontName="MB", fontSize=10, leading=15, textColor=NAVY, spaceAfter=6),
+        "h1": ParagraphStyle("MBHeading", fontName="MB-Bold", fontSize=15, leading=19, textColor=NAVY, spaceBefore=12, spaceAfter=5, keepWithNext=True),
+        "h2": ParagraphStyle("MBSection", fontName="MB-Bold", fontSize=10.6, leading=14, textColor=TEAL, spaceBefore=6, spaceAfter=2, keepWithNext=True),
+        "body": ParagraphStyle("MBBody", fontName="MB", fontSize=10, leading=13.8, textColor=NAVY, spaceAfter=5),
         "small": ParagraphStyle("MBSmall", fontName="MB", fontSize=8.3, leading=12, textColor=MUTED, spaceAfter=5),
         "code": ParagraphStyle("MBCode", fontName="MB-Mono", fontSize=8.1, leading=11.4, textColor=NAVY, backColor=PALE, borderPadding=4, spaceAfter=6, splitLongWords=True),
         "cell": ParagraphStyle("MBCell", fontName="MB", fontSize=8.4, leading=12, textColor=NAVY, alignment=TA_CENTER),
@@ -104,7 +104,7 @@ def table(headers, rows, widths, fills=None):
     t = Table(data, colWidths=widths, repeatRows=1, hAlign="LEFT")
     commands=[("BACKGROUND",(0,0),(-1,0),LIGHT),("VALIGN",(0,0),(-1,-1),"MIDDLE"),
               ("GRID",(0,0),(-1,-1),0.35,colors.HexColor("#cfdce1")),
-              ("TOPPADDING",(0,0),(-1,-1),6),("BOTTOMPADDING",(0,0),(-1,-1),6)]
+              ("TOPPADDING",(0,0),(-1,-1),4),("BOTTOMPADDING",(0,0),(-1,-1),4)]
     for i,fill in enumerate(fills or []):
         commands.append(("BACKGROUND",(i,1),(i,1),colors.HexColor(fill)))
     t.setStyle(TableStyle(commands))
@@ -261,7 +261,7 @@ class Manual(BaseDocTemplate):
         if isinstance(flowable,Paragraph) and flowable.style.name=="MBHeading":
             title=flowable.getPlainText()
             key=hashlib.sha256(title.encode()).hexdigest()[:16]
-            self.canv.bookmarkPage(key)
+            self.canv.bookmarkHorizontalAbsolute(key, self.frame._y + flowable.height)
             self.canv.addOutlineEntry(title,key,level=0)
             self.notify("TOCEntry",(0,title,self.page,key))
 
@@ -269,14 +269,13 @@ class Manual(BaseDocTemplate):
 def toc(story, lang):
     story.append(para("Indice" if lang=="it" else "Contents","title"))
     t=TableOfContents()
-    t.levelStyles=[ParagraphStyle("toc",fontName="MB",fontSize=9.5,leading=14,
+    t.levelStyles=[ParagraphStyle("toc",fontName="MB",fontSize=8.8,leading=11.2,
                                   leftIndent=0,rightIndent=10,textColor=NAVY)]
-    story.extend([t,PageBreak()])
+    story.extend([t,Spacer(1,5*mm)])
 
 
 def cover(story, title, sub, lang, metadata, counts):
-    story.extend([Spacer(1,1),PageBreak(),Spacer(1,18*mm),para("MULTI BACKUP","subtitle"),para(title,"title"),
-                  para(sub,"subtitle"),Spacer(1,9*mm)])
+    story.extend([Spacer(1,1),PageBreak(),para(title,"title"),para(sub,"subtitle")])
     text = (
         "Edizione di sviluppo - non certifica la RC. READY indica soltanto il perimetro documentato. "
         "Le configurazioni e gli esempi non contengono segreti. Verificare sempre la versione del proprio binario."
@@ -289,7 +288,7 @@ def cover(story, title, sub, lang, metadata, counts):
              [37*mm,77*mm,56*mm]),Spacer(1,5*mm),
        para(("Catalogo: " if lang=="it" else "Catalog: ")+str(metadata["providers"])+" provider; "+
             ", ".join(f"{STATE_LABELS[lang][k]} {v}" for k,v in sorted(counts.items())),"small"),
-       para("https://github.com/desalvo/multi-backup","small"),PageBreak()])
+       para("https://github.com/desalvo/multi-backup","small"),Spacer(1,4*mm)])
     toc(story,lang)
 
 
@@ -385,7 +384,7 @@ def add_screenshots(story, screenshots, lang, selected=None):
         if not p.is_file() or p.is_symlink() or p.stat().st_size<12000:
             raise ValueError("Missing or invalid exact-source screenshot "+filename)
         pic=Image(str(p))
-        factor=min(170*mm/pic.imageWidth,158*mm/pic.imageHeight)
+        factor=min(170*mm/pic.imageWidth,108*mm/pic.imageHeight)
         pic.drawWidth=pic.imageWidth*factor
         pic.drawHeight=pic.imageHeight*factor
         pic.hAlign="CENTER"
@@ -395,11 +394,29 @@ def add_screenshots(story, screenshots, lang, selected=None):
         else:
             caption=("Schermata della vera applicazione Rust con profilo temporaneo isolato."
                      if it else "Actual Rust application screenshot with an isolated temporary profile.")
-        story.extend([para(title,"h1"),para(caption,"small"),pic,Spacer(1,4*mm),
+        story.append(KeepTogether([para(title,"h1"),para(caption,"small"),pic,
                       para(("Le funzionalità disponibili dipendono dai ruoli qualificati; consulta le schede."
-                            if it else "Available operations depend on qualified roles; refer to provider sheets."),"small"),
-                      PageBreak()])
+                            if it else "Available operations depend on qualified roles; refer to provider sheets."),"small")]))
 
+
+def provider_chapter(story, p, localized, commands, lang, core, number, usages=None):
+    it=lang=="it"
+    story.extend([para(f"Plugin {number:02d} / {p['id']}","h1"),
+                  para(p["title"],"subtitle"),
+                  para(("Versione del core: " if it else "Core version: ")+core+
+                       ("; adapter integrato, stesso build." if it else "; built-in adapter, matching build."),"small"),
+                  para(SCOPE_LABELS[lang][p["access_scope"]]),
+                  table(["B-In","B-Out","R-In","R-Out"],[[STATE_LABELS[lang][p[f]] for f in FIELDS]],[42.5*mm]*4,
+                        [STAGE_COLORS[p[f]] for f in FIELDS])])
+    for key, a,b in (("source","Sorgente e prerequisiti","Source and prerequisites"),
+                     ("backup","Backup","Backup"),("restore","Ripristino","Restore"),
+                     ("retention","Retention e purge","Retention and purge")):
+        block(story,a if it else b,localized[key])
+    block(story,"Gestione e aggiornamento" if it else "Management and updates",
+          "Adapter integrato: aggiornare con il core; abilitare e revocare profili e grant. Non rimuovere file del binario." if it else
+          "Built-in adapter: update with core; enable or revoke profiles and grants. Do not remove binary files.")
+    block(story,"Comandi dedicati" if it else "Dedicated commands","; ".join(command_key(n) for n in commands))
+    story.append(para(p["notes"],"small"))
 
 def build_server(path, lang, metadata, catalog, workflows, general, usages, counts, screenshots, architecture, photos):
     it=lang=="it"
@@ -410,23 +427,17 @@ def build_server(path, lang, metadata, catalog, workflows, general, usages, coun
         story.append(para(section["title"][lang],"h1"))
         for b in section["blocks"]:
             block(story,b["title"][lang],b["text"][lang])
-        story.append(PageBreak())
     # Separate visual pages avoid shrinking practical instructions.
     for j,key in enumerate(("roles","chain","identity","release")):
         d=next(x for x in architecture if x["id"]==key)
         story.extend([para(d["title"][lang],"h1"),AtlasDiagram(d["levels"]),Spacer(1,4*mm),para(d["text"][lang])])
         if j<2:photo_panel(story,photos[j],lang)
-        story.append(PageBreak())
     add_screenshots(story,screenshots,lang)
     story.extend([para("Matrice dei ruoli" if it else "Role matrix","h1"),
                   para("* READY circoscritto; consultare la scheda. Non implica disponibilità in ogni GUI o coppia." if it else "* Scoped READY; see individual sheet. Does not imply all GUIs/pairs are supported.")])
-    story.extend([ReadinessChart(counts,lang),para("Conteggi dal catalogo compilato, non misure di performance." if it else "Compiled catalog counts, not performance measurements.","small"),PageBreak(),para("Tabella dei ruoli" if it else "Role table","h1")])
-    for offset in range(0,len(catalog),18):
-        if offset:
-            story.extend([PageBreak(),para("Matrice dei ruoli (continua)" if it else "Role matrix (continued)","h1")])
-        rows=[[p["id"],p["access_scope"]]+[STATE_LABELS[lang][p[f]] for f in FIELDS] for p in catalog[offset:offset+18]]
-        story.append(table(["ID","Scope","B-In","B-Out","R-In","R-Out"],rows,[35*mm,27*mm,27*mm,27*mm,27*mm,27*mm]))
-    story.append(PageBreak())
+    story.extend([ReadinessChart(counts,lang),para("Conteggi dal catalogo compilato, non misure di performance." if it else "Compiled catalog counts, not performance measurements.","small")])
+    rows=[[p["id"],p["access_scope"]]+[STATE_LABELS[lang][p[f]] for f in FIELDS] for p in catalog]
+    story.append(table(["ID","Scope","B-In","B-Out","R-In","R-Out"],rows,[35*mm,27*mm,27*mm,27*mm,27*mm,27*mm]))
     command_index={}
     for i,p in enumerate(catalog,1):
         pid=p["id"];w=workflows[pid];localized=w[lang]
@@ -452,7 +463,6 @@ def build_server(path, lang, metadata, catalog, workflows, general, usages, coun
         for n in w["commands"]:
             key=command_key(n)
             command_index.setdefault(key,[]).append(pid)
-        story.append(PageBreak())
     story.extend([para("Appendice - sintassi CLI" if it else "Appendix - CLI syntax","h1"),
                   para("Sintassi estratta dal sorgente CLI di questo build. Sostituire tutti i segnaposto; non copiare comandi distruttivi senza verifica della destinazione. I profili JSON devono seguire lo schema del relativo adapter. Le operazioni Preview richiedono laboratorio isolato." if it else
                        "Syntax from this build's CLI source. Replace all placeholders; never copy destructive commands without target verification. JSON profiles must follow the relevant adapter schema. Preview operations require isolated lab.")])
@@ -472,14 +482,12 @@ def build_architecture(path,lang,metadata,architecture,counts,screenshots,photos
                       AtlasDiagram(s["levels"]),Spacer(1,5*mm),
                       para(s["text"][lang]),
                       para("Schema logico: frecce di dipendenza/ordine, non cablaggio o topologia fisica." if it else
-                           "Logical diagram: arrows indicate dependency/order, not physical wiring or topology.","small"),PageBreak()])
+                           "Logical diagram: arrows indicate dependency/order, not physical wiring or topology.","small")])
     story.extend([para("Qualificazione dei ruoli" if it else "Role qualification","h1"),
                   ReadinessChart(counts,lang),para("Conteggi effettivi del catalogo, non benchmark." if it else "Actual catalog counts, not benchmarks.","small")])
     for photo in photos:photo_panel(story,photo,lang)
-    story.append(PageBreak())
     # Architecture UI references use the exact same source captures as the handbook.
     add_screenshots(story,screenshots,lang,("web-cluster-fixture.png","desktop-plugins.png","desktop-vault.png"))
-    story.pop()
     Manual(path,"Architecture",metadata["sha"][:12]+"  |  "+lang.upper(),lang).multiBuild(story)
 
 

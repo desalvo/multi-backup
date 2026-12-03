@@ -321,13 +321,13 @@
     "it": {
       "source": "Documento via WebDAV HTTPS autorizzato, hash indipendente; non repository CMIS completo.",
       "backup": "Anteprima: importa byte esatti e carica archivio age nuovo mediante profilo WebDAV.",
-      "restore": "R-In: recupera ciphertext e verifica age. R-Out candidato: alfresco-file-restore, documento singolo fino a 8 MiB verso UUID di cartella e nome nuovo, HTTPS, POST REST senza overwrite/autorename e GET indipendente. Nessun recupero di versioni, ACL o repository intero; collaudo vendor obbligatorio.",
+      "restore": "R-In in anteprima. R-Out READY limitato a documento singolo fino a 8 MiB, alfresco-file-restore con UUID cartella, nome nuovo, HTTPS, POST REST senza overwrite/autorename, rilettura indipendente SHA-256. CI reale Community 47110006472. Nessuna qualifica di versioni, ACL o repository intero.",
       "retention": "Conserva path e hash; policy repository/ACL e versioni non fanno parte del purge store."
     },
     "en": {
       "source": "Document through authorized HTTPS WebDAV, independent hash; not full CMIS repository.",
       "backup": "Preview: import exact bytes and upload new age archive using WebDAV profile.",
-      "restore": "R-In: recover ciphertext and verify age. Candidate R-Out: alfresco-file-restore, one document up to 8 MiB to explicit folder UUID and new name, HTTPS REST POST without overwrite/autorename and independent GET. No version history, ACL or whole repository recovery; genuine vendor acceptance required.",
+      "restore": "Preview R-In. READY R-Out limited to one document up to 8 MiB, alfresco-file-restore with folder UUID, new name, HTTPS REST POST without overwrite/autorename and independent SHA-256 readback. Genuine Community CI 47110006472. No version history, ACL or whole repository qualification.",
       "retention": "Keep path and hash; repository ACL/version policies are separate from store purge."
     },
     "commands": [
@@ -637,13 +637,13 @@
     "it": {
       "source": "Host SSH con known_hosts fissato, file remoto singolo, byte/hash attestati, chiave privata protetta.",
       "backup": "Acquisisci con profilo SSH; B-Out via SSH/SFTP ciphertext create-only con verifica indipendente.",
-      "restore": "R-In: recupera archivio cifrato in nuova directory. R-Out candidato: file singolo fino a 8 MiB, profili sorgente/destinazione separati, nuovo nome restored-, conferma host/porta/account/path, SFTP v3 OPEN con CREAT|EXCL senza TRUNC e GET indipendente; niente staging plaintext o fallback SCP legacy. Collaudo SSH e server SFTP-only obbligatorio. Candidato r275: doppia verifica a chunk, buffer massimo per chunk (1–16 MiB), trasferimento SFTP fino a 256 MiB senza spool; nuovo test reale 12 MiB, qualifica oltre 8 MiB subordinata al collaudo.",
+      "restore": "R-In: recupera archivio cifrato in nuova directory. R-Out READY file singolo con doppia verifica a chunk e SFTP v3 OPEN CREAT|EXCL, conferma esatta host/porta/account/path, rilettura indipendente; nessuno spool plaintext, nessun SCP legacy. CI reale 47110006191 con 12 MiB oltre il precedente limite di 8 MiB; limite configurato 256 MiB, non una certificazione di ogni dimensione.",
       "retention": "Conserva path/hash; non eseguire shell o cancellazioni arbitrarie via retention."
     },
     "en": {
       "source": "SSH host with pinned known_hosts, single remote file, attested bytes/hash, protected private key.",
       "backup": "Acquire using SSH profile; ciphertext create-only B-Out via SSH/SFTP with independent verification.",
-      "restore": "R-In: recover encrypted archive into new directory. Candidate R-Out: single file up to 8 MiB, distinct source/destination profiles, restored- name, exact host/port/account/path confirmation, SFTP v3 OPEN with CREAT|EXCL and no TRUNC, independent GET. No plaintext spool or legacy SCP fallback. Real SSH and SFTP-only acceptance mandatory. r275 candidate: two-pass verified chunk stream, bounded 1–16 MiB store chunks, SFTP up to 256 MiB without spool; genuine 12 MiB test added, qualification beyond 8 MiB pending.",
+      "restore": "R-In: recover encrypted archive into new directory. READY R-Out single-file with two-pass chunk verification and SFTP v3 OPEN CREAT|EXCL, exact host/port/account/path confirmation and independent readback; no plaintext spool or legacy SCP. Genuine CI 47110006191 with 12 MiB beyond the previous 8 MiB cap; configured 256 MiB bound, not certification of every size.",
       "retention": "Keep path/hash; no arbitrary shell or deletion via retention."
     },
     "commands": [

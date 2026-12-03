@@ -523,7 +523,8 @@ pub const CATALOG: &[PluginDescriptor] = &[
         "READY for genuine Kerberos KDC, VLDB and volserver with encrypted full/incremental volume dump chain and isolated new-volume byte-identical recovery on unchanged native AFS module. Mounted ciphertext B-Out/R-In remain Preview; no blanket cell/ACL/HA guarantee").with_ready_scope("openafs_real_kdc_vldb_volserver_full_incremental_age_new_volume_restore; no generic cell/ACL/HA qualification"),
     PluginDescriptor::new("alfresco", "Alfresco Content Services", DataKind::DocumentRepository, PREVIEW, PREVIEW,
         "HTTPS WebDAV document-byte access, independently pinned digest, age ciphertext and readback",
-        "Dedicated encrypted file import, unique ciphertext upload and authenticated retrieval via authorized WebDAV; not native CMIS/REST node IDs, versions, types/aspects, ACLs or repository relationships").with_restore_output_stage(PLAN),
+        "Preview encrypted WebDAV import/upload/retrieval. READY R-Out only: real Alfresco Community REST creates one new document up to 8 MiB under pinned parent UUID, no overwrite/autorename and independent node content SHA256. No versions, types/aspects, ACLs or full repository reconstruction").with_restore_output_stage(READY)
+        .with_ready_scope("alfresco_community_rest_new_document_uuid_pinned_age_sha256_rout; no version history/ACL/whole repository"),
     PluginDescriptor::new("owncloud", "ownCloud", DataKind::Files, READY, READY,
         "Exact remote byte file, independently pinned SHA256, streaming age import and authenticated ciphertext retrieval",
         "READY scoped to genuine product-attested ownCloud HTTPS conditional create-only encrypted archive B-Out/R-In, independently pinned single root-file B-In and explicit bounded 8 MiB create-only R-Out with independent SHA256 readback. No native revisions/metadata/ACL, larger remote plaintext restores, or server dispatch").with_restore_output_stage(READY)
@@ -588,7 +589,7 @@ pub const CATALOG: &[PluginDescriptor] = &[
         .with_ready_scope("oracle_rman_media_pieces_new_directory_age_verified; not database-restore/RAC/ASM/TDE"),
     PluginDescriptor::new("ssh", "OpenSSH pinned input and encrypted output", DataKind::RemoteShell, READY, READY,
         "Trusted known_hosts, expected one remote file SHA256/length, authenticated encrypted Rust B-In",
-        "READY scoped to pinned SSH known_hosts single remote file with independent length/SHA256 and age import; dedicated shell SSH or Unix shell-less SFTP encrypted create-only archive B-Out/R-In with bounded transfer and independent readback in a genuine OpenSSH lab. Dedicated R-Out via pinned OpenSSH SFTP v3 exclusive create, bounded single file, independent authenticated readback; regular SSH and forced internal-sftp tested. Candidate multichunk stream extends the initial 8 MiB scope, larger transfers pending exact-source acceptance. No recursive source, legacy SCP restore, arbitrary remote shell or application-consistent source")
+        "READY scoped to pinned SSH known_hosts single remote file with independent length/SHA256 and age import; dedicated shell SSH or Unix shell-less SFTP encrypted create-only archive B-Out/R-In with bounded transfer and independent readback in a genuine OpenSSH lab. Dedicated R-Out via pinned OpenSSH SFTP v3 exclusive create, bounded single file, independent authenticated readback; regular SSH and forced internal-sftp tested. Verified multichunk stream (real 12 MiB test), configured cap 256 MiB; no resume or arbitrary-size qualification. No recursive source, legacy SCP restore, arbitrary remote shell or application-consistent source")
         .with_restore_output_stage(READY)
         .with_ready_scope("openssh_known_hosts_one_pinned_remote_file_sha256_age_import_ciphertext_ssh_sftp_bout_rin_exclusive_sftp_single_file_rout; no recursive-sftp/legacy-scp/application-snapshot"),
     PluginDescriptor::new("sshfs", "SSHFS exact mounted RO/RW bytes and encrypted archive", DataKind::Files, READY, READY,
@@ -974,7 +975,10 @@ mod tests {
         assert_eq!(catalog_for(Mode::Restore, true).len(), 29);
         assert_eq!(catalog_for(Mode::Restore, false).len(), 35);
         for entry in CATALOG {
-            if matches!(entry.id,"proxmox"|"pbs"|"google-drive"|"onedrive"|"alfresco"|"github") {
+            if entry.id=="alfresco" {
+                assert_eq!(entry.backup_input,Stage::Preview);
+                assert_eq!(entry.restore_output,Stage::Ready);
+            } else if matches!(entry.id,"proxmox"|"pbs"|"google-drive"|"onedrive"|"github") {
                 // No unqualified native provider-side remote restore.
                 assert_eq!(entry.backup_input,
                     if matches!(entry.id,"s3"|"ssh"|"webdav"|"mail-server"|"hdfs"|"github"|"pbs"){Stage::Ready}else{Stage::Preview});
@@ -1230,7 +1234,7 @@ mod tests {
             assert_eq!(d.backup_input, if matches!(id,"lustre"|"hdfs"|"afs"|"owncloud"|"nextcloud"){Stage::Ready}else if matches!(id,"gpfs"|"afs"|"google-drive"|"onedrive"|"owncloud"|"nextcloud"|"hdfs"|"alfresco"){Stage::Preview}else{Stage::Planned}, "{id}");
             assert_eq!(d.backup_output, if matches!(id,"lustre"|"hdfs"|"owncloud"|"nextcloud"){Stage::Ready}else if matches!(id,"afs"|"gpfs"|"google-drive"|"onedrive"|"hdfs"|"alfresco"){Stage::Preview}else{Stage::Planned}, "{id}");
             assert_eq!(d.restore_input, if matches!(id,"lustre"|"hdfs"|"owncloud"|"nextcloud"){Stage::Ready}else if matches!(id,"afs"|"gpfs"|"google-drive"|"onedrive"|"hdfs"|"alfresco"){Stage::Preview}else{Stage::Planned}, "{id}");
-            assert_eq!(d.restore_output, if matches!(id,"lustre"|"afs"|"owncloud"|"nextcloud"|"hdfs"){Stage::Ready}else if matches!(id,"gpfs"|"afs"){Stage::Preview}else{Stage::Planned}, "{id}");
+            assert_eq!(d.restore_output, if matches!(id,"lustre"|"afs"|"owncloud"|"nextcloud"|"hdfs"|"alfresco"){Stage::Ready}else if matches!(id,"gpfs"|"afs"){Stage::Preview}else{Stage::Planned}, "{id}");
             assert!(!plan(Mode::Backup, id, "anti-ransomware-vault").unwrap().executable);
             assert!(!plan(Mode::Restore, "anti-ransomware-vault", id).unwrap().executable);
         }
