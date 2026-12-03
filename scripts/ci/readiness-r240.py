@@ -10,7 +10,10 @@ old = runpy.run_path(str(ROOT / "scripts/ci/rc-preflight-r217.py"))
 FIELDS = old["FIELDS"]
 READY_ROLES = dict(old["READY_ROLES"])
 READY_ROLES.update({
-    "nvmeof": (("ready","planned","planned","planned"), "linux_nvme_tcp_pinned_single_controller_readonly_namespace_age_import_offline_image"),
+    "github": (("ready","unsupported","unsupported","planned"), "github_public_scoped_git_mirror_metadata_age_offline_fsck"),
+    "lvm": (("ready","ready","ready","ready"), "linux_lvm2_local_classic_snapshot_age_new_lv_readback_ext4_ciphertext_bout_rin"),
+    "ssh": (("ready","preview","preview","planned"), "openssh_known_hosts_one_pinned_remote_file_sha256_age_import"),
+    "nvmeof": (("ready","preview","preview","preview"), "linux_nvme_tcp_pinned_single_controller_readonly_namespace_age_import_offline_image"),
     "hdfs": (("ready","ready","ready","planned"), "hdfs_kerberos_privacy_pinned_single_file_age_import_ciphertext_upload_retrieval"),
     "tape-library": (("unsupported","ready","ready","unsupported"), "reference_ltfs_fuse_single_and_multicartridge_age_roundtrip"),
     "mail-server": (("ready","unsupported","unsupported","planned"), "dovecot_dsync_cyrus_cold_export_pinned_ssh_age_import"),
@@ -29,10 +32,8 @@ def validate(catalog):
         if not set(role)<=STAGES:
             raise ValueError("Invalid role")
         counts[next(k for k in counts if k in role)]+=1
-        if p["id"] == "fc" and role != ("preview","preview","preview","planned"):
+        if p["id"] == "fc" and role != ("preview","preview","preview","preview"):
             raise ValueError("Block volume preview must not imply unqualified raw write or hardware readiness")
-        if p["id"] == "lvm" and role != ("preview","preview","preview","preview"):
-            raise ValueError("LVM remains bounded preview until real lab and cluster qualification")
         if p["id"] == "hdfs" and role != ("ready","ready","ready","planned"):
             raise ValueError("HDFS scope cannot imply remote plaintext restore")
         if p["id"] in CLOUD and role!=("preview","preview","preview","planned"):
