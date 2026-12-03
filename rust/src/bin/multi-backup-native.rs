@@ -250,8 +250,7 @@ fn accepted(args: &BTreeMap<&str, &str>, known: &[&str]) -> Result<(), String> {
     Ok(())
 }
 
-fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    let args: Vec<_> = env::args().skip(1).collect();
+fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     if args.len() == 1 && args[0] == "--version" {
         println!("multi-backup-native {}-r057-native-preview (build {})",env!("CARGO_PKG_VERSION"),match option_env!("GITHUB_SHA"){Some(v)=>v,None=>"local"});
         return Ok(());
@@ -2534,8 +2533,36 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     }
     Ok(())
 }
+fn diagnostic_provider(command:&str)->Option<&str>{
+    // Match only the fixed catalog or fixed expansion identifiers; never
+    // serialize an arbitrary command, CLI argument or user-chosen label.
+    plugins::CATALOG.iter().map(|p|p.id)
+        .chain(["swift","rados","ftps","rsync","azure-blob","gcs","https","openzfs","btrfs","removable-disk"])
+        .filter(|id|command.strip_prefix(*id).is_some_and(|rest|rest.is_empty()||rest.starts_with('-')))
+        .max_by_key(|id|id.len())
+}
+fn dispatch(args:Vec<String>)->Result<(),Box<dyn std::error::Error+Send+Sync>>{
+    use multi_backup_core::plugin_diagnostics::{self as diag,Session,Phase};
+    if args.first().map(String::as_str)!=Some("diagnostics"){return run(args);}
+    match args.get(1).map(String::as_str){
+        Some("run") if args.len()>=7&&args[2]=="--directory"&&args[4]=="--"&&args[5]=="plugins"=>{
+            let session=Session::start(true,Path::new(&args[3]))?.ok_or("Missing enabled diagnostic session")?;
+            eprintln!("Diagnostic session: {}",session.id());
+            let provider=diagnostic_provider(&args[6]);
+            let command=args[5..].to_vec();
+            let result=session.scope(||diag::observe(Phase::PluginCommand,provider,||run(command)));
+            session.finish(result.is_ok());
+            if session.capture_failed(){eprintln!("Warning: diagnostic capture incomplete");}
+            result
+        }
+        Some("export") if args.len()==8&&args[2]=="--directory"&&args[4]=="--session"&&args[6]=="--output"=>{
+            diag::export_to(Path::new(&args[3]),&args[5],Path::new(&args[7]))
+        }
+        _=>Err("Usage: diagnostics run --directory PRIVATE_DIR -- plugins COMMAND ... | diagnostics export --directory PRIVATE_DIR --session ID --output NEW_PRIVATE_FILE".into())
+    }
+}
 fn main() {
-    if let Err(error) = run() {
+    if let Err(error) = dispatch(env::args().skip(1).collect()) {
         eprintln!("Multi Backup native archive error: {error}");
         process::exit(2);
     }
