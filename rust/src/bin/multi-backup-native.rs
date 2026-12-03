@@ -80,6 +80,8 @@ fn usage() -> &'static str {
        multi-backup-native plugins iscsi-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--json] (read-only attested iSCSI LUN to age chunks)\n\
        multi-backup-native plugins iscsi-restore-image --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json] (offline raw image only; never writes to a LUN)\n\
        multi-backup-native plugins iscsi-restore-new-tgt --root STORE --identity AGE_KEY --id BACKUP_ID --backing-dir EXISTING_PRIVATE_DIR --target-iqn UNIQUE_IQN --target-id HIGH_ID [--json] (localhost Linux TGT only: NEW LUN, SHA256 readback)\n\
+       multi-backup-native plugins rbd-output-backup --source DIR --pool POOL --image NEW --fsid FSID --confirm-new-image NEW-ARCHIVE:FSID:POOL/NEW --recipient AGE_RECIPIENT --identity AGE_KEY [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins rbd-output-restore --receipt OWNER_ONLY.json --identity AGE_KEY --destination NEW_DIR [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins rbd-snapshot-backup --snapshot-json PRIVATE.json --root STORE --identity AGE_KEY --label LABEL [--json]\n\
        multi-backup-native plugins rbd-restore-new --root STORE --identity AGE_KEY --id HASH --pool POOL --image NEW --confirm-new-image POOL/NEW [--json]\n\
        multi-backup-native plugins oracle-rman-media-backup --pieces RMAN_PIECES_DIR --root EXISTING_AGE_STORE --identity AGE_PRIVATE --label NAME [--json] (native encrypted RMAN piece importer; RMAN job executed separately)\n\
@@ -563,6 +565,22 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             required(&flags,"--target-iqn")?,tid)?;
         if json{println!("{}",serde_json::to_string_pretty(&r)?);}
         else{println!("Created and readback-verified NEW loopback iSCSI LUN: {}",r.device);}
+        return Ok(());
+    }
+    if family=="plugins" && matches!(command,"rbd-output-backup"|"rbd-output-restore") {
+        if password_stdin{return Err("RBD archive requires explicit identity and cluster receipt".into());}
+        let backup=command.ends_with("-backup");
+        if backup{accepted(&flags,&["--source","--pool","--image","--fsid","--confirm-new-image","--recipient","--identity","--max-transfer-bps"])?;}else{accepted(&flags,&["--receipt","--identity","--destination","--max-transfer-bps"])?;}
+        let key=Path::new(required(&flags,"--identity")?);
+        let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
+        if backup{
+            let receipt=rbd_native::backup_archive(Path::new(required(&flags,"--source")?),required(&flags,"--pool")?,required(&flags,"--image")?,required(&flags,"--fsid")?,required(&flags,"--confirm-new-image")?,required(&flags,"--recipient")?,key,&limits)?;
+            println!("{}",serde_json::to_string_pretty(&receipt)?);
+        }else{
+            let pin=rbd_native::ArchivePin::load(Path::new(required(&flags,"--receipt")?))?;
+            let n=rbd_native::restore_archive(&pin,key,Path::new(required(&flags,"--destination")?),&limits)?;
+            println!("{}",serde_json::json!({"provider":"rbd","verified":true,"restored_members":n}));
+        }
         return Ok(());
     }
     if family=="plugins" && command=="rbd-snapshot-backup" {
