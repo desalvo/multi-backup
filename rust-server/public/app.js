@@ -771,6 +771,60 @@ async function refreshDynamicPlugins(rescan=false){
 document.getElementById("dynamic-plugins-rescan").addEventListener("click",()=>refreshDynamicPlugins(true));
 refreshDynamicPlugins();
 
+let managedPluginState=null;
+let pluginActionBusy=false;
+function pluginActionButton(label,action,id,release=null){
+  const button=el("button",label);button.type="button";
+  button.addEventListener("click",async()=>{
+    if(pluginActionBusy||!managedPluginState)return;
+    const generation=managedPluginState.generation;
+    const detail=release?"\nVersione: "+release.version+"\nSHA-256 pacchetto: "+release.package_sha256+
+      "\nFirmatario: "+release.signer+"\nRuoli: "+release.roles.join(", "):"";
+    if(!window.confirm(label+" "+id+"?"+detail+"\nL'autorizzazione locale esatta resta obbligatoria. Nessun job dinamico sarà avviato."))return;
+    pluginActionBusy=true;button.disabled=true;
+    const status=document.getElementById("plugin-managed-status");
+    try{
+      const response=await fetch("/api/plugins/dynamic/manage",{
+        method:"POST",credentials:"same-origin",headers:{"X-CSRF-Token":csrf,"Content-Type":"application/json"},
+        body:JSON.stringify({action,id,generation,version:release?.version??null,package_sha256:release?.package_sha256??null})
+      });
+      if(!response.ok)throw new Error("Operazione rifiutata. Verificare autorizzazione locale, versione e catalogo.");
+      await refreshPluginCatalog();
+      status.textContent="Operazione completata · "+status.textContent;
+    }catch(error){status.textContent=error.message;}
+    finally{pluginActionBusy=false;button.disabled=false;}
+  });
+  return button;
+}
+async function refreshManagedPlugins(){
+  const status=document.getElementById("plugin-managed-status");
+  const list=document.getElementById("plugin-managed-list");
+  managedPluginState=null;list.replaceChildren();
+  try{
+    const response=await fetch("/api/plugins/dynamic/managed",{credentials:"same-origin"});
+    if(!response.ok){status.textContent="Store non disponibile o accesso non autorizzato";return;}
+    const body=await response.json();
+    if(!body.configured){status.textContent="Store transazionale non configurato";return;}
+    managedPluginState=body.state;
+    status.textContent="Generazione "+body.state.generation+" · esecuzione dinamica disabilitata";
+    for(const [id,entry] of Object.entries(body.state.entries)){
+      const item=el("div","");
+      const verified=body.state.verified[id];
+      item.append(el("strong",id+" · "+entry.current.version),
+        el("p",entry.removed?"Rimosso (pacchetto conservato per recupero)":(entry.enabled?"Abilitato":"Disabilitato")+
+        (verified?" · firma e approvazione verificate":" · verifica/autorizzazione non valida")));
+      if(!entry.removed){
+        const actions=el("div","");actions.className="controls";
+        if(entry.enabled)actions.append(pluginActionButton("Disabilita","disable",id));
+        else actions.append(pluginActionButton("Abilita","enable",id));
+        actions.append(pluginActionButton("Rimuovi","remove",id));
+        if(entry.previous)actions.append(pluginActionButton("Rollback a "+entry.previous.version,"rollback",id));
+        item.append(actions);
+      }
+      list.append(item);
+    }
+  }catch(_){status.textContent="Store transazionale non disponibile";}
+}
 async function refreshPluginCatalog(force=false){
   const status=document.getElementById("plugin-catalog-status");
   const list=document.getElementById("plugin-catalog-list");
@@ -780,6 +834,7 @@ async function refreshPluginCatalog(force=false){
   refresh.disabled=true;
   list.replaceChildren();banner.replaceChildren();banner.hidden=true;
   try{
+    await refreshManagedPlugins();
     if(force){
       const result=await fetch("/api/plugins/dynamic/catalog/refresh",{
         method:"POST",credentials:"same-origin",headers:{"X-CSRF-Token":csrf}
@@ -804,6 +859,11 @@ async function refreshPluginCatalog(force=false){
         el("p","Installato: "+(entry.installed_version||"—")+" · disponibile: "+r.version+
         " · core "+r.core_min+" – < "+r.core_max_exclusive+" · ABI "+r.abi+" · "+r.os+"/"+r.arch),
         el("p","Ruoli: "+r.roles.join(", ")));
+      if(body.management_enabled&&managedPluginState&&["available","update_available"].includes(entry.status)){
+        const managed=managedPluginState.entries[r.id];
+        if(!managed||managed.removed)item.append(pluginActionButton("Installa","install",r.id,r));
+        else if(managed.current.version!==r.version)item.append(pluginActionButton("Aggiorna","update",r.id,r));
+      }
       list.append(item);
     }
     if(updates){
