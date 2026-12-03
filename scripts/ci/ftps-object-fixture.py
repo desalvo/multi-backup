@@ -9,6 +9,8 @@ root=Path(sys.argv[1])
 creds=json.loads((root/"credential.json").read_text())
 auth=DummyAuthorizer()
 auth.add_user(creds["username"],creds["password"],str(root/"remote"),perm="elr")
+writer=json.loads((root/"writer.json").read_text())
+auth.add_user(writer["username"],writer["password"],str(root/"remote"),perm="elrw")
 kind=sys.argv[2]
 class Secure(TLS_FTPHandler):
     def log(self,*a,**k): pass

@@ -25,6 +25,7 @@ mkdir "$W/remote"
 dd if=/dev/urandom of="$W/remote/source.bin" bs=1M count=3 status=none
 jq -n --arg password "$(openssl rand -hex 32)" '{username:"backup",password:$password}' > "$W/credential.json"
 jq '.password="wrong-password"' "$W/credential.json" > "$W/wrong.json"
+jq -n --arg password "$(openssl rand -hex 32)" '{username:"writer",password:$password}' > "$W/writer.json"
 python3 scripts/ci/ftps-object-fixture.py "$W" tls >/dev/null 2>&1 & P=$!
 python3 scripts/ci/ftps-object-fixture.py "$W" plain >/dev/null 2>&1 & Q=$!
 for i in $(seq 1 50);do test -s "$W/tls.port" && test -s "$W/plain.port" && break;sleep .1;done
@@ -64,3 +65,43 @@ recover "$W/identity" > "$W/rin.json"
 cmp "$W/source.age" "$W/recovered.age"
 if recover "$W/identity" >/dev/null 2>&1;then echo 'FAIL duplicate R-In';exit 1;fi
 echo 'PASS genuine explicit FTPS TLS control and data, B-In/R-In, plaintext FTP downgrade refused, wrong auth/hash/key and duplicate refusal'
+
+# Explicit FTPS STOU uses a server-created unique filename, not a fixed STOR.
+profile "$TLS" archive-fixture.age writer upload
+profile "$TLS" archive-fixture.age credential forbidden-write
+CONF="NEW-FTPS-UNIQUE:127.0.0.1:$TLS:/:archive-fixture.age"
+upload(){
+ "$CLI" plugins ftps-archive-upload --config "$W/$1.json" --archive "$W/source.age" --identity "$2" \
+ --expected-bytes "$CBYTES" --expected-sha256 "$CSHA" --confirm-target "$3" --json
+}
+if upload forbidden-write "$W/identity" "$CONF" >/dev/null 2>&1;then echo 'FAIL readonly account';exit 1;fi
+if upload upload "$W/wrong-key" "$CONF" >/dev/null 2>&1;then echo 'FAIL wrong key';exit 1;fi
+if upload upload "$W/identity" WRONG >/dev/null 2>&1;then echo 'FAIL wrong confirmation';exit 1;fi
+# A sentinel with the exact prefix must never change.
+printf 'must not overwrite\n' > "$W/remote/archive-fixture.age"
+upload upload "$W/identity" "$CONF" > "$W/bout.json"
+AP=$(jq -er .remote_path "$W/bout.json")
+[[ "$AP" == /archive-fixture.age* && "$AP" != /archive-fixture.age ]]
+cmp "$W/source.age" "$W/remote$AP"
+test "$(cat "$W/remote/archive-fixture.age")" = 'must not overwrite'
+profile "$TLS" "$(basename "$AP")" credential remote-archive
+"$CLI" plugins ftps-archive-recover --config "$W/remote-archive.json" --expected-bytes "$CBYTES" \
+ --expected-sha256 "$CSHA" --identity "$W/identity" --destination "$W/remote-recovered.age" --json > "$W/remote-rin.json"
+cmp "$W/source.age" "$W/remote-recovered.age"
+profile "$TLS" restored-fixture.bin writer restore
+RCONF="NEW-FTPS-UNIQUE:127.0.0.1:$TLS:/:restored-fixture.bin"
+restore(){
+ "$CLI" plugins ftps-object-restore --config "$W/restore.json" --archive "$W/remote-recovered.age" \
+ --identity "$W/identity" --expected-bytes "$BYTES" --expected-sha256 "$SHA" --confirm-target "$RCONF" --json
+}
+restore > "$W/rout.json"
+RP=$(jq -er .remote_path "$W/rout.json")
+cmp "$W/remote/source.bin" "$W/remote$RP"
+restore > "$W/race1.json" & A=$!
+restore > "$W/race2.json" & B=$!
+wait "$A";wait "$B"
+R1=$(jq -er .remote_path "$W/race1.json");R2=$(jq -er .remote_path "$W/race2.json")
+test "$R1" != "$R2" && test "$R1" != "$RP" && test "$R2" != "$RP"
+cmp "$W/remote/source.bin" "$W/remote$R1";cmp "$W/remote/source.bin" "$W/remote$R2"
+cmp "$W/remote/source.bin" "$W/remote$RP"
+echo 'PASS genuine explicit FTPS all four roles with STOU server-assigned distinct concurrent names, sentinel preserved and independent readback'

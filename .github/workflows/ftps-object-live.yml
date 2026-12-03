@@ -4,6 +4,7 @@ on:
     branches: ["feature/**"]
     paths:
       - "rust/src/ftps_object.rs"
+      - "rust/src/ftps_unique_helper.py"
       - "rust/src/bin/multi-backup-native.rs"
       - "scripts/ci/ftps-object-*"
       - ".github/workflows/ftps-object-live.yml"
