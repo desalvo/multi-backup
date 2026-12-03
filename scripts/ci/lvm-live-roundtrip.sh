@@ -57,6 +57,15 @@ id="$(jq -er .backup_id "$W/backup.json")"
 "$CLI" plugins lvm-restore-image --root "$W/store" --identity "$W/key" --id "$id" --destination "$W/image" --json
 actual="$(find "$W/image" -type f -name '*.raw' -print -quit)"
 cmp "$actual" "$W/expected.raw"
+jq '.volume|{vg,vg_uuid,mode,lv:"mbrestore_fixture"}' "$W/snapshot.json" > "$W/newlv.json"
+confirm="NEW-LV:$(jq -r .vg_uuid "$W/newlv.json")/mbrestore_fixture"
+if "$CLI" plugins lvm-restore-new-lv --config "$W/newlv.json" --root "$W/store" --identity "$W/key" --id "$id" --confirm-target wrong;then echo 'FAIL wrong confirmation';exit 1;fi
+test ! -e "/dev/$VG/mbrestore_fixture"
+"$CLI" plugins lvm-restore-new-lv --config "$W/newlv.json" --root "$W/store" --identity "$W/key" --id "$id" --confirm-target "$confirm" --json > "$W/newlv-receipt.json"
+jq -e '.created_new_lv and .verified_block_readback' "$W/newlv-receipt.json"
+cmp "/dev/$VG/mbrestore_fixture" "$W/expected.raw"
+if "$CLI" plugins lvm-restore-new-lv --config "$W/newlv.json" --root "$W/store" --identity "$W/key" --id "$id" --confirm-target "$confirm";then echo 'FAIL existing LV overwrite';exit 1;fi
+cmp "/dev/$VG/mbrestore_fixture" "$W/expected.raw"
 jq '.volume.mode="cluster-shared"' "$W/snapshot.json" > "$W/wrong-mode.json"
 if "$CLI" plugins lvm-snapshot-backup --snapshot-json "$W/wrong-mode.json" --root "$W/store" --identity "$W/key" --label reject; then echo 'FAIL local VG accepted as clustered';exit 1;fi
 jq '.sha256=("0"*64)' "$W/snapshot.json" > "$W/wrong-sha.json"
