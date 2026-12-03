@@ -326,7 +326,7 @@ CHAPTERS = {
     [
       "Connettori",
       "RBD, PBS e Kubernetes: archivi e risorse",
-      "Nuovi percorsi dedicati in anteprima, senza sovrascrittura.",
+      "Percorsi dedicati senza sovrascrittura; RBD e Service Kubernetes collaudati.",
       [
         "RBD: rbd-output-backup crea una nuova immagine che contiene solo l'archivio age, senza mapping. La ricevuta privata conserva FSID, pool, nome e ID immutabile dell'immagine, byte e SHA256; rbd-output-restore verifica identità, padding e digest prima del recupero in nuova directory. Il ripristino di un disco raw resta un percorso distinto.",
         "PBS: pbs-output-backup invia un'immagine di ciphertext age con gruppo host casuale, snapshot fissato, limite di banda e due identità distinte. La rilettura tramite client ufficiale e la verifica age devono riuscire prima della ricevuta. I dati non vengono mai inviati in chiaro; non equivale a restore di VM/CT o WORM.",
@@ -337,7 +337,7 @@ CHAPTERS = {
         "Conferma la nuova destinazione e applica i limiti di trasferimento.",
         "Controlla il risultato e prova il ripristino su una destinazione nuova."
       ],
-      "Le nuove operazioni sono Preview in attesa di qualificazione reale; OKD/OpenShift, multipath e ripristino VM/CT completi non sono certificati.",
+      "RBD e Service ClusterIP hanno superato i laboratori reali dedicati; PBS resta Preview. OKD/OpenShift, multipath e ripristino VM/CT completi non sono certificati.",
       ["diagram",["Sorgente","Cifratura / manifest","Destinazione nuova","Verifica"]]
     ],
     [
@@ -897,7 +897,7 @@ CHAPTERS = {
     [
       "Connectors",
       "RBD, PBS and Kubernetes: archives and resources",
-      "Dedicated create-only preview paths.",
+      "Dedicated create-only paths; RBD and Kubernetes Services tested.",
       [
         "RBD: rbd-output-backup creates a new image containing only the age archive, without mapping. The private receipt pins FSID, pool, name, immutable image ID, bytes and SHA256; rbd-output-restore verifies identity, padding and digest before recovery to a new directory. Raw guest-disk recovery is separate.",
         "PBS: pbs-output-backup uploads an age ciphertext image with random host group, pinned snapshot, bandwidth limit and two distinct principals. Official-client readback and age authentication must pass before receipt issuance. No plaintext upload; not full VM/CT recovery or WORM.",
@@ -908,7 +908,7 @@ CHAPTERS = {
         "Confirm a new target and apply transfer limits.",
         "Inspect the result and test recovery into a new destination."
       ],
-      "New roles remain Preview pending genuine qualification; OKD/OpenShift, multipath and full VM/CT recovery are not certified.",
+      "RBD and ClusterIP Services passed their genuine dedicated labs; PBS remains Preview. OKD/OpenShift, multipath and full VM/CT recovery are not certified.",
       ["diagram",["Source","Ciphertext / manifest","New destination","Verification"]]
     ],
     [
