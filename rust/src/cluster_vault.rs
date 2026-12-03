@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 
 type Res<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 type Auth = Hmac<Sha256>;
-const MAX_SHARD: usize = 8 * 1024 * 1024;
+const MAX_SHARD: usize = 32 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -21,12 +21,19 @@ pub enum FailureDomain { Server, Site }
 pub struct Profile { pub k: usize, pub m: usize, pub failure_domain: FailureDomain }
 impl Profile {
     pub fn validate(self) -> Res<()> {
-        if !(2..=8).contains(&self.k) || !(1..=2).contains(&self.m) {
-            return Err("Unsupported cluster EC profile; use k=2..8 and m=1..2".into());
+        if !(2..=8).contains(&self.k) || !(1..=4).contains(&self.m) {
+            return Err("Unsupported cluster EC profile; use k=2..8 and m=1..4".into());
         }
         Ok(())
     }
     pub fn total(self) -> Res<usize> { self.validate()?; Ok(self.k+self.m) }
+}
+
+/// All valid profiles for the currently eligible independently enrolled domains.
+/// UI may sort by data efficiency or protection; no silent degradation.
+pub fn available_profiles(domains: usize, failure_domain: FailureDomain) -> Vec<Profile> {
+    (2..=8).flat_map(|k| (1..=4).map(move |m| Profile{k,m,failure_domain}))
+        .filter(|p| p.k+p.m<=domains).collect()
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -112,7 +119,7 @@ pub struct Manifest {
 pub struct SignedManifest { pub manifest: Manifest, pub mac: String }
 
 fn authenticate(m: &Manifest, key: &[u8;32]) -> Res<Auth> {
-    let mut mac=Auth::new_from_slice(key)?;
+    let mut mac=<Auth as Mac>::new_from_slice(key).map_err(|_| "Invalid HMAC key")?;
     mac.update(b"multi-backup/cluster-vault/manifest/v1\0");
     mac.update(&serde_json::to_vec(m)?);
     Ok(mac)
@@ -196,19 +203,22 @@ pub fn recover(signed: &SignedManifest, expected_vault: &str, expected_stripe: &
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn targets()->Vec<Target> {(0..10).map(|i|Target{storage_id:format!("disk-{i}"),
+    fn targets()->Vec<Target> {(0..12).map(|i|Target{storage_id:format!("disk-{i}"),
         hostname:format!("node-{i}.site-{i}.example"),site:format!("site-{i}.example")}).collect()}
     #[test] fn all_profiles_and_erasure_patterns() {
-        for k in 2..=8 { for m in 1..=2 {
+        for k in 2..=8 { for m in 1..=4 {
             let p=Profile{k,m,failure_domain:FailureDomain::Server};
             let data:Vec<_>=(0..k).map(|i| vec![i as u8+1; 257+i*13]).collect();
             let (meta,shards)=encode(p,"vault","stripe",1,&targets(),&data,&[9;32]).unwrap();
             let intact:Vec<_>=shards.iter().cloned().map(Some).collect();
-            for a in 0..k+m { for b in a..k+m {
-                if m==1 && a!=b {continue;}
-                let mut damaged=intact.clone(); damaged[a]=None; damaged[b]=None;
+            for mask in 0u32..(1u32<<(k+m)) {
+                if mask.count_ones() as usize > m {continue;}
+                let mut damaged=intact.clone();
+                for (i,slot) in damaged.iter_mut().enumerate() {
+                    if mask & (1<<i)!=0 {*slot=None;}
+                }
                 assert_eq!(recover(&meta,"vault","stripe",1,&damaged,&[9;32]).unwrap(),shards);
-            }}
+            }
             let mut damaged=intact.clone();
             for slot in damaged.iter_mut().take(m+1) {*slot=None;}
             assert!(recover(&meta,"vault","stripe",1,&damaged,&[9;32]).is_err());
@@ -219,6 +229,12 @@ mod tests {
             let mut tampered=meta.clone();tampered.manifest.shards[0].length-=1;
             assert!(recover(&tampered,"vault","stripe",1,&intact,&[9;32]).is_err());
         }}
+    }
+    #[test] fn profiles_match_domain_capacity() {
+        assert_eq!(available_profiles(2,FailureDomain::Server).len(),0);
+        assert_eq!(available_profiles(3,FailureDomain::Server),vec![Profile{k:2,m:1,failure_domain:FailureDomain::Server}]);
+        assert_eq!(available_profiles(12,FailureDomain::Site).len(),28);
+        assert!(!available_profiles(10,FailureDomain::Server).iter().any(|p|p.k==8&&p.m==4));
     }
     #[test] fn distinct_domains_and_no_duplicate_disks() {
         let p=Profile{k:2,m:1,failure_domain:FailureDomain::Site};
