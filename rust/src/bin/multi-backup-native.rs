@@ -2571,10 +2571,13 @@ fn dispatch(args:Vec<String>)->Result<(),Box<dyn std::error::Error+Send+Sync>>{
             if session.capture_failed(){eprintln!("Warning: diagnostic capture incomplete");}
             result
         }
+        Some("export") if args.len()==10&&args[2]=="--directory"&&args[4]=="--session"&&args[6]=="--output"&&args[8]=="--recipient"=>{
+            diag::export_to_age(Path::new(&args[3]),&args[5],Path::new(&args[7]),&args[9])
+        }
         Some("export") if args.len()==8&&args[2]=="--directory"&&args[4]=="--session"&&args[6]=="--output"=>{
             diag::export_to(Path::new(&args[3]),&args[5],Path::new(&args[7]))
         }
-        _=>Err("Usage: diagnostics run --directory PRIVATE_DIR -- plugins COMMAND ... | diagnostics export --directory PRIVATE_DIR --session ID --output NEW_PRIVATE_FILE".into())
+        _=>Err("Usage: diagnostics run --directory PRIVATE_DIR -- plugins COMMAND ... | diagnostics export --directory PRIVATE_DIR --session ID --output NEW_PRIVATE_FILE [--recipient AGE_PUBLIC_KEY]".into())
     }
 }
 fn main() {
