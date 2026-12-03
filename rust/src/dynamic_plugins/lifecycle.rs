@@ -41,6 +41,23 @@ pub struct Snapshot{
     pub generation:u64,pub bundle_initialized:bool,pub entries:BTreeMap<String,Entry>,pub inventory:Inventory,
     pub verified:BTreeMap<String,bool>,
 }
+impl Snapshot{
+    /// Data-only advertisement for a future authenticated replica scheduler.
+    /// A lease-time local recheck is mandatory; inventory is not execution permission.
+    pub fn admission_inventory(&self)->Inventory{
+        let mut inventory=Inventory::default();
+        for (name,entry) in &self.entries{
+            if !entry.enabled||entry.removed||entry.draining{continue}
+            if self.verified.get(name)==Some(&true){
+                if let Some(module)=self.inventory.modules.get(name){
+                    inventory.modules.insert(name.clone(),module.clone());continue
+                }
+            }
+            inventory.rejected+=1;
+        }
+        inventory
+    }
+}
 #[derive(Clone,Copy,Debug,Deserialize,Serialize,PartialEq,Eq)]
 #[serde(rename_all="snake_case")]
 pub enum Action{Install,Update,Enable,Disable,Remove,Rollback,Drain}
@@ -610,7 +627,9 @@ mod tests{
         let offline=|_:&Release|->Result<Vec<u8>>{Err("network not expected".into())};
         assert!(store.apply_with(&request(Action::Disable,1,None),"stable",150,None,&offline).is_err());
         store.apply_with(&request(Action::Drain,1,None),"stable",150,None,&offline).unwrap();
-        assert!(store.snapshot("stable").unwrap().entries[&one.id].draining);
+        let drained=store.snapshot("stable").unwrap();
+        assert!(drained.entries[&one.id].draining);
+        assert!(drained.admission_inventory().modules.is_empty());
         assert!(store.admit(&one.id,"b-in","stable").is_err());
         assert!(store.apply_with(&request(Action::Disable,2,None),"stable",150,None,&offline).is_err());
         drop(concurrent);drop(job);
