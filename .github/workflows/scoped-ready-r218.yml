@@ -1,4 +1,4 @@
-name: Multi Backup r218 - 25 bounded READY in 37-provider catalog and POSIX acceptance
+name: Multi Backup r218 - 26 bounded READY in 37-provider catalog and POSIX acceptance
 on:
   workflow_call:
   workflow_dispatch:
@@ -39,6 +39,11 @@ jobs:
           set -euo pipefail
           test "$VC" = success && test "$VMDK" = success && test "$CLOUD" = success && test "$HDFS" = success && test "$GITHUB_SCOPE" = success && test "$SSH_OUT" = success && test "$DAV_VENDOR" = success
       - uses: actions/checkout@v4
+      - name: Require exact historically qualified OpenAFS adapter and cell fixture
+        run: |
+          test "$(git hash-object rust/src/afs_volume.rs)" = 2df693ce5b6dac442f836abbf0f87b4bffbd1fd9
+          test "$(git hash-object scripts/test-real-afs-cell.sh)" = 98cbdd9d0b2dc27912a18a759dd003e65de0c707
+          echo 'AFS bounded volume field proof 43747477666; changed source requires new real cell qualification.' >> "$GITHUB_STEP_SUMMARY"
       - name: Real age and native executable prerequisites
         run: |
           set -euo pipefail
@@ -52,6 +57,8 @@ jobs:
           cargo test --locked --manifest-path rust/Cargo.toml --lib execution_policy
           cargo test --locked --manifest-path rust/Cargo.toml --lib plugin_executor
           cargo test --locked --manifest-path rust/Cargo.toml --test plugin_dispatch_roundtrip -- --nocapture
+      - name: Verify receipt-bound Dropbox ciphertext recovery
+        run: cargo test --locked --manifest-path rust/Cargo.toml --lib dropbox_client::recovery_tests -- --ignored
       - name: Check compiled native catalog matches the current audited role matrix
         run: |
           set -euo pipefail
@@ -81,7 +88,7 @@ jobs:
               p=json.load(open('/tmp/posix-'+mode+'.json'))
               assert p['executable'] and not p['preview_executable']
               assert p['confirmation_required_before_writes']
-          print('PASS r218 compiled Rust catalog: 25 candidate scoped READY providers and 12 not READY')
+          print('PASS r218 compiled Rust catalog: 26 candidate scoped READY providers and 11 not READY')
           PY
           python3 scripts/ci/readiness-r240.py --catalog /tmp/mb-r215.json --out plugin-readiness
       - uses: actions/upload-artifact@v4
