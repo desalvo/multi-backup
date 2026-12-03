@@ -541,10 +541,10 @@ pub const CATALOG: &[PluginDescriptor] = &[
         .with_ready_scope("linux_tgt_loopback_readonly_pinned_snapshot_new_lun_readback; no remote-san/multipath/fencing"),
     PluginDescriptor::new("fc", "Fibre Channel single-path RO LUN (preview)", DataKind::BlockTransport, PREVIEW, PLAN,
         "Externally quiesced read-only FC LUN, pinned initiator/target WWPN, LUN, WWID, bytes and SHA256",
-        "Dedicated Linux CLI preview: authenticated kernel FC topology and read-only block descriptor, encrypted full snapshot and NEW offline raw image recovery. Synthetic topology tests only; no physical FC qualification, multipath, LVM execution, zoning or remote LUN creation. Generic dispatch remains disabled").with_san_lvm(),
+        "Dedicated Linux CLI preview: authenticated kernel FC topology and read-only block descriptor, encrypted full snapshot and NEW offline raw image recovery. Synthetic topology tests only; no physical FC qualification, multipath, LVM execution, zoning or remote LUN creation. Generic dispatch remains disabled").with_san_lvm().with_restore_output_stage(PLAN),
     PluginDescriptor::new("nvmeof", "NVMe/TCP single-controller namespace (preview)", DataKind::BlockTransport, PREVIEW, PLAN,
         "Externally quiesced read-only namespace, pinned NQN, NSID, WWID, bytes and SHA256",
-        "Dedicated Linux CLI with genuine NVMe/TCP software lab: encrypted full namespace backup and NEW offline raw image recovery. RDMA/FC, multipath, remote namespace provisioning/write and generic dispatch are not qualified"),
+        "Dedicated Linux CLI with genuine NVMe/TCP software lab: encrypted full namespace backup and NEW offline raw image recovery. RDMA/FC, multipath, remote namespace provisioning/write and generic dispatch are not qualified").with_restore_output_stage(PLAN),
     // Keep the historical "proxmox" ID for backward compatibility with
     // saved jobs, but never conflate a PVE hypervisor with a PBS datastore.
     PluginDescriptor::new("proxmox", "Proxmox Virtual Environment (PVE)", DataKind::Virtualization, PREVIEW, PLAN,
