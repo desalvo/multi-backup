@@ -12,6 +12,7 @@ pub mod checkpoint_audit;
 pub mod journal;
 pub mod remote_restore;
 pub mod updater;
+pub mod http_tls;
 pub mod dropbox_hash;
 pub mod dropbox_client;
 pub mod icloud_drive;
