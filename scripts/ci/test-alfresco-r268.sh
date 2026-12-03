@@ -6,7 +6,7 @@ umask 077
 CLI=rust/target/debug/multi-backup-native
 test -x "$CLI"
 W=$(mktemp -d /tmp/mb-alfresco.XXXXXXXX)
-NET="mb-alfresco-$"; DB="$NET-db"; ACS="$NET-acs"; MQ="$NET-mq"; TRANSFORM="$NET-transform"
+NET="mb-alfresco-$(openssl rand -hex 6)"; DB="$NET-db"; ACS="$NET-acs"; MQ="$NET-mq"; TRANSFORM="$NET-transform"
 PORT=19122; HTTP=18122; ORIGIN="https://127.0.0.1:$PORT"
 DBPASS=$(openssl rand -hex 18); PASS=$(openssl rand -hex 18); MQPASS=$(openssl rand -hex 18)
 # ACS accepts the initial admin password as an MD4 hex hash.

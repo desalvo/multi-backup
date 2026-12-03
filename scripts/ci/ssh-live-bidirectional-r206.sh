@@ -174,3 +174,27 @@ for mode in ssh sftp; do
   cmp "$W/remote-input.bin" "$W/remote/$target"
 done
 echo 'PASS genuine regular SSH and forced SFTP-only R-Out with exclusive OPEN and independent readback'
+
+# r275: exceed the old 8 MiB memory cap using a multichunk, incompressible
+# 12 MiB source and the actual forced SFTP-only subsystem.
+dd if=/dev/urandom of="$W/large-input.bin" bs=1M count=12 status=none
+LARGE_SHA=$(sha256sum "$W/large-input.bin" | cut -d' ' -f1)
+jq --arg remote "$W/large-input.bin" --arg sha "$LARGE_SHA" \
+ '.remote_file=$remote | .expected_sha256=$sha | .expected_bytes=12582912' "$W/ssh-in.json" > "$W/large-in.json"
+"$CLI" plugins ssh-backup --config "$W/large-in.json" \
+ --root "$W/store" --identity "$W/agekey" --label multichunk-sftp --json > "$W/large-source.json"
+LARGE_ID=$(jq -er .id "$W/large-source.json")
+large_restore(){
+ "$CLI" plugins ssh-source-restore --source-config "$1" --config "$W/sftp-output.json" \
+ --new-filename restored-large.bin --root "$W/store" --identity "$W/agekey" --id "$LARGE_ID" \
+ --confirm-target "NEW-SFTP:127.0.0.1:22998:$RUNNER_NAME:$W/remote/restored-large.bin" --json
+}
+jq '.expected_sha256="0000000000000000000000000000000000000000000000000000000000000000"' "$W/large-in.json" > "$W/large-bad.json"
+if large_restore "$W/large-bad.json" >/dev/null 2>&1;then echo 'FAIL wrong digest on multichunk stream';exit 1;fi
+test ! -e "$W/remote/restored-large.bin"
+large_restore "$W/large-in.json" > "$W/large-restored.json"
+jq -e '.bytes==12582912 and .verified_chunk_stream and .create_only and .independent_remote_readback and (.plaintext_spool|not)' "$W/large-restored.json"
+cmp "$W/large-input.bin" "$W/remote/restored-large.bin"
+if large_restore "$W/large-in.json" >/dev/null 2>&1;then echo 'FAIL duplicate multichunk stream';exit 1;fi
+cmp "$W/large-input.bin" "$W/remote/restored-large.bin"
+echo 'PASS genuine forced SFTP multichunk 12 MiB verified streaming R-Out without plaintext spool'

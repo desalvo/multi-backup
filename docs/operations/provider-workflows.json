@@ -136,13 +136,13 @@
   "webdav": {
     "it": {
       "source": "Mount davfs2 RO attestato con cache non remota; HTTPS fidato e Basic Auth privato per archivio.",
-      "backup": "Acquisisci file regolari dal mount fermo; B-Out cifrato: nuovo archivio age e marker checksum per ultimi, con GET di verifica. Candidato r272: lock esclusivo anche per pubblicare archivio e marker; nessun fallback dopo scrittura reale.",
+      "backup": "Acquisisci file regolari dal mount fermo; B-Out cifrato: nuovo archivio age e marker checksum per ultimo, entrambi con lock esclusivo e GET di verifica. Rclone e Apache verificati in CI 47109126505. Non usare fallback dopo scrittura reale.",
       "restore": "R-In: GET e verifica SHA-256, decifra in nuova directory. R-Out READY limitato a file singolo fino a 8 MiB: rclone single-process usa LOCK esclusivo risorsa (201); Apache mod_dav_fs usa LOCK esclusivo Depth: infinity sulla collezione dedicata con If associato all'URL. Probe sintetico con scrittura priva di token rifiutata, conferma esatta URL/account/nome, verifica SHA indipendente e UNLOCK. Entrambi verificati in CI 47108537954 con tre gare concorrenti. Nessuna qualifica HA, ACL o file grandi; tutti i writer devono rispettare la stessa autorità lock.",
       "retention": "Conserva nome archivio/hash; purge locale su store, cancellazione server WebDAV solo con policy separata."
     },
     "en": {
       "source": "Attested read-only davfs2 mount with nonremote cache; trusted HTTPS and private Basic Auth for archive.",
-      "backup": "Import frozen regular files; encrypted B-Out publishes a new age archive followed by checksum marker, with independent GET. r272 candidate uses exclusive locks for archive and marker; no fallback after real writes.",
+      "backup": "Import frozen regular files; encrypted B-Out publishes a new age archive followed by checksum marker, both protected by exclusive locks and independent GET. rclone and Apache verified by CI 47109126505. No fallback after actual writes.",
       "restore": "R-In: GET and SHA-256 verification, decrypt to a new directory. R-Out READY scoped to one file up to 8 MiB: single-process rclone uses exclusive resource LOCK (201); Apache mod_dav_fs uses exclusive Depth: infinity lock on a dedicated collection with a collection-tagged If header. Synthetic tokenless-write denial challenge, exact URL/account/name confirmation, independent SHA and UNLOCK. Both verified by CI 47108537954 with three concurrent races. No HA, ACL or large-file qualification; all writers must honor the same lock authority.",
       "retention": "Retain archive name/hash; local store purge, WebDAV server deletion only by separate policy."
     },
@@ -637,13 +637,13 @@
     "it": {
       "source": "Host SSH con known_hosts fissato, file remoto singolo, byte/hash attestati, chiave privata protetta.",
       "backup": "Acquisisci con profilo SSH; B-Out via SSH/SFTP ciphertext create-only con verifica indipendente.",
-      "restore": "R-In: recupera archivio cifrato in nuova directory. R-Out candidato: file singolo fino a 8 MiB, profili sorgente/destinazione separati, nuovo nome restored-, conferma host/porta/account/path, SFTP v3 OPEN con CREAT|EXCL senza TRUNC e GET indipendente; niente staging plaintext o fallback SCP legacy. Collaudo SSH e server SFTP-only obbligatorio.",
+      "restore": "R-In: recupera archivio cifrato in nuova directory. R-Out candidato: file singolo fino a 8 MiB, profili sorgente/destinazione separati, nuovo nome restored-, conferma host/porta/account/path, SFTP v3 OPEN con CREAT|EXCL senza TRUNC e GET indipendente; niente staging plaintext o fallback SCP legacy. Collaudo SSH e server SFTP-only obbligatorio. Candidato r275: doppia verifica a chunk, buffer massimo per chunk (1–16 MiB), trasferimento SFTP fino a 256 MiB senza spool; nuovo test reale 12 MiB, qualifica oltre 8 MiB subordinata al collaudo.",
       "retention": "Conserva path/hash; non eseguire shell o cancellazioni arbitrarie via retention."
     },
     "en": {
       "source": "SSH host with pinned known_hosts, single remote file, attested bytes/hash, protected private key.",
       "backup": "Acquire using SSH profile; ciphertext create-only B-Out via SSH/SFTP with independent verification.",
-      "restore": "R-In: recover encrypted archive into new directory. Candidate R-Out: single file up to 8 MiB, distinct source/destination profiles, restored- name, exact host/port/account/path confirmation, SFTP v3 OPEN with CREAT|EXCL and no TRUNC, independent GET. No plaintext spool or legacy SCP fallback. Real SSH and SFTP-only acceptance mandatory.",
+      "restore": "R-In: recover encrypted archive into new directory. Candidate R-Out: single file up to 8 MiB, distinct source/destination profiles, restored- name, exact host/port/account/path confirmation, SFTP v3 OPEN with CREAT|EXCL and no TRUNC, independent GET. No plaintext spool or legacy SCP fallback. Real SSH and SFTP-only acceptance mandatory. r275 candidate: two-pass verified chunk stream, bounded 1–16 MiB store chunks, SFTP up to 256 MiB without spool; genuine 12 MiB test added, qualification beyond 8 MiB pending.",
       "retention": "Keep path/hash; no arbitrary shell or deletion via retention."
     },
     "commands": [

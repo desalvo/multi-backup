@@ -48,7 +48,7 @@ pub fn backup_mail(profile:&MailProfile,root:&Path,identity:&Path,label:&str)->R
 pub fn stage_mail_restore(profile:&MailProfile,destination:&mut crate::ssh_output::Config,
     new_name:&str,root:&Path,identity:&Path,id:&str,confirm:&str)->Result<serde_json::Value>{
     profile.validate()?;
-    if !new_name.ends_with(".tar"){return Err("Mail recovery requires a new native .tar export name".into());}
+    if !new_name.ends_with(".tar")||profile.ssh.expected_bytes>8*1024*1024{return Err("Mail recovery requires a new native .tar export name and bounded 8 MiB profile".into());}
     let path=format!("{}/{}",destination.remote_directory,new_name);
     let engine=profile.engine.id();
     if confirm!=format!("NEW-MAIL:{}:{}:{}:{}:{}:{}",engine,profile.mailbox,

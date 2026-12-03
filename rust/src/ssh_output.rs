@@ -415,7 +415,7 @@ pub fn restore_pinned_source(source:&crate::ssh_input::Config,c:&Config,new_name
     root:&Path,identity:&Path,id:&str,namespace:&str,confirm:&str)->Result<serde_json::Value>{
     c.validate()?;
     if !ident(new_name,160)||new_name.contains("..")||!new_name.starts_with("restored-")||
-       source.expected_bytes==0||source.expected_bytes>8*1024*1024||
+       source.expected_bytes==0||source.expected_bytes>256*1024*1024||
        source.expected_sha256.len()!=64||!source.expected_sha256.bytes().all(|b|b.is_ascii_hexdigit())||
        (!namespace.is_empty()&&!crate::backup_policy::safe_namespace(namespace)){
         return Err("Invalid bounded SFTP restore source or restored- target name".into());
@@ -428,21 +428,22 @@ pub fn restore_pinned_source(source:&crate::ssh_input::Config,c:&Config,new_name
     let logical=format!("ssh/{}/{}/{}",source.host,source.user,source.remote_file.trim_start_matches('/'));
     let logical=if namespace.is_empty(){logical}else{format!("{namespace}/{logical}")};
     let store=crate::chunk_store::Store::open(root,identity)?;
-    let data=store.read_single_memory(identity,id,&logical,source.expected_bytes)?;
     let expected=source.expected_sha256.to_ascii_lowercase();
-    if hex::encode(Sha256::digest(data.as_slice()))!=expected{
-        return Err("Recovered SSH data differs from independent source SHA-256".into());
-    }
     let limits=c.limits();limits.check_host()?;
-    let mut send=SftpSession::connect(c)?;
-    let handle=send.open(&target,true)?;
-    let mut reader=ThrottledReader::new(std::io::Cursor::new(data.as_slice()),limits.clone())?;
-    let mut offset=0u64;let mut buf=Zeroizing::new(vec![0u8;32768]);
-    loop{
-        let n=reader.read(buf.as_mut_slice())?;if n==0{break;}
-        send.write_at(&handle,offset,&buf[..n])?;offset+=n as u64;
-    }
-    send.close(&handle)?;send.finish()?;
+    store.with_verified_single_reader(identity,id,&logical,source.expected_bytes,&expected,256*1024*1024,|data|{
+        let mut send=SftpSession::connect(c)?;
+        let handle=send.open(&target,true)?;
+        let mut reader=ThrottledReader::new(data,limits.clone())?;
+        let mut offset=0u64;let mut buf=Zeroizing::new(vec![0u8;32768]);
+        loop{
+            let n=reader.read(buf.as_mut_slice())?;if n==0{break;}
+            send.write_at(&handle,offset,&buf[..n])?;
+            offset=offset.checked_add(n as u64).ok_or("SFTP length overflow")?;
+        }
+        if offset!=source.expected_bytes{return Err("SFTP write stream differs from pinned length".into());}
+        send.close(&handle)?;send.finish()?;
+        Ok(())
+    })?;
     // Separate authenticated subsystem session and exact EOF, not stat/hash
     // metadata reported by the write session. Never delete on uncertain result.
     let mut read=SftpSession::connect(c)?;
@@ -465,7 +466,7 @@ pub fn restore_pinned_source(source:&crate::ssh_input::Config,c:&Config,new_name
     }
     Ok(serde_json::json!({"provider":"ssh","transport":"sftp-v3","remote_file":target,
         "bytes":offset,"sha256":expected,"create_only":true,"independent_remote_readback":true,
-        "plaintext_remote_restore":true,"plaintext_spool":false}))
+        "plaintext_remote_restore":true,"plaintext_spool":false,"verified_chunk_stream":true}))
 }
 #[cfg(test)]
 mod tests{
