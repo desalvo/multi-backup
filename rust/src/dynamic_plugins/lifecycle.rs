@@ -53,6 +53,27 @@ pub struct Request{
 struct Package{schema:u32,manifest:String,signature:String,library:String}
 
 pub struct Store{root:PathBuf,policy:PathBuf}
+/// Immutable reference to an admitted job's exact plugin artifact. Holding
+/// the lease prevents an update/removal/disable/rollback of that provider
+/// across local processes. This is not resource IAM or permission to execute
+/// native code. The eventual worker must independently enforce both.
+pub struct JobLease{
+    _lock:File,verified:super::Verified,release:Release,role:String,
+}
+impl JobLease{
+    pub fn installed(&self)->&Installed{self.verified.installed()}
+    pub fn release(&self)->&Release{&self.release}
+    pub fn role(&self)->&str{&self.role}
+    /// An execution path must re-check revocation immediately before launch.
+    pub fn revalidate(&self,policy:&Policy)->Result<()>{
+        let keys=policy.keys_checked()?;
+        if !keys.iter().any(|k|digest(k)==self.verified.installed().signer)||
+            policy.revoked_digests.contains(&self.release.package_sha256){
+            return Err("Pinned plugin publisher or package revoked".into())
+        }
+        policy.authorize(&self.verified.installed().manifest,&self.verified.installed().signer)
+    }
+}
 /// Reconcile catalogue offers with installed metadata even if the currently
 /// installed artifact has lost its exact approval. Do not mark it verified.
 pub fn reconcile_offers(offers:&mut [release_catalog::Offer],snapshot:&Snapshot){
@@ -91,7 +112,7 @@ fn private_dir(path:&Path)->Result<()>{
     }
     Ok(())
 }
-fn protected_lock(path:&Path)->Result<File>{
+fn protected_lock_mode(path:&Path,exclusive:bool)->Result<File>{
     let mut opts=OpenOptions::new();opts.read(true).write(true).create(true);
     #[cfg(unix)]{
         use std::os::unix::fs::OpenOptionsExt;
@@ -111,10 +132,11 @@ fn protected_lock(path:&Path)->Result<File>{
         let current=fs::symlink_metadata(path)?;
         if current.ino()!=m.ino()||current.dev()!=m.dev(){return Err("Plugin store lock replaced".into())}
     }
-    FileExt::try_lock_exclusive(&f)?;
+    if exclusive{FileExt::try_lock_exclusive(&f)?;}else{FileExt::try_lock_shared(&f)?;}
     Ok(f)
 }
-fn verify_package(raw:&[u8],r:&Release,policy:&Policy,channel:&str)->Result<Installed>{
+fn protected_lock(path:&Path)->Result<File>{protected_lock_mode(path,true)}
+fn verify_package_bytes(raw:&[u8],r:&Release,policy:&Policy,channel:&str)->Result<super::Verified>{
     if !matches!(channel,"stable"|"early-release")||!r.valid()||
         !r.compatible(numeric(env!("CARGO_PKG_VERSION")).ok_or("Core version invalid")?,
         std::env::consts::OS,std::env::consts::ARCH,channel){
@@ -156,7 +178,10 @@ fn verify_package(raw:&[u8],r:&Release,policy:&Policy,channel:&str)->Result<Inst
         m.roles.iter().collect::<std::collections::BTreeSet<_>>()!=r.roles.iter().collect::<std::collections::BTreeSet<_>>(){
         return Err("Signed manifest differs from catalog offer".into())
     }
-    Ok(installed.clone())
+    Ok(verified)
+}
+fn verify_package(raw:&[u8],r:&Release,policy:&Policy,channel:&str)->Result<Installed>{
+    Ok(verify_package_bytes(raw,r,policy,channel)?.installed().clone())
 }
 impl Store{
     /// The private store is provisioned explicitly, not inside the legacy
@@ -167,6 +192,29 @@ impl Store{
         Ok(Self{root,policy})
     }
     fn lock(&self)->Result<File>{private_dir(&self.root)?;protected_lock(&self.root.join("state.lock"))}
+    fn plugin_lock(&self,name:&str,exclusive:bool)->Result<File>{
+        if !id(name){return Err("Invalid lease plugin ID".into())}
+        private_dir(&self.root)?;
+        protected_lock_mode(&self.root.join(format!("lease-{name}.lock")),exclusive)
+    }
+    /// Admit only a current, enabled, exact locally approved package for a
+    /// declared role. No network, job credentials or untrusted execution.
+    /// The caller must enforce resource IAM independently before admission.
+    pub fn admit(&self,name:&str,role:&str,channel:&str)->Result<JobLease>{
+        if !id(name)||!matches!(role,"b-in"|"b-out"|"r-in"|"r-out"){
+            return Err("Invalid plugin job role".into())
+        }
+        let lease=self.plugin_lock(name,false)?;
+        let _state_lock=self.lock()?;
+        let state=self.load()?;
+        let e=state.entries.get(name).ok_or("Plugin not installed")?;
+        if e.removed||!e.enabled||!e.current.roles.iter().any(|r|r==role){
+            return Err("Plugin disabled, removed or role unavailable".into())
+        }
+        let policy=Policy::load(&self.policy)?;
+        let verified=verify_package_bytes(&self.read_blob(&e.current)?,&e.current,&policy,channel)?;
+        Ok(JobLease{_lock:lease,verified,release:e.current.clone(),role:role.to_owned()})
+    }
     fn load(&self)->Result<State>{
         let path=self.root.join("state.json");
         match fs::symlink_metadata(&path){
@@ -294,6 +342,8 @@ impl Store{
             crate::plugins::CATALOG.iter().any(|p|p.id==req.id){
             return Err("Invalid or compiled plugin ID".into())
         }
+        // Lock order: provider lease before store state; never wait while a job runs.
+        let _lease=self.plugin_lock(&req.id,true)?;
         let _lock=self.lock()?;let mut s=self.load()?;let policy=Policy::load(&self.policy)?;
         if req.generation!=s.generation{return Err("Plugin inventory changed; refresh and confirm again".into())}
         let old=s.entries.get(&req.id).cloned();
@@ -437,6 +487,37 @@ mod tests{
         reopened.apply_with(&request(Action::Install,6,Some(&one)),"stable",150,Some(&f3),&download1).unwrap();
         assert!(reopened.snapshot("stable").unwrap().entries[&one.id].enabled);
         assert!(reopened.snapshot("stable").unwrap().verified[&one.id]);
+    }
+    #[test]fn active_leases_pin_version_and_block_mutations(){
+        let base=tempfile::tempdir().unwrap();
+        #[cfg(unix)]{
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(base.path(),fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        let policy=base.path().join("policy.json");
+        let store=Store::new(base.path().to_owned(),policy.clone()).unwrap();
+        let key=Ed25519KeyPair::from_seed_unchecked(&[14;32]).unwrap();
+        let (one,b1)=package(&key,"0.1.1",b"fixture never executable");
+        approve(&policy,&key,&one);
+        let f1=feed(&key,1,vec![one.clone()]);
+        let download=|_:&Release|Ok(b1.clone());
+        store.apply_with(&request(Action::Install,0,Some(&one)),"stable",150,Some(&f1),&download).unwrap();
+        assert!(store.admit(&one.id,"r-out","stable").is_err());
+        let job=store.admit(&one.id,"b-in","stable").unwrap();
+        let concurrent=store.admit(&one.id,"b-in","stable").unwrap();
+        assert_eq!(job.release().version,"0.1.1");
+        assert_eq!(job.role(),"b-in");
+        assert!(job.revalidate(&Policy::load(&policy).unwrap()).is_ok());
+        let offline=|_:&Release|->Result<Vec<u8>>{Err("network not expected".into())};
+        assert!(store.apply_with(&request(Action::Disable,1,None),"stable",150,None,&offline).is_err());
+        drop(concurrent);drop(job);
+        store.apply_with(&request(Action::Disable,1,None),"stable",150,None,&offline).unwrap();
+        assert!(store.admit(&one.id,"b-in","stable").is_err());
+        store.apply_with(&request(Action::Enable,2,None),"stable",150,None,&offline).unwrap();
+        let job=store.admit(&one.id,"b-in","stable").unwrap();
+        let mut revoked=Policy::load(&policy).unwrap();
+        revoked.revoked_digests.insert(one.package_sha256.clone());
+        assert!(job.revalidate(&revoked).is_err());
     }
     #[test]fn concurrent_writer_and_corrupt_state_are_rejected(){
         let base=tempfile::tempdir().unwrap();
