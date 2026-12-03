@@ -1,7 +1,8 @@
 //! Native iSCSI LUN read-only snapshot B-In using the kernel initiator.
 //! Authenticated device identity, exact WWID, read-only state, SHA256 and
 //! bytes are mandatory. No live writable LUN, SCSI write, target login or
-//! destructive restore is performed. B-Out to a new LUN remains unimplemented.
+//! destructive restore is performed by this source adapter. Mounted archive
+//! output has a separate pinned writable-LUN profile.
 use crate::chunk_store::{BackupKind,LogicalBackup,Store};
 use serde::{Deserialize,Serialize};
 use sha2::{Digest,Sha256};
@@ -59,7 +60,8 @@ fn command(args:&[&str])->Result<String>{
     }
     Ok(String::from_utf8(output.stdout)?)
 }
-fn validate_kernel(s:&Snapshot)->Result<PathBuf>{
+fn validate_kernel(s:&Snapshot)->Result<PathBuf>{validate_kernel_mode(s,true)}
+fn validate_kernel_mode(s:&Snapshot,read_only:bool)->Result<PathBuf>{
     s.validate()?;
     let path=Path::new(&s.device);
     #[cfg(not(unix))]
@@ -87,11 +89,23 @@ fn validate_kernel(s:&Snapshot)->Result<PathBuf>{
             line==format!("ID_WWN={}",s.expected_serial)){
             return Err("iSCSI kernel device serial/WWID attestation mismatch".into());
         }
-        if command(&["blockdev","--getro",device])?.trim()!="1"{
-            return Err("iSCSI source must be an explicitly read-only LUN snapshot".into());
+        if command(&["blockdev","--getro",device])?.trim()!=if read_only{"1"}else{"0"}{
+            return Err("iSCSI LUN access mode differs from the required read-only/writable profile".into());
         }
         if command(&["blockdev","--getsize64",device])?.trim()!=s.bytes.to_string(){
             return Err("iSCSI source block size differs from pinned byte count".into());
+        }
+        #[cfg(target_os="linux")]{
+            let name=dev.file_name().and_then(|n|n.to_str()).ok_or("Missing iSCSI device name")?;
+            let sys=Path::new("/sys/class/block").join(name);
+            if sys.join("partition").exists()||fs::read_dir(sys.join("holders"))?.next().is_some(){return Err("Partitions and block holders are not accepted".into());}
+            // Reject duplicate visible paths to the same pinned serial.
+            for other in fs::read_dir("/sys/class/block")?{
+                let other=other?;let n=other.file_name();let n=n.to_str().ok_or("Non-UTF8 block name")?;
+                if n==name||!n.strip_prefix("sd").is_some_and(|x|!x.is_empty()&&x.bytes().all(|b|b.is_ascii_lowercase())){continue;}
+                let p=command(&["udevadm","info","--query=property","--name",&format!("/dev/{n}")])?;
+                if p.lines().any(|l|["ID_SERIAL","ID_SCSI_SERIAL","ID_WWN"].iter().any(|k|l==format!("{k}={}",s.expected_serial))){return Err("Duplicate visible iSCSI serial/path".into());}
+            }
         }
         Ok(dev)
     }
@@ -168,5 +182,30 @@ mod tests{
         assert!(validate_kernel(&c).is_err());
         assert!(restore_new_local(Path::new("/nonexistent"),Path::new("/none"),
             "invalid",Path::new("/")).is_err());
+    }
+}
+
+#[cfg(target_os="linux")]
+#[derive(Debug,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IscsiDevice{
+    pub device:String,pub target_iqn:String,pub lun:u32,pub expected_serial:String,pub bytes:u64
+}
+#[cfg(target_os="linux")]
+impl IscsiDevice{
+    pub(crate) fn attest_mount(&self)->Result<String>{
+        use std::os::unix::fs::{FileTypeExt,MetadataExt,OpenOptionsExt};
+        let s=Snapshot{device:self.device.clone(),target_iqn:self.target_iqn.clone(),lun:self.lun,
+            expected_serial:self.expected_serial.clone(),bytes:self.bytes,sha256:"0".repeat(64)};
+        let dev=validate_kernel_mode(&s,false)?;
+        let name=dev.file_name().and_then(|n|n.to_str()).ok_or("Missing iSCSI block name")?;
+        let f=fs::OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_CLOEXEC|libc::O_NONBLOCK).open(&dev)?;
+        let m=f.metadata()?;
+        if !m.file_type().is_block_device()||validate_kernel_mode(&s,false)?!=dev{return Err("iSCSI identity changed".into());}
+        let num=format!("{}:{}",libc::major(m.rdev()),libc::minor(m.rdev()));
+        if fs::read_to_string(Path::new("/sys/class/block").join(name).join("dev"))?.trim()!=num{
+            return Err("iSCSI descriptor differs from kernel device number".into());
+        }
+        Ok(num)
     }
 }
