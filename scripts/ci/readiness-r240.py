@@ -47,7 +47,7 @@ def validate(catalog):
             raise ValueError("Block volume preview must not imply unqualified raw write or hardware readiness")
         if p["id"] == "hdfs" and role != ("ready","ready","ready","ready"):
             raise ValueError("Unexpected scoped HDFS native recovery role")
-        if p["id"] in CLOUD and role!=("preview","preview","preview","planned"):
+        if p["id"] in CLOUD and role!=("preview","preview","preview","preview"):
             raise ValueError("Cloud role cannot imply native plaintext restore")
         if "ready" in role:
             expected=READY_ROLES.get(p["id"])
