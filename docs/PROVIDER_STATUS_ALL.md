@@ -1,4 +1,4 @@
-# Multi Backup r319 — complete status matrix
+# Multi Backup r321 — complete status matrix
 
 37 legacy runtime providers + 53 approved expansion providers. R=READY (bounded compiled scope), PV=Preview, L=lab_verified (not READY), C=candidate, PL=Planned, —=not applicable. The expansion matrix is not a signed runtime catalog. The exact compiled catalog will be validated by the source-bound CI export.
 
@@ -50,7 +50,7 @@
 |---|---|---|---|---|
 | Azure Blob Storage | L | L | L | L |
 | Google Cloud Storage | C | C | C | C |
-| OpenStack Swift | C | C | C | C |
+| OpenStack Swift | L | L | L | L |
 | FTP / FTPS | L | L | L | L |
 | rsync / rsync over SSH | L | L | L | L |
 | HTTP / HTTPS | L | — | L | — |
@@ -113,3 +113,7 @@
 | Restic / Borg / Kopia import | PL | — | PL | — |
 
 Evidence and per-provider scope: `PROVIDER_EXPANSION_BACKLOG.json`. Full combined automated report generated in documentation CI.
+
+## Dynamic migration
+
+All 90 approved providers (284 applicable roles) must be independently versioned signed runtime modules before production RC. The Swift source is extracted and its four task entry points are implemented; signed dynamic lab acceptance is pending. The legacy feature remains temporarily enabled in the main binary; 0 providers have completed removal of static execution. See `PLUGIN_DYNAMIC_MIGRATION.json`.
