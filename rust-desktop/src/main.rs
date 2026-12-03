@@ -388,6 +388,12 @@ struct NativeApp {
     update_info: Option<updater::ReleaseInfo>,
     update_receiver: Option<Receiver<Result<updater::ReleaseInfo,String>>>,
     update_checked: bool,
+    plugin_offers: Vec<multi_backup_core::dynamic_plugins::release_catalog::Offer>,
+    plugin_feed_receiver: Option<Receiver<Result<(u64,i64,Vec<multi_backup_core::dynamic_plugins::release_catalog::Offer>),String>>>,
+    plugin_feed_floor: u64,
+    plugin_feed_expiry: i64,
+    plugin_feed_checked: Option<Instant>,
+    plugin_feed_status: String,
     chunk_backups: Vec<chunk_store::LogicalBackup>,
     chunk_selected: String,
     /// (action, immutable backup id) captured when confirmation opens.
@@ -471,6 +477,9 @@ impl NativeApp {
             update_info: None,
             update_receiver: None,
             update_checked: false,
+            plugin_offers: Vec::new(), plugin_feed_receiver: None,
+            plugin_feed_floor: 0, plugin_feed_expiry: 0, plugin_feed_checked: None,
+            plugin_feed_status: "Catalogo non ancora verificato".into(),
             chunk_backups: Vec::new(),
             chunk_selected: String::new(),
             chunk_confirmation: None,
@@ -621,6 +630,59 @@ impl NativeApp {
                 Err(error) => {let _ = tx.send(Event::Failure(error.to_string()));}
             }
         });
+    }
+    fn check_plugin_feed(&mut self){
+        if self.plugin_feed_receiver.is_some(){return;}
+        self.plugin_feed_checked=Some(Instant::now());
+        self.plugin_feed_status="Controllo catalogo plugin…".into();
+        let floor=self.plugin_feed_floor;
+        let (tx,rx)=mpsc::channel();
+        self.plugin_feed_receiver=Some(rx);
+        thread::spawn(move||{
+            use multi_backup_core::dynamic_plugins::{self,release_catalog,Policy,Inventory};
+            let result=(||->dynamic_plugins::Result<_>{
+                let base=native_settings_path().parent().ok_or("Missing plugin configuration directory")?.to_owned();
+                let policy_path=std::env::var_os("MULTI_BACKUP_PLUGIN_POLICY").map(PathBuf::from)
+                    .unwrap_or_else(||base.join("plugin-policy.json"));
+                let root=std::env::var_os("MULTI_BACKUP_PLUGIN_DIR").map(PathBuf::from)
+                    .unwrap_or_else(||base.join("plugins"));
+                if !policy_path.is_absolute()||!root.is_absolute(){return Err("Absolute plugin paths required".into());}
+                let policy=Policy::load(&policy_path)?;
+                let inventory=match std::fs::symlink_metadata(&root){
+                    Ok(_)=>dynamic_plugins::scan(&root,&policy)?,
+                    Err(e) if e.kind()==std::io::ErrorKind::NotFound=>Inventory::default(),
+                    Err(e)=>return Err(e.into())
+                };
+                let channel=std::env::var("MULTI_BACKUP_PLUGIN_CHANNEL").unwrap_or_else(|_|updater::default_channel(option_env!("GITHUB_REF")).into());
+                let now=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs() as i64;
+                let feed=release_catalog::fetch(&policy,now,floor)?;
+                let offers=release_catalog::offers(&feed,&inventory,env!("CARGO_PKG_VERSION"),std::env::consts::OS,std::env::consts::ARCH,&channel)?;
+                Ok((feed.sequence,feed.expires_at,offers))
+            })().map_err(|_|"Catalogo firmato non disponibile o trust non configurato".to_owned());
+            let _=tx.send(result);
+        });
+    }
+    fn poll_plugin_feed(&mut self,ctx:&Context){
+        let now=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
+            .map(|d|d.as_secs() as i64).unwrap_or(0);
+        if self.plugin_feed_expiry<=now{self.plugin_offers.clear();}
+        if let Some(receiver)=&self.plugin_feed_receiver{
+            match receiver.try_recv(){
+                Ok(Ok((seq,expiry,offers)))=>{
+                    self.plugin_feed_floor=seq;self.plugin_feed_expiry=expiry;
+                    self.plugin_offers=offers;self.plugin_feed_status="Catalogo firmato verificato".into();
+                    self.plugin_feed_receiver=None;
+                },
+                Ok(Err(message))=>{self.plugin_feed_status=message;self.plugin_offers.clear();self.plugin_feed_receiver=None;},
+                Err(mpsc::TryRecvError::Disconnected)=>{self.plugin_feed_status="Catalogo non disponibile".into();self.plugin_offers.clear();self.plugin_feed_receiver=None;},
+                Err(mpsc::TryRecvError::Empty)=>ctx.request_repaint_after(Duration::from_millis(250)),
+            }
+        }
+        let interval=Duration::from_secs(6*3600);
+        if self.smoke_frames.is_none()&&self.plugin_feed_receiver.is_none(){
+            if self.plugin_feed_checked.is_none_or(|t|t.elapsed()>=interval){self.check_plugin_feed();}
+            else if let Some(t)=self.plugin_feed_checked{ctx.request_repaint_after(interval.saturating_sub(t.elapsed()));}
+        }
     }
     fn check_native_updates(&mut self) {
         if self.update_receiver.is_some(){return;}
@@ -1059,6 +1121,25 @@ impl NativeApp {
     }
     fn plugins(&mut self, ui: &mut egui::Ui) {
         ui.heading("Catalogo plugin Rust");
+        ui.collapsing("Release indipendenti dei plugin",|ui|{
+            ui.label(&self.plugin_feed_status);
+            if ui.add_enabled(self.plugin_feed_receiver.is_none(),egui::Button::new("Controlla aggiornamenti plugin")).clicked(){
+                self.check_plugin_feed();
+            }
+            ui.label("Anteprima di sola consultazione; installazione e rimozione non ancora abilitate.");
+            for offer in &self.plugin_offers{
+                let r=&offer.release;
+                let state=match offer.status{
+                    "update_available"=>"Aggiornamento disponibile","available"=>"Disponibile",
+                    "current"=>"Aggiornato","installed_newer"=>"Locale più recente",
+                    "artifact_conflict"=>"Conflitto di integrità","compiled_provider"=>"Integrato nel core",
+                    _=>"Non disponibile"
+                };
+                ui.label(format!("{} · {} · installato {} · disponibile {} · core {} – < {} · ABI {} · {}/{}",
+                    r.id,state,offer.installed_version.as_deref().unwrap_or("—"),r.version,
+                    r.core_min,r.core_max_exclusive,r.abi,r.os,r.arch));
+            }
+        });
         ui.label("Input = origine del backup; Output = destinazione dell'archivio. "
             .to_owned() + "Le operazioni di restore hanno uno stato separato.");
         ui.horizontal(|ui| {
@@ -2074,6 +2155,16 @@ impl eframe::App for NativeApp {
         }
         if self.smoke_frames.is_none()&&!self.update_checked{self.check_native_updates();}
         self.poll_native_updates(ctx);
+        self.poll_plugin_feed(ctx);
+        let plugin_updates=self.plugin_offers.iter().filter(|o|o.status=="update_available").count();
+        if plugin_updates>0{
+            egui::TopBottomPanel::bottom("native-plugin-notice").show(ctx,|ui|{
+                ui.horizontal_wrapped(|ui|{
+                    ui.label(format!("{plugin_updates} aggiornamenti plugin disponibili"));
+                    if ui.button("Plugin").clicked(){self.page=Page::Plugins;}
+                });
+            });
+        }
         if let Some(info)=&self.update_info{
             if BUILD_SHA.len()==40&&info.source_commit!=BUILD_SHA&&info.asset.is_some(){
                 let message=format!("Release {} disponibile sul canale {}. Verificare prima di aggiornare.",info.tag,info.channel);
