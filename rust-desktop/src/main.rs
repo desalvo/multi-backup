@@ -740,7 +740,16 @@ impl NativeApp {
                 if request.is_none(){
                     if let Some(bundle)=std::env::var_os("MULTI_BACKUP_PLUGIN_BUNDLE"){
                         let now=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs() as i64;
-                        store.bootstrap(&PathBuf::from(bundle),&channel,now)?;
+                        let base=native_settings_path().parent().ok_or("Missing plugin configuration directory")?.to_owned();
+                        let legacy=std::env::var_os("MULTI_BACKUP_PLUGIN_DIR").map(PathBuf::from).unwrap_or_else(||base.join("plugins"));
+                        store.bootstrap_checked(&PathBuf::from(bundle),&channel,now,&|id|{
+                            match std::fs::symlink_metadata(&legacy){
+                                Ok(_)=>match std::fs::symlink_metadata(dynamic_plugins::package_dir(&legacy,id)?){
+                                    Ok(_)=>Ok(true),Err(e) if e.kind()==std::io::ErrorKind::NotFound=>Ok(false),Err(e)=>Err(e.into()),
+                                },
+                                Err(e) if e.kind()==std::io::ErrorKind::NotFound=>Ok(false),Err(e)=>Err(e.into()),
+                            }
+                        })?;
                     }
                 }
                 if let Some(req)=request{
