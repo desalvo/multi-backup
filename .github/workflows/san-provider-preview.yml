@@ -8,6 +8,11 @@ on:
       - 'scripts/ci/readiness-r240.py'
       - 'scripts/manual_content.py'
       - 'scripts/ci/lvm-live-roundtrip.sh'
+      - '.github/workflows/rc-preflight-r218.yml'
+      - '.github/workflows/ci.yml'
+      - '.github/workflows/scoped-ready-r218.yml'
+      - 'scripts/ci/assemble-rc-r236.py'
+      - 'tests/test_assemble_rc_r236.py'
       - '.github/workflows/san-provider-preview.yml'
   workflow_dispatch:
   workflow_call:
