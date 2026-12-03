@@ -2,7 +2,7 @@
 //! The caller verifies the signed manifest and passes a private staged binary.
 //! Native code has the worker's OS privileges: this process is not a sandbox.
 #[cfg(unix)]
-fn run(path:&std::path::Path)->Result<(),Box<dyn std::error::Error>>{
+fn run(path:&std::path::Path, task:Option<(u32,&[u8])>)->Result<(),Box<dyn std::error::Error>>{
     use std::{ffi::CString,os::unix::ffi::OsStrExt};
     let filename=CString::new(path.as_os_str().as_bytes())?;
     unsafe {
@@ -15,6 +15,12 @@ fn run(path:&std::path::Path)->Result<(),Box<dyn std::error::Error>>{
             let abi:unsafe extern "C" fn()->u32=std::mem::transmute(abi);
             let probe:unsafe extern "C" fn()->i32=std::mem::transmute(probe);
             if abi()!=1||probe()!=0{return Err("Module ABI or health mismatch".into());}
+            if let Some((role,body))=task{
+                let symbol=libc::dlsym(handle,b"multi_backup_plugin_execute_v1\0".as_ptr().cast());
+                if symbol.is_null(){return Err("Module task ABI unavailable".into());}
+                let execute:multi_backup_core::dynamic_task::ExecuteV1=std::mem::transmute(symbol);
+                if execute(role,body.as_ptr(),body.len())!=0{return Err("Module task failed".into());}
+            }
             Ok(())
         })();
         libc::dlclose(handle);
@@ -22,7 +28,7 @@ fn run(path:&std::path::Path)->Result<(),Box<dyn std::error::Error>>{
     }
 }
 #[cfg(windows)]
-fn run(path:&std::path::Path)->Result<(),Box<dyn std::error::Error>>{
+fn run(path:&std::path::Path, task:Option<(u32,&[u8])>)->Result<(),Box<dyn std::error::Error>>{
     use std::{ffi::c_void,os::windows::ffi::OsStrExt};
     #[link(name="kernel32")]
     extern "system"{
@@ -44,6 +50,7 @@ fn run(path:&std::path::Path)->Result<(),Box<dyn std::error::Error>>{
             let abi:unsafe extern "C" fn()->u32=std::mem::transmute(abi);
             let probe:unsafe extern "C" fn()->i32=std::mem::transmute(probe);
             if abi()!=1||probe()!=0{return Err("Module ABI or health mismatch".into());}
+            if task.is_some(){return Err("Task execution requires qualified Windows worker isolation".into());}
             Ok(())
         })();
         FreeLibrary(handle);
@@ -51,11 +58,27 @@ fn run(path:&std::path::Path)->Result<(),Box<dyn std::error::Error>>{
     }
 }
 #[cfg(not(any(unix,windows)))]
-fn run(_: &std::path::Path)->Result<(),Box<dyn std::error::Error>>{Err("Unsupported module host".into())}
+fn run(_: &std::path::Path,_:Option<(u32,&[u8])>)->Result<(),Box<dyn std::error::Error>>{Err("Unsupported module host".into())}
 fn main(){
     let mut args=std::env::args_os().skip(1);
     let Some(path)=args.next().map(std::path::PathBuf::from) else {std::process::exit(2)};
-    if args.next().is_some()||!path.is_absolute()||!path.is_file()||run(&path).is_err(){
-        std::process::exit(2);
-    }
+    if !path.is_absolute()||!path.is_file(){std::process::exit(2);}
+    let mut body=zeroize::Zeroizing::new(Vec::new());
+    let role=match args.next(){
+        None=>None,
+        Some(flag) if flag=="--task-v1"=>{
+            use std::io::Read;
+            let role=args.next().and_then(|s|s.into_string().ok())
+                .and_then(|s|multi_backup_core::dynamic_task::Role::parse(&s));
+            let Some(role)=role else{std::process::exit(2)};
+            if std::io::stdin().take((multi_backup_core::dynamic_task::MAX_REQUEST+1) as u64)
+                .read_to_end(&mut *body).is_err()||body.is_empty()||body.len()>multi_backup_core::dynamic_task::MAX_REQUEST{
+                std::process::exit(2);
+            }
+            Some(role as u32)
+        }
+        _=>std::process::exit(2)
+    };
+    if args.next().is_some()||run(&path,role.map(|r|(r,body.as_slice()))).is_err(){std::process::exit(2);}
+    // Do not call process::exit on success: zeroize the request on scope exit.
 }
