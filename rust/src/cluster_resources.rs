@@ -171,3 +171,148 @@ mod tests{
         assert!(validate_list(&serde_json::to_vec(&incomplete).unwrap(),"demo","virtualmachines").is_err());
     }
 }
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RestoreConfig{
+    pub endpoint:String,pub namespace:String,pub token_file:std::path::PathBuf,
+    #[serde(default)]pub limits:ExecutionLimits,
+    #[serde(default)]pub max_api_requests_per_sec:Option<u16>,
+}
+impl RestoreConfig{
+    pub fn load(path:&Path)->Result<Self>{
+        let raw=Zeroizing::new(crate::protected_config::read_owner_only(path,32768)?);
+        let c:Self=serde_json::from_slice(&raw)?;c.validate()?;Ok(c)
+    }
+    fn validate(&self)->Result<()>{
+        Config{endpoint:self.endpoint.clone(),namespace:self.namespace.clone(),token_file:self.token_file.clone(),
+            resources:vec!["services".into()],limits:self.limits.clone(),page_size:100,max_pages_per_resource:10,
+            max_api_requests_per_sec:self.max_api_requests_per_sec}.validate()
+    }
+}
+fn load_bundle(root:&Path,key:&Path,id:&str)->Result<(String,Value)>{
+    let store=Store::open(root,key)?;let _gc=store.app_lock()?;
+    if !store.verify(key,id)?.healthy{return Err("Cluster backup integrity failed".into());}
+    let snap=store.load(key,id)?;
+    let ns=snap.top_namespace.strip_prefix("cluster/").ok_or("Not a typed cluster backup")?;
+    if !namespace(ns)||snap.kind!=BackupKind::Full||snap.parent_id.is_some()||snap.entries.len()!=1{
+        return Err("Expected one standalone cluster manifest bundle".into());
+    }
+    let entry=&snap.entries[0];
+    if entry.path!=format!("cluster/{ns}/resource-lists.json")&&entry.path!="resource-lists.json"{
+        return Err("Unexpected cluster manifest archive member".into());
+    }
+    if entry.bytes==0||entry.bytes>MAX_TOTAL as u64{return Err("Cluster bundle exceeds bounded size".into());}
+    let mut raw=Zeroizing::new(Vec::new());
+    for chunk in &entry.chunks{
+        let data=Zeroizing::new(store.read_chunk_ref(key,chunk)?);
+        if raw.len()+data.len()>MAX_TOTAL{return Err("Cluster bundle exceeds bound".into());}
+        raw.extend_from_slice(&data);
+    }
+    if raw.len() as u64!=entry.bytes{return Err("Manifest length mismatch".into());}
+    let v:Value=serde_json::from_slice(&raw)?;
+    if v["schema"]!=1||v["namespace"].as_str()!=Some(ns)||!v["resource_lists"].is_object(){
+        return Err("Cluster bundle namespace/schema mismatch".into());
+    }
+    Ok((ns.into(),v))
+}
+fn service_for_restore(item:&Value,source:&str,dest:&str)->Result<Value>{
+    let name=item["metadata"]["name"].as_str().ok_or("Missing service name")?;
+    if !namespace(name)||item["metadata"]["namespace"].as_str()!=Some(source)||
+       item["kind"].as_str().is_some_and(|x|x!="Service"){
+        return Err("Invalid service identity".into());
+    }
+    let spec=item["spec"].as_object().ok_or("Invalid service spec")?;
+    // Only ordinary internal ClusterIP Services. No workload execution,
+    // external addresses, externalName, nodePort, load balancer or custom
+    // annotations that could trigger controllers in the destination.
+    if spec.get("type").and_then(Value::as_str).unwrap_or("ClusterIP")!="ClusterIP"||
+       spec.get("clusterIP").and_then(Value::as_str)==Some("None")||
+       ["externalIPs","externalName","loadBalancerIP","loadBalancerClass","healthCheckNodePort"].iter().any(|k|spec.get(*k).is_some_and(|v|!v.is_null()&&v.as_array().is_none_or(|a|!a.is_empty()))){
+        return Err("Only ordinary internal ClusterIP services can be recreated".into());
+    }
+    let ports=spec.get("ports").and_then(Value::as_array).ok_or("Missing service ports")?;
+    if ports.is_empty()||ports.len()>64{return Err("Invalid service port count".into());}
+    let mut clean=Vec::new();
+    for p in ports{
+        let obj=p.as_object().ok_or("Invalid service port")?;
+        if obj.contains_key("nodePort")||!obj.get("port").and_then(Value::as_u64).is_some_and(|x|(1..=65535).contains(&x)){
+            return Err("Invalid service port or external nodePort".into());
+        }
+        let mut port=serde_json::Map::new();
+        for field in ["name","port","protocol","targetPort","appProtocol"]{
+            if let Some(v)=obj.get(field){port.insert(field.into(),v.clone());}
+        }
+        if !port.contains_key("protocol"){port.insert("protocol".into(),json!("TCP"));}
+        if !port.contains_key("targetPort"){port.insert("targetPort".into(),obj["port"].clone());}
+        clean.push(Value::Object(port));
+    }
+    let mut clean_spec=json!({"type":"ClusterIP","ports":clean});
+    if let Some(selector)=spec.get("selector"){clean_spec["selector"]=selector.clone();}
+    Ok(json!({"apiVersion":"v1","kind":"Service","metadata":{"name":name,"namespace":dest},"spec":clean_spec}))
+}
+/// Restore only internal services; no workloads, PVC contents, secrets,
+/// owner references, status, custom annotations or external exposure.
+pub fn restore_services(c:&RestoreConfig,root:&Path,key:&Path,id:&str,confirm:&str)->Result<Value>{
+    c.validate()?;c.limits.check_host()?;
+    let (source,bundle)=load_bundle(root,key,id)?;
+    if source==c.namespace||confirm!=format!("NEW-SERVICES:{}:{}",source,c.namespace){
+        return Err("Restore requires a different explicitly confirmed namespace".into());
+    }
+    let items=bundle["resource_lists"]["services"]["items"].as_array().ok_or("Backup contains no service list")?;
+    if items.is_empty()||items.len()>MAX_ITEMS{return Err("Invalid service inventory".into());}
+    let mut names=HashSet::new();let mut objects=Vec::new();
+    for item in items{
+        let obj=service_for_restore(item,&source,&c.namespace)?;
+        if !names.insert(obj["metadata"]["name"].as_str().unwrap_or("").to_owned()){return Err("Duplicate service".into());}
+        objects.push(obj);
+    }
+    let token=Zeroizing::new(crate::protected_config::read_owner_only(&c.token_file,16384)?);
+    let token=std::str::from_utf8(&token)?.trim();
+    if token.is_empty()||!token.bytes().all(|b|b.is_ascii_graphic()){return Err("Invalid restore token".into());}
+    let auth=Zeroizing::new(format!("Bearer {token}"));
+    let client=crate::http_tls::agent_builder().redirects(0).timeout_connect(Duration::from_secs(10))
+        .timeout_read(Duration::from_secs(30)).timeout(Duration::from_secs(90)).build();
+    let mut pace=crate::execution_policy::RequestPacer::new(c.max_api_requests_per_sec)?;
+    let mut base=Url::parse(&c.endpoint)?;
+    base.set_path(&format!("/api/v1/namespaces/{}/services",c.namespace));
+    let mut dry=base.clone();dry.query_pairs_mut().append_pair("dryRun","All");
+    for o in &objects{
+        c.limits.check_host()?;pace.wait();
+        let response=client.post(dry.as_str()).set("Authorization",&auth).set("Content-Type","application/json")
+            .send_json(o.clone()).map_err(|_|"Cluster create-only dry run refused; no service created")?;
+        if response.status()!=201{return Err("Unexpected dry-run create status".into());}
+    }
+    let mut created=Vec::new();
+    for o in &objects{
+        c.limits.check_host()?;pace.wait();
+        let response=client.post(base.as_str()).set("Authorization",&auth).set("Content-Type","application/json")
+            .send_json(o.clone()).map_err(|_|"Cluster service creation refused; inspect any partial new objects; no automatic deletion")?;
+        if response.status()!=201{return Err("Unexpected service create status".into());}
+        let mut raw=Vec::new();response.into_reader().take(MAX_RESPONSE as u64+1).read_to_end(&mut raw)?;
+        if raw.len()>MAX_RESPONSE{return Err("Oversized create result".into());}
+        let v:Value=serde_json::from_slice(&raw)?;
+        if v["metadata"]["namespace"]!=c.namespace||v["metadata"]["name"]!=o["metadata"]["name"]||
+            v["metadata"]["uid"].as_str().filter(|x|!x.is_empty()).is_none()||
+            service_for_restore(&v,&c.namespace,&c.namespace)?["spec"]!=o["spec"]{
+            return Err("Created service response differs from sanitized intent; inspect manually".into());
+        }
+        created.push(json!({"name":v["metadata"]["name"],"uid":v["metadata"]["uid"]}));
+    }
+    Ok(json!({"provider":"kubernetes","source_namespace":source,"destination_namespace":c.namespace,
+        "services_created":created,"create_only":true,"workloads_started":false,"pvc_data_restored":false}))
+}
+#[cfg(test)]
+mod service_restore_tests{
+    use super::*;
+    #[test]fn sanitize_and_reject_external_service(){
+        let mut v=json!({"kind":"Service","metadata":{"name":"internal","namespace":"source","uid":"old","annotations":{"danger":"ignored"}},
+            "spec":{"type":"ClusterIP","clusterIP":"10.0.0.1","selector":{"app":"demo"},"ports":[{"port":80,"targetPort":8080}]}});
+        let clean=service_for_restore(&v,"source","new").unwrap();
+        assert_eq!(clean["metadata"],json!({"name":"internal","namespace":"new"}));
+        assert!(clean["spec"].get("clusterIP").is_none());
+        v["spec"]["type"]=json!("LoadBalancer");assert!(service_for_restore(&v,"source","new").is_err());
+        v["spec"]["type"]=json!("ClusterIP");v["spec"]["ports"][0]["nodePort"]=json!(30001);
+        assert!(service_for_restore(&v,"source","new").is_err());
+    }
+}

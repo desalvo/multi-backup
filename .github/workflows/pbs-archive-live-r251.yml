@@ -1,0 +1,28 @@
+name: Real PBS datastore ciphertext archive r251
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: ['feature/rc-provider-r251']
+    paths:
+      - '.github/workflows/pbs-archive-live-r251.yml'
+      - 'scripts/ci/pbs-archive-live-r251.sh'
+      - 'rust/src/pbs_native.rs'
+      - 'rust/src/bin/multi-backup-native.rs'
+permissions:
+  contents: read
+concurrency:
+  group: pbs-archive-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  real-pbs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: bash -n scripts/ci/pbs-archive-live-r251.sh
+      - run: cargo test --locked --manifest-path rust/Cargo.toml --lib pbs_native
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - run: bash scripts/ci/pbs-archive-live-r251.sh

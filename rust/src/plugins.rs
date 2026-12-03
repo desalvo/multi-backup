@@ -532,11 +532,11 @@ pub const CATALOG: &[PluginDescriptor] = &[
         "Exact remote byte file, independently pinned SHA256, streaming age import and authenticated ciphertext retrieval",
         "READY for genuine product-attested Nextcloud HTTPS conditional create-only archive B-Out/R-In and independent age readback; rclone file B-In remains Preview. No native revisions/metadata/ACL or plaintext remote restore").with_restore_output_stage(PLAN)
         .with_ready_scope("nextcloud_native_product_status_https_conditional_create_age_ciphertext_put_get; no native revisions/metadata/ACL/plaintext remote restore"),
-    PluginDescriptor::new("rbd", "Ceph RBD pinned full snapshot (genuine 3 OSD)", DataKind::BlockDevice, READY, NONE,
+    PluginDescriptor::new("rbd", "Ceph RBD pinned snapshot and encrypted archive image", DataKind::BlockDevice, READY, READY,
         "Exact numeric RBD snapshot ID + independent size/SHA256, encrypted full export and NEW RBD image readback",
-        "READY for one complete immutable RBD snapshot export using actual rbd, authenticated age store and CREATE-ONLY different RBD image verified by independent block readback. Backup into RBD is unsupported; no online VM/CT quiesce, CBT/diff, incremental chains, mirroring, namespaces or production fencing")
+        "READY for one complete immutable RBD snapshot export using actual rbd, authenticated age store and CREATE-ONLY different RBD image verified by independent block readback. Dedicated ciphertext archive image B-Out/R-In with pinned FSID, image ID, SHA256 and independent readback passed genuine Rook Ceph; no online VM/CT quiesce, CBT/diff, incremental chains, mirroring, namespaces or production fencing")
         .with_restore_output_stage(READY)
-        .with_ready_scope("ceph_rbd_pinned_snapshot_full_image_new_image_readback; no guest-consistency/diff/fencing"),
+        .with_ready_scope("ceph_rbd_pinned_snapshot_full_image_new_image_readback_ciphertext_image_bout_rin; no guest-consistency/diff/fencing"),
     PluginDescriptor::new("iscsi", "iSCSI LUN and mounted archive (loopback TGT isolated)", DataKind::BlockTransport, READY, READY,
         "Pinned read-only kernel IQN/LUN serial and SHA256 -> age archive -> NEW isolated local TGT LUN",
         "READY only on dedicated Linux lab TGT + initiator: pinned source RO LUN, kernel IQN/LUN WWID/bytes/SHA256, age backup, create-new isolated local TGT target+LUN with byte-for-byte independent readback. Mounted encrypted archive B-Out/R-In on dedicated pinned iSCSI ext4 LUN qualified in genuine TGT target and initiator lab. No arbitrary SAN B-Out, CHAP/multipath, virtual machine quiesce, distributed LVM or physical fencing")
@@ -558,12 +558,13 @@ pub const CATALOG: &[PluginDescriptor] = &[
     PluginDescriptor::new("proxmox", "Proxmox Virtual Environment (PVE)", DataKind::Virtualization, PREVIEW, PLAN,
         "QEMU VM and native LXC CT inventory with explicit snapshot/suspend/stop modes",
         "PVE B-In preview uses real completed UPID status, TLS media list, node-local pvesm path and independently pinned archive bytes/SHA256 before age backup; offline create-only recovery. Full VM/CT restore, B-Out guest import and field certification remain planned").with_restore_output_stage(PLAN),
-    PluginDescriptor::new("pbs", "Proxmox Backup Server (PBS)", DataKind::Virtualization, PREVIEW, PLAN,
+    PluginDescriptor::new("pbs", "Proxmox Backup Server (PBS)", DataKind::Virtualization, PREVIEW, PREVIEW,
         "Distinct PBS datastore and snapshot groups for VM/CT/host backup archives",
-        "PBS B-In preview streams one signed/verified VM image through official proxmox-backup-client after validated snapshot file inventory, fingerprint/CA TLS, independent SHA256 and age encryption. Only offline image recovery; PBS write-back, CT pxar, live provider restore and field E2E remain planned").with_restore_output_stage(PLAN),
-    PluginDescriptor::new("kubernetes", "Kubernetes / OpenShift / OKD / KubeVirt", DataKind::Cluster, PREVIEW, NONE,
+        "PBS B-In preview streams one signed/verified VM image through official proxmox-backup-client after validated snapshot file inventory, fingerprint/CA TLS, independent SHA256 and age encryption. Dedicated new host snapshot group with padded age ciphertext image B-Out/R-In, distinct writer/recovery principals and pinned receipt is Preview. CT pxar and full native live guest recovery remain unqualified").with_restore_output_stage(PLAN),
+    PluginDescriptor::new("kubernetes", "Kubernetes / OpenShift / OKD / KubeVirt", DataKind::Cluster, READY, NONE,
         "Explicit namespace and resource list via trusted HTTPS; bounded paginated encrypted inventories with stable resourceVersion and request pacing",
-        "Preview: dedicated cluster-resource-backup captures selected Deployment, StatefulSet, PVC, Service, Route and KubeVirt VM manifests into age storage. Does not read Secret objects or VM disk data; no cluster-wide consistency, CSI snapshot, etcd or live cluster restore certification").with_restore_output_stage(PLAN),
+        "Preview: dedicated cluster-resource-backup captures selected Deployment, StatefulSet, PVC, Service, Route and KubeVirt VM manifests into age storage. Does not read Secret objects or VM disk data. READY scoped only to real Kubernetes kind HTTPS Service list backup and create-only ordinary internal ClusterIP Services to a different namespace with server dry-run and distinct RBAC restore principal. Other manifest types remain Preview; no workloads, PVC bytes, CSI snapshot, etcd or OKD cluster qualification").with_restore_output_stage(READY)
+        .with_ready_scope("kubernetes_kind_https_scoped_service_manifest_age_create_only_clusterip_rbac; no workloads/PVC/CSI/etcd/OKD"),
     PluginDescriptor::new("vmware", "VMware vSphere", DataKind::Virtualization, READY, NONE,
         "Offline vSphere OVF+VMDK full export through verified govmomi/govc into age-encrypted chunks",
         "READY scoped to official govc/vcsim TLS simulator and real qemu VMDK byte verification: powered-off exact MoRef, encrypted OVF/VMDK, separate import principal creates a NEW powered-off VM, no overwrite or autostart. Actual vCenter/ESXi, guest boot, VADP/CBT and online snapshots unverified; CT disabled; NO guest-agent/container-runtime CT fallback.")
@@ -836,7 +837,7 @@ mod tests {
             if any_ready {assert!(matches!(plugin.id,
                 "posix"|"s3"|"cephfs"|"rbd"|"iscsi"|"mysql"|
                 "postgresql"|"oracle"|"anti-ransomware-vault"|
-                "webdav"|"ssh"|"sshfs"|"lustre"|"nfs"|"smb"|"glusterfs"|"mail-server"|"tape-library"|"vmware"|"hdfs"|"nvmeof"|"lvm"|"github"|"owncloud"|"nextcloud"|"afs"));}
+                "webdav"|"ssh"|"sshfs"|"lustre"|"nfs"|"smb"|"glusterfs"|"mail-server"|"tape-library"|"vmware"|"hdfs"|"nvmeof"|"lvm"|"github"|"owncloud"|"nextcloud"|"afs"|"kubernetes"));}
         }
         let p=plan(Mode::Backup,"posix","posix").unwrap();
         assert_eq!(p.source_stage,Stage::Ready);
@@ -865,7 +866,8 @@ mod tests {
             ("posix", [Stage::Ready,Stage::Ready,Stage::Ready,Stage::Ready]),
             ("s3", [Stage::Ready,Stage::Ready,Stage::Ready,Stage::Planned]),
             ("cephfs", [Stage::Ready;4]),
-            ("rbd", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
+            ("rbd", [Stage::Ready;4]),
+            ("kubernetes", [Stage::Ready,Stage::Unsupported,Stage::Unsupported,Stage::Ready]),
             ("iscsi", [Stage::Ready;4]),
             ("nvmeof", [Stage::Ready;4]),
             ("lvm", [Stage::Ready;4]),
@@ -927,7 +929,7 @@ mod tests {
             assert!(d.ready_scope.unwrap().contains("; no "));
             assert!(!plan(Mode::Backup,id,"posix").unwrap().executable);
         }
-        assert_eq!(CATALOG.iter().filter(|p|p.ready_scope.is_some()).count(),26);
+        assert_eq!(CATALOG.iter().filter(|p|p.ready_scope.is_some()).count(),27);
         assert!(plan(Mode::Restore,"posix","webdav").unwrap().executable==false);
     }
     #[test]
@@ -946,19 +948,19 @@ mod tests {
         assert!(find("gpfs").unwrap().ready_scope.is_none());
     }
     #[test]
-    fn all_35_requested_input_plugins_and_28_outputs_are_listed() {
+    fn all_35_requested_input_plugins_and_29_outputs_are_listed() {
         let inputs = ["github", "dropbox", "icloud", "google-drive", "onedrive", "posix",
             "s3", "webdav", "nfs", "smb", "cephfs", "rbd", "proxmox", "pbs",
             "kubernetes", "vmware", "ovirt", "mysql", "postgresql", "ssh",
             "iscsi", "fc", "lvm", "nvmeof", "glusterfs", "lustre", "gpfs",
             "hdfs", "afs", "alfresco", "owncloud", "nextcloud", "sshfs",
             "oracle", "mail-server"];
-        let outputs = ["posix", "dropbox", "icloud", "s3", "webdav", "cephfs", "nfs", "ssh", "pbs",
+        let outputs = ["posix", "dropbox", "icloud", "s3", "webdav", "cephfs", "rbd", "nfs", "ssh", "pbs",
             "iscsi", "fc", "lvm", "nvmeof", "anti-ransomware-vault", "glusterfs",
             "lustre", "gpfs", "hdfs", "afs", "alfresco", "google-drive", "onedrive",
             "owncloud", "nextcloud", "sshfs", "smb", "proxmox", "tape-library"];
         assert_eq!(catalog_for(Mode::Backup, true).len(), 35);
-        assert_eq!(catalog_for(Mode::Backup, false).len(), 28);
+        assert_eq!(catalog_for(Mode::Backup, false).len(), 29);
         assert_eq!(CATALOG.len(), 37);
         for id in inputs { assert!(find(id).unwrap().backup_input.listed(), "{id}"); }
         for id in outputs { assert!(find(id).unwrap().backup_output.listed(), "{id}"); }
@@ -967,10 +969,10 @@ mod tests {
     }
     #[test]
     fn restore_reverses_backup_roles_without_claiming_write_support() {
-        assert_eq!(catalog_for(Mode::Restore, true).len(), 28);
+        assert_eq!(catalog_for(Mode::Restore, true).len(), 29);
         assert_eq!(catalog_for(Mode::Restore, false).len(), 35);
         for entry in CATALOG {
-            if matches!(entry.id,"s3"|"ssh"|"webdav"|"proxmox"|"pbs"|"mail-server"|"kubernetes"|"google-drive"|"onedrive"|"owncloud"|"nextcloud"|"hdfs"|"alfresco"|"github") {
+            if matches!(entry.id,"s3"|"ssh"|"webdav"|"proxmox"|"pbs"|"mail-server"|"google-drive"|"onedrive"|"owncloud"|"nextcloud"|"hdfs"|"alfresco"|"github") {
                 // No unqualified native provider-side remote restore.
                 assert_eq!(entry.backup_input,
                     if matches!(entry.id,"s3"|"ssh"|"webdav"|"mail-server"|"hdfs"|"github"){Stage::Ready}else{Stage::Preview});
@@ -995,10 +997,10 @@ mod tests {
     }
     #[test]
     fn rbd_create_only_restore_is_typed_not_a_generic_bout(){
-        assert_eq!(find("rbd").unwrap().backup_output,Stage::Unsupported);
-        assert_eq!(find("rbd").unwrap().restore_input,Stage::Unsupported);
+        assert_eq!(find("rbd").unwrap().backup_output,Stage::Ready);
+        assert_eq!(find("rbd").unwrap().restore_input,Stage::Ready);
         assert_eq!(find("rbd").unwrap().restore_output,Stage::Ready);
-        assert!(plan(Mode::Backup,"posix","rbd").is_err());
+        let b=plan(Mode::Backup,"posix","rbd").unwrap();assert!(!b.executable && !b.preview_executable);
         let r=plan(Mode::Restore,"posix","rbd").unwrap();
         assert_eq!(r.destination_stage,Stage::Ready);
         assert!(!r.executable && !r.preview_executable);
@@ -1013,7 +1015,7 @@ mod tests {
         assert_eq!(pve.backup_input,Stage::Preview);
         assert_eq!(pve.backup_output,Stage::Planned);
         assert_eq!(pbs.backup_input,Stage::Preview);
-        assert_eq!(pbs.backup_output,Stage::Planned);
+        assert_eq!(pbs.backup_output,Stage::Preview);
         assert_ne!(pve.id,pbs.id);
         assert!(!plan(Mode::Backup,"proxmox","posix").unwrap().executable);
         assert!(!plan(Mode::Backup,"pbs","posix").unwrap().preview_executable);

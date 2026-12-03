@@ -20,6 +20,7 @@ fn usage() -> &'static str {
        multi-backup-native plugins github-repository-backup --repository OWNER/REPO --output-dir PRIVATE --recipient AGE_RECIPIENT --identity AGE_KEY [--json]\n\
        multi-backup-native plugins github-repository-restore-offline --repository OWNER/REPO --archive ARCHIVE --identity AGE_KEY --destination NEW_DIR [--json]\n\
        multi-backup-native plugins list [--role input|output] [--mode backup|restore] [--json]\n\
+       multi-backup-native plugins cluster-restore-services --config OWNER_ONLY.json --root STORE --identity AGE_KEY --id HASH --confirm-target NEW-SERVICES:SOURCE_NS:DEST_NS [--json]\n\
        multi-backup-native plugins cluster-resource-backup --profile-json OWNER_ONLY_CLUSTER.json --root STORE --identity AGE_KEY --label LABEL (Kubernetes/OpenShift/OKD/KubeVirt manifests; Preview)\n\
        multi-backup-native plugins mail-server-backup --profile-json OWNER_ONLY_MAIL.json --root STORE --identity AGE_KEY --label LABEL (Dovecot/Cyrus pre-export via pinned SSH; Preview)\n\
        multi-backup-native plugins tape-robot-inventory --changer /dev/sgN --serial SERIAL [--json]\n\
@@ -64,6 +65,8 @@ fn usage() -> &'static str {
        multi-backup-native plugins pve-restore-new-guest --root AGE_STORE --identity AGE_KEY --id BACKUP_ID --new-guest-id 9999 --storage local-lvm --stage-root EXISTING_TMP --confirm-new-guest qemu:9999:local-lvm [--json] (REAL qmrestore/pct restore create-only; no auto-start)\n\
        multi-backup-native plugins pve-media-backup --config-json PVE.json --node NODE --storage STORE --guest-kind qemu|lxc --guest-id ID --upid UPID --volid STORAGE:backup/FILE --sha256 HASH --bytes SIZE --root STORE --identity KEY --label NAME [--json] (PVE node-local verified vzdump to age chunks)\n\
        multi-backup-native plugins pve-media-restore-offline --root STORE --identity KEY --id HASH --destination NEW_DIR [--json]\n\
+       multi-backup-native plugins pbs-output-backup --config OWNER_ONLY.json --recovery-config RECOVERY.json --source DIR --recipient AGE_RECIPIENT --identity AGE_KEY --confirm-target NEW-PBS-ARCHIVE:SERVER:DATASTORE:NAMESPACE [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins pbs-output-restore --config OWNER_ONLY.json --receipt OWNER_ONLY.json --identity AGE_KEY --destination NEW_DIR [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins pbs-disk-backup --snapshot-json PBS.json --root STORE --identity KEY --label NAME [--json] (official PBS client VM image to age chunks)\n\
        multi-backup-native plugins pbs-disk-restore-offline --root STORE --identity KEY --id HASH --destination NEW_DIR [--json]\n\
        multi-backup-native plugins {lvm,fc-lvm}-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--max-transfer-bps RATE] [--json]\n\
@@ -80,6 +83,8 @@ fn usage() -> &'static str {
        multi-backup-native plugins iscsi-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--json] (read-only attested iSCSI LUN to age chunks)\n\
        multi-backup-native plugins iscsi-restore-image --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json] (offline raw image only; never writes to a LUN)\n\
        multi-backup-native plugins iscsi-restore-new-tgt --root STORE --identity AGE_KEY --id BACKUP_ID --backing-dir EXISTING_PRIVATE_DIR --target-iqn UNIQUE_IQN --target-id HIGH_ID [--json] (localhost Linux TGT only: NEW LUN, SHA256 readback)\n\
+       multi-backup-native plugins rbd-output-backup --source DIR --pool POOL --image NEW --fsid FSID --confirm-new-image NEW-ARCHIVE:FSID:POOL/NEW --recipient AGE_RECIPIENT --identity AGE_KEY [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins rbd-output-restore --receipt OWNER_ONLY.json --identity AGE_KEY --destination NEW_DIR [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins rbd-snapshot-backup --snapshot-json PRIVATE.json --root STORE --identity AGE_KEY --label LABEL [--json]\n\
        multi-backup-native plugins rbd-restore-new --root STORE --identity AGE_KEY --id HASH --pool POOL --image NEW --confirm-new-image POOL/NEW [--json]\n\
        multi-backup-native plugins oracle-rman-media-backup --pieces RMAN_PIECES_DIR --root EXISTING_AGE_STORE --identity AGE_PRIVATE --label NAME [--json] (native encrypted RMAN piece importer; RMAN job executed separately)\n\
@@ -390,6 +395,24 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         return Ok(());
     }
     #[cfg(target_os="linux")]
+    if family=="plugins" && matches!(command,"pbs-output-backup"|"pbs-output-restore") {
+        if password_stdin{return Err("PBS archive requires protected scoped credentials and explicit identity".into());}
+        let backup=command.ends_with("-backup");
+        if backup{accepted(&flags,&["--config","--recovery-config","--source","--recipient","--identity","--confirm-target","--max-transfer-bps"])?;}else{accepted(&flags,&["--config","--receipt","--identity","--destination","--max-transfer-bps"])?;}
+        let cfg=pbs_native::ArchiveConfig::load(Path::new(required(&flags,"--config")?))?;
+        let key=Path::new(required(&flags,"--identity")?);
+        let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
+        if backup {
+            let recovery=pbs_native::ArchiveConfig::load(Path::new(required(&flags,"--recovery-config")?))?;
+            let receipt=pbs_native::backup_archive(&cfg,&recovery,Path::new(required(&flags,"--source")?),required(&flags,"--recipient")?,key,required(&flags,"--confirm-target")?,&limits)?;
+            println!("{}",serde_json::to_string_pretty(&receipt)?);
+        } else {
+            let pin=pbs_native::ArchivePin::load(Path::new(required(&flags,"--receipt")?))?;
+            let n=pbs_native::restore_archive(&cfg,&pin,key,Path::new(required(&flags,"--destination")?),&limits)?;
+            println!("{}",serde_json::json!({"provider":"pbs","verified":true,"restored_members":n}));
+        }
+        return Ok(());
+    }
     if family=="plugins" && command=="pbs-disk-backup" {
         if password_stdin{return Err("PBS requires external owner-only scoped secret file".into());}
         accepted(&flags,&["--snapshot-json","--root","--identity","--label"])?;
@@ -565,6 +588,22 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         else{println!("Created and readback-verified NEW loopback iSCSI LUN: {}",r.device);}
         return Ok(());
     }
+    if family=="plugins" && matches!(command,"rbd-output-backup"|"rbd-output-restore") {
+        if password_stdin{return Err("RBD archive requires explicit identity and cluster receipt".into());}
+        let backup=command.ends_with("-backup");
+        if backup{accepted(&flags,&["--source","--pool","--image","--fsid","--confirm-new-image","--recipient","--identity","--max-transfer-bps"])?;}else{accepted(&flags,&["--receipt","--identity","--destination","--max-transfer-bps"])?;}
+        let key=Path::new(required(&flags,"--identity")?);
+        let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
+        if backup{
+            let receipt=rbd_native::backup_archive(Path::new(required(&flags,"--source")?),required(&flags,"--pool")?,required(&flags,"--image")?,required(&flags,"--fsid")?,required(&flags,"--confirm-new-image")?,required(&flags,"--recipient")?,key,&limits)?;
+            println!("{}",serde_json::to_string_pretty(&receipt)?);
+        }else{
+            let pin=rbd_native::ArchivePin::load(Path::new(required(&flags,"--receipt")?))?;
+            let n=rbd_native::restore_archive(&pin,key,Path::new(required(&flags,"--destination")?),&limits)?;
+            println!("{}",serde_json::json!({"provider":"rbd","verified":true,"restored_members":n}));
+        }
+        return Ok(());
+    }
     if family=="plugins" && command=="rbd-snapshot-backup" {
         if password_stdin{return Err("RBD requires owner-only snapshot configuration".into());}
         accepted(&flags,&["--snapshot-json","--root","--identity","--label"])?;
@@ -623,6 +662,14 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             required(&flags,"--label")?)?;
         if json{println!("{}",serde_json::to_string_pretty(&receipt)?);}
         else{println!("oVirt READY VM imageio disk sealed to verified age chunks: {}",receipt.id);}
+        return Ok(());
+    }
+    if family=="plugins" && command=="cluster-restore-services" {
+        if password_stdin{return Err("Cluster service recovery requires explicit protected restore configuration".into());}
+        accepted(&flags,&["--config","--root","--identity","--id","--confirm-target"])?;
+        let c=multi_backup_core::cluster_resources::RestoreConfig::load(Path::new(required(&flags,"--config")?))?;
+        let result=multi_backup_core::cluster_resources::restore_services(&c,Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),required(&flags,"--id")?,required(&flags,"--confirm-target")?)?;
+        println!("{}",serde_json::to_string_pretty(&result)?);
         return Ok(());
     }
     if family=="plugins" && command=="cluster-resource-backup" {

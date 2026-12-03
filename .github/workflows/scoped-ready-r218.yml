@@ -1,4 +1,4 @@
-name: Multi Backup r218 - 26 bounded READY in 37-provider catalog and POSIX acceptance
+name: Multi Backup r218 - 27 bounded READY in 37-provider catalog and POSIX acceptance
 on:
   workflow_call:
   workflow_dispatch:
@@ -19,8 +19,10 @@ jobs:
     uses: ./.github/workflows/ssh-live-bidirectional-r206.yml
   cloud-dav:
     uses: ./.github/workflows/cloud-dav-live-r208.yml
+  kubernetes-services:
+    uses: ./.github/workflows/cluster-service-live-r251.yml
   scoped-ready:
-    needs: [vmware-vcsim, vmware-vmdk, cloud-files, hdfs, github-scoped, ssh-output, cloud-dav]
+    needs: [vmware-vcsim, vmware-vmdk, cloud-files, hdfs, github-scoped, ssh-output, cloud-dav, kubernetes-services]
     if: always()
     name: Native Rust READY roles, exact dispatcher and age restore
     runs-on: ubuntu-24.04
@@ -35,9 +37,10 @@ jobs:
           GITHUB_SCOPE: ${{ needs.github-scoped.result }}
           SSH_OUT: ${{ needs.ssh-output.result }}
           DAV_VENDOR: ${{ needs.cloud-dav.result }}
+          KUBE_SERVICES: ${{ needs.kubernetes-services.result }}
         run: |
           set -euo pipefail
-          test "$VC" = success && test "$VMDK" = success && test "$CLOUD" = success && test "$HDFS" = success && test "$GITHUB_SCOPE" = success && test "$SSH_OUT" = success && test "$DAV_VENDOR" = success
+          test "$VC" = success && test "$VMDK" = success && test "$CLOUD" = success && test "$HDFS" = success && test "$GITHUB_SCOPE" = success && test "$SSH_OUT" = success && test "$DAV_VENDOR" = success && test "$KUBE_SERVICES" = success
       - uses: actions/checkout@v4
       - name: Require exact historically qualified OpenAFS adapter and cell fixture
         run: |
@@ -88,7 +91,7 @@ jobs:
               p=json.load(open('/tmp/posix-'+mode+'.json'))
               assert p['executable'] and not p['preview_executable']
               assert p['confirmation_required_before_writes']
-          print('PASS r218 compiled Rust catalog: 26 candidate scoped READY providers and 11 not READY')
+          print('PASS r218 compiled Rust catalog: 27 candidate scoped READY providers and 10 not READY')
           PY
           python3 scripts/ci/readiness-r240.py --catalog /tmp/mb-r215.json --out plugin-readiness
       - uses: actions/upload-artifact@v4
