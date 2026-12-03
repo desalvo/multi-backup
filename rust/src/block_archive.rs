@@ -21,7 +21,7 @@ impl Config{
         let b=zeroize::Zeroizing::new(crate::protected_config::read_owner_only(path,65536)?);
         Ok(serde_json::from_slice(&b)?)
     }
-    fn provider(&self)->&'static str{match self.device{Device::Fc{..}|Device::FcLvm{..}=>"fc",Device::Lvm{..}=>"lvm"}}
+    pub fn provider(&self)->&'static str{match &self.device{Device::Fc{..}|Device::FcLvm{..}=>"fc",Device::Lvm{..}=>"lvm"}}
     fn device(&self)->Res<String>{
         match &self.device{
             Device::Fc{device}=>Ok(device.attest(false,false)?.1),
