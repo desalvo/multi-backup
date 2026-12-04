@@ -137,7 +137,7 @@ jobs:
           persist-credentials: false
       - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age jq openssl
       - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
-      - run: cargo test --locked --manifest-path rust/Cargo.toml --lib rbd_native::
+      - run: 'cargo test --locked --manifest-path rust/Cargo.toml --lib rbd_native::'
       - run: cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-rbd -p multi-backup-plugin-proxmox -p multi-backup-plugin-pbs -p multi-backup-plugin-vmware -p multi-backup-plugin-ovirt -p multi-backup-plugin-alfresco
       - run: cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-rbd -p multi-backup-plugin-proxmox -p multi-backup-plugin-pbs -p multi-backup-plugin-vmware -p multi-backup-plugin-ovirt -p multi-backup-plugin-alfresco
       - run: bash scripts/ci/signed-virtual-storage-boundaries.sh
