@@ -1,3 +1,11 @@
+## r345 — six signed provider bridges and iSCSI compile repair
+
+- r344: AgID evidence contract and CI policy PASS. 27 other workflows failed; common Rust E0277 regression in iSCSI prepublication callback (two errors converting io/boxed errors to String). Map to fixed sanitized errors, retain descriptor and kernel identity checks. Linux compilation and all affected tests must be rerun.
+- Add signed RBD, Proxmox, PBS, VMware, oVirt and Alfresco candidates: 20 scoped roles. Ceph explicit non-admin client, protected conf/keyring, FSID and secure messenger; separate archive writer/readback; immutable snapshot recheck before commit. PVE/PBS offline media, VMware create-only new VM, oVirt typed offline disk. Alfresco explicit protected role-specific password, pre/post metadata, reject partial responses. VMware/oVirt broker rejects unsupported roles.
+- DAV synthetic lab waits for strong ETag; previous error after B-In/B-Out remains unconfirmed. Keep strict checks, no READY promotion. Signed malformed-request and broker authorization tests added; genuine provider qualification remains pending.
+- Pin checkout references in selected production/release and WebDAV workflows to existing project-approved immutable v4.2.2 commit. Remaining mutable action references, complete SBOM, detailed AgID clause mapping and independent review remain open.
+- Inventory: 25 independent candidates/72 roles, 23 bridges/88 roles, 9 static-only/30 roles, 33 planned/94 roles. 48/90 with scoped dynamic path, 160/284 roles; 190/284 functional roles unchanged. Bilingual manual source updated. No merge or release; exact CI pending.
+
 ## r344 — four signed SAN bridges and AgID evidence binding
 
 - r343 exact 0b8d36e: five push workflows PASS, dynamic six-platform builds and server/mounted-family jobs PASS; signed Apache HTTPS lab failed after two successful operations. Add role markers, sanitized method/status logging, explicit strong ETag and direct independent read proof; no DAV READY promotion.

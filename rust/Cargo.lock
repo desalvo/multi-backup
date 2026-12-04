@@ -611,6 +611,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-alfresco"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-azure-blob"
 version = "0.1.0"
 dependencies = [
@@ -914,7 +928,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-ovirt"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-owncloud"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-pbs"
 version = "0.1.0"
 dependencies = [
  "hex",
@@ -949,6 +991,20 @@ dependencies = [
  "serde",
  "serde_json",
  "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-proxmox"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
  "zeroize",
 ]
 
@@ -988,6 +1044,20 @@ dependencies = [
 
 [[package]]
 name = "multi-backup-plugin-raw-disk"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-rbd"
 version = "0.1.0"
 dependencies = [
  "hex",
@@ -1148,6 +1218,20 @@ dependencies = [
  "serde_json",
  "sha2",
  "tempfile",
+]
+
+[[package]]
+name = "multi-backup-plugin-vmware"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
 ]
 
 [[package]]

@@ -65,7 +65,16 @@ APACHE
 sudo apache2ctl configtest
 sudo systemctl restart apache2
 etag(){ local user="$1" name="$2" pass;pass=$(jq -er .password "$R/$user.credential");printf 'user = "%s:%s"\n' "$user" "$pass" | curl --config - --silent --show-error --fail -H "Accept-Encoding: identity" -D - -o /dev/null "https://localhost:24443/$name"|awk 'tolower($1)=="etag:"{sub(/\r$/,"",$2);print $2}'|tail -1; }
-ETAG=$(etag backup plain.bin);[[ "$ETAG" == \"*\" ]]
+strong_etag(){
+ local tag="" i
+ for i in $(seq 1 10);do
+  tag=$(etag "$1" "$2")
+  if [[ "$tag" == \"*\" ]];then printf '%s\n' "$tag";return 0;fi
+  sleep 1
+ done
+ echo 'Strong DAV ETag not available' >&2;return 1
+}
+ETAG=$(strong_etag backup plain.bin)
 age-keygen -o "$R/key" >/dev/null 2>&1;age-keygen -o "$R/wrong-key" >/dev/null 2>&1
 RECIPIENT=$(age-keygen -y "$R/key")
 MB_TASK_ROOT="$R/signed";mkdir -m 700 "$MB_TASK_ROOT";MB_TASK_ID=webdav
@@ -90,7 +99,7 @@ write_task b-out archive archive-proof.age "$R/key" "$CONF" "$C_BYTES" "$C_SHA"|
 sudo cmp "$R/backup.age" "$PUBLIC/archive-proof.age"
 if write_task b-out archive archive-proof.age "$R/key" "$CONF" "$C_BYTES" "$C_SHA" >/dev/null 2>&1;then echo 'FAIL remote overwrite';exit 1;fi
 echo "R-In: independent read principal, strong ETag and exact ciphertext"
-V=$(etag recovery archive-proof.age);[[ "$V" == \"*\" ]]
+V=$(strong_etag recovery archive-proof.age)
 pass=$(jq -er .password "$R/recovery.credential")
 printf 'user = "%s:%s"\n' recovery "$pass" | curl --config - --silent --show-error --fail -H "Accept-Encoding: identity" -H "If-Match: $V" "https://localhost:24443/archive-proof.age" | cmp "$R/backup.age" -
 unset pass

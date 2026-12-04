@@ -144,8 +144,8 @@ pub fn backup(s:&Snapshot,root:&Path,key:&Path,label:&str)->Result<Receipt>{
     let name=format!("iscsi/{}/lun_{}.raw",hex::encode(s.target_iqn.as_bytes()),s.lun);
     let result=store.backup_stream(key,label,"",&name,&mut checked,
         BackupKind::Full,None,||{
-            let current=fs::symlink_metadata(&device)?;
-            if validate_kernel(s)?!=device||current.rdev()!=opened.rdev()||
+            let current=fs::symlink_metadata(&device).map_err(|_|"iSCSI device metadata changed")?;
+            if validate_kernel(s).map_err(|_|"iSCSI transport attestation failed")?!=device||current.rdev()!=opened.rdev()||
                current.dev()!=opened.dev()||current.ino()!=opened.ino(){
                 return Err("iSCSI identity changed before publication".into());
             }

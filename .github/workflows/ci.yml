@@ -71,7 +71,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Test Python 3.11
         uses: actions/setup-python@v5
         with: {python-version: '3.11'}
@@ -165,7 +165,7 @@ jobs:
     needs: [production-gate]
     timeout-minutes: 55
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/setup-go@v5
         with:
           go-version: '1.25'
@@ -186,7 +186,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Compile and test Rust web server and Kubernetes wizard
         run: |
           cargo test --manifest-path rust-server/Cargo.toml
@@ -202,7 +202,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Install upstream kind and kubectl
         shell: bash
         run: |
@@ -265,7 +265,7 @@ jobs:
       DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Fail closed when Docker Hub credentials are missing
         run: |
           test "$DOCKERHUB_USERNAME" = "desalvo"
@@ -306,7 +306,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Install native windowing, crypto and provider helper dependencies
         run: |
           sudo apt-get update -qq
@@ -359,7 +359,7 @@ jobs:
           - {runner: macos-15, arch: arm64}
           - {runner: macos-15-intel, arch: x86_64}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Install native Rust helper dependencies
         run: brew install age gh git-lfs
       - name: Build and verify Python-free Rust .app and single-app DMG
@@ -382,7 +382,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 65
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Build and verify standalone compiled Rust installer
         shell: pwsh
         run: ./scripts/package-rust-windows-preview.ps1
@@ -414,7 +414,7 @@ jobs:
     container:
       image: ${{ matrix.image }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Compile Rust desktop and RPM on its actual EL runtime
         shell: bash
         run: |
@@ -470,7 +470,7 @@ jobs:
     container:
       image: debian:${{ matrix.suite }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Install Rust and Debian packaging tools
         shell: bash
         run: |
@@ -512,7 +512,7 @@ jobs:
           - {runner: macos-15-intel, arch: x86_64}
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Compile and build native agent PKG
         env:
           AGENT_FORMAT: pkg
@@ -531,7 +531,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Compile and build agent installer
         shell: pwsh
         run: ./scripts/package-rust-agent-windows.ps1
@@ -560,7 +560,7 @@ jobs:
     container:
       image: debian:${{ matrix.suite }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Install dependencies and compile native agent DEB
         shell: bash
         env:
@@ -601,7 +601,7 @@ jobs:
     container:
       image: ${{ matrix.image }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Build native agent on target Enterprise Linux
         shell: bash
         env:
@@ -631,7 +631,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - name: Install headless GUI and PDF dependencies
@@ -677,7 +677,7 @@ jobs:
           - {runner: macos-15, arch: arm64}
           - {runner: macos-15-intel, arch: x86_64}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - name: Install helper tools

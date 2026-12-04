@@ -325,15 +325,15 @@
   },
   "alfresco": {
     "it": {
-      "source": "Documento tramite REST HTTPS nativa; UUID documento e UUID cartella fissati, byte e SHA-256 indipendenti. Profilo JSON privato con origin HTTPS e username; password separata. Identità e grant dedicati.",
-      "backup": "READY nel perimetro CI Community 47112518578: alfresco-file-backup cifra un singolo documento fino a 8 MiB in nuovo .age locale senza spool in chiaro; alfresco-archive-upload autentica ciphertext e crea un nodo archive-*.age nuovo (max 16 MiB), senza overwrite/autorename e con rilettura indipendente.",
-      "restore": "R-In: alfresco-archive-recover fissa UUID nodo/cartella, byte/SHA ciphertext e chiave age, crea destinazione privata nuova. R-Out: alfresco-file-restore, UUID cartella, nome restored-* nuovo, conferma esatta account/origin/cartella/nome, POST REST e verifica SHA. Non qualifica ACL, versioni, repository intero o profili delegati field.",
+      "source": "Documento tramite REST HTTPS nativa; UUID documento e UUID cartella fissati, byte e SHA-256 indipendenti. Profilo JSON privato con origin HTTPS e username; password separata. Identità e grant dedicati. r345: candidato firmato con profilo privato {origin,username,access,credential}, file password separato e ruolo backup-read/archive-write/recovery-read/restore-write.",
+      "backup": "READY nel perimetro CI Community 47112518578: alfresco-file-backup cifra un singolo documento fino a 8 MiB in nuovo .age locale senza spool in chiaro; alfresco-archive-upload autentica ciphertext e crea un nodo archive-*.age nuovo (max 16 MiB), senza overwrite/autorename e con rilettura indipendente. Nessuna password ereditata dall'ambiente, verifica metadati prima e dopo GET, rifiuto risposte parziali, limiti 8/16 MiB.",
+      "restore": "R-In: alfresco-archive-recover fissa UUID nodo/cartella, byte/SHA ciphertext e chiave age, crea destinazione privata nuova. R-Out: alfresco-file-restore, UUID cartella, nome restored-* nuovo, conferma esatta account/origin/cartella/nome, POST REST e verifica SHA. Non qualifica ACL, versioni, repository intero o profili delegati field. Mantiene conferme native e no overwrite/autorename; nuova qualificazione firmata non ancora conclusa.",
       "retention": "Conserva UUID, byte/hash e ricevute; retention store non elimina nodi o versioni Alfresco."
     },
     "en": {
-      "source": "Native HTTPS REST document, pinned document/parent UUID and independent bytes/SHA-256. Private JSON origin/username profile; separate password. Dedicated identity and grants.",
-      "backup": "READY in Community CI 47112518578 scope: alfresco-file-backup encrypts one document up to 8 MiB into a new local age archive without plaintext spool; alfresco-archive-upload authenticates ciphertext and creates a new archive-*.age node (16 MiB max), no overwrite/autorename and independent readback.",
-      "restore": "R-In: alfresco-archive-recover pins node/parent UUID, ciphertext bytes/SHA and age key, creates new private destination. R-Out: alfresco-file-restore, exact folder UUID, new restored-* name, explicit origin/account/folder/name confirmation, REST POST and SHA verification. No ACL, version history, whole repository or delegated field qualification.",
+      "source": "Native HTTPS REST document, pinned document/parent UUID and independent bytes/SHA-256. Private JSON origin/username profile; separate password. Dedicated identity and grants. r345: signed candidate with private {origin,username,access,credential} profile, separate password file and backup-read/archive-write/recovery-read/restore-write role.",
+      "backup": "READY in Community CI 47112518578 scope: alfresco-file-backup encrypts one document up to 8 MiB into a new local age archive without plaintext spool; alfresco-archive-upload authenticates ciphertext and creates a new archive-*.age node (16 MiB max), no overwrite/autorename and independent readback. No inherited password, pre/post GET metadata proof, reject partial responses, 8/16 MiB limits.",
+      "restore": "R-In: alfresco-archive-recover pins node/parent UUID, ciphertext bytes/SHA and age key, creates new private destination. R-Out: alfresco-file-restore, exact folder UUID, new restored-* name, explicit origin/account/folder/name confirmation, REST POST and SHA verification. No ACL, version history, whole repository or delegated field qualification. Retain native confirmations, no overwrite/autorename; signed qualification pending.",
       "retention": "Keep UUID, byte/hash and receipt; store retention does not delete Alfresco nodes or versions."
     },
     "commands": [
@@ -387,15 +387,15 @@
   },
   "rbd": {
     "it": {
-      "source": "Snapshot RBD immutabile con ID numerico, FSID/pool/image, dimensione e hash indipendente.",
-      "backup": "Esporta snapshot intero in age; oppure crea immagine archivio ciphertext nuova con FSID e nome fissati.",
-      "restore": "Recupera da store verso nuova immagine RBD con conferma pool/nome; oppure da immagine archivio con ricevuta; readback.",
+      "source": "Snapshot RBD immutabile con ID numerico, FSID/pool/image, dimensione e hash indipendente. r345: profilo Ceph privato con FSID, client non amministrativo, conf e keyring owner-only, ruolo snapshot-read/archive-write/archive-read/restore-write; messenger secure obbligatorio. Nessuna credenziale ambientale.",
+      "backup": "Esporta snapshot intero in age; oppure crea immagine archivio ciphertext nuova con FSID e nome fissati. Il bridge firmato importa snapshot fissato nello store e riesegue l'attestazione prima della pubblicazione; B-Out richiede due principal Ceph distinti sullo stesso FSID per scrittura e readback.",
+      "restore": "Recupera da store verso nuova immagine RBD con conferma pool/nome; oppure da immagine archivio con ricevuta; readback. R-In: ricevuta immagine/FSID, nuovo percorso e profilo archive-read; R-Out: NEW-RBD:FSID:pool/image, solo nuova immagine; verifica byte/hash. Collaudo dinamico reale da completare.",
       "retention": "Conserva ID snapshot, FSID, ricevuta; retention store non rimuove snapshot Ceph; niente diff/CBT."
     },
     "en": {
-      "source": "Immutable RBD snapshot, numeric ID, FSID/pool/image, independent size/hash.",
-      "backup": "Export full snapshot into age; or create new ciphertext archive image with pinned FSID/name.",
-      "restore": "Recover from store to new RBD image with pool/name confirmation or from archive receipt; readback.",
+      "source": "Immutable RBD snapshot, numeric ID, FSID/pool/image, independent size/hash. r345: private Ceph profile with FSID, non-admin client, owner-only conf/keyring, snapshot-read/archive-write/archive-read/restore-write role; secure messenger required. No ambient credentials.",
+      "backup": "Export full snapshot into age; or create new ciphertext archive image with pinned FSID/name. Signed bridge imports pinned snapshot into store and reattests before publication; B-Out requires separate Ceph write and readback principals on same FSID.",
+      "restore": "Recover from store to new RBD image with pool/name confirmation or from archive receipt; readback. R-In: pinned image/FSID receipt, new path and archive-read profile; R-Out: NEW-RBD:FSID:pool/image, new image only, verified bytes/hash. Genuine signed field acceptance remains pending.",
       "retention": "Preserve snapshot ID, FSID and receipt; store retention does not remove Ceph snapshots; no diff/CBT."
     },
     "commands": [
@@ -491,15 +491,15 @@
   },
   "proxmox": {
     "it": {
-      "source": "PVE nodo, VM/CT, storage e UPID di vzdump completato; TLS e hash/byte attestati.",
-      "backup": "Avvia task PVE se autorizzato, verifica esito e inventario media, importa media esatto in age (preview). Candidati B-Out/R-In: pve-archive-backup e pve-archive-recover usano storage PVE locale di tipo dir, attivo e non condiviso, directory multi-backup-archives precreata privata, dev/inode dello storage e namespace fissati. Cifratura, marker finale e SHA indipendente; retention separata da vzdump. Non scrive dump/ o images/ né crea guest.",
-      "restore": "Recupera media in nuova directory offline; restore VM/CT automatizzato Preview, non qualificato. Il candidato pve-restore-new-guest usa staging dedicato root 0700 su storage protetto, disgiunto da store e chiave; dopo creazione imposta onboot=0 e verifica guest fermo. Nessuna prova di boot o contenuti guest prima del field lab.",
+      "source": "PVE nodo, VM/CT, storage e UPID di vzdump completato; TLS e hash/byte attestati. r345: modulo firmato Linux con profilo PVE privato, nodo/UPID/volid e SHA-256 fissati.",
+      "backup": "Avvia task PVE se autorizzato, verifica esito e inventario media, importa media esatto in age (preview). Candidati B-Out/R-In: pve-archive-backup e pve-archive-recover usano storage PVE locale di tipo dir, attivo e non condiviso, directory multi-backup-archives precreata privata, dev/inode dello storage e namespace fissati. Cifratura, marker finale e SHA indipendente; retention separata da vzdump. Non scrive dump/ o images/ né crea guest. B-Out/R-In usano esclusivamente storage PVE attestato; disgiunzione da sorgente e chiavi.",
+      "restore": "Recupera media in nuova directory offline; restore VM/CT automatizzato Preview, non qualificato. Il candidato pve-restore-new-guest usa staging dedicato root 0700 su storage protetto, disgiunto da store e chiave; dopo creazione imposta onboot=0 e verifica guest fermo. Nessuna prova di boot o contenuti guest prima del field lab. R-Out del bridge recupera soltanto media in directory nuova con conferma NEW-VIRTUAL-RECOVERY:proxmox:destinazione; niente avvio guest.",
       "retention": "Conserva UPID/volid e manifest; retention PVE/vzdump separata da age."
     },
     "en": {
-      "source": "PVE node, VM/CT, storage and completed vzdump UPID; TLS and attested hash/size.",
-      "backup": "Start authorized PVE task, verify status and media inventory, import exact media into age (preview). Candidate B-Out/R-In: pve-archive-backup and pve-archive-recover use active non-shared node-local PVE dir storage, pre-created private multi-backup-archives directory, pinned storage/namespace dev and inode. Encryption, final marker and independent SHA; retention separate from vzdump. No writes to dump/ or images/ and no guest creation.",
-      "restore": "Recover media to new offline directory; automated VM/CT restore Preview, field unqualified. Candidate pve-restore-new-guest requires dedicated root-owned 0700 staging on protected storage, disjoint from store/key; after creation sets onboot=0 and verifies stopped guest. No guest boot/content certification before field lab.",
+      "source": "PVE node, VM/CT, storage and completed vzdump UPID; TLS and attested hash/size. r345: signed Linux module with private PVE profile, pinned node/UPID/volid and SHA-256.",
+      "backup": "Start authorized PVE task, verify status and media inventory, import exact media into age (preview). Candidate B-Out/R-In: pve-archive-backup and pve-archive-recover use active non-shared node-local PVE dir storage, pre-created private multi-backup-archives directory, pinned storage/namespace dev and inode. Encryption, final marker and independent SHA; retention separate from vzdump. No writes to dump/ or images/ and no guest creation. B-Out/R-In only attested PVE storage, disjoint from source and keys.",
+      "restore": "Recover media to new offline directory; automated VM/CT restore Preview, field unqualified. Candidate pve-restore-new-guest requires dedicated root-owned 0700 staging on protected storage, disjoint from store/key; after creation sets onboot=0 and verifies stopped guest. No guest boot/content certification before field lab. Bridge R-Out recovers media only into new directory with NEW-VIRTUAL-RECOVERY:proxmox:destination confirmation; no guest boot.",
       "retention": "Keep UPID/volid and manifest; PVE/vzdump retention separate from age."
     },
     "commands": [
@@ -515,15 +515,15 @@
   },
   "pbs": {
     "it": {
-      "source": "PBS datastore/namespace, TLS fingerprint o CA secondo il percorso, due principal non admin distinti per B-Out/R-In; per B-In VM specificare vm/ID/timestamp UTC, .img.fidx, SHA-256 e byte attestati, credenziale protetta assoluta.",
-      "backup": "B-Out: crea nuovo host snapshot di archivio age con config writer e recovery. B-In READY circoscritto al laboratorio PBS 4.2: acquisisci una immagine VM non cifrata lato PBS via client ufficiale, fingerprint TLS fissato, verifica inventario, SHA e byte; imposta --max-transfer-bps. Nessun avvio guest.",
-      "restore": "R-In: usa profilo recovery e ricevuta fissata per recupero indipendente in nuova directory. Per immagine VM B-In usa pbs-disk-restore-offline verso directory nuova e confronta SHA/byte. Non ripristina direttamente guest VM/CT. Per restore guest nativo esiste un percorso dedicato dal client PVE locale (PBS-to-PVE); non equivale a restore dall'archivio age ed è ora Preview per assenza del collaudo field. Il candidato PBS-to-PVE imposta onboot=0 e verifica guest fermo; solo snapshot PBS nativo, non archivio age.",
+      "source": "PBS datastore/namespace, TLS fingerprint o CA secondo il percorso, due principal non admin distinti per B-Out/R-In; per B-In VM specificare vm/ID/timestamp UTC, .img.fidx, SHA-256 e byte attestati, credenziale protetta assoluta. r345: bridge firmato richiede fingerprint TLS esplicito, file segreti privati e separati dall'identità age.",
+      "backup": "B-Out: crea nuovo host snapshot di archivio age con config writer e recovery. B-In READY circoscritto al laboratorio PBS 4.2: acquisisci una immagine VM non cifrata lato PBS via client ufficiale, fingerprint TLS fissato, verifica inventario, SHA e byte; imposta --max-transfer-bps. Nessun avvio guest. B-Out usa writer e recovery separati; conserva la ricevuta operativa per R-In.",
+      "restore": "R-In: usa profilo recovery e ricevuta fissata per recupero indipendente in nuova directory. Per immagine VM B-In usa pbs-disk-restore-offline verso directory nuova e confronta SHA/byte. Non ripristina direttamente guest VM/CT. Per restore guest nativo esiste un percorso dedicato dal client PVE locale (PBS-to-PVE); non equivale a restore dall'archivio age ed è ora Preview per assenza del collaudo field. Il candidato PBS-to-PVE imposta onboot=0 e verifica guest fermo; solo snapshot PBS nativo, non archivio age. R-In e R-Out conferma NEW-VIRTUAL-RECOVERY:pbs:destinazione; solo recupero offline, niente nuovo guest.",
       "retention": "Conserva receipt e snapshot group; prune/GC PBS sono separati e devono rispettare privilegi e dipendenze."
     },
     "en": {
-      "source": "PBS datastore/namespace, TLS fingerprint or CA per path, two distinct non-admin principals for B-Out/R-In; VM B-In requires vm/ID/UTC timestamp, .img.fidx, independently attested SHA-256 and bytes, absolute protected credential path.",
-      "backup": "B-Out: create new age archive host snapshot using writer and recovery config. B-In scoped READY in PBS 4.2 lab: acquire one unencrypted PBS VM image through official client, pinned TLS fingerprint, verify inventory, SHA and bytes; set --max-transfer-bps. No guest boot.",
-      "restore": "R-In: use recovery profile and pinned receipt for independent new-directory recovery. For imported VM image, use pbs-disk-restore-offline into a new directory and compare SHA/bytes. No direct guest VM/CT restore. A dedicated local PVE native PBS-to-PVE guest path exists; it is not age archive restore and is Preview without field acceptance. PBS-to-PVE candidate sets onboot=0 and verifies stopped guest; native PBS snapshot only, not an age archive.",
+      "source": "PBS datastore/namespace, TLS fingerprint or CA per path, two distinct non-admin principals for B-Out/R-In; VM B-In requires vm/ID/UTC timestamp, .img.fidx, independently attested SHA-256 and bytes, absolute protected credential path. r345: signed bridge requires explicit TLS fingerprint, private password files separate from age identity.",
+      "backup": "B-Out: create new age archive host snapshot using writer and recovery config. B-In scoped READY in PBS 4.2 lab: acquire one unencrypted PBS VM image through official client, pinned TLS fingerprint, verify inventory, SHA and bytes; set --max-transfer-bps. No guest boot. B-Out uses separate writer/recovery; retain operational pin for R-In.",
+      "restore": "R-In: use recovery profile and pinned receipt for independent new-directory recovery. For imported VM image, use pbs-disk-restore-offline into a new directory and compare SHA/bytes. No direct guest VM/CT restore. A dedicated local PVE native PBS-to-PVE guest path exists; it is not age archive restore and is Preview without field acceptance. PBS-to-PVE candidate sets onboot=0 and verifies stopped guest; native PBS snapshot only, not an age archive. R-In and R-Out require NEW-VIRTUAL-RECOVERY:pbs:destination; offline recovery only, no guest creation.",
       "retention": "Retain receipt and snapshot group; PBS prune/GC is separate, subject to permissions and dependencies."
     },
     "commands": [
@@ -555,15 +555,15 @@
   },
   "vmware": {
     "it": {
-      "source": "VM spenta con MoRef esatto, govc/vCenter TLS, staging cifrato privato.",
-      "backup": "Esporta OVF/VMDK in age, verifica inventario e fingerprint; qualificazione simulatore vcsim/qemu.",
-      "restore": "Importa nuova VM spenta con principal distinto e nome/datastore confermati; nessun avvio automatico; test boot separato.",
+      "source": "VM spenta con MoRef esatto, govc/vCenter TLS, staging cifrato privato. r345: modulo firmato con ruoli B-In/R-Out soltanto, profilo privato, staging disgiunto e principal export/import distinti.",
+      "backup": "Esporta OVF/VMDK in age, verifica inventario e fingerprint; qualificazione simulatore vcsim/qemu. Richiede OVF export nativo e provenienza attestata; collaudo dinamico effettivo non ancora eseguito.",
+      "restore": "Importa nuova VM spenta con principal distinto e nome/datastore confermati; nessun avvio automatico; test boot separato. Import VM nuova, nessuna certificazione di boot o dati guest, né ruolo B-Out/R-In.",
       "retention": "Retention store e staging protetto; snapshot vSphere e inventario separati."
     },
     "en": {
-      "source": "Powered-off VM with exact MoRef, govc/vCenter TLS, private encrypted staging.",
-      "backup": "Export OVF/VMDK to age, verify inventory/fingerprint; vcsim/qemu simulator qualification.",
-      "restore": "Import new powered-off VM with separate principal and confirmed name/datastore; no autostart; boot test separate.",
+      "source": "Powered-off VM with exact MoRef, govc/vCenter TLS, private encrypted staging. r345: signed B-In/R-Out only, private profile, disjoint staging and distinct export/import authority.",
+      "backup": "Export OVF/VMDK to age, verify inventory/fingerprint; vcsim/qemu simulator qualification. Native OVF export and attested provenance; genuine signed acceptance pending.",
+      "restore": "Import new powered-off VM with separate principal and confirmed name/datastore; no autostart; boot test separate. New VM import, no guest boot/data certification and no B-Out/R-In role.",
       "retention": "Store retention and protected staging; separate vSphere snapshot/inventory policy."
     },
     "commands": [
@@ -573,15 +573,15 @@
   },
   "ovirt": {
     "it": {
-      "source": "Engine/ImageIO ticket READY già emesso, VM/disk UUID e URL TLS, byte/hash attestati.",
-      "backup": "Solo preview: leggi un disco QCOW2 tramite ticket e salva age; no snapshot completo VM.",
-      "restore": "Recupero offline create-only del disco; non creazione nativa VM o boot.",
+      "source": "Engine/ImageIO ticket READY già emesso, VM/disk UUID e URL TLS, byte/hash attestati. r345: modulo firmato, ticket IMAGEIO e identità VM/disk/backup attestati.",
+      "backup": "Solo preview: leggi un disco QCOW2 tramite ticket e salva age; no snapshot completo VM. Import disco RAW/QCOW2 con SHA e dimensione; B-In/R-Out soli ruoli autorizzati.",
+      "restore": "Recupero offline create-only del disco; non creazione nativa VM o boot. R-Out verifica manifest tipizzato oVirt e ricostruisce un unico disco in nuova directory, conferma NEW-VIRTUAL-RECOVERY:ovirt:destinazione.",
       "retention": "Conserva UUID/ricevute e gestisci ticket lato Engine; retention store."
     },
     "en": {
-      "source": "Preissued READY Engine/ImageIO ticket, VM/disk UUIDs and TLS URL, attested bytes/hash.",
-      "backup": "Preview only: read one QCOW2 disk through ticket and store in age; not full VM snapshot.",
-      "restore": "Create-only offline disk recovery; no native VM creation or boot.",
+      "source": "Preissued READY Engine/ImageIO ticket, VM/disk UUIDs and TLS URL, attested bytes/hash. r345: signed module, attested IMAGEIO ticket and VM/disk/backup identity.",
+      "backup": "Preview only: read one QCOW2 disk through ticket and store in age; not full VM snapshot. Import RAW/QCOW2 disk with SHA and size; only B-In/R-Out authorized.",
+      "restore": "Create-only offline disk recovery; no native VM creation or boot. R-Out verifies typed oVirt manifest and reconstructs one disk into new directory, NEW-VIRTUAL-RECOVERY:ovirt:destination confirmation.",
       "retention": "Keep UUIDs/receipts and manage Engine tickets; store retention."
     },
     "commands": [
