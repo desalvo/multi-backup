@@ -5,7 +5,8 @@ use serde_json::{json,Value};
 use std::path::PathBuf;
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 #[derive(Deserialize)]#[serde(deny_unknown_fields)]
-struct Profile{provider:String,mount:PathBuf,source:String,fs_type:String,snapshot_attested:bool}
+struct Profile{provider:String,mount:PathBuf,source:String,fs_type:String,snapshot_attested:bool,
+    #[serde(default)]access:Option<String>,#[serde(default)]expected_mount_id:Option<u64>}
 #[derive(Deserialize)]#[serde(deny_unknown_fields)]
 struct Request{profile:PathBuf,filename:String,bytes:u64,sha256:String,
     destination:Option<PathBuf>,archive:Option<PathBuf>,identity:Option<PathBuf>,
@@ -13,6 +14,26 @@ struct Request{profile:PathBuf,filename:String,bytes:u64,sha256:String,
 fn valid_name(s:&str)->bool{
     !s.is_empty()&&s.len()<=150&&!s.starts_with('.')&&!s.contains("..")&&
         s.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'.'|b'-'|b'_'))
+}
+fn role_access(role:u32)->Option<&'static str>{match role{1=>Some("backup-read"),2=>Some("archive-write"),3=>Some("recovery-read"),4=>Some("restore-write"),_=>None}}
+fn provider_scope(provider:&str,p:&Profile,role:u32)->Result<()>{
+    if p.access.as_deref().is_some_and(|a|Some(a)!=role_access(role))||p.expected_mount_id==Some(0){
+        return Err("Mounted profile role or mount ID mismatch".into());
+    }
+    if matches!(provider,"daos"|"xrootd"){
+        if p.access.as_deref()!=role_access(role)||p.expected_mount_id.is_none(){
+            return Err("New HPC provider requires role and explicit mount ID".into());
+        }
+        let source_ok=if provider=="daos"{p.source=="dfuse"&&p.fs_type=="fuse.daos"}else{
+            p.source.split_once(":/eos/").is_some_and(|(host,namespace)|
+                !host.is_empty()&&host.len()<=253&&host.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'.'|b'-'))&&
+                namespace.split('/').all(|c|c!="."&&c!="..")&&
+                namespace.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'/'|b'-'|b'_'|b'.')))&&
+                matches!(p.fs_type.as_str(),"fuse.eos"|"fuse.eosx"|"fuse.eosxd")
+        };
+        if !source_ok{return Err("Explicit provider-specific FUSE source and subtype required".into());}
+    }
+    Ok(())
 }
 fn check_role(role:u32,r:&Request)->Result<()>{
     if !valid_name(&r.filename)||r.bytes==0||r.bytes>(if matches!(role,1|4){8*1024*1024}else{16*1024*1024}){
@@ -25,7 +46,12 @@ fn check_role(role:u32,r:&Request)->Result<()>{
             (if role==2{r.filename.starts_with("archive-")&&r.filename.ends_with(".age")}else{r.filename.starts_with("restored-")}),
         _=>false
     };
-    if !valid{return Err("Invalid mounted file role or credentials".into());}Ok(())
+    if !valid{return Err("Invalid mounted file role or credentials".into());}
+    let paths=[Some(&r.profile),r.destination.as_ref(),r.archive.as_ref(),r.identity.as_ref()];
+    for (i,p) in paths.iter().enumerate(){if let Some(p)=p{
+        if paths[..i].iter().flatten().any(|q|q==p){return Err("Profile, archive, identity and destination must be distinct".into());}
+    }}
+    Ok(())
 }
 #[cfg(target_os="linux")]
 #[path="../database-snapshot-common/linux.rs"]mod common;
@@ -59,7 +85,9 @@ mod linux{
            !opts.split(',').any(|v|v==(if write{"rw"}else{"ro"})){
             return Err("Mount source, type or read/write evidence differs".into());
         }
-        row["id"].as_u64().or_else(||row["id"].as_str().and_then(|s|s.parse().ok())).ok_or_else(||"Missing mount ID".into())
+        let id=row["id"].as_u64().or_else(||row["id"].as_str().and_then(|s|s.parse().ok())).ok_or("Missing mount ID")?;
+        if id==0||p.expected_mount_id.is_some_and(|expected|expected!=id){return Err("Pinned mount ID differs".into());}
+        Ok(id)
     }
     struct Mounted{p:Profile,dir:File,root:PathBuf,id:u64,dev:u64,ino:u64}
     impl Mounted{
@@ -115,6 +143,7 @@ mod linux{
     }
     pub fn run(provider:&str,types:&[&str],role:u32,r:Request)->Result<Value>{
         let p:Profile=c::profile(&r.profile)?;
+        provider_scope(provider,&p,role)?;
         let write=matches!(role,2|4);
         if p.provider!=provider||!types.contains(&p.fs_type.as_str())||p.source.is_empty()||p.source.len()>1024||
             p.source.chars().any(|x|x.is_control())||(!write&&!p.snapshot_attested){
@@ -147,6 +176,14 @@ mod linux{
             }else{
                 let archive=r.archive.as_deref().ok_or("Missing archive")?;let id=r.identity.as_deref().ok_or("Missing identity")?;
                 m.separate(archive)?;
+                // Check owner, single link and size on the opened ciphertext
+                // descriptor before passing it to shared age primitives.
+                let input=cloud_drive::private_cipher(archive)?;
+                let meta=input.metadata()?;
+                if meta.uid()!=unsafe{libc::geteuid()}||meta.nlink()!=1||meta.mode()&0o077!=0||
+                    meta.len()==0||meta.len()>16*1024*1024{
+                    return Err("Expected bounded owner-private single-link ciphertext".into());
+                }
                 if archive.extension().and_then(|s|s.to_str())!=Some("age")||r.confirm.as_deref()!=Some(format!("NEW-MOUNT:{}:{}:{}",provider,m.id,r.filename).as_str()){
                     return Err("Exact new target and mount ID confirmation required".into());
                 }
@@ -173,8 +210,24 @@ pub fn execute(provider:&str,types:&[&str],role:u32,body:&[u8])->Result<Value>{
 #[cfg(test)]mod tests{
     use super::*;
     #[test]fn names_are_flat(){for n in ["","../a","a/b","a\\b",".hidden","a..b","a\n"]{assert!(!valid_name(n));}assert!(valid_name("archive-test.age"));}
+    #[test]fn hpc_roles_and_mount_id_are_pinned(){
+        let mut p:Profile=serde_json::from_value(json!({"provider":"daos","mount":"/mnt/daos",
+            "source":"dfuse","fs_type":"fuse.daos","snapshot_attested":true,
+            "access":"backup-read","expected_mount_id":42})).unwrap();
+        assert!(provider_scope("daos",&p,1).is_ok());
+        assert!(provider_scope("daos",&p,2).is_err());
+        p.expected_mount_id=None;assert!(provider_scope("daos",&p,1).is_err());
+        p.expected_mount_id=Some(42);p.fs_type="ext4".into();assert!(provider_scope("daos",&p,1).is_err());
+        p.provider="xrootd".into();p.fs_type="fuse.eosxd".into();p.source="eos.example.invalid:/eos/data".into();
+        assert!(provider_scope("xrootd",&p,1).is_ok());
+        p.fs_type="fuse".into();assert!(provider_scope("xrootd",&p,1).is_err());
+        p.fs_type="fuse.eosxd".into();p.source="eos.example.invalid:/eos/../etc".into();
+        assert!(provider_scope("xrootd",&p,1).is_err());
+    }
     #[test]fn role_fields_are_exclusive(){
         let mut r:Request=serde_json::from_value(json!({"profile":"/x/p","filename":"x","bytes":3,"sha256":"a","destination":"/x/new.age","recipient":"age1key"})).unwrap();
-        assert!(check_role(1,&r).is_ok());assert!(check_role(3,&r).is_err());r.identity=Some("/x/key".into());assert!(check_role(1,&r).is_err());
+        assert!(check_role(1,&r).is_ok());assert!(check_role(3,&r).is_err());
+        r.destination=Some(r.profile.clone());assert!(check_role(1,&r).is_err());
+        r.destination=Some("/x/new.age".into());r.identity=Some("/x/key".into());assert!(check_role(1,&r).is_err());
     }
 }

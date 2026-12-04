@@ -710,6 +710,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-daos"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-dropbox"
 version = "0.1.0"
 dependencies = [
@@ -1348,6 +1362,20 @@ dependencies = [
 
 [[package]]
 name = "multi-backup-plugin-webdav"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-xrootd"
 version = "0.1.0"
 dependencies = [
  "hex",

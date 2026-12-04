@@ -376,5 +376,41 @@
       "restore": "R-In recover pinned ciphertext by version, bytes/hash and age key into new .age. R-Out decrypt in memory, create restored-* (8 MiB max), no overwrite, independent readback. Candidate only, real account test pending.",
       "retention": "Keep receipt with ID/version and digest. No automatic delete; ACL, full history, WORM and whole-account scope unqualified."
     }
+  },
+  "daos": {
+    "access": "hybrid",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "Modulo firmato Linux DAOS dfuse (fuse.daos, source dfuse). Profilo privato distinto per ruolo: access=backup-read/archive-write/recovery-read/restore-write, expected_mount_id, provider, mount, source, fs_type, snapshot_attested. RO per lettura e RW per scrittura.",
+      "backup": "B-In cifra un file ordinario fissato da byte/SHA256 (8 MiB); B-Out autentica age e crea archive-*.age (16 MiB), conferma NEW-MOUNT:provider:mount-id:nome.",
+      "restore": "R-In autentica il ciphertext e recupera in nuovo file age; R-Out verifica il plaintext in memoria e crea restored-* con rilettura indipendente. Nessuna sovrascrittura.",
+      "retention": "Nessun purge automatico; output interrotto da riconciliare manualmente. Alberi completi, ACL, snapshot e qualifica reale non inclusi nel candidato. Nessuna qualificazione del servizio reale; API native pool/container e snapshot escluse."
+    },
+    "en": {
+      "source": "Signed Linux DAOS dfuse (fuse.daos, source dfuse). Separate private role profile: access=backup-read/archive-write/recovery-read/restore-write, expected_mount_id, provider, mount, source, fs_type, snapshot_attested. RO input/RW output.",
+      "backup": "B-In seals one pinned regular file (8 MiB); B-Out authenticates age and creates archive-*.age (16 MiB), confirmation NEW-MOUNT:provider:mount-id:name.",
+      "restore": "R-In authenticates ciphertext and recovers a new age file; R-Out verifies plaintext in memory and creates restored-* with independent readback. No overwrite.",
+      "retention": "No automatic purge; reconcile interrupted output manually. Whole trees, ACLs, snapshot orchestration and real field qualification remain outside this candidate. Actual provider field qualification pending; native pool/container and snapshot API excluded."
+    }
+  },
+  "xrootd": {
+    "access": "hybrid",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "Modulo firmato Linux EOS con sottotipo FUSE esplicito, source host:/eos/; FUSE generico vietato. Profilo privato distinto per ruolo: access=backup-read/archive-write/recovery-read/restore-write, expected_mount_id, provider, mount, source, fs_type, snapshot_attested. RO per lettura e RW per scrittura.",
+      "backup": "B-In cifra un file ordinario fissato da byte/SHA256 (8 MiB); B-Out autentica age e crea archive-*.age (16 MiB), conferma NEW-MOUNT:provider:mount-id:nome.",
+      "restore": "R-In autentica il ciphertext e recupera in nuovo file age; R-Out verifica il plaintext in memoria e crea restored-* con rilettura indipendente. Nessuna sovrascrittura.",
+      "retention": "Nessun purge automatico; output interrotto da riconciliare manualmente. Alberi completi, ACL, snapshot e qualifica reale non inclusi nel candidato. Nessuna qualificazione del servizio reale; protocollo diretto XRootD, SciTokens/X.509 e semantica esclusiva EOS da qualificare."
+    },
+    "en": {
+      "source": "Signed Linux EOS explicit FUSE subtype, source host:/eos/; generic FUSE denied. Separate private role profile: access=backup-read/archive-write/recovery-read/restore-write, expected_mount_id, provider, mount, source, fs_type, snapshot_attested. RO input/RW output.",
+      "backup": "B-In seals one pinned regular file (8 MiB); B-Out authenticates age and creates archive-*.age (16 MiB), confirmation NEW-MOUNT:provider:mount-id:name.",
+      "restore": "R-In authenticates ciphertext and recovers a new age file; R-Out verifies plaintext in memory and creates restored-* with independent readback. No overwrite.",
+      "retention": "No automatic purge; reconcile interrupted output manually. Whole trees, ACLs, snapshot orchestration and real field qualification remain outside this candidate. Actual provider field qualification pending; direct XRootD, SciTokens/X.509 and EOS exclusive-create semantics unqualified."
+    }
   }
 }

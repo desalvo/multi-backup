@@ -118,7 +118,68 @@ pub const MIGRATED_CATALOG_IDS:&[&str]=&["mail-server","tape-library","postgresq
 /// Explicit development-only signed task candidates. They never replace or
 /// fall back to a static dispatch automatically; production gate blocks bridges.
 pub const BRIDGE_CATALOG_IDS:&[&str]=&["posix","nfs","smb","cephfs","glusterfs","lustre","sshfs","gpfs","ssh","s3","webdav","owncloud","nextcloud","iscsi","fc","lvm","nvmeof","rbd","proxmox","pbs","vmware","ovirt","alfresco","google-drive","onedrive","dropbox","github","kubernetes","anti-ransomware-vault","icloud"];
+/// Reserved approved expansion IDs. Empty roles are intentionally denied
+/// until a real independent module is implemented. Third-party IDs outside
+/// the product catalog remain subject to normal signed local approval.
+pub const EXPANSION_CATALOG_ROLES:&[(&str,&[&str])]=&[
+    ("azure-blob",&["b-in","b-out","r-in","r-out"]),
+    ("gcs",&["b-in","b-out","r-in","r-out"]),
+    ("swift",&["b-in","b-out","r-in","r-out"]),
+    ("b2-native",&[]),
+    ("azure-files",&[]),
+    ("ftp-ftps",&["b-in","b-out","r-in","r-out"]),
+    ("rsync",&["b-in","b-out","r-in","r-out"]),
+    ("http",&["b-in","r-in"]),
+    ("box",&["b-in","b-out","r-in","r-out"]),
+    ("oci-object",&[]),
+    ("seafile",&[]),
+    ("pcloud",&[]),
+    ("mega",&[]),
+    ("proton-drive",&[]),
+    ("kdrive",&[]),
+    ("storj-native",&[]),
+    ("sia",&[]),
+    ("removable",&["b-in","b-out","r-in","r-out"]),
+    ("zfs",&["b-in","b-out","r-in","r-out"]),
+    ("btrfs",&["b-in","b-out","r-in","r-out"]),
+    ("rados",&["b-in","b-out","r-in","r-out"]),
+    ("beegfs",&["b-in","b-out","r-in","r-out"]),
+    ("orangefs",&["b-in","b-out","r-in","r-out"]),
+    ("daos",&["b-in","b-out","r-in","r-out"]),
+    ("xrootd",&["b-in","b-out","r-in","r-out"]),
+    ("dcache",&[]),
+    ("optical-rdx",&["b-out","r-in"]),
+    ("raw-disk",&["b-in","r-out"]),
+    ("mongodb",&[]),
+    ("redis",&["b-in","r-out"]),
+    ("mssql",&[]),
+    ("sqlite",&["b-in","r-out"]),
+    ("etcd",&["b-in","r-out"]),
+    ("opensearch",&[]),
+    ("cassandra",&[]),
+    ("clickhouse",&[]),
+    ("influxdb",&[]),
+    ("ldap",&["b-in","r-out"]),
+    ("ad",&[]),
+    ("openstack",&[]),
+    ("hyperv",&[]),
+    ("libvirt",&["b-in","r-out"]),
+    ("xen",&[]),
+    ("container",&[]),
+    ("registry",&[]),
+    ("gitlab",&[]),
+    ("gitea",&[]),
+    ("bitbucket",&[]),
+    ("m365",&[]),
+    ("gworkspace",&[]),
+    ("imap",&[]),
+    ("cmis",&[]),
+    ("restic-borg-import",&["b-in","r-in"]),
+];
 fn catalog_role_allowed(m:&Manifest)->bool{
+    if let Some((_,roles))=EXPANSION_CATALOG_ROLES.iter().find(|(id,_)|*id==m.id.as_str()){
+        return !roles.is_empty()&&m.roles.iter().all(|r|roles.contains(&r.as_str()));
+    }
     if !crate::plugins::CATALOG.iter().any(|p|p.id==m.id){return true;}
     match m.id.as_str(){
         "mail-server"|"postgresql"|"mysql"|"oracle"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-out")),

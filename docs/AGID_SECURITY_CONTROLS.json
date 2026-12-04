@@ -77,7 +77,11 @@
         "rust/src/ssh_input.rs",
         "rust/src/archive.rs",
         "rust/src/icloud_drive.rs",
-        "rust/plugins/icloud/src/lib.rs"
+        "rust/plugins/icloud/src/lib.rs",
+        "rust/plugins/mounted-file-common/adapter.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/tests/dynamic_plugins.rs",
+        "scripts/ci/mounted-family-live.sh"
       ],
       "review": null
     },
@@ -89,7 +93,10 @@
       "status": "pending_review",
       "existing_evidence_candidates": [
         "rust-server/src/agent_api.rs",
-        "rust/src/dynamic_plugins.rs"
+        "rust/src/dynamic_plugins.rs",
+        "rust/plugins/mounted-file-common/adapter.rs",
+        "rust/tests/dynamic_plugins.rs",
+        "scripts/ci/mounted-family-live.sh"
       ],
       "review": null
     },
@@ -147,7 +154,11 @@
       "existing_evidence_candidates": [
         "rust/src/archive.rs",
         "rust/src/protected_config.rs",
-        "rust/src/iscsi_snapshot.rs"
+        "rust/src/iscsi_snapshot.rs",
+        "rust/plugins/mounted-file-common/adapter.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/tests/dynamic_plugins.rs",
+        "scripts/ci/mounted-family-live.sh"
       ],
       "review": null
     },
@@ -193,7 +204,11 @@
         "rust/src/github_client.rs",
         "rust/src/cluster_resources.rs",
         "rust/plugins/service-bridge-common/adapter.rs",
-        "scripts/ci/signed-service-boundaries.sh"
+        "scripts/ci/signed-service-boundaries.sh",
+        "rust/plugins/mounted-file-common/adapter.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/tests/dynamic_plugins.rs",
+        "scripts/ci/mounted-family-live.sh"
       ],
       "review": null
     },

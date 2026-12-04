@@ -501,11 +501,12 @@
       "qualification": "native containers/objects, snapshots, access control",
       "tranche": 3,
       "role_status": {
-        "b-in": "planned",
-        "b-out": "planned",
-        "r-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "b-out": "candidate",
+        "r-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation": "Independent signed mounted exact-file candidate, no compiled fallback. DAOS dfuse (fuse.daos, source dfuse); native pool/container UUID API and snapshots not included. 8/16 MiB scope, actual provider qualification pending."
     },
     {
       "id": "xrootd",
@@ -521,11 +522,12 @@
       "qualification": "XRootD/SciTokens/X.509, exact file identity and checksum; no assumed create semantics",
       "tranche": 2,
       "role_status": {
-        "b-in": "planned",
-        "b-out": "planned",
-        "r-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "b-out": "candidate",
+        "r-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation": "Independent signed mounted exact-file candidate, no compiled fallback. EOS explicit FUSE subtype and host:/eos namespace only; generic FUSE, direct XRootD protocol, SciTokens/X.509 orchestration not included; actual subtype and exclusive-create semantics require field qualification. 8/16 MiB scope, actual provider qualification pending."
     },
     {
       "id": "dcache",

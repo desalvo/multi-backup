@@ -84,6 +84,12 @@ def main():
     bridge_ids=set(re.findall(r'"([a-z0-9-]+)"',bridge.group(1)))
     assert not ids.intersection(bridge_ids)
     assert bridge_ids=={p["id"] for p in actual if p["origin"]=="legacy" and p["migration"]=="dynamic_candidate_with_legacy_bridge"}
+    expansion_roles=re.search(r'EXPANSION_CATALOG_ROLES:&\[\(&str,&\[&str\]\)\]=&\[(.*?)\];',broker,re.S)
+    assert expansion_roles is not None
+    reserved={pid:set(re.findall(r'"([a-z-]+)"', roles))
+              for pid,roles in re.findall(r'\("([a-z0-9-]+)",&\[([^\]]*)\]\)',expansion_roles.group(1))}
+    assert reserved=={p["id"]:set() if p["migration"]=="planned_dynamic_only" else set(p["roles"])
+                     for p in actual if p["origin"]=="expansion"}
     assert "plugins dynamic-execute" in cli
     assert '"box"=>return Err(error("Box backup tasks require an authorized signed native plugin"))' in (ROOT/"rust/src/cloud_drive.rs").read_text()
     native=(ROOT/"rust/src/native_cloud_restore.rs").read_text()
@@ -102,7 +108,7 @@ def main():
             module = p.get("module", "")
             assert module == "rust/plugins/" + p["id"], (p["id"], "invalid independent module path")
             assert (ROOT/module/"Cargo.toml").is_file(), (p["id"], "missing module manifest")
-            if p["id"] in {"posix","nfs","smb","cephfs","glusterfs","lustre","sshfs","gpfs","beegfs","orangefs"}:
+            if p["id"] in {"posix","nfs","smb","cephfs","glusterfs","lustre","sshfs","gpfs","beegfs","orangefs","daos","xrootd"}:
                 wrapper=(ROOT/module/"src/lib.rs").read_text()
                 assert f'const PROVIDER:&str="{p["id"]}";' in wrapper, (p["id"],"wrong wrapper provider")
                 assert re.search(r'const FS_TYPES:&\[&str\]=&\["[a-z0-9._-]+"(?:,"[a-z0-9._-]+")*\];',wrapper), (p["id"],"invalid filesystem type list")

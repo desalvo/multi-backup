@@ -1,3 +1,10 @@
+## r349 — independent HPC candidates and exact expansion authorization
+
+- r348 exact 2f1394cd: 29/29 push workflows PASS, including six-target signed module contract 47277879661, source-bound docs 47277879487 and AgID evidence contract 47277879474.
+- Add independent DAOS dfuse and EOS explicit FUSE subtype mounted-file candidates, eight roles. Require pinned mount ID, distinct role profile, provider-specific source/type and RO/RW, no generic FUSE impersonation; bounded age/SHA and exclusive local or mounted publish/readback. Direct XRootD protocol, native DAOS pool/container identity, real EOS subtype/atomic creation, metadata and real service qualification pending. No READY promotion.
+- Harden shared mounted-file adapter for role/ID binding, path separation, private single-link ciphertext; negative checks against actual ext4 and forged HPC claims. Reserve all 53 expansion IDs in signed broker, deny planned IDs and unsupported roles; inventory gate checks exact allowlist. Add mandatory independent architecture to AGENTS.md. All new providers independent; no bridge removed in this batch.
+- Inventory: 28 independent candidates/84 roles, 30 bridge candidates/108 scoped roles, two fully static providers (eight roles) plus two iCloud static write roles; 30 planned providers/82 roles. 202/284 candidate-or-better, 192/284 signed paths, 58/90 providers with signed module, 28/90 independent. Update bilingual operational sources, architecture and AgID evidence candidates. No merge or release; exact CI pending.
+
 ## r348 — signed iCloud read-only candidate and credential hardening
 
 - Prior follow-up df003be5: Rust focused validation 47276729854 and source-bound documentation 47276729883 PASS. r347 dynamic module contract 47275818539 and AgID evidence contract 47275818501 PASS; full exact-head acceptance is separate.

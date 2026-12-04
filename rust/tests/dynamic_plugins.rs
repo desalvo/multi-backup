@@ -393,3 +393,15 @@ fn icloud_bridge_denies_remote_write_roles(){
         assert!(dp::verify(&root,"icloud",&policy).is_err());
     }
 }
+
+#[test]
+fn approved_expansion_ids_have_exact_signed_role_boundaries(){
+    for (id,roles) in dp::EXPANSION_CATALOG_ROLES{
+        let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
+        for role in ["b-in","b-out","r-in","r-out"]{
+            let (policy,_)=named_fixture(&root,1,id,vec![role.into()]);
+            assert_eq!(dp::verify(&root,id,&policy).is_ok(),roles.contains(&role),"{} {}",id,role);
+            fs::remove_dir_all(root.join(id)).unwrap();
+        }
+    }
+}
