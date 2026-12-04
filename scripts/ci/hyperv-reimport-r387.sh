@@ -91,7 +91,8 @@ chmod 600 "$W/reference.$EXT" "$W/invalid.$EXT"
 STAGE=bounded_native_validation
 printf "Native artifact bytes: %s\n" "$(stat -c %s "$W/reference.$EXT")"
 qemu-img info --output=json "$W/reference.$EXT" | jq -e --arg ext "$EXT" '.format==$ext' >/dev/null
-test "$(stat -c %s "$W/reference.$EXT")" -le 8388608
+test "$(stat -c %s "$W/reference.$EXT")" -gt 8388608
+test "$(stat -c %s "$W/reference.$EXT")" -le 16777216
 CONF_PREFIX="NEW-$(printf '%s' "$KIND" | tr '[:lower:]' '[:upper:]')-ARCHIVE"
 make_profile(){
  jq -n --arg source "$1" --arg ram "$W/ram" --argjson bytes "$(stat -c %s "$1")" --arg sha "$(sha256sum "$1"|cut -d' ' -f1)" '{source:$source,ram_stage:$ram,bytes:$bytes,sha256:$sha,quiesced:true}' > "$2"
@@ -118,6 +119,10 @@ else
  jq '.sha256="0000000000000000000000000000000000000000000000000000000000000000"' "$W/source.json" > "$W/wrong-digest.json"
  if backup mb_task "$W/wrong-digest.json" "$W/forbidden.age" "$SHA" >/dev/null 2>&1;then echo 'FAIL wrong digest';exit 1;fi
 fi
+test ! -e "$W/forbidden.age"
+STAGE=oversize_negative
+jq '.bytes=16777217' "$W/source.json" > "$W/oversize.json"
+if backup mb_task "$W/oversize.json" "$W/forbidden.age" "$SHA" >/dev/null 2>&1;then echo "FAIL oversized VHDX";exit 1;fi
 test ! -e "$W/forbidden.age"
 STAGE=signed_cli_backup
 backup mb_task "$W/source.json" "$W/native.age" "$SHA" > "$W/bin.json"

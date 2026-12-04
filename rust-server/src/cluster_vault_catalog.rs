@@ -226,7 +226,12 @@ pub mod reshard;
     assert!(retention::observe_retirement(&mut db,Authority{controller:"n2",..auth},"vault","stripe",1).is_err());
     assert!(retention::observe_retirement(&mut db,auth,"vault","stripe",1).unwrap());
     assert!(!retention::observe_retirement(&mut db,auth,"vault","stripe",1).unwrap());
+    retention::revalidate_retirement(&mut db,auth,"vault","stripe",1).unwrap();
+    db.execute("UPDATE mb_vault_repair_grants SET enabled=false",&[]).unwrap();
+    assert!(retention::revalidate_retirement(&mut db,auth,"vault","stripe",1).is_err());
+    db.execute("UPDATE mb_vault_repair_grants SET enabled=true",&[]).unwrap();
     db.execute("UPDATE mb_vault_retention SET legal_hold=true",&[]).unwrap();
+    assert!(retention::revalidate_retirement(&mut db,auth,"vault","stripe",1).is_err());
     assert!(retention::observe_retirement(&mut db,auth,"vault","stripe",1).is_err());
     assert_eq!(db.query_one("SELECT count(*) FROM mb_vault_retirement_candidates",&[]).unwrap().get::<_,i64>(0),1);
     for (i,s) in old.manifest.shards.iter().enumerate().skip(1){assert_eq!(stores[&s.target.storage_id].read(&old,"vault","stripe",1,i,&key).unwrap(),old_shards[i]);}

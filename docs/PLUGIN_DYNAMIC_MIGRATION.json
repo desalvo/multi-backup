@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r386",
+  "revision": "r388",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -1398,20 +1398,10 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/openstack",
-      "dynamic_field_evidence": null,
+      "dynamic_field_evidence": "r384 Preview: exact r383 b644c7eb505ee4654812ecfcc3adea4f20e660bc run 47426197219 job 145367228351 PASS (signed_artifact_handoff); six-target module contract 47426196778 PASS. Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.; exact r386 79eea41c2889897154ae0be9b715597031da2a38, independently successful matrix job 145424147754 of run 47442670544, genuine reimport and both hardened markers PASS. Scoped READY only.",
       "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .qcow2 artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: one offline exported QCOW2, header v2/v3 and bounded virtual size, no backing or external data file; no OpenStack API. No full service qualification.",
       "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "basis": "signed_artifact_handoff",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426197219,
-        "job_id": 145367228351,
-        "production_qualified": false
-      }
+      "operational_readiness": "ready_scoped: Linux x86_64 local admin signed tasks only, see scoped_readiness. No dynamic_qualified."
     },
     {
       "id": "hyperv",
@@ -1424,19 +1414,8 @@
       "static_execution_removed": true,
       "module": "rust/plugins/hyperv",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .vhdx artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: one offline VHDX disk export, redundant header/region signatures only; no VSS, differencing validation or VM import. No full service qualification.",
-      "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "basis": "signed_artifact_handoff",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426197219,
-        "job_id": 145367228351,
-        "production_qualified": false
-      }
+      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .vhdx artifact, <=16 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: one offline VHDX disk export, redundant header/region signatures only; no VSS, differencing validation or VM import. No full service qualification.",
+      "native_contract_evidence": "Historical r383 bounded handoff only; new provider-specific source needs exact requalification."
     },
     {
       "id": "libvirt",
@@ -1486,20 +1465,10 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/container",
-      "dynamic_field_evidence": null,
+      "dynamic_field_evidence": "r384 Preview: exact r383 b644c7eb505ee4654812ecfcc3adea4f20e660bc run 47426197219 job 145367228351 PASS (signed_artifact_handoff); six-target module contract 47426196778 PASS. Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.; exact r386 79eea41c2889897154ae0be9b715597031da2a38, independently successful matrix job 145424148268 of run 47442670544, genuine reimport and both hardened markers PASS. Scoped READY only.",
       "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: one Docker-save-compatible image TAR, manifest/config/layers; no volumes, runtime state or automatic load. No full service qualification.",
       "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "basis": "signed_artifact_handoff",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426197219,
-        "job_id": 145367228351,
-        "production_qualified": false
-      }
+      "operational_readiness": "ready_scoped: Linux x86_64 local admin signed tasks only, see scoped_readiness. No dynamic_qualified."
     },
     {
       "id": "registry",
@@ -1511,20 +1480,10 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/registry",
-      "dynamic_field_evidence": null,
+      "dynamic_field_evidence": "r384 Preview: exact r383 b644c7eb505ee4654812ecfcc3adea4f20e660bc run 47426197219 job 145367228351 PASS (signed_artifact_handoff); six-target module contract 47426196778 PASS. Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.; exact r386 79eea41c2889897154ae0be9b715597031da2a38, independently successful matrix job 145424148651 of run 47442670544, genuine reimport and both hardened markers PASS. Scoped READY only.",
       "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: OCI image-layout TAR, index descriptors and present SHA256 blobs verified; no recursive graph completeness, referrers, signatures or registry API. No full service qualification.",
       "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "basis": "signed_artifact_handoff",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426197219,
-        "job_id": 145367228351,
-        "production_qualified": false
-      }
+      "operational_readiness": "ready_scoped: Linux x86_64 local admin signed tasks only, see scoped_readiness. No dynamic_qualified."
     },
     {
       "id": "gitlab",
@@ -1586,20 +1545,10 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/bitbucket",
-      "dynamic_field_evidence": null,
+      "dynamic_field_evidence": "r384 Preview: exact r383 b644c7eb505ee4654812ecfcc3adea4f20e660bc run 47426197219 job 145367228351 PASS (signed_artifact_handoff); six-target module contract 47426196778 PASS. Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.; exact r386 79eea41c2889897154ae0be9b715597031da2a38, independently successful matrix job 145424148262 of run 47442670544, genuine reimport and both hardened markers PASS. Scoped READY only.",
       "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .bundle artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: standalone Git bundle v2/v3 with explicit refs, no prerequisites and PACK signature; no Bitbucket API/metadata/LFS. No full service qualification.",
       "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "basis": "signed_artifact_handoff",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426197219,
-        "job_id": 145367228351,
-        "production_qualified": false
-      }
+      "operational_readiness": "ready_scoped: Linux x86_64 local admin signed tasks only, see scoped_readiness. No dynamic_qualified."
     },
     {
       "id": "m365",

@@ -187,5 +187,26 @@ pub fn observe_retirement(db:&mut Client,a:Authority<'_>,vault:&str,stripe:&str,
  if active!=0{return Err("Active reader lease blocks retirement".into());}
  let changed=tx.execute("INSERT INTO mb_vault_retirement_candidates(vault,stripe,generation,observed_head,cluster_epoch,controller)
  VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(vault,stripe,generation) DO NOTHING",&[&vault,&stripe,&generation,&head,&a.epoch,&a.controller])?;
- tx.commit()?;super::super::reconcile::confirm_replay(db,required)?;Ok(changed==1)
+ tx.commit()?;super::super::reconcile::confirm_replay(db,required)?;
+ revalidate_retirement(db,a,vault,stripe,generation)?;
+ Ok(changed==1)
+}
+/// Read-only eligibility revalidation. A historical candidate is not a
+/// deletion token; current head, grant, hold and lease state must still match.
+pub fn revalidate_retirement(db:&mut Client,a:Authority<'_>,vault:&str,stripe:&str,generation:i64)->Res<()>{
+ if generation<=0{return Err("Invalid generation".into());}
+ let mut tx=start(db)?;authority(&mut tx,a.cluster,a.epoch,Some(a.controller))?;
+ let grant=tx.query_one("SELECT enabled FROM mb_vault_repair_grants WHERE vault=$1 AND stripe=$2 AND cluster_epoch=$3 AND controller=$4 FOR SHARE",
+ &[&vault,&stripe,&a.epoch,&a.controller])?;
+ if !grant.get::<_,bool>(0){return Err("Repair grant revoked".into());}
+ let head:i64=tx.query_one("SELECT generation FROM mb_vault_heads WHERE vault=$1 AND stripe=$2 FOR SHARE",&[&vault,&stripe])?.get(0);
+ let observation=tx.query_one("SELECT observed_head,cluster_epoch,controller FROM mb_vault_retirement_candidates WHERE vault=$1 AND stripe=$2 AND generation=$3 FOR SHARE",&[&vault,&stripe,&generation])?;
+ if head<=generation||observation.get::<_,i64>(0)!=head||observation.get::<_,i64>(1)!=a.epoch||observation.get::<_,String>(2)!=a.controller{
+  return Err("Retirement observation no longer matches current authority/head".into());
+ }
+ let policy=tx.query_one("SELECT legal_hold,not_before<=clock_timestamp() FROM mb_vault_retention WHERE vault=$1 AND stripe=$2 AND generation=$3 FOR SHARE",&[&vault,&stripe,&generation])?;
+ if policy.get::<_,bool>(0)||!policy.get::<_,bool>(1){return Err("Retention or legal hold blocks retirement".into());}
+ let active:i64=tx.query_one("SELECT count(*) FROM mb_vault_reader_leases WHERE vault=$1 AND stripe=$2 AND generation=$3 AND NOT released AND expires_at>clock_timestamp()",&[&vault,&stripe,&generation])?.get(0);
+ if active!=0{return Err("Active reader lease blocks retirement".into());}
+ tx.commit()?;Ok(())
 }

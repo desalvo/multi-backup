@@ -2,13 +2,11 @@
 #[cfg(target_os="linux")]
 #[path="../../database-snapshot-common/linux.rs"]mod common;
 #[cfg(target_os="linux")]
-#[path="../../forge-archive-common/adapter.rs"]mod adapter;
-#[cfg(target_os="linux")]
-#[path="../../bounded-artifact-common/format.rs"]mod format;
+mod adapter;
 #[cfg(target_os="linux")]const PROVIDER:&str="hyperv";
 #[cfg(target_os="linux")]const EXTENSION:&str="vhdx";
 #[cfg(target_os="linux")]
-fn validate_archive(data:&[u8])->Res<()>{format::validate(PROVIDER,data)}
+fn validate_archive(data:&[u8])->Res<()>{adapter::validate(data)}
 use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};
 type Res<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 fn execute(role:u32,body:&[u8])->Res<serde_json::Value>{
