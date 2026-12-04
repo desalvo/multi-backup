@@ -79,6 +79,16 @@ class ScopedReady(unittest.TestCase):
                 self.assertTrue(gate.validate_scoped_ready(p,ROOT))
                 p["scoped_readiness"]["source_blobs"].pop(path)
                 with self.subTest(provider=pid,path=path),self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
+    def test_native_reimport_requires_exact_marker_and_pins(self):
+        items=json.loads((ROOT/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_text())["proposals"]
+        for pid in ("container","registry","bitbucket","openstack"):
+            p=copy.deepcopy(next(x for x in items if x["id"]==pid))
+            self.assertTrue(gate.validate_scoped_ready(p,ROOT))
+            p["scoped_readiness"]["runs"][0]["log_marker"]="PASS synthetic fixture"
+            with self.subTest(provider=pid),self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
+            p=copy.deepcopy(next(x for x in items if x["id"]==pid))
+            p["scoped_readiness"]["source_blobs"].pop("scripts/ci/native-artifact-reimport-r385.sh")
+            with self.subTest(provider=pid),self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
     def test_no_promotion_without_both_real_labs(self):
         for kind in ("native_provider","hardened_server"):
             p=copy.deepcopy(self.p)

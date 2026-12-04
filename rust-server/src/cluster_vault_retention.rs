@@ -158,7 +158,15 @@ pub fn release(db:&mut Client,r:Reader<'_>,vault:&str,stripe:&str,token:Uuid,gen
  WHERE token=$1 AND vault=$2 AND stripe=$3 AND generation=$4 AND cluster_epoch=$5 AND principal=$6",
  &[&token_text,&vault,&stripe,&generation,&r.epoch,&r.principal])?;
  if changed!=1{return Err("Exact owned reader lease required".into());}
- tx.commit()?;super::super::reconcile::confirm_replay(db,required)?;Ok(())
+ tx.commit()?;super::super::reconcile::confirm_replay(db,required)?;
+ // A committed release is irreversible even if acknowledgement fails.
+ let mut check=start(db)?;
+ if authority(&mut check,r.cluster,r.epoch,None)?!=required{return Err("Lease authority changed before release acknowledgement".into());}
+ reader_grant(&mut check,r,vault,stripe)?;
+ let row=check.query_one("SELECT released FROM mb_vault_reader_leases WHERE token=$1 AND vault=$2 AND stripe=$3 AND generation=$4 AND cluster_epoch=$5 AND principal=$6 FOR SHARE",
+ &[&token_text,&vault,&stripe,&generation,&r.epoch,&r.principal])?;
+ if !row.get::<_,bool>(0){return Err("Release not durable".into());}
+ check.commit()?;Ok(())
 }
 /// Observation is only a durable candidate for later GC. It is not a
 /// deletion permit: retention/legal hold may change and must be checked
