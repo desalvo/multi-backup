@@ -119,6 +119,7 @@ pub fn preview_placement(db:&mut Client,authority:Authority<'_>,registry_revisio
     let replay=lsn.ok_or("Missing synchronous replay LSN")?.parse::<u64>()?;
     if name.is_empty()||!row.get::<_,bool>(2)||live.insert(name,replay).is_some(){return Err("Ambiguous or non-TLS synchronous application".into());}
  }
+ if live.keys().any(|app|!names.contains(app.as_str())){return Err("Unmapped synchronous peer: placement blocked".into());}
  let sync_nodes=trusted_apps.iter().filter(|(_,app)|live.get(*app).is_some_and(|lsn|*lsn>=policy.durable_lsn)).map(|(node,_)|node.clone()).collect::<BTreeSet<_>>();
  for o in observations{
     if let Some(app)=trusted_apps.get(&o.node){
@@ -157,7 +158,13 @@ pub fn change(db:&mut Client,authority:Authority<'_>,registry_revision:u64,expec
  for _ in 0..50{
     let row=db.query_one("SELECT pg_is_in_recovery(),current_setting('synchronous_standby_names'),
       (SELECT count(DISTINCT NULLIF(application_name,'')) FROM pg_stat_replication WHERE state='streaming' AND sync_state IN ('sync','quorum') AND replay_lsn >= $1::text::pg_lsn)",&[&lsn])?;
-    if !row.get::<_,bool>(0)&&!row.get::<_,String>(1).trim().is_empty()&&usize::try_from(row.get::<_,i64>(2))?>=state.sync{return Ok(v);}
+    if !row.get::<_,bool>(0)&&!row.get::<_,String>(1).trim().is_empty()&&usize::try_from(row.get::<_,i64>(2))?>=state.sync{
+       // Do not acknowledge a stale or revoked policy after WAL confirmation.
+       // An already committed change is not rolled back; caller must reread.
+       let current=view(db,authority)?;
+       if current!=v{return Err("Copy policy changed before replay acknowledgement; reread authoritative policy".into());}
+       return Ok(current);
+    }
     std::thread::sleep(std::time::Duration::from_millis(100));
  }
  Err("Copy policy commit outcome requires authoritative reread: replay unconfirmed".into())

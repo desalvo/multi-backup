@@ -1,3 +1,11 @@
+## r381 — ten further independent candidates, partial native reads, HA authority recheck
+
+- Exact r380 e85570c8501a2be51bf27991ab2c6675785682ee: bounded ten artifact handoff workflow 47418041572/145338883505 PASS, source-bound documentation 47418041067 PASS; other exact-head workflows not all finished at preparation. No promotion; existing 54 READY* pins unchanged.
+- Five independent native read candidates B-In/R-In only: b2-native, azure-files, oci-object, storj-native, sia. Provider-specific native REST or Uplink CLI, exact SHA/length, private profiles/credentials, age, bounded 8 MiB, local create-only; native writes not implemented or authorized. Azure snapshot/ETag, B2 file ID, OCI read PAR/ETag, renterd v2 GET/ETag and named Uplink access; no service field test yet. Gate distinguishes partial expansion roles from static legacy leftovers.
+- Five additional independent B-In/R-Out bounded artifact handoff candidates: mssql, ad, m365, gworkspace, cmis. Provider-specific structural checks, no live API or automatic service restore; synthetic fixture and protected signed route tests prepared. Six-target build extended, no dependency version changes. Exact CI pending.
+- Infrastructure: block any unmapped actual synchronous peer and re-read authoritative policy after replay before ACK, reject stale/revoked authority. No actual failover controller, UI or distributed fencing. Bilingual docs/AgID candidate evidence updated.
+- 266/284 functional candidates-or-better, 260/284 signed candidates, 88 modules (57 independent/152 roles, 31 bridge/108, six residual static), 2 wholly planned modules/8 roles + 10 planned writes across five partial modules. 94 historic READY +54 READY*, 34 Preview, 84 Candidate, 18 Planned, 0 LAB VERIFIED. These counts include bounded candidates, not end-to-end integrations. No production dynamic_qualified, merge or release; independent AgID review pending.
+
 ## r380 — ten independent bounded artifact candidates and actual PostgreSQL identity/WAL placement checks
 
 - Exact r379 a341f528edf35095f0b91b469835d2c5c0bcd168: Rust focused workflow 47415938878 PASS, including server physical test; documentation workflow still in progress at initial check. All 54 existing READY* role source pins unchanged. No promotion.

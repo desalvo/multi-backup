@@ -611,6 +611,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-ad"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-afs"
 version = "0.1.0"
 dependencies = [
@@ -661,6 +676,38 @@ name = "multi-backup-plugin-azure-blob"
 version = "0.1.0"
 dependencies = [
  "hex",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-azure-files"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-b2-native"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
  "multi-backup-core",
  "serde",
  "serde_json",
@@ -770,6 +817,21 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-cmis"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
  "tempfile",
  "zeroize",
 ]
@@ -979,6 +1041,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-gworkspace"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-http"
 version = "0.1.0"
 dependencies = [
@@ -1164,6 +1241,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-m365"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-mail-server"
 version = "0.1.0"
 dependencies = [
@@ -1172,6 +1264,21 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-mssql"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
  "zeroize",
 ]
 
@@ -1214,6 +1321,22 @@ dependencies = [
  "serde_json",
  "sha2",
  "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-oci-object"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
  "zeroize",
 ]
 
@@ -1562,6 +1685,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-sia"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-smb"
 version = "0.1.0"
 dependencies = [
@@ -1614,6 +1753,22 @@ dependencies = [
  "serde_json",
  "sha2",
  "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-storj-native"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
  "zeroize",
 ]
 

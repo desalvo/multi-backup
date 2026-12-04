@@ -88,7 +88,7 @@ def main():
     assert expansion_roles is not None
     reserved={pid:set(re.findall(r'"([a-z-]+)"', roles))
               for pid,roles in re.findall(r'\("([a-z0-9-]+)",&\[([^\]]*)\]\)',expansion_roles.group(1))}
-    assert reserved=={p["id"]:set() if p["migration"]=="planned_dynamic_only" else set(p["roles"])
+    assert reserved=={p["id"]:set() if p["migration"]=="planned_dynamic_only" else set(p.get("dynamic_roles",p["roles"]))
                      for p in actual if p["origin"]=="expansion"}
     alfresco=next(p for p in actual if p["id"]=="alfresco")
     assert alfresco["static_execution_removed"] and (ROOT/alfresco["module"]/"src/api.rs").is_file()
@@ -138,16 +138,19 @@ def main():
                 assert "[TYPES]" not in wrapper and '"ID"' not in wrapper, p["id"]
         scoped_roles = p.get("dynamic_roles", p["roles"])
         if "dynamic_roles" in p:
-            assert state == "dynamic_candidate_with_legacy_bridge", p
             assert scoped_roles and len(scoped_roles) == len(set(scoped_roles)), p
             assert set(scoped_roles) < set(p["roles"]), p
-            # Explicit, code-checked partial scope. Never count unimplemented
-            # signed roles as migrated simply because the module exists.
-            assert p["id"] in {"icloud","hdfs","afs"} and set(scoped_roles) == {"b-in", "r-in"}, p
-            assert '"icloud"|"hdfs"|"afs"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-in"))' in broker
+            assert set(scoped_roles) == {"b-in","r-in"}, p
+            if p["origin"]=="legacy":
+                assert state == "dynamic_candidate_with_legacy_bridge" and p["id"] in {"icloud","hdfs","afs"},p
+                assert '"icloud"|"hdfs"|"afs"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-in"))' in broker
+            else:
+                assert state=="dynamic_candidate" and p["id"] in {"b2-native","azure-files","oci-object","storj-native","sia"},p
+                statuses=next(x["role_status"] for x in expansion if x["id"]==p["id"])
+                assert {r for r,status in statuses.items() if status!="planned"}==set(scoped_roles),p
         counts[state] += len(scoped_roles)
         if "dynamic_roles" in p:
-            counts["static_pending"] += len(p["roles"]) - len(scoped_roles)
+            counts["static_pending" if p["origin"]=="legacy" else "planned_dynamic_only"] += len(p["roles"]) - len(scoped_roles)
         if state == "dynamic_qualified":
             assert p["static_execution_removed"] is True, p
             assert p.get("dynamic_field_evidence"), p
@@ -158,7 +161,7 @@ def main():
             assert p["static_execution_removed"] is False or state == "dynamic_candidate", p
     assert sum(counts.values()) == 284
     print(json.dumps({"providers": len(actual), "roles": 284,
-                      "migration_role_counts": dict(counts), "fully_migrated": len(complete), "static_removed_providers": sum(p["static_execution_removed"] for p in actual), "static_removed_roles": sum(len(p["roles"]) for p in actual if p["static_execution_removed"])}, indent=2))
+                      "migration_role_counts": dict(counts), "fully_migrated": len(complete), "static_removed_providers": sum(p["static_execution_removed"] for p in actual), "static_removed_roles": sum(len(p.get("dynamic_roles",p["roles"])) for p in actual if p["static_execution_removed"])}, indent=2))
     if args.require_complete and len(complete) != len(actual):
         raise SystemExit("PRODUCTION RC BLOCKED: signed dynamic migration is incomplete")
     # Inventory consistency is not sufficient release evidence: actual task,

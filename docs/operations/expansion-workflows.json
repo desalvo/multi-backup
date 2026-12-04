@@ -736,5 +736,185 @@
       "restore": "R-Out: new .mbox file, exact NEW-IMAP-ARCHIVE confirmation and readback; external import.",
       "retention": "Candidate, no real provider service qualification, no delete or overwrite; keep artifact and receipt."
     }
+  },
+  "b2-native": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "download nativo B2 per file ID v4, ID/nome esatti, token read-only privato, SHA/lunghezza; niente scritture, automazione autorizzazione o Object Lock. Profilo privato specifico del provider e credenziale read-only preparata dall'operatore.",
+      "backup": "B-In: lettura nativa 1..8 MiB, SHA indipendente, cifratura age, destinazione nuova.",
+      "restore": "R-In: lettura ciphertext fino a 8 MiB, SHA e autenticazione age, nuova copia locale; B-Out/R-Out non implementati.",
+      "retention": "Candidato, account reale non collaudato. Nessuna mutazione remota; conservare artefatto e ricevuta."
+    },
+    "en": {
+      "source": "Native B2 download-by-file-ID v4, exact file ID and ASCII single file name response, private short-lived read token, SHA/length; no write, no account authorization automation or Object Lock management. Operator-provisioned provider-specific private profile and read-only credential.",
+      "backup": "B-In native read 1..8 MiB, independent SHA, age sealing, new destination.",
+      "restore": "R-In ciphertext up to 8 MiB, SHA and age authentication, new local copy; B-Out/R-Out not implemented.",
+      "retention": "Candidate, live account unqualified. No remote mutation; keep artifact and receipt."
+    }
+  },
+  "azure-files": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "GET FileREST nativo di snapshot share esatto, SAS HTTPS sola lettura, ETag/SHA/lunghezza; niente scritture o creazione snapshot. Profilo privato specifico del provider e credenziale read-only preparata dall'operatore.",
+      "backup": "B-In: lettura nativa 1..8 MiB, SHA indipendente, cifratura age, destinazione nuova.",
+      "restore": "R-In: lettura ciphertext fino a 8 MiB, SHA e autenticazione age, nuova copia locale; B-Out/R-Out non implementati.",
+      "retention": "Candidato, account reale non collaudato. Nessuna mutazione remota; conservare artefatto e ricevuta."
+    },
+    "en": {
+      "source": "Native Azure FileREST GET of exact share snapshot, HTTPS read-only SAS, exact ETag/SHA/length; no writes or snapshot creation. Operator-provisioned provider-specific private profile and read-only credential.",
+      "backup": "B-In native read 1..8 MiB, independent SHA, age sealing, new destination.",
+      "restore": "R-In ciphertext up to 8 MiB, SHA and age authentication, new local copy; B-Out/R-Out not implemented.",
+      "retention": "Candidate, live account unqualified. No remote mutation; keep artifact and receipt."
+    }
+  },
+  "oci-object": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "PAR nativa OCI sola lettura oggetto esatto, regione/namespace/bucket/path e ETag, SHA/lunghezza; niente firma OCI, creazione PAR o scritture. Profilo privato specifico del provider e credenziale read-only preparata dall'operatore.",
+      "backup": "B-In: lettura nativa 1..8 MiB, SHA indipendente, cifratura age, destinazione nuova.",
+      "restore": "R-In: lettura ciphertext fino a 8 MiB, SHA e autenticazione age, nuova copia locale; B-Out/R-Out non implementati.",
+      "retention": "Candidato, account reale non collaudato. Nessuna mutazione remota; conservare artefatto e ricevuta."
+    },
+    "en": {
+      "source": "Native OCI exact-object read PAR, pinned region/namespace/bucket/path and ETag, SHA/length; no OCI signing, PAR creation or writes. Operator-provisioned provider-specific private profile and read-only credential.",
+      "backup": "B-In native read 1..8 MiB, independent SHA, age sealing, new destination.",
+      "restore": "R-In ciphertext up to 8 MiB, SHA and age authentication, new local copy; B-Out/R-Out not implemented.",
+      "retention": "Candidate, live account unqualified. No remote mutation; keep artifact and receipt."
+    }
+  },
+  "storj-native": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "CLI Uplink nativa comando fisso di lettura, accesso nominato privato, RAM non swappabile, SHA/lunghezza, niente scritture o pin versione server. Profilo privato specifico del provider e credenziale read-only preparata dall'operatore.",
+      "backup": "B-In: lettura nativa 1..8 MiB, SHA indipendente, cifratura age, destinazione nuova.",
+      "restore": "R-In: lettura ciphertext fino a 8 MiB, SHA e autenticazione age, nuova copia locale; B-Out/R-Out non implementati.",
+      "retention": "Candidato, account reale non collaudato. Nessuna mutazione remota; conservare artefatto e ricevuta."
+    },
+    "en": {
+      "source": "Native Uplink CLI fixed read command with operator-provisioned named access in private config directory, nonswappable RAM staging, pinned SHA/length, no write or server version pin. Operator-provisioned provider-specific private profile and read-only credential.",
+      "backup": "B-In native read 1..8 MiB, independent SHA, age sealing, new destination.",
+      "restore": "R-In ciphertext up to 8 MiB, SHA and age authentication, new local copy; B-Out/R-Out not implemented.",
+      "retention": "Candidate, live account unqualified. No remote mutation; keep artifact and receipt."
+    }
+  },
+  "sia": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "GET worker object renterd v2 dietro origine HTTPS verificata, token sessione, bucket/key, ETag/SHA/lunghezza; niente contratti, scritture o recupero rete reale. Profilo privato specifico del provider e credenziale read-only preparata dall'operatore.",
+      "backup": "B-In: lettura nativa 1..8 MiB, SHA indipendente, cifratura age, destinazione nuova.",
+      "restore": "R-In: lettura ciphertext fino a 8 MiB, SHA e autenticazione age, nuova copia locale; B-Out/R-Out non implementati.",
+      "retention": "Candidato, account reale non collaudato. Nessuna mutazione remota; conservare artefatto e ricevuta."
+    },
+    "en": {
+      "source": "Renterd v2 worker object GET behind operator-configured verified HTTPS origin, session token, bucket/key, ETag/SHA/length; no contract management, writes or real network recovery evidence. Operator-provisioned provider-specific private profile and read-only credential.",
+      "backup": "B-In native read 1..8 MiB, independent SHA, age sealing, new destination.",
+      "restore": "R-In ciphertext up to 8 MiB, SHA and age authentication, new local copy; B-Out/R-Out not implemented.",
+      "retention": "Candidate, live account unqualified. No remote mutation; keep artifact and receipt."
+    }
+  },
+  "mssql": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "File privato .bak prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. file .bak MTF SQL Server prodotto dall'operatore, sola firma, niente RESTORE VERIFYONLY, catena full/diff/log o istanza reale.",
+      "backup": "B-In: RAM non swappabile, ispezione strutturale limitata, age e SHA, massimo 8 MiB.",
+      "restore": "R-Out: nuovo file .bak, conferma NEW-MSSQL-ARCHIVE con percorso esatto; import esterno.",
+      "retention": "Candidato, nessun servizio reale qualificato, nessuna cancellazione o sovrascrittura."
+    },
+    "en": {
+      "source": "Private operator-produced quiesced .bak artifact, independently pinned bytes/SHA. private operator-produced SQL Server MTF .bak, signature only, no RESTORE VERIFYONLY, full/diff/log chain or live instance.",
+      "backup": "B-In: nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
+      "restore": "R-Out: new .bak file, exact NEW-MSSQL-ARCHIVE confirmation and external import.",
+      "retention": "Candidate, no real service qualification, no delete or overwrite."
+    }
+  },
+  "ad": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "File privato .tar prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. TAR backup dominio Samba AD, backup.txt, private/sam.ldb e etc/smb.conf, verifica strutturale; niente system state Windows o restore dominio.",
+      "backup": "B-In: RAM non swappabile, ispezione strutturale limitata, age e SHA, massimo 8 MiB.",
+      "restore": "R-Out: nuovo file .tar, conferma NEW-AD-ARCHIVE con percorso esatto; import esterno.",
+      "retention": "Candidato, nessun servizio reale qualificato, nessuna cancellazione o sovrascrittura."
+    },
+    "en": {
+      "source": "Private operator-produced quiesced .tar artifact, independently pinned bytes/SHA. operator-produced Samba AD domain backup TAR with backup.txt, private/sam.ldb and etc/smb.conf, structural inspection only; no Windows system state or domain restore.",
+      "backup": "B-In: nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
+      "restore": "R-Out: new .tar file, exact NEW-AD-ARCHIVE confirmation and external import.",
+      "retention": "Candidate, no real service qualification, no delete or overwrite."
+    }
+  },
+  "m365": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "File privato .pst prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. PST Outlook/Exchange prodotto dall'operatore, firma header limitata, niente Graph, Teams, SharePoint o import mailbox.",
+      "backup": "B-In: RAM non swappabile, ispezione strutturale limitata, age e SHA, massimo 8 MiB.",
+      "restore": "R-Out: nuovo file .pst, conferma NEW-M365-ARCHIVE con percorso esatto; import esterno.",
+      "retention": "Candidato, nessun servizio reale qualificato, nessuna cancellazione o sovrascrittura."
+    },
+    "en": {
+      "source": "Private operator-produced quiesced .pst artifact, independently pinned bytes/SHA. operator-produced Outlook/Exchange PST, bounded header signature only, no Graph API, Teams, SharePoint or mailbox import.",
+      "backup": "B-In: nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
+      "restore": "R-Out: new .pst file, exact NEW-M365-ARCHIVE confirmation and external import.",
+      "retention": "Candidate, no real service qualification, no delete or overwrite."
+    }
+  },
+  "gworkspace": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "File privato .tar prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. TAR Google Takeout con contenuto Drive/Mail/Calendar, niente API, permessi o restore item.",
+      "backup": "B-In: RAM non swappabile, ispezione strutturale limitata, age e SHA, massimo 8 MiB.",
+      "restore": "R-Out: nuovo file .tar, conferma NEW-GWORKSPACE-ARCHIVE con percorso esatto; import esterno.",
+      "retention": "Candidato, nessun servizio reale qualificato, nessuna cancellazione o sovrascrittura."
+    },
+    "en": {
+      "source": "Private operator-produced quiesced .tar artifact, independently pinned bytes/SHA. operator-produced Google Takeout TAR with Drive/Mail/Calendar content path, no API, permissions or item restoration.",
+      "backup": "B-In: nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
+      "restore": "R-Out: new .tar file, exact NEW-GWORKSPACE-ARCHIVE confirmation and external import.",
+      "retention": "Candidate, no real service qualification, no delete or overwrite."
+    }
+  },
+  "cmis": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "File privato .tar prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. TAR envelope di singolo documento preparato dall'operatore, proprietà JSON CMIS Browser Binding, content.bin con SHA/lunghezza, niente API repository o formato archivio universale.",
+      "backup": "B-In: RAM non swappabile, ispezione strutturale limitata, age e SHA, massimo 8 MiB.",
+      "restore": "R-Out: nuovo file .tar, conferma NEW-CMIS-ARCHIVE con percorso esatto; import esterno.",
+      "retention": "Candidato, nessun servizio reale qualificato, nessuna cancellazione o sovrascrittura."
+    },
+    "en": {
+      "source": "Private operator-produced quiesced .tar artifact, independently pinned bytes/SHA. operator-created single document TAR envelope, CMIS Browser Binding property-shaped JSON, content.bin independently digest/length pinned, no repository API or native universal archive claim.",
+      "backup": "B-In: nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
+      "restore": "R-Out: new .tar file, exact NEW-CMIS-ARCHIVE confirmation and external import.",
+      "retention": "Candidate, no real service qualification, no delete or overwrite."
+    }
   }
 }

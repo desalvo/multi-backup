@@ -99,3 +99,9 @@ Anteprima non operativa legata alle revisioni correnti del registro e della poli
 Placement preview checks pg_control_system/checkpoint identity, major and timeline; sync streaming peers must have actual TLS and replay LSN at or above the trusted durable fence. Reject exaggerated observed replay and duplicate applications. No promotion or replica mutation. Trusted identity mapping and distributed fencing still required. Test real PostgreSQL control identity and replay evidence with synthetic node mapping; exact CI pending.
 
 Anteprima verifica identità e timeline reali del primario, TLS e replay LSN delle repliche sincrone. Rifiuta osservazioni incompatibili o eccessive. Nessuna mutazione di replica; broker e fencing da integrare. CI pendente.
+
+## r381 — mapped synchronous peers and post-replay authority / Peer sincroni mappati e autorità dopo replay
+
+Reject any actual synchronous application without trusted mapping, even if other peers suffice. Re-read authoritative policy under the existing admin/epoch check after replay confirmation; do not acknowledge changed/revoked policy. A committed transaction is not undone by an ambiguous response. No executing controller or distributed fencing; CI pending.
+
+Blocco di ogni peer sincrono reale senza mapping fidato, anche se altri sono sufficienti. Rilettura autorevole della policy dopo conferma WAL e verifica admin/epoch; nessuna conferma obsoleta. Nessun rollback implicito, esecutore o fencing distribuito. CI pendente.
