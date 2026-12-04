@@ -181,3 +181,7 @@ Installation and update require --host TRUSTED_HOST; a signed but ABI-invalid mo
 ## r340 mounted filesystem family
 
 Nine separate signed native packages share a Linux exact-file implementation outside the core. Seven legacy identifiers have explicit, compile-time development bridge authorization for the dedicated dynamic-task endpoint only. These are not fully extracted providers, and the migration inventory and production gate distinguish them from the removed static adapters. No automatic fallback or production promotion. New BeeGFS and OrangeFS modules require actual provider mount evidence; a local mount cannot impersonate them. All nine require pinned source, filesystem type, mount descriptor identity and read-only input or read-write output. Whole-tree scheduler routing, cluster lease fencing, filesystem metadata and protected field acceptance remain required before production.
+
+## r341
+
+GPFS CES NFS/SMB and SSH/SFTP join explicit signed development bridges. All static routes remain separate pending complete scheduler migration. Fixed provider constants are verified against inventory by the lightweight CI and production migration gate. No native GPFS or cluster qualification.

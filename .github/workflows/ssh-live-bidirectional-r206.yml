@@ -5,6 +5,8 @@ on:
     paths:
       - "rust/src/ssh_output.rs"
       - "rust/plugins/rsync/**"
+      - "rust/plugins/ssh/**"
+      - "rust/src/ssh_input.rs"
       - "scripts/ci/signed-task-fixture.sh"
       - "rust/src/dynamic_plugins.rs"
       - "rust/src/dynamic_task.rs"
@@ -44,8 +46,8 @@ jobs:
           cargo test --locked --manifest-path rust/Cargo.toml --lib ssh_output
           cargo test --locked --manifest-path rust/Cargo.toml --lib ssh_input
           cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
-          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-rsync
-          cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-rsync
+          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-rsync -p multi-backup-plugin-ssh
+          cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-rsync -p multi-backup-plugin-ssh
       - name: Real OpenSSH pubkey auth and ciphertext/age verification
         run: bash scripts/ci/ssh-live-bidirectional-r206.sh
       - name: Explicit field scope

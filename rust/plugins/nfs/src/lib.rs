@@ -1,6 +1,6 @@
 //! Independent signed mounted filesystem provider; bounded exact-file candidate.
-const PROVnfsER:&str="ID";
-const FS_"nfs","nfs4":&[&str]=&[TYPES];
+const PROVIDER:&str="nfs";
+const FS_TYPES:&[&str]=&["nfs","nfs4"];
 #[path="../../mounted-file-common/adapter.rs"]
 mod adapter;
 use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};

@@ -1,6 +1,6 @@
 //! Independent signed mounted filesystem provider; bounded exact-file candidate.
-const PROVsmbER:&str="ID";
-const FS_"cifs","smb3":&[&str]=&[TYPES];
+const PROVIDER:&str="smb";
+const FS_TYPES:&[&str]=&["cifs","smb3"];
 #[path="../../mounted-file-common/adapter.rs"]
 mod adapter;
 use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};

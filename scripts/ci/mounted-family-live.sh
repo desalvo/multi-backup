@@ -17,7 +17,7 @@ bash scripts/ci/mounted-family-roundtrip.sh posix "$W/ro" "$W/rw" "$W/private" "
 CLI="$(realpath rust/target/debug/multi-backup-native)"
 MB_TASK_HOST="$(realpath rust/target/debug/multi-backup-plugin-host)"
 source scripts/ci/signed-task-fixture.sh
-for id in nfs smb cephfs glusterfs lustre sshfs beegfs orangefs;do
+for id in nfs smb cephfs glusterfs lustre sshfs beegfs orangefs gpfs;do
  MB_TASK_ID="$id"; MB_TASK_ROOT="$W/private/reject-$id";mkdir -m 700 "$MB_TASK_ROOT"
  mb_sign_fixture "$id" "rust/target/release/libmulti_backup_plugin_${id//-/_}.so" "$MB_TASK_ROOT"
  jq -n --arg p "$id" --arg m "$W/ro" --arg s "$(findmnt -rn --mountpoint "$W/ro" -o SOURCE)" '{provider:$p,mount:$m,source:$s,fs_type:"ext4",snapshot_attested:true}' > "$MB_TASK_ROOT/profile.json"

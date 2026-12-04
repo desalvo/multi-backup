@@ -275,3 +275,29 @@ set -e
 test "$(( (RA == 0) + (RB == 0) ))" = 1
 cmp "$W/remote-input.bin" "$W/rsync-out/restored-race.bin"
 echo 'PASS genuine rsync four roles, pinned remote parent, exclusive atomic link publication and independent readback'
+
+# Signed SSH bridge: reuse genuine pinned OpenSSH and forced SFTP service.
+mkdir -m 700 "$W/signed-ssh"
+MB_TASK_ROOT="$W/signed-ssh"; MB_TASK_ID=ssh
+mb_sign_fixture ssh rust/target/release/libmulti_backup_plugin_ssh.so "$MB_TASK_ROOT"
+signed_import(){ mb_task b-in "$(jq -n --arg p "$1" --arg root "$W/store" --arg key "$W/agekey" '{profile:$p,root:$root,identity:$key,label:"signed-ssh",namespace:""}')"; }
+jq --arg kh "$W/wrong-known" '.known_hosts_file=$kh' "$W/ssh-in.json" > "$W/ssh-in-wrong-host.json"
+if signed_import "$W/ssh-in-wrong-host.json" >/dev/null 2>&1;then echo 'FAIL signed wrong SSH host';exit 1;fi
+SID=$(signed_import "$W/ssh-in.json"|jq -er '.id')
+"$CLI" storage verify-chain --root "$W/store" --identity "$W/agekey" --id "$SID" >/dev/null
+signed_out(){ mb_task b-out "$(jq -n --arg p "$W/sftp-output.json" --arg s "$W/source" --arg key "$W/agekey" --arg r "$RECIPIENT" --arg c "$1" '{profile:$p,source:$s,filename:"signed-ssh.tar.gz.age",identity:$key,recipient:$r,confirm:$c}')"; }
+CONF="NEW-SSH:127.0.0.1:22998:$RUNNER_NAME:$W/remote/signed-ssh.tar.gz.age"
+if signed_out WRONG >/dev/null 2>&1;then echo 'FAIL signed wrong confirmation';exit 1;fi
+signed_out "$CONF"|jq -e '.encrypted and .create_only and .readback_verified'
+if signed_out "$CONF" >/dev/null 2>&1;then echo 'FAIL signed overwrite';exit 1;fi
+signed_recover(){ mb_task r-in "$(jq -n --arg p "$W/sftp-output.json" --arg i "$1" --arg d "$W/signed-ssh-recovered" '{profile:$p,filename:"signed-ssh.tar.gz.age",identity:$i,destination:$d,confirm:("NEW-SSH-LOCAL:"+$d)}')"; }
+if signed_recover "$W/wrong-age" >/dev/null 2>&1;then echo 'FAIL signed wrong age key';exit 1;fi
+signed_recover "$W/agekey"|jq -e '.verified and .create_only'
+cmp "$W/source/blob.bin" "$W/signed-ssh-recovered/multi-backup/ssh-native/blob.bin"
+signed_restore(){ mb_task r-out "$(jq -n --arg p "$W/sftp-output.json" --arg sp "$W/ssh-in.json" --arg root "$W/store" --arg key "$W/agekey" --arg id "$SID" --arg c "$1" '{profile:$p,source_profile:$sp,root:$root,identity:$key,id:$id,namespace:"",filename:"restored-signed-ssh.bin",confirm:$c}')"; }
+CONF="NEW-SFTP:127.0.0.1:22998:$RUNNER_NAME:$W/remote/restored-signed-ssh.bin"
+if signed_restore WRONG >/dev/null 2>&1;then echo 'FAIL signed wrong restore confirmation';exit 1;fi
+signed_restore "$CONF"|jq -e '.create_only and .readback_verified'
+cmp "$W/remote-input.bin" "$W/remote/restored-signed-ssh.bin"
+if signed_restore "$CONF" >/dev/null 2>&1;then echo 'FAIL signed duplicate restore';exit 1;fi
+echo 'PASS signed SSH bridge four roles against real pinned SSH and forced SFTP'

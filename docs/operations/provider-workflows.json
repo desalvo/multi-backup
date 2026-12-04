@@ -263,14 +263,14 @@
   },
   "gpfs": {
     "it": {
-      "source": "CES NFS/SMB montato dall'operatore; non client GPFS nativo.",
-      "backup": "Solo laboratorio: scegli ces-nfs/ces-smb, probe, sorgente stabile e archivio cifrato.",
+      "source": "CES NFS/SMB montato dall'operatore; non client GPFS nativo. r341: modulo dinamico firmato candidato CES tramite mount NFS/SMB, source e fs_type fissati; non certifica IBM Storage Scale nativo.",
+      "backup": "Solo laboratorio: scegli ces-nfs/ces-smb, probe, sorgente stabile e archivio cifrato. Percorso dinamico separato con file singolo 8 MiB / ciphertext 16 MiB e conferma NEW-MOUNT.",
       "restore": "Restore di prova su path nuovo con protocollo CES, non certificazione IBM.",
       "retention": "Retention store, nessun purge di snapshot GPFS."
     },
     "en": {
-      "source": "Operator-mounted CES NFS/SMB; not native GPFS client.",
-      "backup": "Lab only: choose ces-nfs/ces-smb, probe, stable source and encrypted archive.",
+      "source": "Operator-mounted CES NFS/SMB; not native GPFS client. r341: signed dynamic candidate for CES via mounted NFS/SMB, pinned source and fs_type; no native IBM Storage Scale claim.",
+      "backup": "Lab only: choose ces-nfs/ces-smb, probe, stable source and encrypted archive. Separate dynamic route with single file 8 MiB / ciphertext 16 MiB and NEW-MOUNT confirmation.",
       "restore": "Test restore to new path through CES, not IBM qualification.",
       "retention": "Store retention, no GPFS snapshot purge."
     },
@@ -642,15 +642,15 @@
   },
   "ssh": {
     "it": {
-      "source": "Host SSH con known_hosts fissato, file remoto singolo, byte/hash attestati, chiave privata protetta.",
-      "backup": "Acquisisci con profilo SSH; B-Out via SSH/SFTP ciphertext create-only con verifica indipendente.",
-      "restore": "R-In: recupera archivio cifrato in nuova directory. R-Out READY file singolo con doppia verifica a chunk e SFTP v3 OPEN CREAT|EXCL, conferma esatta host/porta/account/path, rilettura indipendente; nessuno spool plaintext, nessun SCP legacy. CI reale 47110006191 con 12 MiB oltre il precedente limite di 8 MiB; limite configurato 256 MiB, non una certificazione di ogni dimensione.",
+      "source": "Host SSH con known_hosts fissato, file remoto singolo, byte/hash attestati, chiave privata protetta. r341: modulo dinamico firmato Linux in transizione; profili e chiavi privati, pin host, nessuna configurazione OpenSSH ereditata.",
+      "backup": "Acquisisci con profilo SSH; B-Out via SSH/SFTP ciphertext create-only con verifica indipendente. B-In usa store cifrato, B-Out richiede conferma NEW-SSH con host, porta, utente e archivio.",
+      "restore": "R-In: recupera archivio cifrato in nuova directory. R-Out READY file singolo con doppia verifica a chunk e SFTP v3 OPEN CREAT|EXCL, conferma esatta host/porta/account/path, rilettura indipendente; nessuno spool plaintext, nessun SCP legacy. CI reale 47110006191 con 12 MiB oltre il precedente limite di 8 MiB; limite configurato 256 MiB, non una certificazione di ogni dimensione. R-In richiede conferma NEW-SSH-LOCAL; R-Out usa la conferma NEW-SFTP e lettura indipendente.",
       "retention": "Conserva path/hash; non eseguire shell o cancellazioni arbitrarie via retention."
     },
     "en": {
-      "source": "SSH host with pinned known_hosts, single remote file, attested bytes/hash, protected private key.",
-      "backup": "Acquire using SSH profile; ciphertext create-only B-Out via SSH/SFTP with independent verification.",
-      "restore": "R-In: recover encrypted archive into new directory. READY R-Out single-file with two-pass chunk verification and SFTP v3 OPEN CREAT|EXCL, exact host/port/account/path confirmation and independent readback; no plaintext spool or legacy SCP. Genuine CI 47110006191 with 12 MiB beyond the previous 8 MiB cap; configured 256 MiB bound, not certification of every size.",
+      "source": "SSH host with pinned known_hosts, single remote file, attested bytes/hash, protected private key. r341: signed Linux bridge candidate; private profiles and keys, pinned host, no inherited OpenSSH config.",
+      "backup": "Acquire using SSH profile; ciphertext create-only B-Out via SSH/SFTP with independent verification. B-In uses encrypted store; B-Out requires NEW-SSH confirmation with host, port, user and archive.",
+      "restore": "R-In: recover encrypted archive into new directory. READY R-Out single-file with two-pass chunk verification and SFTP v3 OPEN CREAT|EXCL, exact host/port/account/path confirmation and independent readback; no plaintext spool or legacy SCP. Genuine CI 47110006191 with 12 MiB beyond the previous 8 MiB cap; configured 256 MiB bound, not certification of every size. R-In requires NEW-SSH-LOCAL confirmation; R-Out uses NEW-SFTP confirmation and independent readback.",
       "retention": "Keep path/hash; no arbitrary shell or deletion via retention."
     },
     "commands": [

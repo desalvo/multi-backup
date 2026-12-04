@@ -723,6 +723,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-gpfs"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-http"
 version = "0.1.0"
 dependencies = [
@@ -970,6 +984,20 @@ dependencies = [
 
 [[package]]
 name = "multi-backup-plugin-sqlite"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-ssh"
 version = "0.1.0"
 dependencies = [
  "hex",

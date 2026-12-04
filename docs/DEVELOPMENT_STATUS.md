@@ -1,3 +1,8 @@
+## r341 — repair mounted wrapper generation and extend signed SSH/GPFS family
+
+- r340 exact 216fa48: focused Rust core, documentation and CI policy passed. Dynamic module compilation failed on all six targets due to two substring substitutions corrupting PROVIDER/FS_TYPES constants. Correct all nine wrappers; add inventory-bound static wrapper checks in migration validation.
+- Add separate signed GPFS CES NFS/SMB client bridge (not native IBM Storage Scale) and SSH/SFTP four-role bridge around the existing scoped native operations, with private paths, exact target confirmation, redacted receipts and no automatic fallback. Disable inherited OpenSSH config for B-In. 25 independent candidates/72 roles, 9 bridges/36 roles, 23 static-only/82 roles, 33 planned/94 roles. No READY promotions. Extend existing NFS/SMB CES and real OpenSSH/SFTP labs to the signed routes, with wrong host, key, confirmation, duplicate and independent readback checks. Update bilingual manual sources. Exact r341 retest pending.
+
 ## r340 — nine signed mounted-filesystem modules in one batch
 
 - Immediate preflight correction: network lab explicitly builds the signed plugin host; local protected paths must be on a different filesystem device as well as a different mount ID, rejecting bind aliases conservatively. This is intentionally more restrictive than checking path prefixes alone.

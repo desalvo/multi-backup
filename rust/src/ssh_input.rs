@@ -93,7 +93,7 @@ pub fn backup_file_with_limits(config:&Config,root:&Path,identity:&Path,label:&s
     let store=Store::open(root,identity)?;
     let destination=format!("{}@{}",config.user,config.host);
     let mut child=Command::new("ssh")
-        .args(["-T","-p",&config.port.to_string(),"-i"])
+        .args(["-F","none","-T","-p",&config.port.to_string(),"-i"])
         .arg(&config.identity_file)
         .args(["-o","BatchMode=yes",
                "-o","StrictHostKeyChecking=yes",

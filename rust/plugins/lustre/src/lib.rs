@@ -1,6 +1,6 @@
 //! Independent signed mounted filesystem provider; bounded exact-file candidate.
-const PROVlustreER:&str="ID";
-const FS_"lustre":&[&str]=&[TYPES];
+const PROVIDER:&str="lustre";
+const FS_TYPES:&[&str]=&["lustre"];
 #[path="../../mounted-file-common/adapter.rs"]
 mod adapter;
 use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};

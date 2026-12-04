@@ -16,6 +16,7 @@ on:
       - 'rust/plugins/nfs/**'
       - 'rust/plugins/smb/**'
       - 'rust/plugins/glusterfs/**'
+      - 'rust/plugins/gpfs/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -51,6 +52,9 @@ jobs:
       - name: Compile signed exact-file module for actual protocol
         if: matrix.protocol == 'nfs' || matrix.protocol == 'smb' || matrix.protocol == 'glusterfs'
         run: cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-${{ matrix.protocol }}
+      - name: Compile signed GPFS CES client bridge
+        if: startsWith(matrix.protocol, 'gpfs-')
+        run: cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-gpfs
       - name: Verify real server and mount; encrypted FULL incremental and isolated restore
         env:
           RUNNER_ENVIRONMENT: github-hosted

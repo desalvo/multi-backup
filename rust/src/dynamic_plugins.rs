@@ -117,7 +117,7 @@ impl Policy{
 pub const MIGRATED_CATALOG_IDS:&[&str]=&["mail-server","tape-library","postgresql","mysql","oracle"];
 /// Explicit development-only signed task candidates. They never replace or
 /// fall back to a static dispatch automatically; production gate blocks bridges.
-pub const BRIDGE_CATALOG_IDS:&[&str]=&["posix","nfs","smb","cephfs","glusterfs","lustre","sshfs"];
+pub const BRIDGE_CATALOG_IDS:&[&str]=&["posix","nfs","smb","cephfs","glusterfs","lustre","sshfs","gpfs","ssh"];
 fn catalog_role_allowed(m:&Manifest)->bool{
     if !crate::plugins::CATALOG.iter().any(|p|p.id==m.id){return true;}
     match m.id.as_str(){

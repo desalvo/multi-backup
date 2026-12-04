@@ -1,6 +1,6 @@
 //! Independent signed mounted filesystem provider; bounded exact-file candidate.
-const PROVposixER:&str="ID";
-const FS_"ext4","xfs","btrfs","zfs","tmpfs":&[&str]=&[TYPES];
+const PROVIDER:&str="posix";
+const FS_TYPES:&[&str]=&["ext4","xfs","btrfs","zfs","tmpfs"];
 #[path="../../mounted-file-common/adapter.rs"]
 mod adapter;
 use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};

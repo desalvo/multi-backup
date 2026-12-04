@@ -1,6 +1,6 @@
 //! Independent signed mounted filesystem provider; bounded exact-file candidate.
-const PROVcephfsER:&str="ID";
-const FS_"ceph","fuse.ceph-fuse":&[&str]=&[TYPES];
+const PROVIDER:&str="cephfs";
+const FS_TYPES:&[&str]=&["ceph","fuse.ceph-fuse"];
 #[path="../../mounted-file-common/adapter.rs"]
 mod adapter;
 use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};

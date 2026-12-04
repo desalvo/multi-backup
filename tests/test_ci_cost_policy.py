@@ -61,6 +61,17 @@ class CostPolicyTests(unittest.TestCase):
         self.assertIn('workflow_call:',s)
         self.assertIn('inputs.full_suite == true',s)
         self.assertIn('full_suite: true',self.read('ci.yml').split('  operational-documentation:',1)[1].split('  production-gate:',1)[0])
+    def test_mounted_wrapper_constants(self):
+        import json
+        root=ROOT.parents[1]
+        inv=json.loads((root/'docs/PLUGIN_DYNAMIC_MIGRATION.json').read_text())
+        for p in inv['providers']:
+            if (p['migration']=='dynamic_candidate_with_legacy_bridge' and p['id']!='ssh') or p['id'] in ('beegfs','orangefs'):
+                with self.subTest(provider=p['id']):
+                    s=(root/p['module']/'src/lib.rs').read_text()
+                    self.assertIn('const PROVIDER:&str="'+p['id']+'";',s)
+                    self.assertRegex(s,r'const FS_TYPES:&\[&str\]=&\["[a-z0-9._-]+"(?:,"[a-z0-9._-]+")*\];')
+                    self.assertNotIn('[TYPES]',s)
     def test_fast_component_selection(self):
         s=self.read('rust-focused.yml')
         self.assertIn('dorny/paths-filter@v3',s)

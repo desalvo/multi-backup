@@ -4,7 +4,7 @@ set -Eeuo pipefail
 umask 077
 test "${GITHUB_ACTIONS:-}" = true && test "${RUNNER_ENVIRONMENT:-}" = github-hosted
 ID="$1"; RO="$2"; RW="$3"; WORK="$4"; KEY="$5"; SOURCE="$6"
-case "$ID" in posix|nfs|smb|glusterfs) ;; *) exit 2;; esac
+case "$ID" in posix|nfs|smb|glusterfs|gpfs) ;; *) exit 2;; esac
 CLI="$(realpath rust/target/debug/multi-backup-native)"
 MB_TASK_HOST="$(realpath rust/target/debug/multi-backup-plugin-host)"
 source scripts/ci/signed-task-fixture.sh

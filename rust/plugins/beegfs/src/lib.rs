@@ -1,6 +1,6 @@
 //! Independent signed mounted filesystem provider; bounded exact-file candidate.
-const PROVbeegfsER:&str="ID";
-const FS_"beegfs":&[&str]=&[TYPES];
+const PROVIDER:&str="beegfs";
+const FS_TYPES:&[&str]=&["beegfs"];
 #[path="../../mounted-file-common/adapter.rs"]
 mod adapter;
 use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};

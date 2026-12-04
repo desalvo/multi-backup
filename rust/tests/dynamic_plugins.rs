@@ -270,8 +270,8 @@ fn migrated_catalog_id_accepts_only_its_removed_roles_and_other_ids_remain_reser
         let (policy,_)=named_fixture(&root,1,name,vec!["b-out".into()]);
         assert!(dp::verify(&root,name,&policy).is_err());
     }
-    let (policy,_)=named_fixture(&root,1,"ssh",vec!["b-in".into()]);
-    assert!(dp::verify(&root,"ssh",&policy).is_err());
+    let (policy,_)=named_fixture(&root,1,"s3",vec!["b-in".into()]);
+    assert!(dp::verify(&root,"s3",&policy).is_err());
 }
 
 #[cfg(target_os="linux")]

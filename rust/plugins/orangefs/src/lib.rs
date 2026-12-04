@@ -1,6 +1,6 @@
 //! Independent signed mounted filesystem provider; bounded exact-file candidate.
-const PROVorangefsER:&str="ID";
-const FS_"pvfs2":&[&str]=&[TYPES];
+const PROVIDER:&str="orangefs";
+const FS_TYPES:&[&str]=&["pvfs2"];
 #[path="../../mounted-file-common/adapter.rs"]
 mod adapter;
 use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};

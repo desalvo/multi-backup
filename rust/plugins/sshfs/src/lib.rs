@@ -1,6 +1,6 @@
 //! Independent signed mounted filesystem provider; bounded exact-file candidate.
-const PROVsshfsER:&str="ID";
-const FS_"fuse.sshfs":&[&str]=&[TYPES];
+const PROVIDER:&str="sshfs";
+const FS_TYPES:&[&str]=&["fuse.sshfs"];
 #[path="../../mounted-file-common/adapter.rs"]
 mod adapter;
 use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};

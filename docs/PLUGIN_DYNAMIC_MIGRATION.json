@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r340",
+  "revision": "r341",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -185,8 +185,11 @@
         "r-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate_with_legacy_bridge",
+      "static_execution_removed": false,
+      "module": "rust/plugins/gpfs",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux mounted GPFS CES NFS/SMB client protocol candidate; exact file, 8/16 MiB, no native IBM Storage Scale claim."
     },
     {
       "id": "hdfs",
@@ -407,8 +410,11 @@
         "r-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate_with_legacy_bridge",
+      "static_execution_removed": false,
+      "module": "rust/plugins/ssh",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux signed SSH/SFTP bridge, pinned host keys, existing native encrypted chunk/archive functions; four scoped roles; separate scheduler/static route and actual signed lab pending."
     },
     {
       "id": "sshfs",
