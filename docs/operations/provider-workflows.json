@@ -326,13 +326,13 @@
     "it": {
       "source": "Modulo Alfresco REST indipendente firmato Linux. Profilo privato {origin,username,access,credential}, credenziale JSON {password} separata per ruolo. HTTPS verificato, UUID nodo/cartella, byte e SHA256 indipendenti. Nessuna password ambientale.",
       "backup": "dynamic-execute b-in: documento esatto (8 MiB), nuovo age locale. b-out: ciphertext autenticato (16 MiB), nome archive-*.age nuovo, conferma NEW-ALFRESCO-ARCHIVE:ORIGIN:USER:PARENT:NAME, rilettura indipendente. Nessun fallback statico.",
-      "restore": "dynamic-execute r-in: UUID e digest del ciphertext, chiave age e nuova destinazione. r-out: nuovo restored-* con conferma NEW-ALFRESCO:ORIGIN:USER:PARENT:NAME e verifica indipendente. Evidenza Community precedente storica; qualifica firmata e privilegi delegati pendenti. Primo collaudo firmato r350 fallito; nuova diagnostica anonima per fase, qualificazione pendente.",
+      "restore": "dynamic-execute r-in: UUID e digest del ciphertext, chiave age e nuova destinazione. r-out: nuovo restored-* con conferma NEW-ALFRESCO:ORIGIN:USER:PARENT:NAME e verifica indipendente. Evidenza Community precedente storica; qualifica firmata e privilegi delegati pendenti. Primo collaudo firmato r350 fallito; nuova diagnostica anonima per fase, qualificazione pendente. r352: lettura con doppio GET indipendente, verifica byte/SHA e metadati stabili; nuovo collaudo necessario.",
       "retention": "Conserva UUID, byte/hash e ricevute; retention store non elimina nodi o versioni Alfresco."
     },
     "en": {
       "source": "Independent signed Linux Alfresco REST module. Private {origin,username,access,credential} profile, separate per-role {password} JSON credential. Verified HTTPS, node/parent UUID, independent bytes and SHA256. No ambient password.",
       "backup": "dynamic-execute b-in: exact document (8 MiB), new local age. b-out: authenticated ciphertext (16 MiB), new archive-*.age name, confirmation NEW-ALFRESCO-ARCHIVE:ORIGIN:USER:PARENT:NAME, independent readback. No static fallback.",
-      "restore": "dynamic-execute r-in: ciphertext UUID/digest, age key and new destination. r-out: new restored-* with NEW-ALFRESCO:ORIGIN:USER:PARENT:NAME confirmation and independent verification. Previous Community evidence historical; signed qualification and delegated privileges pending. First signed r350 acceptance failed; new anonymous phase diagnostics, qualification pending.",
+      "restore": "dynamic-execute r-in: ciphertext UUID/digest, age key and new destination. r-out: new restored-* with NEW-ALFRESCO:ORIGIN:USER:PARENT:NAME confirmation and independent verification. Previous Community evidence historical; signed qualification and delegated privileges pending. First signed r350 acceptance failed; new anonymous phase diagnostics, qualification pending. r352: two independent GETs, exact bytes/SHA and stable metadata; new acceptance required.",
       "retention": "Keep UUID, byte/hash and receipt; store retention does not delete Alfresco nodes or versions."
     },
     "commands": [

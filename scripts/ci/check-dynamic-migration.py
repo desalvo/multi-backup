@@ -96,6 +96,9 @@ def main():
     assert "alfresco_restore::" not in cli
     assert "MULTI_BACKUP_ALFRESCO_PASSWORD" not in (ROOT/alfresco["module"]/"src/api.rs").read_text()
     assert '"alfresco"=>return Err(error("Alfresco backup tasks require an authorized signed native plugin"))' in (ROOT/"rust/src/cloud_drive.rs").read_text()
+    kdrive=next(p for p in actual if p["id"]=="kdrive")
+    assert kdrive["static_execution_removed"] and (ROOT/kdrive["module"]/"src/lib.rs").is_file()
+    assert 'const PROVIDER:&str="kdrive";' in (ROOT/kdrive["module"]/"src/lib.rs").read_text()
     assert "plugins dynamic-execute" in cli
     assert '"box"=>return Err(error("Box backup tasks require an authorized signed native plugin"))' in (ROOT/"rust/src/cloud_drive.rs").read_text()
     assert "mod native_cloud_restore;" not in core and not (ROOT/"rust/src/native_cloud_restore.rs").exists()

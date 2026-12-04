@@ -114,6 +114,19 @@ SOURCE=$(jq -er .entry.id "$W/source.json")
 curl -fsS -u "admin:$PASS" "$BASE/$SOURCE/content" > "$W/readback.bin"
 cmp "$W/input.bin" "$W/readback.bin"
 SHA=$(sha256sum "$W/readback.bin" | cut -d' ' -f1)
+# Establish stable actual repository metadata after asynchronous ingestion.
+# Never alter expected digest or bypass verification to accommodate the lab.
+stable=false
+for attempt in $(seq 1 30);do
+ curl -fsS -u "admin:$PASS" "$BASE/$SOURCE" | jq -e '.entry|{id,parentId,isFile,modifiedAt,content}' > "$W/meta-before"
+ sleep 2
+ curl -fsS -u "admin:$PASS" -H 'Accept-Encoding: identity' "$BASE/$SOURCE/content" > "$W/preflight.bin"
+ cmp "$W/input.bin" "$W/preflight.bin"
+ curl -fsS -u "admin:$PASS" "$BASE/$SOURCE" | jq -e '.entry|{id,parentId,isFile,modifiedAt,content}' > "$W/meta-after"
+ if cmp -s "$W/meta-before" "$W/meta-after" && jq -e '.content.sizeInBytes==524288 and .isFile==true' "$W/meta-after" >/dev/null;then stable=true;break;fi
+done
+"$stable"
+echo 'PASS stable Alfresco source metadata and independently verified bytes'
 age-keygen -o "$W/key" >/dev/null 2>&1
 # Dedicated ephemeral signed package and protected role profiles. The lab
 # uses admin only as historical fixture; delegated least privilege is pending.

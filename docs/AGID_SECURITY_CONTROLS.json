@@ -84,7 +84,10 @@
         "scripts/ci/mounted-family-live.sh",
         "rust/plugins/alfresco/src/api.rs",
         "scripts/ci/test-alfresco-r268.sh",
-        ".github/workflows/alfresco-r268.yml"
+        ".github/workflows/alfresco-r268.yml",
+        "rust/plugins/remote-file-common/adapter.rs",
+        "rust/plugins/kdrive/src/lib.rs",
+        "scripts/ci/signed-kdrive-boundaries.sh"
       ],
       "review": null
     },
@@ -125,7 +128,10 @@
         "rust/plugins/icloud/src/lib.rs",
         "rust/plugins/alfresco/src/api.rs",
         "scripts/ci/test-alfresco-r268.sh",
-        ".github/workflows/alfresco-r268.yml"
+        ".github/workflows/alfresco-r268.yml",
+        "rust/plugins/remote-file-common/adapter.rs",
+        "rust/plugins/kdrive/src/lib.rs",
+        "scripts/ci/signed-kdrive-boundaries.sh"
       ],
       "review": null
     },
@@ -150,7 +156,10 @@
         "rust/plugins/icloud/src/lib.rs",
         "rust/plugins/alfresco/src/api.rs",
         "scripts/ci/test-alfresco-r268.sh",
-        ".github/workflows/alfresco-r268.yml"
+        ".github/workflows/alfresco-r268.yml",
+        "rust/plugins/remote-file-common/adapter.rs",
+        "rust/plugins/kdrive/src/lib.rs",
+        "scripts/ci/signed-kdrive-boundaries.sh"
       ],
       "review": null
     },
@@ -223,7 +232,10 @@
         "scripts/ci/mounted-family-live.sh",
         "rust/plugins/alfresco/src/api.rs",
         "scripts/ci/test-alfresco-r268.sh",
-        ".github/workflows/alfresco-r268.yml"
+        ".github/workflows/alfresco-r268.yml",
+        "rust/plugins/remote-file-common/adapter.rs",
+        "rust/plugins/kdrive/src/lib.rs",
+        "scripts/ci/signed-kdrive-boundaries.sh"
       ],
       "review": null
     },

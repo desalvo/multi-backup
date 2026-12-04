@@ -703,6 +703,14 @@ pub struct SignedFileClient { client:Client, provider:String, write:bool }
 impl SignedFileClient {
     pub fn new(config:Config,provider:&str,password:&str,write:bool,rate:Option<u64>)->Result<Self>{
         if !matches!(provider,"webdav"|"owncloud"|"nextcloud"){return Err("Unsupported signed DAV provider".into());}
+        Self::new_locked_transport(config,provider,password,write,rate)
+    }
+    /// Provider-neutral DAV transport for an independently authenticated
+    /// signed plugin. Non-legacy provider IDs always require generic locks.
+    pub fn new_locked_transport(config:Config,provider:&str,password:&str,write:bool,rate:Option<u64>)->Result<Self>{
+        if provider.is_empty()||provider.len()>64||!provider.bytes().all(|b|b.is_ascii_lowercase()||b.is_ascii_digit()||b==b'-'){
+            return Err("Invalid signed DAV provider identity".into());
+        }
         Ok(Self{client:Client::new_explicit(config,rate,password)?,provider:provider.into(),write})
     }
     fn url(&self,name:&str)->Result<String>{
@@ -739,7 +747,7 @@ impl SignedFileClient {
         if let Some(rate)=c.limits.max_transfer_bytes_per_sec{
             if bytes.saturating_mul(2)>rate.saturating_mul(180){return Err("DAV transfer exceeds bounded lease".into());}
         }
-        if self.provider=="webdav"{
+        if !matches!(self.provider.as_str(),"owncloud"|"nextcloud"){
             match generic_lock_mode(c)?{
                 GenericLockMode::Collection=>restore_with_collection_lock(c,&url,data,bytes,sha)?,
                 GenericLockMode::Resource=>{

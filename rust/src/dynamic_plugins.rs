@@ -136,7 +136,7 @@ pub const EXPANSION_CATALOG_ROLES:&[(&str,&[&str])]=&[
     ("pcloud",&[]),
     ("mega",&[]),
     ("proton-drive",&[]),
-    ("kdrive",&[]),
+    ("kdrive",&["b-in","b-out","r-in","r-out"]),
     ("storj-native",&[]),
     ("sia",&[]),
     ("removable",&["b-in","b-out","r-in","r-out"]),

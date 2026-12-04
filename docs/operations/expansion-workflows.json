@@ -412,5 +412,23 @@
       "restore": "R-In authenticates ciphertext and recovers a new age file; R-Out verifies plaintext in memory and creates restored-* with independent readback. No overwrite.",
       "retention": "No automatic purge; reconcile interrupted output manually. Whole trees, ACLs, snapshot orchestration and real field qualification remain outside this candidate. Actual provider field qualification pending; direct XRootD, SciTokens/X.509 and EOS exclusive-create semantics unqualified."
     }
+  },
+  "kdrive": {
+    "access": "hybrid",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "Modulo firmato Linux. ID numerico kDrive, endpoint canonico https://ID.connect.kdrive.infomaniak.com/cartella/ non-root, username e password applicativa separata, profilo per ruolo {provider,access,config,credential}. Config {drive_id,endpoint,username}, credenziale {password}. WebDAV deve essere abilitato dal piano del servizio; uso circoscritto.",
+      "backup": "B-In: file esatto con ETag forte, byte e SHA256, nuovo .age (8 MiB). B-Out: archivio age autenticato (16 MiB), nome archive-*.age, conferma NEW-DAV:kdrive:ENDPOINT:USERNAME:NAME, lock DAV generico, creazione esclusiva e rilettura.",
+      "restore": "R-In: recupero ciphertext con ETag, byte, SHA e identità age; nuova destinazione .age. R-Out: nuovo restored-* (8 MiB), conferma esatta, lock e rilettura; fail-closed se lock non supportato. Collaudo account reale pendente.",
+      "retention": "Conservare ricevute e versioni necessarie; nessuna cancellazione automatica. Documentazione servizio: https://www.infomaniak.com/it/assistenza/faq/2409/connettersi-a-kdrive-tramite-webdav. Uso occasionale, non qualificazione di un backup completo del servizio."
+    },
+    "en": {
+      "source": "Signed Linux module. Numeric kDrive ID, canonical non-root https://ID.connect.kdrive.infomaniak.com/folder/ endpoint, separate username and application password, role profile {provider,access,config,credential}. Config {drive_id,endpoint,username}, credential {password}. WebDAV plan entitlement required; bounded use.",
+      "backup": "B-In exact file with strong ETag, size and SHA256, new .age (8 MiB). B-Out authenticated age archive (16 MiB), archive-*.age name, NEW-DAV:kdrive:ENDPOINT:USERNAME:NAME confirmation, generic DAV locking, exclusive creation and independent readback.",
+      "restore": "R-In ciphertext by ETag, bytes, SHA and age identity into new .age. R-Out new restored-* (8 MiB), exact confirmation, lock and readback; fail closed if lock unsupported. Real account acceptance pending.",
+      "retention": "Keep required receipts/versions; no automatic deletion. Provider guidance: https://www.infomaniak.com/en/support/faq/2409/connect-to-kdrive-via-webdav. Occasional bounded use, not whole-service backup qualification."
+    }
   }
 }

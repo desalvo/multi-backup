@@ -1,3 +1,9 @@
+## r352 — signed kDrive candidate and Alfresco exact read verification
+
+- r351 29/30 CI PASS including dynamic contract, Rust focused, source-bound docs and AgID evidence contract. Alfresco real signed B-In failed; retrieved anonymous artifact 15817091939 establishes successful authorization, HTTPS product discovery, metadata and GET call; subsequent transfer failed, precise substep not yet proven. Retain all security checks; use shared bounded pinned-copy with separate header, integrity and metadata verification phases, fresh connection and independent second content GET. Actual fixture preflight waits for stable metadata and independently compares original bytes. Exact new lab still pending.
+- Add independent signed kDrive exact-file four-role candidate using documented Infomaniak numeric drive HTTPS endpoint, strict dedicated folder, protected role credentials, ETag and SHA256, age, generic DAV locks with fail-closed behavior and independent readback. No real account or vendor lock qualification. Negative signed origin tests and six-target build wired. No static provider added.
+- Inventory: 30 independent/92 roles, 29 bridges/104 roles, 2 fully static providers/8 roles plus 2 iCloud write roles static, 29 planned/78 roles. 206/284 candidate-or-better, 196/284 signed paths. No new READY, no merge/release. Updated bilingual workflow and AgID control evidence.
+
 ## r351 — native cloud protocol extraction and Alfresco failure triage
 
 - r349 exact e183eee: all 29 push workflows passed. r350 Alfresco compilation passed but genuine signed Community execution failed (47282007596), generic worker failure during first positive acceptance, root cause not yet established. Add anonymous phase telemetry in role profile, API request, transfer and encryption paths, fixed-stage CI labels and failure-only enum event evidence. No qualification or unsafe diagnostic disclosure.

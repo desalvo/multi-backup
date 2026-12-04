@@ -15,6 +15,23 @@ mod linux{
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct Profile{provider:String,config:PathBuf,credential:PathBuf,access:String}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct KdriveConfig{drive_id:String,endpoint:String,username:String}
+    fn kdrive_config(raw:&[u8])->Result<webdav_output::Config>{
+        let c:KdriveConfig=serde_json::from_slice(raw)?;
+        if c.drive_id.is_empty()||c.drive_id.len()>20||c.drive_id.starts_with('0')||
+           !c.drive_id.bytes().all(|b|b.is_ascii_digit()){
+            return Err("Explicit numeric kDrive ID required".into());
+        }
+        let prefix=format!("https://{}.connect.kdrive.infomaniak.com/",c.drive_id);
+        let path=c.endpoint.strip_prefix(&prefix).ok_or("kDrive HTTPS host mismatch")?;
+        if path.is_empty()||path.len()>768||!path.ends_with('/')||
+           path.strip_suffix('/').is_none_or(|p|p.split('/').any(|part|part.is_empty()||part.starts_with('.')||
+             !part.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'-'|b'_'|b'.')))){
+            return Err("Canonical dedicated kDrive HTTPS folder required".into());
+        }
+        Ok(webdav_output::Config{endpoint:c.endpoint,username:c.username})
+    }
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct Credential{password:Option<String>,access_key:Option<String>,secret_key:Option<String>,session_token:Option<String>}
     impl Drop for Credential{fn drop(&mut self){for v in [&mut self.password,&mut self.access_key,&mut self.secret_key,&mut self.session_token]{if let Some(s)=v.as_mut(){s.zeroize();}}}}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
@@ -64,12 +81,15 @@ mod linux{
                 credential.secret_key.as_deref().ok_or("Secret key required")?,credential.session_token.as_deref(),write)?);dav=None;read_rate=None;
         }else{
             if credential.access_key.is_some()||credential.secret_key.is_some()||credential.session_token.is_some(){return Err("DAV password only".into());}
-            let (cfg,rate)=if id=="webdav"{(serde_json::from_slice(&raw)?,r.rate)}else{
+            let (cfg,rate)=if id=="webdav"{(serde_json::from_slice(&raw)?,r.rate)}
+            else if id=="kdrive"{(kdrive_config(&raw)?,r.rate)}else{
                 let cfg:cloud_dav::Config=serde_json::from_slice(&raw)?;
                 if r.rate.is_some(){return Err("Vendor rate is configured in private profile".into());}
                 (cfg.signed_webdav(id)?,cfg.max_transfer_bps)
             };
-            dav=Some(webdav_output::SignedFileClient::new(cfg,id,credential.password.as_deref().ok_or("Password required")?,write,rate)?);s3=None;read_rate=rate;
+            let password=credential.password.as_deref().ok_or("Password required")?;
+            dav=Some(if id=="kdrive"{webdav_output::SignedFileClient::new_locked_transport(cfg,id,password,write,rate)?}
+                else{webdav_output::SignedFileClient::new(cfg,id,password,write,rate)?});s3=None;read_rate=rate;
         }
         if !write{
             let dest=r.destination.as_deref().ok_or("Missing destination")?;
@@ -104,6 +124,17 @@ mod linux{
             if let Some(client)=s3.as_ref(){let version=client.put(&r.object,&data,&sha,role==2)?;receipt["version_id"]=json!(version);receipt["compliance_locked"]=json!(role==2);}
             else{dav.as_ref().ok_or("Missing DAV client")?.put(&r.object,&data,&sha)?;}
             Ok(receipt)
+        }
+    }
+    #[cfg(test)]mod tests{
+        use super::*;
+        #[test]fn kdrive_origin_is_bound_to_numeric_id(){
+            let valid=|id:&str,endpoint:&str|kdrive_config(&serde_json::to_vec(&json!({"drive_id":id,"endpoint":endpoint,"username":"ci@example.invalid"})).unwrap());
+            assert!(valid("123","https://123.connect.kdrive.infomaniak.com/backup/").is_ok());
+            for endpoint in ["https://124.connect.kdrive.infomaniak.com/backup/","https://123.connect.kdrive.infomaniak.com.evil.invalid/backup/","https://123.connect.kdrive.infomaniak.com/","http://123.connect.kdrive.infomaniak.com/backup/","https://123.connect.kdrive.infomaniak.com/a/%2e%2e/b/","https://user@123.connect.kdrive.infomaniak.com/backup/","https://123.connect.kdrive.infomaniak.com/backup/?secret=fixture"]{
+                assert!(valid("123",endpoint).is_err());
+            }
+            assert!(valid("00123","https://00123.connect.kdrive.infomaniak.com/backup/").is_err());
         }
     }
 }

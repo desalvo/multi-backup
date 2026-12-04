@@ -311,11 +311,12 @@
       "qualification": "evaluate native API vs qualified WebDAV profile",
       "tranche": 3,
       "role_status": {
-        "b-in": "planned",
-        "b-out": "planned",
-        "r-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "b-out": "candidate",
+        "r-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation": "Signed independent Linux kDrive WebDAV exact-file module, numeric drive-bound HTTPS endpoint, private per-role application password, exact ETag/SHA, age, generic DAV locks and readback. 8/16 MiB; genuine provider and lock semantics pending."
     },
     {
       "id": "storj-native",

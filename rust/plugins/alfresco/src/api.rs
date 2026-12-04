@@ -112,6 +112,19 @@ fn publish(c:Config,parent:&str,name:&str,data:&[u8],sha:&str,limits:&ExecutionL
         "bytes":n,"sha256":actual,"create_only":true,"independent_remote_readback":true,
         "plaintext_spool":false,"repository_product_verified":true}))
 }
+fn verify_node(before:&Value,after:&Value,node:&str,parent:&str,bytes:u64)->Result<()>{
+    for e in [before,after]{
+        if e["id"].as_str()!=Some(node)||e["parentId"].as_str()!=Some(parent)||e["isFile"].as_bool()!=Some(true)||
+           e["modifiedAt"].as_str().is_none_or(|s|s.is_empty())||
+           e["content"]["sizeInBytes"].as_u64()!=Some(bytes){
+            return Err("Alfresco node identity or content size differs".into());
+        }
+    }
+    if before["modifiedAt"]!=after["modifiedAt"]||before["content"]!=after["content"]{
+        return Err("Alfresco node changed during read".into());
+    }
+    Ok(())
+}
 fn read_pinned(c:&Config,node:&str,parent:&str,bytes:u64,sha:&str,limits:&ExecutionLimits,cap:u64,password:&str)->Result<Zeroizing<Vec<u8>>>{
     if !uuid(node)||!uuid(parent)||bytes==0||bytes>cap{return Err("Invalid pinned Alfresco document identity or size".into())}
     let expected=crate::cloud_drive::backup_digest(sha)?;
@@ -119,24 +132,33 @@ fn read_pinned(c:&Config,node:&str,parent:&str,bytes:u64,sha:&str,limits:&Execut
     let get=|path:&str|agent.get(&format!("{}{}",c.origin,path)).set("Authorization",auth.as_str());
     let meta=diag::observe(Phase::RequestHead,Some("alfresco"),||json_response(get(&format!("{BASE}/{node}")).call().map_err(|_|"Alfresco source metadata refused")?))?;
     let e=&meta["entry"];
-    if e["id"].as_str()!=Some(node)||e["parentId"].as_str()!=Some(parent)||e["isFile"].as_bool()!=Some(true){
-        return Err("Alfresco source node/parent identity mismatch".into())
-    }
-    let r=diag::observe(Phase::RequestGet,Some("alfresco"),||get(&format!("{BASE}/{node}/content")).set("Accept-Encoding","identity").call().map_err(|_|"Alfresco source GET refused"))?;
-    if r.status()!=200||r.header("Content-Range").is_some()||r.header("Content-Encoding").is_some_and(|v|!v.eq_ignore_ascii_case("identity")){
-        return Err("Expected complete unencoded Alfresco source".into())
-    }
+    diag::observe(Phase::Verify,Some("alfresco"),||verify_node(e,e,node,parent,bytes))?;
+    // Use fixed 64 KiB reads and exact digest/length validation. A new
+    // connection per content GET avoids stale HTTP connection reuse. No
+    // partial, compressed or redirected response is accepted.
+    let content=||->Result<ureq::Response>{
+        let r=get(&format!("{BASE}/{node}/content")).set("Connection","close")
+            .set("Accept-Encoding","identity").call().map_err(|_|"Alfresco source GET refused")?;
+        if r.status()!=200||r.header("Content-Range").is_some()||
+           r.header("Content-Encoding").is_some_and(|v|!v.eq_ignore_ascii_case("identity"))||
+           r.header("Content-Length").is_some_and(|v|v.parse::<u64>().ok()!=Some(bytes)){
+            return Err("Expected complete unencoded Alfresco source".into())
+        }
+        Ok(r)
+    };
+    let r=diag::observe(Phase::RequestGet,Some("alfresco"),content)?;
     let mut data=Zeroizing::new(Vec::with_capacity(bytes as usize));
-    ThrottledReader::new(r.into_reader(),limits.clone())?.take(bytes+1).read_to_end(&mut data)?;
-    if data.len() as u64!=bytes||hex::encode(Sha256::digest(data.as_slice()))!=expected{
-        return Err("Alfresco source length/SHA256 mismatch".into())
-    }
-    let after=json_response(get(&format!("{BASE}/{node}")).call().map_err(|_|"Alfresco postread metadata refused")?)?;
-    let a=&after["entry"];
-    if a["id"].as_str()!=Some(node)||a["parentId"].as_str()!=Some(parent)||a["isFile"].as_bool()!=Some(true)||
-       a["modifiedAt"]!=e["modifiedAt"]||a["content"]!=e["content"]{
-        return Err("Alfresco node changed during read".into());
-    }
+    diag::observe(Phase::Integrity,Some("alfresco"),||
+        multi_backup_core::https_object::pinned_copy(ThrottledReader::new(r.into_reader(),limits.clone())?,&mut *data,bytes,&expected))?;
+    let after=diag::observe(Phase::RequestHead,Some("alfresco"),||json_response(get(&format!("{BASE}/{node}")).call().map_err(|_|"Alfresco postread metadata refused")?))?;
+    diag::observe(Phase::Verify,Some("alfresco"),||verify_node(e,&after["entry"],node,parent,bytes))?;
+    // Verify a fresh independent content GET, then metadata again. Never
+    // publish bytes from a source that changed during either transfer.
+    let r=diag::observe(Phase::RequestGet,Some("alfresco"),content)?;
+    diag::observe(Phase::Integrity,Some("alfresco"),||
+        multi_backup_core::https_object::pinned_copy(ThrottledReader::new(r.into_reader(),limits.clone())?,std::io::sink(),bytes,&expected))?;
+    let last=diag::observe(Phase::RequestHead,Some("alfresco"),||json_response(get(&format!("{BASE}/{node}")).call().map_err(|_|"Alfresco final metadata refused")?))?;
+    diag::observe(Phase::Verify,Some("alfresco"),||verify_node(e,&last["entry"],node,parent,bytes))?;
     Ok(data)
 }
 pub fn backup_scoped(c:Config,node:&str,parent:&str,bytes:u64,sha:&str,recipient:&str,dest:&Path,rate:Option<u64>,password:&str)->Result<Value>{
@@ -217,6 +239,17 @@ fn recover_impl(c:Config,node:&str,parent:&str,identity:&Path,bytes:u64,sha:&str
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]fn metadata_requires_exact_size_and_stable_version(){
+        let n="01234567-89ab-cdef-0123-456789abcdef";
+        let p="01234567-89ab-cdef-0123-456789abcded";
+        let e=json!({"id":n,"parentId":p,"isFile":true,"modifiedAt":"2026-01-01T00:00:00Z","content":{"sizeInBytes":3,"mimeType":"application/octet-stream"}});
+        assert!(verify_node(&e,&e,n,p,3).is_ok());
+        assert!(verify_node(&e,&e,n,p,4).is_err());
+        let mut changed=e.clone();changed["modifiedAt"]=json!("2026-01-02T00:00:00Z");
+        assert!(verify_node(&e,&changed,n,p,3).is_err());
+        changed=e.clone();changed["content"]["sizeInBytes"]=json!(4);
+        assert!(verify_node(&e,&changed,n,p,3).is_err());
+    }
     #[test]fn narrow_target(){
         assert!(uuid("01234567-89ab-cdef-0123-456789abcdef"));
         assert!(!uuid("../01234567-89ab-cdef-0123-456789ab"));
