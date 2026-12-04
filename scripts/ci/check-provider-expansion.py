@@ -61,6 +61,9 @@ def validate_scoped_ready(p,root=ROOT):
         "ftp-ftps":("ftps-object",["rust/plugins/ftp-ftps/src/adapter.rs","rust/plugins/ftp-ftps/src/ftps_unique_helper.py","scripts/ci/ftps-object-fixture.py"]),
         "swift":("swift-object",["rust/plugins/swift/src/adapter.rs"]),
         "azure-blob":("azure-object",["rust/plugins/object-cloud-common/adapter.rs","scripts/ci/azure-object-setup.py"]),
+        "removable":("media-object",["rust/plugins/removable/src/adapter.rs"]),
+        "zfs":("snapshot-send",["rust/plugins/snapshot-common/snapshot_send.rs","rust/plugins/snapshot-common/snapshot_archive.rs","rust/plugins/snapshot-common/snapshot_receive.rs"]),
+        "btrfs":("snapshot-send",["rust/plugins/snapshot-common/snapshot_send.rs","rust/plugins/snapshot-common/snapshot_archive.rs","rust/plugins/snapshot-common/snapshot_receive.rs"]),
     }
     if p["id"] in network:
         fixture,extra=network[p["id"]]

@@ -66,3 +66,20 @@ set -e
 test "$(( (RA == 0) + (RB == 0) ))" = 1
 independent recovery.json restored/race.bin reference.bin >/dev/null
 echo 'PASS native RADOS four roles: exact object version, non-admin scoped CephX, atomic exclusive race and independent content'
+
+# Exact fresh admin-route round trip in the same attested three-node lab.
+source scripts/ci/signed-admin-media-fixture.sh
+trap mb_server_stop EXIT
+mb_server_start
+mb_media_task b-in "$(jq -n --arg profile "$PWD/source.json" --argjson version "$VERSION" --argjson bytes "$BYTES" --arg sha "$SHA" --arg recipient "$(age-keygen -y age.key)" --arg destination "$PWD/admin-source.age" '{profile:$profile,object:"source.bin",version:$version,bytes:$bytes,sha256:$sha,recipient:$recipient,destination:$destination}')" > admin-bin.json
+age -d -i age.key admin-source.age | cmp reference.bin -
+ABYTES=$(stat -c %s admin-source.age);ASHA=$(sha256sum admin-source.age|cut -d' ' -f1)
+mb_media_task b-out "$(jq -n --arg profile "$PWD/archive.json" --arg archive "$PWD/admin-source.age" --arg identity "$PWD/age.key" --argjson bytes "$ABYTES" --arg sha "$ASHA" --arg confirm "NEW-RADOS:$FSID:$POOLID:archive:archive/admin.age" '{profile:$profile,object:"archive/admin.age",archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:$confirm}')" > admin-bout.json
+AV2=$(jq -er .version admin-bout.json)
+test "$(independent reader.json archive/admin.age admin-source.age)" = "$AV2"
+mb_media_task r-in "$(jq -n --arg profile "$PWD/reader.json" --argjson version "$AV2" --argjson bytes "$ABYTES" --arg sha "$ASHA" --arg identity "$PWD/age.key" --arg destination "$PWD/admin-recovered.age" '{profile:$profile,object:"archive/admin.age",version:$version,bytes:$bytes,sha256:$sha,identity:$identity,destination:$destination}')" > admin-rin.json
+cmp admin-source.age admin-recovered.age
+mb_media_task r-out "$(jq -n --arg profile "$PWD/recovery.json" --arg archive "$PWD/admin-recovered.age" --arg identity "$PWD/age.key" --argjson bytes "$BYTES" --arg sha "$SHA" --arg confirm "NEW-RADOS:$FSID:$POOLID:recovery:restored/admin.bin" '{profile:$profile,object:"restored/admin.bin",archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:$confirm}')" > admin-rout.json
+test "$(independent recovery.json restored/admin.bin reference.bin)" = "$(jq -er .version admin-rout.json)"
+mb_server_stop
+echo 'PASS native RADOS and protected admin route with independent librados content/version verification'

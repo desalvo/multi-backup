@@ -328,7 +328,7 @@
         "r-out": "lab_verified"
       },
       "implementation_scope": "Single file rsync over pinned OpenSSH, Linux private ramfs or tmpfs noswap staging, 8/16 MiB, no daemon/write/delete; field acceptance pending. B-Out/R-Out candidate uses actual rsync to dedicated owner-only pinned remote POSIX parent, fixed SSH control script and atomic ln -T no-overwrite publication; independent rsync readback, only own staging removed; no daemon.",
-      "evidence": "47130807024 actual rsync all four roles, pinned remote parent, exclusive hardlink race and independent readback."
+      "evidence": "47130807024 actual rsync all four roles, pinned remote parent, exclusive hardlink race and independent readback.; r375 adds separate protected admin route and independent fresh four-role round trip; CI pending, no promotion."
     },
     {
       "id": "http",
@@ -598,13 +598,69 @@
       "qualification": "USB/Thunderbolt/SD/internal, device ID, owner isolation, LUKS2/BitLocker/APFS; cross-platform",
       "tranche": 1,
       "role_status": {
-        "b-in": "lab_verified",
-        "b-out": "lab_verified",
-        "r-in": "lab_verified",
-        "r-out": "lab_verified"
+        "b-in": "ready_scoped",
+        "b-out": "ready_scoped",
+        "r-in": "ready_scoped",
+        "r-out": "ready_scoped"
       },
       "implementation_scope": "Linux mounted media, single file <=8 MiB / ciphertext <=16 MiB; macOS/Windows identity guards, physical USB, full store and partition management pending.",
-      "evidence": "47122620275: genuine ext4 loop-backed mounted four-role lab; USB and Windows/macOS/partition provisioning remain outstanding; r374 adds separately provisioned hardened admin fixtures for all four roles; new CI pending, no promotion."
+      "evidence": "47122620275: genuine ext4 loop-backed mounted four-role lab; USB and Windows/macOS/partition provisioning remain outstanding; r374 adds separately provisioned hardened admin fixtures for all four roles; new CI pending, no promotion.; exact r374 6c342e975c2b726c7bab26714a43dd4221f11b36 run 47393767843 job 145253718638 PASS native and distinct hardened server per-role markers. READY scoped only.",
+      "scoped_readiness": {
+        "schema": 1,
+        "scope": "linux_x86_64_local_admin_signed_task",
+        "roles": [
+          "b-in",
+          "b-out",
+          "r-in",
+          "r-out"
+        ],
+        "source_commit": "6c342e975c2b726c7bab26714a43dd4221f11b36",
+        "runs": [
+          {
+            "kind": "native_provider",
+            "run_id": 47393767843,
+            "job_id": 145253718638,
+            "conclusion": "success",
+            "log_marker": "PASS genuine mounted ext4 loop-backed media all four roles, UUID/key/hash, create-only race, missing and RO rejection, independent remount readback; not USB or partition-management certification"
+          },
+          {
+            "kind": "hardened_server",
+            "run_id": 47393767843,
+            "job_id": 145253718638,
+            "conclusion": "success",
+            "log_markers": [
+              "PASS hardened signed server route removable b-in",
+              "PASS hardened signed server route removable b-out",
+              "PASS hardened signed server route removable r-in",
+              "PASS hardened signed server route removable r-out"
+            ]
+          }
+        ],
+        "scope_it": "Linux x86_64, task amministrativi locali firmati. Supporto ext4 montato su loop di laboratorio, UUID/device/mount verificati, singolo file fino a 8 MiB e ciphertext fino a 16 MiB, create-only, rilettura dopo remount; nessuna qualifica USB fisico, altri filesystem, provisioning, partizionamento o altri OS. Scheduler, delega e RC non qualificati.",
+        "scope_en": "Linux x86_64 local administrative signed tasks. Mounted ext4 loop-backed lab media, verified UUID/device/mount, single file up to 8 MiB and ciphertext up to 16 MiB, create-only and independent remount readback; no physical USB, other filesystems, provisioning, partitioning or other OS qualification. Scheduler, delegation and RC unqualified.",
+        "source_blobs": {
+          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
+          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
+          "rust/src/https_object.rs": "243a7a553d5cf883f54810416734793694438a26",
+          "rust/src/bin/multi-backup-plugin-host.rs": "00abdad02176bdfcfc1ae1ee0f4f987f92846935",
+          "rust-server/src/dynamic_inventory.rs": "3f23df88328c7b3add5f49a7e52c0cc16728cb04",
+          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
+          "scripts/ci/signed-task-fixture.sh": "9662b93393f174467dce8b94c5ac5a926d243974",
+          "rust/src/cloud_drive.rs": "c0c6daebe124d7878a4494cb259a74f2ae8ac33a",
+          "rust/src/execution_policy.rs": "915db3f985229c89c28bc553d70614f783fdda6a",
+          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
+          "rust-server/src/main.rs": "eaaa2660362616cea5cbc5cd68be16bcc892c2e2",
+          "rust/src/bin/multi-backup-native.rs": "92ccc15b72f62578686a002fc35e9d0008268d6f",
+          "rust-server/public/app.js": "47e5744cd047749801ff6967fd8a170573d99887",
+          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
+          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
+          "rust/plugins/removable/src/lib.rs": "c69059a99aa1416f3d7b2df22cc3af2382f7344a",
+          "rust/plugins/removable/Cargo.toml": "5a3e9c235e67d9f908e29eb1712a61f5f28b5f8a",
+          "scripts/ci/media-object-live.sh": "69681f6704867b50885b2a82b1559c4acadbacc3",
+          ".github/workflows/media-object-live.yml": "029bffc5ff6bb1b0110c5df2452248f24ee8117b",
+          "rust/plugins/removable/src/adapter.rs": "2318a893d5802e97d05816332a11e1ba84748fa6"
+        }
+      }
     },
     {
       "id": "zfs",
@@ -620,13 +676,71 @@
       "qualification": "snapshot send/receive, incremental lineage, raw encrypted streams, new datasets",
       "tranche": 1,
       "role_status": {
-        "b-in": "lab_verified",
-        "b-out": "lab_verified",
-        "r-in": "lab_verified",
-        "r-out": "lab_verified"
+        "b-in": "ready_scoped",
+        "b-out": "ready_scoped",
+        "r-in": "ready_scoped",
+        "r-out": "ready_scoped"
       },
       "implementation_scope": "Native full snapshot send, independent bytes/SHA, age stream, no plaintext spool, no receive/incremental yet. Ciphertext archive B-Out/R-In candidate on pinned native dataset/subvolume with descriptor-held private namespace; no receive/incremental yet. Full trusted-stream R-Out candidate, double age pass, independent stream/cipher digests, new isolated native destination; no incrementals.",
-      "evidence": "47130317038 both ZFS/Btrfs jobs PASS native four-role full snapshot roundtrip, actual receive GUID/UUID and content/mode/hardlink, duplicate refusal; r374 adds separately provisioned hardened admin fixtures for all four roles; new CI pending, no promotion."
+      "evidence": "47130317038 both ZFS/Btrfs jobs PASS native four-role full snapshot roundtrip, actual receive GUID/UUID and content/mode/hardlink, duplicate refusal; r374 adds separately provisioned hardened admin fixtures for all four roles; new CI pending, no promotion.; exact r374 6c342e975c2b726c7bab26714a43dd4221f11b36 run 47393767698 job 145253718429 PASS native and distinct hardened server per-role markers. READY scoped only.",
+      "scoped_readiness": {
+        "schema": 1,
+        "scope": "linux_x86_64_local_admin_signed_task",
+        "roles": [
+          "b-in",
+          "b-out",
+          "r-in",
+          "r-out"
+        ],
+        "source_commit": "6c342e975c2b726c7bab26714a43dd4221f11b36",
+        "runs": [
+          {
+            "kind": "native_provider",
+            "run_id": 47393767698,
+            "job_id": 145253718429,
+            "conclusion": "success",
+            "log_marker": "PASS genuine zfs native plugin all four roles with trusted full receive, source GUID/UUID, independent content and duplicate refusal"
+          },
+          {
+            "kind": "hardened_server",
+            "run_id": 47393767698,
+            "job_id": 145253718429,
+            "conclusion": "success",
+            "log_markers": [
+              "PASS hardened signed server route zfs b-in",
+              "PASS hardened signed server route zfs b-out",
+              "PASS hardened signed server route zfs r-in",
+              "PASS hardened signed server route zfs r-out"
+            ]
+          }
+        ],
+        "scope_it": "Linux x86_64, task amministrativi locali firmati. OpenZFS nativo su pool isolato, snapshot full fidato, GUID esatti, age/SHA, nuovo dataset readonly non montato e contenuto, mode e hardlink verificati. Non qualificati incrementali, raw encrypted sends, stream non fidati, HA, grandi dimensioni o altri OS. Scheduler, delega e RC non qualificati.",
+        "scope_en": "Linux x86_64 local administrative signed tasks. Native OpenZFS isolated pool, trusted full snapshot, exact GUIDs, age/SHA, new non-mounted readonly dataset and verified content/mode/hardlink. Incrementals, raw encrypted sends, untrusted streams, HA, large-scale and other OS unqualified. Scheduler, delegation and RC unqualified.",
+        "source_blobs": {
+          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
+          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
+          "rust/src/https_object.rs": "243a7a553d5cf883f54810416734793694438a26",
+          "rust/src/bin/multi-backup-plugin-host.rs": "00abdad02176bdfcfc1ae1ee0f4f987f92846935",
+          "rust-server/src/dynamic_inventory.rs": "3f23df88328c7b3add5f49a7e52c0cc16728cb04",
+          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
+          "scripts/ci/signed-task-fixture.sh": "9662b93393f174467dce8b94c5ac5a926d243974",
+          "rust/src/cloud_drive.rs": "c0c6daebe124d7878a4494cb259a74f2ae8ac33a",
+          "rust/src/execution_policy.rs": "915db3f985229c89c28bc553d70614f783fdda6a",
+          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
+          "rust-server/src/main.rs": "eaaa2660362616cea5cbc5cd68be16bcc892c2e2",
+          "rust/src/bin/multi-backup-native.rs": "92ccc15b72f62578686a002fc35e9d0008268d6f",
+          "rust-server/public/app.js": "47e5744cd047749801ff6967fd8a170573d99887",
+          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
+          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
+          "rust/plugins/zfs/src/lib.rs": "b374e141d4bc7447880f827e3cde8536c178a236",
+          "rust/plugins/zfs/Cargo.toml": "6a798e6bc277544202875c13d61db56113bbc4f3",
+          "scripts/ci/snapshot-send-live.sh": "886094acfa8098be52d646c467f9c2e37c6472e7",
+          ".github/workflows/snapshot-send-live.yml": "45e841c1f169f753efe9bf41fed17fc9d60221f0",
+          "rust/plugins/snapshot-common/snapshot_send.rs": "6641fc063b14f64ff4e02d05693a81ae96b81f01",
+          "rust/plugins/snapshot-common/snapshot_archive.rs": "4ce139011574e3e977c37805ee9a18fa8bbd8e2f",
+          "rust/plugins/snapshot-common/snapshot_receive.rs": "e29746cf2d4e33c47d2c8b2fe7809bcab9e88d4e"
+        }
+      }
     },
     {
       "id": "btrfs",
@@ -642,13 +756,71 @@
       "qualification": "read-only subvolume, send/receive, parent lineage, new subvolume",
       "tranche": 1,
       "role_status": {
-        "b-in": "lab_verified",
-        "b-out": "lab_verified",
-        "r-in": "lab_verified",
-        "r-out": "lab_verified"
+        "b-in": "ready_scoped",
+        "b-out": "ready_scoped",
+        "r-in": "ready_scoped",
+        "r-out": "ready_scoped"
       },
       "implementation_scope": "Native full snapshot send, independent bytes/SHA, age stream, no plaintext spool, no receive/incremental yet. Ciphertext archive B-Out/R-In candidate on pinned native dataset/subvolume with descriptor-held private namespace; no receive/incremental yet. Full trusted-stream R-Out candidate, double age pass, independent stream/cipher digests, new isolated native destination; no incrementals.",
-      "evidence": "47130317038 both ZFS/Btrfs jobs PASS native four-role full snapshot roundtrip, actual receive GUID/UUID and content/mode/hardlink, duplicate refusal; r374 adds separately provisioned hardened admin fixtures for all four roles; new CI pending, no promotion."
+      "evidence": "47130317038 both ZFS/Btrfs jobs PASS native four-role full snapshot roundtrip, actual receive GUID/UUID and content/mode/hardlink, duplicate refusal; r374 adds separately provisioned hardened admin fixtures for all four roles; new CI pending, no promotion.; exact r374 6c342e975c2b726c7bab26714a43dd4221f11b36 run 47393767698 job 145253717915 PASS native and distinct hardened server per-role markers. READY scoped only.",
+      "scoped_readiness": {
+        "schema": 1,
+        "scope": "linux_x86_64_local_admin_signed_task",
+        "roles": [
+          "b-in",
+          "b-out",
+          "r-in",
+          "r-out"
+        ],
+        "source_commit": "6c342e975c2b726c7bab26714a43dd4221f11b36",
+        "runs": [
+          {
+            "kind": "native_provider",
+            "run_id": 47393767698,
+            "job_id": 145253717915,
+            "conclusion": "success",
+            "log_marker": "PASS genuine btrfs native plugin all four roles with trusted full receive, source GUID/UUID, independent content and duplicate refusal"
+          },
+          {
+            "kind": "hardened_server",
+            "run_id": 47393767698,
+            "job_id": 145253717915,
+            "conclusion": "success",
+            "log_markers": [
+              "PASS hardened signed server route btrfs b-in",
+              "PASS hardened signed server route btrfs b-out",
+              "PASS hardened signed server route btrfs r-in",
+              "PASS hardened signed server route btrfs r-out"
+            ]
+          }
+        ],
+        "scope_it": "Linux x86_64, task amministrativi locali firmati. Btrfs nativo, subvolume readonly UUID/ID, stream full fidato protocollo 1, age/SHA, nuovo filesystem isolato, receive chroot, UUID ricevuto/readonly e contenuto/mode/hardlink verificati. Incrementali, stream non fidati, file speciali, HA, grandi dimensioni e altri OS non qualificati. Scheduler, delega e RC non qualificati.",
+        "scope_en": "Linux x86_64 local administrative signed tasks. Native Btrfs readonly subvolume UUID/ID, trusted full protocol-1 stream, age/SHA, new isolated filesystem, chroot receive and verified received UUID/readonly, content/mode/hardlink. Incrementals, untrusted streams, special files, HA, large-scale and other OS unqualified. Scheduler, delegation and RC unqualified.",
+        "source_blobs": {
+          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
+          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
+          "rust/src/https_object.rs": "243a7a553d5cf883f54810416734793694438a26",
+          "rust/src/bin/multi-backup-plugin-host.rs": "00abdad02176bdfcfc1ae1ee0f4f987f92846935",
+          "rust-server/src/dynamic_inventory.rs": "3f23df88328c7b3add5f49a7e52c0cc16728cb04",
+          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
+          "scripts/ci/signed-task-fixture.sh": "9662b93393f174467dce8b94c5ac5a926d243974",
+          "rust/src/cloud_drive.rs": "c0c6daebe124d7878a4494cb259a74f2ae8ac33a",
+          "rust/src/execution_policy.rs": "915db3f985229c89c28bc553d70614f783fdda6a",
+          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
+          "rust-server/src/main.rs": "eaaa2660362616cea5cbc5cd68be16bcc892c2e2",
+          "rust/src/bin/multi-backup-native.rs": "92ccc15b72f62578686a002fc35e9d0008268d6f",
+          "rust-server/public/app.js": "47e5744cd047749801ff6967fd8a170573d99887",
+          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
+          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
+          "rust/plugins/btrfs/src/lib.rs": "7224256d22d1a747e9100e50b5d77928b992ef19",
+          "rust/plugins/btrfs/Cargo.toml": "5bd66fc8d27ad9726c7e90297f6e43884c145c5c",
+          "scripts/ci/snapshot-send-live.sh": "886094acfa8098be52d646c467f9c2e37c6472e7",
+          ".github/workflows/snapshot-send-live.yml": "45e841c1f169f753efe9bf41fed17fc9d60221f0",
+          "rust/plugins/snapshot-common/snapshot_send.rs": "6641fc063b14f64ff4e02d05693a81ae96b81f01",
+          "rust/plugins/snapshot-common/snapshot_archive.rs": "4ce139011574e3e977c37805ee9a18fa8bbd8e2f",
+          "rust/plugins/snapshot-common/snapshot_receive.rs": "e29746cf2d4e33c47d2c8b2fe7809bcab9e88d4e"
+        }
+      }
     },
     {
       "id": "rados",
@@ -670,7 +842,7 @@
         "r-out": "lab_verified"
       },
       "implementation_scope": "Native librados via pinned embedded Python helper, CephX msgr2 secure, exact FSID/pool ID/namespace/nonadmin principal, atomic exclusive create+write_full; 8/16 MiB, no network pacing, metadata or real field evidence yet.",
-      "evidence": "47129156914 actual three-MON/three-OSD native RADOS, scoped CephX, independent version/content, atomic concurrent create"
+      "evidence": "47129156914 actual three-MON/three-OSD native RADOS, scoped CephX, independent version/content, atomic concurrent create; r375 adds separate protected admin route and independent fresh four-role round trip; CI pending, no promotion."
     },
     {
       "id": "beegfs",
@@ -1723,7 +1895,7 @@
   },
   "approved_on": "2026-12-03",
   "approval": "All proposed providers and roles approved by project owner; preserve scope and prioritization.",
-  "last_review_revision": "r374",
+  "last_review_revision": "r375",
   "status_definitions": {
     "planned": "Approved but not yet implemented",
     "candidate": "Native/CLI candidate; exact role qualification incomplete",

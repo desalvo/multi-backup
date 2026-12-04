@@ -116,13 +116,13 @@
       "source": "Linux: mount canonico, UUID, block device/by-id o loop backing di laboratorio, mount ID. Provisioning separato. Solo modulo dinamico firmato removable, con richiesta privata per ruolo. Nessun fallback statico.",
       "backup": "B-In file singolo 8 MiB, B-Out archive-*.age 16 MiB, descrittore del mount mantenuto, create_new, fsync e SHA.",
       "restore": "R-In age autenticato; R-Out nuovo restored-* 8 MiB, verifica rilettura. Rifiuta mount assente o RO in scrittura.",
-      "retention": "Nessun raw write/formattazione/partizionamento automatico. USB fisico, macOS/Windows e LUKS2/BitLocker/APFS ancora da completare."
+      "retention": "Nessun raw write/formattazione/partizionamento automatico. USB fisico, macOS/Windows e LUKS2/BitLocker/APFS ancora da completare. READY* limitato: Supporto ext4 montato su loop di laboratorio, UUID/device/mount verificati, singolo file fino a 8 MiB e ciphertext fino a 16 MiB, create-only, rilettura dopo remount; nessuna qualifica USB fisico, altri filesystem, provisioning, partizionamento o altri OS. Nessuna qualifica scheduler/delega/RC."
     },
     "en": {
       "source": "Linux canonical mount, UUID, block device/by-id or test loop backing, mount ID. Separate provisioning. Signed removable dynamic module only; private role-specific request and no static fallback.",
       "backup": "Single-file B-In 8 MiB; archive-*.age B-Out 16 MiB, open mount descriptor, create_new, fsync and SHA.",
       "restore": "R-In authenticates age; R-Out new restored-* 8 MiB, independent readback. Missing/RO mount refused for writes.",
-      "retention": "No raw writes or automated formatting/partitioning. Physical USB, macOS/Windows and encrypted partition setup pending."
+      "retention": "No raw writes or automated formatting/partitioning. Physical USB, macOS/Windows and encrypted partition setup pending. Scoped READY*: Mounted ext4 loop-backed lab media, verified UUID/device/mount, single file up to 8 MiB and ciphertext up to 16 MiB, create-only and independent remount readback; no physical USB, other filesystems, provisioning, partitioning or other OS qualification. No scheduler/delegation/RC qualification."
     }
   },
   "zfs": {
@@ -134,13 +134,13 @@
       "source": "Linux, pool/dataset/snapshot GUID esatti, snapshot full fidato. Deposito su dataset montato con namespace privato e dev/inode fissati. Solo modulo dinamico firmato zfs, con richiesta privata per ruolo. Nessun fallback statico.",
       "backup": "B-In zfs send full, byte/SHA e age. B-Out deposito ciphertext nuovo e rilettura indipendente. Stream fino a 32 GiB.",
       "restore": "R-In autentica age/SHA; R-Out doppia passata, parent non montabile e nuovo restored-* dataset readonly, canmount=off, mountpoint=none, senza force.",
-      "retention": "Gestione snapshot e retention amministrative; niente destroy/rollback automatico. Incrementali, raw encrypted sends e HA da completare."
+      "retention": "Gestione snapshot e retention amministrative; niente destroy/rollback automatico. Incrementali, raw encrypted sends e HA da completare. READY* limitato: OpenZFS nativo su pool isolato, snapshot full fidato, GUID esatti, age/SHA, nuovo dataset readonly non montato e contenuto, mode e hardlink verificati. Non qualificati incrementali, raw encrypted sends, stream non fidati, HA, grandi dimensioni o altri OS. Nessuna qualifica scheduler/delega/RC."
     },
     "en": {
       "source": "Linux exact pool/dataset/snapshot GUID, trusted full snapshot. Mounted dataset repository with pinned private namespace. Signed zfs dynamic module only; private role-specific request and no static fallback.",
       "backup": "B-In native full send into age with bytes/SHA; B-Out new ciphertext and independent readback. Streams up to 32 GiB.",
       "restore": "R-In authenticates age/SHA; R-Out two-pass check, pinned nonmountable parent and new readonly nonmounted restored-* dataset, no force.",
-      "retention": "Administrative retention/snapshot lifecycle; no automatic destroy/rollback. Incrementals, raw encrypted sends and HA pending."
+      "retention": "Administrative retention/snapshot lifecycle; no automatic destroy/rollback. Incrementals, raw encrypted sends and HA pending. Scoped READY*: Native OpenZFS isolated pool, trusted full snapshot, exact GUIDs, age/SHA, new non-mounted readonly dataset and verified content/mode/hardlink. Incrementals, raw encrypted sends, untrusted streams, HA, large-scale and other OS unqualified. No scheduler/delegation/RC qualification."
     }
   },
   "btrfs": {
@@ -152,13 +152,13 @@
       "source": "Linux, subvolume read-only con UUID e ID e UUID filesystem. Deposito subvolume separato con dev/inode privati. Solo modulo dinamico firmato btrfs, con richiesta privata per ruolo. Nessun fallback statico.",
       "backup": "B-In send full protocollo 1 verso age, B-Out nuovo ciphertext e verifica. Stream fino a 32 GiB.",
       "restore": "R-In age autenticato; R-Out solo stream fidato full su filesystem top-level nuovo vuoto, 0700,nodev,nosuid,noexec, receive --chroot. UUID ricevuto/readonly verificati.",
-      "retention": "Nessuna cancellazione automatica; non usare stream non fidati. Incrementali, file speciali e HA non qualificati."
+      "retention": "Nessuna cancellazione automatica; non usare stream non fidati. Incrementali, file speciali e HA non qualificati. READY* limitato: Btrfs nativo, subvolume readonly UUID/ID, stream full fidato protocollo 1, age/SHA, nuovo filesystem isolato, receive chroot, UUID ricevuto/readonly e contenuto/mode/hardlink verificati. Incrementali, stream non fidati, file speciali, HA, grandi dimensioni e altri OS non qualificati. Nessuna qualifica scheduler/delega/RC."
     },
     "en": {
       "source": "Linux readonly subvolume UUID/ID and filesystem UUID. Separate repository subvolume with pinned private dev/inode. Signed btrfs dynamic module only; private role-specific request and no static fallback.",
       "backup": "Full protocol-1 send B-In into age; create-only B-Out and verification. Streams up to 32 GiB.",
       "restore": "R-In authenticates age; R-Out trusted full stream only to dedicated empty top-level filesystem, 0700,nodev,nosuid,noexec and chroot receive. Received UUID/readonly verified.",
-      "retention": "No auto deletion, never use untrusted streams. Incrementals, special files and HA not qualified."
+      "retention": "No auto deletion, never use untrusted streams. Incrementals, special files and HA not qualified. Scoped READY*: Native Btrfs readonly subvolume UUID/ID, trusted full protocol-1 stream, age/SHA, new isolated filesystem, chroot receive and verified received UUID/readonly, content/mode/hardlink. Incrementals, untrusted streams, special files, HA, large-scale and other OS unqualified. No scheduler/delegation/RC qualification."
     }
   },
   "rados": {

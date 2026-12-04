@@ -124,6 +124,9 @@ for pair in 'standby 25433' 'standby-two 25435';do
  wait_sql "$name" "$port" 'SELECT generation FROM mb_vault_fixture.mb_vault_heads' 2
  wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_generations' 2
  wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_activation_audit' 1
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases' 2
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_retirement_candidates' 1
+ wait_sql "$name" "$port" 'SELECT legal_hold FROM mb_vault_fixture.mb_vault_retention' t
 done
 echo 'PASS EC repair catalog head and history independently replayed on two physical standbys'
 MB_OFFLINE_TEST_SOCKET="$W/primary-sock" cargo test --locked --manifest-path rust-server/Cargo.toml cluster::https::tests::physical_pg_https_heartbeat -- --ignored --exact --nocapture
@@ -171,6 +174,9 @@ wait_sql replacement 25434 'SELECT sequence FROM mb_https_fixture.mb_shard_wire_
 wait_sql replacement 25434 'SELECT generation FROM mb_vault_fixture.mb_vault_heads' 2
 wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_generations' 2
 wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_activation_audit' 1
+wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases' 2
+wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_retirement_candidates' 1
+wait_sql replacement 25434 'SELECT legal_hold FROM mb_vault_fixture.mb_vault_retention' t
 sql standby 25433 -c "ALTER SYSTEM SET synchronous_standby_names='ANY 1 (mb_replacement)'" >/dev/null
 sql standby 25433 -c 'SELECT pg_reload_conf()' >/dev/null
 wait_sql standby 25433 "SELECT count(*) FROM pg_stat_replication WHERE application_name='mb_replacement' AND sync_state='quorum'" 1

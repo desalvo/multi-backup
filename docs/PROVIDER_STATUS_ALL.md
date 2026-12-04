@@ -1,4 +1,4 @@
-# Multi Backup r374 — complete status matrix
+# Multi Backup r375 — complete status matrix
 
 37 legacy runtime providers + 53 approved expansion providers. R=READY (bounded compiled scope), R*=READY (signed Linux x86_64 local admin task only), PV=Preview, L=lab_verified (not READY), C=candidate, PL=Planned, —=not applicable. The expansion matrix is not a signed runtime catalog. The exact compiled catalog will be validated by the source-bound CI export.
 
@@ -54,9 +54,9 @@
 | FTP / FTPS | R* | R* | R* | R* |
 | rsync / rsync over SSH | L | L | L | L |
 | HTTP / HTTPS | R* | — | R* | — |
-| Local and removable disks | L | L | L | L |
-| OpenZFS | L | L | L | L |
-| Btrfs | L | L | L | L |
+| Local and removable disks | R* | R* | R* | R* |
+| OpenZFS | R* | R* | R* | R* |
+| Btrfs | R* | R* | R* | R* |
 | Ceph RADOS native | L | L | L | L |
 
 ## Expansion tranche 2
@@ -116,4 +116,4 @@ Evidence and per-provider scope: `PROVIDER_EXPANSION_BACKLOG.json`. Full combine
 
 ## Dynamic migration
 
-90 providers / 284 roles. 34 independent dynamic candidates / 106 roles (23 with prior scoped lab evidence), plus 31 explicit legacy bridge candidates / 108 scoped roles; no fully static legacy provider, 2 iCloud, 2 HDFS and 2 AFS write roles still static; 25 planned providers / 64 roles. Expansion: 32 ready_scoped (SQLite, Redis RDB, etcd, OpenLDAP MDB, raw-disk, libvirt, RDX-class media, Restic/Borg 1.x, HTTPS, explicit FTPS, single-writer Swift, local Azurite, MongoDB archive handoff), 20 lab_verified, 40 candidate, 64 planned. Historical legacy 94 READY / 34 Preview remains unchanged. No production dynamic_qualified. See `PLUGIN_DYNAMIC_MIGRATION.json`.
+90 providers / 284 roles. 34 independent dynamic candidates / 106 roles (23 with prior scoped lab evidence), plus 31 explicit legacy bridge candidates / 108 scoped roles; no fully static legacy provider, 2 iCloud, 2 HDFS and 2 AFS write roles still static; 25 planned providers / 64 roles. Expansion: 44 ready_scoped (SQLite, Redis RDB, etcd, OpenLDAP MDB, raw-disk, libvirt, RDX-class media, Restic/Borg 1.x, HTTPS, explicit FTPS, single-writer Swift, local Azurite, MongoDB archive handoff, loop-mounted ext4 media, OpenZFS and Btrfs full trusted snapshots), 8 lab_verified, 40 candidate, 64 planned. Historical legacy 94 READY / 34 Preview remains unchanged. No production dynamic_qualified. See `PLUGIN_DYNAMIC_MIGRATION.json`.

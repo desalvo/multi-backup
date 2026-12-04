@@ -68,7 +68,13 @@ client bash -lc '
    dnf -y install https://dl.fedoraproject.org/pub/epel/epel-release-latest-9.noarch.rpm
    dnf -y install age
  fi
+ if ! command -v curl >/dev/null;then dnf -y install curl-minimal;fi
+ if ! python3 -c "import argon2" >/dev/null 2>&1;then
+   dnf -y install python3-pip
+   python3 -m pip install --no-cache-dir "argon2-cffi==23.1.0"
+ fi
  umask 077;mkdir -m 700 /tmp/mb-rados
+ mkdir -p /tmp/mb-rados/rust-server/target/debug /tmp/mb-rados/scripts/ci
 '
 # All real credentials remain in the disposable cluster; never print them.
 for entry in source:r:source archive:rw:archive reader:r:archive recovery:rw:recovery;do
@@ -87,6 +93,10 @@ kubectl -n rook-ceph cp "$ROOT/rust/target/debug/multi-backup-plugin-host" "$POD
 kubectl -n rook-ceph cp "$ROOT/rust/target/release/libmulti_backup_plugin_rados.so" "$POD":/tmp/mb-rados/plugin-rados.so
 kubectl -n rook-ceph cp "$ROOT/scripts/ci/signed-task-fixture.sh" "$POD":/tmp/mb-rados/signed-task-fixture.sh
 kubectl -n rook-ceph cp "$ROOT/scripts/ci/rados-object-client.sh" "$POD":/tmp/mb-rados/test.sh
-client chmod 700 /tmp/mb-rados/plugin-host /tmp/mb-rados/native
+kubectl -n rook-ceph cp "$ROOT/rust-server/target/debug/multi-backup-server" "$POD":/tmp/mb-rados/rust-server/target/debug/multi-backup-server
+for helper in signed-admin-task-fixture.sh signed-admin-media-fixture.sh;do
+ kubectl -n rook-ceph cp "$ROOT/scripts/ci/$helper" "$POD":"/tmp/mb-rados/scripts/ci/$helper"
+done
+client chmod 700 /tmp/mb-rados/plugin-host /tmp/mb-rados/native /tmp/mb-rados/rust-server/target/debug/multi-backup-server
 client bash /tmp/mb-rados/test.sh
 echo 'PASS genuine three-MON three-OSD Ceph native RADOS namespace-scoped four-role acceptance'

@@ -56,6 +56,14 @@ class ScopedReady(unittest.TestCase):
             self.assertTrue(gate.validate_scoped_ready(p,ROOT))
             p["scoped_readiness"]["source_blobs"].pop(path)
             with self.subTest(path=path),self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
+    def test_full_snapshot_and_media_adapter_pins_required(self):
+        items=json.loads((ROOT/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_text())["proposals"]
+        for pid,fixture,extra in (("removable","media-object",["rust/plugins/removable/src/adapter.rs"]),("zfs","snapshot-send",["rust/plugins/snapshot-common/snapshot_send.rs","rust/plugins/snapshot-common/snapshot_archive.rs","rust/plugins/snapshot-common/snapshot_receive.rs"]),("btrfs","snapshot-send",["rust/plugins/snapshot-common/snapshot_send.rs","rust/plugins/snapshot-common/snapshot_archive.rs","rust/plugins/snapshot-common/snapshot_receive.rs"])):
+            for path in [f"scripts/ci/{fixture}-live.sh",f".github/workflows/{fixture}-live.yml","scripts/ci/signed-admin-media-fixture.sh",*extra]:
+                p=copy.deepcopy(next(x for x in items if x["id"]==pid))
+                self.assertTrue(gate.validate_scoped_ready(p,ROOT))
+                p["scoped_readiness"]["source_blobs"].pop(path)
+                with self.subTest(provider=pid,path=path),self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
     def test_no_promotion_without_both_real_labs(self):
         for kind in ("native_provider","hardened_server"):
             p=copy.deepcopy(self.p)

@@ -9,6 +9,7 @@ W=$(mktemp -d /tmp/mb-ssh-real.XXXXXXXX)
 PORT=22999
 cleanup(){
  set +e
+ if declare -F mb_server_stop >/dev/null;then mb_server_stop;fi
  if mountpoint -q "$W/ram-stage";then sudo umount "$W/ram-stage";fi
  if test -r "$W/sshd-sftp.pid";then sudo kill "$(cat "$W/sshd-sftp.pid")" >/dev/null 2>&1 || :;fi
  if test -r "$W/sshd.pid";then sudo kill "$(cat "$W/sshd.pid")" >/dev/null 2>&1 || :;fi
@@ -275,6 +276,27 @@ set -e
 test "$(( (RA == 0) + (RB == 0) ))" = 1
 cmp "$W/remote-input.bin" "$W/rsync-out/restored-race.bin"
 echo 'PASS genuine rsync four roles, pinned remote parent, exclusive atomic link publication and independent readback'
+
+
+# Repeat all four rsync roles through the hardened admin API using
+# independent fresh local and remote destinations.
+source scripts/ci/signed-admin-media-fixture.sh
+mb_server_start
+mb_media_task b-in "$(jq -n --arg profile "$W/rsync.json" --argjson bytes "$DATA_BYTES" --arg sha "$DATA_SHA" --arg recipient "$RECIPIENT" --arg destination "$W/rsync-admin.age" '{profile:$profile,bytes:$bytes,sha256:$sha,recipient:$recipient,destination:$destination}')" > "$W/rsync-admin-bin.json"
+age -d -i "$W/agekey" "$W/rsync-admin.age" | cmp "$W/remote-input.bin" -
+ABYTES=$(stat -c %s "$W/rsync-admin.age");ASHA=$(sha256sum "$W/rsync-admin.age"|cut -d' ' -f1)
+jq --arg remote "$W/rsync-out/archive-admin.age" '.remote_file=$remote' "$W/rsync-out.json" > "$W/rsync-admin-out.json"
+ACONF="NEW-RSYNC:127.0.0.1:$PORT:$RUNNER_NAME:$RDEV:$RINO:$W/rsync-out/archive-admin.age"
+mb_media_task b-out "$(jq -n --arg profile "$W/rsync-admin-out.json" --arg archive "$W/rsync-admin.age" --arg identity "$W/agekey" --argjson bytes "$ABYTES" --arg sha "$ASHA" --arg confirm "$ACONF" '{profile:$profile,archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:$confirm}')" > "$W/rsync-admin-bout.json"
+cmp "$W/rsync-admin.age" "$W/rsync-out/archive-admin.age"
+mb_media_task r-in "$(jq -n --arg profile "$W/rsync-admin-out.json" --argjson bytes "$ABYTES" --arg sha "$ASHA" --arg identity "$W/agekey" --arg destination "$W/rsync-admin-recovered.age" '{profile:$profile,bytes:$bytes,sha256:$sha,identity:$identity,destination:$destination}')" > "$W/rsync-admin-rin.json"
+cmp "$W/rsync-admin.age" "$W/rsync-admin-recovered.age"
+jq --arg remote "$W/rsync-out/restored-admin.bin" '.remote_file=$remote' "$W/rsync-out.json" > "$W/rsync-admin-target.json"
+RCONF="NEW-RSYNC:127.0.0.1:$PORT:$RUNNER_NAME:$RDEV:$RINO:$W/rsync-out/restored-admin.bin"
+mb_media_task r-out "$(jq -n --arg profile "$W/rsync-admin-target.json" --arg archive "$W/rsync-admin-recovered.age" --arg identity "$W/agekey" --argjson bytes "$DATA_BYTES" --arg sha "$DATA_SHA" --arg confirm "$RCONF" '{profile:$profile,archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:$confirm}')" > "$W/rsync-admin-rout.json"
+cmp "$W/remote-input.bin" "$W/rsync-out/restored-admin.bin"
+test -z "$(find "$W/ram-stage" -mindepth 1 -print -quit)"
+mb_server_stop
 
 # Signed SSH bridge: reuse genuine pinned OpenSSH and forced SFTP service.
 mkdir -m 700 "$W/signed-ssh"

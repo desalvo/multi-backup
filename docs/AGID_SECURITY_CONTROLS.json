@@ -29,7 +29,8 @@
         "rust/src/cluster_shard_wire.rs",
         "rust-server/src/cluster_shard_https.rs",
         "rust/src/cluster_repair_stage.rs",
-        "rust-server/src/cluster_vault_catalog.rs"
+        "rust-server/src/cluster_vault_catalog.rs",
+        "rust-server/src/cluster_vault_retention.rs"
       ],
       "review": null
     },
@@ -64,7 +65,8 @@
         "rust/src/cluster_shard_wire.rs",
         "rust-server/src/cluster_shard_https.rs",
         "rust/src/cluster_repair_stage.rs",
-        "rust-server/src/cluster_vault_catalog.rs"
+        "rust-server/src/cluster_vault_catalog.rs",
+        "rust-server/src/cluster_vault_retention.rs"
       ],
       "review": null
     },
@@ -169,7 +171,8 @@
         "rust/src/cluster_shard_wire.rs",
         "rust-server/src/cluster_shard_https.rs",
         "rust/src/cluster_repair_stage.rs",
-        "rust-server/src/cluster_vault_catalog.rs"
+        "rust-server/src/cluster_vault_catalog.rs",
+        "rust-server/src/cluster_vault_retention.rs"
       ],
       "review": null
     },
@@ -253,7 +256,8 @@
         "rust/src/cluster_shard_wire.rs",
         "rust-server/src/cluster_shard_https.rs",
         "rust/src/cluster_repair_stage.rs",
-        "rust-server/src/cluster_vault_catalog.rs"
+        "rust-server/src/cluster_vault_catalog.rs",
+        "rust-server/src/cluster_vault_retention.rs"
       ],
       "review": null
     },
@@ -356,7 +360,8 @@
         "rust/src/cluster_shard_wire.rs",
         "rust-server/src/cluster_shard_https.rs",
         "rust/src/cluster_repair_stage.rs",
-        "rust-server/src/cluster_vault_catalog.rs"
+        "rust-server/src/cluster_vault_catalog.rs",
+        "rust-server/src/cluster_vault_retention.rs"
       ],
       "review": null
     },
@@ -441,7 +446,8 @@
         "rust/src/cluster_shard_wire.rs",
         "rust-server/src/cluster_shard_https.rs",
         "rust/src/cluster_repair_stage.rs",
-        "rust-server/src/cluster_vault_catalog.rs"
+        "rust-server/src/cluster_vault_catalog.rs",
+        "rust-server/src/cluster_vault_retention.rs"
       ],
       "review": null
     },
@@ -524,7 +530,8 @@
         "rust/src/cluster_shard_wire.rs",
         "rust-server/src/cluster_shard_https.rs",
         "rust/src/cluster_repair_stage.rs",
-        "rust-server/src/cluster_vault_catalog.rs"
+        "rust-server/src/cluster_vault_catalog.rs",
+        "rust-server/src/cluster_vault_retention.rs"
       ],
       "review": null
     },

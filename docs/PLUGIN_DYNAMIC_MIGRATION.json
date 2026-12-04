@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r374",
+  "revision": "r375",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -792,7 +792,8 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/removable",
-      "dynamic_field_evidence": "47172282167: signed dynamic-only mounted ext4 disposable image four-role PASS on 1aae09bf852b9079d5d1b6c315634d4ae7808427"
+      "dynamic_field_evidence": "47172282167: signed dynamic-only mounted ext4 disposable image four-role PASS on 1aae09bf852b9079d5d1b6c315634d4ae7808427; exact r374 47393767843/145253718638 PASS native and hardened server all four roles. READY scoped only.",
+      "operational_readiness": "ready_scoped: exact r374 native and hardened server per-role evidence; Linux x86_64 local administrator signed tasks only. See canonical scoped_readiness. No dynamic_qualified."
     },
     {
       "id": "zfs",
@@ -806,7 +807,8 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/zfs",
-      "dynamic_field_evidence": "47172801708: signed native ZFS four-role snapshot PASS on 4b866e2e"
+      "dynamic_field_evidence": "47172801708: signed native ZFS four-role snapshot PASS on 4b866e2e; exact r374 47393767698/145253718429 PASS native and hardened server all four roles. READY scoped only.",
+      "operational_readiness": "ready_scoped: exact r374 native and hardened server per-role evidence; Linux x86_64 local administrator signed tasks only. See canonical scoped_readiness. No dynamic_qualified."
     },
     {
       "id": "btrfs",
@@ -820,7 +822,8 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/btrfs",
-      "dynamic_field_evidence": "47172801708: signed native Btrfs four-role snapshot PASS on 4b866e2e"
+      "dynamic_field_evidence": "47172801708: signed native Btrfs four-role snapshot PASS on 4b866e2e; exact r374 47393767698/145253717915 PASS native and hardened server all four roles. READY scoped only.",
+      "operational_readiness": "ready_scoped: exact r374 native and hardened server per-role evidence; Linux x86_64 local administrator signed tasks only. See canonical scoped_readiness. No dynamic_qualified."
     },
     {
       "id": "rados",

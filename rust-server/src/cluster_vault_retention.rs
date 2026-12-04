@@ -1,0 +1,111 @@
+//! Candidate retirement eligibility and reader leases. NO physical deletion.
+//! All production reads must eventually be mediated by these leases and
+//! independently authenticated scope; reliable clock/fencing, storage
+//! immutability and retention enforcement are prerequisites for any GC.
+//! Existing out-of-band readers cannot be detected by these tables.
+use super::{Authority,Res};
+use postgres::{Client,Transaction};
+use uuid::Uuid;
+pub const SCHEMA:&str=r#"
+CREATE TABLE IF NOT EXISTS mb_vault_reader_grants(
+ vault text NOT NULL,stripe text NOT NULL,cluster_epoch bigint NOT NULL CHECK(cluster_epoch>0),
+ principal text NOT NULL,enabled boolean NOT NULL,PRIMARY KEY(vault,stripe,cluster_epoch,principal)
+);
+CREATE TABLE IF NOT EXISTS mb_vault_reader_leases(
+ token text PRIMARY KEY CHECK(length(token)=36),vault text NOT NULL,stripe text NOT NULL,generation bigint NOT NULL,
+ cluster_epoch bigint NOT NULL CHECK(cluster_epoch>0),principal text NOT NULL,
+ expires_at timestamptz NOT NULL,
+ FOREIGN KEY(vault,stripe,generation) REFERENCES mb_vault_generations(vault,stripe,generation)
+);
+CREATE INDEX IF NOT EXISTS mb_vault_lease_generation ON mb_vault_reader_leases(vault,stripe,generation,expires_at);
+CREATE TABLE IF NOT EXISTS mb_vault_retention(
+ vault text NOT NULL,stripe text NOT NULL,generation bigint NOT NULL,not_before timestamptz NOT NULL,
+ legal_hold boolean NOT NULL,PRIMARY KEY(vault,stripe,generation),
+ FOREIGN KEY(vault,stripe,generation) REFERENCES mb_vault_generations(vault,stripe,generation)
+);
+CREATE TABLE IF NOT EXISTS mb_vault_retirement_candidates(
+ vault text NOT NULL,stripe text NOT NULL,generation bigint NOT NULL,
+ observed_head bigint NOT NULL CHECK(observed_head>generation),cluster_epoch bigint NOT NULL CHECK(cluster_epoch>0),
+ controller text NOT NULL,observed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY(vault,stripe,generation),
+ FOREIGN KEY(vault,stripe,generation) REFERENCES mb_vault_generations(vault,stripe,generation)
+);
+"#;
+#[derive(Clone,Copy)]
+pub struct Reader<'a>{pub cluster:&'a str,pub epoch:i64,pub principal:&'a str}
+#[derive(Clone,Debug,PartialEq,Eq)]
+pub struct Lease{pub token:Uuid,pub generation:i64,pub expires_unix:i64}
+fn start(db:&mut Client)->Res<Transaction<'_>>{
+ let mut tx=db.transaction()?;
+ tx.batch_execute("SET LOCAL synchronous_commit='remote_apply'; SET LOCAL statement_timeout='30s'; SET LOCAL lock_timeout='10s'")?;
+ Ok(tx)
+}
+fn authority(tx:&mut Transaction<'_>,cluster:&str,epoch:i64,controller:Option<&str>)->Res<i32>{
+ if epoch<=0||cluster.is_empty(){return Err("Current authenticated authority required".into());}
+ let ctl=tx.query_one("SELECT cluster_id,cluster_epoch,controller,sync_required,enabled FROM mb_vault_repair_authority WHERE singleton FOR SHARE",&[])?;
+ if ctl.get::<_,String>(0)!=cluster||ctl.get::<_,i64>(1)!=epoch||!ctl.get::<_,bool>(4)||
+    controller.is_some_and(|c|c!=ctl.get::<_,String>(2)){return Err("Current authority required".into());}
+ let required:i32=ctl.get(3);
+ let pg=tx.query_one("SELECT pg_is_in_recovery(),current_setting('synchronous_standby_names'),
+    (SELECT count(DISTINCT NULLIF(application_name,'')) FROM pg_stat_replication WHERE state='streaming' AND sync_state IN ('sync','quorum'))",&[])?;
+ if pg.get::<_,bool>(0)||pg.get::<_,String>(1).trim().is_empty()||pg.get::<_,i64>(2)<i64::from(required){
+    return Err("Synchronous lease protection unavailable".into());
+ }
+ Ok(required)
+}
+fn reader_grant(tx:&mut Transaction<'_>,r:Reader<'_>,vault:&str,stripe:&str)->Res<()>{
+ if r.principal.is_empty()||r.principal.len()>128{return Err("Authenticated principal required".into());}
+ let row=tx.query_opt("SELECT enabled FROM mb_vault_reader_grants WHERE vault=$1 AND stripe=$2 AND cluster_epoch=$3 AND principal=$4 FOR SHARE",
+    &[&vault,&stripe,&r.epoch,&r.principal])?.ok_or("Exact reader grant required")?;
+ if !row.get::<_,bool>(0){return Err("Reader grant revoked".into());}Ok(())
+}
+fn ttl(seconds:i32)->Res<()>{
+ if !(1..=300).contains(&seconds){return Err("Reader lease must be 1..300 seconds".into());}Ok(())
+}
+/// New leases bind only the authoritative current head. Head lock serializes
+/// acquisition with repair activation and retirement observation.
+pub fn acquire(db:&mut Client,r:Reader<'_>,vault:&str,stripe:&str,seconds:i32)->Res<Lease>{
+ ttl(seconds)?;let mut tx=start(db)?;let required=authority(&mut tx,r.cluster,r.epoch,None)?;
+ reader_grant(&mut tx,r,vault,stripe)?;
+ let generation:i64=tx.query_one("SELECT generation FROM mb_vault_heads WHERE vault=$1 AND stripe=$2 FOR SHARE",&[&vault,&stripe])?.get(0);
+ let token=Uuid::new_v4();let token_text=token.to_string();
+ let expires_unix=tx.query_one("INSERT INTO mb_vault_reader_leases(token,vault,stripe,generation,cluster_epoch,principal,expires_at)
+ VALUES($1,$2,$3,$4,$5,$6,clock_timestamp()+make_interval(secs=>$7::integer))
+ RETURNING floor(extract(epoch FROM expires_at))::bigint",&[&token_text,&vault,&stripe,&generation,&r.epoch,&r.principal,&seconds])?.get(0);
+ tx.commit()?;super::super::reconcile::confirm_replay(db,required)?;Ok(Lease{token,generation,expires_unix})
+}
+/// Renew only the original unexpired lease with exact principal and epoch.
+ /// Existing old-generation readers may finish; no expired lease can revive.
+pub fn renew(db:&mut Client,r:Reader<'_>,vault:&str,stripe:&str,token:Uuid,seconds:i32)->Res<Lease>{
+ ttl(seconds)?;let token_text=token.to_string();let mut tx=start(db)?;let required=authority(&mut tx,r.cluster,r.epoch,None)?;
+ reader_grant(&mut tx,r,vault,stripe)?;
+ tx.query_one("SELECT generation FROM mb_vault_heads WHERE vault=$1 AND stripe=$2 FOR SHARE",&[&vault,&stripe])?;
+ let row=tx.query_opt("UPDATE mb_vault_reader_leases l SET expires_at=clock_timestamp()+make_interval(secs=>$1::integer)
+ WHERE token=$2 AND vault=$3 AND stripe=$4 AND cluster_epoch=$5 AND principal=$6 AND expires_at>clock_timestamp()
+ AND NOT EXISTS(SELECT 1 FROM mb_vault_retirement_candidates c WHERE c.vault=l.vault AND c.stripe=l.stripe AND c.generation=l.generation)
+ RETURNING generation,floor(extract(epoch FROM expires_at))::bigint",
+ &[&seconds,&token_text,&vault,&stripe,&r.epoch,&r.principal])?.ok_or("Lease expired, retired or not owned")?;
+ let lease=Lease{token,generation:row.get(0),expires_unix:row.get(1)};
+ tx.commit()?;super::super::reconcile::confirm_replay(db,required)?;Ok(lease)
+}
+/// Observation is only a durable candidate for later GC. It is not a
+/// deletion permit: retention/legal hold may change and must be checked
+/// again under a separate future destructive-operation protocol.
+pub fn observe_retirement(db:&mut Client,a:Authority<'_>,vault:&str,stripe:&str,generation:i64)->Res<bool>{
+ if generation<=0{return Err("Invalid generation".into());}
+ let mut tx=start(db)?;let required=authority(&mut tx,a.cluster,a.epoch,Some(a.controller))?;
+ let grant=tx.query_opt("SELECT enabled FROM mb_vault_repair_grants WHERE vault=$1 AND stripe=$2 AND cluster_epoch=$3 AND controller=$4 FOR SHARE",
+    &[&vault,&stripe,&a.epoch,&a.controller])?.ok_or("Exact repair grant required")?;
+ if !grant.get::<_,bool>(0){return Err("Repair grant revoked".into());}
+ let head:i64=tx.query_one("SELECT generation FROM mb_vault_heads WHERE vault=$1 AND stripe=$2 FOR UPDATE",&[&vault,&stripe])?.get(0);
+ if head<=generation{return Err("Current or future generation cannot retire".into());}
+ let policy=tx.query_opt("SELECT legal_hold,not_before<=clock_timestamp() FROM mb_vault_retention
+ WHERE vault=$1 AND stripe=$2 AND generation=$3 FOR SHARE",&[&vault,&stripe,&generation])?.ok_or("Explicit retention policy required")?;
+ if policy.get::<_,bool>(0)||!policy.get::<_,bool>(1){return Err("Retention or legal hold blocks retirement".into());}
+ let active:i64=tx.query_one("SELECT count(*) FROM mb_vault_reader_leases WHERE vault=$1 AND stripe=$2 AND generation=$3 AND expires_at>clock_timestamp()",
+    &[&vault,&stripe,&generation])?.get(0);
+ if active!=0{return Err("Active reader lease blocks retirement".into());}
+ let changed=tx.execute("INSERT INTO mb_vault_retirement_candidates(vault,stripe,generation,observed_head,cluster_epoch,controller)
+ VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(vault,stripe,generation) DO NOTHING",&[&vault,&stripe,&generation,&head,&a.epoch,&a.controller])?;
+ tx.commit()?;super::super::reconcile::confirm_replay(db,required)?;Ok(changed==1)
+}
