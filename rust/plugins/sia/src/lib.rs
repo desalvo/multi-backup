@@ -1,4 +1,4 @@
-//! Signed sia read-only native candidate; no remote writes.
+//! Signed sia native candidate; official s3d conditional writes.
 #[cfg(target_os="linux")]
 #[path="../../database-snapshot-common/linux.rs"]mod common;
 #[cfg(target_os="linux")]

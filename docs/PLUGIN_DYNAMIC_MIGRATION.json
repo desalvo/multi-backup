@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r382",
+  "revision": "r383",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -740,11 +740,7 @@
       "static_execution_removed": true,
       "module": "rust/plugins/mega",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux local admin signed B-In/R-In only, bounded exact objects (read 8 MiB; write 8 MiB maximum), independent SHA/length and age. Official MEGAcmd fixed download command, dedicated preauthenticated RAM home, private RAM staging, exact content SHA/length and single file. Native PUT can update an existing name; B-Out/R-Out remain blocked. Candidate only; actual provider account acceptance pending.",
-      "dynamic_roles": [
-        "b-in",
-        "r-in"
-      ]
+      "dynamic_scope": "Linux local admin signed B-In/B-Out/R-In/R-Out, exact bounded object <=8 MiB, SHA/length, age and create-only local recovery. Official MEGAcmd native B-In/R-In; bounded random-name append B-Out/R-Out in an operator-attested dedicated preauthenticated writable folder session. 128-bit random suffix generated inside plugin, SHA/length and independent readback. NOT atomic create-only, NOT WORM, no real account collision or permission qualification. Candidate only; actual provider account acceptance pending."
     },
     {
       "id": "proton-drive",
@@ -803,12 +799,8 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/sia",
-      "dynamic_roles": [
-        "b-in",
-        "r-in"
-      ],
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux local admin signed B-In/R-In only, bounded exact objects (read 8 MiB; write 8 MiB maximum), independent SHA/length and age. Native renterd v2 worker GET, pinned ETag/SHA. Native upload create-only semantics not independently established; B-Out/R-Out remain blocked rather than emulate a check-then-PUT. Candidate only; actual provider account acceptance pending."
+      "dynamic_scope": "Linux local admin signed B-In/B-Out/R-In/R-Out, exact bounded object <=8 MiB, SHA/length, age and create-only local recovery. Native renterd v2 GET or official Sia Foundation s3d GET; B-Out/R-Out through official s3d conditional PUT, distinct exact short-lived SigV4 capabilities from private files, If-None-Match signed, exact ETag/SHA/length readback. Not a claim of native renterd conditional upload, live s3d and decentralized network acceptance pending. Candidate only; actual provider account acceptance pending."
     },
     {
       "id": "removable",

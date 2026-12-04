@@ -1,4 +1,4 @@
-//! Signed mega read-only native candidate; no remote writes.
+//! Signed mega native candidate; random-name append, not atomic create-only.
 #[cfg(target_os="linux")]
 #[path="../../database-snapshot-common/linux.rs"]mod common;
 #[cfg(target_os="linux")]

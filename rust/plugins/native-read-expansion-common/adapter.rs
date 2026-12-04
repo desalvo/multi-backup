@@ -15,6 +15,8 @@ enum Source{
  AzureFiles{account:String,share:String,object:String,snapshot:String,etag:String,sas_file:PathBuf},
  OciObject{region:String,namespace:String,bucket:String,object:String,etag:String,par_file:PathBuf},
  Sia{origin:String,bucket:String,object:String,token_file:PathBuf,etag:String},
+ #[serde(rename="sia-s3d")]
+ SiaS3d{origin:String,bucket:String,object:String,get_url_file:PathBuf,etag:String},
  Mega{home:PathBuf,remote_path:String,ram_stage:PathBuf},
  ProtonDrive{cache_dir:PathBuf,session_bus:PathBuf,remote_path:String,ram_stage:PathBuf},
  #[serde(rename="storj-native")]
@@ -45,13 +47,14 @@ fn read_cli_file(stage:&Path,name:&str,bytes:u64)->Res<Zeroizing<Vec<u8>>>{
  if data.len() as u64!=bytes{return Err("CLI output length mismatch".into());}Ok(data)
 }
 impl Source{
- fn id(&self)->&'static str{match self{Self::B2Native{..}=>"b2-native",Self::AzureFiles{..}=>"azure-files",Self::OciObject{..}=>"oci-object",Self::Sia{..}=>"sia",Self::StorjNative{..}=>"storj-native",Self::Mega{..}=>"mega",Self::ProtonDrive{..}=>"proton-drive"}}
+ fn id(&self)->&'static str{match self{Self::B2Native{..}=>"b2-native",Self::AzureFiles{..}=>"azure-files",Self::OciObject{..}=>"oci-object",Self::Sia{..}|Self::SiaS3d{..}=>"sia",Self::StorjNative{..}=>"storj-native",Self::Mega{..}=>"mega",Self::ProtonDrive{..}=>"proton-drive"}}
  fn check(&self)->Res<()>{
  let ok=match self{
  Self::B2Native{download_host,file_id,file_name,token_file}=>download_host.strip_suffix(".backblazeb2.com").is_some_and(|h|h.strip_prefix('f').is_some_and(|n|!n.is_empty()&&n.len()<=8&&n.bytes().all(|b|b.is_ascii_digit())))&&part(file_id)&&part(file_name)&&token_file.is_absolute(),
  Self::AzureFiles{account,share,object,snapshot,etag:e,sas_file}=> (3..=24).contains(&account.len())&&account.bytes().all(|b|b.is_ascii_lowercase()||b.is_ascii_digit())&&part(share)&&key(object)&&!snapshot.is_empty()&&snapshot.len()<=64&&snapshot.bytes().all(|b|b.is_ascii_digit()||b"-:.TZ".contains(&b))&&etag(e)&&sas_file.is_absolute(),
  Self::OciObject{region,namespace,bucket,object,etag:e,par_file}=>part(region)&&part(namespace)&&part(bucket)&&key(object)&&etag(e)&&par_file.is_absolute(),
  Self::Sia{origin:o,bucket,object,token_file,etag:e}=>origin(o).is_ok()&&part(bucket)&&key(object)&&etag(e)&&token_file.is_absolute(),
+ Self::SiaS3d{origin:o,bucket,object,get_url_file,etag:e}=>origin(o).is_ok()&&part(bucket)&&key(object)&&etag(e)&&get_url_file.is_absolute(),
  Self::Mega{home,remote_path,ram_stage}=>home.is_absolute()&&ram_stage.is_absolute()&&remote_file(remote_path),
  Self::ProtonDrive{cache_dir,session_bus,remote_path,ram_stage}=>cache_dir.is_absolute()&&session_bus.is_absolute()&&ram_stage.is_absolute()&&remote_file(remote_path),
  Self::StorjNative{config_dir,access_name,bucket,object,ram_stage}=>config_dir.is_absolute()&&part(access_name)&&access_name.len()<=64&&part(bucket)&&key(object)&&ram_stage.is_absolute(),
@@ -112,6 +115,12 @@ impl Source{
    if !part(&token){return Err("Opaque exact-object PAR token required".into());}
    agent.get(&format!("https://objectstorage.{region}.oraclecloud.com/p/{}/n/{namespace}/b/{bucket}/o/{object}",token.as_str())).set("If-Match",e)
  }
+ Self::SiaS3d{origin:o,bucket,object,get_url_file,etag:e}=>{
+   let raw=secret(get_url_file)?;
+   let p=SiaCreateProfile{origin:o.clone(),bucket:bucket.clone(),object:object.clone(),put_url_file:PathBuf::new(),get_url_file:get_url_file.clone(),conditional_s3d_attested:false};
+   let u=p.capability(&raw,false)?;
+   agent.get(u.as_str()).set("If-Match",e)
+ }
  Self::Sia{origin:o,bucket,object,token_file,etag:e}=>{
    let u=origin(o)?;let token=secret(token_file)?;
    if !token.bytes().all(|b|b.is_ascii_alphanumeric()||b"._-".contains(&b)){return Err("Invalid renterd session token".into());}
@@ -125,7 +134,7 @@ impl Source{
  response.header("Content-Length").is_some_and(|s|s.parse::<u64>().ok()!=Some(bytes)){return Err("Incomplete native object".into());}
  match self{
  Self::B2Native{file_id,file_name,..}=>if response.header("X-Bz-File-Id")!=Some(file_id.as_str())||response.header("X-Bz-File-Name")!=Some(file_name.as_str()){return Err("B2 identity mismatch".into());},
- Self::AzureFiles{etag:e,..}|Self::OciObject{etag:e,..}|Self::Sia{etag:e,..}=>if response.header("ETag")!=Some(e.as_str()){return Err("Native object version mismatch".into());},
+ Self::AzureFiles{etag:e,..}|Self::OciObject{etag:e,..}|Self::Sia{etag:e,..}|Self::SiaS3d{etag:e,..}=>if response.header("ETag")!=Some(e.as_str()){return Err("Native object version mismatch".into());},
  _=>return Err("Unexpected source".into()),
  }
  let mut data=Zeroizing::new(Vec::new());response.into_reader().take(bytes+1).read_to_end(&mut data)?;
@@ -140,6 +149,8 @@ pub fn execute(id:&str,role:u32,body:&[u8])->Res<serde_json::Value>{
  if matches!(role,2|4)&&id=="azure-files"{return azure_write(role,body);}
  if matches!(role,2|4)&&id=="b2-native"{return b2_append(role,body);}
  if matches!(role,2|4)&&id=="proton-drive"{return proton_write(role,body);}
+ if matches!(role,2|4)&&id=="mega"{return mega_append(role,body);}
+ if matches!(role,2|4)&&id=="sia"{return sia_create(role,body);}
  if !matches!(role,1|3){return Err("Native provider writes not implemented".into());}
  let r:Request=serde_json::from_slice(body)?;
  if r.bytes==0||r.bytes>c::MAX{return Err("Bounded native read required".into());}
@@ -413,6 +424,102 @@ fn proton_write(role:u32,body:&[u8])->Res<serde_json::Value>{
  if c::ram_proof(&p.ram_stage)?!=proof||c::ram_proof(&p.cache_dir)?!=cache{return Err("RAM stage changed".into());}
  Ok(serde_json::json!({"plugin":"proton-drive","direction":if role==2{"b-out"}else{"r-out"},"object":path,"bytes":r.bytes,"sha256":sha,"exact_content_present":true,"conflict_strategy":"skip","independent_readback":true,"stage":"candidate"}))
 }
+// MEGA append into a dedicated operator-provisioned writable folder session.
+// Fresh random 128-bit suffix generated inside the plugin (never a caller-
+// chosen name). This is NOT a server-side atomic exclusion guarantee or WORM.
+// A real account collision/permission test is mandatory before qualification.
+#[derive(Deserialize)]#[serde(deny_unknown_fields)]
+struct MegaAppendProfile{home:PathBuf,ram_stage:PathBuf,folder:String,append_session_attested:bool}
+impl MegaAppendProfile{
+ fn check(&self,role:u32,confirm:&str)->Res<()>{
+ if !self.home.is_absolute()||!self.ram_stage.is_absolute()||!remote_file(&self.folder)||!self.append_session_attested||
+ (role==2&&!self.folder.ends_with("/archive"))||(role==4&&!self.folder.ends_with("/restored"))||
+ confirm!=format!("APPEND-MEGA:{}",self.folder){return Err("Dedicated MEGA append folder and explicit confirmation required".into());}Ok(())
+ }
+}
+fn mega_append(role:u32,body:&[u8])->Res<serde_json::Value>{
+ let r:OciWriteRequest=serde_json::from_slice(body)?;
+ if r.bytes==0||r.bytes>c::MAX{return Err("Bounded MEGA object required".into());}
+ let sha=cloud_drive::backup_digest(&r.sha256)?;let p:MegaAppendProfile=c::profile(&r.profile)?;p.check(role,&r.confirm)?;
+ let proof=c::ram_proof(&p.ram_stage)?;let home=c::ram_proof(&p.home)?;
+ let stage=tempfile::Builder::new().prefix("mb-mega-append-").tempdir_in(&p.ram_stage)?;
+ let data=write_data(role,&r,&sha,stage.path())?;
+ use ring::rand::{SecureRandom,SystemRandom};
+ let mut nonce=[0u8;16];SystemRandom::new().fill(&mut nonce).map_err(|_|"Random name generation failed")?;
+ let name=format!("{}-{}-{}.{}",if role==2{"archive"}else{"restored"},sha,hex::encode(nonce),if role==2{"age"}else{"bin"});
+ let remote=format!("{}/{}",p.folder,name);
+ if c::ram_proof(&p.ram_stage)?!=proof||c::ram_proof(&p.home)?!=home{return Err("RAM stage changed".into());}
+ let file=stage.path().join(&name);c::write_new(&file,&data)?;
+ let mut cmd=std::process::Command::new("/usr/bin/timeout");
+ cmd.env_clear().env("PATH","/usr/bin:/bin").env("HOME",&p.home).args(["--signal=KILL","120","/usr/bin/mega-put"]).arg(&file).arg(format!("{}/",p.folder));
+ let _=c::run(cmd).map_err(|_|"MEGA append refused or uncertain; inspect session and target; no blind retry")?;
+ let source=Source::Mega{home:p.home.clone(),remote_path:remote.clone(),ram_stage:p.ram_stage.clone()};
+ let verified=source.fetch(r.bytes)?;https_object::pinned_copy(verified.as_slice(),std::io::sink(),r.bytes,&sha)?;
+ if c::ram_proof(&p.ram_stage)?!=proof||c::ram_proof(&p.home)?!=home{return Err("RAM stage changed".into());}
+ Ok(serde_json::json!({"plugin":"mega","direction":if role==2{"b-out"}else{"r-out"},"object":remote,"bytes":r.bytes,"sha256":sha,"random_append_name":true,"atomic_create_only":false,"independent_readback":true,"stage":"candidate"}))
+}
+fn write_data(role:u32,r:&OciWriteRequest,sha:&str,stage:&Path)->Res<Zeroizing<Vec<u8>>>{
+ if role==2{
+   let mut b=Zeroizing::new(Vec::new());https_object::pinned_copy(cloud_drive::private_cipher(&r.archive)?,&mut *b,r.bytes,sha)?;
+   let file=stage.join("verified.age");c::write_new(&file,&b)?;cloud_drive::auth_age(&file,&r.identity)?;Ok(b)
+ }else{c::decrypt(&r.archive,&r.identity,r.bytes,sha)}
+}
+// Sia Foundation s3d, not the renterd worker overwrite endpoint. Require
+// independently provisioned exact short-lived SigV4 capabilities with
+// If-None-Match signed into the PUT. The origin is trusted operator config;
+// actual s3d atomic conflict and network recovery remain field-test gates.
+#[derive(Deserialize)]#[serde(deny_unknown_fields)]
+struct SiaCreateProfile{origin:String,bucket:String,object:String,put_url_file:PathBuf,get_url_file:PathBuf,conditional_s3d_attested:bool}
+impl SiaCreateProfile{
+ fn check(&self,role:u32,confirm:&str)->Res<()>{
+ origin(&self.origin)?;
+ if !part(&self.bucket)||!key(&self.object)||!self.conditional_s3d_attested||
+ !self.put_url_file.is_absolute()||!self.get_url_file.is_absolute()||self.put_url_file==self.get_url_file||
+ (role==2&&(!self.object.starts_with("archive/")||!self.object.ends_with(".age")))||
+ (role==4&&!self.object.starts_with("restored/"))||confirm!=format!("NEW-SIA-S3D:{}:{}",self.bucket,self.object){
+ return Err("Exact conditional s3d destination and explicit confirmation required".into());}Ok(())
+ }
+ fn capability(&self,raw:&str,write:bool)->Res<url::Url>{
+ let u=url::Url::parse(raw).map_err(|_|"Invalid s3d capability URL")?;
+ let base=origin(&self.origin)?;
+ if u.scheme()!="https"||u.host_str()!=base.host_str()||u.port_or_known_default()!=base.port_or_known_default()||
+ !u.username().is_empty()||u.password().is_some()||u.fragment().is_some()||
+ u.path()!=format!("/{}/{}",self.bucket,self.object){return Err("Capability origin or object mismatch".into());}
+ let mut q=std::collections::BTreeMap::new();
+ for(k,v)in u.query_pairs(){
+   if !matches!(k.as_ref(),"X-Amz-Algorithm"|"X-Amz-Credential"|"X-Amz-Date"|"X-Amz-Expires"|"X-Amz-SignedHeaders"|"X-Amz-Signature"|"X-Amz-Security-Token")||
+   q.insert(k.into_owned(),v.into_owned()).is_some(){return Err("Unexpected SigV4 query fields".into());}
+ }
+ let val=|k:&str|q.get(k).map(String::as_str);
+ if val("X-Amz-Algorithm")!=Some("AWS4-HMAC-SHA256")||
+ val("X-Amz-Credential").is_none_or(|v|!v.ends_with("/s3/aws4_request")||v.len()>512)||
+ val("X-Amz-Date").is_none_or(|v|v.len()!=16||!v.ends_with('Z'))||
+ val("X-Amz-Expires").and_then(|v|v.parse::<u32>().ok()).is_none_or(|n|n==0||n>600)||
+ val("X-Amz-Signature").is_none_or(|v|v.len()!=64||!v.bytes().all(|b|b.is_ascii_hexdigit()))||
+ val("X-Amz-SignedHeaders")!=Some(if write{"host;if-none-match"}else{"host"}){
+ return Err("Exact short-lived conditional SigV4 capability required".into());}Ok(u)
+ }
+}
+fn sia_create(role:u32,body:&[u8])->Res<serde_json::Value>{
+ let r:OciWriteRequest=serde_json::from_slice(body)?;
+ if r.bytes==0||r.bytes>c::MAX{return Err("Bounded s3d object required".into());}
+ let sha=cloud_drive::backup_digest(&r.sha256)?;let p:SiaCreateProfile=c::profile(&r.profile)?;p.check(role,&r.confirm)?;
+ let put=secret(&p.put_url_file)?;let get=secret(&p.get_url_file)?;
+ if put.as_str()==get.as_str(){return Err("Separate PUT and GET capabilities required".into());}
+ let put=p.capability(&put,true)?;let get=p.capability(&get,false)?;
+ let t=tempfile::tempdir()?;let data=write_data(role,&r,&sha,t.path())?;
+ let agent=http_tls::agent_builder().redirects(0).timeout_connect(Duration::from_secs(20)).timeout_read(Duration::from_secs(120)).timeout_write(Duration::from_secs(120)).build();
+ let resp=agent.put(put.as_str()).set("If-None-Match","*").set("Content-Length",&r.bytes.to_string()).set("Content-Type","application/octet-stream")
+   .send_bytes(&data).map_err(|_|"Conditional s3d create refused or uncertain; inspect target, do not retry blindly")?;
+ if resp.status()!=200{return Err("s3d create not confirmed".into());}
+ let version=resp.header("ETag").filter(|e|etag(e)).ok_or("Missing s3d ETag")?.to_owned();
+ let resp=agent.get(get.as_str()).set("If-Match",&version).set("Accept-Encoding","identity").call().map_err(|_|"s3d pinned readback failed")?;
+ if resp.status()!=200||resp.header("ETag")!=Some(version.as_str())||resp.header("Content-Range").is_some()||
+ resp.header("Content-Encoding").is_some_and(|s|!s.eq_ignore_ascii_case("identity"))||
+ resp.header("Content-Length").is_some_and(|s|s.parse::<u64>().ok()!=Some(r.bytes)){return Err("s3d pinned readback mismatch".into());}
+ https_object::pinned_copy(resp.into_reader(),std::io::sink(),r.bytes,&sha)?;
+ Ok(serde_json::json!({"plugin":"sia","transport":"s3d","direction":if role==2{"b-out"}else{"r-out"},"object":p.object,"version":version,"bytes":r.bytes,"sha256":sha,"conditional_create":true,"independent_readback":true,"stage":"candidate"}))
+}
 #[cfg(test)]mod tests{
  use super::*;
  #[test]fn profile_guards(){
@@ -430,10 +537,17 @@ fn proton_write(role:u32,body:&[u8])->Res<serde_json::Value>{
  for bad in ["https://pod-1.backblaze.com.evil.invalid/b2api/v4/b2_upload_file/a/b","https://pod-1.backblaze.com/other","http://pod-1.backblaze.com/b2api/v4/b2_upload_file/a/b"]{assert!(b2_upload_url(bad).is_err());}
  let proton=ProtonWriteProfile{cache_dir:"/tmp/cache".into(),session_bus:"/run/user/1000/bus".into(),folder:"/my-files/mb/archive".into(),ram_stage:"/tmp/ram".into()};
  assert!(proton.path(2,"abc","PRESENT-PROTON:/my-files/mb/archive/archive-abc.age").is_ok());assert!(proton.path(4,"abc","PRESENT-PROTON:/my-files/mb/archive/restored-abc.bin").is_err());
+ let mp=MegaAppendProfile{home:"/tmp/home".into(),ram_stage:"/tmp/ram".into(),folder:"/mb/archive".into(),append_session_attested:true};
+ assert!(mp.check(2,"APPEND-MEGA:/mb/archive").is_ok());assert!(mp.check(4,"APPEND-MEGA:/mb/archive").is_err());
+ let sp=SiaCreateProfile{origin:"https://localhost:8443/".into(),bucket:"test".into(),object:"archive/x.age".into(),put_url_file:"/tmp/put".into(),get_url_file:"/tmp/get".into(),conditional_s3d_attested:true};
+ assert!(sp.check(2,"NEW-SIA-S3D:test:archive/x.age").is_ok());assert!(sp.check(4,"NEW-SIA-S3D:test:archive/x.age").is_err());
+ let url=format!("https://localhost:8443/test/archive/x.age?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=a%2F20261204%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261204T000000Z&X-Amz-Expires=300&X-Amz-SignedHeaders=host%3Bif-none-match&X-Amz-Signature={}","a".repeat(64));
+ assert!(sp.capability(&url,true).is_ok());assert!(sp.capability(&url,false).is_err());assert!(sp.capability(&url.replace("localhost","evil.invalid"),true).is_err());assert!(sp.capability(&url.replace("Expires=300","Expires=601"),true).is_err());
  let p=OciWriteProfile{region:"us-phoenix-1".into(),namespace:"ns".into(),bucket:"bucket".into(),object:"archive/x.age".into(),write_par_file:"/tmp/write".into(),read_par_file:"/tmp/read".into()};
  assert!(p.check(2,"NEW-OCI:us-phoenix-1:ns:bucket:archive/x.age").is_ok());assert!(p.check(4,"NEW-OCI:us-phoenix-1:ns:bucket:archive/x.age").is_err());assert!(p.check(2,"WRONG").is_err());
  assert!(origin("https://localhost:8443/").is_ok());assert!(origin("http://localhost/").is_err());
  let valid=[
+ serde_json::json!({"provider":"sia-s3d","origin":"https://localhost:8443/","bucket":"test","object":"archive/x.age","get_url_file":"/tmp/key","etag":"\"abc\""}),
  serde_json::json!({"provider":"mega","home":"/tmp/home","remote_path":"/archive/proof.bin","ram_stage":"/tmp/ram"}),
  serde_json::json!({"provider":"proton-drive","cache_dir":"/tmp/cache","session_bus":"/run/user/1000/bus","remote_path":"/my-files/proof.bin","ram_stage":"/tmp/ram"}),
  serde_json::json!({"provider":"b2-native","download_host":"f001.backblazeb2.com","file_id":"4_z123","file_name":"proof.bin","token_file":"/tmp/key"}),
@@ -442,7 +556,7 @@ fn proton_write(role:u32,body:&[u8])->Res<serde_json::Value>{
  serde_json::json!({"provider":"sia","origin":"https://localhost:8443/","bucket":"bucket","object":"a/b","etag":"\"abc\"","token_file":"/tmp/key"}),
  serde_json::json!({"provider":"storj-native","config_dir":"/tmp/config","access_name":"read","bucket":"bucket","object":"a/b","ram_stage":"/tmp/ram"}),
  ];
- for v in valid{let p:Source=serde_json::from_value(v.clone()).unwrap();assert_eq!(p.id(),v["provider"].as_str().unwrap());assert!(p.check().is_ok());let mut bad=v;bad["extra"]=serde_json::json!(true);assert!(serde_json::from_value::<Source>(bad).is_err());}
+ for v in valid{let p:Source=serde_json::from_value(v.clone()).unwrap();assert_eq!(p.id(),if v["provider"]=="sia-s3d"{"sia"}else{v["provider"].as_str().unwrap()});assert!(p.check().is_ok());let mut bad=v;bad["extra"]=serde_json::json!(true);assert!(serde_json::from_value::<Source>(bad).is_err());}
 
  }
 }

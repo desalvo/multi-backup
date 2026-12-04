@@ -31,6 +31,15 @@ CREATE TABLE IF NOT EXISTS mb_managed_db_policy_audit(
  changed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  CHECK(old_total<>new_total)
 );
+CREATE TABLE IF NOT EXISTS mb_managed_db_placement_intents(
+ intent_id text PRIMARY KEY CHECK(length(intent_id)=36),
+ cluster_id text NOT NULL,epoch bigint NOT NULL CHECK(epoch>0),
+ registry_revision bigint NOT NULL CHECK(registry_revision>0),
+ policy_revision bigint NOT NULL CHECK(policy_revision>0),
+ actor text NOT NULL,primary_node text NOT NULL,plan jsonb NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ UNIQUE(cluster_id,epoch,registry_revision,policy_revision,intent_id)
+);
 "#;
 #[derive(Clone,Copy)]
 pub struct Authority<'a>{pub cluster:&'a str,pub actor:&'a str,pub epoch:i64}
@@ -131,6 +140,33 @@ pub fn preview_placement(db:&mut Client,authority:Authority<'_>,registry_revisio
  if sync_nodes.len()<state.sync{return Err("Trusted synchronous peer mapping incomplete".into());}
  let plan=plan_copies(&state.policy,&state.registry,policy,primary,observations,&sync_nodes)?;
  let settings=state.view();tx.commit()?;Ok(PlacementPreview{settings,plan})
+}
+/// Persist an explicitly requested, revision-bound *plan*, not permission
+/// to execute a seed, stop or promote command. No external mutation. A
+/// future controller must re-observe actual identity/fencing and quorum
+/// before every side effect. A lost ACK requires a fresh authoritative read.
+pub fn record_intent(db:&mut Client,authority:Authority<'_>,intent:uuid::Uuid,
+ registry_revision:u64,policy_revision:u64,primary:&str,policy:&Policy,
+ observations:&[PlacementNode],trusted_apps:&BTreeMap<String,String>)->Res<PlacementPreview>{
+ let preview=preview_placement(db,authority,registry_revision,policy_revision,primary,policy,observations,trusted_apps)?;
+ if preview.plan.blocked.is_some(){return Err("Blocked placement plan cannot become an intent".into());}
+ let raw=serde_json::to_value(&preview.plan)?;
+ let token=intent.to_string();let rr=i64::try_from(registry_revision)?;let pr=i64::try_from(policy_revision)?;
+ let mut tx=db.transaction()?;
+ tx.batch_execute("SET LOCAL synchronous_commit='remote_apply'; SET LOCAL statement_timeout='30s'; SET LOCAL lock_timeout='10s'")?;
+ let state=load(&mut tx,authority)?;
+ if !state.managed||state.view()!=preview.settings||state.sync!=policy.synchronous_standbys||primary_identity(&mut tx)?!=policy.expected{
+    return Err("Placement policy changed before durable intent".into());
+ }
+ require_sync(&mut tx,state.sync)?;
+ tx.execute("INSERT INTO mb_managed_db_placement_intents(intent_id,cluster_id,epoch,registry_revision,policy_revision,actor,primary_node,plan)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(intent_id) DO NOTHING",&[&token,&authority.cluster,&authority.epoch,&rr,&pr,&authority.actor,&primary,&raw])?;
+ let row=tx.query_one("SELECT cluster_id,epoch,registry_revision,policy_revision,actor,primary_node,plan FROM mb_managed_db_placement_intents WHERE intent_id=$1 FOR SHARE",&[&token])?;
+ if row.get::<_,String>(0)!=authority.cluster||row.get::<_,i64>(1)!=authority.epoch||row.get::<_,i64>(2)!=rr||row.get::<_,i64>(3)!=pr||
+ row.get::<_,String>(4)!=authority.actor||row.get::<_,String>(5)!=primary||row.get::<_,serde_json::Value>(6)!=raw{return Err("Conflicting placement intent replay".into());}
+ let required=i32::try_from(state.sync)?;tx.commit()?;super::reconcile::confirm_replay(db,required)?;
+ let checked=preview_placement(db,authority,registry_revision,policy_revision,primary,policy,observations,trusted_apps)?;
+ if checked.settings!=preview.settings||checked.plan!=preview.plan{return Err("Placement changed before ACK; reread authoritative state".into());}Ok(checked)
 }
 /// Desired policy only, never starts/promotes/stops/deletes replicas.
 /// Ambiguous commit response requires an authoritative reread.
@@ -233,6 +269,12 @@ mod tests{
     assert_eq!(change(&mut db,authority,rr,1,3).unwrap().desired_total,4);
     let scaled=preview_placement(&mut db,authority,rr,2,"n1",&policy,&nodes,&apps).unwrap();
     assert_eq!(scaled.plan.seed_or_catch_up,vec!["n4".to_owned()]);
+    let ticket=uuid::Uuid::new_v4();
+    assert!(record_intent(&mut db,Authority{actor:"user",..authority},ticket,rr,2,"n1",&policy,&nodes,&apps).is_err());
+    assert_eq!(record_intent(&mut db,authority,ticket,rr,2,"n1",&policy,&nodes,&apps).unwrap().plan,scaled.plan);
+    assert_eq!(record_intent(&mut db,authority,ticket,rr,2,"n1",&policy,&nodes,&apps).unwrap().plan,scaled.plan);
+    assert_eq!(db.query_one("SELECT count(*) FROM mb_managed_db_placement_intents",&[]).unwrap().get::<_,i64>(0),1);
+    assert!(record_intent(&mut db,authority,ticket,rr,1,"n1",&policy,&nodes,&apps).is_err());
     assert!(scaled.plan.retirement_candidates.is_empty());
     assert!(preview_placement(&mut db,authority,rr,1,"n1",&policy,&nodes,&apps).is_err());
     let barrier=std::sync::Arc::new(std::sync::Barrier::new(2));
@@ -246,6 +288,7 @@ mod tests{
     });
     assert_eq!(outcomes.iter().filter(|x|**x).count(),1);
     assert_eq!(view(&mut db,authority).unwrap().desired_total,5);
+    assert!(record_intent(&mut db,authority,ticket,rr,3,"n1",&policy,&nodes,&apps).is_err());
     assert_eq!(change(&mut db,authority,rr,3,2).unwrap().desired_total,3);
     db.execute("UPDATE mb_managed_db_policy SET managed=false WHERE singleton",&[]).unwrap();
     assert!(!view(&mut db,authority).unwrap().managed);

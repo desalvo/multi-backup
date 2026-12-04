@@ -1,4 +1,4 @@
-# Multi Backup r382 — complete status matrix
+# Multi Backup r383 — complete status matrix
 
 37 legacy runtime providers + 53 approved expansion providers. R=READY (bounded compiled scope), R*=READY (signed Linux x86_64 local admin task only), PV=Preview, L=lab_verified (not READY), C=candidate, PL=Planned, —=not applicable. The expansion matrix is not a signed runtime catalog. The exact compiled catalog will be validated by the source-bound CI export.
 
@@ -83,11 +83,11 @@
 | Azure Files REST | C | C | C | C |
 | OCI Object Storage native | C | C | C | C |
 | pCloud | C | C | C | C |
-| MEGA | C | PL | C | PL |
+| MEGA | C | C | C | C |
 | Proton Drive | C | C | C | C |
 | kDrive | C | C | C | C |
 | Storj native | C | C | C | C |
-| Sia | C | PL | C | PL |
+| Sia | C | C | C | C |
 | BeeGFS | C | C | C | C |
 | OrangeFS / PVFS | C | C | C | C |
 | DAOS | C | C | C | C |
@@ -116,4 +116,4 @@ Evidence and per-provider scope: `PROVIDER_EXPANSION_BACKLOG.json`. Full combine
 
 ## Dynamic migration
 
-90 providers / 284 roles. 59 independent dynamic candidates / 166 roles (23 with prior scoped lab evidence), plus 31 explicit legacy bridge candidates / 108 scoped roles; no fully static legacy provider, 2 iCloud, 2 HDFS and 2 AFS write roles still static; all 90 providers have a module; four unimplemented write roles in MEGA and Sia. Expansion: 54 ready_scoped (SQLite, Redis RDB, etcd, OpenLDAP MDB, raw-disk, libvirt, RDX-class media, Restic/Borg 1.x, HTTPS, explicit FTPS, single-writer Swift, local Azurite, MongoDB archive handoff, loop-mounted ext4 media, OpenZFS and Btrfs full trusted snapshots, rsync, Ceph RADOS, ClickHouse single-table Native handoff), 0 lab_verified, 98 candidate, 4 planned. Historical legacy 94 READY / 34 Preview remains unchanged. No production dynamic_qualified. See `PLUGIN_DYNAMIC_MIGRATION.json`.
+90 providers / 284 roles. 59 independent dynamic candidates / 170 roles (23 with prior scoped lab evidence), plus 31 explicit legacy bridge candidates / 108 scoped roles; no fully static legacy provider, 2 iCloud, 2 HDFS and 2 AFS write roles still static; all 90 providers have a module; no planned expansion roles remain, all newly added roles are bounded candidates. Expansion: 54 ready_scoped (SQLite, Redis RDB, etcd, OpenLDAP MDB, raw-disk, libvirt, RDX-class media, Restic/Borg 1.x, HTTPS, explicit FTPS, single-writer Swift, local Azurite, MongoDB archive handoff, loop-mounted ext4 media, OpenZFS and Btrfs full trusted snapshots, rsync, Ceph RADOS, ClickHouse single-table Native handoff), 0 lab_verified, 102 candidate, 0 planned. Historical legacy 94 READY / 34 Preview remains unchanged. No production dynamic_qualified. See `PLUGIN_DYNAMIC_MIGRATION.json`.

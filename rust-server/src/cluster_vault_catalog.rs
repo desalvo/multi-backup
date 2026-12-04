@@ -104,6 +104,8 @@ where F:FnMut(&Target,&Receipt)->Res<Vec<u8>>{
 
 #[path="cluster_vault_retention.rs"]
 pub mod retention;
+#[path="cluster_vault_reshard.rs"]
+pub mod reshard;
 
 #[cfg(test)]mod tests{
  use super::*;
@@ -231,5 +233,26 @@ pub mod retention;
     assert_eq!(db.query_one("SELECT count(*) FROM mb_vault_reader_leases WHERE expires_at<=clock_timestamp()",&[]).unwrap().get::<_,i64>(0),2);
     println!("PASS physical EC reader exact admission, revoked grant/epoch/owner denial, durable idempotent release and no revival");
     println!("PASS physical EC reader leases bound to generation, active/expired lease, retention and legal hold denial, idempotent retirement observation without deletion");
+    // Profile-changing batch: derive from the current 2+1 stripe, stage
+    // real 2+2 bytes under a disjoint stripe, then transactionally publish
+    // the mapping. Retain the old head; no automatic object routing or GC.
+    db.batch_execute(reshard::SCHEMA).unwrap();
+    let old_ids=vec!["stripe".to_owned()];let new_ids=vec!["resharded".to_owned()];
+    let supplied=new.manifest.shards.iter().enumerate().map(|(i,s)|Some(stores[&s.target.storage_id].read(&new,"vault","stripe",2,i,&key).unwrap())).collect::<Vec<_>>();
+    let batch=vault::reencode_batch("vault",2,3,&[vault::OldStripe{expected_id:"stripe",manifest:&new,shards:&supplied}],Profile{k:2,m:2},&new_ids,&enrollment,&all,&key).unwrap();
+    let (m,bytes)=&batch.stripes[0];
+    for (i,s) in m.manifest.shards.iter().enumerate(){stores[&s.target.storage_id].publish(m,"vault","resharded",3,i,&key,&bytes[i]).unwrap();}
+    db.execute("INSERT INTO mb_vault_repair_grants VALUES('vault','resharded',1,'n1',true)",&[]).unwrap();
+    let fetch=|manifest:&SignedManifest,t:&Target,r:&Receipt|stores[&t.storage_id].read(manifest,"vault",&manifest.manifest.stripe,manifest.manifest.epoch,r.slot,&key);
+    assert!(reshard::publish(&mut db,Authority{controller:"n2",..auth},"vault","batch1",2,3,&old_ids,&new_ids,Profile{k:2,m:2},&enrollment,&all,"key1",&key,|_,_,_|panic!("unauthorized read")).is_err());
+    assert!(reshard::publish(&mut db,auth,"vault","batch1",2,3,&old_ids,&new_ids,Profile{k:2,m:2},&enrollment,&all,"key1",&key,|m,t,r|if m.manifest.epoch==3&&r.slot==3{Err("missing staged shard".into())}else{fetch(m,t,r)}).is_err());
+    assert_eq!(db.query_one("SELECT count(*) FROM mb_vault_reshard_batches",&[]).unwrap().get::<_,i64>(0),0);
+    assert_eq!(reshard::publish(&mut db,auth,"vault","batch1",2,3,&old_ids,&new_ids,Profile{k:2,m:2},&enrollment,&all,"key1",&key,fetch).unwrap(),2);
+    assert_eq!(reshard::publish(&mut db,auth,"vault","batch1",2,3,&old_ids,&new_ids,Profile{k:2,m:2},&enrollment,&all,"key1",&key,fetch).unwrap(),2);
+    assert!(reshard::publish(&mut db,auth,"vault","batch2",2,3,&old_ids,&new_ids,Profile{k:2,m:2},&enrollment,&all,"key1",&key,fetch).is_err());
+    assert_eq!(db.query_one("SELECT count(*) FROM mb_vault_heads",&[]).unwrap().get::<_,i64>(0),2);
+    assert_eq!(db.query_one("SELECT count(*) FROM mb_vault_reshard_mapping",&[]).unwrap().get::<_,i64>(0),2);
+    assert_eq!(db.query_one("SELECT generation FROM mb_vault_heads WHERE stripe='stripe'",&[]).unwrap().get::<_,i64>(0),2);
+    println!("PASS physical profile-changing EC 2+1 to 2+2, verified staged bytes, transactional mapping, exact retry, old head retained");
  }
 }
