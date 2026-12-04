@@ -86,7 +86,7 @@ mod linux{
             // Deny aliases on the same filesystem/subtree by checking the
             // actual descriptor mount ID for the local parent.
             let d=OpenOptions::new().read(true).custom_flags(libc::O_DIRECTORY|libc::O_NOFOLLOW).open(parent)?;
-            if mount_id(&d)?==self.id{return Err("Private local path is on selected mount".into());}
+            if mount_id(&d)?==self.id||d.metadata()?.dev()==self.dev{return Err("Private local path is on selected filesystem".into());}
             Ok(())
         }
         fn read(&self,name:&str)->Result<File>{
