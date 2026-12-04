@@ -1,0 +1,169 @@
+//! Durable managed PostgreSQL copy-policy candidate. No public route:
+//! caller MUST authenticate the immutable principal, obtain the current
+//! fenced epoch and own the authoritative primary connection.
+use multi_backup_core::{cluster_access::{ControlAction,Registry},cluster_database_ha::CopyPolicy};
+use postgres::{Client,Transaction};
+use serde::Serialize;
+type Res<T>=Result<T,Box<dyn std::error::Error+Send+Sync>>;
+/// Explicit installation in the isolated authoritative controller schema.
+/// Future membership publication must update this row transactionally.
+pub const SCHEMA:&str=r#"
+CREATE TABLE IF NOT EXISTS mb_managed_db_policy(
+ singleton boolean PRIMARY KEY CHECK(singleton),
+ cluster_id text NOT NULL,
+ epoch bigint NOT NULL CHECK(epoch>0),
+ registry_json jsonb NOT NULL,
+ registry_revision bigint NOT NULL CHECK(registry_revision>0),
+ policy_revision bigint NOT NULL CHECK(policy_revision>0),
+ desired_total integer NOT NULL CHECK(desired_total BETWEEN 3 AND 4096),
+ sync_required integer NOT NULL CHECK(sync_required BETWEEN 1 AND 16),
+ managed boolean NOT NULL,
+ CHECK(sync_required < desired_total)
+);
+CREATE TABLE IF NOT EXISTS mb_managed_db_policy_audit(
+ policy_revision bigint PRIMARY KEY CHECK(policy_revision>1),
+ registry_revision bigint NOT NULL CHECK(registry_revision>0),
+ epoch bigint NOT NULL CHECK(epoch>0),
+ actor text NOT NULL,
+ old_total integer NOT NULL CHECK(old_total BETWEEN 3 AND 4096),
+ new_total integer NOT NULL CHECK(new_total BETWEEN 3 AND 4096),
+ changed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ CHECK(old_total<>new_total)
+);
+"#;
+#[derive(Clone,Copy)]
+pub struct Authority<'a>{pub cluster:&'a str,pub actor:&'a str,pub epoch:i64}
+#[derive(Clone,Debug,PartialEq,Eq,Serialize)]
+pub struct View{
+ pub registry_revision:u64,pub policy_revision:u64,pub desired_total:usize,
+ pub standby_count:usize,pub max_total:usize,pub sync_required:usize,
+ pub managed:bool,pub membership_shortage:bool,
+}
+struct State{registry:Registry,policy:CopyPolicy,sync:usize,managed:bool}
+impl State{
+ fn view(&self)->View{
+    View{registry_revision:self.registry.revision,policy_revision:self.policy.revision,
+        desired_total:self.policy.total_copies,standby_count:self.policy.total_copies-1,
+        max_total:self.registry.servers.len(),sync_required:self.sync,managed:self.managed,
+        membership_shortage:self.policy.total_copies>self.registry.servers.len()}
+ }
+}
+fn load(tx:&mut Transaction<'_>,authority:Authority<'_>)->Res<State>{
+ if authority.epoch<=0||authority.cluster.is_empty(){return Err("Current authenticated controller authority required".into());}
+ // FOR UPDATE serializes competing changes and fails on read-only standby.
+ let r=tx.query_one("SELECT cluster_id,epoch,registry_json,registry_revision,policy_revision,desired_total,sync_required,managed FROM mb_managed_db_policy WHERE singleton FOR UPDATE",&[])?;
+ let registry:Registry=serde_json::from_value(r.get(2))?;
+ registry.validate()?;
+ let revision=u64::try_from(r.get::<_,i64>(3))?;
+ if r.get::<_,String>(0)!=authority.cluster||registry.cluster_id!=authority.cluster||
+    r.get::<_,i64>(1)!=authority.epoch||registry.revision!=revision||
+    !registry.control(authority.actor,ControlAction::ManageCluster,None){
+    return Err("Current cluster administrator and matching epoch required".into());
+ }
+ let policy=CopyPolicy{revision:u64::try_from(r.get::<_,i64>(4))?,total_copies:usize::try_from(r.get::<_,i32>(5))?};
+ let sync=usize::try_from(r.get::<_,i32>(6))?;
+ if policy.revision==0||!(3..=4096).contains(&policy.total_copies)||sync==0||sync>16||sync>=policy.total_copies{
+    return Err("Invalid stored copy policy".into());
+ }
+ Ok(State{registry,policy,sync,managed:r.get(7)})
+}
+fn require_sync(tx:&mut Transaction<'_>,required:usize)->Res<()>{
+ let r=tx.query_one("SELECT pg_is_in_recovery(),current_setting('synchronous_standby_names'),
+   (SELECT count(DISTINCT NULLIF(application_name,'')) FROM pg_stat_replication WHERE state='streaming' AND sync_state IN ('sync','quorum'))",&[])?;
+ if r.get::<_,bool>(0)||r.get::<_,String>(1).trim().is_empty()||usize::try_from(r.get::<_,i64>(2))?<required{
+    return Err("Synchronous database protection unavailable".into());
+ }
+ Ok(())
+}
+/// Future common settings view; actual placement comes from the controller.
+pub fn view(db:&mut Client,authority:Authority<'_>)->Res<View>{
+ let mut tx=db.transaction()?;
+ tx.batch_execute("SET LOCAL statement_timeout='30s'; SET LOCAL lock_timeout='10s'")?;
+ let v=load(&mut tx,authority)?.view();tx.commit()?;Ok(v)
+}
+/// Desired policy only, never starts/promotes/stops/deletes replicas.
+/// Ambiguous commit response requires an authoritative reread.
+pub fn change(db:&mut Client,authority:Authority<'_>,registry_revision:u64,expected_revision:u64,standby_count:usize)->Res<View>{
+ let mut tx=db.transaction()?;
+ tx.batch_execute("SET LOCAL synchronous_commit='remote_apply'; SET LOCAL statement_timeout='30s'; SET LOCAL lock_timeout='10s'")?;
+ let mut state=load(&mut tx,authority)?;
+ if !state.managed{return Err("External PostgreSQL is externally administered".into());}
+ require_sync(&mut tx,state.sync)?;
+ let next=state.policy.change(&state.registry,authority.actor,registry_revision,expected_revision,standby_count,state.sync)?;
+ let previous=state.policy.total_copies;
+ if next.revision!=state.policy.revision{
+    let rev=i64::try_from(next.revision)?;let old=i64::try_from(expected_revision)?;
+    let registry_rev=i64::try_from(registry_revision)?;let total=i32::try_from(next.total_copies)?;
+    let changed=tx.execute("UPDATE mb_managed_db_policy SET policy_revision=$1,desired_total=$2 WHERE singleton AND policy_revision=$3 AND registry_revision=$4 AND epoch=$5",
+       &[&rev,&total,&old,&registry_rev,&authority.epoch])?;
+    if changed!=1{return Err("Copy policy compare-and-swap failed".into());}
+    tx.execute("INSERT INTO mb_managed_db_policy_audit(policy_revision,registry_revision,epoch,actor,old_total,new_total) VALUES($1,$2,$3,$4,$5,$6)",
+       &[&rev,&registry_rev,&authority.epoch,&authority.actor,&i32::try_from(previous)?,&total])?;
+ }
+ state.policy=next;let v=state.view();tx.commit()?;
+ // Distinct synchronous application names; controller still must pin
+ // actual peer identity and prevent privileged concurrent reconfiguration.
+ let lsn:String=db.query_one("SELECT pg_current_wal_insert_lsn()::text",&[])?.get(0);
+ for _ in 0..50{
+    let row=db.query_one("SELECT pg_is_in_recovery(),current_setting('synchronous_standby_names'),
+      (SELECT count(DISTINCT NULLIF(application_name,'')) FROM pg_stat_replication WHERE state='streaming' AND sync_state IN ('sync','quorum') AND replay_lsn >= $1::text::pg_lsn)",&[&lsn])?;
+    if !row.get::<_,bool>(0)&&!row.get::<_,String>(1).trim().is_empty()&&usize::try_from(row.get::<_,i64>(2))?>=state.sync{return Ok(v);}
+    std::thread::sleep(std::time::Duration::from_millis(100));
+ }
+ Err("Copy policy commit outcome requires authoritative reread: replay unconfirmed".into())
+}
+#[cfg(all(test,unix))]
+mod tests{
+ use super::*;
+ use multi_backup_core::cluster_access::{Server,Site};
+ fn connect(socket:&str,port:u16)->Client{
+    let mut db=Client::connect(&format!("host={socket} port={port} dbname=postgres sslmode=disable"),postgres::NoTls).unwrap();
+    db.batch_execute("SET search_path TO mb_policy_fixture").unwrap();db
+ }
+ #[test]
+ #[ignore="requires isolated PostgreSQL primary and two physical standbys"]
+ fn physical_pg_copy_policy(){
+    let socket=std::env::var("MB_OFFLINE_TEST_SOCKET").expect("isolated PG socket");
+    let standby=std::env::var("MB_OFFLINE_TEST_STANDBY_SOCKET").expect("isolated PG standby");
+    assert!(socket.starts_with("/tmp/")&&socket.ends_with("/primary-sock"));
+    assert!(standby.starts_with("/tmp/")&&standby.ends_with("/standby-sock"));
+    let mut db=Client::connect(&format!("host={socket} port=25432 dbname=postgres sslmode=disable"),postgres::NoTls).unwrap();
+    db.batch_execute("CREATE SCHEMA mb_policy_fixture; SET search_path TO mb_policy_fixture; SET synchronous_commit=remote_apply").unwrap();
+    db.batch_execute(SCHEMA).unwrap();
+    let server=|n:&str|Server{id:n.into(),alias:n.into(),site:"rome".into(),administrators:["admin".into()].into()};
+    let mut registry=Registry::bootstrap("c1","admin",server("n1"),Site{id:"rome".into(),alias:"rome".into(),administrators:["admin".into()].into()}).unwrap();
+    registry.principals.insert("user".into());
+    for n in ["n2","n3","n4","n5"]{registry=registry.join("admin",registry.revision,server(n),"rome","admin").unwrap();}
+    let rr=registry.revision;
+    db.execute("INSERT INTO mb_managed_db_policy VALUES(true,'c1',1,$1,$2,1,3,2,true)",
+       &[&serde_json::to_value(&registry).unwrap(),&i64::try_from(rr).unwrap()]).unwrap();
+    let authority=Authority{cluster:"c1",actor:"admin",epoch:1};
+    assert_eq!(view(&mut db,authority).unwrap().desired_total,3);
+    assert!(change(&mut db,Authority{actor:"user",..authority},rr,1,3).is_err());
+    assert!(change(&mut db,Authority{epoch:2,..authority},rr,1,3).is_err());
+    assert!(change(&mut db,authority,rr-1,1,3).is_err());
+    for n in [0,1,5,usize::MAX]{assert!(change(&mut db,authority,rr,1,n).is_err());}
+    assert_eq!(change(&mut db,authority,rr,1,2).unwrap().policy_revision,1);
+    assert_eq!(change(&mut db,authority,rr,1,3).unwrap().desired_total,4);
+    let barrier=std::sync::Arc::new(std::sync::Barrier::new(2));
+    let outcomes=std::thread::scope(|s|{
+       let mut workers=Vec::new();
+       for _ in 0..2{
+          let b=barrier.clone();let sock=&socket;
+          workers.push(s.spawn(move||{let mut conn=connect(sock,25432);b.wait();change(&mut conn,authority,rr,2,4).is_ok()}));
+       }
+       workers.into_iter().map(|w|w.join().unwrap()).collect::<Vec<_>>()
+    });
+    assert_eq!(outcomes.iter().filter(|x|**x).count(),1);
+    assert_eq!(view(&mut db,authority).unwrap().desired_total,5);
+    assert_eq!(change(&mut db,authority,rr,3,2).unwrap().desired_total,3);
+    db.execute("UPDATE mb_managed_db_policy SET managed=false WHERE singleton",&[]).unwrap();
+    assert!(!view(&mut db,authority).unwrap().managed);
+    assert!(change(&mut db,authority,rr,4,3).is_err());
+    db.execute("UPDATE mb_managed_db_policy SET managed=true WHERE singleton",&[]).unwrap();
+    assert_eq!(db.query_one("SELECT count(*) FROM mb_managed_db_policy_audit",&[]).unwrap().get::<_,i64>(0),3);
+    let mut replica=connect(&standby,25433);
+    assert!(change(&mut replica,authority,rr,4,3).is_err());
+    println!("PASS durable managed copy policy admin/epoch/CAS, concurrent writers, scale bounds, external mode, audit and standby write rejection");
+ }
+}

@@ -8,15 +8,15 @@ test "$(id -u)" -ne 0
 PG=/usr/lib/postgresql/16/bin
 for bin in initdb pg_ctl pg_basebackup pg_verifybackup psql;do test -x "$PG/$bin";done
 W=$(mktemp -d)
-P="$W/primary";S="$W/standby";R="$W/replacement"
+P="$W/primary";S="$W/standby";T="$W/standby-two";R="$W/replacement"
 cleanup(){
- for d in "$R" "$S" "$P";do
+ for d in "$R" "$T" "$S" "$P";do
   if test -f "$d/postmaster.pid";then "$PG/pg_ctl" -D "$d" -m immediate -w stop >/dev/null 2>&1 || true;fi
  done
  rm -rf "$W"
 }
 trap cleanup EXIT
-mkdir -m 700 "$W/primary-sock" "$W/standby-sock" "$W/replacement-sock"
+mkdir -m 700 "$W/primary-sock" "$W/standby-sock" "$W/standby-two-sock" "$W/replacement-sock"
 # Fixture uses its own CA. The private key and database are never uploaded.
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=MB isolated PG CI CA' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' -keyout "$W/ca.key" -out "$W/ca.pem" >/dev/null 2>&1
 openssl req -new -newkey rsa:2048 -nodes -subj '/CN=localhost' -keyout "$W/server.key" -out "$W/server.csr" >/dev/null 2>&1
@@ -74,14 +74,17 @@ wait_sql(){
  echo 'FAIL bounded PostgreSQL replication condition' >&2;return 1
 }
 seed "$S" 25432 mb_standby 25433 standby
+seed "$T" 25432 mb_standby_two 25435 standby-two
+wait_sql primary 25432 "SELECT count(*) FROM pg_stat_replication r JOIN pg_stat_ssl s USING(pid) WHERE r.application_name IN ('mb_standby','mb_standby_two') AND r.state='streaming' AND s.ssl" 2
 wait_sql primary 25432 "SELECT count(*) FROM pg_stat_replication r JOIN pg_stat_ssl s USING(pid) WHERE r.application_name='mb_standby' AND r.state='streaming' AND s.ssl" 1
 wait_sql standby 25433 "SELECT marker FROM mb_ha_fixture WHERE id=1" seed
-sql primary 25432 -c "ALTER SYSTEM SET synchronous_standby_names='ANY 1 (mb_standby)'" >/dev/null
+sql primary 25432 -c "ALTER SYSTEM SET synchronous_standby_names='ANY 2 (mb_standby,mb_standby_two)'" >/dev/null
 sql primary 25432 -c 'SELECT pg_reload_conf()' >/dev/null
 wait_sql primary 25432 "SELECT count(*) FROM pg_stat_replication WHERE application_name='mb_standby' AND sync_state='quorum'" 1
 # remote_apply waits until the standby has replayed the ACL update.
 sql primary 25432 -c "SET statement_timeout='30s'; SET synchronous_commit=remote_apply; UPDATE mb_ha_fixture SET acl_revision=2,marker='acknowledged' WHERE id=1;" >/dev/null
-test "$(sql standby 25433 -c 'SELECT acl_revision FROM mb_ha_fixture WHERE id=1')" = 2
+wait_sql standby 25433 'SELECT acl_revision FROM mb_ha_fixture WHERE id=1' 2
+wait_sql standby-two 25435 'SELECT acl_revision FROM mb_ha_fixture WHERE id=1' 2
 if sql standby 25433 -c "UPDATE mb_ha_fixture SET marker='forbidden' WHERE id=1" >/dev/null 2>&1;then echo 'FAIL standby accepted write';exit 1;fi
 echo 'PASS physical standby seed verification, TLS streaming, read-only replica and synchronous acknowledged ACL revision'
 MB_OFFLINE_TEST_SOCKET="$W/primary-sock" MB_OFFLINE_TEST_STANDBY_SOCKET="$W/standby-sock" cargo test --locked --manifest-path rust-server/Cargo.toml cluster::reconcile::tests::physical_pg_offline_reconcile -- --ignored --exact --nocapture
@@ -89,9 +92,18 @@ wait_sql standby 25433 'SELECT head_seq FROM mb_offline_fixture.mb_sync_peers' 3
 wait_sql standby 25433 'SELECT count(*) FROM mb_offline_fixture.mb_sync_backups' 1
 wait_sql standby 25433 'SELECT completed FROM mb_offline_fixture.mb_sync_jobs' t
 echo 'PASS independent physical standby replay of offline catalogue projection and durable receipt cursor'
+MB_OFFLINE_TEST_SOCKET="$W/primary-sock" MB_OFFLINE_TEST_STANDBY_SOCKET="$W/standby-sock" cargo test --locked --manifest-path rust-server/Cargo.toml cluster::db_policy::tests::physical_pg_copy_policy -- --ignored --exact --nocapture
+for pair in 'standby 25433' 'standby-two 25435';do
+ read -r name port <<< "$pair"
+ wait_sql "$name" "$port" 'SELECT policy_revision FROM mb_policy_fixture.mb_managed_db_policy' 4
+ wait_sql "$name" "$port" 'SELECT desired_total FROM mb_policy_fixture.mb_managed_db_policy' 3
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_policy_audit' 3
+done
+echo 'PASS desired policy and audit independently replayed on two physical standbys'
 # This is a MANUAL controlled promotion test after confirmed old primary stop,
 # not a distributed election or automatic failover implementation.
 "$PG/pg_ctl" -D "$P" -m fast -w stop >/dev/null
+"$PG/pg_ctl" -D "$T" -m fast -w stop >/dev/null
 test ! -e "$P/postmaster.pid"
 if "$PG/pg_ctl" -D "$P" status >/dev/null 2>&1;then echo 'FAIL old primary still running';exit 1;fi
 "$PG/pg_ctl" -D "$S" -w promote >/dev/null
@@ -103,6 +115,8 @@ seed "$R" 25433 mb_replacement 25434 replacement
 wait_sql standby 25433 "SELECT count(*) FROM pg_stat_replication r JOIN pg_stat_ssl s USING(pid) WHERE r.application_name='mb_replacement' AND r.state='streaming' AND s.ssl" 1
 wait_sql replacement 25434 "SELECT string_agg(marker,',' ORDER BY id) FROM mb_ha_fixture" acknowledged,replacement
 wait_sql replacement 25434 'SELECT count(*) FROM mb_offline_fixture.mb_sync_events' 3
+wait_sql replacement 25434 'SELECT policy_revision FROM mb_policy_fixture.mb_managed_db_policy' 4
+wait_sql replacement 25434 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_policy_audit' 3
 sql standby 25433 -c "ALTER SYSTEM SET synchronous_standby_names='ANY 1 (mb_replacement)'" >/dev/null
 sql standby 25433 -c 'SELECT pg_reload_conf()' >/dev/null
 wait_sql standby 25433 "SELECT count(*) FROM pg_stat_replication WHERE application_name='mb_replacement' AND sync_state='quorum'" 1

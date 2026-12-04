@@ -17,6 +17,9 @@ type BoxError=Box<dyn std::error::Error+Send+Sync>;
 #[path="cluster_reconcile.rs"]
 #[allow(dead_code)] // Not wired to a live route until authenticated membership/fencing exists.
 pub(crate) mod reconcile;
+#[path="cluster_db_policy.rs"]
+#[allow(dead_code)] // Explicit candidate; no legacy administrator route.
+pub(crate) mod db_policy;
 const SCHEMA:&str=r#"
 CREATE TABLE IF NOT EXISTS mb_cluster_oidc_pending (
   state_sha256 TEXT PRIMARY KEY,
