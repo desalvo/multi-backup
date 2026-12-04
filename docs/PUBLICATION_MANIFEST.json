@@ -1,32 +1,31 @@
 {
   "schema": 1,
-  "sha": "c47df245cf86e96c0404e41549a7d30b50986df2",
-  "run_id": 47409643862,
+  "sha": "a341f528edf35095f0b91b469835d2c5c0bcd168",
+  "run_id": 47415938947,
   "qualification": "development preview; not stable release",
   "files": {
-    "manuals/Multi-Backup-Architecture-EN.pdf": "556859a9028fafa55f29eec565e56b5054fbfbbb548260b1aa3caca5905a279a",
-    "manuals/Multi-Backup-Architecture-IT.pdf": "08d8aa79e608cc40deb7f327735de1f6f95648360487b43c16b5434f83678836",
-    "manuals/Multi-Backup-Manuale-Utente-IT.pdf": "cf489cdf8a72a0524c059bc7b8fa991a4fcd7e6f35739594feeadc9628f5060e",
-    "manuals/Multi-Backup-Server-Operations-EN.pdf": "79774b6a322ef8b8c1e03b7db0a7a433e57d1052314f74da37b3ea0ba5d6abea",
-    "manuals/Multi-Backup-Server-Operations-IT.pdf": "8f42fc1fa9c4ba73229d1ace87d1d63f2b662e6275e93dcc899619d02380d945",
-    "manuals/Multi-Backup-User-Manual-EN.pdf": "d271564f844be17c964dcda843e70461aea63d8f681e36a4c0aa1341f660b067",
-    "brochures/Multi-Backup-Brochure-EN.pdf": "3029254dc36fd4ee51b6423b4abe97ec0a6c7c60f49703d75965b9e79a941538",
-    "brochures/Multi-Backup-Brochure-IT.pdf": "799a32237d7b321379cf1cb91d0b10b58bf1df4524a8f4b441b89f1132945277"
+    "manuals/Multi-Backup-Architecture-EN.pdf": "b47c22f9e92fab03170c10bbb9a31dfd6d7cc96d9d00c8c09f1518bc25ee2743",
+    "manuals/Multi-Backup-Architecture-IT.pdf": "aa4b217227cc6f34358fc207261c3505d87f53aa32933a27d46418fcc2e22ab7",
+    "manuals/Multi-Backup-Manuale-Utente-IT.pdf": "68955c53f9f738e42118ab7e8cc689aa89cdf089cd0b9baa7ba263dcf9fe6571",
+    "manuals/Multi-Backup-Server-Operations-EN.pdf": "99fc335ee1d032b4f89082f8b3f069884bfbdd28f67c268412fe16547711b9e3",
+    "manuals/Multi-Backup-Server-Operations-IT.pdf": "8f70b6e7384ef414c1d74b46dca5a39afa94d8053902c8caeceaba72691f1d6a",
+    "manuals/Multi-Backup-User-Manual-EN.pdf": "a1e221bb13dcbf87a6efc6577192acde5e15a945ad8125d14e3361da9a4cfc08",
+    "brochures/Multi-Backup-Brochure-EN.pdf": "8271f5daa6303501f9b51c85e2cc5e0ea7dd3f0a72a4f66b03c1dcea53bf9ee9",
+    "brochures/Multi-Backup-Brochure-IT.pdf": "0a750941ddb1dca5597db3fa3f0bfaac1c1f5cd790eb14b26824730d318822b7"
   },
   "manuals": {
     "schema": 1,
-    "sha": "c47df245cf86e96c0404e41549a7d30b50986df2",
+    "sha": "a341f528edf35095f0b91b469835d2c5c0bcd168",
     "core": "0.1.0",
-    "run_id": "47409643862",
+    "run_id": "47415938947",
     "providers": 37,
     "expansion_providers": 53,
     "expansion_role_counts": {
-      "ready_scoped": 48,
-      "candidate": 46,
-      "planned": 58,
-      "lab_verified": 4
+      "ready_scoped": 54,
+      "candidate": 44,
+      "planned": 58
     },
-    "expansion_backlog_sha256": "a55536b3f87ad1a713dc3741b644b9341de7dedd549c27cab5b4a003cfc381d5",
+    "expansion_backlog_sha256": "afaef3d947b52f0043022789a3b9f2c077d316474bb6b22943d169c2729e4303",
     "ready_providers": 29,
     "role_counts": {
       "ready": 94,
@@ -35,20 +34,20 @@
     },
     "diagrams": 31,
     "inputs": {
-      "architecture.json": "addcc8733794f524e0a685649aa9b35d5c1c150fbc28b9012bef76b593bcde4e",
-      "expansion-workflows.json": "8c18f559d376b696355f551665ba4e0f7d3980539b3dc06ddd9daaae0b0e47ce",
+      "architecture.json": "37f3c8cff3987b2496410914c13f88a2f05d6b365f8b7417ef422140a0de2d2a",
+      "expansion-workflows.json": "315afc4b9d00b4b8f29c72d37d54d5a5278b405a36dc94661988b236e30a60c1",
       "general-guide.json": "6c8883210508096fa1737f1b4c0e30184b1e64f61ac882e7dc23ee2d8d5daa1d",
       "provider-workflows.json": "39d435ef8fd1207f9b04222cea2f206b54ec16d1efabf4732ccc0fb1ee240a63"
     },
     "catalog_sha256": "1251aedbc794449b34e6d190895ff2864aa7a346c313c52492f33393ce888b03",
     "qualification": "scoped candidate; source-bound documentation, not release authorization",
     "screenshots_sha256": {
-      "desktop-backup.png": "6819e2f2413f751b42feff87883af607960b766ce5d9551f02c91367fd10547a",
+      "desktop-backup.png": "3c6964c3cd570a6ca772de493d3ddac28f8a7503c21afa4283e6a933dfaaaf83",
       "desktop-plugins.png": "6898ae4e7efe5afdd22c0421f68a08526d6272e2212d93903e41701b66dbfd08",
       "desktop-restore.png": "0188326e90a68c04247b63af7b45fb6cbd649f2543bf69674e9a971b568bbc92",
-      "desktop-storage.png": "91da53c289b5d0557b8eb56b8b8a18388c38f696a9aa8e40f828fcbe29271a24",
+      "desktop-storage.png": "cdb018dcafb966d16c7dbcc74750c8cbee9907ac6646e9a7a27bc1bb4683ae88",
       "desktop-updates.png": "ae8985ec1eacdcdd4b392d8ac5c8c8a3ba173481bca4fd04c48b3543aa7cb4de",
-      "desktop-vault.png": "823f16d3864d49b37c4096bf99b477ea1a6d23065429de0b0c5a672b89944d53",
+      "desktop-vault.png": "ce6dd63ef555f4543436e9ca0731479a1017b04b97b4f8bee75bbc3a29ae219b",
       "mobile-cloud-drive-fixture.png": "0dc5bc8a65a5745e8e6ab1e3f028babdd724eb25dbd2399d1614729384c16a20",
       "web-archives-fixture.png": "74c47bd7d0c5c0a372c00752d8e0c126e5f2b0bc4cb1c20e2ba08eec83f295d1",
       "web-cloud-drives-fixture.png": "f5192911fd4406de18462065878467cfcd8c269ab0bb1287890cb8d45bde4004",
@@ -91,21 +90,21 @@
     },
     "visuals": {
       "Multi-Backup-Server-Operations-IT.pdf": {
-        "pages": 91,
+        "pages": 92,
         "screenshots": 12,
         "diagrams": 4,
         "photographic_inserts": 2,
         "readiness_charts": 1
       },
       "Multi-Backup-Architecture-IT.pdf": {
-        "pages": 23,
+        "pages": 24,
         "screenshots": 3,
         "diagrams": 31,
         "photographic_inserts": 2,
         "readiness_charts": 1
       },
       "Multi-Backup-Manuale-Utente-IT.pdf": {
-        "pages": 92,
+        "pages": 93,
         "screenshots": 15,
         "diagrams": 21,
         "photographic_inserts": 2,
@@ -119,14 +118,14 @@
         "readiness_charts": 1
       },
       "Multi-Backup-Architecture-EN.pdf": {
-        "pages": 22,
+        "pages": 23,
         "screenshots": 3,
         "diagrams": 31,
         "photographic_inserts": 2,
         "readiness_charts": 1
       },
       "Multi-Backup-User-Manual-EN.pdf": {
-        "pages": 91,
+        "pages": 92,
         "screenshots": 15,
         "diagrams": 21,
         "photographic_inserts": 2,
@@ -134,23 +133,23 @@
       }
     },
     "pdf_sha256": {
-      "Multi-Backup-Architecture-EN.pdf": "556859a9028fafa55f29eec565e56b5054fbfbbb548260b1aa3caca5905a279a",
-      "Multi-Backup-Architecture-IT.pdf": "08d8aa79e608cc40deb7f327735de1f6f95648360487b43c16b5434f83678836",
-      "Multi-Backup-Manuale-Utente-IT.pdf": "cf489cdf8a72a0524c059bc7b8fa991a4fcd7e6f35739594feeadc9628f5060e",
-      "Multi-Backup-Server-Operations-EN.pdf": "79774b6a322ef8b8c1e03b7db0a7a433e57d1052314f74da37b3ea0ba5d6abea",
-      "Multi-Backup-Server-Operations-IT.pdf": "8f42fc1fa9c4ba73229d1ace87d1d63f2b662e6275e93dcc899619d02380d945",
-      "Multi-Backup-User-Manual-EN.pdf": "d271564f844be17c964dcda843e70461aea63d8f681e36a4c0aa1341f660b067"
+      "Multi-Backup-Architecture-EN.pdf": "b47c22f9e92fab03170c10bbb9a31dfd6d7cc96d9d00c8c09f1518bc25ee2743",
+      "Multi-Backup-Architecture-IT.pdf": "aa4b217227cc6f34358fc207261c3505d87f53aa32933a27d46418fcc2e22ab7",
+      "Multi-Backup-Manuale-Utente-IT.pdf": "68955c53f9f738e42118ab7e8cc689aa89cdf089cd0b9baa7ba263dcf9fe6571",
+      "Multi-Backup-Server-Operations-EN.pdf": "99fc335ee1d032b4f89082f8b3f069884bfbdd28f67c268412fe16547711b9e3",
+      "Multi-Backup-Server-Operations-IT.pdf": "8f70b6e7384ef414c1d74b46dca5a39afa94d8053902c8caeceaba72691f1d6a",
+      "Multi-Backup-User-Manual-EN.pdf": "a1e221bb13dcbf87a6efc6577192acde5e15a945ad8125d14e3361da9a4cfc08"
     }
   },
   "brochures": {
     "schema": 1,
-    "sha": "c47df245cf86e96c0404e41549a7d30b50986df2",
-    "run_id": "47409643862",
+    "sha": "a341f528edf35095f0b91b469835d2c5c0bcd168",
+    "run_id": "47415938947",
     "providers": 90,
     "roles": 284,
     "pdf_sha256": {
-      "Multi-Backup-Brochure-IT.pdf": "799a32237d7b321379cf1cb91d0b10b58bf1df4524a8f4b441b89f1132945277",
-      "Multi-Backup-Brochure-EN.pdf": "3029254dc36fd4ee51b6423b4abe97ec0a6c7c60f49703d75965b9e79a941538"
+      "Multi-Backup-Brochure-IT.pdf": "0a750941ddb1dca5597db3fa3f0bfaac1c1f5cd790eb14b26824730d318822b7",
+      "Multi-Backup-Brochure-EN.pdf": "8271f5daa6303501f9b51c85e2cc5e0ea7dd3f0a72a4f66b03c1dcea53bf9ee9"
     }
   }
 }
