@@ -1,4 +1,4 @@
-//! Native Google Drive / Microsoft Graph create-only R-Out candidate.
+//! Native Google Drive / Microsoft Graph / Dropbox / Box exact-file candidates.
 //! Public provider endpoints only. No fallback to rclone overwrite, no OAuth
 //! token in CLI arguments, no credential forwarding to signed upload/download URLs.
 use crate::execution_policy::{ExecutionLimits,ThrottledReader};
@@ -22,6 +22,7 @@ pub struct Config{
 fn safe_id(s:&str)->bool{
     !s.is_empty()&&s.len()<=256&&!s.contains("..")&&s.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'_'|b'-'|b'!'|b'.'))
 }
+fn numeric(s:&str)->bool{!s.is_empty()&&s.len()<=40&&s.bytes().all(|b|b.is_ascii_digit())}
 fn safe_name(s:&str)->bool{
     s.starts_with("restored-")&&s.len()>9&&s.len()<=150&&!s.contains("..")&&!s.ends_with('.')&&
     s.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'_'|b'-'|b'.'))
@@ -32,10 +33,12 @@ impl Config{
         let c:Self=serde_json::from_slice(&raw)?;c.check()?;Ok(c)
     }
     fn check(&self)->Result<()>{
-        if !matches!(self.provider.as_str(),"google-drive"|"onedrive")||
-            !safe_id(&self.principal_id)||!safe_id(&self.parent_id)||self.parent_id=="root"||
+        if !matches!(self.provider.as_str(),"google-drive"|"onedrive"|"dropbox"|"box")||
+            !(if self.provider=="dropbox"{self.principal_id.strip_prefix("dbid:").is_some_and(safe_id)&&self.parent_id.strip_prefix("id:").is_some_and(safe_id)}
+              else if self.provider=="box"{numeric(&self.principal_id)&&numeric(&self.parent_id)&&self.parent_id!="0"}
+              else{safe_id(&self.principal_id)&&safe_id(&self.parent_id)&&self.parent_id!="root"})||
             !self.token_file.is_absolute()||
-            (self.provider=="google-drive"&&self.drive_id.is_some())||
+            (self.provider!="onedrive"&&self.drive_id.is_some())||
             (self.provider=="onedrive"&&!self.drive_id.as_deref().is_some_and(safe_id)){
             return Err("Invalid explicit cloud provider/account/drive/folder/private token file".into())
         }
@@ -71,7 +74,23 @@ impl Client{
     fn graph(&self,method:&str,path:&str)->ureq::Request{
         self.agent.request(method,&format!("{GRAPH}{path}")).set("Authorization",self.auth.as_str())
     }
-    fn verify_target(&self,c:&Config)->Result<()>{
+    fn box_request(&self,method:&str,path:&str)->ureq::Request{
+        self.agent.request(method,&format!("https://api.box.com/2.0{path}")).set("Authorization",self.auth.as_str())
+    }
+    fn dropbox(&self,path:&str)->ureq::Request{
+        self.agent.post(&format!("https://api.dropboxapi.com/2/{path}")).set("Authorization",self.auth.as_str())
+    }
+    fn dropbox_meta(&self,path:&str)->Result<Value>{
+        json_response(self.dropbox("files/get_metadata").send_json(json!({"path":path})).map_err(|_|"Dropbox exact metadata refused")?)
+    }
+    fn dropbox_folder(&self,c:&Config)->Result<String>{
+        let folder=self.dropbox_meta(&c.parent_id)?;
+        if folder["id"].as_str()!=Some(c.parent_id.as_str())||folder[".tag"]!="folder"{return Err("Dropbox exact folder required".into())}
+        let path=folder["path_lower"].as_str().filter(|v|v.starts_with('/')&&!v.ends_with('/')).ok_or("Dropbox folder is not mounted in this namespace")?;
+        Ok(path.into())
+    }
+    fn verify_target(&self,c:&Config)->Result<()>{self.verify_folder(c,true)}
+    fn verify_folder(&self,c:&Config,write:bool)->Result<()>{
         if c.provider=="google-drive"{
             let me=json_response(self.google("GET","/drive/v3/about?fields=user(permissionId)").call().map_err(|_|"Google account verification failed")?)?;
             if me["user"]["permissionId"].as_str()!=Some(c.principal_id.as_str()){
@@ -79,10 +98,10 @@ impl Client{
             }
             let folder=json_response(self.google("GET",&format!("/drive/v3/files/{}?fields=id,mimeType,trashed,capabilities(canAddChildren)&supportsAllDrives=true",c.parent_id)).call().map_err(|_|"Google folder verification failed")?)?;
             if folder["id"].as_str()!=Some(c.parent_id.as_str())||folder["mimeType"].as_str()!=Some("application/vnd.google-apps.folder")||
-                folder["trashed"].as_bool()!=Some(false)||folder["capabilities"]["canAddChildren"].as_bool()!=Some(true){
+                folder["trashed"].as_bool()!=Some(false)||(write&&folder["capabilities"]["canAddChildren"].as_bool()!=Some(true)){
                 return Err("Google target is not the exact writable non-trashed folder".into())
             }
-        }else{
+        }else if c.provider=="onedrive"{
             let me=json_response(self.graph("GET","/me?$select=id").call().map_err(|_|"Graph delegated account verification failed")?)?;
             if me["id"].as_str()!=Some(c.principal_id.as_str()){return Err("Graph account identity mismatch".into())}
             let drive=c.drive_id.as_deref().ok_or("Missing drive ID")?;
@@ -92,7 +111,18 @@ impl Client{
             if folder["id"].as_str()!=Some(c.parent_id.as_str())||!folder["folder"].is_object(){
                 return Err("Graph target is not the exact folder in the selected drive".into())
             }
-        }
+        }else if c.provider=="dropbox"{
+            let me=json_response(self.dropbox("users/get_current_account").send_json(Value::Null).map_err(|_|"Dropbox account verification failed")?)?;
+            if me["account_id"].as_str()!=Some(c.principal_id.as_str()){return Err("Dropbox account mismatch".into())}
+            self.dropbox_folder(c)?;
+        }else if c.provider=="box"{
+            let me=json_response(self.box_request("GET","/users/me?fields=id").call().map_err(|_|"Box account verification failed")?)?;
+            if me["id"].as_str()!=Some(c.principal_id.as_str()){return Err("Box account mismatch".into())}
+            let folder=json_response(self.box_request("GET",&format!("/folders/{}?fields=id,type,item_status",c.parent_id)).call().map_err(|_|"Box folder verification failed")?)?;
+            if folder["id"].as_str()!=Some(c.parent_id.as_str())||folder["type"]!="folder"||folder["item_status"]!="active"{
+                return Err("Box exact active folder required".into());
+            }
+        }else{return Err("Unsupported cloud provider".into())}
         Ok(())
     }
 }
@@ -111,7 +141,7 @@ fn signed_microsoft_url(s:&str)->Result<url::Url>{
     Ok(u)
 }
 fn verify_content(r:ureq::Response,bytes:u64,expected:&str,limits:&ExecutionLimits)->Result<()>{
-    if r.status()!=200||r.header("Content-Encoding").is_some_and(|s|!s.eq_ignore_ascii_case("identity")){
+    if r.status()!=200||r.header("Content-Range").is_some()||r.header("Content-Encoding").is_some_and(|s|!s.eq_ignore_ascii_case("identity")){
         return Err("Expected independent complete unencoded cloud content".into())
     }
     let mut reader=ThrottledReader::new(r.into_reader(),limits.clone())?;
@@ -206,27 +236,250 @@ fn graph_restore(client:&Client,c:&Config,name:&str,data:&[u8],expected:&str,lim
     Ok(id.into())
 }
 pub fn restore(c:Config,archive:&Path,identity:&Path,bytes:u64,sha:&str,name:&str,new_id:Option<&str>,confirm:&str,rate:Option<u64>)->Result<Value>{
+    // Keep the legacy CLI limited to its historical native providers.
+    if !matches!(c.provider.as_str(),"google-drive"|"onedrive"){return Err("Use authorized signed native cloud plugin".into())}
+    signed_restore(c,archive,identity,bytes,sha,name,new_id,confirm,rate)
+}
+pub fn signed_restore(c:Config,archive:&Path,identity:&Path,bytes:u64,sha:&str,name:&str,new_id:Option<&str>,confirm:&str,rate:Option<u64>)->Result<Value>{
     c.check()?;
     if !safe_name(name)||bytes==0||bytes>MAX||
         (c.provider=="google-drive"&&!new_id.is_some_and(safe_id))||
-        (c.provider=="onedrive"&&new_id.is_some())||confirm!=c.confirmation(name,new_id){
+        (c.provider!="google-drive"&&new_id.is_some())||confirm!=c.confirmation(name,new_id){
         return Err("Exact cloud account/drive/folder/new-object confirmation required".into())
     }
     let expected=crate::cloud_drive::backup_digest(sha)?;
     let limits=ExecutionLimits{max_transfer_bytes_per_sec:rate,..Default::default()};limits.check_host()?;
     let data=crate::cloud_drive::decrypt_pinned_raw(archive,identity,bytes,&expected)?;
     let client=Client::connect(&c)?;client.verify_target(&c)?;
-    let id=if c.provider=="google-drive"{
-        google_restore(&client,&c,new_id.ok_or("Missing reserved Google ID")?,name,data.as_slice(),&expected,&limits)?
-    }else{graph_restore(&client,&c,name,data.as_slice(),&expected,&limits)?};
+    let id=create_object(&client,&c,new_id,name,data.as_slice(),&expected,&limits)?;
+    let (pin,_)=metadata(&client,&c,&id)?;
+    if pin.name!=name||pin.bytes!=bytes{return Err("Cloud created file mismatch".into())}
+    let _=read_exact(&client,&c,&id,&pin.version,bytes,&expected,&limits,MAX)?;
     Ok(json!({"plugin":c.provider,"direction":"r-out","principal_id":c.principal_id,"drive_id":c.drive_id,
-        "parent_id":c.parent_id,"new_id":id,"name":name,"bytes":bytes,"sha256":expected,
+        "parent_id":c.parent_id,"new_id":id,"version":pin.version,"name":name,"bytes":bytes,"sha256":expected,
         "create_only":true,"independent_remote_readback":true,"plaintext_spool":false,
-        "unique_name_guarantee":c.provider=="onedrive","stage":"preview"}))
+        "unique_name_guarantee":c.provider!="google-drive","stage":"preview"}))
 }
+
+/// A version token is opaque and never interpolated into a URL except after
+/// the provider-specific validator. Reject controls and oversized headers.
+fn version_token(s:&str)->bool{!s.is_empty()&&s.len()<=256&&s.bytes().all(|b|b.is_ascii_graphic())}
+fn file_id(c:&Config,id:&str)->bool{
+    match c.provider.as_str(){"box"=>numeric(id),"dropbox"=>id.strip_prefix("id:").is_some_and(safe_id),_=>safe_id(id)}
+}
+#[derive(Clone,PartialEq,Eq)]
+struct Pin{version:String,bytes:u64,name:String}
+fn metadata(client:&Client,c:&Config,id:&str)->Result<(Pin,Value)>{
+    if !file_id(c,id){return Err("Invalid exact file ID".into())}
+    let v=match c.provider.as_str(){
+        "google-drive"=>json_response(client.google("GET",&format!("/drive/v3/files/{id}?fields=id,name,parents,size,trashed,mimeType,version&supportsAllDrives=true")).call().map_err(|_|"Google exact metadata refused")?)?,
+        "onedrive"=>json_response(client.graph("GET",&format!("/drives/{}/items/{id}?$select=id,name,size,parentReference,file,eTag,@microsoft.graph.downloadUrl",c.drive_id.as_deref().ok_or("Missing drive")?)).call().map_err(|_|"Graph exact metadata refused")?)?,
+        "dropbox"=>client.dropbox_meta(id)?,
+        "box"=>json_response(client.box_request("GET",&format!("/files/{id}?fields=id,type,name,size,parent,file_version,item_status")).call().map_err(|_|"Box exact metadata refused")?)?,
+        _=>return Err("Unsupported native cloud provider".into())
+    };
+    if v["id"].as_str()!=Some(id){return Err("Cloud object ID mismatch".into())}
+    let (version,bytes)=match c.provider.as_str(){
+        "google-drive"=>{
+            if v["trashed"]!=false||v["parents"].as_array().is_none_or(|a|a.len()!=1||a[0].as_str()!=Some(c.parent_id.as_str()))||
+               v["mimeType"].as_str().is_none_or(|m|m.starts_with("application/vnd.google-apps.")){
+                return Err("Google object must be an ordinary file in the exact folder".into())
+            }
+            (v["version"].as_str().filter(|s|numeric(s)),v["size"].as_str().and_then(|s|s.parse::<u64>().ok()))
+        }
+        "onedrive"=>{
+            if !v["file"].is_object()||v["parentReference"]["id"].as_str()!=Some(c.parent_id.as_str())||
+                v["parentReference"]["driveId"].as_str()!=c.drive_id.as_deref(){return Err("Graph file/parent/drive mismatch".into())}
+            (v["eTag"].as_str().filter(|s|version_token(s)),v["size"].as_u64())
+        }
+        "dropbox"=>{
+            let folder=client.dropbox_folder(c)?;
+            if v[".tag"]!="file"||v["path_lower"].as_str().and_then(|s|s.rsplit_once('/').map(|(p,_)|p))!=Some(folder.as_str()){
+                return Err("Dropbox file is outside the pinned folder".into())
+            }
+            (v["rev"].as_str().filter(|s|safe_id(s)),v["size"].as_u64())
+        }
+        "box"=>{
+            if v["type"]!="file"||v["item_status"]!="active"||v["parent"]["id"].as_str()!=Some(c.parent_id.as_str()){
+                return Err("Box file is outside the pinned active folder".into())
+            }
+            (v["file_version"]["id"].as_str().filter(|s|numeric(s)),v["size"].as_u64())
+        }
+        _=>return Err("Unknown cloud provider".into())
+    };
+    let p=Pin{version:version.ok_or("Missing provider version")?.into(),bytes:bytes.ok_or("Missing exact size")?,
+        name:v["name"].as_str().filter(|s|!s.is_empty()&&s.len()<=768&&!s.chars().any(char::is_control)).ok_or("Invalid file name")?.into()};
+    Ok((p,v))
+}
+fn box_download_url(s:&str)->Result<url::Url>{
+    if s.len()>16384{return Err("Oversized Box signed URL".into())}
+    let u=url::Url::parse(s).map_err(|_|"Invalid Box signed URL")?;
+    let host=u.host_str().ok_or("Missing Box download host")?;
+    if u.scheme()!="https"||u.port_or_known_default()!=Some(443)||!u.username().is_empty()||u.password().is_some()||u.fragment().is_some()||
+        !(host=="dl.boxcloud.com"||host.ends_with(".boxcloud.com")&&host.len()>".boxcloud.com".len()){
+        return Err("Unapproved Box signed download endpoint".into())
+    }
+    Ok(u)
+}
+fn download(client:&Client,c:&Config,id:&str,pin:&Pin,v:&Value)->Result<ureq::Response>{
+    let r=match c.provider.as_str(){
+        "google-drive"=>client.google("GET",&format!("/drive/v3/files/{id}?alt=media&supportsAllDrives=true"))
+            .set("Accept-Encoding","identity").call().map_err(|_|"Google file download refused")?,
+        "onedrive"=>{
+            let u=signed_microsoft_url(v["@microsoft.graph.downloadUrl"].as_str().ok_or("Missing signed Graph download URL")?)?;
+            client.agent.get(u.as_str()).set("Accept-Encoding","identity").call().map_err(|_|"Graph file download refused")?
+        }
+        "dropbox"=>{
+            let arg=json!({"path":format!("rev:{}",pin.version)}).to_string();
+            let r=client.agent.post("https://content.dropboxapi.com/2/files/download").set("Authorization",client.auth.as_str())
+                .set("Dropbox-API-Arg",&arg).set("Accept-Encoding","identity").call().map_err(|_|"Dropbox pinned revision download refused")?;
+            let proof:Value=serde_json::from_str(r.header("Dropbox-API-Result").filter(|s|s.len()<=32768).ok_or("Missing Dropbox download proof")?)?;
+            if proof["id"].as_str()!=Some(id)||proof["rev"].as_str()!=Some(pin.version.as_str())||proof["size"].as_u64()!=Some(pin.bytes){
+                return Err("Dropbox revision download proof mismatch".into())
+            }r
+        }
+        "box"=>{
+            let r=client.box_request("GET",&format!("/files/{id}/content?version={}",pin.version)).set("Accept-Encoding","identity")
+                .call().map_err(|_|"Box pinned version download refused")?;
+            if r.status()==302{
+                let u=box_download_url(r.header("Location").ok_or("Missing Box signed download URL")?)?;
+                // Never send OAuth to the pre-authorized content host.
+                client.agent.get(u.as_str()).set("Accept-Encoding","identity").call().map_err(|_|"Box signed download refused")?
+            }else{r}
+        }
+        _=>return Err("Unknown cloud provider".into())
+    };
+    if r.status()!=200||r.header("Content-Range").is_some()||r.header("Content-Encoding").is_some_and(|s|!s.eq_ignore_ascii_case("identity")){
+        return Err("Expected complete unencoded cloud content".into())
+    }
+    Ok(r)
+}
+fn read_exact(client:&Client,c:&Config,id:&str,version:&str,bytes:u64,sha:&str,limits:&ExecutionLimits,cap:u64)->Result<Zeroizing<Vec<u8>>>{
+    if bytes==0||bytes>cap||!version_token(version){return Err("Invalid pinned native cloud object size/version".into())}
+    let digest=crate::cloud_drive::backup_digest(sha)?;
+    client.verify_folder(c,false)?;
+    let (pin,v)=metadata(client,c,id)?;
+    if pin.version!=version||pin.bytes!=bytes{return Err("Cloud version/size mismatch".into())}
+    let r=download(client,c,id,&pin,&v)?;
+    let mut data=Zeroizing::new(Vec::with_capacity(bytes as usize));
+    crate::https_object::pinned_copy(ThrottledReader::new(r.into_reader(),limits.clone())?,&mut *data,bytes,&digest)?;
+    let (after,_)=metadata(client,c,id)?;
+    if after!=pin{return Err("Cloud object identity changed during transfer".into())}
+    client.verify_folder(c,false)?;
+    Ok(data)
+}
+fn dropbox_create(client:&Client,c:&Config,name:&str,data:&[u8],expected:&str,limits:&ExecutionLimits)->Result<String>{
+    client.dropbox_folder(c)?;
+    let path=format!("{}/{name}",c.parent_id);
+    let arg=json!({"path":path,"mode":"add","autorename":false,"strict_conflict":true,"mute":true}).to_string();
+    let r=client.agent.post("https://content.dropboxapi.com/2/files/upload").set("Authorization",client.auth.as_str())
+        .set("Dropbox-API-Arg",&arg).set("Content-Type","application/octet-stream").set("Content-Length",&data.len().to_string())
+        .send(ThrottledReader::new(Cursor::new(data),limits.clone())?);
+    let v=match r{Ok(r) if r.status()==200=>json_response(r)?,
+        Err(ureq::Error::Status(409,_))=>return Err("Dropbox competing name refused; no overwrite".into()),
+        _=>return Err("Dropbox create refused or uncertain; inspect destination".into())};
+    let id=v["id"].as_str().filter(|s|file_id(c,s)).ok_or("Missing created Dropbox file ID")?;
+    let version=v["rev"].as_str().filter(|s|version_token(s)).ok_or("Missing Dropbox created revision")?;
+    let (pin,_)=metadata(client,c,id)?;
+    if pin.name!=name||pin.version!=version||pin.bytes!=data.len() as u64{return Err("Dropbox created file mismatch".into())}
+    // The common publication path performs the independent readback.
+    let _=expected;
+    Ok(id.into())
+}
+fn box_create(client:&Client,c:&Config,name:&str,data:&[u8],expected:&str,limits:&ExecutionLimits)->Result<String>{
+    let mut nonce=[0u8;24];rand::thread_rng().fill_bytes(&mut nonce);
+    let boundary=format!("mb-{}",hex::encode(nonce));
+    if data.windows(boundary.len()).any(|x|x==boundary.as_bytes()){return Err("Multipart boundary collision".into())}
+    let attributes=json!({"name":name,"parent":{"id":c.parent_id}});
+    let mut body=Zeroizing::new(Vec::new());
+    body.extend_from_slice(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"attributes\"\r\nContent-Type: application/json\r\n\r\n{attributes}\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\nContent-Type: application/octet-stream\r\n\r\n").as_bytes());
+    body.extend_from_slice(data);body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+    let r=client.agent.post("https://upload.box.com/api/2.0/files/content").set("Authorization",client.auth.as_str())
+        .set("Content-Type",&format!("multipart/form-data; boundary={boundary}")).set("Content-Length",&body.len().to_string())
+        .send(ThrottledReader::new(Cursor::new(body.as_slice()),limits.clone())?);
+    let v=match r{Ok(r) if r.status()==201=>json_response(r)?,
+        Err(ureq::Error::Status(409,_))=>return Err("Box competing name refused; no overwrite".into()),
+        _=>return Err("Box create refused or uncertain; inspect destination".into())};
+    let entries=v["entries"].as_array().filter(|a|a.len()==1).ok_or("Expected one new Box file")?;
+    let id=entries[0]["id"].as_str().filter(|s|file_id(c,s)).ok_or("Missing created Box file ID")?;
+    let (pin,_)=metadata(client,c,id)?;
+    if pin.name!=name||pin.bytes!=data.len() as u64{return Err("Box created file identity mismatch".into())}
+    // The common publication path performs the independent readback.
+    let _=expected;
+    Ok(id.into())
+}
+fn create_object(client:&Client,c:&Config,new_id:Option<&str>,name:&str,data:&[u8],expected:&str,limits:&ExecutionLimits)->Result<String>{
+    match c.provider.as_str(){
+        "google-drive"=>google_restore(client,c,new_id.ok_or("Missing reserved Google ID")?,name,data,expected,limits),
+        "onedrive"=>graph_restore(client,c,name,data,expected,limits),
+        "dropbox"=>dropbox_create(client,c,name,data,expected,limits),
+        "box"=>box_create(client,c,name,data,expected,limits),
+        _=>Err("Unknown native cloud provider".into())
+    }
+}
+/// Signed exact file input or ciphertext recovery. No local plaintext spool;
+/// verify the pinned provider version twice before publishing the local file.
+pub fn signed_read(c:Config,id:&str,version:&str,bytes:u64,sha:&str,dest:&Path,recipient:Option<&str>,identity:Option<&Path>,rate:Option<u64>)->Result<Value>{
+    let limits=ExecutionLimits{max_transfer_bytes_per_sec:rate,..Default::default()};limits.check_host()?;
+    crate::cloud_drive::private_new_target(dest)?;
+    let client=Client::connect(&c)?;
+    let digest=crate::cloud_drive::backup_digest(sha)?;
+    match (recipient,identity){
+        (Some(recipient),None)=>{
+            let data=read_exact(&client,&c,id,version,bytes,&digest,&limits,8*1024*1024)?;
+            let (n,h)=crate::https_object::encrypt_reader(Cursor::new(data.as_slice()),bytes,&digest,recipient,dest)?;
+            Ok(json!({"plugin":c.provider,"direction":"b-in","encrypted":true,"source_bytes":bytes,"ciphertext_bytes":n,"ciphertext_sha256":h,"version_verified":true}))
+        }
+        (None,Some(identity))=>{
+            let data=read_exact(&client,&c,id,version,bytes,&digest,&limits,16*1024*1024)?;
+            crate::https_object::recover_reader(Cursor::new(data.as_slice()),bytes,&digest,identity,dest)?;
+            Ok(json!({"plugin":c.provider,"direction":"r-in","age_authenticated":true,"ciphertext_bytes":bytes,"ciphertext_sha256":digest,"version_verified":true}))
+        }
+        _=>Err("Exactly one input or recovery key role required".into())
+    }
+}
+fn archive_name(s:&str)->bool{
+    s.starts_with("archive-")&&s.ends_with(".age")&&s.len()>12&&s.len()<=150&&!s.contains("..")&&
+        s.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'_'|b'-'|b'.'))
+}
+pub fn signed_archive_output(c:Config,archive:&Path,identity:&Path,bytes:u64,sha:&str,name:&str,new_id:Option<&str>,confirm:&str,rate:Option<u64>)->Result<Value>{
+    c.check()?;
+    if !archive_name(name)||bytes==0||bytes>16*1024*1024||
+        archive.extension().and_then(|v|v.to_str())!=Some("age")||
+        (c.provider=="google-drive"&&!new_id.is_some_and(safe_id))||(c.provider!="google-drive"&&new_id.is_some())||
+        confirm!=c.confirmation(name,new_id){return Err("Exact cloud ciphertext target required".into())}
+    let limits=ExecutionLimits{max_transfer_bytes_per_sec:rate,..Default::default()};limits.check_host()?;
+    let expected=crate::cloud_drive::backup_digest(sha)?;
+    let mut data=Zeroizing::new(Vec::with_capacity(bytes as usize));
+    crate::https_object::pinned_copy(crate::cloud_drive::private_cipher(archive)?,&mut *data,bytes,&expected)?;
+    let temp=tempfile::tempdir()?;let sealed=temp.path().join("verified.age");
+    use std::io::Write;
+    let mut f=crate::cloud_drive::create_private_cipher(&sealed)?;f.write_all(data.as_slice())?;f.sync_all()?;drop(f);
+    crate::cloud_drive::auth_age(&sealed,identity)?;
+    let client=Client::connect(&c)?;client.verify_target(&c)?;
+    let id=create_object(&client,&c,new_id,name,data.as_slice(),&expected,&limits)?;
+    let (pin,_)=metadata(&client,&c,&id)?;
+    if pin.name!=name||pin.bytes!=bytes{return Err("Cloud new archive metadata mismatch".into())}
+    let _=read_exact(&client,&c,&id,&pin.version,bytes,&expected,&limits,16*1024*1024)?;
+    Ok(json!({"plugin":c.provider,"direction":"b-out","id":id,"version":pin.version,"ciphertext_bytes":bytes,"ciphertext_sha256":expected,"encrypted":true,"create_only":true,"readback_verified":true}))
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]fn exact_native_cloud_scope(){
+        assert!(numeric("123"));assert!(!numeric("../123"));assert!(archive_name("archive-a.age"));assert!(!archive_name("restored-a.age"));
+        assert!(box_download_url("https://dl.boxcloud.com/content?ticket=synthetic").is_ok());
+        for u in ["http://dl.boxcloud.com/a","https://boxcloud.com.attacker.invalid/a","https://user@dl.boxcloud.com/a","https://dl.boxcloud.com:8443/a"]{assert!(box_download_url(u).is_err());}
+        assert!(!version_token("bad\nheader"));
+        let c=Config{provider:"dropbox".into(),principal_id:"dbid:account123".into(),parent_id:"id:folder123".into(),drive_id:None,token_file:"/private/token".into()};
+        assert!(c.check().is_ok());assert!(file_id(&c,"id:file123"));assert!(!file_id(&c,"/some/path"));
+    }
+    #[test]fn new_expansion_provider_cannot_use_legacy_static_restore(){
+        let c=Config{provider:"box".into(),principal_id:"123".into(),parent_id:"456".into(),drive_id:None,token_file:"/private/token".into()};
+        let result=restore(c,Path::new("/no/archive.age"),Path::new("/no/key"),1,&"a".repeat(64),"restored-a",None,"WRONG",None);
+        assert!(result.unwrap_err().to_string().contains("authorized signed"));
+    }
     #[test]fn safe_cloud_boundaries(){
         assert!(safe_id("b!ABC-123"));assert!(!safe_id("../abc"));assert!(!safe_id("a%2fb"));
         assert!(safe_name("restored-data.bin"));assert!(!safe_name("restored-../data"));assert!(!safe_name("restored-a."));

@@ -1,3 +1,10 @@
+## r346 — four signed native cloud providers, first planned closure in this batch
+
+- r345 exact implementation 8ea9314: 26 successful push workflows, two cancelled by YAML-only correction, one invalid workflow; c826f1e replacement: all three workflows PASS. Dynamic contract 12/12 jobs PASS including six OS/CPU targets, real Apache DAV, signed SAN/LVM, mounted filesystem, server and virtual-storage boundaries. AgID evidence contract PASS, not certification.
+- Add native Google Drive, OneDrive, Dropbox signed bridge candidates and new independent Box module: 16 bounded exact-file roles, protected role-specific tokens, exact account/folder/file/version, SHA256, authenticated age, create-only publication and readback. Box planned -> candidate for all four roles; no READY promotions. Real cloud account qualification pending. Box generic browser remains distinct; old generic backup and legacy native restore reject Box so no unsigned Box backup path.
+- Add native cloud negative signed profile/role tests and URL/ID guards; update bilingual legacy manual sources, dedicated Box chapter source and expansion status. 26 independent candidates/76 roles, 26 bridges/100 roles, 6 static-only/18 roles, 32 planned/90 roles; 194/284 implemented/candidate-or-better, 176/284 dynamic. Exact CI pending; no merge or release.
+- AgID evidence mapping updated for native OAuth boundaries, signed URL handling, independent version/digest checks and scoped broker execution. Complete runtime SBOM, detailed official clause mapping and independent review remain outstanding.
+
 ## r345 — six signed provider bridges and iSCSI compile repair
 
 - r344: AgID evidence contract and CI policy PASS. 27 other workflows failed; common Rust E0277 regression in iSCSI prepublication callback (two errors converting io/boxed errors to String). Map to fixed sanitized errors, retain descriptor and kernel identity checks. Linux compilation and all affected tests must be rerun.

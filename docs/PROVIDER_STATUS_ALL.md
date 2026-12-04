@@ -1,4 +1,4 @@
-# Multi Backup r345 — complete status matrix
+# Multi Backup r346 — complete status matrix
 
 37 legacy runtime providers + 53 approved expansion providers. R=READY (bounded compiled scope), PV=Preview, L=lab_verified (not READY), C=candidate, PL=Planned, —=not applicable. The expansion matrix is not a signed runtime catalog. The exact compiled catalog will be validated by the source-bound CI export.
 
@@ -64,7 +64,7 @@
 | Plugin | B-In | B-Out | R-In | R-Out |
 |---|---|---|---|---|
 | Backblaze B2 native | PL | PL | PL | PL |
-| Box | PL | PL | PL | PL |
+| Box | C | C | C | C |
 | Seafile | PL | PL | PL | PL |
 | XRootD / EOS | PL | PL | PL | PL |
 | MongoDB | PL | — | — | PL |
@@ -116,4 +116,4 @@ Evidence and per-provider scope: `PROVIDER_EXPANSION_BACKLOG.json`. Full combine
 
 ## Dynamic migration
 
-90 providers / 284 roles. 25 independent dynamic candidates / 72 roles (22 with prior scoped lab evidence), plus 23 explicit legacy bridge candidates / 88 roles; 9 other legacy static providers / 30 roles; 33 planned providers / 94 roles. Expansion: 50 lab_verified, 12 candidate, 94 planned. Historical legacy 94 READY / 34 Preview remains unchanged. No production dynamic_qualified. See `PLUGIN_DYNAMIC_MIGRATION.json`.
+90 providers / 284 roles. 26 independent dynamic candidates / 76 roles (22 with prior scoped lab evidence), plus 26 explicit legacy bridge candidates / 100 roles; 6 other legacy static providers / 18 roles; 32 planned providers / 90 roles. Expansion: 50 lab_verified, 16 candidate, 90 planned. Historical legacy 94 READY / 34 Preview remains unchanged. No production dynamic_qualified. See `PLUGIN_DYNAMIC_MIGRATION.json`.

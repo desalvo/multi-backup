@@ -273,6 +273,7 @@ pub fn mount_foreground(config:&Path,id:&str,mountpoint:&Path,read_write:bool)->
 fn backup_config(config:&Path,id:&str)->Result<()> {
     // These are backup-only remotes, not raw cloud GUI/delete/mount providers.
     let p=match id{
+        "box"=>return Err(error("Box backup tasks require an authorized signed native plugin")),
         "hdfs"=>Provider{id:"hdfs",kind:"hdfs",vendor:None},
         "alfresco"=>Provider{id:"alfresco",kind:"webdav",vendor:Some("other")},
         _=>provider(id)?,

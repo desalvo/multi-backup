@@ -100,7 +100,10 @@
       "existing_evidence_candidates": [
         "rust/src/protected_config.rs",
         "rust/src/rbd_native.rs",
-        "rust/plugins/alfresco/src/lib.rs"
+        "rust/plugins/alfresco/src/lib.rs",
+        "rust/src/native_cloud_restore.rs",
+        "rust/plugins/native-cloud-common/adapter.rs",
+        "scripts/ci/signed-native-cloud-boundaries.sh"
       ],
       "review": null
     },
@@ -112,7 +115,10 @@
       "status": "pending_review",
       "existing_evidence_candidates": [
         "rust/src/http_tls.rs",
-        "rust/src/agent_protocol.rs"
+        "rust/src/agent_protocol.rs",
+        "rust/src/native_cloud_restore.rs",
+        "rust/plugins/native-cloud-common/adapter.rs",
+        "scripts/ci/signed-native-cloud-boundaries.sh"
       ],
       "review": null
     },
@@ -164,7 +170,10 @@
         "rust/plugins/san-common/adapter.rs",
         "scripts/ci/signed-san-boundary.sh",
         "rust/plugins/virtual-storage-common/adapter.rs",
-        "scripts/ci/signed-virtual-storage-boundaries.sh"
+        "scripts/ci/signed-virtual-storage-boundaries.sh",
+        "rust/src/native_cloud_restore.rs",
+        "rust/plugins/native-cloud-common/adapter.rs",
+        "scripts/ci/signed-native-cloud-boundaries.sh"
       ],
       "review": null
     },

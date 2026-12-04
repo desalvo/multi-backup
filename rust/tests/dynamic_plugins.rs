@@ -370,3 +370,10 @@ fn virtual_machine_bridge_rejects_unimplemented_archive_roles(){
         assert!(dp::verify(&root,name,&policy).is_err());
     }
 }
+
+#[test]
+fn box_signed_new_provider_manifest_is_authorized(){
+    let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
+    let (policy,_)=named_fixture(&root,1,"box",vec!["b-in".into(),"b-out".into(),"r-in".into(),"r-out".into()]);
+    assert!(dp::verify(&root,"box",&policy).is_ok());
+}

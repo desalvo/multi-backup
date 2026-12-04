@@ -654,6 +654,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-box"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-btrfs"
 version = "0.1.0"
 dependencies = [
@@ -669,6 +683,20 @@ dependencies = [
 
 [[package]]
 name = "multi-backup-plugin-cephfs"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-dropbox"
 version = "0.1.0"
 dependencies = [
  "hex",
@@ -738,6 +766,20 @@ dependencies = [
 
 [[package]]
 name = "multi-backup-plugin-glusterfs"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-google-drive"
 version = "0.1.0"
 dependencies = [
  "hex",
@@ -890,6 +932,20 @@ dependencies = [
 
 [[package]]
 name = "multi-backup-plugin-nvmeof"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-onedrive"
 version = "0.1.0"
 dependencies = [
  "hex",

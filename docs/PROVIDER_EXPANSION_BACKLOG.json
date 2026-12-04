@@ -190,11 +190,12 @@
       "qualification": "user OAuth and exact file/folder IDs, immutable revisions, live account",
       "tranche": 2,
       "role_status": {
-        "b-in": "planned",
-        "b-out": "planned",
-        "r-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "b-out": "candidate",
+        "r-in": "candidate",
+        "r-out": "candidate"
+      },
+      "evidence": "r346 source: signed native Box REST exact file/folder/account/version IDs; 8/16 MiB scoped, create-only upload and authenticated ciphertext recovery. Live account qualification pending."
     },
     {
       "id": "oci-object",

@@ -85,6 +85,10 @@ def main():
     assert not ids.intersection(bridge_ids)
     assert bridge_ids=={p["id"] for p in actual if p["origin"]=="legacy" and p["migration"]=="dynamic_candidate_with_legacy_bridge"}
     assert "plugins dynamic-execute" in cli
+    assert '"box"=>return Err(error("Box backup tasks require an authorized signed native plugin"))' in (ROOT/"rust/src/cloud_drive.rs").read_text()
+    native=(ROOT/"rust/src/native_cloud_restore.rs").read_text()
+    assert 'if !matches!(c.provider.as_str(),"google-drive"|"onedrive")' in native
+    assert 'signed_restore' in (ROOT/"rust/plugins/native-cloud-common/adapter.rs").read_text()
     counts = collections.Counter()
     for p in actual:
         assert (p["origin"], set(p["roles"])) == expected[p["id"]], p
