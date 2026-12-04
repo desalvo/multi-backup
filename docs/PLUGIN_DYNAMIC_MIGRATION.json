@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r338",
+  "revision": "r339",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -354,7 +354,7 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/mysql",
-      "dynamic_field_evidence": "r337 exact 099deffe0d2be5c2a391bf2677643be8963accf7: signed MariaDB11.4 roundtrip 47229185741 PASS, MySQL8.4 47229185768 PASS, binlog position external PITR 47229185733 PASS. Galera 47229185740 refused degraded backup, but legacy stderr assertion failed; full Galera dynamic acceptance pending corrected r338 rerun."
+      "dynamic_field_evidence": "r338 baeddf91a5a122711dff79ccf8cc061740a6269d: signed Galera cluster/PITR corrected acceptance 47232157810 PASS; signed PostgreSQL/MariaDB 47232157748 and WAL/binlog 47232157368 PASS. r337 MySQL8.4 47229185768 PASS."
     },
     {
       "id": "postgresql",
@@ -378,7 +378,7 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/oracle",
-      "dynamic_field_evidence": null
+      "dynamic_field_evidence": "r338 baeddf91a5a122711dff79ccf8cc061740a6269d: real Oracle Free signed RMAN piece preservation/restore lab 47232157498 and provider guards 47232157350 PASS; not native orchestration."
     },
     {
       "id": "ssh",
@@ -1057,7 +1057,7 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/restic-borg-import",
-      "dynamic_field_evidence": "47225289012: exact 22f38a893e07063bc6d87208589e48b99de679fd native Restic snapshot in read-only mounted repository, signed pinned B-In/R-In, age verification and unchanged repository SHA256, wrong hash/key/RW repository/no-clobber rejection PASS. Single file <=16 MiB only, Borg/Kopia and full tree pending."
+      "dynamic_field_evidence": "r338 baeddf91a5a122711dff79ccf8cc061740a6269d: actual signed RDX/Restic/Borg 1.x lab 47232157362 PASS. r339 Restic ordinary-item manifest guards pending exact retest; Kopia and full-tree import open."
     }
   ]
 }

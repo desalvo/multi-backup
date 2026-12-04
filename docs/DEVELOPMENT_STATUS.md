@@ -1,3 +1,9 @@
+## r339 — pinned Restic manifest and fail-closed migration validation
+
+- Verified exact r338 baeddf91: 30 successful push workflows, one successful PR documentation review, one intentionally skipped duplicate; corrected Galera 47232157810, Oracle Free 47232157498, raw disk 47232157381 and RDX/Restic/Borg 47232157362 PASS. Historical readiness remains unchanged.
+- Restic B-In/R-In now checks the full native snapshot fingerprint and exact ordinary-file type/size from bounded JSON metadata both before extraction and before publication; rejects absent/duplicate/wrong-type items. Adds native lab negative cases for symlink, directory, wrong snapshot and wrong byte count plus parser regression tests. No expansion of scope or production READY claim; exact r339 retest pending.
+- Migration gate explicitly rejects Python optimized mode and verifies independent module manifests for every extracted provider; all 90 providers and 284 roles remain mandatory. Record Oracle and corrected Galera/Borg evidence without promoting candidates. One batched commit; no merge or release.
+
 ## r338 — signed Oracle migration, Borg import and recovery hardening
 
 - r337 exact 099deffe: 32 success, one intentionally skipped duplicate, one Galera failure. PostgreSQL16/MariaDB11.4 signed roundtrip 47229185741, MySQL8.4 47229185768, Patroni TLS 3-node 47229185712, WAL/binlog 47229185733 and six-target native contract 47229186076 PASS. Galera rejected the degraded 2/3-node backup but test expected a legacy stderr string; replace with no success receipt, independent native quorum size and unchanged encrypted snapshot count; full corrected Galera run pending.

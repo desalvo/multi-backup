@@ -13,6 +13,10 @@ def load(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 def main():
+    # This gate uses assertions as mandatory security checks. Never allow -O
+    # or PYTHONOPTIMIZE to silently remove them.
+    if not __debug__:
+        raise SystemExit("PRODUCTION RC BLOCKED: migration checks require Python assertions")
     parser = argparse.ArgumentParser()
     parser.add_argument("--catalog", type=Path, required=True)
     parser.add_argument("--require-complete", action="store_true")
@@ -83,6 +87,10 @@ def main():
         state = p["migration"]
         assert state in {"static_pending", "planned_dynamic_only", "dynamic_candidate_with_legacy_bridge",
                          "dynamic_candidate", "dynamic_qualified"}, p
+        if p["static_execution_removed"]:
+            module = p.get("module", "")
+            assert module == "rust/plugins/" + p["id"], (p["id"], "invalid independent module path")
+            assert (ROOT/module/"Cargo.toml").is_file(), (p["id"], "missing module manifest")
         counts[state] += len(p["roles"])
         if state == "dynamic_qualified":
             assert p["static_execution_removed"] is True, p

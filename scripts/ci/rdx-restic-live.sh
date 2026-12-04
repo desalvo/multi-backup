@@ -60,6 +60,7 @@ printf '%s\n' 'disposable-ci-restic-password' > "$W/password"
 printf '%s\n' 'wrong-disposable-ci-password' > "$W/wrong-password"
 RESTIC=(restic -r "$W/repository" --password-file "$W/password" --no-cache)
 "${RESTIC[@]}" init >/dev/null
+ln -s proof.bin "$W/source/link.bin"
 "${RESTIC[@]}" backup "$W/source" >/dev/null
 SNAP=$("${RESTIC[@]}" snapshots --json | jq -er '.[0].id')
 test "${#SNAP}" = 64
@@ -73,14 +74,21 @@ profile "$W/readonly" "$W/password" "$W/source/proof.bin" "$W/restic.json"
 profile "$W/repository" "$W/password" "$W/source/proof.bin" "$W/rw.json"
 profile "$W/readonly" "$W/wrong-password" "$W/source/proof.bin" "$W/wrong.json"
 profile "$W/readonly" "$W/password" "$W/source/source.age" "$W/restic-age.json"
+profile "$W/readonly" "$W/password" "$W/source/link.bin" "$W/restic-link.json"
+profile "$W/readonly" "$W/password" "$W/source" "$W/restic-dir.json"
+jq --arg snapshot "$(printf '%064d' 0)" '.snapshot=$snapshot' "$W/restic.json" > "$W/restic-bad-id.json"
 MB_TASK_ROOT="$W/restic";MB_TASK_ID=restic-borg-import
 mb_sign_fixture restic-borg-import rust/target/release/libmulti_backup_plugin_restic_borg_import.so "$MB_TASK_ROOT" '["b-in","r-in"]'
 import(){
- mb_task b-in "$(jq -n --arg p "$1" --arg d "$W/import.age" --argjson b "$BYTES" --arg s "$2" --arg r "$RECIPIENT" '{profile:$p,destination:$d,bytes:$b,sha256:$s,recipient:$r}')"
+ mb_task b-in "$(jq -n --arg p "$1" --arg d "$W/import.age" --argjson b "${3:-$BYTES}" --arg s "$2" --arg r "$RECIPIENT" '{profile:$p,destination:$d,bytes:$b,sha256:$s,recipient:$r}')"
 }
 if import "$W/rw.json" "$SHA" >/dev/null 2>&1;then echo 'FAIL writable repo';exit 1;fi
 if import "$W/wrong.json" "$SHA" >/dev/null 2>&1;then echo 'FAIL wrong repository key';exit 1;fi
 if import "$W/restic.json" "$(printf '%064d' 0)" >/dev/null 2>&1;then echo 'FAIL wrong hash';exit 1;fi
+for p in restic-link restic-dir restic-bad-id;do
+ if import "$W/$p.json" "$SHA" >/dev/null 2>&1;then echo "FAIL Restic negative case $p";exit 1;fi
+done
+if import "$W/restic.json" "$SHA" "$((BYTES+1))" >/dev/null 2>&1;then echo "FAIL Restic wrong size";exit 1;fi
 test ! -e "$W/import.age"
 import "$W/restic.json" "$SHA" | jq -e '.encrypted and .read_only and .engine=="restic"'
 age -d -i "$W/key" "$W/import.age"|cmp "$W/source/proof.bin" -
@@ -94,7 +102,7 @@ cmp "$W/source/source.age" "$W/restic-recovered.age"
 if mb_task b-out '{}' >/dev/null 2>&1;then echo 'FAIL unapproved role';exit 1;fi
 find "$W/repository" -type f -print0 | sort -z | xargs -0 sha256sum > "$W/after.sha"
 cmp "$W/before.sha" "$W/after.sha"
-echo 'PASS signed native Restic read-only snapshot B-In/R-In, exact age recovery, unchanged repository; Borg/Kopia unqualified'
+echo 'PASS signed native Restic read-only snapshot B-In/R-In, exact age recovery, unchanged repository; Borg test follows; Kopia unqualified'
 
 # Genuine Borg 1.x repokey repository, exact archive ID and exact regular item.
 mkdir -m 700 "$W/borg-repo" "$W/borg-ro" "$W/borg-home"

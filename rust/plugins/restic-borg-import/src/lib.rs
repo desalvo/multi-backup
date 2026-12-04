@@ -32,6 +32,57 @@ mod linux{
         }
         let m=fs::metadata(path)?;Ok((id,m.dev(),m.ino()))
     }
+    fn restic_command(p:&Profile)->Command{
+        let mut cmd=Command::new("/usr/bin/restic");
+        cmd.args(["--no-lock","--no-cache","-r"]).arg(&p.repository)
+            .arg("--password-file").arg(&p.password_file)
+            .env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C");
+        cmd
+    }
+    fn restic_manifest(raw:&[u8],snapshot:&str,file:&Path,bytes:u64)->Result<()>{
+        let mut lines=std::str::from_utf8(raw)?.lines();
+        let header:serde_json::Value=serde_json::from_str(lines.next().ok_or("Missing Restic snapshot")?)?;
+        if header["struct_type"]!="snapshot"||header["id"].as_str()!=Some(snapshot){
+            return Err("Restic snapshot fingerprint mismatch".into());
+        }
+        let mut found=false;
+        for line in lines{
+            let node:serde_json::Value=serde_json::from_str(line)?;
+            let path=node["path"].as_str().ok_or("Missing Restic node path")?;
+            if node["struct_type"]!="node"{return Err("Unexpected Restic manifest record".into());}
+            if Some(path)==file.to_str(){
+                if found||node["type"]!="file"||node["size"].as_u64()!=Some(bytes){
+                    return Err("Restic exact ordinary item size/type mismatch".into());
+                }
+                found=true;
+            }else if node["type"]!="dir"||!file.starts_with(Path::new(path)){
+                return Err("Unexpected Restic manifest item".into());
+            }
+        }
+        if !found{return Err("Missing exact Restic item".into());}
+        Ok(())
+    }
+    fn restic_prove(p:&Profile,bytes:u64)->Result<()>{
+        let mut cmd=restic_command(p);
+        cmd.args(["ls","--json"]).arg(&p.snapshot).arg(&p.file);
+        restic_manifest(&c::run(cmd)?,&p.snapshot,&p.file,bytes)
+    }
+    #[cfg(test)]
+    #[test]
+    fn exact_restic_manifest(){
+        let id="a".repeat(64);let path=Path::new("/a/file");
+        let header=serde_json::json!({"struct_type":"snapshot","id":id});
+        let item=serde_json::json!({"struct_type":"node","path":"/a/file","type":"file","size":10});
+        let raw=format!("{header}\n{item}\n");
+        assert!(restic_manifest(raw.as_bytes(),&id,path,10).is_ok());
+        assert!(restic_manifest(raw.as_bytes(),&id,path,11).is_err());
+        assert!(restic_manifest(raw.as_bytes(),&"b".repeat(64),path,10).is_err());
+        assert!(restic_manifest(raw.as_bytes(),&id,Path::new("/a/other"),10).is_err());
+        let dup=format!("{raw}{item}\n");
+        assert!(restic_manifest(dup.as_bytes(),&id,path,10).is_err());
+        let link=raw.replace("\"type\":\"file\"","\"type\":\"symlink\"");
+        assert!(restic_manifest(link.as_bytes(),&id,path,10).is_err());
+    }
     fn archive_name(name:&str)->bool{
         !name.is_empty()&&name.len()<=128&&name.as_bytes()[0].is_ascii_alphanumeric()&&
             name.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'-'|b'_'|b'.'))
@@ -89,10 +140,9 @@ mod linux{
         if parent.starts_with(&p.repository)||!r.destination.extension().is_some_and(|e|e=="age"){return Err("New local .age destination required".into());}
         let temp=tempfile::tempdir_in(parent)?;let staged=temp.path().join("import.age");
         let mut cmd=if p.engine=="restic"{
-            let mut cmd=Command::new("/usr/bin/restic");
-            cmd.args(["--no-lock","--no-cache","-r"]).arg(&p.repository)
-                .arg("--password-file").arg(&p.password_file).arg("dump").arg(&p.snapshot).arg(&p.file)
-                .env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C");
+            restic_prove(&p,r.bytes)?;
+            let mut cmd=restic_command(&p);
+            cmd.arg("dump").arg(&p.snapshot).arg(&p.file);
             cmd
         }else{
             borg_prove(&p,temp.path(),r.bytes)?;
@@ -116,7 +166,7 @@ mod linux{
         if result.is_err(){let _=child.kill();}
         let status=child.wait()?;let mut result=result?;
         if !status.success(){return Err("Native repository extraction failed".into());}
-        if p.engine=="borg"{borg_prove(&p,temp.path(),r.bytes)?;}
+        if p.engine=="borg"{borg_prove(&p,temp.path(),r.bytes)?;}else{restic_prove(&p,r.bytes)?;}
         if readonly(&p.repository)?!=proof{return Err("Repository mount changed".into());}
         fs::File::open(&staged)?.sync_all()?;
         fs::hard_link(&staged,&r.destination)?;fs::File::open(parent)?.sync_all()?;
