@@ -10,6 +10,7 @@ use serde::{Deserialize,Serialize};
 use sha2::{Digest,Sha256};
 use std::collections::BTreeMap;
 use zeroize::Zeroizing;
+use std::io;
 type Res<T>=Result<T,Box<dyn std::error::Error+Send+Sync>>;
 const MAX_STATE:usize=15*1024*1024;
 const MAX_PENDING:usize=10000;
@@ -103,6 +104,49 @@ impl State{
         Ok(())
     }
 }
+
+/// Encrypt a verified typed event for authoritative catalogue persistence.
+/// The caller provides a distinct, authorized namespace key. AAD binds the
+/// ciphertext to the cluster, key ID, and exact immutable event identity.
+/// No plaintext backup metadata or provider credentials need be stored in PG.
+fn event_aad(cluster:&str,key_id:&str,cursor:&Cursor)->Res<Vec<u8>>{
+    if !id(cluster)||!id(key_id)||!id(&cursor.node)||!hash(&cursor.stream)||cursor.sequence==0||!hash(&cursor.digest){
+        return Err("Invalid encrypted event context".into());
+    }
+    Ok(serde_json::to_vec(&("multi-backup/cluster-event/v1",cluster,key_id,cursor))?)
+}
+pub fn event_cursor(event:&Event)->Cursor{
+    Cursor{node:event.node.clone(),stream:event.stream.clone(),sequence:event.sequence,digest:event.digest.clone()}
+}
+pub fn seal_event(cluster:&str,key_id:&str,event:&Event,key:&[u8;32])->Res<Vec<u8>>{
+    event.verify()?;
+    let aad=event_aad(cluster,key_id,&event_cursor(event))?;
+    let plain=Zeroizing::new(serde_json::to_vec(event)?);
+    if plain.len()>16*1024{return Err("Event too large".into());}
+    let mut nonce=[0u8;12];OsRng.fill_bytes(&mut nonce);
+    let cipher=Aes256Gcm::new_from_slice(key).map_err(|_|"Invalid event key")?;
+    let body=cipher.encrypt(Nonce::from_slice(&nonce),Payload{msg:&plain,aad:&aad}).map_err(|_|"Event encryption failed")?;
+    Ok([nonce.as_slice(),body.as_slice()].concat())
+}
+pub fn open_event(cluster:&str,key_id:&str,cursor:&Cursor,sealed:&[u8],key:&[u8;32])->Res<Event>{
+    if sealed.len()<28||sealed.len()>16*1024+28{return Err("Invalid sealed event size".into());}
+    let aad=event_aad(cluster,key_id,cursor)?;
+    let cipher=Aes256Gcm::new_from_slice(key).map_err(|_|"Invalid event key")?;
+    let plain=Zeroizing::new(cipher.decrypt(Nonce::from_slice(&sealed[..12]),Payload{msg:&sealed[12..],aad:&aad})
+        .map_err(|_|"Event authentication failed")?);
+    let e:Event=serde_json::from_slice(&plain).map_err(|_|io::Error::other("Invalid encrypted event encoding"))?;
+    e.verify()?;if event_cursor(&e)!=*cursor{return Err("Event context mismatch".into());}Ok(e)
+}
+impl Activity{
+    /// Trusted receiver derives the grant lookup from typed content.
+    pub fn owner_namespace(&self)->(&str,&str){
+        match self{
+            Self::BackupCommitted{backup}=>(&backup.owner,&backup.namespace),
+            Self::JobStarted{owner,namespace,..}|Self::JobCompleted{owner,namespace,..}=>(owner,namespace),
+        }
+    }
+}
+
 /// Local-only authorization is independently established, not inferred from
 /// cached cluster admin roles. Delegated offline grants must be bounded and
 /// tied to this node, with a trusted clock and explicit stale-ACL risk policy.

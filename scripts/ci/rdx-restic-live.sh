@@ -6,6 +6,7 @@ test "${GITHUB_ACTIONS:-}" = true && test "${RUNNER_ENVIRONMENT:-}" = github-hos
 W=$(mktemp -d)
 LOOP=""
 cleanup(){
+ if declare -F mb_server_stop >/dev/null;then mb_server_stop;fi
  if mountpoint -q "$W/borg-ro";then umount "$W/borg-ro";fi
  if mountpoint -q "$W/readonly";then umount "$W/readonly";fi
  if mountpoint -q "$W/media";then umount "$W/media";fi
@@ -17,6 +18,7 @@ mkdir -m 700 "$W/media" "$W/rdx" "$W/restic" "$W/source" "$W/repository" "$W/rea
 CLI="$(realpath rust/target/debug/multi-backup-native)"
 MB_TASK_HOST="$(realpath rust/target/debug/multi-backup-plugin-host)"
 source scripts/ci/signed-task-fixture.sh
+source scripts/ci/signed-admin-media-fixture.sh
 age-keygen -o "$W/key" >/dev/null 2>&1
 age-keygen -o "$W/wrong-key" >/dev/null 2>&1
 RECIPIENT=$(age-keygen -y "$W/key")
@@ -37,24 +39,28 @@ jq '.media_kind="optical"' "$W/rdx.json" > "$W/optical.json"
 MB_TASK_ROOT="$W/rdx";MB_TASK_ID=optical-rdx
 mb_sign_fixture optical-rdx rust/target/release/libmulti_backup_plugin_optical_rdx.so "$MB_TASK_ROOT" '["b-out","r-in"]'
 rdx_write(){
- mb_task b-out "$(jq -n --arg profile "$1" --arg a "$W/source/source.age" --arg i "$2" --argjson b "$CBYTES" --arg s "$CSHA" --arg c "$3" '{profile:$profile,filename:"archive-test.age",archive:$a,identity:$i,bytes:$b,sha256:$s,confirm:$c}')"
+ local runner="${4:-mb_task}"
+ "$runner" b-out "$(jq -n --arg profile "$1" --arg a "$W/source/source.age" --arg i "$2" --argjson b "$CBYTES" --arg s "$CSHA" --arg c "$3" '{profile:$profile,filename:"archive-test.age",archive:$a,identity:$i,bytes:$b,sha256:$s,confirm:$c}')"
 }
 CONF="NEW-MEDIA:$UUID:archive-test.age"
 if rdx_write "$W/optical.json" "$W/key" "$CONF" >/dev/null 2>&1;then echo 'FAIL optical unsupported scope';exit 1;fi
 if rdx_write "$W/rdx.json" "$W/wrong-key" "$CONF" >/dev/null 2>&1;then echo 'FAIL wrong key';exit 1;fi
 if rdx_write "$W/rdx.json" "$W/key" WRONG >/dev/null 2>&1;then echo 'FAIL wrong confirmation';exit 1;fi
-rdx_write "$W/rdx.json" "$W/key" "$CONF" | jq -e '.plugin=="optical-rdx" and .readback_verified'
+mb_server_start
+rdx_write "$W/rdx.json" "$W/key" "$CONF" mb_media_task | jq -e '.plugin=="optical-rdx" and .readback_verified'
 if rdx_write "$W/rdx.json" "$W/key" "$CONF" >/dev/null 2>&1;then echo 'FAIL duplicate RDX';exit 1;fi
 umount "$W/media";mount -o ro,nodev,nosuid,noexec "$LOOP" "$W/media"
 cmp "$W/source/source.age" "$W/media/archive-test.age"
 rdx_read(){
- mb_task r-in "$(jq -n --arg p "$W/rdx.json" --arg a "$W/rdx-recovered.age" --arg i "$1" --argjson b "$CBYTES" --arg s "$CSHA" '{profile:$p,filename:"archive-test.age",archive:$a,identity:$i,bytes:$b,sha256:$s}')"
+ local runner="${2:-mb_task}"
+ "$runner" r-in "$(jq -n --arg p "$W/rdx.json" --arg a "$W/rdx-recovered.age" --arg i "$1" --argjson b "$CBYTES" --arg s "$CSHA" '{profile:$p,filename:"archive-test.age",archive:$a,identity:$i,bytes:$b,sha256:$s}')"
 }
 if rdx_read "$W/wrong-key" >/dev/null 2>&1;then echo 'FAIL wrong recovery key';exit 1;fi
-rdx_read "$W/key" | jq -e '.age_authenticated and .media_kind=="rdx"'
+rdx_read "$W/key" mb_media_task | jq -e '.age_authenticated and .media_kind=="rdx"'
 cmp "$W/source/source.age" "$W/rdx-recovered.age"
 if mb_task r-out '{}' >/dev/null 2>&1;then echo 'FAIL unapproved role';exit 1;fi
 echo 'PASS signed RDX-class loop-mounted cartridge B-Out/R-In; physical and optical unqualified'
+mb_server_stop
 # Real native Restic repository; the worker reads only a separate read-only mount.
 printf '%s\n' 'disposable-ci-restic-password' > "$W/password"
 printf '%s\n' 'wrong-disposable-ci-password' > "$W/wrong-password"
@@ -80,7 +86,8 @@ jq --arg snapshot "$(printf '%064d' 0)" '.snapshot=$snapshot' "$W/restic.json" >
 MB_TASK_ROOT="$W/restic";MB_TASK_ID=restic-borg-import
 mb_sign_fixture restic-borg-import rust/target/release/libmulti_backup_plugin_restic_borg_import.so "$MB_TASK_ROOT" '["b-in","r-in"]'
 import(){
- mb_task b-in "$(jq -n --arg p "$1" --arg d "$W/import.age" --argjson b "${3:-$BYTES}" --arg s "$2" --arg r "$RECIPIENT" '{profile:$p,destination:$d,bytes:$b,sha256:$s,recipient:$r}')"
+ local runner="${4:-mb_task}"
+ "$runner" b-in "$(jq -n --arg p "$1" --arg d "$W/import.age" --argjson b "${3:-$BYTES}" --arg s "$2" --arg r "$RECIPIENT" '{profile:$p,destination:$d,bytes:$b,sha256:$s,recipient:$r}')"
 }
 if import "$W/rw.json" "$SHA" >/dev/null 2>&1;then echo 'FAIL writable repo';exit 1;fi
 if import "$W/wrong.json" "$SHA" >/dev/null 2>&1;then echo 'FAIL wrong repository key';exit 1;fi
@@ -90,14 +97,16 @@ for p in restic-link restic-dir restic-bad-id;do
 done
 if import "$W/restic.json" "$SHA" "$((BYTES+1))" >/dev/null 2>&1;then echo "FAIL Restic wrong size";exit 1;fi
 test ! -e "$W/import.age"
-import "$W/restic.json" "$SHA" | jq -e '.encrypted and .read_only and .engine=="restic"'
+mb_server_start
+import "$W/restic.json" "$SHA" "$BYTES" mb_media_task | jq -e '.encrypted and .read_only and .engine=="restic"'
 age -d -i "$W/key" "$W/import.age"|cmp "$W/source/proof.bin" -
 if import "$W/restic.json" "$SHA" >/dev/null 2>&1;then echo 'FAIL duplicate import';exit 1;fi
 recover(){
- mb_task r-in "$(jq -n --arg p "$W/restic-age.json" --arg d "$W/restic-recovered.age" --argjson b "$CBYTES" --arg s "$CSHA" --arg i "$1" '{profile:$p,destination:$d,bytes:$b,sha256:$s,identity:$i}')"
+ local runner="${2:-mb_task}"
+ "$runner" r-in "$(jq -n --arg p "$W/restic-age.json" --arg d "$W/restic-recovered.age" --argjson b "$CBYTES" --arg s "$CSHA" --arg i "$1" '{profile:$p,destination:$d,bytes:$b,sha256:$s,identity:$i}')"
 }
 if recover "$W/wrong-key" >/dev/null 2>&1;then echo 'FAIL wrong age key';exit 1;fi
-recover "$W/key"|jq -e '.age_authenticated and .read_only'
+recover "$W/key" mb_media_task|jq -e '.age_authenticated and .read_only'
 cmp "$W/source/source.age" "$W/restic-recovered.age"
 if mb_task b-out '{}' >/dev/null 2>&1;then echo 'FAIL unapproved role';exit 1;fi
 find "$W/repository" -type f -print0 | sort -z | xargs -0 sha256sum > "$W/after.sha"
@@ -126,20 +135,22 @@ borg_profile "$W/borg-ro" "$W/borg-password" "$(printf '%064d' 0)" /proof.bin "$
 borg_profile "$W/borg-repo" "$W/borg-password" "$BORG_ID" /proof.bin "$W/borg-rw.json"
 borg_profile "$W/borg-ro" "$W/wrong-password" "$BORG_ID" /proof.bin "$W/borg-wrong.json"
 borg_import(){
- mb_task b-in "$(jq -n --arg p "$1" --arg d "$W/borg-import.age" --argjson b "$BYTES" --arg s "$SHA" --arg r "$RECIPIENT" '{profile:$p,destination:$d,bytes:$b,sha256:$s,recipient:$r}')"
+ local runner="${2:-mb_task}"
+ "$runner" b-in "$(jq -n --arg p "$1" --arg d "$W/borg-import.age" --argjson b "$BYTES" --arg s "$SHA" --arg r "$RECIPIENT" '{profile:$p,destination:$d,bytes:$b,sha256:$s,recipient:$r}')"
 }
 for p in borg-bad-id borg-rw borg-wrong;do
  if borg_import "$W/$p.json" >/dev/null 2>&1;then echo "FAIL Borg negative case $p";exit 1;fi
 done
 test ! -e "$W/borg-import.age"
-borg_import "$W/borg.json"|jq -e '.encrypted and .read_only and .engine=="borg"'
+borg_import "$W/borg.json" mb_media_task|jq -e '.encrypted and .read_only and .engine=="borg"'
 age -d -i "$W/key" "$W/borg-import.age"|cmp "$W/source/proof.bin" -
 if borg_import "$W/borg.json" >/dev/null 2>&1;then echo 'FAIL Borg duplicate';exit 1;fi
 borg_recover(){
- mb_task r-in "$(jq -n --arg p "$W/borg-age.json" --arg d "$W/borg-recovered.age" --argjson b "$CBYTES" --arg s "$CSHA" --arg i "$1" '{profile:$p,destination:$d,bytes:$b,sha256:$s,identity:$i}')"
+ local runner="${2:-mb_task}"
+ "$runner" r-in "$(jq -n --arg p "$W/borg-age.json" --arg d "$W/borg-recovered.age" --argjson b "$CBYTES" --arg s "$CSHA" --arg i "$1" '{profile:$p,destination:$d,bytes:$b,sha256:$s,identity:$i}')"
 }
 if borg_recover "$W/wrong-key" >/dev/null 2>&1;then echo 'FAIL Borg wrong age identity';exit 1;fi
-borg_recover "$W/key"|jq -e '.age_authenticated and .read_only and .engine=="borg"'
+borg_recover "$W/key" mb_media_task|jq -e '.age_authenticated and .read_only and .engine=="borg"'
 cmp "$W/source/source.age" "$W/borg-recovered.age"
 find "$W/borg-repo" -type f -print0 | sort -z | xargs -0 sha256sum > "$W/borg-after.sha"
 cmp "$W/borg-before.sha" "$W/borg-after.sha"

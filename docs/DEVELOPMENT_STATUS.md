@@ -1,3 +1,10 @@
+## r362 — transactional offline reconciliation and media qualification tranche
+
+- r360 4/4 PASS; r361 Rust focused PASS, exact docs status checked before push. New receiver in rust-server/src/cluster_reconcile.rs, explicit isolated PostgreSQL schema, node/stream/epoch and current scope grant, sealed per-namespace event payload, immutable backup/job projection plus locked cursor in one transaction. Historical exact duplicate handling, gaps/forks/revoked grants reject, verify required sync standby WAL replay before ACK. Core event sealing/context binding. Controller authentication, key broker, live HTTP and legacy migration not wired; no new public route. 
+- Existing genuine PostgreSQL lab extended with actual Rust receiver/local-store restart, lost ACK, stale epoch, revoked grant, conflict rollback, independent physical standby and replacement proof. Reuse server-focused job, no standalone PG CI.
+- Extend signed RDX loop-media B-Out/R-In and Restic/Borg read-only B-In/R-In through hardened server route, preserving CLI negative tests. Separate CI fixture leaves existing scoped READY source pins unchanged. Four prospective roles remain LAB VERIFIED until exact real job evidence. No physical RDX/optical/Kopia qualification.
+- Counts unchanged: 214/284 functional, 208/284 signed, 32 independent/100 roles, 31 bridge/108, six static write roles, 27 planned/70; 94 historic READY +12 scoped READY*, 38 LAB VERIFIED, 34 Preview, 36 Candidate, 70 Planned. No merge/release; production cluster routes, true HA/fencing/EC, privacy and independent AgID remain blocking.
+
 ## r361 — configurable managed PostgreSQL copy count
 
 - Cluster admin only, default 2 standbys + primary, min 3 total/max enrolled membership. Pure revision-bound policy and placement planning, prefer sites, preserve verified copies, seed/catch-up before retirement, require sync protection, never lower desired count on shortage. Unit tests for authorization, bounds, stale revisions, scale up/down and unavailable capacity. Runtime DB CAS/controller and common UI remain pending; external HA externally managed. Offline catalogue on all servers unchanged.

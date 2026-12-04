@@ -33,3 +33,7 @@ All inter-server communication on one configurable HTTPS application origin/port
 ## Managed PostgreSQL replica count
 
 Cluster admin only via common Web UI, 1 primary + 2..N−1 standby replicas, default two standbys. Revision-bound authoritative policy, verified seeding/catch-up before retirement, preserve synchronous protection and failure domains; shortage blocks rather than reduces desired target. No extra DB ingress ports, no change to per-node local catalogue. External HA topology externally managed. See CLUSTER_IDENTITY_AND_DATABASE_HA.md.
+
+## Offline receiver durability
+
+Require authenticated enrolled peer, current epoch and namespace key grant, atomic encrypted event/projection/cursor and explicit synchronous standby WAL replay before ACK. Do not expose candidate schema or legacy unscoped routes as production endpoints. Preserve exact pending events on any failure.

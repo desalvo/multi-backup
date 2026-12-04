@@ -84,6 +84,11 @@ sql primary 25432 -c "SET statement_timeout='30s'; SET synchronous_commit=remote
 test "$(sql standby 25433 -c 'SELECT acl_revision FROM mb_ha_fixture WHERE id=1')" = 2
 if sql standby 25433 -c "UPDATE mb_ha_fixture SET marker='forbidden' WHERE id=1" >/dev/null 2>&1;then echo 'FAIL standby accepted write';exit 1;fi
 echo 'PASS physical standby seed verification, TLS streaming, read-only replica and synchronous acknowledged ACL revision'
+MB_OFFLINE_TEST_SOCKET="$W/primary-sock" cargo test --locked --manifest-path rust-server/Cargo.toml real_pg_offline_reconcile -- --ignored --nocapture
+wait_sql standby 25433 'SELECT head_seq FROM mb_offline_fixture.mb_sync_peers' 3
+wait_sql standby 25433 'SELECT count(*) FROM mb_offline_fixture.mb_sync_backups' 1
+wait_sql standby 25433 'SELECT completed FROM mb_offline_fixture.mb_sync_jobs' t
+echo 'PASS independent physical standby replay of offline catalogue projection and durable receipt cursor'
 # This is a MANUAL controlled promotion test after confirmed old primary stop,
 # not a distributed election or automatic failover implementation.
 "$PG/pg_ctl" -D "$P" -m fast -w stop >/dev/null
@@ -92,10 +97,12 @@ if "$PG/pg_ctl" -D "$P" status >/dev/null 2>&1;then echo 'FAIL old primary still
 "$PG/pg_ctl" -D "$S" -w promote >/dev/null
 test "$(sql standby 25433 -c 'SELECT pg_is_in_recovery()')" = f
 test "$(sql standby 25433 -c 'SELECT marker FROM mb_ha_fixture WHERE id=1')" = acknowledged
+test "$(sql standby 25433 -c 'SELECT head_seq FROM mb_offline_fixture.mb_sync_peers')" = 3
 sql standby 25433 -c "INSERT INTO mb_ha_fixture VALUES (2,3,'replacement')" >/dev/null
 seed "$R" 25433 mb_replacement 25434 replacement
 wait_sql standby 25433 "SELECT count(*) FROM pg_stat_replication r JOIN pg_stat_ssl s USING(pid) WHERE r.application_name='mb_replacement' AND r.state='streaming' AND s.ssl" 1
 wait_sql replacement 25434 "SELECT string_agg(marker,',' ORDER BY id) FROM mb_ha_fixture" acknowledged,replacement
+wait_sql replacement 25434 'SELECT count(*) FROM mb_offline_fixture.mb_sync_events' 3
 sql standby 25433 -c "ALTER SYSTEM SET synchronous_standby_names='ANY 1 (mb_replacement)'" >/dev/null
 sql standby 25433 -c 'SELECT pg_reload_conf()' >/dev/null
 wait_sql standby 25433 "SELECT count(*) FROM pg_stat_replication WHERE application_name='mb_replacement' AND sync_state='quorum'" 1
