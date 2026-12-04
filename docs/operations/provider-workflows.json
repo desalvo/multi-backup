@@ -99,16 +99,16 @@
   },
   "posix": {
     "it": {
-      "source": "Albero locale fermo, file regolari leggibili, store su percorso distinto; anche USB montato in modo sicuro.",
-      "backup": "Crea store age; usa backup posix→posix; seleziona sorgente, etichetta e verifica catena; output nuovo.",
-      "restore": "Seleziona ID e directory inesistente, ripristina tutto o selezione e confronta byte.",
-      "retention": "Usa list/info/protect/retention-preview/delete-backup/gc-preview/gc-collect; mai cancellare chunk a mano."
+      "source": "Albero locale fermo, file regolari leggibili, store su percorso distinto; anche USB montato in modo sicuro. r340: percorso dinamico candidato separato; percorso statico ancora presente. Modulo firmato Linux: profilo privato con provider, mount canonico esatto, source, fs_type e attestazione di consistenza. Lettura solo RO, scrittura solo RW; verifica mount ID e sorgente.",
+      "backup": "Crea store age; usa backup posix→posix; seleziona sorgente, etichetta e verifica catena; output nuovo. B-In cifra un file ordinario fissato da byte/SHA256 (8 MiB); B-Out autentica age e crea archive-*.age (16 MiB), conferma NEW-MOUNT:provider:mount-id:nome.",
+      "restore": "Seleziona ID e directory inesistente, ripristina tutto o selezione e confronta byte. R-In autentica il ciphertext e recupera in nuovo file age; R-Out verifica il plaintext in memoria e crea restored-* con rilettura indipendente. Nessuna sovrascrittura.",
+      "retention": "Usa list/info/protect/retention-preview/delete-backup/gc-preview/gc-collect; mai cancellare chunk a mano. Nessun purge automatico; output interrotto da riconciliare manualmente. Alberi completi, ACL, snapshot e qualifica reale non inclusi nel candidato."
     },
     "en": {
-      "source": "Quiescent local tree of readable regular files, separate store; safely mounted USB also possible.",
-      "backup": "Create age store; use posix→posix backup with source and label, verify chain; new output.",
-      "restore": "Choose ID and nonexistent directory, restore all or selected paths, compare bytes.",
-      "retention": "Use list/info/protect/retention-preview/delete-backup/gc-preview/gc-collect; never delete chunks manually."
+      "source": "Quiescent local tree of readable regular files, separate store; safely mounted USB also possible. r340: separate signed candidate path; static path remains. Linux signed module: private profile with provider, exact canonical mount, source, fs_type and consistency attestation. RO input/RW output; mount ID and source verified.",
+      "backup": "Create age store; use posix→posix backup with source and label, verify chain; new output. B-In seals one pinned regular file (8 MiB); B-Out authenticates age and creates archive-*.age (16 MiB), confirmation NEW-MOUNT:provider:mount-id:name.",
+      "restore": "Choose ID and nonexistent directory, restore all or selected paths, compare bytes. R-In authenticates ciphertext and recovers a new age file; R-Out verifies plaintext in memory and creates restored-* with independent readback. No overwrite.",
+      "retention": "Use list/info/protect/retention-preview/delete-backup/gc-preview/gc-collect; never delete chunks manually. No automatic purge; reconcile interrupted output manually. Whole trees, ACLs, snapshot orchestration and real field qualification remain outside this candidate."
     },
     "commands": [
       "plugins backup",
@@ -160,16 +160,16 @@
   },
   "nfs": {
     "it": {
-      "source": "Export NFSv3, mount kernel RO autorizzato e sorgente ferma; RW distinto per restore.",
-      "backup": "Verifica mount con probe, attesta snapshot/quiescenza; backup file regolari verso store; output archivio cifrato montato.",
-      "restore": "Ripristina in path nuovo su mount RW autorizzato; confronta contenuti, oppure recupera archivio montato.",
-      "retention": "Retention dello store; non cancellare file dell'export sorgente; non reclamare chunk manualmente."
+      "source": "Export NFSv3, mount kernel RO autorizzato e sorgente ferma; RW distinto per restore. r340: percorso dinamico candidato separato; percorso statico ancora presente. Modulo firmato Linux: profilo privato con provider, mount canonico esatto, source, fs_type e attestazione di consistenza. Lettura solo RO, scrittura solo RW; verifica mount ID e sorgente.",
+      "backup": "Verifica mount con probe, attesta snapshot/quiescenza; backup file regolari verso store; output archivio cifrato montato. B-In cifra un file ordinario fissato da byte/SHA256 (8 MiB); B-Out autentica age e crea archive-*.age (16 MiB), conferma NEW-MOUNT:provider:mount-id:nome.",
+      "restore": "Ripristina in path nuovo su mount RW autorizzato; confronta contenuti, oppure recupera archivio montato. R-In autentica il ciphertext e recupera in nuovo file age; R-Out verifica il plaintext in memoria e crea restored-* con rilettura indipendente. Nessuna sovrascrittura.",
+      "retention": "Retention dello store; non cancellare file dell'export sorgente; non reclamare chunk manualmente. Nessun purge automatico; output interrotto da riconciliare manualmente. Alberi completi, ACL, snapshot e qualifica reale non inclusi nel candidato."
     },
     "en": {
-      "source": "NFSv3 export, authorized kernel RO mount, quiescent source; separate RW restore mount.",
-      "backup": "Probe mount and attest quiescence; back up regular files to store; mounted ciphertext output.",
-      "restore": "Restore into new path on authorized RW mount and compare contents, or recover mounted archive.",
-      "retention": "Store retention only; do not delete source export files or manually reclaim chunks."
+      "source": "NFSv3 export, authorized kernel RO mount, quiescent source; separate RW restore mount. r340: separate signed candidate path; static path remains. Linux signed module: private profile with provider, exact canonical mount, source, fs_type and consistency attestation. RO input/RW output; mount ID and source verified.",
+      "backup": "Probe mount and attest quiescence; back up regular files to store; mounted ciphertext output. B-In seals one pinned regular file (8 MiB); B-Out authenticates age and creates archive-*.age (16 MiB), confirmation NEW-MOUNT:provider:mount-id:name.",
+      "restore": "Restore into new path on authorized RW mount and compare contents, or recover mounted archive. R-In authenticates ciphertext and recovers a new age file; R-Out verifies plaintext in memory and creates restored-* with independent readback. No overwrite.",
+      "retention": "Store retention only; do not delete source export files or manually reclaim chunks. No automatic purge; reconcile interrupted output manually. Whole trees, ACLs, snapshot orchestration and real field qualification remain outside this candidate."
     },
     "commands": [
       "plugins probe",
@@ -181,16 +181,16 @@
   },
   "smb": {
     "it": {
-      "source": "Share Samba SMB3.0 con CIFS autenticato, mount RO fermo; RW nuovo per restore.",
-      "backup": "Probe mount; acquisisci contenuti file regolari; B-Out archivio age e readback sul mount.",
-      "restore": "Ripristina in directory nuova sul mount RW; non presumere ACL/ADS conservati.",
-      "retention": "Retention dello store e gestione separata dei file age sullo share."
+      "source": "Share Samba SMB3.0 con CIFS autenticato, mount RO fermo; RW nuovo per restore. r340: percorso dinamico candidato separato; percorso statico ancora presente. Modulo firmato Linux: profilo privato con provider, mount canonico esatto, source, fs_type e attestazione di consistenza. Lettura solo RO, scrittura solo RW; verifica mount ID e sorgente.",
+      "backup": "Probe mount; acquisisci contenuti file regolari; B-Out archivio age e readback sul mount. B-In cifra un file ordinario fissato da byte/SHA256 (8 MiB); B-Out autentica age e crea archive-*.age (16 MiB), conferma NEW-MOUNT:provider:mount-id:nome.",
+      "restore": "Ripristina in directory nuova sul mount RW; non presumere ACL/ADS conservati. R-In autentica il ciphertext e recupera in nuovo file age; R-Out verifica il plaintext in memoria e crea restored-* con rilettura indipendente. Nessuna sovrascrittura.",
+      "retention": "Retention dello store e gestione separata dei file age sullo share. Nessun purge automatico; output interrotto da riconciliare manualmente. Alberi completi, ACL, snapshot e qualifica reale non inclusi nel candidato."
     },
     "en": {
-      "source": "Authenticated Samba SMB3.0 CIFS share, frozen RO mount; new RW restore mount.",
-      "backup": "Probe mount; import regular file contents; B-Out age archive and mounted readback.",
-      "restore": "Restore to new directory on RW mount; do not assume ACL/ADS preservation.",
-      "retention": "Store retention and separate age archive administration on share."
+      "source": "Authenticated Samba SMB3.0 CIFS share, frozen RO mount; new RW restore mount. r340: separate signed candidate path; static path remains. Linux signed module: private profile with provider, exact canonical mount, source, fs_type and consistency attestation. RO input/RW output; mount ID and source verified.",
+      "backup": "Probe mount; import regular file contents; B-Out age archive and mounted readback. B-In seals one pinned regular file (8 MiB); B-Out authenticates age and creates archive-*.age (16 MiB), confirmation NEW-MOUNT:provider:mount-id:name.",
+      "restore": "Restore to new directory on RW mount; do not assume ACL/ADS preservation. R-In authenticates ciphertext and recovers a new age file; R-Out verifies plaintext in memory and creates restored-* with independent readback. No overwrite.",
+      "retention": "Store retention and separate age archive administration on share. No automatic purge; reconcile interrupted output manually. Whole trees, ACLs, snapshot orchestration and real field qualification remain outside this candidate."
     },
     "commands": [
       "plugins probe",
@@ -202,16 +202,16 @@
   },
   "cephfs": {
     "it": {
-      "source": "CephFS mount esatto RO, snapshot congelato attestato esternamente, credenziali Ceph ristrette.",
-      "backup": "Probe mount e backup contenuti; archivio age nuovo su mount autorizzato con readback.",
-      "restore": "Recupero in directory nuova su mount RW separato; verifica byte; niente snapshot globale automatico.",
-      "retention": "Retention store; snapshot CephFS gestiti separatamente dall'operatore."
+      "source": "CephFS mount esatto RO, snapshot congelato attestato esternamente, credenziali Ceph ristrette. r340: percorso dinamico candidato separato; percorso statico ancora presente. Modulo firmato Linux: profilo privato con provider, mount canonico esatto, source, fs_type e attestazione di consistenza. Lettura solo RO, scrittura solo RW; verifica mount ID e sorgente.",
+      "backup": "Probe mount e backup contenuti; archivio age nuovo su mount autorizzato con readback. B-In cifra un file ordinario fissato da byte/SHA256 (8 MiB); B-Out autentica age e crea archive-*.age (16 MiB), conferma NEW-MOUNT:provider:mount-id:nome.",
+      "restore": "Recupero in directory nuova su mount RW separato; verifica byte; niente snapshot globale automatico. R-In autentica il ciphertext e recupera in nuovo file age; R-Out verifica il plaintext in memoria e crea restored-* con rilettura indipendente. Nessuna sovrascrittura.",
+      "retention": "Retention store; snapshot CephFS gestiti separatamente dall'operatore. Nessun purge automatico; output interrotto da riconciliare manualmente. Alberi completi, ACL, snapshot e qualifica reale non inclusi nel candidato."
     },
     "en": {
-      "source": "Exact RO CephFS mount, externally attested frozen snapshot, restricted Ceph credentials.",
-      "backup": "Probe mount and back up contents; new age archive on authorized mount with readback.",
-      "restore": "Recover to new directory on separate RW mount; verify bytes; no automatic global snapshot.",
-      "retention": "Store retention; CephFS snapshots separately managed by operator."
+      "source": "Exact RO CephFS mount, externally attested frozen snapshot, restricted Ceph credentials. r340: separate signed candidate path; static path remains. Linux signed module: private profile with provider, exact canonical mount, source, fs_type and consistency attestation. RO input/RW output; mount ID and source verified.",
+      "backup": "Probe mount and back up contents; new age archive on authorized mount with readback. B-In seals one pinned regular file (8 MiB); B-Out authenticates age and creates archive-*.age (16 MiB), confirmation NEW-MOUNT:provider:mount-id:name.",
+      "restore": "Recover to new directory on separate RW mount; verify bytes; no automatic global snapshot. R-In authenticates ciphertext and recovers a new age file; R-Out verifies plaintext in memory and creates restored-* with independent readback. No overwrite.",
+      "retention": "Store retention; CephFS snapshots separately managed by operator. No automatic purge; reconcile interrupted output manually. Whole trees, ACLs, snapshot orchestration and real field qualification remain outside this candidate."
     },
     "commands": [
       "plugins probe",
@@ -223,16 +223,16 @@
   },
   "glusterfs": {
     "it": {
-      "source": "Volume GlusterFS FUSE autorizzato e fermo; laboratorio single-node.",
-      "backup": "Probe mount RO, acquisisci file regolari full/inc in age; deposita ciphertext con nome nuovo.",
-      "restore": "Ripristina path RW nuovo e confronta byte; non ricreare topologia brick/GFID.",
-      "retention": "Retention store; gestione brick e snapshot esterna."
+      "source": "Volume GlusterFS FUSE autorizzato e fermo; laboratorio single-node. r340: percorso dinamico candidato separato; percorso statico ancora presente. Modulo firmato Linux: profilo privato con provider, mount canonico esatto, source, fs_type e attestazione di consistenza. Lettura solo RO, scrittura solo RW; verifica mount ID e sorgente.",
+      "backup": "Probe mount RO, acquisisci file regolari full/inc in age; deposita ciphertext con nome nuovo. B-In cifra un file ordinario fissato da byte/SHA256 (8 MiB); B-Out autentica age e crea archive-*.age (16 MiB), conferma NEW-MOUNT:provider:mount-id:nome.",
+      "restore": "Ripristina path RW nuovo e confronta byte; non ricreare topologia brick/GFID. R-In autentica il ciphertext e recupera in nuovo file age; R-Out verifica il plaintext in memoria e crea restored-* con rilettura indipendente. Nessuna sovrascrittura.",
+      "retention": "Retention store; gestione brick e snapshot esterna. Nessun purge automatico; output interrotto da riconciliare manualmente. Alberi completi, ACL, snapshot e qualifica reale non inclusi nel candidato."
     },
     "en": {
-      "source": "Authorized quiescent GlusterFS FUSE volume; single-node lab.",
-      "backup": "Probe RO mount, import regular files full/inc to age; store new ciphertext.",
-      "restore": "Restore to new RW path and compare bytes; no brick/GFID topology recreation.",
-      "retention": "Store retention; external brick and snapshot management."
+      "source": "Authorized quiescent GlusterFS FUSE volume; single-node lab. r340: separate signed candidate path; static path remains. Linux signed module: private profile with provider, exact canonical mount, source, fs_type and consistency attestation. RO input/RW output; mount ID and source verified.",
+      "backup": "Probe RO mount, import regular files full/inc to age; store new ciphertext. B-In seals one pinned regular file (8 MiB); B-Out authenticates age and creates archive-*.age (16 MiB), confirmation NEW-MOUNT:provider:mount-id:name.",
+      "restore": "Restore to new RW path and compare bytes; no brick/GFID topology recreation. R-In authenticates ciphertext and recovers a new age file; R-Out verifies plaintext in memory and creates restored-* with independent readback. No overwrite.",
+      "retention": "Store retention; external brick and snapshot management. No automatic purge; reconcile interrupted output manually. Whole trees, ACLs, snapshot orchestration and real field qualification remain outside this candidate."
     },
     "commands": [
       "plugins backup",
@@ -243,16 +243,16 @@
   },
   "lustre": {
     "it": {
-      "source": "Mount Lustre autorizzato, MDT/OST quiescenti; solo dati regolari nel perimetro qualificato.",
-      "backup": "Attesta sorgente stabile e acquisisci full; scrivi archivio age su mount separato.",
-      "restore": "Ripristina in directory nuova su mount RW; verifica byte, stripe e metadati non ricreati.",
-      "retention": "Retention store; gestione snapshot/topologia MDT/OST separata."
+      "source": "Mount Lustre autorizzato, MDT/OST quiescenti; solo dati regolari nel perimetro qualificato. r340: percorso dinamico candidato separato; percorso statico ancora presente. Modulo firmato Linux: profilo privato con provider, mount canonico esatto, source, fs_type e attestazione di consistenza. Lettura solo RO, scrittura solo RW; verifica mount ID e sorgente.",
+      "backup": "Attesta sorgente stabile e acquisisci full; scrivi archivio age su mount separato. B-In cifra un file ordinario fissato da byte/SHA256 (8 MiB); B-Out autentica age e crea archive-*.age (16 MiB), conferma NEW-MOUNT:provider:mount-id:nome.",
+      "restore": "Ripristina in directory nuova su mount RW; verifica byte, stripe e metadati non ricreati. R-In autentica il ciphertext e recupera in nuovo file age; R-Out verifica il plaintext in memoria e crea restored-* con rilettura indipendente. Nessuna sovrascrittura.",
+      "retention": "Retention store; gestione snapshot/topologia MDT/OST separata. Nessun purge automatico; output interrotto da riconciliare manualmente. Alberi completi, ACL, snapshot e qualifica reale non inclusi nel candidato."
     },
     "en": {
-      "source": "Authorized Lustre mount, quiescent MDT/OST; regular data only in qualified scope.",
-      "backup": "Attest stable source and acquire full backup; write age archive on separate mount.",
-      "restore": "Recover to new RW directory, verify bytes; stripes and metadata not recreated.",
-      "retention": "Store retention; MDT/OST snapshots and topology managed separately."
+      "source": "Authorized Lustre mount, quiescent MDT/OST; regular data only in qualified scope. r340: separate signed candidate path; static path remains. Linux signed module: private profile with provider, exact canonical mount, source, fs_type and consistency attestation. RO input/RW output; mount ID and source verified.",
+      "backup": "Attest stable source and acquire full backup; write age archive on separate mount. B-In seals one pinned regular file (8 MiB); B-Out authenticates age and creates archive-*.age (16 MiB), confirmation NEW-MOUNT:provider:mount-id:name.",
+      "restore": "Recover to new RW directory, verify bytes; stripes and metadata not recreated. R-In authenticates ciphertext and recovers a new age file; R-Out verifies plaintext in memory and creates restored-* with independent readback. No overwrite.",
+      "retention": "Store retention; MDT/OST snapshots and topology managed separately. No automatic purge; reconcile interrupted output manually. Whole trees, ACLs, snapshot orchestration and real field qualification remain outside this candidate."
     },
     "commands": [
       "plugins backup",
@@ -662,16 +662,16 @@
   },
   "sshfs": {
     "it": {
-      "source": "Mount FUSE SSHFS con host key fissata, sorgente RO ferma e RW separato.",
-      "backup": "Probe mount, acquisisci file regolari e deposita archivio age nuovo con readback.",
-      "restore": "Ripristina su directory nuova del mount RW o recupera archivio montato; verifica byte.",
-      "retention": "Retention store, non toccare sorgente SSHFS; ACL/xattr non garantiti."
+      "source": "Mount FUSE SSHFS con host key fissata, sorgente RO ferma e RW separato. r340: percorso dinamico candidato separato; percorso statico ancora presente. Modulo firmato Linux: profilo privato con provider, mount canonico esatto, source, fs_type e attestazione di consistenza. Lettura solo RO, scrittura solo RW; verifica mount ID e sorgente.",
+      "backup": "Probe mount, acquisisci file regolari e deposita archivio age nuovo con readback. B-In cifra un file ordinario fissato da byte/SHA256 (8 MiB); B-Out autentica age e crea archive-*.age (16 MiB), conferma NEW-MOUNT:provider:mount-id:nome.",
+      "restore": "Ripristina su directory nuova del mount RW o recupera archivio montato; verifica byte. R-In autentica il ciphertext e recupera in nuovo file age; R-Out verifica il plaintext in memoria e crea restored-* con rilettura indipendente. Nessuna sovrascrittura.",
+      "retention": "Retention store, non toccare sorgente SSHFS; ACL/xattr non garantiti. Nessun purge automatico; output interrotto da riconciliare manualmente. Alberi completi, ACL, snapshot e qualifica reale non inclusi nel candidato."
     },
     "en": {
-      "source": "SSHFS FUSE mount with pinned host key, quiescent RO source and separate RW target.",
-      "backup": "Probe mount, acquire regular files and store new age archive with readback.",
-      "restore": "Restore to new RW mount directory or recover mounted archive; verify bytes.",
-      "retention": "Store retention; do not touch SSHFS source; ACL/xattr not guaranteed."
+      "source": "SSHFS FUSE mount with pinned host key, quiescent RO source and separate RW target. r340: separate signed candidate path; static path remains. Linux signed module: private profile with provider, exact canonical mount, source, fs_type and consistency attestation. RO input/RW output; mount ID and source verified.",
+      "backup": "Probe mount, acquire regular files and store new age archive with readback. B-In seals one pinned regular file (8 MiB); B-Out authenticates age and creates archive-*.age (16 MiB), confirmation NEW-MOUNT:provider:mount-id:name.",
+      "restore": "Restore to new RW mount directory or recover mounted archive; verify bytes. R-In authenticates ciphertext and recovers a new age file; R-Out verifies plaintext in memory and creates restored-* with independent readback. No overwrite.",
+      "retention": "Store retention; do not touch SSHFS source; ACL/xattr not guaranteed. No automatic purge; reconcile interrupted output manually. Whole trees, ACLs, snapshot orchestration and real field qualification remain outside this candidate."
     },
     "commands": [
       "plugins probe",

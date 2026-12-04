@@ -1,3 +1,9 @@
+## r340 — nine signed mounted-filesystem modules in one batch
+
+- r339 exact d2bfaa3: Rust focused 47234057487, signed native contract 47234057508, RDX/Restic/Borg 47234057498 and source-bound documentation 47234057484 PASS.
+- Implement nine independently signed Linux mounted exact-file adapters (POSIX, NFS, SMB, CephFS, GlusterFS, Lustre, SSHFS, BeeGFS, OrangeFS) with fixed module identity, canonical exact mount, pinned source/type/descriptor mount ID, read-only attested input, 8 MiB plaintext / 16 MiB ciphertext, SHA256, age authentication, private local encrypted staging, explicit NEW-MOUNT confirmation, create-only output and independent readback. No automatic remote delete; interrupted output requires reconciliation. No whole-tree/incremental/ACL or cluster lease migration claimed.
+- Seven legacy modules are explicit bridge candidates; existing static jobs remain separate pending complete scheduler/lease/UI routing migration, no automatic fallback. BeeGFS and OrangeFS four roles each move planned to candidate; real providers still require field labs. Added actual local mount and existing NFS/SMB/GlusterFS lab integration plus negative cases and six native build targets. 25 independent modules/72 roles, 7 bridge modules/28 roles, 25 static-only/90 roles, 33 planned/94 roles. No READY/dynamic_qualified promotion. One batch commit, no merge or release; exact r340 CI pending.
+
 ## r339 — pinned Restic manifest and fail-closed migration validation
 
 - Verified exact r338 baeddf91: 30 successful push workflows, one successful PR documentation review, one intentionally skipped duplicate; corrected Galera 47232157810, Oracle Free 47232157498, raw disk 47232157381 and RDX/Restic/Borg 47232157362 PASS. Historical readiness remains unchanged.

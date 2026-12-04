@@ -322,5 +322,41 @@
       "restore": "R-In: identity instead of recipient; import existing age ciphertext only, digest and authentication checked; new destination.",
       "retention": "Original repository untouched; no prune/write. Restic lab verified, Borg 1.x candidate; whole trees, Kopia and Borg 2.x pending."
     }
+  },
+  "beegfs": {
+    "access": "hybrid",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "Modulo firmato Linux: profilo privato con provider, mount canonico esatto, source, fs_type e attestazione di consistenza. Lettura solo RO, scrittura solo RW; verifica mount ID e sorgente.",
+      "backup": "B-In cifra un file ordinario fissato da byte/SHA256 (8 MiB); B-Out autentica age e crea archive-*.age (16 MiB), conferma NEW-MOUNT:provider:mount-id:nome.",
+      "restore": "R-In autentica il ciphertext e recupera in nuovo file age; R-Out verifica il plaintext in memoria e crea restored-* con rilettura indipendente. Nessuna sovrascrittura.",
+      "retention": "Nessun purge automatico; output interrotto da riconciliare manualmente. Alberi completi, ACL, snapshot e qualifica reale non inclusi nel candidato."
+    },
+    "en": {
+      "source": "Linux signed module: private profile with provider, exact canonical mount, source, fs_type and consistency attestation. RO input/RW output; mount ID and source verified.",
+      "backup": "B-In seals one pinned regular file (8 MiB); B-Out authenticates age and creates archive-*.age (16 MiB), confirmation NEW-MOUNT:provider:mount-id:name.",
+      "restore": "R-In authenticates ciphertext and recovers a new age file; R-Out verifies plaintext in memory and creates restored-* with independent readback. No overwrite.",
+      "retention": "No automatic purge; reconcile interrupted output manually. Whole trees, ACLs, snapshot orchestration and real field qualification remain outside this candidate."
+    }
+  },
+  "orangefs": {
+    "access": "hybrid",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "Modulo firmato Linux: profilo privato con provider, mount canonico esatto, source, fs_type e attestazione di consistenza. Lettura solo RO, scrittura solo RW; verifica mount ID e sorgente.",
+      "backup": "B-In cifra un file ordinario fissato da byte/SHA256 (8 MiB); B-Out autentica age e crea archive-*.age (16 MiB), conferma NEW-MOUNT:provider:mount-id:nome.",
+      "restore": "R-In autentica il ciphertext e recupera in nuovo file age; R-Out verifica il plaintext in memoria e crea restored-* con rilettura indipendente. Nessuna sovrascrittura.",
+      "retention": "Nessun purge automatico; output interrotto da riconciliare manualmente. Alberi completi, ACL, snapshot e qualifica reale non inclusi nel candidato."
+    },
+    "en": {
+      "source": "Linux signed module: private profile with provider, exact canonical mount, source, fs_type and consistency attestation. RO input/RW output; mount ID and source verified.",
+      "backup": "B-In seals one pinned regular file (8 MiB); B-Out authenticates age and creates archive-*.age (16 MiB), confirmation NEW-MOUNT:provider:mount-id:name.",
+      "restore": "R-In authenticates ciphertext and recovers a new age file; R-Out verifies plaintext in memory and creates restored-* with independent readback. No overwrite.",
+      "retention": "No automatic purge; reconcile interrupted output manually. Whole trees, ACLs, snapshot orchestration and real field qualification remain outside this candidate."
+    }
   }
 }

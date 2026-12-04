@@ -351,3 +351,12 @@ fn signed_lifecycle_is_atomic_exact_and_separate_from_policy(){
     let scan=dp::scan(&root,&revoked).unwrap();
     assert!(scan.modules.is_empty()&&scan.rejected==0);
 }
+
+#[test]
+fn mounted_bridge_ids_are_explicit_and_never_implicitly_qualified(){
+    for &name in dp::BRIDGE_CATALOG_IDS{
+        let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
+        let (policy,_)=named_fixture(&root,1,name,vec!["b-in".into(),"b-out".into(),"r-in".into(),"r-out".into()]);
+        assert!(dp::verify(&root,name,&policy).is_ok());assert!(!dp::MIGRATED_CATALOG_IDS.contains(&name));
+    }
+}

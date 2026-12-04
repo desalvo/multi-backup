@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r339",
+  "revision": "r340",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -71,8 +71,11 @@
         "r-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate_with_legacy_bridge",
+      "static_execution_removed": false,
+      "module": "rust/plugins/posix",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim."
     },
     {
       "id": "s3",
@@ -107,8 +110,11 @@
         "r-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate_with_legacy_bridge",
+      "static_execution_removed": false,
+      "module": "rust/plugins/nfs",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim."
     },
     {
       "id": "smb",
@@ -119,8 +125,11 @@
         "r-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate_with_legacy_bridge",
+      "static_execution_removed": false,
+      "module": "rust/plugins/smb",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim."
     },
     {
       "id": "cephfs",
@@ -131,8 +140,11 @@
         "r-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate_with_legacy_bridge",
+      "static_execution_removed": false,
+      "module": "rust/plugins/cephfs",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim."
     },
     {
       "id": "glusterfs",
@@ -143,8 +155,11 @@
         "r-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate_with_legacy_bridge",
+      "static_execution_removed": false,
+      "module": "rust/plugins/glusterfs",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim."
     },
     {
       "id": "lustre",
@@ -155,8 +170,11 @@
         "r-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate_with_legacy_bridge",
+      "static_execution_removed": false,
+      "module": "rust/plugins/lustre",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim."
     },
     {
       "id": "gpfs",
@@ -401,8 +419,11 @@
         "r-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate_with_legacy_bridge",
+      "static_execution_removed": false,
+      "module": "rust/plugins/sshfs",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim."
     },
     {
       "id": "mail-server",
@@ -722,8 +743,11 @@
         "r-in",
         "r-out"
       ],
-      "migration": "planned_dynamic_only",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/beegfs",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim."
     },
     {
       "id": "orangefs",
@@ -734,8 +758,11 @@
         "r-in",
         "r-out"
       ],
-      "migration": "planned_dynamic_only",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/orangefs",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim."
     },
     {
       "id": "daos",

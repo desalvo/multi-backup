@@ -11,6 +11,11 @@ on:
       - 'rust/Cargo.toml'
       - 'rust/Cargo.lock'
       - 'scripts/test-real-network-filesystems-r042.sh'
+      - 'scripts/ci/mounted-family-roundtrip.sh'
+      - 'rust/plugins/mounted-file-common/**'
+      - 'rust/plugins/nfs/**'
+      - 'rust/plugins/smb/**'
+      - 'rust/plugins/glusterfs/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -43,6 +48,9 @@ jobs:
           test -c /dev/fuse || test "${{ matrix.protocol }}" != glusterfs
       - name: Compile actual Rust engine and native plugin dispatcher
         run: cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - name: Compile signed exact-file module for actual protocol
+        if: matrix.protocol == 'nfs' || matrix.protocol == 'smb' || matrix.protocol == 'glusterfs'
+        run: cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-${{ matrix.protocol }}
       - name: Verify real server and mount; encrypted FULL incremental and isolated restore
         env:
           RUNNER_ENVIRONMENT: github-hosted

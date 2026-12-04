@@ -458,11 +458,12 @@
       "qualification": "real client, snapshot/consistency, metadata limits",
       "tranche": 3,
       "role_status": {
-        "b-in": "planned",
-        "b-out": "planned",
-        "r-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "b-out": "candidate",
+        "r-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation": "Signed Linux exact mounted file module; 8/16 MiB bounded roles; actual provider service, full tree and metadata qualification pending."
     },
     {
       "id": "orangefs",
@@ -478,11 +479,12 @@
       "qualification": "real mount + distinct filesystem verification",
       "tranche": 3,
       "role_status": {
-        "b-in": "planned",
-        "b-out": "planned",
-        "r-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "b-out": "candidate",
+        "r-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation": "Signed Linux exact mounted file module; 8/16 MiB bounded roles; actual provider service, full tree and metadata qualification pending."
     },
     {
       "id": "daos",
@@ -1024,7 +1026,7 @@
   },
   "approved_on": "2026-12-03",
   "approval": "All proposed providers and roles approved by project owner; preserve scope and prioritization.",
-  "last_review_revision": "r321",
+  "last_review_revision": "r340",
   "status_definitions": {
     "planned": "Approved but not yet implemented",
     "candidate": "Native/CLI candidate; exact role qualification incomplete",

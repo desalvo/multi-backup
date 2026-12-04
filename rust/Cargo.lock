@@ -626,7 +626,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-beegfs"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-btrfs"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-cephfs"
 version = "0.1.0"
 dependencies = [
  "hex",
@@ -681,6 +709,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-glusterfs"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-http"
 version = "0.1.0"
 dependencies = [
@@ -723,6 +765,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-lustre"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-mail-server"
 version = "0.1.0"
 dependencies = [
@@ -735,12 +791,54 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-nfs"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-oracle"
 version = "0.1.0"
 dependencies = [
  "multi-backup-core",
  "serde",
  "serde_json",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-orangefs"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-posix"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
  "tempfile",
  "zeroize",
 ]
@@ -857,7 +955,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-smb"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-sqlite"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-sshfs"
 version = "0.1.0"
 dependencies = [
  "hex",

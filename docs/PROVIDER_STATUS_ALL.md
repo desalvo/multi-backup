@@ -1,4 +1,4 @@
-# Multi Backup r338 — complete status matrix
+# Multi Backup r340 — complete status matrix
 
 37 legacy runtime providers + 53 approved expansion providers. R=READY (bounded compiled scope), PV=Preview, L=lab_verified (not READY), C=candidate, PL=Planned, —=not applicable. The expansion matrix is not a signed runtime catalog. The exact compiled catalog will be validated by the source-bound CI export.
 
@@ -88,8 +88,8 @@
 | kDrive | PL | PL | PL | PL |
 | Storj native | PL | PL | PL | PL |
 | Sia | PL | PL | PL | PL |
-| BeeGFS | PL | PL | PL | PL |
-| OrangeFS / PVFS | PL | PL | PL | PL |
+| BeeGFS | C | C | C | C |
+| OrangeFS / PVFS | C | C | C | C |
 | DAOS | PL | PL | PL | PL |
 | dCache | PL | PL | PL | PL |
 | Optical / RDX media | — | L | L | — |
@@ -116,4 +116,4 @@ Evidence and per-provider scope: `PROVIDER_EXPANSION_BACKLOG.json`. Full combine
 
 ## Dynamic migration
 
-90 providers / 284 applicable roles. 23 independent dynamic candidates / 64 roles (21 candidates with previous signed laboratory evidence; MySQL Galera rerun pending). 32 legacy providers / 118 roles still compiled; 35 expansion providers / 102 roles planned. Expansion: 50 lab_verified, 4 candidate, 102 planned. Legacy scoped readiness: 94 READY, 34 Preview; mail-server historical READY is not dynamic production qualification. No provider is yet fully dynamic_qualified for production. See `PLUGIN_DYNAMIC_MIGRATION.json`.
+90 providers / 284 roles. 25 independent dynamic candidates / 72 roles (22 with prior scoped lab evidence), plus 7 explicit legacy bridge candidates / 28 roles; 25 other legacy static providers / 90 roles; 33 planned providers / 94 roles. Expansion: 50 lab_verified, 12 candidate, 94 planned. Historical legacy 94 READY / 34 Preview remains unchanged. No production dynamic_qualified. See `PLUGIN_DYNAMIC_MIGRATION.json`.

@@ -115,11 +115,15 @@ impl Policy{
 /// from the core. This is intentionally a code allowlist, not a mutable
 /// policy switch. A descriptor retained for documentation is not dispatch.
 pub const MIGRATED_CATALOG_IDS:&[&str]=&["mail-server","tape-library","postgresql","mysql","oracle"];
+/// Explicit development-only signed task candidates. They never replace or
+/// fall back to a static dispatch automatically; production gate blocks bridges.
+pub const BRIDGE_CATALOG_IDS:&[&str]=&["posix","nfs","smb","cephfs","glusterfs","lustre","sshfs"];
 fn catalog_role_allowed(m:&Manifest)->bool{
     if !crate::plugins::CATALOG.iter().any(|p|p.id==m.id){return true;}
     match m.id.as_str(){
         "mail-server"|"postgresql"|"mysql"|"oracle"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-out")),
         "tape-library"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-out"|"r-in")),
+        id if BRIDGE_CATALOG_IDS.contains(&id)=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out")),
         _=>false,
     }
 }
@@ -128,7 +132,7 @@ pub fn verify(root:&Path,plugin:&str,policy:&Policy)->Result<Verified>{
     if !id(plugin){return Err("Invalid module ID".into());}
     // Prevent shadowing the statically dispatched legacy providers until
     // those providers have explicitly migrated to the external contract.
-    if crate::plugins::CATALOG.iter().any(|p|p.id==plugin)&&!MIGRATED_CATALOG_IDS.contains(&plugin){
+    if crate::plugins::CATALOG.iter().any(|p|p.id==plugin)&&!MIGRATED_CATALOG_IDS.contains(&plugin)&&!BRIDGE_CATALOG_IDS.contains(&plugin){
         return Err("Module ID collides with compiled provider".into());
     }
     directory(root)?;

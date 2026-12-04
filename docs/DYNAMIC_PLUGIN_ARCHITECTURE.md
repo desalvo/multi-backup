@@ -177,3 +177,7 @@ continues to expose discovery only; a trusted local administrator must act.
 Windows/macOS lifecycle operations fail closed until ACL/atomicity qualified.
 
 Installation and update require --host TRUSTED_HOST; a signed but ABI-invalid module cannot replace the installed package. Stale private transaction state is reported as rejected inventory. Existing tasks must be drained by the administrator before an update; no automatic cancellation or rollback.
+
+## r340 mounted filesystem family
+
+Nine separate signed native packages share a Linux exact-file implementation outside the core. Seven legacy identifiers have explicit, compile-time development bridge authorization for the dedicated dynamic-task endpoint only. These are not fully extracted providers, and the migration inventory and production gate distinguish them from the removed static adapters. No automatic fallback or production promotion. New BeeGFS and OrangeFS modules require actual provider mount evidence; a local mount cannot impersonate them. All nine require pinned source, filesystem type, mount descriptor identity and read-only input or read-write output. Whole-tree scheduler routing, cluster lease fencing, filesystem metadata and protected field acceptance remain required before production.

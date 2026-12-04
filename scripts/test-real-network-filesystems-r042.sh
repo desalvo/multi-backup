@@ -263,3 +263,7 @@ if [[ "$PLUGIN" == gpfs ]];then
  echo "SCOPE: NFS/SMB client protocol only; NO IBM Storage Scale CES/native GPFS qualified"
 fi
 echo "NOT CERTIFIED: snapshot orchestration, complete ACL/xattr/UID/GID/mtime, network failover or production fencing"
+
+if [[ "$PLUGIN" != gpfs ]];then
+  bash scripts/ci/mounted-family-roundtrip.sh "$PLUGIN" "$RO" "$RW" "$WORK" "$KEY" "$ROOT/payload.bin"
+fi

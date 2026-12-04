@@ -79,6 +79,11 @@ def main():
     assert allow is not None
     ids=set(re.findall(r'"([a-z0-9-]+)"',allow.group(1)))
     assert ids=={p["id"] for p in actual if p["origin"]=="legacy" and p["static_execution_removed"]}
+    bridge=re.search(r'BRIDGE_CATALOG_IDS:&\[&str\]=&\[(.*?)\];',broker)
+    assert bridge is not None
+    bridge_ids=set(re.findall(r'"([a-z0-9-]+)"',bridge.group(1)))
+    assert not ids.intersection(bridge_ids)
+    assert bridge_ids=={p["id"] for p in actual if p["origin"]=="legacy" and p["migration"]=="dynamic_candidate_with_legacy_bridge"}
     assert "plugins dynamic-execute" in cli
     counts = collections.Counter()
     for p in actual:
@@ -87,7 +92,9 @@ def main():
         state = p["migration"]
         assert state in {"static_pending", "planned_dynamic_only", "dynamic_candidate_with_legacy_bridge",
                          "dynamic_candidate", "dynamic_qualified"}, p
-        if p["static_execution_removed"]:
+        if state=="dynamic_candidate_with_legacy_bridge":
+            assert p["origin"]=="legacy" and not p["static_execution_removed"], p
+        if p["static_execution_removed"] or state=="dynamic_candidate_with_legacy_bridge":
             module = p.get("module", "")
             assert module == "rust/plugins/" + p["id"], (p["id"], "invalid independent module path")
             assert (ROOT/module/"Cargo.toml").is_file(), (p["id"], "missing module manifest")
