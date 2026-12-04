@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r379",
+  "revision": "r380",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -1012,8 +1012,11 @@
         "b-in",
         "r-out"
       ],
-      "migration": "planned_dynamic_only",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/opensearch",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: quiesced filesystem snapshot repository TAR: index.latest, index-N, indices tree; no repository creation or live restore. No full service qualification."
     },
     {
       "id": "cassandra",
@@ -1022,8 +1025,11 @@
         "b-in",
         "r-out"
       ],
-      "migration": "planned_dynamic_only",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/cassandra",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: single-table SSTable TAR with schema.cql and paired Data.db/Statistics.db; no SSTable contents or topology verification. No full service qualification."
     },
     {
       "id": "clickhouse",
@@ -1047,8 +1053,11 @@
         "b-in",
         "r-out"
       ],
-      "migration": "planned_dynamic_only",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/influxdb",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: InfluxDB 2 backup directory TAR, JSON manifest and gzip payload; no nested inspection. No full service qualification."
     },
     {
       "id": "ldap",
@@ -1080,8 +1089,11 @@
         "b-in",
         "r-out"
       ],
-      "migration": "planned_dynamic_only",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/openstack",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .qcow2 artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: one offline exported QCOW2, header v2/v3 and bounded virtual size, no backing or external data file; no OpenStack API. No full service qualification."
     },
     {
       "id": "hyperv",
@@ -1090,8 +1102,11 @@
         "b-in",
         "r-out"
       ],
-      "migration": "planned_dynamic_only",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/hyperv",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .vhdx artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: one offline VHDX disk export, redundant header/region signatures only; no VSS, differencing validation or VM import. No full service qualification."
     },
     {
       "id": "libvirt",
@@ -1113,8 +1128,11 @@
         "b-in",
         "r-out"
       ],
-      "migration": "planned_dynamic_only",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/xen",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: offline XVA TAR with ova.xml and Ref:N chunks; no XAPI or live VM import. No full service qualification."
     },
     {
       "id": "container",
@@ -1123,8 +1141,11 @@
         "b-in",
         "r-out"
       ],
-      "migration": "planned_dynamic_only",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/container",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: one Docker-save-compatible image TAR, manifest/config/layers; no volumes, runtime state or automatic load. No full service qualification."
     },
     {
       "id": "registry",
@@ -1133,8 +1154,11 @@
         "b-in",
         "r-out"
       ],
-      "migration": "planned_dynamic_only",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/registry",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: OCI image-layout TAR, index descriptors and present SHA256 blobs verified; no recursive graph completeness, referrers, signatures or registry API. No full service qualification."
     },
     {
       "id": "gitlab",
@@ -1171,8 +1195,11 @@
         "b-in",
         "r-out"
       ],
-      "migration": "planned_dynamic_only",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/bitbucket",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .bundle artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: standalone Git bundle v2/v3 with explicit refs, no prerequisites and PACK signature; no Bitbucket API/metadata/LFS. No full service qualification."
     },
     {
       "id": "m365",
@@ -1201,8 +1228,11 @@
         "b-in",
         "r-out"
       ],
-      "migration": "planned_dynamic_only",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/imap",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .mbox artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: LF mbox with From delimiters and basic message headers; no UID/flags, IMAP authentication or remote writes. No full service qualification."
     },
     {
       "id": "cmis",

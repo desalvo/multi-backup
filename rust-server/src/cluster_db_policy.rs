@@ -1,7 +1,7 @@
 //! Durable managed PostgreSQL copy-policy candidate. No public route:
 //! caller MUST authenticate the immutable principal, obtain the current
 //! fenced epoch and own the authoritative primary connection.
-use multi_backup_core::{cluster_access::{ControlAction,Registry},cluster_database_ha::{CopyPolicy,Policy,PlacementNode,PlacementPlan,plan_copies}};
+use multi_backup_core::{cluster_access::{ControlAction,Registry},cluster_database_ha::{CopyPolicy,Identity,Policy,PlacementNode,PlacementPlan,plan_copies}};
 use std::collections::{BTreeMap,BTreeSet};
 use postgres::{Client,Transaction};
 use serde::Serialize;
@@ -82,6 +82,13 @@ pub fn view(db:&mut Client,authority:Authority<'_>)->Res<View>{
  tx.batch_execute("SET LOCAL statement_timeout='30s'; SET LOCAL lock_timeout='10s'")?;
  let v=load(&mut tx,authority)?.view();tx.commit()?;Ok(v)
 }
+/// Query actual primary control-file identity. Requires trusted DB connection.
+/// Never infer physical identity from replication application name.
+fn primary_identity(tx:&mut Transaction<'_>)->Res<Identity>{
+ let row=tx.query_one("SELECT (pg_control_system()).system_identifier::text,current_setting('server_version_num')::integer/10000,(pg_control_checkpoint()).timeline_id,pg_is_in_recovery()",&[])?;
+ if row.get::<_,bool>(3){return Err("Authoritative primary required".into());}
+ Ok(Identity{system_identifier:row.get::<_,String>(0).parse()?,major:u16::try_from(row.get::<_,i32>(1))?,timeline:u32::try_from(row.get::<_,i32>(2))?})
+}
 /// Revision-bound read-only preview. The controller must authenticate each
 /// observation and node-to-application mapping independently; application
 /// names alone are NOT peer authentication. No caller-supplied HTTP inputs,
@@ -96,6 +103,7 @@ pub fn preview_placement(db:&mut Client,authority:Authority<'_>,registry_revisio
  if !state.managed||registry_revision!=state.registry.revision||policy_revision!=state.policy.revision||
     policy.synchronous_standbys!=state.sync{return Err("Current managed policy and registry revisions required".into());}
  require_sync(&mut tx,state.sync)?;
+ if primary_identity(&mut tx)?!=policy.expected{return Err("Primary database identity or timeline mismatch".into());}
  if trusted_apps.len()>4096{return Err("Too many trusted application mappings".into());}
  let mut names=BTreeSet::new();
  for (node,app) in trusted_apps{
@@ -104,14 +112,21 @@ pub fn preview_placement(db:&mut Client,authority:Authority<'_>,registry_revisio
         return Err("Invalid or ambiguous trusted replication application mapping".into());
     }
  }
- let rows=tx.query("SELECT application_name,count(*) FROM pg_stat_replication WHERE state='streaming' AND sync_state IN ('sync','quorum') GROUP BY application_name",&[])?;
- let mut live=BTreeSet::new();
+ let rows=tx.query("SELECT r.application_name,(r.replay_lsn-'0/0'::pg_lsn)::text,COALESCE(s.ssl,false) FROM pg_stat_replication r LEFT JOIN pg_stat_ssl s USING(pid) WHERE r.state='streaming' AND r.sync_state IN ('sync','quorum')",&[])?;
+ let mut live=BTreeMap::new();
  for row in rows{
-    let name:String=row.get(0);
-    if name.is_empty()||row.get::<_,i64>(1)!=1{return Err("Ambiguous live synchronous application name".into());}
-    live.insert(name);
+    let name:String=row.get(0);let lsn:Option<String>=row.get(1);
+    let replay=lsn.ok_or("Missing synchronous replay LSN")?.parse::<u64>()?;
+    if name.is_empty()||!row.get::<_,bool>(2)||live.insert(name,replay).is_some(){return Err("Ambiguous or non-TLS synchronous application".into());}
  }
- let sync_nodes=trusted_apps.iter().filter(|(_,app)|live.contains(*app)).map(|(node,_)|node.clone()).collect::<BTreeSet<_>>();
+ let sync_nodes=trusted_apps.iter().filter(|(_,app)|live.get(*app).is_some_and(|lsn|*lsn>=policy.durable_lsn)).map(|(node,_)|node.clone()).collect::<BTreeSet<_>>();
+ for o in observations{
+    if let Some(app)=trusted_apps.get(&o.node){
+        if let (Some(observed),Some(actual))=(o.replica.as_ref(),live.get(app)){
+            if observed.replay_lsn>*actual{return Err("Claimed replica replay exceeds actual primary observation".into());}
+        }
+    }
+ }
  if sync_nodes.len()<state.sync{return Err("Trusted synchronous peer mapping incomplete".into());}
  let plan=plan_copies(&state.policy,&state.registry,policy,primary,observations,&sync_nodes)?;
  let settings=state.view();tx.commit()?;Ok(PlacementPreview{settings,plan})
@@ -177,8 +192,10 @@ mod tests{
     // Actual live synchronous application names are cross-checked against
     // a trusted fixture mapping; per-node replay/identity observations here
     // are synthetic. This does not qualify a distributed identity broker.
-    use multi_backup_core::cluster_database_ha::{Identity,Replica};
-    let policy=Policy{expected:Identity{system_identifier:42,major:16,timeline:1},durable_lsn:100,synchronous_standbys:2};
+    use multi_backup_core::cluster_database_ha::Replica;
+    let mut identity_tx=db.transaction().unwrap();
+    let identity=primary_identity(&mut identity_tx).unwrap();identity_tx.commit().unwrap();
+    let policy=Policy{expected:identity,durable_lsn:100,synchronous_standbys:2};
     let nodes=vec![
         PlacementNode{node:"n2".into(),eligible:true,existing_standby:true,replica:Some(Replica{node:"n2".into(),identity:policy.expected.clone(),replay_lsn:100,streaming:true,in_recovery:true,checksum_verified:true,snapshot_verified:true,writer_fenced:true})},
         PlacementNode{node:"n3".into(),eligible:true,existing_standby:true,replica:Some(Replica{node:"n3".into(),identity:policy.expected.clone(),replay_lsn:100,streaming:true,in_recovery:true,checksum_verified:true,snapshot_verified:true,writer_fenced:true})},
@@ -191,6 +208,12 @@ mod tests{
     assert!(preview_placement(&mut db,authority,rr,0,"n1",&policy,&nodes,&apps).is_err());
     assert!(preview_placement(&mut db,authority,rr-1,1,"n1",&policy,&nodes,&apps).is_err());
     assert!(preview_placement(&mut db,Authority{actor:"user",..authority},rr,1,"n1",&policy,&nodes,&apps).is_err());
+    let mut foreign=policy.clone();foreign.expected.system_identifier=foreign.expected.system_identifier.wrapping_add(1);
+    assert!(preview_placement(&mut db,authority,rr,1,"n1",&foreign,&nodes,&apps).is_err());
+    let mut future=policy.clone();future.durable_lsn=u64::MAX;
+    assert!(preview_placement(&mut db,authority,rr,1,"n1",&future,&nodes,&apps).is_err());
+    let mut exaggerated=nodes.clone();exaggerated[0].replica.as_mut().unwrap().replay_lsn=u64::MAX;
+    assert!(preview_placement(&mut db,authority,rr,1,"n1",&policy,&exaggerated,&apps).is_err());
     let mut bad=apps.clone();bad.insert("n3".into(),"mb_standby".into());
     assert!(preview_placement(&mut db,authority,rr,1,"n1",&policy,&nodes,&bad).is_err());
     bad.insert("n3".into(),"missing".into());

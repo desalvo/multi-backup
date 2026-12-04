@@ -1512,9 +1512,11 @@
       "qualification": "native snapshots and repository permissions; isolated restore",
       "tranche": 3,
       "role_status": {
-        "b-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: quiesced filesystem snapshot repository TAR: index.latest, index-N, indices tree; no repository creation or live restore. No full service qualification.",
+      "evidence": "r380 independent signed artifact handoff candidate, synthetic format fixtures except native qemu-img and git bundle tools; protected admin roundtrip CI pending. No genuine provider service acceptance."
     },
     {
       "id": "cassandra",
@@ -1528,9 +1530,11 @@
       "qualification": "sstable snapshots, schema and topology",
       "tranche": 3,
       "role_status": {
-        "b-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: single-table SSTable TAR with schema.cql and paired Data.db/Statistics.db; no SSTable contents or topology verification. No full service qualification.",
+      "evidence": "r380 independent signed artifact handoff candidate, synthetic format fixtures except native qemu-img and git bundle tools; protected admin roundtrip CI pending. No genuine provider service acceptance."
     },
     {
       "id": "clickhouse",
@@ -1614,9 +1618,11 @@
       "qualification": "version-aware native backup/restore",
       "tranche": 3,
       "role_status": {
-        "b-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: InfluxDB 2 backup directory TAR, JSON manifest and gzip payload; no nested inspection. No full service qualification.",
+      "evidence": "r380 independent signed artifact handoff candidate, synthetic format fixtures except native qemu-img and git bundle tools; protected admin roundtrip CI pending. No genuine provider service acceptance."
     },
     {
       "id": "ldap",
@@ -1715,9 +1721,11 @@
       "qualification": "volume/image backup and VM reconstruction, separate Swift transport",
       "tranche": 3,
       "role_status": {
-        "b-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .qcow2 artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: one offline exported QCOW2, header v2/v3 and bounded virtual size, no backing or external data file; no OpenStack API. No full service qualification.",
+      "evidence": "r380 independent signed artifact handoff candidate, synthetic format fixtures except native qemu-img and git bundle tools; protected admin roundtrip CI pending. No genuine provider service acceptance."
     },
     {
       "id": "hyperv",
@@ -1731,9 +1739,11 @@
       "qualification": "VSS/export, checkpoints, new isolated VM",
       "tranche": 3,
       "role_status": {
-        "b-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .vhdx artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: one offline VHDX disk export, redundant header/region signatures only; no VSS, differencing validation or VM import. No full service qualification.",
+      "evidence": "r380 independent signed artifact handoff candidate, synthetic format fixtures except native qemu-img and git bundle tools; protected admin roundtrip CI pending. No genuine provider service acceptance."
     },
     {
       "id": "libvirt",
@@ -1817,9 +1827,11 @@
       "qualification": "XAPI export, snapshot, isolated import",
       "tranche": 3,
       "role_status": {
-        "b-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: offline XVA TAR with ova.xml and Ref:N chunks; no XAPI or live VM import. No full service qualification.",
+      "evidence": "r380 independent signed artifact handoff candidate, synthetic format fixtures except native qemu-img and git bundle tools; protected admin roundtrip CI pending. No genuine provider service acceptance."
     },
     {
       "id": "container",
@@ -1833,9 +1845,11 @@
       "qualification": "container config, volumes, images, no live database claim",
       "tranche": 3,
       "role_status": {
-        "b-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: one Docker-save-compatible image TAR, manifest/config/layers; no volumes, runtime state or automatic load. No full service qualification.",
+      "evidence": "r380 independent signed artifact handoff candidate, synthetic format fixtures except native qemu-img and git bundle tools; protected admin roundtrip CI pending. No genuine provider service acceptance."
     },
     {
       "id": "registry",
@@ -1849,9 +1863,11 @@
       "qualification": "digest-pinned manifests, blobs, multi-arch, referrers/signatures",
       "tranche": 3,
       "role_status": {
-        "b-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: OCI image-layout TAR, index descriptors and present SHA256 blobs verified; no recursive graph completeness, referrers, signatures or registry API. No full service qualification.",
+      "evidence": "r380 independent signed artifact handoff candidate, synthetic format fixtures except native qemu-img and git bundle tools; protected admin roundtrip CI pending. No genuine provider service acceptance."
     },
     {
       "id": "gitlab",
@@ -1901,9 +1917,11 @@
       "qualification": "repository and API metadata; dedicated account",
       "tranche": 3,
       "role_status": {
-        "b-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .bundle artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: standalone Git bundle v2/v3 with explicit refs, no prerequisites and PACK signature; no Bitbucket API/metadata/LFS. No full service qualification.",
+      "evidence": "r380 independent signed artifact handoff candidate, synthetic format fixtures except native qemu-img and git bundle tools; protected admin roundtrip CI pending. No genuine provider service acceptance."
     },
     {
       "id": "m365",
@@ -1949,9 +1967,11 @@
       "qualification": "mailbox IDs, flags and message fidelity; no universal UID preservation",
       "tranche": 3,
       "role_status": {
-        "b-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .mbox artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: LF mbox with From delimiters and basic message headers; no UID/flags, IMAP authentication or remote writes. No full service qualification.",
+      "evidence": "r380 independent signed artifact handoff candidate, synthetic format fixtures except native qemu-img and git bundle tools; protected admin roundtrip CI pending. No genuine provider service acceptance."
     },
     {
       "id": "cmis",

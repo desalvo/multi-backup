@@ -686,6 +686,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-bitbucket"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-box"
 version = "0.1.0"
 dependencies = [
@@ -717,6 +732,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-cassandra"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-cephfs"
 version = "0.1.0"
 dependencies = [
@@ -740,6 +770,21 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-container"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
  "tempfile",
  "zeroize",
 ]
@@ -962,6 +1007,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-hyperv"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-icloud"
 version = "0.1.0"
 dependencies = [
@@ -971,6 +1031,36 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-imap"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-influxdb"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
  "tempfile",
  "zeroize",
 ]
@@ -1141,6 +1231,36 @@ dependencies = [
  "tempfile",
  "ureq",
  "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-opensearch"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-openstack"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
  "zeroize",
 ]
 
@@ -1358,6 +1478,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-registry"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-removable"
 version = "0.1.0"
 dependencies = [
@@ -1534,6 +1669,21 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-xen"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
  "tempfile",
  "zeroize",
 ]

@@ -30,7 +30,11 @@
         "rust-server/src/cluster_shard_https.rs",
         "rust/src/cluster_repair_stage.rs",
         "rust-server/src/cluster_vault_catalog.rs",
-        "rust-server/src/cluster_vault_retention.rs"
+        "rust-server/src/cluster_vault_retention.rs",
+        "rust/plugins/bounded-artifact-common/format.rs",
+        "scripts/ci/bounded-artifact-live.sh",
+        "scripts/ci/bounded-artifact-fixture.py",
+        ".github/workflows/bounded-artifact-live.yml"
       ],
       "review": null
     },
@@ -66,7 +70,11 @@
         "rust-server/src/cluster_shard_https.rs",
         "rust/src/cluster_repair_stage.rs",
         "rust-server/src/cluster_vault_catalog.rs",
-        "rust-server/src/cluster_vault_retention.rs"
+        "rust-server/src/cluster_vault_retention.rs",
+        "rust/plugins/bounded-artifact-common/format.rs",
+        "scripts/ci/bounded-artifact-live.sh",
+        "scripts/ci/bounded-artifact-fixture.py",
+        ".github/workflows/bounded-artifact-live.yml"
       ],
       "review": null
     },
@@ -172,7 +180,11 @@
         "rust-server/src/cluster_shard_https.rs",
         "rust/src/cluster_repair_stage.rs",
         "rust-server/src/cluster_vault_catalog.rs",
-        "rust-server/src/cluster_vault_retention.rs"
+        "rust-server/src/cluster_vault_retention.rs",
+        "rust/plugins/bounded-artifact-common/format.rs",
+        "scripts/ci/bounded-artifact-live.sh",
+        "scripts/ci/bounded-artifact-fixture.py",
+        ".github/workflows/bounded-artifact-live.yml"
       ],
       "review": null
     },
@@ -187,7 +199,12 @@
         "rust/src/dynamic_plugins.rs",
         "rust/plugins/mounted-file-common/adapter.rs",
         "rust/tests/dynamic_plugins.rs",
-        "scripts/ci/mounted-family-live.sh"
+        "scripts/ci/mounted-family-live.sh",
+        "rust/plugins/bounded-artifact-common/format.rs",
+        "scripts/ci/bounded-artifact-live.sh",
+        "scripts/ci/bounded-artifact-fixture.py",
+        ".github/workflows/bounded-artifact-live.yml",
+        "rust-server/src/cluster_db_policy.rs"
       ],
       "review": null
     },
@@ -257,7 +274,11 @@
         "rust-server/src/cluster_shard_https.rs",
         "rust/src/cluster_repair_stage.rs",
         "rust-server/src/cluster_vault_catalog.rs",
-        "rust-server/src/cluster_vault_retention.rs"
+        "rust-server/src/cluster_vault_retention.rs",
+        "rust/plugins/bounded-artifact-common/format.rs",
+        "scripts/ci/bounded-artifact-live.sh",
+        "scripts/ci/bounded-artifact-fixture.py",
+        ".github/workflows/bounded-artifact-live.yml"
       ],
       "review": null
     },
@@ -313,7 +334,12 @@
         "rust/plugins/mounted-file-common/adapter.rs",
         "rust/src/dynamic_plugins.rs",
         "rust/tests/dynamic_plugins.rs",
-        "scripts/ci/mounted-family-live.sh"
+        "scripts/ci/mounted-family-live.sh",
+        "rust/plugins/bounded-artifact-common/format.rs",
+        "scripts/ci/bounded-artifact-live.sh",
+        "scripts/ci/bounded-artifact-fixture.py",
+        ".github/workflows/bounded-artifact-live.yml",
+        "rust-server/src/cluster_db_policy.rs"
       ],
       "review": null
     },
@@ -361,7 +387,11 @@
         "rust-server/src/cluster_shard_https.rs",
         "rust/src/cluster_repair_stage.rs",
         "rust-server/src/cluster_vault_catalog.rs",
-        "rust-server/src/cluster_vault_retention.rs"
+        "rust-server/src/cluster_vault_retention.rs",
+        "rust/plugins/bounded-artifact-common/format.rs",
+        "scripts/ci/bounded-artifact-live.sh",
+        "scripts/ci/bounded-artifact-fixture.py",
+        ".github/workflows/bounded-artifact-live.yml"
       ],
       "review": null
     },
@@ -447,7 +477,11 @@
         "rust-server/src/cluster_shard_https.rs",
         "rust/src/cluster_repair_stage.rs",
         "rust-server/src/cluster_vault_catalog.rs",
-        "rust-server/src/cluster_vault_retention.rs"
+        "rust-server/src/cluster_vault_retention.rs",
+        "rust/plugins/bounded-artifact-common/format.rs",
+        "scripts/ci/bounded-artifact-live.sh",
+        "scripts/ci/bounded-artifact-fixture.py",
+        ".github/workflows/bounded-artifact-live.yml"
       ],
       "review": null
     },
@@ -481,7 +515,12 @@
       "status": "pending_review",
       "existing_evidence_candidates": [
         ".github/workflows/build-rust-release.yml",
-        "rust/src/dynamic_plugins.rs"
+        "rust/src/dynamic_plugins.rs",
+        "rust/plugins/bounded-artifact-common/format.rs",
+        "scripts/ci/bounded-artifact-live.sh",
+        "scripts/ci/bounded-artifact-fixture.py",
+        ".github/workflows/bounded-artifact-live.yml",
+        "rust-server/src/cluster_db_policy.rs"
       ],
       "review": null
     },
@@ -531,7 +570,11 @@
         "rust-server/src/cluster_shard_https.rs",
         "rust/src/cluster_repair_stage.rs",
         "rust-server/src/cluster_vault_catalog.rs",
-        "rust-server/src/cluster_vault_retention.rs"
+        "rust-server/src/cluster_vault_retention.rs",
+        "rust/plugins/bounded-artifact-common/format.rs",
+        "scripts/ci/bounded-artifact-live.sh",
+        "scripts/ci/bounded-artifact-fixture.py",
+        ".github/workflows/bounded-artifact-live.yml"
       ],
       "review": null
     },

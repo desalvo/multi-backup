@@ -556,5 +556,185 @@
       "restore": "R-Out new authenticated verified TAR, external operator restore.",
       "retention": "8 MiB maximum, synthetic fixture; service restore, registry/artifacts, secrets, consistency and other OS unqualified. r378: synthetic layout and both admin routes verified; real service unqualified."
     }
+  },
+  "opensearch": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "File privato .tar prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. TAR repository snapshot quiescente: index.latest, index-N, indices; nessun restore live.",
+      "backup": "B-In: profilo privato, RAM non swappabile, ispezione strutturale limitata, cifratura age e SHA, massimo 8 MiB.",
+      "restore": "R-Out: nuovo file .tar, conferma NEW-OPENSEARCH-ARCHIVE con percorso esatto, age e rilettura; import esterno.",
+      "retention": "Candidato, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta."
+    },
+    "en": {
+      "source": "Private operator-produced quiesced .tar artifact, independently pinned bytes/SHA. quiesced filesystem snapshot repository TAR: index.latest, index-N, indices tree; no repository creation or live restore.",
+      "backup": "B-In: private profile, nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
+      "restore": "R-Out: new .tar file, exact NEW-OPENSEARCH-ARCHIVE confirmation and readback; external import.",
+      "retention": "Candidate, no real provider service qualification, no delete or overwrite; keep artifact and receipt."
+    }
+  },
+  "cassandra": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "File privato .tar prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. TAR SSTable tabella singola con schema.cql e Data.db/Statistics.db; nessuna verifica interna o topologia.",
+      "backup": "B-In: profilo privato, RAM non swappabile, ispezione strutturale limitata, cifratura age e SHA, massimo 8 MiB.",
+      "restore": "R-Out: nuovo file .tar, conferma NEW-CASSANDRA-ARCHIVE con percorso esatto, age e rilettura; import esterno.",
+      "retention": "Candidato, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta."
+    },
+    "en": {
+      "source": "Private operator-produced quiesced .tar artifact, independently pinned bytes/SHA. single-table SSTable TAR with schema.cql and paired Data.db/Statistics.db; no SSTable contents or topology verification.",
+      "backup": "B-In: private profile, nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
+      "restore": "R-Out: new .tar file, exact NEW-CASSANDRA-ARCHIVE confirmation and readback; external import.",
+      "retention": "Candidate, no real provider service qualification, no delete or overwrite; keep artifact and receipt."
+    }
+  },
+  "influxdb": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "File privato .tar prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. TAR directory backup InfluxDB 2, manifest JSON e gzip; niente ispezione annidata.",
+      "backup": "B-In: profilo privato, RAM non swappabile, ispezione strutturale limitata, cifratura age e SHA, massimo 8 MiB.",
+      "restore": "R-Out: nuovo file .tar, conferma NEW-INFLUXDB-ARCHIVE con percorso esatto, age e rilettura; import esterno.",
+      "retention": "Candidato, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta."
+    },
+    "en": {
+      "source": "Private operator-produced quiesced .tar artifact, independently pinned bytes/SHA. InfluxDB 2 backup directory TAR, JSON manifest and gzip payload; no nested inspection.",
+      "backup": "B-In: private profile, nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
+      "restore": "R-Out: new .tar file, exact NEW-INFLUXDB-ARCHIVE confirmation and readback; external import.",
+      "retention": "Candidate, no real provider service qualification, no delete or overwrite; keep artifact and receipt."
+    }
+  },
+  "openstack": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "File privato .qcow2 prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. QCOW2 offline, header v2/v3, dimensione virtuale limitata, niente backing/data file esterno o API OpenStack.",
+      "backup": "B-In: profilo privato, RAM non swappabile, ispezione strutturale limitata, cifratura age e SHA, massimo 8 MiB.",
+      "restore": "R-Out: nuovo file .qcow2, conferma NEW-OPENSTACK-ARCHIVE con percorso esatto, age e rilettura; import esterno.",
+      "retention": "Candidato, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta."
+    },
+    "en": {
+      "source": "Private operator-produced quiesced .qcow2 artifact, independently pinned bytes/SHA. one offline exported QCOW2, header v2/v3 and bounded virtual size, no backing or external data file; no OpenStack API.",
+      "backup": "B-In: private profile, nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
+      "restore": "R-Out: new .qcow2 file, exact NEW-OPENSTACK-ARCHIVE confirmation and readback; external import.",
+      "retention": "Candidate, no real provider service qualification, no delete or overwrite; keep artifact and receipt."
+    }
+  },
+  "hyperv": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "File privato .vhdx prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. disco VHDX offline, firme header/region; niente VSS, verifica differencing o import VM.",
+      "backup": "B-In: profilo privato, RAM non swappabile, ispezione strutturale limitata, cifratura age e SHA, massimo 8 MiB.",
+      "restore": "R-Out: nuovo file .vhdx, conferma NEW-HYPERV-ARCHIVE con percorso esatto, age e rilettura; import esterno.",
+      "retention": "Candidato, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta."
+    },
+    "en": {
+      "source": "Private operator-produced quiesced .vhdx artifact, independently pinned bytes/SHA. one offline VHDX disk export, redundant header/region signatures only; no VSS, differencing validation or VM import.",
+      "backup": "B-In: private profile, nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
+      "restore": "R-Out: new .vhdx file, exact NEW-HYPERV-ARCHIVE confirmation and readback; external import.",
+      "retention": "Candidate, no real provider service qualification, no delete or overwrite; keep artifact and receipt."
+    }
+  },
+  "xen": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "File privato .tar prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. TAR XVA offline con ova.xml e chunk Ref:N; niente XAPI o import VM.",
+      "backup": "B-In: profilo privato, RAM non swappabile, ispezione strutturale limitata, cifratura age e SHA, massimo 8 MiB.",
+      "restore": "R-Out: nuovo file .tar, conferma NEW-XEN-ARCHIVE con percorso esatto, age e rilettura; import esterno.",
+      "retention": "Candidato, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta."
+    },
+    "en": {
+      "source": "Private operator-produced quiesced .tar artifact, independently pinned bytes/SHA. offline XVA TAR with ova.xml and Ref:N chunks; no XAPI or live VM import.",
+      "backup": "B-In: private profile, nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
+      "restore": "R-Out: new .tar file, exact NEW-XEN-ARCHIVE confirmation and readback; external import.",
+      "retention": "Candidate, no real provider service qualification, no delete or overwrite; keep artifact and receipt."
+    }
+  },
+  "container": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "File privato .tar prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. TAR immagine Docker save, manifest/config/layer; niente volumi, stato runtime o load automatico.",
+      "backup": "B-In: profilo privato, RAM non swappabile, ispezione strutturale limitata, cifratura age e SHA, massimo 8 MiB.",
+      "restore": "R-Out: nuovo file .tar, conferma NEW-CONTAINER-ARCHIVE con percorso esatto, age e rilettura; import esterno.",
+      "retention": "Candidato, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta."
+    },
+    "en": {
+      "source": "Private operator-produced quiesced .tar artifact, independently pinned bytes/SHA. one Docker-save-compatible image TAR, manifest/config/layers; no volumes, runtime state or automatic load.",
+      "backup": "B-In: private profile, nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
+      "restore": "R-Out: new .tar file, exact NEW-CONTAINER-ARCHIVE confirmation and readback; external import.",
+      "retention": "Candidate, no real provider service qualification, no delete or overwrite; keep artifact and receipt."
+    }
+  },
+  "registry": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "File privato .tar prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. TAR OCI image-layout, descrittori e blob presenti SHA256; niente completezza grafo, referrer, firme o API registry.",
+      "backup": "B-In: profilo privato, RAM non swappabile, ispezione strutturale limitata, cifratura age e SHA, massimo 8 MiB.",
+      "restore": "R-Out: nuovo file .tar, conferma NEW-REGISTRY-ARCHIVE con percorso esatto, age e rilettura; import esterno.",
+      "retention": "Candidato, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta."
+    },
+    "en": {
+      "source": "Private operator-produced quiesced .tar artifact, independently pinned bytes/SHA. OCI image-layout TAR, index descriptors and present SHA256 blobs verified; no recursive graph completeness, referrers, signatures or registry API.",
+      "backup": "B-In: private profile, nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
+      "restore": "R-Out: new .tar file, exact NEW-REGISTRY-ARCHIVE confirmation and readback; external import.",
+      "retention": "Candidate, no real provider service qualification, no delete or overwrite; keep artifact and receipt."
+    }
+  },
+  "bitbucket": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "File privato .bundle prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. bundle Git standalone v2/v3, ref esplicite, senza prerequisiti, PACK; niente API Bitbucket, metadata o LFS.",
+      "backup": "B-In: profilo privato, RAM non swappabile, ispezione strutturale limitata, cifratura age e SHA, massimo 8 MiB.",
+      "restore": "R-Out: nuovo file .bundle, conferma NEW-BITBUCKET-ARCHIVE con percorso esatto, age e rilettura; import esterno.",
+      "retention": "Candidato, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta."
+    },
+    "en": {
+      "source": "Private operator-produced quiesced .bundle artifact, independently pinned bytes/SHA. standalone Git bundle v2/v3 with explicit refs, no prerequisites and PACK signature; no Bitbucket API/metadata/LFS.",
+      "backup": "B-In: private profile, nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
+      "restore": "R-Out: new .bundle file, exact NEW-BITBUCKET-ARCHIVE confirmation and readback; external import.",
+      "retention": "Candidate, no real provider service qualification, no delete or overwrite; keep artifact and receipt."
+    }
+  },
+  "imap": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "File privato .mbox prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. mbox LF con separatori From e header base; niente UID/flag, autenticazione IMAP o scrittura remota.",
+      "backup": "B-In: profilo privato, RAM non swappabile, ispezione strutturale limitata, cifratura age e SHA, massimo 8 MiB.",
+      "restore": "R-Out: nuovo file .mbox, conferma NEW-IMAP-ARCHIVE con percorso esatto, age e rilettura; import esterno.",
+      "retention": "Candidato, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta."
+    },
+    "en": {
+      "source": "Private operator-produced quiesced .mbox artifact, independently pinned bytes/SHA. LF mbox with From delimiters and basic message headers; no UID/flags, IMAP authentication or remote writes.",
+      "backup": "B-In: private profile, nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
+      "restore": "R-Out: new .mbox file, exact NEW-IMAP-ARCHIVE confirmation and readback; external import.",
+      "retention": "Candidate, no real provider service qualification, no delete or overwrite; keep artifact and receipt."
+    }
   }
 }

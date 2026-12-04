@@ -93,3 +93,9 @@ Corretto il tipo Rust della scadenza; il flag di rilascio persistente impedisce 
 Read current managed registry and copy policy under the same authoritative PostgreSQL lock, verify both revisions and administrator, cross-check trusted node/application mappings against actual distinct synchronous streaming application names. Unknown, duplicated or insufficient mappings fail closed; foreign identity, unfenced writer or existing replica without observation blocks all proposed actions. Preview only, no database writes or replica changes. Per-node identity observations in the physical fixture are synthetic; real identity broker and distributed fencing remain prerequisites. CI pending.
 
 Anteprima non operativa legata alle revisioni correnti del registro e della policy, con autorizzazione cluster admin e riscontro dei nomi applicazione sincroni reali. Mapping fidato dal controller, nessuna identità dedotta dal solo nome; blocco se replica estranea, non fenced o non osservata. Nessun avvio, stop, promozione o cancellazione. Broker, fencing e GUI live pendenti.
+
+## r380 — actual primary identity and WAL-bound placement / Identità del primario e WAL
+
+Placement preview checks pg_control_system/checkpoint identity, major and timeline; sync streaming peers must have actual TLS and replay LSN at or above the trusted durable fence. Reject exaggerated observed replay and duplicate applications. No promotion or replica mutation. Trusted identity mapping and distributed fencing still required. Test real PostgreSQL control identity and replay evidence with synthetic node mapping; exact CI pending.
+
+Anteprima verifica identità e timeline reali del primario, TLS e replay LSN delle repliche sincrone. Rifiuta osservazioni incompatibili o eccessive. Nessuna mutazione di replica; broker e fencing da integrare. CI pendente.
