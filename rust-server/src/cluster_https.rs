@@ -4,7 +4,7 @@
 //! Never forward this extension from a header or use this as a fencing lease.
 use axum::{extract::{DefaultBodyLimit,State},http::StatusCode,routing::post,Extension,Json,Router};
 use axum_server::{accept::Accept,tls_rustls::{RustlsAcceptor,RustlsConfig}};
-use multi_backup_core::cluster_transport::PeerEnvelope;
+use multi_backup_core::{cluster_transport::{PeerEnvelope,EventRequest},cluster_offline::Cursor};
 use rustls::{pki_types::{CertificateDer,PrivateKeyDer},server::WebPkiClientVerifier,RootCertStore,ServerConfig};
 use sha2::{Digest,Sha256};
 use std::{future::Future,io,pin::Pin,sync::Arc,time::Duration};
@@ -72,6 +72,24 @@ async fn heartbeat(State(state):State<HeartbeatState>,peer:Option<Extension<Veri
     _=>StatusCode::FORBIDDEN,
  }
 }
+type EventAdmission=Arc<dyn Fn(&str,&EventRequest)->Res<Cursor>+Send+Sync>;
+#[derive(Clone)]
+struct EventState{admit:EventAdmission,limit:Arc<Semaphore>}
+/// Bulk event admission has a separate bounded worker budget, leaving the
+/// heartbeat budget independent. No caller-supplied key or TLS header.
+pub fn event_routes(admit:EventAdmission)->Router{
+ let state=EventState{admit,limit:Arc::new(Semaphore::new(4))};
+ Router::new().route("/api/cluster/v1/events",post(events))
+    .layer(DefaultBodyLimit::max(64*1024)).with_state(state)
+}
+async fn events(State(state):State<EventState>,peer:Option<Extension<VerifiedPeer>>,Json(request):Json<EventRequest>)->Result<Json<Cursor>,StatusCode>{
+ let Some(Extension(VerifiedPeer(Some(pin))))=peer else{return Err(StatusCode::FORBIDDEN);};
+ let Ok(permit)=state.limit.clone().try_acquire_owned() else{return Err(StatusCode::SERVICE_UNAVAILABLE);};
+ match tokio::task::spawn_blocking(move||{let _permit=permit;(state.admit)(&pin,&request)}).await{
+    Ok(Ok(receipt))=>Ok(Json(receipt)),
+    _=>Err(StatusCode::FORBIDDEN),
+ }
+}
 #[cfg(all(test,unix))]
 mod tests{
  use super::*;
@@ -105,7 +123,24 @@ mod tests{
     sign_peer(&mut e,&seed).unwrap();
     let socket_owned=socket.clone();
     let admit:Admission=Arc::new(move|actual,e|super::super::peer::heartbeat(&mut connect(&socket_owned),"n2",actual,e,b""));
-    let app=Router::new().route("/healthz",get(||async{"ok"})).merge(heartbeat_routes(admit));
+    use multi_backup_core::cluster_offline::{Activity,Store};
+    let spool=tempfile::tempdir_in(dir).unwrap();
+    let spool_path=spool.path().canonicalize().unwrap();
+    let mut outbox=Store::init(&spool_path,"n1",[6;32]).unwrap();
+    let stream=outbox.cursor().unwrap().stream.clone();
+    let start=outbox.record(Activity::JobStarted{job_id:"j1".into(),owner:"u1".into(),namespace:"ns".into()}).unwrap();
+    let done=outbox.record(Activity::JobCompleted{job_id:"j1".into(),owner:"u1".into(),namespace:"ns".into(),success:true}).unwrap();
+    db.batch_execute(super::super::reconcile::SCHEMA).unwrap();
+    db.execute("INSERT INTO mb_sync_control VALUES(true,'c1',1,2)",&[]).unwrap();
+    db.execute("INSERT INTO mb_sync_peers VALUES('n1',$1,1,true,0,$2)",&[&stream,&"0".repeat(64)]).unwrap();
+    let scope=super::super::reconcile::scope_id("n1","u1","ns").unwrap();
+    db.execute("INSERT INTO mb_sync_grants VALUES('n1',$1,'key1',true)",&[&scope]).unwrap();
+    let event_socket=socket.clone();let broker_scope=scope.clone();
+    let event_admit:EventAdmission=Arc::new(move|actual,request|super::super::reconcile::receive_wire(
+        &mut connect(&event_socket),"n2",actual,request,|scope,id|{
+            if scope!=broker_scope||id!="key1"{return Err("Unknown fixture key".into());}Ok([7;32])
+        }));
+    let app=Router::new().route("/healthz",get(||async{"ok"})).merge(heartbeat_routes(admit)).merge(event_routes(event_admit));
     let acceptor=PeerAcceptor::new(vec![cert(dir,"ca.der")],vec![cert(dir,"server.der")],
        PrivateKeyDer::try_from(fs::read(dir.join("server-key.der")).unwrap()).unwrap()).unwrap();
     let listener=std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -153,6 +188,33 @@ mod tests{
     assert_eq!(client.send(&mut counter,"boot1",now as u64,&seed).unwrap(),4);
     assert_eq!(db.query_one("SELECT sequence FROM mb_peer_heartbeat",&[]).unwrap().get::<_,i64>(0),4);
     println!("PASS native mTLS sender durable sequence across rejected sends and process-store reopen");
+    // Real event path: lost ACK, retry, revoked grant and revoked TLS peer.
+    let mut wrong=e.clone();wrong.channel=Channel::Events;wrong.sequence=5;
+    wrong.body_sha256=hex::encode(Sha256::digest(serde_json::to_vec(&start).unwrap()));
+    sign_peer(&mut wrong,&seed).unwrap();
+    let request=serde_json::to_string(&EventRequest{envelope:wrong,event:start.clone()}).unwrap();
+    assert_eq!(curl("/api/cluster/v1/events",None,Some(&request),true),"403");
+    assert_eq!(curl("/api/cluster/v1/events",Some("other"),Some(&request),true),"403");
+    assert!(client.send_event(&mut counter,"boot1",now as u64,&seed,&done).is_err()); // gap
+    let lost=client.send_event(&mut counter,"boot1",now as u64,&seed,&start).unwrap();
+    assert_eq!(lost.sequence,1);assert_eq!(outbox.pending().unwrap().len(),2);
+    drop(outbox);let mut outbox=Store::open(&spool_path,"n1",[6;32]).unwrap();
+    assert!(client.sync_next(&mut counter,"boot1",now as u64,&seed,&mut outbox).unwrap());
+    assert_eq!(outbox.pending().unwrap().len(),1);
+    db.execute("UPDATE mb_sync_grants SET enabled=false WHERE node='n1'",&[]).unwrap();
+    assert!(client.sync_next(&mut counter,"boot1",now as u64,&seed,&mut outbox).is_err());
+    db.execute("UPDATE mb_sync_grants SET enabled=true WHERE node='n1'",&[]).unwrap();
+    db.execute("UPDATE mb_peer_enrolled SET admitted=false WHERE node='n1'",&[]).unwrap();
+    assert!(client.sync_next(&mut counter,"boot1",now as u64,&seed,&mut outbox).is_err());
+    db.execute("UPDATE mb_peer_enrolled SET admitted=true WHERE node='n1'",&[]).unwrap();
+    assert_eq!(outbox.pending().unwrap().len(),1);
+    assert!(client.sync_next(&mut counter,"boot1",now as u64,&seed,&mut outbox).unwrap());
+    assert!(!client.sync_next(&mut counter,"boot1",now as u64,&seed,&mut outbox).unwrap());
+    assert_eq!(db.query_one("SELECT count(*) FROM mb_sync_events",&[]).unwrap().get::<_,i64>(0),2);
+    assert_eq!(db.query_one("SELECT head_seq FROM mb_sync_peers",&[]).unwrap().get::<_,i64>(0),2);
+    assert_eq!(db.query_one("SELECT sequence FROM mb_sync_wire_cursor",&[]).unwrap().get::<_,i64>(0),10);
+    assert!(db.query_one("SELECT completed FROM mb_sync_jobs",&[]).unwrap().get::<_,bool>(0));
+    println!("PASS native HTTPS offline outbox reconciliation, lost ACK retry, scope and TLS peer revocation, exact durable receipt");
     server.abort();runtime.block_on(async{let _=server.await;});
     println!("PASS real single HTTPS listener browser health, verified TLS peer heartbeat, spoof and replay rejection, bounded payload");
  }

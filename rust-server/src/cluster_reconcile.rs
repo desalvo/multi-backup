@@ -3,6 +3,8 @@
 //! must be wired before activation. Explicit schema installation only.
 use multi_backup_core::cluster_offline::{self as offline,Activity,Admission,Cursor,Event};
 use postgres::{Client,Transaction};
+use multi_backup_core::cluster_transport::{Channel,EventRequest,PeerTrust};
+use zeroize::Zeroizing;
 use sha2::{Digest,Sha256};
 type Res<T>=Result<T,Box<dyn std::error::Error+Send+Sync>>;
 const ZERO:&str="0000000000000000000000000000000000000000000000000000000000000000";
@@ -23,6 +25,10 @@ CREATE TABLE IF NOT EXISTS mb_sync_peers(
 CREATE TABLE IF NOT EXISTS mb_sync_grants(
  node text NOT NULL REFERENCES mb_sync_peers(node), scope_id text NOT NULL CHECK(length(scope_id)=64),
  key_id text NOT NULL, enabled boolean NOT NULL, PRIMARY KEY(node,scope_id)
+);
+CREATE TABLE IF NOT EXISTS mb_sync_wire_cursor(
+ sender text NOT NULL,recipient text NOT NULL,epoch bigint NOT NULL CHECK(epoch>0),
+ sequence bigint NOT NULL CHECK(sequence>0),PRIMARY KEY(sender,recipient,epoch),CHECK(sender<>recipient)
 );
 CREATE TABLE IF NOT EXISTS mb_sync_events(
  node text NOT NULL REFERENCES mb_sync_peers(node), stream text NOT NULL, seq bigint NOT NULL CHECK(seq>0),
@@ -57,6 +63,42 @@ pub struct Peer<'a>{pub cluster:&'a str,pub node:&'a str,pub stream:&'a str,pub 
 /// accept it or the peer context from request JSON. Require synchronous
 /// durability in real operation, not just HTTP success.
 pub fn receive(db:&mut Client,peer:&Peer<'_>,event:&Event,key_id:&str,key:&[u8;32])->Res<Cursor>{
+    receive_inner(db,peer,event,None,|_,id|{
+        if id!=key_id{return Err("Current namespace/key grant required".into());}Ok(*key)
+    })
+}
+/// Authenticated wire admission. The controller supplies local node and
+/// independent scope key broker; neither key nor local identity is remote JSON.
+/// Peer enrollment, wire replay cursor, namespace grant, event and projection
+/// are locked/updated in the SAME transaction. Never expose legacy receive().
+pub fn receive_wire<F>(db:&mut Client,local_node:&str,actual_cert:&str,request:&EventRequest,broker:F)->Res<Cursor>
+where F:FnOnce(&str,&str)->Res<[u8;32]>{
+    let e=&request.envelope;let event=&request.event;
+    let peer=Peer{cluster:&e.cluster,node:&e.sender,stream:&event.stream,epoch:i64::try_from(e.epoch)?};
+    receive_inner(db,&peer,event,Some((local_node,actual_cert,request)),broker)
+}
+fn wire_admission(tx:&mut Transaction<'_>,local_node:&str,actual_cert:&str,request:&EventRequest,sync_required:i32)->Res<()>{
+    let e=&request.envelope;
+    let ctl=tx.query_one("SELECT cluster_id,epoch,sync_required FROM mb_peer_control WHERE singleton FOR SHARE",&[])?;
+    let cluster:String=ctl.get(0);let epoch:i64=ctl.get(1);
+    if ctl.get::<_,i32>(2)!=sync_required{return Err("Peer/sync policy mismatch".into());}
+    let rows=tx.query("SELECT node,boot_id,epoch,public_key,cert_sha256,admitted FROM mb_peer_enrolled WHERE node IN ($1,$2) ORDER BY node FOR SHARE",&[&e.sender,&local_node])?;
+    if rows.len()!=2||rows.iter().any(|r|!r.get::<_,bool>(5)||r.get::<_,i64>(2)!=epoch){return Err("Peer not enrolled".into());}
+    let row=rows.iter().find(|r|r.get::<_,String>(0)==e.sender).ok_or("Unknown sender")?;
+    let key:Vec<u8>=row.get(3);let public_key:[u8;32]=key.try_into().map_err(|_|"Invalid enrolled peer key")?;
+    let boot:String=row.get(1);let cert:String=row.get(4);
+    let now:i64=tx.query_one("SELECT floor(extract(epoch FROM clock_timestamp()))::bigint",&[])?.get(0);
+    let trust=PeerTrust{cluster:&cluster,sender:&e.sender,recipient:local_node,boot_id:&boot,
+        epoch:u64::try_from(epoch)?,public_key:&public_key,certificate_sha256:&cert};
+    e.verify(&trust,actual_cert,Channel::Events,&serde_json::to_vec(&request.event)?,u64::try_from(now)?)?;
+    let seq=i64::try_from(e.sequence)?;
+    let changed=tx.execute("INSERT INTO mb_sync_wire_cursor(sender,recipient,epoch,sequence) VALUES($1,$2,$3,$4)
+       ON CONFLICT(sender,recipient,epoch) DO UPDATE SET sequence=EXCLUDED.sequence WHERE mb_sync_wire_cursor.sequence<EXCLUDED.sequence",
+       &[&e.sender,&local_node,&epoch,&seq])?;
+    if changed!=1{return Err("Wire replay or stale sequence".into());}Ok(())
+}
+fn receive_inner<F>(db:&mut Client,peer:&Peer<'_>,event:&Event,wire:Option<(&str,&str,&EventRequest)>,broker:F)->Res<Cursor>
+where F:FnOnce(&str,&str)->Res<[u8;32]>{
     event.verify()?;
     if event.node!=peer.node||event.stream!=peer.stream||peer.epoch<=0{return Err("Peer/event mismatch".into());}
     let seq=i64::try_from(event.sequence)?;
@@ -73,10 +115,11 @@ pub fn receive(db:&mut Client,peer:&Peer<'_>,event:&Event,key_id:&str,key:&[u8;3
     // endpoint can issue a receipt. Do not treat this observation alone as
     // distributed fencing or protection against privileged DB reconfiguration.
     let status=tx.query_one("SELECT pg_is_in_recovery(),current_setting('synchronous_standby_names'),
-        (SELECT count(*) FROM pg_stat_replication WHERE state='streaming' AND sync_state IN ('sync','quorum'))",&[])?;
+        (SELECT count(DISTINCT NULLIF(application_name,'')) FROM pg_stat_replication WHERE state='streaming' AND sync_state IN ('sync','quorum'))",&[])?;
     if status.get::<_,bool>(0)||status.get::<_,String>(1).trim().is_empty()||status.get::<_,i64>(2)<i64::from(sync_required){
         return Err("Synchronous durability unavailable".into());
     }
+    if let Some((local,cert,request))=wire{wire_admission(&mut tx,local,cert,request,sync_required)?;}
     let row=tx.query_opt("SELECT stream,epoch,admitted,head_seq,head_digest FROM mb_sync_peers WHERE node=$1 FOR UPDATE",&[&peer.node])?
         .ok_or("Unknown enrolled peer")?;
     if row.get::<_,String>(0)!=peer.stream||row.get::<_,i64>(1)!=peer.epoch||!row.get::<_,bool>(2){
@@ -84,7 +127,9 @@ pub fn receive(db:&mut Client,peer:&Peer<'_>,event:&Event,key_id:&str,key:&[u8;3
     }
     let grant=tx.query_opt("SELECT key_id,enabled FROM mb_sync_grants WHERE node=$1 AND scope_id=$2 FOR SHARE",&[&peer.node,&scope])?
         .ok_or("Current namespace grant required")?;
-    if grant.get::<_,String>(0)!=key_id||!grant.get::<_,bool>(1){return Err("Current namespace/key grant required".into());}
+    if !grant.get::<_,bool>(1){return Err("Current namespace/key grant required".into());}
+    let key_id_owned:String=grant.get(0);let key_id=key_id_owned.as_str();
+    let key=Zeroizing::new(broker(&scope,key_id)?);let key:&[u8;32]=&key;
     let head=row.get::<_,i64>(3);
     let cursor=Cursor{node:peer.node.into(),stream:peer.stream.into(),sequence:u64::try_from(head)?,digest:row.get(4)};
     let receipt=offline::event_cursor(event);
@@ -118,7 +163,7 @@ fn confirm_replay(db:&mut Client,required:i32)->Res<()>{
     let lsn:String=db.query_one("SELECT pg_current_wal_insert_lsn()::text",&[])?.get(0);
     for _ in 0..50{
         let row=db.query_one("SELECT pg_is_in_recovery(),current_setting('synchronous_standby_names'),
-            (SELECT count(*) FROM pg_stat_replication WHERE state='streaming' AND sync_state IN ('sync','quorum') AND replay_lsn >= $1::text::pg_lsn)",&[&lsn])?;
+            (SELECT count(DISTINCT NULLIF(application_name,'')) FROM pg_stat_replication WHERE state='streaming' AND sync_state IN ('sync','quorum') AND replay_lsn >= $1::text::pg_lsn)",&[&lsn])?;
         if !row.get::<_,bool>(0)&&!row.get::<_,String>(1).trim().is_empty()&&row.get::<_,i64>(2)>=i64::from(required){
             return Ok(());
         }

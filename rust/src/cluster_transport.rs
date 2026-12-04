@@ -166,3 +166,12 @@ pub fn peer_public_key(seed:&[u8;32])->Res<[u8;32]>{
 mod sender;
 #[cfg(unix)]
 pub use sender::{HeartbeatClient,SequenceStore};
+
+/// One typed immutable outbox event. The signature binds its canonical
+/// serialization, not the incidental outer HTTP JSON formatting.
+#[derive(Clone,Debug,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EventRequest{
+    pub envelope:PeerEnvelope,
+    pub event:crate::cluster_offline::Event,
+}

@@ -974,9 +974,9 @@
       ]
     ],
     "text": {
-      "it": "r362 ricevitore candidato con schema esplicito, evento cifrato per scope, proiezione immutabile backup/job e cursore atomici. Duplicati esatti, rifiuto gap/revoche/conflitti, verifica WAL sincrona prima di ACK. Nessuna route live o key broker; laboratorio reale PostgreSQL esteso, CI pendente.",
-      "en": "r362 candidate receiver with explicit schema, scope-encrypted event, atomic immutable backup/job projection and cursor. Exact duplicates, reject gaps/revocation/conflicts, synchronous WAL verification before ACK. No live route or key broker; extended real PostgreSQL fixture, CI pending."
+      "it": "r362 ricevitore candidato con schema esplicito, evento cifrato per scope, proiezione immutabile backup/job e cursore atomici. Duplicati esatti, rifiuto gap/revoche/conflitti, verifica WAL sincrona prima di ACK. Nessuna route live o key broker; laboratorio reale PostgreSQL esteso, CI pendente. r369: route HTTPS candidata e client nativo, certificato/firma, cursor wire e proiezione nella stessa transazione; ACK esatto prima della rimozione outbox. Broker e fencing di produzione pendenti.",
+      "en": "r362 candidate receiver with explicit schema, scope-encrypted event, atomic immutable backup/job projection and cursor. Exact duplicates, reject gaps/revocation/conflicts, synchronous WAL verification before ACK. No live route or key broker; extended real PostgreSQL fixture, CI pending. r369: candidate HTTPS route and native sender, certificate/signature, wire cursor and projection in one transaction; exact ACK before outbox removal. Production broker and fencing pending."
     },
-    "status": "r362 transactional candidate; actual authenticated peer integration pending"
+    "status": "r369 actual HTTPS event route candidate; production authority and broker pending"
   }
 ]

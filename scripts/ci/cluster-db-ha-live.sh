@@ -122,6 +122,13 @@ for pair in 'standby 25433' 'standby-two 25435';do
  wait_sql "$name" "$port" 'SELECT sequence FROM mb_https_fixture.mb_peer_heartbeat' 4
 done
 echo 'PASS actual HTTPS heartbeat cursor independently replayed on two physical standbys'
+for pair in 'standby 25433' 'standby-two 25435';do
+ read -r name port <<< "$pair"
+ wait_sql "$name" "$port" 'SELECT head_seq FROM mb_https_fixture.mb_sync_peers' 2
+ wait_sql "$name" "$port" 'SELECT sequence FROM mb_https_fixture.mb_sync_wire_cursor' 10
+ wait_sql "$name" "$port" 'SELECT completed FROM mb_https_fixture.mb_sync_jobs' t
+done
+echo 'PASS actual HTTPS outbox and wire cursor independently replayed on two physical standbys'
 # This is a MANUAL controlled promotion test after confirmed old primary stop,
 # not a distributed election or automatic failover implementation.
 "$PG/pg_ctl" -D "$P" -m fast -w stop >/dev/null
@@ -141,6 +148,9 @@ wait_sql replacement 25434 'SELECT policy_revision FROM mb_policy_fixture.mb_man
 wait_sql replacement 25434 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_policy_audit' 3
 wait_sql replacement 25434 'SELECT sequence FROM mb_peer_fixture.mb_peer_heartbeat' 2
 wait_sql replacement 25434 'SELECT sequence FROM mb_https_fixture.mb_peer_heartbeat' 4
+wait_sql replacement 25434 'SELECT head_seq FROM mb_https_fixture.mb_sync_peers' 2
+wait_sql replacement 25434 'SELECT sequence FROM mb_https_fixture.mb_sync_wire_cursor' 10
+wait_sql replacement 25434 'SELECT completed FROM mb_https_fixture.mb_sync_jobs' t
 sql standby 25433 -c "ALTER SYSTEM SET synchronous_standby_names='ANY 1 (mb_replacement)'" >/dev/null
 sql standby 25433 -c 'SELECT pg_reload_conf()' >/dev/null
 wait_sql standby 25433 "SELECT count(*) FROM pg_stat_replication WHERE application_name='mb_replacement' AND sync_state='quorum'" 1

@@ -3,7 +3,9 @@
 //! Disk rollback is NOT detected locally; the authoritative receiver rejects
 //! stale sequences. A restored/lost counter requires audited recovery or a
 //! newly admitted epoch, never automatic reset. No production scheduler yet.
-use super::{peer_id,sign_peer,Channel,Endpoint,PeerEnvelope,mutual_tls_client,Res};
+use super::{peer_id,sign_peer,Channel,Endpoint,PeerEnvelope,EventRequest,mutual_tls_client,Res};
+use crate::cluster_offline::{self as offline,Cursor,Event,Store};
+use std::io::Read;
 use fs2::FileExt;
 use hmac::{Hmac,Mac};
 use serde::{Deserialize,Serialize};
@@ -79,14 +81,17 @@ impl SequenceStore{
  /// Reserve globally increasing sequence for this node/epoch BEFORE signing
  /// or network I/O. Unused sequence numbers are intentionally allowed.
  pub fn heartbeat(&mut self,recipient:&str,boot_id:&str,issued_at:u64,seed:&[u8;32])->Res<PeerEnvelope>{
-    if self.poisoned||!peer_id(recipient)||!peer_id(boot_id)||recipient==self.counter.sender||issued_at==0{
+    self.reserve(recipient,boot_id,issued_at,seed,Channel::Heartbeat,b"")
+ }
+ fn reserve(&mut self,recipient:&str,boot_id:&str,issued_at:u64,seed:&[u8;32],channel:Channel,body:&[u8])->Res<PeerEnvelope>{
+    if self.poisoned||!peer_id(recipient)||!peer_id(boot_id)||recipient==self.counter.sender||issued_at==0||body.len()>channel.body_limit(){
         return Err("Invalid outgoing heartbeat context".into());
     }
     let next=self.counter.last.checked_add(1).filter(|n|*n<=i64::MAX as u64).ok_or("Counter exhausted: new enrollment required")?;
     let mut c=self.counter.clone();c.last=next;self.commit(c,false)?;
     let mut e=PeerEnvelope{cluster:self.counter.cluster.clone(),sender:self.counter.sender.clone(),recipient:recipient.into(),
-        boot_id:boot_id.into(),epoch:self.counter.epoch,channel:Channel::Heartbeat,sequence:next,issued_at,
-        body_sha256:hex::encode(Sha256::digest(b"")),signature:String::new()};
+        boot_id:boot_id.into(),epoch:self.counter.epoch,channel,sequence:next,issued_at,
+        body_sha256:hex::encode(Sha256::digest(body)),signature:String::new()};
     sign_peer(&mut e,seed)?;Ok(e)
  }
  pub fn last(&self)->Res<u64>{if self.poisoned{Err("Counter needs reopen".into())}else{Ok(self.counter.last)}}
@@ -113,6 +118,31 @@ impl HeartbeatClient{
         .send_bytes(&body).map_err(|_|"Peer heartbeat not acknowledged")?;
     if response.status()!=204{return Err("Unexpected heartbeat acknowledgement".into());}
     Ok(e.sequence)
+ }
+ /// Transmit exactly one event; retain it until an exact durable receipt is
+ /// returned on this authenticated TLS connection. Fresh wire sequence on
+ /// every retry; event identity stays unchanged after a lost response.
+ pub fn send_event(&self,counter:&mut SequenceStore,boot_id:&str,issued_at:u64,seed:&[u8;32],event:&Event)->Res<Cursor>{
+    event.verify()?;
+    if event.node!=counter.counter.sender{return Err("Local event sender mismatch".into());}
+    let body=serde_json::to_vec(event)?;
+    let envelope=counter.reserve(&self.recipient,boot_id,issued_at,seed,Channel::Events,&body)?;
+    let request=serde_json::to_vec(&EventRequest{envelope,event:event.clone()})?;
+    if request.len()>64*1024{return Err("Event request exceeds bound".into());}
+    let mut url=self.url.clone();url.set_path("/api/cluster/v1/events");
+    let response=self.agent.post(url.as_str()).set("Content-Type","application/json")
+        .send_bytes(&request).map_err(|_|"Peer event not acknowledged")?;
+    if response.status()!=200{return Err("Unexpected event acknowledgement".into());}
+    let mut raw=Vec::new();response.into_reader().take(4097).read_to_end(&mut raw)?;
+    if raw.len()>4096{return Err("Oversized event receipt".into());}
+    let receipt:Cursor=serde_json::from_slice(&raw)?;
+    if receipt!=offline::event_cursor(event){return Err("Event receipt mismatch".into());}
+    Ok(receipt)
+ }
+ pub fn sync_next(&self,counter:&mut SequenceStore,boot_id:&str,issued_at:u64,seed:&[u8;32],outbox:&mut Store)->Res<bool>{
+    let Some(event)=outbox.pending()?.first().cloned() else{return Ok(false);};
+    let receipt=self.send_event(counter,boot_id,issued_at,seed,&event)?;
+    outbox.acknowledge(&receipt,true)?;Ok(true)
  }
 }
 #[cfg(test)]

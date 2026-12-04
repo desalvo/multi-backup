@@ -450,8 +450,8 @@
           "en": "Safe reconnection"
         },
         "text": {
-          "it": "Il nuovo ricevitore r362 registra evento cifrato, proiezione e cursore in una transazione. Prima di ACK verifica WAL sulle repliche sincrone. Rifiuta revoche, conflitti, gap e generazioni obsolete; nessuna cancellazione automatica della coda. Non ancora esposto come API e non è una procedura live supportata.",
-          "en": "The r362 receiver records encrypted event, projection and cursor in a transaction. Verify WAL on synchronous standbys before ACK. Reject revoked scope, conflicts, gaps and stale epoch; no automatic outbox deletion. Not exposed as an API or supported live procedure."
+          "it": "Il nuovo ricevitore r362 registra evento cifrato, proiezione e cursore in una transazione. Prima di ACK verifica WAL sulle repliche sincrone. Rifiuta revoche, conflitti, gap e generazioni obsolete; nessuna cancellazione automatica della coda. Non ancora esposto come API e non è una procedura live supportata. r369: route HTTPS candidata e client nativo, certificato/firma, cursor wire e proiezione nella stessa transazione; ACK esatto prima della rimozione outbox. Broker e fencing di produzione pendenti.",
+          "en": "The r362 receiver records encrypted event, projection and cursor in a transaction. Verify WAL on synchronous standbys before ACK. Reject revoked scope, conflicts, gaps and stale epoch; no automatic outbox deletion. Not exposed as an API or supported live procedure. r369: candidate HTTPS route and native sender, certificate/signature, wire cursor and projection in one transaction; exact ACK before outbox removal. Production broker and fencing pending."
         }
       }
     ]
