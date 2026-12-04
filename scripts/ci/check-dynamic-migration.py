@@ -107,7 +107,18 @@ def main():
                 assert f'const PROVIDER:&str="{p["id"]}";' in wrapper, (p["id"],"wrong wrapper provider")
                 assert re.search(r'const FS_TYPES:&\[&str\]=&\["[a-z0-9._-]+"(?:,"[a-z0-9._-]+")*\];',wrapper), (p["id"],"invalid filesystem type list")
                 assert "[TYPES]" not in wrapper and '"ID"' not in wrapper, p["id"]
-        counts[state] += len(p["roles"])
+        scoped_roles = p.get("dynamic_roles", p["roles"])
+        if "dynamic_roles" in p:
+            assert state == "dynamic_candidate_with_legacy_bridge", p
+            assert scoped_roles and len(scoped_roles) == len(set(scoped_roles)), p
+            assert set(scoped_roles) < set(p["roles"]), p
+            # Explicit, code-checked partial scope. Never count unimplemented
+            # signed roles as migrated simply because the module exists.
+            assert p["id"] == "icloud" and set(scoped_roles) == {"b-in", "r-in"}, p
+            assert '"icloud"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-in"))' in broker
+        counts[state] += len(scoped_roles)
+        if "dynamic_roles" in p:
+            counts["static_pending"] += len(p["roles"]) - len(scoped_roles)
         if state == "dynamic_qualified":
             assert p["static_execution_removed"] is True, p
             assert p.get("dynamic_field_evidence"), p
@@ -116,6 +127,7 @@ def main():
             complete.append(p["id"])
         else:
             assert p["static_execution_removed"] is False or state == "dynamic_candidate", p
+    assert sum(counts.values()) == 284
     print(json.dumps({"providers": len(actual), "roles": 284,
                       "migration_role_counts": dict(counts), "fully_migrated": len(complete), "static_removed_providers": sum(p["static_execution_removed"] for p in actual), "static_removed_roles": sum(len(p["roles"]) for p in actual if p["static_execution_removed"])}, indent=2))
     if args.require_complete and len(complete) != len(actual):

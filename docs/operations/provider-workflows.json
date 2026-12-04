@@ -39,16 +39,16 @@
   },
   "icloud": {
     "it": {
-      "source": "File iCloud Drive, rclone privato e sessione Apple 2FA; non iCloud Photos.",
-      "backup": "Acquisisci un file esatto con SHA-256 indipendente, crea .age nuovo; per deposito carica ciphertext con nome unico e readback.",
-      "restore": "Recupera ciphertext con hash fissato e decifra in nuova directory; scrittura remota in anteprima.",
-      "retention": "Conserva identificativo remoto e hash; rinnova 2FA senza condividere il token."
+      "source": "File iCloud Drive, rclone privato e sessione Apple 2FA; non iCloud Photos. Per il candidato firmato Linux B-In/R-In usare profilo separato per ruolo e SHA-256 della configurazione dedicata.",
+      "backup": "Acquisisci un file esatto con SHA-256 indipendente, crea .age nuovo; per deposito carica ciphertext con nome unico e readback. Il modulo firmato ammette soltanto lettura con limite 8 MiB in chiaro; B-Out resta statico Preview.",
+      "restore": "Recupera ciphertext con hash fissato e decifra in nuova directory; scrittura remota in anteprima. R-In firmato: massimo 16 MiB, doppia lettura, verifica age e pubblicazione locale senza sovrascrittura; R-Out non autorizzato nel broker.",
+      "retention": "Conserva identificativo remoto e hash; rinnova 2FA senza condividere il token. La copia privata temporanea non aggiorna la sessione originale; rinnovarla fuori dal modulo. Qualificazione Apple reale pendente."
     },
     "en": {
-      "source": "iCloud Drive file, private rclone configuration and Apple 2FA; not iCloud Photos.",
-      "backup": "Import one exact file with independently attested SHA-256 to a new .age; upload ciphertext with unique name and readback.",
-      "restore": "Retrieve pinned ciphertext and decrypt to new directory; remote writes are preview.",
-      "retention": "Keep remote identifier and hash; renew 2FA without sharing token."
+      "source": "iCloud Drive file, private rclone configuration and Apple 2FA; not iCloud Photos. For the signed Linux B-In/R-In candidate, use a distinct role profile and a pinned SHA-256 of the dedicated configuration.",
+      "backup": "Import one exact file with independently attested SHA-256 to a new .age; upload ciphertext with unique name and readback. The signed module permits read-only input up to 8 MiB plaintext; B-Out remains static Preview.",
+      "restore": "Retrieve pinned ciphertext and decrypt to new directory; remote writes are preview. Signed R-In: maximum 16 MiB, two reads, age authentication and exclusive local publication; R-Out not authorized in broker.",
+      "retention": "Keep remote identifier and hash; renew 2FA without sharing token. The private temporary copy does not update the original session; renew it outside the module. Genuine Apple qualification pending."
     },
     "commands": [
       "icloud-import",

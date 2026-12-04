@@ -1,3 +1,10 @@
+## r348 — signed iCloud read-only candidate and credential hardening
+
+- Prior follow-up df003be5: Rust focused validation 47276729854 and source-bound documentation 47276729883 PASS. r347 dynamic module contract 47275818539 and AgID evidence contract 47275818501 PASS; full exact-head acceptance is separate.
+- Introduce signed Linux iCloud B-In/R-In only. Pinned protected dedicated configuration SHA256, fresh private copy for each independently pinned exact-object read, cleared inherited environment, mandatory TLS verification, bounded zeroized memory, authenticated age R-In and exclusive local publication. Remote writes denied at broker and ABI. No account-ID proof or genuine Apple acceptance yet; Apple session refresh requires operator-managed original configuration.
+- Migration gate now counts partial bridge roles explicitly: 26 independent candidates/76 roles, 30 bridge candidates/108 scoped roles, two fully static providers (HDFS/AFS, eight roles) plus two iCloud write roles static, 32 planned/90 roles. 184/284 roles with signed paths, 56/90 providers, 194/284 candidate-or-better. No READY promotion or production release.
+- Update bilingual iCloud workflow and AgID candidate evidence; six-platform build, signed negative broker/ABI tests pending. No claim of independent AgID certification.
+
 ## r347 — three signed service bridges and canonical Box manual source
 
 - r346 observed 24 push workflows PASS, 4 still in progress (including dynamic contract), one document workflow failed because Box was absent from canonical expansion workflow input. All six native builds, mounted and signed DAV jobs passed; AgID evidence contract PASS. Fix Box bilingual workflow input, drive independent module labels from migration inventory, validate expansion documentation coverage before PDF build. No PDF generation success claimed yet.

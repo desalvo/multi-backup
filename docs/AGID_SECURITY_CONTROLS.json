@@ -75,7 +75,9 @@
       "status": "pending_review",
       "existing_evidence_candidates": [
         "rust/src/ssh_input.rs",
-        "rust/src/archive.rs"
+        "rust/src/archive.rs",
+        "rust/src/icloud_drive.rs",
+        "rust/plugins/icloud/src/lib.rs"
       ],
       "review": null
     },
@@ -108,7 +110,9 @@
         "rust/src/cluster_resources.rs",
         "rust/src/s3_vault.rs",
         "rust/plugins/service-bridge-common/adapter.rs",
-        "scripts/ci/signed-service-boundaries.sh"
+        "scripts/ci/signed-service-boundaries.sh",
+        "rust/src/icloud_drive.rs",
+        "rust/plugins/icloud/src/lib.rs"
       ],
       "review": null
     },
@@ -128,7 +132,9 @@
         "rust/src/cluster_resources.rs",
         "rust/src/s3_vault.rs",
         "rust/plugins/service-bridge-common/adapter.rs",
-        "scripts/ci/signed-service-boundaries.sh"
+        "scripts/ci/signed-service-boundaries.sh",
+        "rust/src/icloud_drive.rs",
+        "rust/plugins/icloud/src/lib.rs"
       ],
       "review": null
     },

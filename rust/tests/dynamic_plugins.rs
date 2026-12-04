@@ -356,7 +356,7 @@ fn signed_lifecycle_is_atomic_exact_and_separate_from_policy(){
 fn mounted_bridge_ids_are_explicit_and_never_implicitly_qualified(){
     for &name in dp::BRIDGE_CATALOG_IDS{
         let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
-        let roles=if matches!(name,"vmware"|"ovirt"|"github"|"kubernetes"){vec!["b-in".into(),"r-out".into()]}else if name=="anti-ransomware-vault"{vec!["b-out".into(),"r-in".into()]}else{vec!["b-in".into(),"b-out".into(),"r-in".into(),"r-out".into()]};
+        let roles=if matches!(name,"vmware"|"ovirt"|"github"|"kubernetes"){vec!["b-in".into(),"r-out".into()]}else if name=="anti-ransomware-vault"{vec!["b-out".into(),"r-in".into()]}else if name=="icloud"{vec!["b-in".into(),"r-in".into()]}else{vec!["b-in".into(),"b-out".into(),"r-in".into(),"r-out".into()]};
         let (policy,_)=named_fixture(&root,1,name,roles);
         assert!(dp::verify(&root,name,&policy).is_ok());assert!(!dp::MIGRATED_CATALOG_IDS.contains(&name));
     }
@@ -383,4 +383,13 @@ fn worm_bridge_denies_plaintext_roles(){
     let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
     let (policy,_)=named_fixture(&root,1,"anti-ransomware-vault",vec!["r-out".into()]);
     assert!(dp::verify(&root,"anti-ransomware-vault",&policy).is_err());
+}
+
+#[test]
+fn icloud_bridge_denies_remote_write_roles(){
+    for role in ["b-out","r-out"]{
+        let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
+        let (policy,_)=named_fixture(&root,1,"icloud",vec![role.into()]);
+        assert!(dp::verify(&root,"icloud",&policy).is_err());
+    }
 }

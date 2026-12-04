@@ -20,7 +20,8 @@ fn denied(message: &'static str) -> Box<dyn std::error::Error + Send + Sync> {
 }
 // r348: descriptor-checked credential read, no ambiguous INI keys or
 // sections. A dedicated config limits the credential scope to iCloud Drive.
-fn config_guard(path: &Path) -> Result<()> {
+/// Validate a dedicated owner-private iCloud Drive configuration.
+pub fn config_guard(path: &Path) -> Result<()> {
     let raw = zeroize::Zeroizing::new(crate::protected_config::read_owner_only(path, 65536)?);
     let text = std::str::from_utf8(&raw).map_err(|_| denied("Invalid iCloud config encoding"))?;
     let mut section_seen = false;
@@ -77,7 +78,8 @@ fn scoped_rclone_command(config: &Path) -> Command {
         .arg("--disable-http2");
     command
 }
-fn remote_path(value: &str, directory: bool) -> Result<()> {
+/// Validate an exact iCloud Drive object or directory path.
+pub fn remote_path(value: &str, directory: bool) -> Result<()> {
     let rest = value.strip_prefix("icloud:")
         .ok_or_else(|| denied("Remote must use the explicitly configured icloud: remote"))?;
     if rest.is_empty() || rest.len()>768 || rest.starts_with('/') || rest.ends_with('/')
