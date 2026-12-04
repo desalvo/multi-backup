@@ -466,5 +466,23 @@
       "restore": "R-In replace recipient with identity, .age ciphertext up to 16 MiB. R-Out B-Out shape, restored-* and plaintext digest/bytes up to 8 MiB. HTTPS downloads to allowed pcloud.com host, OAuth token not forwarded. Renamed collision: error, manual reconciliation, no retry. Real account acceptance pending.",
       "retention": "No automatic deletion; keep file ID, version and SHA. OAuth may have broad privileges: dedicated account, external revocation and rotation. Full revisions, Crypto Folder, scheduler and whole-account scope unqualified. API: https://docs.pcloud.com/methods/file/uploadfile.html and https://docs.pcloud.com/methods/streaming/getfilelink.html."
     }
+  },
+  "dcache": {
+    "access": "hybrid",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "Linux: export dCache dedicato attestato dall'operatore, mount nfs4 con vers=4.1, hard, sec=krb5p, FQDN door e mount ID fissati; profilo privato per ruolo. Il kernel non prova l'identità del prodotto dCache.",
+      "backup": "B-In cifra file ordinario con byte e SHA256 fissati (8 MiB); B-Out autentica age e crea archive-*.age (16 MiB) con conferma NEW-MOUNT:dcache:mount-id:nome.",
+      "restore": "R-In autentica e conserva nuovo file age; R-Out decifra e crea restored-* con verifica indipendente. Nessuna sovrascrittura.",
+      "retention": "Nessun purge automatico. Qualifica dCache reale, Kerberos/pNFS, semantica create-only remota, namespace, tape, ACL e alberi completi ancora pendenti."
+    },
+    "en": {
+      "source": "Linux: operator-attested dedicated dCache export; nfs4 mount with vers=4.1, hard, sec=krb5p, pinned door FQDN and mount ID; private role profile. Kernel metadata does not prove dCache product identity.",
+      "backup": "B-In seals pinned regular file (8 MiB); B-Out authenticates age and creates archive-*.age (16 MiB), confirmation NEW-MOUNT:dcache:mount-id:name.",
+      "restore": "R-In authenticates and preserves new age file; R-Out decrypts and creates restored-* with independent readback. No overwrite.",
+      "retention": "No automatic purge. Real dCache, Kerberos/pNFS, remote exclusive-create semantics, namespace/tape/ACL and whole trees remain unqualified."
+    }
   }
 }

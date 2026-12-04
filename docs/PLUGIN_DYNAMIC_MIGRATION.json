@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r366",
+  "revision": "r367",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -902,8 +902,11 @@
         "r-in",
         "r-out"
       ],
-      "migration": "planned_dynamic_only",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/dcache",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux independent dynamic candidate, operator-attested dCache NFSv4.1 door FQDN and exact dedicated export; kernel nfs4, vers=4.1, hard, sec=krb5p and role/mount ID pinned. Flat exact regular file, 8 MiB plaintext /16 MiB ciphertext, age, pinned SHA256 and independent readback; create-only outputs. No direct XRootD/WebDAV, server-product attestation, tape/namespace/ACL orchestration or real dCache field acceptance. Native server exclusive-create semantics and pNFS/Kerberos field pending."
     },
     {
       "id": "optical-rdx",

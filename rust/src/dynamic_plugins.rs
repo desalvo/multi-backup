@@ -147,7 +147,7 @@ pub const EXPANSION_CATALOG_ROLES:&[(&str,&[&str])]=&[
     ("orangefs",&["b-in","b-out","r-in","r-out"]),
     ("daos",&["b-in","b-out","r-in","r-out"]),
     ("xrootd",&["b-in","b-out","r-in","r-out"]),
-    ("dcache",&[]),
+    ("dcache",&["b-in","b-out","r-in","r-out"]),
     ("optical-rdx",&["b-out","r-in"]),
     ("raw-disk",&["b-in","r-out"]),
     ("mongodb",&[]),

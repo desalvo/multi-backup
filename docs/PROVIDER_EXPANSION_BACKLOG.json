@@ -546,11 +546,16 @@
       "qualification": "reuse XRootD/WebDAV where possible; native namespace/tape policy only if needed",
       "tranche": 3,
       "role_status": {
-        "b-in": "planned",
-        "b-out": "planned",
-        "r-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "b-out": "candidate",
+        "r-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation_scope": "Linux independent dynamic candidate, operator-attested dCache NFSv4.1 door FQDN and exact dedicated export; kernel nfs4, vers=4.1, hard, sec=krb5p and role/mount ID pinned. Flat exact regular file, 8 MiB plaintext /16 MiB ciphertext, age, pinned SHA256 and independent readback; create-only outputs. No direct XRootD/WebDAV, server-product attestation, tape/namespace/ACL orchestration or real dCache field acceptance. Native server exclusive-create semantics and pNFS/Kerberos field pending.",
+      "evidence": "r367 candidate source and signed ext4 impersonation negative fixture; CI pending. No real dCache evidence.",
+      "references": [
+        "https://dcache.org/documentation/Book-11.2/config-nfs.shtml"
+      ]
     },
     {
       "id": "optical-rdx",
@@ -1436,7 +1441,7 @@
   },
   "approved_on": "2026-12-03",
   "approval": "All proposed providers and roles approved by project owner; preserve scope and prioritization.",
-  "last_review_revision": "r363",
+  "last_review_revision": "r367",
   "status_definitions": {
     "planned": "Approved but not yet implemented",
     "candidate": "Native/CLI candidate; exact role qualification incomplete",

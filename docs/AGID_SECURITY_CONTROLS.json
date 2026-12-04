@@ -260,7 +260,11 @@
         ".github/workflows/hdfs-live-r242.yml",
         "rust/plugins/cloud-create-common/adapter.rs",
         "rust/plugins/seafile/src/provider.rs",
-        "rust/plugins/pcloud/src/provider.rs"
+        "rust/plugins/pcloud/src/provider.rs",
+        "rust/src/journal.rs",
+        "rust/plugins/mounted-file-common/adapter.rs",
+        "rust/plugins/dcache/src/lib.rs",
+        "scripts/ci/mounted-family-live.sh"
       ],
       "review": null
     },
@@ -467,7 +471,11 @@
         "scripts/ci/rdx-restic-live.sh",
         "rust-server/src/cluster_db_policy.rs",
         "rust-server/src/cluster_peer.rs",
-        "rust-server/src/cluster_https.rs"
+        "rust-server/src/cluster_https.rs",
+        "rust/src/journal.rs",
+        "rust/plugins/mounted-file-common/adapter.rs",
+        "rust/plugins/dcache/src/lib.rs",
+        "scripts/ci/mounted-family-live.sh"
       ],
       "review": null
     },

@@ -16,9 +16,31 @@ fn valid_name(s:&str)->bool{
         s.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'.'|b'-'|b'_'))
 }
 fn role_access(role:u32)->Option<&'static str>{match role{1=>Some("backup-read"),2=>Some("archive-write"),3=>Some("recovery-read"),4=>Some("restore-write"),_=>None}}
+fn dcache_mount_options(options:&str)->bool{
+    let mut fields=options.split(',');
+    // Require explicit authenticated privacy, pinned v4.1 and hard mount.
+    // Kernel mount metadata is evidence of transport, NOT dCache identity.
+    let flags:Vec<_>=fields.by_ref().collect();
+    flags.iter().filter(|x|x.starts_with("vers=")).copied().eq(["vers=4.1"])&&
+        flags.iter().filter(|x|x.starts_with("sec=")).copied().eq(["sec=krb5p"])&&
+        flags.contains(&"hard")&&!flags.iter().any(|x|matches!(*x,"soft"|"softerr"|"softreval"))
+}
 fn provider_scope(provider:&str,p:&Profile,role:u32)->Result<()>{
     if p.access.as_deref().is_some_and(|a|Some(a)!=role_access(role))||p.expected_mount_id==Some(0){
         return Err("Mounted profile role or mount ID mismatch".into());
+    }
+    if provider=="dcache"{
+        if p.access.as_deref()!=role_access(role)||p.expected_mount_id.is_none()||p.fs_type!="nfs4"||
+            !p.source.split_once(":/").is_some_and(|(host,namespace)|
+                host.contains('.')&&host.len()<=253&&host.split('.').all(|label|
+                    !label.is_empty()&&label.len()<=63&&label.as_bytes()[0].is_ascii_alphanumeric()&&
+                    label.as_bytes()[label.len()-1].is_ascii_alphanumeric()&&
+                    label.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'-'))&&
+                host.bytes().any(|b|b.is_ascii_alphabetic())&&
+                !namespace.is_empty()&&namespace.split('/').all(|c|!c.is_empty()&&c!="."&&c!=".."&&
+                    c.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'-'|b'_'|b'.')))){
+            return Err("dCache requires explicit NFSv4.1 door FQDN/export, role and mount ID".into());
+        }
     }
     if matches!(provider,"daos"|"xrootd"){
         if p.access.as_deref()!=role_access(role)||p.expected_mount_id.is_none(){
@@ -80,6 +102,9 @@ mod linux{
         let rows=v["filesystems"].as_array().filter(|a|a.len()==1).ok_or("Ambiguous exact mount")?;
         let row=&rows[0];
         let opts=row["options"].as_str().ok_or("Missing mount flags")?;
+        if p.provider=="dcache"&&!dcache_mount_options(opts){
+            return Err("dCache requires hard NFSv4.1 with Kerberos privacy (sec=krb5p)".into());
+        }
         if row["target"].as_str()!=p.mount.to_str()||row["source"].as_str()!=Some(p.source.as_str())||
            row["fstype"].as_str()!=Some(p.fs_type.as_str())||
            !opts.split(',').any(|v|v==(if write{"rw"}else{"ro"})){
@@ -223,6 +248,23 @@ pub fn execute(provider:&str,types:&[&str],role:u32,body:&[u8])->Result<Value>{
         p.fs_type="fuse".into();assert!(provider_scope("xrootd",&p,1).is_err());
         p.fs_type="fuse.eosxd".into();p.source="eos.example.invalid:/eos/../etc".into();
         assert!(provider_scope("xrootd",&p,1).is_err());
+    }
+    #[test]fn dcache_requires_explicit_private_nfs41_scope(){
+        let mut p:Profile=serde_json::from_value(json!({"provider":"dcache","mount":"/mnt/dcache",
+            "source":"door.example.invalid:/pnfs/example/data","fs_type":"nfs4","snapshot_attested":true,
+            "access":"backup-read","expected_mount_id":42})).unwrap();
+        assert!(provider_scope("dcache",&p,1).is_ok());
+        assert!(provider_scope("dcache",&p,2).is_err());
+        p.expected_mount_id=None;assert!(provider_scope("dcache",&p,1).is_err());
+        p.expected_mount_id=Some(42);p.source="door.example.invalid:/pnfs/../data".into();
+        assert!(provider_scope("dcache",&p,1).is_err());
+        p.source="10.0.0.1:/pnfs/data".into();assert!(provider_scope("dcache",&p,1).is_err());
+        p.source="door.example.invalid:/pnfs/data".into();p.fs_type="nfs".into();
+        assert!(provider_scope("dcache",&p,1).is_err());
+        assert!(dcache_mount_options("ro,vers=4.1,hard,sec=krb5p"));
+        for options in ["ro,vers=4.1,hard,sec=sys","ro,vers=4.0,hard,sec=krb5p",
+            "ro,vers=4.1,soft,sec=krb5p","rw,vers=4.1,hard,sec=krb5p,sec=sys",
+            "ro,vers=4.1,hard,sec=krb5p,softreval"]{assert!(!dcache_mount_options(options));}
     }
     #[test]fn role_fields_are_exclusive(){
         let mut r:Request=serde_json::from_value(json!({"profile":"/x/p","filename":"x","bytes":3,"sha256":"a","destination":"/x/new.age","recipient":"age1key"})).unwrap();

@@ -17,7 +17,7 @@ bash scripts/ci/mounted-family-roundtrip.sh posix "$W/ro" "$W/rw" "$W/private" "
 CLI="$(realpath rust/target/debug/multi-backup-native)"
 MB_TASK_HOST="$(realpath rust/target/debug/multi-backup-plugin-host)"
 source scripts/ci/signed-task-fixture.sh
-for id in nfs smb cephfs glusterfs lustre sshfs beegfs orangefs gpfs daos xrootd;do
+for id in nfs smb cephfs glusterfs lustre sshfs beegfs orangefs gpfs daos xrootd dcache;do
  MB_TASK_ID="$id"; MB_TASK_ROOT="$W/private/reject-$id";mkdir -m 700 "$MB_TASK_ROOT"
  mb_sign_fixture "$id" "rust/target/release/libmulti_backup_plugin_${id//-/_}.so" "$MB_TASK_ROOT"
  jq -n --arg p "$id" --arg m "$W/ro" --arg s "$(findmnt -rn --mountpoint "$W/ro" -o SOURCE)" '{provider:$p,mount:$m,source:$s,fs_type:"ext4",snapshot_attested:true}' > "$MB_TASK_ROOT/profile.json"
@@ -27,10 +27,11 @@ done
 
 # Verify the new modules reject a real ext4 mount even with otherwise valid
 # HPC role and mount-ID claims and a forged provider-specific FUSE subtype.
-for id in daos xrootd;do
+for id in daos xrootd dcache;do
  MB_TASK_ID="$id"; MB_TASK_ROOT="$W/private/reject-$id"
  fstype=fuse.daos; source_name=dfuse
  if test "$id" = xrootd;then fstype=fuse.eosxd; source_name=eos.example.invalid:/eos/data;fi
+ if test "$id" = dcache;then fstype=nfs4; source_name=door.example.invalid:/pnfs/example/data;fi
  jq -n --arg p "$id" --arg m "$W/ro" --arg s "$source_name" --arg t "$fstype" --argjson mi "$(findmnt -rn --mountpoint "$W/ro" -o ID)" '{provider:$p,mount:$m,source:$s,fs_type:$t,snapshot_attested:true,access:"backup-read",expected_mount_id:$mi}' > "$MB_TASK_ROOT/profile.json"
  if mb_task b-in "$(jq -n --arg p "$MB_TASK_ROOT/profile.json" --arg d "$MB_TASK_ROOT/rejected.age" --arg r "$(age-keygen -y "$W/private/key")" --argjson b "$(stat -c %s "$W/ro/proof.bin")" --arg s "$(sha256sum "$W/ro/proof.bin"|cut -d' ' -f1)" '{profile:$p,filename:"proof.bin",destination:$d,recipient:$r,bytes:$b,sha256:$s}')" >/dev/null 2>&1;then echo "FAIL ext4 impersonated claimed HPC provider";exit 1;fi
  test ! -e "$MB_TASK_ROOT/rejected.age"
