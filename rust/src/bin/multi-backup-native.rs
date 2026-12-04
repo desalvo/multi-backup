@@ -15,6 +15,8 @@ fn usage() -> &'static str {
        multi-backup-native updates check|stage --channel rc|stable|early-release [--directory PRIVATE]\n\
        multi-backup-native updates activate-portable --active DIR --candidate DIR --rollback NEW_DIR --binary REL --expected-sha256 SHA (APP STOPPED; portable only)\n\
        multi-backup-native updates rollback-portable --active DIR --rollback DIR --rejected NEW_DIR --binary REL --expected-sha256 OLD_SHA (APP STOPPED)\n\
+       multi-backup-native plugins webdav-source-backup --config OWNER_ONLY.json --filename SOURCE_FILE --expected-bytes N --expected-sha256 SHA --root STORE --identity AGE_KEY --label LABEL [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins webdav-source-restore --config OWNER_ONLY.json --filename SOURCE_FILE --new-filename NEW_FILE --expected-bytes N --expected-sha256 SHA --root STORE --identity AGE_KEY --id HASH --confirm-target NEW-DAV:HTTPS_COLLECTION:USER:NEW_FILE [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins cloud-dav-source-restore --config OWNER_ONLY.json --filename SOURCE_FILE --new-filename NEW_FILE --expected-bytes N --expected-sha256 SHA --root STORE --identity AGE_KEY --id HASH --confirm-target NEW-DAV:PROVIDER:USER:NEW_FILE [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins cloud-dav-source-backup --config OWNER_ONLY.json --filename SOURCE_FILE --expected-bytes N --expected-sha256 SHA --root STORE --identity AGE_KEY --label LABEL [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins {ssh-output,cloud-dav}-backup --config OWNER_ONLY.json --source DIR --filename NAME.tar.gz.age --recipient AGE_RECIPIENT --identity AGE_KEY [--max-transfer-bps RATE] [--json]\n\
@@ -848,6 +850,30 @@ fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             else{cloud_dav::restore(cfg,name,key,Path::new(required(&flags,"--destination")?))?}
         };
         if json{println!("{}",serde_json::to_string_pretty(&value)?);}else{println!("Encrypted provider operation verified");}
+        return Ok(());
+    }
+    if family=="plugins" && matches!(command,"webdav-source-backup"|"webdav-source-restore"){
+        if password_stdin{return Err("WebDAV credentials require explicit configured credentials".into());}
+        let backup=command.ends_with("-backup");
+        if backup{
+            accepted(&flags,&["--config","--filename","--expected-bytes","--expected-sha256","--root","--identity","--label","--max-transfer-bps"])?;
+        }else{
+            accepted(&flags,&["--config","--filename","--new-filename","--expected-bytes","--expected-sha256","--root","--identity","--id","--confirm-target","--max-transfer-bps"])?;
+        }
+        let cfg=webdav_output::Config::load(Path::new(required(&flags,"--config")?))?;
+        let name=required(&flags,"--filename")?;
+        let bytes=required(&flags,"--expected-bytes")?.parse()?;
+        let digest=required(&flags,"--expected-sha256")?;
+        let root=Path::new(required(&flags,"--root")?);
+        let key=Path::new(required(&flags,"--identity")?);
+        let rate=flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?;
+        let result=if backup{
+            serde_json::to_value(webdav_output::backup_pinned_file(cfg,name,bytes,digest,root,key,required(&flags,"--label")?,rate)?)?
+        }else{
+            webdav_output::restore_pinned_file(cfg,name,required(&flags,"--new-filename")?,bytes,digest,root,key,
+                required(&flags,"--id")?,required(&flags,"--confirm-target")?,rate)?
+        };
+        println!("{}",serde_json::to_string_pretty(&result)?);
         return Ok(());
     }
     if family=="plugins" && command=="webdav-http-backup" {

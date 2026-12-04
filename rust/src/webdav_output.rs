@@ -271,7 +271,7 @@ pub(crate) fn backup_source_limited(config:Config,provider:&str,name:&str,
     expected_bytes:u64,expected_sha:&str,root:&Path,identity:&Path,label:&str,
     rate:Option<u64>)->Result<crate::chunk_store::LogicalBackup>{
     use crate::chunk_store::{Store,BackupKind};
-    if !matches!(provider,"owncloud"|"nextcloud") || !source_name(name) ||
+    if !matches!(provider,"owncloud"|"nextcloud"|"webdav") || !source_name(name) ||
         expected_bytes==0 || expected_bytes>1_099_511_627_776 ||
         expected_sha.len()!=64 || !expected_sha.bytes().all(|b|b.is_ascii_hexdigit()) {
         return Err("Invalid cloud DAV source filename, independent size or SHA256".into());
@@ -308,7 +308,7 @@ pub(crate) fn backup_source_limited(config:Config,provider:&str,name:&str,
 pub(crate) fn restore_source_limited(config:Config,provider:&str,source_name_arg:&str,
     new_name:&str,expected_bytes:u64,expected_sha:&str,root:&Path,identity:&Path,
     id:&str,rate:Option<u64>)->Result<serde_json::Value>{
-    if !matches!(provider,"owncloud"|"nextcloud") || !source_name(source_name_arg) ||
+    if !matches!(provider,"owncloud"|"nextcloud"|"webdav") || !source_name(source_name_arg) ||
         !source_name(new_name) || new_name==source_name_arg || expected_bytes==0 ||
         expected_bytes>8*1024*1024 || expected_sha.len()!=64 ||
         !expected_sha.bytes().all(|b|b.is_ascii_hexdigit()){
@@ -356,6 +356,23 @@ pub(crate) fn restore_source_limited(config:Config,provider:&str,source_name_arg
     Ok(serde_json::json!({"provider":provider,"remote_file":new_name,"bytes":expected_bytes,
         "sha256":expected,"create_only":true,"independent_https_readback":true,
         "plaintext_remote_restore":true,"plaintext_spool":false}))
+}
+/// Dedicated generic HTTPS DAV source profile; no vendor-specific claims.
+pub fn backup_pinned_file(config:Config,name:&str,expected_bytes:u64,expected_sha:&str,
+    root:&Path,identity:&Path,label:&str,rate:Option<u64>)->Result<crate::chunk_store::LogicalBackup>{
+    backup_source_limited(config,"webdav",name,expected_bytes,expected_sha,root,identity,label,rate)
+}
+/// The exact collection URL and account are included in operator confirmation.
+/// A deployment must enforce atomic conditional PUT; unqualified DAV backends
+/// must not be used for this preview path.
+pub fn restore_pinned_file(config:Config,name:&str,new_name:&str,expected_bytes:u64,
+    expected_sha:&str,root:&Path,identity:&Path,id:&str,confirm:&str,
+    rate:Option<u64>)->Result<serde_json::Value>{
+    config.check()?;
+    if confirm!=format!("NEW-DAV:{}:{}:{}",config.endpoint,config.username,new_name){
+        return Err("Explicit exact DAV collection, account and target confirmation mismatch".into());
+    }
+    restore_source_limited(config,"webdav",name,new_name,expected_bytes,expected_sha,root,identity,id,rate)
 }
 #[cfg(test)]
 mod tests{

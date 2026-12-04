@@ -209,6 +209,47 @@ if "$CLI" plugins webdav-http-restore --config "$WORK/webdav-output.json" \
   --destination "$WORK/restored-from-webdav" >/dev/null 2>&1;then
   echo 'FAIL: WebDAV native restore overwrote existing local directory' >&2;exit 1
 fi
+# r261: generic DAV plaintext R-Out candidate, exact source and target.
+# Independently verify that this actual server enforces conditional creation
+# before running the provider restore. Test only a disposable lab object.
+printf 'first\n' > "$WORK/conditional-first"
+printf 'second\n' > "$WORK/conditional-second"
+PROBE_URL=https://localhost:18920/conditional-r261.txt
+code=$(curl -sS -u "mbci:$AUTH_PASS" -H 'If-None-Match: *' -T "$WORK/conditional-first" -o /dev/null -w '%{http_code}' "$PROBE_URL")
+test "$code" = 201
+code=$(curl -sS -u "mbci:$AUTH_PASS" -H 'If-None-Match: *' -T "$WORK/conditional-second" -o /dev/null -w '%{http_code}' "$PROBE_URL")
+test "$code" = 412 || { echo "FAIL DAV server ignored conditional PUT; no R-Out certification"; exit 1; }
+curl -fsS -u "mbci:$AUTH_PASS" "$PROBE_URL" -o "$WORK/conditional-check"
+cmp "$WORK/conditional-first" "$WORK/conditional-check"
+PIN_STORE="$WORK/pinned-store"
+BYTES=$(stat -c %s "$ROOT/test.bin")
+"$CLI" storage init --root "$PIN_STORE" --recipient "$RECEIVER"
+"$CLI" plugins webdav-source-backup --config "$WORK/webdav-output.json" \
+  --filename test.bin --expected-bytes "$BYTES" --expected-sha256 "$HASH" \
+  --root "$PIN_STORE" --identity "$IDENTITY" --label pinned-dav --json > "$WORK/pinned.json"
+PIN_ID=$(jq -er '.id | select(length==64)' "$WORK/pinned.json")
+"$CLI" storage verify --root "$PIN_STORE" --identity "$IDENTITY" --id "$PIN_ID"
+"$CLI" storage restore --root "$PIN_STORE" --identity "$IDENTITY" --id "$PIN_ID" --destination "$WORK/pin-recovered"
+cmp "$ROOT/test.bin" "$WORK/pin-recovered/cloud-dav/webdav/test.bin"
+TARGET=restored-r261.bin
+CONFIRM="NEW-DAV:https://127.0.0.1:18920/:mbci:$TARGET"
+restore_pin(){
+ "$CLI" plugins webdav-source-restore --config "$WORK/webdav-output.json" --filename test.bin \
+ --new-filename "$TARGET" --expected-bytes "$BYTES" --expected-sha256 "$1" \
+ --root "$PIN_STORE" --identity "$2" --id "$PIN_ID" --confirm-target "$3" --json
+}
+age-keygen -o "$WORK/wrong-r261-key" >/dev/null 2>&1
+if restore_pin "$HASH" "$IDENTITY" INVALID;then echo 'FAIL wrong confirmation';exit 1;fi
+if restore_pin "$(printf '%064d' 0)" "$IDENTITY" "$CONFIRM";then echo 'FAIL wrong digest';exit 1;fi
+if restore_pin "$HASH" "$WORK/wrong-r261-key" "$CONFIRM";then echo 'FAIL wrong key';exit 1;fi
+test ! -e "$ROOT/$TARGET"
+restore_pin "$HASH" "$IDENTITY" "$CONFIRM" > "$WORK/remote-pin.json"
+jq -e '.create_only and .independent_https_readback and .plaintext_remote_restore' "$WORK/remote-pin.json"
+curl -fsS -u "mbci:$AUTH_PASS" "https://localhost:18920/$TARGET" -o "$WORK/remote-pin-readback"
+cmp "$ROOT/test.bin" "$WORK/remote-pin-readback"
+if restore_pin "$HASH" "$IDENTITY" "$CONFIRM";then echo 'FAIL duplicate target';exit 1;fi
+cmp "$ROOT/test.bin" "$ROOT/$TARGET"
+echo 'PASS genuine generic WebDAV conditional-create plaintext R-Out with independent SHA256 readback'
 unset MULTI_BACKUP_WEBDAV_PASSWORD AUTH_PASS
 echo 'PASS genuine TLS-authenticated WebDAV API ciphertext create-only B-Out, independent GET, sha256 marker and age restore'
 
