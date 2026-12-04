@@ -40,3 +40,7 @@ Implemented in rust/src/cluster_control.rs: validated policy, monotonic generati
 ## r359 database HA and common UI/privacy
 
 See `CLUSTER_IDENTITY_AND_DATABASE_HA.md`: PostgreSQL one fenced writer and verified physical standby seeding, current authoritative ACL, site-scoped administration, immutable principals, unique server aliases and explicit site assignments. No cluster admin data bypass. Legacy unscoped catalog and username-based shared sessions are release blockers. r359 pure policy and controlled replication test are not yet live controller or runtime authorization.
+
+## r360 single-port offline continuity
+
+Single configurable application ingress for UI, heartbeat, control, WAL tunnel, event sync and Vault EC. Prefer private/VPN; explicit WAN opt-in. Persistent node-local encrypted catalogue/outbox and ordered idempotent reconciliation are mandatory, including external DB deployments. See CLUSTER_OFFLINE_AND_TRANSPORT.md; actual server routes and failover integration remain pending.

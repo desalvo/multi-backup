@@ -1,3 +1,10 @@
+## r360 — single-port peer HTTPS and encrypted local offline catalogue foundations
+
+- r359 5/5 PASS including Rust, dynamic contract, source-bound manuals, AgID and trigger policy; PostgreSQL physical replication/replacement lab passed in Rust focused. 
+- New user requirements: one configurable application port per node for UI, heartbeat, synchronization, database and EC; native HTTPS or HTTPS reverse proxy with isolated HTTP backend; prefer private IP/VPN, WAN explicit. Added cluster_transport.rs canonical HTTPS origin and per-channel routes, dedicated CA and mTLS TLS1.3 client, no proxy/redirect. PostgreSQL requires full-duplex HTTPS tunnel on same port; not implemented. No extra peer DB port. 
+- Every node must hold local-owned durable encrypted catalogue/outbox even with external DB, no need full replica per node. Added Unix bounded AES-GCM encrypted snapshot store, lock, atomic durable writes, typed event hash chain, durable job intents, exact ACK and receiver admission, node/owner local listing and restart/tamper tests. 15 MiB/10k pending prototype; no live DB receiver, signed grants/receipts, actual backup integration, offline restore or automatic failover. No arbitrary SQL replay or destructive offline changes. Independent local disk protection mandatory; no loss guarantee for physical destruction of unsynchronized disk. 
+- Bilingual architecture/manual sources, binding specification, AGENTS and AgID candidate evidence updated. Plugin counts unchanged; no new READY or provider extraction this batch. No release or merge. Exact r360 CI pending.
+
 ## r359 — common UI, site privacy and replicated database foundations
 
 - r358 CI 1/4 PASS (AgID); Rust, dynamic and docs failed on cluster_vault.rs digest expecting bytes. Fixed exact type conversion. New exact CI pending.

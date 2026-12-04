@@ -248,3 +248,7 @@ See CLUSTER_COMPATIBILITY_AND_HEALING.md for the binding IT/EN target and remain
 ## r359 common cluster UI, database HA and site data privacy
 
 See CLUSTER_IDENTITY_AND_DATABASE_HA.md. Pure access and DB HA policies, controlled PostgreSQL 16 physical replica test and replacement fixture. No live HTTP or database authorization migration, no automatic promotion, no production tenant exposure. Logical ownership independent of physical placement. Infrastructure administrators cannot inherit backup data privileges via cluster role. Legacy unscoped catalog and username-based sessions are blocking gaps. r358 EC digest compile mismatch fixed.
+
+## r360 single-port transport and offline catalogue
+
+See CLUSTER_OFFLINE_AND_TRANSPORT.md. Dedicated mTLS client policy and encrypted bounded local catalogue/outbox candidate with typed ordered events and exact receipt semantics. Single HTTPS ingress and PostgreSQL tunnel are binding design, not operational endpoints. Live auth, durable receiver, local backup integration and offline restore remain pending.

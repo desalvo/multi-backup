@@ -388,5 +388,34 @@
         }
       }
     ]
+  },
+  {
+    "id": "cluster-single-port-offline",
+    "title": {
+      "it": "Rete cluster e funzionamento offline",
+      "en": "Cluster networking and offline operation"
+    },
+    "blocks": [
+      {
+        "title": {
+          "it": "Porta unica e VPN",
+          "en": "Single port and VPN"
+        },
+        "text": {
+          "it": "Obiettivo vincolante: porta applicativa TCP configurabile unica per UI, heartbeat, replica/tunnel DB e EC. HTTPS nativo o reverse proxy HTTPS con HTTP locale isolato; preferire IP privati/VPN, WAN solo opt-in. Nessuna porta PostgreSQL esposta tra nodi. r360 modello client, tunnel e route server ancora da integrare.",
+          "en": "Binding target: one configurable TCP application port for UI, heartbeat, DB tunnel and EC. Native HTTPS or HTTPS reverse proxy with isolated local HTTP; prefer private/VPN, WAN opt-in. No PostgreSQL port exposed between nodes. r360 client model; tunnel and server routes pending."
+        }
+      },
+      {
+        "title": {
+          "it": "Continuità locale e riconnessione",
+          "en": "Local continuity and reconnection"
+        },
+        "text": {
+          "it": "Catalogo locale cifrato e coda persistente su ogni nodo, anche con DB esterno. Offline solo backup autosufficienti e lettura delle risorse locali autorizzate con chiavi e dati disponibili. Autorizzazioni locali limitate; niente ACL, purge, lease o SQL condivisi offline. Intenti durevoli prima del job; conserva eventi fino ad ACK autorevole, riconcilia conflitti senza sovrascrivere. Se disco pieno ferma nuovi job; perdita fisica del disco richiede copia indipendente. r360 prototipo persistente limitato; accesso e sync live non ancora implementati.",
+          "en": "Encrypted local catalogue and durable outbox on each node, including external DB deployments. Offline only self-sufficient backups and authorized local resource reads with available keys/data. Bounded local authorization; no ACL, purge, shared lease or SQL offline. Durable job intents, keep events until authoritative ACK, reconcile conflicts without overwriting. Full disk pauses new jobs; physical disk loss needs independent copy. r360 bounded persistent prototype; live access and sync not implemented."
+        }
+      }
+    ]
   }
 ]

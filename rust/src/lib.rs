@@ -68,6 +68,8 @@ pub mod cluster_placement;
 pub mod cluster_control;
 pub mod cluster_access;
 pub mod cluster_database_ha;
+pub mod cluster_transport;
+pub mod cluster_offline;
 pub mod cluster_vault;
 pub mod cluster_vault_registry;
 pub mod removable_store;
