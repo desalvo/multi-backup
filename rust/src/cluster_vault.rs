@@ -414,7 +414,7 @@ pub fn repair_plan(signed:&SignedManifest,vault:&str,stripe:&str,old_epoch:u64,n
             targets[i]=Some(s.target.clone());domains.insert(s.target.domain());hosts.insert(s.target.hostname.clone());retained.push(i);
         }
     }
-    let mut ranked=eligible.iter().map(|t|(digest(format!("multi-backup/ec-placement/v1/{vault}/{stripe}/{}",t.storage_id)),t)).collect::<Vec<_>>();
+    let mut ranked=eligible.iter().map(|t|(digest(format!("multi-backup/ec-placement/v1/{vault}/{stripe}/{}",t.storage_id).as_bytes()),t)).collect::<Vec<_>>();
     ranked.sort_by(|a,b|a.0.cmp(&b.0).then_with(||a.1.storage_id.cmp(&b.1.storage_id)));
     let mut writes=Vec::new();let mut retirement_candidates=Vec::new();
     for (i,t) in targets.iter_mut().enumerate(){

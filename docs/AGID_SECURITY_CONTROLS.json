@@ -12,7 +12,11 @@
       "it": "Requisiti e responsabilità del ciclo di vita",
       "status": "pending_review",
       "existing_evidence_candidates": [
-        "docs/SECURITY.md"
+        "docs/SECURITY.md",
+        "rust/src/cluster_access.rs",
+        "rust/src/cluster_database_ha.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        "docs/CLUSTER_IDENTITY_AND_DATABASE_HA.md"
       ],
       "review": null
     },
@@ -27,7 +31,11 @@
         "scripts/ci/check-agid-security.py",
         "rust/src/cluster_control.rs",
         "rust/src/cluster_vault.rs",
-        "docs/CLUSTER_COMPATIBILITY_AND_HEALING.md"
+        "docs/CLUSTER_COMPATIBILITY_AND_HEALING.md",
+        "rust/src/cluster_access.rs",
+        "rust/src/cluster_database_ha.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        "docs/CLUSTER_IDENTITY_AND_DATABASE_HA.md"
       ],
       "review": null
     },
@@ -112,7 +120,11 @@
         ".github/workflows/libvirt-offline-live.yml",
         "rust/src/cluster_control.rs",
         "rust/src/cluster_vault.rs",
-        "docs/CLUSTER_COMPATIBILITY_AND_HEALING.md"
+        "docs/CLUSTER_COMPATIBILITY_AND_HEALING.md",
+        "rust/src/cluster_access.rs",
+        "rust/src/cluster_database_ha.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        "docs/CLUSTER_IDENTITY_AND_DATABASE_HA.md"
       ],
       "review": null
     },
@@ -176,7 +188,11 @@
         ".github/workflows/libvirt-offline-live.yml",
         "rust/src/cluster_control.rs",
         "rust/src/cluster_vault.rs",
-        "docs/CLUSTER_COMPATIBILITY_AND_HEALING.md"
+        "docs/CLUSTER_COMPATIBILITY_AND_HEALING.md",
+        "rust/src/cluster_access.rs",
+        "rust/src/cluster_database_ha.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        "docs/CLUSTER_IDENTITY_AND_DATABASE_HA.md"
       ],
       "review": null
     },
@@ -255,7 +271,11 @@
         ".github/workflows/libvirt-offline-live.yml",
         "rust/src/cluster_control.rs",
         "rust/src/cluster_vault.rs",
-        "docs/CLUSTER_COMPATIBILITY_AND_HEALING.md"
+        "docs/CLUSTER_COMPATIBILITY_AND_HEALING.md",
+        "rust/src/cluster_access.rs",
+        "rust/src/cluster_database_ha.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        "docs/CLUSTER_IDENTITY_AND_DATABASE_HA.md"
       ],
       "review": null
     },
@@ -320,7 +340,11 @@
         ".github/workflows/libvirt-offline-live.yml",
         "rust/src/cluster_control.rs",
         "rust/src/cluster_vault.rs",
-        "docs/CLUSTER_COMPATIBILITY_AND_HEALING.md"
+        "docs/CLUSTER_COMPATIBILITY_AND_HEALING.md",
+        "rust/src/cluster_access.rs",
+        "rust/src/cluster_database_ha.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        "docs/CLUSTER_IDENTITY_AND_DATABASE_HA.md"
       ],
       "review": null
     },
@@ -379,7 +403,11 @@
         ".github/workflows/libvirt-offline-live.yml",
         "rust/src/cluster_control.rs",
         "rust/src/cluster_vault.rs",
-        "docs/CLUSTER_COMPATIBILITY_AND_HEALING.md"
+        "docs/CLUSTER_COMPATIBILITY_AND_HEALING.md",
+        "rust/src/cluster_access.rs",
+        "rust/src/cluster_database_ha.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        "docs/CLUSTER_IDENTITY_AND_DATABASE_HA.md"
       ],
       "review": null
     },

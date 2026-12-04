@@ -359,5 +359,34 @@
         }
       }
     ]
+  },
+  {
+    "id": "cluster-db-site-privacy",
+    "title": {
+      "it": "Database HA, UI comune e amministratori di sito",
+      "en": "HA database, common UI and site administrators"
+    },
+    "blocks": [
+      {
+        "title": {
+          "it": "Replica e sostituzione server",
+          "en": "Replication and server replacement"
+        },
+        "text": {
+          "it": "Obiettivo: PostgreSQL primario unico e repliche fisiche, tre copie di default e almeno una conferma sincrona; repliche ulteriori sui server idonei. Il nodo nuovo riceve base backup verificato e WAL TLS, raggiunge LSN e si integra dopo quorum. UI comune su qualsiasi nodo, autorizzazioni sempre dal primario autorevole. r359 modello e laboratorio manuale, automazione HA da completare.",
+          "en": "Target: one PostgreSQL primary and physical standbys, three default copies and at least one synchronous acknowledgement; additional replicas on eligible servers. Replacement receives verified seed and TLS WAL, catches up and joins after quorum. Common UI on any node, authorization from authoritative primary. r359 model and manual lab, HA automation pending."
+        }
+      },
+      {
+        "title": {
+          "it": "Identità e privacy",
+          "en": "Identity and privacy"
+        },
+        "text": {
+          "it": "Server con ID immutabile, alias univoco e sito. Admin iniziale cluster di default, ultimo non eliminabile. Pool admin di sito esplicitamente autorizzato al join; admin può gestire più siti. Cluster admin ha controllo globale dell'infrastruttura, non accesso globale ai backup. Utenti solo propri item; admin solo item dei server/siti assegnati. Chiavi e credenziali separate, collocazione fisica non cambia proprietà. r359 policy candidata; gli endpoint legacy non sono ancora isolati, non usare in produzione multi-tenant.",
+          "en": "Immutable server ID, unique alias and site. Initial cluster admin by default, last cannot be removed. Explicitly approved site admin pool at join; admin may manage multiple sites. Cluster admin has global infrastructure control, not global backup access. Users own items only; admins assigned sites/servers. Separate keys and credentials, physical placement never changes ownership. r359 candidate policy; legacy endpoints not isolated yet, no multi-tenant production use."
+        }
+      }
+    ]
   }
 ]

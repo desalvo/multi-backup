@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# Disposable, local-only PostgreSQL physical replication integration lab.
+# No production DSN, no access to production PGDATA, no automatic promotion.
+set -Eeuo pipefail
+umask 077
+test "${GITHUB_ACTIONS:-}" = true && test "${RUNNER_ENVIRONMENT:-}" = github-hosted
+test "$(id -u)" -ne 0
+PG=/usr/lib/postgresql/16/bin
+for bin in initdb pg_ctl pg_basebackup pg_verifybackup psql;do test -x "$PG/$bin";done
+W=$(mktemp -d)
+P="$W/primary";S="$W/standby";R="$W/replacement"
+cleanup(){
+ for d in "$R" "$S" "$P";do
+  if test -f "$d/postmaster.pid";then "$PG/pg_ctl" -D "$d" -m immediate -w stop >/dev/null 2>&1 || true;fi
+ done
+ rm -rf "$W"
+}
+trap cleanup EXIT
+mkdir -m 700 "$W/primary-sock" "$W/standby-sock" "$W/replacement-sock"
+# Fixture uses its own CA. The private key and database are never uploaded.
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=MB isolated PG CI CA' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' -keyout "$W/ca.key" -out "$W/ca.pem" >/dev/null 2>&1
+openssl req -new -newkey rsa:2048 -nodes -subj '/CN=localhost' -keyout "$W/server.key" -out "$W/server.csr" >/dev/null 2>&1
+printf '%s\n' 'basicConstraints=critical,CA:FALSE' 'keyUsage=critical,digitalSignature,keyEncipherment' 'extendedKeyUsage=serverAuth' 'subjectAltName=DNS:localhost,IP:127.0.0.1' > "$W/ext"
+openssl x509 -req -in "$W/server.csr" -CA "$W/ca.pem" -CAkey "$W/ca.key" -CAcreateserial -days 1 -extfile "$W/ext" -out "$W/server.pem" >/dev/null 2>&1
+chmod 600 "$W/server.key"
+"$PG/initdb" -D "$P" --auth-local=trust --auth-host=scram-sha-256 --data-checksums --no-locale >/dev/null
+cat >> "$P/postgresql.conf" <<EOF
+listen_addresses = '127.0.0.1'
+port = 25432
+unix_socket_directories = '$W/primary-sock'
+ssl = on
+ssl_cert_file = '$W/server.pem'
+ssl_key_file = '$W/server.key'
+ssl_min_protocol_version = 'TLSv1.2'
+wal_level = replica
+max_wal_senders = 5
+max_replication_slots = 5
+wal_keep_size = '128MB'
+hot_standby = on
+synchronous_commit = on
+EOF
+# Unix trust is solely inside this 0700 disposable test directory.
+printf '%s\n' 'local all all trust' 'hostssl replication mb_repl 127.0.0.1/32 scram-sha-256' 'host all all 127.0.0.1/32 reject' 'host replication all 127.0.0.1/32 reject' > "$P/pg_hba.conf"
+"$PG/pg_ctl" -D "$P" -l "$W/primary.log" -w start >/dev/null
+sql(){ local sock="$1" port="$2";shift 2;"$PG/psql" -X -qAt -v ON_ERROR_STOP=1 -h "$W/$sock-sock" -p "$port" -d postgres "$@";}
+password=$(openssl rand -hex 32)
+printf "CREATE ROLE mb_repl LOGIN REPLICATION PASSWORD '%s';\n" "$password" | sql primary 25432 >/dev/null
+printf 'localhost:25432:replication:mb_repl:%s\nlocalhost:25433:replication:mb_repl:%s\n' "$password" "$password" > "$W/pgpass"
+unset password
+sql primary 25432 -c "CREATE TABLE mb_ha_fixture (id integer PRIMARY KEY, acl_revision bigint NOT NULL, marker text NOT NULL); INSERT INTO mb_ha_fixture VALUES (1,1,'seed');" >/dev/null
+system_id=$(sql primary 25432 -c 'SELECT system_identifier FROM pg_control_system()')
+seed(){
+ local dest="$1" port="$2" name="$3" local_port="$4" sock="$5"
+ test ! -e "$dest"
+ local dsn="host=localhost hostaddr=127.0.0.1 port=$port user=mb_repl sslmode=verify-full sslrootcert=$W/ca.pem passfile=$W/pgpass application_name=$name"
+ "$PG/pg_basebackup" -D "$dest" -d "$dsn" --no-password --checkpoint=fast --wal-method=stream --write-recovery-conf --manifest-checksums=SHA256
+ "$PG/pg_verifybackup" "$dest"
+ cat >> "$dest/postgresql.conf" <<EOF
+port = $local_port
+unix_socket_directories = '$W/$sock-sock'
+EOF
+ # A standby must not accidentally inherit primary synchronous settings.
+ printf "\nsynchronous_standby_names = ''\n" >> "$dest/postgresql.auto.conf"
+ "$PG/pg_ctl" -D "$dest" -l "$W/$sock.log" -w start >/dev/null
+ test "$(sql "$sock" "$local_port" -c 'SELECT pg_is_in_recovery()')" = t
+ test "$(sql "$sock" "$local_port" -c 'SELECT system_identifier FROM pg_control_system()')" = "$system_id"
+}
+wait_sql(){
+ local sock="$1" port="$2" query="$3" expected="$4"
+ for attempt in $(seq 1 60);do
+  if test "$(sql "$sock" "$port" -c "$query" 2>/dev/null || true)" = "$expected";then return 0;fi
+  sleep 1
+ done
+ echo 'FAIL bounded PostgreSQL replication condition' >&2;return 1
+}
+seed "$S" 25432 mb_standby 25433 standby
+wait_sql primary 25432 "SELECT count(*) FROM pg_stat_replication r JOIN pg_stat_ssl s USING(pid) WHERE r.application_name='mb_standby' AND r.state='streaming' AND s.ssl" 1
+wait_sql standby 25433 "SELECT marker FROM mb_ha_fixture WHERE id=1" seed
+sql primary 25432 -c "ALTER SYSTEM SET synchronous_standby_names='ANY 1 (mb_standby)'" >/dev/null
+sql primary 25432 -c 'SELECT pg_reload_conf()' >/dev/null
+wait_sql primary 25432 "SELECT count(*) FROM pg_stat_replication WHERE application_name='mb_standby' AND sync_state='quorum'" 1
+# remote_apply waits until the standby has replayed the ACL update.
+sql primary 25432 -c "SET statement_timeout='30s'; SET synchronous_commit=remote_apply; UPDATE mb_ha_fixture SET acl_revision=2,marker='acknowledged' WHERE id=1;" >/dev/null
+test "$(sql standby 25433 -c 'SELECT acl_revision FROM mb_ha_fixture WHERE id=1')" = 2
+if sql standby 25433 -c "UPDATE mb_ha_fixture SET marker='forbidden' WHERE id=1" >/dev/null 2>&1;then echo 'FAIL standby accepted write';exit 1;fi
+echo 'PASS physical standby seed verification, TLS streaming, read-only replica and synchronous acknowledged ACL revision'
+# This is a MANUAL controlled promotion test after confirmed old primary stop,
+# not a distributed election or automatic failover implementation.
+"$PG/pg_ctl" -D "$P" -m fast -w stop >/dev/null
+test ! -e "$P/postmaster.pid"
+if "$PG/pg_ctl" -D "$P" status >/dev/null 2>&1;then echo 'FAIL old primary still running';exit 1;fi
+"$PG/pg_ctl" -D "$S" -w promote >/dev/null
+test "$(sql standby 25433 -c 'SELECT pg_is_in_recovery()')" = f
+test "$(sql standby 25433 -c 'SELECT marker FROM mb_ha_fixture WHERE id=1')" = acknowledged
+sql standby 25433 -c "INSERT INTO mb_ha_fixture VALUES (2,3,'replacement')" >/dev/null
+seed "$R" 25433 mb_replacement 25434 replacement
+wait_sql standby 25433 "SELECT count(*) FROM pg_stat_replication r JOIN pg_stat_ssl s USING(pid) WHERE r.application_name='mb_replacement' AND r.state='streaming' AND s.ssl" 1
+wait_sql replacement 25434 "SELECT string_agg(marker,',' ORDER BY id) FROM mb_ha_fixture" acknowledged,replacement
+sql standby 25433 -c "ALTER SYSTEM SET synchronous_standby_names='ANY 1 (mb_replacement)'" >/dev/null
+sql standby 25433 -c 'SELECT pg_reload_conf()' >/dev/null
+wait_sql standby 25433 "SELECT count(*) FROM pg_stat_replication WHERE application_name='mb_replacement' AND sync_state='quorum'" 1
+sql standby 25433 -c "SET statement_timeout='30s'; SET synchronous_commit=remote_apply; UPDATE mb_ha_fixture SET acl_revision=4 WHERE id=2;" >/dev/null
+test "$(sql replacement 25434 -c 'SELECT acl_revision FROM mb_ha_fixture WHERE id=2')" = 4
+echo 'PASS controlled PostgreSQL promotion after old writer shutdown, replacement verified seed and synchronous catch-up; automatic distributed failover not qualified'

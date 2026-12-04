@@ -816,5 +816,70 @@
       "en": "Repair preserves k+m, reconstructs only missing or displaced slots using spare server/site domains. If insufficient domains, degraded state; never silently lower protection. Delayed rebalance on return/addition. Retained shards require explicit prior-generation object references. Never delete before catalog CAS, complete readback, reader leases and retention/WORM. r358 implements planning and verification, not yet automated transport, durable catalog or GC."
     },
     "status": "r358 EC planning candidate; live backfill/GC pending"
+  },
+  {
+    "id": "cluster-db-ha",
+    "title": {
+      "it": "Database replicato e join del nodo sostitutivo",
+      "en": "Replicated database and replacement-node join"
+    },
+    "levels": [
+      [
+        "Common HTTPS UI on every application node"
+      ],
+      [
+        "Fenced primary endpoint / authoritative ACL"
+      ],
+      [
+        "PostgreSQL primary",
+        "Synchronous standby",
+        "Additional standby"
+      ],
+      [
+        "Verified base backup + TLS WAL"
+      ],
+      [
+        "New node learner / LSN catch-up"
+      ],
+      [
+        "Joint quorum admission"
+      ]
+    ],
+    "text": {
+      "it": "Obiettivo HA: un writer, tre copie di default su domini indipendenti, conferma sincrona di almeno uno standby; ulteriori repliche sui server idonei. Nuovo nodo riceve base backup verificato e WAL TLS, entra dopo identità e LSN aggiornati. Non usare replica in ritardo per autorizzazioni. r359 modello e laboratorio controllato, non ancora controller automatico o procedura operativa di produzione.",
+      "en": "HA target: one writer, three default copies across independent domains, synchronous acknowledgement by at least one standby; more replicas on eligible servers. New node receives verified base backup and TLS WAL, joins after identity and LSN checks. Never authorize from stale standby. r359 model and controlled fixture, not automated production controller."
+    },
+    "status": "r359 candidate policy and genuine PostgreSQL fixture pending CI"
+  },
+  {
+    "id": "cluster-site-privacy",
+    "title": {
+      "it": "UI comune e isolamento per utente, server e sito",
+      "en": "Common UI and user, server and site isolation"
+    },
+    "levels": [
+      [
+        "Authenticated immutable principal"
+      ],
+      [
+        "Cluster control role",
+        "Site/server administrator pool",
+        "Resource owner"
+      ],
+      [
+        "Server ID + unique alias + site"
+      ],
+      [
+        "Authorize metadata and backup per logical owner"
+      ],
+      [
+        "Physical placement independent / encrypted shard movement"
+      ]
+    ],
+    "text": {
+      "it": "Cluster admin gestisce tutta l'infrastruttura ma non ottiene accesso ai backup degli altri siti. Pool di sito esplicito al join; utenti solo item propri, amministratori solo siti/server assegnati. Replica DB non amplia privilegi. Chiavi separate, nessun accesso alle credenziali raw. r359 motore puro: gli endpoint legacy non sono ancora migrati; non esporre in produzione multi-tenant.",
+      "en": "Cluster admin manages all infrastructure, not other sites' backup contents. Explicit site pool at join; users own items only, admins assigned sites/servers. DB replication grants no data privileges. Separate keys, no raw credential access. r359 pure policy: legacy endpoints not migrated; do not expose to multi-tenant production."
+    },
+    "status": "r359 access-policy candidate; live authorization and UI pending"
   }
 ]

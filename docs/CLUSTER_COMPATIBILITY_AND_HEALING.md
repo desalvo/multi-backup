@@ -36,3 +36,7 @@ Implemented in rust/src/cluster_control.rs: validated policy, monotonic generati
 - Durable notification outbox, authenticated Web UI, recipient management, severity, dedup/retry/recovery, integration against SMTP fixture.
 - Durable EC work queue, remote create-only authenticated shard transport, per-slot catalog, independent target readback, fenced commit, stale-reader retention and safe garbage collection; enforce budgets, free-space and failure-domain limits.
 - Real 5-node and 7-node rolling upgrade, partition, stale writers, DB failover, plugin mixed versions, join/detach, node loss/corruption/rejoin, EC backfill/rebalance/crash/retry tests. Cross-platform and independent AgID review remain required.
+
+## r359 database HA and common UI/privacy
+
+See `CLUSTER_IDENTITY_AND_DATABASE_HA.md`: PostgreSQL one fenced writer and verified physical standby seeding, current authoritative ACL, site-scoped administration, immutable principals, unique server aliases and explicit site assignments. No cluster admin data bypass. Legacy unscoped catalog and username-based shared sessions are release blockers. r359 pure policy and controlled replication test are not yet live controller or runtime authorization.

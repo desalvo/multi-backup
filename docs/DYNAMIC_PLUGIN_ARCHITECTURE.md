@@ -244,3 +244,7 @@ Redis RDB, etcd v3 and OpenLDAP MDB B-In/R-Out are now scoped operational READY*
 ## r358 cluster compatibility and EC self-healing
 
 See CLUSTER_COMPATIBILITY_AND_HEALING.md for the binding IT/EN target and remaining acceptance gates. Explicit approved release generations, max(3, majority) quorum, stable upgrade cohort, monotonic epoch, joint join/detach, independent backup-only proof and exact plugin compatibility implemented as pure policy. Authenticated EC same-profile repair and deterministic delayed rebalance planners preserve valid shards, require complete readback, and never delete. No automatic server-side enforcement or distributed repair yet; existing cluster DB must be integrated and older writers fenced before activation. UI/email outbox, durable CAS, per-slot object references, transport/GC and live tests pending.
+
+## r359 common cluster UI, database HA and site data privacy
+
+See CLUSTER_IDENTITY_AND_DATABASE_HA.md. Pure access and DB HA policies, controlled PostgreSQL 16 physical replica test and replacement fixture. No live HTTP or database authorization migration, no automatic promotion, no production tenant exposure. Logical ownership independent of physical placement. Infrastructure administrators cannot inherit backup data privileges via cluster role. Legacy unscoped catalog and username-based sessions are blocking gaps. r358 EC digest compile mismatch fixed.
