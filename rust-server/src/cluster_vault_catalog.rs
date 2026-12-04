@@ -151,6 +151,18 @@ pub mod retention;
     assert!(retention::acquire(&mut db,reader,"vault","stripe",301).is_err());
     let old_lease=retention::acquire(&mut db,reader,"vault","stripe",60).unwrap();
     assert_eq!(old_lease.generation,1);
+    assert_eq!(retention::authorize_read(&mut db,reader,"vault","stripe",old_lease.token,1).unwrap(),old_lease);
+    assert!(retention::authorize_read(&mut db,reader,"vault","stripe",old_lease.token,2).is_err());
+    assert!(retention::authorize_read(&mut db,retention::Reader{epoch:2,..reader},"vault","stripe",old_lease.token,1).is_err());
+    assert!(retention::authorize_read(&mut db,reader,"vault","other",old_lease.token,1).is_err());
+    db.execute("INSERT INTO mb_vault_reader_grants VALUES('vault','stripe',1,'reader2',true)",&[]).unwrap();
+    let other=retention::Reader{principal:"reader2",..reader};
+    assert!(retention::authorize_read(&mut db,other,"vault","stripe",old_lease.token,1).is_err());
+    assert!(retention::release(&mut db,other,"vault","stripe",old_lease.token,1).is_err());
+    db.execute("UPDATE mb_vault_reader_grants SET enabled=false WHERE principal='reader1'",&[]).unwrap();
+    assert!(retention::authorize_read(&mut db,reader,"vault","stripe",old_lease.token,1).is_err());
+    assert!(retention::release(&mut db,reader,"vault","stripe",old_lease.token,1).is_err());
+    db.execute("UPDATE mb_vault_reader_grants SET enabled=true WHERE principal='reader1'",&[]).unwrap();
     assert!(retention::observe_retirement(&mut db,auth,"vault","stripe",1).is_err());
     let read=|t:&Target,r:&Receipt|stores[&t.storage_id].read(&new,"vault","stripe",2,r.slot,&key);
     assert!(activate(&mut db,Authority{controller:"n2",..auth},&old,&new,"key1",&key,|_,_|panic!("unauthorized read")).is_err());
@@ -180,9 +192,17 @@ pub mod retention;
     assert_eq!(retention::renew(&mut db,reader,"vault","stripe",old_lease.token,60).unwrap().generation,1);
     let new_lease=retention::acquire(&mut db,reader,"vault","stripe",60).unwrap();
     assert_eq!(new_lease.generation,2);
+    assert_eq!(retention::authorize_read(&mut db,reader,"vault","stripe",old_lease.token,1).unwrap().generation,1);
+    assert!(retention::release(&mut db,reader,"vault","stripe",new_lease.token,1).is_err());
+    assert!(retention::release(&mut db,other,"vault","stripe",new_lease.token,2).is_err());
+    retention::release(&mut db,reader,"vault","stripe",new_lease.token,2).unwrap();
+    retention::release(&mut db,reader,"vault","stripe",new_lease.token,2).unwrap();
+    assert!(retention::authorize_read(&mut db,reader,"vault","stripe",new_lease.token,2).is_err());
+    assert!(retention::renew(&mut db,reader,"vault","stripe",new_lease.token,60).is_err());
     // Fixture-only time advancement by expiring the old token.
     db.execute("UPDATE mb_vault_reader_leases SET expires_at=clock_timestamp()-interval '1 second' WHERE generation=1",&[]).unwrap();
     assert!(retention::renew(&mut db,reader,"vault","stripe",old_lease.token,60).is_err());
+    assert!(retention::authorize_read(&mut db,reader,"vault","stripe",old_lease.token,1).is_err());
     assert!(retention::observe_retirement(&mut db,Authority{controller:"n2",..auth},"vault","stripe",1).is_err());
     assert!(retention::observe_retirement(&mut db,auth,"vault","stripe",1).unwrap());
     assert!(!retention::observe_retirement(&mut db,auth,"vault","stripe",1).unwrap());
@@ -190,6 +210,8 @@ pub mod retention;
     assert!(retention::observe_retirement(&mut db,auth,"vault","stripe",1).is_err());
     assert_eq!(db.query_one("SELECT count(*) FROM mb_vault_retirement_candidates",&[]).unwrap().get::<_,i64>(0),1);
     for (i,s) in old.manifest.shards.iter().enumerate().skip(1){assert_eq!(stores[&s.target.storage_id].read(&old,"vault","stripe",1,i,&key).unwrap(),old_shards[i]);}
+    assert_eq!(db.query_one("SELECT count(*) FROM mb_vault_reader_leases WHERE expires_at<=clock_timestamp()",&[]).unwrap().get::<_,i64>(0),2);
+    println!("PASS physical EC reader exact admission, revoked grant/epoch/owner denial, durable idempotent release and no revival");
     println!("PASS physical EC reader leases bound to generation, active/expired lease, retention and legal hold denial, idempotent retirement observation without deletion");
  }
 }

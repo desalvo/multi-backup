@@ -72,7 +72,9 @@ pub fn acquire(db:&mut Client,r:Reader<'_>,vault:&str,stripe:&str,seconds:i32)->
  let expires_unix=tx.query_one("INSERT INTO mb_vault_reader_leases(token,vault,stripe,generation,cluster_epoch,principal,expires_at)
  VALUES($1,$2,$3,$4,$5,$6,clock_timestamp()+make_interval(secs=>$7::integer))
  RETURNING floor(extract(epoch FROM expires_at))::bigint",&[&token_text,&vault,&stripe,&generation,&r.epoch,&r.principal,&seconds])?.get(0);
- tx.commit()?;super::super::reconcile::confirm_replay(db,required)?;Ok(Lease{token,generation,expires_unix})
+ tx.commit()?;super::super::reconcile::confirm_replay(db,required)?;
+ let lease=authorize_read(db,r,vault,stripe,token,generation)?;
+ if lease.expires_unix!=expires_unix{return Err("Lease changed before acquisition acknowledgement".into());}Ok(lease)
 }
 /// Renew only the original unexpired lease with exact principal and epoch.
  /// Existing old-generation readers may finish; no expired lease can revive.
@@ -86,7 +88,43 @@ pub fn renew(db:&mut Client,r:Reader<'_>,vault:&str,stripe:&str,token:Uuid,secon
  RETURNING generation,floor(extract(epoch FROM expires_at))::bigint",
  &[&seconds,&token_text,&vault,&stripe,&r.epoch,&r.principal])?.ok_or("Lease expired, retired or not owned")?;
  let lease=Lease{token,generation:row.get(0),expires_unix:row.get(1)};
- tx.commit()?;super::super::reconcile::confirm_replay(db,required)?;Ok(lease)
+ tx.commit()?;super::super::reconcile::confirm_replay(db,required)?;
+ let current=authorize_read(db,r,vault,stripe,token,lease.generation)?;
+ if current!=lease{return Err("Lease changed before renewal acknowledgement".into());}Ok(current)
+}
+/// Check an exact owned lease immediately before an individual bounded read.
+/// This is a point-in-time admission check, not a fencing token, and does
+/// not guarantee that authority/lease remains live during remote I/O.
+/// Callers must bound I/O by the remaining lease, recheck between reads,
+/// and discard results on loss of authority. No public route is enabled.
+pub fn authorize_read(db:&mut Client,r:Reader<'_>,vault:&str,stripe:&str,token:Uuid,generation:i64)->Res<Lease>{
+ if generation<=0{return Err("Invalid generation".into());}
+ let mut tx=start(db)?;authority(&mut tx,r.cluster,r.epoch,None)?;
+ reader_grant(&mut tx,r,vault,stripe)?;
+ tx.query_one("SELECT generation FROM mb_vault_heads WHERE vault=$1 AND stripe=$2 FOR SHARE",&[&vault,&stripe])?;
+ let token_text=token.to_string();
+ let row=tx.query_opt("SELECT floor(extract(epoch FROM expires_at))::bigint FROM mb_vault_reader_leases l
+ WHERE token=$1 AND vault=$2 AND stripe=$3 AND generation=$4 AND cluster_epoch=$5 AND principal=$6
+ AND expires_at>clock_timestamp() AND floor(extract(epoch FROM expires_at))>floor(extract(epoch FROM clock_timestamp()))
+ AND NOT EXISTS(SELECT 1 FROM mb_vault_retirement_candidates c WHERE c.vault=l.vault AND c.stripe=l.stripe AND c.generation=l.generation)
+ FOR SHARE",&[&token_text,&vault,&stripe,&generation,&r.epoch,&r.principal])?.ok_or("Live exact owned reader lease required")?;
+ let expires_unix=row.get(0);tx.commit()?;Ok(Lease{token,generation,expires_unix})
+}
+/// Explicit owner release, idempotent and durable; retain the row rather
+/// than deleting audit-relevant state. An expired/released lease cannot
+/// be renewed. Revoked or old-epoch owners cannot shorten retention; the
+/// lease instead expires naturally. No physical object deletion.
+pub fn release(db:&mut Client,r:Reader<'_>,vault:&str,stripe:&str,token:Uuid,generation:i64)->Res<()>{
+ if generation<=0{return Err("Invalid generation".into());}
+ let mut tx=start(db)?;let required=authority(&mut tx,r.cluster,r.epoch,None)?;
+ reader_grant(&mut tx,r,vault,stripe)?;
+ tx.query_one("SELECT generation FROM mb_vault_heads WHERE vault=$1 AND stripe=$2 FOR SHARE",&[&vault,&stripe])?;
+ let token_text=token.to_string();
+ let changed=tx.execute("UPDATE mb_vault_reader_leases SET expires_at=LEAST(expires_at,clock_timestamp())
+ WHERE token=$1 AND vault=$2 AND stripe=$3 AND generation=$4 AND cluster_epoch=$5 AND principal=$6",
+ &[&token_text,&vault,&stripe,&generation,&r.epoch,&r.principal])?;
+ if changed!=1{return Err("Exact owned reader lease required".into());}
+ tx.commit()?;super::super::reconcile::confirm_replay(db,required)?;Ok(())
 }
 /// Observation is only a durable candidate for later GC. It is not a
 /// deletion permit: retention/legal hold may change and must be checked
