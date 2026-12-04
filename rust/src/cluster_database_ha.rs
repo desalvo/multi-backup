@@ -246,3 +246,6 @@ mod copy_tests{
         assert_eq!(blocked.blocked,Some("insufficient_eligible_nodes"));assert!(blocked.retirement_candidates.is_empty());
     }
 }
+
+#[path="cluster_db_fence_evidence.rs"]
+pub mod fence_evidence;

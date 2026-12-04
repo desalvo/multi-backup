@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r390",
+  "revision": "r391",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -252,7 +252,7 @@
         "r-in"
       ],
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Signed Linux OpenAFS exact flat file B-In/R-In (not vos volume dump/restore), real OpenAFS filesystem magic, pinned cell/volume/root and file FID, non-root UID and matching numeric AFS token, read/list-only ACL, getcrypt enabled, explicit isolated worker/PAG, modern protected transport and snapshot attestations (operator-provided, not independently proven). Two independent descriptor reads and exact size/SHA, age and exclusive local publication, 8/16 MiB. No remote writes or cache flush. Actual isolated PAG/cell qualification and legacy volume/write migration pending."
+      "dynamic_scope": "Signed Linux OpenAFS exact flat file B-In/R-In (not vos volume dump/restore), real OpenAFS filesystem magic, pinned cell/volume/root and file FID, non-root UID and matching numeric AFS token, read/list-only ACL, getcrypt enabled, explicit isolated worker/PAG, modern protected transport and snapshot attestations (operator-provided, not independently proven). Two independent descriptor reads and exact size/SHA, age and exclusive local publication, 8/16 MiB. No remote writes or cache flush. Actual isolated PAG/cell qualification and legacy volume/write migration pending. r391 internal B-Out/R-Out candidate uses exact dedicated rliw ACL, pinned real RW volume/cell/PAG, age/length/SHA validation, exclusive descriptor open and independent FID/readback. Cross-client atomicity and real cell lab not proven; broker remains read-only. No change to admission."
     },
     {
       "id": "alfresco",

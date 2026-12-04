@@ -1,4 +1,5 @@
-//! Signed OpenAFS exact-file read candidate; no vos dump/restore or remote writes.
+//! Signed OpenAFS exact-file reads and internal write candidates; no vos dump/restore.
+//! Broker admission for write roles remains denied pending real cell tests.
 //! The deployment must provision a dedicated worker identity/PAG and modern
 //! protected network transport. Legacy AFS fcrypt is not a modern cipher.
 use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};
@@ -19,7 +20,8 @@ mod linux{
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct Profile{provider:String,access:String,cell:String,volume:String,volume_id:u32,
         mount:PathBuf,afs_id:u32,worker_uid:u32,identity_isolated_attested:bool,
-        protected_transport_attested:bool,snapshot_attested:bool}
+        protected_transport_attested:bool,snapshot_attested:bool,
+        #[serde(default)]ram_stage:Option<PathBuf>}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct Request{profile:PathBuf,filename:String,vnode:u32,unique:u32,bytes:u64,sha256:String,
         destination:PathBuf,recipient:Option<String>,identity:Option<PathBuf>}
@@ -28,13 +30,16 @@ mod linux{
             s.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'.'|b'-'|b'_'))
     }
     fn valid_profile(p:&Profile,role:u32)->Result<()>{
-        let access=match role{1=>"backup-read",3=>"recovery-read",_=>return Err("AFS read roles only".into())};
+        let access=match role{1=>"backup-read",2=>"archive-write",3=>"recovery-read",4=>"restore-write",_=>return Err("Invalid AFS role".into())};
         let ro=Path::new("/afs").join(&p.cell);let rw=Path::new("/afs").join(format!(".{}",p.cell));
         if p.provider!="afs"||p.access!=access||!ident(&p.cell)||!ident(&p.volume)||!p.cell.contains('.')||
            p.volume_id==0||p.afs_id==0||p.worker_uid==0||p.worker_uid!=unsafe{libc::geteuid()}||
            !p.identity_isolated_attested||!p.protected_transport_attested||!p.snapshot_attested||
            !c::safe_path(&p.mount)||!((p.mount.starts_with(&ro)&&p.mount!=ro)||(p.mount.starts_with(&rw)&&p.mount!=rw)){
             return Err("Explicit AFS volume, dedicated non-root identity, protected transport and consistency attestation required".into());
+        }
+        if matches!(role,2|4)&&(!p.mount.starts_with(&rw)||p.ram_stage.is_none()){
+            return Err("Explicit writable cell root and private RAM stage required".into());
         }
         Ok(())
     }
@@ -92,6 +97,11 @@ mod linux{
         if path.starts_with("/afs")||fs_magic(&directory(parent)?)?==AFS_MAGIC{return Err("Local protected input/output must not be on AFS".into());}
         Ok(parent)
     }
+    fn rights_valid(access:&str,write:bool)->bool{
+        let needed=if write{"rliw"}else{"rl"};
+        access.len()==needed.len()&&needed.bytes().all(|b|access.as_bytes().contains(&b))&&
+          access.bytes().all(|b|needed.as_bytes().contains(&b))
+    }
     fn prove(p:&Profile)->Result<(u64,u64)>{
         if p.mount.canonicalize()?!=p.mount{return Err("Canonical AFS mount required".into());}
         let dir=directory(&p.mount)?;
@@ -112,8 +122,9 @@ mod linux{
         }
         let rights=fs_call(&["getcalleraccess","-path",m])?;
         let access=rights.trim().rsplit_once(" is ").map(|(_,v)|v).ok_or("Missing AFS ACL evidence")?;
-        if !access.contains('r')||!access.contains('l')||!access.bytes().all(|b|matches!(b,b'r'|b'l')){
-            return Err("Dedicated AFS reader must have read/list only rights".into());
+        let write=matches!(p.access.as_str(),"archive-write"|"restore-write");
+        if !rights_valid(access,write){
+            return Err("Dedicated AFS ACL must match the exact read or create/read scope; delete/admin forbidden".into());
         }
         let meta=dir.metadata()?;Ok((meta.dev(),meta.ino()))
     }
@@ -161,6 +172,76 @@ mod linux{
             "ciphertext_sha256":cipher_sha,"encrypted":true,"age_authenticated":role==3,
             "independent_descriptor_read":true,"remote_modified":false,"create_only_local":true}))
     }
+    // The following writes are internal candidates only. Linux O_EXCL is
+    // requested, but cross-client OpenAFS atomicity must be proven in a
+    // real multi-client cell before broker admission; never auto-retry.
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct WriteRequest{profile:PathBuf,filename:String,archive:PathBuf,identity:PathBuf,
+        bytes:u64,sha256:String,cipher_bytes:u64,cipher_sha256:String,confirm:String}
+    fn write_request(r:&WriteRequest,p:&Profile,role:u32)->Result<()>{
+        if !ident(&r.filename)||r.bytes==0||r.bytes>8*1024*1024||
+            r.cipher_bytes==0||r.cipher_bytes>16*1024*1024||
+            r.archive.extension().and_then(|v|v.to_str())!=Some("age")||
+            r.profile==r.archive||r.profile==r.identity||r.archive==r.identity||
+            !(match role{2=>r.filename.starts_with("archive-")&&r.filename.ends_with(".age"),
+                         4=>r.filename.starts_with("restored-"),_=>false})||
+            r.confirm!=format!("NEW-AFS:{}:{}:{}:{}:{}",p.access,p.cell,p.volume_id,p.afs_id,r.filename){
+            return Err("Exact bounded AFS create request and confirmation required".into());
+        }
+        cloud_drive::backup_digest(&r.sha256)?;cloud_drive::backup_digest(&r.cipher_sha256)?;Ok(())
+    }
+    pub fn run_write(role:u32,body:&[u8])->Result<Value>{
+        use std::{io::{Cursor,Write},process::Stdio};
+        use sha2::{Digest,Sha256};
+        let r:WriteRequest=serde_json::from_slice(body)?;
+        local(&r.profile)?;local(&r.archive)?;local(&r.identity)?;
+        let p:Profile=c::profile(&r.profile)?;valid_profile(&p,role)?;write_request(&r,&p,role)?;
+        let ram=p.ram_stage.as_deref().ok_or("Private RAM required")?;
+        let proof=c::ram_proof(ram)?;
+        let root=prove(&p)?;
+        let cipher=Zeroizing::new(protected_config::read_owner_only(&r.archive,16*1024*1024)?);
+        let csha=cloud_drive::backup_digest(&r.cipher_sha256)?;
+        if cipher.len() as u64!=r.cipher_bytes||hex::encode(Sha256::digest(cipher.as_slice()))!=csha{return Err("Ciphertext digest/length mismatch".into());}
+        let key=Zeroizing::new(protected_config::read_owner_only(&r.identity,65536)?);
+        let stage=tempfile::Builder::new().prefix("mb-afs-write-").tempdir_in(ram)?;
+        let keypath=stage.path().join("key");let source=stage.path().join("source.age");
+        c::write_new(&keypath,&key)?;c::write_new(&source,&cipher)?;
+        let sha=cloud_drive::backup_digest(&r.sha256)?;
+        let mut age=Command::new("/usr/bin/timeout").env_clear().env("PATH","/usr/bin:/bin")
+            .args(["--kill-after=5s","60s","/usr/bin/age","-d","-i"]).arg(&keypath).arg(&source)
+            .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
+        let mut plain=Zeroizing::new(Vec::new());
+        let checked=match age.stdout.take(){Some(out)=>https_object::pinned_copy(out,&mut *plain,r.bytes,&sha),None=>Err("Missing age output".into())};
+        if checked.is_err(){let _=age.kill();}
+        let status=age.wait()?;checked?;if !status.success(){return Err("Age authentication failed".into());}
+        let (data,digest)=if role==2{(cipher.as_slice(),csha)}else{(plain.as_slice(),sha)};
+        if c::ram_proof(ram)?!=proof||prove(&p)?!=root{return Err("AFS/RAM authority changed".into());}
+        let dir=directory(&p.mount)?;
+        let meta=dir.metadata()?;
+        if (meta.dev(),meta.ino())!=root||fs_magic(&dir)?!=AFS_MAGIC{return Err("AFS root descriptor mismatch".into());}
+        let relative=PathBuf::from(format!("/proc/self/fd/{}",dir.as_raw_fd())).join(&r.filename);
+        let path=p.mount.join(&r.filename);let name=path.to_str().ok_or("Invalid AFS target")?;
+        // Never follow a final symlink or use an overwrite fallback.
+        let mut out=OpenOptions::new().write(true).create_new(true).mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK).open(&relative)?;
+        let created=out.metadata()?;
+        if !created.is_file()||created.dev()!=root.0||fs_magic(&out)?!=AFS_MAGIC{return Err("Uncertain AFS create; inspect target, never retry blindly".into());}
+        https_object::pinned_copy(Cursor::new(data),&mut out,data.len() as u64,&digest)?;
+        out.flush()?;out.sync_all()?;drop(out);
+        let file=OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK).open(&relative)?;
+        let actual=file.metadata()?;
+        let id=fid(&fs_call(&["getfid","-path",name])?,&p.cell).ok_or("New AFS FID missing")?;
+        if id.0!=p.volume_id||id.1==0||id.2==0||!actual.is_file()||actual.ino()!=created.ino()||actual.dev()!=created.dev()||
+           actual.len()!=data.len() as u64||fs_magic(&file)?!=AFS_MAGIC||
+           !fs_call(&["whichcell","-path",name])?.trim().ends_with(&format!(" lives in cell '{}'",p.cell)){
+            return Err("AFS readback descriptor/FID mismatch; inspect target".into());
+        }
+        https_object::pinned_copy(file,std::io::sink(),data.len() as u64,&digest)?;
+        if prove(&p)?!=root||c::ram_proof(ram)?!=proof{return Err("AFS authority changed after write".into());}
+        Ok(json!({"plugin":"afs","direction":if role==2{"b-out"}else{"r-out"},"bytes":data.len(),
+            "sha256":digest,"volume_id":id.0,"vnode":id.1,"unique":id.2,"exclusive_open_requested":true,
+            "independent_descriptor_read":true,"cross_client_atomicity_verified":false,"stage":"candidate"}))
+    }
     #[cfg(test)]mod tests{
         use super::*;
         #[test]fn exact_afs_evidence(){
@@ -174,6 +255,11 @@ mod linux{
             assert!(mount_name("'x' is a mount point for volume '#example.org:backup'","example.org","backup"));
             assert!(!mount_name("'x' is a mount point for volume '#other.org:backup'","example.org","backup"));
         }
+        #[test]fn write_acl_exact_and_no_delete_or_admin(){
+            assert!(rights_valid("rl",false));assert!(rights_valid("rlwi",true));
+            for a in ["rlidw","rliwa","rliwk","rli","rlw","rlwii","rlwix"]{assert!(!rights_valid(a,true));}
+            assert!(!rights_valid("rlw",false));
+        }
         #[test]fn ordinary_directory_cannot_be_afs(){
             let t=tempfile::tempdir().unwrap();
             assert_ne!(fs_magic(&directory(t.path()).unwrap()).unwrap(),AFS_MAGIC);
@@ -181,8 +267,7 @@ mod linux{
     }
 }
 fn execute(role:u32,body:&[u8])->Result<Value>{
-    if !matches!(role,1|3){return Err("Unsupported signed AFS role".into());}
-    #[cfg(target_os="linux")]{linux::run(role,body)}
+    #[cfg(target_os="linux")]{match role{1|3=>linux::run(role,body),2|4=>linux::run_write(role,body),_=>Err("Unsupported AFS role".into())}}
     #[cfg(not(target_os="linux"))]{let _=body;Err("Signed AFS candidate requires Linux".into())}
 }
 #[no_mangle]pub extern "C" fn multi_backup_plugin_abi()->u32{1}

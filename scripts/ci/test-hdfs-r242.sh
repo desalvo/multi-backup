@@ -166,6 +166,20 @@ E.SubElement(item,"value").text="privacy"
 t.write(p)
 PY
 docker cp "$work/private/native-core-site.xml" "$ct:/tmp/mb-r267-sdk/conf/core-site.xml"
+# The upstream image originally advertises RPC integrity, not privacy.
+# Stop both disposable daemons and restart with the same strict client and
+# server configuration. No application or production security downgrade.
+docker exec "$ct" sh -ec 'hdfs --daemon stop datanode; hdfs --daemon stop namenode'
+docker exec "$ct" sh -ec 'HADOOP_CONF_DIR=/tmp/mb-r267-sdk/conf hdfs --daemon start namenode; HADOOP_CONF_DIR=/tmp/mb-r267-sdk/conf hdfs --daemon start datanode'
+privacy_ready=false
+for attempt in $(seq 1 60);do
+ if docker exec -e HADOOP_CONF_DIR=/tmp/mb-r267-sdk/conf -e KRB5CCNAME=FILE:/tmp/mb-r267-sdk/ccache "$ct" hdfs dfs -ls hdfs://localhost:8020/ >> "$evidence/privacy-preflight.log" 2>&1 &&
+    docker exec -e HADOOP_CONF_DIR=/tmp/mb-r267-sdk/conf -e KRB5CCNAME=FILE:/tmp/mb-r267-sdk/ccache "$ct" hdfs dfs -cat "/$probe" 2>> "$evidence/privacy-preflight.log" | cmp -s "$work/source.bin" -;then
+   privacy_ready=true;break
+ fi
+ sleep 2
+done
+if ! "$privacy_ready";then echo 'Disposable HDFS privacy RPC restart/preflight failed';exit 1;fi
 native_write() {
  docker exec -i -e HADOOP_CONF_DIR=/tmp/mb-r267-sdk/conf -e KRB5CCNAME=FILE:/tmp/mb-r267-sdk/ccache "$ct" hadoop jar /tmp/mb-r267-sdk/write.jar MultiBackupHdfsWrite "$@"
 }
@@ -241,10 +255,16 @@ if ! "$write_ready"; then
   echo 'HDFS nested throttled ciphertext transport not ready' >&2
   exit 1
 fi
-"$cli" plugins cloud-file-upload --config "$cfg" --provider hdfs --directory Backups \
+if [[ "${MB_HDFS_TEST_SIGNED_READS_ONLY:-false}" == true ]];then
+ # Independent genuine signed-read fixture: the already verified disposable
+ # native upload is setup data, not a passing application B-Out test.
+ path="$target"
+else
+ "$cli" plugins cloud-file-upload --config "$cfg" --provider hdfs --directory Backups \
   --archive "$work/private/import.age" --identity "$work/private/key" --expected-sha256 "$cipher_hash" \
   --rate-bps 131072 --max-bytes 2097152 --json > "$evidence/upload.json"
 path="$(jq -er .path "$evidence/upload.json")"
+fi
 docker exec "$ct" hdfs dfs -cat "/$path" | cmp "$work/private/import.age" -
 "$cli" plugins cloud-file-recover --config "$cfg" --provider hdfs --path "$path" \
   --identity "$work/private/key" --expected-sha256 "$cipher_hash" --destination "$work/private/recover.age" \
@@ -263,6 +283,10 @@ cmp "$work/private/import.age" "$work/private/signed-recover.age"
 age -d -i "$work/private/key" "$work/private/signed-recover.age" | cmp "$work/source.bin" -
 if signed_recover "$work/private/key" >/dev/null 2>&1;then echo 'FAIL signed HDFS duplicate recovery';exit 1;fi
 echo 'PASS genuine Kerberos HDFS signed B-In/R-In and independent content verification' | tee "$evidence/PASS_SIGNED_READS"
+if [[ "${MB_HDFS_TEST_SIGNED_READS_ONLY:-false}" == true ]];then
+ printf '%s\n' "$GITHUB_SHA" > "$evidence/SOURCE_SHA"
+ exit 0
+fi
 if "$cli" plugins cloud-file-recover --config "$cfg" --provider hdfs --path "$path" \
   --identity "$work/private/key" --expected-sha256 "$cipher_hash" --destination "$work/private/recover.age" >/dev/null 2>&1;then exit 1;fi
 sed '/service_principal_name/d' "$cfg" > "$work/insecure.conf"

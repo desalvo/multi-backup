@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [baseline, native-r-out]
+        mode: [baseline, native-r-out, signed-reads]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -42,6 +42,7 @@ jobs:
       - name: Run real HDFS software with authenticated encrypted transport
         env:
           MB_HDFS_TEST_R_OUT_ONLY: ${{ matrix.mode == 'native-r-out' }}
+          MB_HDFS_TEST_SIGNED_READS_ONLY: ${{ matrix.mode == 'signed-reads' }}
         run: bash scripts/ci/test-hdfs-r242.sh
       - uses: actions/upload-artifact@v4
         if: always()

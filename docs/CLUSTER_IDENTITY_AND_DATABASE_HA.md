@@ -58,3 +58,8 @@ Il numero desiderato e l'audit sono ora persistenti nello schema candidato; modi
 Internal cluster-admin-only status function returns actual primary system identity, configured copies, mapped streaming/TLS/synchronous status, replay LSN and lag bytes, missing mapped replicas and unmapped connection count. Readiness fails on missing desired copies, unknown connections, or insufficient synchronous replicas. Trusted mappings must come from an independently authenticated controller; names alone are not identity or fencing. No HTTP route or write-side controller enabled. Physical PostgreSQL fixture extended; exact CI pending.
 
 Funzione interna riservata al cluster admin: identità primaria, copie desiderate, stato streaming/TLS/sincrono, replay e ritardo WAL, repliche mancanti e connessioni non mappate. Nessuna autorizzazione al failover; mapping autenticato indipendentemente richiesto. UI e controller non ancora integrati.
+
+
+## r391 — independent fence evidence candidate
+
+The new verifier binds an external Ed25519 trust anchor (disjoint from enrolled peer keys), exact old primary and boot, cluster/epoch, intended standby, database identity and durable replay LSN, random challenge and short validity window. It rejects stale, mismatched and peer-signed evidence. Requires a real independently managed fencing device and durable single-use challenge/consensus, plus re-observation of a latched power-off or storage write revocation before any promotion. No execution or automatic failover enabled.

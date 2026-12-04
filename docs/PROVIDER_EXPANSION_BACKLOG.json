@@ -3515,6 +3515,13 @@
           ".github/workflows/bounded-artifact-live.yml": "ea098eb0f3bde8b2962133282f0b826fbfc29276",
           ".github/workflows/dynamic-plugins-v1.yml": "40915e15fc3c126af9d4be68699db9f95e68e8dd"
         }
+      },
+      "next_lab": {
+        "revision": "r391",
+        "workflow": ".github/workflows/imap-native-reimport-r391.yml",
+        "script": "scripts/ci/imap-native-reimport-r391.sh",
+        "scope": "Dovecot native mbox export, signed CLI/admin roundtrip, independent new Maildir import and exact message-ID/subject/body comparison. No remote IMAP/UID/flags qualification.",
+        "status": "pending_exact_ci"
       }
     },
     {
@@ -3681,7 +3688,7 @@
   },
   "approved_on": "2026-12-03",
   "approval": "All proposed providers and roles approved by project owner; preserve scope and prioritization.",
-  "last_review_revision": "r390",
+  "last_review_revision": "r391",
   "status_definitions": {
     "planned": "Approved but not yet implemented",
     "candidate": "Native/CLI candidate; exact role qualification incomplete",
