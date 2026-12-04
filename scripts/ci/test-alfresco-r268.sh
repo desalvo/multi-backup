@@ -138,7 +138,7 @@ capture_failure(){
  if test "$rc" -ne 0;then
   for f in "$MB_TASK_DIAGNOSTICS"/*/events.jsonl;do
    test -f "$f" || continue
-   jq -c '{origin,phase,outcome,provider,elapsed_ms}' "$f" >> alfresco-evidence/anonymous-events.jsonl || :
+   jq -c '{origin,phase,outcome,provider,elapsed_ms,http_status}' "$f" >> alfresco-evidence/anonymous-events.jsonl || :
   done
  fi
  cleanup

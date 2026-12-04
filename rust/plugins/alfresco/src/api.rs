@@ -66,6 +66,35 @@ fn connect(c:&Config,password:&str)->Result<(ureq::Agent,Zeroizing<String>)>{
     Ok((agent,auth))
 }
 const BASE:&str="/alfresco/api/-default-/public/alfresco/versions/1/nodes";
+// An explicit full-byte Range is supported by Alfresco's native content API.
+ // Accept only 200 with no Content-Range, or 206 describing the ENTIRE object.
+ // Exact byte count and independent SHA256 remain mandatory on every read.
+fn content_headers(status:u16,range:Option<&str>,encoding:Option<&str>,length:Option<&str>,bytes:u64)->Result<()>{
+    if bytes==0||encoding.is_some_and(|s|!s.eq_ignore_ascii_case("identity"))||
+        length.is_some_and(|s|s.parse::<u64>().ok()!=Some(bytes)){
+        return Err("Alfresco response coding or length mismatch".into());
+    }
+    let full=format!("bytes 0-{}/{bytes}",bytes-1);
+    if !((status==200&&range.is_none())||(status==206&&range==Some(full.as_str()))){
+        return Err("Alfresco response is not a complete object".into());
+    }
+    Ok(())
+}
+fn exact_content(req:ureq::Request,bytes:u64)->Result<ureq::Response>{
+    use multi_backup_core::plugin_diagnostics::Outcome;
+    if bytes==0{return Err("Empty content is outside candidate scope".into());}
+    let result=req.set("Connection","close").set("Accept-Encoding","identity")
+        .set("Range",&format!("bytes=0-{}",bytes-1)).call();
+    let r=match result{
+        Ok(r)=>r,
+        Err(ureq::Error::Status(code,_))=>{diag::record_http(Phase::RequestGet,Outcome::Failed,"alfresco",Some(code),0);return Err("Alfresco content HTTP error".into());},
+        Err(_)=>{diag::record_http(Phase::RequestGet,Outcome::Failed,"alfresco",None,0);return Err("Alfresco content transport failed".into());}
+    };
+    diag::record_http(Phase::RequestGet,Outcome::Success,"alfresco",Some(r.status()),0);
+    diag::observe(Phase::Verify,Some("alfresco"),||content_headers(r.status(),r.header("Content-Range"),
+        r.header("Content-Encoding"),r.header("Content-Length"),bytes))?;
+    Ok(r)
+}
 fn publish(c:Config,parent:&str,name:&str,data:&[u8],sha:&str,limits:&ExecutionLimits,direction:&str,password:&str)->Result<Value>{
     let (agent,auth)=connect(&c,password)?;
     let req=|method:&str,path:&str|agent.request(method,&format!("{}{}",c.origin,path)).set("Authorization",auth.as_str());
@@ -99,8 +128,7 @@ fn publish(c:Config,parent:&str,name:&str,data:&[u8],sha:&str,limits:&ExecutionL
     if e["parentId"].as_str()!=Some(parent)||e["name"].as_str()!=Some(name)||e["isFile"].as_bool()!=Some(true){
         return Err("Unexpected created Alfresco node; inspect target".into());
     }
-    let r=req("GET",&format!("{base}/{id}/content")).set("Accept-Encoding","identity").call().map_err(|_|"Independent Alfresco content GET failed")?;
-    if r.status()!=200||r.header("Content-Range").is_some()||r.header("Content-Encoding").is_some_and(|v|!v.eq_ignore_ascii_case("identity")){return Err("Alfresco content GET did not return exact unencoded content".into())}
+    let r=exact_content(req("GET",&format!("{base}/{id}/content")),bytes)?;
     let mut reader=ThrottledReader::new(r.into_reader(),limits.clone())?;
     let mut hash=Sha256::new();let mut buf=Zeroizing::new([0u8;65536]);let mut n=0u64;
     loop{let count=reader.read(&mut buf[..])?;if count==0{break;}
@@ -136,16 +164,7 @@ fn read_pinned(c:&Config,node:&str,parent:&str,bytes:u64,sha:&str,limits:&Execut
     // Use fixed 64 KiB reads and exact digest/length validation. A new
     // connection per content GET avoids stale HTTP connection reuse. No
     // partial, compressed or redirected response is accepted.
-    let content=||->Result<ureq::Response>{
-        let r=get(&format!("{BASE}/{node}/content")).set("Connection","close")
-            .set("Accept-Encoding","identity").call().map_err(|_|"Alfresco source GET refused")?;
-        if r.status()!=200||r.header("Content-Range").is_some()||
-           r.header("Content-Encoding").is_some_and(|v|!v.eq_ignore_ascii_case("identity"))||
-           r.header("Content-Length").is_some_and(|v|v.parse::<u64>().ok()!=Some(bytes)){
-            return Err("Expected complete unencoded Alfresco source".into())
-        }
-        Ok(r)
-    };
+    let content=||exact_content(get(&format!("{BASE}/{node}/content")),bytes);
     let r=diag::observe(Phase::RequestGet,Some("alfresco"),content)?;
     let mut data=Zeroizing::new(Vec::with_capacity(bytes as usize));
     diag::observe(Phase::Integrity,Some("alfresco"),||
@@ -239,6 +258,16 @@ fn recover_impl(c:Config,node:&str,parent:&str,identity:&Path,bytes:u64,sha:&str
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]fn only_complete_unencoded_content_is_accepted(){
+        assert!(content_headers(200,None,None,Some("3"),3).is_ok());
+        assert!(content_headers(206,Some("bytes 0-2/3"),Some("identity"),Some("3"),3).is_ok());
+        for (status,range,encoding,length) in [(206,Some("bytes 0-1/3"),None,Some("2")),
+            (206,Some("bytes 1-3/4"),None,Some("3")),(206,None,None,Some("3")),
+            (200,Some("bytes 0-2/3"),None,Some("3")),(200,None,Some("gzip"),Some("3")),
+            (200,None,None,Some("2")),(302,None,None,None)]{
+            assert!(content_headers(status,range,encoding,length,3).is_err());
+        }
+    }
     #[test]fn metadata_requires_exact_size_and_stable_version(){
         let n="01234567-89ab-cdef-0123-456789abcdef";
         let p="01234567-89ab-cdef-0123-456789abcded";

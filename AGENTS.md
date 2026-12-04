@@ -9,3 +9,7 @@ IT: requisito permanente per l'intero progetto; ogni modifica deve includere ana
 The production target is all 90 approved providers and all 284 applicable roles implemented as separately versioned, signed, locally authorized independent modules. No provider-specific execution in the core, no legacy bridge, no static fallback. Shared provider-neutral primitives may remain in the core/SDK. New providers must be independent from their first executable candidate. Count independently extracted, bridge, static and planned roles separately; only exact-source integration and field evidence can qualify a role. Never delete working legacy dispatch before replacement scope and recovery equivalence have been verified.
 
 IT: obiettivo vincolante 90 plugin indipendenti e 284 ruoli qualificati; zero bridge, zero provider statici e zero fallback. I nuovi plugin nascono indipendenti; mantenere distinte disponibilità dinamica, indipendenza architetturale e qualifica reale. Nessuna rimozione anticipata senza equivalenza operativa e collaudi di recupero.
+
+## Development batch discipline
+
+Prefer large, coherent end-to-end batches over repetitive micro-commits. Combine implementation, negative tests, genuine service acceptance where feasible, security evidence and bilingual manual/inventory updates before a single cumulative push. Minimize redundant CI runs, but never suppress required release/security or exact-source evidence gates. Explicitly report incomplete scope, failed tests and remaining bridge/static/planned roles; do not inflate READY or independent counts.

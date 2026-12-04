@@ -87,7 +87,9 @@
         ".github/workflows/alfresco-r268.yml",
         "rust/plugins/remote-file-common/adapter.rs",
         "rust/plugins/kdrive/src/lib.rs",
-        "scripts/ci/signed-kdrive-boundaries.sh"
+        "scripts/ci/signed-kdrive-boundaries.sh",
+        "rust/plugins/hdfs/src/lib.rs",
+        "scripts/ci/signed-service-boundaries.sh"
       ],
       "review": null
     },
@@ -131,7 +133,8 @@
         ".github/workflows/alfresco-r268.yml",
         "rust/plugins/remote-file-common/adapter.rs",
         "rust/plugins/kdrive/src/lib.rs",
-        "scripts/ci/signed-kdrive-boundaries.sh"
+        "scripts/ci/signed-kdrive-boundaries.sh",
+        "rust/plugins/hdfs/src/lib.rs"
       ],
       "review": null
     },
@@ -159,7 +162,8 @@
         ".github/workflows/alfresco-r268.yml",
         "rust/plugins/remote-file-common/adapter.rs",
         "rust/plugins/kdrive/src/lib.rs",
-        "scripts/ci/signed-kdrive-boundaries.sh"
+        "scripts/ci/signed-kdrive-boundaries.sh",
+        "rust/plugins/hdfs/src/lib.rs"
       ],
       "review": null
     },
@@ -235,7 +239,8 @@
         ".github/workflows/alfresco-r268.yml",
         "rust/plugins/remote-file-common/adapter.rs",
         "rust/plugins/kdrive/src/lib.rs",
-        "scripts/ci/signed-kdrive-boundaries.sh"
+        "scripts/ci/signed-kdrive-boundaries.sh",
+        "rust/plugins/hdfs/src/lib.rs"
       ],
       "review": null
     },

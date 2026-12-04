@@ -220,3 +220,7 @@ Google Drive, OneDrive, Dropbox and Box now compile their shared native REST API
 ## r352 independent kDrive and Alfresco read assurance
 
 kDrive is a signed independent bounded WebDAV candidate, not native whole-account backup. Its module binds numeric drive ID to the official Infomaniak HTTPS origin and a non-root dedicated path, uses protected application-password role profiles, and requires exact ETag/size/SHA, age and generic DAV locks plus readback. No conditional-only vendor shortcut; unsupported locks fail closed. No actual account acceptance. Alfresco r351 anonymous evidence located the failure after GET; r352 uses bounded pinned-copy, independently repeated GET and stable metadata checks with phase separation. The root cause and actual lab outcome remain pending.
+
+## r353 HDFS read-only signed scope
+
+HDFS is a partial bridge candidate, not an independent migrated provider: signed B-In/R-In only, explicit private Kerberos FILE cache SHA256, klist principal and validity, generated single NameNode/KDC realm configuration in nonswappable RAM, mandatory HDFS privacy and exact double read. B-Out/R-Out are rejected by broker and ABI. Legacy large-file/write routes remain until equivalent signed qualification; AFS is now the sole entirely static provider. Alfresco uses an explicitly requested whole-object byte range with strict HTTP 200/206 complete-object validation and independent digest/readback, never partial acceptance. Numeric status telemetry only; exact lab outcome pending.

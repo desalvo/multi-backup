@@ -283,22 +283,23 @@
   },
   "hdfs": {
     "it": {
-      "source": "File HDFS singolo, Kerberos e privacy trasferimento, hash attestato; rclone privato.",
-      "backup": "Importa file esatto e deposita ciphertext con nome unico verificato; niente fallback simple auth.",
-      "restore": "R-In: recupera ciphertext autenticato e decifra localmente. R-Out READY limitato a file .age singolo fino a 8 MiB: SHA/byte attestati, client Hadoop Java con JAR verificato e principal Kerberos esatto; FileSystem.create(overwrite=false), hsync e GET indipendente. Nessun fallback simple/rclone, helper da compilare con SDK fidato. CI reale 47108817106: baseline e native R-Out PASS. Non qualifica snapshot namespace, ACL, HA o file grandi.",
+      "source": "File HDFS singolo, Kerberos e privacy trasferimento, hash attestato; rclone privato. r353: candidato firmato B-In/R-In: profilo privato {provider,access,namenode,port,realm,kdc,principal,cache,cache_sha256,ram_stage}, cache Kerberos FILE dedicata e valida, staging ramfs o tmpfs noswap, NameNode singolo e FQDN KDC esplicito, realm e principal esatti. Config rclone/Kerberos generate; privacy obbligatoria. Nessun fallback simple auth.",
+      "backup": "Importa file esatto e deposita ciphertext con nome unico verificato; niente fallback simple auth. B-In firmato: {profile,remote,bytes,sha256,destination,recipient}, remote hdfs:cartella/file, max 8 MiB, due letture indipendenti.",
+      "restore": "R-In: recupera ciphertext autenticato e decifra localmente. R-Out READY limitato a file .age singolo fino a 8 MiB: SHA/byte attestati, client Hadoop Java con JAR verificato e principal Kerberos esatto; FileSystem.create(overwrite=false), hsync e GET indipendente. Nessun fallback simple/rclone, helper da compilare con SDK fidato. CI reale 47108817106: baseline e native R-Out PASS. Non qualifica snapshot namespace, ACL, HA o file grandi. R-In firmato: sostituire recipient con identity, archivio .age fino a 16 MiB. Scritture firmate vietate; percorsi legacy ancora presenti. Accettazione reale KDC/HDFS nel worker e qualificazione del runtime pendenti.",
       "retention": "Retention archivio e gestione namespace HDFS separate."
     },
     "en": {
-      "source": "Single HDFS file, Kerberos and transfer privacy, attested hash; private rclone.",
-      "backup": "Import exact file and store verified uniquely named ciphertext; no simple-auth fallback.",
-      "restore": "R-In: recover authenticated ciphertext and decrypt locally. READY R-Out limited to one raw .age file up to 8 MiB: pinned bytes/SHA, trusted pinned Hadoop SDK JAR and exact Kerberos principal; native FileSystem.create(overwrite=false), hsync and independent readback. No simple/rclone fallback; build helper with trusted SDK. Genuine CI 47108817106: baseline and native R-Out PASS. No namespace snapshot, ACL, HA or large-file qualification.",
+      "source": "Single HDFS file, Kerberos and transfer privacy, attested hash; private rclone. r353 signed B-In/R-In candidate: private {provider,access,namenode,port,realm,kdc,principal,cache,cache_sha256,ram_stage} profile, dedicated valid Kerberos FILE cache, ramfs or tmpfs noswap, one explicit NameNode and KDC FQDN, exact realm/principal. Generated rclone/Kerberos configs, mandatory privacy. No simple-auth fallback.",
+      "backup": "Import exact file and store verified uniquely named ciphertext; no simple-auth fallback. Signed B-In: {profile,remote,bytes,sha256,destination,recipient}, hdfs:folder/file, max 8 MiB, two independent reads.",
+      "restore": "R-In: recover authenticated ciphertext and decrypt locally. READY R-Out limited to one raw .age file up to 8 MiB: pinned bytes/SHA, trusted pinned Hadoop SDK JAR and exact Kerberos principal; native FileSystem.create(overwrite=false), hsync and independent readback. No simple/rclone fallback; build helper with trusted SDK. Genuine CI 47108817106: baseline and native R-Out PASS. No namespace snapshot, ACL, HA or large-file qualification. Signed R-In: replace recipient with identity, .age archive up to 16 MiB. Signed writes denied; legacy routes remain. Genuine KDC/HDFS worker acceptance and runtime qualification pending.",
       "retention": "Archive retention separate from HDFS namespace management."
     },
     "commands": [
       "cloud-file-import",
       "cloud-file-upload",
       "cloud-file-recover",
-      "hdfs-file-restore"
+      "hdfs-file-restore",
+      "dynamic-execute"
     ]
   },
   "afs": {
@@ -326,13 +327,13 @@
     "it": {
       "source": "Modulo Alfresco REST indipendente firmato Linux. Profilo privato {origin,username,access,credential}, credenziale JSON {password} separata per ruolo. HTTPS verificato, UUID nodo/cartella, byte e SHA256 indipendenti. Nessuna password ambientale.",
       "backup": "dynamic-execute b-in: documento esatto (8 MiB), nuovo age locale. b-out: ciphertext autenticato (16 MiB), nome archive-*.age nuovo, conferma NEW-ALFRESCO-ARCHIVE:ORIGIN:USER:PARENT:NAME, rilettura indipendente. Nessun fallback statico.",
-      "restore": "dynamic-execute r-in: UUID e digest del ciphertext, chiave age e nuova destinazione. r-out: nuovo restored-* con conferma NEW-ALFRESCO:ORIGIN:USER:PARENT:NAME e verifica indipendente. Evidenza Community precedente storica; qualifica firmata e privilegi delegati pendenti. Primo collaudo firmato r350 fallito; nuova diagnostica anonima per fase, qualificazione pendente. r352: lettura con doppio GET indipendente, verifica byte/SHA e metadati stabili; nuovo collaudo necessario.",
+      "restore": "dynamic-execute r-in: UUID e digest del ciphertext, chiave age e nuova destinazione. r-out: nuovo restored-* con conferma NEW-ALFRESCO:ORIGIN:USER:PARENT:NAME e verifica indipendente. Evidenza Community precedente storica; qualifica firmata e privilegi delegati pendenti. Primo collaudo firmato r350 fallito; nuova diagnostica anonima per fase, qualificazione pendente. r352: lettura con doppio GET indipendente, verifica byte/SHA e metadati stabili; nuovo collaudo necessario. r353: GET con intervallo esplicito completo; accetta solo 200 senza Content-Range oppure 206 con intervallo esatto dell'intero oggetto, verifica byte/SHA e metadati. Diagnostica del solo codice HTTP. Collaudo necessario.",
       "retention": "Conserva UUID, byte/hash e ricevute; retention store non elimina nodi o versioni Alfresco."
     },
     "en": {
       "source": "Independent signed Linux Alfresco REST module. Private {origin,username,access,credential} profile, separate per-role {password} JSON credential. Verified HTTPS, node/parent UUID, independent bytes and SHA256. No ambient password.",
       "backup": "dynamic-execute b-in: exact document (8 MiB), new local age. b-out: authenticated ciphertext (16 MiB), new archive-*.age name, confirmation NEW-ALFRESCO-ARCHIVE:ORIGIN:USER:PARENT:NAME, independent readback. No static fallback.",
-      "restore": "dynamic-execute r-in: ciphertext UUID/digest, age key and new destination. r-out: new restored-* with NEW-ALFRESCO:ORIGIN:USER:PARENT:NAME confirmation and independent verification. Previous Community evidence historical; signed qualification and delegated privileges pending. First signed r350 acceptance failed; new anonymous phase diagnostics, qualification pending. r352: two independent GETs, exact bytes/SHA and stable metadata; new acceptance required.",
+      "restore": "dynamic-execute r-in: ciphertext UUID/digest, age key and new destination. r-out: new restored-* with NEW-ALFRESCO:ORIGIN:USER:PARENT:NAME confirmation and independent verification. Previous Community evidence historical; signed qualification and delegated privileges pending. First signed r350 acceptance failed; new anonymous phase diagnostics, qualification pending. r352: two independent GETs, exact bytes/SHA and stable metadata; new acceptance required. r353: explicit whole-object Range GET; accept only 200 without Content-Range or 206 with exact whole-object range, bytes/SHA and metadata verification. Numeric HTTP status diagnostics only. Acceptance pending.",
       "retention": "Keep UUID, byte/hash and receipt; store retention does not delete Alfresco nodes or versions."
     },
     "commands": [
