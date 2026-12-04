@@ -1,0 +1,111 @@
+//! Exact bounded signed remote object bridge shared by S3 and DAV modules.
+use serde::Deserialize;
+use serde_json::{json,Value};
+use std::path::PathBuf;
+type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
+#[cfg(target_os="linux")]
+#[path="../database-snapshot-common/linux.rs"]mod common;
+#[cfg(target_os="linux")]
+mod linux{
+    use super::*;
+    use crate::adapter::common as c;
+    use multi_backup_core::{cloud_drive,cloud_dav,https_object,protected_config,s3_vault,webdav_output};
+    use zeroize::{Zeroize,Zeroizing};
+    use std::{io::{Cursor,Write},path::Path,fs::File};
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct Profile{provider:String,config:PathBuf,credential:PathBuf,access:String}
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct Credential{password:Option<String>,access_key:Option<String>,secret_key:Option<String>,session_token:Option<String>}
+    impl Drop for Credential{fn drop(&mut self){for v in [&mut self.password,&mut self.access_key,&mut self.secret_key,&mut self.session_token]{if let Some(s)=v.as_mut(){s.zeroize();}}}}
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct Request{profile:PathBuf,object:String,version:Option<String>,bytes:u64,sha256:String,
+        destination:Option<PathBuf>,archive:Option<PathBuf>,identity:Option<PathBuf>,recipient:Option<String>,confirm:Option<String>,rate:Option<u64>}
+    fn secret(path:&Path)->Result<()>{c::parent(path)?;let _key=Zeroizing::new(protected_config::read_owner_only(path,65536)?);Ok(())}
+    fn separate(p:&Profile,r:&Request)->Result<()>{
+        let mut inputs=vec![&r.profile,&p.config,&p.credential];
+        if let Some(v)=r.identity.as_ref(){inputs.push(v);}
+        if let Some(v)=r.archive.as_ref(){inputs.push(v);}
+        for (i,a) in inputs.iter().enumerate(){if inputs[..i].contains(a){return Err("Protected inputs must be distinct".into());}}
+        Ok(())
+    }
+    pub fn run(id:&str,role:u32,body:&[u8])->Result<Value>{
+        let r:Request=serde_json::from_slice(body)?;
+        let write=matches!(role,2|4);
+        let max=if matches!(role,1|4){8*1024*1024}else{16*1024*1024};
+        let valid=match role{
+            1=>r.destination.is_some()&&r.recipient.is_some()&&r.version.is_some()&&r.identity.is_none()&&r.archive.is_none()&&r.confirm.is_none(),
+            3=>r.destination.is_some()&&r.identity.is_some()&&r.version.is_some()&&r.recipient.is_none()&&r.archive.is_none()&&r.confirm.is_none()&&r.object.ends_with(".age"),
+            2|4=>r.destination.is_none()&&r.archive.is_some()&&r.identity.is_some()&&r.confirm.is_some()&&r.version.is_none()&&r.recipient.is_none(),
+            _=>false
+        };
+        if !valid||r.bytes==0||r.bytes>max||r.object.is_empty()||r.object.len()>512||
+           !r.object.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'/'|b'.'|b'-'|b'_'))||
+           r.object.split('/').any(|s|s.is_empty()||s.starts_with('.')||s.contains(".."))||
+           (id!="s3"&&r.object.contains('/')){return Err("Invalid exact bounded object request".into());}
+        if write&&!(if role==2{r.object.starts_with(if id=="s3"{"archive/"}else{"archive-"})&&r.object.ends_with(".age")}
+                     else{r.object.starts_with(if id=="s3"{"restored/"}else{"restored-"})}){
+            return Err("New archive or restored namespace required".into());
+        }
+        let sha=cloud_drive::backup_digest(&r.sha256)?;
+        let p:Profile=c::profile(&r.profile)?;
+        if p.provider!=id||p.access!=(if write{"write"}else{"read"}){return Err("Signed provider or role profile mismatch".into());}
+        separate(&p,&r)?;
+        let raw=Zeroizing::new(protected_config::read_owner_only(&p.config,16384)?);
+        let credential:Credential=c::profile(&p.credential)?;
+        if let Some(key)=r.identity.as_deref(){secret(key)?;}
+        let s3;let dav;
+        if id=="s3"{
+            if credential.password.is_some()||r.rate.is_some(){return Err("S3 uses explicit scoped key pair; rate not supported".into());}
+            let cfg:s3_vault::Config=serde_json::from_slice(&raw)?;
+            if cfg.allow_loopback_http_for_testing{return Err("Signed S3 requires HTTPS".into());}
+            s3=Some(s3_vault::SignedFileClient::new(&cfg,credential.access_key.as_deref().ok_or("Access key required")?,
+                credential.secret_key.as_deref().ok_or("Secret key required")?,credential.session_token.as_deref(),write)?);dav=None;
+        }else{
+            if credential.access_key.is_some()||credential.secret_key.is_some()||credential.session_token.is_some(){return Err("DAV password only".into());}
+            let (cfg,rate)=if id=="webdav"{(serde_json::from_slice(&raw)?,r.rate)}else{
+                let cfg:cloud_dav::Config=serde_json::from_slice(&raw)?;
+                if r.rate.is_some(){return Err("Vendor rate is configured in private profile".into());}
+                (cfg.signed_webdav(id)?,cfg.max_transfer_bps)
+            };
+            dav=Some(webdav_output::SignedFileClient::new(cfg,id,credential.password.as_deref().ok_or("Password required")?,write,rate)?);s3=None;
+        }
+        if !write{
+            let dest=r.destination.as_deref().ok_or("Missing destination")?;
+            let parent=c::parent(dest)?;c::absent(dest)?;
+            if dest.extension().and_then(|s|s.to_str())!=Some("age"){return Err("New private age destination required".into());}
+            let stage=tempfile::tempdir_in(parent)?;let sealed=stage.path().join("sealed.age");
+            let v=r.version.as_deref().ok_or("Missing version")?;
+            let response=if let Some(client)=s3.as_ref(){client.get(&r.object,v,r.bytes)?}
+                else{dav.as_ref().ok_or("Missing DAV client")?.get(&r.object,v,r.bytes)?};
+            let reader=response.into_reader();
+            let receipt=if role==1{
+                let(n,d)=https_object::encrypt_reader(reader,r.bytes,&sha,r.recipient.as_deref().ok_or("Missing recipient")?,&sealed)?;
+                json!({"ciphertext_bytes":n,"ciphertext_sha256":d,"encrypted":true})
+            }else{
+                https_object::recover_reader(reader,r.bytes,&sha,r.identity.as_deref().ok_or("Missing identity")?,&sealed)?;
+                json!({"ciphertext_bytes":r.bytes,"ciphertext_sha256":sha,"age_authenticated":true})
+            };
+            File::open(&sealed)?.sync_all()?;std::fs::hard_link(&sealed,dest)?;File::open(parent)?.sync_all()?;
+            let mut receipt=receipt;receipt["plugin"]=json!(id);receipt["direction"]=json!(if role==1{"b-in"}else{"r-in"});receipt["read_only"]=json!(true);Ok(receipt)
+        }else{
+            let archive=r.archive.as_deref().ok_or("Missing archive")?;let key=r.identity.as_deref().ok_or("Missing identity")?;
+            let confirm=if let Some(client)=s3.as_ref(){client.confirm(&r.object)}else{dav.as_ref().ok_or("Missing client")?.confirm(&r.object)};
+            if r.confirm.as_deref()!=Some(confirm.as_str())||archive.extension().and_then(|s|s.to_str())!=Some("age"){return Err("Exact destination confirmation required".into());}
+            let data=if role==4{cloud_drive::decrypt_pinned_raw(archive,key,r.bytes,&sha)?}else{
+                let mut data=Zeroizing::new(Vec::with_capacity(r.bytes as usize));
+                https_object::pinned_copy(cloud_drive::private_cipher(archive)?,&mut *data,r.bytes,&sha)?;
+                let stage=tempfile::tempdir_in(c::parent(archive)?)?;let verified=stage.path().join("verified.age");
+                let mut f=cloud_drive::create_private_cipher(&verified)?;f.write_all(&data)?;f.sync_all()?;drop(f);
+                cloud_drive::auth_age(&verified,key)?;data
+            };
+            let mut receipt=json!({"plugin":id,"direction":if role==2{"b-out"}else{"r-out"},"bytes":r.bytes,"sha256":sha,"encrypted":role==2,"create_only":true,"readback_verified":true});
+            if let Some(client)=s3.as_ref(){let version=client.put(&r.object,&data,&sha,role==2)?;receipt["version_id"]=json!(version);receipt["compliance_locked"]=json!(role==2);}
+            else{dav.as_ref().ok_or("Missing DAV client")?.put(&r.object,&data,&sha)?;}
+            Ok(receipt)
+        }
+    }
+}
+pub fn execute(id:&str,role:u32,body:&[u8])->Result<Value>{
+    #[cfg(target_os="linux")]{linux::run(id,role,body)}
+    #[cfg(not(target_os="linux"))]{let _=(id,role,body);Err("Signed remote file task requires Linux".into())}
+}

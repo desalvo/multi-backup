@@ -805,6 +805,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-nextcloud"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-nfs"
 version = "0.1.0"
 dependencies = [
@@ -831,6 +845,20 @@ dependencies = [
 
 [[package]]
 name = "multi-backup-plugin-orangefs"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-owncloud"
 version = "0.1.0"
 dependencies = [
  "hex",
@@ -969,6 +997,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-s3"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-smb"
 version = "0.1.0"
 dependencies = [
@@ -1050,6 +1092,20 @@ dependencies = [
  "serde_json",
  "sha2",
  "tempfile",
+]
+
+[[package]]
+name = "multi-backup-plugin-webdav"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
 ]
 
 [[package]]

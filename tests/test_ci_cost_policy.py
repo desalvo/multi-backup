@@ -66,7 +66,7 @@ class CostPolicyTests(unittest.TestCase):
         root=ROOT.parents[1]
         inv=json.loads((root/'docs/PLUGIN_DYNAMIC_MIGRATION.json').read_text())
         for p in inv['providers']:
-            if (p['migration']=='dynamic_candidate_with_legacy_bridge' and p['id']!='ssh') or p['id'] in ('beegfs','orangefs'):
+            if p['id'] in ('posix','nfs','smb','cephfs','glusterfs','lustre','sshfs','gpfs','beegfs','orangefs'):
                 with self.subTest(provider=p['id']):
                     s=(root/p['module']/'src/lib.rs').read_text()
                     self.assertIn('const PROVIDER:&str="'+p['id']+'";',s)

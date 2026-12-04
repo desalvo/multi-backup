@@ -98,7 +98,7 @@ def main():
             module = p.get("module", "")
             assert module == "rust/plugins/" + p["id"], (p["id"], "invalid independent module path")
             assert (ROOT/module/"Cargo.toml").is_file(), (p["id"], "missing module manifest")
-            if p["id"] in bridge_ids-{"ssh"} or p["id"] in {"beegfs","orangefs"}:
+            if p["id"] in {"posix","nfs","smb","cephfs","glusterfs","lustre","sshfs","gpfs","beegfs","orangefs"}:
                 wrapper=(ROOT/module/"src/lib.rs").read_text()
                 assert f'const PROVIDER:&str="{p["id"]}";' in wrapper, (p["id"],"wrong wrapper provider")
                 assert re.search(r'const FS_TYPES:&\[&str\]=&\["[a-z0-9._-]+"(?:,"[a-z0-9._-]+")*\];',wrapper), (p["id"],"invalid filesystem type list")

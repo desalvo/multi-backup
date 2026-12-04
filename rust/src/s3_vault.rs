@@ -778,3 +778,67 @@ mod tests {
         assert!(!valid_key("../hidden"));
     }
 }
+
+// Signed task exact-object bridge. No AWS_* lookup, credential mutation,
+// unversioned GET, deletion, or automatic fallback to the legacy scheduler.
+pub struct SignedFileClient { client:Client,write:bool }
+impl SignedFileClient {
+    pub fn new(cfg:&Config,access:&str,secret:&str,token:Option<&str>,write:bool)->Result<Self>{
+        cfg.validate()?;
+        let safe=|s:&str|!s.is_empty()&&s.len()<=8192&&s.bytes().all(|b|b.is_ascii_graphic());
+        if !safe(access)||!safe(secret)||token.is_some_and(|s|!safe(s)){
+            return Err("Explicit scoped S3 credentials required".into());
+        }
+        Ok(Self{client:Client{cfg:cfg.clone(),access:access.into(),secret:secret.into(),
+            token:token.map(str::to_owned),role:CredentialRole::Ambient},write})
+    }
+    pub fn confirm(&self,name:&str)->String{
+        let cfg=&self.client.cfg;format!("NEW-S3:{}:{}:{}",cfg.endpoint,cfg.bucket,cfg.object_key(name))
+    }
+    fn versioned_get(&self,name:&str,version:&str,bytes:u64)->Result<ureq::Response>{
+        check_pinned_s3_source(name,version,EMPTY_HASH)?;
+        if version=="null"||bytes==0||bytes>16*1024*1024{return Err("Exact immutable bounded object required".into());}
+        let key=self.client.cfg.object_key(name);
+        if !valid_key(&key){return Err("Unsafe full object key".into());}
+        let r=self.client.sign("GET",Some(&key),&[("versionId",version)],&[],EMPTY_HASH)?
+            .set("Accept-Encoding","identity").call().map_err(|_|"Pinned S3 GET refused")?;
+        if r.status()!=200||r.header("x-amz-version-id")!=Some(version)||r.header("x-amz-delete-marker")==Some("true")||
+           r.header("Content-Range").is_some()||r.header("Content-Encoding").is_some_and(|v|!v.eq_ignore_ascii_case("identity"))||
+           r.header("Content-Length").and_then(|v|v.parse::<u64>().ok())!=Some(bytes){
+            return Err("S3 returned wrong version, encoding or length".into());
+        }Ok(r)
+    }
+    pub fn get(&self,name:&str,version:&str,bytes:u64)->Result<ureq::Response>{
+        if self.write{return Err("Read task requires a read credential profile".into());}
+        self.versioned_get(name,version,bytes)
+    }
+    pub fn put(&self,name:&str,data:&[u8],sha:&str,encrypted:bool)->Result<String>{
+        if !self.write||!valid_key(name)||data.is_empty()||data.len()>16*1024*1024||hex_sha(data)!=sha||
+           (encrypted&&(!name.starts_with("archive/")||!name.ends_with(".age")))||
+           (!encrypted&&!name.starts_with("restored/")){
+            return Err("Invalid signed S3 create-only operation".into());
+        }
+        let c=&self.client;let key=c.cfg.object_key(name);
+        if !valid_key(&key){return Err("Unsafe full object key".into());}
+        let (versioning,_)=c.small_get(None,&[("versioning","")],MAX_XML)?;
+        if xml_value(&versioning,"Status")!=Some("Enabled"){return Err("S3 versioning required".into());}
+        match c.sign("HEAD",Some(&key),&[],&[],EMPTY_HASH)?.call(){
+            Err(ureq::Error::Status(404,r)) if r.header("x-amz-delete-marker")!=Some("true")=>{},
+            _=>return Err("S3 destination not proven absent".into())
+        }
+        let version=if encrypted{
+            c.preflight()?;
+            let until=utc_time::retention_until(utc_time::now(),c.cfg.retention_days)?;
+            c.put_bytes(&key,data,&until)?
+        }else{
+            let md5=base64::engine::general_purpose::STANDARD.encode(Md5::digest(data));
+            let r=c.sign("PUT",Some(&key),&[],&[("if-none-match","*"),("content-md5",&md5)],sha)?
+                .set("Content-Length",&data.len().to_string()).send_bytes(data);
+            let r=match r{Ok(r) if r.status()==200=>r,_=>return Err("S3 create not confirmed; inspect target".into())};
+            r.header("x-amz-version-id").filter(|v|!v.is_empty()&&*v!="null").ok_or("Missing S3 version")?.to_owned()
+        };
+        let response=self.versioned_get(name,&version,data.len() as u64)?;
+        crate::https_object::pinned_copy(response.into_reader(),std::io::sink(),data.len() as u64,sha)?;
+        Ok(version)
+    }
+}

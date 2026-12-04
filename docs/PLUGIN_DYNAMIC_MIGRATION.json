@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r341",
+  "revision": "r342",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -86,8 +86,11 @@
         "r-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate_with_legacy_bridge",
+      "static_execution_removed": false,
+      "module": "rust/plugins/s3",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux HTTPS exact immutable version, explicit role-scoped key file, 8/16 MiB, COMPLIANCE ciphertext output and verified create-only restore. Static scheduler remains."
     },
     {
       "id": "webdav",
@@ -98,8 +101,11 @@
         "r-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate_with_legacy_bridge",
+      "static_execution_removed": false,
+      "module": "rust/plugins/webdav",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux HTTPS strong ETag exact file, explicit scoped password file, 8/16 MiB; generic DAV lock or native vendor status and conditional creation. Static scheduler remains."
     },
     {
       "id": "nfs",
@@ -236,8 +242,11 @@
         "r-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate_with_legacy_bridge",
+      "static_execution_removed": false,
+      "module": "rust/plugins/owncloud",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux HTTPS strong ETag exact file, explicit scoped password file, 8/16 MiB; generic DAV lock or native vendor status and conditional creation. Static scheduler remains."
     },
     {
       "id": "nextcloud",
@@ -248,8 +257,11 @@
         "r-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate_with_legacy_bridge",
+      "static_execution_removed": false,
+      "module": "rust/plugins/nextcloud",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux HTTPS strong ETag exact file, explicit scoped password file, 8/16 MiB; generic DAV lock or native vendor status and conditional creation. Static scheduler remains."
     },
     {
       "id": "rbd",
