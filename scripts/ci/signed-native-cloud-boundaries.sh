@@ -31,3 +31,25 @@ done
 if "$CLI" plugins google-drive-reserve-id --config "$W/config" --confirm-parent wrong --json >/dev/null 2>&1;then echo 'FAIL obsolete direct reservation';exit 1;fi
 if "$CLI" plugins cloud-native-restore --config "$W/config" --json >/dev/null 2>&1;then echo 'FAIL obsolete direct restore';exit 1;fi
 echo 'PASS signed native cloud negative boundaries; no live account qualification'
+
+# The independent cloud family uses the actual signed package lifecycle.
+for id in seafile pcloud;do
+ MB_TASK_ID="$id"; MB_TASK_ROOT="$W/signed-$id";mkdir -m 700 "$MB_TASK_ROOT"
+ mb_sign_fixture "$id" "rust/target/release/libmulti_backup_plugin_$id.so" "$MB_TASK_ROOT"
+ jq -n --arg p "$id" --arg c "$W/config" --arg k "$W/token" '{provider:$p,access:"archive-write",config:$c,token_file:$k}' > "$W/profile"
+ for role in b-in b-out r-in r-out;do
+  if mb_task "$role" '{}' >/dev/null 2>&1;then echo "FAIL empty request $id $role";exit 1;fi
+ done
+ payload=$(jq -n --arg p "$W/profile" --arg d "$W/never.age" '{profile:$p,name:"fixture.bin",id:"1",version:"1",bytes:1,sha256:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",recipient:"age1fixture",destination:$d}')
+ if mb_task b-in "$payload" >/dev/null 2>&1;then echo "FAIL crossed role $id";exit 1;fi
+ jq '.access="backup-read"' "$W/profile" > "$W/read-profile"
+ payload=$(jq --arg p "$W/read-profile" '.profile=$p' <<< "$payload")
+ if test "$id" = pcloud;then
+  printf '%s\n' '{"region":"evil.invalid","user_id":1,"folder_id":2,"write_privilege_attested":false}' > "$W/config"
+ else
+  printf '%s\n' '{"origin":"http://seafile.example.invalid","repo_id":"12345678-1234-1234-1234-123456789abc","directory":"/backup"}' > "$W/config"
+ fi
+ if mb_task b-in "$payload" >/dev/null 2>&1;then echo "FAIL unsafe origin $id";exit 1;fi
+ test ! -e "$W/never.age"
+done
+echo 'PASS signed Seafile/pCloud offline boundaries; real service acceptance pending'

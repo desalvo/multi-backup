@@ -1154,6 +1154,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-pcloud"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "rand",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-posix"
 version = "0.1.0"
 dependencies = [
@@ -1317,6 +1334,23 @@ dependencies = [
  "serde_json",
  "sha2",
  "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-seafile"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "rand",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
  "zeroize",
 ]
 

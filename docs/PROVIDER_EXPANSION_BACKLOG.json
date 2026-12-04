@@ -231,11 +231,12 @@
       "qualification": "native library and encrypted library semantics; real Community",
       "tranche": 2,
       "role_status": {
-        "b-in": "planned",
-        "b-out": "planned",
-        "r-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "b-out": "candidate",
+        "r-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation_scope": "Independent signed Linux native repository-token API, pinned library UUID and dedicated directory, read-only r or write rw library permissions, exact content ID/version and SHA256/bytes, same-origin HTTPS capability URLs without library token forwarding, age and create-only upload replace=0, exact returned name and readback. Collision may create renamed object; reject and reconcile manually. 8/16 MiB. Genuine Community service, encrypted libraries, full library history and scheduler pending."
     },
     {
       "id": "pcloud",
@@ -251,11 +252,12 @@
       "qualification": "live account, folder/object IDs",
       "tranche": 3,
       "role_status": {
-        "b-in": "planned",
-        "b-out": "planned",
-        "r-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "b-out": "candidate",
+        "r-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation_scope": "Independent signed Linux native regional OAuth API, pinned numeric user/folder/file ID and content hash version, owned unshared non-root folder, explicit write authority attestation (not independently proven least privilege), vendor HTTPS download host with no OAuth forwarding, age/SHA256, upload renameifexists=1/nopartial=1, exact created name and independent readback. Collision may create alternate name; reject and reconcile manually. 8/16 MiB. Real account, restricted privileges and scheduler acceptance pending."
     },
     {
       "id": "mega",

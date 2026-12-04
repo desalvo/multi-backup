@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r354",
+  "revision": "r355",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -232,8 +232,8 @@
         "b-in",
         "r-in"
       ],
-      "dynamic_field_evidence": null,
-      "dynamic_scope": "Signed Linux HDFS read-only exact-file B-In/R-In, generated dedicated NameNode/Kerberos config with privacy, pinned explicit credential cache digest and klist principal/validity, private nonswappable RAM staging, two independent pinned content reads, 8/16 MiB, age and exclusive local publication. Genuine KDC/HDFS signed worker acceptance and SDK/runtime compatibility pending; legacy large-file and write routes retained. Broker denies signed B-Out/R-Out. r354 adds actual KDC/HDFS signed positive acceptance to upstream integration fixture, pending exact-head CI."
+      "dynamic_field_evidence": "r354 exact bcc043bdb0b255f8d798e183c43d283bc9257825: 47315099396 baseline and native-r-out jobs PASS; genuine Kerberos HDFS signed B-In/R-In and independent content verification; wrong hash/key/duplicate rejected. Same disposable principal, separate cache copies; old native R-Out remains legacy. Production topology, delegated privileges, signed write roles pending.",
+      "dynamic_scope": "Signed Linux HDFS read-only exact-file B-In/R-In, generated dedicated NameNode/Kerberos config with privacy, pinned explicit credential cache digest and klist principal/validity, private nonswappable RAM staging, two independent pinned content reads, 8/16 MiB, age and exclusive local publication. Genuine KDC/HDFS signed worker acceptance PASS at r354; production runtime qualification pending; legacy large-file and write routes retained. Broker denies signed B-Out/R-Out. r354 adds actual KDC/HDFS signed positive acceptance to upstream integration fixture, PASS on exact r354."
     },
     {
       "id": "afs",
@@ -692,8 +692,11 @@
         "r-in",
         "r-out"
       ],
-      "migration": "planned_dynamic_only",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/seafile",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Independent signed Linux native repository-token API, pinned library UUID and dedicated directory, read-only r or write rw library permissions, exact content ID/version and SHA256/bytes, same-origin HTTPS capability URLs without library token forwarding, age and create-only upload replace=0, exact returned name and readback. Collision may create renamed object; reject and reconcile manually. 8/16 MiB. Genuine Community service, encrypted libraries, full library history and scheduler pending."
     },
     {
       "id": "pcloud",
@@ -704,8 +707,11 @@
         "r-in",
         "r-out"
       ],
-      "migration": "planned_dynamic_only",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/pcloud",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Independent signed Linux native regional OAuth API, pinned numeric user/folder/file ID and content hash version, owned unshared non-root folder, explicit write authority attestation (not independently proven least privilege), vendor HTTPS download host with no OAuth forwarding, age/SHA256, upload renameifexists=1/nopartial=1, exact created name and independent readback. Collision may create alternate name; reject and reconcile manually. 8/16 MiB. Real account, restricted privileges and scheduler acceptance pending."
     },
     {
       "id": "mega",

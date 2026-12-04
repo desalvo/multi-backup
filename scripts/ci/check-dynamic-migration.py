@@ -96,6 +96,12 @@ def main():
     assert "alfresco_restore::" not in cli
     assert "MULTI_BACKUP_ALFRESCO_PASSWORD" not in (ROOT/alfresco["module"]/"src/api.rs").read_text()
     assert '"alfresco"=>return Err(error("Alfresco backup tasks require an authorized signed native plugin"))' in (ROOT/"rust/src/cloud_drive.rs").read_text()
+    for name in ("seafile","pcloud"):
+        entry=next(p for p in actual if p["id"]==name)
+        assert entry["static_execution_removed"] and (ROOT/entry["module"]/"src/provider.rs").is_file()
+        wrapper=(ROOT/entry["module"]/"src/lib.rs").read_text()
+        assert f'const PROVIDER:&str="{name}";' in wrapper
+        assert 'cloud-create-common/adapter.rs' in wrapper
     kdrive=next(p for p in actual if p["id"]=="kdrive")
     assert kdrive["static_execution_removed"] and (ROOT/kdrive["module"]/"src/lib.rs").is_file()
     assert 'const PROVIDER:&str="kdrive";' in (ROOT/kdrive["module"]/"src/lib.rs").read_text()

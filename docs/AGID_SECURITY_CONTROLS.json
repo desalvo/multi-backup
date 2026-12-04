@@ -92,7 +92,11 @@
         "scripts/ci/signed-service-boundaries.sh",
         "rust/plugins/afs/src/lib.rs",
         "scripts/ci/test-hdfs-r242.sh",
-        ".github/workflows/hdfs-live-r242.yml"
+        ".github/workflows/hdfs-live-r242.yml",
+        "rust/plugins/cloud-create-common/adapter.rs",
+        "rust/plugins/seafile/src/provider.rs",
+        "rust/plugins/pcloud/src/provider.rs",
+        "scripts/ci/signed-native-cloud-boundaries.sh"
       ],
       "review": null
     },
@@ -140,7 +144,10 @@
         "rust/plugins/hdfs/src/lib.rs",
         "rust/plugins/afs/src/lib.rs",
         "scripts/ci/test-hdfs-r242.sh",
-        ".github/workflows/hdfs-live-r242.yml"
+        ".github/workflows/hdfs-live-r242.yml",
+        "rust/plugins/cloud-create-common/adapter.rs",
+        "rust/plugins/seafile/src/provider.rs",
+        "rust/plugins/pcloud/src/provider.rs"
       ],
       "review": null
     },
@@ -172,7 +179,10 @@
         "rust/plugins/hdfs/src/lib.rs",
         "rust/plugins/afs/src/lib.rs",
         "scripts/ci/test-hdfs-r242.sh",
-        ".github/workflows/hdfs-live-r242.yml"
+        ".github/workflows/hdfs-live-r242.yml",
+        "rust/plugins/cloud-create-common/adapter.rs",
+        "rust/plugins/seafile/src/provider.rs",
+        "rust/plugins/pcloud/src/provider.rs"
       ],
       "review": null
     },
@@ -252,7 +262,10 @@
         "rust/plugins/hdfs/src/lib.rs",
         "rust/plugins/afs/src/lib.rs",
         "scripts/ci/test-hdfs-r242.sh",
-        ".github/workflows/hdfs-live-r242.yml"
+        ".github/workflows/hdfs-live-r242.yml",
+        "rust/plugins/cloud-create-common/adapter.rs",
+        "rust/plugins/seafile/src/provider.rs",
+        "rust/plugins/pcloud/src/provider.rs"
       ],
       "review": null
     },

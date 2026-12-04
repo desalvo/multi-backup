@@ -430,5 +430,41 @@
       "restore": "R-In ciphertext by ETag, bytes, SHA and age identity into new .age. R-Out new restored-* (8 MiB), exact confirmation, lock and readback; fail closed if lock unsupported. Real account acceptance pending.",
       "retention": "Keep required receipts/versions; no automatic deletion. Provider guidance: https://www.infomaniak.com/en/support/faq/2409/connect-to-kdrive-via-webdav. Occasional bounded use, not whole-service backup qualification."
     }
+  },
+  "seafile": {
+    "access": "hybrid",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "Modulo firmato Linux. Profilo privato {provider,access,config,token_file}; token libreria distinto per ruolo, permessi r per lettura/rw per scrittura. Config {origin,repo_id,directory}, HTTPS canonico, UUID libreria e cartella dedicata non-root. API repo-info e dir, ID contenuto di 40 caratteri.",
+      "backup": "B-In: {profile,name,id,version,bytes,sha256,destination,recipient}, id/version uguali all'ID contenuto, file piatto max 8 MiB, due GET indipendenti e nuovo .age. B-Out: {profile,name,bytes,sha256,archive,identity,confirm}, archive-*.age max 16 MiB; NEW-SEAFILE:ORIGIN:REPO_ID:DIRECTORY:NAME; upload replace=0, nome esatto e rilettura.",
+      "restore": "R-In: sostituire recipient con identity per ciphertext .age, max 16 MiB. R-Out: stesso formato B-Out con restored-* e SHA/byte in chiaro max 8 MiB; decifra in memoria, crea senza overwrite e verifica. Link temporanei solo stessa origin HTTPS, token libreria non inoltrato. Collisione con nome rinominato: errore, riconciliare manualmente. Candidato, non qualificato con Community reale.",
+      "retention": "Conservare ricevute e digest; nessun delete automatico. Storico libreria, librerie cifrate, backup completo del servizio e scheduler non qualificati. API: https://seafile-api.readme.io/reference/get_api-v2-1-via-repo-token-repo-info e https://seafile-api.readme.io/reference/post_seafhttp-upload-api-upload-token-ret-json-1."
+    },
+    "en": {
+      "source": "Signed Linux module. Private {provider,access,config,token_file} profile; distinct library token per role, r read/rw write. Config {origin,repo_id,directory}, canonical HTTPS, UUID repository and dedicated non-root directory. Repo-info and dir API, 40-character content ID.",
+      "backup": "B-In {profile,name,id,version,bytes,sha256,destination,recipient}, id/version equal content ID, flat file up to 8 MiB, two independent GETs and new .age. B-Out {profile,name,bytes,sha256,archive,identity,confirm}, archive-*.age up to 16 MiB; NEW-SEAFILE:ORIGIN:REPO_ID:DIRECTORY:NAME; replace=0 upload, exact name and readback.",
+      "restore": "R-In replace recipient with identity for .age ciphertext up to 16 MiB. R-Out B-Out shape with restored-* and plaintext bytes/SHA up to 8 MiB, decrypt in memory, create without overwrite and verify. Same-origin HTTPS capability links only, no library token forwarding. Renamed collision: error, manually reconcile. Candidate, genuine Community acceptance pending.",
+      "retention": "Preserve receipts and digests; no automatic deletion. Library history, encrypted libraries, whole-service backup and scheduler unqualified. API: https://seafile-api.readme.io/reference/get_api-v2-1-via-repo-token-repo-info and https://seafile-api.readme.io/reference/post_seafhttp-upload-api-upload-token-ret-json-1."
+    }
+  },
+  "pcloud": {
+    "access": "hybrid",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "Modulo firmato Linux. Profilo privato {provider,access,config,token_file}; token OAuth distinto per ruolo. Config {region,user_id,folder_id,write_privilege_attested}, region eu/us, ID utente/cartella numerici non-zero, cartella propria non condivisa. Verifica userinfo/listfolder/stat e versione hash numerica; privilegi stretti attestati dall'operatore, non provati dal token.",
+      "backup": "B-In {profile,name,id,version,bytes,sha256,destination,recipient}, ID file e hash numerico come stringhe, max 8 MiB, doppio GET indipendente, .age locale. B-Out {profile,name,bytes,sha256,archive,identity,confirm}, archive-*.age fino a 16 MiB, NEW-PCLOUD:REGION:USER_ID:FOLDER_ID:NAME, renameifexists=1/nopartial=1, nome esatto, stat e rilettura.",
+      "restore": "R-In sostituire recipient con identity, ciphertext .age max 16 MiB. R-Out formato B-Out, restored-* e digest/byte in chiaro max 8 MiB. Download HTTPS su host pcloud.com ammesso, token OAuth non inoltrato. Collisione con nome rinominato: errore e riconciliazione manuale, nessun retry. Collaudo account reale pendente.",
+      "retention": "Nessuna cancellazione automatica; conservare file ID, versione e SHA. OAuth può avere privilegi ampi: account dedicato, revoca e rotazione esterne. Revisioni complete, Crypto Folder, scheduler e whole-account non qualificati. API: https://docs.pcloud.com/methods/file/uploadfile.html e https://docs.pcloud.com/methods/streaming/getfilelink.html."
+    },
+    "en": {
+      "source": "Signed Linux module. Private {provider,access,config,token_file} profile; separate OAuth token per role. Config {region,user_id,folder_id,write_privilege_attested}, region eu/us, nonzero numeric user/folder IDs, owned unshared folder. Userinfo/listfolder/stat and numeric hash version; least privileges operator-attested, not proven by token.",
+      "backup": "B-In {profile,name,id,version,bytes,sha256,destination,recipient}, numeric file ID and hash as strings, up to 8 MiB, two independent GETs, local .age. B-Out {profile,name,bytes,sha256,archive,identity,confirm}, archive-*.age up to 16 MiB, NEW-PCLOUD:REGION:USER_ID:FOLDER_ID:NAME, renameifexists=1/nopartial=1, exact name, stat and readback.",
+      "restore": "R-In replace recipient with identity, .age ciphertext up to 16 MiB. R-Out B-Out shape, restored-* and plaintext digest/bytes up to 8 MiB. HTTPS downloads to allowed pcloud.com host, OAuth token not forwarded. Renamed collision: error, manual reconciliation, no retry. Real account acceptance pending.",
+      "retention": "No automatic deletion; keep file ID, version and SHA. OAuth may have broad privileges: dedicated account, external revocation and rotation. Full revisions, Crypto Folder, scheduler and whole-account scope unqualified. API: https://docs.pcloud.com/methods/file/uploadfile.html and https://docs.pcloud.com/methods/streaming/getfilelink.html."
+    }
   }
 }
