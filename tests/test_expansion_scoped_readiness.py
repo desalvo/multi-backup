@@ -23,6 +23,10 @@ class ScopedReady(unittest.TestCase):
         p=next(p for p in json.loads((ROOT/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_text())["proposals"] if p["id"]=="etcd")
         p["scoped_readiness"]["source_blobs"].pop("rust/plugins/database-snapshot-common/linux.rs")
         with self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
+    def test_libvirt_chunk_store_pin_required(self):
+        p=next(p for p in json.loads((ROOT/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_text())["proposals"] if p["id"]=="libvirt")
+        p["scoped_readiness"]["source_blobs"].pop("rust/src/chunk_store.rs")
+        with self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
     def test_no_promotion_without_both_real_labs(self):
         for kind in ("native_provider","hardened_server"):
             p=copy.deepcopy(self.p)

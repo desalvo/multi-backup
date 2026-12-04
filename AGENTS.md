@@ -17,3 +17,7 @@ Prefer large, coherent end-to-end batches over repetitive micro-commits. Combine
 ## Operational role promotion
 
 Promote a bounded signed role to READY* only with actual native provider roundtrip and actual hardened local administrator server route, exact roles and bilingual limitations, source-bound evidence and negative authorization/integrity/no-overwrite tests. Record distinct scope from production dynamic_qualified. Requalify or explicitly downgrade stale evidence; shared broker, release, OS and independent AgID gates are never bypassed. Include a promotion tranche in larger batches whenever evidence permits.
+
+## Mandatory clustered operation / Cluster
+
+Compatible mixed releases only. Incompatible servers suspend; prefer newest approved generation after a stable quorum of at least three AND majority of committed voters, with monotonic fenced epoch and automatic resume without additional restart. No split brain or automatic downgrade. Join/detach via authenticated joint quorum and safe drain/storage/fencing; suspended/detached nodes only independently authorized self-sufficient backups. Per-role signed plugin compatibility, blocking UI and email notifications with retries. Vault EC heal/rebalance like Ceph: preserve k+m and failure domains, reconstruct on available spare capacity, never silent degradation; full verified new placements and atomic catalog before retire, reader leases/retention/WORM honored. Integrate every write path and test partitions, upgrades, failover and recovery before RC. See docs/CLUSTER_COMPATIBILITY_AND_HEALING.md.

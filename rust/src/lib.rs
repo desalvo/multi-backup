@@ -65,6 +65,7 @@ pub mod execution_policy;
 pub mod cluster_resources;
 pub mod local_recovery;
 pub mod cluster_placement;
+pub mod cluster_control;
 pub mod cluster_vault;
 pub mod cluster_vault_registry;
 pub mod removable_store;

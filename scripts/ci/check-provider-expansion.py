@@ -44,8 +44,10 @@ def validate_scoped_ready(p,root=ROOT):
         "rust/src/bin/multi-backup-plugin-host.rs","rust/src/bin/multi-backup-native.rs",
         "rust-server/src/dynamic_inventory.rs","rust-server/src/main.rs","rust-server/public/app.js",
         "scripts/ci/dynamic-server-live.sh","scripts/ci/signed-task-fixture.sh"}
-    if p["id"] in {"redis","etcd","ldap"}:
+    if p["id"] in {"redis","etcd","ldap","raw-disk","libvirt"}:
         required.update({"rust/plugins/database-snapshot-common/linux.rs","scripts/ci/signed-admin-task-fixture.sh"})
+    if p["id"]=="libvirt":
+        required.add("rust/src/chunk_store.rs")
     if not isinstance(blobs,dict) or not required<=set(blobs) or not any(k.startswith("scripts/ci/") and k not in required for k in blobs) or not any(k.startswith(".github/workflows/") for k in blobs):
         raise ValueError("Incomplete scoped source traceability")
     for name,expected in blobs.items():

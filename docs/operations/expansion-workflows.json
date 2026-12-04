@@ -259,13 +259,13 @@
     "it": {
       "source": "Linux libvirt locale qemu:///system, dominio spento, directory privata con soli domain.xml e disk.qcow2, UUID e SHA/dimensioni fissati, attesta esclusività. Solo BIOS x86_64 e disco virtio QCOW2 autonomo fino a 64 GiB, senza NIC, passthrough o catene.",
       "backup": "B-In: verifica stato e XML nativi libvirt, qemu-img check e digest; streaming nel chunk store cifrato senza copia intermedia del disco. Ripete verifiche prima della pubblicazione.",
-      "restore": "R-Out: autenticazione snapshot e membri, ripristino in directory nuova, verifica QCOW2 e nuova definizione XML con UUID distinto. L'operatore verifica e registra con virsh define; nessun avvio o sovrascrittura automatica.",
+      "restore": "R-Out: autenticazione snapshot e membri, ripristino in directory nuova, verifica QCOW2 e nuova definizione XML con UUID distinto. L'operatore verifica e registra con virsh define; nessun avvio o sovrascrittura automatica. READY* nel perimetro documentato Linux x86_64 locale firmato, evidenza r357 47325763272/145016416514; Linux x86_64, dominio BIOS spento, singolo disco virtio QCOW2 autonomo, package cifrato, nuova definizione inattiva con UUID distinto. Fixture disco virtuale 32 MiB; limite implementato 64 GiB non interamente collaudato. Esclusi boot, live, UEFI, multi-disco, backing chain e fedeltà completa device.",
       "retention": "Retention del chunk store; non cancellare VM sorgente. Nessuna certificazione live, UEFI, multi-disco, device completi o boot."
     },
     "en": {
       "source": "Linux local qemu:///system libvirt, powered-off domain, private directory with only domain.xml and disk.qcow2, pinned UUID and size/SHA, attest exclusivity. Conventional BIOS x86_64, standalone virtio QCOW2 up to 64 GiB, no NIC/passthrough/backing chain.",
       "backup": "B-In native libvirt state/XML, qemu-img check and digest, streaming encrypted chunk store with no intermediate disk copy. Recheck before publication.",
-      "restore": "R-Out authenticate snapshot and members, restore to new directory, check QCOW2 and validate new XML with distinct UUID. Operator verifies and registers with virsh define; no automatic boot/overwrite.",
+      "restore": "R-Out authenticate snapshot and members, restore to new directory, check QCOW2 and validate new XML with distinct UUID. Operator verifies and registers with virsh define; no automatic boot/overwrite. READY* for documented local signed Linux x86_64 tasks, r357 evidence 47325763272/145016416514; Linux x86_64 powered-off BIOS domain, one standalone virtio QCOW2, encrypted package and distinct new inactive definition. Verified 32 MiB virtual disk fixture; implemented 64 GiB limit not fully exercised. Boot, live, UEFI, multiple disks, backing chains and full device fidelity excluded.",
       "retention": "Chunk-store retention, never delete source VM. No live, UEFI, multi-disk, full device or boot certification."
     }
   },
@@ -277,13 +277,13 @@
     "it": {
       "source": "Linux: dispositivo a blocchi offline in sola lettura, percorso canonico /dev, major/minor, dimensione e SHA256 fissati; max 4 GiB. Profilo privato e attestazione esplicita.",
       "backup": "B-In apre il dispositivo in sola lettura esclusiva, verifica identità e dimensione, cifra in streaming con age verificando SHA256. Destinazione .age nuova. Pubblicazione .age dopo verifica finale del device, da staging cifrato privato.",
-      "restore": "R-Out autentica age e SHA256 e pubblica solo un nuovo file .img in directory privata; conferma NEW-RAW-IMAGE:percorso. Nessuna scrittura su dispositivi o ripartizionamento.",
+      "restore": "R-Out autentica age e SHA256 e pubblica solo un nuovo file .img in directory privata; conferma NEW-RAW-IMAGE:percorso. Nessuna scrittura su dispositivi o ripartizionamento. READY* nel perimetro documentato Linux x86_64 locale firmato, evidenza r357 47325763023/145016415915; Linux x86_64, dispositivo a blocchi offline read-only con identità e SHA fissati; recupero esclusivamente in nuovo file immagine regolare. Fixture ext4 loopback da 16 MiB verificata; limite implementato 4 GiB, non collaudato integralmente. Nessuna qualifica di dispositivi fisici o bare-metal.",
       "retention": "Conservare archivio, chiave e pin; purge amministrativo separato. Bare-metal e dispositivi fisici non qualificati."
     },
     "en": {
       "source": "Linux offline read-only canonical /dev block node, pinned major/minor, byte length and SHA256, max 4 GiB; private profile and explicit attestation.",
       "backup": "B-In exclusively opens read-only block device, verifies identity and size and streams SHA-pinned age encryption to a new .age file. Publish .age from private encrypted staging only after final device check.",
-      "restore": "R-Out authenticates age and SHA256, publishes only a new .img file within a private directory; confirmation NEW-RAW-IMAGE:path. Never writes devices or repartitions.",
+      "restore": "R-Out authenticates age and SHA256, publishes only a new .img file within a private directory; confirmation NEW-RAW-IMAGE:path. Never writes devices or repartitions. READY* for documented local signed Linux x86_64 tasks, r357 evidence 47325763023/145016415915; Linux x86_64 offline read-only block device with pinned identity/SHA; recovery to new ordinary image only. Verified 16 MiB loop-backed ext4 fixture; implemented 4 GiB limit not fully exercised. No physical device or bare-metal qualification.",
       "retention": "Keep archive, key and pins; separate administrative purge. Physical media and bare-metal unqualified."
     }
   },

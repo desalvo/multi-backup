@@ -320,5 +320,44 @@
         }
       }
     ]
+  },
+  {
+    "id": "cluster-compatibility-healing",
+    "title": {
+      "it": "Cluster: compatibilità, quorum e autoriparazione",
+      "en": "Cluster: compatibility, quorum and self-healing"
+    },
+    "blocks": [
+      {
+        "title": {
+          "it": "Aggiornamenti rolling",
+          "en": "Rolling upgrades"
+        },
+        "text": {
+          "it": "Obiettivo vincolante: server compatibili convivono; incompatibili sospesi. Il cluster preferisce la generazione nuova quando ha quorum minimo 3 e maggioranza, stabile per 30 s; poi fence writer vecchi, commit epoch e ripartenza automatica senza ulteriore riavvio. Default heartbeat TTL 90 s; nessun downgrade automatico. r358 motore candidato, non usare ancora come procedura di aggiornamento produzione.",
+          "en": "Mandatory target: compatible servers coexist; incompatible nodes suspend. Prefer the newer generation once at least 3 and majority voters are stable for 30 s, fence old writers, commit epoch and resume automatically without another restart. Default heartbeat TTL 90 s; no auto-downgrade. r358 candidate engine, not yet a production upgrade procedure."
+        }
+      },
+      {
+        "title": {
+          "it": "Join, detach, backup locali e plugin",
+          "en": "Join, detach, local backups and plugins"
+        },
+        "text": {
+          "it": "Join con identità autenticata e autorizzazione, osservatore fino a quorum congiunto. Detach dopo drain, fencing e sicurezza del Vault. Nodi sospesi/non membri solo backup autosufficienti con sorgente, credenziali, storage e metadata esclusivi, nessun job condiviso o Vault cluster. Plugin compatibili per generazione approvata, firma, digest, ABI e ruoli; versioni incompatibili bloccate. Notifiche bloccanti via UI ed email ancora da integrare.",
+          "en": "Join with authenticated identity and approval, observer until joint quorum. Detach after drain, fencing and Vault safety. Suspended/nonmember nodes only independent backups with self-sufficient source, credentials, exclusive storage and metadata, no shared jobs or clustered Vault. Plugin compatibility by approved generation, signature, digest, ABI and roles; incompatible versions blocked. Blocking UI/email notices still require integration."
+        }
+      },
+      {
+        "title": {
+          "it": "Vault EC e parametri",
+          "en": "EC Vault and tuning"
+        },
+        "text": {
+          "it": "Riparazione dopo grazia 180 s; ribilanciamento dopo stabilità 600 s; default 2 job repair e 64 MiB/s. Mantieni k+m e failure domain; con k shard validi recupero possibile ma con meno di k blocca. Se non ci sono domini sufficienti conserva stato degradato, non ridurre m. Prima di ritirare eccedenze verifica tutte le nuove copie, commit catalogo, lease e retention. r358 pianifica repair/rebalance, automazione trasporto, GC e controller restano da qualificare.",
+          "en": "Repair grace 180 s; rebalance stability 600 s; default two repair jobs and 64 MiB/s. Preserve k+m and failure domains; at least k valid shards for recovery. With insufficient domains remain degraded, never lower m silently. Verify all new copies, commit catalog, respect leases and retention before retiring surplus. r358 plans repair/rebalance; transport, GC and controller automation remain unqualified."
+        }
+      }
+    ]
   }
 ]

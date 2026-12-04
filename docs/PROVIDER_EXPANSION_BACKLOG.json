@@ -582,11 +582,62 @@
       "qualification": "GPT/MBR, partition ID, offline consistent image, new blank target; bare-metal",
       "tranche": 3,
       "role_status": {
-        "b-in": "lab_verified",
-        "r-out": "lab_verified"
+        "b-in": "ready_scoped",
+        "r-out": "ready_scoped"
       },
-      "implementation_scope": "Linux bounded offline read-only block device (4 GiB), canonical device node, pinned major/minor, size and SHA256, exclusive read claim and authenticated age streaming. R-Out publishes new regular image file only after independent verification. No writes to block devices, partition resizing, physical hardware or bare-metal recovery qualification.",
-      "evidence": "47218019941: signed installation and Linux offline read-only loop block ext4 backup, authenticated age restore into a new regular image, byte-for-byte and independent read-only ext4 mount verification PASS on 9977f66a913c9572e82d2c6efa8599f200821faf. Physical/bare-metal and integrated qualification pending."
+      "implementation_scope": "Linux x86_64 offline read-only block device with pinned identity/SHA; recovery to new ordinary image only. Verified 16 MiB loop-backed ext4 fixture; implemented 4 GiB limit not fully exercised. No physical device or bare-metal qualification. READY* for signed local administrator tasks only; no RC, scheduler, multiuser delegation, other OS or distribution qualification.",
+      "evidence": "47218019941: signed installation and Linux offline read-only loop block ext4 backup, authenticated age restore into a new regular image, byte-for-byte and independent read-only ext4 mount verification PASS on 9977f66a913c9572e82d2c6efa8599f200821faf. Physical/bare-metal and integrated qualification pending.; exact r357 9c461b4207e71beb0e2907800ce2caef8803501a: 47325763023/145016415915 PASS distinct native independent readback and hardened server B-In/R-Out log markers. Scoped only.",
+      "scoped_readiness": {
+        "schema": 1,
+        "scope": "linux_x86_64_local_admin_signed_task",
+        "roles": [
+          "b-in",
+          "r-out"
+        ],
+        "source_commit": "9c461b4207e71beb0e2907800ce2caef8803501a",
+        "runs": [
+          {
+            "kind": "native_provider",
+            "run_id": 47325763023,
+            "job_id": 145016415915,
+            "conclusion": "success",
+            "log_marker": "PASS signed offline raw block image and independent restored ext4 readback"
+          },
+          {
+            "kind": "hardened_server",
+            "run_id": 47325763023,
+            "job_id": 145016415915,
+            "conclusion": "success",
+            "log_markers": [
+              "PASS hardened signed server route raw-disk b-in",
+              "PASS hardened signed server route raw-disk r-out"
+            ]
+          }
+        ],
+        "scope_it": "Linux x86_64, dispositivo a blocchi offline read-only con identità e SHA fissati; recupero esclusivamente in nuovo file immagine regolare. Fixture ext4 loopback da 16 MiB verificata; limite implementato 4 GiB, non collaudato integralmente. Nessuna qualifica di dispositivi fisici o bare-metal. READY* esclusivamente per task locale amministrativo firmato; nessuna qualifica RC, scheduler, delega multiutente, altri OS o distribuzione.",
+        "scope_en": "Linux x86_64 offline read-only block device with pinned identity/SHA; recovery to new ordinary image only. Verified 16 MiB loop-backed ext4 fixture; implemented 4 GiB limit not fully exercised. No physical device or bare-metal qualification. READY* for signed local administrator tasks only; no RC, scheduler, multiuser delegation, other OS or distribution qualification.",
+        "source_blobs": {
+          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
+          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
+          "rust/src/https_object.rs": "243a7a553d5cf883f54810416734793694438a26",
+          "rust/src/bin/multi-backup-plugin-host.rs": "00abdad02176bdfcfc1ae1ee0f4f987f92846935",
+          "rust-server/src/dynamic_inventory.rs": "3f23df88328c7b3add5f49a7e52c0cc16728cb04",
+          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
+          "scripts/ci/signed-task-fixture.sh": "9662b93393f174467dce8b94c5ac5a926d243974",
+          "rust/src/cloud_drive.rs": "c0c6daebe124d7878a4494cb259a74f2ae8ac33a",
+          "rust/src/execution_policy.rs": "915db3f985229c89c28bc553d70614f783fdda6a",
+          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
+          "rust-server/src/main.rs": "eaaa2660362616cea5cbc5cd68be16bcc892c2e2",
+          "rust/src/bin/multi-backup-native.rs": "92ccc15b72f62578686a002fc35e9d0008268d6f",
+          "rust-server/public/app.js": "47e5744cd047749801ff6967fd8a170573d99887",
+          "rust/plugins/database-snapshot-common/linux.rs": "06d6185219c79ff0956fa6e314e57019e94dcb0c",
+          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
+          "rust/plugins/raw-disk/src/lib.rs": "b17aaab85c9c913cbb4e8912faab487b53cf5b08",
+          "rust/plugins/raw-disk/Cargo.toml": "6509bfb4d54e83ca7ade301d731aa2b909dbbe00",
+          "scripts/ci/raw-disk-live.sh": "903b06c6dacb24562f43a4e4251396c69d2399be",
+          ".github/workflows/raw-disk-live.yml": "338dd64086076d5752bd7b9d6df059abb854eb64"
+        }
+      }
     },
     {
       "id": "mongodb",
@@ -1013,11 +1064,63 @@
       "qualification": "domain XML, consistent disk and new VM",
       "tranche": 2,
       "role_status": {
-        "b-in": "lab_verified",
-        "r-out": "lab_verified"
+        "b-in": "ready_scoped",
+        "r-out": "ready_scoped"
       },
-      "implementation_scope": "Signed Linux libvirt local offline conventional BIOS x86_64 VM, single standalone virtio QCOW2 <=64 GiB, native state/XML and pinned digest verification, encrypted streaming chunk store, create-only recovery package and validated new XML, operator-controlled virsh define; no boot, live, multi-disk, external backing, UEFI or full device-fidelity qualification",
-      "evidence": "47208933379: signed offline libvirt QEMU native backup and create-only recovery package, independent inactive domain definition and disk readback PASS on 0353b426ca945615d1a820a9e8ced6caa3f24486; exact r329 and integrated runtime qualification pending"
+      "implementation_scope": "Linux x86_64 powered-off BIOS domain, one standalone virtio QCOW2, encrypted package and distinct new inactive definition. Verified 32 MiB virtual disk fixture; implemented 64 GiB limit not fully exercised. Boot, live, UEFI, multiple disks, backing chains and full device fidelity excluded. READY* for signed local administrator tasks only; no RC, scheduler, multiuser delegation, other OS or distribution qualification.",
+      "evidence": "47208933379: signed offline libvirt QEMU native backup and create-only recovery package, independent inactive domain definition and disk readback PASS on 0353b426ca945615d1a820a9e8ced6caa3f24486; exact r329 and integrated runtime qualification pending; exact r357 9c461b4207e71beb0e2907800ce2caef8803501a: 47325763272/145016416514 PASS distinct native independent readback and hardened server B-In/R-Out log markers. Scoped only.",
+      "scoped_readiness": {
+        "schema": 1,
+        "scope": "linux_x86_64_local_admin_signed_task",
+        "roles": [
+          "b-in",
+          "r-out"
+        ],
+        "source_commit": "9c461b4207e71beb0e2907800ce2caef8803501a",
+        "runs": [
+          {
+            "kind": "native_provider",
+            "run_id": 47325763272,
+            "job_id": 145016416514,
+            "conclusion": "success",
+            "log_marker": "PASS genuine signed offline libvirt/QEMU package, independent qcow2 data and new inactive domain definition"
+          },
+          {
+            "kind": "hardened_server",
+            "run_id": 47325763272,
+            "job_id": 145016416514,
+            "conclusion": "success",
+            "log_markers": [
+              "PASS hardened signed server route libvirt b-in",
+              "PASS hardened signed server route libvirt r-out"
+            ]
+          }
+        ],
+        "scope_it": "Linux x86_64, dominio BIOS spento, singolo disco virtio QCOW2 autonomo, package cifrato, nuova definizione inattiva con UUID distinto. Fixture disco virtuale 32 MiB; limite implementato 64 GiB non interamente collaudato. Esclusi boot, live, UEFI, multi-disco, backing chain e fedeltà completa device. READY* esclusivamente per task locale amministrativo firmato; nessuna qualifica RC, scheduler, delega multiutente, altri OS o distribuzione.",
+        "scope_en": "Linux x86_64 powered-off BIOS domain, one standalone virtio QCOW2, encrypted package and distinct new inactive definition. Verified 32 MiB virtual disk fixture; implemented 64 GiB limit not fully exercised. Boot, live, UEFI, multiple disks, backing chains and full device fidelity excluded. READY* for signed local administrator tasks only; no RC, scheduler, multiuser delegation, other OS or distribution qualification.",
+        "source_blobs": {
+          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
+          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
+          "rust/src/https_object.rs": "243a7a553d5cf883f54810416734793694438a26",
+          "rust/src/bin/multi-backup-plugin-host.rs": "00abdad02176bdfcfc1ae1ee0f4f987f92846935",
+          "rust-server/src/dynamic_inventory.rs": "3f23df88328c7b3add5f49a7e52c0cc16728cb04",
+          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
+          "scripts/ci/signed-task-fixture.sh": "9662b93393f174467dce8b94c5ac5a926d243974",
+          "rust/src/cloud_drive.rs": "c0c6daebe124d7878a4494cb259a74f2ae8ac33a",
+          "rust/src/execution_policy.rs": "915db3f985229c89c28bc553d70614f783fdda6a",
+          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
+          "rust-server/src/main.rs": "eaaa2660362616cea5cbc5cd68be16bcc892c2e2",
+          "rust/src/bin/multi-backup-native.rs": "92ccc15b72f62578686a002fc35e9d0008268d6f",
+          "rust-server/public/app.js": "47e5744cd047749801ff6967fd8a170573d99887",
+          "rust/plugins/database-snapshot-common/linux.rs": "06d6185219c79ff0956fa6e314e57019e94dcb0c",
+          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
+          "rust/plugins/libvirt/src/lib.rs": "f4e9e380d3c74d0299959e48f3b26162f44a0e67",
+          "rust/plugins/libvirt/Cargo.toml": "11ce0b82a135ad71cd2dad42946bac4ee4ac5b00",
+          "rust/src/chunk_store.rs": "34812d02aa39223a20dd09a344297cb9dfa5d7e1",
+          "scripts/ci/libvirt-offline-live.sh": "4c77f48840f00ebbbeaa9477342185fb3d9ff282",
+          ".github/workflows/libvirt-offline-live.yml": "2fed4c3b2caa7bfdf51fba955b32b2129e7b81b3"
+        }
+      }
     },
     {
       "id": "xen",

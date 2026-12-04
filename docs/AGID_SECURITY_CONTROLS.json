@@ -24,7 +24,10 @@
       "status": "pending_review",
       "existing_evidence_candidates": [
         ".github/workflows/ci.yml",
-        "scripts/ci/check-agid-security.py"
+        "scripts/ci/check-agid-security.py",
+        "rust/src/cluster_control.rs",
+        "rust/src/cluster_vault.rs",
+        "docs/CLUSTER_COMPATIBILITY_AND_HEALING.md"
       ],
       "review": null
     },
@@ -106,7 +109,10 @@
         "scripts/ci/raw-disk-live.sh",
         "scripts/ci/libvirt-offline-live.sh",
         ".github/workflows/raw-disk-live.yml",
-        ".github/workflows/libvirt-offline-live.yml"
+        ".github/workflows/libvirt-offline-live.yml",
+        "rust/src/cluster_control.rs",
+        "rust/src/cluster_vault.rs",
+        "docs/CLUSTER_COMPATIBILITY_AND_HEALING.md"
       ],
       "review": null
     },
@@ -167,7 +173,10 @@
         "scripts/ci/raw-disk-live.sh",
         "scripts/ci/libvirt-offline-live.sh",
         ".github/workflows/raw-disk-live.yml",
-        ".github/workflows/libvirt-offline-live.yml"
+        ".github/workflows/libvirt-offline-live.yml",
+        "rust/src/cluster_control.rs",
+        "rust/src/cluster_vault.rs",
+        "docs/CLUSTER_COMPATIBILITY_AND_HEALING.md"
       ],
       "review": null
     },
@@ -243,7 +252,10 @@
         "scripts/ci/raw-disk-live.sh",
         "scripts/ci/libvirt-offline-live.sh",
         ".github/workflows/raw-disk-live.yml",
-        ".github/workflows/libvirt-offline-live.yml"
+        ".github/workflows/libvirt-offline-live.yml",
+        "rust/src/cluster_control.rs",
+        "rust/src/cluster_vault.rs",
+        "docs/CLUSTER_COMPATIBILITY_AND_HEALING.md"
       ],
       "review": null
     },
@@ -305,7 +317,10 @@
         "scripts/ci/raw-disk-live.sh",
         "scripts/ci/libvirt-offline-live.sh",
         ".github/workflows/raw-disk-live.yml",
-        ".github/workflows/libvirt-offline-live.yml"
+        ".github/workflows/libvirt-offline-live.yml",
+        "rust/src/cluster_control.rs",
+        "rust/src/cluster_vault.rs",
+        "docs/CLUSTER_COMPATIBILITY_AND_HEALING.md"
       ],
       "review": null
     },
@@ -361,7 +376,10 @@
         "scripts/ci/raw-disk-live.sh",
         "scripts/ci/libvirt-offline-live.sh",
         ".github/workflows/raw-disk-live.yml",
-        ".github/workflows/libvirt-offline-live.yml"
+        ".github/workflows/libvirt-offline-live.yml",
+        "rust/src/cluster_control.rs",
+        "rust/src/cluster_vault.rs",
+        "docs/CLUSTER_COMPATIBILITY_AND_HEALING.md"
       ],
       "review": null
     },

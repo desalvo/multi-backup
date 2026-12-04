@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r357",
+  "revision": "r358",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -927,7 +927,8 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/raw-disk",
-      "dynamic_field_evidence": "47218019941: signed installation and Linux offline read-only loop block ext4 backup, authenticated age restore into a new regular image, byte-for-byte and independent read-only ext4 mount verification PASS on 9977f66a913c9572e82d2c6efa8599f200821faf. Physical/bare-metal and integrated qualification pending."
+      "dynamic_field_evidence": "47218019941: signed installation and Linux offline read-only loop block ext4 backup, authenticated age restore into a new regular image, byte-for-byte and independent read-only ext4 mount verification PASS on 9977f66a913c9572e82d2c6efa8599f200821faf. Physical/bare-metal and integrated qualification pending.; exact r357 9c461b4207e71beb0e2907800ce2caef8803501a, 47325763023/145016415915 PASS both server roles and independent recovery.",
+      "operational_readiness": "ready_scoped: b-in and r-out, Linux x86_64 local administrator signed task; see canonical scoped_readiness. No production dynamic_qualified."
     },
     {
       "id": "mongodb",
@@ -1081,7 +1082,8 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/libvirt",
-      "dynamic_field_evidence": "47208933379: signed offline libvirt QEMU native backup and create-only recovery package, independent inactive domain definition and disk readback PASS on 0353b426ca945615d1a820a9e8ced6caa3f24486; exact r329 and integrated runtime qualification pending; r330 regression 47215652981 PASS on 7e5b3cea"
+      "dynamic_field_evidence": "47208933379: signed offline libvirt QEMU native backup and create-only recovery package, independent inactive domain definition and disk readback PASS on 0353b426ca945615d1a820a9e8ced6caa3f24486; exact r329 and integrated runtime qualification pending; r330 regression 47215652981 PASS on 7e5b3cea; exact r357 9c461b4207e71beb0e2907800ce2caef8803501a, 47325763272/145016416514 PASS both server roles and independent recovery.",
+      "operational_readiness": "ready_scoped: b-in and r-out, Linux x86_64 local administrator signed task; see canonical scoped_readiness. No production dynamic_qualified."
     },
     {
       "id": "xen",
