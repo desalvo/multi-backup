@@ -76,7 +76,7 @@ async fn heartbeat(State(state):State<HeartbeatState>,peer:Option<Extension<Veri
 mod tests{
  use super::*;
  use axum::routing::get;
- use multi_backup_core::cluster_transport::{Channel,sign_peer,peer_public_key};
+ use multi_backup_core::cluster_transport::{Channel,sign_peer,peer_public_key,Endpoint,Network,HeartbeatClient,SequenceStore};
  use postgres::{Client,NoTls};
  use std::{fs,path::Path,process::Command};
  fn connect(socket:&str)->Client{
@@ -133,7 +133,26 @@ mod tests{
     assert_eq!(curl(path,Some("peer"),Some(&"x".repeat(4097)),false),"413");
     e.sequence=2;sign_peer(&mut e,&seed).unwrap();
     assert_eq!(curl(path,Some("peer"),Some(&serde_json::to_string(&e).unwrap()),false),"204");
-    assert_eq!(db.query_one("SELECT sequence FROM mb_peer_heartbeat",&[]).unwrap().get::<_,i64>(0),2);
+    // Native Rust sender: the existing curl requests consumed 1 and 2.
+    // Failed/replayed sends still consume a durable sequence; reopening must
+    // send 4, not reset to 1. This fixture uses localhost DNS and explicit
+    // WAN opt-in solely because the endpoint policy denies literal loopback.
+    let root=tempfile::tempdir_in(dir).unwrap();
+    let root_path=root.path().canonicalize().unwrap();
+    let mut counter=SequenceStore::init(&root_path,"c1","n1",1,[3;32]).unwrap();
+    let endpoint=Endpoint{origin:format!("https://localhost:{}",addr.port()),network:Network::Wan,allow_wan:true};
+    let client=HeartbeatClient::new(&endpoint,"n2",vec![cert(dir,"ca.der")],vec![cert(dir,"peer.der")],
+        PrivateKeyDer::try_from(fs::read(dir.join("peer-key.der")).unwrap()).unwrap()).unwrap();
+    assert!(client.send(&mut counter,"boot1",now as u64,&seed).is_err());
+    assert_eq!(counter.last().unwrap(),1);
+    assert!(client.send(&mut counter,"boot1",now as u64,&seed).is_err());
+    assert_eq!(counter.last().unwrap(),2);
+    assert_eq!(client.send(&mut counter,"boot1",now as u64,&seed).unwrap(),3);
+    drop(counter);
+    let mut counter=SequenceStore::open(&root_path,"c1","n1",1,[3;32]).unwrap();
+    assert_eq!(client.send(&mut counter,"boot1",now as u64,&seed).unwrap(),4);
+    assert_eq!(db.query_one("SELECT sequence FROM mb_peer_heartbeat",&[]).unwrap().get::<_,i64>(0),4);
+    println!("PASS native mTLS sender durable sequence across rejected sends and process-store reopen");
     server.abort();runtime.block_on(async{let _=server.await;});
     println!("PASS real single HTTPS listener browser health, verified TLS peer heartbeat, spoof and replay rejection, bounded payload");
  }

@@ -160,3 +160,9 @@ pub fn peer_public_key(seed:&[u8;32])->Res<[u8;32]>{
     let key=ring::signature::Ed25519KeyPair::from_seed_unchecked(seed).map_err(|_|"Invalid peer signing key")?;
     key.public_key().as_ref().try_into().map_err(|_|"Invalid peer public key length".into())
 }
+
+#[cfg(unix)]
+#[path="cluster_sender.rs"]
+mod sender;
+#[cfg(unix)]
+pub use sender::{HeartbeatClient,SequenceStore};

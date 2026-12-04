@@ -32,6 +32,7 @@ for client in peer other;do
 done
 for name in ca server peer other;do openssl x509 -in "$W/$name.pem" -outform DER -out "$W/$name.der";done
 openssl pkcs8 -topk8 -nocrypt -in "$W/server.key" -outform DER -out "$W/server-key.der"
+openssl pkcs8 -topk8 -nocrypt -in "$W/peer.key" -outform DER -out "$W/peer-key.der"
 "$PG/initdb" -D "$P" --auth-local=trust --auth-host=scram-sha-256 --data-checksums --no-locale >/dev/null
 cat >> "$P/postgresql.conf" <<EOF
 listen_addresses = '127.0.0.1'
@@ -118,7 +119,7 @@ echo 'PASS durable peer replay cursor independently read on two physical standby
 MB_OFFLINE_TEST_SOCKET="$W/primary-sock" cargo test --locked --manifest-path rust-server/Cargo.toml cluster::https::tests::physical_pg_https_heartbeat -- --ignored --exact --nocapture
 for pair in 'standby 25433' 'standby-two 25435';do
  read -r name port <<< "$pair"
- wait_sql "$name" "$port" 'SELECT sequence FROM mb_https_fixture.mb_peer_heartbeat' 2
+ wait_sql "$name" "$port" 'SELECT sequence FROM mb_https_fixture.mb_peer_heartbeat' 4
 done
 echo 'PASS actual HTTPS heartbeat cursor independently replayed on two physical standbys'
 # This is a MANUAL controlled promotion test after confirmed old primary stop,
@@ -139,7 +140,7 @@ wait_sql replacement 25434 'SELECT count(*) FROM mb_offline_fixture.mb_sync_even
 wait_sql replacement 25434 'SELECT policy_revision FROM mb_policy_fixture.mb_managed_db_policy' 4
 wait_sql replacement 25434 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_policy_audit' 3
 wait_sql replacement 25434 'SELECT sequence FROM mb_peer_fixture.mb_peer_heartbeat' 2
-wait_sql replacement 25434 'SELECT sequence FROM mb_https_fixture.mb_peer_heartbeat' 2
+wait_sql replacement 25434 'SELECT sequence FROM mb_https_fixture.mb_peer_heartbeat' 4
 sql standby 25433 -c "ALTER SYSTEM SET synchronous_standby_names='ANY 1 (mb_replacement)'" >/dev/null
 sql standby 25433 -c 'SELECT pg_reload_conf()' >/dev/null
 wait_sql standby 25433 "SELECT count(*) FROM pg_stat_replication WHERE application_name='mb_replacement' AND sync_state='quorum'" 1

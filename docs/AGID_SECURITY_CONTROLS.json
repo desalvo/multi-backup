@@ -22,7 +22,8 @@
         "docs/CLUSTER_OFFLINE_AND_TRANSPORT.md",
         "rust-server/src/cluster_db_policy.rs",
         "rust-server/src/cluster_peer.rs",
-        "rust-server/src/cluster_https.rs"
+        "rust-server/src/cluster_https.rs",
+        "rust/src/cluster_sender.rs"
       ],
       "review": null
     },
@@ -50,7 +51,8 @@
         "scripts/ci/rdx-restic-live.sh",
         "rust-server/src/cluster_db_policy.rs",
         "rust-server/src/cluster_peer.rs",
-        "rust-server/src/cluster_https.rs"
+        "rust-server/src/cluster_https.rs",
+        "rust/src/cluster_sender.rs"
       ],
       "review": null
     },
@@ -148,7 +150,8 @@
         "scripts/ci/rdx-restic-live.sh",
         "rust-server/src/cluster_db_policy.rs",
         "rust-server/src/cluster_peer.rs",
-        "rust-server/src/cluster_https.rs"
+        "rust-server/src/cluster_https.rs",
+        "rust/src/cluster_sender.rs"
       ],
       "review": null
     },
@@ -225,7 +228,8 @@
         "scripts/ci/rdx-restic-live.sh",
         "rust-server/src/cluster_db_policy.rs",
         "rust-server/src/cluster_peer.rs",
-        "rust-server/src/cluster_https.rs"
+        "rust-server/src/cluster_https.rs",
+        "rust/src/cluster_sender.rs"
       ],
       "review": null
     },
@@ -321,7 +325,8 @@
         "scripts/ci/rdx-restic-live.sh",
         "rust-server/src/cluster_db_policy.rs",
         "rust-server/src/cluster_peer.rs",
-        "rust-server/src/cluster_https.rs"
+        "rust-server/src/cluster_https.rs",
+        "rust/src/cluster_sender.rs"
       ],
       "review": null
     },
@@ -399,7 +404,8 @@
         "scripts/ci/rdx-restic-live.sh",
         "rust-server/src/cluster_db_policy.rs",
         "rust-server/src/cluster_peer.rs",
-        "rust-server/src/cluster_https.rs"
+        "rust-server/src/cluster_https.rs",
+        "rust/src/cluster_sender.rs"
       ],
       "review": null
     },
@@ -475,7 +481,8 @@
         "rust/src/journal.rs",
         "rust/plugins/mounted-file-common/adapter.rs",
         "rust/plugins/dcache/src/lib.rs",
-        "scripts/ci/mounted-family-live.sh"
+        "scripts/ci/mounted-family-live.sh",
+        "rust/src/cluster_sender.rs"
       ],
       "review": null
     },
