@@ -25,12 +25,69 @@
       "qualification": "Azurite then Azure real account; conditional create, version and immutable policies",
       "tranche": 1,
       "role_status": {
-        "b-in": "lab_verified",
-        "b-out": "lab_verified",
-        "r-in": "lab_verified",
-        "r-out": "lab_verified"
+        "b-in": "ready_scoped",
+        "b-out": "ready_scoped",
+        "r-in": "ready_scoped",
+        "r-out": "ready_scoped"
       },
-      "evidence": "47120581939: genuine Azurite HTTPS and independent Azure SDK; real Azure cloud field required; r371 adds independent hardened admin route acceptance for every applicable role, exact CI pending. No new promotion."
+      "evidence": "47120581939: genuine Azurite HTTPS and independent Azure SDK; real Azure cloud field required; r371 adds independent hardened admin route acceptance for every applicable role, exact CI pending. No new promotion.; exact r371 d14b10f1fe83650c76ced0e71f13a80aa8132181: 47387448116/145231493320 PASS native and distinct hardened server per-role markers. READY scoped only.",
+      "scoped_readiness": {
+        "schema": 1,
+        "scope": "linux_x86_64_local_admin_signed_task",
+        "roles": [
+          "b-in",
+          "b-out",
+          "r-in",
+          "r-out"
+        ],
+        "source_commit": "d14b10f1fe83650c76ced0e71f13a80aa8132181",
+        "runs": [
+          {
+            "kind": "native_provider",
+            "run_id": 47387448116,
+            "job_id": 145231493320,
+            "conclusion": "success",
+            "log_marker": "PASS genuine Azurite HTTPS implementation all four roles, independent Azure SDK readback and concurrent no-overwrite; emulator not Azure cloud"
+          },
+          {
+            "kind": "hardened_server",
+            "run_id": 47387448116,
+            "job_id": 145231493320,
+            "conclusion": "success",
+            "log_markers": [
+              "PASS hardened signed server route azure-blob b-in",
+              "PASS hardened signed server route azure-blob b-out",
+              "PASS hardened signed server route azure-blob r-in",
+              "PASS hardened signed server route azure-blob r-out"
+            ]
+          }
+        ],
+        "scope_it": "Linux x86_64, task amministrativi locali firmati. Azurite HTTPS locale, SAS scoped senza delete, ETag, 8/16 MiB, create-only e riscontro SDK Azure indipendente. Azure cloud reale, immutabilità WORM e versioning non qualificati. Scheduler, delega, altri OS e RC non qualificati.",
+        "scope_en": "Linux x86_64 local administrative signed tasks. Local Azurite HTTPS, scoped no-delete SAS, ETag, 8/16 MiB, create-only and independent Azure SDK readback. Real Azure cloud, WORM and versioning unqualified. Scheduler, delegation, other OS and RC unqualified.",
+        "source_blobs": {
+          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
+          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
+          "rust/src/https_object.rs": "243a7a553d5cf883f54810416734793694438a26",
+          "rust/src/bin/multi-backup-plugin-host.rs": "00abdad02176bdfcfc1ae1ee0f4f987f92846935",
+          "rust-server/src/dynamic_inventory.rs": "3f23df88328c7b3add5f49a7e52c0cc16728cb04",
+          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
+          "scripts/ci/signed-task-fixture.sh": "9662b93393f174467dce8b94c5ac5a926d243974",
+          "rust/src/cloud_drive.rs": "c0c6daebe124d7878a4494cb259a74f2ae8ac33a",
+          "rust/src/execution_policy.rs": "915db3f985229c89c28bc553d70614f783fdda6a",
+          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
+          "rust-server/src/main.rs": "eaaa2660362616cea5cbc5cd68be16bcc892c2e2",
+          "rust/src/bin/multi-backup-native.rs": "92ccc15b72f62578686a002fc35e9d0008268d6f",
+          "rust-server/public/app.js": "47e5744cd047749801ff6967fd8a170573d99887",
+          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
+          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
+          "rust/plugins/azure-blob/src/lib.rs": "534df79965c14377b8404328deadd3902121f593",
+          "rust/plugins/azure-blob/Cargo.toml": "23ca31ad00536eb08676f5cb24f14c123b9c6ec6",
+          "scripts/ci/azure-object-live.sh": "d42f02af79931f8bd32f1ffd18a0558a386dee1d",
+          ".github/workflows/azure-object-live.yml": "5990413b6d754d47ccc3e0c9bc237d28d5ca4ad7",
+          "rust/plugins/object-cloud-common/adapter.rs": "994bd536ba6c7442c6daff94e9660f84caea5cc6",
+          "scripts/ci/azure-object-setup.py": "215e7226335ce6ca6470a4b50df2f7bd5797de80"
+        }
+      }
     },
     {
       "id": "gcs",
@@ -67,13 +124,69 @@
       "qualification": "Keystone scoped token, segments and conditional create; real Swift",
       "tranche": 1,
       "role_status": {
-        "b-in": "lab_verified",
-        "b-out": "lab_verified",
-        "r-in": "lab_verified",
-        "r-out": "lab_verified"
+        "b-in": "ready_scoped",
+        "b-out": "ready_scoped",
+        "r-in": "ready_scoped",
+        "r-out": "ready_scoped"
       },
       "implementation_scope": "Native HTTPS Swift account/container/token, HEAD+GET strong ETag and independent SHA; simple objects only, writes pending distributed create-only qualification. B-Out/R-Out only single authorized credential-holding Linux writer host with same private pinned scoped flock, conditional PUT and independent GET. Not distributed fencing, no multi-host write or external writers.",
-      "evidence": "47140350333 actual Swift TLS proxy/account/container/object services and 3 replicated devices; all four roles, scoped ACL, conditional create under pinned single host lock, independent readback and concurrent no-overwrite. Static/legacy execution only; signed dynamic task CI separate.; r371 adds independent hardened admin route acceptance for every applicable role, exact CI pending. No new promotion."
+      "evidence": "47140350333 actual Swift TLS proxy/account/container/object services and 3 replicated devices; all four roles, scoped ACL, conditional create under pinned single host lock, independent readback and concurrent no-overwrite. Static/legacy execution only; signed dynamic task CI separate.; r371 adds independent hardened admin route acceptance for every applicable role, exact CI pending. No new promotion.; exact r371 d14b10f1fe83650c76ced0e71f13a80aa8132181: 47387448471/145231494645 PASS native and distinct hardened server per-role markers. READY scoped only.",
+      "scoped_readiness": {
+        "schema": 1,
+        "scope": "linux_x86_64_local_admin_signed_task",
+        "roles": [
+          "b-in",
+          "b-out",
+          "r-in",
+          "r-out"
+        ],
+        "source_commit": "d14b10f1fe83650c76ced0e71f13a80aa8132181",
+        "runs": [
+          {
+            "kind": "native_provider",
+            "run_id": 47387448471,
+            "job_id": 145231494645,
+            "conclusion": "success",
+            "log_marker": "PASS genuine Swift TLS proxy/account/container/object three replicated devices, all four roles under one pinned writer lock, scoped ACL, independent readback and concurrent no-overwrite; no distributed fencing claim"
+          },
+          {
+            "kind": "hardened_server",
+            "run_id": 47387448471,
+            "job_id": 145231494645,
+            "conclusion": "success",
+            "log_markers": [
+              "PASS hardened signed server route swift b-in",
+              "PASS hardened signed server route swift b-out",
+              "PASS hardened signed server route swift r-in",
+              "PASS hardened signed server route swift r-out"
+            ]
+          }
+        ],
+        "scope_it": "Linux x86_64, task amministrativi locali firmati. Swift TLS reale, oggetti semplici, ACL scoped, un solo host writer autorizzato con flock privato fissato; nessun fencing distribuito, multi-writer, SLO/DLO o failover writer. Scheduler, delega, altri OS e RC non qualificati.",
+        "scope_en": "Linux x86_64 local administrative signed tasks. Real Swift TLS, simple objects, scoped ACL, one authorized writer host with pinned private flock; no distributed fencing, multi-writer, SLO/DLO or writer failover. Scheduler, delegation, other OS and RC unqualified.",
+        "source_blobs": {
+          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
+          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
+          "rust/src/https_object.rs": "243a7a553d5cf883f54810416734793694438a26",
+          "rust/src/bin/multi-backup-plugin-host.rs": "00abdad02176bdfcfc1ae1ee0f4f987f92846935",
+          "rust-server/src/dynamic_inventory.rs": "3f23df88328c7b3add5f49a7e52c0cc16728cb04",
+          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
+          "scripts/ci/signed-task-fixture.sh": "9662b93393f174467dce8b94c5ac5a926d243974",
+          "rust/src/cloud_drive.rs": "c0c6daebe124d7878a4494cb259a74f2ae8ac33a",
+          "rust/src/execution_policy.rs": "915db3f985229c89c28bc553d70614f783fdda6a",
+          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
+          "rust-server/src/main.rs": "eaaa2660362616cea5cbc5cd68be16bcc892c2e2",
+          "rust/src/bin/multi-backup-native.rs": "92ccc15b72f62578686a002fc35e9d0008268d6f",
+          "rust-server/public/app.js": "47e5744cd047749801ff6967fd8a170573d99887",
+          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
+          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
+          "rust/plugins/swift/src/lib.rs": "f478669f1fa4b5eb687b645c1dfc4c020f1c7be1",
+          "rust/plugins/swift/Cargo.toml": "d546561c129b563396734a0d5a7531341639fabe",
+          "scripts/ci/swift-object-live.sh": "23bb00c7d96a1913c57f8c99be118b283d0be8a4",
+          ".github/workflows/swift-object-live.yml": "f9e6e86cf366728b3cde2b07612f2ed7b1c492b0",
+          "rust/plugins/swift/src/adapter.rs": "a8fd2fc6a81c4492224de7a139e1f1368567f650"
+        }
+      }
     },
     {
       "id": "b2-native",
@@ -129,13 +242,71 @@
       "qualification": "FTPS mandatory by default; plaintext FTP isolated opt-in; verify server exclusive semantics, never assume RNTO is no-clobber",
       "tranche": 1,
       "role_status": {
-        "b-in": "lab_verified",
-        "b-out": "lab_verified",
-        "r-in": "lab_verified",
-        "r-out": "lab_verified"
+        "b-in": "ready_scoped",
+        "b-out": "ready_scoped",
+        "r-in": "ready_scoped",
+        "r-out": "ready_scoped"
       },
       "implementation_scope": "Native FTP protocol through system curl, explicit/implicit FTPS only, mandatory control/data TLS, no downgrade, pinned exact object bytes/SHA, ciphertext age; write and plaintext FTP remain pending. Explicit TLS STOU server-assigned unique name with strict preliminary response, separate authenticated readback, no STOR or RNTO, bounded 8/16 MiB. Implicit writes pending.",
-      "evidence": "47131513552 actual explicit FTPS all four roles with STOU distinct concurrent names, sentinel preserved and independent readback; implicit/cleartext not qualified.; r371 adds independent hardened admin route acceptance for every applicable role, exact CI pending. No new promotion."
+      "evidence": "47131513552 actual explicit FTPS all four roles with STOU distinct concurrent names, sentinel preserved and independent readback; implicit/cleartext not qualified.; r371 adds independent hardened admin route acceptance for every applicable role, exact CI pending. No new promotion.; exact r371 d14b10f1fe83650c76ced0e71f13a80aa8132181: 47387448146/145231494301 PASS native and distinct hardened server per-role markers. READY scoped only.",
+      "scoped_readiness": {
+        "schema": 1,
+        "scope": "linux_x86_64_local_admin_signed_task",
+        "roles": [
+          "b-in",
+          "b-out",
+          "r-in",
+          "r-out"
+        ],
+        "source_commit": "d14b10f1fe83650c76ced0e71f13a80aa8132181",
+        "runs": [
+          {
+            "kind": "native_provider",
+            "run_id": 47387448146,
+            "job_id": 145231494301,
+            "conclusion": "success",
+            "log_marker": "PASS genuine explicit FTPS all four roles with STOU server-assigned distinct concurrent names, sentinel preserved and independent readback"
+          },
+          {
+            "kind": "hardened_server",
+            "run_id": 47387448146,
+            "job_id": 145231494301,
+            "conclusion": "success",
+            "log_markers": [
+              "PASS hardened signed server route ftp-ftps b-in",
+              "PASS hardened signed server route ftp-ftps b-out",
+              "PASS hardened signed server route ftp-ftps r-in",
+              "PASS hardened signed server route ftp-ftps r-out"
+            ]
+          }
+        ],
+        "scope_it": "Linux x86_64, task amministrativi locali firmati. FTPS esplicito, TLS controllo/dati, oggetto esatto, STOU con nome unico assegnato dal server; nessuna STOR/RNTO, FTP in chiaro o FTPS implicito qualificati. Scheduler, delega, altri OS e RC non qualificati.",
+        "scope_en": "Linux x86_64 local administrative signed tasks. Explicit FTPS, control/data TLS, exact object, server-assigned unique STOU; no STOR/RNTO, plaintext FTP or implicit FTPS qualification. Scheduler, delegation, other OS and RC unqualified.",
+        "source_blobs": {
+          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
+          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
+          "rust/src/https_object.rs": "243a7a553d5cf883f54810416734793694438a26",
+          "rust/src/bin/multi-backup-plugin-host.rs": "00abdad02176bdfcfc1ae1ee0f4f987f92846935",
+          "rust-server/src/dynamic_inventory.rs": "3f23df88328c7b3add5f49a7e52c0cc16728cb04",
+          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
+          "scripts/ci/signed-task-fixture.sh": "9662b93393f174467dce8b94c5ac5a926d243974",
+          "rust/src/cloud_drive.rs": "c0c6daebe124d7878a4494cb259a74f2ae8ac33a",
+          "rust/src/execution_policy.rs": "915db3f985229c89c28bc553d70614f783fdda6a",
+          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
+          "rust-server/src/main.rs": "eaaa2660362616cea5cbc5cd68be16bcc892c2e2",
+          "rust/src/bin/multi-backup-native.rs": "92ccc15b72f62578686a002fc35e9d0008268d6f",
+          "rust-server/public/app.js": "47e5744cd047749801ff6967fd8a170573d99887",
+          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
+          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
+          "rust/plugins/ftp-ftps/src/lib.rs": "15d23f18e58f6a5fb15da292f1930cc58664bece",
+          "rust/plugins/ftp-ftps/Cargo.toml": "8854bbb1bbff46847293093b654689186ae3f71c",
+          "scripts/ci/ftps-object-live.sh": "e41630066f67ad72d6114a0fe8da90bf93d5d004",
+          ".github/workflows/ftps-object-live.yml": "4cf1bb8a55c1f65e77c2f4a275517f271951ff73",
+          "rust/plugins/ftp-ftps/src/adapter.rs": "e126bb7c7473b34aa1c69624fe8e36c469552f63",
+          "rust/plugins/ftp-ftps/src/ftps_unique_helper.py": "7f096474a43e019b9735f592e8767aea84b9e8d4",
+          "scripts/ci/ftps-object-fixture.py": "2210082c146f9328695e8017d6cb3b07c9c093a0"
+        }
+      }
     },
     {
       "id": "rsync",
@@ -171,10 +342,63 @@
       "qualification": "HTTPS exact source, SHA and length; no generic write",
       "tranche": 1,
       "role_status": {
-        "b-in": "lab_verified",
-        "r-in": "lab_verified"
+        "b-in": "ready_scoped",
+        "r-in": "ready_scoped"
       },
-      "evidence": "47120581992: actual HTTPS 12 MiB roundtrip with TLS and negative checks; r371 adds independent hardened admin route acceptance for every applicable role, exact CI pending. No new promotion."
+      "evidence": "47120581992: actual HTTPS 12 MiB roundtrip with TLS and negative checks; r371 adds independent hardened admin route acceptance for every applicable role, exact CI pending. No new promotion.; exact r371 d14b10f1fe83650c76ced0e71f13a80aa8132181: 47387448382/145231494235 PASS native and distinct hardened server per-role markers. READY scoped only.",
+      "scoped_readiness": {
+        "schema": 1,
+        "scope": "linux_x86_64_local_admin_signed_task",
+        "roles": [
+          "b-in",
+          "r-in"
+        ],
+        "source_commit": "d14b10f1fe83650c76ced0e71f13a80aa8132181",
+        "runs": [
+          {
+            "kind": "native_provider",
+            "run_id": 47387448382,
+            "job_id": 145231494235,
+            "conclusion": "success",
+            "log_marker": "PASS authenticated HTTPS 12 MiB streaming B-In/R-In, real TLS, ETag, wrong key/hash, no redirects/partial/overwrite"
+          },
+          {
+            "kind": "hardened_server",
+            "run_id": 47387448382,
+            "job_id": 145231494235,
+            "conclusion": "success",
+            "log_markers": [
+              "PASS hardened signed server route http b-in",
+              "PASS hardened signed server route http r-in"
+            ]
+          }
+        ],
+        "scope_it": "Linux x86_64, task amministrativi locali firmati. HTTP HTTPS esatto con TLS, ETag/SHA, B-In/R-In 12 MiB collaudati; solo file, nessuna scrittura remota. Scheduler, delega, altri OS e RC non qualificati.",
+        "scope_en": "Linux x86_64 local administrative signed tasks. Exact TLS HTTPS, ETag/SHA, B-In/R-In 12 MiB tested; exact object only, no remote writes. Scheduler, delegation, other OS and RC unqualified.",
+        "source_blobs": {
+          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
+          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
+          "rust/src/https_object.rs": "243a7a553d5cf883f54810416734793694438a26",
+          "rust/src/bin/multi-backup-plugin-host.rs": "00abdad02176bdfcfc1ae1ee0f4f987f92846935",
+          "rust-server/src/dynamic_inventory.rs": "3f23df88328c7b3add5f49a7e52c0cc16728cb04",
+          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
+          "scripts/ci/signed-task-fixture.sh": "9662b93393f174467dce8b94c5ac5a926d243974",
+          "rust/src/cloud_drive.rs": "c0c6daebe124d7878a4494cb259a74f2ae8ac33a",
+          "rust/src/execution_policy.rs": "915db3f985229c89c28bc553d70614f783fdda6a",
+          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
+          "rust-server/src/main.rs": "eaaa2660362616cea5cbc5cd68be16bcc892c2e2",
+          "rust/src/bin/multi-backup-native.rs": "92ccc15b72f62578686a002fc35e9d0008268d6f",
+          "rust-server/public/app.js": "47e5744cd047749801ff6967fd8a170573d99887",
+          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
+          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
+          "rust/plugins/http/src/lib.rs": "bba88bb70c5c3d0e81d55c181e2a09bc7361a4b9",
+          "rust/plugins/http/Cargo.toml": "858870a913a6fa92f8c0cb510361817a53ff8015",
+          "scripts/ci/https-object-live.sh": "a1fa63c3b472737ac0af82368342b9b924904af1",
+          ".github/workflows/https-object-live.yml": "8bff521e00225ea32c34f8b845deb55c44b1f5e8",
+          "rust/plugins/http/src/adapter.rs": "8e41ca69af2317f3a43cf4da4ebc194ee098f646",
+          "scripts/ci/https-object-fixture.py": "9fead2482d518cfc2e6ffe303d56c8c4ec56a70d"
+        }
+      }
     },
     {
       "id": "box",
@@ -1441,7 +1665,7 @@
   },
   "approved_on": "2026-12-03",
   "approval": "All proposed providers and roles approved by project owner; preserve scope and prioritization.",
-  "last_review_revision": "r371",
+  "last_review_revision": "r372",
   "status_definitions": {
     "planned": "Approved but not yet implemented",
     "candidate": "Native/CLI candidate; exact role qualification incomplete",

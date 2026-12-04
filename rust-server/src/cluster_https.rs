@@ -16,6 +16,9 @@ struct VerifiedPeer(Option<String>);
 struct TunnelBinding([u8;32]);
 #[path="cluster_pg_tunnel.rs"]
 pub(crate) mod pg_tunnel;
+#[cfg(unix)]
+#[path="cluster_shard_https.rs"]
+pub(crate) mod shard;
 #[derive(Clone)]
 pub struct PeerAcceptor{inner:RustlsAcceptor}
 type Stream=<RustlsAcceptor as Accept<TcpStream,Router>>::Stream;
@@ -146,10 +149,32 @@ mod tests{
         &mut connect(&event_socket),"n2",actual,request,|scope,id|{
             if scope!=broker_scope||id!="key1"{return Err("Unknown fixture key".into());}Ok([7;32])
         }));
+    // Real bounded immutable EC shard over the same peer listener.
+    use multi_backup_core::cluster_vault::{self as vault,storage as shard_store,Node,ClusterOffer,FailureDomain,Profile,Enrollment};
+    use multi_backup_core::cluster_transport::shard_wire::{Command as ShardCommand,Operation as ShardOp};
+    let nodes:Vec<_>=(1..=3).map(|i|Node{node_id:format!("n{i}"),hostname:format!("n{i}.site.example"),site:"site.example".into(),
+        local_vault_ids:vec![],clustered:Some(ClusterOffer{failure_domain:FailureDomain::Server,storage_ids:vec![format!("d{i}")]})}).collect();
+    let enrollment=Enrollment::new(&nodes).unwrap();let healthy=(1..=3).map(|i|format!("d{i}")).collect::<Vec<_>>();
+    let shard_key=[11;32];let (manifest,shards)=vault::encode(Profile{k:2,m:1},"vault","stripe",1,&enrollment,&healthy,&[vec![1;2048],vec![2;4096]],&shard_key).unwrap();
+    let slot=manifest.manifest.shards.iter().position(|s|s.target.node_id=="n2").unwrap();
+    let receipt=shard_store::expected_receipt(&manifest,"vault","stripe",1,slot,&shard_key).unwrap();
+    let shard_dir=tempfile::tempdir_in(dir).unwrap();let shard_root=shard_dir.path().canonicalize().unwrap();
+    let store=Arc::new(shard_store::Store::open(&shard_root,manifest.manifest.shards[slot].target.clone()).unwrap());
+    db.batch_execute(shard::SCHEMA).unwrap();
+    db.execute("INSERT INTO mb_shard_grants VALUES('n1','n2',1,$1,$2,1,$3,$4,$5,$6,true,true)",
+       &[&receipt.vault,&receipt.stripe,&(slot as i32),&receipt.storage_id,&(receipt.bytes as i64),&receipt.sha256]).unwrap();
+    let shard_socket=socket.clone();let trusted=manifest.clone();let pinned=receipt.clone();let receiver=store.clone();
+    let shard_route=shard::routes(Arc::new(move|actual,e,body|shard::receive(&mut connect(&shard_socket),"n2",actual,e,body,|cmd,data|{
+        if cmd.expected!=pinned{return Err("Untrusted manifest selection".into());}
+        match cmd.op{
+            ShardOp::Publish=>Ok(serde_json::to_vec(&receiver.publish(&trusted,"vault","stripe",1,slot,&shard_key,data)?)?),
+            ShardOp::Read=>receiver.read(&trusted,"vault","stripe",1,slot,&shard_key)
+        }
+    })));
     let grant=pg_tunnel::Grant::new("c1".into(),"n1".into(),"n2".into(),"boot1".into(),1,
         peer_public_key(&seed).unwrap(),pin.clone(),now as u64+240).unwrap();
     let app=Router::new().route("/healthz",get(||async{"ok"})).merge(heartbeat_routes(admit)).merge(event_routes(event_admit))
-        .merge(pg_tunnel::routes(grant.clone(),"127.0.0.1:25432".parse().unwrap()).unwrap());
+        .merge(pg_tunnel::routes(grant.clone(),"127.0.0.1:25432".parse().unwrap()).unwrap()).merge(shard_route);
     let acceptor=PeerAcceptor::new(vec![cert(dir,"ca.der")],vec![cert(dir,"server.der")],
        PrivateKeyDer::try_from(fs::read(dir.join("server-key.der")).unwrap()).unwrap()).unwrap();
     let listener=std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -224,6 +249,27 @@ mod tests{
     assert_eq!(db.query_one("SELECT sequence FROM mb_sync_wire_cursor",&[]).unwrap().get::<_,i64>(0),10);
     assert!(db.query_one("SELECT completed FROM mb_sync_jobs",&[]).unwrap().get::<_,bool>(0));
     println!("PASS native HTTPS offline outbox reconciliation, lost ACK retry, scope and TLS peer revocation, exact durable receipt");
+    let publish=ShardCommand{op:ShardOp::Publish,expected:receipt.clone()};
+    let read=ShardCommand{op:ShardOp::Read,expected:receipt.clone()};
+    assert!(client.shard(&mut counter,"boot1",now as u64,&seed,&publish,b"bad").is_err());
+    let first=client.shard(&mut counter,"boot1",now as u64,&seed,&publish,&shards[slot]).unwrap();
+    assert_eq!(client.shard(&mut counter,"boot1",now as u64,&seed,&publish,&shards[slot]).unwrap(),first);
+    assert_eq!(client.shard(&mut counter,"boot1",now as u64,&seed,&read,b"").unwrap(),shards[slot]);
+    let other_client=HeartbeatClient::new(&endpoint,"n2",vec![cert(dir,"ca.der")],vec![cert(dir,"other.der")],
+        PrivateKeyDer::try_from(fs::read(dir.join("other-key.der")).unwrap()).unwrap()).unwrap();
+    assert!(other_client.shard(&mut counter,"boot1",now as u64,&seed,&read,b"").is_err());
+    db.execute("UPDATE mb_shard_grants SET can_read=false",&[]).unwrap();
+    assert!(client.shard(&mut counter,"boot1",now as u64,&seed,&read,b"").is_err());
+    db.execute("UPDATE mb_shard_grants SET can_read=true,can_publish=false",&[]).unwrap();
+    assert!(client.shard(&mut counter,"boot1",now as u64,&seed,&publish,&shards[slot]).is_err());
+    assert_eq!(client.shard(&mut counter,"boot1",now as u64,&seed,&read,b"").unwrap(),shards[slot]);
+    assert_eq!(store.read(&manifest,"vault","stripe",1,slot,&shard_key).unwrap(),shards[slot]);
+    let body=read.encode(b"").unwrap();let mut replay=e.clone();
+    replay.channel=Channel::VaultShard;replay.sequence=13;replay.body_sha256=hex::encode(Sha256::digest(&body));
+    sign_peer(&mut replay,&seed).unwrap();
+    assert!(shard::receive(&mut db,"n2",&pin,&replay,&body,|_,_|panic!("replay reached storage")).is_err());
+    assert_eq!(db.query_one("SELECT sequence FROM mb_shard_wire_cursor",&[]).unwrap().get::<_,i64>(0),17);
+    println!("PASS native HTTPS shard immutable publish/duplicate/read, independent disk readback, wrong cert, scope revocation, replay denial");
     // Real PostgreSQL replication protocol through the SAME HTTPS listener.
     // The local loopback bridge exists only in this isolated test; production
     // needs a protected Unix socket or local authenticated bridge supervisor.

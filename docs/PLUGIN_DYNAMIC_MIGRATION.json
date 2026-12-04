@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r371",
+  "revision": "r372",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -558,7 +558,7 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/azure-blob",
-      "dynamic_field_evidence": "47172801695: signed four-role Azurite HTTPS with SDK readback PASS on 4b866e2e; real Azure cloud pending; r330 regression 47215648352 PASS on 7e5b3cea"
+      "dynamic_field_evidence": "47172801695: signed four-role Azurite HTTPS with SDK readback PASS on 4b866e2e; real Azure cloud pending; r330 regression 47215648352 PASS on 7e5b3cea; exact r371 47387448116/145231493320 PASS native and hardened server all applicable roles; READY scoped only, not production dynamic_qualified."
     },
     {
       "id": "gcs",
@@ -586,7 +586,7 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/swift",
-      "dynamic_field_evidence": "47151433521: signed native task ABI v2 real-service lab PASS on 04cd6aac2869fddc1d5409b3259a8ba07f18cba4; r330 regression 47215648123 PASS on 7e5b3cea",
+      "dynamic_field_evidence": "47151433521: signed native task ABI v2 real-service lab PASS on 04cd6aac2869fddc1d5409b3259a8ba07f18cba4; r330 regression 47215648123 PASS on 7e5b3cea; exact r371 47387448471/145231494645 PASS native and hardened server all applicable roles; READY scoped only, not production dynamic_qualified.",
       "native_contract_evidence": "47151432783: six native OS/CPU builds PASS on same source"
     },
     {
@@ -625,7 +625,7 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/ftp-ftps",
-      "dynamic_field_evidence": "47151432878: signed native task ABI v2 real-service lab PASS on 04cd6aac2869fddc1d5409b3259a8ba07f18cba4; r330 regression 47215649756 PASS on 7e5b3cea",
+      "dynamic_field_evidence": "47151432878: signed native task ABI v2 real-service lab PASS on 04cd6aac2869fddc1d5409b3259a8ba07f18cba4; r330 regression 47215649756 PASS on 7e5b3cea; exact r371 47387448146/145231494301 PASS native and hardened server all applicable roles; READY scoped only, not production dynamic_qualified.",
       "native_contract_evidence": "47151432783: six native OS/CPU builds PASS on same source"
     },
     {
@@ -653,7 +653,7 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/http",
-      "dynamic_field_evidence": "47151432929: signed native task ABI v2 real-service lab PASS on 04cd6aac2869fddc1d5409b3259a8ba07f18cba4; r330 regression 47215648848 PASS on 7e5b3cea",
+      "dynamic_field_evidence": "47151432929: signed native task ABI v2 real-service lab PASS on 04cd6aac2869fddc1d5409b3259a8ba07f18cba4; r330 regression 47215648848 PASS on 7e5b3cea; exact r371 47387448382/145231494235 PASS native and hardened server all applicable roles; READY scoped only, not production dynamic_qualified.",
       "native_contract_evidence": "47151432783: six native OS/CPU builds PASS on same source"
     },
     {

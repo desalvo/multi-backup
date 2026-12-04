@@ -175,3 +175,7 @@ pub struct EventRequest{
     pub envelope:PeerEnvelope,
     pub event:crate::cluster_offline::Event,
 }
+
+#[cfg(unix)]
+#[path="cluster_shard_wire.rs"]
+pub mod shard_wire;

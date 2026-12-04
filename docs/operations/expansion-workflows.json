@@ -8,13 +8,13 @@
       "source": "Account e container esatti, file SAS privato HTTPS-only con scope container/blob senza delete; ETag forte. Azurite solo laboratorio loopback. Solo modulo dinamico firmato azure-blob, con identità provider vincolata al modulo.",
       "backup": "B-In cifra un blob fissato da ETag/byte/SHA. B-Out autentica age e scrive archive/*.age tramite If-None-Match: *. Limiti 8 MiB dati/16 MiB ciphertext.",
       "restore": "R-In legge la versione ETag e autentica age. R-Out crea restored/* e verifica GET indipendente; conservare ETag e ricevuta.",
-      "retention": "Retention e versioning nel container. Nessuna cancellazione automatica; WORM e Azure reale ancora da qualificare."
+      "retention": "Retention e versioning nel container. Nessuna cancellazione automatica; WORM e Azure reale ancora da qualificare. READY* limitato: Azurite HTTPS locale, SAS scoped senza delete, ETag, 8/16 MiB, create-only e riscontro SDK Azure indipendente. Azure cloud reale, immutabilità WORM e versioning non qualificati. Nessuna qualifica scheduler/delega/RC."
     },
     "en": {
       "source": "Exact account/container and private HTTPS-only SAS without delete; strong ETag. Azurite loopback lab only. Signed azure-blob dynamic module only; profile identity must match the signed provider.",
       "backup": "B-In encrypts pinned ETag/length/SHA blob. B-Out authenticates age and conditionally creates archive/*.age. 8/16 MiB limits.",
       "restore": "R-In authenticates pinned ciphertext; R-Out creates restored/* and independently reads back. Keep ETag/receipt.",
-      "retention": "Provider retention/versioning; no automated delete. Real Azure and WORM not qualified."
+      "retention": "Provider retention/versioning; no automated delete. Real Azure and WORM not qualified. Scoped READY*: Local Azurite HTTPS, scoped no-delete SAS, ETag, 8/16 MiB, create-only and independent Azure SDK readback. Real Azure cloud, WORM and versioning unqualified. No scheduler/delegation/RC qualification."
     }
   },
   "gcs": {
@@ -44,13 +44,13 @@
       "source": "URL HTTPS /v1/AUTH_account, container e token privato. Oggetti semplici, non DLO/SLO/symlink. Scrittura solo un host writer autorizzato e unico flock privato fissato. Solo modulo dinamico firmato swift, policy locale e richiesta JSON privata per ruolo; nessun fallback statico.",
       "backup": "B-In HEAD+GET ETag/SHA. B-Out age autenticato, lock esclusivo locale, HEAD assenza e PUT condizionale; scritture 16 MiB.",
       "restore": "R-In age e SHA; R-Out restored/* fino a 8 MiB, lock e GET indipendente. Letture fino a 32 GiB.",
-      "retention": "Retention amministrativa; no delete. Nessuna garanzia di fencing distribuito o failover writer. Non distribuire credenziale di scrittura. Consultare DYNAMIC_PROVIDER_TASKS.md per gli schemi."
+      "retention": "Retention amministrativa; no delete. Nessuna garanzia di fencing distribuito o failover writer. Non distribuire credenziale di scrittura. Consultare DYNAMIC_PROVIDER_TASKS.md per gli schemi. READY* limitato: Swift TLS reale, oggetti semplici, ACL scoped, un solo host writer autorizzato con flock privato fissato; nessun fencing distribuito, multi-writer, SLO/DLO o failover writer. Nessuna qualifica scheduler/delega/RC."
     },
     "en": {
       "source": "Exact HTTPS Swift account/container/token; simple objects, no DLO/SLO/symlinks. Writes require one authorized writer host and one pinned private flock. Signed dynamic module swift only, local policy and private role-specific JSON request; no static fallback.",
       "backup": "B-In pinned ETag/SHA HEAD+GET. B-Out authenticates age, locks, verifies absence, conditional PUT; 16 MiB writes.",
       "restore": "R-In authenticates age/SHA; R-Out new restored/* up to 8 MiB with lock and independent GET. Reads up to 32 GiB.",
-      "retention": "Admin retention; no delete. No distributed fencing or writer failover. Do not distribute writer credentials. See DYNAMIC_PROVIDER_TASKS.md for request schemas."
+      "retention": "Admin retention; no delete. No distributed fencing or writer failover. Do not distribute writer credentials. See DYNAMIC_PROVIDER_TASKS.md for request schemas. Scoped READY*: Real Swift TLS, simple objects, scoped ACL, one authorized writer host with pinned private flock; no distributed fencing, multi-writer, SLO/DLO or writer failover. No scheduler/delegation/RC qualification."
     }
   },
   "ftp-ftps": {
@@ -62,13 +62,13 @@
       "source": "URL oggetto esatto, modalità explicit/implicit TLS e credenziale privata JSON. TLS su controllo e dati. Scrittura qualificabile solo explicit STOU. Solo modulo dinamico firmato ftp-ftps; la ricevuta operativa riporta il nome assegnato dal server, non entra nella diagnostica.",
       "backup": "B-In cifra lettura fissata fino a 32 GiB. B-Out STOU con prefisso archive-*.age, 16 MiB, nome effettivo assegnato dal server.",
       "restore": "R-In legge remote_path ricevuto, verifica SHA e age. R-Out STOU restored-* fino a 8 MiB; verifica indipendente.",
-      "retention": "Conservare il nome effettivo univoco. Nessuna STOR/RNTO/delete. FTP non cifrato e modalità implicit non qualificati in laboratorio."
+      "retention": "Conservare il nome effettivo univoco. Nessuna STOR/RNTO/delete. FTP non cifrato e modalità implicit non qualificati in laboratorio. READY* limitato: FTPS esplicito, TLS controllo/dati, oggetto esatto, STOU con nome unico assegnato dal server; nessuna STOR/RNTO, FTP in chiaro o FTPS implicito qualificati. Nessuna qualifica scheduler/delega/RC."
     },
     "en": {
       "source": "Exact URL, explicit/implicit TLS mode, owner-private credential JSON. TLS control/data. Writes only explicit STOU scope. Signed dynamic ftp-ftps module only. The operational receipt carries the server-assigned name, never included in diagnostics.",
       "backup": "B-In encrypts pinned read up to 32 GiB. B-Out STOU archive prefix, 16 MiB, server-assigned actual name.",
       "restore": "R-In uses actual remote_path, verifies SHA and age. R-Out STOU restored-* up to 8 MiB, separate readback.",
-      "retention": "Keep actual unique path. No STOR/RNTO/delete. Plain FTP and implicit mode not lab-qualified."
+      "retention": "Keep actual unique path. No STOR/RNTO/delete. Plain FTP and implicit mode not lab-qualified. Scoped READY*: Explicit FTPS, control/data TLS, exact object, server-assigned unique STOU; no STOR/RNTO, plaintext FTP or implicit FTPS qualification. No scheduler/delegation/RC qualification."
     }
   },
   "rsync": {
@@ -98,13 +98,13 @@
       "source": "URL HTTPS esatto, ETag forte opzionale, token opzionale owner-private. Niente query, credenziali URL o redirect. Solo modulo dinamico firmato http, policy locale e richiesta JSON privata per ruolo; nessun fallback statico.",
       "backup": "B-In cifra direttamente oggetto fino a 32 GiB, byte e SHA attestati fuori banda.",
       "restore": "R-In scarica ciphertext fissato, autentica age e pubblica nuovo file. Nessuna scrittura remota.",
-      "retention": "Retention locale, ricevute SHA, nessun delete remoto. HTTP non cifrato non abilitato. Consultare DYNAMIC_PROVIDER_TASKS.md per gli schemi."
+      "retention": "Retention locale, ricevute SHA, nessun delete remoto. HTTP non cifrato non abilitato. Consultare DYNAMIC_PROVIDER_TASKS.md per gli schemi. READY* limitato: HTTP HTTPS esatto con TLS, ETag/SHA, B-In/R-In 12 MiB collaudati; solo file, nessuna scrittura remota. Nessuna qualifica scheduler/delega/RC."
     },
     "en": {
       "source": "Exact HTTPS URL, optional strong ETag and private bearer token. No query credentials or redirect. Signed dynamic module http only, local policy and private role-specific JSON request; no static fallback.",
       "backup": "B-In streams pinned object (up to 32 GiB) into age using independent bytes/SHA.",
       "restore": "R-In reads pinned ciphertext, authenticates age, publishes new file. No remote write role.",
-      "retention": "Local retention and receipts; no remote deletion. Plain HTTP disabled. See DYNAMIC_PROVIDER_TASKS.md for request schemas."
+      "retention": "Local retention and receipts; no remote deletion. Plain HTTP disabled. See DYNAMIC_PROVIDER_TASKS.md for request schemas. Scoped READY*: Exact TLS HTTPS, ETag/SHA, B-In/R-In 12 MiB tested; exact object only, no remote writes. No scheduler/delegation/RC qualification."
     }
   },
   "removable": {

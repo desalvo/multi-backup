@@ -11,6 +11,15 @@ use std::{fs::{self,File,OpenOptions},io::{Read,Write},os::unix::fs::{MetadataEx
 pub struct Receipt{
  pub vault:String,pub stripe:String,pub epoch:u64,pub slot:usize,pub storage_id:String,pub bytes:usize,pub sha256:String,
 }
+/// Derive a receipt from an independently trusted manifest and expected
+/// generation, never from a network-supplied manifest alone.
+pub fn expected_receipt(signed:&SignedManifest,vault:&str,stripe:&str,epoch:u64,slot:usize,key:&[u8;32])->Res<Receipt>{
+    let m=&signed.manifest;validate(m)?;
+    authenticate(m,key)?.verify_slice(&hex::decode(&signed.mac)?).map_err(|_|"Unauthenticated shard manifest")?;
+    if m.vault!=vault||m.stripe!=stripe||m.epoch!=epoch{return Err("Wrong committed shard context".into());}
+    let s=m.shards.get(slot).ok_or("Invalid shard slot")?;
+    Ok(Receipt{vault:vault.into(),stripe:stripe.into(),epoch,slot,storage_id:s.target.storage_id.clone(),bytes:m.shard_size,sha256:s.sha256.clone()})
+}
 pub struct Store{root:PathBuf,target:Target,dev:u64,ino:u64}
 impl Store{
  pub fn open(root:&Path,target:Target)->Res<Self>{

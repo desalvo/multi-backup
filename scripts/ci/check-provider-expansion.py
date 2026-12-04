@@ -52,6 +52,18 @@ def validate_scoped_ready(p,root=ROOT):
         required.update({"scripts/ci/signed-admin-task-fixture.sh","scripts/ci/signed-admin-media-fixture.sh",
                          "scripts/ci/rdx-restic-live.sh",".github/workflows/rdx-restic-live.yml"})
         required.add("rust/plugins/removable/src/adapter.rs" if p["id"]=="optical-rdx" else "rust/plugins/database-snapshot-common/linux.rs")
+    # Network-provider qualification requires exact native adapter, service
+    # fixture and hardened API traceability, not only the common broker.
+    network={
+        "http":("https-object",["rust/plugins/http/src/adapter.rs","scripts/ci/https-object-fixture.py"]),
+        "ftp-ftps":("ftps-object",["rust/plugins/ftp-ftps/src/adapter.rs","rust/plugins/ftp-ftps/src/ftps_unique_helper.py","scripts/ci/ftps-object-fixture.py"]),
+        "swift":("swift-object",["rust/plugins/swift/src/adapter.rs"]),
+        "azure-blob":("azure-object",["rust/plugins/object-cloud-common/adapter.rs","scripts/ci/azure-object-setup.py"]),
+    }
+    if p["id"] in network:
+        fixture,extra=network[p["id"]]
+        required.update({"scripts/ci/signed-admin-task-fixture.sh","scripts/ci/signed-admin-media-fixture.sh",
+                         f"scripts/ci/{fixture}-live.sh",f".github/workflows/{fixture}-live.yml",*extra})
     if not isinstance(blobs,dict) or not required<=set(blobs) or not any(k.startswith("scripts/ci/") and (k not in required or k=="scripts/ci/rdx-restic-live.sh") for k in blobs) or not any(k.startswith(".github/workflows/") for k in blobs):
         raise ValueError("Incomplete scoped source traceability")
     for name,expected in blobs.items():

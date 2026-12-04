@@ -143,6 +143,23 @@ impl HeartbeatClient{
     if receipt!=offline::event_cursor(event){return Err("Event receipt mismatch".into());}
     Ok(receipt)
  }
+ /// Transfer one bounded ciphertext shard; fresh persisted sequence on every
+ /// retry. Expected receipt must be derived from a trusted local manifest.
+ pub fn shard(&self,counter:&mut SequenceStore,boot_id:&str,issued_at:u64,seed:&[u8;32],
+    command:&super::shard_wire::Command,data:&[u8])->Res<Vec<u8>>{
+    let body=command.encode(data)?;
+    let e=counter.reserve(&self.recipient,boot_id,issued_at,seed,Channel::VaultShard,&body)?;
+    let header=hex::encode(serde_json::to_vec(&e)?);
+    if header.len()>4096{return Err("Shard envelope exceeds bound".into());}
+    let mut url=self.url.clone();url.set_path("/api/cluster/v1/vault-shard");
+    let response=self.agent.post(url.as_str()).set("Content-Type","application/octet-stream")
+        .set("X-MB-Peer-Envelope",&header).send_bytes(&body).map_err(|_|"Peer shard request not acknowledged")?;
+    if response.status()!=200{return Err("Unexpected shard acknowledgement".into());}
+    let max=match command.op{super::shard_wire::Operation::Read=>command.expected.bytes,super::shard_wire::Operation::Publish=>4096};
+    let mut raw=Vec::new();response.into_reader().take(max as u64+1).read_to_end(&mut raw)?;
+    if raw.len()>max{return Err("Oversized shard response".into());}
+    command.verify_response(&raw)?;Ok(raw)
+ }
  pub fn sync_next(&self,counter:&mut SequenceStore,boot_id:&str,issued_at:u64,seed:&[u8;32],outbox:&mut Store)->Res<bool>{
     let Some(event)=outbox.pending()?.first().cloned() else{return Ok(false);};
     let receipt=self.send_event(counter,boot_id,issued_at,seed,&event)?;

@@ -131,6 +131,9 @@ for pair in 'standby 25433' 'standby-two 25435';do
  wait_sql "$name" "$port" 'SELECT completed FROM mb_https_fixture.mb_sync_jobs' t
 done
 echo 'PASS actual HTTPS outbox and wire cursor independently replayed on two physical standbys'
+wait_sql standby 25433 'SELECT sequence FROM mb_https_fixture.mb_shard_wire_cursor' 17
+wait_sql standby-two 25435 'SELECT sequence FROM mb_https_fixture.mb_shard_wire_cursor' 17
+echo 'PASS actual HTTPS shard replay cursor independently read on two physical standbys'
 wait_sql standby 25433 'SELECT marker FROM mb_https_fixture.mb_tunnel_wal_proof WHERE id=1' after-reconnect
 wait_sql standby-two 25435 'SELECT marker FROM mb_https_fixture.mb_tunnel_wal_proof WHERE id=1' after-reconnect
 # This is a MANUAL controlled promotion test after confirmed old primary stop,
@@ -156,6 +159,7 @@ wait_sql replacement 25434 'SELECT head_seq FROM mb_https_fixture.mb_sync_peers'
 wait_sql replacement 25434 'SELECT sequence FROM mb_https_fixture.mb_sync_wire_cursor' 10
 wait_sql replacement 25434 'SELECT completed FROM mb_https_fixture.mb_sync_jobs' t
 wait_sql replacement 25434 'SELECT marker FROM mb_https_fixture.mb_tunnel_wal_proof WHERE id=1' after-reconnect
+wait_sql replacement 25434 'SELECT sequence FROM mb_https_fixture.mb_shard_wire_cursor' 17
 sql standby 25433 -c "ALTER SYSTEM SET synchronous_standby_names='ANY 1 (mb_replacement)'" >/dev/null
 sql standby 25433 -c 'SELECT pg_reload_conf()' >/dev/null
 wait_sql standby 25433 "SELECT count(*) FROM pg_stat_replication WHERE application_name='mb_replacement' AND sync_state='quorum'" 1

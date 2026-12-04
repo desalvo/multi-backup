@@ -34,6 +34,13 @@ class ScopedReady(unittest.TestCase):
                 p=copy.deepcopy(next(x for x in items if x["id"]==pid))
                 p["scoped_readiness"]["source_blobs"].pop(path)
                 with self.subTest(provider=pid,path=path),self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
+    def test_network_adapter_and_hardened_fixture_pins_required(self):
+        items=json.loads((ROOT/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_text())["proposals"]
+        for pid,path in (("http","rust/plugins/http/src/adapter.rs"),("ftp-ftps","rust/plugins/ftp-ftps/src/ftps_unique_helper.py"),("swift","rust/plugins/swift/src/adapter.rs"),("azure-blob","rust/plugins/object-cloud-common/adapter.rs")):
+            for removed in (path,"scripts/ci/signed-admin-media-fixture.sh"):
+                p=copy.deepcopy(next(x for x in items if x["id"]==pid))
+                p["scoped_readiness"]["source_blobs"].pop(removed)
+                with self.subTest(provider=pid,path=removed),self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
     def test_no_promotion_without_both_real_labs(self):
         for kind in ("native_provider","hardened_server"):
             p=copy.deepcopy(self.p)

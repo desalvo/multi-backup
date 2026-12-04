@@ -159,7 +159,7 @@ where F:FnOnce(&str,&str)->Res<[u8;32]>{
 /// even a historical duplicate ACK, verify replay of a conservative upper
 /// bound of the committed WAL on the required number of sync standbys.
 /// Failure leaves the sender's durable outbox intact.
-fn confirm_replay(db:&mut Client,required:i32)->Res<()>{
+pub(super) fn confirm_replay(db:&mut Client,required:i32)->Res<()>{
     let lsn:String=db.query_one("SELECT pg_current_wal_insert_lsn()::text",&[])?.get(0);
     for _ in 0..50{
         let row=db.query_one("SELECT pg_is_in_recovery(),current_setting('synchronous_standby_names'),
