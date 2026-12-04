@@ -48,18 +48,20 @@ mod linux{
         }
         let sha=cloud_drive::backup_digest(&r.sha256)?;
         let p:Profile=c::profile(&r.profile)?;
-        if p.provider!=id||p.access!=(if write{"write"}else{"read"}){return Err("Signed provider or role profile mismatch".into());}
+        let access=match role{1=>"backup-read",2=>"archive-write",3=>"recovery-read",4=>"restore-write",_=>return Err("Unknown role".into())};
+        if p.provider!=id||p.access!=access{return Err("Signed provider or role profile mismatch".into());}
         separate(&p,&r)?;
+        c::parent(&p.config)?;
         let raw=Zeroizing::new(protected_config::read_owner_only(&p.config,16384)?);
         let credential:Credential=c::profile(&p.credential)?;
         if let Some(key)=r.identity.as_deref(){secret(key)?;}
-        let s3;let dav;
+        let s3;let dav;let read_rate;
         if id=="s3"{
             if credential.password.is_some()||r.rate.is_some(){return Err("S3 uses explicit scoped key pair; rate not supported".into());}
             let cfg:s3_vault::Config=serde_json::from_slice(&raw)?;
             if cfg.allow_loopback_http_for_testing{return Err("Signed S3 requires HTTPS".into());}
             s3=Some(s3_vault::SignedFileClient::new(&cfg,credential.access_key.as_deref().ok_or("Access key required")?,
-                credential.secret_key.as_deref().ok_or("Secret key required")?,credential.session_token.as_deref(),write)?);dav=None;
+                credential.secret_key.as_deref().ok_or("Secret key required")?,credential.session_token.as_deref(),write)?);dav=None;read_rate=None;
         }else{
             if credential.access_key.is_some()||credential.secret_key.is_some()||credential.session_token.is_some(){return Err("DAV password only".into());}
             let (cfg,rate)=if id=="webdav"{(serde_json::from_slice(&raw)?,r.rate)}else{
@@ -67,7 +69,7 @@ mod linux{
                 if r.rate.is_some(){return Err("Vendor rate is configured in private profile".into());}
                 (cfg.signed_webdav(id)?,cfg.max_transfer_bps)
             };
-            dav=Some(webdav_output::SignedFileClient::new(cfg,id,credential.password.as_deref().ok_or("Password required")?,write,rate)?);s3=None;
+            dav=Some(webdav_output::SignedFileClient::new(cfg,id,credential.password.as_deref().ok_or("Password required")?,write,rate)?);s3=None;read_rate=rate;
         }
         if !write{
             let dest=r.destination.as_deref().ok_or("Missing destination")?;
@@ -77,7 +79,7 @@ mod linux{
             let v=r.version.as_deref().ok_or("Missing version")?;
             let response=if let Some(client)=s3.as_ref(){client.get(&r.object,v,r.bytes)?}
                 else{dav.as_ref().ok_or("Missing DAV client")?.get(&r.object,v,r.bytes)?};
-            let reader=response.into_reader();
+            let reader=multi_backup_core::execution_policy::ThrottledReader::new(response.into_reader(),multi_backup_core::execution_policy::ExecutionLimits{max_transfer_bytes_per_sec:read_rate,..Default::default()})?;
             let receipt=if role==1{
                 let(n,d)=https_object::encrypt_reader(reader,r.bytes,&sha,r.recipient.as_deref().ok_or("Missing recipient")?,&sealed)?;
                 json!({"ciphertext_bytes":n,"ciphertext_sha256":d,"encrypted":true})

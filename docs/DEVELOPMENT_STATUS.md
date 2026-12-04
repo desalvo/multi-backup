@@ -1,3 +1,9 @@
+## r342 — signed S3/WebDAV/ownCloud/Nextcloud bridges
+
+- r341 exact b83ef8e: dynamic contract six targets, genuine NFS/Samba/GlusterFS, signed SSH/SFTP, PostgreSQL/MariaDB, SQLite, LDAP, libvirt and other labs PASS; remaining workflows running when checked, no observed failure.
+- Add four independent signed Linux task candidates with four roles each; protected private config and role-specific credentials, exact immutable version/strong ETag, SHA256, authenticated age, create-only publication and independent readback. S3 ciphertext COMPLIANCE Object Lock; plaintext restore only versioned bucket with explicit no-lock proof. DAV generic lock or vendor identity/conditional create. No inherited credential environment or static fallback.
+- Add real Apache HTTPS signed four-role lab and negative profile/ETag/SHA/key/overwrite tests; retain actual vendor-specific and S3 lab qualification as pending, not certified. Scope 8 MiB plaintext / 16 MiB ciphertext, no whole tree, full native scheduler migration or cross-platform execution claim. 25 independent candidates/72 roles, 13 bridges/52 roles, 19 static-only/66 roles, 33 planned/94 roles. No READY promotions. Bilingual manual source updated. Exact CI pending.
+
 ## r341 — repair mounted wrapper generation and extend signed SSH/GPFS family
 
 - r340 exact 216fa48: focused Rust core, documentation and CI policy passed. Dynamic module compilation failed on all six targets due to two substring substitutions corrupting PROVIDER/FS_TYPES constants. Correct all nine wrappers; add inventory-bound static wrapper checks in migration validation.

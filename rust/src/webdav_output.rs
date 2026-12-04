@@ -90,8 +90,8 @@ impl Client {
         let limits=ExecutionLimits{max_transfer_bytes_per_sec:rate,..Default::default()};
         limits.check_host()?;
         if pass.is_empty() || pass.len()>4096 ||
-           pass.bytes().any(|c|c==b'\r'||c==b'\n') {
-            return Err("Missing or invalid WebDAV password environment variable".into());
+           pass.bytes().any(|c|c.is_ascii_control()) {
+            return Err("Missing or invalid WebDAV password".into());
         }
         let pair=Zeroizing::new(format!("{}:{}",config.username,pass));
         let token=Zeroizing::new(base64::engine::general_purpose::STANDARD.encode(pair.as_bytes()));

@@ -185,3 +185,6 @@ Nine separate signed native packages share a Linux exact-file implementation out
 ## r341
 
 GPFS CES NFS/SMB and SSH/SFTP join explicit signed development bridges. All static routes remain separate pending complete scheduler migration. Fixed provider constants are verified against inventory by the lightweight CI and production migration gate. No native GPFS or cluster qualification.
+
+## r342 — signed S3 and DAV bridges
+Four separately signed Linux task packages implement pinned exact-file B-In/B-Out/R-In/R-Out using private per-role config and credential files. S3 requires HTTPS and version IDs, COMPLIANCE lock for archive output, versioned non-lock bucket for plaintext restore. Generic DAV uses exclusive resource or collection lock and readback; ownCloud/Nextcloud require vendor status and strong ETag. Limits 8 MiB plaintext / 16 MiB ciphertext. Legacy full directory, scheduling and WORM manifest dispatch remain in the core until migrated. No auto fallback. Genuine provider qualification pending.

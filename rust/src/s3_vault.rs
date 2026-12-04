@@ -831,6 +831,16 @@ impl SignedFileClient {
             let until=utc_time::retention_until(utc_time::now(),c.cfg.retention_days)?;
             c.put_bytes(&key,data,&until)?
         }else{
+            // A plaintext recovery target must not be a WORM vault bucket.
+            match c.sign("GET",None,&[("object-lock","")],&[],EMPTY_HASH)?.call(){
+                Err(ureq::Error::Status(404,r))=>{
+                    let mut body=Vec::new();r.into_reader().take(MAX_XML+1).read_to_end(&mut body)?;
+                    if body.len() as u64>MAX_XML||xml_value(std::str::from_utf8(&body)?,"Code")!=Some("ObjectLockConfigurationNotFoundError"){
+                        return Err("S3 recovery bucket lock absence not proven".into());
+                    }
+                }
+                _=>return Err("Plaintext recovery into an Object Lock bucket is forbidden".into())
+            }
             let md5=base64::engine::general_purpose::STANDARD.encode(Md5::digest(data));
             let r=c.sign("PUT",Some(&key),&[],&[("if-none-match","*"),("content-md5",&md5)],sha)?
                 .set("Content-Length",&data.len().to_string()).send_bytes(data);

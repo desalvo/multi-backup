@@ -17,6 +17,7 @@ on:
       - 'rust-server/public/**'
       - 'scripts/ci/dynamic-server-live.sh'
       - 'scripts/ci/signed-task-fixture.sh'
+      - 'scripts/ci/signed-dav-apache-live.sh'
   workflow_dispatch:
   workflow_call:
 permissions:
@@ -96,3 +97,16 @@ jobs:
       - run: cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-posix -p multi-backup-plugin-nfs -p multi-backup-plugin-smb -p multi-backup-plugin-cephfs -p multi-backup-plugin-glusterfs -p multi-backup-plugin-lustre -p multi-backup-plugin-sshfs -p multi-backup-plugin-beegfs -p multi-backup-plugin-orangefs -p multi-backup-plugin-gpfs -p multi-backup-plugin-ssh
       - run: cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-posix -p multi-backup-plugin-nfs -p multi-backup-plugin-smb -p multi-backup-plugin-cephfs -p multi-backup-plugin-glusterfs -p multi-backup-plugin-lustre -p multi-backup-plugin-sshfs -p multi-backup-plugin-beegfs -p multi-backup-plugin-orangefs -p multi-backup-plugin-gpfs -p multi-backup-plugin-ssh
       - run: sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT bash scripts/ci/mounted-family-live.sh
+
+  signed-remote-dav-live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age jq openssl apache2 apache2-utils curl
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+      - run: cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-s3 -p multi-backup-plugin-webdav -p multi-backup-plugin-owncloud -p multi-backup-plugin-nextcloud
+      - run: cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-webdav
+      - run: bash scripts/ci/signed-dav-apache-live.sh
