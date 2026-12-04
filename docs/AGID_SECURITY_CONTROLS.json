@@ -1,0 +1,218 @@
+{
+  "schema": 1,
+  "baseline": "AgID security guidelines 2024, annexes A-D",
+  "source": "https://www.agid.gov.it/it/linee-guida",
+  "mapping": "Internal control families; not official clause numbers. Detailed clause-by-clause review remains mandatory.",
+  "required_for_publication": true,
+  "controls": [
+    {
+      "id": "A-01",
+      "annex": "A",
+      "en": "Security requirements and lifecycle responsibilities",
+      "it": "Requisiti e responsabilità del ciclo di vita",
+      "status": "pending_review",
+      "existing_evidence_candidates": [
+        "docs/SECURITY.md"
+      ],
+      "review": null
+    },
+    {
+      "id": "A-02",
+      "annex": "A",
+      "en": "Independent review and security acceptance",
+      "it": "Revisione indipendente e criteri di accettazione",
+      "status": "pending_review",
+      "existing_evidence_candidates": [
+        ".github/workflows/ci.yml"
+      ],
+      "review": null
+    },
+    {
+      "id": "A-03",
+      "annex": "A",
+      "en": "SAST, DAST, regression and penetration tests",
+      "it": "Analisi statica/dinamica, regressione e penetration test",
+      "status": "pending_review",
+      "existing_evidence_candidates": [
+        ".github/workflows/security-scan-reusable.yml"
+      ],
+      "review": null
+    },
+    {
+      "id": "A-04",
+      "annex": "A",
+      "en": "Vulnerabilities, patching, disclosure and end of support",
+      "it": "Vulnerabilità, patch, disclosure e fine supporto",
+      "status": "pending_review",
+      "existing_evidence_candidates": [
+        "docs/SECURITY.md"
+      ],
+      "review": null
+    },
+    {
+      "id": "A-05",
+      "annex": "A",
+      "en": "Supply chain, SBOM, immutable provenance and lockfiles",
+      "it": "Supply chain, SBOM, provenienza immutabile e lockfile",
+      "status": "pending_review",
+      "existing_evidence_candidates": [
+        "rust/Cargo.lock",
+        "rust-server/Cargo.lock",
+        "rust-desktop/Cargo.lock"
+      ],
+      "review": null
+    },
+    {
+      "id": "B-01",
+      "annex": "B",
+      "en": "Input validation and injection prevention",
+      "it": "Validazione input e prevenzione injection",
+      "status": "pending_review",
+      "existing_evidence_candidates": [
+        "rust/src/ssh_input.rs",
+        "rust/src/archive.rs"
+      ],
+      "review": null
+    },
+    {
+      "id": "B-02",
+      "annex": "B",
+      "en": "Authentication, sessions, authorization and tenant isolation",
+      "it": "Autenticazione, sessioni, autorizzazione e isolamento tenant",
+      "status": "pending_review",
+      "existing_evidence_candidates": [
+        "rust-server/src/agent_api.rs",
+        "rust/src/dynamic_plugins.rs"
+      ],
+      "review": null
+    },
+    {
+      "id": "B-03",
+      "annex": "B",
+      "en": "Secret lifecycle, least privilege and zeroization",
+      "it": "Ciclo di vita delle credenziali, minimo privilegio e zeroizzazione",
+      "status": "pending_review",
+      "existing_evidence_candidates": [
+        "rust/src/protected_config.rs"
+      ],
+      "review": null
+    },
+    {
+      "id": "B-04",
+      "annex": "B",
+      "en": "Cryptography, verified TLS, integrity and replay protection",
+      "it": "Crittografia, TLS verificato, integrità e protezione replay",
+      "status": "pending_review",
+      "existing_evidence_candidates": [
+        "rust/src/http_tls.rs",
+        "rust/src/agent_protocol.rs"
+      ],
+      "review": null
+    },
+    {
+      "id": "B-05",
+      "annex": "B",
+      "en": "File and archive handling, staging and race resistance",
+      "it": "File, archivi, staging sicuro e protezione race condition",
+      "status": "pending_review",
+      "existing_evidence_candidates": [
+        "rust/src/archive.rs",
+        "rust/src/protected_config.rs"
+      ],
+      "review": null
+    },
+    {
+      "id": "B-06",
+      "annex": "B",
+      "en": "Safe errors, anonymous diagnostics, security audit and privacy",
+      "it": "Errori sicuri, diagnostica anonima, audit e privacy",
+      "status": "pending_review",
+      "existing_evidence_candidates": [
+        "rust/src/plugin_diagnostics.rs"
+      ],
+      "review": null
+    },
+    {
+      "id": "B-07",
+      "annex": "B",
+      "en": "Memory safety, unsafe/FFI and resource limits",
+      "it": "Sicurezza memoria, unsafe/FFI e limiti risorse",
+      "status": "pending_review",
+      "existing_evidence_candidates": [
+        "rust/src/dynamic_task.rs",
+        "rust/src/execution_policy.rs"
+      ],
+      "review": null
+    },
+    {
+      "id": "B-08",
+      "annex": "B",
+      "en": "Backup/restore integrity and destructive action safeguards",
+      "it": "Integrità backup/restore e protezione operazioni distruttive",
+      "status": "pending_review",
+      "existing_evidence_candidates": [
+        "rust/src/s3_vault.rs",
+        "rust/src/webdav_output.rs"
+      ],
+      "review": null
+    },
+    {
+      "id": "C-01",
+      "annex": "C",
+      "en": "Hardened platform, container, cluster and host",
+      "it": "Hardening piattaforme, container, cluster e host",
+      "status": "pending_review",
+      "existing_evidence_candidates": [
+        "k8s/multi-backup-cluster-r039.preview.yaml"
+      ],
+      "review": null
+    },
+    {
+      "id": "C-02",
+      "annex": "C",
+      "en": "Secure defaults, segmentation and deployment least privilege",
+      "it": "Default sicuri, segmentazione e minimo privilegio deployment",
+      "status": "pending_review",
+      "existing_evidence_candidates": [
+        "k8s/multi-backup-cluster-r039.preview.yaml"
+      ],
+      "review": null
+    },
+    {
+      "id": "C-03",
+      "annex": "C",
+      "en": "Signed installation, upgrade, rollback and revocation",
+      "it": "Installazione firmata, aggiornamento, rollback e revoca",
+      "status": "pending_review",
+      "existing_evidence_candidates": [
+        ".github/workflows/build-rust-release.yml",
+        "rust/src/dynamic_plugins.rs"
+      ],
+      "review": null
+    },
+    {
+      "id": "D-01",
+      "annex": "D",
+      "en": "Threat model, boundaries, abuse cases and residual risk",
+      "it": "Threat model, confini, abusi e rischio residuo",
+      "status": "pending_review",
+      "existing_evidence_candidates": [
+        "docs/SECURITY.md",
+        "docs/DYNAMIC_PLUGIN_ARCHITECTURE.md"
+      ],
+      "review": null
+    },
+    {
+      "id": "D-02",
+      "annex": "D",
+      "en": "Privacy by design, minimization, retention, recovery and incident response",
+      "it": "Privacy by design, minimizzazione, retention, recupero e risposta incidenti",
+      "status": "pending_review",
+      "existing_evidence_candidates": [
+        "docs/SECURITY.md",
+        "rust/src/plugin_diagnostics.rs"
+      ],
+      "review": null
+    }
+  ]
+}

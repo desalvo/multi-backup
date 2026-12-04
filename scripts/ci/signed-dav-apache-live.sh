@@ -26,13 +26,14 @@ sudo install -m 0644 "$R/tls.crt" /var/lib/mb-r342-dav/tls.crt
 sudo install -m 0600 "$R/tls.key" /var/lib/mb-r342-dav/tls.key
 for user in backup recovery archive restore;do
  pass=$(openssl rand -hex 18)
- if test "$user" = backup;then sudo htpasswd -bc /var/lib/mb-r342-dav/htpasswd "$user" "$pass" >/dev/null;else sudo htpasswd -b /var/lib/mb-r342-dav/htpasswd "$user" "$pass" >/dev/null;fi
- jq -n --arg password "$pass" '{password:$password}' > "$R/$user.credential"
+ if test "$user" = backup;then printf '%s\n' "$pass" | sudo htpasswd -ic /var/lib/mb-r342-dav/htpasswd "$user" >/dev/null;else printf '%s\n' "$pass" | sudo htpasswd -i /var/lib/mb-r342-dav/htpasswd "$user" >/dev/null;fi
+ printf '%s' "$pass" | jq -Rs '{password:.}' > "$R/$user.credential"
  jq -n --arg endpoint 'https://localhost:24443/' --arg username "$user" '{endpoint:$endpoint,username:$username}' > "$R/$user.config"
  case "$user" in backup)role=backup-read;;recovery)role=recovery-read;;archive)role=archive-write;;restore)role=restore-write;;esac
  jq -n --arg c "$R/$user.config" --arg k "$R/$user.credential" --arg a "$role" '{provider:"webdav",config:$c,credential:$k,access:$a}' > "$R/$user.profile"
 done
-sudo chmod 0644 /var/lib/mb-r342-dav/htpasswd
+sudo chown root:www-data /var/lib/mb-r342-dav/htpasswd
+sudo chmod 0640 /var/lib/mb-r342-dav/htpasswd
 sudo a2enmod ssl dav dav_fs >/dev/null
 sudo tee "$SITE" >/dev/null <<'APACHE'
 Listen 24443
@@ -61,7 +62,7 @@ DavLockDB /var/lib/mb-r342-dav/lock
 APACHE
 sudo apache2ctl configtest
 sudo systemctl restart apache2
-etag(){ local user="$1" name="$2" pass;pass=$(jq -er .password "$R/$user.credential");curl --silent --show-error --fail --user "$user:$pass" -D - -o /dev/null "https://localhost:24443/$name"|awk 'tolower($1)=="etag:"{sub(/\r$/,"",$2);print $2}'|tail -1; }
+etag(){ local user="$1" name="$2" pass;pass=$(jq -er .password "$R/$user.credential");printf 'user = "%s:%s"\n' "$user" "$pass" | curl --config - --silent --show-error --fail -D - -o /dev/null "https://localhost:24443/$name"|awk 'tolower($1)=="etag:"{sub(/\r$/,"",$2);print $2}'|tail -1; }
 ETAG=$(etag backup plain.bin);[[ "$ETAG" == \"*\" ]]
 age-keygen -o "$R/key" >/dev/null 2>&1;age-keygen -o "$R/wrong-key" >/dev/null 2>&1
 RECIPIENT=$(age-keygen -y "$R/key")

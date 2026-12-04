@@ -30,13 +30,17 @@ fn safe_absolute_remote(s:&str)->bool{
     s.split('/').skip(1).all(|c|!c.is_empty() && c!="." && c!="..")
 }
 fn regular_file(path:&Path)->Result<()>{
+    let text=path.to_str().ok_or("Non-UTF8 SSH secret path")?;
+    if !path.is_absolute()||text.chars().any(|c|c.is_control()||matches!(c,'%'|'"')){
+        return Err("Unsafe SSH option path".into());
+    }
     let meta=fs::symlink_metadata(path)?;
     if !meta.file_type().is_file()||meta.file_type().is_symlink()||meta.len()==0{
         return Err("Pinned SSH requires a nonempty ordinary secret/known-hosts file".into());
     }
     #[cfg(unix)] {
-        use std::os::unix::fs::PermissionsExt;
-        if meta.permissions().mode()&0o077!=0 {
+        use std::os::unix::fs::MetadataExt;
+        if meta.mode()&0o077!=0||meta.uid()!=unsafe{libc::geteuid()}||meta.nlink()!=1 {
             return Err("SSH private key and pinned known_hosts must be 0600".into());
         }
     }
@@ -112,7 +116,7 @@ pub fn backup_file_with_limits(config:&Config,root:&Path,identity:&Path,label:&s
                "-o","LogLevel=ERROR",
                "-o","GlobalKnownHostsFile=/dev/null",
                "-o"])
-        .arg(format!("UserKnownHostsFile={}",config.known_hosts_file.display()))
+        .arg(format!("UserKnownHostsFile=\"{}\"",config.known_hosts_file.display()))
         .arg(destination)
         .arg(format!("cat -- {}",config.remote_file))
         .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null())
@@ -163,6 +167,21 @@ mod tests{
             identity_file:tmp.path().join("key"),known_hosts_file:tmp.path().join("known"),
             remote_file:"/source.tar".into(),expected_sha256:"a".repeat(64),expected_bytes:10};
         assert!(bad.validate().is_err());
+    }
+    #[cfg(unix)]
+    #[test] fn rejects_ssh_option_path_expansion_and_hardlinks(){
+        use std::os::unix::fs::PermissionsExt;
+        let t=tempfile::tempdir().unwrap();
+        let bad=t.path().join("key-%h");
+        fs::write(&bad,b"fixture").unwrap();
+        fs::set_permissions(&bad,fs::Permissions::from_mode(0o600)).unwrap();
+        assert!(regular_file(&bad).is_err());
+        let good=t.path().join("known hosts");
+        fs::write(&good,b"fixture").unwrap();
+        fs::set_permissions(&good,fs::Permissions::from_mode(0o600)).unwrap();
+        assert!(regular_file(&good).is_ok());
+        fs::hard_link(&good,t.path().join("alias")).unwrap();
+        assert!(regular_file(&good).is_err());
     }
     #[test] fn reader_rejects_stream_larger_than_independent_length(){
         let p=Rc::new(RefCell::new(Evidence{sha:Sha256::new(),bytes:0}));

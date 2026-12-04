@@ -1,3 +1,9 @@
+## r343 — mandatory AgID secure software development compliance
+
+- Permanent requirement for all source, native apps, server, plugins, scripts, packaging and CI. Official catalogue 2024 annexes A-D. Add AGENTS.md, bilingual policy and 18 internal control families pending independent review; detailed official mapping and substantive assurance outstanding.
+- Add fail-closed exact-source evidence checker and negative tests; reusable security scan validates schema; Production Gate blocks publication until reviewed. Existing assertion gate refuses optimized Python.
+- Harden owner-only credential descriptor read against changes; SSH input rejects expansion, hardlinks and wrong owner. DAV test credentials moved to stdin, htpasswd restricted. Preserve provider counts: 38/90 dynamic candidates; 124/284 scoped dynamic roles. No READY promotions, no release. Exact CI pending.
+
 ## r342 — signed S3/WebDAV/ownCloud/Nextcloud bridges
 
 - r341 exact b83ef8e: dynamic contract six targets, genuine NFS/Samba/GlusterFS, signed SSH/SFTP, PostgreSQL/MariaDB, SQLite, LDAP, libvirt and other labs PASS; remaining workflows running when checked, no observed failure.

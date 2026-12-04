@@ -1,0 +1,14 @@
+# AgID secure development / sviluppo sicuro
+
+Baseline: [official AgID catalogue](https://www.agid.gov.it/it/linee-guida), guideline 3 July 2024 and annexes A-D 27 June 2024. The 18 internal control families in AGID_SECURITY_CONTROLS.json are not official paragraph numbers. Complete detailed clause mapping and independent review remain open; no certification is claimed.
+
+| Annex | Scope / Ambito | Open work / Attività residue |
+|---|---|---|
+| A | Lifecycle / Ciclo di vita | Independent review, complete SAST/DAST, SBOM, immutable action provenance, support lifecycle. |
+| B | Coding / Codifica | Review all languages, unsafe/FFI, authentication, sessions, tenants, file races, error handling. |
+| C | Configuration / Configurazione | Platform ACL, host/service isolation, signatures, installer and update/rollback qualification. |
+| D | Threat modelling and privacy / Minacce e privacy | Complete data flow, misuse cases, privacy, recovery and incident validation. |
+
+Existing source and tests are evidence candidates, not approvals. Development: `python3 scripts/ci/check-agid-security.py`. Production gate: `--require-complete` blocks publications when controls are pending, stale or invalid. `--source-digest` binds review to exact tracked bytes excluding only the matrix and review records. Independent reviewers must supply a dated public-safe record, digest of record and source, rationale and identity. Non-applicability must be scoped and justified. The checker validates evidence structure, not the identity or substantive judgement of a reviewer: independent review and branch protection are required. No confidential audit findings in public Git.
+
+IT: completare riferimento puntuale ai requisiti ufficiali, revisione indipendente, evidenza di test, esito e motivazione per ogni controllo. Ogni modifica del sorgente rende la precedente attestazione insufficiente. Il gate non si basa su assert. I rapporti riservati restano privati, nel repository soltanto riferimenti non sensibili. La configurazione e gli obblighi dell'ente utilizzatore richiedono validazione separata.

@@ -152,6 +152,8 @@ jobs:
         run: bash scripts/test-gpfs-lab-kit-r042.sh
       - name: Reject plaintext confidential artifacts
         run: python scripts/check-confidential-artifacts.py
+      - name: Mandatory AgID secure development evidence gate
+        run: python3 scripts/ci/check-agid-security.py --require-complete
       - name: Packaging, documentation and trust-policy gate
         run: python scripts/check-production-gate.py
       - name: Rust r038 operator documentation contract
