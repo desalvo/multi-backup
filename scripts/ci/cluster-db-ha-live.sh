@@ -110,7 +110,9 @@ for pair in 'standby 25433' 'standby-two 25435';do
  wait_sql "$name" "$port" 'SELECT policy_revision FROM mb_policy_fixture.mb_managed_db_policy' 4
  wait_sql "$name" "$port" 'SELECT desired_total FROM mb_policy_fixture.mb_managed_db_policy' 3
  wait_sql "$name" "$port" 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_policy_audit' 3
- wait_sql "$name" "$port" 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_placement_intents' 1
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_placement_intents WHERE withdrawn_at IS NOT NULL' 1
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_intent_endorsements' 3
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_endorsement_cursor' 3
 done
 echo 'PASS desired policy and audit independently replayed on two physical standbys'
 MB_OFFLINE_TEST_SOCKET="$W/primary-sock" cargo test --locked --manifest-path rust-server/Cargo.toml cluster::peer::tests::physical_pg_peer_heartbeat -- --ignored --exact --nocapture
@@ -125,9 +127,9 @@ for pair in 'standby 25433' 'standby-two 25435';do
  wait_sql "$name" "$port" 'SELECT generation FROM mb_vault_fixture.mb_vault_heads WHERE stripe=$$stripe$$' 2
  wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_generations' 3
  wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_activation_audit' 1
- wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases' 2
- wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases WHERE expires_at<=clock_timestamp()' 2
- wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases WHERE released' 1
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases' 4
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases WHERE expires_at<=clock_timestamp()' 4
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases WHERE released' 3
  wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_retirement_candidates' 1
  wait_sql "$name" "$port" 'SELECT generation FROM mb_vault_fixture.mb_vault_heads WHERE stripe=$$resharded$$' 3
  wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reshard_batches' 1
@@ -170,7 +172,9 @@ wait_sql replacement 25434 "SELECT string_agg(marker,',' ORDER BY id) FROM mb_ha
 wait_sql replacement 25434 'SELECT count(*) FROM mb_offline_fixture.mb_sync_events' 3
 wait_sql replacement 25434 'SELECT policy_revision FROM mb_policy_fixture.mb_managed_db_policy' 4
 wait_sql replacement 25434 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_policy_audit' 3
-wait_sql replacement 25434 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_placement_intents' 1
+wait_sql replacement 25434 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_placement_intents WHERE withdrawn_at IS NOT NULL' 1
+wait_sql replacement 25434 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_intent_endorsements' 3
+wait_sql replacement 25434 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_endorsement_cursor' 3
 wait_sql replacement 25434 'SELECT sequence FROM mb_peer_fixture.mb_peer_heartbeat' 2
 wait_sql replacement 25434 'SELECT sequence FROM mb_https_fixture.mb_peer_heartbeat' 4
 wait_sql replacement 25434 'SELECT head_seq FROM mb_https_fixture.mb_sync_peers' 2
@@ -181,9 +185,9 @@ wait_sql replacement 25434 'SELECT sequence FROM mb_https_fixture.mb_shard_wire_
 wait_sql replacement 25434 'SELECT generation FROM mb_vault_fixture.mb_vault_heads WHERE stripe=$$stripe$$' 2
 wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_generations' 3
 wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_activation_audit' 1
-wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases' 2
-wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases WHERE expires_at<=clock_timestamp()' 2
-wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases WHERE released' 1
+wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases' 4
+wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases WHERE expires_at<=clock_timestamp()' 4
+wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases WHERE released' 3
 wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_retirement_candidates' 1
 wait_sql replacement 25434 'SELECT generation FROM mb_vault_fixture.mb_vault_heads WHERE stripe=$$resharded$$' 3
 wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reshard_batches' 1

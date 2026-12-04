@@ -41,7 +41,10 @@
         "scripts/ci/service-artifact-fixture.py",
         ".github/workflows/provider-expansion-r381.yml",
         ".github/workflows/native-cloud-remaining-r382.yml",
-        "rust-server/src/cluster_vault_reshard.rs"
+        "rust-server/src/cluster_vault_reshard.rs",
+        "tests/test_expansion_scoped_readiness.py",
+        "scripts/ci/check-provider-expansion.py",
+        "rust-server/src/cluster_db_endorsement.rs"
       ],
       "review": null
     },
@@ -88,7 +91,10 @@
         "scripts/ci/service-artifact-fixture.py",
         ".github/workflows/provider-expansion-r381.yml",
         ".github/workflows/native-cloud-remaining-r382.yml",
-        "rust-server/src/cluster_vault_reshard.rs"
+        "rust-server/src/cluster_vault_reshard.rs",
+        "tests/test_expansion_scoped_readiness.py",
+        "scripts/ci/check-provider-expansion.py",
+        "rust-server/src/cluster_db_endorsement.rs"
       ],
       "review": null
     },
@@ -205,7 +211,8 @@
         "scripts/ci/service-artifact-fixture.py",
         ".github/workflows/provider-expansion-r381.yml",
         ".github/workflows/native-cloud-remaining-r382.yml",
-        "rust-server/src/cluster_vault_reshard.rs"
+        "rust-server/src/cluster_vault_reshard.rs",
+        "rust-server/src/cluster_db_endorsement.rs"
       ],
       "review": null
     },
@@ -235,7 +242,10 @@
         "rust-server/src/cluster_vault_catalog.rs",
         "scripts/ci/cluster-db-ha-live.sh",
         ".github/workflows/native-cloud-remaining-r382.yml",
-        "rust-server/src/cluster_vault_reshard.rs"
+        "rust-server/src/cluster_vault_reshard.rs",
+        "tests/test_expansion_scoped_readiness.py",
+        "scripts/ci/check-provider-expansion.py",
+        "rust-server/src/cluster_db_endorsement.rs"
       ],
       "review": null
     },
@@ -316,7 +326,8 @@
         "scripts/ci/service-artifact-fixture.py",
         ".github/workflows/provider-expansion-r381.yml",
         ".github/workflows/native-cloud-remaining-r382.yml",
-        "rust-server/src/cluster_vault_reshard.rs"
+        "rust-server/src/cluster_vault_reshard.rs",
+        "rust-server/src/cluster_db_endorsement.rs"
       ],
       "review": null
     },
@@ -387,7 +398,10 @@
         "rust-server/src/cluster_vault_catalog.rs",
         "scripts/ci/cluster-db-ha-live.sh",
         ".github/workflows/native-cloud-remaining-r382.yml",
-        "rust-server/src/cluster_vault_reshard.rs"
+        "rust-server/src/cluster_vault_reshard.rs",
+        "tests/test_expansion_scoped_readiness.py",
+        "scripts/ci/check-provider-expansion.py",
+        "rust-server/src/cluster_db_endorsement.rs"
       ],
       "review": null
     },
@@ -446,7 +460,8 @@
         "scripts/ci/service-artifact-fixture.py",
         ".github/workflows/provider-expansion-r381.yml",
         ".github/workflows/native-cloud-remaining-r382.yml",
-        "rust-server/src/cluster_vault_reshard.rs"
+        "rust-server/src/cluster_vault_reshard.rs",
+        "rust-server/src/cluster_db_endorsement.rs"
       ],
       "review": null
     },
@@ -543,7 +558,8 @@
         "scripts/ci/service-artifact-fixture.py",
         ".github/workflows/provider-expansion-r381.yml",
         ".github/workflows/native-cloud-remaining-r382.yml",
-        "rust-server/src/cluster_vault_reshard.rs"
+        "rust-server/src/cluster_vault_reshard.rs",
+        "rust-server/src/cluster_db_endorsement.rs"
       ],
       "review": null
     },
@@ -592,7 +608,10 @@
         "rust-server/src/cluster_vault_catalog.rs",
         "scripts/ci/cluster-db-ha-live.sh",
         ".github/workflows/native-cloud-remaining-r382.yml",
-        "rust-server/src/cluster_vault_reshard.rs"
+        "rust-server/src/cluster_vault_reshard.rs",
+        "tests/test_expansion_scoped_readiness.py",
+        "scripts/ci/check-provider-expansion.py",
+        "rust-server/src/cluster_db_endorsement.rs"
       ],
       "review": null
     },
@@ -653,7 +672,8 @@
         "scripts/ci/service-artifact-fixture.py",
         ".github/workflows/provider-expansion-r381.yml",
         ".github/workflows/native-cloud-remaining-r382.yml",
-        "rust-server/src/cluster_vault_reshard.rs"
+        "rust-server/src/cluster_vault_reshard.rs",
+        "rust-server/src/cluster_db_endorsement.rs"
       ],
       "review": null
     },

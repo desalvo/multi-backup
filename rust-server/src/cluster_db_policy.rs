@@ -40,7 +40,21 @@ CREATE TABLE IF NOT EXISTS mb_managed_db_placement_intents(
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  UNIQUE(cluster_id,epoch,registry_revision,policy_revision,intent_id)
 );
+ALTER TABLE mb_managed_db_placement_intents ADD COLUMN IF NOT EXISTS withdrawn_at timestamptz;
+ALTER TABLE mb_managed_db_placement_intents ADD COLUMN IF NOT EXISTS withdrawn_by text;
+CREATE TABLE IF NOT EXISTS mb_managed_db_intent_endorsements(
+ intent_id text NOT NULL REFERENCES mb_managed_db_placement_intents(intent_id),
+ node text NOT NULL,plan_sha256 text NOT NULL CHECK(length(plan_sha256)=64),
+ envelope jsonb NOT NULL,cert_sha256 text NOT NULL CHECK(length(cert_sha256)=64),
+ received_at timestamptz NOT NULL DEFAULT clock_timestamp(),PRIMARY KEY(intent_id,node)
+);
+CREATE TABLE IF NOT EXISTS mb_managed_db_endorsement_cursor(
+ sender text NOT NULL,recipient text NOT NULL,epoch bigint NOT NULL CHECK(epoch>0),
+ sequence bigint NOT NULL CHECK(sequence>0),PRIMARY KEY(sender,recipient,epoch),CHECK(sender<>recipient)
+);
 "#;
+#[path="cluster_db_endorsement.rs"]
+pub mod endorsement;
 #[derive(Clone,Copy)]
 pub struct Authority<'a>{pub cluster:&'a str,pub actor:&'a str,pub epoch:i64}
 #[derive(Clone,Debug,PartialEq,Eq,Serialize)]
@@ -161,12 +175,29 @@ pub fn record_intent(db:&mut Client,authority:Authority<'_>,intent:uuid::Uuid,
  require_sync(&mut tx,state.sync)?;
  tx.execute("INSERT INTO mb_managed_db_placement_intents(intent_id,cluster_id,epoch,registry_revision,policy_revision,actor,primary_node,plan)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(intent_id) DO NOTHING",&[&token,&authority.cluster,&authority.epoch,&rr,&pr,&authority.actor,&primary,&raw])?;
- let row=tx.query_one("SELECT cluster_id,epoch,registry_revision,policy_revision,actor,primary_node,plan FROM mb_managed_db_placement_intents WHERE intent_id=$1 FOR SHARE",&[&token])?;
+ let row=tx.query_one("SELECT cluster_id,epoch,registry_revision,policy_revision,actor,primary_node,plan,withdrawn_at IS NOT NULL FROM mb_managed_db_placement_intents WHERE intent_id=$1 FOR SHARE",&[&token])?;
  if row.get::<_,String>(0)!=authority.cluster||row.get::<_,i64>(1)!=authority.epoch||row.get::<_,i64>(2)!=rr||row.get::<_,i64>(3)!=pr||
- row.get::<_,String>(4)!=authority.actor||row.get::<_,String>(5)!=primary||row.get::<_,serde_json::Value>(6)!=raw{return Err("Conflicting placement intent replay".into());}
+ row.get::<_,String>(4)!=authority.actor||row.get::<_,String>(5)!=primary||row.get::<_,serde_json::Value>(6)!=raw||row.get::<_,bool>(7){return Err("Conflicting or withdrawn placement intent".into());}
  let required=i32::try_from(state.sync)?;tx.commit()?;super::reconcile::confirm_replay(db,required)?;
  let checked=preview_placement(db,authority,registry_revision,policy_revision,primary,policy,observations,trusted_apps)?;
- if checked.settings!=preview.settings||checked.plan!=preview.plan{return Err("Placement changed before ACK; reread authoritative state".into());}Ok(checked)
+ if checked.settings!=preview.settings||checked.plan!=preview.plan{return Err("Placement changed before ACK; reread authoritative state".into());}
+ let active=db.query_one("SELECT withdrawn_at IS NULL FROM mb_managed_db_placement_intents WHERE intent_id=$1",&[&token])?;
+ if !active.get::<_,bool>(0){return Err("Placement intent withdrawn before ACK".into());}Ok(checked)
+}
+/// Durable irreversible withdrawal, even for an old revision. Current
+/// cluster admin + epoch required, no deletion or execution. A withdrawn
+/// UUID never revives, including after clock changes or a retried request.
+pub fn withdraw_intent(db:&mut Client,authority:Authority<'_>,intent:uuid::Uuid)->Res<()>{
+ let mut tx=db.transaction()?;
+ tx.batch_execute("SET LOCAL synchronous_commit='remote_apply'; SET LOCAL statement_timeout='30s'; SET LOCAL lock_timeout='10s'")?;
+ let state=load(&mut tx,authority)?;require_sync(&mut tx,state.sync)?;
+ let token=intent.to_string();
+ let n=tx.execute("UPDATE mb_managed_db_placement_intents SET withdrawn_at=COALESCE(withdrawn_at,clock_timestamp()),withdrawn_by=COALESCE(withdrawn_by,$1) WHERE intent_id=$2 AND cluster_id=$3 AND epoch=$4",&[&authority.actor,&token,&authority.cluster,&authority.epoch])?;
+ if n!=1{return Err("Exact current-epoch placement intent required".into());}
+ let required=i32::try_from(state.sync)?;tx.commit()?;super::reconcile::confirm_replay(db,required)?;
+ let _=view(db,authority)?;
+ let row=db.query_one("SELECT withdrawn_at IS NOT NULL FROM mb_managed_db_placement_intents WHERE intent_id=$1 AND cluster_id=$2 AND epoch=$3",&[&token,&authority.cluster,&authority.epoch])?;
+ if !row.get::<_,bool>(0){return Err("Withdrawal outcome requires authoritative reread".into());}Ok(())
 }
 /// Desired policy only, never starts/promotes/stops/deletes replicas.
 /// Ambiguous commit response requires an authoritative reread.
@@ -274,6 +305,45 @@ mod tests{
     assert_eq!(record_intent(&mut db,authority,ticket,rr,2,"n1",&policy,&nodes,&apps).unwrap().plan,scaled.plan);
     assert_eq!(record_intent(&mut db,authority,ticket,rr,2,"n1",&policy,&nodes,&apps).unwrap().plan,scaled.plan);
     assert_eq!(db.query_one("SELECT count(*) FROM mb_managed_db_placement_intents",&[]).unwrap().get::<_,i64>(0),1);
+    // Real Ed25519 signatures against current physical-PG peer enrollment.
+    // These are advisory peer reviews, not consensus or writer fencing.
+    use multi_backup_core::cluster_transport::{Channel,PeerEnvelope,sign_peer,peer_public_key};
+    use sha2::{Digest,Sha256};
+    db.batch_execute(super::super::peer::SCHEMA).unwrap();
+    db.execute("INSERT INTO mb_peer_control VALUES(true,'c1',1,2)",&[]).unwrap();
+    for (i,node) in ["n1","n2","n3","n4","n5"].iter().enumerate(){
+       let seed=[(i+1) as u8;32];let public=peer_public_key(&seed).unwrap().to_vec();
+       let pin=format!("{:02x}",i+1).repeat(32);
+       db.execute("INSERT INTO mb_peer_enrolled VALUES($1,'boot',1,$2,$3,true)",&[node,&public,&pin]).unwrap();
+    }
+    let initial=endorsement::review(&mut db,authority,ticket).unwrap();
+    assert_eq!(initial.majority,3);assert!(!initial.majority_observed&&!initial.execution_authorized);
+    let vote=endorsement::Vote{intent_id:ticket.to_string(),plan_sha256:initial.plan_sha256.clone()};
+    let body=serde_json::to_vec(&vote).unwrap();
+    let now:i64=db.query_one("SELECT floor(extract(epoch FROM clock_timestamp()))::bigint",&[]).unwrap().get(0);
+    for i in 2u8..=4{
+       let pin=format!("{i:02x}").repeat(32);
+       let mut e=PeerEnvelope{cluster:"c1".into(),sender:format!("n{i}"),recipient:"n1".into(),boot_id:"boot".into(),epoch:1,channel:Channel::Control,sequence:1,issued_at:now as u64,body_sha256:hex::encode(Sha256::digest(&body)),signature:String::new()};
+       sign_peer(&mut e,&[i;32]).unwrap();
+       assert!(endorsement::endorse(&mut db,"n1",&"ff".repeat(32),&e,&vote).is_err());
+       let wrong=endorsement::Vote{intent_id:ticket.to_string(),plan_sha256:"0".repeat(64)};
+       assert!(endorsement::endorse(&mut db,"n1",&pin,&e,&wrong).is_err());
+       let reviewed=endorsement::endorse(&mut db,"n1",&pin,&e,&vote).unwrap();
+       assert_eq!(reviewed.endorsers.len(),usize::from(i-1));assert!(!reviewed.execution_authorized);
+       assert!(endorsement::endorse(&mut db,"n1",&pin,&e,&vote).is_err());
+    }
+    assert!(endorsement::review(&mut db,authority,ticket).unwrap().majority_observed);
+    db.execute("UPDATE mb_peer_enrolled SET admitted=false WHERE node='n3'",&[]).unwrap();
+    assert!(!endorsement::review(&mut db,authority,ticket).unwrap().majority_observed);
+    db.execute("UPDATE mb_peer_enrolled SET admitted=true,boot_id='restarted' WHERE node='n3'",&[]).unwrap();
+    assert!(!endorsement::review(&mut db,authority,ticket).unwrap().majority_observed);
+    assert!(withdraw_intent(&mut db,Authority{actor:"user",..authority},ticket).is_err());
+    assert!(withdraw_intent(&mut db,Authority{epoch:2,..authority},ticket).is_err());
+    withdraw_intent(&mut db,authority,ticket).unwrap();withdraw_intent(&mut db,authority,ticket).unwrap();
+    assert!(endorsement::review(&mut db,authority,ticket).is_err());
+    println!("PASS physical signed placement endorsements, distinct majority, exact intent digest, replay/revocation/restart/withdrawal denial; no execution authority");
+    assert!(record_intent(&mut db,authority,ticket,rr,2,"n1",&policy,&nodes,&apps).is_err());
+    assert_eq!(db.query_one("SELECT count(*) FROM mb_managed_db_placement_intents WHERE withdrawn_at IS NOT NULL AND withdrawn_by='admin'",&[]).unwrap().get::<_,i64>(0),1);
     assert!(record_intent(&mut db,authority,ticket,rr,1,"n1",&policy,&nodes,&apps).is_err());
     assert!(scaled.plan.retirement_candidates.is_empty());
     assert!(preview_placement(&mut db,authority,rr,1,"n1",&policy,&nodes,&apps).is_err());

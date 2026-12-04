@@ -96,4 +96,36 @@ class ScopedReady(unittest.TestCase):
         with self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
         p=copy.deepcopy(self.p);p["role_status"]={r:"lab_verified" for r in p["roles"]}
         with self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
+class ExperimentalPreview(unittest.TestCase):
+    def setUp(self):
+        self.items=json.loads((ROOT/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_text())["proposals"]
+    def test_exact_preview_evidence(self):
+        count=0
+        for p in self.items:
+            if "preview" in p["role_status"].values():
+                with self.subTest(provider=p["id"]):
+                    self.assertTrue(gate.validate_preview(p,ROOT))
+                    self.assertIsNone(p.get("scoped_readiness"))
+                    count+=sum(s=="preview" for s in p["role_status"].values())
+        self.assertEqual(count,sum(s=="preview" for p in self.items for s in p["role_status"].values()))
+    def test_preview_requires_distinct_role_evidence(self):
+        p=copy.deepcopy(next(x for x in self.items if x["id"]=="gitea"))
+        p["preview_evidence"]["markers"]=["PASS hardened signed server route gitea b-in"]
+        with self.assertRaises(ValueError):gate.validate_preview(p,ROOT)
+    def test_guard_does_not_claim_handoff(self):
+        p=copy.deepcopy(next(x for x in self.items if x["id"]=="mega"))
+        p["preview_evidence"]["basis"]="signed_artifact_handoff"
+        with self.assertRaises(ValueError):gate.validate_preview(p,ROOT)
+    def test_source_pins_and_role_scope_required(self):
+        p=copy.deepcopy(next(x for x in self.items if x["id"]=="sia"))
+        p["preview_evidence"]["source_blobs"].pop("rust/plugins/native-read-expansion-common/adapter.rs")
+        with self.assertRaises(ValueError):gate.validate_preview(p,ROOT)
+        p=copy.deepcopy(next(x for x in self.items if x["id"]=="sia"))
+        p["preview_evidence"]["roles"].pop()
+        with self.assertRaises(ValueError):gate.validate_preview(p,ROOT)
+    def test_preview_is_not_ready(self):
+        p=copy.deepcopy(next(x for x in self.items if x["id"]=="gcs"))
+        p["role_status"]["b-in"]="ready_scoped"
+        with self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
+
 if __name__=="__main__":unittest.main()

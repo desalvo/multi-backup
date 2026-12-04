@@ -254,5 +254,24 @@ pub mod reshard;
     assert_eq!(db.query_one("SELECT count(*) FROM mb_vault_reshard_mapping",&[]).unwrap().get::<_,i64>(0),2);
     assert_eq!(db.query_one("SELECT generation FROM mb_vault_heads WHERE stripe='stripe'",&[]).unwrap().get::<_,i64>(0),2);
     println!("PASS physical profile-changing EC 2+1 to 2+2, verified staged bytes, transactional mapping, exact retry, old head retained");
+    db.execute("INSERT INTO mb_vault_reader_grants VALUES('vault','resharded',1,'reader1',true)",&[]).unwrap();
+    let src_lease=retention::acquire(&mut db,reader,"vault","stripe",60).unwrap();
+    let dst_lease=retention::acquire(&mut db,reader,"vault","resharded",60).unwrap();
+    let target_store=&stores[&m.manifest.shards[0].target.storage_id];
+    let mapped=|db:&mut Client,source,dest|reshard::read_mapped_local(db,reader,"vault","stripe",2,0,source,dest,"key1",&key,target_store);
+    assert_eq!(mapped(&mut db,src_lease.token,dst_lease.token).unwrap(),data[0]);
+    assert!(mapped(&mut db,dst_lease.token,src_lease.token).is_err());
+    db.execute("UPDATE mb_vault_reader_grants SET enabled=false WHERE stripe='resharded'",&[]).unwrap();
+    assert!(mapped(&mut db,src_lease.token,dst_lease.token).is_err());
+    db.execute("UPDATE mb_vault_reader_grants SET enabled=true WHERE stripe='resharded'",&[]).unwrap();
+    // Tamper fixture-only relational mapping: batch and old digest protect it.
+    db.execute("UPDATE mb_vault_reshard_mapping SET new_slot=2 WHERE old_slot=0",&[]).unwrap();
+    assert!(mapped(&mut db,src_lease.token,dst_lease.token).is_err());
+    db.execute("UPDATE mb_vault_reshard_mapping SET new_slot=0 WHERE old_slot=0",&[]).unwrap();
+    assert_eq!(mapped(&mut db,src_lease.token,dst_lease.token).unwrap(),data[0]);
+    retention::release(&mut db,reader,"vault","resharded",dst_lease.token,3).unwrap();
+    assert!(mapped(&mut db,src_lease.token,dst_lease.token).is_err());
+    retention::release(&mut db,reader,"vault","stripe",src_lease.token,2).unwrap();
+    println!("PASS physical EC mapped ciphertext read via two exact leases, original digest, tamper and revocation denial");
  }
 }

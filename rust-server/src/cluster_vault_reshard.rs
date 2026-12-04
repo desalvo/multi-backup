@@ -120,3 +120,57 @@ pub fn publish<F>(db:&mut Client,a:Authority<'_>,vault_id:&str,batch_id:&str,old
  let row=db.query_one("SELECT b.mapping,b.cluster_epoch,b.controller,a.cluster_id,a.cluster_epoch,a.controller,a.enabled FROM mb_vault_reshard_batches b CROSS JOIN mb_vault_repair_authority a WHERE b.vault=$1 AND b.batch_id=$2 AND a.singleton",&[&vault_id,&batch_id])?;
  if row.get::<_,Value>(0)!=mapping_json||row.get::<_,i64>(1)!=a.epoch||row.get::<_,String>(2)!=a.controller||row.get::<_,String>(3)!=a.cluster||row.get::<_,i64>(4)!=a.epoch||row.get::<_,String>(5)!=a.controller||!row.get::<_,bool>(6){return Err("Committed reshard authority changed before acknowledgement; reread catalog".into());}Ok(count)
 }
+
+/// Resolve and read an explicitly mapped ciphertext chunk through a new
+/// immutable stripe. Both original and target require independent grants
+/// and live exact leases owned by the same reader. No implicit grant,
+/// automatic cutover, or retired-source bypass. The old signed padded
+/// digest is checked after truncating the new data slot and restoring the
+/// original padding. Return ciphertext only.
+pub fn read_mapped_local(db:&mut Client,reader:super::retention::Reader<'_>,vault:&str,
+ old_stripe:&str,old_generation:i64,old_slot:usize,old_token:uuid::Uuid,
+ target_token:uuid::Uuid,key_id:&str,key:&[u8;32],store:&vault::storage::Store)->Res<Vec<u8>>{
+ use super::retention::{authorize_read,read_local};
+ if old_generation<=0||old_slot>11||!id(vault)||!id(old_stripe)||!id(key_id){return Err("Invalid mapped ciphertext read scope".into());}
+ let source_lease=authorize_read(db,reader,vault,old_stripe,old_token,old_generation)?;
+ let os=i32::try_from(old_slot)?;
+ // Require matching source and target manifests in the committed batch
+ // as well as an exact relational mapping. Both are independently MACed.
+ let mapping_sql="SELECT m.new_stripe,m.new_generation,m.new_slot,m.batch_id,b.mapping,b.source_manifests,b.target_manifests,b.key_id,og.manifest,ng.manifest,og.key_id,ng.key_id
+ FROM mb_vault_reshard_mapping m JOIN mb_vault_reshard_batches b USING(vault,batch_id)
+ JOIN mb_vault_generations og ON og.vault=m.vault AND og.stripe=m.old_stripe AND og.generation=m.old_generation
+ JOIN mb_vault_generations ng ON ng.vault=m.vault AND ng.stripe=m.new_stripe AND ng.generation=m.new_generation
+ WHERE m.vault=$1 AND m.old_stripe=$2 AND m.old_generation=$3 AND m.old_slot=$4
+ AND b.old_generation=m.old_generation AND b.new_generation=m.new_generation";
+ let row=db.query_one(mapping_sql,&[&vault,&old_stripe,&old_generation,&os])?;
+ let target:String=row.get(0);let generation:i64=row.get(1);let slot=usize::try_from(row.get::<_,i32>(2))?;let batch:String=row.get(3);
+ let mapping:Value=row.get(4);let sources:Value=row.get(5);let targets:Value=row.get(6);
+ let old_json:Value=row.get(8);let new_json:Value=row.get(9);
+ if generation<=old_generation||!id(&target)||target==old_stripe||
+ [7,10,11].iter().any(|i|row.get::<_,String>(*i)!=key_id){return Err("Mapped key or generation mismatch".into());}
+ let tuples:Vec<(String,usize,String,usize)>=serde_json::from_value(mapping.clone())?;
+ if tuples.len()>96||tuples.iter().filter(|(o,s,n,t)|o==old_stripe&&*s==old_slot&&n==&target&&*t==slot).count()!=1||
+ tuples.iter().filter(|(o,s,_,_)|o==old_stripe&&*s==old_slot).count()!=1{return Err("Ambiguous mapping".into());}
+ if !sources.as_array().is_some_and(|a|a.iter().filter(|v|*v==&old_json).count()==1)||
+ !targets.as_array().is_some_and(|a|a.iter().filter(|v|*v==&new_json).count()==1){return Err("Mapped manifests absent from batch".into());}
+ let old:SignedManifest=serde_json::from_value(old_json.clone())?;
+ let new:SignedManifest=serde_json::from_value(new_json.clone())?;
+ if old_slot>=old.manifest.profile.k||slot>=new.manifest.profile.k{return Err("Mapped parity slot is not a data chunk".into());}
+ let expected=expected_receipt(&old,vault,old_stripe,u64::try_from(old_generation)?,old_slot,key)?;
+ expected_receipt(&new,vault,&target,u64::try_from(generation)?,slot,key)?;
+ let length=old.manifest.shards[old_slot].length;
+ if length!=new.manifest.shards[slot].length||length>expected.bytes||expected.bytes>16*1024*1024{return Err("Mapped logical length mismatch".into());}
+ let target_lease=authorize_read(db,reader,vault,&target,target_token,generation)?;
+ let mut data=read_local(db,reader,vault,&target,target_token,generation,slot,key_id,key,store)?;
+ if data.len()<length{return Err("Mapped ciphertext truncated".into());}
+ data.truncate(length);data.resize(expected.bytes,0);
+ if digest(&data)!=expected.sha256{return Err("Mapped ciphertext differs from original signed digest".into());}
+ let check=db.query_one(mapping_sql,&[&vault,&old_stripe,&old_generation,&os])?;
+ if check.get::<_,String>(0)!=target||check.get::<_,i64>(1)!=generation||usize::try_from(check.get::<_,i32>(2))?!=slot||
+ check.get::<_,String>(3)!=batch||check.get::<_,Value>(4)!=mapping||check.get::<_,Value>(5)!=sources||check.get::<_,Value>(6)!=targets||
+ check.get::<_,Value>(8)!=old_json||check.get::<_,Value>(9)!=new_json||[7,10,11].iter().any(|i|check.get::<_,String>(*i)!=key_id){
+ return Err("Mapped catalog changed during read".into());}
+ if authorize_read(db,reader,vault,old_stripe,old_token,old_generation)?!=source_lease||
+ authorize_read(db,reader,vault,&target,target_token,generation)?!=target_lease{return Err("Mapped lease changed during read".into());}
+ data.truncate(length);Ok(data)
+}

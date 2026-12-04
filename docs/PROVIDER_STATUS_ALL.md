@@ -1,6 +1,6 @@
-# Multi Backup r383 — complete status matrix
+# Multi Backup r384 — complete status matrix
 
-37 legacy runtime providers + 53 approved expansion providers. R=READY (bounded compiled scope), R*=READY (signed Linux x86_64 local admin task only), PV=Preview, L=lab_verified (not READY), C=candidate, PL=Planned, —=not applicable. The expansion matrix is not a signed runtime catalog. The exact compiled catalog will be validated by the source-bound CI export.
+37 legacy runtime providers + 53 approved expansion providers. R=READY (bounded compiled scope), R*=READY (signed Linux x86_64 local admin task only), PV=Preview (experimental, see evidence basis), L=lab_verified (not READY), C=candidate, PL=Planned, —=not applicable. The expansion matrix is not a signed runtime catalog. The exact compiled catalog will be validated by the source-bound CI export.
 
 ## Legacy compiled catalog (94 R, 34 PV, 20 unsupported)
 
@@ -49,7 +49,7 @@
 | Plugin | B-In | B-Out | R-In | R-Out |
 |---|---|---|---|---|
 | Azure Blob Storage | R* | R* | R* | R* |
-| Google Cloud Storage | C | C | C | C |
+| Google Cloud Storage | PV | PV | PV | PV |
 | OpenStack Swift | R* | R* | R* | R* |
 | FTP / FTPS | R* | R* | R* | R* |
 | rsync / rsync over SSH | R* | R* | R* | R* |
@@ -63,57 +63,61 @@
 
 | Plugin | B-In | B-Out | R-In | R-Out |
 |---|---|---|---|---|
-| Backblaze B2 native | C | C | C | C |
-| Box | C | C | C | C |
-| Seafile | C | C | C | C |
-| XRootD / EOS | C | C | C | C |
+| Backblaze B2 native | PV | PV | PV | PV |
+| Box | PV | PV | PV | PV |
+| Seafile | PV | PV | PV | PV |
+| XRootD / EOS | PV | PV | PV | PV |
 | MongoDB | R* | — | — | R* |
 | Redis / Valkey | R* | — | — | R* |
-| Microsoft SQL Server | C | — | — | C |
+| Microsoft SQL Server | PV | — | — | PV |
 | SQLite | R* | — | — | R* |
 | etcd | R* | — | — | R* |
 | LDAP / OpenLDAP / 389 DS | R* | — | — | R* |
 | KVM / QEMU / libvirt | R* | — | — | R* |
-| GitLab | C | — | — | C |
+| GitLab | PV | — | — | PV |
 
 ## Expansion tranche 3
 
 | Plugin | B-In | B-Out | R-In | R-Out |
 |---|---|---|---|---|
-| Azure Files REST | C | C | C | C |
-| OCI Object Storage native | C | C | C | C |
-| pCloud | C | C | C | C |
-| MEGA | C | C | C | C |
-| Proton Drive | C | C | C | C |
-| kDrive | C | C | C | C |
-| Storj native | C | C | C | C |
-| Sia | C | C | C | C |
-| BeeGFS | C | C | C | C |
-| OrangeFS / PVFS | C | C | C | C |
-| DAOS | C | C | C | C |
-| dCache | C | C | C | C |
+| Azure Files REST | PV | PV | PV | PV |
+| OCI Object Storage native | PV | PV | PV | PV |
+| pCloud | PV | PV | PV | PV |
+| MEGA | PV | PV | PV | PV |
+| Proton Drive | PV | PV | PV | PV |
+| kDrive | PV | PV | PV | PV |
+| Storj native | PV | PV | PV | PV |
+| Sia | PV | PV | PV | PV |
+| BeeGFS | PV | PV | PV | PV |
+| OrangeFS / PVFS | PV | PV | PV | PV |
+| DAOS | PV | PV | PV | PV |
+| dCache | PV | PV | PV | PV |
 | Optical / RDX media | — | R* | R* | — |
 | Raw disk and partition images | R* | — | — | R* |
-| OpenSearch / Elasticsearch | C | — | — | C |
-| Cassandra / ScyllaDB | C | — | — | C |
+| OpenSearch / Elasticsearch | PV | — | — | PV |
+| Cassandra / ScyllaDB | PV | — | — | PV |
 | ClickHouse | R* | — | — | R* |
-| InfluxDB | C | — | — | C |
-| Active Directory / Samba AD | C | — | — | C |
-| OpenStack Cinder / Glance / Nova | C | — | — | C |
-| Hyper-V | C | — | — | C |
-| XCP-ng / XenServer | C | — | — | C |
-| Docker / Podman / OCI volumes | C | — | — | C |
-| OCI registry / Harbor | C | — | — | C |
-| Gitea / Forgejo | C | — | — | C |
-| Bitbucket | C | — | — | C |
-| Microsoft 365 | C | — | — | C |
-| Google Workspace | C | — | — | C |
-| IMAP / IMAPS | C | — | — | C |
-| CMIS | C | — | — | C |
+| InfluxDB | PV | — | — | PV |
+| Active Directory / Samba AD | PV | — | — | PV |
+| OpenStack Cinder / Glance / Nova | PV | — | — | PV |
+| Hyper-V | PV | — | — | PV |
+| XCP-ng / XenServer | PV | — | — | PV |
+| Docker / Podman / OCI volumes | PV | — | — | PV |
+| OCI registry / Harbor | PV | — | — | PV |
+| Gitea / Forgejo | PV | — | — | PV |
+| Bitbucket | PV | — | — | PV |
+| Microsoft 365 | PV | — | — | PV |
+| Google Workspace | PV | — | — | PV |
+| IMAP / IMAPS | PV | — | — | PV |
+| CMIS | PV | — | — | PV |
 | Restic / Borg / Kopia import | R* | — | R* | — |
 
 Evidence and per-provider scope: `PROVIDER_EXPANSION_BACKLOG.json`. Full combined automated report generated in documentation CI.
 
 ## Dynamic migration
 
-90 providers / 284 roles. 59 independent dynamic candidates / 170 roles (23 with prior scoped lab evidence), plus 31 explicit legacy bridge candidates / 108 scoped roles; no fully static legacy provider, 2 iCloud, 2 HDFS and 2 AFS write roles still static; all 90 providers have a module; no planned expansion roles remain, all newly added roles are bounded candidates. Expansion: 54 ready_scoped (SQLite, Redis RDB, etcd, OpenLDAP MDB, raw-disk, libvirt, RDX-class media, Restic/Borg 1.x, HTTPS, explicit FTPS, single-writer Swift, local Azurite, MongoDB archive handoff, loop-mounted ext4 media, OpenZFS and Btrfs full trusted snapshots, rsync, Ceph RADOS, ClickHouse single-table Native handoff), 0 lab_verified, 102 candidate, 0 planned. Historical legacy 94 READY / 34 Preview remains unchanged. No production dynamic_qualified. See `PLUGIN_DYNAMIC_MIGRATION.json`.
+90 providers / 284 roles. 59 independent dynamic candidates / 170 roles (23 with prior scoped lab evidence), plus 31 explicit legacy bridge candidates / 108 scoped roles; no fully static legacy provider, 2 iCloud, 2 HDFS and 2 AFS write roles still static; all 90 providers have a module; no planned expansion roles remain, all 102 previously Candidate expansion roles are now experimental Preview with source-bound CI evidence; migration states remain candidate until actual service qualification. Expansion: 54 ready_scoped (SQLite, Redis RDB, etcd, OpenLDAP MDB, raw-disk, libvirt, RDX-class media, Restic/Borg 1.x, HTTPS, explicit FTPS, single-writer Swift, local Azurite, MongoDB archive handoff, loop-mounted ext4 media, OpenZFS and Btrfs full trusted snapshots, rsync, Ceph RADOS, ClickHouse single-table Native handoff), 0 lab_verified, 102 preview, 0 candidate, 0 planned. Historical legacy 94 READY / 34 Preview remains unchanged. No production dynamic_qualified. See `PLUGIN_DYNAMIC_MIGRATION.json`.
+
+## r384 experimental Preview evidence
+
+All 102 expansion Preview roles are bounded experiments, not production qualification: 34 signed artifact handoff roles, 36 signed boundary roles, 32 unit guard roles. These levels are distinct; a passing negative test is not a successful provider operation. See `preview_evidence` in the backlog for exact source, job and limits. 34 historical Preview roles are separate. No runtime permission, fallback, scheduler or production gate is relaxed.

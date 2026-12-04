@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 ROLES=("b-in","b-out","r-in","r-out")
 FIELDS=("backup_input","backup_output","restore_input","restore_output")
-STATES={"planned","candidate","lab_verified","field_verified","ready_scoped"}
+STATES={"planned","candidate","preview","lab_verified","field_verified","ready_scoped"}
 # Source-bound operational readiness is NOT production qualification, nor
 # permission to execute a task. Git blob IDs are traceability, not signatures.
 # Exact-head shared broker, package, security and production gates remain.
@@ -91,6 +91,68 @@ def validate_scoped_ready(p,root=ROOT):
         if actual!=expected:
             raise ValueError("Scoped readiness source changed: "+name+"; requalify or downgrade")
     return True
+# Preview is a traceable experimental label, never a READY substitute.
+# A positive artifact handoff does not imply positive provider API acceptance;
+# negative boundary/unit evidence remains explicitly distinguishable.
+def validate_preview(p,root=ROOT):
+    preview={r for r,s in p["role_status"].items() if s=="preview"}
+    record=p.get("preview_evidence")
+    if not preview:
+        if record is not None: raise ValueError("Stale preview evidence")
+        return
+    if not isinstance(record,dict) or record.get("schema")!=1 or record.get("scope")!="experimental_bounded_not_production":
+        raise ValueError("Missing experimental Preview scope")
+    roles=record.get("roles",[])
+    if not isinstance(roles,list) or len(roles)!=len(set(roles)) or set(roles)!=preview or not preview<=set(p["roles"]):
+        raise ValueError("Preview role mismatch")
+    basis=record.get("basis")
+    if basis not in {"unit_guard","signed_boundary","signed_artifact_handoff"}:
+        raise ValueError("Invalid Preview evidence basis")
+    if record.get("conclusion")!="success" or any(type(record.get(k)) is not int or record[k]<=0 for k in ("run_id","job_id","matrix_run_id","matrix_linux_job_id")):
+        raise ValueError("Missing successful Preview CI evidence")
+    if not re.fullmatch(r"[a-f0-9]{40}",record.get("source_commit","")) or not isinstance(record.get("limitations"),str) or not record["limitations"].strip():
+        raise ValueError("Missing Preview source or limitations")
+    markers=record.get("markers")
+    if not isinstance(markers,list) or not markers or any(not isinstance(m,str) or not m.strip() for m in markers):
+        raise ValueError("Missing Preview test evidence markers")
+    if basis=="signed_artifact_handoff":
+        expected={f"PASS hardened signed server route {p['id']} {r}" for r in preview}
+        if not expected<=set(markers) or not any(m.startswith("PASS ") and m not in expected for m in markers):
+            raise ValueError("Missing distinct artifact and per-role route evidence")
+    blobs=record.get("source_blobs")
+    required={f"rust/plugins/{p['id']}/src/lib.rs",f"rust/plugins/{p['id']}/Cargo.toml",
+        "rust/src/dynamic_task.rs","rust/src/dynamic_plugins.rs","rust/src/protected_config.rs","rust/src/https_object.rs",
+        "rust/src/cloud_drive.rs","rust/src/execution_policy.rs","rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/bin/multi-backup-native.rs","rust-server/src/dynamic_inventory.rs","rust-server/src/main.rs",
+        "scripts/ci/signed-task-fixture.sh",".github/workflows/dynamic-plugins-v1.yml"}
+    families={
+        "unit_guard": {
+            "gcs": {"rust/plugins/object-cloud-common/adapter.rs",".github/workflows/azure-object-live.yml"},
+            **{i:{"rust/plugins/native-read-expansion-common/adapter.rs","rust/plugins/database-snapshot-common/linux.rs",".github/workflows/native-cloud-remaining-r382.yml"} for i in ("b2-native","azure-files","oci-object","storj-native","sia","mega","proton-drive")}},
+        "signed_boundary": {
+            **{i:{"rust/plugins/mounted-file-common/adapter.rs","scripts/ci/mounted-family-live.sh"} for i in ("beegfs","orangefs","daos","xrootd","dcache")},
+            "box":{"rust/plugins/native-cloud-common/adapter.rs","rust/plugins/native-cloud-common/api.rs","scripts/ci/signed-native-cloud-boundaries.sh"},
+            **{i:{"rust/plugins/cloud-create-common/adapter.rs",f"rust/plugins/{i}/src/provider.rs","scripts/ci/signed-native-cloud-boundaries.sh"} for i in ("seafile","pcloud")},
+            "kdrive":{"rust/plugins/remote-file-common/adapter.rs","scripts/ci/signed-kdrive-boundaries.sh"}},
+        "signed_artifact_handoff":{
+            **{i:{"rust/plugins/forge-archive-common/adapter.rs","rust/plugins/database-snapshot-common/linux.rs","rust/plugins/bounded-artifact-common/format.rs","scripts/ci/bounded-artifact-live.sh","scripts/ci/bounded-artifact-fixture.py",".github/workflows/bounded-artifact-live.yml"} for i in ("opensearch","cassandra","influxdb","openstack","hyperv","xen","container","registry","bitbucket","imap")},
+            **{i:{"rust/plugins/forge-archive-common/adapter.rs","rust/plugins/database-snapshot-common/linux.rs","rust/plugins/service-artifact-common/format.rs","scripts/ci/service-artifact-live.sh","scripts/ci/service-artifact-fixture.py",".github/workflows/provider-expansion-r381.yml"} for i in ("mssql","ad","m365","gworkspace","cmis")},
+            **{i:{"rust/plugins/forge-archive-common/adapter.rs","rust/plugins/database-snapshot-common/linux.rs","scripts/ci/native-archive-expansion-live.sh",".github/workflows/native-archive-expansion-live.yml"} for i in ("gitea","gitlab")}}}
+    if p["id"] not in families[basis]:
+        raise ValueError("Preview evidence basis not authorized for provider")
+    required.update(families[basis][p["id"]])
+    if basis=="signed_artifact_handoff":
+        required.add("scripts/ci/signed-admin-media-fixture.sh")
+    if not isinstance(blobs,dict) or not required<=set(blobs):
+        raise ValueError("Incomplete Preview source traceability")
+    for name,expected in blobs.items():
+        path=root/name
+        if Path(name).is_absolute() or ".." in Path(name).parts or not path.is_file() or path.is_symlink() or path.resolve()!=root.resolve()/name or not re.fullmatch(r"[a-f0-9]{40}",expected):
+            raise ValueError("Invalid Preview source pin")
+        actual=subprocess.check_output(["git","hash-object","--no-filters","--",str(path)],cwd=root,text=True).strip()
+        if actual!=expected:
+            raise ValueError("Preview source changed: "+name+"; revalidate or downgrade")
+    return True
 def main():
     if not __debug__:
         raise SystemExit("Expansion checks require Python assertions")
@@ -127,6 +189,7 @@ def main():
             if any(s in {"lab_verified","field_verified","ready_scoped"} for s in p["role_status"].values()):
                 assert p.get("evidence"),f"Missing test evidence: {p['id']}"
             validate_scoped_ready(p)
+            validate_preview(p)
             counts.update(p["role_status"].values())
         all_counts.update(counts)
         tranches[str(t)]={"plugins":len(rows),"applicable_roles":expected[1],"role_counts":dict(counts)}
@@ -137,11 +200,11 @@ def main():
                       "providers":[{"id":p["id"],"roles":dict(zip(ROLES,[p[f] for f in FIELDS]))} for p in original]},
             "expansion":{"plugins":53,"applicable_roles":156,"role_counts":dict(all_counts),"tranches":tranches,
                          "providers":[{"id":p["id"],"title":p["title"],"tranche":p["tranche"],"roles":p["role_status"],
-                                       "evidence":p.get("evidence"),"scope":p.get("implementation_scope",p["qualification"]),"scoped_readiness":p.get("scoped_readiness")} for p in items]}}
+                                       "evidence":p.get("evidence"),"scope":p.get("implementation_scope",p["qualification"]),"scoped_readiness":p.get("scoped_readiness"),"preview_evidence":p.get("preview_evidence")} for p in items]}}
     a.out.mkdir(parents=True,exist_ok=True)
     (a.out/"PROVIDER-STATUS-ALL.json").write_text(json.dumps(report,indent=2,ensure_ascii=False)+"\n")
     lines=["# Multi Backup — role status","",
-           "Legacy compiled catalog and expansion roadmap are distinct. Lab verified ≠ READY. ready_scoped = Linux x86_64 local admin signed task only; not production qualification.","",
+           "Legacy compiled catalog and expansion roadmap are distinct. Preview = experimental evidence only; positive provider field tests may be absent. Lab verified ≠ READY. ready_scoped = Linux x86_64 local admin signed task only; not production qualification.","",
            "| Scope | Plugins | Applicable roles | Status |","|---|---:|---:|---|",
            f"| Legacy | 37 | {report['legacy']['applicable_roles']} | "+", ".join(f"{k}: {v}" for k,v in sorted(compiled_counts.items()))+" |",
            "| Expansion | 53 | 156 | "+", ".join(f"{k}: {v}" for k,v in sorted(all_counts.items()))+" |"]

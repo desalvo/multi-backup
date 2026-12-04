@@ -33,6 +33,21 @@ def main():
     assert len(actual) == len({p["id"] for p in actual}) == len(expected) == 90
     assert sum(len(p["roles"]) for p in actual) == 284
     complete = []
+    expansion_by_id={p["id"]:p for p in expansion}
+    for p in actual:
+        label=p.get("experimental_preview")
+        if p["origin"]!="expansion":
+            assert label is None,p
+            continue
+        e=expansion_by_id[p["id"]]
+        roles={r for r,status in e["role_status"].items() if status=="preview"}
+        if not roles:
+            assert label is None,p
+            continue
+        assert p["migration"]=="dynamic_candidate" and label is not None,p
+        assert label["production_qualified"] is False and set(label["roles"])==roles,p
+        evidence=e["preview_evidence"]
+        assert all(label[k]==evidence[k] for k in ("basis","source_commit","run_id","job_id")),p
     core=(ROOT/"rust/src/lib.rs").read_text()
     cli=(ROOT/"rust/src/bin/multi-backup-native.rs").read_text()
     cargo=(ROOT/"rust/Cargo.toml").read_text()

@@ -26,13 +26,13 @@
       "source": "Progetto billing, bucket, token OAuth breve in file privato, generation esatta. Solo modulo dinamico firmato gcs, con identità provider vincolata al modulo.",
       "backup": "B-In legge generation fissata; B-Out age autenticato e ifGenerationMatch=0. 8/16 MiB.",
       "restore": "R-In verifica generation, SHA e age; R-Out nuovo restored/* con GET della generazione creata.",
-      "retention": "Retention/versioning del bucket; niente delete automatico. Servizio GCS reale da qualificare."
+      "retention": "Retention/versioning del bucket; niente delete automatico. Servizio GCS reale da qualificare. Evidenza Preview: test unitari di guardia; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Billing project, bucket, short-lived OAuth in private file, exact generation. Signed gcs dynamic module only; profile identity must match the signed provider.",
       "backup": "Pinned generation B-In; authenticated archive B-Out with ifGenerationMatch=0. 8/16 MiB.",
       "restore": "R-In pins generation/SHA/age; R-Out creates restored/* and reads back exact new generation.",
-      "retention": "Bucket retention/versioning; no automatic deletion. Actual GCS field pending."
+      "retention": "Bucket retention/versioning; no automatic deletion. Actual GCS field pending. Preview evidence: unit_guard; no production qualification or automatic execution permission."
     }
   },
   "swift": {
@@ -332,13 +332,13 @@
       "source": "Modulo firmato Linux: profilo privato con provider, mount canonico esatto, source, fs_type e attestazione di consistenza. Lettura solo RO, scrittura solo RW; verifica mount ID e sorgente.",
       "backup": "B-In cifra un file ordinario fissato da byte/SHA256 (8 MiB); B-Out autentica age e crea archive-*.age (16 MiB), conferma NEW-MOUNT:provider:mount-id:nome.",
       "restore": "R-In autentica il ciphertext e recupera in nuovo file age; R-Out verifica il plaintext in memoria e crea restored-* con rilettura indipendente. Nessuna sovrascrittura.",
-      "retention": "Nessun purge automatico; output interrotto da riconciliare manualmente. Alberi completi, ACL, snapshot e qualifica reale non inclusi nel candidato."
+      "retention": "Nessun purge automatico; output interrotto da riconciliare manualmente. Alberi completi, ACL, snapshot e qualifica reale non inclusi nel candidato. Evidenza Preview: test firmati negativi; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Linux signed module: private profile with provider, exact canonical mount, source, fs_type and consistency attestation. RO input/RW output; mount ID and source verified.",
       "backup": "B-In seals one pinned regular file (8 MiB); B-Out authenticates age and creates archive-*.age (16 MiB), confirmation NEW-MOUNT:provider:mount-id:name.",
       "restore": "R-In authenticates ciphertext and recovers a new age file; R-Out verifies plaintext in memory and creates restored-* with independent readback. No overwrite.",
-      "retention": "No automatic purge; reconcile interrupted output manually. Whole trees, ACLs, snapshot orchestration and real field qualification remain outside this candidate."
+      "retention": "No automatic purge; reconcile interrupted output manually. Whole trees, ACLs, snapshot orchestration and real field qualification remain outside this experimental Preview. Preview evidence: signed_boundary; no production qualification or automatic execution permission."
     }
   },
   "orangefs": {
@@ -350,13 +350,13 @@
       "source": "Modulo firmato Linux: profilo privato con provider, mount canonico esatto, source, fs_type e attestazione di consistenza. Lettura solo RO, scrittura solo RW; verifica mount ID e sorgente.",
       "backup": "B-In cifra un file ordinario fissato da byte/SHA256 (8 MiB); B-Out autentica age e crea archive-*.age (16 MiB), conferma NEW-MOUNT:provider:mount-id:nome.",
       "restore": "R-In autentica il ciphertext e recupera in nuovo file age; R-Out verifica il plaintext in memoria e crea restored-* con rilettura indipendente. Nessuna sovrascrittura.",
-      "retention": "Nessun purge automatico; output interrotto da riconciliare manualmente. Alberi completi, ACL, snapshot e qualifica reale non inclusi nel candidato."
+      "retention": "Nessun purge automatico; output interrotto da riconciliare manualmente. Alberi completi, ACL, snapshot e qualifica reale non inclusi nel candidato. Evidenza Preview: test firmati negativi; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Linux signed module: private profile with provider, exact canonical mount, source, fs_type and consistency attestation. RO input/RW output; mount ID and source verified.",
       "backup": "B-In seals one pinned regular file (8 MiB); B-Out authenticates age and creates archive-*.age (16 MiB), confirmation NEW-MOUNT:provider:mount-id:name.",
       "restore": "R-In authenticates ciphertext and recovers a new age file; R-Out verifies plaintext in memory and creates restored-* with independent readback. No overwrite.",
-      "retention": "No automatic purge; reconcile interrupted output manually. Whole trees, ACLs, snapshot orchestration and real field qualification remain outside this candidate."
+      "retention": "No automatic purge; reconcile interrupted output manually. Whole trees, ACLs, snapshot orchestration and real field qualification remain outside this experimental Preview. Preview evidence: signed_boundary; no production qualification or automatic execution permission."
     }
   },
   "box": {
@@ -368,13 +368,13 @@
       "source": "Modulo firmato Linux. Profilo privato {provider,access,config}; account e cartella Box non-root con ID numerici, token OAuth breve in file distinto. Per ogni file fissare ID, file_version.id, byte e SHA256; nessun token su URL temporanee. Implementazione REST nel modulo, non nel Core.",
       "backup": "B-In cifra file esatto in nuova destinazione .age (max 8 MiB). B-Out autentica archivio age (max 16 MiB), POST di nuovo file archive-*.age, conferma NEW-CLOUD:box:account:-:folder:name:-, verifica rilettura e conserva ID/versione.",
       "restore": "R-In recupera ciphertext con versione, byte/hash e chiave age; nuova destinazione .age. R-Out decifra in memoria e crea restored-* (max 8 MiB), nessun overwrite; verifica contenuto. Solo candidato: collaudo con account reale da completare.",
-      "retention": "Conserva ricevuta con ID/versione e digest. Nessuna cancellazione automatica; ACL, versioni complete, WORM e intero account non qualificati."
+      "retention": "Conserva ricevuta con ID/versione e digest. Nessuna cancellazione automatica; ACL, versioni complete, WORM e intero account non qualificati. Evidenza Preview: test firmati negativi; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Signed Linux module. Private {provider,access,config} profile; numeric Box account and non-root folder IDs, short-lived OAuth in separate private token file. Pin file ID, file_version.id, bytes and SHA256; no token forwarded to signed content URLs. REST implementation in the module, not the core.",
       "backup": "B-In encrypt exact file to new .age (8 MiB max). B-Out authenticate age archive (16 MiB max), POST new archive-*.age file, NEW-CLOUD:box:account:-:folder:name:- confirmation, independent readback and retain ID/version.",
-      "restore": "R-In recover pinned ciphertext by version, bytes/hash and age key into new .age. R-Out decrypt in memory, create restored-* (8 MiB max), no overwrite, independent readback. Candidate only, real account test pending.",
-      "retention": "Keep receipt with ID/version and digest. No automatic delete; ACL, full history, WORM and whole-account scope unqualified."
+      "restore": "R-In recover pinned ciphertext by version, bytes/hash and age key into new .age. R-Out decrypt in memory, create restored-* (8 MiB max), no overwrite, independent readback. Experimental Preview only, real account test pending.",
+      "retention": "Keep receipt with ID/version and digest. No automatic delete; ACL, full history, WORM and whole-account scope unqualified. Preview evidence: signed_boundary; no production qualification or automatic execution permission."
     }
   },
   "daos": {
@@ -386,13 +386,13 @@
       "source": "Modulo firmato Linux DAOS dfuse (fuse.daos, source dfuse). Profilo privato distinto per ruolo: access=backup-read/archive-write/recovery-read/restore-write, expected_mount_id, provider, mount, source, fs_type, snapshot_attested. RO per lettura e RW per scrittura.",
       "backup": "B-In cifra un file ordinario fissato da byte/SHA256 (8 MiB); B-Out autentica age e crea archive-*.age (16 MiB), conferma NEW-MOUNT:provider:mount-id:nome.",
       "restore": "R-In autentica il ciphertext e recupera in nuovo file age; R-Out verifica il plaintext in memoria e crea restored-* con rilettura indipendente. Nessuna sovrascrittura.",
-      "retention": "Nessun purge automatico; output interrotto da riconciliare manualmente. Alberi completi, ACL, snapshot e qualifica reale non inclusi nel candidato. Nessuna qualificazione del servizio reale; API native pool/container e snapshot escluse."
+      "retention": "Nessun purge automatico; output interrotto da riconciliare manualmente. Alberi completi, ACL, snapshot e qualifica reale non inclusi nel candidato. Nessuna qualificazione del servizio reale; API native pool/container e snapshot escluse. Evidenza Preview: test firmati negativi; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Signed Linux DAOS dfuse (fuse.daos, source dfuse). Separate private role profile: access=backup-read/archive-write/recovery-read/restore-write, expected_mount_id, provider, mount, source, fs_type, snapshot_attested. RO input/RW output.",
       "backup": "B-In seals one pinned regular file (8 MiB); B-Out authenticates age and creates archive-*.age (16 MiB), confirmation NEW-MOUNT:provider:mount-id:name.",
       "restore": "R-In authenticates ciphertext and recovers a new age file; R-Out verifies plaintext in memory and creates restored-* with independent readback. No overwrite.",
-      "retention": "No automatic purge; reconcile interrupted output manually. Whole trees, ACLs, snapshot orchestration and real field qualification remain outside this candidate. Actual provider field qualification pending; native pool/container and snapshot API excluded."
+      "retention": "No automatic purge; reconcile interrupted output manually. Whole trees, ACLs, snapshot orchestration and real field qualification remain outside this experimental Preview. Actual provider field qualification pending; native pool/container and snapshot API excluded. Preview evidence: signed_boundary; no production qualification or automatic execution permission."
     }
   },
   "xrootd": {
@@ -404,13 +404,13 @@
       "source": "Modulo firmato Linux EOS con sottotipo FUSE esplicito, source host:/eos/; FUSE generico vietato. Profilo privato distinto per ruolo: access=backup-read/archive-write/recovery-read/restore-write, expected_mount_id, provider, mount, source, fs_type, snapshot_attested. RO per lettura e RW per scrittura.",
       "backup": "B-In cifra un file ordinario fissato da byte/SHA256 (8 MiB); B-Out autentica age e crea archive-*.age (16 MiB), conferma NEW-MOUNT:provider:mount-id:nome.",
       "restore": "R-In autentica il ciphertext e recupera in nuovo file age; R-Out verifica il plaintext in memoria e crea restored-* con rilettura indipendente. Nessuna sovrascrittura.",
-      "retention": "Nessun purge automatico; output interrotto da riconciliare manualmente. Alberi completi, ACL, snapshot e qualifica reale non inclusi nel candidato. Nessuna qualificazione del servizio reale; protocollo diretto XRootD, SciTokens/X.509 e semantica esclusiva EOS da qualificare."
+      "retention": "Nessun purge automatico; output interrotto da riconciliare manualmente. Alberi completi, ACL, snapshot e qualifica reale non inclusi nel candidato. Nessuna qualificazione del servizio reale; protocollo diretto XRootD, SciTokens/X.509 e semantica esclusiva EOS da qualificare. Evidenza Preview: test firmati negativi; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Signed Linux EOS explicit FUSE subtype, source host:/eos/; generic FUSE denied. Separate private role profile: access=backup-read/archive-write/recovery-read/restore-write, expected_mount_id, provider, mount, source, fs_type, snapshot_attested. RO input/RW output.",
       "backup": "B-In seals one pinned regular file (8 MiB); B-Out authenticates age and creates archive-*.age (16 MiB), confirmation NEW-MOUNT:provider:mount-id:name.",
       "restore": "R-In authenticates ciphertext and recovers a new age file; R-Out verifies plaintext in memory and creates restored-* with independent readback. No overwrite.",
-      "retention": "No automatic purge; reconcile interrupted output manually. Whole trees, ACLs, snapshot orchestration and real field qualification remain outside this candidate. Actual provider field qualification pending; direct XRootD, SciTokens/X.509 and EOS exclusive-create semantics unqualified."
+      "retention": "No automatic purge; reconcile interrupted output manually. Whole trees, ACLs, snapshot orchestration and real field qualification remain outside this experimental Preview. Actual provider field qualification pending; direct XRootD, SciTokens/X.509 and EOS exclusive-create semantics unqualified. Preview evidence: signed_boundary; no production qualification or automatic execution permission."
     }
   },
   "kdrive": {
@@ -422,13 +422,13 @@
       "source": "Modulo firmato Linux. ID numerico kDrive, endpoint canonico https://ID.connect.kdrive.infomaniak.com/cartella/ non-root, username e password applicativa separata, profilo per ruolo {provider,access,config,credential}. Config {drive_id,endpoint,username}, credenziale {password}. WebDAV deve essere abilitato dal piano del servizio; uso circoscritto.",
       "backup": "B-In: file esatto con ETag forte, byte e SHA256, nuovo .age (8 MiB). B-Out: archivio age autenticato (16 MiB), nome archive-*.age, conferma NEW-DAV:kdrive:ENDPOINT:USERNAME:NAME, lock DAV generico, creazione esclusiva e rilettura.",
       "restore": "R-In: recupero ciphertext con ETag, byte, SHA e identità age; nuova destinazione .age. R-Out: nuovo restored-* (8 MiB), conferma esatta, lock e rilettura; fail-closed se lock non supportato. Collaudo account reale pendente.",
-      "retention": "Conservare ricevute e versioni necessarie; nessuna cancellazione automatica. Documentazione servizio: https://www.infomaniak.com/it/assistenza/faq/2409/connettersi-a-kdrive-tramite-webdav. Uso occasionale, non qualificazione di un backup completo del servizio."
+      "retention": "Conservare ricevute e versioni necessarie; nessuna cancellazione automatica. Documentazione servizio: https://www.infomaniak.com/it/assistenza/faq/2409/connettersi-a-kdrive-tramite-webdav. Uso occasionale, non qualificazione di un backup completo del servizio. Evidenza Preview: test firmati negativi; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Signed Linux module. Numeric kDrive ID, canonical non-root https://ID.connect.kdrive.infomaniak.com/folder/ endpoint, separate username and application password, role profile {provider,access,config,credential}. Config {drive_id,endpoint,username}, credential {password}. WebDAV plan entitlement required; bounded use.",
       "backup": "B-In exact file with strong ETag, size and SHA256, new .age (8 MiB). B-Out authenticated age archive (16 MiB), archive-*.age name, NEW-DAV:kdrive:ENDPOINT:USERNAME:NAME confirmation, generic DAV locking, exclusive creation and independent readback.",
       "restore": "R-In ciphertext by ETag, bytes, SHA and age identity into new .age. R-Out new restored-* (8 MiB), exact confirmation, lock and readback; fail closed if lock unsupported. Real account acceptance pending.",
-      "retention": "Keep required receipts/versions; no automatic deletion. Provider guidance: https://www.infomaniak.com/en/support/faq/2409/connect-to-kdrive-via-webdav. Occasional bounded use, not whole-service backup qualification."
+      "retention": "Keep required receipts/versions; no automatic deletion. Provider guidance: https://www.infomaniak.com/en/support/faq/2409/connect-to-kdrive-via-webdav. Occasional bounded use, not whole-service backup qualification. Preview evidence: signed_boundary; no production qualification or automatic execution permission."
     }
   },
   "seafile": {
@@ -439,14 +439,14 @@
     "it": {
       "source": "Modulo firmato Linux. Profilo privato {provider,access,config,token_file}; token libreria distinto per ruolo, permessi r per lettura/rw per scrittura. Config {origin,repo_id,directory}, HTTPS canonico, UUID libreria e cartella dedicata non-root. API repo-info e dir, ID contenuto di 40 caratteri.",
       "backup": "B-In: {profile,name,id,version,bytes,sha256,destination,recipient}, id/version uguali all'ID contenuto, file piatto max 8 MiB, due GET indipendenti e nuovo .age. B-Out: {profile,name,bytes,sha256,archive,identity,confirm}, archive-*.age max 16 MiB; NEW-SEAFILE:ORIGIN:REPO_ID:DIRECTORY:NAME; upload replace=0, nome esatto e rilettura.",
-      "restore": "R-In: sostituire recipient con identity per ciphertext .age, max 16 MiB. R-Out: stesso formato B-Out con restored-* e SHA/byte in chiaro max 8 MiB; decifra in memoria, crea senza overwrite e verifica. Link temporanei solo stessa origin HTTPS, token libreria non inoltrato. Collisione con nome rinominato: errore, riconciliare manualmente. Candidato, non qualificato con Community reale.",
-      "retention": "Conservare ricevute e digest; nessun delete automatico. Storico libreria, librerie cifrate, backup completo del servizio e scheduler non qualificati. API: https://seafile-api.readme.io/reference/get_api-v2-1-via-repo-token-repo-info e https://seafile-api.readme.io/reference/post_seafhttp-upload-api-upload-token-ret-json-1."
+      "restore": "R-In: sostituire recipient con identity per ciphertext .age, max 16 MiB. R-Out: stesso formato B-Out con restored-* e SHA/byte in chiaro max 8 MiB; decifra in memoria, crea senza overwrite e verifica. Link temporanei solo stessa origin HTTPS, token libreria non inoltrato. Collisione con nome rinominato: errore, riconciliare manualmente. Preview sperimentale, non qualificato con Community reale.",
+      "retention": "Conservare ricevute e digest; nessun delete automatico. Storico libreria, librerie cifrate, backup completo del servizio e scheduler non qualificati. API: https://seafile-api.readme.io/reference/get_api-v2-1-via-repo-token-repo-info e https://seafile-api.readme.io/reference/post_seafhttp-upload-api-upload-token-ret-json-1. Evidenza Preview: test firmati negativi; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Signed Linux module. Private {provider,access,config,token_file} profile; distinct library token per role, r read/rw write. Config {origin,repo_id,directory}, canonical HTTPS, UUID repository and dedicated non-root directory. Repo-info and dir API, 40-character content ID.",
       "backup": "B-In {profile,name,id,version,bytes,sha256,destination,recipient}, id/version equal content ID, flat file up to 8 MiB, two independent GETs and new .age. B-Out {profile,name,bytes,sha256,archive,identity,confirm}, archive-*.age up to 16 MiB; NEW-SEAFILE:ORIGIN:REPO_ID:DIRECTORY:NAME; replace=0 upload, exact name and readback.",
-      "restore": "R-In replace recipient with identity for .age ciphertext up to 16 MiB. R-Out B-Out shape with restored-* and plaintext bytes/SHA up to 8 MiB, decrypt in memory, create without overwrite and verify. Same-origin HTTPS capability links only, no library token forwarding. Renamed collision: error, manually reconcile. Candidate, genuine Community acceptance pending.",
-      "retention": "Preserve receipts and digests; no automatic deletion. Library history, encrypted libraries, whole-service backup and scheduler unqualified. API: https://seafile-api.readme.io/reference/get_api-v2-1-via-repo-token-repo-info and https://seafile-api.readme.io/reference/post_seafhttp-upload-api-upload-token-ret-json-1."
+      "restore": "R-In replace recipient with identity for .age ciphertext up to 16 MiB. R-Out B-Out shape with restored-* and plaintext bytes/SHA up to 8 MiB, decrypt in memory, create without overwrite and verify. Same-origin HTTPS capability links only, no library token forwarding. Renamed collision: error, manually reconcile. Experimental Preview, genuine Community acceptance pending.",
+      "retention": "Preserve receipts and digests; no automatic deletion. Library history, encrypted libraries, whole-service backup and scheduler unqualified. API: https://seafile-api.readme.io/reference/get_api-v2-1-via-repo-token-repo-info and https://seafile-api.readme.io/reference/post_seafhttp-upload-api-upload-token-ret-json-1. Preview evidence: signed_boundary; no production qualification or automatic execution permission."
     }
   },
   "pcloud": {
@@ -458,13 +458,13 @@
       "source": "Modulo firmato Linux. Profilo privato {provider,access,config,token_file}; token OAuth distinto per ruolo. Config {region,user_id,folder_id,write_privilege_attested}, region eu/us, ID utente/cartella numerici non-zero, cartella propria non condivisa. Verifica userinfo/listfolder/stat e versione hash numerica; privilegi stretti attestati dall'operatore, non provati dal token.",
       "backup": "B-In {profile,name,id,version,bytes,sha256,destination,recipient}, ID file e hash numerico come stringhe, max 8 MiB, doppio GET indipendente, .age locale. B-Out {profile,name,bytes,sha256,archive,identity,confirm}, archive-*.age fino a 16 MiB, NEW-PCLOUD:REGION:USER_ID:FOLDER_ID:NAME, renameifexists=1/nopartial=1, nome esatto, stat e rilettura.",
       "restore": "R-In sostituire recipient con identity, ciphertext .age max 16 MiB. R-Out formato B-Out, restored-* e digest/byte in chiaro max 8 MiB. Download HTTPS su host pcloud.com ammesso, token OAuth non inoltrato. Collisione con nome rinominato: errore e riconciliazione manuale, nessun retry. Collaudo account reale pendente.",
-      "retention": "Nessuna cancellazione automatica; conservare file ID, versione e SHA. OAuth può avere privilegi ampi: account dedicato, revoca e rotazione esterne. Revisioni complete, Crypto Folder, scheduler e whole-account non qualificati. API: https://docs.pcloud.com/methods/file/uploadfile.html e https://docs.pcloud.com/methods/streaming/getfilelink.html."
+      "retention": "Nessuna cancellazione automatica; conservare file ID, versione e SHA. OAuth può avere privilegi ampi: account dedicato, revoca e rotazione esterne. Revisioni complete, Crypto Folder, scheduler e whole-account non qualificati. API: https://docs.pcloud.com/methods/file/uploadfile.html e https://docs.pcloud.com/methods/streaming/getfilelink.html. Evidenza Preview: test firmati negativi; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Signed Linux module. Private {provider,access,config,token_file} profile; separate OAuth token per role. Config {region,user_id,folder_id,write_privilege_attested}, region eu/us, nonzero numeric user/folder IDs, owned unshared folder. Userinfo/listfolder/stat and numeric hash version; least privileges operator-attested, not proven by token.",
       "backup": "B-In {profile,name,id,version,bytes,sha256,destination,recipient}, numeric file ID and hash as strings, up to 8 MiB, two independent GETs, local .age. B-Out {profile,name,bytes,sha256,archive,identity,confirm}, archive-*.age up to 16 MiB, NEW-PCLOUD:REGION:USER_ID:FOLDER_ID:NAME, renameifexists=1/nopartial=1, exact name, stat and readback.",
       "restore": "R-In replace recipient with identity, .age ciphertext up to 16 MiB. R-Out B-Out shape, restored-* and plaintext digest/bytes up to 8 MiB. HTTPS downloads to allowed pcloud.com host, OAuth token not forwarded. Renamed collision: error, manual reconciliation, no retry. Real account acceptance pending.",
-      "retention": "No automatic deletion; keep file ID, version and SHA. OAuth may have broad privileges: dedicated account, external revocation and rotation. Full revisions, Crypto Folder, scheduler and whole-account scope unqualified. API: https://docs.pcloud.com/methods/file/uploadfile.html and https://docs.pcloud.com/methods/streaming/getfilelink.html."
+      "retention": "No automatic deletion; keep file ID, version and SHA. OAuth may have broad privileges: dedicated account, external revocation and rotation. Full revisions, Crypto Folder, scheduler and whole-account scope unqualified. API: https://docs.pcloud.com/methods/file/uploadfile.html and https://docs.pcloud.com/methods/streaming/getfilelink.html. Preview evidence: signed_boundary; no production qualification or automatic execution permission."
     }
   },
   "dcache": {
@@ -476,13 +476,13 @@
       "source": "Linux: export dCache dedicato attestato dall'operatore, mount nfs4 con vers=4.1, hard, sec=krb5p, FQDN door e mount ID fissati; profilo privato per ruolo. Il kernel non prova l'identità del prodotto dCache.",
       "backup": "B-In cifra file ordinario con byte e SHA256 fissati (8 MiB); B-Out autentica age e crea archive-*.age (16 MiB) con conferma NEW-MOUNT:dcache:mount-id:nome.",
       "restore": "R-In autentica e conserva nuovo file age; R-Out decifra e crea restored-* con verifica indipendente. Nessuna sovrascrittura.",
-      "retention": "Nessun purge automatico. Qualifica dCache reale, Kerberos/pNFS, semantica create-only remota, namespace, tape, ACL e alberi completi ancora pendenti."
+      "retention": "Nessun purge automatico. Qualifica dCache reale, Kerberos/pNFS, semantica create-only remota, namespace, tape, ACL e alberi completi ancora pendenti. Evidenza Preview: test firmati negativi; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Linux: operator-attested dedicated dCache export; nfs4 mount with vers=4.1, hard, sec=krb5p, pinned door FQDN and mount ID; private role profile. Kernel metadata does not prove dCache product identity.",
       "backup": "B-In seals pinned regular file (8 MiB); B-Out authenticates age and creates archive-*.age (16 MiB), confirmation NEW-MOUNT:dcache:mount-id:name.",
       "restore": "R-In authenticates and preserves new age file; R-Out decrypts and creates restored-* with independent readback. No overwrite.",
-      "retention": "No automatic purge. Real dCache, Kerberos/pNFS, remote exclusive-create semantics, namespace/tape/ACL and whole trees remain unqualified."
+      "retention": "No automatic purge. Real dCache, Kerberos/pNFS, remote exclusive-create semantics, namespace/tape/ACL and whole trees remain unqualified. Preview evidence: signed_boundary; no production qualification or automatic execution permission."
     }
   },
   "mongodb": {
@@ -530,13 +530,13 @@
       "source": "Dump ZIP nativo Gitea già prodotto dall'operatore a servizio quiescente, file privato, byte/SHA esatti.",
       "backup": "B-In ispezione ZIP limitata e verifica gitea-db.sql/repos, cifratura age; nessuna estrazione.",
       "restore": "R-Out nuovo ZIP autenticato e verificato; ripristino amministrativo esterno.",
-      "retention": "Massimo 8 MiB, fixture sintetica; produzione nativa, Forgejo, consistenza, restore servizio, altri OS non qualificati. r378: struttura sintetica e due route amministrative verificate; servizio reale non qualificato."
+      "retention": "Massimo 8 MiB, fixture sintetica; produzione nativa, Forgejo, consistenza, restore servizio, altri OS non qualificati. r378: struttura sintetica e due route amministrative verificate; servizio reale non qualificato. Evidenza Preview: round-trip firmato dell'artefatto; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Operator-produced native Gitea ZIP dump at quiescence, private file and exact bytes/SHA.",
       "backup": "B-In bounded ZIP inspection and gitea-db.sql/repos check, age sealing; no extraction.",
       "restore": "R-Out new authenticated verified ZIP; external operator restore.",
-      "retention": "8 MiB maximum, synthetic fixture; native production, Forgejo, consistency, service restore and other OS unqualified. r378: synthetic layout and both admin routes verified; real service unqualified."
+      "retention": "8 MiB maximum, synthetic fixture; native production, Forgejo, consistency, service restore and other OS unqualified. r378: synthetic layout and both admin routes verified; real service unqualified. Preview evidence: signed_artifact_handoff; no production qualification or automatic execution permission."
     }
   },
   "gitlab": {
@@ -548,13 +548,13 @@
       "source": "TAR backup nativo GitLab già prodotto dall'operatore a servizio quiescente; file privato, byte/SHA esatti.",
       "backup": "B-In ispezione TAR limitata, backup_information.yml e db/database.sql.gz, age; nessuna estrazione o validazione archivi annidati.",
       "restore": "R-Out nuovo TAR autenticato e verificato, ripristino amministrativo esterno.",
-      "retention": "Massimo 8 MiB, fixture sintetica; restore servizio, registry/artifact, segreti, consistenza, altri OS non qualificati. r378: struttura sintetica e due route amministrative verificate; servizio reale non qualificato."
+      "retention": "Massimo 8 MiB, fixture sintetica; restore servizio, registry/artifact, segreti, consistenza, altri OS non qualificati. r378: struttura sintetica e due route amministrative verificate; servizio reale non qualificato. Evidenza Preview: round-trip firmato dell'artefatto; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Operator-produced native GitLab backup TAR at quiescence, private file, exact bytes/SHA.",
       "backup": "B-In bounded TAR inspection, backup_information.yml and db/database.sql.gz, age; no extraction or nested archive validation.",
       "restore": "R-Out new authenticated verified TAR, external operator restore.",
-      "retention": "8 MiB maximum, synthetic fixture; service restore, registry/artifacts, secrets, consistency and other OS unqualified. r378: synthetic layout and both admin routes verified; real service unqualified."
+      "retention": "8 MiB maximum, synthetic fixture; service restore, registry/artifacts, secrets, consistency and other OS unqualified. r378: synthetic layout and both admin routes verified; real service unqualified. Preview evidence: signed_artifact_handoff; no production qualification or automatic execution permission."
     }
   },
   "opensearch": {
@@ -566,13 +566,13 @@
       "source": "File privato .tar prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. TAR repository snapshot quiescente: index.latest, index-N, indices; nessun restore live.",
       "backup": "B-In: profilo privato, RAM non swappabile, ispezione strutturale limitata, cifratura age e SHA, massimo 8 MiB.",
       "restore": "R-Out: nuovo file .tar, conferma NEW-OPENSEARCH-ARCHIVE con percorso esatto, age e rilettura; import esterno.",
-      "retention": "Candidato, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta."
+      "retention": "Preview sperimentale, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta. Evidenza Preview: round-trip firmato dell'artefatto; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Private operator-produced quiesced .tar artifact, independently pinned bytes/SHA. quiesced filesystem snapshot repository TAR: index.latest, index-N, indices tree; no repository creation or live restore.",
       "backup": "B-In: private profile, nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
       "restore": "R-Out: new .tar file, exact NEW-OPENSEARCH-ARCHIVE confirmation and readback; external import.",
-      "retention": "Candidate, no real provider service qualification, no delete or overwrite; keep artifact and receipt."
+      "retention": "Experimental Preview, no real provider service qualification, no delete or overwrite; keep artifact and receipt. Preview evidence: signed_artifact_handoff; no production qualification or automatic execution permission."
     }
   },
   "cassandra": {
@@ -584,13 +584,13 @@
       "source": "File privato .tar prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. TAR SSTable tabella singola con schema.cql e Data.db/Statistics.db; nessuna verifica interna o topologia.",
       "backup": "B-In: profilo privato, RAM non swappabile, ispezione strutturale limitata, cifratura age e SHA, massimo 8 MiB.",
       "restore": "R-Out: nuovo file .tar, conferma NEW-CASSANDRA-ARCHIVE con percorso esatto, age e rilettura; import esterno.",
-      "retention": "Candidato, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta."
+      "retention": "Preview sperimentale, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta. Evidenza Preview: round-trip firmato dell'artefatto; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Private operator-produced quiesced .tar artifact, independently pinned bytes/SHA. single-table SSTable TAR with schema.cql and paired Data.db/Statistics.db; no SSTable contents or topology verification.",
       "backup": "B-In: private profile, nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
       "restore": "R-Out: new .tar file, exact NEW-CASSANDRA-ARCHIVE confirmation and readback; external import.",
-      "retention": "Candidate, no real provider service qualification, no delete or overwrite; keep artifact and receipt."
+      "retention": "Experimental Preview, no real provider service qualification, no delete or overwrite; keep artifact and receipt. Preview evidence: signed_artifact_handoff; no production qualification or automatic execution permission."
     }
   },
   "influxdb": {
@@ -602,13 +602,13 @@
       "source": "File privato .tar prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. TAR directory backup InfluxDB 2, manifest JSON e gzip; niente ispezione annidata.",
       "backup": "B-In: profilo privato, RAM non swappabile, ispezione strutturale limitata, cifratura age e SHA, massimo 8 MiB.",
       "restore": "R-Out: nuovo file .tar, conferma NEW-INFLUXDB-ARCHIVE con percorso esatto, age e rilettura; import esterno.",
-      "retention": "Candidato, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta."
+      "retention": "Preview sperimentale, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta. Evidenza Preview: round-trip firmato dell'artefatto; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Private operator-produced quiesced .tar artifact, independently pinned bytes/SHA. InfluxDB 2 backup directory TAR, JSON manifest and gzip payload; no nested inspection.",
       "backup": "B-In: private profile, nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
       "restore": "R-Out: new .tar file, exact NEW-INFLUXDB-ARCHIVE confirmation and readback; external import.",
-      "retention": "Candidate, no real provider service qualification, no delete or overwrite; keep artifact and receipt."
+      "retention": "Experimental Preview, no real provider service qualification, no delete or overwrite; keep artifact and receipt. Preview evidence: signed_artifact_handoff; no production qualification or automatic execution permission."
     }
   },
   "openstack": {
@@ -620,13 +620,13 @@
       "source": "File privato .qcow2 prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. QCOW2 offline, header v2/v3, dimensione virtuale limitata, niente backing/data file esterno o API OpenStack.",
       "backup": "B-In: profilo privato, RAM non swappabile, ispezione strutturale limitata, cifratura age e SHA, massimo 8 MiB.",
       "restore": "R-Out: nuovo file .qcow2, conferma NEW-OPENSTACK-ARCHIVE con percorso esatto, age e rilettura; import esterno.",
-      "retention": "Candidato, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta."
+      "retention": "Preview sperimentale, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta. Evidenza Preview: round-trip firmato dell'artefatto; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Private operator-produced quiesced .qcow2 artifact, independently pinned bytes/SHA. one offline exported QCOW2, header v2/v3 and bounded virtual size, no backing or external data file; no OpenStack API.",
       "backup": "B-In: private profile, nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
       "restore": "R-Out: new .qcow2 file, exact NEW-OPENSTACK-ARCHIVE confirmation and readback; external import.",
-      "retention": "Candidate, no real provider service qualification, no delete or overwrite; keep artifact and receipt."
+      "retention": "Experimental Preview, no real provider service qualification, no delete or overwrite; keep artifact and receipt. Preview evidence: signed_artifact_handoff; no production qualification or automatic execution permission."
     }
   },
   "hyperv": {
@@ -638,13 +638,13 @@
       "source": "File privato .vhdx prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. disco VHDX offline, firme header/region; niente VSS, verifica differencing o import VM.",
       "backup": "B-In: profilo privato, RAM non swappabile, ispezione strutturale limitata, cifratura age e SHA, massimo 8 MiB.",
       "restore": "R-Out: nuovo file .vhdx, conferma NEW-HYPERV-ARCHIVE con percorso esatto, age e rilettura; import esterno.",
-      "retention": "Candidato, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta."
+      "retention": "Preview sperimentale, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta. Evidenza Preview: round-trip firmato dell'artefatto; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Private operator-produced quiesced .vhdx artifact, independently pinned bytes/SHA. one offline VHDX disk export, redundant header/region signatures only; no VSS, differencing validation or VM import.",
       "backup": "B-In: private profile, nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
       "restore": "R-Out: new .vhdx file, exact NEW-HYPERV-ARCHIVE confirmation and readback; external import.",
-      "retention": "Candidate, no real provider service qualification, no delete or overwrite; keep artifact and receipt."
+      "retention": "Experimental Preview, no real provider service qualification, no delete or overwrite; keep artifact and receipt. Preview evidence: signed_artifact_handoff; no production qualification or automatic execution permission."
     }
   },
   "xen": {
@@ -656,13 +656,13 @@
       "source": "File privato .tar prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. TAR XVA offline con ova.xml e chunk Ref:N; niente XAPI o import VM.",
       "backup": "B-In: profilo privato, RAM non swappabile, ispezione strutturale limitata, cifratura age e SHA, massimo 8 MiB.",
       "restore": "R-Out: nuovo file .tar, conferma NEW-XEN-ARCHIVE con percorso esatto, age e rilettura; import esterno.",
-      "retention": "Candidato, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta."
+      "retention": "Preview sperimentale, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta. Evidenza Preview: round-trip firmato dell'artefatto; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Private operator-produced quiesced .tar artifact, independently pinned bytes/SHA. offline XVA TAR with ova.xml and Ref:N chunks; no XAPI or live VM import.",
       "backup": "B-In: private profile, nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
       "restore": "R-Out: new .tar file, exact NEW-XEN-ARCHIVE confirmation and readback; external import.",
-      "retention": "Candidate, no real provider service qualification, no delete or overwrite; keep artifact and receipt."
+      "retention": "Experimental Preview, no real provider service qualification, no delete or overwrite; keep artifact and receipt. Preview evidence: signed_artifact_handoff; no production qualification or automatic execution permission."
     }
   },
   "container": {
@@ -674,13 +674,13 @@
       "source": "File privato .tar prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. TAR immagine Docker save, manifest/config/layer; niente volumi, stato runtime o load automatico.",
       "backup": "B-In: profilo privato, RAM non swappabile, ispezione strutturale limitata, cifratura age e SHA, massimo 8 MiB.",
       "restore": "R-Out: nuovo file .tar, conferma NEW-CONTAINER-ARCHIVE con percorso esatto, age e rilettura; import esterno.",
-      "retention": "Candidato, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta."
+      "retention": "Preview sperimentale, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta. Evidenza Preview: round-trip firmato dell'artefatto; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Private operator-produced quiesced .tar artifact, independently pinned bytes/SHA. one Docker-save-compatible image TAR, manifest/config/layers; no volumes, runtime state or automatic load.",
       "backup": "B-In: private profile, nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
       "restore": "R-Out: new .tar file, exact NEW-CONTAINER-ARCHIVE confirmation and readback; external import.",
-      "retention": "Candidate, no real provider service qualification, no delete or overwrite; keep artifact and receipt."
+      "retention": "Experimental Preview, no real provider service qualification, no delete or overwrite; keep artifact and receipt. Preview evidence: signed_artifact_handoff; no production qualification or automatic execution permission."
     }
   },
   "registry": {
@@ -692,13 +692,13 @@
       "source": "File privato .tar prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. TAR OCI image-layout, descrittori e blob presenti SHA256; niente completezza grafo, referrer, firme o API registry.",
       "backup": "B-In: profilo privato, RAM non swappabile, ispezione strutturale limitata, cifratura age e SHA, massimo 8 MiB.",
       "restore": "R-Out: nuovo file .tar, conferma NEW-REGISTRY-ARCHIVE con percorso esatto, age e rilettura; import esterno.",
-      "retention": "Candidato, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta."
+      "retention": "Preview sperimentale, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta. Evidenza Preview: round-trip firmato dell'artefatto; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Private operator-produced quiesced .tar artifact, independently pinned bytes/SHA. OCI image-layout TAR, index descriptors and present SHA256 blobs verified; no recursive graph completeness, referrers, signatures or registry API.",
       "backup": "B-In: private profile, nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
       "restore": "R-Out: new .tar file, exact NEW-REGISTRY-ARCHIVE confirmation and readback; external import.",
-      "retention": "Candidate, no real provider service qualification, no delete or overwrite; keep artifact and receipt."
+      "retention": "Experimental Preview, no real provider service qualification, no delete or overwrite; keep artifact and receipt. Preview evidence: signed_artifact_handoff; no production qualification or automatic execution permission."
     }
   },
   "bitbucket": {
@@ -710,13 +710,13 @@
       "source": "File privato .bundle prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. bundle Git standalone v2/v3, ref esplicite, senza prerequisiti, PACK; niente API Bitbucket, metadata o LFS.",
       "backup": "B-In: profilo privato, RAM non swappabile, ispezione strutturale limitata, cifratura age e SHA, massimo 8 MiB.",
       "restore": "R-Out: nuovo file .bundle, conferma NEW-BITBUCKET-ARCHIVE con percorso esatto, age e rilettura; import esterno.",
-      "retention": "Candidato, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta."
+      "retention": "Preview sperimentale, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta. Evidenza Preview: round-trip firmato dell'artefatto; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Private operator-produced quiesced .bundle artifact, independently pinned bytes/SHA. standalone Git bundle v2/v3 with explicit refs, no prerequisites and PACK signature; no Bitbucket API/metadata/LFS.",
       "backup": "B-In: private profile, nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
       "restore": "R-Out: new .bundle file, exact NEW-BITBUCKET-ARCHIVE confirmation and readback; external import.",
-      "retention": "Candidate, no real provider service qualification, no delete or overwrite; keep artifact and receipt."
+      "retention": "Experimental Preview, no real provider service qualification, no delete or overwrite; keep artifact and receipt. Preview evidence: signed_artifact_handoff; no production qualification or automatic execution permission."
     }
   },
   "imap": {
@@ -728,13 +728,13 @@
       "source": "File privato .mbox prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. mbox LF con separatori From e header base; niente UID/flag, autenticazione IMAP o scrittura remota.",
       "backup": "B-In: profilo privato, RAM non swappabile, ispezione strutturale limitata, cifratura age e SHA, massimo 8 MiB.",
       "restore": "R-Out: nuovo file .mbox, conferma NEW-IMAP-ARCHIVE con percorso esatto, age e rilettura; import esterno.",
-      "retention": "Candidato, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta."
+      "retention": "Preview sperimentale, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta. Evidenza Preview: round-trip firmato dell'artefatto; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Private operator-produced quiesced .mbox artifact, independently pinned bytes/SHA. LF mbox with From delimiters and basic message headers; no UID/flags, IMAP authentication or remote writes.",
       "backup": "B-In: private profile, nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
       "restore": "R-Out: new .mbox file, exact NEW-IMAP-ARCHIVE confirmation and readback; external import.",
-      "retention": "Candidate, no real provider service qualification, no delete or overwrite; keep artifact and receipt."
+      "retention": "Experimental Preview, no real provider service qualification, no delete or overwrite; keep artifact and receipt. Preview evidence: signed_artifact_handoff; no production qualification or automatic execution permission."
     }
   },
   "b2-native": {
@@ -746,13 +746,13 @@
       "source": "Append nativo di versione con nome content-addressed, retention Compliance esplicita 7–365 giorni, token distinti, rilettura File ID e header retention. Non è creazione esclusiva per nome; nessun delete.",
       "backup": "B-In: lettura e cifratura age. B-Out: verifica ciphertext age e SHA prima del percorso nativo limitato.",
       "restore": "R-In: verifica ciphertext e autenticazione age, nuova copia locale. R-Out: decifratura e verifica SHA prima del percorso nativo limitato.",
-      "retention": "Candidato, account reale non collaudato. Non è certificazione WORM o di produzione; conservare artefatto e ricevuta. Nessuna cancellazione automatica."
+      "retention": "Preview sperimentale, account reale non collaudato. Non è certificazione WORM o di produzione; conservare artefatto e ricevuta. Nessuna cancellazione automatica. Evidenza Preview: test unitari di guardia; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Native content-addressed version append with explicit 7–365 day Compliance retention, distinct read/write tokens, exact file ID and retention header readback. Never latest-by-name recovery; NOT exclusive creation by name. No deletion.",
       "backup": "B-In: native read and age seal. B-Out: authenticate ciphertext and SHA before bounded native write.",
       "restore": "R-In: authenticate ciphertext and age, new local copy. R-Out: decrypt and verify SHA before bounded native write.",
-      "retention": "Candidate, live account unqualified. Not WORM or production certification; retain receipt and artifact. No automatic deletion."
+      "retention": "Experimental Preview, live account unqualified. Not WORM or production certification; retain receipt and artifact. No automatic deletion. Preview evidence: unit_guard; no production qualification or automatic execution permission."
     }
   },
   "azure-files": {
@@ -764,13 +764,13 @@
       "source": "FileREST 2026-02-06 crea file con dati fino a 4 MiB, SAS HTTPS file-specifica solo c e SAS distinta read-only, rilettura ETag/SHA; niente Put Range, overwrite o delete.",
       "backup": "B-In: lettura e cifratura age. B-Out: verifica ciphertext age e SHA prima del percorso nativo limitato.",
       "restore": "R-In: verifica ciphertext e autenticazione age, nuova copia locale. R-Out: decifratura e verifica SHA prima del percorso nativo limitato.",
-      "retention": "Candidato, account reale non collaudato. Non è certificazione WORM o di produzione; conservare artefatto e ricevuta. Nessuna cancellazione automatica."
+      "retention": "Preview sperimentale, account reale non collaudato. Non è certificazione WORM o di produzione; conservare artefatto e ricevuta. Nessuna cancellazione automatica. Evidenza Preview: test unitari di guardia; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "FileREST 2026-02-06 create-with-data, up to 4 MiB, file-scoped HTTPS SAS with permission c only and separate read-only SAS, ETag and SHA readback; no Put Range, overwrite or delete.",
       "backup": "B-In: native read and age seal. B-Out: authenticate ciphertext and SHA before bounded native write.",
       "restore": "R-In: authenticate ciphertext and age, new local copy. R-Out: decrypt and verify SHA before bounded native write.",
-      "retention": "Candidate, live account unqualified. Not WORM or production certification; retain receipt and artifact. No automatic deletion."
+      "retention": "Experimental Preview, live account unqualified. Not WORM or production certification; retain receipt and artifact. No automatic deletion. Preview evidence: unit_guard; no production qualification or automatic execution permission."
     }
   },
   "oci-object": {
@@ -782,13 +782,13 @@
       "source": "PUT nativo If-None-Match: *, PAR distinte per oggetto esatto, rilettura ETag/SHA; niente multipart o overwrite. Concorrenza reale PAR da collaudare.",
       "backup": "B-In: lettura e cifratura age. B-Out: verifica ciphertext age e SHA prima del percorso nativo limitato.",
       "restore": "R-In: verifica ciphertext e autenticazione age, nuova copia locale. R-Out: decifratura e verifica SHA prima del percorso nativo limitato.",
-      "retention": "Candidato, account reale non collaudato. Non è certificazione WORM o di produzione; conservare artefatto e ricevuta. Nessuna cancellazione automatica."
+      "retention": "Preview sperimentale, account reale non collaudato. Non è certificazione WORM o di produzione; conservare artefatto e ricevuta. Nessuna cancellazione automatica. Evidenza Preview: test unitari di guardia; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Native PUT If-None-Match: *, separate exact-object PAR credentials, pinned ETag and SHA readback; no multipart or overwrite. Real PAR concurrent conflict semantics not yet qualified.",
       "backup": "B-In: native read and age seal. B-Out: authenticate ciphertext and SHA before bounded native write.",
       "restore": "R-In: authenticate ciphertext and age, new local copy. R-Out: decrypt and verify SHA before bounded native write.",
-      "retention": "Candidate, live account unqualified. Not WORM or production certification; retain receipt and artifact. No automatic deletion."
+      "retention": "Experimental Preview, live account unqualified. Not WORM or production certification; retain receipt and artifact. No automatic deletion. Preview evidence: unit_guard; no production qualification or automatic execution permission."
     }
   },
   "storj-native": {
@@ -800,13 +800,13 @@
       "source": "Uplink nativo con grant derivato temporaneo in RAM, prefisso oggetto, divieto delete/list, scadenza breve, rilettura. Concorrenza sul satellite e versioning da verificare.",
       "backup": "B-In: lettura e cifratura age. B-Out: verifica ciphertext age e SHA prima del percorso nativo limitato.",
       "restore": "R-In: verifica ciphertext e autenticazione age, nuova copia locale. R-Out: decifratura e verifica SHA prima del percorso nativo limitato.",
-      "retention": "Candidato, account reale non collaudato. Non è certificazione WORM o di produzione; conservare artefatto e ricevuta. Nessuna cancellazione automatica."
+      "retention": "Preview sperimentale, account reale non collaudato. Non è certificazione WORM o di produzione; conservare artefatto e ricevuta. Nessuna cancellazione automatica. Evidenza Preview: test unitari di guardia; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Native Uplink copy with a temporary RAM-only derived grant scoped to object prefix, disallow deletes and lists, short lifetime, readback; actual satellite duplicate race and bucket versioning behavior unqualified.",
       "backup": "B-In: native read and age seal. B-Out: authenticate ciphertext and SHA before bounded native write.",
       "restore": "R-In: authenticate ciphertext and age, new local copy. R-Out: decrypt and verify SHA before bounded native write.",
-      "retention": "Candidate, live account unqualified. Not WORM or production certification; retain receipt and artifact. No automatic deletion."
+      "retention": "Experimental Preview, live account unqualified. Not WORM or production certification; retain receipt and artifact. No automatic deletion. Preview evidence: unit_guard; no production qualification or automatic execution permission."
     }
   },
   "sia": {
@@ -818,13 +818,13 @@
       "source": "GET nativo renterd v2 oppure gateway ufficiale s3d; B-Out/R-Out con PUT condizionale s3d, URL SigV4 distinti, brevi e esatti da file privati, If-None-Match firmato, rilettura ETag/SHA/lunghezza. Non è upload condizionale renterd nativo; collaudo s3d e rete decentralizzata pendente.",
       "backup": "B-In: lettura e cifratura age. B-Out: verifica ciphertext age e SHA prima del percorso limitato.",
       "restore": "R-In: verifica ciphertext e autenticazione age, nuova copia locale. R-Out: decifratura e verifica SHA prima del percorso limitato.",
-      "retention": "Candidato, account reale non collaudato. Non è certificazione WORM o di produzione; conservare artefatto e ricevuta. Nessuna cancellazione automatica."
+      "retention": "Preview sperimentale, account reale non collaudato. Non è certificazione WORM o di produzione; conservare artefatto e ricevuta. Nessuna cancellazione automatica. Evidenza Preview: test unitari di guardia; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Native renterd v2 GET or official Sia Foundation s3d GET; B-Out/R-Out through official s3d conditional PUT, distinct exact short-lived SigV4 capabilities from private files, If-None-Match signed, exact ETag/SHA/length readback. Not a claim of native renterd conditional upload, live s3d and decentralized network acceptance pending.",
       "backup": "B-In: native read and age seal. B-Out: authenticate ciphertext and SHA before bounded write.",
       "restore": "R-In: authenticate ciphertext and age, new local copy. R-Out: decrypt and verify SHA before bounded write.",
-      "retention": "Candidate, live account unqualified. Not WORM or production certification; retain receipt and artifact. No automatic deletion."
+      "retention": "Experimental Preview, live account unqualified. Not WORM or production certification; retain receipt and artifact. No automatic deletion. Preview evidence: unit_guard; no production qualification or automatic execution permission."
     }
   },
   "mssql": {
@@ -836,13 +836,13 @@
       "source": "File privato .bak prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. file .bak MTF SQL Server prodotto dall'operatore, sola firma, niente RESTORE VERIFYONLY, catena full/diff/log o istanza reale.",
       "backup": "B-In: RAM non swappabile, ispezione strutturale limitata, age e SHA, massimo 8 MiB.",
       "restore": "R-Out: nuovo file .bak, conferma NEW-MSSQL-ARCHIVE con percorso esatto; import esterno.",
-      "retention": "Candidato, nessun servizio reale qualificato, nessuna cancellazione o sovrascrittura."
+      "retention": "Preview sperimentale, nessun servizio reale qualificato, nessuna cancellazione o sovrascrittura. Evidenza Preview: round-trip firmato dell'artefatto; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Private operator-produced quiesced .bak artifact, independently pinned bytes/SHA. private operator-produced SQL Server MTF .bak, signature only, no RESTORE VERIFYONLY, full/diff/log chain or live instance.",
       "backup": "B-In: nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
       "restore": "R-Out: new .bak file, exact NEW-MSSQL-ARCHIVE confirmation and external import.",
-      "retention": "Candidate, no real service qualification, no delete or overwrite."
+      "retention": "Experimental Preview, no real service qualification, no delete or overwrite. Preview evidence: signed_artifact_handoff; no production qualification or automatic execution permission."
     }
   },
   "ad": {
@@ -854,13 +854,13 @@
       "source": "File privato .tar prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. TAR backup dominio Samba AD, backup.txt, private/sam.ldb e etc/smb.conf, verifica strutturale; niente system state Windows o restore dominio.",
       "backup": "B-In: RAM non swappabile, ispezione strutturale limitata, age e SHA, massimo 8 MiB.",
       "restore": "R-Out: nuovo file .tar, conferma NEW-AD-ARCHIVE con percorso esatto; import esterno.",
-      "retention": "Candidato, nessun servizio reale qualificato, nessuna cancellazione o sovrascrittura."
+      "retention": "Preview sperimentale, nessun servizio reale qualificato, nessuna cancellazione o sovrascrittura. Evidenza Preview: round-trip firmato dell'artefatto; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Private operator-produced quiesced .tar artifact, independently pinned bytes/SHA. operator-produced Samba AD domain backup TAR with backup.txt, private/sam.ldb and etc/smb.conf, structural inspection only; no Windows system state or domain restore.",
       "backup": "B-In: nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
       "restore": "R-Out: new .tar file, exact NEW-AD-ARCHIVE confirmation and external import.",
-      "retention": "Candidate, no real service qualification, no delete or overwrite."
+      "retention": "Experimental Preview, no real service qualification, no delete or overwrite. Preview evidence: signed_artifact_handoff; no production qualification or automatic execution permission."
     }
   },
   "m365": {
@@ -872,13 +872,13 @@
       "source": "File privato .pst prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. PST Outlook/Exchange prodotto dall'operatore, firma header limitata, niente Graph, Teams, SharePoint o import mailbox.",
       "backup": "B-In: RAM non swappabile, ispezione strutturale limitata, age e SHA, massimo 8 MiB.",
       "restore": "R-Out: nuovo file .pst, conferma NEW-M365-ARCHIVE con percorso esatto; import esterno.",
-      "retention": "Candidato, nessun servizio reale qualificato, nessuna cancellazione o sovrascrittura."
+      "retention": "Preview sperimentale, nessun servizio reale qualificato, nessuna cancellazione o sovrascrittura. Evidenza Preview: round-trip firmato dell'artefatto; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Private operator-produced quiesced .pst artifact, independently pinned bytes/SHA. operator-produced Outlook/Exchange PST, bounded header signature only, no Graph API, Teams, SharePoint or mailbox import.",
       "backup": "B-In: nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
       "restore": "R-Out: new .pst file, exact NEW-M365-ARCHIVE confirmation and external import.",
-      "retention": "Candidate, no real service qualification, no delete or overwrite."
+      "retention": "Experimental Preview, no real service qualification, no delete or overwrite. Preview evidence: signed_artifact_handoff; no production qualification or automatic execution permission."
     }
   },
   "gworkspace": {
@@ -890,13 +890,13 @@
       "source": "File privato .tar prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. TAR Google Takeout con contenuto Drive/Mail/Calendar, niente API, permessi o restore item.",
       "backup": "B-In: RAM non swappabile, ispezione strutturale limitata, age e SHA, massimo 8 MiB.",
       "restore": "R-Out: nuovo file .tar, conferma NEW-GWORKSPACE-ARCHIVE con percorso esatto; import esterno.",
-      "retention": "Candidato, nessun servizio reale qualificato, nessuna cancellazione o sovrascrittura."
+      "retention": "Preview sperimentale, nessun servizio reale qualificato, nessuna cancellazione o sovrascrittura. Evidenza Preview: round-trip firmato dell'artefatto; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Private operator-produced quiesced .tar artifact, independently pinned bytes/SHA. operator-produced Google Takeout TAR with Drive/Mail/Calendar content path, no API, permissions or item restoration.",
       "backup": "B-In: nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
       "restore": "R-Out: new .tar file, exact NEW-GWORKSPACE-ARCHIVE confirmation and external import.",
-      "retention": "Candidate, no real service qualification, no delete or overwrite."
+      "retention": "Experimental Preview, no real service qualification, no delete or overwrite. Preview evidence: signed_artifact_handoff; no production qualification or automatic execution permission."
     }
   },
   "cmis": {
@@ -908,13 +908,13 @@
       "source": "File privato .tar prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. TAR envelope di singolo documento preparato dall'operatore, proprietà JSON CMIS Browser Binding, content.bin con SHA/lunghezza, niente API repository o formato archivio universale.",
       "backup": "B-In: RAM non swappabile, ispezione strutturale limitata, age e SHA, massimo 8 MiB.",
       "restore": "R-Out: nuovo file .tar, conferma NEW-CMIS-ARCHIVE con percorso esatto; import esterno.",
-      "retention": "Candidato, nessun servizio reale qualificato, nessuna cancellazione o sovrascrittura."
+      "retention": "Preview sperimentale, nessun servizio reale qualificato, nessuna cancellazione o sovrascrittura. Evidenza Preview: round-trip firmato dell'artefatto; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Private operator-produced quiesced .tar artifact, independently pinned bytes/SHA. operator-created single document TAR envelope, CMIS Browser Binding property-shaped JSON, content.bin independently digest/length pinned, no repository API or native universal archive claim.",
       "backup": "B-In: nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
       "restore": "R-Out: new .tar file, exact NEW-CMIS-ARCHIVE confirmation and external import.",
-      "retention": "Candidate, no real service qualification, no delete or overwrite."
+      "retention": "Experimental Preview, no real service qualification, no delete or overwrite. Preview evidence: signed_artifact_handoff; no production qualification or automatic execution permission."
     }
   },
   "proton-drive": {
@@ -926,13 +926,13 @@
       "source": "CLI ufficiale SDK, secret store OS dedicato preautenticato, cache e staging RAM. Upload content-addressed con conflitto skip e rilettura SHA; ricevuta conferma contenuto presente, non nuova creazione o esclusione atomica. Nessuna sostituzione richiesta.",
       "backup": "B-In: lettura e cifratura age. B-Out: verifica ciphertext age e SHA prima del percorso nativo limitato.",
       "restore": "R-In: verifica ciphertext e autenticazione age, nuova copia locale. R-Out: decifratura e verifica SHA prima del percorso nativo limitato.",
-      "retention": "Candidato, account reale non collaudato. Non è certificazione WORM o di produzione; conservare artefatto e ricevuta. Nessuna cancellazione automatica."
+      "retention": "Preview sperimentale, account reale non collaudato. Non è certificazione WORM o di produzione; conservare artefatto e ricevuta. Nessuna cancellazione automatica. Evidenza Preview: test unitari di guardia; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Official SDK CLI, dedicated preauthenticated OS secret store, RAM cache/staging. Content-addressed upload with file/folder conflict skip and exact SHA readback; receipt confirms content present, not newly created or atomic exclusion. No replacement requested.",
       "backup": "B-In: native read and age seal. B-Out: authenticate ciphertext and SHA before bounded native write.",
       "restore": "R-In: authenticate ciphertext and age, new local copy. R-Out: decrypt and verify SHA before bounded native write.",
-      "retention": "Candidate, live account unqualified. Not WORM or production certification; retain receipt and artifact. No automatic deletion."
+      "retention": "Experimental Preview, live account unqualified. Not WORM or production certification; retain receipt and artifact. No automatic deletion. Preview evidence: unit_guard; no production qualification or automatic execution permission."
     }
   },
   "mega": {
@@ -944,13 +944,13 @@
       "source": "MEGAcmd ufficiale B-In/R-In; append B-Out/R-Out circoscritto con nome casuale in sessione dedicata preautenticata, cartella writable attestata dall'operatore. Suffisso casuale 128 bit, SHA/lunghezza e rilettura. NON creazione esclusiva atomica, NON WORM, collaudo concorrenza/permessi reale pendente.",
       "backup": "B-In: lettura e cifratura age. B-Out: verifica ciphertext age e SHA prima del percorso limitato.",
       "restore": "R-In: verifica ciphertext e autenticazione age, nuova copia locale. R-Out: decifratura e verifica SHA prima del percorso limitato.",
-      "retention": "Candidato, account reale non collaudato. Non è certificazione WORM o di produzione; conservare artefatto e ricevuta. Nessuna cancellazione automatica."
+      "retention": "Preview sperimentale, account reale non collaudato. Non è certificazione WORM o di produzione; conservare artefatto e ricevuta. Nessuna cancellazione automatica. Evidenza Preview: test unitari di guardia; nessuna qualificazione di produzione o esecuzione automatica."
     },
     "en": {
       "source": "Official MEGAcmd native B-In/R-In; bounded random-name append B-Out/R-Out in an operator-attested dedicated preauthenticated writable folder session. 128-bit random suffix generated inside plugin, SHA/length and independent readback. NOT atomic create-only, NOT WORM, no real account collision or permission qualification.",
       "backup": "B-In: native read and age seal. B-Out: authenticate ciphertext and SHA before bounded write.",
       "restore": "R-In: authenticate ciphertext and age, new local copy. R-Out: decrypt and verify SHA before bounded write.",
-      "retention": "Candidate, live account unqualified. Not WORM or production certification; retain receipt and artifact. No automatic deletion."
+      "retention": "Experimental Preview, live account unqualified. Not WORM or production certification; retain receipt and artifact. No automatic deletion. Preview evidence: unit_guard; no production qualification or automatic execution permission."
     }
   }
 }
