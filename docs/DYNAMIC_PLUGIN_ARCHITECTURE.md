@@ -212,3 +212,7 @@ All 90 approved providers must end as independent signed modules with 284 qualif
 ## r350 Alfresco independent extraction
 
 The complete bounded REST document protocol now lives in rust/plugins/alfresco/src/api.rs; core does not compile it and old direct CLI commands fail closed. Generic rclone Alfresco backup dispatch is denied. All four roles require signed dynamic execution and role-specific protected credential files; no ambient password path. Previous Community acceptance was for the static implementation; new actual signed Community four-role lab must pass before qualification. No archive-format change, but CLI/profile migration is required. No claim for delegated field identity, whole repository, versions or ACLs.
+
+## r351 shared native cloud extraction
+
+Google Drive, OneDrive, Dropbox and Box now compile their shared native REST API implementation from rust/plugins/native-cloud-common/api.rs, outside the core. Native direct restore and Google reservation CLI routes fail closed. Google ID reservation is a strict signed write-role request {profile,operation:"reserve-id",confirm:"RESERVE-GOOGLE-ID:PRINCIPAL:PARENT"}; it does not create a file. Compiled module identity is verified by the profile loader and client. Other large-file rclone, directory recovery and Dropbox-specific legacy paths remain, so Google/OneDrive/Dropbox are still bridge candidates. No full cloud-account or scheduler qualification. Alfresco r350 actual signed acceptance failed; anonymous phase evidence added for precise triage without secrets.

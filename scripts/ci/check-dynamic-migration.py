@@ -98,9 +98,17 @@ def main():
     assert '"alfresco"=>return Err(error("Alfresco backup tasks require an authorized signed native plugin"))' in (ROOT/"rust/src/cloud_drive.rs").read_text()
     assert "plugins dynamic-execute" in cli
     assert '"box"=>return Err(error("Box backup tasks require an authorized signed native plugin"))' in (ROOT/"rust/src/cloud_drive.rs").read_text()
-    native=(ROOT/"rust/src/native_cloud_restore.rs").read_text()
-    assert 'if !matches!(c.provider.as_str(),"google-drive"|"onedrive")' in native
-    assert 'signed_restore' in (ROOT/"rust/plugins/native-cloud-common/adapter.rs").read_text()
+    assert "mod native_cloud_restore;" not in core and not (ROOT/"rust/src/native_cloud_restore.rs").exists()
+    assert "native_cloud_restore::" not in cli
+    native=(ROOT/"rust/plugins/native-cloud-common/api.rs").read_text()
+    assert "self.provider!=crate::PROVIDER" in native
+    assert "pub fn restore(c:Config" not in native
+    adapter=(ROOT/"rust/plugins/native-cloud-common/adapter.rs").read_text()
+    assert "signed_restore" in adapter and "reservation_allowed" in adapter
+    for name in ("google-drive","onedrive","dropbox","box"):
+        wrapper=(ROOT/"rust/plugins"/name/"src/lib.rs").read_text()
+        assert f'const PROVIDER:&str="{name}";' in wrapper
+        assert 'native-cloud-common/adapter.rs' in wrapper
     counts = collections.Counter()
     for p in actual:
         assert (p["origin"], set(p["roles"])) == expected[p["id"]], p

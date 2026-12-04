@@ -7,6 +7,7 @@ use sha2::{Digest,Sha256};
 use rand::RngCore;
 use std::{io::{Read,Cursor},path::Path,time::Duration};
 use zeroize::Zeroizing;
+use multi_backup_core::plugin_diagnostics::{self as diag,Phase};
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -114,14 +115,14 @@ fn publish(c:Config,parent:&str,name:&str,data:&[u8],sha:&str,limits:&ExecutionL
 fn read_pinned(c:&Config,node:&str,parent:&str,bytes:u64,sha:&str,limits:&ExecutionLimits,cap:u64,password:&str)->Result<Zeroizing<Vec<u8>>>{
     if !uuid(node)||!uuid(parent)||bytes==0||bytes>cap{return Err("Invalid pinned Alfresco document identity or size".into())}
     let expected=crate::cloud_drive::backup_digest(sha)?;
-    let (agent,auth)=connect(c,password)?;
+    let (agent,auth)=diag::observe(Phase::Authorization,Some("alfresco"),||connect(c,password))?;
     let get=|path:&str|agent.get(&format!("{}{}",c.origin,path)).set("Authorization",auth.as_str());
-    let meta=json_response(get(&format!("{BASE}/{node}")).call().map_err(|_|"Alfresco source metadata refused")?)?;
+    let meta=diag::observe(Phase::RequestHead,Some("alfresco"),||json_response(get(&format!("{BASE}/{node}")).call().map_err(|_|"Alfresco source metadata refused")?))?;
     let e=&meta["entry"];
     if e["id"].as_str()!=Some(node)||e["parentId"].as_str()!=Some(parent)||e["isFile"].as_bool()!=Some(true){
         return Err("Alfresco source node/parent identity mismatch".into())
     }
-    let r=get(&format!("{BASE}/{node}/content")).set("Accept-Encoding","identity").call().map_err(|_|"Alfresco source GET refused")?;
+    let r=diag::observe(Phase::RequestGet,Some("alfresco"),||get(&format!("{BASE}/{node}/content")).set("Accept-Encoding","identity").call().map_err(|_|"Alfresco source GET refused"))?;
     if r.status()!=200||r.header("Content-Range").is_some()||r.header("Content-Encoding").is_some_and(|v|!v.eq_ignore_ascii_case("identity")){
         return Err("Expected complete unencoded Alfresco source".into())
     }
@@ -149,15 +150,17 @@ fn backup_impl(c:Config,node:&str,parent:&str,bytes:u64,sha:&str,recipient:&str,
     }
     let dir=private_new_target(dest)?;
     let limits=ExecutionLimits{max_transfer_bytes_per_sec:rate,..Default::default()};limits.check_host()?;
-    let data=read_pinned(&c,node,parent,bytes,sha,&limits,8*1024*1024,password)?;
+    let data=diag::observe(Phase::Transfer,Some("alfresco"),||read_pinned(&c,node,parent,bytes,sha,&limits,8*1024*1024,password))?;
     let work=tempfile::tempdir_in(dir)?;let path=work.path().join("sealed.age");
     let file=create_private_cipher(&path)?;
     let mut child=Command::new("age").args(["-r",recipient]).stdin(Stdio::piped())
         .stdout(Stdio::from(file.try_clone()?)).stderr(Stdio::null()).spawn()?;
     let written=child.stdin.take().ok_or("Missing age input")?.write_all(data.as_slice());
     if written.is_err(){let _=child.kill();}
-    let status=child.wait()?;written?;
-    if !status.success(){return Err("Alfresco age encryption failed".into())}
+    diag::observe(Phase::Integrity,Some("alfresco"),||->Result<()>{
+        let status=child.wait()?;written?;
+        if !status.success(){return Err("Alfresco age encryption failed".into())}Ok(())
+    })?;
     file.sync_all()?;drop(file);
     let mut reader=private_cipher(&path)?;
     let mut hash=Sha256::new();let mut buf=Zeroizing::new([0u8;65536]);let mut cipher_bytes=0u64;

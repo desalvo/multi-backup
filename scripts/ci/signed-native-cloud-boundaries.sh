@@ -20,5 +20,14 @@ for id in google-drive onedrive dropbox box;do
  payload=$(jq -n --arg p "$W/profile" --arg d "$W/never.age" '{profile:$p,id:"fixture",version:"1",bytes:1,sha256:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",recipient:"age1fixture",destination:$d}')
  if mb_task b-in "$payload" >/dev/null 2>&1;then echo "FAIL crossed role $id";exit 1;fi
  test ! -e "$W/never.age"
+ for role in b-in r-in r-out;do
+  if mb_task "$role" "$(jq -n --arg p "$W/profile" '{profile:$p,operation:"reserve-id",confirm:"wrong"}')" >/dev/null 2>&1;then echo "FAIL reservation role $id $role";exit 1;fi
+ done
+ if mb_task b-out "$(jq -n --arg p "$W/profile" '{profile:$p,operation:"wrong",confirm:"wrong"}')" >/dev/null 2>&1;then echo "FAIL unsupported operation $id";exit 1;fi
+ if test "$id" != google-drive;then
+  if mb_task b-out "$(jq -n --arg p "$W/profile" '{profile:$p,operation:"reserve-id",confirm:"wrong"}')" >/dev/null 2>&1;then echo "FAIL cross-provider reservation $id";exit 1;fi
+ fi
 done
+if "$CLI" plugins google-drive-reserve-id --config "$W/config" --confirm-parent wrong --json >/dev/null 2>&1;then echo 'FAIL obsolete direct reservation';exit 1;fi
+if "$CLI" plugins cloud-native-restore --config "$W/config" --json >/dev/null 2>&1;then echo 'FAIL obsolete direct restore';exit 1;fi
 echo 'PASS signed native cloud negative boundaries; no live account qualification'

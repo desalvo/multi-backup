@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r350",
+  "revision": "r351",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -30,7 +30,7 @@
       "static_execution_removed": false,
       "module": "rust/plugins/dropbox",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux native public-cloud HTTPS exact file and folder/account IDs, provider version, protected role-specific token, SHA256 and age, new object only, bounded 8 MiB clear/16 MiB ciphertext. Genuine account acceptance pending."
+      "dynamic_scope": "Linux native public-cloud HTTPS exact file and folder/account IDs, provider version, protected role-specific token, SHA256 and age, new object only, bounded 8 MiB clear/16 MiB ciphertext. Genuine account acceptance pending. Native REST protocol extracted to rust/plugins/native-cloud-common/api.rs; fixed module identity, signed-only native operations. Google ID reservation uses signed write role. Other legacy routes remain; full migration not claimed."
     },
     {
       "id": "icloud",
@@ -64,7 +64,7 @@
       "static_execution_removed": false,
       "module": "rust/plugins/google-drive",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux native public-cloud HTTPS exact file and folder/account IDs, provider version, protected role-specific token, SHA256 and age, new object only, bounded 8 MiB clear/16 MiB ciphertext. Genuine account acceptance pending."
+      "dynamic_scope": "Linux native public-cloud HTTPS exact file and folder/account IDs, provider version, protected role-specific token, SHA256 and age, new object only, bounded 8 MiB clear/16 MiB ciphertext. Genuine account acceptance pending. Native REST protocol extracted to rust/plugins/native-cloud-common/api.rs; fixed module identity, signed-only native operations. Google ID reservation uses signed write role. Other legacy routes remain; full migration not claimed."
     },
     {
       "id": "onedrive",
@@ -79,7 +79,7 @@
       "static_execution_removed": false,
       "module": "rust/plugins/onedrive",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux native public-cloud HTTPS exact file and folder/account IDs, provider version, protected role-specific token, SHA256 and age, new object only, bounded 8 MiB clear/16 MiB ciphertext. Genuine account acceptance pending."
+      "dynamic_scope": "Linux native public-cloud HTTPS exact file and folder/account IDs, provider version, protected role-specific token, SHA256 and age, new object only, bounded 8 MiB clear/16 MiB ciphertext. Genuine account acceptance pending. Native REST protocol extracted to rust/plugins/native-cloud-common/api.rs; fixed module identity, signed-only native operations. Google ID reservation uses signed write role. Other legacy routes remain; full migration not claimed."
     },
     {
       "id": "posix",
@@ -655,7 +655,7 @@
       "static_execution_removed": true,
       "module": "rust/plugins/box",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux native public-cloud HTTPS exact file and folder/account IDs, provider version, protected role-specific token, SHA256 and age, new object only, bounded 8 MiB clear/16 MiB ciphertext. Genuine account acceptance pending."
+      "dynamic_scope": "Linux native public-cloud HTTPS exact file and folder/account IDs, provider version, protected role-specific token, SHA256 and age, new object only, bounded 8 MiB clear/16 MiB ciphertext. Genuine account acceptance pending. Native REST protocol extracted to rust/plugins/native-cloud-common/api.rs; fixed module identity, signed-only native operations. Google ID reservation uses signed write role. No static backup execution."
     },
     {
       "id": "oci-object",

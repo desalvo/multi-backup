@@ -19,7 +19,6 @@ pub mod dropbox_hash;
 pub mod dropbox_client;
 pub mod icloud_drive;
 pub mod cloud_drive;
-pub mod native_cloud_restore;
 pub mod cloud_recovery;
 pub mod github_client;
 pub mod vault;

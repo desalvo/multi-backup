@@ -118,6 +118,20 @@ age-keygen -o "$W/key" >/dev/null 2>&1
 # Dedicated ephemeral signed package and protected role profiles. The lab
 # uses admin only as historical fixture; delegated least privilege is pending.
 MB_TASK_ID=alfresco; MB_TASK_ROOT="$W/signed";mkdir -m 700 "$MB_TASK_ROOT"
+MB_TASK_DIAGNOSTICS="$W/diagnostics";mkdir -m 700 "$MB_TASK_DIAGNOSTICS"
+# Only anonymized enum-based events, never raw worker stderr.
+capture_failure(){
+ local rc=$?
+ if test "$rc" -ne 0;then
+  for f in "$MB_TASK_DIAGNOSTICS"/*/events.jsonl;do
+   test -f "$f" || continue
+   jq -c '{origin,phase,outcome,provider,elapsed_ms}' "$f" >> alfresco-evidence/anonymous-events.jsonl || :
+  done
+ fi
+ cleanup
+ return "$rc"
+}
+trap capture_failure EXIT
 mb_sign_fixture alfresco rust/target/release/libmulti_backup_plugin_alfresco.so "$MB_TASK_ROOT"
 for role in backup-read archive-write recovery-read restore-write;do
  jq -n --arg p "$PASS" '{password:$p}' > "$W/$role.credential"
@@ -136,6 +150,7 @@ test ! -e "$W/input.age"
 # A valid role request with a wrong role profile must be denied.
 if mb_task b-in "$(jq -n --arg p "$W/restore-write.json" --arg n "$SOURCE" --arg f "$PARENT" --arg s "$SHA" --arg r "$RECIPIENT" --arg d "$W/input.age" '{profile:$p,node:$n,parent:$f,bytes:524288,sha256:$s,recipient:$r,destination:$d}')" >/dev/null 2>&1;then echo 'FAIL cross-role profile accepted';exit 1;fi
 test ! -e "$W/input.age"
+echo 'Running signed Alfresco B-In positive acceptance'
 backup "$SHA" > alfresco-evidence/bin.json
 age -d -i "$W/key" "$W/input.age" | cmp "$W/input.bin" -
 if backup "$SHA" >/dev/null 2>&1;then echo 'FAIL duplicate B-In';exit 1;fi
@@ -147,6 +162,7 @@ upload(){
 }
 age-keygen -o "$W/wrong-key" >/dev/null 2>&1
 if upload "$W/wrong-key" >/dev/null 2>&1;then echo 'FAIL wrong B-Out key';exit 1;fi
+echo 'Running signed Alfresco B-Out positive acceptance'
 upload "$W/key" > alfresco-evidence/bout.json
 ARCHIVE_ID=$(jq -er .node_id alfresco-evidence/bout.json)
 jq -e '.encrypted and .create_only and .independent_remote_readback' alfresco-evidence/bout.json
@@ -157,6 +173,7 @@ recover(){
 }
 if recover "$W/wrong-key" >/dev/null 2>&1;then echo 'FAIL wrong R-In key';exit 1;fi
 test ! -e "$W/recovered.age"
+echo 'Running signed Alfresco R-In positive acceptance'
 recover "$W/key" > alfresco-evidence/rin.json
 cmp "$W/input.age" "$W/recovered.age"
 age -d -i "$W/key" "$W/recovered.age" | cmp "$W/input.bin" -
@@ -169,6 +186,7 @@ restore(){
 CONFIRM="NEW-ALFRESCO:$ORIGIN:admin:$PARENT:$NAME"
 if restore "$(printf '%064d' 0)" "$CONFIRM" >/dev/null 2>&1;then echo 'Unsafe digest accepted';exit 1;fi
 if restore "$SHA" wrong-confirmation >/dev/null 2>&1;then echo 'Unsafe confirmation accepted';exit 1;fi
+echo 'Running signed Alfresco R-Out positive acceptance'
 restore "$SHA" "$CONFIRM" > alfresco-evidence/receipt.json
 jq -e '.create_only and .independent_remote_readback and .repository_product_verified' alfresco-evidence/receipt.json
 ID=$(jq -er .node_id alfresco-evidence/receipt.json)

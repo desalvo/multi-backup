@@ -10,7 +10,7 @@ mod linux{
     use super::*;
     use crate::common as c;
     use crate::api as a;
-    use multi_backup_core::protected_config;
+    use multi_backup_core::{protected_config,plugin_diagnostics::{self as diag,Phase}};
     use serde::Deserialize;
     use serde_json::{json,Value};
     use std::{fs::File,path::{Path,PathBuf}};
@@ -27,11 +27,11 @@ mod linux{
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct Output{profile:PathBuf,archive:PathBuf,identity:PathBuf,bytes:u64,sha256:String,parent:String,name:String,confirm:String,rate:Option<u64>}
     fn profile(path:&Path,role:&str,other:&[&Path])->Result<(a::Config,Credential)>{
-        let p:Profile=c::profile(path)?;
+        let p:Profile=diag::observe(Phase::Authorization,Some("alfresco"),||c::profile(path))?;
         if p.access!=role||p.credential==path||other.iter().any(|v|*v==path||*v==p.credential){
             return Err("Distinct role-specific credential and profile required".into());
         }
-        let k:Credential=c::profile(&p.credential)?;
+        let k:Credential=diag::observe(Phase::Authorization,Some("alfresco"),||c::profile(&p.credential))?;
         Ok((a::Config{origin:p.origin,username:p.username},k))
     }
     fn secret(path:&Path)->Result<()>{c::parent(path)?;let _key=Zeroizing::new(protected_config::read_owner_only(path,65536)?);Ok(())}
@@ -39,7 +39,7 @@ mod linux{
         match role{
             1=>{
                 let r:Input=serde_json::from_slice(body)?;
-                let dir=c::parent(&r.destination)?;c::absent(&r.destination)?;
+                let dir=diag::observe(Phase::Verify,Some("alfresco"),||c::parent(&r.destination))?;c::absent(&r.destination)?;
                 let (p,k)=profile(&r.profile,"backup-read",&[&r.destination])?;
                 let b=a::backup_scoped(p,&r.node,&r.parent,r.bytes,&r.sha256,&r.recipient,&r.destination,r.rate,&k.password)?;
                 File::open(dir)?.sync_all()?;
@@ -47,7 +47,7 @@ mod linux{
             }
             3=>{
                 let r:Recovery=serde_json::from_slice(body)?;
-                let dir=c::parent(&r.destination)?;c::absent(&r.destination)?;secret(&r.identity)?;
+                let dir=diag::observe(Phase::Verify,Some("alfresco"),||c::parent(&r.destination))?;c::absent(&r.destination)?;secret(&r.identity)?;
                 let (p,k)=profile(&r.profile,"recovery-read",&[&r.destination,&r.identity])?;
                 a::recover_scoped(p,&r.node,&r.parent,&r.identity,r.bytes,&r.sha256,&r.destination,r.rate,&k.password)?;
                 File::open(dir)?.sync_all()?;

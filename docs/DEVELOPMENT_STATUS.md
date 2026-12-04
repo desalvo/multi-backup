@@ -1,3 +1,9 @@
+## r351 — native cloud protocol extraction and Alfresco failure triage
+
+- r349 exact e183eee: all 29 push workflows passed. r350 Alfresco compilation passed but genuine signed Community execution failed (47282007596), generic worker failure during first positive acceptance, root cause not yet established. Add anonymous phase telemetry in role profile, API request, transfer and encryption paths, fixed-stage CI labels and failure-only enum event evidence. No qualification or unsafe diagnostic disclosure.
+- Extract shared native Google Drive / Graph / Dropbox / Box protocol source from core into signed plugin family. Remove native direct CLI reservation and restore. Google reservation explicitly authorized only via signed B-Out or R-Out with role-specific profile and exact confirmation; no file creation. Bound provider to compiled module identity even inside REST client. Negative tests for role/operation/provider/ambiguous request and obsolete CLI. Preserve other legacy large-file, directory recovery and Dropbox-specific flows until equivalent signed replacement; no bridge removed from inventory in this batch.
+- 29 independent candidates/88 roles, 29 bridges/104 scoped roles, two fully static providers/8 roles plus two iCloud static write roles; 30 planned/82. 202/284 candidate-or-better, 192/284 signed paths. No new READY or release; exact CI and actual account acceptance pending. Bilingual manual source and AgID control evidence updated.
+
 ## r350 — Alfresco protocol extraction and signed real acceptance
 
 - Move native REST protocol from core to independent signed Alfresco module; all four bounded document roles preserved. Remove ambient environment password and old direct CLI dispatch, deny generic rclone Alfresco backup/recovery. Existing age ciphertext format unchanged; old command callers must use signed dynamic-execute with private role profiles. This is a development branch, not production release.

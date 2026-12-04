@@ -1,7 +1,7 @@
 //! Native Google Drive / Microsoft Graph / Dropbox / Box exact-file candidates.
 //! Public provider endpoints only. No fallback to rclone overwrite, no OAuth
 //! token in CLI arguments, no credential forwarding to signed upload/download URLs.
-use crate::execution_policy::{ExecutionLimits,ThrottledReader};
+use multi_backup_core::execution_policy::{ExecutionLimits,ThrottledReader};
 use rand::RngCore;
 use serde::Deserialize;
 use serde_json::{json,Value};
@@ -29,8 +29,8 @@ fn safe_name(s:&str)->bool{
 }
 impl Config{
     pub fn load(path:&Path)->Result<Self>{
-        let raw=Zeroizing::new(crate::protected_config::read_owner_only(path,16384)?);
-        let c:Self=serde_json::from_slice(&raw)?;c.check()?;Ok(c)
+        let raw=Zeroizing::new(multi_backup_core::protected_config::read_owner_only(path,16384)?);
+        let c:Self=serde_json::from_slice(&raw)?;c.check()?;c.module_bound()?;Ok(c)
     }
     fn check(&self)->Result<()>{
         if !matches!(self.provider.as_str(),"google-drive"|"onedrive"|"dropbox"|"box")||
@@ -43,6 +43,9 @@ impl Config{
             return Err("Invalid explicit cloud provider/account/drive/folder/private token file".into())
         }
         Ok(())
+    }
+    fn module_bound(&self)->Result<()>{
+        if self.provider!=crate::PROVIDER{return Err("Cloud provider differs from compiled module identity".into());}Ok(())
     }
     fn confirmation(&self,name:&str,id:Option<&str>)->String{
         format!("NEW-CLOUD:{}:{}:{}:{}:{}:{}",self.provider,self.principal_id,
@@ -58,13 +61,13 @@ fn json_response(r:ureq::Response)->Result<Value>{
 struct Client{agent:ureq::Agent,auth:Zeroizing<String>}
 impl Client{
     fn connect(c:&Config)->Result<Self>{
-        c.check()?;
-        let raw=Zeroizing::new(crate::protected_config::read_owner_only(&c.token_file,16384)?);
+        c.check()?;c.module_bound()?;
+        let raw=Zeroizing::new(multi_backup_core::protected_config::read_owner_only(&c.token_file,16384)?);
         let token=std::str::from_utf8(&raw)?.trim();
         if token.len()<16||token.len()>16000||!token.bytes().all(|b|b.is_ascii_graphic()){
             return Err("Expected private short-lived OAuth access token".into())
         }
-        Ok(Self{agent:crate::http_tls::agent_builder().timeout_connect(Duration::from_secs(20))
+        Ok(Self{agent:multi_backup_core::http_tls::agent_builder().timeout_connect(Duration::from_secs(20))
             .timeout_read(Duration::from_secs(180)).timeout_write(Duration::from_secs(180)).redirects(0).build(),
             auth:Zeroizing::new(format!("Bearer {token}"))})
     }
@@ -156,7 +159,7 @@ fn verify_content(r:ureq::Response,bytes:u64,expected:&str,limits:&ExecutionLimi
     Ok(())
 }
 pub fn reserve_google_id(c:Config,confirm:&str)->Result<Value>{
-    if c.provider!="google-drive"||confirm!=format!("RESERVE-GOOGLE-ID:{}:{}",c.principal_id,c.parent_id){
+    if crate::PROVIDER!="google-drive"||c.provider!="google-drive"||confirm!=format!("RESERVE-GOOGLE-ID:{}:{}",c.principal_id,c.parent_id){
         return Err("Exact Google account/folder reservation confirmation required".into())
     }
     let client=Client::connect(&c)?;client.verify_target(&c)?;
@@ -235,11 +238,6 @@ fn graph_restore(client:&Client,c:&Config,name:&str,data:&[u8],expected:&str,lim
     verify_content(r,bytes,expected,limits)?;
     Ok(id.into())
 }
-pub fn restore(c:Config,archive:&Path,identity:&Path,bytes:u64,sha:&str,name:&str,new_id:Option<&str>,confirm:&str,rate:Option<u64>)->Result<Value>{
-    // Keep the legacy CLI limited to its historical native providers.
-    if !matches!(c.provider.as_str(),"google-drive"|"onedrive"){return Err("Use authorized signed native cloud plugin".into())}
-    signed_restore(c,archive,identity,bytes,sha,name,new_id,confirm,rate)
-}
 pub fn signed_restore(c:Config,archive:&Path,identity:&Path,bytes:u64,sha:&str,name:&str,new_id:Option<&str>,confirm:&str,rate:Option<u64>)->Result<Value>{
     c.check()?;
     if !safe_name(name)||bytes==0||bytes>MAX||
@@ -247,9 +245,9 @@ pub fn signed_restore(c:Config,archive:&Path,identity:&Path,bytes:u64,sha:&str,n
         (c.provider!="google-drive"&&new_id.is_some())||confirm!=c.confirmation(name,new_id){
         return Err("Exact cloud account/drive/folder/new-object confirmation required".into())
     }
-    let expected=crate::cloud_drive::backup_digest(sha)?;
+    let expected=multi_backup_core::cloud_drive::backup_digest(sha)?;
     let limits=ExecutionLimits{max_transfer_bytes_per_sec:rate,..Default::default()};limits.check_host()?;
-    let data=crate::cloud_drive::decrypt_pinned_raw(archive,identity,bytes,&expected)?;
+    let data=multi_backup_core::cloud_drive::decrypt_pinned_raw(archive,identity,bytes,&expected)?;
     let client=Client::connect(&c)?;client.verify_target(&c)?;
     let id=create_object(&client,&c,new_id,name,data.as_slice(),&expected,&limits)?;
     let (pin,_)=metadata(&client,&c,&id)?;
@@ -356,13 +354,13 @@ fn download(client:&Client,c:&Config,id:&str,pin:&Pin,v:&Value)->Result<ureq::Re
 }
 fn read_exact(client:&Client,c:&Config,id:&str,version:&str,bytes:u64,sha:&str,limits:&ExecutionLimits,cap:u64)->Result<Zeroizing<Vec<u8>>>{
     if bytes==0||bytes>cap||!version_token(version){return Err("Invalid pinned native cloud object size/version".into())}
-    let digest=crate::cloud_drive::backup_digest(sha)?;
+    let digest=multi_backup_core::cloud_drive::backup_digest(sha)?;
     client.verify_folder(c,false)?;
     let (pin,v)=metadata(client,c,id)?;
     if pin.version!=version||pin.bytes!=bytes{return Err("Cloud version/size mismatch".into())}
     let r=download(client,c,id,&pin,&v)?;
     let mut data=Zeroizing::new(Vec::with_capacity(bytes as usize));
-    crate::https_object::pinned_copy(ThrottledReader::new(r.into_reader(),limits.clone())?,&mut *data,bytes,&digest)?;
+    multi_backup_core::https_object::pinned_copy(ThrottledReader::new(r.into_reader(),limits.clone())?,&mut *data,bytes,&digest)?;
     let (after,_)=metadata(client,c,id)?;
     if after!=pin{return Err("Cloud object identity changed during transfer".into())}
     client.verify_folder(c,false)?;
@@ -421,18 +419,18 @@ fn create_object(client:&Client,c:&Config,new_id:Option<&str>,name:&str,data:&[u
 /// verify the pinned provider version twice before publishing the local file.
 pub fn signed_read(c:Config,id:&str,version:&str,bytes:u64,sha:&str,dest:&Path,recipient:Option<&str>,identity:Option<&Path>,rate:Option<u64>)->Result<Value>{
     let limits=ExecutionLimits{max_transfer_bytes_per_sec:rate,..Default::default()};limits.check_host()?;
-    crate::cloud_drive::private_new_target(dest)?;
+    multi_backup_core::cloud_drive::private_new_target(dest)?;
     let client=Client::connect(&c)?;
-    let digest=crate::cloud_drive::backup_digest(sha)?;
+    let digest=multi_backup_core::cloud_drive::backup_digest(sha)?;
     match (recipient,identity){
         (Some(recipient),None)=>{
             let data=read_exact(&client,&c,id,version,bytes,&digest,&limits,8*1024*1024)?;
-            let (n,h)=crate::https_object::encrypt_reader(Cursor::new(data.as_slice()),bytes,&digest,recipient,dest)?;
+            let (n,h)=multi_backup_core::https_object::encrypt_reader(Cursor::new(data.as_slice()),bytes,&digest,recipient,dest)?;
             Ok(json!({"plugin":c.provider,"direction":"b-in","encrypted":true,"source_bytes":bytes,"ciphertext_bytes":n,"ciphertext_sha256":h,"version_verified":true}))
         }
         (None,Some(identity))=>{
             let data=read_exact(&client,&c,id,version,bytes,&digest,&limits,16*1024*1024)?;
-            crate::https_object::recover_reader(Cursor::new(data.as_slice()),bytes,&digest,identity,dest)?;
+            multi_backup_core::https_object::recover_reader(Cursor::new(data.as_slice()),bytes,&digest,identity,dest)?;
             Ok(json!({"plugin":c.provider,"direction":"r-in","age_authenticated":true,"ciphertext_bytes":bytes,"ciphertext_sha256":digest,"version_verified":true}))
         }
         _=>Err("Exactly one input or recovery key role required".into())
@@ -449,13 +447,13 @@ pub fn signed_archive_output(c:Config,archive:&Path,identity:&Path,bytes:u64,sha
         (c.provider=="google-drive"&&!new_id.is_some_and(safe_id))||(c.provider!="google-drive"&&new_id.is_some())||
         confirm!=c.confirmation(name,new_id){return Err("Exact cloud ciphertext target required".into())}
     let limits=ExecutionLimits{max_transfer_bytes_per_sec:rate,..Default::default()};limits.check_host()?;
-    let expected=crate::cloud_drive::backup_digest(sha)?;
+    let expected=multi_backup_core::cloud_drive::backup_digest(sha)?;
     let mut data=Zeroizing::new(Vec::with_capacity(bytes as usize));
-    crate::https_object::pinned_copy(crate::cloud_drive::private_cipher(archive)?,&mut *data,bytes,&expected)?;
+    multi_backup_core::https_object::pinned_copy(multi_backup_core::cloud_drive::private_cipher(archive)?,&mut *data,bytes,&expected)?;
     let temp=tempfile::tempdir()?;let sealed=temp.path().join("verified.age");
     use std::io::Write;
-    let mut f=crate::cloud_drive::create_private_cipher(&sealed)?;f.write_all(data.as_slice())?;f.sync_all()?;drop(f);
-    crate::cloud_drive::auth_age(&sealed,identity)?;
+    let mut f=multi_backup_core::cloud_drive::create_private_cipher(&sealed)?;f.write_all(data.as_slice())?;f.sync_all()?;drop(f);
+    multi_backup_core::cloud_drive::auth_age(&sealed,identity)?;
     let client=Client::connect(&c)?;client.verify_target(&c)?;
     let id=create_object(&client,&c,new_id,name,data.as_slice(),&expected,&limits)?;
     let (pin,_)=metadata(&client,&c,&id)?;
@@ -475,10 +473,11 @@ mod tests{
         let c=Config{provider:"dropbox".into(),principal_id:"dbid:account123".into(),parent_id:"id:folder123".into(),drive_id:None,token_file:"/private/token".into()};
         assert!(c.check().is_ok());assert!(file_id(&c,"id:file123"));assert!(!file_id(&c,"/some/path"));
     }
-    #[test]fn new_expansion_provider_cannot_use_legacy_static_restore(){
-        let c=Config{provider:"box".into(),principal_id:"123".into(),parent_id:"456".into(),drive_id:None,token_file:"/private/token".into()};
-        let result=restore(c,Path::new("/no/archive.age"),Path::new("/no/key"),1,&"a".repeat(64),"restored-a",None,"WRONG",None);
-        assert!(result.unwrap_err().to_string().contains("authorized signed"));
+    #[test]fn compiled_module_identity_is_not_a_request_parameter(){
+        for id in ["google-drive","onedrive","dropbox","box"]{
+            let c=Config{provider:id.into(),principal_id:"fixture".into(),parent_id:"folder".into(),drive_id:None,token_file:"/private/token".into()};
+            assert_eq!(c.module_bound().is_ok(),id==crate::PROVIDER);
+        }
     }
     #[test]fn safe_cloud_boundaries(){
         assert!(safe_id("b!ABC-123"));assert!(!safe_id("../abc"));assert!(!safe_id("a%2fb"));

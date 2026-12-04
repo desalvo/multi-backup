@@ -20,13 +20,13 @@
   },
   "dropbox": {
     "it": {
-      "source": "File/account Dropbox, ID e revisione esatti; token dell'utente con scope minimo. r346: modulo dinamico firmato Linux via API native, profilo per ruolo {provider,access,config}, account e cartella fissati, token breve in file privato distinto.",
+      "source": "File/account Dropbox, ID e revisione esatti; token dell'utente con scope minimo. r346: modulo dinamico firmato Linux via API native, profilo per ruolo {provider,access,config}, account e cartella fissati, token breve in file privato distinto. API REST estratta dal Core; le altre funzioni Dropbox legacy restano separate.",
       "backup": "Per acquisire usa il percorso Dropbox dedicato; per deposito invia solo archivio age verificato a nome nuovo e conserva ricevuta ID/rev/hash. B-In/R-In richiedono ID, versione (Drive version, Graph eTag o Dropbox rev), byte e SHA256; verifica metadati prima e dopo GET, age senza spool plaintext. B-Out archivio age autenticato, nome archive-*.age, max 16 MiB, creazione nativa e readback.",
       "restore": "Recupera la revisione fissata con la ricevuta, verifica hash e decifra in nuova directory; restore remoto solo preview. R-Out max 8 MiB e nome restored-*, conferma NEW-CLOUD:provider:principal:drive-or--:parent:name:reserved-id-or--; Drive richiede ID riservato, Graph conflictBehavior=fail, Dropbox add/strict_conflict/no autorename. Nessun token su URL di download preautorizzati. Collaudi con account reali pendenti.",
       "retention": "Conserva ricevuta e revisione; nessuna eliminazione remota automatica certificata."
     },
     "en": {
-      "source": "Dropbox file/account, exact ID and revision; user's least-scope token. r346: signed Linux dynamic module using native APIs, role-specific {provider,access,config} profile, pinned account and folder, separate private short-lived token file.",
+      "source": "Dropbox file/account, exact ID and revision; user's least-scope token. r346: signed Linux dynamic module using native APIs, role-specific {provider,access,config} profile, pinned account and folder, separate private short-lived token file. Native REST extracted from core; other legacy Dropbox functions remain separate.",
       "backup": "Use dedicated Dropbox source path; for storage upload verified age archive at a new name and retain ID/rev/hash receipt. B-In/R-In require file ID, version (Drive version, Graph eTag or Dropbox rev), bytes and SHA256; metadata before/after GET, age without plaintext spool. B-Out authenticated age archive, archive-*.age name, max 16 MiB, native create and readback.",
       "restore": "Recover pinned revision with receipt, verify hashes and decrypt to a new directory; remote restore is preview. R-Out max 8 MiB, restored-* name, NEW-CLOUD:provider:principal:drive-or--:parent:name:reserved-id-or-- confirmation; Drive reserved ID, Graph conflictBehavior=fail, Dropbox add/strict_conflict/no autorename. No OAuth forwarding to preauthorized content URLs. Real account qualification pending.",
       "retention": "Keep receipt and revision; no certified automatic remote deletion."
@@ -60,41 +60,40 @@
     "it": {
       "source": "File binario Drive, account OAuth/rclone privato e SHA-256 attestato; non conversione Docs. r346: modulo dinamico firmato Linux via API native, profilo per ruolo {provider,access,config}, account e cartella fissati, token breve in file privato distinto.",
       "backup": "Importa file esatto in .age; carica solo archivio cifrato in directory remota autorizzata, verifica readback. B-In/R-In richiedono ID, versione (Drive version, Graph eTag o Dropbox rev), byte e SHA256; verifica metadati prima e dopo GET, age senza spool plaintext. B-Out archivio age autenticato, nome archive-*.age, max 16 MiB, creazione nativa e readback.",
-      "restore": "Recupera oggetto cifrato con digest; estrai localmente. Restore nativo Drive non disponibile. Candidato nativo: google-drive-reserve-id fissa un ID nuovo (i nomi Drive non sono unici), cloud-native-restore usa POST create con ID riservato, account permissionId e cartella fissati, SHA e byte del file .age decifrato (max 8 MiB) e GET indipendente. Token OAuth breve in file privato, niente PATCH o overwrite. Collaudo account reale necessario. R-Out max 8 MiB e nome restored-*, conferma NEW-CLOUD:provider:principal:drive-or--:parent:name:reserved-id-or--; Drive richiede ID riservato, Graph conflictBehavior=fail, Dropbox add/strict_conflict/no autorename. Nessun token su URL di download preautorizzati. Collaudi con account reali pendenti.",
+      "restore": "Recupera oggetto cifrato con digest; estrai localmente. Restore nativo Drive non disponibile. Candidato nativo: dynamic-execute con operation=reserve-id fissa un ID nuovo (i nomi Drive non sono unici), dynamic-execute r-out usa POST create con ID riservato, account permissionId e cartella fissati, SHA e byte del file .age decifrato (max 8 MiB) e GET indipendente. Token OAuth breve in file privato, niente PATCH o overwrite. Collaudo account reale necessario. R-Out max 8 MiB e nome restored-*, conferma NEW-CLOUD:provider:principal:drive-or--:parent:name:reserved-id-or--; Drive richiede ID riservato, Graph conflictBehavior=fail, Dropbox add/strict_conflict/no autorename. Nessun token su URL di download preautorizzati. Collaudi con account reali pendenti. Le operazioni API native richiedono ora il modulo firmato; gli altri percorsi legacy restano separati. Riservare ID tramite b-out o r-out con JSON {profile,operation:\"reserve-id\",confirm:\"RESERVE-GOOGLE-ID:PRINCIPAL:PARENT\"}; non crea un file.",
       "retention": "Conserva path, digest e ricevuta; non usare eliminazione remota come GC dei chunk."
     },
     "en": {
       "source": "Drive binary file, private OAuth/rclone account and independently attested SHA-256; not Docs conversion. r346: signed Linux dynamic module using native APIs, role-specific {provider,access,config} profile, pinned account and folder, separate private short-lived token file.",
       "backup": "Import exact file to .age; upload encrypted archive only to authorized remote directory and verify readback. B-In/R-In require file ID, version (Drive version, Graph eTag or Dropbox rev), bytes and SHA256; metadata before/after GET, age without plaintext spool. B-Out authenticated age archive, archive-*.age name, max 16 MiB, native create and readback.",
-      "restore": "Recover ciphertext by digest and extract locally; native Drive restore unavailable. Native candidate: google-drive-reserve-id allocates a new ID (Drive names are not unique), cloud-native-restore uses POST create with reserved ID, pinned account permissionId and folder, pinned decrypted age bytes/SHA (8 MiB max), independent GET. Short-lived OAuth token in private file, no PATCH/overwrite. Real account acceptance required. R-Out max 8 MiB, restored-* name, NEW-CLOUD:provider:principal:drive-or--:parent:name:reserved-id-or-- confirmation; Drive reserved ID, Graph conflictBehavior=fail, Dropbox add/strict_conflict/no autorename. No OAuth forwarding to preauthorized content URLs. Real account qualification pending.",
+      "restore": "Recover ciphertext by digest and extract locally; native Drive restore unavailable. Native candidate: dynamic-execute with operation=reserve-id allocates a new ID (Drive names are not unique), dynamic-execute r-out uses POST create with reserved ID, pinned account permissionId and folder, pinned decrypted age bytes/SHA (8 MiB max), independent GET. Short-lived OAuth token in private file, no PATCH/overwrite. Real account acceptance required. R-Out max 8 MiB, restored-* name, NEW-CLOUD:provider:principal:drive-or--:parent:name:reserved-id-or-- confirmation; Drive reserved ID, Graph conflictBehavior=fail, Dropbox add/strict_conflict/no autorename. No OAuth forwarding to preauthorized content URLs. Real account qualification pending. Native API operations now require the signed module; other legacy routes remain separate. Reserve ID via b-out or r-out with JSON {profile,operation:\"reserve-id\",confirm:\"RESERVE-GOOGLE-ID:PRINCIPAL:PARENT\"}; does not create a file.",
       "retention": "Keep path, digest and receipt; never use remote deletion as chunk GC."
     },
     "commands": [
       "cloud-file-import",
       "cloud-file-upload",
       "cloud-file-recover",
-      "google-drive-reserve-id",
-      "cloud-native-restore"
+      "dynamic-execute"
     ]
   },
   "onedrive": {
     "it": {
       "source": "File OneDrive/SharePoint, account OAuth/rclone personale, path e hash esatti. r346: modulo dinamico firmato Linux via API native, profilo per ruolo {provider,access,config}, account e cartella fissati, token breve in file privato distinto.",
       "backup": "Importa un file binario con digest attestato; deposito con nome nuovo e verifica indipendente. B-In/R-In richiedono ID, versione (Drive version, Graph eTag o Dropbox rev), byte e SHA256; verifica metadati prima e dopo GET, age senza spool plaintext. B-Out archivio age autenticato, nome archive-*.age, max 16 MiB, creazione nativa e readback.",
-      "restore": "Recupera archivio cifrato fissato e decifra localmente; niente restore nativo su SharePoint. Candidato nativo: cloud-native-restore con account/drive/cartella fissati, sessione Microsoft Graph conflictBehavior=fail, nuovo file e verifica GET tramite URL preautorizzato senza inoltrare token. Max 8 MiB; token breve in file protetto. Collaudo account reale necessario. R-Out max 8 MiB e nome restored-*, conferma NEW-CLOUD:provider:principal:drive-or--:parent:name:reserved-id-or--; Drive richiede ID riservato, Graph conflictBehavior=fail, Dropbox add/strict_conflict/no autorename. Nessun token su URL di download preautorizzati. Collaudi con account reali pendenti.",
+      "restore": "Recupera archivio cifrato fissato e decifra localmente; niente restore nativo su SharePoint. Candidato nativo: dynamic-execute r-out con account/drive/cartella fissati, sessione Microsoft Graph conflictBehavior=fail, nuovo file e verifica GET tramite URL preautorizzato senza inoltrare token. Max 8 MiB; token breve in file protetto. Collaudo account reale necessario. R-Out max 8 MiB e nome restored-*, conferma NEW-CLOUD:provider:principal:drive-or--:parent:name:reserved-id-or--; Drive richiede ID riservato, Graph conflictBehavior=fail, Dropbox add/strict_conflict/no autorename. Nessun token su URL di download preautorizzati. Collaudi con account reali pendenti. Le operazioni API native richiedono ora il modulo firmato; gli altri percorsi legacy restano separati.",
       "retention": "Conserva ricevute e versioni necessarie; policy tenant separate."
     },
     "en": {
       "source": "OneDrive/SharePoint file, personal OAuth/rclone account, exact path and digest. r346: signed Linux dynamic module using native APIs, role-specific {provider,access,config} profile, pinned account and folder, separate private short-lived token file.",
       "backup": "Import one attested binary file; store under a new name with independent verification. B-In/R-In require file ID, version (Drive version, Graph eTag or Dropbox rev), bytes and SHA256; metadata before/after GET, age without plaintext spool. B-Out authenticated age archive, archive-*.age name, max 16 MiB, native create and readback.",
-      "restore": "Recover pinned ciphertext and decrypt locally; no native SharePoint restore. Native candidate: cloud-native-restore pins account/drive/folder, Microsoft Graph upload session conflictBehavior=fail, new file and independent GET through preauthorized URL without forwarding token. 8 MiB bound, short-lived token in protected file. Real account acceptance required. R-Out max 8 MiB, restored-* name, NEW-CLOUD:provider:principal:drive-or--:parent:name:reserved-id-or-- confirmation; Drive reserved ID, Graph conflictBehavior=fail, Dropbox add/strict_conflict/no autorename. No OAuth forwarding to preauthorized content URLs. Real account qualification pending.",
+      "restore": "Recover pinned ciphertext and decrypt locally; no native SharePoint restore. Native candidate: dynamic-execute r-out pins account/drive/folder, Microsoft Graph upload session conflictBehavior=fail, new file and independent GET through preauthorized URL without forwarding token. 8 MiB bound, short-lived token in protected file. Real account acceptance required. R-Out max 8 MiB, restored-* name, NEW-CLOUD:provider:principal:drive-or--:parent:name:reserved-id-or-- confirmation; Drive reserved ID, Graph conflictBehavior=fail, Dropbox add/strict_conflict/no autorename. No OAuth forwarding to preauthorized content URLs. Real account qualification pending. Native API operations now require the signed module; other legacy routes remain separate.",
       "retention": "Keep required receipts and versions; tenant policies are separate."
     },
     "commands": [
       "cloud-file-import",
       "cloud-file-upload",
       "cloud-file-recover",
-      "cloud-native-restore"
+      "dynamic-execute"
     ]
   },
   "posix": {
@@ -327,13 +326,13 @@
     "it": {
       "source": "Modulo Alfresco REST indipendente firmato Linux. Profilo privato {origin,username,access,credential}, credenziale JSON {password} separata per ruolo. HTTPS verificato, UUID nodo/cartella, byte e SHA256 indipendenti. Nessuna password ambientale.",
       "backup": "dynamic-execute b-in: documento esatto (8 MiB), nuovo age locale. b-out: ciphertext autenticato (16 MiB), nome archive-*.age nuovo, conferma NEW-ALFRESCO-ARCHIVE:ORIGIN:USER:PARENT:NAME, rilettura indipendente. Nessun fallback statico.",
-      "restore": "dynamic-execute r-in: UUID e digest del ciphertext, chiave age e nuova destinazione. r-out: nuovo restored-* con conferma NEW-ALFRESCO:ORIGIN:USER:PARENT:NAME e verifica indipendente. Evidenza Community precedente storica; qualifica firmata e privilegi delegati pendenti.",
+      "restore": "dynamic-execute r-in: UUID e digest del ciphertext, chiave age e nuova destinazione. r-out: nuovo restored-* con conferma NEW-ALFRESCO:ORIGIN:USER:PARENT:NAME e verifica indipendente. Evidenza Community precedente storica; qualifica firmata e privilegi delegati pendenti. Primo collaudo firmato r350 fallito; nuova diagnostica anonima per fase, qualificazione pendente.",
       "retention": "Conserva UUID, byte/hash e ricevute; retention store non elimina nodi o versioni Alfresco."
     },
     "en": {
       "source": "Independent signed Linux Alfresco REST module. Private {origin,username,access,credential} profile, separate per-role {password} JSON credential. Verified HTTPS, node/parent UUID, independent bytes and SHA256. No ambient password.",
       "backup": "dynamic-execute b-in: exact document (8 MiB), new local age. b-out: authenticated ciphertext (16 MiB), new archive-*.age name, confirmation NEW-ALFRESCO-ARCHIVE:ORIGIN:USER:PARENT:NAME, independent readback. No static fallback.",
-      "restore": "dynamic-execute r-in: ciphertext UUID/digest, age key and new destination. r-out: new restored-* with NEW-ALFRESCO:ORIGIN:USER:PARENT:NAME confirmation and independent verification. Previous Community evidence historical; signed qualification and delegated privileges pending.",
+      "restore": "dynamic-execute r-in: ciphertext UUID/digest, age key and new destination. r-out: new restored-* with NEW-ALFRESCO:ORIGIN:USER:PARENT:NAME confirmation and independent verification. Previous Community evidence historical; signed qualification and delegated privileges pending. First signed r350 acceptance failed; new anonymous phase diagnostics, qualification pending.",
       "retention": "Keep UUID, byte/hash and receipt; store retention does not delete Alfresco nodes or versions."
     },
     "commands": [
