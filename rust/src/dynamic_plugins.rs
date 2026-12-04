@@ -117,7 +117,7 @@ impl Policy{
 pub const MIGRATED_CATALOG_IDS:&[&str]=&["mail-server","tape-library","postgresql","mysql","oracle","alfresco"];
 /// Explicit development-only signed task candidates. They never replace or
 /// fall back to a static dispatch automatically; production gate blocks bridges.
-pub const BRIDGE_CATALOG_IDS:&[&str]=&["posix","nfs","smb","cephfs","glusterfs","lustre","sshfs","gpfs","ssh","s3","webdav","owncloud","nextcloud","iscsi","fc","lvm","nvmeof","rbd","proxmox","pbs","vmware","ovirt","google-drive","onedrive","dropbox","github","kubernetes","anti-ransomware-vault","icloud","hdfs"];
+pub const BRIDGE_CATALOG_IDS:&[&str]=&["posix","nfs","smb","cephfs","glusterfs","lustre","sshfs","gpfs","ssh","s3","webdav","owncloud","nextcloud","iscsi","fc","lvm","nvmeof","rbd","proxmox","pbs","vmware","ovirt","google-drive","onedrive","dropbox","github","kubernetes","anti-ransomware-vault","icloud","hdfs","afs"];
 /// Reserved approved expansion IDs. Empty roles are intentionally denied
 /// until a real independent module is implemented. Third-party IDs outside
 /// the product catalog remain subject to normal signed local approval.
@@ -186,7 +186,7 @@ fn catalog_role_allowed(m:&Manifest)->bool{
         "alfresco"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out")),
         "tape-library"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-out"|"r-in")),
         "vmware"|"ovirt"|"github"|"kubernetes"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-out")),
-        "icloud"|"hdfs"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-in")),
+        "icloud"|"hdfs"|"afs"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-in")),
         "anti-ransomware-vault"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-out"|"r-in")),
         id if BRIDGE_CATALOG_IDS.contains(&id)=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out")),
         _=>false,

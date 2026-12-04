@@ -89,7 +89,10 @@
         "rust/plugins/kdrive/src/lib.rs",
         "scripts/ci/signed-kdrive-boundaries.sh",
         "rust/plugins/hdfs/src/lib.rs",
-        "scripts/ci/signed-service-boundaries.sh"
+        "scripts/ci/signed-service-boundaries.sh",
+        "rust/plugins/afs/src/lib.rs",
+        "scripts/ci/test-hdfs-r242.sh",
+        ".github/workflows/hdfs-live-r242.yml"
       ],
       "review": null
     },
@@ -134,7 +137,10 @@
         "rust/plugins/remote-file-common/adapter.rs",
         "rust/plugins/kdrive/src/lib.rs",
         "scripts/ci/signed-kdrive-boundaries.sh",
-        "rust/plugins/hdfs/src/lib.rs"
+        "rust/plugins/hdfs/src/lib.rs",
+        "rust/plugins/afs/src/lib.rs",
+        "scripts/ci/test-hdfs-r242.sh",
+        ".github/workflows/hdfs-live-r242.yml"
       ],
       "review": null
     },
@@ -163,7 +169,10 @@
         "rust/plugins/remote-file-common/adapter.rs",
         "rust/plugins/kdrive/src/lib.rs",
         "scripts/ci/signed-kdrive-boundaries.sh",
-        "rust/plugins/hdfs/src/lib.rs"
+        "rust/plugins/hdfs/src/lib.rs",
+        "rust/plugins/afs/src/lib.rs",
+        "scripts/ci/test-hdfs-r242.sh",
+        ".github/workflows/hdfs-live-r242.yml"
       ],
       "review": null
     },
@@ -240,7 +249,10 @@
         "rust/plugins/remote-file-common/adapter.rs",
         "rust/plugins/kdrive/src/lib.rs",
         "scripts/ci/signed-kdrive-boundaries.sh",
-        "rust/plugins/hdfs/src/lib.rs"
+        "rust/plugins/hdfs/src/lib.rs",
+        "rust/plugins/afs/src/lib.rs",
+        "scripts/ci/test-hdfs-r242.sh",
+        ".github/workflows/hdfs-live-r242.yml"
       ],
       "review": null
     },

@@ -17,7 +17,8 @@ mod linux{
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct Profile{
         provider:String,access:String,namenode:String,port:u16,realm:String,kdc:String,
-        principal:String,cache:PathBuf,cache_sha256:String,ram_stage:PathBuf
+        principal:String,cache:PathBuf,cache_sha256:String,ram_stage:PathBuf,
+        #[serde(default)]service_host:Option<String>
     }
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct Request{profile:PathBuf,remote:String,bytes:u64,sha256:String,destination:PathBuf,
@@ -35,6 +36,12 @@ mod linux{
             !fqdn(&p.namenode)||!fqdn(&p.kdc)||p.port==0||!realm(&p.realm)||
             !p.principal.split_once('@').is_some_and(|(user,r)|account(user)&&r==p.realm){
             return Err("Explicit HDFS NameNode, realm, KDC and role identity required".into());
+        }
+        // A loopback-only integration fixture uses hdfs/localhost as its
+        // real Kerberos SPN while the transport endpoint is 127.0.0.1.
+        // No production endpoint may silently select a different SPN.
+        if p.service_host.as_deref().is_some_and(|h|h!=p.namenode.as_str()&&!(p.namenode=="127.0.0.1"&&h=="localhost")){
+            return Err("HDFS service host differs from pinned NameNode".into());
         }
         cloud_drive::backup_digest(&p.cache_sha256)?;Ok(())
     }
@@ -59,7 +66,7 @@ mod linux{
         c::write_new(&ticket,cache)?;
         // Generate rather than load arbitrary INI options, realms or includes.
         c::write_new(&krb,format!("[libdefaults]\n default_realm = {}\n dns_lookup_kdc = false\n dns_lookup_realm = false\n rdns = false\n forwardable = false\n[realms]\n {} = {{\n kdc = {}\n }}\n",p.realm,p.realm,p.kdc).as_bytes())?;
-        c::write_new(&cfg,format!("[hdfs]\ntype = hdfs\nnamenode = {}:{}\nservice_principal_name = hdfs/{}\ndata_transfer_protection = privacy\n",p.namenode,p.port,p.namenode).as_bytes())?;
+        c::write_new(&cfg,format!("[hdfs]\ntype = hdfs\nnamenode = {}:{}\nservice_principal_name = hdfs/{}\ndata_transfer_protection = privacy\n",p.namenode,p.port,p.service_host.as_deref().unwrap_or(&p.namenode)).as_bytes())?;
         let cache_name=format!("FILE:{}",ticket.display());
         let mut list=Command::new("/usr/bin/klist");list.env_clear().env("LC_ALL","C").env("KRB5_CONFIG",&krb)
             .arg("-c").arg(&cache_name);
@@ -117,6 +124,9 @@ mod linux{
               "namenode":"nn.example.invalid","port":8020,"realm":"EXAMPLE.INVALID","kdc":"kdc.example.invalid",
               "principal":"backup@EXAMPLE.INVALID","cache":"/private/cache","cache_sha256":"a".repeat(64),"ram_stage":"/private/ram"})).unwrap();
             assert!(valid_profile(&p,1).is_ok());assert!(valid_profile(&p,3).is_err());
+            p.service_host=Some("localhost".into());assert!(valid_profile(&p,1).is_err());
+            p.namenode="127.0.0.1".into();assert!(valid_profile(&p,1).is_ok());
+            p.namenode="nn.example.invalid".into();p.service_host=None;
             p.namenode="nn.example.invalid\nusername=root".into();assert!(valid_profile(&p,1).is_err());
             p.namenode="nn.example.invalid".into();p.principal="backup@OTHER.INVALID".into();assert!(valid_profile(&p,1).is_err());
             let mut r:Request=serde_json::from_value(json!({"profile":"/x/p","remote":"hdfs:folder/a.age","bytes":3,

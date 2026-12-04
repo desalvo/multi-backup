@@ -270,7 +270,7 @@ fn migrated_catalog_id_accepts_only_its_removed_roles_and_other_ids_remain_reser
         let (policy,_)=named_fixture(&root,1,name,vec!["b-out".into()]);
         assert!(dp::verify(&root,name,&policy).is_err());
     }
-    let (policy,_)=named_fixture(&root,1,"afs",vec!["b-in".into()]);
+    let (policy,_)=named_fixture(&root,1,"afs",vec!["b-out".into()]);
     assert!(dp::verify(&root,"afs",&policy).is_err());
 }
 
@@ -356,7 +356,7 @@ fn signed_lifecycle_is_atomic_exact_and_separate_from_policy(){
 fn mounted_bridge_ids_are_explicit_and_never_implicitly_qualified(){
     for &name in dp::BRIDGE_CATALOG_IDS{
         let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
-        let roles=if matches!(name,"vmware"|"ovirt"|"github"|"kubernetes"){vec!["b-in".into(),"r-out".into()]}else if name=="anti-ransomware-vault"{vec!["b-out".into(),"r-in".into()]}else if matches!(name,"icloud"|"hdfs"){vec!["b-in".into(),"r-in".into()]}else{vec!["b-in".into(),"b-out".into(),"r-in".into(),"r-out".into()]};
+        let roles=if matches!(name,"vmware"|"ovirt"|"github"|"kubernetes"){vec!["b-in".into(),"r-out".into()]}else if name=="anti-ransomware-vault"{vec!["b-out".into(),"r-in".into()]}else if matches!(name,"icloud"|"hdfs"|"afs"){vec!["b-in".into(),"r-in".into()]}else{vec!["b-in".into(),"b-out".into(),"r-in".into(),"r-out".into()]};
         let (policy,_)=named_fixture(&root,1,name,roles);
         assert!(dp::verify(&root,name,&policy).is_ok());assert!(!dp::MIGRATED_CATALOG_IDS.contains(&name));
     }
@@ -421,5 +421,14 @@ fn hdfs_bridge_denies_remote_write_roles(){
     for role in ["b-out","r-out"]{
         let (policy,_)=named_fixture(&root,1,"hdfs",vec![role.into()]);assert!(dp::verify(&root,"hdfs",&policy).is_err());
         fs::remove_dir_all(root.join("hdfs")).unwrap();
+    }
+}
+
+#[test]
+fn afs_bridge_denies_remote_write_roles(){
+    let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
+    for role in ["b-out","r-out"]{
+        let (policy,_)=named_fixture(&root,1,"afs",vec![role.into()]);assert!(dp::verify(&root,"afs",&policy).is_err());
+        fs::remove_dir_all(root.join("afs")).unwrap();
     }
 }

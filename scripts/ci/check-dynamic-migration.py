@@ -137,8 +137,8 @@ def main():
             assert set(scoped_roles) < set(p["roles"]), p
             # Explicit, code-checked partial scope. Never count unimplemented
             # signed roles as migrated simply because the module exists.
-            assert p["id"] in {"icloud","hdfs"} and set(scoped_roles) == {"b-in", "r-in"}, p
-            assert '"icloud"|"hdfs"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-in"))' in broker
+            assert p["id"] in {"icloud","hdfs","afs"} and set(scoped_roles) == {"b-in", "r-in"}, p
+            assert '"icloud"|"hdfs"|"afs"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-in"))' in broker
         counts[state] += len(scoped_roles)
         if "dynamic_roles" in p:
             counts["static_pending"] += len(p["roles"]) - len(scoped_roles)

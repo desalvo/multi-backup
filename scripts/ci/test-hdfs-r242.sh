@@ -14,6 +14,7 @@ evidence="$root/hdfs-evidence"
 cleanup(){
   docker logs "$ct" > "$evidence/hdfs-server.log" 2>&1 || :
   docker rm -f "$ct" >/dev/null 2>&1 || :
+  if mountpoint -q "$work/ram"; then sudo umount "$work/ram" || { echo 'HDFS private RAM unmount failed' >&2; return 1; }; fi
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -146,6 +147,36 @@ echo 'PASS genuine native HDFS R-Out, Kerberos principal, exclusive NameNode cre
   printf '%s\n' "$GITHUB_SHA" > "$evidence/SOURCE_SHA"
   exit 0
 fi
+# The real signed module executes in the disposable host with a fresh,
+# role-specific copy of the real KDC ticket cache. No fake Hadoop/rclone.
+mkdir -m 700 "$work/ram"
+sudo mount -t ramfs ramfs "$work/ram"
+sudo chown "$(id -u):$(id -g)" "$work/ram"
+chmod 0700 "$work/ram"
+CLI="$cli"
+MB_TASK_HOST="$root/rust/target/debug/multi-backup-plugin-host"
+source "$root/scripts/ci/signed-task-fixture.sh"
+MB_TASK_ID=hdfs;MB_TASK_ROOT="$work/signed";mkdir -m 700 "$MB_TASK_ROOT"
+mb_sign_fixture hdfs "$root/rust/target/release/libmulti_backup_plugin_hdfs.so" "$MB_TASK_ROOT" '["b-in","r-in"]'
+# Two separately provisioned caches (same disposable lab principal, not
+# least-privilege separation evidence). Never upload ticket material.
+cp "$work/ccache" "$work/private/backup-cache"
+cp "$work/ccache" "$work/private/recovery-cache"
+for access in backup-read recovery-read;do
+  cache="$work/private/backup-cache"
+  if test "$access" = recovery-read;then cache="$work/private/recovery-cache";fi
+  cache_sha="$(sha256sum "$cache" | cut -d' ' -f1)"
+  jq -n --arg a "$access" --arg c "$cache" --arg s "$cache_sha" --arg r "$work/ram" '{provider:"hdfs",access:$a,namenode:"127.0.0.1",port:8020,realm:"KERBEROS.RCLONE",kdc:"127.0.0.1",principal:"user@KERBEROS.RCLONE",service_host:"localhost",cache:$c,cache_sha256:$s,ram_stage:$r}' > "$work/private/$access.json"
+done
+signed_backup(){
+  mb_task b-in "$(jq -n --arg p "$work/private/backup-read.json" --arg o "hdfs:$probe" --arg s "$1" --arg d "$work/private/signed-import.age" --arg r "$recipient" '{profile:$p,remote:$o,bytes:524288,sha256:$s,destination:$d,recipient:$r}')"
+}
+if signed_backup "$(printf '%064d' 0)" >/dev/null 2>&1;then echo 'FAIL signed HDFS wrong digest';exit 1;fi
+test ! -e "$work/private/signed-import.age"
+signed_backup "$hash" > "$evidence/signed-bin.json"
+jq -e '.encrypted and .independent_readback and .kerberos_privacy_required' "$evidence/signed-bin.json"
+age -d -i "$work/private/key" "$work/private/signed-import.age" | cmp "$work/source.bin" -
+if signed_backup "$hash" >/dev/null 2>&1;then echo 'FAIL signed HDFS duplicate destination';exit 1;fi
 cipher_hash="$(sha256sum "$work/private/import.age" | cut -d' ' -f1)"
 # Qualify a pre-provisioned destination directory and the same throttled
 # rclone transport as the app. Only disposable probes may be retried.
@@ -179,6 +210,19 @@ docker exec "$ct" hdfs dfs -cat "/$path" | cmp "$work/private/import.age" -
   --identity "$work/private/key" --expected-sha256 "$cipher_hash" --destination "$work/private/recover.age" \
   --max-bytes 2097152 --json > "$evidence/recover.json"
 age -d -i "$work/private/key" "$work/private/recover.age" | cmp "$work/source.bin" -
+cipher_bytes="$(stat -c %s "$work/private/import.age")"
+signed_recover(){
+  mb_task r-in "$(jq -n --arg p "$work/private/recovery-read.json" --arg o "hdfs:$path" --arg s "$cipher_hash" --argjson b "$cipher_bytes" --arg d "$work/private/signed-recover.age" --arg k "$1" '{profile:$p,remote:$o,bytes:$b,sha256:$s,destination:$d,identity:$k}')"
+}
+age-keygen -o "$work/private/wrong-key" >/dev/null 2>&1
+if signed_recover "$work/private/wrong-key" >/dev/null 2>&1;then echo 'FAIL signed HDFS wrong age key';exit 1;fi
+test ! -e "$work/private/signed-recover.age"
+signed_recover "$work/private/key" > "$evidence/signed-rin.json"
+jq -e '.age_authenticated and .independent_readback and .kerberos_privacy_required' "$evidence/signed-rin.json"
+cmp "$work/private/import.age" "$work/private/signed-recover.age"
+age -d -i "$work/private/key" "$work/private/signed-recover.age" | cmp "$work/source.bin" -
+if signed_recover "$work/private/key" >/dev/null 2>&1;then echo 'FAIL signed HDFS duplicate recovery';exit 1;fi
+echo 'PASS genuine Kerberos HDFS signed B-In/R-In and independent content verification' | tee "$evidence/PASS_SIGNED_READS"
 if "$cli" plugins cloud-file-recover --config "$cfg" --provider hdfs --path "$path" \
   --identity "$work/private/key" --expected-sha256 "$cipher_hash" --destination "$work/private/recover.age" >/dev/null 2>&1;then exit 1;fi
 sed '/service_principal_name/d' "$cfg" > "$work/insecure.conf"

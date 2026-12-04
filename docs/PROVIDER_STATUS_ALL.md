@@ -1,4 +1,4 @@
-# Multi Backup r353 — complete status matrix
+# Multi Backup r354 — complete status matrix
 
 37 legacy runtime providers + 53 approved expansion providers. R=READY (bounded compiled scope), PV=Preview, L=lab_verified (not READY), C=candidate, PL=Planned, —=not applicable. The expansion matrix is not a signed runtime catalog. The exact compiled catalog will be validated by the source-bound CI export.
 
@@ -116,4 +116,4 @@ Evidence and per-provider scope: `PROVIDER_EXPANSION_BACKLOG.json`. Full combine
 
 ## Dynamic migration
 
-90 providers / 284 roles. 30 independent dynamic candidates / 92 roles (22 with prior scoped lab evidence), plus 30 explicit legacy bridge candidates / 106 scoped roles; 1 fully static legacy provider / 4 roles plus 2 iCloud and 2 HDFS write roles still static; 29 planned providers / 78 roles. Expansion: 50 lab_verified, 28 candidate, 78 planned. Historical legacy 94 READY / 34 Preview remains unchanged. No production dynamic_qualified. See `PLUGIN_DYNAMIC_MIGRATION.json`.
+90 providers / 284 roles. 30 independent dynamic candidates / 92 roles (23 with prior scoped lab evidence), plus 31 explicit legacy bridge candidates / 108 scoped roles; no fully static legacy provider, 2 iCloud, 2 HDFS and 2 AFS write roles still static; 29 planned providers / 78 roles. Expansion: 50 lab_verified, 28 candidate, 78 planned. Historical legacy 94 READY / 34 Preview remains unchanged. No production dynamic_qualified. See `PLUGIN_DYNAMIC_MIGRATION.json`.

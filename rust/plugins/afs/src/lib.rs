@@ -1,0 +1,199 @@
+//! Signed OpenAFS exact-file read candidate; no vos dump/restore or remote writes.
+//! The deployment must provision a dedicated worker identity/PAG and modern
+//! protected network transport. Legacy AFS fcrypt is not a modern cipher.
+use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};
+use serde_json::Value;
+type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
+#[cfg(target_os="linux")]
+#[path="../../database-snapshot-common/linux.rs"]mod common;
+#[cfg(target_os="linux")]
+mod linux{
+    use super::*;
+    use crate::common as c;
+    use multi_backup_core::{cloud_drive,https_object,protected_config,plugin_diagnostics::{self as diag,Phase}};
+    use serde::Deserialize;
+    use serde_json::json;
+    use std::{fs::{self,File,OpenOptions},os::{fd::AsRawFd,unix::fs::{MetadataExt,OpenOptionsExt}},path::{Path,PathBuf},process::Command};
+    use zeroize::Zeroizing;
+    const AFS_MAGIC:u64=0x5346414f;
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct Profile{provider:String,access:String,cell:String,volume:String,volume_id:u32,
+        mount:PathBuf,afs_id:u32,worker_uid:u32,identity_isolated_attested:bool,
+        protected_transport_attested:bool,snapshot_attested:bool}
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct Request{profile:PathBuf,filename:String,vnode:u32,unique:u32,bytes:u64,sha256:String,
+        destination:PathBuf,recipient:Option<String>,identity:Option<PathBuf>}
+    fn ident(s:&str)->bool{
+        !s.is_empty()&&s.len()<=253&&!s.starts_with('.')&&!s.contains("..")&&
+            s.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'.'|b'-'|b'_'))
+    }
+    fn valid_profile(p:&Profile,role:u32)->Result<()>{
+        let access=match role{1=>"backup-read",3=>"recovery-read",_=>return Err("AFS read roles only".into())};
+        let ro=Path::new("/afs").join(&p.cell);let rw=Path::new("/afs").join(format!(".{}",p.cell));
+        if p.provider!="afs"||p.access!=access||!ident(&p.cell)||!ident(&p.volume)||!p.cell.contains('.')||
+           p.volume_id==0||p.afs_id==0||p.worker_uid==0||p.worker_uid!=unsafe{libc::geteuid()}||
+           !p.identity_isolated_attested||!p.protected_transport_attested||!p.snapshot_attested||
+           !c::safe_path(&p.mount)||!((p.mount.starts_with(&ro)&&p.mount!=ro)||(p.mount.starts_with(&rw)&&p.mount!=rw)){
+            return Err("Explicit AFS volume, dedicated non-root identity, protected transport and consistency attestation required".into());
+        }
+        Ok(())
+    }
+    fn valid_request(r:&Request,role:u32)->Result<()>{
+        if !ident(&r.filename)||r.vnode==0||r.unique==0||r.bytes==0||
+           r.bytes>if role==1{8*1024*1024}else{16*1024*1024}||
+           r.profile==r.destination||r.identity.as_ref().is_some_and(|i|i==&r.profile||i==&r.destination){
+            return Err("Invalid exact bounded AFS object or local paths".into());
+        }
+        cloud_drive::backup_digest(&r.sha256)?;
+        match role{
+            1 if r.recipient.is_some()&&r.identity.is_none()=>Ok(()),
+            3 if r.recipient.is_none()&&r.identity.is_some()&&r.filename.ends_with(".age")=>Ok(()),
+            _=>Err("AFS role or credential mismatch".into())
+        }
+    }
+    fn call(tool:&str,args:&[&str])->Result<Zeroizing<String>>{
+        let mut cmd=Command::new(tool);cmd.env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C").args(args);
+        let raw=Zeroizing::new(c::run(cmd)?);
+        if raw.len()>32768{return Err("AFS evidence exceeds bound".into());}
+        Ok(Zeroizing::new(std::str::from_utf8(&raw)?.to_owned()))
+    }
+    fn fs_call(args:&[&str])->Result<Zeroizing<String>>{call("/usr/bin/fs",args)}
+    fn fid(raw:&str,cell:&str)->Option<(u32,u32,u32)>{
+        let (_,tail)=raw.trim().rsplit_once(" (")?;
+        let (tuple,rest)=tail.split_once(')')?;
+        let mut n=tuple.split('.').map(|s|s.parse::<u32>().ok());
+        let v=n.next()??;let node=n.next()??;let unique=n.next()??;
+        if n.next().is_some(){return None;}
+        let rest=rest.trim();
+        if rest!=format!("contained in volume {v}")&&rest!=format!("located in cell {cell}"){return None;}
+        Some((v,node,unique))
+    }
+    fn token(raw:&str,cell:&str,id:u32)->bool{
+        let marker=format!(" tokens for afs@{cell} ");
+        let prefix=format!("User's (AFS ID {id})");
+        let matches:Vec<_>=raw.lines().map(str::trim).filter(|l|l.contains(&marker)).collect();
+        matches.len()==1&&matches[0].strip_prefix(&prefix).is_some_and(|s|
+            s.starts_with(&marker)&&s.contains("[Expires ")&&s.ends_with(']')&&!s.contains("expired"))
+    }
+    fn mount_name(raw:&str,cell:&str,volume:&str)->bool{
+        let Some((_,tail))=raw.trim().rsplit_once(" is a mount point for volume '")else{return false;};
+        ["%","#"].iter().any(|sign|tail==format!("{sign}{cell}:{volume}'")||tail==format!("{sign}{volume}'"))
+    }
+    fn fs_magic(f:&File)->Result<u64>{
+        let mut stat=std::mem::MaybeUninit::<libc::statfs>::uninit();
+        if unsafe{libc::fstatfs(f.as_raw_fd(),stat.as_mut_ptr())}!=0{return Err(std::io::Error::last_os_error().into());}
+        Ok(unsafe{stat.assume_init()}.f_type as u64)
+    }
+    fn directory(path:&Path)->Result<File>{
+        Ok(OpenOptions::new().read(true).custom_flags(libc::O_DIRECTORY|libc::O_NOFOLLOW).open(path)?)
+    }
+    fn local(path:&Path)->Result<&Path>{
+        let parent=c::parent(path)?;
+        if path.starts_with("/afs")||fs_magic(&directory(parent)?)?==AFS_MAGIC{return Err("Local protected input/output must not be on AFS".into());}
+        Ok(parent)
+    }
+    fn prove(p:&Profile)->Result<(u64,u64)>{
+        if p.mount.canonicalize()?!=p.mount{return Err("Canonical AFS mount required".into());}
+        let dir=directory(&p.mount)?;
+        if fs_magic(&dir)?!=AFS_MAGIC{return Err("Actual OpenAFS filesystem required".into());}
+        let m=p.mount.to_str().ok_or("Invalid AFS mount path")?;
+        if !fs_call(&["whichcell","-path",m])?.trim().ends_with(&format!(" lives in cell '{}'",p.cell))||
+           !mount_name(&fs_call(&["lsmount","-dir",m])?,&p.cell,&p.volume)||
+           fid(&fs_call(&["getfid","-path",m])?,&p.cell)!=Some((p.volume_id,1,1)){
+            return Err("AFS mount cell, volume or FID mismatch".into());
+        }
+        if !token(&call("/usr/bin/tokens",&[])?,&p.cell,p.afs_id){
+            return Err("Explicit AFS token ID mismatch".into());
+        }
+        // fcrypt alone is not adequate modern transport protection. This
+        // check complements, never replaces, external protected transport.
+        if fs_call(&["getcrypt"])?.trim()!="Security level is currently crypt (data security)."{
+            return Err("AFS client encryption is not enabled".into());
+        }
+        let rights=fs_call(&["getcalleraccess","-path",m])?;
+        let access=rights.trim().rsplit_once(" is ").map(|(_,v)|v).ok_or("Missing AFS ACL evidence")?;
+        if !access.contains('r')||!access.contains('l')||!access.bytes().all(|b|matches!(b,b'r'|b'l')){
+            return Err("Dedicated AFS reader must have read/list only rights".into());
+        }
+        let meta=dir.metadata()?;Ok((meta.dev(),meta.ino()))
+    }
+    fn read(p:&Profile,r:&Request,root:(u64,u64))->Result<File>{
+        if prove(p)?!=root{return Err("AFS root changed".into());}
+        let path=p.mount.join(&r.filename);let name=path.to_str().ok_or("Invalid AFS file path")?;
+        let before=fs::symlink_metadata(&path)?;
+        if !before.is_file()||before.len()!=r.bytes||path.canonicalize()?!=path||
+           !fs_call(&["whichcell","-path",name])?.trim().ends_with(&format!(" lives in cell '{}'",p.cell))||
+           fid(&fs_call(&["getfid","-path",name])?,&p.cell)!=Some((p.volume_id,r.vnode,r.unique)){
+            return Err("Exact AFS file FID or size differs".into());
+        }
+        let f=OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK).open(&path)?;
+        let after=f.metadata()?;
+        if !after.is_file()||after.len()!=r.bytes||after.dev()!=root.0||after.dev()!=before.dev()||
+           after.ino()!=before.ino()||fs_magic(&f)?!=AFS_MAGIC{
+            return Err("AFS descriptor identity differs".into());
+        }
+        Ok(f)
+    }
+    pub fn run(role:u32,body:&[u8])->Result<Value>{
+        let r:Request=serde_json::from_slice(body)?;valid_request(&r,role)?;
+        local(&r.profile)?;let dir=local(&r.destination)?;c::absent(&r.destination)?;
+        cloud_drive::private_new_target(&r.destination)?;
+        let p:Profile=c::profile(&r.profile)?;valid_profile(&p,role)?;
+        if let Some(i)=r.identity.as_deref(){local(i)?;let _key=Zeroizing::new(protected_config::read_owner_only(i,65536)?);}
+        let root=diag::observe(Phase::Authorization,Some("afs"),||prove(&p))?;
+        let sha=cloud_drive::backup_digest(&r.sha256)?;
+        let stage=tempfile::tempdir_in(dir)?;let sealed=stage.path().join("sealed.age");
+        let f=read(&p,&r,root)?;
+        let (cipher_bytes,cipher_sha)=diag::observe(Phase::Transfer,Some("afs"),||{
+            if role==1{
+                https_object::encrypt_reader(f,r.bytes,&sha,r.recipient.as_deref().ok_or("Missing recipient")?,&sealed)
+            }else{
+                https_object::recover_reader(f,r.bytes,&sha,r.identity.as_deref().ok_or("Missing identity")?,&sealed)?;
+                Ok((r.bytes,sha.clone()))
+            }
+        })?;
+        // A second independently opened descriptor verifies content, not
+        // server-side cache freshness. No cache flush or remote mutation.
+        diag::observe(Phase::Verify,Some("afs"),||https_object::pinned_copy(read(&p,&r,root)?,std::io::sink(),r.bytes,&sha))?;
+        if prove(&p)?!=root{return Err("AFS root changed".into());}
+        File::open(&sealed)?.sync_all()?;fs::hard_link(&sealed,&r.destination)?;File::open(dir)?.sync_all()?;
+        Ok(json!({"plugin":"afs","direction":if role==1{"b-in"}else{"r-in"},"ciphertext_bytes":cipher_bytes,
+            "ciphertext_sha256":cipher_sha,"encrypted":true,"age_authenticated":role==3,
+            "independent_descriptor_read":true,"remote_modified":false,"create_only_local":true}))
+    }
+    #[cfg(test)]mod tests{
+        use super::*;
+        #[test]fn exact_afs_evidence(){
+            assert_eq!(fid("File /afs/x (123.4.5) contained in volume 123","example.org"),Some((123,4,5)));
+            assert_eq!(fid("File /afs/x (123.4.5) located in cell example.org","example.org"),Some((123,4,5)));
+            assert!(fid("File /afs/x (123.4.5) located in cell other.org","example.org").is_none());
+            assert!(fid("File /afs/x (123.4.5) contained in volume 124","example.org").is_none());
+            assert!(token("User's (AFS ID 123) tokens for afs@example.org [Expires Aug 3 14:35]","example.org",123));
+            assert!(!token("User's (AFS ID 12) tokens for afs@example.org [Expires Aug 3 14:35]","example.org",123));
+            assert!(!token("User's (AFS ID 123) tokens for afs@example.org [Expired]","example.org",123));
+            assert!(mount_name("'x' is a mount point for volume '#example.org:backup'","example.org","backup"));
+            assert!(!mount_name("'x' is a mount point for volume '#other.org:backup'","example.org","backup"));
+        }
+        #[test]fn ordinary_directory_cannot_be_afs(){
+            let t=tempfile::tempdir().unwrap();
+            assert_ne!(fs_magic(&directory(t.path()).unwrap()).unwrap(),AFS_MAGIC);
+        }
+    }
+}
+fn execute(role:u32,body:&[u8])->Result<Value>{
+    if !matches!(role,1|3){return Err("Unsupported signed AFS role".into());}
+    #[cfg(target_os="linux")]{linux::run(role,body)}
+    #[cfg(not(target_os="linux"))]{let _=body;Err("Signed AFS candidate requires Linux".into())}
+}
+#[no_mangle]pub extern "C" fn multi_backup_plugin_abi()->u32{1}
+#[no_mangle]pub extern "C" fn multi_backup_plugin_probe()->i32{0}
+/// # Safety
+/// Caller owns valid disjoint request and receipt buffers.
+#[no_mangle]pub unsafe extern "C" fn multi_backup_plugin_execute_v2(role:u32,ptr:*const u8,len:usize,out:*mut u8,cap:usize,out_len:*mut usize)->i32{
+    if ptr.is_null()||len==0||len>MAX_REQUEST{return 2;}
+    let body=unsafe{std::slice::from_raw_parts(ptr,len)};
+    match std::panic::catch_unwind(||execute(role,body)){
+        Ok(Ok(value))=>unsafe{encode_receipt(&value,out,cap,out_len)},_=>3
+    }
+}
+#[cfg(test)]mod tests{#[test]fn reject_empty_and_unsupported_roles(){for role in 0..=5{assert!(super::execute(role,b"{}").is_err());}}}
