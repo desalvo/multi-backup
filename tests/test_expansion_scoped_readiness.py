@@ -41,6 +41,14 @@ class ScopedReady(unittest.TestCase):
                 p=copy.deepcopy(next(x for x in items if x["id"]==pid))
                 p["scoped_readiness"]["source_blobs"].pop(removed)
                 with self.subTest(provider=pid,path=removed),self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
+    def test_network_primary_fixture_is_required_and_sufficient(self):
+        items=json.loads((ROOT/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_text())["proposals"]
+        for pid,fixture in (("http","https-object"),("ftp-ftps","ftps-object"),("swift","swift-object"),("azure-blob","azure-object")):
+            p=copy.deepcopy(next(x for x in items if x["id"]==pid))
+            with self.subTest(provider=pid):
+                self.assertTrue(gate.validate_scoped_ready(p,ROOT))
+                p["scoped_readiness"]["source_blobs"].pop(f"scripts/ci/{fixture}-live.sh")
+                with self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
     def test_no_promotion_without_both_real_labs(self):
         for kind in ("native_provider","hardened_server"):
             p=copy.deepcopy(self.p)

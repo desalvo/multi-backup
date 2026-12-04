@@ -484,5 +484,23 @@
       "restore": "R-In authenticates and preserves new age file; R-Out decrypts and creates restored-* with independent readback. No overwrite.",
       "retention": "No automatic purge. Real dCache, Kerberos/pNFS, remote exclusive-create semantics, namespace/tape/ACL and whole trees remain unqualified."
     }
+  },
+  "mongodb": {
+    "access": "hybrid",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "Database applicativo singolo in quiescenza attestata, host/porta TLS CA dedicata, account sola lettura, file password privato. Esclusi admin/local/config; niente scritture concorrenti qualificate.",
+      "backup": "B-In: mongodump nativo --archive, directConnection, staging RAM non swappabile, limite 8 MiB, age autenticato e SHA.",
+      "restore": "R-Out: nuovo archivio nativo verificato, conferma esatta NEW-MONGODB-ARCHIVE:<path>, no overwrite. Eseguire mongorestore manualmente in namespace isolato e verificare dati e indici; nessuna scrittura live del plugin.",
+      "retention": "Conservare archivio cifrato e ricevuta. Niente PITR, replica-set oplog, sharding o recupero utenti/ruoli; Linux candidato, CI pendente."
+    },
+    "en": {
+      "source": "One operator-attested quiesced application database, TLS CA, read-only account, private password file. Exclude admin/local/config; concurrent writers unqualified.",
+      "backup": "B-In native mongodump --archive with directConnection, nonswappable RAM, 8 MiB bound, authenticated age and SHA.",
+      "restore": "R-Out verified new native archive, exact NEW-MONGODB-ARCHIVE:<path> confirmation, no overwrite. Operator runs mongorestore into an isolated namespace and verifies data/indexes; no live plugin write.",
+      "retention": "Keep encrypted archive and receipt. No PITR, replica-set oplog, sharding or user/role recovery; Linux candidate, CI pending."
+    }
   }
 }

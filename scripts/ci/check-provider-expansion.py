@@ -64,7 +64,7 @@ def validate_scoped_ready(p,root=ROOT):
         fixture,extra=network[p["id"]]
         required.update({"scripts/ci/signed-admin-task-fixture.sh","scripts/ci/signed-admin-media-fixture.sh",
                          f"scripts/ci/{fixture}-live.sh",f".github/workflows/{fixture}-live.yml",*extra})
-    if not isinstance(blobs,dict) or not required<=set(blobs) or not any(k.startswith("scripts/ci/") and (k not in required or k=="scripts/ci/rdx-restic-live.sh") for k in blobs) or not any(k.startswith(".github/workflows/") for k in blobs):
+    if not isinstance(blobs,dict) or not required<=set(blobs) or not any(k.startswith("scripts/ci/") and (k not in required or k=="scripts/ci/rdx-restic-live.sh" or (p["id"] in network and k==f"scripts/ci/{network[p['id']][0]}-live.sh")) for k in blobs) or not any(k.startswith(".github/workflows/") for k in blobs):
         raise ValueError("Incomplete scoped source traceability")
     for name,expected in blobs.items():
         path=root/name

@@ -932,9 +932,15 @@
       "qualification": "logical dump/restore, replica set oplog and sharded consistency later",
       "tranche": 2,
       "role_status": {
-        "b-in": "planned",
-        "r-out": "planned"
-      }
+        "b-in": "candidate",
+        "r-out": "candidate"
+      },
+      "implementation_scope": "Linux signed B-In: native mongodump --archive for one explicitly quiesced application database, TLS CA, read-only operator-provisioned identity, directConnection, 8 MiB uncompressed native archive, private nonswappable RAM, age/SHA. R-Out: authenticated create-only native archive handoff, independent file readback; operator must perform mongorestore into an isolated namespace. No automatic live database writes, consistency with concurrent writers, users/roles, replica-set oplog, sharding, PITR or other OS qualification.",
+      "evidence": "r373 native independent signed module and disposable TLS MongoDB 8.0.4 test fixture (including independent mongorestore into new namespaces and data/index readback; hardened admin API). All new CI pending.",
+      "references": [
+        "https://www.mongodb.com/docs/database-tools/mongodump/",
+        "https://www.mongodb.com/docs/database-tools/mongorestore/"
+      ]
     },
     {
       "id": "redis",
@@ -1665,7 +1671,7 @@
   },
   "approved_on": "2026-12-03",
   "approval": "All proposed providers and roles approved by project owner; preserve scope and prioritization.",
-  "last_review_revision": "r372",
+  "last_review_revision": "r373",
   "status_definitions": {
     "planned": "Approved but not yet implemented",
     "candidate": "Native/CLI candidate; exact role qualification incomplete",

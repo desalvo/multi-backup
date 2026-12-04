@@ -642,3 +642,7 @@ mod tests {
 #[cfg(unix)]
 #[path="cluster_shard_store.rs"]
 pub mod storage;
+
+#[cfg(unix)]
+#[path="cluster_repair_stage.rs"]
+pub mod repair_stage;

@@ -1235,6 +1235,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-mongodb"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-mysql"
 version = "0.1.0"
 dependencies = [

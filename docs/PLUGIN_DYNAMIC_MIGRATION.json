@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r372",
+  "revision": "r373",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -558,7 +558,8 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/azure-blob",
-      "dynamic_field_evidence": "47172801695: signed four-role Azurite HTTPS with SDK readback PASS on 4b866e2e; real Azure cloud pending; r330 regression 47215648352 PASS on 7e5b3cea; exact r371 47387448116/145231493320 PASS native and hardened server all applicable roles; READY scoped only, not production dynamic_qualified."
+      "dynamic_field_evidence": "47172801695: signed four-role Azurite HTTPS with SDK readback PASS on 4b866e2e; real Azure cloud pending; r330 regression 47215648352 PASS on 7e5b3cea; exact r371 47387448116/145231493320 PASS native and hardened server all applicable roles; READY scoped only, not production dynamic_qualified.",
+      "operational_readiness": "ready_scoped: exact r371 native and hardened server per-role evidence; Linux x86_64 local administrator signed tasks only. See canonical scoped_readiness. r372 validator rejected mandatory network fixture as not additional; r373 explicitly accepts the exact required primary fixture and tests its removal. Gate rerun pending."
     },
     {
       "id": "gcs",
@@ -587,7 +588,8 @@
       "static_execution_removed": true,
       "module": "rust/plugins/swift",
       "dynamic_field_evidence": "47151433521: signed native task ABI v2 real-service lab PASS on 04cd6aac2869fddc1d5409b3259a8ba07f18cba4; r330 regression 47215648123 PASS on 7e5b3cea; exact r371 47387448471/145231494645 PASS native and hardened server all applicable roles; READY scoped only, not production dynamic_qualified.",
-      "native_contract_evidence": "47151432783: six native OS/CPU builds PASS on same source"
+      "native_contract_evidence": "47151432783: six native OS/CPU builds PASS on same source",
+      "operational_readiness": "ready_scoped: exact r371 native and hardened server per-role evidence; Linux x86_64 local administrator signed tasks only. See canonical scoped_readiness. r372 validator rejected mandatory network fixture as not additional; r373 explicitly accepts the exact required primary fixture and tests its removal. Gate rerun pending."
     },
     {
       "id": "b2-native",
@@ -626,7 +628,8 @@
       "static_execution_removed": true,
       "module": "rust/plugins/ftp-ftps",
       "dynamic_field_evidence": "47151432878: signed native task ABI v2 real-service lab PASS on 04cd6aac2869fddc1d5409b3259a8ba07f18cba4; r330 regression 47215649756 PASS on 7e5b3cea; exact r371 47387448146/145231494301 PASS native and hardened server all applicable roles; READY scoped only, not production dynamic_qualified.",
-      "native_contract_evidence": "47151432783: six native OS/CPU builds PASS on same source"
+      "native_contract_evidence": "47151432783: six native OS/CPU builds PASS on same source",
+      "operational_readiness": "ready_scoped: exact r371 native and hardened server per-role evidence; Linux x86_64 local administrator signed tasks only. See canonical scoped_readiness. r372 validator rejected mandatory network fixture as not additional; r373 explicitly accepts the exact required primary fixture and tests its removal. Gate rerun pending."
     },
     {
       "id": "rsync",
@@ -654,7 +657,8 @@
       "static_execution_removed": true,
       "module": "rust/plugins/http",
       "dynamic_field_evidence": "47151432929: signed native task ABI v2 real-service lab PASS on 04cd6aac2869fddc1d5409b3259a8ba07f18cba4; r330 regression 47215648848 PASS on 7e5b3cea; exact r371 47387448382/145231494235 PASS native and hardened server all applicable roles; READY scoped only, not production dynamic_qualified.",
-      "native_contract_evidence": "47151432783: six native OS/CPU builds PASS on same source"
+      "native_contract_evidence": "47151432783: six native OS/CPU builds PASS on same source",
+      "operational_readiness": "ready_scoped: exact r371 native and hardened server per-role evidence; Linux x86_64 local administrator signed tasks only. See canonical scoped_readiness. r372 validator rejected mandatory network fixture as not additional; r373 explicitly accepts the exact required primary fixture and tests its removal. Gate rerun pending."
     },
     {
       "id": "box",
@@ -940,8 +944,11 @@
         "b-in",
         "r-out"
       ],
-      "migration": "planned_dynamic_only",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/mongodb",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux signed B-In: native mongodump --archive for one explicitly quiesced application database, TLS CA, read-only operator-provisioned identity, directConnection, 8 MiB uncompressed native archive, private nonswappable RAM, age/SHA. R-Out: authenticated create-only native archive handoff, independent file readback; operator must perform mongorestore into an isolated namespace. No automatic live database writes, consistency with concurrent writers, users/roles, replica-set oplog, sharding, PITR or other OS qualification."
     },
     {
       "id": "redis",

@@ -150,7 +150,7 @@ pub const EXPANSION_CATALOG_ROLES:&[(&str,&[&str])]=&[
     ("dcache",&["b-in","b-out","r-in","r-out"]),
     ("optical-rdx",&["b-out","r-in"]),
     ("raw-disk",&["b-in","r-out"]),
-    ("mongodb",&[]),
+    ("mongodb",&["b-in","r-out"]),
     ("redis",&["b-in","r-out"]),
     ("mssql",&[]),
     ("sqlite",&["b-in","r-out"]),
