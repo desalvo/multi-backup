@@ -29,3 +29,7 @@ One logical authorized UI on any node, immutable server/principal ID, unique ali
 ## Single-port transport and offline continuity
 
 All inter-server communication on one configurable HTTPS application origin/port also serving UI; native TLS or trusted HTTPS reverse proxy with isolated HTTP backend. Prefer private IP/VPN, explicit WAN opt-in, dedicated peer authentication. PostgreSQL protocol requires authenticated HTTPS tunnel on same peer ingress. Every node maintains encrypted durable local-owned catalogue and outbox, even external DB, local-only bounded authorization and self-sufficient backup/restore; ordered typed event replay, transactional dedup and durable ACK, no silent eviction or shared SQL/ACL/purge offline. No production cluster until actual server endpoints, tunnels, sync, capacity and partition/fault tests pass. See docs/CLUSTER_OFFLINE_AND_TRANSPORT.md.
+
+## Managed PostgreSQL replica count
+
+Cluster admin only via common Web UI, 1 primary + 2..N−1 standby replicas, default two standbys. Revision-bound authoritative policy, verified seeding/catch-up before retirement, preserve synchronous protection and failure domains; shortage blocks rather than reduces desired target. No extra DB ingress ports, no change to per-node local catalogue. External HA topology externally managed. See CLUSTER_IDENTITY_AND_DATABASE_HA.md.

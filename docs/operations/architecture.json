@@ -916,5 +916,38 @@
       "en": "One configurable port for UI and peer traffic; native HTTPS or reverse proxy with isolated HTTP backend. Prefer private/VPN, WAN explicit. PostgreSQL protocol inside authenticated HTTPS tunnel. Every node has encrypted local catalogue and durable outbox even without PG replica. Isolated: self-sufficient resources only, no shared changes; reconnect with ordered events, dedup and durable ACK. r360 storage/TLS policy candidates; live integration/tunnel/restore pending."
     },
     "status": "r360 candidate foundations, live integration pending"
+  },
+  {
+    "id": "cluster-configurable-db-copies",
+    "title": {
+      "it": "Configurazione delle repliche PostgreSQL",
+      "en": "Configurable PostgreSQL copies"
+    },
+    "levels": [
+      [
+        "Cluster admin / common UI"
+      ],
+      [
+        "Desired copies: 1 primary + 2..N−1 standbys"
+      ],
+      [
+        "Fenced policy revision CAS"
+      ],
+      [
+        "Seed and catch up",
+        "Preserve ready copies"
+      ],
+      [
+        "Verify sync / failure domains"
+      ],
+      [
+        "Retire safely / show progress"
+      ]
+    ],
+    "text": {
+      "it": "Numero standby configurabile dalla Web UI comune, esclusivamente cluster admin: minimo 2 (3 copie totali incluso primario), massimo N−1 con N server membri ammessi. Default 2. Mostrare copie desiderate, pronte e in sincronizzazione, sito/alias, ritardo WAL e stato sincrono. Aumento: seed verificato e catch-up; riduzione: preservare primario e almeno due standby, quorum, conferma sincrona e preferire domini diversi. Nessuna cancellazione automatica prima di fencing, aggiornamento slot/replica e verifica. In caso di capacità insufficiente mantenere il target e segnalare blocco, senza abbassarlo silenziosamente. r361 policy candidata, controller e UI da integrare.",
+      "en": "Common Web UI standby count editable exclusively by cluster administrators: minimum 2 (3 total including primary), maximum N−1 for N admitted cluster servers. Default 2. Display desired, ready, synchronizing copies, site/alias, WAL lag and synchronous state. Increase through verified seed and catch-up; decrease preserves primary and at least two standbys, quorum and synchronous acknowledgement, preferring independent sites. No automatic deletion before fencing, slot/replication update and verification. Insufficient eligible capacity leaves target intact and reports blocker. r361 candidate policy; controller and UI integration pending."
+    },
+    "status": "r361 pure policy and planning candidate"
   }
 ]

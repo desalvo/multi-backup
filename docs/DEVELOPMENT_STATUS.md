@@ -1,3 +1,8 @@
+## r361 — configurable managed PostgreSQL copy count
+
+- Cluster admin only, default 2 standbys + primary, min 3 total/max enrolled membership. Pure revision-bound policy and placement planning, prefer sites, preserve verified copies, seed/catch-up before retirement, require sync protection, never lower desired count on shortage. Unit tests for authorization, bounds, stale revisions, scale up/down and unavailable capacity. Runtime DB CAS/controller and common UI remain pending; external HA externally managed. Offline catalogue on all servers unchanged.
+- r360 CI was still running when this batch began; no unverified pass claim. No new providers or READY promotions; plugin inventory unchanged. No merge/release.
+
 ## r360 — single-port peer HTTPS and encrypted local offline catalogue foundations
 
 - r359 5/5 PASS including Rust, dynamic contract, source-bound manuals, AgID and trigger policy; PostgreSQL physical replication/replacement lab passed in Rust focused. 
