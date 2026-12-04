@@ -33,6 +33,7 @@ done
 for name in ca server peer other;do openssl x509 -in "$W/$name.pem" -outform DER -out "$W/$name.der";done
 openssl pkcs8 -topk8 -nocrypt -in "$W/server.key" -outform DER -out "$W/server-key.der"
 openssl pkcs8 -topk8 -nocrypt -in "$W/peer.key" -outform DER -out "$W/peer-key.der"
+openssl pkcs8 -topk8 -nocrypt -in "$W/other.key" -outform DER -out "$W/other-key.der"
 "$PG/initdb" -D "$P" --auth-local=trust --auth-host=scram-sha-256 --data-checksums --no-locale >/dev/null
 cat >> "$P/postgresql.conf" <<EOF
 listen_addresses = '127.0.0.1'
@@ -56,6 +57,7 @@ sql(){ local sock="$1" port="$2";shift 2;"$PG/psql" -X -qAt -v ON_ERROR_STOP=1 -
 password=$(openssl rand -hex 32)
 printf "CREATE ROLE mb_repl LOGIN REPLICATION PASSWORD '%s';\n" "$password" | sql primary 25432 >/dev/null
 printf 'localhost:25432:replication:mb_repl:%s\nlocalhost:25433:replication:mb_repl:%s\n' "$password" "$password" > "$W/pgpass"
+printf 'localhost:*:replication:mb_repl:%s\n' "$password" > "$W/tunnel-pgpass"
 unset password
 sql primary 25432 -c "CREATE TABLE mb_ha_fixture (id integer PRIMARY KEY, acl_revision bigint NOT NULL, marker text NOT NULL); INSERT INTO mb_ha_fixture VALUES (1,1,'seed');" >/dev/null
 system_id=$(sql primary 25432 -c 'SELECT system_identifier FROM pg_control_system()')

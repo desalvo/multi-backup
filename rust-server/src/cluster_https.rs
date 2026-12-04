@@ -13,6 +13,10 @@ type Res<T>=Result<T,Box<dyn std::error::Error+Send+Sync>>;
 #[derive(Clone)]
 struct VerifiedPeer(Option<String>);
 #[derive(Clone)]
+struct TunnelBinding([u8;32]);
+#[path="cluster_pg_tunnel.rs"]
+pub(crate) mod pg_tunnel;
+#[derive(Clone)]
 pub struct PeerAcceptor{inner:RustlsAcceptor}
 type Stream=<RustlsAcceptor as Accept<TcpStream,Router>>::Stream;
 impl Accept<TcpStream,Router> for PeerAcceptor{
@@ -26,7 +30,9 @@ impl Accept<TcpStream,Router> for PeerAcceptor{
         let leaf=tls.get_ref().1.peer_certificates().and_then(|chain|chain.first());
         let fingerprint=leaf.map(|c|hex::encode(Sha256::digest(c.as_ref())));
         // Router is connection-local: clients cannot inject an Extension.
-        Ok((tls,service.layer(Extension(VerifiedPeer(fingerprint)))))
+        let binding=tls.get_ref().1.export_keying_material([0u8;32],pg_tunnel::EXPORTER,None)
+            .map_err(|_|io::Error::other("TLS exporter failed"))?;
+        Ok((tls,service.layer(Extension(VerifiedPeer(fingerprint))).layer(Extension(TunnelBinding(binding)))))
     })
  }
 }
@@ -140,7 +146,10 @@ mod tests{
         &mut connect(&event_socket),"n2",actual,request,|scope,id|{
             if scope!=broker_scope||id!="key1"{return Err("Unknown fixture key".into());}Ok([7;32])
         }));
-    let app=Router::new().route("/healthz",get(||async{"ok"})).merge(heartbeat_routes(admit)).merge(event_routes(event_admit));
+    let grant=pg_tunnel::Grant::new("c1".into(),"n1".into(),"n2".into(),"boot1".into(),1,
+        peer_public_key(&seed).unwrap(),pin.clone(),now as u64+240).unwrap();
+    let app=Router::new().route("/healthz",get(||async{"ok"})).merge(heartbeat_routes(admit)).merge(event_routes(event_admit))
+        .merge(pg_tunnel::routes(grant.clone(),"127.0.0.1:25432".parse().unwrap()).unwrap());
     let acceptor=PeerAcceptor::new(vec![cert(dir,"ca.der")],vec![cert(dir,"server.der")],
        PrivateKeyDer::try_from(fs::read(dir.join("server-key.der")).unwrap()).unwrap()).unwrap();
     let listener=std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -215,6 +224,36 @@ mod tests{
     assert_eq!(db.query_one("SELECT sequence FROM mb_sync_wire_cursor",&[]).unwrap().get::<_,i64>(0),10);
     assert!(db.query_one("SELECT completed FROM mb_sync_jobs",&[]).unwrap().get::<_,bool>(0));
     println!("PASS native HTTPS offline outbox reconciliation, lost ACK retry, scope and TLS peer revocation, exact durable receipt");
+    // Real PostgreSQL replication protocol through the SAME HTTPS listener.
+    // The local loopback bridge exists only in this isolated test; production
+    // needs a protected Unix socket or local authenticated bridge supervisor.
+    let server_pin=hex::encode(Sha256::digest(cert(dir,"server.der").as_ref()));
+    let make_tunnel=|identity:&str|pg_tunnel::client::Client::new(&endpoint,"n2".into(),vec![cert(dir,"ca.der")],
+        vec![cert(dir,&format!("{identity}.der"))],
+        PrivateKeyDer::try_from(fs::read(dir.join(format!("{identity}-key.der"))).unwrap()).unwrap(),server_pin.clone()).unwrap();
+    let tunnel=make_tunnel("peer");
+    assert!(runtime.block_on(make_tunnel("other").connect(&mut counter,"boot1",&seed)).is_err());
+    let mut tls=runtime.block_on(tunnel.connect(&mut counter,"boot1",&seed)).unwrap();
+    let bridge=runtime.block_on(tokio::net::TcpListener::bind("127.0.0.1:0")).unwrap();
+    let port=bridge.local_addr().unwrap().port();
+    let copy=runtime.spawn(async move{let(mut pg,_)=bridge.accept().await.unwrap();tokio::io::copy_bidirectional(&mut pg,&mut tls).await});
+    let dsn=format!("host=localhost hostaddr=127.0.0.1 port={port} user=mb_repl dbname=replication replication=true sslmode=verify-full sslrootcert={} passfile={} connect_timeout=5",
+        dir.join("ca.pem").display(),dir.join("tunnel-pgpass").display());
+    let result=Command::new("/usr/lib/postgresql/16/bin/psql").args(["-X","-qAt","-w","-v","ON_ERROR_STOP=1","-d",&dsn,"-c","IDENTIFY_SYSTEM"]).output().unwrap();
+    assert!(result.status.success(),"native replication command failed: {}",String::from_utf8_lossy(&result.stderr));
+    let expected:String=db.query_one("SELECT system_identifier::text FROM pg_control_system()",&[]).unwrap().get(0);
+    assert_eq!(String::from_utf8(result.stdout).unwrap().trim().split('|').next(),Some(expected.as_str()));
+    runtime.block_on(async{tokio::time::timeout(Duration::from_secs(10),copy).await.unwrap().unwrap().unwrap();});
+    // A live authorized tunnel must close on revocation, and no new one may open.
+    let mut active=runtime.block_on(tunnel.connect(&mut counter,"boot1",&seed)).unwrap();
+    grant.revoke();
+    runtime.block_on(async{
+        use tokio::io::AsyncReadExt;
+        let result=tokio::time::timeout(Duration::from_secs(3),active.read_u8()).await.unwrap();
+        assert!(result.is_err());
+    });
+    assert!(runtime.block_on(tunnel.connect(&mut counter,"boot1",&seed)).is_err());
+    println!("PASS native PostgreSQL IDENTIFY_SYSTEM over same HTTPS port, inner verify-full TLS, wrong peer denial and live grant revocation");
     server.abort();runtime.block_on(async{let _=server.await;});
     println!("PASS real single HTTPS listener browser health, verified TLS peer heartbeat, spoof and replay rejection, bounded payload");
  }

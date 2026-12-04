@@ -94,6 +94,10 @@ impl SequenceStore{
         body_sha256:hex::encode(Sha256::digest(body)),signature:String::new()};
     sign_peer(&mut e,seed)?;Ok(e)
  }
+ /// A tunnel signature is tied to this TLS connection's exporter.
+ pub fn tunnel(&mut self,recipient:&str,boot_id:&str,issued_at:u64,seed:&[u8;32],binding:&[u8;32])->Res<PeerEnvelope>{
+    self.reserve(recipient,boot_id,issued_at,seed,Channel::DatabaseTunnel,binding)
+ }
  pub fn last(&self)->Res<u64>{if self.poisoned{Err("Counter needs reopen".into())}else{Ok(self.counter.last)}}
 }
 /// A dedicated mTLS client bound to a single configured recipient/origin.
