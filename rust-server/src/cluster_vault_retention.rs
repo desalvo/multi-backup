@@ -111,6 +111,39 @@ pub fn authorize_read(db:&mut Client,r:Reader<'_>,vault:&str,stripe:&str,token:U
  FOR SHARE",&[&token_text,&vault,&stripe,&generation,&r.epoch,&r.principal])?.ok_or("Live exact owned reader lease required")?;
  let expires_unix=row.get(0);tx.commit()?;Ok(Lease{token,generation,expires_unix})
 }
+/// Local immutable shard read guarded by exact lease, authoritative signed
+/// manifest and trusted key. Recheck admission and manifest after the actual
+/// disk read; bytes never leave this function on revocation, expiry or error.
+/// This is not a distributed fence or a remote HTTP route; storage must be
+/// independently trusted and immutable. No physical deletion is permitted.
+pub fn read_local(db:&mut Client,r:Reader<'_>,vault:&str,stripe:&str,token:Uuid,generation:i64,
+    slot:usize,key_id:&str,key:&[u8;32],store:&multi_backup_core::cluster_vault::storage::Store)->Res<Vec<u8>>{
+ use multi_backup_core::cluster_vault::{SignedManifest,storage::expected_receipt};
+ use sha2::{Digest,Sha256};
+ use std::time::{Duration,Instant};
+ if key_id.is_empty()||key_id.len()>128{return Err("Exact trusted key identity required".into());}
+ let lease=authorize_read(db,r,vault,stripe,token,generation)?;
+ let row=db.query_one("SELECT manifest,key_id FROM mb_vault_generations WHERE vault=$1 AND stripe=$2 AND generation=$3",&[&vault,&stripe,&generation])?;
+ let raw:serde_json::Value=row.get(0);
+ if row.get::<_,String>(1)!=key_id{return Err("Authoritative key identity mismatch".into());}
+ let manifest:SignedManifest=serde_json::from_value(raw.clone())?;
+ let epoch=u64::try_from(generation)?;
+ let expected=expected_receipt(&manifest,vault,stripe,epoch,slot,key)?;
+ if expected.bytes>16*1024*1024{return Err("Shard read exceeds bounded scope".into());}
+ let remaining:i64=db.query_one("SELECT $1::bigint-floor(extract(epoch FROM clock_timestamp()))::bigint",&[&lease.expires_unix])?.get(0);
+ if remaining<=1{return Err("Insufficient remaining reader lease".into());}
+ let deadline=Duration::from_secs(u64::try_from(remaining-1)?.min(30));let started=Instant::now();
+ let data=store.read(&manifest,vault,stripe,epoch,slot,key)?;
+ if started.elapsed()>=deadline||data.len()!=expected.bytes||hex::encode(Sha256::digest(&data))!=expected.sha256{
+    return Err("Local shard deadline or integrity check failed".into());
+ }
+ let current=authorize_read(db,r,vault,stripe,token,generation)?;
+ let row=db.query_one("SELECT manifest,key_id FROM mb_vault_generations WHERE vault=$1 AND stripe=$2 AND generation=$3",&[&vault,&stripe,&generation])?;
+ if current!=lease||row.get::<_,serde_json::Value>(0)!=raw||row.get::<_,String>(1)!=key_id||started.elapsed()>=deadline{
+    return Err("Lease or authoritative manifest changed during local read".into());
+ }
+ Ok(data)
+}
 /// Explicit owner release, idempotent and durable; retain the row rather
 /// than deleting audit-relevant state. An expired/released lease cannot
 /// be renewed. Revoked or old-epoch owners cannot shorten retention; the

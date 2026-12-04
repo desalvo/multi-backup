@@ -1,4 +1,4 @@
-//! Signed storj-native read-only native candidate; no remote writes.
+//! Signed storj-native native candidate; restricted no-delete grant for writes.
 #[cfg(target_os="linux")]
 #[path="../../database-snapshot-common/linux.rs"]mod common;
 #[cfg(target_os="linux")]

@@ -743,16 +743,16 @@
       "dynamic-execute"
     ],
     "it": {
-      "source": "download nativo B2 per file ID v4, ID/nome esatti, token read-only privato, SHA/lunghezza; niente scritture, automazione autorizzazione o Object Lock. Profilo privato specifico del provider e credenziale read-only preparata dall'operatore.",
-      "backup": "B-In: lettura nativa 1..8 MiB, SHA indipendente, cifratura age, destinazione nuova.",
-      "restore": "R-In: lettura ciphertext fino a 8 MiB, SHA e autenticazione age, nuova copia locale; B-Out/R-Out non implementati.",
-      "retention": "Candidato, account reale non collaudato. Nessuna mutazione remota; conservare artefatto e ricevuta."
+      "source": "Append nativo di versione con nome content-addressed, retention Compliance esplicita 7–365 giorni, token distinti, rilettura File ID e header retention. Non è creazione esclusiva per nome; nessun delete.",
+      "backup": "B-In: lettura e cifratura age. B-Out: verifica ciphertext age e SHA prima del percorso nativo limitato.",
+      "restore": "R-In: verifica ciphertext e autenticazione age, nuova copia locale. R-Out: decifratura e verifica SHA prima del percorso nativo limitato.",
+      "retention": "Candidato, account reale non collaudato. Non è certificazione WORM o di produzione; conservare artefatto e ricevuta. Nessuna cancellazione automatica."
     },
     "en": {
-      "source": "Native B2 download-by-file-ID v4, exact file ID and ASCII single file name response, private short-lived read token, SHA/length; no write, no account authorization automation or Object Lock management. Operator-provisioned provider-specific private profile and read-only credential.",
-      "backup": "B-In native read 1..8 MiB, independent SHA, age sealing, new destination.",
-      "restore": "R-In ciphertext up to 8 MiB, SHA and age authentication, new local copy; B-Out/R-Out not implemented.",
-      "retention": "Candidate, live account unqualified. No remote mutation; keep artifact and receipt."
+      "source": "Native content-addressed version append with explicit 7–365 day Compliance retention, distinct read/write tokens, exact file ID and retention header readback. Never latest-by-name recovery; NOT exclusive creation by name. No deletion.",
+      "backup": "B-In: native read and age seal. B-Out: authenticate ciphertext and SHA before bounded native write.",
+      "restore": "R-In: authenticate ciphertext and age, new local copy. R-Out: decrypt and verify SHA before bounded native write.",
+      "retention": "Candidate, live account unqualified. Not WORM or production certification; retain receipt and artifact. No automatic deletion."
     }
   },
   "azure-files": {
@@ -761,16 +761,16 @@
       "dynamic-execute"
     ],
     "it": {
-      "source": "GET FileREST nativo di snapshot share esatto, SAS HTTPS sola lettura, ETag/SHA/lunghezza; niente scritture o creazione snapshot. Profilo privato specifico del provider e credenziale read-only preparata dall'operatore.",
-      "backup": "B-In: lettura nativa 1..8 MiB, SHA indipendente, cifratura age, destinazione nuova.",
-      "restore": "R-In: lettura ciphertext fino a 8 MiB, SHA e autenticazione age, nuova copia locale; B-Out/R-Out non implementati.",
-      "retention": "Candidato, account reale non collaudato. Nessuna mutazione remota; conservare artefatto e ricevuta."
+      "source": "FileREST 2026-02-06 crea file con dati fino a 4 MiB, SAS HTTPS file-specifica solo c e SAS distinta read-only, rilettura ETag/SHA; niente Put Range, overwrite o delete.",
+      "backup": "B-In: lettura e cifratura age. B-Out: verifica ciphertext age e SHA prima del percorso nativo limitato.",
+      "restore": "R-In: verifica ciphertext e autenticazione age, nuova copia locale. R-Out: decifratura e verifica SHA prima del percorso nativo limitato.",
+      "retention": "Candidato, account reale non collaudato. Non è certificazione WORM o di produzione; conservare artefatto e ricevuta. Nessuna cancellazione automatica."
     },
     "en": {
-      "source": "Native Azure FileREST GET of exact share snapshot, HTTPS read-only SAS, exact ETag/SHA/length; no writes or snapshot creation. Operator-provisioned provider-specific private profile and read-only credential.",
-      "backup": "B-In native read 1..8 MiB, independent SHA, age sealing, new destination.",
-      "restore": "R-In ciphertext up to 8 MiB, SHA and age authentication, new local copy; B-Out/R-Out not implemented.",
-      "retention": "Candidate, live account unqualified. No remote mutation; keep artifact and receipt."
+      "source": "FileREST 2026-02-06 create-with-data, up to 4 MiB, file-scoped HTTPS SAS with permission c only and separate read-only SAS, ETag and SHA readback; no Put Range, overwrite or delete.",
+      "backup": "B-In: native read and age seal. B-Out: authenticate ciphertext and SHA before bounded native write.",
+      "restore": "R-In: authenticate ciphertext and age, new local copy. R-Out: decrypt and verify SHA before bounded native write.",
+      "retention": "Candidate, live account unqualified. Not WORM or production certification; retain receipt and artifact. No automatic deletion."
     }
   },
   "oci-object": {
@@ -779,16 +779,16 @@
       "dynamic-execute"
     ],
     "it": {
-      "source": "PAR nativa OCI sola lettura oggetto esatto, regione/namespace/bucket/path e ETag, SHA/lunghezza; niente firma OCI, creazione PAR o scritture. Profilo privato specifico del provider e credenziale read-only preparata dall'operatore.",
-      "backup": "B-In: lettura nativa 1..8 MiB, SHA indipendente, cifratura age, destinazione nuova.",
-      "restore": "R-In: lettura ciphertext fino a 8 MiB, SHA e autenticazione age, nuova copia locale; B-Out/R-Out non implementati.",
-      "retention": "Candidato, account reale non collaudato. Nessuna mutazione remota; conservare artefatto e ricevuta."
+      "source": "PUT nativo If-None-Match: *, PAR distinte per oggetto esatto, rilettura ETag/SHA; niente multipart o overwrite. Concorrenza reale PAR da collaudare.",
+      "backup": "B-In: lettura e cifratura age. B-Out: verifica ciphertext age e SHA prima del percorso nativo limitato.",
+      "restore": "R-In: verifica ciphertext e autenticazione age, nuova copia locale. R-Out: decifratura e verifica SHA prima del percorso nativo limitato.",
+      "retention": "Candidato, account reale non collaudato. Non è certificazione WORM o di produzione; conservare artefatto e ricevuta. Nessuna cancellazione automatica."
     },
     "en": {
-      "source": "Native OCI exact-object read PAR, pinned region/namespace/bucket/path and ETag, SHA/length; no OCI signing, PAR creation or writes. Operator-provisioned provider-specific private profile and read-only credential.",
-      "backup": "B-In native read 1..8 MiB, independent SHA, age sealing, new destination.",
-      "restore": "R-In ciphertext up to 8 MiB, SHA and age authentication, new local copy; B-Out/R-Out not implemented.",
-      "retention": "Candidate, live account unqualified. No remote mutation; keep artifact and receipt."
+      "source": "Native PUT If-None-Match: *, separate exact-object PAR credentials, pinned ETag and SHA readback; no multipart or overwrite. Real PAR concurrent conflict semantics not yet qualified.",
+      "backup": "B-In: native read and age seal. B-Out: authenticate ciphertext and SHA before bounded native write.",
+      "restore": "R-In: authenticate ciphertext and age, new local copy. R-Out: decrypt and verify SHA before bounded native write.",
+      "retention": "Candidate, live account unqualified. Not WORM or production certification; retain receipt and artifact. No automatic deletion."
     }
   },
   "storj-native": {
@@ -797,16 +797,16 @@
       "dynamic-execute"
     ],
     "it": {
-      "source": "CLI Uplink nativa comando fisso di lettura, accesso nominato privato, RAM non swappabile, SHA/lunghezza, niente scritture o pin versione server. Profilo privato specifico del provider e credenziale read-only preparata dall'operatore.",
-      "backup": "B-In: lettura nativa 1..8 MiB, SHA indipendente, cifratura age, destinazione nuova.",
-      "restore": "R-In: lettura ciphertext fino a 8 MiB, SHA e autenticazione age, nuova copia locale; B-Out/R-Out non implementati.",
-      "retention": "Candidato, account reale non collaudato. Nessuna mutazione remota; conservare artefatto e ricevuta."
+      "source": "Uplink nativo con grant derivato temporaneo in RAM, prefisso oggetto, divieto delete/list, scadenza breve, rilettura. Concorrenza sul satellite e versioning da verificare.",
+      "backup": "B-In: lettura e cifratura age. B-Out: verifica ciphertext age e SHA prima del percorso nativo limitato.",
+      "restore": "R-In: verifica ciphertext e autenticazione age, nuova copia locale. R-Out: decifratura e verifica SHA prima del percorso nativo limitato.",
+      "retention": "Candidato, account reale non collaudato. Non è certificazione WORM o di produzione; conservare artefatto e ricevuta. Nessuna cancellazione automatica."
     },
     "en": {
-      "source": "Native Uplink CLI fixed read command with operator-provisioned named access in private config directory, nonswappable RAM staging, pinned SHA/length, no write or server version pin. Operator-provisioned provider-specific private profile and read-only credential.",
-      "backup": "B-In native read 1..8 MiB, independent SHA, age sealing, new destination.",
-      "restore": "R-In ciphertext up to 8 MiB, SHA and age authentication, new local copy; B-Out/R-Out not implemented.",
-      "retention": "Candidate, live account unqualified. No remote mutation; keep artifact and receipt."
+      "source": "Native Uplink copy with a temporary RAM-only derived grant scoped to object prefix, disallow deletes and lists, short lifetime, readback; actual satellite duplicate race and bucket versioning behavior unqualified.",
+      "backup": "B-In: native read and age seal. B-Out: authenticate ciphertext and SHA before bounded native write.",
+      "restore": "R-In: authenticate ciphertext and age, new local copy. R-Out: decrypt and verify SHA before bounded native write.",
+      "retention": "Candidate, live account unqualified. Not WORM or production certification; retain receipt and artifact. No automatic deletion."
     }
   },
   "sia": {
@@ -815,16 +815,16 @@
       "dynamic-execute"
     ],
     "it": {
-      "source": "GET worker object renterd v2 dietro origine HTTPS verificata, token sessione, bucket/key, ETag/SHA/lunghezza; niente contratti, scritture o recupero rete reale. Profilo privato specifico del provider e credenziale read-only preparata dall'operatore.",
-      "backup": "B-In: lettura nativa 1..8 MiB, SHA indipendente, cifratura age, destinazione nuova.",
-      "restore": "R-In: lettura ciphertext fino a 8 MiB, SHA e autenticazione age, nuova copia locale; B-Out/R-Out non implementati.",
-      "retention": "Candidato, account reale non collaudato. Nessuna mutazione remota; conservare artefatto e ricevuta."
+      "source": "GET worker renterd v2, ETag/SHA fissati. Semantica upload create-only non dimostrata; B-Out/R-Out bloccati, niente check-then-PUT.",
+      "backup": "B-In: lettura e cifratura age, B-Out non autorizzato.",
+      "restore": "R-In: verifica ciphertext e autenticazione age, nuova copia locale. R-Out non autorizzato.",
+      "retention": "Candidato, account reale non collaudato. Non è certificazione WORM o di produzione; conservare artefatto e ricevuta. Nessuna cancellazione automatica."
     },
     "en": {
-      "source": "Renterd v2 worker object GET behind operator-configured verified HTTPS origin, session token, bucket/key, ETag/SHA/length; no contract management, writes or real network recovery evidence. Operator-provisioned provider-specific private profile and read-only credential.",
-      "backup": "B-In native read 1..8 MiB, independent SHA, age sealing, new destination.",
-      "restore": "R-In ciphertext up to 8 MiB, SHA and age authentication, new local copy; B-Out/R-Out not implemented.",
-      "retention": "Candidate, live account unqualified. No remote mutation; keep artifact and receipt."
+      "source": "Native renterd v2 worker GET, pinned ETag/SHA. Native upload create-only semantics not independently established; B-Out/R-Out remain blocked rather than emulate a check-then-PUT.",
+      "backup": "B-In native read and age seal; B-Out not authorized.",
+      "restore": "R-In verify ciphertext and age, new local copy; R-Out not authorized.",
+      "retention": "Candidate, live account unqualified. Not WORM or production certification; retain receipt and artifact. No automatic deletion."
     }
   },
   "mssql": {
@@ -915,6 +915,42 @@
       "backup": "B-In: nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
       "restore": "R-Out: new .tar file, exact NEW-CMIS-ARCHIVE confirmation and external import.",
       "retention": "Candidate, no real service qualification, no delete or overwrite."
+    }
+  },
+  "proton-drive": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "CLI ufficiale SDK, secret store OS dedicato preautenticato, cache e staging RAM. Upload content-addressed con conflitto skip e rilettura SHA; ricevuta conferma contenuto presente, non nuova creazione o esclusione atomica. Nessuna sostituzione richiesta.",
+      "backup": "B-In: lettura e cifratura age. B-Out: verifica ciphertext age e SHA prima del percorso nativo limitato.",
+      "restore": "R-In: verifica ciphertext e autenticazione age, nuova copia locale. R-Out: decifratura e verifica SHA prima del percorso nativo limitato.",
+      "retention": "Candidato, account reale non collaudato. Non è certificazione WORM o di produzione; conservare artefatto e ricevuta. Nessuna cancellazione automatica."
+    },
+    "en": {
+      "source": "Official SDK CLI, dedicated preauthenticated OS secret store, RAM cache/staging. Content-addressed upload with file/folder conflict skip and exact SHA readback; receipt confirms content present, not newly created or atomic exclusion. No replacement requested.",
+      "backup": "B-In: native read and age seal. B-Out: authenticate ciphertext and SHA before bounded native write.",
+      "restore": "R-In: authenticate ciphertext and age, new local copy. R-Out: decrypt and verify SHA before bounded native write.",
+      "retention": "Candidate, live account unqualified. Not WORM or production certification; retain receipt and artifact. No automatic deletion."
+    }
+  },
+  "mega": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "MEGAcmd ufficiale, download fisso, HOME RAM preautenticata dedicata, staging RAM, SHA/lunghezza e singolo file. PUT può aggiornare nome esistente: B-Out/R-Out bloccati.",
+      "backup": "B-In: lettura e cifratura age, B-Out non autorizzato.",
+      "restore": "R-In: verifica ciphertext e autenticazione age, nuova copia locale. R-Out non autorizzato.",
+      "retention": "Candidato, account reale non collaudato. Non è certificazione WORM o di produzione; conservare artefatto e ricevuta. Nessuna cancellazione automatica."
+    },
+    "en": {
+      "source": "Official MEGAcmd fixed download command, dedicated preauthenticated RAM home, private RAM staging, exact content SHA/length and single file. Native PUT can update an existing name; B-Out/R-Out remain blocked.",
+      "backup": "B-In native read and age seal; B-Out not authorized.",
+      "restore": "R-In verify ciphertext and age, new local copy; R-Out not authorized.",
+      "retention": "Candidate, live account unqualified. Not WORM or production certification; retain receipt and artifact. No automatic deletion."
     }
   }
 }

@@ -105,3 +105,9 @@ Anteprima verifica identità e timeline reali del primario, TLS e replay LSN del
 Reject any actual synchronous application without trusted mapping, even if other peers suffice. Re-read authoritative policy under the existing admin/epoch check after replay confirmation; do not acknowledge changed/revoked policy. A committed transaction is not undone by an ambiguous response. No executing controller or distributed fencing; CI pending.
 
 Blocco di ogni peer sincrono reale senza mapping fidato, anche se altri sono sufficienti. Rilettura autorevole della policy dopo conferma WAL e verifica admin/epoch; nessuna conferma obsoleta. Nessun rollback implicito, esecutore o fencing distribuito. CI pendente.
+
+## r382 — lease-mediated local shard reads / Lettura shard locale con lease
+
+New local immutable read admission checks exact active owned generation lease, authoritative stored signed manifest and key ID, real Store::read, exact receipt length/SHA, conservative remaining-lease and monotonic deadline. Recheck lease and catalog after disk I/O, discard results on mismatch or expiry. This is a local candidate only: no wire token or distributed fencing, no physical deletion. Physical fixture now exercises actual old/new generation disk reads, wrong key/slot/generation, release denial and independently reads released flag on standbys and replacement. Managed PostgreSQL policy sync count and WAL ACK require TLS connections. CI pending.
+
+Lettura locale immutabile vincolata a lease, manifest autorevole e key ID, bytes e SHA reali, deadline monotona e nuova verifica dopo I/O. Nessun token wire o fencing distribuito, nessuna cancellazione. Test fisico esteso, replica del flag released verificata dalla CI prevista. ACK policy PostgreSQL solo con repliche TLS. CI pendente.

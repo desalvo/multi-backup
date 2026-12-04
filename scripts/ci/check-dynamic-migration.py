@@ -145,7 +145,7 @@ def main():
                 assert state == "dynamic_candidate_with_legacy_bridge" and p["id"] in {"icloud","hdfs","afs"},p
                 assert '"icloud"|"hdfs"|"afs"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-in"))' in broker
             else:
-                assert state=="dynamic_candidate" and p["id"] in {"b2-native","azure-files","oci-object","storj-native","sia"},p
+                assert state=="dynamic_candidate" and p["id"] in {"mega","sia"},p
                 statuses=next(x["role_status"] for x in expansion if x["id"]==p["id"])
                 assert {r for r,status in statuses.items() if status!="planned"}==set(scoped_roles),p
         counts[state] += len(scoped_roles)

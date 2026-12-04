@@ -693,6 +693,7 @@ dependencies = [
  "hex",
  "libc",
  "multi-backup-core",
+ "ring",
  "serde",
  "serde_json",
  "sha2",
@@ -709,6 +710,7 @@ dependencies = [
  "hex",
  "libc",
  "multi-backup-core",
+ "ring",
  "serde",
  "serde_json",
  "sha2",
@@ -1268,6 +1270,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-mega"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "ring",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-mssql"
 version = "0.1.0"
 dependencies = [
@@ -1331,6 +1350,7 @@ dependencies = [
  "hex",
  "libc",
  "multi-backup-core",
+ "ring",
  "serde",
  "serde_json",
  "sha2",
@@ -1492,6 +1512,23 @@ dependencies = [
  "multi-backup-core",
  "serde",
  "serde_json",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-proton-drive"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "ring",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
  "url",
  "zeroize",
 ]
@@ -1691,6 +1728,7 @@ dependencies = [
  "hex",
  "libc",
  "multi-backup-core",
+ "ring",
  "serde",
  "serde_json",
  "sha2",
@@ -1763,6 +1801,7 @@ dependencies = [
  "hex",
  "libc",
  "multi-backup-core",
+ "ring",
  "serde",
  "serde_json",
  "sha2",

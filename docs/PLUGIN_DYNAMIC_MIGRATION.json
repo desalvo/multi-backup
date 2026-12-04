@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r381",
+  "revision": "r382",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -603,12 +603,8 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/b2-native",
-      "dynamic_roles": [
-        "b-in",
-        "r-in"
-      ],
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux local admin signed B-In/R-In only, 1..8 MiB each including ciphertext, exact independent SHA/length. Native B2 download-by-file-ID v4, exact file ID and ASCII single file name response, private short-lived read token, SHA/length; no write, no account authorization automation or Object Lock management. B-Out and R-Out remain planned. No real service qualification."
+      "dynamic_scope": "Linux local admin signed B-In/B-Out/R-In/R-Out, bounded exact objects (read 8 MiB; write 8 MiB maximum), independent SHA/length and age. Native content-addressed version append with explicit 7–365 day Compliance retention, distinct read/write tokens, exact file ID and retention header readback. Never latest-by-name recovery; NOT exclusive creation by name. No deletion. Candidate only; actual provider account acceptance pending."
     },
     {
       "id": "azure-files",
@@ -622,12 +618,8 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/azure-files",
-      "dynamic_roles": [
-        "b-in",
-        "r-in"
-      ],
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux local admin signed B-In/R-In only, 1..8 MiB each including ciphertext, exact independent SHA/length. Native Azure FileREST GET of exact share snapshot, HTTPS read-only SAS, exact ETag/SHA/length; no writes or snapshot creation. B-Out and R-Out remain planned. No real service qualification."
+      "dynamic_scope": "Linux local admin signed B-In/B-Out/R-In/R-Out, bounded exact objects (read 8 MiB; write 4 MiB maximum), independent SHA/length and age. FileREST 2026-02-06 create-with-data, up to 4 MiB, file-scoped HTTPS SAS with permission c only and separate read-only SAS, ETag and SHA readback; no Put Range, overwrite or delete. Candidate only; actual provider account acceptance pending."
     },
     {
       "id": "ftp-ftps",
@@ -702,12 +694,8 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/oci-object",
-      "dynamic_roles": [
-        "b-in",
-        "r-in"
-      ],
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux local admin signed B-In/R-In only, 1..8 MiB each including ciphertext, exact independent SHA/length. Native OCI exact-object read PAR, pinned region/namespace/bucket/path and ETag, SHA/length; no OCI signing, PAR creation or writes. B-Out and R-Out remain planned. No real service qualification."
+      "dynamic_scope": "Linux local admin signed B-In/B-Out/R-In/R-Out, bounded exact objects (read 8 MiB; write 8 MiB maximum), independent SHA/length and age. Native PUT If-None-Match: *, separate exact-object PAR credentials, pinned ETag and SHA readback; no multipart or overwrite. Real PAR concurrent conflict semantics not yet qualified. Candidate only; actual provider account acceptance pending."
     },
     {
       "id": "seafile",
@@ -748,8 +736,15 @@
         "r-in",
         "r-out"
       ],
-      "migration": "planned_dynamic_only",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/mega",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux local admin signed B-In/R-In only, bounded exact objects (read 8 MiB; write 8 MiB maximum), independent SHA/length and age. Official MEGAcmd fixed download command, dedicated preauthenticated RAM home, private RAM staging, exact content SHA/length and single file. Native PUT can update an existing name; B-Out/R-Out remain blocked. Candidate only; actual provider account acceptance pending.",
+      "dynamic_roles": [
+        "b-in",
+        "r-in"
+      ]
     },
     {
       "id": "proton-drive",
@@ -760,8 +755,11 @@
         "r-in",
         "r-out"
       ],
-      "migration": "planned_dynamic_only",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "module": "rust/plugins/proton-drive",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux local admin signed B-In/B-Out/R-In/R-Out, bounded exact objects (read 8 MiB; write 8 MiB maximum), independent SHA/length and age. Official SDK CLI, dedicated preauthenticated OS secret store, RAM cache/staging. Content-addressed upload with file/folder conflict skip and exact SHA readback; receipt confirms content present, not newly created or atomic exclusion. No replacement requested. Candidate only; actual provider account acceptance pending."
     },
     {
       "id": "kdrive",
@@ -790,12 +788,8 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/storj-native",
-      "dynamic_roles": [
-        "b-in",
-        "r-in"
-      ],
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux local admin signed B-In/R-In only, 1..8 MiB each including ciphertext, exact independent SHA/length. Native Uplink CLI fixed read command with operator-provisioned named access in private config directory, nonswappable RAM staging, pinned SHA/length, no write or server version pin. B-Out and R-Out remain planned. No real service qualification."
+      "dynamic_scope": "Linux local admin signed B-In/B-Out/R-In/R-Out, bounded exact objects (read 8 MiB; write 8 MiB maximum), independent SHA/length and age. Native Uplink copy with a temporary RAM-only derived grant scoped to object prefix, disallow deletes and lists, short lifetime, readback; actual satellite duplicate race and bucket versioning behavior unqualified. Candidate only; actual provider account acceptance pending."
     },
     {
       "id": "sia",
@@ -814,7 +808,7 @@
         "r-in"
       ],
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux local admin signed B-In/R-In only, 1..8 MiB each including ciphertext, exact independent SHA/length. Renterd v2 worker object GET behind operator-configured verified HTTPS origin, session token, bucket/key, ETag/SHA/length; no contract management, writes or real network recovery evidence. B-Out and R-Out remain planned. No real service qualification."
+      "dynamic_scope": "Linux local admin signed B-In/R-In only, bounded exact objects (read 8 MiB; write 8 MiB maximum), independent SHA/length and age. Native renterd v2 worker GET, pinned ETag/SHA. Native upload create-only semantics not independently established; B-Out/R-Out remain blocked rather than emulate a check-then-PUT. Candidate only; actual provider account acceptance pending."
     },
     {
       "id": "removable",

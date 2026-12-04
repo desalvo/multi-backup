@@ -70,7 +70,7 @@ fn load(tx:&mut Transaction<'_>,authority:Authority<'_>)->Res<State>{
 }
 fn require_sync(tx:&mut Transaction<'_>,required:usize)->Res<()>{
  let r=tx.query_one("SELECT pg_is_in_recovery(),current_setting('synchronous_standby_names'),
-   (SELECT count(DISTINCT NULLIF(application_name,'')) FROM pg_stat_replication WHERE state='streaming' AND sync_state IN ('sync','quorum'))",&[])?;
+   (SELECT count(DISTINCT NULLIF(application_name,'')) FROM pg_stat_replication r JOIN pg_stat_ssl s USING(pid) WHERE r.state='streaming' AND s.ssl AND r.sync_state IN ('sync','quorum'))",&[])?;
  if r.get::<_,bool>(0)||r.get::<_,String>(1).trim().is_empty()||usize::try_from(r.get::<_,i64>(2))?<required{
     return Err("Synchronous database protection unavailable".into());
  }
@@ -157,7 +157,7 @@ pub fn change(db:&mut Client,authority:Authority<'_>,registry_revision:u64,expec
  let lsn:String=db.query_one("SELECT pg_current_wal_insert_lsn()::text",&[])?.get(0);
  for _ in 0..50{
     let row=db.query_one("SELECT pg_is_in_recovery(),current_setting('synchronous_standby_names'),
-      (SELECT count(DISTINCT NULLIF(application_name,'')) FROM pg_stat_replication WHERE state='streaming' AND sync_state IN ('sync','quorum') AND replay_lsn >= $1::text::pg_lsn)",&[&lsn])?;
+      (SELECT count(DISTINCT NULLIF(application_name,'')) FROM pg_stat_replication r JOIN pg_stat_ssl s USING(pid) WHERE r.state='streaming' AND s.ssl AND r.sync_state IN ('sync','quorum') AND replay_lsn >= $1::text::pg_lsn)",&[&lsn])?;
     if !row.get::<_,bool>(0)&&!row.get::<_,String>(1).trim().is_empty()&&usize::try_from(row.get::<_,i64>(2))?>=state.sync{
        // Do not acknowledge a stale or revoked policy after WAL confirmation.
        // An already committed change is not rolled back; caller must reread.

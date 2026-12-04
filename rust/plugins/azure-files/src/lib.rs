@@ -1,4 +1,4 @@
-//! Signed azure-files read-only native candidate; no remote writes.
+//! Signed azure-files native candidate; FileREST create-with-data using create-only SAS.
 #[cfg(target_os="linux")]
 #[path="../../database-snapshot-common/linux.rs"]mod common;
 #[cfg(target_os="linux")]

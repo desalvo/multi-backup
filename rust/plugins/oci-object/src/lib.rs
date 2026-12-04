@@ -1,4 +1,4 @@
-//! Signed oci-object read-only native candidate; no remote writes.
+//! Signed oci-object native candidate; conditional create with distinct PARs.
 #[cfg(target_os="linux")]
 #[path="../../database-snapshot-common/linux.rs"]mod common;
 #[cfg(target_os="linux")]

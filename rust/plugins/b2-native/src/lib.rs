@@ -1,4 +1,4 @@
-//! Signed b2-native read-only native candidate; no remote writes.
+//! Signed b2-native native candidate; compliance-retained content-addressed version append.
 #[cfg(target_os="linux")]
 #[path="../../database-snapshot-common/linux.rs"]mod common;
 #[cfg(target_os="linux")]

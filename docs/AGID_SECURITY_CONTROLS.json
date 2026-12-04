@@ -39,7 +39,8 @@
         "rust/plugins/service-artifact-common/format.rs",
         "scripts/ci/service-artifact-live.sh",
         "scripts/ci/service-artifact-fixture.py",
-        ".github/workflows/provider-expansion-r381.yml"
+        ".github/workflows/provider-expansion-r381.yml",
+        ".github/workflows/native-cloud-remaining-r382.yml"
       ],
       "review": null
     },
@@ -84,7 +85,8 @@
         "rust/plugins/service-artifact-common/format.rs",
         "scripts/ci/service-artifact-live.sh",
         "scripts/ci/service-artifact-fixture.py",
-        ".github/workflows/provider-expansion-r381.yml"
+        ".github/workflows/provider-expansion-r381.yml",
+        ".github/workflows/native-cloud-remaining-r382.yml"
       ],
       "review": null
     },
@@ -199,7 +201,8 @@
         "rust/plugins/service-artifact-common/format.rs",
         "scripts/ci/service-artifact-live.sh",
         "scripts/ci/service-artifact-fixture.py",
-        ".github/workflows/provider-expansion-r381.yml"
+        ".github/workflows/provider-expansion-r381.yml",
+        ".github/workflows/native-cloud-remaining-r382.yml"
       ],
       "review": null
     },
@@ -224,7 +227,11 @@
         "rust/plugins/service-artifact-common/format.rs",
         "scripts/ci/service-artifact-live.sh",
         "scripts/ci/service-artifact-fixture.py",
-        ".github/workflows/provider-expansion-r381.yml"
+        ".github/workflows/provider-expansion-r381.yml",
+        "rust-server/src/cluster_vault_retention.rs",
+        "rust-server/src/cluster_vault_catalog.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        ".github/workflows/native-cloud-remaining-r382.yml"
       ],
       "review": null
     },
@@ -303,7 +310,8 @@
         "rust/plugins/service-artifact-common/format.rs",
         "scripts/ci/service-artifact-live.sh",
         "scripts/ci/service-artifact-fixture.py",
-        ".github/workflows/provider-expansion-r381.yml"
+        ".github/workflows/provider-expansion-r381.yml",
+        ".github/workflows/native-cloud-remaining-r382.yml"
       ],
       "review": null
     },
@@ -369,7 +377,11 @@
         "rust/plugins/service-artifact-common/format.rs",
         "scripts/ci/service-artifact-live.sh",
         "scripts/ci/service-artifact-fixture.py",
-        ".github/workflows/provider-expansion-r381.yml"
+        ".github/workflows/provider-expansion-r381.yml",
+        "rust-server/src/cluster_vault_retention.rs",
+        "rust-server/src/cluster_vault_catalog.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        ".github/workflows/native-cloud-remaining-r382.yml"
       ],
       "review": null
     },
@@ -426,7 +438,8 @@
         "rust/plugins/service-artifact-common/format.rs",
         "scripts/ci/service-artifact-live.sh",
         "scripts/ci/service-artifact-fixture.py",
-        ".github/workflows/provider-expansion-r381.yml"
+        ".github/workflows/provider-expansion-r381.yml",
+        ".github/workflows/native-cloud-remaining-r382.yml"
       ],
       "review": null
     },
@@ -521,7 +534,8 @@
         "rust/plugins/service-artifact-common/format.rs",
         "scripts/ci/service-artifact-live.sh",
         "scripts/ci/service-artifact-fixture.py",
-        ".github/workflows/provider-expansion-r381.yml"
+        ".github/workflows/provider-expansion-r381.yml",
+        ".github/workflows/native-cloud-remaining-r382.yml"
       ],
       "review": null
     },
@@ -565,7 +579,11 @@
         "rust/plugins/service-artifact-common/format.rs",
         "scripts/ci/service-artifact-live.sh",
         "scripts/ci/service-artifact-fixture.py",
-        ".github/workflows/provider-expansion-r381.yml"
+        ".github/workflows/provider-expansion-r381.yml",
+        "rust-server/src/cluster_vault_retention.rs",
+        "rust-server/src/cluster_vault_catalog.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        ".github/workflows/native-cloud-remaining-r382.yml"
       ],
       "review": null
     },
@@ -624,7 +642,8 @@
         "rust/plugins/service-artifact-common/format.rs",
         "scripts/ci/service-artifact-live.sh",
         "scripts/ci/service-artifact-fixture.py",
-        ".github/workflows/provider-expansion-r381.yml"
+        ".github/workflows/provider-expansion-r381.yml",
+        ".github/workflows/native-cloud-remaining-r382.yml"
       ],
       "review": null
     },
