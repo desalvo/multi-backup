@@ -13,7 +13,8 @@ const MAX_CONFIG:u64=1024*1024;
 #[derive(Clone,Debug,Deserialize,Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Task{pub id:String,pub enabled:bool,pub interval_seconds:u64,pub plugin:String,pub role:String,
- pub module_sha256:String,pub request:PathBuf,pub request_sha256:String,pub timeout_seconds:u64}
+ pub module_sha256:String,pub request:PathBuf,pub request_sha256:String,pub timeout_seconds:u64,
+ #[serde(default)]pub repeat:bool}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Config{schema:u32,tasks:Vec<Task>}
@@ -35,7 +36,7 @@ impl Task{
  fn revision(&self)->Res<String>{
   // Enabled/interval can change without altering execution identity. Task
   // ID reuse with a different module, role, request or timeout is blocked.
-  Ok(hash(&serde_json::to_vec(&("multi-backup/scheduled-task/v1",&self.id,&self.plugin,&self.role,&self.module_sha256,&self.request,&self.request_sha256,self.timeout_seconds))?))
+  Ok(hash(&serde_json::to_vec(&("multi-backup/scheduled-task/v1",&self.id,&self.plugin,&self.role,&self.module_sha256,&self.request,&self.request_sha256,self.timeout_seconds,self.repeat))?))
  }
  fn validate(&self)->Res<()>{
   if !id(&self.id)||!id(&self.plugin)||Role::parse(&self.role).is_none()||
@@ -113,6 +114,7 @@ where F:FnMut(&Task,&[u8])->Res<serde_json::Value>{
    if e.revision!=rev||e.phase!=Phase::Completed{
     outcomes.push(Outcome{id:t.id.clone(),status:"blocked_reconciliation",attempt:e.attempt});continue;
    }
+   if !t.repeat{outcomes.push(Outcome{id:t.id.clone(),status:"one_shot_complete",attempt:e.attempt});continue;}
    let then=e.finished.ok_or("Missing completion time")?;
    if now<then||now-then<t.interval_seconds{
     outcomes.push(Outcome{id:t.id.clone(),status:"not_due",attempt:e.attempt});continue;
@@ -153,7 +155,7 @@ pub fn run_once(config_path:&Path,state_path:&Path,root:&Path,policy:&Path,host:
   let mut f=OpenOptions::new().write(true).create_new(true).open(&req).unwrap();
   use std::os::unix::fs::PermissionsExt;
   f.set_permissions(fs::Permissions::from_mode(0o600)).unwrap();f.write_all(raw).unwrap();
-  Config{schema:1,tasks:vec![Task{id:"job".into(),enabled:true,interval_seconds:60,plugin:"posix".into(),role:"b-in".into(),module_sha256:"a".repeat(64),request:req,request_sha256:hash(raw),timeout_seconds:10}]}
+  Config{schema:1,tasks:vec![Task{id:"job".into(),enabled:true,interval_seconds:60,plugin:"posix".into(),role:"b-in".into(),module_sha256:"a".repeat(64),request:req,request_sha256:hash(raw),timeout_seconds:10,repeat:true}]}
  }
  fn private_temp()->tempfile::TempDir{
   use std::os::unix::fs::PermissionsExt;let d=tempfile::tempdir().unwrap();
@@ -180,6 +182,11 @@ pub fn run_once(config_path:&Path,state_path:&Path,root:&Path,policy:&Path,host:
   persist(&p,&s).unwrap();
   assert_eq!(run_inner(&c,&p,1000,|_,_|panic!("uncertain")).unwrap()[0].status,"blocked_reconciliation");
   assert_eq!(read_state(&p).unwrap().tasks["job"].phase,Phase::Uncertain);
+ }
+ #[test]fn default_one_shot_cannot_repeat_a_create_only_request(){
+  let d=private_temp();let mut c=fixture(d.path());c.tasks[0].repeat=false;let p=d.path().join("state");
+  assert_eq!(run_inner(&c,&p,100,|_,_|Ok(serde_json::json!({"plugin":"posix","direction":"b-in"}))).unwrap()[0].status,"completed");
+  assert_eq!(run_inner(&c,&p,10000,|_,_|panic!("one shot repeated")).unwrap()[0].status,"one_shot_complete");
  }
  #[test]fn mismatched_receipt_is_uncertain(){
   let d=private_temp();let c=fixture(d.path());let p=d.path().join("state");

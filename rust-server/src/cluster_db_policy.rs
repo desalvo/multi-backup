@@ -364,6 +364,38 @@ mod tests{
        let pin=if *node=="n2"{peer_pin.clone()}else{format!("{:02x}",i+1).repeat(32)};
        db.execute("INSERT INTO mb_peer_enrolled VALUES($1,'boot',1,$2,$3,true)",&[node,&public,&pin]).unwrap();
     }
+    // Real durable challenge rows with an independently generated Ed25519
+    // fixture key (not evidence of an actual power device operation).
+    db.batch_execute(fence_challenge::SCHEMA).unwrap();
+    {
+      use multi_backup_core::cluster_database_ha::fence_evidence::{FenceEvidence,FenceKind};
+      use std::process::Command;
+      let d=tempfile::tempdir_in(cert_dir).unwrap();
+      let key=d.path().join("fencer.pem");let message=d.path().join("evidence");let sig=d.path().join("signature");
+      assert!(Command::new("openssl").args(["genpkey","-algorithm","ED25519","-out"]).arg(&key).status().unwrap().success());
+      let public=Command::new("openssl").args(["pkey","-in"]).arg(&key).args(["-pubout","-outform","DER"]).output().unwrap();
+      assert!(public.status.success());let pk:[u8;32]=public.stdout[public.stdout.len()-32..].try_into().unwrap();
+      let target=fence_challenge::Target{old_primary:"n1",old_boot:"boot",candidate:"n2",fencer:"fixture-pdu",external_key:&pk};
+      let replica=nodes[0].replica.as_ref().unwrap();
+      assert!(fence_challenge::issue(&mut db,Authority{actor:"user",..authority},&target,&policy).is_err());
+      let ordinary=peer_public_key(&[1;32]).unwrap();
+      assert!(fence_challenge::issue(&mut db,authority,&fence_challenge::Target{external_key:&ordinary,..target},&policy).is_err());
+      let challenge=fence_challenge::issue(&mut db,authority,&target,&policy).unwrap();
+      let clock:i64=db.query_one("SELECT floor(extract(epoch FROM clock_timestamp()))::bigint",&[]).unwrap().get(0);
+      let mut evidence=FenceEvidence{cluster:"c1".into(),epoch:1,old_primary:"n1".into(),old_boot:"boot".into(),candidate:"n2".into(),database:policy.expected.clone(),durable_lsn:policy.durable_lsn,challenge:challenge.clone(),fencer:"fixture-pdu".into(),kind:FenceKind::PowerOffLocked,issued_at:clock as u64,expires_at:clock as u64+45,signature:String::new()};
+      std::fs::write(&message,evidence.signing_bytes().unwrap()).unwrap();
+      assert!(Command::new("openssl").args(["pkeyutl","-sign","-inkey"]).arg(&key).args(["-rawin","-in"]).arg(&message).arg("-out").arg(&sig).status().unwrap().success());
+      evidence.signature=hex::encode(std::fs::read(&sig).unwrap());
+      let mut altered=evidence.clone();altered.kind=FenceKind::StorageWriteRevoked;
+      assert!(fence_challenge::consume(&mut db,authority,&target,&policy,replica,&altered).is_err());
+      assert!(fence_challenge::consume(&mut db,Authority{epoch:2,..authority},&target,&policy,replica,&evidence).is_err());
+      fence_challenge::consume(&mut db,authority,&target,&policy,replica,&evidence).unwrap();
+      assert!(fence_challenge::consume(&mut db,authority,&target,&policy,replica,&evidence).is_err());
+      let mut follower=connect(&standby,25433);
+      assert_eq!(follower.query_one("SELECT count(*) FROM mb_db_fence_challenges WHERE challenge=$1 AND consumed_at IS NOT NULL",&[&challenge]).unwrap().get::<_,i64>(0),1);
+      assert!(fence_challenge::issue(&mut follower,authority,&target,&policy).is_err());
+      println!("PASS physical PostgreSQL independent fixture signature, single-use challenge replay, wrong key/epoch/tamper denial, synchronous standby consumption; no real fencing");
+    }
     let initial=endorsement::review(&mut db,authority,ticket).unwrap();
     assert_eq!(initial.majority,3);assert!(!initial.majority_observed&&!initial.execution_authorized);
     let vote=endorsement::Vote{intent_id:ticket.to_string(),plan_sha256:initial.plan_sha256.clone()};

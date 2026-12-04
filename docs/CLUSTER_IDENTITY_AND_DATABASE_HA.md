@@ -68,3 +68,6 @@ The new verifier binds an external Ed25519 trust anchor (disjoint from enrolled 
 ## r392 — durable single-use fence challenges
 
 Internal authoritative PostgreSQL challenge schema binds the current cluster admin, membership/policy revision, epoch, old boot and candidate, trusted external key and durable database identity/LSN. Issue and consume are synchronous, revalidated after WAL replay, and evidence is never a promotion authorization. This path requires the current authoritative database; a separate consensus/fencing control plane remains mandatory for actual lost-primary failover. No public route.
+
+
+r393 adds actual physical PostgreSQL challenge replay and rejection fixture with independently generated Ed25519 test key. The key is not a real external fencer; no power action is asserted.

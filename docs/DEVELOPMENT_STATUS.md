@@ -1,3 +1,9 @@
+## r393 — executable signed scheduler and physical challenge acceptance
+
+- New native signed-only scheduler binary, default one-shot for fixed create-only requests, opt-in repeat for explicitly idempotent workloads. Real signed Git bundle backup/restore and independent clone/fsck, no-op rerun, revoked module and durable uncertain no-retry fixture. No legacy fallback. Existing scheduler/GUI and distributed routing not yet migrated.
+- Extend physical PostgreSQL policy fixture with independently generated Ed25519 test key, admin/epoch/peer-key denial, tampered evidence, single-use consumption, standby replay and standby write rejection. Synthetic external device evidence only; not STONITH. Exact CI pending.
+- 158 READY / 126 Preview, 282/284 internal dynamic implementation candidates, 278/284 signed broker roles, 59 independent modules. No production release.
+
 ## r392 — common signed scheduler and durable fence challenge, native lab fixes
 
 - r391 Rust, dynamic contract, documentation, trigger policy PASS. HDFS baseline 145444689534 and independent signed reads 145444689163 PASS; native write helper lab stopped at disposable daemon restart, no new signed writes admitted. IMAP 145444689157 failed at local auth lookup before plugin; add bounded auth readiness, explicit local auth-userdb socket and diagnostic log. Preserve HDFS RPC privacy, preserve original server config and verify daemon stop before restart, log failure.
