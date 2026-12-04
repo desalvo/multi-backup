@@ -270,8 +270,8 @@ fn migrated_catalog_id_accepts_only_its_removed_roles_and_other_ids_remain_reser
         let (policy,_)=named_fixture(&root,1,name,vec!["b-out".into()]);
         assert!(dp::verify(&root,name,&policy).is_err());
     }
-    let (policy,_)=named_fixture(&root,1,"github",vec!["b-in".into()]);
-    assert!(dp::verify(&root,"github",&policy).is_err());
+    let (policy,_)=named_fixture(&root,1,"hdfs",vec!["b-in".into()]);
+    assert!(dp::verify(&root,"hdfs",&policy).is_err());
 }
 
 #[cfg(target_os="linux")]
@@ -356,7 +356,7 @@ fn signed_lifecycle_is_atomic_exact_and_separate_from_policy(){
 fn mounted_bridge_ids_are_explicit_and_never_implicitly_qualified(){
     for &name in dp::BRIDGE_CATALOG_IDS{
         let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
-        let roles=if matches!(name,"vmware"|"ovirt"){vec!["b-in".into(),"r-out".into()]}else{vec!["b-in".into(),"b-out".into(),"r-in".into(),"r-out".into()]};
+        let roles=if matches!(name,"vmware"|"ovirt"|"github"|"kubernetes"){vec!["b-in".into(),"r-out".into()]}else if name=="anti-ransomware-vault"{vec!["b-out".into(),"r-in".into()]}else{vec!["b-in".into(),"b-out".into(),"r-in".into(),"r-out".into()]};
         let (policy,_)=named_fixture(&root,1,name,roles);
         assert!(dp::verify(&root,name,&policy).is_ok());assert!(!dp::MIGRATED_CATALOG_IDS.contains(&name));
     }
@@ -364,7 +364,7 @@ fn mounted_bridge_ids_are_explicit_and_never_implicitly_qualified(){
 
 #[test]
 fn virtual_machine_bridge_rejects_unimplemented_archive_roles(){
-    for name in ["vmware","ovirt"]{
+    for name in ["vmware","ovirt","github","kubernetes"]{
         let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
         let (policy,_)=named_fixture(&root,1,name,vec!["b-out".into()]);
         assert!(dp::verify(&root,name,&policy).is_err());
@@ -376,4 +376,11 @@ fn box_signed_new_provider_manifest_is_authorized(){
     let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
     let (policy,_)=named_fixture(&root,1,"box",vec!["b-in".into(),"b-out".into(),"r-in".into(),"r-out".into()]);
     assert!(dp::verify(&root,"box",&policy).is_ok());
+}
+
+#[test]
+fn worm_bridge_denies_plaintext_roles(){
+    let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
+    let (policy,_)=named_fixture(&root,1,"anti-ransomware-vault",vec!["r-out".into()]);
+    assert!(dp::verify(&root,"anti-ransomware-vault",&policy).is_err());
 }

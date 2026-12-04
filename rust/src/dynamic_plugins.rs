@@ -117,13 +117,14 @@ impl Policy{
 pub const MIGRATED_CATALOG_IDS:&[&str]=&["mail-server","tape-library","postgresql","mysql","oracle"];
 /// Explicit development-only signed task candidates. They never replace or
 /// fall back to a static dispatch automatically; production gate blocks bridges.
-pub const BRIDGE_CATALOG_IDS:&[&str]=&["posix","nfs","smb","cephfs","glusterfs","lustre","sshfs","gpfs","ssh","s3","webdav","owncloud","nextcloud","iscsi","fc","lvm","nvmeof","rbd","proxmox","pbs","vmware","ovirt","alfresco","google-drive","onedrive","dropbox"];
+pub const BRIDGE_CATALOG_IDS:&[&str]=&["posix","nfs","smb","cephfs","glusterfs","lustre","sshfs","gpfs","ssh","s3","webdav","owncloud","nextcloud","iscsi","fc","lvm","nvmeof","rbd","proxmox","pbs","vmware","ovirt","alfresco","google-drive","onedrive","dropbox","github","kubernetes","anti-ransomware-vault"];
 fn catalog_role_allowed(m:&Manifest)->bool{
     if !crate::plugins::CATALOG.iter().any(|p|p.id==m.id){return true;}
     match m.id.as_str(){
         "mail-server"|"postgresql"|"mysql"|"oracle"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-out")),
         "tape-library"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-out"|"r-in")),
-        "vmware"|"ovirt"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-out")),
+        "vmware"|"ovirt"|"github"|"kubernetes"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-out")),
+        "anti-ransomware-vault"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-out"|"r-in")),
         id if BRIDGE_CATALOG_IDS.contains(&id)=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out")),
         _=>false,
     }

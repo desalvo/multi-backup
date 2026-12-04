@@ -358,5 +358,23 @@
       "restore": "R-In authenticates ciphertext and recovers a new age file; R-Out verifies plaintext in memory and creates restored-* with independent readback. No overwrite.",
       "retention": "No automatic purge; reconcile interrupted output manually. Whole trees, ACLs, snapshot orchestration and real field qualification remain outside this candidate."
     }
+  },
+  "box": {
+    "access": "hybrid",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "Modulo firmato Linux. Profilo privato {provider,access,config}; account e cartella Box non-root con ID numerici, token OAuth breve in file distinto. Per ogni file fissare ID, file_version.id, byte e SHA256; nessun token su URL temporanee.",
+      "backup": "B-In cifra file esatto in nuova destinazione .age (max 8 MiB). B-Out autentica archivio age (max 16 MiB), POST di nuovo file archive-*.age, conferma NEW-CLOUD:box:account:-:folder:name:-, verifica rilettura e conserva ID/versione.",
+      "restore": "R-In recupera ciphertext con versione, byte/hash e chiave age; nuova destinazione .age. R-Out decifra in memoria e crea restored-* (max 8 MiB), nessun overwrite; verifica contenuto. Solo candidato: collaudo con account reale da completare.",
+      "retention": "Conserva ricevuta con ID/versione e digest. Nessuna cancellazione automatica; ACL, versioni complete, WORM e intero account non qualificati."
+    },
+    "en": {
+      "source": "Signed Linux module. Private {provider,access,config} profile; numeric Box account and non-root folder IDs, short-lived OAuth in separate private token file. Pin file ID, file_version.id, bytes and SHA256; no token forwarded to signed content URLs.",
+      "backup": "B-In encrypt exact file to new .age (8 MiB max). B-Out authenticate age archive (16 MiB max), POST new archive-*.age file, NEW-CLOUD:box:account:-:folder:name:- confirmation, independent readback and retain ID/version.",
+      "restore": "R-In recover pinned ciphertext by version, bytes/hash and age key into new .age. R-Out decrypt in memory, create restored-* (8 MiB max), no overwrite, independent readback. Candidate only, real account test pending.",
+      "retention": "Keep receipt with ID/version and digest. No automatic delete; ACL, full history, WORM and whole-account scope unqualified."
+    }
   }
 }

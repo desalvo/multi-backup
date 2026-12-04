@@ -103,7 +103,12 @@
         "rust/plugins/alfresco/src/lib.rs",
         "rust/src/native_cloud_restore.rs",
         "rust/plugins/native-cloud-common/adapter.rs",
-        "scripts/ci/signed-native-cloud-boundaries.sh"
+        "scripts/ci/signed-native-cloud-boundaries.sh",
+        "rust/src/github_client.rs",
+        "rust/src/cluster_resources.rs",
+        "rust/src/s3_vault.rs",
+        "rust/plugins/service-bridge-common/adapter.rs",
+        "scripts/ci/signed-service-boundaries.sh"
       ],
       "review": null
     },
@@ -118,7 +123,12 @@
         "rust/src/agent_protocol.rs",
         "rust/src/native_cloud_restore.rs",
         "rust/plugins/native-cloud-common/adapter.rs",
-        "scripts/ci/signed-native-cloud-boundaries.sh"
+        "scripts/ci/signed-native-cloud-boundaries.sh",
+        "rust/src/github_client.rs",
+        "rust/src/cluster_resources.rs",
+        "rust/src/s3_vault.rs",
+        "rust/plugins/service-bridge-common/adapter.rs",
+        "scripts/ci/signed-service-boundaries.sh"
       ],
       "review": null
     },
@@ -173,7 +183,11 @@
         "scripts/ci/signed-virtual-storage-boundaries.sh",
         "rust/src/native_cloud_restore.rs",
         "rust/plugins/native-cloud-common/adapter.rs",
-        "scripts/ci/signed-native-cloud-boundaries.sh"
+        "scripts/ci/signed-native-cloud-boundaries.sh",
+        "rust/src/github_client.rs",
+        "rust/src/cluster_resources.rs",
+        "rust/plugins/service-bridge-common/adapter.rs",
+        "scripts/ci/signed-service-boundaries.sh"
       ],
       "review": null
     },

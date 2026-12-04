@@ -495,6 +495,8 @@ def expansion_data():
 def expansion_chapters(story,lang,include_commands=False):
     it=lang=="it"
     rows,work,usage=expansion_data()
+    migration=json.loads((ROOT/"docs/PLUGIN_DYNAMIC_MIGRATION.json").read_text(encoding="utf-8"))
+    dynamic_ids={p["id"] for p in migration["providers"] if p["origin"]=="expansion" and p["migration"] in {"dynamic_candidate","dynamic_qualified"}}
     story.extend([para("Espansione approvata: perimetro di sviluppo" if it else "Approved expansion: development scope","h1"),
                   para("53 plugin aggiuntivi, separati dal catalogo compilato. Lab PASS non equivale a READY, firma o disponibilità in GUI. Usare soltanto in ambiente autorizzato di collaudo; non installare moduli non firmati." if it else
                        "53 additional providers, separate from the compiled catalogue. Lab PASS is not READY, signing or GUI availability. Use only in an authorized test environment; never install unsigned modules.")])
@@ -502,7 +504,7 @@ def expansion_chapters(story,lang,include_commands=False):
         states=[p["role_status"].get(r,"unsupported") for r in EXP_ROLES]
         story.extend([para(f"Expansion {n:02d} / {p['id']}","h1"),
                       para(p["title"]+"  |  Tranche "+str(p["tranche"]),"subtitle"),
-                      para(("Modulo dinamico indipendente, candidato; nessun fallback statico." if it else "Independent dynamic module candidate; no static fallback.") if p["id"] in {"azure-blob","gcs","swift","ftp-ftps","rsync","http","removable","zfs","btrfs","rados","sqlite","redis","etcd","ldap","libvirt","raw-disk","optical-rdx","restic-borg-import"} else
+                      para(("Modulo dinamico indipendente, candidato; nessun fallback statico." if it else "Independent dynamic module candidate; no static fallback.") if p["id"] in dynamic_ids else
                            ("Adapter in sviluppo, nessun bundle indipendente rilasciato." if it else "Development adapter, no independent bundle released."),"small"),
                       table(["B-In","B-Out","R-In","R-Out"],[[EXP_LABELS[lang][v] for v in states]],[42.5*mm]*4,
                             [EXP_COLORS[v] for v in states])])
@@ -514,7 +516,7 @@ def expansion_chapters(story,lang,include_commands=False):
                            ("restore","Come eseguire il restore","How to restore"),
                            ("retention","Retention e gestione","Retention and management")]:
                 block(story,il if it else el,localized[k])
-            if p["id"] in {"azure-blob","gcs","swift","ftp-ftps","rsync","http","removable","zfs","btrfs","rados","sqlite","redis","etcd","ldap","libvirt","raw-disk","optical-rdx","restic-borg-import"}:
+            if p["id"] in dynamic_ids:
                 block(story,"Gestione del plugin" if it else "Manage plugin",
                       "Modulo candidato: manifest firmato, digest, versione e ruoli approvati nella policy locale; esecuzione esclusivamente tramite dynamic-execute. Distribuzione, GUI e routing cluster non ancora qualificati." if it else
                       "Candidate module: signed manifest, locally approved digest, version and roles; dynamic-execute is the only execution route. Distribution, GUI and cluster routing are not qualified.")

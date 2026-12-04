@@ -1,3 +1,9 @@
+## r347 — three signed service bridges and canonical Box manual source
+
+- r346 observed 24 push workflows PASS, 4 still in progress (including dynamic contract), one document workflow failed because Box was absent from canonical expansion workflow input. All six native builds, mounted and signed DAV jobs passed; AgID evidence contract PASS. Fix Box bilingual workflow input, drive independent module labels from migration inventory, validate expansion documentation coverage before PDF build. No PDF generation success claimed yet.
+- Add signed GitHub, Kubernetes, anti-ransomware-vault (6 scoped roles). Explicit scoped GitHub token/account/repository IDs, isolated Git/gh environment, fixed LFS URL, bounded read output. Kube Service-only export and different namespace create-only ClusterIP restore with dry-run/independent GET. WORM explicit HTTPS writer/recovery capability, writer never receives private age identity, escrowed full immutable receipt, active retention and authenticated age recovery. Negative broker/request tests added; real signed field qualification pending. No new READY.
+- Update IT/EN source and AgID evidence candidates. 26 independent candidates/76 roles, 29 bridges/106 roles, 3 static-only/12 roles (iCloud, HDFS, AFS), 32 planned/90 roles. 194/284 candidate-or-better, 182/284 dynamic. Full independent AgID review and runtime SBOM pending; no merge or release. Exact CI pending.
+
 ## r346 — four signed native cloud providers, first planned closure in this batch
 
 - r345 exact implementation 8ea9314: 26 successful push workflows, two cancelled by YAML-only correction, one invalid workflow; c826f1e replacement: all three workflows PASS. Dynamic contract 12/12 jobs PASS including six OS/CPU targets, real Apache DAV, signed SAN/LVM, mounted filesystem, server and virtual-storage boundaries. AgID evidence contract PASS, not certification.

@@ -625,6 +625,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-anti-ransomware-vault"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-azure-blob"
 version = "0.1.0"
 dependencies = [
@@ -765,6 +779,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-github"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-glusterfs"
 version = "0.1.0"
 dependencies = [
@@ -822,6 +850,20 @@ dependencies = [
 
 [[package]]
 name = "multi-backup-plugin-iscsi"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-kubernetes"
 version = "0.1.0"
 dependencies = [
  "hex",

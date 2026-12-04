@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r346",
+  "revision": "r347",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -11,8 +11,11 @@
         "b-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate_with_legacy_bridge",
+      "static_execution_removed": false,
+      "module": "rust/plugins/github",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux signed repository mirror and metadata B-In, new private personal repository Git branch/tag R-Out, explicit token and account/repository IDs. No metadata/LFS remote restore. Static execution remains."
     },
     {
       "id": "dropbox",
@@ -387,8 +390,11 @@
         "b-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate_with_legacy_bridge",
+      "static_execution_removed": false,
+      "module": "rust/plugins/kubernetes",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux signed Service-only B-In and new namespace ClusterIP Service R-Out with dry-run and independent GET; no Secret, workload or PVC data. Static execution remains."
     },
     {
       "id": "vmware",
@@ -513,8 +519,11 @@
         "b-out",
         "r-in"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate_with_legacy_bridge",
+      "static_execution_removed": false,
+      "module": "rust/plugins/anti-ransomware-vault",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux signed native S3 WORM archive+manifest B-Out, escrowed exact receipt R-In; explicit writer/recovery credentials, no age identity in writer, no root compromise immunity. Static execution remains."
     },
     {
       "id": "azure-blob",

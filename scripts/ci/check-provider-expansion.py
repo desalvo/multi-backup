@@ -21,6 +21,13 @@ def main():
     assert len(original_ids)==len(original)==37
     assert not original_ids.intersection(p["id"] for p in items)
     assert sum(len(p["roles"]) for p in items)==156
+    work=json.loads((ROOT/"docs/operations/expansion-workflows.json").read_text(encoding="utf-8"))
+    implemented={p["id"] for p in items if any(s!="planned" for s in p["role_status"].values())}
+    if set(work)!=implemented:
+        raise SystemExit("Expansion workflow coverage mismatch: "+",".join(sorted(set(work)^implemented)))
+    for pid,w in work.items():
+        if not w.get("commands") or any(not w.get(lang,{}).get(k,"").strip() for lang in ("it","en") for k in ("source","backup","restore","retention")):
+            raise SystemExit("Incomplete bilingual expansion workflow: "+pid)
     all_counts=Counter()
     tranches={}
     for t,expected in [(1,(10,38)),(2,(12,32)),(3,(31,86))]:

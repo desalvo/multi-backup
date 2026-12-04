@@ -1,15 +1,15 @@
 {
   "github": {
     "it": {
-      "source": "Repository Git pubblico, OWNER/REPO; credenziali proprie per risorse private (non qualificate).",
-      "backup": "Usa il mirror di un repository esatto; registra commit e metadati, salva copia age in directory privata, verifica fsck offline. Il mirror tenta LFS completo e mantiene metadati in archivio separato; LFS non vuoto e organizzazioni private non sono ancora qualificati.",
-      "restore": "Recupera in nuova directory, confronta refs e fsck; la creazione remota del repo non è READY. R-Out Preview (Git reale locale, CI 47117068682): github-repository-restore-remote crea un repository privato nuovo nel solo account personale fissato (ID numerico), disabilita Actions prima di inviare branch/tag, verifica indipendentemente tutti i ref. Nessun overwrite, LFS, metadati o organizzazioni; 64 ref max, staging privato Git, collaudo account reale necessario.",
+      "source": "Repository Git pubblico, OWNER/REPO; credenziali proprie per risorse private (non qualificate). r347: modulo firmato Linux, profilo {provider,access,config}, config con token_file e user_id; repository_id numerico e slug fissati prima/dopo backup. Ambiente Git/gh isolato.",
+      "backup": "Usa il mirror di un repository esatto; registra commit e metadati, salva copia age in directory privata, verifica fsck offline. Il mirror tenta LFS completo e mantiene metadati in archivio separato; LFS non vuoto e organizzazioni private non sono ancora qualificati. Nuova directory privata, mirror e metadati age verificati; LFS URL fissato a github.com. Non usa token ambientali.",
+      "restore": "Recupera in nuova directory, confronta refs e fsck; la creazione remota del repo non è READY. R-Out Preview (Git reale locale, CI 47117068682): github-repository-restore-remote crea un repository privato nuovo nel solo account personale fissato (ID numerico), disabilita Actions prima di inviare branch/tag, verifica indipendentemente tutti i ref. Nessun overwrite, LFS, metadati o organizzazioni; 64 ref max, staging privato Git, collaudo account reale necessario. R-Out con principal distinto, nuova repo privata personale, Actions disabilitate prima del push atomico di branch/tag; verifica indipendente. LFS e metadati remoti non ripristinati; account reale da collaudare.",
       "retention": "Conserva mirror e metadati abbinati; non cancellare Actions o repository sorgente dalla retention degli archivi."
     },
     "en": {
-      "source": "Public Git repository, OWNER/REPO; own credentials for private resources (not qualified).",
-      "backup": "Mirror one exact repository; retain commits and metadata, store age copy in private directory and verify offline fsck. Mirror attempts full LFS and stores metadata separately; nonempty LFS and private organizations are not qualified yet.",
-      "restore": "Recover to new directory, compare refs and fsck; remote repository creation is not READY. Preview R-Out (real local Git, CI 47117068682): github-repository-restore-remote creates a new private repository in the pinned personal account (numeric ID), disables Actions before pushing branches/tags, independently verifies refs. No overwrite, LFS, metadata or organizations; 64 refs max, private Git staging, real account acceptance required.",
+      "source": "Public Git repository, OWNER/REPO; own credentials for private resources (not qualified). r347: signed Linux module, {provider,access,config} profile, config token_file and user_id; numeric repository_id and slug checked before/after backup. Isolated Git/gh environment.",
+      "backup": "Mirror one exact repository; retain commits and metadata, store age copy in private directory and verify offline fsck. Mirror attempts full LFS and stores metadata separately; nonempty LFS and private organizations are not qualified yet. New private directory, verified age mirror and metadata; LFS URL pinned to github.com. No ambient token.",
+      "restore": "Recover to new directory, compare refs and fsck; remote repository creation is not READY. Preview R-Out (real local Git, CI 47117068682): github-repository-restore-remote creates a new private repository in the pinned personal account (numeric ID), disables Actions before pushing branches/tags, independently verifies refs. No overwrite, LFS, metadata or organizations; 64 refs max, private Git staging, real account acceptance required. R-Out separate principal, new private personal repository, Actions disabled before atomic branch/tag push; independent verification. Remote LFS/metadata restore and real account qualification remain pending.",
       "retention": "Keep matching mirror and metadata; archive retention must not delete source repositories or Actions."
     },
     "commands": [
@@ -537,15 +537,15 @@
   },
   "kubernetes": {
     "it": {
-      "source": "Namespace e tipi risorsa espliciti, API HTTPS, RBAC sorgente separato; no Secret.",
-      "backup": "Acquisisci manifest Service con profilo limitato; solo Service ClusterIP interni qualificati in kind; altri tipi preview.",
-      "restore": "Dry-run server-side e crea solo Service ClusterIP in nuovo namespace con principal restore; niente PVC bytes/etcd.",
+      "source": "Namespace e tipi risorsa espliciti, API HTTPS, RBAC sorgente separato; no Secret. r347: modulo firmato Linux, profili backup-read e restore-write con token RBAC protetti e separati. Endpoint HTTPS, namespace esplicito, solo services.",
+      "backup": "Acquisisci manifest Service con profilo limitato; solo Service ClusterIP interni qualificati in kind; altri tipi preview. B-In esporta ServiceList paginata con resourceVersion stabile nello store age; nessun Secret o workload.",
+      "restore": "Dry-run server-side e crea solo Service ClusterIP in nuovo namespace con principal restore; niente PVC bytes/etcd. R-Out dry-run server-side, crea soltanto ClusterIP in altro namespace, GET indipendente di ciascun nuovo UID e spec. Collaudo dinamico kind da completare.",
       "retention": "Retention store, non cancellare oggetti cluster dal purge; verificare inventario e resourceVersion."
     },
     "en": {
-      "source": "Explicit namespace/resources, HTTPS API, separate source RBAC; no Secrets.",
-      "backup": "Acquire Service manifests via scoped profile; only internal ClusterIP Services qualified in kind; other types preview.",
-      "restore": "Server-side dry run and create-only ClusterIP Services in different namespace with restore principal; no PVC bytes/etcd.",
+      "source": "Explicit namespace/resources, HTTPS API, separate source RBAC; no Secrets. r347: signed Linux module, protected separate backup-read and restore-write RBAC token profiles. HTTPS endpoint, explicit namespace, services only.",
+      "backup": "Acquire Service manifests via scoped profile; only internal ClusterIP Services qualified in kind; other types preview. B-In exports paginated ServiceList with stable resourceVersion into age store; no Secret or workload.",
+      "restore": "Server-side dry run and create-only ClusterIP Services in different namespace with restore principal; no PVC bytes/etcd. R-Out server dry-run, only create ClusterIP Services in different namespace, independent GET of each new UID/spec. Signed kind acceptance pending.",
       "retention": "Store retention; no cluster object deletion from purge; check inventory and resourceVersion."
     },
     "commands": [
@@ -718,15 +718,15 @@
   },
   "anti-ransomware-vault": {
     "it": {
-      "source": "MinIO S3 Object Lock COMPLIANCE versionato, credenziali writer e recovery separate non admin.",
-      "backup": "Preflight verifica retention provider; writer senza chiave privata salva ciphertext e manifest immutabile, registra version ID.",
-      "restore": "Principal recovery indipendente, manifest/versione fissata e identità age offline; verifica e recupera in directory nuova.",
+      "source": "MinIO S3 Object Lock COMPLIANCE versionato, credenziali writer e recovery separate non admin. r347: modulo firmato Linux, profilo archive-write oppure recovery-read, config e credenziale S3 separati; TLS obbligatorio. Nessuna credenziale ambientale.",
+      "backup": "Preflight verifica retention provider; writer senza chiave privata salva ciphertext e manifest immutabile, registra version ID. B-Out writer senza identità privata age; conferma NEW-WORM:endpoint:bucket:prefix, archivio e manifest finale bloccati COMPLIANCE; writer non certifica la recuperabilità.",
+      "restore": "Principal recovery indipendente, manifest/versione fissata e identità age offline; verifica e recupera in directory nuova. R-In usa ricevuta completa indipendente con manifest_version, archive_version, hash, byte, membri e retention; chiave age solo recovery. Conferma RECOVER-WORM:id:destinazione. Nessun overwrite, nessuna cancellazione; qualifica dinamica reale pendente.",
       "retention": "Nessun purge anticipato WORM; conserva ricevute/versioni e verifica indipendenza; non promette immunità ransomware."
     },
     "en": {
-      "source": "Versioned MinIO S3 Object Lock COMPLIANCE, separate non-admin writer/recovery credentials.",
-      "backup": "Preflight checks provider retention; writer without private key stores ciphertext and immutable manifest, record version ID.",
-      "restore": "Independent recovery principal, pinned manifest/version and offline age identity; verify and recover to new directory.",
+      "source": "Versioned MinIO S3 Object Lock COMPLIANCE, separate non-admin writer/recovery credentials. r347: signed Linux module, archive-write or recovery-read profile, separate S3 config/credential, mandatory HTTPS. No ambient credentials.",
+      "backup": "Preflight checks provider retention; writer without private key stores ciphertext and immutable manifest, record version ID. B-Out writer without private age identity; NEW-WORM:endpoint:bucket:prefix confirmation, locked archive and final manifest; writer does not certify recoverability.",
+      "restore": "Independent recovery principal, pinned manifest/version and offline age identity; verify and recover to new directory. R-In independent full receipt with manifest_version, archive_version, hash, bytes, members and retention; age key only in recovery. RECOVER-WORM:id:destination confirmation. No overwrite/delete; genuine signed WORM qualification pending.",
       "retention": "No early WORM purge; keep receipts/versions and verify independence; no ransomware immunity."
     },
     "commands": [

@@ -254,6 +254,12 @@ fn service_for_restore(item:&Value,source:&str,dest:&str)->Result<Value>{
 /// Restore only internal services; no workloads, PVC contents, secrets,
 /// owner references, status, custom annotations or external exposure.
 pub fn restore_services(c:&RestoreConfig,root:&Path,key:&Path,id:&str,confirm:&str)->Result<Value>{
+    restore_services_impl(c,root,key,id,confirm,false)
+}
+pub fn restore_services_scoped(c:&RestoreConfig,root:&Path,key:&Path,id:&str,confirm:&str)->Result<Value>{
+    restore_services_impl(c,root,key,id,confirm,true)
+}
+fn restore_services_impl(c:&RestoreConfig,root:&Path,key:&Path,id:&str,confirm:&str,readback:bool)->Result<Value>{
     c.validate()?;c.limits.check_host()?;
     let (source,bundle)=load_bundle(root,key,id)?;
     if source==c.namespace||confirm!=format!("NEW-SERVICES:{}:{}",source,c.namespace){
@@ -297,10 +303,27 @@ pub fn restore_services(c:&RestoreConfig,root:&Path,key:&Path,id:&str,confirm:&s
             service_for_restore(&v,&c.namespace,&c.namespace)?["spec"]!=o["spec"]{
             return Err("Created service response differs from sanitized intent; inspect manually".into());
         }
+        if readback{
+            let name=v["metadata"]["name"].as_str().ok_or("Missing created Service name")?;
+            let mut u=base.clone();u.path_segments_mut().map_err(|_|"Invalid Service URL")?.push(name);
+            pace.wait();
+            let response=client.get(u.as_str()).set("Authorization",&auth).set("Accept","application/json")
+                .call().map_err(|_|"Independent Service readback refused; inspect new Service")?;
+            if response.status()!=200{return Err("Unexpected Service readback status".into());}
+            let mut raw=Zeroizing::new(Vec::new());
+            response.into_reader().take(MAX_RESPONSE as u64+1).read_to_end(&mut *raw)?;
+            if raw.len()>MAX_RESPONSE{return Err("Oversized Service readback".into());}
+            let after:Value=serde_json::from_slice(&raw)?;
+            if after["metadata"]["uid"]!=v["metadata"]["uid"]||after["metadata"]["name"]!=v["metadata"]["name"]||
+                after["metadata"]["namespace"]!=c.namespace||
+                service_for_restore(&after,&c.namespace,&c.namespace)?["spec"]!=o["spec"]{
+                return Err("Independent Service readback differs".into());
+            }
+        }
         created.push(json!({"name":v["metadata"]["name"],"uid":v["metadata"]["uid"]}));
     }
     Ok(json!({"provider":"kubernetes","source_namespace":source,"destination_namespace":c.namespace,
-        "services_created":created,"create_only":true,"workloads_started":false,"pvc_data_restored":false}))
+        "services_created":created,"create_only":true,"independent_readback":readback,"workloads_started":false,"pvc_data_restored":false}))
 }
 #[cfg(test)]
 mod service_restore_tests{

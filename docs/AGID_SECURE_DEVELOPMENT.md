@@ -21,3 +21,6 @@ Ceph signed tasks require an explicitly configured non-admin identity, protected
 
 ### r346 — native cloud OAuth boundaries / confini OAuth cloud
 Exact account, folder, version and role-specific token file; readback and independent SHA256; no plaintext spool, no token forwarding to signed content host, no arbitrary redirect or overwrite. Box generic backup and historical static restore reject the new provider. Negative signed task role/profile tests and URL validation supplement evidence, without asserting independent review or real account certification. IT: verifica con account reali, audit indipendente e SBOM completa ancora obbligatori.
+
+### r347 — scoped service principals / identità per servizio
+Signed GitHub operations scope explicit token to isolated child environment, pin account/repository and LFS endpoint; Kubernetes signed restore verifies the new UID and sanitized Service spec independently; WORM signed writer/recovery roles use explicit protected credentials, no private age identity in writer and independent full versioned receipt on recovery. Native provider signed acceptance and independent assurance remain pending. IT: nessuna attestazione di immunità ransomware o conformità completa, nessun bypass del gate AgID.

@@ -339,7 +339,11 @@ impl Client {
     fn download(&self,key:&str,version:Option<&str>,dest:&Path,max_bytes:u64) -> Result<()> {
         if fs::symlink_metadata(dest).is_ok() {return Err("Refusing to overwrite downloaded ciphertext".into());}
         let query=version.map(|v|vec![("versionId",v)]).unwrap_or_default();
-        let response=self.sign("GET",Some(key),&query,&[],EMPTY_HASH)?.call()?;
+        let response=self.sign("GET",Some(key),&query,&[],EMPTY_HASH)?.set("Accept-Encoding","identity").call()?;
+        if response.status()!=200||version.is_some_and(|v|response.header("x-amz-version-id")!=Some(v))||
+           response.header("Content-Range").is_some()||response.header("Content-Encoding").is_some_and(|v|!v.eq_ignore_ascii_case("identity")){
+            return Err("S3 download returned unexpected version or content encoding".into());
+        }
         let mut out=fs::OpenOptions::new().write(true).create_new(true).open(dest)?;
         let mut src=response.into_reader().take(max_bytes.saturating_add(1));
         let copied=std::io::copy(&mut src,&mut out)?;
@@ -520,6 +524,9 @@ pub fn backup(config:&Config,source:&Path)->Result<Record> {
 }
 pub fn backup_for_role(config:&Config,source:&Path,role:CredentialRole)->Result<Record>{
     let client=Client::new_for(config,role)?;
+    backup_client(config,source,&client)
+}
+fn backup_client(config:&Config,source:&Path,client:&Client)->Result<Record>{
     client.preflight()?;
     let meta=fs::symlink_metadata(source)?;
     if !meta.file_type().is_dir() || meta.file_type().is_symlink(){
@@ -544,7 +551,7 @@ pub fn backup_for_role(config:&Config,source:&Path,role:CredentialRole)->Result<
     // Never report success solely from a 200 PUT: prove the exact immutable
     // manifest version can be read back and BOTH versions still have the
     // claimed COMPLIANCE retention. No mutable LIST or current-version read.
-    let verified=read_record(&client,&id,Some(&v))?;
+    let verified=read_record(client,&id,Some(&v))?;
     if verified.archive_version!=record.archive_version ||
        verified.sha256!=record.sha256 || verified.bytes!=record.bytes ||
        verified.files!=record.files || verified.retain_until!=record.retain_until {
@@ -552,6 +559,43 @@ pub fn backup_for_role(config:&Config,source:&Path,role:CredentialRole)->Result<
     }
     record.manifest_version=Some(v);
     Ok(record)
+}
+/// Explicit, operation-scoped WORM client. The same role capability gate
+/// applies as in the historical environment-backed client. Never import
+/// ambient credentials or fall back to the local append-only vault.
+pub struct ScopedWormClient{client:Client}
+impl ScopedWormClient{
+    pub fn new(cfg:&Config,access:&str,secret:&str,token:Option<&str>,role:CredentialRole)->Result<Self>{
+        cfg.validate()?;
+        let safe=|s:&str|!s.is_empty()&&s.len()<=8192&&s.bytes().all(|b|b.is_ascii_graphic());
+        if cfg.allow_loopback_http_for_testing||Url::parse(&cfg.endpoint)?.scheme()!="https"||
+            cfg.retention_days<1||role==CredentialRole::Ambient||!safe(access)||!safe(secret)||token.is_some_and(|t|!safe(t)){
+            return Err("Explicit HTTPS WORM authority and scoped role required".into());
+        }
+        Ok(Self{client:Client{cfg:cfg.clone(),access:access.into(),secret:secret.into(),token:token.map(str::to_owned),role}})
+    }
+    pub fn backup(&self,source:&Path)->Result<Record>{
+        if self.client.role!=CredentialRole::WormWriter{return Err("WORM writer role required".into())}
+        backup_client(&self.client.cfg,source,&self.client)
+    }
+    pub fn recover(&self,pin:&Record,identity:&Path,destination:&Path)->Result<Record>{
+        if self.client.role!=CredentialRole::WormRecovery||fs::symlink_metadata(destination).is_ok()||
+            pin.schema!=1||pin.bytes==0||pin.files==0||pin.sha256.len()!=64||
+            !pin.sha256.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f')){
+            return Err("Exact WORM receipt and new recovery directory required".into());
+        }
+        let version=pin.manifest_version.as_deref().filter(|v|!v.is_empty()&&v.len()<=512&&*v!="null"&&v.bytes().all(|b|b.is_ascii_graphic()&&b!=b'/'&&b!=b'\\')).ok_or("Missing pinned WORM manifest version")?;
+        let record=read_record(&self.client,&pin.id,Some(version))?;
+        if record.archive_key!=pin.archive_key||record.archive_version!=pin.archive_version||
+           record.bytes!=pin.bytes||record.sha256!=pin.sha256||record.files!=pin.files||record.retain_until!=pin.retain_until||
+           utc_time::parse(&record.retain_until)?<=utc_time::now(){
+            return Err("WORM immutable receipt mismatch or retention expired".into());
+        }
+        let temp=tempfile::tempdir()?;let file=staged(&self.client,&record,temp.path())?;
+        if archive::verify(&file,identity)?!=record.files{return Err("WORM archive membership mismatch".into())}
+        if archive::extract(&file,identity,destination)?.len()!=record.files{return Err("Incomplete WORM extraction".into())}
+        Ok(record)
+    }
 }
 fn read_record(client:&Client,id:&str,requested:Option<&str>)->Result<Record>{
     if id.len()!=32 || !id.bytes().all(|c|c.is_ascii_hexdigit()&&!c.is_ascii_uppercase()){
