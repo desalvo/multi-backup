@@ -10,6 +10,7 @@ W=$(mktemp -d)
 PIDS=()
 CA="/usr/local/share/ca-certificates/mb-swift-$RANDOM-$$.crt"
 cleanup(){
+ if declare -F mb_server_stop >/dev/null;then mb_server_stop;fi
  set +e
  for pid in "${PIDS[@]}";do kill "$pid" 2>/dev/null || true;done
  for pid in "${PIDS[@]}";do wait "$pid" 2>/dev/null || true;done
@@ -230,6 +231,27 @@ test "$(( (RA == 0) + (RB == 0) ))" = 1
 for f in data.bin race.bin;do
  request reader "$URL/recovery/restored/$f" -o "$W/independent-$f";cmp "$W/source.bin" "$W/independent-$f"
 done
+
+# Fresh all-role protected server round trip, before revoking policy below.
+MB_TASK_ROOT="$W"; MB_TASK_ID=swift; MB_TASK_HOST="$HOST"
+source scripts/ci/signed-admin-media-fixture.sh
+mb_server_start
+mb_media_task b-in "$(jq -n --arg profile "$W/source.json" --arg etag "$ETAG" --arg sha "$SHA" --argjson bytes "$BYTES" --arg recipient "$(age-keygen -y "$W/key")" --arg destination "$W/admin-source.age" '{profile:$profile,object:"data.bin",etag:$etag,bytes:$bytes,sha256:$sha,recipient:$recipient,destination:$destination}')" > "$W/admin-bin.json"
+age -d -i "$W/key" "$W/admin-source.age" | cmp "$W/source.bin" -
+ACSHA=$(sha256sum "$W/admin-source.age"|cut -d' ' -f1); ACBYTES=$(stat -c %s "$W/admin-source.age")
+ACONF_ADMIN="NEW-SWIFT-SINGLE-WRITER:$URL:AUTH_mb:archive:$(stat -c %d "$W/archive.lock"):$(stat -c %i "$W/archive.lock"):archive/admin.age"
+mb_media_task b-out "$(jq -n --arg profile "$W/archive.json" --arg archive "$W/admin-source.age" --arg identity "$W/key" --argjson bytes "$ACBYTES" --arg sha "$ACSHA" --arg confirm "$ACONF_ADMIN" '{profile:$profile,object:"archive/admin.age",archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:$confirm}')" > "$W/admin-bout.json"
+AAV=$(md5sum "$W/admin-source.age"|cut -d' ' -f1)
+request reader "$URL/archive/archive/admin.age" -o "$W/admin-independent.age"
+cmp "$W/admin-source.age" "$W/admin-independent.age"
+mb_media_task r-in "$(jq -n --arg profile "$W/archive-reader.json" --arg etag "$AAV" --argjson bytes "$ACBYTES" --arg sha "$ACSHA" --arg identity "$W/key" --arg destination "$W/admin-recovered.age" '{profile:$profile,object:"archive/admin.age",etag:$etag,bytes:$bytes,sha256:$sha,identity:$identity,destination:$destination}')" > "$W/admin-rin.json"
+cmp "$W/admin-source.age" "$W/admin-recovered.age"
+RCONF_ADMIN="NEW-SWIFT-SINGLE-WRITER:$URL:AUTH_mb:recovery:$(stat -c %d "$W/recovery.lock"):$(stat -c %i "$W/recovery.lock"):restored/admin.bin"
+mb_media_task r-out "$(jq -n --arg profile "$W/recovery.json" --arg archive "$W/admin-recovered.age" --arg identity "$W/key" --argjson bytes "$BYTES" --arg sha "$SHA" --arg confirm "$RCONF_ADMIN" '{profile:$profile,object:"restored/admin.bin",archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:$confirm}')" > "$W/admin-rout.json"
+request reader "$URL/recovery/restored/admin.bin" -o "$W/admin-independent.bin"
+cmp "$W/source.bin" "$W/admin-independent.bin"
+mb_server_stop
+
  # A signed binary without an exact role grant cannot execute.
  jq '.approved.swift.roles=["b-in"]' "$W/policy.json" > "$W/denied.json"
  mv "$W/denied.json" "$W/policy.json"

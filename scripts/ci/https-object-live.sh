@@ -6,6 +6,7 @@ W=$(mktemp -d)
 P=""
 CA=/usr/local/share/ca-certificates/mb-https-"${GITHUB_RUN_ID:-local}"-"$$".crt
 cleanup(){
+ if declare -F mb_server_stop >/dev/null;then mb_server_stop;fi
  if [ -n "$P" ];then kill "$P" 2>/dev/null || true;wait "$P" 2>/dev/null || true;fi
  sudo rm -f "$CA";sudo update-ca-certificates >/dev/null 2>&1 || true
  rm -rf "$W"
@@ -95,3 +96,14 @@ age -d -i "$W/identity" "$W/recovered.age" | cmp "$W/source.bin" -
  if task b-out '{}' >/dev/null 2>&1;then echo 'FAIL unauthorized write role';exit 1;fi
  echo 'PASS signed independent native HTTP plugin and unauthorized write denial'
 echo 'PASS authenticated HTTPS 12 MiB streaming B-In/R-In, real TLS, ETag, wrong key/hash, no redirects/partial/overwrite'
+
+# Independently exercise both roles through the hardened admin API.
+MB_TASK_ROOT="$W"; MB_TASK_ID=http; MB_TASK_HOST="$HOST"
+source scripts/ci/signed-admin-media-fixture.sh
+mb_server_start
+mb_media_task b-in "$(jq -n --arg profile "$W/source.json" --argjson bytes "$BYTES" --arg sha "$SHA" --arg recipient "$RECIPIENT" --arg destination "$W/admin-source.age" '{profile:$profile,bytes:$bytes,sha256:$sha,recipient:$recipient,destination:$destination}')" > "$W/admin-bin.json"
+age -d -i "$W/identity" "$W/admin-source.age" | cmp "$W/source.bin" -
+mb_media_task r-in "$(jq -n --arg profile "$W/archive.json" --argjson bytes "$CBYTES" --arg sha "$CSHA" --arg identity "$W/identity" --arg destination "$W/admin-recovered.age" '{profile:$profile,bytes:$bytes,sha256:$sha,identity:$identity,destination:$destination}')" > "$W/admin-rin.json"
+cmp "$W/sealed.age" "$W/admin-recovered.age"
+age -d -i "$W/identity" "$W/admin-recovered.age" | cmp "$W/source.bin" -
+mb_server_stop

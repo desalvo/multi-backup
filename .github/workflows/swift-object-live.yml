@@ -24,8 +24,9 @@ jobs:
           persist-credentials: false
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends age jq openssl xxd ca-certificates swift swift-proxy swift-account swift-container swift-object memcached
+          sudo apt-get install -y --no-install-recommends age jq openssl xxd ca-certificates swift swift-proxy swift-account swift-container swift-object memcached python3-argon2
       - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - run: cargo build --locked --manifest-path rust-server/Cargo.toml --bin multi-backup-server
       - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-plugin-host
       - run: cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-swift
       - run: cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-swift

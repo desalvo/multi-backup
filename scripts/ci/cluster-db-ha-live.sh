@@ -10,13 +10,13 @@ for bin in initdb pg_ctl pg_basebackup pg_verifybackup psql;do test -x "$PG/$bin
 W=$(mktemp -d)
 P="$W/primary";S="$W/standby";T="$W/standby-two";R="$W/replacement"
 cleanup(){
- for d in "$R" "$T" "$S" "$P";do
+ for d in "$W/tunnel-standby" "$R" "$T" "$S" "$P";do
   if test -f "$d/postmaster.pid";then "$PG/pg_ctl" -D "$d" -m immediate -w stop >/dev/null 2>&1 || true;fi
  done
  rm -rf "$W"
 }
 trap cleanup EXIT
-mkdir -m 700 "$W/primary-sock" "$W/standby-sock" "$W/standby-two-sock" "$W/replacement-sock"
+mkdir -m 700 "$W/primary-sock" "$W/standby-sock" "$W/standby-two-sock" "$W/replacement-sock" "$W/tunnel-standby-sock"
 # Fixture uses its own CA. The private key and database are never uploaded.
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=MB isolated PG CI CA' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' -keyout "$W/ca.key" -out "$W/ca.pem" >/dev/null 2>&1
 openssl req -new -newkey rsa:2048 -nodes -subj '/CN=localhost' -keyout "$W/server.key" -out "$W/server.csr" >/dev/null 2>&1
@@ -131,6 +131,8 @@ for pair in 'standby 25433' 'standby-two 25435';do
  wait_sql "$name" "$port" 'SELECT completed FROM mb_https_fixture.mb_sync_jobs' t
 done
 echo 'PASS actual HTTPS outbox and wire cursor independently replayed on two physical standbys'
+wait_sql standby 25433 'SELECT marker FROM mb_https_fixture.mb_tunnel_wal_proof WHERE id=1' after-reconnect
+wait_sql standby-two 25435 'SELECT marker FROM mb_https_fixture.mb_tunnel_wal_proof WHERE id=1' after-reconnect
 # This is a MANUAL controlled promotion test after confirmed old primary stop,
 # not a distributed election or automatic failover implementation.
 "$PG/pg_ctl" -D "$P" -m fast -w stop >/dev/null
@@ -153,6 +155,7 @@ wait_sql replacement 25434 'SELECT sequence FROM mb_https_fixture.mb_peer_heartb
 wait_sql replacement 25434 'SELECT head_seq FROM mb_https_fixture.mb_sync_peers' 2
 wait_sql replacement 25434 'SELECT sequence FROM mb_https_fixture.mb_sync_wire_cursor' 10
 wait_sql replacement 25434 'SELECT completed FROM mb_https_fixture.mb_sync_jobs' t
+wait_sql replacement 25434 'SELECT marker FROM mb_https_fixture.mb_tunnel_wal_proof WHERE id=1' after-reconnect
 sql standby 25433 -c "ALTER SYSTEM SET synchronous_standby_names='ANY 1 (mb_replacement)'" >/dev/null
 sql standby 25433 -c 'SELECT pg_reload_conf()' >/dev/null
 wait_sql standby 25433 "SELECT count(*) FROM pg_stat_replication WHERE application_name='mb_replacement' AND sync_state='quorum'" 1

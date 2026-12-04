@@ -6,6 +6,7 @@ W=$(mktemp -d)
 P="";Q=""
 CA="/usr/local/share/ca-certificates/mb-ftps-$RANDOM-$$.crt"
 cleanup(){
+ if declare -F mb_server_stop >/dev/null;then mb_server_stop;fi
  for pid in "$P" "$Q";do if [ -n "$pid" ];then kill "$pid" 2>/dev/null || true;wait "$pid" 2>/dev/null || true;fi;done
  sudo rm -f "$CA";sudo update-ca-certificates >/dev/null 2>&1 || true
  rm -rf "$W"
@@ -125,6 +126,27 @@ test "$R1" != "$R2" && test "$R1" != "$RP" && test "$R2" != "$RP"
 cmp "$W/remote/source.bin" "$W/remote$R1";cmp "$W/remote/source.bin" "$W/remote$R2"
 cmp "$W/remote/source.bin" "$W/remote$RP"
 echo 'PASS genuine explicit FTPS all four roles with STOU server-assigned distinct concurrent names, sentinel preserved and independent readback'
+
+
+MB_TASK_ROOT="$W"; MB_TASK_ID=ftp-ftps; MB_TASK_HOST="$HOST"
+source scripts/ci/signed-admin-media-fixture.sh
+mb_server_start
+mb_media_task b-in "$(jq -n --arg profile "$W/source.json" --argjson bytes "$BYTES" --arg sha "$SHA" --arg recipient "$(age-keygen -y "$W/identity")" --arg destination "$W/admin-source.age" '{profile:$profile,bytes:$bytes,sha256:$sha,recipient:$recipient,destination:$destination}')" > "$W/admin-bin.json"
+age -d -i "$W/identity" "$W/admin-source.age" | cmp "$W/remote/source.bin" -
+ACSHA=$(sha256sum "$W/admin-source.age"|cut -d' ' -f1); ACBYTES=$(stat -c %s "$W/admin-source.age")
+mb_media_task b-out "$(jq -n --arg profile "$W/upload.json" --arg archive "$W/admin-source.age" --arg identity "$W/identity" --argjson bytes "$ACBYTES" --arg sha "$ACSHA" --arg confirm "$CONF" '{profile:$profile,archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:$confirm}')" > "$W/admin-bout.json"
+AAP=$(jq -er .remote_path "$W/admin-bout.json")
+[[ "$AAP" == /archive-fixture.age* && "$AAP" != /archive-fixture.age && "$AAP" != "$AP" ]]
+cmp "$W/admin-source.age" "$W/remote$AAP"
+profile "$TLS" "$(basename "$AAP")" credential admin-archive
+mb_media_task r-in "$(jq -n --arg profile "$W/admin-archive.json" --argjson bytes "$ACBYTES" --arg sha "$ACSHA" --arg identity "$W/identity" --arg destination "$W/admin-recovered.age" '{profile:$profile,bytes:$bytes,sha256:$sha,identity:$identity,destination:$destination}')" > "$W/admin-rin.json"
+cmp "$W/admin-source.age" "$W/admin-recovered.age"
+mb_media_task r-out "$(jq -n --arg profile "$W/restore.json" --arg archive "$W/admin-recovered.age" --arg identity "$W/identity" --argjson bytes "$BYTES" --arg sha "$SHA" --arg confirm "$RCONF" '{profile:$profile,archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:$confirm}')" > "$W/admin-rout.json"
+ARP=$(jq -er .remote_path "$W/admin-rout.json")
+[[ "$ARP" == /restored-fixture.bin* && "$ARP" != "$RP" && "$ARP" != "$R1" && "$ARP" != "$R2" ]]
+cmp "$W/remote/source.bin" "$W/remote$ARP"
+test "$(cat "$W/remote/archive-fixture.age")" = 'must not overwrite'
+mb_server_stop
 
 jq '.approved["ftp-ftps"].roles=["b-in"]' "$W/policy.json" > "$W/deny.json"
 mv "$W/deny.json" "$W/policy.json"

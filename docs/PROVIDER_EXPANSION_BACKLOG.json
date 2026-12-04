@@ -30,7 +30,7 @@
         "r-in": "lab_verified",
         "r-out": "lab_verified"
       },
-      "evidence": "47120581939: genuine Azurite HTTPS and independent Azure SDK; real Azure cloud field required"
+      "evidence": "47120581939: genuine Azurite HTTPS and independent Azure SDK; real Azure cloud field required; r371 adds independent hardened admin route acceptance for every applicable role, exact CI pending. No new promotion."
     },
     {
       "id": "gcs",
@@ -73,7 +73,7 @@
         "r-out": "lab_verified"
       },
       "implementation_scope": "Native HTTPS Swift account/container/token, HEAD+GET strong ETag and independent SHA; simple objects only, writes pending distributed create-only qualification. B-Out/R-Out only single authorized credential-holding Linux writer host with same private pinned scoped flock, conditional PUT and independent GET. Not distributed fencing, no multi-host write or external writers.",
-      "evidence": "47140350333 actual Swift TLS proxy/account/container/object services and 3 replicated devices; all four roles, scoped ACL, conditional create under pinned single host lock, independent readback and concurrent no-overwrite. Static/legacy execution only; signed dynamic task CI separate."
+      "evidence": "47140350333 actual Swift TLS proxy/account/container/object services and 3 replicated devices; all four roles, scoped ACL, conditional create under pinned single host lock, independent readback and concurrent no-overwrite. Static/legacy execution only; signed dynamic task CI separate.; r371 adds independent hardened admin route acceptance for every applicable role, exact CI pending. No new promotion."
     },
     {
       "id": "b2-native",
@@ -135,7 +135,7 @@
         "r-out": "lab_verified"
       },
       "implementation_scope": "Native FTP protocol through system curl, explicit/implicit FTPS only, mandatory control/data TLS, no downgrade, pinned exact object bytes/SHA, ciphertext age; write and plaintext FTP remain pending. Explicit TLS STOU server-assigned unique name with strict preliminary response, separate authenticated readback, no STOR or RNTO, bounded 8/16 MiB. Implicit writes pending.",
-      "evidence": "47131513552 actual explicit FTPS all four roles with STOU distinct concurrent names, sentinel preserved and independent readback; implicit/cleartext not qualified."
+      "evidence": "47131513552 actual explicit FTPS all four roles with STOU distinct concurrent names, sentinel preserved and independent readback; implicit/cleartext not qualified.; r371 adds independent hardened admin route acceptance for every applicable role, exact CI pending. No new promotion."
     },
     {
       "id": "rsync",
@@ -174,7 +174,7 @@
         "b-in": "lab_verified",
         "r-in": "lab_verified"
       },
-      "evidence": "47120581992: actual HTTPS 12 MiB roundtrip with TLS and negative checks"
+      "evidence": "47120581992: actual HTTPS 12 MiB roundtrip with TLS and negative checks; r371 adds independent hardened admin route acceptance for every applicable role, exact CI pending. No new promotion."
     },
     {
       "id": "box",
@@ -1441,7 +1441,7 @@
   },
   "approved_on": "2026-12-03",
   "approval": "All proposed providers and roles approved by project owner; preserve scope and prioritization.",
-  "last_review_revision": "r369",
+  "last_review_revision": "r371",
   "status_definitions": {
     "planned": "Approved but not yet implemented",
     "candidate": "Native/CLI candidate; exact role qualification incomplete",

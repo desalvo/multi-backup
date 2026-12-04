@@ -6,6 +6,7 @@ CLI="$(realpath rust/target/debug/multi-backup-native)"
 NAME="mb-azurite-${GITHUB_RUN_ID:-local}-$$"
 CA="/usr/local/share/ca-certificates/$NAME.crt"
 cleanup(){
+ if declare -F mb_server_stop >/dev/null;then mb_server_stop;fi
  docker rm -f "$NAME" >/dev/null 2>&1 || true
  sudo rm -f "$CA";sudo update-ca-certificates >/dev/null 2>&1 || true
  rm -rf "$W"
@@ -90,3 +91,24 @@ for name in ("restored/data.bin","restored/race.bin"):
  assert svc.get_blob_client("recovery",name).download_blob().readall()==(w/"source.bin").read_bytes()
 PY
 echo 'PASS genuine Azurite HTTPS implementation all four roles, independent Azure SDK readback and concurrent no-overwrite; emulator not Azure cloud'
+
+# Repeat all four roles via the protected admin API, with new object names.
+source scripts/ci/signed-admin-media-fixture.sh
+mb_server_start
+mb_media_task b-in "$(jq -n --arg profile "$W/source.json" --arg version "$ETAG" --argjson bytes "$BYTES" --arg sha "$SHA" --arg recipient "$(age-keygen -y "$W/key")" --arg destination "$W/admin-source.age" '{profile:$profile,object:"data.bin",version:$version,bytes:$bytes,sha256:$sha,recipient:$recipient,destination:$destination}')" > "$W/admin-bin.json"
+age -d -i "$W/key" "$W/admin-source.age" | cmp "$W/source.bin" -
+ACSHA=$(sha256sum "$W/admin-source.age"|cut -d' ' -f1); ACBYTES=$(stat -c %s "$W/admin-source.age")
+mb_media_task b-out "$(jq -n --arg profile "$W/archive.json" --arg archive "$W/admin-source.age" --arg identity "$W/key" --argjson bytes "$ACBYTES" --arg sha "$ACSHA" '{profile:$profile,object:"archive/admin.age",archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:"NEW-OBJECT:azure-blob:mbtestaccount:archive:archive/admin.age"}')" > "$W/admin-bout.json"
+AAV=$(jq -er .version "$W/admin-bout.json")
+mb_media_task r-in "$(jq -n --arg profile "$W/archive.json" --arg version "$AAV" --argjson bytes "$ACBYTES" --arg sha "$ACSHA" --arg identity "$W/key" --arg destination "$W/admin-recovered.age" '{profile:$profile,object:"archive/admin.age",version:$version,bytes:$bytes,sha256:$sha,identity:$identity,destination:$destination}')" > "$W/admin-rin.json"
+cmp "$W/admin-source.age" "$W/admin-recovered.age"
+mb_media_task r-out "$(jq -n --arg profile "$W/recovery.json" --arg archive "$W/admin-recovered.age" --arg identity "$W/key" --argjson bytes "$BYTES" --arg sha "$SHA" '{profile:$profile,object:"restored/admin.bin",archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:"NEW-OBJECT:azure-blob:mbtestaccount:recovery:restored/admin.bin"}')" > "$W/admin-rout.json"
+python3 - "$W" "$ORIGIN" <<'PY'
+import sys
+from pathlib import Path
+from azure.storage.blob import BlobServiceClient
+w=Path(sys.argv[1]);svc=BlobServiceClient(account_url=sys.argv[2]+"/mbtestaccount",credential=(w/"account-key").read_text(),api_version="2021-12-02",connection_verify=str(w/"ca.pem"))
+assert svc.get_blob_client("archive","archive/admin.age").download_blob().readall()==(w/"admin-source.age").read_bytes()
+assert svc.get_blob_client("recovery","restored/admin.bin").download_blob().readall()==(w/"source.bin").read_bytes()
+PY
+mb_server_stop

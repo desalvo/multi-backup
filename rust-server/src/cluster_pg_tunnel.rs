@@ -7,7 +7,7 @@
 use super::{VerifiedPeer,TunnelBinding,Res};
 use axum::{body::Body,extract::{State,Request},http::{header,StatusCode,Version},response::{IntoResponse,Response},routing::post,Router};
 use multi_backup_core::cluster_transport::{Channel,PeerEnvelope,PeerTrust};
-use std::{net::SocketAddr,sync::{Arc,atomic::{AtomicBool,Ordering}},time::{Duration,SystemTime,UNIX_EPOCH}};
+use std::{net::SocketAddr,sync::{Arc,atomic::{AtomicBool,Ordering}},time::{Duration,Instant,SystemTime,UNIX_EPOCH}};
 use tokio::{io::{AsyncReadExt,AsyncWriteExt},net::TcpStream,sync::Semaphore};
 pub const EXPORTER:&[u8]=b"EXPORTER-Multi-Backup-PG-Tunnel-v1";
 const PROTOCOL:&str="mb-pg-v1";
@@ -18,7 +18,7 @@ fn now()->Res<u64>{Ok(SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs())}
 pub struct Grant{
  pub cluster:String,pub sender:String,pub recipient:String,pub boot_id:String,pub epoch:u64,
  pub public_key:[u8;32],pub cert_sha256:String,pub expires_at:u64,
- revoked:Arc<AtomicBool>,
+ deadline:Instant,revoked:Arc<AtomicBool>,
 }
 impl Grant{
  pub fn new(cluster:String,sender:String,recipient:String,boot_id:String,epoch:u64,
@@ -27,10 +27,10 @@ impl Grant{
     if expires_at<=t||expires_at>t.saturating_add(MAX_LIFETIME)||sender==recipient||epoch==0{
         return Err("Invalid short-lived replication grant".into());
     }
-    Ok(Self{cluster,sender,recipient,boot_id,epoch,public_key,cert_sha256,expires_at,revoked:Arc::new(AtomicBool::new(false))})
+    Ok(Self{cluster,sender,recipient,boot_id,epoch,public_key,cert_sha256,expires_at,deadline:Instant::now()+Duration::from_secs(expires_at-t),revoked:Arc::new(AtomicBool::new(false))})
  }
  pub fn revoke(&self){self.revoked.store(true,Ordering::Release);}
- fn valid(&self)->bool{!self.revoked.load(Ordering::Acquire)&&now().is_ok_and(|t|t<self.expires_at)}
+ fn valid(&self)->bool{!self.revoked.load(Ordering::Acquire)&&Instant::now()<self.deadline&&now().is_ok_and(|t|t<self.expires_at)}
  fn verify(&self,e:&PeerEnvelope,cert:&str,binding:&[u8;32])->Res<()>{
     if !self.valid(){return Err("Replication grant expired or revoked".into());}
     let trust=PeerTrust{cluster:&self.cluster,sender:&self.sender,recipient:&self.recipient,
@@ -75,6 +75,7 @@ async fn upgrade(State(state):State<TunnelState>,mut req:Request)->Response{
     let _permit=permit;
     let Ok(Ok(upgraded))=tokio::time::timeout(Duration::from_secs(5),on).await else{return;};
     let mut peer=hyper_util::rt::TokioIo::new(upgraded);
+    {
     let transfer=tokio::io::copy_bidirectional(&mut peer,&mut pg);
     tokio::pin!(transfer);
     let mut poll=tokio::time::interval(Duration::from_millis(250));
@@ -84,7 +85,9 @@ async fn upgrade(State(state):State<TunnelState>,mut req:Request)->Response{
             _=poll.tick()=>if !state.grant.valid(){break;},
         }
     }
-    // Dropping both streams closes active sessions on revocation/expiry.
+    }
+    // Explicit bounded TLS close, including error/revocation paths.
+    let _=tokio::time::timeout(Duration::from_secs(2),async{tokio::join!(peer.shutdown(),pg.shutdown())}).await;
  });
  Response::builder().status(StatusCode::SWITCHING_PROTOCOLS)
     .header(header::CONNECTION,"upgrade").header(header::UPGRADE,PROTOCOL)

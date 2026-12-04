@@ -638,3 +638,7 @@ mod tests {
         assert!(place(Profile{k:2,m:1},"v","s",&e,&healthy).is_err());
     }
 }
+
+#[cfg(unix)]
+#[path="cluster_shard_store.rs"]
+pub mod storage;

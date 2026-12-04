@@ -23,11 +23,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: sudo apt-get update -qq && sudo apt-get install -y age jq openssl ca-certificates python3-venv
+      - run: sudo apt-get update -qq && sudo apt-get install -y age jq openssl ca-certificates python3-venv python3-argon2
       - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+      - run: cargo build --locked --manifest-path rust-server/Cargo.toml --bin multi-backup-server
       - run: cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-azure-blob -p multi-backup-plugin-gcs
       - run: cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-azure-blob
       - run: |
-          python3 -m venv .azure-venv
+          python3 -m venv --system-site-packages .azure-venv
           .azure-venv/bin/pip install azure-storage-blob==12.20.0
           PATH="$PWD/.azure-venv/bin:$PATH" bash scripts/ci/azure-object-live.sh
