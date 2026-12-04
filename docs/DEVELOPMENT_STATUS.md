@@ -1,3 +1,10 @@
+## r356 — operational READY* and hardened database route qualification
+
+- First expansion operational promotion: SQLite B-In/R-Out READY* (Linux x86_64 local administrator signed task), not RC. Exact r354 native WAL lab 47315099241/144979988745 and server-live 47315099248/144979989357 both PASS, logs checked; provider/core security and server route source blobs verified unchanged through r355. No production dynamic_qualified, release, broad delegated users, scheduler or other OS claim.
+- Canonical scoped readiness record with successful native/server evidence, roles, explicit IT/EN limits and source pins. CI rejects missing, stale or mismatched scope, negative unit tests, manual and brochure status derived from canonical state. Shared broker/workspace regression and mandatory production security gates remain. Worker receipt still reports preview; scope metadata is an operational evidence classification, not a package admission claim.
+- Expand existing genuine Redis, etcd and OpenLDAP labs with their own authenticated hardened local server routes and independent recovery-service checks. Preserve native wrong-input/credential/overwrite tests; no READY promotion until results verified. No new standalone workflow.
+- Inventory: 94 historical READY + 2 operational READY*, 48 expansion LAB VERIFIED, 34 Preview, 36 Candidate, 70 Planned. 214/284 functional, 208/284 signed, 32 independent/100 roles, 31 bridge/108, six static write roles, 27 planned/70. No release or merge. AgID independent review still mandatory.
+
 ## r355 — independent Seafile and pCloud native API candidates and genuine HDFS evidence
 
 - r354 exact bcc043bdb0b255f8d798e183c43d283bc9257825: all 31 push workflows PASS. Genuine HDFS 47315099396 baseline/native-r-out jobs PASS; actual signed B-In/R-In log independently verified. Separate cache copies of same disposable principal, no delegated privilege qualification. Historical native R-Out remains legacy. Alfresco repeat PASS; OpenAFS signed negative boundaries PASS, real cell pending.

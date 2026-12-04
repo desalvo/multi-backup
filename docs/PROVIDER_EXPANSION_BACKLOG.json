@@ -650,11 +650,55 @@
       "qualification": "online backup API, integrity_check, new file",
       "tranche": 2,
       "role_status": {
-        "b-in": "lab_verified",
-        "r-out": "lab_verified"
+        "b-in": "ready_scoped",
+        "r-out": "ready_scoped"
       },
-      "implementation_scope": "Signed independent Linux online SQLite backup and new-file restore, <=8 MiB snapshot, nonswappable private RAM staging, age and integrity checks; signed Linux WAL lab passed; broader platform and production qualification pending",
-      "evidence": "47172938627: signed SQLite WAL online and isolated restore PASS on f23996f596622369e01d5d9abce513d21991aaaa"
+      "implementation_scope": "Local SQLite Linux x86_64, owner-private database up to 8 MiB, online API including WAL, nonswappable RAM staging, age, restore to new DB. Signed CLI or local administrator-provisioned server task; no automatic scheduler, multiuser delegation, other OS, distribution or RC approval.",
+      "evidence": "47172938627: signed SQLite WAL online and isolated restore PASS on f23996f596622369e01d5d9abce513d21991aaaa; r354 exact bcc043b: native 47315099241/144979988745 PASS; hardened server 47315099248/144979989357 PASS, logs independently verified. Scoped operational READY only; no RC qualification.",
+      "scoped_readiness": {
+        "schema": 1,
+        "scope": "linux_x86_64_local_admin_signed_task",
+        "roles": [
+          "b-in",
+          "r-out"
+        ],
+        "source_commit": "bcc043bdb0b255f8d798e183c43d283bc9257825",
+        "runs": [
+          {
+            "kind": "native_provider",
+            "run_id": 47315099241,
+            "job_id": 144979988745,
+            "conclusion": "success"
+          },
+          {
+            "kind": "hardened_server",
+            "run_id": 47315099248,
+            "job_id": 144979989357,
+            "conclusion": "success"
+          }
+        ],
+        "scope_it": "SQLite locale Linux x86_64, database owner-private fino a 8 MiB, API online anche WAL, staging RAM non swappabile, age, ripristino su nuovo DB. Esecuzione firmata tramite CLI o task amministrativo locale del server; non abilita automaticamente scheduler, delega multiutente, altri OS, distribuzione o RC.",
+        "scope_en": "Local SQLite Linux x86_64, owner-private database up to 8 MiB, online API including WAL, nonswappable RAM staging, age, restore to new DB. Signed CLI or local administrator-provisioned server task; no automatic scheduler, multiuser delegation, other OS, distribution or RC approval.",
+        "source_blobs": {
+          "rust/plugins/sqlite/src/lib.rs": "e9dc76ed8ec70f6591c22b36a39626b8a1a94930",
+          "rust/plugins/sqlite/Cargo.toml": "82bc68a6439e89c87b7dd4221e63344831e3a0a6",
+          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
+          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
+          "rust/src/https_object.rs": "243a7a553d5cf883f54810416734793694438a26",
+          "rust/src/bin/multi-backup-plugin-host.rs": "00abdad02176bdfcfc1ae1ee0f4f987f92846935",
+          "rust-server/src/dynamic_inventory.rs": "3f23df88328c7b3add5f49a7e52c0cc16728cb04",
+          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
+          "scripts/ci/signed-task-fixture.sh": "9662b93393f174467dce8b94c5ac5a926d243974",
+          "rust/src/cloud_drive.rs": "c0c6daebe124d7878a4494cb259a74f2ae8ac33a",
+          "rust/src/execution_policy.rs": "915db3f985229c89c28bc553d70614f783fdda6a",
+          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
+          "rust-server/src/main.rs": "eaaa2660362616cea5cbc5cd68be16bcc892c2e2",
+          "rust/src/bin/multi-backup-native.rs": "92ccc15b72f62578686a002fc35e9d0008268d6f",
+          "rust-server/public/app.js": "47e5744cd047749801ff6967fd8a170573d99887",
+          "scripts/ci/sqlite-online-live.sh": "9771c8f7e3cf4b69122bbedd2e30c8c848b43ee4",
+          ".github/workflows/sqlite-online-live.yml": "c5f7798be59e090fb09603e5ad0077cbb0dbbd94"
+        }
+      }
     },
     {
       "id": "etcd",

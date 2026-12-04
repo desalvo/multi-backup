@@ -1,6 +1,6 @@
-# Multi Backup r355 — complete status matrix
+# Multi Backup r356 — complete status matrix
 
-37 legacy runtime providers + 53 approved expansion providers. R=READY (bounded compiled scope), PV=Preview, L=lab_verified (not READY), C=candidate, PL=Planned, —=not applicable. The expansion matrix is not a signed runtime catalog. The exact compiled catalog will be validated by the source-bound CI export.
+37 legacy runtime providers + 53 approved expansion providers. R=READY (bounded compiled scope), R*=READY (signed Linux x86_64 local admin task only), PV=Preview, L=lab_verified (not READY), C=candidate, PL=Planned, —=not applicable. The expansion matrix is not a signed runtime catalog. The exact compiled catalog will be validated by the source-bound CI export.
 
 ## Legacy compiled catalog (94 R, 34 PV, 20 unsupported)
 
@@ -70,7 +70,7 @@
 | MongoDB | PL | — | — | PL |
 | Redis / Valkey | L | — | — | L |
 | Microsoft SQL Server | PL | — | — | PL |
-| SQLite | L | — | — | L |
+| SQLite | R* | — | — | R* |
 | etcd | L | — | — | L |
 | LDAP / OpenLDAP / 389 DS | L | — | — | L |
 | KVM / QEMU / libvirt | L | — | — | L |
@@ -116,4 +116,4 @@ Evidence and per-provider scope: `PROVIDER_EXPANSION_BACKLOG.json`. Full combine
 
 ## Dynamic migration
 
-90 providers / 284 roles. 32 independent dynamic candidates / 100 roles (23 with prior scoped lab evidence), plus 31 explicit legacy bridge candidates / 108 scoped roles; no fully static legacy provider, 2 iCloud, 2 HDFS and 2 AFS write roles still static; 27 planned providers / 70 roles. Expansion: 50 lab_verified, 36 candidate, 70 planned. Historical legacy 94 READY / 34 Preview remains unchanged. No production dynamic_qualified. See `PLUGIN_DYNAMIC_MIGRATION.json`.
+90 providers / 284 roles. 32 independent dynamic candidates / 100 roles (23 with prior scoped lab evidence), plus 31 explicit legacy bridge candidates / 108 scoped roles; no fully static legacy provider, 2 iCloud, 2 HDFS and 2 AFS write roles still static; 27 planned providers / 70 roles. Expansion: 2 ready_scoped (SQLite), 48 lab_verified, 36 candidate, 70 planned. Historical legacy 94 READY / 34 Preview remains unchanged. No production dynamic_qualified. See `PLUGIN_DYNAMIC_MIGRATION.json`.

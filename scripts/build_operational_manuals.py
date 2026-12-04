@@ -473,9 +473,9 @@ def provider_chapter(story, p, localized, commands, lang, core, number, usages=N
 
 
 EXP_ROLES=("b-in","b-out","r-in","r-out")
-EXP_LABELS={"it":{"lab_verified":"Lab PASS","field_verified":"Field PASS","candidate":"Candidato","planned":"Previsto","unsupported":"N/A"},
-            "en":{"lab_verified":"Lab PASS","field_verified":"Field PASS","candidate":"Candidate","planned":"Planned","unsupported":"N/A"}}
-EXP_COLORS={"lab_verified":"#dce9f8","field_verified":"#dce9f8","candidate":"#fff0c7","planned":"#f2e0d7","unsupported":"#e7ebef"}
+EXP_LABELS={"it":{"ready_scoped":"READY*","lab_verified":"Lab PASS","field_verified":"Field PASS","candidate":"Candidato","planned":"Previsto","unsupported":"N/A"},
+            "en":{"ready_scoped":"READY*","lab_verified":"Lab PASS","field_verified":"Field PASS","candidate":"Candidate","planned":"Planned","unsupported":"N/A"}}
+EXP_COLORS={"ready_scoped":"#dcefe1","lab_verified":"#dce9f8","field_verified":"#dce9f8","candidate":"#fff0c7","planned":"#f2e0d7","unsupported":"#e7ebef"}
 def expansion_data():
     raw=json.loads((ROOT/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_text(encoding="utf-8"))
     rows=raw["proposals"];work=load("expansion-workflows.json")
@@ -498,8 +498,8 @@ def expansion_chapters(story,lang,include_commands=False):
     migration=json.loads((ROOT/"docs/PLUGIN_DYNAMIC_MIGRATION.json").read_text(encoding="utf-8"))
     dynamic_ids={p["id"] for p in migration["providers"] if p["origin"]=="expansion" and p["migration"] in {"dynamic_candidate","dynamic_qualified"}}
     story.extend([para("Espansione approvata: perimetro di sviluppo" if it else "Approved expansion: development scope","h1"),
-                  para("53 plugin aggiuntivi, separati dal catalogo compilato. Lab PASS non equivale a READY, firma o disponibilità in GUI. Usare soltanto in ambiente autorizzato di collaudo; non installare moduli non firmati." if it else
-                       "53 additional providers, separate from the compiled catalogue. Lab PASS is not READY, signing or GUI availability. Use only in an authorized test environment; never install unsigned modules.")])
+                  para("53 plugin aggiuntivi, separati dal catalogo compilato. Lab PASS non equivale a READY. READY* indica esclusivamente il perimetro del task amministrativo locale firmato su Linux x86_64; non certifica la RC, la distribuzione o lo scheduler. Non installare moduli non firmati." if it else
+                       "53 additional providers, separate from the compiled catalogue. Lab PASS is not READY. READY* covers only the signed Linux x86_64 local administrator task; not RC, distribution or scheduler certification. Never install unsigned modules.")])
     for n,p in enumerate(sorted(rows,key=lambda x:(x["tranche"],x["id"])),1):
         states=[p["role_status"].get(r,"unsupported") for r in EXP_ROLES]
         story.extend([para(f"Expansion {n:02d} / {p['id']}","h1"),
@@ -525,6 +525,8 @@ def expansion_chapters(story,lang,include_commands=False):
                       "Candidato nel core; migrazione dinamica firmata e GUI da completare." if it else
                       "Core candidate; signed dynamic migration and GUI remain pending.")
             story.append(para(("Comandi: " if it else "Commands: ")+"; ".join(command_key(cmd) for cmd in w["commands"]),"small"))
+            if p.get("scoped_readiness"):
+                block(story,"READY* — perimetro operativo" if it else "READY* — operational scope",p["scoped_readiness"]["scope_"+lang])
             if p.get("evidence"):
                 story.append(para(("Evidenza CI: " if it else "CI evidence: ")+p["evidence"],"small"))
             if include_commands:
@@ -624,7 +626,7 @@ def build_architecture(path,lang,metadata,architecture,counts,screenshots,photos
     exp_counts=Counter(v for p in expansion_rows for v in p["role_status"].values())
     story.extend([para("Qualificazione dell'espansione" if it else "Expansion qualification","h1"),
                   para("90 provider approvati: 37 nel catalogo compilato e 53 nell'espansione. Le qualificazioni restano distinte." if it else "90 approved providers: 37 compiled and 53 expansion. Qualification remains separate."),
-                  AtlasDiagram([["53 expansion providers"],["Planned","Candidate","Lab / field verified"],["Signed lifecycle + grants + GUI + release gate"],["READY only after promotion"]]),
+                  AtlasDiagram([["53 expansion providers"],["Planned","Candidate","Lab / field verified"],["Native + hardened server evidence","Scoped READY*"],["Production grants + GUI + release gate"]]),
                   table(["State","Roles"],[[EXP_LABELS[lang][k],v] for k,v in sorted(exp_counts.items())],[115*mm,55*mm])])
     for photo in photos:photo_panel(story,photo,lang)
     # Architecture UI references use the exact same source captures as the handbook.

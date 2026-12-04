@@ -1,0 +1,31 @@
+import copy
+import importlib.util
+import json
+from pathlib import Path
+import unittest
+ROOT=Path(__file__).resolve().parents[1]
+spec=importlib.util.spec_from_file_location("expansion_gate",ROOT/"scripts/ci/check-provider-expansion.py")
+gate=importlib.util.module_from_spec(spec);spec.loader.exec_module(gate)
+class ScopedReady(unittest.TestCase):
+    def setUp(self):
+        self.p=next(p for p in json.loads((ROOT/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_text())["proposals"] if p["id"]=="sqlite")
+    def test_exact_scoped_evidence(self):
+        self.assertTrue(gate.validate_scoped_ready(self.p,ROOT))
+    def test_no_promotion_without_both_real_labs(self):
+        for kind in ("native_provider","hardened_server"):
+            p=copy.deepcopy(self.p)
+            p["scoped_readiness"]["runs"]=[r for r in p["scoped_readiness"]["runs"] if r["kind"]!=kind]
+            with self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
+    def test_no_unsupported_role_or_platform(self):
+        for field,value in (("roles",["b-in","b-out"]),("scope","all_platforms_production"),("source_commit","unverified")):
+            p=copy.deepcopy(self.p);p["scoped_readiness"][field]=value
+            with self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
+    def test_changed_source_blocks_stale_status(self):
+        p=copy.deepcopy(self.p);p["scoped_readiness"]["source_blobs"]["rust/plugins/sqlite/src/lib.rs"]="0"*40
+        with self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
+    def test_no_record_no_ready_and_no_stale_record(self):
+        p=copy.deepcopy(self.p);p.pop("scoped_readiness")
+        with self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
+        p=copy.deepcopy(self.p);p["role_status"]={r:"lab_verified" for r in p["roles"]}
+        with self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
+if __name__=="__main__":unittest.main()

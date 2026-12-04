@@ -13,3 +13,7 @@ IT: obiettivo vincolante 90 plugin indipendenti e 284 ruoli qualificati; zero br
 ## Development batch discipline
 
 Prefer large, coherent end-to-end batches over repetitive micro-commits. Combine implementation, negative tests, genuine service acceptance where feasible, security evidence and bilingual manual/inventory updates before a single cumulative push. Minimize redundant CI runs, but never suppress required release/security or exact-source evidence gates. Explicitly report incomplete scope, failed tests and remaining bridge/static/planned roles; do not inflate READY or independent counts.
+
+## Operational role promotion
+
+Promote a bounded signed role to READY* only with actual native provider roundtrip and actual hardened local administrator server route, exact roles and bilingual limitations, source-bound evidence and negative authorization/integrity/no-overwrite tests. Record distinct scope from production dynamic_qualified. Requalify or explicitly downgrade stale evidence; shared broker, release, OS and independent AgID gates are never bypassed. Include a promotion tranche in larger batches whenever evidence permits.

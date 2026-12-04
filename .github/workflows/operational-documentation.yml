@@ -73,6 +73,7 @@ jobs:
         run: |
           mkdir -p documentation
           python3 scripts/ci/readiness-r240.py --catalog /tmp/mb-compiled-catalog.json --out documentation/readiness
+          python3 -m unittest discover -s tests -p test_expansion_scoped_readiness.py -v
           python3 scripts/ci/check-provider-expansion.py --catalog /tmp/mb-compiled-catalog.json --out documentation/expansion
           python3 scripts/ci/check-dynamic-migration.py --catalog /tmp/mb-compiled-catalog.json > documentation/dynamic-migration-status.json
           .docs-venv/bin/python scripts/build_operational_manuals.py --catalog /tmp/mb-compiled-catalog.json --out documentation --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --screenshots generated-screenshots

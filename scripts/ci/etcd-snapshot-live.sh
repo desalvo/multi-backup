@@ -5,6 +5,7 @@ umask 077
 W=$(mktemp -d)
 P=""; Q=""
 cleanup(){
+ if declare -F mb_server_stop >/dev/null;then mb_server_stop;fi
  for pid in "$P" "$Q";do if test -n "$pid";then kill "$pid" 2>/dev/null||true;wait "$pid" 2>/dev/null||true;fi;done
  if mountpoint -q "$W/ram";then umount "$W/ram";fi
  rm -rf "$W"
@@ -15,6 +16,7 @@ mount -t ramfs -o nodev,nosuid,noexec ramfs "$W/ram"
 chmod 700 "$W/ram"
 CLI="$(realpath rust/target/debug/multi-backup-native)"
 source scripts/ci/signed-task-fixture.sh
+source scripts/ci/signed-admin-task-fixture.sh
 MB_TASK_ROOT="$W"; MB_TASK_HOST="$(realpath rust/target/debug/multi-backup-plugin-host)"
 age-keygen -o "$W/key.age-id" >/dev/null 2>&1
 age-keygen -o "$W/wrong.age-id" >/dev/null 2>&1
@@ -49,23 +51,26 @@ DEST="$W/restored"
 QEP=https://127.0.0.1:24981; QPEER=https://127.0.0.1:24982
 jq -n --arg ram "$W/ram" --arg destination "$DEST" --arg peer "$QPEER" '{ram_stage:$ram,destination:$destination,name:"recovered",peer_url:$peer,cluster_token:"mb-lab-recovered"}' > "$W/restore.json"
 backup(){
- mb_task b-in "$(jq -n --arg profile "$1" --arg recipient "$(age-keygen -y "$W/key.age-id")" --arg destination "$W/snapshot.age" '{profile:$profile,recipient:$recipient,destination:$destination}')"
+ local runner="${2:-mb_task}" archive="${3:-$W/snapshot.age}"
+ "$runner" b-in "$(jq -n --arg profile "$1" --arg recipient "$(age-keygen -y "$W/key.age-id")" --arg destination "$archive" '{profile:$profile,recipient:$recipient,destination:$destination}')"
 }
 if backup "$W/unsafe.json" >/dev/null 2>&1;then echo 'FAIL unsafe staging';exit 1;fi
 if backup "$W/wrong.json" >/dev/null 2>&1;then echo 'FAIL invalid source identity';exit 1;fi
 test ! -e "$W/snapshot.age"
-backup "$W/source.json" > "$W/bin.json"
+mb_server_start
+backup "$W/source.json" mb_server_task > "$W/bin.json"
 if backup "$W/source.json" >/dev/null 2>&1;then echo 'FAIL overwrite backup';exit 1;fi
 BYTES=$(jq -er .bytes "$W/bin.json");SHA=$(jq -er .sha256 "$W/bin.json")
 restore(){
- mb_task r-out "$(jq -n --arg profile "$W/restore.json" --arg archive "$W/snapshot.age" --arg identity "$1" --argjson bytes "$BYTES" --arg sha "$2" --arg confirm "$3" '{profile:$profile,archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:$confirm}')"
+ local runner="${4:-mb_task}"
+ "$runner" r-out "$(jq -n --arg profile "$W/restore.json" --arg archive "$W/snapshot.age" --arg identity "$1" --argjson bytes "$BYTES" --arg sha "$2" --arg confirm "$3" '{profile:$profile,archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:$confirm}')"
 }
 CONF="NEW-ETCD-DIR:$DEST"
 if restore "$W/wrong.age-id" "$SHA" "$CONF" >/dev/null 2>&1;then echo 'FAIL wrong age key';exit 1;fi
 if restore "$W/key.age-id" "$(printf '%064d' 0)" "$CONF" >/dev/null 2>&1;then echo 'FAIL wrong SHA';exit 1;fi
 if restore "$W/key.age-id" "$SHA" WRONG >/dev/null 2>&1;then echo 'FAIL wrong confirmation';exit 1;fi
 test ! -e "$DEST"
-restore "$W/key.age-id" "$SHA" "$CONF" > "$W/rout.json"
+restore "$W/key.age-id" "$SHA" "$CONF" mb_server_task > "$W/rout.json"
 jq -e '.age_authenticated and .create_only' "$W/rout.json"
 if restore "$W/key.age-id" "$SHA" "$CONF" >/dev/null 2>&1;then echo 'FAIL overwrite restore';exit 1;fi
 if mb_task b-out '{}' >/dev/null 2>&1;then echo 'FAIL unauthorized role';exit 1;fi

@@ -1,13 +1,52 @@
 #!/usr/bin/env python3
 """Check approved expansion separately from compiled 37-provider RC catalog."""
-import argparse,json
+import argparse,json,re,subprocess
 from collections import Counter
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 ROLES=("b-in","b-out","r-in","r-out")
 FIELDS=("backup_input","backup_output","restore_input","restore_output")
-STATES={"planned","candidate","lab_verified","field_verified"}
+STATES={"planned","candidate","lab_verified","field_verified","ready_scoped"}
+# Source-bound operational readiness is NOT production qualification, nor
+# permission to execute a task. Git blob IDs are traceability, not signatures.
+# Exact-head shared broker, package, security and production gates remain.
+def validate_scoped_ready(p,root=ROOT):
+    ready={r for r,s in p["role_status"].items() if s=="ready_scoped"}
+    record=p.get("scoped_readiness")
+    if not ready:
+        if record is not None: raise ValueError("Stale scoped readiness record")
+        return
+    if not isinstance(record,dict) or record.get("schema")!=1 or record.get("scope")!="linux_x86_64_local_admin_signed_task":
+        raise ValueError("Missing or unsupported scoped readiness")
+    roles=record.get("roles",[])
+    if not isinstance(roles,list) or len(roles)!=len(set(roles)) or set(roles)!=ready or not ready<=set(p["roles"]):
+        raise ValueError("Scoped readiness role mismatch")
+    if not re.fullmatch(r"[a-f0-9]{40}",record.get("source_commit","")) or not all(isinstance(record.get(k),str) and record[k].strip() for k in ("scope_it","scope_en")):
+        raise ValueError("Missing scoped source or bilingual limitations")
+    runs=record.get("runs")
+    if not isinstance(runs,list) or len(runs)!=2 or {r.get("kind") for r in runs}!={"native_provider","hardened_server"} or any(
+        r.get("conclusion")!="success" or any(type(r.get(k)) is not int or r[k]<=0 for k in ("run_id","job_id")) for r in runs):
+        raise ValueError("Missing successful native and hardened server evidence")
+    blobs=record.get("source_blobs")
+    required={f"rust/plugins/{p['id']}/src/lib.rs",f"rust/plugins/{p['id']}/Cargo.toml",
+        "rust/src/dynamic_task.rs","rust/src/protected_config.rs","rust/src/https_object.rs",
+        "rust/src/cloud_drive.rs","rust/src/execution_policy.rs","rust/src/plugin_diagnostics.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs","rust/src/bin/multi-backup-native.rs",
+        "rust-server/src/dynamic_inventory.rs","rust-server/src/main.rs","rust-server/public/app.js",
+        "scripts/ci/dynamic-server-live.sh","scripts/ci/signed-task-fixture.sh"}
+    if not isinstance(blobs,dict) or not required<=set(blobs) or not any(k.startswith("scripts/ci/") and k not in required for k in blobs) or not any(k.startswith(".github/workflows/") for k in blobs):
+        raise ValueError("Incomplete scoped source traceability")
+    for name,expected in blobs.items():
+        path=root/name
+        if Path(name).is_absolute() or ".." in Path(name).parts or not path.is_file() or path.is_symlink() or path.resolve()!=root.resolve()/name or not re.fullmatch(r"[a-f0-9]{40}",expected):
+            raise ValueError("Invalid scoped source pin")
+        actual=subprocess.check_output(["git","hash-object","--no-filters","--",str(path)],cwd=root,text=True).strip()
+        if actual!=expected:
+            raise ValueError("Scoped readiness source changed: "+name+"; requalify or downgrade")
+    return True
 def main():
+    if not __debug__:
+        raise SystemExit("Expansion checks require Python assertions")
     parser=argparse.ArgumentParser()
     parser.add_argument("--catalog",type=Path,required=True)
     parser.add_argument("--out",type=Path,required=True)
@@ -38,23 +77,24 @@ def main():
             assert len(p["roles"])==len(set(p["roles"]))
             assert set(p["roles"])<=set(ROLES) and set(p["role_status"])==set(p["roles"])
             assert set(p["role_status"].values())<=STATES
-            if any(s in {"lab_verified","field_verified"} for s in p["role_status"].values()):
+            if any(s in {"lab_verified","field_verified","ready_scoped"} for s in p["role_status"].values()):
                 assert p.get("evidence"),f"Missing test evidence: {p['id']}"
+            validate_scoped_ready(p)
             counts.update(p["role_status"].values())
         all_counts.update(counts)
         tranches[str(t)]={"plugins":len(rows),"applicable_roles":expected[1],"role_counts":dict(counts)}
     compiled_counts=Counter(p[f] for p in original for f in FIELDS)
     assert sum(compiled_counts.values())==148
-    report={"schema":1,"scope":"Compiled legacy roles separate from approved expansion; lab_verified is not production READY",
+    report={"schema":1,"scope":"Compiled legacy roles separate from approved expansion; lab_verified is not READY; ready_scoped is local Linux administrator task readiness only, not production release",
             "legacy":{"plugins":37,"applicable_roles":148-compiled_counts["unsupported"],"role_counts":dict(compiled_counts),
                       "providers":[{"id":p["id"],"roles":dict(zip(ROLES,[p[f] for f in FIELDS]))} for p in original]},
             "expansion":{"plugins":53,"applicable_roles":156,"role_counts":dict(all_counts),"tranches":tranches,
                          "providers":[{"id":p["id"],"title":p["title"],"tranche":p["tranche"],"roles":p["role_status"],
-                                       "evidence":p.get("evidence"),"scope":p.get("implementation_scope",p["qualification"])} for p in items]}}
+                                       "evidence":p.get("evidence"),"scope":p.get("implementation_scope",p["qualification"]),"scoped_readiness":p.get("scoped_readiness")} for p in items]}}
     a.out.mkdir(parents=True,exist_ok=True)
     (a.out/"PROVIDER-STATUS-ALL.json").write_text(json.dumps(report,indent=2,ensure_ascii=False)+"\n")
     lines=["# Multi Backup — role status","",
-           "Legacy compiled catalog and expansion roadmap are distinct. Lab verified ≠ READY.","",
+           "Legacy compiled catalog and expansion roadmap are distinct. Lab verified ≠ READY. ready_scoped = Linux x86_64 local admin signed task only; not production qualification.","",
            "| Scope | Plugins | Applicable roles | Status |","|---|---:|---:|---|",
            f"| Legacy | 37 | {report['legacy']['applicable_roles']} | "+", ".join(f"{k}: {v}" for k,v in sorted(compiled_counts.items()))+" |",
            "| Expansion | 53 | 156 | "+", ".join(f"{k}: {v}" for k,v in sorted(all_counts.items()))+" |"]

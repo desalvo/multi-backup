@@ -248,9 +248,9 @@ def second(c,d,screens,photo):
 
 ROLE_FIELDS=("backup_input","backup_output","restore_input","restore_output")
 EXP_ROLES=("b-in","b-out","r-in","r-out")
-ROLE_CODES={"ready":"R","preview":"PV","experimental":"EX","lab_verified":"L","field_verified":"F",
+ROLE_CODES={"ready":"R","ready_scoped":"R*","preview":"PV","experimental":"EX","lab_verified":"L","field_verified":"F",
             "candidate":"C","planned":"PL","unsupported":"—"}
-ROLE_COLORS={"R":"#DCEFE1","PV":"#FFF0C7","EX":"#E7E1FB","L":"#DCE9F8","F":"#DCE9F8",
+ROLE_COLORS={"R":"#DCEFE1","R*":"#DCEFE1","PV":"#FFF0C7","EX":"#E7E1FB","L":"#DCE9F8","F":"#DCE9F8",
              "C":"#FFE3BD","PL":"#F2E0D7","—":"#E7EBEF"}
 
 def matrix_rows(catalog,backlog):
@@ -292,11 +292,11 @@ def matrix_page(c,lang,rows,source_sha):
                 rect(c,sx,top-4.25,10,3.8,colors.HexColor(ROLE_COLORS[state]),0.5)
                 c.setFont(BOLD,6.6);c.setFillColor(INK)
                 c.drawCentredString((sx+5)*mm,(top-3.0)*mm,state)
-    para(c,"R = READY circoscritto; PV = anteprima; EX = sperimentale; L = test di laboratorio; F = field test; C = candidato; PL = previsto; — = non applicabile." if it else
-         "R = scoped READY; PV = preview; EX = experimental; L = lab test; F = field test; C = candidate; PL = planned; — = not applicable.",
+    para(c,"R = READY circoscritto; R* = READY task firmato Linux x86_64; PV = anteprima; EX = sperimentale; L/F = test lab/field; C = candidato; PL = previsto; — = N/A." if it else
+         "R = scoped READY; R* = signed Linux x86_64 task READY; PV = preview; EX = experimental; L/F = lab/field test; C = candidate; PL = planned; — = N/A.",
          10,35,190,6.9,8.5,INK,False,9)
-    para(c,"* Espansione: non ancora catalogo runtime firmato. PL non disponibile; Lab PASS non equivale a READY. B-In/B-Out: ingresso/uscita backup; R-In/R-Out: ingresso/uscita ripristino." if it else
-         "* Expansion: not yet a signed runtime catalogue. PL is unavailable; lab PASS is not READY. B-In/B-Out: backup input/output; R-In/R-Out: restore input/output.",
+    para(c,"* Espansione: non ancora catalogo runtime firmato. R* non certifica la RC; PL non disponibile. Lab PASS non equivale a READY. B-In/B-Out: ingresso/uscita backup; R-In/R-Out: ingresso/uscita ripristino." if it else
+         "* Expansion: not yet a signed runtime catalogue. R* is not RC certification; PL unavailable. Lab PASS is not READY. B-In/B-Out: backup input/output; R-In/R-Out: restore input/output.",
          10,24,190,6.9,8.5,GRAY,False,10)
     rect(c,0,0,210,9,NAVY)
     para(c,"Source: "+source_sha[:12]+"  |  github.com/desalvo/multi-backup  |  EUPL-1.2",10,7,190,6.7,8,WHITE,False,4)

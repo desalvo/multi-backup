@@ -96,7 +96,13 @@
         "rust/plugins/cloud-create-common/adapter.rs",
         "rust/plugins/seafile/src/provider.rs",
         "rust/plugins/pcloud/src/provider.rs",
-        "scripts/ci/signed-native-cloud-boundaries.sh"
+        "scripts/ci/signed-native-cloud-boundaries.sh",
+        "scripts/ci/signed-admin-task-fixture.sh",
+        "scripts/ci/redis-rdb-live.sh",
+        "scripts/ci/etcd-snapshot-live.sh",
+        "scripts/ci/ldap-mdb-live.sh",
+        "scripts/ci/check-provider-expansion.py",
+        "tests/test_expansion_scoped_readiness.py"
       ],
       "review": null
     },
@@ -147,7 +153,13 @@
         ".github/workflows/hdfs-live-r242.yml",
         "rust/plugins/cloud-create-common/adapter.rs",
         "rust/plugins/seafile/src/provider.rs",
-        "rust/plugins/pcloud/src/provider.rs"
+        "rust/plugins/pcloud/src/provider.rs",
+        "scripts/ci/signed-admin-task-fixture.sh",
+        "scripts/ci/redis-rdb-live.sh",
+        "scripts/ci/etcd-snapshot-live.sh",
+        "scripts/ci/ldap-mdb-live.sh",
+        "scripts/ci/check-provider-expansion.py",
+        "tests/test_expansion_scoped_readiness.py"
       ],
       "review": null
     },
@@ -213,7 +225,13 @@
         "rust/src/plugin_diagnostics.rs",
         "rust/plugins/alfresco/src/lib.rs",
         "rust/plugins/alfresco/src/api.rs",
-        "scripts/ci/test-alfresco-r268.sh"
+        "scripts/ci/test-alfresco-r268.sh",
+        "scripts/ci/signed-admin-task-fixture.sh",
+        "scripts/ci/redis-rdb-live.sh",
+        "scripts/ci/etcd-snapshot-live.sh",
+        "scripts/ci/ldap-mdb-live.sh",
+        "scripts/ci/check-provider-expansion.py",
+        "tests/test_expansion_scoped_readiness.py"
       ],
       "review": null
     },
@@ -265,7 +283,13 @@
         ".github/workflows/hdfs-live-r242.yml",
         "rust/plugins/cloud-create-common/adapter.rs",
         "rust/plugins/seafile/src/provider.rs",
-        "rust/plugins/pcloud/src/provider.rs"
+        "rust/plugins/pcloud/src/provider.rs",
+        "scripts/ci/signed-admin-task-fixture.sh",
+        "scripts/ci/redis-rdb-live.sh",
+        "scripts/ci/etcd-snapshot-live.sh",
+        "scripts/ci/ldap-mdb-live.sh",
+        "scripts/ci/check-provider-expansion.py",
+        "tests/test_expansion_scoped_readiness.py"
       ],
       "review": null
     },
@@ -311,7 +335,13 @@
       "status": "pending_review",
       "existing_evidence_candidates": [
         "docs/SECURITY.md",
-        "docs/DYNAMIC_PLUGIN_ARCHITECTURE.md"
+        "docs/DYNAMIC_PLUGIN_ARCHITECTURE.md",
+        "scripts/ci/signed-admin-task-fixture.sh",
+        "scripts/ci/redis-rdb-live.sh",
+        "scripts/ci/etcd-snapshot-live.sh",
+        "scripts/ci/ldap-mdb-live.sh",
+        "scripts/ci/check-provider-expansion.py",
+        "tests/test_expansion_scoped_readiness.py"
       ],
       "review": null
     },
