@@ -912,10 +912,10 @@
       ]
     ],
     "text": {
-      "it": "Porta unica per UI e traffico fra nodi, anche non standard; HTTPS nativo o reverse proxy con backend HTTP isolato. Preferire IP privati/VPN, WAN solo esplicito. PostgreSQL nativo dentro tunnel HTTPS autenticato. Ogni nodo ha catalogo locale cifrato e outbox durevole anche senza replica PG. Isolamento: sole risorse autosufficienti, nessuna modifica condivisa; riconnessione con eventi ordinati, dedup e ACK durevole. r360 candidati storage e policy TLS, integrazione live/tunnel/restore pendente.",
-      "en": "One configurable port for UI and peer traffic; native HTTPS or reverse proxy with isolated HTTP backend. Prefer private/VPN, WAN explicit. PostgreSQL protocol inside authenticated HTTPS tunnel. Every node has encrypted local catalogue and durable outbox even without PG replica. Isolated: self-sufficient resources only, no shared changes; reconnect with ordered events, dedup and durable ACK. r360 storage/TLS policy candidates; live integration/tunnel/restore pending."
+      "it": "Porta unica per UI e traffico fra nodi, anche non standard; HTTPS nativo o reverse proxy con backend HTTP isolato. Preferire IP privati/VPN, WAN solo esplicito. PostgreSQL nativo dentro tunnel HTTPS autenticato. Ogni nodo ha catalogo locale cifrato e outbox durevole anche senza replica PG. Isolamento: sole risorse autosufficienti, nessuna modifica condivisa; riconnessione con eventi ordinati, dedup e ACK durevole. r360 candidati storage e policy TLS, integrazione live/tunnel/restore pendente. r365: messaggi peer Ed25519 vincolati a identità, epoch, destinatario, canale e hash; ammissione heartbeat e cursore anti-replay persistente candidati. Adapter TLS effettivo, route e tunnel non attivi.",
+      "en": "One configurable port for UI and peer traffic; native HTTPS or reverse proxy with isolated HTTP backend. Prefer private/VPN, WAN explicit. PostgreSQL protocol inside authenticated HTTPS tunnel. Every node has encrypted local catalogue and durable outbox even without PG replica. Isolated: self-sufficient resources only, no shared changes; reconnect with ordered events, dedup and durable ACK. r360 storage/TLS policy candidates; live integration/tunnel/restore pending. r365: peer Ed25519 envelopes bound to identity, epoch, recipient, channel and hash; candidate durable heartbeat admission and replay cursor. Actual TLS adapter, routes and tunnel not active."
     },
-    "status": "r360 candidate foundations, live integration pending"
+    "status": "r365 signed heartbeat admission candidate; live TLS integration pending"
   },
   {
     "id": "cluster-configurable-db-copies",

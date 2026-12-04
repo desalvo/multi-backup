@@ -20,6 +20,9 @@ pub(crate) mod reconcile;
 #[path="cluster_db_policy.rs"]
 #[allow(dead_code)] // Explicit candidate; no legacy administrator route.
 pub(crate) mod db_policy;
+#[path="cluster_peer.rs"]
+#[allow(dead_code)] // Not a public route: real verified TLS and fencing adapter required.
+pub(crate) mod peer;
 const SCHEMA:&str=r#"
 CREATE TABLE IF NOT EXISTS mb_cluster_oidc_pending (
   state_sha256 TEXT PRIMARY KEY,

@@ -20,7 +20,8 @@
         "rust/src/cluster_offline.rs",
         "rust/src/cluster_transport.rs",
         "docs/CLUSTER_OFFLINE_AND_TRANSPORT.md",
-        "rust-server/src/cluster_db_policy.rs"
+        "rust-server/src/cluster_db_policy.rs",
+        "rust-server/src/cluster_peer.rs"
       ],
       "review": null
     },
@@ -46,7 +47,8 @@
         "rust-server/src/cluster_reconcile.rs",
         "scripts/ci/signed-admin-media-fixture.sh",
         "scripts/ci/rdx-restic-live.sh",
-        "rust-server/src/cluster_db_policy.rs"
+        "rust-server/src/cluster_db_policy.rs",
+        "rust-server/src/cluster_peer.rs"
       ],
       "review": null
     },
@@ -142,7 +144,8 @@
         "rust-server/src/cluster_reconcile.rs",
         "scripts/ci/signed-admin-media-fixture.sh",
         "scripts/ci/rdx-restic-live.sh",
-        "rust-server/src/cluster_db_policy.rs"
+        "rust-server/src/cluster_db_policy.rs",
+        "rust-server/src/cluster_peer.rs"
       ],
       "review": null
     },
@@ -217,7 +220,8 @@
         "rust-server/src/cluster_reconcile.rs",
         "scripts/ci/signed-admin-media-fixture.sh",
         "scripts/ci/rdx-restic-live.sh",
-        "rust-server/src/cluster_db_policy.rs"
+        "rust-server/src/cluster_db_policy.rs",
+        "rust-server/src/cluster_peer.rs"
       ],
       "review": null
     },
@@ -307,7 +311,8 @@
         "rust-server/src/cluster_reconcile.rs",
         "scripts/ci/signed-admin-media-fixture.sh",
         "scripts/ci/rdx-restic-live.sh",
-        "rust-server/src/cluster_db_policy.rs"
+        "rust-server/src/cluster_db_policy.rs",
+        "rust-server/src/cluster_peer.rs"
       ],
       "review": null
     },
@@ -383,7 +388,8 @@
         "rust-server/src/cluster_reconcile.rs",
         "scripts/ci/signed-admin-media-fixture.sh",
         "scripts/ci/rdx-restic-live.sh",
-        "rust-server/src/cluster_db_policy.rs"
+        "rust-server/src/cluster_db_policy.rs",
+        "rust-server/src/cluster_peer.rs"
       ],
       "review": null
     },
@@ -453,7 +459,8 @@
         "rust-server/src/cluster_reconcile.rs",
         "scripts/ci/signed-admin-media-fixture.sh",
         "scripts/ci/rdx-restic-live.sh",
-        "rust-server/src/cluster_db_policy.rs"
+        "rust-server/src/cluster_db_policy.rs",
+        "rust-server/src/cluster_peer.rs"
       ],
       "review": null
     },
