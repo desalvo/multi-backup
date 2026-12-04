@@ -12,6 +12,9 @@ on:
       - "rust/Cargo.lock"
       - "scripts/ci/raw-disk-live.sh"
       - "scripts/ci/signed-task-fixture.sh"
+      - "scripts/ci/signed-admin-task-fixture.sh"
+      - "rust-server/src/dynamic_inventory.rs"
+      - "rust-server/src/main.rs"
       - ".github/workflows/raw-disk-live.yml"
   workflow_dispatch:
 permissions:
@@ -27,8 +30,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age jq openssl util-linux e2fsprogs
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age jq openssl curl python3-argon2 util-linux e2fsprogs
       - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+      - run: cargo build --locked --manifest-path rust-server/Cargo.toml
       - run: cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-raw-disk
       - run: cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-raw-disk
       - run: sudo bash scripts/ci/raw-disk-live.sh

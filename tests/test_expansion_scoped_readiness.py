@@ -10,7 +10,19 @@ class ScopedReady(unittest.TestCase):
     def setUp(self):
         self.p=next(p for p in json.loads((ROOT/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_text())["proposals"] if p["id"]=="sqlite")
     def test_exact_scoped_evidence(self):
-        self.assertTrue(gate.validate_scoped_ready(self.p,ROOT))
+        proposals=json.loads((ROOT/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_text())["proposals"]
+        for p in proposals:
+            if "ready_scoped" in p["role_status"].values():
+                with self.subTest(provider=p["id"]):
+                    self.assertTrue(gate.validate_scoped_ready(p,ROOT))
+    def test_combined_job_requires_distinct_role_log_markers(self):
+        p=next(p for p in json.loads((ROOT/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_text())["proposals"] if p["id"]=="redis")
+        p["scoped_readiness"]["runs"][1]["log_markers"]=["PASS hardened signed server route redis b-in"]
+        with self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
+    def test_shared_provider_source_pin_required(self):
+        p=next(p for p in json.loads((ROOT/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_text())["proposals"] if p["id"]=="etcd")
+        p["scoped_readiness"]["source_blobs"].pop("rust/plugins/database-snapshot-common/linux.rs")
+        with self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
     def test_no_promotion_without_both_real_labs(self):
         for kind in ("native_provider","hardened_server"):
             p=copy.deepcopy(self.p)

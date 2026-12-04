@@ -27,6 +27,16 @@ def validate_scoped_ready(p,root=ROOT):
     if not isinstance(runs,list) or len(runs)!=2 or {r.get("kind") for r in runs}!={"native_provider","hardened_server"} or any(
         r.get("conclusion")!="success" or any(type(r.get(k)) is not int or r[k]<=0 for k in ("run_id","job_id")) for r in runs):
         raise ValueError("Missing successful native and hardened server evidence")
+    # The native and server stages can share one integration job only if
+    # their distinct successful log markers cover every promoted role.
+    native=next(r for r in runs if r["kind"]=="native_provider")
+    server=next(r for r in runs if r["kind"]=="hardened_server")
+    if (native["run_id"],native["job_id"])==(server["run_id"],server["job_id"]):
+        marker=native.get("log_marker")
+        expected={f"PASS hardened signed server route {p['id']} {r}" for r in ready}
+        markers=server.get("log_markers")
+        if not isinstance(marker,str) or not marker.startswith("PASS ") or not isinstance(markers,list) or set(markers)!=expected or marker in expected:
+            raise ValueError("Missing distinct native and per-role server log evidence")
     blobs=record.get("source_blobs")
     required={f"rust/plugins/{p['id']}/src/lib.rs",f"rust/plugins/{p['id']}/Cargo.toml",
         "rust/src/dynamic_task.rs","rust/src/protected_config.rs","rust/src/https_object.rs",
@@ -34,6 +44,8 @@ def validate_scoped_ready(p,root=ROOT):
         "rust/src/bin/multi-backup-plugin-host.rs","rust/src/bin/multi-backup-native.rs",
         "rust-server/src/dynamic_inventory.rs","rust-server/src/main.rs","rust-server/public/app.js",
         "scripts/ci/dynamic-server-live.sh","scripts/ci/signed-task-fixture.sh"}
+    if p["id"] in {"redis","etcd","ldap"}:
+        required.update({"rust/plugins/database-snapshot-common/linux.rs","scripts/ci/signed-admin-task-fixture.sh"})
     if not isinstance(blobs,dict) or not required<=set(blobs) or not any(k.startswith("scripts/ci/") and k not in required for k in blobs) or not any(k.startswith(".github/workflows/") for k in blobs):
         raise ValueError("Incomplete scoped source traceability")
     for name,expected in blobs.items():

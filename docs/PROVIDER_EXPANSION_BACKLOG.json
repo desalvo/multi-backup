@@ -616,11 +616,62 @@
       "qualification": "RDB, AOF and isolated recovery",
       "tranche": 2,
       "role_status": {
-        "b-in": "lab_verified",
-        "r-out": "lab_verified"
+        "b-in": "ready_scoped",
+        "r-out": "ready_scoped"
       },
-      "implementation_scope": "Linux signed local Unix-socket RDB snapshot and isolated new RDB file restore, private RAM, age, native checker; AOF/Valkey/cluster pending",
-      "evidence": "47188443547: signed genuine native-service snapshot and independent isolated recovered service PASS on 5bf046c07d4649333e2b11875a9f45afb266df5f"
+      "implementation_scope": "Local Redis RDB Linux x86_64 over pinned owner-private Unix socket, protected credential, snapshot up to 8 MiB and nonswappable RAM. Restore to a new RDB file, independently started isolated instance; AOF, cluster and Valkey excluded. READY* for signed local administrator tasks only; no RC, scheduler, multiuser delegation, other OS or distribution qualification.",
+      "evidence": "47188443547: signed genuine native-service snapshot and independent isolated recovered service PASS on 5bf046c07d4649333e2b11875a9f45afb266df5f; exact r356 bf0162c981554cb0201875958bd3ea8abaaafee5: 47320277026/144997696130 PASS, distinct native independent readback and hardened server B-In/R-Out log markers in same successful job. No RC qualification.",
+      "scoped_readiness": {
+        "schema": 1,
+        "scope": "linux_x86_64_local_admin_signed_task",
+        "roles": [
+          "b-in",
+          "r-out"
+        ],
+        "source_commit": "bf0162c981554cb0201875958bd3ea8abaaafee5",
+        "runs": [
+          {
+            "kind": "native_provider",
+            "run_id": 47320277026,
+            "job_id": 144997696130,
+            "conclusion": "success",
+            "log_marker": "PASS genuine signed Redis RDB snapshot and independent Redis startup"
+          },
+          {
+            "kind": "hardened_server",
+            "run_id": 47320277026,
+            "job_id": 144997696130,
+            "conclusion": "success",
+            "log_markers": [
+              "PASS hardened signed server route redis b-in",
+              "PASS hardened signed server route redis r-out"
+            ]
+          }
+        ],
+        "scope_it": "Redis RDB locale Linux x86_64 via socket Unix owner-private con dev/inode fissati, credenziale protetta, snapshot fino a 8 MiB e RAM non swappabile. Ripristino su nuovo file RDB, avvio isolato separato; esclusi AOF, cluster e Valkey. READY* esclusivamente per task locale amministrativo firmato; nessuna qualifica RC, scheduler, delega multiutente, altri OS o distribuzione.",
+        "scope_en": "Local Redis RDB Linux x86_64 over pinned owner-private Unix socket, protected credential, snapshot up to 8 MiB and nonswappable RAM. Restore to a new RDB file, independently started isolated instance; AOF, cluster and Valkey excluded. READY* for signed local administrator tasks only; no RC, scheduler, multiuser delegation, other OS or distribution qualification.",
+        "source_blobs": {
+          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
+          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
+          "rust/src/https_object.rs": "243a7a553d5cf883f54810416734793694438a26",
+          "rust/src/bin/multi-backup-plugin-host.rs": "00abdad02176bdfcfc1ae1ee0f4f987f92846935",
+          "rust-server/src/dynamic_inventory.rs": "3f23df88328c7b3add5f49a7e52c0cc16728cb04",
+          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
+          "scripts/ci/signed-task-fixture.sh": "9662b93393f174467dce8b94c5ac5a926d243974",
+          "rust/src/cloud_drive.rs": "c0c6daebe124d7878a4494cb259a74f2ae8ac33a",
+          "rust/src/execution_policy.rs": "915db3f985229c89c28bc553d70614f783fdda6a",
+          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
+          "rust-server/src/main.rs": "eaaa2660362616cea5cbc5cd68be16bcc892c2e2",
+          "rust/src/bin/multi-backup-native.rs": "92ccc15b72f62578686a002fc35e9d0008268d6f",
+          "rust-server/public/app.js": "47e5744cd047749801ff6967fd8a170573d99887",
+          "rust/plugins/redis/src/lib.rs": "08a5f32fae1346fb6c1ef091008cdb6d8981cacd",
+          "rust/plugins/redis/Cargo.toml": "7e055a6cdc380ad4239cfa0a1e4ab21f76eadc59",
+          "rust/plugins/database-snapshot-common/linux.rs": "06d6185219c79ff0956fa6e314e57019e94dcb0c",
+          "scripts/ci/redis-rdb-live.sh": "09bef515a8b750cff59f0bf9fa9bcb74f10a8c88",
+          ".github/workflows/database-snapshots-live.yml": "a3c20abd57b58f480569382b1f3335b37dc2e1f2",
+          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46"
+        }
+      }
     },
     {
       "id": "mssql",
@@ -712,11 +763,62 @@
       "qualification": "snapshot save/restore, cluster identity, separate Kubernetes etcd",
       "tranche": 2,
       "role_status": {
-        "b-in": "lab_verified",
-        "r-out": "lab_verified"
+        "b-in": "ready_scoped",
+        "r-out": "ready_scoped"
       },
-      "implementation_scope": "Linux signed etcd v3 mTLS loopback snapshot with pinned cluster identity, native isolated single-member restore; multi-member, Kubernetes and newer releases pending",
-      "evidence": "47188443547: signed genuine native-service snapshot and independent isolated recovered service PASS on 5bf046c07d4649333e2b11875a9f45afb266df5f"
+      "implementation_scope": "etcd v3 Linux x86_64, loopback HTTPS mTLS with pinned cluster ID, snapshot up to 8 MiB, nonswappable RAM. Restore to a new isolated single-member directory; multi-member and Kubernetes excluded. READY* for signed local administrator tasks only; no RC, scheduler, multiuser delegation, other OS or distribution qualification.",
+      "evidence": "47188443547: signed genuine native-service snapshot and independent isolated recovered service PASS on 5bf046c07d4649333e2b11875a9f45afb266df5f; exact r356 bf0162c981554cb0201875958bd3ea8abaaafee5: 47320277026/144997696699 PASS, distinct native independent readback and hardened server B-In/R-Out log markers in same successful job. No RC qualification.",
+      "scoped_readiness": {
+        "schema": 1,
+        "scope": "linux_x86_64_local_admin_signed_task",
+        "roles": [
+          "b-in",
+          "r-out"
+        ],
+        "source_commit": "bf0162c981554cb0201875958bd3ea8abaaafee5",
+        "runs": [
+          {
+            "kind": "native_provider",
+            "run_id": 47320277026,
+            "job_id": 144997696699,
+            "conclusion": "success",
+            "log_marker": "PASS genuine signed etcd mTLS snapshot and new isolated member restore"
+          },
+          {
+            "kind": "hardened_server",
+            "run_id": 47320277026,
+            "job_id": 144997696699,
+            "conclusion": "success",
+            "log_markers": [
+              "PASS hardened signed server route etcd b-in",
+              "PASS hardened signed server route etcd r-out"
+            ]
+          }
+        ],
+        "scope_it": "etcd v3 Linux x86_64, endpoint HTTPS loopback con mTLS e ID cluster fissato, snapshot fino a 8 MiB, RAM non swappabile. Ripristino in nuova directory di singolo membro isolato, esclusi cluster multi-member e Kubernetes. READY* esclusivamente per task locale amministrativo firmato; nessuna qualifica RC, scheduler, delega multiutente, altri OS o distribuzione.",
+        "scope_en": "etcd v3 Linux x86_64, loopback HTTPS mTLS with pinned cluster ID, snapshot up to 8 MiB, nonswappable RAM. Restore to a new isolated single-member directory; multi-member and Kubernetes excluded. READY* for signed local administrator tasks only; no RC, scheduler, multiuser delegation, other OS or distribution qualification.",
+        "source_blobs": {
+          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
+          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
+          "rust/src/https_object.rs": "243a7a553d5cf883f54810416734793694438a26",
+          "rust/src/bin/multi-backup-plugin-host.rs": "00abdad02176bdfcfc1ae1ee0f4f987f92846935",
+          "rust-server/src/dynamic_inventory.rs": "3f23df88328c7b3add5f49a7e52c0cc16728cb04",
+          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
+          "scripts/ci/signed-task-fixture.sh": "9662b93393f174467dce8b94c5ac5a926d243974",
+          "rust/src/cloud_drive.rs": "c0c6daebe124d7878a4494cb259a74f2ae8ac33a",
+          "rust/src/execution_policy.rs": "915db3f985229c89c28bc553d70614f783fdda6a",
+          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
+          "rust-server/src/main.rs": "eaaa2660362616cea5cbc5cd68be16bcc892c2e2",
+          "rust/src/bin/multi-backup-native.rs": "92ccc15b72f62578686a002fc35e9d0008268d6f",
+          "rust-server/public/app.js": "47e5744cd047749801ff6967fd8a170573d99887",
+          "rust/plugins/etcd/src/lib.rs": "241edeae4f472f6ae36e60ed7f262672d3ff210c",
+          "rust/plugins/etcd/Cargo.toml": "80956d53504b6d4b9da9eb9ef9a432738ae83c71",
+          "rust/plugins/database-snapshot-common/linux.rs": "06d6185219c79ff0956fa6e314e57019e94dcb0c",
+          "scripts/ci/etcd-snapshot-live.sh": "4aec49f2f29d1a7e99d03c02fcdb5c5a9b299c60",
+          ".github/workflows/database-snapshots-live.yml": "a3c20abd57b58f480569382b1f3335b37dc2e1f2",
+          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46"
+        }
+      }
     },
     {
       "id": "opensearch",
@@ -794,11 +896,62 @@
       "qualification": "LDIF/schema/ACL and isolated directory; sensitive secrets",
       "tranche": 2,
       "role_status": {
-        "b-in": "lab_verified",
-        "r-out": "lab_verified"
+        "b-in": "ready_scoped",
+        "r-out": "ready_scoped"
       },
-      "implementation_scope": "Linux signed OpenLDAP offline MDB snapshot, exact size/SHA, standard core/cosine/inetorgperson schemas, age LDIF and native offline import into new directory; no live config, ACL, replication or 389 DS qualification",
-      "evidence": "47215649674: actual signed OpenLDAP offline MDB backup and create-only native LDIF restore, independent isolated slapd LDAP search and anonymized telemetry PASS on 7e5b3ceaf8796f706ebf3801853dd23c20f1b773; exact r331 and integrated runtime qualification pending"
+      "implementation_scope": "OpenLDAP MDB Linux x86_64, consistent offline snapshot with pinned bytes/SHA, dc suffix and core/cosine/inetorgperson schemas, LDIF up to 8 MiB, nonswappable RAM. Restore to a new MDB directory and independent LDAP search; live configuration, ACLs, replication and 389 DS excluded. READY* for signed local administrator tasks only; no RC, scheduler, multiuser delegation, other OS or distribution qualification.",
+      "evidence": "47215649674: actual signed OpenLDAP offline MDB backup and create-only native LDIF restore, independent isolated slapd LDAP search and anonymized telemetry PASS on 7e5b3ceaf8796f706ebf3801853dd23c20f1b773; exact r331 and integrated runtime qualification pending; exact r356 bf0162c981554cb0201875958bd3ea8abaaafee5: 47320277108/144997695540 PASS, distinct native independent readback and hardened server B-In/R-Out log markers in same successful job. No RC qualification.",
+      "scoped_readiness": {
+        "schema": 1,
+        "scope": "linux_x86_64_local_admin_signed_task",
+        "roles": [
+          "b-in",
+          "r-out"
+        ],
+        "source_commit": "bf0162c981554cb0201875958bd3ea8abaaafee5",
+        "runs": [
+          {
+            "kind": "native_provider",
+            "run_id": 47320277108,
+            "job_id": 144997695540,
+            "conclusion": "success",
+            "log_marker": "PASS signed OpenLDAP MDB offline LDIF backup and independent isolated LDAP search"
+          },
+          {
+            "kind": "hardened_server",
+            "run_id": 47320277108,
+            "job_id": 144997695540,
+            "conclusion": "success",
+            "log_markers": [
+              "PASS hardened signed server route ldap b-in",
+              "PASS hardened signed server route ldap r-out"
+            ]
+          }
+        ],
+        "scope_it": "OpenLDAP MDB Linux x86_64, snapshot offline consistente con byte/SHA fissati, suffisso dc e schemi core/cosine/inetorgperson, LDIF fino a 8 MiB, RAM non swappabile. Ripristino in nuova directory MDB e ricerca LDAP indipendente; esclusi configurazione live, ACL, replica e 389 DS. READY* esclusivamente per task locale amministrativo firmato; nessuna qualifica RC, scheduler, delega multiutente, altri OS o distribuzione.",
+        "scope_en": "OpenLDAP MDB Linux x86_64, consistent offline snapshot with pinned bytes/SHA, dc suffix and core/cosine/inetorgperson schemas, LDIF up to 8 MiB, nonswappable RAM. Restore to a new MDB directory and independent LDAP search; live configuration, ACLs, replication and 389 DS excluded. READY* for signed local administrator tasks only; no RC, scheduler, multiuser delegation, other OS or distribution qualification.",
+        "source_blobs": {
+          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
+          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
+          "rust/src/https_object.rs": "243a7a553d5cf883f54810416734793694438a26",
+          "rust/src/bin/multi-backup-plugin-host.rs": "00abdad02176bdfcfc1ae1ee0f4f987f92846935",
+          "rust-server/src/dynamic_inventory.rs": "3f23df88328c7b3add5f49a7e52c0cc16728cb04",
+          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
+          "scripts/ci/signed-task-fixture.sh": "9662b93393f174467dce8b94c5ac5a926d243974",
+          "rust/src/cloud_drive.rs": "c0c6daebe124d7878a4494cb259a74f2ae8ac33a",
+          "rust/src/execution_policy.rs": "915db3f985229c89c28bc553d70614f783fdda6a",
+          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
+          "rust-server/src/main.rs": "eaaa2660362616cea5cbc5cd68be16bcc892c2e2",
+          "rust/src/bin/multi-backup-native.rs": "92ccc15b72f62578686a002fc35e9d0008268d6f",
+          "rust-server/public/app.js": "47e5744cd047749801ff6967fd8a170573d99887",
+          "rust/plugins/ldap/src/lib.rs": "bba1e956aa94c0b87ed8e6b5d2ef24a611d1540d",
+          "rust/plugins/ldap/Cargo.toml": "de8fb42c341925c3b6f61e5ea160e3000ec5773e",
+          "rust/plugins/database-snapshot-common/linux.rs": "06d6185219c79ff0956fa6e314e57019e94dcb0c",
+          "scripts/ci/ldap-mdb-live.sh": "667578decb4dc23ff6beea1c98cf63c49b398dfb",
+          ".github/workflows/ldap-mdb-live.yml": "0658e1bc086b13f10629518b31ec811540a63700",
+          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46"
+        }
+      }
     },
     {
       "id": "ad",

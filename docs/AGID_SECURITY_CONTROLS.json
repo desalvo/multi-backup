@@ -102,7 +102,11 @@
         "scripts/ci/etcd-snapshot-live.sh",
         "scripts/ci/ldap-mdb-live.sh",
         "scripts/ci/check-provider-expansion.py",
-        "tests/test_expansion_scoped_readiness.py"
+        "tests/test_expansion_scoped_readiness.py",
+        "scripts/ci/raw-disk-live.sh",
+        "scripts/ci/libvirt-offline-live.sh",
+        ".github/workflows/raw-disk-live.yml",
+        ".github/workflows/libvirt-offline-live.yml"
       ],
       "review": null
     },
@@ -159,7 +163,11 @@
         "scripts/ci/etcd-snapshot-live.sh",
         "scripts/ci/ldap-mdb-live.sh",
         "scripts/ci/check-provider-expansion.py",
-        "tests/test_expansion_scoped_readiness.py"
+        "tests/test_expansion_scoped_readiness.py",
+        "scripts/ci/raw-disk-live.sh",
+        "scripts/ci/libvirt-offline-live.sh",
+        ".github/workflows/raw-disk-live.yml",
+        ".github/workflows/libvirt-offline-live.yml"
       ],
       "review": null
     },
@@ -231,7 +239,11 @@
         "scripts/ci/etcd-snapshot-live.sh",
         "scripts/ci/ldap-mdb-live.sh",
         "scripts/ci/check-provider-expansion.py",
-        "tests/test_expansion_scoped_readiness.py"
+        "tests/test_expansion_scoped_readiness.py",
+        "scripts/ci/raw-disk-live.sh",
+        "scripts/ci/libvirt-offline-live.sh",
+        ".github/workflows/raw-disk-live.yml",
+        ".github/workflows/libvirt-offline-live.yml"
       ],
       "review": null
     },
@@ -289,7 +301,11 @@
         "scripts/ci/etcd-snapshot-live.sh",
         "scripts/ci/ldap-mdb-live.sh",
         "scripts/ci/check-provider-expansion.py",
-        "tests/test_expansion_scoped_readiness.py"
+        "tests/test_expansion_scoped_readiness.py",
+        "scripts/ci/raw-disk-live.sh",
+        "scripts/ci/libvirt-offline-live.sh",
+        ".github/workflows/raw-disk-live.yml",
+        ".github/workflows/libvirt-offline-live.yml"
       ],
       "review": null
     },
@@ -341,7 +357,11 @@
         "scripts/ci/etcd-snapshot-live.sh",
         "scripts/ci/ldap-mdb-live.sh",
         "scripts/ci/check-provider-expansion.py",
-        "tests/test_expansion_scoped_readiness.py"
+        "tests/test_expansion_scoped_readiness.py",
+        "scripts/ci/raw-disk-live.sh",
+        "scripts/ci/libvirt-offline-live.sh",
+        ".github/workflows/raw-disk-live.yml",
+        ".github/workflows/libvirt-offline-live.yml"
       ],
       "review": null
     },

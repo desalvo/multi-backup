@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r356",
+  "revision": "r357",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -949,7 +949,8 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/redis",
-      "dynamic_field_evidence": "47188443547: signed genuine native-service snapshot and independent isolated recovered service PASS on 5bf046c07d4649333e2b11875a9f45afb266df5f; r330 regression 47215652190 PASS on 7e5b3cea"
+      "dynamic_field_evidence": "47188443547: signed genuine native-service snapshot and independent isolated recovered service PASS on 5bf046c07d4649333e2b11875a9f45afb266df5f; r330 regression 47215652190 PASS on 7e5b3cea; exact r356 bf0162c981554cb0201875958bd3ea8abaaafee5, 47320277026/144997696130 PASS hardened signed server B-In/R-Out plus native independent recovery.",
+      "operational_readiness": "ready_scoped: b-in and r-out, Linux x86_64 local administrator signed task; canonical scoped_readiness evidence in PROVIDER_EXPANSION_BACKLOG.json. No dynamic_qualified."
     },
     {
       "id": "mssql",
@@ -984,7 +985,8 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/etcd",
-      "dynamic_field_evidence": "47188443547: signed genuine native-service snapshot and independent isolated recovered service PASS on 5bf046c07d4649333e2b11875a9f45afb266df5f; r330 regression 47215652190 PASS on 7e5b3cea"
+      "dynamic_field_evidence": "47188443547: signed genuine native-service snapshot and independent isolated recovered service PASS on 5bf046c07d4649333e2b11875a9f45afb266df5f; r330 regression 47215652190 PASS on 7e5b3cea; exact r356 bf0162c981554cb0201875958bd3ea8abaaafee5, 47320277026/144997696699 PASS hardened signed server B-In/R-Out plus native independent recovery.",
+      "operational_readiness": "ready_scoped: b-in and r-out, Linux x86_64 local administrator signed task; canonical scoped_readiness evidence in PROVIDER_EXPANSION_BACKLOG.json. No dynamic_qualified."
     },
     {
       "id": "opensearch",
@@ -1036,7 +1038,8 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/ldap",
-      "dynamic_field_evidence": "47215649674: actual signed OpenLDAP offline MDB backup and create-only native LDIF restore, independent isolated slapd LDAP search and anonymized telemetry PASS on 7e5b3ceaf8796f706ebf3801853dd23c20f1b773; exact r331 and integrated runtime qualification pending"
+      "dynamic_field_evidence": "47215649674: actual signed OpenLDAP offline MDB backup and create-only native LDIF restore, independent isolated slapd LDAP search and anonymized telemetry PASS on 7e5b3ceaf8796f706ebf3801853dd23c20f1b773; exact r331 and integrated runtime qualification pending; exact r356 bf0162c981554cb0201875958bd3ea8abaaafee5, 47320277108/144997695540 PASS hardened signed server B-In/R-Out plus native independent recovery.",
+      "operational_readiness": "ready_scoped: b-in and r-out, Linux x86_64 local administrator signed task; canonical scoped_readiness evidence in PROVIDER_EXPANSION_BACKLOG.json. No dynamic_qualified."
     },
     {
       "id": "ad",
