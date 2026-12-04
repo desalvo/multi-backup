@@ -27,6 +27,13 @@ class ScopedReady(unittest.TestCase):
         p=next(p for p in json.loads((ROOT/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_text())["proposals"] if p["id"]=="libvirt")
         p["scoped_readiness"]["source_blobs"].pop("rust/src/chunk_store.rs")
         with self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
+    def test_media_shared_source_and_fixture_pins_required(self):
+        items=json.loads((ROOT/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_text())["proposals"]
+        for pid,shared in (("optical-rdx","rust/plugins/removable/src/adapter.rs"),("restic-borg-import","rust/plugins/database-snapshot-common/linux.rs")):
+            for path in (shared,"scripts/ci/signed-admin-media-fixture.sh","scripts/ci/rdx-restic-live.sh"):
+                p=copy.deepcopy(next(x for x in items if x["id"]==pid))
+                p["scoped_readiness"]["source_blobs"].pop(path)
+                with self.subTest(provider=pid,path=path),self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
     def test_no_promotion_without_both_real_labs(self):
         for kind in ("native_provider","hardened_server"):
             p=copy.deepcopy(self.p)

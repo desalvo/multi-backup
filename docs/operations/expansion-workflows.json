@@ -296,13 +296,13 @@
       "source": "Linux: profilo privato media_kind=rdx e media_profile assoluto, UUID/device e by-id o loop isolato, mount verificato. Ottico non supportato.",
       "backup": "B-Out: profile, filename archive-*.age, archive, identity, bytes, sha256, confirm NEW-MEDIA:UUID:filename, rate opzionale. Verifica age e readback; mai sovrascrivere.",
       "restore": "R-In: stessi campi senza confirm, archive è nuovo file age locale. Verifica digest e autenticazione.",
-      "retention": "Gestire rotazione cartucce separatamente; niente format/purge automatico; WORM ottico e RDX fisico non qualificati."
+      "retention": "Gestire rotazione cartucce separatamente; niente format/purge automatico; WORM ottico e RDX fisico non qualificati. READY* solo per task amministrativi locali firmati Linux x86_64 su fixture loopback."
     },
     "en": {
       "source": "Linux private media_kind=rdx and absolute media_profile, UUID/device and by-id or isolated loop, verified mount. Optical unsupported.",
       "backup": "B-Out: profile, filename archive-*.age, archive, identity, bytes, sha256, confirm NEW-MEDIA:UUID:filename, optional rate. Age and readback verification; no overwrite.",
       "restore": "R-In: same fields without confirm; archive is new local age file. Digest and authentication checked.",
-      "retention": "Separate cartridge rotation; no automatic formatting or purge; optical WORM and physical RDX unqualified."
+      "retention": "Separate cartridge rotation; no automatic formatting or purge; optical WORM and physical RDX unqualified. READY* only for Linux x86_64 local administrative signed tasks on the loop-backed fixture."
     }
   },
   "restic-borg-import": {
@@ -314,13 +314,13 @@
       "source": "Linux Restic locale in mount RO, profilo 0600 repository,password_file,snapshot ID completo,file assoluto,offline_attested=true. Password separata. Borg 1.x repokey: engine=borg, archive=nome esatto, snapshot=fingerprint completo, file=/percorso relativo nell'archivio. Mount locale RO, nessun writer, passcommand fisso con file password privato.",
       "backup": "B-In: profile,destination nuova .age,bytes,sha256,recipient; dump nativo streaming, max 16 MiB; verifica esito e pin prima della pubblicazione.",
       "restore": "R-In: identity al posto di recipient, importa solo file age già cifrato, verifica digest e autenticazione; destinazione nuova.",
-      "retention": "Repository originale intatto; nessuna prune o scrittura. Restic collaudato, Borg 1.x candidato; import alberi, Kopia e Borg 2.x aperti."
+      "retention": "Repository originale intatto; nessuna prune o scrittura. Restic e Borg 1.x READY* per task amministrativi locali firmati Linux x86_64 con perimetro documentato; import alberi, Kopia e Borg 2.x aperti."
     },
     "en": {
       "source": "Linux local Restic read-only mount, mode-0600 profile repository,password_file,full snapshot ID,absolute file,offline_attested=true. Separate password. Borg 1.x repokey: engine=borg, archive=exact name, snapshot=full fingerprint, file=/archive-relative path. Local RO mount, no writers, fixed passcommand with private password file.",
       "backup": "B-In: profile,new .age destination,bytes,sha256,recipient; native streaming dump, max 16 MiB; verify exit and pin before publish.",
       "restore": "R-In: identity instead of recipient; import existing age ciphertext only, digest and authentication checked; new destination.",
-      "retention": "Original repository untouched; no prune/write. Restic lab verified, Borg 1.x candidate; whole trees, Kopia and Borg 2.x pending."
+      "retention": "Original repository untouched; no prune/write. Restic and Borg 1.x READY* for scoped Linux x86_64 local administrative signed tasks; whole trees, Kopia and Borg 2.x pending."
     }
   },
   "beegfs": {

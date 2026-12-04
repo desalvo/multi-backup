@@ -84,7 +84,7 @@ sql primary 25432 -c "SET statement_timeout='30s'; SET synchronous_commit=remote
 test "$(sql standby 25433 -c 'SELECT acl_revision FROM mb_ha_fixture WHERE id=1')" = 2
 if sql standby 25433 -c "UPDATE mb_ha_fixture SET marker='forbidden' WHERE id=1" >/dev/null 2>&1;then echo 'FAIL standby accepted write';exit 1;fi
 echo 'PASS physical standby seed verification, TLS streaming, read-only replica and synchronous acknowledged ACL revision'
-MB_OFFLINE_TEST_SOCKET="$W/primary-sock" cargo test --locked --manifest-path rust-server/Cargo.toml real_pg_offline_reconcile -- --ignored --nocapture
+MB_OFFLINE_TEST_SOCKET="$W/primary-sock" MB_OFFLINE_TEST_STANDBY_SOCKET="$W/standby-sock" cargo test --locked --manifest-path rust-server/Cargo.toml cluster::reconcile::tests::physical_pg_offline_reconcile -- --ignored --exact --nocapture
 wait_sql standby 25433 'SELECT head_seq FROM mb_offline_fixture.mb_sync_peers' 3
 wait_sql standby 25433 'SELECT count(*) FROM mb_offline_fixture.mb_sync_backups' 1
 wait_sql standby 25433 'SELECT completed FROM mb_offline_fixture.mb_sync_jobs' t

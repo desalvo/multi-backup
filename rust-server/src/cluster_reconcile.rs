@@ -154,7 +154,7 @@ mod tests{
     // Run only from the actual isolated primary+standby CI fixture.
     #[test]
     #[ignore="requires disposable PostgreSQL primary with synchronous standby"]
-    fn real_pg_offline_reconcile(){
+    fn physical_pg_offline_reconcile(){
         let socket=std::env::var("MB_OFFLINE_TEST_SOCKET").expect("isolated PG socket");
         assert!(socket.starts_with("/tmp/")&&socket.ends_with("/primary-sock"));
         let mut db=Client::connect(&format!("host={socket} port=25432 dbname=postgres sslmode=disable"),postgres::NoTls).unwrap();
@@ -206,6 +206,15 @@ mod tests{
         let sealed:Vec<u8>=db.query_one("SELECT sealed FROM mb_sync_events WHERE seq=2",&[]).unwrap().get(0);
         assert!(!sealed.windows(7).any(|x|x==b"storage"));
         assert_eq!(offline::open_event("c1","key1",&offline::event_cursor(&backup),&sealed,&key).unwrap(),backup);
+        // A read-only replica cannot issue even a duplicate receipt.
+        let standby_socket=std::env::var("MB_OFFLINE_TEST_STANDBY_SOCKET").expect("isolated PG standby socket");
+        assert!(standby_socket.starts_with("/tmp/")&&standby_socket.ends_with("/standby-sock"));
+        let mut standby=Client::connect(&format!("host={standby_socket} port=25433 dbname=postgres sslmode=disable"),postgres::NoTls).unwrap();
+        standby.batch_execute("SET search_path TO mb_offline_fixture").unwrap();
+        assert!(standby.query_one("SELECT pg_is_in_recovery()",&[]).unwrap().get::<_,bool>(0));
+        assert!(receive(&mut standby,&peer,&start,"key1",&key).is_err());
+        assert_eq!(standby.query_one("SELECT head_seq FROM mb_sync_peers",&[]).unwrap().get::<_,i64>(0),3);
+        println!("PASS physical read-only standby cannot acknowledge offline events");
         // Keep rows for an independent read on the physical standby.
         println!("PASS durable offline reconciliation, lost ACK replay, revoked scope, encrypted projection and atomic conflict rollback");
     }

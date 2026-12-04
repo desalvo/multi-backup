@@ -48,7 +48,11 @@ def validate_scoped_ready(p,root=ROOT):
         required.update({"rust/plugins/database-snapshot-common/linux.rs","scripts/ci/signed-admin-task-fixture.sh"})
     if p["id"]=="libvirt":
         required.add("rust/src/chunk_store.rs")
-    if not isinstance(blobs,dict) or not required<=set(blobs) or not any(k.startswith("scripts/ci/") and k not in required for k in blobs) or not any(k.startswith(".github/workflows/") for k in blobs):
+    if p["id"] in {"optical-rdx","restic-borg-import"}:
+        required.update({"scripts/ci/signed-admin-task-fixture.sh","scripts/ci/signed-admin-media-fixture.sh",
+                         "scripts/ci/rdx-restic-live.sh",".github/workflows/rdx-restic-live.yml"})
+        required.add("rust/plugins/removable/src/adapter.rs" if p["id"]=="optical-rdx" else "rust/plugins/database-snapshot-common/linux.rs")
+    if not isinstance(blobs,dict) or not required<=set(blobs) or not any(k.startswith("scripts/ci/") and (k not in required or k=="scripts/ci/rdx-restic-live.sh") for k in blobs) or not any(k.startswith(".github/workflows/") for k in blobs):
         raise ValueError("Incomplete scoped source traceability")
     for name,expected in blobs.items():
         path=root/name

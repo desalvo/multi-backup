@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r362",
+  "revision": "r363",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -915,7 +915,7 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/optical-rdx",
-      "dynamic_field_evidence": "47225289012: exact 22f38a893e07063bc6d87208589e48b99de679fd signed B-Out/R-In, actual ext4 loop-backed mount and read-only remount, independent encrypted readback, wrong media kind/key/confirmation and no-clobber checks PASS. Physical RDX and optical WORM pending."
+      "dynamic_field_evidence": "47225289012: exact 22f38a893e07063bc6d87208589e48b99de679fd signed B-Out/R-In, actual ext4 loop-backed mount and read-only remount, independent encrypted readback, wrong media kind/key/confirmation and no-clobber checks PASS. Physical RDX and optical WORM pending.; exact r362 1fe375e9e0801249c4b0cf41cc505eca08ce8696: 47335513585/145049733366 PASS distinct native independent readback and hardened server per-role markers. Scoped only."
     },
     {
       "id": "raw-disk",
@@ -1195,7 +1195,7 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/restic-borg-import",
-      "dynamic_field_evidence": "r338 baeddf91a5a122711dff79ccf8cc061740a6269d: actual signed RDX/Restic/Borg 1.x lab 47232157362 PASS. r339 Restic ordinary-item manifest guards pending exact retest; Kopia and full-tree import open."
+      "dynamic_field_evidence": "47225289012: exact 22f38a893e07063bc6d87208589e48b99de679fd native Restic snapshot in read-only mounted repository, signed pinned B-In/R-In, age verification and unchanged repository SHA256, wrong hash/key/RW repository/no-clobber rejection PASS. Single file <=16 MiB only, Borg/Kopia and full tree pending.; r337 repeat 47229185826 PASS. r338 extends to Borg 1.x; new Borg evidence pending, existing lab_verified status is Restic scope only.; exact r362 1fe375e9e0801249c4b0cf41cc505eca08ce8696: 47335513585/145049733366 PASS distinct native independent readback and hardened server per-role markers; native Restic and Borg 1.x both PASS. Scoped only."
     }
   ]
 }

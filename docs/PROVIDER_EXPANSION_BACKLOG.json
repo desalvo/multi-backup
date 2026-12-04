@@ -564,11 +564,63 @@
       "qualification": "media identity, write-once sessions and readback",
       "tranche": 3,
       "role_status": {
-        "b-out": "lab_verified",
-        "r-in": "lab_verified"
+        "b-out": "ready_scoped",
+        "r-in": "ready_scoped"
       },
-      "implementation_scope": "Linux RDX-class operator-mounted filesystem, explicit media kind and pinned UUID/device, signed B-Out/R-In create-only encrypted age transfer and authenticated readback. Loop-backed laboratory only; optical WORM sessions and physical RDX pending.",
-      "evidence": "47225289012: exact 22f38a893e07063bc6d87208589e48b99de679fd signed B-Out/R-In, actual ext4 loop-backed mount and read-only remount, independent encrypted readback, wrong media kind/key/confirmation and no-clobber checks PASS. Physical RDX and optical WORM pending."
+      "implementation_scope": "Linux x86_64 local administrative signed B-Out/R-In, operator-mounted RDX-class loop-backed ext4 media, pinned UUID/device, encrypted create-only output and authenticated independent readback. Physical RDX, optical WORM, scheduler, delegated users, other OS and RC unqualified.",
+      "evidence": "47225289012: exact 22f38a893e07063bc6d87208589e48b99de679fd signed B-Out/R-In, actual ext4 loop-backed mount and read-only remount, independent encrypted readback, wrong media kind/key/confirmation and no-clobber checks PASS. Physical RDX and optical WORM pending.; exact r362 1fe375e9e0801249c4b0cf41cc505eca08ce8696: 47335513585/145049733366 PASS distinct native independent readback and hardened server per-role markers. Scoped only.",
+      "scoped_readiness": {
+        "schema": 1,
+        "scope": "linux_x86_64_local_admin_signed_task",
+        "roles": [
+          "b-out",
+          "r-in"
+        ],
+        "source_commit": "1fe375e9e0801249c4b0cf41cc505eca08ce8696",
+        "runs": [
+          {
+            "kind": "native_provider",
+            "run_id": 47335513585,
+            "job_id": 145049733366,
+            "conclusion": "success",
+            "log_marker": "PASS signed RDX-class loop-mounted cartridge B-Out/R-In; physical and optical unqualified"
+          },
+          {
+            "kind": "hardened_server",
+            "run_id": 47335513585,
+            "job_id": 145049733366,
+            "conclusion": "success",
+            "log_markers": [
+              "PASS hardened signed server route optical-rdx b-out",
+              "PASS hardened signed server route optical-rdx r-in"
+            ]
+          }
+        ],
+        "scope_it": "Linux x86_64, task amministrativi locali firmati B-Out/R-In su supporto di classe RDX simulato mediante ext4 loopback, UUID/device fissati, scrittura cifrata senza sovrascrittura e verifica indipendente autenticata. RDX fisico, WORM ottico, scheduler, delega, altri OS e RC non qualificati.",
+        "scope_en": "Linux x86_64 local administrative signed B-Out/R-In, operator-mounted RDX-class loop-backed ext4 media, pinned UUID/device, encrypted create-only output and authenticated independent readback. Physical RDX, optical WORM, scheduler, delegated users, other OS and RC unqualified.",
+        "source_blobs": {
+          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
+          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
+          "rust/src/https_object.rs": "243a7a553d5cf883f54810416734793694438a26",
+          "rust/src/bin/multi-backup-plugin-host.rs": "00abdad02176bdfcfc1ae1ee0f4f987f92846935",
+          "rust-server/src/dynamic_inventory.rs": "3f23df88328c7b3add5f49a7e52c0cc16728cb04",
+          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
+          "scripts/ci/signed-task-fixture.sh": "9662b93393f174467dce8b94c5ac5a926d243974",
+          "rust/src/cloud_drive.rs": "c0c6daebe124d7878a4494cb259a74f2ae8ac33a",
+          "rust/src/execution_policy.rs": "915db3f985229c89c28bc553d70614f783fdda6a",
+          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
+          "rust-server/src/main.rs": "eaaa2660362616cea5cbc5cd68be16bcc892c2e2",
+          "rust/src/bin/multi-backup-native.rs": "92ccc15b72f62578686a002fc35e9d0008268d6f",
+          "rust-server/public/app.js": "47e5744cd047749801ff6967fd8a170573d99887",
+          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
+          "rust/plugins/optical-rdx/src/lib.rs": "39b8acf28097bca690ae04b74120b51e3e99d7cd",
+          "rust/plugins/optical-rdx/Cargo.toml": "1cf00a52e2c14f629b6347c92d416a62b197f6c5",
+          "rust/plugins/removable/src/adapter.rs": "2318a893d5802e97d05816332a11e1ba84748fa6",
+          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
+          "scripts/ci/rdx-restic-live.sh": "38ece8b0e5daae9cdd457e60198ba6d26e568662",
+          ".github/workflows/rdx-restic-live.yml": "a6e7def029261e4af1ac4e3378353a59d267967f"
+        }
+      }
     },
     {
       "id": "raw-disk",
@@ -1294,11 +1346,63 @@
       "qualification": "read-only migration/restore; no claim of repository format compatibility",
       "tranche": 3,
       "role_status": {
-        "b-in": "lab_verified",
-        "r-in": "lab_verified"
+        "b-in": "ready_scoped",
+        "r-in": "ready_scoped"
       },
-      "implementation_scope": "Linux native Restic local read-only repository or Borg 1.x repokey local read-only archive, full snapshot/archive fingerprint and exact ordinary file, private password file, explicit offline attestation (no concurrent writers), mount identity before/after, pinned size/SHA256 up to 16 MiB, B-In encrypts and R-In authenticates existing age ciphertext. Restic r336/r337 signed field evidence positive; new Borg r338 lab pending. Kopia, whole-tree import and Borg 2.x pending.",
-      "evidence": "47225289012: exact 22f38a893e07063bc6d87208589e48b99de679fd native Restic snapshot in read-only mounted repository, signed pinned B-In/R-In, age verification and unchanged repository SHA256, wrong hash/key/RW repository/no-clobber rejection PASS. Single file <=16 MiB only, Borg/Kopia and full tree pending.; r337 repeat 47229185826 PASS. r338 extends to Borg 1.x; new Borg evidence pending, existing lab_verified status is Restic scope only."
+      "implementation_scope": "Linux x86_64 local administrative signed B-In/R-In, read-only local Restic and Borg 1.x repokey, exact ordinary file up to 16 MiB, full snapshot/archive fingerprint, pinned size/SHA256, authenticated age and unchanged repository. Whole-tree import, Kopia, Borg 2.x, scheduler, delegation, other OS and RC unqualified.",
+      "evidence": "47225289012: exact 22f38a893e07063bc6d87208589e48b99de679fd native Restic snapshot in read-only mounted repository, signed pinned B-In/R-In, age verification and unchanged repository SHA256, wrong hash/key/RW repository/no-clobber rejection PASS. Single file <=16 MiB only, Borg/Kopia and full tree pending.; r337 repeat 47229185826 PASS. r338 extends to Borg 1.x; new Borg evidence pending, existing lab_verified status is Restic scope only.; exact r362 1fe375e9e0801249c4b0cf41cc505eca08ce8696: 47335513585/145049733366 PASS distinct native independent readback and hardened server per-role markers; native Restic and Borg 1.x both PASS. Scoped only.",
+      "scoped_readiness": {
+        "schema": 1,
+        "scope": "linux_x86_64_local_admin_signed_task",
+        "roles": [
+          "b-in",
+          "r-in"
+        ],
+        "source_commit": "1fe375e9e0801249c4b0cf41cc505eca08ce8696",
+        "runs": [
+          {
+            "kind": "native_provider",
+            "run_id": 47335513585,
+            "job_id": 145049733366,
+            "conclusion": "success",
+            "log_marker": "PASS signed native Borg 1.x pinned archive ordinary-file B-In/R-In; unchanged repository; Kopia pending"
+          },
+          {
+            "kind": "hardened_server",
+            "run_id": 47335513585,
+            "job_id": 145049733366,
+            "conclusion": "success",
+            "log_markers": [
+              "PASS hardened signed server route restic-borg-import b-in",
+              "PASS hardened signed server route restic-borg-import r-in"
+            ]
+          }
+        ],
+        "scope_it": "Linux x86_64, task amministrativi locali firmati B-In/R-In, Restic e Borg 1.x repokey locali in sola lettura, singolo file regolare fino a 16 MiB, fingerprint completo, dimensione/SHA256 fissati, age autenticato e repository invariato. Alberi completi, Kopia, Borg 2.x, scheduler, delega, altri OS e RC non qualificati.",
+        "scope_en": "Linux x86_64 local administrative signed B-In/R-In, read-only local Restic and Borg 1.x repokey, exact ordinary file up to 16 MiB, full snapshot/archive fingerprint, pinned size/SHA256, authenticated age and unchanged repository. Whole-tree import, Kopia, Borg 2.x, scheduler, delegation, other OS and RC unqualified.",
+        "source_blobs": {
+          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
+          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
+          "rust/src/https_object.rs": "243a7a553d5cf883f54810416734793694438a26",
+          "rust/src/bin/multi-backup-plugin-host.rs": "00abdad02176bdfcfc1ae1ee0f4f987f92846935",
+          "rust-server/src/dynamic_inventory.rs": "3f23df88328c7b3add5f49a7e52c0cc16728cb04",
+          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
+          "scripts/ci/signed-task-fixture.sh": "9662b93393f174467dce8b94c5ac5a926d243974",
+          "rust/src/cloud_drive.rs": "c0c6daebe124d7878a4494cb259a74f2ae8ac33a",
+          "rust/src/execution_policy.rs": "915db3f985229c89c28bc553d70614f783fdda6a",
+          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
+          "rust-server/src/main.rs": "eaaa2660362616cea5cbc5cd68be16bcc892c2e2",
+          "rust/src/bin/multi-backup-native.rs": "92ccc15b72f62578686a002fc35e9d0008268d6f",
+          "rust-server/public/app.js": "47e5744cd047749801ff6967fd8a170573d99887",
+          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
+          "rust/plugins/restic-borg-import/src/lib.rs": "8a4365c5414bd5e07d69bebda0b39137f2bb984f",
+          "rust/plugins/restic-borg-import/Cargo.toml": "7a80d37796902a73f9b95000dce7ca996fa9cc67",
+          "rust/plugins/database-snapshot-common/linux.rs": "06d6185219c79ff0956fa6e314e57019e94dcb0c",
+          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
+          "scripts/ci/rdx-restic-live.sh": "38ece8b0e5daae9cdd457e60198ba6d26e568662",
+          ".github/workflows/rdx-restic-live.yml": "a6e7def029261e4af1ac4e3378353a59d267967f"
+        }
+      }
     }
   ],
   "references": [
@@ -1332,11 +1436,12 @@
   },
   "approved_on": "2026-12-03",
   "approval": "All proposed providers and roles approved by project owner; preserve scope and prioritization.",
-  "last_review_revision": "r340",
+  "last_review_revision": "r363",
   "status_definitions": {
     "planned": "Approved but not yet implemented",
     "candidate": "Native/CLI candidate; exact role qualification incomplete",
     "lab_verified": "Bounded actual protocol lab passed; not production READY",
-    "field_verified": "Actual scoped provider field evidence; still subject to signed catalog, GUI and release gate"
+    "field_verified": "Actual scoped provider field evidence; still subject to signed catalog, GUI and release gate",
+    "ready_scoped": "Verified bounded Linux x86_64 local administrative signed task; not production qualification"
   }
 }
