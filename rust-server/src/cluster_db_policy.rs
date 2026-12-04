@@ -55,6 +55,8 @@ CREATE TABLE IF NOT EXISTS mb_managed_db_endorsement_cursor(
 "#;
 #[path="cluster_db_endorsement.rs"]
 pub mod endorsement;
+#[path="cluster_db_fence_challenge.rs"]
+pub mod fence_challenge;
 #[derive(Clone,Copy)]
 pub struct Authority<'a>{pub cluster:&'a str,pub actor:&'a str,pub epoch:i64}
 #[derive(Clone,Debug,PartialEq,Eq,Serialize)]

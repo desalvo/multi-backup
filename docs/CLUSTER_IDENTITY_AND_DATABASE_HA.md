@@ -63,3 +63,8 @@ Funzione interna riservata al cluster admin: identità primaria, copie desiderat
 ## r391 — independent fence evidence candidate
 
 The new verifier binds an external Ed25519 trust anchor (disjoint from enrolled peer keys), exact old primary and boot, cluster/epoch, intended standby, database identity and durable replay LSN, random challenge and short validity window. It rejects stale, mismatched and peer-signed evidence. Requires a real independently managed fencing device and durable single-use challenge/consensus, plus re-observation of a latched power-off or storage write revocation before any promotion. No execution or automatic failover enabled.
+
+
+## r392 — durable single-use fence challenges
+
+Internal authoritative PostgreSQL challenge schema binds the current cluster admin, membership/policy revision, epoch, old boot and candidate, trusted external key and durable database identity/LSN. Issue and consume are synchronous, revalidated after WAL replay, and evidence is never a promotion authorization. This path requires the current authoritative database; a separate consensus/fencing control plane remains mandatory for actual lost-primary failover. No public route.

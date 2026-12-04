@@ -169,8 +169,17 @@ docker cp "$work/private/native-core-site.xml" "$ct:/tmp/mb-r267-sdk/conf/core-s
 # The upstream image originally advertises RPC integrity, not privacy.
 # Stop both disposable daemons and restart with the same strict client and
 # server configuration. No application or production security downgrade.
-docker exec "$ct" sh -ec 'hdfs --daemon stop datanode; hdfs --daemon stop namenode'
-docker exec "$ct" sh -ec 'HADOOP_CONF_DIR=/tmp/mb-r267-sdk/conf hdfs --daemon start namenode; HADOOP_CONF_DIR=/tmp/mb-r267-sdk/conf hdfs --daemon start datanode'
+# Preserve daemon environment, pid directories and original configuration.
+# Stop helpers can return nonzero after forced stop; independently require
+# the actual process to be absent before restarting (never mask start failure).
+docker exec "$ct" sh -ec '
+ hdfs --daemon stop datanode || :
+ hdfs --daemon stop namenode || :
+ if jps -l | grep -Eq "org.apache.hadoop.hdfs.server.(namenode.NameNode|datanode.DataNode)$";then exit 1;fi
+ cp /tmp/mb-r267-sdk/conf/core-site.xml "${HADOOP_CONF_DIR:-$HADOOP_HOME/etc/hadoop}/core-site.xml"
+ hdfs --daemon start namenode
+ hdfs --daemon start datanode
+' > "$evidence/privacy-restart.log" 2>&1 || { cat "$evidence/privacy-restart.log" >&2; docker exec "$ct" jps -l >&2 || :; exit 1; }
 privacy_ready=false
 for attempt in $(seq 1 60);do
  if docker exec -e HADOOP_CONF_DIR=/tmp/mb-r267-sdk/conf -e KRB5CCNAME=FILE:/tmp/mb-r267-sdk/ccache "$ct" hdfs dfs -ls hdfs://localhost:8020/ >> "$evidence/privacy-preflight.log" 2>&1 &&

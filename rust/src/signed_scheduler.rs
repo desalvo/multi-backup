@@ -1,0 +1,188 @@
+//! Durable local administrative signed task scheduler. No legacy fallback.
+//! A task may have external side effects. An ambiguous result is latched;
+//! it is never retried automatically, even after restart or clock rollback.
+//! No distributed lease or production scheduler integration is claimed.
+use crate::{dynamic_plugins,dynamic_task::{Role,MAX_REQUEST},protected_config};
+use fs2::FileExt;
+use serde::{Deserialize,Serialize};
+use sha2::{Digest,Sha256};
+use std::{collections::{BTreeMap,BTreeSet},fs::{self,File,OpenOptions},io::Write,path::{Path,PathBuf},time::Duration};
+use zeroize::Zeroizing;
+type Res<T>=Result<T,Box<dyn std::error::Error+Send+Sync>>;
+const MAX_CONFIG:u64=1024*1024;
+#[derive(Clone,Debug,Deserialize,Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Task{pub id:String,pub enabled:bool,pub interval_seconds:u64,pub plugin:String,pub role:String,
+ pub module_sha256:String,pub request:PathBuf,pub request_sha256:String,pub timeout_seconds:u64}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Config{schema:u32,tasks:Vec<Task>}
+#[derive(Clone,Copy,Debug,Serialize,Deserialize,PartialEq,Eq)]
+#[serde(rename_all="snake_case")]
+enum Phase{InFlight,Completed,Uncertain}
+#[derive(Clone,Debug,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Entry{revision:String,phase:Phase,attempt:u64,started:u64,finished:Option<u64>}
+#[derive(Default,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct State{schema:u32,tasks:BTreeMap<String,Entry>}
+#[derive(Debug,Serialize,PartialEq,Eq)]
+pub struct Outcome{pub id:String,pub status:&'static str,pub attempt:u64}
+fn id(s:&str)->bool{!s.is_empty()&&s.len()<=80&&s!="."&&s!=".."&&s.bytes().all(|b|b.is_ascii_alphanumeric()||b"._-".contains(&b))}
+fn digest(s:&str)->bool{s.len()==64&&s.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'))}
+fn hash(data:&[u8])->String{hex::encode(Sha256::digest(data))}
+impl Task{
+ fn revision(&self)->Res<String>{
+  // Enabled/interval can change without altering execution identity. Task
+  // ID reuse with a different module, role, request or timeout is blocked.
+  Ok(hash(&serde_json::to_vec(&("multi-backup/scheduled-task/v1",&self.id,&self.plugin,&self.role,&self.module_sha256,&self.request,&self.request_sha256,self.timeout_seconds))?))
+ }
+ fn validate(&self)->Res<()>{
+  if !id(&self.id)||!id(&self.plugin)||Role::parse(&self.role).is_none()||
+   !digest(&self.module_sha256)||!digest(&self.request_sha256)||!self.request.is_absolute()||
+   !(60..=366*86400).contains(&self.interval_seconds)||!(1..=1800).contains(&self.timeout_seconds){
+   return Err("Invalid exact signed schedule task".into());
+  }Ok(())
+ }
+}
+#[cfg(unix)]
+fn private_dir(p:&Path)->Res<()>{
+ use std::os::unix::fs::MetadataExt;
+ let m=fs::symlink_metadata(p)?;
+ if !p.is_absolute()||p.canonicalize()?!=p||!m.is_dir()||m.uid()!=unsafe{libc::geteuid()}||m.mode()&0o077!=0{
+  return Err("Canonical owner-private schedule directory required".into());
+ }Ok(())
+}
+#[cfg(not(unix))]
+fn private_dir(_:&Path)->Res<()>{Err("Signed scheduler requires Linux".into())}
+fn private_parent(p:&Path)->Res<&Path>{let parent=p.parent().ok_or("Missing schedule parent")?;private_dir(parent)?;Ok(parent)}
+fn config(path:&Path)->Res<Config>{
+ private_parent(path)?;let data=Zeroizing::new(protected_config::read_owner_only(path,MAX_CONFIG)?);
+ let c:Config=serde_json::from_slice(&data)?;
+ if c.schema!=1||c.tasks.is_empty()||c.tasks.len()>128{return Err("Invalid signed schedule schema/count".into());}
+ let mut ids=BTreeSet::new();
+ for t in &c.tasks{t.validate()?;if !ids.insert(&t.id){return Err("Duplicate signed schedule ID".into());}}
+ Ok(c)
+}
+fn read_state(path:&Path)->Res<State>{
+ match fs::symlink_metadata(path){
+  Err(e) if e.kind()==std::io::ErrorKind::NotFound=>Ok(State{schema:1,..Default::default()}),
+  Err(e)=>Err(e.into()),
+  Ok(_)=>{let raw=Zeroizing::new(protected_config::read_owner_only(path,MAX_CONFIG)?);
+   let state:State=serde_json::from_slice(&raw)?;
+   if state.schema!=1||state.tasks.len()>4096||state.tasks.iter().any(|(id_,e)|!id(id_)||!digest(&e.revision)||e.attempt==0||e.started==0||
+      match e.phase{Phase::Completed=>e.finished.is_none_or(|v|v<e.started),_=>e.finished.is_some()}){
+    return Err("Invalid durable signed scheduler state".into());
+   }Ok(state)}
+ }
+}
+fn persist(path:&Path,state:&State)->Res<()>{
+ let parent=private_parent(path)?;
+ let bytes=serde_json::to_vec(state)?;
+ if bytes.len() as u64>MAX_CONFIG{return Err("Signed scheduler journal capacity exceeded".into());}
+ let mut file=tempfile::NamedTempFile::new_in(parent)?;
+ file.write_all(&bytes)?;file.as_file().sync_all()?;
+ file.persist(path).map_err(|e|e.error)?;
+ File::open(parent)?.sync_all()?;Ok(())
+}
+#[cfg(unix)]
+fn lock(path:&Path)->Res<File>{
+ use std::os::unix::fs::{MetadataExt,OpenOptionsExt};
+ private_parent(path)?;
+ let f=OpenOptions::new().read(true).write(true).create(true).mode(0o600)
+  .custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK|libc::O_CLOEXEC).open(path)?;
+ let m=f.metadata()?;
+ if !m.is_file()||m.uid()!=unsafe{libc::geteuid()}||m.mode()&0o077!=0||m.nlink()!=1{return Err("Unsafe schedule lock".into());}
+ f.try_lock_exclusive()?;Ok(f)
+}
+#[cfg(not(unix))]
+fn lock(_:&Path)->Res<File>{Err("Signed scheduler requires Linux".into())}
+fn run_inner<F>(cfg:&Config,path:&Path,now:u64,mut execute:F)->Res<Vec<Outcome>>
+where F:FnMut(&Task,&[u8])->Res<serde_json::Value>{
+ if now==0{return Err("Valid scheduler clock required".into());}
+ let _lock=lock(&path.with_extension("signed-lock"))?;
+ let mut state=read_state(path)?;
+ // All abandoned InFlight records become durable uncertain records.
+ let mut changed=false;
+ for e in state.tasks.values_mut(){if e.phase==Phase::InFlight{e.phase=Phase::Uncertain;changed=true;}}
+ if changed{persist(path,&state)?;}
+ let mut outcomes=Vec::new();
+ for t in cfg.tasks.iter().filter(|x|x.enabled){
+  let rev=t.revision()?;
+  if let Some(e)=state.tasks.get(&t.id){
+   if e.revision!=rev||e.phase!=Phase::Completed{
+    outcomes.push(Outcome{id:t.id.clone(),status:"blocked_reconciliation",attempt:e.attempt});continue;
+   }
+   let then=e.finished.ok_or("Missing completion time")?;
+   if now<then||now-then<t.interval_seconds{
+    outcomes.push(Outcome{id:t.id.clone(),status:"not_due",attempt:e.attempt});continue;
+   }
+  }
+  // Request validation precedes durable claim. Exact bytes never enter the
+  // state file or diagnostics, and no secret-bearing receipt is persisted.
+  private_parent(&t.request)?;
+  let raw=Zeroizing::new(protected_config::read_owner_only(&t.request,MAX_REQUEST as u64)?);
+  if hash(&raw)!=t.request_sha256||!serde_json::from_slice::<serde_json::Value>(&raw)?.is_object(){
+   return Err("Pinned schedule request differs".into());
+  }
+  if !state.tasks.contains_key(&t.id)&&state.tasks.len()>=4096{return Err("Schedule journal full".into());}
+  let attempt=state.tasks.get(&t.id).map_or(Ok(1),|e|e.attempt.checked_add(1).ok_or("Attempt overflow"))?;
+  state.tasks.insert(t.id.clone(),Entry{revision:rev,phase:Phase::InFlight,attempt,started:now,finished:None});
+  persist(path,&state)?;
+  let ok=execute(t,&raw).is_ok_and(|v|v.is_object()&&v["plugin"].as_str()==Some(t.plugin.as_str())&&v["direction"].as_str()==Some(t.role.as_str()));
+  let e=state.tasks.get_mut(&t.id).ok_or("Lost schedule claim")?;
+  if ok{e.phase=Phase::Completed;e.finished=Some(now);}else{e.phase=Phase::Uncertain;}
+  persist(path,&state)?;
+  outcomes.push(Outcome{id:t.id.clone(),status:if ok{"completed"}else{"blocked_reconciliation"},attempt});
+ }
+ Ok(outcomes)
+}
+/// Local signed-only scheduler entry point. Production callers must still
+/// provision approved host/root/policy and explicitly authorize scheduling.
+pub fn run_once(config_path:&Path,state_path:&Path,root:&Path,policy:&Path,host:&Path,now:u64)->Res<Vec<Outcome>>{
+ if !cfg!(target_os="linux"){return Err("Signed scheduler requires Linux".into());}
+ if config_path==state_path||config_path==state_path.with_extension("signed-lock"){return Err("Distinct schedule paths required".into());}
+ let c=config(config_path)?;
+ run_inner(&c,state_path,now,|t,raw|dynamic_plugins::execute_local_pinned(root,policy,&t.plugin,
+  Role::parse(&t.role).ok_or("Invalid role")?,host,raw,Duration::from_secs(t.timeout_seconds),&t.module_sha256))
+}
+#[cfg(all(test,unix))]mod tests{
+ use super::*;
+ fn fixture(dir:&Path)->Config{
+  let req=dir.join("request.json");let raw=b"{\"example\":true}";
+  let mut f=OpenOptions::new().write(true).create_new(true).open(&req).unwrap();
+  use std::os::unix::fs::PermissionsExt;
+  f.set_permissions(fs::Permissions::from_mode(0o600)).unwrap();f.write_all(raw).unwrap();
+  Config{schema:1,tasks:vec![Task{id:"job".into(),enabled:true,interval_seconds:60,plugin:"posix".into(),role:"b-in".into(),module_sha256:"a".repeat(64),request:req,request_sha256:hash(raw),timeout_seconds:10}]}
+ }
+ fn private_temp()->tempfile::TempDir{
+  use std::os::unix::fs::PermissionsExt;let d=tempfile::tempdir().unwrap();
+  fs::set_permissions(d.path(),fs::Permissions::from_mode(0o700)).unwrap();d
+ }
+ #[test]fn ambiguous_execution_never_automatically_retries(){
+  let d=private_temp();let c=fixture(d.path());let path=d.path().join("state");
+  let a=run_inner(&c,&path,100,|_,_|Err("lost reply".into())).unwrap();assert_eq!(a[0].status,"blocked_reconciliation");
+  let b=run_inner(&c,&path,1000,|_,_|panic!("retry")).unwrap();assert_eq!(b[0].status,"blocked_reconciliation");
+ }
+ #[test]fn completed_interval_and_revision_are_bound(){
+  let d=private_temp();let mut c=fixture(d.path());let p=d.path().join("state");
+  let success=|_:&Task,_:&[u8]|Ok(serde_json::json!({"plugin":"posix","direction":"b-in"}));
+  assert_eq!(run_inner(&c,&p,100,success).unwrap()[0].status,"completed");
+  assert_eq!(run_inner(&c,&p,99,|_,_|panic!("clock rollback")).unwrap()[0].status,"not_due");
+  assert_eq!(run_inner(&c,&p,160,success).unwrap()[0].attempt,2);
+  c.tasks[0].module_sha256="b".repeat(64);
+  assert_eq!(run_inner(&c,&p,300,|_,_|panic!("revision changed")).unwrap()[0].status,"blocked_reconciliation");
+ }
+ #[test]fn crashed_claim_recovered_as_uncertain(){
+  let d=private_temp();let c=fixture(d.path());let p=d.path().join("state");
+  let mut s=State{schema:1,..Default::default()};
+  s.tasks.insert("job".into(),Entry{revision:c.tasks[0].revision().unwrap(),phase:Phase::InFlight,attempt:1,started:10,finished:None});
+  persist(&p,&s).unwrap();
+  assert_eq!(run_inner(&c,&p,1000,|_,_|panic!("uncertain")).unwrap()[0].status,"blocked_reconciliation");
+  assert_eq!(read_state(&p).unwrap().tasks["job"].phase,Phase::Uncertain);
+ }
+ #[test]fn mismatched_receipt_is_uncertain(){
+  let d=private_temp();let c=fixture(d.path());let p=d.path().join("state");
+  assert_eq!(run_inner(&c,&p,100,|_,_|Ok(serde_json::json!({"plugin":"other","direction":"b-in"}))).unwrap()[0].status,"blocked_reconciliation");
+ }
+}

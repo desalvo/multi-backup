@@ -11,6 +11,7 @@ DOVE_STARTED=false
 cleanup(){
  if declare -F mb_server_stop >/dev/null;then mb_server_stop;fi
  if "$DOVE_STARTED";then sudo dovecot -c "$W/dovecot.conf" stop || true;fi
+ if sudo test -f "$W/dovecot.log";then sudo tail -80 "$W/dovecot.log" >&2;fi
  if mountpoint -q "$W/ram";then sudo umount "$W/ram";fi
  sudo rm -rf "$W"
 }
@@ -33,6 +34,18 @@ state_dir = $W/dove-state
 protocols =
 listen = 127.0.0.1
 ssl = no
+log_path = $W/dovecot.log
+info_log_path = $W/dovecot.log
+service auth {
+  user = root
+  unix_listener auth-userdb {
+    mode = 0600
+    user = root
+  }
+}
+service auth-worker {
+  user = root
+}
 mail_location = maildir:$W/home/Maildir
 mail_home = $W/home
 first_valid_uid = $(id -u)
@@ -50,6 +63,12 @@ CONF
 sudo doveconf -c "$W/dovecot.conf" -n
 sudo dovecot -c "$W/dovecot.conf"
 DOVE_STARTED=true
+ready=false
+for attempt in $(seq 1 30);do
+ if sudo doveadm -c "$W/dovecot.conf" user mb-fixture >/dev/null 2>&1;then ready=true;break;fi
+ sleep 1
+done
+"$ready" || { echo "Dovecot auth preflight failed";exit 1; }
 for n in 1 2;do
  printf 'From: fixture@example.invalid\nTo: backup@example.invalid\nMessage-ID: <mb-fixture-%s@example.invalid>\nSubject: Multi Backup fixture %s\nDate: Thu, 01 Jan 2026 12:00:00 +0000\n\nIndependent body token %s\n' "$n" "$n" "$n" > "$W/message-$n"
  sudo doveadm -c "$W/dovecot.conf" save -u mb-fixture -m INBOX < "$W/message-$n"
