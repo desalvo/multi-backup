@@ -731,6 +731,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-clickhouse"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-daos"
 version = "0.1.0"
 dependencies = [
@@ -831,6 +845,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-gitea"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+ "zip",
+]
+
+[[package]]
 name = "multi-backup-plugin-github"
 version = "0.1.0"
 dependencies = [
@@ -840,6 +869,21 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-gitlab"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
  "tempfile",
  "zeroize",
 ]

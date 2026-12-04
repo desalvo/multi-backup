@@ -80,13 +80,13 @@
       "source": "Host/user/porta/chiavi SSH fissate, file remoto esatto, staging Linux ramfs o tmpfs noswap 0700. Scrittura parent remoto owner 0700 con dev/inode fissati. Solo modulo dinamico firmato rsync, richiesta JSON privata per ruolo. Nessun fallback statico.",
       "backup": "B-In rsync nativo e age. B-Out rsync ciphertext in staging esclusivo, verifica SHA e link atomico senza sovrascrittura. 8/16 MiB.",
       "restore": "R-In verifica age/SHA; R-Out trasferisce in staging RAM e pubblica remoto restored-* via link atomico, rilettura rsync indipendente.",
-      "retention": "Purge amministrativo. Rimuove solo staging proprio dopo successo; residui dopo errore da riconciliare. No daemon, nessun writer ostile stesso UID."
+      "retention": "Purge amministrativo. Rimuove solo staging proprio dopo successo; residui dopo errore da riconciliare. No daemon, nessun writer ostile stesso UID. READY*: Rsync su OpenSSH con host key fissata, file singolo 8 MiB / ciphertext 16 MiB, RAM non swappabile, destinazione privata con parent dev/inode fissati, pubblicazione atomica create-only e rilettura indipendente. Niente rsync daemon, plaintext, writer ostili stesso account, albero intero, altri OS, scheduler, delega o RC."
     },
     "en": {
       "source": "Pinned SSH endpoint/keys, exact remote path, Linux private ramfs/tmpfs noswap. Writes require owner-0700 remote parent pinned dev/inode. Signed rsync dynamic module only, private role-specific JSON request. No static fallback.",
       "backup": "B-In actual rsync then age. B-Out stages ciphertext, verifies SHA and atomically links without replacement. 8/16 MiB.",
       "restore": "R-In authenticates age/SHA; R-Out stages locally in RAM and publishes restored-* via atomic link, independent rsync readback.",
-      "retention": "Administrative purge only; removes only own staging after success. Failed staging reconciled manually. No daemon or hostile same-UID writer certification."
+      "retention": "Administrative purge only; removes only own staging after success. Failed staging reconciled manually. No daemon or hostile same-UID writer certification. Scoped READY*: Rsync over pinned OpenSSH, single file 8 MiB / ciphertext 16 MiB, nonswappable RAM, pinned private remote parent dev/inode, atomic create-only publication and independent readback. No rsync daemon, plaintext, hostile same-account writers, whole tree, other OS, scheduler, delegation or RC."
     }
   },
   "http": {
@@ -501,6 +501,60 @@
       "backup": "B-In native mongodump --archive with directConnection, nonswappable RAM, 8 MiB bound, authenticated age and SHA.",
       "restore": "R-Out verified new native archive, exact NEW-MONGODB-ARCHIVE:<path> confirmation, no overwrite. Operator runs mongorestore into an isolated namespace and verifies data/indexes; no live plugin write.",
       "retention": "Keep encrypted archive and receipt. Scoped READY* for local Linux x86_64 dump/new archive handoff and verified external mongorestore; no PITR, replica-set oplog, sharding, user/role recovery, scheduler or automatic live restore."
+    }
+  },
+  "clickhouse": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "Tabella applicativa singola quiescente, account sola lettura, HTTPS CA fissata, password privata, byte/SHA di riferimento indipendente.",
+      "backup": "B-In SELECT fisso FORMAT Native su HTTPS, RAM non swappabile, age/SHA, massimo 8 MiB.",
+      "restore": "R-Out crea un nuovo file .native verificato; schema e INSERT FORMAT Native amministrativi, nessun restore live automatico.",
+      "retention": "Conservare archivio e ricevuta. Backup completo, incrementali, topologia, scheduler e altri OS non qualificati; laboratorio TLS reale candidato."
+    },
+    "en": {
+      "source": "One quiesced application table, read-only account, pinned HTTPS CA, private password and independent reference bytes/SHA.",
+      "backup": "B-In fixed SELECT FORMAT Native over HTTPS, nonswappable RAM, age/SHA, up to 8 MiB.",
+      "restore": "R-Out new verified .native file; operator schema and INSERT FORMAT Native, no automatic live restore.",
+      "retention": "Keep archive and receipt. Full backup, incrementals, topology, scheduler and other OS unqualified; actual TLS lab candidate."
+    }
+  },
+  "gitea": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "Dump ZIP nativo Gitea già prodotto dall'operatore a servizio quiescente, file privato, byte/SHA esatti.",
+      "backup": "B-In ispezione ZIP limitata e verifica gitea-db.sql/repos, cifratura age; nessuna estrazione.",
+      "restore": "R-Out nuovo ZIP autenticato e verificato; ripristino amministrativo esterno.",
+      "retention": "Massimo 8 MiB, fixture sintetica; produzione nativa, Forgejo, consistenza, restore servizio, altri OS non qualificati."
+    },
+    "en": {
+      "source": "Operator-produced native Gitea ZIP dump at quiescence, private file and exact bytes/SHA.",
+      "backup": "B-In bounded ZIP inspection and gitea-db.sql/repos check, age sealing; no extraction.",
+      "restore": "R-Out new authenticated verified ZIP; external operator restore.",
+      "retention": "8 MiB maximum, synthetic fixture; native production, Forgejo, consistency, service restore and other OS unqualified."
+    }
+  },
+  "gitlab": {
+    "access": "administrative",
+    "commands": [
+      "dynamic-execute"
+    ],
+    "it": {
+      "source": "TAR backup nativo GitLab già prodotto dall'operatore a servizio quiescente; file privato, byte/SHA esatti.",
+      "backup": "B-In ispezione TAR limitata, backup_information.yml e db/database.sql.gz, age; nessuna estrazione o validazione archivi annidati.",
+      "restore": "R-Out nuovo TAR autenticato e verificato, ripristino amministrativo esterno.",
+      "retention": "Massimo 8 MiB, fixture sintetica; restore servizio, registry/artifact, segreti, consistenza, altri OS non qualificati."
+    },
+    "en": {
+      "source": "Operator-produced native GitLab backup TAR at quiescence, private file, exact bytes/SHA.",
+      "backup": "B-In bounded TAR inspection, backup_information.yml and db/database.sql.gz, age; no extraction or nested archive validation.",
+      "restore": "R-Out new authenticated verified TAR, external operator restore.",
+      "retention": "8 MiB maximum, synthetic fixture; service restore, registry/artifacts, secrets, consistency and other OS unqualified."
     }
   }
 }

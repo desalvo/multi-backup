@@ -1,4 +1,4 @@
-# Multi Backup r375 — complete status matrix
+# Multi Backup r376 — complete status matrix
 
 37 legacy runtime providers + 53 approved expansion providers. R=READY (bounded compiled scope), R*=READY (signed Linux x86_64 local admin task only), PV=Preview, L=lab_verified (not READY), C=candidate, PL=Planned, —=not applicable. The expansion matrix is not a signed runtime catalog. The exact compiled catalog will be validated by the source-bound CI export.
 
@@ -52,7 +52,7 @@
 | Google Cloud Storage | C | C | C | C |
 | OpenStack Swift | R* | R* | R* | R* |
 | FTP / FTPS | R* | R* | R* | R* |
-| rsync / rsync over SSH | L | L | L | L |
+| rsync / rsync over SSH | R* | R* | R* | R* |
 | HTTP / HTTPS | R* | — | R* | — |
 | Local and removable disks | R* | R* | R* | R* |
 | OpenZFS | R* | R* | R* | R* |
@@ -74,7 +74,7 @@
 | etcd | R* | — | — | R* |
 | LDAP / OpenLDAP / 389 DS | R* | — | — | R* |
 | KVM / QEMU / libvirt | R* | — | — | R* |
-| GitLab | PL | — | — | PL |
+| GitLab | C | — | — | C |
 
 ## Expansion tranche 3
 
@@ -96,7 +96,7 @@
 | Raw disk and partition images | R* | — | — | R* |
 | OpenSearch / Elasticsearch | PL | — | — | PL |
 | Cassandra / ScyllaDB | PL | — | — | PL |
-| ClickHouse | PL | — | — | PL |
+| ClickHouse | C | — | — | C |
 | InfluxDB | PL | — | — | PL |
 | Active Directory / Samba AD | PL | — | — | PL |
 | OpenStack Cinder / Glance / Nova | PL | — | — | PL |
@@ -104,7 +104,7 @@
 | XCP-ng / XenServer | PL | — | — | PL |
 | Docker / Podman / OCI volumes | PL | — | — | PL |
 | OCI registry / Harbor | PL | — | — | PL |
-| Gitea / Forgejo | PL | — | — | PL |
+| Gitea / Forgejo | C | — | — | C |
 | Bitbucket | PL | — | — | PL |
 | Microsoft 365 | PL | — | — | PL |
 | Google Workspace | PL | — | — | PL |
@@ -116,4 +116,4 @@ Evidence and per-provider scope: `PROVIDER_EXPANSION_BACKLOG.json`. Full combine
 
 ## Dynamic migration
 
-90 providers / 284 roles. 34 independent dynamic candidates / 106 roles (23 with prior scoped lab evidence), plus 31 explicit legacy bridge candidates / 108 scoped roles; no fully static legacy provider, 2 iCloud, 2 HDFS and 2 AFS write roles still static; 25 planned providers / 64 roles. Expansion: 44 ready_scoped (SQLite, Redis RDB, etcd, OpenLDAP MDB, raw-disk, libvirt, RDX-class media, Restic/Borg 1.x, HTTPS, explicit FTPS, single-writer Swift, local Azurite, MongoDB archive handoff, loop-mounted ext4 media, OpenZFS and Btrfs full trusted snapshots), 8 lab_verified, 40 candidate, 64 planned. Historical legacy 94 READY / 34 Preview remains unchanged. No production dynamic_qualified. See `PLUGIN_DYNAMIC_MIGRATION.json`.
+90 providers / 284 roles. 37 independent dynamic candidates / 112 roles (23 with prior scoped lab evidence), plus 31 explicit legacy bridge candidates / 108 scoped roles; no fully static legacy provider, 2 iCloud, 2 HDFS and 2 AFS write roles still static; 22 planned providers / 58 roles. Expansion: 48 ready_scoped (SQLite, Redis RDB, etcd, OpenLDAP MDB, raw-disk, libvirt, RDX-class media, Restic/Borg 1.x, HTTPS, explicit FTPS, single-writer Swift, local Azurite, MongoDB archive handoff, loop-mounted ext4 media, OpenZFS and Btrfs full trusted snapshots, rsync), 4 lab_verified, 46 candidate, 58 planned. Historical legacy 94 READY / 34 Preview remains unchanged. No production dynamic_qualified. See `PLUGIN_DYNAMIC_MIGRATION.json`.

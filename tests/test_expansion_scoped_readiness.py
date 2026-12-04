@@ -64,6 +64,13 @@ class ScopedReady(unittest.TestCase):
                 self.assertTrue(gate.validate_scoped_ready(p,ROOT))
                 p["scoped_readiness"]["source_blobs"].pop(path)
                 with self.subTest(provider=pid,path=path),self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
+    def test_rsync_exact_native_and_hardened_pins_required(self):
+        items=json.loads((ROOT/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_text())["proposals"]
+        for path in ("rust/plugins/rsync/src/adapter.rs","scripts/ci/ssh-live-bidirectional-r206.sh",".github/workflows/ssh-live-bidirectional-r206.yml","scripts/ci/signed-admin-media-fixture.sh"):
+            p=copy.deepcopy(next(x for x in items if x["id"]=="rsync"))
+            self.assertTrue(gate.validate_scoped_ready(p,ROOT))
+            p["scoped_readiness"]["source_blobs"].pop(path)
+            with self.subTest(path=path),self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
     def test_no_promotion_without_both_real_labs(self):
         for kind in ("native_provider","hardened_server"):
             p=copy.deepcopy(self.p)

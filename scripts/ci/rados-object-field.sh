@@ -51,31 +51,28 @@ spec:
   restartPolicy: Never
   containers:
     - name: client
-      image: quay.io/ceph/ceph:v20.2.4
+      image: ubuntu:24.04
       command: ["/bin/bash","-lc","sleep 1800"]
       resources:
         requests: {memory: 128Mi, cpu: 100m}
-        limits: {memory: 1Gi}
+        limits: {memory: 2Gi}
 YAML
 kubectl apply -f "$W/rados-client.yaml"
 kubectl -n rook-ceph wait --for=condition=Ready pod/"$POD" --timeout=300s
+# The host builds Rust on Ubuntu 24.04 (glibc 2.39). Run client
+# binaries on the same ABI, with distro-provided librados and Python
+# rather than changing the real Ceph server daemons or ignoring a loader error.
 client bash -lc '
  set -euo pipefail
- if ! /usr/bin/python3 -I -c "import rados"; then dnf -y install python3-rados; fi
- if ! command -v jq >/dev/null; then dnf -y install jq;fi
- if ! command -v openssl >/dev/null; then dnf -y install openssl;fi
- if ! command -v age-keygen >/dev/null; then
-   dnf -y install https://dl.fedoraproject.org/pub/epel/epel-release-latest-9.noarch.rpm
-   dnf -y install age
- fi
- if ! command -v curl >/dev/null;then dnf -y install curl-minimal;fi
- if ! python3 -c "import argon2" >/dev/null 2>&1;then
-   dnf -y install python3-pip
-   python3 -m pip install --no-cache-dir "argon2-cffi==23.1.0"
- fi
+ export DEBIAN_FRONTEND=noninteractive
+ apt-get update -qq
+ apt-get install -y --no-install-recommends python3-rados python3-argon2 jq openssl age curl ca-certificates
+ /usr/bin/python3 -I -c "import rados, argon2"
+ getconf GNU_LIBC_VERSION
  umask 077;mkdir -m 700 /tmp/mb-rados
  mkdir -p /tmp/mb-rados/rust-server/target/debug /tmp/mb-rados/scripts/ci
 '
+
 # All real credentials remain in the disposable cluster; never print them.
 for entry in source:r:source archive:rw:archive reader:r:archive recovery:rw:recovery;do
  IFS=: read -r ID CAP NS <<< "$entry"
