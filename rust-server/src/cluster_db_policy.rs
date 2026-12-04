@@ -112,6 +112,40 @@ fn primary_identity(tx:&mut Transaction<'_>)->Res<Identity>{
  if row.get::<_,bool>(3){return Err("Authoritative primary required".into());}
  Ok(Identity{system_identifier:row.get::<_,String>(0).parse()?,major:u16::try_from(row.get::<_,i32>(1))?,timeline:u32::try_from(row.get::<_,i32>(2))?})
 }
+/// Administrator-only live status projection, using independently trusted
+/// node-to-application bindings. An application name is not an identity proof.
+/// This is observation only: no automatic changes or fencing claims.
+#[derive(Clone,Debug,Serialize)]
+pub struct LiveReplica{pub node:String,pub application:String,pub streaming:bool,pub synchronous:bool,pub tls:bool,pub replay_lsn:Option<u64>,pub lag_bytes:Option<u64>}
+#[derive(Clone,Debug,Serialize)]
+pub struct LiveStatus{pub settings:View,pub primary:Identity,pub replicas:Vec<LiveReplica>,pub unmapped_connections:usize,pub synchronous_healthy:usize,pub ready_for_policy:bool}
+pub fn live_status(db:&mut Client,a:Authority<'_>,primary:&str,apps:&BTreeMap<String,String>)->Res<LiveStatus>{
+ let mut tx=db.transaction()?;tx.batch_execute("SET LOCAL statement_timeout='30s'; SET LOCAL lock_timeout='10s'")?;
+ let state=load(&mut tx,a)?;
+ if !state.registry.servers.contains_key(primary)||apps.len()>4096{return Err("Current primary and bounded trusted mapping required".into());}
+ let mut names=BTreeMap::new();
+ for(node,app)in apps{
+  if node==primary||!state.registry.servers.contains_key(node)||app.is_empty()||app.len()>63||names.insert(app.as_str(),node.as_str()).is_some(){return Err("Invalid trusted replica mapping".into());}
+ }
+ let identity=primary_identity(&mut tx)?;
+ let rows=tx.query("SELECT r.application_name,r.state,r.sync_state,COALESCE(s.ssl,false),(r.replay_lsn-'0/0'::pg_lsn)::text,CASE WHEN r.replay_lsn IS NULL THEN NULL ELSE GREATEST(0,pg_current_wal_lsn()-r.replay_lsn)::text END FROM pg_stat_replication r LEFT JOIN pg_stat_ssl s USING(pid) ORDER BY r.application_name",&[])?;
+ if rows.len()>4096{return Err("Too many observed replica connections".into());}
+ let mut seen=BTreeSet::new();let mut replicas=Vec::new();let mut unknown=0usize;
+ for row in rows{
+  let app:String=row.get(0);
+  let Some(node)=names.get(app.as_str())else{unknown+=1;continue};
+  if !seen.insert(app.clone()){return Err("Ambiguous observed application identity".into());}
+  let lsn:Option<String>=row.get(4);let lag:Option<String>=row.get(5);
+  replicas.push(LiveReplica{node:(*node).to_owned(),application:app,streaming:row.get::<_,String>(1)=="streaming",synchronous:matches!(row.get::<_,String>(2).as_str(),"sync"|"quorum"),tls:row.get(3),replay_lsn:lsn.map(|x|x.parse::<u64>()).transpose()?,lag_bytes:lag.map(|x|x.parse::<u64>()).transpose()?});
+ }
+ // Include missing mapped nodes so a UI cannot mistake absence for health.
+ for(node,app)in apps{if !seen.contains(app){replicas.push(LiveReplica{node:node.clone(),application:app.clone(),streaming:false,synchronous:false,tls:false,replay_lsn:None,lag_bytes:None});}}
+ replicas.sort_by(|x,y|x.node.cmp(&y.node));
+ let healthy=replicas.iter().filter(|r|r.streaming&&r.synchronous&&r.tls&&r.replay_lsn.is_some()).count();
+ let ready=unknown==0&&healthy>=state.sync&&!state.view().membership_shortage&&replicas.iter().filter(|r|r.streaming&&r.tls&&r.replay_lsn.is_some()).count()>=state.policy.total_copies-1;
+ let settings=state.view();tx.commit()?;
+ Ok(LiveStatus{settings,primary:identity,replicas,unmapped_connections:unknown,synchronous_healthy:healthy,ready_for_policy:ready})
+}
 /// Revision-bound read-only preview. The controller must authenticate each
 /// observation and node-to-application mapping independently; application
 /// names alone are NOT peer authentication. No caller-supplied HTTP inputs,
@@ -276,6 +310,16 @@ mod tests{
         PlacementNode{node:"n4".into(),eligible:true,existing_standby:false,replica:None},
     ];
     let apps=BTreeMap::from([("n2".into(),"mb_standby".into()),("n3".into(),"mb_standby_two".into())]);
+    let live=live_status(&mut db,authority,"n1",&apps).unwrap();
+    assert_eq!(live.synchronous_healthy,2);assert_eq!(live.unmapped_connections,0);assert!(live.ready_for_policy);
+    assert!(live.replicas.iter().all(|r|r.streaming&&r.tls&&r.replay_lsn.is_some()));
+    let incomplete=BTreeMap::from([("n2".into(),"mb_standby".into())]);
+    let partial=live_status(&mut db,authority,"n1",&incomplete).unwrap();
+    assert_eq!(partial.unmapped_connections,1);assert!(!partial.ready_for_policy);
+    let ambiguous=BTreeMap::from([("n2".into(),"mb_standby".into()),("n3".into(),"mb_standby".into())]);
+    assert!(live_status(&mut db,authority,"n1",&ambiguous).is_err());
+    assert!(live_status(&mut db,Authority{actor:"user",..authority},"n1",&apps).is_err());
+    println!("PASS physical PostgreSQL live copy status, TLS replay/lag, missing mapping and unauthorized admin denial");
     let preview=preview_placement(&mut db,authority,rr,1,"n1",&policy,&nodes,&apps).unwrap();
     assert_eq!(preview.plan.actual_ready_total,3);
     assert!(preview.plan.blocked.is_none()&&preview.plan.retirement_candidates.is_empty());

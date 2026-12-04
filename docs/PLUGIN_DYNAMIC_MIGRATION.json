@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r388",
+  "revision": "r389",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -233,7 +233,7 @@
         "r-in"
       ],
       "dynamic_field_evidence": "r354 exact bcc043bdb0b255f8d798e183c43d283bc9257825: 47315099396 baseline and native-r-out jobs PASS; genuine Kerberos HDFS signed B-In/R-In and independent content verification; wrong hash/key/duplicate rejected. Same disposable principal, separate cache copies; old native R-Out remains legacy. Production topology, delegated privileges, signed write roles pending.",
-      "dynamic_scope": "Signed Linux HDFS read-only exact-file B-In/R-In, generated dedicated NameNode/Kerberos config with privacy, pinned explicit credential cache digest and klist principal/validity, private nonswappable RAM staging, two independent pinned content reads, 8/16 MiB, age and exclusive local publication. Genuine KDC/HDFS signed worker acceptance PASS at r354; production runtime qualification pending; legacy large-file and write routes retained. Broker denies signed B-Out/R-Out. r354 adds actual KDC/HDFS signed positive acceptance to upstream integration fixture, PASS on exact r354."
+      "dynamic_scope": "Signed Linux HDFS read-only exact-file B-In/R-In, generated dedicated NameNode/Kerberos config with privacy, pinned explicit credential cache digest and klist principal/validity, private nonswappable RAM staging, two independent pinned content reads, 8/16 MiB, age and exclusive local publication. Genuine KDC/HDFS signed worker acceptance PASS at r354; production runtime qualification pending; legacy large-file and write routes retained. Broker denies signed B-Out/R-Out. r354 adds actual KDC/HDFS signed positive acceptance to upstream integration fixture, PASS on exact r354. r389 isolated native HDFS B-Out/R-Out implementation candidate: pinned Hadoop/JDK installation and helper, role-specific Kerberos privacy, age/digest and NameNode create(false) with independent readback. Broker still denies write roles pending signed native lab; no change to migration counts."
     },
     {
       "id": "afs",

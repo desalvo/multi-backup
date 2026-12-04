@@ -143,6 +143,46 @@ if restore > "$evidence/native-rout-duplicate.json" 2> "$evidence/native-rout-du
 fi
 docker exec "$ct" hdfs dfs -cat /Backups/restored-r267.bin | cmp "$work/source.bin" -
 echo 'PASS genuine native HDFS R-Out, Kerberos principal, exclusive NameNode create and independent readback' | tee "$evidence/PASS_R_OUT"
+# Exercise the new provider-scoped helper against the genuine NameNode.
+# This is native SDK evidence only: broker admission remains denied.
+docker cp "$root/scripts/hdfs/MultiBackupHdfsWrite.java" "$ct:/tmp/mb-r267-sdk/MultiBackupHdfsWrite.java"
+docker exec "$ct" sh -ec 'cd /tmp/mb-r267-sdk; javac -source 8 -target 8 -classpath "$(hadoop classpath --glob)" MultiBackupHdfsWrite.java; jar cf write.jar MultiBackupHdfsWrite.class'
+# Explicit RPC privacy for the new helper; use a private copy of the
+# container's actual client configuration, not a daemon configuration change.
+docker exec "$ct" sh -ec 'mkdir -m 700 /tmp/mb-r267-sdk/conf; cp -a "${HADOOP_CONF_DIR:-$HADOOP_HOME/etc/hadoop}/." /tmp/mb-r267-sdk/conf/'
+docker cp "$ct:/tmp/mb-r267-sdk/conf/core-site.xml" "$work/private/native-core-site.xml"
+python3 - "$work/private/native-core-site.xml" <<'PY'
+import sys
+import xml.etree.ElementTree as E
+p=sys.argv[1]
+t=E.parse(p)
+root=t.getroot()
+for item in list(root):
+    if item.findtext("name")=="hadoop.rpc.protection":
+        root.remove(item)
+item=E.SubElement(root,"property")
+E.SubElement(item,"name").text="hadoop.rpc.protection"
+E.SubElement(item,"value").text="privacy"
+t.write(p)
+PY
+docker cp "$work/private/native-core-site.xml" "$ct:/tmp/mb-r267-sdk/conf/core-site.xml"
+native_write() {
+ docker exec -i -e HADOOP_CONF_DIR=/tmp/mb-r267-sdk/conf -e KRB5CCNAME=FILE:/tmp/mb-r267-sdk/ccache "$ct" hadoop jar /tmp/mb-r267-sdk/write.jar MultiBackupHdfsWrite "$@"
+}
+for scope in archive restore;do
+ if [[ "$scope" == archive ]];then
+   input="$work/private/import.age"; target="hdfs://localhost:8020/Backups/archive-r389.age"
+ else
+   input="$work/source.bin"; target="hdfs://localhost:8020/Backups/restored-r389.bin"
+ fi
+ bytes="$(stat -c %s "$input")"
+ native_write write "$target" user@KERBEROS.RCLONE "$bytes" "$scope" < "$input"
+ native_write read "$target" user@KERBEROS.RCLONE "$bytes" "$scope" | cmp "$input" -
+ if native_write write "$target" user@KERBEROS.RCLONE "$bytes" "$scope" < "$input";then echo 'FAIL native duplicate create';exit 1;fi
+ native_write read "$target" user@KERBEROS.RCLONE "$bytes" "$scope" | cmp "$input" -
+ echo "PASS genuine HDFS scoped SDK $scope exclusive create and independent readback (not signed broker)"
+done
+
 
   printf '%s\n' "$GITHUB_SHA" > "$evidence/SOURCE_SHA"
   exit 0
