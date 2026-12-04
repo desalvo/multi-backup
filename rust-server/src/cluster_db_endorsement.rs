@@ -4,18 +4,10 @@
 use super::{Authority,Res,load,require_sync};
 use multi_backup_core::cluster_transport::{Channel,PeerEnvelope,PeerTrust};
 use postgres::{Client,Transaction};
-use serde::{Deserialize,Serialize};
 use serde_json::Value;
 use sha2::{Digest,Sha256};
 use uuid::Uuid;
-#[derive(Clone,Debug,Serialize,Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Vote{pub intent_id:String,pub plan_sha256:String}
-#[derive(Clone,Debug,Serialize,PartialEq,Eq)]
-pub struct Review{
- pub intent_id:String,pub plan_sha256:String,pub majority:usize,pub endorsers:Vec<String>,pub majority_observed:bool,
- pub execution_authorized:bool,
-}
+pub use multi_backup_core::cluster_transport::{PlacementVote as Vote,PlacementReview as Review};
 fn now(tx:&mut Transaction<'_>)->Res<u64>{
  let n:i64=tx.query_one("SELECT floor(extract(epoch FROM clock_timestamp()))::bigint",&[])?.get(0);
  Ok(u64::try_from(n)?)

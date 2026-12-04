@@ -2694,6 +2694,13 @@
           ".github/workflows/bounded-artifact-live.yml": "ea098eb0f3bde8b2962133282f0b826fbfc29276",
           ".github/workflows/dynamic-plugins-v1.yml": "40915e15fc3c126af9d4be68699db9f95e68e8dd"
         }
+      },
+      "next_lab": {
+        "revision": "r385",
+        "workflow": ".github/workflows/native-artifact-reimport-r385.yml",
+        "script": "scripts/ci/native-artifact-reimport-r385.sh",
+        "scope": "Genuine native tool artifact export, signed CLI/admin handoff, independent import and content check; not full provider/service field qualification",
+        "status": "pending_exact_ci"
       }
     },
     {
@@ -2756,6 +2763,13 @@
           ".github/workflows/bounded-artifact-live.yml": "ea098eb0f3bde8b2962133282f0b826fbfc29276",
           ".github/workflows/dynamic-plugins-v1.yml": "40915e15fc3c126af9d4be68699db9f95e68e8dd"
         }
+      },
+      "next_lab": {
+        "revision": "r385",
+        "workflow": ".github/workflows/native-artifact-reimport-r385.yml",
+        "script": "scripts/ci/native-artifact-reimport-r385.sh",
+        "scope": "Genuine native tool artifact export, signed CLI/admin handoff, independent import and content check; not full provider/service field qualification",
+        "status": "pending_exact_ci"
       }
     },
     {
@@ -2950,6 +2964,13 @@
           ".github/workflows/bounded-artifact-live.yml": "ea098eb0f3bde8b2962133282f0b826fbfc29276",
           ".github/workflows/dynamic-plugins-v1.yml": "40915e15fc3c126af9d4be68699db9f95e68e8dd"
         }
+      },
+      "next_lab": {
+        "revision": "r385",
+        "workflow": ".github/workflows/native-artifact-reimport-r385.yml",
+        "script": "scripts/ci/native-artifact-reimport-r385.sh",
+        "scope": "Genuine native tool artifact export, signed CLI/admin handoff, independent import and content check; not full provider/service field qualification",
+        "status": "pending_exact_ci"
       }
     },
     {
@@ -3012,6 +3033,13 @@
           ".github/workflows/bounded-artifact-live.yml": "ea098eb0f3bde8b2962133282f0b826fbfc29276",
           ".github/workflows/dynamic-plugins-v1.yml": "40915e15fc3c126af9d4be68699db9f95e68e8dd"
         }
+      },
+      "next_lab": {
+        "revision": "r385",
+        "workflow": ".github/workflows/native-artifact-reimport-r385.yml",
+        "script": "scripts/ci/native-artifact-reimport-r385.sh",
+        "scope": "Genuine native tool artifact export, signed CLI/admin handoff, independent import and content check; not full provider/service field qualification",
+        "status": "pending_exact_ci"
       }
     },
     {
@@ -3194,6 +3222,13 @@
           ".github/workflows/bounded-artifact-live.yml": "ea098eb0f3bde8b2962133282f0b826fbfc29276",
           ".github/workflows/dynamic-plugins-v1.yml": "40915e15fc3c126af9d4be68699db9f95e68e8dd"
         }
+      },
+      "next_lab": {
+        "revision": "r385",
+        "workflow": ".github/workflows/native-artifact-reimport-r385.yml",
+        "script": "scripts/ci/native-artifact-reimport-r385.sh",
+        "scope": "Genuine native tool artifact export, signed CLI/admin handoff, independent import and content check; not full provider/service field qualification",
+        "status": "pending_exact_ci"
       }
     },
     {
@@ -3546,7 +3581,7 @@
   },
   "approved_on": "2026-12-03",
   "approval": "All proposed providers and roles approved by project owner; preserve scope and prioritization.",
-  "last_review_revision": "r384",
+  "last_review_revision": "r385",
   "status_definitions": {
     "planned": "Approved but not yet implemented",
     "candidate": "Native/CLI candidate; exact role qualification incomplete",

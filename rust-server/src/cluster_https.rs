@@ -99,6 +99,29 @@ async fn events(State(state):State<EventState>,peer:Option<Extension<VerifiedPee
     _=>Err(StatusCode::FORBIDDEN),
  }
 }
+type ControlAdmission=Arc<dyn Fn(&str,&multi_backup_core::cluster_transport::PlacementEndorsementRequest)->Res<multi_backup_core::cluster_transport::PlacementReview>+Send+Sync>;
+#[derive(Clone)]
+struct ControlState{admit:ControlAdmission,limit:Arc<Semaphore>}
+/// Advisory control, on the same HTTPS listener. No browser credential,
+/// forwarded certificate, generic command, promotion or fencing action.
+pub fn control_routes(admit:ControlAdmission)->Router{
+ let state=ControlState{admit,limit:Arc::new(Semaphore::new(4))};
+ Router::new().route("/api/cluster/v1/control",post(control))
+   .layer(DefaultBodyLimit::max(4096)).with_state(state)
+}
+async fn control(State(state):State<ControlState>,peer:Option<Extension<VerifiedPeer>>,
+ Json(req):Json<multi_backup_core::cluster_transport::PlacementEndorsementRequest>)
+ ->Result<Json<multi_backup_core::cluster_transport::PlacementReview>,StatusCode>{
+ let Some(Extension(VerifiedPeer(Some(pin))))=peer else{return Err(StatusCode::FORBIDDEN);};
+ let Ok(permit)=state.limit.clone().try_acquire_owned() else{return Err(StatusCode::SERVICE_UNAVAILABLE);};
+ match tokio::task::spawn_blocking(move||{
+    let _permit=permit;let receipt=(state.admit)(&pin,&req)?;
+    receipt.verify(&req.vote,&req.envelope.sender)?;Ok::<_,Box<dyn std::error::Error+Send+Sync>>(receipt)
+ }).await{
+    Ok(Ok(receipt))=>Ok(Json(receipt)),
+    _=>Err(StatusCode::FORBIDDEN),
+ }
+}
 #[cfg(all(test,unix))]
 mod tests{
  use super::*;

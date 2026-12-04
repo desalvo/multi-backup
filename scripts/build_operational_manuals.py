@@ -473,9 +473,9 @@ def provider_chapter(story, p, localized, commands, lang, core, number, usages=N
 
 
 EXP_ROLES=("b-in","b-out","r-in","r-out")
-EXP_LABELS={"it":{"ready_scoped":"READY*","lab_verified":"Lab PASS","field_verified":"Field PASS","candidate":"Candidato","planned":"Previsto","unsupported":"N/A"},
-            "en":{"ready_scoped":"READY*","lab_verified":"Lab PASS","field_verified":"Field PASS","candidate":"Candidate","planned":"Planned","unsupported":"N/A"}}
-EXP_COLORS={"ready_scoped":"#dcefe1","lab_verified":"#dce9f8","field_verified":"#dce9f8","candidate":"#fff0c7","planned":"#f2e0d7","unsupported":"#e7ebef"}
+EXP_LABELS={"it":{"ready_scoped":"READY*","preview":"Anteprima","lab_verified":"Lab PASS","field_verified":"Field PASS","candidate":"Candidato","planned":"Previsto","unsupported":"N/A"},
+            "en":{"ready_scoped":"READY*","preview":"Preview","lab_verified":"Lab PASS","field_verified":"Field PASS","candidate":"Candidate","planned":"Planned","unsupported":"N/A"}}
+EXP_COLORS={"ready_scoped":"#dcefe1","preview":"#dce9f8","lab_verified":"#dce9f8","field_verified":"#dce9f8","candidate":"#fff0c7","planned":"#f2e0d7","unsupported":"#e7ebef"}
 def expansion_data():
     raw=json.loads((ROOT/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_text(encoding="utf-8"))
     rows=raw["proposals"];work=load("expansion-workflows.json")
@@ -498,8 +498,8 @@ def expansion_chapters(story,lang,include_commands=False):
     migration=json.loads((ROOT/"docs/PLUGIN_DYNAMIC_MIGRATION.json").read_text(encoding="utf-8"))
     dynamic_ids={p["id"] for p in migration["providers"] if p["origin"]=="expansion" and p["migration"] in {"dynamic_candidate","dynamic_qualified"}}
     story.extend([para("Espansione approvata: perimetro di sviluppo" if it else "Approved expansion: development scope","h1"),
-                  para("53 plugin aggiuntivi, separati dal catalogo compilato. Lab PASS non equivale a READY. READY* indica esclusivamente il perimetro del task amministrativo locale firmato su Linux x86_64; non certifica la RC, la distribuzione o lo scheduler. Non installare moduli non firmati." if it else
-                       "53 additional providers, separate from the compiled catalogue. Lab PASS is not READY. READY* covers only the signed Linux x86_64 local administrator task; not RC, distribution or scheduler certification. Never install unsigned modules.")])
+                  para("53 plugin aggiuntivi, separati dal catalogo compilato. Anteprima: sperimentale, con evidenze circoscritte; il servizio reale può non essere collaudato. Lab PASS non equivale a READY. READY* indica esclusivamente il perimetro del task amministrativo locale firmato su Linux x86_64; non certifica la RC, la distribuzione o lo scheduler. Non installare moduli non firmati." if it else
+                       "53 additional providers, separate from the compiled catalogue. Preview is experimental with bounded evidence; the real service may be untested. Lab PASS is not READY. READY* covers only the signed Linux x86_64 local administrator task; not RC, distribution or scheduler certification. Never install unsigned modules.")])
     for n,p in enumerate(sorted(rows,key=lambda x:(x["tranche"],x["id"])),1):
         states=[p["role_status"].get(r,"unsupported") for r in EXP_ROLES]
         story.extend([para(f"Expansion {n:02d} / {p['id']}","h1"),

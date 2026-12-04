@@ -311,9 +311,11 @@ mod tests{
     use sha2::{Digest,Sha256};
     db.batch_execute(super::super::peer::SCHEMA).unwrap();
     db.execute("INSERT INTO mb_peer_control VALUES(true,'c1',1,2)",&[]).unwrap();
+    let cert_dir=std::path::Path::new(&socket).parent().unwrap();
+    let peer_pin=hex::encode(Sha256::digest(std::fs::read(cert_dir.join("peer.der")).unwrap()));
     for (i,node) in ["n1","n2","n3","n4","n5"].iter().enumerate(){
        let seed=[(i+1) as u8;32];let public=peer_public_key(&seed).unwrap().to_vec();
-       let pin=format!("{:02x}",i+1).repeat(32);
+       let pin=if *node=="n2"{peer_pin.clone()}else{format!("{:02x}",i+1).repeat(32)};
        db.execute("INSERT INTO mb_peer_enrolled VALUES($1,'boot',1,$2,$3,true)",&[node,&public,&pin]).unwrap();
     }
     let initial=endorsement::review(&mut db,authority,ticket).unwrap();
@@ -322,7 +324,7 @@ mod tests{
     let body=serde_json::to_vec(&vote).unwrap();
     let now:i64=db.query_one("SELECT floor(extract(epoch FROM clock_timestamp()))::bigint",&[]).unwrap().get(0);
     for i in 2u8..=4{
-       let pin=format!("{i:02x}").repeat(32);
+       let pin=if i==2{peer_pin.clone()}else{format!("{i:02x}").repeat(32)};
        let mut e=PeerEnvelope{cluster:"c1".into(),sender:format!("n{i}"),recipient:"n1".into(),boot_id:"boot".into(),epoch:1,channel:Channel::Control,sequence:1,issued_at:now as u64,body_sha256:hex::encode(Sha256::digest(&body)),signature:String::new()};
        sign_peer(&mut e,&[i;32]).unwrap();
        assert!(endorsement::endorse(&mut db,"n1",&"ff".repeat(32),&e,&vote).is_err());
@@ -333,6 +335,49 @@ mod tests{
        assert!(endorsement::endorse(&mut db,"n1",&pin,&e,&vote).is_err());
     }
     assert!(endorsement::review(&mut db,authority,ticket).unwrap().majority_observed);
+    // Exercise the new advisory route with actual TLS handshake identity
+    // and native sender, on one listener shared with ordinary health.
+    {
+      use multi_backup_core::cluster_transport::{Endpoint,Network,HeartbeatClient,SequenceStore,PlacementEndorsementRequest};
+      use rustls::pki_types::{CertificateDer,PrivateKeyDer};
+      use std::{sync::Arc,time::Duration,process::Command};
+      let cert=|name:&str|CertificateDer::from(std::fs::read(cert_dir.join(format!("{name}.der"))).unwrap());
+      let private=|name:&str|PrivateKeyDer::try_from(std::fs::read(cert_dir.join(format!("{name}-key.der"))).unwrap()).unwrap();
+      let sock=socket.clone();
+      let app=axum::Router::new().route("/healthz",axum::routing::get(||async{"ok"}))
+         .merge(super::super::https::control_routes(Arc::new(move|actual,req|endorsement::endorse(&mut connect(&sock,25432),"n1",actual,&req.envelope,&req.vote))));
+      let acceptor=super::super::https::PeerAcceptor::new(vec![cert("ca")],vec![cert("server")],private("server")).unwrap();
+      let listener=std::net::TcpListener::bind("127.0.0.1:0").unwrap();listener.set_nonblocking(true).unwrap();let addr=listener.local_addr().unwrap();
+      let rt=tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+      let server=rt.block_on(async{let server=axum_server::from_tcp(listener).unwrap().acceptor(acceptor);tokio::spawn(async move{server.serve(app.into_make_service()).await.unwrap();})});
+      let endpoint=Endpoint{origin:format!("https://localhost:{}",addr.port()),network:Network::Wan,allow_wan:true};
+      let client=|name:&str|HeartbeatClient::new(&endpoint,"n1",vec![cert("ca")],vec![cert(name)],private(name)).unwrap();
+      let t=tempfile::tempdir_in(cert_dir).unwrap();let root=t.path().canonicalize().unwrap();
+      let mut counter=SequenceStore::init(&root,"c1","n2",1,[8;32]).unwrap();
+      let clock:i64=db.query_one("SELECT floor(extract(epoch FROM clock_timestamp()))::bigint",&[]).unwrap().get(0);
+      assert!(client("peer").endorse_placement(&mut counter,"boot",clock as u64,&[2;32],&vote).is_err()); // replay seq 1
+      assert!(client("other").endorse_placement(&mut counter,"boot",clock as u64,&[2;32],&vote).is_err()); // wrong TLS leaf seq 2
+      let accepted=client("peer").endorse_placement(&mut counter,"boot",clock as u64,&[2;32],&vote).unwrap();
+      assert!(accepted.majority_observed&&!accepted.execution_authorized);assert_eq!(counter.last().unwrap(),3);
+      drop(counter);let mut counter=SequenceStore::open(&root,"c1","n2",1,[8;32]).unwrap();
+      let accepted=client("peer").endorse_placement(&mut counter,"boot",clock as u64,&[2;32],&vote).unwrap();
+      assert!(accepted.majority_observed&&!accepted.execution_authorized);assert_eq!(counter.last().unwrap(),4);
+      let mut e=PeerEnvelope{cluster:"c1".into(),sender:"n2".into(),recipient:"n1".into(),boot_id:"boot".into(),epoch:1,channel:Channel::Control,sequence:5,issued_at:clock as u64,body_sha256:hex::encode(Sha256::digest(&body)),signature:String::new()};
+      sign_peer(&mut e,&[2;32]).unwrap();
+      let wire=serde_json::to_string(&PlacementEndorsementRequest{envelope:e,vote:vote.clone()}).unwrap();
+      let curl=|path:&str,payload:Option<&str>|{
+         let mut cmd=Command::new("curl");
+         cmd.args(["--noproxy","*","--silent","--show-error","--max-time","15","--output","/dev/null","--write-out","%{http_code}","--cacert"]).arg(cert_dir.join("ca.pem"));
+         if let Some(b)=payload{cmd.arg("-H").arg(format!("X-Forwarded-Client-Cert: {peer_pin}")).args(["-H","Content-Type: application/json","--data-binary",b]);}
+         let output=cmd.arg(format!("https://localhost:{}{path}",addr.port())).output().unwrap();assert!(output.status.success());String::from_utf8(output.stdout).unwrap()
+      };
+      assert_eq!(curl("/healthz",None),"200");
+      assert_eq!(curl("/api/cluster/v1/control",Some(&wire)),"403");
+      assert_eq!(curl("/api/cluster/v1/control",Some(&"x".repeat(4097))),"413");
+      assert_eq!(db.query_one("SELECT sequence FROM mb_managed_db_endorsement_cursor WHERE sender='n2'",&[]).unwrap().get::<_,i64>(0),4);
+      server.abort();rt.block_on(async{let _=server.await;});
+      println!("PASS physical HTTPS advisory control, durable native sender restart, spoof and replay denial, no execution authority");
+    }
     db.execute("UPDATE mb_peer_enrolled SET admitted=false WHERE node='n3'",&[]).unwrap();
     assert!(!endorsement::review(&mut db,authority,ticket).unwrap().majority_observed);
     db.execute("UPDATE mb_peer_enrolled SET admitted=true,boot_id='restarted' WHERE node='n3'",&[]).unwrap();

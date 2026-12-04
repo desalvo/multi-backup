@@ -1,4 +1,4 @@
-# Multi Backup r384 — complete status matrix
+# Multi Backup r385 — complete status matrix
 
 37 legacy runtime providers + 53 approved expansion providers. R=READY (bounded compiled scope), R*=READY (signed Linux x86_64 local admin task only), PV=Preview (experimental, see evidence basis), L=lab_verified (not READY), C=candidate, PL=Planned, —=not applicable. The expansion matrix is not a signed runtime catalog. The exact compiled catalog will be validated by the source-bound CI export.
 
@@ -121,3 +121,7 @@ Evidence and per-provider scope: `PROVIDER_EXPANSION_BACKLOG.json`. Full combine
 ## r384 experimental Preview evidence
 
 All 102 expansion Preview roles are bounded experiments, not production qualification: 34 signed artifact handoff roles, 36 signed boundary roles, 32 unit guard roles. These levels are distinct; a passing negative test is not a successful provider operation. See `preview_evidence` in the backlog for exact source, job and limits. 34 historical Preview roles are separate. No runtime permission, fallback, scheduler or production gate is relaxed.
+
+## r385 acceptance extension
+
+New genuine tool-produced artifact reimport fixture for container, registry, Bitbucket bundle, OpenStack QCOW2 and Hyper-V VHDX (10 roles). Independent Docker load/export, Skopeo OCI import, Git clone/fsck, QEMU raw conversion and exact content checks after signed CLI/admin handoff. No external service/account or hypervisor orchestration qualification. Exact CI pending; no state promotion.

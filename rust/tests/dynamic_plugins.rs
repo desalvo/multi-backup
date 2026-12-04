@@ -346,7 +346,24 @@ fn signed_lifecycle_is_atomic_exact_and_separate_from_policy(){
     assert!(dp::lifecycle::remove(&root,&policy_file,name,&new,&remove).is_err());
     assert!(root.join(name).exists());
     fs2::FileExt::unlock(&lock).unwrap();
-    dp::lifecycle::remove(&root,&policy_file,name,&new,&remove).unwrap();
+    drop(lock);
+    // Other parallel tests spawn compiler/worker children. A fork may
+    // transiently inherit a CLOEXEC descriptor until exec; the private
+    // fixture is otherwise quiescent. Keep production nonblocking and
+    // assert the busy denial above; retry ONLY the explicit OS lock error
+    // here, never a partial remove, authorization or integrity failure.
+    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(3);
+    loop{
+        match dp::lifecycle::remove(&root,&policy_file,name,&new,&remove){
+            Ok(_)=>break,
+            Err(e) if e.downcast_ref::<std::io::Error>().is_some_and(|v|v.kind()==std::io::ErrorKind::WouldBlock)
+                 && std::time::Instant::now()<deadline=>{
+                assert!(root.join(name).exists());
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            Err(e)=>panic!("quiescent lifecycle removal failed: {e}"),
+        }
+    }
     assert!(!root.join(name).exists());
     let scan=dp::scan(&root,&revoked).unwrap();
     assert!(scan.modules.is_empty()&&scan.rejected==0);

@@ -179,3 +179,40 @@ pub struct EventRequest{
 #[cfg(unix)]
 #[path="cluster_shard_wire.rs"]
 pub mod shard_wire;
+
+/// Advisory managed-DB placement endorsement. No execution command or
+/// caller-supplied certificate. The exact canonical vote bytes are signed.
+#[derive(Clone,Debug,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlacementVote{pub intent_id:String,pub plan_sha256:String}
+#[derive(Clone,Debug,Serialize,Deserialize,PartialEq,Eq)]
+#[serde(deny_unknown_fields)]
+pub struct PlacementReview{
+ pub intent_id:String,pub plan_sha256:String,pub majority:usize,pub endorsers:Vec<String>,
+ pub majority_observed:bool,pub execution_authorized:bool,
+}
+impl PlacementReview{
+ pub fn verify(&self,vote:&PlacementVote,sender:&str)->Res<()>{
+    let distinct=self.endorsers.iter().collect::<std::collections::BTreeSet<_>>();
+    if self.intent_id!=vote.intent_id||self.plan_sha256!=vote.plan_sha256||
+       self.execution_authorized||self.majority<2||self.majority>4096||self.endorsers.len()>4096||
+       distinct.len()!=self.endorsers.len()||!self.endorsers.iter().all(|n|peer_id(n))||
+       !self.endorsers.iter().any(|n|n==sender)||self.majority_observed!=(self.endorsers.len()>=self.majority){
+       return Err("Invalid advisory placement receipt".into());
+    }Ok(())
+ }
+}
+#[derive(Clone,Debug,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlacementEndorsementRequest{pub envelope:PeerEnvelope,pub vote:PlacementVote}
+#[cfg(test)]
+mod placement_wire_tests{
+ use super::*;
+ #[test]fn advisory_receipt_never_authorizes_execution(){
+    let v=PlacementVote{intent_id:"00000000-0000-4000-8000-000000000001".into(),plan_sha256:"a".repeat(64)};
+    let mut r=PlacementReview{intent_id:v.intent_id.clone(),plan_sha256:v.plan_sha256.clone(),majority:2,endorsers:vec!["n1".into()],majority_observed:false,execution_authorized:false};
+    assert!(r.verify(&v,"n1").is_ok());r.execution_authorized=true;assert!(r.verify(&v,"n1").is_err());
+    r.execution_authorized=false;r.endorsers.push("n1".into());r.majority_observed=true;assert!(r.verify(&v,"n1").is_err());
+    r.endorsers[1]="n2".into();assert!(r.verify(&v,"n1").is_ok());assert!(r.verify(&v,"n3").is_err());
+ }
+}

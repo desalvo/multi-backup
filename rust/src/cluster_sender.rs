@@ -160,6 +160,23 @@ impl HeartbeatClient{
     if raw.len()>max{return Err("Oversized shard response".into());}
     command.verify_response(&raw)?;Ok(raw)
  }
+ /// Send an advisory placement review on the same HTTPS origin. Every
+ /// retry reserves a fresh durable sequence; never executes a plan.
+ pub fn endorse_placement(&self,counter:&mut SequenceStore,boot_id:&str,issued_at:u64,seed:&[u8;32],vote:&super::PlacementVote)->Res<super::PlacementReview>{
+    if vote.intent_id.len()!=36||!super::hex_digest(&vote.plan_sha256){return Err("Exact placement vote required".into());}
+    let body=serde_json::to_vec(vote)?;
+    let envelope=counter.reserve(&self.recipient,boot_id,issued_at,seed,Channel::Control,&body)?;
+    let request=serde_json::to_vec(&super::PlacementEndorsementRequest{envelope,vote:vote.clone()})?;
+    if request.len()>4096{return Err("Placement endorsement exceeds bound".into());}
+    let mut url=self.url.clone();url.set_path("/api/cluster/v1/control");
+    let response=self.agent.post(url.as_str()).set("Content-Type","application/json")
+       .send_bytes(&request).map_err(|_|"Placement endorsement not acknowledged")?;
+    if response.status()!=200{return Err("Unexpected placement review response".into());}
+    let mut raw=Vec::new();response.into_reader().take(65537).read_to_end(&mut raw)?;
+    if raw.len()>65536{return Err("Placement review receipt exceeds bound".into());}
+    let review:super::PlacementReview=serde_json::from_slice(&raw)?;
+    review.verify(vote,&counter.counter.sender)?;Ok(review)
+ }
  pub fn sync_next(&self,counter:&mut SequenceStore,boot_id:&str,issued_at:u64,seed:&[u8;32],outbox:&mut Store)->Res<bool>{
     let Some(event)=outbox.pending()?.first().cloned() else{return Ok(false);};
     let receipt=self.send_event(counter,boot_id,issued_at,seed,&event)?;
