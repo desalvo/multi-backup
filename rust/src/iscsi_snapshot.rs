@@ -128,7 +128,15 @@ pub fn backup(s:&Snapshot,root:&Path,key:&Path,label:&str)->Result<Receipt>{
     }
     let device=validate_kernel(s)?;
     let store=Store::open(root,key)?;
-    let reader=fs::File::open(&device)?;
+    use std::os::unix::fs::{FileTypeExt,MetadataExt,OpenOptionsExt};
+    let before=fs::symlink_metadata(&device)?;
+    let reader=fs::OpenOptions::new().read(true)
+        .custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK|libc::O_CLOEXEC).open(&device)?;
+    let opened=reader.metadata()?;
+    if !opened.file_type().is_block_device()||before.rdev()!=opened.rdev()||
+       before.dev()!=opened.dev()||before.ino()!=opened.ino()||validate_kernel(s)?!=device{
+        return Err("Opened iSCSI device differs from pinned identity".into());
+    }
     let state=Rc::new(RefCell::new(State{hash:Sha256::new(),bytes:0}));
     let finish=Rc::clone(&state);
     let mut checked=Checked{reader,proof:state,limit:s.bytes};
@@ -136,6 +144,11 @@ pub fn backup(s:&Snapshot,root:&Path,key:&Path,label:&str)->Result<Receipt>{
     let name=format!("iscsi/{}/lun_{}.raw",hex::encode(s.target_iqn.as_bytes()),s.lun);
     let result=store.backup_stream(key,label,"",&name,&mut checked,
         BackupKind::Full,None,||{
+            let current=fs::symlink_metadata(&device)?;
+            if validate_kernel(s)?!=device||current.rdev()!=opened.rdev()||
+               current.dev()!=opened.dev()||current.ino()!=opened.ino(){
+                return Err("iSCSI identity changed before publication".into());
+            }
             let state=finish.borrow();
             if state.bytes!=limit||hex::encode(state.hash.clone().finalize())!=expected{
                 return Err("iSCSI snapshot differs from independently pinned SHA256/size".into());

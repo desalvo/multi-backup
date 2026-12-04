@@ -18,6 +18,8 @@ on:
       - 'scripts/ci/dynamic-server-live.sh'
       - 'scripts/ci/signed-task-fixture.sh'
       - 'scripts/ci/signed-dav-apache-live.sh'
+      - 'scripts/ci/signed-san-boundary.sh'
+      - 'scripts/ci/lvm-live-roundtrip.sh'
   workflow_dispatch:
   workflow_call:
 permissions:
@@ -61,7 +63,7 @@ jobs:
       - name: Verify actual dynamically linked module and negative authorization cases
         run: cargo test --locked --manifest-path rust/Cargo.toml --test dynamic_plugins
       - name: Compile independent native packages on exact OS and CPU
-        run: cargo build --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-swift -p multi-backup-plugin-http -p multi-backup-plugin-ftp-ftps -p multi-backup-plugin-rsync -p multi-backup-plugin-rados -p multi-backup-plugin-azure-blob -p multi-backup-plugin-gcs -p multi-backup-plugin-removable -p multi-backup-plugin-zfs -p multi-backup-plugin-btrfs -p multi-backup-plugin-sqlite -p multi-backup-plugin-redis -p multi-backup-plugin-etcd -p multi-backup-plugin-ldap -p multi-backup-plugin-mail-server -p multi-backup-plugin-libvirt -p multi-backup-plugin-raw-disk -p multi-backup-plugin-tape-library -p multi-backup-plugin-optical-rdx -p multi-backup-plugin-restic-borg-import -p multi-backup-plugin-postgresql -p multi-backup-plugin-mysql -p multi-backup-plugin-oracle -p multi-backup-plugin-posix -p multi-backup-plugin-nfs -p multi-backup-plugin-smb -p multi-backup-plugin-cephfs -p multi-backup-plugin-glusterfs -p multi-backup-plugin-lustre -p multi-backup-plugin-sshfs -p multi-backup-plugin-beegfs -p multi-backup-plugin-orangefs -p multi-backup-plugin-gpfs -p multi-backup-plugin-ssh -p multi-backup-plugin-s3 -p multi-backup-plugin-webdav -p multi-backup-plugin-owncloud -p multi-backup-plugin-nextcloud
+        run: cargo build --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-swift -p multi-backup-plugin-http -p multi-backup-plugin-ftp-ftps -p multi-backup-plugin-rsync -p multi-backup-plugin-rados -p multi-backup-plugin-azure-blob -p multi-backup-plugin-gcs -p multi-backup-plugin-removable -p multi-backup-plugin-zfs -p multi-backup-plugin-btrfs -p multi-backup-plugin-sqlite -p multi-backup-plugin-redis -p multi-backup-plugin-etcd -p multi-backup-plugin-ldap -p multi-backup-plugin-mail-server -p multi-backup-plugin-libvirt -p multi-backup-plugin-raw-disk -p multi-backup-plugin-tape-library -p multi-backup-plugin-optical-rdx -p multi-backup-plugin-restic-borg-import -p multi-backup-plugin-postgresql -p multi-backup-plugin-mysql -p multi-backup-plugin-oracle -p multi-backup-plugin-posix -p multi-backup-plugin-nfs -p multi-backup-plugin-smb -p multi-backup-plugin-cephfs -p multi-backup-plugin-glusterfs -p multi-backup-plugin-lustre -p multi-backup-plugin-sshfs -p multi-backup-plugin-beegfs -p multi-backup-plugin-orangefs -p multi-backup-plugin-gpfs -p multi-backup-plugin-ssh -p multi-backup-plugin-s3 -p multi-backup-plugin-webdav -p multi-backup-plugin-owncloud -p multi-backup-plugin-nextcloud -p multi-backup-plugin-iscsi -p multi-backup-plugin-fc -p multi-backup-plugin-lvm -p multi-backup-plugin-nvmeof
   server-inventory:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -110,3 +112,17 @@ jobs:
       - run: cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-s3 -p multi-backup-plugin-webdav -p multi-backup-plugin-owncloud -p multi-backup-plugin-nextcloud
       - run: cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-webdav
       - run: bash scripts/ci/signed-dav-apache-live.sh
+
+  signed-san-boundary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age jq openssl util-linux e2fsprogs lvm2
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+      - run: cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-iscsi -p multi-backup-plugin-fc -p multi-backup-plugin-lvm -p multi-backup-plugin-nvmeof
+      - run: cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-iscsi -p multi-backup-plugin-fc -p multi-backup-plugin-lvm -p multi-backup-plugin-nvmeof
+      - run: sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT bash scripts/ci/signed-san-boundary.sh
+      - run: sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT env MB_SIGNED_SAN_LAB=1 bash scripts/ci/lvm-live-roundtrip.sh

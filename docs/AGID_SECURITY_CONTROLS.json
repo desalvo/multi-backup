@@ -23,7 +23,8 @@
       "it": "Revisione indipendente e criteri di accettazione",
       "status": "pending_review",
       "existing_evidence_candidates": [
-        ".github/workflows/ci.yml"
+        ".github/workflows/ci.yml",
+        "scripts/ci/check-agid-security.py"
       ],
       "review": null
     },
@@ -58,7 +59,9 @@
       "existing_evidence_candidates": [
         "rust/Cargo.lock",
         "rust-server/Cargo.lock",
-        "rust-desktop/Cargo.lock"
+        "rust-desktop/Cargo.lock",
+        "scripts/ci/locked-component-inventory.py",
+        "tests/test_locked_component_inventory.py"
       ],
       "review": null
     },
@@ -117,7 +120,8 @@
       "status": "pending_review",
       "existing_evidence_candidates": [
         "rust/src/archive.rs",
-        "rust/src/protected_config.rs"
+        "rust/src/protected_config.rs",
+        "rust/src/iscsi_snapshot.rs"
       ],
       "review": null
     },
@@ -152,7 +156,9 @@
       "status": "pending_review",
       "existing_evidence_candidates": [
         "rust/src/s3_vault.rs",
-        "rust/src/webdav_output.rs"
+        "rust/src/webdav_output.rs",
+        "rust/plugins/san-common/adapter.rs",
+        "scripts/ci/signed-san-boundary.sh"
       ],
       "review": null
     },

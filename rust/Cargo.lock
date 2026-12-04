@@ -682,6 +682,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-fc"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-ftp-ftps"
 version = "0.1.0"
 dependencies = [
@@ -751,6 +765,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-iscsi"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-ldap"
 version = "0.1.0"
 dependencies = [
@@ -793,6 +821,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-lvm"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "multi-backup-plugin-mail-server"
 version = "0.1.0"
 dependencies = [
@@ -820,6 +862,20 @@ dependencies = [
 
 [[package]]
 name = "multi-backup-plugin-nfs"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-nvmeof"
 version = "0.1.0"
 dependencies = [
  "hex",

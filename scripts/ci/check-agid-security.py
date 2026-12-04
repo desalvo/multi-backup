@@ -15,17 +15,36 @@ REQUIRED=["A-01","A-02","A-03","A-04","A-05","B-01","B-02","B-03","B-04","B-05",
 def fail(message):
     raise ValueError(message)
 def tracked_digest(root):
-    raw=subprocess.check_output(["git","ls-files","-z"],cwd=root)
+    raw=subprocess.check_output(["git","ls-files","--stage","-z"],cwd=root)
     digest=hashlib.sha256()
-    for entry in sorted(set(raw.split(b"\0"))-{b""}):
-        name=entry.decode("utf-8")
-        if name==MATRIX or name.startswith(REVIEW_DIR):
+    for entry in sorted(set(raw.split(b"\0"))-{b""}, key=lambda v:v.split(b"\t",1)[1]):
+        info,raw_name=entry.split(b"\t",1)
+        mode,_,stage=info.split()
+        name=raw_name.decode("utf-8")
+        if stage!=b"0" or mode not in {b"100644",b"100755"}:
+            fail("Unmerged or special tracked file requires review")
+        if name.startswith(REVIEW_DIR):
+            if Path(name).suffix not in {".json",".md"} or Path(name).parent.as_posix()!=REVIEW_DIR.rstrip("/"):
+                fail("Only flat review evidence records may be excluded")
             continue
         path=root/name
         if path.is_symlink() or not path.is_file():
             fail("Missing or linked tracked file requires review")
-        digest.update(entry+b"\0")
-        digest.update(hashlib.sha256(path.read_bytes()).digest())
+        if name==MATRIX:
+            policy=json.loads(path.read_text(encoding="utf-8"))
+            for control in policy["controls"]:
+                control.pop("status",None)
+                control.pop("review",None)
+            data=json.dumps(policy,sort_keys=True,separators=(",",":"),ensure_ascii=False).encode("utf-8")
+            file_hash=hashlib.sha256(data).digest()
+        else:
+            h=hashlib.sha256()
+            with path.open("rb") as stream:
+                for chunk in iter(lambda:stream.read(1024*1024),b""):
+                    h.update(chunk)
+            file_hash=h.digest()
+        digest.update(mode+b" "+raw_name+b"\0")
+        digest.update(file_hash)
     return digest.hexdigest()
 def validate(matrix,root,require_complete=False,digest=None,today=None):
     today=today or datetime.date.today()

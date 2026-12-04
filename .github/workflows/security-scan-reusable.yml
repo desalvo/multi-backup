@@ -18,6 +18,8 @@ jobs:
           set -euo pipefail
           python3 scripts/ci/check-agid-security.py
           python3 -m unittest discover -s tests -p test_agid_security.py -v
+          python3 -m unittest discover -s tests -p test_locked_component_inventory.py -v
+          python3 scripts/ci/locked-component-inventory.py --out "$RUNNER_TEMP/mb-locked-components.json"
       - name: Reject confidential artifacts from public source
         id: confidentiality
         run: |

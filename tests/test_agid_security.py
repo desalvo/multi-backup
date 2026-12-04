@@ -34,3 +34,32 @@ class AgidSecurityTests(unittest.TestCase):
         if gate.validate(self.matrix,ROOT):
             p=subprocess.run([sys.executable,"-O",str(ROOT/"scripts/ci/check-agid-security.py"),"--require-complete"],capture_output=True)
             self.assertNotEqual(p.returncode,0)
+
+    def test_digest_binds_policy_and_executable_mode_not_review_fields(self):
+        import subprocess,tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            subprocess.run(["git","init","-q",str(root)],check=True)
+            (root/"docs").mkdir()
+            (root/"src.py").write_text("print(1)\n",encoding="utf-8")
+            matrix=root/gate.MATRIX
+            original=copy.deepcopy(self.matrix)
+            matrix.write_text(json.dumps(original),encoding="utf-8")
+            def stage():
+                subprocess.run(["git","add","--all"],cwd=root,check=True)
+            stage()
+            first=gate.tracked_digest(root)
+            modified=copy.deepcopy(original)
+            modified["controls"][0]["review"]={"fixture":"review record only"}
+            modified["controls"][0]["status"]="verified"
+            matrix.write_text(json.dumps(modified),encoding="utf-8")
+            stage()
+            self.assertEqual(first,gate.tracked_digest(root))
+            modified["controls"][0]["en"]="Changed requirement"
+            matrix.write_text(json.dumps(modified),encoding="utf-8")
+            stage()
+            self.assertNotEqual(first,gate.tracked_digest(root))
+            matrix.write_text(json.dumps(original),encoding="utf-8")
+            stage()
+            subprocess.run(["git","update-index","--chmod=+x","src.py"],cwd=root,check=True)
+            self.assertNotEqual(first,gate.tracked_digest(root))

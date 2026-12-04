@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r343",
+  "revision": "r344",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -284,8 +284,11 @@
         "r-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate_with_legacy_bridge",
+      "static_execution_removed": false,
+      "module": "rust/plugins/iscsi",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux typed native snapshot B-In, attested mounted archive B-Out/R-In, create-only offline image R-Out; no direct SAN write or cluster certification. Legacy execution remains."
     },
     {
       "id": "fc",
@@ -296,8 +299,11 @@
         "r-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate_with_legacy_bridge",
+      "static_execution_removed": false,
+      "module": "rust/plugins/fc",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux typed native snapshot B-In, attested mounted archive B-Out/R-In, create-only offline image R-Out; no direct SAN write or cluster certification. Legacy execution remains."
     },
     {
       "id": "lvm",
@@ -308,8 +314,11 @@
         "r-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate_with_legacy_bridge",
+      "static_execution_removed": false,
+      "module": "rust/plugins/lvm",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux typed native snapshot B-In, attested mounted archive B-Out/R-In, create-only offline image R-Out; no direct SAN write or cluster certification. Legacy execution remains."
     },
     {
       "id": "nvmeof",
@@ -320,8 +329,11 @@
         "r-in",
         "r-out"
       ],
-      "migration": "static_pending",
-      "static_execution_removed": false
+      "migration": "dynamic_candidate_with_legacy_bridge",
+      "static_execution_removed": false,
+      "module": "rust/plugins/nvmeof",
+      "dynamic_field_evidence": null,
+      "dynamic_scope": "Linux typed native snapshot B-In, attested mounted archive B-Out/R-In, create-only offline image R-Out; no direct SAN write or cluster certification. Legacy execution remains."
     },
     {
       "id": "proxmox",

@@ -7,7 +7,7 @@ W=$(mktemp -d /tmp/mb-dav-r342.XXXXXXXX)
 PUBLIC=/var/www/mb-r342-dav
 CERT=/usr/local/share/ca-certificates/mb-r342-dav.crt
 SITE=/etc/apache2/conf-enabled/mb-r342-dav.conf
-cleanup(){ sudo systemctl stop apache2 >/dev/null 2>&1 || :;sudo rm -f "$CERT" "$SITE";sudo rm -rf "$PUBLIC" /var/lib/mb-r342-dav;sudo update-ca-certificates --fresh >/dev/null 2>&1 || :;rm -rf "$W"; }
+cleanup(){ local rc=$?;if test "$rc" != 0;then echo "Apache synthetic request method/status:";sudo cat /var/log/apache2/mb-r342-method-status.log 2>/dev/null || :;fi;sudo systemctl stop apache2 >/dev/null 2>&1 || :;sudo rm -f "$CERT" "$SITE";sudo rm -rf "$PUBLIC" /var/lib/mb-r342-dav;sudo update-ca-certificates --fresh >/dev/null 2>&1 || :;rm -rf "$W"; }
 trap cleanup EXIT
 mkdir -m 700 "$W/private"
 R="$W/private"; CLI="$(realpath rust/target/debug/multi-backup-native)"
@@ -36,10 +36,12 @@ sudo chown root:www-data /var/lib/mb-r342-dav/htpasswd
 sudo chmod 0640 /var/lib/mb-r342-dav/htpasswd
 sudo a2enmod ssl dav dav_fs >/dev/null
 sudo tee "$SITE" >/dev/null <<'APACHE'
-Listen 24443
+Listen 127.0.0.1:24443 https
 DavLockDB /var/lib/mb-r342-dav/lock
 <VirtualHost *:24443>
  ServerName localhost
+ CustomLog /var/log/apache2/mb-r342-method-status.log "%m %>s"
+ FileETag MTime Size
  DocumentRoot /var/www/mb-r342-dav
  SSLEngine on
  SSLCertificateFile /var/lib/mb-r342-dav/tls.crt
@@ -62,7 +64,7 @@ DavLockDB /var/lib/mb-r342-dav/lock
 APACHE
 sudo apache2ctl configtest
 sudo systemctl restart apache2
-etag(){ local user="$1" name="$2" pass;pass=$(jq -er .password "$R/$user.credential");printf 'user = "%s:%s"\n' "$user" "$pass" | curl --config - --silent --show-error --fail -D - -o /dev/null "https://localhost:24443/$name"|awk 'tolower($1)=="etag:"{sub(/\r$/,"",$2);print $2}'|tail -1; }
+etag(){ local user="$1" name="$2" pass;pass=$(jq -er .password "$R/$user.credential");printf 'user = "%s:%s"\n' "$user" "$pass" | curl --config - --silent --show-error --fail -H "Accept-Encoding: identity" -D - -o /dev/null "https://localhost:24443/$name"|awk 'tolower($1)=="etag:"{sub(/\r$/,"",$2);print $2}'|tail -1; }
 ETAG=$(etag backup plain.bin);[[ "$ETAG" == \"*\" ]]
 age-keygen -o "$R/key" >/dev/null 2>&1;age-keygen -o "$R/wrong-key" >/dev/null 2>&1
 RECIPIENT=$(age-keygen -y "$R/key")
@@ -74,6 +76,7 @@ if read_task "$R/archive.profile" "$ETAG" "$SHA" >/dev/null 2>&1;then echo 'FAIL
 if read_task "$R/backup.profile" '"wrong-etag"' "$SHA" >/dev/null 2>&1;then echo 'FAIL stale ETag';exit 1;fi
 if read_task "$R/backup.profile" "$ETAG" "$(printf '%064d' 0)" >/dev/null 2>&1;then echo 'FAIL wrong hash';exit 1;fi
 test ! -e "$R/backup.age"
+echo "B-In: exact pinned source"
 read_task "$R/backup.profile" "$ETAG" "$SHA"|jq -e '.encrypted and .read_only'
 age -d -i "$R/key" "$R/backup.age"|cmp "$R/plain.bin" -
 if read_task "$R/backup.profile" "$ETAG" "$SHA" >/dev/null 2>&1;then echo 'FAIL local overwrite';exit 1;fi
@@ -82,15 +85,21 @@ write_task(){ mb_task "$1" "$(jq -n --arg p "$R/$2.profile" --arg o "$3" --arg a
 CONF='NEW-DAV:webdav:https://localhost:24443/:archive:archive-proof.age'
 if write_task b-out archive archive-proof.age "$R/wrong-key" "$CONF" "$C_BYTES" "$C_SHA" >/dev/null 2>&1;then echo 'FAIL wrong key';exit 1;fi
 if write_task b-out archive archive-proof.age "$R/key" WRONG "$C_BYTES" "$C_SHA" >/dev/null 2>&1;then echo 'FAIL wrong confirmation';exit 1;fi
+echo "B-Out: exclusive archive publication"
 write_task b-out archive archive-proof.age "$R/key" "$CONF" "$C_BYTES" "$C_SHA"|jq -e '.encrypted and .create_only and .readback_verified'
 sudo cmp "$R/backup.age" "$PUBLIC/archive-proof.age"
 if write_task b-out archive archive-proof.age "$R/key" "$CONF" "$C_BYTES" "$C_SHA" >/dev/null 2>&1;then echo 'FAIL remote overwrite';exit 1;fi
-V=$(etag recovery archive-proof.age)
+echo "R-In: independent read principal, strong ETag and exact ciphertext"
+V=$(etag recovery archive-proof.age);[[ "$V" == \"*\" ]]
+pass=$(jq -er .password "$R/recovery.credential")
+printf 'user = "%s:%s"\n' recovery "$pass" | curl --config - --silent --show-error --fail -H "Accept-Encoding: identity" -H "If-Match: $V" "https://localhost:24443/archive-proof.age" | cmp "$R/backup.age" -
+unset pass
 recover(){ mb_task r-in "$(jq -n --arg p "$R/recovery.profile" --arg v "$V" --arg d "$R/recovered.age" --arg k "$1" --argjson n "$C_BYTES" --arg s "$C_SHA" '{profile:$p,object:"archive-proof.age",version:$v,bytes:$n,sha256:$s,destination:$d,identity:$k}')"; }
 if recover "$R/wrong-key" >/dev/null 2>&1;then echo 'FAIL wrong recovery key';exit 1;fi
 test ! -e "$R/recovered.age";recover "$R/key"|jq -e '.age_authenticated and .read_only'
 cmp "$R/backup.age" "$R/recovered.age"
 CONF='NEW-DAV:webdav:https://localhost:24443/:restore:restored-proof.bin'
+echo "R-Out: exact new plaintext destination"
 write_task r-out restore restored-proof.bin "$R/key" "$CONF" "$BYTES" "$SHA"|jq -e '(.encrypted|not) and .create_only and .readback_verified'
 sudo cmp "$R/plain.bin" "$PUBLIC/restored-proof.bin"
 if write_task r-out restore restored-proof.bin "$R/key" "$CONF" "$BYTES" "$SHA" >/dev/null 2>&1;then echo 'FAIL remote restore overwrite';exit 1;fi

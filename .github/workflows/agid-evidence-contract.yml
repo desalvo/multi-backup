@@ -1,0 +1,30 @@
+name: AgID secure development evidence contract
+on:
+  push:
+    branches: ['feature/r320-plugin-diagnostics']
+    paths:
+      - 'docs/AGID_SECURITY_CONTROLS.json'
+      - 'scripts/ci/check-agid-security.py'
+      - 'tests/test_agid_security.py'
+      - 'scripts/ci/locked-component-inventory.py'
+      - 'tests/test_locked_component_inventory.py'
+      - '**/Cargo.lock'
+      - '.github/workflows/agid-evidence-contract.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: agid-contract-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  evidence-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 scripts/ci/check-agid-security.py
+      - run: python3 -m unittest discover -s tests -p test_agid_security.py -v
+      - run: python3 -m unittest discover -s tests -p test_locked_component_inventory.py -v
+      - run: python3 scripts/ci/locked-component-inventory.py --out "$RUNNER_TEMP/mb-locked-components.json"

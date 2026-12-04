@@ -407,15 +407,15 @@
   },
   "iscsi": {
     "it": {
-      "source": "LUN RO dedicata TGT Linux, IQN/LUN/WWID/dimensione/hash attestati.",
-      "backup": "Backup snapshot RO; deposito ciphertext su mount ext4 di LUN dedicata e pinning identità.",
-      "restore": "Recupera immagine offline o crea nuova LUN TGT isolata e verifica byte; mai scrivere LUN sorgente.",
+      "source": "LUN RO dedicata TGT Linux, IQN/LUN/WWID/dimensione/hash attestati. r344: modulo dinamico firmato Linux con profili privati, attestazione nativa del trasporto e identità separate dallo store.",
+      "backup": "Backup snapshot RO; deposito ciphertext su mount ext4 di LUN dedicata e pinning identità. B-In snapshot nativo nello store cifrato; B-Out archivio age su mount attestato con conferma NEW-BLOCK-ARCHIVE:provider:mount/name.",
+      "restore": "Recupera immagine offline o crea nuova LUN TGT isolata e verifica byte; mai scrivere LUN sorgente. R-In NEW-BLOCK-RECOVERY:provider:destination, R-Out NEW-BLOCK-IMAGE:provider:destination verso nuova directory offline; il bridge non scrive su device raw e non certifica il cluster.",
       "retention": "Retention store e ricevute; dismettere LUN solo con procedura SAN separata."
     },
     "en": {
-      "source": "Dedicated Linux TGT RO LUN, pinned IQN/LUN/WWID/size/hash.",
-      "backup": "Back up RO snapshot; ciphertext output on dedicated ext4 LUN mount with identity pinning.",
-      "restore": "Recover offline image or create new isolated TGT LUN and verify bytes; never write source LUN.",
+      "source": "Dedicated Linux TGT RO LUN, pinned IQN/LUN/WWID/size/hash. r344: signed Linux dynamic module with private profiles, native transport attestation and credentials separate from store.",
+      "backup": "Back up RO snapshot; ciphertext output on dedicated ext4 LUN mount with identity pinning. B-In native snapshot into encrypted store; B-Out age archive on attested mount with NEW-BLOCK-ARCHIVE:provider:mount/name confirmation.",
+      "restore": "Recover offline image or create new isolated TGT LUN and verify bytes; never write source LUN. R-In NEW-BLOCK-RECOVERY:provider:destination, R-Out NEW-BLOCK-IMAGE:provider:destination into new offline directory; bridge never writes raw devices and does not certify cluster safety.",
       "retention": "Store retention and receipts; retire LUNs only via separate SAN procedure."
     },
     "commands": [
@@ -428,15 +428,15 @@
   },
   "fc": {
     "it": {
-      "source": "LUN Fibre Channel RO quiescente, WWPN initiator/target, LUN, WWID, byte e SHA; oppure LV su FC.",
-      "backup": "Solo preview: verifica topologia e snapshot, backup raw in age; deposito su mount FC/LVM esatto. Per FC+LVM vincola anche tutti i device FC sottostanti. Ext4/XFS dedicato su LUN diretta o LV; niente mount condiviso senza filesystem e locking cluster appropriati.",
-      "restore": "Preferisci immagine offline nuova; LUN vuota separata solo dopo verifica esclusiva e conferma; no fabric reale qualificata.",
+      "source": "LUN Fibre Channel RO quiescente, WWPN initiator/target, LUN, WWID, byte e SHA; oppure LV su FC. r344: modulo dinamico firmato Linux con profili privati, attestazione nativa del trasporto e identità separate dallo store.",
+      "backup": "Solo preview: verifica topologia e snapshot, backup raw in age; deposito su mount FC/LVM esatto. Per FC+LVM vincola anche tutti i device FC sottostanti. Ext4/XFS dedicato su LUN diretta o LV; niente mount condiviso senza filesystem e locking cluster appropriati. B-In snapshot nativo nello store cifrato; B-Out archivio age su mount attestato con conferma NEW-BLOCK-ARCHIVE:provider:mount/name.",
+      "restore": "Preferisci immagine offline nuova; LUN vuota separata solo dopo verifica esclusiva e conferma; no fabric reale qualificata. R-In NEW-BLOCK-RECOVERY:provider:destination, R-Out NEW-BLOCK-IMAGE:provider:destination verso nuova directory offline; il bridge non scrive su device raw e non certifica il cluster.",
       "retention": "Retention store, non alterare zoning o LUN durante purge."
     },
     "en": {
-      "source": "Quiescent RO Fibre Channel LUN, initiator/target WWPN, LUN, WWID, bytes/SHA; or FC-backed LV.",
-      "backup": "Preview only: verify topology and snapshot, raw age backup; output on exact FC/LVM mount. For FC+LVM pin all underlying FC devices as well. Dedicated ext4/XFS on direct LUN or LV; no shared mount without appropriate clustered filesystem and locking.",
-      "restore": "Prefer new offline image; separate blank LUN only after exclusive verification and confirmation; no real fabric qualification.",
+      "source": "Quiescent RO Fibre Channel LUN, initiator/target WWPN, LUN, WWID, bytes/SHA; or FC-backed LV. r344: signed Linux dynamic module with private profiles, native transport attestation and credentials separate from store.",
+      "backup": "Preview only: verify topology and snapshot, raw age backup; output on exact FC/LVM mount. For FC+LVM pin all underlying FC devices as well. Dedicated ext4/XFS on direct LUN or LV; no shared mount without appropriate clustered filesystem and locking. B-In native snapshot into encrypted store; B-Out age archive on attested mount with NEW-BLOCK-ARCHIVE:provider:mount/name confirmation.",
+      "restore": "Prefer new offline image; separate blank LUN only after exclusive verification and confirmation; no real fabric qualification. R-In NEW-BLOCK-RECOVERY:provider:destination, R-Out NEW-BLOCK-IMAGE:provider:destination into new offline directory; bridge never writes raw devices and does not certify cluster safety.",
       "retention": "Store retention; do not change zoning or LUN during purge."
     },
     "commands": [
@@ -449,15 +449,15 @@
   },
   "lvm": {
     "it": {
-      "source": "VG/LV UUID e snapshot classico locale RO; profili clustered solo preview con lock/fencing esterno. LVM non clustered e cluster-local usano VG locali; shared-exclusive e HA-exclusive richiedono VG DLM/sanlock e lock LV esclusivo. Per cluster-shared, B-In raw richiede sempre lock esclusivo; B-Out/R-In condivisi Preview richiedono GFS2 lock_dlm, VG DLM, quorum Corosync e STONITH configurato. Mai ext4/XFS con attivazione condivisa. Fencing a carico dell'amministratore.",
-      "backup": "Backup snapshot LVM; deposito age su mount LV identificato, verifica readback; evitare scritture su LV originale.",
-      "restore": "Recupera immagine offline o nuovo LV locale, conferma VG UUID/nome; verifica prima di attivare.",
+      "source": "VG/LV UUID e snapshot classico locale RO; profili clustered solo preview con lock/fencing esterno. LVM non clustered e cluster-local usano VG locali; shared-exclusive e HA-exclusive richiedono VG DLM/sanlock e lock LV esclusivo. Per cluster-shared, B-In raw richiede sempre lock esclusivo; B-Out/R-In condivisi Preview richiedono GFS2 lock_dlm, VG DLM, quorum Corosync e STONITH configurato. Mai ext4/XFS con attivazione condivisa. Fencing a carico dell'amministratore. r344: modulo dinamico firmato Linux con profili privati, attestazione nativa del trasporto e identità separate dallo store.",
+      "backup": "Backup snapshot LVM; deposito age su mount LV identificato, verifica readback; evitare scritture su LV originale. B-In snapshot nativo nello store cifrato; B-Out archivio age su mount attestato con conferma NEW-BLOCK-ARCHIVE:provider:mount/name.",
+      "restore": "Recupera immagine offline o nuovo LV locale, conferma VG UUID/nome; verifica prima di attivare. R-In NEW-BLOCK-RECOVERY:provider:destination, R-Out NEW-BLOCK-IMAGE:provider:destination verso nuova directory offline; il bridge non scrive su device raw e non certifica il cluster.",
       "retention": "Retention store; rimozione snapshot LV a parte; evitare lock condivisi non coordinati."
     },
     "en": {
-      "source": "VG/LV UUIDs and local classic RO snapshot; clustered profiles preview with external lock/fencing. Nonclustered and cluster-local LVM use local VGs; shared-exclusive and HA-exclusive require DLM/sanlock VG and exclusive LV lock. Cluster-shared raw B-In always requires exclusive lock; shared Preview B-Out/R-In require GFS2 lock_dlm, DLM VG, Corosync quorum and configured STONITH. Never use ext4/XFS with shared activation. Administrator is responsible for effective fencing.",
-      "backup": "Back up LVM snapshot; age output on identified LV mount, verify readback; no source LV writes.",
-      "restore": "Recover offline image or new local LV, confirm VG UUID/name; verify before activation.",
+      "source": "VG/LV UUIDs and local classic RO snapshot; clustered profiles preview with external lock/fencing. Nonclustered and cluster-local LVM use local VGs; shared-exclusive and HA-exclusive require DLM/sanlock VG and exclusive LV lock. Cluster-shared raw B-In always requires exclusive lock; shared Preview B-Out/R-In require GFS2 lock_dlm, DLM VG, Corosync quorum and configured STONITH. Never use ext4/XFS with shared activation. Administrator is responsible for effective fencing. r344: signed Linux dynamic module with private profiles, native transport attestation and credentials separate from store.",
+      "backup": "Back up LVM snapshot; age output on identified LV mount, verify readback; no source LV writes. B-In native snapshot into encrypted store; B-Out age archive on attested mount with NEW-BLOCK-ARCHIVE:provider:mount/name confirmation.",
+      "restore": "Recover offline image or new local LV, confirm VG UUID/name; verify before activation. R-In NEW-BLOCK-RECOVERY:provider:destination, R-Out NEW-BLOCK-IMAGE:provider:destination into new offline directory; bridge never writes raw devices and does not certify cluster safety.",
       "retention": "Store retention; separate LV snapshot cleanup; avoid uncoordinated shared locks."
     },
     "commands": [
@@ -470,15 +470,15 @@
   },
   "nvmeof": {
     "it": {
-      "source": "Namespace NVMe/TCP RO, NQN/NSID/WWID/bytes/hash; singolo controller.",
-      "backup": "Backup snapshot namespace attestato; deposito su ext4 montato e pinning identità.",
-      "restore": "Recupera immagine offline o namespace vuoto isolato con conferma esatta e readback; no RDMA/FC.",
+      "source": "Namespace NVMe/TCP RO, NQN/NSID/WWID/bytes/hash; singolo controller. r344: modulo dinamico firmato Linux con profili privati, attestazione nativa del trasporto e identità separate dallo store.",
+      "backup": "Backup snapshot namespace attestato; deposito su ext4 montato e pinning identità. B-In snapshot nativo nello store cifrato; B-Out archivio age su mount attestato con conferma NEW-BLOCK-ARCHIVE:provider:mount/name.",
+      "restore": "Recupera immagine offline o namespace vuoto isolato con conferma esatta e readback; no RDMA/FC. R-In NEW-BLOCK-RECOVERY:provider:destination, R-Out NEW-BLOCK-IMAGE:provider:destination verso nuova directory offline; il bridge non scrive su device raw e non certifica il cluster.",
       "retention": "Retention store; namespace cleanup separato, non automatizzare provisioning."
     },
     "en": {
-      "source": "RO NVMe/TCP namespace, NQN/NSID/WWID/bytes/hash; single controller.",
-      "backup": "Back up attested namespace snapshot; output to pinned ext4 mount.",
-      "restore": "Recover offline image or isolated blank namespace with exact confirmation and readback; no RDMA/FC.",
+      "source": "RO NVMe/TCP namespace, NQN/NSID/WWID/bytes/hash; single controller. r344: signed Linux dynamic module with private profiles, native transport attestation and credentials separate from store.",
+      "backup": "Back up attested namespace snapshot; output to pinned ext4 mount. B-In native snapshot into encrypted store; B-Out age archive on attested mount with NEW-BLOCK-ARCHIVE:provider:mount/name confirmation.",
+      "restore": "Recover offline image or isolated blank namespace with exact confirmation and readback; no RDMA/FC. R-In NEW-BLOCK-RECOVERY:provider:destination, R-Out NEW-BLOCK-IMAGE:provider:destination into new offline directory; bridge never writes raw devices and does not certify cluster safety.",
       "retention": "Store retention; separate namespace cleanup, no automatic provisioning."
     },
     "commands": [

@@ -188,3 +188,6 @@ GPFS CES NFS/SMB and SSH/SFTP join explicit signed development bridges. All stat
 
 ## r342 — signed S3 and DAV bridges
 Four separately signed Linux task packages implement pinned exact-file B-In/B-Out/R-In/R-Out using private per-role config and credential files. S3 requires HTTPS and version IDs, COMPLIANCE lock for archive output, versioned non-lock bucket for plaintext restore. Generic DAV uses exclusive resource or collection lock and readback; ownCloud/Nextcloud require vendor status and strong ETag. Limits 8 MiB plaintext / 16 MiB ciphertext. Legacy full directory, scheduling and WORM manifest dispatch remain in the core until migrated. No auto fallback. Genuine provider qualification pending.
+
+## r344 — signed SAN bridges
+Four independent signed candidates for iSCSI, FC, LVM, NVMe-oF reuse transport-specific kernel identity checks and native encrypted store/mounted archive operations. Exact new destinations, private credentials and typed snapshot provenance. R-Out deliberately recovers only to new offline regular images; direct new/blank SAN provisioning remains a separate static path. No hardware/cluster certification, no automatic fallback. LVM2 live signed roundtrip and real unrelated loop-device rejection are separate tests. RBD requires explicit isolated Ceph identity and FSID design before bridge authorization.

@@ -1,3 +1,9 @@
+## r344 — four signed SAN bridges and AgID evidence binding
+
+- r343 exact 0b8d36e: five push workflows PASS, dynamic six-platform builds and server/mounted-family jobs PASS; signed Apache HTTPS lab failed after two successful operations. Add role markers, sanitized method/status logging, explicit strong ETag and direct independent read proof; no DAV READY promotion.
+- Four signed iSCSI, FC, LVM and NVMe-oF packages: typed native snapshot B-In, attested mounted archive B-Out/R-In, create-only offline-image R-Out (never raw block write); test real unrelated loop device rejection, malformed requests and no writes. Add genuine LVM2 signed four-role roundtrip using existing disposable real LVM lab; other native provider roundtrip and clustered qualification remain required. RBD explicit cluster credential binding pending. Harden iSCSI descriptor identity at open and prepublication.
+- AgID evidence digest binds policy fields, git executable modes and streaming tracked bytes, excluding only bounded review records and mutable review fields. Add focused evidence CI, digest mutation tests and locked Rust component inventory (not complete SBOM). No independent review claimed. 25 independent candidates/72 roles, 17 bridges/68 roles, 15 static-only/50 roles, 33 planned/94 roles. No READY promotion. Exact CI pending.
+
 ## r343 — mandatory AgID secure software development compliance
 
 - Permanent requirement for all source, native apps, server, plugins, scripts, packaging and CI. Official catalogue 2024 annexes A-D. Add AGENTS.md, bilingual policy and 18 internal control families pending independent review; detailed official mapping and substantive assurance outstanding.
