@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r349",
+  "revision": "r350",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -249,11 +249,11 @@
         "r-in",
         "r-out"
       ],
-      "migration": "dynamic_candidate_with_legacy_bridge",
-      "static_execution_removed": false,
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
       "module": "rust/plugins/alfresco",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux native HTTPS product discovery and exact document/parent UUID, private per-role password, 8/16 MiB, age and SHA256, create-only publication and independent readback. Static execution remains."
+      "dynamic_scope": "Independent signed Linux REST protocol module, all four UUID-pinned document roles, private role-specific credentials, no ambient password, 8/16 MiB, age and exclusive remote creation with independent GET. Previous static Community lab evidence historical only; exact signed real lab pending. No legacy direct CLI or generic rclone backup fallback."
     },
     {
       "id": "owncloud",

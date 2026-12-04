@@ -1,3 +1,9 @@
+## r350 — Alfresco protocol extraction and signed real acceptance
+
+- Move native REST protocol from core to independent signed Alfresco module; all four bounded document roles preserved. Remove ambient environment password and old direct CLI dispatch, deny generic rclone Alfresco backup/recovery. Existing age ciphertext format unchanged; old command callers must use signed dynamic-execute with private role profiles. This is a development branch, not production release.
+- Convert genuine Community 25.2 lab to sign/install the actual independent package and exercise all four roles, wrong role profile, wrong digest/key, duplicate output, wrong confirmation, independent content comparison. New exact-head CI pending; earlier static Community acceptance historical only. Delegated least privilege, whole repository, ACL/version history and full scheduler routing remain pending.
+- Inventory: 29 independent candidates/88 roles, 29 bridge candidates/104 scoped roles, two fully static providers (eight roles) and two iCloud static write roles; 30 planned/82. 202/284 candidate-or-better, 192/284 signed paths. No new READY or production qualification. Bilingual operational sources and AgID control evidence updated.
+
 ## r349 — independent HPC candidates and exact expansion authorization
 
 - r348 exact 2f1394cd: 29/29 push workflows PASS, including six-target signed module contract 47277879661, source-bound docs 47277879487 and AgID evidence contract 47277879474.

@@ -405,3 +405,12 @@ fn approved_expansion_ids_have_exact_signed_role_boundaries(){
         }
     }
 }
+
+#[test]
+fn alfresco_has_only_independent_signed_role_authorization(){
+    let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
+    let (policy,_)=named_fixture(&root,1,"alfresco",vec!["b-in".into(),"b-out".into(),"r-in".into(),"r-out".into()]);
+    assert!(dp::verify(&root,"alfresco",&policy).is_ok());
+    assert!(dp::MIGRATED_CATALOG_IDS.contains(&"alfresco"));
+    assert!(!dp::BRIDGE_CATALOG_IDS.contains(&"alfresco"));
+}

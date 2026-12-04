@@ -42,10 +42,6 @@ fn usage() -> &'static str {
        multi-backup-native plugins cloud-file-recover --config PRIVATE_RCLONE.conf --provider ID --path FILE.age --identity KEY --expected-sha256 SHA --destination NEW.age [--max-bytes N] [--rate-bps N] [--json]
        multi-backup-native plugins google-drive-reserve-id --config PRIVATE.json --confirm-parent RESERVE-GOOGLE-ID:PRINCIPAL:PARENT [--json]
        multi-backup-native plugins cloud-native-restore --config PRIVATE.json --archive FILE.age --identity KEY --expected-bytes N --expected-sha256 SHA --name restored-NAME [--new-id RESERVED_GOOGLE_ID] --confirm-target NEW-CLOUD:PROVIDER:PRINCIPAL:DRIVE_OR_DASH:PARENT:NAME:NEW_ID_OR_DASH [--rate-bps N] [--json]
-       multi-backup-native plugins alfresco-file-backup --config PRIVATE.json --node UUID --parent UUID --expected-bytes N --expected-sha256 SHA --recipient AGE --destination NEW.age [--rate-bps N] [--json]
-       multi-backup-native plugins alfresco-archive-upload --config PRIVATE.json --archive FILE.age --identity KEY --parent UUID --name archive-NAME.age --confirm-target NEW-ALFRESCO-ARCHIVE:ORIGIN:USER:PARENT:NAME --expected-bytes N --expected-sha256 SHA [--rate-bps N] [--json]
-       multi-backup-native plugins alfresco-archive-recover --config PRIVATE.json --node UUID --parent UUID --identity KEY --expected-bytes N --expected-sha256 SHA --destination NEW.age [--rate-bps N] [--json]
-       multi-backup-native plugins alfresco-file-restore --config PRIVATE.json --archive FILE.age --identity KEY --expected-bytes N --expected-sha256 SHA --parent UUID --name restored-NAME --confirm-target NEW-ALFRESCO:ORIGIN:USER:PARENT:NAME [--rate-bps N] [--json]
        multi-backup-native plugins hdfs-file-restore --archive FILE.age --identity KEY --expected-bytes N --expected-sha256 SHA --helper-jar ABSOLUTE.jar --helper-sha256 SHA --target hdfs://HOST:PORT/DIR/restored-NAME --principal USER@REALM --confirm-target NEW-HDFS:PRINCIPAL:URI [--rate-bps N] [--json]
        multi-backup-native plugins cloud-list --config PRIVATE_RCLONE.conf --provider dropbox|google-drive|icloud|onedrive|owncloud|nextcloud|box [--directory PATH] [--json]
        multi-backup-native plugins cloud-download --config PRIVATE_RCLONE.conf --provider PROVIDER --path FILE --destination NEW_FILE [--json]
@@ -1013,40 +1009,8 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
             required(&flags,"--confirm-target")?,flags.get("--rate-bps").map(|v|v.parse::<u64>()).transpose()?)?;
         println!("{}",serde_json::to_string_pretty(&receipt)?);return Ok(());
     }
-    if family=="plugins" && matches!(command,"alfresco-file-backup"|"alfresco-archive-upload"|"alfresco-archive-recover"){
-        if password_stdin{return Err("Alfresco uses separate age identity and environment credential".into());}
-        let c=multi_backup_core::alfresco_restore::Config::load(Path::new(required(&flags,"--config")?))?;
-        let bytes=required(&flags,"--expected-bytes")?.parse()?;
-        let sha=required(&flags,"--expected-sha256")?;
-        let parent=required(&flags,"--parent")?;
-        let rate=flags.get("--rate-bps").map(|v|v.parse::<u64>()).transpose()?;
-        let result=match command{
-            "alfresco-file-backup"=>{
-                accepted(&flags,&["--config","--node","--parent","--expected-bytes","--expected-sha256","--recipient","--destination","--rate-bps"])?;
-                multi_backup_core::alfresco_restore::backup(c,required(&flags,"--node")?,parent,bytes,sha,required(&flags,"--recipient")?,Path::new(required(&flags,"--destination")?),rate)?
-            },
-            "alfresco-archive-upload"=>{
-                accepted(&flags,&["--config","--archive","--identity","--parent","--name","--confirm-target","--expected-bytes","--expected-sha256","--rate-bps"])?;
-                multi_backup_core::alfresco_restore::upload(c,Path::new(required(&flags,"--archive")?),Path::new(required(&flags,"--identity")?),bytes,sha,parent,required(&flags,"--name")?,required(&flags,"--confirm-target")?,rate)?
-            },
-            _=>{
-                accepted(&flags,&["--config","--node","--parent","--identity","--expected-bytes","--expected-sha256","--destination","--rate-bps"])?;
-                multi_backup_core::alfresco_restore::recover(c,required(&flags,"--node")?,parent,Path::new(required(&flags,"--identity")?),bytes,sha,Path::new(required(&flags,"--destination")?),rate)?
-            }
-        };
-        println!("{}",serde_json::to_string_pretty(&result)?);return Ok(());
-    }
-    if family=="plugins" && command=="alfresco-file-restore"{
-        if password_stdin{return Err("Alfresco uses separate age identity and environment credential".into());}
-        accepted(&flags,&["--config","--archive","--identity","--expected-bytes","--expected-sha256","--parent","--name","--confirm-target","--rate-bps"])?;
-        let result=multi_backup_core::alfresco_restore::restore(
-            multi_backup_core::alfresco_restore::Config::load(Path::new(required(&flags,"--config")?))?,
-            Path::new(required(&flags,"--archive")?),Path::new(required(&flags,"--identity")?),
-            required(&flags,"--expected-bytes")?.parse()?,required(&flags,"--expected-sha256")?,
-            required(&flags,"--parent")?,required(&flags,"--name")?,required(&flags,"--confirm-target")?,
-            flags.get("--rate-bps").map(|v|v.parse::<u64>()).transpose()?)?;
-        println!("{}",serde_json::to_string_pretty(&result)?);
-        return Ok(());
+    if family=="plugins" && matches!(command,"alfresco-file-backup"|"alfresco-archive-upload"|"alfresco-archive-recover"|"alfresco-file-restore"){
+        return Err("Alfresco requires an installed authorized signed module; use plugins dynamic-execute with a private role profile".into());
     }
     if family=="plugins" && command=="hdfs-file-restore"{
         if password_stdin{return Err("HDFS restore requires separate age identity and Kerberos ticket".into());}

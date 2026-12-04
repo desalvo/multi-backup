@@ -614,13 +614,17 @@ dependencies = [
 name = "multi-backup-plugin-alfresco"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "hex",
  "libc",
  "multi-backup-core",
+ "rand",
  "serde",
  "serde_json",
  "sha2",
  "tempfile",
+ "ureq",
+ "url",
  "zeroize",
 ]
 

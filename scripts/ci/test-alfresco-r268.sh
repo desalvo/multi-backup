@@ -3,7 +3,9 @@
 set -Eeuo pipefail
 umask 077
 [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$GITHUB_ACTIONS" == true ]]
-CLI=rust/target/debug/multi-backup-native
+CLI="$(realpath rust/target/debug/multi-backup-native)"
+MB_TASK_HOST="$(realpath rust/target/debug/multi-backup-plugin-host)"
+source scripts/ci/signed-task-fixture.sh
 test -x "$CLI"
 W=$(mktemp -d /tmp/mb-alfresco.XXXXXXXX)
 NET="mb-alfresco-$(openssl rand -hex 6)"; DB="$NET-db"; ACS="$NET-acs"; MQ="$NET-mq"; TRANSFORM="$NET-transform"
@@ -113,15 +115,26 @@ curl -fsS -u "admin:$PASS" "$BASE/$SOURCE/content" > "$W/readback.bin"
 cmp "$W/input.bin" "$W/readback.bin"
 SHA=$(sha256sum "$W/readback.bin" | cut -d' ' -f1)
 age-keygen -o "$W/key" >/dev/null 2>&1
-jq -n --arg origin "$ORIGIN" '{origin:$origin,username:"admin"}' > "$W/profile.json"
-export MULTI_BACKUP_ALFRESCO_PASSWORD="$PASS"
+# Dedicated ephemeral signed package and protected role profiles. The lab
+# uses admin only as historical fixture; delegated least privilege is pending.
+MB_TASK_ID=alfresco; MB_TASK_ROOT="$W/signed";mkdir -m 700 "$MB_TASK_ROOT"
+mb_sign_fixture alfresco rust/target/release/libmulti_backup_plugin_alfresco.so "$MB_TASK_ROOT"
+for role in backup-read archive-write recovery-read restore-write;do
+ jq -n --arg p "$PASS" '{password:$p}' > "$W/$role.credential"
+ jq -n --arg o "$ORIGIN" --arg a "$role" --arg c "$W/$role.credential" '{origin:$o,username:"admin",access:$a,credential:$c}' > "$W/$role.json"
+done
+unset MULTI_BACKUP_ALFRESCO_PASSWORD
+# Obsolete direct CLI must not execute. No fallback to generic rclone.
+if "$CLI" plugins alfresco-file-backup --config "$W/backup-read.json" --json >/dev/null 2>&1;then echo 'FAIL obsolete direct dispatch';exit 1;fi
 # Actual native B-In / B-Out / R-In.
 RECIPIENT=$(age-keygen -y "$W/key")
 backup(){
- "$CLI" plugins alfresco-file-backup --config "$W/profile.json" --node "$SOURCE" --parent "$PARENT" \
- --expected-bytes 524288 --expected-sha256 "$1" --recipient "$RECIPIENT" --destination "$W/input.age" --json
+ mb_task b-in "$(jq -n --arg p "$W/backup-read.json" --arg n "$SOURCE" --arg f "$PARENT" --arg s "$1" --arg r "$RECIPIENT" --arg d "$W/input.age" '{profile:$p,node:$n,parent:$f,bytes:524288,sha256:$s,recipient:$r,destination:$d}')"
 }
 if backup "$(printf '%064d' 0)" >/dev/null 2>&1;then echo 'FAIL wrong B-In SHA';exit 1;fi
+test ! -e "$W/input.age"
+# A valid role request with a wrong role profile must be denied.
+if mb_task b-in "$(jq -n --arg p "$W/restore-write.json" --arg n "$SOURCE" --arg f "$PARENT" --arg s "$SHA" --arg r "$RECIPIENT" --arg d "$W/input.age" '{profile:$p,node:$n,parent:$f,bytes:524288,sha256:$s,recipient:$r,destination:$d}')" >/dev/null 2>&1;then echo 'FAIL cross-role profile accepted';exit 1;fi
 test ! -e "$W/input.age"
 backup "$SHA" > alfresco-evidence/bin.json
 age -d -i "$W/key" "$W/input.age" | cmp "$W/input.bin" -
@@ -130,9 +143,7 @@ CIPHER_SHA=$(sha256sum "$W/input.age" | cut -d' ' -f1)
 CIPHER_BYTES=$(stat -c %s "$W/input.age")
 ARCHIVE_NAME=archive-ci.age
 upload(){
- "$CLI" plugins alfresco-archive-upload --config "$W/profile.json" --archive "$W/input.age" --identity "$1" \
- --parent "$PARENT" --name "$ARCHIVE_NAME" --confirm-target "NEW-ALFRESCO-ARCHIVE:$ORIGIN:admin:$PARENT:$ARCHIVE_NAME" \
- --expected-bytes "$CIPHER_BYTES" --expected-sha256 "$CIPHER_SHA" --json
+ mb_task b-out "$(jq -n --arg p "$W/archive-write.json" --arg a "$W/input.age" --arg i "$1" --arg f "$PARENT" --arg n "$ARCHIVE_NAME" --arg c "NEW-ALFRESCO-ARCHIVE:$ORIGIN:admin:$PARENT:$ARCHIVE_NAME" --argjson b "$CIPHER_BYTES" --arg s "$CIPHER_SHA" '{profile:$p,archive:$a,identity:$i,parent:$f,name:$n,confirm:$c,bytes:$b,sha256:$s}')"
 }
 age-keygen -o "$W/wrong-key" >/dev/null 2>&1
 if upload "$W/wrong-key" >/dev/null 2>&1;then echo 'FAIL wrong B-Out key';exit 1;fi
@@ -142,8 +153,7 @@ jq -e '.encrypted and .create_only and .independent_remote_readback' alfresco-ev
 curl -fsS -u "admin:$PASS" "$BASE/$ARCHIVE_ID/content" | cmp "$W/input.age" -
 if upload "$W/key" >/dev/null 2>&1;then echo 'FAIL duplicate B-Out';exit 1;fi
 recover(){
- "$CLI" plugins alfresco-archive-recover --config "$W/profile.json" --node "$ARCHIVE_ID" --parent "$PARENT" \
- --identity "$1" --expected-bytes "$CIPHER_BYTES" --expected-sha256 "$CIPHER_SHA" --destination "$W/recovered.age" --json
+ mb_task r-in "$(jq -n --arg p "$W/recovery-read.json" --arg n "$ARCHIVE_ID" --arg f "$PARENT" --arg i "$1" --argjson b "$CIPHER_BYTES" --arg s "$CIPHER_SHA" --arg d "$W/recovered.age" '{profile:$p,node:$n,parent:$f,identity:$i,bytes:$b,sha256:$s,destination:$d}')"
 }
 if recover "$W/wrong-key" >/dev/null 2>&1;then echo 'FAIL wrong R-In key';exit 1;fi
 test ! -e "$W/recovered.age"
@@ -154,9 +164,7 @@ if recover "$W/key" >/dev/null 2>&1;then echo 'FAIL duplicate R-In';exit 1;fi
 echo 'PASS genuine Alfresco native B-In B-Out R-In age archive and independent content'
 NAME=restored-document.bin
 restore(){
- "$CLI" plugins alfresco-file-restore --config "$W/profile.json" --archive "$W/recovered.age" \
- --identity "$W/key" --expected-bytes 524288 --expected-sha256 "$1" --parent "$PARENT" \
- --name "$NAME" --confirm-target "$2" --json
+ mb_task r-out "$(jq -n --arg p "$W/restore-write.json" --arg a "$W/recovered.age" --arg i "$W/key" --arg f "$PARENT" --arg n "$NAME" --arg c "$2" --arg s "$1" '{profile:$p,archive:$a,identity:$i,parent:$f,name:$n,confirm:$c,bytes:524288,sha256:$s}')"
 }
 CONFIRM="NEW-ALFRESCO:$ORIGIN:admin:$PARENT:$NAME"
 if restore "$(printf '%064d' 0)" "$CONFIRM" >/dev/null 2>&1;then echo 'Unsafe digest accepted';exit 1;fi
@@ -169,4 +177,4 @@ cmp "$W/input.bin" "$W/restored.bin"
 if restore "$SHA" "$CONFIRM" >/dev/null 2>&1;then echo 'Unsafe duplicate accepted';exit 1;fi
 curl -fsS -u "admin:$PASS" "$BASE/$ID/content" | cmp "$W/input.bin" -
 printf '%s\n' "$GITHUB_SHA" > alfresco-evidence/SOURCE_SHA
-echo 'PASS genuine Alfresco Community REST document R-Out with independent SHA and no overwrite' | tee alfresco-evidence/PASS
+echo 'PASS genuine signed independent Alfresco Community four-role roundtrip with independent SHA and no overwrite' | tee alfresco-evidence/PASS

@@ -275,7 +275,7 @@ fn backup_config(config:&Path,id:&str)->Result<()> {
     let p=match id{
         "box"=>return Err(error("Box backup tasks require an authorized signed native plugin")),
         "hdfs"=>Provider{id:"hdfs",kind:"hdfs",vendor:None},
-        "alfresco"=>Provider{id:"alfresco",kind:"webdav",vendor:Some("other")},
+        "alfresco"=>return Err(error("Alfresco backup tasks require an authorized signed native plugin")),
         _=>provider(id)?,
     };
     check_config_kind(config,id,p)?;
@@ -310,7 +310,7 @@ fn backup_config(config:&Path,id:&str)->Result<()> {
         }
     }
     if sections!=1{return Err(error("Expected exactly one approved remote section"))}
-    if matches!(id,"owncloud"|"nextcloud"|"alfresco")&&
+    if matches!(id,"owncloud"|"nextcloud")&&
         !url.is_some_and(|v|v.starts_with("https://")&&v.len()>8){
         return Err(error("Cloud WebDAV backup requires HTTPS"))
     }
@@ -627,7 +627,7 @@ mod tests {
         fs::write(&file,"[alfresco]\ntype=webdav\nvendor=other\nurl=http://localhost/alfresco/webdav\n").unwrap();
         assert!(backup_config(&file,"alfresco").is_err());
         fs::write(&file,"[alfresco]\ntype=webdav\nvendor=other\nurl=https://localhost/alfresco/webdav\n").unwrap();
-        assert!(backup_config(&file,"alfresco").is_ok());
+        assert!(backup_config(&file,"alfresco").is_err());
         assert!(check_config(&file,"alfresco").is_err());
     }
     #[test]

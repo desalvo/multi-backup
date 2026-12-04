@@ -81,7 +81,10 @@
         "rust/plugins/mounted-file-common/adapter.rs",
         "rust/src/dynamic_plugins.rs",
         "rust/tests/dynamic_plugins.rs",
-        "scripts/ci/mounted-family-live.sh"
+        "scripts/ci/mounted-family-live.sh",
+        "rust/plugins/alfresco/src/api.rs",
+        "scripts/ci/test-alfresco-r268.sh",
+        ".github/workflows/alfresco-r268.yml"
       ],
       "review": null
     },
@@ -119,7 +122,10 @@
         "rust/plugins/service-bridge-common/adapter.rs",
         "scripts/ci/signed-service-boundaries.sh",
         "rust/src/icloud_drive.rs",
-        "rust/plugins/icloud/src/lib.rs"
+        "rust/plugins/icloud/src/lib.rs",
+        "rust/plugins/alfresco/src/api.rs",
+        "scripts/ci/test-alfresco-r268.sh",
+        ".github/workflows/alfresco-r268.yml"
       ],
       "review": null
     },
@@ -141,7 +147,10 @@
         "rust/plugins/service-bridge-common/adapter.rs",
         "scripts/ci/signed-service-boundaries.sh",
         "rust/src/icloud_drive.rs",
-        "rust/plugins/icloud/src/lib.rs"
+        "rust/plugins/icloud/src/lib.rs",
+        "rust/plugins/alfresco/src/api.rs",
+        "scripts/ci/test-alfresco-r268.sh",
+        ".github/workflows/alfresco-r268.yml"
       ],
       "review": null
     },
@@ -208,7 +217,10 @@
         "rust/plugins/mounted-file-common/adapter.rs",
         "rust/src/dynamic_plugins.rs",
         "rust/tests/dynamic_plugins.rs",
-        "scripts/ci/mounted-family-live.sh"
+        "scripts/ci/mounted-family-live.sh",
+        "rust/plugins/alfresco/src/api.rs",
+        "scripts/ci/test-alfresco-r268.sh",
+        ".github/workflows/alfresco-r268.yml"
       ],
       "review": null
     },

@@ -1,4 +1,6 @@
-//! Independent signed Alfresco document bridge, no ambient password.
+//! Independent signed Alfresco REST document module, no ambient password.
+#[cfg(target_os="linux")]mod api;
+#[cfg(target_os="linux")]pub use multi_backup_core::{cloud_drive,execution_policy,http_tls};
 use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 #[cfg(target_os="linux")]
@@ -7,7 +9,8 @@ type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 mod linux{
     use super::*;
     use crate::common as c;
-    use multi_backup_core::{alfresco_restore as a,protected_config};
+    use crate::api as a;
+    use multi_backup_core::protected_config;
     use serde::Deserialize;
     use serde_json::{json,Value};
     use std::{fs::File,path::{Path,PathBuf}};
@@ -58,7 +61,7 @@ mod linux{
                 let b=if role==2{a::upload_scoped(p,&r.archive,&r.identity,r.bytes,&r.sha256,&r.parent,&r.name,&r.confirm,r.rate,&k.password)?}
                     else{a::restore_scoped(p,&r.archive,&r.identity,r.bytes,&r.sha256,&r.parent,&r.name,&r.confirm,r.rate,&k.password)?};
                 if b["create_only"]!=true||b["independent_remote_readback"]!=true{return Err("Missing Alfresco publication proof".into());}
-                Ok(json!({"plugin":"alfresco","direction":if role==2{"b-out"}else{"r-out"},"node_id":b["node_id"],"bytes":b["bytes"],"sha256":b["sha256"],"encrypted":role==2,"create_only":true,"readback_verified":true}))
+                Ok(json!({"plugin":"alfresco","direction":if role==2{"b-out"}else{"r-out"},"node_id":b["node_id"],"bytes":b["bytes"],"sha256":b["sha256"],"encrypted":role==2,"create_only":true,"readback_verified":true,"independent_remote_readback":true,"repository_product_verified":b["repository_product_verified"]}))
             }
             _=>Err("Unknown Alfresco role".into())
         }

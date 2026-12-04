@@ -12,11 +12,6 @@ type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 #[serde(deny_unknown_fields)]
 pub struct Config{pub origin:String,pub username:String}
 impl Config{
-    pub fn load(path:&Path)->Result<Self>{
-        let raw=Zeroizing::new(crate::protected_config::read_owner_only(path,16384)?);
-        let c:Self=serde_json::from_slice(&raw)?;
-        c.check()?;Ok(c)
-    }
     fn check(&self)->Result<()>{
         let u=url::Url::parse(&self.origin)?;
         if u.scheme()!="https"||u.host_str().is_none()||u.path()!="/"||
@@ -40,13 +35,10 @@ fn json_response(r:ureq::Response)->Result<Value>{
     if raw.len()>262144{return Err("Alfresco metadata response exceeds bound".into())}
     Ok(serde_json::from_slice(&raw)?)
 }
-pub fn restore(c:Config,archive:&Path,identity:&Path,bytes:u64,sha:&str,parent:&str,name:&str,confirm:&str,rate:Option<u64>)->Result<Value>{
-    restore_impl(c,archive,identity,bytes,sha,parent,name,confirm,rate,None)
-}
 pub fn restore_scoped(c:Config,archive:&Path,identity:&Path,bytes:u64,sha:&str,parent:&str,name:&str,confirm:&str,rate:Option<u64>,password:&str)->Result<Value>{
-    restore_impl(c,archive,identity,bytes,sha,parent,name,confirm,rate,Some(password))
+    restore_impl(c,archive,identity,bytes,sha,parent,name,confirm,rate,password)
 }
-fn restore_impl(c:Config,archive:&Path,identity:&Path,bytes:u64,sha:&str,parent:&str,name:&str,confirm:&str,rate:Option<u64>,password:Option<&str>)->Result<Value>{
+fn restore_impl(c:Config,archive:&Path,identity:&Path,bytes:u64,sha:&str,parent:&str,name:&str,confirm:&str,rate:Option<u64>,password:&str)->Result<Value>{
     c.check()?;
     if !uuid(parent)||!safe_name(name)||confirm!=format!("NEW-ALFRESCO:{}:{}:{}:{}",c.origin,c.username,parent,name){
         return Err("Explicit exact Alfresco origin/account/parent UUID/new document confirmation required".into());
@@ -55,9 +47,9 @@ fn restore_impl(c:Config,archive:&Path,identity:&Path,bytes:u64,sha:&str,parent:
     let data=crate::cloud_drive::decrypt_pinned_raw(archive,identity,bytes,sha)?;
     publish(c,parent,name,data.as_slice(),sha,&limits,"r-out",password)
 }
-fn connect(c:&Config,password:Option<&str>)->Result<(ureq::Agent,Zeroizing<String>)>{
+fn connect(c:&Config,password:&str)->Result<(ureq::Agent,Zeroizing<String>)>{
     c.check()?;
-    let pass=Zeroizing::new(match password{Some(p)=>p.to_owned(),None=>std::env::var("MULTI_BACKUP_ALFRESCO_PASSWORD")?});
+    let pass=Zeroizing::new(password.to_owned());
     if pass.is_empty()||pass.len()>4096||pass.bytes().any(|b|b.is_ascii_control()){return Err("Invalid Alfresco credentials".into())}
     let pair=Zeroizing::new(format!("{}:{}",c.username,pass.as_str()));
     let auth=Zeroizing::new(format!("Basic {}",base64::engine::general_purpose::STANDARD.encode(pair.as_bytes())));
@@ -73,7 +65,7 @@ fn connect(c:&Config,password:Option<&str>)->Result<(ureq::Agent,Zeroizing<Strin
     Ok((agent,auth))
 }
 const BASE:&str="/alfresco/api/-default-/public/alfresco/versions/1/nodes";
-fn publish(c:Config,parent:&str,name:&str,data:&[u8],sha:&str,limits:&ExecutionLimits,direction:&str,password:Option<&str>)->Result<Value>{
+fn publish(c:Config,parent:&str,name:&str,data:&[u8],sha:&str,limits:&ExecutionLimits,direction:&str,password:&str)->Result<Value>{
     let (agent,auth)=connect(&c,password)?;
     let req=|method:&str,path:&str|agent.request(method,&format!("{}{}",c.origin,path)).set("Authorization",auth.as_str());
     let base=BASE;let bytes=data.len() as u64;
@@ -119,7 +111,7 @@ fn publish(c:Config,parent:&str,name:&str,data:&[u8],sha:&str,limits:&ExecutionL
         "bytes":n,"sha256":actual,"create_only":true,"independent_remote_readback":true,
         "plaintext_spool":false,"repository_product_verified":true}))
 }
-fn read_pinned(c:&Config,node:&str,parent:&str,bytes:u64,sha:&str,limits:&ExecutionLimits,cap:u64,password:Option<&str>)->Result<Zeroizing<Vec<u8>>>{
+fn read_pinned(c:&Config,node:&str,parent:&str,bytes:u64,sha:&str,limits:&ExecutionLimits,cap:u64,password:&str)->Result<Zeroizing<Vec<u8>>>{
     if !uuid(node)||!uuid(parent)||bytes==0||bytes>cap{return Err("Invalid pinned Alfresco document identity or size".into())}
     let expected=crate::cloud_drive::backup_digest(sha)?;
     let (agent,auth)=connect(c,password)?;
@@ -146,15 +138,12 @@ fn read_pinned(c:&Config,node:&str,parent:&str,bytes:u64,sha:&str,limits:&Execut
     }
     Ok(data)
 }
-pub fn backup(c:Config,node:&str,parent:&str,bytes:u64,sha:&str,recipient:&str,dest:&Path,rate:Option<u64>)->Result<Value>{
-    backup_impl(c,node,parent,bytes,sha,recipient,dest,rate,None)
-}
 pub fn backup_scoped(c:Config,node:&str,parent:&str,bytes:u64,sha:&str,recipient:&str,dest:&Path,rate:Option<u64>,password:&str)->Result<Value>{
-    backup_impl(c,node,parent,bytes,sha,recipient,dest,rate,Some(password))
+    backup_impl(c,node,parent,bytes,sha,recipient,dest,rate,password)
 }
-fn backup_impl(c:Config,node:&str,parent:&str,bytes:u64,sha:&str,recipient:&str,dest:&Path,rate:Option<u64>,password:Option<&str>)->Result<Value>{
+fn backup_impl(c:Config,node:&str,parent:&str,bytes:u64,sha:&str,recipient:&str,dest:&Path,rate:Option<u64>,password:&str)->Result<Value>{
     use std::{io::Write,process::{Command,Stdio}};
-    use crate::cloud_drive::{private_new_target,create_private_cipher,private_cipher,backup_copy};
+    use crate::cloud_drive::{private_new_target,create_private_cipher,private_cipher};
     if !recipient.starts_with("age1")||recipient.len()>160||!recipient.bytes().all(|b|b.is_ascii_alphanumeric()){
         return Err("Expected public age recipient".into())
     }
@@ -170,19 +159,22 @@ fn backup_impl(c:Config,node:&str,parent:&str,bytes:u64,sha:&str,recipient:&str,
     let status=child.wait()?;written?;
     if !status.success(){return Err("Alfresco age encryption failed".into())}
     file.sync_all()?;drop(file);
-    let (cipher_bytes,cipher_sha)=backup_copy(private_cipher(&path)?,std::io::sink(),16*1024*1024)?;
+    let mut reader=private_cipher(&path)?;
+    let mut hash=Sha256::new();let mut buf=Zeroizing::new([0u8;65536]);let mut cipher_bytes=0u64;
+    loop{let n=reader.read(&mut buf[..])?;if n==0{break;}
+        cipher_bytes=cipher_bytes.checked_add(n as u64).ok_or("Alfresco ciphertext size overflow")?;
+        if cipher_bytes>16*1024*1024{return Err("Alfresco ciphertext exceeds limit".into());}
+        hash.update(&buf[..n]);}
+    let cipher_sha=hex::encode(hash.finalize());
     std::fs::hard_link(&path,dest)?;
     Ok(json!({"plugin":"alfresco","direction":"b-in","node_id":node,"parent_id":parent,
        "source_bytes":bytes,"source_sha256":sha.to_ascii_lowercase(),"ciphertext_bytes":cipher_bytes,
        "ciphertext_sha256":cipher_sha,"encrypted":true,"plaintext_spool":false,"destination":dest}))
 }
-pub fn upload(c:Config,archive:&Path,identity:&Path,bytes:u64,sha:&str,parent:&str,name:&str,confirm:&str,rate:Option<u64>)->Result<Value>{
-    upload_impl(c,archive,identity,bytes,sha,parent,name,confirm,rate,None)
-}
 pub fn upload_scoped(c:Config,archive:&Path,identity:&Path,bytes:u64,sha:&str,parent:&str,name:&str,confirm:&str,rate:Option<u64>,password:&str)->Result<Value>{
-    upload_impl(c,archive,identity,bytes,sha,parent,name,confirm,rate,Some(password))
+    upload_impl(c,archive,identity,bytes,sha,parent,name,confirm,rate,password)
 }
-fn upload_impl(c:Config,archive:&Path,identity:&Path,bytes:u64,sha:&str,parent:&str,name:&str,confirm:&str,rate:Option<u64>,password:Option<&str>)->Result<Value>{
+fn upload_impl(c:Config,archive:&Path,identity:&Path,bytes:u64,sha:&str,parent:&str,name:&str,confirm:&str,rate:Option<u64>,password:&str)->Result<Value>{
     use std::io::Write;
     use crate::cloud_drive::{private_cipher,create_private_cipher,auth_age,backup_digest};
     if !uuid(parent)||!name.starts_with("archive-")||!name.ends_with(".age")||name.len()>150||name.contains("..")||
@@ -203,13 +195,10 @@ fn upload_impl(c:Config,archive:&Path,identity:&Path,bytes:u64,sha:&str,parent:&
     let mut result=publish(c,parent,name,data.as_slice(),sha,&limits,"b-out",password)?;
     result["encrypted"]=json!(true);Ok(result)
 }
-pub fn recover(c:Config,node:&str,parent:&str,identity:&Path,bytes:u64,sha:&str,dest:&Path,rate:Option<u64>)->Result<Value>{
-    recover_impl(c,node,parent,identity,bytes,sha,dest,rate,None)
-}
 pub fn recover_scoped(c:Config,node:&str,parent:&str,identity:&Path,bytes:u64,sha:&str,dest:&Path,rate:Option<u64>,password:&str)->Result<Value>{
-    recover_impl(c,node,parent,identity,bytes,sha,dest,rate,Some(password))
+    recover_impl(c,node,parent,identity,bytes,sha,dest,rate,password)
 }
-fn recover_impl(c:Config,node:&str,parent:&str,identity:&Path,bytes:u64,sha:&str,dest:&Path,rate:Option<u64>,password:Option<&str>)->Result<Value>{
+fn recover_impl(c:Config,node:&str,parent:&str,identity:&Path,bytes:u64,sha:&str,dest:&Path,rate:Option<u64>,password:&str)->Result<Value>{
     use std::io::Write;
     use crate::cloud_drive::{private_new_target,create_private_cipher,auth_age};
     let dir=private_new_target(dest)?;

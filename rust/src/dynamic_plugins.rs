@@ -114,10 +114,10 @@ impl Policy{
 /// Catalog IDs whose entire provider-specific execution path has been removed
 /// from the core. This is intentionally a code allowlist, not a mutable
 /// policy switch. A descriptor retained for documentation is not dispatch.
-pub const MIGRATED_CATALOG_IDS:&[&str]=&["mail-server","tape-library","postgresql","mysql","oracle"];
+pub const MIGRATED_CATALOG_IDS:&[&str]=&["mail-server","tape-library","postgresql","mysql","oracle","alfresco"];
 /// Explicit development-only signed task candidates. They never replace or
 /// fall back to a static dispatch automatically; production gate blocks bridges.
-pub const BRIDGE_CATALOG_IDS:&[&str]=&["posix","nfs","smb","cephfs","glusterfs","lustre","sshfs","gpfs","ssh","s3","webdav","owncloud","nextcloud","iscsi","fc","lvm","nvmeof","rbd","proxmox","pbs","vmware","ovirt","alfresco","google-drive","onedrive","dropbox","github","kubernetes","anti-ransomware-vault","icloud"];
+pub const BRIDGE_CATALOG_IDS:&[&str]=&["posix","nfs","smb","cephfs","glusterfs","lustre","sshfs","gpfs","ssh","s3","webdav","owncloud","nextcloud","iscsi","fc","lvm","nvmeof","rbd","proxmox","pbs","vmware","ovirt","google-drive","onedrive","dropbox","github","kubernetes","anti-ransomware-vault","icloud"];
 /// Reserved approved expansion IDs. Empty roles are intentionally denied
 /// until a real independent module is implemented. Third-party IDs outside
 /// the product catalog remain subject to normal signed local approval.
@@ -183,6 +183,7 @@ fn catalog_role_allowed(m:&Manifest)->bool{
     if !crate::plugins::CATALOG.iter().any(|p|p.id==m.id){return true;}
     match m.id.as_str(){
         "mail-server"|"postgresql"|"mysql"|"oracle"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-out")),
+        "alfresco"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out")),
         "tape-library"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-out"|"r-in")),
         "vmware"|"ovirt"|"github"|"kubernetes"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-out")),
         "icloud"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-in")),

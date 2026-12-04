@@ -90,6 +90,12 @@ def main():
               for pid,roles in re.findall(r'\("([a-z0-9-]+)",&\[([^\]]*)\]\)',expansion_roles.group(1))}
     assert reserved=={p["id"]:set() if p["migration"]=="planned_dynamic_only" else set(p["roles"])
                      for p in actual if p["origin"]=="expansion"}
+    alfresco=next(p for p in actual if p["id"]=="alfresco")
+    assert alfresco["static_execution_removed"] and (ROOT/alfresco["module"]/"src/api.rs").is_file()
+    assert "mod alfresco_restore;" not in core and not (ROOT/"rust/src/alfresco_restore.rs").exists()
+    assert "alfresco_restore::" not in cli
+    assert "MULTI_BACKUP_ALFRESCO_PASSWORD" not in (ROOT/alfresco["module"]/"src/api.rs").read_text()
+    assert '"alfresco"=>return Err(error("Alfresco backup tasks require an authorized signed native plugin"))' in (ROOT/"rust/src/cloud_drive.rs").read_text()
     assert "plugins dynamic-execute" in cli
     assert '"box"=>return Err(error("Box backup tasks require an authorized signed native plugin"))' in (ROOT/"rust/src/cloud_drive.rs").read_text()
     native=(ROOT/"rust/src/native_cloud_restore.rs").read_text()
