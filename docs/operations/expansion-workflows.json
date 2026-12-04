@@ -170,13 +170,13 @@
       "source": "Linux, librados Python di sistema, FSID, pool ID, namespace, client CephX non-admin, monitor v2 IPv4, chiave privata, msgr2 secure. Solo modulo dinamico firmato rados, richiesta JSON privata per ruolo. Nessun fallback statico.",
       "backup": "B-In oggetto fissato per versione/SHA; B-Out ciphertext 16 MiB, exclusive create + write_full in una sola operazione OSD.",
       "restore": "R-In ciphertext fissato, age autenticato; R-Out restored/* fino a 8 MiB, verifica versione e contenuto da ioctx indipendente.",
-      "retention": "Retention amministrativa separata, niente delete, overwrite, omap/xattr o pacing. Tre MON/OSD virtuali, non prova di HA fisica."
+      "retention": "Retention amministrativa separata, niente delete, overwrite, omap/xattr o pacing. Tre MON/OSD virtuali, non prova di HA fisica. READY circoscritto r378: Linux x86_64, task amministrativi locali firmati, librados Tentacle 20.2.5 su Noble, CephX aes256k e msgr2 secure, FSID/pool ID/namespace e identità non-admin fissati; oggetto singolo 8/16 MiB, versione/SHA, create-only e rilettura indipendente. Tre MON/OSD su worker kind virtuali, non HA fisica. Niente delete, overwrite, omap/xattr, pacing, scheduler, delega, altri OS o RC."
     },
     "en": {
       "source": "Linux system Python librados, exact FSID/pool ID/namespace/nonadmin CephX and v2 monitor list, secure messenger. Signed rados dynamic module only, private role-specific JSON request. No static fallback.",
       "backup": "Pinned version/SHA B-In; 16 MiB ciphertext B-Out with exclusive create plus write_full in one OSD operation.",
       "restore": "R-In pinned ciphertext/age; R-Out restored/* up to 8 MiB, independent ioctx version/content readback.",
-      "retention": "Administrative retention, no delete/overwrite/omap/xattrs/pacing. Three virtual MON/OSD nodes do not certify physical HA."
+      "retention": "Administrative retention, no delete/overwrite/omap/xattrs/pacing. Three virtual MON/OSD nodes do not certify physical HA. Scoped READY r378: Linux x86_64 local administrative signed tasks, Tentacle 20.2.5 librados on Noble, aes256k CephX and secure msgr2, exact FSID/pool ID/namespace and non-admin identity; one 8/16 MiB object, version/SHA, create-only and independent readback. Three MON/OSD virtual kind workers, not physical HA. No delete, overwrite, omap/xattrs, pacing, scheduler, delegation, other OS or RC."
     }
   },
   "sqlite": {
@@ -512,13 +512,13 @@
       "source": "Tabella applicativa singola quiescente, account sola lettura, HTTPS CA fissata, password privata, byte/SHA di riferimento indipendente.",
       "backup": "B-In SELECT fisso FORMAT Native su HTTPS, RAM non swappabile, age/SHA, massimo 8 MiB.",
       "restore": "R-Out crea un nuovo file .native verificato; schema e INSERT FORMAT Native amministrativi, nessun restore live automatico.",
-      "retention": "Conservare archivio e ricevuta. Backup completo, incrementali, topologia, scheduler e altri OS non qualificati; laboratorio TLS reale candidato."
+      "retention": "Conservare archivio e ricevuta. Backup completo, incrementali, topologia, scheduler e altri OS non qualificati; laboratorio TLS reale candidato. READY circoscritto r378: Linux x86_64, task amministrativi locali firmati, singola tabella applicativa quiescente, HTTPS CA fissata, account read-only, Native fino a 8 MiB e age/SHA. R-Out nuovo file .native; import indipendente con schema e INSERT operatore verificato. Non backup completo, replica, topologia, incrementale, restore live automatico, scheduler, delega, altri OS o RC."
     },
     "en": {
       "source": "One quiesced application table, read-only account, pinned HTTPS CA, private password and independent reference bytes/SHA.",
       "backup": "B-In fixed SELECT FORMAT Native over HTTPS, nonswappable RAM, age/SHA, up to 8 MiB.",
       "restore": "R-Out new verified .native file; operator schema and INSERT FORMAT Native, no automatic live restore.",
-      "retention": "Keep archive and receipt. Full backup, incrementals, topology, scheduler and other OS unqualified; actual TLS lab candidate."
+      "retention": "Keep archive and receipt. Full backup, incrementals, topology, scheduler and other OS unqualified; actual TLS lab candidate. Scoped READY r378: Linux x86_64 local administrative signed tasks, single quiesced application table, pinned HTTPS CA, read-only account, Native up to 8 MiB and age/SHA. R-Out create-only .native file; independent operator schema/INSERT import verified. No full BACKUP, replicated scope, topology, incremental, automatic live restore, scheduler, delegation, other OS or RC."
     }
   },
   "gitea": {
@@ -530,13 +530,13 @@
       "source": "Dump ZIP nativo Gitea già prodotto dall'operatore a servizio quiescente, file privato, byte/SHA esatti.",
       "backup": "B-In ispezione ZIP limitata e verifica gitea-db.sql/repos, cifratura age; nessuna estrazione.",
       "restore": "R-Out nuovo ZIP autenticato e verificato; ripristino amministrativo esterno.",
-      "retention": "Massimo 8 MiB, fixture sintetica; produzione nativa, Forgejo, consistenza, restore servizio, altri OS non qualificati."
+      "retention": "Massimo 8 MiB, fixture sintetica; produzione nativa, Forgejo, consistenza, restore servizio, altri OS non qualificati. r378: struttura sintetica e due route amministrative verificate; servizio reale non qualificato."
     },
     "en": {
       "source": "Operator-produced native Gitea ZIP dump at quiescence, private file and exact bytes/SHA.",
       "backup": "B-In bounded ZIP inspection and gitea-db.sql/repos check, age sealing; no extraction.",
       "restore": "R-Out new authenticated verified ZIP; external operator restore.",
-      "retention": "8 MiB maximum, synthetic fixture; native production, Forgejo, consistency, service restore and other OS unqualified."
+      "retention": "8 MiB maximum, synthetic fixture; native production, Forgejo, consistency, service restore and other OS unqualified. r378: synthetic layout and both admin routes verified; real service unqualified."
     }
   },
   "gitlab": {
@@ -548,13 +548,13 @@
       "source": "TAR backup nativo GitLab già prodotto dall'operatore a servizio quiescente; file privato, byte/SHA esatti.",
       "backup": "B-In ispezione TAR limitata, backup_information.yml e db/database.sql.gz, age; nessuna estrazione o validazione archivi annidati.",
       "restore": "R-Out nuovo TAR autenticato e verificato, ripristino amministrativo esterno.",
-      "retention": "Massimo 8 MiB, fixture sintetica; restore servizio, registry/artifact, segreti, consistenza, altri OS non qualificati."
+      "retention": "Massimo 8 MiB, fixture sintetica; restore servizio, registry/artifact, segreti, consistenza, altri OS non qualificati. r378: struttura sintetica e due route amministrative verificate; servizio reale non qualificato."
     },
     "en": {
       "source": "Operator-produced native GitLab backup TAR at quiescence, private file, exact bytes/SHA.",
       "backup": "B-In bounded TAR inspection, backup_information.yml and db/database.sql.gz, age; no extraction or nested archive validation.",
       "restore": "R-Out new authenticated verified TAR, external operator restore.",
-      "retention": "8 MiB maximum, synthetic fixture; service restore, registry/artifacts, secrets, consistency and other OS unqualified."
+      "retention": "8 MiB maximum, synthetic fixture; service restore, registry/artifacts, secrets, consistency and other OS unqualified. r378: synthetic layout and both admin routes verified; real service unqualified."
     }
   }
 }

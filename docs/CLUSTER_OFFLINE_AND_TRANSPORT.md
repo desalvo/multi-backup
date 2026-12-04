@@ -87,3 +87,9 @@ La verifica puntuale associa epoca, identità, vault, stripe, generazione, grant
 Fix Rust expiry type inference found by r377 CI. Persist a release flag, deny renewed or admitted reads after explicit release even if the wall-clock deadline appears in the future, and exclude explicitly released leases from active reader counts. Existing natural expiration still depends on reliable clocks. Physical fixture tests simulated future deadline and exact release retry. No deletion, GC, live routing or independent fencing; CI pending.
 
 Corretto il tipo Rust della scadenza; il flag di rilascio persistente impedisce riattivazione esplicita anche con una scadenza apparentemente futura. Le scadenze naturali richiedono ancora un orologio affidabile. Test fisico esteso; nessun GC, cancellazione o fencing di produzione. CI pendente.
+
+## r379 — revision-bound managed replica placement preview / Anteprima della collocazione delle repliche
+
+Read current managed registry and copy policy under the same authoritative PostgreSQL lock, verify both revisions and administrator, cross-check trusted node/application mappings against actual distinct synchronous streaming application names. Unknown, duplicated or insufficient mappings fail closed; foreign identity, unfenced writer or existing replica without observation blocks all proposed actions. Preview only, no database writes or replica changes. Per-node identity observations in the physical fixture are synthetic; real identity broker and distributed fencing remain prerequisites. CI pending.
+
+Anteprima non operativa legata alle revisioni correnti del registro e della policy, con autorizzazione cluster admin e riscontro dei nomi applicazione sincroni reali. Mapping fidato dal controller, nessuna identità dedotta dal solo nome; blocco se replica estranea, non fenced o non osservata. Nessun avvio, stop, promozione o cancellazione. Broker, fencing e GUI live pendenti.

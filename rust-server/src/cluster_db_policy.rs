@@ -1,7 +1,8 @@
 //! Durable managed PostgreSQL copy-policy candidate. No public route:
 //! caller MUST authenticate the immutable principal, obtain the current
 //! fenced epoch and own the authoritative primary connection.
-use multi_backup_core::{cluster_access::{ControlAction,Registry},cluster_database_ha::CopyPolicy};
+use multi_backup_core::{cluster_access::{ControlAction,Registry},cluster_database_ha::{CopyPolicy,Policy,PlacementNode,PlacementPlan,plan_copies}};
+use std::collections::{BTreeMap,BTreeSet};
 use postgres::{Client,Transaction};
 use serde::Serialize;
 type Res<T>=Result<T,Box<dyn std::error::Error+Send+Sync>>;
@@ -81,6 +82,40 @@ pub fn view(db:&mut Client,authority:Authority<'_>)->Res<View>{
  tx.batch_execute("SET LOCAL statement_timeout='30s'; SET LOCAL lock_timeout='10s'")?;
  let v=load(&mut tx,authority)?.view();tx.commit()?;Ok(v)
 }
+/// Revision-bound read-only preview. The controller must authenticate each
+/// observation and node-to-application mapping independently; application
+/// names alone are NOT peer authentication. No caller-supplied HTTP inputs,
+/// no changes to membership, PG configuration, storage or replica state.
+#[derive(Clone,Debug,Serialize)]
+pub struct PlacementPreview{pub settings:View,pub plan:PlacementPlan}
+pub fn preview_placement(db:&mut Client,authority:Authority<'_>,registry_revision:u64,policy_revision:u64,
+    primary:&str,policy:&Policy,observations:&[PlacementNode],trusted_apps:&BTreeMap<String,String>)->Res<PlacementPreview>{
+ let mut tx=db.transaction()?;
+ tx.batch_execute("SET LOCAL statement_timeout='30s'; SET LOCAL lock_timeout='10s'")?;
+ let state=load(&mut tx,authority)?;
+ if !state.managed||registry_revision!=state.registry.revision||policy_revision!=state.policy.revision||
+    policy.synchronous_standbys!=state.sync{return Err("Current managed policy and registry revisions required".into());}
+ require_sync(&mut tx,state.sync)?;
+ if trusted_apps.len()>4096{return Err("Too many trusted application mappings".into());}
+ let mut names=BTreeSet::new();
+ for (node,app) in trusted_apps{
+    if node==primary||!state.registry.servers.contains_key(node)||app.is_empty()||app.len()>63||
+       !names.insert(app.as_str())||!observations.iter().any(|o|o.node==*node&&o.existing_standby){
+        return Err("Invalid or ambiguous trusted replication application mapping".into());
+    }
+ }
+ let rows=tx.query("SELECT application_name,count(*) FROM pg_stat_replication WHERE state='streaming' AND sync_state IN ('sync','quorum') GROUP BY application_name",&[])?;
+ let mut live=BTreeSet::new();
+ for row in rows{
+    let name:String=row.get(0);
+    if name.is_empty()||row.get::<_,i64>(1)!=1{return Err("Ambiguous live synchronous application name".into());}
+    live.insert(name);
+ }
+ let sync_nodes=trusted_apps.iter().filter(|(_,app)|live.contains(*app)).map(|(node,_)|node.clone()).collect::<BTreeSet<_>>();
+ if sync_nodes.len()<state.sync{return Err("Trusted synchronous peer mapping incomplete".into());}
+ let plan=plan_copies(&state.policy,&state.registry,policy,primary,observations,&sync_nodes)?;
+ let settings=state.view();tx.commit()?;Ok(PlacementPreview{settings,plan})
+}
 /// Desired policy only, never starts/promotes/stops/deletes replicas.
 /// Ambiguous commit response requires an authoritative reread.
 pub fn change(db:&mut Client,authority:Authority<'_>,registry_revision:u64,expected_revision:u64,standby_count:usize)->Res<View>{
@@ -139,12 +174,37 @@ mod tests{
        &[&serde_json::to_value(&registry).unwrap(),&i64::try_from(rr).unwrap()]).unwrap();
     let authority=Authority{cluster:"c1",actor:"admin",epoch:1};
     assert_eq!(view(&mut db,authority).unwrap().desired_total,3);
+    // Actual live synchronous application names are cross-checked against
+    // a trusted fixture mapping; per-node replay/identity observations here
+    // are synthetic. This does not qualify a distributed identity broker.
+    use multi_backup_core::cluster_database_ha::{Identity,Replica};
+    let policy=Policy{expected:Identity{system_identifier:42,major:16,timeline:1},durable_lsn:100,synchronous_standbys:2};
+    let nodes=vec![
+        PlacementNode{node:"n2".into(),eligible:true,existing_standby:true,replica:Some(Replica{node:"n2".into(),identity:policy.expected.clone(),replay_lsn:100,streaming:true,in_recovery:true,checksum_verified:true,snapshot_verified:true,writer_fenced:true})},
+        PlacementNode{node:"n3".into(),eligible:true,existing_standby:true,replica:Some(Replica{node:"n3".into(),identity:policy.expected.clone(),replay_lsn:100,streaming:true,in_recovery:true,checksum_verified:true,snapshot_verified:true,writer_fenced:true})},
+        PlacementNode{node:"n4".into(),eligible:true,existing_standby:false,replica:None},
+    ];
+    let apps=BTreeMap::from([("n2".into(),"mb_standby".into()),("n3".into(),"mb_standby_two".into())]);
+    let preview=preview_placement(&mut db,authority,rr,1,"n1",&policy,&nodes,&apps).unwrap();
+    assert_eq!(preview.plan.actual_ready_total,3);
+    assert!(preview.plan.blocked.is_none()&&preview.plan.retirement_candidates.is_empty());
+    assert!(preview_placement(&mut db,authority,rr,0,"n1",&policy,&nodes,&apps).is_err());
+    assert!(preview_placement(&mut db,authority,rr-1,1,"n1",&policy,&nodes,&apps).is_err());
+    assert!(preview_placement(&mut db,Authority{actor:"user",..authority},rr,1,"n1",&policy,&nodes,&apps).is_err());
+    let mut bad=apps.clone();bad.insert("n3".into(),"mb_standby".into());
+    assert!(preview_placement(&mut db,authority,rr,1,"n1",&policy,&nodes,&bad).is_err());
+    bad.insert("n3".into(),"missing".into());
+    assert!(preview_placement(&mut db,authority,rr,1,"n1",&policy,&nodes,&bad).is_err());
     assert!(change(&mut db,Authority{actor:"user",..authority},rr,1,3).is_err());
     assert!(change(&mut db,Authority{epoch:2,..authority},rr,1,3).is_err());
     assert!(change(&mut db,authority,rr-1,1,3).is_err());
     for n in [0,1,5,usize::MAX]{assert!(change(&mut db,authority,rr,1,n).is_err());}
     assert_eq!(change(&mut db,authority,rr,1,2).unwrap().policy_revision,1);
     assert_eq!(change(&mut db,authority,rr,1,3).unwrap().desired_total,4);
+    let scaled=preview_placement(&mut db,authority,rr,2,"n1",&policy,&nodes,&apps).unwrap();
+    assert_eq!(scaled.plan.seed_or_catch_up,vec!["n4".to_owned()]);
+    assert!(scaled.plan.retirement_candidates.is_empty());
+    assert!(preview_placement(&mut db,authority,rr,1,"n1",&policy,&nodes,&apps).is_err());
     let barrier=std::sync::Arc::new(std::sync::Barrier::new(2));
     let outcomes=std::thread::scope(|s|{
        let mut workers=Vec::new();
@@ -164,6 +224,8 @@ mod tests{
     assert_eq!(db.query_one("SELECT count(*) FROM mb_managed_db_policy_audit",&[]).unwrap().get::<_,i64>(0),3);
     let mut replica=connect(&standby,25433);
     assert!(change(&mut replica,authority,rr,4,3).is_err());
+    assert!(preview_placement(&mut replica,authority,rr,4,"n1",&policy,&nodes,&apps).is_err());
+    println!("PASS revision-bound PostgreSQL placement preview, real synchronous application mapping, stale/unauthorized/ambiguous denial and no side effects");
     println!("PASS durable managed copy policy admin/epoch/CAS, concurrent writers, scale bounds, external mode, audit and standby write rejection");
  }
 }

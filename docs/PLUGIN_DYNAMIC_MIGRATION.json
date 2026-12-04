@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r378",
+  "revision": "r379",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -838,8 +838,9 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/rados",
-      "dynamic_field_evidence": "47151432732: signed native task ABI v2 real-service lab PASS on 04cd6aac2869fddc1d5409b3259a8ba07f18cba4",
-      "native_contract_evidence": "47151432783: six native OS/CPU builds PASS on same source"
+      "dynamic_field_evidence": "Exact r378 c47df245cf86e96c0404e41549a7d30b50986df2 run 47409643999 job 145309394262 native and hardened signed routes PASS. Linux x86_64 local administrative signed tasks, Tentacle 20.2.5 librados on Noble, aes256k CephX and secure msgr2, exact FSID/pool ID/namespace and non-admin identity; one 8/16 MiB object, version/SHA, create-only and independent readback. Three MON/OSD virtual kind workers, not physical HA. No delete, overwrite, omap/xattrs, pacing, scheduler, delegation, other OS or RC.",
+      "native_contract_evidence": "47409643949: all six OS/CPU native contract builds PASS on exact r378 source; provider runtime scope remains Linux x86_64.",
+      "operational_readiness": "ready_scoped: Linux x86_64 local admin signed tasks only, see scoped_readiness. No dynamic_qualified."
     },
     {
       "id": "beegfs",
@@ -1034,8 +1035,10 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/clickhouse",
-      "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux single quiesced application table; read-only account, pinned CA HTTPS, fixed SELECT FORMAT Native, exact independently supplied bytes/SHA, nonswappable RAM and age, up to 8 MiB. R-Out emits create-only .native file, operator schema and INSERT required. No full BACKUP, topology, incremental or automatic live restore."
+      "dynamic_field_evidence": "Exact r378 c47df245cf86e96c0404e41549a7d30b50986df2 run 47409643998 job 145309393869 native and hardened signed routes PASS. Linux x86_64 local administrative signed tasks, single quiesced application table, pinned HTTPS CA, read-only account, Native up to 8 MiB and age/SHA. R-Out create-only .native file; independent operator schema/INSERT import verified. No full BACKUP, replicated scope, topology, incremental, automatic live restore, scheduler, delegation, other OS or RC.",
+      "dynamic_scope": "Linux single quiesced application table; read-only account, pinned CA HTTPS, fixed SELECT FORMAT Native, exact independently supplied bytes/SHA, nonswappable RAM and age, up to 8 MiB. R-Out emits create-only .native file, operator schema and INSERT required. No full BACKUP, topology, incremental or automatic live restore.",
+      "native_contract_evidence": "47409643949: all six OS/CPU native contract builds PASS on exact r378 source; provider runtime scope remains Linux x86_64.",
+      "operational_readiness": "ready_scoped: Linux x86_64 local admin signed tasks only, see scoped_readiness. No dynamic_qualified."
     },
     {
       "id": "influxdb",
@@ -1144,7 +1147,8 @@
       "static_execution_removed": true,
       "module": "rust/plugins/gitlab",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux exact pre-produced operator-attested quiesced GitLab uncompressed backup TAR, private file <=8 MiB, bounded regular file/directory entries, backup_information.yml and db/database.sql.gz presence, no extraction or nested archive validation, exact SHA/age; R-Out new TAR handoff. Synthetic layout lab only; service restore, registry/artifacts and secrets unqualified."
+      "dynamic_scope": "Linux exact pre-produced operator-attested quiesced GitLab uncompressed backup TAR, private file <=8 MiB, bounded regular file/directory entries, backup_information.yml and db/database.sql.gz presence, no extraction or nested archive validation, exact SHA/age; R-Out new TAR handoff. Synthetic layout lab only; service restore, registry/artifacts and secrets unqualified.",
+      "native_contract_evidence": "Exact r378 47409643949 all six OS/CPU builds PASS; 47409643998/145309394302 synthetic archive and hardened routes PASS, not genuine forge field evidence."
     },
     {
       "id": "gitea",
@@ -1157,7 +1161,8 @@
       "static_execution_removed": true,
       "module": "rust/plugins/gitea",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux exact pre-produced operator-attested quiesced Gitea dump ZIP, private file <=8 MiB, bounded ZIP structure/member count/expanded bytes, gitea-db.sql and repos members, no extraction, exact SHA/age; R-Out new ZIP handoff, external restore required. Synthetic layout lab only, Forgejo and genuine service DR unqualified."
+      "dynamic_scope": "Linux exact pre-produced operator-attested quiesced Gitea dump ZIP, private file <=8 MiB, bounded ZIP structure/member count/expanded bytes, gitea-db.sql and repos members, no extraction, exact SHA/age; R-Out new ZIP handoff, external restore required. Synthetic layout lab only, Forgejo and genuine service DR unqualified.",
+      "native_contract_evidence": "Exact r378 47409643949 all six OS/CPU builds PASS; 47409643998/145309394626 synthetic archive and hardened routes PASS, not genuine forge field evidence."
     },
     {
       "id": "bitbucket",

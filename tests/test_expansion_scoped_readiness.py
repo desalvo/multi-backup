@@ -71,6 +71,14 @@ class ScopedReady(unittest.TestCase):
             self.assertTrue(gate.validate_scoped_ready(p,ROOT))
             p["scoped_readiness"]["source_blobs"].pop(path)
             with self.subTest(path=path),self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
+    def test_rados_clickhouse_exact_native_and_hardened_pins_required(self):
+        items=json.loads((ROOT/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_text())["proposals"]
+        for pid,paths in (("rados",("rust/plugins/rados/src/rados_object_helper.py","scripts/ci/rados-object-field.sh","scripts/ci/rados-object-client.sh","scripts/ci/ceph-rgw-kind-cluster.sh",".github/workflows/ceph-rgw-s3-real-r049.yml")),("clickhouse",("rust/plugins/database-snapshot-common/linux.rs","scripts/ci/native-archive-expansion-live.sh",".github/workflows/native-archive-expansion-live.yml"))):
+            for path in (*paths,"scripts/ci/signed-admin-media-fixture.sh"):
+                p=copy.deepcopy(next(x for x in items if x["id"]==pid))
+                self.assertTrue(gate.validate_scoped_ready(p,ROOT))
+                p["scoped_readiness"]["source_blobs"].pop(path)
+                with self.subTest(provider=pid,path=path),self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
     def test_no_promotion_without_both_real_labs(self):
         for kind in ("native_provider","hardened_server"):
             p=copy.deepcopy(self.p)

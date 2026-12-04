@@ -892,13 +892,75 @@
       "qualification": "cephx minimal pool namespace scopes, exclusive create; real multi-node Ceph",
       "tranche": 1,
       "role_status": {
-        "b-in": "lab_verified",
-        "b-out": "lab_verified",
-        "r-in": "lab_verified",
-        "r-out": "lab_verified"
+        "b-in": "ready_scoped",
+        "b-out": "ready_scoped",
+        "r-in": "ready_scoped",
+        "r-out": "ready_scoped"
       },
       "implementation_scope": "Native librados via pinned embedded Python helper, CephX msgr2 secure, exact FSID/pool ID/namespace/nonadmin principal, atomic exclusive create+write_full; 8/16 MiB, no network pacing, metadata or real field evidence yet.",
-      "evidence": "47129156914 actual three-MON/three-OSD native RADOS, scoped CephX, independent version/content, atomic concurrent create; r375 adds separate protected admin route and independent fresh four-role round trip; CI pending, no promotion.; r375 47396253180/145262430343 native four-role marker PASS, hardened server startup failed with host/container glibc ABI mismatch. r376 Ubuntu 24.04 ABI-matched client pod with genuine distro librados; original three-MON/three-OSD Ceph remains unchanged; no promotion until complete pass."
+      "evidence": "47129156914 actual three-MON/three-OSD native RADOS, scoped CephX, independent version/content, atomic concurrent create; r375 adds separate protected admin route and independent fresh four-role round trip; CI pending, no promotion.; r375 47396253180/145262430343 native four-role marker PASS, hardened server startup failed with host/container glibc ABI mismatch. r376 Ubuntu 24.04 ABI-matched client pod with genuine distro librados; original three-MON/three-OSD Ceph remains unchanged; no promotion until complete pass.; exact r378 c47df245cf86e96c0404e41549a7d30b50986df2 run 47409643999 job 145309394262 PASS native and distinct protected admin routes for all 4 roles. READY scoped only.",
+      "scoped_readiness": {
+        "schema": 1,
+        "scope": "linux_x86_64_local_admin_signed_task",
+        "roles": [
+          "b-in",
+          "b-out",
+          "r-in",
+          "r-out"
+        ],
+        "source_commit": "c47df245cf86e96c0404e41549a7d30b50986df2",
+        "runs": [
+          {
+            "kind": "native_provider",
+            "run_id": 47409643999,
+            "job_id": 145309394262,
+            "conclusion": "success",
+            "log_marker": "PASS native RADOS four roles: exact object version, non-admin scoped CephX, atomic exclusive race and independent content"
+          },
+          {
+            "kind": "hardened_server",
+            "run_id": 47409643999,
+            "job_id": 145309394262,
+            "conclusion": "success",
+            "log_markers": [
+              "PASS hardened signed server route rados b-in",
+              "PASS hardened signed server route rados b-out",
+              "PASS hardened signed server route rados r-in",
+              "PASS hardened signed server route rados r-out"
+            ]
+          }
+        ],
+        "scope_it": "Linux x86_64, task amministrativi locali firmati, librados Tentacle 20.2.5 su Noble, CephX aes256k e msgr2 secure, FSID/pool ID/namespace e identità non-admin fissati; oggetto singolo 8/16 MiB, versione/SHA, create-only e rilettura indipendente. Tre MON/OSD su worker kind virtuali, non HA fisica. Niente delete, overwrite, omap/xattr, pacing, scheduler, delega, altri OS o RC.",
+        "scope_en": "Linux x86_64 local administrative signed tasks, Tentacle 20.2.5 librados on Noble, aes256k CephX and secure msgr2, exact FSID/pool ID/namespace and non-admin identity; one 8/16 MiB object, version/SHA, create-only and independent readback. Three MON/OSD virtual kind workers, not physical HA. No delete, overwrite, omap/xattrs, pacing, scheduler, delegation, other OS or RC.",
+        "source_blobs": {
+          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
+          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
+          "rust/src/https_object.rs": "243a7a553d5cf883f54810416734793694438a26",
+          "rust/src/bin/multi-backup-plugin-host.rs": "00abdad02176bdfcfc1ae1ee0f4f987f92846935",
+          "rust-server/src/dynamic_inventory.rs": "3f23df88328c7b3add5f49a7e52c0cc16728cb04",
+          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
+          "scripts/ci/signed-task-fixture.sh": "9662b93393f174467dce8b94c5ac5a926d243974",
+          "rust/src/cloud_drive.rs": "c0c6daebe124d7878a4494cb259a74f2ae8ac33a",
+          "rust/src/execution_policy.rs": "915db3f985229c89c28bc553d70614f783fdda6a",
+          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
+          "rust-server/src/main.rs": "eaaa2660362616cea5cbc5cd68be16bcc892c2e2",
+          "rust/src/bin/multi-backup-native.rs": "92ccc15b72f62578686a002fc35e9d0008268d6f",
+          "rust-server/public/app.js": "47e5744cd047749801ff6967fd8a170573d99887",
+          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
+          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
+          "rust/plugins/rados/src/lib.rs": "7d2d25f383544ce5037b88030d626212f1fd5098",
+          "rust/plugins/rados/Cargo.toml": "bb152a2c9520bb37d1e00206c05cd8238e4ac714",
+          "rust/plugins/rados/src/adapter.rs": "dc8a16f0fd5f33db4e70e4273e7cc7e2350119ae",
+          "rust/plugins/rados/src/rados_object_helper.py": "1cade6e064789219b4280a2e666f4e0b8d1e836c",
+          "scripts/ci/rados-object-client.sh": "e68194989624014e4fae44e2880f399ff35763ed",
+          "scripts/ci/rados-object-field.sh": "f8cb78af71d37e8621d11179323528f5b4c11b3a",
+          "scripts/ci/ceph-rgw-kind-cluster.sh": "e7ca470d714e3cdb4002266bd5b5b9c37539cc5d",
+          "scripts/ci/ceph-assert-cluster.py": "93baa436a23268793459e16a23a51f78c701d4ef",
+          "scripts/ci/ceph-osd-crush-align.py": "c58299b3744cdab040bcaeb55c8425eac65cac70",
+          "scripts/ci/ceph-osd-node-align.py": "d905129b97fbe9c34cd572c081e82c926741b6cd",
+          ".github/workflows/ceph-rgw-s3-real-r049.yml": "942fa87a276f380e178a5a066829c9297da20c4f"
+        }
+      }
     },
     {
       "id": "beegfs",
@@ -1482,11 +1544,63 @@
       "qualification": "native backup and restore, replicated scope",
       "tranche": 3,
       "role_status": {
-        "b-in": "candidate",
-        "r-out": "candidate"
+        "b-in": "ready_scoped",
+        "r-out": "ready_scoped"
       },
       "implementation_scope": "Linux single quiesced application table; read-only account, pinned CA HTTPS, fixed SELECT FORMAT Native, exact independently supplied bytes/SHA, nonswappable RAM and age, up to 8 MiB. R-Out emits create-only .native file, operator schema and INSERT required. No full BACKUP, topology, incremental or automatic live restore.",
-      "evidence": "r376 independent signed B-In/R-Out candidate, exact CI pending. Actual disposable ClickHouse TLS test and independent Native import prepared."
+      "evidence": "r376 independent signed B-In/R-Out candidate, exact CI pending. Actual disposable ClickHouse TLS test and independent Native import prepared.; exact r378 c47df245cf86e96c0404e41549a7d30b50986df2 run 47409643998 job 145309393869 PASS native and distinct protected admin routes for all 2 roles. READY scoped only.",
+      "scoped_readiness": {
+        "schema": 1,
+        "scope": "linux_x86_64_local_admin_signed_task",
+        "roles": [
+          "b-in",
+          "r-out"
+        ],
+        "source_commit": "c47df245cf86e96c0404e41549a7d30b50986df2",
+        "runs": [
+          {
+            "kind": "native_provider",
+            "run_id": 47409643998,
+            "job_id": 145309393869,
+            "conclusion": "success",
+            "log_marker": "PASS real ClickHouse HTTPS native single-table data export, read-only identity, exact hash and independent Native import; not full native BACKUP or automatic restore"
+          },
+          {
+            "kind": "hardened_server",
+            "run_id": 47409643998,
+            "job_id": 145309393869,
+            "conclusion": "success",
+            "log_markers": [
+              "PASS hardened signed server route clickhouse b-in",
+              "PASS hardened signed server route clickhouse r-out"
+            ]
+          }
+        ],
+        "scope_it": "Linux x86_64, task amministrativi locali firmati, singola tabella applicativa quiescente, HTTPS CA fissata, account read-only, Native fino a 8 MiB e age/SHA. R-Out nuovo file .native; import indipendente con schema e INSERT operatore verificato. Non backup completo, replica, topologia, incrementale, restore live automatico, scheduler, delega, altri OS o RC.",
+        "scope_en": "Linux x86_64 local administrative signed tasks, single quiesced application table, pinned HTTPS CA, read-only account, Native up to 8 MiB and age/SHA. R-Out create-only .native file; independent operator schema/INSERT import verified. No full BACKUP, replicated scope, topology, incremental, automatic live restore, scheduler, delegation, other OS or RC.",
+        "source_blobs": {
+          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
+          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
+          "rust/src/https_object.rs": "243a7a553d5cf883f54810416734793694438a26",
+          "rust/src/bin/multi-backup-plugin-host.rs": "00abdad02176bdfcfc1ae1ee0f4f987f92846935",
+          "rust-server/src/dynamic_inventory.rs": "3f23df88328c7b3add5f49a7e52c0cc16728cb04",
+          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
+          "scripts/ci/signed-task-fixture.sh": "9662b93393f174467dce8b94c5ac5a926d243974",
+          "rust/src/cloud_drive.rs": "c0c6daebe124d7878a4494cb259a74f2ae8ac33a",
+          "rust/src/execution_policy.rs": "915db3f985229c89c28bc553d70614f783fdda6a",
+          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
+          "rust-server/src/main.rs": "eaaa2660362616cea5cbc5cd68be16bcc892c2e2",
+          "rust/src/bin/multi-backup-native.rs": "92ccc15b72f62578686a002fc35e9d0008268d6f",
+          "rust-server/public/app.js": "47e5744cd047749801ff6967fd8a170573d99887",
+          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
+          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
+          "rust/plugins/clickhouse/src/lib.rs": "ca204f15466d46c6ae19b3870b0190cc0ee0dc91",
+          "rust/plugins/clickhouse/Cargo.toml": "dc8655b9fe4868a2ef6c9a9730dfcd3ca66b21c4",
+          "rust/plugins/database-snapshot-common/linux.rs": "06d6185219c79ff0956fa6e314e57019e94dcb0c",
+          "scripts/ci/native-archive-expansion-live.sh": "4162a80d0b17648a060b3210a110b74d5e3195f8",
+          ".github/workflows/native-archive-expansion-live.yml": "1c24ffdba1aa7fa9d57a2b1325fae1b3a41ba955"
+        }
+      }
     },
     {
       "id": "influxdb",
@@ -1755,7 +1869,7 @@
         "r-out": "candidate"
       },
       "implementation_scope": "Linux exact pre-produced operator-attested quiesced GitLab uncompressed backup TAR, private file <=8 MiB, bounded regular file/directory entries, backup_information.yml and db/database.sql.gz presence, no extraction or nested archive validation, exact SHA/age; R-Out new TAR handoff. Synthetic layout lab only; service restore, registry/artifacts and secrets unqualified.",
-      "evidence": "r376 independent signed B-In/R-Out candidate, exact CI pending. Synthetic layout/negative/age/hardened route fixture only, NOT genuine service evidence."
+      "evidence": "r376 independent signed B-In/R-Out candidate, exact CI pending. Synthetic layout/negative/age/hardened route fixture only, NOT genuine service evidence.; exact r378 c47df245cf86e96c0404e41549a7d30b50986df2 run 47409643998 job 145309394302 PASS synthetic archive structural validation and both hardened signed roles; actual forge service remains unqualified."
     },
     {
       "id": "gitea",
@@ -1773,7 +1887,7 @@
         "r-out": "candidate"
       },
       "implementation_scope": "Linux exact pre-produced operator-attested quiesced Gitea dump ZIP, private file <=8 MiB, bounded ZIP structure/member count/expanded bytes, gitea-db.sql and repos members, no extraction, exact SHA/age; R-Out new ZIP handoff, external restore required. Synthetic layout lab only, Forgejo and genuine service DR unqualified.",
-      "evidence": "r376 independent signed B-In/R-Out candidate, exact CI pending. Synthetic layout/negative/age/hardened route fixture only, NOT genuine service evidence."
+      "evidence": "r376 independent signed B-In/R-Out candidate, exact CI pending. Synthetic layout/negative/age/hardened route fixture only, NOT genuine service evidence.; exact r378 c47df245cf86e96c0404e41549a7d30b50986df2 run 47409643998 job 145309394626 PASS synthetic archive structural validation and both hardened signed roles; actual forge service remains unqualified."
     },
     {
       "id": "bitbucket",

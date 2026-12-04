@@ -127,21 +127,34 @@ pub fn plan_copies(config:&CopyPolicy,registry:&Registry,db:&Policy,primary:&str
     registry.validate()?;db.validate()?;
     if config.revision==0||config.total_copies<3||config.total_copies-1<db.synchronous_standbys||
        !registry.servers.contains_key(primary){return Err("Invalid copy policy or primary".into());}
-    let mut by_node=BTreeMap::new();let mut ready=BTreeSet::new();
+    if observations.len()>4096||sync_nodes.len()>4096{return Err("Too many placement observations".into());}
+    let mut by_node=BTreeMap::new();let mut ready=BTreeSet::new();let mut unsafe_observation=false;let mut unverified_existing=false;
     for n in observations{
         if n.node==primary||!registry.servers.contains_key(&n.node)||
            by_node.insert(n.node.clone(),n).is_some()||
            n.replica.as_ref().is_some_and(|r|r.node!=n.node||!n.existing_standby){
             return Err("Invalid or duplicate placement observation".into());
         }
-        if n.eligible&&n.existing_standby{
-            if let Some(r)=&n.replica{
-                if db.join_state(r)?==JoinState::ReadyLearner{ready.insert(n.node.clone());}
+        if n.existing_standby{
+            match n.replica.as_ref(){
+                None=>unverified_existing=true,
+                Some(r)=>match db.join_state(r)?{
+                    JoinState::UnsafeWriter|JoinState::WrongIdentity=>unsafe_observation=true,
+                    JoinState::ReadyLearner if n.eligible=>{ready.insert(n.node.clone());},
+                    _=>{}
+                }
             }
         }
     }
     let mut plan=PlacementPlan{desired_total:config.total_copies,actual_ready_total:1+ready.len(),
         target_nodes:[primary.to_owned()].into(),seed_or_catch_up:vec![],retirement_candidates:vec![],blocked:None};
+    // Never propose reseeding or retirement of a possibly live writer, a
+    // foreign database identity, or an existing unobserved standby.
+    if unsafe_observation{plan.blocked=Some("unsafe_or_foreign_replica");return Ok(plan);}
+    if unverified_existing{plan.blocked=Some("existing_replica_unverified");return Ok(plan);}
+    if sync_nodes.iter().any(|n|!by_node.get(n).is_some_and(|o|o.existing_standby)){
+        return Err("Synchronous node not an observed standby".into());
+    }
     if config.total_copies>registry.servers.len(){
         plan.blocked=Some("desired_exceeds_membership");return Ok(plan);
     }
@@ -192,6 +205,25 @@ mod copy_tests{
         let next=p.change(&r,"admin",r.revision,1,4,1).unwrap();
         assert_eq!(next.total_copies,5);assert_eq!(next.revision,2);
         assert_eq!(next.change(&r,"admin",r.revision,2,2,1).unwrap().total_copies,3);
+    }
+    #[test]fn foreign_unfenced_and_unknown_existing_replica_block_all_actions(){
+        let r=registry();let p=CopyPolicy::default();let db=db();
+        let base=vec![node("n2",true,100),node("n3",true,100),node("n4",true,100)];
+        let sync=["n3".into()].into();
+        for case in 0..4{
+            let mut observed=base.clone();
+            match case{
+                0=>observed[2].replica.as_mut().unwrap().writer_fenced=false,
+                1=>observed[2].replica.as_mut().unwrap().identity.system_identifier=999,
+                2=>observed[2].replica.as_mut().unwrap().in_recovery=false,
+                _=>observed[2].replica=None,
+            }
+            observed[2].eligible=false;
+            let plan=plan_copies(&p,&r,&db,"n1",&observed,&sync).unwrap();
+            assert_eq!(plan.blocked,Some(if case==3{"existing_replica_unverified"}else{"unsafe_or_foreign_replica"}));
+            assert!(plan.seed_or_catch_up.is_empty()&&plan.retirement_candidates.is_empty());
+        }
+        assert!(plan_copies(&p,&r,&db,"n1",&base,&["unknown".into()].into()).is_err());
     }
     #[test]fn scale_up_and_down_without_unsafe_retirement(){
         let r=registry();let p=CopyPolicy::default();let db=db();
