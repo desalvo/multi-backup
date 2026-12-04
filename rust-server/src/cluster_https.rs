@@ -1,0 +1,140 @@
+//! Candidate shared HTTPS listener. The connection-level extension is
+//! derived ONLY after rustls verifies the actual TLS handshake. Ordinary
+//! browser traffic may omit a certificate; peer routes must not.
+//! Never forward this extension from a header or use this as a fencing lease.
+use axum::{extract::{DefaultBodyLimit,State},http::StatusCode,routing::post,Extension,Json,Router};
+use axum_server::{accept::Accept,tls_rustls::{RustlsAcceptor,RustlsConfig}};
+use multi_backup_core::cluster_transport::PeerEnvelope;
+use rustls::{pki_types::{CertificateDer,PrivateKeyDer},server::WebPkiClientVerifier,RootCertStore,ServerConfig};
+use sha2::{Digest,Sha256};
+use std::{future::Future,io,pin::Pin,sync::Arc,time::Duration};
+use tokio::{net::TcpStream,sync::Semaphore};
+type Res<T>=Result<T,Box<dyn std::error::Error+Send+Sync>>;
+#[derive(Clone)]
+struct VerifiedPeer(Option<String>);
+#[derive(Clone)]
+pub struct PeerAcceptor{inner:RustlsAcceptor}
+type Stream=<RustlsAcceptor as Accept<TcpStream,Router>>::Stream;
+impl Accept<TcpStream,Router> for PeerAcceptor{
+ type Stream=Stream;
+ type Service=Router;
+ type Future=Pin<Box<dyn Future<Output=io::Result<(Stream,Router)>>+Send>>;
+ fn accept(&self,stream:TcpStream,service:Router)->Self::Future{
+    let inner=self.inner.clone();
+    Box::pin(async move{
+        let (tls,service)=inner.accept(stream,service).await?;
+        let leaf=tls.get_ref().1.peer_certificates().and_then(|chain|chain.first());
+        let fingerprint=leaf.map(|c|hex::encode(Sha256::digest(c.as_ref())));
+        // Router is connection-local: clients cannot inject an Extension.
+        Ok((tls,service.layer(Extension(VerifiedPeer(fingerprint)))))
+    })
+ }
+}
+impl PeerAcceptor{
+ pub fn new(roots:Vec<CertificateDer<'static>>,chain:Vec<CertificateDer<'static>>,key:PrivateKeyDer<'static>)->Res<Self>{
+    if roots.is_empty()||roots.len()>16||chain.is_empty()||chain.len()>8{
+        return Err("Explicit peer CA and server identity required".into());
+    }
+    let mut store=RootCertStore::empty();for root in roots{store.add(root)?;}
+    let provider=Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    // Unauthenticated clients may reach ordinary browser routes. If a
+    // certificate is offered, the dedicated CA validates it at handshake.
+    let verifier=WebPkiClientVerifier::builder_with_provider(Arc::new(store),provider.clone())
+        .allow_unauthenticated().build()?;
+    let mut config=ServerConfig::builder_with_provider(provider)
+        .with_protocol_versions(&[&rustls::version::TLS13])?
+        .with_client_cert_verifier(verifier).with_single_cert(chain,key)?;
+    config.alpn_protocols=vec![b"h2".to_vec(),b"http/1.1".to_vec()];
+    // Avoid resumption tickets: every new connection reauthenticates.
+    config.send_tls13_tickets=0;
+    Ok(Self{inner:RustlsAcceptor::new(RustlsConfig::from_config(Arc::new(config)))
+        .handshake_timeout(Duration::from_secs(10))})
+ }
+}
+type Admission=Arc<dyn Fn(&str,&PeerEnvelope)->Res<()>+Send+Sync>;
+#[derive(Clone)]
+struct HeartbeatState{admit:Admission,limit:Arc<Semaphore>}
+/// Merge into a common Router only under the trusted acceptor. The injected
+/// admission closure must obtain a fresh authoritative connection with its
+/// own timeouts and resolve local node identity from protected configuration.
+pub fn heartbeat_routes(admit:Admission)->Router{
+ let state=HeartbeatState{admit,limit:Arc::new(Semaphore::new(8))};
+ Router::new().route("/api/cluster/v1/heartbeat",post(heartbeat))
+    .layer(DefaultBodyLimit::max(4096)).with_state(state)
+}
+async fn heartbeat(State(state):State<HeartbeatState>,peer:Option<Extension<VerifiedPeer>>,Json(e):Json<PeerEnvelope>)->StatusCode{
+ let Some(Extension(VerifiedPeer(Some(pin))))=peer else{return StatusCode::FORBIDDEN;};
+ let Ok(permit)=state.limit.clone().try_acquire_owned() else{return StatusCode::SERVICE_UNAVAILABLE;};
+ // PostgreSQL synchronous client must run off the async executor.
+ match tokio::task::spawn_blocking(move||{let _permit=permit;(state.admit)(&pin,&e)}).await{
+    Ok(Ok(()))=>StatusCode::NO_CONTENT,
+    // Do not leak registry/credential/revocation details.
+    _=>StatusCode::FORBIDDEN,
+ }
+}
+#[cfg(all(test,unix))]
+mod tests{
+ use super::*;
+ use axum::routing::get;
+ use multi_backup_core::cluster_transport::{Channel,sign_peer,peer_public_key};
+ use postgres::{Client,NoTls};
+ use std::{fs,path::Path,process::Command};
+ fn connect(socket:&str)->Client{
+    let mut db=Client::connect(&format!("host={socket} port=25432 dbname=postgres sslmode=disable connect_timeout=5"),NoTls).unwrap();
+    db.batch_execute("SET search_path TO mb_https_fixture; SET statement_timeout='30s'").unwrap();db
+ }
+ fn cert(dir:&Path,name:&str)->CertificateDer<'static>{CertificateDer::from(fs::read(dir.join(name)).unwrap())}
+ #[test]
+ #[ignore="requires isolated PostgreSQL and ephemeral TLS certificates"]
+ fn physical_pg_https_heartbeat(){
+    let socket=std::env::var("MB_OFFLINE_TEST_SOCKET").expect("isolated PG socket");
+    assert!(socket.starts_with("/tmp/")&&socket.ends_with("/primary-sock"));
+    let dir=Path::new(&socket).parent().unwrap();
+    let mut db=Client::connect(&format!("host={socket} port=25432 dbname=postgres sslmode=disable"),NoTls).unwrap();
+    db.batch_execute("CREATE SCHEMA mb_https_fixture; SET search_path TO mb_https_fixture; SET synchronous_commit=remote_apply").unwrap();
+    db.batch_execute(super::super::peer::SCHEMA).unwrap();
+    db.execute("INSERT INTO mb_peer_control VALUES(true,'c1',1,2)",&[]).unwrap();
+    let pin=hex::encode(Sha256::digest(cert(dir,"peer.der").as_ref()));
+    let other_pin=hex::encode(Sha256::digest(cert(dir,"other.der").as_ref()));
+    let seed=[9;32];let public=peer_public_key(&seed).unwrap().to_vec();let other=peer_public_key(&[8;32]).unwrap().to_vec();
+    db.execute("INSERT INTO mb_peer_enrolled VALUES('n1','boot1',1,$1,$2,true),('n2','boot2',1,$3,$4,true)",
+       &[&public,&pin,&other,&other_pin]).unwrap();
+    let now:i64=db.query_one("SELECT floor(extract(epoch FROM clock_timestamp()))::bigint",&[]).unwrap().get(0);
+    let mut e=PeerEnvelope{cluster:"c1".into(),sender:"n1".into(),recipient:"n2".into(),boot_id:"boot1".into(),epoch:1,
+       channel:Channel::Heartbeat,sequence:1,issued_at:now as u64,body_sha256:hex::encode(Sha256::digest(b"")),signature:String::new()};
+    sign_peer(&mut e,&seed).unwrap();
+    let socket_owned=socket.clone();
+    let admit:Admission=Arc::new(move|actual,e|super::super::peer::heartbeat(&mut connect(&socket_owned),"n2",actual,e,b""));
+    let app=Router::new().route("/healthz",get(||async{"ok"})).merge(heartbeat_routes(admit));
+    let acceptor=PeerAcceptor::new(vec![cert(dir,"ca.der")],vec![cert(dir,"server.der")],
+       PrivateKeyDer::try_from(fs::read(dir.join("server-key.der")).unwrap()).unwrap()).unwrap();
+    let listener=std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();let addr=listener.local_addr().unwrap();
+    let runtime=tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+    let server=runtime.block_on(async{let server=axum_server::from_tcp(listener).unwrap().acceptor(acceptor);
+        tokio::spawn(async move{server.serve(app.into_make_service()).await.unwrap();})});
+    let curl=|path:&str,identity:Option<&str>,body:Option<&str>,spoof:bool|{
+       let mut cmd=Command::new("curl");
+       cmd.args(["--noproxy","*","--silent","--show-error","--max-time","15","--output","/dev/null","--write-out","%{http_code}",
+            "--cacert"]).arg(dir.join("ca.pem"));
+       if let Some(name)=identity{cmd.arg("--cert").arg(dir.join(format!("{name}.pem"))).arg("--key").arg(dir.join(format!("{name}.key")));}
+       if spoof{cmd.arg("-H").arg(format!("X-Forwarded-Client-Cert: {pin}"));}
+       if let Some(body)=body{cmd.args(["-H","Content-Type: application/json","--data-binary",body]);}
+       let output=cmd.arg(format!("https://localhost:{}{path}",addr.port())).output().unwrap();
+       assert!(output.status.success(),"curl transport failed: {}",String::from_utf8_lossy(&output.stderr));
+       String::from_utf8(output.stdout).unwrap()
+    };
+    let path="/api/cluster/v1/heartbeat";let body=serde_json::to_string(&e).unwrap();
+    assert_eq!(curl("/healthz",None,None,false),"200");
+    assert_eq!(curl(path,None,Some(&body),true),"403");
+    assert_eq!(curl(path,Some("other"),Some(&body),true),"403");
+    assert_eq!(curl(path,Some("peer"),Some(&body),false),"204");
+    assert_eq!(curl(path,Some("peer"),Some(&body),false),"403");
+    assert_eq!(curl(path,Some("peer"),Some(&"x".repeat(4097)),false),"413");
+    e.sequence=2;sign_peer(&mut e,&seed).unwrap();
+    assert_eq!(curl(path,Some("peer"),Some(&serde_json::to_string(&e).unwrap()),false),"204");
+    assert_eq!(db.query_one("SELECT sequence FROM mb_peer_heartbeat",&[]).unwrap().get::<_,i64>(0),2);
+    server.abort();runtime.block_on(async{let _=server.await;});
+    println!("PASS real single HTTPS listener browser health, verified TLS peer heartbeat, spoof and replay rejection, bounded payload");
+ }
+}
