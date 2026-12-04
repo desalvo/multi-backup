@@ -1,4 +1,4 @@
-# Multi Backup r388 — complete status matrix
+# Multi Backup r390 — complete status matrix
 
 37 legacy runtime providers + 53 approved expansion providers. R=READY (bounded compiled scope), R*=READY (signed Linux x86_64 local admin task only), PV=Preview (experimental, see evidence basis), L=lab_verified (not READY), C=candidate, PL=Planned, —=not applicable. The expansion matrix is not a signed runtime catalog. The exact compiled catalog will be validated by the source-bound CI export.
 
@@ -100,7 +100,7 @@
 | InfluxDB | PV | — | — | PV |
 | Active Directory / Samba AD | PV | — | — | PV |
 | OpenStack Cinder / Glance / Nova | R* | — | — | R* |
-| Hyper-V | C | — | — | C |
+| Hyper-V | R* | — | — | R* |
 | XCP-ng / XenServer | PV | — | — | PV |
 | Docker / Podman / OCI volumes | R* | — | — | R* |
 | OCI registry / Harbor | R* | — | — | R* |
@@ -116,7 +116,7 @@ Evidence and per-provider scope: `PROVIDER_EXPANSION_BACKLOG.json`. Full combine
 
 ## Dynamic migration
 
-90 providers / 284 roles. 59 independent dynamic candidates / 170 roles (23 with prior scoped lab evidence), plus 31 explicit legacy bridge candidates / 108 scoped roles; no fully static legacy provider, 2 iCloud, 2 HDFS and 2 AFS write roles still static; all 90 providers have a module; no planned expansion roles remain, all 102 previously Candidate expansion roles are now experimental Preview with source-bound CI evidence; migration states remain candidate until actual service qualification. Expansion: 62 ready_scoped (SQLite, Redis RDB, etcd, OpenLDAP MDB, raw-disk, libvirt, RDX-class media, Restic/Borg 1.x, HTTPS, explicit FTPS, single-writer Swift, local Azurite, MongoDB archive handoff, loop-mounted ext4 media, OpenZFS and Btrfs full trusted snapshots, rsync, Ceph RADOS, ClickHouse single-table Native handoff), 0 lab_verified, 92 preview, 2 candidate, 0 planned. Historical legacy 94 READY / 34 Preview remains unchanged. No production dynamic_qualified. See `PLUGIN_DYNAMIC_MIGRATION.json`.
+90 providers / 284 roles. 59 independent dynamic candidates / 170 roles (23 with prior scoped lab evidence), plus 31 explicit legacy bridge candidates / 108 scoped roles; no fully static legacy provider, 2 iCloud, 2 HDFS and 2 AFS write roles still static; all 90 providers have a module; no planned expansion roles remain, all 102 previously Candidate expansion roles are now experimental Preview with source-bound CI evidence; migration states remain candidate until actual service qualification. Expansion: 64 ready_scoped (SQLite, Redis RDB, etcd, OpenLDAP MDB, raw-disk, libvirt, RDX-class media, Restic/Borg 1.x, HTTPS, explicit FTPS, single-writer Swift, local Azurite, MongoDB archive handoff, loop-mounted ext4 media, OpenZFS and Btrfs full trusted snapshots, rsync, Ceph RADOS, ClickHouse single-table Native handoff), 0 lab_verified, 92 preview, 0 candidate, 0 planned. Historical legacy 94 READY / 34 Preview remains unchanged. No production dynamic_qualified. See `PLUGIN_DYNAMIC_MIGRATION.json`.
 
 ## r384 experimental Preview evidence
 
@@ -137,3 +137,7 @@ Eight roles promoted: container, registry, bitbucket, openstack B-In/R-Out; inde
 ## r388 — RC requirements and corrected inventory
 
 156 READY (94 historic +62 scoped), 126 Preview, 2 Candidate (Hyper-V changed source), 0 Planned. 90 modules; 278/284 signed candidates-or-better, 31 legacy bridges and 6 static roles; no production dynamic_qualified. All 90 independent signed modules and all 284 READY roles, complete production cluster/UI and independent AgID assessment required before RC. No downgrade of security gates.
+
+## r390 qualification
+
+158 READY (94 historic +64 scoped), 126 Preview, 0 Candidate/Planned. Hyper-V B-In/R-Out: genuine 9 MiB VHDX signed roundtrip and independent QEMU byte verification PASS in r388 dedicated job 145435804679. No VSS, full VM restore, or production qualification. HDFS r389 adds two internal candidate implementations, but broker continues to deny the two write roles; migration counts unchanged. Obsolete r385 matrix Hyper-V test still has an 8 MiB cap; preserve existing exact fixture pins until other four modules are requalified against consolidated fixture. No production gate bypass.

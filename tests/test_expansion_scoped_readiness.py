@@ -89,6 +89,17 @@ class ScopedReady(unittest.TestCase):
             p=copy.deepcopy(next(x for x in items if x["id"]==pid))
             p["scoped_readiness"]["source_blobs"].pop("scripts/ci/native-artifact-reimport-r385.sh")
             with self.subTest(provider=pid),self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
+    def test_vhdx_dedicated_native_sources_and_marker_required(self):
+        items=json.loads((ROOT/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_text())["proposals"]
+        p=next(x for x in items if x["id"]=="hyperv")
+        self.assertTrue(gate.validate_scoped_ready(p,ROOT))
+        for path in ("rust/plugins/hyperv/src/adapter.rs","scripts/ci/hyperv-reimport-r387.sh",".github/workflows/hyperv-reimport-r387.yml"):
+            item=copy.deepcopy(p)
+            item["scoped_readiness"]["source_blobs"].pop(path)
+            with self.subTest(path=path),self.assertRaises(ValueError):gate.validate_scoped_ready(item,ROOT)
+        item=copy.deepcopy(p)
+        item["scoped_readiness"]["runs"][0]["log_marker"]="PASS synthetic fixture"
+        with self.assertRaises(ValueError):gate.validate_scoped_ready(item,ROOT)
     def test_no_promotion_without_both_real_labs(self):
         for kind in ("native_provider","hardened_server"):
             p=copy.deepcopy(self.p)

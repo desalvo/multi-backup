@@ -77,6 +77,12 @@ def validate_scoped_ready(p,root=ROOT):
                          "scripts/ci/native-artifact-reimport-r385.sh",".github/workflows/native-artifact-reimport-r385.yml"})
         if native["run_id"]!=server["run_id"] or native["job_id"]!=server["job_id"] or native.get("log_marker")!=f"PASS {p['id']} genuine native artifact export and independent import/content verification; bounded signed handoff only; no remote service qualification":
             raise ValueError("Missing exact independent native reimport evidence")
+    if p["id"]=="hyperv":
+        required.update({"rust/plugins/database-snapshot-common/linux.rs","rust/plugins/hyperv/src/adapter.rs",
+                         "scripts/ci/signed-admin-media-fixture.sh","scripts/ci/hyperv-reimport-r387.sh",
+                         ".github/workflows/hyperv-reimport-r387.yml"})
+        if native["run_id"]!=server["run_id"] or native["job_id"]!=server["job_id"] or native.get("log_marker")!="PASS hyperv genuine native artifact export and independent import/content verification; bounded signed handoff only; no remote service qualification":
+            raise ValueError("Missing exact independent VHDX native reimport evidence")
     if p["id"]=="clickhouse":
         required.update({"rust/plugins/database-snapshot-common/linux.rs","scripts/ci/signed-admin-task-fixture.sh",
                          "scripts/ci/signed-admin-media-fixture.sh","scripts/ci/native-archive-expansion-live.sh",
@@ -87,7 +93,7 @@ def validate_scoped_ready(p,root=ROOT):
         fixture,extra=network[p["id"]]
         required.update({"scripts/ci/signed-admin-task-fixture.sh","scripts/ci/signed-admin-media-fixture.sh",
                          f"scripts/ci/{fixture}-live.sh",f".github/workflows/{fixture}-live.yml",*extra})
-    if not isinstance(blobs,dict) or not required<=set(blobs) or not any(k.startswith("scripts/ci/") and (k not in required or k=="scripts/ci/rdx-restic-live.sh" or (p["id"]=="rsync" and k=="scripts/ci/ssh-live-bidirectional-r206.sh") or (p["id"]=="mongodb" and k=="scripts/ci/mongodb-live.sh") or (p["id"]=="rados" and k=="scripts/ci/rados-object-field.sh") or (p["id"]=="clickhouse" and k=="scripts/ci/native-archive-expansion-live.sh") or (p["id"] in {"container","registry","bitbucket","openstack"} and k=="scripts/ci/native-artifact-reimport-r385.sh") or (p["id"] in network and k==f"scripts/ci/{network[p['id']][0]}-live.sh")) for k in blobs) or not any(k.startswith(".github/workflows/") for k in blobs):
+    if not isinstance(blobs,dict) or not required<=set(blobs) or not any(k.startswith("scripts/ci/") and (k not in required or k=="scripts/ci/rdx-restic-live.sh" or (p["id"]=="rsync" and k=="scripts/ci/ssh-live-bidirectional-r206.sh") or (p["id"]=="mongodb" and k=="scripts/ci/mongodb-live.sh") or (p["id"]=="rados" and k=="scripts/ci/rados-object-field.sh") or (p["id"]=="clickhouse" and k=="scripts/ci/native-archive-expansion-live.sh") or (p["id"] in {"container","registry","bitbucket","openstack"} and k=="scripts/ci/native-artifact-reimport-r385.sh") or (p["id"]=="hyperv" and k=="scripts/ci/hyperv-reimport-r387.sh") or (p["id"] in network and k==f"scripts/ci/{network[p['id']][0]}-live.sh")) for k in blobs) or not any(k.startswith(".github/workflows/") for k in blobs):
         raise ValueError("Incomplete scoped source traceability")
     for name,expected in blobs.items():
         path=root/name

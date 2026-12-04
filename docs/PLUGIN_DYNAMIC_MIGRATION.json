@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r389",
+  "revision": "r390",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -1413,9 +1413,10 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/hyperv",
-      "dynamic_field_evidence": null,
+      "dynamic_field_evidence": "r384 Preview: exact r383 b644c7eb505ee4654812ecfcc3adea4f20e660bc run 47426197219 job 145367228351 PASS (signed_artifact_handoff); six-target module contract 47426196778 PASS. Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.; r387 job 145429334465 failed because real QEMU VHDX was 9 MiB. r388 provider-specific 16 MiB cap and new implementation invalidate old Preview evidence; temporarily candidate pending exact CI.; exact r388 9a84879e8df2b92b166bafc903b62b1d96cc681d run 47446093979 job 145435804679 independently PASS with 9437184-byte genuine VHDX, both hardened role markers and independent QEMU byte comparison. Scoped READY only. Old r385 matrix still fails its obsolete 8 MiB Hyper-V fixture; no gate bypass.",
       "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .vhdx artifact, <=16 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: one offline VHDX disk export, redundant header/region signatures only; no VSS, differencing validation or VM import. No full service qualification.",
-      "native_contract_evidence": "Historical r383 bounded handoff only; new provider-specific source needs exact requalification."
+      "native_contract_evidence": "r388 isolated signed Linux x86_64 native VHDX acceptance PASS; six-target contract not all complete.",
+      "operational_readiness": "ready_scoped: Linux x86_64 local admin signed tasks only, see scoped_readiness. No dynamic_qualified."
     },
     {
       "id": "libvirt",
