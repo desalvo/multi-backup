@@ -14,7 +14,7 @@ fn validate_archive(data:&[u8])->Res<()>{
  let mut seen=BTreeSet::new();let mut total=0u64;let mut db=false;let mut repos=false;
  let mut buffer=zeroize::Zeroizing::new([0u8;65536]);
  for i in 0..archive.len(){
-    let mut entry=archive.by_index(i)?;let n=entry.name().to_owned();
+    let mut entry=archive.by_index(i)?;let n=entry.name()?.into_owned();
     if !adapter::safe_member(&n)||!seen.insert(n.trim_end_matches('/').to_owned()){
         return Err("Unsafe or duplicate ZIP entry".into());
     }

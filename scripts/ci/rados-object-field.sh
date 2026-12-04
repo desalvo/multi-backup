@@ -59,25 +59,40 @@ spec:
 YAML
 kubectl apply -f "$W/rados-client.yaml"
 kubectl -n rook-ceph wait --for=condition=Ready pod/"$POD" --timeout=300s
-# The host builds Rust on Ubuntu 24.04 (glibc 2.39). Run client
-# binaries on the same ABI, with distro-provided librados and Python
-# rather than changing the real Ceph server daemons or ignoring a loader error.
-client bash -lc '
+# Match the host glibc ABI AND support modern CephX aes256k keys.
+# Noble's default Squid 19.2.3 cannot decode those keys. Pin the
+# signed upstream Tentacle 20.2.5 client, never weaken cluster ciphers.
+kubectl -n rook-ceph exec -i "$POD" -- bash -s <<'CLIENT_SETUP'
  set -euo pipefail
  export DEBIAN_FRONTEND=noninteractive
  apt-get update -qq
- apt-get install -y --no-install-recommends python3-rados python3-argon2 jq openssl age curl ca-certificates
- /usr/bin/python3 -I -c "import rados, argon2"
+ apt-get install -y --no-install-recommends ca-certificates curl gnupg
+ install -d -m 0755 /etc/apt/keyrings
+ curl --fail --silent --show-error --proto '=https' --tlsv1.2 --retry 3 https://download.ceph.com/keys/release.asc -o /tmp/ceph-release.asc
+ fingerprint=$(gpg --batch --show-keys --with-colons /tmp/ceph-release.asc | awk -F: '$1=="pub"{n++} $1=="fpr" && !f{f=$10} END{if(n!=1)exit 1;print f}')
+ test "$fingerprint" = 08B73419AC32B4E966C1A330E84AC2C0460F3994
+ gpg --batch --dearmor -o /etc/apt/keyrings/ceph-release.gpg /tmp/ceph-release.asc
+ chmod 0644 /etc/apt/keyrings/ceph-release.gpg
+ printf '%s\n' 'deb [signed-by=/etc/apt/keyrings/ceph-release.gpg] https://download.ceph.com/debian-tentacle/ noble main' > /etc/apt/sources.list.d/ceph.list
+ apt-get update -qq
+ apt-get install -y --no-install-recommends python3-rados=20.2.5-1noble librados2=20.2.5-1noble python3-argon2 jq openssl age
+ test "$(dpkg-query -W -f='${Version}' python3-rados)" = 20.2.5-1noble
+ /usr/bin/python3 -I -c 'import rados, argon2'
  getconf GNU_LIBC_VERSION
  umask 077;mkdir -m 700 /tmp/mb-rados
  mkdir -p /tmp/mb-rados/rust-server/target/debug /tmp/mb-rados/scripts/ci
-'
+CLIENT_SETUP
 
 # All real credentials remain in the disposable cluster; never print them.
 for entry in source:r:source archive:rw:archive reader:r:archive recovery:rw:recovery;do
  IFS=: read -r ID CAP NS <<< "$entry"
- tool ceph auth get-or-create "client.mb-rados-$ID" mon 'allow r' osd "allow $CAP pool=$POOL namespace=$NS" >/dev/null
- tool ceph auth get-key "client.mb-rados-$ID" | kubectl -n rook-ceph exec -i "$POD" -- bash -c "umask 077;cat > /tmp/mb-rados/$ID.key"
+ tool ceph auth get-or-create "client.mb-rados-$ID" --key-type aes256k mon 'allow r' osd "allow $CAP pool=$POOL namespace=$NS" >/dev/null
+ # Mask disposable credentials before any client logs can expose them.
+ key=$(tool ceph auth get-key "client.mb-rados-$ID")
+ test -n "$key"
+ printf '::add-mask::%s\n' "$key"
+ printf '%s\n' "$key" | kubectl -n rook-ceph exec -i "$POD" -- bash -c "umask 077;cat > /tmp/mb-rados/$ID.key"
+ unset key
  jq -n --arg fsid "$FSID" --arg pool "$POOL" --argjson pool_id "$POOLID" --arg namespace "$NS" \
     --arg client "client.mb-rados-$ID" --argjson monitors "$MONS" --arg key_file "/tmp/mb-rados/$ID.key" \
     '{fsid:$fsid,pool:$pool,pool_id:$pool_id,namespace:$namespace,client:$client,monitors:$monitors,key_file:$key_file}' \

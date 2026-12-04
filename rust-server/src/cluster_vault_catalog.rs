@@ -199,6 +199,13 @@ pub mod retention;
     retention::release(&mut db,reader,"vault","stripe",new_lease.token,2).unwrap();
     assert!(retention::authorize_read(&mut db,reader,"vault","stripe",new_lease.token,2).is_err());
     assert!(retention::renew(&mut db,reader,"vault","stripe",new_lease.token,60).is_err());
+    // Simulate an apparent future deadline after clock rollback: explicit
+    // release is irreversible independently of the wall-clock deadline.
+    db.execute("UPDATE mb_vault_reader_leases SET expires_at=clock_timestamp()+interval '1 hour' WHERE token=$1",&[&new_lease.token.to_string()]).unwrap();
+    assert!(retention::authorize_read(&mut db,reader,"vault","stripe",new_lease.token,2).is_err());
+    assert!(retention::renew(&mut db,reader,"vault","stripe",new_lease.token,60).is_err());
+    retention::release(&mut db,reader,"vault","stripe",new_lease.token,2).unwrap();
+    assert_eq!(db.query_one("SELECT count(*) FROM mb_vault_reader_leases WHERE released",&[]).unwrap().get::<_,i64>(0),1);
     // Fixture-only time advancement by expiring the old token.
     db.execute("UPDATE mb_vault_reader_leases SET expires_at=clock_timestamp()-interval '1 second' WHERE generation=1",&[]).unwrap();
     assert!(retention::renew(&mut db,reader,"vault","stripe",old_lease.token,60).is_err());

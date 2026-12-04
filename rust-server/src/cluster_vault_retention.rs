@@ -14,9 +14,10 @@ CREATE TABLE IF NOT EXISTS mb_vault_reader_grants(
 CREATE TABLE IF NOT EXISTS mb_vault_reader_leases(
  token text PRIMARY KEY CHECK(length(token)=36),vault text NOT NULL,stripe text NOT NULL,generation bigint NOT NULL,
  cluster_epoch bigint NOT NULL CHECK(cluster_epoch>0),principal text NOT NULL,
- expires_at timestamptz NOT NULL,
+ expires_at timestamptz NOT NULL,released boolean NOT NULL DEFAULT false,
  FOREIGN KEY(vault,stripe,generation) REFERENCES mb_vault_generations(vault,stripe,generation)
 );
+ALTER TABLE mb_vault_reader_leases ADD COLUMN IF NOT EXISTS released boolean NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS mb_vault_lease_generation ON mb_vault_reader_leases(vault,stripe,generation,expires_at);
 CREATE TABLE IF NOT EXISTS mb_vault_retention(
  vault text NOT NULL,stripe text NOT NULL,generation bigint NOT NULL,not_before timestamptz NOT NULL,
@@ -69,7 +70,7 @@ pub fn acquire(db:&mut Client,r:Reader<'_>,vault:&str,stripe:&str,seconds:i32)->
  reader_grant(&mut tx,r,vault,stripe)?;
  let generation:i64=tx.query_one("SELECT generation FROM mb_vault_heads WHERE vault=$1 AND stripe=$2 FOR SHARE",&[&vault,&stripe])?.get(0);
  let token=Uuid::new_v4();let token_text=token.to_string();
- let expires_unix=tx.query_one("INSERT INTO mb_vault_reader_leases(token,vault,stripe,generation,cluster_epoch,principal,expires_at)
+ let expires_unix:i64=tx.query_one("INSERT INTO mb_vault_reader_leases(token,vault,stripe,generation,cluster_epoch,principal,expires_at)
  VALUES($1,$2,$3,$4,$5,$6,clock_timestamp()+make_interval(secs=>$7::integer))
  RETURNING floor(extract(epoch FROM expires_at))::bigint",&[&token_text,&vault,&stripe,&generation,&r.epoch,&r.principal,&seconds])?.get(0);
  tx.commit()?;super::super::reconcile::confirm_replay(db,required)?;
@@ -83,7 +84,7 @@ pub fn renew(db:&mut Client,r:Reader<'_>,vault:&str,stripe:&str,token:Uuid,secon
  reader_grant(&mut tx,r,vault,stripe)?;
  tx.query_one("SELECT generation FROM mb_vault_heads WHERE vault=$1 AND stripe=$2 FOR SHARE",&[&vault,&stripe])?;
  let row=tx.query_opt("UPDATE mb_vault_reader_leases l SET expires_at=clock_timestamp()+make_interval(secs=>$1::integer)
- WHERE token=$2 AND vault=$3 AND stripe=$4 AND cluster_epoch=$5 AND principal=$6 AND expires_at>clock_timestamp()
+ WHERE token=$2 AND vault=$3 AND stripe=$4 AND cluster_epoch=$5 AND principal=$6 AND NOT released AND expires_at>clock_timestamp()
  AND NOT EXISTS(SELECT 1 FROM mb_vault_retirement_candidates c WHERE c.vault=l.vault AND c.stripe=l.stripe AND c.generation=l.generation)
  RETURNING generation,floor(extract(epoch FROM expires_at))::bigint",
  &[&seconds,&token_text,&vault,&stripe,&r.epoch,&r.principal])?.ok_or("Lease expired, retired or not owned")?;
@@ -105,7 +106,7 @@ pub fn authorize_read(db:&mut Client,r:Reader<'_>,vault:&str,stripe:&str,token:U
  let token_text=token.to_string();
  let row=tx.query_opt("SELECT floor(extract(epoch FROM expires_at))::bigint FROM mb_vault_reader_leases l
  WHERE token=$1 AND vault=$2 AND stripe=$3 AND generation=$4 AND cluster_epoch=$5 AND principal=$6
- AND expires_at>clock_timestamp() AND floor(extract(epoch FROM expires_at))>floor(extract(epoch FROM clock_timestamp()))
+ AND NOT released AND expires_at>clock_timestamp() AND floor(extract(epoch FROM expires_at))>floor(extract(epoch FROM clock_timestamp()))
  AND NOT EXISTS(SELECT 1 FROM mb_vault_retirement_candidates c WHERE c.vault=l.vault AND c.stripe=l.stripe AND c.generation=l.generation)
  FOR SHARE",&[&token_text,&vault,&stripe,&generation,&r.epoch,&r.principal])?.ok_or("Live exact owned reader lease required")?;
  let expires_unix=row.get(0);tx.commit()?;Ok(Lease{token,generation,expires_unix})
@@ -120,7 +121,7 @@ pub fn release(db:&mut Client,r:Reader<'_>,vault:&str,stripe:&str,token:Uuid,gen
  reader_grant(&mut tx,r,vault,stripe)?;
  tx.query_one("SELECT generation FROM mb_vault_heads WHERE vault=$1 AND stripe=$2 FOR SHARE",&[&vault,&stripe])?;
  let token_text=token.to_string();
- let changed=tx.execute("UPDATE mb_vault_reader_leases SET expires_at=LEAST(expires_at,clock_timestamp())
+ let changed=tx.execute("UPDATE mb_vault_reader_leases SET released=true,expires_at=LEAST(expires_at,clock_timestamp())
  WHERE token=$1 AND vault=$2 AND stripe=$3 AND generation=$4 AND cluster_epoch=$5 AND principal=$6",
  &[&token_text,&vault,&stripe,&generation,&r.epoch,&r.principal])?;
  if changed!=1{return Err("Exact owned reader lease required".into());}
@@ -140,7 +141,7 @@ pub fn observe_retirement(db:&mut Client,a:Authority<'_>,vault:&str,stripe:&str,
  let policy=tx.query_opt("SELECT legal_hold,not_before<=clock_timestamp() FROM mb_vault_retention
  WHERE vault=$1 AND stripe=$2 AND generation=$3 FOR SHARE",&[&vault,&stripe,&generation])?.ok_or("Explicit retention policy required")?;
  if policy.get::<_,bool>(0)||!policy.get::<_,bool>(1){return Err("Retention or legal hold blocks retirement".into());}
- let active:i64=tx.query_one("SELECT count(*) FROM mb_vault_reader_leases WHERE vault=$1 AND stripe=$2 AND generation=$3 AND expires_at>clock_timestamp()",
+ let active:i64=tx.query_one("SELECT count(*) FROM mb_vault_reader_leases WHERE vault=$1 AND stripe=$2 AND generation=$3 AND NOT released AND expires_at>clock_timestamp()",
     &[&vault,&stripe,&generation])?.get(0);
  if active!=0{return Err("Active reader lease blocks retirement".into());}
  let changed=tx.execute("INSERT INTO mb_vault_retirement_candidates(vault,stripe,generation,observed_head,cluster_epoch,controller)
