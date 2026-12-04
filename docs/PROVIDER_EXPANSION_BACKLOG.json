@@ -2696,11 +2696,14 @@
         }
       },
       "next_lab": {
-        "revision": "r385",
+        "revision": "r386",
         "workflow": ".github/workflows/native-artifact-reimport-r385.yml",
         "script": "scripts/ci/native-artifact-reimport-r385.sh",
-        "scope": "Genuine native tool artifact export, signed CLI/admin handoff, independent import and content check; not full provider/service field qualification",
-        "status": "pending_exact_ci"
+        "scope": "Independent matrix job per provider; native tool export, signed CLI/admin handoff, independent import/content check; not full provider/service qualification",
+        "status": "pending_exact_ci",
+        "previous_run": 47438876294,
+        "previous_job": 145411044829,
+        "previous_observation": "Not reached in combined job"
       }
     },
     {
@@ -2765,11 +2768,14 @@
         }
       },
       "next_lab": {
-        "revision": "r385",
+        "revision": "r386",
         "workflow": ".github/workflows/native-artifact-reimport-r385.yml",
         "script": "scripts/ci/native-artifact-reimport-r385.sh",
-        "scope": "Genuine native tool artifact export, signed CLI/admin handoff, independent import and content check; not full provider/service field qualification",
-        "status": "pending_exact_ci"
+        "scope": "Independent matrix job per provider; native tool export, signed CLI/admin handoff, independent import/content check; not full provider/service qualification",
+        "status": "pending_exact_ci",
+        "previous_run": 47438876294,
+        "previous_job": 145411044829,
+        "previous_observation": "Not reached in combined job"
       }
     },
     {
@@ -2966,11 +2972,14 @@
         }
       },
       "next_lab": {
-        "revision": "r385",
+        "revision": "r386",
         "workflow": ".github/workflows/native-artifact-reimport-r385.yml",
         "script": "scripts/ci/native-artifact-reimport-r385.sh",
-        "scope": "Genuine native tool artifact export, signed CLI/admin handoff, independent import and content check; not full provider/service field qualification",
-        "status": "pending_exact_ci"
+        "scope": "Independent matrix job per provider; native tool export, signed CLI/admin handoff, independent import/content check; not full provider/service qualification",
+        "status": "pending_exact_ci",
+        "previous_run": 47438876294,
+        "previous_job": 145411044829,
+        "previous_observation": "All Docker native and per-role hardened route PASS markers present, but combined job failed later; no READY promotion until independently successful job"
       }
     },
     {
@@ -3035,11 +3044,14 @@
         }
       },
       "next_lab": {
-        "revision": "r385",
+        "revision": "r386",
         "workflow": ".github/workflows/native-artifact-reimport-r385.yml",
         "script": "scripts/ci/native-artifact-reimport-r385.sh",
-        "scope": "Genuine native tool artifact export, signed CLI/admin handoff, independent import and content check; not full provider/service field qualification",
-        "status": "pending_exact_ci"
+        "scope": "Independent matrix job per provider; native tool export, signed CLI/admin handoff, independent import/content check; not full provider/service qualification",
+        "status": "pending_exact_ci",
+        "previous_run": 47438876294,
+        "previous_job": 145411044829,
+        "previous_observation": "Signed routes passed, Skopeo archive ownership extraction failed; corrected private layout extraction pending test"
       }
     },
     {
@@ -3224,11 +3236,14 @@
         }
       },
       "next_lab": {
-        "revision": "r385",
+        "revision": "r386",
         "workflow": ".github/workflows/native-artifact-reimport-r385.yml",
         "script": "scripts/ci/native-artifact-reimport-r385.sh",
-        "scope": "Genuine native tool artifact export, signed CLI/admin handoff, independent import and content check; not full provider/service field qualification",
-        "status": "pending_exact_ci"
+        "scope": "Independent matrix job per provider; native tool export, signed CLI/admin handoff, independent import/content check; not full provider/service qualification",
+        "status": "pending_exact_ci",
+        "previous_run": 47438876294,
+        "previous_job": 145411044829,
+        "previous_observation": "Not reached in combined job"
       }
     },
     {
@@ -3581,7 +3596,7 @@
   },
   "approved_on": "2026-12-03",
   "approval": "All proposed providers and roles approved by project owner; preserve scope and prioritization.",
-  "last_review_revision": "r385",
+  "last_review_revision": "r386",
   "status_definitions": {
     "planned": "Approved but not yet implemented",
     "candidate": "Native/CLI candidate; exact role qualification incomplete",

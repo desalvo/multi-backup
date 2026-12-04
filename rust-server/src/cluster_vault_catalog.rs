@@ -273,5 +273,74 @@ pub mod reshard;
     assert!(mapped(&mut db,src_lease.token,dst_lease.token).is_err());
     retention::release(&mut db,reader,"vault","stripe",src_lease.token,2).unwrap();
     println!("PASS physical EC mapped ciphertext read via two exact leases, original digest, tamper and revocation denial");
+
+    // Actual mTLS leased shard read, on the same HTTPS listener as health.
+    // Wire identity is independently bound to an enrolled node and a
+    // namespaced reader grant, never a caller-provided principal.
+    {
+      use multi_backup_core::cluster_transport::{Channel,PeerEnvelope,sign_peer,peer_public_key,Endpoint,Network,HeartbeatClient,SequenceStore,shard_wire::LeasedRead};
+      use rustls::pki_types::{CertificateDer,PrivateKeyDer};
+      use sha2::{Digest,Sha256};
+      use std::sync::Arc;
+      let cert_dir=std::path::Path::new(&socket).parent().unwrap();
+      let cert=|name:&str|CertificateDer::from(std::fs::read(cert_dir.join(format!("{name}.der"))).unwrap());
+      let private=|name:&str|PrivateKeyDer::try_from(std::fs::read(cert_dir.join(format!("{name}-key.der"))).unwrap()).unwrap();
+      let pin=hex::encode(Sha256::digest(cert("peer").as_ref()));
+      let target=&new.manifest.shards[0].target;
+      let local=target.node_id.clone();
+      let receipt=vault::storage::expected_receipt(&new,"vault","stripe",2,0,&key).unwrap();
+      let shard_index=all.iter().position(|x|x==&target.storage_id).unwrap();
+      let receiver=Arc::new(Store::open(&dirs[shard_index].path().canonicalize().unwrap(),target.clone()).unwrap());
+      db.batch_execute(super::super::peer::SCHEMA).unwrap();
+      db.batch_execute(super::super::https::shard::SCHEMA).unwrap();
+      db.execute("INSERT INTO mb_peer_control VALUES(true,'c1',1,2)",&[]).unwrap();
+      let peer_key=peer_public_key(&[9;32]).unwrap().to_vec();
+      let server_key=peer_public_key(&[8;32]).unwrap().to_vec();
+      db.execute("INSERT INTO mb_peer_enrolled VALUES('peer-reader','boot',1,$1,$2,true),($3,'server-boot',1,$4,$5,true)",&[&peer_key,&pin,&local,&server_key,&"a".repeat(64)]).unwrap();
+      db.execute("INSERT INTO mb_shard_grants VALUES('peer-reader',$1,1,'vault','stripe',2,0,$2,$3,$4,true,false)",&[&local,&receipt.storage_id,&i64::try_from(receipt.bytes).unwrap(),&receipt.sha256]).unwrap();
+      db.execute("INSERT INTO mb_vault_reader_grants VALUES('vault','stripe',1,'peer:peer-reader',true)",&[]).unwrap();
+      let peer_reader=retention::Reader{cluster:"c1",epoch:1,principal:"peer:peer-reader"};
+      let lease=retention::acquire(&mut db,peer_reader,"vault","stripe",120).unwrap();
+      let req=LeasedRead{lease:lease.token.to_string(),expected:receipt.clone()};
+      let mut wrong=req.clone();wrong.lease=src_lease.token.to_string();
+      let sock=socket.clone();let node=local.clone();
+      let route=super::super::https::shard::leased_routes(Arc::new(move|actual,e,body|{
+        let mut connection=Client::connect(&format!("host={sock} port=25432 dbname=postgres sslmode=disable connect_timeout=5"),postgres::NoTls)?;
+        connection.batch_execute("SET search_path TO mb_vault_fixture; SET statement_timeout='30s'")?;
+        super::super::https::shard::receive_leased(&mut connection,&node,actual,e,body,"key1",&key,&receiver)
+      }));
+      let app=axum::Router::new().route("/healthz",axum::routing::get(||async{"ok"})).merge(route);
+      let acceptor=super::super::https::PeerAcceptor::new(vec![cert("ca")],vec![cert("server")],private("server")).unwrap();
+      let listener=std::net::TcpListener::bind("127.0.0.1:0").unwrap();listener.set_nonblocking(true).unwrap();let addr=listener.local_addr().unwrap();
+      let rt=tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+      let server=rt.block_on(async{let server=axum_server::from_tcp(listener).unwrap().acceptor(acceptor);tokio::spawn(async move{server.serve(app.into_make_service()).await.unwrap();})});
+      let endpoint=Endpoint{origin:format!("https://localhost:{}",addr.port()),network:Network::Wan,allow_wan:true};
+      let client=|name:&str|HeartbeatClient::new(&endpoint,&local,vec![cert("ca")],vec![cert(name)],private(name)).unwrap();
+      let t=tempfile::tempdir_in(cert_dir).unwrap();let root=t.path().canonicalize().unwrap();
+      let mut counter=SequenceStore::init(&root,"c1","peer-reader",1,[8;32]).unwrap();
+      let clock:i64=db.query_one("SELECT floor(extract(epoch FROM clock_timestamp()))::bigint",&[]).unwrap().get(0);
+      assert!(client("other").leased_shard(&mut counter,"boot",clock as u64,&[9;32],&req).is_err());
+      assert!(client("peer").leased_shard(&mut counter,"boot",clock as u64,&[9;32],&wrong).is_err());
+      assert_eq!(client("peer").leased_shard(&mut counter,"boot",clock as u64,&[9;32],&req).unwrap(),old_shards[0]);
+      // A stale counter cannot replay a valid signed request.
+      let body=req.encode().unwrap();
+      let mut e=PeerEnvelope{cluster:"c1".into(),sender:"peer-reader".into(),recipient:local.clone(),boot_id:"boot".into(),epoch:1,channel:Channel::VaultShard,sequence:3,issued_at:clock as u64,body_sha256:hex::encode(Sha256::digest(&body)),signature:String::new()};
+      sign_peer(&mut e,&[9;32]).unwrap();
+      let store=&stores[&receipt.storage_id];
+      assert!(super::super::https::shard::receive_leased(&mut db,&local,&pin,&e,&body,"key1",&key,store).is_err());
+      db.execute("UPDATE mb_shard_grants SET can_read=false",&[]).unwrap();
+      assert!(client("peer").leased_shard(&mut counter,"boot",clock as u64,&[9;32],&req).is_err());
+      db.execute("UPDATE mb_shard_grants SET can_read=true",&[]).unwrap();
+      db.execute("UPDATE mb_vault_reader_grants SET enabled=false WHERE principal='peer:peer-reader'",&[]).unwrap();
+      assert!(client("peer").leased_shard(&mut counter,"boot",clock as u64,&[9;32],&req).is_err());
+      db.execute("UPDATE mb_vault_reader_grants SET enabled=true WHERE principal='peer:peer-reader'",&[]).unwrap();
+      assert_eq!(client("peer").leased_shard(&mut counter,"boot",clock as u64,&[9;32],&req).unwrap(),old_shards[0]);
+      retention::release(&mut db,peer_reader,"vault","stripe",lease.token,2).unwrap();
+      assert!(client("peer").leased_shard(&mut counter,"boot",clock as u64,&[9;32],&req).is_err());
+      assert_eq!(db.query_one("SELECT sequence FROM mb_shard_wire_cursor",&[]).unwrap().get::<_,i64>(0),7);
+      server.abort();rt.block_on(async{let _=server.await;});
+      println!("PASS physical mTLS leased shard read, exact catalog/peer/lease, replay and revocation denial, no unleased fallback");
+    }
+
  }
 }

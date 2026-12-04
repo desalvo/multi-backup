@@ -8,15 +8,15 @@ test "$(id -u)" -ne 0
 PG=/usr/lib/postgresql/16/bin
 for bin in initdb pg_ctl pg_basebackup pg_verifybackup psql;do test -x "$PG/$bin";done
 W=$(mktemp -d)
-P="$W/primary";S="$W/standby";T="$W/standby-two";R="$W/replacement"
+P="$W/primary";S="$W/standby";T="$W/standby-two";R="$W/replacement";R2="$W/replacement-two"
 cleanup(){
- for d in "$W/tunnel-standby" "$R" "$T" "$S" "$P";do
+ for d in "$W/tunnel-standby" "$R2" "$R" "$T" "$S" "$P";do
   if test -f "$d/postmaster.pid";then "$PG/pg_ctl" -D "$d" -m immediate -w stop >/dev/null 2>&1 || true;fi
  done
  rm -rf "$W"
 }
 trap cleanup EXIT
-mkdir -m 700 "$W/primary-sock" "$W/standby-sock" "$W/standby-two-sock" "$W/replacement-sock" "$W/tunnel-standby-sock"
+mkdir -m 700 "$W/primary-sock" "$W/standby-sock" "$W/standby-two-sock" "$W/replacement-sock" "$W/replacement-two-sock" "$W/tunnel-standby-sock"
 # Fixture uses its own CA. The private key and database are never uploaded.
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=MB isolated PG CI CA' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' -keyout "$W/ca.key" -out "$W/ca.pem" >/dev/null 2>&1
 openssl req -new -newkey rsa:2048 -nodes -subj '/CN=localhost' -keyout "$W/server.key" -out "$W/server.csr" >/dev/null 2>&1
@@ -127,13 +127,14 @@ for pair in 'standby 25433' 'standby-two 25435';do
  wait_sql "$name" "$port" 'SELECT generation FROM mb_vault_fixture.mb_vault_heads WHERE stripe=$$stripe$$' 2
  wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_generations' 3
  wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_activation_audit' 1
- wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases' 4
- wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases WHERE expires_at<=clock_timestamp()' 4
- wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases WHERE released' 3
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases' 5
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases WHERE expires_at<=clock_timestamp()' 5
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases WHERE released' 4
  wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_retirement_candidates' 1
  wait_sql "$name" "$port" 'SELECT generation FROM mb_vault_fixture.mb_vault_heads WHERE stripe=$$resharded$$' 3
  wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reshard_batches' 1
  wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reshard_mapping' 2
+ wait_sql "$name" "$port" 'SELECT sequence FROM mb_vault_fixture.mb_shard_wire_cursor' 7
  wait_sql "$name" "$port" 'SELECT legal_hold FROM mb_vault_fixture.mb_vault_retention' t
 done
 echo 'PASS EC repair catalog head and history independently replayed on two physical standbys'
@@ -165,10 +166,18 @@ if "$PG/pg_ctl" -D "$P" status >/dev/null 2>&1;then echo 'FAIL old primary still
 test "$(sql standby 25433 -c 'SELECT pg_is_in_recovery()')" = f
 test "$(sql standby 25433 -c 'SELECT marker FROM mb_ha_fixture WHERE id=1')" = acknowledged
 test "$(sql standby 25433 -c 'SELECT head_seq FROM mb_offline_fixture.mb_sync_peers')" = 3
-sql standby 25433 -c "INSERT INTO mb_ha_fixture VALUES (2,3,'replacement')" >/dev/null
+# Restore the minimum topology of primary + TWO verified synchronous
+# replicas before acknowledging a new application write. Never restart
+# or erase the stopped old primary or standby data directory.
 seed "$R" 25433 mb_replacement 25434 replacement
-wait_sql standby 25433 "SELECT count(*) FROM pg_stat_replication r JOIN pg_stat_ssl s USING(pid) WHERE r.application_name='mb_replacement' AND r.state='streaming' AND s.ssl" 1
+seed "$R2" 25433 mb_replacement_two 25437 replacement-two
+wait_sql standby 25433 "SELECT count(*) FROM pg_stat_replication r JOIN pg_stat_ssl s USING(pid) WHERE r.application_name IN ('mb_replacement','mb_replacement_two') AND r.state='streaming' AND s.ssl" 2
+sql standby 25433 -c "ALTER SYSTEM SET synchronous_standby_names='ANY 2 (mb_replacement,mb_replacement_two)'" >/dev/null
+sql standby 25433 -c 'SELECT pg_reload_conf()' >/dev/null
+wait_sql standby 25433 "SELECT count(*) FROM pg_stat_replication r JOIN pg_stat_ssl s USING(pid) WHERE r.application_name IN ('mb_replacement','mb_replacement_two') AND r.sync_state='quorum' AND r.state='streaming' AND s.ssl" 2
+sql standby 25433 -c "SET statement_timeout='30s'; SET synchronous_commit=remote_apply; INSERT INTO mb_ha_fixture VALUES (2,3,'replacement');" >/dev/null
 wait_sql replacement 25434 "SELECT string_agg(marker,',' ORDER BY id) FROM mb_ha_fixture" acknowledged,replacement
+wait_sql replacement-two 25437 "SELECT string_agg(marker,',' ORDER BY id) FROM mb_ha_fixture" acknowledged,replacement
 wait_sql replacement 25434 'SELECT count(*) FROM mb_offline_fixture.mb_sync_events' 3
 wait_sql replacement 25434 'SELECT policy_revision FROM mb_policy_fixture.mb_managed_db_policy' 4
 wait_sql replacement 25434 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_policy_audit' 3
@@ -185,17 +194,24 @@ wait_sql replacement 25434 'SELECT sequence FROM mb_https_fixture.mb_shard_wire_
 wait_sql replacement 25434 'SELECT generation FROM mb_vault_fixture.mb_vault_heads WHERE stripe=$$stripe$$' 2
 wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_generations' 3
 wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_activation_audit' 1
-wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases' 4
-wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases WHERE expires_at<=clock_timestamp()' 4
-wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases WHERE released' 3
+wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases' 5
+wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases WHERE expires_at<=clock_timestamp()' 5
+wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases WHERE released' 4
 wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_retirement_candidates' 1
 wait_sql replacement 25434 'SELECT generation FROM mb_vault_fixture.mb_vault_heads WHERE stripe=$$resharded$$' 3
 wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reshard_batches' 1
 wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reshard_mapping' 2
+wait_sql replacement 25434 'SELECT sequence FROM mb_vault_fixture.mb_shard_wire_cursor' 7
 wait_sql replacement 25434 'SELECT legal_hold FROM mb_vault_fixture.mb_vault_retention' t
-sql standby 25433 -c "ALTER SYSTEM SET synchronous_standby_names='ANY 1 (mb_replacement)'" >/dev/null
-sql standby 25433 -c 'SELECT pg_reload_conf()' >/dev/null
-wait_sql standby 25433 "SELECT count(*) FROM pg_stat_replication WHERE application_name='mb_replacement' AND sync_state='quorum'" 1
+wait_sql replacement-two 25437 'SELECT sequence FROM mb_vault_fixture.mb_shard_wire_cursor' 7
+wait_sql replacement-two 25437 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases WHERE released' 4
+wait_sql replacement-two 25437 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reshard_mapping' 2
+wait_sql replacement-two 25437 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_intent_endorsements' 3
+wait_sql replacement-two 25437 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_placement_intents WHERE withdrawn_at IS NOT NULL' 1
+if sql replacement-two 25437 -c "UPDATE mb_ha_fixture SET marker='forbidden' WHERE id=2" >/dev/null 2>&1;then echo 'FAIL replacement standby accepted write';exit 1;fi
 sql standby 25433 -c "SET statement_timeout='30s'; SET synchronous_commit=remote_apply; UPDATE mb_ha_fixture SET acl_revision=4 WHERE id=2;" >/dev/null
 test "$(sql replacement 25434 -c 'SELECT acl_revision FROM mb_ha_fixture WHERE id=2')" = 4
-echo 'PASS controlled PostgreSQL promotion after old writer shutdown, replacement verified seed and synchronous catch-up; automatic distributed failover not qualified'
+test "$(sql replacement-two 25437 -c 'SELECT acl_revision FROM mb_ha_fixture WHERE id=2')" = 4
+test ! -e "$P/postmaster.pid"
+if "$PG/pg_ctl" -D "$P" status >/dev/null 2>&1;then echo 'FAIL old primary restarted';exit 1;fi
+echo 'PASS controlled PostgreSQL promotion after old writer shutdown, two verified replacement seeds, minimum three-copy topology before acknowledged application writes; automatic distributed failover not qualified'

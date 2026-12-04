@@ -255,7 +255,9 @@
         "rust-server/src/cluster_https.rs",
         "rust/src/cluster_sender.rs",
         "scripts/ci/native-artifact-reimport-r385.sh",
-        ".github/workflows/native-artifact-reimport-r385.yml"
+        ".github/workflows/native-artifact-reimport-r385.yml",
+        "rust/src/cluster_shard_wire.rs",
+        "rust-server/src/cluster_shard_https.rs"
       ],
       "review": null
     },
@@ -417,7 +419,9 @@
         "rust-server/src/cluster_https.rs",
         "rust/src/cluster_sender.rs",
         "scripts/ci/native-artifact-reimport-r385.sh",
-        ".github/workflows/native-artifact-reimport-r385.yml"
+        ".github/workflows/native-artifact-reimport-r385.yml",
+        "rust/src/cluster_shard_wire.rs",
+        "rust-server/src/cluster_shard_https.rs"
       ],
       "review": null
     },
@@ -635,7 +639,9 @@
         "rust-server/src/cluster_https.rs",
         "rust/src/cluster_sender.rs",
         "scripts/ci/native-artifact-reimport-r385.sh",
-        ".github/workflows/native-artifact-reimport-r385.yml"
+        ".github/workflows/native-artifact-reimport-r385.yml",
+        "rust/src/cluster_shard_wire.rs",
+        "rust-server/src/cluster_shard_https.rs"
       ],
       "review": null
     },

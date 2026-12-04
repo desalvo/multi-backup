@@ -160,6 +160,20 @@ impl HeartbeatClient{
     if raw.len()>max{return Err("Oversized shard response".into());}
     command.verify_response(&raw)?;Ok(raw)
  }
+ /// Read a bounded ciphertext shard through an explicit owned reader lease.
+ /// No fallback to the unleased experimental shard route.
+ pub fn leased_shard(&self,counter:&mut SequenceStore,boot_id:&str,issued_at:u64,seed:&[u8;32],request:&super::shard_wire::LeasedRead)->Res<Vec<u8>>{
+    let body=request.encode()?;
+    let e=counter.reserve(&self.recipient,boot_id,issued_at,seed,Channel::VaultShard,&body)?;
+    let header=hex::encode(serde_json::to_vec(&e)?);
+    if header.len()>4096{return Err("Lease envelope exceeds bound".into());}
+    let mut url=self.url.clone();url.set_path("/api/cluster/v1/vault-shard-read");
+    let response=self.agent.post(url.as_str()).set("Content-Type","application/octet-stream")
+      .set("X-MB-Peer-Envelope",&header).send_bytes(&body).map_err(|_|"Leased shard read not acknowledged")?;
+    if response.status()!=200{return Err("Unexpected leased shard response".into());}
+    let mut raw=Vec::new();response.into_reader().take(request.expected.bytes as u64+1).read_to_end(&mut raw)?;
+    request.verify_response(&raw)?;Ok(raw)
+ }
  /// Send an advisory placement review on the same HTTPS origin. Every
  /// retry reserves a fresh durable sequence; never executes a plan.
  pub fn endorse_placement(&self,counter:&mut SequenceStore,boot_id:&str,issued_at:u64,seed:&[u8;32],vote:&super::PlacementVote)->Res<super::PlacementReview>{

@@ -141,7 +141,27 @@ case "$KIND" in
    docker image load -i "$W/admin-recovered.tar"
    docker image tag "$TAG" "$RESTORED"
   else
-   skopeo copy "oci-archive:$W/admin-recovered.tar:proof" "docker-daemon:$RESTORED"
+   # Extract only the exact regular files into a new private layout,
+   # ignoring archive ownership (Skopeo oci-archive attempts chown).
+   python3 - "$W" <<'PY'
+import pathlib,sys,tarfile
+r=pathlib.Path(sys.argv[1]); dest=r/"recovered-layout"
+dest.mkdir(mode=0o700)
+with tarfile.open(r/"admin-recovered.tar","r:") as archive:
+    seen=set()
+    for m in archive:
+        n=pathlib.PurePosixPath(m.name)
+        if not m.isfile() or n.is_absolute() or ".." in n.parts or m.name in seen:
+            raise ValueError("unexpected OCI archive entry")
+        if m.name not in ("oci-layout","index.json") and not (len(n.parts)==3 and n.parts[:2]==("blobs","sha256") and len(n.name)==64 and all(c in "0123456789abcdef" for c in n.name)):
+            raise ValueError("unexpected OCI layout path")
+        seen.add(m.name)
+        p=dest/n; p.parent.mkdir(parents=True,exist_ok=True)
+        with p.open("xb") as out:
+            out.write(archive.extractfile(m).read(8388609))
+        if p.stat().st_size!=m.size: raise ValueError("OCI size mismatch")
+PY
+   skopeo copy "oci:$W/recovered-layout:proof" "docker-daemon:$RESTORED"
   fi
   docker image inspect --format '{{json .RootFS.Layers}}' "$RESTORED" > "$W/recovered-layers.json"
   cmp "$W/layers.json" "$W/recovered-layers.json"

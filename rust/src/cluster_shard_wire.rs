@@ -59,3 +59,37 @@ impl Command{
     assert!(read.verify_response(b"bad").is_err());
  }
 }
+
+/// Separate lease-bound read request. No publish command, key, storage path
+/// or reader identity may be provided by the caller. The signed envelope
+/// binds both the exact receipt and canonical lease UUID.
+#[derive(Clone,Debug,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LeasedRead{pub lease:String,pub expected:Receipt}
+impl LeasedRead{
+ pub fn encode(&self)->Res<Vec<u8>>{
+    if self.lease.len()!=36||!self.lease.bytes().enumerate().all(|(i,b)|if matches!(i,8|13|18|23){b==b'-'}else{b.is_ascii_digit()||matches!(b,b'a'..=b'f')}){
+      return Err("Canonical reader lease UUID required".into());
+    }
+    Command{op:Operation::Read,expected:self.expected.clone()}.validate(b"")?;
+    let raw=serde_json::to_vec(self)?;if raw.len()>MAX_META{return Err("Lease request exceeds bound".into());}Ok(raw)
+ }
+ pub fn decode(body:&[u8])->Res<Self>{
+    if body.len()>MAX_META{return Err("Lease request exceeds bound".into());}
+    let r:Self=serde_json::from_slice(body)?;
+    if r.encode()?.as_slice()!=body{return Err("Noncanonical lease request".into());}Ok(r)
+ }
+ pub fn verify_response(&self,body:&[u8])->Res<()>{
+    Command{op:Operation::Read,expected:self.expected.clone()}.verify_response(body)
+ }
+}
+#[cfg(test)]mod leased_tests{
+ use super::*;
+ #[test]fn canonical_lease_read(){
+    let r=LeasedRead{lease:"00000000-0000-4000-8000-000000000001".into(),expected:Receipt{vault:"v".into(),stripe:"s".into(),epoch:2,slot:1,storage_id:"d".into(),bytes:3,sha256:hex::encode(Sha256::digest(b"abc"))}};
+    let body=r.encode().unwrap();assert!(LeasedRead::decode(&body).is_ok());assert!(r.verify_response(b"abc").is_ok());
+    let mut bad=r.clone();bad.lease="wrong".into();assert!(bad.encode().is_err());assert!(r.verify_response(b"bad").is_err());
+    let mut extra=body.clone();extra.push(b' ');assert!(LeasedRead::decode(&extra).is_err());
+    assert!(Command::decode(&body).is_err());
+ }
+}

@@ -1,4 +1,4 @@
-# Multi Backup r385 — complete status matrix
+# Multi Backup r386 — complete status matrix
 
 37 legacy runtime providers + 53 approved expansion providers. R=READY (bounded compiled scope), R*=READY (signed Linux x86_64 local admin task only), PV=Preview (experimental, see evidence basis), L=lab_verified (not READY), C=candidate, PL=Planned, —=not applicable. The expansion matrix is not a signed runtime catalog. The exact compiled catalog will be validated by the source-bound CI export.
 
@@ -125,3 +125,7 @@ All 102 expansion Preview roles are bounded experiments, not production qualific
 ## r385 acceptance extension
 
 New genuine tool-produced artifact reimport fixture for container, registry, Bitbucket bundle, OpenStack QCOW2 and Hyper-V VHDX (10 roles). Independent Docker load/export, Skopeo OCI import, Git clone/fsck, QEMU raw conversion and exact content checks after signed CLI/admin handoff. No external service/account or hypervisor orchestration qualification. Exact CI pending; no state promotion.
+
+## r386 qualification progress
+
+r385 native reimport job 145411044829: Docker native export/reimport and both protected routes passed, but the combined job failed at Skopeo archive chown. No READY promotion from a failed job. r386 avoids archive ownership restoration with an exact regular-file private OCI layout and splits all five provider labs into independent fail-fast-disabled matrix jobs. All 10 roles remain Preview pending successful job evidence. 136 total Preview roles remain; real accounts/services and residual legacy bridges remain release gates.

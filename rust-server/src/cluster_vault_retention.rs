@@ -48,7 +48,7 @@ fn authority(tx:&mut Transaction<'_>,cluster:&str,epoch:i64,controller:Option<&s
     controller.is_some_and(|c|c!=ctl.get::<_,String>(2)){return Err("Current authority required".into());}
  let required:i32=ctl.get(3);
  let pg=tx.query_one("SELECT pg_is_in_recovery(),current_setting('synchronous_standby_names'),
-    (SELECT count(DISTINCT NULLIF(application_name,'')) FROM pg_stat_replication WHERE state='streaming' AND sync_state IN ('sync','quorum'))",&[])?;
+    (SELECT count(DISTINCT NULLIF(application_name,'')) FROM pg_stat_replication r JOIN pg_stat_ssl s USING(pid) WHERE r.state='streaming' AND s.ssl AND r.sync_state IN ('sync','quorum'))",&[])?;
  if pg.get::<_,bool>(0)||pg.get::<_,String>(1).trim().is_empty()||pg.get::<_,i64>(2)<i64::from(required){
     return Err("Synchronous lease protection unavailable".into());
  }
