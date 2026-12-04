@@ -26,6 +26,10 @@ pub(crate) mod peer;
 #[path="cluster_https.rs"]
 #[allow(dead_code)] // Isolated tested listener candidate; not legacy startup.
 pub(crate) mod https;
+#[cfg(unix)]
+#[path="cluster_vault_catalog.rs"]
+#[allow(dead_code)] // Explicit isolated candidate; not a production authority.
+pub(crate) mod vault_catalog;
 const SCHEMA:&str=r#"
 CREATE TABLE IF NOT EXISTS mb_cluster_oidc_pending (
   state_sha256 TEXT PRIMARY KEY,

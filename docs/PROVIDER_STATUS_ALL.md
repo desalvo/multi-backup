@@ -1,4 +1,4 @@
-# Multi Backup r373 — complete status matrix
+# Multi Backup r374 — complete status matrix
 
 37 legacy runtime providers + 53 approved expansion providers. R=READY (bounded compiled scope), R*=READY (signed Linux x86_64 local admin task only), PV=Preview, L=lab_verified (not READY), C=candidate, PL=Planned, —=not applicable. The expansion matrix is not a signed runtime catalog. The exact compiled catalog will be validated by the source-bound CI export.
 
@@ -67,7 +67,7 @@
 | Box | C | C | C | C |
 | Seafile | C | C | C | C |
 | XRootD / EOS | C | C | C | C |
-| MongoDB | C | — | — | C |
+| MongoDB | R* | — | — | R* |
 | Redis / Valkey | R* | — | — | R* |
 | Microsoft SQL Server | PL | — | — | PL |
 | SQLite | R* | — | — | R* |
@@ -116,4 +116,4 @@ Evidence and per-provider scope: `PROVIDER_EXPANSION_BACKLOG.json`. Full combine
 
 ## Dynamic migration
 
-90 providers / 284 roles. 34 independent dynamic candidates / 106 roles (23 with prior scoped lab evidence), plus 31 explicit legacy bridge candidates / 108 scoped roles; no fully static legacy provider, 2 iCloud, 2 HDFS and 2 AFS write roles still static; 25 planned providers / 64 roles. Expansion: 30 ready_scoped (SQLite, Redis RDB, etcd, OpenLDAP MDB, raw-disk, libvirt, RDX-class media, Restic/Borg 1.x, HTTPS, explicit FTPS, single-writer Swift, local Azurite), 20 lab_verified, 42 candidate, 64 planned. Historical legacy 94 READY / 34 Preview remains unchanged. No production dynamic_qualified. See `PLUGIN_DYNAMIC_MIGRATION.json`.
+90 providers / 284 roles. 34 independent dynamic candidates / 106 roles (23 with prior scoped lab evidence), plus 31 explicit legacy bridge candidates / 108 scoped roles; no fully static legacy provider, 2 iCloud, 2 HDFS and 2 AFS write roles still static; 25 planned providers / 64 roles. Expansion: 32 ready_scoped (SQLite, Redis RDB, etcd, OpenLDAP MDB, raw-disk, libvirt, RDX-class media, Restic/Borg 1.x, HTTPS, explicit FTPS, single-writer Swift, local Azurite, MongoDB archive handoff), 20 lab_verified, 40 candidate, 64 planned. Historical legacy 94 READY / 34 Preview remains unchanged. No production dynamic_qualified. See `PLUGIN_DYNAMIC_MIGRATION.json`.

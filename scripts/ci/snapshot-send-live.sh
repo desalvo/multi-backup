@@ -9,6 +9,7 @@ W=$(mktemp -d)
 POOL="mbci-$RANDOM-$$"
 LOOP="";DST_LOOP="";NATIVE_LOOP=""
 cleanup(){
+ if declare -F mb_server_stop >/dev/null;then mb_server_stop;fi
  if [ "$KIND" = zfs ];then
   # Only the randomly named pool created by this fixture.
   if [ -e "$W/pool-created" ];then zpool destroy "$POOL";fi
@@ -65,17 +66,23 @@ else
 fi
 SHA=$(sha256sum "$W/reference.stream" | cut -d' ' -f1);BYTES=$(stat -c %s "$W/reference.stream")
 source scripts/ci/signed-task-fixture.sh
+source scripts/ci/signed-admin-media-fixture.sh
 MB_TASK_ROOT="$W"; MB_TASK_ID="$KIND"
 MB_TASK_HOST="$(realpath rust/target/debug/multi-backup-plugin-host)"
 mb_sign_fixture "$KIND" "rust/target/release/libmulti_backup_plugin_${KIND}.so" "$W"
+POSITIVE_RUNNER=mb_task
+if [ "${MB_HARDENED_TEST:-0}" = 1 ];then
+ mb_server_start
+ POSITIVE_RUNNER=mb_media_task
+fi
 backup(){
- mb_task b-in "$(jq -n --arg profile "$1" --argjson bytes "$BYTES" --arg sha "$2" --arg recipient "$(age-keygen -y "$W/key")" --arg destination "$W/snapshot.age" '{profile:$profile,bytes:$bytes,sha256:$sha,recipient:$recipient,destination:$destination}')"
+ "${MB_TASK_RUNNER:-mb_task}" b-in "$(jq -n --arg profile "$1" --argjson bytes "$BYTES" --arg sha "$2" --arg recipient "$(age-keygen -y "$W/key")" --arg destination "$W/snapshot.age" '{profile:$profile,bytes:$bytes,sha256:$sha,recipient:$recipient,destination:$destination}')"
 }
 if backup "$W/wrong.json" "$SHA" >/dev/null 2>&1;then echo 'FAIL wrong snapshot identity';exit 1;fi
 if [ "$KIND" = btrfs ] && backup "$W/writable.json" "$SHA" >/dev/null 2>&1;then echo 'FAIL writable subvolume';exit 1;fi
 if backup "$W/profile.json" "$(printf '%064d' 0)" >/dev/null 2>&1;then echo 'FAIL wrong SHA';exit 1;fi
 test ! -e "$W/snapshot.age"
-backup "$W/profile.json" "$SHA" > "$W/receipt.json"
+MB_TASK_RUNNER="$POSITIVE_RUNNER" backup "$W/profile.json" "$SHA" > "$W/receipt.json"
 age -d -i "$W/key" "$W/snapshot.age" | cmp "$W/reference.stream" -
 if backup "$W/profile.json" "$SHA" >/dev/null 2>&1;then echo 'FAIL duplicate';exit 1;fi
 if [ "$KIND" = btrfs ];then
@@ -124,21 +131,21 @@ age-keygen -o "$W/wrong-age" >/dev/null 2>&1
 CSHA=$(sha256sum "$W/snapshot.age"|cut -d' ' -f1);CBYTES=$(stat -c %s "$W/snapshot.age")
 CONFIRM="NEW-SNAPSHOT-ARCHIVE:$KIND:$IDENT:$DEV:$INO:snapshot-full.age"
 upload(){
- mb_task b-out "$(jq -n --arg profile "$1" --arg archive "$W/snapshot.age" --arg identity "$2" --argjson bytes "$CBYTES" --arg sha "$CSHA" --arg confirm "$3" '{profile:$profile,filename:"snapshot-full.age",archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:$confirm}')"
+ "${MB_TASK_RUNNER:-mb_task}" b-out "$(jq -n --arg profile "$1" --arg archive "$W/snapshot.age" --arg identity "$2" --argjson bytes "$CBYTES" --arg sha "$CSHA" --arg confirm "$3" '{profile:$profile,filename:"snapshot-full.age",archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:$confirm}')"
 }
 if upload "$W/wrong-archive.json" "$W/key" "$CONFIRM" >/dev/null 2>&1;then echo 'FAIL wrong archive inode';exit 1;fi
 if upload "$W/archive.json" "$W/wrong-age" "$CONFIRM" >/dev/null 2>&1;then echo 'FAIL wrong age key';exit 1;fi
 if upload "$W/archive.json" "$W/key" WRONG >/dev/null 2>&1;then echo 'FAIL wrong confirmation';exit 1;fi
 test ! -e "$ROOT/multi-backup-archives/snapshot-full.age"
-upload "$W/archive.json" "$W/key" "$CONFIRM" > "$W/bout.json"
+MB_TASK_RUNNER="$POSITIVE_RUNNER" upload "$W/archive.json" "$W/key" "$CONFIRM" > "$W/bout.json"
 cmp "$W/snapshot.age" "$ROOT/multi-backup-archives/snapshot-full.age"
 if upload "$W/archive.json" "$W/key" "$CONFIRM" >/dev/null 2>&1;then echo 'FAIL overwrite';exit 1;fi
 recover(){
- mb_task r-in "$(jq -n --arg profile "$W/archive.json" --argjson bytes "$CBYTES" --arg sha "$CSHA" --arg identity "$1" --arg destination "$W/recovered.age" '{profile:$profile,filename:"snapshot-full.age",bytes:$bytes,sha256:$sha,identity:$identity,destination:$destination}')"
+ "${MB_TASK_RUNNER:-mb_task}" r-in "$(jq -n --arg profile "$W/archive.json" --argjson bytes "$CBYTES" --arg sha "$CSHA" --arg identity "$1" --arg destination "$W/recovered.age" '{profile:$profile,filename:"snapshot-full.age",bytes:$bytes,sha256:$sha,identity:$identity,destination:$destination}')"
 }
 if recover "$W/wrong-age" >/dev/null 2>&1;then echo 'FAIL wrong recovery identity';exit 1;fi
 test ! -e "$W/recovered.age"
-recover "$W/key" > "$W/rin.json"
+MB_TASK_RUNNER="$POSITIVE_RUNNER" recover "$W/key" > "$W/rin.json"
 cmp "$W/snapshot.age" "$W/recovered.age"
 age -d -i "$W/key" "$W/recovered.age" | cmp "$W/reference.stream" -
 if recover "$W/key" >/dev/null 2>&1;then echo 'FAIL overwrite R-In';exit 1;fi
@@ -167,7 +174,7 @@ else
  RCONF="NEW-BTRFS-RECEIVE:$NF:snap:$UUID"
 fi
 restore(){
- mb_task r-out "$(jq -n --arg profile "$W/target.json" --arg archive "$W/recovered.age" --arg identity "$1" --argjson bytes "$BYTES" --arg sha "$2" --argjson cbytes "$CBYTES" --arg csha "$CSHA" --arg confirm "$3" '{profile:$profile,archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,ciphertext_bytes:$cbytes,ciphertext_sha256:$csha,confirm:$confirm}')"
+ "${MB_TASK_RUNNER:-mb_task}" r-out "$(jq -n --arg profile "$W/target.json" --arg archive "$W/recovered.age" --arg identity "$1" --argjson bytes "$BYTES" --arg sha "$2" --argjson cbytes "$CBYTES" --arg csha "$CSHA" --arg confirm "$3" '{profile:$profile,archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,ciphertext_bytes:$cbytes,ciphertext_sha256:$csha,confirm:$confirm}')"
 }
 if restore "$W/wrong-age" "$SHA" "$RCONF" >/dev/null 2>&1;then echo 'FAIL wrong key native R-Out';exit 1;fi
 if restore "$W/key" "$(printf '%064d' 0)" "$RCONF" >/dev/null 2>&1;then echo 'FAIL wrong digest native R-Out';exit 1;fi
@@ -177,7 +184,7 @@ if [ "$KIND" = zfs ];then
 else
  test -z "$(find "$W/native-receive" -mindepth 1 -print -quit)"
 fi
-restore "$W/key" "$SHA" "$RCONF" > "$W/rout.json"
+MB_TASK_RUNNER="$POSITIVE_RUNNER" restore "$W/key" "$SHA" "$RCONF" > "$W/rout.json"
 jq -e '.native_full_receive and .create_only and .age_authenticated_before_receive and (.plaintext_spool|not)' "$W/rout.json"
 if restore "$W/key" "$SHA" "$RCONF" >/dev/null 2>&1;then echo 'FAIL duplicate native restore';exit 1;fi
 if [ "$KIND" = zfs ];then
@@ -199,3 +206,5 @@ cmp "$SOURCE/nested/text" "$NEW/nested/text"
 test "$(stat -c %a "$NEW/nested/text")" = 640
 test "$(stat -c %i "$NEW/nested/text")" = "$(stat -c %i "$NEW/hardlink")"
 echo "PASS genuine $KIND native plugin all four roles with trusted full receive, source GUID/UUID, independent content and duplicate refusal"
+
+if [ "${MB_HARDENED_TEST:-0}" = 1 ];then mb_server_stop;fi

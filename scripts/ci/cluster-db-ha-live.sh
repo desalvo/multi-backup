@@ -118,6 +118,14 @@ for pair in 'standby 25433' 'standby-two 25435';do
  wait_sql "$name" "$port" 'SELECT sequence FROM mb_peer_fixture.mb_peer_heartbeat' 2
 done
 echo 'PASS durable peer replay cursor independently read on two physical standbys'
+MB_OFFLINE_TEST_SOCKET="$W/primary-sock" cargo test --locked --manifest-path rust-server/Cargo.toml cluster::vault_catalog::tests::physical_pg_repair_activation -- --ignored --exact --nocapture
+for pair in 'standby 25433' 'standby-two 25435';do
+ read -r name port <<< "$pair"
+ wait_sql "$name" "$port" 'SELECT generation FROM mb_vault_fixture.mb_vault_heads' 2
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_generations' 2
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_activation_audit' 1
+done
+echo 'PASS EC repair catalog head and history independently replayed on two physical standbys'
 MB_OFFLINE_TEST_SOCKET="$W/primary-sock" cargo test --locked --manifest-path rust-server/Cargo.toml cluster::https::tests::physical_pg_https_heartbeat -- --ignored --exact --nocapture
 for pair in 'standby 25433' 'standby-two 25435';do
  read -r name port <<< "$pair"
@@ -160,6 +168,9 @@ wait_sql replacement 25434 'SELECT sequence FROM mb_https_fixture.mb_sync_wire_c
 wait_sql replacement 25434 'SELECT completed FROM mb_https_fixture.mb_sync_jobs' t
 wait_sql replacement 25434 'SELECT marker FROM mb_https_fixture.mb_tunnel_wal_proof WHERE id=1' after-reconnect
 wait_sql replacement 25434 'SELECT sequence FROM mb_https_fixture.mb_shard_wire_cursor' 17
+wait_sql replacement 25434 'SELECT generation FROM mb_vault_fixture.mb_vault_heads' 2
+wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_generations' 2
+wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_activation_audit' 1
 sql standby 25433 -c "ALTER SYSTEM SET synchronous_standby_names='ANY 1 (mb_replacement)'" >/dev/null
 sql standby 25433 -c 'SELECT pg_reload_conf()' >/dev/null
 wait_sql standby 25433 "SELECT count(*) FROM pg_stat_replication WHERE application_name='mb_replacement' AND sync_state='quorum'" 1

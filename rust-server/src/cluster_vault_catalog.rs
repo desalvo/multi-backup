@@ -1,0 +1,162 @@
+//! Transactional immutable repair activation candidate. This is not a
+//! distributed fencing service: the caller MUST be the independently
+//! fenced, authenticated controller and provision exact catalog grants.
+//! No public HTTP route, delete, GC, or automatic schema migration.
+use multi_backup_core::cluster_vault::{SignedManifest,Target,storage::{Receipt,expected_receipt}};
+use postgres::Client;
+use serde_json::Value;
+use sha2::{Digest,Sha256};
+type Res<T>=Result<T,Box<dyn std::error::Error+Send+Sync>>;
+pub const SCHEMA:&str=r#"
+CREATE TABLE IF NOT EXISTS mb_vault_repair_authority(
+ singleton boolean PRIMARY KEY CHECK(singleton),cluster_id text NOT NULL,
+ cluster_epoch bigint NOT NULL CHECK(cluster_epoch>0),controller text NOT NULL,
+ sync_required integer NOT NULL CHECK(sync_required BETWEEN 1 AND 16),enabled boolean NOT NULL
+);
+CREATE TABLE IF NOT EXISTS mb_vault_generations(
+ vault text NOT NULL,stripe text NOT NULL,generation bigint NOT NULL CHECK(generation>0),
+ manifest jsonb NOT NULL,key_id text NOT NULL,
+ PRIMARY KEY(vault,stripe,generation)
+);
+CREATE TABLE IF NOT EXISTS mb_vault_heads(
+ vault text NOT NULL,stripe text NOT NULL,generation bigint NOT NULL,
+ PRIMARY KEY(vault,stripe),FOREIGN KEY(vault,stripe,generation) REFERENCES mb_vault_generations(vault,stripe,generation)
+);
+CREATE TABLE IF NOT EXISTS mb_vault_repair_grants(
+ vault text NOT NULL,stripe text NOT NULL,cluster_epoch bigint NOT NULL,controller text NOT NULL,
+ enabled boolean NOT NULL,PRIMARY KEY(vault,stripe,cluster_epoch,controller)
+);
+CREATE TABLE IF NOT EXISTS mb_vault_activation_audit(
+ vault text NOT NULL,stripe text NOT NULL,generation bigint NOT NULL,
+ prior_generation bigint NOT NULL CHECK(prior_generation>0),cluster_epoch bigint NOT NULL,
+ controller text NOT NULL,manifest_sha256 text NOT NULL CHECK(length(manifest_sha256)=64),
+ committed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY(vault,stripe,generation),
+ FOREIGN KEY(vault,stripe,generation) REFERENCES mb_vault_generations(vault,stripe,generation),
+ CHECK(generation>prior_generation)
+);
+"#;
+#[derive(Clone,Copy)]
+pub struct Authority<'a>{pub cluster:&'a str,pub epoch:i64,pub controller:&'a str}
+fn digest(data:&[u8])->String{hex::encode(Sha256::digest(data))}
+/// Re-verify every target from a trusted transport; do not accept receipts
+/// or precomputed hashes supplied by a remote request as readback evidence.
+/// A failed or ambiguous transaction NEVER deletes a staged generation.
+pub fn activate<F>(db:&mut Client,authority:Authority<'_>,old:&SignedManifest,new:&SignedManifest,
+    key_id:&str,key:&[u8;32],mut read:F)->Res<u64>
+where F:FnMut(&Target,&Receipt)->Res<Vec<u8>>{
+ let a=&old.manifest;let b=&new.manifest;
+ if authority.epoch<=0||authority.cluster.is_empty()||authority.controller.is_empty()||
+    key_id.is_empty()||key_id.len()>128||a.vault!=b.vault||a.stripe!=b.stripe||
+    a.epoch==0||b.epoch<=a.epoch||a.profile!=b.profile||a.shard_size!=b.shard_size||
+    a.shards.len()!=b.shards.len()||a.shards.iter().zip(&b.shards).any(|(x,y)|x.length!=y.length||x.sha256!=y.sha256)||
+    b.shard_size.checked_mul(b.shards.len()).is_none_or(|n|n>64*1024*1024){
+    return Err("Not a bounded content-preserving repair".into());
+ }
+ let prior=i64::try_from(a.epoch)?;let next=i64::try_from(b.epoch)?;
+ // Authenticate both manifests and bind exact generations before I/O.
+ for slot in 0..b.shards.len(){
+    expected_receipt(old,&a.vault,&a.stripe,a.epoch,slot,key)?;
+    expected_receipt(new,&a.vault,&a.stripe,b.epoch,slot,key)?;
+ }
+ let mut tx=db.transaction()?;
+ tx.batch_execute("SET LOCAL synchronous_commit='remote_apply'; SET LOCAL statement_timeout='30s'; SET LOCAL lock_timeout='10s'")?;
+ let ctl=tx.query_one("SELECT cluster_id,cluster_epoch,controller,sync_required,enabled FROM mb_vault_repair_authority WHERE singleton FOR SHARE",&[])?;
+ if ctl.get::<_,String>(0)!=authority.cluster||ctl.get::<_,i64>(1)!=authority.epoch||
+    ctl.get::<_,String>(2)!=authority.controller||!ctl.get::<_,bool>(4){return Err("Current fenced controller required".into());}
+ let required:i32=ctl.get(3);
+ let pg=tx.query_one("SELECT pg_is_in_recovery(),current_setting('synchronous_standby_names'),
+    (SELECT count(DISTINCT NULLIF(application_name,'')) FROM pg_stat_replication WHERE state='streaming' AND sync_state IN ('sync','quorum'))",&[])?;
+ if pg.get::<_,bool>(0)||pg.get::<_,String>(1).trim().is_empty()||pg.get::<_,i64>(2)<i64::from(required){
+    return Err("Synchronous catalog protection unavailable".into());
+ }
+ let grant=tx.query_opt("SELECT enabled FROM mb_vault_repair_grants WHERE vault=$1 AND stripe=$2 AND cluster_epoch=$3 AND controller=$4 FOR SHARE",
+    &[&a.vault,&a.stripe,&authority.epoch,&authority.controller])?.ok_or("Exact repair grant required")?;
+ if !grant.get::<_,bool>(0){return Err("Repair grant revoked".into());}
+ let head:i64=tx.query_one("SELECT generation FROM mb_vault_heads WHERE vault=$1 AND stripe=$2 FOR UPDATE",&[&a.vault,&a.stripe])?.get(0);
+ if head!=prior&&head!=next{return Err("Stale generation or competing repair".into());}
+ let row=tx.query_one("SELECT manifest,key_id FROM mb_vault_generations WHERE vault=$1 AND stripe=$2 AND generation=$3 FOR SHARE",&[&a.vault,&a.stripe,&prior])?;
+ if row.get::<_,Value>(0)!=serde_json::to_value(old)?||row.get::<_,String>(1)!=key_id{return Err("Authoritative prior manifest mismatch".into());}
+ let new_json=serde_json::to_value(new)?;
+ // Check actual readback on every slot under the current exact authority.
+ for (slot,s) in b.shards.iter().enumerate(){
+    let r=expected_receipt(new,&a.vault,&a.stripe,b.epoch,slot,key)?;
+    let data=read(&s.target,&r)?;
+    if data.len()!=r.bytes||digest(&data)!=r.sha256{return Err("Independent full target readback required".into());}
+ }
+ let manifest_hash=digest(&serde_json::to_vec(new)?);
+ if head==next{
+    let existing=tx.query_one("SELECT manifest,key_id FROM mb_vault_generations WHERE vault=$1 AND stripe=$2 AND generation=$3",&[&a.vault,&a.stripe,&next])?;
+    let audit=tx.query_one("SELECT prior_generation,manifest_sha256 FROM mb_vault_activation_audit WHERE vault=$1 AND stripe=$2 AND generation=$3",&[&a.vault,&a.stripe,&next])?;
+    if existing.get::<_,Value>(0)!=new_json||existing.get::<_,String>(1)!=key_id||audit.get::<_,i64>(0)!=prior||audit.get::<_,String>(1)!=manifest_hash{
+        return Err("Conflicting committed generation".into());
+    }
+ }else{
+    tx.execute("INSERT INTO mb_vault_generations(vault,stripe,generation,manifest,key_id) VALUES($1,$2,$3,$4,$5)",&[&a.vault,&a.stripe,&next,&new_json,&key_id])?;
+    if tx.execute("UPDATE mb_vault_heads SET generation=$1 WHERE vault=$2 AND stripe=$3 AND generation=$4",&[&next,&a.vault,&a.stripe,&prior])?!=1{
+        return Err("Repair CAS failed".into());
+    }
+    tx.execute("INSERT INTO mb_vault_activation_audit(vault,stripe,generation,prior_generation,cluster_epoch,controller,manifest_sha256) VALUES($1,$2,$3,$4,$5,$6,$7)",
+        &[&a.vault,&a.stripe,&next,&prior,&authority.epoch,&authority.controller,&manifest_hash])?;
+ }
+ tx.commit()?;super::reconcile::confirm_replay(db,required)?;Ok(b.epoch)
+}
+
+#[cfg(test)]mod tests{
+ use super::*;
+ use multi_backup_core::cluster_vault::{self as vault,Node,ClusterOffer,FailureDomain,Profile,Enrollment,storage::Store};
+ use std::collections::BTreeMap;
+ #[test]
+ #[ignore="requires isolated PostgreSQL primary and two physical standbys"]
+ fn physical_pg_repair_activation(){
+    let socket=std::env::var("MB_OFFLINE_TEST_SOCKET").expect("isolated PG socket");
+    assert!(socket.starts_with("/tmp/")&&socket.ends_with("/primary-sock"));
+    let mut db=Client::connect(&format!("host={socket} port=25432 dbname=postgres sslmode=disable"),postgres::NoTls).unwrap();
+    db.batch_execute("CREATE SCHEMA mb_vault_fixture; SET search_path TO mb_vault_fixture; SET synchronous_commit=remote_apply").unwrap();
+    db.batch_execute(SCHEMA).unwrap();
+    let nodes:Vec<_>=(0..4).map(|i|Node{node_id:format!("n{i}"),hostname:format!("n{i}.site.example"),site:"site.example".into(),
+      local_vault_ids:vec![],clustered:Some(ClusterOffer{failure_domain:FailureDomain::Server,storage_ids:vec![format!("d{i}")]})}).collect();
+    let enrollment=Enrollment::new(&nodes).unwrap();let all=(0..4).map(|i|format!("d{i}")).collect::<Vec<_>>();
+    let key=[17;32];let data=[vec![1;2048],vec![2;4096]];
+    let (old,old_shards)=vault::encode(Profile{k:2,m:1},"vault","stripe",1,&enrollment,&all,&data,&key).unwrap();
+    let missing=&old.manifest.shards[0].target.storage_id;
+    let healthy:Vec<_>=all.iter().filter(|x|*x!=missing).cloned().collect();
+    let mut supplied=old_shards.iter().cloned().map(Some).collect::<Vec<_>>();supplied[0]=None;
+    let plan=vault::repair_plan(&old,"vault","stripe",1,2,&supplied,&enrollment,&healthy,&key).unwrap();
+    let new=plan.candidate;
+    let dirs=all.iter().map(|_|tempfile::tempdir().unwrap()).collect::<Vec<_>>();
+    let mut stores=BTreeMap::new();
+    for target in enrollment.eligible(&all).unwrap(){
+        let i=all.iter().position(|x|x==&target.storage_id).unwrap();
+        stores.insert(target.storage_id.clone(),Store::open(&dirs[i].path().canonicalize().unwrap(),target).unwrap());
+    }
+    // Real durable disk bytes, not a mock receipt; retain old generation.
+    for (i,s) in old.manifest.shards.iter().enumerate().skip(1){
+        stores[&s.target.storage_id].publish(&old,"vault","stripe",1,i,&key,&old_shards[i]).unwrap();
+    }
+    for (i,s) in new.manifest.shards.iter().enumerate(){
+        stores[&s.target.storage_id].publish(&new,"vault","stripe",2,i,&key,&old_shards[i]).unwrap();
+    }
+    db.execute("INSERT INTO mb_vault_repair_authority VALUES(true,'c1',1,'n1',2,true)",&[]).unwrap();
+    db.execute("INSERT INTO mb_vault_generations VALUES('vault','stripe',1,$1,'key1')",&[&serde_json::to_value(&old).unwrap()]).unwrap();
+    db.execute("INSERT INTO mb_vault_heads VALUES('vault','stripe',1)",&[]).unwrap();
+    db.execute("INSERT INTO mb_vault_repair_grants VALUES('vault','stripe',1,'n1',true)",&[]).unwrap();
+    let auth=Authority{cluster:"c1",epoch:1,controller:"n1"};
+    let read=|t:&Target,r:&Receipt|stores[&t.storage_id].read(&new,"vault","stripe",2,r.slot,&key);
+    assert!(activate(&mut db,Authority{controller:"n2",..auth},&old,&new,"key1",&key,|_,_|panic!("unauthorized read")).is_err());
+    assert!(activate(&mut db,auth,&old,&new,"key1",&[9;32],|_,_|panic!("bad key read")).is_err());
+    assert!(activate(&mut db,auth,&old,&new,"key1",&key,|t,r|if r.slot==2{Err("missing readback".into())}else{read(t,r)}).is_err());
+    assert_eq!(db.query_one("SELECT generation FROM mb_vault_heads",&[]).unwrap().get::<_,i64>(0),1);
+    assert_eq!(db.query_one("SELECT count(*) FROM mb_vault_generations",&[]).unwrap().get::<_,i64>(0),1);
+    db.execute("UPDATE mb_vault_repair_grants SET enabled=false",&[]).unwrap();
+    assert!(activate(&mut db,auth,&old,&new,"key1",&key,|_,_|panic!("revoked read")).is_err());
+    db.execute("UPDATE mb_vault_repair_grants SET enabled=true",&[]).unwrap();
+    assert_eq!(activate(&mut db,auth,&old,&new,"key1",&key,read).unwrap(),2);
+    assert_eq!(activate(&mut db,auth,&old,&new,"key1",&key,read).unwrap(),2);
+    assert_eq!(db.query_one("SELECT count(*) FROM mb_vault_activation_audit",&[]).unwrap().get::<_,i64>(0),1);
+    assert_eq!(db.query_one("SELECT count(*) FROM mb_vault_generations",&[]).unwrap().get::<_,i64>(0),2);
+    assert_eq!(db.query_one("SELECT generation FROM mb_vault_heads",&[]).unwrap().get::<_,i64>(0),2);
+    for (i,s) in old.manifest.shards.iter().enumerate().skip(1){assert_eq!(stores[&s.target.storage_id].read(&old,"vault","stripe",1,i,&key).unwrap(),old_shards[i]);}
+    println!("PASS physical PostgreSQL EC repair activation CAS, exact full disk readback, revoked controller/grant denial, idempotent retry and old generation retained");
+ }
+}

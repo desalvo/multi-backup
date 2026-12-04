@@ -49,6 +49,13 @@ class ScopedReady(unittest.TestCase):
                 self.assertTrue(gate.validate_scoped_ready(p,ROOT))
                 p["scoped_readiness"]["source_blobs"].pop(f"scripts/ci/{fixture}-live.sh")
                 with self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
+    def test_mongodb_native_archive_fixture_and_common_adapter_required(self):
+        items=json.loads((ROOT/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_text())["proposals"]
+        for path in ("scripts/ci/mongodb-live.sh",".github/workflows/mongodb-live.yml","rust/plugins/database-snapshot-common/linux.rs","scripts/ci/signed-admin-media-fixture.sh"):
+            p=copy.deepcopy(next(x for x in items if x["id"]=="mongodb"))
+            self.assertTrue(gate.validate_scoped_ready(p,ROOT))
+            p["scoped_readiness"]["source_blobs"].pop(path)
+            with self.subTest(path=path),self.assertRaises(ValueError):gate.validate_scoped_ready(p,ROOT)
     def test_no_promotion_without_both_real_labs(self):
         for kind in ("native_provider","hardened_server"):
             p=copy.deepcopy(self.p)

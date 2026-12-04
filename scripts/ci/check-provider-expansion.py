@@ -44,8 +44,10 @@ def validate_scoped_ready(p,root=ROOT):
         "rust/src/bin/multi-backup-plugin-host.rs","rust/src/bin/multi-backup-native.rs",
         "rust-server/src/dynamic_inventory.rs","rust-server/src/main.rs","rust-server/public/app.js",
         "scripts/ci/dynamic-server-live.sh","scripts/ci/signed-task-fixture.sh"}
-    if p["id"] in {"redis","etcd","ldap","raw-disk","libvirt"}:
+    if p["id"] in {"redis","etcd","ldap","raw-disk","libvirt","mongodb"}:
         required.update({"rust/plugins/database-snapshot-common/linux.rs","scripts/ci/signed-admin-task-fixture.sh"})
+    if p["id"]=="mongodb":
+        required.update({"scripts/ci/signed-admin-media-fixture.sh","scripts/ci/mongodb-live.sh",".github/workflows/mongodb-live.yml"})
     if p["id"]=="libvirt":
         required.add("rust/src/chunk_store.rs")
     if p["id"] in {"optical-rdx","restic-borg-import"}:
@@ -64,7 +66,7 @@ def validate_scoped_ready(p,root=ROOT):
         fixture,extra=network[p["id"]]
         required.update({"scripts/ci/signed-admin-task-fixture.sh","scripts/ci/signed-admin-media-fixture.sh",
                          f"scripts/ci/{fixture}-live.sh",f".github/workflows/{fixture}-live.yml",*extra})
-    if not isinstance(blobs,dict) or not required<=set(blobs) or not any(k.startswith("scripts/ci/") and (k not in required or k=="scripts/ci/rdx-restic-live.sh" or (p["id"] in network and k==f"scripts/ci/{network[p['id']][0]}-live.sh")) for k in blobs) or not any(k.startswith(".github/workflows/") for k in blobs):
+    if not isinstance(blobs,dict) or not required<=set(blobs) or not any(k.startswith("scripts/ci/") and (k not in required or k=="scripts/ci/rdx-restic-live.sh" or (p["id"]=="mongodb" and k=="scripts/ci/mongodb-live.sh") or (p["id"] in network and k==f"scripts/ci/{network[p['id']][0]}-live.sh")) for k in blobs) or not any(k.startswith(".github/workflows/") for k in blobs):
         raise ValueError("Incomplete scoped source traceability")
     for name,expected in blobs.items():
         path=root/name
