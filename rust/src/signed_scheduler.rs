@@ -21,15 +21,30 @@ pub struct Task{pub id:String,pub enabled:bool,pub interval_seconds:u64,pub plug
 struct Config{schema:u32,tasks:Vec<Task>}
 #[derive(Clone,Copy,Debug,Serialize,Deserialize,PartialEq,Eq)]
 #[serde(rename_all="snake_case")]
-enum Phase{InFlight,Completed,Uncertain}
+enum Phase{InFlight,Completed,Uncertain,Abandoned}
 #[derive(Clone,Debug,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Entry{revision:String,phase:Phase,attempt:u64,started:u64,finished:Option<u64>}
+struct Entry{revision:String,phase:Phase,attempt:u64,started:u64,finished:Option<u64>,
+ #[serde(default,skip_serializing_if="Option::is_none")] abandonment:Option<Abandonment>}
+#[derive(Clone,Debug,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Abandonment{at:u64,evidence_sha256:String}
 #[derive(Default,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct State{schema:u32,tasks:BTreeMap<String,Entry>}
 #[derive(Debug,Serialize,PartialEq,Eq)]
 pub struct Outcome{pub id:String,pub status:&'static str,pub attempt:u64}
+#[derive(Debug,Serialize)]
+pub struct JournalEntry{pub id:String,pub revision:String,pub status:&'static str,pub attempt:u64,pub started:u64,pub finished:Option<u64>,
+ pub abandoned_at:Option<u64>,pub evidence_sha256:Option<String>}
+fn journal_entry(id:&str,e:&Entry)->JournalEntry{
+ JournalEntry{id:id.into(),revision:e.revision.clone(),status:match e.phase{
+  Phase::InFlight=>"in_flight_or_abandoned_by_worker",Phase::Completed=>"completed",
+  Phase::Uncertain=>"blocked_reconciliation",Phase::Abandoned=>"abandoned_terminal"},
+  attempt:e.attempt,started:e.started,finished:e.finished,
+  abandoned_at:e.abandonment.as_ref().map(|a|a.at),
+  evidence_sha256:e.abandonment.as_ref().map(|a|a.evidence_sha256.clone())}
+}
 fn id(s:&str)->bool{!s.is_empty()&&s.len()<=80&&s!="."&&s!=".."&&s.bytes().all(|b|b.is_ascii_alphanumeric()||b"._-".contains(&b))}
 fn digest(s:&str)->bool{s.len()==64&&s.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'))}
 fn hash(data:&[u8])->String{hex::encode(Sha256::digest(data))}
@@ -84,7 +99,10 @@ fn read_state(path:&Path)->Res<State>{
   Ok(_)=>{let raw=Zeroizing::new(protected_config::read_owner_only(path,MAX_CONFIG)?);
    let state:State=serde_json::from_slice(&raw)?;
    if state.schema!=1||state.tasks.len()>4096||state.tasks.iter().any(|(id_,e)|!id(id_)||!digest(&e.revision)||e.attempt==0||e.started==0||
-      match e.phase{Phase::Completed=>e.finished.is_none_or(|v|v<e.started),_=>e.finished.is_some()}){
+      match e.phase{
+       Phase::Completed=>e.finished.is_none_or(|v|v<e.started)||e.abandonment.is_some(),
+       Phase::Abandoned=>e.finished.is_some()||e.abandonment.as_ref().is_none_or(|a|a.at<e.started||!digest(&a.evidence_sha256)),
+       _=>e.finished.is_some()||e.abandonment.is_some()}){
     return Err("Invalid durable signed scheduler state".into());
    }Ok(state)}
  }
@@ -136,7 +154,7 @@ where F:FnMut(&Task,&[u8])->Res<serde_json::Value>{
   }
   if let Some(e)=state.tasks.get(&t.id){
    if e.revision!=rev||e.phase!=Phase::Completed{
-    outcomes.push(Outcome{id:t.id.clone(),status:"blocked_reconciliation",attempt:e.attempt});continue;
+    outcomes.push(Outcome{id:t.id.clone(),status:if e.phase==Phase::Abandoned{"abandoned_terminal"}else{"blocked_reconciliation"},attempt:e.attempt});continue;
    }
    if !t.repeat{outcomes.push(Outcome{id:t.id.clone(),status:"one_shot_complete",attempt:e.attempt});continue;}
    let then=e.finished.ok_or("Missing completion time")?;
@@ -153,7 +171,7 @@ where F:FnMut(&Task,&[u8])->Res<serde_json::Value>{
   }
   if !state.tasks.contains_key(&t.id)&&state.tasks.len()>=4096{return Err("Schedule journal full".into());}
   let attempt=state.tasks.get(&t.id).map_or(Ok(1),|e|e.attempt.checked_add(1).ok_or("Attempt overflow"))?;
-  state.tasks.insert(t.id.clone(),Entry{revision:rev,phase:Phase::InFlight,attempt,started:now,finished:None});
+  state.tasks.insert(t.id.clone(),Entry{revision:rev,phase:Phase::InFlight,attempt,started:now,finished:None,abandonment:None});
   persist(path,&state)?;
   let ok=execute(t,&raw).is_ok_and(|v|v.is_object()&&v["plugin"].as_str()==Some(t.plugin.as_str())&&v["direction"].as_str()==Some(t.role.as_str()));
   let e=state.tasks.get_mut(&t.id).ok_or("Lost schedule claim")?;
@@ -163,12 +181,42 @@ where F:FnMut(&Task,&[u8])->Res<serde_json::Value>{
  }
  Ok(outcomes)
 }
+/// Read only the durable journal under its lock, never execute a provider.
+pub fn inspect_journal(path:&Path)->Res<Vec<JournalEntry>>{
+ if !cfg!(target_os="linux"){return Err("Signed scheduler requires Linux".into());}
+ private_parent(path)?;
+ let _lock=lock(&path.with_extension("signed-lock"))?;
+ let state=read_state(path)?;
+ Ok(state.tasks.iter().map(|(id,e)|journal_entry(id,e)).collect())
+}
+/// Terminal operator acknowledgement only. Never converts an uncertain
+/// attempt to success, unlocks dependencies, clears history or retries.
+pub fn abandon_attempt(path:&Path,task:&str,revision:&str,attempt:u64,evidence:&str,confirm:&str,now:u64)->Res<JournalEntry>{
+ if !cfg!(target_os="linux")||!id(task)||!digest(revision)||!digest(evidence)||attempt==0||now==0||
+  confirm!=format!("ABANDON:{task}:{revision}:{attempt}"){
+  return Err("Exact terminal abandonment confirmation and evidence SHA256 required".into());
+ }
+ private_parent(path)?;
+ let _lock=lock(&path.with_extension("signed-lock"))?;
+ let mut state=read_state(path)?;
+ let e=state.tasks.get_mut(task).ok_or("Unknown durable attempt")?;
+ if e.revision!=revision||e.attempt!=attempt||now<e.started||!matches!(e.phase,Phase::InFlight|Phase::Uncertain){
+  return Err("Only the exact current uncertain attempt may be abandoned".into());
+ }
+ e.phase=Phase::Abandoned;e.abandonment=Some(Abandonment{at:now,evidence_sha256:evidence.into()});
+ let result=journal_entry(task,e);persist(path,&state)?;Ok(result)
+}
 /// Local signed-only scheduler entry point. Production callers must still
 /// provision approved host/root/policy and explicitly authorize scheduling.
 pub fn run_once(config_path:&Path,state_path:&Path,root:&Path,policy:&Path,host:&Path,now:u64)->Res<Vec<Outcome>>{
  if !cfg!(target_os="linux"){return Err("Signed scheduler requires Linux".into());}
- if config_path==state_path||config_path==state_path.with_extension("signed-lock"){return Err("Distinct schedule paths required".into());}
+ let lock_path=state_path.with_extension("signed-lock");
  let c=config(config_path)?;
+ private_parent(state_path)?;
+ if state_path==lock_path||[config_path,policy,host,root].iter().any(|p|**p==*state_path||**p==*lock_path||state_path.starts_with(root)||lock_path.starts_with(root))||
+   c.tasks.iter().any(|t|t.request==state_path||t.request==lock_path){
+  return Err("Distinct schedule, module, policy, host and request paths required".into());
+ }
  run_inner(&c,state_path,now,|t,raw|dynamic_plugins::execute_local_pinned(root,policy,&t.plugin,
   Role::parse(&t.role).ok_or("Invalid role")?,host,raw,Duration::from_secs(t.timeout_seconds),&t.module_sha256))
 }
@@ -202,7 +250,7 @@ pub fn run_once(config_path:&Path,state_path:&Path,root:&Path,policy:&Path,host:
  #[test]fn crashed_claim_recovered_as_uncertain(){
   let d=private_temp();let c=fixture(d.path());let p=d.path().join("state");
   let mut s=State{schema:1,..Default::default()};
-  s.tasks.insert("job".into(),Entry{revision:c.tasks[0].revision().unwrap(),phase:Phase::InFlight,attempt:1,started:10,finished:None});
+  s.tasks.insert("job".into(),Entry{revision:c.tasks[0].revision().unwrap(),phase:Phase::InFlight,attempt:1,started:10,finished:None,abandonment:None});
   persist(&p,&s).unwrap();
   assert_eq!(run_inner(&c,&p,1000,|_,_|panic!("uncertain")).unwrap()[0].status,"blocked_reconciliation");
   assert_eq!(read_state(&p).unwrap().tasks["job"].phase,Phase::Uncertain);
@@ -229,6 +277,28 @@ pub fn run_once(config_path:&Path,state_path:&Path,root:&Path,policy:&Path,host:
   assert!(a.iter().all(|r|r.status=="completed"));
   c.tasks[0].module_sha256="b".repeat(64);
   assert_eq!(run_inner(&c,&p,200,|_,_|panic!("changed upstream")).unwrap()[1].status,"blocked_dependency");
+ }
+ #[test]fn abandoned_attempt_is_terminal_and_blocks_dependencies(){
+  let d=private_temp();let mut c=fixture(d.path());c.tasks[0].repeat=false;
+  let mut downstream=c.tasks[0].clone();downstream.id="restore".into();downstream.role="r-out".into();downstream.depends_on=vec!["job".into()];c.tasks.push(downstream);
+  let p=d.path().join("state");
+  run_inner(&c,&p,100,|_,_|Err("lost reply".into())).unwrap();
+  let rev=c.tasks[0].revision().unwrap();let ev="c".repeat(64);let conf=format!("ABANDON:job:{rev}:1");
+  assert!(abandon_attempt(&p,"job",&rev,1,&ev,"WRONG",101).is_err());
+  assert!(abandon_attempt(&p,"job",&rev,2,&ev,&conf,101).is_err());
+  assert!(abandon_attempt(&p,"job",&rev,1,&ev,&conf,99).is_err());
+  let row=abandon_attempt(&p,"job",&rev,1,&ev,&conf,101).unwrap();
+  assert_eq!(row.status,"abandoned_terminal");assert_eq!(row.evidence_sha256.as_deref(),Some(ev.as_str()));
+  assert!(abandon_attempt(&p,"job",&rev,1,&ev,&conf,102).is_err());
+  let entries=inspect_journal(&p).unwrap();assert_eq!(entries.len(),1);assert_eq!(entries[0].abandoned_at,Some(101));
+  let rows=run_inner(&c,&p,200,|_,_|panic!("abandoned attempt or dependent retried")).unwrap();
+  assert_eq!(rows[0].status,"abandoned_terminal");assert_eq!(rows[1].status,"blocked_dependency");
+ }
+ #[test]fn completed_attempt_cannot_be_abandoned(){
+  let d=private_temp();let c=fixture(d.path());let p=d.path().join("state");
+  run_inner(&c,&p,100,|_,_|Ok(serde_json::json!({"plugin":"posix","direction":"b-in"}))).unwrap();
+  let rev=c.tasks[0].revision().unwrap();let conf=format!("ABANDON:job:{rev}:1");
+  assert!(abandon_attempt(&p,"job",&rev,1,&"a".repeat(64),&conf,101).is_err());
  }
  #[test]fn mismatched_receipt_is_uncertain(){
   let d=private_temp();let c=fixture(d.path());let p=d.path().join("state");

@@ -1,3 +1,10 @@
+## r407 — SAN extraction build fix, signed scheduler journal reconciliation, mounted evidence
+
+- r406 iSCSI 47509477354 and NVMe 47509477318 failed at compile: shared LVM read-only attestation uses one_row, originally below the raw provisioning boundary. Extract only that parser; no raw write path imported. Repeat exact labs.
+- r405 signed network matrix 5/5 PASS; CephFS actual Rook lab job 145636379439 PASS signed full-tree B-In and selected-file reserved R-Out; SSHFS FUSE job 145636504717 PASS same scope. 72 unit tests across eight mounted modules (145636379275), ext4 native and reserved recovery PASS. Record exact r405 evidence in migration inventory for seven providers; Lustre physical signed scope remains unqualified. No READY count change.
+- Local signed scheduler: inspect protected journal, exact revision+attempt-bound terminal abandonment with operator evidence digest and timestamp, no retry or dependency release, no success assertion, path collision checks. Existing one-shot/dependency behavior retained; new unit/real signed scheduler tests and bilingual operational note. Evidence digest not automatic verification; distributed ownership and GUI integration still pending.
+- 61/90 independent operational candidates, 29 static bridges, 160/284 last qualified READY. r406 extracted four SAN signed implementations but static raw provisioning and legacy commands remain; no false migration promotion. No merge or release.
+
 ## r406 — independent signed SAN native implementation extraction and genuine four-role labs
 
 - Exact r405 CI 7/7 PASS: native network 47507932040, ext4 and eight modules 47507932050, CephFS Rook 47507931981, SSHFS 47507932062, native signed contract 47507932074, Rust 47507932006, documentation 47507932071. r401 34 PASS/2 superseded cancellations.

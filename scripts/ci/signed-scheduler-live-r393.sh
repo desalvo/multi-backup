@@ -57,3 +57,15 @@ if run > "$W/blocked-chain.json";then echo 'FAIL blocked chain accepted';exit 1;
 jq -e '.[0].status=="blocked_reconciliation" and .[1].status=="blocked_dependency" and .[1].attempt==0' "$W/blocked-chain.json"
 echo 'PASS genuine signed-only scheduler B-In/R-Out, native Git import, one-shot, revoked digest and durable no-retry'
 echo 'PASS signed scheduler dependency ordering and blocked downstream after revoked upstream'
+
+# Terminal manual abandonment preserves uncertainty and blocked downstream.
+"$SCHED" --inspect "$W/state.json" > "$W/journal.json"
+REV=$(jq -er '.[]|select(.id=="revoked" and .status=="blocked_reconciliation")|.revision' "$W/journal.json")
+EVIDENCE=$(sha256sum "$W/revoked-result.json"|cut -d' ' -f1)
+if "$SCHED" --abandon "$W/state.json" revoked "$REV" 1 "$EVIDENCE" WRONG;then echo 'FAIL invalid abandonment';exit 1;fi
+"$SCHED" --abandon "$W/state.json" revoked "$REV" 1 "$EVIDENCE" "ABANDON:revoked:$REV:1" | jq -e --arg e "$EVIDENCE" '.status=="abandoned_terminal" and .evidence_sha256==$e'
+if run > "$W/abandoned-chain.json";then echo 'FAIL abandoned chain success';exit 1;fi
+jq -e '.[0].status=="abandoned_terminal" and .[1].status=="blocked_dependency" and .[1].attempt==0' "$W/abandoned-chain.json"
+if "$SCHED" --abandon "$W/state.json" revoked "$REV" 1 "$EVIDENCE" "ABANDON:revoked:$REV:1";then echo 'FAIL repeat abandonment';exit 1;fi
+test ! -e "$W/archive.age.new.age"
+echo 'PASS signed scheduler terminal operator acknowledgement, no retry and no dependent execution'

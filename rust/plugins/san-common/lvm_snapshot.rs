@@ -257,3 +257,12 @@ mod tests{
         assert!(!exclusive_lock(&format!("LK LV ex {id}\nLK LV ex {id}\n"),id));
     }
 }
+
+fn one_row(raw:&str,kind:&str)->Res<Value>{
+    let value:Value=serde_json::from_str(raw)?;
+    let reports=value["report"].as_array().ok_or("Missing LVM report")?;
+    if reports.len()!=1{return Err("Ambiguous report".into());}
+    let rows=reports[0][kind].as_array().ok_or("Missing LVM rows")?;
+    if rows.len()!=1{return Err("Expected one exact LVM object".into());}
+    Ok(rows[0].clone())
+}
