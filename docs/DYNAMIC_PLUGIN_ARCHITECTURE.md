@@ -252,3 +252,8 @@ See CLUSTER_IDENTITY_AND_DATABASE_HA.md. Pure access and DB HA policies, control
 ## r360 single-port transport and offline catalogue
 
 See CLUSTER_OFFLINE_AND_TRANSPORT.md. Dedicated mTLS client policy and encrypted bounded local catalogue/outbox candidate with typed ordered events and exact receipt semantics. Single HTTPS ingress and PostgreSQL tunnel are binding design, not operational endpoints. Live auth, durable receiver, local backup integration and offline restore remain pending.
+
+
+## r395 — signed mounted tree candidates
+
+Eight legacy mounted modules now accept explicit operation tree-backup-v1 / tree-restore-v1 alongside the bounded flat-file contract. Full/incremental backup uses the shared encrypted chunk store and pinned read-only mount guard; restore verifies the exact storage/backup identity and publishes a new directory with Linux RENAME_NOREPLACE, never ordinary overwrite-capable rename. Nested mounts and overlapping local store/credential paths denied. These are local signed worker candidates; existing static UI/scheduler routes and remote-native acceptance remain incomplete. GPFS is CES NFS/SMB only. ACL, ownership, empty directories, metadata and concurrent privileged remount protection are not certified.

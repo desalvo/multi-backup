@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Genuine disposable ext4 mount and encrypted full/incremental tree roundtrip.
+set -Eeuo pipefail
+umask 077
+test "${GITHUB_ACTIONS:-}" = true && test "${RUNNER_ENVIRONMENT:-}" = github-hosted
+W=$(mktemp -d)
+LOOP=""
+cleanup(){
+ for m in "$W/ro" "$W/rw";do if mountpoint -q "$m";then umount "$m";fi;done
+ if test -n "$LOOP";then losetup -d "$LOOP";fi
+ rm -rf "$W"
+}
+trap cleanup EXIT
+mkdir -m 700 "$W/ro" "$W/rw" "$W/private" "$W/private/store"
+truncate -s 96M "$W/disposable.img"
+LOOP=$(losetup --find --show "$W/disposable.img")
+[[ "$LOOP" =~ ^/dev/loop[0-9]+$ ]]
+mkfs.ext4 -F -q "$LOOP"
+mount -o rw,nodev,nosuid,noexec "$LOOP" "$W/rw"
+mkdir -p "$W/rw/nested"
+printf 'tree root proof\n' > "$W/rw/root.txt"
+printf 'first generation\n' > "$W/rw/nested/proof.txt"
+mount --bind "$W/rw" "$W/ro";mount -o remount,bind,ro "$W/ro"
+CLI=$(realpath rust/target/debug/multi-backup-native)
+MB_TASK_HOST=$(realpath rust/target/debug/multi-backup-plugin-host)
+source scripts/ci/signed-task-fixture.sh
+R="$W/private"
+age-keygen -o "$R/key" >/dev/null 2>&1
+"$CLI" storage init --root "$R/store" --recipient "$(age-keygen -y "$R/key")" --chunk-mib 1
+SID=$("$CLI" recovery identify --root "$R/store" --identity "$R/key")
+[[ "$SID" =~ ^[0-9a-f]{64}$ ]]
+profile(){
+ local id="$1" mount="$2" access="$3" out="$4"
+ jq -n --arg p "$id" --arg m "$mount" --arg s "$(findmnt -rn --mountpoint "$mount" -o SOURCE)" --arg f "$(findmnt -rn --mountpoint "$mount" -o FSTYPE)" --argjson mi "$(findmnt -rn --mountpoint "$mount" -o ID)" --arg a "$access" '{provider:$p,mount:$m,source:$s,fs_type:$f,mount_id:$mi,access:$a,snapshot_attested:($a=="backup-read")}' > "$out"
+}
+backup(){
+ jq -n --arg p "$1" --arg r "$R/store" --arg i "$R/key" --arg sid "$SID" --arg parent "${2:-}" '{operation:"tree-backup-v1",profile:$p,root:$r,identity:$i,storage_id:$sid,label:"fixture",namespace:"files"}+if $parent=="" then {} else {parent_id:$parent} end'
+}
+restore(){
+ jq -n --arg p "$1" --arg r "$R/store" --arg i "$R/key" --arg sid "$SID" --arg b "$2" --arg name "$3" --arg c "NEW-TREE:posix:$(findmnt -rn --mountpoint "$W/rw" -o ID):$2:$3" '{operation:"tree-restore-v1",profile:$p,root:$r,identity:$i,storage_id:$sid,backup_id:$b,filename:$name,confirm:$c}'
+}
+MB_TASK_ID=posix; MB_TASK_ROOT="$R/posix";mkdir -m 700 "$MB_TASK_ROOT"
+mb_sign_fixture posix rust/target/release/libmulti_backup_plugin_posix.so "$MB_TASK_ROOT"
+profile posix "$W/ro" backup-read "$R/ro.json"
+profile posix "$W/rw" restore-write "$R/rw.json"
+if mb_task b-in "$(backup "$R/rw.json")" >/dev/null 2>&1;then echo 'FAIL RW tree input';exit 1;fi
+jq '.mount_id+=1' "$R/ro.json" > "$R/wrong.json"
+if mb_task b-in "$(backup "$R/wrong.json")" >/dev/null 2>&1;then echo 'FAIL wrong mount ID';exit 1;fi
+mb_task b-in "$(backup "$R/ro.json")" > "$R/first.json"
+FIRST=$(jq -er '.id' "$R/first.json")
+printf 'second generation\n' > "$W/rw/nested/proof.txt"
+printf 'added later\n' > "$W/rw/added.txt"
+mb_task b-in "$(backup "$R/ro.json" "$FIRST")" > "$R/second.json"
+SECOND=$(jq -er '.id' "$R/second.json");test "$FIRST" != "$SECOND"
+mb_task r-out "$(restore "$R/rw.json" "$FIRST" restored-first)" > "$R/restored-first.json"
+mb_task r-out "$(restore "$R/rw.json" "$SECOND" restored-second)" > "$R/restored-second.json"
+printf 'first generation\n' | cmp - "$W/rw/restored-first/files/nested/proof.txt"
+printf 'second generation\n' | cmp - "$W/rw/restored-second/files/nested/proof.txt"
+cmp "$W/rw/added.txt" "$W/rw/restored-second/files/added.txt"
+test ! -e "$W/rw/restored-first/files/added.txt"
+if mb_task r-out "$(restore "$R/rw.json" "$SECOND" restored-first)" >/dev/null 2>&1;then echo 'FAIL duplicate restore';exit 1;fi
+printf 'first generation\n' | cmp - "$W/rw/restored-first/files/nested/proof.txt"
+mkdir "$W/rw/restored-empty"
+if mb_task r-out "$(restore "$R/rw.json" "$SECOND" restored-empty)" >/dev/null 2>&1;then echo 'FAIL empty existing target overwritten';exit 1;fi
+test -z "$(ls -A "$W/rw/restored-empty")"
+echo 'PASS signed POSIX genuine ext4 full/incremental tree, verified encrypted store and no-replace restore'
+for id in nfs smb cephfs glusterfs lustre sshfs gpfs;do
+ MB_TASK_ID="$id"; MB_TASK_ROOT="$R/$id";mkdir -m 700 "$MB_TASK_ROOT"
+ mb_sign_fixture "$id" "rust/target/release/libmulti_backup_plugin_$id.so" "$MB_TASK_ROOT"
+ profile "$id" "$W/ro" backup-read "$R/$id-ro.json"
+ if mb_task b-in "$(backup "$R/$id-ro.json")" >/dev/null 2>&1;then echo "FAIL ext4 impersonated $id tree";exit 1;fi
+ echo "PASS signed $id tree rejects unrelated genuine ext4; no native provider qualification"
+done
