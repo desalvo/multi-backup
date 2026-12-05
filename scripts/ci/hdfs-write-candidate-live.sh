@@ -13,8 +13,16 @@ test "$(docker inspect -f '{{.Config.Image}}' "$CT")" = rclone/test-hdfs@sha256:
 test "$(stat -c %u "$PRIVATE")" = "$(id -u)" && test "$(stat -c %a "$PRIVATE")" = 700
 test -f "$PRIVATE/import.age" && test -f "$PRIVATE/key"
 W=$(mktemp -d)
-INSTALL="/opt/mb-hdfs-fixture-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
-[[ "$INSTALL" =~ ^/opt/mb-hdfs-fixture-[0-9]+-[0-9]+$ ]]
+# Use a known system-owned hierarchy rather than /opt (runner images
+# may make /opt group-writable for tool installers). Never chmod an ancestor.
+INSTALL="/usr/lib/mb-hdfs-fixture-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
+[[ "$INSTALL" =~ ^/usr/lib/mb-hdfs-fixture-[0-9]+-[0-9]+$ ]]
+python3 - <<'PY'
+import os,stat,pathlib
+for p in (pathlib.Path("/usr/lib"),*pathlib.Path("/usr/lib").parents):
+    m=p.lstat()
+    assert stat.S_ISDIR(m.st_mode) and m.st_uid==0 and m.st_mode&0o022==0
+PY
 test ! -e "$INSTALL"
 created=0
 cleanup(){
@@ -92,6 +100,8 @@ for role in b-out r-out;do
  jq -n --arg a "$ACCESS" --arg cache "$W/cache-$role" --arg cs "$(sha256sum "$W/cache-$role"|cut -d' ' -f1)" --arg ram "$W/ram" --arg h "$HADOOP" --arg j "$JAVA_HOME" --arg jar "$W/helper.jar" --arg js "$(sha256sum "$W/helper.jar"|cut -d' ' -f1)" '{provider:"hdfs",access:$a,namenode:"localhost",port:8020,realm:"KERBEROS.RCLONE",kdc:"127.0.0.1",principal:"user@KERBEROS.RCLONE",cache:$cache,cache_sha256:$cs,ram_stage:$ram,hadoop:$h,java_home:$j,helper:$jar,helper_sha256:$js}' > "$W/$role-profile.json"
  TARGET="hdfs://localhost:8020/Backups/$NAME"
  jq -n --arg p "$W/$role-profile.json" --arg remote "hdfs:Backups/$NAME" --arg arc "$W/import.age" --arg key "$W/key" --arg h "$HASH" --arg ch "$CIPHER_SHA" --argjson cb "$CIPHER_BYTES" --arg c "NEW-HDFS:$ACCESS:user@KERBEROS.RCLONE:$TARGET" '{profile:$p,remote:$remote,archive:$arc,identity:$key,bytes:524288,sha256:$h,cipher_bytes:$cb,cipher_sha256:$ch,confirm:$c}' > "$W/$role.json"
+ # Assert exact local authorization without running a provider operation.
+ MB_HDFS_CANDIDATE_REQUEST="$W/$role.json" MB_HDFS_CANDIDATE_ROLE="$role" cargo test --locked --manifest-path "$ROOT/rust/Cargo.toml" -p multi-backup-plugin-hdfs hosted_candidate_authorization -- --ignored --nocapture
  # Must not become an operational role before deliberate broker admission.
  if mb_task "$role" "$(cat "$W/$role.json")" >/dev/null 2>&1;then echo 'FAIL unqualified write admitted';exit 1;fi
  # Direct ABI worker in this disposable lab only. No app/broker fallback.

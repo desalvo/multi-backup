@@ -1,3 +1,9 @@
+## r420 — isolate HDFS authorization failure before any provider mutation
+
+- Exact r418 47516363971/145663500486 PASS 180 candidate packages and 556 negative scheduler dispatches, recorded source-bound historical matrix.
+- HDFS r418 47516363977: baseline, signed reads, native SDK R-Out PASS. Candidate job 145662696302 typed authorization failure before remote operation. Separate private profile parsing, scope/confirmation and trusted runtime verification; add read-only exact disposable authorization test before direct worker. Install genuine copied Hadoop/JDK in prechecked root-owned non-writable /usr/lib hierarchy rather than runner /opt; do not alter ancestors. Hypothesis: runner installation ancestor not trusted; exact rerun needed, no write admission yet.
+- r419 retires static SSH execution; new exact regression pending including mail and rsync. Last verified READY remains 160/284; changed rsync fixture pin must be reconciled only after exact positive lab. 63/90 independent candidates, 27 operational bridges, 284/284 candidate roles, 278/284 admitted. No main merge or release.
+
 ## r419 — retire operational SSH/SFTP static bridge and migrate mail transport
 
 - Static ssh_input/ssh_output reduced to terminal typed compatibility tombstones. All four native SSH operations are independently signed, preserve original execution/rate limits and scoped receipts. R-In private stage and pinned parent, strict renameat2 NOREPLACE and collision test. Mail-server compiles the same module-local transport code directly; no static fallback. Original catalog admission alias only.

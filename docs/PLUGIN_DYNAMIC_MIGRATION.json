@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r419",
+  "revision": "r420",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -233,7 +233,7 @@
         "r-in"
       ],
       "dynamic_field_evidence": "r354 exact bcc043bdb0b255f8d798e183c43d283bc9257825: 47315099396 baseline and native-r-out jobs PASS; genuine Kerberos HDFS signed B-In/R-In and independent content verification; wrong hash/key/duplicate rejected. Same disposable principal, separate cache copies; old native R-Out remains legacy. Production topology, delegated privileges, signed write roles pending.",
-      "dynamic_scope": "Signed Linux HDFS read-only exact-file B-In/R-In, generated dedicated NameNode/Kerberos config with privacy, pinned explicit credential cache digest and klist principal/validity, private nonswappable RAM staging, two independent pinned content reads, 8/16 MiB, age and exclusive local publication. Genuine KDC/HDFS signed worker acceptance PASS at r354; production runtime qualification pending; legacy large-file and write routes retained. Broker denies signed B-Out/R-Out. r354 adds actual KDC/HDFS signed positive acceptance to upstream integration fixture, PASS on exact r354. r389 isolated native HDFS B-Out/R-Out implementation candidate: pinned Hadoop/JDK installation and helper, role-specific Kerberos privacy, age/digest and NameNode create(false) with independent readback. Broker still denies write roles pending signed native lab; no change to migration counts. r411 adds exact module pre-admission ABI laboratory with real pinned upstream Hadoop/JDK copied into trusted root-owned host paths, actual KDC credentials and native NameNode, both write roles, negative key/hash/confirmation and duplicate checks. Broker denial explicitly tested; exact CI pending. r413 fixes disposable privacy daemon restart after r411 baseline/signed reads PASS and native write lab pre-execution restart failure. Exact write evidence still pending. r413 actual baseline, signed reads and privacy native SDK write/duplicate/readback PASS; pre-admission exact module job failed before invocation at copied JDK documentation symlink. r416 copies actual dereferenced runtime files, excludes documentation, explicitly pins Java GSS configuration; candidate write CI pending. r416 genuine baseline/signed reads/native SDK write PASS; pre-admission module returned generic failure after JDK and signature verification. r418 fixed typed phase-only observation; exact native write admission remains blocked."
+      "dynamic_scope": "Signed Linux HDFS read-only exact-file B-In/R-In, generated dedicated NameNode/Kerberos config with privacy, pinned explicit credential cache digest and klist principal/validity, private nonswappable RAM staging, two independent pinned content reads, 8/16 MiB, age and exclusive local publication. Genuine KDC/HDFS signed worker acceptance PASS at r354; production runtime qualification pending; legacy large-file and write routes retained. Broker denies signed B-Out/R-Out. r354 adds actual KDC/HDFS signed positive acceptance to upstream integration fixture, PASS on exact r354. r389 isolated native HDFS B-Out/R-Out implementation candidate: pinned Hadoop/JDK installation and helper, role-specific Kerberos privacy, age/digest and NameNode create(false) with independent readback. Broker still denies write roles pending signed native lab; no change to migration counts. r411 adds exact module pre-admission ABI laboratory with real pinned upstream Hadoop/JDK copied into trusted root-owned host paths, actual KDC credentials and native NameNode, both write roles, negative key/hash/confirmation and duplicate checks. Broker denial explicitly tested; exact CI pending. r413 fixes disposable privacy daemon restart after r411 baseline/signed reads PASS and native write lab pre-execution restart failure. Exact write evidence still pending. r413 actual baseline, signed reads and privacy native SDK write/duplicate/readback PASS; pre-admission exact module job failed before invocation at copied JDK documentation symlink. r416 copies actual dereferenced runtime files, excludes documentation, explicitly pins Java GSS configuration; candidate write CI pending. r416 genuine baseline/signed reads/native SDK write PASS; pre-admission module returned generic failure after JDK and signature verification. r418 fixed typed phase-only observation; exact native write admission remains blocked. r418 47516363977/145662696302 typed failure at authorization before remote mutation, prior 3 jobs PASS; r420 separates profile/scope/install checks and provisions genuine runtime in prechecked /usr/lib rather than potentially group-writable /opt. Read-only exact request preflight, no broker change."
     },
     {
       "id": "afs",
@@ -1669,8 +1669,9 @@
     "scope": "disposable CI signer; install/probe/integrity/revocation/removal only; historical source not current production qualification"
   },
   "candidate_package_routing_evidence": {
-    "source_commit": "22e871aea6c22ee5f10668a6899e4e11c49f8128",
-    "run_id": 47513839851,
+    "source_commit": "953996e10c525915ce75dac7298339dd275a6fbf",
+    "run_id": 47516363971,
+    "aggregate_job_id": 145663500486,
     "packages": 180,
     "providers": 90,
     "architectures": [

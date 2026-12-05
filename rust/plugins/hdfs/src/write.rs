@@ -47,7 +47,7 @@ fn valid(p:&Profile,r:&Request,role:u32)->Result<String>{
 // Only an administrator-installed distribution; no user-supplied executable
 // in a writable tree. Root must maintain trusted Hadoop/JDK dependencies.
 fn trusted(path:&Path,dir:bool)->Result<()>{
- if !path.is_absolute()||path.canonicalize()?!=path{return Err("Canonical trusted installation path required".into());}
+ if !c::safe_path(path)||path.canonicalize()?!=path{return Err("Canonical trusted installation path required".into());}
  for (i,p) in path.ancestors().enumerate(){
   let m=fs::symlink_metadata(p)?;
   if m.uid()!=0||m.mode()&0o022!=0||(if i==0&&!dir{!m.is_file()||m.mode()&0o111==0}else{!m.is_dir()}){
@@ -68,11 +68,13 @@ fn config(p:&Profile,dir:&Path)->Result<()>{
 }
 pub fn run(role:u32,body:&[u8])->Result<Value>{
  // Only typed bounded telemetry, never a secret, path or native error.
- let (r,p,uri)=diag::observe(Phase::Authorization,Some("hdfs"),||->Result<_>{
+ let (r,p)=diag::observe(Phase::Authorization,Some("hdfs"),||->Result<_>{
   let r:Request=serde_json::from_slice(body)?;let p:Profile=c::profile(&r.profile)?;
-  let uri=valid(&p,&r,role)?;
-  trusted(&p.hadoop,false)?;trusted(&p.java_home,true)?;
-  Ok((r,p,uri))
+  Ok((r,p))
+ })?;
+ let uri=diag::observe(Phase::Verify,Some("hdfs"),||valid(&p,&r,role))?;
+ diag::observe(Phase::ModuleProbe,Some("hdfs"),||->Result<()>{
+  trusted(&p.hadoop,false)?;trusted(&p.java_home,true)?;Ok(())
  })?;
  let (proof,stage,cipher)=diag::observe(Phase::Launch,Some("hdfs"),||->Result<_>{
   let proof=c::ram_proof(&p.ram_stage)?;
@@ -137,6 +139,21 @@ pub fn run(role:u32,body:&[u8])->Result<Value>{
 }
 #[cfg(test)]mod tests{
  use super::*;
+ // Hosted fixture only, read-only exact request authorization preflight.
+ // This test never executes a Hadoop helper or touches a remote object.
+ #[test]#[ignore="requires disposable HDFS candidate profile"]fn hosted_candidate_authorization(){
+  assert_eq!(std::env::var("GITHUB_ACTIONS").as_deref(),Ok("true"));
+  assert_eq!(std::env::var("RUNNER_ENVIRONMENT").as_deref(),Ok("github-hosted"));
+  let request=PathBuf::from(std::env::var("MB_HDFS_CANDIDATE_REQUEST").expect("fixture request"));
+  let role=match std::env::var("MB_HDFS_CANDIDATE_ROLE").as_deref(){Ok("b-out")=>2,Ok("r-out")=>4,_=>panic!("invalid fixture role")};
+  let body=Zeroizing::new(protected_config::read_owner_only(&request,16384).expect("private request"));
+  let r:Request=serde_json::from_slice(&body).expect("request schema");
+  let p:Profile=c::profile(&r.profile).expect("private profile schema");
+  assert!(valid(&p,&r,role).is_ok(),"scope/confirmation/path/digest preflight");
+  assert!(trusted(&p.hadoop,false).is_ok(),"trusted Hadoop ancestry preflight");
+  assert!(trusted(&p.java_home,true).is_ok(),"trusted JVM ancestry preflight");
+  println!("PASS exact hosted HDFS write candidate request and installation authorization");
+ }
  #[test]fn write_roles_deny_wrong_scope_and_target(){
   let mut p:Profile=serde_json::from_value(json!({"provider":"hdfs","access":"archive-write","namenode":"nn.example.org","port":8020,"realm":"EXAMPLE.ORG","kdc":"kdc.example.org","principal":"writer@EXAMPLE.ORG","cache":"/x/cache","cache_sha256":"a".repeat(64),"ram_stage":"/x/ram","hadoop":"/opt/hadoop/bin/hadoop","java_home":"/opt/java","helper":"/x/helper.jar","helper_sha256":"b".repeat(64)})).unwrap();
   let mut r:Request=serde_json::from_value(json!({"profile":"/x/profile","remote":"hdfs:backup/archive-a.age","archive":"/x/a.age","identity":"/x/key","bytes":3,"sha256":"c".repeat(64),"cipher_bytes":100,"cipher_sha256":"d".repeat(64),"confirm":"NEW-HDFS:archive-write:writer@EXAMPLE.ORG:hdfs://nn.example.org:8020/backup/archive-a.age"})).unwrap();
