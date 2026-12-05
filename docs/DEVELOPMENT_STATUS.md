@@ -1,3 +1,9 @@
+## r400 — exact-source requalification of four artifact providers
+
+- r399 exact 22560e31f04b54fb5fd1675b636b0da9ec69af07: native artifact reimport 47505450702 all 5/5 PASS; openstack 145628578111, container 145628578242, registry 145628578329, bitbucket 145628578309, hyperv 145628578373. Verified actual logs contain independent native content reimport and both hardened signed server markers for each. Hyper-V 9437184 bytes under its 16 MiB limit, others <=8 MiB. Refresh four scoped READY evidence records, exact source and changed fixture blob, leaving all other pins and scopes unchanged. Documentation 47505450706 correctly rejected stale fixture pins; exact gate must recheck all remaining pins.
+- Real network filesystems 47505450843 5/5 PASS. Signed full/incremental tree B-In and independent local recovery verified. NFS, GPFS NFS compatibility and GlusterFS safely refuse unsupported native exclusive directory rename; no tree R-Out promotion. SMB native exclusive tree R-Out PASS. No IBM Storage Scale native qualification.
+- 160/284 scoped/historical READY, 124 Preview, 282 dynamic implementation roles, 278 broker-admitted, 60/90 independent candidates, 30 operational bridges, 0 fully production-qualified modules. No main merge, release or production qualification.
+
 ## r399 — repair exact native acceptance failures without relaxing provider safety
 
 - r398 head 5400989c527063c27e456d3f8ae0c48279449009: dynamic signed module gate 47478662706 passed all 14 jobs, including signed virtual storage boundaries (job 145544071839). oVirt operational bridge retirement and offline recovery are scoped PASS; actual Engine/guest boot remain unqualified. 30/32 push workflows green; no release.
