@@ -6,7 +6,7 @@ use multi_backup_core::{cloud_drive,https_object,protected_config,plugin_diagnos
 use serde::Deserialize;
 use serde_json::{json,Value};
 use sha2::{Digest,Sha256};
-use std::{fs,io::{Cursor,Write},os::unix::fs::{MetadataExt,PermissionsExt},path::{Path,PathBuf},process::{Command,Stdio}};
+use std::{fs,io::Write,os::unix::fs::{MetadataExt,PermissionsExt},path::{Path,PathBuf},process::{Command,Stdio}};
 use zeroize::Zeroizing;
 const CLEAR:u64=8*1024*1024;
 const CIPHER:u64=16*1024*1024;
@@ -62,6 +62,8 @@ fn pinned(path:&Path,limit:u64,sha:&str)->Result<Zeroizing<Vec<u8>>>{
 }
 fn config(p:&Profile,dir:&Path)->Result<()>{
  c::write_new(&dir.join("krb5.conf"),format!("[libdefaults]\n default_realm = {}\n dns_lookup_kdc = false\n dns_lookup_realm = false\n rdns = false\n forwardable = false\n[realms]\n {} = {{\n kdc = {}\n }}\n",p.realm,p.realm,p.kdc).as_bytes())?;
+ // Keep Hadoop diagnostics out of the byte-only stdout readback channel.
+ c::write_new(&dir.join("log4j.properties"),b"log4j.rootLogger=ERROR,console\nlog4j.appender.console=org.apache.log4j.ConsoleAppender\nlog4j.appender.console.Target=System.err\nlog4j.appender.console.layout=org.apache.log4j.PatternLayout\nlog4j.appender.console.layout.ConversionPattern=%p %c - %m%n\n")?;
  c::write_new(&dir.join("core-site.xml"),b"<configuration><property><name>hadoop.security.authentication</name><value>kerberos</value></property><property><name>hadoop.rpc.protection</name><value>privacy</value></property><property><name>ipc.client.fallback-to-simple-auth-allowed</name><value>false</value></property></configuration>")?;
  c::write_new(&dir.join("hdfs-site.xml"),format!("<configuration><property><name>dfs.namenode.kerberos.principal</name><value>hdfs/{}@{}</value></property><property><name>dfs.datanode.kerberos.principal</name><value>hdfs/_HOST@{}</value></property><property><name>dfs.data.transfer.protection</name><value>privacy</value></property><property><name>dfs.encrypt.data.transfer.cipher.suites</name><value>AES/CTR/NoPadding</value></property></configuration>",p.namenode,p.realm,p.realm).as_bytes())?;
  Ok(())
@@ -104,7 +106,8 @@ pub fn run(role:u32,body:&[u8])->Result<Value>{
  let mut age=Command::new("/usr/bin/timeout").env_clear().env("PATH","/usr/bin:/bin").args(["--kill-after=5s","60s","/usr/bin/age","-d","-i"]).arg(dir.join("key")).arg(dir.join("source.age")).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
  let mut plain=Zeroizing::new(Vec::new());
  let checked=match age.stdout.take(){Some(out)=>https_object::pinned_copy(out,&mut *plain,r.bytes,&cloud_drive::backup_digest(&r.sha256)?),None=>Err("Missing age plaintext".into())};
- if checked.is_err(){let _=age.kill();}
+ // The bounded timeout owns its child process group; reap it even on a
+ // failed stream check instead of killing only the timeout supervisor.
  let status=age.wait()?;checked?;if !status.success(){return Err("Age authentication failed".into());}
  Ok(plain)
  })?;
@@ -112,7 +115,7 @@ pub fn run(role:u32,body:&[u8])->Result<Value>{
  let bytes=data.len() as u64;
  let command=|action:&str|{
   let mut cmd=Command::new("/usr/bin/timeout");cmd.env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C")
-  .env("HOME",dir).env("JAVA_HOME",&p.java_home).env("HADOOP_CONF_DIR",dir).env("KRB5_CONFIG",dir.join("krb5.conf")).env("KRB5CCNAME",&cache_name)
+  .env("HOME",dir).env("HADOOP_ROOT_LOGGER","ERROR,console").env("JAVA_HOME",&p.java_home).env("HADOOP_CONF_DIR",dir).env("KRB5_CONFIG",dir.join("krb5.conf")).env("KRB5CCNAME",&cache_name)
   // Java GSS does not consistently honor MIT's KRB5_CONFIG. Pin the
   // same generated configuration explicitly for the trusted JVM too.
   .env("HADOOP_OPTS",format!("-Djava.security.krb5.conf={}",dir.join("krb5.conf").display()))
@@ -123,16 +126,20 @@ pub fn run(role:u32,body:&[u8])->Result<Value>{
  diag::observe(Phase::RequestPut,Some("hdfs"),||->Result<()>{
  let mut child=command("write").stdin(Stdio::piped()).stdout(Stdio::null()).spawn()?;
  let sent=(||->Result<()>{let mut out=child.stdin.take().ok_or("Missing Hadoop input")?;out.write_all(data)?;Ok(())})();
- if sent.is_err(){let _=child.kill();}
+ // The input pipe is closed above; wait for the bounded supervisor.
  let status=child.wait()?;sent?;if !status.success(){return Err("Exclusive native HDFS create rejected or uncertain; inspect target, do not retry blindly".into());}
  Ok(())
  })?;
  diag::observe(Phase::RequestGet,Some("hdfs"),||->Result<()>{
  let mut child=command("read").stdin(Stdio::null()).stdout(Stdio::piped()).spawn()?;
  let read=match child.stdout.take(){Some(out)=>https_object::pinned_copy(out,std::io::sink(),bytes,&sha),None=>Err("Missing readback".into())};
- if read.is_err(){let _=child.kill();}
- let status=child.wait()?;read?;
- if !status.success()||c::ram_proof(&p.ram_stage)?!=proof{return Err("Native HDFS readback or RAM proof failed".into());}
+ // A failed bounded copy closes the pipe. Do not kill only the timeout
+ // wrapper (which can orphan Java and keep the private RAM mount busy).
+ let status=child.wait()?;
+ diag::observe(Phase::Integrity,Some("hdfs"),||read)?;
+ diag::observe(Phase::Verify,Some("hdfs"),||->Result<()>{
+  if !status.success()||c::ram_proof(&p.ram_stage)?!=proof{return Err("Native HDFS readback or RAM proof failed".into());}Ok(())
+ })?;
  Ok(())
  })?;
  Ok(json!({"plugin":"hdfs","direction":if role==2{"b-out"}else{"r-out"},"target":uri,"bytes":bytes,"sha256":sha,"create_only":true,"independent_remote_readback":true,"kerberos_privacy_required":true,"stage":"candidate"}))

@@ -1,3 +1,8 @@
+## r421 — isolate native HDFS readback bytes and reconcile signed SSH evidence
+
+- Exact r420 HDFS 47516975892/145664591253: authorization, scope, trusted runtime, RAM stage, ticket, age integrity and candidate B-Out PUT PASS, GET failed; fixture cleanup reported busy mount. Isolate Java binary stdout from console logging, pin stderr-only Hadoop logger, reap bounded timeout supervisors even on stream errors; separate typed readback integrity and child/ram proof. Disposable fixture failure now observes target bytes independently without retry or mutation, bounded mount cleanup preserves failure. Logging contamination is a hypothesis; exact CI needed. No signed write admission.
+- Exact r419 47516714377/145663774860 PASS signed-only SSH four roles, forced SFTP 12 MiB, retired static entrypoint denials, native rsync four roles and hardened server four routes. Reconcile rsync scoped evidence to exact r419 and its single changed fixture blob, all other pinned blobs unchanged. SSH/SSHFS 47516714538/145663775219 PASS real native mail Dovecot/Cyrus and pinned protocol regressions. r420 dynamic contract, signed candidate matrix and Rust focused PASS. 63/90 independent candidates, 27 bridges, 284/284 candidate roles, 278/284 admitted, 160/284 last qualified READY. No merge or release.
+
 ## r420 — isolate HDFS authorization failure before any provider mutation
 
 - Exact r418 47516363971/145663500486 PASS 180 candidate packages and 556 negative scheduler dispatches, recorded source-bound historical matrix.

@@ -26,9 +26,23 @@ PY
 test ! -e "$INSTALL"
 created=0
 cleanup(){
- if mountpoint -q "$W/ram";then sudo umount "$W/ram";fi
- if test "$created" = 1;then sudo rm -rf -- "$INSTALL";fi
- rm -rf -- "$W"
+ local rc=$? i
+ trap - EXIT
+ set +e
+ if mountpoint -q "$W/ram";then
+  for i in 1 2 3 4 5;do
+   sudo umount "$W/ram" && break
+   sleep 1
+  done
+  if mountpoint -q "$W/ram";then
+   echo 'FAIL private fixture mount still busy; no recursive removal' >&2
+   if test "$rc" = 0;then rc=1;fi
+   exit "$rc"
+  fi
+ fi
+ if test "$created" = 1;then sudo rm -rf -- "$INSTALL" || { if test "$rc" = 0;then rc=1;fi; };fi
+ rm -rf -- "$W" || { if test "$rc" = 0;then rc=1;fi; }
+ exit "$rc"
 }
 trap cleanup EXIT
 mkdir -m 700 "$W/ram" "$W/runtime"
@@ -118,6 +132,17 @@ for role in b-out r-out;do
  # No re-execution on failure: retain only the typed phase report.
  if ! candidate "$W/$role.json" > "$EVIDENCE/candidate-$role.json" 2> "$EVIDENCE/candidate-$role-phases.log";then
   cat "$EVIDENCE/candidate-$role-phases.log" >&2
+  # Read-only independent observation in the isolated fixture; never
+  # repeat an uncertain write, print provider payloads or delete targets.
+  if timeout 30s docker exec "$CT" hdfs dfs -test -e "/Backups/$NAME" >/dev/null 2>&1;then
+   if timeout 30s docker exec "$CT" hdfs dfs -cat "/Backups/$NAME" 2>/dev/null | cmp -s "$EXPECTED" -;then
+    echo 'OBSERVE disposable target exists and independent bytes match' >&2
+   else
+    echo 'OBSERVE disposable target exists but independent bytes not verified' >&2
+   fi
+  else
+   echo 'OBSERVE disposable target existence not verified' >&2
+  fi
   echo "FAIL HDFS candidate $role; inspect the exact phase, do not retry" >&2
   exit 1
  fi

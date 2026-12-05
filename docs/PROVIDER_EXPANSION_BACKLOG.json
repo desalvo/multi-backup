@@ -453,7 +453,7 @@
         "r-out": "ready_scoped"
       },
       "implementation_scope": "Single file rsync over pinned OpenSSH, Linux private ramfs or tmpfs noswap staging, 8/16 MiB, no daemon/write/delete; field acceptance pending. B-Out/R-Out candidate uses actual rsync to dedicated owner-only pinned remote POSIX parent, fixed SSH control script and atomic ln -T no-overwrite publication; independent rsync readback, only own staging removed; no daemon.",
-      "evidence": "47130807024 actual rsync all four roles, pinned remote parent, exclusive hardlink race and independent readback.; r375 adds separate protected admin route and independent fresh four-role round trip; CI pending, no promotion.; exact r375 28c722f2f98e5627ba3460a6b586128fe744c20a run 47396252996 job 145262429734 PASS native and distinct protected routes for four roles. READY scoped only.",
+      "evidence": "47130807024 actual rsync all four roles, pinned remote parent, exclusive hardlink race and independent readback.; r375 adds separate protected admin route and independent fresh four-role round trip; CI pending, no promotion.; exact r375 28c722f2f98e5627ba3460a6b586128fe744c20a run 47396252996 job 145262429734 PASS native and distinct protected routes for four roles. READY scoped only. Exact r419 signed SSH fixture migration requalification 47516714377/145663774860 PASS native and hardened server all four roles; refresh changed fixture pin only.",
       "scoped_readiness": {
         "schema": 1,
         "scope": "linux_x86_64_local_admin_signed_task",
@@ -463,19 +463,19 @@
           "r-in",
           "r-out"
         ],
-        "source_commit": "28c722f2f98e5627ba3460a6b586128fe744c20a",
+        "source_commit": "301faba2ec586a87b84cccb7a13c4f450ec4cdb0",
         "runs": [
           {
             "kind": "native_provider",
-            "run_id": 47396252996,
-            "job_id": 145262429734,
+            "run_id": 47516714377,
+            "job_id": 145663774860,
             "conclusion": "success",
             "log_marker": "PASS genuine rsync four roles, pinned remote parent, exclusive atomic link publication and independent readback"
           },
           {
             "kind": "hardened_server",
-            "run_id": 47396252996,
-            "job_id": 145262429734,
+            "run_id": 47516714377,
+            "job_id": 145663774860,
             "conclusion": "success",
             "log_markers": [
               "PASS hardened signed server route rsync b-in",
@@ -506,7 +506,7 @@
           "rust/plugins/rsync/src/lib.rs": "437c59e4f982e5a4fbba422dd0a36f6e5aca3526",
           "rust/plugins/rsync/Cargo.toml": "c86503fe6ebc6f21ee73e681b8545641ade6c1ad",
           "rust/plugins/rsync/src/adapter.rs": "4cf8822148c42a0bed30426926cae8800125bf62",
-          "scripts/ci/ssh-live-bidirectional-r206.sh": "b8c25fa6f32d7e6a332c6f5e4729c7f4c2a35e4f",
+          "scripts/ci/ssh-live-bidirectional-r206.sh": "9bf16fd7148402bcf6f66c87105901682501b04e",
           ".github/workflows/ssh-live-bidirectional-r206.yml": "171362547ec0aa906d6acbcdb085d2477c4b6896"
         }
       }

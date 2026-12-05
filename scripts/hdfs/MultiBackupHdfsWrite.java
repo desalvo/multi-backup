@@ -10,6 +10,10 @@ import org.apache.hadoop.security.UserGroupInformation;
 /** Trusted local Hadoop client, executed by the pinned Rust recovery adapter. */
 public final class MultiBackupHdfsWrite {
   public static void main(String[] args) throws Exception {
+    // The original stdout descriptor carries only file bytes. Redirect all
+    // Java/Hadoop console messages before initializing Hadoop configuration.
+    OutputStream payload=new BufferedOutputStream(new FileOutputStream(FileDescriptor.out));
+    System.setOut(System.err);
     if(args.length!=5) throw new IOException("Expected action, exact HDFS URI, principal, byte count");
     String action=args[0], principal=args[2], scope=args[4];
     if(!("archive".equals(scope)||"restore".equals(scope))) throw new IOException("Invalid write scope");
@@ -65,10 +69,10 @@ public final class MultiBackupHdfsWrite {
             int n=in.read(buf,0,(int)Math.min(buf.length,expected-total));
             if(n<0)throw new EOFException("Incomplete recovery readback");
             if(n==0)continue;
-            System.out.write(buf,0,n);total+=n;
+            payload.write(buf,0,n);total+=n;
           }
           if(in.read()!=-1)throw new IOException("Oversized recovery readback");
-          System.out.flush();
+          payload.flush();
         }
       }
       java.util.Arrays.fill(buf,(byte)0);
