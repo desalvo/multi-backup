@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r397",
+  "revision": "r398",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -437,11 +437,12 @@
         "b-in",
         "r-out"
       ],
-      "migration": "dynamic_candidate_with_legacy_bridge",
-      "static_execution_removed": false,
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
       "module": "rust/plugins/ovirt",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux native engine/IMAGEIO B-In and standalone offline disk R-Out; no new VM boot certification. Static execution remains."
+      "dynamic_scope": "Linux signed-only native Engine/IMAGEIO B-In and standalone offline disk R-Out; provider implementation extracted to rust/plugins/ovirt/src/imageio.rs and adapter.rs; old core static command terminal migration notice only. Broker historical admission alias retained solely to preserve source-bound evidence until common broker requalification. No actual Engine, VM boot or production qualification.",
+      "retired_legacy_admission_alias": true
     },
     {
       "id": "mysql",

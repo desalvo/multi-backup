@@ -1,6 +1,7 @@
-//! Independent signed virtual storage provider bridge.
+//! Independent signed oVirt Engine/IMAGEIO provider; static execution retired.
 const PROVIDER:&str="ovirt";
-#[path="../../virtual-storage-common/adapter.rs"]
+#[cfg(target_os="linux")]
+mod imageio;
 mod adapter;
 use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};
 #[no_mangle]pub extern "C" fn multi_backup_plugin_abi()->u32{1}

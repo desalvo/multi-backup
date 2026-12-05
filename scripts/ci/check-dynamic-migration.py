@@ -93,12 +93,25 @@ def main():
     allow=re.search(r'MIGRATED_CATALOG_IDS:&\[&str\]=&\[(.*?)\];',broker)
     assert allow is not None
     ids=set(re.findall(r'"([a-z0-9-]+)"',allow.group(1)))
-    assert ids=={p["id"] for p in actual if p["origin"]=="legacy" and p["static_execution_removed"]}
+    retired_aliases={p["id"] for p in actual if p.get("retired_legacy_admission_alias") is True}
+    assert retired_aliases=={"ovirt"}
+    ovirt=next(p for p in actual if p["id"]=="ovirt")
+    assert ovirt["static_execution_removed"] is True and ovirt["migration"]=="dynamic_candidate"
+    # Exact terminal compatibility tombstone, no operational implementation.
+    tombstone=(ROOT/"rust/src/ovirt_imageio.rs").read_text()
+    assert "pub fn load(_: &Path)->Result<Self>{Err(RETIRED.into())}" in tombstone
+    assert "pub fn backup(_: &Config,_:&Path,_:&Path,_:&str)->Result<LogicalBackup>{Err(RETIRED.into())}" in tombstone
+    assert all(x not in tombstone for x in ("engine_get","http_tls","Store::","Command::","fs::"))
+    assert "ovirt_imageio" not in (ROOT/"rust/plugins/virtual-storage-common/adapter.rs").read_text()
+    assert 'mod imageio;' in (ROOT/"rust/plugins/ovirt/src/lib.rs").read_text()
+    assert "multi_backup_core::ovirt_imageio" not in (ROOT/"rust/plugins/ovirt/src/adapter.rs").read_text()
+    assert "pub fn backup(config:&Config" in (ROOT/"rust/plugins/ovirt/src/imageio.rs").read_text()
+    assert ids=={p["id"] for p in actual if p["origin"]=="legacy" and p["static_execution_removed"]}-retired_aliases
     bridge=re.search(r'BRIDGE_CATALOG_IDS:&\[&str\]=&\[(.*?)\];',broker)
     assert bridge is not None
     bridge_ids=set(re.findall(r'"([a-z0-9-]+)"',bridge.group(1)))
     assert not ids.intersection(bridge_ids)
-    assert bridge_ids=={p["id"] for p in actual if p["origin"]=="legacy" and p["migration"]=="dynamic_candidate_with_legacy_bridge"}
+    assert bridge_ids=={p["id"] for p in actual if p["origin"]=="legacy" and p["migration"]=="dynamic_candidate_with_legacy_bridge"}|retired_aliases
     expansion_roles=re.search(r'EXPANSION_CATALOG_ROLES:&\[\(&str,&\[&str\]\)\]=&\[(.*?)\];',broker,re.S)
     assert expansion_roles is not None
     reserved={pid:set(re.findall(r'"([a-z-]+)"', roles))

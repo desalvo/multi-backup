@@ -8,8 +8,8 @@ type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 mod linux{
     use super::*;
     use crate::adapter::common as c;
-    use multi_backup_core::{rbd_native,pve_media,pve_archive,pbs_native,vmware_ovf,ovirt_imageio,
-        virtualization_inventory,protected_config,execution_policy::ExecutionLimits,chunk_store::{Store,BackupKind}};
+    use multi_backup_core::{rbd_native,pve_media,pve_archive,pbs_native,vmware_ovf,
+        virtualization_inventory,protected_config,execution_policy::ExecutionLimits};
     use serde::Deserialize;
     use serde_json::json;
     use std::{fs,path::{Path,PathBuf}};
@@ -72,19 +72,6 @@ mod linux{
         let bytes=match id{
             "proxmox"=>pve_media::restore_offline(&r.root,&r.identity,&r.id,&r.destination)?.bytes,
             "pbs"=>pbs_native::restore_offline(&r.root,&r.identity,&r.id,&r.destination)?.bytes,
-            "ovirt"=>{
-                let store=Store::open(&r.root,&r.identity)?;
-                if !store.verify(&r.identity,&r.id)?.healthy{return Err("Invalid encrypted oVirt backup".into());}
-                let b=store.load(&r.identity,&r.id)?;
-                if b.kind!=BackupKind::Full||b.parent_id.is_some()||!b.top_namespace.is_empty()||b.entries.len()!=1{return Err("Expected standalone oVirt disk".into());}
-                let e=&b.entries[0];let parts:Vec<_>=e.path.split('/').collect();
-                let uuid=|s:&str|s.len()==36&&s.bytes().enumerate().all(|(i,b)|if [8,13,18,23].contains(&i){b==b'-'}else{b.is_ascii_digit()||matches!(b,b'a'..=b'f')});
-                if parts.len()!=6||parts[0]!="ovirt"||parts[1]!="vm"||!uuid(parts[2])||parts[3]!="backup"||!uuid(parts[4])||
-                   !parts[5].rsplit_once('.').is_some_and(|(disk,ext)|uuid(disk)&&matches!(ext,"raw"|"qcow2"))||e.bytes==0{
-                    return Err("Wrong provider disk manifest".into());
-                }
-                if store.restore(&r.identity,&r.id,None,&r.destination)?!=1{return Err("Incomplete offline oVirt restore".into());}e.bytes
-            }
             _=>return Err("Unknown offline provider".into())
         };
         if !fs::symlink_metadata(&r.destination)?.is_dir(){return Err("Missing offline directory".into());}
@@ -176,13 +163,7 @@ mod linux{
                 let b=vmware_ovf::restore_new(&p,&r.root,&r.identity,&r.id,&r.stage_root,&r.new_name,&r.confirm)?;
                 Ok(json!({"plugin":id,"direction":"r-out","create_only":b.imported_new_vm,"boot_verified":b.boot_verified,"guest_data_verified":b.guest_data_verified}))
             }
-            ("ovirt",1)=>{
-                let r:Import=serde_json::from_slice(body)?;scope(&r.root,&r.identity,&[&r.profile])?;
-                let p=ovirt_imageio::Config::load(&r.profile)?;
-                let b=ovirt_imageio::backup(&p,&r.root,&r.identity,&r.label)?;
-                Ok(json!({"plugin":id,"direction":"b-in","id":b.id,"encrypted":true,"verified":true}))
-            }
-            ("proxmox"|"pbs"|"ovirt",4)=>offline(id,serde_json::from_slice(body)?),
+            ("proxmox"|"pbs",4)=>offline(id,serde_json::from_slice(body)?),
             _=>Err("Unknown virtual storage role".into())
         }
     }

@@ -1,3 +1,8 @@
+## r398 — first operational legacy bridge retirement: oVirt
+
+- Move complete native Engine/IMAGEIO read implementation from core into independent oVirt plugin. Separate signed provider adapter handles B-In and offline disk R-Out; latter uses private staging and RENAME_NOREPLACE, rejects empty existing targets. Remove oVirt branches from shared virtual storage bridge. Old static CLI/API is a terminal migration notice (no reads, writes or fallback). Explicit approved module and role required. Add signed offline disk recovery fixture and old static CLI denial. This preserves current CLI and broker blob pins for unrelated providers; historical broker admission alias remains solely for compatibility, not operational dispatch, and is checked separately by gate. No actual oVirt Engine qualification. 
+- 60 independent candidates / 172 roles and 30 operational legacy bridges /106 admitted roles; one historical broker alias (oVirt) still listed. 278 admitted /284 roles, 160 READY /124 Preview (r397 IMAP two scoped roles). Exact r398 CI pending, no production qualification or release.
+
 ## r397 — IMAP scoped READY; fix durable fencing and real filesystem labs
 
 - r396 Dovecot native export/import and signed admin routes PASS exact run 47461893341 job 145489189672; two IMAP roles now source-bound READY scoped. 160 READY (94 historic +66 scoped), 124 Preview. No IMAP remote/UID/flags qualification.

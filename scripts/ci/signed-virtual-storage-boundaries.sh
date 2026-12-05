@@ -17,3 +17,33 @@ for id in rbd proxmox pbs vmware ovirt alfresco;do
  done
 done
 echo 'PASS signed virtual storage malformed role requests; not real provider qualification'
+
+# Static oVirt CLI is now a terminal migration notice, not an execution route.
+if "$CLI" plugins ovirt-imageio-backup --config "$W/not-read.json" --root "$W/not-written" --identity "$W/not-read-key" --label retired > "$W/retired.out" 2> "$W/retired.err";then
+ echo 'FAIL retired oVirt static route accepted';exit 1
+fi
+grep -F 'Static oVirt IMAGEIO execution retired' "$W/retired.err"
+test ! -e "$W/not-written"
+# Genuine offline disk recovery from an independently produced encrypted store.
+# This is not a real oVirt Engine or guest boot qualification.
+MB_TASK_ID=ovirt;MB_TASK_ROOT="$W/ovirt"
+mkdir -m 700 "$W/disk-source" "$W/disk-store" "$W/disk-output"
+age-keygen -o "$W/ovirt-key" >/dev/null 2>&1
+vm=12345678-1234-1234-1234-123456789abc
+backup=12345678-1234-1234-1234-123456789abd
+disk=12345678-1234-1234-1234-123456789abe
+mkdir -p "$W/disk-source/vm/$vm/backup/$backup"
+dd if=/dev/urandom of="$W/disk-source/vm/$vm/backup/$backup/$disk.raw" bs=1024 count=64 status=none
+"$CLI" storage init --root "$W/disk-store" --recipient "$(age-keygen -y "$W/ovirt-key")" --chunk-mib 1 >/dev/null
+"$CLI" plugins backup --input posix --output posix --source "$W/disk-source" --root "$W/disk-store" --identity "$W/ovirt-key" --label ovirt-fixture --namespace ovirt --json > "$W/disk-backup.json"
+ID=$(jq -er '.id' "$W/disk-backup.json")
+request(){
+ jq -n --arg r "$W/disk-store" --arg i "$W/ovirt-key" --arg id "$ID" --arg d "$W/disk-output/$1" --arg c "NEW-VIRTUAL-RECOVERY:ovirt:$W/disk-output/$1" '{root:$r,identity:$i,id:$id,destination:$d,confirm:$c}'
+}
+mb_task r-out "$(request new)" | jq -e '.verified and .create_only and .offline_only and (.guest_boot_certified|not)'
+cmp "$W/disk-source/vm/$vm/backup/$backup/$disk.raw" "$W/disk-output/new/ovirt/vm/$vm/backup/$backup/$disk.raw"
+if mb_task r-out "$(request new)" >/dev/null 2>&1;then echo 'FAIL duplicate oVirt offline restore';exit 1;fi
+mkdir "$W/disk-output/empty"
+if mb_task r-out "$(request empty)" >/dev/null 2>&1;then echo 'FAIL existing empty oVirt target overwritten';exit 1;fi
+test -z "$(ls -A "$W/disk-output/empty")"
+echo 'PASS oVirt static execution retired and independent signed offline disk recovery, no actual Engine qualification'
