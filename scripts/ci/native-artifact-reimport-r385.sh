@@ -83,7 +83,16 @@ PY
   ;;
 esac
 chmod 600 "$W/reference.$EXT" "$W/invalid.$EXT"
-test "$(stat -c %s "$W/reference.$EXT")" -le 8388608
+# Keep the fixture within the exact provider-specific signed adapter limit.
+# QEMU's VHDX layout has larger fixed metadata than the other archives.
+MAX_ARTIFACT=8388608
+if [ "$KIND" = hyperv ];then MAX_ARTIFACT=16777216;fi
+FIXTURE_BYTES=$(stat -c %s "$W/reference.$EXT")
+if [ "$FIXTURE_BYTES" -le 0 ] || [ "$FIXTURE_BYTES" -gt "$MAX_ARTIFACT" ];then
+ echo "FAIL $KIND native fixture size $FIXTURE_BYTES outside 1..$MAX_ARTIFACT bytes" >&2
+ exit 1
+fi
+echo "Native $KIND fixture size: $FIXTURE_BYTES bytes (limit $MAX_ARTIFACT)"
 CONF_PREFIX="NEW-$(printf '%s' "$KIND" | tr '[:lower:]' '[:upper:]')-ARCHIVE"
 make_profile(){
  jq -n --arg source "$1" --arg ram "$W/ram" --argjson bytes "$(stat -c %s "$1")" --arg sha "$(sha256sum "$1"|cut -d' ' -f1)" '{source:$source,ram_stage:$ram,bytes:$bytes,sha256:$sha,quiesced:true}' > "$2"
@@ -111,6 +120,7 @@ else
  if backup mb_task "$W/wrong-digest.json" "$W/forbidden.age" "$SHA" >/dev/null 2>&1;then echo 'FAIL wrong digest';exit 1;fi
 fi
 test ! -e "$W/forbidden.age"
+echo "Positive $KIND signed backup and ciphertext readback"
 backup mb_task "$W/source.json" "$W/native.age" "$SHA" > "$W/bin.json"
 age -d -i "$W/key" "$W/native.age" | cmp "$W/reference.$EXT" -
 target(){
@@ -124,6 +134,7 @@ target "$W/recovered.$EXT" "$W/target.json"
 CONF="$CONF_PREFIX:$W/recovered.$EXT"
 if restore mb_task "$W/target.json" "$W/native.age" "$W/wrong-key" "$CONF" >/dev/null 2>&1;then echo 'FAIL wrong key';exit 1;fi
 if restore mb_task "$W/target.json" "$W/native.age" "$W/key" WRONG >/dev/null 2>&1;then echo 'FAIL wrong confirmation';exit 1;fi
+echo "Positive $KIND signed restore"
 restore mb_task "$W/target.json" "$W/native.age" "$W/key" "$CONF" > "$W/rout.json"
 cmp "$W/reference.$EXT" "$W/recovered.$EXT"
 if restore mb_task "$W/target.json" "$W/native.age" "$W/key" "$CONF" >/dev/null 2>&1;then echo 'FAIL duplicate restore';exit 1;fi

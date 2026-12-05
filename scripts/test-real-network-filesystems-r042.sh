@@ -338,13 +338,28 @@ try:
     def rename():
         ctypes.set_errno(0)
         return fn(-100,os.fsencode(a),-100,os.fsencode(b),1),ctypes.get_errno()
+    # A client may reject RENAME_NOREPLACE at either stage, even when
+    # it correctly reports EEXIST for the first (occupied) destination.
+    # Require both directory identities and contents to remain untouched
+    # on every denied operation; never retry with ordinary rename.
+    unsupported=(errno.EINVAL,errno.EOPNOTSUPP,errno.ENOSYS)
+    ai=a.stat().st_ino; bi=b.stat().st_ino
+    def occupied_unchanged():
+        return (a.is_dir() and b.is_dir() and a.stat().st_ino==ai
+                and b.stat().st_ino==bi and not any(a.iterdir()) and not any(b.iterdir()))
     rc,e=rename()
-    if rc!=0 and e in (errno.EINVAL,errno.EOPNOTSUPP,errno.ENOSYS):
+    if rc==-1 and e in unsupported:
+        assert occupied_unchanged(),("unsupported occupied rename altered directories",rc,e)
+        print("Native no-replace unavailable for occupied target:",errno.errorcode[e])
         sys.exit(77)
-    assert rc==-1 and e==errno.EEXIST and a.is_dir() and b.is_dir(),(rc,e)
+    assert rc==-1 and e==errno.EEXIST and occupied_unchanged(),(rc,e)
     b.rmdir()
     rc,e=rename()
-    assert rc==0 and b.is_dir() and not a.exists(),(rc,e)
+    if rc==-1 and e in unsupported:
+        assert a.is_dir() and a.stat().st_ino==ai and not any(a.iterdir()) and not b.exists(),(rc,e)
+        print("Native no-replace unavailable for absent target:",errno.errorcode[e])
+        sys.exit(77)
+    assert rc==0 and b.is_dir() and b.stat().st_ino==ai and not any(b.iterdir()) and not a.exists(),(rc,e)
 finally:
     for q in (a,b):
         if q.is_dir(): q.rmdir()
@@ -362,6 +377,12 @@ case "$atomic" in
  77)
   if mb_task r-out "$(tree_restore "$T2" restored-signed-tree)" >/dev/null 2>&1;then echo 'FAIL unsupported exclusive publication accepted';exit 1;fi
   test ! -e "$RW/restored-signed-tree"
+  mkdir "$RW/restored-signed-empty"
+  if mb_task r-out "$(tree_restore "$T2" restored-signed-empty)" >/dev/null 2>&1;then echo 'FAIL existing empty dir overwritten';exit 1;fi
+  test -z "$(ls -A "$RW/restored-signed-empty")"
+  if find "$RW" -mindepth 1 -maxdepth 1 -name '.mb-tree-*' -print -quit | grep -q .;then
+   echo 'FAIL abandoned cleartext tree staging on denied publication';exit 1
+  fi
   echo "LIMITATION signed $MODE tree R-Out unsupported native no-replace; safe denial verified, not READY"
   ;;
  *) echo 'FAIL unexpected native rename probe';exit 1;;
