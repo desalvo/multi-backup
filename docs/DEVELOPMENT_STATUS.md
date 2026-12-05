@@ -1,3 +1,9 @@
+## r411 — genuine HDFS native write-candidate lab and write staging privacy
+
+- Add separate hosted pre-admission HDFS matrix job: exact installed signature and byte-verified module; actual pinned HDFS container KDC/NameNode privacy, root-owned copied genuine Hadoop distribution/JDK on runner, exact role-specific profiles, direct native ABI worker for two non-admitted roles only inside disposable fixture. Wrong age key/digest/confirmation, broker denial, true exclusive duplicate refusal, independent actual HDFS CLI readback. No application bypass or admission until exact positive lab. Test-only worker invocation is deliberately not a broker acceptance claim.
+- Explicit private RAM stage chmod before secret copies for HDFS and AFS. iCloud journal must be persistent local ext4/XFS/Btrfs, case-folded target identity prevents alternate-case retry. No provider atomicity claim.
+- 284/284 internal candidates, 278/284 broker-admitted, 61/90 independent candidates, 29 static bridges, 160/284 last qualified READY. Exact r410/r411 CI pending. No merge or release.
+ 
 ## r410 — complete internal iCloud write candidates without unsafe broker admission
 
 - r409 package matrix 47510961309: all 12 shards and aggregate 145646654560 PASS, 180/180 packages on Linux x86_64/aarch64, ephemeral CI signing only, 278 admitted roles per architecture. No production trust/routing promotion.

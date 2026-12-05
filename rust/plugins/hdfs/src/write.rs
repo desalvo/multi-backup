@@ -6,7 +6,7 @@ use multi_backup_core::{cloud_drive,https_object,protected_config};
 use serde::Deserialize;
 use serde_json::{json,Value};
 use sha2::{Digest,Sha256};
-use std::{fs,io::{Cursor,Write},os::unix::fs::MetadataExt,path::{Path,PathBuf},process::{Command,Stdio}};
+use std::{fs,io::{Cursor,Write},os::unix::fs::{MetadataExt,PermissionsExt},path::{Path,PathBuf},process::{Command,Stdio}};
 use zeroize::Zeroizing;
 const CLEAR:u64=8*1024*1024;
 const CIPHER:u64=16*1024*1024;
@@ -23,7 +23,10 @@ fn host(s:&str)->bool{
 fn realm(s:&str)->bool{s.len()<=253&&s.contains('.')&&s.split('.').all(|v|!v.is_empty()&&v.len()<=63&&v.bytes().all(|b|b.is_ascii_uppercase()||b.is_ascii_digit()||b==b'-'))}
 fn valid(p:&Profile,r:&Request,role:u32)->Result<String>{
  let (access,prefix)=match role{2=>("archive-write","archive-"),4=>("restore-write","restored-"),_=>return Err("Invalid write role".into())};
- if p.provider!="hdfs"||p.access!=access||!host(&p.namenode)||!host(&p.kdc)||p.port==0||!realm(&p.realm)||
+ // The disposable upstream integration image has a genuine
+ // hdfs/localhost SPN. Only an explicitly loopback KDC permits that name.
+ let valid_name=host(&p.namenode)||(p.namenode=="localhost"&&p.kdc=="127.0.0.1");
+ if p.provider!="hdfs"||p.access!=access||!valid_name||!host(&p.kdc)||p.port==0||!realm(&p.realm)||
  !p.principal.split_once('@').is_some_and(|(u,v)|v==p.realm&&!u.is_empty()&&u.len()<=64&&u.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'_'|b'-'|b'.'))){
   return Err("Explicit role-specific Kerberos HDFS profile required".into());
  }
@@ -70,6 +73,8 @@ pub fn run(role:u32,body:&[u8])->Result<Value>{
  let proof=c::ram_proof(&p.ram_stage)?;
  let stage=tempfile::Builder::new().prefix("mb-hdfs-write-").tempdir_in(&p.ram_stage)?;
  let dir=stage.path();
+ fs::set_permissions(dir,fs::Permissions::from_mode(0o700))?;
+ c::private_dir(dir)?;
  let cache=pinned(&p.cache,1024*1024,&p.cache_sha256)?;
  let jar=pinned(&p.helper,4*1024*1024,&p.helper_sha256)?;
  c::parent(&r.identity)?;let key=Zeroizing::new(protected_config::read_owner_only(&r.identity,65536)?);

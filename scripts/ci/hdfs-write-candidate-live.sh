@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Pre-admission test only: real HDFS, real Kerberos, exact native module.
+# The production broker is intentionally expected to reject both writes.
+# Never invoke against a non-disposable service or on self-hosted runners.
+set -Eeuo pipefail
+umask 077
+test "${RUNNER_ENVIRONMENT:-}" = github-hosted && test "${GITHUB_ACTIONS:-}" = true
+test "$(id -u)" -ne 0
+ROOT="$1"; CT="$2"; PRIVATE="$3"; EVIDENCE="$4"; HASH="$5"
+test "$ROOT" = "$(pwd -P)"
+case "$CT" in mb-hdfs-r242-[0-9]*) ;;*) exit 2;;esac
+test "$(docker inspect -f '{{.Config.Image}}' "$CT")" = rclone/test-hdfs@sha256:7f62d4970ee78a178f1900614eaed88ec7a2ef0cf52c776d59094874a9c2bfc7
+test "$(stat -c %u "$PRIVATE")" = "$(id -u)" && test "$(stat -c %a "$PRIVATE")" = 700
+test -f "$PRIVATE/import.age" && test -f "$PRIVATE/key"
+W=$(mktemp -d)
+INSTALL="/opt/mb-hdfs-fixture-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
+[[ "$INSTALL" =~ ^/opt/mb-hdfs-fixture-[0-9]+-[0-9]+$ ]]
+test ! -e "$INSTALL"
+created=0
+cleanup(){
+ if mountpoint -q "$W/ram";then sudo umount "$W/ram";fi
+ if test "$created" = 1;then sudo rm -rf -- "$INSTALL";fi
+ rm -rf -- "$W"
+}
+trap cleanup EXIT
+mkdir -m 700 "$W/ram" "$W/runtime"
+sudo mount -t ramfs ramfs "$W/ram"
+sudo chown "$(id -u):$(id -g)" "$W/ram";chmod 700 "$W/ram"
+sudo mkdir -m 755 "$INSTALL";created=1
+sudo mkdir -m 755 "$INSTALL/hadoop" "$INSTALL/java"
+# Use the exact actual Hadoop distribution and JDK from the pinned image.
+# No launcher shim or hidden docker exec in the candidate worker.
+HADOOP_HOME_IN=$(docker exec "$CT" sh -ec 'test -d "$HADOOP_HOME"; readlink -f "$HADOOP_HOME"')
+JAVA_HOME_IN=$(docker exec "$CT" sh -ec 'test -d "$JAVA_HOME"; readlink -f "$JAVA_HOME"')
+[[ "$HADOOP_HOME_IN" = /* && "$JAVA_HOME_IN" = /* ]]
+sudo docker cp "$CT:$HADOOP_HOME_IN/." "$INSTALL/hadoop/"
+sudo docker cp "$CT:$JAVA_HOME_IN/." "$INSTALL/java/"
+sudo chown -R root:root "$INSTALL"
+sudo chmod -R go-w "$INSTALL"
+HADOOP=$(realpath "$INSTALL/hadoop/bin/hadoop")
+JAVA_HOME=$(realpath "$INSTALL/java")
+test -x "$HADOOP" && test -x "$JAVA_HOME/bin/java"
+# Refuse an accidental path escaping the trusted copied installation.
+[[ "$HADOOP" = "$INSTALL/"* && "$JAVA_HOME" = "$INSTALL/"* ]]
+env -i PATH=/usr/bin:/bin JAVA_HOME="$JAVA_HOME" "$HADOOP" version > "$EVIDENCE/candidate-host-hadoop-version.txt"
+docker cp "$CT:/tmp/mb-r267-sdk/write.jar" "$W/helper.jar"
+chmod 600 "$W/helper.jar"
+# Java 8 fixture credentials must be issued in the container with its
+# actual KDC flags. They are used on the host by the copied JDK/Hadoop.
+printf 'user\n' | docker exec -i -e KRB5CCNAME=FILE:/tmp/mb-r267-sdk/candidate-cache "$CT" kinit -f -p user@KERBEROS.RCLONE
+docker cp "$CT:/tmp/mb-r267-sdk/candidate-cache" "$W/ticket"
+chmod 600 "$W/ticket"
+KRB5CCNAME="FILE:$W/ticket" klist -s
+install -m 600 "$PRIVATE/import.age" "$W/import.age"
+install -m 600 "$PRIVATE/key" "$W/key"
+age-keygen -o "$W/wrong-key" >/dev/null 2>&1
+CLI="$ROOT/rust/target/debug/multi-backup-native"
+MB_TASK_HOST="$ROOT/rust/target/debug/multi-backup-plugin-host"
+MB_TASK_ID=hdfs;MB_TASK_ROOT="$W/runtime"
+source "$ROOT/scripts/ci/signed-task-fixture.sh"
+# Actual installed signed module; current catalog does not admit writes.
+mb_sign_fixture hdfs "$ROOT/rust/target/release/libmulti_backup_plugin_hdfs.so" "$MB_TASK_ROOT" '["b-in","r-in"]'
+MODULE="$MB_TASK_ROOT/modules/hdfs"
+DIGEST=$(jq -er .sha256 "$MODULE/manifest.json")
+test "$DIGEST" = "$(sha256sum "$MODULE/plugin.so"|cut -d' ' -f1)"
+cmp "$ROOT/rust/target/release/libmulti_backup_plugin_hdfs.so" "$MODULE/plugin.so"
+# Verify signature independently using the exact installed ephemeral public key.
+python3 - "$MB_TASK_ROOT/policy.json" "$W/pub.der" <<'PY'
+import json,sys,pathlib
+p=json.load(open(sys.argv[1])); key=bytes.fromhex(p["keys"][0])
+assert len(key)==32
+pathlib.Path(sys.argv[2]).write_bytes(bytes.fromhex("302a300506032b6570032100")+key)
+PY
+openssl pkeyutl -verify -pubin -keyform DER -inkey "$W/pub.der" -rawin -in "$MODULE/manifest.json" -sigfile "$MODULE/manifest.sig"
+CIPHER_SHA=$(sha256sum "$W/import.age"|cut -d' ' -f1)
+CIPHER_BYTES=$(stat -c %s "$W/import.age")
+for role in b-out r-out;do
+ if test "$role" = b-out;then
+  ACCESS=archive-write;NAME=archive-candidate-r411.age;EXPECTED="$W/import.age"
+ else
+  ACCESS=restore-write;NAME=restored-candidate-r411.bin;EXPECTED="$PRIVATE/../source.bin"
+ fi
+ # Separate fixture profile and cache for each role; same lab principal.
+ install -m 600 "$W/ticket" "$W/cache-$role"
+ jq -n --arg a "$ACCESS" --arg cache "$W/cache-$role" --arg cs "$(sha256sum "$W/cache-$role"|cut -d' ' -f1)" --arg ram "$W/ram" --arg h "$HADOOP" --arg j "$JAVA_HOME" --arg jar "$W/helper.jar" --arg js "$(sha256sum "$W/helper.jar"|cut -d' ' -f1)" '{provider:"hdfs",access:$a,namenode:"localhost",port:8020,realm:"KERBEROS.RCLONE",kdc:"127.0.0.1",principal:"user@KERBEROS.RCLONE",cache:$cache,cache_sha256:$cs,ram_stage:$ram,hadoop:$h,java_home:$j,helper:$jar,helper_sha256:$js}' > "$W/$role-profile.json"
+ TARGET="hdfs://localhost:8020/Backups/$NAME"
+ jq -n --arg p "$W/$role-profile.json" --arg remote "hdfs:Backups/$NAME" --arg arc "$W/import.age" --arg key "$W/key" --arg h "$HASH" --arg ch "$CIPHER_SHA" --argjson cb "$CIPHER_BYTES" --arg c "NEW-HDFS:$ACCESS:user@KERBEROS.RCLONE:$TARGET" '{profile:$p,remote:$remote,archive:$arc,identity:$key,bytes:524288,sha256:$h,cipher_bytes:$cb,cipher_sha256:$ch,confirm:$c}' > "$W/$role.json"
+ # Must not become an operational role before deliberate broker admission.
+ if mb_task "$role" "$(cat "$W/$role.json")" >/dev/null 2>&1;then echo 'FAIL unqualified write admitted';exit 1;fi
+ # Direct ABI worker in this disposable lab only. No app/broker fallback.
+ candidate(){
+  env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C /usr/bin/timeout --kill-after=5s 240s "$MB_TASK_HOST" "$MODULE/plugin.so" --task-v2 "$role" < "$1"
+ }
+ jq '.confirm="WRONG"' "$W/$role.json" > "$W/bad.json"
+ if candidate "$W/bad.json" >/dev/null 2>&1;then echo 'FAIL bad confirmation';exit 1;fi
+ jq --arg k "$W/wrong-key" '.identity=$k' "$W/$role.json" > "$W/bad.json"
+ if candidate "$W/bad.json" >/dev/null 2>&1;then echo 'FAIL wrong age key';exit 1;fi
+ jq '.cipher_sha256=("0"*64)' "$W/$role.json" > "$W/bad.json"
+ if candidate "$W/bad.json" >/dev/null 2>&1;then echo 'FAIL wrong ciphertext hash';exit 1;fi
+ if docker exec "$CT" hdfs dfs -test -e "/Backups/$NAME";then echo 'FAIL target exists before write';exit 1;fi
+ candidate "$W/$role.json" > "$EVIDENCE/candidate-$role.json"
+ jq -e --arg r "$role" '.plugin=="hdfs" and .direction==$r and .create_only and .independent_remote_readback and .kerberos_privacy_required' "$EVIDENCE/candidate-$role.json"
+ docker exec "$CT" hdfs dfs -cat "/Backups/$NAME" | cmp "$EXPECTED" -
+ if candidate "$W/$role.json" >/dev/null 2>&1;then echo 'FAIL duplicate native module write';exit 1;fi
+ docker exec "$CT" hdfs dfs -cat "/Backups/$NAME" | cmp "$EXPECTED" -
+ echo "PASS genuine HDFS $role exact native module, pre-admission ABI, verified independent content"
+done

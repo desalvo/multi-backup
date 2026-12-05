@@ -204,6 +204,9 @@ mod linux{
         if cipher.len() as u64!=r.cipher_bytes||hex::encode(Sha256::digest(cipher.as_slice()))!=csha{return Err("Ciphertext digest/length mismatch".into());}
         let key=Zeroizing::new(protected_config::read_owner_only(&r.identity,65536)?);
         let stage=tempfile::Builder::new().prefix("mb-afs-write-").tempdir_in(ram)?;
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(stage.path(),fs::Permissions::from_mode(0o700))?;
+        c::private_dir(stage.path())?;
         let keypath=stage.path().join("key");let source=stage.path().join("source.age");
         c::write_new(&keypath,&key)?;c::write_new(&source,&cipher)?;
         let sha=cloud_drive::backup_digest(&r.sha256)?;

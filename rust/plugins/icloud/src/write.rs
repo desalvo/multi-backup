@@ -113,8 +113,9 @@ fn attempt<T:Transport>(transport:&mut T,journal:&Path,name:&str,target:&str,dat
  // The same exact remote target is never attempted twice in this journal,
  // including on ambiguous remote status or lost acknowledgement.
  c::private_dir(journal)?;
- let claim=journal.join(format!("{}.attempt",hash(target.as_bytes())));
- let complete=journal.join(format!("{}.complete",hash(target.as_bytes())));
+ let target_key=hash(target.to_ascii_lowercase().as_bytes());
+ let claim=journal.join(format!("{target_key}.attempt"));
+ let complete=journal.join(format!("{target_key}.complete"));
  c::absent(&claim)?;c::absent(&complete)?;
  if transport.names()?.iter().any(|n|n.eq_ignore_ascii_case(name)){
   return Err("Existing iCloud target; no write attempted".into());
@@ -138,6 +139,12 @@ pub fn run(role:u32,body:&[u8])->Result<Value>{
  let jm=fs::metadata(&p.journal)?;
  use std::os::unix::fs::MetadataExt;
  if jm.dev()==proof.0{return Err("Journal must be separate from RAM staging".into());}
+ let mut find=Command::new("/usr/bin/findmnt");
+ find.env_clear().env("PATH","/usr/bin:/bin").args(["-n","-T"]).arg(&p.journal).args(["-o","FSTYPE"]);
+ let fs_type=c::run(find)?;
+ if !matches!(std::str::from_utf8(&fs_type)?.trim(),"ext4"|"xfs"|"btrfs"){
+  return Err("Persistent local ext4, XFS or Btrfs journal required".into());
+ }
  let cfg=pinned(&p.config,65536,&p.config_sha256)?;
  let cipher=pinned(&r.archive,CIPHER,&r.cipher_sha256)?;
  if cipher.len() as u64!=r.cipher_bytes{return Err("Ciphertext length differs".into());}
@@ -180,6 +187,9 @@ pub fn run(role:u32,body:&[u8])->Result<Value>{
   let mut m=Mock::default();
   attempt(&mut m,d.path(),"archive-a.age","icloud:backup/archive-a.age",b"proof",&sha).unwrap();
   assert!(attempt(&mut m,d.path(),"archive-a.age","icloud:backup/archive-a.age",b"proof",&sha).is_err());
+  assert_eq!(m.writes,1);
+  m.names.clear();
+  assert!(attempt(&mut m,d.path(),"archive-a.age","icloud:BACKUP/archive-a.age",b"proof",&sha).is_err());
   assert_eq!(m.writes,1);
   m.fail=true;
   assert!(attempt(&mut m,d.path(),"archive-b.age","icloud:backup/archive-b.age",b"proof",&sha).is_err());

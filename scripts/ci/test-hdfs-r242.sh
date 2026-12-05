@@ -227,6 +227,9 @@ for scope in archive restore;do
 done
 
 
+  if test "${MB_HDFS_TEST_WRITE_CANDIDATES:-false}" = true;then
+    bash "$root/scripts/ci/hdfs-write-candidate-live.sh" "$root" "$ct" "$work/private" "$evidence" "$hash"
+  fi
   printf '%s\n' "$GITHUB_SHA" > "$evidence/SOURCE_SHA"
   exit 0
 fi
