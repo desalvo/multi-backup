@@ -1,3 +1,9 @@
+## r410 — complete internal iCloud write candidates without unsafe broker admission
+
+- r409 package matrix 47510961309: all 12 shards and aggregate 145646654560 PASS, 180/180 packages on Linux x86_64/aarch64, ephemeral CI signing only, 278 admitted roles per architecture. No production trust/routing promotion.
+- Implement iCloud B-Out/R-Out candidates: authenticated bounded age payload, role-specific pinned config and exclusive namespace attestation, explicit 256-bit nonce and confirmation, non-swappable RAM stage, durable create-only attempt record before immutable copy, exact target listing and two independent hash readbacks. Uncertain results permanently latch local attempt; no delete or automatic retry. No provider atomicity claim; broker denies both writes, real Apple acceptance pending. Unit tests cover namespace scope, duplicate/case collision and lost acknowledgement.
+- Internal candidate implementation now covers 284/284 applicable roles (new code exact CI pending); broker remains 278/284, independent candidates 61/90, READY 160/284. No release or merge. 
+   
 ## r409 — complete r408 SAN evidence and all-provider package candidate qualification
 
 - Exact r408 six workflows PASS, including 14-job dynamic native module contract (47510015985), real signed iSCSI four roles (47510015923/145643059973), real signed NVMe/TCP four roles (47510016006/145642904462), real signed local LVM2 four roles and four typed offline images (47510015985/145642979569). FC actual fabric not claimed. Record source-bound lab scope in migration inventory.

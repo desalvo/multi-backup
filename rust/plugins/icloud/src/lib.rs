@@ -1,11 +1,13 @@
-//! Signed, read-only iCloud exact-object development candidate.
-//! No remote writes: rclone cannot prove atomic provider-side create.
+//! Signed iCloud exact-object development candidate.
+//! Write roles are internal candidates only; broker denies them until qualification.
 use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};
 use serde_json::Value;
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 #[cfg(target_os="linux")]
 #[path="../../database-snapshot-common/linux.rs"]
 mod common;
+#[cfg(target_os="linux")]
+mod write;
 #[cfg(target_os="linux")]
 mod linux{
     use super::*;
@@ -111,8 +113,7 @@ mod linux{
     }
 }
 fn execute(role:u32,body:&[u8])->Result<Value>{
-    if !matches!(role,1|3){return Err("Unsupported iCloud signed role".into());}
-    #[cfg(target_os="linux")]{linux::run(role,body)}
+    #[cfg(target_os="linux")]{match role{1|3=>linux::run(role,body),2|4=>write::run(role,body),_=>Err("Unsupported iCloud role".into())}}
     #[cfg(not(target_os="linux"))]{let _=body;Err("Signed iCloud candidate requires Linux".into())}
 }
 #[no_mangle]pub extern "C" fn multi_backup_plugin_abi()->u32{1}
