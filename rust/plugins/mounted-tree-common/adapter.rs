@@ -24,7 +24,7 @@ mod linux{
  use multi_backup_core::{chunk_store::{Store,Source,BackupKind},protected_config,backup_policy};
  use serde::Deserialize;
  use serde_json::json;
- use std::{ffi::{CString,OsStr},fs::{self,File,OpenOptions},io::{Read,Write},os::{fd::AsRawFd,unix::{ffi::OsStrExt,fs::{MetadataExt,OpenOptionsExt}}},path::{Path,PathBuf},process::Command};
+ use std::{ffi::{CString,OsStr},fs::{self,File,OpenOptions},io::{Read,Write},os::{fd::AsRawFd,unix::{ffi::OsStrExt,fs::{MetadataExt,OpenOptionsExt,PermissionsExt}}},path::{Path,PathBuf},process::Command};
  use sha2::{Digest,Sha256};
  use zeroize::Zeroizing;
  #[derive(Deserialize)]#[serde(deny_unknown_fields)]
@@ -52,6 +52,17 @@ mod linux{
   if !m.is_dir()||m.uid()!=unsafe{libc::geteuid()}||m.mode()&0o077!=0||descriptor_id(dir)?!=id{
    return Err("Reserved directory publication requires a private owner-only mount and directories".into());
   }Ok(())
+ }
+ // A fresh temporary directory may inherit the caller's umask. Make
+ // it private using its opened descriptor before writing any plaintext.
+ // Never change permissions of a pre-existing requested target.
+ fn private_new_stage(dir:&File,id:u64)->Res<()>{
+  let m=dir.metadata()?;
+  if !m.is_dir()||m.uid()!=unsafe{libc::geteuid()}||descriptor_id(dir)?!=id{
+   return Err("Unexpected fresh staging directory identity".into());
+  }
+  if m.mode()&0o777!=0o700{dir.set_permissions(fs::Permissions::from_mode(0o700))?;}
+  private_fd(dir,id)
  }
  fn same_object(a:&File,b:&File)->Res<bool>{
   let x=a.metadata()?;let y=b.metadata()?;
@@ -261,10 +272,12 @@ mod linux{
     // protocol only for unsupported clients or explicit selection.
     if r.publication!="atomic-rename"{private_fd(&mount.dir,mount.p.mount_id)?;}
     let stage=tempfile::Builder::new().prefix(".mb-tree-").tempdir_in(&root)?;
-    let staged=stage.path().join("tree");
-    let count=store.restore_many_limited(&r.identity,&r.backup_id,&r.selections,&staged,None)?;
     let stage_fd=directory(stage.path())?;
+    private_new_stage(&stage_fd,mount.p.mount_id)?;
+    let staged=fd_path(&stage_fd).join("tree");
+    let count=store.restore_many_limited(&r.identity,&r.backup_id,&r.selections,&staged,None)?;
     let staged_fd=directory(&staged)?;
+    private_new_stage(&staged_fd,mount.p.mount_id)?;
     if descriptor_id(&stage_fd)?!=mount.p.mount_id||descriptor_id(&staged_fd)?!=mount.p.mount_id{return Err("Restore staging mount changed".into());}
     mount.recheck()?;
     let mut reserved=r.publication=="reserved-directory-v1";
@@ -300,10 +313,20 @@ mod linux{
  #[cfg(test)]
  mod reservation_tests{
   use super::*;
-  use std::{os::unix::fs::{symlink,PermissionsExt},sync::{Arc,Barrier}};
+  use std::{os::unix::fs::symlink,sync::{Arc,Barrier}};
+  fn private_temp()->tempfile::TempDir{
+   let temp=tempfile::tempdir().unwrap();
+   // Explicitly exercise the production fresh-stage privacy helper with
+   // a non-private initial mode; do not alter global process umask.
+   fs::set_permissions(temp.path(),fs::Permissions::from_mode(0o755)).unwrap();
+   let dir=directory(temp.path()).unwrap();let id=descriptor_id(&dir).unwrap();
+   private_new_stage(&dir,id).unwrap();
+   assert_eq!(dir.metadata().unwrap().mode()&0o777,0o700);
+   temp
+  }
   #[test]
   fn exclusive_reservation_never_reopens_existing_or_symlink(){
-   let temp=tempfile::tempdir().unwrap();
+   let temp=private_temp();
    let parent=directory(temp.path()).unwrap();let id=descriptor_id(&parent).unwrap();
    let target=mkdir_exclusive(&parent,OsStr::new("new"),id).unwrap();
    let original=target.metadata().unwrap().ino();
@@ -318,7 +341,7 @@ mod linux{
   }
   #[test]
   fn concurrent_mkdir_has_exactly_one_winner(){
-   let temp=tempfile::tempdir().unwrap();
+   let temp=private_temp();
    let parent=Arc::new(directory(temp.path()).unwrap());let id=descriptor_id(&parent).unwrap();
    let barrier=Arc::new(Barrier::new(2));
    let run=|p:Arc<File>,b:Arc<Barrier>|std::thread::spawn(move||{
@@ -330,7 +353,7 @@ mod linux{
   }
   #[test]
   fn copy_readback_and_collision_leave_no_completion_marker(){
-   let temp=tempfile::tempdir().unwrap();
+   let temp=private_temp();
    let parent=directory(temp.path()).unwrap();let id=descriptor_id(&parent).unwrap();
    let src=mkdir_exclusive(&parent,OsStr::new("src"),id).unwrap();
    let dst=mkdir_exclusive(&parent,OsStr::new("dst"),id).unwrap();
