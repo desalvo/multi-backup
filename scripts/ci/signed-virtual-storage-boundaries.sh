@@ -62,3 +62,32 @@ for op in vmware-ovf-backup vmware-ovf-package-backup vmware-ovf-restore-new;do
  test ! -e "$W/retired-vmware-store"
 done
 echo 'PASS all VMware static OVF execution routes retired'
+
+# Real encrypted store recovery through the module-local PVE and PBS
+# implementations. These typed media fixtures do not certify a running guest.
+for id in proxmox pbs;do
+ MB_TASK_ID="$id"; MB_TASK_ROOT="$W/$id"
+ fixture="$W/$id-media";store="$W/$id-store";dest="$W/$id-offline"
+ mkdir -m 700 "$fixture" "$store"
+ key="$W/$id-key";age-keygen -o "$key" >/dev/null 2>&1
+ if test "$id" = proxmox;then
+  ns=pve;sub=qemu/101;file=vzdump-qemu-101-2026_11_17-00_00_01.vma.zst
+ else
+  ns=pbs;sub=$(printf %s 'vm/101/2026-11-17T00:00:00Z'|od -An -v -tx1|tr -d ' \n');file=drive-scsi0.img.fidx
+ fi
+ mkdir -p "$fixture/$sub"
+ dd if=/dev/urandom of="$fixture/$sub/$file" bs=1024 count=64 status=none
+ "$CLI" storage init --root "$store" --recipient "$(age-keygen -y "$key")" --chunk-mib 1 >/dev/null
+ jq -n --arg ns "$ns" --arg d "$fixture" '[{namespace:$ns,directory:$d}]' > "$W/$id-sources.json"
+ "$CLI" storage backup --root "$store" --identity "$key" --label "$id-fixture" --sources-json "$W/$id-sources.json" > "$W/$id-backup.json"
+ snap=$(jq -er .id "$W/$id-backup.json")
+ req(){ jq -n --arg r "$store" --arg k "$key" --arg i "$snap" --arg d "$1" --arg c "NEW-VIRTUAL-RECOVERY:$id:$1" '{root:$r,identity:$k,id:$i,destination:$d,confirm:$c}'; }
+ mkdir -m 700 "$dest-empty"
+ if mb_task r-out "$(req "$dest-empty")" >/dev/null 2>&1;then echo 'FAIL existing empty recovery';exit 1;fi
+ test -z "$(ls -A "$dest-empty")"
+ mb_task r-out "$(req "$dest")" | jq -e --arg p "$id" '.plugin==$p and .verified and .create_only and .offline_only and (.guest_boot_certified|not)'
+ cmp "$fixture/$sub/$file" "$dest/$ns/$sub/$file"
+ if mb_task r-out "$(req "$dest")" >/dev/null 2>&1;then echo 'FAIL duplicate recovery';exit 1;fi
+ cmp "$fixture/$sub/$file" "$dest/$ns/$sub/$file"
+ echo "PASS $id independent signed offline media recovery, exact byte match and no replacement"
+done

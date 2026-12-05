@@ -1,0 +1,16 @@
+name: r423 exact independent virtual-storage contract
+on:
+  push:
+    branches: ['feature/r423-independent-virtual-storage']
+    paths:
+      - 'rust/plugins/**'
+      - 'rust/tests/dynamic_plugins.rs'
+      - 'rust/src/dynamic_plugins.rs'
+      - 'scripts/ci/signed-virtual-storage-boundaries.sh'
+      - '.github/workflows/virtual-storage-r423.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-module-contract:
+    uses: ./.github/workflows/dynamic-plugins-v1.yml

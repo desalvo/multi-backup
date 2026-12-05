@@ -1,0 +1,59 @@
+//! Fixed-provider signed execution, no static fallback.
+use serde_json::Value;
+type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
+#[cfg(target_os="linux")]
+mod linux{
+ use super::*;
+ use crate::guards::{common as c,secret,disjoint,scope,new_dest,snap,limits,publish_new};
+ use serde::Deserialize;
+ use serde_json::json;
+ use std::path::PathBuf;
+ use crate::{pve_media,pve_archive};
+ use multi_backup_core::virtualization_inventory;
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct PveImport{profile:PathBuf,root:PathBuf,identity:PathBuf,label:String,node:String,storage:String,kind:String,vmid:u32,upid:String,volid:String,bytes:u64,sha256:String}
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct PveExport{profile:PathBuf,source:PathBuf,identity:PathBuf,recipient:String,filename:String,confirm:String}
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct PveRecover{profile:PathBuf,identity:PathBuf,filename:String,bytes:u64,sha256:String,destination:PathBuf,confirm:String}
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct Offline{root:PathBuf,identity:PathBuf,id:String,destination:PathBuf,confirm:String}
+    pub fn run(id:&str,role:u32,body:&[u8])->Result<Value>{
+        match (id,role){
+            ("proxmox",1)=>{
+                let r:PveImport=serde_json::from_slice(body)?;scope(&r.root,&r.identity,&[&r.profile])?;
+                let p=virtualization_inventory::Config::load(&r.profile)?;
+                if p.provider!="proxmox"{return Err("PVE profile required".into());}
+                let b=pve_media::backup(&p,&r.node,&r.storage,&r.kind,r.vmid,&r.upid,&r.volid,&r.sha256,r.bytes,&r.root,&r.identity,&r.label)?;
+                Ok(json!({"plugin":id,"direction":"b-in","id":b.id,"bytes":b.bytes,"encrypted":b.encrypted,"verified":true}))
+            }
+            ("proxmox",2)=>{
+                let r:PveExport=serde_json::from_slice(body)?;scope(&r.source,&r.identity,&[&r.profile])?;
+                let p=pve_archive::Profile::load(&r.profile)?;
+                disjoint(&r.source,&[&p.storage_path])?;disjoint(&p.storage_path,&[&r.identity,&r.profile])?;
+                let b=pve_archive::backup(p,&r.source,&r.filename,&r.recipient,&r.identity,&r.confirm,None)?;
+                Ok(json!({"plugin":id,"direction":"b-out","verified":true,"encrypted":true,"receipt":b}))
+            }
+            ("proxmox",3)=>{
+                let r:PveRecover=serde_json::from_slice(body)?;new_dest(&r.destination,&r.identity,&r.confirm,id)?;
+                c::parent(&r.profile)?;let p=pve_archive::Profile::load(&r.profile)?;
+                disjoint(&p.storage_path,&[&r.destination,&r.identity,&r.profile])?;
+                publish_new(&r.destination,|stage|pve_archive::recover(p,&r.filename,&r.identity,r.bytes,&r.sha256,stage))?;
+                Ok(json!({"plugin":id,"direction":"r-in","verified":true,"create_only":true}))
+            }
+            ("proxmox",4)=>{
+                let r:Offline=serde_json::from_slice(body)?;
+                scope(&r.root,&r.identity,&[])?;snap(&r.id)?;new_dest(&r.destination,&r.identity,&r.confirm,id)?;
+                disjoint(&r.root,&[&r.destination])?;
+                let bytes=publish_new(&r.destination,|stage|Ok(pve_media::restore_offline(&r.root,&r.identity,&r.id,stage)?.bytes))?;
+                Ok(json!({"plugin":id,"direction":"r-out","bytes":bytes,"verified":true,"create_only":true,"offline_only":true,"guest_boot_certified":false}))
+            }
+            _=>Err("Unknown virtual storage role".into())
+        }
+    }
+}
+pub fn execute(id:&str,role:u32,body:&[u8])->Result<Value>{
+    if id!="proxmox"{return Err("Wrong fixed provider".into());}
+    #[cfg(target_os="linux")]{linux::run(id,role,body)}
+    #[cfg(not(target_os="linux"))]{let _=(role,body);Err("Signed virtual storage task requires Linux".into())}
+}

@@ -128,6 +128,20 @@ def main():
     assert "mod resources;" in (ROOT/"rust/plugins/kubernetes/src/lib.rs").read_text()
     assert "multi_backup_core::cluster_resources" not in (ROOT/"rust/plugins/kubernetes/src/adapter.rs").read_text()
     assert "pub fn restore_services_scoped(" in (ROOT/"rust/plugins/kubernetes/src/resources.rs").read_text()
+    # Module-local provider execution is a prerequisite, not proof of bridge retirement.
+    shared_virtual=(ROOT/"rust/plugins/virtual-storage-common/adapter.rs").read_text()
+    assert all(x not in shared_virtual for x in ("rbd_native","pve_media","pve_archive","pbs_native","virtualization_inventory"))
+    for pid,modules in (("rbd",("rbd_native",)),("pbs",("pbs_native",)),("proxmox",("pve_media","pve_archive","cipher_transfer"))):
+        root=ROOT/"rust/plugins"/pid/"src"
+        lib=(root/"lib.rs").read_text()
+        adapter=(root/"adapter.rs").read_text()
+        for module in modules:
+            assert f"mod {module};" in lib and (root/(module+".rs")).is_file()
+            assert "multi_backup_core::"+module not in adapter
+        assert 'mod adapter;' in lib and 'publish_new(' in adapter
+    assert 'no ambient fallback' in (ROOT/"rust/plugins/rbd/src/rbd_native.rs").read_text()
+    assert 'with_read_lease' in (ROOT/"rust/plugins/rbd/src/rbd_native.rs").read_text()
+    assert 'libc::RENAME_NOREPLACE' in shared_virtual
     assert ids=={p["id"] for p in actual if p["origin"]=="legacy" and p["static_execution_removed"]}-retired_aliases
     bridge=re.search(r'BRIDGE_CATALOG_IDS:&\[&str\]=&\[(.*?)\];',broker)
     assert bridge is not None

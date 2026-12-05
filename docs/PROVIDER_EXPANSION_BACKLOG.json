@@ -2650,7 +2650,7 @@
         "r-out": "ready_scoped"
       },
       "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .qcow2 artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: one offline exported QCOW2, header v2/v3 and bounded virtual size, no backing or external data file; no OpenStack API. No full service qualification.",
-      "evidence": "r384 Preview: exact r383 b644c7eb505ee4654812ecfcc3adea4f20e660bc run 47426197219 job 145367228351 PASS (signed_artifact_handoff); six-target module contract 47426196778 PASS. Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.; exact r386 79eea41c2889897154ae0be9b715597031da2a38, independently successful matrix job 145424147754 of run 47442670544, genuine reimport and both hardened markers PASS. Scoped READY only.; r399 exact 22560e31f04b54fb5fd1675b636b0da9ec69af07, run 47505450702 job 145628578111, independent native reimport and both hardened server markers PASS with revised fixture. Scoped limits unchanged.",
+      "evidence": "r384 Preview: exact r383 b644c7eb505ee4654812ecfcc3adea4f20e660bc run 47426197219 job 145367228351 PASS (signed_artifact_handoff); six-target module contract 47426196778 PASS. Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.; exact r386 79eea41c2889897154ae0be9b715597031da2a38, independently successful matrix job 145424147754 of run 47442670544, genuine reimport and both hardened markers PASS. Scoped READY only.; r399 exact 22560e31f04b54fb5fd1675b636b0da9ec69af07, run 47505450702 job 145628578111, independent native reimport and both hardened server markers PASS with revised fixture. Scoped limits unchanged. Exact r422 0faf3469a3012f07b97838ee5f7662310370513e 47574570668/145844835668 PASS native and hardened server both roles; refresh only changed source pins.",
       "next_lab": {
         "revision": "r399",
         "workflow": ".github/workflows/native-artifact-reimport-r385.yml",
@@ -2671,19 +2671,19 @@
           "b-in",
           "r-out"
         ],
-        "source_commit": "22560e31f04b54fb5fd1675b636b0da9ec69af07",
+        "source_commit": "0faf3469a3012f07b97838ee5f7662310370513e",
         "runs": [
           {
             "kind": "native_provider",
-            "run_id": 47505450702,
-            "job_id": 145628578111,
+            "run_id": 47574570668,
+            "job_id": 145844835668,
             "conclusion": "success",
             "log_marker": "PASS openstack genuine native artifact export and independent import/content verification; bounded signed handoff only; no remote service qualification"
           },
           {
             "kind": "hardened_server",
-            "run_id": 47505450702,
-            "job_id": 145628578111,
+            "run_id": 47574570668,
+            "job_id": 145844835668,
             "conclusion": "success",
             "log_markers": [
               "PASS hardened signed server route openstack b-in",
@@ -2695,7 +2695,7 @@
         "scope_en": "Linux x86_64 local signed admin tasks, one quiesced artifact <=8 MiB, SHA/age, create-only file and independent native-tool reimport. No remote service, complete backup, scheduler, delegation, other OS or RC qualification.",
         "source_blobs": {
           "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
-          "rust/src/dynamic_plugins.rs": "2a5a87d4f3ec839b6fe7fb329966ef1ce600b21e",
+          "rust/src/dynamic_plugins.rs": "3a42eb1d4509bccc3be0bac2476ffffb9195687c",
           "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
           "rust/src/https_object.rs": "243a7a553d5cf883f54810416734793694438a26",
           "rust/src/cloud_drive.rs": "c0c6daebe124d7878a4494cb259a74f2ae8ac33a",
@@ -2740,7 +2740,7 @@
         "r-out": "ready_scoped"
       },
       "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .vhdx artifact, <=16 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: one offline VHDX disk export, redundant header/region signatures only; no VSS, differencing validation or VM import. No full service qualification.",
-      "evidence": "r384 Preview: exact r383 b644c7eb505ee4654812ecfcc3adea4f20e660bc run 47426197219 job 145367228351 PASS (signed_artifact_handoff); six-target module contract 47426196778 PASS. Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.; r387 job 145429334465 failed because real QEMU VHDX was 9 MiB. r388 provider-specific 16 MiB cap and new implementation invalidate old Preview evidence; temporarily candidate pending exact CI.; exact r388 9a84879e8df2b92b166bafc903b62b1d96cc681d run 47446093979 job 145435804679 independently PASS with 9437184-byte genuine VHDX, both hardened role markers and independent QEMU byte comparison. Scoped READY only. Old r385 matrix still fails its obsolete 8 MiB Hyper-V fixture; no gate bypass.",
+      "evidence": "r384 Preview: exact r383 b644c7eb505ee4654812ecfcc3adea4f20e660bc run 47426197219 job 145367228351 PASS (signed_artifact_handoff); six-target module contract 47426196778 PASS. Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.; r387 job 145429334465 failed because real QEMU VHDX was 9 MiB. r388 provider-specific 16 MiB cap and new implementation invalidate old Preview evidence; temporarily candidate pending exact CI.; exact r388 9a84879e8df2b92b166bafc903b62b1d96cc681d run 47446093979 job 145435804679 independently PASS with 9437184-byte genuine VHDX, both hardened role markers and independent QEMU byte comparison. Scoped READY only. Old r385 matrix still fails its obsolete 8 MiB Hyper-V fixture; no gate bypass. Exact r422 0faf3469a3012f07b97838ee5f7662310370513e 47574570875/145844835809 PASS native and hardened server both roles; refresh only changed source pins.",
       "next_lab": {
         "revision": "r388",
         "workflow": ".github/workflows/hyperv-reimport-r387.yml",
@@ -2760,19 +2760,19 @@
           "b-in",
           "r-out"
         ],
-        "source_commit": "9a84879e8df2b92b166bafc903b62b1d96cc681d",
+        "source_commit": "0faf3469a3012f07b97838ee5f7662310370513e",
         "runs": [
           {
             "kind": "native_provider",
-            "run_id": 47446093979,
-            "job_id": 145435804679,
+            "run_id": 47574570875,
+            "job_id": 145844835809,
             "conclusion": "success",
             "log_marker": "PASS hyperv genuine native artifact export and independent import/content verification; bounded signed handoff only; no remote service qualification"
           },
           {
             "kind": "hardened_server",
-            "run_id": 47446093979,
-            "job_id": 145435804679,
+            "run_id": 47574570875,
+            "job_id": 145844835809,
             "conclusion": "success",
             "log_markers": [
               "PASS hardened signed server route hyperv b-in",
@@ -2784,7 +2784,7 @@
         "scope_en": "Linux x86_64 signed local admin tasks, quiescent VHDX <=16 MiB, SHA/age, create-only file and independent QEMU conversion to verified raw bytes; no VSS, differencing, VM restore, scheduler, delegation, other OS or RC.",
         "source_blobs": {
           "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
-          "rust/src/dynamic_plugins.rs": "2a5a87d4f3ec839b6fe7fb329966ef1ce600b21e",
+          "rust/src/dynamic_plugins.rs": "3a42eb1d4509bccc3be0bac2476ffffb9195687c",
           "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
           "rust/src/https_object.rs": "243a7a553d5cf883f54810416734793694438a26",
           "rust/src/cloud_drive.rs": "c0c6daebe124d7878a4494cb259a74f2ae8ac33a",
@@ -2805,7 +2805,7 @@
           "rust/plugins/hyperv/src/lib.rs": "dbfe1b4d6afd7517cba618e97f4e2e85a88344f2",
           "rust/plugins/hyperv/src/adapter.rs": "bf323d59cc5802a4b7f3745ebf94ee84b5cd5057",
           "scripts/ci/hyperv-reimport-r387.sh": "e6dd543a0f3a47cad47eda4caf417a9407fe3d47",
-          ".github/workflows/hyperv-reimport-r387.yml": "26f813726e2618dc5639a79105852573ea663e86"
+          ".github/workflows/hyperv-reimport-r387.yml": "c0b897abae062239cb1568438807c26ca334e2d3"
         }
       }
     },
@@ -2957,7 +2957,7 @@
         "r-out": "ready_scoped"
       },
       "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: one Docker-save-compatible image TAR, manifest/config/layers; no volumes, runtime state or automatic load. No full service qualification.",
-      "evidence": "r384 Preview: exact r383 b644c7eb505ee4654812ecfcc3adea4f20e660bc run 47426197219 job 145367228351 PASS (signed_artifact_handoff); six-target module contract 47426196778 PASS. Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.; exact r386 79eea41c2889897154ae0be9b715597031da2a38, independently successful matrix job 145424148268 of run 47442670544, genuine reimport and both hardened markers PASS. Scoped READY only.; r399 exact 22560e31f04b54fb5fd1675b636b0da9ec69af07, run 47505450702 job 145628578242, independent native reimport and both hardened server markers PASS with revised fixture. Scoped limits unchanged.",
+      "evidence": "r384 Preview: exact r383 b644c7eb505ee4654812ecfcc3adea4f20e660bc run 47426197219 job 145367228351 PASS (signed_artifact_handoff); six-target module contract 47426196778 PASS. Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.; exact r386 79eea41c2889897154ae0be9b715597031da2a38, independently successful matrix job 145424148268 of run 47442670544, genuine reimport and both hardened markers PASS. Scoped READY only.; r399 exact 22560e31f04b54fb5fd1675b636b0da9ec69af07, run 47505450702 job 145628578242, independent native reimport and both hardened server markers PASS with revised fixture. Scoped limits unchanged. Exact r422 0faf3469a3012f07b97838ee5f7662310370513e 47574570668/145844835753 PASS native and hardened server both roles; refresh only changed source pins.",
       "next_lab": {
         "revision": "r399",
         "workflow": ".github/workflows/native-artifact-reimport-r385.yml",
@@ -2978,19 +2978,19 @@
           "b-in",
           "r-out"
         ],
-        "source_commit": "22560e31f04b54fb5fd1675b636b0da9ec69af07",
+        "source_commit": "0faf3469a3012f07b97838ee5f7662310370513e",
         "runs": [
           {
             "kind": "native_provider",
-            "run_id": 47505450702,
-            "job_id": 145628578242,
+            "run_id": 47574570668,
+            "job_id": 145844835753,
             "conclusion": "success",
             "log_marker": "PASS container genuine native artifact export and independent import/content verification; bounded signed handoff only; no remote service qualification"
           },
           {
             "kind": "hardened_server",
-            "run_id": 47505450702,
-            "job_id": 145628578242,
+            "run_id": 47574570668,
+            "job_id": 145844835753,
             "conclusion": "success",
             "log_markers": [
               "PASS hardened signed server route container b-in",
@@ -3002,7 +3002,7 @@
         "scope_en": "Linux x86_64 local signed admin tasks, one quiesced artifact <=8 MiB, SHA/age, create-only file and independent native-tool reimport. No remote service, complete backup, scheduler, delegation, other OS or RC qualification.",
         "source_blobs": {
           "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
-          "rust/src/dynamic_plugins.rs": "2a5a87d4f3ec839b6fe7fb329966ef1ce600b21e",
+          "rust/src/dynamic_plugins.rs": "3a42eb1d4509bccc3be0bac2476ffffb9195687c",
           "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
           "rust/src/https_object.rs": "243a7a553d5cf883f54810416734793694438a26",
           "rust/src/cloud_drive.rs": "c0c6daebe124d7878a4494cb259a74f2ae8ac33a",
@@ -3047,7 +3047,7 @@
         "r-out": "ready_scoped"
       },
       "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: OCI image-layout TAR, index descriptors and present SHA256 blobs verified; no recursive graph completeness, referrers, signatures or registry API. No full service qualification.",
-      "evidence": "r384 Preview: exact r383 b644c7eb505ee4654812ecfcc3adea4f20e660bc run 47426197219 job 145367228351 PASS (signed_artifact_handoff); six-target module contract 47426196778 PASS. Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.; exact r386 79eea41c2889897154ae0be9b715597031da2a38, independently successful matrix job 145424148651 of run 47442670544, genuine reimport and both hardened markers PASS. Scoped READY only.; r399 exact 22560e31f04b54fb5fd1675b636b0da9ec69af07, run 47505450702 job 145628578329, independent native reimport and both hardened server markers PASS with revised fixture. Scoped limits unchanged.",
+      "evidence": "r384 Preview: exact r383 b644c7eb505ee4654812ecfcc3adea4f20e660bc run 47426197219 job 145367228351 PASS (signed_artifact_handoff); six-target module contract 47426196778 PASS. Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.; exact r386 79eea41c2889897154ae0be9b715597031da2a38, independently successful matrix job 145424148651 of run 47442670544, genuine reimport and both hardened markers PASS. Scoped READY only.; r399 exact 22560e31f04b54fb5fd1675b636b0da9ec69af07, run 47505450702 job 145628578329, independent native reimport and both hardened server markers PASS with revised fixture. Scoped limits unchanged. Exact r422 0faf3469a3012f07b97838ee5f7662310370513e 47574570668/145844835728 PASS native and hardened server both roles; refresh only changed source pins.",
       "next_lab": {
         "revision": "r399",
         "workflow": ".github/workflows/native-artifact-reimport-r385.yml",
@@ -3068,19 +3068,19 @@
           "b-in",
           "r-out"
         ],
-        "source_commit": "22560e31f04b54fb5fd1675b636b0da9ec69af07",
+        "source_commit": "0faf3469a3012f07b97838ee5f7662310370513e",
         "runs": [
           {
             "kind": "native_provider",
-            "run_id": 47505450702,
-            "job_id": 145628578329,
+            "run_id": 47574570668,
+            "job_id": 145844835728,
             "conclusion": "success",
             "log_marker": "PASS registry genuine native artifact export and independent import/content verification; bounded signed handoff only; no remote service qualification"
           },
           {
             "kind": "hardened_server",
-            "run_id": 47505450702,
-            "job_id": 145628578329,
+            "run_id": 47574570668,
+            "job_id": 145844835728,
             "conclusion": "success",
             "log_markers": [
               "PASS hardened signed server route registry b-in",
@@ -3092,7 +3092,7 @@
         "scope_en": "Linux x86_64 local signed admin tasks, one quiesced artifact <=8 MiB, SHA/age, create-only file and independent native-tool reimport. No remote service, complete backup, scheduler, delegation, other OS or RC qualification.",
         "source_blobs": {
           "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
-          "rust/src/dynamic_plugins.rs": "2a5a87d4f3ec839b6fe7fb329966ef1ce600b21e",
+          "rust/src/dynamic_plugins.rs": "3a42eb1d4509bccc3be0bac2476ffffb9195687c",
           "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
           "rust/src/https_object.rs": "243a7a553d5cf883f54810416734793694438a26",
           "rust/src/cloud_drive.rs": "c0c6daebe124d7878a4494cb259a74f2ae8ac33a",
@@ -3257,7 +3257,7 @@
         "r-out": "ready_scoped"
       },
       "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .bundle artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: standalone Git bundle v2/v3 with explicit refs, no prerequisites and PACK signature; no Bitbucket API/metadata/LFS. No full service qualification.",
-      "evidence": "r384 Preview: exact r383 b644c7eb505ee4654812ecfcc3adea4f20e660bc run 47426197219 job 145367228351 PASS (signed_artifact_handoff); six-target module contract 47426196778 PASS. Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.; exact r386 79eea41c2889897154ae0be9b715597031da2a38, independently successful matrix job 145424148262 of run 47442670544, genuine reimport and both hardened markers PASS. Scoped READY only.; r399 exact 22560e31f04b54fb5fd1675b636b0da9ec69af07, run 47505450702 job 145628578309, independent native reimport and both hardened server markers PASS with revised fixture. Scoped limits unchanged.",
+      "evidence": "r384 Preview: exact r383 b644c7eb505ee4654812ecfcc3adea4f20e660bc run 47426197219 job 145367228351 PASS (signed_artifact_handoff); six-target module contract 47426196778 PASS. Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.; exact r386 79eea41c2889897154ae0be9b715597031da2a38, independently successful matrix job 145424148262 of run 47442670544, genuine reimport and both hardened markers PASS. Scoped READY only.; r399 exact 22560e31f04b54fb5fd1675b636b0da9ec69af07, run 47505450702 job 145628578309, independent native reimport and both hardened server markers PASS with revised fixture. Scoped limits unchanged. Exact r422 0faf3469a3012f07b97838ee5f7662310370513e 47574570668/145844835705 PASS native and hardened server both roles; refresh only changed source pins.",
       "next_lab": {
         "revision": "r399",
         "workflow": ".github/workflows/native-artifact-reimport-r385.yml",
@@ -3278,19 +3278,19 @@
           "b-in",
           "r-out"
         ],
-        "source_commit": "22560e31f04b54fb5fd1675b636b0da9ec69af07",
+        "source_commit": "0faf3469a3012f07b97838ee5f7662310370513e",
         "runs": [
           {
             "kind": "native_provider",
-            "run_id": 47505450702,
-            "job_id": 145628578309,
+            "run_id": 47574570668,
+            "job_id": 145844835705,
             "conclusion": "success",
             "log_marker": "PASS bitbucket genuine native artifact export and independent import/content verification; bounded signed handoff only; no remote service qualification"
           },
           {
             "kind": "hardened_server",
-            "run_id": 47505450702,
-            "job_id": 145628578309,
+            "run_id": 47574570668,
+            "job_id": 145844835705,
             "conclusion": "success",
             "log_markers": [
               "PASS hardened signed server route bitbucket b-in",
@@ -3302,7 +3302,7 @@
         "scope_en": "Linux x86_64 local signed admin tasks, one quiesced artifact <=8 MiB, SHA/age, create-only file and independent native-tool reimport. No remote service, complete backup, scheduler, delegation, other OS or RC qualification.",
         "source_blobs": {
           "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
-          "rust/src/dynamic_plugins.rs": "2a5a87d4f3ec839b6fe7fb329966ef1ce600b21e",
+          "rust/src/dynamic_plugins.rs": "3a42eb1d4509bccc3be0bac2476ffffb9195687c",
           "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
           "rust/src/https_object.rs": "243a7a553d5cf883f54810416734793694438a26",
           "rust/src/cloud_drive.rs": "c0c6daebe124d7878a4494cb259a74f2ae8ac33a",
@@ -3471,7 +3471,7 @@
         "r-out": "ready_scoped"
       },
       "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .mbox artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: LF mbox with From delimiters and basic message headers; no UID/flags, IMAP authentication or remote writes. No full service qualification.",
-      "evidence": "r396 exact efdef975562c795f34d916537babd11c7c57c4ed run 47461893341 job 145489189672 PASS native Dovecot export and independent import, both hardened signed role markers; scoped READY only.",
+      "evidence": "r396 exact efdef975562c795f34d916537babd11c7c57c4ed run 47461893341 job 145489189672 PASS native Dovecot export and independent import, both hardened signed role markers; scoped READY only. Exact r422 0faf3469a3012f07b97838ee5f7662310370513e 47574570698/145844835782 PASS native and hardened server both roles; refresh only changed source pins.",
       "next_lab": {
         "revision": "r396",
         "workflow": ".github/workflows/imap-native-reimport-r391.yml",
@@ -3486,19 +3486,19 @@
           "b-in",
           "r-out"
         ],
-        "source_commit": "efdef975562c795f34d916537babd11c7c57c4ed",
+        "source_commit": "0faf3469a3012f07b97838ee5f7662310370513e",
         "runs": [
           {
             "kind": "native_provider",
-            "run_id": 47461893341,
-            "job_id": 145489189672,
+            "run_id": 47574570698,
+            "job_id": 145844835782,
             "conclusion": "success",
             "log_marker": "PASS imap genuine Dovecot export and independent mailbox import/content verification; bounded signed mbox handoff only; no remote service qualification"
           },
           {
             "kind": "hardened_server",
-            "run_id": 47461893341,
-            "job_id": 145489189672,
+            "run_id": 47574570698,
+            "job_id": 145844835782,
             "conclusion": "success",
             "log_markers": [
               "PASS hardened signed server route imap b-in",
@@ -3510,7 +3510,7 @@
         "scope_en": "Linux x86_64 signed local admin tasks, one quiescent mbox <=8 MiB, age/SHA and create-only target; Dovecot export and independent import verifying Message-ID, subject and body. No remote IMAP, UID, flags, ACL, scheduler, delegation or production qualification.",
         "source_blobs": {
           "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
-          "rust/src/dynamic_plugins.rs": "2a5a87d4f3ec839b6fe7fb329966ef1ce600b21e",
+          "rust/src/dynamic_plugins.rs": "3a42eb1d4509bccc3be0bac2476ffffb9195687c",
           "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
           "rust/src/https_object.rs": "243a7a553d5cf883f54810416734793694438a26",
           "rust/src/cloud_drive.rs": "c0c6daebe124d7878a4494cb259a74f2ae8ac33a",

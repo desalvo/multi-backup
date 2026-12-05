@@ -1,6 +1,10 @@
-//! Independent signed virtual storage provider bridge.
+//! Independently compiled signed rbd provider candidate; legacy callers not yet retired.
 const PROVIDER:&str="rbd";
+#[cfg(target_os="linux")]
 #[path="../../virtual-storage-common/adapter.rs"]
+mod guards;
+#[cfg(target_os="linux")]
+mod rbd_native;
 mod adapter;
 use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};
 #[no_mangle]pub extern "C" fn multi_backup_plugin_abi()->u32{1}

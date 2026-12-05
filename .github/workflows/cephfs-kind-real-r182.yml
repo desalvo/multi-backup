@@ -12,6 +12,8 @@ on:
       - 'tests/cephfs/rook-real-client-r182.sh'
       - 'tests/cephfs/rook-real-rbd-r195.sh'
       - 'rust/src/rbd_native.rs'
+      - 'rust/plugins/rbd/**'
+      - 'rust/plugins/virtual-storage-common/**'
       - 'rust/src/fs_metadata_archive.rs'
       - 'tests/cephfs/rook-real-metadata-r196.sh'
       - 'scripts/ci/ceph-rgw-kind-cluster.sh'
@@ -58,14 +60,15 @@ jobs:
       - name: Compile THIS EXACT branch Rust executable, no source/artifact substitution
         run: |
           cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
-          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-cephfs
-          cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-cephfs
+          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-cephfs -p multi-backup-plugin-rbd
+          cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-cephfs -p multi-backup-plugin-rbd
           bash -n scripts/ci/signed-mounted-remote-tree.sh
       - name: Genuine Rook-Ceph RGW + CephFS client read/write and age-encrypted roundtrip
         env:
           MB_CEPHFS_LAB: "1"
           MB_SIGNED_CEPHFS_TREE_LAB: "1"
           MB_RBD_LAB: "1"
+          MB_SIGNED_RBD_LAB: "1"
           MB_FSMETA_LAB: "1"
           RUNNER_ENVIRONMENT: github-hosted
         run: bash scripts/ci/ceph-rgw-kind-cluster.sh

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r422",
+  "revision": "r423",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -228,8 +228,8 @@
       "migration": "dynamic_candidate_with_legacy_bridge",
       "static_execution_removed": false,
       "module": "rust/plugins/hdfs",
-      "dynamic_field_evidence": "r354 exact bcc043bdb0b255f8d798e183c43d283bc9257825: 47315099396 baseline and native-r-out jobs PASS; genuine Kerberos HDFS signed B-In/R-In and independent content verification; wrong hash/key/duplicate rejected. Same disposable principal, separate cache copies; old native R-Out remains legacy. Production topology, delegated privileges, signed write roles pending. Exact r421 8161100bc0605a4c06332d3421556ae32622060d run 47542947204 job 145745085986 PASS both B-Out/R-Out pre-admission exact native worker writes with independent HDFS CLI comparison and duplicate refusal. r422 signed broker admission pending exact positive qualification.",
-      "dynamic_scope": "Signed Linux HDFS read-only exact-file B-In/R-In, generated dedicated NameNode/Kerberos config with privacy, pinned explicit credential cache digest and klist principal/validity, private nonswappable RAM staging, two independent pinned content reads, 8/16 MiB, age and exclusive local publication. Genuine KDC/HDFS signed worker acceptance PASS at r354; production runtime qualification pending; legacy large-file and write routes retained. Broker denies signed B-Out/R-Out. r354 adds actual KDC/HDFS signed positive acceptance to upstream integration fixture, PASS on exact r354. r389 isolated native HDFS B-Out/R-Out implementation candidate: pinned Hadoop/JDK installation and helper, role-specific Kerberos privacy, age/digest and NameNode create(false) with independent readback. Broker still denies write roles pending signed native lab; no change to migration counts. r411 adds exact module pre-admission ABI laboratory with real pinned upstream Hadoop/JDK copied into trusted root-owned host paths, actual KDC credentials and native NameNode, both write roles, negative key/hash/confirmation and duplicate checks. Broker denial explicitly tested; exact CI pending. r413 fixes disposable privacy daemon restart after r411 baseline/signed reads PASS and native write lab pre-execution restart failure. Exact write evidence still pending. r413 actual baseline, signed reads and privacy native SDK write/duplicate/readback PASS; pre-admission exact module job failed before invocation at copied JDK documentation symlink. r416 copies actual dereferenced runtime files, excludes documentation, explicitly pins Java GSS configuration; candidate write CI pending. r416 genuine baseline/signed reads/native SDK write PASS; pre-admission module returned generic failure after JDK and signature verification. r418 fixed typed phase-only observation; exact native write admission remains blocked. r418 47516363977/145662696302 typed failure at authorization before remote mutation, prior 3 jobs PASS; r420 separates profile/scope/install checks and provisions genuine runtime in prechecked /usr/lib rather than potentially group-writable /opt. Read-only exact request preflight, no broker change. Exact r420 47516975892/145664591253 PASS local authorization, trusted install, credential, integrity and native candidate B-Out PUT; GET verification failed. r421 isolates Java binary stdout, generates stderr-only Hadoop logging configuration, reaps bounded child supervisors and adds independent disposable read-only failure observation; exact write qualification pending. r421 genuine both native write candidates passed with binary-only stdout. r422 explicitly admits all four signed candidate roles, requires administrator root-owned non-writable pinned helper JAR (not task-owned code), converts disposable write lab to real installed signed broker and checks wrong helper/digest/role/key/target and duplicate denial. Legacy large-file/static routes remain; no READY promotion."
+      "dynamic_field_evidence": "r354 exact bcc043bdb0b255f8d798e183c43d283bc9257825: 47315099396 baseline and native-r-out jobs PASS; genuine Kerberos HDFS signed B-In/R-In and independent content verification; wrong hash/key/duplicate rejected. Same disposable principal, separate cache copies; old native R-Out remains legacy. Production topology, delegated privileges, signed write roles pending. Exact r421 8161100bc0605a4c06332d3421556ae32622060d run 47542947204 job 145745085986 PASS both B-Out/R-Out pre-admission exact native worker writes with independent HDFS CLI comparison and duplicate refusal. r422 signed broker admission pending exact positive qualification. Exact r422 0faf3469a3012f07b97838ee5f7662310370513e 47574570727/145844835810 PASS genuine signed broker B-Out/R-Out, independent CLI byte readback and all negative cases; baseline, native-r-out and signed reads also PASS. No production promotion.",
+      "dynamic_scope": "Signed Linux HDFS read-only exact-file B-In/R-In, generated dedicated NameNode/Kerberos config with privacy, pinned explicit credential cache digest and klist principal/validity, private nonswappable RAM staging, two independent pinned content reads, 8/16 MiB, age and exclusive local publication. Genuine KDC/HDFS signed worker acceptance PASS at r354; production runtime qualification pending; legacy large-file and write routes retained. Broker denies signed B-Out/R-Out. r354 adds actual KDC/HDFS signed positive acceptance to upstream integration fixture, PASS on exact r354. r389 isolated native HDFS B-Out/R-Out implementation candidate: pinned Hadoop/JDK installation and helper, role-specific Kerberos privacy, age/digest and NameNode create(false) with independent readback. Broker still denies write roles pending signed native lab; no change to migration counts. r411 adds exact module pre-admission ABI laboratory with real pinned upstream Hadoop/JDK copied into trusted root-owned host paths, actual KDC credentials and native NameNode, both write roles, negative key/hash/confirmation and duplicate checks. Broker denial explicitly tested; exact CI pending. r413 fixes disposable privacy daemon restart after r411 baseline/signed reads PASS and native write lab pre-execution restart failure. Exact write evidence still pending. r413 actual baseline, signed reads and privacy native SDK write/duplicate/readback PASS; pre-admission exact module job failed before invocation at copied JDK documentation symlink. r416 copies actual dereferenced runtime files, excludes documentation, explicitly pins Java GSS configuration; candidate write CI pending. r416 genuine baseline/signed reads/native SDK write PASS; pre-admission module returned generic failure after JDK and signature verification. r418 fixed typed phase-only observation; exact native write admission remains blocked. r418 47516363977/145662696302 typed failure at authorization before remote mutation, prior 3 jobs PASS; r420 separates profile/scope/install checks and provisions genuine runtime in prechecked /usr/lib rather than potentially group-writable /opt. Read-only exact request preflight, no broker change. Exact r420 47516975892/145664591253 PASS local authorization, trusted install, credential, integrity and native candidate B-Out PUT; GET verification failed. r421 isolates Java binary stdout, generates stderr-only Hadoop logging configuration, reaps bounded child supervisors and adds independent disposable read-only failure observation; exact write qualification pending. r421 genuine both native write candidates passed with binary-only stdout. r422 explicitly admits all four signed candidate roles, requires administrator root-owned non-writable pinned helper JAR (not task-owned code), converts disposable write lab to real installed signed broker and checks wrong helper/digest/role/key/target and duplicate denial. Legacy large-file/static routes remain; no READY promotion. r422 exact positive signed writes passed; all four admitted roles now have genuine signed native acceptance in the bounded laboratory. Legacy routes and production qualification remain."
     },
     {
       "id": "afs",
@@ -308,7 +308,7 @@
       "static_execution_removed": false,
       "module": "rust/plugins/rbd",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux explicit separate Ceph credential roles, FSID, secure messenger, snapshot B-In, encrypted archive B-Out/R-In, new image R-Out. Static execution remains."
+      "dynamic_scope": "Linux explicit separate Ceph credential roles, FSID, secure messenger, snapshot B-In, encrypted archive B-Out/R-In, new image R-Out. Static execution remains. r423 module-local provider execution extracted, separate per-provider dispatch, local recovery private descriptor-pinned no-replace stage. Legacy static caller migration not yet performed; exact new tests pending. Explicit credentials only; authenticated store read lease through image import and remote readback. Real disposable provider laboratory extended to signed four-role broker acceptance, exact CI pending."
     },
     {
       "id": "iscsi",
@@ -383,7 +383,7 @@
       "static_execution_removed": false,
       "module": "rust/plugins/proxmox",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux pinned PVE task/media B-In, attested storage archive B-Out/R-In, offline media R-Out; no guest boot claim. Static execution remains."
+      "dynamic_scope": "Linux pinned PVE task/media B-In, attested storage archive B-Out/R-In, offline media R-Out; no guest boot claim. Static execution remains. r423 module-local provider execution extracted, separate per-provider dispatch, local recovery private descriptor-pinned no-replace stage. Legacy static caller migration not yet performed; exact new tests pending. Shared read-only PVE inventory API retained; local ciphertext transfer no longer uses AFS adapter."
     },
     {
       "id": "pbs",
@@ -398,7 +398,7 @@
       "static_execution_removed": false,
       "module": "rust/plugins/pbs",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux native PBS pinned TLS and snapshot B-In, separate writer/readback encrypted archive B-Out/R-In, offline media R-Out. Static execution remains."
+      "dynamic_scope": "Linux native PBS pinned TLS and snapshot B-In, separate writer/readback encrypted archive B-Out/R-In, offline media R-Out. Static execution remains. r423 module-local provider execution extracted, separate per-provider dispatch, local recovery private descriptor-pinned no-replace stage. Legacy static caller migration not yet performed; exact new tests pending. Real disposable provider laboratory extended to signed four-role broker acceptance, exact CI pending."
     },
     {
       "id": "kubernetes",
@@ -1398,7 +1398,7 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/openstack",
-      "dynamic_field_evidence": "r384 Preview: exact r383 b644c7eb505ee4654812ecfcc3adea4f20e660bc run 47426197219 job 145367228351 PASS (signed_artifact_handoff); six-target module contract 47426196778 PASS. Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.; exact r386 79eea41c2889897154ae0be9b715597031da2a38, independently successful matrix job 145424147754 of run 47442670544, genuine reimport and both hardened markers PASS. Scoped READY only.",
+      "dynamic_field_evidence": "r384 Preview: exact r383 b644c7eb505ee4654812ecfcc3adea4f20e660bc run 47426197219 job 145367228351 PASS (signed_artifact_handoff); six-target module contract 47426196778 PASS. Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.; exact r386 79eea41c2889897154ae0be9b715597031da2a38, independently successful matrix job 145424147754 of run 47442670544, genuine reimport and both hardened markers PASS. Scoped READY only. Exact r422 0faf3469a3012f07b97838ee5f7662310370513e 47574570668/145844835668 genuine bounded native reimport and hardened two-role signed route PASS; revalidated source pins.",
       "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .qcow2 artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: one offline exported QCOW2, header v2/v3 and bounded virtual size, no backing or external data file; no OpenStack API. No full service qualification.",
       "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification.",
       "operational_readiness": "ready_scoped: Linux x86_64 local admin signed tasks only, see scoped_readiness. No dynamic_qualified."
@@ -1413,7 +1413,7 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/hyperv",
-      "dynamic_field_evidence": "r384 Preview: exact r383 b644c7eb505ee4654812ecfcc3adea4f20e660bc run 47426197219 job 145367228351 PASS (signed_artifact_handoff); six-target module contract 47426196778 PASS. Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.; r387 job 145429334465 failed because real QEMU VHDX was 9 MiB. r388 provider-specific 16 MiB cap and new implementation invalidate old Preview evidence; temporarily candidate pending exact CI.; exact r388 9a84879e8df2b92b166bafc903b62b1d96cc681d run 47446093979 job 145435804679 independently PASS with 9437184-byte genuine VHDX, both hardened role markers and independent QEMU byte comparison. Scoped READY only. Old r385 matrix still fails its obsolete 8 MiB Hyper-V fixture; no gate bypass.",
+      "dynamic_field_evidence": "r384 Preview: exact r383 b644c7eb505ee4654812ecfcc3adea4f20e660bc run 47426197219 job 145367228351 PASS (signed_artifact_handoff); six-target module contract 47426196778 PASS. Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.; r387 job 145429334465 failed because real QEMU VHDX was 9 MiB. r388 provider-specific 16 MiB cap and new implementation invalidate old Preview evidence; temporarily candidate pending exact CI.; exact r388 9a84879e8df2b92b166bafc903b62b1d96cc681d run 47446093979 job 145435804679 independently PASS with 9437184-byte genuine VHDX, both hardened role markers and independent QEMU byte comparison. Scoped READY only. Old r385 matrix still fails its obsolete 8 MiB Hyper-V fixture; no gate bypass. Exact r422 0faf3469a3012f07b97838ee5f7662310370513e 47574570875/145844835809 genuine bounded native reimport and hardened two-role signed route PASS; revalidated source pins.",
       "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .vhdx artifact, <=16 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: one offline VHDX disk export, redundant header/region signatures only; no VSS, differencing validation or VM import. No full service qualification.",
       "native_contract_evidence": "r388 isolated signed Linux x86_64 native VHDX acceptance PASS; six-target contract not all complete.",
       "operational_readiness": "ready_scoped: Linux x86_64 local admin signed tasks only, see scoped_readiness. No dynamic_qualified."
@@ -1466,7 +1466,7 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/container",
-      "dynamic_field_evidence": "r384 Preview: exact r383 b644c7eb505ee4654812ecfcc3adea4f20e660bc run 47426197219 job 145367228351 PASS (signed_artifact_handoff); six-target module contract 47426196778 PASS. Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.; exact r386 79eea41c2889897154ae0be9b715597031da2a38, independently successful matrix job 145424148268 of run 47442670544, genuine reimport and both hardened markers PASS. Scoped READY only.",
+      "dynamic_field_evidence": "r384 Preview: exact r383 b644c7eb505ee4654812ecfcc3adea4f20e660bc run 47426197219 job 145367228351 PASS (signed_artifact_handoff); six-target module contract 47426196778 PASS. Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.; exact r386 79eea41c2889897154ae0be9b715597031da2a38, independently successful matrix job 145424148268 of run 47442670544, genuine reimport and both hardened markers PASS. Scoped READY only. Exact r422 0faf3469a3012f07b97838ee5f7662310370513e 47574570668/145844835753 genuine bounded native reimport and hardened two-role signed route PASS; revalidated source pins.",
       "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: one Docker-save-compatible image TAR, manifest/config/layers; no volumes, runtime state or automatic load. No full service qualification.",
       "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification.",
       "operational_readiness": "ready_scoped: Linux x86_64 local admin signed tasks only, see scoped_readiness. No dynamic_qualified."
@@ -1481,7 +1481,7 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/registry",
-      "dynamic_field_evidence": "r384 Preview: exact r383 b644c7eb505ee4654812ecfcc3adea4f20e660bc run 47426197219 job 145367228351 PASS (signed_artifact_handoff); six-target module contract 47426196778 PASS. Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.; exact r386 79eea41c2889897154ae0be9b715597031da2a38, independently successful matrix job 145424148651 of run 47442670544, genuine reimport and both hardened markers PASS. Scoped READY only.",
+      "dynamic_field_evidence": "r384 Preview: exact r383 b644c7eb505ee4654812ecfcc3adea4f20e660bc run 47426197219 job 145367228351 PASS (signed_artifact_handoff); six-target module contract 47426196778 PASS. Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.; exact r386 79eea41c2889897154ae0be9b715597031da2a38, independently successful matrix job 145424148651 of run 47442670544, genuine reimport and both hardened markers PASS. Scoped READY only. Exact r422 0faf3469a3012f07b97838ee5f7662310370513e 47574570668/145844835728 genuine bounded native reimport and hardened two-role signed route PASS; revalidated source pins.",
       "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: OCI image-layout TAR, index descriptors and present SHA256 blobs verified; no recursive graph completeness, referrers, signatures or registry API. No full service qualification.",
       "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification.",
       "operational_readiness": "ready_scoped: Linux x86_64 local admin signed tasks only, see scoped_readiness. No dynamic_qualified."
@@ -1546,7 +1546,7 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/bitbucket",
-      "dynamic_field_evidence": "r384 Preview: exact r383 b644c7eb505ee4654812ecfcc3adea4f20e660bc run 47426197219 job 145367228351 PASS (signed_artifact_handoff); six-target module contract 47426196778 PASS. Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.; exact r386 79eea41c2889897154ae0be9b715597031da2a38, independently successful matrix job 145424148262 of run 47442670544, genuine reimport and both hardened markers PASS. Scoped READY only.",
+      "dynamic_field_evidence": "r384 Preview: exact r383 b644c7eb505ee4654812ecfcc3adea4f20e660bc run 47426197219 job 145367228351 PASS (signed_artifact_handoff); six-target module contract 47426196778 PASS. Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.; exact r386 79eea41c2889897154ae0be9b715597031da2a38, independently successful matrix job 145424148262 of run 47442670544, genuine reimport and both hardened markers PASS. Scoped READY only. Exact r422 0faf3469a3012f07b97838ee5f7662310370513e 47574570668/145844835705 genuine bounded native reimport and hardened two-role signed route PASS; revalidated source pins.",
       "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .bundle artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: standalone Git bundle v2/v3 with explicit refs, no prerequisites and PACK signature; no Bitbucket API/metadata/LFS. No full service qualification.",
       "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification.",
       "operational_readiness": "ready_scoped: Linux x86_64 local admin signed tasks only, see scoped_readiness. No dynamic_qualified."
@@ -1609,7 +1609,7 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/imap",
-      "dynamic_field_evidence": "r396 exact efdef975562c795f34d916537babd11c7c57c4ed run 47461893341 job 145489189672 PASS native Dovecot export and independent import, both hardened signed role markers; scoped READY only.",
+      "dynamic_field_evidence": "r396 exact efdef975562c795f34d916537babd11c7c57c4ed run 47461893341 job 145489189672 PASS native Dovecot export and independent import, both hardened signed role markers; scoped READY only. Exact r422 0faf3469a3012f07b97838ee5f7662310370513e 47574570698/145844835782 genuine bounded native reimport and hardened two-role signed route PASS; revalidated source pins.",
       "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .mbox artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: LF mbox with From delimiters and basic message headers; no UID/flags, IMAP authentication or remote writes. No full service qualification.",
       "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification.",
       "operational_readiness": "ready_scoped: Linux x86_64 local admin signed mbox only, see scoped_readiness. No dynamic_qualified."
@@ -1652,29 +1652,29 @@
     }
   ],
   "candidate_package_lifecycle_evidence": {
-    "source_commit": "8161100bc0605a4c06332d3421556ae32622060d",
-    "run_id": 47542947203,
-    "aggregate_job_id": 145746732619,
+    "source_commit": "0faf3469a3012f07b97838ee5f7662310370513e",
+    "run_id": 47574570741,
+    "aggregate_job_id": 145848051877,
     "providers": 90,
     "architectures": [
       "x86_64",
       "aarch64"
     ],
     "packages": 180,
-    "admitted_roles_per_arch": 278,
+    "admitted_roles_per_arch": 280,
     "scope": "disposable CI signer; install/probe/integrity/revocation/removal only; historical source not current production qualification"
   },
   "candidate_package_routing_evidence": {
-    "source_commit": "8161100bc0605a4c06332d3421556ae32622060d",
-    "run_id": 47542947203,
-    "aggregate_job_id": 145746732619,
+    "source_commit": "0faf3469a3012f07b97838ee5f7662310370513e",
+    "run_id": 47574570741,
+    "aggregate_job_id": 145848051877,
     "packages": 180,
     "providers": 90,
     "architectures": [
       "x86_64",
       "aarch64"
     ],
-    "negative_dispatches": 556,
+    "negative_dispatches": 560,
     "scope": "Ephemeral CI signer, exact local scheduler/broker/native worker negative requests, denial before worker and durable no-retry; not positive provider or production release routing."
   }
 }

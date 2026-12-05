@@ -433,10 +433,18 @@ fn alfresco_has_only_independent_signed_role_authorization(){
 }
 
 #[test]
-fn hdfs_bridge_denies_remote_write_roles(){
+fn hdfs_bridge_requires_exact_signed_approval_for_all_four_roles(){
     let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
-    for role in ["b-out","r-out"]{
-        let (policy,_)=named_fixture(&root,1,"hdfs",vec![role.into()]);assert!(dp::verify(&root,"hdfs",&policy).is_err());
+    for role in ["b-in","b-out","r-in","r-out"]{
+        let (policy,_)=named_fixture(&root,1,"hdfs",vec![role.into()]);
+        assert!(dp::verify(&root,"hdfs",&policy).is_ok());
+        let mut denied=policy.clone();denied.approved.clear();
+        assert!(dp::verify(&root,"hdfs",&denied).is_err());
+        let mut wrong_role=policy.clone();
+        wrong_role.approved.get_mut("hdfs").unwrap().roles=vec![if role=="b-in"{"r-out".into()}else{"b-in".into()}];
+        assert!(dp::verify(&root,"hdfs",&wrong_role).is_err());
+        let mut revoked=policy.clone();revoked.revoked_digests.insert(policy.approved["hdfs"].sha256.clone());
+        assert!(dp::verify(&root,"hdfs",&revoked).is_err());
         fs::remove_dir_all(root.join("hdfs")).unwrap();
     }
 }

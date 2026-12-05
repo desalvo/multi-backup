@@ -29,7 +29,12 @@ DOCKER
 docker build -t mb-pbs-r251:lab "$W"
 docker run -d --name "$NAME" --hostname mb-pbs-r251.lab.invalid --dns-search . --init --network none --tmpfs /run:rw --tmpfs /tmp:rw,size=2g mb-pbs-r251:lab >/dev/null
 docker cp "$CLI" "$NAME:/usr/local/bin/multi-backup-native"
-docker exec -i "$NAME" bash -se <<'INNER' | tee "$W/acceptance.log"
+if test "${MB_SIGNED_PBS_LAB:-0}" = 1;then
+ docker cp rust/target/debug/multi-backup-plugin-host "$NAME:/usr/local/bin/multi-backup-plugin-host"
+ docker cp rust/target/release/libmulti_backup_plugin_pbs.so "$NAME:/tmp/libmulti_backup_plugin_pbs.so"
+ docker cp scripts/ci/signed-task-fixture.sh "$NAME:/tmp/signed-task-fixture.sh"
+fi
+docker exec -i -e MB_SIGNED_PBS_LAB="${MB_SIGNED_PBS_LAB:-0}" "$NAME" bash -se <<'INNER' | tee "$W/acceptance.log"
 set -Eeuo pipefail
 trap 'rc=$?; echo "FAIL PBS acceptance at fixture line $LINENO (rc=$rc)" >&2; exit "$rc"' ERR
 umask 077
@@ -162,6 +167,57 @@ if "$CLI" plugins pbs-disk-restore-offline --root "$D/vm-store" --identity "$D/k
 echo 'PASS genuine PBS VM image B-In and offline byte-identical recovery with negative source and TLS tests'
 
 echo 'PASS genuine PBS datastore encrypted archive B-Out/R-In, distinct non-admin principals and independent restore'
+
+if test "${MB_SIGNED_PBS_LAB:-0}" = 1;then
+# Exercise the exact signed module against the same genuine isolated PBS,
+# distinct from the static baseline. No alternate execution path.
+MB_TASK_ID=pbs;MB_TASK_HOST=/usr/local/bin/multi-backup-plugin-host;MB_TASK_ROOT="$D/signed"
+mkdir -m 700 "$MB_TASK_ROOT" "$D/signed-vm-store"
+source /tmp/signed-task-fixture.sh
+mb_sign_fixture pbs /tmp/libmulti_backup_plugin_pbs.so "$MB_TASK_ROOT"
+"$CLI" storage init --root "$D/signed-vm-store" --recipient "$RECIPIENT" >/dev/null
+pbs_bin(){
+ jq -n --arg p "$1" --arg r "$D/signed-vm-store" --arg k "$D/key" '{profile:$p,root:$r,identity:$k,label:"signed-pbs-vm"}'
+}
+mb_task b-in "$(pbs_bin "$D/vm-profile.json")" > "$D/signed-vm.json"
+jq -e --argjson n "$VM_BYTES" '.plugin=="pbs" and .direction=="b-in" and .verified and .encrypted and .bytes==$n' "$D/signed-vm.json"
+SID=$(jq -er .id "$D/signed-vm.json")
+pbs_rout(){
+ jq -n --arg r "$D/signed-vm-store" --arg k "$D/key" --arg id "$SID" --arg d "$1" --arg c "NEW-VIRTUAL-RECOVERY:pbs:$1" '{root:$r,identity:$k,id:$id,destination:$d,confirm:$c}'
+}
+mb_task r-out "$(pbs_rout "$D/signed-vm-recovered")" | jq -e '.verified and .offline_only and .create_only and (.guest_boot_certified|not)'
+cmp "$D/vm.img" "$(find "$D/signed-vm-recovered" -type f -name drive-scsi0.img.fidx -print -quit)"
+if mb_task r-out "$(pbs_rout "$D/signed-vm-recovered")" >/dev/null 2>&1;then echo 'FAIL duplicate signed PBS offline restore';exit 1;fi
+for neg in hash size filename tls;do
+ case "$neg" in
+  hash) jq '.sha256=("0"*64)' "$D/vm-profile.json";;
+  size) jq '.expected_bytes+=4096' "$D/vm-profile.json";;
+  filename) jq '.filename="missing.img.fidx"' "$D/vm-profile.json";;
+  tls) jq '.tls_fingerprint=(("00:"*31)+"00")' "$D/vm-profile.json";;
+ esac > "$D/signed-negative.json"
+ if mb_task b-in "$(pbs_bin "$D/signed-negative.json")" >/dev/null 2>&1;then echo "FAIL signed PBS accepted $neg";exit 1;fi
+done
+pbs_bout(){
+ jq -n --arg p "$1" --arg q "$2" --arg s "$D/source" --arg k "$D/key" --arg r "$RECIPIENT" --arg c "$CONFIRM" '{profile:$p,recovery_profile:$q,source:$s,identity:$k,recipient:$r,confirm:$c}'
+}
+if mb_task b-out "$(pbs_bout "$D/mbwriter-config.json" "$D/mbwriter-config.json")" >/dev/null 2>&1;then echo 'FAIL same signed PBS principal';exit 1;fi
+if mb_task b-out "$(pbs_bout "$D/mbreader-config.json" "$D/mbwriter-config.json")" >/dev/null 2>&1;then echo 'FAIL signed reader write';exit 1;fi
+mb_task b-out "$(pbs_bout "$D/mbwriter-config.json" "$D/mbreader-config.json")" > "$D/signed-archive.json"
+jq -e '.encrypted and .readback_verified' "$D/signed-archive.json"
+jq -e .pin "$D/signed-archive.json" > "$D/signed-pin.json"
+pbs_rin(){
+ jq -n --arg p "$D/mbreader-config.json" --arg pin "$D/signed-pin.json" --arg k "$1" --arg d "$2" --arg c "NEW-VIRTUAL-RECOVERY:pbs:$2" '{profile:$p,pin:$pin,identity:$k,destination:$d,confirm:$c}'
+}
+if mb_task r-in "$(pbs_rin "$D/wrong-key" "$D/signed-wrong")" >/dev/null 2>&1;then echo 'FAIL signed wrong PBS key';exit 1;fi
+test ! -e "$D/signed-wrong"
+mb_task r-in "$(pbs_rin "$D/key" "$D/signed-archive-recovered")" | jq -e '.verified and .create_only'
+cmp "$D/source/message.txt" "$D/signed-archive-recovered/multi-backup/pbs-archive/message.txt"
+if mb_task r-in "$(pbs_rin "$D/key" "$D/signed-archive-recovered")" >/dev/null 2>&1;then echo 'FAIL signed PBS duplicate archive recovery';exit 1;fi
+echo 'PASS genuine PBS independent signed broker four roles with distinct credentials and byte readback'
+fi
 INNER
 grep -Fxq 'PASS genuine PBS VM image B-In and offline byte-identical recovery with negative source and TLS tests' "$W/acceptance.log"
 grep -Fxq 'PASS genuine PBS datastore encrypted archive B-Out/R-In, distinct non-admin principals and independent restore' "$W/acceptance.log"
+if test "${MB_SIGNED_PBS_LAB:-0}" = 1;then
+ grep -Fxq 'PASS genuine PBS independent signed broker four roles with distinct credentials and byte readback' "$W/acceptance.log"
+fi

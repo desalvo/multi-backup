@@ -3,11 +3,14 @@ on:
   workflow_call:
   workflow_dispatch:
   push:
-    branches: ['feature/rc-provider-r251']
+    branches: ['feature/rc-provider-r251','feature/r423-independent-virtual-storage']
     paths:
       - '.github/workflows/pbs-archive-live-r251.yml'
       - 'scripts/ci/pbs-archive-live-r251.sh'
       - 'rust/src/pbs_native.rs'
+      - 'rust/plugins/pbs/**'
+      - 'rust/plugins/virtual-storage-common/**'
+      - 'scripts/ci/signed-task-fixture.sh'
       - 'rust/src/bin/multi-backup-native.rs'
 permissions:
   contents: read
@@ -24,5 +27,9 @@ jobs:
           persist-credentials: false
       - run: bash -n scripts/ci/pbs-archive-live-r251.sh
       - run: cargo test --locked --manifest-path rust/Cargo.toml --lib pbs_native
-      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+      - run: cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-pbs
+      - run: cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-pbs
       - run: bash scripts/ci/pbs-archive-live-r251.sh
+        env:
+          MB_SIGNED_PBS_LAB: '1'

@@ -1471,6 +1471,7 @@ dependencies = [
  "hex",
  "libc",
  "multi-backup-core",
+ "rand",
  "serde",
  "serde_json",
  "sha2",
