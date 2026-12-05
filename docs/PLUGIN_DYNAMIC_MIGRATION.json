@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r414",
+  "revision": "r415",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -1653,5 +1653,18 @@
       "module": "rust/plugins/restic-borg-import",
       "dynamic_field_evidence": "47225289012: exact 22f38a893e07063bc6d87208589e48b99de679fd native Restic snapshot in read-only mounted repository, signed pinned B-In/R-In, age verification and unchanged repository SHA256, wrong hash/key/RW repository/no-clobber rejection PASS. Single file <=16 MiB only, Borg/Kopia and full tree pending.; r337 repeat 47229185826 PASS. r338 extends to Borg 1.x; new Borg evidence pending, existing lab_verified status is Restic scope only.; exact r362 1fe375e9e0801249c4b0cf41cc505eca08ce8696: 47335513585/145049733366 PASS distinct native independent readback and hardened server per-role markers; native Restic and Borg 1.x both PASS. Scoped only."
     }
-  ]
+  ],
+  "candidate_package_lifecycle_evidence": {
+    "source_commit": "575a1013296094d111acc37c7e1f17478924a847",
+    "run_id": 47510961309,
+    "aggregate_job_id": 145646654560,
+    "providers": 90,
+    "architectures": [
+      "x86_64",
+      "aarch64"
+    ],
+    "packages": 180,
+    "admitted_roles_per_arch": 278,
+    "scope": "disposable CI signer; install/probe/integrity/revocation/removal only; historical source not current production qualification"
+  }
 }

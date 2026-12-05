@@ -1,3 +1,9 @@
+## r415 — all-provider exact scheduler routing negative qualification matrix
+
+- Extend r409 signed package matrix to real local signed scheduler -> broker -> actual native host for all four role tokens per provider on both Linux architectures. CI-only wrapper records actual broker-staged module digest and role then execs actual host; no payload logging, no fake provider. All admitted malformed tasks must reach exact native worker and deny; unadmitted roles, wrong pinned digest and revoked modules must never launch. Durable journal blocks retries. Aggregate schema 2 checks 556 negative dispatches across both architectures, plus all pre-worker denials. Positive provider routing/GUI/cluster and release signing remain separate.
+- Record historical exact r409 180/180 candidate package lifecycle evidence in migration inventory; no production promotion and no claim that newer builds already passed.
+- 284/284 internal candidates, 278/284 admitted, 62/90 independent candidates, 28 bridges, 160/284 last qualified READY. No merge/release.
+
 ## r414 — correct Kubernetes signed recovery fixture execution budget
 
 - Exact r412 47512168399/145649739497 compiled and tested the independent module, booted real 3-node Kind and passed B-In all six namespaced resource types, independent encrypted store restore and rejection cases. R-Out failed without receipt; restore fixture omitted limits and inherited global 4/4 defaults, which strict Config validation rejects. Supply explicit 1 job/1 thread plus bounded bandwidth/request rate, and assert missing limits denied before mutation. Unit test covers valid/invalid config. Exact follow-up CI pending.

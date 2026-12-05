@@ -36,3 +36,24 @@ production GUI/cluster routing or final qualification. No production
 state is promoted by this workflow. Physical hardware is not a
 mandatory release gate under the existing qualification policy;
 representative software acceptance and honest scope remain required.
+
+## r415: qualificazione negativa del routing / Negative routing acceptance
+
+La matrice usa lo scheduler reale, il broker e il worker nativo di ogni
+modulo. Un wrapper esclusivamente di laboratorio registra ruolo e SHA256
+della libreria effettivamente ricevuta dal broker, quindi esegue il vero
+host, senza leggere payload o credenziali. Le richieste vuote devono
+essere negate dal modulo ammesso. I ruoli non ammessi, digest errato
+e revoca devono essere bloccati prima del worker. Il journal deve
+conservare il tentativo incerto e impedire un secondo avvio. Il report
+schema 2 aggrega 556 dispatch negativi effettivi (278 per architettura)
+e le negazioni pre-worker. Non è un test funzionale positivo di tutti
+i provider né routing GUI/distribuito o firma di produzione.
+
+The real scheduler and broker dispatch malformed requests to the actual
+installed native modules; a disposable observation wrapper records
+only the received role and staged module SHA256 before execing the real
+host. Unadmitted roles, wrong digest and revoked module never reach the
+worker. Durable journal blocks all retries. Schema 2 reports 556
+negative worker dispatches across both architectures. This is not
+positive provider acceptance, production signing or GUI/cluster routing.
