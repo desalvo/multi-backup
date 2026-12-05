@@ -611,6 +611,1312 @@ dependencies = [
 ]
 
 [[package]]
+name = "multi-backup-plugin-ad"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-afs"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-alfresco"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "rand",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-anti-ransomware-vault"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-azure-blob"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-azure-files"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "ring",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-b2-native"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "ring",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-beegfs"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-bitbucket"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-box"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "rand",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-btrfs"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-cassandra"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-cephfs"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-clickhouse"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-cmis"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-container"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-daos"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-dcache"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-dropbox"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "rand",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-etcd"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-fc"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-ftp-ftps"
+version = "0.1.0"
+dependencies = [
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-gcs"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-gitea"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+ "zip",
+]
+
+[[package]]
+name = "multi-backup-plugin-github"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-gitlab"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-glusterfs"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-google-drive"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "rand",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-gpfs"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-gworkspace"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-http"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "ureq",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-hdfs"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-hyperv"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-icloud"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-imap"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-influxdb"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-iscsi"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-kdrive"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-kubernetes"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-ldap"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-libvirt"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-lustre"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-lvm"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-m365"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-mail-server"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-mega"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "ring",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-mssql"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-nextcloud"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-nfs"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-nvmeof"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-oci-object"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "ring",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-onedrive"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "rand",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-opensearch"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-openstack"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-oracle"
+version = "0.1.0"
+dependencies = [
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-orangefs"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-ovirt"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-owncloud"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-pbs"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-pcloud"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "rand",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-posix"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-postgresql"
+version = "0.1.0"
+dependencies = [
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-proton-drive"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "ring",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-proxmox"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-rados"
+version = "0.1.0"
+dependencies = [
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-mongodb"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-mysql"
+version = "0.1.0"
+dependencies = [
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-optical-rdx"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-raw-disk"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-rbd"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-redis"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-registry"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-removable"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-restic-borg-import"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-rsync"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-s3"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-seafile"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "rand",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-sia"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "ring",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-smb"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-sqlite"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-ssh"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-sshfs"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-storj-native"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "ring",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-swift"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "ureq",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-tape-library"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "rand",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+]
+
+[[package]]
+name = "multi-backup-plugin-vmware"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "url",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-webdav"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-xen"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-xrootd"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "multi-backup-plugin-zfs"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "libc",
+ "multi-backup-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "nix"
 version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

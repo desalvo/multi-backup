@@ -85,3 +85,9 @@ if "$CLI" plugins mounted-backup --output cephfs --mount "$RW" \
   echo 'FAIL CephFS B-Out overwrote an existing encrypted archive' >&2;exit 1
 fi
 echo 'PASS real CephFS MDS/OSD FUSE mounts, Rust age backup, create-only remote restore and encrypted archive B-Out'
+
+if [ "${MB_SIGNED_CEPHFS_TREE_LAB:-0}" = 1 ];then
+  chmod 700 "$RW"
+  chmod 755 /usr/local/bin/multi-backup-plugin-host
+  MB_DISPOSABLE_MOUNTED_LAB=YES_ISOLATED_HOSTED_FIXTURE bash /tmp/signed-mounted-remote-tree.sh cephfs "$RO" "$RW" "$LOCAL" source/payload.bin "$CLI" /usr/local/bin/multi-backup-plugin-host /tmp/libmulti_backup_plugin_cephfs.so /tmp/signed-task-fixture.sh
+fi

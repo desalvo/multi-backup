@@ -1,0 +1,334 @@
+#!/usr/bin/env python3
+"""Exercise all exact signed package candidates on Linux, without release keys.
+
+Only disposable hosted fixtures; reports are CI evidence, not release approvals.
+No task payloads, private signing key or installable binaries leave this lab.
+"""
+import argparse
+import hashlib
+import json
+import os
+import platform
+import re
+import shutil
+import shlex
+import subprocess
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SHARDS = 6
+ROLES = {"b-in", "b-out", "r-in", "r-out"}
+CHECKS = [
+    "untrusted_signature_denied",
+    "unapproved_digest_denied",
+    "modified_binary_denied",
+    "install_and_native_probe",
+    "installed_bytes_match",
+    "duplicate_install_denied",
+    "approved_removal_denied",
+    "revoked_removal",
+    "removed_package_absent",
+    "admitted_role_routes_to_exact_native_worker",
+    "invalid_request_denied_and_latched",
+    "unadmitted_role_denied_before_worker",
+    "wrong_pinned_module_digest_denied_before_worker",
+    "revoked_module_denied_before_worker",
+    "no_automatic_retry_after_failure",
+]
+HEX = re.compile(r"[0-9a-f]{64}")
+SHA = re.compile(r"[0-9a-f]{40}")
+
+
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def write_json(path, value):
+    path.write_text(json.dumps(value, sort_keys=True) + "\n", encoding="utf-8")
+    path.chmod(0o600)
+
+
+def run(args, *, denial=False):
+    result = subprocess.run(
+        [str(x) for x in args], cwd=ROOT, capture_output=True, timeout=180, check=False
+    )
+    if denial:
+        require(result.returncode != 0, "Negative package case unexpectedly accepted")
+    else:
+        require(result.returncode == 0, f"Command failed: {args[0]} {result.stderr[-4000:]!r}")
+    return result.stdout
+
+
+def inventory():
+    data = json.loads((ROOT / "docs/PLUGIN_DYNAMIC_MIGRATION.json").read_text())
+    rows = {}
+    for p in data["providers"]:
+        name = p["id"]
+        require(re.fullmatch(r"[a-z0-9-]+", name) and name not in rows, "Invalid provider ID")
+        roles = sorted(p.get("dynamic_roles", p["roles"]))
+        require(roles and len(roles) == len(set(roles)) and set(roles) <= ROLES, "Invalid roles")
+        require(p["module"] == f"rust/plugins/{name}", "Unexpected module path")
+        rows[name] = roles
+    require(len(rows) == 90 and sum(map(len, rows.values())) == 280, "Inventory scope changed: review lab")
+    return rows
+
+
+def context():
+    sha = run(["git", "rev-parse", "HEAD"]).decode().strip()
+    require(SHA.fullmatch(sha) and sha == os.environ.get("GITHUB_SHA"), "Not exact CI source SHA")
+    run_id = os.environ.get("GITHUB_RUN_ID", "")
+    attempt = os.environ.get("GITHUB_RUN_ATTEMPT", "")
+    require(run_id.isdigit() and attempt.isdigit(), "Missing CI run context")
+    return {"source_sha": sha, "run_id": run_id, "run_attempt": attempt, "scope": "disposable_ci_signer"}
+
+
+def routing(name, roles, sha, work, installed, pol, host, scheduler, policy, *, revoked=False):
+    """Real scheduler -> broker -> exact native host. Negative requests only.
+
+    The disposable wrapper is an observation point, not a replacement
+    provider. It records only the role and SHA256 of the broker's private
+    staged binary and then execs the actual native host. No payload logging.
+    """
+    marker = work / "worker-invocations"
+    wrapper = work / "observed-native-host"
+    wrapper.write_text(
+        "#!/bin/sh\nset -eu\n"
+        'test "$#" = 3 && test "$2" = --task-v2\n'
+        'd=$(/usr/bin/sha256sum "$1")\n'
+        'printf "%s %s\\n" "$3" "${d%% *}" >> ' + shlex.quote(str(marker)) + "\n"
+        "exec " + shlex.quote(str(host)) + ' "$@"\n', encoding="utf-8"
+    )
+    wrapper.chmod(0o700)
+    request = work / "malformed-request.json"
+    write_json(request, {})
+    request_sha = digest(request)
+    if marker.exists():
+        marker.unlink()
+    tasks = []
+    def task(role, label, pinned):
+        return {"id": label, "enabled": True, "interval_seconds": 60,
+                "plugin": name, "role": role, "module_sha256": pinned,
+                "request": str(request), "request_sha256": request_sha,
+                "timeout_seconds": 15, "repeat": False}
+    for role in sorted(ROLES):
+        tasks.append(task(role, "case-" + role, sha))
+    wrong = "0" * 64 if sha != "0" * 64 else "1" * 64
+    tasks.append(task(roles[0], "wrong-digest", wrong))
+    cfg = work / ("revoked-schedule.json" if revoked else "routing-schedule.json")
+    journal = work / ("revoked-journal.json" if revoked else "routing-journal.json")
+    write_json(cfg, {"schema": 1, "tasks": tasks})
+    args = [scheduler, cfg, journal, installed, pol, wrapper]
+    expected = [] if revoked else [f"{role} {sha}" for role in roles]
+    for _ in range(2):
+        result = subprocess.run([str(x) for x in args], cwd=ROOT, capture_output=True,
+                                timeout=120, check=False)
+        require(result.returncode == 1, "Negative schedule did not fail closed")
+        rows = json.loads(result.stdout)
+        require(rows == [{"id": t["id"], "status": "blocked_reconciliation",
+                          "attempt": 1} for t in tasks], "Incorrect durable denial or retry")
+        launches = marker.read_text().splitlines() if marker.exists() else []
+        require(launches == expected, "Unexpected worker invocation, module digest or retry")
+        entries = json.loads(run([scheduler, "--inspect", journal]))
+        require(len(entries) == len(tasks) and {e["id"] for e in entries} == {t["id"] for t in tasks}
+                and all(e["status"] == "blocked_reconciliation" and e["attempt"] == 1
+                        for e in entries), "Journal did not retain all exact denied attempts")
+    require(digest(installed / name / "plugin.so") == sha, "Routing changed installed module")
+    return {"admitted_roles_tested": roles if not revoked else [],
+            "unadmitted_roles_tested": sorted(ROLES - set(roles)) if not revoked else [],
+            "actual_worker_launches": len(expected), "revoked": revoked}
+
+
+def candidate(name, roles, arch, base, cli, host, scheduler, key, pub):
+    work = base / name
+    work.mkdir(mode=0o700)
+    incoming = work / "incoming"
+    installed = work / "installed"
+    incoming.mkdir(mode=0o700)
+    installed.mkdir(mode=0o700)
+    folder = incoming / name
+    folder.mkdir(mode=0o700)
+    binary = folder / "plugin.so"
+    lib = ROOT / "rust/target/release" / f"libmulti_backup_plugin_{name.replace('-', '_')}.so"
+    require(lib.is_file() and not lib.is_symlink(), f"Missing actual module {name}")
+    shutil.copyfile(lib, binary)
+    binary.chmod(0o600)
+    sha = digest(binary)
+    signer = hashlib.sha256(pub).hexdigest()
+    manifest = {"id": name, "version": "0.1.0", "abi": 1, "os": "linux",
+                "arch": arch, "library": "plugin.so", "sha256": sha, "roles": roles}
+    mf = folder / "manifest.json"
+    sig = folder / "manifest.sig"
+    write_json(mf, manifest)
+    run(["openssl", "pkeyutl", "-sign", "-inkey", key, "-rawin", "-in", mf, "-out", sig])
+    sig.chmod(0o600)
+    original_sig = sig.read_bytes()
+    require(len(original_sig) == 64, "Not an Ed25519 detached signature")
+    approval = {"version": "0.1.0", "sha256": sha, "signer": signer, "roles": roles}
+    policy = {"schema": 1, "keys": [pub.hex()], "approved": {name: approval},
+              "revoked_signers": [], "revoked_digests": []}
+    pol = work / "policy.json"
+    write_json(pol, policy)
+    prefix = [cli, "plugins"]
+    common = ["--module-root", installed, "--policy", pol, "--module", name, "--digest", sha]
+    install = prefix + ["dynamic-install"] + common + [
+        "--source-root", incoming, "--host", host, "--confirm-target", f"INSTALL:{name}:{sha}"
+    ]
+    remove = prefix + ["dynamic-remove"] + common + ["--confirm-target", f"REMOVE:{name}:{sha}"]
+
+    # All negatives precede real installation. Require absence, not merely nonzero exit.
+    sig.write_bytes(bytes([original_sig[0] ^ 1]) + original_sig[1:])
+    run(install, denial=True)
+    require(not (installed / name).exists(), "Tampered signature installed")
+    sig.write_bytes(original_sig)
+
+    write_json(pol, {**policy, "approved": {}})
+    run(install, denial=True)
+    require(not (installed / name).exists(), "Unapproved module installed")
+    write_json(pol, policy)
+
+    with binary.open("r+b") as stream:
+        original = stream.read(1)
+        require(len(original) == 1, "Empty library")
+        stream.seek(0)
+        stream.write(bytes([original[0] ^ 1]))
+    run(install, denial=True)
+    require(not (installed / name).exists(), "Tampered library installed")
+    with binary.open("r+b") as stream:
+        stream.write(original)
+    require(digest(binary) == sha, "Fixture restoration failed")
+
+    policy_sha = digest(pol)
+    receipt = json.loads(run(install))
+    require(receipt == {"id": name, "operation": "install", "old_digest": None,
+                        "new_digest": sha, "requires_rescan": True}, "Unexpected install receipt")
+    require(digest(pol) == policy_sha, "Installer mutated trust policy")
+    for filename in ("manifest.json", "manifest.sig", "plugin.so"):
+        src, dst = folder / filename, installed / name / filename
+        require(dst.is_file() and not dst.is_symlink() and digest(src) == digest(dst),
+                "Installed bytes differ from package")
+        require(dst.stat().st_mode & 0o077 == 0, "Installed package permissions unsafe")
+    run(install, denial=True)
+    require(digest(installed / name / "plugin.so") == sha, "Duplicate changed installed bytes")
+    run(remove, denial=True)
+    require(digest(installed / name / "plugin.so") == sha, "Approved package removed")
+    route = routing(name, roles, sha, work, installed, pol, host, scheduler, policy)
+    require(digest(pol) == policy_sha, "Scheduler modified authorization policy")
+    write_json(pol, {**policy, "revoked_digests": [sha]})
+    revoked_sha = digest(pol)
+    revoked = routing(name, roles, sha, work, installed, pol, host, scheduler, policy, revoked=True)
+    require(revoked["actual_worker_launches"] == 0 and digest(pol) == revoked_sha,
+            "Revoked routing changed authorization or launched a worker")
+    receipt = json.loads(run(remove))
+    require(receipt == {"id": name, "operation": "remove", "old_digest": sha,
+                        "new_digest": None, "requires_rescan": True}, "Unexpected removal receipt")
+    require(not (installed / name).exists(), "Revoked package still installed")
+    result = {"id": name, "roles": roles, "arch": arch, "os": "linux", "abi": 1,
+              "module_sha256": sha, "manifest_sha256": digest(mf), "signer_sha256": signer,
+              "checks": CHECKS, "negative_routing": route,
+              "revoked_worker_launches": revoked["actual_worker_launches"]}
+    shutil.rmtree(work)
+    return result
+
+
+def build_shard(args, rows, meta):
+    require(os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
+            and os.environ.get("GITHUB_ACTIONS") == "true", "Disposable hosted CI only")
+    require(platform.system() == "Linux" and platform.machine() == args.arch, "Wrong native runner")
+    require(0 <= args.shard < SHARDS, "Invalid shard")
+    names = sorted(rows)[args.shard::SHARDS]
+    packages = ["-p" + f"multi-backup-plugin-{name}" for name in names]
+    subprocess.run(["cargo", "build", "--release", "--locked", "--manifest-path",
+                    "rust/Cargo.toml", *packages], cwd=ROOT, check=True, timeout=1800)
+    subprocess.run(["cargo", "build", "--locked", "--manifest-path", "rust/Cargo.toml",
+                    "--bin", "multi-backup-native", "--bin", "multi-backup-plugin-host",
+                    "--bin", "multi-backup-signed-scheduler"],
+                   cwd=ROOT, check=True, timeout=900)
+    cli = ROOT / "rust/target/debug/multi-backup-native"
+    host = ROOT / "rust/target/debug/multi-backup-plugin-host"
+    scheduler = ROOT / "rust/target/debug/multi-backup-signed-scheduler"
+    with tempfile.TemporaryDirectory(prefix="mb-package-ci-") as tmp:
+        base = Path(tmp).resolve()
+        base.chmod(0o700)
+        key = base / "ephemeral-ed25519.pem"
+        run(["openssl", "genpkey", "-algorithm", "ED25519", "-out", key])
+        key.chmod(0o600)
+        der = run(["openssl", "pkey", "-in", key, "-pubout", "-outform", "DER"])
+        require(len(der) == 44, "Unexpected Ed25519 public key encoding")
+        pub = der[-32:]
+        results = []
+        for name in names:
+            results.append(candidate(name, rows[name], args.arch, base, cli, host, scheduler, key, pub))
+            print(f"PASS signed package lifecycle {args.arch} {name}", flush=True)
+    args.output.mkdir(parents=True, exist_ok=True)
+    report = args.output / f"package-{args.arch}-{args.shard}.json"
+    require(not report.exists(), "Report already exists")
+    write_json(report, {**meta, "schema": 2, "arch": args.arch,
+                        "shard": args.shard, "providers": results})
+
+
+def aggregate(args, rows, meta):
+    paths = sorted(args.input.rglob("package-*.json"))
+    require(len(paths) == SHARDS * 2, "Incomplete package matrix")
+    seen = set()
+    shards = set()
+    reports = []
+    for path in paths:
+        doc = json.loads(path.read_text())
+        require(all(doc.get(k) == v for k, v in meta.items()) and doc.get("schema") == 2,
+                "Mixed source, run or trust scope")
+        arch, shard = doc["arch"], doc["shard"]
+        require(arch in ("x86_64", "aarch64") and type(shard) is int and 0 <= shard < SHARDS,
+                "Invalid architecture or shard")
+        require((arch, shard) not in shards, "Duplicate shard")
+        shards.add((arch, shard))
+        expected = sorted(rows)[shard::SHARDS]
+        require([r["id"] for r in doc["providers"]] == expected, "Incomplete or reordered shard")
+        for r in doc["providers"]:
+            name = r["id"]
+            require((arch, name) not in seen and r["arch"] == arch and r["os"] == "linux"
+                    and r["abi"] == 1 and r["roles"] == rows[name] and r["checks"] == CHECKS,
+                    "Incorrect per-provider evidence")
+            require(all(HEX.fullmatch(r[k]) for k in ("module_sha256", "manifest_sha256", "signer_sha256")),
+                    "Missing exact evidence digests")
+            require(r["negative_routing"] == {"admitted_roles_tested": rows[name],
+                    "unadmitted_roles_tested": sorted(ROLES - set(rows[name])),
+                    "actual_worker_launches": len(rows[name]), "revoked": False}
+                    and r["revoked_worker_launches"] == 0, "Incorrect routing evidence")
+            seen.add((arch, name))
+            reports.append(r)
+    require(seen == {(a, p) for a in ("x86_64", "aarch64") for p in rows}, "Missing provider package")
+    args.output.mkdir(parents=True, exist_ok=True)
+    write_json(args.output / "candidate-package-matrix.json", {**meta, "schema": 2,
+               "providers_per_arch": 90, "admitted_roles_per_arch": 280,
+               "negative_worker_dispatches": 2 * sum(map(len, rows.values())),
+               "production_qualified": False, "providers": reports})
+    print("PASS 180/180 independently installed signed candidate packages; not production signing")
+    print("PASS 560 exact native negative scheduler dispatches and all pre-admission denial/no-retry checks")
+
+
+def main():
+    os.umask(0o077)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--arch", choices=("x86_64", "aarch64"))
+    parser.add_argument("--shard", type=int)
+    parser.add_argument("--input", type=Path)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    rows, meta = inventory(), context()
+    if args.input is not None:
+        require(args.arch is None and args.shard is None, "Choose one mode")
+        aggregate(args, rows, meta)
+    else:
+        require(args.arch is not None and args.shard is not None, "Missing shard arguments")
+        build_shard(args, rows, meta)
+
+
+if __name__ == "__main__":
+    main()

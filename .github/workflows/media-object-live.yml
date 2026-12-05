@@ -3,7 +3,11 @@ on:
   push:
     branches: ["feature/**"]
     paths:
-      - "rust/src/media_object.rs"
+      - "rust/plugins/removable/**"
+      - "rust/src/dynamic_task.rs"
+      - "scripts/ci/signed-task-fixture.sh"
+      - "scripts/ci/signed-admin-task-fixture.sh"
+      - "scripts/ci/signed-admin-media-fixture.sh"
       - "rust/src/https_object.rs"
       - "rust/src/bin/multi-backup-native.rs"
       - "scripts/ci/media-object-live.sh"
@@ -13,11 +17,15 @@ permissions:
 jobs:
   mounted-image:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: sudo apt-get update -qq && sudo apt-get install -y age jq e2fsprogs util-linux
-      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - run: sudo apt-get update -qq && sudo apt-get install -y age jq e2fsprogs util-linux openssl curl python3-argon2
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+      - run: cargo build --locked --manifest-path rust-server/Cargo.toml --bin multi-backup-server
+      - run: cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-removable
+      - run: cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-removable
       - run: sudo bash scripts/ci/media-object-live.sh
+      - run: sudo env MB_HARDENED_TEST=1 bash scripts/ci/media-object-live.sh

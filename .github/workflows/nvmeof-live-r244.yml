@@ -1,11 +1,15 @@
 name: Real NVMe TCP snapshot, blank namespace and mounted archive
 on:
   push:
-    branches: ['feature/plugin-nvmeof-readonly']
+    branches: ["feature/**"]
     paths:
       - '.github/workflows/nvmeof-live-r244.yml'
       - 'scripts/ci/nvmeof-live-r244.sh'
-      - 'rust/**'
+      - 'rust/plugins/san-common/**'
+      - 'rust/plugins/nvmeof/**'
+      - 'rust/src/nvmeof_snapshot.rs'
+      - 'rust/src/block_archive.rs'
+      - 'scripts/ci/signed-san-live-roles.sh'
   workflow_dispatch:
   workflow_call:
 permissions:
@@ -22,14 +26,19 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends nvme-cli age jq xxd e2fsprogs
+          sudo apt-get install -y --no-install-recommends nvme-cli age jq xxd e2fsprogs openssl
           bash -n scripts/ci/nvmeof-live-r244.sh
       - name: Compile native preview and validate rejection cases
         run: |
           set -euo pipefail
           cargo test --locked --manifest-path rust/Cargo.toml nvmeof_snapshot
-          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-nvmeof
+          cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-nvmeof
+          bash -n scripts/ci/signed-san-live-roles.sh
       - name: Genuine Linux kernel target and initiator (no emulated success)
+        env:
+          MB_SIGNED_SAN_LAB: "1"
         run: bash scripts/ci/nvmeof-live-r244.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: success()

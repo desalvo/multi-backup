@@ -129,44 +129,47 @@ dd if=/dev/urandom of="$work/source/payload.bin" bs=64K count=16 status=none
 printf 'reference LTFS restore\n' > "$work/source/proof.txt"
 age-keygen -o "$work/key" 2>/dev/null
 recipient="$(age-keygen -y "$work/key")"
+mkdir -m 700 "$work/signed"
+bash "$root/scripts/ci/tape-dynamic-call.sh" "$work/signed" setup
+tape_task(){ bash "$root/scripts/ci/tape-dynamic-call.sh" "$work/signed" "$@"; }
 archive="$work/original.tar.gz.age"
 "$cli" archive create --source "$work/source" --output "$archive" --recipient "$recipient" --prefix fixture
 "$cli" archive verify --archive "$archive" --identity "$work/key"
 size="$(stat -c %s "$archive")"
-"$cli" plugins tape-span-plan --archive "$archive" --identity "$work/key" --recipient "$recipient" \
+tape_task tape-span-plan --archive "$archive" --identity "$work/key" --recipient "$recipient" \
   --volumes MB0001,MB0002 --max-part-bytes "$(( (size+1)/2 ))" --plan "$work/plan.age"
 printf 'MB0001\n' > "$mount/.multi-backup-volume-id"
-fail_if_success "$cli" plugins tape-list --mount "$mount" --volume MB0001 --confirm-volume MB0001
+fail_if_success tape_task tape-list --mount "$mount" --volume MB0001 --confirm-volume MB0001
 rm "$mount/.multi-backup-volume-id"
 mount_tape MB0001 write1
 printf 'MB0001\n' > "$mount/.multi-backup-volume-id"
-"$cli" plugins tape-write --mount "$mount" --volume MB0001 --confirm-volume MB0001 \
+tape_task tape-write --mount "$mount" --volume MB0001 --confirm-volume MB0001 \
   --filename fixture.tar.gz.age --archive "$archive" --identity "$work/key"
-fail_if_success "$cli" plugins tape-write --mount "$mount" --volume MB0001 --confirm-volume MB0001 \
+fail_if_success tape_task tape-write --mount "$mount" --volume MB0001 --confirm-volume MB0001 \
   --filename fixture.tar.gz.age --archive "$archive" --identity "$work/key"
-"$cli" plugins tape-list --mount "$mount" --volume MB0001 --confirm-volume MB0001
-"$cli" plugins tape-span-write --mount "$mount" --volume MB0001 --confirm-volume MB0001 \
+tape_task tape-list --mount "$mount" --volume MB0001 --confirm-volume MB0001
+tape_task tape-span-write --mount "$mount" --volume MB0001 --confirm-volume MB0001 \
   --plan "$work/plan.age" --archive "$archive" --identity "$work/key"
 unmount
 mount_tape MB0002 write2
 printf 'MB0002\n' > "$mount/.multi-backup-volume-id"
-fail_if_success "$cli" plugins tape-span-write --mount "$mount" --volume MB0001 --confirm-volume MB0001 \
+fail_if_success tape_task tape-span-write --mount "$mount" --volume MB0001 --confirm-volume MB0001 \
   --plan "$work/plan.age" --archive "$archive" --identity "$work/key"
-"$cli" plugins tape-span-write --mount "$mount" --volume MB0002 --confirm-volume MB0002 \
+tape_task tape-span-write --mount "$mount" --volume MB0002 --confirm-volume MB0002 \
   --plan "$work/plan.age" --archive "$archive" --identity "$work/key"
 unmount
 mount_tape MB0002 read2
-"$cli" plugins tape-span-read --mount "$mount" --volume MB0002 --confirm-volume MB0002 \
+tape_task tape-span-read --mount "$mount" --volume MB0002 --confirm-volume MB0002 \
   --plan "$work/plan.age" --parts-dir "$work/parts" --identity "$work/key"
 unmount
-fail_if_success "$cli" plugins tape-span-assemble --plan "$work/plan.age" --parts-dir "$work/parts" \
+fail_if_success tape_task tape-span-assemble --plan "$work/plan.age" --parts-dir "$work/parts" \
   --identity "$work/key" --archive "$work/missing.tar.gz.age"
 test ! -e "$work/missing.tar.gz.age"
 mount_tape MB0001 read1
-"$cli" plugins tape-read --mount "$mount" --volume MB0001 --confirm-volume MB0001 \
+tape_task tape-read --mount "$mount" --volume MB0001 --confirm-volume MB0001 \
   --filename fixture.tar.gz.age --archive "$work/single.tar.gz.age" --identity "$work/key"
 cmp "$archive" "$work/single.tar.gz.age"
-"$cli" plugins tape-span-read --mount "$mount" --volume MB0001 --confirm-volume MB0001 \
+tape_task tape-span-read --mount "$mount" --volume MB0001 --confirm-volume MB0001 \
   --plan "$work/plan.age" --parts-dir "$work/parts" --identity "$work/key"
 unmount
 # Reference file backend supports physical-style write-protect simulation.
@@ -180,24 +183,24 @@ root.find("emulate_readonly").text="true"
 tree.write(p,encoding="UTF-8",xml_declaration=True)
 PY
 mount_tape MB0001 protected
-fail_if_success "$cli" plugins tape-write --mount "$mount" --volume MB0001 --confirm-volume MB0001 \
+fail_if_success tape_task tape-write --mount "$mount" --volume MB0001 --confirm-volume MB0001 \
   --filename protected.tar.gz.age --archive "$archive" --identity "$work/key"
 test ! -e "$mount/protected.tar.gz.age.complete.json"
 unmount
-"$cli" plugins tape-span-assemble --plan "$work/plan.age" --parts-dir "$work/parts" \
+tape_task tape-span-assemble --plan "$work/plan.age" --parts-dir "$work/parts" \
   --identity "$work/key" --archive "$work/recovered.tar.gz.age"
 cmp "$archive" "$work/recovered.tar.gz.age"
 "$cli" archive extract --archive "$work/recovered.tar.gz.age" --identity "$work/key" --destination "$work/restored"
 cmp "$work/source/payload.bin" "$work/restored/fixture/payload.bin"
 cmp "$work/source/proof.txt" "$work/restored/fixture/proof.txt"
-fail_if_success "$cli" plugins tape-span-assemble --plan "$work/plan.age" --parts-dir "$work/parts" \
+fail_if_success tape_task tape-span-assemble --plan "$work/plan.age" --parts-dir "$work/parts" \
   --identity "$work/key" --archive "$work/recovered.tar.gz.age"
 part="$(find "$work/parts" -maxdepth 1 -type f -name 'mb-span-*.bin' | sort | head -1)"
 test -n "$part"
 printf X >> "$part"
-fail_if_success "$cli" plugins tape-span-assemble --plan "$work/plan.age" --parts-dir "$work/parts" \
+fail_if_success tape_task tape-span-assemble --plan "$work/plan.age" --parts-dir "$work/parts" \
   --identity "$work/key" --archive "$work/corrupt.tar.gz.age"
 test ! -e "$work/corrupt.tar.gz.age"
 printf '%s\n' "$GITHUB_SHA" > "$evidence/SOURCE_SHA"
-printf 'PASS: real LTFS FUSE file backend, native single and multivolume tape plugins, reopen, wrong volume, write-protect, missing/corrupt part and no-clobber; no physical tape\n' | tee "$evidence/PASS"
+printf 'PASS: real LTFS FUSE file backend, signed dynamic single and multivolume tape plugin, reopen, wrong volume, write-protect, missing/corrupt part and no-clobber; no physical tape\n' | tee "$evidence/PASS"
 cat "$evidence/PASS" >> "$GITHUB_STEP_SUMMARY"

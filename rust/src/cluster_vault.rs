@@ -379,6 +379,145 @@ pub fn reencode_batch(vault:&str,old_epoch:u64,new_epoch:u64,old:&[OldStripe<'_>
     reencode_targets(vault,old_epoch,new_epoch,old,new_profile,new_ids,&enrollment.eligible(healthy)?,key)
 }
 
+/// Plan a same-profile repair using the authenticated current manifest.
+/// Reuse verified eligible placements where possible, then fill missing
+/// slots in distinct enrolled failure domains. No remote writes or deletes.
+/// The caller must fence the controller, apply grace/backfill limits, and
+/// commit a new catalog generation only after independent target readback.
+#[derive(Debug)]
+pub struct RepairPlan{
+    pub candidate:SignedManifest,
+    pub writes:Vec<(usize,Vec<u8>)>,
+    pub retained:Vec<usize>,
+    /// Existing immutable object references are bound to this old epoch.
+    /// The catalog must persist these references explicitly for retained slots.
+    pub retained_from_epoch:u64,
+    /// Retire only after new catalog CAS, verified full redundancy, and
+    /// expiration of all old reader leases/retention/immutability constraints.
+    pub retirement_candidates:Vec<Target>,
+}
+pub fn repair_plan(signed:&SignedManifest,vault:&str,stripe:&str,old_epoch:u64,new_epoch:u64,
+                   supplied:&[Option<Vec<u8>>],enrollment:&Enrollment,healthy:&[String],key:&[u8;32])->Res<RepairPlan>{
+    if new_epoch<=old_epoch{return Err("Repair requires a strictly newer catalog generation".into());}
+    let m=&signed.manifest;
+    // Bound the entire repair, including reconstructed shards.
+    if m.shard_size.checked_mul(m.shards.len()).is_none_or(|n|n>64*1024*1024){return Err("Repair exceeds bounded stripe budget".into());}
+    let recovered=recover(signed,vault,stripe,old_epoch,supplied,key)?;
+    let eligible=enrollment.eligible(healthy)?;
+    validate_targets(&eligible)?;
+    // Keep an existing authenticated placement only when its exact target
+    // remains eligible and its supplied bytes were independently verified.
+    let mut targets=vec![None;m.shards.len()];let mut domains=BTreeSet::new();let mut hosts=BTreeSet::new();
+    let mut retained=Vec::new();
+    for (i,s) in m.shards.iter().enumerate(){
+        if eligible.contains(&s.target)&&supplied[i].as_ref().is_some_and(|b|b.len()==m.shard_size&&digest(b)==s.sha256){
+            targets[i]=Some(s.target.clone());domains.insert(s.target.domain());hosts.insert(s.target.hostname.clone());retained.push(i);
+        }
+    }
+    let mut ranked=eligible.iter().map(|t|(digest(format!("multi-backup/ec-placement/v1/{vault}/{stripe}/{}",t.storage_id).as_bytes()),t)).collect::<Vec<_>>();
+    ranked.sort_by(|a,b|a.0.cmp(&b.0).then_with(||a.1.storage_id.cmp(&b.1.storage_id)));
+    let mut writes=Vec::new();let mut retirement_candidates=Vec::new();
+    for (i,t) in targets.iter_mut().enumerate(){
+        if t.is_some(){continue;}
+        let replacement=ranked.iter().map(|(_,t)|*t).find(|candidate|
+            !domains.contains(&candidate.domain())&&!hosts.contains(&candidate.hostname)&&
+            // Do not overwrite any old object, including a corrupt shard on
+            // a still-present disk. New object names must be epoch-scoped.
+            candidate.storage_id!=m.shards[i].target.storage_id)
+            .ok_or("Insufficient independent eligible domains; leave original manifest and report degraded")?;
+        domains.insert(replacement.domain());hosts.insert(replacement.hostname.clone());
+        *t=Some(replacement.clone());writes.push((i,recovered[i].clone()));
+        retirement_candidates.push(m.shards[i].target.clone());
+    }
+    let mut candidate=m.clone();candidate.epoch=new_epoch;
+    for (i,t) in targets.into_iter().enumerate(){candidate.shards[i].target=t.ok_or("Missing repair target")?;}
+    validate(&candidate)?;
+    let mac=hex::encode(authenticate(&candidate,key)?.finalize().into_bytes());
+    Ok(RepairPlan{candidate:SignedManifest{manifest:candidate,mac},writes,retained,retained_from_epoch:old_epoch,retirement_candidates})
+}
+/// Rebalance toward deterministic full placement after topology stabilizes.
+/// This never deletes or changes the EC profile; it produces exact writes,
+/// retained references and retirement candidates for a fenced controller.
+/// A no-op needs no new epoch. Actual object names and catalog CAS are
+/// outside this pure planner.
+pub fn rebalance_plan(signed:&SignedManifest,vault:&str,stripe:&str,old_epoch:u64,new_epoch:u64,
+                      supplied:&[Option<Vec<u8>>],enrollment:&Enrollment,healthy:&[String],key:&[u8;32])->Res<Option<RepairPlan>>{
+    if new_epoch<=old_epoch{return Err("Rebalance requires strictly newer epoch".into());}
+    let m=&signed.manifest;
+    if m.shard_size.checked_mul(m.shards.len()).is_none_or(|n|n>64*1024*1024){return Err("Rebalance exceeds bounded stripe budget".into());}
+    let recovered=recover(signed,vault,stripe,old_epoch,supplied,key)?;
+    let desired=place(m.profile,vault,stripe,enrollment,healthy)?;
+    let mut candidate=m.clone();candidate.epoch=new_epoch;
+    let mut writes=Vec::new();let mut retained=Vec::new();let mut retirement_candidates=Vec::new();
+    for (i,t) in desired.into_iter().enumerate(){
+        let old=&m.shards[i];
+        if old.target==t&&supplied[i].as_ref().is_some_and(|b|b.len()==m.shard_size&&digest(b)==old.sha256){
+            retained.push(i);
+        }else{
+            writes.push((i,recovered[i].clone()));
+            retirement_candidates.push(old.target.clone());
+        }
+        candidate.shards[i].target=t;
+    }
+    if writes.is_empty(){return Ok(None);}
+    validate(&candidate)?;
+    let mac=hex::encode(authenticate(&candidate,key)?.finalize().into_bytes());
+    Ok(Some(RepairPlan{candidate:SignedManifest{manifest:candidate,mac},writes,retained,retained_from_epoch:old_epoch,retirement_candidates}))
+}
+/// Require independent readback from ALL target slots, not merely k shards.
+/// No reconstructed replacement can masquerade as an actual target read.
+pub fn verify_repair_readback(plan:&RepairPlan,vault:&str,stripe:&str,epoch:u64,
+                              readback:&[Option<Vec<u8>>],key:&[u8;32])->Res<()>{
+    let m=&plan.candidate.manifest;
+    if readback.len()!=m.shards.len()||readback.iter().zip(&m.shards).any(|(b,s)|
+        b.as_ref().is_none_or(|b|b.len()!=m.shard_size||digest(b)!=s.sha256)){
+        return Err("Full independent target readback required before catalog commit".into());
+    }
+    recover(&plan.candidate,vault,stripe,epoch,readback,key)?;Ok(())
+}
+
+#[cfg(test)]
+mod repair_tests{
+    use super::*;
+    fn enrollment()->Enrollment{Enrollment::new(&(0..5).map(|i|Node{node_id:format!("n{i}"),hostname:format!("n{i}.example.org"),site:"example.org".into(),
+        local_vault_ids:vec![],clustered:Some(ClusterOffer{failure_domain:FailureDomain::Server,storage_ids:vec![format!("d{i}")]})}).collect::<Vec<_>>()).unwrap()}
+    #[test]fn lost_node_repair_preserves_valid_shards_and_requires_full_readback(){
+        let e=enrollment();let all=(0..5).map(|i|format!("d{i}")).collect::<Vec<_>>();
+        let key=[1;32];let (m,b)=encode(Profile{k:2,m:1},"vault","stripe",1,&e,&all,&[vec![1,2],vec![3,4]],&key).unwrap();
+        let missing=m.manifest.shards[0].target.storage_id.clone();let healthy=all.iter().filter(|s|**s!=missing).cloned().collect::<Vec<_>>();
+        let mut provided=b.iter().cloned().map(Some).collect::<Vec<_>>();provided[0]=None;
+        let plan=repair_plan(&m,"vault","stripe",1,2,&provided,&e,&healthy,&key).unwrap();
+        assert_eq!(plan.writes.len(),1);assert_eq!(plan.retained,vec![1,2]);assert_eq!(plan.retirement_candidates.len(),1);
+        assert_ne!(plan.candidate.manifest.shards[0].target.storage_id,missing);
+        assert!(verify_repair_readback(&plan,"vault","stripe",2,&provided,&key).is_err());
+        provided[0]=Some(plan.writes[0].1.clone());assert!(verify_repair_readback(&plan,"vault","stripe",2,&provided,&key).is_ok());
+        assert!(verify_repair_readback(&plan,"vault","stripe",1,&provided,&key).is_err());
+        provided[0]=None;provided[1]=None;assert!(repair_plan(&m,"vault","stripe",1,2,&provided,&e,&healthy,&key).is_err());
+    }
+    #[test]fn return_of_node_rebalances_to_original_placement_without_deleting(){
+        let e=enrollment();let all=(0..5).map(|i|format!("d{i}")).collect::<Vec<_>>();
+        let key=[3;32];let (m,b)=encode(Profile{k:2,m:1},"vault","stripe",1,&e,&all,&[vec![1,2],vec![3,4]],&key).unwrap();
+        let original=b.iter().cloned().map(Some).collect::<Vec<_>>();
+        assert!(rebalance_plan(&m,"vault","stripe",1,2,&original,&e,&all,&key).unwrap().is_none());
+        let lost=m.manifest.shards[0].target.storage_id.clone();
+        let healthy=all.iter().filter(|s|**s!=lost).cloned().collect::<Vec<_>>();
+        let mut partial=original.clone();partial[0]=None;
+        let repair=repair_plan(&m,"vault","stripe",1,2,&partial,&e,&healthy,&key).unwrap();
+        assert_eq!(repair.retained_from_epoch,1);
+        let rebuilt=rebalance_plan(&repair.candidate,"vault","stripe",2,3,&original,&e,&all,&key).unwrap().unwrap();
+        assert_eq!(rebuilt.writes.len(),1);assert_eq!(rebuilt.retained_from_epoch,2);
+        assert_eq!(rebuilt.candidate.manifest.shards[0].target,m.manifest.shards[0].target);
+        assert!(verify_repair_readback(&rebuilt,"vault","stripe",3,&original,&key).is_ok());
+    }
+    #[test]fn no_silent_redundancy_reduction(){
+        let e=enrollment();let all=(0..5).map(|i|format!("d{i}")).collect::<Vec<_>>();
+        let key=[2;32];let (m,b)=encode(Profile{k:2,m:1},"vault","stripe",1,&e,&all,&[vec![1],vec![2]],&key).unwrap();
+        let healthy=m.manifest.shards[1..].iter().map(|s|s.target.storage_id.clone()).collect::<Vec<_>>();
+        let mut provided=b.into_iter().map(Some).collect::<Vec<_>>();provided[0]=None;
+        assert!(repair_plan(&m,"vault","stripe",1,2,&provided,&e,&healthy,&key).is_err());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -499,3 +638,11 @@ mod tests {
         assert!(place(Profile{k:2,m:1},"v","s",&e,&healthy).is_err());
     }
 }
+
+#[cfg(unix)]
+#[path="cluster_shard_store.rs"]
+pub mod storage;
+
+#[cfg(unix)]
+#[path="cluster_repair_stage.rs"]
+pub mod repair_stage;

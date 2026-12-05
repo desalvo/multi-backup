@@ -98,6 +98,8 @@ pub fn backup_limited(input:&str,output:&str,source:&Path,root:&Path,identity:&P
         label:&str,namespace:&str,top_namespace:&str,snapshot_attested:bool,gpfs_access:Option<GpfsAccess>,
         kind:BackupKind,parent_id:Option<&str>,exclude_attested_davfs_cache:bool,
         live:&dyn Fn(bool)->std::result::Result<(),String>,source_bps:Option<u64>)->Result<LogicalBackup>{
+    use crate::plugin_diagnostics::{observe,Phase};
+    observe(Phase::BackupInput,Some(input),||observe(Phase::BackupOutput,Some(output),||{
     crate::execution_policy::StreamBudget::new(source_bps)?;
     live(false)?;
     if exclude_attested_davfs_cache && input!="webdav" {
@@ -137,6 +139,7 @@ pub fn backup_limited(input:&str,output:&str,source:&Path,root:&Path,identity:&P
         return Err("Created backup did not pass encrypted integrity verification".into());
     }
     Ok(snapshot)
+    }))
 }
 
 /// Restore into a new local directory only, after verifying the encrypted
@@ -155,6 +158,8 @@ pub fn restore_with_gpfs_access(input: &str, output: &str, root: &Path, identity
 }
 pub fn restore_limited(input:&str,output:&str,root:&Path,identity:&Path,id:&str,
     destination:&Path,selection:Option<&str>,gpfs_access:Option<GpfsAccess>,output_bps:Option<u64>)->Result<usize>{
+    use crate::plugin_diagnostics::{observe,Phase};
+    observe(Phase::RestoreInput,Some(input),||observe(Phase::RestoreOutput,Some(output),||{
     crate::execution_policy::StreamBudget::new(output_bps)?;
     supported_pair(Mode::Restore, input, output)?;
     if (output=="gpfs") != gpfs_access.is_some(){
@@ -199,6 +204,7 @@ pub fn restore_limited(input:&str,output:&str,root:&Path,identity:&Path,id:&str,
     }
     let selected:Vec<String>=selection.iter().map(|s|s.to_string()).collect();
     store.restore_many_limited(&identity,id,&selected,&full_destination,output_bps)
+    }))
 }
 
 #[cfg(test)]

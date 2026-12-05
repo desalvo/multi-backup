@@ -3,8 +3,12 @@ on:
   push:
     branches: ["feature/**"]
     paths:
-      - "rust/src/ftps_object.rs"
-      - "rust/src/ftps_unique_helper.py"
+      - "rust/plugins/ftp-ftps/**"
+      - "rust/src/dynamic_plugins.rs"
+      - "rust/src/dynamic_task.rs"
+      - "rust/src/bin/multi-backup-plugin-host.rs"
+      - "rust/Cargo.toml"
+      - "rust/Cargo.lock"
       - "rust/src/bin/multi-backup-native.rs"
       - "scripts/ci/ftps-object-*"
       - ".github/workflows/ftps-object-live.yml"
@@ -13,14 +17,18 @@ permissions:
 jobs:
   explicit-ftps:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: sudo apt-get update -qq && sudo apt-get install -y age jq openssl ca-certificates curl python3-venv
+      - run: sudo apt-get update -qq && sudo apt-get install -y age jq openssl xxd ca-certificates curl python3-venv python3-argon2
       - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - run: cargo build --locked --manifest-path rust-server/Cargo.toml --bin multi-backup-server
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-plugin-host
+      - run: cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-ftp-ftps
+      - run: cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-ftp-ftps
       - run: |
-          python3 -m venv .ftps-venv
+          python3 -m venv --system-site-packages .ftps-venv
           .ftps-venv/bin/pip install pyftpdlib==2.1.0 pyopenssl
           PATH="$PWD/.ftps-venv/bin:$PATH" bash scripts/ci/ftps-object-live.sh

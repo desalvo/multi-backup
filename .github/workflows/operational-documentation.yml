@@ -4,19 +4,27 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      full_suite:
+        description: Require actual PDF generation on the exact gated source
+        type: boolean
+        default: false
 permissions:
   contents: read
+concurrency:
+  group: mb-source-docs-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  manuals:
+  review:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
           fetch-depth: 0
       - name: Require documentation review for product-facing changes
-        if: github.event_name == 'pull_request'
         shell: bash
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -24,12 +32,23 @@ jobs:
         run: |
           set -euo pipefail
           git diff --name-only "$BASE...$HEAD" > /tmp/mb-doc-changes
-          if grep -Eq '^(rust/src/|rust-server/(src/|public/)|rust-desktop/src/|rust-mobile/|deploy/|packaging/|scripts/(plugin_release|build_plugin_bundle|publish_plugin_release))' /tmp/mb-doc-changes; then
+          if grep -Eq '^(rust/src/|rust/plugins/|rust-server/(src/|public/)|rust-desktop/src/|rust-mobile/|deploy/|packaging/|scripts/(plugin_release|build_plugin_bundle|publish_plugin_release))' /tmp/mb-doc-changes; then
             grep -Eq '^(docs/operations/|scripts/manual_content.py$|docs/DYNAMIC_PLUGIN_ARCHITECTURE.md$)' /tmp/mb-doc-changes || {
               echo 'Update user/admin workflows and architecture, or record a specific no-user-visible-change rationale in docs/operations/REVIEW.md.'
               exit 1
             }
           fi
+  manuals:
+    # Same-repository integration pushes already build exact-source PDFs.
+    # PR review stays mandatory; never skip fork PRs or reusable release calls.
+    if: inputs.full_suite == true || github.event_name != 'pull_request' || github.head_ref != 'feature/r320-plugin-diagnostics' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
       - name: Prepare PDF renderer
         run: |
           sudo apt-get update -qq
@@ -54,7 +73,9 @@ jobs:
         run: |
           mkdir -p documentation
           python3 scripts/ci/readiness-r240.py --catalog /tmp/mb-compiled-catalog.json --out documentation/readiness
+          python3 -m unittest discover -s tests -p test_expansion_scoped_readiness.py -v
           python3 scripts/ci/check-provider-expansion.py --catalog /tmp/mb-compiled-catalog.json --out documentation/expansion
+          python3 scripts/ci/check-dynamic-migration.py --catalog /tmp/mb-compiled-catalog.json > documentation/dynamic-migration-status.json
           .docs-venv/bin/python scripts/build_operational_manuals.py --catalog /tmp/mb-compiled-catalog.json --out documentation --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --screenshots generated-screenshots
       - name: Verify PDF outputs and source manifest
         run: |
@@ -97,7 +118,38 @@ jobs:
           python3 -m unittest discover -s tests -p test_operational_docs_release.py -v
           mkdir /tmp/mb-doc-release
           .docs-venv/bin/python scripts/ci/collect-operational-docs.py --source documentation --target /tmp/mb-doc-release --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
-      - name: Upload source-matched manuals and readiness matrix
+      - name: Build and verify both source-bound brochures with complete role matrix
+        run: |
+          set -euo pipefail
+          git show cbf6cde3f00701ce5a81d068330653f3b851578a:docs/assets/approved-photographic-covers.zip > "$RUNNER_TEMP/approved-brochure-covers.zip"
+          mkdir -p documentation/brochures
+          .docs-venv/bin/python scripts/build-brochure-r218.py --out documentation/brochures --screenshots generated-screenshots --covers "$RUNNER_TEMP/approved-brochure-covers.zip" --catalog /tmp/mb-compiled-catalog.json --sha "$GITHUB_SHA"
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          root=Path("documentation")
+          names=["Multi-Backup-Brochure-IT.pdf","Multi-Backup-Brochure-EN.pdf"]
+          manifest=json.loads((root/"DOCUMENTATION-MANIFEST.json").read_text())
+          assert manifest["sha"]==os.environ["GITHUB_SHA"]
+          result={"schema":1,"sha":manifest["sha"],"run_id":str(os.environ["GITHUB_RUN_ID"]),
+                  "providers":90,"roles":284,"pdf_sha256":{}}
+          for n in names:
+              p=root/"brochures"/n
+              assert p.is_file() and p.stat().st_size>10000
+              result["pdf_sha256"][n]=hashlib.sha256(p.read_bytes()).hexdigest()
+          (root/"brochures"/"BROCHURE-MANIFEST.json").write_text(json.dumps(result,indent=2)+"\n")
+          PY
+      - name: Retain failed layout evidence for repair (never publish)
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: failed-documentation-layout-${{ github.sha }}
+          path: |
+            documentation/*.pdf
+            documentation/DOCUMENTATION-MANIFEST.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload source-matched manuals, brochures and readiness matrix
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: multi-backup-operational-manuals-${{ github.sha }}

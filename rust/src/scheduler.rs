@@ -224,3 +224,6 @@ mod tests{
         assert!(matches!(job.action,Action::Verify));
     }
 }
+
+#[path="signed_scheduler.rs"]
+pub mod signed;

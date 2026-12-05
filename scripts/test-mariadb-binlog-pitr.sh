@@ -46,7 +46,9 @@ jq -n --arg creds "$WORK/client.cnf" \
     '{engine:"mysql",host:"127.0.0.1",port:13306,user:"root",database:"mb_pitr_source",credentials_file:$creds}' \
     > "$WORK/source.json"
 # Actual Rust plugin FULL logical backup, not only a raw mariadb-dump command.
-"$CLI" plugins database-backup --profile-json "$WORK/source.json" \
+bash scripts/ci/database-dynamic-call.sh "$WORK/signed" mysql setup
+db_task(){ bash scripts/ci/database-dynamic-call.sh "$WORK/signed" mysql "$@"; }
+db_task database-backup --profile-json "$WORK/source.json" \
     --root "$WORK/store" --identity "$WORK/key" --label mariadb-binlog-base \
     --json > "$WORK/base.json"
 BASE_ID=$(jq -r '.id' "$WORK/base.json")
@@ -92,7 +94,7 @@ ready 13307
 jq -n --arg creds "$WORK/client.cnf" \
     '{engine:"mysql",host:"127.0.0.1",port:13307,user:"root",database:"mb_pitr_source",credentials_file:$creds}' \
     > "$WORK/target.json"
-"$CLI" plugins database-restore-new --profile-json "$WORK/target.json" \
+db_task database-restore-new --profile-json "$WORK/target.json" \
     --root "$WORK/store" --identity "$WORK/key" --id "$BASE_ID" \
     --confirm-target mysql:127.0.0.1:13307:mb_pitr_source --json
 test "$(mysql 13307 'SELECT COUNT(*) FROM mb_pitr_source.records')" = 10
@@ -105,7 +107,7 @@ mariadb-binlog --start-position="$START_POS" --stop-position="$STOP_POS" \
 test "$(mysql 13307 'SELECT COUNT(*) FROM mb_pitr_source.records')" = 30
 test "$(mysql 13307 'SELECT SUM(id) FROM mb_pitr_source.records')" = 465
 test "$(mysql 13307 'SELECT COUNT(*) FROM mb_pitr_source.records WHERE id=999')" = 0
-if "$CLI" plugins database-restore-new --profile-json "$WORK/target.json" \
+if db_task database-restore-new --profile-json "$WORK/target.json" \
     --root "$WORK/store" --identity "$WORK/key" --id "$BASE_ID" \
     --confirm-target mysql:127.0.0.1:13307:mb_pitr_source; then
     echo "SECURITY FAILURE: existing PITR target overwritten" >&2

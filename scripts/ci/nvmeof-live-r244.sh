@@ -151,6 +151,9 @@ sudo "$cli" plugins nvmeof-output-backup --config "$work/output.json" --source "
 jq -e '.encrypted and .verified and .provider=="nvmeof"' "$work/output-receipt.json"
 sudo "$cli" plugins nvmeof-output-restore --config "$work/output.json" --filename fixture.tar.gz.age --identity "$work/identity" --destination "$work/archive-recovered" --json
 sudo cmp "$work/source/message.txt" "$work/archive-recovered/multi-backup/block-volume/message.txt"
+if test "${MB_SIGNED_SAN_LAB:-}" = 1;then
+ sudo env RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_ACTIONS="$GITHUB_ACTIONS" bash scripts/ci/signed-san-live-roles.sh nvmeof "$work/source.json" "$work/namespace.img" "$work/output.json" "$work/mount" "$work/source"
+fi
 sudo umount "$work/mount"
 if sudo "$cli" plugins nvmeof-output-backup --config "$work/output.json" --source "$work/source" --filename unmounted.tar.gz.age --recipient "$recipient" --identity "$work/identity";then echo 'FAIL unmounted fallback';exit 1;fi
 test ! -e "$work/mount/unmounted.tar.gz.age"

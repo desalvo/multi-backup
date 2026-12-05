@@ -1,0 +1,39 @@
+name: Multi Backup - bounded native archive expansion
+on:
+  push:
+    branches: ["feature/**"]
+    paths:
+      - "rust/plugins/clickhouse/**"
+      - "rust/plugins/gitea/**"
+      - "rust/plugins/gitlab/**"
+      - "rust/plugins/forge-archive-common/**"
+      - "rust/plugins/database-snapshot-common/**"
+      - "rust/src/dynamic_plugins.rs"
+      - "rust/src/dynamic_task.rs"
+      - "rust/Cargo.toml"
+      - "rust/Cargo.lock"
+      - "scripts/ci/signed-task-fixture.sh"
+      - "scripts/ci/signed-admin-task-fixture.sh"
+      - "scripts/ci/signed-admin-media-fixture.sh"
+      - "scripts/ci/native-archive-expansion-live.sh"
+      - ".github/workflows/native-archive-expansion-live.yml"
+permissions:
+  contents: read
+jobs:
+  archive:
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: [clickhouse, gitea, gitlab]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age jq openssl util-linux curl python3-argon2
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+      - run: cargo build --locked --manifest-path rust-server/Cargo.toml --bin multi-backup-server
+      - run: cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-${{ matrix.provider }}
+      - run: cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-${{ matrix.provider }}
+      - run: bash scripts/ci/native-archive-expansion-live.sh "${{ matrix.provider }}"

@@ -1,12 +1,17 @@
 name: Multi Backup - real HDFS Kerberos privacy acceptance
 on:
   push:
-    branches: ["feature/r218-mobile-clients","feature/r264-ssh-sftp-remote-recovery"]
+    branches: ["feature/r218-mobile-clients","feature/r264-ssh-sftp-remote-recovery","feature/r320-plugin-diagnostics"]
     paths:
       - ".github/workflows/hdfs-live-r242.yml"
       - "scripts/ci/test-hdfs-r242.sh"
+      - "scripts/ci/hdfs-write-candidate-live.sh"
+      - "scripts/ci/hdfs-candidate-worker.py"
       - "rust/src/cloud_drive.rs"
+      - "rust/src/dynamic_plugins.rs"
       - "scripts/hdfs/**"
+      - "rust/plugins/hdfs/**"
+      - "scripts/ci/signed-task-fixture.sh"
   workflow_call:
   workflow_dispatch:
 permissions:
@@ -19,23 +24,30 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [baseline, native-r-out]
+        mode: [baseline, native-r-out, signed-reads, write-candidates]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - name: Install genuine Kerberos client, rclone and age
         run: |
           sudo apt-get update -qq
-          sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends age rclone krb5-user jq
+          sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends age rclone krb5-user jq openssl
           bash -n scripts/ci/test-hdfs-r242.sh
+          bash -n scripts/ci/hdfs-write-candidate-live.sh
       - name: Build exact-source CLI and test secure profile guards
         run: |
-          cargo test --manifest-path rust/Cargo.toml --lib cloud_drive
-          cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
+          cargo test --locked --manifest-path rust/Cargo.toml --lib cloud_drive
+          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-hdfs
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-hdfs
       - name: Run real HDFS software with authenticated encrypted transport
         env:
-          MB_HDFS_TEST_R_OUT_ONLY: ${{ matrix.mode == 'native-r-out' }}
+          MB_HDFS_TEST_R_OUT_ONLY: ${{ matrix.mode == 'native-r-out' || matrix.mode == 'write-candidates' }}
+          MB_HDFS_TEST_WRITE_CANDIDATES: ${{ matrix.mode == 'write-candidates' }}
+          MB_HDFS_TEST_SIGNED_READS_ONLY: ${{ matrix.mode == 'signed-reads' }}
         run: bash scripts/ci/test-hdfs-r242.sh
       - uses: actions/upload-artifact@v4
         if: always()

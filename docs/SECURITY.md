@@ -88,3 +88,7 @@ The postgres 0.19 Rust driver recognizes TLS require rather than libpq's verify-
 
 Pending PKCE state keys are hashed with SHA256 and stored in PostgreSQL with verifier, nonce and expiry of 10 minutes. Callback consumes the record atomically with DELETE RETURNING after verifying the initiating browser's HttpOnly/Secure cookie. No local-memory fallback when database is configured but unavailable. DB roles must protect PKCE verifier and nonce from inspection. Real callback relay/replay/PG failure tests remain outstanding.
 
+
+## r343 — mandatory AgID assurance
+
+Full applicable AgID compliance is mandatory for ALL code and distribution. See [bilingual policy](AGID_SECURE_DEVELOPMENT.md) and [control inventory](AGID_SECURITY_CONTROLS.json). Exact-source independent review, detailed mapping and outstanding controls are release blockers. Scheduled/reusable security scans validate the inventory; the production gate requires complete evidence. Credential descriptor stability is checked after read; SSH input rejects option expansion and non-owner/multi-link credentials. Test DAV credentials are passed through stdin. Mutable action refs and independent assurance remain open.

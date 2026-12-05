@@ -1,0 +1,25 @@
+name: Multi Backup - isolated Hyper-V native artifact reimport r387
+on:
+  push:
+    branches: ["feature/**"]
+    paths:
+      - "scripts/ci/hyperv-reimport-r387.sh"
+      - ".github/workflows/hyperv-reimport-r387.yml"
+      - "rust/plugins/hyperv/**"
+      - "rust/src/dynamic_plugins.rs"
+permissions:
+  contents: read
+jobs:
+  hyperv-reimport:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age jq openssl util-linux curl python3-argon2 qemu-utils
+      - run: bash -n scripts/ci/hyperv-reimport-r387.sh
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+      - run: cargo build --locked --manifest-path rust-server/Cargo.toml --bin multi-backup-server
+      - run: cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-hyperv
+      - run: bash scripts/ci/hyperv-reimport-r387.sh hyperv

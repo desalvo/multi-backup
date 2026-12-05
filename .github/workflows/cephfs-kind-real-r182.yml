@@ -2,10 +2,13 @@ name: Multi Backup - real CephFS 3-node CI filesystem and encrypted backup outpu
 on:
   workflow_call:
   push:
-    branches: ["feature/r182-cephfs-lustre-oracle-field-ci","feature/r194-oracle-rman-media-and-provider-gates","feature/rc-provider-r251"]
+    branches: ["feature/**"]
     paths:
       - '.github/workflows/cephfs-kind-real-r182.yml'
       - 'scripts/ci/cephfs-kind-real-r182.sh'
+      - 'scripts/ci/signed-mounted-remote-tree.sh'
+      - 'rust/plugins/mounted-tree-common/**'
+      - 'rust/plugins/cephfs/**'
       - 'tests/cephfs/rook-real-client-r182.sh'
       - 'tests/cephfs/rook-real-rbd-r195.sh'
       - 'rust/src/rbd_native.rs'
@@ -53,10 +56,15 @@ jobs:
           python3 -m unittest discover -s tests -p test_ceph_osd_crush_alignment.py -v
           python3 -m unittest discover -s tests -p test_ceph_osd_node_alignment.py -v
       - name: Compile THIS EXACT branch Rust executable, no source/artifact substitution
-        run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+        run: |
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-cephfs
+          cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-cephfs
+          bash -n scripts/ci/signed-mounted-remote-tree.sh
       - name: Genuine Rook-Ceph RGW + CephFS client read/write and age-encrypted roundtrip
         env:
           MB_CEPHFS_LAB: "1"
+          MB_SIGNED_CEPHFS_TREE_LAB: "1"
           MB_RBD_LAB: "1"
           MB_FSMETA_LAB: "1"
           RUNNER_ENVIRONMENT: github-hosted

@@ -22,7 +22,7 @@ pub fn read_owner_only(path:&Path,max_bytes:u64)->Result<Vec<u8>>{
         use std::os::unix::fs::OpenOptionsExt;
         // O_NOFOLLOW closes the symlink-swap window between lstat and open.
         // O_NONBLOCK prevents a replaced FIFO/device from hanging the reader.
-        options.custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK);
+        options.custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK|libc::O_CLOEXEC);
     }
     let input=options.open(path)?;
     let opened=input.metadata()?;
@@ -47,11 +47,25 @@ pub fn read_owner_only(path:&Path,max_bytes:u64)->Result<Vec<u8>>{
     }
     // The underlying file can grow after fstat. Never allocate unboundedly.
     let mut bytes=Zeroizing::new(Vec::new());
-    input.take(max_bytes+1).read_to_end(&mut *bytes)?;
+    (&input).take(max_bytes+1).read_to_end(&mut *bytes)?;
     if bytes.len() as u64>max_bytes{
         return Err("Credential configuration grew beyond maximum length".into());
     }
     if bytes.is_empty(){return Err("Credential configuration became empty".into());}
+    let after=input.metadata()?;
+    let current=fs::symlink_metadata(path)?;
+    if !after.is_file()||!current.is_file()||after.len()!=bytes.len() as u64||
+       opened.len()!=after.len()||current.len()!=after.len(){
+        return Err("Credential configuration changed during read".into());
+    }
+    #[cfg(unix)]{
+        use std::os::unix::fs::MetadataExt;
+        let stable=|m:&fs::Metadata|m.dev()==opened.dev()&&m.ino()==opened.ino()&&
+            m.uid()==opened.uid()&&m.nlink()==1&&m.mode()&0o077==0&&
+            m.mtime()==opened.mtime()&&m.mtime_nsec()==opened.mtime_nsec()&&
+            m.ctime()==opened.ctime()&&m.ctime_nsec()==opened.ctime_nsec();
+        if !stable(&after)||!stable(&current){return Err("Credential configuration changed during read".into());}
+    }
     Ok(std::mem::take(&mut *bytes))
 }
 /// Read an explicitly provisioned gateway token, including Kubernetes Secret

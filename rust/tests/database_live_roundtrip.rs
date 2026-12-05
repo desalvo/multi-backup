@@ -31,8 +31,9 @@ fn maria(db:&str,sql:&str)->String{
     c.arg("--execute").arg(sql);
     String::from_utf8(run(c).stdout).unwrap().trim().to_owned()
 }
-fn cli(args:&[&str],should_pass:bool)->Output{
-    let o=Command::new(env!("CARGO_BIN_EXE_multi-backup-native"))
+fn cli(lab:&Path,engine:&str,args:&[&str],should_pass:bool)->Output{
+    let helper=Path::new(env!("CARGO_MANIFEST_DIR")).join("../scripts/ci/database-dynamic-call.sh");
+    let o=Command::new("bash").arg(helper).arg(lab).arg(engine)
         .args(args).output().unwrap();
     assert_eq!(o.status.success(),should_pass,"args={args:?}\nstdout={}\nstderr={}",
         String::from_utf8_lossy(&o.stdout),String::from_utf8_lossy(&o.stderr));
@@ -44,6 +45,10 @@ fn private(path:&Path,body:&[u8]){
 }
 fn exercise(engine:&str){
     let dir=tempdir().unwrap();
+    fs::set_permissions(dir.path(),fs::Permissions::from_mode(0o700)).unwrap();
+    let lab=dir.path().join("signed");
+    let helper=Path::new(env!("CARGO_MANIFEST_DIR")).join("../scripts/ci/database-dynamic-call.sh");
+    run({let mut cmd=Command::new("bash");cmd.arg(helper).arg(&lab).args([engine,"setup"]);cmd});
     let key=dir.path().join("age-key");
     run({let mut cmd=Command::new("age-keygen");
         cmd.args(["-o",strpath(&key)]);cmd});
@@ -84,15 +89,21 @@ fn exercise(engine:&str){
     let source_rows=if engine=="postgresql"{
         pg(src,"SELECT id::text || '|' || name FROM inventory ORDER BY id")
     }else{maria(src,"SELECT CONCAT(id,'|',name) FROM inventory ORDER BY id")};
-    let output=cli(&["plugins","database-backup","--profile-json",strpath(&profilepath),
+    let output=cli(&lab,engine,&["database-backup","--profile-json",strpath(&profilepath),
         "--root",strpath(&storepath),"--identity",strpath(&key),
         "--label","live-db-full","--json"],true);
     let info:Value=serde_json::from_slice(&output.stdout).unwrap();
     let id=info["id"].as_str().unwrap().to_owned();
     let store=Store::open(&storepath,&key).unwrap();
     assert!(store.verify(&key,&id).unwrap().healthy);
+    let other=if engine=="postgresql"{"mysql"}else{"postgresql"};
+    let otherlab=dir.path().join("wrong-engine-signed");
+    let helper=Path::new(env!("CARGO_MANIFEST_DIR")).join("../scripts/ci/database-dynamic-call.sh");
+    run({let mut cmd=Command::new("bash");cmd.arg(helper).arg(&otherlab).args([other,"setup"]);cmd});
+    cli(&otherlab,other,&["database-backup","--profile-json",strpath(&profilepath),
+        "--root",strpath(&storepath),"--identity",strpath(&key),"--label","wrong-engine"],false);
     assert_eq!(store.list(&key).unwrap().len(),1);
-    cli(&["plugins","database-restore-new","--profile-json",strpath(&targetpath),
+    cli(&lab,engine,&["database-restore-new","--profile-json",strpath(&targetpath),
         "--root",strpath(&storepath),"--identity",strpath(&key),
         "--id",&id,"--confirm-target","wrong","--json"],false);
     let exists=if engine=="postgresql"{
@@ -100,7 +111,7 @@ fn exercise(engine:&str){
     }else{maria("","SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name='mb_my_recovered'")};
     assert_eq!(exists,"0");
     let confirmation=format!("{engine}:127.0.0.1:{port}:{dst}");
-    cli(&["plugins","database-restore-new","--profile-json",strpath(&targetpath),
+    cli(&lab,engine,&["database-restore-new","--profile-json",strpath(&targetpath),
         "--root",strpath(&storepath),"--identity",strpath(&key),
         "--id",&id,"--confirm-target",&confirmation,"--json"],true);
     let count=if engine=="postgresql"{
@@ -111,7 +122,7 @@ fn exercise(engine:&str){
         pg(dst,"SELECT id::text || '|' || name FROM inventory ORDER BY id")
     }else{maria(dst,"SELECT CONCAT(id,'|',name) FROM inventory ORDER BY id")};
     assert_eq!(recovered_rows,source_rows,"Complete row-by-row recovery mismatch");
-    cli(&["plugins","database-restore-new","--profile-json",strpath(&targetpath),
+    cli(&lab,engine,&["database-restore-new","--profile-json",strpath(&targetpath),
         "--root",strpath(&storepath),"--identity",strpath(&key),
         "--id",&id,"--confirm-target",&confirmation,"--json"],false);
     let again=if engine=="postgresql"{
@@ -129,7 +140,7 @@ fn exercise(engine:&str){
     bad["credentials_file"]=json!(invalid);
     let badpath=dir.path().join("bad-profile.json");
     private(&badpath,&serde_json::to_vec(&bad).unwrap());
-    cli(&["plugins","database-backup","--profile-json",strpath(&badpath),
+    cli(&lab,engine,&["database-backup","--profile-json",strpath(&badpath),
         "--root",strpath(&storepath),"--identity",strpath(&key),
         "--label","bad-credential-must-not-commit","--json"],false);
     assert_eq!(store.list(&key).unwrap().len(),1);

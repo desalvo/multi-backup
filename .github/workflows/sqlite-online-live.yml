@@ -1,0 +1,32 @@
+name: Multi Backup - signed SQLite online backup acceptance
+on:
+  push:
+    branches: ["feature/**"]
+    paths:
+      - "rust/plugins/sqlite/**"
+      - "rust/src/dynamic_plugins.rs"
+      - "rust/src/dynamic_task.rs"
+      - "rust/Cargo.toml"
+      - "rust/Cargo.lock"
+      - "scripts/ci/sqlite-online-live.sh"
+      - "scripts/ci/signed-task-fixture.sh"
+      - ".github/workflows/sqlite-online-live.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mb-sqlite-live-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  sqlite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age jq sqlite3 openssl util-linux
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+      - run: cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-sqlite
+      - run: cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-sqlite
+      - run: sudo bash scripts/ci/sqlite-online-live.sh

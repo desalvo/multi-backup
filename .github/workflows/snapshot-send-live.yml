@@ -3,9 +3,13 @@ on:
   push:
     branches: ["feature/**"]
     paths:
-      - "rust/src/snapshot_send.rs"
-      - "rust/src/snapshot_archive.rs"
-      - "rust/src/snapshot_receive.rs"
+      - "rust/plugins/snapshot-common/**"
+      - "rust/plugins/zfs/**"
+      - "rust/plugins/btrfs/**"
+      - "rust/src/dynamic_task.rs"
+      - "scripts/ci/signed-task-fixture.sh"
+      - "scripts/ci/signed-admin-task-fixture.sh"
+      - "scripts/ci/signed-admin-media-fixture.sh"
       - "rust/src/https_object.rs"
       - "rust/src/bin/multi-backup-native.rs"
       - "scripts/ci/snapshot-send-live.sh"
@@ -19,7 +23,7 @@ jobs:
       matrix:
         provider: [btrfs, zfs]
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,9 +31,13 @@ jobs:
       - run: |
           sudo apt-get update -qq
           if [ "${{ matrix.provider }}" = zfs ]; then
-            sudo apt-get install -y age jq zfsutils-linux
+            sudo apt-get install -y age jq zfsutils-linux openssl curl python3-argon2
           else
-            sudo apt-get install -y age jq btrfs-progs util-linux
+            sudo apt-get install -y age jq btrfs-progs util-linux openssl curl python3-argon2
           fi
-      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+      - run: cargo build --locked --manifest-path rust-server/Cargo.toml --bin multi-backup-server
+      - run: cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-${{ matrix.provider }}
+      - run: cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-${{ matrix.provider }}
       - run: sudo bash scripts/ci/snapshot-send-live.sh "${{ matrix.provider }}"
+      - run: sudo env MB_HARDENED_TEST=1 bash scripts/ci/snapshot-send-live.sh "${{ matrix.provider }}"

@@ -95,6 +95,10 @@ impl Config{
         }
         Ok(())
     }
+    pub fn signed_webdav(&self,provider:&str)->Result<webdav_output::Config>{
+        if self.provider!=provider{return Err("Signed module and vendor profile differ".into());}
+        self.status_attestation()?;Ok(self.webdav())
+    }
     fn webdav(&self)->webdav_output::Config{
         webdav_output::Config{endpoint:self.endpoint.clone(),username:self.username.clone()}
     }

@@ -428,8 +428,31 @@ def add_screenshots(story, screenshots, lang, selected=None):
                             if it else "Available operations depend on qualified roles; refer to provider sheets."),"small")]))
 
 
+def diagnostic_intro(story,lang):
+    it=lang=="it"
+    story.append(para("Diagnostica dei plugin (candidata r321)" if it else "Diagnostics for providers (r321 candidate)","h1"))
+    story.append(para("Disattivata per default; attivare solo per riprodurre un'anomalia. CLI Unix con directory privata, ID locale su stderr, esportazione esplicita dopo successo, errore o riavvio. Tempi relativi arrotondati a 100 ms, dimensioni per classi; niente ID locale, date assolute, credenziali o payload nell'export. GUI, ACL Windows, quote e cifratura del pacchetto non ancora qualificate." if it else
+                      "Disabled by default; enable only to reproduce an anomaly. Unix CLI with private directory, local ID on stderr and explicit export after success, failure or restart. Relative time rounded to 100 ms, bucketed sizes; no local ID, absolute timestamps, credentials or payload in export. GUI, Windows ACLs, quotas and bundle encryption not yet qualified."))
+    for cmd in ('mkdir -m 700 "$HOME/.multi-backup-diagnostics"',
+                'multi-backup-native diagnostics run --directory PRIVATE_DIR -- plugins COMMAND ...',
+                'multi-backup-native diagnostics export --directory PRIVATE_DIR --session ID --output NEW_PRIVATE_FILE'):
+        story.append(para(cmd,"code"))
+    story.append(para("Verificare il contenuto e proteggere l'archivio prima di condividerlo. Un evento iniziato senza esito segnala una raccolta interrotta, non dimostra un crash." if it else
+                      "Review and protect the archive before sharing. An unmatched started event indicates an interrupted observation, not proof of a crash."))
+
+
+def diagnostic_provider_note(story,lang,planned=False):
+    it=lang=="it"
+    if planned:
+        value="Nessuna diagnostica operativa prima dell'implementazione." if it else "No operational capture until implementation."
+    else:
+        value="CLI Unix: wrapper diagnostico r321; copertura interna variabile per adapter. GUI e download server non ancora disponibili." if it else "Unix CLI: r321 diagnostic wrapper; internal coverage varies by adapter. GUI and server download not yet available."
+    story.append(para(("Diagnostica: " if it else "Diagnostics: ")+value,"small"))
+
+
 def provider_chapter(story, p, localized, commands, lang, core, number, usages=None):
     it=lang=="it"
+    if number==1:diagnostic_intro(story,lang)
     story.extend([para(f"Plugin {number:02d} / {p['id']}","h1"),
                   para(p["title"],"subtitle"),
                   para(("Versione del core: " if it else "Core version: ")+core+
@@ -445,13 +468,14 @@ def provider_chapter(story, p, localized, commands, lang, core, number, usages=N
           "Adapter integrato: aggiornare con il core; abilitare e revocare profili e grant. Non rimuovere file del binario." if it else
           "Built-in adapter: update with core; enable or revoke profiles and grants. Do not remove binary files.")
     block(story,"Comandi dedicati" if it else "Dedicated commands","; ".join(command_key(n) for n in commands))
+    diagnostic_provider_note(story,lang)
     story.append(para(p["notes"],"small"))
 
 
 EXP_ROLES=("b-in","b-out","r-in","r-out")
-EXP_LABELS={"it":{"lab_verified":"Lab PASS","field_verified":"Field PASS","candidate":"Candidato","planned":"Previsto","unsupported":"N/A"},
-            "en":{"lab_verified":"Lab PASS","field_verified":"Field PASS","candidate":"Candidate","planned":"Planned","unsupported":"N/A"}}
-EXP_COLORS={"lab_verified":"#dce9f8","field_verified":"#dce9f8","candidate":"#fff0c7","planned":"#f2e0d7","unsupported":"#e7ebef"}
+EXP_LABELS={"it":{"ready_scoped":"READY*","preview":"Anteprima","lab_verified":"Lab PASS","field_verified":"Field PASS","candidate":"Candidato","planned":"Previsto","unsupported":"N/A"},
+            "en":{"ready_scoped":"READY*","preview":"Preview","lab_verified":"Lab PASS","field_verified":"Field PASS","candidate":"Candidate","planned":"Planned","unsupported":"N/A"}}
+EXP_COLORS={"ready_scoped":"#dcefe1","preview":"#dce9f8","lab_verified":"#dce9f8","field_verified":"#dce9f8","candidate":"#fff0c7","planned":"#f2e0d7","unsupported":"#e7ebef"}
 def expansion_data():
     raw=json.loads((ROOT/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_text(encoding="utf-8"))
     rows=raw["proposals"];work=load("expansion-workflows.json")
@@ -471,14 +495,17 @@ def expansion_data():
 def expansion_chapters(story,lang,include_commands=False):
     it=lang=="it"
     rows,work,usage=expansion_data()
+    migration=json.loads((ROOT/"docs/PLUGIN_DYNAMIC_MIGRATION.json").read_text(encoding="utf-8"))
+    dynamic_ids={p["id"] for p in migration["providers"] if p["origin"]=="expansion" and p["migration"] in {"dynamic_candidate","dynamic_qualified"}}
     story.extend([para("Espansione approvata: perimetro di sviluppo" if it else "Approved expansion: development scope","h1"),
-                  para("53 plugin aggiuntivi, separati dal catalogo compilato. Lab PASS non equivale a READY, firma o disponibilità in GUI. Usare soltanto in ambiente autorizzato di collaudo; non installare moduli non firmati." if it else
-                       "53 additional providers, separate from the compiled catalogue. Lab PASS is not READY, signing or GUI availability. Use only in an authorized test environment; never install unsigned modules.")])
+                  para("53 plugin aggiuntivi, separati dal catalogo compilato. Anteprima: sperimentale, con evidenze circoscritte; il servizio reale può non essere collaudato. Lab PASS non equivale a READY. READY* indica esclusivamente il perimetro del task amministrativo locale firmato su Linux x86_64; non certifica la RC, la distribuzione o lo scheduler. Non installare moduli non firmati." if it else
+                       "53 additional providers, separate from the compiled catalogue. Preview is experimental with bounded evidence; the real service may be untested. Lab PASS is not READY. READY* covers only the signed Linux x86_64 local administrator task; not RC, distribution or scheduler certification. Never install unsigned modules.")])
     for n,p in enumerate(sorted(rows,key=lambda x:(x["tranche"],x["id"])),1):
         states=[p["role_status"].get(r,"unsupported") for r in EXP_ROLES]
         story.extend([para(f"Expansion {n:02d} / {p['id']}","h1"),
                       para(p["title"]+"  |  Tranche "+str(p["tranche"]),"subtitle"),
-                      para("Adapter in sviluppo, nessun bundle indipendente rilasciato." if it else "Development adapter, no independent bundle released.","small"),
+                      para(("Modulo dinamico indipendente, candidato; nessun fallback statico." if it else "Independent dynamic module candidate; no static fallback.") if p["id"] in dynamic_ids else
+                           ("Adapter in sviluppo, nessun bundle indipendente rilasciato." if it else "Development adapter, no independent bundle released."),"small"),
                       table(["B-In","B-Out","R-In","R-Out"],[[EXP_LABELS[lang][v] for v in states]],[42.5*mm]*4,
                             [EXP_COLORS[v] for v in states])])
         if p["id"] in work:
@@ -489,10 +516,17 @@ def expansion_chapters(story,lang,include_commands=False):
                            ("restore","Come eseguire il restore","How to restore"),
                            ("retention","Retention e gestione","Retention and management")]:
                 block(story,il if it else el,localized[k])
-            block(story,"Gestione del plugin" if it else "Manage plugin",
-                  "Disponibile come candidato CLI nel core di sviluppo; integrazione runtime firmato, grant e GUI ancora da completare. Nessun aggiornamento indipendente." if it else
-                  "Development core CLI candidate; signed runtime, grants and GUI integration still pending. No independent upgrade.")
+            if p["id"] in dynamic_ids:
+                block(story,"Gestione del plugin" if it else "Manage plugin",
+                      "Modulo candidato: manifest firmato, digest, versione e ruoli approvati nella policy locale; esecuzione esclusivamente tramite dynamic-execute. Distribuzione, GUI e routing cluster non ancora qualificati." if it else
+                      "Candidate module: signed manifest, locally approved digest, version and roles; dynamic-execute is the only execution route. Distribution, GUI and cluster routing are not qualified.")
+            else:
+                block(story,"Gestione del plugin" if it else "Manage plugin",
+                      "Candidato nel core; migrazione dinamica firmata e GUI da completare." if it else
+                      "Core candidate; signed dynamic migration and GUI remain pending.")
             story.append(para(("Comandi: " if it else "Commands: ")+"; ".join(command_key(cmd) for cmd in w["commands"]),"small"))
+            if p.get("scoped_readiness"):
+                block(story,"READY* — perimetro operativo" if it else "READY* — operational scope",p["scoped_readiness"]["scope_"+lang])
             if p.get("evidence"):
                 story.append(para(("Evidenza CI: " if it else "CI evidence: ")+p["evidence"],"small"))
             if include_commands:
@@ -502,10 +536,17 @@ def expansion_chapters(story,lang,include_commands=False):
             story.append(para("Non ancora implementato: non eseguire backup, restore, purge o installazione. Requisiti canonici (EN) da soddisfare prima della disponibilità." if it else
                               "Not implemented: no backup, restore, purge or installation operation available. Qualification required before availability.","small"))
             story.append(para(p["qualification"]))
-    story.append(para("Matrice dell'espansione" if it else "Expansion role matrix","h1"))
-    story.append(table(["ID","B-In","B-Out","R-In","R-Out"],
-        [[p["id"]]+[EXP_LABELS[lang][p["role_status"].get(r,"unsupported")] for r in EXP_ROLES] for p in sorted(rows,key=lambda x:(x["tranche"],x["id"]))],
-        [50*mm]+[30*mm]*4))
+        diagnostic_provider_note(story,lang,planned=p["id"] not in work)
+    matrix_rows=[[p["id"]]+[EXP_LABELS[lang][p["role_status"].get(r,"unsupported")] for r in EXP_ROLES]
+                 for p in sorted(rows,key=lambda x:(x["tranche"],x["id"]))]
+    # A keepWithNext heading followed by the entire 53-row table makes
+    # ReportLab move the whole group to a fresh page. Anchor only four rows
+    # to the title; the remainder is a normal splittable table.
+    headers=["ID","B-In","B-Out","R-In","R-Out"]
+    widths=[50*mm]+[30*mm]*4
+    story.extend([para("Matrice dell'espansione" if it else "Expansion role matrix","h1"),
+                  table(headers,matrix_rows[:4],widths),
+                  table(headers,matrix_rows[4:],widths)])
 
 
 def build_server(path, lang, metadata, catalog, workflows, general, usages, counts, screenshots, architecture, photos):
@@ -528,12 +569,14 @@ def build_server(path, lang, metadata, catalog, workflows, general, usages, coun
     story.extend([ReadinessChart(counts,lang),para("Conteggi dal catalogo compilato, non misure di performance." if it else "Compiled catalog counts, not performance measurements.","small")])
     rows=[[p["id"],p["access_scope"]]+[STATE_LABELS[lang][p[f]] for f in FIELDS] for p in catalog]
     story.append(table(["ID","Scope","B-In","B-Out","R-In","R-Out"],rows,[35*mm,27*mm,27*mm,27*mm,27*mm,27*mm]))
+    diagnostic_intro(story,lang)
     command_index={}
     for i,p in enumerate(catalog,1):
         pid=p["id"];w=workflows[pid];localized=w[lang]
         story.extend([para(f"Plugin {i:02d} / {pid}","h1"),
                       para(p["title"],"subtitle"),
-                      para(("Versione: adapter compilato, core " if it else "Version: compiled adapter, core ")+metadata["core"]+
+                      para(("Modulo dinamico firmato candidato 0.1.0; pacchetto indipendente non ancora pubblicato." if it else "Signed dynamic module candidate 0.1.0; no independently published package yet.") if pid in {"mail-server","tape-library","postgresql","mysql","oracle"} else
+                           ("Versione: adapter compilato, core " if it else "Version: compiled adapter, core ")+metadata["core"]+
                            ("; stesso build. Nessuna versione autonoma pubblicata." if it else "; matching build. No independent published version."),"small"),
                       para(SCOPE_LABELS[lang][p["access_scope"]]),
                       table(["B-In","B-Out","R-In","R-Out"],[[STATE_LABELS[lang][p[f]] for f in FIELDS]],[42.5*mm]*4,
@@ -544,10 +587,13 @@ def build_server(path, lang, metadata, catalog, workflows, general, usages, coun
                                 ("restore","Come eseguire il restore","How to restore")]:
             block(story,it_name if it else en_name,localized[k])
         block(story,"Gestione del plugin" if it else "Manage plugin",
-              "Adapter compilato: aggiornare con il core; abilitazione/disabilitazione tramite uso dei profili e grant, non disinstallazione del binario. Per moduli esterni vedere il capitolo Gestione e aggiornamento dei plugin (candidato, non operativo per questo adapter)." if it else
-              "Compiled adapter: update with core; enable/disable use through profiles/grants, not binary removal. For external modules see Plugin management and updates (candidate, not operational for this adapter).")
+              ("Modulo dinamico candidato: firma, policy, ruoli e versione approvati; nessun fallback statico. Qualificazione esatta, GUI e distribuzione ancora aperte." if it else
+               "Dynamic module candidate: signed policy, approved roles and version, no static fallback. Exact qualification, GUI and distribution remain open.") if pid in {"mail-server","tape-library","postgresql","mysql","oracle"} else
+              ("Adapter compilato: aggiornare con il core; abilitazione/disabilitazione tramite uso dei profili e grant, non disinstallazione del binario. Per moduli esterni vedere il capitolo Gestione e aggiornamento dei plugin (candidato, non operativo per questo adapter)." if it else
+              "Compiled adapter: update with core; enable/disable use through profiles/grants, not binary removal. For external modules see Plugin management and updates (candidate, not operational for this adapter)."))
         story.append(para(("Comandi verificati (sintassi in appendice): " if it else "Verified CLI names (syntax in appendix): ")+
                           "; ".join(command_key(n) for n in w["commands"]),"small"))
+        diagnostic_provider_note(story,lang)
         # Preserve the source's exact boundary; localization above explains operational implications.
         story.append(para(("Perimetro tecnico canonico del catalogo (EN): " if it else "Canonical catalog scope: ")+p["notes"],"small"))
         for n in w["commands"]:
@@ -580,7 +626,7 @@ def build_architecture(path,lang,metadata,architecture,counts,screenshots,photos
     exp_counts=Counter(v for p in expansion_rows for v in p["role_status"].values())
     story.extend([para("Qualificazione dell'espansione" if it else "Expansion qualification","h1"),
                   para("90 provider approvati: 37 nel catalogo compilato e 53 nell'espansione. Le qualificazioni restano distinte." if it else "90 approved providers: 37 compiled and 53 expansion. Qualification remains separate."),
-                  AtlasDiagram([["53 expansion providers"],["Planned","Candidate","Lab / field verified"],["Signed lifecycle + grants + GUI + release gate"],["READY only after promotion"]]),
+                  AtlasDiagram([["53 expansion providers"],["Planned","Candidate","Lab / field verified"],["Native + hardened server evidence","Scoped READY*"],["Production grants + GUI + release gate"]]),
                   table(["State","Roles"],[[EXP_LABELS[lang][k],v] for k,v in sorted(exp_counts.items())],[115*mm,55*mm])])
     for photo in photos:photo_panel(story,photo,lang)
     # Architecture UI references use the exact same source captures as the handbook.

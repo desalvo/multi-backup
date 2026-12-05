@@ -44,6 +44,11 @@ def main():
             low=[{"page":i+2,"used":round(v,3)} for i,v in enumerate(measures[:-1]) if v<.50]
             # Last page is intentionally exempt: natural text termination
             # must not be hidden by invented filler. Report it separately.
+            if low:
+                for item in low:
+                    page=doc[item["page"]-1]
+                    lines=[line.strip() for line in page.get_text().splitlines() if line.strip()]
+                    print("Layout failure:",path.name,item,"first",lines[:12],"last",lines[-12:],flush=True)
             assert not low,(path,"avoidable underfilled internal pages",low)
             assert statistics.median(measures)>=.75,(path,"low median density")
             report[path.name]={"pages":len(doc),"median_body_vertical_use":round(statistics.median(measures),3),
