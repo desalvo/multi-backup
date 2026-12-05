@@ -186,7 +186,9 @@ fn catalog_role_allowed(m:&Manifest)->bool{
         "alfresco"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out")),
         "tape-library"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-out"|"r-in")),
         "vmware"|"ovirt"|"github"|"kubernetes"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-out")),
-        "icloud"|"hdfs"|"afs"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-in")),
+        "icloud"|"afs"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-in")),
+        // HDFS writes admitted as bounded signed candidates after exact r421 native lab.
+        "hdfs"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out")),
         "anti-ransomware-vault"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-out"|"r-in")),
         id if BRIDGE_CATALOG_IDS.contains(&id)=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out")),
         _=>false,

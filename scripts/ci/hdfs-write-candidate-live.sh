@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Pre-admission test only: real HDFS, real Kerberos, exact native module.
-# The production broker is intentionally expected to reject both writes.
+# Signed candidate test: real HDFS, real Kerberos, exact native module.
+# Use the actual signed broker; production release qualification is separate.
 # Never invoke against a non-disposable service or on self-hosted runners.
 set -Eeuo pipefail
 umask 077
@@ -73,7 +73,8 @@ test -x "$HADOOP" && test -x "$JAVA_HOME/bin/java"
 "$JAVA_HOME/bin/java" -version > "$EVIDENCE/candidate-host-java-version.txt" 2>&1
 env -i PATH=/usr/bin:/bin JAVA_HOME="$JAVA_HOME" "$HADOOP" version > "$EVIDENCE/candidate-host-hadoop-version.txt"
 docker cp "$CT:/tmp/mb-r267-sdk/write.jar" "$W/helper.jar"
-chmod 600 "$W/helper.jar"
+sudo install -o root -g root -m 644 "$W/helper.jar" "$INSTALL/helper.jar"
+HELPER="$INSTALL/helper.jar"
 # Java 8 fixture credentials must be issued in the container with its
 # actual KDC flags. They are used on the host by the copied JDK/Hadoop.
 printf 'user\n' | docker exec -i -e KRB5CCNAME=FILE:/tmp/mb-r267-sdk/candidate-cache "$CT" kinit -f -p user@KERBEROS.RCLONE
@@ -87,8 +88,8 @@ CLI="$ROOT/rust/target/debug/multi-backup-native"
 MB_TASK_HOST="$ROOT/rust/target/debug/multi-backup-plugin-host"
 MB_TASK_ID=hdfs;MB_TASK_ROOT="$W/runtime"
 source "$ROOT/scripts/ci/signed-task-fixture.sh"
-# Actual installed signed module; current catalog does not admit writes.
-mb_sign_fixture hdfs "$ROOT/rust/target/release/libmulti_backup_plugin_hdfs.so" "$MB_TASK_ROOT" '["b-in","r-in"]'
+# Actual installed, explicitly approved signed module for all four roles.
+mb_sign_fixture hdfs "$ROOT/rust/target/release/libmulti_backup_plugin_hdfs.so" "$MB_TASK_ROOT"
 MODULE="$MB_TASK_ROOT/modules/hdfs"
 DIGEST=$(jq -er .sha256 "$MODULE/manifest.json")
 test "$DIGEST" = "$(sha256sum "$MODULE/plugin.so"|cut -d' ' -f1)"
@@ -111,17 +112,24 @@ for role in b-out r-out;do
  fi
  # Separate fixture profile and cache for each role; same lab principal.
  install -m 600 "$W/ticket" "$W/cache-$role"
- jq -n --arg a "$ACCESS" --arg cache "$W/cache-$role" --arg cs "$(sha256sum "$W/cache-$role"|cut -d' ' -f1)" --arg ram "$W/ram" --arg h "$HADOOP" --arg j "$JAVA_HOME" --arg jar "$W/helper.jar" --arg js "$(sha256sum "$W/helper.jar"|cut -d' ' -f1)" '{provider:"hdfs",access:$a,namenode:"localhost",port:8020,realm:"KERBEROS.RCLONE",kdc:"127.0.0.1",principal:"user@KERBEROS.RCLONE",cache:$cache,cache_sha256:$cs,ram_stage:$ram,hadoop:$h,java_home:$j,helper:$jar,helper_sha256:$js}' > "$W/$role-profile.json"
+ jq -n --arg a "$ACCESS" --arg cache "$W/cache-$role" --arg cs "$(sha256sum "$W/cache-$role"|cut -d' ' -f1)" --arg ram "$W/ram" --arg h "$HADOOP" --arg j "$JAVA_HOME" --arg jar "$HELPER" --arg js "$(sha256sum "$HELPER"|cut -d' ' -f1)" '{provider:"hdfs",access:$a,namenode:"localhost",port:8020,realm:"KERBEROS.RCLONE",kdc:"127.0.0.1",principal:"user@KERBEROS.RCLONE",cache:$cache,cache_sha256:$cs,ram_stage:$ram,hadoop:$h,java_home:$j,helper:$jar,helper_sha256:$js}' > "$W/$role-profile.json"
  TARGET="hdfs://localhost:8020/Backups/$NAME"
  jq -n --arg p "$W/$role-profile.json" --arg remote "hdfs:Backups/$NAME" --arg arc "$W/import.age" --arg key "$W/key" --arg h "$HASH" --arg ch "$CIPHER_SHA" --argjson cb "$CIPHER_BYTES" --arg c "NEW-HDFS:$ACCESS:user@KERBEROS.RCLONE:$TARGET" '{profile:$p,remote:$remote,archive:$arc,identity:$key,bytes:524288,sha256:$h,cipher_bytes:$cb,cipher_sha256:$ch,confirm:$c}' > "$W/$role.json"
  # Assert exact local authorization without running a provider operation.
  MB_HDFS_CANDIDATE_REQUEST="$W/$role.json" MB_HDFS_CANDIDATE_ROLE="$role" cargo test --locked --manifest-path "$ROOT/rust/Cargo.toml" -p multi-backup-plugin-hdfs hosted_candidate_authorization -- --ignored --nocapture
- # Must not become an operational role before deliberate broker admission.
- if mb_task "$role" "$(cat "$W/$role.json")" >/dev/null 2>&1;then echo 'FAIL unqualified write admitted';exit 1;fi
- # Direct ABI worker in this disposable lab only. No app/broker fallback.
+ # Execute only through the real broker and exact installed policy.
  candidate(){
-  python3 "$ROOT/scripts/ci/hdfs-candidate-worker.py" "$MB_TASK_HOST" "$MODULE/plugin.so" "$role" < "$1"
+  mb_task "$role" "$(cat "$1")"
  }
+ # A caller-controlled JAR (even with the correct digest) must be denied.
+ jq --arg jar "$W/helper.jar" '.helper=$jar' "$W/$role-profile.json" > "$W/untrusted-profile.json"
+ jq --arg p "$W/untrusted-profile.json" '.profile=$p' "$W/$role.json" > "$W/bad.json"
+ if candidate "$W/bad.json" >/dev/null 2>&1;then echo 'FAIL untrusted executable helper';exit 1;fi
+ jq '.helper_sha256=("0"*64)' "$W/$role-profile.json" > "$W/untrusted-profile.json"
+ if candidate "$W/bad.json" >/dev/null 2>&1;then echo 'FAIL wrong helper digest';exit 1;fi
+ # A role-specific profile cannot authorize the other write role.
+ other=b-out; if test "$role" = b-out;then other=r-out;fi
+ if mb_task "$other" "$(cat "$W/$role.json")" >/dev/null 2>&1;then echo 'FAIL cross-role authorization';exit 1;fi
  jq '.confirm="WRONG"' "$W/$role.json" > "$W/bad.json"
  if candidate "$W/bad.json" >/dev/null 2>&1;then echo 'FAIL bad confirmation';exit 1;fi
  jq --arg k "$W/wrong-key" '.identity=$k' "$W/$role.json" > "$W/bad.json"
@@ -129,7 +137,7 @@ for role in b-out r-out;do
  jq '.cipher_sha256=("0"*64)' "$W/$role.json" > "$W/bad.json"
  if candidate "$W/bad.json" >/dev/null 2>&1;then echo 'FAIL wrong ciphertext hash';exit 1;fi
  if docker exec "$CT" hdfs dfs -test -e "/Backups/$NAME";then echo 'FAIL target exists before write';exit 1;fi
- # No re-execution on failure: retain only the typed phase report.
+ # No re-execution on failure: retain only the bounded broker observation.
  if ! candidate "$W/$role.json" > "$EVIDENCE/candidate-$role.json" 2> "$EVIDENCE/candidate-$role-phases.log";then
   cat "$EVIDENCE/candidate-$role-phases.log" >&2
   # Read-only independent observation in the isolated fixture; never
@@ -151,5 +159,5 @@ for role in b-out r-out;do
  docker exec "$CT" hdfs dfs -cat "/Backups/$NAME" | cmp "$EXPECTED" -
  if candidate "$W/$role.json" >/dev/null 2>&1;then echo 'FAIL duplicate native module write';exit 1;fi
  docker exec "$CT" hdfs dfs -cat "/Backups/$NAME" | cmp "$EXPECTED" -
- echo "PASS genuine HDFS $role exact native module, pre-admission ABI, verified independent content"
+ echo "PASS genuine HDFS $role exact signed broker, verified independent content"
 done

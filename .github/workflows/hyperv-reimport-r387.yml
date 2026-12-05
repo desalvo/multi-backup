@@ -6,6 +6,7 @@ on:
       - "scripts/ci/hyperv-reimport-r387.sh"
       - ".github/workflows/hyperv-reimport-r387.yml"
       - "rust/plugins/hyperv/**"
+      - "rust/src/dynamic_plugins.rs"
 permissions:
   contents: read
 jobs:

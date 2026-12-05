@@ -1,4 +1,4 @@
-//! Isolated native HDFS write candidate; broker admission remains disabled.
+//! Bounded signed native HDFS write candidate; production qualification pending.
 //! Trusted local Hadoop distribution and pinned helper JAR, exact role
 //! profile, Kerberos privacy, age/SHA verification and exclusive NameNode create.
 use crate::{common as c,Result};
@@ -6,7 +6,7 @@ use multi_backup_core::{cloud_drive,https_object,protected_config,plugin_diagnos
 use serde::Deserialize;
 use serde_json::{json,Value};
 use sha2::{Digest,Sha256};
-use std::{fs,io::Write,os::unix::fs::{MetadataExt,PermissionsExt},path::{Path,PathBuf},process::{Command,Stdio}};
+use std::{fs,io::{Read,Write},os::unix::fs::{MetadataExt,PermissionsExt,OpenOptionsExt},path::{Path,PathBuf},process::{Command,Stdio}};
 use zeroize::Zeroizing;
 const CLEAR:u64=8*1024*1024;
 const CIPHER:u64=16*1024*1024;
@@ -46,14 +46,32 @@ fn valid(p:&Profile,r:&Request,role:u32)->Result<String>{
 }
 // Only an administrator-installed distribution; no user-supplied executable
 // in a writable tree. Root must maintain trusted Hadoop/JDK dependencies.
-fn trusted(path:&Path,dir:bool)->Result<()>{
+fn trusted(path:&Path,dir:bool,executable:bool)->Result<()>{
  if !c::safe_path(path)||path.canonicalize()?!=path{return Err("Canonical trusted installation path required".into());}
  for (i,p) in path.ancestors().enumerate(){
   let m=fs::symlink_metadata(p)?;
-  if m.uid()!=0||m.mode()&0o022!=0||(if i==0&&!dir{!m.is_file()||m.mode()&0o111==0}else{!m.is_dir()}){
-   return Err("Root-owned non-writable Hadoop/JDK installation required".into());
+  if m.uid()!=0||m.mode()&0o022!=0||(if i==0&&!dir{!m.is_file()||(executable&&m.mode()&0o111==0)}else{!m.is_dir()}){
+   return Err("Root-owned non-writable Hadoop/JDK/helper installation required".into());
   }
  }Ok(())
+}
+// Executable helper code is installed by the administrator, not supplied by
+// the task owner. Pin actual open-file bytes and reject symlinks/hardlinks.
+fn trusted_helper(path:&Path,sha:&str)->Result<Zeroizing<Vec<u8>>>{
+ const LIMIT:u64=4*1024*1024;
+ if path.extension().and_then(|v|v.to_str())!=Some("jar"){return Err("Expected trusted JAR".into());}
+ trusted(path,false,false)?;
+ let mut f=fs::OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK|libc::O_CLOEXEC).open(path)?;
+ let m=f.metadata()?;
+ if !m.is_file()||m.uid()!=0||m.mode()&0o022!=0||m.nlink()!=1||m.len()==0||m.len()>LIMIT{
+  return Err("Invalid trusted HDFS helper".into());
+ }
+ let mut bytes=Zeroizing::new(Vec::new());
+ (&mut f).take(LIMIT+1).read_to_end(&mut *bytes)?;
+ if bytes.len() as u64!=m.len()||hex::encode(Sha256::digest(bytes.as_slice()))!=cloud_drive::backup_digest(sha)?{
+  return Err("Trusted HDFS helper digest differs".into());
+ }
+ Ok(bytes)
 }
 fn pinned(path:&Path,limit:u64,sha:&str)->Result<Zeroizing<Vec<u8>>>{
  c::parent(path)?;let data=Zeroizing::new(protected_config::read_owner_only(path,limit)?);
@@ -76,7 +94,7 @@ pub fn run(role:u32,body:&[u8])->Result<Value>{
  })?;
  let uri=diag::observe(Phase::Verify,Some("hdfs"),||valid(&p,&r,role))?;
  diag::observe(Phase::ModuleProbe,Some("hdfs"),||->Result<()>{
-  trusted(&p.hadoop,false)?;trusted(&p.java_home,true)?;Ok(())
+  trusted(&p.hadoop,false,true)?;trusted(&p.java_home,true,false)?;trusted(&p.helper,false,false)?;Ok(())
  })?;
  let (proof,stage,cipher)=diag::observe(Phase::Launch,Some("hdfs"),||->Result<_>{
   let proof=c::ram_proof(&p.ram_stage)?;
@@ -85,7 +103,7 @@ pub fn run(role:u32,body:&[u8])->Result<Value>{
   fs::set_permissions(dir,fs::Permissions::from_mode(0o700))?;
   c::private_dir(dir)?;
   let cache=pinned(&p.cache,1024*1024,&p.cache_sha256)?;
-  let jar=pinned(&p.helper,4*1024*1024,&p.helper_sha256)?;
+  let jar=trusted_helper(&p.helper,&p.helper_sha256)?;
   c::parent(&r.identity)?;let key=Zeroizing::new(protected_config::read_owner_only(&r.identity,65536)?);
   let cipher=pinned(&r.archive,CIPHER,&r.cipher_sha256)?;
   if cipher.len() as u64!=r.cipher_bytes{return Err("Ciphertext length differs".into());}
@@ -157,9 +175,15 @@ pub fn run(role:u32,body:&[u8])->Result<Value>{
   let r:Request=serde_json::from_slice(&body).expect("request schema");
   let p:Profile=c::profile(&r.profile).expect("private profile schema");
   assert!(valid(&p,&r,role).is_ok(),"scope/confirmation/path/digest preflight");
-  assert!(trusted(&p.hadoop,false).is_ok(),"trusted Hadoop ancestry preflight");
-  assert!(trusted(&p.java_home,true).is_ok(),"trusted JVM ancestry preflight");
+  assert!(trusted(&p.hadoop,false,true).is_ok(),"trusted Hadoop ancestry preflight");
+  assert!(trusted(&p.java_home,true,false).is_ok(),"trusted JVM ancestry preflight");
+  assert!(trusted_helper(&p.helper,&p.helper_sha256).is_ok(),"trusted helper preflight");
   println!("PASS exact hosted HDFS write candidate request and installation authorization");
+ }
+ #[test]fn untrusted_helper_rejected(){
+  let dir=tempfile::tempdir().unwrap();let jar=dir.path().join("helper.jar");
+  fs::write(&jar,b"fixture").unwrap();
+  assert!(trusted_helper(&jar,&hex::encode(Sha256::digest(b"fixture"))).is_err());
  }
  #[test]fn write_roles_deny_wrong_scope_and_target(){
   let mut p:Profile=serde_json::from_value(json!({"provider":"hdfs","access":"archive-write","namenode":"nn.example.org","port":8020,"realm":"EXAMPLE.ORG","kdc":"kdc.example.org","principal":"writer@EXAMPLE.ORG","cache":"/x/cache","cache_sha256":"a".repeat(64),"ram_stage":"/x/ram","hadoop":"/opt/hadoop/bin/hadoop","java_home":"/opt/java","helper":"/x/helper.jar","helper_sha256":"b".repeat(64)})).unwrap();

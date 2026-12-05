@@ -8,6 +8,7 @@ on:
       - "scripts/ci/hdfs-write-candidate-live.sh"
       - "scripts/ci/hdfs-candidate-worker.py"
       - "rust/src/cloud_drive.rs"
+      - "rust/src/dynamic_plugins.rs"
       - "scripts/hdfs/**"
       - "rust/plugins/hdfs/**"
       - "scripts/ci/signed-task-fixture.sh"

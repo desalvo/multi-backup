@@ -1,5 +1,5 @@
-//! Signed HDFS read roles and isolated native write candidates.
-//! Broker still denies write roles until exact signed qualification.
+//! Signed HDFS read and bounded write candidates.
+//! Production qualification and legacy bridge retirement remain separate.
 use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};
 use serde_json::Value;
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;

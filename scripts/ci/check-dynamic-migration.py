@@ -224,8 +224,8 @@ def main():
             assert set(scoped_roles) < set(p["roles"]), p
             assert set(scoped_roles) == {"b-in","r-in"}, p
             if p["origin"]=="legacy":
-                assert state == "dynamic_candidate_with_legacy_bridge" and p["id"] in {"icloud","hdfs","afs"},p
-                assert '"icloud"|"hdfs"|"afs"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-in"))' in broker
+                assert state == "dynamic_candidate_with_legacy_bridge" and p["id"] in {"icloud","afs"},p
+                assert '"icloud"|"afs"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-in"))' in broker
             else:
                 assert state=="dynamic_candidate" and p["id"] in {"mega","sia"},p
                 statuses=next(x["role_status"] for x in expansion if x["id"]==p["id"])
@@ -241,6 +241,9 @@ def main():
             complete.append(p["id"])
         else:
             assert p["static_execution_removed"] is False or state == "dynamic_candidate", p
+    hdfs=next(p for p in actual if p["id"]=="hdfs")
+    assert "dynamic_roles" not in hdfs and set(hdfs["roles"])==set(ROLES),hdfs
+    assert '"hdfs"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out"))' in broker
     assert sum(counts.values()) == 284
     print(json.dumps({"providers": len(actual), "roles": 284,
                       "migration_role_counts": dict(counts), "fully_migrated": len(complete), "static_removed_providers": sum(p["static_execution_removed"] for p in actual), "static_removed_roles": sum(len(p.get("dynamic_roles",p["roles"])) for p in actual if p["static_execution_removed"])}, indent=2))

@@ -76,7 +76,7 @@ def inventory():
         require(roles and len(roles) == len(set(roles)) and set(roles) <= ROLES, "Invalid roles")
         require(p["module"] == f"rust/plugins/{name}", "Unexpected module path")
         rows[name] = roles
-    require(len(rows) == 90 and sum(map(len, rows.values())) == 278, "Inventory scope changed: review lab")
+    require(len(rows) == 90 and sum(map(len, rows.values())) == 280, "Inventory scope changed: review lab")
     return rows
 
 
@@ -306,11 +306,11 @@ def aggregate(args, rows, meta):
     require(seen == {(a, p) for a in ("x86_64", "aarch64") for p in rows}, "Missing provider package")
     args.output.mkdir(parents=True, exist_ok=True)
     write_json(args.output / "candidate-package-matrix.json", {**meta, "schema": 2,
-               "providers_per_arch": 90, "admitted_roles_per_arch": 278,
+               "providers_per_arch": 90, "admitted_roles_per_arch": 280,
                "negative_worker_dispatches": 2 * sum(map(len, rows.values())),
                "production_qualified": False, "providers": reports})
     print("PASS 180/180 independently installed signed candidate packages; not production signing")
-    print("PASS 556 exact native negative scheduler dispatches and all pre-admission denial/no-retry checks")
+    print("PASS 560 exact native negative scheduler dispatches and all pre-admission denial/no-retry checks")
 
 
 def main():
