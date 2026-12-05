@@ -1,3 +1,9 @@
+## r419 — retire operational SSH/SFTP static bridge and migrate mail transport
+
+- Static ssh_input/ssh_output reduced to terminal typed compatibility tombstones. All four native SSH operations are independently signed, preserve original execution/rate limits and scoped receipts. R-In private stage and pinned parent, strict renameat2 NOREPLACE and collision test. Mail-server compiles the same module-local transport code directly; no static fallback. Original catalog admission alias only.
+- Migrate genuine OpenSSH/forced SFTP/12 MiB multichunk and SSH/SSHFS protocol/mail fixtures to explicit signed requests, preserve rsync and hardened admin regression, assert all four retired entrypoints denied. Updated rsync test source pin requires exact successful requalification before refreshing readiness evidence. No silent evidence rebinding.
+- 63/90 independent candidates, 180 independent roles, 27 operational bridges; 284/284 internal candidates, 278/284 admitted, 160/284 last qualified READY pending source-pin requalification. CI pending. No merge or release.
+
 ## r418 — record exact all-provider routing evidence, diagnose native HDFS and stabilize PG replay observation
 
 - Exact r417 47513839851 signed candidate packaging and negative scheduler routing matrix PASS (180 native Linux packages, 556 exact negative dispatches); dynamic contract 47513839800, SSH four roles 47513839819, Kubernetes 47513839928, iSCSI 47513839894 and docs 47513839808 PASS. Rust focused 47513839795 failed in physical PG advisory HTTPS endorsement after five-second replay observation. Increase bounded replay observation to 20 seconds to accommodate default standby status interval; identical WAL barrier, sync count and fail-closed timeout, no replay of mutations and no promotion authority. Cause is a working hypothesis until exact physical test passes.

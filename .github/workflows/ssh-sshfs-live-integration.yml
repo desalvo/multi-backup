@@ -6,6 +6,8 @@ on:
     paths:
       - 'rust/src/remote_restore.rs'
       - 'rust/src/ssh_input.rs'
+      - 'rust/plugins/ssh/**'
+      - 'scripts/ci/signed-ssh-task.sh'
       - 'rust/src/media_plugins.rs'
       - 'rust/plugins/mail-server/**'
       - 'rust/src/dynamic_plugins.rs'
@@ -47,8 +49,8 @@ jobs:
       - name: Build native SSH encrypted streaming adapter
         run: |
           cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
-          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-mail-server
-          cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-mail-server
+          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-mail-server -p multi-backup-plugin-ssh
+          cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-mail-server -p multi-backup-plugin-ssh
       - name: Test real SSH/SCP/SFTP and pinned SSH encrypted B-In
         run: bash scripts/test-real-ssh-sshfs.sh protocol
   sshfs-native-recovery:

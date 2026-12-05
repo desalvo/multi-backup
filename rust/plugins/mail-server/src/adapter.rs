@@ -1,6 +1,7 @@
 //! Mail-specific native export transport and staged recovery.
-//! The SSH transport and encrypted logical store are shared core services.
-use multi_backup_core::{chunk_store::LogicalBackup,execution_policy::ExecutionLimits,ssh_input,ssh_output,protected_config};
+//! The SSH transport is shared source compiled into each signed module.
+use multi_backup_core::{chunk_store::LogicalBackup,execution_policy::ExecutionLimits,protected_config};
+use crate::{ssh_input,ssh_output};
 use serde::Deserialize;
 use sha2::{Digest,Sha256};
 use std::path::Path;

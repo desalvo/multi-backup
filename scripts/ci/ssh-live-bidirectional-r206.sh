@@ -69,27 +69,26 @@ jq -n --arg host 127.0.0.1 --arg user "$RUNNER_NAME" \
  >"$W/ssh-output.json"
 age-keygen -o "$W/agekey" >/dev/null 2>&1
 RECIPIENT=$(age-keygen -y "$W/agekey")
-"$CLI" plugins ssh-output-backup --config "$W/ssh-output.json" \
- --source "$W/source" --filename job-0001.tar.gz.age \
- --recipient "$RECIPIENT" --identity "$W/agekey" --max-transfer-bps 10485760 --json >"$W/ssh-bout.json"
+source scripts/ci/signed-ssh-task.sh
+mb_ssh_setup "$W/signed-ssh"
+# Former entry points must deny even valid real credentials before writing.
+if "$CLI" plugins ssh-output-backup --config "$W/ssh-output.json" --source "$W/source" --filename retired.tar.gz.age --recipient "$RECIPIENT" --identity "$W/agekey" >/dev/null 2>&1;then echo 'FAIL retired static B-Out';exit 1;fi
+test ! -e "$W/remote/retired"
+mb_ssh_b_out "$W/ssh-output.json" "$W/source" job-0001.tar.gz.age "$RECIPIENT" "$W/agekey" 10485760 >"$W/ssh-bout.json"
 jq -e '.provider=="ssh" and .encrypted and .create_only and .independent_remote_readback and .restored_members>0' "$W/ssh-bout.json"
 test -s "$W/remote/job-0001/job-0001.tar.gz.age"
 test -s "$W/remote/job-0001/job-0001.tar.gz.age.sha256"
 test "$(sha256sum "$W/remote/job-0001/job-0001.tar.gz.age" | awk '{print $1}')" = "$(jq -r .sha256 "$W/ssh-bout.json")"
-"$CLI" plugins ssh-output-restore --config "$W/ssh-output.json" \
- --filename job-0001.tar.gz.age --identity "$W/agekey" \
- --destination "$W/recovered" --json >"$W/ssh-restore.json"
+if "$CLI" plugins ssh-output-restore --config "$W/ssh-output.json" --filename job-0001.tar.gz.age --identity "$W/agekey" --destination "$W/retired-restore" >/dev/null 2>&1;then echo 'FAIL retired static R-In';exit 1;fi
+test ! -e "$W/retired-restore"
+mb_ssh_r_in "$W/ssh-output.json" job-0001.tar.gz.age "$W/agekey" "$W/recovered" >"$W/ssh-restore.json"
 jq -e '.provider=="ssh" and .restored_members>0 and .verified' "$W/ssh-restore.json"
 cmp "$W/source/blob.bin" "$W/recovered/multi-backup/ssh-native/blob.bin"
 cmp "$W/source/nested/secret.txt" "$W/recovered/multi-backup/ssh-native/nested/secret.txt"
-if "$CLI" plugins ssh-output-backup --config "$W/ssh-output.json" \
- --source "$W/source" --filename job-0001.tar.gz.age \
- --recipient "$RECIPIENT" --identity "$W/agekey" >/dev/null 2>&1;then
+if mb_ssh_b_out "$W/ssh-output.json" "$W/source" job-0001.tar.gz.age "$RECIPIENT" "$W/agekey" >/dev/null 2>&1;then
  echo 'FAIL SSH remote ciphertext overwritten' >&2;exit 1
 fi
-if "$CLI" plugins ssh-output-restore --config "$W/ssh-output.json" \
- --filename job-0001.tar.gz.age --identity "$W/agekey" \
- --destination "$W/recovered" >/dev/null 2>&1;then
+if mb_ssh_r_in "$W/ssh-output.json" job-0001.tar.gz.age "$W/agekey" "$W/recovered" >/dev/null 2>&1;then
  echo 'FAIL SSH local restore overwritten' >&2;exit 1
 fi
 ssh-keygen -q -t ed25519 -N '' -f "$W/untrusted"
@@ -97,9 +96,7 @@ cp "$W/untrusted.pub" "$W/wrong-known"
 chmod 0600 "$W/wrong-known"
 jq --arg key "$W/wrong-known" '.known_hosts_file=$key' \
  "$W/ssh-output.json" > "$W/invalid-config.json"
-if "$CLI" plugins ssh-output-restore --config "$W/invalid-config.json" \
- --filename job-0001.tar.gz.age --identity "$W/agekey" \
- --destination "$W/not-created" >/dev/null 2>&1;then
+if mb_ssh_r_in "$W/invalid-config.json" job-0001.tar.gz.age "$W/agekey" "$W/not-created" >/dev/null 2>&1;then
  echo 'FAIL SSH accepted untrusted host key' >&2;exit 1
 fi
 jq -n --arg host 127.0.0.1 --arg user "$RUNNER_NAME" --arg key "$W/client" \
@@ -108,9 +105,8 @@ jq -n --arg host 127.0.0.1 --arg user "$RUNNER_NAME" --arg key "$W/client" \
  '{host:$host,user:$user,port:$port,identity_file:$key,known_hosts_file:$known,
  remote_file:$remote,expected_sha256:$sha,expected_bytes:$bytes}' > "$W/ssh-in.json"
 "$CLI" storage init --root "$W/store" --recipient "$RECIPIENT" >/dev/null
-"$CLI" plugins ssh-backup --config "$W/ssh-in.json" \
- --root "$W/store" --identity "$W/agekey" --label real-ssh-b-in \
- --json > "$W/ssh-in-result.json"
+if "$CLI" plugins ssh-backup --config "$W/ssh-in.json" --root "$W/store" --identity "$W/agekey" --label retired >/dev/null 2>&1;then echo 'FAIL retired static B-In';exit 1;fi
+mb_ssh_b_in "$W/ssh-in.json" "$W/store" "$W/agekey" real-ssh-b-in > "$W/ssh-in-result.json"
 ID=$(jq -er .id "$W/ssh-in-result.json")
 "$CLI" storage verify-chain --root "$W/store" --identity "$W/agekey" --id "$ID" >/dev/null
 "$CLI" plugins restore --input posix --output posix --root "$W/store" \
@@ -126,26 +122,20 @@ printf '\nForceCommand internal-sftp\n' >> "$W/sshd-sftp.conf"
 sudo /usr/sbin/sshd -f "$W/sshd-sftp.conf" -E "$W/sshd-sftp.log"
 printf '[127.0.0.1]:22998 %s\n' "$(ssh-keygen -y -f "$W/host")" >> "$W/known_hosts"
 jq '.transport="sftp" | .port=22998' "$W/ssh-output.json" > "$W/sftp-output.json"
-"$CLI" plugins ssh-output-backup --config "$W/sftp-output.json" \
- --source "$W/source" --filename sftp-only-0001.tar.gz.age \
- --recipient "$RECIPIENT" --identity "$W/agekey" --max-transfer-bps 10485760 --json > "$W/sftp-bout.json"
+mb_ssh_b_out "$W/sftp-output.json" "$W/source" sftp-only-0001.tar.gz.age "$RECIPIENT" "$W/agekey" 10485760 > "$W/sftp-bout.json"
 jq -e '.provider=="sftp" and .encrypted and .create_only and .independent_remote_readback' "$W/sftp-bout.json"
 test -s "$W/remote/sftp-only-0001/sftp-only-0001.tar.gz.age"
 test "$(stat -c '%a' "$W/remote/sftp-only-0001")" = 700
-"$CLI" plugins ssh-output-restore --config "$W/sftp-output.json" \
- --filename sftp-only-0001.tar.gz.age --identity "$W/agekey" \
- --destination "$W/sftp-recovered" --json > "$W/sftp-restored.json"
+mb_ssh_r_in "$W/sftp-output.json" sftp-only-0001.tar.gz.age "$W/agekey" "$W/sftp-recovered" > "$W/sftp-restored.json"
 cmp "$W/source/blob.bin" "$W/sftp-recovered/multi-backup/ssh-native/blob.bin"
-if "$CLI" plugins ssh-output-backup --config "$W/sftp-output.json" \
- --source "$W/source" --filename sftp-only-0001.tar.gz.age \
- --recipient "$RECIPIENT" --identity "$W/agekey" >/dev/null 2>&1;then
+if mb_ssh_b_out "$W/sftp-output.json" "$W/source" sftp-only-0001.tar.gz.age "$RECIPIENT" "$W/agekey" >/dev/null 2>&1;then
  echo 'FAIL: SFTP-only server allowed duplicate remote encrypted object' >&2;exit 1
 fi
 age-keygen -o "$W/wrong-age" >/dev/null 2>&1
-if "$CLI" plugins ssh-output-restore --config "$W/sftp-output.json" --filename sftp-only-0001.tar.gz.age --identity "$W/wrong-age" --destination "$W/wrong-restore";then echo 'FAIL wrong age key';exit 1;fi
+if mb_ssh_r_in "$W/sftp-output.json" sftp-only-0001.tar.gz.age "$W/wrong-age" "$W/wrong-restore";then echo 'FAIL wrong age key';exit 1;fi
 test ! -e "$W/wrong-restore"
 printf 'x' >> "$W/remote/sftp-only-0001/sftp-only-0001.tar.gz.age"
-if "$CLI" plugins ssh-output-restore --config "$W/sftp-output.json" --filename sftp-only-0001.tar.gz.age --identity "$W/agekey" --destination "$W/tamper";then echo 'FAIL altered remote archive';exit 1;fi
+if mb_ssh_r_in "$W/sftp-output.json" sftp-only-0001.tar.gz.age "$W/agekey" "$W/tamper";then echo 'FAIL altered remote archive';exit 1;fi
 test ! -e "$W/tamper"
 echo 'PASS genuine ForceCommand internal-sftp-only server: create-only B-Out, independent GET, age restore and duplicate denial'
 echo 'PASS real OpenSSH B-In with SHA-pinned source and encrypted age chunk recovery'
@@ -159,9 +149,10 @@ for mode in ssh sftp; do
   port=$(jq -er .port "$cfg")
   target="restored-$mode.bin"
   confirm="NEW-SFTP:127.0.0.1:$port:$RUNNER_NAME:$W/remote/$target"
+  if "$CLI" plugins ssh-source-restore --source-config "$W/ssh-in.json" --config "$cfg" --new-filename "$target" --root "$W/store" --identity "$W/agekey" --id "$ID" --confirm-target "$confirm" >/dev/null 2>&1;then echo 'FAIL retired static R-Out';exit 1;fi
+  test ! -e "$W/remote/$target"
   restore_source(){
-    "$CLI" plugins ssh-source-restore --source-config "$1" --config "$cfg" \
-      --new-filename "$target" --root "$W/store" --identity "$2" --id "$ID" --confirm-target "$3" --json
+    mb_ssh_r_out "$1" "$cfg" "$target" "$W/store" "$2" "$ID" "$3"
   }
   jq '.expected_sha256="0000000000000000000000000000000000000000000000000000000000000000"' "$W/ssh-in.json" > "$W/bad-source.json"
   if restore_source "$W/ssh-in.json" "$W/agekey" WRONG;then echo 'FAIL wrong confirmation';exit 1;fi
@@ -183,13 +174,10 @@ dd if=/dev/urandom of="$W/large-input.bin" bs=1M count=12 status=none
 LARGE_SHA=$(sha256sum "$W/large-input.bin" | cut -d' ' -f1)
 jq --arg remote "$W/large-input.bin" --arg sha "$LARGE_SHA" \
  '.remote_file=$remote | .expected_sha256=$sha | .expected_bytes=12582912' "$W/ssh-in.json" > "$W/large-in.json"
-"$CLI" plugins ssh-backup --config "$W/large-in.json" \
- --root "$W/store" --identity "$W/agekey" --label multichunk-sftp --json > "$W/large-source.json"
+mb_ssh_b_in "$W/large-in.json" "$W/store" "$W/agekey" multichunk-sftp > "$W/large-source.json"
 LARGE_ID=$(jq -er .id "$W/large-source.json")
 large_restore(){
- "$CLI" plugins ssh-source-restore --source-config "$1" --config "$W/sftp-output.json" \
- --new-filename restored-large.bin --root "$W/store" --identity "$W/agekey" --id "$LARGE_ID" \
- --confirm-target "NEW-SFTP:127.0.0.1:22998:$RUNNER_NAME:$W/remote/restored-large.bin" --json
+ mb_ssh_r_out "$1" "$W/sftp-output.json" restored-large.bin "$W/store" "$W/agekey" "$LARGE_ID" "NEW-SFTP:127.0.0.1:22998:$RUNNER_NAME:$W/remote/restored-large.bin"
 }
 jq '.expected_sha256="0000000000000000000000000000000000000000000000000000000000000000"' "$W/large-in.json" > "$W/large-bad.json"
 if large_restore "$W/large-bad.json" >/dev/null 2>&1;then echo 'FAIL wrong digest on multichunk stream';exit 1;fi
@@ -298,10 +286,8 @@ cmp "$W/remote-input.bin" "$W/rsync-out/restored-admin.bin"
 test -z "$(find "$W/ram-stage" -mindepth 1 -print -quit)"
 mb_server_stop
 
-# Signed SSH bridge: reuse genuine pinned OpenSSH and forced SFTP service.
-mkdir -m 700 "$W/signed-ssh"
-MB_TASK_ROOT="$W/signed-ssh"; MB_TASK_ID=ssh
-mb_sign_fixture ssh rust/target/release/libmulti_backup_plugin_ssh.so "$MB_TASK_ROOT"
+# Repeat signed-only requests against the same approved exact module.
+MB_TASK_ROOT="$SSH_TASK_ROOT"; MB_TASK_ID=ssh
 signed_import(){ mb_task b-in "$(jq -n --arg p "$1" --arg root "$W/store" --arg key "$W/agekey" '{profile:$p,root:$root,identity:$key,label:"signed-ssh",namespace:""}')"; }
 jq --arg kh "$W/wrong-known" '.known_hosts_file=$kh' "$W/ssh-in.json" > "$W/ssh-in-wrong-host.json"
 if signed_import "$W/ssh-in-wrong-host.json" >/dev/null 2>&1;then echo 'FAIL signed wrong SSH host';exit 1;fi
@@ -322,4 +308,4 @@ if signed_restore WRONG >/dev/null 2>&1;then echo 'FAIL signed wrong restore con
 signed_restore "$CONF"|jq -e '.create_only and .readback_verified'
 cmp "$W/remote-input.bin" "$W/remote/restored-signed-ssh.bin"
 if signed_restore "$CONF" >/dev/null 2>&1;then echo 'FAIL signed duplicate restore';exit 1;fi
-echo 'PASS signed SSH bridge four roles against real pinned SSH and forced SFTP'
+echo 'PASS signed-only SSH four roles against real pinned SSH and forced SFTP; all static entrypoints denied'

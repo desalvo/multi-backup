@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r418",
+  "revision": "r419",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -491,11 +491,12 @@
         "r-in",
         "r-out"
       ],
-      "migration": "dynamic_candidate_with_legacy_bridge",
-      "static_execution_removed": false,
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
       "module": "rust/plugins/ssh",
       "dynamic_field_evidence": "Exact r417 22e871aea6c22ee5f10668a6899e4e11c49f8128 run 47513839819 PASS genuine pinned SSH and forced SFTP four roles after module-local extraction, including existing static regression; legacy routes remain.",
-      "dynamic_scope": "Linux signed SSH/SFTP bridge, pinned host keys, existing native encrypted chunk/archive functions; four scoped roles; separate scheduler/static route and actual signed lab pending. r417 module-local native SSH/SFTP implementations for all four roles, absolute trusted helper paths, generic authenticated two-pass stream with preserved store GC read lease, disjoint local paths. Legacy static routes remain until migration; no bridge-count reduction yet. Exact genuine SSH/SFTP CI pending."
+      "dynamic_scope": "Linux signed SSH/SFTP bridge, pinned host keys, existing native encrypted chunk/archive functions; four scoped roles; separate scheduler/static route and actual signed lab pending. r417 module-local native SSH/SFTP implementations for all four roles, absolute trusted helper paths, generic authenticated two-pass stream with preserved store GC read lease, disjoint local paths. Legacy static routes remain until migration; no bridge-count reduction yet. Exact genuine SSH/SFTP CI pending. r419 retires static SSH input/output APIs (terminal tombstones), preserves explicit signed role limits and all historical real SSH/SFTP scope, strict no-replace staged R-In, full scoped receipts. Mail module compiles the same transport source directly; no core SSH fallback. Two real labs migrated to signed roles, exact requalification pending.",
+      "retired_legacy_admission_alias": true
     },
     {
       "id": "sshfs",

@@ -94,7 +94,7 @@ def main():
     assert allow is not None
     ids=set(re.findall(r'"([a-z0-9-]+)"',allow.group(1)))
     retired_aliases={p["id"] for p in actual if p.get("retired_legacy_admission_alias") is True}
-    assert retired_aliases=={"ovirt","vmware","kubernetes"}
+    assert retired_aliases=={"ovirt","vmware","kubernetes","ssh"}
     ovirt=next(p for p in actual if p["id"]=="ovirt")
     assert ovirt["static_execution_removed"] is True and ovirt["migration"]=="dynamic_candidate"
     # Exact terminal compatibility tombstone, no operational implementation.
@@ -191,6 +191,15 @@ def main():
     assert "multi_backup_core::{ssh_input,ssh_output" not in wrapper
     assert "multi_backup_core::plugin_storage::with_verified_single_reader" in (ssh/"ssh_output.rs").read_text()
     assert "store.with_verified_single_reader" in (ROOT/"rust/src/plugin_storage.rs").read_text()
+    ssh_entry=next(p for p in actual if p["id"]=="ssh")
+    assert ssh_entry["static_execution_removed"] and ssh_entry["migration"]=="dynamic_candidate"
+    for filename in ("ssh_input.rs","ssh_output.rs"):
+        tombstone=(ROOT/"rust/src"/filename).read_text()
+        assert "pub fn load(_: &Path)->Result<Self>{Err(RETIRED.into())}" in tombstone
+        assert all(x not in tombstone for x in ("Store::","Command::","fs::","SftpSession","archive::"))
+    mail=(ROOT/"rust/plugins/mail-server/src/lib.rs").read_text()
+    assert '../../ssh/src/ssh_input.rs' in mail and '../../ssh/src/ssh_output.rs' in mail
+    assert "ssh_input,ssh_output,protected_config" not in (ROOT/"rust/plugins/mail-server/src/adapter.rs").read_text()
     counts = collections.Counter()
     for p in actual:
         assert (p["origin"], set(p["roles"])) == expected[p["id"]], p

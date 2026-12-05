@@ -145,9 +145,9 @@ PY
        -o GlobalKnownHostsFile=/dev/null \
        "$NAME@127.0.0.1" "cat -- $WORK/remote/scp-sftp.dat" > "$WORK/direct-ssh.dat"
     cmp "$WORK/direct-ssh.dat" "$WORK/remote/scp-sftp.dat"
-    "$CLI" plugins ssh-backup --config "$WORK/ssh-source.json" \
-      --root "$WORK/stream-store" --identity "$WORK/stream-age-identity" \
-      --label "Pinned genuine OpenSSH B-In" --json > "$WORK/ssh-import.json"
+    source scripts/ci/signed-ssh-task.sh
+    mb_ssh_setup "$WORK/signed-ssh"
+    mb_ssh_b_in "$WORK/ssh-source.json" "$WORK/stream-store" "$WORK/stream-age-identity" "Pinned genuine OpenSSH B-In" > "$WORK/ssh-import.json"
     SSH_IMPORT_ID="$(jq -er .id "$WORK/ssh-import.json")"
     "$CLI" storage restore --root "$WORK/stream-store" \
       --identity "$WORK/stream-age-identity" --id "$SSH_IMPORT_ID" \
@@ -217,9 +217,7 @@ with open(p) as f: c=json.load(f)
 c["expected_sha256"]="0"*64
 with open(p,"w") as f: json.dump(c,f)
 PY
-    if "$CLI" plugins ssh-backup --config "$WORK/ssh-source.json" \
-      --root "$WORK/stream-store" --identity "$WORK/stream-age-identity" \
-      --label "Refuse bad digest" >/dev/null 2>&1;then
+    if mb_ssh_b_in "$WORK/ssh-source.json" "$WORK/stream-store" "$WORK/stream-age-identity" "Refuse bad digest" >/dev/null 2>&1;then
       echo "FAIL: OpenSSH B-In accepted wrong independently pinned SHA256" >&2;exit 1
     fi
     echo "PASS genuine pinned SSH B-In, age chunked recovery and SHA tamper rejection"

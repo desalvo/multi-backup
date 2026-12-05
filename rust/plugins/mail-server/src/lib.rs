@@ -1,8 +1,10 @@
 //! Independent signed Dovecot/Cyrus mailbox adapter, scoped B-In/R-Out.
 mod adapter;
+#[path="../../ssh/src/ssh_input.rs"]mod ssh_input;
+#[path="../../ssh/src/ssh_output.rs"]mod ssh_output;
 use serde::Deserialize;
 use std::path::PathBuf;
-use multi_backup_core::{dynamic_task::{MAX_REQUEST,encode_receipt},ssh_output,plugin_diagnostics::{self as diag,Phase}};
+use multi_backup_core::{dynamic_task::{MAX_REQUEST,encode_receipt},plugin_diagnostics::{self as diag,Phase}};
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 #[derive(Deserialize)]#[serde(deny_unknown_fields)]
 struct Backup{profile:PathBuf,root:PathBuf,identity:PathBuf,label:String}
