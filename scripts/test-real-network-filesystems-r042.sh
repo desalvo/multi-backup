@@ -265,3 +265,101 @@ fi
 echo "NOT CERTIFIED: snapshot orchestration, complete ACL/xattr/UID/GID/mtime, network failover or production fencing"
 
 bash scripts/ci/mounted-family-roundtrip.sh "$PLUGIN" "$RO" "$RW" "$WORK" "$KEY" "$ROOT/payload.bin"
+
+
+# r396: direct signed full/incremental mounted tree route, not the static dispatcher.
+# Same real server and independent RO/RW mounts; no new CI matrix.
+source scripts/ci/signed-task-fixture.sh
+MB_TASK_ID="$PLUGIN"
+MB_TASK_ROOT="$WORK/signed-tree"
+MB_TASK_HOST="$(realpath rust/target/debug/multi-backup-plugin-host)"
+CLI="$(realpath "$CLI")"
+mkdir -m 700 "$MB_TASK_ROOT" "$WORK/tree-store"
+mb_sign_fixture "$PLUGIN" "rust/target/release/libmulti_backup_plugin_${PLUGIN}.so" "$MB_TASK_ROOT" '["b-in","r-out"]'
+"$CLI" storage init --root "$WORK/tree-store" --recipient "$RECIPIENT" --chunk-mib 1 >/dev/null
+SID=$("$CLI" recovery identify --root "$WORK/tree-store" --identity "$KEY")
+tree_profile(){
+ local m="$1" a="$2" out="$3"
+ jq -n --arg p "$PLUGIN" --arg m "$m" --arg s "$(findmnt -rn --mountpoint "$m" -o SOURCE)" --arg f "$(findmnt -rn --mountpoint "$m" -o FSTYPE)" --argjson mi "$(findmnt -rn --mountpoint "$m" -o ID)" --arg a "$a" '{provider:$p,mount:$m,source:$s,fs_type:$f,mount_id:$mi,access:$a,snapshot_attested:($a=="backup-read")}' > "$out"
+}
+tree_backup(){
+ jq -n --arg p "$1" --arg root "$WORK/tree-store" --arg i "$KEY" --arg sid "$SID" --arg parent "${2:-}" '{operation:"tree-backup-v1",profile:$p,root:$root,identity:$i,storage_id:$sid,label:"signed native tree",namespace:"files"}+if $parent=="" then {} else {parent_id:$parent} end'
+}
+tree_restore(){
+ jq -n --arg p "$WORK/tree-rw.json" --arg root "$WORK/tree-store" --arg i "$KEY" --arg sid "$SID" --arg b "$1" --arg name "$2" --arg c "NEW-TREE:$PLUGIN:$(findmnt -rn --mountpoint "$RW" -o ID):$1:$2" '{operation:"tree-restore-v1",profile:$p,root:$root,identity:$i,storage_id:$sid,backup_id:$b,filename:$name,confirm:$c}'
+}
+# Fresh deterministic generation. Remount to eliminate cached reads.
+sudo umount "$RO"
+printf 'signed generation one\n' > "$RW/signed-tree-proof.txt"
+sync
+mount_ro
+tree_profile "$RO" backup-read "$WORK/tree-ro.json"
+tree_profile "$RW" restore-write "$WORK/tree-rw.json"
+if mb_task b-in "$(tree_backup "$WORK/tree-rw.json")" >/dev/null 2>&1;then echo 'FAIL signed tree accepted RW source';exit 1;fi
+mb_task b-in "$(tree_backup "$WORK/tree-ro.json")" > "$WORK/tree-first.json"
+T1=$(jq -er '.id | select(length==64)' "$WORK/tree-first.json")
+sudo umount "$RO"
+printf 'signed generation two\n' > "$RW/signed-tree-proof.txt"
+printf 'signed second only\n' > "$RW/signed-tree-added.txt"
+sync
+mount_ro
+tree_profile "$RO" backup-read "$WORK/tree-ro.json"
+mb_task b-in "$(tree_backup "$WORK/tree-ro.json" "$T1")" > "$WORK/tree-second.json"
+T2=$(jq -er '.id | select(length==64)' "$WORK/tree-second.json")
+test "$T1" != "$T2"
+"$CLI" storage verify-chain --root "$WORK/tree-store" --identity "$KEY" --id "$T2" >/dev/null
+# Independently recover the signed backup locally to verify content, not
+# just a receipt or a synthetic filesystem type.
+"$CLI" plugins restore --input posix --output posix --root "$WORK/tree-store" --identity "$KEY" --id "$T1" --destination "$WORK/tree-first-local" >/dev/null
+"$CLI" plugins restore --input posix --output posix --root "$WORK/tree-store" --identity "$KEY" --id "$T2" --destination "$WORK/tree-second-local" >/dev/null
+printf 'signed generation one\n' | cmp - "$WORK/tree-first-local/files/signed-tree-proof.txt"
+printf 'signed generation two\n' | cmp - "$WORK/tree-second-local/files/signed-tree-proof.txt"
+test ! -e "$WORK/tree-first-local/files/signed-tree-added.txt"
+cmp "$RW/signed-tree-added.txt" "$WORK/tree-second-local/files/signed-tree-added.txt"
+cmp "$RW/payload.bin" "$WORK/tree-second-local/files/payload.bin"
+echo "PASS signed $MODE genuine remote full/incremental tree B-In with independent content recovery"
+# Some real filesystem clients do not implement RENAME_NOREPLACE. Probe
+# actual kernel semantics on *disposable* empty dirs. Never downgrade to
+# overwrite-capable rename, and never label unsupported R-Out as PASS.
+atomic=0
+python3 - "$RW" <<'PY' || atomic=$?
+import ctypes, errno, os, pathlib, sys
+p=pathlib.Path(sys.argv[1])
+a=p/"mb-rename-probe-a"; b=p/"mb-rename-probe-b"
+a.mkdir(); b.mkdir()
+try:
+    libc=ctypes.CDLL(None,use_errno=True)
+    fn=libc.renameat2
+    fn.argtypes=[ctypes.c_int,ctypes.c_char_p,ctypes.c_int,ctypes.c_char_p,ctypes.c_uint]
+    fn.restype=ctypes.c_int
+    def rename():
+        ctypes.set_errno(0)
+        return fn(-100,os.fsencode(a),-100,os.fsencode(b),1),ctypes.get_errno()
+    rc,e=rename()
+    if rc!=0 and e in (errno.EINVAL,errno.EOPNOTSUPP,errno.ENOSYS):
+        sys.exit(77)
+    assert rc==-1 and e==errno.EEXIST and a.is_dir() and b.is_dir(),(rc,e)
+    b.rmdir()
+    rc,e=rename()
+    assert rc==0 and b.is_dir() and not a.exists(),(rc,e)
+finally:
+    for q in (a,b):
+        if q.is_dir(): q.rmdir()
+PY
+case "$atomic" in
+ 0)
+  mb_task r-out "$(tree_restore "$T2" restored-signed-tree)" > "$WORK/tree-remote.json"
+  cmp "$RW/signed-tree-proof.txt" "$RW/restored-signed-tree/files/signed-tree-proof.txt"
+  cmp "$RW/payload.bin" "$RW/restored-signed-tree/files/payload.bin"
+  mkdir "$RW/restored-signed-empty"
+  if mb_task r-out "$(tree_restore "$T2" restored-signed-empty)" >/dev/null 2>&1;then echo 'FAIL existing empty dir overwritten';exit 1;fi
+  test -z "$(ls -A "$RW/restored-signed-empty")"
+  echo "PASS signed $MODE genuine remote tree R-Out, native no-replace and independent content"
+  ;;
+ 77)
+  if mb_task r-out "$(tree_restore "$T2" restored-signed-tree)" >/dev/null 2>&1;then echo 'FAIL unsupported exclusive publication accepted';exit 1;fi
+  test ! -e "$RW/restored-signed-tree"
+  echo "LIMITATION signed $MODE tree R-Out unsupported native no-replace; safe denial verified, not READY"
+  ;;
+ *) echo 'FAIL unexpected native rename probe';exit 1;;
+esac

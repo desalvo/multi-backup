@@ -8,6 +8,14 @@ use rand::{rngs::OsRng,RngCore};
 use std::collections::BTreeSet;
 use sha2::{Digest,Sha256};
 pub const SCHEMA:&str=r#"
+-- Provisioned by the external-fencer trust administrator out of band.
+-- No challenge/API caller can create or rotate this trust binding.
+CREATE TABLE IF NOT EXISTS mb_db_external_fencers(
+ cluster_id text NOT NULL,old_primary text NOT NULL,fencer text NOT NULL,
+ public_key bytea NOT NULL CHECK(octet_length(public_key)=32),
+ enabled boolean NOT NULL DEFAULT false,
+ PRIMARY KEY(cluster_id,old_primary,fencer)
+);
 CREATE TABLE IF NOT EXISTS mb_db_fence_challenges(
  challenge text PRIMARY KEY CHECK(length(challenge)=64),
  cluster_id text NOT NULL,epoch bigint NOT NULL CHECK(epoch>0),
@@ -34,11 +42,19 @@ fn peer_keys(tx:&mut Transaction<'_>,epoch:i64)->Res<BTreeSet<[u8;32]>>{
  if rows.is_empty()||rows.len()>4096{return Err("Current peer trust inventory required".into());}
  rows.into_iter().map(|r|r.get::<_,Vec<u8>>(0).try_into().map_err(|_|"Invalid peer key".into())).collect()
 }
+fn trust(tx:&mut Transaction<'_>,a:Authority<'_>,t:&Target<'_>)->Res<()>{
+ let row=tx.query_opt("SELECT public_key,enabled FROM mb_db_external_fencers WHERE cluster_id=$1 AND old_primary=$2 AND fencer=$3 FOR SHARE",&[&a.cluster,&t.old_primary,&t.fencer])?.ok_or("Independent fencer not provisioned")?;
+ let key:Vec<u8>=row.get(0);
+ if !row.get::<_,bool>(1)||key.as_slice()!=t.external_key.as_slice()||peer_keys(tx,a.epoch)?.contains(t.external_key){
+  return Err("External fencer trust revoked or key differs".into());
+ }Ok(())
+}
 pub fn issue(db:&mut Client,a:Authority<'_>,t:&Target<'_>,policy:&Policy)->Res<String>{
  validate_target(t)?;let mut tx=begin(db)?;let state=load(&mut tx,a)?;require_sync(&mut tx,state.sync)?;
  if !state.managed||!state.registry.servers.contains_key(t.old_primary)||!state.registry.servers.contains_key(t.candidate)||
  state.registry.servers.contains_key(t.fencer)||policy.synchronous_standbys!=state.sync||primary_identity(&mut tx)?!=policy.expected||
  peer_keys(&mut tx,a.epoch)?.contains(t.external_key){return Err("Independent current managed fencing target required".into());}
+ trust(&mut tx,a,t)?;
  let boot=tx.query_one("SELECT boot_id FROM mb_peer_enrolled WHERE node=$1 AND epoch=$2 AND admitted FOR SHARE",&[&t.old_primary,&a.epoch])?.get::<_,String>(0);
  if boot!=t.old_boot{return Err("Old primary boot differs".into());}
  let outstanding:i64=tx.query_one("SELECT count(*) FROM mb_db_fence_challenges WHERE cluster_id=$1 AND epoch=$2 AND consumed_at IS NULL AND expires_at>clock_timestamp()",&[&a.cluster,&a.epoch])?.get(0);
@@ -48,6 +64,7 @@ pub fn issue(db:&mut Client,a:Authority<'_>,t:&Target<'_>,policy:&Policy)->Res<S
  &[&challenge,&a.cluster,&a.epoch,&i64::try_from(state.registry.revision)?,&i64::try_from(state.policy.revision)?,&a.actor,&t.old_primary,&t.old_boot,&t.candidate,&t.fencer,&digest(t.external_key),&serde_json::to_value(&policy.expected)?,&policy.durable_lsn.to_string()])?;
  let required=i32::try_from(state.sync)?;tx.commit()?;super::super::reconcile::confirm_replay(db,required)?;
  let mut check=begin(db)?;let s=load(&mut check,a)?;require_sync(&mut check,s.sync)?;
+ trust(&mut check,a,t)?;
  let active=check.query_one("SELECT consumed_at IS NULL AND expires_at>clock_timestamp() AND registry_revision=$2 AND policy_revision=$3 FROM mb_db_fence_challenges WHERE challenge=$1",&[&challenge,&i64::try_from(s.registry.revision)?,&i64::try_from(s.policy.revision)?])?.get::<_,bool>(0);
  if !active{return Err("Challenge no longer current".into());}check.commit()?;Ok(challenge)
 }
@@ -74,6 +91,7 @@ pub fn consume(db:&mut Client,a:Authority<'_>,t:&Target<'_>,policy:&Policy,repli
  if n!=1{return Err("Challenge consumption failed".into());}
  let required=i32::try_from(s.sync)?;tx.commit()?;super::super::reconcile::confirm_replay(db,required)?;
  let mut check=begin(db)?;let state=load(&mut check,a)?;require_sync(&mut check,state.sync)?;
+ trust(&mut check,a,t)?;
  let matched=check.query_one("SELECT consumed_at IS NOT NULL AND evidence_sha256=$2 AND registry_revision=$3 AND policy_revision=$4 AND epoch=$5 FROM mb_db_fence_challenges WHERE challenge=$1",&[&e.challenge,&sha,&i64::try_from(state.registry.revision)?,&i64::try_from(state.policy.revision)?,&a.epoch])?.get::<_,bool>(0);
  if !matched{return Err("Fence receipt requires authoritative reconciliation".into());}check.commit()?;Ok(())
 }

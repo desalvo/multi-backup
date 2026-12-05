@@ -380,6 +380,9 @@ mod tests{
       assert!(fence_challenge::issue(&mut db,Authority{actor:"user",..authority},&target,&policy).is_err());
       let ordinary=peer_public_key(&[1;32]).unwrap();
       assert!(fence_challenge::issue(&mut db,authority,&fence_challenge::Target{external_key:&ordinary,..target},&policy).is_err());
+      assert!(fence_challenge::issue(&mut db,authority,&target,&policy).is_err());
+      db.execute("INSERT INTO mb_db_external_fencers VALUES('c1','n1','fixture-pdu',$1,true)",&[&pk.to_vec()]).unwrap();
+      assert!(fence_challenge::issue(&mut db,authority,&fence_challenge::Target{external_key:&[8;32],..target},&policy).is_err());
       let challenge=fence_challenge::issue(&mut db,authority,&target,&policy).unwrap();
       let clock:i64=db.query_one("SELECT floor(extract(epoch FROM clock_timestamp()))::bigint",&[]).unwrap().get(0);
       let mut evidence=FenceEvidence{cluster:"c1".into(),epoch:1,old_primary:"n1".into(),old_boot:"boot".into(),candidate:"n2".into(),database:policy.expected.clone(),durable_lsn:policy.durable_lsn,challenge:challenge.clone(),fencer:"fixture-pdu".into(),kind:FenceKind::PowerOffLocked,issued_at:clock as u64,expires_at:clock as u64+45,signature:String::new()};
@@ -389,6 +392,9 @@ mod tests{
       let mut altered=evidence.clone();altered.kind=FenceKind::StorageWriteRevoked;
       assert!(fence_challenge::consume(&mut db,authority,&target,&policy,replica,&altered).is_err());
       assert!(fence_challenge::consume(&mut db,Authority{epoch:2,..authority},&target,&policy,replica,&evidence).is_err());
+      db.execute("UPDATE mb_db_external_fencers SET enabled=false WHERE fencer='fixture-pdu'",&[]).unwrap();
+      assert!(fence_challenge::consume(&mut db,authority,&target,&policy,replica,&evidence).is_err());
+      db.execute("UPDATE mb_db_external_fencers SET enabled=true WHERE fencer='fixture-pdu'",&[]).unwrap();
       fence_challenge::consume(&mut db,authority,&target,&policy,replica,&evidence).unwrap();
       assert!(fence_challenge::consume(&mut db,authority,&target,&policy,replica,&evidence).is_err());
       let mut follower=connect(&standby,25433);

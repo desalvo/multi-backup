@@ -71,3 +71,6 @@ Internal authoritative PostgreSQL challenge schema binds the current cluster adm
 
 
 r393 adds actual physical PostgreSQL challenge replay and rejection fixture with independently generated Ed25519 test key. The key is not a real external fencer; no power action is asserted.
+
+
+r396 requires a separately provisioned enabled external-fencer key scoped to cluster and old primary, checked on challenge issue/consume and after durable replay. The internal challenge function cannot enroll or rotate a fencer. Deployment still needs separate administrative provisioning, privilege separation, real independently controlled devices and a quorum service independent of PostgreSQL.

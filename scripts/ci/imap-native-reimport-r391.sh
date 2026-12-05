@@ -49,6 +49,12 @@ service auth-worker {
   user = root
 }
 mail_location = maildir:$W/home/Maildir
+namespace inbox {
+  type = private
+  separator = /
+  prefix =
+  inbox = yes
+}
 mail_home = $W/home
 first_valid_uid = $(id -u)
 last_valid_uid = $(id -u)
