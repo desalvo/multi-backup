@@ -158,6 +158,21 @@ def main():
         wrapper=(ROOT/"rust/plugins"/name/"src/lib.rs").read_text()
         assert f'const PROVIDER:&str="{name}";' in wrapper
         assert 'native-cloud-common/adapter.rs' in wrapper
+    # Signed SAN libraries must not call legacy provider implementations
+    # or include the raw provisioning/blank-device write surface.
+    san=ROOT/"rust/plugins/san-common"
+    units=("iscsi_snapshot","fc_snapshot","lvm_snapshot","nvmeof_snapshot","block_archive")
+    signed=(san/"adapter.rs").read_text()
+    assert "use crate::{block_archive,fc_snapshot,iscsi_snapshot,lvm_snapshot,nvmeof_snapshot};" in signed
+    assert "libc::RENAME_NOREPLACE" in signed and "fn publish_new" in signed
+    for unit in units:
+        src=(san/(unit+".rs")).read_text()
+        assert "multi_backup_core::"+unit not in signed
+        assert not any(token in src for token in ("pub fn restore_blank_lun(", "pub fn restore_blank_namespace(", "pub fn restore_new_lv(", "fn write_blank("))
+    for provider in ("iscsi","fc","lvm","nvmeof"):
+        wrapper=(ROOT/"rust/plugins"/provider/"src/lib.rs").read_text()
+        assert f'const PROVIDER:&str="{provider}";' in wrapper
+        assert all(f'san-common/{unit}.rs' in wrapper for unit in units)
     counts = collections.Counter()
     for p in actual:
         assert (p["origin"], set(p["roles"])) == expected[p["id"]], p

@@ -92,6 +92,12 @@ fn validate_graph(c:&Config)->Res<()>{
   if t.enabled&&!t.repeat{seen.insert(t.id.clone());}
  }Ok(())
 }
+fn journal_lock_path(path:&Path)->Res<PathBuf>{
+ private_parent(path)?;
+ let lock=path.with_extension("signed-lock");
+ if lock==path{return Err("Journal and lock must be distinct".into());}
+ Ok(lock)
+}
 fn read_state(path:&Path)->Res<State>{
  match fs::symlink_metadata(path){
   Err(e) if e.kind()==std::io::ErrorKind::NotFound=>Ok(State{schema:1,..Default::default()}),
@@ -132,7 +138,7 @@ fn run_inner<F>(cfg:&Config,path:&Path,now:u64,mut execute:F)->Res<Vec<Outcome>>
 where F:FnMut(&Task,&[u8])->Res<serde_json::Value>{
  if now==0{return Err("Valid scheduler clock required".into());}
  validate_graph(cfg)?;
- let _lock=lock(&path.with_extension("signed-lock"))?;
+ let _lock=lock(&journal_lock_path(path)?)?;
  let mut state=read_state(path)?;
  // All abandoned InFlight records become durable uncertain records.
  let mut changed=false;
@@ -185,7 +191,7 @@ where F:FnMut(&Task,&[u8])->Res<serde_json::Value>{
 pub fn inspect_journal(path:&Path)->Res<Vec<JournalEntry>>{
  if !cfg!(target_os="linux"){return Err("Signed scheduler requires Linux".into());}
  private_parent(path)?;
- let _lock=lock(&path.with_extension("signed-lock"))?;
+ let _lock=lock(&journal_lock_path(path)?)?;
  let state=read_state(path)?;
  Ok(state.tasks.iter().map(|(id,e)|journal_entry(id,e)).collect())
 }
@@ -197,7 +203,7 @@ pub fn abandon_attempt(path:&Path,task:&str,revision:&str,attempt:u64,evidence:&
   return Err("Exact terminal abandonment confirmation and evidence SHA256 required".into());
  }
  private_parent(path)?;
- let _lock=lock(&path.with_extension("signed-lock"))?;
+ let _lock=lock(&journal_lock_path(path)?)?;
  let mut state=read_state(path)?;
  let e=state.tasks.get_mut(task).ok_or("Unknown durable attempt")?;
  if e.revision!=revision||e.attempt!=attempt||now<e.started||!matches!(e.phase,Phase::InFlight|Phase::Uncertain){
@@ -210,10 +216,10 @@ pub fn abandon_attempt(path:&Path,task:&str,revision:&str,attempt:u64,evidence:&
 /// provision approved host/root/policy and explicitly authorize scheduling.
 pub fn run_once(config_path:&Path,state_path:&Path,root:&Path,policy:&Path,host:&Path,now:u64)->Res<Vec<Outcome>>{
  if !cfg!(target_os="linux"){return Err("Signed scheduler requires Linux".into());}
- let lock_path=state_path.with_extension("signed-lock");
+ let lock_path=journal_lock_path(state_path)?;
  let c=config(config_path)?;
  private_parent(state_path)?;
- if state_path==lock_path||[config_path,policy,host,root].iter().any(|p|**p==*state_path||**p==*lock_path||state_path.starts_with(root)||lock_path.starts_with(root))||
+ if state_path==lock_path||[config_path,policy,host,root].iter().any(|p|*p==state_path||*p==lock_path.as_path())||state_path.starts_with(root)||lock_path.starts_with(root)||
    c.tasks.iter().any(|t|t.request==state_path||t.request==lock_path){
   return Err("Distinct schedule, module, policy, host and request paths required".into());
  }
@@ -293,6 +299,13 @@ pub fn run_once(config_path:&Path,state_path:&Path,root:&Path,policy:&Path,host:
   let entries=inspect_journal(&p).unwrap();assert_eq!(entries.len(),1);assert_eq!(entries[0].abandoned_at,Some(101));
   let rows=run_inner(&c,&p,200,|_,_|panic!("abandoned attempt or dependent retried")).unwrap();
   assert_eq!(rows[0].status,"abandoned_terminal");assert_eq!(rows[1].status,"blocked_dependency");
+ }
+ #[test]fn journal_never_aliases_its_lock(){
+  let d=private_temp();let p=d.path().join("state.signed-lock");
+  assert!(inspect_journal(&p).is_err());
+  assert!(!p.exists());
+  assert!(abandon_attempt(&p,"job",&"a".repeat(64),1,&"b".repeat(64),&format!("ABANDON:job:{}:1","a".repeat(64)),100).is_err());
+  assert!(!p.exists());
  }
  #[test]fn completed_attempt_cannot_be_abandoned(){
   let d=private_temp();let c=fixture(d.path());let p=d.path().join("state");

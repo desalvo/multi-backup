@@ -1,3 +1,10 @@
+## r408 — exclusive offline SAN publication and migration guard
+
+- Add shared atomic create-only publication for signed iSCSI/FC/LVM/NVMe-oF R-In and R-Out: private same-device stage, pinned parent/child directory descriptors, strict RENAME_NOREPLACE, postcommit identity check. No ordinary final rename or raw device write. Unit test creates an empty final target after initial check and proves its inode/content unchanged. Unsupported offline target clients deny rather than weaken atomicity.
+- Extend dynamic migration gate to require the four module-local native implementations and absence of raw block write/provisioning functions. Historical core static paths still exist and are not represented as eliminated.
+- Reject scheduler journal paths that alias the lock even in inspect/abandon operations. Tests ensure no lock file is created on invalid invocation. Retain revision-bound terminal reconciliation only.
+- r407 exact CI was in progress at authoring; latest r408 qualification pending. 61/90 independent operational candidates, 29 static bridges, 160/284 last qualified READY. No merge or release.
+
 ## r407 — SAN extraction build fix, signed scheduler journal reconciliation, mounted evidence
 
 - r406 iSCSI 47509477354 and NVMe 47509477318 failed at compile: shared LVM read-only attestation uses one_row, originally below the raw provisioning boundary. Extract only that parser; no raw write path imported. Repeat exact labs.
