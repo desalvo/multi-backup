@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r416",
+  "revision": "r417",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -414,8 +414,8 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/kubernetes",
-      "dynamic_field_evidence": null,
-      "dynamic_scope": "r412 independently signed Kubernetes module: B-In full bounded namespaced allowlist (Deployments, StatefulSets, Services, PVC manifests, Route and VM CRDs), paginated resourceVersion-consistent TLS export into authenticated chunk store; R-Out only sanitized internal ClusterIP Services into different namespace, dry-run/create-only and independent GET. No Secret API, workload start, PVC bytes or VM disks; manifest may contain inline sensitive fields and is encrypted. Core cluster_resources.rs is terminal denial; old broker admission name retained solely for catalog compatibility. Real Kind signed qualification pending; no OKD/KubeVirt controller claim. r412 B-In actual Kind full six-resource export, integrity and denied cases PASS (47512168399/145649739497); R-Out failed before positive receipt. r414 corrects explicit single-job/thread restore profile and tests omitted/invalid limits; full qualification pending.",
+      "dynamic_field_evidence": "Exact r414 c85f87b01e3ddd857746d807690ec155349fba29 run 47513252347 job 145653062555 PASS actual signed six-resource Kind backup and create-only internal Service recovery, independent API readback, duplicate/wrong-key/confirmation/budget denials, fixture CRDs not vendor controllers. r417 generic storage read lease added, requalification pending.",
+      "dynamic_scope": "r412 independently signed Kubernetes module: B-In full bounded namespaced allowlist (Deployments, StatefulSets, Services, PVC manifests, Route and VM CRDs), paginated resourceVersion-consistent TLS export into authenticated chunk store; R-Out only sanitized internal ClusterIP Services into different namespace, dry-run/create-only and independent GET. No Secret API, workload start, PVC bytes or VM disks; manifest may contain inline sensitive fields and is encrypted. Core cluster_resources.rs is terminal denial; old broker admission name retained solely for catalog compatibility. Real Kind signed qualification pending; no OKD/KubeVirt controller claim. r412 B-In actual Kind full six-resource export, integrity and denied cases PASS (47512168399/145649739497); R-Out failed before positive receipt. r414 corrects explicit single-job/thread restore profile and tests omitted/invalid limits; full qualification pending. r414 complete positive signed native Kind acceptance PASS; r417 generic read lease now preserves GC protection during bundle preparation.",
       "retired_legacy_admission_alias": true
     },
     {
@@ -495,7 +495,7 @@
       "static_execution_removed": false,
       "module": "rust/plugins/ssh",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux signed SSH/SFTP bridge, pinned host keys, existing native encrypted chunk/archive functions; four scoped roles; separate scheduler/static route and actual signed lab pending."
+      "dynamic_scope": "Linux signed SSH/SFTP bridge, pinned host keys, existing native encrypted chunk/archive functions; four scoped roles; separate scheduler/static route and actual signed lab pending. r417 module-local native SSH/SFTP implementations for all four roles, absolute trusted helper paths, generic authenticated two-pass stream with preserved store GC read lease, disjoint local paths. Legacy static routes remain until migration; no bridge-count reduction yet. Exact genuine SSH/SFTP CI pending."
     },
     {
       "id": "sshfs",

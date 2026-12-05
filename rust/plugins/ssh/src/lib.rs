@@ -1,14 +1,19 @@
-//! Signed development bridge for pinned SSH/SFTP operations.
-//! Static scheduler migration remains a separate release requirement.
+//! Signed standalone SSH/SFTP transport implementation.
+//! Legacy static routes still exist until scheduler migration.
 use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 #[cfg(target_os="linux")]
 #[path="../../database-snapshot-common/linux.rs"]mod common;
 #[cfg(target_os="linux")]
+mod ssh_input;
+#[cfg(target_os="linux")]
+mod ssh_output;
+#[cfg(target_os="linux")]
 mod linux{
     use super::*;
     use crate::common as c;
-    use multi_backup_core::{ssh_input,ssh_output,protected_config};
+    use crate::{ssh_input,ssh_output};
+    use multi_backup_core::protected_config;
     use serde::Deserialize;
     use serde_json::{json,Value};
     use std::path::{Path,PathBuf};
@@ -26,15 +31,17 @@ mod linux{
     }
     fn input(path:&Path)->Result<ssh_input::Config>{
         c::parent(path)?;let p=ssh_input::Config::load(path)?;
-        secret(&p.identity_file)?;secret(&p.known_hosts_file)?;Ok(p)
+        secret(&p.identity_file)?;secret(&p.known_hosts_file)?;
+        if p.identity_file==p.known_hosts_file||p.identity_file==path||p.known_hosts_file==path{return Err("Distinct SSH profile and pinned credentials required".into());}Ok(p)
     }
     fn output(path:&Path)->Result<ssh_output::Config>{
         c::parent(path)?;let p=ssh_output::Config::load(path)?;
-        secret(&p.identity_file)?;secret(&p.known_hosts_file)?;Ok(p)
+        secret(&p.identity_file)?;secret(&p.known_hosts_file)?;
+        if p.identity_file==p.known_hosts_file||p.identity_file==path||p.known_hosts_file==path{return Err("Distinct SSH profile and pinned credentials required".into());}Ok(p)
     }
     fn snap(id:&str)->bool{id.len()==64&&id.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'))}
     fn separate(root:&Path,paths:&[&Path])->Result<()>{
-        if paths.iter().any(|f|f.starts_with(root)){return Err("Credentials must be separate from source/store".into());}Ok(())
+        if paths.iter().any(|f|f.starts_with(root)||root.starts_with(f)){return Err("Credentials must be separate from source/store".into());}Ok(())
     }
     pub fn run(role:u32,body:&[u8])->Result<Value>{
         match role{
@@ -56,6 +63,7 @@ mod linux{
             3=>{
                 let r:Recover=serde_json::from_slice(body)?;let p=output(&r.profile)?;
                 secret(&r.identity)?;c::parent(&r.destination)?;c::absent(&r.destination)?;
+                separate(&r.destination,&[&r.profile,&r.identity,&p.identity_file,&p.known_hosts_file])?;
                 if r.confirm!=format!("NEW-SSH-LOCAL:{}",r.destination.display()){return Err("Exact local recovery confirmation required".into());}
                 let n=ssh_output::restore(&p,&r.filename,&r.identity,&r.destination)?;
                 Ok(json!({"plugin":"ssh","direction":"r-in","restored_members":n,"verified":true,"create_only":true}))

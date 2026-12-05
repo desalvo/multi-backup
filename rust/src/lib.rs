@@ -6,6 +6,7 @@
 pub mod archive;
 pub mod utc_time;
 pub mod chunk_store;
+pub mod plugin_storage;
 pub mod portable;
 pub mod parity;
 pub mod archive_management;

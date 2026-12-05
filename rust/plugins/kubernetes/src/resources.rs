@@ -192,11 +192,10 @@ impl RestoreConfig{
     }
 }
 fn load_bundle(root:&Path,key:&Path,id:&str)->Result<(String,Value)>{
-    // Immutable authenticated manifest ID and authenticated chunk reads.
-    // The full bounded bundle is read before any remote mutation. A
-    // concurrent purge may deny recovery, never substitute data or
-    // publish a partial manifest. No private core lock/API dependency.
+    // Keep the generic store read lease until the bounded authenticated
+    // bundle is fully loaded. No provider-specific core execution.
     let store=Store::open(root,key)?;
+    multi_backup_core::plugin_storage::with_read_lease(&store,|store|{
     if !store.verify(key,id)?.healthy{return Err("Cluster backup integrity failed".into());}
     let snap=store.load(key,id)?;
     let ns=snap.top_namespace.strip_prefix("cluster/").ok_or("Not a typed cluster backup")?;
@@ -220,6 +219,7 @@ fn load_bundle(root:&Path,key:&Path,id:&str)->Result<(String,Value)>{
         return Err("Cluster bundle namespace/schema mismatch".into());
     }
     Ok((ns.into(),v))
+    })
 }
 fn service_for_restore(item:&Value,source:&str,dest:&str)->Result<Value>{
     let name=item["metadata"]["name"].as_str().ok_or("Missing service name")?;

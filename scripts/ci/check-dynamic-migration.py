@@ -183,6 +183,14 @@ def main():
         wrapper=(ROOT/"rust/plugins"/provider/"src/lib.rs").read_text()
         assert f'const PROVIDER:&str="{provider}";' in wrapper
         assert all(f'san-common/{unit}.rs' in wrapper for unit in units)
+    # Shared storage API is provider neutral; SSH signed code is module-local.
+    ssh=ROOT/"rust/plugins/ssh/src"
+    wrapper=(ssh/"lib.rs").read_text()
+    assert "mod ssh_input;" in wrapper and "mod ssh_output;" in wrapper
+    assert "use crate::{ssh_input,ssh_output};" in wrapper
+    assert "multi_backup_core::{ssh_input,ssh_output" not in wrapper
+    assert "multi_backup_core::plugin_storage::with_verified_single_reader" in (ssh/"ssh_output.rs").read_text()
+    assert "store.with_verified_single_reader" in (ROOT/"rust/src/plugin_storage.rs").read_text()
     counts = collections.Counter()
     for p in actual:
         assert (p["origin"], set(p["roles"])) == expected[p["id"]], p
