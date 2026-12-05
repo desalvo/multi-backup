@@ -1,3 +1,8 @@
+## r416 — fix actual HDFS JDK provisioning and pin JVM Kerberos config
+
+- r413 HDFS 47512360851: baseline 145650298466, signed reads 145650298197 and native-r-out 145650298459 PASS. The write-candidates job 145650298450 passed genuine SDK archive and restore exclusive creates and independent reads, then failed before invoking the Rust module: Docker copy rejected the JRE docs symlink escaping JAVA_HOME. Copy genuine dereferenced runtime files using bounded disposable container extraction, excluding docs/man/source ZIP; require actual Java/Hadoop version and no symlink in copied JDK. Explicitly pin Java GSS configuration through HADOOP_OPTS generated from the private safe RAM path; retain RPC/data privacy, no simple-auth fallback. New exact module acceptance pending.
+- No role admission or READY promotion; no main merge/release.
+
 ## r415 — all-provider exact scheduler routing negative qualification matrix
 
 - Extend r409 signed package matrix to real local signed scheduler -> broker -> actual native host for all four role tokens per provider on both Linux architectures. CI-only wrapper records actual broker-staged module digest and role then execs actual host; no payload logging, no fake provider. All admitted malformed tasks must reach exact native worker and deny; unadmitted roles, wrong pinned digest and revoked modules must never launch. Durable journal blocks retries. Aggregate schema 2 checks 556 negative dispatches across both architectures, plus all pre-worker denials. Positive provider routing/GUI/cluster and release signing remain separate.

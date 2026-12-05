@@ -34,7 +34,13 @@ HADOOP_HOME_IN=$(docker exec "$CT" sh -ec 'test -d "$HADOOP_HOME"; readlink -f "
 JAVA_HOME_IN=$(docker exec "$CT" sh -ec 'test -d "$JAVA_HOME"; readlink -f "$JAVA_HOME"')
 [[ "$HADOOP_HOME_IN" = /* && "$JAVA_HOME_IN" = /* ]]
 sudo docker cp "$CT:$HADOOP_HOME_IN/." "$INSTALL/hadoop/"
-sudo docker cp "$CT:$JAVA_HOME_IN/." "$INSTALL/java/"
+# Debian's JRE contains documentation links escaping JAVA_HOME and
+# runtime/security configuration symlinks into /etc. Copy genuine runtime
+# file contents inside the container, not links into the runner filesystem.
+# Documentation/man/source archives are not runtime dependencies.
+docker exec "$CT" tar --dereference --exclude='./docs' --exclude='./man' --exclude='./src.zip' -C "$JAVA_HOME_IN" -cf - . \
+ | sudo tar --no-same-owner --no-same-permissions -xf - -C "$INSTALL/java"
+test -z "$(sudo find "$INSTALL/java" -type l -print -quit)"
 sudo chown -R root:root "$INSTALL"
 sudo chmod -R go-w "$INSTALL"
 HADOOP=$(realpath "$INSTALL/hadoop/bin/hadoop")
@@ -42,6 +48,7 @@ JAVA_HOME=$(realpath "$INSTALL/java")
 test -x "$HADOOP" && test -x "$JAVA_HOME/bin/java"
 # Refuse an accidental path escaping the trusted copied installation.
 [[ "$HADOOP" = "$INSTALL/"* && "$JAVA_HOME" = "$INSTALL/"* ]]
+"$JAVA_HOME/bin/java" -version > "$EVIDENCE/candidate-host-java-version.txt" 2>&1
 env -i PATH=/usr/bin:/bin JAVA_HOME="$JAVA_HOME" "$HADOOP" version > "$EVIDENCE/candidate-host-hadoop-version.txt"
 docker cp "$CT:/tmp/mb-r267-sdk/write.jar" "$W/helper.jar"
 chmod 600 "$W/helper.jar"

@@ -98,6 +98,9 @@ pub fn run(role:u32,body:&[u8])->Result<Value>{
  let command=|action:&str|{
   let mut cmd=Command::new("/usr/bin/timeout");cmd.env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C")
   .env("HOME",dir).env("JAVA_HOME",&p.java_home).env("HADOOP_CONF_DIR",dir).env("KRB5_CONFIG",dir.join("krb5.conf")).env("KRB5CCNAME",&cache_name)
+  // Java GSS does not consistently honor MIT's KRB5_CONFIG. Pin the
+  // same generated configuration explicitly for the trusted JVM too.
+  .env("HADOOP_OPTS",format!("-Djava.security.krb5.conf={}",dir.join("krb5.conf").display()))
   .args(["--kill-after=5s","90s"]).arg(&p.hadoop).arg("jar").arg(dir.join("helper.jar"))
   .args(["MultiBackupHdfsWrite",action,&uri,&p.principal,&bytes.to_string(),if role==2{"archive"}else{"restore"}]).stderr(Stdio::null());cmd
  };
