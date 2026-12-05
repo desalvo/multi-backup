@@ -6,6 +6,7 @@ on:
       - ".github/workflows/hdfs-live-r242.yml"
       - "scripts/ci/test-hdfs-r242.sh"
       - "scripts/ci/hdfs-write-candidate-live.sh"
+      - "scripts/ci/hdfs-candidate-worker.py"
       - "rust/src/cloud_drive.rs"
       - "scripts/hdfs/**"
       - "rust/plugins/hdfs/**"

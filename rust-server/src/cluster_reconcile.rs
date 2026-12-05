@@ -161,13 +161,21 @@ where F:FnOnce(&str,&str)->Res<[u8;32]>{
 /// Failure leaves the sender's durable outbox intact.
 pub(super) fn confirm_replay(db:&mut Client,required:i32)->Res<()>{
     let lsn:String=db.query_one("SELECT pg_current_wal_insert_lsn()::text",&[])?.get(0);
-    for _ in 0..50{
+    // A remote_apply commit has already completed. pg_stat_replication
+    // can report the replay position on the standby status interval
+    // (10 seconds by default); five seconds was an undersized observation
+    // window. Keep the same WAL barrier and replica count, never replay a
+    // write or return an acknowledgement on timeout.
+    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(20);
+    loop{
         let row=db.query_one("SELECT pg_is_in_recovery(),current_setting('synchronous_standby_names'),
             (SELECT count(DISTINCT NULLIF(application_name,'')) FROM pg_stat_replication WHERE state='streaming' AND sync_state IN ('sync','quorum') AND replay_lsn >= $1::text::pg_lsn)",&[&lsn])?;
         if !row.get::<_,bool>(0)&&!row.get::<_,String>(1).trim().is_empty()&&row.get::<_,i64>(2)>=i64::from(required){
             return Ok(());
         }
-        std::thread::sleep(std::time::Duration::from_millis(100));
+        let remaining=deadline.saturating_duration_since(std::time::Instant::now());
+        if remaining.is_zero(){break;}
+        std::thread::sleep(remaining.min(std::time::Duration::from_millis(100)));
     }
     Err("Durable synchronous replay not confirmed; retain outbox".into())
 }

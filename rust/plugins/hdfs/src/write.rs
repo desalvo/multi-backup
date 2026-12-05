@@ -2,7 +2,7 @@
 //! Trusted local Hadoop distribution and pinned helper JAR, exact role
 //! profile, Kerberos privacy, age/SHA verification and exclusive NameNode create.
 use crate::{common as c,Result};
-use multi_backup_core::{cloud_drive,https_object,protected_config};
+use multi_backup_core::{cloud_drive,https_object,protected_config,plugin_diagnostics::{self as diag,Phase}};
 use serde::Deserialize;
 use serde_json::{json,Value};
 use sha2::{Digest,Sha256};
@@ -67,32 +67,45 @@ fn config(p:&Profile,dir:&Path)->Result<()>{
  Ok(())
 }
 pub fn run(role:u32,body:&[u8])->Result<Value>{
- let r:Request=serde_json::from_slice(body)?;let p:Profile=c::profile(&r.profile)?;
- let uri=valid(&p,&r,role)?;
- trusted(&p.hadoop,false)?;trusted(&p.java_home,true)?;
- let proof=c::ram_proof(&p.ram_stage)?;
- let stage=tempfile::Builder::new().prefix("mb-hdfs-write-").tempdir_in(&p.ram_stage)?;
+ // Only typed bounded telemetry, never a secret, path or native error.
+ let (r,p,uri)=diag::observe(Phase::Authorization,Some("hdfs"),||->Result<_>{
+  let r:Request=serde_json::from_slice(body)?;let p:Profile=c::profile(&r.profile)?;
+  let uri=valid(&p,&r,role)?;
+  trusted(&p.hadoop,false)?;trusted(&p.java_home,true)?;
+  Ok((r,p,uri))
+ })?;
+ let (proof,stage,cipher)=diag::observe(Phase::Launch,Some("hdfs"),||->Result<_>{
+  let proof=c::ram_proof(&p.ram_stage)?;
+  let stage=tempfile::Builder::new().prefix("mb-hdfs-write-").tempdir_in(&p.ram_stage)?;
+  let dir=stage.path();
+  fs::set_permissions(dir,fs::Permissions::from_mode(0o700))?;
+  c::private_dir(dir)?;
+  let cache=pinned(&p.cache,1024*1024,&p.cache_sha256)?;
+  let jar=pinned(&p.helper,4*1024*1024,&p.helper_sha256)?;
+  c::parent(&r.identity)?;let key=Zeroizing::new(protected_config::read_owner_only(&r.identity,65536)?);
+  let cipher=pinned(&r.archive,CIPHER,&r.cipher_sha256)?;
+  if cipher.len() as u64!=r.cipher_bytes{return Err("Ciphertext length differs".into());}
+  for (name,data) in [("ccache",cache.as_slice()),("helper.jar",jar.as_slice()),("key",key.as_slice()),("source.age",cipher.as_slice())]{c::write_new(&dir.join(name),data)?;}
+  config(&p,dir)?;
+  Ok((proof,stage,cipher))
+ })?;
  let dir=stage.path();
- fs::set_permissions(dir,fs::Permissions::from_mode(0o700))?;
- c::private_dir(dir)?;
- let cache=pinned(&p.cache,1024*1024,&p.cache_sha256)?;
- let jar=pinned(&p.helper,4*1024*1024,&p.helper_sha256)?;
- c::parent(&r.identity)?;let key=Zeroizing::new(protected_config::read_owner_only(&r.identity,65536)?);
- let cipher=pinned(&r.archive,CIPHER,&r.cipher_sha256)?;
- if cipher.len() as u64!=r.cipher_bytes{return Err("Ciphertext length differs".into());}
- for (name,data) in [("ccache",cache.as_slice()),("helper.jar",jar.as_slice()),("key",key.as_slice()),("source.age",cipher.as_slice())]{c::write_new(&dir.join(name),data)?;}
- config(&p,dir)?;
  let cache_name=format!("FILE:{}",dir.join("ccache").display());
  let klist=|silent:bool|{let mut cmd=Command::new("/usr/bin/klist");cmd.env_clear().env("LC_ALL","C").env("KRB5_CONFIG",dir.join("krb5.conf"));if silent{cmd.arg("-s");}cmd.arg("-c").arg(&cache_name);cmd};
- let info=Zeroizing::new(c::run(klist(false))?);
- let principals=std::str::from_utf8(&info)?.lines().filter_map(|s|s.strip_prefix("Default principal: ")).collect::<Vec<_>>();
- if principals.as_slice()!=[p.principal.as_str()]{return Err("Pinned ticket principal differs".into());}
- c::run(klist(true))?;
+ diag::observe(Phase::Verify,Some("hdfs"),||->Result<()>{
+  let info=Zeroizing::new(c::run(klist(false))?);
+  let principals=std::str::from_utf8(&info)?.lines().filter_map(|s|s.strip_prefix("Default principal: ")).collect::<Vec<_>>();
+  if principals.as_slice()!=[p.principal.as_str()]{return Err("Pinned ticket principal differs".into());}
+  c::run(klist(true))?;Ok(())
+ })?;
+ let plain=diag::observe(Phase::Integrity,Some("hdfs"),||->Result<_>{
  let mut age=Command::new("/usr/bin/timeout").env_clear().env("PATH","/usr/bin:/bin").args(["--kill-after=5s","60s","/usr/bin/age","-d","-i"]).arg(dir.join("key")).arg(dir.join("source.age")).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
  let mut plain=Zeroizing::new(Vec::new());
  let checked=match age.stdout.take(){Some(out)=>https_object::pinned_copy(out,&mut *plain,r.bytes,&cloud_drive::backup_digest(&r.sha256)?),None=>Err("Missing age plaintext".into())};
  if checked.is_err(){let _=age.kill();}
  let status=age.wait()?;checked?;if !status.success(){return Err("Age authentication failed".into());}
+ Ok(plain)
+ })?;
  let (data,sha)=if role==2{(cipher.as_slice(),cloud_drive::backup_digest(&r.cipher_sha256)?)}else{(plain.as_slice(),cloud_drive::backup_digest(&r.sha256)?)};
  let bytes=data.len() as u64;
  let command=|action:&str|{
@@ -105,15 +118,21 @@ pub fn run(role:u32,body:&[u8])->Result<Value>{
   .args(["MultiBackupHdfsWrite",action,&uri,&p.principal,&bytes.to_string(),if role==2{"archive"}else{"restore"}]).stderr(Stdio::null());cmd
  };
  if c::ram_proof(&p.ram_stage)?!=proof{return Err("RAM stage changed".into());}
+ diag::observe(Phase::RequestPut,Some("hdfs"),||->Result<()>{
  let mut child=command("write").stdin(Stdio::piped()).stdout(Stdio::null()).spawn()?;
  let sent=(||->Result<()>{let mut out=child.stdin.take().ok_or("Missing Hadoop input")?;out.write_all(data)?;Ok(())})();
  if sent.is_err(){let _=child.kill();}
  let status=child.wait()?;sent?;if !status.success(){return Err("Exclusive native HDFS create rejected or uncertain; inspect target, do not retry blindly".into());}
+ Ok(())
+ })?;
+ diag::observe(Phase::RequestGet,Some("hdfs"),||->Result<()>{
  let mut child=command("read").stdin(Stdio::null()).stdout(Stdio::piped()).spawn()?;
  let read=match child.stdout.take(){Some(out)=>https_object::pinned_copy(out,std::io::sink(),bytes,&sha),None=>Err("Missing readback".into())};
  if read.is_err(){let _=child.kill();}
  let status=child.wait()?;read?;
  if !status.success()||c::ram_proof(&p.ram_stage)?!=proof{return Err("Native HDFS readback or RAM proof failed".into());}
+ Ok(())
+ })?;
  Ok(json!({"plugin":"hdfs","direction":if role==2{"b-out"}else{"r-out"},"target":uri,"bytes":bytes,"sha256":sha,"create_only":true,"independent_remote_readback":true,"kerberos_privacy_required":true,"stage":"candidate"}))
 }
 #[cfg(test)]mod tests{

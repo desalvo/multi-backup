@@ -1,3 +1,9 @@
+## r418 — record exact all-provider routing evidence, diagnose native HDFS and stabilize PG replay observation
+
+- Exact r417 47513839851 signed candidate packaging and negative scheduler routing matrix PASS (180 native Linux packages, 556 exact negative dispatches); dynamic contract 47513839800, SSH four roles 47513839819, Kubernetes 47513839928, iSCSI 47513839894 and docs 47513839808 PASS. Rust focused 47513839795 failed in physical PG advisory HTTPS endorsement after five-second replay observation. Increase bounded replay observation to 20 seconds to accommodate default standby status interval; identical WAL barrier, sync count and fail-closed timeout, no replay of mutations and no promotion authority. Cause is a working hypothesis until exact physical test passes.
+- HDFS r416 47513564505: baseline, signed reads, native SDK R-Out PASS; direct pre-admission candidate failure after genuine runtime and package signature checks (generic exit 2). Add native authorization/stage/ticket/age/PUT/GET typed observations and isolated direct worker datagram collector (no payload or native error logging, no automatic retry). No write admission or READY promotion.
+- Record exact r417 candidate routing and SSH/Kubernetes lab evidence in migration inventory. 284/284 internal candidates, 278/284 admitted, 62/90 independent candidates, 28 bridges, 160/284 last qualified READY. No merge or release.
+
 ## r417 — native SSH/SFTP implementation extraction and generic authenticated store read interface
 
 - Exact r414 Kubernetes 47513252347/145653062555 PASS five unit tests, real three-node Kind signed full six-resource B-In and exclusive sanitized internal Service R-Out with independent native GET, duplicate/wrong key/confirmation/budget negatives. Fixture CRDs only, no OKD/KubeVirt controller claim. Record historical scope, r417 read lease change requires repeat.

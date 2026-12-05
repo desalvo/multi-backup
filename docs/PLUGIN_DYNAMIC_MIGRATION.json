@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r417",
+  "revision": "r418",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -233,7 +233,7 @@
         "r-in"
       ],
       "dynamic_field_evidence": "r354 exact bcc043bdb0b255f8d798e183c43d283bc9257825: 47315099396 baseline and native-r-out jobs PASS; genuine Kerberos HDFS signed B-In/R-In and independent content verification; wrong hash/key/duplicate rejected. Same disposable principal, separate cache copies; old native R-Out remains legacy. Production topology, delegated privileges, signed write roles pending.",
-      "dynamic_scope": "Signed Linux HDFS read-only exact-file B-In/R-In, generated dedicated NameNode/Kerberos config with privacy, pinned explicit credential cache digest and klist principal/validity, private nonswappable RAM staging, two independent pinned content reads, 8/16 MiB, age and exclusive local publication. Genuine KDC/HDFS signed worker acceptance PASS at r354; production runtime qualification pending; legacy large-file and write routes retained. Broker denies signed B-Out/R-Out. r354 adds actual KDC/HDFS signed positive acceptance to upstream integration fixture, PASS on exact r354. r389 isolated native HDFS B-Out/R-Out implementation candidate: pinned Hadoop/JDK installation and helper, role-specific Kerberos privacy, age/digest and NameNode create(false) with independent readback. Broker still denies write roles pending signed native lab; no change to migration counts. r411 adds exact module pre-admission ABI laboratory with real pinned upstream Hadoop/JDK copied into trusted root-owned host paths, actual KDC credentials and native NameNode, both write roles, negative key/hash/confirmation and duplicate checks. Broker denial explicitly tested; exact CI pending. r413 fixes disposable privacy daemon restart after r411 baseline/signed reads PASS and native write lab pre-execution restart failure. Exact write evidence still pending. r413 actual baseline, signed reads and privacy native SDK write/duplicate/readback PASS; pre-admission exact module job failed before invocation at copied JDK documentation symlink. r416 copies actual dereferenced runtime files, excludes documentation, explicitly pins Java GSS configuration; candidate write CI pending."
+      "dynamic_scope": "Signed Linux HDFS read-only exact-file B-In/R-In, generated dedicated NameNode/Kerberos config with privacy, pinned explicit credential cache digest and klist principal/validity, private nonswappable RAM staging, two independent pinned content reads, 8/16 MiB, age and exclusive local publication. Genuine KDC/HDFS signed worker acceptance PASS at r354; production runtime qualification pending; legacy large-file and write routes retained. Broker denies signed B-Out/R-Out. r354 adds actual KDC/HDFS signed positive acceptance to upstream integration fixture, PASS on exact r354. r389 isolated native HDFS B-Out/R-Out implementation candidate: pinned Hadoop/JDK installation and helper, role-specific Kerberos privacy, age/digest and NameNode create(false) with independent readback. Broker still denies write roles pending signed native lab; no change to migration counts. r411 adds exact module pre-admission ABI laboratory with real pinned upstream Hadoop/JDK copied into trusted root-owned host paths, actual KDC credentials and native NameNode, both write roles, negative key/hash/confirmation and duplicate checks. Broker denial explicitly tested; exact CI pending. r413 fixes disposable privacy daemon restart after r411 baseline/signed reads PASS and native write lab pre-execution restart failure. Exact write evidence still pending. r413 actual baseline, signed reads and privacy native SDK write/duplicate/readback PASS; pre-admission exact module job failed before invocation at copied JDK documentation symlink. r416 copies actual dereferenced runtime files, excludes documentation, explicitly pins Java GSS configuration; candidate write CI pending. r416 genuine baseline/signed reads/native SDK write PASS; pre-admission module returned generic failure after JDK and signature verification. r418 fixed typed phase-only observation; exact native write admission remains blocked."
     },
     {
       "id": "afs",
@@ -414,7 +414,7 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/kubernetes",
-      "dynamic_field_evidence": "Exact r414 c85f87b01e3ddd857746d807690ec155349fba29 run 47513252347 job 145653062555 PASS actual signed six-resource Kind backup and create-only internal Service recovery, independent API readback, duplicate/wrong-key/confirmation/budget denials, fixture CRDs not vendor controllers. r417 generic storage read lease added, requalification pending.",
+      "dynamic_field_evidence": "Exact r414 c85f87b01e3ddd857746d807690ec155349fba29 run 47513252347 job 145653062555 PASS actual signed six-resource Kind backup and create-only internal Service recovery, independent API readback, duplicate/wrong-key/confirmation/budget denials, fixture CRDs not vendor controllers. r417 generic storage read lease added, requalification pending. Exact r417 22e871aea6c22ee5f10668a6899e4e11c49f8128 run 47513839928 PASS after generic read lease.",
       "dynamic_scope": "r412 independently signed Kubernetes module: B-In full bounded namespaced allowlist (Deployments, StatefulSets, Services, PVC manifests, Route and VM CRDs), paginated resourceVersion-consistent TLS export into authenticated chunk store; R-Out only sanitized internal ClusterIP Services into different namespace, dry-run/create-only and independent GET. No Secret API, workload start, PVC bytes or VM disks; manifest may contain inline sensitive fields and is encrypted. Core cluster_resources.rs is terminal denial; old broker admission name retained solely for catalog compatibility. Real Kind signed qualification pending; no OKD/KubeVirt controller claim. r412 B-In actual Kind full six-resource export, integrity and denied cases PASS (47512168399/145649739497); R-Out failed before positive receipt. r414 corrects explicit single-job/thread restore profile and tests omitted/invalid limits; full qualification pending. r414 complete positive signed native Kind acceptance PASS; r417 generic read lease now preserves GC protection during bundle preparation.",
       "retired_legacy_admission_alias": true
     },
@@ -494,7 +494,7 @@
       "migration": "dynamic_candidate_with_legacy_bridge",
       "static_execution_removed": false,
       "module": "rust/plugins/ssh",
-      "dynamic_field_evidence": null,
+      "dynamic_field_evidence": "Exact r417 22e871aea6c22ee5f10668a6899e4e11c49f8128 run 47513839819 PASS genuine pinned SSH and forced SFTP four roles after module-local extraction, including existing static regression; legacy routes remain.",
       "dynamic_scope": "Linux signed SSH/SFTP bridge, pinned host keys, existing native encrypted chunk/archive functions; four scoped roles; separate scheduler/static route and actual signed lab pending. r417 module-local native SSH/SFTP implementations for all four roles, absolute trusted helper paths, generic authenticated two-pass stream with preserved store GC read lease, disjoint local paths. Legacy static routes remain until migration; no bridge-count reduction yet. Exact genuine SSH/SFTP CI pending."
     },
     {
@@ -1666,5 +1666,17 @@
     "packages": 180,
     "admitted_roles_per_arch": 278,
     "scope": "disposable CI signer; install/probe/integrity/revocation/removal only; historical source not current production qualification"
+  },
+  "candidate_package_routing_evidence": {
+    "source_commit": "22e871aea6c22ee5f10668a6899e4e11c49f8128",
+    "run_id": 47513839851,
+    "packages": 180,
+    "providers": 90,
+    "architectures": [
+      "x86_64",
+      "aarch64"
+    ],
+    "negative_dispatches": 556,
+    "scope": "Ephemeral CI signer, exact local scheduler/broker/native worker negative requests, denial before worker and durable no-retry; not positive provider or production release routing."
   }
 }

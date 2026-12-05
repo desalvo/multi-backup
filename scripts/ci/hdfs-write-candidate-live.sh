@@ -96,7 +96,7 @@ for role in b-out r-out;do
  if mb_task "$role" "$(cat "$W/$role.json")" >/dev/null 2>&1;then echo 'FAIL unqualified write admitted';exit 1;fi
  # Direct ABI worker in this disposable lab only. No app/broker fallback.
  candidate(){
-  env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C /usr/bin/timeout --kill-after=5s 240s "$MB_TASK_HOST" "$MODULE/plugin.so" --task-v2 "$role" < "$1"
+  python3 "$ROOT/scripts/ci/hdfs-candidate-worker.py" "$MB_TASK_HOST" "$MODULE/plugin.so" "$role" < "$1"
  }
  jq '.confirm="WRONG"' "$W/$role.json" > "$W/bad.json"
  if candidate "$W/bad.json" >/dev/null 2>&1;then echo 'FAIL bad confirmation';exit 1;fi
@@ -105,7 +105,13 @@ for role in b-out r-out;do
  jq '.cipher_sha256=("0"*64)' "$W/$role.json" > "$W/bad.json"
  if candidate "$W/bad.json" >/dev/null 2>&1;then echo 'FAIL wrong ciphertext hash';exit 1;fi
  if docker exec "$CT" hdfs dfs -test -e "/Backups/$NAME";then echo 'FAIL target exists before write';exit 1;fi
- candidate "$W/$role.json" > "$EVIDENCE/candidate-$role.json"
+ # No re-execution on failure: retain only the typed phase report.
+ if ! candidate "$W/$role.json" > "$EVIDENCE/candidate-$role.json" 2> "$EVIDENCE/candidate-$role-phases.log";then
+  cat "$EVIDENCE/candidate-$role-phases.log" >&2
+  echo "FAIL HDFS candidate $role; inspect the exact phase, do not retry" >&2
+  exit 1
+ fi
+ cat "$EVIDENCE/candidate-$role-phases.log"
  jq -e --arg r "$role" '.plugin=="hdfs" and .direction==$r and .create_only and .independent_remote_readback and .kerberos_privacy_required' "$EVIDENCE/candidate-$role.json"
  docker exec "$CT" hdfs dfs -cat "/Backups/$NAME" | cmp "$EXPECTED" -
  if candidate "$W/$role.json" >/dev/null 2>&1;then echo 'FAIL duplicate native module write';exit 1;fi
