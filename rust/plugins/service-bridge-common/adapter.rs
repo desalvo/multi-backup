@@ -1,4 +1,4 @@
-//! Signed GitHub, Kubernetes and independent WORM storage tasks.
+//! Signed GitHub and independent WORM storage tasks.
 use serde_json::Value;
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 #[cfg(target_os="linux")]
@@ -7,7 +7,7 @@ type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 mod linux{
     use super::*;
     use crate::adapter::common as c;
-    use multi_backup_core::{github_client,cluster_resources,s3_vault,protected_config};
+    use multi_backup_core::{github_client,s3_vault,protected_config};
     use serde::Deserialize;
     use serde_json::json;
     use std::{fs,path::{Path,PathBuf},os::unix::fs::DirBuilderExt};
@@ -20,10 +20,6 @@ mod linux{
     struct GitImport{profile:PathBuf,output:PathBuf,identity:PathBuf,recipient:String,repository:String,repository_id:u64}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct GitRestore{profile:PathBuf,archive:PathBuf,identity:PathBuf,source:String,target:String,confirm:String}
-    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
-    struct KubeImport{profile:PathBuf,root:PathBuf,identity:PathBuf,label:String}
-    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
-    struct KubeRestore{profile:PathBuf,root:PathBuf,identity:PathBuf,id:String,confirm:String}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct WormProfile{config:PathBuf,credential:PathBuf}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
@@ -77,28 +73,6 @@ mod linux{
                 let g=git_config(&p,&r.archive,&r.identity,&r.profile)?;
                 let b=github_client::restore_single_scoped(&r.archive,&r.identity,&r.source,&r.target,g.user_id,&r.confirm,&g.token_file)?;
                 Ok(json!({"plugin":id,"direction":"r-out","repository_id":b["repository_id"],"private":b["private"],"actions_disabled":b["actions_disabled"],"create_only":b["create_only"],"independent_ref_readback":b["independent_ref_readback"],"metadata_lfs_restored":false}))
-            }
-            ("kubernetes",1)=>{
-                let r:KubeImport=serde_json::from_slice(body)?;
-                c::private_dir(&r.root)?;secret(&r.identity)?;
-                let p=profile(id,&r.profile,"backup-read",&[&r.identity])?;
-                let cfg=cluster_resources::Config::load(&p)?;secret(&cfg.token_file)?;
-                disjoint(&r.root,&[&r.profile,&p,&cfg.token_file,&r.identity])?;
-                if cfg.token_file==r.identity||cfg.token_file==p||cfg.token_file==r.profile||
-                   cfg.resources!=vec!["services".to_owned()]{return Err("Signed scope requires Service-only export and separate RBAC token".into())}
-                let b=cluster_resources::backup(&cfg,&r.root,&r.identity,&r.label)?;
-                Ok(json!({"plugin":id,"direction":"b-in","id":b.id,"encrypted":true,"services_only":true,"secrets_read":false}))
-            }
-            ("kubernetes",4)=>{
-                let r:KubeRestore=serde_json::from_slice(body)?;
-                c::private_dir(&r.root)?;secret(&r.identity)?;
-                if r.id.len()!=64||!r.id.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f')){return Err("Exact snapshot ID required".into())}
-                let p=profile(id,&r.profile,"restore-write",&[&r.identity])?;
-                let cfg=cluster_resources::RestoreConfig::load(&p)?;secret(&cfg.token_file)?;
-                disjoint(&r.root,&[&r.profile,&p,&cfg.token_file,&r.identity])?;
-                if cfg.token_file==r.identity||cfg.token_file==p||cfg.token_file==r.profile{return Err("Separate Kubernetes RBAC token required".into())}
-                let b=cluster_resources::restore_services_scoped(&cfg,&r.root,&r.identity,&r.id,&r.confirm)?;
-                Ok(json!({"plugin":id,"direction":"r-out","create_only":b["create_only"],"independent_readback":b["independent_readback"],"services_created":b["services_created"].as_array().map(|a|a.len()),"workloads_started":false,"pvc_data_restored":false}))
             }
             ("anti-ransomware-vault",2)=>{
                 let r:WormBackup=serde_json::from_slice(body)?;

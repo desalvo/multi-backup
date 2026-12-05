@@ -1,3 +1,9 @@
+## r412 — remove Kubernetes operational bridge, preserve manifest scope and add real signed Kind qualification
+
+- Move complete native Kubernetes manifest/Service implementation out of core into independently signed module. Preserve six-resource bounded paginated B-In (previous static scope); mandatory independent GET on create-only sanitized internal Service R-Out. Separate RBAC token, profile and identity; no Secret API, workload start, PVC bytes or VM disks. Complete authenticated bounded bundle is loaded before remote mutation; concurrent GC can deny recovery. No private core lock or disk plaintext spool.
+- Retire old static Config/RestoreConfig/backup/restore APIs with terminal denial, remove service bridge arms, migration gate checks exact tombstone and module. Historical broker alias is nonoperational, no shared broker change. Add real Kind signed full manifest export and separate destination Service restore with native API comparison, negative key/confirmation/duplicate and static denial; fixture Route/VM CRDs not vendor controllers.
+- 62/90 independent candidates, 176 independent roles, 28 operational bridges. 284/284 internal implemented candidates, 278/284 admitted, 160/284 last qualified READY. All r412 exact CI pending. No merge or release.
+
 ## r411 — genuine HDFS native write-candidate lab and write staging privacy
 
 - Add separate hosted pre-admission HDFS matrix job: exact installed signature and byte-verified module; actual pinned HDFS container KDC/NameNode privacy, root-owned copied genuine Hadoop distribution/JDK on runner, exact role-specific profiles, direct native ABI worker for two non-admitted roles only inside disposable fixture. Wrong age key/digest/confirmation, broker denial, true exclusive duplicate refusal, independent actual HDFS CLI readback. No application bypass or admission until exact positive lab. Test-only worker invocation is deliberately not a broker acceptance claim.

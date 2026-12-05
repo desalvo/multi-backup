@@ -94,7 +94,7 @@ def main():
     assert allow is not None
     ids=set(re.findall(r'"([a-z0-9-]+)"',allow.group(1)))
     retired_aliases={p["id"] for p in actual if p.get("retired_legacy_admission_alias") is True}
-    assert retired_aliases=={"ovirt","vmware"}
+    assert retired_aliases=={"ovirt","vmware","kubernetes"}
     ovirt=next(p for p in actual if p["id"]=="ovirt")
     assert ovirt["static_execution_removed"] is True and ovirt["migration"]=="dynamic_candidate"
     # Exact terminal compatibility tombstone, no operational implementation.
@@ -118,6 +118,16 @@ def main():
     assert "mod ovf;" in (ROOT/"rust/plugins/vmware/src/lib.rs").read_text()
     assert "multi_backup_core::vmware_ovf" not in (ROOT/"rust/plugins/vmware/src/adapter.rs").read_text()
     assert "pub fn backup_package(" in (ROOT/"rust/plugins/vmware/src/ovf.rs").read_text()
+    kube=next(p for p in actual if p["id"]=="kubernetes")
+    assert kube["static_execution_removed"] and kube["migration"]=="dynamic_candidate"
+    kt=(ROOT/"rust/src/cluster_resources.rs").read_text()
+    assert "pub fn backup(_: &Config,_:&Path,_:&Path,_:&str)->Result<LogicalBackup>{Err(RETIRED.into())}" in kt
+    assert "pub fn restore_services(_: &RestoreConfig,_:&Path,_:&Path,_:&str,_:&str)->Result<Value>{Err(RETIRED.into())}" in kt
+    assert all(x not in kt for x in ("Store::","http_tls","Command::","fs::","fn validate_list"))
+    assert "cluster_resources" not in (ROOT/"rust/plugins/service-bridge-common/adapter.rs").read_text()
+    assert "mod resources;" in (ROOT/"rust/plugins/kubernetes/src/lib.rs").read_text()
+    assert "multi_backup_core::cluster_resources" not in (ROOT/"rust/plugins/kubernetes/src/adapter.rs").read_text()
+    assert "pub fn restore_services_scoped(" in (ROOT/"rust/plugins/kubernetes/src/resources.rs").read_text()
     assert ids=={p["id"] for p in actual if p["origin"]=="legacy" and p["static_execution_removed"]}-retired_aliases
     bridge=re.search(r'BRIDGE_CATALOG_IDS:&\[&str\]=&\[(.*?)\];',broker)
     assert bridge is not None

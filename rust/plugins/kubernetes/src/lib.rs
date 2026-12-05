@@ -1,6 +1,7 @@
-//! Independent signed service bridge.
+//! Independently signed Kubernetes resource adapter.
 const PROVIDER:&str="kubernetes";
-#[path="../../service-bridge-common/adapter.rs"]
+#[cfg(target_os="linux")]
+mod resources;
 mod adapter;
 use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};
 #[no_mangle]pub extern "C" fn multi_backup_plugin_abi()->u32{1}
