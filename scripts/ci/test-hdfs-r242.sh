@@ -167,25 +167,18 @@ t.write(p)
 PY
 docker cp "$work/private/native-core-site.xml" "$ct:/tmp/mb-r267-sdk/conf/core-site.xml"
 # The upstream image originally advertises RPC integrity, not privacy.
-# Stop both disposable daemons and restart with the same strict client and
-# server configuration. No application or production security downgrade.
-# Preserve daemon environment, pid directories and original configuration.
-# Stop helpers can return nonzero after forced stop; independently require
-# the actual process to be absent before restarting (never mask start failure).
+# Replace only the exact disposable HDFS daemon processes, not the KDC or
+# container supervisor. Avoid daemon wrapper PID-file/perfdata races.
 docker exec "$ct" sh -ec '
- hdfs --daemon stop datanode || :
- hdfs --daemon stop namenode || :
- # Upstream helper may leave unreaped Java processes and perfdata.
- # Filter actual live /proc tasks, never rely on stale jps records.
  live_daemons() {
-   jps -l | awk '\''$2=="org.apache.hadoop.hdfs.server.namenode.NameNode" || $2=="org.apache.hadoop.hdfs.server.datanode.DataNode" {print $1}'\'' | while read -r pid;do
-     test -r "/proc/$pid/stat" && test -r "/proc/$pid/cmdline" || continue
-     state=$(awk '\''{print $3}'\'' "/proc/$pid/stat")
-     case "$state" in Z|X) continue;; esac
-     if tr "\\000" "\\n" < "/proc/$pid/cmdline" | grep -Eq "^org.apache.hadoop.hdfs.server.(namenode.NameNode|datanode.DataNode)$";then printf "%s\\n" "$pid";fi
+   for f in /proc/[0-9]*/cmdline;do
+     test -r "$f" || continue
+     if grep -zEqx "org\.apache\.hadoop\.hdfs\.server\.(namenode\.NameNode|datanode\.DataNode)" "$f" 2>/dev/null;then
+       pid=${f#/proc/};pid=${pid%/cmdline}
+       printf "%s\n" "$pid"
+     fi
    done
  }
- # Stop only exact live Java main classes inside disposable container.
  for attempt in 1 2 3 4 5;do
    pids=$(live_daemons)
    test -n "$pids" || break
@@ -194,12 +187,28 @@ docker exec "$ct" sh -ec '
  done
  pids=$(live_daemons)
  for pid in $pids;do kill -KILL "$pid" 2>/dev/null || :;done
- sleep 2
- if test -n "$(live_daemons)";then exit 1;fi
+ for attempt in 1 2 3 4 5;do
+   test -n "$(live_daemons)" || break
+   sleep 1
+ done
+ test -z "$(live_daemons)"
  cp /tmp/mb-r267-sdk/conf/core-site.xml "${HADOOP_CONF_DIR:-$HADOOP_HOME/etc/hadoop}/core-site.xml"
- hdfs --daemon start namenode
- hdfs --daemon start datanode
-' > "$evidence/privacy-restart.log" 2>&1 || { cat "$evidence/privacy-restart.log" >&2; docker exec "$ct" jps -l >&2 || :; exit 1; }
+' > "$evidence/privacy-restart.log" 2>&1 || { cat "$evidence/privacy-restart.log" >&2; exit 1; }
+# Foreground Hadoop commands run as detached container exec processes:
+# never format, never reuse daemon PID files, preserve real on-disk data.
+docker exec -d -e HADOOP_CONF_DIR=/tmp/mb-r267-sdk/conf "$ct" sh -ec 'exec hdfs namenode >/tmp/mb-r267-sdk/namenode-privacy.log 2>&1'
+nn_ready=false
+for attempt in $(seq 1 45);do
+ if docker exec -e HADOOP_CONF_DIR=/tmp/mb-r267-sdk/conf -e KRB5CCNAME=FILE:/tmp/mb-r267-sdk/ccache "$ct" hdfs dfs -ls hdfs://localhost:8020/ >> "$evidence/privacy-preflight.log" 2>&1;then
+   nn_ready=true;break
+ fi
+ sleep 2
+done
+if ! "$nn_ready";then
+ docker exec "$ct" tail -100 /tmp/mb-r267-sdk/namenode-privacy.log >&2 || :
+ echo 'Privacy NameNode did not start';exit 1
+fi
+docker exec -d -e HADOOP_CONF_DIR=/tmp/mb-r267-sdk/conf "$ct" sh -ec 'exec hdfs datanode >/tmp/mb-r267-sdk/datanode-privacy.log 2>&1'
 privacy_ready=false
 for attempt in $(seq 1 60);do
  if docker exec -e HADOOP_CONF_DIR=/tmp/mb-r267-sdk/conf -e KRB5CCNAME=FILE:/tmp/mb-r267-sdk/ccache "$ct" hdfs dfs -ls hdfs://localhost:8020/ >> "$evidence/privacy-preflight.log" 2>&1 &&
@@ -208,7 +217,13 @@ for attempt in $(seq 1 60);do
  fi
  sleep 2
 done
-if ! "$privacy_ready";then echo 'Disposable HDFS privacy RPC restart/preflight failed';exit 1;fi
+if ! "$privacy_ready";then
+ docker exec "$ct" tail -100 /tmp/mb-r267-sdk/namenode-privacy.log >&2 || :
+ docker exec "$ct" tail -100 /tmp/mb-r267-sdk/datanode-privacy.log >&2 || :
+ echo 'Disposable HDFS privacy RPC restart/preflight failed';exit 1
+fi
+docker exec "$ct" cat /tmp/mb-r267-sdk/namenode-privacy.log > "$evidence/privacy-namenode.log"
+docker exec "$ct" cat /tmp/mb-r267-sdk/datanode-privacy.log > "$evidence/privacy-datanode.log"
 native_write() {
  docker exec -i -e HADOOP_CONF_DIR=/tmp/mb-r267-sdk/conf -e KRB5CCNAME=FILE:/tmp/mb-r267-sdk/ccache "$ct" hadoop jar /tmp/mb-r267-sdk/write.jar MultiBackupHdfsWrite "$@"
 }

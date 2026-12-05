@@ -1,3 +1,8 @@
+## r413 — fix genuine HDFS privacy fixture daemon lifecycle
+
+- r411 HDFS matrix 47511816268: baseline 145648592405 and signed reads 145648592641 PASS. Native-r-out 145648592569 and write-candidates 145648592652 both passed original native R-Out then failed at disposable NameNode/DataNode restart before new candidate execution. Replace PID-wrapper restart with exact live Java main-class process scan in the isolated container, bounded stop and detached foreground daemon execution with separate logs, wait for real privacy NameNode and DataNode byte readback; never format or downgrade RPC privacy. HDFS write admission remains denied until exact positive candidate and broker lab.
+- r412 Kubernetes independent implementation (62/90 candidates, 28 operational bridges) CI still pending. r409 all 180 candidate packages passed; exact newer packages pending. No production promotion, no release.
+
 ## r412 — remove Kubernetes operational bridge, preserve manifest scope and add real signed Kind qualification
 
 - Move complete native Kubernetes manifest/Service implementation out of core into independently signed module. Preserve six-resource bounded paginated B-In (previous static scope); mandatory independent GET on create-only sanitized internal Service R-Out. Separate RBAC token, profile and identity; no Secret API, workload start, PVC bytes or VM disks. Complete authenticated bounded bundle is loaded before remote mutation; concurrent GC can deny recovery. No private core lock or disk plaintext spool.
