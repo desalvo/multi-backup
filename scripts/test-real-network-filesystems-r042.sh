@@ -100,8 +100,8 @@ EOF
     if sudo ss -lnt | grep -q '127.0.0.1:445'; then break; fi
     sleep 1
   done
-  mount_ro() { sudo mount -t cifs //127.0.0.1/test "$RO" -o "credentials=$WORK/smb-credentials,vers=3.0,ro,noperm,file_mode=0644,dir_mode=0755,uid="$(id -u)",gid=$(id -g)"; }
-  mount_rw() { sudo mount -t cifs //127.0.0.1/test "$RW" -o "credentials=$WORK/smb-credentials,vers=3.0,rw,noperm,file_mode=0644,dir_mode=0755,uid="$(id -u)",gid=$(id -g)"; }
+  mount_ro() { sudo mount -t cifs //127.0.0.1/test "$RO" -o "credentials=$WORK/smb-credentials,vers=3.0,ro,noperm,file_mode=0600,dir_mode=0700,uid="$(id -u)",gid=$(id -g)"; }
+  mount_rw() { sudo mount -t cifs //127.0.0.1/test "$RW" -o "credentials=$WORK/smb-credentials,vers=3.0,rw,noperm,file_mode=0600,dir_mode=0700,uid="$(id -u)",gid=$(id -g)"; }
   expected=cifs
   ;;
 glusterfs)
@@ -270,6 +270,10 @@ bash scripts/ci/mounted-family-roundtrip.sh "$PLUGIN" "$RO" "$RW" "$WORK" "$KEY"
 # r396: direct signed full/incremental mounted tree route, not the static dispatcher.
 # Same real server and independent RO/RW mounts; no new CI matrix.
 source scripts/ci/signed-task-fixture.sh
+# Disposable isolated share: only the fixture principal can publish.
+if [ "$PROTOCOL" = glusterfs ];then sudo chown "$(id -u):$(id -g)" "$RW";fi
+chmod 700 "$RW"
+test "$(stat -c %u "$RW")" = "$(id -u)" && test "$(stat -c %a "$RW")" = 700
 MB_TASK_ID="$PLUGIN"
 TREE="$WORK/tree-private"
 mkdir -m 700 "$TREE"
@@ -289,7 +293,7 @@ tree_backup(){
  jq -n --arg p "$1" --arg root "$TREE/store" --arg i "$TREE/key" --arg sid "$SID" --arg parent "${2:-}" '{operation:"tree-backup-v1",profile:$p,root:$root,identity:$i,storage_id:$sid,label:"signed native tree",namespace:"files"}+if $parent=="" then {} else {parent_id:$parent} end'
 }
 tree_restore(){
- jq -n --arg p "$TREE/rw.json" --arg root "$TREE/store" --arg i "$TREE/key" --arg sid "$SID" --arg b "$1" --arg name "$2" --arg c "NEW-TREE:$PLUGIN:$(findmnt -rn --mountpoint "$RW" -o ID):$1:$2" '{operation:"tree-restore-v1",profile:$p,root:$root,identity:$i,storage_id:$sid,backup_id:$b,filename:$name,confirm:$c}'
+ jq -n --arg p "$TREE/rw.json" --arg root "$TREE/store" --arg i "$TREE/key" --arg sid "$SID" --arg b "$1" --arg name "$2" --arg c "NEW-TREE:$PLUGIN:$(findmnt -rn --mountpoint "$RW" -o ID):$1:$2" --arg pub "${3:-atomic-rename}" '{operation:"tree-restore-v1",profile:$p,root:$root,identity:$i,storage_id:$sid,backup_id:$b,filename:$name,confirm:$c,publication:$pub,exclusive_writer_attested:($pub!="atomic-rename")}'
 }
 # Fresh deterministic generation. Remount to eliminate cached reads.
 sudo umount "$RO"
@@ -365,25 +369,50 @@ finally:
         if q.is_dir(): q.rmdir()
 PY
 case "$atomic" in
- 0)
-  mb_task r-out "$(tree_restore "$T2" restored-signed-tree)" > "$WORK/tree-remote.json"
-  cmp "$RW/signed-tree-proof.txt" "$RW/restored-signed-tree/files/signed-tree-proof.txt"
-  cmp "$RW/payload.bin" "$RW/restored-signed-tree/files/payload.bin"
-  mkdir "$RW/restored-signed-empty"
-  if mb_task r-out "$(tree_restore "$T2" restored-signed-empty)" >/dev/null 2>&1;then echo 'FAIL existing empty dir overwritten';exit 1;fi
-  test -z "$(ls -A "$RW/restored-signed-empty")"
-  echo "PASS signed $MODE genuine remote tree R-Out, native no-replace and independent content"
-  ;;
- 77)
-  if mb_task r-out "$(tree_restore "$T2" restored-signed-tree)" >/dev/null 2>&1;then echo 'FAIL unsupported exclusive publication accepted';exit 1;fi
-  test ! -e "$RW/restored-signed-tree"
-  mkdir "$RW/restored-signed-empty"
-  if mb_task r-out "$(tree_restore "$T2" restored-signed-empty)" >/dev/null 2>&1;then echo 'FAIL existing empty dir overwritten';exit 1;fi
-  test -z "$(ls -A "$RW/restored-signed-empty")"
-  if find "$RW" -mindepth 1 -maxdepth 1 -name '.mb-tree-*' -print -quit | grep -q .;then
-   echo 'FAIL abandoned cleartext tree staging on denied publication';exit 1
-  fi
-  echo "LIMITATION signed $MODE tree R-Out unsupported native no-replace; safe denial verified, not READY"
-  ;;
+ 0|77) ;;
  *) echo 'FAIL unexpected native rename probe';exit 1;;
 esac
+if [ "$atomic" = 77 ];then
+ if mb_task r-out "$(tree_restore "$T2" restored-atomic-only)" >/dev/null 2>&1;then echo 'FAIL strict atomic request silently downgraded';exit 1;fi
+ test ! -e "$RW/restored-atomic-only"
+ EXPECT=reserved-directory-v1
+else EXPECT=atomic-rename;fi
+# Explicit opt-in; absence of attestation must never downgrade.
+if mb_task r-out "$(tree_restore "$T2" restored-no-attestation auto | jq '.exclusive_writer_attested=false')" >/dev/null 2>&1;then echo 'FAIL missing exclusive writer attestation';exit 1;fi
+test ! -e "$RW/restored-no-attestation"
+mb_task r-out "$(tree_restore "$T2" restored-signed-tree auto)" > "$WORK/tree-remote.json"
+jq -e --arg p "$EXPECT" '.verified and .create_only and .publication==$p and (.atomic_directory_visibility==($p=="atomic-rename"))' "$WORK/tree-remote.json"
+cmp "$RW/signed-tree-proof.txt" "$RW/restored-signed-tree/files/signed-tree-proof.txt"
+cmp "$RW/payload.bin" "$RW/restored-signed-tree/files/payload.bin"
+if [ "$EXPECT" = reserved-directory-v1 ];then test -d "$RW/restored-signed-tree/.multi-backup-complete";else test ! -e "$RW/restored-signed-tree/.multi-backup-complete";fi
+# Force the alternative even on a native rename-capable client.
+mb_task r-out "$(tree_restore "$T1" restored-reserved-tree reserved-directory-v1)" > "$WORK/tree-reserved.json"
+jq -e '.verified and .create_only and (.atomic_directory_visibility|not) and .publication=="reserved-directory-v1" and .completion_marker==".multi-backup-complete"' "$WORK/tree-reserved.json"
+test -d "$RW/restored-reserved-tree/.multi-backup-complete"
+cmp "$WORK/tree-first-local/files/signed-tree-proof.txt" "$RW/restored-reserved-tree/files/signed-tree-proof.txt"
+cmp "$RW/payload.bin" "$RW/restored-reserved-tree/files/payload.bin"
+test ! -e "$RW/restored-reserved-tree/files/signed-tree-added.txt"
+# Existing empty and populated targets, wrong identity, and simultaneous
+# requests for one absent destination must not replace any existing data.
+mkdir "$RW/restored-signed-empty"
+EMPTY_INO=$(stat -c %i "$RW/restored-signed-empty")
+if mb_task r-out "$(tree_restore "$T2" restored-signed-empty reserved-directory-v1)" >/dev/null 2>&1;then echo 'FAIL existing empty dir overwritten';exit 1;fi
+test -z "$(ls -A "$RW/restored-signed-empty")"
+test "$(stat -c %i "$RW/restored-signed-empty")" = "$EMPTY_INO"
+if mb_task r-out "$(tree_restore "$T2" restored-reserved-tree reserved-directory-v1)" >/dev/null 2>&1;then echo 'FAIL duplicate reserved tree overwritten';exit 1;fi
+cmp "$WORK/tree-first-local/files/signed-tree-proof.txt" "$RW/restored-reserved-tree/files/signed-tree-proof.txt"
+age-keygen -o "$TREE/wrong-key" >/dev/null 2>&1
+if mb_task r-out "$(tree_restore "$T2" restored-wrong-key reserved-directory-v1 | jq --arg k "$TREE/wrong-key" '.identity=$k')" >/dev/null 2>&1;then echo 'FAIL wrong age key accepted';exit 1;fi
+test ! -e "$RW/restored-wrong-key"
+REQ=$(tree_restore "$T2" restored-race reserved-directory-v1)
+mb_task r-out "$REQ" > "$WORK/race-a.json" 2>"$WORK/race-a.err" & A=$!
+mb_task r-out "$REQ" > "$WORK/race-b.json" 2>"$WORK/race-b.err" & B=$!
+RA=0;RB=0;wait "$A" || RA=$?;wait "$B" || RB=$?
+if { [ "$RA" = 0 ] && [ "$RB" = 0 ]; } || { [ "$RA" != 0 ] && [ "$RB" != 0 ]; };then echo "FAIL concurrent exclusive reservation $RA/$RB";exit 1;fi
+test -d "$RW/restored-race/.multi-backup-complete"
+cmp "$RW/payload.bin" "$RW/restored-race/files/payload.bin"
+if find "$RW" -mindepth 1 -maxdepth 1 -name '.mb-tree-*' -print -quit | grep -q .;then
+ echo 'FAIL abandoned cleartext staging';exit 1
+fi
+echo "PASS signed $MODE genuine remote tree R-Out, auto=$EXPECT and exclusive reserved publication; independent content and collision checks"
+echo 'SCOPE: reserved mode is not atomic whole-tree visibility; marker required, incomplete targets retained; no unsafe rename fallback'

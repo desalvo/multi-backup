@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r401",
+  "revision": "r403",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -94,7 +94,7 @@
       "static_execution_removed": false,
       "module": "rust/plugins/posix",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim. r395 adds signed tree-backup-v1 (full/incremental encrypted chunk store) and tree-restore-v1 (verified store, exact mount, atomic no-replace directory publish), separate from the static provider dispatcher. POSIX real fixture and negative cross-provider checks pending. No legacy removal or full ACL/metadata qualification."
+      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim. r395 adds signed tree-backup-v1 (full/incremental encrypted chunk store) and tree-restore-v1 (verified store, exact mount, atomic no-replace directory publish), separate from the static provider dispatcher. POSIX real fixture and negative cross-provider checks pending. No legacy removal or full ACL/metadata qualification. r403 adds explicit reserved-directory-v1 publication (or auto on unsupported RENAME_NOREPLACE): owner-private exclusive-writer attestation, exclusive mkdir/file creation, independent readback and completion marker, no ordinary rename fallback. Non-atomic tree visibility, partial targets retained; real network acceptance pending."
     },
     {
       "id": "s3",
@@ -139,7 +139,7 @@
       "static_execution_removed": false,
       "module": "rust/plugins/nfs",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim. r395 adds signed tree-backup-v1 (full/incremental encrypted chunk store) and tree-restore-v1 (verified store, exact mount, atomic no-replace directory publish), separate from the static provider dispatcher. POSIX real fixture and negative cross-provider checks pending. No legacy removal or full ACL/metadata qualification."
+      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim. r395 adds signed tree-backup-v1 (full/incremental encrypted chunk store) and tree-restore-v1 (verified store, exact mount, atomic no-replace directory publish), separate from the static provider dispatcher. POSIX real fixture and negative cross-provider checks pending. No legacy removal or full ACL/metadata qualification. r403 adds explicit reserved-directory-v1 publication (or auto on unsupported RENAME_NOREPLACE): owner-private exclusive-writer attestation, exclusive mkdir/file creation, independent readback and completion marker, no ordinary rename fallback. Non-atomic tree visibility, partial targets retained; real network acceptance pending."
     },
     {
       "id": "smb",
@@ -154,7 +154,7 @@
       "static_execution_removed": false,
       "module": "rust/plugins/smb",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim. r395 adds signed tree-backup-v1 (full/incremental encrypted chunk store) and tree-restore-v1 (verified store, exact mount, atomic no-replace directory publish), separate from the static provider dispatcher. POSIX real fixture and negative cross-provider checks pending. No legacy removal or full ACL/metadata qualification."
+      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim. r395 adds signed tree-backup-v1 (full/incremental encrypted chunk store) and tree-restore-v1 (verified store, exact mount, atomic no-replace directory publish), separate from the static provider dispatcher. POSIX real fixture and negative cross-provider checks pending. No legacy removal or full ACL/metadata qualification. r403 adds explicit reserved-directory-v1 publication (or auto on unsupported RENAME_NOREPLACE): owner-private exclusive-writer attestation, exclusive mkdir/file creation, independent readback and completion marker, no ordinary rename fallback. Non-atomic tree visibility, partial targets retained; real network acceptance pending."
     },
     {
       "id": "cephfs",
@@ -169,7 +169,7 @@
       "static_execution_removed": false,
       "module": "rust/plugins/cephfs",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim. r395 adds signed tree-backup-v1 (full/incremental encrypted chunk store) and tree-restore-v1 (verified store, exact mount, atomic no-replace directory publish), separate from the static provider dispatcher. POSIX real fixture and negative cross-provider checks pending. No legacy removal or full ACL/metadata qualification."
+      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim. r395 adds signed tree-backup-v1 (full/incremental encrypted chunk store) and tree-restore-v1 (verified store, exact mount, atomic no-replace directory publish), separate from the static provider dispatcher. POSIX real fixture and negative cross-provider checks pending. No legacy removal or full ACL/metadata qualification. r403 adds explicit reserved-directory-v1 publication (or auto on unsupported RENAME_NOREPLACE): owner-private exclusive-writer attestation, exclusive mkdir/file creation, independent readback and completion marker, no ordinary rename fallback. Non-atomic tree visibility, partial targets retained; real network acceptance pending."
     },
     {
       "id": "glusterfs",
@@ -184,7 +184,7 @@
       "static_execution_removed": false,
       "module": "rust/plugins/glusterfs",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim. r395 adds signed tree-backup-v1 (full/incremental encrypted chunk store) and tree-restore-v1 (verified store, exact mount, atomic no-replace directory publish), separate from the static provider dispatcher. POSIX real fixture and negative cross-provider checks pending. No legacy removal or full ACL/metadata qualification."
+      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim. r395 adds signed tree-backup-v1 (full/incremental encrypted chunk store) and tree-restore-v1 (verified store, exact mount, atomic no-replace directory publish), separate from the static provider dispatcher. POSIX real fixture and negative cross-provider checks pending. No legacy removal or full ACL/metadata qualification. r403 adds explicit reserved-directory-v1 publication (or auto on unsupported RENAME_NOREPLACE): owner-private exclusive-writer attestation, exclusive mkdir/file creation, independent readback and completion marker, no ordinary rename fallback. Non-atomic tree visibility, partial targets retained; real network acceptance pending."
     },
     {
       "id": "lustre",
@@ -199,7 +199,7 @@
       "static_execution_removed": false,
       "module": "rust/plugins/lustre",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim. r395 adds signed tree-backup-v1 (full/incremental encrypted chunk store) and tree-restore-v1 (verified store, exact mount, atomic no-replace directory publish), separate from the static provider dispatcher. POSIX real fixture and negative cross-provider checks pending. No legacy removal or full ACL/metadata qualification."
+      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim. r395 adds signed tree-backup-v1 (full/incremental encrypted chunk store) and tree-restore-v1 (verified store, exact mount, atomic no-replace directory publish), separate from the static provider dispatcher. POSIX real fixture and negative cross-provider checks pending. No legacy removal or full ACL/metadata qualification. r403 adds explicit reserved-directory-v1 publication (or auto on unsupported RENAME_NOREPLACE): owner-private exclusive-writer attestation, exclusive mkdir/file creation, independent readback and completion marker, no ordinary rename fallback. Non-atomic tree visibility, partial targets retained; real network acceptance pending."
     },
     {
       "id": "gpfs",
@@ -214,7 +214,7 @@
       "static_execution_removed": false,
       "module": "rust/plugins/gpfs",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux mounted GPFS CES NFS/SMB client protocol candidate; exact file, 8/16 MiB, no native IBM Storage Scale claim. r395 adds signed tree-backup-v1 (full/incremental encrypted chunk store) and tree-restore-v1 (verified store, exact mount, atomic no-replace directory publish), separate from the static provider dispatcher. POSIX real fixture and negative cross-provider checks pending. No legacy removal or full ACL/metadata qualification."
+      "dynamic_scope": "Linux mounted GPFS CES NFS/SMB client protocol candidate; exact file, 8/16 MiB, no native IBM Storage Scale claim. r395 adds signed tree-backup-v1 (full/incremental encrypted chunk store) and tree-restore-v1 (verified store, exact mount, atomic no-replace directory publish), separate from the static provider dispatcher. POSIX real fixture and negative cross-provider checks pending. No legacy removal or full ACL/metadata qualification. r403 adds explicit reserved-directory-v1 publication (or auto on unsupported RENAME_NOREPLACE): owner-private exclusive-writer attestation, exclusive mkdir/file creation, independent readback and completion marker, no ordinary rename fallback. Non-atomic tree visibility, partial targets retained; real network acceptance pending."
     },
     {
       "id": "hdfs",
@@ -509,7 +509,7 @@
       "static_execution_removed": false,
       "module": "rust/plugins/sshfs",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim. r395 adds signed tree-backup-v1 (full/incremental encrypted chunk store) and tree-restore-v1 (verified store, exact mount, atomic no-replace directory publish), separate from the static provider dispatcher. POSIX real fixture and negative cross-provider checks pending. No legacy removal or full ACL/metadata qualification."
+      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim. r395 adds signed tree-backup-v1 (full/incremental encrypted chunk store) and tree-restore-v1 (verified store, exact mount, atomic no-replace directory publish), separate from the static provider dispatcher. POSIX real fixture and negative cross-provider checks pending. No legacy removal or full ACL/metadata qualification. r403 adds explicit reserved-directory-v1 publication (or auto on unsupported RENAME_NOREPLACE): owner-private exclusive-writer attestation, exclusive mkdir/file creation, independent readback and completion marker, no ordinary rename fallback. Non-atomic tree visibility, partial targets retained; real network acceptance pending."
     },
     {
       "id": "mail-server",

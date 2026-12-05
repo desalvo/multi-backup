@@ -24,7 +24,8 @@ mod linux{
  use multi_backup_core::{chunk_store::{Store,Source,BackupKind},protected_config,backup_policy};
  use serde::Deserialize;
  use serde_json::json;
- use std::{ffi::CString,fs::{self,File,OpenOptions},os::{fd::AsRawFd,unix::fs::{MetadataExt,OpenOptionsExt}},path::{Path,PathBuf},process::Command};
+ use std::{ffi::{CString,OsStr},fs::{self,File,OpenOptions},io::{Read,Write},os::{fd::AsRawFd,unix::{ffi::OsStrExt,fs::{MetadataExt,OpenOptionsExt}}},path::{Path,PathBuf},process::Command};
+ use sha2::{Digest,Sha256};
  use zeroize::Zeroizing;
  #[derive(Deserialize)]#[serde(deny_unknown_fields)]
  struct Profile{provider:String,mount:PathBuf,source:String,fs_type:String,mount_id:u64,access:String,snapshot_attested:bool}
@@ -33,7 +34,11 @@ mod linux{
   #[serde(default)]top_namespace:String,#[serde(default)]parent_id:Option<String>}
  #[derive(Deserialize)]#[serde(deny_unknown_fields)]
  struct Restore{operation:String,profile:PathBuf,root:PathBuf,identity:PathBuf,storage_id:String,backup_id:String,filename:String,confirm:String,
-  #[serde(default)]selections:Vec<String>}
+  #[serde(default)]selections:Vec<String>,
+  #[serde(default="default_publication")]publication:String,
+  #[serde(default)]exclusive_writer_attested:bool}
+ fn default_publication()->String{"atomic-rename".into()}
+ const COMPLETE:&str=".multi-backup-complete";
  fn hash(s:&str)->bool{s.len()==64&&s.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'))}
  fn name(s:&str)->bool{!s.is_empty()&&s.len()<=150&&s.starts_with("restored-")&&!s.contains("..")&&s.bytes().all(|b|b.is_ascii_alphanumeric()||b"._-".contains(&b))}
  fn descriptor_id(f:&File)->Res<u64>{
@@ -41,6 +46,122 @@ mod linux{
   Ok(info.lines().find_map(|s|s.strip_prefix("mnt_id:")).ok_or("Missing mount descriptor ID")?.trim().parse()?)
  }
  fn directory(p:&Path)->Res<File>{Ok(OpenOptions::new().read(true).custom_flags(libc::O_DIRECTORY|libc::O_NOFOLLOW).open(p)?)}
+ fn fd_path(dir:&File)->PathBuf{PathBuf::from(format!("/proc/self/fd/{}",dir.as_raw_fd()))}
+ fn private_fd(dir:&File,id:u64)->Res<()>{
+  let m=dir.metadata()?;
+  if !m.is_dir()||m.uid()!=unsafe{libc::geteuid()}||m.mode()&0o077!=0||descriptor_id(dir)?!=id{
+   return Err("Reserved directory publication requires a private owner-only mount and directories".into());
+  }Ok(())
+ }
+ fn same_object(a:&File,b:&File)->Res<bool>{
+  let x=a.metadata()?;let y=b.metadata()?;
+  Ok(x.dev()==y.dev()&&x.ino()==y.ino()&&descriptor_id(a)?==descriptor_id(b)?)
+ }
+ fn anchored_dir(parent:&File,name:&OsStr,expected:&File,id:u64)->Res<()>{
+  let current=directory(&fd_path(parent).join(name))?;
+  private_fd(&current,id)?;
+  if !same_object(&current,expected)?{return Err("Reserved directory identity changed".into());}Ok(())
+ }
+ // mkdirat is the exclusive reservation primitive on NFS/GlusterFS.
+ // Never open an existing directory on EEXIST or retry ambiguous errors.
+ fn mkdir_exclusive(parent:&File,name:&OsStr,id:u64)->Res<File>{
+  private_fd(parent,id)?;
+  let raw=CString::new(name.as_bytes())?;
+  if unsafe{libc::mkdirat(parent.as_raw_fd(),raw.as_ptr(),0o700)}!=0{
+   return Err(std::io::Error::last_os_error().into());
+  }
+  let dir=directory(&fd_path(parent).join(name))?;
+  private_fd(&dir,id)?;
+  if fs::read_dir(fd_path(&dir))?.next().is_some(){return Err("Reserved directory was not empty".into());}
+  anchored_dir(parent,name,&dir,id)?;
+  Ok(dir)
+ }
+ fn file_digest(mut f:File)->Res<(u64,[u8;32])>{
+  let mut h=Sha256::new();let mut bytes=0u64;let mut buf=Zeroizing::new([0u8;65536]);
+  loop{let n=f.read(&mut buf[..])?;if n==0{break;}
+   bytes=bytes.checked_add(n as u64).ok_or("Tree member size overflow")?;h.update(&buf[..n]);}
+  Ok((bytes,h.finalize().into()))
+ }
+ fn regular_read(path:&Path,id:u64)->Res<File>{
+  let f=OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK).open(path)?;
+  let m=f.metadata()?;
+  if !m.is_file()||m.nlink()!=1||descriptor_id(&f)?!=id{return Err("Unsafe tree member".into());}Ok(f)
+ }
+ fn copy_member(src:&File,dst:&File,name:&OsStr,id:u64)->Res<()>{
+  let source=fd_path(src).join(name);let target=fd_path(dst).join(name);
+  let mut input=regular_read(&source,id)?;let expected=input.metadata()?.len();
+  let mut output=OpenOptions::new().write(true).create_new(true).mode(0o600)
+    .custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK).open(&target)?;
+  let m=output.metadata()?;
+  if !m.is_file()||m.nlink()!=1||m.uid()!=unsafe{libc::geteuid()}||m.mode()&0o077!=0||descriptor_id(&output)?!=id{
+   return Err("Unsafe exclusive restored file".into());
+  }
+  let mut h=Sha256::new();let mut bytes=0u64;let mut buf=Zeroizing::new([0u8;65536]);
+  loop{let n=input.read(&mut buf[..])?;if n==0{break;}
+   bytes=bytes.checked_add(n as u64).ok_or("Tree member size overflow")?;
+   if bytes>expected{return Err("Staged tree member grew".into());}
+   h.update(&buf[..n]);output.write_all(&buf[..n])?;
+  }
+  if bytes!=expected{return Err("Staged tree member changed".into());}
+  output.sync_all()?;
+  let checked=regular_read(&target,id)?;
+  if !same_object(&output,&checked)?{return Err("Restored file identity changed".into());}
+  let digest:[u8;32]=h.finalize().into();
+  if file_digest(checked)?!=(bytes,digest)||file_digest(regular_read(&source,id)?)? !=(bytes,digest){
+   return Err("Independent tree member readback differs".into());
+  }
+  Ok(())
+ }
+ fn copy_tree(src:&File,dst:&File,id:u64,depth:usize)->Res<usize>{
+  if depth>256||descriptor_id(src)?!=id{return Err("Tree depth or staging mount changed".into());}
+  private_fd(dst,id)?;
+  let mut names=0usize;let mut files=0usize;
+  for item in fs::read_dir(fd_path(src))?{
+   let e=item?;let n=e.file_name();let ty=e.file_type()?;
+   if depth==0&&n==OsStr::new(COMPLETE){return Err("Backup contains reserved completion name".into());}
+   if ty.is_dir(){
+    let child=directory(&fd_path(src).join(&n))?;
+    let target=mkdir_exclusive(dst,&n,id)?;
+    files=files.checked_add(copy_tree(&child,&target,id,depth+1)?).ok_or("Tree file count overflow")?;
+    anchored_dir(dst,&n,&target,id)?;
+   }else if ty.is_file(){
+    copy_member(src,dst,&n,id)?;
+    files=files.checked_add(1).ok_or("Tree file count overflow")?;
+   }else{return Err("Staging contains nonregular member".into());}
+   names=names.checked_add(1).ok_or("Tree entry count overflow")?;
+  }
+  if fs::read_dir(fd_path(dst))?.count()!=names{return Err("Unexpected restored directory entries".into());}
+  dst.sync_all()?;Ok(files)
+ }
+ fn publish_reserved(mount:&Mount,staged:&File,name:&str,count:usize)->Res<()>{
+  let id=mount.p.mount_id;
+  // Only for an explicitly attested exclusive writer, with private parent.
+  // Shared writable namespaces or a hostile same-UID/server admin are
+  // outside this protocol. A failed reservation is never reopened.
+  private_fd(&mount.dir,id)?;private_fd(staged,id)?;
+  if fs::symlink_metadata(fd_path(staged).join(COMPLETE)).is_ok(){
+   return Err("Backup contains reserved completion name".into());
+  }
+  mount.recheck()?;
+  let target=mkdir_exclusive(&mount.dir,OsStr::new(name),id)?;
+  // Never delete or resume a partial destination: after a crash/error the
+  // name remains reserved and a new explicit name is required. There is
+  // no atomic whole-tree visibility in this mode.
+  let result=(||->Res<()>{
+   if copy_tree(staged,&target,id,0)?!=count{return Err("Restored file count differs".into());}
+   anchored_dir(&mount.dir,OsStr::new(name),&target,id)?;
+   mount.recheck()?;target.sync_all()?;mount.dir.sync_all()?;
+   // Empty directory marker is an atomic create; it is absent until
+   // every restored file and directory has passed readback and sync.
+   let marker=mkdir_exclusive(&target,OsStr::new(COMPLETE),id)?;
+   marker.sync_all()?;target.sync_all()?;mount.dir.sync_all()?;
+   anchored_dir(&target,OsStr::new(COMPLETE),&marker,id)?;
+   anchored_dir(&mount.dir,OsStr::new(name),&target,id)?;
+   mount.recheck()?;Ok(())
+  })();
+  if result.is_err(){return Err("Reserved tree publication incomplete or uncertain; inspect the retained target, never retry the same name".into());}
+  Ok(())
+ }
  fn profile(provider:&str,types:&[&str],path:&Path,write:bool)->Res<Profile>{
   let p:Profile=c::profile(path)?;
   if p.provider!=provider||!types.contains(&p.fs_type.as_str())||p.mount_id==0||
@@ -116,27 +237,52 @@ mod linux{
    }
    4=>{
     let r:Restore=serde_json::from_slice(body)?;
-    if r.operation!="tree-restore-v1"||!hash(&r.backup_id)||!name(&r.filename)||r.selections.len()>1000{return Err("Invalid exact tree restore".into());}
+    if r.operation!="tree-restore-v1"||!hash(&r.backup_id)||!name(&r.filename)||r.selections.len()>1000||
+       !matches!(r.publication.as_str(),"atomic-rename"|"auto"|"reserved-directory-v1")||
+       (r.publication!="atomic-rename"&&!r.exclusive_writer_attested){return Err("Invalid exact tree restore or missing exclusive writer attestation".into());}
     let mount=Mount::open(profile(provider,types,&r.profile,true)?,true)?;
     if r.confirm!=format!("NEW-TREE:{}:{}:{}:{}",provider,mount.p.mount_id,r.backup_id,r.filename){return Err("Exact new tree target confirmation required".into());}
     let (store,_key)=mount.store(&r.profile,&r.root,&r.identity,&r.storage_id)?;
     if !store.verify(&r.identity,&r.backup_id)?.healthy{return Err("Encrypted tree integrity failed".into());}
     let root=PathBuf::from(format!("/proc/self/fd/{}",mount.dir.as_raw_fd()));
     let final_path=root.join(&r.filename);c::absent(&final_path)?;
-    // Restore into a private directory on the pinned mount, then publish
-    // using RENAME_NOREPLACE. Unsupported filesystems fail closed; never
-    // fall back to ordinary rename which can replace an empty directory.
+    // Restore into a private directory on the pinned mount. Prefer
+    // native RENAME_NOREPLACE; opt-in to a distinct reserved-directory
+    // protocol only for unsupported clients or explicit selection.
+    if r.publication!="atomic-rename"{private_fd(&mount.dir,mount.p.mount_id)?;}
     let stage=tempfile::Builder::new().prefix(".mb-tree-").tempdir_in(&root)?;
     let staged=stage.path().join("tree");
     let count=store.restore_many_limited(&r.identity,&r.backup_id,&r.selections,&staged,None)?;
     let stage_fd=directory(stage.path())?;
-    if descriptor_id(&stage_fd)?!=mount.p.mount_id{return Err("Restore staging mount changed".into());}
+    let staged_fd=directory(&staged)?;
+    if descriptor_id(&stage_fd)?!=mount.p.mount_id||descriptor_id(&staged_fd)?!=mount.p.mount_id{return Err("Restore staging mount changed".into());}
     mount.recheck()?;
-    let from=CString::new("tree")?;let to=CString::new(r.filename.as_str())?;
-    let rc=unsafe{libc::syscall(libc::SYS_renameat2,stage_fd.as_raw_fd(),from.as_ptr(),mount.dir.as_raw_fd(),to.as_ptr(),libc::RENAME_NOREPLACE)};
-    if rc!=0{return Err("Exclusive tree publish failed or unsupported; no overwrite fallback".into());}
-    mount.dir.sync_all()?;mount.recheck()?;
-    Ok(json!({"plugin":provider,"direction":"r-out","operation":"tree-restore-v1","id":r.backup_id,"restored_members":count,"create_only":true,"verified":true}))
+    let mut reserved=r.publication=="reserved-directory-v1";
+    if !reserved{
+     let from=CString::new("tree")?;let to=CString::new(r.filename.as_str())?;
+     let rc=unsafe{libc::syscall(libc::SYS_renameat2,stage_fd.as_raw_fd(),from.as_ptr(),mount.dir.as_raw_fd(),to.as_ptr(),libc::RENAME_NOREPLACE)};
+     if rc!=0{
+      let error=std::io::Error::last_os_error();
+      // Never downgrade on collision, access error, I/O error or an
+      // ambiguous reply. Confirm original stage and absent final name.
+      if r.publication!="auto"||!matches!(error.raw_os_error(),Some(libc::EINVAL|libc::EOPNOTSUPP|libc::ENOSYS)){
+       return Err("Exclusive tree publish failed; no overwrite fallback".into());
+      }
+      let still=directory(&staged)?;
+      if !same_object(&still,&staged_fd)?{return Err("Rename result uncertain".into());}
+      c::absent(&final_path)?;mount.recheck()?;reserved=true;
+     }
+    }
+    if reserved{
+     publish_reserved(&mount,&staged_fd,&r.filename,count)?;
+    }else{
+     mount.dir.sync_all()?;mount.recheck()?;
+     let current=directory(&final_path)?;
+     if !same_object(&current,&staged_fd)?{return Err("Published tree identity changed".into());}
+    }
+    Ok(json!({"plugin":provider,"direction":"r-out","operation":"tree-restore-v1","id":r.backup_id,"restored_members":count,"create_only":true,"verified":true,
+       "publication":if reserved{"reserved-directory-v1"}else{"atomic-rename"},"atomic_directory_visibility":!reserved,
+       "completion_marker":if reserved{Some(COMPLETE)}else{None}}))
    }
    _=>Err("Tree operation supports B-In or R-Out only".into())
   }

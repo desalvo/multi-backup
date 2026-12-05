@@ -17,6 +17,7 @@ LOOP=$(losetup --find --show "$W/disposable.img")
 [[ "$LOOP" =~ ^/dev/loop[0-9]+$ ]]
 mkfs.ext4 -F -q "$LOOP"
 mount -o rw,nodev,nosuid,noexec "$LOOP" "$W/rw"
+chmod 700 "$W/rw"
 mkdir -p "$W/rw/nested"
 printf 'tree root proof\n' > "$W/rw/root.txt"
 printf 'first generation\n' > "$W/rw/nested/proof.txt"
@@ -37,7 +38,7 @@ backup(){
  jq -n --arg p "$1" --arg r "$R/store" --arg i "$R/key" --arg sid "$SID" --arg parent "${2:-}" '{operation:"tree-backup-v1",profile:$p,root:$r,identity:$i,storage_id:$sid,label:"fixture",namespace:"files"}+if $parent=="" then {} else {parent_id:$parent} end'
 }
 restore(){
- jq -n --arg p "$1" --arg r "$R/store" --arg i "$R/key" --arg sid "$SID" --arg b "$2" --arg name "$3" --arg c "NEW-TREE:posix:$(findmnt -rn --mountpoint "$W/rw" -o ID):$2:$3" '{operation:"tree-restore-v1",profile:$p,root:$r,identity:$i,storage_id:$sid,backup_id:$b,filename:$name,confirm:$c}'
+ jq -n --arg p "$1" --arg r "$R/store" --arg i "$R/key" --arg sid "$SID" --arg b "$2" --arg name "$3" --arg c "NEW-TREE:posix:$(findmnt -rn --mountpoint "$W/rw" -o ID):$2:$3" --arg pub "${4:-atomic-rename}" '{operation:"tree-restore-v1",profile:$p,root:$r,identity:$i,storage_id:$sid,backup_id:$b,filename:$name,confirm:$c,publication:$pub,exclusive_writer_attested:($pub!="atomic-rename")}'
 }
 MB_TASK_ID=posix; MB_TASK_ROOT="$R/posix";mkdir -m 700 "$MB_TASK_ROOT"
 mb_sign_fixture posix rust/target/release/libmulti_backup_plugin_posix.so "$MB_TASK_ROOT"
@@ -64,6 +65,22 @@ mkdir "$W/rw/restored-empty"
 if mb_task r-out "$(restore "$R/rw.json" "$SECOND" restored-empty)" >/dev/null 2>&1;then echo 'FAIL empty existing target overwritten';exit 1;fi
 test -z "$(ls -A "$W/rw/restored-empty")"
 echo 'PASS signed POSIX genuine ext4 full/incremental tree, verified encrypted store and no-replace restore'
+jq -e '.publication=="atomic-rename" and .atomic_directory_visibility and .completion_marker==null' "$R/restored-second.json"
+mb_task r-out "$(restore "$R/rw.json" "$SECOND" restored-reserved reserved-directory-v1)" > "$R/reserved.json"
+jq -e '.publication=="reserved-directory-v1" and (.atomic_directory_visibility|not) and .completion_marker==".multi-backup-complete"' "$R/reserved.json"
+test -d "$W/rw/restored-reserved/.multi-backup-complete"
+cmp "$W/rw/nested/proof.txt" "$W/rw/restored-reserved/files/nested/proof.txt"
+if mb_task r-out "$(restore "$R/rw.json" "$FIRST" restored-reserved reserved-directory-v1)" >/dev/null 2>&1;then echo 'FAIL reserved duplicate';exit 1;fi
+if mb_task r-out "$(restore "$R/rw.json" "$SECOND" restored-empty reserved-directory-v1)" >/dev/null 2>&1;then echo 'FAIL reserved existing empty';exit 1;fi
+test -z "$(ls -A "$W/rw/restored-empty")"
+ln -s "$W/rw/restored-first" "$W/rw/restored-link"
+if mb_task r-out "$(restore "$R/rw.json" "$SECOND" restored-link reserved-directory-v1)" >/dev/null 2>&1;then echo 'FAIL symlink target';exit 1;fi
+test -L "$W/rw/restored-link"
+chmod 755 "$W/rw"
+if mb_task r-out "$(restore "$R/rw.json" "$SECOND" restored-shared reserved-directory-v1)" >/dev/null 2>&1;then echo 'FAIL shared writable namespace attestation';exit 1;fi
+test ! -e "$W/rw/restored-shared"
+chmod 700 "$W/rw"
+echo 'PASS signed POSIX exclusive reserved directory, marker, readback and negative controls'
 for id in nfs smb cephfs glusterfs lustre sshfs gpfs;do
  MB_TASK_ID="$id"; MB_TASK_ROOT="$R/$id";mkdir -m 700 "$MB_TASK_ROOT"
  mb_sign_fixture "$id" "rust/target/release/libmulti_backup_plugin_$id.so" "$MB_TASK_ROOT"
