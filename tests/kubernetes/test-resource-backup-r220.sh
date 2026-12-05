@@ -115,7 +115,7 @@ for forbidden in "get secrets" "patch services";do
   fi
   grep -Fx no "$tmp/rbac-denial"
 done
-jq -n --arg e "$endpoint" --arg n "$dest" --arg t "$tmp/restore-token" '{endpoint:$e,namespace:$n,token_file:$t}' > "$tmp/restore-config.json"
+jq -n --arg e "$endpoint" --arg n "$dest" --arg t "$tmp/restore-token" '{endpoint:$e,namespace:$n,token_file:$t,limits:{max_concurrent_jobs:1,threads_per_job:1,max_transfer_bytes_per_sec:1048576},max_api_requests_per_sec:4}' > "$tmp/restore-config.json"
 jq -n --arg c "$tmp/restore-config.json" '{provider:"kubernetes",access:"restore-write",config:$c}' > "$tmp/restore-outer.json"
 age-keygen -o "$tmp/wrong-key" >/dev/null 2>&1
 restore(){
@@ -125,6 +125,10 @@ CONF="NEW-SERVICES:$ns:$dest"
 if "$cli" plugins cluster-restore-services --config "$tmp/restore-config.json" --root "$tmp/store" --identity "$tmp/identity" --id "$id" --confirm-target "$CONF" >/dev/null 2>&1;then echo 'FAIL retired static restore';exit 1;fi
 if restore "$tmp/wrong-key" "$CONF" >/dev/null 2>&1;then echo 'FAIL wrong key';exit 1;fi
 if restore "$tmp/identity" WRONG >/dev/null 2>&1;then echo 'FAIL wrong confirmation';exit 1;fi
+cp "$tmp/restore-config.json" "$tmp/restore-good.json"
+jq 'del(.limits)' "$tmp/restore-good.json" > "$tmp/restore-config.json"
+if restore "$tmp/identity" "$CONF" >/dev/null 2>&1;then echo 'FAIL implicit global parallelism accepted';exit 1;fi
+cp "$tmp/restore-good.json" "$tmp/restore-config.json"
 test "$(kubectl -n "$dest" get services -o json | jq '.items|length')" = 0
 restore "$tmp/identity" "$CONF" > "$tmp/service-receipt.json"
 jq -e '.verified and .create_only and .independent_readback and .services_created==1 and (.workloads_started|not) and (.pvc_data_restored|not)' "$tmp/service-receipt.json"

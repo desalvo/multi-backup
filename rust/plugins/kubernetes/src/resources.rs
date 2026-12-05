@@ -1,4 +1,5 @@
-//! Bounded, namespace-scoped manifest backup. No remote writes or Secret API.
+//! Bounded namespaced manifest backup and create-only internal Service recovery.
+//! No Secret API or workload execution.
 use multi_backup_core::{chunk_store::{BackupKind,LogicalBackup,Store},execution_policy::ExecutionLimits};
 use serde::Deserialize;
 use serde_json::{Value,json};
@@ -328,6 +329,17 @@ pub fn restore_services_scoped(c:&RestoreConfig,root:&Path,key:&Path,id:&str,con
 #[cfg(test)]
 mod service_restore_tests{
     use super::*;
+    #[test]fn restore_requires_explicit_single_job_and_thread(){
+        let mut v=json!({"endpoint":"https://kube.example.org","namespace":"new","token_file":"/private/token"});
+        let c:RestoreConfig=serde_json::from_value(v.clone()).unwrap();
+        assert!(c.validate().is_err());
+        v["limits"]=json!({"max_concurrent_jobs":1,"threads_per_job":1});
+        let c:RestoreConfig=serde_json::from_value(v.clone()).unwrap();
+        assert!(c.validate().is_ok());
+        v["limits"]["threads_per_job"]=json!(2);
+        let c:RestoreConfig=serde_json::from_value(v).unwrap();
+        assert!(c.validate().is_err());
+    }
     #[test]fn sanitize_and_reject_external_service(){
         let mut v=json!({"kind":"Service","metadata":{"name":"internal","namespace":"source","uid":"old","annotations":{"danger":"ignored"}},
             "spec":{"type":"ClusterIP","clusterIP":"10.0.0.1","selector":{"app":"demo"},"ports":[{"port":80,"targetPort":8080}]}});

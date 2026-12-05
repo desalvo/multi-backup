@@ -1,3 +1,8 @@
+## r414 — correct Kubernetes signed recovery fixture execution budget
+
+- Exact r412 47512168399/145649739497 compiled and tested the independent module, booted real 3-node Kind and passed B-In all six namespaced resource types, independent encrypted store restore and rejection cases. R-Out failed without receipt; restore fixture omitted limits and inherited global 4/4 defaults, which strict Config validation rejects. Supply explicit 1 job/1 thread plus bounded bandwidth/request rate, and assert missing limits denied before mutation. Unit test covers valid/invalid config. Exact follow-up CI pending.
+- No new READY claim; 284/284 candidate implementations, 278/284 admitted, 62/90 independent candidates, 28 static bridges, 160/284 READY. No merge or release.
+
 ## r413 — fix genuine HDFS privacy fixture daemon lifecycle
 
 - r411 HDFS matrix 47511816268: baseline 145648592405 and signed reads 145648592641 PASS. Native-r-out 145648592569 and write-candidates 145648592652 both passed original native R-Out then failed at disposable NameNode/DataNode restart before new candidate execution. Replace PID-wrapper restart with exact live Java main-class process scan in the isolated container, bounded stop and detached foreground daemon execution with separate logs, wait for real privacy NameNode and DataNode byte readback; never format or downgrade RPC privacy. HDFS write admission remains denied until exact positive candidate and broker lab.

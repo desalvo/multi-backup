@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r413",
+  "revision": "r414",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -415,7 +415,7 @@
       "static_execution_removed": true,
       "module": "rust/plugins/kubernetes",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "r412 independently signed Kubernetes module: B-In full bounded namespaced allowlist (Deployments, StatefulSets, Services, PVC manifests, Route and VM CRDs), paginated resourceVersion-consistent TLS export into authenticated chunk store; R-Out only sanitized internal ClusterIP Services into different namespace, dry-run/create-only and independent GET. No Secret API, workload start, PVC bytes or VM disks; manifest may contain inline sensitive fields and is encrypted. Core cluster_resources.rs is terminal denial; old broker admission name retained solely for catalog compatibility. Real Kind signed qualification pending; no OKD/KubeVirt controller claim.",
+      "dynamic_scope": "r412 independently signed Kubernetes module: B-In full bounded namespaced allowlist (Deployments, StatefulSets, Services, PVC manifests, Route and VM CRDs), paginated resourceVersion-consistent TLS export into authenticated chunk store; R-Out only sanitized internal ClusterIP Services into different namespace, dry-run/create-only and independent GET. No Secret API, workload start, PVC bytes or VM disks; manifest may contain inline sensitive fields and is encrypted. Core cluster_resources.rs is terminal denial; old broker admission name retained solely for catalog compatibility. Real Kind signed qualification pending; no OKD/KubeVirt controller claim. r412 B-In actual Kind full six-resource export, integrity and denied cases PASS (47512168399/145649739497); R-Out failed before positive receipt. r414 corrects explicit single-job/thread restore profile and tests omitted/invalid limits; full qualification pending.",
       "retired_legacy_admission_alias": true
     },
     {
