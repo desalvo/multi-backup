@@ -28,5 +28,27 @@ for id in iscsi fc lvm nvmeof;do
  for role in b-out r-in r-out;do if mb_task "$role" '{}' >/dev/null 2>&1;then echo "FAIL missing request $id $role";exit 1;fi;done
  if mb_task r-out "$(jq -n --arg r "$W/store" --arg k "$W/key" --arg d "$LOOP" --arg id "$(printf '%064d' 0)" '{root:$r,identity:$k,id:$id,destination:$d,confirm:"WRONG"}')" >/dev/null 2>&1;then echo "FAIL raw target $id";exit 1;fi
 done
+# Independently create typed encrypted fixture manifests to exercise the
+# offline R-Out route for every provider (not actual transport B-In).
+mkdir -m 700 "$W/typed-store"
+"$CLI" storage init --root "$W/typed-store" --recipient "$RECIPIENT" --chunk-mib 1 >/dev/null
+for id in iscsi fc lvm nvmeof;do
+ MB_TASK_ID="$id";MB_TASK_ROOT="$W/signed-$id"
+ case "$id" in
+  iscsi) member="$(printf '%s' iqn.2026-12.test:fixture|od -An -v -tx1|tr -d ' \n')/lun_0.raw";;
+  fc) member="0x1000000000000002/lun_0.raw";;
+  lvm) member="abcdef-abcd-abcd-abcd-abcd-abcd-abcdef/abcdef-abcd-abcd-abcd-abcd-abcd-abcdee.raw";;
+  nvmeof) member="$(printf '%s' nqn.2026-12.test:fixture|od -An -v -tx1|tr -d ' \n')/ns_1.raw";;
+ esac
+ mkdir -m 700 -p "$W/typed-$id/$(dirname "$member")"
+ cp "$W/fixture.img" "$W/typed-$id/$member"
+ "$CLI" plugins backup --input posix --output posix --source "$W/typed-$id" --root "$W/typed-store" --identity "$W/key" --namespace "$id" --label "typed offline fixture $id" --json > "$W/$id-typed.json"
+ BID=$(jq -er .id "$W/$id-typed.json")
+ req=$(jq -n --arg r "$W/typed-store" --arg k "$W/key" --arg i "$BID" --arg d "$W/restored-$id" --arg c "NEW-BLOCK-IMAGE:$id:$W/restored-$id" '{root:$r,identity:$k,id:$i,destination:$d,confirm:$c}')
+ mb_task r-out "$req" | jq -e '.verified and .create_only and .offline_image_only and (.block_device_written|not)'
+ cmp "$W/fixture.img" "$W/restored-$id/$id/$member"
+ if mb_task r-out "$req" >/dev/null 2>&1;then echo "FAIL duplicate typed restore $id";exit 1;fi
+done
 test "$(sha256sum "$W/fixture.img"|cut -d' ' -f1)" = "$SHA"
+echo 'PASS four signed SAN offline image restore routes from independent typed encrypted fixtures; no real FC fabric claim'
 echo 'PASS signed SAN transport negative boundaries; not actual SAN field acceptance'

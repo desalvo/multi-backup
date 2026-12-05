@@ -1,5 +1,5 @@
-//! Signed SAN bridge. Transport identity and topology validation are in the
-//! core native adapters; this is deliberately not automatic static fallback.
+//! Signed SAN provider implementations live in this module family.
+//! No native provider dispatch through the legacy core.
 //! R-Out is scoped to a new offline regular image, never raw device writes.
 use serde_json::Value;
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
@@ -9,8 +9,8 @@ type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 mod linux{
     use super::*;
     use crate::adapter::common as c;
-    use multi_backup_core::{block_archive,fc_snapshot,iscsi_snapshot,lvm_snapshot,nvmeof_snapshot,
-        execution_policy::ExecutionLimits,protected_config,chunk_store::{Store,BackupKind}};
+    use crate::{block_archive,fc_snapshot,iscsi_snapshot,lvm_snapshot,nvmeof_snapshot};
+    use multi_backup_core::{execution_policy::ExecutionLimits,protected_config,chunk_store::{Store,BackupKind}};
     use serde::Deserialize;
     use serde_json::json;
     use std::{fs,path::{Path,PathBuf}};

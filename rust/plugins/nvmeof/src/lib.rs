@@ -1,4 +1,19 @@
-//! Independent signed SAN provider bridge; offline recovery boundary.
+//! Independent signed SAN provider implementation; offline recovery boundary.
+#[cfg(target_os="linux")]
+#[path="../../san-common/iscsi_snapshot.rs"]
+mod iscsi_snapshot;
+#[cfg(target_os="linux")]
+#[path="../../san-common/fc_snapshot.rs"]
+mod fc_snapshot;
+#[cfg(target_os="linux")]
+#[path="../../san-common/lvm_snapshot.rs"]
+mod lvm_snapshot;
+#[cfg(target_os="linux")]
+#[path="../../san-common/nvmeof_snapshot.rs"]
+mod nvmeof_snapshot;
+#[cfg(target_os="linux")]
+#[path="../../san-common/block_archive.rs"]
+mod block_archive;
 const PROVIDER:&str="nvmeof";
 #[path="../../san-common/adapter.rs"]
 mod adapter;

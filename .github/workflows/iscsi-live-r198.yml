@@ -2,9 +2,12 @@ name: Multi Backup - real iSCSI target initiator pinned snapshot test
 on:
   workflow_call:
   push:
-    branches: ["feature/r198-iscsi-snapshot-native-field","feature/r211-provider-field-certification","feature/rc-provider-r250"]
+    branches: ["feature/**"]
     paths:
       - "rust/src/iscsi_snapshot.rs"
+      - "rust/plugins/san-common/**"
+      - "rust/plugins/iscsi/**"
+      - "scripts/ci/signed-san-live-roles.sh"
       - "rust/src/block_archive.rs"
       - "rust/src/iscsi_new_lun.rs"
       - "rust/src/bin/multi-backup-native.rs"
@@ -29,14 +32,19 @@ jobs:
           set -euo pipefail
           test "$RUNNER_ENVIRONMENT" = github-hosted
           sudo apt-get update -qq
-          sudo apt-get install -y tgt open-iscsi age jq xxd kmod e2fsprogs
+          sudo apt-get install -y tgt open-iscsi age jq xxd kmod e2fsprogs openssl
           bash -n scripts/ci/iscsi-live-r198.sh
       - name: Compile actual Rust plugin and run negative unit tests
         run: |
           cargo test --locked --manifest-path rust/Cargo.toml --lib iscsi_snapshot
           cargo test --locked --manifest-path rust/Cargo.toml --lib iscsi_new_lun
-          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-iscsi
+          cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-iscsi
+          bash -n scripts/ci/signed-san-live-roles.sh
       - name: Real network iSCSI kernel LUN and encrypted copy
+        env:
+          MB_SIGNED_SAN_LAB: "1"
         run: bash scripts/ci/iscsi-live-r198.sh
       - name: Record strict certification boundaries
         if: success()

@@ -1,3 +1,10 @@
+## r406 — independent signed SAN native implementation extraction and genuine four-role labs
+
+- Exact r405 CI 7/7 PASS: native network 47507932040, ext4 and eight modules 47507932050, CephFS Rook 47507931981, SSHFS 47507932062, native signed contract 47507932074, Rust 47507932006, documentation 47507932071. r401 34 PASS/2 superseded cancellations.
+- Extract iSCSI, Fibre Channel, LVM and NVMe-oF snapshot/attestation/offline restore and mounted encrypted archive code into san-common modules used directly by all four signed libraries. Core provider implementations no longer called by the signed SAN adapter. Exclude all raw write/provisioning methods from signed code. Keep the existing static core routes and historical fixtures until full migration, so no change to 61/90 independent operational candidates or 29 bridge count. Source duplication is transitional, not production completion.
+- Add actual signed four-role acceptance to genuine iSCSI and NVMe/TCP labs; independent raw/image and archive byte checks, wrong digest/key/confirmation and duplicates. Existing LVM signed lab preserved; independent typed encrypted offline R-Out for all four added to boundary fixture (not FC fabric qualification). Exact CI pending.
+- No new READY claim (160/284), no merge or release.
+
 ## r405 — fix fresh staging privacy and preserve verified r403 evidence
 
 - Exact r403 2676766d544f8da105a4785711d0b03a655cdf62 real network matrix 47507261760 5/5 PASS: NFS 145634268639, GlusterFS 145634268685 and GPFS NFS protocol compatibility 145634268659 actually returned EINVAL for native no-replace and completed auto reserved restore, independent bytes and collision controls. Samba 145634268487 and GPFS SMB compatibility 145634268678 used native rename and also passed forced reserved mode. POSIX ext4 47507261693/145634267557 PASS native and forced reserved, with seven cross-provider negatives. No IBM Storage Scale native claim. Rust focused PASS 47507261697. Record historical field evidence in migration inventory; no source-bound READY promotion from older code.

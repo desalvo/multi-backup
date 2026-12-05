@@ -127,6 +127,9 @@ if sudo "$CLI" plugins iscsi-output-backup --config "$WORK/archive.json" --sourc
 sudo jq '.device.device.expected_serial="wrong"' "$WORK/archive.json" > "$WORK/wrong-archive.json"
 sudo chown root:root "$WORK/wrong-archive.json";sudo chmod 0600 "$WORK/wrong-archive.json"
 if sudo "$CLI" plugins iscsi-output-restore --config "$WORK/wrong-archive.json" --filename fixture.tar.gz.age --identity "$WORK/identity" --destination "$WORK/wrong";then echo 'FAIL wrong serial';exit 1;fi
+if test "${MB_SIGNED_SAN_LAB:-}" = 1;then
+ sudo env RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_ACTIONS="$GITHUB_ACTIONS" bash scripts/ci/signed-san-live-roles.sh iscsi "$WORK/source.json" "$WORK/lun.img" "$WORK/archive.json" "$WORK/mount" "$WORK/archive-source"
+fi
 sudo umount "$WORK/mount"
 if sudo "$CLI" plugins iscsi-output-backup --config "$WORK/archive.json" --source "$WORK/archive-source" --filename unmounted.tar.gz.age --recipient "$RECIPIENT" --identity "$WORK/identity";then echo 'FAIL unmounted fallback';exit 1;fi
 test ! -e "$WORK/mount/unmounted.tar.gz.age"
