@@ -1,0 +1,63 @@
+name: Signed candidate package lifecycle matrix
+on:
+  push:
+    branches: ["feature/**"]
+    paths:
+      - "rust/plugins/**"
+      - "rust/src/dynamic_plugins.rs"
+      - "rust/src/bin/multi-backup-plugin-host.rs"
+      - "rust/Cargo.toml"
+      - "rust/Cargo.lock"
+      - "scripts/ci/signed-candidate-packages.py"
+      - ".github/workflows/signed-candidate-packages.yml"
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: mb-candidate-package-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        shard: [0, 1, 2, 3, 4, 5]
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 scripts/ci/signed-candidate-packages.py --arch "${{ matrix.arch }}" --shard "${{ matrix.shard }}" --output candidate-evidence
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidate-package-${{ matrix.arch }}-${{ matrix.shard }}
+          path: candidate-evidence/package-*.json
+          if-no-files-found: error
+          retention-days: 14
+  evidence:
+    needs: [package]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: candidate-package-*
+          path: candidate-shards
+      - run: python3 scripts/ci/signed-candidate-packages.py --input candidate-shards --output candidate-matrix
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: signed-candidate-package-matrix
+          path: candidate-matrix/candidate-package-matrix.json
+          if-no-files-found: error
+          retention-days: 30

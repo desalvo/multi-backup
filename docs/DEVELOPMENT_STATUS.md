@@ -1,3 +1,9 @@
+## r409 — complete r408 SAN evidence and all-provider package candidate qualification
+
+- Exact r408 six workflows PASS, including 14-job dynamic native module contract (47510015985), real signed iSCSI four roles (47510015923/145643059973), real signed NVMe/TCP four roles (47510016006/145642904462), real signed local LVM2 four roles and four typed offline images (47510015985/145642979569). FC actual fabric not claimed. Record source-bound lab scope in migration inventory.
+- Add native Linux x86_64/aarch64 6-shard-per-architecture matrix of all 90 module packages, exact inventory admitted roles, real Ed25519 signing, actual broker install/probe, byte matching, tampered signature/library, missing approval, duplicate, approved removal denial and revoked removal. Aggregate 180 exact per-module evidence rows by run/source/attempt; no private key or installable binary published. Disposable CI signer is not production release qualification. New workflow pending first execution.
+- Document distinct counts and policy; 282/284 internal implemented, 278/284 admitted, 61/90 independent candidates, 29 bridges, 160/284 last qualified READY. No production promotion, no main merge/tag/release.
+ 
 ## r408 — exclusive offline SAN publication and migration guard
 
 - Add shared atomic create-only publication for signed iSCSI/FC/LVM/NVMe-oF R-In and R-Out: private same-device stage, pinned parent/child directory descriptors, strict RENAME_NOREPLACE, postcommit identity check. No ordinary final rename or raw device write. Unit test creates an empty final target after initial check and proves its inode/content unchanged. Unsupported offline target clients deny rather than weaken atomicity.

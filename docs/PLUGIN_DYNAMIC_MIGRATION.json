@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r408",
+  "revision": "r409",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -326,8 +326,8 @@
       "migration": "dynamic_candidate_with_legacy_bridge",
       "static_execution_removed": false,
       "module": "rust/plugins/iscsi",
-      "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux typed native snapshot B-In, attested mounted archive B-Out/R-In, create-only offline image R-Out; no direct SAN write or cluster certification. Legacy execution remains. r406 signed native transport/snapshot/archive code extracted from core into san-common, raw block write/provisioning functions deliberately excluded from module. Legacy static commands remain pending routing migration; independent signed real iSCSI/NVMe and existing LVM labs, four offline typed R-Out fixture tests pending exact CI. r408 wraps signed R-In/R-Out offline directory publication in owner-private pinned staging and strict kernel no-replace rename, refuses existing/concurrent targets; no ordinary rename fallback. Static commands remain, exact tests pending."
+      "dynamic_field_evidence": "Exact r408 ba0f4156f8ca9d14e71c2195ef9d1541ed419feb run 47510015923 job 145643059973 PASS: genuine kernel target/initiator, signed four roles, independent original LUN and mounted archive bytes. No raw writes via signed task, legacy static paths remain; no production promotion.",
+      "dynamic_scope": "Linux typed native snapshot B-In, attested mounted archive B-Out/R-In, create-only offline image R-Out; no direct SAN write or cluster certification. Legacy execution remains. r406 signed native transport/snapshot/archive code extracted from core into san-common, raw block write/provisioning functions deliberately excluded from module. Legacy static commands remain pending routing migration; independent signed real iSCSI/NVMe and existing LVM labs, four offline typed R-Out fixture tests pending exact CI. r408 wraps signed R-In/R-Out offline directory publication in owner-private pinned staging and strict kernel no-replace rename, refuses existing/concurrent targets; no ordinary rename fallback. Static commands remain, exact tests pending. Exact r408 signed laboratory evidence PASS within recorded scope."
     },
     {
       "id": "fc",
@@ -341,8 +341,8 @@
       "migration": "dynamic_candidate_with_legacy_bridge",
       "static_execution_removed": false,
       "module": "rust/plugins/fc",
-      "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux typed native snapshot B-In, attested mounted archive B-Out/R-In, create-only offline image R-Out; no direct SAN write or cluster certification. Legacy execution remains. r406 signed native transport/snapshot/archive code extracted from core into san-common, raw block write/provisioning functions deliberately excluded from module. Legacy static commands remain pending routing migration; independent signed real iSCSI/NVMe and existing LVM labs, four offline typed R-Out fixture tests pending exact CI. r408 wraps signed R-In/R-Out offline directory publication in owner-private pinned staging and strict kernel no-replace rename, refuses existing/concurrent targets; no ordinary rename fallback. Static commands remain, exact tests pending."
+      "dynamic_field_evidence": "Exact r408 ba0f4156f8ca9d14e71c2195ef9d1541ed419feb run 47510015985 job 145642979569 PASS: signed typed offline image recovery and unrelated block device rejection; no real FC fabric B-In/B-Out/R-In acceptance. No raw writes via signed task, legacy static paths remain; no production promotion.",
+      "dynamic_scope": "Linux typed native snapshot B-In, attested mounted archive B-Out/R-In, create-only offline image R-Out; no direct SAN write or cluster certification. Legacy execution remains. r406 signed native transport/snapshot/archive code extracted from core into san-common, raw block write/provisioning functions deliberately excluded from module. Legacy static commands remain pending routing migration; independent signed real iSCSI/NVMe and existing LVM labs, four offline typed R-Out fixture tests pending exact CI. r408 wraps signed R-In/R-Out offline directory publication in owner-private pinned staging and strict kernel no-replace rename, refuses existing/concurrent targets; no ordinary rename fallback. Static commands remain, exact tests pending. Exact r408 signed laboratory evidence PASS within recorded scope."
     },
     {
       "id": "lvm",
@@ -356,8 +356,8 @@
       "migration": "dynamic_candidate_with_legacy_bridge",
       "static_execution_removed": false,
       "module": "rust/plugins/lvm",
-      "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux typed native snapshot B-In, attested mounted archive B-Out/R-In, create-only offline image R-Out; no direct SAN write or cluster certification. Legacy execution remains. r406 signed native transport/snapshot/archive code extracted from core into san-common, raw block write/provisioning functions deliberately excluded from module. Legacy static commands remain pending routing migration; independent signed real iSCSI/NVMe and existing LVM labs, four offline typed R-Out fixture tests pending exact CI. r408 wraps signed R-In/R-Out offline directory publication in owner-private pinned staging and strict kernel no-replace rename, refuses existing/concurrent targets; no ordinary rename fallback. Static commands remain, exact tests pending."
+      "dynamic_field_evidence": "Exact r408 ba0f4156f8ca9d14e71c2195ef9d1541ed419feb run 47510015985 job 145642979569 PASS: genuine local LVM2 snapshot and ext4 archive, signed four roles, independent content and denial checks. No raw writes via signed task, legacy static paths remain; no production promotion.",
+      "dynamic_scope": "Linux typed native snapshot B-In, attested mounted archive B-Out/R-In, create-only offline image R-Out; no direct SAN write or cluster certification. Legacy execution remains. r406 signed native transport/snapshot/archive code extracted from core into san-common, raw block write/provisioning functions deliberately excluded from module. Legacy static commands remain pending routing migration; independent signed real iSCSI/NVMe and existing LVM labs, four offline typed R-Out fixture tests pending exact CI. r408 wraps signed R-In/R-Out offline directory publication in owner-private pinned staging and strict kernel no-replace rename, refuses existing/concurrent targets; no ordinary rename fallback. Static commands remain, exact tests pending. Exact r408 signed laboratory evidence PASS within recorded scope."
     },
     {
       "id": "nvmeof",
@@ -371,8 +371,8 @@
       "migration": "dynamic_candidate_with_legacy_bridge",
       "static_execution_removed": false,
       "module": "rust/plugins/nvmeof",
-      "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux typed native snapshot B-In, attested mounted archive B-Out/R-In, create-only offline image R-Out; no direct SAN write or cluster certification. Legacy execution remains. r406 signed native transport/snapshot/archive code extracted from core into san-common, raw block write/provisioning functions deliberately excluded from module. Legacy static commands remain pending routing migration; independent signed real iSCSI/NVMe and existing LVM labs, four offline typed R-Out fixture tests pending exact CI. r408 wraps signed R-In/R-Out offline directory publication in owner-private pinned staging and strict kernel no-replace rename, refuses existing/concurrent targets; no ordinary rename fallback. Static commands remain, exact tests pending."
+      "dynamic_field_evidence": "Exact r408 ba0f4156f8ca9d14e71c2195ef9d1541ed419feb run 47510016006 job 145642904462 PASS: genuine NVMe/TCP kernel target/initiator, signed four roles, independent namespace and mounted archive bytes. No raw writes via signed task, legacy static paths remain; no production promotion.",
+      "dynamic_scope": "Linux typed native snapshot B-In, attested mounted archive B-Out/R-In, create-only offline image R-Out; no direct SAN write or cluster certification. Legacy execution remains. r406 signed native transport/snapshot/archive code extracted from core into san-common, raw block write/provisioning functions deliberately excluded from module. Legacy static commands remain pending routing migration; independent signed real iSCSI/NVMe and existing LVM labs, four offline typed R-Out fixture tests pending exact CI. r408 wraps signed R-In/R-Out offline directory publication in owner-private pinned staging and strict kernel no-replace rename, refuses existing/concurrent targets; no ordinary rename fallback. Static commands remain, exact tests pending. Exact r408 signed laboratory evidence PASS within recorded scope."
     },
     {
       "id": "proxmox",
