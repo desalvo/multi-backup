@@ -304,3 +304,8 @@ fi
 echo 'PASS genuine SSHFS B-Out encrypted archive, remote readback and create-only age recovery'
 
 echo "PASS genuine FUSE SSHFS RO source -> Rust age store -> isolated RW SSHFS restore, strict mount type and no overwrite"
+
+# Signed tree publication on the actual SSHFS mount, not the static route.
+test "${RUNNER_ENVIRONMENT:-}" = github-hosted
+chmod 700 "$WORK/remote-rw"
+MB_DISPOSABLE_MOUNTED_LAB=YES_ISOLATED_HOSTED_FIXTURE bash scripts/ci/signed-mounted-remote-tree.sh sshfs "$WORK/mount-ro" "$WORK/mount-rw" "$WORK" scp-sftp.dat "$(realpath "$CLI")" "$(realpath rust/target/debug/multi-backup-plugin-host)" "$(realpath rust/target/release/libmulti_backup_plugin_sshfs.so)" "$(realpath scripts/ci/signed-task-fixture.sh)"

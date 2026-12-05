@@ -22,6 +22,9 @@ on:
       - 'rust/Cargo.toml'
       - 'rust/Cargo.lock'
       - 'scripts/test-real-ssh-sshfs.sh'
+      - 'scripts/ci/signed-mounted-remote-tree.sh'
+      - 'rust/plugins/mounted-tree-common/**'
+      - 'rust/plugins/sshfs/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -57,8 +60,12 @@ jobs:
       - name: Install OpenSSH server, SSHFS, FUSE and Rust age helpers
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y openssh-client openssh-server sshfs fuse3 age jq
+          sudo apt-get install -y openssh-client openssh-server sshfs fuse3 age jq openssl
       - name: Build actual native Rust plugin
-        run: cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
+        run: |
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-sshfs
+          cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-sshfs
+          bash -n scripts/ci/signed-mounted-remote-tree.sh
       - name: Test genuine SSHFS input/restore and encrypted B-Out with age readback
         run: bash scripts/test-real-ssh-sshfs.sh sshfs

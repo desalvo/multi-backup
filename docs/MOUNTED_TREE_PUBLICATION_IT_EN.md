@@ -54,3 +54,18 @@ Failures or crashes may retain incomplete/uncertain destinations; no
 automatic cleanup, overwrite or resume. Inspect and choose a new name.
 The marker name is reserved at the restored root. No full metadata,
 failover, or compromised server guarantee.
+
+## Limiti aggiuntivi / Additional boundaries
+
+Il client deve supportare anche la sincronizzazione dei file e delle
+directory; gli errori non sono ignorati. Una terminazione forzata può
+lasciare staging in chiaro nella share privata: l'operatore deve
+ispezionarlo e rimuoverlo in sicurezza, senza considerarlo un risultato
+completo. Il processo di restore non può promettere il cleanup dopo
+SIGKILL o perdita del server.
+
+File and directory synchronization must also be supported; errors are
+not ignored. A forced termination can leave plaintext staging within
+the private share: inspect and securely remove it manually, never treat
+it as a completed restore. Cleanup cannot be guaranteed after SIGKILL
+or server loss.

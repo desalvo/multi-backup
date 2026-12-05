@@ -76,10 +76,14 @@ mod linux{
   anchored_dir(parent,name,&dir,id)?;
   Ok(dir)
  }
- fn file_digest(mut f:File)->Res<(u64,[u8;32])>{
+ fn file_digest(mut f:File,expected:u64)->Res<(u64,[u8;32])>{
+  if f.metadata()?.len()!=expected{return Err("Tree member length changed before readback".into());}
   let mut h=Sha256::new();let mut bytes=0u64;let mut buf=Zeroizing::new([0u8;65536]);
   loop{let n=f.read(&mut buf[..])?;if n==0{break;}
-   bytes=bytes.checked_add(n as u64).ok_or("Tree member size overflow")?;h.update(&buf[..n]);}
+   bytes=bytes.checked_add(n as u64).ok_or("Tree member size overflow")?;
+   if bytes>expected{return Err("Tree member grew during readback".into());}
+   h.update(&buf[..n]);}
+  if bytes!=expected||f.metadata()?.len()!=expected{return Err("Tree member length changed during readback".into());}
   Ok((bytes,h.finalize().into()))
  }
  fn regular_read(path:&Path,id:u64)->Res<File>{
@@ -105,9 +109,14 @@ mod linux{
   if bytes!=expected{return Err("Staged tree member changed".into());}
   output.sync_all()?;
   let checked=regular_read(&target,id)?;
-  if !same_object(&output,&checked)?{return Err("Restored file identity changed".into());}
+  let source_again=regular_read(&source,id)?;
+  if !same_object(&output,&checked)?||!same_object(&input,&source_again)?{
+   return Err("Staged or restored file identity changed".into());
+  }
+  let m=checked.metadata()?;
+  if m.uid()!=unsafe{libc::geteuid()}||m.mode()&0o077!=0{return Err("Restored file permissions changed".into());}
   let digest:[u8;32]=h.finalize().into();
-  if file_digest(checked)?!=(bytes,digest)||file_digest(regular_read(&source,id)?)? !=(bytes,digest){
+  if file_digest(checked,bytes)?!=(bytes,digest)||file_digest(source_again,bytes)? !=(bytes,digest){
    return Err("Independent tree member readback differs".into());
   }
   Ok(())
@@ -130,7 +139,10 @@ mod linux{
    }else{return Err("Staging contains nonregular member".into());}
    names=names.checked_add(1).ok_or("Tree entry count overflow")?;
   }
-  if fs::read_dir(fd_path(dst))?.count()!=names{return Err("Unexpected restored directory entries".into());}
+  let actual=fs::read_dir(fd_path(dst))?.try_fold(0usize,|n,entry|{
+   entry?;n.checked_add(1).ok_or_else(||std::io::Error::other("Directory entry count overflow"))
+  })?;
+  if actual!=names{return Err("Unexpected restored directory entries".into());}
   dst.sync_all()?;Ok(files)
  }
  fn publish_reserved(mount:&Mount,staged:&File,name:&str,count:usize)->Res<()>{
@@ -139,9 +151,7 @@ mod linux{
   // Shared writable namespaces or a hostile same-UID/server admin are
   // outside this protocol. A failed reservation is never reopened.
   private_fd(&mount.dir,id)?;private_fd(staged,id)?;
-  if fs::symlink_metadata(fd_path(staged).join(COMPLETE)).is_ok(){
-   return Err("Backup contains reserved completion name".into());
-  }
+  c::absent(&fd_path(staged).join(COMPLETE))?;
   mount.recheck()?;
   let target=mkdir_exclusive(&mount.dir,OsStr::new(name),id)?;
   // Never delete or resume a partial destination: after a crash/error the
@@ -285,6 +295,63 @@ mod linux{
        "completion_marker":if reserved{Some(COMPLETE)}else{None}}))
    }
    _=>Err("Tree operation supports B-In or R-Out only".into())
+  }
+ }
+ #[cfg(test)]
+ mod reservation_tests{
+  use super::*;
+  use std::{os::unix::fs::{symlink,PermissionsExt},sync::{Arc,Barrier}};
+  #[test]
+  fn exclusive_reservation_never_reopens_existing_or_symlink(){
+   let temp=tempfile::tempdir().unwrap();
+   let parent=directory(temp.path()).unwrap();let id=descriptor_id(&parent).unwrap();
+   let target=mkdir_exclusive(&parent,OsStr::new("new"),id).unwrap();
+   let original=target.metadata().unwrap().ino();
+   assert!(mkdir_exclusive(&parent,OsStr::new("new"),id).is_err());
+   assert_eq!(fs::metadata(temp.path().join("new")).unwrap().ino(),original);
+   symlink(temp.path().join("new"),temp.path().join("link")).unwrap();
+   assert!(mkdir_exclusive(&parent,OsStr::new("link"),id).is_err());
+   fs::set_permissions(temp.path(),fs::Permissions::from_mode(0o755)).unwrap();
+   assert!(mkdir_exclusive(&parent,OsStr::new("shared"),id).is_err());
+   assert!(!temp.path().join("shared").exists());
+   fs::set_permissions(temp.path(),fs::Permissions::from_mode(0o700)).unwrap();
+  }
+  #[test]
+  fn concurrent_mkdir_has_exactly_one_winner(){
+   let temp=tempfile::tempdir().unwrap();
+   let parent=Arc::new(directory(temp.path()).unwrap());let id=descriptor_id(&parent).unwrap();
+   let barrier=Arc::new(Barrier::new(2));
+   let run=|p:Arc<File>,b:Arc<Barrier>|std::thread::spawn(move||{
+    b.wait();mkdir_exclusive(&p,OsStr::new("one"),id).is_ok()
+   });
+   let a=run(parent.clone(),barrier.clone());let b=run(parent,barrier);
+   assert_ne!(a.join().unwrap(),b.join().unwrap());
+   assert_eq!(fs::read_dir(temp.path()).unwrap().count(),1);
+  }
+  #[test]
+  fn copy_readback_and_collision_leave_no_completion_marker(){
+   let temp=tempfile::tempdir().unwrap();
+   let parent=directory(temp.path()).unwrap();let id=descriptor_id(&parent).unwrap();
+   let src=mkdir_exclusive(&parent,OsStr::new("src"),id).unwrap();
+   let dst=mkdir_exclusive(&parent,OsStr::new("dst"),id).unwrap();
+   let nested=mkdir_exclusive(&src,OsStr::new("nested"),id).unwrap();
+   fs::write(fd_path(&nested).join("proof"),b"verified tree bytes").unwrap();
+   fs::write(fd_path(&src).join("empty"),b"").unwrap();
+   assert_eq!(copy_tree(&src,&dst,id,0).unwrap(),2);
+   assert_eq!(fs::read(fd_path(&dst).join("nested/proof")).unwrap(),b"verified tree bytes");
+   assert!(copy_tree(&src,&dst,id,0).is_err());
+   assert!(!fd_path(&dst).join(COMPLETE).exists());
+   assert_eq!(fs::read(fd_path(&dst).join("nested/proof")).unwrap(),b"verified tree bytes");
+   let rejected=mkdir_exclusive(&parent,OsStr::new("rejected"),id).unwrap();
+   symlink(fd_path(&nested).join("proof"),fd_path(&src).join("hostile")).unwrap();
+   assert!(copy_tree(&src,&rejected,id,0).is_err());
+   assert!(!fd_path(&rejected).join(COMPLETE).exists());
+   assert!(rejected.metadata().unwrap().is_dir());
+   fs::remove_file(fd_path(&src).join("hostile")).unwrap();
+   mkdir_exclusive(&src,OsStr::new(COMPLETE),id).unwrap();
+   let collision=mkdir_exclusive(&parent,OsStr::new("collision"),id).unwrap();
+   assert!(copy_tree(&src,&collision,id,0).is_err());
+   assert!(!fd_path(&collision).join(COMPLETE).exists());
   }
  }
 }
