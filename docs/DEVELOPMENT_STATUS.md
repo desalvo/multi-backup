@@ -1,3 +1,9 @@
+## r402 — real hypervisor field scripts require independent signed approval
+
+- Eliminate obsolete static CLI use from manually approved physical oVirt and VMware lab scripts. Both now require a preinstalled signed module in the provider-specific signed-runtime, an owner-only exact policy and private request staging, a compiled artifact identical to the approved installed library, b-in/r-out approval, verified broker execution with 1800s ceiling. No self-enrollment, no ephemeral signer on physical hosts, no implicit auto-install, no retries or static fallback.
+- Existing self-hosted/non-root/explicit environment/sentinel/source and isolated target guards preserved. oVirt uses signed create-only offline disk R-Out for positive and wrong-key/duplicate denial. Hosted jobs test refusal and script syntax; actual vendor lab still requires an independently approved module and dedicated hardware, not executed or claimed READY. Manual operator must provision the signed-runtime directory, policy and package externally before dispatch.
+- r401 exact candidate CI in progress; 61/90 independent candidates, 29 operational bridges, 160/284 last qualified READY. No merge/release.
+
 ## r401 — independent VMware OVF provider and signed hypervisor lab routing
 
 - r400 checked 33 distinct source pins for four refreshed READY evidence records against the exact Git tree; all matched. r401 extracts native VMware OVF/govc implementation into independent Linux plugin and retires all three static core paths with terminal tombstones. Add explicit signed fingerprinted offline-package-v1 B-In, existing role-scoped export and new VM import R-Out; preserve offline-only/provenance/boot limitation fields. Remove VMware branches from shared adapter; broker historical alias is non-operational, retained for source pins, pending common broker migration.
