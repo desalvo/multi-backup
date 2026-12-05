@@ -7,6 +7,7 @@ CLI="$(realpath rust/target/debug/multi-backup-native)"
 W=$(mktemp -d)
 M="$W/mount";LOOP=""
 cleanup(){
+ if declare -F mb_server_stop >/dev/null;then mb_server_stop;fi
  if mountpoint -q "$M";then sudo umount "$M";fi
  if [ -n "$LOOP" ];then sudo losetup -d "$LOOP";fi
  if [ -d "$M" ];then sudo chmod 0700 "$M";sudo chown "$(id -u):$(id -g)" "$M";fi
@@ -31,39 +32,44 @@ age-keygen -o "$W/key" >/dev/null 2>&1
 age-keygen -o "$W/wrong-key" >/dev/null 2>&1
 dd if=/dev/urandom of="$M/source.bin" bs=1M count=2 status=none
 SHA=$(sha256sum "$M/source.bin" | cut -d' ' -f1);BYTES=$(stat -c %s "$M/source.bin")
+source scripts/ci/signed-task-fixture.sh
+source scripts/ci/signed-admin-media-fixture.sh
+MB_TASK_ROOT="$W"; MB_TASK_ID=removable
+MB_TASK_HOST="$(realpath rust/target/debug/multi-backup-plugin-host)"
+mb_sign_fixture removable rust/target/release/libmulti_backup_plugin_removable.so "$W"
+POSITIVE_RUNNER=mb_task
+if [ "${MB_HARDENED_TEST:-0}" = 1 ];then
+ mb_server_start
+ POSITIVE_RUNNER=mb_media_task
+fi
 backup(){
- "$CLI" plugins media-file-backup --config "$1" --filename source.bin --expected-bytes "$BYTES" \
- --expected-sha256 "$2" --recipient "$(age-keygen -y "$W/key")" --destination "$W/source.age" --json
+ "${MB_TASK_RUNNER:-mb_task}" b-in "$(jq -n --arg profile "$1" --argjson bytes "$BYTES" --arg sha "$2" --arg recipient "$(age-keygen -y "$W/key")" --arg destination "$W/source.age" '{profile:$profile,filename:"source.bin",bytes:$bytes,sha256:$sha,recipient:$recipient,destination:$destination}')"
 }
 if backup "$W/wrong.json" "$SHA" >/dev/null 2>&1;then echo 'FAIL wrong UUID';exit 1;fi
 if backup "$W/media.json" "$(printf '%064d' 0)" >/dev/null 2>&1;then echo 'FAIL wrong SHA';exit 1;fi
 test ! -e "$W/source.age"
-backup "$W/media.json" "$SHA" > "$W/bin.json"
+MB_TASK_RUNNER="$POSITIVE_RUNNER" backup "$W/media.json" "$SHA" > "$W/bin.json"
 age -d -i "$W/key" "$W/source.age" | cmp "$M/source.bin" -
 if backup "$W/media.json" "$SHA" >/dev/null 2>&1;then echo 'FAIL duplicate B-In';exit 1;fi
 CSHA=$(sha256sum "$W/source.age" | cut -d' ' -f1);CBYTES=$(stat -c %s "$W/source.age")
 upload(){
- "$CLI" plugins media-archive-upload --config "$W/media.json" --filename archive-test.age \
- --archive "$W/source.age" --identity "$1" --expected-bytes "$CBYTES" --expected-sha256 "$CSHA" \
- --confirm-target "NEW-MEDIA:$UUID:archive-test.age" --json
+ "${MB_TASK_RUNNER:-mb_task}" b-out "$(jq -n --arg profile "$W/media.json" --arg archive "$W/source.age" --arg identity "$1" --argjson bytes "$CBYTES" --arg sha "$CSHA" --arg confirm "NEW-MEDIA:$UUID:archive-test.age" '{profile:$profile,filename:"archive-test.age",archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:$confirm}')"
 }
 if upload "$W/wrong-key" >/dev/null 2>&1;then echo 'FAIL wrong archive key';exit 1;fi
-upload "$W/key" > "$W/bout.json"
+MB_TASK_RUNNER="$POSITIVE_RUNNER" upload "$W/key" > "$W/bout.json"
 cmp "$M/archive-test.age" "$W/source.age"
 if upload "$W/key" >/dev/null 2>&1;then echo 'FAIL duplicate B-Out';exit 1;fi
 recover(){
- "$CLI" plugins media-archive-recover --config "$W/media.json" --filename archive-test.age \
- --expected-bytes "$CBYTES" --expected-sha256 "$CSHA" --identity "$1" --destination "$W/recovered.age" --json
+ "${MB_TASK_RUNNER:-mb_task}" r-in "$(jq -n --arg profile "$W/media.json" --argjson bytes "$CBYTES" --arg sha "$CSHA" --arg identity "$1" --arg destination "$W/recovered.age" '{profile:$profile,filename:"archive-test.age",bytes:$bytes,sha256:$sha,identity:$identity,destination:$destination}')"
 }
 if recover "$W/wrong-key" >/dev/null 2>&1;then echo 'FAIL wrong recovery identity';exit 1;fi
 test ! -e "$W/recovered.age"
-recover "$W/key" > "$W/rin.json"
+MB_TASK_RUNNER="$POSITIVE_RUNNER" recover "$W/key" > "$W/rin.json"
 cmp "$W/source.age" "$W/recovered.age"
 restore(){
- "$CLI" plugins media-file-restore --config "$W/media.json" --filename "$1" --archive "$W/recovered.age" \
- --identity "$W/key" --expected-bytes "$BYTES" --expected-sha256 "$SHA" --confirm-target "NEW-MEDIA:$UUID:$1" --json
+ "${MB_TASK_RUNNER:-mb_task}" r-out "$(jq -n --arg profile "$W/media.json" --arg filename "$1" --arg archive "$W/recovered.age" --arg identity "$W/key" --argjson bytes "$BYTES" --arg sha "$SHA" --arg confirm "NEW-MEDIA:$UUID:$1" '{profile:$profile,filename:$filename,archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:$confirm}')"
 }
-restore restored-data.bin > "$W/rout.json"
+MB_TASK_RUNNER="$POSITIVE_RUNNER" restore restored-data.bin > "$W/rout.json"
 cmp "$M/source.bin" "$M/restored-data.bin"
 if restore restored-data.bin >/dev/null 2>&1;then echo 'FAIL duplicate R-Out';exit 1;fi
 set +e
@@ -82,3 +88,5 @@ cmp "$M/archive-test.age" "$W/source.age"
 if restore restored-readonly.bin >/dev/null 2>&1;then echo 'FAIL RO media accepted write';exit 1;fi
 test ! -e "$M/restored-readonly.bin"
 echo 'PASS genuine mounted ext4 loop-backed media all four roles, UUID/key/hash, create-only race, missing and RO rejection, independent remount readback; not USB or partition-management certification'
+
+if [ "${MB_HARDENED_TEST:-0}" = 1 ];then mb_server_stop;fi

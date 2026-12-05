@@ -4,8 +4,9 @@ on:
   push:
     branches: ["feature/**"]
     paths:
-      - 'rust/src/database.rs'
-      - 'rust/src/oracle_rman.rs'
+      - 'rust/plugins/oracle/**'
+      - 'scripts/ci/oracle-dynamic-call.sh'
+      - 'scripts/ci/signed-task-fixture.sh'
       - 'rust/src/archive.rs'
       - 'rust/Cargo.toml'
       - 'rust/Cargo.lock'
@@ -29,7 +30,10 @@ jobs:
           sudo apt-get install -y age jq openssl
           bash -n scripts/test-oracle-free-container.sh
       - name: Compile exact PR Rust native executable
-        run: cargo build --manifest-path rust/Cargo.toml --release --bin multi-backup-native
+        run: |
+          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-oracle
+          cargo build --locked --manifest-path rust/Cargo.toml --release --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo build --locked --manifest-path rust/Cargo.toml --release -p multi-backup-plugin-oracle
       - name: Oracle Database Free authentic RMAN PDB backup and encrypted roundtrip
         run: bash scripts/test-oracle-free-container.sh
       - name: Record precise qualification scope

@@ -6,6 +6,9 @@ on:
     branches: ["feature/**", "!feature/r218-mobile-clients"]
     paths:
       - "rust-server/src/cluster.rs"
+      - "rust-server/src/cluster_reconcile.rs"
+      - "rust/src/cluster_offline.rs"
+      - "scripts/ci/cluster-db-ha-live.sh"
       - "rust-server/src/live_pg_acceptance.rs"
       - "rust-server/src/agent_registry.rs"
       - "rust-server/src/internal_db_backup.rs"
@@ -47,4 +50,5 @@ jobs:
           MULTI_BACKUP_TEST_PG_DSN: postgresql://mb_live:local_ci_only@127.0.0.1:5432/mb_ci?sslmode=disable
         run: |
           set -euo pipefail
-          cargo test --manifest-path rust-server/Cargo.toml real_pg_ -- --ignored --test-threads=1 --nocapture
+          # Physical standby tests have their own isolated fixture in Rust focused CI.
+          cargo test --locked --manifest-path rust-server/Cargo.toml real_pg_ -- --ignored --test-threads=1 --nocapture

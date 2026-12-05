@@ -1,0 +1,47 @@
+name: Multi Backup - ten bounded native artifact handoffs
+on:
+  push:
+    branches: ["feature/**"]
+    paths:
+      - "rust/plugins/bounded-artifact-common/**"
+      - "rust/plugins/opensearch/**"
+      - "rust/plugins/cassandra/**"
+      - "rust/plugins/influxdb/**"
+      - "rust/plugins/openstack/**"
+      - "rust/plugins/hyperv/**"
+      - "rust/plugins/xen/**"
+      - "rust/plugins/container/**"
+      - "rust/plugins/registry/**"
+      - "rust/plugins/bitbucket/**"
+      - "rust/plugins/imap/**"
+      - "rust/plugins/forge-archive-common/**"
+      - "rust/plugins/database-snapshot-common/**"
+      - "rust/src/dynamic_plugins.rs"
+      - "rust/src/dynamic_task.rs"
+      - "rust/Cargo.toml"
+      - "rust/Cargo.lock"
+      - "scripts/ci/bounded-artifact-*"
+      - "scripts/ci/signed-task-fixture.sh"
+      - "scripts/ci/signed-admin-task-fixture.sh"
+      - "scripts/ci/signed-admin-media-fixture.sh"
+      - ".github/workflows/bounded-artifact-live.yml"
+permissions:
+  contents: read
+jobs:
+  artifacts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age jq openssl util-linux curl python3-argon2 qemu-utils git
+      - run: bash -n scripts/ci/bounded-artifact-live.sh && python3 -m py_compile scripts/ci/bounded-artifact-fixture.py
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+      - run: cargo build --locked --manifest-path rust-server/Cargo.toml --bin multi-backup-server
+      - run: cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-opensearch -p multi-backup-plugin-cassandra -p multi-backup-plugin-influxdb -p multi-backup-plugin-openstack -p multi-backup-plugin-hyperv -p multi-backup-plugin-xen -p multi-backup-plugin-container -p multi-backup-plugin-registry -p multi-backup-plugin-bitbucket -p multi-backup-plugin-imap
+      - run: cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-opensearch -p multi-backup-plugin-cassandra -p multi-backup-plugin-influxdb -p multi-backup-plugin-openstack -p multi-backup-plugin-hyperv -p multi-backup-plugin-xen -p multi-backup-plugin-container -p multi-backup-plugin-registry -p multi-backup-plugin-bitbucket -p multi-backup-plugin-imap
+      - run: |
+          for provider in opensearch cassandra influxdb openstack hyperv xen container registry bitbucket imap; do
+            bash scripts/ci/bounded-artifact-live.sh "$provider"
+          done

@@ -339,7 +339,11 @@ impl Client {
     fn download(&self,key:&str,version:Option<&str>,dest:&Path,max_bytes:u64) -> Result<()> {
         if fs::symlink_metadata(dest).is_ok() {return Err("Refusing to overwrite downloaded ciphertext".into());}
         let query=version.map(|v|vec![("versionId",v)]).unwrap_or_default();
-        let response=self.sign("GET",Some(key),&query,&[],EMPTY_HASH)?.call()?;
+        let response=self.sign("GET",Some(key),&query,&[],EMPTY_HASH)?.set("Accept-Encoding","identity").call()?;
+        if response.status()!=200||version.is_some_and(|v|response.header("x-amz-version-id")!=Some(v))||
+           response.header("Content-Range").is_some()||response.header("Content-Encoding").is_some_and(|v|!v.eq_ignore_ascii_case("identity")){
+            return Err("S3 download returned unexpected version or content encoding".into());
+        }
         let mut out=fs::OpenOptions::new().write(true).create_new(true).open(dest)?;
         let mut src=response.into_reader().take(max_bytes.saturating_add(1));
         let copied=std::io::copy(&mut src,&mut out)?;
@@ -520,6 +524,9 @@ pub fn backup(config:&Config,source:&Path)->Result<Record> {
 }
 pub fn backup_for_role(config:&Config,source:&Path,role:CredentialRole)->Result<Record>{
     let client=Client::new_for(config,role)?;
+    backup_client(config,source,&client)
+}
+fn backup_client(config:&Config,source:&Path,client:&Client)->Result<Record>{
     client.preflight()?;
     let meta=fs::symlink_metadata(source)?;
     if !meta.file_type().is_dir() || meta.file_type().is_symlink(){
@@ -544,7 +551,7 @@ pub fn backup_for_role(config:&Config,source:&Path,role:CredentialRole)->Result<
     // Never report success solely from a 200 PUT: prove the exact immutable
     // manifest version can be read back and BOTH versions still have the
     // claimed COMPLIANCE retention. No mutable LIST or current-version read.
-    let verified=read_record(&client,&id,Some(&v))?;
+    let verified=read_record(client,&id,Some(&v))?;
     if verified.archive_version!=record.archive_version ||
        verified.sha256!=record.sha256 || verified.bytes!=record.bytes ||
        verified.files!=record.files || verified.retain_until!=record.retain_until {
@@ -552,6 +559,43 @@ pub fn backup_for_role(config:&Config,source:&Path,role:CredentialRole)->Result<
     }
     record.manifest_version=Some(v);
     Ok(record)
+}
+/// Explicit, operation-scoped WORM client. The same role capability gate
+/// applies as in the historical environment-backed client. Never import
+/// ambient credentials or fall back to the local append-only vault.
+pub struct ScopedWormClient{client:Client}
+impl ScopedWormClient{
+    pub fn new(cfg:&Config,access:&str,secret:&str,token:Option<&str>,role:CredentialRole)->Result<Self>{
+        cfg.validate()?;
+        let safe=|s:&str|!s.is_empty()&&s.len()<=8192&&s.bytes().all(|b|b.is_ascii_graphic());
+        if cfg.allow_loopback_http_for_testing||Url::parse(&cfg.endpoint)?.scheme()!="https"||
+            cfg.retention_days<1||role==CredentialRole::Ambient||!safe(access)||!safe(secret)||token.is_some_and(|t|!safe(t)){
+            return Err("Explicit HTTPS WORM authority and scoped role required".into());
+        }
+        Ok(Self{client:Client{cfg:cfg.clone(),access:access.into(),secret:secret.into(),token:token.map(str::to_owned),role}})
+    }
+    pub fn backup(&self,source:&Path)->Result<Record>{
+        if self.client.role!=CredentialRole::WormWriter{return Err("WORM writer role required".into())}
+        backup_client(&self.client.cfg,source,&self.client)
+    }
+    pub fn recover(&self,pin:&Record,identity:&Path,destination:&Path)->Result<Record>{
+        if self.client.role!=CredentialRole::WormRecovery||fs::symlink_metadata(destination).is_ok()||
+            pin.schema!=1||pin.bytes==0||pin.files==0||pin.sha256.len()!=64||
+            !pin.sha256.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f')){
+            return Err("Exact WORM receipt and new recovery directory required".into());
+        }
+        let version=pin.manifest_version.as_deref().filter(|v|!v.is_empty()&&v.len()<=512&&*v!="null"&&v.bytes().all(|b|b.is_ascii_graphic()&&b!=b'/'&&b!=b'\\')).ok_or("Missing pinned WORM manifest version")?;
+        let record=read_record(&self.client,&pin.id,Some(version))?;
+        if record.archive_key!=pin.archive_key||record.archive_version!=pin.archive_version||
+           record.bytes!=pin.bytes||record.sha256!=pin.sha256||record.files!=pin.files||record.retain_until!=pin.retain_until||
+           utc_time::parse(&record.retain_until)?<=utc_time::now(){
+            return Err("WORM immutable receipt mismatch or retention expired".into());
+        }
+        let temp=tempfile::tempdir()?;let file=staged(&self.client,&record,temp.path())?;
+        if archive::verify(&file,identity)?!=record.files{return Err("WORM archive membership mismatch".into())}
+        if archive::extract(&file,identity,destination)?.len()!=record.files{return Err("Incomplete WORM extraction".into())}
+        Ok(record)
+    }
 }
 fn read_record(client:&Client,id:&str,requested:Option<&str>)->Result<Record>{
     if id.len()!=32 || !id.bytes().all(|c|c.is_ascii_hexdigit()&&!c.is_ascii_uppercase()){
@@ -776,5 +820,79 @@ mod tests {
         assert_eq!(hex_sha(b"hello"),"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824");
         assert!(valid_key("snapshots/0a.tar.gz.age"));
         assert!(!valid_key("../hidden"));
+    }
+}
+
+// Signed task exact-object bridge. No AWS_* lookup, credential mutation,
+// unversioned GET, deletion, or automatic fallback to the legacy scheduler.
+pub struct SignedFileClient { client:Client,write:bool }
+impl SignedFileClient {
+    pub fn new(cfg:&Config,access:&str,secret:&str,token:Option<&str>,write:bool)->Result<Self>{
+        cfg.validate()?;
+        let safe=|s:&str|!s.is_empty()&&s.len()<=8192&&s.bytes().all(|b|b.is_ascii_graphic());
+        if !safe(access)||!safe(secret)||token.is_some_and(|s|!safe(s)){
+            return Err("Explicit scoped S3 credentials required".into());
+        }
+        Ok(Self{client:Client{cfg:cfg.clone(),access:access.into(),secret:secret.into(),
+            token:token.map(str::to_owned),role:CredentialRole::Ambient},write})
+    }
+    pub fn confirm(&self,name:&str)->String{
+        let cfg=&self.client.cfg;format!("NEW-S3:{}:{}:{}",cfg.endpoint,cfg.bucket,cfg.object_key(name))
+    }
+    fn versioned_get(&self,name:&str,version:&str,bytes:u64)->Result<ureq::Response>{
+        check_pinned_s3_source(name,version,EMPTY_HASH)?;
+        if version=="null"||bytes==0||bytes>16*1024*1024{return Err("Exact immutable bounded object required".into());}
+        let key=self.client.cfg.object_key(name);
+        if !valid_key(&key){return Err("Unsafe full object key".into());}
+        let r=self.client.sign("GET",Some(&key),&[("versionId",version)],&[],EMPTY_HASH)?
+            .set("Accept-Encoding","identity").call().map_err(|_|"Pinned S3 GET refused")?;
+        if r.status()!=200||r.header("x-amz-version-id")!=Some(version)||r.header("x-amz-delete-marker")==Some("true")||
+           r.header("Content-Range").is_some()||r.header("Content-Encoding").is_some_and(|v|!v.eq_ignore_ascii_case("identity"))||
+           r.header("Content-Length").and_then(|v|v.parse::<u64>().ok())!=Some(bytes){
+            return Err("S3 returned wrong version, encoding or length".into());
+        }Ok(r)
+    }
+    pub fn get(&self,name:&str,version:&str,bytes:u64)->Result<ureq::Response>{
+        if self.write{return Err("Read task requires a read credential profile".into());}
+        self.versioned_get(name,version,bytes)
+    }
+    pub fn put(&self,name:&str,data:&[u8],sha:&str,encrypted:bool)->Result<String>{
+        if !self.write||!valid_key(name)||data.is_empty()||data.len()>16*1024*1024||hex_sha(data)!=sha||
+           (encrypted&&(!name.starts_with("archive/")||!name.ends_with(".age")))||
+           (!encrypted&&!name.starts_with("restored/")){
+            return Err("Invalid signed S3 create-only operation".into());
+        }
+        let c=&self.client;let key=c.cfg.object_key(name);
+        if !valid_key(&key){return Err("Unsafe full object key".into());}
+        let (versioning,_)=c.small_get(None,&[("versioning","")],MAX_XML)?;
+        if xml_value(&versioning,"Status")!=Some("Enabled"){return Err("S3 versioning required".into());}
+        match c.sign("HEAD",Some(&key),&[],&[],EMPTY_HASH)?.call(){
+            Err(ureq::Error::Status(404,r)) if r.header("x-amz-delete-marker")!=Some("true")=>{},
+            _=>return Err("S3 destination not proven absent".into())
+        }
+        let version=if encrypted{
+            c.preflight()?;
+            let until=utc_time::retention_until(utc_time::now(),c.cfg.retention_days)?;
+            c.put_bytes(&key,data,&until)?
+        }else{
+            // A plaintext recovery target must not be a WORM vault bucket.
+            match c.sign("GET",None,&[("object-lock","")],&[],EMPTY_HASH)?.call(){
+                Err(ureq::Error::Status(404,r))=>{
+                    let mut body=Vec::new();r.into_reader().take(MAX_XML+1).read_to_end(&mut body)?;
+                    if body.len() as u64>MAX_XML||xml_value(std::str::from_utf8(&body)?,"Code")!=Some("ObjectLockConfigurationNotFoundError"){
+                        return Err("S3 recovery bucket lock absence not proven".into());
+                    }
+                }
+                _=>return Err("Plaintext recovery into an Object Lock bucket is forbidden".into())
+            }
+            let md5=base64::engine::general_purpose::STANDARD.encode(Md5::digest(data));
+            let r=c.sign("PUT",Some(&key),&[],&[("if-none-match","*"),("content-md5",&md5)],sha)?
+                .set("Content-Length",&data.len().to_string()).send_bytes(data);
+            let r=match r{Ok(r) if r.status()==200=>r,_=>return Err("S3 create not confirmed; inspect target".into())};
+            r.header("x-amz-version-id").filter(|v|!v.is_empty()&&*v!="null").ok_or("Missing S3 version")?.to_owned()
+        };
+        let response=self.versioned_get(name,&version,data.len() as u64)?;
+        crate::https_object::pinned_copy(response.into_reader(),std::io::sink(),data.len() as u64,sha)?;
+        Ok(version)
     }
 }

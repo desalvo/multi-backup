@@ -5,7 +5,7 @@ on:
     paths:
       - 'rust/src/plugin_executor.rs'
       - 'rust/src/mount_probe.rs'
-      - 'rust/src/database.rs'
+      - 'rust/plugins/oracle/**'
       - 'rust/Cargo.toml'
       - 'rust/Cargo.lock'
       - 'scripts/test-lustre-oracle-guards.sh'

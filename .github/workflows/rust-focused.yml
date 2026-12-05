@@ -15,6 +15,8 @@ on:
       - "rust/**"
       - "rust-desktop/**"
       - "rust-server/**"
+      - "scripts/ci/cluster-db-ha-live.sh"
+      - ".github/workflows/rust-focused.yml"
 
 permissions:
   contents: read
@@ -49,8 +51,11 @@ jobs:
           filters: |
             core:
               - 'rust/**'
+              - 'scripts/ci/cluster-db-ha-live.sh'
             server:
               - 'rust-server/**'
+              - 'rust/src/cluster_*.rs'
+              - 'scripts/ci/cluster-db-ha-live.sh'
               - 'rust/src/lib.rs'
               - 'rust/src/s3_vault.rs'
               - 'rust/Cargo.toml'
@@ -73,7 +78,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y age
       - name: Verify chunk store, migration and portable archives
-        run: cargo test --manifest-path rust/Cargo.toml --all-targets
+        run: cargo test --locked --manifest-path rust/Cargo.toml --all-targets
 
   rust-server:
     needs: [changes]
@@ -83,8 +88,12 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Install disposable PostgreSQL fixture dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y postgresql-16 openssl age
       - name: Compile/test server identity, mount and notifications
-        run: cargo test --manifest-path rust-server/Cargo.toml --all-targets
+        run: cargo test --locked --manifest-path rust-server/Cargo.toml --all-targets
+      - name: Genuine PostgreSQL replication, offline reconciliation and replacement
+        run: bash scripts/ci/cluster-db-ha-live.sh
 
   rust-desktop:
     needs: [changes]

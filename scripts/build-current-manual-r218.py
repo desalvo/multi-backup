@@ -227,13 +227,24 @@ def catalog_page(c, lang, catalog, group, title):
     c.showPage()
 
 
-def build(lang, screenshots, out, catalog, covers, reserve_approved_cover=False):
+def _build_once(lang, screenshots, out, catalog, covers, reserve_approved_cover=False, compact=1.0):
     # Reflow the existing editorial material; no fixed chapter/page offsets.
     # Shared source-bound provider chapters replace the obsolete grouped
     # connector chapters, while their illustrations remain available.
     from reportlab.platypus import Flowable, Image, KeepTogether, PageBreak, Spacer
     import build_operational_manuals as op
     op.register_fonts()
+    # Deterministic editorial retry only after a real rendered density failure.
+    # Preserve all chapter text, links and visuals; avoid orphan/underfill
+    # artifacts from fixed flowable boundaries, not filler or fake content.
+    if compact!=1.0:
+        for name in ("subtitle","h1","h2","body","small","cell","code"):
+            style=op.STYLES[name]
+            style.leading*=compact
+            style.spaceBefore*=compact
+            style.spaceAfter*=compact
+            if name in ("body","cell","code","small"):
+                style.fontSize=max(style.fontSize*0.97,style.fontSize-0.3)
     it=lang=="IT"; locale=lang.lower()
     data=list(CHAPTERS[lang])
     anchor=next(i for i,ch in enumerate(data) if ch[1] in ("Chiavi, vault e anti-ransomware","Keys, vault and ransomware protection"))
@@ -262,7 +273,7 @@ def build(lang, screenshots, out, catalog, covers, reserve_approved_cover=False)
         if typ in ("screen","photo"):
             path=screenshots/value if typ=="screen" else photos[value]
             pic=Image(str(path))
-            max_h=(76 if typ=="screen" else 53)*mm
+            max_h=(76 if typ=="screen" else 53)*mm*compact
             factor=min(170*mm/pic.imageWidth,max_h/pic.imageHeight)
             pic.drawWidth=pic.imageWidth*factor;pic.drawHeight=pic.imageHeight*factor;pic.hAlign="CENTER"
             caption=LABELS[lang]["photo"] if typ=="photo" else LABELS[lang]["fixture" if "fixture" in value else "screen"]
@@ -313,7 +324,29 @@ def build(lang, screenshots, out, catalog, covers, reserve_approved_cover=False)
             assert pg.get_text().strip(),(path,i)
             assert all(b[0]>=-1 and b[1]>=-1 and b[2]<=pg.rect.width+1 and b[3]<=pg.rect.height+1
                        for b in pg.get_text("blocks")),(path,i,"text outside page")
-    print(path,"flowed layout with independent provider chapters")
+    print(path,"flowed layout with independent provider chapters", "compact",compact)
+    return path
+
+def build(lang, screenshots, out, catalog, covers, reserve_approved_cover=False):
+    import importlib.util
+    import statistics
+    spec=importlib.util.spec_from_file_location("mb_layout_check",Path(__file__).parent/"ci"/"check-manual-layout.py")
+    layout=importlib.util.module_from_spec(spec);spec.loader.exec_module(layout)
+    # Try the original layout first. A failed geometry check must remain
+    # a failed build if the bounded, readable alternatives do not solve it.
+    for factor in (1.0,0.97,0.94,0.91):
+        path=_build_once(lang,screenshots,out,catalog,covers,reserve_approved_cover,factor)
+        with fitz.open(path) as doc:
+            measures=[layout.density(page) for page in doc]
+            body=measures[1:] if reserve_approved_cover else measures
+            if len(body)>1 and min(body[:-1])>=0.50 and statistics.median(body)>=0.75:
+                print(path.name,"layout accepted",factor,flush=True)
+                return
+            print(path.name,"layout retry",factor,
+                  [(i+(2 if reserve_approved_cover else 1),round(v,3)) for i,v in enumerate(body[:-1]) if v<0.50],
+                  flush=True)
+    # Preserve the last rendering for failure evidence; the independent
+    # final six-PDF layout gate remains authoritative and fails if needed.
 
 def main():
     parser = argparse.ArgumentParser()

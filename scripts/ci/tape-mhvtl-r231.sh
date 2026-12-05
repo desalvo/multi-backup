@@ -138,15 +138,18 @@ assert re.search(pattern,pathlib.Path(path).read_text(),re.M), (kind,element,bar
 PY
 }
 serial=MBCI000010
+sudo install -d -m 0700 "$work/signed"
+sudo bash "$root/scripts/ci/tape-dynamic-call.sh" "$work/signed" setup
+tape_task(){ sudo bash "$root/scripts/ci/tape-dynamic-call.sh" "$work/signed" "$@"; }
 native_robot(){
   local verb="$1" slot="$2" drive="$3" barcode="$4"
-  sudo "$cli" plugins "tape-robot-$verb" --changer "$changer" --serial "$serial" \
+  tape_task "tape-robot-$verb" --changer "$changer" --serial "$serial" \
     --slot "$slot" --drive "$drive" --volume "$barcode" \
     --confirm "EXCLUSIVE:$serial:$barcode:$slot:$drive:$verb" --json \
     > "$evidence/native-$verb-$slot-$drive.json"
 }
-sudo "$cli" plugins tape-robot-inventory --changer "$changer" --serial "$serial" --json > "$evidence/native-initial.json"
-if sudo "$cli" plugins tape-robot-inventory --changer "$changer" --serial WRONGSERIAL --json >/dev/null 2>&1; then
+tape_task tape-robot-inventory --changer "$changer" --serial "$serial" --json > "$evidence/native-initial.json"
+if tape_task tape-robot-inventory --changer "$changer" --serial WRONGSERIAL --json >/dev/null 2>&1; then
   echo "Wrong changer serial accepted" >&2; exit 1
 fi
 if native_robot load 1 0 WRONG; then echo "Wrong barcode accepted" >&2; exit 1; fi
@@ -209,5 +212,5 @@ status final
 assert_barcode "$evidence/final.txt" 'Storage Element' 1 MB0001L8
 assert_barcode "$evidence/final.txt" 'Storage Element' 2 MB0002L8
 printf '%s\n' "$GITHUB_SHA" > "$evidence/SOURCE_SHA"
-printf 'PASS: actual SCSI changer load/unload, two LTO-8 drives, swapped media, exact age restore; virtual only, raw transport, not production LTFS\n' | tee "$evidence/PASS"
+printf 'PASS: signed dynamic SCSI changer load/unload, two LTO-8 drives, swapped media, exact age restore; virtual only, raw transport, not production LTFS\n' | tee "$evidence/PASS"
 cat "$evidence/PASS" >> "$GITHUB_STEP_SUMMARY"

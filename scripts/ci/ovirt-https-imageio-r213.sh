@@ -14,6 +14,11 @@ cleanup(){
 }
 trap cleanup EXIT
 mkdir -m 0700 "$TMP/store"
+CLI="$NATIVE"; MB_TASK_ID=ovirt; MB_TASK_ROOT="$TMP/signed-runtime"
+MB_TASK_HOST="$ROOT/rust/target/debug/multi-backup-plugin-host"
+mkdir -m 700 "$MB_TASK_ROOT"
+source "$ROOT/scripts/ci/signed-task-fixture.sh"
+mb_sign_fixture ovirt "$ROOT/rust/target/release/libmulti_backup_plugin_ovirt.so" "$MB_TASK_ROOT" '["b-in","r-out"]'
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
  -subj "/CN=mb-ovirt-protocol-root" -addext "basicConstraints=critical,CA:TRUE" \
  -keyout "$TMP/ca.key" -out "$TMP/ca.pem" >/dev/null 2>&1
@@ -69,28 +74,29 @@ test "$ok" = 1 || { echo 'FAIL oVirt HTTPS fixture startup' >&2;exit 1;}
 age-keygen -o "$TMP/age.key" >/dev/null 2>&1
 RECIPIENT="$(age-keygen -y "$TMP/age.key")"
 "$NATIVE" storage init --root "$TMP/store" --recipient "$RECIPIENT" >/dev/null
-"$NATIVE" plugins ovirt-imageio-backup --config "$TMP/config.json" \
- --root "$TMP/store" --identity "$TMP/age.key" --label "read-only protocol lab r213" \
- --json > "$TMP/receipt.json"
-ID="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["id"])' "$TMP/receipt.json")"
-"$NATIVE" storage restore --root "$TMP/store" --identity "$TMP/age.key" \
- --id "$ID" --destination "$TMP/restore" >/dev/null
+backup_request(){
+ jq -n --arg p "$TMP/config.json" --arg r "$TMP/store" --arg k "$TMP/age.key" --arg l "$1" '{profile:$p,root:$r,identity:$k,label:$l}'
+}
+mb_task b-in "$(backup_request 'read-only protocol lab r213')" > "$TMP/receipt.json"
+ID="$(jq -er .id "$TMP/receipt.json")"
+restore_request(){
+ jq -n --arg r "$TMP/store" --arg k "$TMP/age.key" --arg id "$ID" --arg d "$1" --arg c "NEW-VIRTUAL-RECOVERY:ovirt:$1" '{root:$r,identity:$k,id:$id,destination:$d,confirm:$c}'
+}
+mb_task r-out "$(restore_request "$TMP/restore")" | jq -e '.verified and .create_only and .offline_only'
 RECOVERED="$TMP/restore/ovirt/vm/$MB_OVIRT_VM/backup/$MB_OVIRT_BACKUP/$MB_OVIRT_DISK.raw"
 cmp "$TMP/payload.raw" "$RECOVERED"
+if mb_task r-out "$(restore_request "$TMP/restore")" >/dev/null 2>&1;then echo 'FAIL duplicate oVirt restore';exit 1;fi
 for mode in not-ready wrong-disk incomplete-chain wrong-direction bad-body short-body;do
  printf '{"mode":"%s"}\n' "$mode" > "$TMP/mode.json"
- if "$NATIVE" plugins ovirt-imageio-backup --config "$TMP/config.json" \
-   --root "$TMP/store" --identity "$TMP/age.key" --label "negative-$mode" \
-   --json >"$TMP/negative-$mode.json" 2>"$TMP/negative-$mode.err";then
+ if mb_task b-in "$(backup_request "negative-$mode")" >"$TMP/negative-$mode.json" 2>"$TMP/negative-$mode.err";then
    echo "FAIL oVirt adapter accepted $mode" >&2;exit 1
  fi
 done
 printf '{"mode":"correct"}\n' > "$TMP/mode.json"
 chmod 0644 "$TMP/config.json"
-if "$NATIVE" plugins ovirt-imageio-backup --config "$TMP/config.json" \
-  --root "$TMP/store" --identity "$TMP/age.key" --label "unsafe config" \
-  >/dev/null 2>&1;then
-  echo 'FAIL owner-only oVirt config permission bypass' >&2;exit 1
+if mb_task b-in "$(backup_request 'unsafe config')" >/dev/null 2>&1;then
+ echo 'FAIL owner-only oVirt config permission bypass' >&2;exit 1
 fi
 echo 'PASS authenticated Engine/IMAGEIO TLS protocol, READY+disk+backup proof, age raw byte restore, six fail-closed modes and 0600 config'
+echo 'PASS signed oVirt module protocol and offline disk restore; no static provider execution'
 echo 'NOT verified real oVirt Engine, VM host, ticket format compatibility, VM creation/restore or boot'

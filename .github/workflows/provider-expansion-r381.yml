@@ -1,0 +1,42 @@
+name: Multi Backup - ten additional provider candidates
+on:
+  push:
+    branches: ["feature/**"]
+    paths:
+      - "rust/plugins/native-read-expansion-common/**"
+      - "rust/plugins/service-artifact-common/**"
+      - "rust/plugins/b2-native/**"
+      - "rust/plugins/azure-files/**"
+      - "rust/plugins/oci-object/**"
+      - "rust/plugins/storj-native/**"
+      - "rust/plugins/sia/**"
+      - "rust/plugins/mssql/**"
+      - "rust/plugins/ad/**"
+      - "rust/plugins/m365/**"
+      - "rust/plugins/gworkspace/**"
+      - "rust/plugins/cmis/**"
+      - "rust/src/dynamic_plugins.rs"
+      - "rust/Cargo.toml"
+      - "rust/Cargo.lock"
+      - "scripts/ci/service-artifact-*"
+      - ".github/workflows/provider-expansion-r381.yml"
+permissions:
+  contents: read
+jobs:
+  candidates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age jq openssl util-linux curl python3-argon2
+      - run: bash -n scripts/ci/service-artifact-live.sh && python3 -m py_compile scripts/ci/service-artifact-fixture.py
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+      - run: cargo build --locked --manifest-path rust-server/Cargo.toml --bin multi-backup-server
+      - run: cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-b2-native -p multi-backup-plugin-azure-files -p multi-backup-plugin-oci-object -p multi-backup-plugin-storj-native -p multi-backup-plugin-sia -p multi-backup-plugin-mssql -p multi-backup-plugin-ad -p multi-backup-plugin-m365 -p multi-backup-plugin-gworkspace -p multi-backup-plugin-cmis
+      - run: cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-b2-native -p multi-backup-plugin-azure-files -p multi-backup-plugin-oci-object -p multi-backup-plugin-storj-native -p multi-backup-plugin-sia -p multi-backup-plugin-mssql -p multi-backup-plugin-ad -p multi-backup-plugin-m365 -p multi-backup-plugin-gworkspace -p multi-backup-plugin-cmis
+      - run: |
+          for provider in mssql ad m365 gworkspace cmis; do
+            bash scripts/ci/service-artifact-live.sh "$provider"
+          done

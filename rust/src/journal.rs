@@ -139,12 +139,19 @@ fn digest_file(path: &Path) -> JournalResult<String> {
     Ok(format!("{:x}", hasher.finalize()))
 }
 
+// flock is associated with an open file description on Unix. A concurrently
+// forked child or duplicated descriptor can retain it after File::drop.
+// Explicitly release only our acquired lock, including early-return paths.
+struct CheckpointLock(File);
+impl Drop for CheckpointLock{
+    fn drop(&mut self){let _=FileExt::unlock(&self.0);}
+}
 pub struct Journal {
     directory: PathBuf,
     active: PathBuf,
     pub data: Value,
     pub resumed: bool,
-    _lock: File,
+    _lock: CheckpointLock,
 }
 impl Journal {
     pub fn start(directory: &Path, config: &Value,
@@ -160,7 +167,10 @@ impl Journal {
             use std::os::unix::fs::PermissionsExt;
             lock.set_permissions(fs::Permissions::from_mode(0o600))?;
         }
-        lock.try_lock_exclusive().map_err(|_| err("Another backup is using this checkpoint"))?;
+        lock.try_lock_exclusive().map_err(|e|{
+            if e.kind()==fs2::lock_contended_error().kind(){err("Another backup is using this checkpoint")}else{Box::new(e)}
+        })?;
+        let lock=CheckpointLock(lock);
         let active = directory.join("active.json");
         no_symlink(&active)?;
         let existing = active.is_file();
@@ -263,6 +273,24 @@ mod tests {
         let py = "{\"active\": true, \"max_runs\": 5, \"nested\": {\"fran\\u00e7ais\": \"\\u00e9t\\u00e9\"}, \"other\": null, \"recipient\": \"age1ABC\"}";
         assert_eq!(python_json(&c), py);
         assert_eq!(config_hash(&c), format!("{:x}", Sha256::digest(py.as_bytes())));
+    }
+    #[cfg(unix)]
+    #[test] fn explicit_unlock_with_inherited_descriptor(){
+        let tmp=tempfile::tempdir().unwrap();
+        let state=tmp.path().join(".state");
+        let cfg=json!({"recipient":"age1example"});
+        let journal=Journal::start(&state,&cfg,false,false).unwrap();
+        // dup shares the same open-file description like a forked child.
+        let inherited=journal._lock.0.try_clone().unwrap();
+        assert!(Journal::start(&state,&cfg,false,true).is_err());
+        drop(journal);
+        let resumed=Journal::start(&state,&cfg,false,true).unwrap();
+        assert!(resumed.resumed);
+        // Closing the old duplicate must never release the new owner's lock.
+        drop(inherited);
+        assert!(Journal::start(&state,&cfg,false,true).is_err());
+        drop(resumed);
+        assert!(Journal::start(&state,&cfg,false,true).is_ok());
     }
     #[test] fn durable_start_resume_and_guard() {
         let tmp = tempfile::tempdir().unwrap();

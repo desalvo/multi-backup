@@ -1,0 +1,26 @@
+name: Multi Backup - signed scheduler native acceptance
+on:
+  push:
+    branches: ["feature/**"]
+    paths:
+      - "rust/src/signed_scheduler.rs"
+      - "rust/src/bin/multi-backup-signed-scheduler.rs"
+      - "scripts/ci/signed-scheduler-live-r393.sh"
+      - ".github/workflows/signed-scheduler-live-r393.yml"
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signed-scheduler:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age jq openssl util-linux git
+      - run: bash -n scripts/ci/signed-scheduler-live-r393.sh
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host --bin multi-backup-signed-scheduler
+      - run: cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-bitbucket
+      - run: bash scripts/ci/signed-scheduler-live-r393.sh

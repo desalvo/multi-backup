@@ -82,15 +82,18 @@ struct Client{
 }
 impl Client {
     fn new(config:Config,rate:Option<u64>)->Result<Self>{
+        let pass=Zeroizing::new(std::env::var("MULTI_BACKUP_WEBDAV_PASSWORD")?);
+        Self::new_explicit(config,rate,pass.as_str())
+    }
+    fn new_explicit(config:Config,rate:Option<u64>,pass:&str)->Result<Self>{
         config.check()?;
         let limits=ExecutionLimits{max_transfer_bytes_per_sec:rate,..Default::default()};
         limits.check_host()?;
-        let pass=Zeroizing::new(std::env::var("MULTI_BACKUP_WEBDAV_PASSWORD")?);
         if pass.is_empty() || pass.len()>4096 ||
-           pass.bytes().any(|c|c==b'\r'||c==b'\n') {
-            return Err("Missing or invalid WebDAV password environment variable".into());
+           pass.bytes().any(|c|c.is_ascii_control()) {
+            return Err("Missing or invalid WebDAV password".into());
         }
-        let pair=Zeroizing::new(format!("{}:{}",config.username,pass.as_str()));
+        let pair=Zeroizing::new(format!("{}:{}",config.username,pass));
         let token=Zeroizing::new(base64::engine::general_purpose::STANDARD.encode(pair.as_bytes()));
         Ok(Self{
             agent:crate::http_tls::agent_builder().timeout_connect(Duration::from_secs(20))
@@ -691,5 +694,76 @@ mod tests{
         }
         assert!(Config{endpoint:"https://x.test/".into(),
             username:"ci:evil".into()}.check().is_err());
+    }
+}
+
+// Signed task bridge: exact file transport, credentials never in environment.
+// This is separate from the legacy full-directory/chunk scheduler.
+pub struct SignedFileClient { client:Client, provider:String, write:bool }
+impl SignedFileClient {
+    pub fn new(config:Config,provider:&str,password:&str,write:bool,rate:Option<u64>)->Result<Self>{
+        if !matches!(provider,"webdav"|"owncloud"|"nextcloud"){return Err("Unsupported signed DAV provider".into());}
+        Self::new_locked_transport(config,provider,password,write,rate)
+    }
+    /// Provider-neutral DAV transport for an independently authenticated
+    /// signed plugin. Non-legacy provider IDs always require generic locks.
+    pub fn new_locked_transport(config:Config,provider:&str,password:&str,write:bool,rate:Option<u64>)->Result<Self>{
+        if provider.is_empty()||provider.len()>64||!provider.bytes().all(|b|b.is_ascii_lowercase()||b.is_ascii_digit()||b==b'-'){
+            return Err("Invalid signed DAV provider identity".into());
+        }
+        Ok(Self{client:Client::new_explicit(config,rate,password)?,provider:provider.into(),write})
+    }
+    fn url(&self,name:&str)->Result<String>{
+        if !source_name(name){return Err("Unsafe exact DAV filename".into());}
+        let mut u=Url::parse(&self.client.config.endpoint)?;
+        {let mut p=u.path_segments_mut().map_err(|_|"Invalid DAV collection")?;p.pop_if_empty().push(name);}
+        Ok(u.to_string())
+    }
+    pub fn confirm(&self,name:&str)->String{
+        format!("NEW-DAV:{}:{}:{}:{}",self.provider,self.client.config.endpoint,self.client.config.username,name)
+    }
+    pub fn get(&self,name:&str,version:&str,bytes:u64)->Result<ureq::Response>{
+        if self.write||bytes==0||bytes>16*1024*1024||version.len()<3||version.len()>256||
+           !version.starts_with('"')||!version.ends_with('"')||
+           !version[1..version.len()-1].bytes().all(|b|b.is_ascii_graphic()&&b!=b'"'){
+            return Err("Read-only strong ETag and bounded DAV object required".into());
+        }
+        let response=self.client.agent.get(&self.url(name)?).set("Authorization",self.client.auth.as_str())
+            .set("If-Match",version).set("Accept-Encoding","identity").call()
+            .map_err(|_|"Pinned DAV GET refused")?;
+        if response.status()!=200||response.header("ETag")!=Some(version)||response.header("Content-Range").is_some()||
+           response.header("Content-Encoding").is_some_and(|s|!s.eq_ignore_ascii_case("identity"))||
+           response.header("Content-Length").is_some_and(|v|v.parse::<u64>().ok()!=Some(bytes)){
+            return Err("DAV response does not match exact object evidence".into());
+        }
+        Ok(response)
+    }
+    pub fn put(&self,name:&str,data:&[u8],sha:&str)->Result<()>{
+        if !self.write||data.is_empty()||data.len()>16*1024*1024||
+           hex::encode(Sha256::digest(data))!=sha{return Err("Invalid bounded DAV publication".into());}
+        let url=self.url(name)?;
+        let c=&self.client;let bytes=data.len() as u64;
+        dav_absent_url(c,&url)?;
+        if let Some(rate)=c.limits.max_transfer_bytes_per_sec{
+            if bytes.saturating_mul(2)>rate.saturating_mul(180){return Err("DAV transfer exceeds bounded lease".into());}
+        }
+        if !matches!(self.provider.as_str(),"owncloud"|"nextcloud"){
+            match generic_lock_mode(c)?{
+                GenericLockMode::Collection=>restore_with_collection_lock(c,&url,data,bytes,sha)?,
+                GenericLockMode::Resource=>{
+                    let token=dav_lock_new(c,&url)?;
+                    let outcome=(||->Result<()>{dav_locked_put(c,&url,token.as_str(),data)?;dav_readback(c,&url,bytes,sha)})();
+                    dav_unlock(c,&url,token.as_str())?;outcome?;
+                }
+            }
+        }else{
+            let response=c.agent.request("PUT",&url).set("Authorization",c.auth.as_str())
+                .set("If-None-Match","*").set("Content-Type","application/octet-stream")
+                .set("Content-Length",&bytes.to_string())
+                .send(ThrottledReader::new(std::io::Cursor::new(data),c.limits.clone())?);
+            match response{Ok(r) if r.status()==201=>{},_=>return Err("DAV conditional create not confirmed; inspect target".into())}
+            dav_readback(c,&url,bytes,sha)?;
+        }
+        Ok(())
     }
 }

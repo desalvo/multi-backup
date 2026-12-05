@@ -1,0 +1,43 @@
+name: Signed Kubernetes resource module native acceptance
+on:
+  push:
+    branches: ["feature/**"]
+    paths:
+      - "rust/plugins/kubernetes/**"
+      - "rust/src/cluster_resources.rs"
+      - "tests/kubernetes/test-resource-backup-r220.sh"
+      - ".github/workflows/signed-kubernetes-resource-live.yml"
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  signed-kubernetes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age jq openssl
+      - name: Install pinned-version upstream kind and kubectl
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o /tmp/kind https://kind.sigs.k8s.io/dl/v0.27.0/kind-linux-amd64
+          curl -fsSL --retry 3 -o /tmp/kubectl https://dl.k8s.io/release/v1.32.3/bin/linux/amd64/kubectl
+          curl -fsSL --retry 3 -o /tmp/kubectl.sha256 https://dl.k8s.io/release/v1.32.3/bin/linux/amd64/kubectl.sha256
+          echo "$(cat /tmp/kubectl.sha256)  /tmp/kubectl" | sha256sum -c -
+          sudo install -m 755 /tmp/kind /usr/local/bin/kind
+          sudo install -m 755 /tmp/kubectl /usr/local/bin/kubectl
+          kind version
+      - run: |
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-kubernetes
+          cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-kubernetes
+          bash -n tests/kubernetes/test-resource-backup-r220.sh
+      - run: |
+          kind create cluster --name multi-backup-ci --config tests/kubernetes/kind-config.yaml --wait 240s
+          kubectl wait --for=condition=Ready nodes --all --timeout=180s
+          bash tests/kubernetes/test-resource-backup-r220.sh
+      - if: always()
+        run: kind delete cluster --name multi-backup-ci

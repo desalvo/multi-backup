@@ -11,7 +11,8 @@ if test "$RUNNER_ENVIRONMENT" != self-hosted ||
 fi
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 NATIVE="$ROOT/rust/target/release/multi-backup-native"
-test -x "$NATIVE"
+FIELD_HOST="$ROOT/rust/target/release/multi-backup-plugin-host"
+test -x "$NATIVE" && test -x "$FIELD_HOST"
 LAB=/etc/multi-backup-ci/vmware-field
 SENTINEL="$LAB/allow-disposable-vmware"
 test -f "$SENTINEL"
@@ -27,6 +28,10 @@ STAGE="$LAB/encrypted-staging"
 STORE="$LAB/store"
 test -d "$STAGE" && test -d "$STORE"
 test "$(stat -c %a "$STAGE")" = 700
+W=$(mktemp -d /tmp/mb-vmware-field.XXXXXXXX)
+trap 'rm -rf -- "$W"' EXIT
+source "$ROOT/scripts/ci/signed-hypervisor-field.sh"
+mb_field_prepare vmware "$LAB/signed-runtime" "$ROOT/rust/target/release/libmulti_backup_plugin_vmware.so" "$W"
 export EXPORT IMPORT
 python3 - <<'PY'
 import json,os
@@ -44,15 +49,9 @@ if ! [[ "$NAME" =~ ^mb-lab-restore-[0-9]{4,}$ ]];then
  echo 'DENIED: invalid dedicated new VM identity' >&2;exit 3
 fi
 DS="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["datastore"])' "$IMPORT")"
-"$NATIVE" plugins vmware-ovf-backup --profile-json "$EXPORT" \
- --root "$STORE" --identity "$AGE_ID" \
- --stage-root "$STAGE" --label "Physical VMware offline isolated lab" \
- --json > "$LAB/field-backup-$GITHUB_RUN_ID.json"
-ID="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["id"])' "$LAB/field-backup-$GITHUB_RUN_ID.json")"
-"$NATIVE" plugins vmware-ovf-restore-new --profile-json "$IMPORT" \
- --root "$STORE" --identity "$AGE_ID" --id "$ID" \
- --stage-root "$STAGE" --new-vm "$NAME" \
- --confirm-new-vm "vmware:$NAME:$DS" --json > "$LAB/field-restore-$GITHUB_RUN_ID.json"
+mb_field_task b-in "$(jq -n --arg p "$EXPORT" --arg r "$STORE" --arg k "$AGE_ID" --arg st "$STAGE" --arg l 'Physical VMware offline isolated lab' '{profile:$p,root:$r,identity:$k,stage_root:$st,label:$l}')" > "$LAB/field-backup-$GITHUB_RUN_ID.json"
+ID="$(jq -er .id "$LAB/field-backup-$GITHUB_RUN_ID.json")"
+mb_field_task r-out "$(jq -n --arg p "$IMPORT" --arg r "$STORE" --arg k "$AGE_ID" --arg id "$ID" --arg st "$STAGE" --arg n "$NAME" --arg c "vmware:$NAME:$DS" '{profile:$p,root:$r,identity:$k,id:$id,stage_root:$st,new_name:$n,confirm:$c}')" > "$LAB/field-restore-$GITHUB_RUN_ID.json"
 python3 - "$LAB/field-restore-$GITHUB_RUN_ID.json" <<'PY'
 import json,sys
 result=json.load(open(sys.argv[1]))

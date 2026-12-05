@@ -1,0 +1,32 @@
+name: Multi Backup - MongoDB native archive acceptance
+on:
+  push:
+    branches: ["feature/**"]
+    paths:
+      - "rust/plugins/mongodb/**"
+      - "rust/plugins/database-snapshot-common/**"
+      - "rust/src/dynamic_plugins.rs"
+      - "rust/src/dynamic_task.rs"
+      - "rust/Cargo.toml"
+      - "rust/Cargo.lock"
+      - "scripts/ci/signed-task-fixture.sh"
+      - "scripts/ci/signed-admin-media-fixture.sh"
+      - "scripts/ci/signed-admin-task-fixture.sh"
+      - "scripts/ci/mongodb-live.sh"
+      - ".github/workflows/mongodb-live.yml"
+permissions:
+  contents: read
+jobs:
+  mongo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age jq openssl util-linux curl python3-argon2
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+      - run: cargo build --locked --manifest-path rust-server/Cargo.toml
+      - run: cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-mongodb
+      - run: cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-mongodb
+      - run: bash scripts/ci/mongodb-live.sh

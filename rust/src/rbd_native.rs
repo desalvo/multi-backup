@@ -41,17 +41,62 @@ impl Snapshot{
     }
     fn path(&self)->String{format!("{}/{}@{}",self.pool,self.image,self.snapshot)}
 }
-fn output(args:&[&str])->Result<Vec<u8>>{
-    let o=Command::new("rbd").args(args).stdin(Stdio::null())
-        .stdout(Stdio::piped()).stderr(Stdio::null()).output()?;
-    if !o.status.success()||o.stdout.len()>1_048_576{
-        return Err("RBD preflight failed or response exceeded limit".into());
-    }
-    Ok(o.stdout)
+/// Explicit, owner-provisioned Ceph authority. Never inherit CEPH_ARGS or
+/// use the ambient admin keyring in the signed task path.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CephAccess{
+    pub fsid:String,pub client:String,pub conf:std::path::PathBuf,pub keyring:std::path::PathBuf,pub role:String
 }
-fn pinned(s:&Snapshot)->Result<()>{
+impl CephAccess{
+    pub fn load(path:&Path)->Result<Self>{
+        let raw=zeroize::Zeroizing::new(crate::protected_config::read_owner_only(path,16384)?);
+        let access:Self=serde_json::from_slice(&raw)?;access.validate()?;Ok(access)
+    }
+    fn validate(&self)->Result<()>{
+        if self.fsid.len()!=36||!self.fsid.bytes().enumerate().all(|(i,b)|if [8,13,18,23].contains(&i){b==b'-'}else{b.is_ascii_digit()||matches!(b,b'a'..=b'f')})||
+           !self.client.strip_prefix("client.").is_some_and(|s|safe(s)&&s!="admin")||
+           !matches!(self.role.as_str(),"snapshot-read"|"archive-write"|"archive-read"|"restore-write")||
+           !self.conf.is_absolute()||!self.keyring.is_absolute()||self.conf==self.keyring{
+            return Err("Invalid scoped Ceph authority".into());
+        }
+        let conf=zeroize::Zeroizing::new(crate::protected_config::read_owner_only(&self.conf,65536)?);
+        let key=zeroize::Zeroizing::new(crate::protected_config::read_owner_only(&self.keyring,65536)?);
+        if conf.is_empty()||key.is_empty(){return Err("Missing explicit Ceph configuration/keyring".into());}
+        Ok(())
+    }
+    fn require(&self,role:&str)->Result<()>{
+        self.validate()?;
+        if self.role!=role{return Err("Ceph credential role mismatch".into());}
+        if cluster_fsid(Some(self))?!=self.fsid{return Err("Ceph cluster FSID mismatch".into());}Ok(())
+    }
+}
+fn ceph_command(tool:&str,access:Option<&CephAccess>)->Result<Command>{
+    if let Some(p)=access{
+        p.validate()?;
+        let mut c=Command::new(match tool{"rbd"=>"/usr/bin/rbd","ceph"=>"/usr/bin/ceph",_=>return Err("Unknown Ceph tool".into())});
+        c.env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C").env("HOME","/nonexistent")
+            .arg("--conf").arg(&p.conf).args(["--name",&p.client,"--keyring"]).arg(&p.keyring)
+            .args(["--ms-mon-client-mode=secure","--ms-client-mode=secure"]);
+        Ok(c)
+    }else{Ok(Command::new(tool))}
+}
+fn bounded_output(mut c:Command,cap:u64)->Result<Vec<u8>>{
+    let mut child=c.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
+    let mut data=Vec::new();
+    let result=child.stdout.take().ok_or("Missing Ceph response")?.take(cap+1).read_to_end(&mut data);
+    if result.is_err()||data.len() as u64>cap{let _=child.kill();}
+    let status=child.wait()?;result?;
+    if !status.success()||data.len() as u64>cap{return Err("Ceph preflight refused or oversized".into());}
+    Ok(data)
+}
+fn output(args:&[&str],access:Option<&CephAccess>)->Result<Vec<u8>>{
+    let mut c=ceph_command("rbd",access)?;c.args(args);bounded_output(c,1_048_576)
+}
+fn pinned(s:&Snapshot,access:Option<&CephAccess>)->Result<()>{
+    if let Some(p)=access{p.require("snapshot-read")?;}
     let image=format!("{}/{}",s.pool,s.image);
-    let raw=output(&["snap","ls","--format","json",&image])?;
+    let raw=output(&["snap","ls","--format","json",&image],access)?;
     let value:serde_json::Value=serde_json::from_slice(&raw)?;
     let snaps=value.as_array().ok_or("RBD snapshot API was not an array")?;
     if snaps.iter().filter(|x|
@@ -74,11 +119,17 @@ impl<R:Read> Read for Checked<R>{
     }
 }
 pub fn backup(s:&Snapshot,root:&Path,key:&Path,label:&str)->Result<Receipt>{
-    s.validate()?;pinned(s)?;
+    backup_impl(s,root,key,label,None)
+}
+pub fn backup_scoped(s:&Snapshot,root:&Path,key:&Path,label:&str,access:&CephAccess)->Result<Receipt>{
+    access.require("snapshot-read")?;backup_impl(s,root,key,label,Some(access))
+}
+fn backup_impl(s:&Snapshot,root:&Path,key:&Path,label:&str,access:Option<&CephAccess>)->Result<Receipt>{
+    s.validate()?;pinned(s,access)?;
     if label.trim().is_empty()||label.len()>256{return Err("Invalid RBD backup label".into());}
     let store=Store::open(root,key)?;
     let source=s.path();
-    let mut child=Command::new("rbd").args(["export","--no-progress",&source,"-"])
+    let mut child=ceph_command("rbd",access)?.args(["export","--no-progress",&source,"-"])
         .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
     let pipe=child.stdout.take().ok_or("RBD export pipe missing")?;
     let state=Rc::new(RefCell::new(State{sha:Sha256::new(),bytes:0}));
@@ -90,6 +141,7 @@ pub fn backup(s:&Snapshot,root:&Path,key:&Path,label:&str)->Result<Receipt>{
         if !child.wait().map_err(|_|"RBD child wait failed")?.success(){
             return Err("RBD export returned failure".into());
         }
+        pinned(s,access).map_err(|_|"RBD snapshot identity changed before publication")?;
         let check=result_state.borrow();
         if check.bytes!=length||hex::encode(check.sha.clone().finalize())!=expected{
             return Err("RBD source differs from independently pinned SHA256 or length".into());
@@ -98,7 +150,7 @@ pub fn backup(s:&Snapshot,root:&Path,key:&Path,label:&str)->Result<Receipt>{
     });
     if result.is_err(){let _=child.kill();let _=child.wait();}
     let snap=result?;
-    pinned(s)?;
+    pinned(s,access)?;
     if !store.verify(key,&snap.id)?.healthy{
         return Err("Encrypted RBD backup failed verification".into());
     }
@@ -106,8 +158,15 @@ pub fn backup(s:&Snapshot,root:&Path,key:&Path,label:&str)->Result<Receipt>{
         sha256:s.sha256.clone(),created_new_image:false,encrypted:true,
         guest_consistency_certified:false})
 }
-pub fn restore_new(root:&Path,key:&Path,id:&str,pool:&str,image:&str,
-                   confirm:&str)->Result<Receipt>{
+pub fn restore_new(root:&Path,key:&Path,id:&str,pool:&str,image:&str,confirm:&str)->Result<Receipt>{
+    restore_new_impl(root,key,id,pool,image,confirm,None)
+}
+pub fn restore_new_scoped(root:&Path,key:&Path,id:&str,pool:&str,image:&str,confirm:&str,access:&CephAccess)->Result<Receipt>{
+    access.require("restore-write")?;
+    if confirm!=format!("NEW-RBD:{}:{pool}/{image}",access.fsid){return Err("Exact FSID/new image confirmation required".into());}
+    restore_new_impl(root,key,id,pool,image,&format!("{pool}/{image}"),Some(access))
+}
+fn restore_new_impl(root:&Path,key:&Path,id:&str,pool:&str,image:&str,confirm:&str,access:Option<&CephAccess>)->Result<Receipt>{
     if !safe(pool)||!safe(image)||confirm!=format!("{pool}/{image}"){
         return Err("RBD restore requires explicit confirmation of NEW pool/image".into());
     }
@@ -124,20 +183,21 @@ pub fn restore_new(root:&Path,key:&Path,id:&str,pool:&str,image:&str,
         return Err("Backup is not a valid native RBD image".into());
     }
     let existing:Vec<String>=serde_json::from_slice(
-        &output(&["ls","--pool",pool,"--format","json"])?)?;
+        &output(&["ls","--pool",pool,"--format","json"],access)?)?;
     if existing.iter().any(|s|s==image){
         return Err("RBD target image exists: never overwrite".into());
     }
     let target=format!("{pool}/{image}");
-    let mut writer=Command::new("rbd").args(["import","--image-format","2","-",&target])
+    if let Some(p)=access{p.require("restore-write")?;}
+    let mut writer=ceph_command("rbd",access)?.args(["import","--image-format","2","-",&target])
         .stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
     let mut stdin=writer.stdin.take().ok_or("RBD new image import pipe missing")?;
     let transferred=(||->Result<(u64,String)>{
         let mut hash=Sha256::new();let mut bytes=0u64;
         for chunk in &entry.chunks{
-            let data=store.read_chunk_ref(key,chunk)?;
-            stdin.write_all(&data)?;
-            hash.update(&data);
+            let data=zeroize::Zeroizing::new(store.read_chunk_ref(key,chunk)?);
+            stdin.write_all(data.as_slice())?;
+            hash.update(data.as_slice());
             bytes=bytes.checked_add(data.len() as u64).ok_or("RBD restore overflow")?;
         }
         stdin.flush()?;drop(stdin);
@@ -149,26 +209,27 @@ pub fn restore_new(root:&Path,key:&Path,id:&str,pool:&str,image:&str,
     if !writer.wait()?.success(){
         return Err("RBD import failed; operator must inspect the possibly partial NEW image".into());
     }
-    let mut reader=Command::new("rbd").args(["export","--no-progress",&target,"-"])
+    if let Some(p)=access{p.require("restore-write")?;}
+    let mut reader=ceph_command("rbd",access)?.args(["export","--no-progress",&target,"-"])
         .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
-    let mut source=reader.stdout.take().ok_or("RBD remote readback missing")?;
-    let mut bytes=0u64;let mut hash=Sha256::new();let mut buf=[0u8;65536];
-    loop{
-        let count=source.read(&mut buf)?;
-        if count==0{break;}
-        bytes=bytes.checked_add(count as u64).ok_or("RBD readback overflow")?;
-        if bytes>length{return Err("RBD remote image larger than source".into());}
-        hash.update(&buf[..count]);
-    }
-    if !reader.wait()?.success()||bytes!=length||hex::encode(hash.finalize())!=digest{
-        return Err("RBD NEW image failed independent readback integrity".into());
-    }
+    let verified=match reader.stdout.take(){
+        Some(source)=>crate::https_object::pinned_copy(source,std::io::sink(),length,&digest),
+        None=>Err("RBD remote readback missing".into())
+    };
+    if verified.is_err(){let _=reader.kill();}
+    let status=reader.wait()?;verified?;
+    if !status.success(){return Err("RBD NEW image failed independent readback integrity".into());}
+    if let Some(p)=access{p.require("restore-write")?;}
     Ok(Receipt{provider:"rbd",backup_id:id.into(),bytes:length,
         sha256:digest,created_new_image:true,encrypted:true,guest_consistency_certified:false})
 }
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]fn scoped_ceph_rejects_admin_and_wrong_roles(){
+        let p=CephAccess{fsid:"01234567-89ab-cdef-0123-456789abcdef".into(),client:"client.admin".into(),conf:"/none/conf".into(),keyring:"/none/keyring".into(),role:"snapshot-read".into()};
+        assert!(p.validate().is_err());
+    }
     #[test]fn reject_unpinned_and_cross_target(){
         assert!(safe("data-pool"));assert!(!safe("../data"));assert!(!sha(&"A".repeat(64)));
         let p=Snapshot{pool:"rbd".into(),image:"disk".into(),snapshot:"s1".into(),
@@ -199,29 +260,28 @@ impl ArchivePin{
         }Ok(())
     }
 }
-fn cluster_fsid()->Result<String>{
-    let out=Command::new("ceph").arg("fsid").stdin(Stdio::null()).stderr(Stdio::null()).output()?;
-    if !out.status.success()||out.stdout.len()>128{return Err("Ceph cluster identity unavailable".into());}
-    let id=String::from_utf8(out.stdout)?.trim().to_owned();
+fn cluster_fsid(access:Option<&CephAccess>)->Result<String>{
+    let mut cmd=ceph_command("ceph",access)?;cmd.arg("fsid");
+    let id=String::from_utf8(bounded_output(cmd,128)?)?.trim().to_owned();
     if id.len()!=36||!safe(&id){return Err("Invalid Ceph cluster FSID".into());}Ok(id)
 }
-fn image_info(pool:&str,image:&str)->Result<(String,u64)>{
-    let raw=output(&["info","--format","json",&format!("{pool}/{image}")])?;
+fn image_info(pool:&str,image:&str,access:Option<&CephAccess>)->Result<(String,u64)>{
+    let raw=output(&["info","--format","json",&format!("{pool}/{image}")],access)?;
     let v:serde_json::Value=serde_json::from_slice(&raw)?;
     let id=v["id"].as_str().filter(|s|safe(s)).ok_or("Missing immutable RBD image ID")?;
     let size=v["size"].as_u64().ok_or("Missing RBD image size")?;
     Ok((id.into(),size))
 }
-fn check_archive_pin(pin:&ArchivePin)->Result<()>{
+fn check_archive_pin(pin:&ArchivePin,access:Option<&CephAccess>)->Result<()>{
     pin.validate()?;
-    if cluster_fsid()?!=pin.fsid||image_info(&pin.pool,&pin.image)?!=(pin.image_id.clone(),pin.image_bytes){
+    if cluster_fsid(access)?!=pin.fsid||image_info(&pin.pool,&pin.image,access)?!=(pin.image_id.clone(),pin.image_bytes){
         return Err("RBD cluster/image identity changed".into());
     }Ok(())
 }
-fn download_archive(pin:&ArchivePin,dest:&Path,limits:&crate::execution_policy::ExecutionLimits)->Result<()>{
+fn download_archive(pin:&ArchivePin,dest:&Path,limits:&crate::execution_policy::ExecutionLimits,access:Option<&CephAccess>)->Result<()>{
     use crate::execution_policy::ThrottledReader;
-    check_archive_pin(pin)?;
-    let mut child=Command::new("rbd").args(["export","--no-progress",&format!("{}/{}",pin.pool,pin.image),"-"])
+    check_archive_pin(pin,access)?;
+    let mut child=ceph_command("rbd",access)?.args(["export","--no-progress",&format!("{}/{}",pin.pool,pin.image),"-"])
         .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
     let result=(||->Result<()>{
         let mut reader=ThrottledReader::new(child.stdout.take().ok_or("RBD archive export pipe unavailable")?,limits.clone())?;
@@ -243,15 +303,27 @@ fn download_archive(pin:&ArchivePin,dest:&Path,limits:&crate::execution_policy::
     if result.is_err(){let _=child.kill();}
     let status=child.wait()?;result?;
     if !status.success(){return Err("RBD archive export failed".into());}
-    check_archive_pin(pin)
+    check_archive_pin(pin,access)
 }
 /// Separate ciphertext archive image, not a restored guest disk. Never
 /// imports over an existing image. A failed new image is left for inspection.
 pub fn backup_archive(source:&Path,pool:&str,image:&str,fsid:&str,confirm:&str,
     recipient:&str,key:&Path,limits:&crate::execution_policy::ExecutionLimits)->Result<ArchivePin>{
+    backup_archive_impl(source,pool,image,fsid,confirm,recipient,key,limits,None,None)
+}
+pub fn backup_archive_scoped(source:&Path,pool:&str,image:&str,confirm:&str,recipient:&str,key:&Path,
+    limits:&crate::execution_policy::ExecutionLimits,writer:&CephAccess,recovery:&CephAccess)->Result<ArchivePin>{
+    writer.require("archive-write")?;recovery.require("archive-read")?;
+    if writer.fsid!=recovery.fsid||writer.client==recovery.client||writer.keyring==recovery.keyring{
+        return Err("Separate Ceph writer/readback principals on same cluster required".into());
+    }
+    backup_archive_impl(source,pool,image,&writer.fsid,confirm,recipient,key,limits,Some(writer),Some(recovery))
+}
+fn backup_archive_impl(source:&Path,pool:&str,image:&str,fsid:&str,confirm:&str,recipient:&str,key:&Path,
+    limits:&crate::execution_policy::ExecutionLimits,access:Option<&CephAccess>,recovery_access:Option<&CephAccess>)->Result<ArchivePin>{
     use crate::{archive,execution_policy::ThrottledReader};
     limits.check_host()?;
-    if !safe(pool)||!safe(image)||cluster_fsid()?!=fsid||
+    if !safe(pool)||!safe(image)||cluster_fsid(access)?!=fsid||
        confirm!=format!("NEW-ARCHIVE:{fsid}:{pool}/{image}"){
         return Err("RBD archive requires pinned cluster FSID and exact new image confirmation".into());
     }
@@ -266,11 +338,11 @@ pub fn backup_archive(source:&Path,pool:&str,image:&str,fsid:&str,confirm:&str,
     let bytes=std::fs::metadata(&encrypted)?.len();
     if bytes==0||bytes>ARCHIVE_MAX{return Err("RBD archive exceeds bounded size".into());}
     let mut hash=Sha256::new();std::io::copy(&mut std::fs::File::open(&encrypted)?,&mut hash)?;
-    let existing:Vec<String>=serde_json::from_slice(&output(&["ls","--pool",pool,"--format","json"])?)?;
+    let existing:Vec<String>=serde_json::from_slice(&output(&["ls","--pool",pool,"--format","json"],access)?)?;
     if existing.iter().any(|s|s==image){return Err("RBD archive image exists; never overwrite".into());}
-    if cluster_fsid()?!=fsid{return Err("Ceph cluster identity changed".into());}
+    if cluster_fsid(access)?!=fsid{return Err("Ceph cluster identity changed".into());}
     let target=format!("{pool}/{image}");
-    let mut child=Command::new("rbd").args(["import","--no-progress","--image-format","2","-",&target])
+    let mut child=ceph_command("rbd",access)?.args(["import","--no-progress","--image-format","2","-",&target])
         .stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
     let result=(||->Result<()>{
         let mut reader=ThrottledReader::new(std::fs::File::open(&encrypted)?,limits.clone())?;
@@ -281,21 +353,28 @@ pub fn backup_archive(source:&Path,pool:&str,image:&str,fsid:&str,confirm:&str,
     if result.is_err(){let _=child.kill();}
     let status=child.wait()?;result?;
     if !status.success(){return Err("RBD import failed; inspect possible partial new image".into());}
-    let (image_id,image_bytes)=image_info(pool,image)?;
+    let (image_id,image_bytes)=image_info(pool,image,access)?;
     let pin=ArchivePin{pool:pool.into(),image:image.into(),image_id,fsid:fsid.into(),bytes,image_bytes,
         sha256:hex::encode(hash.finalize()),members};
     let readback=temp.path().join("readback.tar.gz.age");
-    download_archive(&pin,&readback,limits)?;
+    download_archive(&pin,&readback,limits,recovery_access)?;
     if archive::verify(&readback,&key)?!=members{return Err("Independent RBD age readback failed".into());}
     Ok(pin)
 }
-pub fn restore_archive(pin:&ArchivePin,key:&Path,dest:&Path,
-    limits:&crate::execution_policy::ExecutionLimits)->Result<usize>{
+pub fn restore_archive(pin:&ArchivePin,key:&Path,dest:&Path,limits:&crate::execution_policy::ExecutionLimits)->Result<usize>{
+    restore_archive_impl(pin,key,dest,limits,None)
+}
+pub fn restore_archive_scoped(pin:&ArchivePin,key:&Path,dest:&Path,limits:&crate::execution_policy::ExecutionLimits,access:&CephAccess)->Result<usize>{
+    access.require("archive-read")?;
+    if pin.fsid!=access.fsid{return Err("Ceph archive belongs to another cluster".into());}
+    restore_archive_impl(pin,key,dest,limits,Some(access))
+}
+fn restore_archive_impl(pin:&ArchivePin,key:&Path,dest:&Path,limits:&crate::execution_policy::ExecutionLimits,access:Option<&CephAccess>)->Result<usize>{
     limits.check_host()?;
     if !dest.is_absolute()||std::fs::symlink_metadata(dest).is_ok(){return Err("RBD archive recovery requires a NEW absolute directory".into());}
     let temp=tempfile::tempdir()?;
     let file=temp.path().join("archive.tar.gz.age");
-    download_archive(pin,&file,limits)?;
+    download_archive(pin,&file,limits,access)?;
     if crate::archive::verify(&file,key)?!=pin.members{return Err("RBD age member count mismatch".into());}
     let members=crate::archive::extract(&file,key,dest)?.len();
     if members!=pin.members{return Err("RBD recovered member count mismatch".into());}Ok(members)

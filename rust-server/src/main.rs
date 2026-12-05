@@ -1050,7 +1050,7 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
         last_smtp_test:Mutex::new(None),
         cluster,agent_proxy_key,
     }));
-    dynamic_inventory::start().await?;
+    dynamic_inventory::start(state.0.cluster.is_some()).await?;
     let update_path=std::env::var_os("MULTI_BACKUP_UPDATE_SETTINGS_FILE").map(PathBuf::from)
         .unwrap_or_else(||state.0.root.parent().unwrap_or(std::path::Path::new("/data")).join("update-settings.json"));
     // An unavailable notification configuration must never prevent offline backup.
@@ -1065,6 +1065,9 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
         .route("/api/plugins/catalog",get(plugin_catalog))
         .route("/api/plugins/dynamic",get(dynamic_inventory::inventory))
         .route("/api/plugins/dynamic/rescan",post(dynamic_inventory::rescan))
+        .route("/api/plugins/dynamic/tasks",get(dynamic_inventory::tasks))
+        .route("/api/plugins/dynamic/tasks/:id/run",post(dynamic_inventory::run))
+        .route("/api/plugins/dynamic/jobs/:id",get(dynamic_inventory::job_status))
         .route("/api/updates/status",get(release_status::status))
         .route("/api/updates/settings",post(release_status::settings))
         .route("/api/backups",get(backups))

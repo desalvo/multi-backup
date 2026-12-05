@@ -62,14 +62,16 @@ PY
 age-keygen -o "$W/key.age" >/dev/null 2>&1
 PUB=$(age-keygen -y "$W/key.age")
 "$NATIVE" storage init --root "$W/store" --recipient "$PUB" >/dev/null
-"$NATIVE" plugins database-backup --profile-json "$W/source.json" \
+bash scripts/ci/database-dynamic-call.sh "$W/signed" mysql setup
+db_task(){ bash scripts/ci/database-dynamic-call.sh "$W/signed" mysql "$@"; }
+db_task database-backup --profile-json "$W/source.json" \
  --root "$W/store" --identity "$W/key.age" \
  --label 'Genuine Oracle MySQL 8.4 InnoDB' --json >"$W/backup.json"
 ID=$(jq -er .id "$W/backup.json")
 "$NATIVE" storage verify-chain --root "$W/store" \
  --identity "$W/key.age" --id "$ID" >/dev/null
 test "$(sql 'SELECT COUNT(*) FROM INFORMATION_SCHEMA.SCHEMATA WHERE SCHEMA_NAME="mb_mysql84_recovered"')" = 0
-"$NATIVE" plugins database-restore-new --profile-json "$W/target.json" \
+db_task database-restore-new --profile-json "$W/target.json" \
  --root "$W/store" --identity "$W/key.age" --id "$ID" \
  --confirm-target mysql:127.0.0.1:13308:mb_mysql84_recovered \
  --json >"$W/restore.json"
@@ -79,7 +81,7 @@ test "$(sql 'SELECT SUM(id) FROM mb_mysql84_recovered.records')" = 11325
 test "$(sql 'SELECT COUNT(*) FROM mb_mysql84_recovered.records WHERE HEX(b)="000102FF"')" = 150
 cmp <(sql 'SELECT id,payload,HEX(b) FROM mb_mysql84_source.records ORDER BY id') \
     <(sql 'SELECT id,payload,HEX(b) FROM mb_mysql84_recovered.records ORDER BY id')
-if "$NATIVE" plugins database-restore-new --profile-json "$W/target.json" \
+if db_task database-restore-new --profile-json "$W/target.json" \
  --root "$W/store" --identity "$W/key.age" --id "$ID" \
  --confirm-target mysql:127.0.0.1:13308:mb_mysql84_recovered >/dev/null 2>&1;then
  echo 'FAIL MySQL existing recovery database overwritten' >&2;exit 1

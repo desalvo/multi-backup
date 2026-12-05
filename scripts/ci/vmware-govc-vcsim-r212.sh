@@ -16,6 +16,11 @@ cleanup() {
 trap cleanup EXIT
 mkdir -p "$TMP/staging" "$TMP/store"
 chmod 0700 "$TMP" "$TMP/staging" "$TMP/store"
+CLI="$NATIVE"; MB_TASK_ID=vmware; MB_TASK_ROOT="$TMP/signed-runtime"
+MB_TASK_HOST="$ROOT/rust/target/debug/multi-backup-plugin-host"
+mkdir -m 700 "$MB_TASK_ROOT"
+source "$ROOT/scripts/ci/signed-task-fixture.sh"
+mb_sign_fixture vmware "$ROOT/rust/target/release/libmulti_backup_plugin_vmware.so" "$MB_TASK_ROOT" '["b-in","r-out"]'
 git clone --quiet --depth 1 --branch v0.56.2 https://github.com/vmware/govmomi "$TMP/govmomi"
 (cd "$TMP/govmomi/govc" && go build -o "$GOBIN/govc" .)
 (cd "$TMP/govmomi/vcsim" && go build -o "$GOBIN/vcsim" .)
@@ -155,51 +160,38 @@ for f in sorted(d.iterdir()):
 print(h.hexdigest())
 PY
 )"
-if "$NATIVE" plugins vmware-ovf-package-backup \
- --root "$TMP/store" --identity "$TMP/private" \
- --stage-root "$TMP/staging" --source-ovf-dir "$PACKAGE" \
- --source-moref "$MORE" \
- --expected-fingerprint "$(printf '0%.0s' {1..64})" \
- --label "Wrong hash must reject" >/dev/null 2>&1;then
+package_request(){
+ jq -n --arg r "$TMP/store" --arg k "$TMP/private" --arg st "$TMP/staging" --arg src "$PACKAGE" --arg vm "$MORE" --arg f "$1" --arg l "$2" '{operation:"offline-package-v1",root:$r,identity:$k,stage_root:$st,source:$src,source_moref:$vm,expected_fingerprint:$f,label:$l}'
+}
+restore_request(){
+ jq -n --arg p "$TMP/target.json" --arg r "$TMP/store" --arg k "$1" --arg id "$ID" --arg st "$TMP/staging" --arg n "$2" --arg c "vmware:$2:$DS" '{profile:$p,root:$r,identity:$k,id:$id,stage_root:$st,new_name:$n,confirm:$c}'
+}
+export_request(){
+ jq -n --arg p "$1" --arg r "$TMP/store" --arg k "$TMP/private" --arg st "$TMP/staging" --arg l "$2" '{profile:$p,root:$r,identity:$k,stage_root:$st,label:$l}'
+}
+if mb_task b-in "$(package_request "$(printf '%064d' 0)" 'Wrong hash must reject')" >/dev/null 2>&1;then
  echo "FAIL wrong independent OVF fingerprint accepted" >&2;exit 1
 fi
-"$NATIVE" plugins vmware-ovf-package-backup \
- --root "$TMP/store" --identity "$TMP/private" \
- --stage-root "$TMP/staging" --source-ovf-dir "$PACKAGE" \
- --source-moref "$MORE" --expected-fingerprint "$PIN" \
- --label "Official govc simulator OVF package" --json >"$TMP/backup.json"
+mb_task b-in "$(package_request "$PIN" 'Official govc simulator OVF package')" > "$TMP/backup.json"
 ID="$(jq -er .id "$TMP/backup.json")"
 jq -e '.encrypted==true and .offline_only==true and .source_provenance_attested==false and .vadp_cbt_certified==false' "$TMP/backup.json" >/dev/null
 NAME=mb-sim-new-r212
-timeout --signal=TERM --kill-after=5s 70s "$NATIVE" plugins vmware-ovf-restore-new --profile-json "$TMP/target.json" \
- --root "$TMP/store" --identity "$TMP/private" --id "$ID" \
- --stage-root "$TMP/staging" --new-vm "$NAME" \
- --confirm-new-vm "vmware:$NAME:$DS" --json >"$TMP/result.json"
-jq -e '.imported_new_vm==true and .boot_verified==false' "$TMP/result.json" >/dev/null
-"$GOBIN/govc" vm.info -json "/DC0/vm/$NAME" | \
- jq -e '((.virtualMachines // .VirtualMachines)|length)==1' >/dev/null
-if "$NATIVE" plugins vmware-ovf-restore-new --profile-json "$TMP/target.json" \
- --root "$TMP/store" --identity "$TMP/private" --id "$ID" \
- --stage-root "$TMP/staging" --new-vm "$NAME" \
- --confirm-new-vm "vmware:$NAME:$DS" >/dev/null 2>&1;then
+mb_task r-out "$(restore_request "$TMP/private" "$NAME")" > "$TMP/result.json"
+jq -e '.imported_new_vm==true and .create_only==true and .boot_verified==false' "$TMP/result.json" >/dev/null
+"$GOBIN/govc" vm.info -json "/DC0/vm/$NAME" | jq -e '((.virtualMachines // .VirtualMachines)|length)==1' >/dev/null
+if mb_task r-out "$(restore_request "$TMP/private" "$NAME")" >/dev/null 2>&1;then
  echo 'FAIL existing VM overwritten' >&2;exit 1
 fi
-if "$NATIVE" plugins vmware-ovf-restore-new --profile-json "$TMP/target.json" \
- --root "$TMP/store" --identity "$TMP/wrong" --id "$ID" \
- --stage-root "$TMP/staging" --new-vm "mb-sim-wrong-key" \
- --confirm-new-vm "vmware:mb-sim-wrong-key:$DS" >/dev/null 2>&1;then
+if mb_task r-out "$(restore_request "$TMP/wrong" mb-sim-wrong-key)" >/dev/null 2>&1;then
  echo 'FAIL wrong age identity accepted' >&2;exit 1
 fi
-if "$NATIVE" plugins vmware-ovf-backup --profile-json "$TMP/target.json" \
- --root "$TMP/store" --identity "$TMP/private" --label "wrong role" \
- --stage-root "$TMP/staging" >/dev/null 2>&1;then
+if mb_task b-in "$(export_request "$TMP/target.json" 'wrong role')" >/dev/null 2>&1;then
  echo 'FAIL import credentials used for export' >&2;exit 1
 fi
 "$GOBIN/govc" vm.power -on "$SOURCE" >/dev/null
-if "$NATIVE" plugins vmware-ovf-backup --profile-json "$TMP/source.json" \
- --root "$TMP/store" --identity "$TMP/private" --label "unsafe running" \
- --stage-root "$TMP/staging" >/dev/null 2>&1;then
+if mb_task b-in "$(export_request "$TMP/source.json" 'unsafe running')" >/dev/null 2>&1;then
  echo 'FAIL live VM offline export accepted' >&2;exit 1
 fi
 echo 'PASS official govc vSphere simulator (offline source package), age OVF/VMDK and new-VM restore with role, key, duplicate and power negative tests'
+echo 'PASS signed VMware module real govc/vcsim import; no static provider execution'
 echo 'NOT a genuine ESXi/vCenter/VADP/CBT/guest boot or hardware acceptance'

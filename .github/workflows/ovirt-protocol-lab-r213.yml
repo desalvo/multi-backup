@@ -1,9 +1,11 @@
 name: Multi Backup r213 - oVirt Engine IMAGEIO trusted HTTPS protocol lab
 on:
   push:
-    branches: ["feature/r213-ovirt-vmware-laboratories"]
+    branches: ["feature/**"]
     paths:
       - "rust/src/ovirt_imageio.rs"
+      - "rust/plugins/ovirt/**"
+      - "scripts/ci/signed-task-fixture.sh"
       - "scripts/ci/ovirt-https-imageio-fixture-r213.py"
       - "scripts/ci/ovirt-https-imageio-r213.sh"
       - ".github/workflows/ovirt-protocol-lab-r213.yml"
@@ -24,13 +26,14 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y age curl openssl ca-certificates
+          sudo apt-get install -y age curl openssl ca-certificates jq
           bash -n scripts/ci/ovirt-https-imageio-r213.sh
           python3 -m py_compile scripts/ci/ovirt-https-imageio-fixture-r213.py
       - name: Build native Rust oVirt and encrypted backup
         run: |
-          cargo test --manifest-path rust/Cargo.toml --lib ovirt_imageio
-          cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
+          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-ovirt --lib
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-ovirt
       - name: Execute TLS fixture and independent age ciphertext recovery tests
         run: bash scripts/ci/ovirt-https-imageio-r213.sh
       - name: Explicit provider qualification boundary

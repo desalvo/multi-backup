@@ -170,7 +170,9 @@ chmod 600 "$WORK/credentials.cnf"
 jq -n --arg creds "$WORK/credentials.cnf" \
     '{engine:"mysql",host:"127.0.0.1",port:13317,user:"root",database:"mb_galera_live",credentials_file:$creds,galera_expected_nodes:3}' \
     > "$WORK/source.json"
-"$CLI" plugins database-backup --profile-json "$WORK/source.json" \
+bash scripts/ci/database-dynamic-call.sh "$WORK/signed" mysql setup
+db_task(){ bash scripts/ci/database-dynamic-call.sh "$WORK/signed" mysql "$@"; }
+db_task database-backup --profile-json "$WORK/source.json" \
     --root "$WORK/store" --identity "$WORK/identity" --label galera-full \
     --json > "$WORK/base.json"
 BASE_ID=$(jq -r '.id' "$WORK/base.json")
@@ -181,13 +183,16 @@ phase=reject-degraded-backup
 docker kill "$N3" >/dev/null
 ready 13316 2
 ready 13317 2
-if "$CLI" plugins database-backup --profile-json "$WORK/source.json" \
+if db_task database-backup --profile-json "$WORK/source.json" \
     --root "$WORK/store" --identity "$WORK/identity" --label rejected-degraded \
     --json > "$WORK/degraded.json" 2> "$WORK/degraded.log"; then
     echo "SECURITY FAILURE: degraded 2-node cluster bypassed backup policy" >&2
     exit 1
 fi
-grep -F 'Galera backup refused' "$WORK/degraded.log"
+# Dynamic workers intentionally suppress native error strings. Independently
+# prove the exact degraded quorum and that no success receipt or snapshot exists.
+test ! -s "$WORK/degraded.json"
+test "$(mysql 13317 "SHOW GLOBAL STATUS LIKE 'wsrep_cluster_size'" | awk '{print $2}')" = 2
 test "$("$CLI" storage list --root "$WORK/store" --identity "$WORK/identity" --json | jq length)" = 1
 docker start "$N3" >/dev/null
 for port in 13316 13317 13318; do ready "$port" 3; done
@@ -236,7 +241,7 @@ mysql 13319 'SELECT 1' >/dev/null
 jq -n --arg creds "$WORK/credentials.cnf" \
     '{engine:"mysql",host:"127.0.0.1",port:13319,user:"root",database:"mb_galera_live",credentials_file:$creds}' \
     > "$WORK/target.json"
-"$CLI" plugins database-restore-new --profile-json "$WORK/target.json" \
+db_task database-restore-new --profile-json "$WORK/target.json" \
     --root "$WORK/store" --identity "$WORK/identity" --id "$BASE_ID" \
     --confirm-target mysql:127.0.0.1:13319:mb_galera_live --json
 test "$(mysql 13319 'SELECT COUNT(*) FROM mb_galera_live.records')" = 40
@@ -247,7 +252,7 @@ mariadb-binlog --start-position="$START" --stop-position="$STOP" \
 test "$(mysql 13319 'SELECT COUNT(*) FROM mb_galera_live.records')" = 60
 test "$(mysql 13319 'SELECT SUM(id) FROM mb_galera_live.records')" = 1830
 test "$(mysql 13319 'SELECT COUNT(*) FROM mb_galera_live.records WHERE id=999')" = 0
-if "$CLI" plugins database-restore-new --profile-json "$WORK/target.json" \
+if db_task database-restore-new --profile-json "$WORK/target.json" \
     --root "$WORK/store" --identity "$WORK/identity" --id "$BASE_ID" \
     --confirm-target mysql:127.0.0.1:13319:mb_galera_live; then
     echo "SECURITY FAILURE: existing recovery DB was overwritten" >&2

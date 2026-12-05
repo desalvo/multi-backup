@@ -22,6 +22,8 @@ def load(path):
 
 
 def validate():
+    if not __debug__:
+        raise RuntimeError('Production Gate refuses Python optimized assertions')
     flow=load('.github/workflows/ci.yml')
     native=load('.github/workflows/build-native.yml')
     jobs=flow['jobs']; assert 'production-gate' in jobs
@@ -40,6 +42,7 @@ def validate():
     assert all(v in agent_debian for v in ('12','13','amd64','arm64'))
     assert all(v in agent_rpm for v in ('rocky','alma','8','9','10'))
     gate_steps=str(jobs['production-gate']['steps'])
+    assert 'check-agid-security.py --require-complete' in gate_steps, 'Missing mandatory AgID evidence gate'
     for evidence in ('agent_protocol','afs_volume','execution_policy',
                      'cluster_placement','check-documentation-consistency.py'):
         assert evidence in gate_steps, 'Agent/cluster Production Gate missing '+evidence

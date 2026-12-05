@@ -6,7 +6,14 @@ on:
     paths:
       - 'rust/src/remote_restore.rs'
       - 'rust/src/ssh_input.rs'
+      - 'rust/plugins/ssh/**'
+      - 'scripts/ci/signed-ssh-task.sh'
       - 'rust/src/media_plugins.rs'
+      - 'rust/plugins/mail-server/**'
+      - 'rust/src/dynamic_plugins.rs'
+      - 'rust/src/plugin_diagnostics.rs'
+      - 'scripts/ci/signed-task-fixture.sh'
+      - 'scripts/ci/signed-mail-task.sh'
       - 'scripts/ci/test-dovecot-mail-r225.sh'
       - 'scripts/mail/**'
       - 'scripts/ci/test-cyrus-mail-r227.sh'
@@ -17,6 +24,9 @@ on:
       - 'rust/Cargo.toml'
       - 'rust/Cargo.lock'
       - 'scripts/test-real-ssh-sshfs.sh'
+      - 'scripts/ci/signed-mounted-remote-tree.sh'
+      - 'rust/plugins/mounted-tree-common/**'
+      - 'rust/plugins/sshfs/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,11 +43,14 @@ jobs:
       - name: Install OpenSSH client/server and native protocol helpers
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y openssh-client openssh-server age jq dovecot-core dovecot-imapd
+          sudo apt-get install -y openssh-client openssh-server age jq openssl dovecot-core dovecot-imapd
       - name: Test Cyrus archive extraction safety independently of engine fixture
         run: python3 -m unittest discover -s tests/mail -p 'test_cyrus_cold.py' -v
       - name: Build native SSH encrypted streaming adapter
-        run: cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
+        run: |
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-mail-server -p multi-backup-plugin-ssh
+          cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-mail-server -p multi-backup-plugin-ssh
       - name: Test real SSH/SCP/SFTP and pinned SSH encrypted B-In
         run: bash scripts/test-real-ssh-sshfs.sh protocol
   sshfs-native-recovery:
@@ -49,8 +62,12 @@ jobs:
       - name: Install OpenSSH server, SSHFS, FUSE and Rust age helpers
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y openssh-client openssh-server sshfs fuse3 age jq
+          sudo apt-get install -y openssh-client openssh-server sshfs fuse3 age jq openssl
       - name: Build actual native Rust plugin
-        run: cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
+        run: |
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-sshfs
+          cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-sshfs
+          bash -n scripts/ci/signed-mounted-remote-tree.sh
       - name: Test genuine SSHFS input/restore and encrypted B-Out with age readback
         run: bash scripts/test-real-ssh-sshfs.sh sshfs

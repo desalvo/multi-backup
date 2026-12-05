@@ -1,10 +1,18 @@
 name: Multi Backup - genuine pinned OpenSSH B-In and encrypted create-only B-Out
 on:
   push:
-    branches: ["feature/rc-provider-completion","feature/r264-ssh-sftp-remote-recovery"]
+    branches: ["feature/rc-provider-completion","feature/r264-ssh-sftp-remote-recovery","feature/r320-plugin-diagnostics"]
     paths:
       - "rust/src/ssh_output.rs"
-      - "rust/src/rsync_object.rs"
+      - "rust/plugins/rsync/**"
+      - "rust/plugins/ssh/**"
+      - "rust/src/ssh_input.rs"
+      - "scripts/ci/signed-task-fixture.sh"
+      - "scripts/ci/signed-admin-task-fixture.sh"
+      - "scripts/ci/signed-admin-media-fixture.sh"
+      - "rust/src/dynamic_plugins.rs"
+      - "rust/src/dynamic_task.rs"
+      - "rust/src/bin/multi-backup-plugin-host.rs"
       - "rust/src/plugins.rs"
       - "rust/src/webdav_output.rs"
       - "rust/src/http_tls.rs"
@@ -33,13 +41,16 @@ jobs:
           set -euo pipefail
           test "$RUNNER_ENVIRONMENT" = github-hosted
           sudo apt-get update -qq
-          sudo apt-get install -y openssh-server openssh-client age jq rsync
+          sudo apt-get install -y openssh-server openssh-client age jq rsync openssl curl python3-argon2
           bash -n scripts/ci/ssh-live-bidirectional-r206.sh
       - name: Native Rust compile and safe shell command preflight
         run: |
           cargo test --locked --manifest-path rust/Cargo.toml --lib ssh_output
           cargo test --locked --manifest-path rust/Cargo.toml --lib ssh_input
-          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo build --locked --manifest-path rust-server/Cargo.toml --bin multi-backup-server
+          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-rsync -p multi-backup-plugin-ssh
+          cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-rsync -p multi-backup-plugin-ssh
       - name: Real OpenSSH pubkey auth and ciphertext/age verification
         run: bash scripts/ci/ssh-live-bidirectional-r206.sh
       - name: Explicit field scope

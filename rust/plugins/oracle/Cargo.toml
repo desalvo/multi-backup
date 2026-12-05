@@ -1,0 +1,15 @@
+[package]
+name = "multi-backup-plugin-oracle"
+version = "0.1.0"
+edition = "2021"
+license = "EUPL-1.2"
+publish = false
+[lib]
+crate-type = ["cdylib"]
+[dependencies]
+multi-backup-core = { path = "../.." }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+zeroize = "1.8"
+[dev-dependencies]
+tempfile = "3.10"

@@ -92,6 +92,12 @@ jobs:
   mysql84:
     uses: ./.github/workflows/mysql84-real-r209.yml
 
+  patroni-logical:
+    uses: ./.github/workflows/patroni-db-real-r209.yml
+
+  rdx-restic:
+    uses: ./.github/workflows/rdx-restic-live.yml
+
   ceph_rbd_cephfs:
     uses: ./.github/workflows/cephfs-kind-real-r182.yml
 
@@ -191,7 +197,7 @@ jobs:
   exact-source-gate:
     name: Reject skipped / failed exact-SHA jobs; record candidate evidence
     needs: [scoped-ready, software, cloud-recovery, native-installers, release-security, mandatory-security-scan, nvmeof-live, lxc-templates,
-            real_database, galera_live, mysql84, ceph_rbd_cephfs, iscsi_tgt, oracle_free, minio_worm_iam, minio_s3_object, openssh_sshfs, webdav_https, lustre_qemu, clustered-vault-native, signed-module-native, release-notices, san-volume-contract, nfs_smb_gluster, tape-virtual]
+            real_database, galera_live, mysql84, ceph_rbd_cephfs, iscsi_tgt, oracle_free, minio_worm_iam, minio_s3_object, openssh_sshfs, webdav_https, lustre_qemu, clustered-vault-native, signed-module-native, release-notices, san-volume-contract, patroni-logical, rdx-restic, nfs_smb_gluster, tape-virtual]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -217,6 +223,8 @@ jobs:
           LAB_REAL_DATABASE: ${{ needs.real_database.result }}
           LAB_GALERA: ${{ needs.galera_live.result }}
           LAB_MYSQL84: ${{ needs.mysql84.result }}
+          LAB_PATRONI_LOGICAL: ${{ needs.patroni-logical.result }}
+          LAB_RDX_RESTIC: ${{ needs.rdx-restic.result }}
           LAB_CEPH_RBD_CEPHFS: ${{ needs.ceph_rbd_cephfs.result }}
           LAB_ISCSI_TGT: ${{ needs.iscsi_tgt.result }}
           LAB_ORACLE_FREE: ${{ needs.oracle_free.result }}
@@ -248,6 +256,8 @@ jobs:
               'real_database':os.environ['LAB_REAL_DATABASE'],
               'galera_quorum_encrypted_pitr':os.environ['LAB_GALERA'],
               'mysql84':os.environ['LAB_MYSQL84'],
+              'signed_patroni_logical':os.environ['LAB_PATRONI_LOGICAL'],
+              'signed_rdx_restic':os.environ['LAB_RDX_RESTIC'],
               'ceph_rbd_cephfs':os.environ['LAB_CEPH_RBD_CEPHFS'],
               'iscsi_tgt':os.environ['LAB_ISCSI_TGT'],
               'oracle_free':os.environ['LAB_ORACLE_FREE'],
@@ -327,6 +337,10 @@ jobs:
           q=json.load(open("verified-readiness/PLUGIN_READINESS.json"))
           assert p==q and p["source_sha"]==os.environ["GITHUB_SHA"] and p["run_id"]==os.environ["GITHUB_RUN_ID"]
           PY
+      - name: Require complete signed dynamic provider migration before RC assembly
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/check-dynamic-migration.py --require-complete --catalog <(python3 -c 'import json;print(json.dumps(json.load(open("plugin-readiness/PLUGIN_READINESS.json"))["plugins"]))') > evidence/dynamic-migration.json
       - name: Assemble installable RC candidate bundle only after exact-SHA acceptance
         run: |
           set -euo pipefail

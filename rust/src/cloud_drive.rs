@@ -273,8 +273,9 @@ pub fn mount_foreground(config:&Path,id:&str,mountpoint:&Path,read_write:bool)->
 fn backup_config(config:&Path,id:&str)->Result<()> {
     // These are backup-only remotes, not raw cloud GUI/delete/mount providers.
     let p=match id{
+        "box"=>return Err(error("Box backup tasks require an authorized signed native plugin")),
         "hdfs"=>Provider{id:"hdfs",kind:"hdfs",vendor:None},
-        "alfresco"=>Provider{id:"alfresco",kind:"webdav",vendor:Some("other")},
+        "alfresco"=>return Err(error("Alfresco backup tasks require an authorized signed native plugin")),
         _=>provider(id)?,
     };
     check_config_kind(config,id,p)?;
@@ -309,7 +310,7 @@ fn backup_config(config:&Path,id:&str)->Result<()> {
         }
     }
     if sections!=1{return Err(error("Expected exactly one approved remote section"))}
-    if matches!(id,"owncloud"|"nextcloud"|"alfresco")&&
+    if matches!(id,"owncloud"|"nextcloud")&&
         !url.is_some_and(|v|v.starts_with("https://")&&v.len()>8){
         return Err(error("Cloud WebDAV backup requires HTTPS"))
     }
@@ -330,7 +331,7 @@ fn backup_command(config:&Path,args:&[&str])->Command{
     }
     cmd
 }
-pub(crate) fn backup_digest(value:&str)->Result<String>{
+pub fn backup_digest(value:&str)->Result<String>{
     if value.len()!=64||!value.bytes().all(|b|b.is_ascii_hexdigit()){
         return Err(error("An independently pinned SHA256 is required"))
     }
@@ -340,7 +341,7 @@ fn backup_cap(cap:u64)->Result<()>{
     if cap==0||cap>32*1024*1024*1024{return Err(error("Cloud object limit must be 1 byte..32 GiB"))}
     Ok(())
 }
-pub(crate) fn private_new_target(path:&Path)->Result<&Path>{
+pub fn private_new_target(path:&Path)->Result<&Path>{
     let parent=path.parent().filter(|p|!p.as_os_str().is_empty())
         .ok_or_else(||error("Expected explicit destination parent"))?;
     let meta=fs::symlink_metadata(parent)?;
@@ -383,7 +384,7 @@ fn backup_remote(config:&Path,id:&str,path:&str,dst:impl Write,cap:u64)->Result<
     if !success{return Err(error("Cloud backup read failed"))}
     data
 }
-pub(crate) fn private_cipher(path:&Path)->Result<File>{
+pub fn private_cipher(path:&Path)->Result<File>{
     let meta=fs::symlink_metadata(path)?;
     if !meta.is_file(){return Err(error("Expected ordinary encrypted file or identity"))}
     #[cfg(unix)]{
@@ -397,14 +398,14 @@ pub(crate) fn private_cipher(path:&Path)->Result<File>{
     #[cfg(not(unix))]
     {Ok(File::open(path)?)}
 }
-pub(crate) fn auth_age(cipher:&Path,identity:&Path)->Result<()>{
+pub fn auth_age(cipher:&Path,identity:&Path)->Result<()>{
     let _=private_cipher(identity)?;
     let status=Command::new("age").args(["-d","-i"]).arg(identity).arg(cipher)
         .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status()?;
     if !status.success(){return Err(error("Age ciphertext authentication failed"))}
     Ok(())
 }
-pub(crate) fn create_private_cipher(path:&Path)->Result<File>{
+pub fn create_private_cipher(path:&Path)->Result<File>{
     let mut options=fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]{
@@ -488,7 +489,7 @@ pub fn backup_recover(config:&Path,id:&str,path:&str,identity:&Path,
 
 /// Authenticate an exact independently pinned raw .age payload before
 /// releasing any plaintext to a provider. The bounded buffer is zeroized.
-pub(crate) fn decrypt_pinned_raw(archive:&Path,identity:&Path,expected_bytes:u64,
+pub fn decrypt_pinned_raw(archive:&Path,identity:&Path,expected_bytes:u64,
     expected_sha:&str)->Result<zeroize::Zeroizing<Vec<u8>>>{
     if archive.extension().and_then(|v|v.to_str())!=Some("age")||
        expected_bytes==0||expected_bytes>8*1024*1024{
@@ -626,7 +627,7 @@ mod tests {
         fs::write(&file,"[alfresco]\ntype=webdav\nvendor=other\nurl=http://localhost/alfresco/webdav\n").unwrap();
         assert!(backup_config(&file,"alfresco").is_err());
         fs::write(&file,"[alfresco]\ntype=webdav\nvendor=other\nurl=https://localhost/alfresco/webdav\n").unwrap();
-        assert!(backup_config(&file,"alfresco").is_ok());
+        assert!(backup_config(&file,"alfresco").is_err());
         assert!(check_config(&file,"alfresco").is_err());
     }
     #[test]

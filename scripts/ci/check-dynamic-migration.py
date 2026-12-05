@@ -1,0 +1,253 @@
+#!/usr/bin/env python3
+"""Check exact migration scope; --require-complete blocks a production RC."""
+import argparse
+import collections
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+ROLES = ("b-in", "b-out", "r-in", "r-out")
+FIELDS = ("backup_input", "backup_output", "restore_input", "restore_output")
+
+def load(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+def main():
+    # This gate uses assertions as mandatory security checks. Never allow -O
+    # or PYTHONOPTIMIZE to silently remove them.
+    if not __debug__:
+        raise SystemExit("PRODUCTION RC BLOCKED: migration checks require Python assertions")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--catalog", type=Path, required=True)
+    parser.add_argument("--require-complete", action="store_true")
+    args = parser.parse_args()
+    inventory = load(ROOT / "docs/PLUGIN_DYNAMIC_MIGRATION.json")
+    catalog = load(args.catalog)
+    expansion = load(ROOT / "docs/PROVIDER_EXPANSION_BACKLOG.json")["proposals"]
+    expected = {p["id"]: ("legacy", {r for r, f in zip(ROLES, FIELDS) if p[f] != "unsupported"}) for p in catalog}
+    for p in expansion:
+        assert p["id"] not in expected, p["id"]
+        expected[p["id"]] = ("expansion", set(p["roles"]))
+    actual = inventory["providers"]
+    assert inventory["required_for_production_rc"] is True
+    assert len(actual) == len({p["id"] for p in actual}) == len(expected) == 90
+    assert sum(len(p["roles"]) for p in actual) == 284
+    complete = []
+    expansion_by_id={p["id"]:p for p in expansion}
+    for p in actual:
+        label=p.get("experimental_preview")
+        if p["origin"]!="expansion":
+            assert label is None,p
+            continue
+        e=expansion_by_id[p["id"]]
+        roles={r for r,status in e["role_status"].items() if status=="preview"}
+        if not roles:
+            assert label is None,p
+            continue
+        assert p["migration"]=="dynamic_candidate" and label is not None,p
+        assert label["production_qualified"] is False and set(label["roles"])==roles,p
+        evidence=e["preview_evidence"]
+        assert all(label[k]==evidence[k] for k in ("basis","source_commit","run_id","job_id")),p
+    core=(ROOT/"rust/src/lib.rs").read_text()
+    cli=(ROOT/"rust/src/bin/multi-backup-native.rs").read_text()
+    cargo=(ROOT/"rust/Cargo.toml").read_text()
+    removed={"swift":("swift_object","legacy-swift"),"http":("https_object::Profile","legacy-http"),"ftp-ftps":("ftps_object","legacy-ftps"),"rsync":("rsync_object","legacy-rsync"),"rados":("rados_object","legacy-rados")}
+    for provider,(symbol,feature) in removed.items():
+        entry=next(p for p in actual if p["id"]==provider)
+        assert entry["static_execution_removed"] is True,entry
+        assert feature not in cargo and feature not in core and symbol+"::" not in cli and symbol not in cli,(provider,"static dispatch")
+    assert "mod swift_object" not in core and "mod ftps_object" not in core
+    assert not (ROOT/"rust/src/ftps_object.rs").exists()
+    for module in ("native_object_cloud","media_object","snapshot_send","snapshot_archive","snapshot_receive"):
+        assert "mod "+module not in core and not (ROOT/("rust/src/"+module+".rs")).exists(), module
+    for provider in ("azure-blob","gcs","removable","zfs","btrfs","sqlite","redis","etcd","ldap","libvirt","raw-disk","optical-rdx","restic-borg-import"):
+        entry=next(p for p in actual if p["id"]==provider)
+        assert entry["static_execution_removed"] is True,entry
+        assert (ROOT/entry["module"]/"Cargo.toml").is_file(),entry
+    for module in ("rsync_object","rados_object"):
+        assert "mod "+module not in core and not (ROOT/("rust/src/"+module+".rs")).exists()
+    assert not (ROOT/"rust/src/swift_object.rs").exists()
+    assert "mod adapter" not in (ROOT/"rust/src/https_object.rs").read_text()
+    for name in ("media_plugins","tape_robotics"):
+        assert "mod "+name not in core and not (ROOT/("rust/src/"+name+".rs")).exists()
+        assert name+"::" not in cli
+    assert "plugins tape-" not in cli
+    tape=next(p for p in actual if p["id"]=="tape-library")
+    assert tape["static_execution_removed"] and (ROOT/tape["module"]/"Cargo.toml").is_file()
+    assert "plugins mail-server-backup" not in cli and "plugins mail-server-stage-restore" not in cli
+    mail=next(p for p in actual if p["id"]=="mail-server")
+    assert mail["static_execution_removed"] and (ROOT/mail["module"]/"Cargo.toml").is_file()
+    assert "mod database;" not in core and not (ROOT/"rust/src/database.rs").exists()
+    assert "database::" not in cli and "plugins database-backup" not in cli and "plugins database-restore-new" not in cli
+    for provider in ("postgresql","mysql"):
+        entry=next(p for p in actual if p["id"]==provider)
+        assert entry["static_execution_removed"] and (ROOT/entry["module"]/"Cargo.toml").is_file()
+    assert "mod oracle_rman;" not in core and not (ROOT/"rust/src/oracle_rman.rs").exists()
+    assert "oracle_rman::" not in cli and "plugins oracle-rman-media-" not in cli
+    oracle=next(p for p in actual if p["id"]=="oracle")
+    assert oracle["static_execution_removed"] and (ROOT/oracle["module"]/"Cargo.toml").is_file()
+    # Catalog collision exceptions must exactly match independently extracted
+    # legacy providers; no metadata-only or partially migrated exception.
+    import re
+    broker=(ROOT/"rust/src/dynamic_plugins.rs").read_text()
+    allow=re.search(r'MIGRATED_CATALOG_IDS:&\[&str\]=&\[(.*?)\];',broker)
+    assert allow is not None
+    ids=set(re.findall(r'"([a-z0-9-]+)"',allow.group(1)))
+    retired_aliases={p["id"] for p in actual if p.get("retired_legacy_admission_alias") is True}
+    assert retired_aliases=={"ovirt","vmware","kubernetes","ssh"}
+    ovirt=next(p for p in actual if p["id"]=="ovirt")
+    assert ovirt["static_execution_removed"] is True and ovirt["migration"]=="dynamic_candidate"
+    # Exact terminal compatibility tombstone, no operational implementation.
+    tombstone=(ROOT/"rust/src/ovirt_imageio.rs").read_text()
+    assert "pub fn load(_: &Path)->Result<Self>{Err(RETIRED.into())}" in tombstone
+    assert "pub fn backup(_: &Config,_:&Path,_:&Path,_:&str)->Result<LogicalBackup>{Err(RETIRED.into())}" in tombstone
+    assert all(x not in tombstone for x in ("engine_get","http_tls","Store::","Command::","fs::"))
+    assert "ovirt_imageio" not in (ROOT/"rust/plugins/virtual-storage-common/adapter.rs").read_text()
+    assert 'mod imageio;' in (ROOT/"rust/plugins/ovirt/src/lib.rs").read_text()
+    assert "multi_backup_core::ovirt_imageio" not in (ROOT/"rust/plugins/ovirt/src/adapter.rs").read_text()
+    assert "pub fn backup(config:&Config" in (ROOT/"rust/plugins/ovirt/src/imageio.rs").read_text()
+    vmware=next(p for p in actual if p["id"]=="vmware")
+    assert vmware["static_execution_removed"] and vmware["migration"]=="dynamic_candidate"
+    vt=(ROOT/"rust/src/vmware_ovf.rs").read_text()
+    assert "pub fn load(_: &Path)->Result<Self>{Err(RETIRED.into())}" in vt
+    assert "pub fn backup(_: &Profile,_:&Path,_:&Path,_:&str,_:&Path)->Result<Receipt>{Err(RETIRED.into())}" in vt
+    assert "pub fn backup_package(_: &Path,_:&Path,_:&Path,_:&Path,_:&str,_:&str,_:&str)->Result<Receipt>{Err(RETIRED.into())}" in vt
+    assert "pub fn restore_new(_: &Profile,_:&Path,_:&Path,_:&str,_:&Path,_:&str,_:&str)->Result<Receipt>{Err(RETIRED.into())}" in vt
+    assert all(x not in vt for x in ("Store::","Command::","fs::","tar::","fn pinned_source"))
+    assert "vmware_ovf" not in (ROOT/"rust/plugins/virtual-storage-common/adapter.rs").read_text()
+    assert "mod ovf;" in (ROOT/"rust/plugins/vmware/src/lib.rs").read_text()
+    assert "multi_backup_core::vmware_ovf" not in (ROOT/"rust/plugins/vmware/src/adapter.rs").read_text()
+    assert "pub fn backup_package(" in (ROOT/"rust/plugins/vmware/src/ovf.rs").read_text()
+    kube=next(p for p in actual if p["id"]=="kubernetes")
+    assert kube["static_execution_removed"] and kube["migration"]=="dynamic_candidate"
+    kt=(ROOT/"rust/src/cluster_resources.rs").read_text()
+    assert "pub fn backup(_: &Config,_:&Path,_:&Path,_:&str)->Result<LogicalBackup>{Err(RETIRED.into())}" in kt
+    assert "pub fn restore_services(_: &RestoreConfig,_:&Path,_:&Path,_:&str,_:&str)->Result<Value>{Err(RETIRED.into())}" in kt
+    assert all(x not in kt for x in ("Store::","http_tls","Command::","fs::","fn validate_list"))
+    assert "cluster_resources" not in (ROOT/"rust/plugins/service-bridge-common/adapter.rs").read_text()
+    assert "mod resources;" in (ROOT/"rust/plugins/kubernetes/src/lib.rs").read_text()
+    assert "multi_backup_core::cluster_resources" not in (ROOT/"rust/plugins/kubernetes/src/adapter.rs").read_text()
+    assert "pub fn restore_services_scoped(" in (ROOT/"rust/plugins/kubernetes/src/resources.rs").read_text()
+    assert ids=={p["id"] for p in actual if p["origin"]=="legacy" and p["static_execution_removed"]}-retired_aliases
+    bridge=re.search(r'BRIDGE_CATALOG_IDS:&\[&str\]=&\[(.*?)\];',broker)
+    assert bridge is not None
+    bridge_ids=set(re.findall(r'"([a-z0-9-]+)"',bridge.group(1)))
+    assert not ids.intersection(bridge_ids)
+    assert bridge_ids=={p["id"] for p in actual if p["origin"]=="legacy" and p["migration"]=="dynamic_candidate_with_legacy_bridge"}|retired_aliases
+    expansion_roles=re.search(r'EXPANSION_CATALOG_ROLES:&\[\(&str,&\[&str\]\)\]=&\[(.*?)\];',broker,re.S)
+    assert expansion_roles is not None
+    reserved={pid:set(re.findall(r'"([a-z-]+)"', roles))
+              for pid,roles in re.findall(r'\("([a-z0-9-]+)",&\[([^\]]*)\]\)',expansion_roles.group(1))}
+    assert reserved=={p["id"]:set() if p["migration"]=="planned_dynamic_only" else set(p.get("dynamic_roles",p["roles"]))
+                     for p in actual if p["origin"]=="expansion"}
+    alfresco=next(p for p in actual if p["id"]=="alfresco")
+    assert alfresco["static_execution_removed"] and (ROOT/alfresco["module"]/"src/api.rs").is_file()
+    assert "mod alfresco_restore;" not in core and not (ROOT/"rust/src/alfresco_restore.rs").exists()
+    assert "alfresco_restore::" not in cli
+    assert "MULTI_BACKUP_ALFRESCO_PASSWORD" not in (ROOT/alfresco["module"]/"src/api.rs").read_text()
+    assert '"alfresco"=>return Err(error("Alfresco backup tasks require an authorized signed native plugin"))' in (ROOT/"rust/src/cloud_drive.rs").read_text()
+    for name in ("seafile","pcloud"):
+        entry=next(p for p in actual if p["id"]==name)
+        assert entry["static_execution_removed"] and (ROOT/entry["module"]/"src/provider.rs").is_file()
+        wrapper=(ROOT/entry["module"]/"src/lib.rs").read_text()
+        assert f'const PROVIDER:&str="{name}";' in wrapper
+        assert 'cloud-create-common/adapter.rs' in wrapper
+    kdrive=next(p for p in actual if p["id"]=="kdrive")
+    assert kdrive["static_execution_removed"] and (ROOT/kdrive["module"]/"src/lib.rs").is_file()
+    assert 'const PROVIDER:&str="kdrive";' in (ROOT/kdrive["module"]/"src/lib.rs").read_text()
+    assert "plugins dynamic-execute" in cli
+    assert '"box"=>return Err(error("Box backup tasks require an authorized signed native plugin"))' in (ROOT/"rust/src/cloud_drive.rs").read_text()
+    assert "mod native_cloud_restore;" not in core and not (ROOT/"rust/src/native_cloud_restore.rs").exists()
+    assert "native_cloud_restore::" not in cli
+    native=(ROOT/"rust/plugins/native-cloud-common/api.rs").read_text()
+    assert "self.provider!=crate::PROVIDER" in native
+    assert "pub fn restore(c:Config" not in native
+    adapter=(ROOT/"rust/plugins/native-cloud-common/adapter.rs").read_text()
+    assert "signed_restore" in adapter and "reservation_allowed" in adapter
+    for name in ("google-drive","onedrive","dropbox","box"):
+        wrapper=(ROOT/"rust/plugins"/name/"src/lib.rs").read_text()
+        assert f'const PROVIDER:&str="{name}";' in wrapper
+        assert 'native-cloud-common/adapter.rs' in wrapper
+    # Signed SAN libraries must not call legacy provider implementations
+    # or include the raw provisioning/blank-device write surface.
+    san=ROOT/"rust/plugins/san-common"
+    units=("iscsi_snapshot","fc_snapshot","lvm_snapshot","nvmeof_snapshot","block_archive")
+    signed=(san/"adapter.rs").read_text()
+    assert "use crate::{block_archive,fc_snapshot,iscsi_snapshot,lvm_snapshot,nvmeof_snapshot};" in signed
+    assert "libc::RENAME_NOREPLACE" in signed and "fn publish_new" in signed
+    for unit in units:
+        src=(san/(unit+".rs")).read_text()
+        assert "multi_backup_core::"+unit not in signed
+        assert not any(token in src for token in ("pub fn restore_blank_lun(", "pub fn restore_blank_namespace(", "pub fn restore_new_lv(", "fn write_blank("))
+    for provider in ("iscsi","fc","lvm","nvmeof"):
+        wrapper=(ROOT/"rust/plugins"/provider/"src/lib.rs").read_text()
+        assert f'const PROVIDER:&str="{provider}";' in wrapper
+        assert all(f'san-common/{unit}.rs' in wrapper for unit in units)
+    # Shared storage API is provider neutral; SSH signed code is module-local.
+    ssh=ROOT/"rust/plugins/ssh/src"
+    wrapper=(ssh/"lib.rs").read_text()
+    assert "mod ssh_input;" in wrapper and "mod ssh_output;" in wrapper
+    assert "use crate::{ssh_input,ssh_output};" in wrapper
+    assert "multi_backup_core::{ssh_input,ssh_output" not in wrapper
+    assert "multi_backup_core::plugin_storage::with_verified_single_reader" in (ssh/"ssh_output.rs").read_text()
+    assert "store.with_verified_single_reader" in (ROOT/"rust/src/plugin_storage.rs").read_text()
+    ssh_entry=next(p for p in actual if p["id"]=="ssh")
+    assert ssh_entry["static_execution_removed"] and ssh_entry["migration"]=="dynamic_candidate"
+    for filename in ("ssh_input.rs","ssh_output.rs"):
+        tombstone=(ROOT/"rust/src"/filename).read_text()
+        assert "pub fn load(_: &Path)->Result<Self>{Err(RETIRED.into())}" in tombstone
+        assert all(x not in tombstone for x in ("Store::","Command::","fs::","SftpSession","archive::"))
+    mail=(ROOT/"rust/plugins/mail-server/src/lib.rs").read_text()
+    assert '../../ssh/src/ssh_input.rs' in mail and '../../ssh/src/ssh_output.rs' in mail
+    assert "ssh_input,ssh_output,protected_config" not in (ROOT/"rust/plugins/mail-server/src/adapter.rs").read_text()
+    counts = collections.Counter()
+    for p in actual:
+        assert (p["origin"], set(p["roles"])) == expected[p["id"]], p
+        assert len(p["roles"]) == len(set(p["roles"])), p
+        state = p["migration"]
+        assert state in {"static_pending", "planned_dynamic_only", "dynamic_candidate_with_legacy_bridge",
+                         "dynamic_candidate", "dynamic_qualified"}, p
+        if state=="dynamic_candidate_with_legacy_bridge":
+            assert p["origin"]=="legacy" and not p["static_execution_removed"], p
+        if p["static_execution_removed"] or state=="dynamic_candidate_with_legacy_bridge":
+            module = p.get("module", "")
+            assert module == "rust/plugins/" + p["id"], (p["id"], "invalid independent module path")
+            assert (ROOT/module/"Cargo.toml").is_file(), (p["id"], "missing module manifest")
+            if p["id"] in {"posix","nfs","smb","cephfs","glusterfs","lustre","sshfs","gpfs","beegfs","orangefs","daos","xrootd"}:
+                wrapper=(ROOT/module/"src/lib.rs").read_text()
+                assert f'const PROVIDER:&str="{p["id"]}";' in wrapper, (p["id"],"wrong wrapper provider")
+                assert re.search(r'const FS_TYPES:&\[&str\]=&\["[a-z0-9._-]+"(?:,"[a-z0-9._-]+")*\];',wrapper), (p["id"],"invalid filesystem type list")
+                assert "[TYPES]" not in wrapper and '"ID"' not in wrapper, p["id"]
+        scoped_roles = p.get("dynamic_roles", p["roles"])
+        if "dynamic_roles" in p:
+            assert scoped_roles and len(scoped_roles) == len(set(scoped_roles)), p
+            assert set(scoped_roles) < set(p["roles"]), p
+            assert set(scoped_roles) == {"b-in","r-in"}, p
+            if p["origin"]=="legacy":
+                assert state == "dynamic_candidate_with_legacy_bridge" and p["id"] in {"icloud","hdfs","afs"},p
+                assert '"icloud"|"hdfs"|"afs"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-in"))' in broker
+            else:
+                assert state=="dynamic_candidate" and p["id"] in {"mega","sia"},p
+                statuses=next(x["role_status"] for x in expansion if x["id"]==p["id"])
+                assert {r for r,status in statuses.items() if status!="planned"}==set(scoped_roles),p
+        counts[state] += len(scoped_roles)
+        if "dynamic_roles" in p:
+            counts["static_pending" if p["origin"]=="legacy" else "planned_dynamic_only"] += len(p["roles"]) - len(scoped_roles)
+        if state == "dynamic_qualified":
+            assert p["static_execution_removed"] is True, p
+            assert p.get("dynamic_field_evidence"), p
+            assert p.get("signed_package_evidence"), p
+            assert p.get("runtime_routing_evidence"), p
+            complete.append(p["id"])
+        else:
+            assert p["static_execution_removed"] is False or state == "dynamic_candidate", p
+    assert sum(counts.values()) == 284
+    print(json.dumps({"providers": len(actual), "roles": 284,
+                      "migration_role_counts": dict(counts), "fully_migrated": len(complete), "static_removed_providers": sum(p["static_execution_removed"] for p in actual), "static_removed_roles": sum(len(p.get("dynamic_roles",p["roles"])) for p in actual if p["static_execution_removed"])}, indent=2))
+    if args.require_complete and len(complete) != len(actual):
+        raise SystemExit("PRODUCTION RC BLOCKED: signed dynamic migration is incomplete")
+    # Inventory consistency is not sufficient release evidence: actual task,
+    # package signature, negative authorization, routing, and native lab gates
+    # are separately mandatory on the exact release SHA.
+if __name__ == "__main__":
+    main()

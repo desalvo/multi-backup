@@ -19,3 +19,11 @@ No percentage cost reduction is claimed without actual GitHub billing/runtime me
 ## r052 — important GitHub path-filter correction
 
 On `pull_request`, GitHub evaluates path filters against the WHOLE PR diff; this made long PRs replay expensive live tests on unrelated commits even after r051. On `push` to `feature/**`, path filters evaluate ONLY FILES CHANGED BY THAT PUSH. All automatically triggered real provider checks and the fast Rust component checker now use `push` on feature branches (not duplicate `pull_request`). Changes restricted to workflow definitions run only the lightweight static policy check. Real Ceph/independent MinIO remain explicitly requested via PR labels or workflow_dispatch. Full Production CI on PR remains gated by `full-ci` label or ready_for_review; main source push and stable tags remain full. Fast Rust dorny/paths-filter compares `github.event.before` against `github.sha` for the exact push span; never rely on the cumulative PR diff. Correctness and release security are unchanged.
+
+## r336 — batch integration
+
+The same-repository r320 integration branch uses one heavy diagnostic and PDF run per push; the PR retains a lightweight review check. A PR from another source still runs normal validation. Batch independent changes into one push; shared dependencies continue to trigger affected regression labs. Full exact-SHA release qualification remains mandatory. No cost saving is estimated before measuring runner usage.
+
+## r338 — full release documentation is not deduplicated
+
+Explicit full-suite reusable calls pass full_suite=true and always build the real source-bound PDFs. Same-repository draft PR review remains lightweight; no skipped heavy generation satisfies the full production documentation gate. Borg shares the existing RDX/Restic lab build. Galera reruns after the corrected test; common core/lock changes remain regression triggers.

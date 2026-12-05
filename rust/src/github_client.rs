@@ -6,6 +6,56 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{fs::{self, File}, io::{Read, Write}, path::Path, process::{Command, Stdio}};
 use tempfile::TempDir;
+use zeroize::Zeroizing;
+use std::{cell::RefCell,path::PathBuf};
+struct ScopedAuth{token:Zeroizing<String>,home:PathBuf}
+thread_local!{static SCOPED_AUTH:RefCell<Option<ScopedAuth>>=const{RefCell::new(None)};}
+fn scoped()->bool{SCOPED_AUTH.with(|s|s.borrow().is_some())}
+fn with_scoped_auth<T>(token_file:&Path,operation:impl FnOnce()->GithubResult<T>)->GithubResult<T>{
+    if scoped(){return Err(err("Nested GitHub credential scope denied"))}
+    let raw=Zeroizing::new(crate::protected_config::read_owner_only(token_file,16384)?);
+    let token=std::str::from_utf8(&raw)?.trim();
+    if token.len()<16||token.len()>16000||!token.bytes().all(|b|b.is_ascii_graphic()){return Err(err("Invalid scoped GitHub token"))}
+    let home=TempDir::new()?;
+    SCOPED_AUTH.with(|s|*s.borrow_mut()=Some(ScopedAuth{token:Zeroizing::new(token.to_owned()),home:home.path().to_owned()}));
+    struct Reset;
+    impl Drop for Reset{fn drop(&mut self){SCOPED_AUTH.with(|s|{s.borrow_mut().take();});}}
+    let _reset=Reset;operation()
+}
+fn scoped_command(program:&str)->Command{
+    SCOPED_AUTH.with(|s|{
+        let state=s.borrow();
+        if let Some(auth)=state.as_ref(){
+            let mut c=Command::new(if program=="git"{"/usr/bin/git"}else{"/usr/bin/gh"});
+            c.env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C").env("HOME",&auth.home)
+             .env("GH_CONFIG_DIR",&auth.home).env("GH_HOST","github.com").env("GH_PROMPT_DISABLED","1")
+             .env("GH_TOKEN",auth.token.as_str()).env("GIT_CONFIG_NOSYSTEM","1").env("GIT_CONFIG_GLOBAL","/dev/null")
+             .env("GIT_TERMINAL_PROMPT","0").env("GIT_NO_REPLACE_OBJECTS","1")
+             .env("GIT_LFS_SKIP_SMUDGE","1").env("GIT_ALLOW_PROTOCOL","https:file");
+            c
+        }else{Command::new(program)}
+    })
+}
+/// Bind one short-lived token to a pinned account and repository. No token in
+/// arguments or mutation of the parent process environment.
+pub fn backup_single_scoped(output:&Path,recipient:&str,identity:&Path,slug:&str,repo_id:u64,user_id:u64,token:&Path)->GithubResult<Value>{
+    safe_slug(slug)?;
+    if repo_id==0||user_id==0{return Err(err("Explicit GitHub account and repository numeric IDs required"))}
+    with_scoped_auth(token,||{
+        let me=recovery_gh("GET","/user",None)?;
+        if me["id"].as_u64()!=Some(user_id){return Err(err("GitHub backup principal mismatch"))}
+        let before=recovery_gh("GET",&format!("/repos/{slug}"),None)?;
+        if before["id"].as_u64()!=Some(repo_id)||before["full_name"].as_str()!=Some(slug){return Err(err("GitHub repository identity mismatch"))}
+        let r=backup_single_repository(output,recipient,identity,slug)?;
+        let after=recovery_gh("GET",&format!("/repos/{slug}"),None)?;
+        if after["id"].as_u64()!=Some(repo_id)||after["full_name"].as_str()!=Some(slug){return Err(err("GitHub source changed during backup"))}
+        Ok(r)
+    })
+}
+pub fn restore_single_scoped(archive:&Path,identity:&Path,source:&str,target:&str,user_id:u64,confirm:&str,token:&Path)->GithubResult<Value>{
+    with_scoped_auth(token,||restore_single_remote(archive,identity,source,target,user_id,confirm))
+}
+
 
 pub type GithubResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 fn err(message: &'static str) -> Box<dyn std::error::Error + Send + Sync> {
@@ -39,11 +89,22 @@ fn private_dir(path: &Path) -> GithubResult<()> {
     }
     Ok(())
 }
+fn scoped_capture(mut command:Command,cap:u64)->GithubResult<Vec<u8>>{
+    let mut child=command.stdout(Stdio::piped()).stderr(Stdio::null()).stdin(Stdio::null()).spawn()?;
+    let mut result=Vec::new();
+    let read=child.stdout.take().ok_or("Missing scoped helper result")?.take(cap+1).read_to_end(&mut result);
+    if read.is_err()||result.len() as u64>cap{let _=child.kill();}
+    let status=child.wait()?;read?;
+    if !status.success()||result.len() as u64>cap{return Err(err("Scoped GitHub helper failed or exceeded bound"))}
+    Ok(result)
+}
 fn run_capture(program: &str, args: &[&str], cwd: Option<&Path>) -> GithubResult<Vec<u8>> {
     if !["gh", "git"].contains(&program) { return Err(err("Unauthorized helper executable")); }
-    let mut command = Command::new(program);
+    let mut command = scoped_command(program);
     command.args(args);
     if let Some(cwd) = cwd { command.current_dir(cwd); }
+    command.stdin(Stdio::null()).stderr(Stdio::null());
+    if scoped(){return scoped_capture(command,32*1024*1024)}
     let output = command.output()?;
     if !output.status.success() {
         // gh can include credentials or private information in stderr; never
@@ -61,6 +122,7 @@ fn api(endpoint: &str) -> GithubResult<Value> {
        endpoint.len() > 4096 {
         return Err(err("Invalid GitHub API path"));
     }
+    if scoped(){return recovery_gh("GET",endpoint,None)}
     Ok(serde_json::from_slice(&run_capture("gh", &["api", endpoint], None)?)?)
 }
 fn pages(endpoint: &str, collection: Option<&str>, max: usize) -> GithubResult<Vec<Value>> {
@@ -130,13 +192,18 @@ fn checked_clone(slug: &str, into: &Path) -> GithubResult<()> {
     safe_slug(slug)?;
     if into.exists() { return Err(err("Git mirror staging directory already exists")); }
     let target = into.to_str().ok_or_else(|| err("Non-UTF8 mirror staging path"))?;
-    run_capture("gh", &["repo", "clone", slug, target, "--", "--mirror"], None)?;
-    run_capture("git", &["-C", target, "fsck", "--full"], None)?;
+    if scoped(){
+        let parent=into.parent().ok_or("Missing private clone parent")?;
+        let url=format!("https://github.com/{slug}.git");
+        recovery_git(&["clone","--mirror","--template=",&url,target],parent)?;
+    }else{run_capture("gh", &["repo", "clone", slug, target, "--", "--mirror"], None)?;}
+    if scoped(){recovery_git(&["fsck","--full"],into)?;}else{run_capture("git", &["-C", target, "fsck", "--full"], None)?;}
     // Git LFS content is not included by a plain --mirror clone. Fetch all
     // objects while online, or fail rather than producing an incomplete mirror.
-    let status = Command::new("git").args(["-C", target, "lfs", "fetch", "--all"])
+    if scoped(){let url=format!("lfs.url=https://github.com/{slug}.git/info/lfs");recovery_git(&["-c",&url,"-c","lfs.allowincompletepush=false","lfs","fetch","--all","origin"],into)?;}
+    else{let status = Command::new("git").args(["-C", target, "lfs", "fetch", "--all"])
         .stdout(Stdio::null()).stderr(Stdio::null()).status()?;
-    if !status.success() { return Err(err("Unable to fetch all Git LFS objects")); }
+        if !status.success() { return Err(err("Unable to fetch all Git LFS objects")); }}
     Ok(())
 }
 fn fingerprint(mirror: &Path) -> GithubResult<String> {
@@ -482,16 +549,17 @@ pub fn restore_single_offline(archive_path:&Path,identity:&Path,
 /// Private repository in the authenticated personal account, Actions disabled,
 /// no overwrite of existing repo or ref. LFS objects are excluded.
 fn recovery_git(args:&[&str],cwd:&Path)->GithubResult<Vec<u8>>{
-    let mut cmd=Command::new("git");
-    for (key,_) in std::env::vars_os(){
+    let mut cmd=scoped_command("git");
+    if !scoped(){for (key,_) in std::env::vars_os(){
         if key.to_string_lossy().to_ascii_uppercase().starts_with("GIT_"){cmd.env_remove(key);}
-    }
+    }}
     cmd.env("GIT_CONFIG_NOSYSTEM","1").env("GIT_CONFIG_GLOBAL",if cfg!(windows){"NUL"}else{"/dev/null"})
         .env("GIT_TERMINAL_PROMPT","0").env("GIT_LFS_SKIP_SMUDGE","1").env("GIT_NO_REPLACE_OBJECTS","1")
         .env("GH_HOST","github.com")
         .args(["-c","credential.helper=","-c","credential.helper=!gh auth git-credential",
             "-c","http.followRedirects=false","-c","core.hooksPath="])
         .args(args).current_dir(cwd).stdin(Stdio::null()).stderr(Stdio::null());
+    if scoped(){return scoped_capture(cmd,8*1024*1024)}
     let o=cmd.output()?;
     if !o.status.success()||o.stdout.len()>8*1024*1024{
         return Err(err("Isolated Git recovery command failed; inspect any newly created target"));
@@ -499,7 +567,7 @@ fn recovery_git(args:&[&str],cwd:&Path)->GithubResult<Vec<u8>>{
     Ok(o.stdout)
 }
 fn recovery_gh(method:&str,path:&str,body:Option<Value>)->GithubResult<Value>{
-    let mut cmd=Command::new("gh");
+    let mut cmd=scoped_command("gh");
     cmd.env("GH_HOST","github.com").env("GH_PROMPT_DISABLED","1")
         .args(["api","--hostname","github.com","--method",method,path])
         .stderr(Stdio::null()).stdout(Stdio::piped());
@@ -515,6 +583,7 @@ fn recovery_gh(method:&str,path:&str,body:Option<Value>)->GithubResult<Value>{
         if out.stdout.is_empty(){return Ok(Value::Null)}
         return Ok(serde_json::from_slice(&out.stdout)?)
     }
+    if scoped(){return Ok(serde_json::from_slice(&scoped_capture(cmd,2*1024*1024)?)?)}
     let out=cmd.stdin(Stdio::null()).output()?;
     if !out.status.success()||out.stdout.len()>2*1024*1024{return Err(err("GitHub identity or target inspection failed"))}
     Ok(serde_json::from_slice(&out.stdout)?)
@@ -703,6 +772,18 @@ mod tests {
         push_new_refs(&clean,remote.to_str().unwrap(),&refs).unwrap();
         assert!(push_new_refs(&clean,remote.to_str().unwrap(),&refs).is_err());
         assert_eq!(remote_git_refs(&recovery_git(&["ls-remote","--refs",remote.to_str().unwrap()],&clean).unwrap()).unwrap(),refs);
+    }
+    #[test] fn scoped_credentials_are_not_in_command_arguments_or_other_threads(){
+        let t=tempfile::tempdir().unwrap();
+        let token=t.path().join("token");fs::write(&token,b"synthetic-token-for-test-only").unwrap();
+        #[cfg(unix)]{use std::os::unix::fs::PermissionsExt;fs::set_permissions(&token,fs::Permissions::from_mode(0o600)).unwrap();}
+        with_scoped_auth(&token,||{
+            assert!(scoped());assert!(!std::thread::spawn(scoped).join().unwrap());
+            let cmd=scoped_command("gh");
+            assert!(cmd.get_args().next().is_none());
+            assert!(with_scoped_auth(&token,||Ok(())).is_err());
+            Ok(())
+        }).unwrap();assert!(!scoped());
     }
     #[test] fn rejects_unsafe_repo_slugs() {
         for value in ["../root","foo/../bar","foo","a/b/c","owner/\\bad","a/.","a/.."] {

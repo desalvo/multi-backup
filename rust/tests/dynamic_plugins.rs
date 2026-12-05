@@ -11,10 +11,64 @@ fn private_write(path:&Path,bytes:&[u8]){
     }
 }
 fn fixture(root:&Path,abi:u32)->(Policy,PathBuf){
-    let name="external-ci-fixture";
+    named_fixture(root,abi,"external-ci-fixture",vec!["b-in".into()])
+}
+fn named_fixture(root:&Path,abi:u32,name:&str,roles:Vec<String>)->(Policy,PathBuf){
+    versioned_fixture(root,abi,name,roles,1)
+}
+fn versioned_fixture(root:&Path,abi:u32,name:&str,roles:Vec<String>,revision:u32)->(Policy,PathBuf){
     let folder=root.join(name);fs::create_dir(&folder).unwrap();
     let source=root.parent().unwrap().join("fixture.rs");
-    fs::write(&source,format!("#[no_mangle] pub extern \"C\" fn multi_backup_plugin_abi()->u32{{{abi}}}\n#[no_mangle] pub extern \"C\" fn multi_backup_plugin_probe()->i32{{0}}")).unwrap();
+    fs::write(&source,format!("#[no_mangle] pub extern \"C\" fn multi_backup_plugin_abi()->u32{{{abi}}}\n#[no_mangle] pub extern \"C\" fn multi_backup_plugin_probe()->i32{{0}}\n#[no_mangle] pub extern \"C\" fn fixture_revision()->u32{{{revision}}}")).unwrap();
+    // Real task ABI fixture. No network or provider data; deliberate signal
+    // termination exercises parent-side crash reporting.
+    {
+        use std::io::Write;
+        let mut f=fs::OpenOptions::new().append(true).open(&source).unwrap();
+        f.write_all(br#"
+#[no_mangle] pub unsafe extern "C" fn multi_backup_plugin_execute_v2(role:u32,p:*const u8,n:usize,out:*mut u8,cap:usize,out_len:*mut usize)->i32{
+    if role!=1||p.is_null()||n>64{return 2;}
+    let body=unsafe{std::slice::from_raw_parts(p,n)};
+    #[cfg(target_os="linux")]
+    if std::env::var_os("MB_INTERNAL_WORKER_DIAGNOSTICS_V1").is_some(){
+        extern "C"{fn write(fd:i32,p:*const u8,n:usize)->isize;}
+        let typed=[20u8,2,1,0,0,0,11,0xA7];
+        let secret=b"synthetic-private-diagnostic-string";
+        unsafe{write(198,typed.as_ptr(),typed.len());write(198,secret.as_ptr(),secret.len());}
+    }
+    #[cfg(target_os="linux")]
+    if body==b"synthetic-crash"{
+        extern "C"{fn raise(signal:i32)->i32;}
+        unsafe{raise(9);}
+        return 2;
+    }
+    #[cfg(target_os="linux")]
+    {
+        extern "C"{fn prctl(option:i32,...)->i32;}
+        // PR_GET_NO_NEW_PRIVS=39, PR_GET_DUMPABLE=3
+        if unsafe{prctl(39,0usize,0usize,0usize,0usize)}!=1||
+           unsafe{prctl(3,0usize,0usize,0usize,0usize)}!=0{return 5;}
+    }
+    #[cfg(target_os="linux")]
+    if body==b"synthetic-orphan"{
+        extern "C"{fn fork()->i32;fn sleep(seconds:u32)->u32;fn _exit(status:i32)->!;}
+        let pid=unsafe{fork()};
+        if pid<0{return 6;}
+        if pid==0{unsafe{sleep(30);_exit(0);}}
+    }
+    if body==b"ok"||body==b"{}"||body==b"synthetic-orphan"{
+        let receipt=b"{\"success\":true}";
+        if out.is_null()||out_len.is_null()||cap<receipt.len(){return 3;}
+        unsafe{std::ptr::copy_nonoverlapping(receipt.as_ptr(),out,receipt.len());*out_len=receipt.len();}
+        0
+    }else if body==b"invalid-receipt"{
+        if out.is_null()||out_len.is_null()||cap<2{return 3;}
+        unsafe{*out=b'[';*out.add(1)=b']';*out_len=2;}
+        0
+    }else{3}
+}
+"#).unwrap();
+    }
     let library=if cfg!(target_os="windows"){"plugin.dll"}else if cfg!(target_os="macos"){"plugin.dylib"}else{"plugin.so"};
     let binary=folder.join(library);
     assert!(Command::new("rustc").args(["--crate-type","cdylib","--edition","2021","-o"])
@@ -24,8 +78,8 @@ fn fixture(root:&Path,abi:u32)->(Policy,PathBuf){
     let key=Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).unwrap();
     let sha256=hex::encode(Sha256::digest(&bytes));
     let signer=hex::encode(Sha256::digest(key.public_key().as_ref()));
-    let m=Manifest{id:name.into(),version:"1.0.0".into(),abi:1,os:std::env::consts::OS.into(),
-        arch:std::env::consts::ARCH.into(),library:library.into(),sha256:sha256.clone(),roles:vec!["b-in".into()]};
+    let m=Manifest{id:name.into(),version:format!("1.0.{revision}"),abi:1,os:std::env::consts::OS.into(),
+        arch:std::env::consts::ARCH.into(),library:library.into(),sha256:sha256.clone(),roles};
     let raw=serde_json::to_vec(&m).unwrap();
     private_write(&folder.join("manifest.json"),&raw);
     private_write(&folder.join("manifest.sig"),key.sign(&raw).as_ref());
@@ -87,11 +141,22 @@ fn mixed_cpu_cluster_accepts_same_logical_release_but_warns_on_real_drift(){
     m.sha256="a".repeat(64);
     assert!(!dp::imbalanced(&BTreeMap::from([("a".into(),x86.clone()),("b".into(),arm.clone())])));
     let mut drift=arm.clone();
-    drift.modules.get_mut(name).unwrap().manifest.version="1.0.1".into();
+    // The fixture starts at 1.0.1; use a genuinely different release.
+    drift.modules.get_mut(name).unwrap().manifest.version="2.0.0".into();
+    assert_ne!(drift.modules[name].manifest.version,x86.modules[name].manifest.version);
     assert!(dp::imbalanced(&BTreeMap::from([("a".into(),x86.clone()),("b".into(),drift)])));
     let mut duplicate=arm.clone();
     duplicate.modules.get_mut(name).unwrap().manifest.sha256="b".repeat(64);
     assert!(dp::imbalanced(&BTreeMap::from([("a".into(),x86.clone()),("b".into(),arm),("c".into(),duplicate)])));
+    let mut signer_drift=x86.clone();
+    signer_drift.modules.get_mut(name).unwrap().signer="c".repeat(64);
+    assert!(dp::imbalanced(&BTreeMap::from([("a".into(),x86.clone()),("b".into(),signer_drift)])));
+    let mut role_drift=x86.clone();
+    role_drift.modules.get_mut(name).unwrap().manifest.roles=vec!["r-out".into()];
+    assert!(dp::imbalanced(&BTreeMap::from([("a".into(),x86.clone()),("b".into(),role_drift)])));
+    let mut rejected=x86.clone();
+    rejected.rejected=1;
+    assert!(dp::imbalanced(&BTreeMap::from([("a".into(),x86.clone()),("b".into(),rejected)])));
     let mut missing=x86.clone();
     missing.modules.clear();
     assert!(dp::imbalanced(&BTreeMap::from([("a".into(),x86),("b".into(),missing)])));
@@ -114,4 +179,273 @@ fn live_registry_reloads_approval_without_restart_and_clears_failed_policy(){
     private_write(&policy_file,b"invalid JSON");
     assert!(registry.rescan().is_err());
     assert!(registry.snapshot().unwrap().modules.is_empty());
+}
+
+#[cfg(target_os="linux")]
+#[test]
+fn signed_task_execution_requires_fresh_policy_and_exact_role(){
+    use multi_backup_core::dynamic_task::Role;
+    use std::time::Duration;
+    let temp=tempfile::tempdir().unwrap();
+    let root=temp.path().join("modules");fs::create_dir(&root).unwrap();
+    let (policy,binary)=fixture(&root,1);
+    let name="external-ci-fixture";
+    let host=Path::new(env!("CARGO_BIN_EXE_multi-backup-plugin-host"));
+    let policy_path=temp.path().join("policy.json");
+    private_write(&policy_path,&serde_json::to_vec(&policy).unwrap());
+    let run=|role,request:&[u8]|dp::execute_local(&root,&policy_path,name,role,host,request,Duration::from_secs(5));
+    assert_eq!(run(Role::BackupInput,b"{}").unwrap(),serde_json::json!({"success":true}));
+    let pinned=|digest:&str|dp::execute_local_pinned(&root,&policy_path,name,Role::BackupInput,host,b"{}",Duration::from_secs(5),digest);
+    assert!(pinned(&"0".repeat(64)).is_err());
+    assert!(pinned("invalid").is_err());
+    assert_eq!(pinned(&policy.approved[name].sha256).unwrap(),serde_json::json!({"success":true}));
+    assert!(run(Role::BackupInput,b"invalid-receipt").is_err());
+    let start=std::time::Instant::now();
+    assert!(run(Role::BackupInput,b"synthetic-orphan").is_err());
+    assert!(start.elapsed()<Duration::from_secs(5));
+    assert!(run(Role::RestoreOutput,b"{}").is_err());
+    assert!(run(Role::BackupInput,b"bad").is_err());
+    let mut revoked=policy.clone();
+    revoked.revoked_digests.insert(policy.approved[name].sha256.clone());
+    private_write(&policy_path,&serde_json::to_vec(&revoked).unwrap());
+    assert!(run(Role::BackupInput,b"{}").is_err());
+    private_write(&policy_path,&serde_json::to_vec(&policy).unwrap());
+    private_write(&binary,b"corrupt");
+    assert!(run(Role::BackupInput,b"{}").is_err());
+}
+
+#[cfg(target_os="linux")]
+#[test]
+fn signed_task_crash_and_role_denial_are_anonymous_and_recoverable(){
+    use std::{io::Read,time::Duration,os::unix::fs::PermissionsExt};
+    use multi_backup_core::{dynamic_task::Role,plugin_diagnostics::Session};
+    let temp=tempfile::tempdir().unwrap();
+    let root=temp.path().join("modules");fs::create_dir(&root).unwrap();
+    let (policy,_)=fixture(&root,1);
+    let policy_file=temp.path().join("policy.json");
+    private_write(&policy_file,&serde_json::to_vec(&policy).unwrap());
+    let host=Path::new(env!("CARGO_BIN_EXE_multi-backup-plugin-host"));
+    let diag=temp.path().join("diagnostics");fs::create_dir(&diag).unwrap();
+    fs::set_permissions(&diag,fs::Permissions::from_mode(0o700)).unwrap();
+    let session=Session::start(true,&diag).unwrap().unwrap();
+    let run=|role,request:&[u8]|dp::execute_local(&root,&policy_file,"external-ci-fixture",role,host,request,Duration::from_secs(5));
+    session.scope(||{
+        assert!(run(Role::BackupInput,b"ok").is_ok());
+        assert!(run(Role::RestoreOutput,b"ok").is_err());
+        assert!(run(Role::BackupInput,b"synthetic-crash").is_err());
+    });
+    session.finish(false);
+    let bytes=session.export().unwrap();
+    let mut archive=tar::Archive::new(flate2::read::GzDecoder::new(bytes.as_slice()));
+    let mut journal=String::new();
+    for item in archive.entries().unwrap(){
+        let mut item=item.unwrap();
+        if item.path().unwrap()==Path::new("events.jsonl"){item.read_to_string(&mut journal).unwrap();}
+    }
+    assert!(journal.contains("worker_crash")&&journal.contains("interrupted"));
+    let rows:Vec<serde_json::Value>=journal.lines().map(|l|serde_json::from_str(l).unwrap()).collect();
+    assert!(rows.iter().any(|r|r["origin"]=="worker"&&r["phase"]=="integrity"&&r["byte_count"]==512));
+    assert!(rows.iter().any(|r|r["phase"]=="worker_telemetry"&&r["outcome"]=="interrupted"));
+    assert!(!journal.contains("synthetic-private-diagnostic-string"));
+    assert!(!journal.contains("synthetic-crash")&&!journal.contains("external-ci-fixture")&&!journal.contains(session.id()));
+    let mut revoked=policy.clone();
+    revoked.revoked_digests.insert(policy.approved["external-ci-fixture"].sha256.clone());
+    private_write(&policy_file,&serde_json::to_vec(&revoked).unwrap());
+    assert!(run(Role::BackupInput,b"ok").is_err());
+}
+
+#[test]
+fn migrated_catalog_id_accepts_only_its_removed_roles_and_other_ids_remain_reserved(){
+    let temp=tempfile::tempdir().unwrap();
+    let root=temp.path().join("modules");fs::create_dir(&root).unwrap();
+    let (policy,_)=named_fixture(&root,1,"mail-server",vec!["b-in".into(),"r-out".into()]);
+    assert!(dp::verify(&root,"mail-server",&policy).is_ok());
+    fs::remove_dir_all(root.join("mail-server")).unwrap();
+    let (policy,_)=named_fixture(&root,1,"mail-server",vec!["b-out".into()]);
+    assert!(dp::verify(&root,"mail-server",&policy).is_err());
+    for name in ["postgresql","mysql","oracle"]{
+        let (policy,_)=named_fixture(&root,1,name,vec!["b-in".into(),"r-out".into()]);
+        assert!(dp::verify(&root,name,&policy).is_ok());
+        fs::remove_dir_all(root.join(name)).unwrap();
+        let (policy,_)=named_fixture(&root,1,name,vec!["b-out".into()]);
+        assert!(dp::verify(&root,name,&policy).is_err());
+    }
+    let (policy,_)=named_fixture(&root,1,"afs",vec!["b-out".into()]);
+    assert!(dp::verify(&root,"afs",&policy).is_err());
+}
+
+#[cfg(target_os="linux")]
+#[test]
+fn signed_lifecycle_is_atomic_exact_and_separate_from_policy(){
+    use std::os::unix::fs::PermissionsExt;
+    let temp=tempfile::tempdir().unwrap();
+    let root=temp.path().join("installed");let source=temp.path().join("incoming");
+    for p in [&root,&source]{fs::create_dir(p).unwrap();fs::set_permissions(p,fs::Permissions::from_mode(0o700)).unwrap();}
+    let name="external-ci-fixture";
+    let host=Path::new(env!("CARGO_BIN_EXE_multi-backup-plugin-host"));
+    let (old_policy,old_binary)=fixture(&source,1);
+    let old=old_policy.approved[name].sha256.clone();
+    let policy_file=temp.path().join("policy.json");
+    private_write(&policy_file,&serde_json::to_vec(&old_policy).unwrap());
+    let policy_bytes=fs::read(&policy_file).unwrap();
+    assert!(dp::lifecycle::install(&root,&policy_file,&source,host,name,&old,None,"wrong").is_err());
+    let confirm=format!("INSTALL:{name}:{old}");
+    dp::lifecycle::install(&root,&policy_file,&source,host,name,&old,None,&confirm).unwrap();
+    assert_eq!(fs::read(&policy_file).unwrap(),policy_bytes);
+    assert_eq!(dp::scan(&root,&old_policy).unwrap().modules.len(),1);
+    assert_eq!(dp::scan(&root,&old_policy).unwrap().rejected,0);
+    assert!(dp::lifecycle::install(&root,&policy_file,&source,host,name,&old,None,&confirm).is_err());
+    assert!(dp::lifecycle::remove(&root,&policy_file,name,&old,&format!("REMOVE:{name}:{old}")).is_err());
+    // Tampered source cannot replace an already installed valid package.
+    private_write(&old_binary,b"tamper");
+    assert!(dp::lifecycle::install(&root,&policy_file,&source,host,name,&old,None,&confirm).is_err());
+    fs::remove_dir_all(source.join(name)).unwrap();
+    let (bad_policy,_)=fixture(&source,2);
+    let bad=bad_policy.approved[name].sha256.clone();
+    private_write(&policy_file,&serde_json::to_vec(&bad_policy).unwrap());
+    assert!(dp::lifecycle::install(&root,&policy_file,&source,host,name,&bad,Some(&old),&format!("UPDATE:{name}:{old}:{bad}")).is_err());
+    assert!(dp::verify(&root,name,&old_policy).is_ok());
+    fs::remove_dir_all(source.join(name)).unwrap();
+    let (new_policy,_)=versioned_fixture(&source,1,name,vec!["b-in".into()],2);
+    let new=new_policy.approved[name].sha256.clone();
+    private_write(&policy_file,&policy_bytes);
+    assert_ne!(old,new);
+    let update=format!("UPDATE:{name}:{old}:{new}");
+    assert!(dp::lifecycle::install(&root,&policy_file,&source,host,name,&new,Some(&old),&update).is_err());
+    private_write(&policy_file,&serde_json::to_vec(&new_policy).unwrap());
+    assert!(dp::verify(&root,name,&new_policy).is_err());
+    dp::lifecycle::install(&root,&policy_file,&source,host,name,&new,Some(&old),&update).unwrap();
+    assert!(dp::verify(&root,name,&new_policy).is_ok());
+    let receipt=dp::execute_local(&root,&policy_file,name,multi_backup_core::dynamic_task::Role::BackupInput,host,b"ok",std::time::Duration::from_secs(5)).unwrap();
+    assert_eq!(receipt,serde_json::json!({"success":true}));
+    assert!(dp::verify(&root,name,&old_policy).is_err());
+    let lock_path=root.join(".mb-package-state/lock");
+    let lock=fs::OpenOptions::new().read(true).write(true).open(&lock_path).unwrap();
+    fs2::FileExt::try_lock_exclusive(&lock).unwrap();
+    let run=||dp::execute_local(&root,&policy_file,name,multi_backup_core::dynamic_task::Role::BackupInput,host,b"ok",std::time::Duration::from_secs(5));
+    assert!(run().is_err());
+    fs2::FileExt::unlock(&lock).unwrap();
+    assert!(run().is_ok());
+    let interrupted=root.join(".mb-package-state/txn-interrupted");
+    fs::create_dir(&interrupted).unwrap();
+    assert!(run().is_err());
+    fs::remove_dir(&interrupted).unwrap();
+    assert!(run().is_ok());
+    let mut revoked=new_policy.clone();
+    revoked.revoked_digests.insert(new.clone());
+    private_write(&policy_file,&serde_json::to_vec(&revoked).unwrap());
+    assert!(dp::verify(&root,name,&revoked).is_err());
+    // Unknown files must never be purged.
+    let marker=root.join(name).join("unrelated");
+    private_write(&marker,b"preserve");
+    let remove=format!("REMOVE:{name}:{new}");
+    assert!(dp::lifecycle::remove(&root,&policy_file,name,&new,&remove).is_err());
+    assert_eq!(fs::read(&marker).unwrap(),b"preserve");
+    fs::remove_file(marker).unwrap();
+    fs2::FileExt::try_lock_shared(&lock).unwrap();
+    assert!(dp::lifecycle::remove(&root,&policy_file,name,&new,&remove).is_err());
+    assert!(root.join(name).exists());
+    fs2::FileExt::unlock(&lock).unwrap();
+    drop(lock);
+    // Other parallel tests spawn compiler/worker children. A fork may
+    // transiently inherit a CLOEXEC descriptor until exec; the private
+    // fixture is otherwise quiescent. Keep production nonblocking and
+    // assert the busy denial above; retry ONLY the explicit OS lock error
+    // here, never a partial remove, authorization or integrity failure.
+    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(3);
+    loop{
+        match dp::lifecycle::remove(&root,&policy_file,name,&new,&remove){
+            Ok(_)=>break,
+            Err(e) if e.downcast_ref::<std::io::Error>().is_some_and(|v|v.kind()==std::io::ErrorKind::WouldBlock)
+                 && std::time::Instant::now()<deadline=>{
+                assert!(root.join(name).exists());
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            Err(e)=>panic!("quiescent lifecycle removal failed: {e}"),
+        }
+    }
+    assert!(!root.join(name).exists());
+    let scan=dp::scan(&root,&revoked).unwrap();
+    assert!(scan.modules.is_empty()&&scan.rejected==0);
+}
+
+#[test]
+fn mounted_bridge_ids_are_explicit_and_never_implicitly_qualified(){
+    for &name in dp::BRIDGE_CATALOG_IDS{
+        let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
+        let roles=if matches!(name,"vmware"|"ovirt"|"github"|"kubernetes"){vec!["b-in".into(),"r-out".into()]}else if name=="anti-ransomware-vault"{vec!["b-out".into(),"r-in".into()]}else if matches!(name,"icloud"|"hdfs"|"afs"){vec!["b-in".into(),"r-in".into()]}else{vec!["b-in".into(),"b-out".into(),"r-in".into(),"r-out".into()]};
+        let (policy,_)=named_fixture(&root,1,name,roles);
+        assert!(dp::verify(&root,name,&policy).is_ok());assert!(!dp::MIGRATED_CATALOG_IDS.contains(&name));
+    }
+}
+
+#[test]
+fn virtual_machine_bridge_rejects_unimplemented_archive_roles(){
+    for name in ["vmware","ovirt","github","kubernetes"]{
+        let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
+        let (policy,_)=named_fixture(&root,1,name,vec!["b-out".into()]);
+        assert!(dp::verify(&root,name,&policy).is_err());
+    }
+}
+
+#[test]
+fn box_signed_new_provider_manifest_is_authorized(){
+    let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
+    let (policy,_)=named_fixture(&root,1,"box",vec!["b-in".into(),"b-out".into(),"r-in".into(),"r-out".into()]);
+    assert!(dp::verify(&root,"box",&policy).is_ok());
+}
+
+#[test]
+fn worm_bridge_denies_plaintext_roles(){
+    let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
+    let (policy,_)=named_fixture(&root,1,"anti-ransomware-vault",vec!["r-out".into()]);
+    assert!(dp::verify(&root,"anti-ransomware-vault",&policy).is_err());
+}
+
+#[test]
+fn icloud_bridge_denies_remote_write_roles(){
+    for role in ["b-out","r-out"]{
+        let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
+        let (policy,_)=named_fixture(&root,1,"icloud",vec![role.into()]);
+        assert!(dp::verify(&root,"icloud",&policy).is_err());
+    }
+}
+
+#[test]
+fn approved_expansion_ids_have_exact_signed_role_boundaries(){
+    for (id,roles) in dp::EXPANSION_CATALOG_ROLES{
+        let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
+        for role in ["b-in","b-out","r-in","r-out"]{
+            let (policy,_)=named_fixture(&root,1,id,vec![role.into()]);
+            assert_eq!(dp::verify(&root,id,&policy).is_ok(),roles.contains(&role),"{} {}",id,role);
+            fs::remove_dir_all(root.join(id)).unwrap();
+        }
+    }
+}
+
+#[test]
+fn alfresco_has_only_independent_signed_role_authorization(){
+    let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
+    let (policy,_)=named_fixture(&root,1,"alfresco",vec!["b-in".into(),"b-out".into(),"r-in".into(),"r-out".into()]);
+    assert!(dp::verify(&root,"alfresco",&policy).is_ok());
+    assert!(dp::MIGRATED_CATALOG_IDS.contains(&"alfresco"));
+    assert!(!dp::BRIDGE_CATALOG_IDS.contains(&"alfresco"));
+}
+
+#[test]
+fn hdfs_bridge_denies_remote_write_roles(){
+    let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
+    for role in ["b-out","r-out"]{
+        let (policy,_)=named_fixture(&root,1,"hdfs",vec![role.into()]);assert!(dp::verify(&root,"hdfs",&policy).is_err());
+        fs::remove_dir_all(root.join("hdfs")).unwrap();
+    }
+}
+
+#[test]
+fn afs_bridge_denies_remote_write_roles(){
+    let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
+    for role in ["b-out","r-out"]{
+        let (policy,_)=named_fixture(&root,1,"afs",vec![role.into()]);assert!(dp::verify(&root,"afs",&policy).is_err());
+        fs::remove_dir_all(root.join("afs")).unwrap();
+    }
 }

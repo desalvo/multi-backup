@@ -126,11 +126,17 @@ find "$WORK/pieces" -type f -name 'pdb_*.bkp' -size +0c | grep -q . || { echo "F
 age-keygen -o "$WORK/identity" >/dev/null 2>&1
 RECIPIENT=$(sed -n 's/^# public key: //p' "$WORK/identity" | head -1)
 "$CLI" storage init --root "$WORK/encrypted-store" --recipient "$RECIPIENT" >/dev/null
-"$CLI" plugins oracle-rman-media-backup --pieces "$WORK/pieces" \
+bash scripts/ci/oracle-dynamic-call.sh "$WORK/signed" setup
+oracle_task(){ bash scripts/ci/oracle-dynamic-call.sh "$WORK/signed" "$@"; }
+oracle_task oracle-rman-media-backup --pieces "$WORK/pieces" \
   --root "$WORK/encrypted-store" --identity "$WORK/identity" \
   --label oracle-free-real-rman-pieces --json > "$WORK/snapshot.json"
 jq -e '.provider == "oracle" and .encrypted == true and .verified == true and .pieces > 0' "$WORK/snapshot.json" >/dev/null
 SNAP=$(jq -er .id "$WORK/snapshot.json")
+# Exercise the exact signed role/target authorization, not legacy command rejection.
+jq -n --arg root "$WORK/encrypted-store" --arg identity "$WORK/identity" --arg id "$SNAP" --arg destination "$WORK/denied-target" '{root:$root,identity:$identity,id:$id,destination:$destination,confirm:"wrong"}' > "$WORK/denied.json"
+if "$CLI" plugins dynamic-execute --module-root "$WORK/signed/modules" --policy "$WORK/signed/policy.json" --module oracle --role r-out --host "$(realpath rust/target/release/multi-backup-plugin-host)" --request "$WORK/denied.json" --timeout-seconds 30 --json >/dev/null 2>&1;then echo 'FAIL wrong Oracle destination confirmation';exit 1;fi
+test ! -e "$WORK/denied-target"
 "$CLI" storage verify --root "$WORK/encrypted-store" --identity "$WORK/identity" --id "$SNAP" >/dev/null
 
 # Real RMAN backup pieces are retained ONLY as authenticated age archives.
@@ -143,14 +149,14 @@ if "$CLI" storage verify --root "$WORK/encrypted-store" \
   exit 1
 fi
 
-"$CLI" plugins oracle-rman-media-restore --root "$WORK/encrypted-store" \
+oracle_task oracle-rman-media-restore --root "$WORK/encrypted-store" \
   --identity "$WORK/identity" --id "$SNAP" --destination "$WORK/recovered" \
   --json >"$WORK/native-restore.json"
 jq -e '.provider == "oracle" and .verified == true and .pieces > 0' "$WORK/native-restore.json" >/dev/null
-if "$CLI" plugins oracle-rman-media-restore --root "$WORK/encrypted-store" \
+if oracle_task oracle-rman-media-restore --root "$WORK/encrypted-store" \
   --identity "$WORK/identity" --id "$SNAP" --destination "$WORK/recovered" \
   >/dev/null 2>&1; then echo 'FAIL Oracle media adapter overwrote existing restore' >&2; exit 1; fi
-if "$CLI" plugins oracle-rman-media-restore --root "$WORK/encrypted-store" \
+if oracle_task oracle-rman-media-restore --root "$WORK/encrypted-store" \
   --identity "$WORK/wrong-identity" --id "$SNAP" --destination "$WORK/recovered-wrong" \
   >/dev/null 2>&1; then echo 'FAIL Oracle media adapter accepted wrong key' >&2; exit 1; fi
 test ! -e "$WORK/recovered-wrong"
@@ -239,13 +245,13 @@ find "$WORK/cdb-pieces" -type f -name 'arch_*.bkp' -size +0c | grep -q . ||
  { echo 'FAIL: no archived redo backup piece' >&2;exit 1; }
 find "$WORK/cdb-pieces" -type f -name 'ctl_*.bkp' -size +0c | grep -q . ||
  { echo 'FAIL: no RMAN controlfile backup piece' >&2;exit 1; }
-"$CLI" plugins oracle-rman-media-backup --pieces "$WORK/cdb-pieces" \
+oracle_task oracle-rman-media-backup --pieces "$WORK/cdb-pieces" \
  --root "$WORK/encrypted-store" --identity "$WORK/identity" \
  --label oracle-free-complete-cdb-controlfile-redo --json > "$WORK/cdb-manifest.json"
 CDB_SNAP=$(jq -er .id "$WORK/cdb-manifest.json")
 "$CLI" storage verify --root "$WORK/encrypted-store" \
  --identity "$WORK/identity" --id "$CDB_SNAP" >/dev/null
-"$CLI" plugins oracle-rman-media-restore --root "$WORK/encrypted-store" \
+oracle_task oracle-rman-media-restore --root "$WORK/encrypted-store" \
  --identity "$WORK/identity" --id "$CDB_SNAP" --destination "$WORK/cdb-recovered" \
  --json > "$WORK/cdb-restore.json"
 jq -e '.provider=="oracle" and .verified and .pieces>=3' "$WORK/cdb-restore.json" >/dev/null

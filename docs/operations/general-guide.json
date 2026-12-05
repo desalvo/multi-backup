@@ -203,12 +203,12 @@
     "blocks": [
       {
         "title": {
-          "it": "Versioni e stato corrente",
-          "en": "Versions and current state"
+          "it": "Gestione locale dei moduli firmati (Linux)",
+          "en": "Local signed module management (Linux)"
         },
         "text": {
-          "it": "I 37 adapter presenti nel catalogo compilato seguono la versione core indicata in copertina; non hanno SemVer indipendente o intervallo dichiarato. Aggiornare solo con build compatibile. Le funzionalità di pacchetto indipendente r252–r254 sono su PR separate non integrate in questa base. Non confondere le schermate future con controlli disponibili.",
-          "en": "The 37 compiled catalog adapters track core version on cover; no independent SemVer or declared compatibility interval. Update only with matching build. Independent package features r252–r254 remain in separate PRs, not integrated in this baseline. Do not confuse future screens with available controls."
+          "it": "r331 candidato: i laboratori reali installano pacchetti firmati tramite dynamic-install prima del test operativo (qualificazione in corso); lease condivisa per root durante il task e lock esclusivo per mutazioni; se occupato, rifiuto immediato. dynamic-install, dynamic-update e dynamic-remove operano su root privata, policy separata e digest esatto confermato. Installazione e update verificano firma, manifest, architettura, ruolo, digest e probe ABI del nuovo binario prima della pubblicazione atomica. L'update richiede il digest precedente. Revocare o ritirare l'approvazione prima della rimozione; nessuna modifica automatica della policy, dei backup o delle credenziali. r333: server Linux standalone opzionale con task locali preautorizzati via MULTI_BACKUP_DYNAMIC_TASKS (schema 1, file 0600) e MULTI_BACKUP_PLUGIN_HOST (host canonico). Ogni task: plugin, role, digest, request (path assoluto file 0600), request_sha256, timeout_seconds 1..1800. Solo admin proprietario, conferma revisione, origin/CSRF e autorizzazione di recupero indipendente in modalità hardened, un task simultaneo, nessun payload dal browser. r334: MULTI_BACKUP_DYNAMIC_JOURNAL obbligatorio (directory canonica 0700); conservare ID esecuzione, verificare stato nel pannello. Record start/finish persistenti, ID duplicati rifiutati, stato unresolved o failed_requires_reconciliation richiede riconciliazione; nessun retry automatico. Archiviare manualmente solo dopo riconciliazione; massimo 8192 entry. Routing cluster e credenziali per utente non qualificati.",
+          "en": "r331 candidate: real labs install signed packages using dynamic-install before operational tests (qualification pending); root-wide shared task lease and exclusive mutation lock; busy operations fail immediately. dynamic-install, dynamic-update and dynamic-remove use a private root, separate policy and exact confirmed digest. Install/update verify signature, manifest, architecture, role, digest and native ABI probe before atomic publication. Update requires the previous digest. Revoke or withdraw approval before removal; no automatic policy, backup or credential changes. r333: optional standalone Linux server tasks via MULTI_BACKUP_DYNAMIC_TASKS (schema 1, mode 0600) and MULTI_BACKUP_PLUGIN_HOST (canonical host). Each task: plugin, role, digest, request (absolute path mode 0600), request_sha256, timeout_seconds 1..1800. Owner admin only, revision confirmation, origin/CSRF and independent recovery approval in hardened mode, one concurrent task, no browser payload. r334: required MULTI_BACKUP_DYNAMIC_JOURNAL (canonical 0700 directory); keep invocation ID and query status in panel. Persistent start/finish records, duplicate IDs refused, unresolved or failed_requires_reconciliation requires reconciliation; no automatic retry. Manually archive only after reconciliation; maximum 8192 entries. Cluster routing and per-user credentials remain unqualified."
         }
       },
       {
@@ -229,6 +229,16 @@
         "text": {
           "it": "Per moduli futuri confrontare core_min <= core < core_max_exclusive, ABI, OS, CPU, ruoli, canale e firma; nessuna installazione di moduli revocati. Per adapter compilato disattivare uso nei profili/job e rimuovere delega; non cancellare librerie o archivi a mano. Rimozione plugin non deve cancellare backup o credenziali senza azione separata.",
           "en": "Future modules require core_min <= core < core_max_exclusive, ABI, OS, CPU, roles, channel and signature; never install revoked modules. For compiled adapter stop its use in profiles/jobs and revoke grants; do not manually delete libraries or archives. Plugin removal must not delete backups/credentials without separate action."
+        }
+      },
+      {
+        "title": {
+          "it": "Aggiornamento senza fallback statico",
+          "en": "Update without static fallback"
+        },
+        "text": {
+          "it": "Prima drenare i job del plugin e approvare esplicitamente il nuovo digest; durante il cambio la vecchia versione non è ammessa per nuovi task. Installare con conferma INSTALL:ID:SHA256 o aggiornare con UPDATE:ID:OLD_SHA256:SHA256; rimuovere con REMOVE:ID:SHA256 dopo revoca. Riscan verificato; transazioni interrotte bloccano ulteriori mutazioni e nuove esecuzioni e richiedono ispezione amministrativa. Il probe non certifica backup/restore; consultare le schede e i gate CI. Windows e macOS: gestione operativa ancora bloccata.",
+          "en": "Drain plugin jobs and explicitly approve the new digest first; during change the old release cannot admit new tasks. Install with INSTALL:ID:SHA256 or update with UPDATE:ID:OLD_SHA256:SHA256; remove with REMOVE:ID:SHA256 after revocation. Rescan verified inventory; interrupted transactions block further mutations and require administrator inspection. Probe is not backup/restore certification; consult provider sheets and CI gates. Windows/macOS operational lifecycle remains blocked."
         }
       }
     ]
@@ -307,6 +317,141 @@
         "text": {
           "it": "Usare stable solo per build qualificati e early-release per sviluppo; verificare firme e hash e conservare chiavi/configurazioni e dati persistenti. Il nuovo sistema di aggiornamento indipendente dei plugin resta candidato. Non confondere la versione di manuale con quella del software installato.",
           "en": "Use stable only for qualified builds and early-release for development; verify signatures/hash and preserve keys/configuration and persistent data. New independent plugin update system remains candidate. Do not confuse manual version with installed software."
+        }
+      }
+    ]
+  },
+  {
+    "id": "cluster-compatibility-healing",
+    "title": {
+      "it": "Cluster: compatibilità, quorum e autoriparazione",
+      "en": "Cluster: compatibility, quorum and self-healing"
+    },
+    "blocks": [
+      {
+        "title": {
+          "it": "Aggiornamenti rolling",
+          "en": "Rolling upgrades"
+        },
+        "text": {
+          "it": "Obiettivo vincolante: server compatibili convivono; incompatibili sospesi. Il cluster preferisce la generazione nuova quando ha quorum minimo 3 e maggioranza, stabile per 30 s; poi fence writer vecchi, commit epoch e ripartenza automatica senza ulteriore riavvio. Default heartbeat TTL 90 s; nessun downgrade automatico. r358 motore candidato, non usare ancora come procedura di aggiornamento produzione. r371: persistenza shard cifrati immutabili locali, manifest autenticato, target/epoch fissati, fsync, rilettura e recupero dopo corruzione verso nuova generazione; trasporto e GC non attivi. r372: trasporto shard cifrati candidato su porta HTTPS comune, grant per target/epoch/operazione, cursore persistente, massimo 16 MiB; verifica fisica e autorizzazioni prima dell'ACK. Nessuna attivazione di produzione. r372 collaudo HTTPS shard reale PASS. r373: coordinatore staging riparazione EC, ricostruzione e pubblicazione immutabile nuova generazione, verifica completa indipendente; conservazione vecchia generazione, attivazione CAS/fencing/GC non implementati. r374: attivazione catalogo candidata PostgreSQL, manifest autenticati, grant ed epoch, verifica indipendente di tutti gli shard, CAS e audit atomici, replay sincrono; storico immutabile e retry esatto. Fencing distribuito, attivazione produzione e GC pendenti. r374: CAS e audit del catalogo verificati su due standby fisici. r375: lease lettura e osservazione persistente di candidati al ritiro, subordinata a retention e legal hold; nessuna autorizzazione alla cancellazione, tutti i reader e fencing da integrare. r375: lease lettura e controlli retention/legal hold verificati nel laboratorio PostgreSQL fisico; nessuna cancellazione. Fencing e mediazione completa reader pendenti.",
+          "en": "Mandatory target: compatible servers coexist; incompatible nodes suspend. Prefer the newer generation once at least 3 and majority voters are stable for 30 s, fence old writers, commit epoch and resume automatically without another restart. Default heartbeat TTL 90 s; no auto-downgrade. r358 candidate engine, not yet a production upgrade procedure. r371: local immutable ciphertext shard persistence, authenticated manifest, pinned target/epoch, fsync, readback and recovery after corruption to new generation; transport and GC not active. r372: candidate ciphertext shard transport on common HTTPS port, per-target/epoch/operation grant, durable replay cursor, 16 MiB bound; actual storage and authorization before ACK. No production activation. r372 real HTTPS shard acceptance PASS. r373: EC repair staging coordinator, reconstruction and immutable new generation publication, independent full readback; retains old generation, CAS activation/fencing/GC not implemented. r374: candidate PostgreSQL catalog activation, authenticated manifests, grant/epoch, full independent shard readback, atomic CAS/audit and synchronous replay; immutable history and exact retry. Distributed fencing, production activation and GC pending. r374: catalog CAS/audit verified on two physical standbys. r375: generation-bound reader leases and durable retirement eligibility observation, retention/legal hold checks; no deletion authorization, complete reader mediation and fencing pending. r375: generation-bound reader leases and retention/legal hold checks verified in physical PostgreSQL lab; no deletion. Fencing and complete reader mediation pending."
+        }
+      },
+      {
+        "title": {
+          "it": "Join, detach, backup locali e plugin",
+          "en": "Join, detach, local backups and plugins"
+        },
+        "text": {
+          "it": "Join con identità autenticata e autorizzazione, osservatore fino a quorum congiunto. Detach dopo drain, fencing e sicurezza del Vault. Nodi sospesi/non membri solo backup autosufficienti con sorgente, credenziali, storage e metadata esclusivi, nessun job condiviso o Vault cluster. Plugin compatibili per generazione approvata, firma, digest, ABI e ruoli; versioni incompatibili bloccate. Notifiche bloccanti via UI ed email ancora da integrare.",
+          "en": "Join with authenticated identity and approval, observer until joint quorum. Detach after drain, fencing and Vault safety. Suspended/nonmember nodes only independent backups with self-sufficient source, credentials, exclusive storage and metadata, no shared jobs or clustered Vault. Plugin compatibility by approved generation, signature, digest, ABI and roles; incompatible versions blocked. Blocking UI/email notices still require integration."
+        }
+      },
+      {
+        "title": {
+          "it": "Vault EC e parametri",
+          "en": "EC Vault and tuning"
+        },
+        "text": {
+          "it": "Riparazione dopo grazia 180 s; ribilanciamento dopo stabilità 600 s; default 2 job repair e 64 MiB/s. Mantieni k+m e failure domain; con k shard validi recupero possibile ma con meno di k blocca. Se non ci sono domini sufficienti conserva stato degradato, non ridurre m. Prima di ritirare eccedenze verifica tutte le nuove copie, commit catalogo, lease e retention. r358 pianifica repair/rebalance, automazione trasporto, GC e controller restano da qualificare.",
+          "en": "Repair grace 180 s; rebalance stability 600 s; default two repair jobs and 64 MiB/s. Preserve k+m and failure domains; at least k valid shards for recovery. With insufficient domains remain degraded, never lower m silently. Verify all new copies, commit catalog, respect leases and retention before retiring surplus. r358 plans repair/rebalance; transport, GC and controller automation remain unqualified."
+        }
+      }
+    ]
+  },
+  {
+    "id": "cluster-db-site-privacy",
+    "title": {
+      "it": "Database HA, UI comune e amministratori di sito",
+      "en": "HA database, common UI and site administrators"
+    },
+    "blocks": [
+      {
+        "title": {
+          "it": "Replica e sostituzione server",
+          "en": "Replication and server replacement"
+        },
+        "text": {
+          "it": "Obiettivo: PostgreSQL primario unico e repliche fisiche, tre copie di default e almeno una conferma sincrona; repliche ulteriori sui server idonei. Il nodo nuovo riceve base backup verificato e WAL TLS, raggiunge LSN e si integra dopo quorum. UI comune su qualsiasi nodo, autorizzazioni sempre dal primario autorevole. r359 modello e laboratorio manuale, automazione HA da completare.",
+          "en": "Target: one PostgreSQL primary and physical standbys, three default copies and at least one synchronous acknowledgement; additional replicas on eligible servers. Replacement receives verified seed and TLS WAL, catches up and joins after quorum. Common UI on any node, authorization from authoritative primary. r359 model and manual lab, HA automation pending."
+        }
+      },
+      {
+        "title": {
+          "it": "Identità e privacy",
+          "en": "Identity and privacy"
+        },
+        "text": {
+          "it": "Server con ID immutabile, alias univoco e sito. Admin iniziale cluster di default, ultimo non eliminabile. Pool admin di sito esplicitamente autorizzato al join; admin può gestire più siti. Cluster admin ha controllo globale dell'infrastruttura, non accesso globale ai backup. Utenti solo propri item; admin solo item dei server/siti assegnati. Chiavi e credenziali separate, collocazione fisica non cambia proprietà. r359 policy candidata; gli endpoint legacy non sono ancora isolati, non usare in produzione multi-tenant.",
+          "en": "Immutable server ID, unique alias and site. Initial cluster admin by default, last cannot be removed. Explicitly approved site admin pool at join; admin may manage multiple sites. Cluster admin has global infrastructure control, not global backup access. Users own items only; admins assigned sites/servers. Separate keys and credentials, physical placement never changes ownership. r359 candidate policy; legacy endpoints not isolated yet, no multi-tenant production use."
+        }
+      }
+    ]
+  },
+  {
+    "id": "cluster-single-port-offline",
+    "title": {
+      "it": "Rete cluster e funzionamento offline",
+      "en": "Cluster networking and offline operation"
+    },
+    "blocks": [
+      {
+        "title": {
+          "it": "Porta unica e VPN",
+          "en": "Single port and VPN"
+        },
+        "text": {
+          "it": "Obiettivo vincolante: porta applicativa TCP configurabile unica per UI, heartbeat, replica/tunnel DB e EC. HTTPS nativo o reverse proxy HTTPS con HTTP locale isolato; preferire IP privati/VPN, WAN solo opt-in. Nessuna porta PostgreSQL esposta tra nodi. r360 modello client, tunnel e route server ancora da integrare. r365: messaggi peer Ed25519 vincolati a identità, epoch, destinatario, canale e hash; ammissione heartbeat e cursore anti-replay persistente candidati. Adapter TLS effettivo, route e tunnel non attivi. r366: listener HTTPS candidato con certificato ricavato dall'handshake TLS, heartbeat e health sulla stessa porta; test reale curl/PG. Non ancora integrato nello startup operativo o reverse proxy. r368: mittente nativo mTLS con contatore persistente autenticato, fsync prima dell'invio e riapertura senza riuso; rollback del disco non prevenuto localmente, ricevitore rifiuta sequenze obsolete. Scheduler e tunnel non attivi. r370: tunnel PostgreSQL candidato su upgrade HTTPS, TLS exporter e grant breve revocabile, destinazione loopback fissa; test IDENTIFY_SYSTEM con TLS PostgreSQL interno. Streaming WAL, supervisore e fencing operativo pendenti. r371: collaudo pg_basebackup/WAL reale via HTTPS, verifica manifest, replica read-only e riconnessione, revoca; chiusura TLS esplicita, warning separato per EOF anomalo. Produzione non attiva. r371 verificato: basebackup, WAL e riconnessione su HTTPS, chiusura TLS ordinata, revoca. Controller e bridge protetto di produzione pendenti.",
+          "en": "Binding target: one configurable TCP application port for UI, heartbeat, DB tunnel and EC. Native HTTPS or HTTPS reverse proxy with isolated local HTTP; prefer private/VPN, WAN opt-in. No PostgreSQL port exposed between nodes. r360 client model; tunnel and server routes pending. r365: peer Ed25519 envelopes bound to identity, epoch, recipient, channel and hash; candidate durable heartbeat admission and replay cursor. Actual TLS adapter, routes and tunnel not active. r366: candidate HTTPS listener takes certificate from TLS handshake, heartbeat and health on one port; real curl/PG test. Not integrated into production startup or reverse proxy. r368: native mTLS sender with authenticated durable counter, fsync before send, reopen without reuse; local disk rollback not prevented, receiver rejects stale sequences. Scheduler and tunnel not active. r370: candidate PostgreSQL HTTPS upgrade tunnel, TLS exporter and revocable short-lived grant, fixed loopback target; IDENTIFY_SYSTEM with inner PostgreSQL TLS. WAL streaming, supervisor and production fencing pending. r371: actual HTTPS pg_basebackup/WAL acceptance, manifest verification, read-only standby/reconnect/revocation; explicit TLS shutdown, separate warning on unclean EOF. Not production active. r371 verified: HTTPS basebackup, WAL and reconnect, clean TLS close, revocation. Production controller and protected bridge pending."
+        }
+      },
+      {
+        "title": {
+          "it": "Continuità locale e riconnessione",
+          "en": "Local continuity and reconnection"
+        },
+        "text": {
+          "it": "Catalogo locale cifrato e coda persistente su ogni nodo, anche con DB esterno. Offline solo backup autosufficienti e lettura delle risorse locali autorizzate con chiavi e dati disponibili. Autorizzazioni locali limitate; niente ACL, purge, lease o SQL condivisi offline. Intenti durevoli prima del job; conserva eventi fino ad ACK autorevole, riconcilia conflitti senza sovrascrivere. Se disco pieno ferma nuovi job; perdita fisica del disco richiede copia indipendente. r360 prototipo persistente limitato; accesso e sync live non ancora implementati.",
+          "en": "Encrypted local catalogue and durable outbox on each node, including external DB deployments. Offline only self-sufficient backups and authorized local resource reads with available keys/data. Bounded local authorization; no ACL, purge, shared lease or SQL offline. Durable job intents, keep events until authoritative ACK, reconcile conflicts without overwriting. Full disk pauses new jobs; physical disk loss needs independent copy. r360 bounded persistent prototype; live access and sync not implemented."
+        }
+      }
+    ]
+  },
+  {
+    "id": "cluster-configurable-db-copies",
+    "title": {
+      "it": "Numero repliche PostgreSQL",
+      "en": "PostgreSQL replica count"
+    },
+    "blocks": [
+      {
+        "title": {
+          "it": "Impostazioni cluster → Database HA",
+          "en": "Cluster settings → Database HA"
+        },
+        "text": {
+          "it": "Numero standby configurabile dalla Web UI comune, esclusivamente cluster admin: minimo 2 (3 copie totali incluso primario), massimo N−1 con N server membri ammessi. Default 2. Mostrare copie desiderate, pronte e in sincronizzazione, sito/alias, ritardo WAL e stato sincrono. Aumento: seed verificato e catch-up; riduzione: preservare primario e almeno due standby, quorum, conferma sincrona e preferire domini diversi. Nessuna cancellazione automatica prima di fencing, aggiornamento slot/replica e verifica. In caso di capacità insufficiente mantenere il target e segnalare blocco, senza abbassarlo silenziosamente. r361: modello e pianificatore, non ancora configurazione operativa dalla GUI. r364: persistenza PostgreSQL candidata, CAS e audit transazionali, verifica replay sincrono; controller autenticato, attuazione e GUI ancora da integrare.",
+          "en": "Common Web UI standby count editable exclusively by cluster administrators: minimum 2 (3 total including primary), maximum N−1 for N admitted cluster servers. Default 2. Display desired, ready, synchronizing copies, site/alias, WAL lag and synchronous state. Increase through verified seed and catch-up; decrease preserves primary and at least two standbys, quorum and synchronous acknowledgement, preferring independent sites. No automatic deletion before fencing, slot/replication update and verification. Insufficient eligible capacity leaves target intact and reports blocker. r361: model and planner, not yet live GUI configuration. r364: candidate PostgreSQL persistence, transactional CAS/audit and synchronous replay checks; authenticated controller, execution and live UI still pending."
+        }
+      }
+    ]
+  },
+  {
+    "id": "cluster-offline-reconcile-transaction",
+    "title": {
+      "it": "Conferme durevoli e riconciliazione",
+      "en": "Durable acknowledgements and reconciliation"
+    },
+    "blocks": [
+      {
+        "title": {
+          "it": "Riconnessione sicura",
+          "en": "Safe reconnection"
+        },
+        "text": {
+          "it": "Il nuovo ricevitore r362 registra evento cifrato, proiezione e cursore in una transazione. Prima di ACK verifica WAL sulle repliche sincrone. Rifiuta revoche, conflitti, gap e generazioni obsolete; nessuna cancellazione automatica della coda. Non ancora esposto come API e non è una procedura live supportata. r369: route HTTPS candidata e client nativo, certificato/firma, cursor wire e proiezione nella stessa transazione; ACK esatto prima della rimozione outbox. Broker e fencing di produzione pendenti.",
+          "en": "The r362 receiver records encrypted event, projection and cursor in a transaction. Verify WAL on synchronous standbys before ACK. Reject revoked scope, conflicts, gaps and stale epoch; no automatic outbox deletion. Not exposed as an API or supported live procedure. r369: candidate HTTPS route and native sender, certificate/signature, wire cursor and projection in one transaction; exact ACK before outbox removal. Production broker and fencing pending."
         }
       }
     ]

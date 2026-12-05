@@ -1,9 +1,11 @@
-name: Multi Backup - genuine Alfresco REST R-Out candidate
+name: Multi Backup - genuine signed independent Alfresco four-role acceptance
 on:
   push:
-    branches: ['feature/r264-ssh-sftp-remote-recovery']
+    branches: ['feature/r264-ssh-sftp-remote-recovery','feature/r320-plugin-diagnostics']
     paths:
-      - 'rust/src/alfresco_restore.rs'
+      - 'rust/plugins/alfresco/**'
+      - 'rust/src/dynamic_plugins.rs'
+      - 'scripts/ci/signed-task-fixture.sh'
       - 'rust/src/bin/multi-backup-native.rs'
       - 'scripts/ci/test-alfresco-r268.sh'
       - '.github/workflows/alfresco-r268.yml'
@@ -15,13 +17,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y age jq nginx
+          sudo apt-get install -y age jq nginx openssl
           bash -n scripts/ci/test-alfresco-r268.sh
-          cargo test --manifest-path rust/Cargo.toml --lib alfresco_restore
-          cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
+          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-alfresco
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-alfresco
       - run: bash scripts/ci/test-alfresco-r268.sh
       - uses: actions/upload-artifact@v4
         if: always()

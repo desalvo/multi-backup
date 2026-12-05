@@ -26,6 +26,9 @@ class ReleaseQualification(unittest.TestCase):
         self.assertIn("'stable_release_certified':False", gate)
         self.assertIn("if not complete:", gate)
         self.assertIn("uses: ./.github/workflows/tape-vtl-live-r231.yml", gate)
+        self.assertIn("uses: ./.github/workflows/patroni-db-real-r209.yml", gate)
+        self.assertIn("uses: ./.github/workflows/rdx-restic-live.yml", gate)
+        self.assertIn("check-dynamic-migration.py --require-complete", gate)
         self.assertNotIn("uses: ./.github/workflows/ha-three-physical-redfish-r204.yml", gate)
 
     def test_checkout_cannot_erase_gate_receipt(self):
