@@ -2,9 +2,11 @@ name: Multi Backup - official govc/vcsim TLS OVF encrypted recovery r212
 on:
   workflow_call:
   push:
-    branches: ["feature/r212-vmware-native-provider-and-field-gates"]
+    branches: ["feature/**"]
     paths:
       - "rust/src/vmware_ovf.rs"
+      - "rust/plugins/vmware/**"
+      - "scripts/ci/signed-task-fixture.sh"
       - "scripts/ci/vmware-govc-vcsim-r212.sh"
       - ".github/workflows/vmware-govc-vcsim-r212.yml"
   workflow_dispatch:
@@ -40,8 +42,9 @@ jobs:
           PY
       - name: Test and compile native Rust VMware provider
         run: |
-          cargo test --manifest-path rust/Cargo.toml --lib vmware_ovf
-          cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
+          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-vmware --lib
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-vmware
       - name: Execute official govc/vcsim API and age encrypted new VM restore
         run: bash scripts/ci/vmware-govc-vcsim-r212.sh
       - name: Reject false physical provider qualification

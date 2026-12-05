@@ -2,9 +2,11 @@ name: Multi Backup - real VMDK age encrypted offline file acceptance r212
 on:
   workflow_call:
   push:
-    branches: ['feature/r212-vmware-native-provider-and-field-gates']
+    branches: ["feature/**"]
     paths:
       - 'rust/src/vmware_ovf.rs'
+      - "rust/plugins/vmware/**"
+      - "scripts/ci/signed-task-fixture.sh"
       - 'scripts/ci/vmware-ovf-offline-r212.sh'
       - '.github/workflows/vmware-ovf-offline-r212.yml'
   workflow_dispatch:
@@ -21,12 +23,13 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y age jq qemu-utils
+          sudo apt-get install -y age jq qemu-utils openssl
           bash -n scripts/ci/vmware-ovf-offline-r212.sh
       - name: Rust native verified source test
         run: |
-          cargo test --manifest-path rust/Cargo.toml --lib vmware_ovf
-          cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
+          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-vmware --lib
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-vmware
       - name: Real OVF VMDK age encryption and readback
         run: bash scripts/ci/vmware-ovf-offline-r212.sh
       - name: Scoped audit

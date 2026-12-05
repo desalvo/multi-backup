@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r398",
+  "revision": "r401",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -424,11 +424,12 @@
         "b-in",
         "r-out"
       ],
-      "migration": "dynamic_candidate_with_legacy_bridge",
-      "static_execution_removed": false,
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
       "module": "rust/plugins/vmware",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux native govc OVF B-In and new VM import R-Out; no guest boot or physical vCenter certification. Static execution remains."
+      "dynamic_scope": "Linux signed-only powered-off native OVF export and create-only stopped VM import, plus explicitly fingerprinted offline package B-In. Native provider code in plugin ovf.rs; old core static API is terminal denial. Historical broker admission alias only; exact signed VMDK/vcsim retest pending. No genuine ESXi/vCenter, guest boot, VADP/CBT or production qualification.",
+      "retired_legacy_admission_alias": true
     },
     {
       "id": "ovirt",

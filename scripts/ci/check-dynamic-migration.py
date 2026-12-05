@@ -94,7 +94,7 @@ def main():
     assert allow is not None
     ids=set(re.findall(r'"([a-z0-9-]+)"',allow.group(1)))
     retired_aliases={p["id"] for p in actual if p.get("retired_legacy_admission_alias") is True}
-    assert retired_aliases=={"ovirt"}
+    assert retired_aliases=={"ovirt","vmware"}
     ovirt=next(p for p in actual if p["id"]=="ovirt")
     assert ovirt["static_execution_removed"] is True and ovirt["migration"]=="dynamic_candidate"
     # Exact terminal compatibility tombstone, no operational implementation.
@@ -106,6 +106,18 @@ def main():
     assert 'mod imageio;' in (ROOT/"rust/plugins/ovirt/src/lib.rs").read_text()
     assert "multi_backup_core::ovirt_imageio" not in (ROOT/"rust/plugins/ovirt/src/adapter.rs").read_text()
     assert "pub fn backup(config:&Config" in (ROOT/"rust/plugins/ovirt/src/imageio.rs").read_text()
+    vmware=next(p for p in actual if p["id"]=="vmware")
+    assert vmware["static_execution_removed"] and vmware["migration"]=="dynamic_candidate"
+    vt=(ROOT/"rust/src/vmware_ovf.rs").read_text()
+    assert "pub fn load(_: &Path)->Result<Self>{Err(RETIRED.into())}" in vt
+    assert "pub fn backup(_: &Profile,_:&Path,_:&Path,_:&str,_:&Path)->Result<Receipt>{Err(RETIRED.into())}" in vt
+    assert "pub fn backup_package(_: &Path,_:&Path,_:&Path,_:&Path,_:&str,_:&str,_:&str)->Result<Receipt>{Err(RETIRED.into())}" in vt
+    assert "pub fn restore_new(_: &Profile,_:&Path,_:&Path,_:&str,_:&Path,_:&str,_:&str)->Result<Receipt>{Err(RETIRED.into())}" in vt
+    assert all(x not in vt for x in ("Store::","Command::","fs::","tar::","fn pinned_source"))
+    assert "vmware_ovf" not in (ROOT/"rust/plugins/virtual-storage-common/adapter.rs").read_text()
+    assert "mod ovf;" in (ROOT/"rust/plugins/vmware/src/lib.rs").read_text()
+    assert "multi_backup_core::vmware_ovf" not in (ROOT/"rust/plugins/vmware/src/adapter.rs").read_text()
+    assert "pub fn backup_package(" in (ROOT/"rust/plugins/vmware/src/ovf.rs").read_text()
     assert ids=={p["id"] for p in actual if p["origin"]=="legacy" and p["static_execution_removed"]}-retired_aliases
     bridge=re.search(r'BRIDGE_CATALOG_IDS:&\[&str\]=&\[(.*?)\];',broker)
     assert bridge is not None

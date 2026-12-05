@@ -47,3 +47,18 @@ mkdir "$W/disk-output/empty"
 if mb_task r-out "$(request empty)" >/dev/null 2>&1;then echo 'FAIL existing empty oVirt target overwritten';exit 1;fi
 test -z "$(ls -A "$W/disk-output/empty")"
 echo 'PASS oVirt static execution retired and independent signed offline disk recovery, no actual Engine qualification'
+
+# All historical VMware static operations must refuse before accessing input.
+for op in vmware-ovf-backup vmware-ovf-package-backup vmware-ovf-restore-new;do
+ case "$op" in
+  vmware-ovf-backup) args=(--profile-json "$W/missing" --label retired);;
+  vmware-ovf-package-backup) args=(--source-ovf-dir "$W/missing" --source-moref vm-123 --expected-fingerprint "$(printf '%064d' 0)" --label retired);;
+  vmware-ovf-restore-new) args=(--profile-json "$W/missing" --id "$(printf '%064d' 0)" --new-vm retired --confirm-new-vm vmware:retired:missing);;
+ esac
+ if "$CLI" plugins "$op" --root "$W/retired-vmware-store" --identity "$W/missing-key" --stage-root "$W/missing-stage" "${args[@]}" >"$W/vmware-retired.out" 2>"$W/vmware-retired.err";then
+  echo "FAIL retired VMware static route accepted $op";exit 1
+ fi
+ grep -F 'Static VMware OVF execution retired' "$W/vmware-retired.err"
+ test ! -e "$W/retired-vmware-store"
+done
+echo 'PASS all VMware static OVF execution routes retired'

@@ -8,7 +8,7 @@ type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 mod linux{
     use super::*;
     use crate::adapter::common as c;
-    use multi_backup_core::{rbd_native,pve_media,pve_archive,pbs_native,vmware_ovf,
+    use multi_backup_core::{rbd_native,pve_media,pve_archive,pbs_native,
         virtualization_inventory,protected_config,execution_policy::ExecutionLimits};
     use serde::Deserialize;
     use serde_json::json;
@@ -34,10 +34,6 @@ mod linux{
     struct PbsExport{profile:PathBuf,recovery_profile:PathBuf,source:PathBuf,identity:PathBuf,recipient:String,confirm:String}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct PbsRecover{profile:PathBuf,pin:PathBuf,identity:PathBuf,destination:PathBuf,confirm:String}
-    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
-    struct VmwareImport{profile:PathBuf,root:PathBuf,identity:PathBuf,label:String,stage_root:PathBuf}
-    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
-    struct VmwareRestore{profile:PathBuf,root:PathBuf,identity:PathBuf,id:String,stage_root:PathBuf,new_name:String,confirm:String}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct Offline{root:PathBuf,identity:PathBuf,id:String,destination:PathBuf,confirm:String}
     fn secret(path:&Path)->Result<()>{c::parent(path)?;let _key=Zeroizing::new(protected_config::read_owner_only(path,65536)?);Ok(())}
@@ -148,20 +144,6 @@ mod linux{
                 let pin=pbs_native::ArchivePin::load(&r.pin)?;
                 let n=pbs_native::restore_archive(&p,&pin,&r.identity,&r.destination,&limits())?;
                 Ok(json!({"plugin":id,"direction":"r-in","members":n,"verified":true,"create_only":true}))
-            }
-            ("vmware",1)=>{
-                let r:VmwareImport=serde_json::from_slice(body)?;scope(&r.root,&r.identity,&[&r.profile])?;
-                c::private_dir(&r.stage_root)?;disjoint(&r.stage_root,&[&r.root,&r.identity,&r.profile])?;
-                let p=vmware_ovf::Profile::load(&r.profile)?;
-                let b=vmware_ovf::backup(&p,&r.root,&r.identity,&r.label,&r.stage_root)?;
-                Ok(json!({"plugin":id,"direction":"b-in","id":b.id,"encrypted":b.encrypted,"offline_only":b.offline_only,"verified":b.source_provenance_attested}))
-            }
-            ("vmware",4)=>{
-                let r:VmwareRestore=serde_json::from_slice(body)?;scope(&r.root,&r.identity,&[&r.profile])?;snap(&r.id)?;
-                c::private_dir(&r.stage_root)?;disjoint(&r.stage_root,&[&r.root,&r.identity,&r.profile])?;
-                let p=vmware_ovf::Profile::load(&r.profile)?;
-                let b=vmware_ovf::restore_new(&p,&r.root,&r.identity,&r.id,&r.stage_root,&r.new_name,&r.confirm)?;
-                Ok(json!({"plugin":id,"direction":"r-out","create_only":b.imported_new_vm,"boot_verified":b.boot_verified,"guest_data_verified":b.guest_data_verified}))
             }
             ("proxmox"|"pbs",4)=>offline(id,serde_json::from_slice(body)?),
             _=>Err("Unknown virtual storage role".into())

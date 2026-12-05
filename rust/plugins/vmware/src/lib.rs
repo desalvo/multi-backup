@@ -1,6 +1,7 @@
-//! Independent signed virtual storage provider bridge.
+//! Independent signed VMware OVF provider; static execution retired.
 const PROVIDER:&str="vmware";
-#[path="../../virtual-storage-common/adapter.rs"]
+#[cfg(target_os="linux")]
+mod ovf;
 mod adapter;
 use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};
 #[no_mangle]pub extern "C" fn multi_backup_plugin_abi()->u32{1}
