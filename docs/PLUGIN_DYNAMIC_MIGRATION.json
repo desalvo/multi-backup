@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r395",
+  "revision": "r397",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -1609,20 +1609,10 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/imap",
-      "dynamic_field_evidence": null,
+      "dynamic_field_evidence": "r396 exact efdef975562c795f34d916537babd11c7c57c4ed run 47461893341 job 145489189672 PASS native Dovecot export and independent import, both hardened signed role markers; scoped READY only.",
       "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .mbox artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: LF mbox with From delimiters and basic message headers; no UID/flags, IMAP authentication or remote writes. No full service qualification.",
       "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "basis": "signed_artifact_handoff",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426197219,
-        "job_id": 145367228351,
-        "production_qualified": false
-      }
+      "operational_readiness": "ready_scoped: Linux x86_64 local admin signed mbox only, see scoped_readiness. No dynamic_qualified."
     },
     {
       "id": "cmis",

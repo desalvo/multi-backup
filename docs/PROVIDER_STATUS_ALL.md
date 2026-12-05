@@ -108,7 +108,7 @@
 | Bitbucket | R* | — | — | R* |
 | Microsoft 365 | PV | — | — | PV |
 | Google Workspace | PV | — | — | PV |
-| IMAP / IMAPS | PV | — | — | PV |
+| IMAP / IMAPS | R* | — | — | R* |
 | CMIS | PV | — | — | PV |
 | Restic / Borg / Kopia import | R* | — | R* | — |
 
@@ -141,3 +141,6 @@ Eight roles promoted: container, registry, bitbucket, openstack B-In/R-Out; inde
 ## r390 qualification
 
 158 READY (94 historic +64 scoped), 126 Preview, 0 Candidate/Planned. Hyper-V B-In/R-Out: genuine 9 MiB VHDX signed roundtrip and independent QEMU byte verification PASS in r388 dedicated job 145435804679. No VSS, full VM restore, or production qualification. HDFS r389 adds two internal candidate implementations, but broker continues to deny the two write roles; migration counts unchanged. Obsolete r385 matrix Hyper-V test still has an 8 MiB cap; preserve existing exact fixture pins until other four modules are requalified against consolidated fixture. No production gate bypass.
+
+
+r397: 160 READY (94 historic +66 scoped), 124 Preview; IMAP two scoped roles promoted from exact r396 Dovecot native import and signed admin route job 145489189672. No remote mailbox fidelity or production certification.

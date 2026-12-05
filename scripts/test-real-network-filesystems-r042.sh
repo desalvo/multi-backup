@@ -271,47 +271,50 @@ bash scripts/ci/mounted-family-roundtrip.sh "$PLUGIN" "$RO" "$RW" "$WORK" "$KEY"
 # Same real server and independent RO/RW mounts; no new CI matrix.
 source scripts/ci/signed-task-fixture.sh
 MB_TASK_ID="$PLUGIN"
-MB_TASK_ROOT="$WORK/signed-tree"
+TREE="$WORK/tree-private"
+mkdir -m 700 "$TREE"
+install -m 600 "$KEY" "$TREE/key"
+MB_TASK_ROOT="$TREE/signed-tree"
 MB_TASK_HOST="$(realpath rust/target/debug/multi-backup-plugin-host)"
 CLI="$(realpath "$CLI")"
-mkdir -m 700 "$MB_TASK_ROOT" "$WORK/tree-store"
+mkdir -m 700 "$MB_TASK_ROOT" "$TREE/store"
 mb_sign_fixture "$PLUGIN" "rust/target/release/libmulti_backup_plugin_${PLUGIN}.so" "$MB_TASK_ROOT" '["b-in","r-out"]'
-"$CLI" storage init --root "$WORK/tree-store" --recipient "$RECIPIENT" --chunk-mib 1 >/dev/null
-SID=$("$CLI" recovery identify --root "$WORK/tree-store" --identity "$KEY")
+"$CLI" storage init --root "$TREE/store" --recipient "$RECIPIENT" --chunk-mib 1 >/dev/null
+SID=$("$CLI" recovery identify --root "$TREE/store" --identity "$TREE/key")
 tree_profile(){
  local m="$1" a="$2" out="$3"
  jq -n --arg p "$PLUGIN" --arg m "$m" --arg s "$(findmnt -rn --mountpoint "$m" -o SOURCE)" --arg f "$(findmnt -rn --mountpoint "$m" -o FSTYPE)" --argjson mi "$(findmnt -rn --mountpoint "$m" -o ID)" --arg a "$a" '{provider:$p,mount:$m,source:$s,fs_type:$f,mount_id:$mi,access:$a,snapshot_attested:($a=="backup-read")}' > "$out"
 }
 tree_backup(){
- jq -n --arg p "$1" --arg root "$WORK/tree-store" --arg i "$KEY" --arg sid "$SID" --arg parent "${2:-}" '{operation:"tree-backup-v1",profile:$p,root:$root,identity:$i,storage_id:$sid,label:"signed native tree",namespace:"files"}+if $parent=="" then {} else {parent_id:$parent} end'
+ jq -n --arg p "$1" --arg root "$TREE/store" --arg i "$TREE/key" --arg sid "$SID" --arg parent "${2:-}" '{operation:"tree-backup-v1",profile:$p,root:$root,identity:$i,storage_id:$sid,label:"signed native tree",namespace:"files"}+if $parent=="" then {} else {parent_id:$parent} end'
 }
 tree_restore(){
- jq -n --arg p "$WORK/tree-rw.json" --arg root "$WORK/tree-store" --arg i "$KEY" --arg sid "$SID" --arg b "$1" --arg name "$2" --arg c "NEW-TREE:$PLUGIN:$(findmnt -rn --mountpoint "$RW" -o ID):$1:$2" '{operation:"tree-restore-v1",profile:$p,root:$root,identity:$i,storage_id:$sid,backup_id:$b,filename:$name,confirm:$c}'
+ jq -n --arg p "$TREE/rw.json" --arg root "$TREE/store" --arg i "$TREE/key" --arg sid "$SID" --arg b "$1" --arg name "$2" --arg c "NEW-TREE:$PLUGIN:$(findmnt -rn --mountpoint "$RW" -o ID):$1:$2" '{operation:"tree-restore-v1",profile:$p,root:$root,identity:$i,storage_id:$sid,backup_id:$b,filename:$name,confirm:$c}'
 }
 # Fresh deterministic generation. Remount to eliminate cached reads.
 sudo umount "$RO"
 printf 'signed generation one\n' > "$RW/signed-tree-proof.txt"
 sync
 mount_ro
-tree_profile "$RO" backup-read "$WORK/tree-ro.json"
-tree_profile "$RW" restore-write "$WORK/tree-rw.json"
-if mb_task b-in "$(tree_backup "$WORK/tree-rw.json")" >/dev/null 2>&1;then echo 'FAIL signed tree accepted RW source';exit 1;fi
-mb_task b-in "$(tree_backup "$WORK/tree-ro.json")" > "$WORK/tree-first.json"
+tree_profile "$RO" backup-read "$TREE/ro.json"
+tree_profile "$RW" restore-write "$TREE/rw.json"
+if mb_task b-in "$(tree_backup "$TREE/rw.json")" >/dev/null 2>&1;then echo 'FAIL signed tree accepted RW source';exit 1;fi
+mb_task b-in "$(tree_backup "$TREE/ro.json")" > "$WORK/tree-first.json"
 T1=$(jq -er '.id | select(length==64)' "$WORK/tree-first.json")
 sudo umount "$RO"
 printf 'signed generation two\n' > "$RW/signed-tree-proof.txt"
 printf 'signed second only\n' > "$RW/signed-tree-added.txt"
 sync
 mount_ro
-tree_profile "$RO" backup-read "$WORK/tree-ro.json"
-mb_task b-in "$(tree_backup "$WORK/tree-ro.json" "$T1")" > "$WORK/tree-second.json"
+tree_profile "$RO" backup-read "$TREE/ro.json"
+mb_task b-in "$(tree_backup "$TREE/ro.json" "$T1")" > "$WORK/tree-second.json"
 T2=$(jq -er '.id | select(length==64)' "$WORK/tree-second.json")
 test "$T1" != "$T2"
-"$CLI" storage verify-chain --root "$WORK/tree-store" --identity "$KEY" --id "$T2" >/dev/null
+"$CLI" storage verify-chain --root "$TREE/store" --identity "$TREE/key" --id "$T2" >/dev/null
 # Independently recover the signed backup locally to verify content, not
 # just a receipt or a synthetic filesystem type.
-"$CLI" plugins restore --input posix --output posix --root "$WORK/tree-store" --identity "$KEY" --id "$T1" --destination "$WORK/tree-first-local" >/dev/null
-"$CLI" plugins restore --input posix --output posix --root "$WORK/tree-store" --identity "$KEY" --id "$T2" --destination "$WORK/tree-second-local" >/dev/null
+"$CLI" plugins restore --input posix --output posix --root "$TREE/store" --identity "$TREE/key" --id "$T1" --destination "$WORK/tree-first-local" >/dev/null
+"$CLI" plugins restore --input posix --output posix --root "$TREE/store" --identity "$TREE/key" --id "$T2" --destination "$WORK/tree-second-local" >/dev/null
 printf 'signed generation one\n' | cmp - "$WORK/tree-first-local/files/signed-tree-proof.txt"
 printf 'signed generation two\n' | cmp - "$WORK/tree-second-local/files/signed-tree-proof.txt"
 test ! -e "$WORK/tree-first-local/files/signed-tree-added.txt"

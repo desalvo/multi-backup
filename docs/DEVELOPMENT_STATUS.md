@@ -1,3 +1,9 @@
+## r397 — IMAP scoped READY; fix durable fencing and real filesystem labs
+
+- r396 Dovecot native export/import and signed admin routes PASS exact run 47461893341 job 145489189672; two IMAP roles now source-bound READY scoped. 160 READY (94 historic +66 scoped), 124 Preview. No IMAP remote/UID/flags qualification.
+- r396 physical PostgreSQL test failed because revoked external trust was checked only after consuming challenge; verify provisioned active key BEFORE mutation and keep post-replay check. Remote tree matrix failed at first signed tree B-In: fixture placed private key/profile in ancestor of remote mounts; place in separate owner-private sibling directory, keep worker separation guard.
+- r396 HDFS native strict RPC lab still failed during daemon restart; baseline and signed reads PASS. No signed write admission. 31 catalog bridges, 278/284 admitted roles before next migration. No production release.
+
 ## r396 — genuine remote signed trees and independently pinned external fencing trust
 
 - r395 exact 7d04abf: all six push workflows PASS. POSIX native tree 47458512615/145477922414 PASS full/incremental/no-replace restore, seven unrelated ext4 negative controls. Genuine NFS/Samba/GlusterFS/GPFS CES-compat matrix 47458512618 all five jobs PASS static full/inc and signed four bounded file roles; not yet signed remote tree. r396 extends the same real matrix with direct signed full/incremental tree B-In and independent local recovery; native R-Out tested only with actual atomic RENAME_NOREPLACE probe, otherwise safe denial and explicit limitation. No extra matrix or promotion. GPFS client protocol only.

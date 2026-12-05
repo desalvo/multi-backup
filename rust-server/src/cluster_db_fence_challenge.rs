@@ -76,6 +76,7 @@ pub fn consume(db:&mut Client,a:Authority<'_>,t:&Target<'_>,policy:&Policy,repli
  !s.registry.servers.contains_key(t.old_primary)||!s.registry.servers.contains_key(t.candidate)||s.registry.servers.contains_key(t.fencer){
   return Err("Current managed fencing target required".into());
  }
+ trust(&mut tx,a,t)?;
  let row=tx.query_one("SELECT cluster_id,epoch,registry_revision,policy_revision,actor,old_primary,old_boot,candidate,fencer,external_key_sha256,database_json,durable_lsn,consumed_at IS NULL AND expires_at>clock_timestamp(),floor(extract(epoch FROM clock_timestamp()))::bigint FROM mb_db_fence_challenges WHERE challenge=$1 FOR UPDATE",&[&e.challenge])?;
  if row.get::<_,String>(0)!=a.cluster||row.get::<_,i64>(1)!=a.epoch||row.get::<_,i64>(2)!=i64::try_from(s.registry.revision)?||
  row.get::<_,i64>(3)!=i64::try_from(s.policy.revision)?||row.get::<_,String>(4)!=a.actor||row.get::<_,String>(5)!=t.old_primary||

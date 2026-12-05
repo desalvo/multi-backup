@@ -3467,31 +3467,47 @@
       "qualification": "mailbox IDs, flags and message fidelity; no universal UID preservation",
       "tranche": 3,
       "role_status": {
-        "b-in": "preview",
-        "r-out": "preview"
+        "b-in": "ready_scoped",
+        "r-out": "ready_scoped"
       },
       "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .mbox artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: LF mbox with From delimiters and basic message headers; no UID/flags, IMAP authentication or remote writes. No full service qualification.",
-      "evidence": "r384 Preview: exact r383 b644c7eb505ee4654812ecfcc3adea4f20e660bc run 47426197219 job 145367228351 PASS (signed_artifact_handoff); six-target module contract 47426196778 PASS. Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.",
-      "preview_evidence": {
+      "evidence": "r396 exact efdef975562c795f34d916537babd11c7c57c4ed run 47461893341 job 145489189672 PASS native Dovecot export and independent import, both hardened signed role markers; scoped READY only.",
+      "next_lab": {
+        "revision": "r396",
+        "workflow": ".github/workflows/imap-native-reimport-r391.yml",
+        "script": "scripts/ci/imap-native-reimport-r391.sh",
+        "scope": "Dovecot native mbox export, signed CLI/admin roundtrip, independent new Maildir import and exact message-ID/subject/body comparison. No remote IMAP/UID/flags qualification.",
+        "status": "passed_scoped"
+      },
+      "scoped_readiness": {
         "schema": 1,
-        "scope": "experimental_bounded_not_production",
+        "scope": "linux_x86_64_local_admin_signed_task",
         "roles": [
           "b-in",
           "r-out"
         ],
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "basis": "signed_artifact_handoff",
-        "run_id": 47426197219,
-        "job_id": 145367228351,
-        "conclusion": "success",
-        "matrix_run_id": 47426196778,
-        "matrix_linux_job_id": 145367228749,
-        "markers": [
-          "PASS imap bounded artifact handoff, independent bytes, negative cases and protected routes; no live service qualification",
-          "PASS hardened signed server route imap b-in",
-          "PASS hardened signed server route imap r-out"
+        "source_commit": "efdef975562c795f34d916537babd11c7c57c4ed",
+        "runs": [
+          {
+            "kind": "native_provider",
+            "run_id": 47461893341,
+            "job_id": 145489189672,
+            "conclusion": "success",
+            "log_marker": "PASS imap genuine Dovecot export and independent mailbox import/content verification; bounded signed mbox handoff only; no remote service qualification"
+          },
+          {
+            "kind": "hardened_server",
+            "run_id": 47461893341,
+            "job_id": 145489189672,
+            "conclusion": "success",
+            "log_markers": [
+              "PASS hardened signed server route imap b-in",
+              "PASS hardened signed server route imap r-out"
+            ]
+          }
         ],
-        "limitations": "Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.",
+        "scope_it": "Linux x86_64, task amministrativi locali firmati, singolo mbox quiescente <=8 MiB, age/SHA e nuova destinazione; export Dovecot e import indipendente con Message-ID, subject e corpo verificati. Non certifica IMAP remoto, UID, flag, ACL, scheduler, delega o produzione.",
+        "scope_en": "Linux x86_64 signed local admin tasks, one quiescent mbox <=8 MiB, age/SHA and create-only target; Dovecot export and independent import verifying Message-ID, subject and body. No remote IMAP, UID, flags, ACL, scheduler, delegation or production qualification.",
         "source_blobs": {
           "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
           "rust/src/dynamic_plugins.rs": "2a5a87d4f3ec839b6fe7fb329966ef1ce600b21e",
@@ -3504,8 +3520,6 @@
           "rust-server/src/dynamic_inventory.rs": "3f23df88328c7b3add5f49a7e52c0cc16728cb04",
           "rust-server/src/main.rs": "eaaa2660362616cea5cbc5cd68be16bcc892c2e2",
           "scripts/ci/signed-task-fixture.sh": "9662b93393f174467dce8b94c5ac5a926d243974",
-          "rust/plugins/imap/Cargo.toml": "c316100a96fa2e65d8f38a6892ad93c372390713",
-          "rust/plugins/imap/src/lib.rs": "2eed54b841c5e42e1119075f5209ed2a7d320c3b",
           "rust/plugins/database-snapshot-common/linux.rs": "06d6185219c79ff0956fa6e314e57019e94dcb0c",
           "rust/plugins/forge-archive-common/adapter.rs": "fbc900a72668b97c4b66cf7fe28b174b638c29cf",
           "rust/plugins/bounded-artifact-common/format.rs": "58e0519239d6a6a8d07569d2ed89f9928da5f2ea",
@@ -3513,15 +3527,16 @@
           "scripts/ci/bounded-artifact-fixture.py": "de80ddb360c437097e0aa53b2b6f124efc3a5a4e",
           "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
           ".github/workflows/bounded-artifact-live.yml": "ea098eb0f3bde8b2962133282f0b826fbfc29276",
-          ".github/workflows/dynamic-plugins-v1.yml": "40915e15fc3c126af9d4be68699db9f95e68e8dd"
+          ".github/workflows/dynamic-plugins-v1.yml": "40915e15fc3c126af9d4be68699db9f95e68e8dd",
+          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
+          "rust-server/public/app.js": "47e5744cd047749801ff6967fd8a170573d99887",
+          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
+          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
+          "rust/plugins/imap/Cargo.toml": "c316100a96fa2e65d8f38a6892ad93c372390713",
+          "rust/plugins/imap/src/lib.rs": "2eed54b841c5e42e1119075f5209ed2a7d320c3b",
+          "scripts/ci/imap-native-reimport-r391.sh": "5b9684e38e0f390ff17562555a35a0e3c7e28c89",
+          ".github/workflows/imap-native-reimport-r391.yml": "53caf50cf514a156e7ba08ef22c46fb021a9dc6b"
         }
-      },
-      "next_lab": {
-        "revision": "r391",
-        "workflow": ".github/workflows/imap-native-reimport-r391.yml",
-        "script": "scripts/ci/imap-native-reimport-r391.sh",
-        "scope": "Dovecot native mbox export, signed CLI/admin roundtrip, independent new Maildir import and exact message-ID/subject/body comparison. No remote IMAP/UID/flags qualification.",
-        "status": "pending_exact_ci"
       }
     },
     {
@@ -3688,7 +3703,7 @@
   },
   "approved_on": "2026-12-03",
   "approval": "All proposed providers and roles approved by project owner; preserve scope and prioritization.",
-  "last_review_revision": "r391",
+  "last_review_revision": "r397",
   "status_definitions": {
     "planned": "Approved but not yet implemented",
     "candidate": "Native/CLI candidate; exact role qualification incomplete",
