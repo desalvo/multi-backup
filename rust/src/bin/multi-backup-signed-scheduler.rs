@@ -7,7 +7,7 @@ fn main(){
   let now=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs();
   let rows=multi_backup_core::scheduler::signed::run_once(&args[0],&args[1],&args[2],&args[3],&args[4],now)?;
   println!("{}",serde_json::to_string(&rows)?);
-  if rows.iter().any(|r|r.status=="blocked_reconciliation"){return Err("Reconciliation required".into());}Ok(())
+  if rows.iter().any(|r|matches!(r.status,"blocked_reconciliation"|"blocked_dependency")){return Err("Reconciliation required".into());}Ok(())
  })();
  if result.is_err(){eprintln!("Signed schedule failed or requires reconciliation");std::process::exit(1);}
 }

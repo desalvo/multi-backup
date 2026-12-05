@@ -14,7 +14,8 @@ const MAX_CONFIG:u64=1024*1024;
 #[serde(deny_unknown_fields)]
 pub struct Task{pub id:String,pub enabled:bool,pub interval_seconds:u64,pub plugin:String,pub role:String,
  pub module_sha256:String,pub request:PathBuf,pub request_sha256:String,pub timeout_seconds:u64,
- #[serde(default)]pub repeat:bool}
+ #[serde(default)]pub repeat:bool,
+ #[serde(default)]pub depends_on:Vec<String>}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Config{schema:u32,tasks:Vec<Task>}
@@ -36,11 +37,13 @@ impl Task{
  fn revision(&self)->Res<String>{
   // Enabled/interval can change without altering execution identity. Task
   // ID reuse with a different module, role, request or timeout is blocked.
-  Ok(hash(&serde_json::to_vec(&("multi-backup/scheduled-task/v1",&self.id,&self.plugin,&self.role,&self.module_sha256,&self.request,&self.request_sha256,self.timeout_seconds,self.repeat))?))
+  Ok(hash(&serde_json::to_vec(&("multi-backup/scheduled-task/v1",&self.id,&self.plugin,&self.role,&self.module_sha256,&self.request,&self.request_sha256,self.timeout_seconds,self.repeat,&self.depends_on))?))
  }
  fn validate(&self)->Res<()>{
   if !id(&self.id)||!id(&self.plugin)||Role::parse(&self.role).is_none()||
    !digest(&self.module_sha256)||!digest(&self.request_sha256)||!self.request.is_absolute()||
+   self.depends_on.len()>32||self.depends_on.iter().any(|d|!id(d)||d==&self.id)||
+   self.depends_on.iter().collect::<BTreeSet<_>>().len()!=self.depends_on.len()||
    !(60..=366*86400).contains(&self.interval_seconds)||!(1..=1800).contains(&self.timeout_seconds){
    return Err("Invalid exact signed schedule task".into());
   }Ok(())
@@ -63,7 +66,16 @@ fn config(path:&Path)->Res<Config>{
  if c.schema!=1||c.tasks.is_empty()||c.tasks.len()>128{return Err("Invalid signed schedule schema/count".into());}
  let mut ids=BTreeSet::new();
  for t in &c.tasks{t.validate()?;if !ids.insert(&t.id){return Err("Duplicate signed schedule ID".into());}}
- Ok(c)
+ validate_graph(&c)?;Ok(c)
+}
+fn validate_graph(c:&Config)->Res<()>{
+ let mut seen=BTreeSet::new();
+ for t in &c.tasks{
+  // Require a topologically sorted, explicit one-shot chain. A fixed
+  // request must never consume the output of an untracked repeat cycle.
+  if !t.depends_on.is_empty()&&(t.repeat||t.depends_on.iter().any(|d|!seen.contains(d))){return Err("Dependencies must be earlier enabled one-shot tasks".into());}
+  if t.enabled&&!t.repeat{seen.insert(t.id.clone());}
+ }Ok(())
 }
 fn read_state(path:&Path)->Res<State>{
  match fs::symlink_metadata(path){
@@ -101,6 +113,7 @@ fn lock(_:&Path)->Res<File>{Err("Signed scheduler requires Linux".into())}
 fn run_inner<F>(cfg:&Config,path:&Path,now:u64,mut execute:F)->Res<Vec<Outcome>>
 where F:FnMut(&Task,&[u8])->Res<serde_json::Value>{
  if now==0{return Err("Valid scheduler clock required".into());}
+ validate_graph(cfg)?;
  let _lock=lock(&path.with_extension("signed-lock"))?;
  let mut state=read_state(path)?;
  // All abandoned InFlight records become durable uncertain records.
@@ -110,6 +123,17 @@ where F:FnMut(&Task,&[u8])->Res<serde_json::Value>{
  let mut outcomes=Vec::new();
  for t in cfg.tasks.iter().filter(|x|x.enabled){
   let rev=t.revision()?;
+  let mut dependencies_ready=true;
+  for dep in &t.depends_on{
+   let upstream=cfg.tasks.iter().find(|x|&x.id==dep).ok_or("Missing dependency")?;
+   let required_revision=upstream.revision()?;
+   if !state.tasks.get(dep).is_some_and(|e|e.revision==required_revision&&e.phase==Phase::Completed&&e.finished.is_some_and(|v|v<=now)){
+    dependencies_ready=false;break;
+   }
+  }
+  if !dependencies_ready{
+   outcomes.push(Outcome{id:t.id.clone(),status:"blocked_dependency",attempt:state.tasks.get(&t.id).map_or(0,|e|e.attempt)});continue;
+  }
   if let Some(e)=state.tasks.get(&t.id){
    if e.revision!=rev||e.phase!=Phase::Completed{
     outcomes.push(Outcome{id:t.id.clone(),status:"blocked_reconciliation",attempt:e.attempt});continue;
@@ -155,7 +179,7 @@ pub fn run_once(config_path:&Path,state_path:&Path,root:&Path,policy:&Path,host:
   let mut f=OpenOptions::new().write(true).create_new(true).open(&req).unwrap();
   use std::os::unix::fs::PermissionsExt;
   f.set_permissions(fs::Permissions::from_mode(0o600)).unwrap();f.write_all(raw).unwrap();
-  Config{schema:1,tasks:vec![Task{id:"job".into(),enabled:true,interval_seconds:60,plugin:"posix".into(),role:"b-in".into(),module_sha256:"a".repeat(64),request:req,request_sha256:hash(raw),timeout_seconds:10,repeat:true}]}
+  Config{schema:1,tasks:vec![Task{id:"job".into(),enabled:true,interval_seconds:60,plugin:"posix".into(),role:"b-in".into(),module_sha256:"a".repeat(64),request:req,request_sha256:hash(raw),timeout_seconds:10,repeat:true,depends_on:Vec::new()}]}
  }
  fn private_temp()->tempfile::TempDir{
   use std::os::unix::fs::PermissionsExt;let d=tempfile::tempdir().unwrap();
@@ -187,6 +211,24 @@ pub fn run_once(config_path:&Path,state_path:&Path,root:&Path,policy:&Path,host:
   let d=private_temp();let mut c=fixture(d.path());c.tasks[0].repeat=false;let p=d.path().join("state");
   assert_eq!(run_inner(&c,&p,100,|_,_|Ok(serde_json::json!({"plugin":"posix","direction":"b-in"}))).unwrap()[0].status,"completed");
   assert_eq!(run_inner(&c,&p,10000,|_,_|panic!("one shot repeated")).unwrap()[0].status,"one_shot_complete");
+ }
+ #[test]fn dependencies_block_uncertain_upstream_and_reject_cycles(){
+  let d=private_temp();let mut c=fixture(d.path());c.tasks[0].repeat=false;
+  let mut downstream=c.tasks[0].clone();downstream.id="restore".into();downstream.role="r-out".into();downstream.depends_on=vec!["job".into()];c.tasks.push(downstream);
+  let p=d.path().join("state");
+  let a=run_inner(&c,&p,100,|t,_|{assert_eq!(t.id,"job");Err("uncertain".into())}).unwrap();
+  assert_eq!(a[1].status,"blocked_dependency");assert_eq!(a[1].attempt,0);
+  assert_eq!(run_inner(&c,&p,200,|_,_|panic!("retry")).unwrap()[1].status,"blocked_dependency");
+  c.tasks.swap(0,1);assert!(validate_graph(&c).is_err());c.tasks.swap(0,1);
+  c.tasks[0].depends_on=vec!["restore".into()];assert!(validate_graph(&c).is_err());
+ }
+ #[test]fn dependency_completion_requires_current_revision(){
+  let d=private_temp();let mut c=fixture(d.path());c.tasks[0].repeat=false;
+  let mut downstream=c.tasks[0].clone();downstream.id="restore".into();downstream.role="r-out".into();downstream.depends_on=vec!["job".into()];c.tasks.push(downstream);
+  let p=d.path().join("state");let a=run_inner(&c,&p,100,|t,_|Ok(serde_json::json!({"plugin":t.plugin,"direction":t.role}))).unwrap();
+  assert!(a.iter().all(|r|r.status=="completed"));
+  c.tasks[0].module_sha256="b".repeat(64);
+  assert_eq!(run_inner(&c,&p,200,|_,_|panic!("changed upstream")).unwrap()[1].status,"blocked_dependency");
  }
  #[test]fn mismatched_receipt_is_uncertain(){
   let d=private_temp();let c=fixture(d.path());let p=d.path().join("state");

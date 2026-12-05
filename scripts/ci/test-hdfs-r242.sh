@@ -175,6 +175,17 @@ docker cp "$work/private/native-core-site.xml" "$ct:/tmp/mb-r267-sdk/conf/core-s
 docker exec "$ct" sh -ec '
  hdfs --daemon stop datanode || :
  hdfs --daemon stop namenode || :
+ # Upstream helper may use different pid paths. Stop only the exact
+ # Java main classes inside this disposable pinned container.
+ for attempt in 1 2 3 4 5;do
+   pids=$(jps -l | awk '\''$2=="org.apache.hadoop.hdfs.server.namenode.NameNode" || $2=="org.apache.hadoop.hdfs.server.datanode.DataNode" {print $1}'\'')
+   test -n "$pids" || break
+   for pid in $pids;do kill -TERM "$pid" 2>/dev/null || :;done
+   sleep 2
+ done
+ pids=$(jps -l | awk '\''$2=="org.apache.hadoop.hdfs.server.namenode.NameNode" || $2=="org.apache.hadoop.hdfs.server.datanode.DataNode" {print $1}'\'')
+ for pid in $pids;do kill -KILL "$pid" 2>/dev/null || :;done
+ sleep 2
  if jps -l | grep -Eq "org.apache.hadoop.hdfs.server.(namenode.NameNode|datanode.DataNode)$";then exit 1;fi
  cp /tmp/mb-r267-sdk/conf/core-site.xml "${HADOOP_CONF_DIR:-$HADOOP_HOME/etc/hadoop}/core-site.xml"
  hdfs --daemon start namenode

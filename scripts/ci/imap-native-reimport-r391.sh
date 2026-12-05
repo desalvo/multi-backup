@@ -28,6 +28,8 @@ age-keygen -o "$W/wrong-key" >/dev/null 2>&1
 RECIPIENT=$(age-keygen -y "$W/key")
 # Isolated Dovecot instance with no network listeners or remote accounts.
 sudo systemctl stop dovecot || true
+touch "$W/empty-passwd"
+chmod 600 "$W/empty-passwd"
 cat > "$W/dovecot.conf" <<CONF
 base_dir = $W/dove-run
 state_dir = $W/dove-state
@@ -55,8 +57,8 @@ userdb {
   args = uid=$(id -u) gid=$(id -g) home=$W/home allow_all_users=yes
 }
 passdb {
-  driver = deny
-  args = /dev/null
+  driver = passwd-file
+  args = $W/empty-passwd
 }
 CONF
 # Validate config before launch. The runner is disposable, no public listener.
@@ -65,7 +67,7 @@ sudo dovecot -c "$W/dovecot.conf"
 DOVE_STARTED=true
 ready=false
 for attempt in $(seq 1 30);do
- if sudo doveadm -c "$W/dovecot.conf" user mb-fixture >/dev/null 2>&1;then ready=true;break;fi
+ if sudo timeout 5 doveadm -c "$W/dovecot.conf" user mb-fixture >/dev/null 2>&1;then ready=true;break;fi
  sleep 1
 done
 "$ready" || { echo "Dovecot auth preflight failed";exit 1; }

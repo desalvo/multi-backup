@@ -27,7 +27,7 @@ make_task(){
  jq -n --arg id "$1" --arg role "$2" --arg m "$digest" --arg p "$3" --arg h "$(sha256sum "$3"|cut -d' ' -f1)" '{id:$id,enabled:true,interval_seconds:60,plugin:"bitbucket",role:$role,module_sha256:$m,request:$p,request_sha256:$h,timeout_seconds:120}'
 }
 make_task backup b-in "$W/backup.json" > "$W/b-task"
-make_task restore r-out "$W/restore.json" > "$W/r-task"
+make_task restore r-out "$W/restore.json" | jq '.depends_on=["backup"]' > "$W/r-task"
 jq -s '{schema:1,tasks:.}' "$W/b-task" "$W/r-task" > "$W/schedule.json"
 run(){ "$SCHED" "$W/schedule.json" "$W/state.json" "$W/modules" "$W/policy.json" "$MB_TASK_HOST"; }
 run > "$W/first.json"
@@ -50,4 +50,10 @@ jq -e '.[0].status=="blocked_reconciliation" and .[0].attempt==1' "$W/revoked-re
 test ! -e "$W/archive.age.new.age"
 if run > "$W/retry.json";then echo 'FAIL uncertain task retried';exit 1;fi
 cmp "$W/revoked-result.json" "$W/retry.json"
+# A dependent restore must never execute after a revoked upstream.
+jq '.id="dependent" | .depends_on=["revoked"]' "$W/r-task" > "$W/dependent-task"
+jq -s '{schema:1,tasks:.}' "$W/revoked-task" "$W/dependent-task" > "$W/schedule.json"
+if run > "$W/blocked-chain.json";then echo 'FAIL blocked chain accepted';exit 1;fi
+jq -e '.[0].status=="blocked_reconciliation" and .[1].status=="blocked_dependency" and .[1].attempt==0' "$W/blocked-chain.json"
 echo 'PASS genuine signed-only scheduler B-In/R-Out, native Git import, one-shot, revoked digest and durable no-retry'
+echo 'PASS signed scheduler dependency ordering and blocked downstream after revoked upstream'

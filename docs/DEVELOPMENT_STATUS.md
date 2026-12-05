@@ -1,3 +1,9 @@
+## r394 — signed dependency graph and native laboratory repairs
+
+- r393 exact commit 07e3ac4: all four push workflows PASS. Scheduler 47450675214/145451327917 confirmed genuine signed Git bundle backup/restore, revocation and no retry; physical PostgreSQL 47450675139/145451523351 confirmed independent fixture signature, single-use challenge, standby replay. No real STONITH. r392 HDFS baseline and signed-read jobs PASS; strict native lab stopped because NameNode remained running. IMAP failed with unsupported Dovecot passdb deny driver.
+- Add explicitly ordered signed one-shot task dependencies, exact upstream revision/complete state, reject forward dependencies, cycles, repeated or disabled upstream, fail closed after clock rollback/revocation/ambiguous completion. Extend real scheduler lab with downstream suppression. Fix disposable Hadoop daemon shutdown to match exact Java classes and keep privacy; Dovecot uses empty supported passwd-file and bounded lookup.
+- 158 READY /126 Preview, 282/284 internal dynamic implementation candidates, 278/284 signed broker roles, 59 independent modules. No bridge removed or production qualification asserted; exact r394 CI pending.
+
 ## r393 — executable signed scheduler and physical challenge acceptance
 
 - New native signed-only scheduler binary, default one-shot for fixed create-only requests, opt-in repeat for explicitly idempotent workloads. Real signed Git bundle backup/restore and independent clone/fsck, no-op rerun, revoked module and durable uncertain no-retry fixture. No legacy fallback. Existing scheduler/GUI and distributed routing not yet migrated.
