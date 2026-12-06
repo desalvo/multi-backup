@@ -190,6 +190,10 @@ pub fn plan_copies(config:&CopyPolicy,registry:&Registry,db:&Policy,primary:&str
     }
     if !plan.seed_or_catch_up.is_empty(){return Ok(plan);}
     if sync_nodes.iter().filter(|n|ready.contains(*n)&&plan.target_nodes.contains(*n)).count()<db.synchronous_standbys{
+        // A blocked reconciliation must never expose an actionable target
+        // set, even when the only missing proof is synchronous protection.
+        plan.target_nodes=[primary.to_owned()].into();
+        plan.seed_or_catch_up.clear();plan.retirement_candidates.clear();
         plan.blocked=Some("synchronous_protection_not_verified");return Ok(plan);
     }
     plan.retirement_candidates=by_node.values().filter(|n|n.existing_standby&&!plan.target_nodes.contains(&n.node))
@@ -277,7 +281,9 @@ mod copy_tests{
         assert_eq!(plan.retirement_candidates,vec!["n2".to_owned()]);
         let unsafe_sync=["n2".into()].into();
         let blocked=plan_copies(&p,&r,&db,"n1",&nodes,&unsafe_sync).unwrap();
-        assert_eq!(blocked.blocked,Some("synchronous_protection_not_verified"));assert!(blocked.retirement_candidates.is_empty());
+        assert_eq!(blocked.blocked,Some("synchronous_protection_not_verified"));
+        assert_eq!(blocked.target_nodes,BTreeSet::from(["n1".to_owned()]));
+        assert!(blocked.seed_or_catch_up.is_empty()&&blocked.retirement_candidates.is_empty());
         nodes[2].eligible=false;nodes[3].eligible=false;nodes[1].eligible=false;
         let blocked=plan_copies(&p,&r,&db,"n1",&nodes,&sync).unwrap();
         assert_eq!(blocked.blocked,Some("insufficient_eligible_nodes"));assert!(blocked.retirement_candidates.is_empty());

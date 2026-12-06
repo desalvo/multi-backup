@@ -82,37 +82,53 @@ pub(crate) fn limits()->ExecutionLimits{ExecutionLimits::default()}
         let name=target.file_name().ok_or("Missing recovery name")?;
         let root=fd_path(&parent_fd);
         let stage=tempfile::Builder::new().prefix(".mb-virtual-recovery-").tempdir_in(&root)?;
-        let stage_fd=directory(stage.path())?;
-        stage_fd.set_permissions(fs::Permissions::from_mode(0o700))?;
+        // Disarm recursive TempDir cleanup before any provider work. A
+        // failed provider may leave a mount or an untrusted tree, including
+        // before it returns a result. Failure retains the stage for inspection.
+        let stage_path=stage.keep();
+        let stage_fd=directory(&stage_path)?;
         let sm=stage_fd.metadata()?;
-        if sm.uid()!=unsafe{libc::geteuid()}||sm.mode()&0o077!=0||sm.dev()!=parent_meta.dev()||mount_id(&stage_fd)?!=id{
+        if sm.uid()!=unsafe{libc::geteuid()}||sm.dev()!=parent_meta.dev()||mount_id(&stage_fd)?!=id{
             return Err("Private same-device recovery stage required".into());
         }
+        stage_fd.set_permissions(fs::Permissions::from_mode(0o700))?;
+        if stage_fd.metadata()?.mode()&0o077!=0{return Err("Recovery stage is not private".into());}
         let work=fd_path(&stage_fd).join("result");
         let value=recover(&work)?;
         let recovered=directory(&work)?;
+        let rm=recovered.metadata()?;
+        // Never chmod a foreign mount or a directory owned by another user.
+        if !same(&parent_fd,&directory(parent)?)?||!same(&stage_fd,&directory(&stage_path)?)?||
+           rm.uid()!=unsafe{libc::geteuid()}||rm.dev()!=sm.dev()||mount_id(&recovered)?!=id{
+            return Err("Offline recovery parent, stage or result changed".into());
+        }
         recovered.set_permissions(fs::Permissions::from_mode(0o700))?;
-        if !same(&parent_fd,&directory(parent)?)?||recovered.metadata()?.dev()!=sm.dev()||mount_id(&recovered)?!=id{
-            return Err("Offline recovery parent changed".into());
-        }
         let mut count=0;
-        if let Err(e)=sync_tree(&recovered,id,0,&mut count){
-            // A foreign mount or suspicious tree may be present. Do not
-            // recursively delete it. Retain the private stage for inspection.
-            let _retained=stage.keep();
-            return Err(e);
-        }
+        sync_tree(&recovered,id,0,&mut count)?;
+        // A provider must not leave additional objects beside the result.
+        let mut entries=fs::read_dir(fd_path(&stage_fd))?;
+        if !entries.next().transpose()?.is_some_and(|entry|entry.file_name()=="result")||
+           entries.next().transpose()?.is_some(){return Err("Unexpected recovery stage members".into());}
         stage_fd.sync_all()?;
-        if !same(&parent_fd,&directory(parent)?)?||!same(&recovered,&directory(&work)?)?{
+        if !same(&parent_fd,&directory(parent)?)?||!same(&stage_fd,&directory(&stage_path)?)?||
+           !same(&recovered,&directory(&work)?)?{
             return Err("Recovery path changed before publication".into());
         }
         let from=CString::new("result")?;let to=CString::new(name.as_bytes())?;
         let rc=unsafe{libc::syscall(libc::SYS_renameat2,stage_fd.as_raw_fd(),from.as_ptr(),parent_fd.as_raw_fd(),to.as_ptr(),libc::RENAME_NOREPLACE)};
         if rc!=0{return Err("Exclusive local virtual-storage publication failed; no overwrite fallback".into());}
+        stage_fd.sync_all()?;
         parent_fd.sync_all()?;
         if !same(&parent_fd,&directory(parent)?)?||!same(&recovered,&directory(&root.join(name))?)?{
             return Err("Published recovery identity uncertain; inspect target, do not retry".into());
         }
+        // Only remove the now-empty pinned stage; never recurse, even after
+        // successful publication. An unexpected member remains for inspection.
+        if !same(&stage_fd,&directory(&stage_path)?)?||
+           fs::remove_dir(&stage_path).is_err(){
+            return Err("Recovery published; stage cleanup uncertain, inspect target and do not retry".into());
+        }
+        parent_fd.sync_all()?;
         Ok(value)
     }
 
@@ -133,7 +149,9 @@ pub(crate) fn limits()->ExecutionLimits{ExecutionLimits::default()}
   publish_new(&target,|work|{fs::create_dir(work)?;fs::write(work.join("bytes"),b"new")?;Ok(())}).unwrap();
   assert_eq!(fs::read(target.join("bytes")).unwrap(),b"new");
   assert!(publish_new(&target,|_|->Result<()>{panic!("must not touch existing target")}).is_err());
-  assert_eq!(fs::read_dir(d.path()).unwrap().count(),1);
+  // Failed collision retains the private stage; successful publication
+  // removes only its own empty stage.
+  assert_eq!(fs::read_dir(d.path()).unwrap().count(),2);
  }
 }
 
@@ -156,6 +174,25 @@ pub(crate) fn limits()->ExecutionLimits{ExecutionLimits::default()}
   let hard=d.path().join("hard");
   assert!(publish_new(&hard,|work|{fs::create_dir(work)?;fs::hard_link(&outside,work.join("alias"))?;Ok(())}).is_err());
   assert!(!hard.exists());assert_eq!(fs::read(&outside).unwrap(),b"unchanged");
+ }
+ #[test]fn failed_provider_retains_untrusted_stage_without_recursive_cleanup(){
+  let d=tempfile::tempdir().unwrap();
+  fs::set_permissions(d.path(),fs::Permissions::from_mode(0o700)).unwrap();
+  let target=d.path().join("final");
+  assert!(publish_new(&target,|work|->Result<()>{
+   fs::create_dir(work)?;fs::write(work.join("partial"),b"retain")?;
+   Err("provider failed after creating partial output".into())
+  }).is_err());
+  assert!(!target.exists());
+  let stage=fs::read_dir(d.path()).unwrap().next().unwrap().unwrap().path();
+  assert_eq!(fs::read(stage.join("result/partial")).unwrap(),b"retain");
+  let other=d.path().join("other");
+  assert!(publish_new(&other,|work|{
+   fs::create_dir(work)?;fs::write(work.parent().unwrap().join("unexpected"),b"retain")?;
+   Ok(())
+  }).is_err());
+  assert!(!other.exists());
+  assert_eq!(fs::read_dir(d.path()).unwrap().count(),2);
  }
  #[test]fn renamed_parent_cannot_publish_into_replacement(){
   let d=tempfile::tempdir().unwrap();

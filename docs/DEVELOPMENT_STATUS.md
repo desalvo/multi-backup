@@ -1,3 +1,10 @@
+## r428 — retain failed recovery stages and eliminate blocked HA target leakage
+
+- Exact r427 cbf8119a55346c80d783da77e4d81212e41ac2be: all six triggered workflows PASS (policy 47593785162, real iSCSI 47593785173, Rust focused 47593785199, real NVMe/TCP 47593785172, signed package lifecycle 47593785178, source docs 47593785143). This is not a full production gate.
+- Shared local recovery publication across nine providers: disarm recursive TempDir cleanup before provider work, retain failed stages including provider errors and collision, check ownership and mount identity before chmod, reject extra staging objects, and remove only the empty pinned stage after a successful durable no-replace publication. Regression cases cover failure before provider return, extra stage members and collisions. Exact new Rust and package acceptance required; do not rebind evidence merely because r427 was green.
+- HA placement returns only the primary and no actions on missing verified synchronous protection, as it already does for insufficient eligible nodes. Regression added; no physical fencing qualification.
+- Counts unchanged: 284/284 implemented candidate roles, 280/284 admitted, 64/90 static-free candidates, 26 remaining bridge providers, 160/284 historical scoped READY, 90 Preview roles, 0 production-qualified modules. No main merge or RC.
+
 ## r427 — retire shared static SAN archive execution and close blocked-plan partial actions
 
 - Exact r426 8/8 workflows PASS. PBS real 47592527562/145901959303 confirms four retired data operations and signed four-role acceptance. iSCSI 47592527570/145901959538, NVMe/TCP 47592527560/145901959335, local LVM2 47592527542/145901959481 PASS. Same SAN matrix verifies typed offline images for FC; no actual FC fabric. HA physical PostgreSQL test 47592527573/145901997536 PASS.
