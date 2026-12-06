@@ -22,3 +22,10 @@ Four cloud DAV roles are scoped READY after real r259 provider tests. Manual pro
 EN: RBD, PBS and PVE signed execution is now module-local. Request JSON and bounded scope remain unchanged. Local recovery is staged privately and published with kernel no-replace semantics. Legacy static callers remain pending migration; actual Ceph/PBS four-role signed laboratory and PVE offline media tests must pass before any new readiness claim. HDFS r422 signed four-role acceptance is historical bounded evidence, not production release qualification.
 
 IT: L'esecuzione firmata RBD, PBS e PVE è ora interna ai moduli. Il formato delle richieste JSON e il perimetro operativo restano invariati. Il recupero locale usa uno staging privato e pubblicazione atomica senza sovrascrittura. I chiamanti statici preesistenti restano da migrare; occorrono i collaudi reali Ceph/PBS nei quattro ruoli e il recupero PVE offline prima di ulteriori qualificazioni. Il collaudo HDFS r422 è un'evidenza limitata al laboratorio, non una certificazione di produzione.
+
+
+## r424 — evidence and provider laboratory review / verifica evidenze e laboratori
+
+EN: Reconcile source-bound Preview evidence, not production qualification. Correct disposable PBS fixture placement and explicit FSID confirmation for signed RBD restore; user-facing contracts unchanged. IT: riconciliazione delle evidenze Preview, non certificazione di produzione. Correzione del posizionamento dei file del laboratorio PBS e conferma esplicita FSID per il ripristino RBD firmato; contratti utente invariati.
+
+EN: GitHub signed single-repository tasks use explicit scoped authority and publish their verified local output without replacement. WORM signed recovery likewise uses an exclusive new local destination. Requests and receipts remain compatible; legacy static callers are not retired. IT: i task firmati GitHub usano credenziali esplicite e pubblicazione esclusiva dei risultati verificati; il recupero WORM usa una nuova destinazione locale senza sovrascrittura. Contratti invariati, chiamanti statici ancora presenti.

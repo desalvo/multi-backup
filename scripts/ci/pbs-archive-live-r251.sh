@@ -31,8 +31,14 @@ docker run -d --name "$NAME" --hostname mb-pbs-r251.lab.invalid --dns-search . -
 docker cp "$CLI" "$NAME:/usr/local/bin/multi-backup-native"
 if test "${MB_SIGNED_PBS_LAB:-0}" = 1;then
  docker cp rust/target/debug/multi-backup-plugin-host "$NAME:/usr/local/bin/multi-backup-plugin-host"
- docker cp rust/target/release/libmulti_backup_plugin_pbs.so "$NAME:/tmp/libmulti_backup_plugin_pbs.so"
- docker cp scripts/ci/signed-task-fixture.sh "$NAME:/tmp/signed-task-fixture.sh"
+ # Docker cp to a tmpfs may land beneath the mounted filesystem.
+ docker cp rust/target/release/libmulti_backup_plugin_pbs.so "$NAME:/usr/local/bin/libmulti_backup_plugin_pbs.so"
+ docker cp scripts/ci/signed-task-fixture.sh "$NAME:/usr/local/bin/signed-task-fixture.sh"
+ for f in rust/target/debug/multi-backup-plugin-host rust/target/release/libmulti_backup_plugin_pbs.so scripts/ci/signed-task-fixture.sh;do
+   n=$(basename "$f")
+   test "$(sha256sum "$f"|cut -d' ' -f1)" = "$(docker exec "$NAME" sha256sum "/usr/local/bin/$n"|cut -d' ' -f1)"
+ done
+ docker exec "$NAME" test -x /usr/bin/proxmox-backup-client
 fi
 docker exec -i -e MB_SIGNED_PBS_LAB="${MB_SIGNED_PBS_LAB:-0}" "$NAME" bash -se <<'INNER' | tee "$W/acceptance.log"
 set -Eeuo pipefail
@@ -173,8 +179,8 @@ if test "${MB_SIGNED_PBS_LAB:-0}" = 1;then
 # distinct from the static baseline. No alternate execution path.
 MB_TASK_ID=pbs;MB_TASK_HOST=/usr/local/bin/multi-backup-plugin-host;MB_TASK_ROOT="$D/signed"
 mkdir -m 700 "$MB_TASK_ROOT" "$D/signed-vm-store"
-source /tmp/signed-task-fixture.sh
-mb_sign_fixture pbs /tmp/libmulti_backup_plugin_pbs.so "$MB_TASK_ROOT"
+source /usr/local/bin/signed-task-fixture.sh
+mb_sign_fixture pbs /usr/local/bin/libmulti_backup_plugin_pbs.so "$MB_TASK_ROOT"
 "$CLI" storage init --root "$D/signed-vm-store" --recipient "$RECIPIENT" >/dev/null
 pbs_bin(){
  jq -n --arg p "$1" --arg r "$D/signed-vm-store" --arg k "$D/key" '{profile:$p,root:$r,identity:$k,label:"signed-pbs-vm"}'

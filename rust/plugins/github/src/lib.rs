@@ -1,6 +1,11 @@
-//! Independent signed service bridge.
+//! Fixed-provider signed github candidate; legacy callers not retired.
 const PROVIDER:&str="github";
-#[path="../../service-bridge-common/adapter.rs"]
+#[cfg(target_os="linux")]
+#[path="../../service-bridge-common/adapter.rs"]mod guards;
+#[cfg(target_os="linux")]
+#[path="../../virtual-storage-common/adapter.rs"]mod publication;
+#[cfg(target_os="linux")]
+mod github_native;
 mod adapter;
 use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};
 #[no_mangle]pub extern "C" fn multi_backup_plugin_abi()->u32{1}

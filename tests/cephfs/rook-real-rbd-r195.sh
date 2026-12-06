@@ -101,8 +101,10 @@ if test "${MB_SIGNED_RBD_LAB:-0}" = 1;then
   jq -e --arg h "$HASH" '.plugin=="rbd" and .verified and .sha256==$h and .bytes==2097152' "$D/signed-bin.json"
   SID=$(jq -er .id "$D/signed-bin.json")
   rout(){
-    jq -n --arg a "$D/restore-write.json" --arg r "$D/signed-store" --arg k "$D/identity" --arg id "$SID" --arg p "$POOL" --arg n "$1" --arg c "$POOL/$1" '{access:$a,root:$r,identity:$k,id:$id,pool:$p,image:$n,confirm:$c}'
+    jq -n --arg a "$D/restore-write.json" --arg r "$D/signed-store" --arg k "$D/identity" --arg id "$SID" --arg p "$POOL" --arg n "$1" --arg c "NEW-RBD:$FSID:$POOL/$1" '{access:$a,root:$r,identity:$k,id:$id,pool:$p,image:$n,confirm:$c}'
   }
+  if mb_task r-out "$(rout signed-recovered | jq --arg c "$POOL/signed-recovered" '.confirm=$c')" >/dev/null 2>&1;then echo 'FAIL missing FSID in signed RBD confirmation';exit 1;fi
+  if rbd info "$POOL/signed-recovered" >/dev/null 2>&1;then echo 'FAIL target created on denied confirmation';exit 1;fi
   mb_task r-out "$(rout signed-recovered)" | jq -e '.create_only and .readback_verified and (.guest_boot_certified|not)'
   rbd export --no-progress "$POOL/signed-recovered" "$D/signed-restored.raw" >/dev/null
   cmp "$D/source.raw" "$D/signed-restored.raw"

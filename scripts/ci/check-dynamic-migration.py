@@ -182,6 +182,15 @@ def main():
         wrapper=(ROOT/"rust/plugins"/name/"src/lib.rs").read_text()
         assert f'const PROVIDER:&str="{name}";' in wrapper
         assert 'native-cloud-common/adapter.rs' in wrapper
+    # Service task routing must be fixed to the provider, not a shared bridge dispatcher.
+    service=(ROOT/"rust/plugins/service-bridge-common/adapter.rs").read_text()
+    assert "fn execute(" not in service and "github_client" not in service and "s3_vault" not in service
+    github=ROOT/"rust/plugins/github/src"
+    assert "mod github_native;" in (github/"lib.rs").read_text()
+    native=(github/"github_native.rs").read_text()
+    assert "Explicit scoped GitHub authority required" in native and "Command::new(program)" not in native
+    assert "github_client" not in (github/"adapter.rs").read_text() and "publish_new(" in (github/"adapter.rs").read_text()
+    assert "publish_new(" in (ROOT/"rust/plugins/anti-ransomware-vault/src/adapter.rs").read_text()
     # Signed SAN libraries must not call legacy provider implementations
     # or include the raw provisioning/blank-device write surface.
     san=ROOT/"rust/plugins/san-common"

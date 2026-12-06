@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r423",
+  "revision": "r424",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -15,7 +15,7 @@
       "static_execution_removed": false,
       "module": "rust/plugins/github",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux signed repository mirror and metadata B-In, new private personal repository Git branch/tag R-Out, explicit token and account/repository IDs. No metadata/LFS remote restore. Static execution remains."
+      "dynamic_scope": "Linux signed repository mirror and metadata B-In, new private personal repository Git branch/tag R-Out, explicit token and account/repository IDs. No metadata/LFS remote restore. Static execution remains. r424 extract scoped GitHub native operations into fixed module; deny ambient credentials and bound mutation output; encrypted output atomically published only on verified success. Legacy full-account and native callers remain."
     },
     {
       "id": "dropbox",
@@ -308,7 +308,7 @@
       "static_execution_removed": false,
       "module": "rust/plugins/rbd",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux explicit separate Ceph credential roles, FSID, secure messenger, snapshot B-In, encrypted archive B-Out/R-In, new image R-Out. Static execution remains. r423 module-local provider execution extracted, separate per-provider dispatch, local recovery private descriptor-pinned no-replace stage. Legacy static caller migration not yet performed; exact new tests pending. Explicit credentials only; authenticated store read lease through image import and remote readback. Real disposable provider laboratory extended to signed four-role broker acceptance, exact CI pending."
+      "dynamic_scope": "Linux explicit separate Ceph credential roles, FSID, secure messenger, snapshot B-In, encrypted archive B-Out/R-In, new image R-Out. Static execution remains. r423 module-local provider execution extracted, separate per-provider dispatch, local recovery private descriptor-pinned no-replace stage. Legacy static caller migration not yet performed; exact new tests pending. Explicit credentials only; authenticated store read lease through image import and remote readback. Real disposable provider laboratory extended to signed four-role broker acceptance, exact CI pending. r423 genuine scoped signed B-In passed independently; R-Out fixture supplied unscoped confirmation, r424 fixes explicit FSID confirmation and tests denial. Remaining signed writes/recovery require exact green CI."
     },
     {
       "id": "iscsi",
@@ -382,7 +382,7 @@
       "migration": "dynamic_candidate_with_legacy_bridge",
       "static_execution_removed": false,
       "module": "rust/plugins/proxmox",
-      "dynamic_field_evidence": null,
+      "dynamic_field_evidence": " Exact r423 c00395ac0c05cb3cee8dcbf27926252acdaf5f86 run 47575950036 job 145849177621 PASS independent signed offline media recovery, exact byte match and no replacement; no actual guest boot qualification.",
       "dynamic_scope": "Linux pinned PVE task/media B-In, attested storage archive B-Out/R-In, offline media R-Out; no guest boot claim. Static execution remains. r423 module-local provider execution extracted, separate per-provider dispatch, local recovery private descriptor-pinned no-replace stage. Legacy static caller migration not yet performed; exact new tests pending. Shared read-only PVE inventory API retained; local ciphertext transfer no longer uses AFS adapter."
     },
     {
@@ -397,8 +397,8 @@
       "migration": "dynamic_candidate_with_legacy_bridge",
       "static_execution_removed": false,
       "module": "rust/plugins/pbs",
-      "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux native PBS pinned TLS and snapshot B-In, separate writer/readback encrypted archive B-Out/R-In, offline media R-Out. Static execution remains. r423 module-local provider execution extracted, separate per-provider dispatch, local recovery private descriptor-pinned no-replace stage. Legacy static caller migration not yet performed; exact new tests pending. Real disposable provider laboratory extended to signed four-role broker acceptance, exact CI pending."
+      "dynamic_field_evidence": " Exact r423 c00395ac0c05cb3cee8dcbf27926252acdaf5f86 run 47575950036 job 145849177621 PASS independent signed offline media recovery, exact byte match and no replacement; no actual guest boot qualification.",
+      "dynamic_scope": "Linux native PBS pinned TLS and snapshot B-In, separate writer/readback encrypted archive B-Out/R-In, offline media R-Out. Static execution remains. r423 module-local provider execution extracted, separate per-provider dispatch, local recovery private descriptor-pinned no-replace stage. Legacy static caller migration not yet performed; exact new tests pending. Real disposable provider laboratory extended to signed four-role broker acceptance, exact CI pending. r423 genuine static baseline passed but signed fixture files copied into container tmpfs were absent; r424 copies them to container layer and checks checksums before acceptance."
     },
     {
       "id": "kubernetes",
@@ -544,7 +544,7 @@
       "static_execution_removed": false,
       "module": "rust/plugins/anti-ransomware-vault",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux signed native S3 WORM archive+manifest B-Out, escrowed exact receipt R-In; explicit writer/recovery credentials, no age identity in writer, no root compromise immunity. Static execution remains."
+      "dynamic_scope": "Linux signed native S3 WORM archive+manifest B-Out, escrowed exact receipt R-In; explicit writer/recovery credentials, no age identity in writer, no root compromise immunity. Static execution remains. r424 fixed WORM adapter and private descriptor-pinned atomic local recovery publication; core shared S3/WORM transport remains. No real new qualification."
     },
     {
       "id": "azure-blob",
@@ -582,9 +582,9 @@
           "r-out"
         ],
         "basis": "unit_guard",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426196643,
-        "job_id": 145367227470,
+        "source_commit": "0faf3469a3012f07b97838ee5f7662310370513e",
+        "run_id": 47574570710,
+        "job_id": 145844835618,
         "production_qualified": false
       }
     },
@@ -626,9 +626,9 @@
           "r-out"
         ],
         "basis": "unit_guard",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426197173,
-        "job_id": 145367228876,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575949969,
+        "job_id": 145849176952,
         "production_qualified": false
       }
     },
@@ -654,9 +654,9 @@
           "r-out"
         ],
         "basis": "unit_guard",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426197173,
-        "job_id": 145367228876,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575949969,
+        "job_id": 145849176952,
         "production_qualified": false
       }
     },
@@ -728,9 +728,9 @@
           "r-out"
         ],
         "basis": "signed_boundary",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426196778,
-        "job_id": 145367228800,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575950036,
+        "job_id": 145849177714,
         "production_qualified": false
       }
     },
@@ -756,9 +756,9 @@
           "r-out"
         ],
         "basis": "unit_guard",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426197173,
-        "job_id": 145367228876,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575949969,
+        "job_id": 145849176952,
         "production_qualified": false
       }
     },
@@ -784,9 +784,9 @@
           "r-out"
         ],
         "basis": "signed_boundary",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426196778,
-        "job_id": 145367228800,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575950036,
+        "job_id": 145849177714,
         "production_qualified": false
       }
     },
@@ -812,9 +812,9 @@
           "r-out"
         ],
         "basis": "signed_boundary",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426196778,
-        "job_id": 145367228800,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575950036,
+        "job_id": 145849177714,
         "production_qualified": false
       }
     },
@@ -840,9 +840,9 @@
           "r-out"
         ],
         "basis": "unit_guard",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426197173,
-        "job_id": 145367228876,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575949969,
+        "job_id": 145849176952,
         "production_qualified": false
       }
     },
@@ -868,9 +868,9 @@
           "r-out"
         ],
         "basis": "unit_guard",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426197173,
-        "job_id": 145367228876,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575949969,
+        "job_id": 145849176952,
         "production_qualified": false
       }
     },
@@ -896,9 +896,9 @@
           "r-out"
         ],
         "basis": "signed_boundary",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426196778,
-        "job_id": 145367228676,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575950036,
+        "job_id": 145849177641,
         "production_qualified": false
       }
     },
@@ -924,9 +924,9 @@
           "r-out"
         ],
         "basis": "unit_guard",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426197173,
-        "job_id": 145367228876,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575949969,
+        "job_id": 145849176952,
         "production_qualified": false
       }
     },
@@ -952,9 +952,9 @@
           "r-out"
         ],
         "basis": "unit_guard",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426197173,
-        "job_id": 145367228876,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575949969,
+        "job_id": 145849176952,
         "production_qualified": false
       }
     },
@@ -1041,9 +1041,9 @@
           "r-out"
         ],
         "basis": "signed_boundary",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426196778,
-        "job_id": 145367228743,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575950036,
+        "job_id": 145849177384,
         "production_qualified": false
       }
     },
@@ -1069,9 +1069,9 @@
           "r-out"
         ],
         "basis": "signed_boundary",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426196778,
-        "job_id": 145367228743,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575950036,
+        "job_id": 145849177384,
         "production_qualified": false
       }
     },
@@ -1097,9 +1097,9 @@
           "r-out"
         ],
         "basis": "signed_boundary",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426196778,
-        "job_id": 145367228743,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575950036,
+        "job_id": 145849177384,
         "production_qualified": false
       }
     },
@@ -1125,9 +1125,9 @@
           "r-out"
         ],
         "basis": "signed_boundary",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426196778,
-        "job_id": 145367228743,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575950036,
+        "job_id": 145849177384,
         "production_qualified": false
       }
     },
@@ -1153,9 +1153,9 @@
           "r-out"
         ],
         "basis": "signed_boundary",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426196778,
-        "job_id": 145367228743,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575950036,
+        "job_id": 145849177384,
         "production_qualified": false
       }
     },
@@ -1229,9 +1229,9 @@
           "r-out"
         ],
         "basis": "signed_artifact_handoff",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426197244,
-        "job_id": 145367228578,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575949954,
+        "job_id": 145849176592,
         "production_qualified": false
       }
     },
@@ -1280,9 +1280,9 @@
           "r-out"
         ],
         "basis": "signed_artifact_handoff",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426197219,
-        "job_id": 145367228351,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575950174,
+        "job_id": 145849177512,
         "production_qualified": false
       }
     },
@@ -1305,9 +1305,9 @@
           "r-out"
         ],
         "basis": "signed_artifact_handoff",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426197219,
-        "job_id": 145367228351,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575950174,
+        "job_id": 145849177512,
         "production_qualified": false
       }
     },
@@ -1345,9 +1345,9 @@
           "r-out"
         ],
         "basis": "signed_artifact_handoff",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426197219,
-        "job_id": 145367228351,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575950174,
+        "job_id": 145849177512,
         "production_qualified": false
       }
     },
@@ -1382,9 +1382,9 @@
           "r-out"
         ],
         "basis": "signed_artifact_handoff",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426197244,
-        "job_id": 145367228578,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575949954,
+        "job_id": 145849176592,
         "production_qualified": false
       }
     },
@@ -1450,9 +1450,9 @@
           "r-out"
         ],
         "basis": "signed_artifact_handoff",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426197219,
-        "job_id": 145367228351,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575950174,
+        "job_id": 145849177512,
         "production_qualified": false
       }
     },
@@ -1505,9 +1505,9 @@
           "r-out"
         ],
         "basis": "signed_artifact_handoff",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426197121,
-        "job_id": 145367228616,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575950167,
+        "job_id": 145849177464,
         "production_qualified": false
       }
     },
@@ -1530,9 +1530,9 @@
           "r-out"
         ],
         "basis": "signed_artifact_handoff",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426197121,
-        "job_id": 145367227922,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575950167,
+        "job_id": 145849177730,
         "production_qualified": false
       }
     },
@@ -1569,9 +1569,9 @@
           "r-out"
         ],
         "basis": "signed_artifact_handoff",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426197244,
-        "job_id": 145367228578,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575949954,
+        "job_id": 145849176592,
         "production_qualified": false
       }
     },
@@ -1593,9 +1593,9 @@
           "r-out"
         ],
         "basis": "signed_artifact_handoff",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426197244,
-        "job_id": 145367228578,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575949954,
+        "job_id": 145849176592,
         "production_qualified": false
       }
     },
@@ -1632,9 +1632,9 @@
           "r-out"
         ],
         "basis": "signed_artifact_handoff",
-        "source_commit": "b644c7eb505ee4654812ecfcc3adea4f20e660bc",
-        "run_id": 47426197244,
-        "job_id": 145367228578,
+        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+        "run_id": 47575949954,
+        "job_id": 145849176592,
         "production_qualified": false
       }
     },
@@ -1652,9 +1652,9 @@
     }
   ],
   "candidate_package_lifecycle_evidence": {
-    "source_commit": "0faf3469a3012f07b97838ee5f7662310370513e",
-    "run_id": 47574570741,
-    "aggregate_job_id": 145848051877,
+    "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+    "run_id": 47575950044,
+    "aggregate_job_id": 145852748397,
     "providers": 90,
     "architectures": [
       "x86_64",
@@ -1665,9 +1665,9 @@
     "scope": "disposable CI signer; install/probe/integrity/revocation/removal only; historical source not current production qualification"
   },
   "candidate_package_routing_evidence": {
-    "source_commit": "0faf3469a3012f07b97838ee5f7662310370513e",
-    "run_id": 47574570741,
-    "aggregate_job_id": 145848051877,
+    "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
+    "run_id": 47575950044,
+    "aggregate_job_id": 145852748397,
     "packages": 180,
     "providers": 90,
     "architectures": [
