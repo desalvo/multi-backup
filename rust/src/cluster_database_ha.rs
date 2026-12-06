@@ -179,7 +179,12 @@ pub fn plan_copies(config:&CopyPolicy,registry:&Registry,db:&Policy,primary:&str
         let best=by_node.values().filter(|n|n.eligible&&!plan.target_nodes.contains(&n.node))
             .min_by_key(|n|(sites.contains(&registry.servers[&n.node].site),!ready.contains(&n.node),
                 !n.existing_standby,n.node.clone()));
-        let Some(n)=best else{plan.blocked=Some("insufficient_eligible_nodes");return Ok(plan);};
+        let Some(n)=best else{
+            // Never leak a partially constructed action list in a blocked plan.
+            plan.target_nodes=[primary.to_owned()].into();
+            plan.seed_or_catch_up.clear();plan.retirement_candidates.clear();
+            plan.blocked=Some("insufficient_eligible_nodes");return Ok(plan);
+        };
         plan.target_nodes.insert(n.node.clone());sites.insert(registry.servers[&n.node].site.clone());
         if !ready.contains(&n.node){plan.seed_or_catch_up.push(n.node.clone());}
     }
@@ -247,6 +252,15 @@ mod copy_tests{
         let plan=plan_copies(&p,&r,&db,"n1",&observed,&["n3".into()].into()).unwrap();
         assert_eq!(plan.blocked,Some("membership_observation_incomplete"));
         assert!(plan.seed_or_catch_up.is_empty()&&plan.retirement_candidates.is_empty());
+    }
+    #[test]fn incomplete_placement_never_returns_partial_seed_actions(){
+        let r=registry();let p=CopyPolicy{revision:1,total_copies:4};let db=db();
+        let mut nodes=vec![node("n2",true,100),node("n3",false,0),node("n4",false,0),node("n5",false,0)];
+        nodes[2].eligible=false;nodes[3].eligible=false;
+        let result=plan_copies(&p,&r,&db,"n1",&nodes,&["n2".into()].into()).unwrap();
+        assert_eq!(result.blocked,Some("insufficient_eligible_nodes"));
+        assert_eq!(result.target_nodes,BTreeSet::from(["n1".to_owned()]));
+        assert!(result.seed_or_catch_up.is_empty()&&result.retirement_candidates.is_empty());
     }
     #[test]fn scale_up_and_down_without_unsafe_retirement(){
         let r=registry();let p=CopyPolicy::default();let db=db();

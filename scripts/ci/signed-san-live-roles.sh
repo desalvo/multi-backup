@@ -18,6 +18,7 @@ test "$(jq -er .mountpoint "$W/archive.json")" = "$MOUNT"
 # Copy only a disposable regular fixture file; no imported symlinks.
 test -f "$SRC/message.txt" && test ! -L "$SRC/message.txt"
 install -m 600 "$SRC/message.txt" "$W/source/message.txt"
+if test -f "$SRC/blob" && test ! -L "$SRC/blob";then install -m 600 "$SRC/blob" "$W/source/blob";fi
 age-keygen -o "$W/key" >/dev/null 2>&1
 age-keygen -o "$W/wrong" >/dev/null 2>&1
 RECIPIENT=$(age-keygen -y "$W/key")
@@ -29,6 +30,10 @@ import(){
  jq -n --arg p "$1" --arg s "$W/store" --arg k "$W/key" '{profile:$p,root:$s,identity:$k,label:"genuine signed SAN snapshot",max_transfer_bps:10485760}'
 }
 jq '.sha256=("0"*64)' "$W/snapshot.json" > "$W/bad.json"
+if test "$ID" = lvm;then
+ jq '.volume.mode="cluster-shared"' "$W/snapshot.json" > "$W/bad-mode.json"
+ if mb_task b-in "$(import "$W/bad-mode.json")" >/dev/null 2>&1;then echo "FAIL local VG accepted as clustered";exit 1;fi
+fi
 if mb_task b-in "$(import "$W/bad.json")" >/dev/null 2>&1;then echo 'FAIL wrong digest';exit 1;fi
 if mb_task b-in "$(import "$W/snapshot.json" | jq '.max_transfer_bps=0')" >/dev/null 2>&1;then echo "FAIL zero SAN transfer rate";exit 1;fi
 mb_task b-in "$(import "$W/snapshot.json")" > "$W/b-in.json"
@@ -50,6 +55,15 @@ export_task(){
  jq -n --arg p "$W/archive.json" --arg s "$W/source" --arg k "$W/key" --arg r "$RECIPIENT" --arg n "$NAME" --arg c "$1" '{profile:$p,source:$s,identity:$k,recipient:$r,filename:$n,confirm:$c,max_transfer_bps:10485760}'
 }
 CONF="NEW-BLOCK-ARCHIVE:$ID:$MOUNT/$NAME"
+# All old archive commands must fail with the explicit terminal reason.
+retired(){
+ if "$CLI" plugins "$@" > "$W/retired.log" 2>&1;then echo "FAIL static SAN archive route remains operational";exit 1;fi
+ grep -Fq "Static SAN archive execution retired" "$W/retired.log"
+}
+retired "$ID-output-backup" --config "$W/archive.json" --source "$W/source" --filename retired.tar.gz.age --recipient "$RECIPIENT" --identity "$W/key"
+retired "$ID-output-restore" --config "$W/archive.json" --filename retired.tar.gz.age --identity "$W/key" --destination "$W/retired"
+test ! -e "$MOUNT/retired.tar.gz.age" && test ! -e "$W/retired"
+if mb_task b-out "$(export_task "$CONF" | jq '.max_transfer_bps=0')" >/dev/null 2>&1;then echo "FAIL zero SAN archive rate";exit 1;fi
 if mb_task b-out "$(export_task WRONG)" >/dev/null 2>&1;then echo 'FAIL archive confirmation';exit 1;fi
 mb_task b-out "$(export_task "$CONF")" > "$W/b-out.json"
 jq -e '.encrypted and .verified and .create_only' "$W/b-out.json"
@@ -61,5 +75,26 @@ if mb_task r-in "$(recover "$W/wrong")" >/dev/null 2>&1;then echo 'FAIL archive 
 mb_task r-in "$(recover "$W/key")" > "$W/r-in.json"
 jq -e '.verified and .create_only' "$W/r-in.json"
 cmp "$W/source/message.txt" "$W/recovery/multi-backup/block-volume/message.txt"
+if test -f "$W/source/blob";then cmp "$W/source/blob" "$W/recovery/multi-backup/block-volume/blob";fi
+# Same real transport, deliberately changed pinned device identity.
+case "$ID" in
+ iscsi) jq '.device.device.expected_serial="wrong"' "$W/archive.json" > "$W/wrong-archive.json";;
+ nvmeof) jq '.device.device.expected_wwid="wrong"' "$W/archive.json" > "$W/wrong-archive.json";;
+ lvm) jq '.device.volume.lv_uuid="abcdef-abcd-abcd-abcd-abcd-abcd-abcdef"' "$W/archive.json" > "$W/wrong-archive.json";;
+esac
+bad_dest="$W/bad-recovery"
+if mb_task r-in "$(recover "$W/key" | jq --arg p "$W/wrong-archive.json" --arg d "$bad_dest" --arg c "NEW-BLOCK-RECOVERY:$ID:$bad_dest" '.profile=$p|.destination=$d|.confirm=$c')" >/dev/null 2>&1;then echo "FAIL wrong SAN target identity";exit 1;fi
+test ! -e "$bad_dest"
 if mb_task r-in "$(recover "$W/key")" >/dev/null 2>&1;then echo 'FAIL duplicate recovery';exit 1;fi
+# The caller owns this disposable mount and requests the final negative.
+if test "${MB_SAN_UNMOUNT_AFTER:-0}" = 1;then
+ umount "$MOUNT"
+ NAME=unmounted.tar.gz.age
+ if mb_task b-out "$(export_task "NEW-BLOCK-ARCHIVE:$ID:$MOUNT/$NAME")" >/dev/null 2>&1;then echo 'FAIL unmounted fallback';exit 1;fi
+ test ! -e "$MOUNT/$NAME"
+ echo "PASS signed $ID mount loss denied without fallback"
+fi
+printf 'MB_SAN_B_OUT_RECEIPT=%s\n' "$(jq -c . "$W/b-out.json")"
+printf 'MB_SAN_R_IN_RECEIPT=%s\n' "$(jq -c . "$W/r-in.json")"
+echo "PASS static $ID archive routes retired with no side effects"
 echo "PASS genuine $ID signed four-role acceptance; independently verified snapshot and archive bytes, no raw device write by signed tasks"

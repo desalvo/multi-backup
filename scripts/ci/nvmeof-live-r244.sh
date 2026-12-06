@@ -147,17 +147,13 @@ sudo mount "$out" "$work/mount"
 jq -n --arg m "$work/mount" --arg d "$out" --arg n "$nqn" --arg w "$out_wid" '{mountpoint:$m,device:{kind:"nvmeof",device:{device:$d,subsystem_nqn:$n,namespace_id:3,expected_wwid:$w,bytes:100663296}}}' > "$work/output.json"
 sudo chown root:root "$work/output.json";sudo chmod 0600 "$work/output.json"
 recipient="$(sudo age-keygen -y "$work/identity")"
-sudo "$cli" plugins nvmeof-output-backup --config "$work/output.json" --source "$work/source" --filename fixture.tar.gz.age --recipient "$recipient" --identity "$work/identity" --max-transfer-bps 10485760 --json > "$work/output-receipt.json"
-jq -e '.encrypted and .verified and .provider=="nvmeof"' "$work/output-receipt.json"
-sudo "$cli" plugins nvmeof-output-restore --config "$work/output.json" --filename fixture.tar.gz.age --identity "$work/identity" --destination "$work/archive-recovered" --json
-sudo cmp "$work/source/message.txt" "$work/archive-recovered/multi-backup/block-volume/message.txt"
-if test "${MB_SIGNED_SAN_LAB:-}" = 1;then
- sudo env RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_ACTIONS="$GITHUB_ACTIONS" bash scripts/ci/signed-san-live-roles.sh nvmeof "$work/source.json" "$work/namespace.img" "$work/output.json" "$work/mount" "$work/source"
-fi
-sudo umount "$work/mount"
-if sudo "$cli" plugins nvmeof-output-backup --config "$work/output.json" --source "$work/source" --filename unmounted.tar.gz.age --recipient "$recipient" --identity "$work/identity";then echo 'FAIL unmounted fallback';exit 1;fi
-test ! -e "$work/mount/unmounted.tar.gz.age"
+test "${MB_SIGNED_SAN_LAB:-}" = 1 || { echo 'FAIL signed SAN lab required';exit 1; }
+sudo env RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_ACTIONS="$GITHUB_ACTIONS" MB_SAN_UNMOUNT_AFTER=1 bash scripts/ci/signed-san-live-roles.sh nvmeof "$work/source.json" "$work/namespace.img" "$work/output.json" "$work/mount" "$work/source" | tee "$work/signed-san.log"
+sed -n 's/^MB_SAN_B_OUT_RECEIPT=//p' "$work/signed-san.log" > "$work/output-receipt.json"
+sed -n 's/^MB_SAN_R_IN_RECEIPT=//p' "$work/signed-san.log" > "$work/signed-recovery-receipt.json"
+jq -e '.plugin=="nvmeof" and .direction=="b-out" and .encrypted and .verified' "$work/output-receipt.json" >/dev/null
+jq -e '.plugin=="nvmeof" and .direction=="r-in" and .verified' "$work/signed-recovery-receipt.json" >/dev/null
 mkdir -p nvmeof-evidence
-cp "$work/backup.json" "$work/restore.json" "$work/raw-receipt.json" "$work/output-receipt.json" nvmeof-evidence/
+cp "$work/backup.json" "$work/restore.json" "$work/raw-receipt.json" "$work/output-receipt.json" "$work/signed-recovery-receipt.json" nvmeof-evidence/
 printf '%s\n' "$GITHUB_SHA" > nvmeof-evidence/SOURCE_SHA
 echo 'PASS genuine loopback NVMe/TCP snapshot, new offline image, blank raw namespace recovery and encrypted mounted B-Out/R-In' | tee nvmeof-evidence/PASS

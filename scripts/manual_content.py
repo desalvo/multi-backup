@@ -328,8 +328,8 @@ CHAPTERS = {
       "RBD, PBS e Kubernetes: archivi e risorse",
       "Percorsi dedicati senza sovrascrittura; RBD e Service Kubernetes collaudati.",
       [
-        "RBD: rbd-output-backup crea una nuova immagine che contiene solo l'archivio age, senza mapping. La ricevuta privata conserva FSID, pool, nome e ID immutabile dell'immagine, byte e SHA256; rbd-output-restore verifica identità, padding e digest prima del recupero in nuova directory. Il ripristino di un disco raw resta un percorso distinto.",
-        "PBS: pbs-output-backup invia un'immagine di ciphertext age con gruppo host casuale, snapshot fissato, limite di banda e due identità distinte. La rilettura tramite client ufficiale e la verifica age devono riuscire prima della ricevuta. I dati non vengono mai inviati in chiaro; non equivale a restore di VM/CT o WORM.",
+        "RBD: il ruolo b-out del modulo rbd firmato crea una nuova immagine che contiene solo l'archivio age, senza mapping. La ricevuta privata conserva FSID, pool, nome e ID immutabile dell'immagine, byte e SHA256; il ruolo r-in verifica identità, padding e digest prima del recupero in nuova directory. Il ripristino di un disco raw resta un percorso distinto.",
+        "PBS: il ruolo b-out del modulo pbs firmato invia un'immagine di ciphertext age con gruppo host casuale, snapshot fissato, limite di banda e due identità distinte. La rilettura tramite client ufficiale e la verifica age devono riuscire prima della ricevuta. I dati non vengono mai inviati in chiaro; non equivale a restore di VM/CT o WORM.",
         "Kubernetes: cluster-restore-services ricrea solo Service ClusterIP interni in namespace diverso, con conferma esplicita, token RBAC dedicato, dry-run e POST create-only. Non conserva IP assegnati, UID, status, annotazioni o riferimenti al proprietario; nessun avvio workload e nessun dato PVC."
       ],
       [
@@ -345,7 +345,7 @@ CHAPTERS = {
       "iSCSI, CephFS, S3 e OpenAFS",
       "Percorsi di backup e ripristino distinti, con identità verificata.",
       [
-        "iSCSI: B-In da LUN read-only con IQN, LUN, seriale, byte e digest fissati. Il ripristino raw crea una nuova LUN locale TGT. B-Out/R-In su filesystem ext4/XFS dedicato già montato usa iscsi-output-backup/restore, profilo privato, limite di banda e checksum pubblicato dopo la rilettura. Non montare simultaneamente filesystem locali da più initiator.",
+        "iSCSI: B-In da LUN read-only con IQN, LUN, seriale, byte e digest fissati. Il ripristino raw crea una nuova LUN locale TGT. B-Out/R-In su filesystem ext4/XFS dedicato già montato usa il modulo iscsi firmato tramite dynamic-execute nei ruoli b-out/r-in, profilo privato, limite di banda e checksum pubblicato dopo la rilettura. Non montare simultaneamente filesystem locali da più initiator.",
         "CephFS: il percorso montato per file ordinari e archivio cifrato è collaudato sul laboratorio reale Rook con tre OSD. Il percorso PAX con ACL/xattr è separato. S3: importazione di oggetti versionati e archivio cifrato con Object Lock COMPLIANCE sono collaudati con MinIO e Ceph RGW; bucket non protetti e restore plaintext non sono qualificati.",
         "OpenAFS: il backup FULL/incrementale di volume con vos e il recupero su nuovo volume sono stati verificati con cella, Kerberos, VLDB e volserver reali. Il modulo e la fixture restano identici alla revisione collaudata. I ruoli di archivio montato sono ancora in anteprima."
       ],
@@ -363,7 +363,7 @@ CHAPTERS = {
       "Separa il trasporto SAN dalla gestione dei volumi logici.",
       [
         "B-In FC raw: presenta al nodo Linux un LUN quiescente read-only, con WWPN initiator/target, LUN, WWID, lunghezza e SHA-256 indipendenti. B-In LVM: prepara uno snapshot RO con UUID di VG/LV e digest; per FC+LVM vincola anche tutti i device FC sottostanti. L'immagine cifrata si recupera in una directory nuova.",
-        "B-Out e R-In: monta un filesystem ext4/XFS dedicato su LUN FC diretto oppure LV (anche su FC). Usa il profilo fc-output-backup/restore o lvm-output-backup/restore. Scrittura di soli archivi age nuovi, rilettura e verifica, marker SHA-256 finale e limite di banda configurabile.",
+        "B-Out e R-In: monta un filesystem ext4/XFS dedicato su LUN FC diretto oppure LV (anche su FC). Usa il modulo firmato fc o lvm tramite dynamic-execute con i ruoli b-out/r-in. Scrittura di soli archivi age nuovi, rilettura e verifica, marker SHA-256 finale e limite di banda configurabile.",
         "LVM non clustered e cluster-local usano VG locali; shared-exclusive e HA-exclusive richiedono un VG DLM/sanlock e un lock LV esclusivo. Per cluster-shared, il B-In raw richiede sempre lock esclusivo dello snapshot; B-Out/R-In condivisi in anteprima richiedono GFS2 lock_dlm, VG DLM, quorum Corosync e STONITH configurato. Mai ext4/XFS con attivazione condivisa. L'amministratore deve garantire fencing effettivo; il controllo non lo sostituisce."
       ],
       [
@@ -899,8 +899,8 @@ CHAPTERS = {
       "RBD, PBS and Kubernetes: archives and resources",
       "Dedicated create-only paths; RBD and Kubernetes Services tested.",
       [
-        "RBD: rbd-output-backup creates a new image containing only the age archive, without mapping. The private receipt pins FSID, pool, name, immutable image ID, bytes and SHA256; rbd-output-restore verifies identity, padding and digest before recovery to a new directory. Raw guest-disk recovery is separate.",
-        "PBS: pbs-output-backup uploads an age ciphertext image with random host group, pinned snapshot, bandwidth limit and two distinct principals. Official-client readback and age authentication must pass before receipt issuance. No plaintext upload; not full VM/CT recovery or WORM.",
+        "RBD: signed rbd role b-out creates a new image containing only the age archive, without mapping. The private receipt pins FSID, pool, name, immutable image ID, bytes and SHA256; role r-in verifies identity, padding and digest before recovery to a new directory. Raw guest-disk recovery is separate.",
+        "PBS: signed pbs role b-out uploads an age ciphertext image with random host group, pinned snapshot, bandwidth limit and two distinct principals. Official-client readback and age authentication must pass before receipt issuance. No plaintext upload; not full VM/CT recovery or WORM.",
         "Kubernetes: cluster-restore-services recreates only internal ClusterIP Services in a different namespace, with explicit confirmation, separate RBAC token, server dry-run and create-only POST. Assigned IPs, UID, status, annotations and owner references are discarded; no workload starts or PVC data."
       ],
       [
@@ -916,7 +916,7 @@ CHAPTERS = {
       "iSCSI, CephFS, S3 and OpenAFS",
       "Separate backup and recovery paths with verified identity.",
       [
-        "iSCSI: B-In from a read-only LUN with pinned IQN, LUN, serial, bytes and digest. Raw recovery creates a new local TGT LUN. Mounted B-Out/R-In on a dedicated pre-mounted ext4/XFS filesystem uses iscsi-output-backup/restore, private profile, bandwidth cap and checksum published after readback. Never simultaneously mount local filesystems from multiple initiators.",
+        "iSCSI: B-In from a read-only LUN with pinned IQN, LUN, serial, bytes and digest. Raw recovery creates a new local TGT LUN. Mounted B-Out/R-In on a dedicated pre-mounted ext4/XFS filesystem uses the signed iscsi module through dynamic-execute roles b-out/r-in, private profile, bandwidth cap and checksum published after readback. Never simultaneously mount local filesystems from multiple initiators.",
         "CephFS ordinary-file and encrypted mounted archive paths are tested on a genuine three-OSD Rook lab. The PAX ACL/xattr path is separate. S3 pinned version import and Object Lock COMPLIANCE ciphertext archives are tested with MinIO and Ceph RGW; unlocked buckets and plaintext remote restore remain unqualified.",
         "OpenAFS volume FULL/incremental vos dump and new-volume recovery were tested with a genuine cell, Kerberos, VLDB and volserver. The adapter and field fixture remain identical to the tested revision. Mounted archive roles remain Preview."
       ],
@@ -934,7 +934,7 @@ CHAPTERS = {
       "Separate SAN transport from logical volume management.",
       [
         "Raw FC B-In: expose an externally quiesced read-only LUN to Linux, with pinned initiator/target WWPN, LUN, WWID, independent length and SHA-256. LVM B-In: prepare a read-only snapshot with VG/LV UUIDs and digest; for FC-backed LVM also pin all underlying FC devices. Recover the encrypted image into a new directory.",
-        "B-Out and R-In: mount a dedicated ext4/XFS filesystem on a direct FC LUN or LV (including FC-backed LVM). Use fc-output-backup/restore or lvm-output-backup/restore. New age archives only, independent readback, final SHA-256 marker and configurable bandwidth limit.",
+        "B-Out and R-In: mount a dedicated ext4/XFS filesystem on a direct FC LUN or LV (including FC-backed LVM). Use the signed fc or lvm module through dynamic-execute roles b-out/r-in. New age archives only, independent readback, final SHA-256 marker and configurable bandwidth limit.",
         "Local and cluster-local LVM use local VGs; shared-exclusive and HA-exclusive require a DLM/sanlock VG with an exclusive LV lock. For cluster-shared, raw B-In always requires exclusive snapshot activation; shared B-Out/R-In preview requires GFS2 lock_dlm, a DLM VG, Corosync quorum and configured STONITH. Never use ext4/XFS with shared activation. Administrators must ensure effective fencing; preflight checks do not replace it."
       ],
       [

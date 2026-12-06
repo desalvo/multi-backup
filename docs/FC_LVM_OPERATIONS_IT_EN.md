@@ -81,15 +81,42 @@ For a local LV, use the same pinned volume fields without a snapshot digest, sel
 
 The exact root mount must already exist. The adapter opens and pins its directory descriptor, checks the block identity and mount ID repeatedly, encrypts in private local ciphertext staging, copies only new archive files, independently downloads and decrypt-verifies before publishing the checksum marker last. A detached mount cannot redirect writes to an underlying host directory. Failed incomplete objects are not overwritten or automatically deleted.
 
-```sh
-multi-backup-native plugins lvm-output-backup --config OWNER_ONLY.json \
-  --source SOURCE_DIR --filename job.tar.gz.age --recipient AGE_RECIPIENT \
-  --identity AGE_KEY --max-transfer-bps 10485760 --json
-multi-backup-native plugins lvm-output-restore --config OWNER_ONLY.json \
-  --filename job.tar.gz.age --identity AGE_KEY --destination NEW_DIR --json
+Install the exact signed provider package under an administrator-approved policy. Use private 0600 request JSON files. The archive data paths no longer execute in the static core. For example, the LVM B-Out request is:
+
+```json
+{
+  "profile": "/private/lvm-profile.json",
+  "source": "/private/source",
+  "identity": "/private/age-key",
+  "recipient": "AGE_RECIPIENT",
+  "filename": "job.tar.gz.age",
+  "confirm": "NEW-BLOCK-ARCHIVE:lvm:/backup/example/job.tar.gz.age",
+  "max_transfer_bps": 10485760
+}
 ```
 
-Use fc-output-backup/restore for either FC destination mode. The same key is required; archive staging remains encrypted. Restore plaintext only to an authorized new directory. A transfer cap limits the actual copy/readback, not kernel writeback or every metadata operation.
+R-In request:
+
+```json
+{
+  "profile": "/private/lvm-profile.json",
+  "identity": "/private/age-key",
+  "filename": "job.tar.gz.age",
+  "destination": "/private/new-recovery",
+  "confirm": "NEW-BLOCK-RECOVERY:lvm:/private/new-recovery"
+}
+```
+
+```sh
+multi-backup-native plugins dynamic-execute --module-root "$MODULE_ROOT" \
+  --policy "$POLICY" --host "$PLUGIN_HOST" --module lvm --role b-out \
+  --request /private/b-out.json --timeout-seconds 120 --json
+multi-backup-native plugins dynamic-execute --module-root "$MODULE_ROOT" \
+  --policy "$POLICY" --host "$PLUGIN_HOST" --module lvm --role r-in \
+  --request /private/r-in.json --timeout-seconds 120 --json
+```
+
+For FC use module fc and corresponding confirmation strings, with the appropriate FC or FC-backed LVM profile. The same key is required; archive staging remains encrypted. Restore plaintext only to an authorized new directory. A transfer cap limits actual copy/readback, not kernel writeback or every metadata operation. FC physical fabric acceptance remains pending. / Usare il modulo firmato e i JSON privati; i comandi statici di archivio sono ritirati. Le operazioni raw dirette restano separate.
 
 ## Cluster-shared / clustered storage
 

@@ -208,6 +208,9 @@ def main():
     assert "publish_new(" in (ROOT/"rust/plugins/anti-ransomware-vault/src/adapter.rs").read_text()
     # Signed SAN libraries must not call legacy provider implementations
     # or include the raw provisioning/blank-device write surface.
+    san_core=(ROOT/"rust/src/block_archive.rs").read_text()
+    assert "Static SAN archive execution retired" in san_core and san_core.count("Err(RETIRED.into())")==3
+    assert all(x not in san_core for x in ("fs::","Command::","archive::","fn mount_record","fn copy("))
     san=ROOT/"rust/plugins/san-common"
     units=("iscsi_snapshot","fc_snapshot","lvm_snapshot","nvmeof_snapshot","block_archive")
     signed=(san/"adapter.rs").read_text()

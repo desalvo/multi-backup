@@ -25,6 +25,14 @@ for id in iscsi fc lvm nvmeof;do
  MB_TASK_ID="$id";MB_TASK_ROOT="$W/signed-$id";mkdir -m 700 "$MB_TASK_ROOT"
  mb_sign_fixture "$id" "rust/target/release/libmulti_backup_plugin_$id.so" "$MB_TASK_ROOT"
  if mb_task b-in "$(jq -n --arg p "$W/$id.json" --arg r "$W/store" --arg k "$W/key" '{profile:$p,root:$r,identity:$k,label:"synthetic negative fixture"}')" >/dev/null 2>&1;then echo "FAIL unrelated transport $id";exit 1;fi
+ # All four providers, including FC without a physical fabric, must
+ # deny retired routes before profile access or any side effect.
+ for op in backup restore;do
+   if test "$op" = backup;then args=(--source "$W/source" --recipient "$RECIPIENT");else args=(--destination "$W/retired-$id");fi
+   if "$CLI" plugins "$id-output-$op" --config "$W/$id.json" --filename retired.tar.gz.age --identity "$W/key" "${args[@]}" > "$W/retired.log" 2>&1;then echo "FAIL static archive $id $op";exit 1;fi
+   grep -Fq 'Static SAN archive execution retired' "$W/retired.log"
+ done
+ test ! -e "$W/retired-$id"
  for role in b-out r-in r-out;do if mb_task "$role" '{}' >/dev/null 2>&1;then echo "FAIL missing request $id $role";exit 1;fi;done
  if mb_task r-out "$(jq -n --arg r "$W/store" --arg k "$W/key" --arg d "$LOOP" --arg id "$(printf '%064d' 0)" '{root:$r,identity:$k,id:$id,destination:$d,confirm:"WRONG"}')" >/dev/null 2>&1;then echo "FAIL raw target $id";exit 1;fi
 done

@@ -62,10 +62,12 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends age lvm2 e2fsprogs jq
       - run: 'cargo test --locked --manifest-path rust/Cargo.toml --lib lvm_snapshot::'
       - run: 'cargo test --locked --manifest-path rust/Cargo.toml --lib block_archive::'
-      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - run: cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-lvm
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+      - run: cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-lvm
       - run: bash -n scripts/ci/lvm-live-roundtrip.sh
       - run: python3 -m unittest discover -s tests -p test_assemble_rc_r236.py -v
-      - run: sudo env RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_ACTIONS="$GITHUB_ACTIONS" bash scripts/ci/lvm-live-roundtrip.sh
+      - run: sudo env RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_ACTIONS="$GITHUB_ACTIONS" MB_SIGNED_SAN_LAB=1 bash scripts/ci/lvm-live-roundtrip.sh
   nvme-tcp:
     if: ${{ !inputs.skip_nvme }}
     uses: ./.github/workflows/nvmeof-live-r244.yml

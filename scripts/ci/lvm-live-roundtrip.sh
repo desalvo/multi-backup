@@ -75,47 +75,8 @@ mount "/dev/$VG/output" "$W/mount"
 make_volume output | jq --arg root "$W/mount" '{mountpoint:$root,device:{kind:"lvm",volume:.}}' > "$W/output.json"
 printf 'LVM encrypted archive roundtrip\n' > "$W/source/message.txt"
 dd if=/dev/urandom of="$W/source/blob" bs=1024 count=512 status=none
-"$CLI" plugins lvm-output-backup --config "$W/output.json" --source "$W/source" --filename fixture.tar.gz.age --recipient "$recipient" --identity "$W/key" --json > "$W/out.json"
-jq -e '.encrypted and .verified and .provider=="lvm"' "$W/out.json"
-"$CLI" plugins lvm-output-restore --config "$W/output.json" --filename fixture.tar.gz.age --identity "$W/key" --destination "$W/recovered" --json
-cmp "$W/source/blob" "$W/recovered/multi-backup/block-volume/blob"
-cmp "$W/source/message.txt" "$W/recovered/multi-backup/block-volume/message.txt"
-if "$CLI" plugins lvm-output-backup --config "$W/output.json" --source "$W/source" --filename fixture.tar.gz.age --recipient "$recipient" --identity "$W/key";then echo 'FAIL overwrite';exit 1;fi
-if "$CLI" plugins lvm-output-restore --config "$W/output.json" --filename fixture.tar.gz.age --identity "$W/wrong" --destination "$W/rejected";then echo 'FAIL wrong key';exit 1;fi
-test ! -e "$W/rejected"
-# Exercise the exact signed task route when invoked from the dynamic matrix.
-if test "${MB_SIGNED_SAN_LAB:-}" = 1;then
-  source scripts/ci/signed-task-fixture.sh
-  MB_TASK_HOST="$(realpath rust/target/debug/multi-backup-plugin-host)"
-  MB_TASK_ROOT="$W/signed";mkdir -m 700 "$MB_TASK_ROOT";MB_TASK_ID=lvm
-  chmod 700 "$W/store" "$W/source"
-  mb_sign_fixture lvm rust/target/release/libmulti_backup_plugin_lvm.so "$MB_TASK_ROOT"
-  import(){ mb_task b-in "$(jq -n --arg p "$1" --arg s "$W/store" --arg k "$W/key" '{profile:$p,root:$s,identity:$k,label:"signed LVM fixture"}')"; }
-  if import "$W/wrong-mode.json" >/dev/null 2>&1;then echo 'FAIL signed wrong cluster mode';exit 1;fi
-  if import "$W/wrong-sha.json" >/dev/null 2>&1;then echo 'FAIL signed wrong SHA';exit 1;fi
-  import "$W/snapshot.json" > "$W/signed-import.json"
-  sid=$(jq -er '.id' "$W/signed-import.json")
-  restore(){ mb_task r-out "$(jq -n --arg s "$W/store" --arg k "$1" --arg i "$sid" --arg d "$W/signed-image" --arg c "$2" '{root:$s,identity:$k,id:$i,destination:$d,confirm:$c}')"; }
-  conf="NEW-BLOCK-IMAGE:lvm:$W/signed-image"
-  if restore "$W/wrong" "$conf" >/dev/null 2>&1;then echo 'FAIL signed wrong key';exit 1;fi
-  if restore "$W/key" WRONG >/dev/null 2>&1;then echo 'FAIL signed wrong confirmation';exit 1;fi
-  restore "$W/key" "$conf"|jq -e '.verified and .offline_image_only and (.block_device_written|not)'
-  actual=$(find "$W/signed-image" -type f -name '*.raw' -print -quit);cmp "$actual" "$W/expected.raw"
-  if restore "$W/key" "$conf" >/dev/null 2>&1;then echo 'FAIL signed duplicate image';exit 1;fi
-  export_task(){ mb_task b-out "$(jq -n --arg p "$W/output.json" --arg s "$W/source" --arg k "$W/key" --arg r "$recipient" --arg c "$1" '{profile:$p,source:$s,identity:$k,recipient:$r,filename:"signed.tar.gz.age",confirm:$c}')"; }
-  conf="NEW-BLOCK-ARCHIVE:lvm:$W/mount/signed.tar.gz.age"
-  if export_task WRONG >/dev/null 2>&1;then echo 'FAIL signed archive confirmation';exit 1;fi
-  export_task "$conf"|jq -e '.encrypted and .verified and .create_only'
-  if export_task "$conf" >/dev/null 2>&1;then echo 'FAIL signed archive overwrite';exit 1;fi
-  recover(){ mb_task r-in "$(jq -n --arg p "$W/output.json" --arg k "$1" --arg d "$W/signed-recovered" --arg c "NEW-BLOCK-RECOVERY:lvm:$W/signed-recovered" '{profile:$p,identity:$k,filename:"signed.tar.gz.age",destination:$d,confirm:$c}')"; }
-  if recover "$W/wrong" >/dev/null 2>&1;then echo 'FAIL signed archive wrong key';exit 1;fi
-  recover "$W/key"|jq -e '.verified and .create_only'
-  cmp "$W/source/message.txt" "$W/signed-recovered/multi-backup/block-volume/message.txt"
-  cmp "$W/source/blob" "$W/signed-recovered/multi-backup/block-volume/blob"
-  echo 'PASS genuine LVM2 signed four-role acceptance'
-fi
-umount "$W/mount"
-if "$CLI" plugins lvm-output-backup --config "$W/output.json" --source "$W/source" --filename unmounted.tar.gz.age --recipient "$recipient" --identity "$W/key";then echo 'FAIL unmounted fallback';exit 1;fi
-test ! -e "$W/mount/unmounted.tar.gz.age"
+test "${MB_SIGNED_SAN_LAB:-}" = 1 || { echo 'FAIL signed SAN lab required';exit 1; }
+MB_SAN_UNMOUNT_AFTER=1 bash scripts/ci/signed-san-live-roles.sh lvm "$W/snapshot.json" "$W/expected.raw" "$W/output.json" "$W/mount" "$W/source"
+echo 'PASS genuine LVM2 signed four-role acceptance'
 echo 'PASS real LVM2 snapshot and ext4 B-Out/R-In, age bytes, no overwrite, wrong key, wrong digest, wrong mode and mount loss'
 echo 'NOT QUALIFIED actual clustered lvmlockd/fencing, FC transport or raw remote provisioning'

@@ -119,18 +119,6 @@ sudo mkfs.ext4 -q "$ARCH_DEV"
 sudo mount "$ARCH_DEV" "$WORK/mount"
 jq -n --arg mount "$WORK/mount" --arg dev "$ARCH_LINK" --arg iqn "$ARCH_IQN" --arg serial "$ARCH_SERIAL" '{mountpoint:$mount,device:{kind:"iscsi",device:{device:$dev,target_iqn:$iqn,lun:1,expected_serial:$serial,bytes:100663296}}}' > "$WORK/archive.json"
 sudo chown root:root "$WORK/archive.json";sudo chmod 0600 "$WORK/archive.json"
-sudo "$CLI" plugins iscsi-output-backup --config "$WORK/archive.json" --source "$WORK/archive-source" --filename fixture.tar.gz.age --recipient "$RECIPIENT" --identity "$WORK/identity" --max-transfer-bps 10485760 --json > "$WORK/archive-receipt.json"
-jq -e '.provider=="iscsi" and .encrypted and .verified' "$WORK/archive-receipt.json"
-sudo "$CLI" plugins iscsi-output-restore --config "$WORK/archive.json" --filename fixture.tar.gz.age --identity "$WORK/identity" --destination "$WORK/archive-recovered" --json
-sudo cmp "$WORK/archive-source/message.txt" "$WORK/archive-recovered/multi-backup/block-volume/message.txt"
-if sudo "$CLI" plugins iscsi-output-backup --config "$WORK/archive.json" --source "$WORK/archive-source" --filename fixture.tar.gz.age --recipient "$RECIPIENT" --identity "$WORK/identity";then echo 'FAIL duplicate archive';exit 1;fi
-sudo jq '.device.device.expected_serial="wrong"' "$WORK/archive.json" > "$WORK/wrong-archive.json"
-sudo chown root:root "$WORK/wrong-archive.json";sudo chmod 0600 "$WORK/wrong-archive.json"
-if sudo "$CLI" plugins iscsi-output-restore --config "$WORK/wrong-archive.json" --filename fixture.tar.gz.age --identity "$WORK/identity" --destination "$WORK/wrong";then echo 'FAIL wrong serial';exit 1;fi
-if test "${MB_SIGNED_SAN_LAB:-}" = 1;then
- sudo env RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_ACTIONS="$GITHUB_ACTIONS" bash scripts/ci/signed-san-live-roles.sh iscsi "$WORK/source.json" "$WORK/lun.img" "$WORK/archive.json" "$WORK/mount" "$WORK/archive-source"
-fi
-sudo umount "$WORK/mount"
-if sudo "$CLI" plugins iscsi-output-backup --config "$WORK/archive.json" --source "$WORK/archive-source" --filename unmounted.tar.gz.age --recipient "$RECIPIENT" --identity "$WORK/identity";then echo 'FAIL unmounted fallback';exit 1;fi
-test ! -e "$WORK/mount/unmounted.tar.gz.age"
+test "${MB_SIGNED_SAN_LAB:-}" = 1 || { echo 'FAIL signed SAN lab required';exit 1; }
+sudo env RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_ACTIONS="$GITHUB_ACTIONS" MB_SAN_UNMOUNT_AFTER=1 bash scripts/ci/signed-san-live-roles.sh iscsi "$WORK/source.json" "$WORK/lun.img" "$WORK/archive.json" "$WORK/mount" "$WORK/archive-source"
 echo 'PASS genuine iSCSI four-role acceptance with dedicated ext4 archive LUN, readback and negative checks'
