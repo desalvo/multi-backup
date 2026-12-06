@@ -212,6 +212,11 @@ def main():
             else:
                 row["result"]="revalidated";candidate["proposals"][i]=updated
                 rec=updated[field]
+                if field=="scoped_readiness":
+                    references=", ".join(f"{r['kind']} {r['run_id']}/{r['job_id']} (SHA {r['evidence_head_sha']})" for r in rec["runs"])
+                else:
+                    references=f"Preview {rec['run_id']}/{rec['job_id']} (SHA {rec['evidence_head_sha']}), Linux matrix {rec['matrix_run_id']}/{rec['matrix_linux_job_id']} (SHA {rec['matrix_evidence_head_sha']})"
+                updated["evidence"]=str(item.get("evidence") or "")+"; exact source-pin revalidation: "+references+". Existing scope only; no promotion."
                 row["evidence"]=rec["runs"] if field=="scoped_readiness" else {
                     k:rec[k] for k in ("run_id","job_id","evidence_head_sha","matrix_run_id","matrix_linux_job_id","matrix_evidence_head_sha")}
         counts[row["result"]]+=roles

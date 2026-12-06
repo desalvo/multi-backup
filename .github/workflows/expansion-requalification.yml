@@ -6,6 +6,7 @@ on:
       - 'scripts/ci/requalify-expansion.py'
       - 'tests/test_expansion_requalification.py'
       - '.github/workflows/expansion-requalification.yml'
+      - '.github/ci-requests/expansion-requalification.sha'
   workflow_dispatch:
     inputs:
       evidence_sha:
@@ -18,7 +19,7 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -27,14 +28,20 @@ jobs:
       - run: python3 -m unittest discover -s tests -p test_expansion_requalification.py -v
       - run: python3 scripts/ci/requalify-expansion.py --offline --out evidence-offline
       - name: Reconcile completed exact-source evidence without publication
-        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
           EVIDENCE_SHA: ${{ inputs.evidence_sha }}
         run: |
           set -euo pipefail
+          if test "$GITHUB_EVENT_NAME" = push; then
+            if ! test -f .github/ci-requests/expansion-requalification.sha; then exit 0; fi
+            EVIDENCE_SHA="$(cat .github/ci-requests/expansion-requalification.sha)"
+          fi
           args=()
-          if test -n "$EVIDENCE_SHA";then args=(--evidence-sha "$EVIDENCE_SHA");fi
+          if test -n "$EVIDENCE_SHA"; then
+            [[ "$EVIDENCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+            args=(--evidence-sha "$EVIDENCE_SHA")
+          fi
           python3 scripts/ci/requalify-expansion.py "${args[@]}" --out evidence-reconciled
       - name: Preserve audit report only, never modify the approved backlog
         if: always()
