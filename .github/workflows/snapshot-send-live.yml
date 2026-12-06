@@ -7,6 +7,7 @@ on:
       - "rust/plugins/zfs/**"
       - "rust/plugins/btrfs/**"
       - "rust/src/dynamic_task.rs"
+      - "rust/src/dynamic_plugins.rs"
       - "scripts/ci/signed-task-fixture.sh"
       - "scripts/ci/signed-admin-task-fixture.sh"
       - "scripts/ci/signed-admin-media-fixture.sh"

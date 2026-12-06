@@ -1,0 +1,54 @@
+import importlib.util
+from pathlib import Path
+import unittest
+
+spec=importlib.util.spec_from_file_location("requalification",Path(__file__).resolve().parents[1]/"scripts/ci/requalify-expansion.py")
+m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+
+class Qualification(unittest.TestCase):
+    def test_exact_markers_not_shell_echoes(self):
+        lines=m.marker_lines("2026-12-06T10:00:00.123Z echo 'PASS actual'\n2026-12-06T10:00:01.123Z PASS actual longer\n")
+        self.assertFalse(m.has_marker(lines,"PASS actual"))
+        lines=m.marker_lines("2026-12-06T10:00:01.123Z PASS actual\n")
+        self.assertTrue(m.has_marker(lines,"PASS actual"))
+        self.assertFalse(m.has_marker({"test tests::guard ... FAILED"},"guard"))
+        self.assertTrue(m.has_marker({"test tests::guard ... ok"},"guard"))
+        self.assertFalse(m.has_marker({"echo 'Run cargo test'"},"Run cargo test"))
+    def test_pins_and_workflow(self):
+        self.assertTrue(m.pins_match({"a":"x"},{"a":"x","b":"z"}))
+        self.assertFalse(m.pins_match({"a":"x"},{"a":"y"}))
+        self.assertFalse(m.pins_match({"a":"x"},{}))
+        self.assertTrue(m.workflow_allowed(m.CALLER,{m.DYNAMIC}))
+        self.assertFalse(m.workflow_allowed(m.CALLER,{"unrelated"}))
+    def test_wrong_run_or_attempt_denied(self):
+        sha="a"*40
+        run={"id":1,"head_sha":sha,"status":"completed","conclusion":"success",
+             "event":"push","head_repository":{"full_name":m.REPO},"run_attempt":2}
+        job={"id":2,"run_id":1,"head_sha":sha,"status":"completed","conclusion":"success","run_attempt":2}
+        self.assertTrue(m.run_valid(run,sha));self.assertTrue(m.job_valid(job,run))
+        for changed in ({"head_sha":"b"*40},{"conclusion":"cancelled"},{"event":"pull_request"},
+                        {"head_repository":{"full_name":"other/multi-backup"}}):
+            self.assertFalse(m.run_valid({**run,**changed},sha))
+        for changed in ({"run_attempt":1},{"run_id":3},{"conclusion":"failure"},{"head_sha":"b"*40}):
+            self.assertFalse(m.job_valid({**job,**changed},run))
+    def test_combined_job_must_supply_all_markers(self):
+        old={"source_blobs":{"x":"old",".github/workflows/test.yml":"old"},
+             "runs":[{"kind":"native_provider","run_id":1,"job_id":2,"log_marker":"PASS native"},
+                     {"kind":"hardened_server","run_id":1,"job_id":2,"log_markers":["PASS server"]}]}
+        p={"id":"example","roles":["b-in"],"role_status":{"b-in":"ready_scoped"},"scoped_readiness":old}
+        tree={k:"a"*40 for k in set(old["source_blobs"])|m.COMMON}
+        class Partial:
+            def find(self,pins,allowed,markers=(),job_name=None):
+                return {"run_id":10,"job_id":20} if len(markers)==1 else None
+        self.assertIsNone(m.reconcile(p,tree,"a"*40,Partial())[0])
+        class Complete:
+            def find(self,pins,allowed,markers=(),job_name=None):
+                return {"run_id":10,"job_id":20,"conclusion":"success"}
+        updated,reason=m.reconcile(p,tree,"a"*40,Complete())
+        self.assertIsNone(reason)
+        self.assertEqual(updated["role_status"],p["role_status"])
+        self.assertEqual(old["source_blobs"]["x"],"old")
+        self.assertEqual(updated["scoped_readiness"]["source_blobs"],tree)
+
+if __name__=="__main__":
+    unittest.main()

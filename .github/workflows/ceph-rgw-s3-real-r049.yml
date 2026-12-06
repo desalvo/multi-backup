@@ -1,7 +1,7 @@
 name: Multi Backup - genuine 3-node Ceph RGW S3 WORM acceptance
 on:
   push:
-    branches: ["feature/r060-baremetal-server-cluster-vault", "feature/r262-s3-remote-recovery", "feature/r264-ssh-sftp-remote-recovery", "feature/r320-plugin-diagnostics"]
+    branches: ["feature/r060-baremetal-server-cluster-vault", "feature/r262-s3-remote-recovery", "feature/r264-ssh-sftp-remote-recovery", "feature/r320-plugin-diagnostics", "feature/r423-independent-virtual-storage"]
     paths:
       - 'scripts/ci/ceph-rgw-s3-object-lock-acceptance.sh'
       - '.github/workflows/ceph-rgw-s3-real-r049.yml'

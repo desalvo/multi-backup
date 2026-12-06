@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""Read-only, source-bound evidence reconciliation; never promote a provider.
+
+Run in a trusted checkout with gh authenticated to the repository (actions:read).
+Candidate JSON is written OUTSIDE the repository backlog only after all 53
+existing records validate; an incomplete collection emits a report only.
+Historical evidence is never relabeled merely because source pins changed.
+"""
+from __future__ import annotations
+import argparse
+import copy
+import importlib.util
+import json
+from pathlib import Path
+import re
+import subprocess
+from collections import Counter
+
+ROOT=Path(__file__).resolve().parents[2]
+REPO="desalvo/multi-backup"
+BACKLOG="docs/PROVIDER_EXPANSION_BACKLOG.json"
+DYNAMIC=".github/workflows/dynamic-plugins-v1.yml"
+CALLER=".github/workflows/virtual-storage-r423.yml"
+COMMON={"rust/src/dynamic_plugins.rs","rust/Cargo.toml","rust/Cargo.lock",
+        "rust-server/Cargo.toml","rust-server/Cargo.lock"}
+SQLITE_NATIVE="PASS signed SQLite online WAL snapshot, atomic transaction consistency, integrity, encrypted recovery, private RAM staging and no overwrite"
+SQLITE_SERVER="PASS signed native SQLite via hardened server HTTP, session, CSRF, recovery approval, pinned request, revocation and independent readback"
+SHA=re.compile(r"[0-9a-f]{40}\Z")
+ANSI=re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+STAMP=re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z ")
+LINUX_JOB="module-contract (ubuntu-24.04, x86_64)"
+
+def git(*args):
+    return subprocess.check_output(["git",*args],cwd=ROOT)
+
+def tree(sha):
+    if not SHA.fullmatch(sha):raise ValueError("Full source SHA required")
+    result={}
+    for entry in git("ls-tree","-r","-z",sha).split(b"\0"):
+        if not entry:continue
+        info,name=entry.split(b"\t",1)
+        mode,kind,oid=info.decode("ascii").split()
+        if kind=="blob" and mode in {"100644","100755"}:
+            result[name.decode("utf-8")]=oid
+    return result
+
+def pins_match(pins,source):
+    return bool(pins) and all(source.get(k)==v for k,v in pins.items())
+
+def marker_lines(raw):
+    return {STAMP.sub("",ANSI.sub("",line)).strip() for line in raw.splitlines()}
+
+def has_marker(lines,marker):
+    if marker.startswith("PASS "):
+        return marker in lines
+    if marker.startswith("Run "):
+        # The runner's actual step-start line, not arbitrary shell code or
+        # an echoed PASS statement. A completed successful job is also required.
+        return any(s==marker or s.startswith(marker+" ") for s in lines)
+    if re.fullmatch(r"[a-z0-9_]+",marker):
+        return any(re.fullmatch(r"test (?:[A-Za-z0-9_]+::)*"+re.escape(marker)+r" \.\.\. ok",s) for s in lines)
+    return False
+
+def run_valid(run,sha):
+    return (run.get("head_sha")==sha and run.get("status")=="completed" and
+            run.get("conclusion")=="success" and
+            run.get("event") in {"push","workflow_dispatch"} and
+            (run.get("head_repository") or {}).get("full_name")==REPO and
+            type(run.get("id")) is int and run["id"]>0 and
+            type(run.get("run_attempt")) is int and run["run_attempt"]>0)
+
+def job_valid(job,run):
+    return (job.get("run_id")==run["id"] and job.get("head_sha")==run["head_sha"] and
+            job.get("run_attempt")==run["run_attempt"] and job.get("status")=="completed" and
+            job.get("conclusion")=="success" and type(job.get("id")) is int and job["id"]>0)
+
+def actual_path(run):
+    return run.get("path","").split("@",1)[0]
+
+def workflow_allowed(path,allowed):
+    return path in allowed or (path==CALLER and DYNAMIC in allowed)
+
+class GitHub:
+    def __init__(self,shas):
+        self.runs=[]
+        self.trees={sha:tree(sha) for sha in shas}
+        self.jobs_cache={}
+        self.log_cache={}
+        for sha in shas:
+            pages=self.pages(f"/repos/{REPO}/actions/runs?head_sha={sha}&per_page=100")
+            self.runs.extend(r for p in pages for r in p["workflow_runs"] if run_valid(r,sha))
+        self.runs.sort(key=lambda r:r["id"],reverse=True)
+    @staticmethod
+    def api(path,*args):
+        return subprocess.check_output(["gh","api",path,*args],cwd=ROOT)
+    def pages(self,path):
+        return json.loads(self.api(path,"--paginate","--slurp"))
+    def jobs(self,run):
+        k=run["id"],run["run_attempt"]
+        if k not in self.jobs_cache:
+            pages=self.pages(f"/repos/{REPO}/actions/runs/{k[0]}/attempts/{k[1]}/jobs?per_page=100")
+            self.jobs_cache[k]=[j for p in pages for j in p["jobs"] if job_valid(j,run)]
+        return self.jobs_cache[k]
+    def lines(self,job):
+        k=job["id"]
+        if k not in self.log_cache:
+            # Logs stay in memory; never copy their contents into reports.
+            raw=self.api(f"/repos/{REPO}/actions/jobs/{k}/logs")
+            self.log_cache[k]=marker_lines(raw.decode("utf-8",errors="replace"))
+        return self.log_cache[k]
+    def find(self,pins,allowed,markers=(),job_name=None):
+        for run in self.runs:
+            if not workflow_allowed(actual_path(run),allowed) or not pins_match(pins,self.trees[run["head_sha"]]):
+                continue
+            for job in self.jobs(run):
+                if job_name and job.get("name","").split(" / ")[-1]!=job_name:
+                    continue
+                if markers and not all(has_marker(self.lines(job),m) for m in markers):
+                    continue
+                return {"run_id":run["id"],"job_id":job["id"],"conclusion":"success",
+                        "evidence_head_sha":run["head_sha"],"run_attempt":run["run_attempt"],
+                        "workflow":actual_path(run)}
+        return None
+
+def reconcile(item,source,sha,api):
+    updated=copy.deepcopy(item)
+    field="scoped_readiness" if item.get("scoped_readiness") else "preview_evidence"
+    old=item[field]
+    new=updated[field]
+    required=set(old["source_blobs"])|COMMON
+    allowed={p for p in required if p.startswith(".github/workflows/")}
+    if field=="preview_evidence" or item["id"]=="sqlite":
+        required|={DYNAMIC,CALLER}
+    if not required<=source.keys():return None,"missing required source path"
+    pins={p:source[p] for p in sorted(required)}
+    new["source_commit"]=sha
+    new["source_blobs"]=pins
+    if field=="scoped_readiness":
+        native=next(r for r in old["runs"] if r["kind"]=="native_provider")
+        server=next(r for r in old["runs"] if r["kind"]=="hardened_server")
+        nm=native.get("log_marker")
+        sm=server.get("log_markers")
+        if item["id"]=="sqlite":
+            nm=SQLITE_NATIVE;sm=[SQLITE_SERVER]
+            n=api.find(pins,{".github/workflows/sqlite-online-live.yml"},[nm])
+            s=api.find(pins,{DYNAMIC},sm,job_name="server-live")
+        else:
+            if not nm or not sm:return None,"missing exact historical acceptance markers"
+            # Original same-job evidence remains same-job; never satisfy
+            # combined native/server scope using disjoint partial jobs.
+            if (native["run_id"],native["job_id"])==(server["run_id"],server["job_id"]):
+                n=api.find(pins,allowed,[nm,*sm]);s=n
+            else:
+                n=api.find(pins,allowed,[nm]);s=api.find(pins,allowed,sm)
+        if not n or not s:return None,"matching native and hardened server acceptance not found"
+        new["runs"]=[{**native,**n,"log_marker":nm},{**server,**s,"log_markers":sm}]
+    else:
+        n=api.find(pins,allowed,old["markers"])
+        matrix=api.find(pins,{DYNAMIC},job_name=LINUX_JOB)
+        if not n or not matrix:return None,"matching preview markers or signed matrix not found"
+        new.update(n)
+        new["matrix_run_id"]=matrix["run_id"]
+        new["matrix_linux_job_id"]=matrix["job_id"]
+        new["matrix_evidence_head_sha"]=matrix["evidence_head_sha"]
+        new["matrix_run_attempt"]=matrix["run_attempt"]
+        new["matrix_workflow"]=matrix["workflow"]
+    return updated,None
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--evidence-sha",action="append",default=[],help="Explicit alternate SHA with identical required blobs")
+    parser.add_argument("--out",type=Path,required=True,help="New output directory; never writes the authoritative backlog")
+    parser.add_argument("--offline",action="store_true",help="Only identify historical stale source pins")
+    args=parser.parse_args()
+    sha=git("rev-parse","HEAD").decode().strip()
+    if not SHA.fullmatch(sha) or any(not SHA.fullmatch(s) for s in args.evidence_sha):
+        raise SystemExit("Full exact SHAs required")
+    source=tree(sha)
+    backlog=json.loads(git("show",sha+":"+BACKLOG))
+    if len(backlog["proposals"])!=53:raise SystemExit("Expected 53 expansion providers")
+    out=args.out.resolve()
+    out.mkdir(parents=True,exist_ok=False)
+    spec=importlib.util.spec_from_file_location("expansion_gate",ROOT/"scripts/ci/check-provider-expansion.py")
+    gate=importlib.util.module_from_spec(spec);spec.loader.exec_module(gate)
+    api=None if args.offline else GitHub(list(dict.fromkeys([sha,*args.evidence_sha])))
+    report={"schema":1,"target_sha":sha,"evidence_shas":args.evidence_sha,
+            "scope":"read-only requalification proposal; no promotion or publication","providers":[]}
+    candidate=copy.deepcopy(backlog)
+    counts=Counter()
+    for i,item in enumerate(backlog["proposals"]):
+        field="scoped_readiness" if item.get("scoped_readiness") else "preview_evidence"
+        old=item.get(field)
+        roles=len(item["roles"])
+        if not old:raise SystemExit("Missing historical evidence for "+item["id"])
+        stale=sorted(p for p,v in old["source_blobs"].items() if source.get(p)!=v)
+        row={"id":item["id"],"roles":roles,"historical_status":item["role_status"],
+             "historical_source_commit":old["source_commit"],"stale_pins":stale}
+        if api is None:
+            row["result"]="stale" if stale else "historical_pins_match"
+        else:
+            updated,reason=reconcile(item,source,sha,api)
+            if updated is not None:
+                # The existing strict validator must pass; verify actual
+                # worktree file identity too, not just Git tree data.
+                try:
+                    gate.validate_scoped_ready(updated,ROOT)
+                    gate.validate_preview(updated,ROOT)
+                except (ValueError,OSError,subprocess.CalledProcessError) as exc:
+                    updated=None;reason="strict source/record validation failed: "+str(exc)
+            if updated is None:
+                row["result"]="unresolved";row["reason"]=reason
+            else:
+                row["result"]="revalidated";candidate["proposals"][i]=updated
+                rec=updated[field]
+                row["evidence"]=rec["runs"] if field=="scoped_readiness" else {
+                    k:rec[k] for k in ("run_id","job_id","evidence_head_sha","matrix_run_id","matrix_linux_job_id","matrix_evidence_head_sha")}
+        counts[row["result"]]+=roles
+        report["providers"].append(row)
+    report["role_counts"]=dict(counts)
+    report["candidate_complete"]=counts.get("revalidated",0)==156
+    (out/"requalification-report.json").write_text(json.dumps(report,indent=2,ensure_ascii=False)+"\n")
+    if report["candidate_complete"]:
+        (out/"PROVIDER_EXPANSION_BACKLOG.candidate.json").write_text(json.dumps(candidate,indent=2,ensure_ascii=False)+"\n")
+    print("Expansion evidence audit:",json.dumps(report["role_counts"],sort_keys=True))
+    return 0 if args.offline or report["candidate_complete"] else 2
+
+if __name__=="__main__":
+    raise SystemExit(main())
