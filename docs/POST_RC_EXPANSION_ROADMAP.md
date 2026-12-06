@@ -1,6 +1,6 @@
 # Roadmap post-RC / Post-RC expansion roadmap
 
-Approved / Approvata: 2026-12-06. **90 current providers + 45 planned = 135 target providers.** Current RC scope remains 90 / 284 applicable roles; 104 additional proposed roles are not available or qualified. The 10 shared capabilities are not additional plugins. Release numbers are planning targets, not dates.
+Approved / Approvata: 2026-12-06. **90 current providers + 70 planned = 160 target providers.** Current RC scope remains 90 / 284 applicable roles; 154 additional proposed roles are not available or qualified. The 11 shared capabilities are not additional plugins. Release numbers are planning targets, not dates.
 
 ## Terminology / Terminologia
 
@@ -89,3 +89,43 @@ R-Out (Restore Output): recover to authorized destination / recupero nella desti
 ## Implementation gates
 
 Verify API/version/license and real lab first; independent encrypted archives, create-only, exact target authority, native and hardened server tests, signed lifecycle and production gate. No production promotion from simulator or historical evidence. Provider snapshots alone are not portable DR. No automatic production networking or execution. All modules start planned and are not admitted. For four-role storage proposals, verify vendor support for an independent encrypted data plane; narrow unsupported roles transparently. Reuse shared adapters where appropriate; no static bridge. Prioritize self-hosted reproducible labs, then commercial tests with explicit budget/account authorization. Secret material must remain encrypted, with redacted logs and independent recovery. No release claims before exact-source and platform acceptance. Update all six IT/EN manuals and both brochures with a distinct planned catalogue. Canonical designs, acceptance and exclusions: [JSON](POST_RC_EXPANSION_ROADMAP.json).
+
+## Tranche 7 — 0.5.0 — identity, passwords and authenticators
+
+25 separate modules; 50 proposed roles. Supported native export and recovery must be verified before admission; feasibility-only providers may not offer portable backups. Similar products are deliberately separate.
+
+| Plugin | Scope / Perimetro |
+|---|---|
+| Bitwarden (`bitwarden`) | Server and encrypted vault / Server e vault cifrato |
+| Vaultwarden (`vaultwarden`) | Database, attachments and server keys / Database, allegati e chiavi server |
+| privacyIDEA (`privacyidea`) | Token database, configuration and keys / Database token, configurazioni e chiavi |
+| Bitwarden Authenticator (`bitwarden-authenticator`) | Token export and import / Export e import token |
+| Aegis Authenticator (`aegis`) | Encrypted backups / Backup cifrato |
+| 2FAS Auth (`2fas`) | Encrypted backup and recovery / Backup e recupero cifrato |
+| Ente Auth (`ente-auth`) | Encrypted export / Export cifrato |
+| FreeOTP+ (`freeotp-plus`) | Supported token export / Export token supportato |
+| OTP Auth (`otp-auth`) | iOS/macOS backup / Backup iOS/macOS |
+| Google Authenticator (`google-authenticator`) | Assisted transfer / Trasferimento assistito |
+| Microsoft Authenticator (`microsoft-authenticator`) | Official assisted recovery / Recupero assistito ufficiale |
+| Twilio Authy (`authy`) | Official assisted recovery / Recupero assistito ufficiale |
+| KeePass / KeePassXC (`keepass`) | Encrypted KDBX database / Database KDBX cifrato |
+| Passbolt (`passbolt`) | Database and server keys / Database e chiavi server |
+| Psono (`psono`) | Database and configuration / Database e configurazione |
+| authentik (`authentik`) | Database, media and SSO keys / Database, media e chiavi SSO |
+| Authelia (`authelia`) | Configuration and MFA database / Configurazioni e database MFA |
+| FreeIPA (`freeipa`) | Identity, Kerberos and CA / Identità, Kerberos e CA |
+| Yubico Authenticator (`yubico-authenticator`) | Inventory and assisted recovery / Inventario e recupero assistito |
+| Duo / Duo Mobile (`duo`) | Configuration and assisted MFA recovery / Configurazione e recupero MFA |
+| Proton Authenticator (`proton-authenticator`) | Token backup and export / Backup ed export token |
+| LastPass Authenticator (`lastpass-authenticator`) | Supported export and recovery / Export e recupero supportati |
+| 1Password (`onepassword`) | Vault export and recovery / Export vault e recupero |
+| LastPass (`lastpass`) | Authorized vault export / Export vault autorizzato |
+| Keeper Password Manager (`keeper`) | Authorized vault backup / Backup vault autorizzato |
+
+Explicit owner/admin authorization; separate encryption keys and recovery authority; no plaintext persistent staging/logging; no backup/export promise for non-exportable secrets or vendor-locked cloud backup. Synthetic fixtures only. Feasibility gates remain mandatory.
+
+## Cross-cutting authentication and MFA / Autenticazione e MFA trasversale
+
+Shared MFA broker applies to current and future providers. Prefer supported least-privilege tokens/service identities. When a provider mandates human interaction, park task in awaiting_authentication, notify authorized operator, resume only after valid bound challenge; do not bypass MFA. RC foundation required before claiming affected routes unattended or production-ready; new identity plugins remain post-RC.
+
+See [MFA broker requirements IT/EN](AUTHENTICATION_MFA_ROADMAP.md). Official starting references: [Bitwarden encrypted exports](https://bitwarden.com/help/encrypted-export/), [Vaultwarden backup](https://github.com/dani-garcia/vaultwarden/wiki/Backing-up-your-vault), [privacyIDEA pi-manage](https://privacyidea.readthedocs.io/en/stable/installation/system/pi-manage.html), [Proton Authenticator](https://proton.me/support/authenticator), [1Password exports](https://support.1password.com/export/), [RFC 8252](https://www.rfc-editor.org/rfc/rfc8252), [RFC 8628](https://www.rfc-editor.org/rfc/rfc8628).

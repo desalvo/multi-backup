@@ -1,6 +1,6 @@
 # Multi Backup
 
-**Future roadmap:** 90 current RC-scope providers, 45 additional planned providers (135 target total) and 10 shared capabilities. See [approved post-RC roadmap](docs/POST_RC_EXPANSION_ROADMAP.md). Planned providers are not available or qualified.
+**Future roadmap:** 90 current RC-scope providers, 70 additional planned providers (160 target total) and 11 shared capabilities. See [approved post-RC roadmap](docs/POST_RC_EXPANSION_ROADMAP.md). Planned providers are not available or qualified.
 
 ## r218 — Cloud Drive, iCloud B-In/B-Out and native mobile server consoles
 

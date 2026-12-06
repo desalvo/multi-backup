@@ -583,17 +583,19 @@ def future_roadmap(story,lang,catalog=None):
         story.extend([para("Panoramica dei 90 plugin correnti" if it else "Overview of 90 current plugins","h1"),
                       table(["ID","Catalogo" if it else "Catalogue"],rows[:4],[75*mm,95*mm]),
                       table(["ID","Catalogo" if it else "Catalogue"],rows[4:],[75*mm,95*mm])])
-    story.extend([para("Roadmap: 135 plugin previsti" if it else "Roadmap: 135 planned total plugins","h1"),
-                  para("90 plugin nel perimetro RC corrente + 45 PIANIFICATI dopo la RC; non disponibili, non installabili e non qualificati. Le versioni sono obiettivi, non date." if it else "90 plugins in the current RC scope + 45 PLANNED after RC; unavailable, not installable and unqualified. Versions are targets, not dates.")])
+    story.extend([para("Roadmap: 160 plugin previsti" if it else "Roadmap: 160 planned total plugins","h1"),
+                  para("90 plugin nel perimetro RC corrente + 70 PIANIFICATI dopo la RC; non disponibili, non installabili e non qualificati. Le versioni sono obiettivi, non date." if it else "90 plugins in the current RC scope + 70 PLANNED after RC; unavailable, not installable and unqualified. Versions are targets, not dates.")])
     for tranche in plan["tranches"]:
         rows=[[p["title"]+" / "+p["id"],p["scope_"+lang],", ".join(r.upper() for r in p["roles"])] for p in plan["proposals"] if p["tranche"]==tranche["tranche"]]
         headers=["Plugin / ID","Perimetro previsto" if it else "Proposed scope","Ruoli previsti" if it else "Proposed roles"]
-        story.extend([para(tranche["target_release"]+" — "+("PIANIFICATI" if it else "PLANNED")+" (15)","h2"),
+        story.extend([para(tranche["target_release"]+" — "+("PIANIFICATI" if it else "PLANNED")+" ("+str(tranche["providers"])+")","h2"),
                       table(headers,rows[:3],[68*mm,68*mm,34*mm]),table(headers,rows[3:],[68*mm,68*mm,34*mm])])
     rows=[[p["title"],p["release"],p["scope"]] for p in plan["shared_capabilities"]]
     headers=["Capacità comuni pianificate" if it else "Planned shared capabilities","Target","Scope (EN)"]
-    story.extend([para("10 capacità trasversali — non sono plugin" if it else "10 shared capabilities — not plugins","h2"),
+    story.extend([para("11 capacità trasversali — non sono plugin" if it else "11 shared capabilities — not plugins","h2"),
                   table(headers,rows[:3],[62*mm,22*mm,86*mm]),table(headers,rows[3:],[62*mm,22*mm,86*mm])])
+    story.extend([para("Autenticazione dei provider e MFA — requisito pianificato" if it else "Provider authentication and MFA — planned requirement","h2"),
+                  para("Preferire token ufficiali a privilegi minimi. Se serve MFA, il job attende l'operatore autorizzato; login nel browser ufficiale con PKCE o flusso device, quando supportati. Codici OTP, conferme push, passkey e chiavi hardware seguono il provider. Nessun bypass, nessun segreto nei log. I job schedulati attendono o scadono senza dichiarare successo. Ripresa vincolata al job, all'account e alla scadenza, con nuova verifica dell'autorizzazione. Non ancora qualificato." if it else "Prefer official least-privilege tokens. If MFA is required, the job waits for an authorized operator; use the official browser with PKCE or device flow where supported. OTP, push approvals, passkeys and hardware keys follow provider requirements. No bypass or secrets in logs. Scheduled jobs wait or expire without reporting success. Resume is bound to the job, account and expiry with renewed authorization. Not yet qualified.")])
 
 
 def build_server(path, lang, metadata, catalog, workflows, general, usages, counts, screenshots, architecture, photos):
@@ -703,7 +705,7 @@ def main():
     expansion_rows,_,_=expansion_data()
     metadata={"schema":1,"sha":args.sha,"core":core,"run_id":args.run_id,
               "providers":len(catalog),"expansion_providers":len(expansion_rows),
-              "planned_post_rc_providers":45,"planned_post_rc_roles":104,"planned_catalogue_total":135,
+              "planned_post_rc_providers":70,"planned_post_rc_roles":154,"planned_catalogue_total":160,
               "post_rc_roadmap_sha256":hashlib.sha256((ROOT/"docs/POST_RC_EXPANSION_ROADMAP.json").read_bytes()).hexdigest(),
               "expansion_role_counts":dict(Counter(v for p in expansion_rows for v in p["role_status"].values())),
               "expansion_backlog_sha256":hashlib.sha256((ROOT/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_bytes()).hexdigest(),"ready_providers":sum(any(p[f]=="ready" for f in FIELDS) for p in catalog),

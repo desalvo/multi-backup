@@ -126,7 +126,7 @@ jobs:
           manifest=json.loads((root/"DOCUMENTATION-MANIFEST.json").read_text())
           assert manifest["sha"]==os.environ["GITHUB_SHA"]
           result={"schema":1,"sha":manifest["sha"],"run_id":str(os.environ["GITHUB_RUN_ID"]),
-                  "providers":90,"roles":284,"planned_post_rc_providers":45,"planned_post_rc_roles":104,"planned_catalogue_total":135,"pdf_sha256":{}}
+                  "providers":90,"roles":284,"planned_post_rc_providers":70,"planned_post_rc_roles":154,"planned_catalogue_total":160,"pdf_sha256":{}}
           for n in names:
               p=root/"brochures"/n
               assert p.is_file() and p.stat().st_size>10000

@@ -1,3 +1,9 @@
+## r441 — identity provider roadmap and shared interactive MFA requirements
+
+- Owner requested Bitwarden, Vaultwarden, privacyIDEA and similar products separately; add 25 distinct post-RC modules (tranche 7, target 0.5.0), 50 proposed roles; 70 planned post-RC modules / 154 roles, 160 total roadmap providers / 438 roles. All planned, no admission or qualification. Feasibility gates for vendor-locked or hardware-bound credentials. No promise of unsupported backup or extraction.
+- Shared interactive MFA/OAuth broker is now an explicit planned RC foundation for affected existing routes, not a new provider. Document state machine, secure tokens, external browser/PKCE, device flow, scheduler waiting/expiry and safe restart/checkpoint, audit/RBAC and protected IPC. No MFA bypass; no production or unattended claim before tests. 11 shared capabilities total.
+- All six manuals and both brochures include full 160-ID catalogue; brochure gains fifth identity/MFA page; first 90 matrix stays unchanged. Exact-source PDF rendering and qualification checks retained. No actual implementation or revalidation of new identity modules yet. Current RC remains 90/284; r440 iSCSI and focused Rust PASS, docs rendering PASS but historical evidence gate fails. No main merge or RC publication.
+
 ## r440 — retire final static iSCSI provisioning and explicitly release package leases
 
 - r437 24/26 PASS, one cancelled docs, one focused test failed with WouldBlock at immediate exclusive lock after successful dynamic execution. Real signed iSCSI 47656364775 PASS, LVM2 47656364840 PASS, exact reusable module contract 47656364552 PASS. r438 6/7 PASS including all four additional labs and offline evidence reconciliation, docs historical source gate still fails.

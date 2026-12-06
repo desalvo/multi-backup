@@ -66,4 +66,4 @@ Sources: <https://rclone.org/>; <https://rclone.org/tiers/>; <https://restic.rea
 
 ## Approved post-RC roadmap (r439)
 
-The 45 additional planned providers and 10 shared capabilities are recorded in [POST_RC_EXPANSION_ROADMAP.md](POST_RC_EXPANSION_ROADMAP.md). They do not change this 90-provider RC scope or the existing evidence denominator.
+The 70 additional planned providers and 11 shared capabilities are recorded in [POST_RC_EXPANSION_ROADMAP.md](POST_RC_EXPANSION_ROADMAP.md). They do not change this 90-provider RC scope or the existing evidence denominator.

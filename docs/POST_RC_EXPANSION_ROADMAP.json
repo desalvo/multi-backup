@@ -14,7 +14,9 @@
     "planned_not_admitted": true,
     "roles": "B-In (Backup Input), B-Out (Backup Output), R-In (Restore Input), R-Out (Restore Output). Array/NAS four-role proposals conditional on supported independent data plane.",
     "qualification": "Verify API/version/license and real lab first; independent encrypted archives, create-only, exact target authority, native and hardened server tests, signed lifecycle and production gate. No production promotion from simulator or historical evidence. Provider snapshots alone are not portable DR. No automatic production networking or execution.",
-    "release_targets_not_dates": true
+    "release_targets_not_dates": true,
+    "identity_security": "Explicit owner/admin authorization; separate encryption keys and recovery authority; no plaintext persistent staging/logging; no backup/export promise for non-exportable secrets or vendor-locked cloud backup. Synthetic fixtures only. Feasibility gates remain mandatory.",
+    "authentication": "Shared MFA broker applies to current and future providers. Prefer supported least-privilege tokens/service identities. When a provider mandates human interaction, park task in awaiting_authentication, notify authorized operator, resume only after valid bound challenge; do not bypass MFA. RC foundation required before claiming affected routes unattended or production-ready; new identity plugins remain post-RC."
   },
   "tranches": [
     {
@@ -34,6 +36,12 @@
       "target_release": "0.4.0",
       "providers": 15,
       "roles": 30
+    },
+    {
+      "tranche": 7,
+      "target_release": "0.5.0",
+      "providers": 25,
+      "roles": 50
     }
   ],
   "proposals": [
@@ -1144,6 +1152,656 @@
       "implementation": "independent_signed_dynamic_only",
       "production_qualified": false,
       "evidence": null
+    },
+    {
+      "id": "bitwarden",
+      "title": "Bitwarden",
+      "tranche": 7,
+      "release": "0.5.0",
+      "priority": "high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Server e vault cifrato",
+      "scope_en": "Server and encrypted vault",
+      "design": "Official server backup plus password-protected portable export; distinguish account-restricted exports; attachments separately verified",
+      "acceptance": "Isolated server and authorized test-vault import; database and attachment checks",
+      "exclusions": "No unauthorized account access, MFA bypass, extraction of non-exportable hardware secrets, implicit production overwrite, or plaintext persistent staging; no claim beyond tested supported API/export and isolated restore.",
+      "module": "rust/plugins/bitwarden",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null,
+      "feasibility_gate": "supported_version_and_real_acceptance",
+      "authentication": "shared-auth-mfa-broker"
+    },
+    {
+      "id": "vaultwarden",
+      "title": "Vaultwarden",
+      "tranche": 7,
+      "release": "0.5.0",
+      "priority": "high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Database, allegati e chiavi server",
+      "scope_en": "Database, attachments and server keys",
+      "design": "Consistent SQLite online backup or database dump and coordinated data-directory capture",
+      "acceptance": "Real isolated server; login, item and attachment readback",
+      "exclusions": "No unauthorized account access, MFA bypass, extraction of non-exportable hardware secrets, implicit production overwrite, or plaintext persistent staging; no claim beyond tested supported API/export and isolated restore.",
+      "module": "rust/plugins/vaultwarden",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null,
+      "feasibility_gate": "supported_version_and_real_acceptance",
+      "authentication": "shared-auth-mfa-broker"
+    },
+    {
+      "id": "privacyidea",
+      "title": "privacyIDEA",
+      "tranche": 7,
+      "release": "0.5.0",
+      "priority": "high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Database token, configurazioni e chiavi",
+      "scope_en": "Token database, configuration and keys",
+      "design": "Version-supported pi-manage backup; inventory external PI_ENCFILE, audit/GPG keys, CA and RADIUS references; restore only isolated",
+      "acceptance": "Real synthetic token, OTP verification, policies and resolver checks",
+      "exclusions": "No unauthorized account access, MFA bypass, extraction of non-exportable hardware secrets, implicit production overwrite, or plaintext persistent staging; no claim beyond tested supported API/export and isolated restore.",
+      "module": "rust/plugins/privacyidea",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null,
+      "feasibility_gate": "supported_version_and_real_acceptance",
+      "authentication": "shared-auth-mfa-broker"
+    },
+    {
+      "id": "bitwarden-authenticator",
+      "title": "Bitwarden Authenticator",
+      "tranche": 7,
+      "release": "0.5.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Export e import token",
+      "scope_en": "Token export and import",
+      "design": "Supported export/import only, encrypted ingestion and isolated recovery",
+      "acceptance": "Real app with synthetic token roundtrip",
+      "exclusions": "No unauthorized account access, MFA bypass, extraction of non-exportable hardware secrets, implicit production overwrite, or plaintext persistent staging; no claim beyond tested supported API/export and isolated restore.",
+      "module": "rust/plugins/bitwarden-authenticator",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null,
+      "feasibility_gate": "supported_version_and_real_acceptance",
+      "authentication": "shared-auth-mfa-broker"
+    },
+    {
+      "id": "aegis",
+      "title": "Aegis Authenticator",
+      "tranche": 7,
+      "release": "0.5.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Backup cifrato",
+      "scope_en": "Encrypted backups",
+      "design": "Native encrypted export; validate version and envelope",
+      "acceptance": "Android fixture and independent synthetic OTP check",
+      "exclusions": "No unauthorized account access, MFA bypass, extraction of non-exportable hardware secrets, implicit production overwrite, or plaintext persistent staging; no claim beyond tested supported API/export and isolated restore.",
+      "module": "rust/plugins/aegis",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null,
+      "feasibility_gate": "supported_version_and_real_acceptance",
+      "authentication": "shared-auth-mfa-broker"
+    },
+    {
+      "id": "2fas",
+      "title": "2FAS Auth",
+      "tranche": 7,
+      "release": "0.5.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Backup e recupero cifrato",
+      "scope_en": "Encrypted backup and recovery",
+      "design": "Supported native export by platform/version; password-protected archive",
+      "acceptance": "Real iOS/Android authorized synthetic roundtrip",
+      "exclusions": "No unauthorized account access, MFA bypass, extraction of non-exportable hardware secrets, implicit production overwrite, or plaintext persistent staging; no claim beyond tested supported API/export and isolated restore.",
+      "module": "rust/plugins/2fas",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null,
+      "feasibility_gate": "supported_version_and_real_acceptance",
+      "authentication": "shared-auth-mfa-broker"
+    },
+    {
+      "id": "ente-auth",
+      "title": "Ente Auth",
+      "tranche": 7,
+      "release": "0.5.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Export cifrato",
+      "scope_en": "Encrypted export",
+      "design": "Native encrypted user export; self-hosted backend assessed separately",
+      "acceptance": "Real client export/import and synthetic OTP checks",
+      "exclusions": "No unauthorized account access, MFA bypass, extraction of non-exportable hardware secrets, implicit production overwrite, or plaintext persistent staging; no claim beyond tested supported API/export and isolated restore.",
+      "module": "rust/plugins/ente-auth",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null,
+      "feasibility_gate": "supported_version_and_real_acceptance",
+      "authentication": "shared-auth-mfa-broker"
+    },
+    {
+      "id": "freeotp-plus",
+      "title": "FreeOTP+",
+      "tranche": 7,
+      "release": "0.5.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Export token supportato",
+      "scope_en": "Supported token export",
+      "design": "Native version-supported export only; immediate encrypted ingestion",
+      "acceptance": "Isolated Android synthetic import/export",
+      "exclusions": "No unauthorized account access, MFA bypass, extraction of non-exportable hardware secrets, implicit production overwrite, or plaintext persistent staging; no claim beyond tested supported API/export and isolated restore.",
+      "module": "rust/plugins/freeotp-plus",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null,
+      "feasibility_gate": "supported_version_and_real_acceptance",
+      "authentication": "shared-auth-mfa-broker"
+    },
+    {
+      "id": "otp-auth",
+      "title": "OTP Auth",
+      "tranche": 7,
+      "release": "0.5.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Backup iOS/macOS",
+      "scope_en": "iOS/macOS backup",
+      "design": "Supported encrypted backup and manual import",
+      "acceptance": "Real Apple client synthetic roundtrip",
+      "exclusions": "No unauthorized account access, MFA bypass, extraction of non-exportable hardware secrets, implicit production overwrite, or plaintext persistent staging; no claim beyond tested supported API/export and isolated restore.",
+      "module": "rust/plugins/otp-auth",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null,
+      "feasibility_gate": "supported_version_and_real_acceptance",
+      "authentication": "shared-auth-mfa-broker"
+    },
+    {
+      "id": "google-authenticator",
+      "title": "Google Authenticator",
+      "tranche": 7,
+      "release": "0.5.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Trasferimento assistito",
+      "scope_en": "Assisted transfer",
+      "design": "Official transfer/sync only; sensitive export QR handled in protected memory; feasibility before admission",
+      "acceptance": "Isolated devices with synthetic entries and supported transfer",
+      "exclusions": "No unauthorized account access, MFA bypass, extraction of non-exportable hardware secrets, implicit production overwrite, or plaintext persistent staging; no claim beyond tested supported API/export and isolated restore.",
+      "module": "rust/plugins/google-authenticator",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null,
+      "feasibility_gate": "supported_export_and_restore_only; no admission if portable backup/restore unavailable",
+      "authentication": "shared-auth-mfa-broker"
+    },
+    {
+      "id": "microsoft-authenticator",
+      "title": "Microsoft Authenticator",
+      "tranche": 7,
+      "release": "0.5.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Recupero assistito ufficiale",
+      "scope_en": "Official assisted recovery",
+      "design": "Supported vendor backup and restore, platform-specific; no independent export assumed",
+      "acceptance": "Isolated devices; verified supported recovery only",
+      "exclusions": "No unauthorized account access, MFA bypass, extraction of non-exportable hardware secrets, implicit production overwrite, or plaintext persistent staging; no claim beyond tested supported API/export and isolated restore.",
+      "module": "rust/plugins/microsoft-authenticator",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null,
+      "feasibility_gate": "supported_export_and_restore_only; no admission if portable backup/restore unavailable",
+      "authentication": "shared-auth-mfa-broker"
+    },
+    {
+      "id": "authy",
+      "title": "Twilio Authy",
+      "tranche": 7,
+      "release": "0.5.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Recupero assistito ufficiale",
+      "scope_en": "Official assisted recovery",
+      "design": "Supported vendor recovery only; no portable export presumed",
+      "acceptance": "Authorized test account; feasibility before admission",
+      "exclusions": "No unauthorized account access, MFA bypass, extraction of non-exportable hardware secrets, implicit production overwrite, or plaintext persistent staging; no claim beyond tested supported API/export and isolated restore.",
+      "module": "rust/plugins/authy",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null,
+      "feasibility_gate": "supported_export_and_restore_only; no admission if portable backup/restore unavailable",
+      "authentication": "shared-auth-mfa-broker"
+    },
+    {
+      "id": "keepass",
+      "title": "KeePass / KeePassXC",
+      "tranche": 7,
+      "release": "0.5.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Database KDBX cifrato",
+      "scope_en": "Encrypted KDBX database",
+      "design": "Verify KDBX and optional separately protected key file",
+      "acceptance": "Real client opens recovered test database",
+      "exclusions": "No unauthorized account access, MFA bypass, extraction of non-exportable hardware secrets, implicit production overwrite, or plaintext persistent staging; no claim beyond tested supported API/export and isolated restore.",
+      "module": "rust/plugins/keepass",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null,
+      "feasibility_gate": "supported_version_and_real_acceptance",
+      "authentication": "shared-auth-mfa-broker"
+    },
+    {
+      "id": "passbolt",
+      "title": "Passbolt",
+      "tranche": 7,
+      "release": "0.5.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Database e chiavi server",
+      "scope_en": "Database and server keys",
+      "design": "Supported server backup with database, GPG and JWT keys; client recovery separate",
+      "acceptance": "Isolated server, synthetic shared secret and permissions",
+      "exclusions": "No unauthorized account access, MFA bypass, extraction of non-exportable hardware secrets, implicit production overwrite, or plaintext persistent staging; no claim beyond tested supported API/export and isolated restore.",
+      "module": "rust/plugins/passbolt",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null,
+      "feasibility_gate": "supported_version_and_real_acceptance",
+      "authentication": "shared-auth-mfa-broker"
+    },
+    {
+      "id": "psono",
+      "title": "Psono",
+      "tranche": 7,
+      "release": "0.5.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Database e configurazione",
+      "scope_en": "Database and configuration",
+      "design": "Consistent PostgreSQL dump and settings, protected server keys",
+      "acceptance": "Isolated real server with synthetic entries",
+      "exclusions": "No unauthorized account access, MFA bypass, extraction of non-exportable hardware secrets, implicit production overwrite, or plaintext persistent staging; no claim beyond tested supported API/export and isolated restore.",
+      "module": "rust/plugins/psono",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null,
+      "feasibility_gate": "supported_version_and_real_acceptance",
+      "authentication": "shared-auth-mfa-broker"
+    },
+    {
+      "id": "authentik",
+      "title": "authentik",
+      "tranche": 7,
+      "release": "0.5.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Database, media e chiavi SSO",
+      "scope_en": "Database, media and SSO keys",
+      "design": "Consistent database/media capture and signing key protection",
+      "acceptance": "Isolated IdP and synthetic user/application login",
+      "exclusions": "No unauthorized account access, MFA bypass, extraction of non-exportable hardware secrets, implicit production overwrite, or plaintext persistent staging; no claim beyond tested supported API/export and isolated restore.",
+      "module": "rust/plugins/authentik",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null,
+      "feasibility_gate": "supported_version_and_real_acceptance",
+      "authentication": "shared-auth-mfa-broker"
+    },
+    {
+      "id": "authelia",
+      "title": "Authelia",
+      "tranche": 7,
+      "release": "0.5.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Configurazioni e database MFA",
+      "scope_en": "Configuration and MFA database",
+      "design": "Versioned config/storage and protected encryption keys",
+      "acceptance": "Isolated service and synthetic MFA validation",
+      "exclusions": "No unauthorized account access, MFA bypass, extraction of non-exportable hardware secrets, implicit production overwrite, or plaintext persistent staging; no claim beyond tested supported API/export and isolated restore.",
+      "module": "rust/plugins/authelia",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null,
+      "feasibility_gate": "supported_version_and_real_acceptance",
+      "authentication": "shared-auth-mfa-broker"
+    },
+    {
+      "id": "freeipa",
+      "title": "FreeIPA",
+      "tranche": 7,
+      "release": "0.5.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Identità, Kerberos e CA",
+      "scope_en": "Identity, Kerberos and CA",
+      "design": "Supported ipa-backup/ipa-restore, topology and CA scope",
+      "acceptance": "Isolated realm, synthetic authentication and CA verification",
+      "exclusions": "No unauthorized account access, MFA bypass, extraction of non-exportable hardware secrets, implicit production overwrite, or plaintext persistent staging; no claim beyond tested supported API/export and isolated restore.",
+      "module": "rust/plugins/freeipa",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null,
+      "feasibility_gate": "supported_version_and_real_acceptance",
+      "authentication": "shared-auth-mfa-broker"
+    },
+    {
+      "id": "yubico-authenticator",
+      "title": "Yubico Authenticator",
+      "tranche": 7,
+      "release": "0.5.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Inventario e recupero assistito",
+      "scope_en": "Inventory and assisted recovery",
+      "design": "Metadata and official spare-token/re-enrollment flow; hardware secrets not extracted",
+      "acceptance": "Real spare token; no portable data-plane admission without evidence",
+      "exclusions": "No unauthorized account access, MFA bypass, extraction of non-exportable hardware secrets, implicit production overwrite, or plaintext persistent staging; no claim beyond tested supported API/export and isolated restore.",
+      "module": "rust/plugins/yubico-authenticator",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null,
+      "feasibility_gate": "supported_export_and_restore_only; no admission if portable backup/restore unavailable",
+      "authentication": "shared-auth-mfa-broker"
+    },
+    {
+      "id": "duo",
+      "title": "Duo / Duo Mobile",
+      "tranche": 7,
+      "release": "0.5.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Configurazione e recupero MFA",
+      "scope_en": "Configuration and assisted MFA recovery",
+      "design": "Supported admin API and official device recovery only; feasibility gate",
+      "acceptance": "Authorized test tenant and device; verify scoped restore",
+      "exclusions": "No unauthorized account access, MFA bypass, extraction of non-exportable hardware secrets, implicit production overwrite, or plaintext persistent staging; no claim beyond tested supported API/export and isolated restore.",
+      "module": "rust/plugins/duo",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null,
+      "feasibility_gate": "supported_export_and_restore_only; no admission if portable backup/restore unavailable",
+      "authentication": "shared-auth-mfa-broker"
+    },
+    {
+      "id": "proton-authenticator",
+      "title": "Proton Authenticator",
+      "tranche": 7,
+      "release": "0.5.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Backup ed export token",
+      "scope_en": "Token backup and export",
+      "design": "Supported backup/export by version; encrypted ingestion",
+      "acceptance": "Real client and synthetic token recovery",
+      "exclusions": "No unauthorized account access, MFA bypass, extraction of non-exportable hardware secrets, implicit production overwrite, or plaintext persistent staging; no claim beyond tested supported API/export and isolated restore.",
+      "module": "rust/plugins/proton-authenticator",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null,
+      "feasibility_gate": "supported_version_and_real_acceptance",
+      "authentication": "shared-auth-mfa-broker"
+    },
+    {
+      "id": "lastpass-authenticator",
+      "title": "LastPass Authenticator",
+      "tranche": 7,
+      "release": "0.5.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Export e recupero supportati",
+      "scope_en": "Supported export and recovery",
+      "design": "Official export/backup path if available; feasibility gate",
+      "acceptance": "Authorized isolated test accounts; synthetic recovery",
+      "exclusions": "No unauthorized account access, MFA bypass, extraction of non-exportable hardware secrets, implicit production overwrite, or plaintext persistent staging; no claim beyond tested supported API/export and isolated restore.",
+      "module": "rust/plugins/lastpass-authenticator",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null,
+      "feasibility_gate": "supported_export_and_restore_only; no admission if portable backup/restore unavailable",
+      "authentication": "shared-auth-mfa-broker"
+    },
+    {
+      "id": "onepassword",
+      "title": "1Password",
+      "tranche": 7,
+      "release": "0.5.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Export vault e recupero",
+      "scope_en": "Vault export and recovery",
+      "design": "Supported export/import; unencrypted native format accepted only within explicitly approved protected ephemeral ingestion; no plaintext persistent staging",
+      "acceptance": "Synthetic vault entries and attachments, independent import",
+      "exclusions": "No unauthorized account access, MFA bypass, extraction of non-exportable hardware secrets, implicit production overwrite, or plaintext persistent staging; no claim beyond tested supported API/export and isolated restore.",
+      "module": "rust/plugins/onepassword",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null,
+      "feasibility_gate": "supported_version_and_real_acceptance",
+      "authentication": "shared-auth-mfa-broker"
+    },
+    {
+      "id": "lastpass",
+      "title": "LastPass",
+      "tranche": 7,
+      "release": "0.5.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Export vault autorizzato",
+      "scope_en": "Authorized vault export",
+      "design": "Supported export only; no server or private API extraction; protected ingestion",
+      "acceptance": "Isolated authorized vault with synthetic entries and reimport",
+      "exclusions": "No unauthorized account access, MFA bypass, extraction of non-exportable hardware secrets, implicit production overwrite, or plaintext persistent staging; no claim beyond tested supported API/export and isolated restore.",
+      "module": "rust/plugins/lastpass",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null,
+      "feasibility_gate": "supported_version_and_real_acceptance",
+      "authentication": "shared-auth-mfa-broker"
+    },
+    {
+      "id": "keeper",
+      "title": "Keeper Password Manager",
+      "tranche": 7,
+      "release": "0.5.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Backup vault autorizzato",
+      "scope_en": "Authorized vault backup",
+      "design": "Supported export or scoped official SDK if available; protected ingestion",
+      "acceptance": "Isolated authorized vault; independently verified import and scope",
+      "exclusions": "No unauthorized account access, MFA bypass, extraction of non-exportable hardware secrets, implicit production overwrite, or plaintext persistent staging; no claim beyond tested supported API/export and isolated restore.",
+      "module": "rust/plugins/keeper",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null,
+      "feasibility_gate": "supported_version_and_real_acceptance",
+      "authentication": "shared-auth-mfa-broker"
     }
   ],
   "shared_capabilities": [
@@ -1234,6 +1892,15 @@
       "release": "0.3.0",
       "scope": "HPC-aware scheduling and quiescence without implicit termination",
       "acceptance": "Real test cluster; resource limits and retry",
+      "status": "planned",
+      "production_qualified": false
+    },
+    {
+      "id": "shared-auth-mfa-broker",
+      "title": "Interactive MFA / OAuth broker",
+      "release": "RC foundations",
+      "scope": "Provider-declared auth methods; external browser + PKCE, device authorization where supported, explicit human MFA, scoped token custody, resumable authentication-required jobs, safe unattended failure.",
+      "acceptance": "Real supported OAuth/MFA test service; TOTP, WebAuthn and push through provider; challenge replay/expiry/tenant isolation, secret redaction, restart, scheduler and HA lease tests.",
       "status": "planned",
       "production_qualified": false
     }

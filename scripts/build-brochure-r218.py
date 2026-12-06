@@ -268,8 +268,8 @@ def matrix_page(c,lang,rows,source_sha):
     rect(c,0,262,210,35,NAVY)
     para(c,"MULTI BACKUP",10,289,190,9,12,MINT,True,6)
     para(c,"Catalogo plugin e ruoli" if it else "Plugin and role catalogue",10,280,190,18,22,WHITE,True,10)
-    para(c,"90 correnti + 45 pianificati (pagina seguente)" if it else
-         "90 current + 45 planned (next page)",10,270,190,8,10,WHITE,False,4)
+    para(c,"90 correnti + 70 pianificati (pagine seguenti)" if it else
+         "90 current + 70 planned (next pages)",10,270,190,8,10,WHITE,False,4)
     para(c,"B-In (Backup Input) / B-Out (Backup Output) / R-In (Restore Input) / R-Out (Restore Output)",10,265,190,6.6,8,WHITE,False,3)
     # 45 rows per column; keep exact canonical IDs, with explicit provenance.
     for side in range(2):
@@ -309,10 +309,10 @@ def future_page(c,lang,source_sha):
     plan=load_roadmap();it=lang=="IT"
     rect(c,0,254,210,43,NAVY)
     para(c,"MULTI BACKUP",10,289,190,9,12,MINT,True,6)
-    para(c,"Roadmap: 135 plugin" if it else "Roadmap: 135 plugins",10,280,190,20,24,WHITE,True,10)
-    para(c,"90 correnti + 45 PIANIFICATI dopo la RC" if it else "90 current + 45 PLANNED after RC",10,268,190,10,12,WHITE,True,6)
+    para(c,"Roadmap: 160 plugin" if it else "Roadmap: 160 plugins",10,280,190,20,24,WHITE,True,10)
+    para(c,"90 correnti + 70 PIANIFICATI dopo la RC" if it else "90 current + 70 PLANNED after RC",10,268,190,10,12,WHITE,True,6)
     para(c,"Non disponibili né qualificati; versioni indicative." if it else "Not available or qualified; target versions only.",10,261,190,8,10,MINT,False,5)
-    for side,tranche in enumerate(plan["tranches"]):
+    for side,tranche in enumerate(plan["tranches"][:3]):
         x=10+side*64
         rect(c,x,242,62,7,DARK,1)
         para(c,tranche["target_release"]+" / "+("PIANIFICATI" if it else "PLANNED"),x+2,247,58,8,10,WHITE,True,5)
@@ -324,11 +324,37 @@ def future_page(c,lang,source_sha):
             c.setFillColor(GRAY);c.setFont(REG,6.5)
             if pdfmetrics.stringWidth(shown,REG,6.5)>59*mm:raise ValueError("Future ID overflow: "+shown)
             c.drawString((x+1)*mm,(top-9.6)*mm,shown)
-    para(c,"10 capacità trasversali pianificate" if it else "10 planned shared capabilities",10,66,190,11,13,TEAL,True,7)
-    for i,p in enumerate(plan["shared_capabilities"]):
+    para(c,"10 altre capacità trasversali" if it else "10 other shared capabilities",10,66,190,11,13,TEAL,True,7)
+    for i,p in enumerate(plan["shared_capabilities"][:10]):
         x=10+(i%2)*97;top=57-(i//2)*7.5
         para(c,p["title"]+" — "+p["release"],x,top,94,8,10,INK,False,6)
     para(c,"Solo roadmap: nessun nuovo plugin disponibile nella RC." if it else "Roadmap only: no new plugin available in the RC.",10,15,190,7.5,9,GRAY,False,5)
+    rect(c,0,0,210,9,NAVY)
+    para(c,"Source: "+source_sha[:12]+"  |  github.com/desalvo/multi-backup",10,7,190,6.7,8,WHITE,False,4)
+    c.showPage()
+
+
+def identity_page(c,lang,source_sha):
+    from post_rc_roadmap import load_roadmap
+    plan=load_roadmap();it=lang=="IT"
+    rect(c,0,254,210,43,NAVY)
+    para(c,"MULTI BACKUP",10,289,190,9,12,MINT,True,6)
+    para(c,"Identità e autenticazione" if it else "Identity and authentication",10,280,190,20,24,WHITE,True,10)
+    para(c,"0.5.0 — 25 plugin PIANIFICATI" if it else "0.5.0 — 25 PLANNED plugins",10,268,190,10,12,WHITE,True,6)
+    para(c,"Solo export e recupero supportati." if it else "Supported export and recovery only.",10,261,190,8,10,MINT,False,5)
+    items=[p for p in plan["proposals"] if p["tranche"]==7]
+    for side in range(2):
+        x=10+side*97
+        for i,p in enumerate(items[side*13:(side+1)*13]):
+            top=249-i*11.4
+            rect(c,x,top-11,93,11,PALE if i%2==0 else WHITE)
+            para(c,p["title"],x+2,top-1,89,9,11,INK,True,7)
+            c.setFillColor(GRAY);c.setFont(REG,7)
+            c.drawString((x+2)*mm,(top-9.5)*mm,p["id"])
+    rect(c,10,16,190,76,PALE,2)
+    para(c,"Interactive MFA / OAuth broker",14,86,182,12,14,TEAL,True,7)
+    para(c,"Requisito comune pianificato: token ufficiali quando disponibili, login e MFA interattivi in alternativa. Il job attende l'operatore, riparte dopo nuova autorizzazione, oppure scade senza dichiarare successo." if it else "Planned shared requirement: official tokens where available, interactive login and MFA otherwise. A job waits for its operator, resumes after renewed authorization, or expires without reporting success.",14,75,182,10,13,INK,False,28)
+    para(c,"Non tutti gli autenticatori permettono export portabili. Nessun bypass MFA, estrazione di chiavi non esportabili o segreto nei log. Nessun nuovo plugin disponibile nella RC." if it else "Not all authenticators allow portable exports. No MFA bypass, non-exportable key extraction or secrets in logs. No new plugin available in the RC.",14,42,182,8.5,11,GRAY,False,22)
     rect(c,0,0,210,9,NAVY)
     para(c,"Source: "+source_sha[:12]+"  |  github.com/desalvo/multi-backup",10,7,190,6.7,8,WHITE,False,4)
     c.showPage()
@@ -347,18 +373,19 @@ def build(lang,out,screens,covers,catalog=None,backlog=None,source_sha=None):
         rows=matrix_rows(catalog,backlog)
         matrix_page(c,lang,rows,source_sha)
         future_page(c,lang,source_sha)
+        identity_page(c,lang,source_sha)
     c.save()
     with fitz.open(name) as doc:
-        assert len(doc)==(4 if catalog is not None else 2) and all(len(doc[i].get_images())>=2 for i in (0,1))
+        assert len(doc)==(5 if catalog is not None else 2) and all(len(doc[i].get_images())>=2 for i in (0,1))
         if catalog is not None:
             from post_rc_roadmap import load_roadmap
-            future=" ".join(doc[-1].get_text().split())
+            future=" ".join(" ".join(doc[i].get_text().split()) for i in (-2,-1))
             plan=load_roadmap()
             for p in plan["proposals"]:
                 assert re.search(r"(?<![\w-])"+re.escape(p["id"])+r"(?![\w-])",future),p["id"]
             assert all(p["title"] in future for p in plan["shared_capabilities"])
-            assert "135" in future and ("PIANIFICATI" in future or "PLANNED" in future)
-            page=doc[-2]
+            assert "160" in future and ("PIANIFICATI" in future or "PLANNED" in future)
+            page=doc[-3]
             def cell_text(x,top,width,height):
                 box=fitz.Rect(x*mm,H-top*mm,(x+width)*mm,H-(top-height)*mm)
                 return " ".join(page.get_textbox(box).split())
