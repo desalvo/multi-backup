@@ -254,6 +254,7 @@ def _build_once(lang, screenshots, out, catalog, covers, reserve_approved_cover=
     if reserve_approved_cover:story.extend([Spacer(1,1),PageBreak()])
     story.extend([op.para(LABELS[lang]["guide"],"title"),op.para(LABELS[lang]["intro"],"subtitle"),
                   op.para("Source SHA: "+os.environ.get("MB_DOC_SOURCE_SHA","unknown")+" / CI "+os.environ.get("MB_DOC_RUN_ID","local"),"small")])
+    op.role_glossary(story,locale)
     op.toc(story,locale)
     workflows=op.load("provider-workflows.json")
     core=__import__("tomllib").loads((op.ROOT/"rust/Cargo.toml").read_text())["package"]["version"]

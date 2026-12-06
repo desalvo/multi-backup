@@ -135,7 +135,8 @@ out_wid="$(cat "/sys/class/block/${out##*/}/wwid")"
 jq -n --arg d "$raw" --arg n "$nqn" --arg w "$raw_wid" '{device:$d,subsystem_nqn:$n,namespace_id:2,expected_wwid:$w,bytes:8388608}' > "$work/raw.json"
 sudo chown root:root "$work/raw.json";sudo chmod 0600 "$work/raw.json"
 confirm="BLANK-NVME:$nqn:2:$raw_wid:8388608"
-if sudo "$cli" plugins nvmeof-restore-blank-namespace --config "$work/raw.json" --root "$work/store" --identity "$work/identity" --id "$id" --confirm-target wrong;then exit 1;fi
+if sudo "$cli" plugins nvmeof-restore-blank-namespace --config "$work/raw.json" --root "$work/store" --identity "$work/identity" --id "$id" --confirm-target "$confirm" >"$work/retired-raw.log" 2>&1;then echo 'FAIL static raw route still active';exit 1;fi
+grep -Fq 'Static NVMe raw recovery retired' "$work/retired-raw.log"
 sudo cmp "$raw" "$work/blank.img"
 sudo install -m 600 "$work/raw.json" "$S/raw.json"
 if signed raw "$work/store" "$S/identity" "$id" "$S/raw.json" "$confirm" >/dev/null 2>&1;then echo 'FAIL raw without separate approval';exit 1;fi

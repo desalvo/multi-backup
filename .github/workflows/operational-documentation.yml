@@ -73,9 +73,6 @@ jobs:
         run: |
           mkdir -p documentation
           python3 scripts/ci/readiness-r240.py --catalog /tmp/mb-compiled-catalog.json --out documentation/readiness
-          python3 -m unittest discover -s tests -p test_expansion_scoped_readiness.py -v
-          python3 scripts/ci/check-provider-expansion.py --catalog /tmp/mb-compiled-catalog.json --out documentation/expansion
-          python3 scripts/ci/check-dynamic-migration.py --catalog /tmp/mb-compiled-catalog.json > documentation/dynamic-migration-status.json
           .docs-venv/bin/python scripts/build_operational_manuals.py --catalog /tmp/mb-compiled-catalog.json --out documentation --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --screenshots generated-screenshots
       - name: Verify PDF outputs and source manifest
         run: |
@@ -113,6 +110,12 @@ jobs:
           PY
       - name: Validate rendered page density and independent plugin chapters
         run: .docs-venv/bin/python scripts/ci/check-manual-layout.py --directory documentation --catalog /tmp/mb-compiled-catalog.json
+      - name: Require exact current qualification evidence before publication
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p test_expansion_scoped_readiness.py -v
+          python3 scripts/ci/check-provider-expansion.py --catalog /tmp/mb-compiled-catalog.json --out documentation/expansion
+          python3 scripts/ci/check-dynamic-migration.py --catalog /tmp/mb-compiled-catalog.json > documentation/dynamic-migration-status.json
       - name: Test release assembly with this generated PDF set and negative fixtures
         run: |
           python3 -m unittest discover -s tests -p test_operational_docs_release.py -v
@@ -139,7 +142,7 @@ jobs:
               result["pdf_sha256"][n]=hashlib.sha256(p.read_bytes()).hexdigest()
           (root/"brochures"/"BROCHURE-MANIFEST.json").write_text(json.dumps(result,indent=2)+"\n")
           PY
-      - name: Retain failed layout evidence for repair (never publish)
+      - name: Retain failed layout or qualification evidence for repair (never publish)
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -147,6 +150,7 @@ jobs:
           path: |
             documentation/*.pdf
             documentation/DOCUMENTATION-MANIFEST.json
+            documentation/LAYOUT-AUDIT.json
           if-no-files-found: ignore
           retention-days: 7
       - name: Upload source-matched manuals, brochures and readiness matrix

@@ -303,6 +303,29 @@ def toc(story, lang):
     story.extend([t,Spacer(1,5*mm)])
 
 
+def role_glossary(story, lang):
+    """Keep definitions before the index, diagrams, tables and CLI examples."""
+    if lang=="it":
+        title="I quattro ruoli dei plugin"
+        definitions=[
+            "B-In (Backup Input) — acquisizione dei dati dalla sorgente (file, database, servizio o dispositivo).",
+            "B-Out (Backup Output) — scrittura dell'archivio di backup cifrato nel deposito di destinazione.",
+            "R-In (Restore Input) — lettura e verifica dell'archivio dal deposito durante il ripristino.",
+            "R-Out (Restore Output) — restituzione dei dati recuperati alla destinazione autorizzata.",
+        ]
+        note="Flussi: sorgente → Multi Backup → deposito (backup); deposito → Multi Backup → destinazione (ripristino). I ruoli indicano la direzione rispetto a Multi Backup, non il tipo di dispositivo. Un plugin può supportarne solo alcuni. La disponibilità dipende dal perimetro qualificato."
+    else:
+        title="The four plugin roles"
+        definitions=[
+            "B-In (Backup Input) — acquire data from the source (file, database, service or device).",
+            "B-Out (Backup Output) — write the encrypted backup archive to its destination repository.",
+            "R-In (Restore Input) — read and verify the archive from its repository during recovery.",
+            "R-Out (Restore Output) — deliver recovered data to the authorized destination.",
+        ]
+        note="Flows: source → Multi Backup → repository (backup); repository → Multi Backup → destination (restore). Roles describe direction relative to Multi Backup, not the device type. A plugin may support only some roles. Availability depends on qualified scope."
+    story.append(KeepTogether([para(title,"h2"),*[para(t) for t in definitions],para(note,"small")]))
+
+
 def cover(story, title, sub, lang, metadata, counts):
     story.extend([Spacer(1,1),PageBreak(),para(title,"title"),para(sub,"subtitle")])
     text = (
@@ -318,6 +341,7 @@ def cover(story, title, sub, lang, metadata, counts):
        para(("Catalogo: " if lang=="it" else "Catalog: ")+str(metadata["providers"])+" provider; "+
             ", ".join(f"{STATE_LABELS[lang][k]} {v}" for k,v in sorted(counts.items())),"small"),
        para("https://github.com/desalvo/multi-backup","small"),Spacer(1,4*mm)])
+    role_glossary(story,lang)
     toc(story,lang)
 
 

@@ -17,6 +17,26 @@ def density(page):
         if r.y0>=top-2 and r.y1<=bottom+3 and r.height>1:
             boxes.append((r.y0,r.y1))
     return max(0,min(1,(max((b[1] for b in boxes),default=top)-top)/(bottom-top)))
+ROLE_DEFINITIONS={"B-In":"Backup Input","B-Out":"Backup Output","R-In":"Restore Input","R-Out":"Restore Output"}
+
+def check_role_glossary(doc, path):
+    # Check extracted text in reading order, including the cover and index:
+    # each abbreviation's FIRST occurrence must be its explicit definition.
+    text=re.sub(r"\s+"," "," ".join(page.get_text(sort=True) for page in doc))
+    end_positions=[]
+    for role,meaning in ROLE_DEFINITIONS.items():
+        first=re.search(r"(?<![\w-])"+re.escape(role)+r"(?![\w-])",text,re.IGNORECASE)
+        assert first,(path,"missing role definition",role)
+        definition=re.match(re.escape(role)+r"\s*\(\s*"+re.escape(meaning)+r"\s*\)",text[first.start():],re.IGNORECASE)
+        assert definition,(path,"role used before definition",role,text[max(0,first.start()-50):first.start()+100])
+        end_positions.append(first.start()+definition.end())
+    # All four definitions must precede the table of contents and any second
+    # use of a role. This catches accidental moves into a later appendix.
+    for role in ROLE_DEFINITIONS:
+        hits=list(re.finditer(r"(?<![\w-])"+re.escape(role)+r"(?![\w-])",text,re.IGNORECASE))
+        if len(hits)>1:
+            assert hits[1].start()>=max(end_positions),(path,"role reused before glossary complete",role)
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--directory",type=Path,required=True)
@@ -29,6 +49,7 @@ def main():
     for path in sorted(args.directory.glob("*.pdf")):
         with fitz.open(path) as doc:
             assert doc[0].get_images(full=True),path
+            check_role_glossary(doc,path)
             toc=doc.get_toc()
             assert toc and all(1<=n<=len(doc) for _,_,n in toc),path
             chapters=[re.fullmatch(r"Plugin \d+ / (.+)",title) for _,title,_ in toc]

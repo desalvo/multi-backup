@@ -1,7 +1,7 @@
 //! Standalone native Rust encrypted backup CLI. Native plugin execution is
 //! the primary development path; Python data migration is optional.
 #[cfg(target_os="linux")]
-use multi_backup_core::{fc_snapshot, lvm_snapshot, block_archive, nvmeof_snapshot, iscsi_new_lun, pve_media, pve_guest_restore, pbs_pve_guest_restore, pbs_native};
+use multi_backup_core::{fc_snapshot, lvm_snapshot, block_archive, iscsi_new_lun, pve_media, pve_guest_restore, pbs_pve_guest_restore, pbs_native};
 use multi_backup_core::{portable, chunk_store, archive, archive_management, checkpoint_audit, dropbox_client, dropbox_hash, icloud_drive, cloud_drive, github_client, journal, remote_restore, updater, vault, immutable_vault, worm_vault, s3_vault, plugins, virtualization_inventory, hypervisor_inventory, vmware_ovf, ovirt_imageio, plugin_executor, mounted_output, webdav_output, ssh_input, ssh_output, cloud_dav, rbd_native, fs_metadata_archive, backup_chain, account_restore, scheduler, afs_volume, execution_policy::ExecutionLimits};
 use zeroize::Zeroizing;
 use std::io::{self, Read};
@@ -82,7 +82,7 @@ fn usage() -> &'static str {
        multi-backup-native plugins {fc,lvm,nvmeof,iscsi}-output-backup --config OWNER_ONLY.json --source DIR --filename NAME.tar.gz.age --recipient AGE_RECIPIENT --identity AGE_KEY [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins {fc,lvm,nvmeof,iscsi}-output-restore --config OWNER_ONLY.json --filename NAME.tar.gz.age --identity AGE_KEY --destination NEW_DIR [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins fc-restore-blank-lun --config OWNER_ONLY.json --root STORE --identity AGE_KEY --id HASH --confirm-target BLANK-FC:WWPN:LUN:WWID:BYTES [--max-transfer-bps RATE] [--json]\n\
-       multi-backup-native plugins nvmeof-restore-blank-namespace --config OWNER_ONLY.json --root STORE --identity AGE_KEY --id HASH --confirm-target BLANK-NVME:NQN:NSID:WWID:BYTES [--max-transfer-bps RATE] [--json]\n\
+       multi-backup-native plugins nvmeof-restore-blank-namespace --config OWNER_ONLY.json --root STORE --identity AGE_KEY --id HASH --confirm-target BLANK-NVME:NQN:NSID:WWID:BYTES [--max-transfer-bps RATE] [--json] (retired: use signed dynamic-execute r-out with r-out-raw approval)\n\
        multi-backup-native plugins fc-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--max-transfer-bps RATE] [--json] (read-only FC LUN preview)\n\
        multi-backup-native plugins fc-restore-image --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json] (offline raw image only)\n\
        multi-backup-native plugins nvmeof-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--json] (retired: use signed dynamic-execute NVMe)\n\
@@ -569,19 +569,18 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
         return Ok(());
     }
     #[cfg(target_os="linux")]
-    if family=="plugins" && matches!(command,"fc-restore-blank-lun"|"nvmeof-restore-blank-namespace") {
+    if family=="plugins" && command=="nvmeof-restore-blank-namespace" {
+        return Err("Static NVMe raw recovery retired; use signed r-out with explicit r-out-raw approval".into());
+    }
+    #[cfg(target_os="linux")]
+    if family=="plugins" && command=="fc-restore-blank-lun" {
         if password_stdin{return Err("Raw SAN recovery requires an explicit identity and owner-only target attestation".into());}
         accepted(&flags,&["--config","--root","--identity","--id","--confirm-target","--max-transfer-bps"])?;
         let root=Path::new(required(&flags,"--root")?);let key=Path::new(required(&flags,"--identity")?);
         let id=required(&flags,"--id")?;let confirm=required(&flags,"--confirm-target")?;
         let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
-        let value=if command.starts_with("fc-"){
-            let target=fc_snapshot::FcDevice::load(Path::new(required(&flags,"--config")?))?;
-            serde_json::to_value(fc_snapshot::restore_blank_lun(root,key,id,&target,confirm,&limits)?)?
-        }else{
-            let target=nvmeof_snapshot::NvmeDevice::load(Path::new(required(&flags,"--config")?))?;
-            serde_json::to_value(nvmeof_snapshot::restore_blank_namespace(root,key,id,&target,confirm,&limits)?)?
-        };
+        let target=fc_snapshot::FcDevice::load(Path::new(required(&flags,"--config")?))?;
+        let value=serde_json::to_value(fc_snapshot::restore_blank_lun(root,key,id,&target,confirm,&limits)?)?;
         if json{println!("{}",serde_json::to_string_pretty(&value)?);}else{println!("Verified recovery to explicitly provisioned blank SAN target");}
         return Ok(());
     }

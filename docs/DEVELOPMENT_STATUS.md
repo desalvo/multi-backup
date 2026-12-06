@@ -1,3 +1,9 @@
+## r435 — define the four backup and restore roles before use and retire the last static NVMe operation
+
+- Shared bilingual glossary before the table of contents in user, server and architecture handbooks (six PDFs); four full English names plus localized operational meanings and direction relative to Multi Backup. Extend introductory user content, preserve approved covers and add rendered PDF first-occurrence check including cover/index. Render and check draft PDFs before strict evidence gate so failed qualification still permits inspection of failed-only artifacts; publication remains blocked until all existing strict checks pass. No claim that PDFs have been rebuilt yet.
+- Exact r434 81ebed7e0559b15c251625bd6b5633c1b219955a NVMe/TCP run 47654600004 job 146098009972 PASS genuine signed raw namespace restore and four signed roles. Exact r434 real LVM2/FC workflow 47654599987 PASS (FC synthetic only). 21/32 completed PASS, 6 in progress, 5 queued at last inspection. Retire remaining static NVMe raw recovery and core transport implementation; compatibility types/methods terminal, all five old operation names reject, signed module only. Add actual valid-confirmation retirement denial before signed raw lab, update bilingual workflows and migration manifest. Keep legacy admission alias for already-approved module, not execution bridge. No FC physical qualification. No LVM raw retirement in this batch.
+- Counts: 284/284 implemented candidate roles, 280/284 admitted, 65/90 static-free candidates (new NVMe), 25 remaining bridge providers, 160/284 historical scoped READY, 90 historical Preview roles, 0 production-qualified modules. Exact new CI required. Expansion evidence stale; no silent rebind, main merge or RC.
+
 ## r434 — explicit local raw recovery authority and signed FC/NVMe/LVM candidates
 
 - Exact r433 NVMe/TCP 47653966525 PASS after static image retirement; remaining workflows running at initial inspection.

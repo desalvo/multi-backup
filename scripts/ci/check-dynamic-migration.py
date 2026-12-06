@@ -94,7 +94,7 @@ def main():
     assert allow is not None
     ids=set(re.findall(r'"([a-z0-9-]+)"',allow.group(1)))
     retired_aliases={p["id"] for p in actual if p.get("retired_legacy_admission_alias") is True}
-    assert retired_aliases=={"ovirt","vmware","kubernetes","ssh","rbd"}
+    assert retired_aliases=={"ovirt","vmware","kubernetes","ssh","rbd","nvmeof"}
     ovirt=next(p for p in actual if p["id"]=="ovirt")
     assert ovirt["static_execution_removed"] is True and ovirt["migration"]=="dynamic_candidate"
     # Exact terminal compatibility tombstone, no operational implementation.
@@ -219,7 +219,12 @@ def main():
         assert "backup_stream(" not in legacy and "store.restore(" not in legacy
         assert provider+"_snapshot::backup" not in cli and provider+"_snapshot::restore_new_local" not in cli
         assert reason in cli
-    assert "iscsi_new_lun::create_and_restore" in cli and "nvmeof_snapshot::restore_blank_namespace" in cli
+    assert "iscsi_new_lun::create_and_restore" in cli and "nvmeof_snapshot::restore_blank_namespace" not in cli
+    nvme=next(p for p in actual if p["id"]=="nvmeof")
+    assert nvme["static_execution_removed"] and nvme["migration"]=="dynamic_candidate"
+    nvme_core=(ROOT/"rust/src/nvmeof_snapshot.rs").read_text()
+    assert "Static NVMe raw recovery retired" in cli and nvme_core.count("Err(RAW_RETIRED.into())")==3
+    assert all(x not in nvme_core for x in ("Store::","OpenOptions","fs::","write_blank(","attest_mode("))
     san=ROOT/"rust/plugins/san-common"
     units=("iscsi_snapshot","fc_snapshot","lvm_snapshot","nvmeof_snapshot","block_archive")
     signed=(san/"adapter.rs").read_text()

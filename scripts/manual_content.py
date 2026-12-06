@@ -64,7 +64,7 @@ CHAPTERS = {
       "Un'unica strategia, dal portatile al datacenter.",
       [
         "Multi Backup è un progetto gratuito e open source per acquisire dati, conservarli in archivi cifrati, verificarli e recuperare file o insiemi di dati. Puoi utilizzare il client desktop per attività locali oppure un server per la consultazione remota e l'orchestrazione.",
-        "Il flusso distingue sorgente (B-In), destinazione (B-Out), archivio da leggere (R-In) e destinazione del recupero (R-Out). Non tutti i provider offrono tutti i ruoli."
+        "Nel backup distinguiamo Backup Input (B-In), acquisizione dalla sorgente, e Backup Output (B-Out), scrittura dell'archivio cifrato nel deposito; nel ripristino Restore Input (R-In), lettura e verifica dell'archivio, e Restore Output (R-Out), restituzione dei dati alla destinazione autorizzata. Non tutti i provider offrono tutti i ruoli."
       ],
       [
         "Definisci cosa non puoi perdere e quanto tempo puoi tollerare senza accesso.",

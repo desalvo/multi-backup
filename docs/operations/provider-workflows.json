@@ -467,17 +467,16 @@
     "it": {
       "source": "Namespace NVMe/TCP RO, NQN/NSID/WWID/bytes/hash; singolo controller. r344: modulo dinamico firmato Linux con profili privati, attestazione nativa del trasporto e identità separate dallo store.",
       "backup": "Backup snapshot namespace attestato; deposito su ext4 montato e pinning identità. B-In snapshot nativo nello store cifrato; B-Out archivio age su mount attestato con conferma NEW-BLOCK-ARCHIVE:provider:mount/name. Task firmati B-In/B-Out/R-In: max_transfer_bps positivo facoltativo. B-Out esclusivamente tramite modulo firmato; comandi statici di archivio ritirati. B-In esclusivamente tramite modulo firmato; snapshot statico ritirato.",
-      "restore": "Recupera immagine offline o namespace vuoto isolato con conferma esatta e readback; no RDMA/FC. R-In NEW-BLOCK-RECOVERY:provider:destination, R-Out NEW-BLOCK-IMAGE:provider:destination verso nuova directory offline; il bridge non scrive su device raw e non certifica il cluster. R-In esclusivamente tramite modulo firmato; recupero raw distinto resta disponibile. R-Out offline esclusivamente tramite modulo firmato; creazione/ripristino raw distinto ancora statico.",
+      "restore": "R-In tramite modulo firmato con NEW-BLOCK-RECOVERY:provider:destination; R-Out offline con NEW-BLOCK-IMAGE:provider:destination. Il recupero raw su namespace NVMe/TCP distinto e completamente azzerato richiede profilo privato, root, approvazione locale aggiuntiva r-out-raw (non ruolo del manifest), richiesta operation=raw-restore-v1 e conferma BLANK-NVME:NQN:NSID:WWID:BYTES. Verifica di esclusività, dati e readback; nessun avvio schedulato, provisioning automatico, RDMA o multipath. Tutti i percorsi statici NVMe ritirati.",
       "retention": "Retention store; namespace cleanup separato, non automatizzare provisioning."
     },
     "en": {
       "source": "RO NVMe/TCP namespace, NQN/NSID/WWID/bytes/hash; single controller. r344: signed Linux dynamic module with private profiles, native transport attestation and credentials separate from store.",
       "backup": "Back up attested namespace snapshot; output to pinned ext4 mount. B-In native snapshot into encrypted store; B-Out age archive on attested mount with NEW-BLOCK-ARCHIVE:provider:mount/name confirmation. Signed B-In/B-Out/R-In tasks accept optional positive max_transfer_bps. B-Out through the approved signed module only; static archive commands retired. B-In through the approved signed module only; static snapshot retired.",
-      "restore": "Recover offline image or isolated blank namespace with exact confirmation and readback; no RDMA/FC. R-In NEW-BLOCK-RECOVERY:provider:destination, R-Out NEW-BLOCK-IMAGE:provider:destination into new offline directory; bridge never writes raw devices and does not certify cluster safety. R-In through the approved signed module only; separate raw recovery remains available. Offline R-Out through the approved signed module only; distinct raw provisioning/restore remains static.",
+      "restore": "Signed R-In requires NEW-BLOCK-RECOVERY:provider:destination; offline R-Out requires NEW-BLOCK-IMAGE:provider:destination. Raw recovery to a separate fully blank NVMe/TCP namespace requires a private profile, root, extra local r-out-raw approval (not a manifest role), operation=raw-restore-v1 request and BLANK-NVME:NQN:NSID:WWID:BYTES confirmation. Exclusive access and independent readback are verified; no scheduled raw restore, automatic provisioning, RDMA or multipath. All static NVMe execution retired.",
       "retention": "Store retention; separate namespace cleanup, no automatic provisioning."
     },
     "commands": [
-      "nvmeof-restore-blank-namespace",
       "dynamic-install",
       "dynamic-execute"
     ]
