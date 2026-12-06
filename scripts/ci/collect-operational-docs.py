@@ -10,6 +10,9 @@ import json
 from pathlib import Path
 import re
 import shutil
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from document_build_identity import identity as expected_build_identity, verify as verify_footer
 
 PDF_NAMES = {
     "Multi-Backup-Server-Operations-IT.pdf",
@@ -20,11 +23,34 @@ PDF_NAMES = {
     "Multi-Backup-User-Manual-EN.pdf",
 }
 MANIFEST = "DOCUMENTATION-MANIFEST.json"
+BROCHURE_NAMES = {"Multi-Backup-Brochure-IT.pdf","Multi-Backup-Brochure-EN.pdf"}
+BROCHURE_MANIFEST = "BROCHURE-MANIFEST.json"
 APPROVED_REF = "cbf6cde3f00701ce5a81d068330653f3b851578a"
 
 
 def digest(p):
     return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def read_json(path,maximum=2**20):
+    if path.is_symlink() or path.parent.is_symlink() or not path.is_file() or not 1<=path.stat().st_size<=maximum:
+        raise ValueError("Invalid source-bound JSON "+str(path))
+    return json.loads(path.read_text())
+
+
+def verify_rendered(path,info,cover_hash=None):
+    # Mandatory at actual release collection; no plaintext search in compressed PDFs.
+    import fitz
+    try:
+        with fitz.open(path) as doc:
+            if len(doc)<1:raise ValueError("Empty PDF")
+            verify_footer(doc[0],info,"it" if "-IT.pdf" in path.name else "en")
+            if cover_hash is not None:
+                pixels=doc[0].get_pixmap(matrix=fitz.Matrix(1,1),alpha=False).samples
+                if hashlib.sha256(pixels).hexdigest()!=cover_hash:
+                    raise ValueError("Rendered cover fingerprint mismatch")
+    except (RuntimeError,ValueError) as exc:
+        raise ValueError("Invalid first-page build provenance "+path.name) from exc
 
 
 def collect(source, target, sha, run_id, repository):
@@ -41,13 +67,39 @@ def collect(source, target, sha, run_id, repository):
     m = json.loads(manifest.read_text())
     if m.get("schema") != 1 or m.get("sha") != sha or str(m.get("run_id")) != str(run_id):
         raise ValueError("Documentation belongs to a different source or CI run")
+    info=m.get("build_identity")
+    if not isinstance(info,dict) or info!=expected_build_identity(sha,info.get("document_date_utc"),root=repository):
+        raise ValueError("Missing or stale exact build identity")
+    if m.get("core")!=info["core_version"]:
+        raise ValueError("Core/build version differs")
+    plan=read_json(repository/"docs"/"POST_RC_EXPANSION_ROADMAP.json")
+    future=plan["proposals"]
+    if m.get("post_rc_roadmap_sha256")!=digest(repository/"docs"/"POST_RC_EXPANSION_ROADMAP.json"):
+        raise ValueError("Future roadmap does not match checkout")
+    current=m["providers"]+m["expansion_providers"]
+    applicable=sum(v for k,v in m["role_counts"].items() if k!="unsupported")+sum(m["expansion_role_counts"].values())
+    future_roles=sum(len(x["roles"]) for x in future)
+    expected_counts={"planned_post_rc_providers":len(future),"planned_post_rc_roles":future_roles,"planned_catalogue_total":current+len(future)}
+    if any(m.get(k)!=v for k,v in expected_counts.items()):
+        raise ValueError("Manual roadmap counts differ")
+    bm_path=source/"brochures"/BROCHURE_MANIFEST
+    bm=read_json(bm_path)
+    if (bm.get("schema")!=1 or bm.get("sha")!=sha or str(bm.get("run_id"))!=str(run_id) or
+        bm.get("build_identity")!=info or bm.get("providers")!=current or bm.get("roles")!=applicable or
+        any(bm.get(k)!=v for k,v in expected_counts.items()) or set(bm.get("pdf_sha256",{}))!=BROCHURE_NAMES):
+        raise ValueError("Incomplete or inconsistent brochure manifest")
+    audit=read_json(source/"LAYOUT-AUDIT.json")
+    if set(audit)!=PDF_NAMES or any(x.get("cover_build_identity")!=info or
+            x.get("current_catalogue_ids")!=current or x.get("planned_catalogue_ids")!=len(future)
+            for x in audit.values()):
+        raise ValueError("Missing matching first-page layout audit")
     if set(m.get("pdf_sha256", {})) != PDF_NAMES:
         raise ValueError("Incomplete documentation set")
     if m.get("approved_cover_ref") != APPROVED_REF or set(m.get("approved_covers", {})) != PDF_NAMES or set(m.get("visuals", {})) != PDF_NAMES:
         raise ValueError("Missing approved photographic cover evidence or visual inventory")
     for name in PDF_NAMES:
         cover=m["approved_covers"][name]
-        if any(not re.fullmatch(r"[a-f0-9]{64}", str(cover.get(k,""))) for k in ("reference_pdf_sha256","bundle_sha256","render_sha256")):
+        if any(not re.fullmatch(r"[a-f0-9]{64}", str(cover.get(k,""))) for k in ("reference_pdf_sha256","bundle_sha256","render_sha256","stamped_render_sha256")):
             raise ValueError("Invalid photographic cover evidence "+name)
         visual=m["visuals"][name]
         min_screens=12 if "Server" in name else 3 if "Architecture" in name else 6
@@ -82,17 +134,22 @@ def collect(source, target, sha, run_id, repository):
     if counts != m.get("role_counts"):
         raise ValueError("Role counts differ")
     # Verify everything before writing any file; never overwrite existing release assets.
-    for name in sorted(PDF_NAMES):
-        p = source / name
-        if p.is_symlink() or not p.is_file() or not 1 <= p.stat().st_size <= 64 * 2**20:
+    for name in sorted(PDF_NAMES|BROCHURE_NAMES):
+        is_manual=name in PDF_NAMES
+        p = source / name if is_manual else source/"brochures"/name
+        if p.is_symlink() or p.parent.is_symlink() or not p.is_file() or not 1 <= p.stat().st_size <= 64 * 2**20:
             raise ValueError("Invalid PDF " + name)
         with p.open("rb") as f:
             if f.read(5) != b"%PDF-":
                 raise ValueError("Not a PDF " + name)
-        if digest(p) != m["pdf_sha256"][name]:
+        if digest(p) != (m if is_manual else bm)["pdf_sha256"][name]:
             raise ValueError("PDF hash mismatch " + name)
+        verify_rendered(p,info,m["approved_covers"][name]["stamped_render_sha256"] if is_manual else None)
     names = {name: source / name for name in PDF_NAMES}
+    names.update({name:source/"brochures"/name for name in BROCHURE_NAMES})
     names[MANIFEST] = manifest
+    names[BROCHURE_MANIFEST] = bm_path
+    names["LAYOUT-AUDIT.json"] = source/"LAYOUT-AUDIT.json"
     names["PLUGIN_READINESS.json"] = ready
     for name in names:
         if (target / name).exists() or (target / name).is_symlink():
@@ -100,7 +157,7 @@ def collect(source, target, sha, run_id, repository):
     for name, p in sorted(names.items()):
         with (target / name).open("xb") as out, p.open("rb") as inp:
             shutil.copyfileobj(inp, out)
-    print("PASS exact-source release documentation:", sha, str(run_id), len(PDF_NAMES), "PDFs")
+    print("PASS exact-source release documentation:", sha, str(run_id), len(PDF_NAMES|BROCHURE_NAMES), "PDFs")
 
 
 def main():

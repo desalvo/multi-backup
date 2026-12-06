@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 SPEC = importlib.util.spec_from_file_location(
     "collector", Path(__file__).resolve().parents[1] / "scripts/ci/collect-operational-docs.py")
@@ -26,6 +27,21 @@ class ReleaseDocsTest(unittest.TestCase):
         self.src.mkdir()
         self.dst.mkdir()
         (self.src / "readiness").mkdir()
+        (self.src / "brochures").mkdir()
+        plan=self.repo/"docs"/"POST_RC_EXPANSION_ROADMAP.json"
+        plan.write_text(json.dumps({"proposals":[{"id":"future","roles":["b-in","r-out"]}]}))
+        self.info={"core_version":"0.1.0","revision":"r445","build":"0.1.0-r445",
+                   "source_sha":SHA,"build_source_date_utc":"2026-12-06","document_date_utc":"2026-12-06",
+                   "scope":"native development source, not a release certification"}
+        # Metadata fixtures use a synthetic repository and minimal PDF bytes.
+        # The real release invocation verifies actual rendered PDF pages with
+        # PyMuPDF; the shared footer tests cover that verifier independently.
+        p=patch.object(COLLECTOR,"expected_build_identity",return_value=self.info)
+        p.start();self.addCleanup(p.stop)
+        p=patch.object(COLLECTOR,"verify_rendered")
+        self.render=p.start();self.addCleanup(p.stop)
+        for name in COLLECTOR.BROCHURE_NAMES:
+            (self.src/"brochures"/name).write_bytes(b"%PDF-1.4\nbrochure fixture")
         (self.inputs / "provider-workflows.json").write_text('{"sample":{}}')
         (self.inputs / "architecture.json").write_text('[{}]')
         (self.inputs / "general-guide.json").write_text('[]')
@@ -33,13 +49,23 @@ class ReleaseDocsTest(unittest.TestCase):
             (self.src / name).write_bytes(b"%PDF-1.4\nfixture")
         self.manifest = {
             "schema": 1, "sha": SHA, "run_id": "123", "providers": 1, "diagrams": 1,
+            "core":"0.1.0","build_identity":dict(self.info),"expansion_providers":0,"expansion_role_counts":{},
+            "planned_post_rc_providers":1,"planned_post_rc_roles":2,"planned_catalogue_total":2,
+            "post_rc_roadmap_sha256":COLLECTOR.digest(plan),
             "approved_cover_ref": COLLECTOR.APPROVED_REF,
-            "approved_covers": {n: {k:"a"*64 for k in ("reference_pdf_sha256","bundle_sha256","render_sha256")} for n in COLLECTOR.PDF_NAMES},
+            "approved_covers": {n: {k:"a"*64 for k in ("reference_pdf_sha256","bundle_sha256","render_sha256","stamped_render_sha256")} for n in COLLECTOR.PDF_NAMES},
             "visuals": {n:{"photographic_inserts":2,"readiness_charts":1,"screenshots":12,"diagrams":21} for n in COLLECTOR.PDF_NAMES},
             "role_counts": {"ready": 2, "planned": 1, "unsupported": 1},
             "inputs": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in self.inputs.glob("*.json")},
             "pdf_sha256": {n: COLLECTOR.digest(self.src / n) for n in COLLECTOR.PDF_NAMES},
         }
+        self.brochure={
+            "schema":1,"sha":SHA,"run_id":"123","providers":1,"roles":3,
+            "planned_post_rc_providers":1,"planned_post_rc_roles":2,"planned_catalogue_total":2,
+            "build_identity":dict(self.info),
+            "pdf_sha256":{n:COLLECTOR.digest(self.src/"brochures"/n) for n in COLLECTOR.BROCHURE_NAMES}}
+        self.audit={n:{"cover_build_identity":dict(self.info),"current_catalogue_ids":1,"planned_catalogue_ids":1}
+                    for n in COLLECTOR.PDF_NAMES}
         self.readiness = {
             "source_sha": SHA, "run_id": "123", "plugin_count": 1,
             "plugins": [{"id":"sample","backup_input":"ready","backup_output":"unsupported",
@@ -49,6 +75,8 @@ class ReleaseDocsTest(unittest.TestCase):
 
     def save(self):
         (self.src / COLLECTOR.MANIFEST).write_text(json.dumps(self.manifest))
+        (self.src/"brochures"/COLLECTOR.BROCHURE_MANIFEST).write_text(json.dumps(self.brochure))
+        (self.src/"LAYOUT-AUDIT.json").write_text(json.dumps(self.audit))
         (self.src / "readiness" / "PLUGIN_READINESS.json").write_text(json.dumps(self.readiness))
 
     def collect(self):
@@ -62,7 +90,32 @@ class ReleaseDocsTest(unittest.TestCase):
     def test_complete_matching_artifact(self):
         self.collect()
         self.assertEqual({p.name for p in self.dst.iterdir()},
-                         COLLECTOR.PDF_NAMES | {COLLECTOR.MANIFEST, "PLUGIN_READINESS.json"})
+                         COLLECTOR.PDF_NAMES|COLLECTOR.BROCHURE_NAMES|{COLLECTOR.MANIFEST,COLLECTOR.BROCHURE_MANIFEST,"LAYOUT-AUDIT.json","PLUGIN_READINESS.json"})
+        self.assertEqual(self.render.call_count,8)
+
+    def test_stale_build(self):
+        self.manifest["build_identity"]["build"]="0.1.0-r1"
+        self.save();self.rejected()
+
+    def test_brochure_mismatched_build(self):
+        self.brochure["build_identity"]["document_date_utc"]="2026-12-05"
+        self.save();self.rejected()
+
+    def test_missing_brochure(self):
+        (self.src/"brochures"/next(iter(COLLECTOR.BROCHURE_NAMES))).unlink()
+        self.rejected()
+
+    def test_missing_footer_audit(self):
+        self.audit.pop(next(iter(COLLECTOR.PDF_NAMES)))
+        self.save();self.rejected()
+
+    def test_invalid_rendered_footer(self):
+        self.render.side_effect=ValueError("Invalid visible footer")
+        self.rejected()
+
+    def test_roadmap_mismatch(self):
+        self.brochure["planned_catalogue_total"]=999
+        self.save();self.rejected()
 
     def test_stale_source(self):
         self.manifest["sha"] = "b" * 40

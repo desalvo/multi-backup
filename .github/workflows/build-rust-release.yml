@@ -55,7 +55,9 @@ jobs:
           test "$(find release -maxdepth 1 -name '*.pkg' | wc -l)" -eq 2
           test "$(find release -maxdepth 1 -name '*.exe' | wc -l)" -ge 2
           python3 -m unittest discover -s tests -p test_operational_docs_release.py -v
-          python3 scripts/ci/collect-operational-docs.py --source collected/documentation --target release --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
+          python3 -m venv .release-docs-venv
+          .release-docs-venv/bin/pip install --disable-pip-version-check 'pymupdf>=1.24,<2'
+          .release-docs-venv/bin/python scripts/ci/collect-operational-docs.py --source collected/documentation --target release --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
           (cd release && sha256sum -- * > SHA256SUMS)
           python3 scripts/make-release-manifest.py release early-release "$GITHUB_SHA"
       - name: Publish rolling preview, replacing legacy release assets only AFTER verification

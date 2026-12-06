@@ -10,23 +10,23 @@ ROOT=Path(__file__).resolve().parents[1]
 BAND=8*72/25.4
 NAVY=(20/255,45/255,66/255)
 
-def git(*args):
-    return subprocess.check_output(["git",*args],cwd=ROOT,text=True).strip()
+def git(*args,root=ROOT):
+    return subprocess.check_output(["git",*args],cwd=root,text=True).strip()
 
-def identity(sha=None,document_date=None):
-    head=git("rev-parse","HEAD")
+def identity(sha=None,document_date=None,*,root=ROOT):
+    head=git("rev-parse","HEAD",root=root)
     sha=sha or head
     if not re.fullmatch(r"[a-f0-9]{40}",sha) or sha!=head:
         raise ValueError("Documentation source must equal the checked-out full Git SHA")
-    status=git("show",sha+":docs/DEVELOPMENT_STATUS.md")
+    status=git("show",sha+":docs/DEVELOPMENT_STATUS.md",root=root)
     match=re.match(r"## (r[0-9]+)\b",status)
     if not match:
         raise ValueError("Missing canonical development build revision")
     revision=match.group(1)
-    core=tomllib.loads(git("show",sha+":rust/Cargo.toml"))["package"]["version"]
+    core=tomllib.loads(git("show",sha+":rust/Cargo.toml",root=root))["package"]["version"]
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+",core):
         raise ValueError("Unexpected core version")
-    source_date=datetime.fromtimestamp(int(git("show","-s","--format=%ct",sha)),timezone.utc).date().isoformat()
+    source_date=datetime.fromtimestamp(int(git("show","-s","--format=%ct",sha,root=root)),timezone.utc).date().isoformat()
     generated=document_date or datetime.now(timezone.utc).date().isoformat()
     if date.fromisoformat(generated).isoformat()!=generated or generated<source_date:
         raise ValueError("Invalid document date")

@@ -145,7 +145,7 @@ jobs:
           python3 scripts/ci/check-dynamic-migration.py --catalog /tmp/mb-compiled-catalog.json > documentation/dynamic-migration-status.json
       - name: Test release assembly with this generated PDF set and negative fixtures
         run: |
-          python3 -m unittest discover -s tests -p test_operational_docs_release.py -v
+          .docs-venv/bin/python -m unittest discover -s tests -p test_operational_docs_release.py -v
           mkdir /tmp/mb-doc-release
           .docs-venv/bin/python scripts/ci/collect-operational-docs.py --source documentation --target /tmp/mb-doc-release --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
       - name: Retain failed layout or qualification evidence for repair (never publish)
