@@ -175,6 +175,16 @@ echo 'PASS genuine PBS VM image B-In and offline byte-identical recovery with ne
 echo 'PASS genuine PBS datastore encrypted archive B-Out/R-In, distinct non-admin principals and independent restore'
 
 if test "${MB_SIGNED_PBS_LAB:-0}" = 1;then
+# The broker copies the library to a private tempfile directory before
+# dlopen. Docker's /tmp tmpfs is normally noexec. Keep /tmp protected;
+# provide a private executable directory on the disposable container layer.
+install -d -m 0700 /var/lib/mb-signed-runtime
+export TMPDIR=/var/lib/mb-signed-runtime
+/usr/local/bin/multi-backup-plugin-host /usr/local/bin/libmulti_backup_plugin_pbs.so || {
+  echo 'FAIL exact PBS direct ABI probe before broker (loader or process protection)' >&2
+  ldd /usr/local/bin/libmulti_backup_plugin_pbs.so >&2 || :
+  exit 1
+}
 # Exercise the exact signed module against the same genuine isolated PBS,
 # distinct from the static baseline. No alternate execution path.
 MB_TASK_ID=pbs;MB_TASK_HOST=/usr/local/bin/multi-backup-plugin-host;MB_TASK_ROOT="$D/signed"

@@ -9,17 +9,20 @@ mod common;
 #[cfg(target_os="linux")]
 mod write;
 #[cfg(target_os="linux")]
+mod guards;
+#[cfg(target_os="linux")]
 mod linux{
     use super::*;
     use super::common as c;
-    use multi_backup_core::{cloud_drive,https_object,icloud_drive,protected_config};
+    use multi_backup_core::{cloud_drive,https_object,protected_config};
+    use crate::guards as icloud_drive;
     use serde::Deserialize;
     use serde_json::json;
     use sha2::{Digest,Sha256};
-    use std::{fs::{self,File},io::{Cursor,Read},path::{Path,PathBuf},process::{Command,Stdio}};
+    use std::{fs::{self,File},io::{Cursor,Read},os::unix::fs::PermissionsExt,path::{Path,PathBuf},process::{Command,Stdio}};
     use zeroize::Zeroizing;
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
-    struct Profile{provider:String,access:String,config:PathBuf,config_sha256:String}
+    struct Profile{provider:String,access:String,config:PathBuf,config_sha256:String,ram_stage:PathBuf}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct Request{profile:PathBuf,remote:String,bytes:u64,sha256:String,destination:PathBuf,
         recipient:Option<String>,identity:Option<PathBuf>}
@@ -40,12 +43,15 @@ mod linux{
         // credential path by rclone, no ambient rclone or proxy overrides,
         // no persistent write-back of refreshed Apple session credentials.
         let work=tempfile::tempdir_in(parent)?;
+        fs::set_permissions(work.path(),fs::Permissions::from_mode(0o700))?;c::private_dir(work.path())?;
         let conf=work.path().join("rclone.conf");
         c::write_new(&conf,config)?;
         icloud_drive::config_guard(&conf)?;
-        let mut child=Command::new("/usr/bin/rclone")
+        let mut child=Command::new("/usr/bin/timeout")
             .env_clear().env("PATH","/usr/bin:/bin").env("HOME",work.path()).env("LC_ALL","C")
-            .arg("--config").arg(&conf).args(["--no-check-certificate=false","--disable-http2",
+            .env("XDG_CACHE_HOME",work.path()).env("XDG_CONFIG_HOME",work.path())
+            .args(["--kill-after=5s","60s","/usr/bin/rclone","--config"]).arg(&conf)
+            .arg("--cache-dir").arg(work.path().join("cache")).args(["--no-check-certificate=false","--disable-http2",
                 "--contimeout","10s","--timeout","30s","--retries","1","--low-level-retries","1","cat",remote])
             .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
         let mut data=Zeroizing::new(Vec::with_capacity(bytes as usize));
@@ -80,9 +86,16 @@ mod linux{
         if let Some(i)=r.identity.as_deref(){
             c::parent(i)?;let _key=Zeroizing::new(protected_config::read_owner_only(i,65536)?);
         }
+        if [&p.config,&r.profile,&r.destination].iter().any(|v|v.starts_with(&p.ram_stage))||
+            r.identity.as_ref().is_some_and(|v|v.starts_with(&p.ram_stage)){
+            return Err("Separate private RAM credential stage required".into());
+        }
+        let proof=c::ram_proof(&p.ram_stage)?;
         let sha=cloud_drive::backup_digest(&r.sha256)?;
-        let data=read_pinned(&cfg,&r.remote,r.bytes,&sha,dir)?;
-        let second=read_pinned(&cfg,&r.remote,r.bytes,&sha,dir)?;
+        let data=read_pinned(&cfg,&r.remote,r.bytes,&sha,&p.ram_stage)?;
+        if c::ram_proof(&p.ram_stage)?!=proof{return Err("RAM stage changed".into());}
+        let second=read_pinned(&cfg,&r.remote,r.bytes,&sha,&p.ram_stage)?;
+        if c::ram_proof(&p.ram_stage)?!=proof{return Err("RAM stage changed".into());}
         if data.as_slice()!=second.as_slice(){return Err("Independent iCloud read differs".into());}
         drop(second);
         let stage=tempfile::tempdir_in(dir)?;

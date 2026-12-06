@@ -14,9 +14,13 @@ mod linux{
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct RbdRestore{access:PathBuf,root:PathBuf,identity:PathBuf,id:String,pool:String,image:String,confirm:String}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
-    struct RbdExport{access:PathBuf,recovery_access:PathBuf,source:PathBuf,identity:PathBuf,recipient:String,pool:String,image:String,confirm:String}
+    struct RbdExport{access:PathBuf,recovery_access:PathBuf,source:PathBuf,identity:PathBuf,recipient:String,pool:String,image:String,confirm:String,#[serde(default)]max_transfer_bps:Option<u64>}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
-    struct RbdRecover{access:PathBuf,pin:PathBuf,identity:PathBuf,destination:PathBuf,confirm:String}
+    struct RbdRecover{access:PathBuf,pin:PathBuf,identity:PathBuf,destination:PathBuf,confirm:String,#[serde(default)]max_transfer_bps:Option<u64>}
+    fn transfer_limits(rate:Option<u64>)->Result<multi_backup_core::execution_policy::ExecutionLimits>{
+        if rate==Some(0){return Err("Positive transfer rate required".into());}
+        Ok(multi_backup_core::execution_policy::ExecutionLimits{max_transfer_bytes_per_sec:rate,..limits()})
+    }
     fn ceph(path:&Path,root:&Path,key:&Path)->Result<rbd_native::CephAccess>{
         c::parent(path)?;let a=rbd_native::CephAccess::load(path)?;
         secret(&a.conf)?;secret(&a.keyring)?;
@@ -34,14 +38,14 @@ mod linux{
             ("rbd",2)=>{
                 let r:RbdExport=serde_json::from_slice(body)?;scope(&r.source,&r.identity,&[&r.access,&r.recovery_access])?;
                 let a=ceph(&r.access,&r.source,&r.identity)?;let b=ceph(&r.recovery_access,&r.source,&r.identity)?;
-                let p=rbd_native::backup_archive_scoped(&r.source,&r.pool,&r.image,&r.confirm,&r.recipient,&r.identity,&limits(),&a,&b)?;
+                let p=rbd_native::backup_archive_scoped(&r.source,&r.pool,&r.image,&r.confirm,&r.recipient,&r.identity,&transfer_limits(r.max_transfer_bps)?,&a,&b)?;
                 Ok(json!({"plugin":id,"direction":"b-out","encrypted":true,"create_only":true,"readback_verified":true,"pin":p}))
             }
             ("rbd",3)=>{
                 let r:RbdRecover=serde_json::from_slice(body)?;new_dest(&r.destination,&r.identity,&r.confirm,id)?;
                 let a=ceph(&r.access,&r.destination,&r.identity)?;c::parent(&r.pin)?;disjoint(&r.destination,&[&r.pin])?;
                 let p=rbd_native::ArchivePin::load(&r.pin)?;
-                let n=publish_new(&r.destination,|stage|rbd_native::restore_archive_scoped(&p,&r.identity,stage,&limits(),&a))?;
+                let n=publish_new(&r.destination,|stage|rbd_native::restore_archive_scoped(&p,&r.identity,stage,&transfer_limits(r.max_transfer_bps)?,&a))?;
                 Ok(json!({"plugin":id,"direction":"r-in","members":n,"verified":true,"create_only":true}))
             }
             ("rbd",4)=>{

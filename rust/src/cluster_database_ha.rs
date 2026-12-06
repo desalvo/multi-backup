@@ -45,10 +45,14 @@ impl Policy{
     pub fn promotion_candidate(&self,replicas:&[Replica],old_primary_fenced:bool,quorum:bool)->Res<Option<String>>{
         self.validate()?;
         if !old_primary_fenced||!quorum{return Ok(None);}
+        if replicas.len()>4096{return Err("Too many authenticated replica observations".into());}
         let mut nodes=BTreeSet::new();
         for r in replicas{
-            if r.node.is_empty()||!nodes.insert(&r.node){return Err("Invalid/duplicate replica identity".into());}
+            if r.node.is_empty()||r.node.len()>128||r.node.chars().any(char::is_control)||!nodes.insert(&r.node){return Err("Invalid/duplicate replica identity".into());}
         }
+        // A second possibly writable standby must block the whole election,
+        // not merely be filtered out as an ineligible candidate.
+        if replicas.iter().any(|r|!r.in_recovery||!r.writer_fenced){return Ok(None);}
         Ok(replicas.iter().filter(|r|self.join_state(r).ok()==Some(JoinState::ReadyLearner))
            .max_by(|a,b|a.replay_lsn.cmp(&b.replay_lsn).then_with(||b.node.cmp(&a.node))).map(|r|r.node.clone()))
     }
@@ -72,6 +76,15 @@ mod tests{
         assert_eq!(p.promotion_candidate(&r,true,false).unwrap(),None);
         assert_eq!(p.promotion_candidate(&r,true,true).unwrap(),Some("b".into()));
         assert_eq!(p.promotion_candidate(&r[..1],true,true).unwrap(),None);
+    }
+    #[test]fn unsafe_nonwinning_replica_blocks_promotion(){
+        let p=policy();let good=replica("good",110);let mut unsafe_replica=replica("unsafe",80);
+        unsafe_replica.writer_fenced=false;
+        assert_eq!(p.promotion_candidate(&[good.clone(),unsafe_replica.clone()],true,true).unwrap(),None);
+        unsafe_replica.writer_fenced=true;unsafe_replica.in_recovery=false;
+        assert_eq!(p.promotion_candidate(&[good,unsafe_replica],true,true).unwrap(),None);
+        let invalid=replica("bad\nname",120);
+        assert!(p.promotion_candidate(&[invalid],true,true).is_err());
     }
 }
 
@@ -155,6 +168,9 @@ pub fn plan_copies(config:&CopyPolicy,registry:&Registry,db:&Policy,primary:&str
     if sync_nodes.iter().any(|n|!by_node.get(n).is_some_and(|o|o.existing_standby)){
         return Err("Synchronous node not an observed standby".into());
     }
+    // A missing enrolled member cannot be assumed absent or fenced. No
+    // seed, catch-up or retirement actions on an incomplete membership view.
+    if by_node.len()+1!=registry.servers.len(){plan.blocked=Some("membership_observation_incomplete");return Ok(plan);}
     if config.total_copies>registry.servers.len(){
         plan.blocked=Some("desired_exceeds_membership");return Ok(plan);
     }
@@ -224,6 +240,13 @@ mod copy_tests{
             assert!(plan.seed_or_catch_up.is_empty()&&plan.retirement_candidates.is_empty());
         }
         assert!(plan_copies(&p,&r,&db,"n1",&base,&["unknown".into()].into()).is_err());
+    }
+    #[test]fn missing_member_blocks_reconciliation(){
+        let r=registry();let p=CopyPolicy::default();let db=db();
+        let observed=vec![node("n2",true,100),node("n3",true,100),node("n4",true,100)];
+        let plan=plan_copies(&p,&r,&db,"n1",&observed,&["n3".into()].into()).unwrap();
+        assert_eq!(plan.blocked,Some("membership_observation_incomplete"));
+        assert!(plan.seed_or_catch_up.is_empty()&&plan.retirement_candidates.is_empty());
     }
     #[test]fn scale_up_and_down_without_unsafe_retirement(){
         let r=registry();let p=CopyPolicy::default();let db=db();

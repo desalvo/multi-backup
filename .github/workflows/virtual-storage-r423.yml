@@ -1,7 +1,7 @@
 name: r423 exact independent virtual-storage contract
 on:
   push:
-    branches: ['feature/r423-independent-virtual-storage']
+    branches: ['feature/r423-independent-virtual-storage','feature/r425-publication-ha']
     paths:
       - 'rust/plugins/**'
       - 'rust/tests/dynamic_plugins.rs'

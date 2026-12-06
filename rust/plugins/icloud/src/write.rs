@@ -2,7 +2,8 @@
 //! Requires an independently isolated single writer namespace and a
 //! persistent local attempt journal. Broker admission remains disabled.
 use crate::{common as c,Result};
-use multi_backup_core::{cloud_drive,https_object,icloud_drive,protected_config};
+use multi_backup_core::{cloud_drive,https_object,protected_config};
+use crate::guards as icloud_drive;
 use serde::Deserialize;
 use serde_json::{json,Value};
 use sha2::{Digest,Sha256};

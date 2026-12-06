@@ -116,15 +116,14 @@ fi
 if [ "${MB_RBD_LAB:-0}" = 1 ];then
   kubectl -n rook-ceph cp "$ROOT/tests/cephfs/rook-real-rbd-r195.sh" \
     mb-ci-cephfs-client:/tmp/rbd-acceptance.sh
-  if [ "${MB_SIGNED_RBD_LAB:-0}" = 1 ];then
+  test "${MB_SIGNED_RBD_LAB:-0}" = 1 || { echo "FAIL retired RBD requires signed lab" >&2; exit 1; }
+  {
     kubectl -n rook-ceph exec mb-ci-cephfs-client -- bash -lc 'command -v openssl >/dev/null || dnf -y install openssl'
     kubectl -n rook-ceph cp "$ROOT/rust/target/debug/multi-backup-plugin-host" mb-ci-cephfs-client:/usr/local/bin/multi-backup-plugin-host
     kubectl -n rook-ceph cp "$ROOT/rust/target/release/libmulti_backup_plugin_rbd.so" mb-ci-cephfs-client:/tmp/libmulti_backup_plugin_rbd.so
     kubectl -n rook-ceph cp "$ROOT/scripts/ci/signed-task-fixture.sh" mb-ci-cephfs-client:/tmp/signed-task-fixture.sh
     kubectl -n rook-ceph exec mb-ci-cephfs-client -- env MB_SIGNED_RBD_LAB=1 bash /tmp/rbd-acceptance.sh
-  else
-    kubectl -n rook-ceph exec mb-ci-cephfs-client -- bash /tmp/rbd-acceptance.sh
-  fi
+  }
 fi
 if [ "${MB_FSMETA_LAB:-0}" = 1 ];then
   kubectl -n rook-ceph cp "$ROOT/tests/cephfs/rook-real-metadata-r196.sh" \

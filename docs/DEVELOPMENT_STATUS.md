@@ -1,3 +1,13 @@
+## r425 — shared atomic publication across nine providers and HA fail-closed decisions
+
+- r424 Rust focused 47588399172, signed package matrix 47588399177, source-bound documentation 47588399179 PASS. All 90 Preview roles have valid exact source pins; no new READY or production promotion. PBS static baseline PASS; signed install probe rejected, investigate noexec tmpfs. Remaining r424 workflows still running at preparation.
+- Unify SAN, virtual storage and service local recovery publication (RBD, PBS, Proxmox, GitHub, WORM, iSCSI, FC, LVM, NVMe-oF) in one shared implementation. Pin parent, stage and recovered mount IDs; reject nested mount crossings, symlinks, hardlinks and nonregular entries; bounded recursive file/directory sync; atomic no-replace publication. Retain suspicious private stage on validation error rather than traversing a possible foreign mount during cleanup. Add collision, parent replacement and nonregular member tests.
+- HA decision model now denies promotion if any observed standby is potentially writable/unfenced, even when not selected; deny reconciliation actions when enrolled membership observation is incomplete. Add negative tests. Actual physical failover and fencing remain unqualified.
+- iCloud read/write adapters use module-local config/path validation. Signed reads require new profile field ram_stage: canonical owner-private ramfs or tmpfs noswap, disjoint from inputs/output. Bound rclone invocation, fresh isolated RAM config/cache per read, verify RAM stage identity. Signed write admission stays denied; real Apple account and OpenAFS cell evidence unavailable.
+- PBS lab uses private executable filesystem directory as broker TMPDIR, keeps /tmp noexec, exact direct ABI preflight with sanitized diagnostic. No production host protections weakened.
+- r424 exact genuine RBD 47588399168/145888760598 PASS all four signed roles with distinct scoped CephX and independent bytes. Retire all four static RBD entrypoints with source-compatible terminal tombstones, preserve optional archive rate, require signed module in real lab, verify all old commands deny with specific retired reason and no side effects. Exact r425 new gate pending.
+- 284/284 candidate roles; 280/284 admitted; 64/90 no operational static bridge; 26 remaining; 160/284 scoped READY; 0 production-qualified. No RC or main merge. Source-bound evidence pins remain unchanged.
+
 ## r424 — reconcile 90 Preview roles, correct real labs, isolate signed GitHub execution
 
 - r423 30/33 workflows PASS; all 14 dynamic contract jobs and package matrix 47575950044/145852748397 PASS (180 packages, 560 negative dispatches), Rust focused PASS. Offline PVE/PBS exact byte recovery and no-replace 47575950036/145849177621 PASS. No production promotion.

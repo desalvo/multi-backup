@@ -3,7 +3,7 @@ on:
   workflow_call:
   workflow_dispatch:
   push:
-    branches: ['feature/rc-provider-r251','feature/r423-independent-virtual-storage']
+    branches: ['feature/rc-provider-r251','feature/r423-independent-virtual-storage','feature/r425-publication-ha']
     paths:
       - '.github/workflows/pbs-archive-live-r251.yml'
       - 'scripts/ci/pbs-archive-live-r251.sh'

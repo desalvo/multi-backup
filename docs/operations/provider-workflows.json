@@ -386,21 +386,20 @@
   "rbd": {
     "it": {
       "source": "Snapshot RBD immutabile con ID numerico, FSID/pool/image, dimensione e hash indipendente. r345: profilo Ceph privato con FSID, client non amministrativo, conf e keyring owner-only, ruolo snapshot-read/archive-write/archive-read/restore-write; messenger secure obbligatorio. Nessuna credenziale ambientale.",
-      "backup": "Esporta snapshot intero in age; oppure crea immagine archivio ciphertext nuova con FSID e nome fissati. Il bridge firmato importa snapshot fissato nello store e riesegue l'attestazione prima della pubblicazione; B-Out richiede due principal Ceph distinti sullo stesso FSID per scrittura e readback.",
-      "restore": "Recupera da store verso nuova immagine RBD con conferma pool/nome; oppure da immagine archivio con ricevuta; readback. R-In: ricevuta immagine/FSID, nuovo percorso e profilo archive-read; R-Out: NEW-RBD:FSID:pool/image, solo nuova immagine; verifica byte/hash. Collaudo dinamico reale da completare.",
+      "backup": "Solo modulo firmato rbd: B-In con snapshot e hash fissati; B-Out crea immagine archivio ciphertext nuova con due principal Ceph distinti. max_transfer_bps facoltativo nel JSON firmato. Comandi statici ritirati.",
+      "restore": "R-In con ricevuta immagine/FSID, nuovo percorso e profilo archive-read; R-Out con NEW-RBD:FSID:pool/image. Verifica indipendente dei byte. Tutti e quattro i ruoli firmati verificati nella CI reale r424 47588399168; nuova verifica r425 in corso. Nessun boot guest certificato.",
       "retention": "Conserva ID snapshot, FSID, ricevuta; retention store non rimuove snapshot Ceph; niente diff/CBT."
     },
     "en": {
       "source": "Immutable RBD snapshot, numeric ID, FSID/pool/image, independent size/hash. r345: private Ceph profile with FSID, non-admin client, owner-only conf/keyring, snapshot-read/archive-write/archive-read/restore-write role; secure messenger required. No ambient credentials.",
-      "backup": "Export full snapshot into age; or create new ciphertext archive image with pinned FSID/name. Signed bridge imports pinned snapshot into store and reattests before publication; B-Out requires separate Ceph write and readback principals on same FSID.",
-      "restore": "Recover from store to new RBD image with pool/name confirmation or from archive receipt; readback. R-In: pinned image/FSID receipt, new path and archive-read profile; R-Out: NEW-RBD:FSID:pool/image, new image only, verified bytes/hash. Genuine signed field acceptance remains pending.",
+      "backup": "Signed rbd module only: B-In with pinned snapshot and hash; B-Out creates new ciphertext archive image with separate Ceph principals. Optional max_transfer_bps in signed request JSON. Static commands retired.",
+      "restore": "R-In with pinned image/FSID receipt, new path and archive-read profile; R-Out with NEW-RBD:FSID:pool/image. Independent byte readback. All four signed roles passed real r424 CI 47588399168; r425 retirement acceptance pending. No guest boot certification.",
       "retention": "Preserve snapshot ID, FSID and receipt; store retention does not remove Ceph snapshots; no diff/CBT."
     },
     "commands": [
-      "rbd-snapshot-backup",
-      "rbd-restore-new",
-      "rbd-output-backup",
-      "rbd-output-restore"
+      "dynamic-install",
+      "dynamic-execute",
+      "storage verify-chain"
     ]
   },
   "iscsi": {

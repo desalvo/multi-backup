@@ -94,7 +94,7 @@ def main():
     assert allow is not None
     ids=set(re.findall(r'"([a-z0-9-]+)"',allow.group(1)))
     retired_aliases={p["id"] for p in actual if p.get("retired_legacy_admission_alias") is True}
-    assert retired_aliases=={"ovirt","vmware","kubernetes","ssh"}
+    assert retired_aliases=={"ovirt","vmware","kubernetes","ssh","rbd"}
     ovirt=next(p for p in actual if p["id"]=="ovirt")
     assert ovirt["static_execution_removed"] is True and ovirt["migration"]=="dynamic_candidate"
     # Exact terminal compatibility tombstone, no operational implementation.
@@ -128,6 +128,13 @@ def main():
     assert "mod resources;" in (ROOT/"rust/plugins/kubernetes/src/lib.rs").read_text()
     assert "multi_backup_core::cluster_resources" not in (ROOT/"rust/plugins/kubernetes/src/adapter.rs").read_text()
     assert "pub fn restore_services_scoped(" in (ROOT/"rust/plugins/kubernetes/src/resources.rs").read_text()
+    rbd=next(p for p in actual if p["id"]=="rbd")
+    assert rbd["static_execution_removed"] and rbd["migration"]=="dynamic_candidate"
+    rt=(ROOT/"rust/src/rbd_native.rs").read_text()
+    assert "Static RBD execution retired" in rt
+    assert all(x not in rt for x in ("Store::","Command::","fs::","fn ceph_command","archive::","fn output"))
+    assert rt.count("Err(RETIRED.into())")==11
+    assert "max_transfer_bps" in (ROOT/"rust/plugins/rbd/src/adapter.rs").read_text()
     # Module-local provider execution is a prerequisite, not proof of bridge retirement.
     shared_virtual=(ROOT/"rust/plugins/virtual-storage-common/adapter.rs").read_text()
     assert all(x not in shared_virtual for x in ("rbd_native","pve_media","pve_archive","pbs_native","virtualization_inventory"))
@@ -197,7 +204,9 @@ def main():
     units=("iscsi_snapshot","fc_snapshot","lvm_snapshot","nvmeof_snapshot","block_archive")
     signed=(san/"adapter.rs").read_text()
     assert "use crate::{block_archive,fc_snapshot,iscsi_snapshot,lvm_snapshot,nvmeof_snapshot};" in signed
-    assert "libc::RENAME_NOREPLACE" in signed and "fn publish_new" in signed
+    assert 'use super::publication::publish_new;' in signed and 'virtual-storage-common/adapter.rs' in signed
+    assert "fn publish_new" not in signed and "libc::RENAME_NOREPLACE" in shared_virtual
+    assert "fn sync_tree(" in shared_virtual and "fn mount_id(" in shared_virtual and "stage.keep()" in shared_virtual
     for unit in units:
         src=(san/(unit+".rs")).read_text()
         assert "multi_backup_core::"+unit not in signed
