@@ -94,7 +94,7 @@ impl Policy{
                 a.roles.is_empty()||a.roles.len()>5||
                 a.roles.iter().any(|r|!matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out"|"r-out-raw"))||
                 (a.roles.iter().any(|r|r=="r-out-raw")&&
-                 (!matches!(name.as_str(),"fc"|"nvmeof"|"lvm")||!a.roles.iter().any(|r|r=="r-out")))||
+                 (!matches!(name.as_str(),"fc"|"nvmeof"|"lvm"|"iscsi")||!a.roles.iter().any(|r|r=="r-out")))||
                 a.roles.iter().collect::<BTreeSet<_>>().len()!=a.roles.len(){
                 return Err("Invalid explicit module approval".into());
             }
@@ -109,7 +109,7 @@ impl Policy{
             .is_some_and(|s|s=="raw-restore-v1");
         if !raw{return Ok(());}
         if service_pinned||role!=crate::dynamic_task::Role::RestoreOutput||
-            !matches!(plugin,"fc"|"nvmeof"|"lvm")||
+            !matches!(plugin,"fc"|"nvmeof"|"lvm"|"iscsi")||
             !self.approved.get(plugin).is_some_and(|a|a.roles.iter().any(|r|r=="r-out-raw")){
             return Err("Explicit local raw restore authority required; scheduled raw recovery denied".into());
         }

@@ -9,6 +9,8 @@ type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 #[cfg(target_os="linux")]
 #[path="../virtual-storage-common/adapter.rs"]mod publication;
 #[cfg(target_os="linux")]
+#[path="iscsi_new_lun.rs"]mod iscsi_new_lun;
+#[cfg(target_os="linux")]
 mod linux{
     use super::*;
     use crate::adapter::common as c;
@@ -36,6 +38,12 @@ mod linux{
         separate(&r.root,&[&r.identity,&r.profile])?;validate_id(&r.id)?;
         let limit=limits(r.max_transfer_bps)?;limit.validate()?;
         let receipt=match id{
+            "iscsi"=>{
+                let target=super::iscsi_new_lun::Profile::load(&r.profile)?;
+                c::private_dir(&target.backing_dir)?;
+                separate(&target.backing_dir,&[&r.root,&r.identity,&r.profile])?;
+                serde_json::to_value(super::iscsi_new_lun::create_and_restore(&r.root,&r.identity,&r.id,&target,&r.confirm,&limit)?)?
+            },
             "fc"=>serde_json::to_value(fc_snapshot::restore_blank_lun(&r.root,&r.identity,&r.id,&fc_snapshot::FcDevice::load(&r.profile)?,&r.confirm,&limit)?)?,
             "nvmeof"=>serde_json::to_value(nvmeof_snapshot::restore_blank_namespace(&r.root,&r.identity,&r.id,&nvmeof_snapshot::NvmeDevice::load(&r.profile)?,&r.confirm,&limit)?)?,
             "lvm"=>serde_json::to_value(lvm_snapshot::restore_new_lv(&r.root,&r.identity,&r.id,&lvm_snapshot::NewLv::load(&r.profile)?,&r.confirm,&limit)?)?,

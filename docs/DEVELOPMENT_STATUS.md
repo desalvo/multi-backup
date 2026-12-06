@@ -1,3 +1,9 @@
+## r437 — signed local iSCSI TGT provisioning candidate
+
+- Migrate local TGT new-LUN recovery into the signed SAN module with explicit local r-out-raw approval and exact NEW-LOCAL-TGT confirmation. Keep legacy provisioning until exact real acceptance. Root-private backing directory, distinct source IQN, create-only backing, pinned target inventory and descriptor, full blank check, exclusive block descriptor through readback, retention lease, throttled write/readback and no automatic target deletion after ambiguous failure. Local loopback only, no remote fabric or CHAP/multipath qualification.
+- Genuine iSCSI lab now exercises denied ordinary approval and wrong confirmation, signed successful local provisioning, independent backing bytes and duplicate denial. FC physical qualification remains open; LVM retirement awaiting exact CI.
+- Counts unchanged from r436: 284/284 candidate roles, 280/284 admitted, 66/90 static-free candidates, 24 bridges, 160/284 historical scoped READY, 90 historical Preview, 0 production qualified. No production promotion or main merge.
+
 ## r436 — retire final LVM provider execution and preserve signed FC-backed profile scope
 
 - r434 final 29/32 PASS, 3 superseded/cancelled, no failures. Genuine LVM2 signed raw and four-role acceptance 47654599987 PASS. r435 real NVMe 47655401762 PASS after complete retirement, and real iSCSI 47655401714 PASS; 10/13 successful, 2 running, documentation gate fails on historical exact source evidence after successful PDF generation and layout/terminology check.

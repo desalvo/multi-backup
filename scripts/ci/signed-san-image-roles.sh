@@ -20,7 +20,7 @@ case "$ACTION" in
   mb_sign_fixture "$ID" "rust/target/release/libmulti_backup_plugin_$ID.so" "$MB_TASK_ROOT" '["b-in","r-out"]'
   ;;
  authorize-raw)
-  case "$ID" in nvmeof|lvm) ;; *) exit 2;; esac
+  case "$ID" in iscsi|nvmeof|lvm) ;; *) exit 2;; esac
   jq --arg id "$ID" '.approved[$id].roles += ["r-out-raw"]' "$MB_TASK_ROOT/policy.json" > "$MB_TASK_ROOT/raw-policy.json"
   chmod 600 "$MB_TASK_ROOT/raw-policy.json"
   mv "$MB_TASK_ROOT/raw-policy.json" "$MB_TASK_ROOT/policy.json"

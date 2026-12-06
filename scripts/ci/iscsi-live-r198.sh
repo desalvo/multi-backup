@@ -80,19 +80,25 @@ if signed backup "$S/source.json" "$WORK/store" "$S/identity" bad-writable >/dev
  echo "FAIL: writable LUN accepted" >&2;exit 1
 fi
 sudo blockdev --setro "$DEV"
-mkdir -p "$WORK/new-lun"
-sudo "$CLI" plugins iscsi-restore-new-tgt --root "$WORK/store" \
- --identity "$WORK/identity" --id "$SNAP" --backing-dir "$WORK/new-lun" \
- --target-iqn "iqn.2026-11.example.invalid:mb-new-lun" --target-id 10001 \
- --json > "$WORK/new-lun.json"
-jq -e '.created_new_lun==true and .verified_remote_block_readback==true and .bytes==8388608 and .remote_san_certified==false' "$WORK/new-lun.json"
-test -b "$(readlink -f /dev/disk/by-path/ip-127.0.0.1:3260-iscsi-iqn.2026-11.example.invalid:mb-new-lun-lun-1)"
-sudo cmp "$WORK/lun.img" "$WORK/new-lun/mb-new-lun-10001.img"
-if sudo "$CLI" plugins iscsi-restore-new-tgt --root "$WORK/store" \
- --identity "$WORK/identity" --id "$SNAP" --backing-dir "$WORK/new-lun" \
- --target-iqn "iqn.2026-11.example.invalid:mb-new-lun" --target-id 10001 >/dev/null 2>&1;then
- echo 'FAIL: existing iSCSI target accepted duplicate restore' >&2;exit 1
+sudo mkdir -m 700 "$S/new-lun"
+NEW_IQN="iqn.2026-11.example.invalid:mb-new-lun"
+CONFIRM="NEW-LOCAL-TGT:$NEW_IQN:10001:$S/new-lun"
+jq -n --arg d "$S/new-lun" --arg q "$NEW_IQN" '{backing_dir:$d,target_iqn:$q,target_id:10001}' > "$WORK/new-target.json"
+sudo install -m 600 "$WORK/new-target.json" "$S/new-target.json"
+if signed raw "$WORK/store" "$S/identity" "$SNAP" "$S/new-target.json" "$CONFIRM" >/dev/null 2>&1;then echo 'FAIL raw without separate approval';exit 1;fi
+test ! -L "/dev/disk/by-path/ip-127.0.0.1:3260-iscsi-$NEW_IQN-lun-1"
+signed authorize-raw
+if signed raw "$WORK/store" "$S/identity" "$SNAP" "$S/new-target.json" wrong >/dev/null 2>&1;then echo 'FAIL wrong raw confirmation';exit 1;fi
+sudo test ! -e "$S/new-lun/mb-new-lun-10001.img"
+signed raw "$WORK/store" "$S/identity" "$SNAP" "$S/new-target.json" "$CONFIRM" > "$WORK/new-lun-signed.json"
+jq -e '.block_device_written and .verified and .receipt.created_new_lun and .receipt.verified_remote_block_readback and .receipt.bytes==8388608 and (.receipt.remote_san_certified|not)' "$WORK/new-lun-signed.json"
+jq '.receipt' "$WORK/new-lun-signed.json" > "$WORK/new-lun.json"
+test -b "$(readlink -f /dev/disk/by-path/ip-127.0.0.1:3260-iscsi-$NEW_IQN-lun-1)"
+sudo cmp "$WORK/lun.img" "$S/new-lun/mb-new-lun-10001.img"
+if signed raw "$WORK/store" "$S/identity" "$SNAP" "$S/new-target.json" "$CONFIRM" >/dev/null 2>&1;then
+ echo 'FAIL existing signed iSCSI target accepted duplicate restore' >&2;exit 1
 fi
+sudo cmp "$WORK/lun.img" "$S/new-lun/mb-new-lun-10001.img"
 echo "PASS real NEW iSCSI LUN B-Out over kernel SCSI with independent SHA256 device readback"
 echo "PASS real iSCSI target and kernel initiator, pinned read-only LUN and age backup, offline NEW-image restore, negative tests"
 
