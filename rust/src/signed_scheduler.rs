@@ -122,18 +122,25 @@ fn persist(path:&Path,state:&State)->Res<()>{
  file.persist(path).map_err(|e|e.error)?;
  File::open(parent)?.sync_all()?;Ok(())
 }
+// Explicit unlock releases the flock open-file description even if a
+// concurrent fork briefly inherited a descriptor. Keep the guard private:
+// the lock is held for the whole journal transaction, including error paths.
+struct JournalLease(File);
+impl Drop for JournalLease {
+ fn drop(&mut self) { let _ = FileExt::unlock(&self.0); }
+}
 #[cfg(unix)]
-fn lock(path:&Path)->Res<File>{
+fn lock(path:&Path)->Res<JournalLease>{
  use std::os::unix::fs::{MetadataExt,OpenOptionsExt};
  private_parent(path)?;
  let f=OpenOptions::new().read(true).write(true).create(true).mode(0o600)
   .custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK|libc::O_CLOEXEC).open(path)?;
  let m=f.metadata()?;
  if !m.is_file()||m.uid()!=unsafe{libc::geteuid()}||m.mode()&0o077!=0||m.nlink()!=1{return Err("Unsafe schedule lock".into());}
- f.try_lock_exclusive()?;Ok(f)
+ f.try_lock_exclusive()?;Ok(JournalLease(f))
 }
 #[cfg(not(unix))]
-fn lock(_:&Path)->Res<File>{Err("Signed scheduler requires Linux".into())}
+fn lock(_:&Path)->Res<JournalLease>{Err("Signed scheduler requires Linux".into())}
 fn run_inner<F>(cfg:&Config,path:&Path,now:u64,mut execute:F)->Res<Vec<Outcome>>
 where F:FnMut(&Task,&[u8])->Res<serde_json::Value>{
  if now==0{return Err("Valid scheduler clock required".into());}
@@ -317,4 +324,21 @@ pub fn run_once(config_path:&Path,state_path:&Path,root:&Path,policy:&Path,host:
   let d=private_temp();let c=fixture(d.path());let p=d.path().join("state");
   assert_eq!(run_inner(&c,&p,100,|_,_|Ok(serde_json::json!({"plugin":"other","direction":"b-in"}))).unwrap()[0].status,"blocked_reconciliation");
  }
+ #[test]fn lease_releases_with_inherited_descriptor(){
+  let d=private_temp();let p=d.path().join("journal.signed-lock");
+  let lease=lock(&p).unwrap();let inherited=lease.0.try_clone().unwrap();
+  assert!(lock(&p).is_err());
+  drop(lease);
+  let next=lock(&p).unwrap();assert!(lock(&p).is_err());
+  drop(next);drop(inherited);
+  assert!(lock(&p).is_ok());
+ }
+ #[test]fn failed_transaction_releases_journal_lease(){
+  let d=private_temp();let mut c=fixture(d.path());let p=d.path().join("state");
+  c.tasks[0].request_sha256="b".repeat(64);
+  assert!(run_inner(&c,&p,100,|_,_|panic!("unpinned request executed")).is_err());
+  assert!(lock(&journal_lock_path(&p).unwrap()).is_ok());
+  assert!(!p.exists());
+ }
+
 }

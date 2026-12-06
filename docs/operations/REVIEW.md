@@ -58,3 +58,7 @@ IT: Nuovo ciclo di vita interno e volatile. Vincolo esatto utente/job/provider/r
 ## r448 — OAuth correlation foundation / fondazione correlazione OAuth
 
 EN: Internal S256 PKCE and one-shot callback state validation; ephemeral verifier zeroized. No provider connection, token exchange, user-facing command, automatic MFA or authority grant yet. Trusted integration must validate endpoints, registered redirect, issuer, token response and caller rights. IT: correlazione interna S256 PKCE e validazione singola dello stato del callback; verificatore volatile azzerato. Nessuna connessione al provider, scambio token, comando utente, MFA automatico o concessione di autorizzazioni. L'integrazione fidata deve verificare endpoint, redirect registrato, issuer, risposta token e diritti del chiamante. No change to operational provider scope.
+
+## r449 — scheduler lease and device polling / lease scheduler e polling device
+
+EN: Explicit journal unlock on all exits, same exclusive acquisition and uncertainty policy. Device polling internal only, bounded interval and correlated outcomes, no token handling, no provider connection or user-facing commands. IT: rilascio esplicito del lock del journal a ogni uscita, stessa esclusività e politica di incertezza. Polling device soltanto interno, intervalli limitati e risposte correlate; nessuna gestione token, connessione provider o comando utente. No operational readiness change.

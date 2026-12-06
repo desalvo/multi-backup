@@ -1,3 +1,9 @@
+## r449 — explicit signed scheduler unlock and bounded OAuth device polling
+
+- r448 full operational documentation and release assembly PASS (47711019754), trigger PASS; Rust focused 47711019766 failed 273 passed/1 failed/2 ignored at signed_scheduler dependency_completion_requires_current_revision with WouldBlock. Replace file-close-only lock release with private RAII guard explicitly unlocking the open-file description, as in r440 module lease. No retries or weakened acquisition; journal transaction still exclusive, uncertainty remains latched. Two regression tests for retained duplicated descriptor and failure-path release; exact CI must confirm suspected fork inheritance cause.
+- Extend interactive-auth with bounded device authorization polling: default five seconds, provider interval, one in-flight poll and exact per-poll ticket, slow_down plus five seconds, exponential timeout backoff, terminal denial/expiry, binding/monotonic expiry and restart invalidation. Generic callback cannot mark a device flow verified. Five tests; trusted adapter must independently validate provider and token response; no device codes/tokens stored, no live provider transport or user-facing integration yet.
+- 67/90 static-free, 23 bridges, 280/284 admitted, 160/284 scoped READY, 90 expansion Preview, zero production-qualified modules. No production promotion, no bridge retirement or main merge. Exact r449 CI required.
+
 ## r448 — OAuth PKCE correlation and strict SAN preflight
 
 - r447 Rust focused, real iSCSI and trigger policy PASS; all 16 new tests and eight PDF generation/layout steps passed, but the documentation gate failed on a literal string check for generic FC write_blank. Recognize actual declaration names with ordinary/generic syntax, preserve exact per-unit expected operations and add five positive/negative tests. Move compiled catalog and exact evidence/structural preflight ahead of expensive PDF generation; retain final publication checks.

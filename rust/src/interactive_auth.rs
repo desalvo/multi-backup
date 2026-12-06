@@ -45,10 +45,10 @@ pub enum State { WaitingForUser, ProviderVerified }
 pub enum Error {
     InvalidBinding, InvalidLifetime, AlreadyPending, Capacity,
     RandomUnavailable, UnknownOrWrongBinding, Expired, InvalidTransition,
-    InvalidCallbackState,
+    InvalidCallbackState, PollTooEarly, InvalidPollInterval,
 }
 struct Entry {
-    binding: Binding, deadline: Instant, state: State, oauth: Option<OAuthPhase>,
+    binding: Binding, deadline: Instant, state: State, oauth: Option<OAuthPhase>, device: Option<DevicePolling>,
 }
 const STATE_CONTEXT: &[u8] = b"multi-backup-oauth-state-v1";
 
@@ -89,6 +89,24 @@ impl OAuthPending {
     }
 }
 
+/// Outcomes supplied only by a trusted device-token adapter after validating
+/// the exact provider response. Verified means token response and authority
+/// already independently validated; this enum itself is not proof.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeviceReply { AuthorizationPending, SlowDown, TransportTimeout, Denied, Expired, Verified }
+
+/// Opaque per-poll correlation ticket, never a provider device code or token.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct PollTicket { challenge: ChallengeId, sequence: u32 }
+struct DevicePolling {
+    interval: Duration,
+    next_poll: Instant,
+    sequence: u32,
+    in_flight: Option<PollTicket>,
+}
+const MAX_DEVICE_INTERVAL: Duration = Duration::from_secs(900);
+const SLOW_DOWN: Duration = Duration::from_secs(5);
+
 /// Volatile only. Restart invalidates all challenges; never restore a waiting
 /// or verified challenge from a persisted scheduler checkpoint. External
 /// synchronization and authenticated IPC are the responsibility of the caller.
@@ -111,7 +129,7 @@ impl Broker {
         rng.try_fill_bytes(&mut bytes).map_err(|_| Error::RandomUnavailable)?;
         let id = ChallengeId(bytes);
         if self.entries.contains_key(&id) { return Err(Error::RandomUnavailable); }
-        self.entries.insert(id, Entry { binding, deadline, state: State::WaitingForUser, oauth: None });
+        self.entries.insert(id, Entry { binding, deadline, state: State::WaitingForUser, oauth: None, device: None });
         Ok(id)
     }
 
@@ -147,6 +165,69 @@ impl Broker {
         }
     }
 
+    /// Device authorization polling control (RFC 8628). The trusted adapter
+    /// keeps device/user codes and verifies the HTTPS endpoints separately.
+    /// No polling before the advertised interval (default five seconds).
+    pub fn issue_device(&mut self, binding: Binding, ttl: Duration, interval: Option<Duration>)
+        -> Result<ChallengeId, Error> {
+        let interval = interval.unwrap_or(SLOW_DOWN);
+        if interval.is_zero() || interval > MAX_DEVICE_INTERVAL || interval >= ttl {
+            return Err(Error::InvalidPollInterval);
+        }
+        let next_poll = Instant::now().checked_add(interval).ok_or(Error::InvalidPollInterval)?;
+        let id = self.issue(binding, ttl)?;
+        self.entries.get_mut(&id).ok_or(Error::UnknownOrWrongBinding)?.device =
+            Some(DevicePolling { interval, next_poll, sequence: 0, in_flight: None });
+        Ok(id)
+    }
+
+    /// Claim one poll, without allowing parallel polling or early retries.
+    pub fn claim_device_poll(&mut self, id: ChallengeId, binding: &Binding)
+        -> Result<PollTicket, Error> {
+        let entry = self.checked(id, binding)?;
+        if entry.state != State::WaitingForUser { return Err(Error::InvalidTransition); }
+        let entry = self.entries.get_mut(&id).ok_or(Error::UnknownOrWrongBinding)?;
+        let device = entry.device.as_mut().ok_or(Error::InvalidTransition)?;
+        if device.in_flight.is_some() { return Err(Error::InvalidTransition); }
+        if Instant::now() < device.next_poll { return Err(Error::PollTooEarly); }
+        device.sequence = device.sequence.checked_add(1).ok_or(Error::InvalidTransition)?;
+        let ticket = PollTicket { challenge: id, sequence: device.sequence };
+        device.in_flight = Some(ticket);
+        Ok(ticket)
+    }
+
+    /// Accept only the current poll's exact correlated result. Pending waits
+    /// at least the existing interval; slow_down adds five seconds for all
+    /// subsequent polls; timeout backs off exponentially. Denial/expiry
+    /// are terminal. Only a trusted, validated success can mark verification.
+    pub fn finish_device_poll(&mut self, id: ChallengeId, binding: &Binding,
+        ticket: PollTicket, reply: DeviceReply) -> Result<(), Error> {
+        let entry = self.checked(id, binding)?;
+        if entry.state != State::WaitingForUser ||
+            !entry.device.as_ref().is_some_and(|d| d.in_flight == Some(ticket)) {
+            return Err(Error::InvalidTransition);
+        }
+        if matches!(reply, DeviceReply::Denied | DeviceReply::Expired) {
+            self.entries.remove(&id);
+            return Ok(());
+        }
+        let entry = self.entries.get_mut(&id).ok_or(Error::UnknownOrWrongBinding)?;
+        if reply == DeviceReply::Verified {
+            entry.device = None;
+            entry.state = State::ProviderVerified;
+            return Ok(());
+        }
+        let device = entry.device.as_mut().ok_or(Error::InvalidTransition)?;
+        device.interval = match reply {
+            DeviceReply::SlowDown => device.interval.saturating_add(SLOW_DOWN),
+            DeviceReply::TransportTimeout => device.interval.saturating_mul(2),
+            _ => device.interval,
+        }.min(MAX_DEVICE_INTERVAL);
+        device.next_poll = Instant::now().checked_add(device.interval).ok_or(Error::InvalidPollInterval)?;
+        device.in_flight = None;
+        Ok(())
+    }
+
     fn checked(&self, id: ChallengeId, binding: &Binding) -> Result<&Entry, Error> {
         let entry = self.entries.get(&id).ok_or(Error::UnknownOrWrongBinding)?;
         if &entry.binding != binding { return Err(Error::UnknownOrWrongBinding); }
@@ -163,7 +244,7 @@ impl Broker {
     /// This method does not perform that validation itself.
     pub fn record_provider_verified(&mut self, id: ChallengeId, binding: &Binding) -> Result<(), Error> {
         let entry = self.checked(id, binding)?;
-        if entry.state != State::WaitingForUser || matches!(&entry.oauth, Some(OAuthPhase::Awaiting(_))) {
+        if entry.state != State::WaitingForUser || entry.device.is_some() || matches!(&entry.oauth, Some(OAuthPhase::Awaiting(_))) {
             return Err(Error::InvalidTransition);
         }
         self.entries.get_mut(&id).ok_or(Error::UnknownOrWrongBinding)?.state = State::ProviderVerified;
@@ -333,6 +414,89 @@ mod tests {
         let b = binding("job");
         let id = broker.issue(b.clone(), TTL).unwrap();
         assert!(matches!(broker.claim_oauth_callback(id, &b, &"A".repeat(43)), Err(Error::InvalidTransition)));
+    }
+
+    fn allow_poll(broker: &mut Broker, id: ChallengeId) {
+        broker.entries.get_mut(&id).unwrap().device.as_mut().unwrap().next_poll = Instant::now();
+    }
+
+    #[test]
+    fn device_poll_respects_default_interval_and_serializes_requests() {
+        let mut broker = Broker::default();
+        let b = binding("device");
+        let id = broker.issue_device(b.clone(), TTL, None).unwrap();
+        assert_eq!(broker.entries[&id].device.as_ref().unwrap().interval, Duration::from_secs(5));
+        assert!(matches!(broker.claim_device_poll(id, &b), Err(Error::PollTooEarly)));
+        assert_eq!(broker.record_provider_verified(id, &b), Err(Error::InvalidTransition));
+        allow_poll(&mut broker, id);
+        let poll = broker.claim_device_poll(id, &b).unwrap();
+        assert!(matches!(broker.claim_device_poll(id, &b), Err(Error::InvalidTransition)));
+        broker.finish_device_poll(id, &b, poll, DeviceReply::AuthorizationPending).unwrap();
+        assert!(matches!(broker.claim_device_poll(id, &b), Err(Error::PollTooEarly)));
+        assert_eq!(broker.finish_device_poll(id, &b, poll, DeviceReply::Verified), Err(Error::InvalidTransition));
+    }
+
+    #[test]
+    fn device_slow_down_and_transport_timeout_increase_interval() {
+        let mut broker = Broker::default();
+        let b = binding("device");
+        let id = broker.issue_device(b.clone(), TTL, None).unwrap();
+        for (reply, seconds) in [(DeviceReply::SlowDown,10), (DeviceReply::AuthorizationPending,10),
+            (DeviceReply::TransportTimeout,20), (DeviceReply::SlowDown,25)] {
+            allow_poll(&mut broker, id);
+            let poll = broker.claim_device_poll(id, &b).unwrap();
+            broker.finish_device_poll(id, &b, poll, reply).unwrap();
+            assert_eq!(broker.entries[&id].device.as_ref().unwrap().interval, Duration::from_secs(seconds));
+            assert!(matches!(broker.claim_device_poll(id, &b), Err(Error::PollTooEarly)));
+        }
+    }
+
+    #[test]
+    fn device_poll_binding_ticket_and_verified_single_use() {
+        let mut broker = Broker::default();
+        let b = binding("one");
+        let other = binding("two");
+        let id = broker.issue_device(b.clone(), TTL, None).unwrap();
+        let id2 = broker.issue_device(other.clone(), TTL, None).unwrap();
+        allow_poll(&mut broker, id); allow_poll(&mut broker, id2);
+        let p = broker.claim_device_poll(id, &b).unwrap();
+        let p2 = broker.claim_device_poll(id2, &other).unwrap();
+        assert_eq!(broker.finish_device_poll(id, &other, p, DeviceReply::Verified), Err(Error::UnknownOrWrongBinding));
+        assert_eq!(broker.finish_device_poll(id, &b, p2, DeviceReply::Verified), Err(Error::InvalidTransition));
+        assert_eq!(broker.consume(id, &b), Err(Error::InvalidTransition));
+        broker.finish_device_poll(id, &b, p, DeviceReply::Verified).unwrap();
+        assert_eq!(broker.status(id, &b), Ok(State::ProviderVerified));
+        broker.consume(id, &b).unwrap();
+        assert_eq!(broker.finish_device_poll(id, &b, p, DeviceReply::Verified), Err(Error::UnknownOrWrongBinding));
+    }
+
+    #[test]
+    fn device_denial_expiry_and_restart_are_terminal() {
+        let mut broker = Broker::default();
+        let b = binding("device");
+        for reply in [DeviceReply::Denied, DeviceReply::Expired] {
+            let id = broker.issue_device(b.clone(), TTL, None).unwrap();
+            allow_poll(&mut broker, id);
+            let p = broker.claim_device_poll(id, &b).unwrap();
+            broker.finish_device_poll(id, &b, p, reply).unwrap();
+            assert_eq!(broker.status(id, &b), Err(Error::UnknownOrWrongBinding));
+        }
+        let id = broker.issue_device(b.clone(), TTL, None).unwrap();
+        allow_poll(&mut broker, id);
+        let p = broker.claim_device_poll(id, &b).unwrap();
+        broker.entries.get_mut(&id).unwrap().deadline = Instant::now();
+        assert_eq!(broker.finish_device_poll(id, &b, p, DeviceReply::Verified), Err(Error::Expired));
+        assert_eq!(Broker::default().finish_device_poll(id, &b, p, DeviceReply::Verified), Err(Error::UnknownOrWrongBinding));
+    }
+
+    #[test]
+    fn device_invalid_interval_and_non_device_flow_denied() {
+        let mut broker = Broker::default();
+        let b = binding("device");
+        assert!(matches!(broker.issue_device(b.clone(), TTL, Some(Duration::ZERO)), Err(Error::InvalidPollInterval)));
+        assert!(matches!(broker.issue_device(b.clone(), TTL, Some(TTL)), Err(Error::InvalidPollInterval)));
+        let id = broker.issue(b.clone(), TTL).unwrap();
+        assert!(matches!(broker.claim_device_poll(id, &b), Err(Error::InvalidTransition)));
     }
 
 }
