@@ -184,7 +184,7 @@ def cover_fingerprint(page):
     return hashlib.sha256(pix.samples).hexdigest()
 
 
-def apply_approved_cover(path,approved):
+def apply_approved_cover(path,approved,build_info,lang):
     """Fill the reserved first page, preserving internal links and TOC page numbers."""
     tmp=path.with_suffix(".covered.pdf")
     with fitz.open(path) as doc, fitz.open(approved) as source:
@@ -211,8 +211,23 @@ def apply_approved_cover(path,approved):
                     raise ValueError("Approved cover visually changed")
         if not doc[0].get_images(full=True) or not doc.get_toc():
             raise ValueError("Missing cover photography or document navigation")
+    # First verify the original full-size artwork exactly as before. Then
+    # reserve an 8 mm band, fit the approved artwork proportionally above
+    # it (no crop, no distortion) and apply the shared provenance footer.
+    from document_build_identity import add,band_rect,verify
+    tmp.unlink()
+    with fitz.open(path) as doc, fitz.open(approved) as source:
+        target=fitz.Rect(0,0,doc[0].rect.width,band_rect(doc[0]).y0)
+        doc[0].show_pdf_page(target,source,0,keep_proportion=True)
+        add(doc[0],build_info,lang)
+        doc.save(tmp,garbage=4,deflate=True)
+    with fitz.open(tmp) as doc:
+        verify(doc[0],build_info,lang)
+        if not doc[0].get_images(full=True) or not doc.get_toc():
+            raise ValueError("Stamped cover lost illustrations or navigation")
+        stamped=cover_fingerprint(doc[0])
     tmp.replace(path)
-    return actual
+    return actual,stamped
 
 
 def photo_panel(story, path, lang):
@@ -703,7 +718,9 @@ def main():
     verify_inputs(catalog,workflows,architecture,general,usages)
     counts=Counter(p[f] for p in catalog for f in FIELDS)
     expansion_rows,_,_=expansion_data()
-    metadata={"schema":1,"sha":args.sha,"core":core,"run_id":args.run_id,
+    from document_build_identity import identity
+    build_info=identity(args.sha)
+    metadata={"schema":1,"sha":args.sha,"core":core,"run_id":args.run_id,"build_identity":build_info,
               "providers":len(catalog),"expansion_providers":len(expansion_rows),
               "planned_post_rc_providers":70,"planned_post_rc_roles":154,"planned_catalogue_total":160,
               "post_rc_roadmap_sha256":hashlib.sha256((ROOT/"docs/POST_RC_EXPANSION_ROADMAP.json").read_bytes()).hexdigest(),
@@ -751,7 +768,7 @@ def main():
             if visuals["screen"]<6 or visuals["photo"]<2 or visuals["diagram"]+visuals["vault_vector"]<4:
                 raise ValueError("Insufficient illustrated user guide content")
             for path,screen_count,diagram_count,photo_count in ((server,12,4,2),(atlas,3,len(architecture),2),(legacy,visuals["screen"],visuals["diagram"]+visuals["vault_vector"],visuals["photo"])):
-                rendered=apply_approved_cover(path,approved)
+                rendered,stamped=apply_approved_cover(path,approved,build_info,lang)
                 with fitz.open(path) as doc:
                     if sum(bool(page.get_images(full=True)) for page in doc)<screen_count+photo_count+1:
                         # Architecture has two inserts on one page, so count image occurrences.
@@ -760,7 +777,7 @@ def main():
                     metadata["visuals"][path.name]={"pages":len(doc),"screenshots":screen_count,
                         "diagrams":diagram_count,"photographic_inserts":photo_count,"readiness_charts":1}
                 metadata["approved_covers"][path.name]={"reference_pdf_sha256":source_hash,
-                    "bundle_sha256":bundle_hash,"render_sha256":rendered}
+                    "bundle_sha256":bundle_hash,"render_sha256":rendered,"stamped_render_sha256":stamped}
 
     metadata["pdf_sha256"]={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(args.out.glob("*.pdf"))}
     (args.out/"DOCUMENTATION-MANIFEST.json").write_text(json.dumps(metadata,indent=2)+"\n")

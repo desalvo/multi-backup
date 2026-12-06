@@ -343,6 +343,9 @@ def build(lang, screenshots, out, catalog, covers, reserve_approved_cover=False)
             body=measures[1:] if reserve_approved_cover else measures
             if len(body)>1 and min(body[:-1])>=0.50 and statistics.median(body)>=0.75:
                 print(path.name,"layout accepted",factor,flush=True)
+                if not reserve_approved_cover:
+                    from document_build_identity import identity,stamp_file
+                    stamp_file(path,identity(os.environ.get("MB_DOC_SOURCE_SHA")),lang)
                 return
             print(path.name,"layout retry",factor,
                   [(i+(2 if reserve_approved_cover else 1),round(v,3)) for i,v in enumerate(body[:-1]) if v<0.50],

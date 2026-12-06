@@ -195,7 +195,7 @@ def first(c,d,art,screens):
         para(c,body,x+4,top-15,80,8.7,11.2,GRAY,False,16)
     para(c,d["caption"],14,24,182,7,9,GRAY,False,7)
     rect(c,0,0,210,14,NAVY)
-    para(c,d["free"],14,10.6,182,9,11,MINT,True,6)
+    para(c,d["free"],14,13.3,182,8.2,9.5,MINT,True,4.7)
     c.showPage()
 
 
@@ -360,7 +360,15 @@ def identity_page(c,lang,source_sha):
     c.showPage()
 
 
-def build(lang,out,screens,covers,catalog=None,backlog=None,source_sha=None):
+def build(lang,out,screens,covers,catalog=None,backlog=None,source_sha=None,build_manifest=None):
+    from document_build_identity import identity,stamp_file,verify
+    if build_manifest is not None:
+        m=json.loads(build_manifest.read_text())
+        info=m["build_identity"]
+        if m["sha"]!=source_sha or info!=identity(source_sha,info["document_date_utc"]):
+            raise ValueError("Brochure and manual build identities differ")
+    else:
+        info=identity(source_sha)
     name=out/f"Multi-Backup-Brochure-{lang}.pdf"
     c=canvas.Canvas(str(name),pagesize=A4,pageCompression=1)
     c.setTitle("Multi Backup")
@@ -375,7 +383,9 @@ def build(lang,out,screens,covers,catalog=None,backlog=None,source_sha=None):
         future_page(c,lang,source_sha)
         identity_page(c,lang,source_sha)
     c.save()
+    stamp_file(name,info,lang)
     with fitz.open(name) as doc:
+        verify(doc[0],info,lang)
         assert len(doc)==(5 if catalog is not None else 2) and all(len(doc[i].get_images())>=2 for i in (0,1))
         if catalog is not None:
             from post_rc_roadmap import load_roadmap
@@ -412,9 +422,10 @@ if __name__=="__main__":
     parser.add_argument("--catalog",type=Path)
     parser.add_argument("--expansion",type=Path,default=Path("docs/PROVIDER_EXPANSION_BACKLOG.json"))
     parser.add_argument("--sha")
+    parser.add_argument("--build-manifest",type=Path)
     args = parser.parse_args()
     args.out.mkdir(parents=True,exist_ok=True)
     catalog=json.loads(args.catalog.read_text()) if args.catalog else None
     backlog=json.loads(args.expansion.read_text()) if args.catalog else None
     for lang in ("IT","EN"):
-        build(lang,args.out,args.screenshots,args.covers,catalog,backlog,args.sha)
+        build(lang,args.out,args.screenshots,args.covers,catalog,backlog,args.sha,args.build_manifest)

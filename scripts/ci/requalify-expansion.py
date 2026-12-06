@@ -105,7 +105,9 @@ class GitHub:
         k=job["id"]
         if k not in self.log_cache:
             # Logs stay in memory; never copy their contents into reports.
-            raw=self.api(f"/repos/{REPO}/actions/jobs/{k}/logs")
+            # gh rejects terminal escape sequences unless explicitly allowed.
+            # Capture only into memory, never forward raw logs to the terminal.
+            raw=self.api(f"/repos/{REPO}/actions/jobs/{k}/logs","--allow-escape-sequences")
             self.log_cache[k]=marker_lines(raw.decode("utf-8",errors="replace"))
         return self.log_cache[k]
     def find(self,pins,allowed,markers=(),job_name=None):

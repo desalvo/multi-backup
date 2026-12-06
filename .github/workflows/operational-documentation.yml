@@ -56,8 +56,10 @@ jobs:
           python3 -m venv .docs-venv
           .docs-venv/bin/pip install --disable-pip-version-check 'reportlab>=4.2,<5' 'Pillow>=13,<14' 'playwright>=1.55,<2' 'pymupdf>=1.24,<2'
           timeout 180 .docs-venv/bin/python -m playwright install --only-shell chromium
-      - name: Verify future roadmap isolation
-        run: python3 -m unittest discover -s tests -p test_post_rc_roadmap.py -v
+      - name: Verify future roadmap isolation and provenance footer
+        run: |
+          python3 -m unittest discover -s tests -p test_post_rc_roadmap.py -v
+          .docs-venv/bin/python -m unittest discover -s tests -p test_document_build_identity.py -v
       - name: Compile exact native provider catalog
         run: |
           cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
@@ -102,6 +104,8 @@ jobs:
           assert len(m["pdf_sha256"])==6
           assert len(m["screenshots_sha256"])==12
           assert len(m["approved_covers"])==6
+          assert m["build_identity"]["source_sha"]==os.environ["GITHUB_SHA"]
+          assert all(len(v["stamped_render_sha256"])==64 for v in m["approved_covers"].values())
           assert len(m["visuals"])==6
           for name, visuals in m["visuals"].items():
               assert visuals["photographic_inserts"]>=2 and visuals["readiness_charts"]==1
@@ -117,7 +121,7 @@ jobs:
           set -euo pipefail
           git show cbf6cde3f00701ce5a81d068330653f3b851578a:docs/assets/approved-photographic-covers.zip > "$RUNNER_TEMP/approved-brochure-covers.zip"
           mkdir -p documentation/brochures
-          .docs-venv/bin/python scripts/build-brochure-r218.py --out documentation/brochures --screenshots generated-screenshots --covers "$RUNNER_TEMP/approved-brochure-covers.zip" --catalog /tmp/mb-compiled-catalog.json --sha "$GITHUB_SHA"
+          .docs-venv/bin/python scripts/build-brochure-r218.py --out documentation/brochures --screenshots generated-screenshots --covers "$RUNNER_TEMP/approved-brochure-covers.zip" --catalog /tmp/mb-compiled-catalog.json --sha "$GITHUB_SHA" --build-manifest documentation/DOCUMENTATION-MANIFEST.json
           python3 - <<'PY'
           import hashlib,json,os
           from pathlib import Path
@@ -126,7 +130,7 @@ jobs:
           manifest=json.loads((root/"DOCUMENTATION-MANIFEST.json").read_text())
           assert manifest["sha"]==os.environ["GITHUB_SHA"]
           result={"schema":1,"sha":manifest["sha"],"run_id":str(os.environ["GITHUB_RUN_ID"]),
-                  "providers":90,"roles":284,"planned_post_rc_providers":70,"planned_post_rc_roles":154,"planned_catalogue_total":160,"pdf_sha256":{}}
+                  "providers":90,"roles":284,"planned_post_rc_providers":70,"planned_post_rc_roles":154,"planned_catalogue_total":160,"build_identity":manifest["build_identity"],"pdf_sha256":{}}
           for n in names:
               p=root/"brochures"/n
               assert p.is_file() and p.stat().st_size>10000

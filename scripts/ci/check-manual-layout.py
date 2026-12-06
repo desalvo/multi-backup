@@ -48,11 +48,18 @@ def main():
     plan=json.loads((Path(__file__).resolve().parents[2]/"docs/POST_RC_EXPANSION_ROADMAP.json").read_text())
     future_ids={p["id"] for p in plan["proposals"]}
     assert len(future_ids)==70 and not future_ids & (ids|expansion_ids)
+    import sys
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+    from document_build_identity import identity,verify
+    manifest=json.loads((args.directory/"DOCUMENTATION-MANIFEST.json").read_text())
+    info=manifest["build_identity"]
+    assert info==identity(manifest["sha"],info["document_date_utc"])
     report={}
     for path in sorted(args.directory.glob("*.pdf")):
         with fitz.open(path) as doc:
             assert doc[0].get_images(full=True),path
             check_role_glossary(doc,path)
+            verify(doc[0],info,"it" if "-IT.pdf" in path.name else "en")
             full=" ".join(" ".join(page.get_text().split()) for page in doc)
             # Exact IDs must appear in every handbook, including architecture.
             for pid in ids|expansion_ids|future_ids:
@@ -83,7 +90,7 @@ def main():
             assert statistics.median(measures)>=.75,(path,"low median density")
             report[path.name]={"pages":len(doc),"median_body_vertical_use":round(statistics.median(measures),3),
                 "internal_pages_below_half":low,"last_page_vertical_use":round(measures[-1],3),
-                "toc_entries":len(toc),"linked_destinations":len(links),"current_catalogue_ids":90,"planned_catalogue_ids":70}
+                "toc_entries":len(toc),"linked_destinations":len(links),"current_catalogue_ids":90,"planned_catalogue_ids":70,"cover_build_identity":info}
     assert len(report)==6,report
     (args.directory/"LAYOUT-AUDIT.json").write_text(json.dumps(report,indent=2)+"\n")
     print("PASS six PDFs: exact 37 compiled + 53 separate expansion chapters, linked compact index, internal page fill",json.dumps(report))
