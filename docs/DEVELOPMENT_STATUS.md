@@ -1,3 +1,9 @@
+## r447 — interactive authentication lifecycle and early evidence consistency
+
+- Add native in-memory, bounded interactive-auth lifecycle with cryptographically random challenge identifiers, exact principal/job/provider/role binding, monotonic expiry, duplicate prevention, cancellation, single-use completion and restart invalidation. Stores no secrets and returns no authorization grant. Six unit tests. Provider-response verification, token vault, authenticated IPC, scheduler/UI integration, real OAuth/MFA acceptance and restart-safe job checkpoints are still pending; no usable MFA flow or unattended claim.
+- Extract strict Preview cross-manifest checks and add ten regression tests, executed before expensive document rendering, including stale fields, missing/duplicate providers, wrong origin/roles and attempted production upgrade. Existing strict evidence and release gates remain mandatory.
+- No changes to the 211 explicitly pinned evidence paths found in the current expansion backlog; exact new CI required. No bridge retirement or promotion in this revision. 67/90 static-free providers, 280/284 admitted roles, 160/284 scoped READY, 90 expansion Preview, zero production-qualified modules. No main merge or release.
+
 ## r446 — synchronize migration Preview references after exact-source revalidation
 
 - r445 documentation run 47663579255 failed in check-dynamic-migration.py, after 22 scoped readiness tests passed and the 90-provider/284-role catalog check passed. All 28 Preview provider labels (90 roles) still referenced old evidence after r444 reconciliation. Copy only basis/source_commit/run_id/job_id from the authoritative reconciled backlog, retaining identical roles, evidence basis and non-production flags. No runtime or qualification scope change; strict gate remains intact. Exact r446 CI required.

@@ -12,6 +12,41 @@ FIELDS = ("backup_input", "backup_output", "restore_input", "restore_output")
 def load(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
+def validate_preview_labels(actual, expansion):
+    """Fail closed on stale, missing, duplicate or out-of-scope Preview labels."""
+    expansion_by_id = {p["id"]: p for p in expansion}
+    if len(expansion_by_id) != len(expansion):
+        raise ValueError("Duplicate expansion provider")
+    seen = set()
+    for p in actual:
+        pid = p["id"]
+        if pid in seen:
+            raise ValueError(f"{pid}: duplicate migration provider")
+        seen.add(pid)
+        label = p.get("experimental_preview")
+        if p["origin"] != "expansion":
+            if label is not None or pid in expansion_by_id:
+                raise ValueError(f"{pid}: invalid non-expansion Preview label or origin")
+            continue
+        if pid not in expansion_by_id:
+            raise ValueError(f"{pid}: unknown expansion provider")
+        e = expansion_by_id[pid]
+        roles = {r for r, status in e["role_status"].items() if status == "preview"}
+        if not roles:
+            if label is not None:
+                raise ValueError(f"{pid}: unexpected Preview label")
+            continue
+        if p["migration"] != "dynamic_candidate" or not isinstance(label, dict):
+            raise ValueError(f"{pid}: missing or invalid Preview label")
+        if label.get("production_qualified") is not False or set(label.get("roles", [])) != roles or len(label.get("roles", [])) != len(roles):
+            raise ValueError(f"{pid}: Preview role or production scope mismatch")
+        evidence = e["preview_evidence"]
+        for key in ("basis", "source_commit", "run_id", "job_id"):
+            if key not in label or key not in evidence or label[key] != evidence[key]:
+                raise ValueError(f"{pid}: stale Preview evidence field {key}")
+    if not set(expansion_by_id).issubset(seen):
+        raise ValueError("Missing expansion providers in migration manifest")
+
 def main():
     # This gate uses assertions as mandatory security checks. Never allow -O
     # or PYTHONOPTIMIZE to silently remove them.
@@ -33,21 +68,7 @@ def main():
     assert len(actual) == len({p["id"] for p in actual}) == len(expected) == 90
     assert sum(len(p["roles"]) for p in actual) == 284
     complete = []
-    expansion_by_id={p["id"]:p for p in expansion}
-    for p in actual:
-        label=p.get("experimental_preview")
-        if p["origin"]!="expansion":
-            assert label is None,p
-            continue
-        e=expansion_by_id[p["id"]]
-        roles={r for r,status in e["role_status"].items() if status=="preview"}
-        if not roles:
-            assert label is None,p
-            continue
-        assert p["migration"]=="dynamic_candidate" and label is not None,p
-        assert label["production_qualified"] is False and set(label["roles"])==roles,p
-        evidence=e["preview_evidence"]
-        assert all(label[k]==evidence[k] for k in ("basis","source_commit","run_id","job_id")),p
+    validate_preview_labels(actual, expansion)
     core=(ROOT/"rust/src/lib.rs").read_text()
     cli=(ROOT/"rust/src/bin/multi-backup-native.rs").read_text()
     cargo=(ROOT/"rust/Cargo.toml").read_text()

@@ -36,6 +36,7 @@ pub mod plugin_executor;
 pub mod plugin_diagnostics;
 pub mod dynamic_plugins;
 pub mod dynamic_task;
+pub mod interactive_auth;
 pub mod backup_policy;
 pub mod backup_chain;
 pub mod account_restore;

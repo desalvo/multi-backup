@@ -48,3 +48,9 @@ EN: PBS four static data commands are retired; use signed dynamic-execute. Direc
 ## r427 — signed SAN archives / archivi SAN firmati
 
 EN: B-Out/R-In mounted archive operations for iSCSI, FC, LVM and NVMe-oF now require dynamic-execute with the approved module, private configuration, exact confirmation and new archive/destination. Eight static commands reject without accessing the provider. Static snapshot and direct raw-device operations remain separate. FC has no physical fabric acceptance. IT: B-Out/R-In degli archivi montati per iSCSI, FC, LVM e NVMe-oF richiedono ora dynamic-execute con modulo approvato, configurazione privata, conferma esatta e archivio/destinazione nuovi. Otto comandi statici rifiutati senza accesso al provider. Snapshot statici e operazioni raw dirette restano separati. FC non collaudato su fabric fisico.
+
+## r447 — interactive authentication foundation / fondazione autenticazione interattiva
+
+EN: New internal volatile lifecycle only. Exact principal/job/provider/role binding, expiration, cancellation, one-time consumption, capacity limits and restart invalidation; no credentials, token handling, external authentication, user commands or scheduler/UI behaviour yet. A trusted adapter must independently verify provider responses and caller permissions; lifecycle state never grants access. No change to existing provider workflows or qualification.
+
+IT: Nuovo ciclo di vita interno e volatile. Vincolo esatto utente/job/provider/ruolo, scadenza, annullamento, consumo singolo, capacità limitata e invalidazione al riavvio; nessuna gestione credenziali/token, autenticazione esterna, comando utente o integrazione scheduler/UI. Un adapter fidato deve verificare separatamente risposte del provider e autorizzazioni; lo stato non conferisce accesso. Nessuna modifica ai flussi dei provider o alla qualificazione.

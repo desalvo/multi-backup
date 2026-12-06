@@ -49,6 +49,10 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Check Preview references before expensive builds
+        run: python3 -m unittest discover -s tests -p test_preview_evidence_consistency.py -v
+      - name: Test interactive authentication lifecycle
+        run: cargo test --locked --manifest-path rust/Cargo.toml --lib interactive_auth::tests
       - name: Prepare PDF renderer
         run: |
           sudo apt-get update -qq
