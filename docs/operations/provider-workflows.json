@@ -405,13 +405,13 @@
   "iscsi": {
     "it": {
       "source": "LUN RO dedicata TGT Linux, IQN/LUN/WWID/dimensione/hash attestati. r344: modulo dinamico firmato Linux con profili privati, attestazione nativa del trasporto e identità separate dallo store.",
-      "backup": "Backup snapshot RO; deposito ciphertext su mount ext4 di LUN dedicata e pinning identità. B-In snapshot nativo nello store cifrato; B-Out archivio age su mount attestato con conferma NEW-BLOCK-ARCHIVE:provider:mount/name.",
+      "backup": "Backup snapshot RO; deposito ciphertext su mount ext4 di LUN dedicata e pinning identità. B-In snapshot nativo nello store cifrato; B-Out archivio age su mount attestato con conferma NEW-BLOCK-ARCHIVE:provider:mount/name. Task firmati B-In/B-Out/R-In: max_transfer_bps positivo facoltativo.",
       "restore": "Recupera immagine offline o crea nuova LUN TGT isolata e verifica byte; mai scrivere LUN sorgente. R-In NEW-BLOCK-RECOVERY:provider:destination, R-Out NEW-BLOCK-IMAGE:provider:destination verso nuova directory offline; il bridge non scrive su device raw e non certifica il cluster.",
       "retention": "Retention store e ricevute; dismettere LUN solo con procedura SAN separata."
     },
     "en": {
       "source": "Dedicated Linux TGT RO LUN, pinned IQN/LUN/WWID/size/hash. r344: signed Linux dynamic module with private profiles, native transport attestation and credentials separate from store.",
-      "backup": "Back up RO snapshot; ciphertext output on dedicated ext4 LUN mount with identity pinning. B-In native snapshot into encrypted store; B-Out age archive on attested mount with NEW-BLOCK-ARCHIVE:provider:mount/name confirmation.",
+      "backup": "Back up RO snapshot; ciphertext output on dedicated ext4 LUN mount with identity pinning. B-In native snapshot into encrypted store; B-Out age archive on attested mount with NEW-BLOCK-ARCHIVE:provider:mount/name confirmation. Signed B-In/B-Out/R-In tasks accept optional positive max_transfer_bps.",
       "restore": "Recover offline image or create new isolated TGT LUN and verify bytes; never write source LUN. R-In NEW-BLOCK-RECOVERY:provider:destination, R-Out NEW-BLOCK-IMAGE:provider:destination into new offline directory; bridge never writes raw devices and does not certify cluster safety.",
       "retention": "Store retention and receipts; retire LUNs only via separate SAN procedure."
     },
@@ -426,13 +426,13 @@
   "fc": {
     "it": {
       "source": "LUN Fibre Channel RO quiescente, WWPN initiator/target, LUN, WWID, byte e SHA; oppure LV su FC. r344: modulo dinamico firmato Linux con profili privati, attestazione nativa del trasporto e identità separate dallo store.",
-      "backup": "Solo preview: verifica topologia e snapshot, backup raw in age; deposito su mount FC/LVM esatto. Per FC+LVM vincola anche tutti i device FC sottostanti. Ext4/XFS dedicato su LUN diretta o LV; niente mount condiviso senza filesystem e locking cluster appropriati. B-In snapshot nativo nello store cifrato; B-Out archivio age su mount attestato con conferma NEW-BLOCK-ARCHIVE:provider:mount/name.",
+      "backup": "Solo preview: verifica topologia e snapshot, backup raw in age; deposito su mount FC/LVM esatto. Per FC+LVM vincola anche tutti i device FC sottostanti. Ext4/XFS dedicato su LUN diretta o LV; niente mount condiviso senza filesystem e locking cluster appropriati. B-In snapshot nativo nello store cifrato; B-Out archivio age su mount attestato con conferma NEW-BLOCK-ARCHIVE:provider:mount/name. Task firmati B-In/B-Out/R-In: max_transfer_bps positivo facoltativo.",
       "restore": "Preferisci immagine offline nuova; LUN vuota separata solo dopo verifica esclusiva e conferma; no fabric reale qualificata. R-In NEW-BLOCK-RECOVERY:provider:destination, R-Out NEW-BLOCK-IMAGE:provider:destination verso nuova directory offline; il bridge non scrive su device raw e non certifica il cluster.",
       "retention": "Retention store, non alterare zoning o LUN durante purge."
     },
     "en": {
       "source": "Quiescent RO Fibre Channel LUN, initiator/target WWPN, LUN, WWID, bytes/SHA; or FC-backed LV. r344: signed Linux dynamic module with private profiles, native transport attestation and credentials separate from store.",
-      "backup": "Preview only: verify topology and snapshot, raw age backup; output on exact FC/LVM mount. For FC+LVM pin all underlying FC devices as well. Dedicated ext4/XFS on direct LUN or LV; no shared mount without appropriate clustered filesystem and locking. B-In native snapshot into encrypted store; B-Out age archive on attested mount with NEW-BLOCK-ARCHIVE:provider:mount/name confirmation.",
+      "backup": "Preview only: verify topology and snapshot, raw age backup; output on exact FC/LVM mount. For FC+LVM pin all underlying FC devices as well. Dedicated ext4/XFS on direct LUN or LV; no shared mount without appropriate clustered filesystem and locking. B-In native snapshot into encrypted store; B-Out age archive on attested mount with NEW-BLOCK-ARCHIVE:provider:mount/name confirmation. Signed B-In/B-Out/R-In tasks accept optional positive max_transfer_bps.",
       "restore": "Prefer new offline image; separate blank LUN only after exclusive verification and confirmation; no real fabric qualification. R-In NEW-BLOCK-RECOVERY:provider:destination, R-Out NEW-BLOCK-IMAGE:provider:destination into new offline directory; bridge never writes raw devices and does not certify cluster safety.",
       "retention": "Store retention; do not change zoning or LUN during purge."
     },
@@ -447,13 +447,13 @@
   "lvm": {
     "it": {
       "source": "VG/LV UUID e snapshot classico locale RO; profili clustered solo preview con lock/fencing esterno. LVM non clustered e cluster-local usano VG locali; shared-exclusive e HA-exclusive richiedono VG DLM/sanlock e lock LV esclusivo. Per cluster-shared, B-In raw richiede sempre lock esclusivo; B-Out/R-In condivisi Preview richiedono GFS2 lock_dlm, VG DLM, quorum Corosync e STONITH configurato. Mai ext4/XFS con attivazione condivisa. Fencing a carico dell'amministratore. r344: modulo dinamico firmato Linux con profili privati, attestazione nativa del trasporto e identità separate dallo store.",
-      "backup": "Backup snapshot LVM; deposito age su mount LV identificato, verifica readback; evitare scritture su LV originale. B-In snapshot nativo nello store cifrato; B-Out archivio age su mount attestato con conferma NEW-BLOCK-ARCHIVE:provider:mount/name.",
+      "backup": "Backup snapshot LVM; deposito age su mount LV identificato, verifica readback; evitare scritture su LV originale. B-In snapshot nativo nello store cifrato; B-Out archivio age su mount attestato con conferma NEW-BLOCK-ARCHIVE:provider:mount/name. Task firmati B-In/B-Out/R-In: max_transfer_bps positivo facoltativo.",
       "restore": "Recupera immagine offline o nuovo LV locale, conferma VG UUID/nome; verifica prima di attivare. R-In NEW-BLOCK-RECOVERY:provider:destination, R-Out NEW-BLOCK-IMAGE:provider:destination verso nuova directory offline; il bridge non scrive su device raw e non certifica il cluster.",
       "retention": "Retention store; rimozione snapshot LV a parte; evitare lock condivisi non coordinati."
     },
     "en": {
       "source": "VG/LV UUIDs and local classic RO snapshot; clustered profiles preview with external lock/fencing. Nonclustered and cluster-local LVM use local VGs; shared-exclusive and HA-exclusive require DLM/sanlock VG and exclusive LV lock. Cluster-shared raw B-In always requires exclusive lock; shared Preview B-Out/R-In require GFS2 lock_dlm, DLM VG, Corosync quorum and configured STONITH. Never use ext4/XFS with shared activation. Administrator is responsible for effective fencing. r344: signed Linux dynamic module with private profiles, native transport attestation and credentials separate from store.",
-      "backup": "Back up LVM snapshot; age output on identified LV mount, verify readback; no source LV writes. B-In native snapshot into encrypted store; B-Out age archive on attested mount with NEW-BLOCK-ARCHIVE:provider:mount/name confirmation.",
+      "backup": "Back up LVM snapshot; age output on identified LV mount, verify readback; no source LV writes. B-In native snapshot into encrypted store; B-Out age archive on attested mount with NEW-BLOCK-ARCHIVE:provider:mount/name confirmation. Signed B-In/B-Out/R-In tasks accept optional positive max_transfer_bps.",
       "restore": "Recover offline image or new local LV, confirm VG UUID/name; verify before activation. R-In NEW-BLOCK-RECOVERY:provider:destination, R-Out NEW-BLOCK-IMAGE:provider:destination into new offline directory; bridge never writes raw devices and does not certify cluster safety.",
       "retention": "Store retention; separate LV snapshot cleanup; avoid uncoordinated shared locks."
     },
@@ -468,13 +468,13 @@
   "nvmeof": {
     "it": {
       "source": "Namespace NVMe/TCP RO, NQN/NSID/WWID/bytes/hash; singolo controller. r344: modulo dinamico firmato Linux con profili privati, attestazione nativa del trasporto e identità separate dallo store.",
-      "backup": "Backup snapshot namespace attestato; deposito su ext4 montato e pinning identità. B-In snapshot nativo nello store cifrato; B-Out archivio age su mount attestato con conferma NEW-BLOCK-ARCHIVE:provider:mount/name.",
+      "backup": "Backup snapshot namespace attestato; deposito su ext4 montato e pinning identità. B-In snapshot nativo nello store cifrato; B-Out archivio age su mount attestato con conferma NEW-BLOCK-ARCHIVE:provider:mount/name. Task firmati B-In/B-Out/R-In: max_transfer_bps positivo facoltativo.",
       "restore": "Recupera immagine offline o namespace vuoto isolato con conferma esatta e readback; no RDMA/FC. R-In NEW-BLOCK-RECOVERY:provider:destination, R-Out NEW-BLOCK-IMAGE:provider:destination verso nuova directory offline; il bridge non scrive su device raw e non certifica il cluster.",
       "retention": "Retention store; namespace cleanup separato, non automatizzare provisioning."
     },
     "en": {
       "source": "RO NVMe/TCP namespace, NQN/NSID/WWID/bytes/hash; single controller. r344: signed Linux dynamic module with private profiles, native transport attestation and credentials separate from store.",
-      "backup": "Back up attested namespace snapshot; output to pinned ext4 mount. B-In native snapshot into encrypted store; B-Out age archive on attested mount with NEW-BLOCK-ARCHIVE:provider:mount/name confirmation.",
+      "backup": "Back up attested namespace snapshot; output to pinned ext4 mount. B-In native snapshot into encrypted store; B-Out age archive on attested mount with NEW-BLOCK-ARCHIVE:provider:mount/name confirmation. Signed B-In/B-Out/R-In tasks accept optional positive max_transfer_bps.",
       "restore": "Recover offline image or isolated blank namespace with exact confirmation and readback; no RDMA/FC. R-In NEW-BLOCK-RECOVERY:provider:destination, R-Out NEW-BLOCK-IMAGE:provider:destination into new offline directory; bridge never writes raw devices and does not certify cluster safety.",
       "retention": "Store retention; separate namespace cleanup, no automatic provisioning."
     },
@@ -513,22 +513,20 @@
   "pbs": {
     "it": {
       "source": "PBS datastore/namespace, TLS fingerprint o CA secondo il percorso, due principal non admin distinti per B-Out/R-In; per B-In VM specificare vm/ID/timestamp UTC, .img.fidx, SHA-256 e byte attestati, credenziale protetta assoluta. r345: bridge firmato richiede fingerprint TLS esplicito, file segreti privati e separati dall'identità age.",
-      "backup": "B-Out: crea nuovo host snapshot di archivio age con config writer e recovery. B-In READY circoscritto al laboratorio PBS 4.2: acquisisci una immagine VM non cifrata lato PBS via client ufficiale, fingerprint TLS fissato, verifica inventario, SHA e byte; imposta --max-transfer-bps. Nessun avvio guest. B-Out usa writer e recovery separati; conserva la ricevuta operativa per R-In.",
-      "restore": "R-In: usa profilo recovery e ricevuta fissata per recupero indipendente in nuova directory. Per immagine VM B-In usa pbs-disk-restore-offline verso directory nuova e confronta SHA/byte. Non ripristina direttamente guest VM/CT. Per restore guest nativo esiste un percorso dedicato dal client PVE locale (PBS-to-PVE); non equivale a restore dall'archivio age ed è ora Preview per assenza del collaudo field. Il candidato PBS-to-PVE imposta onboot=0 e verifica guest fermo; solo snapshot PBS nativo, non archivio age. R-In e R-Out conferma NEW-VIRTUAL-RECOVERY:pbs:destinazione; solo recupero offline, niente nuovo guest.",
+      "backup": "Solo modulo firmato PBS per B-In/B-Out: profilo TLS e hash fissati per immagine VM, principal writer/recovery distinti per archivio age. max_transfer_bps positivo facoltativo nel JSON; quattro comandi statici dati ritirati.",
+      "restore": "R-In e R-Out firmati: nuova directory, conferma NEW-VIRTUAL-RECOVERY:pbs:destinazione. Collaudo reale r425 PASS. Ripristino nativo VM/CT diretto PBS-to-PVE rimane percorso statico Preview distinto, senza certificazione boot o contenuto guest.",
       "retention": "Conserva receipt e snapshot group; prune/GC PBS sono separati e devono rispettare privilegi e dipendenze."
     },
     "en": {
       "source": "PBS datastore/namespace, TLS fingerprint or CA per path, two distinct non-admin principals for B-Out/R-In; VM B-In requires vm/ID/UTC timestamp, .img.fidx, independently attested SHA-256 and bytes, absolute protected credential path. r345: signed bridge requires explicit TLS fingerprint, private password files separate from age identity.",
-      "backup": "B-Out: create new age archive host snapshot using writer and recovery config. B-In scoped READY in PBS 4.2 lab: acquire one unencrypted PBS VM image through official client, pinned TLS fingerprint, verify inventory, SHA and bytes; set --max-transfer-bps. No guest boot. B-Out uses separate writer/recovery; retain operational pin for R-In.",
-      "restore": "R-In: use recovery profile and pinned receipt for independent new-directory recovery. For imported VM image, use pbs-disk-restore-offline into a new directory and compare SHA/bytes. No direct guest VM/CT restore. A dedicated local PVE native PBS-to-PVE guest path exists; it is not age archive restore and is Preview without field acceptance. PBS-to-PVE candidate sets onboot=0 and verifies stopped guest; native PBS snapshot only, not an age archive. R-In and R-Out require NEW-VIRTUAL-RECOVERY:pbs:destination; offline recovery only, no guest creation.",
+      "backup": "Signed PBS module only for B-In/B-Out: pinned TLS and digest for VM image, distinct writer/recovery principals for age archive. Optional positive max_transfer_bps in JSON; four static data commands retired.",
+      "restore": "Signed R-In and R-Out: new directory, NEW-VIRTUAL-RECOVERY:pbs:destination confirmation. Genuine r425 lab PASS. Direct native PBS-to-PVE VM/CT restore remains separate static Preview path, no guest boot or content certification.",
       "retention": "Retain receipt and snapshot group; PBS prune/GC is separate, subject to permissions and dependencies."
     },
     "commands": [
-      "pbs-output-backup",
-      "pbs-output-restore",
+      "dynamic-install",
+      "dynamic-execute",
       "pbs-snapshots",
-      "pbs-disk-backup",
-      "pbs-disk-restore-offline",
       "pbs-restore-new-pve-guest"
     ]
   },

@@ -59,6 +59,15 @@ def preflight(c):
     for name in ("pve_api_config","pbs_source_config"):
         require(Path(c[name]).is_absolute() and Path(c[name]).is_file(),
                 "Missing administrator-provisioned protected PVE/PBS file")
+    # Explicit administrator-provisioned signed package; exact module bytes
+    # must match this checkout. Never substitute unsigned native execution.
+    for name in ("pbs_signed_module_root","pbs_signed_policy"):
+        require(Path(c[name]).is_absolute(),"Missing explicit PBS signed runtime path")
+    library=Path(c["pbs_signed_module_root"])/"pbs"/"plugin.so"
+    built=CLI.parent/"libmulti_backup_plugin_pbs.so"
+    require(built.is_file(),"Exact built PBS module absent")
+    observed=run(["sha256sum",library],root=True).split()[0]
+    require(observed==hashlib.sha256(built.read_bytes()).hexdigest(),"Installed signed PBS module differs from exact build")
     for kind in ("vm","ct"):
         snap=c[f"pbs_{kind}"]
         require(100<=int(snap["source_vmid"])<=999_999_999 and
@@ -114,6 +123,19 @@ def backup_volume(storage,kind,vmid,after):
     return volid,path.stat().st_size,digest.hexdigest()
 def native(args):
     return parse_ve_json(run([CLI,*args],root=True))
+def signed_pbs(c,base,role,payload):
+    # Root-owned private directory; request is copied from unprivileged
+    # temporary file, and broker checks explicit policy and module signature.
+    with tempfile.NamedTemporaryFile(mode="w",prefix="mb-pbs-request-") as request:
+        json.dump(payload,request,default=str);request.flush()
+        target=base/"request.json"
+        run(["install","-m","0600","-o","root","-g","root",request.name,target],root=True)
+        try:
+            return native(["plugins","dynamic-execute","--module-root",c["pbs_signed_module_root"],
+                "--policy",c["pbs_signed_policy"],"--module","pbs","--role",role,
+                "--host",CLI.parent/"multi-backup-plugin-host","--request",target,"--timeout-seconds","120","--json"])
+        finally:
+            run(["rm","-f",target],root=True)
 def main():
     require(os.getenv("GITHUB_ACTIONS")=="true" and
             os.getenv("RUNNER_ENVIRONMENT")=="self-hosted" and
@@ -174,23 +196,23 @@ def main():
             results.append({"family":f"PVE-{kind}","source":source,"restored":dest,
                  "encrypted":True,"new_guest":True,"boot_certified":False})
         pbs=c["pbs_source_config"]
-        receipt=native(["plugins","pbs-disk-backup",
-                        "--snapshot-json",pbs,
-                        "--root",base/"store","--identity",base/"identity",
-                        "--label","field-pbs-real-vm-disk","--json"])
-        require(receipt.get("provider")=="pbs" and receipt.get("native_pbs_read_verified"),
-                "Official PBS client did not verify native VM image")
-        recovered=native(["plugins","pbs-disk-restore-offline",
-                "--root",base/"store","--identity",base/"identity",
-                "--id",receipt["id"],"--destination",base/"pbs-recovered","--json"])
-        require(recovered.get("bytes")==receipt.get("bytes"),
+        signed_base=base/"pbs-signed"
+        run(["install","-d","-m","0700","-o","root","-g","root",signed_base,signed_base/"store"],root=True)
+        run(["install","-m","0600","-o","root","-g","root",base/"identity",signed_base/"identity"],root=True)
+        native(["storage","init","--root",signed_base/"store","--recipient",pub])
+        receipt=signed_pbs(c,signed_base,"b-in",{"profile":pbs,"root":signed_base/"store",
+            "identity":signed_base/"identity","label":"field-pbs-real-vm-disk"})
+        require(receipt.get("plugin")=="pbs" and receipt.get("verified") and receipt.get("encrypted"),
+                "Signed official PBS client did not verify native VM image")
+        dest=signed_base/"recovered"
+        recovered=signed_pbs(c,signed_base,"r-out",{"root":signed_base/"store","identity":signed_base/"identity",
+            "id":receipt["id"],"destination":dest,"confirm":f"NEW-VIRTUAL-RECOVERY:pbs:{dest}"})
+        require(recovered.get("verified") and recovered.get("offline_only") and recovered.get("bytes")==receipt.get("bytes"),
                 "PBS image bytes changed during age recovery")
-        rows=list((base/"pbs-recovered").rglob("*.img.fidx"))
+        rows=run(["find",dest,"-type","f","-name","*.img.fidx"],root=True).splitlines()
         require(len(rows)==1,"PBS recovered exactly one raw VM image archive")
         expected=json.loads(run(["cat",pbs],root=True))["sha256"]
-        with rows[0].open("rb") as stream:
-            h=hashlib.file_digest(stream,"sha256").hexdigest()
-        require(h==expected,"PBS encrypted VM disk SHA256 changed")
+        require(run(["sha256sum",rows[0]],root=True).split()[0]==expected,"PBS encrypted VM disk SHA256 changed")
         results.append({"family":"PBS-native-client-VM-disk",
                         "encrypted":True,"disk_verified":True,
                         "guest_boot_certified":False})

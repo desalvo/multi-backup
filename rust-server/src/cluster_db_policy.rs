@@ -310,6 +310,7 @@ mod tests{
         PlacementNode{node:"n2".into(),eligible:true,existing_standby:true,replica:Some(Replica{node:"n2".into(),identity:policy.expected.clone(),replay_lsn:100,streaming:true,in_recovery:true,checksum_verified:true,snapshot_verified:true,writer_fenced:true})},
         PlacementNode{node:"n3".into(),eligible:true,existing_standby:true,replica:Some(Replica{node:"n3".into(),identity:policy.expected.clone(),replay_lsn:100,streaming:true,in_recovery:true,checksum_verified:true,snapshot_verified:true,writer_fenced:true})},
         PlacementNode{node:"n4".into(),eligible:true,existing_standby:false,replica:None},
+        PlacementNode{node:"n5".into(),eligible:false,existing_standby:false,replica:None},
     ];
     let apps=BTreeMap::from([("n2".into(),"mb_standby".into()),("n3".into(),"mb_standby_two".into())]);
     let live=live_status(&mut db,authority,"n1",&apps).unwrap();
@@ -322,6 +323,11 @@ mod tests{
     assert!(live_status(&mut db,authority,"n1",&ambiguous).is_err());
     assert!(live_status(&mut db,Authority{actor:"user",..authority},"n1",&apps).is_err());
     println!("PASS physical PostgreSQL live copy status, TLS replay/lag, missing mapping and unauthorized admin denial");
+    let incomplete=preview_placement(&mut db,authority,rr,1,"n1",&policy,&nodes[..3],&apps).unwrap();
+    assert_eq!(incomplete.plan.blocked,Some("membership_observation_incomplete"));
+    assert!(incomplete.plan.seed_or_catch_up.is_empty()&&incomplete.plan.retirement_candidates.is_empty());
+    assert!(record_intent(&mut db,authority,uuid::Uuid::new_v4(),rr,1,"n1",&policy,&nodes[..3],&apps).is_err());
+    assert_eq!(db.query_one("SELECT count(*) FROM mb_managed_db_placement_intents",&[]).unwrap().get::<_,i64>(0),0);
     let preview=preview_placement(&mut db,authority,rr,1,"n1",&policy,&nodes,&apps).unwrap();
     assert_eq!(preview.plan.actual_ready_total,3);
     assert!(preview.plan.blocked.is_none()&&preview.plan.retirement_candidates.is_empty());

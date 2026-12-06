@@ -10,20 +10,24 @@ mod linux{
  use std::path::PathBuf;
  use crate::pbs_native;
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
-    struct Import{profile:PathBuf,root:PathBuf,identity:PathBuf,label:String}
+    struct Import{profile:PathBuf,root:PathBuf,identity:PathBuf,label:String,#[serde(default)]max_transfer_bps:Option<u64>}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
-    struct PbsExport{profile:PathBuf,recovery_profile:PathBuf,source:PathBuf,identity:PathBuf,recipient:String,confirm:String}
+    struct PbsExport{profile:PathBuf,recovery_profile:PathBuf,source:PathBuf,identity:PathBuf,recipient:String,confirm:String,#[serde(default)]max_transfer_bps:Option<u64>}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
-    struct PbsRecover{profile:PathBuf,pin:PathBuf,identity:PathBuf,destination:PathBuf,confirm:String}
+    struct PbsRecover{profile:PathBuf,pin:PathBuf,identity:PathBuf,destination:PathBuf,confirm:String,#[serde(default)]max_transfer_bps:Option<u64>}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct Offline{root:PathBuf,identity:PathBuf,id:String,destination:PathBuf,confirm:String}
+    fn transfer_limits(rate:Option<u64>)->Result<multi_backup_core::execution_policy::ExecutionLimits>{
+        if rate==Some(0){return Err("Positive transfer rate required".into());}
+        Ok(multi_backup_core::execution_policy::ExecutionLimits{max_transfer_bytes_per_sec:rate,..limits()})
+    }
     pub fn run(id:&str,role:u32,body:&[u8])->Result<Value>{
         match (id,role){
             ("pbs",1)=>{
                 let r:Import=serde_json::from_slice(body)?;scope(&r.root,&r.identity,&[&r.profile])?;
                 let p=pbs_native::Source::load(&r.profile)?;secret(&p.password_file)?;disjoint(&r.root,&[&p.password_file])?;
                 if p.password_file==r.identity||p.tls_fingerprint.is_none(){return Err("Separate PBS credentials and pinned TLS fingerprint required".into());}
-                let b=pbs_native::backup(&p,&r.root,&r.identity,&r.label)?;
+                let b=pbs_native::backup_with_limits(&p,&r.root,&r.identity,&r.label,&transfer_limits(r.max_transfer_bps)?)?;
                 Ok(json!({"plugin":id,"direction":"b-in","id":b.id,"bytes":b.bytes,"encrypted":b.encrypted,"verified":b.native_pbs_read_verified}))
             }
             ("pbs",2)=>{
@@ -31,7 +35,7 @@ mod linux{
                 let p=pbs_native::ArchiveConfig::load(&r.profile)?;let q=pbs_native::ArchiveConfig::load(&r.recovery_profile)?;
                 secret(&p.password_file)?;secret(&q.password_file)?;disjoint(&r.source,&[&p.password_file,&q.password_file])?;
                 if p.password_file==r.identity||q.password_file==r.identity{return Err("Separate PBS and age credentials required".into());}
-                let b=pbs_native::backup_archive(&p,&q,&r.source,&r.recipient,&r.identity,&r.confirm,&limits())?;
+                let b=pbs_native::backup_archive(&p,&q,&r.source,&r.recipient,&r.identity,&r.confirm,&transfer_limits(r.max_transfer_bps)?)?;
                 Ok(json!({"plugin":id,"direction":"b-out","encrypted":true,"readback_verified":true,"pin":b}))
             }
             ("pbs",3)=>{
@@ -40,7 +44,7 @@ mod linux{
                 secret(&p.password_file)?;disjoint(&r.destination,&[&r.profile,&r.pin,&p.password_file])?;
                 if p.password_file==r.identity{return Err("Separate PBS and age credentials required".into());}
                 let pin=pbs_native::ArchivePin::load(&r.pin)?;
-                let n=publish_new(&r.destination,|stage|pbs_native::restore_archive(&p,&pin,&r.identity,stage,&limits()))?;
+                let n=publish_new(&r.destination,|stage|pbs_native::restore_archive(&p,&pin,&r.identity,stage,&transfer_limits(r.max_transfer_bps)?))?;
                 Ok(json!({"plugin":id,"direction":"r-in","members":n,"verified":true,"create_only":true}))
             }
             ("pbs",4)=>{

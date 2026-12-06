@@ -19,11 +19,11 @@ mod linux{
     use std::{fs,path::{Path,PathBuf}};
     use zeroize::Zeroizing;
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
-    struct Import{profile:PathBuf,root:PathBuf,identity:PathBuf,label:String}
+    struct Import{profile:PathBuf,root:PathBuf,identity:PathBuf,label:String,#[serde(default)]max_transfer_bps:Option<u64>}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
-    struct Export{profile:PathBuf,source:PathBuf,identity:PathBuf,recipient:String,filename:String,confirm:String}
+    struct Export{profile:PathBuf,source:PathBuf,identity:PathBuf,recipient:String,filename:String,confirm:String,#[serde(default)]max_transfer_bps:Option<u64>}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
-    struct Recover{profile:PathBuf,identity:PathBuf,filename:String,destination:PathBuf,confirm:String}
+    struct Recover{profile:PathBuf,identity:PathBuf,filename:String,destination:PathBuf,confirm:String,#[serde(default)]max_transfer_bps:Option<u64>}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct Restore{root:PathBuf,identity:PathBuf,id:String,destination:PathBuf,confirm:String}
     fn secret(path:&Path)->Result<()>{
@@ -36,7 +36,10 @@ mod linux{
     fn validate_id(id:&str)->Result<()>{
         if id.len()!=64||!id.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f')){return Err("Exact snapshot ID required".into());}Ok(())
     }
-    fn limits()->ExecutionLimits{ExecutionLimits::default()}
+    fn limits(rate:Option<u64>)->Result<ExecutionLimits>{
+        if rate==Some(0){return Err("Positive transfer rate required".into());}
+        Ok(ExecutionLimits{max_transfer_bytes_per_sec:rate,..Default::default()})
+    }
     fn archive_profile(id:&str,path:&Path)->Result<block_archive::Config>{
         profile(path)?;let p=block_archive::Config::load(path)?;
         if p.provider()!=id{return Err("Signed provider and transport profile differ".into());}Ok(p)
@@ -52,10 +55,10 @@ mod linux{
                 profile(&r.profile)?;c::private_dir(&r.root)?;secret(&r.identity)?;
                 separate(&r.root,&[&r.profile,&r.identity])?;
                 let (backup_id,bytes)=match id{
-                    "iscsi"=>{let p=iscsi_snapshot::Snapshot::load(&r.profile)?;let v=iscsi_snapshot::backup(&p,&r.root,&r.identity,&r.label)?;(v.backup_id,v.bytes)},
-                    "fc"=>{let p=fc_snapshot::Snapshot::load(&r.profile)?;let v=fc_snapshot::backup(&p,&r.root,&r.identity,&r.label)?;(v.backup_id,v.bytes)},
-                    "nvmeof"=>{let p=nvmeof_snapshot::Snapshot::load(&r.profile)?;let v=nvmeof_snapshot::backup(&p,&r.root,&r.identity,&r.label)?;(v.backup_id,v.bytes)},
-                    "lvm"=>{let p=lvm_snapshot::Snapshot::load(&r.profile)?;let v=lvm_snapshot::backup(&p,&r.root,&r.identity,&r.label,&limits())?;(v.backup_id,v.bytes)},
+                    "iscsi"=>{let p=iscsi_snapshot::Snapshot::load(&r.profile)?;let v=iscsi_snapshot::backup_limited(&p,&r.root,&r.identity,&r.label,&limits(r.max_transfer_bps)?)?;(v.backup_id,v.bytes)},
+                    "fc"=>{let p=fc_snapshot::Snapshot::load(&r.profile)?;let v=fc_snapshot::backup_limited(&p,&r.root,&r.identity,&r.label,&limits(r.max_transfer_bps)?)?;(v.backup_id,v.bytes)},
+                    "nvmeof"=>{let p=nvmeof_snapshot::Snapshot::load(&r.profile)?;let v=nvmeof_snapshot::backup_limited(&p,&r.root,&r.identity,&r.label,&limits(r.max_transfer_bps)?)?;(v.backup_id,v.bytes)},
+                    "lvm"=>{let p=lvm_snapshot::Snapshot::load(&r.profile)?;let v=lvm_snapshot::backup(&p,&r.root,&r.identity,&r.label,&limits(r.max_transfer_bps)?)?;(v.backup_id,v.bytes)},
                     _=>return Err("Unknown SAN provider".into())
                 };
                 Ok(json!({"plugin":id,"direction":"b-in","id":backup_id,"bytes":bytes,"encrypted":true,"verified":true}))
@@ -66,7 +69,7 @@ mod linux{
                 separate(&r.source,&[&r.profile,&r.identity,&p.mountpoint])?;
                 separate(&p.mountpoint,&[&r.profile,&r.identity])?;
                 if r.confirm!=format!("NEW-BLOCK-ARCHIVE:{}:{}/{}",id,p.mountpoint.display(),r.filename){return Err("Exact archive publication confirmation required".into());}
-                let v=block_archive::backup(&p,&r.source,&r.filename,&r.recipient,&r.identity,&limits())?;
+                let v=block_archive::backup(&p,&r.source,&r.filename,&r.recipient,&r.identity,&limits(r.max_transfer_bps)?)?;
                 Ok(json!({"plugin":id,"direction":"b-out","bytes":v.bytes,"sha256":v.sha256,"members":v.members,"encrypted":v.encrypted,"verified":v.verified,"create_only":true}))
             }
             3=>{
@@ -74,7 +77,7 @@ mod linux{
                 secret(&r.identity)?;new_dest(&r.destination)?;
                 separate(&p.mountpoint,&[&r.profile,&r.identity,&r.destination])?;
                 if r.confirm!=format!("NEW-BLOCK-RECOVERY:{}:{}",id,r.destination.display()){return Err("Exact new local recovery confirmation required".into());}
-                let v=publish_new(&r.destination,|stage|block_archive::restore(&p,&r.filename,&r.identity,stage,&limits()))?;
+                let v=publish_new(&r.destination,|stage|block_archive::restore(&p,&r.filename,&r.identity,stage,&limits(r.max_transfer_bps)?))?;
                 Ok(json!({"plugin":id,"direction":"r-in","bytes":v.bytes,"members":v.members,"verified":v.verified,"create_only":true}))
             }
             4=>{

@@ -135,6 +135,14 @@ def main():
     assert all(x not in rt for x in ("Store::","Command::","fs::","fn ceph_command","archive::","fn output"))
     assert rt.count("Err(RETIRED.into())")==11
     assert "max_transfer_bps" in (ROOT/"rust/plugins/rbd/src/adapter.rs").read_text()
+    pbs_core=(ROOT/"rust/src/pbs_native.rs").read_text()
+    assert "Static PBS data execution retired" in pbs_core
+    assert all(x not in pbs_core for x in ("Store::","Command::","fs::","archive::","fn download_archive"))
+    assert pbs_core.count("Err(RETIRED.into())")==8
+    assert "max_transfer_bps" in (ROOT/"rust/plugins/pbs/src/adapter.rs").read_text()
+    assert "max_transfer_bps" in (ROOT/"rust/plugins/san-common/adapter.rs").read_text()
+    # PBS retains its distinct direct native PVE VM/CT creation path pending field acceptance.
+    assert "pub fn restore(" in (ROOT/"rust/src/pbs_pve_guest_restore.rs").read_text()
     # Module-local provider execution is a prerequisite, not proof of bridge retirement.
     shared_virtual=(ROOT/"rust/plugins/virtual-storage-common/adapter.rs").read_text()
     assert all(x not in shared_virtual for x in ("rbd_native","pve_media","pve_archive","pbs_native","virtualization_inventory"))

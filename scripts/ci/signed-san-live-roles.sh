@@ -26,10 +26,11 @@ MB_TASK_ID="$ID"; MB_TASK_ROOT="$W/runtime"
 source scripts/ci/signed-task-fixture.sh
 mb_sign_fixture "$ID" "rust/target/release/libmulti_backup_plugin_$ID.so" "$MB_TASK_ROOT"
 import(){
- jq -n --arg p "$1" --arg s "$W/store" --arg k "$W/key" '{profile:$p,root:$s,identity:$k,label:"genuine signed SAN snapshot"}'
+ jq -n --arg p "$1" --arg s "$W/store" --arg k "$W/key" '{profile:$p,root:$s,identity:$k,label:"genuine signed SAN snapshot",max_transfer_bps:10485760}'
 }
 jq '.sha256=("0"*64)' "$W/snapshot.json" > "$W/bad.json"
 if mb_task b-in "$(import "$W/bad.json")" >/dev/null 2>&1;then echo 'FAIL wrong digest';exit 1;fi
+if mb_task b-in "$(import "$W/snapshot.json" | jq '.max_transfer_bps=0')" >/dev/null 2>&1;then echo "FAIL zero SAN transfer rate";exit 1;fi
 mb_task b-in "$(import "$W/snapshot.json")" > "$W/b-in.json"
 jq -e --arg p "$ID" '.plugin==$p and .verified and .encrypted and .direction=="b-in"' "$W/b-in.json"
 B=$(jq -er '.id|select(length==64)' "$W/b-in.json")
@@ -46,7 +47,7 @@ ACTUAL=$(find "$W/image" -type f -name '*.raw' -print -quit);test -n "$ACTUAL";c
 if mb_task r-out "$(restore "$W/key" "$CONF")" >/dev/null 2>&1;then echo 'FAIL duplicate image';exit 1;fi
 NAME="signed-$ID.tar.gz.age"
 export_task(){
- jq -n --arg p "$W/archive.json" --arg s "$W/source" --arg k "$W/key" --arg r "$RECIPIENT" --arg n "$NAME" --arg c "$1" '{profile:$p,source:$s,identity:$k,recipient:$r,filename:$n,confirm:$c}'
+ jq -n --arg p "$W/archive.json" --arg s "$W/source" --arg k "$W/key" --arg r "$RECIPIENT" --arg n "$NAME" --arg c "$1" '{profile:$p,source:$s,identity:$k,recipient:$r,filename:$n,confirm:$c,max_transfer_bps:10485760}'
 }
 CONF="NEW-BLOCK-ARCHIVE:$ID:$MOUNT/$NAME"
 if mb_task b-out "$(export_task WRONG)" >/dev/null 2>&1;then echo 'FAIL archive confirmation';exit 1;fi
@@ -54,7 +55,7 @@ mb_task b-out "$(export_task "$CONF")" > "$W/b-out.json"
 jq -e '.encrypted and .verified and .create_only' "$W/b-out.json"
 if mb_task b-out "$(export_task "$CONF")" >/dev/null 2>&1;then echo 'FAIL duplicate archive';exit 1;fi
 recover(){
- jq -n --arg p "$W/archive.json" --arg k "$1" --arg d "$W/recovery" --arg n "$NAME" --arg c "NEW-BLOCK-RECOVERY:$ID:$W/recovery" '{profile:$p,identity:$k,filename:$n,destination:$d,confirm:$c}'
+ jq -n --arg p "$W/archive.json" --arg k "$1" --arg d "$W/recovery" --arg n "$NAME" --arg c "NEW-BLOCK-RECOVERY:$ID:$W/recovery" '{profile:$p,identity:$k,filename:$n,destination:$d,confirm:$c,max_transfer_bps:10485760}'
 }
 if mb_task r-in "$(recover "$W/wrong")" >/dev/null 2>&1;then echo 'FAIL archive wrong key';exit 1;fi
 mb_task r-in "$(recover "$W/key")" > "$W/r-in.json"

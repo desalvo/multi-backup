@@ -49,7 +49,8 @@ jobs:
           set -euo pipefail
           test "$RUNNER_ENVIRONMENT" = self-hosted
           test "$(id -u)" -ne 0
-          cargo build --manifest-path rust/Cargo.toml --release --bin multi-backup-native
+          cargo build --locked --manifest-path rust/Cargo.toml --release --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo build --locked --manifest-path rust/Cargo.toml --release -p multi-backup-plugin-pbs
       - name: Actual online guest backup and provider-native/new-guest restore lab
         shell: bash
         env:

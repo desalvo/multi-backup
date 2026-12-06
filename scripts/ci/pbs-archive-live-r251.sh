@@ -115,16 +115,15 @@ mkdir "$D/source"
 printf 'PBS authenticated ciphertext archive fixture\n' > "$D/source/message.txt"
 CLI=/usr/local/bin/multi-backup-native
 CONFIRM=NEW-PBS-ARCHIVE:127.0.0.1:mbstore:/
-if "$CLI" plugins pbs-output-backup --config "$D/mbwriter-config.json" --recovery-config "$D/mbwriter-config.json" --source "$D/source" --recipient "$RECIPIENT" --identity "$D/key" --confirm-target "$CONFIRM";then echo 'FAIL same principal';exit 1;fi
-"$CLI" plugins pbs-output-backup --config "$D/mbwriter-config.json" --recovery-config "$D/mbreader-config.json" --source "$D/source" --recipient "$RECIPIENT" --identity "$D/key" --confirm-target "$CONFIRM" --max-transfer-bps 10485760 --json > "$D/receipt.json"
-jq -e '.snapshot|startswith("host/mb-")' "$D/receipt.json"
-"$CLI" plugins pbs-output-restore --config "$D/mbreader-config.json" --receipt "$D/receipt.json" --identity "$D/key" --destination "$D/recovered" --json
-cmp "$D/source/message.txt" "$D/recovered/multi-backup/pbs-archive/message.txt"
+# Retired native data paths fail before contacting the datastore.
+retired(){
+ if "$CLI" plugins "$@" > "$D/retired.log" 2>&1;then echo 'FAIL static PBS data path remains operational';exit 1;fi
+ grep -Fq 'Static PBS data execution retired' "$D/retired.log"
+}
+retired pbs-output-backup --config "$D/mbwriter-config.json" --recovery-config "$D/mbreader-config.json" --source "$D/source" --recipient "$RECIPIENT" --identity "$D/key" --confirm-target "$CONFIRM"
+retired pbs-output-restore --config "$D/mbreader-config.json" --receipt "$D/mbwriter-config.json" --identity "$D/key" --destination "$D/retired-archive"
+test ! -e "$D/retired-archive"
 age-keygen -o "$D/wrong-key" >/dev/null 2>&1
-if "$CLI" plugins pbs-output-restore --config "$D/mbreader-config.json" --receipt "$D/receipt.json" --identity "$D/wrong-key" --destination "$D/wrong";then echo 'FAIL wrong age key';exit 1;fi
-test ! -e "$D/wrong"
-if "$CLI" plugins pbs-output-restore --config "$D/mbreader-config.json" --receipt "$D/receipt.json" --identity "$D/key" --destination "$D/recovered";then echo 'FAIL existing destination';exit 1;fi
-if "$CLI" plugins pbs-output-backup --config "$D/mbreader-config.json" --recovery-config "$D/mbwriter-config.json" --source "$D/source" --recipient "$RECIPIENT" --identity "$D/key" --confirm-target "$CONFIRM";then echo 'FAIL reader wrote PBS archive';exit 1;fi
 # Separate genuine PBS VM image source, not a padded host-archive alias.
 # No running hypervisor or CT/PVE restore claim.
 VMID=9001
@@ -144,37 +143,13 @@ PBS_PASSWORD_FILE="$D/mbwriter.token" PBS_FINGERPRINT="$FP" \
 jq -n --arg repo 'mbreader@pbs!lab@127.0.0.1:mbstore' --arg snap "$VM_SNAPSHOT" \
   --arg token "$D/mbreader.token" --arg fp "$FP" --arg hash "$VM_SHA" \
   --argjson bytes "$VM_BYTES" '{repository:$repo,snapshot:$snap,filename:"drive-scsi0.img.fidx",namespace:null,password_file:$token,tls_fingerprint:$fp,expected_bytes:$bytes,sha256:$hash}' >"$D/vm-profile.json"
-"$CLI" storage init --root "$D/vm-store" --recipient "$RECIPIENT"
-"$CLI" plugins pbs-disk-backup --snapshot-json "$D/vm-profile.json" \
-  --root "$D/vm-store" --identity "$D/key" --label PBS_VM_LAB --max-transfer-bps 10485760 --json >"$D/vm-receipt.json"
-VM_ID=$(jq -er '.id | select(type=="string" and length>0)' "$D/vm-receipt.json")
-jq -e --argjson bytes "$VM_BYTES" '.native_pbs_read_verified and .encrypted and (.restored_to_new_guest|not) and (.bytes==$bytes)' "$D/vm-receipt.json"
-"$CLI" plugins pbs-disk-restore-offline --root "$D/vm-store" --identity "$D/key" \
-  --id "$VM_ID" --destination "$D/vm-recovered" --json
-VM_RECOVERED=$(find "$D/vm-recovered" -type f -name drive-scsi0.img.fidx -print -quit)
-test -n "$VM_RECOVERED";cmp "$D/vm.img" "$VM_RECOVERED"
-"$CLI" storage list --root "$D/vm-store" --identity "$D/key" --json >"$D/vm-before.json"
-for neg in hash size filename tls;do
-  case "$neg" in
-    hash) jq '.sha256=("0"*64)' "$D/vm-profile.json" >"$D/vm-negative.json";;
-    size) jq '.expected_bytes+=4096' "$D/vm-profile.json" >"$D/vm-negative.json";;
-    filename) jq '.filename="missing.img.fidx"' "$D/vm-profile.json" >"$D/vm-negative.json";;
-    tls) jq '.tls_fingerprint=(("00:"*31)+"00")' "$D/vm-profile.json" >"$D/vm-negative.json";;
-  esac
-  if "$CLI" plugins pbs-disk-backup --snapshot-json "$D/vm-negative.json" \
-      --root "$D/vm-store" --identity "$D/key" --label NEGATIVE --json;then
-    echo "FAIL PBS VM source accepted invalid $neg";exit 1
-  fi
-done
-"$CLI" storage list --root "$D/vm-store" --identity "$D/key" --json >"$D/vm-after.json"
-cmp "$D/vm-before.json" "$D/vm-after.json"
-if "$CLI" plugins pbs-disk-restore-offline --root "$D/vm-store" --identity "$D/key" \
-   --id "$VM_ID" --destination "$D/vm-recovered";then echo 'FAIL existing VM image target';exit 1;fi
-echo 'PASS genuine PBS VM image B-In and offline byte-identical recovery with negative source and TLS tests'
+"$CLI" storage init --root "$D/vm-store" --recipient "$RECIPIENT" >/dev/null
+retired pbs-disk-backup --snapshot-json "$D/vm-profile.json" --root "$D/vm-store" --identity "$D/key" --label retired
+retired pbs-disk-restore-offline --root "$D/vm-store" --identity "$D/key" --id "$(printf '0%.0s' {1..64})" --destination "$D/retired-vm"
+test ! -e "$D/retired-vm"
+echo 'PASS all four static PBS data routes retired; no fallback or local publication'
 
-echo 'PASS genuine PBS datastore encrypted archive B-Out/R-In, distinct non-admin principals and independent restore'
-
-if test "${MB_SIGNED_PBS_LAB:-0}" = 1;then
+test "${MB_SIGNED_PBS_LAB:-0}" = 1 || { echo "FAIL signed PBS lab required" >&2; exit 1; }
 # The broker copies the library to a private tempfile directory before
 # dlopen. Docker's /tmp tmpfs is normally noexec. Keep /tmp protected;
 # provide a private executable directory on the disposable container layer.
@@ -193,11 +168,14 @@ source /usr/local/bin/signed-task-fixture.sh
 mb_sign_fixture pbs /usr/local/bin/libmulti_backup_plugin_pbs.so "$MB_TASK_ROOT"
 "$CLI" storage init --root "$D/signed-vm-store" --recipient "$RECIPIENT" >/dev/null
 pbs_bin(){
- jq -n --arg p "$1" --arg r "$D/signed-vm-store" --arg k "$D/key" '{profile:$p,root:$r,identity:$k,label:"signed-pbs-vm"}'
+ jq -n --arg p "$1" --arg r "$D/signed-vm-store" --arg k "$D/key" '{profile:$p,root:$r,identity:$k,label:"signed-pbs-vm",max_transfer_bps:10485760}'
 }
+if mb_task b-in "$(pbs_bin "$D/vm-profile.json" | jq '.max_transfer_bps=0')" >/dev/null 2>&1;then echo "FAIL zero PBS rate";exit 1;fi
 mb_task b-in "$(pbs_bin "$D/vm-profile.json")" > "$D/signed-vm.json"
 jq -e --argjson n "$VM_BYTES" '.plugin=="pbs" and .direction=="b-in" and .verified and .encrypted and .bytes==$n' "$D/signed-vm.json"
 SID=$(jq -er .id "$D/signed-vm.json")
+"$CLI" storage verify-chain --root "$D/signed-vm-store" --identity "$D/key" --id "$SID" >/dev/null
+"$CLI" storage list --root "$D/signed-vm-store" --identity "$D/key" --json > "$D/signed-before.json"
 pbs_rout(){
  jq -n --arg r "$D/signed-vm-store" --arg k "$D/key" --arg id "$SID" --arg d "$1" --arg c "NEW-VIRTUAL-RECOVERY:pbs:$1" '{root:$r,identity:$k,id:$id,destination:$d,confirm:$c}'
 }
@@ -213,8 +191,10 @@ for neg in hash size filename tls;do
  esac > "$D/signed-negative.json"
  if mb_task b-in "$(pbs_bin "$D/signed-negative.json")" >/dev/null 2>&1;then echo "FAIL signed PBS accepted $neg";exit 1;fi
 done
+"$CLI" storage list --root "$D/signed-vm-store" --identity "$D/key" --json > "$D/signed-after.json"
+cmp "$D/signed-before.json" "$D/signed-after.json"
 pbs_bout(){
- jq -n --arg p "$1" --arg q "$2" --arg s "$D/source" --arg k "$D/key" --arg r "$RECIPIENT" --arg c "$CONFIRM" '{profile:$p,recovery_profile:$q,source:$s,identity:$k,recipient:$r,confirm:$c}'
+ jq -n --arg p "$1" --arg q "$2" --arg s "$D/source" --arg k "$D/key" --arg r "$RECIPIENT" --arg c "$CONFIRM" '{profile:$p,recovery_profile:$q,source:$s,identity:$k,recipient:$r,confirm:$c,max_transfer_bps:10485760}'
 }
 if mb_task b-out "$(pbs_bout "$D/mbwriter-config.json" "$D/mbwriter-config.json")" >/dev/null 2>&1;then echo 'FAIL same signed PBS principal';exit 1;fi
 if mb_task b-out "$(pbs_bout "$D/mbreader-config.json" "$D/mbwriter-config.json")" >/dev/null 2>&1;then echo 'FAIL signed reader write';exit 1;fi
@@ -222,7 +202,7 @@ mb_task b-out "$(pbs_bout "$D/mbwriter-config.json" "$D/mbreader-config.json")" 
 jq -e '.encrypted and .readback_verified' "$D/signed-archive.json"
 jq -e .pin "$D/signed-archive.json" > "$D/signed-pin.json"
 pbs_rin(){
- jq -n --arg p "$D/mbreader-config.json" --arg pin "$D/signed-pin.json" --arg k "$1" --arg d "$2" --arg c "NEW-VIRTUAL-RECOVERY:pbs:$2" '{profile:$p,pin:$pin,identity:$k,destination:$d,confirm:$c}'
+ jq -n --arg p "$D/mbreader-config.json" --arg pin "$D/signed-pin.json" --arg k "$1" --arg d "$2" --arg c "NEW-VIRTUAL-RECOVERY:pbs:$2" '{profile:$p,pin:$pin,identity:$k,destination:$d,confirm:$c,max_transfer_bps:10485760}'
 }
 if mb_task r-in "$(pbs_rin "$D/wrong-key" "$D/signed-wrong")" >/dev/null 2>&1;then echo 'FAIL signed wrong PBS key';exit 1;fi
 test ! -e "$D/signed-wrong"
@@ -230,10 +210,6 @@ mb_task r-in "$(pbs_rin "$D/key" "$D/signed-archive-recovered")" | jq -e '.verif
 cmp "$D/source/message.txt" "$D/signed-archive-recovered/multi-backup/pbs-archive/message.txt"
 if mb_task r-in "$(pbs_rin "$D/key" "$D/signed-archive-recovered")" >/dev/null 2>&1;then echo 'FAIL signed PBS duplicate archive recovery';exit 1;fi
 echo 'PASS genuine PBS independent signed broker four roles with distinct credentials and byte readback'
-fi
 INNER
-grep -Fxq 'PASS genuine PBS VM image B-In and offline byte-identical recovery with negative source and TLS tests' "$W/acceptance.log"
-grep -Fxq 'PASS genuine PBS datastore encrypted archive B-Out/R-In, distinct non-admin principals and independent restore' "$W/acceptance.log"
-if test "${MB_SIGNED_PBS_LAB:-0}" = 1;then
- grep -Fxq 'PASS genuine PBS independent signed broker four roles with distinct credentials and byte readback' "$W/acceptance.log"
-fi
+grep -Fxq 'PASS all four static PBS data routes retired; no fallback or local publication' "$W/acceptance.log"
+grep -Fxq 'PASS genuine PBS independent signed broker four roles with distinct credentials and byte readback' "$W/acceptance.log"

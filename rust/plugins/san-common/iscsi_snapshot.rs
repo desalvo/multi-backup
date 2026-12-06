@@ -122,7 +122,8 @@ impl<R:Read> Read for Checked<R>{
         s.hash.update(&buf[..n]);Ok(n)
     }
 }
-pub fn backup(s:&Snapshot,root:&Path,key:&Path,label:&str)->Result<Receipt>{
+pub fn backup_limited(s:&Snapshot,root:&Path,key:&Path,label:&str,limits:&multi_backup_core::execution_policy::ExecutionLimits)->Result<Receipt>{
+    limits.check_host()?;
     if label.trim().is_empty()||label.len()>256{
         return Err("iSCSI backup requires nonempty bounded label".into());
     }
@@ -139,7 +140,8 @@ pub fn backup(s:&Snapshot,root:&Path,key:&Path,label:&str)->Result<Receipt>{
     }
     let state=Rc::new(RefCell::new(State{hash:Sha256::new(),bytes:0}));
     let finish=Rc::clone(&state);
-    let mut checked=Checked{reader,proof:state,limit:s.bytes};
+    let checked=Checked{reader,proof:state,limit:s.bytes};
+    let mut checked=multi_backup_core::execution_policy::ThrottledReader::new(checked,limits.clone())?;
     let expected=s.sha256.clone();let limit=s.bytes;
     let name=format!("iscsi/{}/lun_{}.raw",hex::encode(s.target_iqn.as_bytes()),s.lun);
     let result=store.backup_stream(key,label,"",&name,&mut checked,
