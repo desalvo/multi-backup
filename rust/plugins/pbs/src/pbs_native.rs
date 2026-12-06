@@ -165,7 +165,8 @@ pub fn backup_with_limits(s:&Source,root:&Path,key:&Path,label:&str,
         archive:s.filename.clone(),bytes,encrypted:true,
         native_pbs_read_verified:true,restored_to_new_guest:false})
 }
-pub fn restore_offline(root:&Path,key:&Path,id:&str,destination:&Path)->Result<Receipt>{
+pub fn restore_offline(root:&Path,key:&Path,id:&str,destination:&Path,rate:Option<u64>)->Result<Receipt>{
+    multi_backup_core::execution_policy::StreamBudget::new(rate)?;
     if !destination.is_absolute()||fs::symlink_metadata(destination).is_ok(){
         return Err("PBS offline restore requires NEW absolute directory".into());
     }
@@ -182,7 +183,7 @@ pub fn restore_offline(root:&Path,key:&Path,id:&str,destination:&Path)->Result<R
         return Err("Not a verified PBS VM disk image".into());
     }
     let source=String::from_utf8(hex::decode(parts[1])?)?;
-    if store.restore(key,id,None,destination)?!=1{return Err("PBS offline restore incomplete".into());}
+    if store.restore_many_limited(key,id,&[],destination,rate)?!=1{return Err("PBS offline restore incomplete".into());}
     Ok(Receipt{provider:"pbs",id:id.into(),snapshot:source,
         archive:parts[2].into(),bytes:entry.bytes,encrypted:true,
         native_pbs_read_verified:false,restored_to_new_guest:false})

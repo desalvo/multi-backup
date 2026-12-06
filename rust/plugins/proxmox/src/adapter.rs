@@ -19,7 +19,7 @@ mod linux{
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct Offline{root:PathBuf,identity:PathBuf,id:String,destination:PathBuf,confirm:String,#[serde(default)]max_transfer_bps:Option<u64>}
     fn rate(v:Option<u64>)->Result<Option<u64>>{
-        if v==Some(0){return Err("Positive PVE transfer rate required".into());}Ok(v)
+        multi_backup_core::execution_policy::StreamBudget::new(v)?;Ok(v)
     }
     pub fn run(id:&str,role:u32,body:&[u8])->Result<Value>{
         match (id,role){
@@ -52,6 +52,19 @@ mod linux{
                 Ok(json!({"plugin":id,"direction":"r-out","bytes":bytes,"verified":true,"create_only":true,"offline_only":true,"guest_boot_certified":false}))
             }
             _=>Err("Unknown virtual storage role".into())
+        }
+    }
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        #[test]
+        fn invalid_rate_is_rejected_before_profile_or_target_access() {
+            for v in [0,1,1023] { assert!(rate(Some(v)).is_err()); }
+            assert!(rate(None).is_ok());
+            assert!(rate(Some(1024)).is_ok());
+            let r=json!({"root":"/missing/store","identity":"/missing/key","id":"a".repeat(64),
+                "destination":"/missing/new","confirm":"unused","max_transfer_bps":1});
+            assert!(run("proxmox",4,&serde_json::to_vec(&r).unwrap()).unwrap_err().to_string().contains("Transfer cap"));
         }
     }
 }

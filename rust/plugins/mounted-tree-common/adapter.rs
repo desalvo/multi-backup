@@ -21,7 +21,7 @@ pub fn dispatch(provider:&str,types:&[&str],role:u32,body:&[u8],
 #[cfg(target_os="linux")]
 mod linux{
  use super::{Res,Value,common as c};
- use multi_backup_core::{chunk_store::{Store,Source,BackupKind},protected_config,backup_policy};
+ use multi_backup_core::{chunk_store::{Store,Source,BackupKind},protected_config,backup_policy,execution_policy::StreamBudget};
  use serde::Deserialize;
  use serde_json::json;
  use std::{ffi::{CString,OsStr},fs::{self,File,OpenOptions},io::{Read,Write},os::{fd::AsRawFd,unix::{ffi::OsStrExt,fs::{MetadataExt,OpenOptionsExt,PermissionsExt}}},path::{Path,PathBuf},process::Command};
@@ -31,12 +31,12 @@ mod linux{
  struct Profile{provider:String,mount:PathBuf,source:String,fs_type:String,mount_id:u64,access:String,snapshot_attested:bool}
  #[derive(Deserialize)]#[serde(deny_unknown_fields)]
  struct Backup{operation:String,profile:PathBuf,root:PathBuf,identity:PathBuf,storage_id:String,label:String,namespace:String,
-  #[serde(default)]top_namespace:String,#[serde(default)]parent_id:Option<String>}
+  #[serde(default)]top_namespace:String,#[serde(default)]parent_id:Option<String>,#[serde(default)]max_transfer_bps:Option<u64>}
  #[derive(Deserialize)]#[serde(deny_unknown_fields)]
  struct Restore{operation:String,profile:PathBuf,root:PathBuf,identity:PathBuf,storage_id:String,backup_id:String,filename:String,confirm:String,
   #[serde(default)]selections:Vec<String>,
   #[serde(default="default_publication")]publication:String,
-  #[serde(default)]exclusive_writer_attested:bool}
+  #[serde(default)]exclusive_writer_attested:bool,#[serde(default)]max_transfer_bps:Option<u64>}
  fn default_publication()->String{"atomic-rename".into()}
  const COMPLETE:&str=".multi-backup-complete";
  fn hash(s:&str)->bool{s.len()==64&&s.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'))}
@@ -140,7 +140,7 @@ mod linux{
   }
   dir.sync_all()?;Ok(files)
  }
- fn copy_member(src:&File,dst:&File,name:&OsStr,id:u64)->Res<()>{
+ fn copy_member(src:&File,dst:&File,name:&OsStr,id:u64,budget:&mut StreamBudget)->Res<()>{
   let source=fd_path(src).join(name);let target=fd_path(dst).join(name);
   let mut input=regular_read(&source,id)?;let expected=input.metadata()?.len();
   let mut output=OpenOptions::new().write(true).create_new(true).mode(0o600)
@@ -153,7 +153,7 @@ mod linux{
   loop{let n=input.read(&mut buf[..])?;if n==0{break;}
    bytes=bytes.checked_add(n as u64).ok_or("Tree member size overflow")?;
    if bytes>expected{return Err("Staged tree member grew".into());}
-   h.update(&buf[..n]);output.write_all(&buf[..n])?;
+   h.update(&buf[..n]);budget.write_all(&mut output,&buf[..n])?;
   }
   if bytes!=expected{return Err("Staged tree member changed".into());}
   output.sync_all()?;
@@ -170,7 +170,7 @@ mod linux{
   }
   Ok(())
  }
- fn copy_tree(src:&File,dst:&File,id:u64,depth:usize)->Res<usize>{
+ fn copy_tree(src:&File,dst:&File,id:u64,depth:usize,budget:&mut StreamBudget)->Res<usize>{
   if depth>256||descriptor_id(src)?!=id{return Err("Tree depth or staging mount changed".into());}
   private_fd(dst,id)?;
   let mut names=0usize;let mut files=0usize;
@@ -180,10 +180,10 @@ mod linux{
    if ty.is_dir(){
     let child=directory(&fd_path(src).join(&n))?;
     let target=mkdir_exclusive(dst,&n,id)?;
-    files=files.checked_add(copy_tree(&child,&target,id,depth+1)?).ok_or("Tree file count overflow")?;
+    files=files.checked_add(copy_tree(&child,&target,id,depth+1,budget)?).ok_or("Tree file count overflow")?;
     anchored_dir(dst,&n,&target,id)?;
    }else if ty.is_file(){
-    copy_member(src,dst,&n,id)?;
+    copy_member(src,dst,&n,id,budget)?;
     files=files.checked_add(1).ok_or("Tree file count overflow")?;
    }else{return Err("Staging contains nonregular member".into());}
    names=names.checked_add(1).ok_or("Tree entry count overflow")?;
@@ -194,7 +194,8 @@ mod linux{
   if actual!=names{return Err("Unexpected restored directory entries".into());}
   dst.sync_all()?;Ok(files)
  }
- fn publish_reserved(mount:&Mount,staged:&File,name:&str,count:usize)->Res<()>{
+ fn publish_reserved(mount:&Mount,staged:&File,name:&str,count:usize,rate:Option<u64>)->Res<()>{
+  let mut budget=StreamBudget::new(rate)?;
   let id=mount.p.mount_id;
   // Only for an explicitly attested exclusive writer, with private parent.
   // Shared writable namespaces or a hostile same-UID/server admin are
@@ -207,7 +208,7 @@ mod linux{
   // name remains reserved and a new explicit name is required. There is
   // no atomic whole-tree visibility in this mode.
   let result=(||->Res<()>{
-   if copy_tree(staged,&target,id,0)?!=count{return Err("Restored file count differs".into());}
+   if copy_tree(staged,&target,id,0,&mut budget)?!=count{return Err("Restored file count differs".into());}
    anchored_dir(&mount.dir,OsStr::new(name),&target,id)?;
    mount.recheck()?;target.sync_all()?;mount.dir.sync_all()?;
    // Empty directory marker is an atomic create; it is absent until
@@ -280,6 +281,7 @@ mod linux{
   match role{
    1=>{
     let r:Backup=serde_json::from_slice(body)?;
+    StreamBudget::new(r.max_transfer_bps)?;
     if r.operation!="tree-backup-v1"||r.label.trim().is_empty()||r.label.len()>256||!backup_policy::safe_namespace(&r.namespace)||
      (!r.top_namespace.is_empty()&&!backup_policy::safe_namespace(&r.top_namespace))||r.parent_id.as_ref().is_some_and(|s|!hash(s)){
      return Err("Invalid signed tree backup request".into());
@@ -289,13 +291,14 @@ mod linux{
     let kind=if r.parent_id.is_some(){BackupKind::Incremental}else{BackupKind::Full};
     let snapshot=store.backup_in_namespace_mode_guard_filtered_limited(&r.identity,&r.label,&r.top_namespace,
        &[Source{namespace:r.namespace,directory:mount.p.mount.clone()}],kind,r.parent_id.as_deref(),false,
-       &|_|mount.recheck().map_err(|_|"Pinned mounted tree changed".to_owned()),None)?;
+       &|_|mount.recheck().map_err(|_|"Pinned mounted tree changed".to_owned()),r.max_transfer_bps)?;
     if !store.verify(&r.identity,&snapshot.id)?.healthy{return Err("Encrypted tree verification failed".into());}
     mount.recheck()?;
-    Ok(json!({"plugin":provider,"direction":"b-in","operation":"tree-backup-v1","id":snapshot.id,"storage_id":r.storage_id,"verified":true}))
+    Ok(json!({"plugin":provider,"direction":"b-in","operation":"tree-backup-v1","id":snapshot.id,"storage_id":r.storage_id,"max_transfer_bps":r.max_transfer_bps,"verified":true}))
    }
    4=>{
     let r:Restore=serde_json::from_slice(body)?;
+    StreamBudget::new(r.max_transfer_bps)?;
     if r.operation!="tree-restore-v1"||!hash(&r.backup_id)||!name(&r.filename)||r.selections.len()>1000||
        !matches!(r.publication.as_str(),"atomic-rename"|"auto"|"reserved-directory-v1")||
        (r.publication!="atomic-rename"&&!r.exclusive_writer_attested){return Err("Invalid exact tree restore or missing exclusive writer attestation".into());}
@@ -316,7 +319,7 @@ mod linux{
     let stage_fd=directory(&stage_path)?;
     private_new_stage(&stage_fd,mount.p.mount_id)?;
     let staged=fd_path(&stage_fd).join("tree");
-    let count=store.restore_many_limited(&r.identity,&r.backup_id,&r.selections,&staged,None)?;
+    let count=store.restore_many_limited(&r.identity,&r.backup_id,&r.selections,&staged,r.max_transfer_bps)?;
     let staged_fd=directory(&staged)?;
     private_new_stage(&staged_fd,mount.p.mount_id)?;
     if descriptor_id(&stage_fd)?!=mount.p.mount_id||descriptor_id(&staged_fd)?!=mount.p.mount_id{return Err("Restore staging mount changed".into());}
@@ -350,7 +353,7 @@ mod linux{
      }
     }
     if reserved{
-     publish_reserved(&mount,&staged_fd,&r.filename,count)?;
+     publish_reserved(&mount,&staged_fd,&r.filename,count,r.max_transfer_bps)?;
     }else{
      stage_fd.sync_all()?;mount.dir.sync_all()?;mount.recheck()?;
      let current=directory(&final_path)?;
@@ -398,7 +401,7 @@ mod linux{
      (Ok(_),Err(_))=>return Err("Tree published; private staging cleanup uncertain, inspect target and do not retry".into()),
      (Err(_),Err(_))=>return Err("Tree publication rejected or uncertain; private stage retained, inspect target and do not retry".into()),
     };
-    Ok(json!({"plugin":provider,"direction":"r-out","operation":"tree-restore-v1","id":r.backup_id,"restored_members":count,"create_only":true,"verified":true,
+    Ok(json!({"plugin":provider,"direction":"r-out","operation":"tree-restore-v1","id":r.backup_id,"restored_members":count,"max_transfer_bps":r.max_transfer_bps,"create_only":true,"verified":true,
        "publication":if reserved{"reserved-directory-v1"}else{"atomic-rename"},"atomic_directory_visibility":!reserved,
        "completion_marker":if reserved{Some(COMPLETE)}else{None}}))
    }
@@ -418,6 +421,19 @@ mod linux{
    private_new_stage(&dir,id).unwrap();
    assert_eq!(dir.metadata().unwrap().mode()&0o777,0o700);
    temp
+  }
+  #[test]
+  fn invalid_rate_denied_before_mount_or_store_access(){
+   for rate in [0,1,1023] {
+    let b=json!({"operation":"tree-backup-v1","profile":"/missing/profile","root":"/missing/store","identity":"/missing/key",
+      "storage_id":"a".repeat(64),"label":"test","namespace":"files","max_transfer_bps":rate});
+    let r=json!({"operation":"tree-restore-v1","profile":"/missing/profile","root":"/missing/store","identity":"/missing/key",
+      "storage_id":"a".repeat(64),"backup_id":"b".repeat(64),"filename":"restored-new","confirm":"unused","max_transfer_bps":rate});
+    for (role,body) in [(1,b),(4,r)] {
+     let error=run("posix",&["ext4"],role,&serde_json::to_vec(&body).unwrap()).unwrap_err();
+     assert!(error.to_string().contains("Transfer cap must be >=1024 bytes/s"));
+    }
+   }
   }
   #[test]
   fn exclusive_reservation_never_reopens_existing_or_symlink(){
@@ -479,20 +495,20 @@ mod linux{
    let nested=mkdir_exclusive(&src,OsStr::new("nested"),id).unwrap();
    fs::write(fd_path(&nested).join("proof"),b"verified tree bytes").unwrap();
    fs::write(fd_path(&src).join("empty"),b"").unwrap();
-   assert_eq!(copy_tree(&src,&dst,id,0).unwrap(),2);
+   assert_eq!(copy_tree(&src,&dst,id,0,&mut StreamBudget::new(Some(1024*1024)).unwrap()).unwrap(),2);
    assert_eq!(fs::read(fd_path(&dst).join("nested/proof")).unwrap(),b"verified tree bytes");
-   assert!(copy_tree(&src,&dst,id,0).is_err());
+   assert!(copy_tree(&src,&dst,id,0,&mut StreamBudget::new(Some(1024*1024)).unwrap()).is_err());
    assert!(!fd_path(&dst).join(COMPLETE).exists());
    assert_eq!(fs::read(fd_path(&dst).join("nested/proof")).unwrap(),b"verified tree bytes");
    let rejected=mkdir_exclusive(&parent,OsStr::new("rejected"),id).unwrap();
    symlink(fd_path(&nested).join("proof"),fd_path(&src).join("hostile")).unwrap();
-   assert!(copy_tree(&src,&rejected,id,0).is_err());
+   assert!(copy_tree(&src,&rejected,id,0,&mut StreamBudget::new(None).unwrap()).is_err());
    assert!(!fd_path(&rejected).join(COMPLETE).exists());
    assert!(rejected.metadata().unwrap().is_dir());
    fs::remove_file(fd_path(&src).join("hostile")).unwrap();
    mkdir_exclusive(&src,OsStr::new(COMPLETE),id).unwrap();
    let collision=mkdir_exclusive(&parent,OsStr::new("collision"),id).unwrap();
-   assert!(copy_tree(&src,&collision,id,0).is_err());
+   assert!(copy_tree(&src,&collision,id,0,&mut StreamBudget::new(None).unwrap()).is_err());
    assert!(!fd_path(&collision).join(COMPLETE).exists());
   }
  }

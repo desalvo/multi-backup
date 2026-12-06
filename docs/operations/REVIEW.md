@@ -62,3 +62,7 @@ EN: Internal S256 PKCE and one-shot callback state validation; ephemeral verifie
 ## r449 — scheduler lease and device polling / lease scheduler e polling device
 
 EN: Explicit journal unlock on all exits, same exclusive acquisition and uncertainty policy. Device polling internal only, bounded interval and correlated outcomes, no token handling, no provider connection or user-facing commands. IT: rilascio esplicito del lock del journal a ogni uscita, stessa esclusività e politica di incertezza. Polling device soltanto interno, intervalli limitati e risposte correlate; nessuna gestione token, connessione provider o comando utente. No operational readiness change.
+
+## r450 — signed transfer limits / limiti trasferimento firmati
+
+EN: Optional max_transfer_bps (integer >=1024) on signed tree-backup-v1/tree-restore-v1 for POSIX/NFS/SMB/CephFS/GlusterFS/Lustre/SSHFS/GPFS and PBS offline R-Out. Staging and reserved publication have separate capped payload phases; metadata and verification/readback are not a link-wide traffic cap. PVE/PBS reject subminimum values before provider I/O. No bridge retirement or production qualification. IT: max_transfer_bps opzionale (intero >=1024) per backup/ripristino albero firmato degli otto filesystem indicati e R-Out offline PBS. Staging e pubblicazione riservata hanno fasi di trasferimento distinte; metadati e verifica/rilettura non sono soggetti a un limite globale del link. PVE/PBS negano valori inferiori al minimo prima di I/O. Nessun bridge ritirato o qualifica di produzione.

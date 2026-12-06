@@ -1,3 +1,10 @@
+## r450 — bounded signed tree payload transfer across eight mounted providers and PBS/PVE parity
+
+- r449 signed scheduler real acceptance 47715071812 PASS, focused Rust 47715071850 PASS, signed package lifecycle 47715071869 PASS. Documentation still running at checkpoint.
+- Signed tree B-In and R-Out now accept optional max_transfer_bps on POSIX, NFS, SMB, CephFS, GlusterFS, Lustre, SSHFS and GPFS. Validate >=1024 before any mount/store access, pass cap to encrypted chunk-store payload reader/writer, and share a single write budget across recursive reserved-directory publication. Separate staging and publication phases; not an aggregate link/verification traffic limit. Preserve exact mount attestation, no-replace semantics, private stages, independent readback and completion marker. Extend existing byte/collision tests with bounded copy and new invalid-cap regression across both tree roles. Actual laboratory requalification required.
+- PBS signed offline R-Out adds max_transfer_bps, using restore_many_limited; validate caps for all four PBS and PVE roles before profile/target/provider I/O (same minimum as core). New module regressions. Legacy bridges and direct guest creation unchanged. No promotion or production certification.
+- Counts 67/90 static-free, 23 bridges, 280/284 admitted roles, 160/284 historical scoped READY, 90 expansion Preview, zero production-qualified modules. No main merge or release. New exact CI required.
+
 ## r449 — explicit signed scheduler unlock and bounded OAuth device polling
 
 - r448 full operational documentation and release assembly PASS (47711019754), trigger PASS; Rust focused 47711019766 failed 273 passed/1 failed/2 ignored at signed_scheduler dependency_completion_requires_current_revision with WouldBlock. Replace file-close-only lock release with private RAII guard explicitly unlocking the open-file description, as in r440 module lease. No retries or weakened acquisition; journal transaction still exclusive, uncertainty remains latched. Two regression tests for retained duplicated descriptor and failure-path release; exact CI must confirm suspected fork inheritance cause.
