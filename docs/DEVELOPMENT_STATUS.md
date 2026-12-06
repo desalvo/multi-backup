@@ -1,3 +1,8 @@
+## r446 — synchronize migration Preview references after exact-source revalidation
+
+- r445 documentation run 47663579255 failed in check-dynamic-migration.py, after 22 scoped readiness tests passed and the 90-provider/284-role catalog check passed. All 28 Preview provider labels (90 roles) still referenced old evidence after r444 reconciliation. Copy only basis/source_commit/run_id/job_id from the authoritative reconciled backlog, retaining identical roles, evidence basis and non-production flags. No runtime or qualification scope change; strict gate remains intact. Exact r446 CI required.
+- 67/90 static-free providers, 23 bridges, 160 scoped READY including 66 expansion roles, 90 Preview expansion roles, 0 production qualified. MFA remains planned, 70 post-RC providers. No RC publication or main merge.
+
 ## r445 — gate release collection on all eight stamped PDFs and complete roadmap
 
 - r444 independent audit 47663181128/146125137739 PASS, all 156 historical source pins match and all 156 roles revalidated against exact r440 successful job logs. No new promotion. r444 documentation workflow 47663181216 still running at checkpoint.

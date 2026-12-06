@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r440",
+  "revision": "r446",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -586,9 +586,9 @@
           "r-out"
         ],
         "basis": "unit_guard",
-        "source_commit": "0faf3469a3012f07b97838ee5f7662310370513e",
-        "run_id": 47574570710,
-        "job_id": 145844835618,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852621,
+        "job_id": 146111494611,
         "production_qualified": false
       }
     },
@@ -630,9 +630,9 @@
           "r-out"
         ],
         "basis": "unit_guard",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575949969,
-        "job_id": 145849176952,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852718,
+        "job_id": 146111495123,
         "production_qualified": false
       }
     },
@@ -658,9 +658,9 @@
           "r-out"
         ],
         "basis": "unit_guard",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575949969,
-        "job_id": 145849176952,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852718,
+        "job_id": 146111495123,
         "production_qualified": false
       }
     },
@@ -732,9 +732,9 @@
           "r-out"
         ],
         "basis": "signed_boundary",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575950036,
-        "job_id": 145849177714,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852767,
+        "job_id": 146111495793,
         "production_qualified": false
       }
     },
@@ -760,9 +760,9 @@
           "r-out"
         ],
         "basis": "unit_guard",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575949969,
-        "job_id": 145849176952,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852718,
+        "job_id": 146111495123,
         "production_qualified": false
       }
     },
@@ -788,9 +788,9 @@
           "r-out"
         ],
         "basis": "signed_boundary",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575950036,
-        "job_id": 145849177714,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852767,
+        "job_id": 146111495793,
         "production_qualified": false
       }
     },
@@ -816,9 +816,9 @@
           "r-out"
         ],
         "basis": "signed_boundary",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575950036,
-        "job_id": 145849177714,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852767,
+        "job_id": 146111495793,
         "production_qualified": false
       }
     },
@@ -844,9 +844,9 @@
           "r-out"
         ],
         "basis": "unit_guard",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575949969,
-        "job_id": 145849176952,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852718,
+        "job_id": 146111495123,
         "production_qualified": false
       }
     },
@@ -872,9 +872,9 @@
           "r-out"
         ],
         "basis": "unit_guard",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575949969,
-        "job_id": 145849176952,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852718,
+        "job_id": 146111495123,
         "production_qualified": false
       }
     },
@@ -900,9 +900,9 @@
           "r-out"
         ],
         "basis": "signed_boundary",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575950036,
-        "job_id": 145849177641,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852767,
+        "job_id": 146111495779,
         "production_qualified": false
       }
     },
@@ -928,9 +928,9 @@
           "r-out"
         ],
         "basis": "unit_guard",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575949969,
-        "job_id": 145849176952,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852718,
+        "job_id": 146111495123,
         "production_qualified": false
       }
     },
@@ -956,9 +956,9 @@
           "r-out"
         ],
         "basis": "unit_guard",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575949969,
-        "job_id": 145849176952,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852718,
+        "job_id": 146111495123,
         "production_qualified": false
       }
     },
@@ -1045,9 +1045,9 @@
           "r-out"
         ],
         "basis": "signed_boundary",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575950036,
-        "job_id": 145849177384,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852767,
+        "job_id": 146111495801,
         "production_qualified": false
       }
     },
@@ -1073,9 +1073,9 @@
           "r-out"
         ],
         "basis": "signed_boundary",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575950036,
-        "job_id": 145849177384,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852767,
+        "job_id": 146111495801,
         "production_qualified": false
       }
     },
@@ -1101,9 +1101,9 @@
           "r-out"
         ],
         "basis": "signed_boundary",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575950036,
-        "job_id": 145849177384,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852767,
+        "job_id": 146111495801,
         "production_qualified": false
       }
     },
@@ -1129,9 +1129,9 @@
           "r-out"
         ],
         "basis": "signed_boundary",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575950036,
-        "job_id": 145849177384,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852767,
+        "job_id": 146111495801,
         "production_qualified": false
       }
     },
@@ -1157,9 +1157,9 @@
           "r-out"
         ],
         "basis": "signed_boundary",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575950036,
-        "job_id": 145849177384,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852767,
+        "job_id": 146111495801,
         "production_qualified": false
       }
     },
@@ -1233,9 +1233,9 @@
           "r-out"
         ],
         "basis": "signed_artifact_handoff",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575949954,
-        "job_id": 145849176592,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852551,
+        "job_id": 146111494564,
         "production_qualified": false
       }
     },
@@ -1284,9 +1284,9 @@
           "r-out"
         ],
         "basis": "signed_artifact_handoff",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575950174,
-        "job_id": 145849177512,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852460,
+        "job_id": 146111494291,
         "production_qualified": false
       }
     },
@@ -1309,9 +1309,9 @@
           "r-out"
         ],
         "basis": "signed_artifact_handoff",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575950174,
-        "job_id": 145849177512,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852460,
+        "job_id": 146111494291,
         "production_qualified": false
       }
     },
@@ -1349,9 +1349,9 @@
           "r-out"
         ],
         "basis": "signed_artifact_handoff",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575950174,
-        "job_id": 145849177512,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852460,
+        "job_id": 146111494291,
         "production_qualified": false
       }
     },
@@ -1386,9 +1386,9 @@
           "r-out"
         ],
         "basis": "signed_artifact_handoff",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575949954,
-        "job_id": 145849176592,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852551,
+        "job_id": 146111494564,
         "production_qualified": false
       }
     },
@@ -1454,9 +1454,9 @@
           "r-out"
         ],
         "basis": "signed_artifact_handoff",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575950174,
-        "job_id": 145849177512,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852460,
+        "job_id": 146111494291,
         "production_qualified": false
       }
     },
@@ -1509,9 +1509,9 @@
           "r-out"
         ],
         "basis": "signed_artifact_handoff",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575950167,
-        "job_id": 145849177464,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852517,
+        "job_id": 146111494489,
         "production_qualified": false
       }
     },
@@ -1534,9 +1534,9 @@
           "r-out"
         ],
         "basis": "signed_artifact_handoff",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575950167,
-        "job_id": 145849177730,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852517,
+        "job_id": 146111494544,
         "production_qualified": false
       }
     },
@@ -1573,9 +1573,9 @@
           "r-out"
         ],
         "basis": "signed_artifact_handoff",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575949954,
-        "job_id": 145849176592,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852551,
+        "job_id": 146111494564,
         "production_qualified": false
       }
     },
@@ -1597,9 +1597,9 @@
           "r-out"
         ],
         "basis": "signed_artifact_handoff",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575949954,
-        "job_id": 145849176592,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852551,
+        "job_id": 146111494564,
         "production_qualified": false
       }
     },
@@ -1636,9 +1636,9 @@
           "r-out"
         ],
         "basis": "signed_artifact_handoff",
-        "source_commit": "c00395ac0c05cb3cee8dcbf27926252acdaf5f86",
-        "run_id": 47575949954,
-        "job_id": 145849176592,
+        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+        "run_id": 47658852551,
+        "job_id": 146111494564,
         "production_qualified": false
       }
     },
