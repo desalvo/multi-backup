@@ -91,13 +91,29 @@ impl Policy{
         }
         for (name,a) in &self.approved{
             if !id(name)||!version(&a.version)||!hex_digest(&a.sha256)||!hex_digest(&a.signer)||
-                a.roles.is_empty()||a.roles.len()>4||
-                a.roles.iter().any(|r|!matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out"))||
+                a.roles.is_empty()||a.roles.len()>5||
+                a.roles.iter().any(|r|!matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out"|"r-out-raw"))||
+                (a.roles.iter().any(|r|r=="r-out-raw")&&
+                 (!matches!(name.as_str(),"fc"|"nvmeof"|"lvm")||!a.roles.iter().any(|r|r=="r-out")))||
                 a.roles.iter().collect::<BTreeSet<_>>().len()!=a.roles.len(){
                 return Err("Invalid explicit module approval".into());
             }
         }
         Ok(keys)
+    }
+    // Raw recovery is a local administrative capability, NOT an additional
+    // advertised plugin ABI role. Existing R-Out approval never grants it.
+    fn authorize_operation(&self,plugin:&str,role:crate::dynamic_task::Role,request:&[u8],service_pinned:bool)->Result<()>{
+        let raw=serde_json::from_slice::<serde_json::Value>(request).ok()
+            .and_then(|v|v.get("operation").and_then(|s|s.as_str()).map(str::to_owned))
+            .is_some_and(|s|s=="raw-restore-v1");
+        if !raw{return Ok(());}
+        if service_pinned||role!=crate::dynamic_task::Role::RestoreOutput||
+            !matches!(plugin,"fc"|"nvmeof"|"lvm")||
+            !self.approved.get(plugin).is_some_and(|a|a.roles.iter().any(|r|r=="r-out-raw")){
+            return Err("Explicit local raw restore authority required; scheduled raw recovery denied".into());
+        }
+        Ok(())
     }
     fn authorize(&self,m:&Manifest,signer:&str)->Result<()>{
         if self.revoked_signers.contains(signer)||self.revoked_digests.contains(&m.sha256){
@@ -345,6 +361,7 @@ fn execute_local_inner(root:&Path,policy_path:&Path,plugin:&str,role:crate::dyna
     // Read policy from disk for every task; never treat discovery as admission.
     let policy=Policy::load(policy_path)?;
     let module=observe(Phase::Authorization,Some(plugin),||verify(root,plugin,&policy))?;
+    policy.authorize_operation(plugin,role,request,expected_digest.is_some())?;
     if expected_digest.is_some_and(|expected|expected!=module.installed.manifest.sha256.as_str()){
         return Err("Approved module differs from pinned task digest".into());
     }
@@ -366,6 +383,7 @@ fn execute_local_inner(root:&Path,policy_path:&Path,plugin:&str,role:crate::dyna
         return Err("Module signer no longer trusted".into());
     }
     current.authorize(&module.installed.manifest,&module.installed.signer)?;
+    current.authorize_operation(plugin,role,request,expected_digest.is_some())?;
     let phase=match role{
         crate::dynamic_task::Role::BackupInput=>Phase::BackupInput,
         crate::dynamic_task::Role::BackupOutput=>Phase::BackupOutput,
@@ -740,5 +758,27 @@ pub mod lifecycle {
     pub fn remove(root:&Path,policy:&Path,name:&str,digest:&str,confirm:&str)->Result<Change>{
         #[cfg(target_os="linux")]{linux::remove(root,policy,name,digest,confirm)}
         #[cfg(not(target_os="linux"))]{let _=(root,policy,name,digest,confirm);Err("Package lifecycle requires qualified Linux private atomic directories".into())}
+    }
+}
+
+#[cfg(test)]
+mod raw_operation_tests{
+    use super::*;
+    use crate::dynamic_task::Role;
+    #[test]fn raw_restore_requires_explicit_local_authority(){
+        let mut policy:Policy=serde_json::from_value(serde_json::json!({"schema":1,"keys":[],"approved":{
+            "nvmeof":{"version":"0.1.0","sha256":"a".repeat(64),"signer":"b".repeat(64),"roles":["r-out"]}
+        },"revoked_signers":[],"revoked_digests":[]})).unwrap();
+        let request=br#"{"operation":"raw-restore-v1"}"#;
+        assert!(policy.authorize_operation("nvmeof",Role::RestoreOutput,request,false).is_err());
+        assert!(policy.authorize_operation("nvmeof",Role::RestoreOutput,b"{}",false).is_ok());
+        policy.approved.get_mut("nvmeof").unwrap().roles.push("r-out-raw".into());
+        assert!(policy.keys_checked().is_ok());
+        assert!(policy.authorize_operation("nvmeof",Role::RestoreOutput,request,false).is_ok());
+        assert!(policy.authorize_operation("nvmeof",Role::RestoreOutput,request,true).is_err());
+        assert!(policy.authorize_operation("nvmeof",Role::BackupInput,request,false).is_err());
+        assert!(policy.authorize_operation("fc",Role::RestoreOutput,request,false).is_err());
+        policy.approved.get_mut("nvmeof").unwrap().roles.retain(|r|r!="r-out");
+        assert!(policy.keys_checked().is_err());
     }
 }

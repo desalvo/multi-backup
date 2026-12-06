@@ -222,3 +222,44 @@ impl NvmeDevice{
         attest_mode(&s,&f,false)
     }
 }
+
+#[derive(Debug,Serialize)]
+pub struct RawRestoreReceipt{
+    pub provider:&'static str,pub backup_id:String,pub subsystem_nqn:String,pub namespace_id:u32,
+    pub bytes:u64,pub sha256:String,pub blank_before_write:bool,pub verified_block_readback:bool
+}
+pub fn restore_blank_namespace(root:&Path,key:&Path,id:&str,target:&NvmeDevice,confirmation:&str,
+    limits:&multi_backup_core::execution_policy::ExecutionLimits)->Res<RawRestoreReceipt>{
+    if unsafe{libc::geteuid()}!=0||confirmation!=format!("BLANK-NVME:{}:{}:{}:{}",target.subsystem_nqn,target.namespace_id,target.expected_wwid,target.bytes){
+        return Err("Root and exact explicit blank NVMe namespace confirmation required".into());
+    }
+    limits.check_host()?;
+    let s=target.snapshot();s.validate()?;
+    let store=Store::open(root,key)?;let _gc=store.acquire_plugin_read_lease()?;
+    if !store.verify(key,id)?.healthy{return Err("Encrypted NVMe source verification failed".into());}
+    let mut snap=store.load(key,id)?;
+    if snap.kind!=BackupKind::Full||snap.parent_id.is_some()||!snap.top_namespace.is_empty()||snap.entries.len()!=1{
+        return Err("Expected one standalone NVMe image".into());
+    }
+    let entry=snap.entries.pop().ok_or("Missing NVMe entry")?;
+    let p:Vec<_>=entry.path.split('/').collect();
+    if p.len()!=3||p[0]!="nvmeof"||p[1].len()>446||entry.bytes!=target.bytes{
+        return Err("Not a compatible aligned NVMe image".into());
+    }
+    let nqn=String::from_utf8(hex::decode(p[1])?)?;
+    let nsid:u32=p[2].strip_prefix("ns_").and_then(|v|v.strip_suffix(".raw")).ok_or("Invalid NVMe image name")?.parse()?;
+    if !safe_nqn(&nqn)||nsid==0||(nqn==target.subsystem_nqn&&nsid==target.namespace_id){
+        return Err("Target must differ from source namespace".into());
+    }
+    let (_,name)=device_parts(&target.device)?;
+    crate::fc_snapshot::no_partitions(name)?;
+    if !fs::symlink_metadata(&target.device)?.file_type().is_block_device(){return Err("Expected genuine NVMe namespace".into());}
+    let mut f=OpenOptions::new().read(true).write(true).custom_flags(libc::O_EXCL|libc::O_NOFOLLOW|libc::O_CLOEXEC).open(&target.device)?;
+    let dev=attest_mode(&s,&f,false)?;
+    let sha=crate::fc_snapshot::write_blank(&mut f,&store,key,&entry,limits,|f|{
+        crate::fc_snapshot::no_partitions(name)?;
+        if attest_mode(&s,f,false)?!=dev{return Err("NVMe namespace identity changed".into());}Ok(())
+    })?;
+    Ok(RawRestoreReceipt{provider:"nvmeof",backup_id:id.into(),subsystem_nqn:target.subsystem_nqn.clone(),
+        namespace_id:target.namespace_id,bytes:entry.bytes,sha256:sha,blank_before_write:true,verified_block_readback:true})
+}

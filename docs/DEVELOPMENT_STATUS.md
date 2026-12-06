@@ -1,3 +1,10 @@
+## r434 — explicit local raw recovery authority and signed FC/NVMe/LVM candidates
+
+- Exact r433 NVMe/TCP 47653966525 PASS after static image retirement; remaining workflows running at initial inspection.
+- Introduce local administrator-only approval capability r-out-raw (not a manifest role). Existing approved R-Out stays offline-only; broker checks raw operation against explicit approval before worker launch and again after policy reload, denies pinned service/scheduler raw requests. Signed NVMe blank namespace, FC blank LUN and fresh local LVM LV recovery now have independent module-local candidates; preserve preflight, exact target confirmation, exclusive descriptor, full blank check where applicable, authenticated readback, retention/GC lease. Existing static raw routes retained pending exact acceptance. iSCSI target provisioning remains separate; no FC fabric qualification.
+- Real NVMe/LVM labs now test denial without extra approval, wrong confirmation, successful signed raw recovery and duplicate/nonblank denial. Unit tests for policy capability and existing FC synthetic raw writer. No production promotion; signed module trusted code is not an OS sandbox.
+- Counts unchanged: 284/284 implemented candidate roles, 280/284 admitted, 64/90 static-free candidates, 26 remaining bridge providers, 160/284 historical scoped READY, 90 Preview roles, 0 production-qualified modules. No main merge or RC.
+
 ## r433 — retire four static iSCSI and NVMe image operations
 
 - Exact r431 04328819b99e4279cb7992aa3f71ad2920037563 real iSCSI 47653297551 and NVMe/TCP 47653297367 PASS including signed snapshot import, offline image, separately exercised raw recovery using signed input, archive roles, and negative controls. r432 CI remains pending; LVM2 not yet accepted on the new path.

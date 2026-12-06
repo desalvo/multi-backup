@@ -263,3 +263,158 @@ impl FcDevice {
         Ok(serde_json::from_slice(&raw)?)
     }
 }
+
+#[derive(Debug,Serialize)]
+pub struct RawRestoreReceipt{
+    pub provider:&'static str,pub backup_id:String,pub target_wwpn:String,pub lun:u64,pub wwid:String,
+    pub bytes:u64,pub sha256:String,pub blank_before_write:bool,pub verified_block_readback:bool,
+    pub array_provisioned_by_operator:bool
+}
+fn fc_entry(store:&Store,key:&Path,id:&str)->Res<multi_backup_core::chunk_store::Entry>{
+    if !store.verify(key,id)?.healthy{return Err("FC encrypted source verification failed".into());}
+    let mut snap=store.load(key,id)?;
+    if snap.kind!=BackupKind::Full||snap.parent_id.is_some()||!snap.top_namespace.is_empty()||snap.entries.len()!=1{
+        return Err("Expected one standalone FC LUN image".into());
+    }
+    let entry=snap.entries.pop().ok_or("Missing FC entry")?;
+    let parts:Vec<_>=entry.path.split('/').collect();
+    if parts.len()!=3||parts[0]!="fc"||!wwpn(parts[1])||
+       !parts[2].strip_prefix("lun_").and_then(|v|v.strip_suffix(".raw")).is_some_and(|v|numeric(v)&&v.parse::<u64>().is_ok())||
+       entry.bytes==0||entry.bytes%512!=0||entry.bytes>1_099_511_627_776{
+        return Err("Not a typed aligned FC LUN image".into());
+    }
+    Ok(entry)
+}
+pub(crate) fn no_partitions(name:&str)->Res<()>{
+    let sys=fs::canonicalize(Path::new("/sys/class/block").join(name))?;
+    for child in fs::read_dir(sys)?{
+        let child=child?;
+        if child.path().join("partition").is_file(){return Err("Target has existing partitions".into());}
+    }
+    Ok(())
+}
+fn check_descriptor(target:&FcDevice,file:&File,expected:&str)->Res<()>{
+    let (name,dev)=target.attest(false,false)?;
+    no_partitions(&name)?;
+    let m=file.metadata()?;
+    if !m.file_type().is_block_device()||dev!=expected||
+       dev!=format!("{}:{}",libc::major(m.rdev()),libc::minor(m.rdev())){
+        return Err("FC target block descriptor changed".into());
+    }
+    Ok(())
+}
+/// Crate-private byte-stream primitive, never exposed as a regular-file or arbitrary
+/// device writer. The production caller holds the exclusive genuine FC block
+/// descriptor and the GC lock throughout preflight, write and readback.
+pub(crate) fn write_blank<F:FnMut(&File)->Res<()>>(
+    file:&mut File,store:&Store,key:&Path,entry:&multi_backup_core::chunk_store::Entry,
+    limits:&multi_backup_core::execution_policy::ExecutionLimits,mut guard:F
+)->Res<String>{
+    use std::io::{Seek,SeekFrom,Write};
+    use multi_backup_core::execution_policy::{ThrottledReader,ThrottledWriter};
+    use std::time::{Instant,Duration};
+    guard(file)?;
+    file.seek(SeekFrom::Start(0))?;
+    let mut buffer=zeroize::Zeroizing::new(vec![0u8;131072]);
+    let mut last=Instant::now();
+    let mut total=0u64;
+    {
+        let mut reader=ThrottledReader::new(file.try_clone()?,limits.clone())?;
+        loop{
+            let n=reader.read(&mut buffer[..])?;if n==0{break;}
+            total=total.checked_add(n as u64).ok_or("Blank scan length overflow")?;
+            if total>entry.bytes||buffer[..n].iter().any(|b|*b!=0){
+                return Err("Refusing target: entire LUN must be zero-filled and exactly sized".into());
+            }
+            if last.elapsed()>=Duration::from_secs(2){guard(file)?;last=Instant::now();}
+        }
+    }
+    if total!=entry.bytes{return Err("Blank LUN length mismatch".into());}
+    guard(file)?;
+    file.seek(SeekFrom::Start(0))?;
+    let mut total=0u64;let mut expected=Sha256::new();
+    {
+        let mut writer=ThrottledWriter::new(file.try_clone()?,limits)?;
+        for chunk in &entry.chunks{
+            if last.elapsed()>=Duration::from_secs(2){guard(file)?;limits.check_host()?;last=Instant::now();}
+            let data=zeroize::Zeroizing::new(store.read_chunk_ref(key,chunk)?);
+            total=total.checked_add(data.len() as u64).ok_or("FC write length overflow")?;
+            if total>entry.bytes{return Err("FC chunk stream exceeds target".into());}
+            writer.write_all(&data)?;expected.update(&*data);
+        }
+        writer.flush()?;writer.into_inner().sync_all()?;
+    }
+    if total!=entry.bytes{return Err("FC target write incomplete".into());}
+    guard(file)?;
+    file.seek(SeekFrom::Start(0))?;
+    let mut observed=Sha256::new();let mut count=0u64;
+    {
+        let mut reader=ThrottledReader::new(file.try_clone()?,limits.clone())?;
+        loop{
+            let n=reader.read(&mut buffer[..])?;if n==0{break;}
+            count=count.checked_add(n as u64).ok_or("FC readback overflow")?;
+            if count>total{return Err("FC readback exceeds target length".into());}
+            observed.update(&buffer[..n]);
+            if last.elapsed()>=Duration::from_secs(2){guard(file)?;last=Instant::now();}
+        }
+    }
+    guard(file)?;
+    let sha=hex::encode(expected.finalize());
+    if count!=total||hex::encode(observed.finalize())!=sha{return Err("Independent FC readback failed".into());}
+    Ok(sha)
+}
+/// Restore only to a separately provisioned, externally isolated, fully blank
+/// LUN. No zoning, array API, SAN reservation or cluster fencing is performed.
+pub fn restore_blank_lun(root:&Path,key:&Path,id:&str,target:&FcDevice,confirmation:&str,
+    limits:&multi_backup_core::execution_policy::ExecutionLimits)->Res<RawRestoreReceipt>{
+    if unsafe{libc::geteuid()}!=0||
+       confirmation!=format!("BLANK-FC:{}:{}:{}:{}",target.target_wwpn,target.lun,target.expected_wwid,target.bytes){
+        return Err("Root and exact explicit blank FC LUN confirmation required".into());
+    }
+    limits.check_host()?;
+    let store=Store::open(root,key)?;
+    let _gc_guard=store.acquire_plugin_read_lease()?;
+    let entry=fc_entry(&store,key,id)?;
+    if entry.bytes!=target.bytes||entry.path==format!("fc/{}/lun_{}.raw",target.target_wwpn,target.lun){
+        return Err("Target must differ from original FC LUN and match exact image size".into());
+    }
+    let (name,dev)=target.attest(false,false)?;
+    no_partitions(&name)?;
+    let mut f=OpenOptions::new().read(true).write(true)
+        .custom_flags(libc::O_EXCL|libc::O_NOFOLLOW|libc::O_CLOEXEC).open(&target.device)?;
+    let sha=write_blank(&mut f,&store,key,&entry,limits,|f|check_descriptor(target,f,&dev))?;
+    Ok(RawRestoreReceipt{provider:"fc",backup_id:id.into(),target_wwpn:target.target_wwpn.clone(),lun:target.lun,
+        wwid:target.expected_wwid.clone(),bytes:entry.bytes,sha256:sha,
+        blank_before_write:true,verified_block_readback:true,array_provisioned_by_operator:true})
+}
+#[cfg(test)]
+mod raw_restore_tests{
+    use super::*;
+    use std::process::Command;
+    #[test]
+    #[ignore="requires real age binary; run in SAN provider CI"]
+    fn raw_writer_refuses_nonblank_and_roundtrips_authenticated_chunks(){
+        let d=tempfile::tempdir().unwrap();let key=d.path().join("key");
+        assert!(Command::new("age-keygen").arg("-o").arg(&key).output().unwrap().status.success());
+        let txt=fs::read_to_string(&key).unwrap();
+        let recipient=txt.lines().find_map(|s|s.strip_prefix("# public key: ")).unwrap();
+        let root=d.path().join("store");Store::init(&root,recipient,1024*1024).unwrap();
+        let store=Store::open(&root,&key).unwrap();
+        let data:Vec<u8>=(0..4096).map(|i|(i%251) as u8).collect();
+        let b=store.backup_stream(&key,"fixture","","fc/0x2000000000000002/lun_7.raw",&mut &data[..],BackupKind::Full,None,||Ok(())).unwrap();
+        let entry=fc_entry(&store,&key,&b.id).unwrap();
+        let target=d.path().join("raw-fixture");
+        fs::write(&target,vec![1u8;4096]).unwrap();
+        let mut f=OpenOptions::new().read(true).write(true).open(&target).unwrap();
+        let limits=multi_backup_core::execution_policy::ExecutionLimits::default();
+        assert!(write_blank(&mut f,&store,&key,&entry,&limits,|_|Ok(())).is_err());
+        assert_eq!(fs::read(&target).unwrap(),vec![1u8;4096]);
+        fs::write(&target,vec![0u8;4096]).unwrap();
+        let sha=write_blank(&mut f,&store,&key,&entry,&limits,|_|Ok(())).unwrap();
+        assert_eq!(sha,hex::encode(Sha256::digest(&data)));
+        assert_eq!(fs::read(&target).unwrap(),data);
+        assert!(write_blank(&mut f,&store,&key,&entry,&limits,|_|Ok(())).is_err());
+        assert!(restore_blank_lun(&root,&key,&b.id,&FcDevice{device:"/dev/null".into(),initiator_wwpn:"".into(),
+            target_wwpn:"".into(),lun:0,expected_wwid:"".into(),bytes:4096},"wrong",&limits).is_err());
+    }
+}

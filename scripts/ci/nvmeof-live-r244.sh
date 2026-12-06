@@ -137,10 +137,17 @@ sudo chown root:root "$work/raw.json";sudo chmod 0600 "$work/raw.json"
 confirm="BLANK-NVME:$nqn:2:$raw_wid:8388608"
 if sudo "$cli" plugins nvmeof-restore-blank-namespace --config "$work/raw.json" --root "$work/store" --identity "$work/identity" --id "$id" --confirm-target wrong;then exit 1;fi
 sudo cmp "$raw" "$work/blank.img"
-sudo "$cli" plugins nvmeof-restore-blank-namespace --config "$work/raw.json" --root "$work/store" --identity "$work/identity" --id "$id" --confirm-target "$confirm" --max-transfer-bps 10485760 --json > "$work/raw-receipt.json"
-jq -e '.blank_before_write and .verified_block_readback and .namespace_id==2' "$work/raw-receipt.json"
+sudo install -m 600 "$work/raw.json" "$S/raw.json"
+if signed raw "$work/store" "$S/identity" "$id" "$S/raw.json" "$confirm" >/dev/null 2>&1;then echo 'FAIL raw without separate approval';exit 1;fi
+sudo cmp "$raw" "$work/blank.img"
+signed authorize-raw
+if signed raw "$work/store" "$S/identity" "$id" "$S/raw.json" wrong >/dev/null 2>&1;then echo 'FAIL raw wrong confirmation';exit 1;fi
+sudo cmp "$raw" "$work/blank.img"
+signed raw "$work/store" "$S/identity" "$id" "$S/raw.json" "$confirm" > "$work/raw-signed.json"
+jq -e '.block_device_written and .verified and .receipt.blank_before_write and .receipt.verified_block_readback and .receipt.namespace_id==2' "$work/raw-signed.json"
+jq '.receipt' "$work/raw-signed.json" > "$work/raw-receipt.json"
 sudo cmp "$raw" "$work/namespace.img"
-if sudo "$cli" plugins nvmeof-restore-blank-namespace --config "$work/raw.json" --root "$work/store" --identity "$work/identity" --id "$id" --confirm-target "$confirm";then echo 'FAIL nonblank target';exit 1;fi
+if signed raw "$work/store" "$S/identity" "$id" "$S/raw.json" "$confirm";then echo 'FAIL signed nonblank target';exit 1;fi
 sudo cmp "$raw" "$work/namespace.img"
 mkdir "$work/mount" "$work/source"
 printf 'NVMe TCP archive fixture\n' > "$work/source/message.txt"

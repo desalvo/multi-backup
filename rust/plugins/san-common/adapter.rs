@@ -1,6 +1,7 @@
 //! Signed SAN provider implementations live in this module family.
 //! No native provider dispatch through the legacy core.
-//! R-Out is scoped to a new offline regular image, never raw device writes.
+//! Ordinary R-Out is offline only. Explicit locally authorized raw recovery
+//! is separately scoped to pinned FC/NVMe blank targets or fresh local LVs.
 use serde_json::Value;
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 #[cfg(target_os="linux")]
@@ -26,6 +27,22 @@ mod linux{
     struct Recover{profile:PathBuf,identity:PathBuf,filename:String,destination:PathBuf,confirm:String,#[serde(default)]max_transfer_bps:Option<u64>}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct Restore{root:PathBuf,identity:PathBuf,id:String,destination:PathBuf,confirm:String}
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct RawRestore{operation:String,root:PathBuf,identity:PathBuf,id:String,profile:PathBuf,confirm:String,#[serde(default)]max_transfer_bps:Option<u64>}
+    fn raw_restore(id:&str,body:&[u8])->Result<Value>{
+        let r:RawRestore=serde_json::from_slice(body)?;
+        if r.operation!="raw-restore-v1"||unsafe{libc::geteuid()}!=0{return Err("Explicit root raw restore required".into());}
+        c::private_dir(&r.root)?;secret(&r.identity)?;profile(&r.profile)?;
+        separate(&r.root,&[&r.identity,&r.profile])?;validate_id(&r.id)?;
+        let limit=limits(r.max_transfer_bps)?;limit.validate()?;
+        let receipt=match id{
+            "fc"=>serde_json::to_value(fc_snapshot::restore_blank_lun(&r.root,&r.identity,&r.id,&fc_snapshot::FcDevice::load(&r.profile)?,&r.confirm,&limit)?)?,
+            "nvmeof"=>serde_json::to_value(nvmeof_snapshot::restore_blank_namespace(&r.root,&r.identity,&r.id,&nvmeof_snapshot::NvmeDevice::load(&r.profile)?,&r.confirm,&limit)?)?,
+            "lvm"=>serde_json::to_value(lvm_snapshot::restore_new_lv(&r.root,&r.identity,&r.id,&lvm_snapshot::NewLv::load(&r.profile)?,&r.confirm,&limit)?)?,
+            _=>return Err("Raw restore unavailable for signed provider".into())
+        };
+        Ok(json!({"plugin":id,"direction":"r-out","operation":"raw-restore-v1","verified":true,"block_device_written":true,"receipt":receipt}))
+    }
     fn secret(path:&Path)->Result<()>{
         c::parent(path)?;let _key=Zeroizing::new(protected_config::read_owner_only(path,65536)?);Ok(())
     }
@@ -81,6 +98,12 @@ mod linux{
                 Ok(json!({"plugin":id,"direction":"r-in","bytes":v.bytes,"members":v.members,"verified":v.verified,"create_only":true}))
             }
             4=>{
+                // Only this exact operation may enter raw recovery; ordinary
+                // R-Out keeps its previous offline-only shape and semantics.
+                let envelope:Value=serde_json::from_slice(body)?;
+                if envelope.get("operation").and_then(Value::as_str)==Some("raw-restore-v1"){
+                    return raw_restore(id,body);
+                }
                 let r:Restore=serde_json::from_slice(body)?;
                 c::private_dir(&r.root)?;secret(&r.identity)?;new_dest(&r.destination)?;
                 separate(&r.root,&[&r.identity,&r.destination])?;validate_id(&r.id)?;

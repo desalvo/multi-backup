@@ -65,10 +65,16 @@ jq '.volume|{vg,vg_uuid,mode,lv:"mbrestore_fixture"}' "$W/snapshot.json" > "$W/n
 confirm="NEW-LV:$(jq -r .vg_uuid "$W/newlv.json")/mbrestore_fixture"
 if "$CLI" plugins lvm-restore-new-lv --config "$W/newlv.json" --root "$W/store" --identity "$W/key" --id "$id" --confirm-target wrong;then echo 'FAIL wrong confirmation';exit 1;fi
 test ! -e "/dev/$VG/mbrestore_fixture"
-"$CLI" plugins lvm-restore-new-lv --config "$W/newlv.json" --root "$W/store" --identity "$W/key" --id "$id" --confirm-target "$confirm" --json > "$W/newlv-receipt.json"
-jq -e '.created_new_lv and .verified_block_readback' "$W/newlv-receipt.json"
+if signed raw "$W/store" "$W/key" "$id" "$W/newlv.json" "$confirm" >/dev/null 2>&1;then echo 'FAIL raw without separate approval';exit 1;fi
+test ! -e "/dev/$VG/mbrestore_fixture"
+signed authorize-raw
+if signed raw "$W/store" "$W/key" "$id" "$W/newlv.json" wrong >/dev/null 2>&1;then echo 'FAIL signed wrong confirmation';exit 1;fi
+test ! -e "/dev/$VG/mbrestore_fixture"
+signed raw "$W/store" "$W/key" "$id" "$W/newlv.json" "$confirm" > "$W/newlv-signed.json"
+jq -e '.block_device_written and .verified and .receipt.created_new_lv and .receipt.verified_block_readback' "$W/newlv-signed.json"
+jq '.receipt' "$W/newlv-signed.json" > "$W/newlv-receipt.json"
 cmp "/dev/$VG/mbrestore_fixture" "$W/expected.raw"
-if "$CLI" plugins lvm-restore-new-lv --config "$W/newlv.json" --root "$W/store" --identity "$W/key" --id "$id" --confirm-target "$confirm";then echo 'FAIL existing LV overwrite';exit 1;fi
+if signed raw "$W/store" "$W/key" "$id" "$W/newlv.json" "$confirm";then echo 'FAIL signed existing LV overwrite';exit 1;fi
 cmp "/dev/$VG/mbrestore_fixture" "$W/expected.raw"
 jq '.volume.mode="cluster-shared"' "$W/snapshot.json" > "$W/wrong-mode.json"
 if signed backup "$W/wrong-mode.json" "$W/store" "$W/key" reject; then echo 'FAIL local VG accepted as clustered';exit 1;fi

@@ -1370,6 +1370,10 @@ impl Store {
 /// operator can still modify underlying files. Real ransomware resistance
 /// requires an independently permissioned append-only vault.
 impl Store {
+    /// Hold the store's exclusive application GC/retention lease throughout
+    /// a verified plugin raw stream. Drop the returned descriptor to release.
+    /// No provider-specific behavior is exposed.
+    pub fn acquire_plugin_read_lease(&self) -> Res<File> {self.app_lock()}
     pub(crate) fn app_lock(&self) -> Res<File> {
         let lock=self.root.join(".lock");
         match fs::symlink_metadata(&lock) {
