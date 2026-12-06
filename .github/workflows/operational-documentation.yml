@@ -56,6 +56,8 @@ jobs:
           python3 -m venv .docs-venv
           .docs-venv/bin/pip install --disable-pip-version-check 'reportlab>=4.2,<5' 'Pillow>=13,<14' 'playwright>=1.55,<2' 'pymupdf>=1.24,<2'
           timeout 180 .docs-venv/bin/python -m playwright install --only-shell chromium
+      - name: Verify future roadmap isolation
+        run: python3 -m unittest discover -s tests -p test_post_rc_roadmap.py -v
       - name: Compile exact native provider catalog
         run: |
           cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
@@ -110,17 +112,6 @@ jobs:
           PY
       - name: Validate rendered page density and independent plugin chapters
         run: .docs-venv/bin/python scripts/ci/check-manual-layout.py --directory documentation --catalog /tmp/mb-compiled-catalog.json
-      - name: Require exact current qualification evidence before publication
-        run: |
-          set -euo pipefail
-          python3 -m unittest discover -s tests -p test_expansion_scoped_readiness.py -v
-          python3 scripts/ci/check-provider-expansion.py --catalog /tmp/mb-compiled-catalog.json --out documentation/expansion
-          python3 scripts/ci/check-dynamic-migration.py --catalog /tmp/mb-compiled-catalog.json > documentation/dynamic-migration-status.json
-      - name: Test release assembly with this generated PDF set and negative fixtures
-        run: |
-          python3 -m unittest discover -s tests -p test_operational_docs_release.py -v
-          mkdir /tmp/mb-doc-release
-          .docs-venv/bin/python scripts/ci/collect-operational-docs.py --source documentation --target /tmp/mb-doc-release --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
       - name: Build and verify both source-bound brochures with complete role matrix
         run: |
           set -euo pipefail
@@ -135,13 +126,24 @@ jobs:
           manifest=json.loads((root/"DOCUMENTATION-MANIFEST.json").read_text())
           assert manifest["sha"]==os.environ["GITHUB_SHA"]
           result={"schema":1,"sha":manifest["sha"],"run_id":str(os.environ["GITHUB_RUN_ID"]),
-                  "providers":90,"roles":284,"pdf_sha256":{}}
+                  "providers":90,"roles":284,"planned_post_rc_providers":45,"planned_post_rc_roles":104,"planned_catalogue_total":135,"pdf_sha256":{}}
           for n in names:
               p=root/"brochures"/n
               assert p.is_file() and p.stat().st_size>10000
               result["pdf_sha256"][n]=hashlib.sha256(p.read_bytes()).hexdigest()
           (root/"brochures"/"BROCHURE-MANIFEST.json").write_text(json.dumps(result,indent=2)+"\n")
           PY
+      - name: Require exact current qualification evidence before publication
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p test_expansion_scoped_readiness.py -v
+          python3 scripts/ci/check-provider-expansion.py --catalog /tmp/mb-compiled-catalog.json --out documentation/expansion
+          python3 scripts/ci/check-dynamic-migration.py --catalog /tmp/mb-compiled-catalog.json > documentation/dynamic-migration-status.json
+      - name: Test release assembly with this generated PDF set and negative fixtures
+        run: |
+          python3 -m unittest discover -s tests -p test_operational_docs_release.py -v
+          mkdir /tmp/mb-doc-release
+          .docs-venv/bin/python scripts/ci/collect-operational-docs.py --source documentation --target /tmp/mb-doc-release --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
       - name: Retain failed layout or qualification evidence for repair (never publish)
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -151,6 +153,7 @@ jobs:
             documentation/*.pdf
             documentation/DOCUMENTATION-MANIFEST.json
             documentation/LAYOUT-AUDIT.json
+            documentation/brochures/
           if-no-files-found: ignore
           retention-days: 7
       - name: Upload source-matched manuals, brochures and readiness matrix

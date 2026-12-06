@@ -573,6 +573,29 @@ def expansion_chapters(story,lang,include_commands=False):
                   table(headers,matrix_rows[4:],widths)])
 
 
+def future_roadmap(story,lang,catalog=None):
+    from post_rc_roadmap import load_roadmap
+    plan=load_roadmap();it=lang=="it"
+    if catalog is not None:
+        existing,_,_=expansion_data()
+        rows=[[p["id"],"Catalogo compilato" if it else "Compiled catalogue"] for p in catalog]
+        rows.extend([p["id"],"Espansione corrente" if it else "Current expansion"] for p in existing)
+        story.extend([para("Panoramica dei 90 plugin correnti" if it else "Overview of 90 current plugins","h1"),
+                      table(["ID","Catalogo" if it else "Catalogue"],rows[:4],[75*mm,95*mm]),
+                      table(["ID","Catalogo" if it else "Catalogue"],rows[4:],[75*mm,95*mm])])
+    story.extend([para("Roadmap: 135 plugin previsti" if it else "Roadmap: 135 planned total plugins","h1"),
+                  para("90 plugin nel perimetro RC corrente + 45 PIANIFICATI dopo la RC; non disponibili, non installabili e non qualificati. Le versioni sono obiettivi, non date." if it else "90 plugins in the current RC scope + 45 PLANNED after RC; unavailable, not installable and unqualified. Versions are targets, not dates.")])
+    for tranche in plan["tranches"]:
+        rows=[[p["title"]+" / "+p["id"],p["scope_"+lang],", ".join(r.upper() for r in p["roles"])] for p in plan["proposals"] if p["tranche"]==tranche["tranche"]]
+        headers=["Plugin / ID","Perimetro previsto" if it else "Proposed scope","Ruoli previsti" if it else "Proposed roles"]
+        story.extend([para(tranche["target_release"]+" — "+("PIANIFICATI" if it else "PLANNED")+" (15)","h2"),
+                      table(headers,rows[:3],[68*mm,68*mm,34*mm]),table(headers,rows[3:],[68*mm,68*mm,34*mm])])
+    rows=[[p["title"],p["release"],p["scope"]] for p in plan["shared_capabilities"]]
+    headers=["Capacità comuni pianificate" if it else "Planned shared capabilities","Target","Scope (EN)"]
+    story.extend([para("10 capacità trasversali — non sono plugin" if it else "10 shared capabilities — not plugins","h2"),
+                  table(headers,rows[:3],[62*mm,22*mm,86*mm]),table(headers,rows[3:],[62*mm,22*mm,86*mm])])
+
+
 def build_server(path, lang, metadata, catalog, workflows, general, usages, counts, screenshots, architecture, photos):
     it=lang=="it"
     title="Manuale operativo server" if it else "Server operations handbook"
@@ -629,10 +652,11 @@ def build_server(path, lang, metadata, catalog, workflows, general, usages, coun
                        "Syntax from this build's CLI source. Replace all placeholders; never copy destructive commands without target verification. JSON profiles must follow the relevant adapter schema. Preview operations require isolated lab.")])
     for key,pids in sorted(command_index.items()):
         story.extend([para(", ".join(pids)+" / "+key,"h2"),para(usages[key],"code")])
+    future_roadmap(story,lang)
     Manual(path,"Server guide",metadata["sha"][:12]+"  |  "+lang.upper(),lang).multiBuild(story)
 
 
-def build_architecture(path,lang,metadata,architecture,counts,screenshots,photos):
+def build_architecture(path,lang,metadata,architecture,counts,screenshots,photos,catalog):
     it=lang=="it";title="Architettura di Multi Backup" if it else "Multi Backup architecture"
     story=[]
     cover(story,title,("Atlante tecnico / "+str(len(architecture))+" diagrammi ricostruiti") if it else
@@ -655,6 +679,7 @@ def build_architecture(path,lang,metadata,architecture,counts,screenshots,photos
     for photo in photos:photo_panel(story,photo,lang)
     # Architecture UI references use the exact same source captures as the handbook.
     add_screenshots(story,screenshots,lang,("web-cluster-fixture.png","desktop-plugins.png","desktop-vault.png"))
+    future_roadmap(story,lang,catalog)
     Manual(path,"Architecture",metadata["sha"][:12]+"  |  "+lang.upper(),lang).multiBuild(story)
 
 
@@ -678,6 +703,8 @@ def main():
     expansion_rows,_,_=expansion_data()
     metadata={"schema":1,"sha":args.sha,"core":core,"run_id":args.run_id,
               "providers":len(catalog),"expansion_providers":len(expansion_rows),
+              "planned_post_rc_providers":45,"planned_post_rc_roles":104,"planned_catalogue_total":135,
+              "post_rc_roadmap_sha256":hashlib.sha256((ROOT/"docs/POST_RC_EXPANSION_ROADMAP.json").read_bytes()).hexdigest(),
               "expansion_role_counts":dict(Counter(v for p in expansion_rows for v in p["role_status"].values())),
               "expansion_backlog_sha256":hashlib.sha256((ROOT/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_bytes()).hexdigest(),"ready_providers":sum(any(p[f]=="ready" for f in FIELDS) for p in catalog),
               "role_counts":dict(counts),"diagrams":len(architecture),
@@ -716,7 +743,7 @@ def main():
             server=args.out/("Multi-Backup-Server-Operations-"+suffix+".pdf")
             atlas=args.out/("Multi-Backup-Architecture-"+suffix+".pdf")
             build_server(server,lang,metadata,catalog,workflows,general,usages,counts,args.screenshots,architecture,photos)
-            build_architecture(atlas,lang,metadata,architecture,counts,args.screenshots,photos)
+            build_architecture(atlas,lang,metadata,architecture,counts,args.screenshots,photos,catalog)
             legacy=args.out/COVER_NAMES[lang]
             visuals=Counter(ch[-1][0] for ch in [*CHAPTERS[suffix],*vault_chapters(suffix)] if ch[-1])
             if visuals["screen"]<6 or visuals["photo"]<2 or visuals["diagram"]+visuals["vault_vector"]<4:

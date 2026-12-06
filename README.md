@@ -1,5 +1,7 @@
 # Multi Backup
 
+**Future roadmap:** 90 current RC-scope providers, 45 additional planned providers (135 target total) and 10 shared capabilities. See [approved post-RC roadmap](docs/POST_RC_EXPANSION_ROADMAP.md). Planned providers are not available or qualified.
+
 ## r218 — Cloud Drive, iCloud B-In/B-Out and native mobile server consoles
 
 **r217 installable RC0 CI: PASS** [full CI #44246558178](https://github.com/desalvo/multi-backup/actions/runs/44246558178), exact SHA b085abc. Four genuine native installer smoke tests, CephFS/RBD and required field groups passed. The CI-produced unsigned RC0 bundle is not a signed stable public release.

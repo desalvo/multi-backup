@@ -1,3 +1,9 @@
+## r439 — approved 45-provider post-RC roadmap and visible future catalogue in all manuals and brochures
+
+- Owner approved all 45 proposals and 10 shared capabilities on 2026-12-06, plus explicit coverage of every planned plugin in all six bilingual manuals and both brochures. Tranches 4–6 target 0.2.0/0.3.0/0.4.0, 15 each, 104 proposed roles, 135 providers / 388 total proposed roles; current RC denominator unchanged (90/284). All future modules planned only, signed independent dynamic architecture, no broker admission or static bridges. Vendor API, edition and physical lab verification mandatory.
+- Canonical JSON and readable roadmap with design, acceptance and exclusions per provider; shared capabilities distinct. User/server manuals add future tables, architecture also includes full current 90-ID inventory; brochure adds separate fourth page for all 45 names/IDs and 10 capabilities. Role definitions precede brochure matrix. PDF checks require all 135 IDs in every handbook, all future IDs in brochure, existing 90-cell matrix retained. Source manifest adds separate planned counts. Draft brochures now render before qualification gate, never published on failure. Approved covers unchanged.
+- Development counts unchanged: 284/284 candidate roles, 280/284 admitted, 66/90 static-free candidates, 24 bridges, 160/284 historical scoped READY, 90 historical Preview, 0 production qualified. No new plugin implementation/qualification or RC publication. Exact rendering CI pending.
+
 ## r438 — exact-source expansion evidence reconciliation and missing lab coverage
 
 - r437 initial acceptance remains queued/running, including real signed iSCSI and post-retirement LVM2. No premature static retirement. r436 iSCSI legacy-path acceptance PASS; LVM2 r436 superseded/cancelled, r437 repeats.

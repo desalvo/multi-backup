@@ -316,6 +316,7 @@ def _build_once(lang, screenshots, out, catalog, covers, reserve_approved_cover=
     counts=Counter(p[f] for p in catalog for f in op.FIELDS)
     story.extend([op.para("Readiness del catalogo" if it else "Catalog readiness","h1"),op.ReadinessChart(counts,locale)])
     path=out/LABELS[lang]["filename"]
+    op.future_roadmap(story,locale)
     op.Manual(path,LABELS[lang]["guide"],os.environ.get("MB_DOC_SOURCE_SHA","local")[:12]+" | "+lang,locale).multiBuild(story)
     for photo in photos:photo.unlink()
     with fitz.open(path) as doc:

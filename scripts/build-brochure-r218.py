@@ -268,8 +268,9 @@ def matrix_page(c,lang,rows,source_sha):
     rect(c,0,262,210,35,NAVY)
     para(c,"MULTI BACKUP",10,289,190,9,12,MINT,True,6)
     para(c,"Catalogo plugin e ruoli" if it else "Plugin and role catalogue",10,280,190,18,22,WHITE,True,10)
-    para(c,"37 adapter del catalogo + 53 provider di espansione approvati" if it else
-         "37 catalogue adapters + 53 approved expansion providers",10,269,190,8,10,WHITE,False,5)
+    para(c,"90 correnti + 45 pianificati (pagina seguente)" if it else
+         "90 current + 45 planned (next page)",10,270,190,8,10,WHITE,False,4)
+    para(c,"B-In (Backup Input) / B-Out (Backup Output) / R-In (Restore Input) / R-Out (Restore Output)",10,265,190,6.6,8,WHITE,False,3)
     # 45 rows per column; keep exact canonical IDs, with explicit provenance.
     for side in range(2):
         x=10+side*97
@@ -303,6 +304,36 @@ def matrix_page(c,lang,rows,source_sha):
     c.showPage()
 
 
+def future_page(c,lang,source_sha):
+    from post_rc_roadmap import load_roadmap
+    plan=load_roadmap();it=lang=="IT"
+    rect(c,0,254,210,43,NAVY)
+    para(c,"MULTI BACKUP",10,289,190,9,12,MINT,True,6)
+    para(c,"Roadmap: 135 plugin" if it else "Roadmap: 135 plugins",10,280,190,20,24,WHITE,True,10)
+    para(c,"90 correnti + 45 PIANIFICATI dopo la RC" if it else "90 current + 45 PLANNED after RC",10,268,190,10,12,WHITE,True,6)
+    para(c,"Non disponibili né qualificati; versioni indicative." if it else "Not available or qualified; target versions only.",10,261,190,8,10,MINT,False,5)
+    for side,tranche in enumerate(plan["tranches"]):
+        x=10+side*64
+        rect(c,x,242,62,7,DARK,1)
+        para(c,tranche["target_release"]+" / "+("PIANIFICATI" if it else "PLANNED"),x+2,247,58,8,10,WHITE,True,5)
+        for i,p in enumerate(p for p in plan["proposals"] if p["tranche"]==tranche["tranche"]):
+            top=241-i*11.4
+            rect(c,x,top-11,62,11,PALE if i%2==0 else WHITE)
+            para(c,p["title"],x+1,top-0.8,60,8,9.3,INK,True,7)
+            shown=p["id"]
+            c.setFillColor(GRAY);c.setFont(REG,6.5)
+            if pdfmetrics.stringWidth(shown,REG,6.5)>59*mm:raise ValueError("Future ID overflow: "+shown)
+            c.drawString((x+1)*mm,(top-9.6)*mm,shown)
+    para(c,"10 capacità trasversali pianificate" if it else "10 planned shared capabilities",10,66,190,11,13,TEAL,True,7)
+    for i,p in enumerate(plan["shared_capabilities"]):
+        x=10+(i%2)*97;top=57-(i//2)*7.5
+        para(c,p["title"]+" — "+p["release"],x,top,94,8,10,INK,False,6)
+    para(c,"Solo roadmap: nessun nuovo plugin disponibile nella RC." if it else "Roadmap only: no new plugin available in the RC.",10,15,190,7.5,9,GRAY,False,5)
+    rect(c,0,0,210,9,NAVY)
+    para(c,"Source: "+source_sha[:12]+"  |  github.com/desalvo/multi-backup",10,7,190,6.7,8,WHITE,False,4)
+    c.showPage()
+
+
 def build(lang,out,screens,covers,catalog=None,backlog=None,source_sha=None):
     name=out/f"Multi-Backup-Brochure-{lang}.pdf"
     c=canvas.Canvas(str(name),pagesize=A4,pageCompression=1)
@@ -315,11 +346,19 @@ def build(lang,out,screens,covers,catalog=None,backlog=None,source_sha=None):
             raise ValueError("Exact source SHA and screenshot stamp required")
         rows=matrix_rows(catalog,backlog)
         matrix_page(c,lang,rows,source_sha)
+        future_page(c,lang,source_sha)
     c.save()
     with fitz.open(name) as doc:
-        assert len(doc)==(3 if catalog is not None else 2) and all(len(doc[i].get_images())>=2 for i in (0,1))
+        assert len(doc)==(4 if catalog is not None else 2) and all(len(doc[i].get_images())>=2 for i in (0,1))
         if catalog is not None:
-            page=doc[-1]
+            from post_rc_roadmap import load_roadmap
+            future=" ".join(doc[-1].get_text().split())
+            plan=load_roadmap()
+            for p in plan["proposals"]:
+                assert re.search(r"(?<![\w-])"+re.escape(p["id"])+r"(?![\w-])",future),p["id"]
+            assert all(p["title"] in future for p in plan["shared_capabilities"])
+            assert "135" in future and ("PIANIFICATI" in future or "PLANNED" in future)
+            page=doc[-2]
             def cell_text(x,top,width,height):
                 box=fitz.Rect(x*mm,H-top*mm,(x+width)*mm,H-(top-height)*mm)
                 return " ".join(page.get_textbox(box).split())

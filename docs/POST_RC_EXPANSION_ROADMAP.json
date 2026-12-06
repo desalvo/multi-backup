@@ -1,0 +1,1241 @@
+{
+  "schema": 1,
+  "approved_on": "2026-12-06",
+  "baseline_revision": "r438",
+  "rc_scope": {
+    "release": "0.1.0",
+    "providers": 90,
+    "applicable_roles": 284,
+    "unchanged": true
+  },
+  "policy": {
+    "post_rc_only": true,
+    "no_static_bridge": true,
+    "planned_not_admitted": true,
+    "roles": "B-In (Backup Input), B-Out (Backup Output), R-In (Restore Input), R-Out (Restore Output). Array/NAS four-role proposals conditional on supported independent data plane.",
+    "qualification": "Verify API/version/license and real lab first; independent encrypted archives, create-only, exact target authority, native and hardened server tests, signed lifecycle and production gate. No production promotion from simulator or historical evidence. Provider snapshots alone are not portable DR. No automatic production networking or execution.",
+    "release_targets_not_dates": true
+  },
+  "tranches": [
+    {
+      "tranche": 4,
+      "target_release": "0.2.0",
+      "providers": 15,
+      "roles": 36
+    },
+    {
+      "tranche": 5,
+      "target_release": "0.3.0",
+      "providers": 15,
+      "roles": 38
+    },
+    {
+      "tranche": 6,
+      "target_release": "0.4.0",
+      "providers": 15,
+      "roles": 30
+    }
+  ],
+  "proposals": [
+    {
+      "id": "openbao-vault",
+      "title": "OpenBao / HashiCorp Vault",
+      "tranche": 4,
+      "release": "0.2.0",
+      "priority": "high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Snapshot Raft e recupero isolato",
+      "scope_en": "Raft snapshots and isolated recovery",
+      "design": "Integrated storage; separate OpenBao/Vault version and license profiles; never implicitly export unseal material",
+      "acceptance": "Real isolated clusters; compare secret versions and policies without disclosure",
+      "exclusions": "No production unseal or external storage guarantee",
+      "module": "rust/plugins/openbao-vault",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "keycloak",
+      "title": "Keycloak",
+      "tranche": 4,
+      "release": "0.2.0",
+      "priority": "high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Realm e database consistente",
+      "scope_en": "Realm and consistent database",
+      "design": "Pin realm/version; coordinate database; export alone is incomplete",
+      "acceptance": "Keycloak/PostgreSQL lab; users, clients, roles and login",
+      "exclusions": "No production overwrite or external IdP recovery",
+      "module": "rust/plugins/keycloak",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "aws-ebs",
+      "title": "AWS EBS",
+      "tranche": 4,
+      "release": "0.2.0",
+      "priority": "high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Snapshot a blocchi incrementali",
+      "scope_en": "Incremental block snapshots",
+      "design": "Direct snapshot APIs, IAM/KMS, lineage and quota",
+      "acceptance": "Disposable AWS account; new volume digest and changed blocks",
+      "exclusions": "No live overwrite or cross-account KMS guarantee",
+      "module": "rust/plugins/aws-ebs",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "aws-rds",
+      "title": "AWS RDS / Aurora",
+      "tranche": 4,
+      "release": "0.2.0",
+      "priority": "high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Snapshot database gestiti",
+      "scope_en": "Managed database snapshots",
+      "design": "Engine/version; distinguish portable export from provider-bound snapshots",
+      "acceptance": "Disposable RDS/Aurora instances; independent SQL after restore",
+      "exclusions": "No arbitrary byte export or cross-engine recovery",
+      "module": "rust/plugins/aws-rds",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "azure-vm",
+      "title": "Azure VM / Managed Disks",
+      "tranche": 4,
+      "release": "0.2.0",
+      "priority": "high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Snapshot dischi e VM isolate",
+      "scope_en": "Disk snapshots and isolated VMs",
+      "design": "RBAC, short-lived SAS, encryption and guest consistency",
+      "acceptance": "Real disposable subscription; new disk and VM readback",
+      "exclusions": "No production replacement or universal guest consistency",
+      "module": "rust/plugins/azure-vm",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "gce",
+      "title": "Google Compute Engine",
+      "tranche": 4,
+      "release": "0.2.0",
+      "priority": "high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Snapshot dischi e istanze",
+      "scope_en": "Disk snapshots and instances",
+      "design": "Project/region identity; native snapshot vs portable image",
+      "acceptance": "Real disposable project; new disk and VM data check",
+      "exclusions": "No live overwrite",
+      "module": "rust/plugins/gce",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "netapp-ontap",
+      "title": "NetApp ONTAP",
+      "tranche": 4,
+      "release": "0.2.0",
+      "priority": "high",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Snapshot volumi e SnapMirror",
+      "scope_en": "Volume snapshots and SnapMirror",
+      "design": "REST version, SVM/volume UUID, independent encrypted data plane",
+      "acceptance": "Simulator then actual array; new volume and replica readback",
+      "exclusions": "No automatic failover or destructive replica promotion",
+      "module": "rust/plugins/netapp-ontap",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "truenas",
+      "title": "TrueNAS",
+      "tranche": 4,
+      "release": "0.2.0",
+      "priority": "high",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Snapshot ZFS e configurazione NAS",
+      "scope_en": "ZFS snapshots and NAS configuration",
+      "design": "Versioned API; reuse ZFS; secrets opt-in",
+      "acceptance": "Real TrueNAS VM/pool; new dataset and config",
+      "exclusions": "No implicit pool import",
+      "module": "rust/plugins/truenas",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "synology-dsm",
+      "title": "Synology DSM",
+      "tranche": 4,
+      "release": "0.2.0",
+      "priority": "high",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Configurazioni, pacchetti e snapshot",
+      "scope_en": "Configuration, packages and snapshots",
+      "design": "Supported API by model/version; generic protocols remain separate",
+      "acceptance": "Real supported DSM NAS; new share and independent content",
+      "exclusions": "No unsupported private APIs or universal package fidelity",
+      "module": "rust/plugins/synology-dsm",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "elasticsearch",
+      "title": "Elasticsearch",
+      "tranche": 4,
+      "release": "0.2.0",
+      "priority": "high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Snapshot indici nativi",
+      "scope_en": "Native index snapshots",
+      "design": "Repository and version compatibility; security state separately",
+      "acceptance": "Real cluster; new index, document and mapping checks",
+      "exclusions": "No live overwrite",
+      "module": "rust/plugins/elasticsearch",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "prometheus",
+      "title": "Prometheus",
+      "tranche": 4,
+      "release": "0.2.0",
+      "priority": "high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Snapshot TSDB e configurazione",
+      "scope_en": "TSDB snapshots and configuration",
+      "design": "Scoped admin API; redact configuration credentials",
+      "acceptance": "Real TSDB; new instance and sample queries",
+      "exclusions": "No arbitrary live WAL guarantee",
+      "module": "rust/plugins/prometheus",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "rabbitmq",
+      "title": "RabbitMQ",
+      "tranche": 4,
+      "release": "0.2.0",
+      "priority": "high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Definizioni e messaggi delimitati",
+      "scope_en": "Definitions and bounded message recovery",
+      "design": "Definitions alone are not message backup; opt-in quiescence",
+      "acceptance": "Real broker; bindings, policies and isolated bounded replay",
+      "exclusions": "No exactly-once claim",
+      "module": "rust/plugins/rabbitmq",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "kafka",
+      "title": "Apache Kafka",
+      "tranche": 4,
+      "release": "0.2.0",
+      "priority": "high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Topic, messaggi e offset",
+      "scope_en": "Topics, messages and offsets",
+      "design": "Pin offsets, schemas, partition IDs; new topics",
+      "acceptance": "Real KRaft cluster; records, ordering and offsets",
+      "exclusions": "No transactional exactly-once guarantee",
+      "module": "rust/plugins/kafka",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "home-assistant",
+      "title": "Home Assistant",
+      "tranche": 4,
+      "release": "0.2.0",
+      "priority": "high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Backup e recupero nativo",
+      "scope_en": "Native backup and recovery",
+      "design": "Detect supported installation/version; encryption keys separate",
+      "acceptance": "Real isolated installation; configuration and entities",
+      "exclusions": "No universal add-on or device fidelity",
+      "module": "rust/plugins/home-assistant",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "nutanix-ahv",
+      "title": "Nutanix AHV",
+      "tranche": 4,
+      "release": "0.2.0",
+      "priority": "high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Recovery point e nuove VM",
+      "scope_en": "Recovery points and new VMs",
+      "design": "Prism API, disk lineage, network mapping",
+      "acceptance": "Real licensed lab; new VM and disk readback",
+      "exclusions": "No production failover",
+      "module": "rust/plugins/nutanix-ahv",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "dell-powerscale",
+      "title": "Dell PowerScale / Isilon",
+      "tranche": 5,
+      "release": "0.3.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "SnapshotIQ e SyncIQ",
+      "scope_en": "SnapshotIQ and SyncIQ",
+      "design": "OneFS native APIs, access zones, independent archive",
+      "acceptance": "Supported lab; new path, content and scoped ACL checks",
+      "exclusions": "No destructive replication promotion",
+      "module": "rust/plugins/dell-powerscale",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "pure-flasharray",
+      "title": "Pure Storage FlashArray",
+      "tranche": 5,
+      "release": "0.3.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Snapshot e nuovi volumi",
+      "scope_en": "Snapshots and new volumes",
+      "design": "REST version, pinned array, mapping separately authorized",
+      "acceptance": "Vendor lab; new volume and digest",
+      "exclusions": "No automatic mapping or production overwrite",
+      "module": "rust/plugins/pure-flasharray",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "hpe-alletra",
+      "title": "HPE Alletra",
+      "tranche": 5,
+      "release": "0.3.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Snapshot e recupero volumi",
+      "scope_en": "Snapshots and volume recovery",
+      "design": "Separate supported array families and API profiles",
+      "acceptance": "Vendor lab per family; new volume digest",
+      "exclusions": "No universal Alletra compatibility",
+      "module": "rust/plugins/hpe-alletra",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "ibm-storage-virtualize",
+      "title": "IBM Storage Virtualize",
+      "tranche": 5,
+      "release": "0.3.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "b-out": "planned",
+        "r-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "FlashCopy e recupero volumi",
+      "scope_en": "FlashCopy and volume recovery",
+      "design": "System/volume identity; separate replication authority",
+      "acceptance": "Real evaluation system; new volume and digest",
+      "exclusions": "No destructive copy-service promotion",
+      "module": "rust/plugins/ibm-storage-virtualize",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "ibm-db2",
+      "title": "IBM Db2",
+      "tranche": 5,
+      "release": "0.3.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Immagini backup database",
+      "scope_en": "Native database backup images",
+      "design": "Engine/version, archive logs, license",
+      "acceptance": "Licensed Db2 fixture; independent SQL and integrity",
+      "exclusions": "No HADR failover or unrestricted PITR",
+      "module": "rust/plugins/ibm-db2",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "sap-hana",
+      "title": "SAP HANA",
+      "tranche": 5,
+      "release": "0.3.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Backup e recupero tenant",
+      "scope_en": "Backup and tenant recovery",
+      "design": "Supported backup interface; catalog/log consistency; license",
+      "acceptance": "Licensed isolated tenant and SQL checks",
+      "exclusions": "No Backint certification claim",
+      "module": "rust/plugins/sap-hana",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "firebird",
+      "title": "Firebird",
+      "tranche": 5,
+      "release": "0.3.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Backup gbak/nbackup",
+      "scope_en": "gbak/nbackup backups",
+      "design": "Version profile and incremental chain",
+      "acceptance": "Real service; new database and SQL",
+      "exclusions": "No live overwrite",
+      "module": "rust/plugins/firebird",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "couchdb",
+      "title": "Apache CouchDB",
+      "tranche": 5,
+      "release": "0.3.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Documenti, allegati e revisioni",
+      "scope_en": "Documents, attachments and revisions",
+      "design": "Revision semantics and replication consistency",
+      "acceptance": "Real CouchDB; compare documents and attachments",
+      "exclusions": "No full revision-history guarantee",
+      "module": "rust/plugins/couchdb",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "neo4j",
+      "title": "Neo4j",
+      "tranche": 5,
+      "release": "0.3.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Dump e backup grafo",
+      "scope_en": "Graph dumps and backups",
+      "design": "Community offline vs licensed online profile",
+      "acceptance": "Real supported edition; nodes, edges and constraints",
+      "exclusions": "No enterprise claim without license",
+      "module": "rust/plugins/neo4j",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "cockroachdb",
+      "title": "CockroachDB",
+      "tranche": 5,
+      "release": "0.3.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Backup database distribuito",
+      "scope_en": "Distributed database backup",
+      "design": "Version/license, locality, encryption, consistent chain",
+      "acceptance": "Real supported cluster; SQL and schema checks",
+      "exclusions": "No cluster takeover",
+      "module": "rust/plugins/cockroachdb",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "solr",
+      "title": "Apache Solr",
+      "tranche": 5,
+      "release": "0.3.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Snapshot collezioni",
+      "scope_en": "Collection snapshots",
+      "design": "Standalone/SolrCloud and ZooKeeper dependencies",
+      "acceptance": "Real SolrCloud; documents, schema and queries",
+      "exclusions": "No live alias switch",
+      "module": "rust/plugins/solr",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "consul",
+      "title": "HashiCorp Consul",
+      "tranche": 5,
+      "release": "0.3.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Snapshot configurazione e stato",
+      "scope_en": "Configuration and state snapshots",
+      "design": "Protect ACL/gossip keys; version/license",
+      "acceptance": "Real isolated cluster; KV and ACL behavior",
+      "exclusions": "No production join",
+      "module": "rust/plugins/consul",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "zookeeper",
+      "title": "Apache ZooKeeper",
+      "tranche": 5,
+      "release": "0.3.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Snapshot e transaction log",
+      "scope_en": "Snapshots and transaction logs",
+      "design": "Consistent quiesced chain and zxid scope",
+      "acceptance": "Real ensemble; isolated znode and ACL verification",
+      "exclusions": "No ephemeral node guarantee",
+      "module": "rust/plugins/zookeeper",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "nomad",
+      "title": "HashiCorp Nomad",
+      "tranche": 5,
+      "release": "0.3.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Snapshot Raft e job",
+      "scope_en": "Raft snapshots and jobs",
+      "design": "Protect ACLs, job definitions and external volume refs",
+      "acceptance": "Real isolated cluster; definitions without starting workloads",
+      "exclusions": "No automatic job execution",
+      "module": "rust/plugins/nomad",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "xcp-ng",
+      "title": "XCP-ng / Xen Orchestra",
+      "tranche": 5,
+      "release": "0.3.0",
+      "priority": "medium-high",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Export e recupero VM",
+      "scope_en": "VM export and recovery",
+      "design": "Supported XO/XAPI, pinned VM/VDI/pool IDs",
+      "acceptance": "Real lab; new VM disk and isolated boot",
+      "exclusions": "No production overwrite",
+      "module": "rust/plugins/xcp-ng",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "wordpress",
+      "title": "WordPress",
+      "tranche": 6,
+      "release": "0.4.0",
+      "priority": "medium",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Sito, database e file",
+      "scope_en": "Site, database and files",
+      "design": "Coordinated DB/file capture, protected credentials",
+      "acceptance": "Real isolated site; pages, media and login",
+      "exclusions": "No arbitrary extension fidelity",
+      "module": "rust/plugins/wordpress",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "moodle",
+      "title": "Moodle",
+      "tranche": 6,
+      "release": "0.4.0",
+      "priority": "medium",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Corsi e sito completo",
+      "scope_en": "Courses and full site",
+      "design": "Moodledata, DB, code version and course export distinct",
+      "acceptance": "Real Moodle; courses, enrollments and files",
+      "exclusions": "No arbitrary plugin migration",
+      "module": "rust/plugins/moodle",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "drupal",
+      "title": "Drupal",
+      "tranche": 6,
+      "release": "0.4.0",
+      "priority": "medium",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Sito, database e configurazione",
+      "scope_en": "Site, database and configuration",
+      "design": "Coordinated DB, files and config export",
+      "acceptance": "Real Drupal; content, roles and media",
+      "exclusions": "No automatic module migration",
+      "module": "rust/plugins/drupal",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "mattermost",
+      "title": "Mattermost",
+      "tranche": 6,
+      "release": "0.4.0",
+      "priority": "medium",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Messaggi e allegati",
+      "scope_en": "Messages and attachments",
+      "design": "Coordinated DB/object storage; export scope distinct",
+      "acceptance": "Real isolated workspace; channels and attachments",
+      "exclusions": "No unrestricted compliance export",
+      "module": "rust/plugins/mattermost",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "rocketchat",
+      "title": "Rocket.Chat",
+      "tranche": 6,
+      "release": "0.4.0",
+      "priority": "medium",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Workspace e messaggi",
+      "scope_en": "Workspace and messages",
+      "design": "MongoDB consistency, attachments, version/edition",
+      "acceptance": "Real isolated workspace; messages and attachments",
+      "exclusions": "No full federation recovery",
+      "module": "rust/plugins/rocketchat",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "matrix-synapse",
+      "title": "Matrix / Synapse",
+      "tranche": 6,
+      "release": "0.4.0",
+      "priority": "medium",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Homeserver, media e chiavi",
+      "scope_en": "Homeserver, media and keys",
+      "design": "Protect signing keys; isolate federation",
+      "acceptance": "Real isolated Synapse; events, rooms and media",
+      "exclusions": "No absent client E2EE keys",
+      "module": "rust/plugins/matrix-synapse",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "jenkins",
+      "title": "Jenkins",
+      "tranche": 6,
+      "release": "0.4.0",
+      "priority": "medium",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Job, pipeline e configurazioni",
+      "scope_en": "Jobs, pipelines and configuration",
+      "design": "Pin plugin versions; protect credentials; disable execution",
+      "acceptance": "Real isolated controller; verify definitions",
+      "exclusions": "No automatic execution or external agents",
+      "module": "rust/plugins/jenkins",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "grafana",
+      "title": "Grafana",
+      "tranche": 6,
+      "release": "0.4.0",
+      "priority": "medium",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Dashboard e datasource",
+      "scope_en": "Dashboards and data sources",
+      "design": "API vs full DB, protected secrets and org IDs",
+      "acceptance": "Real Grafana; compare dashboards and metadata",
+      "exclusions": "No unretrievable secret recovery",
+      "module": "rust/plugins/grafana",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "zabbix",
+      "title": "Zabbix",
+      "tranche": 6,
+      "release": "0.4.0",
+      "priority": "medium",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Monitoraggio e database storico",
+      "scope_en": "Monitoring and history database",
+      "design": "Config export vs coordinated DB snapshot; disable notifications",
+      "acceptance": "Real isolated Zabbix; hosts, templates and triggers",
+      "exclusions": "No alert activation",
+      "module": "rust/plugins/zabbix",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "netbox",
+      "title": "NetBox",
+      "tranche": 6,
+      "release": "0.4.0",
+      "priority": "medium",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Inventario, database e media",
+      "scope_en": "Inventory, database and media",
+      "design": "PostgreSQL/media consistency; pin plugins",
+      "acceptance": "Real NetBox; inventory and permissions",
+      "exclusions": "No external integration activation",
+      "module": "rust/plugins/netbox",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "opnsense",
+      "title": "OPNsense",
+      "tranche": 6,
+      "release": "0.4.0",
+      "priority": "medium",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Configurazioni firewall",
+      "scope_en": "Firewall configuration",
+      "design": "Encrypted configs, version/interface mapping",
+      "acceptance": "Real isolated VM; rules and interfaces",
+      "exclusions": "No live firewall replacement",
+      "module": "rust/plugins/opnsense",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "pfsense",
+      "title": "pfSense",
+      "tranche": 6,
+      "release": "0.4.0",
+      "priority": "medium",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Configurazioni firewall",
+      "scope_en": "Firewall configuration",
+      "design": "Version/license and supported access",
+      "acceptance": "Real isolated VM; rules and interface verification",
+      "exclusions": "No unsupported API assumption",
+      "module": "rust/plugins/pfsense",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "mikrotik-routeros",
+      "title": "MikroTik RouterOS",
+      "tranche": 6,
+      "release": "0.4.0",
+      "priority": "medium",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Configurazione e backup router",
+      "scope_en": "Router configuration and backup",
+      "design": "Binary vs text export; version/device binding",
+      "acceptance": "Real CHR and hardware where relevant",
+      "exclusions": "No cross-device binary guarantee",
+      "module": "rust/plugins/mikrotik-routeros",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "openwrt",
+      "title": "OpenWrt",
+      "tranche": 6,
+      "release": "0.4.0",
+      "priority": "medium",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Archivio configurazione router",
+      "scope_en": "Router configuration archive",
+      "design": "Pin firmware/target; package inventory and keys separate",
+      "acceptance": "Real VM and supported device; offline restore",
+      "exclusions": "No firmware flashing",
+      "module": "rust/plugins/openwrt",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    },
+    {
+      "id": "portainer",
+      "title": "Portainer",
+      "tranche": 6,
+      "release": "0.4.0",
+      "priority": "medium",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "role_status": {
+        "b-in": "planned",
+        "r-out": "planned"
+      },
+      "scope_it": "Configurazioni e stack",
+      "scope_en": "Configuration and stacks",
+      "design": "Edition/version; external volumes use existing plugins",
+      "acceptance": "Real isolated service; definitions without deploying",
+      "exclusions": "No automatic stack execution",
+      "module": "rust/plugins/portainer",
+      "implementation": "independent_signed_dynamic_only",
+      "production_qualified": false,
+      "evidence": null
+    }
+  ],
+  "shared_capabilities": [
+    {
+      "id": "pkcs11-hsm",
+      "title": "PKCS#11 / HSM",
+      "release": "0.2.0",
+      "scope": "Hardware signing and wrapping; nonextractable keys",
+      "acceptance": "SoftHSM then physical HSM; PIN, removal and recovery",
+      "status": "planned",
+      "production_qualified": false
+    },
+    {
+      "id": "kmip",
+      "title": "KMIP",
+      "release": "0.3.0",
+      "scope": "External key lifecycle and rotation; no assumed key export",
+      "acceptance": "Mutual TLS lab and supported KMS; revocation",
+      "status": "planned",
+      "production_qualified": false
+    },
+    {
+      "id": "tpm2",
+      "title": "TPM 2.0",
+      "release": "0.2.0",
+      "scope": "Optional sealed credentials with independent recovery",
+      "acceptance": "swtpm then physical TPM; PCR and recovery",
+      "status": "planned",
+      "production_qualified": false
+    },
+    {
+      "id": "windows-vss",
+      "title": "Windows VSS",
+      "release": "0.2.0",
+      "scope": "Consistent snapshots and writer freeze/thaw",
+      "acceptance": "Real Windows; writer failure, cleanup, restored files",
+      "status": "planned",
+      "production_qualified": false
+    },
+    {
+      "id": "apfs-snapshots",
+      "title": "macOS APFS snapshots",
+      "release": "0.2.0",
+      "scope": "Read-only snapshot source, permission and volume identity",
+      "acceptance": "Real Intel/arm64; cleanup and independent restore",
+      "status": "planned",
+      "production_qualified": false
+    },
+    {
+      "id": "csi-volume-snapshot",
+      "title": "Kubernetes CSI VolumeSnapshot",
+      "release": "0.2.0",
+      "scope": "SnapshotClass/driver support and new PVC recovery",
+      "acceptance": "Real CSI lab; new PVC content and failure cleanup",
+      "status": "planned",
+      "production_qualified": false
+    },
+    {
+      "id": "redfish-ipmi",
+      "title": "Redfish / IPMI",
+      "release": "0.3.0",
+      "scope": "Restricted independent power control; explicit approval",
+      "acceptance": "Simulator then BMC; fail-safe reset and isolation",
+      "status": "planned",
+      "production_qualified": false
+    },
+    {
+      "id": "pdu-power",
+      "title": "PDU / smart power isolation",
+      "release": "0.2.0",
+      "scope": "Independent allowlisted offline media power control",
+      "acceptance": "Certified physical PDU; reset, root compromise boundary and safe disconnect",
+      "status": "planned",
+      "production_qualified": false
+    },
+    {
+      "id": "s3-cold-storage",
+      "title": "S3 Glacier / Deep Archive",
+      "release": "0.2.0",
+      "scope": "Deferred retrieval lifecycle, expiry and cost caps",
+      "acceptance": "Disposable AWS bucket; state, checksum and cost control",
+      "status": "planned",
+      "production_qualified": false
+    },
+    {
+      "id": "slurm",
+      "title": "SLURM",
+      "release": "0.3.0",
+      "scope": "HPC-aware scheduling and quiescence without implicit termination",
+      "acceptance": "Real test cluster; resource limits and retry",
+      "status": "planned",
+      "production_qualified": false
+    }
+  ]
+}

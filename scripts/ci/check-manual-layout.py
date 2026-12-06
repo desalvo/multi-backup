@@ -45,11 +45,20 @@ def main():
     ids={p["id"] for p in json.loads(args.catalog.read_text())}
     expansion_ids={p["id"] for p in json.loads((Path(__file__).resolve().parents[2]/"docs/PROVIDER_EXPANSION_BACKLOG.json").read_text())["proposals"]}
     assert len(expansion_ids)==53
+    plan=json.loads((Path(__file__).resolve().parents[2]/"docs/POST_RC_EXPANSION_ROADMAP.json").read_text())
+    future_ids={p["id"] for p in plan["proposals"]}
+    assert len(future_ids)==45 and not future_ids & (ids|expansion_ids)
     report={}
     for path in sorted(args.directory.glob("*.pdf")):
         with fitz.open(path) as doc:
             assert doc[0].get_images(full=True),path
             check_role_glossary(doc,path)
+            full=" ".join(" ".join(page.get_text().split()) for page in doc)
+            # Exact IDs must appear in every handbook, including architecture.
+            for pid in ids|expansion_ids|future_ids:
+                assert re.search(r"(?<![\w-])"+re.escape(pid)+r"(?![\w-])",full),(path,"missing catalogue ID",pid)
+            assert all(p["title"] in full for p in plan["shared_capabilities"]),(path,"missing shared capability")
+            assert "135" in full and ("PIANIFICATI" in full or "PLANNED" in full),path
             toc=doc.get_toc()
             assert toc and all(1<=n<=len(doc) for _,_,n in toc),path
             chapters=[re.fullmatch(r"Plugin \d+ / (.+)",title) for _,title,_ in toc]
@@ -74,7 +83,7 @@ def main():
             assert statistics.median(measures)>=.75,(path,"low median density")
             report[path.name]={"pages":len(doc),"median_body_vertical_use":round(statistics.median(measures),3),
                 "internal_pages_below_half":low,"last_page_vertical_use":round(measures[-1],3),
-                "toc_entries":len(toc),"linked_destinations":len(links)}
+                "toc_entries":len(toc),"linked_destinations":len(links),"current_catalogue_ids":90,"planned_catalogue_ids":45}
     assert len(report)==6,report
     (args.directory/"LAYOUT-AUDIT.json").write_text(json.dumps(report,indent=2)+"\n")
     print("PASS six PDFs: exact 37 compiled + 53 separate expansion chapters, linked compact index, internal page fill",json.dumps(report))

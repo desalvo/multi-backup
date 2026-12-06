@@ -63,3 +63,7 @@ All 53 providers and proposed roles were approved by the project owner on 2026-1
 AWS S3, Wasabi, Cloudflare R2, OVH, Hetzner, Scaleway, DigitalOcean, RustFS, Garage, SeaweedFS and AIStore require separate compatibility evidence under S3 where supported; NAS vendors use SMB/NFS/SFTP/WebDAV, unless snapshot-native operations merit a plugin. Do not infer READY from nominal compatibility. Rclone virtual wrappers (crypt, alias, union, chunker, hasher) are not providers. Restic/Borg/Kopia are interoperability rather than remote destinations.
 
 Sources: <https://rclone.org/>; <https://rclone.org/tiers/>; <https://restic.readthedocs.io/en/stable/>; <https://docs.openstack.org/cinder/latest/>; <https://xrootd.org/docs.html>; <https://www.mongodb.com/docs/manual/core/backups/>; <https://redis.io/docs/latest/management/persistence/>
+
+## Approved post-RC roadmap (r439)
+
+The 45 additional planned providers and 10 shared capabilities are recorded in [POST_RC_EXPANSION_ROADMAP.md](POST_RC_EXPANSION_ROADMAP.md). They do not change this 90-provider RC scope or the existing evidence denominator.
