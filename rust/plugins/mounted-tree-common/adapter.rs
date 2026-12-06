@@ -332,6 +332,7 @@ mod linux{
      return Err("Staging identity changed before publication".into());
     }
     mount.recheck()?;
+    let publication=(||->Res<bool>{
     let mut reserved=r.publication=="reserved-directory-v1";
     if !reserved{
      let from=CString::new("tree")?;let to=CString::new(r.filename.as_str())?;
@@ -355,27 +356,48 @@ mod linux{
      let current=directory(&final_path)?;
      if !same_object(&current,&staged_fd)?{return Err("Published tree identity changed".into());}
     }
-    // A verified publication has occurred. Cleanup errors are deliberately
-    // reported as uncertain completion, never as permission to retry.
+    Ok(reserved)
+    })();
+    // Even a rejected rename or lost exclusive reservation can leave a
+    // fully validated private staging copy. Reclaim only that copy, not
+    // the destination, after independently rechecking mount and identity.
+    // Unknown or changed trees remain private for operator reconciliation.
     let cleanup=(||->Res<()>{
      mount.recheck()?;
      private_fd(&stage_fd,mount.p.mount_id)?;
      if !same_object(&stage_fd,&directory(&stage_path)?)?{return Err("Staging root changed".into());}
-     if reserved{
-      private_fd(&staged_fd,mount.p.mount_id)?;
-      if !same_object(&staged_fd,&directory(&staged)?)?{return Err("Staged copy changed".into());}
-      let mut entries=0;
-      if walk_stage(&staged_fd,mount.p.mount_id,0,&mut entries,true)?!=count{
-       return Err("Staging cleanup count changed".into());
+     match fs::symlink_metadata(&staged){
+      Ok(_)=>{
+       private_fd(&staged_fd,mount.p.mount_id)?;
+       if !same_object(&staged_fd,&directory(&staged)?)?{return Err("Staged copy changed".into());}
+       // A complete read-only validation must precede any deletion.
+       let mut entries=0;
+       if walk_stage(&staged_fd,mount.p.mount_id,0,&mut entries,false)?!=count{
+        return Err("Staging cleanup validation count changed".into());
+       }
+       let mut entries=0;
+       if walk_stage(&staged_fd,mount.p.mount_id,0,&mut entries,true)?!=count{
+        return Err("Staging cleanup count changed".into());
+       }
+       if !same_object(&staged_fd,&directory(&staged)?)?{return Err("Staged copy replaced".into());}
+       fs::remove_dir(&staged)?;
       }
-      if !same_object(&staged_fd,&directory(&staged)?)?{return Err("Staged copy replaced".into());}
-      fs::remove_dir(&staged)?;
+      Err(e) if e.kind()==std::io::ErrorKind::NotFound=>{
+       // The staged tree was moved, or is no longer visible. Never
+       // traverse the destination; remove only an empty stage below.
+      }
+      Err(e)=>return Err(e.into()),
      }
      stage_fd.sync_all()?;
      if !same_object(&stage_fd,&directory(&stage_path)?)?{return Err("Staging root replaced".into());}
      fs::remove_dir(&stage_path)?;mount.dir.sync_all()?;mount.recheck()?;Ok(())
     })();
-    if cleanup.is_err(){return Err("Tree published; private staging cleanup uncertain, inspect target and do not retry".into());}
+    let reserved=match (publication,cleanup){
+     (Ok(mode),Ok(()))=>mode,
+     (Err(e),Ok(()))=>return Err(e),
+     (Ok(_),Err(_))=>return Err("Tree published; private staging cleanup uncertain, inspect target and do not retry".into()),
+     (Err(_),Err(_))=>return Err("Tree publication rejected or uncertain; private stage retained, inspect target and do not retry".into()),
+    };
     Ok(json!({"plugin":provider,"direction":"r-out","operation":"tree-restore-v1","id":r.backup_id,"restored_members":count,"create_only":true,"verified":true,
        "publication":if reserved{"reserved-directory-v1"}else{"atomic-rename"},"atomic_directory_visibility":!reserved,
        "completion_marker":if reserved{Some(COMPLETE)}else{None}}))

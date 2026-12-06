@@ -1,3 +1,9 @@
+## r430 — reclaim validated staging on rejected publication without touching the target
+
+- Exact r429 c0dfe997936db0552aab0837fce21d844ae97970: six workflows PASS, CephFS pending at inspection; network filesystem 47650608965 FAIL all five jobs. Logs 146085539919 (SMB), 146085540157 (NFS), 146085540169 (GlusterFS) show successful genuine legacy recovery, four signed exact-file roles, full/incremental signed tree B-In and positive tree R-Out before final abandoned-cleartext-stage assertion. Strict atomic rejection on unsupported clients and concurrent reservation loser can leave validated private staging since r429; no claim that the exact stage origin was independently observed.
+- Separate publication result from cleanup. On success or failure, after full initial stage validation, reclaim only the original pinned private staging copy after fresh mount, owner, identity and read-only bounded tree checks; never touch final destination. Missing staged tree allows only empty-stage removal, no destination traversal. Unknown or partially built stages remain private for explicit operator reconciliation. Preserve original publication error after successful cleanup; uncertain cleanup remains terminal. Add immediate no-stage assertion after strict atomic denial and another independent comparison of race winner bytes. Exact network lab rerun required.
+- Counts unchanged: 284/284 implemented candidate roles, 280/284 admitted, 64/90 static-free candidates, 26 remaining bridge providers, 160/284 historical scoped READY, 90 Preview roles, 0 production-qualified modules. No main merge or RC.
+
 ## r429 — durable mounted-tree publication and bounded descriptor-checked cleanup
 
 - Exact r428 8f2cf2f634ac2c9be5b9db31b368ab7cd624691b: six of six triggered workflows PASS, including real CephFS 47607695952 and PBS 47607695918, Rust 47607695946, virtual-storage 47607695944, package 47607695958 and docs 47607695921. Not the complete production gate.

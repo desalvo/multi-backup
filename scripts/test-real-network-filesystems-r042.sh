@@ -375,6 +375,9 @@ esac
 if [ "$atomic" = 77 ];then
  if mb_task r-out "$(tree_restore "$T2" restored-atomic-only)" >/dev/null 2>&1;then echo 'FAIL strict atomic request silently downgraded';exit 1;fi
  test ! -e "$RW/restored-atomic-only"
+ if find "$RW" -mindepth 1 -maxdepth 1 -name '.mb-tree-*' -print -quit | grep -q .;then
+  echo 'FAIL strict atomic rejection abandoned cleartext staging';exit 1
+ fi
  EXPECT=reserved-directory-v1
 else EXPECT=atomic-rename;fi
 # Explicit opt-in; absence of attestation must never downgrade.
@@ -411,6 +414,7 @@ RA=0;RB=0;wait "$A" || RA=$?;wait "$B" || RB=$?
 if { [ "$RA" = 0 ] && [ "$RB" = 0 ]; } || { [ "$RA" != 0 ] && [ "$RB" != 0 ]; };then echo "FAIL concurrent exclusive reservation $RA/$RB";exit 1;fi
 test -d "$RW/restored-race/.multi-backup-complete"
 cmp "$RW/payload.bin" "$RW/restored-race/files/payload.bin"
+cmp "$RW/signed-tree-proof.txt" "$RW/restored-race/files/signed-tree-proof.txt"
 if find "$RW" -mindepth 1 -maxdepth 1 -name '.mb-tree-*' -print -quit | grep -q .;then
  echo 'FAIL abandoned cleartext staging';exit 1
 fi
