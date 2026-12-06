@@ -48,10 +48,13 @@ chmod 0600 "$WORK/source.json"
 age-keygen -o "$WORK/identity" >/dev/null 2>&1
 RECIPIENT=$(age-keygen -y "$WORK/identity")
 "$CLI" storage init --root "$WORK/store" --recipient "$RECIPIENT"
-# Privileged block-device commands must use credentials owned by their effective UID.
-# Keep the owner check fail-closed: prove rejection before transferring this disposable fixture.
-if sudo "$CLI" plugins iscsi-snapshot-backup --snapshot-json "$WORK/source.json" \
- --root "$WORK/store" --identity "$WORK/identity" --label wrong-owner >/dev/null 2>&1; then
+# Signed B-In must reject foreign-owned credentials before any transfer.
+test "${MB_SIGNED_SAN_LAB:-}" = 1
+S="$WORK/signed-data"
+sudo mkdir -m 700 "$S"
+signed(){ sudo env RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_ACTIONS="$GITHUB_ACTIONS" bash scripts/ci/signed-san-image-roles.sh iscsi "$S" "$@"; }
+signed install
+if signed backup "$WORK/source.json" "$WORK/store" "$WORK/identity" wrong-owner >/dev/null 2>&1; then
  echo "FAIL: foreign-owned credential accepted" >&2; exit 1
 fi
 sudo chown root:root "$WORK/source.json" "$WORK/identity"
@@ -59,24 +62,21 @@ sudo chmod 0600 "$WORK/source.json" "$WORK/identity"
 sudo chown -R root:root "$WORK/store"
 test "$(sudo stat -c '%u:%a' "$WORK/source.json")" = 0:600
 test "$(sudo stat -c '%u:%a' "$WORK/identity")" = 0:600
-sudo "$CLI" plugins iscsi-snapshot-backup --snapshot-json "$WORK/source.json" \
- --root "$WORK/store" --identity "$WORK/identity" --label real-iscsi-ro \
- --json >"$WORK/backup.json"
-jq -e '.provider=="iscsi" and .encrypted==true and .verified==true and .bytes==8388608' "$WORK/backup.json"
-SNAP=$(jq -er .backup_id "$WORK/backup.json")
+sudo install -m 600 "$WORK/source.json" "$S/source.json"
+sudo install -m 600 "$WORK/identity" "$S/identity"
+signed backup "$S/source.json" "$WORK/store" "$S/identity" real-iscsi-ro >"$WORK/backup.json"
+jq -e '.plugin=="iscsi" and .direction=="b-in" and .encrypted and .verified and .bytes==8388608' "$WORK/backup.json"
+SNAP=$(jq -er .id "$WORK/backup.json")
 sudo "$CLI" storage verify-chain --root "$WORK/store" --identity "$WORK/identity" --id "$SNAP"
-sudo "$CLI" plugins iscsi-restore-image --root "$WORK/store" --identity "$WORK/identity" \
- --id "$SNAP" --destination "$WORK/recovered" --json >"$WORK/restore.json"
-jq -e '.create_only_local_image==true and .iscsi_lun_restore_certified==false' "$WORK/restore.json"
+signed restore "$WORK/store" "$S/identity" "$SNAP" "$S/recovered" >"$WORK/restore.json"
+jq -e '.create_only and .offline_image_only and (.block_device_written|not)' "$WORK/restore.json"
 HEX=$(printf '%s' "$IQN" | xxd -p -c 1000)
-sudo cmp "$WORK/lun.img" "$WORK/recovered/iscsi/$HEX/lun_1.raw"
-if sudo "$CLI" plugins iscsi-restore-image --root "$WORK/store" \
- --identity "$WORK/identity" --id "$SNAP" --destination "$WORK/recovered" >/dev/null 2>&1;then
+sudo cmp "$WORK/lun.img" "$S/recovered/iscsi/$HEX/lun_1.raw"
+if signed restore "$WORK/store" "$S/identity" "$SNAP" "$S/recovered" >/dev/null 2>&1;then
  echo "FAIL: overwrite accepted" >&2;exit 1
 fi
 sudo blockdev --setrw "$DEV"
-if sudo "$CLI" plugins iscsi-snapshot-backup --snapshot-json "$WORK/source.json" \
- --root "$WORK/store" --identity "$WORK/identity" --label bad-writable >/dev/null 2>&1;then
+if signed backup "$S/source.json" "$WORK/store" "$S/identity" bad-writable >/dev/null 2>&1;then
  echo "FAIL: writable LUN accepted" >&2;exit 1
 fi
 sudo blockdev --setro "$DEV"

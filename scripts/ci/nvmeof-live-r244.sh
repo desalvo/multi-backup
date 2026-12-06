@@ -94,24 +94,26 @@ age-keygen -o "$work/identity" >/dev/null 2>&1
 sudo chown root:root "$work/source.json" "$work/identity"
 sudo chmod 0600 "$work/source.json" "$work/identity"
 sudo chown -R root:root "$work/store"
-sudo "$cli" plugins nvmeof-snapshot-backup --snapshot-json "$work/source.json" \
-  --root "$work/store" --identity "$work/identity" --label nvmetcp --json > "$work/backup.json"
-jq -e '.provider=="nvmeof" and .encrypted and .verified and .bytes==8388608' "$work/backup.json"
-id=$(jq -er .backup_id "$work/backup.json")
-sudo "$cli" plugins nvmeof-restore-image --root "$work/store" --identity "$work/identity" \
-  --id "$id" --destination "$work/recovered" --json > "$work/restore.json"
-jq -e '.offline_image_only and (.remote_namespace_restore_certified|not)' "$work/restore.json"
+test "${MB_SIGNED_SAN_LAB:-}" = 1
+S="$work/signed-data";sudo mkdir -m 700 "$S"
+signed(){ sudo env RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_ACTIONS="$GITHUB_ACTIONS" bash scripts/ci/signed-san-image-roles.sh nvmeof "$S" "$@"; }
+signed install
+sudo install -m 600 "$work/source.json" "$S/source.json"
+sudo install -m 600 "$work/identity" "$S/identity"
+signed backup "$S/source.json" "$work/store" "$S/identity" nvmetcp > "$work/backup.json"
+jq -e '.plugin=="nvmeof" and .direction=="b-in" and .encrypted and .verified and .bytes==8388608' "$work/backup.json"
+id=$(jq -er .id "$work/backup.json")
+signed restore "$work/store" "$S/identity" "$id" "$S/recovered" > "$work/restore.json"
+jq -e '.offline_image_only and .create_only and (.block_device_written|not)' "$work/restore.json"
 hex=$(printf '%s' "$nqn" | xxd -p -c 1000)
-sudo cmp "$work/namespace.img" "$work/recovered/nvmeof/$hex/ns_1.raw"
-if sudo "$cli" plugins nvmeof-restore-image --root "$work/store" --identity "$work/identity" \
-  --id "$id" --destination "$work/recovered"; then exit 1;fi
+sudo cmp "$work/namespace.img" "$S/recovered/nvmeof/$hex/ns_1.raw"
+if signed restore "$work/store" "$S/identity" "$id" "$S/recovered";then exit 1;fi
 sudo jq '.expected_wwid="wrong-id"' "$work/source.json" > "$work/bad.json"
 sudo chown root:root "$work/bad.json";sudo chmod 0600 "$work/bad.json"
-if sudo "$cli" plugins nvmeof-snapshot-backup --snapshot-json "$work/bad.json" \
-  --root "$work/store" --identity "$work/identity" --label wrong-wwid;then exit 1;fi
+sudo install -m 600 "$work/bad.json" "$S/bad.json"
+if signed backup "$S/bad.json" "$work/store" "$S/identity" wrong-wwid;then exit 1;fi
 sudo blockdev --setrw "$device"
-if sudo "$cli" plugins nvmeof-snapshot-backup --snapshot-json "$work/source.json" \
-  --root "$work/store" --identity "$work/identity" --label writable;then exit 1;fi
+if signed backup "$S/source.json" "$work/store" "$S/identity" writable;then exit 1;fi
 sudo blockdev --setro "$device"
 # Separate genuine blank and archive namespaces belonging to the same pinned
 # kernel controller; no existing host device or target is modified.

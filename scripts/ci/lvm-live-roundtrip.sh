@@ -52,9 +52,13 @@ age-keygen -o "$W/key" >/dev/null 2>&1
 age-keygen -o "$W/wrong" >/dev/null 2>&1
 recipient="$(age-keygen -y "$W/key")"
 "$CLI" storage init --root "$W/store" --recipient "$recipient"
-"$CLI" plugins lvm-snapshot-backup --snapshot-json "$W/snapshot.json" --root "$W/store" --identity "$W/key" --label live-lvm --json > "$W/backup.json"
-id="$(jq -er .backup_id "$W/backup.json")"
-"$CLI" plugins lvm-restore-image --root "$W/store" --identity "$W/key" --id "$id" --destination "$W/image" --json
+test "${MB_SIGNED_SAN_LAB:-}" = 1
+signed(){ bash scripts/ci/signed-san-image-roles.sh lvm "$W" "$@"; }
+signed install
+signed backup "$W/snapshot.json" "$W/store" "$W/key" live-lvm > "$W/backup.json"
+jq -e '.plugin=="lvm" and .direction=="b-in" and .encrypted and .verified' "$W/backup.json"
+id="$(jq -er .id "$W/backup.json")"
+signed restore "$W/store" "$W/key" "$id" "$W/image" | jq -e '.create_only and .offline_image_only and (.block_device_written|not)'
 actual="$(find "$W/image" -type f -name '*.raw' -print -quit)"
 cmp "$actual" "$W/expected.raw"
 jq '.volume|{vg,vg_uuid,mode,lv:"mbrestore_fixture"}' "$W/snapshot.json" > "$W/newlv.json"
@@ -67,9 +71,9 @@ cmp "/dev/$VG/mbrestore_fixture" "$W/expected.raw"
 if "$CLI" plugins lvm-restore-new-lv --config "$W/newlv.json" --root "$W/store" --identity "$W/key" --id "$id" --confirm-target "$confirm";then echo 'FAIL existing LV overwrite';exit 1;fi
 cmp "/dev/$VG/mbrestore_fixture" "$W/expected.raw"
 jq '.volume.mode="cluster-shared"' "$W/snapshot.json" > "$W/wrong-mode.json"
-if "$CLI" plugins lvm-snapshot-backup --snapshot-json "$W/wrong-mode.json" --root "$W/store" --identity "$W/key" --label reject; then echo 'FAIL local VG accepted as clustered';exit 1;fi
+if signed backup "$W/wrong-mode.json" "$W/store" "$W/key" reject; then echo 'FAIL local VG accepted as clustered';exit 1;fi
 jq '.sha256=("0"*64)' "$W/snapshot.json" > "$W/wrong-sha.json"
-if "$CLI" plugins lvm-snapshot-backup --snapshot-json "$W/wrong-sha.json" --root "$W/store" --identity "$W/key" --label reject; then echo 'FAIL mismatched snapshot digest';exit 1;fi
+if signed backup "$W/wrong-sha.json" "$W/store" "$W/key" reject; then echo 'FAIL mismatched snapshot digest';exit 1;fi
 mkfs.ext4 -q "/dev/$VG/output"
 mount "/dev/$VG/output" "$W/mount"
 make_volume output | jq --arg root "$W/mount" '{mountpoint:$root,device:{kind:"lvm",volume:.}}' > "$W/output.json"
