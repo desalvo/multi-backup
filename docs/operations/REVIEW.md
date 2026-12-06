@@ -86,3 +86,7 @@ EN: MULTI_BACKUP_LOCK_TIMEOUT_SECONDS defaults to 30 (1..1800), propagated into 
 ## r455 — hardened HTTP confirmation / conferma HTTP
 
 EN: Valid HTTP with missing/stale task confirmation is rejected as 422 before execution; malformed invocation 400, unauthorized 403, replay/busy 409. Same revision validator used at preflight and fresh execution admission; original lab checks remain unchanged. IT: richiesta HTTP valida ma conferma task mancante/obsoleta rifiutata con 422, prima dell'esecuzione; invocazione malformata 400, non autorizzato 403, replay/occupato 409. Validatore unico, controlli originali invariati.
+
+## r456 — FC retirement and local guest creation / ritiro FC e creazione guest
+
+EN: FC execution is signed-module-only; old CLI and core operations deny without fallback. Raw blank LUN recovery requires r-out-raw. Physical FC unqualified. PBS/PVE signed guest-restore-v1 candidates use separate r-out-guest local approval, never scheduled/pinned service execution; fixed helpers with bounded deadlines. Existing static guest field paths retained pending live hypervisor acceptance. IT: FC soltanto modulo firmato; vecchie operazioni negate senza fallback. Ripristino LUN vuota richiede r-out-raw. Fabric reale non qualificato. Candidati PBS/PVE guest-restore-v1 richiedono approvazione locale r-out-guest distinta; no esecuzione schedulata/server. Helper fissi con timeout; percorsi guest statici mantenuti fino al collaudo hypervisor reale.

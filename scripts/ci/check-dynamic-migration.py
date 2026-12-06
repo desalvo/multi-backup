@@ -178,6 +178,21 @@ def main():
     assert pbs_core.count("Err(RETIRED.into())")==8
     assert "max_transfer_bps" in (ROOT/"rust/plugins/pbs/src/adapter.rs").read_text()
     assert "max_transfer_bps" in (ROOT/"rust/plugins/san-common/adapter.rs").read_text()
+    # FC uses an independently signed module, not a compiled fallback.
+    fc=next(p for p in actual if p["id"]=="fc")
+    assert fc["static_execution_removed"] and fc["migration"]=="dynamic_candidate"
+    fc_core=(ROOT/"rust/src/fc_snapshot.rs").read_text()
+    assert "Static FC execution retired" in fc_core and fc_core.count("Err(RETIRED.into())")==6
+    assert all(x not in fc_core for x in ("Store::","OpenOptions","fs::","fn write_blank","fn topology"))
+    assert "fc_snapshot::" not in cli and "Static FC execution retired" in cli
+    # Guest creation candidates are module-local with an independent explicit
+    # local approval; static guest routes remain until genuine field acceptance.
+    assert "r-out-guest" in broker and "guest-restore-v1" in broker
+    for pid in ("pbs","proxmox"):
+        module=ROOT/"rust/plugins"/pid/"src"
+        assert "mod guest_restore;" in (module/"lib.rs").read_text()
+        assert "guest-restore-v1" in (module/"adapter.rs").read_text()
+        assert "operation_timeout::capture" in (module/"guest_restore.rs").read_text()
     # PBS retains its distinct direct native PVE VM/CT creation path pending field acceptance.
     assert "pub fn restore(" in (ROOT/"rust/src/pbs_pve_guest_restore.rs").read_text()
     # Module-local provider execution is a prerequisite, not proof of bridge retirement.

@@ -21,7 +21,23 @@ mod linux{
     fn rate(v:Option<u64>)->Result<Option<u64>>{
         multi_backup_core::execution_policy::StreamBudget::new(v)?;Ok(v)
     }
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct GuestRestore{operation:String,root:PathBuf,identity:PathBuf,id:String,new_guest_id:u32,storage:String,stage_root:PathBuf,confirm:String,#[serde(default="guest_timeout")]operation_timeout_seconds:u64}
+    fn guest_timeout()->u64{300}
+    fn guest_restore(body:&[u8])->Result<Value>{
+        let r:GuestRestore=serde_json::from_slice(body)?;
+        if r.operation!="guest-restore-v1"{return Err("Invalid guest restore operation".into());}
+        multi_backup_core::operation_timeout::validate(r.operation_timeout_seconds)?;
+        scope(&r.root,&r.identity,&[])?;snap(&r.id)?;disjoint(&r.root,&[&r.stage_root])?;
+        let result=crate::guest_restore::restore_new_guest(&r.root,&r.identity,&r.id,r.new_guest_id,&r.storage,&r.stage_root,&r.confirm,r.operation_timeout_seconds)?;
+        Ok(json!({"plugin":"proxmox","direction":"r-out","operation":"guest-restore-v1","native_guest_created":true,"guest_boot_certified":false,"receipt":result}))
+    }
     pub fn run(id:&str,role:u32,body:&[u8])->Result<Value>{
+        let envelope:Value=serde_json::from_slice(body)?;
+        if envelope.get("operation").and_then(Value::as_str)==Some("guest-restore-v1"){
+            if id!="proxmox"||role!=4{return Err("Guest creation requires fixed provider R-Out".into());}
+            return guest_restore(body);
+        }
         match (id,role){
             ("proxmox",1)=>{
                 let r:PveImport=serde_json::from_slice(body)?;let limit=rate(r.max_transfer_bps)?;scope(&r.root,&r.identity,&[&r.profile])?;

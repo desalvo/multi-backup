@@ -92,9 +92,11 @@ impl Policy{
         for (name,a) in &self.approved{
             if !id(name)||!version(&a.version)||!hex_digest(&a.sha256)||!hex_digest(&a.signer)||
                 a.roles.is_empty()||a.roles.len()>5||
-                a.roles.iter().any(|r|!matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out"|"r-out-raw"))||
+                a.roles.iter().any(|r|!matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out"|"r-out-raw"|"r-out-guest"))||
                 (a.roles.iter().any(|r|r=="r-out-raw")&&
                  (!matches!(name.as_str(),"fc"|"nvmeof"|"lvm"|"iscsi")||!a.roles.iter().any(|r|r=="r-out")))||
+                (a.roles.iter().any(|r|r=="r-out-guest")&&
+                 (!matches!(name.as_str(),"proxmox"|"pbs")||!a.roles.iter().any(|r|r=="r-out")))||
                 a.roles.iter().collect::<BTreeSet<_>>().len()!=a.roles.len(){
                 return Err("Invalid explicit module approval".into());
             }
@@ -104,10 +106,17 @@ impl Policy{
     // Raw recovery is a local administrative capability, NOT an additional
     // advertised plugin ABI role. Existing R-Out approval never grants it.
     fn authorize_operation(&self,plugin:&str,role:crate::dynamic_task::Role,request:&[u8],service_pinned:bool)->Result<()>{
-        let raw=serde_json::from_slice::<serde_json::Value>(request).ok()
-            .and_then(|v|v.get("operation").and_then(|s|s.as_str()).map(str::to_owned))
-            .is_some_and(|s|s=="raw-restore-v1");
-        if !raw{return Ok(());}
+        let operation=serde_json::from_slice::<serde_json::Value>(request).ok()
+            .and_then(|v|v.get("operation").and_then(|s|s.as_str()).map(str::to_owned));
+        if operation.as_deref()==Some("guest-restore-v1"){
+            if service_pinned||role!=crate::dynamic_task::Role::RestoreOutput||
+               !matches!(plugin,"proxmox"|"pbs")||
+               !self.approved.get(plugin).is_some_and(|a|a.roles.iter().any(|r|r=="r-out-guest")){
+                return Err("Explicit local guest creation authority required; scheduled guest recovery denied".into());
+            }
+            return Ok(());
+        }
+        if operation.as_deref()!=Some("raw-restore-v1"){return Ok(());}
         if service_pinned||role!=crate::dynamic_task::Role::RestoreOutput||
             !matches!(plugin,"fc"|"nvmeof"|"lvm"|"iscsi")||
             !self.approved.get(plugin).is_some_and(|a|a.roles.iter().any(|r|r=="r-out-raw")){
@@ -130,10 +139,10 @@ impl Policy{
 /// Catalog IDs whose entire provider-specific execution path has been removed
 /// from the core. This is intentionally a code allowlist, not a mutable
 /// policy switch. A descriptor retained for documentation is not dispatch.
-pub const MIGRATED_CATALOG_IDS:&[&str]=&["mail-server","tape-library","postgresql","mysql","oracle","alfresco"];
+pub const MIGRATED_CATALOG_IDS:&[&str]=&["mail-server","tape-library","postgresql","mysql","oracle","alfresco","fc"];
 /// Explicit development-only signed task candidates. They never replace or
 /// fall back to a static dispatch automatically; production gate blocks bridges.
-pub const BRIDGE_CATALOG_IDS:&[&str]=&["posix","nfs","smb","cephfs","glusterfs","lustre","sshfs","gpfs","ssh","s3","webdav","owncloud","nextcloud","iscsi","fc","lvm","nvmeof","rbd","proxmox","pbs","vmware","ovirt","google-drive","onedrive","dropbox","github","kubernetes","anti-ransomware-vault","icloud","hdfs","afs"];
+pub const BRIDGE_CATALOG_IDS:&[&str]=&["posix","nfs","smb","cephfs","glusterfs","lustre","sshfs","gpfs","ssh","s3","webdav","owncloud","nextcloud","iscsi","lvm","nvmeof","rbd","proxmox","pbs","vmware","ovirt","google-drive","onedrive","dropbox","github","kubernetes","anti-ransomware-vault","icloud","hdfs","afs"];
 /// Reserved approved expansion IDs. Empty roles are intentionally denied
 /// until a real independent module is implemented. Third-party IDs outside
 /// the product catalog remain subject to normal signed local approval.
@@ -199,7 +208,7 @@ fn catalog_role_allowed(m:&Manifest)->bool{
     if !crate::plugins::CATALOG.iter().any(|p|p.id==m.id){return true;}
     match m.id.as_str(){
         "mail-server"|"postgresql"|"mysql"|"oracle"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-out")),
-        "alfresco"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out")),
+        "alfresco"|"fc"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out")),
         "tape-library"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-out"|"r-in")),
         "vmware"|"ovirt"|"github"|"kubernetes"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-out")),
         "icloud"|"afs"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-in")),
@@ -794,6 +803,22 @@ pub mod lifecycle {
 mod raw_operation_tests{
     use super::*;
     use crate::dynamic_task::Role;
+    #[test]fn guest_creation_requires_separate_local_authority(){
+        let mut policy:Policy=serde_json::from_value(serde_json::json!({"schema":1,"keys":[],"approved":{
+            "pbs":{"version":"0.1.0","sha256":"a".repeat(64),"signer":"b".repeat(64),"roles":["r-out"]}
+        },"revoked_signers":[],"revoked_digests":[]})).unwrap();
+        let body=br#"{"operation":"guest-restore-v1"}"#;
+        assert!(policy.authorize_operation("pbs",Role::RestoreOutput,body,false).is_err());
+        policy.approved.get_mut("pbs").unwrap().roles.push("r-out-guest".into());
+        assert!(policy.keys_checked().is_ok());
+        assert!(policy.authorize_operation("pbs",Role::RestoreOutput,body,false).is_ok());
+        assert!(policy.authorize_operation("pbs",Role::RestoreOutput,body,true).is_err());
+        assert!(policy.authorize_operation("pbs",Role::BackupInput,body,false).is_err());
+        assert!(policy.authorize_operation("proxmox",Role::RestoreOutput,body,false).is_err());
+        assert!(policy.authorize_operation("pbs",Role::RestoreOutput,br#"{"operation":"raw-restore-v1"}"#,false).is_err());
+        policy.approved.get_mut("pbs").unwrap().roles.retain(|r|r!="r-out");
+        assert!(policy.keys_checked().is_err());
+    }
     #[test]fn raw_restore_requires_explicit_local_authority(){
         let mut policy:Policy=serde_json::from_value(serde_json::json!({"schema":1,"keys":[],"approved":{
             "nvmeof":{"version":"0.1.0","sha256":"a".repeat(64),"signer":"b".repeat(64),"roles":["r-out"]}

@@ -22,7 +22,21 @@ mod linux{
         effective.validate()?;
         Ok(effective)
     }
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct GuestRestore{operation:String,source_storage:String,kind:String,source_vmid:u32,snapshot_time:String,new_vmid:u32,destination_storage:String,confirm:String,#[serde(default="guest_timeout")]operation_timeout_seconds:u64}
+    fn guest_timeout()->u64{300}
+    fn guest_restore(body:&[u8])->Result<Value>{
+        let r:GuestRestore=serde_json::from_slice(body)?;
+        if r.operation!="guest-restore-v1"{return Err("Invalid guest restore operation".into());}
+        let result=crate::guest_restore::restore(&r.source_storage,&r.kind,r.source_vmid,&r.snapshot_time,r.new_vmid,&r.destination_storage,&r.confirm,r.operation_timeout_seconds)?;
+        Ok(json!({"plugin":"pbs","direction":"r-out","operation":"guest-restore-v1","native_guest_created":true,"guest_boot_certified":false,"receipt":result}))
+    }
     pub fn run(id:&str,role:u32,body:&[u8])->Result<Value>{
+        let envelope:Value=serde_json::from_slice(body)?;
+        if envelope.get("operation").and_then(Value::as_str)==Some("guest-restore-v1"){
+            if id!="pbs"||role!=4{return Err("Guest creation requires fixed provider R-Out".into());}
+            return guest_restore(body);
+        }
         match (id,role){
             ("pbs",1)=>{
                 let r:Import=serde_json::from_slice(body)?;let transfer=transfer_limits(r.max_transfer_bps)?;scope(&r.root,&r.identity,&[&r.profile])?;
