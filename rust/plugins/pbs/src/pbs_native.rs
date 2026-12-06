@@ -105,7 +105,7 @@ impl Source{
     }
 }
 struct Check{hash:Sha256,bytes:u64}
-struct Reader<R:Read>{inner:R,proof:Rc<RefCell<Check>>,max:u64}
+struct Reader<R:Read>{inner:R,proof:Rc<RefCell<Check>>,max:u64,progress:multi_backup_core::task_progress::Reporter}
 impl<R:Read> Read for Reader<R>{
     fn read(&mut self,buffer:&mut [u8])->io::Result<usize>{
         let n=self.inner.read(buffer)?;
@@ -113,7 +113,7 @@ impl<R:Read> Read for Reader<R>{
         check.bytes=check.bytes.checked_add(n as u64)
             .ok_or_else(||io::Error::other("PBS raw restore overflow"))?;
         if check.bytes>self.max{return Err(io::Error::other("PBS raw source too large"));}
-        check.hash.update(&buffer[..n]);Ok(n)
+        check.hash.update(&buffer[..n]);self.progress.update(check.bytes);if n==0&&check.bytes==self.max{self.progress.finalizing();}Ok(n)
     }
 }
 pub fn backup(s:&Source,root:&Path,key:&Path,label:&str)->Result<Receipt>{
@@ -139,7 +139,7 @@ pub fn backup_with_limits(s:&Source,root:&Path,key:&Path,label:&str,
     };
     let state=Rc::new(RefCell::new(Check{hash:Sha256::new(),bytes:0}));
     let check=Rc::clone(&state);
-    let reader=Reader{inner:output,proof:state,max:s.expected_bytes};
+    let reader=Reader{inner:output,proof:state,max:s.expected_bytes,progress:multi_backup_core::task_progress::Reporter::new(multi_backup_core::task_progress::Phase::SourceTransfer,s.expected_bytes)};
     let mut reader=match multi_backup_core::execution_policy::ThrottledReader::new(reader,limits.clone()){
         Ok(r)=>r,Err(e)=>{let _=child.kill();let _=child.wait();return Err(e.into())}
     };

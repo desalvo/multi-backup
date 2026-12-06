@@ -13,7 +13,7 @@ use multi_backup_core::{dynamic_task::{Role,MAX_REQUEST},protected_config::read_
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 struct TaskService{config:PathBuf,host:PathBuf,journal:PathBuf,slots:tokio::sync::Semaphore}
 static TASKS:OnceLock<TaskService>=OnceLock::new();
-struct Running { invocation:String,task:String,started:Instant,timeout:u64,estimate:Option<u64> }
+struct Running { invocation:String,task:String,started:Instant,timeout:u64,estimate:Option<u64>,telemetry:multi_backup_core::task_progress::Shared }
 static RUNNING:Mutex<Option<Running>>=Mutex::new(None);
 struct RunningGuard;
 impl Drop for RunningGuard{fn drop(&mut self){if let Ok(mut r)=RUNNING.lock(){*r=None;}}}
@@ -277,12 +277,13 @@ pub async fn run(State(state):State<AppState>,headers:HeaderMap,Path(id):Path<St
         let estimate=previous_duration(&service.journal,&id,&revision);
         if journal_begin(&service.journal,&job,&id,&revision).is_err(){return (StatusCode::SERVICE_UNAVAILABLE,None);}
         let started=Instant::now();
+        let telemetry=multi_backup_core::task_progress::Shared::default();
         {
             let Ok(mut running)=RUNNING.lock() else{return (StatusCode::SERVICE_UNAVAILABLE,None);};
-            *running=Some(Running{invocation:job.clone(),task:id.clone(),started,timeout:task.timeout_seconds,estimate});
+            *running=Some(Running{invocation:job.clone(),task:id.clone(),started,timeout:task.timeout_seconds,estimate,telemetry:telemetry.clone()});
         }
         let _running=RunningGuard;
-        let result=run_task(service,registry,&id,&body.confirm);
+        let result=multi_backup_core::task_progress::scope(telemetry,||run_task(service,registry,&id,&body.confirm));
         let saved=journal_finish(&service.journal,&job,result.is_ok(),started.elapsed().as_secs().max(1));
         audit_actor(&state.0,if result.is_ok(){"external_plugin_task_succeeded"}else{"external_plugin_task_failed"},&actor.user);
         if saved.is_err(){return (StatusCode::SERVICE_UNAVAILABLE,None);}
@@ -307,7 +308,21 @@ pub async fn job_status(State(state):State<AppState>,headers:HeaderMap,Path(id):
             if let Ok(running)=RUNNING.lock(){
                 if let Some(r)=running.as_ref().filter(|r|r.invocation==id&&value["task"]==r.task){
                     value["state"]=json!("running");
-                    let p=progress(r.started.elapsed().as_secs(),r.estimate,r.timeout);
+                    let mut p=progress(r.started.elapsed().as_secs(),r.estimate,r.timeout);
+                    if let Some(view)=r.telemetry.try_lock().ok().and_then(|t|t.view(Instant::now())){
+                        // Current measured work supersedes history. Until
+                        // all phases have totals, never call this job-wide %.
+                        p["estimated_percent"]=serde_json::Value::Null;
+                        p["eta_seconds"]=serde_json::Value::Null;
+                        p["eta_basis"]=json!("unavailable");
+                        p["phase"]=json!(view.phase.name());
+                        p["phase_done_bytes"]=json!(view.done);
+                        p["phase_total_bytes"]=json!(view.total);
+                        p["phase_percent"]=json!((view.total>0).then(||100.0*view.done as f64/view.total as f64));
+                        p["phase_eta_seconds"]=json!(view.eta_seconds);
+                        p["phase_bytes_per_second"]=json!(view.bytes_per_second);
+                        p["stalled"]=json!(view.stalled);
+                    }
                     for (k,v) in p.as_object().unwrap(){value[k]=v.clone();}
                 }
             }

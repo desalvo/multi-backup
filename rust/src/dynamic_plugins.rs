@@ -406,8 +406,10 @@ fn execute_local_inner(root:&Path,policy_path:&Path,plugin:&str,role:crate::dyna
                 match Capture::new(){Ok(c)=>Some(c),Err(_)=>{record(Phase::WorkerTelemetry,Outcome::Interrupted,Some(plugin),0);None}}
             }else{None};
             if let Some(c)=&capture{c.configure(&mut command);}
+            let mut progress=crate::task_progress::wire::Capture::active()?;
+            if let Some(p)=&progress{p.configure(&mut command);}
             let child=observe(Phase::Launch,Some(plugin),||command.spawn())?;
-            let result=collect_receipt(child,plugin,timeout,&mut capture);
+            let result=collect_receipt(child,plugin,timeout,&mut capture,&mut progress);
             if let Some(c)=capture{c.finish(plugin);}
             result
         }
@@ -421,7 +423,7 @@ fn execute_local_inner(root:&Path,policy_path:&Path,plugin:&str,role:crate::dyna
 
 /// Only bounded task output is collected; stderr and result text never enter diagnostics.
 #[cfg(target_os="linux")]
-fn collect_receipt(mut child:std::process::Child,plugin:&str,timeout:Duration,capture:&mut Option<crate::plugin_diagnostics::worker_wire::Capture>)->Result<serde_json::Value>{
+fn collect_receipt(mut child:std::process::Child,plugin:&str,timeout:Duration,capture:&mut Option<crate::plugin_diagnostics::worker_wire::Capture>,progress:&mut Option<crate::task_progress::wire::Capture>)->Result<serde_json::Value>{
     use std::{io::{self,Read,ErrorKind},os::fd::AsRawFd,os::unix::process::ExitStatusExt};
     use crate::plugin_diagnostics::{record,Phase,Outcome};
     fn cancel(child:&mut std::process::Child){
@@ -467,6 +469,7 @@ fn collect_receipt(mut child:std::process::Child,plugin:&str,timeout:Duration,ca
     let deadline=Instant::now()+timeout;
     loop{
         if let Some(c)=capture.as_mut(){c.drain(plugin);}
+        if let Some(p)=progress.as_mut(){p.drain();}
         if drain(&mut pipe,&mut bytes).is_err(){cancel(&mut child);return Err("Task receipt invalid or exceeds limit".into());}
         match exited(&child){
             Ok(true)=>{

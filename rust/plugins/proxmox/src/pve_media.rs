@@ -57,7 +57,7 @@ fn same_media(a:&fs::Metadata,b:&fs::Metadata)->bool{
     a.ctime()==b.ctime()&&a.ctime_nsec()==b.ctime_nsec()
 }
 struct Check{hash:Sha256,count:u64}
-struct Reader<R:Read>{source:R,check:Rc<RefCell<Check>>,limit:u64}
+struct Reader<R:Read>{source:R,check:Rc<RefCell<Check>>,limit:u64,progress:multi_backup_core::task_progress::Reporter}
 impl<R:Read> Read for Reader<R>{
     fn read(&mut self,buf:&mut [u8])->io::Result<usize>{
         let n=self.source.read(buf)?;
@@ -65,7 +65,7 @@ impl<R:Read> Read for Reader<R>{
         proof.count=proof.count.checked_add(n as u64)
             .ok_or_else(||io::Error::other("PVE media overflow"))?;
         if proof.count>self.limit{return Err(io::Error::other("PVE media exceeds expected size"));}
-        proof.hash.update(&buf[..n]);Ok(n)
+        proof.hash.update(&buf[..n]);self.progress.update(proof.count);if n==0&&proof.count==self.limit{self.progress.finalizing();}Ok(n)
     }
 }
 #[allow(clippy::too_many_arguments)]
@@ -98,7 +98,7 @@ pub fn backup(cfg:&pve::Config,node:&str,storage:&str,kind:&str,vmid:u32,
     let limits=ExecutionLimits{max_transfer_bytes_per_sec:rate,..Default::default()};
     let check=Rc::new(RefCell::new(Check{hash:Sha256::new(),count:0}));
     let finish=Rc::clone(&check);
-    let mut input=ThrottledReader::new(Reader{source:file,check,limit:bytes},limits)?;
+    let mut input=ThrottledReader::new(Reader{source:file,check,limit:bytes,progress:multi_backup_core::task_progress::Reporter::new(multi_backup_core::task_progress::Phase::SourceTransfer,bytes)},limits)?;
     let name=path.file_name().and_then(|x|x.to_str()).ok_or("Invalid PVE file")?;
     let logical=format!("pve/{kind}/{vmid}/{name}");
     let expect=sha.to_owned();

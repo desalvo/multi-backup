@@ -778,11 +778,18 @@ function durationText(n){
 function dynamicProgress(j,bar,detail){
   const active=j.state==="running";
   if(j.state==="completed"){bar.value=100;}
+  else if(active&&Number.isFinite(j.phase_percent)){bar.value=j.phase_percent;}
   else if(active&&Number.isFinite(j.estimated_percent)){bar.value=j.estimated_percent;}
   else if(active){bar.removeAttribute("value");}
   else {bar.value=0;}
-  detail.textContent=j.state+(active&&Number.isFinite(j.estimated_percent)?" · Progresso stimato: "+j.estimated_percent+"%":"")+" · Trascorso: "+durationText(j.elapsed_seconds)+
-    " · ETA: "+(active&&Number.isFinite(j.eta_seconds)?durationText(j.eta_seconds)+" (storica)":"non disponibile")+
+  const phaseNames={source_transfer:"Acquisizione",restore_transfer:"Ripristino dati",finalizing:"Verifica e finalizzazione"};
+  const measured=active&&j.phase;
+  const phase=measured?" · "+(phaseNames[j.phase]||"Fase corrente")+
+    (Number.isFinite(j.phase_percent)?" "+j.phase_percent.toFixed(1)+"% ("+j.phase_done_bytes.toLocaleString("it-IT")+" / "+j.phase_total_bytes.toLocaleString("it-IT")+" byte)":"")+
+    (Number.isFinite(j.phase_bytes_per_second)?" · "+(j.phase_bytes_per_second/1048576).toFixed(2)+" MiB/s":"")+
+    (j.stalled?" · Nessun avanzamento recente":""):"";
+  detail.textContent=j.state+phase+(active&&!measured&&Number.isFinite(j.estimated_percent)?" · Progresso stimato: "+j.estimated_percent+"%":"")+" · Trascorso: "+durationText(j.elapsed_seconds)+
+    (measured?" · ETA fase: "+(Number.isFinite(j.phase_eta_seconds)?durationText(j.phase_eta_seconds)+" (task corrente)":"non disponibile"):" · ETA: "+(active&&Number.isFinite(j.eta_seconds)?durationText(j.eta_seconds)+" (storica)":"non disponibile"))+
     (active?" · Limite residuo: "+durationText(j.timeout_remaining_seconds):"");
 }
 async function readDynamicRun(invocation){

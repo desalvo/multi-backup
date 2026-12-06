@@ -37,6 +37,7 @@ pub mod plugin_diagnostics;
 pub mod dynamic_plugins;
 pub mod dynamic_task;
 pub mod interactive_auth;
+pub mod task_progress;
 #[cfg(target_os="linux")] pub mod operation_timeout;
 pub mod backup_policy;
 pub mod backup_chain;

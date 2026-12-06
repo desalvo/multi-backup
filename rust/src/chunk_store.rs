@@ -662,6 +662,11 @@ impl Store {
         let parent=dest.parent().ok_or("Missing parent")?;
         if !parent.is_dir(){return Err("Restore parent missing".into());}
         let stage=tempfile::Builder::new().prefix(".mb-restore-").tempdir_in(parent)?;
+        let selected=|file:&Entry| selections.is_empty()||selections.iter().any(|sel|
+            file.path==*sel||file.path.starts_with(&format!("{sel}/")));
+        let total=manifest.entries.iter().filter(|f|selected(f)).try_fold(0u64,|sum,f|sum.checked_add(f.bytes)).ok_or("Restore byte count overflow")?;
+        let mut reporter=crate::task_progress::Reporter::new(crate::task_progress::Phase::RestoreTransfer,total);
+        let mut done=0u64;
         let mut count=0;
         for file in &manifest.entries {
             if !selections.is_empty()&&!selections.iter().any(|sel|
@@ -673,6 +678,8 @@ impl Store {
             let mut output=OpenOptions::new().write(true).create_new(true).open(target)?;
             for chunk in &file.chunks {
                 budget.write_all(&mut output,&self.read_chunk(identity,chunk)?)?;
+                done=done.checked_add(chunk.bytes as u64).ok_or("Restore progress overflow")?;
+                reporter.update(done);
             }
             output.sync_all()?;
             count+=1;
@@ -680,6 +687,7 @@ impl Store {
         if count==0 && !selections.is_empty() {
             return Err("No matching selected files or folders".into());
         }
+        reporter.finalizing();
         fs::rename(stage.path(),dest)?;
         Ok(count)
     }
