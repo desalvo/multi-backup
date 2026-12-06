@@ -58,12 +58,22 @@ signed install
 signed backup "$W/snapshot.json" "$W/store" "$W/key" live-lvm > "$W/backup.json"
 jq -e '.plugin=="lvm" and .direction=="b-in" and .encrypted and .verified' "$W/backup.json"
 id="$(jq -er .id "$W/backup.json")"
+for op in lvm-snapshot-backup fc-lvm-snapshot-backup;do
+ if "$CLI" plugins "$op" --snapshot-json "$W/snapshot.json" --root "$W/store" --identity "$W/key" --label retired >"$W/retired.log" 2>&1;then echo 'FAIL static LVM input active';exit 1;fi
+ grep -Fq 'Static LVM execution retired' "$W/retired.log"
+done
+if "$CLI" plugins lvm-restore-image --root "$W/store" --identity "$W/key" --id "$id" --destination "$W/retired-image" >"$W/retired.log" 2>&1;then echo 'FAIL static LVM image active';exit 1;fi
+grep -Fq 'Static LVM execution retired' "$W/retired.log"
+test ! -e "$W/retired-image"
 signed restore "$W/store" "$W/key" "$id" "$W/image" | jq -e '.create_only and .offline_image_only and (.block_device_written|not)'
 actual="$(find "$W/image" -type f -name '*.raw' -print -quit)"
 cmp "$actual" "$W/expected.raw"
 jq '.volume|{vg,vg_uuid,mode,lv:"mbrestore_fixture"}' "$W/snapshot.json" > "$W/newlv.json"
 confirm="NEW-LV:$(jq -r .vg_uuid "$W/newlv.json")/mbrestore_fixture"
-if "$CLI" plugins lvm-restore-new-lv --config "$W/newlv.json" --root "$W/store" --identity "$W/key" --id "$id" --confirm-target wrong;then echo 'FAIL wrong confirmation';exit 1;fi
+for op in lvm-restore-new-lv fc-lvm-restore-new-lv;do
+ if "$CLI" plugins "$op" --config "$W/newlv.json" --root "$W/store" --identity "$W/key" --id "$id" --confirm-target "$confirm" >"$W/retired.log" 2>&1;then echo 'FAIL static LVM raw route active';exit 1;fi
+ grep -Fq 'Static LVM execution retired' "$W/retired.log"
+done
 test ! -e "/dev/$VG/mbrestore_fixture"
 if signed raw "$W/store" "$W/key" "$id" "$W/newlv.json" "$confirm" >/dev/null 2>&1;then echo 'FAIL raw without separate approval';exit 1;fi
 test ! -e "/dev/$VG/mbrestore_fixture"

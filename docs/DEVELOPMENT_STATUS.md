@@ -1,3 +1,9 @@
+## r436 — retire final LVM provider execution and preserve signed FC-backed profile scope
+
+- r434 final 29/32 PASS, 3 superseded/cancelled, no failures. Genuine LVM2 signed raw and four-role acceptance 47654599987 PASS. r435 real NVMe 47655401762 PASS after complete retirement, and real iSCSI 47655401714 PASS; 10/13 successful, 2 running, documentation gate fails on historical exact source evidence after successful PDF generation and layout/terminology check.
+- LVM static snapshot, image, new-LV and two FC+LVM aliases terminal; core compatibility types only. Signed LVM retains local/cluster-local new-LV recovery and FC-backed profile support, not physical FC qualification. Require actual valid-target retirement denials, positive signed roundtrip and no overwrite. New exact CI pending. No changes to FC raw static path.
+- Counts: 284/284 candidate roles, 280/284 admitted, 66/90 static-free candidates, 24 bridges, 160/284 historical scoped READY, 90 historical Preview, 0 production qualified. Expansion historical evidence stale; no silent rebind, main merge or RC.
+
 ## r435 — define the four backup and restore roles before use and retire the last static NVMe operation
 
 - Shared bilingual glossary before the table of contents in user, server and architecture handbooks (six PDFs); four full English names plus localized operational meanings and direction relative to Multi Backup. Extend introductory user content, preserve approved covers and add rendered PDF first-occurrence check including cover/index. Render and check draft PDFs before strict evidence gate so failed qualification still permits inspection of failed-only artifacts; publication remains blocked until all existing strict checks pass. No claim that PDFs have been rebuilt yet.

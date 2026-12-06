@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r435",
+  "revision": "r436",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -350,11 +350,12 @@
         "r-in",
         "r-out"
       ],
-      "migration": "dynamic_candidate_with_legacy_bridge",
-      "static_execution_removed": false,
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
       "module": "rust/plugins/lvm",
-      "dynamic_field_evidence": "Exact r408 ba0f4156f8ca9d14e71c2195ef9d1541ed419feb run 47510015985 job 145642979569 PASS: genuine local LVM2 snapshot and ext4 archive, signed four roles, independent content and denial checks. No raw writes via signed task, legacy static paths remain; no production promotion. Exact r426 e492998d10b5850479eb27dd35fb7bd2c7bb50af 47592527542/145901959481 PASS genuine signed four-role acceptance. r427 static B-Out/R-In archive implementation retired; new exact test pending.",
-      "dynamic_scope": "Linux typed native snapshot B-In, attested mounted archive B-Out/R-In, create-only offline image R-Out; no direct SAN write or cluster certification. Legacy execution remains. r406 signed native transport/snapshot/archive code extracted from core into san-common, raw block write/provisioning functions deliberately excluded from module. Legacy static commands remain pending routing migration; independent signed real iSCSI/NVMe and existing LVM labs, four offline typed R-Out fixture tests pending exact CI. r408 wraps signed R-In/R-Out offline directory publication in owner-private pinned staging and strict kernel no-replace rename, refuses existing/concurrent targets; no ordinary rename fallback. Static commands remain, exact tests pending. Exact r408 signed laboratory evidence PASS within recorded scope. r425 shared descriptor-pinned local publication with mount ID checks, bounded recursive file/directory sync, rejection of links/special entries and nested mount crossings; no-replace preserved. New exact acceptance pending; legacy routes remain. r426 signed B-In/B-Out/R-In accept optional max_transfer_bps with zero rejected, independently checked snapshot and archive bytes. Raw device provisioning/restore remains separate static field capability; not fully retired. r427 static B-Out/R-In archive execution removed for all four SAN providers; signed archive operations exclusively, including exact mount loss and target identity negative tests. Static snapshot and raw device recovery capabilities remain separate. FC physical fabric still unqualified."
+      "dynamic_field_evidence": "Exact r408 ba0f4156f8ca9d14e71c2195ef9d1541ed419feb run 47510015985 job 145642979569 PASS: genuine local LVM2 snapshot and ext4 archive, signed four roles, independent content and denial checks. No raw writes via signed task, legacy static paths remain; no production promotion. Exact r426 e492998d10b5850479eb27dd35fb7bd2c7bb50af 47592527542/145901959481 PASS genuine signed four-role acceptance. r427 static B-Out/R-In archive implementation retired; new exact test pending. Exact r434 81ebed7e0559b15c251625bd6b5633c1b219955a run 47654599987 PASS genuine LVM2 signed raw new-LV and four-role acceptance; FC evidence synthetic only. r436 retirement of all static LVM commands and aliases pending exact new CI.",
+      "dynamic_scope": "Linux typed native RO LVM snapshot, attested mounted archive, offline recovery and explicit local administrator raw-restore-v1 with r-out-raw approval, exact NEW-LV confirmation. FC-backed profile support retained but not physically qualified. All core provider execution terminal. No shared raw writes, physical fencing or production qualification.",
+      "retired_legacy_admission_alias": true
     },
     {
       "id": "nvmeof",

@@ -1,7 +1,7 @@
 //! Standalone native Rust encrypted backup CLI. Native plugin execution is
 //! the primary development path; Python data migration is optional.
 #[cfg(target_os="linux")]
-use multi_backup_core::{fc_snapshot, lvm_snapshot, block_archive, iscsi_new_lun, pve_media, pve_guest_restore, pbs_pve_guest_restore, pbs_native};
+use multi_backup_core::{fc_snapshot, block_archive, iscsi_new_lun, pve_media, pve_guest_restore, pbs_pve_guest_restore, pbs_native};
 use multi_backup_core::{portable, chunk_store, archive, archive_management, checkpoint_audit, dropbox_client, dropbox_hash, icloud_drive, cloud_drive, github_client, journal, remote_restore, updater, vault, immutable_vault, worm_vault, s3_vault, plugins, virtualization_inventory, hypervisor_inventory, vmware_ovf, ovirt_imageio, plugin_executor, mounted_output, webdav_output, ssh_input, ssh_output, cloud_dav, rbd_native, fs_metadata_archive, backup_chain, account_restore, scheduler, afs_volume, execution_policy::ExecutionLimits};
 use zeroize::Zeroizing;
 use std::io::{self, Read};
@@ -500,34 +500,8 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
         return Ok(());
     }
     #[cfg(target_os="linux")]
-    if family=="plugins" && matches!(command,"lvm-snapshot-backup"|"fc-lvm-snapshot-backup") {
-        if password_stdin{return Err("LVM requires owner-only snapshot attestation".into());}
-        accepted(&flags,&["--snapshot-json","--root","--identity","--label","--max-transfer-bps"])?;
-        let snap=lvm_snapshot::Snapshot::load(Path::new(required(&flags,"--snapshot-json")?))?;
-        if command=="fc-lvm-snapshot-backup"&&snap.volume.fc_backing.is_empty(){return Err("FC+LVM requires pinned backing FC devices".into());}
-        let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
-        let result=lvm_snapshot::backup(&snap,Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),required(&flags,"--label")?,&limits)?;
-        if json{println!("{}",serde_json::to_string_pretty(&result)?);}else{println!("Encrypted LVM snapshot: {}",result.backup_id);}
-        return Ok(());
-    }
-    #[cfg(target_os="linux")]
-    if family=="plugins" && matches!(command,"lvm-restore-new-lv"|"fc-lvm-restore-new-lv") {
-        if password_stdin{return Err("New LV restore requires a file-based age identity".into());}
-        accepted(&flags,&["--config","--root","--identity","--id","--confirm-target","--max-transfer-bps"])?;
-        let target=lvm_snapshot::NewLv::load(Path::new(required(&flags,"--config")?))?;
-        if command=="fc-lvm-restore-new-lv"&&target.fc_backing.is_empty(){return Err("FC+LVM requires pinned backing FC devices".into());}
-        let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
-        let result=lvm_snapshot::restore_new_lv(Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),required(&flags,"--id")?,&target,required(&flags,"--confirm-target")?,&limits)?;
-        if json{println!("{}",serde_json::to_string_pretty(&result)?);}else{println!("Verified newly created LV: {}",result.device);}
-        return Ok(());
-    }
-    #[cfg(target_os="linux")]
-    if family=="plugins" && command=="lvm-restore-image" {
-        if password_stdin{return Err("LVM requires age identity".into());}
-        accepted(&flags,&["--root","--identity","--id","--destination"])?;
-        let result=lvm_snapshot::restore_image(Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),required(&flags,"--id")?,Path::new(required(&flags,"--destination")?))?;
-        if json{println!("{}",serde_json::to_string_pretty(&result)?);}else{println!("Recovered offline LV image: {}",result.backup_id);}
-        return Ok(());
+    if family=="plugins" && matches!(command,"lvm-snapshot-backup"|"fc-lvm-snapshot-backup"|"lvm-restore-new-lv"|"fc-lvm-restore-new-lv"|"lvm-restore-image") {
+        return Err("Static LVM execution retired; use approved signed lvm plugin".into());
     }
     #[cfg(target_os="linux")]
     if family=="plugins" && matches!(command,"fc-output-backup"|"lvm-output-backup"|"fc-output-restore"|"lvm-output-restore"|"nvmeof-output-backup"|"nvmeof-output-restore"|"iscsi-output-backup"|"iscsi-output-restore") {
