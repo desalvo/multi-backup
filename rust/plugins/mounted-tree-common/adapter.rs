@@ -102,6 +102,44 @@ mod linux{
   let m=f.metadata()?;
   if !m.is_file()||m.nlink()!=1||descriptor_id(&f)?!=id{return Err("Unsafe tree member".into());}Ok(f)
  }
+ // Validate and durably sync the complete staged tree before either
+ // publication protocol. After reserved publication, only this same
+ // descriptor-bound, mount-checked traversal may remove our staging copy.
+ // The namespace must remain under the private stage's exclusive owner.
+ fn walk_stage(dir:&File,id:u64,depth:usize,entries:&mut usize,remove:bool)->Res<usize>{
+  let m=dir.metadata()?;
+  if depth>256||!m.is_dir()||m.uid()!=unsafe{libc::geteuid()}||descriptor_id(dir)?!=id{
+   return Err("Unexpected staged directory identity or depth".into());
+  }
+  let mut files=0usize;
+  for item in fs::read_dir(fd_path(dir))?{
+   let entry=item?;let name=entry.file_name();let path=fd_path(dir).join(&name);
+   *entries=entries.checked_add(1).ok_or("Staged entry count overflow")?;
+   if *entries>1_000_000{return Err("Staged tree exceeds bounded entry count".into());}
+   if depth==0&&name==OsStr::new(COMPLETE){return Err("Backup contains reserved completion name".into());}
+   let meta=fs::symlink_metadata(&path)?;
+   if meta.is_dir(){
+    let child=directory(&path)?;
+    let checked=child.metadata()?;
+    if checked.dev()!=meta.dev()||checked.ino()!=meta.ino(){return Err("Staged directory replaced".into());}
+    files=files.checked_add(walk_stage(&child,id,depth+1,entries,remove)?).ok_or("Staged file count overflow")?;
+    if !same_object(&child,&directory(&path)?)?{return Err("Staged directory identity changed".into());}
+    if remove{fs::remove_dir(&path)?;}
+   }else if meta.is_file(){
+    let file=regular_read(&path,id)?;
+    let checked=file.metadata()?;
+    if checked.uid()!=unsafe{libc::geteuid()}||checked.dev()!=meta.dev()||checked.ino()!=meta.ino(){
+     return Err("Unexpected staged file identity".into());
+    }
+    file.sync_all()?;
+    let again=regular_read(&path,id)?;
+    if !same_object(&file,&again)?||again.metadata()?.len()!=checked.len(){return Err("Staged file changed".into());}
+    if remove{fs::remove_file(&path)?;}
+    files=files.checked_add(1).ok_or("Staged file count overflow")?;
+   }else{return Err("Nonregular staging member".into());}
+  }
+  dir.sync_all()?;Ok(files)
+ }
  fn copy_member(src:&File,dst:&File,name:&OsStr,id:u64)->Res<()>{
   let source=fd_path(src).join(name);let target=fd_path(dst).join(name);
   let mut input=regular_read(&source,id)?;let expected=input.metadata()?.len();
@@ -272,13 +310,27 @@ mod linux{
     // protocol only for unsupported clients or explicit selection.
     if r.publication!="atomic-rename"{private_fd(&mount.dir,mount.p.mount_id)?;}
     let stage=tempfile::Builder::new().prefix(".mb-tree-").tempdir_in(&root)?;
-    let stage_fd=directory(stage.path())?;
+    // Never let TempDir recursively clean a suspicious or partial mounted
+    // tree. Failures retain the private stage for explicit reconciliation.
+    let stage_path=stage.keep();
+    let stage_fd=directory(&stage_path)?;
     private_new_stage(&stage_fd,mount.p.mount_id)?;
     let staged=fd_path(&stage_fd).join("tree");
     let count=store.restore_many_limited(&r.identity,&r.backup_id,&r.selections,&staged,None)?;
     let staged_fd=directory(&staged)?;
     private_new_stage(&staged_fd,mount.p.mount_id)?;
     if descriptor_id(&stage_fd)?!=mount.p.mount_id||descriptor_id(&staged_fd)?!=mount.p.mount_id{return Err("Restore staging mount changed".into());}
+    let mut entries=0;
+    if walk_stage(&staged_fd,mount.p.mount_id,0,&mut entries,false)?!=count{
+     return Err("Staged file count differs from authenticated restore".into());
+    }
+    let mut stage_members=fs::read_dir(fd_path(&stage_fd))?;
+    if !stage_members.next().transpose()?.is_some_and(|e|e.file_name()=="tree")||
+       stage_members.next().transpose()?.is_some(){return Err("Unexpected staging members".into());}
+    stage_fd.sync_all()?;
+    if !same_object(&stage_fd,&directory(&stage_path)?)?||!same_object(&staged_fd,&directory(&staged)?)?{
+     return Err("Staging identity changed before publication".into());
+    }
     mount.recheck()?;
     let mut reserved=r.publication=="reserved-directory-v1";
     if !reserved{
@@ -299,10 +351,31 @@ mod linux{
     if reserved{
      publish_reserved(&mount,&staged_fd,&r.filename,count)?;
     }else{
-     mount.dir.sync_all()?;mount.recheck()?;
+     stage_fd.sync_all()?;mount.dir.sync_all()?;mount.recheck()?;
      let current=directory(&final_path)?;
      if !same_object(&current,&staged_fd)?{return Err("Published tree identity changed".into());}
     }
+    // A verified publication has occurred. Cleanup errors are deliberately
+    // reported as uncertain completion, never as permission to retry.
+    let cleanup=(||->Res<()>{
+     mount.recheck()?;
+     private_fd(&stage_fd,mount.p.mount_id)?;
+     if !same_object(&stage_fd,&directory(&stage_path)?)?{return Err("Staging root changed".into());}
+     if reserved{
+      private_fd(&staged_fd,mount.p.mount_id)?;
+      if !same_object(&staged_fd,&directory(&staged)?)?{return Err("Staged copy changed".into());}
+      let mut entries=0;
+      if walk_stage(&staged_fd,mount.p.mount_id,0,&mut entries,true)?!=count{
+       return Err("Staging cleanup count changed".into());
+      }
+      if !same_object(&staged_fd,&directory(&staged)?)?{return Err("Staged copy replaced".into());}
+      fs::remove_dir(&staged)?;
+     }
+     stage_fd.sync_all()?;
+     if !same_object(&stage_fd,&directory(&stage_path)?)?{return Err("Staging root replaced".into());}
+     fs::remove_dir(&stage_path)?;mount.dir.sync_all()?;mount.recheck()?;Ok(())
+    })();
+    if cleanup.is_err(){return Err("Tree published; private staging cleanup uncertain, inspect target and do not retry".into());}
     Ok(json!({"plugin":provider,"direction":"r-out","operation":"tree-restore-v1","id":r.backup_id,"restored_members":count,"create_only":true,"verified":true,
        "publication":if reserved{"reserved-directory-v1"}else{"atomic-rename"},"atomic_directory_visibility":!reserved,
        "completion_marker":if reserved{Some(COMPLETE)}else{None}}))
@@ -350,6 +423,30 @@ mod linux{
    let a=run(parent.clone(),barrier.clone());let b=run(parent,barrier);
    assert_ne!(a.join().unwrap(),b.join().unwrap());
    assert_eq!(fs::read_dir(temp.path()).unwrap().count(),1);
+  }
+  #[test]
+  fn durable_stage_checks_count_and_refuses_links_before_publication(){
+   let temp=private_temp();
+   let parent=directory(temp.path()).unwrap();let id=descriptor_id(&parent).unwrap();
+   let src=mkdir_exclusive(&parent,OsStr::new("src"),id).unwrap();
+   let child=mkdir_exclusive(&src,OsStr::new("nested"),id).unwrap();
+   fs::write(fd_path(&child).join("proof"),b"verified").unwrap();
+   fs::write(fd_path(&src).join("empty"),b"").unwrap();
+   assert_eq!(walk_stage(&src,id,0,&mut 0,false).unwrap(),2);
+   let outside=temp.path().join("outside");fs::write(&outside,b"untouched").unwrap();
+   let link=fd_path(&src).join("link");
+   symlink(&outside,&link).unwrap();
+   assert!(walk_stage(&src,id,0,&mut 0,false).is_err());
+   fs::remove_file(&link).unwrap();
+   fs::hard_link(&outside,&link).unwrap();
+   assert!(walk_stage(&src,id,0,&mut 0,false).is_err());
+   fs::remove_file(&link).unwrap();
+   mkdir_exclusive(&src,OsStr::new(COMPLETE),id).unwrap();
+   assert!(walk_stage(&src,id,0,&mut 0,false).is_err());
+   fs::remove_dir(fd_path(&src).join(COMPLETE)).unwrap();
+   assert_eq!(walk_stage(&src,id,0,&mut 0,true).unwrap(),2);
+   assert_eq!(fs::read_dir(fd_path(&src)).unwrap().count(),0);
+   assert_eq!(fs::read(&outside).unwrap(),b"untouched");
   }
   #[test]
   fn copy_readback_and_collision_leave_no_completion_marker(){

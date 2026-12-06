@@ -1,3 +1,10 @@
+## r429 — durable mounted-tree publication and bounded descriptor-checked cleanup
+
+- Exact r428 8f2cf2f634ac2c9be5b9db31b368ab7cd624691b: six of six triggered workflows PASS, including real CephFS 47607695952 and PBS 47607695918, Rust 47607695946, virtual-storage 47607695944, package 47607695958 and docs 47607695921. Not the complete production gate.
+- Shared signed mounted-tree implementation: validate ownership, exact mount IDs, regular single-link files, bounded depth/entry counts, reserved marker names and authenticated restored member count; sync every staged file and directory before atomic or reserved publication. Disarm outer recursive TempDir cleanup before restore, retain failed private stages, and remove only descriptor-checked same-mount staging content after verified success (atomic mode removes only the empty stage). Do not retry on uncertain cleanup after publication. Add regression tests for symlink/hardlink, reserved name, count and successful bounded cleanup.
+- This hardens shared signed tree routes; does not retire legacy mounted archive/scheduler paths or establish metadata fidelity. New exact hosted signed mounted-tree and network filesystem CI required. Source-bound evidence not automatically promoted.
+- Counts unchanged: 284/284 implemented candidate roles, 280/284 admitted, 64/90 static-free candidates, 26 remaining bridge providers, 160/284 historical scoped READY, 90 Preview roles, 0 production-qualified modules. No main merge or RC.
+
 ## r428 — retain failed recovery stages and eliminate blocked HA target leakage
 
 - Exact r427 cbf8119a55346c80d783da77e4d81212e41ac2be: all six triggered workflows PASS (policy 47593785162, real iSCSI 47593785173, Rust focused 47593785199, real NVMe/TCP 47593785172, signed package lifecycle 47593785178, source docs 47593785143). This is not a full production gate.
