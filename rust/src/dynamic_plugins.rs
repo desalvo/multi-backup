@@ -594,6 +594,17 @@ pub mod lifecycle {
         })
     }
     #[cfg(target_os="linux")]
+    pub(super) struct Lease(fs::File);
+    #[cfg(target_os="linux")]
+    impl Drop for Lease{
+        fn drop(&mut self){
+            // Explicitly unlock the open-file description. A concurrent fork
+            // may temporarily inherit the descriptor before CLOEXEC takes
+            // effect; relying only on close could retain a completed lease.
+            let _=fs2::FileExt::unlock(&self.0);
+        }
+    }
+    #[cfg(target_os="linux")]
     mod linux{
         use super::*;
         use std::{ffi::CString,os::unix::{ffi::OsStrExt,fs::{DirBuilderExt,OpenOptionsExt,MetadataExt}}};
@@ -603,7 +614,7 @@ pub mod lifecycle {
             }
             Ok(())
         }
-        pub(super) fn lock(root:&Path,exclusive:bool)->Result<(PathBuf,fs::File)>{
+        pub(super) fn lock(root:&Path,exclusive:bool)->Result<(PathBuf,Lease)>{
             if exclusive{ensure_root(root)?;}else{
                 if !root.is_absolute()||root.canonicalize()?!=root{return Err("Canonical module root required".into());}
                 directory(root)?;
@@ -623,12 +634,13 @@ pub mod lifecycle {
             }
             if exclusive{fs2::FileExt::try_lock_exclusive(&file)?;}
             else{fs2::FileExt::try_lock_shared(&file)?;}
+            let lease=Lease(file);
             // Interrupted mutations are quarantined. Never silently delete
             // them or reuse stale transactions; the administrator inspects.
             for e in fs::read_dir(&state)?{
                 if e?.file_name()!="lock"{return Err("Unresolved package transaction; inspect private lifecycle state".into());}
             }
-            Ok((state,file))
+            Ok((state,lease))
         }
         fn write(path:&Path,bytes:&[u8])->Result<()>{
             let mut f=fs::OpenOptions::new().write(true).create_new(true).mode(0o600)
@@ -747,8 +759,21 @@ pub mod lifecycle {
             Ok(Change{id:name.into(),operation:"remove",old_digest:Some(digest.into()),new_digest:None,requires_rescan:true})
         }
     }
+    #[cfg(all(test,target_os="linux"))]
+    #[test]
+    fn completed_lease_unlocks_even_with_inherited_descriptor(){
+        let temp=tempfile::tempdir().unwrap();
+        let lease=task_lease(temp.path()).unwrap();
+        let inherited=lease.0.try_clone().unwrap();
+        let independent=fs::OpenOptions::new().read(true).write(true).open(temp.path().join(STATE).join("lock")).unwrap();
+        assert!(fs2::FileExt::try_lock_exclusive(&independent).is_err());
+        drop(lease);
+        fs2::FileExt::try_lock_exclusive(&independent).unwrap();
+        fs2::FileExt::unlock(&independent).unwrap();
+        drop(inherited);
+    }
     #[cfg(target_os="linux")]
-    pub(super) fn task_lease(root:&Path)->Result<fs::File>{
+    pub(super) fn task_lease(root:&Path)->Result<Lease>{
         let (_,file)=linux::lock(root,false)?;Ok(file)
     }
     pub fn install(root:&Path,policy:&Path,source:&Path,host:&Path,name:&str,digest:&str,old:Option<&str>,confirm:&str)->Result<Change>{

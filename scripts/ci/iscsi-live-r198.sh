@@ -83,6 +83,10 @@ sudo blockdev --setro "$DEV"
 sudo mkdir -m 700 "$S/new-lun"
 NEW_IQN="iqn.2026-11.example.invalid:mb-new-lun"
 CONFIRM="NEW-LOCAL-TGT:$NEW_IQN:10001:$S/new-lun"
+if sudo "$CLI" plugins iscsi-restore-new-tgt --root "$WORK/store" --identity "$S/identity" --id "$SNAP" --backing-dir "$S/new-lun" --target-iqn "$NEW_IQN" --target-id 10001 >"$WORK/retired-tgt.log" 2>&1;then echo 'FAIL static TGT route active';exit 1;fi
+grep -Fq 'Static iSCSI TGT recovery retired' "$WORK/retired-tgt.log"
+sudo test ! -e "$S/new-lun/mb-new-lun-10001.img"
+test ! -L "/dev/disk/by-path/ip-127.0.0.1:3260-iscsi-$NEW_IQN-lun-1"
 jq -n --arg d "$S/new-lun" --arg q "$NEW_IQN" '{backing_dir:$d,target_iqn:$q,target_id:10001}' > "$WORK/new-target.json"
 sudo install -m 600 "$WORK/new-target.json" "$S/new-target.json"
 if signed raw "$WORK/store" "$S/identity" "$SNAP" "$S/new-target.json" "$CONFIRM" >/dev/null 2>&1;then echo 'FAIL raw without separate approval';exit 1;fi

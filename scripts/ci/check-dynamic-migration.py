@@ -94,7 +94,7 @@ def main():
     assert allow is not None
     ids=set(re.findall(r'"([a-z0-9-]+)"',allow.group(1)))
     retired_aliases={p["id"] for p in actual if p.get("retired_legacy_admission_alias") is True}
-    assert retired_aliases=={"ovirt","vmware","kubernetes","ssh","rbd","nvmeof","lvm"}
+    assert retired_aliases=={"ovirt","vmware","kubernetes","ssh","rbd","nvmeof","lvm","iscsi"}
     ovirt=next(p for p in actual if p["id"]=="ovirt")
     assert ovirt["static_execution_removed"] is True and ovirt["migration"]=="dynamic_candidate"
     # Exact terminal compatibility tombstone, no operational implementation.
@@ -219,7 +219,14 @@ def main():
         assert "backup_stream(" not in legacy and "store.restore(" not in legacy
         assert provider+"_snapshot::backup" not in cli and provider+"_snapshot::restore_new_local" not in cli
         assert reason in cli
-    assert "iscsi_new_lun::create_and_restore" in cli and "nvmeof_snapshot::restore_blank_namespace" not in cli
+    assert "iscsi_new_lun::create_and_restore" not in cli and "nvmeof_snapshot::restore_blank_namespace" not in cli
+    iscsi=next(p for p in actual if p["id"]=="iscsi")
+    assert iscsi["static_execution_removed"] and iscsi["migration"]=="dynamic_candidate"
+    iscsi_core=(ROOT/"rust/src/iscsi_new_lun.rs").read_text()
+    assert "Static iSCSI TGT recovery retired" in cli and iscsi_core.count("Err(RETIRED.into())")==1
+    assert all(x not in iscsi_core for x in ("Store::","Command::","OpenOptions","fs::"))
+    assert all(x not in (ROOT/"rust/src/iscsi_snapshot.rs").read_text() for x in ("Command::","OpenOptions","fs::"))
+    assert "super::iscsi_new_lun::create_and_restore" in (ROOT/"rust/plugins/san-common/adapter.rs").read_text()
     nvme=next(p for p in actual if p["id"]=="nvmeof")
     assert nvme["static_execution_removed"] and nvme["migration"]=="dynamic_candidate"
     nvme_core=(ROOT/"rust/src/nvmeof_snapshot.rs").read_text()

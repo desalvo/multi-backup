@@ -1,3 +1,10 @@
+## r440 — retire final static iSCSI provisioning and explicitly release package leases
+
+- r437 24/26 PASS, one cancelled docs, one focused test failed with WouldBlock at immediate exclusive lock after successful dynamic execution. Real signed iSCSI 47656364775 PASS, LVM2 47656364840 PASS, exact reusable module contract 47656364552 PASS. r438 6/7 PASS including all four additional labs and offline evidence reconciliation, docs historical source gate still fails.
+- Retire last iSCSI static TGT operation and remaining static mount attestation. Compatibility types only; actual signed provisioning sole path, valid-target static denial before lab creation. No remote SAN qualification.
+- Lease wrapper explicitly unlocks flock open-file description on Drop, including error paths; protects against transient inherited file descriptors delaying release after concurrent fork. Regression clones descriptor, verifies exclusive denial while live and immediate acquisition after drop. No retry or relaxed lock acquisition. Root cause plausible; exact CI still required.
+- Counts 284/284 candidate roles, 280/284 admitted, 67/90 static-free candidates, 23 bridges, 160/284 historical scoped READY, 90 historical Preview, 0 production qualified. Separate roadmap 45 planned / 104 proposed roles and 10 shared capabilities remains unchanged. Broker/CLI source pins change, renewed evidence required. No RC or main merge.
+
 ## r439 — approved 45-provider post-RC roadmap and visible future catalogue in all manuals and brochures
 
 - Owner approved all 45 proposals and 10 shared capabilities on 2026-12-06, plus explicit coverage of every planned plugin in all six bilingual manuals and both brochures. Tranches 4–6 target 0.2.0/0.3.0/0.4.0, 15 each, 104 proposed roles, 135 providers / 388 total proposed roles; current RC denominator unchanged (90/284). All future modules planned only, signed independent dynamic architecture, no broker admission or static bridges. Vendor API, edition and physical lab verification mandatory.
