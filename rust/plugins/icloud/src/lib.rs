@@ -24,7 +24,8 @@ mod linux{
     use std::{fs::{self,File},io::{Cursor,Read},os::unix::fs::PermissionsExt,path::{Path,PathBuf},process::{Command,Stdio}};
     use zeroize::Zeroizing;
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
-    struct Profile{provider:String,access:String,config:PathBuf,config_sha256:String,ram_stage:PathBuf}
+    struct Profile{provider:String,access:String,config:PathBuf,config_sha256:String,ram_stage:PathBuf,#[serde(default="default_timeout")]operation_timeout_seconds:u64}
+    fn default_timeout()->u64{multi_backup_core::operation_timeout::DEFAULT_SECONDS}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct Request{profile:PathBuf,remote:String,bytes:u64,sha256:String,destination:PathBuf,
         recipient:Option<String>,identity:Option<PathBuf>}
@@ -40,7 +41,8 @@ mod linux{
             _=>Err("Only explicit read-only iCloud backup/recovery roles permitted".into())
         }
     }
-    fn read_pinned(config:&[u8],remote:&str,bytes:u64,sha:&str,parent:&Path)->Result<Zeroizing<Vec<u8>>>{
+    fn read_pinned(config:&[u8],remote:&str,bytes:u64,sha:&str,parent:&Path,seconds:u64)->Result<Zeroizing<Vec<u8>>>{
+        multi_backup_core::operation_timeout::validate(seconds)?;
         // Each read uses a fresh private snapshot. No re-open of the original
         // credential path by rclone, no ambient rclone or proxy overrides,
         // no persistent write-back of refreshed Apple session credentials.
@@ -52,7 +54,7 @@ mod linux{
         let mut child=Command::new("/usr/bin/timeout")
             .env_clear().env("PATH","/usr/bin:/bin").env("HOME",work.path()).env("LC_ALL","C")
             .env("XDG_CACHE_HOME",work.path()).env("XDG_CONFIG_HOME",work.path())
-            .args(["--kill-after=5s","60s","/usr/bin/rclone","--config"]).arg(&conf)
+            .args(["--foreground","--kill-after=5s",&format!("{seconds}s"),"/usr/bin/rclone","--config"]).arg(&conf)
             .arg("--cache-dir").arg(work.path().join("cache")).args(["--no-check-certificate=false","--disable-http2",
                 "--contimeout","10s","--timeout","30s","--retries","1","--low-level-retries","1","cat",remote])
             .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
@@ -75,6 +77,7 @@ mod linux{
         let dir=c::parent(&r.destination)?;c::absent(&r.destination)?;
         cloud_drive::private_new_target(&r.destination)?;
         let p:Profile=c::profile(&r.profile)?;
+        multi_backup_core::operation_timeout::validate(p.operation_timeout_seconds)?;
         if p.provider!="icloud"||p.access!=if role==1{"backup-read"}else{"recovery-read"}||
             p.config==r.profile||p.config==r.destination||r.profile==r.destination||
             r.identity.as_ref().is_some_and(|i|i==&p.config||i==&r.profile||i==&r.destination){
@@ -94,9 +97,9 @@ mod linux{
         }
         let proof=c::ram_proof(&p.ram_stage)?;
         let sha=cloud_drive::backup_digest(&r.sha256)?;
-        let data=read_pinned(&cfg,&r.remote,r.bytes,&sha,&p.ram_stage)?;
+        let data=read_pinned(&cfg,&r.remote,r.bytes,&sha,&p.ram_stage,p.operation_timeout_seconds)?;
         if c::ram_proof(&p.ram_stage)?!=proof{return Err("RAM stage changed".into());}
-        let second=read_pinned(&cfg,&r.remote,r.bytes,&sha,&p.ram_stage)?;
+        let second=read_pinned(&cfg,&r.remote,r.bytes,&sha,&p.ram_stage,p.operation_timeout_seconds)?;
         if c::ram_proof(&p.ram_stage)?!=proof{return Err("RAM stage changed".into());}
         if data.as_slice()!=second.as_slice(){return Err("Independent iCloud read differs".into());}
         drop(second);

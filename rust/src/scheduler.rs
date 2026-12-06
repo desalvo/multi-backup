@@ -14,7 +14,7 @@ use std::{
     collections::{BTreeMap,HashSet},
     fs::{self,File,OpenOptions},
     io::Write,
-    path::{Path,PathBuf}
+    path::{Path,PathBuf},time::{Duration,Instant}
 };
 use tempfile::NamedTempFile;
 type Res<T>=Result<T,Box<dyn std::error::Error+Send+Sync>>;
@@ -64,7 +64,23 @@ pub struct Job {
 }
 #[derive(Debug,Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Configuration {version:u32,jobs:Vec<Job>}
+struct Configuration {version:u32,jobs:Vec<Job>,#[serde(default="default_lock_wait")]lock_timeout_seconds:u64}
+fn default_lock_wait()->u64{30}
+struct SchedulerLease(File);
+impl Drop for SchedulerLease{fn drop(&mut self){let _=FileExt::unlock(&self.0);}}
+fn acquire_lock(file:File,seconds:u64)->Res<SchedulerLease>{
+    if !(1..=1800).contains(&seconds){return Err("Scheduler lock timeout must be 1..1800 seconds".into());}
+    let deadline=Instant::now()+Duration::from_secs(seconds);
+    loop{
+        match FileExt::try_lock_exclusive(&file){
+            Ok(())=>return Ok(SchedulerLease(file)),
+            Err(e) if e.kind()==std::io::ErrorKind::WouldBlock=>{},
+            Err(e)=>return Err(e.into()),
+        }
+        if Instant::now()>=deadline{return Err("Scheduler lock deadline exceeded; another runner may still be active".into());}
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
 #[derive(Debug,Default,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct State {version:u32,jobs:BTreeMap<String,JobState>}
@@ -86,7 +102,7 @@ fn load_config(file:&Path)->Res<Configuration>{
         return Err("Invalid scheduler config file".into());
     }
     let config:Configuration=serde_json::from_reader(File::open(file)?)?;
-    if config.version!=1||config.jobs.is_empty()||config.jobs.len()>128 {
+    if config.version!=1||config.jobs.is_empty()||config.jobs.len()>128 || !(1..=1800).contains(&config.lock_timeout_seconds) {
         return Err("Unsupported scheduler configuration".into());
     }
     let mut ids=HashSet::new();
@@ -159,8 +175,12 @@ pub fn run_once(config_path:&Path,state_path:&Path,force:bool,now:u64)
             return Err(error.into()),
         _=>{},
     }
-    let lock=OpenOptions::new().write(true).create(true).open(&lock_path)?;
-    lock.lock_exclusive()?;
+    if lock_path==state_path{return Err("Scheduler state and lock must be distinct".into());}
+    let mut options=OpenOptions::new();options.read(true).write(true).create(true);
+    #[cfg(unix)]{use std::os::unix::fs::OpenOptionsExt;options.mode(0o600).custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK|libc::O_CLOEXEC);}
+    let lock=options.open(&lock_path)?;
+    if !lock.metadata()?.is_file(){return Err("Unsafe scheduler lock file".into());}
+    let _lease=acquire_lock(lock,config.lock_timeout_seconds)?;
     let mut state=load_state(state_path)?;
     let mut results=Vec::new();
     for job in &config.jobs {
@@ -208,12 +228,21 @@ pub fn run_once(config_path:&Path,state_path:&Path,force:bool,now:u64)
         results.push(RunResult{job_id:job.id.clone(),action:job.action,
             executed:true,backup_id:Some(id),verified_full_chain:verified});
     }
-    FileExt::unlock(&lock)?;
     Ok(results)
 }
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]
+    fn held_lock_has_finite_wait_and_explicit_release(){
+        let d=tempfile::tempdir().unwrap();let p=d.path().join("lock");
+        let open=||OpenOptions::new().read(true).write(true).create(true).open(&p).unwrap();
+        let lease=acquire_lock(open(),1).unwrap();
+        let inherited=lease.0.try_clone().unwrap();
+        let start=Instant::now();assert!(acquire_lock(open(),1).is_err());
+        assert!(start.elapsed()<Duration::from_secs(4));
+        drop(lease);assert!(acquire_lock(open(),1).is_ok());drop(inherited);
+    }
     #[test]
     fn default_chain_verification_is_enabled_and_schedule_is_explicit(){
         let raw=r#"{"id":"v","enabled":true,"action":"verify",

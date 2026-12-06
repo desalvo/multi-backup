@@ -13,12 +13,15 @@ const CLEAR:u64=8*1024*1024;
 const CIPHER:u64=16*1024*1024;
 #[derive(Deserialize)]#[serde(deny_unknown_fields)]
 struct Profile{provider:String,access:String,config:PathBuf,config_sha256:String,
- remote_parent:String,exclusive_writer_attested:bool,ram_stage:PathBuf,journal:PathBuf}
+ remote_parent:String,exclusive_writer_attested:bool,ram_stage:PathBuf,journal:PathBuf,
+ #[serde(default="default_timeout")]operation_timeout_seconds:u64}
+fn default_timeout()->u64{multi_backup_core::operation_timeout::DEFAULT_SECONDS}
 #[derive(Deserialize)]#[serde(deny_unknown_fields)]
 struct Request{profile:PathBuf,archive:PathBuf,identity:PathBuf,bytes:u64,sha256:String,
  cipher_bytes:u64,cipher_sha256:String,nonce:String,confirm:String}
 fn hash(data:&[u8])->String{hex::encode(Sha256::digest(data))}
 fn valid(p:&Profile,r:&Request,role:u32)->Result<(String,String)>{
+ multi_backup_core::operation_timeout::validate(p.operation_timeout_seconds)?;
  let (access,prefix,suffix)=match role{2=>("archive-write","archive-",".age"),4=>("restore-write","restored-",".bin"),_=>return Err("Invalid iCloud write role".into())};
  if p.provider!="icloud"||p.access!=access||!p.exclusive_writer_attested||
     r.bytes==0||r.bytes>CLEAR||r.cipher_bytes==0||r.cipher_bytes>CIPHER||
@@ -59,12 +62,12 @@ fn private_temp(parent:&Path)->Result<tempfile::TempDir>{
  fs::set_permissions(d.path(),fs::Permissions::from_mode(0o700))?;
  c::private_dir(d.path())?;Ok(d)
 }
-fn command(config:&[u8],work:&Path)->Result<Command>{
+fn command(config:&[u8],work:&Path,seconds:u64)->Result<Command>{
  let conf=work.join("rclone.conf");c::write_new(&conf,config)?;icloud_drive::config_guard(&conf)?;
  let mut cmd=Command::new("/usr/bin/timeout");
  cmd.env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C").env("HOME",work)
    .env("XDG_CACHE_HOME",work).env("XDG_CONFIG_HOME",work)
-   .args(["--kill-after=5s","60s","/usr/bin/rclone","--config"]).arg(&conf)
+   .args(["--foreground","--kill-after=5s",&format!("{seconds}s"),"/usr/bin/rclone","--config"]).arg(&conf)
    .arg("--cache-dir").arg(work.join("cache"))
    .args(["--no-check-certificate=false","--disable-http2","--contimeout","10s","--timeout","30s",
           "--retries","1","--low-level-retries","1","--transfers","1","--checkers","1","--multi-thread-streams","0"]);
@@ -81,7 +84,7 @@ struct Listed{#[serde(rename="Name")]name:String}
 impl Transport for Rclone<'_>{
  fn names(&mut self)->Result<Vec<String>>{
   let d=private_temp(&self.p.ram_stage)?;
-  let mut child=command(self.config,d.path())?.args(["lsjson","--max-depth","1",&self.p.remote_parent])
+  let mut child=command(self.config,d.path(),self.p.operation_timeout_seconds)?.args(["lsjson","--max-depth","1",&self.p.remote_parent])
     .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
   let mut raw=Zeroizing::new(Vec::new());
   let result=child.stdout.take().ok_or("Missing iCloud listing")?.take(1024*1024+1).read_to_end(&mut *raw);
@@ -97,13 +100,13 @@ impl Transport for Rclone<'_>{
  fn upload(&mut self,target:&str,data:&[u8])->Result<()>{
   let d=private_temp(&self.p.ram_stage)?;
   let source=d.path().join("payload");c::write_new(&source,data)?;
-  let status=command(self.config,d.path())?.args(["copyto","--immutable"])
+  let status=command(self.config,d.path(),self.p.operation_timeout_seconds)?.args(["copyto","--immutable"])
    .arg(&source).arg(target).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status()?;
   if !status.success(){return Err("iCloud upload refused or uncertain; inspect remote, do not retry".into());}Ok(())
  }
  fn read(&mut self,target:&str,bytes:u64,sha:&str)->Result<()>{
   let d=private_temp(&self.p.ram_stage)?;
-  let mut child=command(self.config,d.path())?.args(["cat",target])
+  let mut child=command(self.config,d.path(),self.p.operation_timeout_seconds)?.args(["cat",target])
    .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
   let checked=match child.stdout.take(){Some(out)=>https_object::pinned_copy(out,std::io::sink(),bytes,sha),None=>Err("Missing readback".into())};
   if checked.is_err(){let _=child.kill();}
@@ -143,7 +146,7 @@ pub fn run(role:u32,body:&[u8])->Result<Value>{
  let keypath=d.path().join("identity");let archive=d.path().join("source.age");
  c::write_new(&keypath,&key)?;c::write_new(&archive,&cipher)?;
  let mut age=Command::new("/usr/bin/timeout").env_clear().env("PATH","/usr/bin:/bin")
-   .args(["--kill-after=5s","60s","/usr/bin/age","-d","-i"]).arg(&keypath).arg(&archive)
+   .args(["--foreground","--kill-after=5s",&format!("{}s",p.operation_timeout_seconds),"/usr/bin/age","-d","-i"]).arg(&keypath).arg(&archive)
    .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
  let mut plain=Zeroizing::new(Vec::new());let sha=cloud_drive::backup_digest(&r.sha256)?;
  let checked=match age.stdout.take(){Some(out)=>https_object::pinned_copy(out,&mut *plain,r.bytes,&sha),None=>Err("Missing age plaintext".into())};

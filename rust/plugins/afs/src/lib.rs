@@ -24,7 +24,9 @@ mod linux{
         mount:PathBuf,afs_id:u32,worker_uid:u32,identity_isolated_attested:bool,
         protected_transport_attested:bool,snapshot_attested:bool,
         #[serde(default)]ram_stage:Option<PathBuf>,
-        #[serde(default)]journal:Option<PathBuf>,#[serde(default)]exclusive_writer_attested:bool}
+        #[serde(default)]journal:Option<PathBuf>,#[serde(default)]exclusive_writer_attested:bool,
+        #[serde(default="default_timeout")]operation_timeout_seconds:u64}
+    fn default_timeout()->u64{multi_backup_core::operation_timeout::DEFAULT_SECONDS}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct Request{profile:PathBuf,filename:String,vnode:u32,unique:u32,bytes:u64,sha256:String,
         destination:PathBuf,recipient:Option<String>,identity:Option<PathBuf>}
@@ -33,6 +35,7 @@ mod linux{
             s.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'.'|b'-'|b'_'))
     }
     fn valid_profile(p:&Profile,role:u32)->Result<()>{
+        multi_backup_core::operation_timeout::validate(p.operation_timeout_seconds)?;
         let access=match role{1=>"backup-read",2=>"archive-write",3=>"recovery-read",4=>"restore-write",_=>return Err("Invalid AFS role".into())};
         let ro=Path::new("/afs").join(&p.cell);let rw=Path::new("/afs").join(format!(".{}",p.cell));
         if p.provider!="afs"||p.access!=access||!ident(&p.cell)||!ident(&p.volume)||!p.cell.contains('.')||
@@ -61,13 +64,13 @@ mod linux{
             _=>Err("AFS role or credential mismatch".into())
         }
     }
-    fn call(tool:&str,args:&[&str])->Result<Zeroizing<String>>{
+    fn call(tool:&str,args:&[&str],seconds:u64)->Result<Zeroizing<String>>{
         let mut cmd=Command::new(tool);cmd.env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C").args(args);
-        let raw=Zeroizing::new(c::run(cmd)?);
+        let raw=Zeroizing::new(multi_backup_core::operation_timeout::capture(cmd,seconds,32768)?);
         if raw.len()>32768{return Err("AFS evidence exceeds bound".into());}
         Ok(Zeroizing::new(std::str::from_utf8(&raw)?.to_owned()))
     }
-    fn fs_call(args:&[&str])->Result<Zeroizing<String>>{call("/usr/bin/fs",args)}
+    fn fs_call(p:&Profile,args:&[&str])->Result<Zeroizing<String>>{call("/usr/bin/fs",args,p.operation_timeout_seconds)}
     fn fid(raw:&str,cell:&str)->Option<(u32,u32,u32)>{
         let (_,tail)=raw.trim().rsplit_once(" (")?;
         let (tuple,rest)=tail.split_once(')')?;
@@ -112,20 +115,20 @@ mod linux{
         let dir=directory(&p.mount)?;
         if fs_magic(&dir)?!=AFS_MAGIC{return Err("Actual OpenAFS filesystem required".into());}
         let m=p.mount.to_str().ok_or("Invalid AFS mount path")?;
-        if !fs_call(&["whichcell","-path",m])?.trim().ends_with(&format!(" lives in cell '{}'",p.cell))||
-           !mount_name(&fs_call(&["lsmount","-dir",m])?,&p.cell,&p.volume)||
-           fid(&fs_call(&["getfid","-path",m])?,&p.cell)!=Some((p.volume_id,1,1)){
+        if !fs_call(&p,&["whichcell","-path",m])?.trim().ends_with(&format!(" lives in cell '{}'",p.cell))||
+           !mount_name(&fs_call(&p,&["lsmount","-dir",m])?,&p.cell,&p.volume)||
+           fid(&fs_call(&p,&["getfid","-path",m])?,&p.cell)!=Some((p.volume_id,1,1)){
             return Err("AFS mount cell, volume or FID mismatch".into());
         }
-        if !token(&call("/usr/bin/tokens",&[])?,&p.cell,p.afs_id){
+        if !token(&call("/usr/bin/tokens",&[],p.operation_timeout_seconds)?,&p.cell,p.afs_id){
             return Err("Explicit AFS token ID mismatch".into());
         }
         // fcrypt alone is not adequate modern transport protection. This
         // check complements, never replaces, external protected transport.
-        if fs_call(&["getcrypt"])?.trim()!="Security level is currently crypt (data security)."{
+        if fs_call(&p,&["getcrypt"])?.trim()!="Security level is currently crypt (data security)."{
             return Err("AFS client encryption is not enabled".into());
         }
-        let rights=fs_call(&["getcalleraccess","-path",m])?;
+        let rights=fs_call(&p,&["getcalleraccess","-path",m])?;
         let access=rights.trim().rsplit_once(" is ").map(|(_,v)|v).ok_or("Missing AFS ACL evidence")?;
         let write=matches!(p.access.as_str(),"archive-write"|"restore-write");
         if !rights_valid(access,write){
@@ -138,8 +141,8 @@ mod linux{
         let path=p.mount.join(&r.filename);let name=path.to_str().ok_or("Invalid AFS file path")?;
         let before=fs::symlink_metadata(&path)?;
         if !before.is_file()||before.len()!=r.bytes||path.canonicalize()?!=path||
-           !fs_call(&["whichcell","-path",name])?.trim().ends_with(&format!(" lives in cell '{}'",p.cell))||
-           fid(&fs_call(&["getfid","-path",name])?,&p.cell)!=Some((p.volume_id,r.vnode,r.unique)){
+           !fs_call(&p,&["whichcell","-path",name])?.trim().ends_with(&format!(" lives in cell '{}'",p.cell))||
+           fid(&fs_call(&p,&["getfid","-path",name])?,&p.cell)!=Some((p.volume_id,r.vnode,r.unique)){
             return Err("Exact AFS file FID or size differs".into());
         }
         let f=OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK).open(&path)?;
@@ -225,7 +228,7 @@ mod linux{
         c::write_new(&keypath,&key)?;c::write_new(&source,&cipher)?;
         let sha=cloud_drive::backup_digest(&r.sha256)?;
         let mut age=Command::new("/usr/bin/timeout").env_clear().env("PATH","/usr/bin:/bin")
-            .args(["--kill-after=5s","60s","/usr/bin/age","-d","-i"]).arg(&keypath).arg(&source)
+            .args(["--foreground","--kill-after=5s",&format!("{}s",p.operation_timeout_seconds),"/usr/bin/age","-d","-i"]).arg(&keypath).arg(&source)
             .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
         let mut plain=Zeroizing::new(Vec::new());
         let checked=match age.stdout.take(){Some(out)=>https_object::pinned_copy(out,&mut *plain,r.bytes,&sha),None=>Err("Missing age output".into())};
@@ -251,10 +254,10 @@ mod linux{
         out.flush()?;out.sync_all()?;drop(out);
         let file=OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK).open(&relative)?;
         let actual=file.metadata()?;
-        let id=fid(&fs_call(&["getfid","-path",name])?,&p.cell).ok_or("New AFS FID missing")?;
+        let id=fid(&fs_call(&p,&["getfid","-path",name])?,&p.cell).ok_or("New AFS FID missing")?;
         if id.0!=p.volume_id||id.1==0||id.2==0||!actual.is_file()||actual.ino()!=created.ino()||actual.dev()!=created.dev()||
            actual.len()!=data.len() as u64||fs_magic(&file)?!=AFS_MAGIC||
-           !fs_call(&["whichcell","-path",name])?.trim().ends_with(&format!(" lives in cell '{}'",p.cell)){
+           !fs_call(&p,&["whichcell","-path",name])?.trim().ends_with(&format!(" lives in cell '{}'",p.cell)){
             return Err("AFS readback descriptor/FID mismatch; inspect target".into());
         }
         https_object::pinned_copy(file,std::io::sink(),data.len() as u64,&digest)?;

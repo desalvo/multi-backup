@@ -770,6 +770,46 @@ async function refreshDynamicPlugins(rescan=false){
     if(body.execution_enabled)await refreshDynamicTasks();
   }catch(_){status.textContent="Inventario non disponibile";}
 }
+const dynamicRuns=new Map();
+function durationText(n){
+  if(!Number.isFinite(n)||n<0)return "—";
+  const s=Math.floor(n);return Math.floor(s/3600)+"h "+Math.floor(s%3600/60)+"m "+s%60+"s";
+}
+function dynamicProgress(j,bar,detail){
+  const active=j.state==="running";
+  if(j.state==="completed"){bar.value=100;}
+  else if(active&&Number.isFinite(j.estimated_percent)){bar.value=j.estimated_percent;}
+  else if(active){bar.removeAttribute("value");}
+  else {bar.value=0;}
+  detail.textContent=j.state+(active&&Number.isFinite(j.estimated_percent)?" · Progresso stimato: "+j.estimated_percent+"%":"")+" · Trascorso: "+durationText(j.elapsed_seconds)+
+    " · ETA: "+(active&&Number.isFinite(j.eta_seconds)?durationText(j.eta_seconds)+" (storica)":"non disponibile")+
+    (active?" · Limite residuo: "+durationText(j.timeout_remaining_seconds):"");
+}
+async function readDynamicRun(invocation){
+  const r=await fetch("/api/plugins/dynamic/jobs/"+encodeURIComponent(invocation),{credentials:"same-origin",signal:AbortSignal.timeout(5000)});
+  if(!r.ok)throw Error("Stato non disponibile");
+  return r.json();
+}
+function showDynamicRun(run,bar,detail){
+  if(run.status){dynamicProgress(run.status,bar,detail);}
+  else {bar.removeAttribute("value");detail.textContent="Attesa conferma server";}
+  if(run.stale)detail.textContent+=" · Aggiornamento non disponibile";
+}
+async function pollDynamicRun(run){
+  if(run.polling)return;
+  run.polling=true;
+  try{
+    run.status=await readDynamicRun(run.invocation);run.stale=false;
+  }catch(_){run.stale=true;}
+  finally{
+    run.polling=false;
+    if(run.bar?.isConnected)showDynamicRun(run,run.bar,run.detail);
+    const terminal=["completed","failed_requires_reconciliation","unresolved"].includes(run.status?.state);
+    if(!run.postPending&&terminal)run.finished=true;
+    if(run.button?.isConnected)run.button.disabled=!run.finished;
+    if(!run.finished)setTimeout(()=>pollDynamicRun(run),1000);
+  }
+}
 async function refreshDynamicTasks(){
   const target=document.getElementById("dynamic-tasks-list");target.replaceChildren();
   const response=await fetch("/api/plugins/dynamic/tasks",{credentials:"same-origin"});
@@ -780,25 +820,43 @@ async function refreshDynamicTasks(){
     const row=el("div",t.id+" · "+t.plugin+" · "+t.role+" · "+t.digest.slice(0,12));
     const button=el("button","Esegui task");button.type="button";
     const result=el("pre","");
+    const bar=el("progress");bar.max=100;bar.value=0;bar.setAttribute("aria-label","Progresso "+t.id);
+    const detail=el("p","Timeout job: "+durationText(t.timeout_seconds),"small muted");
+    let existing=dynamicRuns.get(t.id);
+    if(t.active_invocation&&(!existing||existing.invocation!==t.active_invocation)){
+      existing={invocation:t.active_invocation,finished:false,postPending:false,polling:false,status:null,stale:false};
+      dynamicRuns.set(t.id,existing);
+      pollDynamicRun(existing);
+    }
+    if(existing){existing.bar=bar;existing.detail=detail;existing.button=button;button.disabled=!existing.finished;showDynamicRun(existing,bar,detail);}
     button.addEventListener("click",async()=>{
       if(!window.confirm("Eseguire il task amministrativo "+t.id+" ("+t.role+")?"))return;
       const invocation=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
       const lookup=document.getElementById("dynamic-job-id");lookup.value=invocation;
       button.disabled=true;result.textContent="Task in esecuzione · ID "+invocation;
+      const run={invocation,bar,detail,button,finished:false,postPending:true,polling:false,status:null,stale:false};
+      dynamicRuns.set(t.id,run);showDynamicRun(run,bar,detail);pollDynamicRun(run);
       try{
         const approval=document.getElementById("recovery-authorization");
         const headers={"Content-Type":"application/json","X-CSRF-Token":csrf,"X-MB-Invocation":invocation};
         if(approval.value.trim())headers["X-Multi-Backup-Recovery-Authorization"]=approval.value.trim();
         approval.value="";
         const r=await fetch("/api/plugins/dynamic/tasks/"+encodeURIComponent(t.id)+"/run",{method:"POST",credentials:"same-origin",
-          headers,
+          headers,signal:AbortSignal.timeout((t.timeout_seconds+60)*1000),
           body:JSON.stringify({confirm:"RUN:"+t.id+":"+t.revision})});
         result.textContent=r.ok?JSON.stringify((await r.json()).receipt,null,2):
           (r.status===409?"Altro task attivo":"Task rifiutato o fallito; verificare configurazione e stato prima di riprovare");
       }catch(_){result.textContent="Esito sconosciuto; verificare lo stato prima di riprovare";}
-      finally{button.disabled=false;await lookupDynamicJob();}
+      finally{
+        run.postPending=false;
+        try{run.status=await readDynamicRun(invocation);run.stale=false;}catch(_){run.stale=true;}
+        if(run.status?.state!=="running")run.finished=true;
+        if(run.bar?.isConnected)showDynamicRun(run,run.bar,run.detail);
+        if(run.button?.isConnected)run.button.disabled=!run.finished;
+        await lookupDynamicJob();
+      }
     });
-    row.append(button,result);target.append(row);
+    row.append(button,bar,detail,result);target.append(row);
   }
 }
 async function lookupDynamicJob(){
@@ -808,7 +866,7 @@ async function lookupDynamicJob(){
   try{
     const r=await fetch("/api/plugins/dynamic/jobs/"+id,{credentials:"same-origin"});
     if(!r.ok){status.textContent="Stato non disponibile; non ripetere automaticamente il task";return;}
-    const j=await r.json();status.textContent=j.task+" · "+j.state+" · "+j.started+(j.finished?" → "+j.finished:"");
+    const j=await r.json();status.textContent=j.task+" · "+j.state+" · "+j.started+(j.finished?" → "+j.finished:"")+" · Trascorso: "+durationText(j.elapsed_seconds)+" · ETA: "+(Number.isFinite(j.eta_seconds)?durationText(j.eta_seconds):"non disponibile");
   }catch(_){status.textContent="Stato sconosciuto; verificare prima di riprovare";}
 }
 document.getElementById("dynamic-job-lookup").addEventListener("click",lookupDynamicJob);

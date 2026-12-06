@@ -5,7 +5,7 @@ use super::{AppState,session,same_origin,audit_actor,secure_headers};
 use axum::{extract::{State,Path},http::{HeaderMap,StatusCode},response::Response,Json};
 use multi_backup_core::dynamic_plugins::Registry;
 use serde_json::json;
-use std::{path::{Path as FsPath,PathBuf},sync::OnceLock,time::Duration,collections::BTreeMap};
+use std::{path::{Path as FsPath,PathBuf},sync::{OnceLock,Mutex},time::{Duration,Instant},collections::BTreeMap};
 use serde::Deserialize;
 use sha2::{Digest,Sha256};
 use zeroize::Zeroizing;
@@ -13,6 +13,38 @@ use multi_backup_core::{dynamic_task::{Role,MAX_REQUEST},protected_config::read_
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 struct TaskService{config:PathBuf,host:PathBuf,journal:PathBuf,slots:tokio::sync::Semaphore}
 static TASKS:OnceLock<TaskService>=OnceLock::new();
+struct Running { invocation:String,task:String,started:Instant,timeout:u64,estimate:Option<u64> }
+static RUNNING:Mutex<Option<Running>>=Mutex::new(None);
+struct RunningGuard;
+impl Drop for RunningGuard{fn drop(&mut self){if let Ok(mut r)=RUNNING.lock(){*r=None;}}}
+fn estimated_duration(mut samples:Vec<u64>)->Option<u64>{
+    samples.retain(|v|*v>0);samples.sort_unstable();
+    samples.get(samples.len()/2).copied()
+}
+fn progress(elapsed:u64,estimate:Option<u64>,timeout:u64)->serde_json::Value{
+    // Historical duration is not measured work. Never synthesize a percent
+    // or a zero ETA after the estimate was exceeded.
+    let remaining=estimate.filter(|v|*v>elapsed).map(|v|v-elapsed);
+    let estimated_percent=estimate.filter(|v|*v>elapsed&&*v>0).map(|v|((elapsed as u128*100/v as u128).min(99)) as u64);
+    json!({"elapsed_seconds":elapsed,"eta_seconds":remaining,"eta_basis":if remaining.is_some(){"historical_same_revision"}else{"unavailable"},
+        "progress_percent":null,"estimated_percent":estimated_percent,"timeout_seconds":timeout,"timeout_remaining_seconds":timeout.saturating_sub(elapsed)})
+}
+fn previous_duration(root:&FsPath,task:&str,revision:&str)->Option<u64>{
+    let mut samples=Vec::new();
+    for entry in std::fs::read_dir(root).ok()?.take(MAX_RECORDS*2).flatten(){
+        let name=entry.file_name();let Some(name)=name.to_str() else{continue};
+        let Some(id)=name.strip_suffix(".start").filter(|v|invocation(v)) else{continue};
+        let Ok(raw)=read_owner_only(&entry.path(),4096) else{continue};
+        let Ok(start)=serde_json::from_slice::<serde_json::Value>(&raw) else{continue};
+        if start["task"]!=task||start["revision"]!=revision||start["invocation"]!=id{continue;}
+        let Ok(raw)=read_owner_only(&root.join(format!("{id}.finish")),4096) else{continue};
+        let Ok(finish)=serde_json::from_slice::<serde_json::Value>(&raw) else{continue};
+        if finish["invocation"]==id&&finish["state"]=="completed"{
+            if let Some(v)=finish["duration_seconds"].as_u64().filter(|v|*v<=86400){samples.push(v);}
+        }
+    }
+    estimated_duration(samples)
+}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct TaskFile{schema:u32,tasks:BTreeMap<String,Task>}
@@ -80,19 +112,19 @@ fn journal_write(root:&FsPath,name:&str,value:&serde_json::Value)->Result<()>{
     serde_json::to_writer(&mut f,value)?;f.write_all(b"\n")?;f.sync_all()?;
     std::fs::File::open(root)?.sync_all()?;Ok(())
 }
-fn journal_begin(root:&FsPath,id:&str,task:&str)->Result<()>{
+fn journal_begin(root:&FsPath,id:&str,task:&str,revision:&str)->Result<()>{
     if !invocation(id)||!token(task){return Err("Invalid task invocation".into());}
     // Bounded metadata only. Never delete or replay a prior invocation.
     if std::fs::read_dir(root)?.take(MAX_RECORDS*2).count()>=MAX_RECORDS*2{
         return Err("Task journal full; archive after reconciliation".into());
     }
-    journal_write(root,&format!("{id}.start"),&json!({"invocation":id,"task":task,"state":"unresolved",
+    journal_write(root,&format!("{id}.start"),&json!({"invocation":id,"task":task,"revision":revision,"state":"unresolved",
         "started":multi_backup_core::utc_time::rfc3339_auto(multi_backup_core::utc_time::now())}))
 }
-fn journal_finish(root:&FsPath,id:&str,success:bool)->Result<()>{
+fn journal_finish(root:&FsPath,id:&str,success:bool,duration:u64)->Result<()>{
     if !invocation(id){return Err("Invalid task invocation".into());}
     journal_write(root,&format!("{id}.finish"),&json!({"invocation":id,
-        "state":if success{"completed"}else{"failed_requires_reconciliation"},
+        "state":if success{"completed"}else{"failed_requires_reconciliation"},"duration_seconds":duration,
         "finished":multi_backup_core::utc_time::rfc3339_auto(multi_backup_core::utc_time::now())}))
 }
 fn journal_status(root:&FsPath,id:&str)->Result<serde_json::Value>{
@@ -106,6 +138,8 @@ fn journal_status(root:&FsPath,id:&str)->Result<serde_json::Value>{
         if let Ok(finish)=serde_json::from_slice::<serde_json::Value>(&bytes){
             if finish["invocation"]==id&&matches!(finish["state"].as_str(),Some("completed"|"failed_requires_reconciliation")){
                 result["state"]=finish["state"].clone();result["finished"]=finish["finished"].clone();
+                result["elapsed_seconds"]=finish["duration_seconds"].clone();
+                result["progress_percent"]=if finish["state"]=="completed"{json!(100)}else{serde_json::Value::Null};
             }
         }
     }
@@ -130,8 +164,10 @@ fn configure_tasks(clustered:bool)->Result<()>{
     }
 }
 fn public_tasks(tasks:&TaskFile)->serde_json::Value{
+    let active=RUNNING.lock().ok().and_then(|r|r.as_ref().map(|v|(v.task.clone(),v.invocation.clone())));
     json!(tasks.tasks.iter().map(|(id,t)|json!({"id":id,"plugin":t.plugin,"role":t.role,
-        "digest":t.digest,"revision":t.revision(id)})).collect::<Vec<_>>())
+        "digest":t.digest,"revision":t.revision(id),"timeout_seconds":t.timeout_seconds,
+        "active_invocation":active.as_ref().filter(|(task,_)|task==id).map(|(_,invocation)|invocation)})).collect::<Vec<_>>())
 }
 static REGISTRY:OnceLock<Registry>=OnceLock::new();
 pub async fn start(clustered:bool)->Result<()>{
@@ -234,9 +270,20 @@ pub async fn run(State(state):State<AppState>,headers:HeaderMap,Path(id):Path<St
         if std::fs::symlink_metadata(service.journal.join(format!("{job}.start"))).is_ok(){
             return (StatusCode::CONFLICT,None);
         }
-        if journal_begin(&service.journal,&job,&id).is_err(){return (StatusCode::SERVICE_UNAVAILABLE,None);}
+        let Ok(config)=load_tasks(&service.config) else{return (StatusCode::SERVICE_UNAVAILABLE,None);};
+        let Some(task)=config.tasks.get(&id) else{return (StatusCode::BAD_REQUEST,None);};
+        let revision=task.revision(&id);
+        if body.confirm!=format!("RUN:{id}:{revision}"){return (StatusCode::BAD_REQUEST,None);}
+        let estimate=previous_duration(&service.journal,&id,&revision);
+        if journal_begin(&service.journal,&job,&id,&revision).is_err(){return (StatusCode::SERVICE_UNAVAILABLE,None);}
+        let started=Instant::now();
+        {
+            let Ok(mut running)=RUNNING.lock() else{return (StatusCode::SERVICE_UNAVAILABLE,None);};
+            *running=Some(Running{invocation:job.clone(),task:id.clone(),started,timeout:task.timeout_seconds,estimate});
+        }
+        let _running=RunningGuard;
         let result=run_task(service,registry,&id,&body.confirm);
-        let saved=journal_finish(&service.journal,&job,result.is_ok());
+        let saved=journal_finish(&service.journal,&job,result.is_ok(),started.elapsed().as_secs().max(1));
         audit_actor(&state.0,if result.is_ok(){"external_plugin_task_succeeded"}else{"external_plugin_task_failed"},&actor.user);
         if saved.is_err(){return (StatusCode::SERVICE_UNAVAILABLE,None);}
         match result{Ok(receipt)=>(StatusCode::OK,Some(json!({"completed":true,"invocation":job,"receipt":receipt}))),
@@ -255,7 +302,17 @@ pub async fn job_status(State(state):State<AppState>,headers:HeaderMap,Path(id):
     let Some(service)=TASKS.get() else{return secure_headers(StatusCode::SERVICE_UNAVAILABLE)};
     match tokio::task::spawn_blocking(move||{
         private_journal(&service.journal,&service.config)?;
-        journal_status(&service.journal,&id)
+        let mut value=journal_status(&service.journal,&id)?;
+        if value["state"]=="unresolved"{
+            if let Ok(running)=RUNNING.lock(){
+                if let Some(r)=running.as_ref().filter(|r|r.invocation==id&&value["task"]==r.task){
+                    value["state"]=json!("running");
+                    let p=progress(r.started.elapsed().as_secs(),r.estimate,r.timeout);
+                    for (k,v) in p.as_object().unwrap(){value[k]=v.clone();}
+                }
+            }
+        }
+        Ok::<_,Box<dyn std::error::Error+Send+Sync>>(value)
     }).await{
         Ok(Ok(value))=>secure_headers(Json(value)),
         _=>secure_headers(StatusCode::NOT_FOUND)
@@ -268,20 +325,30 @@ mod tests{
     #[test]fn invocation_is_durable_nonreplayed_and_fail_closed(){
         let dir=tempfile::tempdir().unwrap();
         let id="a".repeat(32);
-        journal_begin(dir.path(),&id,"backup").unwrap();
+        journal_begin(dir.path(),&id,"backup","test").unwrap();
         assert_eq!(journal_status(dir.path(),&id).unwrap()["state"],"unresolved");
-        assert!(journal_begin(dir.path(),&id,"backup").is_err());
-        journal_finish(dir.path(),&id,true).unwrap();
+        assert!(journal_begin(dir.path(),&id,"backup","test").is_err());
+        journal_finish(dir.path(),&id,true,12).unwrap();
         assert_eq!(journal_status(dir.path(),&id).unwrap()["state"],"completed");
-        assert!(journal_finish(dir.path(),&id,false).is_err());
+        assert!(journal_finish(dir.path(),&id,false,12).is_err());
         let next="b".repeat(32);
-        journal_begin(dir.path(),&next,"restore").unwrap();
-        journal_finish(dir.path(),&next,false).unwrap();
+        journal_begin(dir.path(),&next,"restore","test").unwrap();
+        journal_finish(dir.path(),&next,false,100).unwrap();
         assert_eq!(journal_status(dir.path(),&next).unwrap()["state"],"failed_requires_reconciliation");
         let third="c".repeat(32);
-        journal_begin(dir.path(),&third,"backup").unwrap();
+        journal_begin(dir.path(),&third,"backup","test").unwrap();
         assert!(journal_status(dir.path(),"../x").is_err());
         assert_eq!(journal_status(dir.path(),&third).unwrap()["state"],"unresolved");
+    }
+    #[test]fn eta_is_historical_and_never_false_completion(){
+        assert_eq!(estimated_duration(vec![30,10,20]),Some(20));
+        assert_eq!(estimated_duration(vec![]),None);
+        assert_eq!(progress(5,Some(20),60)["eta_seconds"],15);
+        assert_eq!(progress(5,Some(20),60)["estimated_percent"],25);
+        assert!(progress(20,Some(20),60)["estimated_percent"].is_null());
+        assert!(progress(20,Some(20),60)["eta_seconds"].is_null());
+        assert!(progress(70,None,60)["progress_percent"].is_null());
+        assert_eq!(progress(70,None,60)["timeout_remaining_seconds"],0);
     }
     #[test]fn task_config_pins_private_request_and_exposes_no_paths(){
         let dir=tempfile::tempdir().unwrap();

@@ -28,7 +28,8 @@ mod linux{
  use sha2::{Digest,Sha256};
  use zeroize::Zeroizing;
  #[derive(Deserialize)]#[serde(deny_unknown_fields)]
- struct Profile{provider:String,mount:PathBuf,source:String,fs_type:String,mount_id:u64,access:String,snapshot_attested:bool}
+ struct Profile{provider:String,mount:PathBuf,source:String,fs_type:String,mount_id:u64,access:String,snapshot_attested:bool,#[serde(default="default_timeout")]operation_timeout_seconds:u64}
+ fn default_timeout()->u64{multi_backup_core::operation_timeout::DEFAULT_SECONDS}
  #[derive(Deserialize)]#[serde(deny_unknown_fields)]
  struct Backup{operation:String,profile:PathBuf,root:PathBuf,identity:PathBuf,storage_id:String,label:String,namespace:String,
   #[serde(default)]top_namespace:String,#[serde(default)]parent_id:Option<String>,#[serde(default)]max_transfer_bps:Option<u64>}
@@ -224,6 +225,7 @@ mod linux{
  }
  fn profile(provider:&str,types:&[&str],path:&Path,write:bool)->Res<Profile>{
   let p:Profile=c::profile(path)?;
+  multi_backup_core::operation_timeout::validate(p.operation_timeout_seconds)?;
   if p.provider!=provider||!types.contains(&p.fs_type.as_str())||p.mount_id==0||
    p.source.is_empty()||p.source.len()>1024||p.source.chars().any(char::is_control)||
    p.access!=if write{"restore-write"}else{"backup-read"}||
@@ -243,7 +245,7 @@ mod linux{
    if descriptor_id(&self.dir)?!=p.mount_id||descriptor_id(&current)?!=p.mount_id||m.dev()!=self.dev||m.ino()!=self.ino{return Err("Pinned mount changed".into());}
    let mut cmd=Command::new("/usr/bin/findmnt");
    cmd.env_clear().env("PATH","/usr/bin:/bin").args(["--json","--mountpoint"]).arg(&p.mount).args(["--output","ID,TARGET,SOURCE,FSTYPE,OPTIONS"]);
-   let v:Value=serde_json::from_slice(&c::run(cmd)?)?;
+   let v:Value=serde_json::from_slice(&multi_backup_core::operation_timeout::capture(cmd,p.operation_timeout_seconds,65536)?)?;
    let rows=v["filesystems"].as_array().filter(|a|a.len()==1).ok_or("Ambiguous mount")?;let r=&rows[0];
    let id=r["id"].as_u64().or_else(||r["id"].as_str().and_then(|x|x.parse().ok()));
    if id!=Some(p.mount_id)||r["target"].as_str()!=p.mount.to_str()||r["source"].as_str()!=Some(p.source.as_str())||
