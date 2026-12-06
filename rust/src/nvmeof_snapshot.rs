@@ -3,10 +3,9 @@
 //! Every block operation is pinned to one kernel-attested controller.
 use crate::chunk_store::{BackupKind,Store};
 use serde::{Deserialize,Serialize};
-use sha2::{Digest,Sha256};
-use std::{cell::RefCell,fs::{self,File,OpenOptions},io::{self,Read},
-    os::unix::fs::{FileTypeExt,MetadataExt,OpenOptionsExt},path::{Path,PathBuf},
-    rc::Rc};
+use std::{fs::{self,File,OpenOptions},
+    os::unix::fs::{FileTypeExt,MetadataExt,OpenOptionsExt},path::{Path,PathBuf}};
+const RETIRED:&str="Static NVMe image execution retired; use approved signed native plugin";
 
 type Res<T>=Result<T,Box<dyn std::error::Error+Send+Sync>>;
 #[derive(Debug,Deserialize)]
@@ -43,12 +42,7 @@ fn digest(s:&str)->bool {
     s.len()==64&&s.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'))
 }
 impl Snapshot {
-    pub fn load(path:&Path)->Res<Self>{
-        let raw=zeroize::Zeroizing::new(crate::protected_config::read_owner_only(path,16384)?);
-        let c:Self=serde_json::from_slice(&raw)?;
-        c.validate()?;
-        Ok(c)
-    }
+    pub fn load(_: &Path)->Res<Self>{Err(RETIRED.into())}
     fn validate(&self)->Res<()>{
         device_parts(&self.device)?;
         if !safe_nqn(&self.subsystem_nqn)||self.namespace_id==0||
@@ -118,70 +112,11 @@ fn attest_mode(s:&Snapshot,opened:&File,read_only:bool)->Res<String>{
     if fs::read_dir(b.join("holders"))?.next().is_some(){return Err("NVMe namespace has block holders".into());}
     Ok(sys_dev)
 }
-fn attest(s:&Snapshot,opened:&File)->Res<()>{attest_mode(s,opened,true).map(|_|())}
-struct Proof { hash:Sha256,bytes:u64 }
-struct Checked<'a>{ reader:&'a File,proof:Rc<RefCell<Proof>>,limit:u64 }
-impl Read for Checked<'_>{
-    fn read(&mut self,buf:&mut[u8])->io::Result<usize>{
-        let n=self.reader.read(buf)?;
-        let mut p=self.proof.borrow_mut();
-        p.bytes=p.bytes.checked_add(n as u64).ok_or_else(||io::Error::other("NVMe length overflow"))?;
-        if p.bytes>self.limit{return Err(io::Error::other("NVMe length exceeded"));}
-        p.hash.update(&buf[..n]);Ok(n)
-    }
-}
-pub fn backup(s:&Snapshot,root:&Path,key:&Path,label:&str)->Res<Receipt>{
-    backup_limited(s,root,key,label,&crate::execution_policy::ExecutionLimits::default())
-}
-pub fn backup_limited(s:&Snapshot,root:&Path,key:&Path,label:&str,limits:&crate::execution_policy::ExecutionLimits)->Res<Receipt>{
-    s.validate()?;limits.check_host()?;
-    if label.trim().is_empty()||label.len()>256{return Err("Invalid backup label".into());}
-    if !fs::symlink_metadata(&s.device)?.file_type().is_block_device(){
-        return Err("Expected genuine block device before open".into());
-    }
-    let reader=OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_CLOEXEC|libc::O_NONBLOCK).open(&s.device)?;
-    attest(s,&reader)?;
-    let store=Store::open(root,key)?;
-    let state=Rc::new(RefCell::new(Proof{hash:Sha256::new(),bytes:0}));
-    let checked=Checked{reader:&reader,proof:Rc::clone(&state),limit:s.bytes};
-    let mut checked=crate::execution_policy::ThrottledReader::new(checked,limits.clone())?;
-    let name=format!("nvmeof/{}/ns_{}.raw",hex::encode(s.subsystem_nqn.as_bytes()),s.namespace_id);
-    let result=store.backup_stream(key,label,"",&name,&mut checked,BackupKind::Full,None,||{
-        attest(s,&reader).map_err(|_|"NVMe namespace changed during backup".to_owned())?;
-        let p=state.borrow();
-        if p.bytes!=s.bytes||hex::encode(p.hash.clone().finalize())!=s.sha256 {
-            return Err("NVMe bytes differ from independent snapshot attestation".into());
-        }
-        Ok(())
-    })?;
-    if !store.verify(key,&result.id)?.healthy{return Err("Encrypted NVMe backup integrity failed".into());}
-    Ok(Receipt{provider:"nvmeof",backup_id:result.id,bytes:s.bytes,encrypted:true,verified:true,
-        offline_image_only:false,remote_namespace_restore_certified:false})
-}
-pub fn restore_new_local(root:&Path,key:&Path,id:&str,dest:&Path)->Res<Receipt>{
-    if !dest.is_absolute()||fs::symlink_metadata(dest).is_ok()||dest.starts_with("/dev"){
-        return Err("NVMe restore requires a NEW absolute offline directory, never a device".into());
-    }
-    let store=Store::open(root,key)?;
-    if !store.verify(key,id)?.healthy{return Err("Corrupt encrypted NVMe backup".into());}
-    let snap=store.load(key,id)?;
-    if snap.kind!=BackupKind::Full||snap.parent_id.is_some()||!snap.top_namespace.is_empty()||snap.entries.len()!=1 {
-        return Err("Expected standalone NVMe image".into());
-    }
-    let entry=&snap.entries[0];
-    let parts:Vec<_>=entry.path.split('/').collect();
-    if parts.len()!=3||parts[0]!="nvmeof"||parts[1].len()>446||entry.bytes==0||entry.bytes%512!=0 {
-        return Err("Not a compatible NVMe namespace image".into());
-    }
-    let nqn=String::from_utf8(hex::decode(parts[1])?)?;
-    let nsid=parts[2].strip_prefix("ns_").and_then(|v|v.strip_suffix(".raw")).ok_or("Invalid NVMe image name")?;
-    if !safe_nqn(&nqn)||!numeric(nsid)||nsid.parse::<u32>()?==0 {
-        return Err("Invalid NVMe image identity".into());
-    }
-    if store.restore(key,id,None,dest)?!=1{return Err("Missing NVMe image".into());}
-    Ok(Receipt{provider:"nvmeof",backup_id:id.into(),bytes:entry.bytes,encrypted:true,verified:true,
-        offline_image_only:true,remote_namespace_restore_certified:false})
-}
+// Terminal source-compatible image entrypoints; the separately
+// provisioned blank namespace restore remains operational.
+pub fn backup(_: &Snapshot,_:&Path,_:&Path,_:&str)->Res<Receipt>{Err(RETIRED.into())}
+pub fn backup_limited(_: &Snapshot,_:&Path,_:&Path,_:&str,_:&crate::execution_policy::ExecutionLimits)->Res<Receipt>{Err(RETIRED.into())}
+pub fn restore_new_local(_: &Path,_:&Path,_:&str,_:&Path)->Res<Receipt>{Err(RETIRED.into())}
 #[cfg(test)]
 mod tests{
     use super::*;

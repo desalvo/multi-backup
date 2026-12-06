@@ -1,3 +1,9 @@
+## r433 — retire four static iSCSI and NVMe image operations
+
+- Exact r431 04328819b99e4279cb7992aa3f71ad2920037563 real iSCSI 47653297551 and NVMe/TCP 47653297367 PASS including signed snapshot import, offline image, separately exercised raw recovery using signed input, archive roles, and negative controls. r432 CI remains pending; LVM2 not yet accepted on the new path.
+- Remove operational static iSCSI and NVMe image import/offline recovery bodies, preserve terminal source-compatible entrypoints and explicit CLI retirement errors. Preserve distinct local TGT new LUN and blank NVMe namespace restore paths, kernel transport identity helpers and signed modules. Add mandatory no-side-effect retirement checks to genuine and synthetic signed SAN labs, structural migration gate and bilingual operations catalog. No changes to raw block writer admission.
+- Counts unchanged: 284/284 implemented candidate roles, 280/284 admitted, 64/90 static-free candidates, 26 remaining bridge providers, 160/284 historical scoped READY, 90 Preview roles, 0 production-qualified modules. Four fewer operational static image entrypoints, but two distinct raw bridges remain. No production promotion, main merge or RC; exact new tests required.
+
 ## r432 — complete Proxmox signed transfer controls and activate genuine LVM acceptance
 
 - r431 exact iSCSI and NVMe/TCP workflows still running at preparation. Do not remove the legacy image routes until exact signed replacement/interoperability acceptance; no cancellation of prior runs.

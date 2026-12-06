@@ -1,7 +1,7 @@
 //! Standalone native Rust encrypted backup CLI. Native plugin execution is
 //! the primary development path; Python data migration is optional.
 #[cfg(target_os="linux")]
-use multi_backup_core::{fc_snapshot, lvm_snapshot, block_archive, nvmeof_snapshot, iscsi_snapshot, iscsi_new_lun, pve_media, pve_guest_restore, pbs_pve_guest_restore, pbs_native};
+use multi_backup_core::{fc_snapshot, lvm_snapshot, block_archive, nvmeof_snapshot, iscsi_new_lun, pve_media, pve_guest_restore, pbs_pve_guest_restore, pbs_native};
 use multi_backup_core::{portable, chunk_store, archive, archive_management, checkpoint_audit, dropbox_client, dropbox_hash, icloud_drive, cloud_drive, github_client, journal, remote_restore, updater, vault, immutable_vault, worm_vault, s3_vault, plugins, virtualization_inventory, hypervisor_inventory, vmware_ovf, ovirt_imageio, plugin_executor, mounted_output, webdav_output, ssh_input, ssh_output, cloud_dav, rbd_native, fs_metadata_archive, backup_chain, account_restore, scheduler, afs_volume, execution_policy::ExecutionLimits};
 use zeroize::Zeroizing;
 use std::io::{self, Read};
@@ -85,10 +85,10 @@ fn usage() -> &'static str {
        multi-backup-native plugins nvmeof-restore-blank-namespace --config OWNER_ONLY.json --root STORE --identity AGE_KEY --id HASH --confirm-target BLANK-NVME:NQN:NSID:WWID:BYTES [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins fc-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--max-transfer-bps RATE] [--json] (read-only FC LUN preview)\n\
        multi-backup-native plugins fc-restore-image --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json] (offline raw image only)\n\
-       multi-backup-native plugins nvmeof-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--json] (read-only NVMe/TCP preview)\n\
-       multi-backup-native plugins nvmeof-restore-image --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json] (offline raw image only)\n\
-       multi-backup-native plugins iscsi-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--json] (read-only attested iSCSI LUN to age chunks)\n\
-       multi-backup-native plugins iscsi-restore-image --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json] (offline raw image only; never writes to a LUN)\n\
+       multi-backup-native plugins nvmeof-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--json] (retired: use signed dynamic-execute NVMe)\n\
+       multi-backup-native plugins nvmeof-restore-image --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json] (retired: use signed dynamic-execute NVMe)\n\
+       multi-backup-native plugins iscsi-snapshot-backup --snapshot-json OWNER_ONLY.json --root STORE --identity AGE_KEY --label LABEL [--json] (retired: use signed dynamic-execute iSCSI)\n\
+       multi-backup-native plugins iscsi-restore-image --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json] (retired: use signed dynamic-execute iSCSI)\n\
        multi-backup-native plugins iscsi-restore-new-tgt --root STORE --identity AGE_KEY --id BACKUP_ID --backing-dir EXISTING_PRIVATE_DIR --target-iqn UNIQUE_IQN --target-id HIGH_ID [--json] (localhost Linux TGT only: NEW LUN, SHA256 readback)\n\
        multi-backup-native plugins rbd-output-backup --source DIR --pool POOL --image NEW --fsid FSID --confirm-new-image NEW-ARCHIVE:FSID:POOL/NEW --recipient AGE_RECIPIENT --identity AGE_KEY [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins rbd-output-restore --receipt OWNER_ONLY.json --identity AGE_KEY --destination NEW_DIR [--max-transfer-bps RATE] [--json]\n\
@@ -586,54 +586,12 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
         return Ok(());
     }
     #[cfg(target_os="linux")]
-    if family=="plugins" && command=="nvmeof-snapshot-backup" {
-        if password_stdin{return Err("NVMe/TCP requires an owner-only snapshot attestation".into());}
-        accepted(&flags,&["--snapshot-json","--root","--identity","--label","--max-transfer-bps"])?;
-        let snapshot=nvmeof_snapshot::Snapshot::load(Path::new(required(&flags,"--snapshot-json")?))?;
-        let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
-        let item=nvmeof_snapshot::backup_limited(&snapshot,Path::new(required(&flags,"--root")?),
-            Path::new(required(&flags,"--identity")?),required(&flags,"--label")?,&limits)?;
-        if json{println!("{}",serde_json::to_string_pretty(&item)?);}
-        else{println!("Verified read-only NVMe/TCP namespace encrypted: {}",item.backup_id);}
-        return Ok(());
+    if family=="plugins" && matches!(command,"nvmeof-snapshot-backup"|"nvmeof-restore-image") {
+        return Err("Static NVMe image execution retired; use approved signed native plugin".into());
     }
     #[cfg(target_os="linux")]
-    if family=="plugins" && command=="nvmeof-restore-image" {
-        if password_stdin{return Err("NVMe offline restore requires an age identity".into());}
-        accepted(&flags,&["--root","--identity","--id","--destination"])?;
-        let item=nvmeof_snapshot::restore_new_local(Path::new(required(&flags,"--root")?),
-            Path::new(required(&flags,"--identity")?),required(&flags,"--id")?,
-            Path::new(required(&flags,"--destination")?))?;
-        if json{println!("{}",serde_json::to_string_pretty(&item)?);}
-        else{println!("Encrypted NVMe image restored into NEW local directory: {}",item.backup_id);}
-        return Ok(());
-    }
-    #[cfg(target_os="linux")]
-    if family=="plugins" && command=="iscsi-snapshot-backup" {
-        if password_stdin{return Err("iSCSI uses owner-only snapshot attestation".into());}
-        accepted(&flags,&["--snapshot-json","--root","--identity","--label"])?;
-        let snapshot=iscsi_snapshot::Snapshot::load(
-            Path::new(required(&flags,"--snapshot-json")?))?;
-        let item=iscsi_snapshot::backup(&snapshot,
-            Path::new(required(&flags,"--root")?),
-            Path::new(required(&flags,"--identity")?),
-            required(&flags,"--label")?)?;
-        if json{println!("{}",serde_json::to_string_pretty(&item)?);}
-        else{println!("Verified read-only iSCSI LUN encrypted: {}",item.backup_id);}
-        return Ok(());
-    }
-    #[cfg(target_os="linux")]
-    if family=="plugins" && command=="iscsi-restore-image" {
-        if password_stdin{return Err("iSCSI offline image restore requires age key".into());}
-        accepted(&flags,&["--root","--identity","--id","--destination"])?;
-        let item=iscsi_snapshot::restore_new_local(
-            Path::new(required(&flags,"--root")?),
-            Path::new(required(&flags,"--identity")?),
-            required(&flags,"--id")?,
-            Path::new(required(&flags,"--destination")?))?;
-        if json{println!("{}",serde_json::to_string_pretty(&item)?);}
-        else{println!("Encrypted iSCSI image restored into a NEW local directory: {}",item.backup_id);}
-        return Ok(());
+    if family=="plugins" && matches!(command,"iscsi-snapshot-backup"|"iscsi-restore-image") {
+        return Err("Static iSCSI image execution retired; use approved signed native plugin".into());
     }
     #[cfg(target_os="linux")]
     if family=="plugins" && command=="iscsi-restore-new-tgt" {

@@ -211,6 +211,15 @@ def main():
     san_core=(ROOT/"rust/src/block_archive.rs").read_text()
     assert "Static SAN archive execution retired" in san_core and san_core.count("Err(RETIRED.into())")==3
     assert all(x not in san_core for x in ("fs::","Command::","archive::","fn mount_record","fn copy("))
+    # iSCSI and NVMe signed image routes passed real interoperability labs;
+    # the static image functions must remain terminal, raw creation separate.
+    for provider,reason,count in (("iscsi","Static iSCSI image execution retired",3),("nvmeof","Static NVMe image execution retired",4)):
+        legacy=(ROOT/("rust/src/"+provider+"_snapshot.rs")).read_text()
+        assert reason in legacy and legacy.count("Err(RETIRED.into())")==count
+        assert "backup_stream(" not in legacy and "store.restore(" not in legacy
+        assert provider+"_snapshot::backup" not in cli and provider+"_snapshot::restore_new_local" not in cli
+        assert reason in cli
+    assert "iscsi_new_lun::create_and_restore" in cli and "nvmeof_snapshot::restore_blank_namespace" in cli
     san=ROOT/"rust/plugins/san-common"
     units=("iscsi_snapshot","fc_snapshot","lvm_snapshot","nvmeof_snapshot","block_archive")
     signed=(san/"adapter.rs").read_text()

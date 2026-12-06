@@ -63,6 +63,15 @@ retired(){
 retired "$ID-output-backup" --config "$W/archive.json" --source "$W/source" --filename retired.tar.gz.age --recipient "$RECIPIENT" --identity "$W/key"
 retired "$ID-output-restore" --config "$W/archive.json" --filename retired.tar.gz.age --identity "$W/key" --destination "$W/retired"
 test ! -e "$MOUNT/retired.tar.gz.age" && test ! -e "$W/retired"
+if test "$ID" = iscsi || test "$ID" = nvmeof;then
+ reason="Static iSCSI image execution retired";test "$ID" != nvmeof || reason="Static NVMe image execution retired"
+ for op in snapshot-backup restore-image;do
+  if test "$op" = snapshot-backup;then args=(--snapshot-json "$W/missing-profile" --label retired);else args=(--id "$B" --destination "$W/retired-image");fi
+  if "$CLI" plugins "$ID-$op" --root "$W/store" --identity "$W/missing-key" "${args[@]}" >"$W/retired.log" 2>&1;then echo "FAIL retired image route $ID $op";exit 1;fi
+  grep -Fq "$reason" "$W/retired.log"
+ done
+ test ! -e "$W/retired-image"
+fi
 if mb_task b-out "$(export_task "$CONF" | jq '.max_transfer_bps=0')" >/dev/null 2>&1;then echo "FAIL zero SAN archive rate";exit 1;fi
 if mb_task b-out "$(export_task WRONG)" >/dev/null 2>&1;then echo 'FAIL archive confirmation';exit 1;fi
 mb_task b-out "$(export_task "$CONF")" > "$W/b-out.json"

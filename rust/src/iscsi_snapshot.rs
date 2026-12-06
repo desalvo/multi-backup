@@ -3,11 +3,9 @@
 //! bytes are mandatory. No live writable LUN, SCSI write, target login or
 //! destructive restore is performed by this source adapter. Mounted archive
 //! output has a separate pinned writable-LUN profile.
-use crate::chunk_store::{BackupKind,LogicalBackup,Store};
 use serde::{Deserialize,Serialize};
-use sha2::{Digest,Sha256};
-use std::{cell::RefCell,fs,io::{self,Read},path::{Path,PathBuf},
-          process::{Command,Stdio},rc::Rc};
+use std::{fs,path::{Path,PathBuf},process::{Command,Stdio}};
+const RETIRED:&str="Static iSCSI image execution retired; use approved signed native plugin";
 
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 #[derive(Debug,Deserialize)]
@@ -32,12 +30,7 @@ fn valid(s:&str,max:usize)->bool{
     s.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'.'|b'-'|b'_'|b':'))
 }
 impl Snapshot{
-    pub fn load(path:&Path)->Result<Self>{
-        let raw=zeroize::Zeroizing::new(crate::protected_config::read_owner_only(path,16_384)?);
-        let config:Self=serde_json::from_slice(&raw)?;
-        config.validate()?;
-        Ok(config)
-    }
+    pub fn load(_: &Path)->Result<Self>{Err(RETIRED.into())}
     fn validate(&self)->Result<()>{
         if !self.target_iqn.starts_with("iqn.") ||
            !valid(&self.target_iqn,220)||!valid(&self.expected_serial,256)||
@@ -60,7 +53,6 @@ fn command(args:&[&str])->Result<String>{
     }
     Ok(String::from_utf8(output.stdout)?)
 }
-fn validate_kernel(s:&Snapshot)->Result<PathBuf>{validate_kernel_mode(s,true)}
 fn validate_kernel_mode(s:&Snapshot,read_only:bool)->Result<PathBuf>{
     s.validate()?;
     let path=Path::new(&s.device);
@@ -110,81 +102,10 @@ fn validate_kernel_mode(s:&Snapshot,read_only:bool)->Result<PathBuf>{
         Ok(dev)
     }
 }
-struct State{hash:Sha256,bytes:u64}
-struct Checked<R:Read>{reader:R,proof:Rc<RefCell<State>>,limit:u64}
-impl<R:Read> Read for Checked<R>{
-    fn read(&mut self,buf:&mut [u8])->io::Result<usize>{
-        let n=self.reader.read(buf)?;
-        let mut s=self.proof.borrow_mut();
-        s.bytes=s.bytes.checked_add(n as u64)
-            .ok_or_else(||io::Error::other("iSCSI stream length overflow"))?;
-        if s.bytes>self.limit{return Err(io::Error::other("iSCSI snapshot exceeded pinned length"));}
-        s.hash.update(&buf[..n]);Ok(n)
-    }
-}
-pub fn backup(s:&Snapshot,root:&Path,key:&Path,label:&str)->Result<Receipt>{
-    if label.trim().is_empty()||label.len()>256{
-        return Err("iSCSI backup requires nonempty bounded label".into());
-    }
-    let device=validate_kernel(s)?;
-    let store=Store::open(root,key)?;
-    use std::os::unix::fs::{FileTypeExt,MetadataExt,OpenOptionsExt};
-    let before=fs::symlink_metadata(&device)?;
-    let reader=fs::OpenOptions::new().read(true)
-        .custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK|libc::O_CLOEXEC).open(&device)?;
-    let opened=reader.metadata()?;
-    if !opened.file_type().is_block_device()||before.rdev()!=opened.rdev()||
-       before.dev()!=opened.dev()||before.ino()!=opened.ino()||validate_kernel(s)?!=device{
-        return Err("Opened iSCSI device differs from pinned identity".into());
-    }
-    let state=Rc::new(RefCell::new(State{hash:Sha256::new(),bytes:0}));
-    let finish=Rc::clone(&state);
-    let mut checked=Checked{reader,proof:state,limit:s.bytes};
-    let expected=s.sha256.clone();let limit=s.bytes;
-    let name=format!("iscsi/{}/lun_{}.raw",hex::encode(s.target_iqn.as_bytes()),s.lun);
-    let result=store.backup_stream(key,label,"",&name,&mut checked,
-        BackupKind::Full,None,||{
-            let current=fs::symlink_metadata(&device).map_err(|_|"iSCSI device metadata changed")?;
-            if validate_kernel(s).map_err(|_|"iSCSI transport attestation failed")?!=device||current.rdev()!=opened.rdev()||
-               current.dev()!=opened.dev()||current.ino()!=opened.ino(){
-                return Err("iSCSI identity changed before publication".into());
-            }
-            let state=finish.borrow();
-            if state.bytes!=limit||hex::encode(state.hash.clone().finalize())!=expected{
-                return Err("iSCSI snapshot differs from independently pinned SHA256/size".into());
-            }
-            Ok(())
-        })?;
-    validate_kernel(s)?;
-    if !store.verify(key,&result.id)?.healthy{return Err("Encrypted iSCSI chunk integrity failed".into());}
-    Ok(Receipt{provider:"iscsi",backup_id:result.id,target_iqn:s.target_iqn.clone(),
-        lun:s.lun,bytes:s.bytes,encrypted:true,verified:true,
-        create_only_local_image:false,iscsi_lun_restore_certified:false})
-}
-pub fn restore_new_local(root:&Path,key:&Path,id:&str,dest:&Path)->Result<Receipt>{
-    if !dest.is_absolute()||fs::symlink_metadata(dest).is_ok(){
-        return Err("iSCSI offline image restore requires NEW absolute directory".into());
-    }
-    let store=Store::open(root,key)?;
-    if !store.verify(key,id)?.healthy{return Err("Corrupt encrypted iSCSI backup".into());}
-    let snap:LogicalBackup=store.load(key,id)?;
-    if snap.kind!=BackupKind::Full||snap.parent_id.is_some()||snap.entries.len()!=1{
-        return Err("iSCSI restore requires a standalone raw snapshot".into());
-    }
-    let entry=&snap.entries[0];
-    let parts:Vec<_>=entry.path.split('/').collect();
-    if parts.len()!=3||parts[0]!="iscsi"||
-       parts[1].len()>512||!parts[1].bytes().all(|b|b.is_ascii_hexdigit())||
-       !parts[2].starts_with("lun_")||!parts[2].ends_with(".raw"){
-        return Err("Encrypted backup is not an attested iSCSI LUN image".into());
-    }
-    let count=store.restore(key,id,None,dest)?;
-    if count!=1{return Err("iSCSI offline restore missing raw member".into());}
-    Ok(Receipt{provider:"iscsi",backup_id:id.to_owned(),
-        target_iqn:String::from_utf8(hex::decode(parts[1])?)?,lun:parts[2][4..parts[2].len()-4].parse()?,
-        bytes:entry.bytes,encrypted:true,verified:true,
-        create_only_local_image:true,iscsi_lun_restore_certified:false})
-}
+// Terminal source-compatible entrypoints. Only the transport attestation
+// needed by the separate pinned device type remains in the core.
+pub fn backup(_: &Snapshot,_:&Path,_:&Path,_:&str)->Result<Receipt>{Err(RETIRED.into())}
+pub fn restore_new_local(_: &Path,_:&Path,_:&str,_:&Path)->Result<Receipt>{Err(RETIRED.into())}
 #[cfg(test)]
 mod tests{
     use super::*;
@@ -192,7 +113,7 @@ mod tests{
         let c=Snapshot{device:"/tmp/fake".into(),target_iqn:"iqn.2026-11.test:target".into(),
             lun:0,expected_serial:"SERIAL1".into(),bytes:4096,sha256:"a".repeat(64)};
         assert!(c.validate().is_err());
-        assert!(validate_kernel(&c).is_err());
+        assert!(validate_kernel_mode(&c,true).is_err());
         assert!(restore_new_local(Path::new("/nonexistent"),Path::new("/none"),
             "invalid",Path::new("/")).is_err());
     }

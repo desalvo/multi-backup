@@ -33,6 +33,15 @@ for id in iscsi fc lvm nvmeof;do
    grep -Fq 'Static SAN archive execution retired' "$W/retired.log"
  done
  test ! -e "$W/retired-$id"
+ if test "$id" = iscsi || test "$id" = nvmeof;then
+  reason="Static iSCSI image execution retired";test "$id" != nvmeof || reason="Static NVMe image execution retired"
+  for op in snapshot-backup restore-image;do
+   if test "$op" = snapshot-backup;then args=(--snapshot-json "$W/missing" --label retired);else args=(--id "$(printf '%064d' 0)" --destination "$W/retired-image-$id");fi
+   if "$CLI" plugins "$id-$op" --root "$W/missing-store" --identity "$W/missing-key" "${args[@]}" >"$W/retired.log" 2>&1;then echo "FAIL static image $id $op";exit 1;fi
+   grep -Fq "$reason" "$W/retired.log"
+  done
+  test ! -e "$W/missing-store" && test ! -e "$W/retired-image-$id"
+ fi
  for role in b-out r-in r-out;do if mb_task "$role" '{}' >/dev/null 2>&1;then echo "FAIL missing request $id $role";exit 1;fi;done
  if mb_task r-out "$(jq -n --arg r "$W/store" --arg k "$W/key" --arg d "$LOOP" --arg id "$(printf '%064d' 0)" '{root:$r,identity:$k,id:$id,destination:$d,confirm:"WRONG"}')" >/dev/null 2>&1;then echo "FAIL raw target $id";exit 1;fi
 done

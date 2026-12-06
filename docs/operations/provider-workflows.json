@@ -405,19 +405,17 @@
   "iscsi": {
     "it": {
       "source": "LUN RO dedicata TGT Linux, IQN/LUN/WWID/dimensione/hash attestati. r344: modulo dinamico firmato Linux con profili privati, attestazione nativa del trasporto e identità separate dallo store.",
-      "backup": "Backup snapshot RO; deposito ciphertext su mount ext4 di LUN dedicata e pinning identità. B-In snapshot nativo nello store cifrato; B-Out archivio age su mount attestato con conferma NEW-BLOCK-ARCHIVE:provider:mount/name. Task firmati B-In/B-Out/R-In: max_transfer_bps positivo facoltativo. B-Out esclusivamente tramite modulo firmato; comandi statici di archivio ritirati.",
-      "restore": "Recupera immagine offline o crea nuova LUN TGT isolata e verifica byte; mai scrivere LUN sorgente. R-In NEW-BLOCK-RECOVERY:provider:destination, R-Out NEW-BLOCK-IMAGE:provider:destination verso nuova directory offline; il bridge non scrive su device raw e non certifica il cluster. R-In esclusivamente tramite modulo firmato; recupero raw distinto resta disponibile.",
+      "backup": "Backup snapshot RO; deposito ciphertext su mount ext4 di LUN dedicata e pinning identità. B-In snapshot nativo nello store cifrato; B-Out archivio age su mount attestato con conferma NEW-BLOCK-ARCHIVE:provider:mount/name. Task firmati B-In/B-Out/R-In: max_transfer_bps positivo facoltativo. B-Out esclusivamente tramite modulo firmato; comandi statici di archivio ritirati. B-In esclusivamente tramite modulo firmato; snapshot statico ritirato.",
+      "restore": "Recupera immagine offline o crea nuova LUN TGT isolata e verifica byte; mai scrivere LUN sorgente. R-In NEW-BLOCK-RECOVERY:provider:destination, R-Out NEW-BLOCK-IMAGE:provider:destination verso nuova directory offline; il bridge non scrive su device raw e non certifica il cluster. R-In esclusivamente tramite modulo firmato; recupero raw distinto resta disponibile. R-Out offline esclusivamente tramite modulo firmato; creazione/ripristino raw distinto ancora statico.",
       "retention": "Retention store e ricevute; dismettere LUN solo con procedura SAN separata."
     },
     "en": {
       "source": "Dedicated Linux TGT RO LUN, pinned IQN/LUN/WWID/size/hash. r344: signed Linux dynamic module with private profiles, native transport attestation and credentials separate from store.",
-      "backup": "Back up RO snapshot; ciphertext output on dedicated ext4 LUN mount with identity pinning. B-In native snapshot into encrypted store; B-Out age archive on attested mount with NEW-BLOCK-ARCHIVE:provider:mount/name confirmation. Signed B-In/B-Out/R-In tasks accept optional positive max_transfer_bps. B-Out through the approved signed module only; static archive commands retired.",
-      "restore": "Recover offline image or create new isolated TGT LUN and verify bytes; never write source LUN. R-In NEW-BLOCK-RECOVERY:provider:destination, R-Out NEW-BLOCK-IMAGE:provider:destination into new offline directory; bridge never writes raw devices and does not certify cluster safety. R-In through the approved signed module only; separate raw recovery remains available.",
+      "backup": "Back up RO snapshot; ciphertext output on dedicated ext4 LUN mount with identity pinning. B-In native snapshot into encrypted store; B-Out age archive on attested mount with NEW-BLOCK-ARCHIVE:provider:mount/name confirmation. Signed B-In/B-Out/R-In tasks accept optional positive max_transfer_bps. B-Out through the approved signed module only; static archive commands retired. B-In through the approved signed module only; static snapshot retired.",
+      "restore": "Recover offline image or create new isolated TGT LUN and verify bytes; never write source LUN. R-In NEW-BLOCK-RECOVERY:provider:destination, R-Out NEW-BLOCK-IMAGE:provider:destination into new offline directory; bridge never writes raw devices and does not certify cluster safety. R-In through the approved signed module only; separate raw recovery remains available. Offline R-Out through the approved signed module only; distinct raw provisioning/restore remains static.",
       "retention": "Store retention and receipts; retire LUNs only via separate SAN procedure."
     },
     "commands": [
-      "iscsi-snapshot-backup",
-      "iscsi-restore-image",
       "iscsi-restore-new-tgt",
       "dynamic-install",
       "dynamic-execute"
@@ -468,19 +466,17 @@
   "nvmeof": {
     "it": {
       "source": "Namespace NVMe/TCP RO, NQN/NSID/WWID/bytes/hash; singolo controller. r344: modulo dinamico firmato Linux con profili privati, attestazione nativa del trasporto e identità separate dallo store.",
-      "backup": "Backup snapshot namespace attestato; deposito su ext4 montato e pinning identità. B-In snapshot nativo nello store cifrato; B-Out archivio age su mount attestato con conferma NEW-BLOCK-ARCHIVE:provider:mount/name. Task firmati B-In/B-Out/R-In: max_transfer_bps positivo facoltativo. B-Out esclusivamente tramite modulo firmato; comandi statici di archivio ritirati.",
-      "restore": "Recupera immagine offline o namespace vuoto isolato con conferma esatta e readback; no RDMA/FC. R-In NEW-BLOCK-RECOVERY:provider:destination, R-Out NEW-BLOCK-IMAGE:provider:destination verso nuova directory offline; il bridge non scrive su device raw e non certifica il cluster. R-In esclusivamente tramite modulo firmato; recupero raw distinto resta disponibile.",
+      "backup": "Backup snapshot namespace attestato; deposito su ext4 montato e pinning identità. B-In snapshot nativo nello store cifrato; B-Out archivio age su mount attestato con conferma NEW-BLOCK-ARCHIVE:provider:mount/name. Task firmati B-In/B-Out/R-In: max_transfer_bps positivo facoltativo. B-Out esclusivamente tramite modulo firmato; comandi statici di archivio ritirati. B-In esclusivamente tramite modulo firmato; snapshot statico ritirato.",
+      "restore": "Recupera immagine offline o namespace vuoto isolato con conferma esatta e readback; no RDMA/FC. R-In NEW-BLOCK-RECOVERY:provider:destination, R-Out NEW-BLOCK-IMAGE:provider:destination verso nuova directory offline; il bridge non scrive su device raw e non certifica il cluster. R-In esclusivamente tramite modulo firmato; recupero raw distinto resta disponibile. R-Out offline esclusivamente tramite modulo firmato; creazione/ripristino raw distinto ancora statico.",
       "retention": "Retention store; namespace cleanup separato, non automatizzare provisioning."
     },
     "en": {
       "source": "RO NVMe/TCP namespace, NQN/NSID/WWID/bytes/hash; single controller. r344: signed Linux dynamic module with private profiles, native transport attestation and credentials separate from store.",
-      "backup": "Back up attested namespace snapshot; output to pinned ext4 mount. B-In native snapshot into encrypted store; B-Out age archive on attested mount with NEW-BLOCK-ARCHIVE:provider:mount/name confirmation. Signed B-In/B-Out/R-In tasks accept optional positive max_transfer_bps. B-Out through the approved signed module only; static archive commands retired.",
-      "restore": "Recover offline image or isolated blank namespace with exact confirmation and readback; no RDMA/FC. R-In NEW-BLOCK-RECOVERY:provider:destination, R-Out NEW-BLOCK-IMAGE:provider:destination into new offline directory; bridge never writes raw devices and does not certify cluster safety. R-In through the approved signed module only; separate raw recovery remains available.",
+      "backup": "Back up attested namespace snapshot; output to pinned ext4 mount. B-In native snapshot into encrypted store; B-Out age archive on attested mount with NEW-BLOCK-ARCHIVE:provider:mount/name confirmation. Signed B-In/B-Out/R-In tasks accept optional positive max_transfer_bps. B-Out through the approved signed module only; static archive commands retired. B-In through the approved signed module only; static snapshot retired.",
+      "restore": "Recover offline image or isolated blank namespace with exact confirmation and readback; no RDMA/FC. R-In NEW-BLOCK-RECOVERY:provider:destination, R-Out NEW-BLOCK-IMAGE:provider:destination into new offline directory; bridge never writes raw devices and does not certify cluster safety. R-In through the approved signed module only; separate raw recovery remains available. Offline R-Out through the approved signed module only; distinct raw provisioning/restore remains static.",
       "retention": "Store retention; separate namespace cleanup, no automatic provisioning."
     },
     "commands": [
-      "nvmeof-snapshot-backup",
-      "nvmeof-restore-image",
       "nvmeof-restore-blank-namespace",
       "dynamic-install",
       "dynamic-execute"
