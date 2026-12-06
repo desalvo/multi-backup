@@ -1,3 +1,8 @@
+## r455 — restore hardened HTTP admission contract
+
+- r453 seven failed workflows; checked MongoDB, FTPS, Dovecot, OpenSSH and Azurite job logs all report hardened server expected 422 got 400 after r452 introduced a second preflight confirmation check. Preserve old semantic 422 for a validly formed but missing/unprovisioned or stale task confirmation, keep 400 for malformed invocation, 403 for authorization, 409 for replay/busy. Both preflight and execution call one confirmation validator, execution still re-reads configuration and verifies request/module pins. No worker launched on early rejection; audit failure recorded. Existing independent acceptance assertions unchanged. Extend unit test for valid, wrong, unknown and changed revision. Exact CI required.
+- No new bridge retirement, production qualification or replacement of historical evidence pins. Includes r454 partitioned telemetry and bounded lock waits; no full-task or all-provider certification.
+
 ## r454 — finite storage contention and partitioned current-task telemetry
 
 - Introduce configurable local lock and bandwidth-reservation deadlines via MULTI_BACKUP_LOCK_TIMEOUT_SECONDS (default 30, range 1..1800). Signed broker propagates bounded operator value, no larger than task deadline. Replace four blocking exclusive acquisitions in encrypted store and bound shared upload quota waiting without stealing leases or loosening aggregate rate. Kernel-blocked filesystem I/O and worker-tree cleanup remain separately constrained; no guarantee of interrupting uninterruptible I/O. Two regression tests.

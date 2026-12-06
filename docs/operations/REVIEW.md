@@ -82,3 +82,7 @@ EN: Current signed PBS/PVE acquisition and chunk-store restore emit numeric phas
 ## r454 — partitioned live progress / progresso partizionato
 
 EN: MULTI_BACKUP_LOCK_TIMEOUT_SECONDS defaults to 30 (1..1800), propagated into signed workers and bounded by their task timeout. Local storage and aggregate bandwidth wait are finite; no lease theft. AFS/iCloud reads track two actual independent passes; mounted reserved publication is a distinct byte-counted phase. Atomic unique worker partitions prevent cumulative double counting. IT: timeout lock e attesa banda locale configurabile, predefinito 30 secondi; nessun furto di lease. AFS/iCloud misurano entrambe le letture reali; pubblicazione riservata dei filesystem è una fase separata. Contatori atomici per partizioni univoche, senza doppi conteggi. Altre fasi, cluster e qualificazione esatta ancora da completare.
+
+## r455 — hardened HTTP confirmation / conferma HTTP
+
+EN: Valid HTTP with missing/stale task confirmation is rejected as 422 before execution; malformed invocation 400, unauthorized 403, replay/busy 409. Same revision validator used at preflight and fresh execution admission; original lab checks remain unchanged. IT: richiesta HTTP valida ma conferma task mancante/obsoleta rifiutata con 422, prima dell'esecuzione; invocazione malformata 400, non autorizzato 403, replay/occupato 409. Validatore unico, controlli originali invariati.

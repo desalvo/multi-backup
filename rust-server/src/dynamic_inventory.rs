@@ -233,11 +233,18 @@ pub async fn tasks(State(state):State<AppState>,headers:HeaderMap)->Response{
         _=>secure_headers(StatusCode::SERVICE_UNAVAILABLE)
     }
 }
+// A syntactically valid but unprovisioned or stale confirmation is a
+// semantic admission rejection (422), not malformed HTTP input (400).
+fn confirmed_task<'a>(file:&'a TaskFile,id:&str,confirmation:&str)->std::result::Result<(&'a Task,String),StatusCode>{
+    let t=file.tasks.get(id).ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+    let revision=t.revision(id);
+    if confirmation!=format!("RUN:{id}:{revision}"){return Err(StatusCode::UNPROCESSABLE_ENTITY);}
+    Ok((t,revision))
+}
 fn run_task(service:&TaskService,registry:&Registry,id:&str,confirmation:&str)->Result<serde_json::Value>{
     if !token(id)||!canonical_file(&service.host){return Err("Invalid configured task".into());}
     let file=load_tasks(&service.config)?;
-    let t=file.tasks.get(id).ok_or("Task not provisioned")?;
-    if confirmation!=format!("RUN:{id}:{}",t.revision(id)){return Err("Task revision confirmation mismatch".into());}
+    let (t,_)=confirmed_task(&file,id,confirmation).map_err(|_|"Task not provisioned or revision confirmation mismatch")?;
     let request=t.request_bytes()?;
     registry.execute_pinned(&t.plugin,Role::parse(&t.role).ok_or("Invalid role")?,&service.host,
         &request,Duration::from_secs(t.timeout_seconds),&t.digest)
@@ -271,9 +278,13 @@ pub async fn run(State(state):State<AppState>,headers:HeaderMap,Path(id):Path<St
             return (StatusCode::CONFLICT,None);
         }
         let Ok(config)=load_tasks(&service.config) else{return (StatusCode::SERVICE_UNAVAILABLE,None);};
-        let Some(task)=config.tasks.get(&id) else{return (StatusCode::BAD_REQUEST,None);};
-        let revision=task.revision(&id);
-        if body.confirm!=format!("RUN:{id}:{revision}"){return (StatusCode::BAD_REQUEST,None);}
+        let (task,revision)=match confirmed_task(&config,&id,&body.confirm){
+            Ok(v)=>v,
+            Err(status)=>{
+                audit_actor(&state.0,"external_plugin_task_failed",&actor.user);
+                return (status,None);
+            }
+        };
         let estimate=previous_duration(&service.journal,&id,&revision);
         if journal_begin(&service.journal,&job,&id,&revision).is_err(){return (StatusCode::SERVICE_UNAVAILABLE,None);}
         let started=Instant::now();
@@ -379,8 +390,15 @@ mod tests{
         assert_eq!(&*task.request_bytes().unwrap(),body);
         let public=public_tasks(&file).to_string();
         assert!(!public.contains("private-request")&&!public.contains("not-public")&&!public.contains(&task.request_sha256));
-        let rev=task.revision("test");value["tasks"]["test"]["timeout_seconds"]=json!(11);write(&value);
-        assert_ne!(load_tasks(&config).unwrap().tasks["test"].revision("test"),rev);
+        let rev=task.revision("test");
+        let confirm=format!("RUN:test:{rev}");
+        assert!(confirmed_task(&file,"test",&confirm).is_ok());
+        assert_eq!(confirmed_task(&file,"test","wrong").err(),Some(StatusCode::UNPROCESSABLE_ENTITY));
+        assert_eq!(confirmed_task(&file,"unknown",&confirm).err(),Some(StatusCode::UNPROCESSABLE_ENTITY));
+        value["tasks"]["test"]["timeout_seconds"]=json!(11);write(&value);
+        let changed=load_tasks(&config).unwrap();
+        assert_ne!(changed.tasks["test"].revision("test"),rev);
+        assert_eq!(confirmed_task(&changed,"test",&confirm).err(),Some(StatusCode::UNPROCESSABLE_ENTITY));
         std::fs::write(&request,b"tamper").unwrap();assert!(task.request_bytes().is_err());
         value["tasks"]["test"]["role"]=json!("admin");write(&value);assert!(load_tasks(&config).is_err());
         assert!(!token("../test")&&!token("a/b")&&!token(""));
