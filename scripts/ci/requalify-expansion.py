@@ -48,6 +48,8 @@ def pins_match(pins,source):
     return bool(pins) and all(source.get(k)==v for k,v in pins.items())
 
 def marker_lines(raw):
+    # Preserve the Actions group prefix as proof this is a runner step header,
+    # not a line of echoed shell source. Do not remove arbitrary group markers.
     return {STAMP.sub("",ANSI.sub("",line)).strip() for line in raw.splitlines()}
 
 def has_marker(lines,marker):
@@ -56,7 +58,7 @@ def has_marker(lines,marker):
     if marker.startswith("Run "):
         # The runner's actual step-start line, not arbitrary shell code or
         # an echoed PASS statement. A completed successful job is also required.
-        return any(s==marker or s.startswith(marker+" ") for s in lines)
+        return any(s=="##[group]"+marker or s.startswith("##[group]"+marker+" ") for s in lines)
     if re.fullmatch(r"[a-z0-9_]+",marker):
         return any(re.fullmatch(r"test (?:[A-Za-z0-9_]+::)*"+re.escape(marker)+r" \.\.\. ok",s) for s in lines)
     return False

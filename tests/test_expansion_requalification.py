@@ -14,6 +14,11 @@ class Qualification(unittest.TestCase):
         self.assertFalse(m.has_marker({"test tests::guard ... FAILED"},"guard"))
         self.assertTrue(m.has_marker({"test tests::guard ... ok"},"guard"))
         self.assertFalse(m.has_marker({"echo 'Run cargo test'"},"Run cargo test"))
+        self.assertFalse(m.has_marker({"Run cargo test"},"Run cargo test"))
+        self.assertTrue(m.has_marker(m.marker_lines("2026-12-06T10:00:00.123Z ##[group]Run cargo test --locked"),"Run cargo test"))
+        self.assertFalse(m.has_marker({"##[group]Run cargo tests"},"Run cargo test"))
+        self.assertFalse(m.has_marker({"PASS real; unexpected scope"},"PASS real"))
+        self.assertTrue(m.has_marker({"PASS real; not production"},"PASS real; not production"))
     def test_pins_and_workflow(self):
         self.assertTrue(m.pins_match({"a":"x"},{"a":"x","b":"z"}))
         self.assertFalse(m.pins_match({"a":"x"},{"a":"y"}))
