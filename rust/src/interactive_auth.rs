@@ -3,7 +3,12 @@
 //! adapter must validate the provider response and the caller's authority
 //! before recording verification or consuming a challenge. No secret,
 //! provider token, password, OTP, URL or persistent resume data is stored.
+//! OAuth PKCE verifiers are transient, zeroized on drop and never persisted.
 use crate::dynamic_task::Role;
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+use ring::hmac;
+use sha2::{Digest, Sha256};
+use zeroize::Zeroizing;
 use rand::{rngs::OsRng, RngCore};
 use std::{collections::HashMap, time::{Duration, Instant}};
 
@@ -40,8 +45,49 @@ pub enum State { WaitingForUser, ProviderVerified }
 pub enum Error {
     InvalidBinding, InvalidLifetime, AlreadyPending, Capacity,
     RandomUnavailable, UnknownOrWrongBinding, Expired, InvalidTransition,
+    InvalidCallbackState,
 }
-struct Entry { binding: Binding, deadline: Instant, state: State }
+struct Entry {
+    binding: Binding, deadline: Instant, state: State, oauth: Option<OAuthPhase>,
+}
+const STATE_CONTEXT: &[u8] = b"multi-backup-oauth-state-v1";
+
+/// Authorization request parameters safe to send to the provider's approved
+/// HTTPS authorization endpoint. This does not select or validate endpoints.
+pub struct OAuthStart {
+    pub id: ChallengeId,
+    pub state: String,
+    pub code_challenge: String,
+}
+struct OAuthPending {
+    state_key: hmac::Key,
+    verifier: Zeroizing<String>,
+}
+enum OAuthPhase { Awaiting(OAuthPending), CallbackClaimed }
+fn random_32() -> Result<Zeroizing<[u8; 32]>, Error> {
+    let mut bytes = Zeroizing::new([0; 32]);
+    OsRng.try_fill_bytes(&mut bytes[..]).map_err(|_| Error::RandomUnavailable)?;
+    Ok(bytes)
+}
+fn challenge_s256(verifier: &str) -> String {
+    URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()))
+}
+impl OAuthPending {
+    fn new() -> Result<Self, Error> {
+        let state_key = hmac::Key::new(hmac::HMAC_SHA256, &random_32()?[..]);
+        let verifier = Zeroizing::new(URL_SAFE_NO_PAD.encode(&random_32()?[..]));
+        Ok(Self { state_key, verifier })
+    }
+    fn state(&self) -> String {
+        URL_SAFE_NO_PAD.encode(hmac::sign(&self.state_key, STATE_CONTEXT).as_ref())
+    }
+    fn verify_state(&self, state: &str) -> Result<(), Error> {
+        if state.len() != 43 { return Err(Error::InvalidCallbackState); }
+        let bytes = URL_SAFE_NO_PAD.decode(state).map_err(|_| Error::InvalidCallbackState)?;
+        hmac::verify(&self.state_key, STATE_CONTEXT, &bytes)
+            .map_err(|_| Error::InvalidCallbackState)
+    }
+}
 
 /// Volatile only. Restart invalidates all challenges; never restore a waiting
 /// or verified challenge from a persisted scheduler checkpoint. External
@@ -65,8 +111,40 @@ impl Broker {
         rng.try_fill_bytes(&mut bytes).map_err(|_| Error::RandomUnavailable)?;
         let id = ChallengeId(bytes);
         if self.entries.contains_key(&id) { return Err(Error::RandomUnavailable); }
-        self.entries.insert(id, Entry { binding, deadline, state: State::WaitingForUser });
+        self.entries.insert(id, Entry { binding, deadline, state: State::WaitingForUser, oauth: None });
         Ok(id)
+    }
+
+    /// Start an OAuth authorization-code flow with independent state and S256
+    /// PKCE entropy. A trusted adapter must use registered redirects, an
+    /// approved provider endpoint and validate issuer/token response.
+    pub fn issue_oauth(&mut self, binding: Binding, ttl: Duration) -> Result<OAuthStart, Error> {
+        let pending = OAuthPending::new()?;
+        let state = pending.state();
+        let code_challenge = challenge_s256(&pending.verifier);
+        let id = self.issue(binding, ttl)?;
+        self.entries.get_mut(&id).ok_or(Error::UnknownOrWrongBinding)?.oauth =
+            Some(OAuthPhase::Awaiting(pending));
+        Ok(OAuthStart { id, state, code_challenge })
+    }
+
+    /// Validate callback correlation and release the verifier exactly once to
+    /// the trusted adapter for token exchange. Does not verify a token or
+    /// authorize a job. A failed exchange requires a new challenge; never
+    /// reissue the verifier or retry the callback.
+    pub fn claim_oauth_callback(&mut self, id: ChallengeId, binding: &Binding, state: &str)
+        -> Result<Zeroizing<String>, Error> {
+        let entry = self.checked(id, binding)?;
+        if entry.state != State::WaitingForUser { return Err(Error::InvalidTransition); }
+        match &entry.oauth {
+            Some(OAuthPhase::Awaiting(pending)) => pending.verify_state(state)?,
+            _ => return Err(Error::InvalidTransition),
+        }
+        let entry = self.entries.get_mut(&id).ok_or(Error::UnknownOrWrongBinding)?;
+        match entry.oauth.replace(OAuthPhase::CallbackClaimed) {
+            Some(OAuthPhase::Awaiting(pending)) => Ok(pending.verifier),
+            _ => Err(Error::InvalidTransition),
+        }
     }
 
     fn checked(&self, id: ChallengeId, binding: &Binding) -> Result<&Entry, Error> {
@@ -84,7 +162,8 @@ impl Broker {
     /// the provider response, exact transaction and authenticated principal.
     /// This method does not perform that validation itself.
     pub fn record_provider_verified(&mut self, id: ChallengeId, binding: &Binding) -> Result<(), Error> {
-        if self.checked(id, binding)?.state != State::WaitingForUser {
+        let entry = self.checked(id, binding)?;
+        if entry.state != State::WaitingForUser || matches!(&entry.oauth, Some(OAuthPhase::Awaiting(_))) {
             return Err(Error::InvalidTransition);
         }
         self.entries.get_mut(&id).ok_or(Error::UnknownOrWrongBinding)?.state = State::ProviderVerified;
@@ -207,4 +286,53 @@ mod tests {
         assert_eq!(broker.reap_expired(), MAX_PENDING);
         assert!(broker.issue(binding("extra"), TTL).is_ok());
     }
+    #[test]
+    fn pkce_rfc7636_s256_vector() {
+        assert_eq!(challenge_s256("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
+            "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
+    }
+
+    #[test]
+    fn oauth_callback_requires_exact_binding_state_and_one_use() {
+        let mut broker = Broker::default();
+        let b = binding("job");
+        let flow = broker.issue_oauth(b.clone(), TTL).unwrap();
+        assert_eq!(flow.state.len(), 43);
+        assert_eq!(flow.code_challenge.len(), 43);
+        assert_eq!(broker.record_provider_verified(flow.id, &b), Err(Error::InvalidTransition));
+        assert!(matches!(broker.claim_oauth_callback(flow.id, &binding("other"), &flow.state), Err(Error::UnknownOrWrongBinding)));
+        assert!(matches!(broker.claim_oauth_callback(flow.id, &b, "wrong"), Err(Error::InvalidCallbackState)));
+        assert!(matches!(broker.claim_oauth_callback(flow.id, &b, &"A".repeat(43)), Err(Error::InvalidCallbackState)));
+        let verifier = broker.claim_oauth_callback(flow.id, &b, &flow.state).unwrap();
+        assert_eq!(challenge_s256(&verifier), flow.code_challenge);
+        assert!(matches!(broker.claim_oauth_callback(flow.id, &b, &flow.state), Err(Error::InvalidTransition)));
+        assert_eq!(broker.consume(flow.id, &b), Err(Error::InvalidTransition));
+        broker.record_provider_verified(flow.id, &b).unwrap();
+        broker.consume(flow.id, &b).unwrap();
+    }
+
+    #[test]
+    fn independent_oauth_transactions_and_expiry() {
+        let mut broker = Broker::default();
+        let a = binding("a");
+        let b = binding("b");
+        let first = broker.issue_oauth(a.clone(), TTL).unwrap();
+        let second = broker.issue_oauth(b.clone(), TTL).unwrap();
+        assert_ne!(first.state, second.state);
+        assert_ne!(first.code_challenge, second.code_challenge);
+        assert!(matches!(broker.claim_oauth_callback(second.id, &b, &first.state), Err(Error::InvalidCallbackState)));
+        broker.entries.get_mut(&first.id).unwrap().deadline = Instant::now();
+        assert!(matches!(broker.claim_oauth_callback(first.id, &a, &first.state), Err(Error::Expired)));
+        broker.cancel(second.id, &b).unwrap();
+        assert!(matches!(broker.claim_oauth_callback(second.id, &b, &second.state), Err(Error::UnknownOrWrongBinding)));
+    }
+
+    #[test]
+    fn generic_challenge_cannot_supply_oauth_verifier() {
+        let mut broker = Broker::default();
+        let b = binding("job");
+        let id = broker.issue(b.clone(), TTL).unwrap();
+        assert!(matches!(broker.claim_oauth_callback(id, &b, &"A".repeat(43)), Err(Error::InvalidTransition)));
+    }
+
 }

@@ -1,3 +1,9 @@
+## r448 — OAuth PKCE correlation and strict SAN preflight
+
+- r447 Rust focused, real iSCSI and trigger policy PASS; all 16 new tests and eight PDF generation/layout steps passed, but the documentation gate failed on a literal string check for generic FC write_blank. Recognize actual declaration names with ordinary/generic syntax, preserve exact per-unit expected operations and add five positive/negative tests. Move compiled catalog and exact evidence/structural preflight ahead of expensive PDF generation; retain final publication checks.
+- Extend volatile interactive-auth lifecycle with independent random OAuth state (HMAC verification), S256 PKCE, transient zeroized verifier, exact binding, one-shot callback claim, expiry and cancellation. Prevent provider-verified bookkeeping before OAuth callback claim; no verification or grant implied by callback. Add four tests including RFC 7636 vector. Provider endpoint/issuer verification, actual token exchange, device flow, secure credential storage, scheduler/IPC/UI remain pending. No new dependencies or change to provider execution paths.
+- No new bridge retirement, production qualification or release. 67/90 static-free, 280/284 admitted, 160/284 scoped READY, 90 expansion Preview, zero production-qualified modules. Exact r448 CI required.
+
 ## r447 — interactive authentication lifecycle and early evidence consistency
 
 - Add native in-memory, bounded interactive-auth lifecycle with cryptographically random challenge identifiers, exact principal/job/provider/role binding, monotonic expiry, duplicate prevention, cancellation, single-use completion and restart invalidation. Stores no secrets and returns no authorization grant. Six unit tests. Provider-response verification, token vault, authenticated IPC, scheduler/UI integration, real OAuth/MFA acceptance and restart-safe job checkpoints are still pending; no usable MFA flow or unattended claim.

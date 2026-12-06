@@ -51,8 +51,19 @@ jobs:
           fetch-depth: 0
       - name: Check Preview references before expensive builds
         run: python3 -m unittest discover -s tests -p test_preview_evidence_consistency.py -v
+      - name: Check signed SAN declaration scope
+        run: python3 -m unittest discover -s tests -p test_san_raw_scope.py -v
       - name: Test interactive authentication lifecycle
         run: cargo test --locked --manifest-path rust/Cargo.toml --lib interactive_auth::tests
+      - name: Compile exact native provider catalog
+        run: |
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+          rust/target/debug/multi-backup-native plugins list --json > /tmp/mb-compiled-catalog.json
+      - name: Preflight strict structural migration and exact evidence
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/check-provider-expansion.py --catalog /tmp/mb-compiled-catalog.json --out /tmp/mb-expansion-preflight
+          python3 scripts/ci/check-dynamic-migration.py --catalog /tmp/mb-compiled-catalog.json
       - name: Prepare PDF renderer
         run: |
           sudo apt-get update -qq
@@ -64,10 +75,6 @@ jobs:
         run: |
           python3 -m unittest discover -s tests -p test_post_rc_roadmap.py -v
           .docs-venv/bin/python -m unittest discover -s tests -p test_document_build_identity.py -v
-      - name: Compile exact native provider catalog
-        run: |
-          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
-          rust/target/debug/multi-backup-native plugins list --json > /tmp/mb-compiled-catalog.json
       - name: Capture actual desktop and server frontend from this exact checkout
         run: |
           set -euo pipefail

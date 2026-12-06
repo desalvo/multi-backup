@@ -47,6 +47,22 @@ def validate_preview_labels(actual, expansion):
     if not set(expansion_by_id).issubset(seen):
         raise ValueError("Missing expansion providers in migration manifest")
 
+def validate_san_raw_declarations(unit, source):
+    """Recognize ordinary and generic Rust declarations, not call sites."""
+    import re
+    expected = {
+        "fc_snapshot": {"restore_blank_lun", "write_blank"},
+        "nvmeof_snapshot": {"restore_blank_namespace"},
+        "lvm_snapshot": {"restore_new_lv"},
+    }
+    names = ("restore_blank_lun", "restore_blank_namespace", "restore_new_lv", "write_blank")
+    # Match the declaration name and either the parameter list or the generic
+    # list. Do not parse generic bounds (which may contain nested angle brackets).
+    found = {name for name in names if re.search(
+        r"(?m)^\s*(?:pub(?:\([^\n]*?\))?\s+)?fn\s+" + name + r"\s*(?:<|\()", source)}
+    if found != expected.get(unit, set()):
+        raise ValueError(f"{unit}: raw declarations expected {sorted(expected.get(unit, set()))}, found {sorted(found)}")
+
 def main():
     # This gate uses assertions as mandatory security checks. Never allow -O
     # or PYTHONOPTIMIZE to silently remove them.
@@ -269,9 +285,7 @@ def main():
     for unit in units:
         src=(san/(unit+".rs")).read_text()
         assert "multi_backup_core::"+unit not in signed
-        expected_raw={"fc_snapshot":("pub fn restore_blank_lun(","fn write_blank("),"nvmeof_snapshot":("pub fn restore_blank_namespace(",),"lvm_snapshot":("pub fn restore_new_lv(",)}
-        tokens=("pub fn restore_blank_lun(", "pub fn restore_blank_namespace(", "pub fn restore_new_lv(", "fn write_blank(")
-        assert all((token in src)==(token in expected_raw.get(unit,())) for token in tokens)
+        validate_san_raw_declarations(unit, src)
     assert 'raw-restore-v1' in signed and 'r-out-raw' in (ROOT/"rust/src/dynamic_plugins.rs").read_text()
     assert 'authorize_operation(plugin,role,request,expected_digest.is_some())' in (ROOT/"rust/src/dynamic_plugins.rs").read_text()
     for provider in ("iscsi","fc","lvm","nvmeof"):
