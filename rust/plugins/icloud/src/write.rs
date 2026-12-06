@@ -7,7 +7,7 @@ use crate::guards as icloud_drive;
 use serde::Deserialize;
 use serde_json::{json,Value};
 use sha2::{Digest,Sha256};
-use std::{fs::{self,File},io::Read,os::unix::fs::PermissionsExt,path::{Path,PathBuf},process::{Command,Stdio}};
+use std::{fs::{self},io::Read,os::unix::fs::PermissionsExt,path::{Path,PathBuf},process::{Command,Stdio}};
 use zeroize::Zeroizing;
 const CLEAR:u64=8*1024*1024;
 const CIPHER:u64=16*1024*1024;
@@ -110,42 +110,31 @@ impl Transport for Rclone<'_>{
   let status=child.wait()?;checked?;if !status.success(){return Err("Independent iCloud readback failed".into());}Ok(())
  }
 }
-fn attempt<T:Transport>(transport:&mut T,journal:&Path,name:&str,target:&str,data:&[u8],sha:&str)->Result<()>{
+fn attempt<T:Transport,F:FnOnce()->Result<()>>(transport:&mut T,journal:&crate::attempt_journal::Journal,name:&str,target:&str,data:&[u8],sha:&str,authority:F)->Result<()>{
  // The same exact remote target is never attempted twice in this journal,
  // including on ambiguous remote status or lost acknowledgement.
- c::private_dir(journal)?;
- let target_key=hash(target.to_ascii_lowercase().as_bytes());
- let claim=journal.join(format!("{target_key}.attempt"));
- let complete=journal.join(format!("{target_key}.complete"));
- c::absent(&claim)?;c::absent(&complete)?;
+ journal.available(target)?;
  if transport.names()?.iter().any(|n|n.eq_ignore_ascii_case(name)){
   return Err("Existing iCloud target; no write attempted".into());
  }
  // Persist claim before upload, not after. No automatic cleanup or retry.
- c::write_new(&claim,serde_json::to_string(&json!({"schema":1,"target":target,"sha256":sha,"bytes":data.len()}))?.as_bytes())?;
- File::open(journal)?.sync_all()?;
+ let claim=journal.claim(target,sha,data.len() as u64)?;
+ claim.recheck()?;
  transport.upload(target,data)?;
  let names=transport.names()?;
  if names.iter().filter(|n|n.eq_ignore_ascii_case(name)).count()!=1||
     !names.iter().any(|n|n==name){return Err("Uncertain iCloud target identity; inspect manually".into());}
  transport.read(target,data.len() as u64,sha)?;
  transport.read(target,data.len() as u64,sha)?;
- c::write_new(&complete,sha.as_bytes())?;File::open(journal)?.sync_all()?;Ok(())
+ authority()?;
+ claim.complete()
 }
 pub fn run(role:u32,body:&[u8])->Result<Value>{
  let r:Request=serde_json::from_slice(body)?;let p:Profile=c::profile(&r.profile)?;
  let (name,target)=valid(&p,&r,role)?;
- c::private_dir(&p.journal)?;let proof=c::ram_proof(&p.ram_stage)?;
- // A journal on the same RAM mount would lose its refusal record on reboot.
- let jm=fs::metadata(&p.journal)?;
- use std::os::unix::fs::MetadataExt;
- if jm.dev()==proof.0{return Err("Journal must be separate from RAM staging".into());}
- let mut find=Command::new("/usr/bin/findmnt");
- find.env_clear().env("PATH","/usr/bin:/bin").args(["-n","-T"]).arg(&p.journal).args(["-o","FSTYPE"]);
- let fs_type=c::run(find)?;
- if !matches!(std::str::from_utf8(&fs_type)?.trim(),"ext4"|"xfs"|"btrfs"){
-  return Err("Persistent local ext4, XFS or Btrfs journal required".into());
- }
+ let proof=c::ram_proof(&p.ram_stage)?;
+ let journal=crate::attempt_journal::Journal::open(&p.journal,proof.0)?;
+ journal.available(&target)?;
  let cfg=pinned(&p.config,65536,&p.config_sha256)?;
  let cipher=pinned(&r.archive,CIPHER,&r.cipher_sha256)?;
  if cipher.len() as u64!=r.cipher_bytes{return Err("Ciphertext length differs".into());}
@@ -163,11 +152,13 @@ pub fn run(role:u32,body:&[u8])->Result<Value>{
  let (data,digest)=if role==2{(cipher.as_slice(),cloud_drive::backup_digest(&r.cipher_sha256)?)}else{(plain.as_slice(),sha)};
  if c::ram_proof(&p.ram_stage)?!=proof{return Err("RAM stage changed".into());}
  let mut transport=Rclone{p:&p,config:&cfg};
- attempt(&mut transport,&p.journal,&name,&target,data,&digest)?;
- if c::ram_proof(&p.ram_stage)?!=proof{return Err("RAM stage changed after upload; inspect target".into());}
+ attempt(&mut transport,&journal,&name,&target,data,&digest,||{
+  if c::ram_proof(&p.ram_stage)?!=proof{return Err("RAM stage changed after upload; inspect target".into());}
+  Ok(())
+ })?;
  Ok(json!({"plugin":"icloud","direction":if role==2{"b-out"}else{"r-out"},"remote":target,
    "bytes":data.len(),"sha256":digest,"independent_remote_readback":true,
-   "exclusive_writer_attested":true,"provider_atomic_create":false,"stage":"candidate"}))
+   "exclusive_writer_attested":true,"persistent_attempt_journal":true,"provider_atomic_create":false,"stage":"candidate"}))
 }
 #[cfg(test)]mod tests{
  use super::*;
@@ -186,24 +177,34 @@ pub fn run(role:u32,body:&[u8])->Result<Value>{
   let d=tempfile::tempdir().unwrap();fs::set_permissions(d.path(),fs::Permissions::from_mode(0o700)).unwrap();
   let sha=hash(b"proof");
   let mut m=Mock::default();
-  attempt(&mut m,d.path(),"archive-a.age","icloud:backup/archive-a.age",b"proof",&sha).unwrap();
-  assert!(attempt(&mut m,d.path(),"archive-a.age","icloud:backup/archive-a.age",b"proof",&sha).is_err());
+  attempt(&mut m,&crate::attempt_journal::Journal::fixture(d.path()).unwrap(),"archive-a.age","icloud:backup/archive-a.age",b"proof",&sha,||Ok(())).unwrap();
+  assert!(attempt(&mut m,&crate::attempt_journal::Journal::fixture(d.path()).unwrap(),"archive-a.age","icloud:backup/archive-a.age",b"proof",&sha,||Ok(())).is_err());
   assert_eq!(m.writes,1);
   m.names.clear();
-  assert!(attempt(&mut m,d.path(),"archive-a.age","icloud:BACKUP/archive-a.age",b"proof",&sha).is_err());
+  assert!(attempt(&mut m,&crate::attempt_journal::Journal::fixture(d.path()).unwrap(),"archive-a.age","icloud:BACKUP/archive-a.age",b"proof",&sha,||Ok(())).is_err());
   assert_eq!(m.writes,1);
   m.fail=true;
-  assert!(attempt(&mut m,d.path(),"archive-b.age","icloud:backup/archive-b.age",b"proof",&sha).is_err());
+  assert!(attempt(&mut m,&crate::attempt_journal::Journal::fixture(d.path()).unwrap(),"archive-b.age","icloud:backup/archive-b.age",b"proof",&sha,||Ok(())).is_err());
   m.names.clear();m.fail=false;
-  assert!(attempt(&mut m,d.path(),"archive-b.age","icloud:backup/archive-b.age",b"proof",&sha).is_err());
+  assert!(attempt(&mut m,&crate::attempt_journal::Journal::fixture(d.path()).unwrap(),"archive-b.age","icloud:backup/archive-b.age",b"proof",&sha,||Ok(())).is_err());
   assert_eq!(m.writes,2);
   assert_eq!(fs::read_dir(d.path()).unwrap().count(),3);
  }
  #[test]fn casefold_collision_never_uploads(){
   let d=tempfile::tempdir().unwrap();fs::set_permissions(d.path(),fs::Permissions::from_mode(0o700)).unwrap();
   let mut m=Mock{names:vec!["ARCHIVE-A.AGE".into()],..Default::default()};
-  assert!(attempt(&mut m,d.path(),"archive-a.age","icloud:backup/archive-a.age",b"proof",&hash(b"proof")).is_err());
+  assert!(attempt(&mut m,&crate::attempt_journal::Journal::fixture(d.path()).unwrap(),"archive-a.age","icloud:backup/archive-a.age",b"proof",&hash(b"proof"),||Ok(())).is_err());
   assert_eq!(m.writes,0);assert_eq!(fs::read_dir(d.path()).unwrap().count(),0);
+ }
+ #[test]fn lost_authority_after_readback_keeps_attempt_without_completion(){
+  let d=tempfile::tempdir().unwrap();fs::set_permissions(d.path(),fs::Permissions::from_mode(0o700)).unwrap();
+  let j=crate::attempt_journal::Journal::fixture(d.path()).unwrap();
+  let mut m=Mock::default();
+  let sha=hash(b"proof");
+  assert!(attempt(&mut m,&j,"archive-a.age","icloud:backup/archive-a.age",b"proof",&sha,||Err("lost authority".into())).is_err());
+  assert_eq!(m.writes,1);assert_eq!(fs::read_dir(d.path()).unwrap().count(),1);
+  assert!(attempt(&mut m,&j,"archive-a.age","icloud:backup/archive-a.age",b"proof",&sha,||Ok(())).is_err());
+  assert_eq!(m.writes,1);
  }
  #[test]fn explicit_scope_and_nonce(){
   let mut p:Profile=serde_json::from_value(json!({"provider":"icloud","access":"archive-write","config":"/x/config","config_sha256":"a".repeat(64),"remote_parent":"icloud:backup","exclusive_writer_attested":true,"ram_stage":"/x/ram","journal":"/x/journal"})).unwrap();

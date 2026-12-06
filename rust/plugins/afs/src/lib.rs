@@ -8,6 +8,8 @@ type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 #[cfg(target_os="linux")]
 #[path="../../database-snapshot-common/linux.rs"]mod common;
 #[cfg(target_os="linux")]
+#[path="../../write-attempt-common/journal.rs"]mod attempt_journal;
+#[cfg(target_os="linux")]
 mod linux{
     use super::*;
     use crate::common as c;
@@ -21,7 +23,8 @@ mod linux{
     struct Profile{provider:String,access:String,cell:String,volume:String,volume_id:u32,
         mount:PathBuf,afs_id:u32,worker_uid:u32,identity_isolated_attested:bool,
         protected_transport_attested:bool,snapshot_attested:bool,
-        #[serde(default)]ram_stage:Option<PathBuf>}
+        #[serde(default)]ram_stage:Option<PathBuf>,
+        #[serde(default)]journal:Option<PathBuf>,#[serde(default)]exclusive_writer_attested:bool}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct Request{profile:PathBuf,filename:String,vnode:u32,unique:u32,bytes:u64,sha256:String,
         destination:PathBuf,recipient:Option<String>,identity:Option<PathBuf>}
@@ -38,8 +41,10 @@ mod linux{
            !c::safe_path(&p.mount)||!((p.mount.starts_with(&ro)&&p.mount!=ro)||(p.mount.starts_with(&rw)&&p.mount!=rw)){
             return Err("Explicit AFS volume, dedicated non-root identity, protected transport and consistency attestation required".into());
         }
-        if matches!(role,2|4)&&(!p.mount.starts_with(&rw)||p.ram_stage.is_none()){
-            return Err("Explicit writable cell root and private RAM stage required".into());
+        if matches!(role,2|4){
+            if !p.mount.starts_with(&rw)||!p.exclusive_writer_attested||p.ram_stage.is_none()||p.journal.is_none(){
+                return Err("Explicit writable cell, isolated writer, private RAM and persistent journal required".into());
+            }
         }
         Ok(())
     }
@@ -197,7 +202,16 @@ mod linux{
         local(&r.profile)?;local(&r.archive)?;local(&r.identity)?;
         let p:Profile=c::profile(&r.profile)?;valid_profile(&p,role)?;write_request(&r,&p,role)?;
         let ram=p.ram_stage.as_deref().ok_or("Private RAM required")?;
+        let journal=p.journal.as_deref().ok_or("Persistent journal required")?;
+        if journal.starts_with(ram)||ram.starts_with(journal)||
+           [&r.profile,&r.archive,&r.identity].iter().any(|v|v.starts_with(ram)||v.starts_with(journal))||
+           journal.starts_with("/afs")||ram.starts_with("/afs"){
+            return Err("Separate protected input, local journal and RAM stage required".into());
+        }
         let proof=c::ram_proof(ram)?;
+        let journal=crate::attempt_journal::Journal::open(journal,proof.0)?;
+        let target=format!("afs:{}:{}:{}",p.cell,p.volume_id,r.filename);
+        journal.available(&target)?;
         let root=prove(&p)?;
         let cipher=Zeroizing::new(protected_config::read_owner_only(&r.archive,16*1024*1024)?);
         let csha=cloud_drive::backup_digest(&r.cipher_sha256)?;
@@ -224,6 +238,10 @@ mod linux{
         if (meta.dev(),meta.ino())!=root||fs_magic(&dir)?!=AFS_MAGIC{return Err("AFS root descriptor mismatch".into());}
         let relative=PathBuf::from(format!("/proc/self/fd/{}",dir.as_raw_fd())).join(&r.filename);
         let path=p.mount.join(&r.filename);let name=path.to_str().ok_or("Invalid AFS target")?;
+        // Persist exact target claim before any provider mutation. This is
+        // a single-writer local refusal journal, not cross-client fencing.
+        let attempt=journal.claim(&target,&digest,data.len() as u64)?;
+        attempt.recheck()?;
         // Never follow a final symlink or use an overwrite fallback.
         let mut out=OpenOptions::new().write(true).create_new(true).mode(0o600)
             .custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK).open(&relative)?;
@@ -241,9 +259,10 @@ mod linux{
         }
         https_object::pinned_copy(file,std::io::sink(),data.len() as u64,&digest)?;
         if prove(&p)?!=root||c::ram_proof(ram)?!=proof{return Err("AFS authority changed after write".into());}
+        attempt.complete()?;
         Ok(json!({"plugin":"afs","direction":if role==2{"b-out"}else{"r-out"},"bytes":data.len(),
             "sha256":digest,"volume_id":id.0,"vnode":id.1,"unique":id.2,"exclusive_open_requested":true,
-            "independent_descriptor_read":true,"cross_client_atomicity_verified":false,"stage":"candidate"}))
+            "independent_descriptor_read":true,"persistent_attempt_journal":true,"exclusive_writer_attested":true,"cross_client_atomicity_verified":false,"stage":"candidate"}))
     }
     #[cfg(test)]mod tests{
         use super::*;

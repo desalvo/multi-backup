@@ -1,3 +1,9 @@
+## r451 — shared descriptor-pinned persistent write attempt journal
+
+- Harden the four still-unadmitted AFS/iCloud write role candidates with a shared module-local journal. Persistent ext4/XFS/Btrfs on separate device from RAM; owner-private canonical directory, descriptor and mount identity, exclusive non-following claim creation, sync claim and directory before provider I/O; no retry on ambiguity. Completion after readback and authority recheck, exact claim content/identity validated. Existing iCloud case-folded claim key/record format retained. AFS adds required exclusive writer attestation and journal per isolated namespace, with no distributed fencing claim.
+- Four shared regression tests (run in both modules): ambiguous/casefold retry, symlink/tamper rejection, journal path replacement, concurrent claim race. Add iCloud authority-loss regression; retain existing tests. No write role admitted or legacy route removed until exact live provider evidence; four missing admissions remain AFS/iCloud B-Out/R-Out.
+- 67/90 static-free providers, 23 bridges, 280/284 admitted roles, 160/284 historical scoped READY, 90 expansion Preview, zero production-qualified modules. r450 laboratories still running at checkpoint. New exact CI required.
+
 ## r450 — bounded signed tree payload transfer across eight mounted providers and PBS/PVE parity
 
 - r449 signed scheduler real acceptance 47715071812 PASS, focused Rust 47715071850 PASS, signed package lifecycle 47715071869 PASS. Documentation still running at checkpoint.

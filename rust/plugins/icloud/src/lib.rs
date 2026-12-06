@@ -7,6 +7,8 @@ type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 #[path="../../database-snapshot-common/linux.rs"]
 mod common;
 #[cfg(target_os="linux")]
+#[path="../../write-attempt-common/journal.rs"]mod attempt_journal;
+#[cfg(target_os="linux")]
 mod write;
 #[cfg(target_os="linux")]
 mod guards;
