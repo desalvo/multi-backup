@@ -393,7 +393,8 @@ fn execute_local_inner(root:&Path,policy_path:&Path,plugin:&str,role:crate::dyna
     observe(phase,Some(plugin),||{
         let mut command=Command::new(host);
         command.arg(&library).arg("--task-v2").arg(role.as_str())
-            .env_clear().env("PATH","/usr/sbin:/usr/bin:/sbin:/bin").current_dir(dir.path())
+            .env_clear().env("PATH","/usr/sbin:/usr/bin:/sbin:/bin")
+            .env("MULTI_BACKUP_LOCK_TIMEOUT_SECONDS",crate::lock_deadline::configured_seconds()?.min(timeout.as_secs().max(1)).to_string()).current_dir(dir.path())
             .stdin(Stdio::from(input)).stdout(Stdio::piped()).stderr(Stdio::null());
         #[cfg(unix)]{
             use std::os::unix::process::CommandExt;

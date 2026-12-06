@@ -162,7 +162,8 @@ mod linux{
         let root=diag::observe(Phase::Authorization,Some("afs"),||prove(&p))?;
         let sha=cloud_drive::backup_digest(&r.sha256)?;
         let stage=tempfile::tempdir_in(dir)?;let sealed=stage.path().join("sealed.age");
-        let f=read(&p,&r,root)?;
+        let (plan,mut parts)=multi_backup_core::task_progress::ParallelPlan::new(multi_backup_core::task_progress::Phase::SourceReadback,&[r.bytes,r.bytes])?;
+        let f=parts.remove(0).reader(read(&p,&r,root)?);
         let (cipher_bytes,cipher_sha)=diag::observe(Phase::Transfer,Some("afs"),||{
             if role==1{
                 https_object::encrypt_reader(f,r.bytes,&sha,r.recipient.as_deref().ok_or("Missing recipient")?,&sealed)
@@ -173,7 +174,8 @@ mod linux{
         })?;
         // A second independently opened descriptor verifies content, not
         // server-side cache freshness. No cache flush or remote mutation.
-        diag::observe(Phase::Verify,Some("afs"),||https_object::pinned_copy(read(&p,&r,root)?,std::io::sink(),r.bytes,&sha))?;
+        diag::observe(Phase::Verify,Some("afs"),||https_object::pinned_copy(parts.remove(0).reader(read(&p,&r,root)?),std::io::sink(),r.bytes,&sha))?;
+        plan.finalizing();
         if prove(&p)?!=root{return Err("AFS root changed".into());}
         File::open(&sealed)?.sync_all()?;fs::hard_link(&sealed,&r.destination)?;File::open(dir)?.sync_all()?;
         Ok(json!({"plugin":"afs","direction":if role==1{"b-in"}else{"r-in"},"ciphertext_bytes":cipher_bytes,

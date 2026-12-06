@@ -107,7 +107,7 @@ mod linux{
  // publication protocol. After reserved publication, only this same
  // descriptor-bound, mount-checked traversal may remove our staging copy.
  // The namespace must remain under the private stage's exclusive owner.
- fn walk_stage(dir:&File,id:u64,depth:usize,entries:&mut usize,remove:bool)->Res<usize>{
+ fn walk_stage(dir:&File,id:u64,depth:usize,entries:&mut usize,bytes:&mut u64,remove:bool)->Res<usize>{
   let m=dir.metadata()?;
   if depth>256||!m.is_dir()||m.uid()!=unsafe{libc::geteuid()}||descriptor_id(dir)?!=id{
    return Err("Unexpected staged directory identity or depth".into());
@@ -123,7 +123,7 @@ mod linux{
     let child=directory(&path)?;
     let checked=child.metadata()?;
     if checked.dev()!=meta.dev()||checked.ino()!=meta.ino(){return Err("Staged directory replaced".into());}
-    files=files.checked_add(walk_stage(&child,id,depth+1,entries,remove)?).ok_or("Staged file count overflow")?;
+    files=files.checked_add(walk_stage(&child,id,depth+1,entries,bytes,remove)?).ok_or("Staged file count overflow")?;
     if !same_object(&child,&directory(&path)?)?{return Err("Staged directory identity changed".into());}
     if remove{fs::remove_dir(&path)?;}
    }else if meta.is_file(){
@@ -135,13 +135,19 @@ mod linux{
     file.sync_all()?;
     let again=regular_read(&path,id)?;
     if !same_object(&file,&again)?||again.metadata()?.len()!=checked.len(){return Err("Staged file changed".into());}
+    *bytes=bytes.checked_add(checked.len()).ok_or("Staged byte count overflow")?;
     if remove{fs::remove_file(&path)?;}
     files=files.checked_add(1).ok_or("Staged file count overflow")?;
    }else{return Err("Nonregular staging member".into());}
   }
   dir.sync_all()?;Ok(files)
  }
- fn copy_member(src:&File,dst:&File,name:&OsStr,id:u64,budget:&mut StreamBudget)->Res<()>{
+ struct PublicationProgress{reporter:multi_backup_core::task_progress::Reporter,done:u64}
+ impl PublicationProgress{
+  fn new(total:u64)->Self{Self{reporter:multi_backup_core::task_progress::Reporter::new(multi_backup_core::task_progress::Phase::Publication,total),done:0}}
+  fn update(&mut self,n:u64)->Res<()>{self.done=self.done.checked_add(n).ok_or("Publication byte count overflow")?;self.reporter.update(self.done);Ok(())}
+ }
+ fn copy_member(src:&File,dst:&File,name:&OsStr,id:u64,budget:&mut StreamBudget,progress:&mut PublicationProgress)->Res<()>{
   let source=fd_path(src).join(name);let target=fd_path(dst).join(name);
   let mut input=regular_read(&source,id)?;let expected=input.metadata()?.len();
   let mut output=OpenOptions::new().write(true).create_new(true).mode(0o600)
@@ -154,7 +160,7 @@ mod linux{
   loop{let n=input.read(&mut buf[..])?;if n==0{break;}
    bytes=bytes.checked_add(n as u64).ok_or("Tree member size overflow")?;
    if bytes>expected{return Err("Staged tree member grew".into());}
-   h.update(&buf[..n]);budget.write_all(&mut output,&buf[..n])?;
+   h.update(&buf[..n]);budget.write_all(&mut output,&buf[..n])?;progress.update(n as u64)?;
   }
   if bytes!=expected{return Err("Staged tree member changed".into());}
   output.sync_all()?;
@@ -171,7 +177,7 @@ mod linux{
   }
   Ok(())
  }
- fn copy_tree(src:&File,dst:&File,id:u64,depth:usize,budget:&mut StreamBudget)->Res<usize>{
+ fn copy_tree(src:&File,dst:&File,id:u64,depth:usize,budget:&mut StreamBudget,progress:&mut PublicationProgress)->Res<usize>{
   if depth>256||descriptor_id(src)?!=id{return Err("Tree depth or staging mount changed".into());}
   private_fd(dst,id)?;
   let mut names=0usize;let mut files=0usize;
@@ -181,10 +187,10 @@ mod linux{
    if ty.is_dir(){
     let child=directory(&fd_path(src).join(&n))?;
     let target=mkdir_exclusive(dst,&n,id)?;
-    files=files.checked_add(copy_tree(&child,&target,id,depth+1,budget)?).ok_or("Tree file count overflow")?;
+    files=files.checked_add(copy_tree(&child,&target,id,depth+1,budget,progress)?).ok_or("Tree file count overflow")?;
     anchored_dir(dst,&n,&target,id)?;
    }else if ty.is_file(){
-    copy_member(src,dst,&n,id,budget)?;
+    copy_member(src,dst,&n,id,budget,progress)?;
     files=files.checked_add(1).ok_or("Tree file count overflow")?;
    }else{return Err("Staging contains nonregular member".into());}
    names=names.checked_add(1).ok_or("Tree entry count overflow")?;
@@ -195,7 +201,7 @@ mod linux{
   if actual!=names{return Err("Unexpected restored directory entries".into());}
   dst.sync_all()?;Ok(files)
  }
- fn publish_reserved(mount:&Mount,staged:&File,name:&str,count:usize,rate:Option<u64>)->Res<()>{
+ fn publish_reserved(mount:&Mount,staged:&File,name:&str,count:usize,bytes:u64,rate:Option<u64>)->Res<()>{
   let mut budget=StreamBudget::new(rate)?;
   let id=mount.p.mount_id;
   // Only for an explicitly attested exclusive writer, with private parent.
@@ -209,7 +215,9 @@ mod linux{
   // name remains reserved and a new explicit name is required. There is
   // no atomic whole-tree visibility in this mode.
   let result=(||->Res<()>{
-   if copy_tree(staged,&target,id,0,&mut budget)?!=count{return Err("Restored file count differs".into());}
+   let mut progress=PublicationProgress::new(bytes);
+   if copy_tree(staged,&target,id,0,&mut budget,&mut progress)?!=count||progress.done!=bytes{return Err("Restored file or byte count differs".into());}
+   progress.reporter.finalizing();
    anchored_dir(&mount.dir,OsStr::new(name),&target,id)?;
    mount.recheck()?;target.sync_all()?;mount.dir.sync_all()?;
    // Empty directory marker is an atomic create; it is absent until
@@ -325,8 +333,8 @@ mod linux{
     let staged_fd=directory(&staged)?;
     private_new_stage(&staged_fd,mount.p.mount_id)?;
     if descriptor_id(&stage_fd)?!=mount.p.mount_id||descriptor_id(&staged_fd)?!=mount.p.mount_id{return Err("Restore staging mount changed".into());}
-    let mut entries=0;
-    if walk_stage(&staged_fd,mount.p.mount_id,0,&mut entries,false)?!=count{
+    let mut entries=0;let mut staged_bytes=0;
+    if walk_stage(&staged_fd,mount.p.mount_id,0,&mut entries,&mut staged_bytes,false)?!=count{
      return Err("Staged file count differs from authenticated restore".into());
     }
     let mut stage_members=fs::read_dir(fd_path(&stage_fd))?;
@@ -355,7 +363,7 @@ mod linux{
      }
     }
     if reserved{
-     publish_reserved(&mount,&staged_fd,&r.filename,count,r.max_transfer_bps)?;
+     publish_reserved(&mount,&staged_fd,&r.filename,count,staged_bytes,r.max_transfer_bps)?;
     }else{
      stage_fd.sync_all()?;mount.dir.sync_all()?;mount.recheck()?;
      let current=directory(&final_path)?;
@@ -377,11 +385,11 @@ mod linux{
        if !same_object(&staged_fd,&directory(&staged)?)?{return Err("Staged copy changed".into());}
        // A complete read-only validation must precede any deletion.
        let mut entries=0;
-       if walk_stage(&staged_fd,mount.p.mount_id,0,&mut entries,false)?!=count{
+       if walk_stage(&staged_fd,mount.p.mount_id,0,&mut entries,&mut 0,false)?!=count{
         return Err("Staging cleanup validation count changed".into());
        }
        let mut entries=0;
-       if walk_stage(&staged_fd,mount.p.mount_id,0,&mut entries,true)?!=count{
+       if walk_stage(&staged_fd,mount.p.mount_id,0,&mut entries,&mut 0,true)?!=count{
         return Err("Staging cleanup count changed".into());
        }
        if !same_object(&staged_fd,&directory(&staged)?)?{return Err("Staged copy replaced".into());}
@@ -472,19 +480,19 @@ mod linux{
    let child=mkdir_exclusive(&src,OsStr::new("nested"),id).unwrap();
    fs::write(fd_path(&child).join("proof"),b"verified").unwrap();
    fs::write(fd_path(&src).join("empty"),b"").unwrap();
-   assert_eq!(walk_stage(&src,id,0,&mut 0,false).unwrap(),2);
+   assert_eq!(walk_stage(&src,id,0,&mut 0,&mut 0,false).unwrap(),2);
    let outside=temp.path().join("outside");fs::write(&outside,b"untouched").unwrap();
    let link=fd_path(&src).join("link");
    symlink(&outside,&link).unwrap();
-   assert!(walk_stage(&src,id,0,&mut 0,false).is_err());
+   assert!(walk_stage(&src,id,0,&mut 0,&mut 0,false).is_err());
    fs::remove_file(&link).unwrap();
    fs::hard_link(&outside,&link).unwrap();
-   assert!(walk_stage(&src,id,0,&mut 0,false).is_err());
+   assert!(walk_stage(&src,id,0,&mut 0,&mut 0,false).is_err());
    fs::remove_file(&link).unwrap();
    mkdir_exclusive(&src,OsStr::new(COMPLETE),id).unwrap();
-   assert!(walk_stage(&src,id,0,&mut 0,false).is_err());
+   assert!(walk_stage(&src,id,0,&mut 0,&mut 0,false).is_err());
    fs::remove_dir(fd_path(&src).join(COMPLETE)).unwrap();
-   assert_eq!(walk_stage(&src,id,0,&mut 0,true).unwrap(),2);
+   assert_eq!(walk_stage(&src,id,0,&mut 0,&mut 0,true).unwrap(),2);
    assert_eq!(fs::read_dir(fd_path(&src)).unwrap().count(),0);
    assert_eq!(fs::read(&outside).unwrap(),b"untouched");
   }
@@ -497,20 +505,20 @@ mod linux{
    let nested=mkdir_exclusive(&src,OsStr::new("nested"),id).unwrap();
    fs::write(fd_path(&nested).join("proof"),b"verified tree bytes").unwrap();
    fs::write(fd_path(&src).join("empty"),b"").unwrap();
-   assert_eq!(copy_tree(&src,&dst,id,0,&mut StreamBudget::new(Some(1024*1024)).unwrap()).unwrap(),2);
+   assert_eq!(copy_tree(&src,&dst,id,0,&mut StreamBudget::new(Some(1024*1024)).unwrap(),&mut PublicationProgress::new(0)).unwrap(),2);
    assert_eq!(fs::read(fd_path(&dst).join("nested/proof")).unwrap(),b"verified tree bytes");
-   assert!(copy_tree(&src,&dst,id,0,&mut StreamBudget::new(Some(1024*1024)).unwrap()).is_err());
+   assert!(copy_tree(&src,&dst,id,0,&mut StreamBudget::new(Some(1024*1024)).unwrap(),&mut PublicationProgress::new(0)).is_err());
    assert!(!fd_path(&dst).join(COMPLETE).exists());
    assert_eq!(fs::read(fd_path(&dst).join("nested/proof")).unwrap(),b"verified tree bytes");
    let rejected=mkdir_exclusive(&parent,OsStr::new("rejected"),id).unwrap();
    symlink(fd_path(&nested).join("proof"),fd_path(&src).join("hostile")).unwrap();
-   assert!(copy_tree(&src,&rejected,id,0,&mut StreamBudget::new(None).unwrap()).is_err());
+   assert!(copy_tree(&src,&rejected,id,0,&mut StreamBudget::new(None).unwrap(),&mut PublicationProgress::new(0)).is_err());
    assert!(!fd_path(&rejected).join(COMPLETE).exists());
    assert!(rejected.metadata().unwrap().is_dir());
    fs::remove_file(fd_path(&src).join("hostile")).unwrap();
    mkdir_exclusive(&src,OsStr::new(COMPLETE),id).unwrap();
    let collision=mkdir_exclusive(&parent,OsStr::new("collision"),id).unwrap();
-   assert!(copy_tree(&src,&collision,id,0,&mut StreamBudget::new(None).unwrap()).is_err());
+   assert!(copy_tree(&src,&collision,id,0,&mut StreamBudget::new(None).unwrap(),&mut PublicationProgress::new(0)).is_err());
    assert!(!fd_path(&collision).join(COMPLETE).exists());
   }
  }

@@ -4,28 +4,33 @@
 use std::{cell::RefCell,sync::{Arc,Mutex},time::{Duration,Instant}};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 #[repr(u8)]
-pub enum Phase { SourceTransfer=1, RestoreTransfer=2, Finalizing=3 }
+pub enum Phase { SourceTransfer=1, RestoreTransfer=2, Finalizing=3, Publication=4, SourceReadback=5 }
 #[derive(Clone,Copy,Debug)]
 pub struct View {
  pub phase:Phase,pub done:u64,pub total:u64,pub bytes_per_second:Option<u64>,
  pub eta_seconds:Option<u64>,pub stalled:bool,
 }
 impl Phase {
- pub fn name(self)->&'static str{match self{Self::SourceTransfer=>"source_transfer",Self::RestoreTransfer=>"restore_transfer",Self::Finalizing=>"finalizing"}}
+ pub fn name(self)->&'static str{match self{Self::SourceTransfer=>"source_transfer",Self::RestoreTransfer=>"restore_transfer",Self::Finalizing=>"finalizing",Self::Publication=>"publication",Self::SourceReadback=>"source_readback"}}
 }
 #[derive(Default)]
-pub struct Tracker{sample:Option<Sample>}
+pub struct Tracker{sample:Option<Sample>,last_payload:Option<Phase>}
 struct Sample{phase:Phase,done:u64,total:u64,anchor:Instant,anchor_done:u64,last_change:Instant,rate:Option<f64>}
 impl Tracker{
  fn accept(&mut self,phase:Phase,done:u64,total:u64,now:Instant)->bool{
   if phase==Phase::Finalizing {
    if done!=0||total!=0||self.sample.is_none(){return false;}
+   if self.sample.as_ref().is_some_and(|s|s.phase==Phase::Finalizing){return true;}
    self.sample=Some(Sample{phase,done,total,anchor:now,anchor_done:0,last_change:now,rate:None});return true;
   }
   if total==0||done>total{return false;}
+  // A reserved publication is a distinct, measured payload phase after
+  // restoration staging. No other counter reset or backward transition.
+  if phase==Phase::Publication&&self.last_payload==Some(Phase::RestoreTransfer)&&
+     self.sample.as_ref().is_some_and(|s|s.phase==Phase::Finalizing){
+   self.sample=None;
+  }
   if let Some(s)=self.sample.as_mut(){
-   // One measured payload phase per current worker. A future multi-phase
-   // plan must provide explicit phase IDs/weights rather than reset counts.
    if s.phase!=phase||s.total!=total||done<s.done{return false;}
    if done>s.done{s.last_change=now;}
    s.done=done;
@@ -37,6 +42,7 @@ impl Tracker{
    }
    true
   }else{
+   self.last_payload=Some(phase);
    self.sample=Some(Sample{phase,done,total,anchor:now,anchor_done:done,last_change:now,rate:None});true
   }
  }
@@ -77,7 +83,7 @@ pub(crate) mod wire{
  }
  fn decode(b:&[u8])->Option<(Phase,u64,u64)>{
   if b.len()!=24||b[..4]!=MAGIC||b[5..8]!=[0;3]{return None;}
-  let phase=match b[4]{1=>Phase::SourceTransfer,2=>Phase::RestoreTransfer,3=>Phase::Finalizing,_=>return None};
+  let phase=match b[4]{1=>Phase::SourceTransfer,2=>Phase::RestoreTransfer,3=>Phase::Finalizing,4=>Phase::Publication,5=>Phase::SourceReadback,_=>return None};
   Some((phase,u64::from_le_bytes(b[8..16].try_into().ok()?),u64::from_le_bytes(b[16..24].try_into().ok()?)))
  }
  pub fn send(phase:Phase,done:u64,total:u64){
@@ -153,6 +159,57 @@ impl Reporter{
  }
  pub fn finalizing(&self){if self.total>0{send(Phase::Finalizing,0,0);}}
 }
+/// Fixed nonoverlapping work partitions. Register the whole plan before
+/// reporting, then move one unique Part to each worker. No worker may
+/// change its assigned total or add a repeated sample to the aggregate.
+/// Counters are atomic and reporting is best effort/nonblocking.
+use std::{io::{self,Read},sync::atomic::{AtomicU64,Ordering}};
+struct PartState{total:u64,done:AtomicU64}
+struct PlanState{phase:Phase,total:u64,parts:Vec<PartState>,start:Instant,last_emit:AtomicU64}
+pub struct ParallelPlan(Arc<PlanState>);
+pub struct Part{plan:Arc<PlanState>,index:usize}
+impl ParallelPlan{
+ pub fn new(phase:Phase,totals:&[u64])->io::Result<(Self,Vec<Part>)>{
+  if phase==Phase::Finalizing||totals.is_empty()||totals.len()>256||totals.contains(&0){
+   return Err(io::Error::other("Invalid progress work partition"));
+  }
+  let total=totals.iter().try_fold(0u64,|sum,n|sum.checked_add(*n)).ok_or_else(||io::Error::other("Progress total overflow"))?;
+  let plan=Arc::new(PlanState{phase,total,parts:totals.iter().map(|n|PartState{total:*n,done:AtomicU64::new(0)}).collect(),
+   start:Instant::now(),last_emit:AtomicU64::new(0)});
+  let parts=(0..totals.len()).map(|index|Part{plan:plan.clone(),index}).collect();
+  send(phase,0,total);Ok((Self(plan),parts))
+ }
+ pub fn counts(&self)->(u64,u64){(self.0.completed(),self.0.total)}
+ pub fn finalizing(&self){if self.0.completed()==self.0.total{send(self.0.phase,self.0.total,self.0.total);send(Phase::Finalizing,0,0);}}
+}
+impl PlanState{
+ fn completed(&self)->u64{self.parts.iter().map(|p|p.done.load(Ordering::Acquire)).sum()}
+ fn emit(&self,force:bool){
+  let now=self.start.elapsed().as_millis().min(u64::MAX as u128) as u64;
+  let previous=self.last_emit.load(Ordering::Relaxed);
+  if force||now.saturating_sub(previous)>=250&&self.last_emit.compare_exchange(previous,now,Ordering::Relaxed,Ordering::Relaxed).is_ok(){
+   send(self.phase,self.completed(),self.total);
+  }
+ }
+}
+impl Part{
+ pub fn update(&mut self,done:u64)->io::Result<()>{
+  let state=&self.plan.parts[self.index];let old=state.done.load(Ordering::Acquire);
+  if done<old||done>state.total{return Err(io::Error::other("Invalid cumulative worker progress"));}
+  if done!=old{state.done.store(done,Ordering::Release);self.plan.emit(done==state.total);}
+  Ok(())
+ }
+ pub fn reader<R:Read>(self,inner:R)->PartReader<R>{PartReader{part:self,inner,done:0}}
+}
+pub struct PartReader<R>{part:Part,inner:R,done:u64}
+impl<R:Read> Read for PartReader<R>{
+ fn read(&mut self,buffer:&mut [u8])->io::Result<usize>{
+  let n=self.inner.read(buffer)?;
+  self.done=self.done.checked_add(n as u64).ok_or_else(||io::Error::other("Worker byte counter overflow"))?;
+  self.part.update(self.done)?;Ok(n)
+ }
+}
+
 #[cfg(test)]
 mod tests{
  use super::*;
@@ -167,6 +224,33 @@ mod tests{
   assert!(t.accept(Phase::SourceTransfer,400,1000,next));
   assert!(t.view(next).unwrap().eta_seconds.unwrap()<9);
   let stale=t.view(next+Duration::from_secs(11)).unwrap();assert!(stale.stalled);assert!(stale.eta_seconds.is_none());
+ }
+ #[test]fn parallel_partitions_do_not_double_count_or_regress(){
+  let (plan,mut parts)=ParallelPlan::new(Phase::SourceReadback,&[100,200]).unwrap();
+  let mut second=parts.pop().unwrap();let mut first=parts.pop().unwrap();
+  std::thread::scope(|s|{
+   s.spawn(||{first.update(50).unwrap();first.update(50).unwrap();assert!(first.update(49).is_err());first.update(100).unwrap();});
+   s.spawn(||{second.update(100).unwrap();assert!(second.update(201).is_err());});
+  });
+  assert_eq!(plan.counts(),(200,300));second.update(200).unwrap();assert_eq!(plan.counts(),(300,300));
+  assert!(ParallelPlan::new(Phase::SourceTransfer,&[u64::MAX,1]).is_err());
+ }
+ #[test]fn exact_reader_reports_only_actual_bytes(){
+  let (plan,mut parts)=ParallelPlan::new(Phase::SourceReadback,&[4,4]).unwrap();
+  let mut out=Vec::new();parts.remove(0).reader(&b"data"[..]).read_to_end(&mut out).unwrap();
+  assert_eq!(plan.counts(),(4,8));
+  assert!(parts.remove(0).reader(&b"extra"[..]).read_to_end(&mut Vec::new()).is_err());
+  assert_eq!(plan.counts(),(4,8));
+ }
+ #[test]fn publication_after_staging_never_rewinds_or_claims_job_completion(){
+  let mut t=Tracker::default();let now=Instant::now();
+  assert!(t.accept(Phase::RestoreTransfer,10,10,now));
+  assert!(t.accept(Phase::Finalizing,0,0,now));
+  assert!(t.accept(Phase::Publication,0,10,now));
+  assert!(t.accept(Phase::Publication,5,10,now));
+  assert!(!t.accept(Phase::RestoreTransfer,10,10,now));
+  assert!(t.accept(Phase::Finalizing,0,0,now));
+  assert!(!t.accept(Phase::Publication,5,10,now));
  }
  #[test]fn rejects_inconsistent_and_regressive_counts(){
   let mut t=Tracker::default();let now=Instant::now();

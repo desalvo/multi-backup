@@ -782,7 +782,7 @@ function dynamicProgress(j,bar,detail){
   else if(active&&Number.isFinite(j.estimated_percent)){bar.value=j.estimated_percent;}
   else if(active){bar.removeAttribute("value");}
   else {bar.value=0;}
-  const phaseNames={source_transfer:"Acquisizione",restore_transfer:"Ripristino dati",finalizing:"Verifica e finalizzazione"};
+  const phaseNames={source_transfer:"Acquisizione",restore_transfer:"Ripristino dati",publication:"Pubblicazione dati",source_readback:"Lettura e rilettura indipendente",finalizing:"Verifica e finalizzazione"};
   const measured=active&&j.phase;
   const phase=measured?" · "+(phaseNames[j.phase]||"Fase corrente")+
     (Number.isFinite(j.phase_percent)?" "+j.phase_percent.toFixed(1)+"% ("+j.phase_done_bytes.toLocaleString("it-IT")+" / "+j.phase_total_bytes.toLocaleString("it-IT")+" byte)":"")+

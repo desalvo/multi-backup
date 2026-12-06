@@ -177,7 +177,9 @@ impl SharedHostBudget {
     /// bandwidth but can never silently raise the aggregate transfer ceiling.
     pub fn reserve(&self,wanted:usize)->io::Result<usize>{
         if wanted==0{return Ok(0);}
+        let deadline=crate::lock_deadline::deadline()?;
         loop {
+            if Instant::now()>=deadline{return Err(io::Error::new(io::ErrorKind::TimedOut,"Shared bandwidth reservation deadline"));}
             let mut options=OpenOptions::new();
             options.read(true).write(true).create(true);
             #[cfg(unix)] {
@@ -199,7 +201,7 @@ impl SharedHostBudget {
                     return Err(io::Error::other("Host budget file must be private (0600)"));
                 }
             }
-            fs2::FileExt::lock_exclusive(&file)?;
+            crate::lock_deadline::acquire_until(&file,deadline)?;
             // Always unlock, including on malformed/partially written state.
             let checked=(||->io::Result<Option<usize>> {
                 file.seek(SeekFrom::Start(0))?;
@@ -253,7 +255,7 @@ impl SharedHostBudget {
                         .map_err(|_|io::Error::other("Invalid system clock"))?;
                     let rest=Duration::from_secs(1)
                         .saturating_sub(Duration::from_nanos(now.subsec_nanos() as u64));
-                    thread::sleep(rest.max(Duration::from_millis(1)));
+                    thread::sleep(rest.max(Duration::from_millis(1)).min(deadline.saturating_duration_since(Instant::now())));
                 }
             }
         }

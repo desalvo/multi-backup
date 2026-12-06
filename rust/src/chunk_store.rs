@@ -335,7 +335,7 @@ impl Store {
         }
         if label.len() > 256 || sources.is_empty() { return Err("Invalid label/sources".into()); }
         let lock = OpenOptions::new().create(true).write(true).open(self.root.join(".lock"))?;
-        fs2::FileExt::lock_exclusive(&lock)?;
+        crate::lock_deadline::acquire(&lock)?;
         match (kind,parent_id){
             (BackupKind::Full,None)=>{},
             (BackupKind::Incremental,Some(parent))=>{
@@ -451,7 +451,7 @@ impl Store {
         if !safe_path(&full_path){return Err("Invalid streamed virtual path".into());}
         let lock=OpenOptions::new().create(true).write(true)
             .open(self.root.join(".lock"))?;
-        fs2::FileExt::lock_exclusive(&lock)?;
+        crate::lock_deadline::acquire(&lock)?;
         match (kind,parent_id){
             (BackupKind::Full,None)=>{},
             (BackupKind::Incremental,Some(parent))=>{
@@ -1168,7 +1168,7 @@ impl Store {
         if sources.is_empty()||label.len()>256 {return Err("Invalid legacy migration".into());}
         let lock=OpenOptions::new().create(true).write(true)
             .open(self.root.join(".lock"))?;
-        fs2::FileExt::lock_exclusive(&lock)?;
+        crate::lock_deadline::acquire(&lock)?;
         let mut entries=Vec::new();
         let mut seen=HashSet::new();
         for source in sources {
@@ -1391,7 +1391,7 @@ impl Store {
         }
         let handle=OpenOptions::new().create(true).write(true).open(&lock)?;
         if !handle.metadata()?.is_file(){return Err("Unsafe store lock".into());}
-        fs2::FileExt::lock_exclusive(&handle)?;
+        crate::lock_deadline::acquire(&handle)?;
         Ok(handle)
     }
     pub fn is_backup_protected(&self,identity:&Path,id:&str)->Res<bool>{

@@ -41,7 +41,7 @@ mod linux{
             _=>Err("Only explicit read-only iCloud backup/recovery roles permitted".into())
         }
     }
-    fn read_pinned(config:&[u8],remote:&str,bytes:u64,sha:&str,parent:&Path,seconds:u64)->Result<Zeroizing<Vec<u8>>>{
+    fn read_pinned(config:&[u8],remote:&str,bytes:u64,sha:&str,parent:&Path,seconds:u64,part:multi_backup_core::task_progress::Part)->Result<Zeroizing<Vec<u8>>>{
         multi_backup_core::operation_timeout::validate(seconds)?;
         // Each read uses a fresh private snapshot. No re-open of the original
         // credential path by rclone, no ambient rclone or proxy overrides,
@@ -60,7 +60,7 @@ mod linux{
             .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
         let mut data=Zeroizing::new(Vec::with_capacity(bytes as usize));
         let result=(||->Result<()>{
-            child.stdout.take().ok_or("Missing iCloud stream")?.take(bytes+1).read_to_end(&mut *data)?;
+            part.reader(child.stdout.take().ok_or("Missing iCloud stream")?.take(bytes+1)).read_to_end(&mut *data)?;
             if data.len() as u64!=bytes||hex::encode(Sha256::digest(data.as_slice()))!=sha{
                 return Err("Pinned iCloud length or SHA256 mismatch".into());
             }
@@ -97,12 +97,13 @@ mod linux{
         }
         let proof=c::ram_proof(&p.ram_stage)?;
         let sha=cloud_drive::backup_digest(&r.sha256)?;
-        let data=read_pinned(&cfg,&r.remote,r.bytes,&sha,&p.ram_stage,p.operation_timeout_seconds)?;
+        let (plan,mut parts)=multi_backup_core::task_progress::ParallelPlan::new(multi_backup_core::task_progress::Phase::SourceReadback,&[r.bytes,r.bytes])?;
+        let data=read_pinned(&cfg,&r.remote,r.bytes,&sha,&p.ram_stage,p.operation_timeout_seconds,parts.remove(0))?;
         if c::ram_proof(&p.ram_stage)?!=proof{return Err("RAM stage changed".into());}
-        let second=read_pinned(&cfg,&r.remote,r.bytes,&sha,&p.ram_stage,p.operation_timeout_seconds)?;
+        let second=read_pinned(&cfg,&r.remote,r.bytes,&sha,&p.ram_stage,p.operation_timeout_seconds,parts.remove(0))?;
         if c::ram_proof(&p.ram_stage)?!=proof{return Err("RAM stage changed".into());}
         if data.as_slice()!=second.as_slice(){return Err("Independent iCloud read differs".into());}
-        drop(second);
+        drop(second);plan.finalizing();
         let stage=tempfile::tempdir_in(dir)?;
         let sealed=stage.path().join("sealed.age");
         let (cipher_bytes,cipher_sha)=if role==1{
