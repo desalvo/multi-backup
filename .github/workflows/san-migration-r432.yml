@@ -1,0 +1,23 @@
+name: Real LVM2 and synthetic FC migration acceptance
+on:
+  push:
+    branches: ['feature/r423-independent-virtual-storage']
+    paths:
+      - 'rust/plugins/san-common/**'
+      - 'rust/plugins/lvm/**'
+      - 'rust/plugins/fc/**'
+      - 'rust/src/lvm_snapshot.rs'
+      - 'rust/src/fc_snapshot.rs'
+      - 'scripts/ci/lvm-live-roundtrip.sh'
+      - 'scripts/ci/signed-san-image-roles.sh'
+      - 'scripts/ci/signed-san-live-roles.sh'
+      - '.github/workflows/san-provider-preview.yml'
+      - '.github/workflows/san-migration-r432.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lvm-fc:
+    uses: ./.github/workflows/san-provider-preview.yml
+    with:
+      skip_nvme: true

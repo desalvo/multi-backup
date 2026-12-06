@@ -4,7 +4,7 @@
 use multi_backup_core::{archive,execution_policy::StreamBudget};
 use serde::Deserialize;
 use serde_json::{json,Value};
-use std::{fs,path::{Path,PathBuf},process::{Command,Stdio}};
+use std::{fs,path::{Path,PathBuf},process::Command};
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 const MAX:u64=32*1024*1024*1024;
 #[derive(Deserialize)]
@@ -22,9 +22,10 @@ fn filename(s:&str)->bool{
         s.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'.'|b'-'|b'_'))
 }
 fn run(program:&str,args:&[&str])->Result<String>{
-    let out=Command::new(program).args(args).env("LC_ALL","C").stdin(Stdio::null()).stderr(Stdio::null()).output()?;
-    if !out.status.success()||out.stdout.len()>262144{return Err("PVE exact node/storage query refused".into())}
-    Ok(String::from_utf8(out.stdout)?)
+    let bin=match program{"hostname"=>"/usr/bin/hostname","pvesh"=>"/usr/bin/pvesh",_=>return Err("Unknown PVE helper".into())};
+    let mut cmd=Command::new(bin);
+    cmd.env_clear().env("PATH","/usr/sbin:/usr/bin:/sbin:/bin").args(args);
+    Ok(String::from_utf8(crate::guards::common::run(cmd)?)?)
 }
 fn yes(v:&Value)->bool{v.as_bool()==Some(true)||v.as_u64()==Some(1)}
 fn false_or_missing(v:&Value)->bool{v.is_null()||v.as_bool()==Some(false)||v.as_u64()==Some(0)}
@@ -111,7 +112,7 @@ pub fn backup(profile:Profile,source:&Path,name:&str,recipient:&str,identity:&Pa
         "filename":name,"ciphertext_bytes":expected.0,"ciphertext_sha256":expected.1,"members":members,
         "encrypted":true,"create_only":true,"independent_readback":true,"native_vzdump":false,"stage":"preview"}))
 }
-pub fn recover(profile:Profile,name:&str,identity:&Path,bytes:u64,sha:&str,dest:&Path)->Result<Value>{
+pub fn recover(profile:Profile,name:&str,identity:&Path,bytes:u64,sha:&str,dest:&Path,rate:Option<u64>)->Result<Value>{
     use crate::cipher_transfer::{transfer,side};
     if !filename(name)||bytes==0||bytes>MAX||sha.len()!=64||!sha.bytes().all(|b|b.is_ascii_hexdigit())||
         !dest.is_absolute()||fs::symlink_metadata(dest).is_ok(){
@@ -123,7 +124,7 @@ pub fn recover(profile:Profile,name:&str,identity:&Path,bytes:u64,sha:&str,dest:
         return Err("PVE recovery destination and key must be outside source storage".into())
     }
     let stage=tempfile::tempdir()?;let local=stage.path().join(name);let target=root.join(name);
-    let mut budget=StreamBudget::new(None)?;
+    let mut budget=StreamBudget::new(rate)?;
     transfer(&side(&target),Some(&side(&local)),4096,&mut budget)?;
     let (n,digest)=transfer(&target,Some(&local),bytes,&mut budget)?;
     if n!=bytes||!digest.eq_ignore_ascii_case(sha){return Err("Pinned PVE ciphertext bytes/SHA mismatch".into())}

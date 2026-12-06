@@ -5,7 +5,8 @@ use multi_backup_core::{chunk_store::{BackupKind,LogicalBackup,Store},virtualiza
 use serde::Serialize;
 use sha2::{Digest,Sha256};
 use std::{cell::RefCell,fs,io::{self,Read},path::{Path,PathBuf},
-          process::{Command,Stdio},rc::Rc};
+          os::unix::fs::{MetadataExt,OpenOptionsExt},rc::Rc};
+use multi_backup_core::execution_policy::{ExecutionLimits,ThrottledReader};
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 #[derive(Serialize)]
 pub struct Receipt{
@@ -23,12 +24,16 @@ fn archive(kind:&str,id:u32,name:&str)->bool{
      (kind=="lxc"&&name.ends_with(".tar.zst")))
 }
 fn command(args:&[&str])->Result<String>{
-    let output=Command::new(args[0]).args(&args[1..])
-        .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).output()?;
-    if !output.status.success()||output.stdout.len()>16384{
-        return Err("PVE host/storage identity command failed".into());
-    }
-    Ok(String::from_utf8(output.stdout)?)
+    let program=match args.first().copied(){
+        Some("hostname")=>"/usr/bin/hostname",
+        Some("pvesm")=>"/usr/sbin/pvesm",
+        _=>return Err("Unknown native PVE helper".into()),
+    };
+    let mut cmd=std::process::Command::new(program);
+    cmd.env_clear().env("PATH","/usr/sbin:/usr/bin:/sbin:/bin").args(&args[1..]);
+    let output=crate::guards::common::run(cmd)?;
+    if output.len()>16384{return Err("PVE host/storage identity command output exceeded bound".into());}
+    Ok(String::from_utf8(output)?)
 }
 fn local_path(node:&str,volid:&str,kind:&str,vmid:u32)->Result<PathBuf>{
     if !safe(node)||command(&["hostname","-s"])?.trim()!=node{
@@ -46,6 +51,11 @@ fn local_path(node:&str,volid:&str,kind:&str,vmid:u32)->Result<PathBuf>{
     }
     Ok(path.into())
 }
+fn same_media(a:&fs::Metadata,b:&fs::Metadata)->bool{
+    a.is_file()&&b.is_file()&&a.nlink()==1&&b.nlink()==1&&a.dev()==b.dev()&&a.ino()==b.ino()&&
+    a.len()==b.len()&&a.mtime()==b.mtime()&&a.mtime_nsec()==b.mtime_nsec()&&
+    a.ctime()==b.ctime()&&a.ctime_nsec()==b.ctime_nsec()
+}
 struct Check{hash:Sha256,count:u64}
 struct Reader<R:Read>{source:R,check:Rc<RefCell<Check>>,limit:u64}
 impl<R:Read> Read for Reader<R>{
@@ -60,7 +70,7 @@ impl<R:Read> Read for Reader<R>{
 }
 #[allow(clippy::too_many_arguments)]
 pub fn backup(cfg:&pve::Config,node:&str,storage:&str,kind:&str,vmid:u32,
-    upid:&str,volid:&str,sha:&str,bytes:u64,root:&Path,key:&Path,label:&str)
+    upid:&str,volid:&str,sha:&str,bytes:u64,root:&Path,key:&Path,label:&str,rate:Option<u64>)
     ->Result<Receipt>{
     let prefix=format!("{storage}:backup/");
     if !safe(node)||!safe(storage)||!volid.starts_with(&prefix)||
@@ -80,12 +90,15 @@ pub fn backup(cfg:&pve::Config,node:&str,storage:&str,kind:&str,vmid:u32,
         return Err("PVE API backup media inventory did not corroborate the snapshot".into());
     }
     let path=local_path(node,volid,kind,vmid)?;
-    let before=fs::metadata(&path)?;
-    if before.len()!=bytes{return Err("PVE remote and local media sizes mismatch".into());}
-    let file=fs::File::open(&path)?;
+    let before=fs::symlink_metadata(&path)?;
+    if before.len()!=bytes||path.canonicalize()?!=path{return Err("PVE media size or canonical path mismatch".into());}
+    let file=fs::OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK|libc::O_CLOEXEC).open(&path)?;
+    if !same_media(&before,&file.metadata()?){return Err("PVE media descriptor identity changed".into());}
+    let pinned=file.try_clone()?;
+    let limits=ExecutionLimits{max_transfer_bytes_per_sec:rate,..Default::default()};
     let check=Rc::new(RefCell::new(Check{hash:Sha256::new(),count:0}));
     let finish=Rc::clone(&check);
-    let mut input=Reader{source:file,check,limit:bytes};
+    let mut input=ThrottledReader::new(Reader{source:file,check,limit:bytes},limits)?;
     let name=path.file_name().and_then(|x|x.to_str()).ok_or("Invalid PVE file")?;
     let logical=format!("pve/{kind}/{vmid}/{name}");
     let expect=sha.to_owned();
@@ -96,19 +109,22 @@ pub fn backup(cfg:&pve::Config,node:&str,storage:&str,kind:&str,vmid:u32,
             if proof.count!=bytes||hex::encode(proof.hash.clone().finalize())!=expect {
                 return Err("PVE media failed independently supplied SHA/length".into());
             }
+            // Check the same open inode and the named path before publishing
+            // the authenticated manifest, not only after the commit.
+            let descriptor=pinned.metadata().map_err(|e|e.to_string())?;
+            let named=fs::symlink_metadata(&path).map_err(|e|e.to_string())?;
+            if !same_media(&before,&descriptor)||!same_media(&before,&named){
+                return Err("PVE media identity changed before publication".into());
+            }
             Ok(())
         })?;
-    let after=fs::metadata(&path)?;
-    if before.len()!=after.len()||before.modified()?!=after.modified()?{
-        return Err("PVE backup media changed during export".into());
-    }
     if !store.verify(key,&backup.id)?.healthy{
         return Err("PVE encrypted backup verification failed".into());
     }
     Ok(Receipt{provider:"proxmox",id:backup.id,guest_kind:kind.into(),
         vmid,archive:name.into(),bytes,encrypted:true,restore_new_guest_certified:false})
 }
-pub fn restore_offline(root:&Path,key:&Path,id:&str,dest:&Path)->Result<Receipt>{
+pub fn restore_offline(root:&Path,key:&Path,id:&str,dest:&Path,rate:Option<u64>)->Result<Receipt>{
     if !dest.is_absolute()||fs::symlink_metadata(dest).is_ok(){
         return Err("PVE restore destination must be a new absolute directory".into());
     }
@@ -126,7 +142,7 @@ pub fn restore_offline(root:&Path,key:&Path,id:&str,dest:&Path)->Result<Receipt>
     if !archive(parts[1],vmid,parts[3]){
         return Err("PVE encrypted manifest contains incompatible guest archive".into());
     }
-    if store.restore(key,id,None,dest)?!=1{
+    if store.restore_many_limited(key,id,&[],dest,rate)?!=1{
         return Err("PVE recovered media count mismatch".into());
     }
     Ok(Receipt{provider:"proxmox",id:id.into(),guest_kind:parts[1].into(),
@@ -136,6 +152,21 @@ pub fn restore_offline(root:&Path,key:&Path,id:&str,dest:&Path)->Result<Receipt>
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]fn media_descriptor_detects_replacement_and_hardlink(){
+        let d=tempfile::tempdir().unwrap();
+        let path=d.path().join("media");
+        fs::write(&path,b"data").unwrap();
+        let f=fs::File::open(&path).unwrap();
+        let before=f.metadata().unwrap();
+        assert!(same_media(&before,&fs::symlink_metadata(&path).unwrap()));
+        let link=d.path().join("hard");
+        fs::hard_link(&path,&link).unwrap();
+        assert!(!same_media(&before,&f.metadata().unwrap()));
+        fs::remove_file(&link).unwrap();
+        fs::rename(&path,d.path().join("old")).unwrap();
+        fs::write(&path,b"data").unwrap();
+        assert!(!same_media(&before,&fs::symlink_metadata(&path).unwrap()));
+    }
     #[test]fn reject_cross_guest_and_unsafe_archive_names(){
         assert!(archive("qemu",101,"vzdump-qemu-101-2026_11_17-00_00_01.vma.zst"));
         assert!(archive("lxc",101,"vzdump-lxc-101-2026_11_17-00_00_01.tar.zst"));

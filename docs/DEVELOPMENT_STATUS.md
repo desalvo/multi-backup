@@ -1,3 +1,10 @@
+## r432 — complete Proxmox signed transfer controls and activate genuine LVM acceptance
+
+- r431 exact iSCSI and NVMe/TCP workflows still running at preparation. Do not remove the legacy image routes until exact signed replacement/interoperability acceptance; no cancellation of prior runs.
+- Add branch-specific LVM2/FC caller of existing scoped SAN workflow, with NVMe duplicate disabled. It runs the real LVM lab and synthetic FC preview separately; no physical FC evidence.
+- Proxmox signed four roles now accept optional positive max_transfer_bps: B-In throttled pinned reader, B-Out/R-In ciphertext transport budget, R-Out bounded output restore. Reject zero before any provider I/O. Use absolute native helper paths, sanitized environment and bounded command output. Verify the opened vzdump media inode/device, single-link status, length and timestamps before manifest publication. Ciphertext transport detects source and target identity changes and denies linked or preexisting files. Add unit and signed offline acceptance checks, not a genuine PVE hypervisor test.
+- Counts unchanged: 284/284 implemented candidate roles, 280/284 admitted, 64/90 static-free candidates, 26 remaining bridge providers, 160/284 historical scoped READY, 90 Preview roles, 0 production-qualified modules. No main merge or RC.
+
 ## r431 — signed SAN snapshot inputs for genuine raw-target interoperability labs
 
 - Exact r430 573e7d073e699c45e9c1276f1cf4943086c60ebf eight of eight triggered workflows PASS, including network filesystems 47651455359, signed mounted tree 47651455303, real CephFS 47651455339, real SSHFS 47651455341, Rust 47651455328, virtual storage 47651455329, signed package 47651455332, docs 47651455315. Regression closed in covered scope.

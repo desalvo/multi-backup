@@ -85,7 +85,13 @@ for id in proxmox pbs;do
  mkdir -m 700 "$dest-empty"
  if mb_task r-out "$(req "$dest-empty")" >/dev/null 2>&1;then echo 'FAIL existing empty recovery';exit 1;fi
  test -z "$(ls -A "$dest-empty")"
- mb_task r-out "$(req "$dest")" | jq -e --arg p "$id" '.plugin==$p and .verified and .create_only and .offline_only and (.guest_boot_certified|not)'
+ if test "$id" = proxmox;then
+  if mb_task r-out "$(req "$dest" | jq '.max_transfer_bps=0')" >/dev/null 2>&1;then echo 'FAIL zero PVE transfer rate';exit 1;fi
+  test ! -e "$dest"
+  mb_task r-out "$(req "$dest" | jq '.max_transfer_bps=1048576')" | jq -e --arg p "$id" '.plugin==$p and .verified and .create_only and .offline_only and (.guest_boot_certified|not)'
+ else
+  mb_task r-out "$(req "$dest")" | jq -e --arg p "$id" '.plugin==$p and .verified and .create_only and .offline_only and (.guest_boot_certified|not)'
+ fi
  cmp "$fixture/$sub/$file" "$dest/$ns/$sub/$file"
  if mb_task r-out "$(req "$dest")" >/dev/null 2>&1;then echo 'FAIL duplicate recovery';exit 1;fi
  cmp "$fixture/$sub/$file" "$dest/$ns/$sub/$file"
