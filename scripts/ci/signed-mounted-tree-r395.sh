@@ -159,6 +159,14 @@ if "$CLI" plugins restore --module posix --signed-request "$ALIAS_REQUEST" >/dev
 if "$CLI" plugins restore "${ALIAS[@]}" --destination "$W/rw/local-target/unexpected" >/dev/null 2>&1;then echo 'FAIL mixed legacy flags';exit 1;fi
 test ! -e "$W/rw/local-target/unexpected"
 echo 'PASS historical filesystem CLI verb signed-only mode, wrong operation and mixed legacy options denied'
+# Mandatory actual signed process checkpoint test. The injected authority is
+# a disposable test callback, not a PostgreSQL lease or storage fence.
+test -x "${MB_GUARD_TEST:?Missing compiled guard integration test}"
+printf '%s' "$(jq '.lease_guard_required=true' <<<"$LOCAL_REQUEST")" > "$LOCAL/guarded-request.json"
+MB_GUARD_MODULE_ROOT="$MB_TASK_ROOT/modules" MB_GUARD_POLICY="$MB_TASK_ROOT/policy.json" \
+ MB_GUARD_HOST="$MB_TASK_HOST" MB_GUARD_REQUEST="$LOCAL/guarded-request.json" \
+ "$MB_GUARD_TEST" --ignored --exact exact_signed_worker_cannot_commit_after_coordinator_denies_checkpoint
+echo 'PASS guarded signed worker pre-manifest denial, no unguarded fallback, exact positive recovery verification'
 
 for id in nfs smb cephfs glusterfs lustre sshfs gpfs;do
  MB_TASK_ID="$id"; MB_TASK_ROOT="$R/$id";mkdir -m 700 "$MB_TASK_ROOT"

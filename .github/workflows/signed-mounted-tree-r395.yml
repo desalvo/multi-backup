@@ -4,6 +4,10 @@ on:
     branches: ["feature/**"]
     paths:
       - "rust/plugins/mounted-tree-common/**"
+      - "rust/src/lease_checkpoint.rs"
+      - "rust/src/dynamic_plugins.rs"
+      - "rust/src/bin/multi-backup-plugin-host.rs"
+      - "rust/tests/guarded_mounted_roundtrip.rs"
       - "scripts/ci/signed-mounted-tree-r395.sh"
       - ".github/workflows/signed-mounted-tree-r395.yml"
   workflow_call:
@@ -23,4 +27,11 @@ jobs:
       - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
       - run: cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-posix -p multi-backup-plugin-nfs -p multi-backup-plugin-smb -p multi-backup-plugin-cephfs -p multi-backup-plugin-glusterfs -p multi-backup-plugin-lustre -p multi-backup-plugin-sshfs -p multi-backup-plugin-gpfs
       - run: cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-posix -p multi-backup-plugin-nfs -p multi-backup-plugin-smb -p multi-backup-plugin-cephfs -p multi-backup-plugin-glusterfs -p multi-backup-plugin-lustre -p multi-backup-plugin-sshfs -p multi-backup-plugin-gpfs
-      - run: sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT bash scripts/ci/signed-mounted-tree-r395.sh
+      - name: Build exact guarded worker integration test
+        run: |
+          set -o pipefail
+          cargo test --locked --manifest-path rust/Cargo.toml --test guarded_mounted_roundtrip --no-run --message-format=json > /tmp/mb-guard-test.json
+          test_bin=$(jq -er 'select(.reason=="compiler-artifact" and .target.name=="guarded_mounted_roundtrip" and .profile.test==true and .executable!=null)|.executable' /tmp/mb-guard-test.json)
+          test -x "$test_bin"
+          echo "MB_GUARD_TEST=$test_bin" >> "$GITHUB_ENV"
+      - run: sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,MB_GUARD_TEST bash scripts/ci/signed-mounted-tree-r395.sh

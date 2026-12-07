@@ -118,3 +118,7 @@ EN: Six historical filesystem commands support --signed-request OWNER_ONLY.json 
 ## r463 — signed cluster lease checkpoints / checkpoint lease cluster
 
 EN: Explicit cluster signed profile and module digest opt-in; cooperative private request/reply checkpoints with bounded timeout and service capacity. No database tokens in plugin. Preserve current lease checks before manifest and after verification; no distributed atomic write fence. Legacy unprovisioned jobs retained for migration; malformed signed provisions deny. IT: configurazione cluster firmata esplicita con profilo e digest; checkpoint cooperativi privati con timeout e capacità limitata. Nessun token DB nel plugin. Controlli lease prima del manifest e dopo verifica; non costituisce fencing distribuito atomico. Job legacy non migrati mantenuti, configurazioni firmate errate negate.
+
+## r464 — guarded worker acceptance / collaudo checkpoint
+
+EN: Mandatory genuine ext4 signed process test rejects absent authority, denies the pre-manifest checkpoint without creating a manifest and verifies positive execution. Injected authority, not a PostgreSQL/HA storage fence. Signed cluster errors leave durable lease record for quarantine and reconciliation, no automatic retry. IT: test firmato ext4 reale nega autorità assente, rifiuta checkpoint pre-manifest senza creare manifest e verifica esecuzione positiva. Autorità di test, non fencing PostgreSQL/HA. Errori cluster firmati lasciano lease durevole per quarantena e riconciliazione, nessun retry automatico.

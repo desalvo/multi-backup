@@ -265,6 +265,13 @@ fn execute(db:Database,replica:String,lease:Lease,recovery:Option<RecoveryContex
         eprintln!("Cluster job {} lost lease, requires reconciliation",lease.job_id);
         return;
     }
+    // A signed provider error may follow an externally visible manifest.
+    // Leave the fenced running record for expired-lease quarantine rather
+    // than record an ordinary failed job that an operator might retry.
+    if lease.spec.get("signed").is_some()&&result.is_err(){
+        eprintln!("Signed cluster job {} requires reconciliation; no automatic retry",lease.job_id);
+        return;
+    }
     let (success,details)=match result{
         Ok(value)=>(true,value),
         Err(error)=>(false,json!({"error":error.to_string()}))
