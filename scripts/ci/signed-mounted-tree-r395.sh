@@ -167,6 +167,35 @@ MB_GUARD_MODULE_ROOT="$MB_TASK_ROOT/modules" MB_GUARD_POLICY="$MB_TASK_ROOT/poli
  MB_GUARD_HOST="$MB_TASK_HOST" MB_GUARD_REQUEST="$LOCAL/guarded-request.json" \
  "$MB_GUARD_TEST" --ignored --exact exact_signed_worker_cannot_commit_after_coordinator_denies_checkpoint
 echo 'PASS guarded signed worker pre-manifest denial, no unguarded fallback, exact positive recovery verification'
+# Real PAX stream and root/file xattr/ACL readback on ordinary ext4.
+setfattr -n user.mb_root -v root-proof "$W/rw/local-source"
+setfattr -n user.mb_file -v file-proof "$W/rw/local-source/proof"
+setfacl -m u:12345:r-- "$W/rw/local-source/proof"
+setfacl -m u:12345:r-x "$W/rw/local-source"
+META_REQUEST=$(jq -n --arg p "$LOCAL/source.json" --arg r "$LOCAL/store" --arg i "$LOCAL/key" --arg sid "$LOCAL_SID" '{operation:"metadata-backup-v1",profile:$p,root:$r,identity:$i,storage_id:$sid,label:"pax-local"}')
+mb_task b-in "$META_REQUEST" > "$LOCAL/pax-backup.json"
+PAX_ID=$(jq -er .backup_id "$LOCAL/pax-backup.json")
+metadata_restore(){
+ local name="$1" publication="$2"
+ jq -n --arg p "$LOCAL/target.json" --arg r "$LOCAL/store" --arg i "$LOCAL/key" --arg sid "$LOCAL_SID" --arg b "$PAX_ID" --arg n "$name" --arg pub "$publication" --arg c "NEW-METADATA:posix:$(findmnt -rn --target "$W/rw/local-target" -o ID):$PAX_ID:$name" '{operation:"metadata-restore-v1",profile:$p,root:$r,identity:$i,storage_id:$sid,backup_id:$b,filename:$n,confirm:$c,publication:$pub,exclusive_writer_attested:($pub!="atomic-rename")}'
+}
+for pub in atomic-rename reserved-directory-v1;do
+ name="restored-pax-$pub"
+ req=$(metadata_restore "$name" "$pub")
+ mb_task r-out "$req" > "$LOCAL/pax-$pub.json"
+ dest="$W/rw/local-target/$name"
+ cmp "$W/rw/local-source/proof" "$dest/proof"
+ test "$(getfattr --only-values -n user.mb_root "$dest")" = root-proof
+ test "$(getfattr --only-values -n user.mb_file "$dest/proof")" = file-proof
+ diff <(getfacl -c -n "$W/rw/local-source") <(getfacl -c -n "$dest")
+ diff <(getfacl -c -n "$W/rw/local-source/proof") <(getfacl -c -n "$dest/proof")
+ if test "$pub" = reserved-directory-v1;then
+  test -d "$W/rw/local-target/$name.multi-backup-complete"
+  jq -e '(.atomic_directory_visibility|not) and (.root_file_flags_certified|not)' "$LOCAL/pax-$pub.json"
+ fi
+ if mb_task r-out "$req" >/dev/null 2>&1;then echo 'FAIL duplicate PAX recovery';exit 1;fi
+done
+echo 'PASS real signed POSIX PAX ACL/xattr root and file recovery, atomic and explicit reserved publication'
 
 for id in nfs smb cephfs glusterfs lustre sshfs gpfs;do
  MB_TASK_ID="$id"; MB_TASK_ROOT="$R/$id";mkdir -m 700 "$MB_TASK_ROOT"

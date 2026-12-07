@@ -1,3 +1,8 @@
+## r466 — signed PAX metadata reserved publication for seven mounted wrappers
+
+- Add explicit reserved-directory-v1 and auto only on unsupported no-replace errors for authenticated PAX restoration; require private mount/parent and explicit exclusive writer attestation. New directory reservation, descriptor-checked child moves, no arbitrary existing-target rename fallback. Snapshot bounded root xattrs, restore owner/mode/ACL/xattrs/mtime, independent descriptor readback. Sibling completion marker only after root metadata and sync; partial/uncertain results retained. Root filesystem flags not certified in reserved mode. No atomic tree visibility claim. POSIX PAX candidate added.
+- Mandatory signed genuine ext4 lab now checks root and file ACL/xattr, byte comparison, atomic and reserved metadata recovery and duplicate refusal using libarchive-tools, acl, attr. No real FUSE/remote root metadata qualification claim. Existing core legacy routes remain pending conversion and exact acceptance. 70/90 static-free; 20 bridges; no new retirement, production qualification or release.
+
 ## r465 — correct server runtime dependency
 
 - r463 Azurite job 146320270413 and FTPS job 146320270299 failed compiling server: tempfile was dev-dependency only. Move already locked tempfile to runtime dependencies for private pinned cluster profile staging. No version or lockfile change. r463 signed mounted tree acceptance 47724745795 PASS; guarded integration test r464 not yet qualified. No bridge retirement or production qualification.

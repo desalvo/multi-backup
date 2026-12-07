@@ -126,3 +126,7 @@ EN: Mandatory genuine ext4 signed process test rejects absent authority, denies 
 ## r465 — server build / build server
 
 EN/IT: tempfile promoted from dev-only to runtime dependency for private pinned profile staging; existing lockfile version retained. Exact CI required.
+
+## r466 — PAX reserved metadata publication / pubblicazione metadata riservata
+
+EN: Explicit exclusive-writer reserved directory for signed PAX recovery, sibling completion marker, root owner/mode/ACL/xattr/mtime readback; not atomic visibility or certified root file flags. POSIX real ext4 ACL/xattr laboratory added. IT: directory riservata esplicita con writer esclusivo, marker laterale, verifica proprietario/mode/ACL/xattr/mtime radice; visibilità non atomica e flag root non certificati. Laboratorio ext4 reale POSIX con ACL/xattr aggiunto.

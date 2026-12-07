@@ -433,8 +433,9 @@ mod linux{
   #[serde(default)]max_transfer_bps:Option<u64>}
  #[derive(Deserialize)]#[serde(deny_unknown_fields)]
  struct MetadataRestore{operation:String,profile:PathBuf,root:PathBuf,identity:PathBuf,storage_id:String,
-  backup_id:String,filename:String,confirm:String,#[serde(default)]max_transfer_bps:Option<u64>}
- fn pax_provider(p:&str)->bool{matches!(p,"nfs"|"smb"|"cephfs"|"glusterfs"|"lustre"|"sshfs")}
+  backup_id:String,filename:String,confirm:String,#[serde(default)]max_transfer_bps:Option<u64>,
+  #[serde(default="default_publication")]publication:String,#[serde(default)]exclusive_writer_attested:bool}
+ fn pax_provider(p:&str)->bool{matches!(p,"posix"|"nfs"|"smb"|"cephfs"|"glusterfs"|"lustre"|"sshfs")}
  fn pax_tree(dir:&File,id:u64,depth:usize,seen:&mut usize,sync:bool)->Res<()>{
   if depth>64||descriptor_id(dir)?!=id{return Err("Metadata tree crosses mount or depth limit".into());}
   for item in fs::read_dir(fd_path(dir))?{
@@ -478,15 +479,112 @@ mod linux{
    "archive_bytes":snapshot.entries[0].bytes,"encrypted":true,"verified":true,"restores_acl_xattr":true,
    "snapshot_consistency_attested":true}))
  }
+ // Reserved metadata publication is explicitly non-atomic. The new
+ // owner-private root is never reopened on collision. A separate sibling
+ // completion marker avoids altering the restored root's metadata.
+ type Attributes=std::collections::BTreeMap<Vec<u8>,Zeroizing<Vec<u8>>>;
+ fn root_attributes(dir:&File)->Res<Attributes>{
+  let fd=dir.as_raw_fd();let n=unsafe{libc::flistxattr(fd,std::ptr::null_mut(),0)};
+  if n<0||n>1_048_576{return Err("Root ACL/xattr inventory unavailable or oversized".into());}
+  let mut names=vec![0u8;n as usize];
+  if n>0&&unsafe{libc::flistxattr(fd,names.as_mut_ptr().cast(),names.len())}!=n{return Err("Root ACL/xattr inventory changed".into());}
+  let mut values=Attributes::new();let mut total=0usize;
+  for key in names.split(|v|*v==0).filter(|v|!v.is_empty()){
+   let k=CString::new(key)?;let n=unsafe{libc::fgetxattr(fd,k.as_ptr(),std::ptr::null_mut(),0)};
+   if n<0||n>16_777_216{return Err("Root xattr value unavailable or oversized".into());}
+   total=total.checked_add(n as usize).ok_or("Root xattr size overflow")?;
+   if total>16_777_216||values.len()>=1024{return Err("Root xattr aggregate bound exceeded".into());}
+   let mut v=Zeroizing::new(vec![0u8;n as usize]);
+   if unsafe{libc::fgetxattr(fd,k.as_ptr(),v.as_mut_ptr().cast(),v.len())}!=n{return Err("Root xattr changed".into());}
+   if values.insert(key.to_vec(),v).is_some(){return Err("Duplicate root xattr".into());}
+  }
+  Ok(values)
+ }
+ fn apply_root_metadata(dir:&File,meta:&fs::Metadata,attrs:&Attributes)->Res<()>{
+  let fd=dir.as_raw_fd();let current=dir.metadata()?;
+  if (current.uid(),current.gid())!=(meta.uid(),meta.gid())&&unsafe{libc::fchown(fd,meta.uid(),meta.gid())}!=0{
+   return Err("Reserved metadata ownership restoration failed".into());
+  }
+  dir.set_permissions(fs::Permissions::from_mode(meta.mode()&0o7777))?;
+  for key in root_attributes(dir)?.keys().filter(|k|!attrs.contains_key(*k)){
+   let k=CString::new(key.as_slice())?;
+   if unsafe{libc::fremovexattr(fd,k.as_ptr())}!=0{return Err("Inherited root xattr removal refused".into());}
+  }
+  for (key,value) in attrs{
+   let k=CString::new(key.as_slice())?;
+   if unsafe{libc::fsetxattr(fd,k.as_ptr(),value.as_ptr().cast(),value.len(),0)}!=0{return Err("Root ACL/xattr restoration refused".into());}
+  }
+  let times=[libc::timespec{tv_sec:meta.atime() as libc::time_t,tv_nsec:meta.atime_nsec() as libc::c_long},
+   libc::timespec{tv_sec:meta.mtime() as libc::time_t,tv_nsec:meta.mtime_nsec() as libc::c_long}];
+  if unsafe{libc::futimens(fd,times.as_ptr())}!=0{return Err("Root metadata timestamp restoration failed".into());}
+  dir.sync_all()?;
+  let current=dir.metadata()?;
+  let actual=root_attributes(dir)?;
+  if (current.uid(),current.gid(),current.mode()&0o7777,current.mtime(),current.mtime_nsec())!=
+     (meta.uid(),meta.gid(),meta.mode()&0o7777,meta.mtime(),meta.mtime_nsec())||
+     actual.len()!=attrs.len()||attrs.iter().any(|(k,v)|actual.get(k).is_none_or(|a|a.as_slice()!=v.as_slice())){
+   return Err("Reserved root metadata readback differs".into());
+  }
+  Ok(())
+ }
+ fn publish_metadata_reserved(mount:&Mount,src:&File,name:&str)->Res<File>{
+  let id=mount.p.mount_id;private_fd(&mount.dir,id)?;
+  let marker_name=format!("{name}.multi-backup-complete");
+  c::absent(&fd_path(&mount.dir).join(&marker_name))?;
+  let meta=src.metadata()?;let attrs=root_attributes(src)?;
+  mount.recheck()?;
+  let target=mkdir_exclusive(&mount.dir,OsStr::new(name),id)?;
+  let result=(||->Res<()>{
+   // Enumerate before moving: mutating a live readdir cursor could skip
+   // members. Names are bounded by the validated staged PAX inventory.
+   let names=fs::read_dir(fd_path(src))?.map(|e|e.map(|v|v.file_name())).collect::<std::io::Result<Vec<_>>>()?;
+   if names.len()>100_000{return Err("Reserved metadata root inventory bound exceeded".into());}
+   for n in names{
+    anchored_dir(&mount.dir,OsStr::new(name),&target,id)?;
+    let source=fd_path(src).join(&n);let dest=fd_path(&target).join(&n);
+    let meta=fs::symlink_metadata(&source)?;
+    let member=if meta.is_dir(){directory(&source)?}else if meta.is_file(){regular_read(&source,id)?}else{return Err("Unsafe reserved metadata member".into());};
+    if descriptor_id(&member)?!=id{return Err("Reserved metadata member mount changed".into());}
+    c::absent(&dest)?;
+    let raw=CString::new(n.as_bytes())?;
+    let rc=unsafe{libc::syscall(libc::SYS_renameat2,src.as_raw_fd(),raw.as_ptr(),target.as_raw_fd(),raw.as_ptr(),libc::RENAME_NOREPLACE)};
+    if rc!=0{
+     let e=std::io::Error::last_os_error();
+     if !matches!(e.raw_os_error(),Some(libc::EINVAL)|Some(libc::EOPNOTSUPP)|Some(libc::ENOSYS)){return Err(e.into());}
+     // Only inside an exclusively created, operator-attested private
+     // reservation, never an arbitrary or previously existing target.
+     anchored_dir(&mount.dir,OsStr::new(name),&target,id)?;c::absent(&dest)?;
+     if unsafe{libc::renameat(src.as_raw_fd(),raw.as_ptr(),target.as_raw_fd(),raw.as_ptr())}!=0{return Err(std::io::Error::last_os_error().into());}
+    }
+    let now=if meta.is_dir(){directory(&dest)?}else{regular_read(&dest,id)?};
+    if !same_object(&member,&now)?{return Err("Reserved metadata member identity changed".into());}
+   }
+   if fs::read_dir(fd_path(src))?.next().is_some(){return Err("Reserved metadata source not empty".into());}
+   let mut seen=0;pax_tree(&target,id,0,&mut seen,true)?;
+   mount.recheck()?;anchored_dir(&mount.dir,OsStr::new(name),&target,id)?;
+   apply_root_metadata(&target,&meta,&attrs)?;
+   if !same_object(&target,&directory(&fd_path(&mount.dir).join(name))?)?{return Err("Reserved metadata target identity changed".into());}
+   mount.dir.sync_all()?;mount.recheck()?;
+   let marker=mkdir_exclusive(&mount.dir,OsStr::new(&marker_name),id)?;
+   marker.sync_all()?;mount.dir.sync_all()?;
+   anchored_dir(&mount.dir,OsStr::new(&marker_name),&marker,id)?;
+   mount.recheck()?;Ok(())
+  })();
+  if result.is_err(){return Err("Reserved metadata publication incomplete or uncertain; retain target and stage, no retry".into());}
+  Ok(target)
+ }
  fn metadata_restore(provider:&str,types:&[&str],body:&[u8])->Res<Value>{
   use std::process::Stdio;
   let r:MetadataRestore=serde_json::from_slice(body)?;let mut budget=StreamBudget::new(r.max_transfer_bps)?;
-  if r.operation!="metadata-restore-v1"||!pax_provider(provider)||!name(&r.filename)||!hash(&r.backup_id){return Err("Unsupported metadata recovery scope".into());}
+  if r.operation!="metadata-restore-v1"||!pax_provider(provider)||!name(&r.filename)||!hash(&r.backup_id)||
+   !matches!(r.publication.as_str(),"atomic-rename"|"reserved-directory-v1"|"auto")||
+   (r.publication!="atomic-rename"&&!r.exclusive_writer_attested){return Err("Unsupported metadata recovery scope or absent exclusive writer attestation".into());}
   let m=Mount::open(profile(provider,types,&r.profile,true)?,true)?;
   if r.confirm!=format!("NEW-METADATA:{}:{}:{}:{}",provider,m.p.mount_id,r.backup_id,r.filename){return Err("Exact new metadata target confirmation required".into());}
   let (store,_key)=m.store(&r.profile,&r.root,&r.identity,&r.storage_id)?;
   if !store.verify(&r.identity,&r.backup_id)?.healthy{return Err("PAX store integrity failed".into());}
   let root=fd_path(&m.dir);let dest=root.join(&r.filename);c::absent(&dest)?;
+  if r.publication!="atomic-rename"{private_fd(&m.dir,m.p.mount_id)?;c::absent(&root.join(format!("{}.multi-backup-complete",r.filename)))?;}
   let stage=tempfile::Builder::new().prefix(".mb-pax-").tempdir_in(&root)?.keep();
   let stage_fd=directory(&stage)?;private_new_stage(&stage_fd,m.p.mount_id)?;
   let tree=fd_path(&stage_fd).join("tree");fs::create_dir(&tree)?;
@@ -520,16 +618,33 @@ mod linux{
   stage_fd.sync_all()?;m.recheck()?;
   if !same_object(&tree_fd,&directory(&tree)?)?||!same_object(&stage_fd,&directory(&stage)?)?{return Err("PAX staging identity changed".into());}
   let from=CString::new("tree")?;let to=CString::new(r.filename.as_str())?;
-  if unsafe{libc::syscall(libc::SYS_renameat2,stage_fd.as_raw_fd(),from.as_ptr(),m.dir.as_raw_fd(),to.as_ptr(),libc::RENAME_NOREPLACE)}!=0{
-   return Err("Metadata atomic no-replace unsupported or refused; private stage retained; no weaker publication".into());
-  }
+  let reserved=if r.publication=="reserved-directory-v1"{true}else{
+   let rc=unsafe{libc::syscall(libc::SYS_renameat2,stage_fd.as_raw_fd(),from.as_ptr(),m.dir.as_raw_fd(),to.as_ptr(),libc::RENAME_NOREPLACE)};
+   if rc==0{false}else{
+    let e=std::io::Error::last_os_error();
+    if r.publication!="auto"||!matches!(e.raw_os_error(),Some(libc::EINVAL)|Some(libc::EOPNOTSUPP)|Some(libc::ENOSYS)){
+     return Err("Metadata atomic no-replace refused; private stage retained".into());
+    }true
+   }
+  };
+  if reserved{
+   let published=publish_metadata_reserved(&m,&tree_fd,&r.filename)?;
+   if !same_object(&published,&directory(&dest)?)?||!same_object(&tree_fd,&directory(&tree)?)?{
+    return Err("Reserved PAX identity changed; inspect target and stage".into());
+   }
+   // Source metadata can have restored restrictive permissions. Do not
+   // recursively delete it; remove only the independently proved empty root.
+   if fs::read_dir(fd_path(&tree_fd))?.next().is_some(){return Err("PAX stage not empty".into());}
+   fs::remove_dir(&tree)?;
+  }else if !same_object(&tree_fd,&directory(&dest)?)?{return Err("Published PAX tree identity changed".into());}
   m.dir.sync_all()?;stage_fd.sync_all()?;m.recheck()?;
-  if !same_object(&tree_fd,&directory(&dest)?)?{return Err("Published PAX tree identity changed".into());}
-  // Only remove the now-empty private reservation; no recursive cleanup.
   if !same_object(&stage_fd,&directory(&stage)?)?{return Err("PAX staging changed after publication".into());}
   fs::remove_dir(&stage)?;m.dir.sync_all()?;
   Ok(json!({"plugin":provider,"direction":"r-out","operation":r.operation,"provider":provider,"backup_id":r.backup_id,
-   "archive_bytes":bytes,"encrypted":true,"verified":true,"create_only":true,"restores_acl_xattr":true,"snapshot_consistency_attested":true}))
+   "archive_bytes":bytes,"encrypted":true,"verified":true,"create_only":true,"restores_acl_xattr":true,"snapshot_consistency_attested":true,
+   "publication":if reserved{"reserved-directory-v1"}else{"atomic-rename"},"atomic_directory_visibility":!reserved,
+   "completion_marker":if reserved{Some(format!("{}.multi-backup-complete",r.filename))}else{None},
+   "root_file_flags_certified":false}))
  }
  pub fn extended(provider:&str,types:&[&str],role:u32,op:&str,body:&[u8])->Res<Value>{
   match (role,op){
@@ -695,7 +810,7 @@ mod linux{
   fn archive_and_metadata_role_scope_and_names(){
    assert!(archive_name("backup-a.tar.gz.age"));
    for bad in ["../backup.tar.gz.age","a/b.tar.gz.age",".hidden.tar.gz.age","a..b.tar.gz.age","backup.age"]{assert!(!archive_name(bad));}
-   assert!(pax_provider("cephfs"));assert!(!pax_provider("gpfs"));assert!(!pax_provider("posix"));
+   assert!(pax_provider("cephfs"));assert!(!pax_provider("gpfs"));assert!(pax_provider("posix"));
    for (role,op) in [(1,"archive-backup-v1"),(2,"archive-recover-v1"),(3,"metadata-restore-v1"),(4,"metadata-backup-v1")]{
     assert!(extended("nfs",&["nfs"],role,op,b"{}").unwrap_err().to_string().contains("Wrong signed filesystem"));
    }
