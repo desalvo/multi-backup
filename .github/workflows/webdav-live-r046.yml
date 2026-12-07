@@ -10,6 +10,9 @@ on:
       - "rust/src/archive.rs"
       - "rust/src/mounted_output.rs"
       - "rust/src/webdav_output.rs"
+      - "rust/plugins/remote-file-common/**"
+      - "rust/plugins/webdav/**"
+      - "scripts/ci/signed-task-fixture.sh"
       - "rust/Cargo.toml"
       - "rust/Cargo.lock"
       - "scripts/test-real-webdav-r046.sh"
@@ -36,7 +39,10 @@ jobs:
           test -c /dev/fuse
           bash -n scripts/test-real-webdav-r046.sh
       - name: Build compiled Rust native plugin dispatcher
-        run: cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
+        run: |
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-webdav -p multi-backup-plugin-owncloud -p multi-backup-plugin-nextcloud
+          cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-webdav
       - name: Genuine HTTPS WebDAV mounted RO input, native conditional PUT and independent GET restore
         env:
           RUNNER_ENVIRONMENT: github-hosted

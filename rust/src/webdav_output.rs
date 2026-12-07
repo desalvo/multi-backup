@@ -212,8 +212,19 @@ pub(crate) fn backup_directory_vendor_limited(config:Config,source:&Path,filenam
 }
 fn backup_directory_mode(config:Config,source:&Path,filename:&str,
     recipient:&str,identity:&Path,rate:Option<u64>,generic:bool)->Result<Receipt>{
-    basename(filename)?;
     let client=Client::new(config,rate)?;
+    backup_directory_client(client,source,filename,recipient,identity,generic)
+}
+// Provider-neutral transport primitive for independently authorized signed
+// DAV modules: no environment credentials, no legacy CLI dispatch.
+pub fn signed_backup_directory(config:Config,source:&Path,filename:&str,
+    recipient:&str,identity:&Path,rate:Option<u64>,password:&str,generic:bool)->Result<Receipt>{
+    let client=Client::new_explicit(config,rate,password)?;
+    backup_directory_client(client,source,filename,recipient,identity,generic)
+}
+fn backup_directory_client(client:Client,source:&Path,filename:&str,
+    recipient:&str,identity:&Path,generic:bool)->Result<Receipt>{
+    basename(filename)?;
     // Fail early before locally encrypting sensitive sources.
     let side_name=format!("{filename}.sha256");
     client.assert_absent(filename)?;
@@ -264,6 +275,33 @@ pub fn restore_archive_limited(config:Config,filename:&str,identity:&Path,
     }
     drop(temp);
     Ok(bytes)
+}
+/// Retrieve the archive and completion marker from the actual HTTPS origin.
+/// Require independent ciphertext size/digest before age authentication.
+/// The caller supplies a new path inside private staging, then publishes
+/// using the platform's no-replace primitive.
+pub fn signed_recover_directory(config:Config,filename:&str,identity:&Path,
+    staged_destination:&Path,expected_bytes:u64,expected_sha:&str,
+    rate:Option<u64>,password:&str)->Result<usize>{
+    basename(filename)?;
+    if expected_bytes==0||expected_bytes>1_099_511_627_776||
+       crate::cloud_drive::backup_digest(expected_sha)?!=expected_sha{
+        return Err("Independently pinned archive size and canonical SHA-256 required".into());
+    }
+    let client=Client::new_explicit(config,rate,password)?;
+    let (_temp,local)=temp_archive(Path::new(filename))?;
+    let side=PathBuf::from(format!("{}.sha256",local.display()));
+    client.get_into(&format!("{filename}.sha256"),&side,4096)?;
+    client.get_into(filename,&local,expected_bytes)?;
+    let (bytes,sha)=sha256_file(&local)?;
+    if bytes!=expected_bytes||sha!=expected_sha{
+        return Err("Pinned DAV archive length or SHA-256 differs".into());
+    }
+    let count=archive::verify(&local,identity)?;
+    if archive::extract(&local,identity,staged_destination)?.len()!=count{
+        return Err("DAV archive recovered inventory differs".into());
+    }
+    Ok(count)
 }
 // Read-only single-file source; unlike ciphertext target(), this accepts a
 // narrow ordinary filename, never a URL, directory, escaped path or traversal.

@@ -1,3 +1,9 @@
+## r473 — repair mounted labs; signed DAV directory archive parity
+
+- r472 Rust focused/policy passed. Lustre actual QEMU boot, real striped source, Rocky 9 ABI and digest verification passed; shared shell script was corrupted by replacement-string dollar/quote expansion. Reconstruct from last verified r471 script with literal Lustre branch; no duplicated body. All affected exact labs must rerun.
+- Add signed full-directory encrypted archive B-Out and digest/length-pinned R-In for WebDAV, ownCloud and Nextcloud with explicit private credential profile (no environment password), vendor status verification, checksum-last transport, existing generic lock protocol and Linux RENAME_NOREPLACE local publication. Genuine rclone and Apache signed directory cases plus negative confirmation/digest/key/duplicate controls added; vendor full-directory exact evidence pending.
+- Provider-neutral storage backup/restore already available independently of POSIX plugin; many legacy callers still need migration. Do not mark POSIX or three DAV bridges retired yet. 77/90 static-free, 13 bridges, 280/284 admitted roles. No READY promotion or production release; stale source-bound evidence remains blocking.
+
 ## r472 — retire Lustre static bridge and repair metadata acceptance
 
 - r471 30/33 workflows passed. Real CephFS four-role signed tree/archive lab passed, but native .snap PAX phase failed after bind mount fallback; precise cause not proven. Rust focused failed stale assertion requiring static CephFS. Update test to explicitly deny all retired metadata APIs; add independent libarchive preflight and phase markers to real PAX lab; no false qualification.

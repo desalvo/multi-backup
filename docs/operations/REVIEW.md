@@ -150,3 +150,7 @@ EN: use the approved signed module, exact mount profiles and guarded cluster/sch
 ## r472 — Lustre signed-only / Lustre solo firmato
 
 EN: use the approved signed Lustre module and exact profiles; QEMU requires matching dynamic host and library ABI. Field lab requires operator-approved runtime and explicit exclusive writer; metadata and stripe fidelity are not certified. IT: usare modulo Lustre approvato con profili esatti; QEMU richiede host e libreria con ABI compatibile. Collaudo sul campo con runtime approvato e attestazione di scrittura esclusiva; fedeltà metadati e striping non ancora qualificata.
+
+## r473 — signed DAV directory archives / archivi directory DAV firmati
+
+EN: use typed dav-directory-backup-v1 and dav-directory-recover-v1 with owner-only archive-write/recovery-read profiles; exact confirmation, stable source attestation and independent ciphertext size/SHA-256 required. No legacy retirement claim yet. IT: usare richieste tipizzate e profili privati, conferma esatta, attestazione sorgente stabile e verifica indipendente dimensione/SHA-256; bridge ancora da ritirare dopo collaudo.

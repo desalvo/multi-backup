@@ -45,7 +45,83 @@ mod linux{
         for (i,a) in inputs.iter().enumerate(){if inputs[..i].contains(a){return Err("Protected inputs must be distinct".into());}}
         Ok(())
     }
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct DirectoryRequest{
+        operation:String,profile:PathBuf,filename:String,identity:PathBuf,confirm:String,
+        source:Option<PathBuf>,destination:Option<PathBuf>,recipient:Option<String>,
+        expected_bytes:Option<u64>,expected_sha256:Option<String>,rate:Option<u64>,
+        #[serde(default)]source_snapshot_attested:bool
+    }
+    fn directory_task(id:&str,role:u32,body:&[u8])->Result<Value>{
+        use std::{ffi::CString,os::unix::{ffi::OsStrExt,fs::MetadataExt,io::AsRawFd}};
+        if !matches!(id,"webdav"|"owncloud"|"nextcloud"){return Err("DAV directory operation unavailable for this provider".into());}
+        let r:DirectoryRequest=serde_json::from_slice(body)?;
+        let write=role==2&&r.operation=="dav-directory-backup-v1";
+        let read=role==3&&r.operation=="dav-directory-recover-v1";
+        if !(write||read){return Err("Directory operation and role differ".into());}
+        if write&&!(r.source.is_some()&&r.destination.is_none()&&r.recipient.is_some()&&r.expected_bytes.is_none()&&r.expected_sha256.is_none()&&r.source_snapshot_attested)
+        ||read&&!(r.source.is_none()&&r.destination.is_some()&&r.recipient.is_none()&&r.expected_bytes.is_some()&&r.expected_sha256.is_some()&&!r.source_snapshot_attested){
+            return Err("Exact directory request required".into());
+        }
+        let p:Profile=c::profile(&r.profile)?;
+        if p.provider!=id||p.access!=if write{"archive-write"}else{"recovery-read"}{
+            return Err("Signed DAV directory profile mismatch".into());
+        }
+        let inputs=[&r.profile,&p.config,&p.credential,&r.identity];
+        for (i,path) in inputs.iter().enumerate(){if inputs[..i].contains(path){return Err("Distinct private directory-task inputs required".into());}c::parent(path)?;}
+        secret(&r.identity)?;
+        let raw=Zeroizing::new(protected_config::read_owner_only(&p.config,16384)?);
+        let credential:Credential=c::profile(&p.credential)?;
+        if credential.access_key.is_some()||credential.secret_key.is_some()||credential.session_token.is_some(){return Err("DAV password only".into());}
+        let password=credential.password.as_deref().ok_or("Password required")?;
+        let (cfg,rate)=if id=="webdav"{(serde_json::from_slice(&raw)?,r.rate)}else{
+            let cfg:cloud_dav::Config=serde_json::from_slice(&raw)?;
+            if r.rate.is_some(){return Err("Vendor rate is configured in private profile".into());}
+            (cfg.signed_webdav(id)?,cfg.max_transfer_bps)
+        };
+        if write{
+            let source=r.source.as_deref().ok_or("Missing source")?;
+            c::private_dir(source)?;
+            if inputs.iter().any(|path|path.starts_with(source))||
+               ["/etc","/proc","/sys","/dev","/boot","/usr","/run"].iter().any(|p|source.starts_with(p)){
+                return Err("Directory source overlaps protected inputs or system tree".into());
+            }
+            if r.confirm!=format!("NEW-DAV-ARCHIVE:{}:{}:{}",cfg.endpoint,cfg.username,r.filename){
+                return Err("Exact new DAV archive confirmation required".into());
+            }
+            let receipt=webdav_output::signed_backup_directory(cfg,source,&r.filename,r.recipient.as_deref().ok_or("Missing recipient")?,&r.identity,rate,password,id=="webdav")?;
+            let mut out=serde_json::to_value(receipt)?;
+            out["plugin"]=json!(id);out["direction"]=json!("b-out");out["operation"]=json!(r.operation);
+            out["provider"]=json!(id);out["vendor_status_verified"]=json!(id!="webdav");
+            return Ok(out);
+        }
+        let dest=r.destination.as_deref().ok_or("Missing destination")?;
+        let parent=c::parent(dest)?;c::absent(dest)?;
+        if r.confirm!=format!("NEW-DAV-RECOVERY:{}:{}:{}:{}",cfg.endpoint,cfg.username,r.filename,dest.display()){
+            return Err("Exact new DAV recovery confirmation required".into());
+        }
+        let parent_fd=File::open(parent)?;let original=parent_fd.metadata()?;
+        let stage=tempfile::Builder::new().prefix(".mb-dav-recovery-").tempdir_in(parent)?;
+        let tree=stage.path().join("tree");
+        let bytes=r.expected_bytes.ok_or("Missing ciphertext length")?;
+        let sha=r.expected_sha256.as_deref().ok_or("Missing ciphertext digest")?;
+        let count=webdav_output::signed_recover_directory(cfg,&r.filename,&r.identity,&tree,bytes,sha,rate,password)?;
+        let stage_fd=File::open(stage.path())?;
+        c::private_dir(parent)?;let current=std::fs::metadata(parent)?;
+        if original.dev()!=current.dev()||original.ino()!=current.ino(){return Err("Recovery parent changed".into());}
+        let from=CString::new("tree")?;
+        let to=CString::new(dest.file_name().ok_or("Missing destination name")?.as_bytes())?;
+        if unsafe{libc::syscall(libc::SYS_renameat2,stage_fd.as_raw_fd(),from.as_ptr(),parent_fd.as_raw_fd(),to.as_ptr(),libc::RENAME_NOREPLACE)}!=0{
+            return Err("Exclusive DAV directory publication refused".into());
+        }
+        stage_fd.sync_all()?;parent_fd.sync_all()?;
+        Ok(json!({"plugin":id,"provider":id,"direction":"r-in","operation":r.operation,
+            "restored_members":count,"ciphertext_bytes":bytes,"ciphertext_sha256":sha,
+            "age_verified":true,"create_only":true,"vendor_status_verified":id!="webdav"}))
+    }
     pub fn run(id:&str,role:u32,body:&[u8])->Result<Value>{
+        let envelope:Value=serde_json::from_slice(body)?;
+        if envelope.get("operation").is_some(){return directory_task(id,role,body);}
         let r:Request=serde_json::from_slice(body)?;
         let write=matches!(role,2|4);
         let max=if matches!(role,1|4){8*1024*1024}else{16*1024*1024};
@@ -128,6 +204,11 @@ mod linux{
     }
     #[cfg(test)]mod tests{
         use super::*;
+        #[test]fn directory_operation_requires_exact_role_and_provider(){
+            for (provider,role) in [("s3",2),("kdrive",3),("webdav",1),("nextcloud",4),("owncloud",0)]{
+                assert!(run(provider,role,br#"{"operation":"dav-directory-backup-v1","profile":"/missing","filename":"x.tar.gz.age","identity":"/missing-key","confirm":"bad"}"#).is_err());
+            }
+        }
         #[test]fn kdrive_origin_is_bound_to_numeric_id(){
             let valid=|id:&str,endpoint:&str|kdrive_config(&serde_json::to_vec(&json!({"drive_id":id,"endpoint":endpoint,"username":"ci@example.invalid"})).unwrap());
             assert!(valid("123","https://123.connect.kdrive.infomaniak.com/backup/").is_ok());

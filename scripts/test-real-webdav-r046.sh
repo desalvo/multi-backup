@@ -352,7 +352,49 @@ test -z "$(sudo find "$APACHE_ROOT/data" -maxdepth 1 -name 'mb-collection-probe-
 # A legacy lock-null synthetic probe may remain after unlock; do not delete
 # any resource whose creation was not proven by a 201 response.
 
-unset MULTI_BACKUP_WEBDAV_PASSWORD AUTH_PASS
+# Exercise real signed directory operations independently on both origins.
+# No password in worker environment; use a private scoped credential file.
+CLI="$(realpath "$CLI")"
+MB_TASK_HOST="$(realpath rust/target/debug/multi-backup-plugin-host)"
+MB_TASK_ID=webdav;MB_TASK_ROOT="$WORK/signed-directory-runtime"
+mkdir -m 700 "$MB_TASK_ROOT" "$WORK/signed-recovery" "$WORK/signed-source"
+cp "$WORK/local-output/nested/source.txt" "$WORK/signed-source/proof"
+source scripts/ci/signed-task-fixture.sh
+mb_sign_fixture webdav "$(realpath rust/target/release/libmulti_backup_plugin_webdav.so)" "$MB_TASK_ROOT" '["b-out","r-in"]'
+jq -n --arg password "$AUTH_PASS" '{password:$password}' > "$WORK/signed-dav-credential.json"
+chmod 600 "$WORK/signed-dav-credential.json"
+unset MULTI_BACKUP_WEBDAV_PASSWORD
+for provider in rclone apache;do
+ if [[ "$provider" == rclone ]];then PROFILE="$WORK/webdav-output.json";PORT=18920
+ else PROFILE="$WORK/apache-dav.json";PORT=18921;fi
+ endpoint=$(jq -er .endpoint "$PROFILE");user=$(jq -er .username "$PROFILE")
+ for access in archive-write recovery-read;do
+  jq -n --arg config "$PROFILE" --arg credential "$WORK/signed-dav-credential.json" --arg access "$access" '{provider:"webdav",config:$config,credential:$credential,access:$access}' > "$WORK/signed-$provider-$access.json"
+ done
+ NAME="signed-directory-$provider.tar.gz.age"
+ REQ=$(jq -n --arg p "$WORK/signed-$provider-archive-write.json" --arg s "$WORK/signed-source" --arg key "$IDENTITY" --arg r "$RECEIVER" --arg n "$NAME" --arg c "NEW-DAV-ARCHIVE:$endpoint:$user:$NAME" '{operation:"dav-directory-backup-v1",profile:$p,source:$s,identity:$key,recipient:$r,filename:$n,confirm:$c,source_snapshot_attested:true}')
+ if mb_task b-out "$(jq '.source_snapshot_attested=false' <<<"$REQ")" >/dev/null 2>&1;then echo 'FAIL absent directory attestation';exit 1;fi
+ if mb_task b-out "$(jq '.confirm="wrong"' <<<"$REQ")" >/dev/null 2>&1;then echo 'FAIL wrong archive confirmation';exit 1;fi
+ mb_task b-out "$REQ" > "$WORK/signed-$provider-out.json"
+ jq -e '.encrypted and .create_only and .independent_https_readback and .verified_members>0' "$WORK/signed-$provider-out.json"
+ curl -fsS -u "mbci:$AUTH_PASS" "https://localhost:$PORT/$NAME" -o "$WORK/signed-$provider.age"
+ SHA=$(sha256sum "$WORK/signed-$provider.age"|cut -d' ' -f1);BYTES=$(stat -c %s "$WORK/signed-$provider.age")
+ test "$SHA" = "$(jq -er .sha256 "$WORK/signed-$provider-out.json")"
+ test "$BYTES" = "$(jq -er .bytes "$WORK/signed-$provider-out.json")"
+ if mb_task b-out "$REQ" >/dev/null 2>&1;then echo 'FAIL duplicate signed directory archive';exit 1;fi
+ DEST="$WORK/signed-recovery/$provider"
+ GET=$(jq -n --arg p "$WORK/signed-$provider-recovery-read.json" --arg n "$NAME" --arg k "$IDENTITY" --arg d "$DEST" --arg c "NEW-DAV-RECOVERY:$endpoint:$user:$NAME:$DEST" --arg sha "$SHA" --argjson bytes "$BYTES" '{operation:"dav-directory-recover-v1",profile:$p,filename:$n,identity:$k,destination:$d,confirm:$c,expected_sha256:$sha,expected_bytes:$bytes}')
+ if mb_task r-in "$(jq --arg sha "$(printf '%064d' 0)" '.expected_sha256=$sha' <<<"$GET")" >/dev/null 2>&1;then echo 'FAIL wrong signed directory digest';exit 1;fi
+ test ! -e "$DEST"
+ if mb_task r-in "$(jq --arg k "$WORK/wrong-r265-key" '.identity=$k' <<<"$GET")" >/dev/null 2>&1;then echo 'FAIL wrong signed directory age key';exit 1;fi
+ test ! -e "$DEST"
+ mb_task r-in "$GET" > "$WORK/signed-$provider-recovery.json"
+ jq -e '.age_verified and .create_only and .restored_members>0' "$WORK/signed-$provider-recovery.json"
+ cmp "$WORK/signed-source/proof" "$DEST/multi-backup/webdav-native/proof"
+ if mb_task r-in "$GET" >/dev/null 2>&1;then echo 'FAIL duplicate signed directory recovery';exit 1;fi
+ echo "PASS genuine $provider signed DAV directory archive and pinned recovery, no environment credential"
+done
+unset AUTH_PASS
 echo 'PASS genuine TLS-authenticated WebDAV API ciphertext create-only B-Out, independent GET, sha256 marker and age restore'
 
 echo "PASS authentic TLS+basic-auth rclone WebDAV server, real read-only davfs2 mount, Rust encrypted backup/verify/byte-for-byte local restore"
