@@ -36,7 +36,7 @@ mod linux{
  fn default_timeout()->u64{multi_backup_core::operation_timeout::DEFAULT_SECONDS}
  #[derive(Deserialize)]#[serde(deny_unknown_fields)]
  struct Backup{operation:String,profile:PathBuf,root:PathBuf,identity:PathBuf,storage_id:String,label:String,namespace:String,
-  #[serde(default)]top_namespace:String,#[serde(default)]parent_id:Option<String>,#[serde(default)]max_transfer_bps:Option<u64>}
+  #[serde(default)]top_namespace:String,#[serde(default)]parent_id:Option<String>,#[serde(default)]max_transfer_bps:Option<u64>,#[serde(default)]lease_guard_required:bool}
  #[derive(Deserialize)]#[serde(deny_unknown_fields)]
  struct Restore{operation:String,profile:PathBuf,root:PathBuf,identity:PathBuf,storage_id:String,backup_id:String,filename:String,confirm:String,
   #[serde(default)]selections:Vec<String>,
@@ -549,15 +549,17 @@ mod linux{
      (!r.top_namespace.is_empty()&&!backup_policy::safe_namespace(&r.top_namespace))||r.parent_id.as_ref().is_some_and(|s|!hash(s)){
      return Err("Invalid signed tree backup request".into());
     }
+    let checkpoint=multi_backup_core::lease_checkpoint::Checkpoint::new(r.lease_guard_required)?;
+    checkpoint.check(true)?;
     let mount=Mount::open(profile(provider,types,&r.profile,false)?,false)?;
     let (store,_key)=mount.store(&r.profile,&r.root,&r.identity,&r.storage_id)?;
     let kind=if r.parent_id.is_some(){BackupKind::Incremental}else{BackupKind::Full};
     let snapshot=store.backup_in_namespace_mode_guard_filtered_limited(&r.identity,&r.label,&r.top_namespace,
        &[Source{namespace:r.namespace,directory:mount.p.mount.clone()}],kind,r.parent_id.as_deref(),false,
-       &|_|mount.recheck().map_err(|_|"Pinned mounted tree changed".to_owned()),r.max_transfer_bps)?;
+       &|force|{checkpoint.check(force)?;mount.recheck().map_err(|_|"Pinned mounted tree changed".to_owned())},r.max_transfer_bps)?;
     if !store.verify(&r.identity,&snapshot.id)?.healthy{return Err("Encrypted tree verification failed".into());}
-    mount.recheck()?;
-    Ok(json!({"plugin":provider,"direction":"b-in","operation":"tree-backup-v1","id":snapshot.id,"storage_id":r.storage_id,"max_transfer_bps":r.max_transfer_bps,"verified":true,"ordinary_posix_directory":mount.p.local_directory,"snapshot_consistency_attested":mount.p.snapshot_attested,"entries":snapshot.entries.len()}))
+    mount.recheck()?;checkpoint.check(true)?;
+    Ok(json!({"plugin":provider,"direction":"b-in","operation":"tree-backup-v1","id":snapshot.id,"storage_id":r.storage_id,"max_transfer_bps":r.max_transfer_bps,"verified":true,"ordinary_posix_directory":mount.p.local_directory,"snapshot_consistency_attested":mount.p.snapshot_attested,"lease_checkpoints":r.lease_guard_required,"entries":snapshot.entries.len()}))
    }
    4=>{
     let r:Restore=serde_json::from_slice(body)?;
@@ -705,6 +707,12 @@ mod linux{
    assert_eq!(output,b"data");assert_eq!(p.done,4);assert_eq!(sha.as_slice(),Sha256::digest(b"data").as_slice());
    let mut p=PublicationProgress::new(4);
    assert!(exact_copy(&mut &b"extra"[..],&mut Vec::new(),4,&mut budget,&mut p).is_err());
+  }
+  #[test]
+  fn guarded_tree_rejects_missing_coordinator_before_mount_access(){
+   let body=json!({"operation":"tree-backup-v1","profile":"/missing/profile","root":"/missing/store","identity":"/missing/key",
+     "storage_id":"a".repeat(64),"label":"test","namespace":"files","lease_guard_required":true});
+   assert!(run("posix",&["ext4"],1,&serde_json::to_vec(&body).unwrap()).unwrap_err().to_string().contains("checkpoint channel"));
   }
   #[test]
   fn invalid_rate_denied_before_mount_or_store_access(){

@@ -352,22 +352,40 @@ mod task_input_tests{
 /// until process-tree cancellation and filesystem isolation are qualified.
 pub fn execute_local(root:&Path,policy_path:&Path,plugin:&str,role:crate::dynamic_task::Role,
     host:&Path,request:&[u8],timeout:Duration)->Result<serde_json::Value>{
-    execute_local_inner(root,policy_path,plugin,role,host,request,timeout,None)
+    execute_local_inner(root,policy_path,plugin,role,host,request,timeout,None,None)
 }
 /// Admission pin for preconfigured service tasks. Verify inside the package
 /// lease, not against a stale discovery snapshot or before acquiring a lease.
 pub fn execute_local_pinned(root:&Path,policy_path:&Path,plugin:&str,role:crate::dynamic_task::Role,
     host:&Path,request:&[u8],timeout:Duration,expected_digest:&str)->Result<serde_json::Value>{
     if !hex_digest(expected_digest){return Err("Invalid exact task module digest".into());}
-    execute_local_inner(root,policy_path,plugin,role,host,request,timeout,Some(expected_digest))
+    execute_local_inner(root,policy_path,plugin,role,host,request,timeout,Some(expected_digest),None)
+}
+/// Only pinned mounted B-In can receive the cooperative coordinator channel.
+pub fn execute_local_guarded(root:&Path,policy_path:&Path,plugin:&str,host:&Path,request:&[u8],
+    timeout:Duration,expected_digest:&str,checkpoint_seconds:u64,authority:crate::lease_checkpoint::Authority)->Result<serde_json::Value>{
+    if !hex_digest(expected_digest)||!(1..=60).contains(&checkpoint_seconds)||
+       !matches!(plugin,"posix"|"nfs"|"smb"|"cephfs"|"glusterfs"|"lustre"|"gpfs"|"sshfs"){
+        return Err("Invalid guarded mounted task admission".into());
+    }
+    execute_local_inner(root,policy_path,plugin,crate::dynamic_task::Role::BackupInput,host,request,timeout,
+        Some(expected_digest),Some((checkpoint_seconds,authority)))
 }
 fn execute_local_inner(root:&Path,policy_path:&Path,plugin:&str,role:crate::dynamic_task::Role,
-    host:&Path,request:&[u8],timeout:Duration,expected_digest:Option<&str>)->Result<serde_json::Value>{
+    host:&Path,request:&[u8],timeout:Duration,expected_digest:Option<&str>,
+    guard:Option<(u64,crate::lease_checkpoint::Authority)>)->Result<serde_json::Value>{
     use crate::plugin_diagnostics::{observe,record,Phase,Outcome};
     if !cfg!(target_os="linux"){return Err("Dynamic task execution currently requires Linux".into());}
     if request.is_empty()||request.len()>crate::dynamic_task::MAX_REQUEST||
         timeout.is_zero()||timeout>Duration::from_secs(1800){
         return Err("Invalid dynamic task request or deadline".into());
+    }
+    let envelope:serde_json::Value=serde_json::from_slice(request)?;
+    let required=envelope.get("lease_guard_required");
+    if required.is_some_and(|v|!v.is_boolean())||
+       required.and_then(|v|v.as_bool()).unwrap_or(false)!=guard.is_some()||
+       (guard.is_some()&&(envelope["operation"]!="tree-backup-v1"||role!=crate::dynamic_task::Role::BackupInput)){
+        return Err("Guarded tree request and coordinator channel must match".into());
     }
     if !root.is_absolute()||!policy_path.is_absolute()||!host.is_absolute()||!fs::symlink_metadata(host)?.is_file(){
         return Err("Absolute approved module root, policy and provisioned host required".into());
@@ -427,9 +445,14 @@ fn execute_local_inner(root:&Path,policy_path:&Path,plugin:&str,role:crate::dyna
             if let Some(c)=&capture{c.configure(&mut command);}
             let mut progress=crate::task_progress::wire::Capture::active()?;
             if let Some(p)=&progress{p.configure(&mut command);}
+            let service=guard.map(|(seconds,authority)|crate::lease_checkpoint::Service::new(authority,seconds)).transpose()?;
+            if let Some(s)=&service{s.configure(&mut command);}
             let child=observe(Phase::Launch,Some(plugin),||command.spawn())?;
             let result=collect_receipt(child,plugin,timeout,&mut capture,&mut progress);
             if let Some(c)=capture{c.finish(plugin);}
+            if result.is_ok()&&service.as_ref().is_some_and(|s|!s.verified()){
+                return Err("Missing or refused coordinator publication checkpoints; reconcile target".into());
+            }
             result
         }
         #[cfg(not(target_os="linux"))]

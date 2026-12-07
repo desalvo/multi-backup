@@ -27,8 +27,16 @@ struct FilesystemSpec {
     #[serde(default)]mode:BackupKind,
     #[serde(default)]parent_id:Option<String>,
     #[serde(default)]snapshot_attested:bool,
-    #[serde(default)]gpfs_access:Option<String>
+    #[serde(default)]gpfs_access:Option<String>,
+    #[serde(default)]signed:Option<SignedFilesystem>
 }
+#[derive(Debug,Clone,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SignedFilesystem{
+    profile:PathBuf,module_sha256:String,timeout_seconds:u64,
+    #[serde(default="default_checkpoint_seconds")]checkpoint_timeout_seconds:u64
+}
+fn default_checkpoint_seconds()->u64{5}
 fn default_namespace()->String{"files".into()}
 #[derive(Clone)]
 pub(crate) struct RecoveryContext{
@@ -84,6 +92,7 @@ pub(crate) fn run(lease:&Lease,live:&dyn Fn(bool)->Result<(),String>,recovery:Op
        !profile.identity.is_absolute(){
         return Err("Cluster filesystem paths must be absolute".into());
     }
+    if profile.signed.is_some(){return Err("Signed cluster task requires owned coordinator guard; no static fallback".into());}
     let access=profile.gpfs_access.as_deref().map(GpfsAccess::parse)
         .transpose()?;
     // Recheck identity before forced publication checkpoints; keep lease check
@@ -116,6 +125,93 @@ pub(crate) fn run(lease:&Lease,live:&dyn Fn(bool)->Result<(),String>,recovery:Op
         "logical_files":snapshot.entries.len(),"transport":"server_local",
         "replica_lease_attempt":lease.attempts}))
 }
+/// Explicit signed mode. Provisioned module runtime comes from operator
+/// configuration, never the queued job. No downgrade on validation failure.
+fn run_signed(lease:&Lease,live:multi_backup_core::lease_checkpoint::Authority,recovery:Option<(&RecoveryContext,bool)>)->Res<Value>{
+    use multi_backup_core::{chunk_store::Store,dynamic_plugins,protected_config};
+    use zeroize::Zeroizing;
+    live(true)?;
+    if lease.source_transport!="server_local"||!matches!(lease.plugin_id.as_str(),"posix"|"nfs"|"smb"|"sshfs"|"gpfs"|"cephfs"|"glusterfs"|"lustre"){
+        return Err("Unsupported signed cluster filesystem transport".into());
+    }
+    let limits:ExecutionLimits=serde_json::from_value(lease.limits.clone())?;
+    limits.validate()?;limits.check_host()?;
+    let mut profile:FilesystemSpec=serde_json::from_value(lease.spec.clone())?;
+    if let Some((context,local))=recovery{context.resolve(lease,local,&mut profile)?;}
+    let signed=profile.signed.as_ref().ok_or("Missing signed cluster provision")?;
+    if !(1..=1800).contains(&signed.timeout_seconds)||!(1..=60).contains(&signed.checkpoint_timeout_seconds)||
+       signed.checkpoint_timeout_seconds>signed.timeout_seconds||!profile.snapshot_attested||
+       !profile.source.is_absolute()||!profile.store.is_absolute()||!profile.identity.is_absolute()||!signed.profile.is_absolute(){
+        return Err("Invalid signed cluster filesystem provision".into());
+    }
+    if (profile.mode==BackupKind::Incremental)!=profile.parent_id.is_some(){return Err("Explicit matching backup mode and parent required".into());}
+    let raw=Zeroizing::new(protected_config::read_owner_only(&signed.profile,16384)?);
+    let p:Value=serde_json::from_slice(&raw)?;
+    if p["provider"].as_str()!=Some(lease.plugin_id.as_str())||p["mount"].as_str()!=profile.source.to_str()||
+       p["access"]!="backup-read"||p["snapshot_attested"]!=true{
+        return Err("Signed profile does not match exact resolved cluster source".into());
+    }
+    if lease.plugin_id=="gpfs"{
+        let access=profile.gpfs_access.as_deref().map(GpfsAccess::parse).transpose()?.ok_or("Explicit GPFS CES protocol required")?;
+        let fs=p["fs_type"].as_str().ok_or("Missing GPFS filesystem type")?;
+        // Preserve the existing independently attested protocol check.
+        let evidence=multi_backup_core::mount_probe::probe("gpfs",&profile.source,Some(access))?;
+        if evidence.fs_type!=fs{return Err("GPFS CES protocol differs".into());}
+    }
+    let store=Store::open(&profile.store,&profile.identity)?;
+    let storage=store.storage_id();
+    if let Some((context,_))=recovery{
+        if !context.matches_store(&lease.storage_id,&storage){return Err("Cluster store identity differs".into());}
+    }else if storage!=lease.storage_id{return Err("Cluster store identity differs".into());}
+    // Snapshot the private profile; the worker reads these exact bytes, not
+    // a mutable provider profile pathname from the queue.
+    use std::io::Write;
+    // The mounted adapter requires an owner-private profile parent.
+    let dir=tempfile::tempdir()?;
+    let mut pinned=tempfile::NamedTempFile::new_in(dir.path())?;
+    pinned.write_all(&raw)?;pinned.as_file().sync_all()?;
+    let path=dir.path().join("mount.json");
+    pinned.persist_noclobber(&path).map_err(|e|e.error)?;
+    let request=Zeroizing::new(serde_json::to_vec(&json!({"operation":"tree-backup-v1","profile":path,
+        "root":profile.store,"identity":profile.identity,"storage_id":storage,"label":profile.label,
+        "namespace":profile.namespace,"top_namespace":profile.top_namespace,"parent_id":profile.parent_id,
+        "max_transfer_bps":limits.max_transfer_bytes_per_sec,"lease_guard_required":true}))?);
+    let env_path=|name:&str|->Res<PathBuf>{let p=PathBuf::from(std::env::var_os(name).ok_or("Missing operator signed module runtime")?);
+        if !p.is_absolute(){return Err("Absolute signed runtime required".into());}Ok(p)};
+    let root=env_path("MULTI_BACKUP_PLUGIN_DIR")?;let policy=env_path("MULTI_BACKUP_PLUGIN_POLICY")?;let host=env_path("MULTI_BACKUP_PLUGIN_HOST")?;
+    let original_source=profile.source.clone();let original_store=profile.store.clone();
+    let recovery=recovery.map(|(context,local)|(context.clone(),local));
+    let owned_lease:Lease=serde_json::from_value(serde_json::to_value(lease)?)?;
+    let last_host_check=Mutex::new(Instant::now());
+    let authority:multi_backup_core::lease_checkpoint::Authority=Arc::new(move|force|{
+        live(force)?;
+        let mut last=last_host_check.lock().map_err(|_|"Host check poisoned")?;
+        if force||last.elapsed()>=Duration::from_secs(1){limits.check_host()?;*last=Instant::now();}
+        drop(last);
+        if force{
+            if let Some((context,local))=recovery.as_ref(){
+                let mut current:FilesystemSpec=serde_json::from_value(owned_lease.spec.clone()).map_err(|e|e.to_string())?;
+                context.resolve(&owned_lease,*local,&mut current).map_err(|e|e.to_string())?;
+                if current.store!=original_store||current.source!=original_source{return Err("Resolved job path changed".into());}
+            }
+        }
+        Ok(())
+    });
+    let receipt=dynamic_plugins::execute_local_guarded(&root,&policy,&lease.plugin_id,&host,&request,
+        Duration::from_secs(signed.timeout_seconds),&signed.module_sha256,signed.checkpoint_timeout_seconds,authority)?;
+    if receipt["plugin"]!=lease.plugin_id||receipt["direction"]!="b-in"||receipt["operation"]!="tree-backup-v1"||
+       receipt["storage_id"]!=storage||receipt["verified"]!=true||receipt["lease_checkpoints"]!=true{
+        return Err("Signed cluster receipt mismatch; reconcile before retry".into());
+    }
+    let backup=receipt["id"].as_str().filter(|s|s.len()==64&&s.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'))).ok_or("Invalid signed backup ID")?;
+    let count=receipt["entries"].as_u64().ok_or("Missing signed file count")?;
+    Ok(json!({"backup_id":backup,"label":profile.label,"logical_files":count,"transport":"server_local",
+        "replica_lease_attempt":lease.attempts,"signed_worker":true}))
+}
+fn route(lease:&Lease,guard:multi_backup_core::lease_checkpoint::Authority,recovery:Option<(&RecoveryContext,bool)>)->Res<Value>{
+    if lease.spec.get("signed").is_some(){run_signed(lease,guard,recovery)}
+    else{run(lease,&*guard,recovery)}
+}
 fn execute(db:Database,replica:String,lease:Lease,recovery:Option<RecoveryContext>){
     let lost=Arc::new(AtomicBool::new(false));
     let cloned=db.clone();
@@ -137,8 +233,9 @@ fn execute(db:Database,replica:String,lease:Lease,recovery:Option<RecoveryContex
     let check_job=lease.job_id.clone();
     let check_token=lease.token.clone();
     let checkpoint=Mutex::new(Instant::now()-Duration::from_secs(10));
-    let guard=|force:bool|->Result<(),String>{
-        if lost.load(Ordering::Acquire){
+    let lost_guard=lost.clone();
+    let guard:multi_backup_core::lease_checkpoint::Authority=Arc::new(move|force:bool|->Result<(),String>{
+        if lost_guard.load(Ordering::Acquire){
             return Err("Lost cluster writer lease; stop before manifest publication".into());
         }
         let mut last=checkpoint.lock().map_err(|_|"Lease guard poisoned")?;
@@ -146,19 +243,19 @@ fn execute(db:Database,replica:String,lease:Lease,recovery:Option<RecoveryContex
             let valid=check_db.is_current(&check_replica,&check_job,&check_token)
                 .map_err(|_|"Cluster database unreachable; refusing writes")?;
             if !valid{
-                lost.store(true,Ordering::Release);
+                lost_guard.store(true,Ordering::Release);
                 return Err("Writer lease no longer current".into());
             }
             *last=Instant::now();
         }
         Ok(())
-    };
+    });
     let result=if let Some(context)=recovery.as_ref(){
         match db.job_storage_is_local(&replica,&lease.storage_id){
-            Ok(local)=>run(&lease,&guard,Some((context,local))),
+            Ok(local)=>route(&lease,guard.clone(),Some((context,local))),
             Err(e)=>Err(e)
         }
-    }else{run(&lease,&guard,None)};
+    }else{route(&lease,guard.clone(),None)};
     let _=stop.send(());
     let _=renewal.join();
     // A lost lease may have been reassigned. Refuse to report success or
@@ -269,6 +366,12 @@ mod tests{
         assert!(slots.clone().try_acquire_owned().is_err());
         drop(occupied);
         assert!(slots.clone().try_acquire_owned().is_ok());
+    }
+    #[test]fn malformed_signed_provision_never_falls_back(){
+        let lease=Lease{job_id:"j1".into(),plugin_id:"posix".into(),storage_id:"s".into(),source_transport:"server_local".into(),
+            spec:json!({"source":"/missing","store":"/missing","identity":"/missing/key","label":"test","signed":null}),
+            limits:serde_json::to_value(ExecutionLimits::default()).unwrap(),token:"t".into(),attempts:1};
+        assert!(route(&lease,Arc::new(|_|Ok(())),None).unwrap_err().to_string().contains("Missing signed"));
     }
     #[test]fn nonlocal_and_unsupported_work_is_denied(){
         let make=|plugin:&str,transport:&str|Lease{

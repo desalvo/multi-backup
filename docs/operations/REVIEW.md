@@ -114,3 +114,7 @@ EN: local_directory=true only for signed POSIX tree profiles; explicit independe
 ## r462 — signed filesystem CLI transition / transizione CLI filesystem
 
 EN: Six historical filesystem commands support --signed-request OWNER_ONLY.json --module PROVIDER --module-root DIR --policy FILE --host HOST --timeout-seconds N. Operation/role/provider fixed, no fallback on partial signed configuration, no mixed legacy flags. Old invocation without signed options retained until callers migrate. IT: sei comandi storici supportano richiesta firmata esatta e runtime esplicito; nessun fallback con opzioni firmate incomplete, nessun flag legacy misto. Vecchie invocazioni senza opzioni firmate mantenute fino alla migrazione dei chiamanti.
+
+## r463 — signed cluster lease checkpoints / checkpoint lease cluster
+
+EN: Explicit cluster signed profile and module digest opt-in; cooperative private request/reply checkpoints with bounded timeout and service capacity. No database tokens in plugin. Preserve current lease checks before manifest and after verification; no distributed atomic write fence. Legacy unprovisioned jobs retained for migration; malformed signed provisions deny. IT: configurazione cluster firmata esplicita con profilo e digest; checkpoint cooperativi privati con timeout e capacità limitata. Nessun token DB nel plugin. Controlli lease prima del manifest e dopo verifica; non costituisce fencing distribuito atomico. Job legacy non migrati mantenuti, configurazioni firmate errate negate.
