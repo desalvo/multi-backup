@@ -18,6 +18,13 @@ use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};
     }
 }
 #[cfg(test)]mod tests{
+    #[test]fn historical_receipt_adoption_is_recovery_only_and_requires_exact_confirmation(){
+        let body=br#"{"operation":"worm-adopt-receipt-v1","profile":"/missing/profile","identity":"/missing/key","backup_id":"historical","manifest_version":"v1","confirm":"wrong"}"#;
+        for role in 0..=5{
+            let error=super::adapter::execute(super::PROVIDER,role,body).unwrap_err().to_string();
+            assert!(error.contains("recovery-only role")||error.contains("historical WORM manifest confirmation"));
+        }
+    }
     #[test]fn deny_incomplete_and_unknown_roles(){
         for role in 0..=5{assert!(super::adapter::execute(super::PROVIDER,role,b"{}").is_err());}
     }

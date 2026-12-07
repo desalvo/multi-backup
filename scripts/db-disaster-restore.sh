@@ -9,17 +9,30 @@ if [ "${MULTI_BACKUP_DR_CONFIRMATION:-}" != "ISOLATED-NEW-EMPTY-CLUSTER" ];then
   exit 3
 fi
 : "${MULTI_BACKUP_DR_DB_TARGET_DSN:?New EMPTY PostgreSQL target DSN required}"
-: "${MULTI_BACKUP_DR_DB_WORM_CONFIG:?Immutable DB S3 config required}"
+: "${MULTI_BACKUP_DR_DB_WORM_PROFILE:?Owner-private signed DB WORM recovery profile required}"
+: "${MULTI_BACKUP_DR_DB_MANIFEST_VERSION:?Independently escrowed DB manifest version required}"
+: "${MULTI_BACKUP_DR_PLUGIN_DIR:?Approved signed module directory required}"
+: "${MULTI_BACKUP_DR_PLUGIN_POLICY:?Approved signed module policy required}"
+: "${MULTI_BACKUP_DR_PLUGIN_HOST:?Approved signed module host required}"
 : "${MULTI_BACKUP_DR_DB_SNAPSHOT_ID:?Database backup id required}"
 : "${MULTI_BACKUP_DR_AGE_IDENTITY:?Offline age identity required}"
 : "${MULTI_BACKUP_DR_STAGE_ROOT:?Private new empty DR staging root required}"
 if [ -n "${MULTI_BACKUP_DR_DATA_ID:-}" ];then
-  : "${MULTI_BACKUP_DR_DATA_WORM_CONFIG:?Paired data S3 config required}"
+  : "${MULTI_BACKUP_DR_DATA_WORM_PROFILE:?Paired signed data WORM recovery profile required}"
+  : "${MULTI_BACKUP_DR_DATA_MANIFEST_VERSION:?Independently escrowed data manifest version required}"
 elif [ -n "${MULTI_BACKUP_DR_DATA_MANIFEST_VERSION:-}" ];then
   echo "REFUSED: data manifest pin requires a paired data snapshot ID" >&2
   exit 3
 fi
-for cmd in age psql pg_restore multi-backup-native;do command -v "$cmd" >/dev/null;done
+for cmd in age psql pg_restore multi-backup-native jq;do command -v "$cmd" >/dev/null;done
+timeout="${MULTI_BACKUP_DR_TASK_TIMEOUT_SECONDS:-300}"
+[[ "$timeout" =~ ^[0-9]{1,4}$ ]] && (( 10#$timeout >= 1 && 10#$timeout <= 1800 )) || { echo "REFUSED: signed task timeout must be 1..1800 seconds" >&2;exit 3; }
+for path in "$MULTI_BACKUP_DR_PLUGIN_DIR" "$MULTI_BACKUP_DR_PLUGIN_POLICY" "$MULTI_BACKUP_DR_PLUGIN_HOST" "$MULTI_BACKUP_DR_DB_WORM_PROFILE" "$MULTI_BACKUP_DR_AGE_IDENTITY";do
+  [[ "$path" = /* ]] || { echo "REFUSED: absolute signed runtime/profile paths required" >&2;exit 3; }
+done
+if [[ -n "${MULTI_BACKUP_DR_DATA_ID:-}" ]];then
+  [[ "$MULTI_BACKUP_DR_DATA_WORM_PROFILE" = /* ]] || exit 3
+fi
 if command -v systemctl >/dev/null;then
   if systemctl -q is-active multi-backup-server.service;then
     echo "REFUSED: stop all Multi Backup applications BEFORE database recovery" >&2;exit 3
@@ -52,33 +65,41 @@ tables="$(psql "$MULTI_BACKUP_DR_DB_TARGET_DSN" -X -q -t -A -v ON_ERROR_STOP=1 \
 if [ "$tables" != 0 ];then
   echo "REFUSED: PostgreSQL restore target already contains user objects" >&2;exit 3
 fi
-# Check both independent immutable archives BEFORE modifying any DB rows.
-# Apply pinned immutable manifest versions to BOTH verification and restore.
-# Otherwise a post-backup S3 delete marker may conceal a protected version.
-db_pinned=()
-if [ -n "${MULTI_BACKUP_DR_DB_MANIFEST_VERSION:-}" ];then
-  db_pinned=(--manifest-version "$MULTI_BACKUP_DR_DB_MANIFEST_VERSION")
-fi
-data_pinned=()
-if [ -n "${MULTI_BACKUP_DR_DATA_MANIFEST_VERSION:-}" ];then
-  data_pinned=(--manifest-version "$MULTI_BACKUP_DR_DATA_MANIFEST_VERSION")
-fi
-multi-backup-native s3-vault preflight --config "$MULTI_BACKUP_DR_DB_WORM_CONFIG"
-multi-backup-native s3-vault verify --config "$MULTI_BACKUP_DR_DB_WORM_CONFIG" \
-  --id "$MULTI_BACKUP_DR_DB_SNAPSHOT_ID" --identity "$MULTI_BACKUP_DR_AGE_IDENTITY" "${db_pinned[@]}"
-if [ -n "${MULTI_BACKUP_DR_DATA_ID:-}" ];then
-  multi-backup-native s3-vault preflight --config "$MULTI_BACKUP_DR_DATA_WORM_CONFIG"
-  multi-backup-native s3-vault verify --config "$MULTI_BACKUP_DR_DATA_WORM_CONFIG" \
-    --id "$MULTI_BACKUP_DR_DATA_ID" --identity "$MULTI_BACKUP_DR_AGE_IDENTITY" "${data_pinned[@]}"
-fi
+# Verify both exact immutable archives before any database rows are modified.
+# Materialize only private requests and verified receipts. Preserve stage for
+# operator reconciliation on ambiguous timeout; never retry implicitly.
 work="$(mktemp -d "$MULTI_BACKUP_DR_STAGE_ROOT/dr-XXXXXXXX")"
 chmod 0700 "$work"
-# Deliberately preserve the staged recovery material on success for operator
-# review; on failure the encrypted artifacts are retained without overwrite.
 trap 'echo "DR staging directory retained for operator inspection: $work" >&2' EXIT
-multi-backup-native s3-vault restore --config "$MULTI_BACKUP_DR_DB_WORM_CONFIG" \
-  --id "$MULTI_BACKUP_DR_DB_SNAPSHOT_ID" \
-  --identity "$MULTI_BACKUP_DR_AGE_IDENTITY" --destination "$work/db" "${db_pinned[@]}"
+signed_recovery(){
+  local request="$1"
+  (
+    unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+    unset MB_WORM_WRITER_ACCESS_KEY_ID MB_WORM_WRITER_SECRET_ACCESS_KEY MB_WORM_RECOVERY_ACCESS_KEY_ID MB_WORM_RECOVERY_SECRET_ACCESS_KEY
+    multi-backup-native plugins dynamic-execute --module anti-ransomware-vault --role r-in \
+      --module-root "$MULTI_BACKUP_DR_PLUGIN_DIR" --policy "$MULTI_BACKUP_DR_PLUGIN_POLICY" \
+      --host "$MULTI_BACKUP_DR_PLUGIN_HOST" --timeout-seconds "$timeout" --request "$request" --json
+  )
+}
+adopt(){
+  local kind="$1" profile="$2" id="$3" version="$4"
+  jq -n --arg p "$profile" --arg k "$MULTI_BACKUP_DR_AGE_IDENTITY" --arg id "$id" --arg v "$version" --arg c "ADOPT-WORM:$id:$version" \
+    '{operation:"worm-adopt-receipt-v1",profile:$p,identity:$k,backup_id:$id,manifest_version:$v,confirm:$c}' > "$work/$kind-adopt.json"
+  signed_recovery "$work/$kind-adopt.json" > "$work/$kind-verified.json"
+  jq -e --arg id "$id" --arg v "$version" 'select(.plugin=="anti-ransomware-vault" and .direction=="r-in" and .operation=="worm-adopt-receipt-v1" and .verified and .compliance_locked and (.plaintext_published|not) and .record.id==$id and .record.manifest_version==$v)|.record' "$work/$kind-verified.json" > "$work/$kind-receipt.json"
+}
+restore_pinned(){
+  local kind="$1" profile="$2" id="$3"
+  jq -n --arg p "$profile" --arg k "$MULTI_BACKUP_DR_AGE_IDENTITY" --arg r "$work/$kind-receipt.json" --arg d "$work/$kind" --arg c "RECOVER-WORM:$id:$work/$kind" \
+    '{profile:$p,identity:$k,receipt:$r,destination:$d,confirm:$c}' > "$work/$kind-restore.json"
+  signed_recovery "$work/$kind-restore.json" > "$work/$kind-restored.json"
+  jq -e --arg id "$id" '.plugin=="anti-ransomware-vault" and .direction=="r-in" and .id==$id and .verified and .create_only and .compliance_locked' "$work/$kind-restored.json" >/dev/null
+}
+adopt db "$MULTI_BACKUP_DR_DB_WORM_PROFILE" "$MULTI_BACKUP_DR_DB_SNAPSHOT_ID" "$MULTI_BACKUP_DR_DB_MANIFEST_VERSION"
+if [ -n "${MULTI_BACKUP_DR_DATA_ID:-}" ];then
+  adopt data "$MULTI_BACKUP_DR_DATA_WORM_PROFILE" "$MULTI_BACKUP_DR_DATA_ID" "$MULTI_BACKUP_DR_DATA_MANIFEST_VERSION"
+fi
+restore_pinned db "$MULTI_BACKUP_DR_DB_WORM_PROFILE" "$MULTI_BACKUP_DR_DB_SNAPSHOT_ID"
 mapfile -d '' -t db_files < <(find "$work/db" -type f -name internal-postgresql.dump.age -print0)
 if [ "${#db_files[@]}" -ne 1 ];then
   echo "REFUSED: immutable archive missing exactly one encrypted PostgreSQL dump" >&2
@@ -86,9 +107,7 @@ if [ "${#db_files[@]}" -ne 1 ];then
 fi
 if [ -n "${MULTI_BACKUP_DR_DATA_ID:-}" ];then
   # Destination is a NEW directory, not the old primary node data root.
-  multi-backup-native s3-vault restore --config "$MULTI_BACKUP_DR_DATA_WORM_CONFIG" \
-    --id "$MULTI_BACKUP_DR_DATA_ID" --identity "$MULTI_BACKUP_DR_AGE_IDENTITY" \
-    --destination "$work/data" "${data_pinned[@]}"
+  restore_pinned data "$MULTI_BACKUP_DR_DATA_WORM_PROFILE" "$MULTI_BACKUP_DR_DATA_ID"
 fi
 # The inner age envelope is authenticated and streamed directly into
 # pg_restore; there is NO plaintext PostgreSQL dump on local disk.

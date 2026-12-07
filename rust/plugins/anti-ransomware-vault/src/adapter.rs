@@ -24,6 +24,8 @@ mod linux{
     struct WormVerify{operation:String,profile:PathBuf,receipt:PathBuf,identity:PathBuf,confirm:String}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct WormPreflight{operation:String,profile:PathBuf,confirm:String}
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct WormAdopt{operation:String,profile:PathBuf,identity:PathBuf,backup_id:String,manifest_version:String,confirm:String}
     fn worm(p:&Path,outer:&Path,scope:Option<&Path>,role:s3_vault::CredentialRole,other:&[&Path])->Result<(s3_vault::Config,s3_vault::ScopedWormClient)>{
         let w:WormProfile=c::profile(p)?;
         if w.config==w.credential||w.config==outer||w.credential==outer||w.config==p||w.credential==p||
@@ -35,6 +37,20 @@ mod linux{
     }
     pub fn run(id:&str,role:u32,body:&[u8])->Result<Value>{
         let value:Value=serde_json::from_slice(body)?;
+        if value["operation"]=="worm-adopt-receipt-v1"{
+            if id!="anti-ransomware-vault"||role!=3{return Err("WORM receipt adoption requires recovery-only role".into());}
+            let r:WormAdopt=serde_json::from_slice(body)?;
+            if r.operation!="worm-adopt-receipt-v1"||r.confirm!=format!("ADOPT-WORM:{}:{}",r.backup_id,r.manifest_version){
+                return Err("Exact historical WORM manifest confirmation required".into());
+            }
+            secret(&r.identity)?;
+            let p=profile(id,&r.profile,"recovery-read",&[&r.identity])?;
+            let (_,client)=worm(&p,&r.profile,Some(&r.identity),s3_vault::CredentialRole::WormRecovery,&[&r.identity])?;
+            let record=client.adopt_pinned_receipt(&r.backup_id,&r.manifest_version,&r.identity)?;
+            return Ok(json!({"plugin":id,"direction":"r-in","operation":r.operation,
+                "record":record,"verified":true,"compliance_locked":true,"plaintext_published":false,
+                "root_compromise_certified":false}));
+        }
         if value["operation"]=="worm-preflight-v1"{
             if id!="anti-ransomware-vault"||!matches!(role,2|3){return Err("WORM preflight requires exact writer or recovery role".into());}
             let r:WormPreflight=serde_json::from_slice(body)?;

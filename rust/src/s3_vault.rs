@@ -545,6 +545,17 @@ impl ScopedWormClient{
         }
         Ok(record)
     }
+    /// Recover the full receipt of an older backup from an independently
+    /// escrowed manifest version, not a mutable current manifest. Verify
+    /// the retained ciphertext and age envelope before exporting a receipt.
+    pub fn adopt_pinned_receipt(&self,id:&str,version:&str,identity:&Path)->Result<Record>{
+        if self.client.role!=CredentialRole::WormRecovery||version.is_empty()||version=="null"||
+           version.len()>512||version.bytes().any(|b|!b.is_ascii_graphic()||b==b'/'||b==b'\\'){
+            return Err("Independently escrowed immutable WORM manifest version required".into());
+        }
+        let record=read_record(&self.client,id,Some(version))?;
+        self.verify(&record,identity)
+    }
     /// Authenticate the exact retained archive without publishing plaintext.
     pub fn verify(&self,pin:&Record,identity:&Path)->Result<Record>{
         let record=self.pinned_record(pin)?;

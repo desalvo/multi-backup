@@ -1,3 +1,10 @@
+## r482 — signed historical WORM receipt adoption and paired database disaster recovery
+
+- r481 retired ambient S3 object APIs and converted real backend object fixtures; CI pending. r480 evidence/documentation gates still incomplete.
+- Historical WORM manifests can be adopted through recovery-only signed role with explicit independently escrowed manifest version, confirmed ID, verified COMPLIANCE retention and authenticated age archive. No mutable latest fallback, no plaintext published during adoption. Subsequent recovery uses the full pinned receipt and exclusive new target.
+- scripts/db-disaster-restore.sh now invokes only approved signed recovery tasks. Explicit private DB/data profiles, runtime policy/host, manifest pins and bounded timeout required. Both archives must pass receipt verification before restore or DB row changes; preserve private staging on uncertainty. Genuine PostgreSQL16/RustFS lab writes via signed WORM B-Out and recovers via signed R-In after independent delete markers. Synthetic tests verify order, missing pin, mismatched receipt, no ambient credentials and timeout; no synthetic HA certification.
+- 81/90 static-free, 9 bridges, 280/284 admitted roles. Remaining static WORM archive desktop/field/backend callers and local preview scope need final retirement. No production qualification; exact-head r482 CI pending.
+
 ## r481 — retire ambient S3 object execution; migrate three real backends
 
 - r480 signed POSIX retirement implemented; full CI still running at review. Historical requalification still incomplete.

@@ -11,6 +11,7 @@ on:
       - 'scripts/ci/s3-worm-rustfs-live.sh'
       - 'scripts/ci/signed-s3-backend-fixture.sh'
       - 'rust/plugins/s3/**'
+      - 'rust/plugins/anti-ransomware-vault/**'
       - 'rust/plugins/remote-file-common/**'
       - 'scripts/ci/db-disaster-rustfs-live.sh'
       - 'scripts/db-disaster-restore.sh'
@@ -42,7 +43,7 @@ jobs:
           cargo test --manifest-path rust/Cargo.toml --lib s3_vault
           cargo test --manifest-path rust/Cargo.toml --lib worm_vault
           cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
-          cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-s3
+          cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-s3 -p multi-backup-plugin-anti-ransomware-vault
           bash -n scripts/ci/signed-s3-backend-fixture.sh
       - name: Test actual RustFS WORM server, not mock, with negative deletions
         run: bash scripts/ci/s3-worm-rustfs-live.sh

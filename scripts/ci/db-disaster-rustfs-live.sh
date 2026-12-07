@@ -67,10 +67,17 @@ for suffix in ('db','data'):
     with open(os.path.join(os.environ['TMP'],f'dr-{suffix}.json'),'w') as out:
         json.dump(cfg,out)
 PY
-"$NATIVE" s3-vault preflight --config "$TMP/dr-db.json"
-"$NATIVE" s3-vault preflight --config "$TMP/dr-data.json"
-"$NATIVE" s3-vault backup --config "$TMP/dr-db.json" --source "$TMP/dr-db-source" > "$TMP/dr-db-receipt.json"
-"$NATIVE" s3-vault backup --config "$TMP/dr-data.json" --source "$TMP/dr-data-source" > "$TMP/dr-data-receipt.json"
+# Parent genuine RustFS fixture already established trusted TLS.
+source "$ROOT/scripts/ci/signed-s3-backend-fixture.sh"
+source "$ROOT/scripts/ci/signed-task-fixture.sh"
+S3_LAB="$TMP/signed-s3-lab"
+CLI="$(realpath "$NATIVE")";MB_TASK_HOST="$ROOT/rust/target/debug/multi-backup-plugin-host"
+test -f "$S3_LAB/key.json"
+mb_worm_lab_init
+mb_worm_lab_backup "$TMP/dr-db.json" "$TMP/dr-db-source" > "$TMP/dr-db-receipt.json"
+mb_worm_lab_backup "$TMP/dr-data.json" "$TMP/dr-data-source" > "$TMP/dr-data-receipt.json"
+DB_PROFILE=$(mb_worm_lab_profile "$TMP/dr-db.json" recovery-read)
+DATA_PROFILE=$(mb_worm_lab_profile "$TMP/dr-data.json" recovery-read)
 python3 - "$TMP/dr-db-receipt.json" "$TMP/dr-data-receipt.json" > "$TMP/dr-pins.txt" <<'PY'
 import json,sys
 records=[json.load(open(p)) for p in sys.argv[1:]]
@@ -97,10 +104,13 @@ ln -s "$NATIVE" "$TMP/dr-bin/multi-backup-native"
 export PATH="$TMP/dr-bin:$PATH"
 export MULTI_BACKUP_DR_CONFIRMATION=ISOLATED-NEW-EMPTY-CLUSTER
 export MULTI_BACKUP_DR_DB_TARGET_DSN="$PG_TARGET"
-export MULTI_BACKUP_DR_DB_WORM_CONFIG="$TMP/dr-db.json"
+export MULTI_BACKUP_DR_DB_WORM_PROFILE="$DB_PROFILE"
+export MULTI_BACKUP_DR_PLUGIN_DIR="$S3_LAB/worm-runtime/modules"
+export MULTI_BACKUP_DR_PLUGIN_POLICY="$S3_LAB/worm-runtime/policy.json"
+export MULTI_BACKUP_DR_PLUGIN_HOST="$MB_TASK_HOST"
 export MULTI_BACKUP_DR_DB_SNAPSHOT_ID="$DB_ID"
 export MULTI_BACKUP_DR_DB_MANIFEST_VERSION="$DB_PIN"
-export MULTI_BACKUP_DR_DATA_WORM_CONFIG="$TMP/dr-data.json"
+export MULTI_BACKUP_DR_DATA_WORM_PROFILE="$DATA_PROFILE"
 export MULTI_BACKUP_DR_DATA_ID="$DATA_ID"
 export MULTI_BACKUP_DR_DATA_MANIFEST_VERSION="$DATA_PIN"
 export MULTI_BACKUP_DR_AGE_IDENTITY="$MB_DR_CI_KEY"

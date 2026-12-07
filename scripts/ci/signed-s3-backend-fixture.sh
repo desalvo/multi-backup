@@ -88,3 +88,34 @@ mb_s3_lab_retirement(){
     grep -q 'Static S3 object execution retired' "$S3_LAB/retired-$verb.log" || return 1
   done
 }
+# Reuse the lab TLS endpoint, but install a separate signed WORM module
+# with the exact two roles and no other dynamic execution authority.
+mb_worm_lab_init(){
+  local repo
+  repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+  mkdir -m 700 "$S3_LAB/worm-runtime"
+  (MB_TASK_ROOT="$S3_LAB/worm-runtime";MB_TASK_ID=anti-ransomware-vault
+   mb_sign_fixture "$MB_TASK_ID" "$repo/rust/target/release/libmulti_backup_plugin_anti_ransomware_vault.so" "$MB_TASK_ROOT" '["b-out","r-in"]')
+}
+mb_worm_lab_profile(){
+  local cfg="$1" access="$2" config inner profile
+  config=$(mktemp "$S3_LAB/worm-config.XXXXXXXX") || return 1
+  inner=$(mktemp "$S3_LAB/worm-inner.XXXXXXXX") || return 1
+  profile=$(mktemp "$S3_LAB/worm-profile.XXXXXXXX") || return 1
+  jq '.endpoint="https://localhost:9443"|.allow_loopback_http_for_testing=false' "$cfg" > "$config" || return 1
+  jq -n --arg c "$config" --arg k "$S3_LAB/key.json" '{config:$c,credential:$k}' > "$inner" || return 1
+  jq -n --arg c "$inner" --arg a "$access" '{provider:"anti-ransomware-vault",access:$a,config:$c}' > "$profile" || return 1
+  printf '%s' "$profile"
+}
+mb_worm_lab_task(){
+  (MB_TASK_ROOT="$S3_LAB/worm-runtime";MB_TASK_ID=anti-ransomware-vault
+   mb_s3_lab_task "$@")
+}
+mb_worm_lab_backup(){
+  local cfg="$1" source="$2" profile bucket prefix request
+  profile=$(mb_worm_lab_profile "$cfg" archive-write) || return 1
+  bucket=$(jq -er .bucket "$cfg") || return 1
+  prefix=$(jq -er .prefix "$cfg") || return 1
+  request=$(jq -n --arg p "$profile" --arg s "$source" --arg c "NEW-WORM:https://localhost:9443:$bucket:$prefix" '{profile:$p,source:$s,confirm:$c}') || return 1
+  mb_worm_lab_task b-out "$request" | jq -e 'select(.compliance_locked and (.writer_received_age_identity|not) and (.recovery_verified|not))|.record'
+}
