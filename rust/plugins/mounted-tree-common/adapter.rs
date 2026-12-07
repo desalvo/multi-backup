@@ -32,7 +32,7 @@ mod linux{
  use sha2::{Digest,Sha256};
  use zeroize::Zeroizing;
  #[derive(Deserialize)]#[serde(deny_unknown_fields)]
- struct Profile{provider:String,mount:PathBuf,source:String,fs_type:String,mount_id:u64,access:String,snapshot_attested:bool,#[serde(default)]local_directory:bool,#[serde(default="default_timeout")]operation_timeout_seconds:u64}
+ struct Profile{provider:String,mount:PathBuf,source:String,fs_type:String,mount_id:u64,access:String,snapshot_attested:bool,#[serde(default)]local_directory:bool,#[serde(default)]davfs_cache_not_on_remote:bool,#[serde(default="default_timeout")]operation_timeout_seconds:u64}
  fn default_timeout()->u64{multi_backup_core::operation_timeout::DEFAULT_SECONDS}
  #[derive(Deserialize)]#[serde(deny_unknown_fields)]
  struct Backup{operation:String,profile:PathBuf,root:PathBuf,identity:PathBuf,storage_id:String,label:String,namespace:String,
@@ -243,6 +243,10 @@ mod linux{
   multi_backup_core::operation_timeout::validate(p.operation_timeout_seconds)?;
   if p.local_directory&&(provider!="posix"||!matches!(access,"backup-read"|"restore-write")||!p.snapshot_attested){
    return Err("Ordinary POSIX directory requires explicit stable/exclusive directory attestation".into());
+  }
+  if (provider!="webdav"&&p.davfs_cache_not_on_remote)||
+     (provider=="webdav"&&(write||access!="backup-read"||!p.source.starts_with("https://")||p.source.contains('@')||p.source.contains('?')||p.source.contains('#'))){
+   return Err("WebDAV requires pinned HTTPS RO mount; cache exclusion only with explicit attestation".into());
   }
   if p.provider!=provider||!types.contains(&p.fs_type.as_str())||p.mount_id==0||
    p.source.is_empty()||p.source.len()>1024||p.source.chars().any(char::is_control)||
@@ -670,7 +674,7 @@ mod linux{
     let (store,_key)=mount.store(&r.profile,&r.root,&r.identity,&r.storage_id)?;
     let kind=if r.parent_id.is_some(){BackupKind::Incremental}else{BackupKind::Full};
     let snapshot=store.backup_in_namespace_mode_guard_filtered_limited(&r.identity,&r.label,&r.top_namespace,
-       &[Source{namespace:r.namespace,directory:mount.p.mount.clone()}],kind,r.parent_id.as_deref(),false,
+       &[Source{namespace:r.namespace,directory:mount.p.mount.clone()}],kind,r.parent_id.as_deref(),mount.p.davfs_cache_not_on_remote,
        &|force|{checkpoint.check(force)?;mount.recheck().map_err(|_|"Pinned mounted tree changed".to_owned())},r.max_transfer_bps)?;
     if !store.verify(&r.identity,&snapshot.id)?.healthy{return Err("Encrypted tree verification failed".into());}
     mount.recheck()?;checkpoint.check(true)?;

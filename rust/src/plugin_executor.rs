@@ -31,7 +31,7 @@ fn supported_pair(mode: Mode, input: &str, output: &str) -> Result<()> {
     plugins::plan(mode, input, output)?;
     let supported = match mode {
         Mode::Backup => output == "posix" && matches!(input,
-            "posix" | "webdav"),
+            "posix"),
         Mode::Restore => input == "posix" && matches!(output,
             "posix"),
     };
@@ -227,7 +227,7 @@ mod tests {
             assert!(supported_pair(Mode::Restore, "posix", plugin).unwrap_err().to_string().contains("Static mounted provider execution retired"));
         }
         assert!(supported_pair(Mode::Backup, "sshfs", "posix").is_err());
-        assert!(supported_pair(Mode::Backup, "webdav", "posix").is_ok());
+        assert!(supported_pair(Mode::Backup, "webdav", "posix").is_err());
         assert!(supported_pair(Mode::Restore, "posix", "webdav").is_err());
 
         assert!(supported_pair(Mode::Backup, "posix", "anti-ransomware-vault").is_err());

@@ -158,3 +158,7 @@ EN: use typed dav-directory-backup-v1 and dav-directory-recover-v1 with owner-on
 ## r474 — signed DAV chunk roles / ruoli DAV a chunk firmati
 
 EN: dav-chunk-backup-v1 and dav-chunk-restore-v1 require private provider/role profile, authenticated store ID, independent size/hash and exact new-target confirmation. IT: ruoli a chunk firmati con profili privati, identificazione autenticata dello store, dimensione/hash indipendenti e conferma esatta; collaudo vendor e ritiro dei bridge residui ancora da completare.
+
+## r475 — WebDAV signed-only / WebDAV solo firmato
+
+EN: use the approved WebDAV module with typed native HTTPS or RO mount tree request; davfs2 writes cannot establish durable remote publication. IT: usare il modulo WebDAV firmato con richieste HTTPS native o albero montato RO; scritture via cache davfs2 non qualificano la pubblicazione remota. Exact-head CI pending.

@@ -1,3 +1,9 @@
+## r475 — retire WebDAV static bridge
+
+- r474 WebDAV workflow passed; vendor and CephFS runs still pending when this revision was prepared.
+- WebDAV static mounted generic, mounted archive and direct native CLI paths now deny execution. Signed module adds RO davfs2 tree backup with exact HTTPS mount profile and explicit cache-exclusion attestation; native HTTPS is required for archive and remote recovery. Existing signed directory and chunk roles retained. Vendor wrappers remain temporarily for ownCloud/Nextcloud only.
+- Genuine rclone/Apache script now exercises signed mounted input, pinned chunk source, concurrent locked R-Out and signed directory archive with explicit denial of old verbs. Exact r475 CI pending. 78/90 static-free, 12 bridges, 280/284 admitted roles. No production qualification; source-bound readiness still stale.
+
 ## r474 — signed DAV four-role chunk and directory parity
 
 - r473 8/10 workflows green. Genuine Lustre QEMU all four signed roles, SSHFS and WebDAV full-directory signed archive passed. CephFS genuine signed native snapshot backup passed; PAX restore failed. Exercise explicit exclusive reservation rather than automatic rename, add independent native extraction preflight and require sibling completion marker; exact-head rerun pending.

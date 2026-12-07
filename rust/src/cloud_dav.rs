@@ -116,7 +116,7 @@ pub fn backup(config:Config,source:&Path,filename:&str,
 }
 pub fn restore(config:Config,filename:&str,identity:&Path,dest:&Path)->Result<serde_json::Value>{
     config.status_attestation()?;
-    let count=webdav_output::restore_archive_limited(config.webdav(),filename,identity,dest,config.max_transfer_bps)?;
+    let count=webdav_output::restore_archive_vendor_limited(config.webdav(),filename,identity,dest,config.max_transfer_bps)?;
     Ok(serde_json::json!({"provider":config.provider,"restored_members":count,
       "age_verified":true,"create_only_local_restore":true,
       "vendor_status_verified":true}))

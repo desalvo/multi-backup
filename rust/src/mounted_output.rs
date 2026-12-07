@@ -6,9 +6,7 @@ use serde::Serialize;
 use std::{fs::{self,File,OpenOptions},io::{Read,Write},path::{Path,PathBuf}};
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 
-const MOUNTED: &[&str]=&[
-    "webdav"
-];
+const MOUNTED: &[&str]=&[];
 
 #[derive(Debug,Clone,Serialize)]
 pub struct ArchiveReceipt {

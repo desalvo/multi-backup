@@ -2,7 +2,7 @@
 //! the primary development path; Python data migration is optional.
 #[cfg(target_os="linux")]
 use multi_backup_core::{block_archive, pbs_native};
-use multi_backup_core::{portable, chunk_store, archive, archive_management, checkpoint_audit, dropbox_client, dropbox_hash, icloud_drive, cloud_drive, github_client, journal, remote_restore, updater, vault, immutable_vault, worm_vault, s3_vault, plugins, virtualization_inventory, hypervisor_inventory, vmware_ovf, ovirt_imageio, plugin_executor, mounted_output, webdav_output, ssh_input, ssh_output, cloud_dav, rbd_native, fs_metadata_archive, backup_chain, account_restore, scheduler, afs_volume, execution_policy::ExecutionLimits};
+use multi_backup_core::{portable, chunk_store, archive, archive_management, checkpoint_audit, dropbox_client, dropbox_hash, icloud_drive, cloud_drive, github_client, journal, remote_restore, updater, vault, immutable_vault, worm_vault, s3_vault, plugins, virtualization_inventory, hypervisor_inventory, vmware_ovf, ovirt_imageio, plugin_executor, mounted_output, ssh_input, ssh_output, cloud_dav, rbd_native, fs_metadata_archive, backup_chain, account_restore, scheduler, afs_volume, execution_policy::ExecutionLimits};
 use zeroize::Zeroizing;
 use std::io::{self, Read};
 use std::{collections::BTreeMap, env, path::{Path,Component}, process};
@@ -303,7 +303,7 @@ fn filesystem_signed_alias(command:&str,flags:&BTreeMap<&str,&str>,json_output:b
     if password_stdin{return Err("Signed filesystem alias requires protected request and identity files".into());}
     accepted(flags,&["--module","--module-root","--policy","--host","--timeout-seconds","--signed-request"])?;
     let module=required(flags,"--module")?;
-    if !matches!(module,"posix"|"nfs"|"smb"|"cephfs"|"glusterfs"|"lustre"|"gpfs"|"sshfs"){
+    if !matches!(module,"posix"|"nfs"|"smb"|"cephfs"|"glusterfs"|"lustre"|"gpfs"|"sshfs"|"webdav"){
         return Err("Signed filesystem alias requires a supported mounted module".into());
     }
     let (role,operation)=match command{
@@ -315,6 +315,7 @@ fn filesystem_signed_alias(command:&str,flags:&BTreeMap<&str,&str>,json_output:b
         "metadata-snapshot-restore"=>(Role::RestoreOutput,"metadata-restore-v1"),
         _=>return Err("Unknown signed filesystem alias".into())
     };
+    if module=="webdav"&&command!="backup"{return Err("WebDAV writes and recovery require native signed HTTPS, not davfs2 cache".into());}
     let raw=Zeroizing::new(protected_config::read_owner_only(Path::new(required(flags,"--signed-request")?),MAX_REQUEST as u64)?);
     let envelope:serde_json::Value=serde_json::from_slice(&raw)?;
     if envelope.get("operation").and_then(serde_json::Value::as_str)!=Some(operation){
@@ -783,52 +784,8 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
         if json{println!("{}",serde_json::to_string_pretty(&value)?);}else{println!("Encrypted provider operation verified");}
         return Ok(());
     }
-    if family=="plugins" && matches!(command,"webdav-source-backup"|"webdav-source-restore"){
-        if password_stdin{return Err("WebDAV credentials require explicit configured credentials".into());}
-        let backup=command.ends_with("-backup");
-        if backup{
-            accepted(&flags,&["--config","--filename","--expected-bytes","--expected-sha256","--root","--identity","--label","--max-transfer-bps"])?;
-        }else{
-            accepted(&flags,&["--config","--filename","--new-filename","--expected-bytes","--expected-sha256","--root","--identity","--id","--confirm-target","--max-transfer-bps"])?;
-        }
-        let cfg=webdav_output::Config::load(Path::new(required(&flags,"--config")?))?;
-        let name=required(&flags,"--filename")?;
-        let bytes=required(&flags,"--expected-bytes")?.parse()?;
-        let digest=required(&flags,"--expected-sha256")?;
-        let root=Path::new(required(&flags,"--root")?);
-        let key=Path::new(required(&flags,"--identity")?);
-        let rate=flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?;
-        let result=if backup{
-            serde_json::to_value(webdav_output::backup_pinned_file(cfg,name,bytes,digest,root,key,required(&flags,"--label")?,rate)?)?
-        }else{
-            webdav_output::restore_pinned_file(cfg,name,required(&flags,"--new-filename")?,bytes,digest,root,key,
-                required(&flags,"--id")?,required(&flags,"--confirm-target")?,rate)?
-        };
-        println!("{}",serde_json::to_string_pretty(&result)?);
-        return Ok(());
-    }
-    if family=="plugins" && command=="webdav-http-backup" {
-        if password_stdin {return Err("WebDAV credentials must use environment variable".into());}
-        accepted(&flags,&["--config","--source","--filename","--recipient","--identity","--max-transfer-bps"])?;
-        let cfg=webdav_output::Config::load(Path::new(required(&flags,"--config")?))?;
-        let receipt=webdav_output::backup_directory_limited(cfg,
-            Path::new(required(&flags,"--source")?),
-            required(&flags,"--filename")?,required(&flags,"--recipient")?,
-            Path::new(required(&flags,"--identity")?),flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?)?;
-        if json {println!("{}",serde_json::to_string_pretty(&receipt)?);}
-        else {println!("WebDAV encrypted upload confirmed by independent HTTPS GET: {}",receipt.remote_file);}
-        return Ok(());
-    }
-    if family=="plugins" && command=="webdav-http-restore" {
-        if password_stdin {return Err("WebDAV credentials must use environment variable".into());}
-        accepted(&flags,&["--config","--filename","--identity","--destination","--max-transfer-bps"])?;
-        let cfg=webdav_output::Config::load(Path::new(required(&flags,"--config")?))?;
-        let members=webdav_output::restore_archive_limited(cfg,
-            required(&flags,"--filename")?,Path::new(required(&flags,"--identity")?),
-            Path::new(required(&flags,"--destination")?),flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?)?;
-        if json {println!("{}",serde_json::json!({"restored_members":members,"provider":"webdav"}));}
-        else {println!("WebDAV remote archive authenticated, {} members restored into NEW destination",members);}
-        return Ok(());
+    if family=="plugins" && matches!(command,"webdav-source-backup"|"webdav-source-restore"|"webdav-http-backup"|"webdav-http-restore"){
+        return Err("Static WebDAV execution retired; use approved signed module and typed DAV request".into());
     }
     if family=="plugins" && command=="mounted-backup" {
         if password_stdin {return Err("Mounted B-Out accepts only age recipient and separate key path".into());}

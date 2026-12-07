@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r474",
+  "revision": "r475",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -120,11 +120,11 @@
         "r-in",
         "r-out"
       ],
-      "migration": "dynamic_candidate_with_legacy_bridge",
-      "static_execution_removed": false,
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
       "module": "rust/plugins/webdav",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux HTTPS strong ETag exact file, explicit scoped password file, 8/16 MiB; generic DAV lock or native vendor status and conditional creation. Static scheduler remains. r473 adds typed signed full-directory archive B-Out and pinned ciphertext directory R-In with explicit scoped credentials, provider identity, no-replace local publication, independent digest/length. Genuine rclone/Apache signed lab added; exact vendor product labs and remaining legacy paths still require migration. No structural retirement claimed. r474 adds typed encrypted chunk-store B-In and exact new-target R-Out, private explicit credentials and authenticated store ID, streaming independently pinned source SHA and size, provider-specific HTTPS readback. Real ownCloud/Nextcloud workflow converted to signed four-role execution and enabled on this branch. Existing generic rclone and mounted WebDAV/legacy callers still require retirement; no structural promotion yet."
+      "dynamic_scope": "Linux HTTPS strong ETag exact file, explicit scoped password file, 8/16 MiB; generic DAV lock or native vendor status and conditional creation. Static scheduler remains. r473 adds typed signed full-directory archive B-Out and pinned ciphertext directory R-In with explicit scoped credentials, provider identity, no-replace local publication, independent digest/length. Genuine rclone/Apache signed lab added; exact vendor product labs and remaining legacy paths still require migration. No structural retirement claimed. r474 adds typed encrypted chunk-store B-In and exact new-target R-Out, private explicit credentials and authenticated store ID, streaming independently pinned source SHA and size, provider-specific HTTPS readback. Real ownCloud/Nextcloud workflow converted to signed four-role execution and enabled on this branch. Existing generic rclone and mounted WebDAV/legacy callers still require retirement; no structural promotion yet. r475 retires static WebDAV native commands, mounted archive/cache and generic executor routes. Signed module adds RO davfs2 tree B-In with explicit cache attestation, native HTTPS directory archive and pinned chunk roles, signed scheduler/cluster admission. Genuine rclone/Apache fixture converted including concurrent lock recovery, wrong credentials and exact retirement controls. Exact-head tests pending; no production qualification."
     },
     {
       "id": "nfs",

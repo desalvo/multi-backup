@@ -148,13 +148,13 @@ impl Policy{
 /// Catalog IDs whose entire provider-specific execution path has been removed
 /// from the core. This is intentionally a code allowlist, not a mutable
 /// policy switch. A descriptor retained for documentation is not dispatch.
-pub const MIGRATED_CATALOG_IDS:&[&str]=&["mail-server","tape-library","postgresql","mysql","oracle","alfresco","fc","proxmox","pbs","gpfs","nfs","smb","glusterfs","sshfs","cephfs","lustre"];
+pub const MIGRATED_CATALOG_IDS:&[&str]=&["mail-server","tape-library","postgresql","mysql","oracle","alfresco","fc","proxmox","pbs","gpfs","nfs","smb","glusterfs","sshfs","cephfs","lustre","webdav"];
 /// Mounted providers whose provider-specific execution is signed-only.
-pub const SIGNED_ONLY_MOUNTED_IDS:&[&str]=&["gpfs","nfs","smb","glusterfs","sshfs","cephfs","lustre"];
+pub const SIGNED_ONLY_MOUNTED_IDS:&[&str]=&["gpfs","nfs","smb","glusterfs","sshfs","cephfs","lustre","webdav"];
 pub fn signed_only_mounted(id:&str)->bool{SIGNED_ONLY_MOUNTED_IDS.contains(&id)}
 /// Explicit development-only signed task candidates. They never replace or
 /// fall back to a static dispatch automatically; production gate blocks bridges.
-pub const BRIDGE_CATALOG_IDS:&[&str]=&["posix","ssh","s3","webdav","owncloud","nextcloud","iscsi","lvm","nvmeof","rbd","vmware","ovirt","google-drive","onedrive","dropbox","github","kubernetes","anti-ransomware-vault","icloud","hdfs","afs"];
+pub const BRIDGE_CATALOG_IDS:&[&str]=&["posix","ssh","s3","owncloud","nextcloud","iscsi","lvm","nvmeof","rbd","vmware","ovirt","google-drive","onedrive","dropbox","github","kubernetes","anti-ransomware-vault","icloud","hdfs","afs"];
 /// Reserved approved expansion IDs. Empty roles are intentionally denied
 /// until a real independent module is implemented. Third-party IDs outside
 /// the product catalog remain subject to normal signed local approval.
@@ -220,7 +220,7 @@ fn catalog_role_allowed(m:&Manifest)->bool{
     if !crate::plugins::CATALOG.iter().any(|p|p.id==m.id){return true;}
     match m.id.as_str(){
         "mail-server"|"postgresql"|"mysql"|"oracle"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-out")),
-        "alfresco"|"fc"|"proxmox"|"pbs"|"gpfs"|"nfs"|"smb"|"glusterfs"|"sshfs"|"cephfs"|"lustre"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out")),
+        "alfresco"|"fc"|"proxmox"|"pbs"|"gpfs"|"nfs"|"smb"|"glusterfs"|"sshfs"|"cephfs"|"lustre"|"webdav"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out")),
         "tape-library"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-out"|"r-in")),
         "vmware"|"ovirt"|"github"|"kubernetes"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-out")),
         "icloud"|"afs"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-in")),
@@ -368,7 +368,7 @@ pub fn execute_local_pinned(root:&Path,policy_path:&Path,plugin:&str,role:crate:
 pub fn execute_local_guarded(root:&Path,policy_path:&Path,plugin:&str,host:&Path,request:&[u8],
     timeout:Duration,expected_digest:&str,checkpoint_seconds:u64,authority:crate::lease_checkpoint::Authority)->Result<serde_json::Value>{
     if !hex_digest(expected_digest)||!(1..=60).contains(&checkpoint_seconds)||
-       !matches!(plugin,"posix"|"nfs"|"smb"|"cephfs"|"glusterfs"|"lustre"|"gpfs"|"sshfs"){
+       !matches!(plugin,"posix"|"nfs"|"smb"|"cephfs"|"glusterfs"|"lustre"|"gpfs"|"sshfs"|"webdav"){
         return Err("Invalid guarded mounted task admission".into());
     }
     execute_local_inner(root,policy_path,plugin,crate::dynamic_task::Role::BackupInput,host,request,timeout,

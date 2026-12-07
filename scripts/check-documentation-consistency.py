@@ -161,8 +161,8 @@ def main() -> None:
             "signed_only_mounted(input)",
             "exact read-write mount")
     require(read("rust/src/dynamic_plugins.rs"), "SIGNED_ONLY_MOUNTED_IDS",
-            '"glusterfs"', '"sshfs"', '"cephfs"', '"lustre"')
-    for provider in ("glusterfs","sshfs","cephfs","lustre"):
+            '"glusterfs"', '"sshfs"', '"cephfs"', '"lustre"', '"webdav"')
+    for provider in ("glusterfs","sshfs","cephfs","lustre","webdav"):
         require(read(f"rust/plugins/{provider}/src/lib.rs"), f'const PROVIDER:&str="{provider}";')
     require(read("rust/src/bin/multi-backup-native.rs"),
             '"afs-backup"','"afs-restore-new"','"afs-restore-plan"')

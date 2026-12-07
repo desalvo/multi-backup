@@ -202,7 +202,8 @@ pub fn backup_directory(config:Config,source:&Path,filename:&str,
 }
 pub fn backup_directory_limited(config:Config,source:&Path,filename:&str,
     recipient:&str,identity:&Path,rate:Option<u64>)->Result<Receipt>{
-    backup_directory_mode(config,source,filename,recipient,identity,rate,true)
+    let _=(config,source,filename,recipient,identity,rate);
+    Err("Static WebDAV execution retired; use approved signed module".into())
 }
 // Vendor-specific cloud DAV product adapters retain their separately
 // qualified conditional-create path; generic DAV uses exclusive locks.
@@ -258,6 +259,11 @@ pub fn restore_archive(config:Config,filename:&str,identity:&Path,
     restore_archive_limited(config,filename,identity,destination,None)
 }
 pub fn restore_archive_limited(config:Config,filename:&str,identity:&Path,
+    destination:&Path,rate:Option<u64>)->Result<usize>{
+    let _=(config,filename,identity,destination,rate);
+    Err("Static WebDAV execution retired; use approved signed module".into())
+}
+pub(crate) fn restore_archive_vendor_limited(config:Config,filename:&str,identity:&Path,
     destination:&Path,rate:Option<u64>)->Result<usize>{
     basename(filename)?;
     if fs::symlink_metadata(destination).is_ok(){
@@ -704,7 +710,8 @@ fn restore_source_client(client:Client,provider:&str,source_name_arg:&str,
 /// Dedicated generic HTTPS DAV source profile; no vendor-specific claims.
 pub fn backup_pinned_file(config:Config,name:&str,expected_bytes:u64,expected_sha:&str,
     root:&Path,identity:&Path,label:&str,rate:Option<u64>)->Result<crate::chunk_store::LogicalBackup>{
-    backup_source_limited(config,"webdav",name,expected_bytes,expected_sha,root,identity,label,rate)
+    let _=(config,name,expected_bytes,expected_sha,root,identity,label,rate);
+    Err("Static WebDAV execution retired; use approved signed module".into())
 }
 /// The exact collection URL and account are included in operator confirmation.
 /// A deployment must enforce one shared exclusive lock authority; unqualified DAV backends
@@ -712,11 +719,8 @@ pub fn backup_pinned_file(config:Config,name:&str,expected_bytes:u64,expected_sh
 pub fn restore_pinned_file(config:Config,name:&str,new_name:&str,expected_bytes:u64,
     expected_sha:&str,root:&Path,identity:&Path,id:&str,confirm:&str,
     rate:Option<u64>)->Result<serde_json::Value>{
-    config.check()?;
-    if confirm!=format!("NEW-DAV:{}:{}:{}",config.endpoint,config.username,new_name){
-        return Err("Explicit exact DAV collection, account and target confirmation mismatch".into());
-    }
-    restore_source_limited(config,"webdav",name,new_name,expected_bytes,expected_sha,root,identity,id,rate)
+    let _=(config,name,new_name,expected_bytes,expected_sha,root,identity,id,confirm,rate);
+    Err("Static WebDAV execution retired; use approved signed module".into())
 }
 #[cfg(test)]
 mod tests{

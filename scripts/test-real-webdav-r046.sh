@@ -118,15 +118,23 @@ if "$CLI" plugins backup --input webdav --output posix --source "$RO" \
 fi
 age-keygen -o "$IDENTITY" >/dev/null 2>&1
 RECEIVER=$(sed -n 's/^# public key: //p' "$IDENTITY" | head -1)
+mkdir -m 700 "$STORE"
 "$CLI" storage init --root "$STORE" --recipient "$RECEIVER" >/dev/null
-"$CLI" plugins backup --input webdav --output posix --source "$RO" \
-  --root "$STORE" --identity "$IDENTITY" --label "genuine davfs2 input" \
-  --namespace data --source-snapshot-attested --davfs-cache-not-on-remote \
-  --json > "$WORK/result.json"
+CLI="$(realpath "$CLI")"
+MB_TASK_HOST="$(realpath rust/target/debug/multi-backup-plugin-host)"
+MB_TASK_ID=webdav;MB_TASK_ROOT="$WORK/signed-runtime"
+mkdir -m 700 "$MB_TASK_ROOT"
+source scripts/ci/signed-task-fixture.sh
+mb_sign_fixture webdav "$(realpath rust/target/release/libmulti_backup_plugin_webdav.so)" "$MB_TASK_ROOT" '["b-in","b-out","r-in","r-out"]'
+jq -n --arg m "$RO" --arg s "$MOUNT_SOURCE" --arg t "$FSTYPE" --argjson mi "$(findmnt -rn --mountpoint "$RO" -o ID)" '{provider:"webdav",mount:$m,source:$s,fs_type:$t,mount_id:$mi,access:"backup-read",snapshot_attested:true,davfs_cache_not_on_remote:true}' > "$WORK/mounted-ro.json"
+SID=$("$CLI" recovery identify --root "$STORE" --identity "$IDENTITY")
+TREE=$(jq -n --arg p "$WORK/mounted-ro.json" --arg r "$STORE" --arg k "$IDENTITY" --arg sid "$SID" '{operation:"tree-backup-v1",profile:$p,root:$r,identity:$k,storage_id:$sid,label:"genuine davfs2 signed input",namespace:"data"}')
+mb_task b-in "$TREE" > "$WORK/result.json"
+if "$CLI" plugins backup --input webdav --output posix --source "$RO" --root "$STORE" --identity "$IDENTITY" --label retired --source-snapshot-attested --davfs-cache-not-on-remote > "$WORK/retired-mount.log" 2>&1;then echo 'FAIL static DAV mount';exit 1;fi
+grep -qi 'static mounted.*retired' "$WORK/retired-mount.log"
 SNAPSHOT=$(jq -er '.id | select(length==64)' "$WORK/result.json")
 "$CLI" storage verify-chain --root "$STORE" --identity "$IDENTITY" --id "$SNAPSHOT" >/dev/null
-"$CLI" plugins restore --input posix --output posix --root "$STORE" \
-  --identity "$IDENTITY" --id "$SNAPSHOT" --destination "$WORK/recovered" >/dev/null
+"$CLI" storage restore --root "$STORE" --identity "$IDENTITY" --id "$SNAPSHOT" --destination "$WORK/recovered" >/dev/null
 cmp "$ROOT/nested/data.txt" "$WORK/recovered/data/nested/data.txt"
 cmp "$ROOT/test.bin" "$WORK/recovered/data/test.bin"
 test "$HASH" = "$(sha256sum "$WORK/recovered/data/test.bin" | awk '{print $1}')"
@@ -178,54 +186,35 @@ with open(path,"x",encoding="utf-8") as target:
     json.dump({"endpoint":"https://127.0.0.1:18920/","username":"mbci"},target)
 os.chmod(path,0o600)
 PY
-export MULTI_BACKUP_WEBDAV_PASSWORD="$AUTH_PASS"
-"$CLI" plugins webdav-http-backup \
-  --config "$WORK/webdav-output.json" \
-  --source "$WORK/local-output" --filename new-webdav.tar.gz.age \
-  --recipient "$RECEIVER" --identity "$IDENTITY" \
-  --json > "$WORK/webdav-http-out.json"
-jq -e '.create_only and .encrypted and .independent_https_readback and (.verified_members > 0)' "$WORK/webdav-http-out.json"
-# Verify the HTTP endpoint *again*, independent of the Rust verification;
-# still no WebDAV FUSE cache or client-side mount in the proof.
-curl --fail --silent --show-error -u "mbci:$AUTH_PASS" \
-  https://localhost:18920/new-webdav.tar.gz.age \
-  -o "$WORK/downloaded-ciphertext.tar.gz.age"
-curl --fail --silent --show-error -u "mbci:$AUTH_PASS" \
-  https://localhost:18920/new-webdav.tar.gz.age.sha256 \
-  -o "$WORK/remote-completion.sha256"
-ACTUAL_HASH="$(sha256sum "$WORK/downloaded-ciphertext.tar.gz.age" | awk '{print $1}')"
-test "$ACTUAL_HASH" = "$(jq -r .sha256 "$WORK/webdav-http-out.json")"
-test "$ACTUAL_HASH" = "$(awk 'NR==1{print $1}' "$WORK/remote-completion.sha256")"
-"$CLI" plugins webdav-http-restore --config "$WORK/webdav-output.json" \
-  --filename new-webdav.tar.gz.age --identity "$IDENTITY" \
-  --destination "$WORK/restored-from-webdav" --json > "$WORK/webdav-recover.json"
-jq -e '.restored_members>0' "$WORK/webdav-recover.json"
-cmp "$WORK/local-output/nested/source.txt" \
-  "$WORK/restored-from-webdav/multi-backup/webdav-native/nested/source.txt"
-if "$CLI" plugins webdav-http-backup \
-  --config "$WORK/webdav-output.json" \
-  --source "$WORK/local-output" --filename new-webdav.tar.gz.age \
-  --recipient "$RECEIVER" --identity "$IDENTITY" >/dev/null 2>&1;then
-  echo 'FAIL: WebDAV native API overwrote existing encrypted object' >&2;exit 1
-fi
-if "$CLI" plugins webdav-http-restore --config "$WORK/webdav-output.json" \
-  --filename new-webdav.tar.gz.age --identity "$IDENTITY" \
-  --destination "$WORK/restored-from-webdav" >/dev/null 2>&1;then
-  echo 'FAIL: WebDAV native restore overwrote existing local directory' >&2;exit 1
-fi
-
-
-# r265: same pinned snapshot is restored via real DAV exclusive locks.
+# Signed transport profiles are owner-private and explicit.
+jq -n --arg password "$AUTH_PASS" '{password:$password}' > "$WORK/signed-dav-credential.json"
+chmod 600 "$WORK/signed-dav-credential.json"
+unset MULTI_BACKUP_WEBDAV_PASSWORD
+profile(){
+ local cfg="$1" access="$2" out
+ out=$(mktemp "$WORK/profile.XXXXXXXX")
+ jq -n --arg cfg "$cfg" --arg credential "$WORK/signed-dav-credential.json" --arg access "$access" '{provider:"webdav",config:$cfg,credential:$credential,access:$access}' > "$out"
+ printf '%s' "$out"
+}
 PIN_STORE="$WORK/pinned-store"
+mkdir -m 700 "$PIN_STORE"
 BYTES=$(stat -c %s "$ROOT/test.bin")
 "$CLI" storage init --root "$PIN_STORE" --recipient "$RECEIVER"
-"$CLI" plugins webdav-source-backup --config "$WORK/webdav-output.json" \
-  --filename test.bin --expected-bytes "$BYTES" --expected-sha256 "$HASH" \
-  --root "$PIN_STORE" --identity "$IDENTITY" --label pinned-dav --json > "$WORK/pinned.json"
+SID=$("$CLI" recovery identify --root "$PIN_STORE" --identity "$IDENTITY")
+PIN=$(jq -n --arg p "$(profile "$WORK/webdav-output.json" backup-read)" --arg sha "$HASH" --argjson bytes "$BYTES" --arg r "$PIN_STORE" --arg k "$IDENTITY" --arg sid "$SID" '{operation:"dav-chunk-backup-v1",profile:$p,filename:"test.bin",expected_bytes:$bytes,expected_sha256:$sha,root:$r,identity:$k,storage_id:$sid,label:"signed-pinned-dav"}')
+mb_task b-in "$PIN" > "$WORK/pinned.json"
 PIN_ID=$(jq -er '.id | select(length==64)' "$WORK/pinned.json")
 "$CLI" storage verify --root "$PIN_STORE" --identity "$IDENTITY" --id "$PIN_ID"
 "$CLI" storage restore --root "$PIN_STORE" --identity "$IDENTITY" --id "$PIN_ID" --destination "$WORK/pin-recovered"
 cmp "$ROOT/test.bin" "$WORK/pin-recovered/cloud-dav/webdav/test.bin"
+for bad in "$(jq --arg sha "$(printf '%064d' 0)" '.expected_sha256=$sha' <<<"$PIN")" "$(jq '.expected_bytes-=1' <<<"$PIN")" "$(jq '.filename="../escape"' <<<"$PIN")" "$(jq --arg sid "$(printf '%064d' 0)" '.storage_id=$sid' <<<"$PIN")";do
+ if mb_task b-in "$bad" >/dev/null 2>&1;then echo 'FAIL invalid pinned signed source';exit 1;fi
+done
+# All historical direct CLI routes must now fail before accessing a profile.
+for verb in webdav-http-backup webdav-http-restore webdav-source-backup webdav-source-restore;do
+ if "$CLI" plugins "$verb" > "$WORK/$verb.log" 2>&1;then echo "FAIL legacy $verb";exit 1;fi
+ grep -qi 'static WebDAV execution retired' "$WORK/$verb.log"
+done
 # Confirm why If-None-Match alone was rejected for this actual server.
 printf 'first\n' > "$WORK/rclone-first"
 printf 'second\n' > "$WORK/rclone-second"
@@ -297,24 +286,13 @@ for provider in rclone apache; do
   else
     PROFILE="$WORK/apache-dav.json";PORT=18921
   fi
-  # Ciphertext archive and completion marker must both be protected by the
-  # same real locking semantics used by R-Out; prove actual HTTPS bytes.
-  archive_name="locked-r272-$provider.tar.gz.age"
-  "$CLI" plugins webdav-http-backup --config "$PROFILE" --source "$WORK/local-output" --filename "$archive_name" --recipient "$RECEIVER" --identity "$IDENTITY" --json > "$WORK/$provider-locked-bout.json"
-  jq -e '.create_only and .encrypted and .independent_https_readback' "$WORK/$provider-locked-bout.json"
-  curl -fsS -u "mbci:$AUTH_PASS" "https://localhost:$PORT/$archive_name" -o "$WORK/$provider-locked.age"
-  test "$(sha256sum "$WORK/$provider-locked.age" | cut -d' ' -f1)" = "$(jq -er .sha256 "$WORK/$provider-locked-bout.json")"
-  "$CLI" plugins webdav-http-restore --config "$PROFILE" --filename "$archive_name" --identity "$IDENTITY" --destination "$WORK/$provider-locked-recover" --json
-  cmp "$WORK/local-output/nested/source.txt" "$WORK/$provider-locked-recover/multi-backup/webdav-native/nested/source.txt"
-  if "$CLI" plugins webdav-http-backup --config "$PROFILE" --source "$WORK/local-output" --filename "$archive_name" --recipient "$RECEIVER" --identity "$IDENTITY" >/dev/null 2>&1;then echo 'FAIL ciphertext duplicate';exit 1;fi
-  curl -fsS -u "mbci:$AUTH_PASS" "https://localhost:$PORT/$archive_name" | cmp "$WORK/$provider-locked.age" -
-  echo "PASS genuine $provider locked ciphertext archive and marker B-Out/R-In"
   TARGET="restored-r265-$provider.bin"
-  CONFIRM="NEW-DAV:https://127.0.0.1:$PORT/:mbci:$TARGET"
+  CONFIRM="NEW-DAV:webdav:https://127.0.0.1:$PORT/:mbci:$TARGET"
+  RP="$(profile "$PROFILE" restore-write)"
   restore_pin(){
-   "$CLI" plugins webdav-source-restore --config "$PROFILE" --filename test.bin \
-    --new-filename "$TARGET" --expected-bytes "$BYTES" --expected-sha256 "$1" \
-    --root "$PIN_STORE" --identity "$2" --id "$PIN_ID" --confirm-target "$3" --json
+   local req
+   req=$(jq -n --arg p "$RP" --arg t "$TARGET" --arg sha "$1" --argjson bytes "$BYTES" --arg r "$PIN_STORE" --arg k "$2" --arg b "$PIN_ID" --arg sid "$SID" --arg c "$3" '{operation:"dav-chunk-restore-v1",profile:$p,filename:"test.bin",new_filename:$t,expected_bytes:$bytes,expected_sha256:$sha,root:$r,identity:$k,backup_id:$b,storage_id:$sid,confirm:$c}')
+   mb_task r-out "$req"
   }
   if restore_pin "$HASH" "$IDENTITY" INVALID;then echo 'FAIL wrong confirmation';exit 1;fi
   if restore_pin "$(printf '%064d' 0)" "$IDENTITY" "$CONFIRM";then echo 'FAIL wrong digest';exit 1;fi
@@ -329,7 +307,7 @@ for provider in rclone apache; do
   if restore_pin "$HASH" "$IDENTITY" "$CONFIRM";then echo 'FAIL duplicate target';exit 1;fi
   for attempt in 1 2 3;do
     TARGET="race-r265-$provider-$attempt.bin"
-    CONFIRM="NEW-DAV:https://127.0.0.1:$PORT/:mbci:$TARGET"
+    CONFIRM="NEW-DAV:webdav:https://127.0.0.1:$PORT/:mbci:$TARGET"
     (set +e;restore_pin "$HASH" "$IDENTITY" "$CONFIRM" > "$WORK/$provider-race1.json" 2>"$WORK/$provider-race1.err";echo "$?" >"$WORK/race-status1") &
     P1=$!
     (set +e;restore_pin "$HASH" "$IDENTITY" "$CONFIRM" > "$WORK/$provider-race2.json" 2>"$WORK/$provider-race2.err";echo "$?" >"$WORK/race-status2") &
@@ -356,13 +334,8 @@ test -z "$(sudo find "$APACHE_ROOT/data" -maxdepth 1 -name 'mb-collection-probe-
 # No password in worker environment; use a private scoped credential file.
 CLI="$(realpath "$CLI")"
 MB_TASK_HOST="$(realpath rust/target/debug/multi-backup-plugin-host)"
-MB_TASK_ID=webdav;MB_TASK_ROOT="$WORK/signed-directory-runtime"
-mkdir -m 700 "$MB_TASK_ROOT" "$WORK/signed-recovery" "$WORK/signed-source"
+mkdir -m 700 "$WORK/signed-recovery" "$WORK/signed-source"
 cp "$WORK/local-output/nested/source.txt" "$WORK/signed-source/proof"
-source scripts/ci/signed-task-fixture.sh
-mb_sign_fixture webdav "$(realpath rust/target/release/libmulti_backup_plugin_webdav.so)" "$MB_TASK_ROOT" '["b-out","r-in"]'
-jq -n --arg password "$AUTH_PASS" '{password:$password}' > "$WORK/signed-dav-credential.json"
-chmod 600 "$WORK/signed-dav-credential.json"
 unset MULTI_BACKUP_WEBDAV_PASSWORD
 for provider in rclone apache;do
  if [[ "$provider" == rclone ]];then PROFILE="$WORK/webdav-output.json";PORT=18920
