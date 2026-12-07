@@ -81,6 +81,43 @@ if mb_task r-out "$(restore "$R/rw.json" "$SECOND" restored-shared reserved-dire
 test ! -e "$W/rw/restored-shared"
 chmod 700 "$W/rw"
 echo 'PASS signed POSIX exclusive reserved directory, marker, readback and negative controls'
+
+# Full signed encrypted archive transport on a genuine mounted ext4 volume.
+# Do not exercise an unrelated provider by disguising its mount type.
+mkdir -m 700 "$R/archive-source" "$R/cipher-stage" "$R/recovery"
+printf 'signed mounted archive payload\n' > "$R/archive-source/proof.txt"
+profile posix "$W/rw" archive-write "$R/archive-write.json"
+profile posix "$W/ro" recovery-read "$R/archive-read.json"
+jq '.snapshot_attested=true' "$R/archive-read.json" > "$R/archive-read.tmp"
+mv "$R/archive-read.tmp" "$R/archive-read.json"
+MOUNT_ID=$(findmnt -rn --mountpoint "$W/rw" -o ID)
+READ_ID=$(findmnt -rn --mountpoint "$W/ro" -o ID)
+ARCHIVE=backup-full.tar.gz.age
+REQUEST=$(jq -n --arg p "$R/archive-write.json" --arg s "$R/archive-source" --arg i "$R/key" --arg stage "$R/cipher-stage" --arg name "$ARCHIVE" --arg recipient "$(age-keygen -y "$R/key")" --arg c "NEW-MOUNT-ARCHIVE:posix:$MOUNT_ID:$ARCHIVE" '{operation:"archive-backup-v1",profile:$p,source:$s,identity:$i,stage_root:$stage,filename:$name,recipient:$recipient,confirm:$c,source_snapshot_attested:true,exclusive_writer_attested:true}')
+mb_task b-out "$REQUEST" > "$R/archive-receipt.json"
+jq -e '.encrypted and .verified and .create_only and (.sha256|length==64)' "$R/archive-receipt.json"
+SHA=$(sha256sum "$W/rw/$ARCHIVE"|cut -d' ' -f1)
+BYTES=$(stat -c %s "$W/rw/$ARCHIVE")
+test "$SHA" = "$(jq -er .sha256 "$R/archive-receipt.json")"
+test "$BYTES" = "$(jq -er .bytes "$R/archive-receipt.json")"
+test "$SHA" = "$(cut -d' ' -f1 "$W/rw/$ARCHIVE.sha256")"
+if mb_task b-out "$REQUEST" >/dev/null 2>&1;then echo 'FAIL duplicate signed archive';exit 1;fi
+test "$SHA" = "$(sha256sum "$W/rw/$ARCHIVE"|cut -d' ' -f1)"
+archive_recovery(){
+ local dest="$1" digest="$2"
+ jq -n --arg p "$R/archive-read.json" --arg i "$R/key" --arg stage "$R/cipher-stage" --arg name "$ARCHIVE" --arg d "$dest" --arg c "NEW-MOUNT-RECOVERY:posix:$READ_ID:$dest" --arg sha "$digest" --argjson bytes "$BYTES" '{operation:"archive-recover-v1",profile:$p,identity:$i,stage_root:$stage,destination:$d,filename:$name,confirm:$c,expected_sha256:$sha,expected_bytes:$bytes}'
+}
+DEST="$R/recovery/new"
+if mb_task r-in "$(archive_recovery "$R/recovery/wrong" "$(printf '%064d' 0)")" >/dev/null 2>&1;then echo 'FAIL wrong digest';exit 1;fi
+test ! -e "$R/recovery/wrong"
+mb_task r-in "$(archive_recovery "$DEST" "$SHA")" > "$R/archive-recovery.json"
+jq -e '.verified and .create_only' "$R/archive-recovery.json"
+cmp "$R/archive-source/proof.txt" "$DEST/multi-backup/mounted-output/proof.txt"
+mkdir "$R/recovery/existing"
+if mb_task r-in "$(archive_recovery "$R/recovery/existing" "$SHA")" >/dev/null 2>&1;then echo 'FAIL existing archive recovery destination';exit 1;fi
+test -z "$(ls -A "$R/recovery/existing")"
+echo 'PASS signed POSIX full ciphertext archive B-Out/R-In, checksum-last, SHA pin, byte-identical recovery and duplicate denial'
+
 for id in nfs smb cephfs glusterfs lustre sshfs gpfs;do
  MB_TASK_ID="$id"; MB_TASK_ROOT="$R/$id";mkdir -m 700 "$MB_TASK_ROOT"
  mb_sign_fixture "$id" "rust/target/release/libmulti_backup_plugin_$id.so" "$MB_TASK_ROOT"

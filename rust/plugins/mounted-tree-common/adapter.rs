@@ -355,12 +355,13 @@ mod linux{
   if multi_backup_core::archive::verify(&local,&r.identity)?!=members{return Err("Local ciphertext authentication failed".into());}
   let bytes=fs::metadata(&local)?.len();let total=bytes.checked_add(fs::metadata(&checksum)?.len()).ok_or("Archive length overflow")?;
   let mut progress=PublicationProgress::new(total);
+  let ciphertext_sha=hex::encode(file_digest(File::open(&local)?,bytes)?.1);
   m.recheck()?;remote_copy(&m,&local,&r.filename,&mut budget,&mut progress)?;
   // Never publish the checksum if any ciphertext readback failed.
   remote_copy(&m,&checksum,&marker,&mut budget,&mut progress)?;
   m.dir.sync_all()?;m.recheck()?;progress.reporter.finalizing();
   Ok(json!({"plugin":provider,"direction":"b-out","operation":r.operation,"archive":r.filename,"bytes":bytes,
-    "source_members":members,"verified_members":members,"encrypted":true,"create_only":true,"verified":true,"completion_marker":marker,
+    "source_members":members,"verified_members":members,"sha256":ciphertext_sha,"encrypted":true,"create_only":true,"verified":true,"completion_marker":marker,
     "atomic_multi_object_visibility":false,"max_transfer_bps":r.max_transfer_bps}))
  }
  fn archive_read(provider:&str,types:&[&str],body:&[u8])->Res<Value>{
@@ -388,8 +389,28 @@ mod linux{
   // The provider-neutral archive extractor validates member paths and
   // publishes a fresh local tree; use pinned encrypted staging, not a second
   // untrusted remote pathname read.
-  let recovered=multi_backup_core::archive::extract(&local,&r.identity,&r.destination)?;
-  if recovered.len()!=count{return Err("Recovered archive inventory differs; inspect target".into());}
+  let parent=c::parent(&r.destination)?;let parent_fd=directory(parent)?;
+  let mount_id=descriptor_id(&parent_fd)?;private_fd(&parent_fd,mount_id)?;
+  let stage=tempfile::Builder::new().prefix(".mb-archive-restore-").tempdir_in(parent)?.keep();
+  let stage_fd=directory(&stage)?;private_new_stage(&stage_fd,mount_id)?;
+  let output=stage.join("tree");
+  let recovered=multi_backup_core::archive::extract(&local,&r.identity,&output)?;
+  if recovered.len()!=count{return Err("Recovered archive inventory differs; private stage retained".into());}
+  let output_fd=directory(&output)?;private_new_stage(&output_fd,mount_id)?;
+  let mut entries=0;let mut bytes=0;
+  walk_stage(&output_fd,mount_id,0,&mut entries,&mut bytes,false)?;
+  stage_fd.sync_all()?;m.recheck()?;
+  if !same_object(&parent_fd,&directory(parent)?)?||!same_object(&stage_fd,&directory(&stage)?)?||
+   !same_object(&output_fd,&directory(&output)?)?{return Err("Archive destination staging identity changed".into());}
+  let from=CString::new("tree")?;
+  let to=CString::new(r.destination.file_name().ok_or("Missing restore target name")?.as_bytes())?;
+  if unsafe{libc::syscall(libc::SYS_renameat2,stage_fd.as_raw_fd(),from.as_ptr(),parent_fd.as_raw_fd(),to.as_ptr(),libc::RENAME_NOREPLACE)}!=0{
+   return Err("Archive exclusive publication refused; private stage retained".into());
+  }
+  parent_fd.sync_all()?;stage_fd.sync_all()?;
+  if !same_object(&parent_fd,&directory(parent)?)?||!same_object(&output_fd,&directory(&r.destination)?)?||
+   !same_object(&stage_fd,&directory(&stage)?)?{return Err("Archive publication uncertain; inspect target before retry".into());}
+  fs::remove_dir(&stage)?;parent_fd.sync_all()?;
   Ok(json!({"plugin":provider,"direction":"r-in","operation":r.operation,"bytes":r.expected_bytes,
    "restored_members":count,"verified":true,"create_only":true,"max_transfer_bps":r.max_transfer_bps}))
  }

@@ -1,3 +1,8 @@
+## r460 — harden mounted archive publication and mandatory signed roundtrip
+
+- Do not use archive extractor's ordinary final rename against a requested restore name. Extract only within a new private owner stage on the actual destination filesystem; verify full descriptor-bound tree, then explicit RENAME_NOREPLACE between pinned stage and destination parent, sync and recheck identity. No cleanup of final target, retain private stage on error. Add ciphertext SHA to signed B-Out receipt for pinned recovery.
+- Extend existing genuine ext4 signed mounted laboratory to exercise full archive B-Out/R-In with signed package install, independently measured SHA/length, completion marker, wrong digest and duplicate refusal, byte-identical plaintext and existing empty target denial. No remote protocol simulation or qualification claim. Exact CI required. Static bridge count unchanged pending local directory/cluster and metadata publication parity.
+
 ## r459 — mounted filesystem shared archive and PAX migration candidates
 
 - Eight signed mounted wrappers share archive-backup-v1 B-Out and archive-recover-v1 R-In. Exact role-bound mount profiles; source and exclusive writer attestations; local encrypted staging separate from mount and key, create-only remote ciphertext then independent SHA/length readback then checksum marker, pinned recovery through local ciphertext and authenticated extraction. Actual transfer-byte telemetry and optional rate limit; no atomic multi-object claim.
