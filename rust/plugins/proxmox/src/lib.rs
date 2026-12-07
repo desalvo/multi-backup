@@ -11,6 +11,8 @@ mod pve_archive;
 mod cipher_transfer;
 #[cfg(target_os="linux")]
 mod guest_restore;
+#[cfg(target_os="linux")]
+mod vzdump_start;
 mod adapter;
 use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};
 #[no_mangle]pub extern "C" fn multi_backup_plugin_abi()->u32{1}

@@ -185,16 +185,29 @@ def main():
     assert "Static FC execution retired" in fc_core and fc_core.count("Err(RETIRED.into())")==6
     assert all(x not in fc_core for x in ("Store::","OpenOptions","fs::","fn write_blank","fn topology"))
     assert "fc_snapshot::" not in cli and "Static FC execution retired" in cli
-    # Guest creation candidates are module-local with an independent explicit
-    # local approval; static guest routes remain until genuine field acceptance.
+    # Guest creation and vzdump launch are module-local with independent
+    # explicit local approvals. Compatibility CLI only translates requests.
     assert "r-out-guest" in broker and "guest-restore-v1" in broker
     for pid in ("pbs","proxmox"):
         module=ROOT/"rust/plugins"/pid/"src"
         assert "mod guest_restore;" in (module/"lib.rs").read_text()
         assert "guest-restore-v1" in (module/"adapter.rs").read_text()
         assert "operation_timeout::capture" in (module/"guest_restore.rs").read_text()
-    # PBS retains its distinct direct native PVE VM/CT creation path pending field acceptance.
-    assert "pub fn restore(" in (ROOT/"rust/src/pbs_pve_guest_restore.rs").read_text()
+    for pid in ("pbs","proxmox"):
+        row=next(p for p in actual if p["id"]==pid)
+        assert row["static_execution_removed"] and row["migration"]=="dynamic_candidate"
+    for unit,count in (("pve_media",2),("pve_archive",3),("pve_guest_restore",1),("pbs_pve_guest_restore",1)):
+        source=(ROOT/"rust/src"/(unit+".rs")).read_text()
+        assert source.count("Err(RETIRED.into())")==count
+        assert all(x not in source for x in ("Command::","Store::","fs::","http_tls","OpenOptions"))
+        assert unit+"::" not in cli
+    inv_core=(ROOT/"rust/src/virtualization_inventory.rs").read_text()
+    assert "Static PVE control retired" in inv_core and 'client.post(' not in inv_core
+    assert "virtualization_inventory::start_pve_backup" not in cli
+    assert "virtual_signed_alias(command,&flags,json,password_stdin)" in cli
+    assert 'vzdump-start-v1' in broker and 'b-in-vzdump' in broker
+    assert "mod vzdump_start;" in (ROOT/"rust/plugins/proxmox/src/lib.rs").read_text()
+    assert 'client.post(' in (ROOT/"rust/plugins/proxmox/src/vzdump_start.rs").read_text()
     # Module-local provider execution is a prerequisite, not proof of bridge retirement.
     shared_virtual=(ROOT/"rust/plugins/virtual-storage-common/adapter.rs").read_text()
     assert all(x not in shared_virtual for x in ("rbd_native","pve_media","pve_archive","pbs_native","virtualization_inventory"))

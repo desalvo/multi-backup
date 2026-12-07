@@ -34,6 +34,10 @@ mod linux{
     }
     pub fn run(id:&str,role:u32,body:&[u8])->Result<Value>{
         let envelope:Value=serde_json::from_slice(body)?;
+        if envelope.get("operation").and_then(Value::as_str)==Some("vzdump-start-v1"){
+            if id!="proxmox"||role!=1{return Err("Vzdump launch requires fixed provider B-In".into());}
+            return crate::vzdump_start::execute(body);
+        }
         if envelope.get("operation").and_then(Value::as_str)==Some("guest-restore-v1"){
             if id!="proxmox"||role!=4{return Err("Guest creation requires fixed provider R-Out".into());}
             return guest_restore(body);
@@ -44,7 +48,7 @@ mod linux{
                 let p=virtualization_inventory::Config::load(&r.profile)?;
                 if p.provider!="proxmox"{return Err("PVE profile required".into());}
                 let b=pve_media::backup(&p,&r.node,&r.storage,&r.kind,r.vmid,&r.upid,&r.volid,&r.sha256,r.bytes,&r.root,&r.identity,&r.label,limit)?;
-                Ok(json!({"plugin":id,"direction":"b-in","id":b.id,"bytes":b.bytes,"encrypted":b.encrypted,"verified":true}))
+                Ok(json!({"plugin":id,"direction":"b-in","id":b.id,"bytes":b.bytes,"encrypted":b.encrypted,"verified":true,"receipt":b}))
             }
             ("proxmox",2)=>{
                 let r:PveExport=serde_json::from_slice(body)?;let limit=rate(r.max_transfer_bps)?;scope(&r.source,&r.identity,&[&r.profile])?;
@@ -57,15 +61,15 @@ mod linux{
                 let r:PveRecover=serde_json::from_slice(body)?;let limit=rate(r.max_transfer_bps)?;new_dest(&r.destination,&r.identity,&r.confirm,id)?;
                 c::parent(&r.profile)?;let p=pve_archive::Profile::load(&r.profile)?;
                 disjoint(&p.storage_path,&[&r.destination,&r.identity,&r.profile])?;
-                publish_new(&r.destination,|stage|pve_archive::recover(p,&r.filename,&r.identity,r.bytes,&r.sha256,stage,limit))?;
-                Ok(json!({"plugin":id,"direction":"r-in","verified":true,"create_only":true}))
+                let receipt=publish_new(&r.destination,|stage|pve_archive::recover(p,&r.filename,&r.identity,r.bytes,&r.sha256,stage,limit))?;
+                Ok(json!({"plugin":id,"direction":"r-in","verified":true,"create_only":true,"receipt":receipt}))
             }
             ("proxmox",4)=>{
                 let r:Offline=serde_json::from_slice(body)?;let limit=rate(r.max_transfer_bps)?;
                 scope(&r.root,&r.identity,&[])?;snap(&r.id)?;new_dest(&r.destination,&r.identity,&r.confirm,id)?;
                 disjoint(&r.root,&[&r.destination])?;
-                let bytes=publish_new(&r.destination,|stage|Ok(pve_media::restore_offline(&r.root,&r.identity,&r.id,stage,limit)?.bytes))?;
-                Ok(json!({"plugin":id,"direction":"r-out","bytes":bytes,"verified":true,"create_only":true,"offline_only":true,"guest_boot_certified":false}))
+                let receipt=publish_new(&r.destination,|stage|pve_media::restore_offline(&r.root,&r.identity,&r.id,stage,limit))?;
+                Ok(json!({"plugin":id,"direction":"r-out","bytes":receipt.bytes,"verified":true,"create_only":true,"offline_only":true,"guest_boot_certified":false,"receipt":receipt}))
             }
             _=>Err("Unknown virtual storage role".into())
         }

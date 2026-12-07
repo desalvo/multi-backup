@@ -1,7 +1,7 @@
 //! Standalone native Rust encrypted backup CLI. Native plugin execution is
 //! the primary development path; Python data migration is optional.
 #[cfg(target_os="linux")]
-use multi_backup_core::{block_archive, pve_media, pve_guest_restore, pbs_pve_guest_restore, pbs_native};
+use multi_backup_core::{block_archive, pbs_native};
 use multi_backup_core::{portable, chunk_store, archive, archive_management, checkpoint_audit, dropbox_client, dropbox_hash, icloud_drive, cloud_drive, github_client, journal, remote_restore, updater, vault, immutable_vault, worm_vault, s3_vault, plugins, virtualization_inventory, hypervisor_inventory, vmware_ovf, ovirt_imageio, plugin_executor, mounted_output, webdav_output, ssh_input, ssh_output, cloud_dav, rbd_native, fs_metadata_archive, backup_chain, account_restore, scheduler, afs_volume, execution_policy::ExecutionLimits};
 use zeroize::Zeroizing;
 use std::io::{self, Read};
@@ -57,21 +57,21 @@ fn usage() -> &'static str {
        multi-backup-native plugins vmware-ovf-package-backup --root AGE_STORE --identity AGE_KEY --stage-root PRIVATE_ENCRYPTED_TMP --source-ovf-dir PRIVATE_OVF_DIR --source-moref vm-123 --expected-fingerprint SHA256 --label NAME [--json] (offline pre-exported OVF package; source VM provenance NOT certified)\n\
        multi-backup-native plugins vmware-ovf-restore-new --profile-json IMPORT_0600.json --root AGE_STORE --identity AGE_KEY --id BACKUP_ID --stage-root PRIVATE_ENCRYPTED_TMP --new-vm NEW_NAME --confirm-new-vm vmware:NEW_NAME:DATASTORE [--json] (create-only new powered-off VM; no overwrite, no boot proof)\n\
        multi-backup-native plugins hypervisor-inventory --config-json OWNER_ONLY_VMWARE_OR_OVIRT.json [--json] (VMs ONLY, READ-ONLY; no CT or backups/restores)\n\
-       multi-backup-native plugins pve-start-backup --config-json OWNER_ONLY_PVE.json --node NODE --guest-kind qemu|lxc --guest-id VMID --mode snapshot|suspend|stop --storage PVE_STORAGE --confirm-remote-backup KIND:VMID:MODE:STORAGE [--json] (starts PVE vzdump task only; no verified archive)\n\
+       multi-backup-native plugins pve-start-backup --config-json OWNER_ONLY_PVE.json --node NODE --guest-kind qemu|lxc --guest-id VMID --mode snapshot|suspend|stop --storage PVE_STORAGE --confirm-remote-backup KIND:VMID:MODE:STORAGE --module-root DIR --policy FILE --host HOST --timeout-seconds N [--json] (starts PVE vzdump task only; no verified archive)\n\
        multi-backup-native plugins pve-task-status --config-json OWNER_ONLY_PVE.json --node NODE --upid PVE_UPID [--json] (read-only status)\n\
        multi-backup-native plugins pve-backup-media --config-json OWNER_ONLY_PVE.json --node NODE --storage STORE --guest-id VMID [--json] (read-only provider backup volume metadata; NOT Multi Backup verified)\n\
        multi-backup-native plugins metadata-snapshot-backup --input cephfs|lustre|nfs|smb|glusterfs|sshfs --source EXACT_RO_SNAPSHOT_MOUNT --root STORE --identity AGE_KEY --label LABEL --source-snapshot-attested [--json] (ACL/xattr/PAX stream encrypted)\n\
        multi-backup-native plugins metadata-snapshot-restore --output PROVIDER --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--json] (ACL/xattr create-only same-mount restore)\n\
-       multi-backup-native plugins pbs-restore-new-pve-guest --source-storage PBS --kind vm|ct --source-vmid ID --snapshot-time YYYY-MM-DDTHH:MM:SSZ --new-vmid NEW_ID --destination-storage STORE --confirm-new-guest vm|ct:NEW_ID:STORE [--json] (restore a NATIVE PBS PVE backup via qmrestore/pct, not from age)\n\
+       multi-backup-native plugins pbs-restore-new-pve-guest --source-storage PBS --kind vm|ct --source-vmid ID --snapshot-time YYYY-MM-DDTHH:MM:SSZ --new-vmid NEW_ID --destination-storage STORE --confirm-new-guest vm|ct:NEW_ID:STORE --module-root DIR --policy FILE --host HOST --timeout-seconds N [--json] (restore a NATIVE PBS PVE backup via qmrestore/pct, not from age)\n\
        multi-backup-native plugins dynamic-install --module-root PRIVATE_MODULES --policy OWNER_ONLY.json --source-root PACKAGE_ROOT --host TRUSTED_HOST --module ID --digest SHA256 --confirm-target INSTALL:ID:SHA256 [--json]\n\
        multi-backup-native plugins dynamic-update --module-root PRIVATE_MODULES --policy OWNER_ONLY.json --source-root PACKAGE_ROOT --host TRUSTED_HOST --module ID --digest SHA256 --previous-digest OLD_SHA256 --confirm-target UPDATE:ID:OLD_SHA256:SHA256 [--json]\n\
        multi-backup-native plugins dynamic-remove --module-root PRIVATE_MODULES --policy OWNER_ONLY.json --module ID --digest SHA256 --confirm-target REMOVE:ID:SHA256 [--json]\n\
        multi-backup-native plugins dynamic-execute --module-root PRIVATE_MODULES --policy OWNER_ONLY.json --module ID --role b-in|b-out|r-in|r-out --host TRUSTED_HOST --request OWNER_ONLY.json --timeout-seconds N [--json]\n\
-       multi-backup-native plugins pve-archive-backup --config PRIVATE.json --source DIR --filename NAME.tar.gz.age --recipient AGE_RECIPIENT --identity AGE_KEY --confirm-target NEW-PVE-ARCHIVE:NODE:STORAGE:DEV:INO:NAME [--max-transfer-bps RATE] [--json]\n\
-       multi-backup-native plugins pve-archive-recover --config PRIVATE.json --filename NAME.tar.gz.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --destination NEW_DIR [--json]\n\
-       multi-backup-native plugins pve-restore-new-guest --root AGE_STORE --identity AGE_KEY --id BACKUP_ID --new-guest-id 9999 --storage local-lvm --stage-root EXISTING_TMP --confirm-new-guest qemu:9999:local-lvm [--json] (REAL qmrestore/pct restore create-only; no auto-start)\n\
-       multi-backup-native plugins pve-media-backup --config-json PVE.json --node NODE --storage STORE --guest-kind qemu|lxc --guest-id ID --upid UPID --volid STORAGE:backup/FILE --sha256 HASH --bytes SIZE --root STORE --identity KEY --label NAME [--json] (PVE node-local verified vzdump to age chunks)\n\
-       multi-backup-native plugins pve-media-restore-offline --root STORE --identity KEY --id HASH --destination NEW_DIR [--json]\n\
+       multi-backup-native plugins pve-archive-backup --config PRIVATE.json --source DIR --filename NAME.tar.gz.age --recipient AGE_RECIPIENT --identity AGE_KEY --confirm-target NEW-PVE-ARCHIVE:NODE:STORAGE:DEV:INO:NAME [--max-transfer-bps RATE] --module-root DIR --policy FILE --host HOST --timeout-seconds N [--json]\n\
+       multi-backup-native plugins pve-archive-recover --config PRIVATE.json --filename NAME.tar.gz.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --destination NEW_DIR --module-root DIR --policy FILE --host HOST --timeout-seconds N [--json]\n\
+       multi-backup-native plugins pve-restore-new-guest --root AGE_STORE --identity AGE_KEY --id BACKUP_ID --new-guest-id 9999 --storage local-lvm --stage-root EXISTING_TMP --confirm-new-guest qemu:9999:local-lvm --module-root DIR --policy FILE --host HOST --timeout-seconds N [--json] (REAL qmrestore/pct restore create-only; no auto-start)\n\
+       multi-backup-native plugins pve-media-backup --config-json PVE.json --node NODE --storage STORE --guest-kind qemu|lxc --guest-id ID --upid UPID --volid STORAGE:backup/FILE --sha256 HASH --bytes SIZE --root STORE --identity KEY --label NAME --module-root DIR --policy FILE --host HOST --timeout-seconds N [--json] (PVE node-local verified vzdump to age chunks)\n\
+       multi-backup-native plugins pve-media-restore-offline --root STORE --identity KEY --id HASH --destination NEW_DIR --module-root DIR --policy FILE --host HOST --timeout-seconds N [--json]\n\
        multi-backup-native plugins pbs-output-backup --config OWNER_ONLY.json --recovery-config RECOVERY.json --source DIR --recipient AGE_RECIPIENT --identity AGE_KEY --confirm-target NEW-PBS-ARCHIVE:SERVER:DATASTORE:NAMESPACE [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins pbs-output-restore --config OWNER_ONLY.json --receipt OWNER_ONLY.json --identity AGE_KEY --destination NEW_DIR [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins pbs-disk-backup --snapshot-json PBS.json --root STORE --identity KEY --label NAME [--max-transfer-bps RATE] [--json] (official PBS client VM image to age chunks)\n\
@@ -214,6 +214,82 @@ fn accepted(args: &BTreeMap<&str, &str>, known: &[&str]) -> Result<(), String> {
             return Err(format!("Unknown option {key}"));
         }
     }
+    Ok(())
+}
+
+/// Old PVE/PBS command names remain explicit signed-request translators.
+/// No static fallback, ambient provider credentials, or automatically chosen
+/// module signer. The caller must provision the signed runtime and policy.
+#[cfg(target_os="linux")]
+fn virtual_signed_alias(command:&str,flags:&BTreeMap<&str,&str>,json_output:bool,password_stdin:bool)->Result<(),Box<dyn std::error::Error+Send+Sync>>{
+    use multi_backup_core::{dynamic_plugins,dynamic_task::Role};
+    use serde_json::json;
+    if password_stdin{return Err("Signed virtual alias requires protected profiles, not password stdin".into());}
+    let need=|flag:&str|required(flags,flag);
+    let common=["--module-root","--policy","--host","--timeout-seconds"];
+    let role;let provider;let request;let known:&[&str];
+    match command{
+      "pbs-restore-new-pve-guest"=>{
+        provider="pbs";role=Role::RestoreOutput;
+        known=&["--source-storage","--kind","--source-vmid","--snapshot-time","--new-vmid","--destination-storage","--confirm-new-guest","--operation-timeout-seconds"];
+        request=json!({"operation":"guest-restore-v1","source_storage":need("--source-storage")?,"kind":need("--kind")?,
+          "source_vmid":need("--source-vmid")?.parse::<u32>()?,"snapshot_time":need("--snapshot-time")?,"new_vmid":need("--new-vmid")?.parse::<u32>()?,
+          "destination_storage":need("--destination-storage")?,"confirm":need("--confirm-new-guest")?,
+          "operation_timeout_seconds":flags.get("--operation-timeout-seconds").copied().unwrap_or("300").parse::<u64>()?});
+      }
+      "pve-restore-new-guest"=>{
+        provider="proxmox";role=Role::RestoreOutput;
+        known=&["--root","--identity","--id","--new-guest-id","--storage","--stage-root","--confirm-new-guest","--operation-timeout-seconds"];
+        request=json!({"operation":"guest-restore-v1","root":need("--root")?,"identity":need("--identity")?,"id":need("--id")?,
+          "new_guest_id":need("--new-guest-id")?.parse::<u32>()?,"storage":need("--storage")?,"stage_root":need("--stage-root")?,
+          "confirm":need("--confirm-new-guest")?,"operation_timeout_seconds":flags.get("--operation-timeout-seconds").copied().unwrap_or("300").parse::<u64>()?});
+      }
+      "pve-start-backup"=>{
+        provider="proxmox";role=Role::BackupInput;
+        known=&["--config-json","--node","--guest-kind","--guest-id","--mode","--storage","--confirm-remote-backup","--operation-timeout-seconds"];
+        request=json!({"operation":"vzdump-start-v1","profile":need("--config-json")?,"node":need("--node")?,"kind":need("--guest-kind")?,
+          "vmid":need("--guest-id")?.parse::<u32>()?,"mode":need("--mode")?,"storage":need("--storage")?,
+          "confirm":need("--confirm-remote-backup")?,"operation_timeout_seconds":flags.get("--operation-timeout-seconds").copied().unwrap_or("60").parse::<u64>()?});
+      }
+      "pve-media-backup"=>{
+        provider="proxmox";role=Role::BackupInput;
+        known=&["--config-json","--node","--storage","--guest-kind","--guest-id","--upid","--volid","--sha256","--bytes","--root","--identity","--label","--max-transfer-bps"];
+        request=json!({"profile":need("--config-json")?,"node":need("--node")?,"storage":need("--storage")?,"kind":need("--guest-kind")?,
+          "vmid":need("--guest-id")?.parse::<u32>()?,"upid":need("--upid")?,"volid":need("--volid")?,"sha256":need("--sha256")?,
+          "bytes":need("--bytes")?.parse::<u64>()?,"root":need("--root")?,"identity":need("--identity")?,"label":need("--label")?,
+          "max_transfer_bps":flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?});
+      }
+      "pve-media-restore-offline"=>{
+        provider="proxmox";role=Role::RestoreOutput;
+        known=&["--root","--identity","--id","--destination","--max-transfer-bps"];
+        let dest=need("--destination")?;
+        request=json!({"root":need("--root")?,"identity":need("--identity")?,"id":need("--id")?,"destination":dest,
+          "confirm":format!("NEW-VIRTUAL-RECOVERY:proxmox:{dest}"),"max_transfer_bps":flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?});
+      }
+      "pve-archive-backup"=>{
+        provider="proxmox";role=Role::BackupOutput;
+        known=&["--config","--filename","--source","--recipient","--identity","--confirm-target","--max-transfer-bps"];
+        request=json!({"profile":need("--config")?,"filename":need("--filename")?,"source":need("--source")?,"recipient":need("--recipient")?,
+          "identity":need("--identity")?,"confirm":need("--confirm-target")?,"max_transfer_bps":flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?});
+      }
+      "pve-archive-recover"=>{
+        provider="proxmox";role=Role::RestoreInput;
+        known=&["--config","--filename","--identity","--expected-bytes","--expected-sha256","--destination","--max-transfer-bps"];
+        let dest=need("--destination")?;
+        request=json!({"profile":need("--config")?,"filename":need("--filename")?,"identity":need("--identity")?,
+          "bytes":need("--expected-bytes")?.parse::<u64>()?,"sha256":need("--expected-sha256")?,"destination":dest,
+          "confirm":format!("NEW-VIRTUAL-RECOVERY:proxmox:{dest}"),"max_transfer_bps":flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?});
+      }
+      _=>return Err("Unsupported signed virtual alias".into())
+    }
+    let allowed:Vec<&str>=known.iter().chain(common.iter()).copied().collect();
+    accepted(flags,&allowed)?;
+    let raw=Zeroizing::new(serde_json::to_vec(&request)?);
+    let result=dynamic_plugins::execute_local(Path::new(need("--module-root")?),Path::new(need("--policy")?),provider,role,
+       Path::new(need("--host")?),&raw,std::time::Duration::from_secs(need("--timeout-seconds")?.parse()?))?;
+    if json_output{println!("{}",serde_json::to_string_pretty(result.get("receipt").unwrap_or(&result))?);}
+    else if command=="pve-start-backup"{println!("PVE vzdump task accepted; not a completed or verified archive.");}
+    else{println!("Authorized signed virtual task completed; guest boot not certified.");}
     Ok(())
 }
 
@@ -372,87 +448,8 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
         return Ok(());
     }
     #[cfg(target_os="linux")]
-    if family=="plugins" && command=="pbs-restore-new-pve-guest" {
-        if password_stdin{return Err("Direct PBS guest restore uses existing PVE storage credentials".into());}
-        accepted(&flags,&["--source-storage","--kind","--source-vmid",
-          "--snapshot-time","--new-vmid","--destination-storage","--confirm-new-guest"])?;
-        let src_id:u32=required(&flags,"--source-vmid")?.parse()?;
-        let dst_id:u32=required(&flags,"--new-vmid")?.parse()?;
-        let item=pbs_pve_guest_restore::restore(
-            required(&flags,"--source-storage")?,
-            required(&flags,"--kind")?,src_id,required(&flags,"--snapshot-time")?,
-            dst_id,required(&flags,"--destination-storage")?,
-            required(&flags,"--confirm-new-guest")?)?;
-        if json{println!("{}",serde_json::to_string_pretty(&item)?);}
-        else{println!("New native PBS-backed PVE {} guest {} created (not boot-certified)",item.kind,item.new_vmid);}
-        return Ok(());
-    }
-    #[cfg(target_os="linux")]
-    if family=="plugins" && matches!(command,"pve-archive-backup"|"pve-archive-recover"){
-        if password_stdin{return Err("PVE archive requires separate age identity".into());}
-        let p=multi_backup_core::pve_archive::Profile::load(Path::new(required(&flags,"--config")?))?;
-        let name=required(&flags,"--filename")?;
-        let identity=Path::new(required(&flags,"--identity")?);
-        let receipt=if command=="pve-archive-backup"{
-            accepted(&flags,&["--config","--filename","--source","--recipient","--identity","--confirm-target","--max-transfer-bps"])?;
-            multi_backup_core::pve_archive::backup(p,Path::new(required(&flags,"--source")?),name,required(&flags,"--recipient")?,identity,
-                required(&flags,"--confirm-target")?,flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?)?
-        }else{
-            accepted(&flags,&["--config","--filename","--identity","--expected-bytes","--expected-sha256","--destination"])?;
-            multi_backup_core::pve_archive::recover(p,name,identity,required(&flags,"--expected-bytes")?.parse()?,
-                required(&flags,"--expected-sha256")?,Path::new(required(&flags,"--destination")?))?
-        };
-        println!("{}",serde_json::to_string_pretty(&receipt)?);return Ok(());
-    }
-    #[cfg(target_os="linux")]
-    if family=="plugins" && command=="pve-restore-new-guest" {
-        if password_stdin{return Err("PVE restore requires age identity file".into());}
-        accepted(&flags,&["--root","--identity","--id","--new-guest-id",
-            "--storage","--stage-root","--confirm-new-guest"])?;
-        let new_id:u32=required(&flags,"--new-guest-id")?.parse()?;
-        let report=pve_guest_restore::restore_new_guest(
-            Path::new(required(&flags,"--root")?),
-            Path::new(required(&flags,"--identity")?),
-            required(&flags,"--id")?,new_id,
-            required(&flags,"--storage")?,
-            Path::new(required(&flags,"--stage-root")?),
-            required(&flags,"--confirm-new-guest")?)?;
-        if json{println!("{}",serde_json::to_string_pretty(&report)?);}
-        else{println!("New PVE {} guest {} created (not boot-tested)",report.guest_kind,report.new_guest_id);}
-        return Ok(());
-    }
-    #[cfg(target_os="linux")]
-    if family=="plugins" && command=="pve-media-backup" {
-        if password_stdin{return Err("PVE requires owner-only config and age identity".into());}
-        accepted(&flags,&["--config-json","--node","--storage","--guest-kind",
-          "--guest-id","--upid","--volid","--sha256","--bytes","--root","--identity","--label"])?;
-        let cfg=virtualization_inventory::Config::load(
-            Path::new(required(&flags,"--config-json")?))?;
-        let id:u32=required(&flags,"--guest-id")?.parse()?;
-        let bytes:u64=required(&flags,"--bytes")?.parse()?;
-        let r=pve_media::backup(&cfg,required(&flags,"--node")?,
-            required(&flags,"--storage")?,required(&flags,"--guest-kind")?,
-            id,required(&flags,"--upid")?,required(&flags,"--volid")?,
-            required(&flags,"--sha256")?,bytes,
-            Path::new(required(&flags,"--root")?),
-            Path::new(required(&flags,"--identity")?),
-            required(&flags,"--label")?)?;
-        if json{println!("{}",serde_json::to_string_pretty(&r)?);}
-        else{println!("PVE vzdump encrypted media verified: {}",r.id);}
-        return Ok(());
-    }
-    #[cfg(target_os="linux")]
-    if family=="plugins" && command=="pve-media-restore-offline" {
-        if password_stdin{return Err("PVE offline restore needs age identity".into());}
-        accepted(&flags,&["--root","--identity","--id","--destination"])?;
-        let r=pve_media::restore_offline(
-            Path::new(required(&flags,"--root")?),
-            Path::new(required(&flags,"--identity")?),
-            required(&flags,"--id")?,
-            Path::new(required(&flags,"--destination")?))?;
-        if json{println!("{}",serde_json::to_string_pretty(&r)?);}
-        else{println!("PVE verified archive recovered offline: {}",r.id);}
-        return Ok(());
+    if family=="plugins" && matches!(command,"pbs-restore-new-pve-guest"|"pve-archive-backup"|"pve-archive-recover"|"pve-restore-new-guest"|"pve-media-backup"|"pve-media-restore-offline"|"pve-start-backup"){
+        return virtual_signed_alias(command,&flags,json,password_stdin);
     }
     #[cfg(target_os="linux")]
     if family=="plugins" && matches!(command,"pbs-output-backup"|"pbs-output-restore") {
@@ -1201,19 +1198,6 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
                 if json {println!("{}",serde_json::to_string_pretty(&media)?);}
                 else {println!("PVE storage {}: {} backup volumes for guest {} (provider metadata only, NOT verified archive)",
                     media.storage,media.media.len(),vmid);}
-            },
-            "pve-start-backup" => {
-                accepted(&flags,&["--config-json","--node","--guest-kind",
-                    "--guest-id","--mode","--storage","--confirm-remote-backup"])?;
-                let cfg=virtualization_inventory::Config::load(
-                    Path::new(required(&flags,"--config-json")?))?;
-                let id:u32=required(&flags,"--guest-id")?.parse()?;
-                let item=virtualization_inventory::start_pve_backup(&cfg,
-                    required(&flags,"--node")?,required(&flags,"--guest-kind")?,
-                    id,required(&flags,"--mode")?,required(&flags,"--storage")?,
-                    required(&flags,"--confirm-remote-backup")?)?;
-                if json {println!("{}",serde_json::to_string_pretty(&item)?);}
-                else {println!("PVE vzdump task accepted: {} (not a completed or verified backup)",item.upid);}
             },
             "pve-task-status" => {
                 accepted(&flags,&["--config-json","--node","--upid"])?;

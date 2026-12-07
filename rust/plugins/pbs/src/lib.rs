@@ -1,4 +1,4 @@
-//! Independently compiled signed PBS data provider; native guest creation remains separate.
+//! Independently compiled signed PBS data provider; including explicitly approved native guest creation.
 const PROVIDER:&str="pbs";
 #[cfg(target_os="linux")]
 #[path="../../virtual-storage-common/adapter.rs"]

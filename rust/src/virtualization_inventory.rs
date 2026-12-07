@@ -220,17 +220,13 @@ fn pve_backup_form(node:&str,kind:&str,id:u32,mode:&str,storage:&str)->Result<St
         .append_pair("remove","0")
         .finish())
 }
-fn pve_authenticated(cfg:&Config,method:&str,url:&Url,body:Option<&str>)->Result<Vec<u8>>{
+fn pve_authenticated(cfg:&Config,method:&str,url:&Url,_body:Option<&str>)->Result<Vec<u8>>{
     let client=crate::http_tls::agent_builder().redirects(0)
         .timeout_connect(Duration::from_secs(10))
         .timeout_read(Duration::from_secs(20)).build();
     let mut authorization=format!("PVEAPIToken={}={}",cfg.token_id,cfg.token_secret);
     let result=if method=="GET" {
         client.get(url.as_str()).set("Authorization",&authorization).call()
-    }else if method=="POST" {
-        client.post(url.as_str()).set("Authorization",&authorization)
-            .set("Content-Type","application/x-www-form-urlencoded")
-            .send_string(body.ok_or("Missing PVE backup form")?)
     }else{
         authorization.zeroize();
         return Err("Unsupported PVE task HTTP method".into());
@@ -245,30 +241,9 @@ fn pve_authenticated(cfg:&Config,method:&str,url:&Url,body:Option<&str>)->Result
     if bytes.len()>8_192{return Err("Oversized PVE task response".into());}
     Ok(bytes)
 }
-pub fn start_pve_backup(cfg:&Config,node:&str,kind:&str,id:u32,
-    mode:&str,storage:&str,confirmation:&str)->Result<PveBackupTask>{
-    cfg.validate()?;
-    if cfg.provider!="proxmox"{return Err("PBS is not a PVE vzdump control endpoint".into());}
-    let form=pve_backup_form(node,kind,id,mode,storage)?;
-    let expected=format!("{kind}:{id}:{mode}:{storage}");
-    if confirmation!=expected{
-        return Err("Remote backup requires --confirm-remote-backup KIND:ID:MODE:STORAGE".into());
-    }
-    // This independent HTTPS inventory request confirms an exact native
-    // QEMU/LXC guest and host before any remote POST. No guess from VMID.
-    let inv=inventory(cfg)?;
-    if !inv.items.iter().any(|v|v.id==id.to_string()&&v.kind==kind&&
-        v.node.as_deref()==Some(node)){
-        return Err("Target guest/kind/node not independently confirmed by live PVE inventory".into());
-    }
-    let mut url=Url::parse(&cfg.endpoint)?;
-    url.path_segments_mut().map_err(|_|"Invalid PVE base URL")?
-        .extend(["api2","json","nodes",node,"vzdump"]);
-    let response=pve_authenticated(cfg,"POST",&url,Some(&form))?;
-    let upid=pve_task_response(node,&response)?;
-    Ok(PveBackupTask{provider:"proxmox".into(),guest_kind:kind.into(),
-        guest_id:id,node:node.into(),mode:mode.into(),storage:storage.into(),upid,
-        task_accepted:true,archive_verified:false,restore_certified:false})
+/// Terminal compatibility API; remote mutation only inside signed PVE module.
+pub fn start_pve_backup(_: &Config,_:&str,_:&str,_:u32,_:&str,_:&str,_:&str)->Result<PveBackupTask>{
+    Err("Static PVE control retired; use signed proxmox vzdump-start-v1 with b-in-vzdump approval".into())
 }
 pub fn pve_backup_task_status(cfg:&Config,node:&str,upid:&str)->Result<PveTaskStatus>{
     cfg.validate()?;
