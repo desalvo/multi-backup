@@ -1,3 +1,9 @@
+## r484 — remove ambient WORM archive CLI dispatch
+
+- Retire both legacy CLI families (`s3-vault`, `vault-worm`) before opening configuration, credentials or paths. Use approved signed anti-ransomware-vault B-Out/R-In, explicit roles and independently pinned receipts; no automatic conversion of ambient credentials or mutable manifest lookup.
+- Real backend fixture checks all eight old verb combinations fail with the explicit retirement error, including a nonexistent config. Signed lab paths from r483 remain unchanged.
+- Desktop and field callers still require inventory and migration; legacy core APIs and local append-only preview remain. 81/90 static-free, 9 bridges, 280/284 admitted roles. Exact r484 CI pending; existing scoped source pins require requalification. No RC.
+
 ## r483 — three real WORM backend fixtures on signed execution
 
 - Preserve r482 historical receipt adoption and paired database disaster recovery. Install the WORM module once per disposable backend lab, reuse the exact runtime for the RustFS database/data DR child.

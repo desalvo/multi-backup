@@ -83,6 +83,13 @@ mb_s3_lab_restore(){
   mb_s3_lab_task r-out "$req"
 }
 mb_s3_lab_retirement(){
+  local family verb
+  for family in s3-vault vault-worm;do
+    for verb in preflight backup verify restore;do
+      if "$CLI" "$family" "$verb" --config "$S3_LAB/absent-legacy-config.json" > "$S3_LAB/retired-$family-$verb.log" 2>&1;then return 1;fi
+      grep -q 'Static WORM archive execution retired' "$S3_LAB/retired-$family-$verb.log" || return 1
+    done
+  done
   for verb in s3-object-backup s3-object-restore;do
     if "$CLI" plugins "$verb" > "$S3_LAB/retired-$verb.log" 2>&1;then return 1;fi
     grep -q 'Static S3 object execution retired' "$S3_LAB/retired-$verb.log" || return 1

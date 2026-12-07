@@ -194,3 +194,7 @@ EN: require MULTI_BACKUP_DR_DB_WORM_PROFILE (and DATA_WORM_PROFILE for paired da
 ## r483 — real signed WORM labs / laboratori WORM firmati reali
 
 EN: use the full independent retained receipt, not the current manifest; MinIO/RustFS/Ceph RGW labs use signed B-Out/R-In, TLS and independent retention controls. IT: usare la ricevuta indipendente, non il manifest corrente; verifica reale di ritenzione e recupero firmato. Shared admin lab credentials do not certify IAM separation. Exact-head tests pending.
+
+## r484 — static WORM CLI retirement / ritiro CLI WORM statica
+
+EN: `s3-vault` and `vault-worm` legacy native commands now deny. Use `plugins dynamic-execute --module anti-ransomware-vault` with approved policy/host, explicit B-Out or R-In and a private typed request. Recover using an independently escrowed full receipt or signed historical receipt adoption. No ambient or unpinned fallback. IT: usare il modulo firmato approvato con ruolo esplicito, richiesta privata e ricevuta conservata indipendentemente; i vecchi comandi negano l'esecuzione. Desktop and field callers still require migration; exact-head qualification pending.

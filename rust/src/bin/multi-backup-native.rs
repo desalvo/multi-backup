@@ -2,7 +2,7 @@
 //! the primary development path; Python data migration is optional.
 #[cfg(target_os="linux")]
 use multi_backup_core::{block_archive, pbs_native};
-use multi_backup_core::{portable, chunk_store, archive, archive_management, checkpoint_audit, dropbox_client, dropbox_hash, icloud_drive, cloud_drive, github_client, journal, remote_restore, updater, vault, immutable_vault, worm_vault, s3_vault, plugins, virtualization_inventory, hypervisor_inventory, vmware_ovf, ovirt_imageio, mounted_output, ssh_input, ssh_output, rbd_native, fs_metadata_archive, backup_chain, account_restore, scheduler, afs_volume, execution_policy::ExecutionLimits};
+use multi_backup_core::{portable, chunk_store, archive, archive_management, checkpoint_audit, dropbox_client, dropbox_hash, icloud_drive, cloud_drive, github_client, journal, remote_restore, updater, vault, immutable_vault, plugins, virtualization_inventory, hypervisor_inventory, vmware_ovf, ovirt_imageio, mounted_output, ssh_input, ssh_output, rbd_native, fs_metadata_archive, backup_chain, account_restore, scheduler, afs_volume, execution_policy::ExecutionLimits};
 use zeroize::Zeroizing;
 use std::io::{self, Read};
 use std::{collections::BTreeMap, env, path::{Path,Component}, process};
@@ -151,8 +151,6 @@ fn usage() -> &'static str {
        multi-backup-native restore github --archive ARCHIVE --identity AGE_KEY --target OWNER/NEW [--visibility private] --confirm CREATE-NEW\n\
        multi-backup-native restore github --archive ARCHIVE --vault PROTECTED.agevault --target OWNER/NEW --confirm CREATE-NEW [--password-stdin]\n\
        multi-backup-native restore dropbox --archive ARCHIVE --identity AGE_KEY --path /new/file --confirm CREATE-NEW\n\
-       multi-backup-native vault-worm preflight|backup|verify|restore --config OWNER_ONLY_S3_WORM.json [--source DIR (writer without private key) | --id ID --manifest-version PINNED_VERSION --identity AGE_SECRET --destination NEW_DIR] (MANDATORY external COMPLIANCE WORM and verified age recovery, no local pretend)\n\
-       multi-backup-native s3-vault preflight|backup|verify|restore --config CONFIG.json [--source DIR] [--id ID --identity AGE_KEY --manifest-version PINNED_VERSION --destination NEW_DIR]\n\
        multi-backup-native vault-store init --root EXISTING_DIR --recipient age1PUBLIC\n\
        multi-backup-native vault-store backup --root VAULT_DIR --source DIR [--json]\n\
        multi-backup-native vault-store list|status --root VAULT_DIR [--json]\n\
@@ -1000,77 +998,10 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
         else {println!("Dropbox encrypted create-only output verified: {}",receipt["id"]);}
         return Ok(());
     }
-    if family == "vault-worm" {
-        if password_stdin {return Err("Anti-ransomware WORM vault uses S3-scoped credentials; no interactive password accepted".into());}
-        let config=s3_vault::Config::load(Path::new(required(&flags,"--config")?))?;
-        match command {
-            "preflight" => {
-                accepted(&flags,&["--config"])?;
-                let status=worm_vault::preflight(&config)?;
-                println!("{}",serde_json::to_string_pretty(&status)?);
-            },
-            "backup" => {
-                accepted(&flags,&["--config","--source"])?;
-                let r=worm_vault::backup(&config,
-                    Path::new(required(&flags,"--source")?))?;
-                println!("{}",serde_json::to_string_pretty(&r)?);
-            },
-            "verify" => {
-                accepted(&flags,&["--config","--id","--manifest-version","--identity"])?;
-                let r=worm_vault::verify(&config,required(&flags,"--id")?,
-                    required(&flags,"--manifest-version")?,
-                    Path::new(required(&flags,"--identity")?))?;
-                println!("{}",serde_json::to_string_pretty(&r)?);
-            },
-            "restore" => {
-                accepted(&flags,&["--config","--id","--manifest-version",
-                                   "--identity","--destination"])?;
-                let r=worm_vault::restore(&config,required(&flags,"--id")?,
-                    required(&flags,"--manifest-version")?,
-                    Path::new(required(&flags,"--identity")?),
-                    Path::new(required(&flags,"--destination")?))?;
-                println!("{}",serde_json::to_string_pretty(&r)?);
-            },
-            _=>return Err(usage().into())
-        }
-        return Ok(());
-    }
-    if family == "s3-vault" {
-        if password_stdin {return Err("S3 vault never receives account passwords".into());}
-        let config=s3_vault::Config::load(Path::new(required(&flags,"--config")?))?;
-        match command {
-            "preflight" => {
-                accepted(&flags,&["--config"])?;
-                s3_vault::preflight(&config)?;
-                println!("S3 bucket versioning + default COMPLIANCE Object Lock preflight: PASS");
-            },
-            "backup" => {
-                accepted(&flags,&["--config","--source"])?;
-                let item=s3_vault::backup(&config,Path::new(required(&flags,"--source")?))?;
-                println!("{}",serde_json::to_string_pretty(&item)?);
-            },
-            "verify" => {
-                accepted(&flags,&["--config","--id","--identity","--manifest-version"])?;
-                let id=required(&flags,"--id")?;
-                let key=Path::new(required(&flags,"--identity")?);
-                let item=if let Some(version)=flags.get("--manifest-version"){
-                    s3_vault::verify_at_version(&config,id,version,key)?
-                }else{s3_vault::verify(&config,id,key)?};
-                println!("{}",serde_json::to_string_pretty(&item)?);
-            },
-            "restore" => {
-                accepted(&flags,&["--config","--id","--identity","--destination","--manifest-version"])?;
-                let id=required(&flags,"--id")?;
-                let key=Path::new(required(&flags,"--identity")?);
-                let dest=Path::new(required(&flags,"--destination")?);
-                let item=if let Some(version)=flags.get("--manifest-version"){
-                    s3_vault::restore_at_version(&config,id,version,key,dest)?
-                }else{s3_vault::restore(&config,id,key,dest)?};
-                println!("{}",serde_json::to_string_pretty(&item)?);
-            },
-            _ => return Err(usage().into()),
-        }
-        return Ok(());
+    // The signed provider owns WORM execution. Reject legacy verbs before
+    // opening any config, credentials, source or destination.
+    if matches!(family,"vault-worm"|"s3-vault") {
+        return Err("Static WORM archive execution retired; use approved signed anti-ransomware-vault module with explicit role, profile and pinned receipt".into());
     }
     if family == "vault-store" {
         if password_stdin { return Err("Vault store does not accept plaintext passwords".into()); }
