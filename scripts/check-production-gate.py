@@ -84,11 +84,18 @@ def validate():
     for doc in ("docs/PLUGIN_EXECUTORS_R039_IT.md",
                 "docs/PLUGIN_EXECUTORS_R039_EN.md"):
         assert (ROOT/doc).is_file(), 'Missing bilingual native provider guide: '+doc
-    for marker in ("backup_volume_to_store","restore_new_chain_from_store",
-                   '"cephfs"','"glusterfs"','"lustre"'):
-        source=(ROOT/'rust/src/afs_volume.rs').read_text('utf-8')+(
-            ROOT/'rust/src/plugin_executor.rs').read_text('utf-8')
-        assert marker in source, 'Missing compiled AFS/mount adapter: '+marker
+    afs=(ROOT/'rust/src/afs_volume.rs').read_text('utf-8')
+    for marker in ("backup_volume_to_store","restore_new_chain_from_store"):
+        assert marker in afs, 'Missing compiled AFS adapter: '+marker
+    broker=(ROOT/'rust/src/dynamic_plugins.rs').read_text('utf-8')
+    executor=(ROOT/'rust/src/plugin_executor.rs').read_text('utf-8')
+    assert 'signed_only_mounted(input)' in executor and 'signed_only_mounted(output)' in executor
+    for provider in ("cephfs","glusterfs","lustre","sshfs","nfs","smb","gpfs"):
+        module=ROOT/'rust/plugins'/provider
+        assert (module/'Cargo.toml').is_file(), 'Missing independent mounted module: '+provider
+        assert f'const PROVIDER:&str="{provider}";' in (module/'src/lib.rs').read_text('utf-8')
+    for provider in ("glusterfs","sshfs","nfs","smb","gpfs"):
+        assert f'"{provider}"' in broker.split('SIGNED_ONLY_MOUNTED_IDS:&[&str]=&[',1)[1].split('];',1)[0], 'Missing signed-only mounted admission: '+provider
     for source in ('rust/src/bin/multi-backup-agent.rs',
                    'rust/src/afs_volume.rs',
                    'rust/src/agent_protocol.rs',

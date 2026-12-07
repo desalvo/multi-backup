@@ -12,14 +12,14 @@ NAME=$(id -un)
 PORT=22223
 PID=""
 cleanup(){
-    for mount in "$WORK/mount-ro" "$WORK/mount-rw"; do
+    for mount in "$WORK/mount-ro" "$WORK/mount-rw" "$WORK/mount-archive-ro"; do
         if mountpoint -q "$mount"; then fusermount3 -uz "$mount" || fusermount -uz "$mount" || :; fi
     done
     if [ -n "$PID" ]; then sudo kill "$PID" >/dev/null 2>&1 || :; fi
     rm -rf "$WORK"
 }
 trap cleanup EXIT
-mkdir -p "$WORK/remote" "$WORK/remote-rw" "$WORK/mount-ro" "$WORK/mount-rw"
+mkdir -p "$WORK/remote" "$WORK/remote-rw" "$WORK/mount-ro" "$WORK/mount-rw" "$WORK/mount-archive-ro"
 ssh-keygen -q -t ed25519 -N '' -f "$WORK/server_key" >/dev/null
 ssh-keygen -q -t ed25519 -N '' -f "$WORK/client_key" >/dev/null
 ssh-keygen -q -t ed25519 -N '' -f "$WORK/wrong_key" >/dev/null
@@ -241,69 +241,29 @@ mountpoint -q "$WORK/mount-ro"
 "$CLI" plugins probe --plugin sshfs --mount "$WORK/mount-ro" --json > "$WORK/ro-probe.json"
 test "$(jq -r .fs_type "$WORK/ro-probe.json")" = fuse.sshfs
 test "$(jq -r .rw_mount_option "$WORK/ro-probe.json")" = false
-if "$CLI" plugins backup --input sshfs --output posix --source "$WORK/mount-ro" \
-    --root "$WORK/store" --identity "$WORK/identity" --label no-attestation; then
-    echo 'FAIL: unapproved SSHFS snapshot accepted' >&2; exit 1
-fi
-"$CLI" plugins backup --input sshfs --output posix \
-    --source "$WORK/mount-ro" --root "$WORK/store" --identity "$WORK/identity" \
-    --source-snapshot-attested --namespace sshfs --label real-sshfs-ro --json > "$WORK/backup.json"
-ID=$(jq -r .id "$WORK/backup.json")
-"$CLI" storage verify --root "$WORK/store" --identity "$WORK/identity" --id "$ID"
-"$CLI" plugins restore --input posix --output posix \
-    --root "$WORK/store" --identity "$WORK/identity" --id "$ID" \
-    --destination "$WORK/recovered-local" --json
-for name in ssh-stdout.dat scp-sftp.dat scp-legacy.dat sftp-upload.dat; do
-    cmp "$WORK/remote/$name" "$WORK/recovered-local/sshfs/$name"
-done
-# Restore cannot write to mounted read-only SSHFS source.
-if "$CLI" plugins restore --input posix --output sshfs --root "$WORK/store" \
-    --identity "$WORK/identity" --id "$ID" \
-    --destination "$WORK/mount-ro/forbidden"; then
-    echo 'FAIL: read-only SSHFS accepted as restore target' >&2; exit 1
-fi
+# Retired provider must reject fully attested, genuine static execution.
+deny_static(){
+ local label="$1";shift
+ if "$CLI" "$@" >"$WORK/$label.log" 2>&1;then echo "FAIL retired SSHFS $label";exit 1;fi
+ grep -qi 'static mounted.*retired' "$WORK/$label.log"
+}
+deny_static retired-b-in plugins backup --input sshfs --output posix --source "$WORK/mount-ro" \
+ --root "$WORK/store" --identity "$WORK/identity" --label retired --source-snapshot-attested
+deny_static retired-pax-in plugins metadata-snapshot-backup --input sshfs --source "$WORK/mount-ro" \
+ --root "$WORK/store" --identity "$WORK/identity" --label retired --source-snapshot-attested
 sshfs -o rw -o "ssh_command=ssh -F $WORK/ssh_config" \
     "mbtest:$WORK/remote-rw" "$WORK/mount-rw"
 mountpoint -q "$WORK/mount-rw"
+chmod 700 "$WORK/remote-rw"
 "$CLI" plugins probe --plugin sshfs --mount "$WORK/mount-rw" --json > "$WORK/rw-probe.json"
 test "$(jq -r .rw_mount_option "$WORK/rw-probe.json")" = true
-"$CLI" plugins restore --input posix --output sshfs --root "$WORK/store" \
-    --identity "$WORK/identity" --id "$ID" \
-    --destination "$WORK/mount-rw/new-recovery" --json
-cmp "$WORK/remote/ssh-stdout.dat" "$WORK/remote-rw/new-recovery/sshfs/ssh-stdout.dat"
-cmp "$WORK/remote/scp-sftp.dat" "$WORK/remote-rw/new-recovery/sshfs/scp-sftp.dat"
-if "$CLI" plugins restore --input posix --output sshfs --root "$WORK/store" \
-    --identity "$WORK/identity" --id "$ID" \
-    --destination "$WORK/mount-rw/new-recovery"; then
-    echo 'FAIL: SSHFS restore overwrote existing target' >&2; exit 1
-fi
-# r183: genuine SSHFS RW mount B-Out with ciphertext and remote age readback.
-mkdir -p "$WORK/mounted-output-input/nested"
-printf 'authenticated remote SSHFS age B-Out\n' > "$WORK/mounted-output-input/nested/hello.txt"
-"$CLI" plugins mounted-backup --output sshfs \
-  --mount "$WORK/mount-rw" --source "$WORK/mounted-output-input" \
-  --filename verified-sshfs.tar.gz.age --recipient "$RECIPIENT" \
-  --identity "$WORK/identity" --output-max-transfer-bps 1048576 --json > "$WORK/mounted-output-receipt.json"
-jq -e '.create_only == true and .encrypted == true and (.verified_members == .source_members)' \
-  "$WORK/mounted-output-receipt.json"
-test -f "$WORK/remote-rw/verified-sshfs.tar.gz.age"
-test -f "$WORK/remote-rw/verified-sshfs.tar.gz.age.sha256"
-"$CLI" plugins mounted-restore --input sshfs \
-  --mount "$WORK/mount-rw" --filename verified-sshfs.tar.gz.age \
-  --identity "$WORK/identity" --destination "$WORK/mounted-sshfs-recovered"
-cmp "$WORK/mounted-output-input/nested/hello.txt" \
-  "$WORK/mounted-sshfs-recovered/multi-backup/mounted-output/nested/hello.txt"
-if "$CLI" plugins mounted-backup --output sshfs \
-  --mount "$WORK/mount-rw" --source "$WORK/mounted-output-input" \
-  --filename verified-sshfs.tar.gz.age --recipient "$RECIPIENT" \
-  --identity "$WORK/identity" >/dev/null 2>&1; then
-    echo 'FAIL SSHFS B-Out overwrote an existing encrypted archive' >&2; exit 1
-fi
-echo 'PASS genuine SSHFS B-Out encrypted archive, remote readback and create-only age recovery'
-
-echo "PASS genuine FUSE SSHFS RO source -> Rust age store -> isolated RW SSHFS restore, strict mount type and no overwrite"
-
-# Signed tree publication on the actual SSHFS mount, not the static route.
+mkdir -m 700 "$WORK/retired-input"
+printf 'must not publish\n' > "$WORK/retired-input/proof"
+deny_static retired-b-out plugins mounted-backup --output sshfs --mount "$WORK/mount-rw" \
+ --source "$WORK/retired-input" --filename retired.tar.gz.age --recipient "$RECIPIENT" --identity "$WORK/identity"
+test ! -e "$WORK/mount-rw/retired.tar.gz.age"
+sshfs -o ro -o "ssh_command=ssh -F $WORK/ssh_config" \
+    "mbtest:$WORK/remote-rw" "$WORK/mount-archive-ro"
+mountpoint -q "$WORK/mount-archive-ro"
 test "${RUNNER_ENVIRONMENT:-}" = github-hosted
-chmod 700 "$WORK/remote-rw"
-MB_DISPOSABLE_MOUNTED_LAB=YES_ISOLATED_HOSTED_FIXTURE bash scripts/ci/signed-mounted-remote-tree.sh sshfs "$WORK/mount-ro" "$WORK/mount-rw" "$WORK" scp-sftp.dat "$(realpath "$CLI")" "$(realpath rust/target/debug/multi-backup-plugin-host)" "$(realpath rust/target/release/libmulti_backup_plugin_sshfs.so)" "$(realpath scripts/ci/signed-task-fixture.sh)"
+MB_DISPOSABLE_MOUNTED_LAB=YES_ISOLATED_HOSTED_FIXTURE bash scripts/ci/signed-mounted-remote-tree.sh sshfs "$WORK/mount-ro" "$WORK/mount-rw" "$WORK" scp-sftp.dat "$(realpath "$CLI")" "$(realpath rust/target/debug/multi-backup-plugin-host)" "$(realpath rust/target/release/libmulti_backup_plugin_sshfs.so)" "$(realpath scripts/ci/signed-task-fixture.sh)" "$WORK/mount-archive-ro"

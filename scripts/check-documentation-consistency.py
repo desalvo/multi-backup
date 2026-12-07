@@ -158,8 +158,12 @@ def main() -> None:
             '"cephfs"','"glusterfs"','"lustre"',
             '"fuse.glusterfs"')
     require(read("rust/src/plugin_executor.rs"),
-            '"cephfs"','"glusterfs"','"lustre"',
+            '"cephfs"','"lustre"', "signed_only_mounted(input)",
             "exact read-write mount")
+    require(read("rust/src/dynamic_plugins.rs"), "SIGNED_ONLY_MOUNTED_IDS",
+            '"glusterfs"', '"sshfs"')
+    for provider in ("glusterfs","sshfs"):
+        require(read(f"rust/plugins/{provider}/src/lib.rs"), f'const PROVIDER:&str="{provider}";')
     require(read("rust/src/bin/multi-backup-native.rs"),
             '"afs-backup"','"afs-restore-new"','"afs-restore-plan"')
     require(read(".github/workflows/ci.yml"),

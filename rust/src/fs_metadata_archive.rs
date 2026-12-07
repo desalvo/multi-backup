@@ -16,7 +16,7 @@ pub struct Receipt{
     pub snapshot_consistency_attested:bool
 }
 fn supported(provider:&str)->bool{
-    matches!(provider,"cephfs"|"lustre"|"sshfs")
+    matches!(provider,"cephfs"|"lustre")
 }
 fn ordinary_dir(path:&Path)->Result<std::path::PathBuf>{
     if !path.is_absolute(){return Err("Metadata snapshot directory must be absolute".into());}

@@ -1,3 +1,9 @@
+## r470 — retire SSHFS static bridge; repair prior CI contracts
+
+- SSHFS generic/metadata/mounted paths denied by shared signed-only admission; signed scheduler and guarded cluster mandatory. Actual SSHFS test uses distinct RO source, RW output and RO output-view mount. Full signed encrypted archive, independent byte recovery and wrong key/digest/duplicate controls added to shared CephFS/SSHFS lab; complete PAX metadata fidelity not qualified.
+- r469 genuine network filesystem CI 47727647148 PASS; focused Rust/independent-module contract failed because test fixtures used non-JSON bodies now rejected by guarded broker. Exercise valid JSON commands for worker crash/orphan/invalid receipt and package lifecycle; preserve malformed JSON denial. Update production gate and documentation source checks to require signed mounted modules rather than retired compiled GlusterFS route.
+- 75/90 static-free, 15 bridges, 280/284 admitted roles. Exact r470 CI pending. Source-bound readiness evidence still stale (rust-server/Cargo.toml); do not refresh hashes without requalification. No production qualification or release.
+
 ## r469 — retire NFS, SMB and GlusterFS static mounted bridges on development branch
 
 - Central signed-only mounted provider policy covers GPFS, NFS, SMB and GlusterFS. Deny former generic, mounted archive, typed metadata and scheduler routes; cluster requires guarded signed provision and never falls back. Read-only planning and mount probes remain.

@@ -37,7 +37,7 @@ fn versioned_fixture(root:&Path,abi:u32,name:&str,roles:Vec<String>,revision:u32
         unsafe{write(198,typed.as_ptr(),typed.len());write(198,secret.as_ptr(),secret.len());}
     }
     #[cfg(target_os="linux")]
-    if body==b"synthetic-crash"{
+    if body==b"{\"case\":\"synthetic-crash\"}"{
         extern "C"{fn raise(signal:i32)->i32;}
         unsafe{raise(9);}
         return 2;
@@ -50,18 +50,18 @@ fn versioned_fixture(root:&Path,abi:u32,name:&str,roles:Vec<String>,revision:u32
            unsafe{prctl(3,0usize,0usize,0usize,0usize)}!=0{return 5;}
     }
     #[cfg(target_os="linux")]
-    if body==b"synthetic-orphan"{
+    if body==b"{\"case\":\"synthetic-orphan\"}"{
         extern "C"{fn fork()->i32;fn sleep(seconds:u32)->u32;fn _exit(status:i32)->!;}
         let pid=unsafe{fork()};
         if pid<0{return 6;}
         if pid==0{unsafe{sleep(30);_exit(0);}}
     }
-    if body==b"ok"||body==b"{}"||body==b"synthetic-orphan"{
+    if body==b"{}"||body==b"{\"case\":\"synthetic-orphan\"}"{
         let receipt=b"{\"success\":true}";
         if out.is_null()||out_len.is_null()||cap<receipt.len(){return 3;}
         unsafe{std::ptr::copy_nonoverlapping(receipt.as_ptr(),out,receipt.len());*out_len=receipt.len();}
         0
-    }else if body==b"invalid-receipt"{
+    }else if body==b"{\"case\":\"invalid-receipt\"}"{
         if out.is_null()||out_len.is_null()||cap<2{return 3;}
         unsafe{*out=b'[';*out.add(1)=b']';*out_len=2;}
         0
@@ -199,12 +199,13 @@ fn signed_task_execution_requires_fresh_policy_and_exact_role(){
     assert!(pinned(&"0".repeat(64)).is_err());
     assert!(pinned("invalid").is_err());
     assert_eq!(pinned(&policy.approved[name].sha256).unwrap(),serde_json::json!({"success":true}));
-    assert!(run(Role::BackupInput,b"invalid-receipt").is_err());
+    assert!(run(Role::BackupInput,b"{\"case\":\"invalid-receipt\"}").is_err());
     let start=std::time::Instant::now();
-    assert!(run(Role::BackupInput,b"synthetic-orphan").is_err());
+    assert!(run(Role::BackupInput,b"{\"case\":\"synthetic-orphan\"}").is_err());
     assert!(start.elapsed()<Duration::from_secs(5));
     assert!(run(Role::RestoreOutput,b"{}").is_err());
     assert!(run(Role::BackupInput,b"bad").is_err());
+    assert!(run(Role::BackupInput,b"{\"case\":\"bad\"}").is_err());
     let mut revoked=policy.clone();
     revoked.revoked_digests.insert(policy.approved[name].sha256.clone());
     private_write(&policy_path,&serde_json::to_vec(&revoked).unwrap());
@@ -230,9 +231,9 @@ fn signed_task_crash_and_role_denial_are_anonymous_and_recoverable(){
     let session=Session::start(true,&diag).unwrap().unwrap();
     let run=|role,request:&[u8]|dp::execute_local(&root,&policy_file,"external-ci-fixture",role,host,request,Duration::from_secs(5));
     session.scope(||{
-        assert!(run(Role::BackupInput,b"ok").is_ok());
-        assert!(run(Role::RestoreOutput,b"ok").is_err());
-        assert!(run(Role::BackupInput,b"synthetic-crash").is_err());
+        assert!(run(Role::BackupInput,b"{}").is_ok());
+        assert!(run(Role::RestoreOutput,b"{}").is_err());
+        assert!(run(Role::BackupInput,b"{\"case\":\"synthetic-crash\"}").is_err());
     });
     session.finish(false);
     let bytes=session.export().unwrap();
@@ -251,7 +252,7 @@ fn signed_task_crash_and_role_denial_are_anonymous_and_recoverable(){
     let mut revoked=policy.clone();
     revoked.revoked_digests.insert(policy.approved["external-ci-fixture"].sha256.clone());
     private_write(&policy_file,&serde_json::to_vec(&revoked).unwrap());
-    assert!(run(Role::BackupInput,b"ok").is_err());
+    assert!(run(Role::BackupInput,b"{}").is_err());
 }
 
 #[test]
@@ -316,13 +317,13 @@ fn signed_lifecycle_is_atomic_exact_and_separate_from_policy(){
     assert!(dp::verify(&root,name,&new_policy).is_err());
     dp::lifecycle::install(&root,&policy_file,&source,host,name,&new,Some(&old),&update).unwrap();
     assert!(dp::verify(&root,name,&new_policy).is_ok());
-    let receipt=dp::execute_local(&root,&policy_file,name,multi_backup_core::dynamic_task::Role::BackupInput,host,b"ok",std::time::Duration::from_secs(5)).unwrap();
+    let receipt=dp::execute_local(&root,&policy_file,name,multi_backup_core::dynamic_task::Role::BackupInput,host,b"{}",std::time::Duration::from_secs(5)).unwrap();
     assert_eq!(receipt,serde_json::json!({"success":true}));
     assert!(dp::verify(&root,name,&old_policy).is_err());
     let lock_path=root.join(".mb-package-state/lock");
     let lock=fs::OpenOptions::new().read(true).write(true).open(&lock_path).unwrap();
     fs2::FileExt::try_lock_exclusive(&lock).unwrap();
-    let run=||dp::execute_local(&root,&policy_file,name,multi_backup_core::dynamic_task::Role::BackupInput,host,b"ok",std::time::Duration::from_secs(5));
+    let run=||dp::execute_local(&root,&policy_file,name,multi_backup_core::dynamic_task::Role::BackupInput,host,b"{}",std::time::Duration::from_secs(5));
     assert!(run().is_err());
     fs2::FileExt::unlock(&lock).unwrap();
     assert!(run().is_ok());

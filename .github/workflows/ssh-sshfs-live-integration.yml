@@ -62,7 +62,7 @@ jobs:
       - name: Install OpenSSH server, SSHFS, FUSE and Rust age helpers
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y openssh-client openssh-server sshfs fuse3 age jq openssl
+          sudo apt-get install -y openssh-client openssh-server sshfs fuse3 age jq openssl libarchive-tools acl attr
       - name: Build actual native Rust plugin
         run: |
           cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host

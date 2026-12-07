@@ -138,3 +138,7 @@ EN: GPFS CES-protocol operations require installed signed module and exact profi
 ## r469 — NFS/SMB/GlusterFS signed-only / solo moduli firmati
 
 EN: New mounted tasks require installed approved module and exact profile; migrate legacy schedules to pinned signed tasks and cluster jobs to guarded provision. PAX typed backup/restore remains signed and fail-closed; full remote metadata qualification pending. IT: task montati tramite modulo approvato e profilo esatto; migrare scheduler e cluster alle modalità firmate e con lease. PAX tipizzato senza fallback; qualifica metadati remoti non ancora completata.
+
+## r470 — SSHFS signed-only / SSHFS solo firmato
+
+EN: use the approved signed SSHFS module with exact RO/RW profiles; no implicit bridge. Ciphertext recovery requires a separate RO view of the output share and pinned digest/length. IT: usare modulo SSHFS approvato con profili RO/RW esatti; nessun bridge implicito. Recupero ciphertext tramite vista RO separata dell'output, digest e lunghezza fissati. Qualificazione metadati remoti pendente.

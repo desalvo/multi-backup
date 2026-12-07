@@ -7,7 +7,7 @@ use std::{fs::{self,File,OpenOptions},io::{Read,Write},path::{Path,PathBuf}};
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 
 const MOUNTED: &[&str]=&[
-    "webdav","cephfs","lustre","sshfs"
+    "webdav","cephfs","lustre"
 ];
 
 #[derive(Debug,Clone,Serialize)]

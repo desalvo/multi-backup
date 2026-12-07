@@ -124,11 +124,11 @@ def main():
     oracle=next(p for p in actual if p["id"]=="oracle")
     assert oracle["static_execution_removed"] and (ROOT/oracle["module"]/"Cargo.toml").is_file()
     # Retired mounted provider paths are signed-only in every dispatcher.
-    mounted_retired={"gpfs","nfs","smb","glusterfs"}
+    mounted_retired={"gpfs","nfs","smb","glusterfs","sshfs"}
     for p in actual:
         if p["id"] in mounted_retired:
             assert p["static_execution_removed"] and p["migration"]=="dynamic_candidate", p
-    assert 'SIGNED_ONLY_MOUNTED_IDS:&[&str]=&["gpfs","nfs","smb","glusterfs"]' in (ROOT/"rust/src/dynamic_plugins.rs").read_text()
+    assert 'SIGNED_ONLY_MOUNTED_IDS:&[&str]=&["gpfs","nfs","smb","glusterfs","sshfs"]' in (ROOT/"rust/src/dynamic_plugins.rs").read_text()
     assert 'signed_only_mounted(input)||crate::dynamic_plugins::signed_only_mounted(output)' in (ROOT/"rust/src/plugin_executor.rs").read_text()
     assert 'signed_only_mounted(plugin)' in (ROOT/"rust/src/mounted_output.rs").read_text()
     assert (ROOT/"rust/src/fs_metadata_archive.rs").read_text().count('signed_only_mounted(provider)')==2

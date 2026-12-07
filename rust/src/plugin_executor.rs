@@ -31,9 +31,9 @@ fn supported_pair(mode: Mode, input: &str, output: &str) -> Result<()> {
     plugins::plan(mode, input, output)?;
     let supported = match mode {
         Mode::Backup => output == "posix" && matches!(input,
-            "posix" | "sshfs" | "webdav" | "cephfs" | "lustre"),
+            "posix" | "webdav" | "cephfs" | "lustre"),
         Mode::Restore => input == "posix" && matches!(output,
-            "posix"|"sshfs"|"cephfs"|"lustre"),
+            "posix"|"cephfs"|"lustre"),
     };
     if !supported {
         return Err(format!("No native generic executor for {input} -> {output}; operation denied").into());
@@ -226,7 +226,7 @@ mod tests {
             assert!(supported_pair(Mode::Backup, plugin, "posix").unwrap_err().to_string().contains("Static mounted provider execution retired"));
             assert!(supported_pair(Mode::Restore, "posix", plugin).unwrap_err().to_string().contains("Static mounted provider execution retired"));
         }
-        assert!(supported_pair(Mode::Backup, "sshfs", "posix").is_ok());
+        assert!(supported_pair(Mode::Backup, "sshfs", "posix").is_err());
         assert!(supported_pair(Mode::Backup, "webdav", "posix").is_ok());
         assert!(supported_pair(Mode::Restore, "posix", "webdav").is_err());
         for plugin in ["cephfs","lustre"] {
@@ -234,7 +234,7 @@ mod tests {
         }
         assert!(supported_pair(Mode::Backup, "posix", "anti-ransomware-vault").is_err());
         assert!(supported_pair(Mode::Restore, "posix", "github").is_err());
-        for plugin in ["sshfs","cephfs","lustre"] {
+        for plugin in ["cephfs","lustre"] {
             assert!(supported_pair(Mode::Restore,"posix",plugin).is_ok());
         }
         assert!(supported_pair(Mode::Restore,"posix","smb").is_err());
@@ -246,7 +246,7 @@ mod tests {
         assert!(result.unwrap_err().to_string().contains("Static mounted provider execution retired"));
         let explicit=restore_with_gpfs_access("posix","gpfs",Path::new("/store"),Path::new("/key"),"id",Path::new("/mnt/out"),None,Some(GpfsAccess::CesSmb));
         assert!(explicit.unwrap_err().to_string().contains("Static mounted provider execution retired"));
-        let bad=restore_with_gpfs_access("posix","sshfs",Path::new("/store"),
+        let bad=restore_with_gpfs_access("posix","cephfs",Path::new("/store"),
             Path::new("/key"),"id",Path::new("/mnt/out"),None,
             Some(GpfsAccess::CesSmb));
         assert!(bad.unwrap_err().to_string().contains("other destinations reject it"));
