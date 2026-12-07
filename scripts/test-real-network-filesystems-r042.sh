@@ -263,6 +263,7 @@ if [[ "$PLUGIN" == gpfs ]];then
  echo "SCOPE: NFS/SMB client protocol only; NO IBM Storage Scale CES/native GPFS qualified"
 fi
 echo "NOT CERTIFIED: snapshot orchestration, complete ACL/xattr/UID/GID/mtime, network failover or production fencing"
+fi
 
 bash scripts/ci/mounted-family-roundtrip.sh "$PLUGIN" "$RO" "$RW" "$WORK" "$KEY" "$ROOT/payload.bin"
 
@@ -282,7 +283,7 @@ MB_TASK_ROOT="$TREE/signed-tree"
 MB_TASK_HOST="$(realpath rust/target/debug/multi-backup-plugin-host)"
 CLI="$(realpath "$CLI")"
 mkdir -m 700 "$MB_TASK_ROOT" "$TREE/store"
-mb_sign_fixture "$PLUGIN" "rust/target/release/libmulti_backup_plugin_${PLUGIN}.so" "$MB_TASK_ROOT" '["b-in","r-out"]'
+mb_sign_fixture "$PLUGIN" "rust/target/release/libmulti_backup_plugin_${PLUGIN}.so" "$MB_TASK_ROOT" '["b-in","b-out","r-in","r-out"]'
 "$CLI" storage init --root "$TREE/store" --recipient "$RECIPIENT" --chunk-mib 1 >/dev/null
 SID=$("$CLI" recovery identify --root "$TREE/store" --identity "$TREE/key")
 tree_profile(){
@@ -420,3 +421,38 @@ if find "$RW" -mindepth 1 -maxdepth 1 -name '.mb-tree-*' -print -quit | grep -q 
 fi
 echo "PASS signed $MODE genuine remote tree R-Out, auto=$EXPECT and exclusive reserved publication; independent content and collision checks"
 echo 'SCOPE: reserved mode is not atomic whole-tree visibility; marker required, incomplete targets retained; no unsafe rename fallback'
+
+# Replace the former GPFS full archive paths with positive exact signed
+# operations on the same real NFS/SMB server. No IBM CES/native claim.
+if [ "$PLUGIN" = gpfs ];then
+ mkdir -m 700 "$TREE/archive-source" "$TREE/cipher-stage" "$TREE/recovery"
+ mkdir -m 700 "$TREE/archive-source/nested"
+ printf 'signed GPFS CES protocol full archive\n' > "$TREE/archive-source/nested/proof"
+ tree_profile "$RW" archive-write "$TREE/archive-write.json"
+ MOUNT_ID=$(findmnt -rn --mountpoint "$RW" -o ID)
+ ARCHIVE=gpfs-signed-full.tar.gz.age
+ REQ=$(jq -n --arg p "$TREE/archive-write.json" --arg s "$TREE/archive-source" --arg k "$TREE/key" --arg stage "$TREE/cipher-stage" --arg a "$ARCHIVE" --arg r "$RECIPIENT" --arg c "NEW-MOUNT-ARCHIVE:gpfs:$MOUNT_ID:$ARCHIVE" '{operation:"archive-backup-v1",profile:$p,source:$s,identity:$k,stage_root:$stage,filename:$a,recipient:$r,confirm:$c,source_snapshot_attested:true,exclusive_writer_attested:true}')
+ mb_task b-out "$REQ" > "$WORK/gpfs-archive.json"
+ jq -e '.encrypted and .verified and .create_only and .verified_members==2' "$WORK/gpfs-archive.json"
+ SHA=$(sha256sum "$RW/$ARCHIVE"|cut -d' ' -f1);BYTES=$(stat -c %s "$RW/$ARCHIVE")
+ test "$SHA" = "$(jq -er .sha256 "$WORK/gpfs-archive.json")"
+ test "$SHA" = "$(cut -d' ' -f1 "$RW/$ARCHIVE.sha256")"
+ if mb_task b-out "$REQ" >/dev/null 2>&1;then echo 'FAIL signed GPFS archive overwrite';exit 1;fi
+ sudo umount "$RO";sync;mount_ro
+ tree_profile "$RO" recovery-read "$TREE/archive-read.tmp"
+ jq '.snapshot_attested=true' "$TREE/archive-read.tmp" > "$TREE/archive-read.json"
+ READ_ID=$(findmnt -rn --mountpoint "$RO" -o ID)
+ recover_gpfs(){
+  local target="$1" key="$2" digest="$3"
+  jq -n --arg p "$TREE/archive-read.json" --arg k "$key" --arg stage "$TREE/cipher-stage" --arg a "$ARCHIVE" --arg d "$target" --arg sha "$digest" --arg c "NEW-MOUNT-RECOVERY:gpfs:$READ_ID:$target" --argjson bytes "$BYTES" '{operation:"archive-recover-v1",profile:$p,identity:$k,stage_root:$stage,destination:$d,filename:$a,expected_sha256:$sha,expected_bytes:$bytes,confirm:$c}'
+ }
+ DEST="$TREE/recovery/new"
+ mb_task r-in "$(recover_gpfs "$DEST" "$TREE/key" "$SHA")" > "$WORK/gpfs-recovery.json"
+ cmp "$TREE/archive-source/nested/proof" "$DEST/multi-backup/mounted-output/nested/proof"
+ if mb_task r-in "$(recover_gpfs "$DEST" "$TREE/key" "$SHA")" >/dev/null 2>&1;then echo 'FAIL signed GPFS duplicate recovery';exit 1;fi
+ if mb_task r-in "$(recover_gpfs "$TREE/recovery/wrong" "$WORK/wrong-key" "$SHA")" >/dev/null 2>&1;then echo 'FAIL signed GPFS wrong key';exit 1;fi
+ test ! -e "$TREE/recovery/wrong"
+ if mb_task r-in "$(recover_gpfs "$TREE/recovery/bad" "$TREE/key" "$(printf '%064d' 0)")" >/dev/null 2>&1;then echo 'FAIL signed GPFS wrong digest';exit 1;fi
+ test ! -e "$TREE/recovery/bad"
+ echo 'PASS signed GPFS CES-protocol full archive roundtrip, checksum/bytes and duplicate/wrong-key/wrong-digest denial; no IBM native claim'
+fi

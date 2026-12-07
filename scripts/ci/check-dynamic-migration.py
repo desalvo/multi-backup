@@ -123,6 +123,14 @@ def main():
     assert "oracle_rman::" not in cli and "plugins oracle-rman-media-" not in cli
     oracle=next(p for p in actual if p["id"]=="oracle")
     assert oracle["static_execution_removed"] and (ROOT/oracle["module"]/"Cargo.toml").is_file()
+    # GPFS CES protocol execution is module-only; planning and mount probes
+    # remain read-only. Generic core APIs deny the former provider route.
+    gpfs=next(p for p in actual if p["id"]=="gpfs")
+    assert gpfs["static_execution_removed"] and gpfs["migration"]=="dynamic_candidate"
+    assert 'if input=="gpfs"||output=="gpfs"' in (ROOT/"rust/src/plugin_executor.rs").read_text()
+    assert 'if plugin=="gpfs"{return Err("Static GPFS execution retired' in (ROOT/"rust/src/mounted_output.rs").read_text()
+    assert 'if lease.plugin_id=="gpfs"||lease.spec.get("signed").is_some()' in (ROOT/"rust-server/src/cluster_worker.rs").read_text()
+    assert 'Static GPFS schedule retired' in (ROOT/"rust/src/scheduler.rs").read_text()
     # Catalog collision exceptions must exactly match independently extracted
     # legacy providers; no metadata-only or partially migrated exception.
     import re

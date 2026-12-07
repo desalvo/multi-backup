@@ -26,14 +26,15 @@ fn regular_identity(identity: &Path) -> Result<std::path::PathBuf> {
 }
 
 fn supported_pair(mode: Mode, input: &str, output: &str) -> Result<()> {
+    if input=="gpfs"||output=="gpfs"{return Err("Static GPFS execution retired; use approved signed gpfs module".into());}
     // Verify registry roles before granting the narrow preview implementation.
     plugins::plan(mode, input, output)?;
     let supported = match mode {
         Mode::Backup => output == "posix" && matches!(input,
-            "posix" | "nfs" | "smb" | "sshfs" | "gpfs" | "webdav" |
+            "posix" | "nfs" | "smb" | "sshfs" | "webdav" |
             "cephfs" | "glusterfs" | "lustre"),
         Mode::Restore => input == "posix" && matches!(output,
-            "posix"|"nfs"|"smb"|"gpfs"|"sshfs"|"cephfs"|"glusterfs"|"lustre"),
+            "posix"|"nfs"|"smb"|"sshfs"|"cephfs"|"glusterfs"|"lustre"),
     };
     if !supported {
         return Err(format!("No native generic executor for {input} -> {output}; operation denied").into());
@@ -162,8 +163,8 @@ pub fn restore_limited(input:&str,output:&str,root:&Path,identity:&Path,id:&str,
     observe(Phase::RestoreInput,Some(input),||observe(Phase::RestoreOutput,Some(output),||{
     crate::execution_policy::StreamBudget::new(output_bps)?;
     supported_pair(Mode::Restore, input, output)?;
-    if (output=="gpfs") != gpfs_access.is_some(){
-        return Err("GPFS protocol restore requires --output-gpfs-access ces-nfs|ces-smb and other destinations reject it".into());
+    if gpfs_access.is_some(){
+        return Err("GPFS signed module required; other destinations reject it".into());
     }
     let root = regular_directory(root)?;
     let identity = regular_identity(identity)?;
@@ -224,7 +225,7 @@ mod tests {
         assert!(supported_pair(Mode::Backup, "github", "posix").is_err());
         assert!(supported_pair(Mode::Backup, "nfs", "posix").is_ok());
         assert!(supported_pair(Mode::Backup, "smb", "posix").is_ok());
-        assert!(supported_pair(Mode::Backup, "gpfs", "posix").is_ok());
+        assert!(supported_pair(Mode::Backup, "gpfs", "posix").unwrap_err().to_string().contains("Static GPFS execution retired"));
         assert!(supported_pair(Mode::Backup, "sshfs", "posix").is_ok());
         assert!(supported_pair(Mode::Backup, "webdav", "posix").is_ok());
         assert!(supported_pair(Mode::Restore, "posix", "webdav").is_err());
@@ -233,16 +234,18 @@ mod tests {
         }
         assert!(supported_pair(Mode::Backup, "posix", "anti-ransomware-vault").is_err());
         assert!(supported_pair(Mode::Restore, "posix", "github").is_err());
-        for plugin in ["nfs","smb","gpfs","sshfs","cephfs","glusterfs","lustre"] {
+        for plugin in ["nfs","smb","sshfs","cephfs","glusterfs","lustre"] {
             assert!(supported_pair(Mode::Restore,"posix",plugin).is_ok());
         }
         assert!(supported_pair(Mode::Restore,"posix","smb").is_ok());
-        assert!(supported_pair(Mode::Restore,"posix","gpfs").is_ok());
+        assert!(supported_pair(Mode::Restore,"posix","gpfs").is_err());
         // The legacy generic restore must still fail closed for GPFS until
         // a verified NFS or SMB protocol mode is selected explicitly.
         let result=restore("posix","gpfs",Path::new("/store"),
             Path::new("/key"),"id",Path::new("/mnt/out"),None);
-        assert!(result.unwrap_err().to_string().contains("--output-gpfs-access"));
+        assert!(result.unwrap_err().to_string().contains("Static GPFS execution retired"));
+        let explicit=restore_with_gpfs_access("posix","gpfs",Path::new("/store"),Path::new("/key"),"id",Path::new("/mnt/out"),None,Some(GpfsAccess::CesSmb));
+        assert!(explicit.unwrap_err().to_string().contains("Static GPFS execution retired"));
         let bad=restore_with_gpfs_access("posix","smb",Path::new("/store"),
             Path::new("/key"),"id",Path::new("/mnt/out"),None,
             Some(GpfsAccess::CesSmb));

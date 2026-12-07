@@ -1,3 +1,9 @@
+## r467 — retire GPFS static bridge on development branch
+
+- GPFS provider-specific generic backup/restore and mounted archive entry points deny before provider I/O; unsupported legacy GPFS metadata remains denied. Legacy GPFS schedule requires pinned signed task; cluster always routes GPFS through guarded signed provision, no fallback. Planning/protocol probes retained read-only. Signed GPFS four data roles unchanged; exact GPFS CES NFS/SMB profile required. Historical six CLI verbs use explicit --signed-request and runtime flags.
+- Genuine NFS/SMB compatibility fixture checks old static paths terminal, retains independent signed exact-file and FULL/INC tree tests, adds full encrypted archive B-Out/R-In, duplicate and wrong key/digest controls with real protocol. No native IBM Storage Scale CES certification. Exact CI pending; other unknown legacy external callers must migrate. Lustre historical guest still static; not retired.
+- Structural count 71/90 static-free, 19 bridges; 280/284 admitted roles; historical scoped readiness unchanged, zero production-qualified. Document evidence remains stale, no release.
+
 ## r466 — signed PAX metadata reserved publication for seven mounted wrappers
 
 - Add explicit reserved-directory-v1 and auto only on unsupported no-replace errors for authenticated PAX restoration; require private mount/parent and explicit exclusive writer attestation. New directory reservation, descriptor-checked child moves, no arbitrary existing-target rename fallback. Snapshot bounded root xattrs, restore owner/mode/ACL/xattrs/mtime, independent descriptor readback. Sibling completion marker only after root metadata and sync; partial/uncertain results retained. Root filesystem flags not certified in reserved mode. No atomic tree visibility claim. POSIX PAX candidate added.

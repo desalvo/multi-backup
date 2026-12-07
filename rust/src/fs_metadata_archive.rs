@@ -16,7 +16,7 @@ pub struct Receipt{
     pub snapshot_consistency_attested:bool
 }
 fn supported(provider:&str)->bool{
-    matches!(provider,"cephfs"|"lustre"|"nfs"|"smb"|"glusterfs"|"sshfs"|"gpfs")
+    matches!(provider,"cephfs"|"lustre"|"nfs"|"smb"|"glusterfs"|"sshfs")
 }
 fn ordinary_dir(path:&Path)->Result<std::path::PathBuf>{
     if !path.is_absolute(){return Err("Metadata snapshot directory must be absolute".into());}
@@ -30,9 +30,6 @@ fn require_mount(provider:&str,mount:&Path,rw:bool)->Result<()>{
     if !supported(provider){return Err("Unsupported metadata snapshot filesystem".into());}
     // All requested metadata backups must be from an actual mounted source,
     // never an arbitrary local directory that pretends to be CephFS.
-    if provider=="gpfs" {
-        return Err("GPFS requires separately attested CES protocol; unavailable in this adapter".into());
-    }
     let status=mount_probe::probe(provider,mount,None)?;
     if status.rw_mount_option!=rw{
         return Err("Metadata archive requires exact read-only snapshot or RW new-target mount".into());

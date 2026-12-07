@@ -116,6 +116,9 @@ fn load_config(file:&Path)->Res<Configuration>{
             return Err("Schedule interval must be from 60 seconds to 366 days".into());
         }
         if job.label.len()>256 {return Err("Schedule label too long".into());}
+        if matches!(job.action,Action::Backup)&&(job.input_plugin=="gpfs"||job.output_plugin=="gpfs"){
+            return Err("Static GPFS schedule retired; provision a pinned signed schedule task".into());
+        }
         if matches!(job.action,Action::Backup) && job.source.is_none(){
             return Err("Backup schedule requires source path".into());
         }

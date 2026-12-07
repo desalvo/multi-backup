@@ -130,3 +130,7 @@ EN/IT: tempfile promoted from dev-only to runtime dependency for private pinned 
 ## r466 — PAX reserved metadata publication / pubblicazione metadata riservata
 
 EN: Explicit exclusive-writer reserved directory for signed PAX recovery, sibling completion marker, root owner/mode/ACL/xattr/mtime readback; not atomic visibility or certified root file flags. POSIX real ext4 ACL/xattr laboratory added. IT: directory riservata esplicita con writer esclusivo, marker laterale, verifica proprietario/mode/ACL/xattr/mtime radice; visibilità non atomica e flag root non certificati. Laboratorio ext4 reale POSIX con ACL/xattr aggiunto.
+
+## r467 — GPFS signed-only / GPFS solo firmato
+
+EN: GPFS CES-protocol operations require installed signed module and exact profile. Legacy schedules migrate to pinned signed tasks; cluster requires guarded signed provision. Old CLI verbs require --signed-request and explicit runtime. NFS/SMB compatibility lab retains signed data tests and adds full archive roundtrip. No native IBM qualification. IT: GPFS via CES richiede modulo firmato e profilo esatto. Scheduler legacy da migrare, cluster richiede checkpoint firmati. CLI storica con --signed-request e runtime esplicito. Test compatibilità NFS/SMB con roundtrip archivio completo; nessuna qualifica IBM nativa.
