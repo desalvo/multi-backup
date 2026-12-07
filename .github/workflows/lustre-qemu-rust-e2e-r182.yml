@@ -2,12 +2,16 @@ name: Multi Backup - actual Lustre QEMU FULL encrypted Rust backup and remote re
 on:
   workflow_call:
   push:
-    branches: ["feature/r182-cephfs-lustre-oracle-field-ci"]
+    branches: ["feature/r182-cephfs-lustre-oracle-field-ci", "feature/r423-independent-virtual-storage"]
     paths:
       - '.github/workflows/lustre-qemu-rust-e2e-r182.yml'
       - 'tests/lustre/ltvm-guest-rust-r182.sh'
       - 'scripts/ci/lustre-ltvm-rust-r182.sh'
       - 'scripts/test-lustre-ltvm-hosted.sh'
+      - 'scripts/ci/signed-mounted-remote-tree.sh'
+      - 'scripts/ci/signed-task-fixture.sh'
+      - 'rust/plugins/lustre/**'
+      - 'rust/plugins/mounted-tree-common/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,12 +22,12 @@ jobs:
   real-lustre-rust:
     name: Genuine Lustre kernel/MDT/OST under KVM, actual Rust FULL/verify/restore and ciphertext B-Out
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 150
     env:
       MB_LUSTRE_AGE_STATIC_DIR: /tmp/mb-lustre-age-static
     steps:
       - uses: actions/checkout@v4
-      - name: Require genuine KVM, static Rust and safe test scripts
+      - name: Require genuine KVM and safe test scripts
         shell: bash
         run: |
           set -euo pipefail
@@ -36,8 +40,8 @@ jobs:
       - name: Install genuine age helpers and static guest cross compiler
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y age musl-tools file golang-go
-          rustup target add x86_64-unknown-linux-musl
+          sudo apt-get install -y age file golang-go
+          docker version
       - name: Compile version-pinned static age tools (never run host glibc binary in Rocky guest)
         run: |
           set -euo pipefail
@@ -47,10 +51,20 @@ jobs:
           for binary in age age-keygen; do
             file "$MB_LUSTRE_AGE_STATIC_DIR/$binary" | grep -Eqi '(static|statically linked)'
           done
-      - name: Compile exact-source static native Rust binary for Rocky9 Lustre QEMU
+      - name: Compile exact-source CLI, host and shared module against Rocky 9 glibc
         run: |
-          cargo build --manifest-path rust/Cargo.toml --release --target x86_64-unknown-linux-musl --bin multi-backup-native
-          file rust/target/x86_64-unknown-linux-musl/release/multi-backup-native
+          set -euo pipefail
+          TOOLCHAIN=$(rustc -V | awk '{print $2}')
+          docker run --rm -e TOOLCHAIN="$TOOLCHAIN" -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -v "$PWD:/src" -w /src rockylinux:9 bash -euc '
+            dnf -y install gcc gcc-c++ make curl-minimal ca-certificates pkgconf-pkg-config git
+            curl --proto "=https" --tlsv1.2 --fail --silent --show-error https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain "$TOOLCHAIN"
+            source /root/.cargo/env
+            export CARGO_TARGET_DIR=/src/rust/target/lustre-rocky9
+            cargo build --locked --manifest-path rust/Cargo.toml --release --bin multi-backup-native --bin multi-backup-plugin-host
+            cargo build --locked --manifest-path rust/Cargo.toml --release -p multi-backup-plugin-lustre
+            chown -R "$HOST_UID:$HOST_GID" "$CARGO_TARGET_DIR"
+          '
+          file rust/target/lustre-rocky9/release/{multi-backup-native,multi-backup-plugin-host,libmulti_backup_plugin_lustre.so}
       - name: Boot pinned real Lustre QEMU guest and exercise Rust B-In/B-Out
         env:
           MB_LUSTRE_RUST_E2E: "1"
@@ -59,5 +73,5 @@ jobs:
       - name: Precise readiness scope
         if: success()
         run: |
-          echo 'PASS genuine Lustre MDT+OST QEMU guest, signed source bytes, age encryption, full backup, byte-identical create-only Lustre restore, mounted ciphertext B-Out and age readback.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'PASS genuine Lustre MDT+OST QEMU guest, installed signed module four data roles, encrypted full tree, selected byte recovery, full ciphertext archive and independent readback.' >> "$GITHUB_STEP_SUMMARY"
           echo 'NOT CERTIFIED production MDT/OST coordinated snapshots, inode ACL/xattrs, uid/gid/mtime, stripe layout recreation, HA or physical OST failure.' >> "$GITHUB_STEP_SUMMARY"

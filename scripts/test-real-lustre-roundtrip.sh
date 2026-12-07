@@ -30,20 +30,39 @@ age-keygen -o "$WORK/identity" >/dev/null 2>&1
 RECIPIENT=$(sed -n 's/^# public key: //p' "$WORK/identity" | head -1)
 test -n "$RECIPIENT"
 "$CLI" storage init --root "$WORK/encrypted-store" --recipient "$RECIPIENT"
-"$CLI" plugins backup --input lustre --output posix --source "$LUSTRE_FULL_MOUNT" --root "$WORK/encrypted-store" --identity "$WORK/identity" --label lustre-field-full --namespace lustre --top-namespace field --source-snapshot-attested --json > "$WORK/full.json"
-FULL=$(jq -er .id "$WORK/full.json")
+ : "${MB_FIELD_MODULE_ROOT:?Operator-approved module root}" "${MB_FIELD_MODULE_POLICY:?Operator-approved policy}" "${MB_FIELD_MODULE_HOST:?Operator-approved host}"
+test "${MB_FIELD_EXCLUSIVE_WRITER_ATTESTATION:-}" = EXCLUSIVE_DISPOSABLE_WRITER_R042
+SID=$("$CLI" recovery identify --root "$WORK/encrypted-store" --identity "$WORK/identity")
+ALIAS=(--module lustre --module-root "$MB_FIELD_MODULE_ROOT" --policy "$MB_FIELD_MODULE_POLICY" --host "$MB_FIELD_MODULE_HOST" --timeout-seconds 180 --json)
+profile(){
+ local m="$1" access="$2" out="$3"
+ jq -n --arg p lustre --arg m "$m" --arg s "$(findmnt -rn --mountpoint "$m" -o SOURCE)" --arg t "$(findmnt -rn --mountpoint "$m" -o FSTYPE)" --argjson mi "$(findmnt -rn --mountpoint "$m" -o ID)" --arg a "$access" '{provider:$p,mount:$m,source:$s,fs_type:$t,mount_id:$mi,access:$a,snapshot_attested:($a=="backup-read")}' > "$out"
+}
+profile "$LUSTRE_FULL_MOUNT" backup-read "$WORK/full-profile.json"
+profile "$LUSTRE_INCREMENTAL_MOUNT" backup-read "$WORK/inc-profile.json"
+profile "$LUSTRE_RESTORE_MOUNT" restore-write "$WORK/rw-profile.json"
+backup_req(){
+ jq -n --arg p "$1" --arg r "$WORK/encrypted-store" --arg i "$WORK/identity" --arg sid "$SID" --arg label "$2" '{operation:"tree-backup-v1",profile:$p,root:$r,identity:$i,storage_id:$sid,label:$label,namespace:"lustre",top_namespace:"field"}'
+}
+backup_req "$WORK/full-profile.json" lustre-field-full > "$WORK/full-request.json"
+"$CLI" plugins backup "${ALIAS[@]}" --signed-request "$WORK/full-request.json" > "$WORK/full.json"
+FULL=$(jq -er '.id | select(length==64)' "$WORK/full.json")
 "$CLI" storage verify --root "$WORK/encrypted-store" --identity "$WORK/identity" --id "$FULL"
-"$CLI" plugins backup --input lustre --output posix --source "$LUSTRE_INCREMENTAL_MOUNT" --root "$WORK/encrypted-store" --identity "$WORK/identity" --label lustre-field-incremental --namespace lustre --top-namespace field --mode incremental --parent "$FULL" --source-snapshot-attested --json > "$WORK/incremental.json"
-INCREMENTAL=$(jq -er .id "$WORK/incremental.json")
-jq -e --arg parent "$FULL" '.kind == "incremental" and .parent_id == $parent' "$WORK/incremental.json" >/dev/null
+backup_req "$WORK/inc-profile.json" lustre-field-incremental | jq --arg parent "$FULL" '.parent_id=$parent' > "$WORK/inc-request.json"
+"$CLI" plugins backup "${ALIAS[@]}" --signed-request "$WORK/inc-request.json" > "$WORK/incremental.json"
+INCREMENTAL=$(jq -er '.id | select(length==64)' "$WORK/incremental.json")
+test "$FULL" != "$INCREMENTAL"
 "$CLI" storage verify-chain --root "$WORK/encrypted-store" --identity "$WORK/identity" --id "$INCREMENTAL" --json >/dev/null
 TAG="mb-lustre-ci-$(date +%s)-$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
 FULL_DEST="$LUSTRE_RESTORE_MOUNT/$TAG-full"
 INCREMENTAL_DEST="$LUSTRE_RESTORE_MOUNT/$TAG-incremental"
-test ! -e "$FULL_DEST"
-test ! -e "$INCREMENTAL_DEST"
-"$CLI" plugins restore --input posix --output lustre --root "$WORK/encrypted-store" --identity "$WORK/identity" --id "$FULL" --destination "$FULL_DEST" --json >/dev/null
-"$CLI" plugins restore --input posix --output lustre --root "$WORK/encrypted-store" --identity "$WORK/identity" --id "$INCREMENTAL" --destination "$INCREMENTAL_DEST" --json >/dev/null
+restore_req(){
+ jq -n --arg p "$WORK/rw-profile.json" --arg r "$WORK/encrypted-store" --arg i "$WORK/identity" --arg sid "$SID" --arg b "$1" --arg n "$2" --arg c "NEW-TREE:lustre:$(findmnt -rn --mountpoint "$LUSTRE_RESTORE_MOUNT" -o ID):$1:$2" '{operation:"tree-restore-v1",profile:$p,root:$r,identity:$i,storage_id:$sid,backup_id:$b,filename:$n,confirm:$c,publication:"auto",exclusive_writer_attested:true}'
+}
+restore_req "$FULL" "$TAG-full" > "$WORK/restore-full.json"
+restore_req "$INCREMENTAL" "$TAG-incremental" > "$WORK/restore-inc.json"
+"$CLI" plugins restore "${ALIAS[@]}" --signed-request "$WORK/restore-full.json" >/dev/null
+"$CLI" plugins restore "${ALIAS[@]}" --signed-request "$WORK/restore-inc.json" >/dev/null
 for file in README.txt payload/removed.bin payload/stripe.bin; do
   cmp "$LUSTRE_FULL_MOUNT/$file" "$FULL_DEST/field/lustre/$file"
 done
@@ -51,7 +70,7 @@ for file in README.txt payload/new.bin payload/stripe.bin; do
   cmp "$LUSTRE_INCREMENTAL_MOUNT/$file" "$INCREMENTAL_DEST/field/lustre/$file"
 done
 test ! -e "$INCREMENTAL_DEST/field/lustre/payload/removed.bin"
-if "$CLI" plugins restore --input posix --output lustre --root "$WORK/encrypted-store" --identity "$WORK/identity" --id "$FULL" --destination "$FULL_DEST" >/dev/null 2>&1; then
+if "$CLI" plugins restore "${ALIAS[@]}" --signed-request "$WORK/restore-full.json" >/dev/null 2>&1; then
   echo "FAIL: existing Lustre destination overwritten" >&2; exit 1
 fi
 # Recovery fidelity is independently mandatory; current generic Rust file-byte

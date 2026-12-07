@@ -15,9 +15,7 @@ pub struct Receipt{
     pub encrypted:bool,pub restores_acl_xattr:bool,
     pub snapshot_consistency_attested:bool
 }
-fn supported(provider:&str)->bool{
-    matches!(provider,"lustre")
-}
+fn supported(_provider:&str)->bool{false}
 fn ordinary_dir(path:&Path)->Result<std::path::PathBuf>{
     if !path.is_absolute(){return Err("Metadata snapshot directory must be absolute".into());}
     let meta=fs::symlink_metadata(path)?;
@@ -232,7 +230,11 @@ mod tests{
     use super::*;
     #[test]fn no_fake_mount_or_unattested_backup(){
         assert!(!supported("posix"));assert!(!supported("rbd"));
-        assert!(supported("cephfs"));assert!(supported("lustre"));
+        for provider in crate::dynamic_plugins::SIGNED_ONLY_MOUNTED_IDS{
+            assert!(!supported(provider));
+            assert!(backup(provider,Path::new("/tmp"),Path::new("/tmp"),Path::new("/key"),"x",true).err().expect("retired provider must fail").to_string().contains("Static mounted metadata execution retired"));
+            assert!(restore_new(provider,Path::new("/tmp"),Path::new("/key"),"bad",Path::new("/tmp/new")).err().expect("retired provider must fail").to_string().contains("Static mounted metadata execution retired"));
+        }
         assert!(backup("cephfs",Path::new("/tmp"),Path::new("/tmp"),
             Path::new("/key"),"x",false).is_err());
     }

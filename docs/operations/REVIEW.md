@@ -146,3 +146,7 @@ EN: use the approved signed SSHFS module with exact RO/RW profiles; no implicit 
 ## r471 — CephFS signed-only / CephFS solo firmato
 
 EN: use the approved signed module, exact mount profiles and guarded cluster/scheduler paths. Native .snap PAX recovery uses signed typed requests; private field coordinator must provision the signed host, root and policy explicitly. IT: usare modulo CephFS approvato, mount esatti e modalità scheduler/cluster firmate; PAX .snap tramite richieste tipizzate, laboratorio privato con runtime firmato esplicitamente predisposto. No production qualification.
+
+## r472 — Lustre signed-only / Lustre solo firmato
+
+EN: use the approved signed Lustre module and exact profiles; QEMU requires matching dynamic host and library ABI. Field lab requires operator-approved runtime and explicit exclusive writer; metadata and stripe fidelity are not certified. IT: usare modulo Lustre approvato con profili esatti; QEMU richiede host e libreria con ABI compatibile. Collaudo sul campo con runtime approvato e attestazione di scrittura esclusiva; fedeltà metadati e striping non ancora qualificata.

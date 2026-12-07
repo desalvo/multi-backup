@@ -95,7 +95,12 @@ profile "$SNAP" backup-read "$D/ro.json"
 chmod 700 "$RW"
 profile "$RW" restore-write "$D/rw.json"
 REQ=$(jq -n --arg p "$D/ro.json" --arg r "$D/store" --arg i "$D/identity" --arg sid "$SID" '{operation:"metadata-backup-v1",profile:$p,root:$r,identity:$i,storage_id:$sid,label:"cephfs-real-snapshot-acl-xattr"}')
+echo 'CephFS PAX phase: independently verify real snapshot and native libarchive'
+test "$(cat "$SNAP/nested/data.txt")" = 'stable snapshot version'
+/usr/bin/timeout --foreground --kill-after=5s 90s /usr/bin/bsdtar --acls --xattrs --fflags --numeric-owner --one-file-system -cf /dev/null -C "$SNAP" .
+echo 'CephFS PAX phase: signed snapshot backup'
 mb_task b-in "$REQ" > "$D/snapshot.json"
+echo 'CephFS PAX phase: signed snapshot receipt verified'
 ID=$(jq -er .backup_id "$D/snapshot.json")
 jq -e '.provider=="cephfs" and .encrypted==true and .restores_acl_xattr==true' "$D/snapshot.json" >/dev/null
 "$CLI" storage verify-chain --root "$D/store" --identity "$D/identity" --id "$ID" >/dev/null
@@ -103,7 +108,9 @@ if "$CLI" plugins metadata-snapshot-restore --output cephfs --root "$D/store" --
 grep -qi 'static mounted.*retired' "$D/retired-out.log"
 test ! -e "$RW/r196-retired"
 RESTORE_REQ=$(jq -n --arg p "$D/rw.json" --arg r "$D/store" --arg i "$D/identity" --arg sid "$SID" --arg b "$ID" --arg n r196-restored-new --arg c "NEW-METADATA:cephfs:$(findmnt -rn --mountpoint "$RW" -o ID):$ID:r196-restored-new" '{operation:"metadata-restore-v1",profile:$p,root:$r,identity:$i,storage_id:$sid,backup_id:$b,filename:$n,confirm:$c,publication:"auto",exclusive_writer_attested:true}')
+echo 'CephFS PAX phase: signed snapshot recovery'
 mb_task r-out "$RESTORE_REQ" > "$D/recovery.json"
+echo 'CephFS PAX phase: signed recovery receipt verified'
 jq -e '.verified and .create_only' "$D/recovery.json"
 jq -e '.provider=="cephfs" and .restores_acl_xattr==true' "$D/recovery.json" >/dev/null
 wait "$WRITER"

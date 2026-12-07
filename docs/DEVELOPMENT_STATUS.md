@@ -1,3 +1,9 @@
+## r472 — retire Lustre static bridge and repair metadata acceptance
+
+- r471 30/33 workflows passed. Real CephFS four-role signed tree/archive lab passed, but native .snap PAX phase failed after bind mount fallback; precise cause not proven. Rust focused failed stale assertion requiring static CephFS. Update test to explicitly deny all retired metadata APIs; add independent libarchive preflight and phase markers to real PAX lab; no false qualification.
+- Lustre signed-only generic, mounted archive, typed metadata, scheduler and cluster paths. QEMU fixture builds exact CLI/host/cdylib against Rocky 9 glibc, transfers verified digests via guest control channel, installs approved ephemeral module and exercises four data roles on genuine Lustre. Private field script uses operator-approved signed runtime and retains full/inc byte/fidelity tests. Exact QEMU/field run pending; no stripe or metadata fidelity certification.
+- 77/90 static-free, 13 bridges, 280/284 admitted roles. POSIX remains to migrate. Source-bound evidence still stale; no READY/production promotion or release.
+
 ## r471 — retire CephFS static bridge
 
 - r470: 33/34 workflows passed, including genuine SSHFS/CephFS and Rust focused/independent-module contract/policy. Source-bound document evidence remains stale.
