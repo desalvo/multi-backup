@@ -107,11 +107,20 @@ jq -e '.provider=="cephfs" and .encrypted==true and .restores_acl_xattr==true' "
 if "$CLI" plugins metadata-snapshot-restore --output cephfs --root "$D/store" --identity "$D/identity" --id "$ID" --destination "$RW/r196-retired" >"$D/retired-out.log" 2>&1;then echo 'FAIL static PAX R-Out';exit 1;fi
 grep -qi 'static mounted.*retired' "$D/retired-out.log"
 test ! -e "$RW/r196-retired"
-RESTORE_REQ=$(jq -n --arg p "$D/rw.json" --arg r "$D/store" --arg i "$D/identity" --arg sid "$SID" --arg b "$ID" --arg n r196-restored-new --arg c "NEW-METADATA:cephfs:$(findmnt -rn --mountpoint "$RW" -o ID):$ID:r196-restored-new" '{operation:"metadata-restore-v1",profile:$p,root:$r,identity:$i,storage_id:$sid,backup_id:$b,filename:$n,confirm:$c,publication:"auto",exclusive_writer_attested:true}')
-echo 'CephFS PAX phase: signed snapshot recovery'
+RESTORE_REQ=$(jq -n --arg p "$D/rw.json" --arg r "$D/store" --arg i "$D/identity" --arg sid "$SID" --arg b "$ID" --arg n r196-restored-new --arg c "NEW-METADATA:cephfs:$(findmnt -rn --mountpoint "$RW" -o ID):$ID:r196-restored-new" '{operation:"metadata-restore-v1",profile:$p,root:$r,identity:$i,storage_id:$sid,backup_id:$b,filename:$n,confirm:$c,publication:"reserved-directory-v1",exclusive_writer_attested:true}')
+echo 'CephFS PAX phase: independent native archive extraction on same RW filesystem'
+mkdir -m 700 "$RW/r196-independent-pax"
+set -o pipefail
+/usr/bin/timeout --foreground --kill-after=5s 90s /usr/bin/bsdtar --acls --xattrs --fflags --numeric-owner --one-file-system -cf - -C "$SNAP" . |
+ /usr/bin/timeout --foreground --kill-after=5s 90s /usr/bin/bsdtar --safe-writes --acls --xattrs --fflags --numeric-owner --same-owner -xpf - -C "$RW/r196-independent-pax"
+test "$(cat "$RW/r196-independent-pax/nested/data.txt")" = 'stable snapshot version'
+getfacl -cp "$RW/r196-independent-pax/nested/data.txt" | grep -Eq '^user:1001:r--$'
+test "$(getfattr --only-values -n user.mb_ci_r196 "$RW/r196-independent-pax/nested/data.txt" 2>/dev/null)" = genuine-cephfs-metadata
+echo 'CephFS PAX phase: signed snapshot recovery with exclusive reserved-directory publication'
 mb_task r-out "$RESTORE_REQ" > "$D/recovery.json"
 echo 'CephFS PAX phase: signed recovery receipt verified'
-jq -e '.verified and .create_only' "$D/recovery.json"
+jq -e '.verified and .create_only and .publication=="reserved-directory-v1" and (.atomic_directory_visibility|not)' "$D/recovery.json"
+test -d "$RW/r196-restored-new.multi-backup-complete"
 jq -e '.provider=="cephfs" and .restores_acl_xattr==true' "$D/recovery.json" >/dev/null
 wait "$WRITER"
 WRITER=""

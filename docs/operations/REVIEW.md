@@ -154,3 +154,7 @@ EN: use the approved signed Lustre module and exact profiles; QEMU requires matc
 ## r473 — signed DAV directory archives / archivi directory DAV firmati
 
 EN: use typed dav-directory-backup-v1 and dav-directory-recover-v1 with owner-only archive-write/recovery-read profiles; exact confirmation, stable source attestation and independent ciphertext size/SHA-256 required. No legacy retirement claim yet. IT: usare richieste tipizzate e profili privati, conferma esatta, attestazione sorgente stabile e verifica indipendente dimensione/SHA-256; bridge ancora da ritirare dopo collaudo.
+
+## r474 — signed DAV chunk roles / ruoli DAV a chunk firmati
+
+EN: dav-chunk-backup-v1 and dav-chunk-restore-v1 require private provider/role profile, authenticated store ID, independent size/hash and exact new-target confirmation. IT: ruoli a chunk firmati con profili privati, identificazione autenticata dello store, dimensione/hash indipendenti e conferma esatta; collaudo vendor e ritiro dei bridge residui ancora da completare.

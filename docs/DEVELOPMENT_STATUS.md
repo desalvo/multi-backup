@@ -1,3 +1,9 @@
+## r474 — signed DAV four-role chunk and directory parity
+
+- r473 8/10 workflows green. Genuine Lustre QEMU all four signed roles, SSHFS and WebDAV full-directory signed archive passed. CephFS genuine signed native snapshot backup passed; PAX restore failed. Exercise explicit exclusive reservation rather than automatic rename, add independent native extraction preflight and require sibling completion marker; exact-head rerun pending.
+- Added signed DAV chunk B-In and R-Out with exact authenticated storage ID, scoped private password, independent SHA/size, streaming and locked/conditional create-only readback. Real ownCloud/Nextcloud workflow now exercises four typed signed roles, negative credentials/product/store/digest/target checks, actual vendor service, no environment credential. Exact r474 vendor run pending.
+- 77/90 static-free, 13 bridges, 280/284 admitted roles. DAV legacy generic/rclone and mounted input remain; do not mark retired yet. Source-bound evidence remains blocking, no production qualification or release.
+
 ## r473 — repair mounted labs; signed DAV directory archive parity
 
 - r472 Rust focused/policy passed. Lustre actual QEMU boot, real striped source, Rocky 9 ABI and digest verification passed; shared shell script was corrupted by replacement-string dollar/quote expansion. Reconstruct from last verified r471 script with literal Lustre branch; no duplicated body. All affected exact labs must rerun.

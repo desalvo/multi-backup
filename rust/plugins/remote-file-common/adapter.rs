@@ -119,9 +119,68 @@ mod linux{
             "restored_members":count,"ciphertext_bytes":bytes,"ciphertext_sha256":sha,
             "age_verified":true,"create_only":true,"vendor_status_verified":id!="webdav"}))
     }
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct ChunkRequest{
+        operation:String,profile:PathBuf,filename:String,root:PathBuf,identity:PathBuf,
+        storage_id:String,expected_bytes:u64,expected_sha256:String,
+        label:Option<String>,backup_id:Option<String>,new_filename:Option<String>,
+        confirm:Option<String>,rate:Option<u64>
+    }
+    fn chunk_task(id:&str,role:u32,body:&[u8])->Result<Value>{
+        if !matches!(id,"webdav"|"owncloud"|"nextcloud"){return Err("DAV chunk operation unavailable".into());}
+        let r:ChunkRequest=serde_json::from_slice(body)?;
+        let backup=role==1&&r.operation=="dav-chunk-backup-v1";
+        let restore=role==4&&r.operation=="dav-chunk-restore-v1";
+        if !(backup||restore)||r.expected_bytes==0||r.expected_bytes>1_099_511_627_776||
+            cloud_drive::backup_digest(&r.expected_sha256)?!=r.expected_sha256||
+            (backup&&!(r.label.as_ref().is_some_and(|s|!s.trim().is_empty()&&s.len()<=256)&&r.backup_id.is_none()&&r.new_filename.is_none()&&r.confirm.is_none()))||
+            (restore&&!(r.label.is_none()&&r.backup_id.as_ref().is_some_and(|v|cloud_drive::backup_digest(v).is_ok())&&r.new_filename.is_some()&&r.confirm.is_some())){
+            return Err("Exact typed DAV chunk request required".into());
+        }
+        let p:Profile=c::profile(&r.profile)?;
+        if p.provider!=id||p.access!=if backup{"backup-read"}else{"restore-write"}{
+            return Err("Signed DAV chunk profile mismatch".into());
+        }
+        let inputs=[&r.profile,&p.config,&p.credential,&r.identity];
+        c::private_dir(&r.root)?;
+        for (i,path) in inputs.iter().enumerate(){
+            if inputs[..i].contains(path)||path.starts_with(&r.root){return Err("Distinct private chunk inputs outside store required".into());}
+            c::parent(path)?;
+        }
+        secret(&r.identity)?;
+        let store=multi_backup_core::chunk_store::Store::open(&r.root,&r.identity)?;
+        if store.storage_id()!=r.storage_id{return Err("Exact authenticated storage ID required".into());}
+        drop(store);
+        let raw=Zeroizing::new(protected_config::read_owner_only(&p.config,16384)?);
+        let credential:Credential=c::profile(&p.credential)?;
+        if credential.access_key.is_some()||credential.secret_key.is_some()||credential.session_token.is_some(){return Err("DAV password only".into());}
+        let password=credential.password.as_deref().ok_or("Password required")?;
+        let (cfg,rate)=if id=="webdav"{(serde_json::from_slice(&raw)?,r.rate)}else{
+            let cfg:cloud_dav::Config=serde_json::from_slice(&raw)?;
+            if r.rate.is_some(){return Err("Vendor rate is configured in private profile".into());}
+            (cfg.signed_webdav(id)?,cfg.max_transfer_bps)
+        };
+        if backup{
+            let result=webdav_output::signed_backup_pinned_file(cfg,id,&r.filename,r.expected_bytes,&r.expected_sha256,&r.root,&r.identity,r.label.as_deref().ok_or("Missing label")?,rate,password)?;
+            let mut out=serde_json::to_value(result)?;
+            out["plugin"]=json!(id);out["direction"]=json!("b-in");out["operation"]=json!(r.operation);out["verified"]=json!(true);
+            return Ok(out);
+        }
+        let target=r.new_filename.as_deref().ok_or("Missing target")?;
+        if r.confirm.as_deref()!=Some(format!("NEW-DAV:{}:{}:{}:{}",id,cfg.endpoint,cfg.username,target).as_str()){
+            return Err("Exact DAV chunk recovery confirmation required".into());
+        }
+        let mut out=webdav_output::signed_restore_pinned_file(cfg,id,&r.filename,target,r.expected_bytes,&r.expected_sha256,&r.root,&r.identity,r.backup_id.as_deref().ok_or("Missing backup ID")?,rate,password)?;
+        out["plugin"]=json!(id);out["direction"]=json!("r-out");out["operation"]=json!(r.operation);
+        Ok(out)
+    }
     pub fn run(id:&str,role:u32,body:&[u8])->Result<Value>{
         let envelope:Value=serde_json::from_slice(body)?;
-        if envelope.get("operation").is_some(){return directory_task(id,role,body);}
+        match envelope.get("operation").and_then(Value::as_str){
+            Some("dav-chunk-backup-v1"|"dav-chunk-restore-v1")=>return chunk_task(id,role,body),
+            Some(_)=>return directory_task(id,role,body),
+            None=>{if envelope.get("operation").is_some(){return Err("Invalid DAV operation".into());}}
+        }
         let r:Request=serde_json::from_slice(body)?;
         let write=matches!(role,2|4);
         let max=if matches!(role,1|4){8*1024*1024}else{16*1024*1024};
@@ -204,6 +263,11 @@ mod linux{
     }
     #[cfg(test)]mod tests{
         use super::*;
+        #[test]fn chunk_operation_requires_exact_role_and_provider(){
+            for (provider,role) in [("s3",1),("kdrive",4),("webdav",2),("owncloud",3),("nextcloud",0)]{
+                assert!(run(provider,role,br#"{"operation":"dav-chunk-backup-v1","profile":"/missing","filename":"x","root":"/missing-store","identity":"/missing-key","storage_id":"bad","expected_bytes":1,"expected_sha256":"bad","label":"test"}"#).is_err());
+            }
+        }
         #[test]fn directory_operation_requires_exact_role_and_provider(){
             for (provider,role) in [("s3",2),("kdrive",3),("webdav",1),("nextcloud",4),("owncloud",0)]{
                 assert!(run(provider,role,br#"{"operation":"dav-directory-backup-v1","profile":"/missing","filename":"x.tar.gz.age","identity":"/missing-key","confirm":"bad"}"#).is_err());

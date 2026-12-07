@@ -118,86 +118,75 @@ fi
 jq -n --arg provider "$PROVIDER" --arg endpoint "$DAV" \
  --arg status "$STATUS" --arg user "$ACCOUNT" \
  '{provider:$provider,endpoint:$endpoint,status_url:$status,username:$user}' >"$W/owner.json"
-export MULTI_BACKUP_WEBDAV_PASSWORD="$PASSWORD"
-age-keygen -o "$W/key" >/dev/null 2>&1
-RECIPIENT=$(age-keygen -y "$W/key")
-"$CLI" plugins cloud-dav-backup --config "$W/owner.json" \
- --source "$W/source" --filename "cloud-r208.tar.gz.age" \
- --recipient "$RECIPIENT" --identity "$W/key" --max-transfer-bps 10485760 --json > "$W/backup.json"
-jq -e --arg provider "$PROVIDER" \
- '.provider==$provider and .vendor_status_verified and .encrypted and .create_only and .independent_remote_readback' \
- "$W/backup.json"
-"$CLI" plugins cloud-dav-restore --config "$W/owner.json" \
- --filename cloud-r208.tar.gz.age --identity "$W/key" \
- --destination "$W/restored" --json > "$W/restore.json"
-jq -e --arg provider "$PROVIDER" \
- '.provider==$provider and .age_verified and .create_only_local_restore and .restored_members>0' \
- "$W/restore.json"
-cmp "$W/source/blob.bin" "$W/restored/multi-backup/webdav-native/blob.bin"
-cmp "$W/source/nested/message.txt" "$W/restored/multi-backup/webdav-native/nested/message.txt"
-if "$CLI" plugins cloud-dav-backup --config "$W/owner.json" \
- --source "$W/source" --filename cloud-r208.tar.gz.age \
- --recipient "$RECIPIENT" --identity "$W/key" >/dev/null 2>&1;then
- echo 'FAIL: vendor WebDAV ciphertext overwritten' >&2;exit 1
-fi
-age-keygen -o "$W/wrongkey" >/dev/null 2>&1
-if "$CLI" plugins cloud-dav-restore --config "$W/owner.json" \
- --filename cloud-r208.tar.gz.age --identity "$W/wrongkey" \
- --destination "$W/wrongrestore" >/dev/null 2>&1;then
- echo 'FAIL: unrelated age identity restored provider ciphertext' >&2;exit 1
-fi
+CLI="$(realpath "$CLI")"
+MB_TASK_HOST="$(realpath rust/target/debug/multi-backup-plugin-host)"
+MB_TASK_ID="$PROVIDER";MB_TASK_ROOT="$W/runtime"
+mkdir -m 700 "$MB_TASK_ROOT" "$W/recovery" "$W/source-store"
+source scripts/ci/signed-task-fixture.sh
+mb_sign_fixture "$PROVIDER" "$(realpath rust/target/release/libmulti_backup_plugin_$PROVIDER.so)" "$MB_TASK_ROOT" '["b-in","b-out","r-in","r-out"]'
+jq -n --arg password "$PASSWORD" '{password:$password}' > "$W/credential.json"
+jq -n '{password:"invalid-fixture"}' > "$W/wrong-credential.json"
+for access in backup-read archive-write recovery-read restore-write;do
+ jq -n --arg provider "$PROVIDER" --arg config "$W/owner.json" --arg credential "$W/credential.json" --arg access "$access" '{provider:$provider,config:$config,credential:$credential,access:$access}' > "$W/$access.json"
+done
 other=nextcloud; test "$PROVIDER" != nextcloud || other=owncloud
 jq --arg provider "$other" '.provider=$provider' "$W/owner.json" > "$W/wrong-provider.json"
-if "$CLI" plugins cloud-dav-backup --config "$W/wrong-provider.json" --source "$W/source" --filename wrong-product.tar.gz.age --recipient "$RECIPIENT" --identity "$W/key";then echo 'FAIL wrong provider';exit 1;fi
-# New r259 source qualification: independent vendor HTTPS upload, then native
-# read-only pinned B-In -> encrypted store -> independent new-directory restore.
-SOURCE_NAME=mb-source-r259.bin
-SOURCE_SHA=$(sha256sum "$W/source/blob.bin" | cut -d' ' -f1)
-SOURCE_BYTES=$(stat -c %s "$W/source/blob.bin")
+jq --arg cfg "$W/wrong-provider.json" '.config=$cfg' "$W/backup-read.json" > "$W/wrong-product-profile.json"
+jq --arg c "$W/wrong-credential.json" '.credential=$c' "$W/backup-read.json" > "$W/wrong-password-profile.json"
+unset MULTI_BACKUP_WEBDAV_PASSWORD
+age-keygen -o "$W/key" >/dev/null 2>&1
+age-keygen -o "$W/wrongkey" >/dev/null 2>&1
+RECIPIENT=$(age-keygen -y "$W/key")
+ARCHIVE=cloud-signed-r474.tar.gz.age
+BOUT=$(jq -n --arg p "$W/archive-write.json" --arg s "$W/source" --arg key "$W/key" --arg r "$RECIPIENT" --arg n "$ARCHIVE" --arg c "NEW-DAV-ARCHIVE:$DAV:$ACCOUNT:$ARCHIVE" '{operation:"dav-directory-backup-v1",profile:$p,source:$s,identity:$key,recipient:$r,filename:$n,confirm:$c,source_snapshot_attested:true}')
+if mb_task b-out "$(jq '.source_snapshot_attested=false' <<<"$BOUT")" >/dev/null 2>&1;then echo 'FAIL absent source attestation';exit 1;fi
+mb_task b-out "$BOUT" > "$W/backup.json"
+jq -e --arg p "$PROVIDER" '.provider==$p and .vendor_status_verified and .encrypted and .create_only and .independent_https_readback' "$W/backup.json"
+curl -fsS -u "$ACCOUNT:$PASSWORD" "$DAV$ARCHIVE" -o "$W/independent.age"
+SHA=$(sha256sum "$W/independent.age"|cut -d' ' -f1);BYTES=$(stat -c %s "$W/independent.age")
+test "$SHA" = "$(jq -er .sha256 "$W/backup.json")"
+test "$BYTES" = "$(jq -er .bytes "$W/backup.json")"
+if mb_task b-out "$BOUT" >/dev/null 2>&1;then echo 'FAIL archive overwrite';exit 1;fi
+DEST="$W/recovery/restored"
+RIN=$(jq -n --arg p "$W/recovery-read.json" --arg n "$ARCHIVE" --arg k "$W/key" --arg d "$DEST" --arg c "NEW-DAV-RECOVERY:$DAV:$ACCOUNT:$ARCHIVE:$DEST" --arg sha "$SHA" --argjson bytes "$BYTES" '{operation:"dav-directory-recover-v1",profile:$p,filename:$n,identity:$k,destination:$d,confirm:$c,expected_sha256:$sha,expected_bytes:$bytes}')
+if mb_task r-in "$(jq --arg k "$W/wrongkey" '.identity=$k' <<<"$RIN")" >/dev/null 2>&1;then echo 'FAIL wrong key';exit 1;fi
+test ! -e "$DEST"
+if mb_task r-in "$(jq --arg sha "$(printf '%064d' 0)" '.expected_sha256=$sha' <<<"$RIN")" >/dev/null 2>&1;then echo 'FAIL wrong archive digest';exit 1;fi
+test ! -e "$DEST"
+mb_task r-in "$RIN" > "$W/restore.json"
+jq -e '.age_verified and .create_only and .vendor_status_verified and .restored_members>0' "$W/restore.json"
+cmp "$W/source/blob.bin" "$DEST/multi-backup/webdav-native/blob.bin"
+cmp "$W/source/nested/message.txt" "$DEST/multi-backup/webdav-native/nested/message.txt"
+if mb_task r-in "$RIN" >/dev/null 2>&1;then echo 'FAIL local overwrite';exit 1;fi
+SOURCE_NAME=mb-source-r474.bin
+SOURCE_SHA=$(sha256sum "$W/source/blob.bin"|cut -d' ' -f1);SOURCE_BYTES=$(stat -c %s "$W/source/blob.bin")
 curl -fsS -u "$ACCOUNT:$PASSWORD" -H 'If-None-Match: *' -T "$W/source/blob.bin" "$DAV$SOURCE_NAME" >/dev/null
 "$CLI" storage init --root "$W/source-store" --recipient "$RECIPIENT"
-source_backup(){
- "$CLI" plugins cloud-dav-source-backup --config "$1" --filename "$2" \
-   --expected-bytes "$3" --expected-sha256 "$4" --root "$W/source-store" \
-   --identity "$W/key" --label CLOUD_SOURCE --max-transfer-bps 10485760 --json
-}
-source_backup "$W/owner.json" "$SOURCE_NAME" "$SOURCE_BYTES" "$SOURCE_SHA" > "$W/source-receipt.json"
-SOURCE_ID=$(jq -er '.id | select(type=="string" and length>0)' "$W/source-receipt.json")
-"$CLI" storage verify --root "$W/source-store" --identity "$W/key" --id "$SOURCE_ID"
+SID=$("$CLI" recovery identify --root "$W/source-store" --identity "$W/key")
+BIN=$(jq -n --arg p "$W/backup-read.json" --arg n "$SOURCE_NAME" --arg sha "$SOURCE_SHA" --argjson bytes "$SOURCE_BYTES" --arg r "$W/source-store" --arg k "$W/key" --arg sid "$SID" '{operation:"dav-chunk-backup-v1",profile:$p,filename:$n,expected_bytes:$bytes,expected_sha256:$sha,root:$r,identity:$k,storage_id:$sid,label:"signed-vendor-source"}')
+mb_task b-in "$BIN" > "$W/source-receipt.json"
+SOURCE_ID=$(jq -er '.id | select(length==64)' "$W/source-receipt.json")
+"$CLI" storage verify-chain --root "$W/source-store" --identity "$W/key" --id "$SOURCE_ID"
 "$CLI" storage restore --root "$W/source-store" --identity "$W/key" --id "$SOURCE_ID" --destination "$W/source-recovered"
 cmp "$W/source/blob.bin" "$W/source-recovered/cloud-dav/$PROVIDER/$SOURCE_NAME"
 "$CLI" storage list --root "$W/source-store" --identity "$W/key" --json > "$W/source-before.json"
-if source_backup "$W/owner.json" "$SOURCE_NAME" "$SOURCE_BYTES" "$(printf '%064d' 0)";then echo 'FAIL wrong digest';exit 1;fi
-if source_backup "$W/owner.json" "$SOURCE_NAME" "$((SOURCE_BYTES-1))" "$SOURCE_SHA";then echo 'FAIL wrong size';exit 1;fi
-if source_backup "$W/owner.json" "../$SOURCE_NAME" "$SOURCE_BYTES" "$SOURCE_SHA";then echo 'FAIL traversal';exit 1;fi
-if source_backup "$W/owner.json" missing-source.bin "$SOURCE_BYTES" "$SOURCE_SHA";then echo 'FAIL missing source';exit 1;fi
-if source_backup "$W/wrong-provider.json" "$SOURCE_NAME" "$SOURCE_BYTES" "$SOURCE_SHA";then echo 'FAIL wrong product';exit 1;fi
-if MULTI_BACKUP_WEBDAV_PASSWORD=invalid source_backup "$W/owner.json" "$SOURCE_NAME" "$SOURCE_BYTES" "$SOURCE_SHA";then echo 'FAIL wrong password';exit 1;fi
+for bad in "$(jq --arg sha "$(printf '%064d' 0)" '.expected_sha256=$sha' <<<"$BIN")" "$(jq '.expected_bytes-=1' <<<"$BIN")" "$(jq '.filename="../escape"' <<<"$BIN")" "$(jq '.filename="missing.bin"' <<<"$BIN")" "$(jq --arg p "$W/wrong-product-profile.json" '.profile=$p' <<<"$BIN")" "$(jq --arg p "$W/wrong-password-profile.json" '.profile=$p' <<<"$BIN")" "$(jq --arg sid "$(printf '%064d' 0)" '.storage_id=$sid' <<<"$BIN")";do
+ if mb_task b-in "$bad" >/dev/null 2>&1;then echo 'FAIL invalid signed chunk source';exit 1;fi
+done
 "$CLI" storage list --root "$W/source-store" --identity "$W/key" --json > "$W/source-after.json"
 cmp "$W/source-before.json" "$W/source-after.json"
-curl -fsS -u "$ACCOUNT:$PASSWORD" "$DAV$SOURCE_NAME" > "$W/source-independent-readback"
-cmp "$W/source/blob.bin" "$W/source-independent-readback"
-# Explicit plaintext remote recovery, distinct target, full digest readback.
-TARGET_NAME=mb-recovered-r259.bin
-restore_source(){
- "$CLI" plugins cloud-dav-source-restore --config "$W/owner.json" --filename "$SOURCE_NAME" \
-   --new-filename "$TARGET_NAME" --expected-bytes "$SOURCE_BYTES" --expected-sha256 "$1" \
-   --root "$W/source-store" --identity "$2" --id "$SOURCE_ID" --confirm-target "$3" \
-   --max-transfer-bps 10485760 --json
-}
-CONFIRM="NEW-DAV:$PROVIDER:$ACCOUNT:$TARGET_NAME"
-if restore_source "$SOURCE_SHA" "$W/key" INVALID;then echo 'FAIL wrong confirmation';exit 1;fi
-if restore_source "$(printf '%064d' 0)" "$W/key" "$CONFIRM";then echo 'FAIL wrong recovery digest';exit 1;fi
-if restore_source "$SOURCE_SHA" "$W/wrongkey" "$CONFIRM";then echo 'FAIL wrong recovery key';exit 1;fi
+TARGET_NAME=mb-recovered-r474.bin
+ROUT=$(jq -n --arg p "$W/restore-write.json" --arg n "$SOURCE_NAME" --arg t "$TARGET_NAME" --arg sha "$SOURCE_SHA" --argjson bytes "$SOURCE_BYTES" --arg r "$W/source-store" --arg k "$W/key" --arg sid "$SID" --arg b "$SOURCE_ID" --arg c "NEW-DAV:$PROVIDER:$DAV:$ACCOUNT:$TARGET_NAME" '{operation:"dav-chunk-restore-v1",profile:$p,filename:$n,new_filename:$t,expected_bytes:$bytes,expected_sha256:$sha,root:$r,identity:$k,storage_id:$sid,backup_id:$b,confirm:$c}')
+for bad in "$(jq '.confirm="INVALID"' <<<"$ROUT")" "$(jq --arg sha "$(printf '%064d' 0)" '.expected_sha256=$sha' <<<"$ROUT")" "$(jq --arg k "$W/wrongkey" '.identity=$k' <<<"$ROUT")";do
+ if mb_task r-out "$bad" >/dev/null 2>&1;then echo 'FAIL invalid remote restore';exit 1;fi
+done
 if curl -fsS -u "$ACCOUNT:$PASSWORD" "$DAV$TARGET_NAME" >/dev/null 2>&1;then echo 'FAIL target exists after negatives';exit 1;fi
-restore_source "$SOURCE_SHA" "$W/key" "$CONFIRM" > "$W/remote-restore.json"
+mb_task r-out "$ROUT" > "$W/remote-restore.json"
 jq -e '.create_only and .independent_https_readback and .plaintext_remote_restore and (.plaintext_spool|not)' "$W/remote-restore.json"
-curl -fsS -u "$ACCOUNT:$PASSWORD" "$DAV$TARGET_NAME" > "$W/remote-restore-independent"
-cmp "$W/source/blob.bin" "$W/remote-restore-independent"
-if restore_source "$SOURCE_SHA" "$W/key" "$CONFIRM";then echo 'FAIL remote overwrite';exit 1;fi
-curl -fsS -u "$ACCOUNT:$PASSWORD" "$DAV$TARGET_NAME" > "$W/remote-restore-after"
-cmp "$W/source/blob.bin" "$W/remote-restore-after"
-echo "PASS genuine $PROVIDER bounded create-only plaintext remote restore, negative key/hash/confirmation and overwrite"
-echo "PASS genuine $PROVIDER pinned read-only source, age chunks, independent byte recovery and negative source tests"
-echo "PASS real $PROVIDER Docker HTTP backend through strict HTTPS CA-verified reverse proxy, native Rust age ciphertext PUT/GET, SHA, no overwrite, independent local decrypt/restore"
+curl -fsS -u "$ACCOUNT:$PASSWORD" "$DAV$TARGET_NAME" > "$W/remote-independent"
+cmp "$W/source/blob.bin" "$W/remote-independent"
+if mb_task r-out "$ROUT" >/dev/null 2>&1;then echo 'FAIL remote overwrite';exit 1;fi
+curl -fsS -u "$ACCOUNT:$PASSWORD" "$DAV$SOURCE_NAME" > "$W/source-independent"
+cmp "$W/source/blob.bin" "$W/source-independent"
+echo "PASS genuine $PROVIDER all four signed DAV directory/chunk roles, authenticated store and independent HTTPS readback"
 echo "NOT CERTIFIED provider source file revisions/shares/ACL, calendar/contact app metadata, enterprise HA or distributed transaction snapshots"

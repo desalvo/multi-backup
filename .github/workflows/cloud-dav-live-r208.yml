@@ -1,9 +1,13 @@
 name: Multi Backup - real ownCloud/Nextcloud HTTPS authenticated ciphertext acceptance
 on:
   push:
-    branches: ["feature/rc-provider-completion"]
+    branches: ["feature/rc-provider-completion", "feature/r423-independent-virtual-storage"]
     paths:
       - "rust/src/cloud_dav.rs"
+      - "rust/plugins/remote-file-common/**"
+      - "rust/plugins/owncloud/**"
+      - "rust/plugins/nextcloud/**"
+      - "scripts/ci/signed-task-fixture.sh"
       - "rust/src/bin/multi-backup-native.rs"
       - "rust/src/plugins.rs"
       - "rust/src/webdav_output.rs"
@@ -43,7 +47,9 @@ jobs:
         run: |
           cargo test --locked --manifest-path rust/Cargo.toml --lib cloud_dav
           cargo test --locked --manifest-path rust/Cargo.toml --lib webdav_output
-          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-owncloud -p multi-backup-plugin-nextcloud
+          cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-owncloud -p multi-backup-plugin-nextcloud
       - name: Genuine Docker application installation and HTTPS ciphertext roundtrip
         run: bash scripts/ci/cloud-dav-live-r208.sh '${{ matrix.provider }}'
       - name: Scope and certification boundary

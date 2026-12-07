@@ -327,13 +327,24 @@ impl<R:Read> Read for SourceReader<'_,R>{
 pub(crate) fn backup_source_limited(config:Config,provider:&str,name:&str,
     expected_bytes:u64,expected_sha:&str,root:&Path,identity:&Path,label:&str,
     rate:Option<u64>)->Result<crate::chunk_store::LogicalBackup>{
+    let client=Client::new(config,rate)?;
+    backup_source_client(client,provider,name,expected_bytes,expected_sha,root,identity,label)
+}
+/// Provider-neutral chunk-store primitive with explicit scoped credential.
+pub fn signed_backup_pinned_file(config:Config,provider:&str,name:&str,
+    expected_bytes:u64,expected_sha:&str,root:&Path,identity:&Path,label:&str,
+    rate:Option<u64>,password:&str)->Result<crate::chunk_store::LogicalBackup>{
+    let client=Client::new_explicit(config,rate,password)?;
+    backup_source_client(client,provider,name,expected_bytes,expected_sha,root,identity,label)
+}
+fn backup_source_client(client:Client,provider:&str,name:&str,
+    expected_bytes:u64,expected_sha:&str,root:&Path,identity:&Path,label:&str)->Result<crate::chunk_store::LogicalBackup>{
     use crate::chunk_store::{Store,BackupKind};
     if !matches!(provider,"owncloud"|"nextcloud"|"webdav") || !source_name(name) ||
         expected_bytes==0 || expected_bytes>1_099_511_627_776 ||
         expected_sha.len()!=64 || !expected_sha.bytes().all(|b|b.is_ascii_hexdigit()) {
         return Err("Invalid cloud DAV source filename, independent size or SHA256".into());
     }
-    let client=Client::new(config,rate)?;
     let store=Store::open(root,identity)?;
     let mut url=Url::parse(&client.config.endpoint)?;
     {let mut parts=url.path_segments_mut().map_err(|_|"Invalid DAV collection")?;
@@ -618,13 +629,24 @@ fn publish_locked_ciphertext(client:&Client,mode:GenericLockMode,name:&str,sourc
 pub(crate) fn restore_source_limited(config:Config,provider:&str,source_name_arg:&str,
     new_name:&str,expected_bytes:u64,expected_sha:&str,root:&Path,identity:&Path,
     id:&str,rate:Option<u64>)->Result<serde_json::Value>{
+    let client=Client::new(config,rate)?;
+    restore_source_client(client,provider,source_name_arg,new_name,expected_bytes,expected_sha,root,identity,id)
+}
+/// Authenticated chunk recovery and guarded create-only plaintext publication.
+pub fn signed_restore_pinned_file(config:Config,provider:&str,source_name_arg:&str,
+    new_name:&str,expected_bytes:u64,expected_sha:&str,root:&Path,identity:&Path,
+    id:&str,rate:Option<u64>,password:&str)->Result<serde_json::Value>{
+    let client=Client::new_explicit(config,rate,password)?;
+    restore_source_client(client,provider,source_name_arg,new_name,expected_bytes,expected_sha,root,identity,id)
+}
+fn restore_source_client(client:Client,provider:&str,source_name_arg:&str,
+    new_name:&str,expected_bytes:u64,expected_sha:&str,root:&Path,identity:&Path,id:&str)->Result<serde_json::Value>{
     if !matches!(provider,"owncloud"|"nextcloud"|"webdav") || !source_name(source_name_arg) ||
         !source_name(new_name) || new_name==source_name_arg || expected_bytes==0 ||
         expected_bytes>8*1024*1024 || expected_sha.len()!=64 ||
         !expected_sha.bytes().all(|b|b.is_ascii_hexdigit()){
         return Err("Invalid remote single-file restore or 8 MiB cap".into());
     }
-    let client=Client::new(config,rate)?;
     let store=crate::chunk_store::Store::open(root,identity)?;
     let logical=format!("cloud-dav/{provider}/{source_name_arg}");
     let data=store.read_single_memory(identity,id,&logical,expected_bytes)?;
