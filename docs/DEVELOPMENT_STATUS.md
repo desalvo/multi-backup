@@ -1,3 +1,9 @@
+## r485 — signed desktop WORM and external Ceph field path
+
+- Desktop WORM buttons now dispatch approved, digest-pinned signed roles via the broker with bounded owner-only requests, explicit role selection and configurable timeout. Backup/adoption require a new private independent receipt path; no ambient credentials or export of the session age identity. Non-Linux remote WORM controls are unavailable rather than static fallback. Operation matching unit tests added.
+- External Ceph disposable field acceptance uses separately provisioned writer/recovery credential files and approved runtime, signed preflight, backup, pinned verify and create-only restore, with independent admin deletion control preserved. Lab identity remains disposable; receipt is retained outside temporary staging.
+- Legacy core WORM APIs and local append-only preview still need retirement; 81/90 static-free, 9 bridges, 280/284 admitted roles. Exact r485 CI pending; no RC.
+
 ## r484 — remove ambient WORM archive CLI dispatch
 
 - Retire both legacy CLI families (`s3-vault`, `vault-worm`) before opening configuration, credentials or paths. Use approved signed anti-ransomware-vault B-Out/R-In, explicit roles and independently pinned receipts; no automatic conversion of ambient credentials or mutable manifest lookup.

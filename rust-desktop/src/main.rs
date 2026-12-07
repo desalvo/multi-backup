@@ -1,7 +1,7 @@
 //! Standalone Rust GUI preview. This is NOT a Python/Tk wrapper.
 //! Backend functions are the same compiled Rust operations as the native CLI.
 use eframe::egui::{self, Align, Color32, Context, RichText, TextureHandle, Vec2};
-use multi_backup_core::{chunk_store, portable, archive, archive_management, dropbox_client, github_client, progress_rgb, remote_restore, updater, vault, immutable_vault, s3_vault, plugins, backup_chain, virtualization_inventory, hypervisor_inventory};
+use multi_backup_core::{chunk_store, portable, archive, archive_management, dropbox_client, github_client, progress_rgb, remote_restore, updater, vault, immutable_vault, plugins, backup_chain, virtualization_inventory, hypervisor_inventory};
 use std::{
     path::{Path, PathBuf},
     sync::{mpsc::{self, Receiver}, Arc},
@@ -133,6 +133,35 @@ fn matching_providers(query:&str)->Vec<&'static plugins::PluginDescriptor>{
     }).collect()
 }
 
+// Bind each desktop button to its exact signed role and operation.
+#[cfg(any(target_os="linux",test))]
+fn worm_desktop_role(action:&str,body:&serde_json::Value)->Result<multi_backup_core::dynamic_task::Role,String>{
+    use multi_backup_core::dynamic_task::Role;
+    if !body.is_object(){return Err("Richiesta WORM non valida".into());}
+    let op=body.get("operation").and_then(|v|v.as_str());
+    match (action,op){
+        ("preflight-writer",Some("worm-preflight-v1"))=>Ok(Role::BackupOutput),
+        ("preflight-recovery",Some("worm-preflight-v1"))=>Ok(Role::RestoreInput),
+        ("backup",None) if body.get("operation").is_none()&&body.get("source").is_some()=>Ok(Role::BackupOutput),
+        ("adopt",Some("worm-adopt-receipt-v1"))=>Ok(Role::RestoreInput),
+        ("verify",Some("worm-verify-v1"))=>Ok(Role::RestoreInput),
+        ("restore",None) if body.get("operation").is_none()&&body.get("destination").is_some()=>Ok(Role::RestoreInput),
+        _=>Err("Operazione della richiesta non corrisponde al pulsante WORM".into())
+    }
+}
+#[cfg(test)]
+#[test]
+fn desktop_worm_actions_reject_cross_operation(){
+    use multi_backup_core::dynamic_task::Role;
+    use serde_json::json;
+    assert_eq!(worm_desktop_role("backup",&json!({"source":"/lab/source"})).unwrap(),Role::BackupOutput);
+    assert_eq!(worm_desktop_role("restore",&json!({"destination":"/lab/new"})).unwrap(),Role::RestoreInput);
+    assert!(worm_desktop_role("backup",&json!({"operation":"worm-verify-v1"})).is_err());
+    assert!(worm_desktop_role("restore",&json!({"source":"/lab/source"})).is_err());
+    assert!(worm_desktop_role("backup",&json!({"operation":null,"source":"/lab/source"})).is_err());
+    assert!(worm_desktop_role("verify",&json!({"operation":"worm-adopt-receipt-v1"})).is_err());
+}
+
 enum Event {
     Status(String),
     Progress(f32, String),
@@ -154,7 +183,9 @@ struct Fields {
     immutable_vault_root: String,
     immutable_vault_source: String,
     immutable_vault_snapshot: String,
-    s3_vault_config: String,
+    s3_vault_request: String,
+    s3_vault_receipt: String,
+    s3_vault_digest: String,
     password: String,
     password_confirm: String,
     recovery_path: String,
@@ -438,7 +469,6 @@ impl NativeApp {
             immutable_vault_root: String::new(),
             immutable_vault_source: String::new(),
             immutable_vault_snapshot: String::new(),
-            s3_vault_config: String::new(),
             max_runs: max_runs.to_string(),
             chunk_root: default_output_path.clone(),
             chunk_label: "Backup completo".into(),
@@ -1215,60 +1245,80 @@ impl NativeApp {
     }
     fn run_s3_vault(&mut self, action:&str) {
         if self.active {return;}
-        let config_path=PathBuf::from(self.fields.s3_vault_config.trim());
-        let source=PathBuf::from(self.fields.immutable_vault_source.trim());
-        let target=PathBuf::from(self.fields.destination.trim());
-        let snapshot=self.fields.immutable_vault_snapshot.trim().to_owned();
-        let identity=self.fields.identity.trim().to_owned();
-        let secret=self.session_identity.clone();
-        let action=action.to_owned();
-        let (tx,rx)=mpsc::channel();
-        self.receiver=Some(rx);
-        self.active=true;
-        self.started=Instant::now();
-        self.last_activity=Instant::now();
-        self.status="S3 Vault WORM: verifica Object Lock e trasferimento cifrato...".into();
-        thread::spawn(move|| {
-            let result:Result<String,String>=(||{
-                let config=s3_vault::Config::load(&config_path)
-                    .map_err(|e|e.to_string())?;
-                match action.as_str() {
-                    "preflight"=>s3_vault::preflight(&config)
-                        .map(|_|"S3 Ceph RGW/MinIO/RustFS: versioning + COMPLIANCE preflight PASS".into())
-                        .map_err(|e|e.to_string()),
-                    "backup"=>s3_vault::backup(&config,&source)
-                        .map(|r|format!("S3 backup {} cifrato e trattenuto fino a {}",r.id,r.retain_until))
-                        .map_err(|e|e.to_string()),
-                    "verify"=>{
-                        if let Some(secret)=&secret {
-                            s3_vault::verify_from_memory(&config,&snapshot,secret)
-                                .map(|r|format!("S3: snapshot {} verificato, {} B",r.id,r.bytes))
-                                .map_err(|e|e.to_string())
-                        }else if !identity.is_empty(){
-                            s3_vault::verify(&config,&snapshot,Path::new(&identity))
-                                .map(|r|format!("S3: snapshot {} verificato",r.id))
-                                .map_err(|e|e.to_string())
-                        }else{Err("Sblocca il vault age oppure specifica una identity privata".into())}
-                    },
-                    "restore"=>{
-                        if let Some(secret)=&secret {
-                            s3_vault::restore_from_memory(&config,&snapshot,secret,&target)
-                                .map(|r|format!("Restore S3 {} in {}",r.id,target.display()))
-                                .map_err(|e|e.to_string())
-                        }else if !identity.is_empty(){
-                            s3_vault::restore(&config,&snapshot,Path::new(&identity),&target)
-                                .map(|r|format!("Restore S3 {} in {}",r.id,target.display()))
-                                .map_err(|e|e.to_string())
-                        }else{Err("Sblocca il vault age oppure specifica una identity privata".into())}
-                    },
-                    _=>Err("Azione S3 non riconosciuta".into())
+        #[cfg(not(target_os="linux"))]{
+            let _=action;
+            self.status="WORM remoto: il broker dei plugin firmati richiede Linux; nessun fallback statico.".into();
+        }
+        #[cfg(target_os="linux")]{
+            let request_path=PathBuf::from(self.fields.s3_vault_request.trim());
+            let receipt_path=PathBuf::from(self.fields.s3_vault_receipt.trim());
+            let digest=self.fields.s3_vault_digest.trim().to_owned();
+            let timeout=self.fields.plugin_timeout_seconds.trim().to_owned();
+            let action=action.to_owned();
+            let (tx,rx)=mpsc::channel();
+            self.receiver=Some(rx);
+            self.active=true;
+            self.started=Instant::now();
+            self.last_activity=Instant::now();
+            self.status="WORM: autorizzazione del modulo firmato...".into();
+            thread::spawn(move|| {
+                use multi_backup_core::{dynamic_plugins,dynamic_task::{Role,MAX_REQUEST},protected_config};
+                use std::os::unix::fs::{OpenOptionsExt,PermissionsExt};
+                let result=(||->Result<String,String>{
+                    let provision=|name:&str|->Result<PathBuf,String>{
+                        let p=PathBuf::from(std::env::var_os(name).ok_or("Runtime firmato non configurato")?);
+                        if !p.is_absolute(){return Err("Runtime firmato: percorso assoluto richiesto".into());}
+                        Ok(p)
+                    };
+                    let root=provision("MULTI_BACKUP_PLUGIN_DIR")?;
+                    let policy=provision("MULTI_BACKUP_PLUGIN_POLICY")?;
+                    let host=provision("MULTI_BACKUP_PLUGIN_HOST")?;
+                    let seconds=timeout.parse::<u64>().map_err(|_|"Timeout non valido")?;
+                    if !(1..=1800).contains(&seconds)||digest.len()!=64||
+                        !digest.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'))||
+                        !request_path.is_absolute(){return Err("Richiesta assoluta, digest SHA256 e timeout 1–1800 s richiesti".into());}
+                    let request=Zeroizing::new(protected_config::read_owner_only(&request_path,MAX_REQUEST as u64).map_err(|e|e.to_string())?);
+                    let body:serde_json::Value=serde_json::from_slice(&request).map_err(|_|"Richiesta WORM JSON non valida")?;
+                    let role=worm_desktop_role(&action,&body)?;
+                    // Reserve an exclusive private receipt BEFORE remote mutation.
+                    // Never put this receipt inside the source being archived.
+                    let mut output=if matches!(action.as_str(),"backup"|"adopt"){
+                        let parent=receipt_path.parent().ok_or("Directory ricevuta obbligatoria")?;
+                        if !receipt_path.is_absolute()||receipt_path==request_path||
+                            std::fs::canonicalize(parent).map_err(|e|e.to_string())?!=parent||
+                            std::fs::metadata(parent).map_err(|e|e.to_string())?.permissions().mode()&0o077!=0{
+                            return Err("Ricevuta: nuova destinazione assoluta in directory privata canonica".into());
+                        }
+                        if action=="backup"{
+                            let source=body["source"].as_str().ok_or("Sorgente WORM mancante")?;
+                            let source=std::fs::canonicalize(source).map_err(|e|e.to_string())?;
+                            if receipt_path.starts_with(&source){return Err("Ricevuta esterna alla sorgente obbligatoria".into());}
+                        }
+                        let file=std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600)
+                            .open(&receipt_path).map_err(|e|e.to_string())?;
+                        Some(file)
+                    }else{None};
+                    let receipt=dynamic_plugins::execute_local_pinned(&root,&policy,"anti-ransomware-vault",role,
+                        &host,&request,Duration::from_secs(seconds),&digest).map_err(|e|e.to_string())?;
+                    if let Some(file)=output.as_mut(){
+                        let record=receipt.get("record").filter(|r|r.is_object()).ok_or("Ricevuta WORM assente: verificare il backend")?;
+                        if record["manifest_version"].as_str().is_none_or(|v|v.is_empty()||v=="null")||
+                            record["archive_version"].as_str().is_none_or(|v|v.is_empty()||v=="null"){
+                            return Err("Ricevuta non pinnata: verificare il backend".into());
+                        }
+                        let bytes=serde_json::to_vec_pretty(record).map_err(|e|e.to_string())?;
+                        file.write_all(&bytes).and_then(|_|file.sync_all()).map_err(|_|"Scrittura ricevuta fallita: verificare il backend prima di riprovare")?;
+                        std::fs::File::open(receipt_path.parent().ok_or("Directory ricevuta mancante")?).and_then(|p|p.sync_all()).map_err(|_|"Sincronizzazione directory ricevuta fallita")?;
+                        return Ok(format!("WORM firmato: ricevuta pinnata salvata in {}. Conservarla indipendentemente.",receipt_path.display()));
+                    }
+                    Ok("WORM: operazione firmata completata.".into())
+                })();
+                match result{
+                    Ok(done)=>{let _=tx.send(Event::Success(done));},
+                    Err(error)=>{let _=tx.send(Event::Failure(error));},
                 }
-            })();
-            match result {
-                Ok(done)=>{let _=tx.send(Event::Success(done));},
-                Err(error)=>{let _=tx.send(Event::Failure(error));},
-            }
-        });
+            });
+        }
     }
     fn vault(&mut self, ui: &mut egui::Ui) {
         ui.heading("Vault protetto");
@@ -1344,22 +1394,23 @@ impl NativeApp {
             self.run_immutable_vault("restore");
         }
         ui.separator();
-        ui.heading("Vault S3 WORM: Ceph RGW / MinIO / RustFS (anteprima)");
-        ui.label("Richiede bucket dedicato con versioning e Object Lock COMPLIANCE. Credenziali solo dal keyring/ambiente isolato, mai nel file JSON.");
-        ui.label("Configurazione S3 JSON (senza secret)");
-        ui.text_edit_singleline(&mut self.fields.s3_vault_config);
+        ui.heading("Vault S3 WORM: plugin firmato");
+        ui.label("Linux: policy e host approvati dall'amministratore. Nessun fallback statico o credenziale ambientale.");
+        ui.label("Richiesta JSON privata (0600, percorso assoluto, profilo esplicito e conferma)");
+        ui.text_edit_singleline(&mut self.fields.s3_vault_request);
+        ui.label("Digest SHA256 approvato del modulo anti-ransomware-vault");
+        ui.text_edit_singleline(&mut self.fields.s3_vault_digest);
+        ui.label("Nuovo file ricevuta indipendente (backup e adozione)");
+        ui.text_edit_singleline(&mut self.fields.s3_vault_receipt);
+        ui.label("Timeout del task (secondi, 1–1800)");
+        ui.text_edit_singleline(&mut self.fields.plugin_timeout_seconds);
+        ui.label("Ripristino: richiesta con ricevuta pinnata e file identity privato; nessun export automatico della chiave in RAM. Conservare le ricevute anche in caso di esito incerto.");
         ui.horizontal_wrapped(|ui|{
-            if ui.add_enabled(!self.active,egui::Button::new("Controlla S3 WORM")).clicked(){
-                self.run_s3_vault("preflight");
-            }
-            if ui.add_enabled(!self.active,egui::Button::new("Backup S3 cifrato")).clicked(){
-                self.run_s3_vault("backup");
-            }
-            if ui.add_enabled(!self.active,egui::Button::new("Verifica snapshot S3")).clicked(){
-                self.run_s3_vault("verify");
-            }
-            if ui.add_enabled(!self.active,egui::Button::new("Restore S3 nuovo")).clicked(){
-                self.run_s3_vault("restore");
+            for (label,action) in [("Preflight writer","preflight-writer"),("Preflight recovery","preflight-recovery"),
+                ("Backup WORM","backup"),("Adotta ricevuta storica","adopt"),("Verifica ricevuta","verify"),("Restore nuovo","restore")]{
+                if ui.add_enabled(!self.active&&cfg!(target_os="linux"),egui::Button::new(label)).clicked(){
+                    self.run_s3_vault(action);
+                }
             }
         });
         ui.label(RichText::new(&self.status).color(INK));
