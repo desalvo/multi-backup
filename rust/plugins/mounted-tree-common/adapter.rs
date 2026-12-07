@@ -13,6 +13,10 @@ pub fn dispatch(provider:&str,types:&[&str],role:u32,body:&[u8],
    #[cfg(target_os="linux")]{linux::run(provider,types,role,body)}
    #[cfg(not(target_os="linux"))]{let _=(provider,types,role,body);Err("Linux tree worker required".into())}
   }
+  Some(Value::String(s)) if matches!(s.as_str(),"archive-backup-v1"|"archive-recover-v1"|"metadata-backup-v1"|"metadata-restore-v1")=>{
+   #[cfg(target_os="linux")]{linux::extended(provider,types,role,s,body)}
+   #[cfg(not(target_os="linux"))]{let _=(provider,types,role,body);Err("Linux mounted worker required".into())}
+  }
   _=>Err("Unknown signed mounted operation".into()),
  }
 }
@@ -232,11 +236,14 @@ mod linux{
   Ok(())
  }
  fn profile(provider:&str,types:&[&str],path:&Path,write:bool)->Res<Profile>{
+  profile_access(provider,types,path,if write{"restore-write"}else{"backup-read"},write)
+ }
+ fn profile_access(provider:&str,types:&[&str],path:&Path,access:&str,write:bool)->Res<Profile>{
   let p:Profile=c::profile(path)?;
   multi_backup_core::operation_timeout::validate(p.operation_timeout_seconds)?;
   if p.provider!=provider||!types.contains(&p.fs_type.as_str())||p.mount_id==0||
    p.source.is_empty()||p.source.len()>1024||p.source.chars().any(char::is_control)||
-   p.access!=if write{"restore-write"}else{"backup-read"}||
+   p.access!=access||
    (!write&&!p.snapshot_attested)||!c::safe_path(&p.mount)||p.mount.canonicalize()?!=p.mount||
    ["/dev","/proc","/sys","/etc","/boot","/usr","/run"].iter().any(|d|p.mount.starts_with(d)){
    return Err("Exact mounted tree profile required".into());
@@ -285,6 +292,220 @@ mod linux{
    let store=Store::open(root,identity)?;
    if store.storage_id()!=id{return Err("Authenticated store identity differs".into());}
    Ok((store,key))
+  }
+ }
+ // Full encrypted archive transport. Stage ciphertext locally (never
+ // plaintext); the checksum marker is published only after remote readback.
+ #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+ struct ArchiveWrite{operation:String,profile:PathBuf,source:PathBuf,identity:PathBuf,stage_root:PathBuf,
+  filename:String,recipient:String,confirm:String,source_snapshot_attested:bool,exclusive_writer_attested:bool,
+  #[serde(default)]max_transfer_bps:Option<u64>}
+ #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+ struct ArchiveRead{operation:String,profile:PathBuf,identity:PathBuf,stage_root:PathBuf,destination:PathBuf,
+  filename:String,confirm:String,expected_bytes:u64,expected_sha256:String,
+  #[serde(default)]max_transfer_bps:Option<u64>}
+ fn archive_name(s:&str)->bool{s.ends_with(".tar.gz.age")&&s.len()>11&&s.len()<=180&&!s.starts_with('.')&&!s.contains("..")&&
+  s.bytes().all(|b|b.is_ascii_alphanumeric()||b"._-".contains(&b))}
+ fn outside(m:&Mount,path:&Path,dir:bool)->Res<()>{m.separate(path,dir)}
+ fn stage_root(m:&Mount,root:&Path,identity:&Path,profile:&Path)->Res<()>{
+  outside(m,root,true)?;outside(m,identity,false)?;outside(m,profile,false)?;
+  if profile==identity||identity.starts_with(root)||profile.starts_with(root){return Err("Separate private stage and credentials required".into());}
+  let _key=Zeroizing::new(protected_config::read_owner_only(identity,65536)?);Ok(())
+ }
+ fn exact_copy<R:Read,W:Write>(input:&mut R,output:&mut W,expected:u64,budget:&mut StreamBudget,progress:&mut PublicationProgress)->Res<[u8;32]>{
+  let mut h=Sha256::new();let mut count=0u64;let mut buf=Zeroizing::new([0u8;65536]);
+  loop{let n=input.read(&mut buf[..])?;if n==0{break;}
+   count=count.checked_add(n as u64).ok_or("Archive length overflow")?;
+   if count>expected{return Err("Archive grew during transfer".into());}
+   budget.write_all(output,&buf[..n])?;h.update(&buf[..n]);progress.update(n as u64)?;
+  }
+  if count!=expected{return Err("Archive length mismatch".into());}Ok(h.finalize().into())
+ }
+ fn remote_copy(m:&Mount,local:&Path,name:&str,budget:&mut StreamBudget,progress:&mut PublicationProgress)->Res<()>{
+  let path=fd_path(&m.dir).join(name);c::absent(&path)?;
+  let mut input=OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK).open(local)?;
+  let info=input.metadata()?;if !info.is_file()||info.nlink()!=1{return Err("Unsafe local archive member".into());}
+  let mut output=OpenOptions::new().write(true).create_new(true).mode(0o600)
+   .custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK).open(&path)?;
+  let meta=output.metadata()?;
+  if !meta.is_file()||meta.nlink()!=1||descriptor_id(&output)?!=m.p.mount_id||meta.uid()!=unsafe{libc::geteuid()}||meta.mode()&0o077!=0{
+   return Err("Unsafe exclusive remote archive member".into());
+  }
+  let sha=exact_copy(&mut input,&mut output,info.len(),budget,progress)?;
+  output.sync_all()?;let checked=regular_read(&path,m.p.mount_id)?;
+  if !same_object(&output,&checked)?||file_digest(checked,info.len())?!=(info.len(),sha){return Err("Independent remote archive readback differs".into());}
+  m.recheck()?;Ok(())
+ }
+ fn archive_write(provider:&str,types:&[&str],body:&[u8])->Res<Value>{
+  let r:ArchiveWrite=serde_json::from_slice(body)?;let mut budget=StreamBudget::new(r.max_transfer_bps)?;
+  if r.operation!="archive-backup-v1"||!archive_name(&r.filename)||!r.exclusive_writer_attested||!r.source_snapshot_attested{
+   return Err("Exact archive name and independent source/exclusive writer attestations required".into());
+  }
+  let m=Mount::open(profile_access(provider,types,&r.profile,"archive-write",true)?,true)?;
+  if r.confirm!=format!("NEW-MOUNT-ARCHIVE:{}:{}:{}",provider,m.p.mount_id,r.filename){return Err("Exact archive confirmation required".into());}
+  stage_root(&m,&r.stage_root,&r.identity,&r.profile)?;
+  if !c::safe_path(&r.source)||r.source.canonicalize()?!=r.source||!fs::symlink_metadata(&r.source)?.is_dir()||
+   r.stage_root.starts_with(&r.source)||r.source.starts_with(&r.stage_root)||r.identity.starts_with(&r.source)||r.profile.starts_with(&r.source)||
+   r.source.starts_with(&m.p.mount)||m.p.mount.starts_with(&r.source){return Err("Disjoint stable archive source required".into());}
+  let stage=tempfile::Builder::new().prefix("mb-cipher-").tempdir_in(&r.stage_root)?;
+  let local=stage.path().join(&r.filename);let marker=format!("{}.sha256",r.filename);
+  let checksum=stage.path().join(&marker);
+  let root=fd_path(&m.dir);c::absent(&root.join(&r.filename))?;c::absent(&root.join(&marker))?;
+  let members=multi_backup_core::archive::create(&r.source,&local,&r.recipient,"multi-backup/mounted-output")?;
+  if multi_backup_core::archive::verify(&local,&r.identity)?!=members{return Err("Local ciphertext authentication failed".into());}
+  let bytes=fs::metadata(&local)?.len();let total=bytes.checked_add(fs::metadata(&checksum)?.len()).ok_or("Archive length overflow")?;
+  let mut progress=PublicationProgress::new(total);
+  m.recheck()?;remote_copy(&m,&local,&r.filename,&mut budget,&mut progress)?;
+  // Never publish the checksum if any ciphertext readback failed.
+  remote_copy(&m,&checksum,&marker,&mut budget,&mut progress)?;
+  m.dir.sync_all()?;m.recheck()?;progress.reporter.finalizing();
+  Ok(json!({"plugin":provider,"direction":"b-out","operation":r.operation,"archive":r.filename,"bytes":bytes,
+    "source_members":members,"verified_members":members,"encrypted":true,"create_only":true,"verified":true,"completion_marker":marker,
+    "atomic_multi_object_visibility":false,"max_transfer_bps":r.max_transfer_bps}))
+ }
+ fn archive_read(provider:&str,types:&[&str],body:&[u8])->Res<Value>{
+  let r:ArchiveRead=serde_json::from_slice(body)?;let mut budget=StreamBudget::new(r.max_transfer_bps)?;
+  if r.operation!="archive-recover-v1"||!archive_name(&r.filename)||r.expected_bytes==0||!hash(&r.expected_sha256){return Err("Exact pinned archive identity required".into());}
+  let m=Mount::open(profile_access(provider,types,&r.profile,"recovery-read",false)?,false)?;
+  if r.confirm!=format!("NEW-MOUNT-RECOVERY:{}:{}:{}",provider,m.p.mount_id,r.destination.display()){return Err("Exact new recovery confirmation required".into());}
+  stage_root(&m,&r.stage_root,&r.identity,&r.profile)?;outside(&m,&r.destination,false)?;c::absent(&r.destination)?;
+  if r.destination.starts_with(&r.stage_root)||r.stage_root.starts_with(&r.destination)||
+   r.destination==r.identity||r.destination==r.profile{return Err("Separate recovery destination required".into());}
+  let stage=tempfile::Builder::new().prefix("mb-cipher-").tempdir_in(&r.stage_root)?;
+  let root=fd_path(&m.dir);let source=root.join(&r.filename);let marker=root.join(format!("{}.sha256",r.filename));
+  let marker_file=regular_read(&marker,m.p.mount_id)?;let mut text=String::new();
+  marker_file.take(4097).read_to_string(&mut text)?;
+  if text.len()>4096||text.split_whitespace().next()!=Some(r.expected_sha256.as_str()){return Err("Pinned checksum marker missing or changed".into());}
+  let local=stage.path().join(&r.filename);
+  let mut input=regular_read(&source,m.p.mount_id)?;if input.metadata()?.len()!=r.expected_bytes{return Err("Pinned ciphertext length differs".into());}
+  let mut output=OpenOptions::new().write(true).create_new(true).mode(0o600).open(&local)?;
+  let mut progress=PublicationProgress::new(r.expected_bytes);
+  let sha=exact_copy(&mut input,&mut output,r.expected_bytes,&mut budget,&mut progress)?;
+  output.sync_all()?;drop(output);
+  if hex::encode(sha)!=r.expected_sha256||!same_object(&input,&regular_read(&source,m.p.mount_id)?)?{return Err("Pinned ciphertext identity differs".into());}
+  m.recheck()?;progress.reporter.finalizing();
+  let count=multi_backup_core::archive::verify(&local,&r.identity)?;
+  // The provider-neutral archive extractor validates member paths and
+  // publishes a fresh local tree; use pinned encrypted staging, not a second
+  // untrusted remote pathname read.
+  let recovered=multi_backup_core::archive::extract(&local,&r.identity,&r.destination)?;
+  if recovered.len()!=count{return Err("Recovered archive inventory differs; inspect target".into());}
+  Ok(json!({"plugin":provider,"direction":"r-in","operation":r.operation,"bytes":r.expected_bytes,
+   "restored_members":count,"verified":true,"create_only":true,"max_transfer_bps":r.max_transfer_bps}))
+ }
+ // PAX metadata operations preserve the historical typed archive path.
+ // No automatic fallback to ordinary file-tree recovery, and no claim that
+ // every remote filesystem implements every ACL/xattr/owner semantic.
+ #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+ struct MetadataBackup{operation:String,profile:PathBuf,root:PathBuf,identity:PathBuf,storage_id:String,label:String,
+  #[serde(default)]max_transfer_bps:Option<u64>}
+ #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+ struct MetadataRestore{operation:String,profile:PathBuf,root:PathBuf,identity:PathBuf,storage_id:String,
+  backup_id:String,filename:String,confirm:String,#[serde(default)]max_transfer_bps:Option<u64>}
+ fn pax_provider(p:&str)->bool{matches!(p,"nfs"|"smb"|"cephfs"|"glusterfs"|"lustre"|"sshfs")}
+ fn pax_tree(dir:&File,id:u64,depth:usize,seen:&mut usize,sync:bool)->Res<()>{
+  if depth>64||descriptor_id(dir)?!=id{return Err("Metadata tree crosses mount or depth limit".into());}
+  for item in fs::read_dir(fd_path(dir))?{
+   let e=item?;*seen=seen.checked_add(1).ok_or("Metadata inventory overflow")?;
+   if *seen>100_000{return Err("Metadata item bound exceeded".into());}
+   let path=fd_path(dir).join(e.file_name());let ty=e.file_type()?;
+   if ty.is_dir(){let child=directory(&path)?;pax_tree(&child,id,depth+1,seen,sync)?;if !same_object(&child,&directory(&path)?)?{return Err("Metadata directory changed".into());}}
+   else if ty.is_file(){let f=regular_read(&path,id)?;if sync{f.sync_all()?;}if !same_object(&f,&regular_read(&path,id)?)?{return Err("Metadata file changed".into());}}
+   else{return Err("Metadata archive forbids symlink or special inode".into());}
+  }
+  if sync{dir.sync_all()?;}Ok(())
+ }
+ fn pax_command(seconds:u64)->Command{
+  let mut cmd=Command::new("/usr/bin/timeout");
+  cmd.env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C").args(["--foreground","--kill-after=5s",&format!("{seconds}s"),"/usr/bin/bsdtar"]);
+  cmd
+ }
+ fn metadata_backup(provider:&str,types:&[&str],body:&[u8])->Res<Value>{
+  use std::process::Stdio;
+  let r:MetadataBackup=serde_json::from_slice(body)?;let mut budget=StreamBudget::new(r.max_transfer_bps)?;
+  if r.operation!="metadata-backup-v1"||!pax_provider(provider)||r.label.trim().is_empty()||r.label.len()>256{return Err("Unsupported metadata backup scope".into());}
+  let m=Mount::open(profile(provider,types,&r.profile,false)?,false)?;
+  let (store,_key)=m.store(&r.profile,&r.root,&r.identity,&r.storage_id)?;
+  pax_tree(&m.dir,m.p.mount_id,0,&mut 0,false)?;m.recheck()?;
+  let mut cmd=pax_command(m.p.operation_timeout_seconds);
+  cmd.args(["--acls","--xattrs","--fflags","--numeric-owner","--one-file-system","-cf","-","-C"]).arg(&m.p.mount).arg(".")
+   .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+  let mut child=cmd.spawn()?;let mut pipe=child.stdout.take().ok_or("Missing PAX archive stream")?;
+  struct Reader<'a,R>{source:R,budget:&'a mut StreamBudget}
+  impl<R:Read> Read for Reader<'_,R>{fn read(&mut self,buf:&mut[u8])->std::io::Result<usize>{self.budget.read(&mut self.source,buf)}}
+  let path=format!("filesystem-metadata/{provider}/snapshot.tar");
+  let result=store.backup_stream(&r.identity,&r.label,"",&path,&mut Reader{source:&mut pipe,budget:&mut budget},BackupKind::Full,None,||{
+   if !child.wait().map_err(|_|"PAX archiver wait failed")?.success(){return Err("PAX archiver failed".into());}
+   m.recheck().map_err(|_|"Pinned metadata mount changed before commit".to_owned())
+  });
+  if result.is_err(){let _=child.kill();} // outer worker owns process-tree deadline
+  let snapshot=result?;
+  if !store.verify(&r.identity,&snapshot.id)?.healthy{return Err("PAX encrypted store verification failed".into());}
+  m.recheck()?;
+  Ok(json!({"plugin":provider,"direction":"b-in","operation":r.operation,"provider":provider,"backup_id":snapshot.id,
+   "archive_bytes":snapshot.entries[0].bytes,"encrypted":true,"verified":true,"restores_acl_xattr":true,
+   "snapshot_consistency_attested":true}))
+ }
+ fn metadata_restore(provider:&str,types:&[&str],body:&[u8])->Res<Value>{
+  use std::process::Stdio;
+  let r:MetadataRestore=serde_json::from_slice(body)?;let mut budget=StreamBudget::new(r.max_transfer_bps)?;
+  if r.operation!="metadata-restore-v1"||!pax_provider(provider)||!name(&r.filename)||!hash(&r.backup_id){return Err("Unsupported metadata recovery scope".into());}
+  let m=Mount::open(profile(provider,types,&r.profile,true)?,true)?;
+  if r.confirm!=format!("NEW-METADATA:{}:{}:{}:{}",provider,m.p.mount_id,r.backup_id,r.filename){return Err("Exact new metadata target confirmation required".into());}
+  let (store,_key)=m.store(&r.profile,&r.root,&r.identity,&r.storage_id)?;
+  if !store.verify(&r.identity,&r.backup_id)?.healthy{return Err("PAX store integrity failed".into());}
+  let root=fd_path(&m.dir);let dest=root.join(&r.filename);c::absent(&dest)?;
+  let stage=tempfile::Builder::new().prefix(".mb-pax-").tempdir_in(&root)?.keep();
+  let stage_fd=directory(&stage)?;private_new_stage(&stage_fd,m.p.mount_id)?;
+  let tree=fd_path(&stage_fd).join("tree");fs::create_dir(&tree)?;
+  let tree_fd=directory(&tree)?;
+  // Use the canonical mount path to the exclusive stage for the external
+  // tool, whose /proc/self/fd namespace differs from the parent.
+  let stage_name=stage.file_name().ok_or("Missing PAX staging name")?;
+  let external=m.p.mount.join(stage_name).join("tree");
+  if !same_object(&tree_fd,&directory(&external)?)?{return Err("PAX stage identity differs".into());}
+  let bytes=multi_backup_core::plugin_storage::with_read_lease(&store,|s|{
+   let snap=s.load(&r.identity,&r.backup_id)?;
+   if snap.kind!=BackupKind::Full||snap.parent_id.is_some()||!snap.top_namespace.is_empty()||snap.entries.len()!=1||
+    snap.entries[0].path!=format!("filesystem-metadata/{provider}/snapshot.tar"){return Err("Wrong authenticated PAX snapshot type".into());}
+   let e=&snap.entries[0];
+   let mut reporter=multi_backup_core::task_progress::Reporter::new(multi_backup_core::task_progress::Phase::RestoreTransfer,e.bytes);
+   let mut cmd=pax_command(m.p.operation_timeout_seconds);
+   cmd.args(["--safe-writes","--acls","--xattrs","--fflags","--numeric-owner","--same-owner","-xpf","-","-C"]).arg(&external)
+    .stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null());
+   let mut process=cmd.spawn()?;let mut pipe=process.stdin.take().ok_or("Missing PAX extraction stream")?;
+   let transfer=(||->Res<u64>{
+    let mut count=0u64;
+    for chunk in &e.chunks{let data=Zeroizing::new(s.read_chunk_ref(&r.identity,chunk)?);
+     budget.write_all(&mut pipe,&data)?;count=count.checked_add(data.len() as u64).ok_or("PAX length overflow")?;reporter.update(count);}
+    pipe.flush()?;drop(pipe);if count!=e.bytes{return Err("PAX length mismatch".into());}
+    if !process.wait()?.success(){return Err("PAX extraction failed; private stage retained".into());}
+    reporter.finalizing();Ok(count)
+   })();
+   if transfer.is_err(){let _=process.kill();}transfer
+  })?;
+  pax_tree(&tree_fd,m.p.mount_id,0,&mut 0,true)?;
+  stage_fd.sync_all()?;m.recheck()?;
+  if !same_object(&tree_fd,&directory(&tree)?)?||!same_object(&stage_fd,&directory(&stage)?)?{return Err("PAX staging identity changed".into());}
+  let from=CString::new("tree")?;let to=CString::new(r.filename.as_str())?;
+  if unsafe{libc::syscall(libc::SYS_renameat2,stage_fd.as_raw_fd(),from.as_ptr(),m.dir.as_raw_fd(),to.as_ptr(),libc::RENAME_NOREPLACE)}!=0{
+   return Err("Metadata atomic no-replace unsupported or refused; private stage retained; no weaker publication".into());
+  }
+  m.dir.sync_all()?;stage_fd.sync_all()?;m.recheck()?;
+  if !same_object(&tree_fd,&directory(&dest)?)?{return Err("Published PAX tree identity changed".into());}
+  // Only remove the now-empty private reservation; no recursive cleanup.
+  if !same_object(&stage_fd,&directory(&stage)?)?{return Err("PAX staging changed after publication".into());}
+  fs::remove_dir(&stage)?;m.dir.sync_all()?;
+  Ok(json!({"plugin":provider,"direction":"r-out","operation":r.operation,"provider":provider,"backup_id":r.backup_id,
+   "archive_bytes":bytes,"encrypted":true,"verified":true,"create_only":true,"restores_acl_xattr":true,"snapshot_consistency_attested":true}))
+ }
+ pub fn extended(provider:&str,types:&[&str],role:u32,op:&str,body:&[u8])->Res<Value>{
+  match (role,op){
+   (2,"archive-backup-v1")=>archive_write(provider,types,body),
+   (3,"archive-recover-v1")=>archive_read(provider,types,body),
+   (1,"metadata-backup-v1")=>metadata_backup(provider,types,body),
+   (4,"metadata-restore-v1")=>metadata_restore(provider,types,body),
+   _=>Err("Wrong signed filesystem operation or role".into())
   }
  }
  pub fn run(provider:&str,types:&[&str],role:u32,body:&[u8])->Res<Value>{
@@ -431,6 +652,23 @@ mod linux{
    private_new_stage(&dir,id).unwrap();
    assert_eq!(dir.metadata().unwrap().mode()&0o777,0o700);
    temp
+  }
+  #[test]
+  fn archive_and_metadata_role_scope_and_names(){
+   assert!(archive_name("backup-a.tar.gz.age"));
+   for bad in ["../backup.tar.gz.age","a/b.tar.gz.age",".hidden.tar.gz.age","a..b.tar.gz.age","backup.age"]{assert!(!archive_name(bad));}
+   assert!(pax_provider("cephfs"));assert!(!pax_provider("gpfs"));assert!(!pax_provider("posix"));
+   for (role,op) in [(1,"archive-backup-v1"),(2,"archive-recover-v1"),(3,"metadata-restore-v1"),(4,"metadata-backup-v1")]{
+    assert!(extended("nfs",&["nfs"],role,op,b"{}").unwrap_err().to_string().contains("Wrong signed filesystem"));
+   }
+  }
+  #[test]
+  fn bounded_archive_copy_counts_actual_bytes_and_rejects_growth(){
+   let mut budget=StreamBudget::new(None).unwrap();let mut output=Vec::new();let mut p=PublicationProgress::new(4);
+   let sha=exact_copy(&mut &b"data"[..],&mut output,4,&mut budget,&mut p).unwrap();
+   assert_eq!(output,b"data");assert_eq!(p.done,4);assert_eq!(sha.as_slice(),Sha256::digest(b"data").as_slice());
+   let mut p=PublicationProgress::new(4);
+   assert!(exact_copy(&mut &b"extra"[..],&mut Vec::new(),4,&mut budget,&mut p).is_err());
   }
   #[test]
   fn invalid_rate_denied_before_mount_or_store_access(){

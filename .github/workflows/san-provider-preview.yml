@@ -40,8 +40,8 @@ jobs:
       - run: 'cargo test --locked --manifest-path rust/Cargo.toml --lib fc_snapshot::'
       - run: cargo test --locked --manifest-path rust/Cargo.toml --test fc_snapshot_roundtrip
       - run: cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-fc
-      - run: cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-fc offline_roundtrip:: -- --ignored
-      - run: cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-fc fc_snapshot::raw_restore_tests -- --ignored
+      - run: 'cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-fc offline_roundtrip:: -- --ignored'
+      - run: 'cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-fc fc_snapshot::raw_restore_tests -- --ignored'
       - run: 'cargo test --locked --manifest-path rust/Cargo.toml --lib plugins::'
       - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
       - name: Validate compiled bounded catalog

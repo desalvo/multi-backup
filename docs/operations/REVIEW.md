@@ -98,3 +98,7 @@ EN: Legacy PVE media/archive/start/guest commands and PBS native guest creation 
 ## r458 — FC regression migration / migrazione test FC
 
 EN: Positive age offline recovery and raw-writer regressions execute in the independent FC module; the core checks terminal rejection of an authenticated fixture. Physical FC remains unqualified. IT: ripristino offline age positivo e regressioni raw nel modulo FC indipendente; il core verifica il rifiuto terminale di un backup autenticato. Fabric FC reale non qualificato.
+
+## r459 — mounted archive and metadata candidates / candidati archivi e metadata
+
+EN: Eight mounted signed modules now share full ciphertext archive B-Out/R-In requests, explicit role profiles, independent source/exclusive-writer attestations, exact SHA/length recovery, checksum-last publication and measured transfer. Six network providers add typed PAX metadata B-In/R-Out with bounded bsdtar and no-replace publication only. Existing static routes remain until parity and exact acceptance. IT: otto moduli condividono archivi cifrati completi B-Out/R-In, profili per ruolo, attestazioni sorgente/writer esclusivo, ripristino SHA/lunghezza, checksum pubblicato per ultimo e telemetria reale. Sei provider di rete aggiungono PAX metadata B-In/R-Out con bsdtar a timeout e pubblicazione esclusiva. Percorsi statici mantenuti fino a parità e collaudo esatto.
