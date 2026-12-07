@@ -198,6 +198,10 @@ fn prepare_chain(t:&Task,raw:&[u8],previous:Option<&Entry>)->Res<ChainRequest>{
  // A separate owner-private directory holds the exact profile bytes during
  // the child invocation. Drop after the call, never copy credentials.
  let dir=tempfile::tempdir()?;
+ #[cfg(unix)]{
+  use std::os::unix::fs::PermissionsExt;
+  fs::set_permissions(dir.path(),fs::Permissions::from_mode(0o700))?;
+ }
  private_dir(dir.path())?;
  let target=dir.path().join("mount.json");
  let mut file=tempfile::NamedTempFile::new_in(dir.path())?;

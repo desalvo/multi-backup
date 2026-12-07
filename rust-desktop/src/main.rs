@@ -1,7 +1,7 @@
 //! Standalone Rust GUI preview. This is NOT a Python/Tk wrapper.
 //! Backend functions are the same compiled Rust operations as the native CLI.
 use eframe::egui::{self, Align, Color32, Context, RichText, TextureHandle, Vec2};
-use multi_backup_core::{chunk_store, portable, archive, archive_management, dropbox_client, github_client, progress_rgb, remote_restore, updater, vault, immutable_vault, s3_vault, plugins, plugin_executor, backup_chain, virtualization_inventory, hypervisor_inventory};
+use multi_backup_core::{chunk_store, portable, archive, archive_management, dropbox_client, github_client, progress_rgb, remote_restore, updater, vault, immutable_vault, s3_vault, plugins, backup_chain, virtualization_inventory, hypervisor_inventory};
 use std::{
     path::{Path, PathBuf},
     sync::{mpsc::{self, Receiver}, Arc},
@@ -185,6 +185,10 @@ struct Fields {
     plugin_namespace: String,
     plugin_gpfs_access: String,
     plugin_snapshot_attested: bool,
+    plugin_mount_profile: String,
+    plugin_profile_digest: String,
+    plugin_module_digest: String,
+    plugin_timeout_seconds: String,
     plugin_search: String,
     plugin_api_config: String,
     plugin_pve_node: String,
@@ -447,6 +451,7 @@ impl NativeApp {
             plugin_input: "posix".into(),
             plugin_namespace: "files".into(),
             plugin_gpfs_access: "ces-nfs".into(),
+            plugin_timeout_seconds: "300".into(),
             ..Fields::default()
         };
         let entries = archive_catalog(Path::new(&fields.output));
@@ -1558,6 +1563,10 @@ impl NativeApp {
         let plugin_namespace=self.fields.plugin_namespace.clone();
         let plugin_gpfs_access=self.fields.plugin_gpfs_access.clone();
         let plugin_snapshot_attested=self.fields.plugin_snapshot_attested;
+        let plugin_mount_profile=self.fields.plugin_mount_profile.clone();
+        let plugin_profile_digest=self.fields.plugin_profile_digest.clone();
+        let plugin_module_digest=self.fields.plugin_module_digest.clone();
+        let plugin_timeout_seconds=self.fields.plugin_timeout_seconds.clone();
         let id=self.chunk_selected.clone();
         let sources=[
             ("github",self.fields.chunk_git.clone()),
@@ -1615,22 +1624,37 @@ impl NativeApp {
                             b.id,b.entries.len())
                     },
                     "plugin-backup"=>{
-                        let access=if plugin_input=="gpfs" {
-                            Some(plugins::GpfsAccess::parse(&plugin_gpfs_access)
-                                .map_err(|e|e.to_string())?)
-                        } else { None };
-                        let kind=chunk_store::BackupKind::parse(&mode)?;
-                        let parent=if kind==chunk_store::BackupKind::Incremental {
-                            if id.is_empty(){return Err("Selezionare il backup precedente per l'incrementale".into());}
-                            Some(id.as_str())
-                        }else{None};
-                        let b=plugin_executor::backup_with_mode(
-                            &plugin_input,"posix",Path::new(&plugin_source),root,key,
-                            &label,&plugin_namespace,&top_namespace,
-                            plugin_snapshot_attested,access,kind,parent
-                        ).map_err(|e|e.to_string())?;
-                        format!("Plugin Rust {}→POSIX: backup logico {} con {} file verificati",
-                            plugin_input,b.id,b.entries.len())
+                        #[cfg(not(target_os="linux"))]{
+                            let _=(&plugin_source,&plugin_input,&plugin_namespace,&plugin_gpfs_access,
+                                plugin_snapshot_attested,&plugin_mount_profile,&plugin_profile_digest,
+                                &plugin_module_digest,&plugin_timeout_seconds);
+                            return Err("Il runtime dei plugin firmati è attualmente disponibile su Linux. Le operazioni locali dello storage rimangono disponibili.".into());
+                        }
+                        #[cfg(target_os="linux")]{
+                            if !plugin_snapshot_attested{return Err("Attestare esplicitamente la coerenza della sorgente prima dell'esecuzione firmata".into());}
+                            let provision=|name:&str|->Result<PathBuf,String>{
+                                let p=PathBuf::from(std::env::var_os(name).ok_or("Runtime firmato non configurato dall'amministratore")?);
+                                if !p.is_absolute(){return Err("Runtime firmato: percorso assoluto richiesto".into());}
+                                Ok(p)
+                            };
+                            let access=if plugin_input=="gpfs"{
+                                Some(plugins::GpfsAccess::parse(&plugin_gpfs_access).map_err(|e|e.to_string())?)
+                            }else{None};
+                            let kind=chunk_store::BackupKind::parse(&mode)?;
+                            let parent=if kind==chunk_store::BackupKind::Incremental{
+                                if id.is_empty(){return Err("Selezionare il backup precedente per l'incrementale".into());}
+                                Some(id.as_str())
+                            }else{None};
+                            let timeout=plugin_timeout_seconds.trim().parse::<u64>().map_err(|_|"Timeout plugin non valido")?;
+                            let b=multi_backup_core::dynamic_plugins::execute_pinned_tree_backup(
+                                &provision("MULTI_BACKUP_PLUGIN_DIR")?,&provision("MULTI_BACKUP_PLUGIN_POLICY")?,
+                                &provision("MULTI_BACKUP_PLUGIN_HOST")?,&plugin_input,&plugin_module_digest,
+                                Path::new(&plugin_mount_profile),&plugin_profile_digest,Path::new(&plugin_source),
+                                root,key,&label,&plugin_namespace,&top_namespace,parent,Duration::from_secs(timeout),access
+                            ).map_err(|e|e.to_string())?;
+                            format!("Plugin firmato {}: backup logico {} con {} file verificati",
+                                plugin_input,b["id"].as_str().unwrap_or(""),b["entries"].as_u64().unwrap_or(0))
+                        }
                     },
                     "migrate-legacy"=>{
                         let json=std::fs::read_to_string(&legacy)
@@ -1791,12 +1815,15 @@ impl NativeApp {
         ui.label("Namespace superiore (opzionale; può contenere cartelle annidate: Roma1/Cluster/VM)");
         ui.text_edit_singleline(&mut self.fields.chunk_top_namespace);
         ui.separator();
-        ui.heading("Plugin Rust eseguibile → Storage POSIX cifrato");
-        ui.label("Sorgente POSIX, oppure su Linux mount NFS/SMB/SSHFS/GPFS CES preesistente e readonly");
+        ui.heading("Plugin firmato → Storage cifrato");
+        ui.label("Runtime Linux approvato dall'amministratore: MULTI_BACKUP_PLUGIN_DIR, MULTI_BACKUP_PLUGIN_POLICY e MULTI_BACKUP_PLUGIN_HOST.");
+        if !cfg!(target_os="linux"){
+            ui.label("Su questo sistema usare le operazioni locali dello storage; il runtime firmato richiede Linux.");
+        }
         egui::ComboBox::from_label("Plugin sorgente")
             .selected_text(self.fields.plugin_input.clone())
             .show_ui(ui,|ui|{
-                for id in ["posix","nfs","smb","sshfs","gpfs"] {
+                for id in ["posix","nfs","smb","sshfs","gpfs","cephfs","glusterfs","lustre","webdav"] {
                     ui.selectable_value(&mut self.fields.plugin_input,id.to_string(),id);
                 }
             });
@@ -1804,9 +1831,17 @@ impl NativeApp {
         ui.text_edit_singleline(&mut self.fields.plugin_source);
         ui.label("Namespace del plugin nel backup logico");
         ui.text_edit_singleline(&mut self.fields.plugin_namespace);
+        ui.label("Profilo mount JSON privato (percorso assoluto)");
+        ui.text_edit_singleline(&mut self.fields.plugin_mount_profile);
+        ui.label("SHA-256 del profilo approvato");
+        ui.text_edit_singleline(&mut self.fields.plugin_profile_digest);
+        ui.label("SHA-256 del modulo approvato");
+        ui.text_edit_singleline(&mut self.fields.plugin_module_digest);
+        ui.label("Timeout operazione (1–1800 secondi)");
+        ui.text_edit_singleline(&mut self.fields.plugin_timeout_seconds);
+        ui.checkbox(&mut self.fields.plugin_snapshot_attested,
+            "Attesto sorgente coerente/quiescente; per i mount remoti è richiesto read-only");
         if self.fields.plugin_input!="posix" {
-            ui.checkbox(&mut self.fields.plugin_snapshot_attested,
-                "Attesto che questa sorgente è uno snapshot coerente su mount read-only");
             if self.fields.plugin_input=="gpfs" {
                 egui::ComboBox::from_label("Protocollo GPFS CES")
                     .selected_text(self.fields.plugin_gpfs_access.clone())
@@ -1819,8 +1854,10 @@ impl NativeApp {
             }
             ui.label("La dichiarazione NON verifica indipendentemente lo snapshot remoto né ACL/xattr.");
         }
-        if ui.add_enabled(!self.active,
-            egui::Button::new("Crea backup tramite plugin nativo Rust").fill(VIOLET))
+        if ui.add_enabled(!self.active && cfg!(target_os="linux") && self.fields.plugin_snapshot_attested &&
+            !self.fields.plugin_mount_profile.is_empty() && self.fields.plugin_profile_digest.len()==64 &&
+            self.fields.plugin_module_digest.len()==64,
+            egui::Button::new("Crea backup tramite plugin firmato").fill(VIOLET))
             .clicked(){self.run_chunk_action("plugin-backup");}
         ui.separator();
         ui.label("Directory Git (opzionale; preparata dal motore/provider)");

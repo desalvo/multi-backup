@@ -79,16 +79,6 @@ recovery_api(){
   env AWS_ACCESS_KEY_ID="$RECOVERY" AWS_SECRET_ACCESS_KEY="$RPASS" \
    aws --endpoint-url http://127.0.0.1:9000 --region us-east-1 s3api "$@"
 }
-writer(){
-  env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY -u AWS_SESSION_TOKEN \
-    MB_WORM_WRITER_ACCESS_KEY_ID="$WRITER" MB_WORM_WRITER_SECRET_ACCESS_KEY="$WPASS" \
-    "$NATIVE" vault-worm "$@"
-}
-recovery(){
-  env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY -u AWS_SESSION_TOKEN \
-    MB_WORM_RECOVERY_ACCESS_KEY_ID="$RECOVERY" MB_WORM_RECOVERY_SECRET_ACCESS_KEY="$RPASS" \
-    "$NATIVE" vault-worm "$@"
-}
 deny(){
  if "$@" >"$TMP/denied.log" 2>&1;then echo "FAIL IAM allowed forbidden request" >&2;exit 1;fi
  if ! grep -Eiq 'AccessDenied|Forbidden|403|not authorized' "$TMP/denied.log";then
@@ -108,42 +98,6 @@ json.dump({"provider":"minio","endpoint":"http://127.0.0.1:9000",
 PY
 mkdir -p "$TMP/source"
 echo 'immutable two-user backup acceptance' > "$TMP/source/probe"
-writer preflight --config "$TMP/config.json" > "$TMP/preflight.json"
-writer backup --config "$TMP/config.json" --source "$TMP/source" > "$TMP/receipt.json"
-ID="$(jq -er .record.id "$TMP/receipt.json")"
-MV="$(jq -er .record.manifest_version "$TMP/receipt.json")"
-AV="$(jq -er .record.archive_version "$TMP/receipt.json")"
-jq -e '.attestation.recovery_verified==false' "$TMP/receipt.json" >/dev/null
-OBJECT="ci/r211/snapshots/$ID.tar.gz.age"
-MANIFEST="ci/r211/manifests/$ID.json"
-deny writer_api get-object --bucket "$BUCKET" --key "$OBJECT" --version-id "$AV" "$TMP/leak.age"
-deny writer_api delete-object --bucket "$BUCKET" --key "$OBJECT"
-deny writer_api delete-object --bucket "$BUCKET" --key "$OBJECT" --version-id "$AV"
-deny writer_api list-object-versions --bucket "$BUCKET"
-deny writer_api put-bucket-policy --bucket "$BUCKET" --policy "file://$TMP/writer.json"
-deny recovery_api put-object --bucket "$BUCKET" --key ci/r211/snapshots/unauthorized --body "$TMP/source/probe"
-deny recovery_api delete-object --bucket "$BUCKET" --key "$MANIFEST"
-deny recovery_api delete-object --bucket "$BUCKET" --key "$OBJECT" --version-id "$AV"
-deny recovery_api list-object-versions --bucket "$BUCKET"
-recovery_api get-object --bucket "$BUCKET" --key "$OBJECT" --version-id "$AV" "$TMP/readback.age" >/dev/null
-test -s "$TMP/readback.age"
-recovery verify --config "$TMP/config.json" --id "$ID" \
- --manifest-version "$MV" --identity "$TMP/identity" > "$TMP/verify.json"
-jq -e '.attestation.recovery_verified==true' "$TMP/verify.json" >/dev/null
-recovery restore --config "$TMP/config.json" --id "$ID" \
- --manifest-version "$MV" --identity "$TMP/identity" \
- --destination "$TMP/restore" >/dev/null
-cmp "$TMP/source/probe" "$TMP/restore/multi-backup/s3-vault/$ID/probe"
-if recovery verify --config "$TMP/config.json" --id "$ID" \
- --manifest-version "$MV" --identity "$TMP/wrong" >/dev/null 2>&1;then
- echo 'FAIL wrong decryption key accepted' >&2;exit 1
-fi
-if recovery restore --config "$TMP/config.json" --id "$ID" \
- --manifest-version "$MV" --identity "$TMP/identity" \
- --destination "$TMP/restore" >/dev/null 2>&1;then
- echo 'FAIL overwrite accepted' >&2;exit 1
-fi
-echo 'PASS REAL MinIO independent non-admin writer/recovery IAM denial, COMPLIANCE retention and age restore'
 # Dedicated CA and TLS front end for real signed module acceptance.
 # SigV4 Host is preserved exactly. The legacy HTTP fixture remains isolated.
 openssl req -x509 -newkey rsa:3072 -nodes -sha256 -days 2 -subj '/CN=MB r477 disposable MinIO CA' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' -keyout "$TMP/ca.key" -out "$TMP/ca.crt" >/dev/null 2>&1
@@ -194,13 +148,32 @@ mb_sign_fixture "$MB_TASK_ID" "$ROOT/rust/target/release/libmulti_backup_plugin_
 WRITE=$(jq -n --arg p "$TMP/worm-archive-write.json" --arg s "$TMP/signed-source" --arg c "NEW-WORM:https://localhost:9443:$BUCKET:ci/r211" '{profile:$p,source:$s,confirm:$c}')
 signed_task(){ env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY -u AWS_SESSION_TOKEN -u MB_WORM_WRITER_ACCESS_KEY_ID -u MB_WORM_WRITER_SECRET_ACCESS_KEY -u MB_WORM_RECOVERY_ACCESS_KEY_ID -u MB_WORM_RECOVERY_SECRET_ACCESS_KEY bash -c 'source "$1"; shift; mb_task "$@"' _ "$ROOT/scripts/ci/signed-task-fixture.sh" "$@"; }
 export CLI MB_TASK_HOST MB_TASK_ROOT MB_TASK_ID
+for direction in b-out r-in;do
+ if [[ "$direction" == b-out ]];then profile="$TMP/worm-archive-write.json";else profile="$TMP/worm-recovery-read.json";fi
+ PREFLIGHT=$(jq -n --arg p "$profile" --arg c "PREFLIGHT-WORM:https://localhost:9443:$BUCKET:ci/r211:$direction" '{operation:"worm-preflight-v1",profile:$p,confirm:$c}')
+ signed_task "$direction" "$PREFLIGHT" > "$TMP/preflight-$direction.json"
+ jq -e --arg d "$direction" '.direction==$d and .versioning_enabled and .default_compliance_lock and .read_only and (.iam_denials_independently_certified|not)' "$TMP/preflight-$direction.json"
+ if signed_task "$direction" "$(jq '.confirm="wrong"' <<<"$PREFLIGHT")" >/dev/null 2>&1;then echo 'FAIL wrong WORM preflight confirmation';exit 1;fi
+done
 if signed_task b-out "$(jq '.confirm="wrong"' <<<"$WRITE")" >/dev/null 2>&1;then echo 'FAIL wrong signed WORM confirmation';exit 1;fi
 signed_task b-out "$WRITE" > "$TMP/signed-worm.json"
 jq -e '.compliance_locked and (.writer_received_age_identity|not) and (.recovery_verified|not)' "$TMP/signed-worm.json"
 jq .record "$TMP/signed-worm.json" > "$TMP/pinned-worm.json"
 WID=$(jq -er .id "$TMP/pinned-worm.json");WMV=$(jq -er .manifest_version "$TMP/pinned-worm.json");WAV=$(jq -er .archive_version "$TMP/pinned-worm.json")
-deny writer_api get-object --bucket "$BUCKET" --key "ci/r211/snapshots/$WID.tar.gz.age" --version-id="$WAV" "$TMP/signed-leak.age"
-deny recovery_api delete-object --bucket "$BUCKET" --key "ci/r211/snapshots/$WID.tar.gz.age" --version-id="$WAV"
+OBJECT="ci/r211/snapshots/$WID.tar.gz.age"
+MANIFEST="ci/r211/manifests/$WID.json"
+deny writer_api get-object --bucket "$BUCKET" --key "$OBJECT" --version-id "$WAV" "$TMP/signed-leak.age"
+deny writer_api delete-object --bucket "$BUCKET" --key "$OBJECT"
+deny writer_api delete-object --bucket "$BUCKET" --key "$OBJECT" --version-id "$WAV"
+deny writer_api list-object-versions --bucket "$BUCKET"
+deny writer_api put-bucket-policy --bucket "$BUCKET" --policy "file://$TMP/writer.json"
+deny recovery_api put-object --bucket "$BUCKET" --key ci/r211/snapshots/unauthorized --body "$TMP/source/probe"
+deny recovery_api delete-object --bucket "$BUCKET" --key "$MANIFEST"
+deny recovery_api delete-object --bucket "$BUCKET" --key "$OBJECT" --version-id "$WAV"
+deny recovery_api list-object-versions --bucket "$BUCKET"
+recovery_api get-object --bucket "$BUCKET" --key "$OBJECT" --version-id "$WAV" "$TMP/signed-independent.age" >/dev/null
+test "$(stat -c %s "$TMP/signed-independent.age")" = "$(jq -er .bytes "$TMP/pinned-worm.json")"
+test "$(sha256sum "$TMP/signed-independent.age"|cut -d' ' -f1)" = "$(jq -er .sha256 "$TMP/pinned-worm.json")"
 VERIFY=$(jq -n --arg p "$TMP/worm-recovery-read.json" --arg r "$TMP/pinned-worm.json" --arg k "$TMP/identity" --arg c "VERIFY-WORM:$WID:$WMV" '{operation:"worm-verify-v1",profile:$p,receipt:$r,identity:$k,confirm:$c}')
 signed_task r-in "$VERIFY" > "$TMP/signed-worm-verified.json"
 jq -e '.verified and .compliance_locked and (.plaintext_published|not)' "$TMP/signed-worm-verified.json"

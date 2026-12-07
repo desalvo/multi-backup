@@ -1,3 +1,10 @@
+## r479 — desktop signed tree cutover, scheduler fix, WORM signed-only IAM fixture
+
+- r477 native POSIX, two-principal WORM IAM and RustFS passed; r478 core 296 passed/1 failed/1 ignored. Recurring scheduler temp directory owner-only permissions now explicit before creating its private profile copy; exact-head tests pending.
+- Desktop plugin-backup no longer calls compiled plugin_executor. Linux uses explicit administrator runtime root/policy/host, exact module and mount-profile digests, independently pinned private profile copy, authenticated store ID, chosen parent and configurable timeout; verifies receipt before reporting success. macOS/Windows local core storage remains available; signed plugin execution is Linux-only. No silent fallback.
+- WORM signed preflight added for distinct writer/recovery roles. Real MinIO two-principal acceptance exclusively calls signed WORM HTTPS operations, including preflight, verification, recovery and all independent IAM denial checks; exact retained ciphertext readback is verified by SHA-256 and length. Other backend static acceptance and CLI remain pending.
+- r478 reconciliation found 56/156 revalidated roles; 100 unresolved. No historical pins or qualification changed. 80/90 static-free, 10 bridges, 280/284 admitted roles. No production qualification or release.
+
 ## r478 — recurring signed POSIX chains and source-bound requalification
 
 - r477 real signed POSIX full/incremental/selected recovery and explicit parity acceptance passed; real RustFS also passed. WORM IAM and remaining r477 jobs pending at review.

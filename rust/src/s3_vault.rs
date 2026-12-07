@@ -583,6 +583,9 @@ impl ScopedWormClient{
         }
         Ok(Self{client:Client{cfg:cfg.clone(),access:access.into(),secret:secret.into(),token:token.map(str::to_owned),role}})
     }
+    /// Inspect only versioning and default COMPLIANCE policy with the
+    /// already scoped principal. This does not certify external IAM denials.
+    pub fn preflight(&self)->Result<()>{self.client.preflight()}
     pub fn backup(&self,source:&Path)->Result<Record>{
         if self.client.role!=CredentialRole::WormWriter{return Err("WORM writer role required".into())}
         backup_client(&self.client.cfg,source,&self.client)

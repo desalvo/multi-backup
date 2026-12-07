@@ -22,24 +22,43 @@ mod linux{
     struct WormRecover{profile:PathBuf,receipt:PathBuf,identity:PathBuf,destination:PathBuf,confirm:String}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct WormVerify{operation:String,profile:PathBuf,receipt:PathBuf,identity:PathBuf,confirm:String}
-    fn worm(p:&Path,outer:&Path,scope:&Path,role:s3_vault::CredentialRole,other:&[&Path])->Result<(s3_vault::Config,s3_vault::ScopedWormClient)>{
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct WormPreflight{operation:String,profile:PathBuf,confirm:String}
+    fn worm(p:&Path,outer:&Path,scope:Option<&Path>,role:s3_vault::CredentialRole,other:&[&Path])->Result<(s3_vault::Config,s3_vault::ScopedWormClient)>{
         let w:WormProfile=c::profile(p)?;
         if w.config==w.credential||w.config==outer||w.credential==outer||w.config==p||w.credential==p||
            other.iter().any(|v|*v==w.config||*v==w.credential){return Err("Separate WORM policy and principal required".into())}
-        disjoint(scope,&[p,outer,&w.config,&w.credential])?;
+        if let Some(scope)=scope{disjoint(scope,&[p,outer,&w.config,&w.credential])?;}
         let cfg:s3_vault::Config=c::profile(&w.config)?;let k:WormCredential=c::profile(&w.credential)?;
         let client=s3_vault::ScopedWormClient::new(&cfg,&k.access_key,&k.secret_key,k.session_token.as_deref(),role)?;
         Ok((cfg,client))
     }
     pub fn run(id:&str,role:u32,body:&[u8])->Result<Value>{
         let value:Value=serde_json::from_slice(body)?;
+        if value["operation"]=="worm-preflight-v1"{
+            if id!="anti-ransomware-vault"||!matches!(role,2|3){return Err("WORM preflight requires exact writer or recovery role".into());}
+            let r:WormPreflight=serde_json::from_slice(body)?;
+            if r.operation!="worm-preflight-v1"{return Err("Invalid WORM preflight".into());}
+            let (access,direction,principal)=if role==2{
+                ("archive-write","b-out",s3_vault::CredentialRole::WormWriter)
+            }else{("recovery-read","r-in",s3_vault::CredentialRole::WormRecovery)};
+            let p=profile(id,&r.profile,access,&[])?;
+            let (cfg,client)=worm(&p,&r.profile,None,principal,&[])?;
+            if r.confirm!=format!("PREFLIGHT-WORM:{}:{}:{}:{}",cfg.endpoint,cfg.bucket,cfg.prefix,direction){
+                return Err("Exact WORM preflight scope required".into());
+            }
+            client.preflight()?;
+            return Ok(json!({"plugin":id,"direction":direction,"operation":r.operation,
+                "versioning_enabled":true,"default_compliance_lock":true,
+                "read_only":true,"iam_denials_independently_certified":false}));
+        }
         if value.get("operation").is_some(){
             if id!="anti-ransomware-vault"||role!=3||value["operation"]!="worm-verify-v1"{return Err("Unknown signed WORM operation or role".into());}
             let r:WormVerify=serde_json::from_slice(body)?;
             if r.operation!="worm-verify-v1"||r.receipt==r.identity{return Err("Distinct signed WORM receipt and identity required".into());}
             secret(&r.identity)?;
             let p=profile(id,&r.profile,"recovery-read",&[&r.receipt,&r.identity])?;
-            let (_,client)=worm(&p,&r.profile,&r.receipt,s3_vault::CredentialRole::WormRecovery,&[&r.receipt,&r.identity])?;
+            let (_,client)=worm(&p,&r.profile,Some(&r.receipt),s3_vault::CredentialRole::WormRecovery,&[&r.receipt,&r.identity])?;
             let pin:s3_vault::Record=c::profile(&r.receipt)?;
             if r.confirm!=format!("VERIFY-WORM:{}:{}",pin.id,pin.manifest_version.as_deref().unwrap_or("")){
                 return Err("Exact pinned WORM verification confirmation required".into());
@@ -54,7 +73,7 @@ mod linux{
                 let r:WormBackup=serde_json::from_slice(body)?;
                 c::private_dir(&r.source)?;
                 let p=profile(id,&r.profile,"archive-write",&[])?;
-                let (cfg,client)=worm(&p,&r.profile,&r.source,s3_vault::CredentialRole::WormWriter,&[])?;
+                let (cfg,client)=worm(&p,&r.profile,Some(&r.source),s3_vault::CredentialRole::WormWriter,&[])?;
                 if r.confirm!=format!("NEW-WORM:{}:{}:{}",cfg.endpoint,cfg.bucket,cfg.prefix){return Err("Exact WORM destination confirmation required".into())}
                 let b=client.backup(&r.source)?;
                 Ok(json!({"plugin":id,"direction":"b-out","record":b,"compliance_locked":true,"writer_received_age_identity":false,"recovery_verified":false}))
@@ -65,7 +84,7 @@ mod linux{
                 if r.destination.starts_with("/dev")||r.destination.starts_with("/proc")||r.destination.starts_with("/sys"){return Err("Ordinary recovery directory required".into())}
                 let p=profile(id,&r.profile,"recovery-read",&[&r.receipt,&r.identity])?;
                 disjoint(&r.destination,&[&r.identity,&r.receipt])?;
-                let (_,client)=worm(&p,&r.profile,&r.destination,s3_vault::CredentialRole::WormRecovery,&[&r.receipt,&r.identity])?;
+                let (_,client)=worm(&p,&r.profile,Some(&r.destination),s3_vault::CredentialRole::WormRecovery,&[&r.receipt,&r.identity])?;
                 let pin:s3_vault::Record=c::profile(&r.receipt)?;
                 if r.confirm!=format!("RECOVER-WORM:{}:{}",pin.id,r.destination.display()){return Err("Exact new WORM recovery confirmation required".into())}
                 let b=publish_new(&r.destination,|stage|client.recover(&pin,&r.identity,stage))?;

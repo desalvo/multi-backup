@@ -364,6 +364,70 @@ pub fn execute_local_pinned(root:&Path,policy_path:&Path,plugin:&str,role:crate:
     if !hex_digest(expected_digest){return Err("Invalid exact task module digest".into());}
     execute_local_inner(root,policy_path,plugin,role,host,request,timeout,Some(expected_digest),None)
 }
+/// Local interactive tree backup with an independently pinned mount profile.
+/// The desktop and other local administrative callers must not execute a
+/// static provider or synthesize an unverified profile from a directory.
+#[cfg(target_os="linux")]
+pub fn execute_pinned_tree_backup(
+    module_root:&Path,policy:&Path,host:&Path,module:&str,module_digest:&str,
+    profile:&Path,profile_digest:&str,source:&Path,root:&Path,identity:&Path,
+    label:&str,namespace:&str,top_namespace:&str,parent:Option<&str>,timeout:Duration,
+    gpfs_access:Option<crate::plugins::GpfsAccess>,
+)->Result<serde_json::Value>{
+    use std::os::unix::fs::{MetadataExt,PermissionsExt};
+    use zeroize::Zeroizing;
+    if !matches!(module,"posix"|"nfs"|"smb"|"cephfs"|"glusterfs"|"lustre"|"gpfs"|"sshfs"|"webdav")||
+       !hex_digest(module_digest)||!hex_digest(profile_digest)||timeout.as_secs()==0||timeout.as_secs()>1800||
+       ![module_root,policy,host,profile,source,root,identity].iter().all(|p|p.is_absolute())||
+       parent.is_some_and(|p|!hex_digest(p))||
+       !crate::backup_policy::safe_namespace(namespace)||
+       (!top_namespace.is_empty()&&!crate::backup_policy::safe_namespace(top_namespace))||
+       label.trim().is_empty()||label.len()>256{
+        return Err("Explicit exact signed mounted backup provision required".into());
+    }
+    let dir=profile.parent().ok_or("Missing private profile parent")?;
+    let md=fs::symlink_metadata(dir)?;
+    if !md.is_dir()||md.uid()!=unsafe{libc::geteuid()}||md.mode()&0o077!=0||
+       dir.canonicalize()?!=dir||profile.canonicalize()?!=profile||
+       dir.starts_with(source)||source.starts_with(dir)||dir.starts_with(root)||root.starts_with(dir){
+        return Err("Canonical private profile outside source and store required".into());
+    }
+    let bytes=Zeroizing::new(crate::protected_config::read_owner_only(profile,16384)?);
+    if hex::encode(Sha256::digest(&*bytes))!=profile_digest{return Err("Exact mounted profile digest differs".into());}
+    let p:serde_json::Value=serde_json::from_slice(&bytes)?;
+    if p["provider"]!=module||p["access"]!="backup-read"||p["snapshot_attested"]!=true||
+       p["mount"].as_str()!=source.to_str(){return Err("Pinned profile does not match chosen source and read role".into());}
+    if module=="gpfs"{
+        let mode=gpfs_access.ok_or("Explicit GPFS CES protocol required")?;
+        let evidence=crate::mount_probe::probe(module,source,Some(mode))?;
+        if p["fs_type"].as_str()!=Some(evidence.fs_type.as_str()){
+            return Err("Pinned GPFS profile does not match selected protocol".into());
+        }
+    }else if gpfs_access.is_some(){return Err("GPFS CES access only for GPFS".into());}
+    let store=crate::chunk_store::Store::open(root,identity)?;
+    let storage=store.storage_id();
+    // Do not keep a Store open across the separate plugin process.
+    drop(store);
+    let stage=tempfile::Builder::new().prefix(".mb-profile-").tempdir_in(dir)?;
+    fs::set_permissions(stage.path(),fs::Permissions::from_mode(0o700))?;
+    let mut file=tempfile::NamedTempFile::new_in(stage.path())?;
+    file.write_all(&bytes)?;file.as_file().sync_all()?;
+    let pinned=stage.path().join("mount.json");
+    file.persist_noclobber(&pinned).map_err(|e|e.error)?;
+    let request=Zeroizing::new(serde_json::to_vec(&serde_json::json!({
+        "operation":"tree-backup-v1","profile":pinned,"root":root,"identity":identity,
+        "storage_id":storage,"label":label,"namespace":namespace,"top_namespace":top_namespace,
+        "parent_id":parent
+    }))?);
+    let result=execute_local_pinned(module_root,policy,module,crate::dynamic_task::Role::BackupInput,
+        host,&request,timeout,module_digest)?;
+    if result["plugin"]!=module||result["direction"]!="b-in"||result["operation"]!="tree-backup-v1"||
+       result["storage_id"].as_str()!=Some(storage.as_str())||result["verified"]!=true||
+       result["id"].as_str().is_none_or(|id|!hex_digest(id))||result["entries"].as_u64().is_none(){
+        return Err("Unexpected signed tree backup receipt; reconcile before retry".into());
+    }
+    Ok(result)
+}
 /// Only pinned mounted B-In can receive the cooperative coordinator channel.
 pub fn execute_local_guarded(root:&Path,policy_path:&Path,plugin:&str,host:&Path,request:&[u8],
     timeout:Duration,expected_digest:&str,checkpoint_seconds:u64,authority:crate::lease_checkpoint::Authority)->Result<serde_json::Value>{
