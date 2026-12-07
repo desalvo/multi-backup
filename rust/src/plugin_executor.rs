@@ -26,15 +26,14 @@ fn regular_identity(identity: &Path) -> Result<std::path::PathBuf> {
 }
 
 fn supported_pair(mode: Mode, input: &str, output: &str) -> Result<()> {
-    if input=="gpfs"||output=="gpfs"{return Err("Static GPFS execution retired; use approved signed gpfs module".into());}
+    if crate::dynamic_plugins::signed_only_mounted(input)||crate::dynamic_plugins::signed_only_mounted(output){return Err("Static mounted provider execution retired; use approved signed module".into());}
     // Verify registry roles before granting the narrow preview implementation.
     plugins::plan(mode, input, output)?;
     let supported = match mode {
         Mode::Backup => output == "posix" && matches!(input,
-            "posix" | "nfs" | "smb" | "sshfs" | "webdav" |
-            "cephfs" | "glusterfs" | "lustre"),
+            "posix" | "sshfs" | "webdav" | "cephfs" | "lustre"),
         Mode::Restore => input == "posix" && matches!(output,
-            "posix"|"nfs"|"smb"|"sshfs"|"cephfs"|"glusterfs"|"lustre"),
+            "posix"|"sshfs"|"cephfs"|"lustre"),
     };
     if !supported {
         return Err(format!("No native generic executor for {input} -> {output}; operation denied").into());
@@ -223,30 +222,31 @@ mod tests {
     #[test]
     fn unimplemented_providers_refuse_execution() {
         assert!(supported_pair(Mode::Backup, "github", "posix").is_err());
-        assert!(supported_pair(Mode::Backup, "nfs", "posix").is_ok());
-        assert!(supported_pair(Mode::Backup, "smb", "posix").is_ok());
-        assert!(supported_pair(Mode::Backup, "gpfs", "posix").unwrap_err().to_string().contains("Static GPFS execution retired"));
+        for plugin in crate::dynamic_plugins::SIGNED_ONLY_MOUNTED_IDS {
+            assert!(supported_pair(Mode::Backup, plugin, "posix").unwrap_err().to_string().contains("Static mounted provider execution retired"));
+            assert!(supported_pair(Mode::Restore, "posix", plugin).unwrap_err().to_string().contains("Static mounted provider execution retired"));
+        }
         assert!(supported_pair(Mode::Backup, "sshfs", "posix").is_ok());
         assert!(supported_pair(Mode::Backup, "webdav", "posix").is_ok());
         assert!(supported_pair(Mode::Restore, "posix", "webdav").is_err());
-        for plugin in ["cephfs","glusterfs","lustre"] {
+        for plugin in ["cephfs","lustre"] {
             assert!(supported_pair(Mode::Backup,plugin,"posix").is_ok());
         }
         assert!(supported_pair(Mode::Backup, "posix", "anti-ransomware-vault").is_err());
         assert!(supported_pair(Mode::Restore, "posix", "github").is_err());
-        for plugin in ["nfs","smb","sshfs","cephfs","glusterfs","lustre"] {
+        for plugin in ["sshfs","cephfs","lustre"] {
             assert!(supported_pair(Mode::Restore,"posix",plugin).is_ok());
         }
-        assert!(supported_pair(Mode::Restore,"posix","smb").is_ok());
+        assert!(supported_pair(Mode::Restore,"posix","smb").is_err());
         assert!(supported_pair(Mode::Restore,"posix","gpfs").is_err());
         // The legacy generic restore must still fail closed for GPFS until
         // a verified NFS or SMB protocol mode is selected explicitly.
         let result=restore("posix","gpfs",Path::new("/store"),
             Path::new("/key"),"id",Path::new("/mnt/out"),None);
-        assert!(result.unwrap_err().to_string().contains("Static GPFS execution retired"));
+        assert!(result.unwrap_err().to_string().contains("Static mounted provider execution retired"));
         let explicit=restore_with_gpfs_access("posix","gpfs",Path::new("/store"),Path::new("/key"),"id",Path::new("/mnt/out"),None,Some(GpfsAccess::CesSmb));
-        assert!(explicit.unwrap_err().to_string().contains("Static GPFS execution retired"));
-        let bad=restore_with_gpfs_access("posix","smb",Path::new("/store"),
+        assert!(explicit.unwrap_err().to_string().contains("Static mounted provider execution retired"));
+        let bad=restore_with_gpfs_access("posix","sshfs",Path::new("/store"),
             Path::new("/key"),"id",Path::new("/mnt/out"),None,
             Some(GpfsAccess::CesSmb));
         assert!(bad.unwrap_err().to_string().contains("other destinations reject it"));

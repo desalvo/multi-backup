@@ -149,141 +149,25 @@ age-keygen -o "$WORK/wrong-key" >/dev/null 2>&1
 RECIPIENT=$(sed -n 's/^# public key: //p' "$KEY" | head -1)
 "$CLI" storage init --root "$STORE" --recipient "$RECIPIENT" >/dev/null
 if ! mountpoint -q "$RW"; then mount_rw; fi
-# Keep existing legacy coverage until each provider has been migrated.
-if [[ "$PLUGIN" != gpfs ]];then
-# An exact mount, but NO assertion of source consistency, must fail.
-if "$CLI" plugins backup --input "$PLUGIN" "${BACKUP_FLAGS[@]}" --output posix --source "$RO" \
-  --root "$STORE" --identity "$KEY" --label unsafe >/dev/null 2>&1; then
-  echo "FAIL: missing consistency attestation was accepted" >&2; exit 1
-fi
-"$CLI" plugins backup --input "$PLUGIN" "${BACKUP_FLAGS[@]}" --output posix --source "$RO" \
-  --root "$STORE" --identity "$KEY" --label full --namespace files \
-  --source-snapshot-attested --json > "$WORK/full.json"
-FULL=$(jq -er '.id | select(length==64)' "$WORK/full.json")
-"$CLI" storage verify --root "$STORE" --identity "$KEY" --id "$FULL" >/dev/null
-# Remount the quiescent test fixture before the next point-in-time view.
-sudo umount "$RO"
-printf 'new version\n' > "$ROOT/nested/data.txt"
-rm "$ROOT/delete.txt"
-printf 'new file\n' > "$ROOT/add.txt"
-sync
-mount_ro
-"$CLI" plugins backup --input "$PLUGIN" "${BACKUP_FLAGS[@]}" --output posix --source "$RO" \
-  --root "$STORE" --identity "$KEY" --label incremental --namespace files \
-  --mode incremental --parent "$FULL" --source-snapshot-attested \
-  --json > "$WORK/inc.json"
-INC=$(jq -er '.id | select(length==64)' "$WORK/inc.json")
-test "$INC" != "$FULL"
-"$CLI" storage verify-chain --root "$STORE" --identity "$KEY" --id "$INC" >/dev/null
-"$CLI" plugins restore --input posix --output posix --root "$STORE" \
-  --identity "$KEY" --id "$FULL" --destination "$WORK/restored-full" >/dev/null
-"$CLI" plugins restore --input posix --output posix --root "$STORE" \
-  --identity "$KEY" --id "$INC" --destination "$WORK/restored-inc" >/dev/null
-cmp <(printf 'old version\n') "$WORK/restored-full/files/nested/data.txt"
-cmp <(printf 'new version\n') "$WORK/restored-inc/files/nested/data.txt"
-test -e "$WORK/restored-full/files/delete.txt"
-test ! -e "$WORK/restored-inc/files/delete.txt"
-cmp "$ROOT/add.txt" "$WORK/restored-inc/files/add.txt"
-cmp "$ROOT/payload.bin" "$WORK/restored-full/files/payload.bin"
-cmp "$ROOT/payload.bin" "$WORK/restored-inc/files/payload.bin"
-test "$HASH" = "$(sha256sum "$WORK/restored-inc/files/payload.bin" | awk '{print $1}')"
-if "$CLI" storage verify --root "$STORE" --identity "$WORK/wrong-key" --id "$INC" >/dev/null 2>&1; then
-  echo "FAIL: unrelated private key accepted" >&2; exit 1
-fi
-if "$CLI" plugins restore --input posix --output posix --root "$STORE" \
-  --identity "$KEY" --id "$INC" --destination "$WORK/restored-inc" >/dev/null 2>&1; then
-  echo "FAIL: existing restore target overwritten" >&2; exit 1
-fi
-# Every supported remote restore, including authenticated SMB3, MUST
-# reject read-only inputs and create a NEW directory on an exact RW mount.
-if "$CLI" plugins restore --input posix --output "$PLUGIN" "${RESTORE_FLAGS[@]}" --root "$STORE" \
-  --identity "$KEY" --id "$INC" --destination "$RO/no-write" >/dev/null 2>&1; then
-  echo "FAIL: $MODE restored to read-only mount" >&2; exit 1
-fi
-if ! mountpoint -q "$RW"; then mount_rw; fi
-"$CLI" plugins probe --plugin "$PLUGIN" --mount "$RW" "${PROBE_FLAGS[@]}" --json > "$WORK/rw.json"
-test "$(jq -r .rw_mount_option "$WORK/rw.json")" = true
-"$CLI" plugins restore --input posix --output "$PLUGIN" "${RESTORE_FLAGS[@]}" --root "$STORE" \
-  --identity "$KEY" --id "$INC" --destination "$RW/new-recovery" >/dev/null
-cmp "$ROOT/add.txt" "$RW/new-recovery/files/add.txt"
-cmp "$ROOT/payload.bin" "$RW/new-recovery/files/payload.bin"
-if "$CLI" plugins restore --input posix --output "$PLUGIN" "${RESTORE_FLAGS[@]}" --root "$STORE" \
-  --identity "$KEY" --id "$INC" --destination "$RW/new-recovery" >/dev/null 2>&1; then
-  echo "FAIL: existing $MODE recovery overwritten" >&2; exit 1
-fi
-# r179 B-Out: same real NFS/CIFS/GlusterFS (GPFS-NFS/SMB compatibility) server
-MOUNT_GPFS_OUT=()
-MOUNT_GPFS_IN=()
-if [[ "$PLUGIN" == gpfs ]];then
-  MOUNT_GPFS_OUT=(--output-gpfs-access "$ACCESS")
-  MOUNT_GPFS_IN=(--input-gpfs-access "$ACCESS")
-fi
-mkdir -p "$WORK/mounted-source/nested"
-printf 'real mounted encrypted output r179\n' > "$WORK/mounted-source/nested/plain.txt"
-if "$CLI" plugins mounted-backup --output "$PLUGIN" \
-  "${MOUNT_GPFS_OUT[@]}" --mount "$RO" --source "$WORK/mounted-source" \
-  --filename r179-encrypted.tar.gz.age --recipient "$RECIPIENT" \
-  --identity "$KEY" >/dev/null 2>&1;then
-  echo "FAIL: B-Out wrote into RO mount" >&2;exit 1
-fi
-if "$CLI" plugins mounted-backup --output "$PLUGIN" \
-  "${MOUNT_GPFS_OUT[@]}" --mount "$WORK/mounted-source" --source "$WORK/mounted-source" \
-  --filename r179-encrypted.tar.gz.age --recipient "$RECIPIENT" \
-  --identity "$KEY" >/dev/null 2>&1;then
-  echo "FAIL: local directory pretended to be network mount" >&2;exit 1
-fi
-"$CLI" plugins mounted-backup --output "$PLUGIN" "${MOUNT_GPFS_OUT[@]}" \
-  --mount "$RW" --source "$WORK/mounted-source" \
-  --filename r179-encrypted.tar.gz.age --recipient "$RECIPIENT" \
-  --identity "$KEY" --json > "$WORK/bout.json"
-test "$(jq -r .verified_members "$WORK/bout.json")" -eq 2
-test "$(jq -r .create_only "$WORK/bout.json")" = true
-test -f "$RW/r179-encrypted.tar.gz.age"
-test -f "$RW/r179-encrypted.tar.gz.age.sha256"
-if "$CLI" plugins mounted-backup --output "$PLUGIN" "${MOUNT_GPFS_OUT[@]}" \
-  --mount "$RW" --source "$WORK/mounted-source" \
-  --filename r179-encrypted.tar.gz.age --recipient "$RECIPIENT" \
-  --identity "$KEY" >/dev/null 2>&1;then
-  echo "FAIL: B-Out overwrote encrypted archive" >&2;exit 1
-fi
-"$CLI" plugins mounted-restore --input "$PLUGIN" "${MOUNT_GPFS_IN[@]}" \
-  --mount "$RW" --filename r179-encrypted.tar.gz.age \
-  --identity "$KEY" --destination "$WORK/mounted-restored" >/dev/null
-cmp "$WORK/mounted-source/nested/plain.txt" \
-  "$WORK/mounted-restored/multi-backup/mounted-output/nested/plain.txt"
-if "$CLI" plugins mounted-restore --input "$PLUGIN" "${MOUNT_GPFS_IN[@]}" \
-  --mount "$RW" --filename r179-encrypted.tar.gz.age \
-  --identity "$WORK/wrong-key" --destination "$WORK/mounted-wrong-key" >/dev/null 2>&1;then
-  echo "FAIL: B-Out accepted wrong age identity" >&2;exit 1
-fi
-if "$CLI" plugins mounted-restore --input "$PLUGIN" "${MOUNT_GPFS_IN[@]}" \
-  --mount "$RW" --filename r179-encrypted.tar.gz.age \
-  --identity "$KEY" --destination "$WORK/mounted-restored" >/dev/null 2>&1;then
-  echo "FAIL: B-Out overwrote recovered directory" >&2;exit 1
-fi
-echo "PASS: real $MODE mounted encrypted B-Out, sidecar, age readback and create-only recovery"
-echo "PASS: genuine $MODE through $PROTOCOL server+kernel/FUSE, Rust FULL/INC age encrypted verification and byte-identical recovery"
-if [[ "$PLUGIN" == gpfs ]];then
- echo "SCOPE: NFS/SMB client protocol only; NO IBM Storage Scale CES/native GPFS qualified"
-fi
-echo "NOT CERTIFIED: snapshot orchestration, complete ACL/xattr/UID/GID/mtime, network failover or production fencing"
-else
- # The retired static GPFS route must be terminal, even with genuine mounts,
- # valid credentials and explicit protocol/consistency flags.
- if "$CLI" plugins backup --input gpfs "${BACKUP_FLAGS[@]}" --output posix --source "$RO" \
-   --root "$STORE" --identity "$KEY" --label retired --source-snapshot-attested >"$WORK/retired-b-in.log" 2>&1;then
-  echo 'FAIL retired GPFS B-In accepted';exit 1
+# Retired provider routes deny even real mounts and valid credentials.
+deny_static(){
+ local output="$1";shift
+ if "$CLI" "$@" >"$WORK/$output.log" 2>&1;then
+  echo "FAIL retired $PLUGIN static route $output accepted";exit 1
  fi
- mkdir -m 700 "$WORK/retired-source"
- printf 'must not publish\n' > "$WORK/retired-source/proof"
- if "$CLI" plugins mounted-backup --output gpfs "${RESTORE_FLAGS[@]}" --mount "$RW" --source "$WORK/retired-source" \
-   --filename retired.tar.gz.age --recipient "$RECIPIENT" --identity "$KEY" >"$WORK/retired-b-out.log" 2>&1;then
-  echo 'FAIL retired GPFS B-Out accepted';exit 1
- fi
- test ! -e "$RW/retired.tar.gz.age"
- test ! -e "$RW/retired.tar.gz.age.sha256"
- echo 'PASS retired static GPFS B-In and B-Out denied on real mounts; signed positives follow'
-fi
+ grep -qi 'static mounted.*retired' "$WORK/$output.log"
+}
+deny_static retired-b-in plugins backup --input "$PLUGIN" "${BACKUP_FLAGS[@]}" --output posix --source "$RO" \
+ --root "$STORE" --identity "$KEY" --label retired --source-snapshot-attested
+mkdir -m 700 "$WORK/retired-source"
+printf 'must not publish\n' > "$WORK/retired-source/proof"
+deny_static retired-b-out plugins mounted-backup --output "$PLUGIN" "${RESTORE_FLAGS[@]}" --mount "$RW" \
+ --source "$WORK/retired-source" --filename retired.tar.gz.age --recipient "$RECIPIENT" --identity "$KEY"
+test ! -e "$RW/retired.tar.gz.age"
+test ! -e "$RW/retired.tar.gz.age.sha256"
+deny_static retired-metadata-in plugins metadata-snapshot-backup --input "$PLUGIN" --source "$RO" \
+ --root "$STORE" --identity "$KEY" --label retired --source-snapshot-attested
+echo "PASS $PLUGIN static B-In, B-Out and PAX B-In denied; signed positives follow"
 
 bash scripts/ci/mounted-family-roundtrip.sh "$PLUGIN" "$RO" "$RW" "$WORK" "$KEY" "$ROOT/payload.bin"
 
@@ -337,6 +221,9 @@ tree_profile "$RO" backup-read "$TREE/ro.json"
 mb_task b-in "$(tree_backup "$TREE/ro.json" "$T1")" > "$WORK/tree-second.json"
 T2=$(jq -er '.id | select(length==64)' "$WORK/tree-second.json")
 test "$T1" != "$T2"
+deny_static retired-r-out plugins restore --input posix --output "$PLUGIN" "${RESTORE_FLAGS[@]}" \
+ --root "$TREE/store" --identity "$TREE/key" --id "$T2" --destination "$RW/retired-recovery"
+test ! -e "$RW/retired-recovery"
 "$CLI" storage verify-chain --root "$TREE/store" --identity "$TREE/key" --id "$T2" >/dev/null
 # Independently recover the signed backup locally to verify content, not
 # just a receipt or a synthetic filesystem type.
@@ -350,6 +237,22 @@ test ! -e "$WORK/tree-second-local/files/signed-tree-deleted.txt"
 cmp "$RW/signed-tree-added.txt" "$WORK/tree-second-local/files/signed-tree-added.txt"
 cmp "$RW/payload.bin" "$WORK/tree-second-local/files/payload.bin"
 echo "PASS signed $MODE genuine remote full/incremental tree B-In with independent content recovery"
+# Typed PAX signed byte roundtrip, not universal remote ACL certification.
+if [[ "$PLUGIN" != gpfs ]];then
+ META_REQ=$(jq -n --arg p "$TREE/ro.json" --arg r "$TREE/store" --arg i "$TREE/key" --arg sid "$SID" '{operation:"metadata-backup-v1",profile:$p,root:$r,identity:$i,storage_id:$sid,label:"signed remote PAX"}')
+ mb_task b-in "$META_REQ" > "$WORK/pax-backup.json"
+ PAX_ID=$(jq -er '.backup_id | select(length==64)' "$WORK/pax-backup.json")
+ deny_static retired-metadata-out plugins metadata-snapshot-restore --output "$PLUGIN" --root "$TREE/store" --identity "$TREE/key" --id "$PAX_ID" --destination "$RW/retired-pax"
+ test ! -e "$RW/retired-pax"
+ PAX_NAME=restored-signed-pax
+ PAX_REQ=$(jq -n --arg p "$TREE/rw.json" --arg r "$TREE/store" --arg i "$TREE/key" --arg sid "$SID" --arg b "$PAX_ID" --arg n "$PAX_NAME" --arg c "NEW-METADATA:$PLUGIN:$(findmnt -rn --mountpoint "$RW" -o ID):$PAX_ID:$PAX_NAME" '{operation:"metadata-restore-v1",profile:$p,root:$r,identity:$i,storage_id:$sid,backup_id:$b,filename:$n,confirm:$c,publication:"auto",exclusive_writer_attested:true}')
+ mb_task r-out "$PAX_REQ" > "$WORK/pax-restore.json"
+ jq -e '.verified and .create_only' "$WORK/pax-restore.json"
+ cmp "$RW/payload.bin" "$RW/$PAX_NAME/payload.bin"
+ cmp "$RW/signed-tree-proof.txt" "$RW/$PAX_NAME/signed-tree-proof.txt"
+ if mb_task r-out "$PAX_REQ" >/dev/null 2>&1;then echo 'FAIL duplicate PAX restore';exit 1;fi
+ echo "PASS signed $PLUGIN typed PAX remote roundtrip and duplicate denial; complete ACL/xattr qualification not claimed"
+fi
 # Some real filesystem clients do not implement RENAME_NOREPLACE. Probe
 # actual kernel semantics on *disposable* empty dirs. Never downgrade to
 # overwrite-capable rename, and never label unsupported R-Out as PASS.
@@ -474,6 +377,8 @@ echo 'SCOPE: reserved mode is not atomic whole-tree visibility; marker required,
   local target="$1" key="$2" digest="$3"
   jq -n --arg p "$TREE/archive-read.json" --arg k "$key" --arg stage "$TREE/cipher-stage" --arg a "$ARCHIVE" --arg d "$target" --arg sha "$digest" --arg c "NEW-MOUNT-RECOVERY:$PLUGIN:$READ_ID:$target" --argjson bytes "$BYTES" '{operation:"archive-recover-v1",profile:$p,identity:$k,stage_root:$stage,destination:$d,filename:$a,expected_sha256:$sha,expected_bytes:$bytes,confirm:$c}'
  }
+ deny_static retired-r-in plugins mounted-restore --input "$PLUGIN" "${BACKUP_FLAGS[@]}" --mount "$RO" --filename "$ARCHIVE" --identity "$TREE/key" --destination "$TREE/recovery/retired"
+ test ! -e "$TREE/recovery/retired"
  DEST="$TREE/recovery/new"
  mb_task r-in "$(recover_signed_archive "$DEST" "$TREE/key" "$SHA")" > "$WORK/signed-recovery.json"
  cmp "$TREE/archive-source/nested/proof" "$DEST/multi-backup/mounted-output/nested/proof"

@@ -16,7 +16,7 @@ pub struct Receipt{
     pub snapshot_consistency_attested:bool
 }
 fn supported(provider:&str)->bool{
-    matches!(provider,"cephfs"|"lustre"|"nfs"|"smb"|"glusterfs"|"sshfs")
+    matches!(provider,"cephfs"|"lustre"|"sshfs")
 }
 fn ordinary_dir(path:&Path)->Result<std::path::PathBuf>{
     if !path.is_absolute(){return Err("Metadata snapshot directory must be absolute".into());}
@@ -38,6 +38,7 @@ fn require_mount(provider:&str,mount:&Path,rw:bool)->Result<()>{
 }
 pub fn backup(provider:&str,source:&Path,store_root:&Path,key:&Path,
               label:&str,snapshot_attested:bool)->Result<Receipt>{
+    if crate::dynamic_plugins::signed_only_mounted(provider){return Err("Static mounted metadata execution retired; use approved signed module".into());}
     if !snapshot_attested{return Err("Metadata snapshot must be independently attested".into());}
     if label.is_empty()||label.len()>256{return Err("Invalid metadata backup label".into());}
     let source=ordinary_dir(source)?;
@@ -172,6 +173,7 @@ fn publish_new(_source:&Path,_target:&Path)->Result<()>{
 }
 pub fn restore_new(provider:&str,root:&Path,key:&Path,id:&str,destination:&Path)
                   ->Result<Receipt>{
+    if crate::dynamic_plugins::signed_only_mounted(provider){return Err("Static mounted metadata execution retired; use approved signed module".into());}
     if !destination.is_absolute()||fs::symlink_metadata(destination).is_ok(){
         return Err("Metadata restore requires a NEW absolute destination".into());
     }

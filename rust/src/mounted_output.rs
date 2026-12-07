@@ -7,7 +7,7 @@ use std::{fs::{self,File,OpenOptions},io::{Read,Write},path::{Path,PathBuf}};
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 
 const MOUNTED: &[&str]=&[
-    "nfs","smb","webdav","cephfs","glusterfs","lustre","sshfs"
+    "webdav","cephfs","lustre","sshfs"
 ];
 
 #[derive(Debug,Clone,Serialize)]
@@ -31,7 +31,7 @@ fn validate_filename(name:&str)->Result<()> {
     Ok(())
 }
 fn exact_mount(plugin:&str, root:&Path,access:Option<GpfsAccess>,write:bool)->Result<PathBuf>{
-    if plugin=="gpfs"{return Err("Static GPFS execution retired; use approved signed gpfs module".into());}
+    if crate::dynamic_plugins::signed_only_mounted(plugin){return Err("Static mounted provider execution retired; use approved signed module".into());}
     if !MOUNTED.contains(&plugin) {return Err("No mounted-output adapter for this provider".into());}
     let meta=fs::symlink_metadata(root)?;
     if !meta.is_dir() || meta.file_type().is_symlink() {

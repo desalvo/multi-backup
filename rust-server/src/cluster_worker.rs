@@ -92,7 +92,7 @@ pub(crate) fn run(lease:&Lease,live:&dyn Fn(bool)->Result<(),String>,recovery:Op
        !profile.identity.is_absolute(){
         return Err("Cluster filesystem paths must be absolute".into());
     }
-    if lease.plugin_id=="gpfs"{return Err("Static GPFS execution retired; signed cluster provision required".into());}
+    if multi_backup_core::dynamic_plugins::signed_only_mounted(&lease.plugin_id){return Err("Static mounted execution retired; signed cluster provision required".into());}
     if profile.signed.is_some(){return Err("Signed cluster task requires owned coordinator guard; no static fallback".into());}
     let access=profile.gpfs_access.as_deref().map(GpfsAccess::parse)
         .transpose()?;
@@ -210,7 +210,7 @@ fn run_signed(lease:&Lease,live:multi_backup_core::lease_checkpoint::Authority,r
         "replica_lease_attempt":lease.attempts,"signed_worker":true}))
 }
 fn route(lease:&Lease,guard:multi_backup_core::lease_checkpoint::Authority,recovery:Option<(&RecoveryContext,bool)>)->Res<Value>{
-    if lease.plugin_id=="gpfs"||lease.spec.get("signed").is_some(){run_signed(lease,guard,recovery)}
+    if multi_backup_core::dynamic_plugins::signed_only_mounted(&lease.plugin_id)||lease.spec.get("signed").is_some(){run_signed(lease,guard,recovery)}
     else{run(lease,&*guard,recovery)}
 }
 fn execute(db:Database,replica:String,lease:Lease,recovery:Option<RecoveryContext>){
@@ -269,7 +269,7 @@ fn execute(db:Database,replica:String,lease:Lease,recovery:Option<RecoveryContex
     // A signed provider error may follow an externally visible manifest.
     // Leave the fenced running record for expired-lease quarantine rather
     // than record an ordinary failed job that an operator might retry.
-    if (lease.plugin_id=="gpfs"||lease.spec.get("signed").is_some())&&result.is_err(){
+    if (multi_backup_core::dynamic_plugins::signed_only_mounted(&lease.plugin_id)||lease.spec.get("signed").is_some())&&result.is_err(){
         eprintln!("Signed cluster job {} requires reconciliation; no automatic retry",lease.job_id);
         return;
     }
@@ -380,6 +380,14 @@ mod tests{
             spec:json!({"source":"/missing","store":"/missing","identity":"/missing/key","label":"test","signed":null}),
             limits:serde_json::to_value(ExecutionLimits::default()).unwrap(),token:"t".into(),attempts:1};
         assert!(route(&lease,Arc::new(|_|Ok(())),None).unwrap_err().to_string().contains("Missing signed"));
+    }
+    #[test]fn retired_mounted_providers_cannot_fall_back_without_signed_provision(){
+        for plugin in multi_backup_core::dynamic_plugins::SIGNED_ONLY_MOUNTED_IDS{
+            let lease=Lease{job_id:"j1".into(),plugin_id:(*plugin).into(),storage_id:"s".into(),source_transport:"server_local".into(),
+                spec:json!({"source":"/missing","store":"/missing","identity":"/missing/key","label":"test"}),
+                limits:serde_json::to_value(ExecutionLimits::default()).unwrap(),token:"t".into(),attempts:1};
+            assert!(route(&lease,Arc::new(|_|Ok(())),None).unwrap_err().to_string().contains("Missing signed"));
+        }
     }
     #[test]fn nonlocal_and_unsupported_work_is_denied(){
         let make=|plugin:&str,transport:&str|Lease{

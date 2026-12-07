@@ -134,3 +134,7 @@ EN: Explicit exclusive-writer reserved directory for signed PAX recovery, siblin
 ## r467 — GPFS signed-only / GPFS solo firmato
 
 EN: GPFS CES-protocol operations require installed signed module and exact profile. Legacy schedules migrate to pinned signed tasks; cluster requires guarded signed provision. Old CLI verbs require --signed-request and explicit runtime. NFS/SMB compatibility lab retains signed data tests and adds full archive roundtrip. No native IBM qualification. IT: GPFS via CES richiede modulo firmato e profilo esatto. Scheduler legacy da migrare, cluster richiede checkpoint firmati. CLI storica con --signed-request e runtime esplicito. Test compatibilità NFS/SMB con roundtrip archivio completo; nessuna qualifica IBM nativa.
+
+## r469 — NFS/SMB/GlusterFS signed-only / solo moduli firmati
+
+EN: New mounted tasks require installed approved module and exact profile; migrate legacy schedules to pinned signed tasks and cluster jobs to guarded provision. PAX typed backup/restore remains signed and fail-closed; full remote metadata qualification pending. IT: task montati tramite modulo approvato e profilo esatto; migrare scheduler e cluster alle modalità firmate e con lease. PAX tipizzato senza fallback; qualifica metadati remoti non ancora completata.

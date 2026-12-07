@@ -40,7 +40,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y age jq openssl
+          sudo apt-get install -y age jq openssl libarchive-tools acl attr
           case "${{ matrix.protocol }}" in
             nfs|gpfs-nfs-compat) sudo apt-get install -y nfs-kernel-server nfs-common rpcbind ;;
             smb|gpfs-smb-compat) sudo apt-get install -y samba smbclient cifs-utils ;;

@@ -1,3 +1,9 @@
+## r469 — retire NFS, SMB and GlusterFS static mounted bridges on development branch
+
+- Central signed-only mounted provider policy covers GPFS, NFS, SMB and GlusterFS. Deny former generic, mounted archive, typed metadata and scheduler routes; cluster requires guarded signed provision and never falls back. Read-only planning and mount probes remain.
+- Genuine network protocol lab now exercises signed FULL/INC, exact-file and encrypted archive operations, plus typed PAX byte roundtrip and duplicate denial on the three newly retired providers. Old execution routes must explicitly reject. No claim of comprehensive remote metadata fidelity, physical fencing or production qualification.
+- r468 repairs GPFS lab shell flow and expands signed archive fixture. r469 structural target 74/90 static-free, 16 bridges; 280/284 admitted roles. Exact CI pending; no READY/production promotion or release. Source-bound document evidence requires regeneration.
+
 ## r467 — retire GPFS static bridge on development branch
 
 - GPFS provider-specific generic backup/restore and mounted archive entry points deny before provider I/O; unsupported legacy GPFS metadata remains denied. Legacy GPFS schedule requires pinned signed task; cluster always routes GPFS through guarded signed provision, no fallback. Planning/protocol probes retained read-only. Signed GPFS four data roles unchanged; exact GPFS CES NFS/SMB profile required. Historical six CLI verbs use explicit --signed-request and runtime flags.
