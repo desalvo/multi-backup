@@ -143,14 +143,19 @@ test "$(jq -r .rw_mount_option "$WORK/mount.json")" = false
 # Require actual source readability, not just a plausible fs type.
 stat "$RO/nested/data.txt"
 head -c 1 "$RO/nested/data.txt" >/dev/null
+# Initialize shared fixtures even when the legacy provider dispatcher is retired.
+age-keygen -o "$KEY" >/dev/null 2>&1
+age-keygen -o "$WORK/wrong-key" >/dev/null 2>&1
+RECIPIENT=$(sed -n 's/^# public key: //p' "$KEY" | head -1)
+"$CLI" storage init --root "$STORE" --recipient "$RECIPIENT" >/dev/null
+if ! mountpoint -q "$RW"; then mount_rw; fi
+# Keep existing legacy coverage until each provider has been migrated.
+if [[ "$PLUGIN" != gpfs ]];then
 # An exact mount, but NO assertion of source consistency, must fail.
 if "$CLI" plugins backup --input "$PLUGIN" "${BACKUP_FLAGS[@]}" --output posix --source "$RO" \
   --root "$STORE" --identity "$KEY" --label unsafe >/dev/null 2>&1; then
   echo "FAIL: missing consistency attestation was accepted" >&2; exit 1
 fi
-age-keygen -o "$KEY" >/dev/null 2>&1
-RECIPIENT=$(sed -n 's/^# public key: //p' "$KEY" | head -1)
-"$CLI" storage init --root "$STORE" --recipient "$RECIPIENT" >/dev/null
 "$CLI" plugins backup --input "$PLUGIN" "${BACKUP_FLAGS[@]}" --output posix --source "$RO" \
   --root "$STORE" --identity "$KEY" --label full --namespace files \
   --source-snapshot-attested --json > "$WORK/full.json"
@@ -182,7 +187,6 @@ cmp "$ROOT/add.txt" "$WORK/restored-inc/files/add.txt"
 cmp "$ROOT/payload.bin" "$WORK/restored-full/files/payload.bin"
 cmp "$ROOT/payload.bin" "$WORK/restored-inc/files/payload.bin"
 test "$HASH" = "$(sha256sum "$WORK/restored-inc/files/payload.bin" | awk '{print $1}')"
-age-keygen -o "$WORK/wrong-key" >/dev/null 2>&1
 if "$CLI" storage verify --root "$STORE" --identity "$WORK/wrong-key" --id "$INC" >/dev/null 2>&1; then
   echo "FAIL: unrelated private key accepted" >&2; exit 1
 fi
@@ -263,6 +267,22 @@ if [[ "$PLUGIN" == gpfs ]];then
  echo "SCOPE: NFS/SMB client protocol only; NO IBM Storage Scale CES/native GPFS qualified"
 fi
 echo "NOT CERTIFIED: snapshot orchestration, complete ACL/xattr/UID/GID/mtime, network failover or production fencing"
+else
+ # The retired static GPFS route must be terminal, even with genuine mounts,
+ # valid credentials and explicit protocol/consistency flags.
+ if "$CLI" plugins backup --input gpfs "${BACKUP_FLAGS[@]}" --output posix --source "$RO" \
+   --root "$STORE" --identity "$KEY" --label retired --source-snapshot-attested >"$WORK/retired-b-in.log" 2>&1;then
+  echo 'FAIL retired GPFS B-In accepted';exit 1
+ fi
+ mkdir -m 700 "$WORK/retired-source"
+ printf 'must not publish\n' > "$WORK/retired-source/proof"
+ if "$CLI" plugins mounted-backup --output gpfs "${RESTORE_FLAGS[@]}" --mount "$RW" --source "$WORK/retired-source" \
+   --filename retired.tar.gz.age --recipient "$RECIPIENT" --identity "$KEY" >"$WORK/retired-b-out.log" 2>&1;then
+  echo 'FAIL retired GPFS B-Out accepted';exit 1
+ fi
+ test ! -e "$RW/retired.tar.gz.age"
+ test ! -e "$RW/retired.tar.gz.age.sha256"
+ echo 'PASS retired static GPFS B-In and B-Out denied on real mounts; signed positives follow'
 fi
 
 bash scripts/ci/mounted-family-roundtrip.sh "$PLUGIN" "$RO" "$RW" "$WORK" "$KEY" "$ROOT/payload.bin"
@@ -299,6 +319,7 @@ tree_restore(){
 # Fresh deterministic generation. Remount to eliminate cached reads.
 sudo umount "$RO"
 printf 'signed generation one\n' > "$RW/signed-tree-proof.txt"
+printf 'signed deleted generation one\n' > "$RW/signed-tree-deleted.txt"
 sync
 mount_ro
 tree_profile "$RO" backup-read "$TREE/ro.json"
@@ -309,6 +330,7 @@ T1=$(jq -er '.id | select(length==64)' "$WORK/tree-first.json")
 sudo umount "$RO"
 printf 'signed generation two\n' > "$RW/signed-tree-proof.txt"
 printf 'signed second only\n' > "$RW/signed-tree-added.txt"
+rm "$RW/signed-tree-deleted.txt"
 sync
 mount_ro
 tree_profile "$RO" backup-read "$TREE/ro.json"
@@ -323,6 +345,8 @@ test "$T1" != "$T2"
 printf 'signed generation one\n' | cmp - "$WORK/tree-first-local/files/signed-tree-proof.txt"
 printf 'signed generation two\n' | cmp - "$WORK/tree-second-local/files/signed-tree-proof.txt"
 test ! -e "$WORK/tree-first-local/files/signed-tree-added.txt"
+printf 'signed deleted generation one\n' | cmp - "$WORK/tree-first-local/files/signed-tree-deleted.txt"
+test ! -e "$WORK/tree-second-local/files/signed-tree-deleted.txt"
 cmp "$RW/signed-tree-added.txt" "$WORK/tree-second-local/files/signed-tree-added.txt"
 cmp "$RW/payload.bin" "$WORK/tree-second-local/files/payload.bin"
 echo "PASS signed $MODE genuine remote full/incremental tree B-In with independent content recovery"
@@ -422,37 +446,42 @@ fi
 echo "PASS signed $MODE genuine remote tree R-Out, auto=$EXPECT and exclusive reserved publication; independent content and collision checks"
 echo 'SCOPE: reserved mode is not atomic whole-tree visibility; marker required, incomplete targets retained; no unsafe rename fallback'
 
-# Replace the former GPFS full archive paths with positive exact signed
-# operations on the same real NFS/SMB server. No IBM CES/native claim.
-if [ "$PLUGIN" = gpfs ];then
+# Exercise full signed ciphertext archives on all genuine mounted protocols.
+# GPFS remains a CES-client protocol compatibility fixture, not native IBM.
+(
  mkdir -m 700 "$TREE/archive-source" "$TREE/cipher-stage" "$TREE/recovery"
  mkdir -m 700 "$TREE/archive-source/nested"
- printf 'signed GPFS CES protocol full archive\n' > "$TREE/archive-source/nested/proof"
+ printf 'signed %s full archive\n' "$PLUGIN" > "$TREE/archive-source/nested/proof"
  tree_profile "$RW" archive-write "$TREE/archive-write.json"
  MOUNT_ID=$(findmnt -rn --mountpoint "$RW" -o ID)
- ARCHIVE=gpfs-signed-full.tar.gz.age
- REQ=$(jq -n --arg p "$TREE/archive-write.json" --arg s "$TREE/archive-source" --arg k "$TREE/key" --arg stage "$TREE/cipher-stage" --arg a "$ARCHIVE" --arg r "$RECIPIENT" --arg c "NEW-MOUNT-ARCHIVE:gpfs:$MOUNT_ID:$ARCHIVE" '{operation:"archive-backup-v1",profile:$p,source:$s,identity:$k,stage_root:$stage,filename:$a,recipient:$r,confirm:$c,source_snapshot_attested:true,exclusive_writer_attested:true}')
- mb_task b-out "$REQ" > "$WORK/gpfs-archive.json"
- jq -e '.encrypted and .verified and .create_only and .verified_members==2' "$WORK/gpfs-archive.json"
+ ARCHIVE="$PLUGIN-signed-full.tar.gz.age"
+ REQ=$(jq -n --arg p "$TREE/archive-write.json" --arg s "$TREE/archive-source" --arg k "$TREE/key" --arg stage "$TREE/cipher-stage" --arg a "$ARCHIVE" --arg r "$RECIPIENT" --arg c "NEW-MOUNT-ARCHIVE:$PLUGIN:$MOUNT_ID:$ARCHIVE" '{operation:"archive-backup-v1",profile:$p,source:$s,identity:$k,stage_root:$stage,filename:$a,recipient:$r,confirm:$c,source_snapshot_attested:true,exclusive_writer_attested:true}')
+ if mb_task b-out "$(jq '.exclusive_writer_attested=false' <<<"$REQ")" >/dev/null 2>&1;then
+  echo 'FAIL unsigned exclusive-writer attestation accepted';exit 1
+ fi
+ test ! -e "$RW/$ARCHIVE"
+ mb_task b-out "$REQ" > "$WORK/signed-archive.json"
+ jq -e '.encrypted and .verified and .create_only and .verified_members==2' "$WORK/signed-archive.json"
  SHA=$(sha256sum "$RW/$ARCHIVE"|cut -d' ' -f1);BYTES=$(stat -c %s "$RW/$ARCHIVE")
- test "$SHA" = "$(jq -er .sha256 "$WORK/gpfs-archive.json")"
+ test "$SHA" = "$(jq -er .sha256 "$WORK/signed-archive.json")"
  test "$SHA" = "$(cut -d' ' -f1 "$RW/$ARCHIVE.sha256")"
- if mb_task b-out "$REQ" >/dev/null 2>&1;then echo 'FAIL signed GPFS archive overwrite';exit 1;fi
+ if mb_task b-out "$REQ" >/dev/null 2>&1;then echo 'FAIL signed archive overwrite';exit 1;fi
  sudo umount "$RO";sync;mount_ro
  tree_profile "$RO" recovery-read "$TREE/archive-read.tmp"
  jq '.snapshot_attested=true' "$TREE/archive-read.tmp" > "$TREE/archive-read.json"
  READ_ID=$(findmnt -rn --mountpoint "$RO" -o ID)
- recover_gpfs(){
+ recover_signed_archive(){
   local target="$1" key="$2" digest="$3"
-  jq -n --arg p "$TREE/archive-read.json" --arg k "$key" --arg stage "$TREE/cipher-stage" --arg a "$ARCHIVE" --arg d "$target" --arg sha "$digest" --arg c "NEW-MOUNT-RECOVERY:gpfs:$READ_ID:$target" --argjson bytes "$BYTES" '{operation:"archive-recover-v1",profile:$p,identity:$k,stage_root:$stage,destination:$d,filename:$a,expected_sha256:$sha,expected_bytes:$bytes,confirm:$c}'
+  jq -n --arg p "$TREE/archive-read.json" --arg k "$key" --arg stage "$TREE/cipher-stage" --arg a "$ARCHIVE" --arg d "$target" --arg sha "$digest" --arg c "NEW-MOUNT-RECOVERY:$PLUGIN:$READ_ID:$target" --argjson bytes "$BYTES" '{operation:"archive-recover-v1",profile:$p,identity:$k,stage_root:$stage,destination:$d,filename:$a,expected_sha256:$sha,expected_bytes:$bytes,confirm:$c}'
  }
  DEST="$TREE/recovery/new"
- mb_task r-in "$(recover_gpfs "$DEST" "$TREE/key" "$SHA")" > "$WORK/gpfs-recovery.json"
+ mb_task r-in "$(recover_signed_archive "$DEST" "$TREE/key" "$SHA")" > "$WORK/signed-recovery.json"
  cmp "$TREE/archive-source/nested/proof" "$DEST/multi-backup/mounted-output/nested/proof"
- if mb_task r-in "$(recover_gpfs "$DEST" "$TREE/key" "$SHA")" >/dev/null 2>&1;then echo 'FAIL signed GPFS duplicate recovery';exit 1;fi
- if mb_task r-in "$(recover_gpfs "$TREE/recovery/wrong" "$WORK/wrong-key" "$SHA")" >/dev/null 2>&1;then echo 'FAIL signed GPFS wrong key';exit 1;fi
+ if mb_task r-in "$(recover_signed_archive "$DEST" "$TREE/key" "$SHA")" >/dev/null 2>&1;then echo 'FAIL signed duplicate recovery';exit 1;fi
+ if mb_task r-in "$(recover_signed_archive "$TREE/recovery/wrong" "$WORK/wrong-key" "$SHA")" >/dev/null 2>&1;then echo 'FAIL signed wrong key';exit 1;fi
  test ! -e "$TREE/recovery/wrong"
- if mb_task r-in "$(recover_gpfs "$TREE/recovery/bad" "$TREE/key" "$(printf '%064d' 0)")" >/dev/null 2>&1;then echo 'FAIL signed GPFS wrong digest';exit 1;fi
+ if mb_task r-in "$(recover_signed_archive "$TREE/recovery/bad" "$TREE/key" "$(printf '%064d' 0)")" >/dev/null 2>&1;then echo 'FAIL signed wrong digest';exit 1;fi
  test ! -e "$TREE/recovery/bad"
- echo 'PASS signed GPFS CES-protocol full archive roundtrip, checksum/bytes and duplicate/wrong-key/wrong-digest denial; no IBM native claim'
-fi
+ echo "PASS signed $MODE full archive roundtrip, checksum/bytes and duplicate/wrong-key/wrong-digest denial"
+ if [[ "$PLUGIN" == gpfs ]];then echo 'SCOPE: CES-protocol compatibility, no IBM native claim';fi
+)
