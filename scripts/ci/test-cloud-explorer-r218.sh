@@ -7,7 +7,7 @@ test -x "$BIN"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 chmod 700 "$TMP"
-mkdir -p "$TMP/mock/dropbox/Backup" "$TMP/mock/nextcloud/Progetti" \
+mkdir -p "$TMP/mock/dropbox/Backup" "$TMP/mock/onedrive/Progetti" \
          "$TMP/mock/icloud/Documenti" "$TMP/bin" "$TMP/private"
 chmod 700 "$TMP/private"
 cat > "$TMP/bin/rclone" <<'PY'
@@ -23,7 +23,7 @@ command=args.pop(0)
 root=pathlib.Path(os.environ["FAKE_CLOUD_ROOT"])
 def locate(arg):
     provider,sep,path=arg.partition(":")
-    assert sep and provider in {"dropbox","nextcloud","icloud","google-drive"}
+    assert sep and provider in {"dropbox","onedrive","icloud","google-drive"}
     assert ".." not in path.split("/")
     return root/provider/path
 if command=="lsjson":
@@ -65,24 +65,33 @@ type=drive
 [icloud]
 type=iclouddrive
 service=drive
+[onedrive]
+type=onedrive
+[owncloud]
+type=webdav
+vendor=owncloud
 [nextcloud]
 type=webdav
 vendor=nextcloud
 CFG
 chmod 600 "$TMP/private/rclone.conf"
-echo 'Test data for real native cloud adapter.' > "$TMP/mock/nextcloud/Progetti/readme.txt"
+for provider in owncloud nextcloud;do
+ if "$BIN" plugins cloud-list --provider "$provider" --config "$TMP/private/rclone.conf" --json > "$TMP/private/retired-$provider.log" 2>&1;then echo 'FAIL static vendor explorer';exit 1;fi
+ grep -qi 'static cloud DAV execution retired' "$TMP/private/retired-$provider.log"
+done
+echo 'Test data for real native cloud adapter.' > "$TMP/mock/onedrive/Progetti/readme.txt"
 echo 'Cloud Drive upload' > "$TMP/private/upload.txt"
-"$BIN" plugins cloud-list --provider nextcloud --config "$TMP/private/rclone.conf" \
+"$BIN" plugins cloud-list --provider onedrive --config "$TMP/private/rclone.conf" \
   --directory Progetti --json > "$TMP/private/list.json"
 python3 - "$TMP/private/list.json" <<'PY'
 import json,sys
 data=json.load(open(sys.argv[1]))
-assert data["provider"]=="nextcloud"
+assert data["provider"]=="onedrive"
 assert data["entries"][0]["name"]=="readme.txt"
 PY
-"$BIN" plugins cloud-download --provider nextcloud --config "$TMP/private/rclone.conf" \
+"$BIN" plugins cloud-download --provider onedrive --config "$TMP/private/rclone.conf" \
   --path Progetti/readme.txt --destination "$TMP/private/download.txt" --json >/dev/null
-cmp "$TMP/private/download.txt" "$TMP/mock/nextcloud/Progetti/readme.txt"
+cmp "$TMP/private/download.txt" "$TMP/mock/onedrive/Progetti/readme.txt"
 "$BIN" plugins cloud-upload --provider dropbox --config "$TMP/private/rclone.conf" \
   --directory Backup --file "$TMP/private/upload.txt" --json > "$TMP/private/receipt.json"
 python3 - "$TMP" <<'PY'
@@ -94,7 +103,7 @@ assert item["new_path"].startswith("Backup/mb-new-")
 raw=(root/"mock/dropbox"/item["new_path"]).read_bytes()
 assert raw==(root/"private/upload.txt").read_bytes()
 PY
-if "$BIN" plugins cloud-list --provider nextcloud --config "$TMP/private/rclone.conf" \
+if "$BIN" plugins cloud-list --provider onedrive --config "$TMP/private/rclone.conf" \
     --directory ../root --json >/dev/null 2>&1; then
   echo 'ERROR cloud traversal accepted' >&2; exit 1
 fi
@@ -102,19 +111,19 @@ if "$BIN" plugins cloud-list --provider local --config "$TMP/private/rclone.conf
     --json >/dev/null 2>&1; then
   echo 'ERROR local backend masquerading as cloud' >&2; exit 1
 fi
-HASH="$(sha256sum "$TMP/mock/nextcloud/Progetti/readme.txt" | awk '{print $1}')"
-if "$BIN" plugins cloud-delete --provider nextcloud --config "$TMP/private/rclone.conf" \
+HASH="$(sha256sum "$TMP/mock/onedrive/Progetti/readme.txt" | awk '{print $1}')"
+if "$BIN" plugins cloud-delete --provider onedrive --config "$TMP/private/rclone.conf" \
     --path Progetti/readme.txt --expected-sha256 "$HASH" --confirm WRONG >/dev/null 2>&1; then
   echo 'ERROR delete without explicit confirmation accepted' >&2; exit 1
 fi
-test -f "$TMP/mock/nextcloud/Progetti/readme.txt"
-"$BIN" plugins cloud-delete --provider nextcloud --config "$TMP/private/rclone.conf" \
+test -f "$TMP/mock/onedrive/Progetti/readme.txt"
+"$BIN" plugins cloud-delete --provider onedrive --config "$TMP/private/rclone.conf" \
     --path Progetti/readme.txt --expected-sha256 "$HASH" \
-    --confirm DELETE:nextcloud:Progetti/readme.txt --json >/dev/null
-test ! -e "$TMP/mock/nextcloud/Progetti/readme.txt"
+    --confirm DELETE:onedrive:Progetti/readme.txt --json >/dev/null
+test ! -e "$TMP/mock/onedrive/Progetti/readme.txt"
 # Full cloud portable bundle acceptance: real AGE, real XZ compression, real
 # chunk parity/manifest and ZIP64. Only the rclone transport is synthetic.
-mkdir -p "$TMP/private/source" "$TMP/private/work" "$TMP/mock/nextcloud/Backups"
+mkdir -p "$TMP/private/source" "$TMP/private/work" "$TMP/mock/onedrive/Backups"
 printf 'Multi Backup r218 authenticated XZ recovery\n' > "$TMP/private/source/restore.txt"
 age-keygen -o "$TMP/private/key.txt" >/dev/null 2>&1
 RECIPIENT="$(age-keygen -y "$TMP/private/key.txt")"
@@ -128,9 +137,9 @@ printf '[{"namespace":"docs","directory":"%s"}]\n' "$TMP/private/source" \
 ID="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["id"])' "$TMP/private/snapshot.json")"
 "$BIN" storage export-zip --root "$TMP/private/store" --identity "$TMP/private/key.txt" \
   --id "$ID" --destination "$TMP/private/bundle" --volume-mib 8
-cp -a "$TMP/private/bundle" "$TMP/mock/nextcloud/Backups/snap1"
+cp -a "$TMP/private/bundle" "$TMP/mock/onedrive/Backups/snap1"
 "$BIN" plugins cloud-backup-inspect --config "$TMP/private/rclone.conf" \
-  --provider nextcloud --directory Backups/snap1 --identity "$TMP/private/key.txt" \
+  --provider onedrive --directory Backups/snap1 --identity "$TMP/private/key.txt" \
   --work-dir "$TMP/private/work" --max-bytes 16777216 --json \
   > "$TMP/private/verified-index.json"
 python3 - "$TMP/private/verified-index.json" "$ID" <<'PY'
@@ -143,20 +152,20 @@ assert record["backup_id"]==sys.argv[2]
 assert record["files"]==[{"path":"docs/restore.txt","size":len(b"Multi Backup r218 authenticated XZ recovery\n")}]
 PY
 "$BIN" plugins cloud-backup-restore --config "$TMP/private/rclone.conf" \
-  --provider nextcloud --directory Backups/snap1 --identity "$TMP/private/key.txt" \
+  --provider onedrive --directory Backups/snap1 --identity "$TMP/private/key.txt" \
   --work-dir "$TMP/private/work" --destination "$TMP/private/recovered" \
   --selection docs/restore.txt --max-bytes 16777216 \
-  --confirm RESTORE:nextcloud:Backups/snap1 --json > "$TMP/private/restore.json"
+  --confirm RESTORE:onedrive:Backups/snap1 --json > "$TMP/private/restore.json"
 cmp "$TMP/private/source/restore.txt" "$TMP/private/recovered/docs/restore.txt"
 # Explicit refusal of existing destinations and wrong restore confirmations.
 if "$BIN" plugins cloud-backup-restore --config "$TMP/private/rclone.conf" \
-  --provider nextcloud --directory Backups/snap1 --identity "$TMP/private/key.txt" \
+  --provider onedrive --directory Backups/snap1 --identity "$TMP/private/key.txt" \
   --work-dir "$TMP/private/work" --destination "$TMP/private/recovered" \
-  --confirm RESTORE:nextcloud:Backups/snap1 >/dev/null 2>&1; then
+  --confirm RESTORE:onedrive:Backups/snap1 >/dev/null 2>&1; then
   echo 'ERROR remote restore overwrote an existing local destination' >&2;exit 1
 fi
 if "$BIN" plugins cloud-backup-restore --config "$TMP/private/rclone.conf" \
-  --provider nextcloud --directory Backups/snap1 --identity "$TMP/private/key.txt" \
+  --provider onedrive --directory Backups/snap1 --identity "$TMP/private/key.txt" \
   --work-dir "$TMP/private/work" --destination "$TMP/private/unauthorized" \
   --confirm BAD >/dev/null 2>&1; then
   echo 'ERROR cloud recovery accepted incorrect explicit confirmation' >&2;exit 1
@@ -165,23 +174,23 @@ test ! -e "$TMP/private/unauthorized"
 # Detect a catalog swap after the first ZIP volume has been streamed. The
 # synthetic mock mutates only the remote ciphertext index; restore MUST fail
 # before creating any selected plaintext target.
-mkdir -p "$TMP/mock/nextcloud/Backups/snap-swap"
-cp -a "$TMP/mock/nextcloud/Backups/snap1/." "$TMP/mock/nextcloud/Backups/snap-swap/"
+mkdir -p "$TMP/mock/onedrive/Backups/snap-swap"
+cp -a "$TMP/mock/onedrive/Backups/snap1/." "$TMP/mock/onedrive/Backups/snap-swap/"
 if FAKE_CLOUD_MUTATE_INDEX_ON_VOLUME=1 "$BIN" plugins cloud-backup-restore \
-  --config "$TMP/private/rclone.conf" --provider nextcloud \
+  --config "$TMP/private/rclone.conf" --provider onedrive \
   --directory Backups/snap-swap --identity "$TMP/private/key.txt" \
   --work-dir "$TMP/private/work" --destination "$TMP/private/replaced-catalog-out" \
-  --confirm RESTORE:nextcloud:Backups/snap-swap --max-bytes 16777216 \
+  --confirm RESTORE:onedrive:Backups/snap-swap --max-bytes 16777216 \
   >/dev/null 2>&1; then
   echo 'ERROR concurrent encrypted index replacement was accepted' >&2;exit 1
 fi
 test ! -e "$TMP/private/replaced-catalog-out"
 # Fail on verified ciphertext corruption; never create a plaintext target.
-printf 'tampered' >> "$TMP/mock/nextcloud/Backups/snap1/part-000001.zip"
+printf 'tampered' >> "$TMP/mock/onedrive/Backups/snap1/part-000001.zip"
 if "$BIN" plugins cloud-backup-restore --config "$TMP/private/rclone.conf" \
-  --provider nextcloud --directory Backups/snap1 --identity "$TMP/private/key.txt" \
+  --provider onedrive --directory Backups/snap1 --identity "$TMP/private/key.txt" \
   --work-dir "$TMP/private/work" --destination "$TMP/private/corrupt-out" \
-  --confirm RESTORE:nextcloud:Backups/snap1 >/dev/null 2>&1; then
+  --confirm RESTORE:onedrive:Backups/snap1 >/dev/null 2>&1; then
   echo 'ERROR tampered encrypted volume accepted' >&2;exit 1
 fi
 test ! -e "$TMP/private/corrupt-out"

@@ -2,7 +2,7 @@
 //! the primary development path; Python data migration is optional.
 #[cfg(target_os="linux")]
 use multi_backup_core::{block_archive, pbs_native};
-use multi_backup_core::{portable, chunk_store, archive, archive_management, checkpoint_audit, dropbox_client, dropbox_hash, icloud_drive, cloud_drive, github_client, journal, remote_restore, updater, vault, immutable_vault, worm_vault, s3_vault, plugins, virtualization_inventory, hypervisor_inventory, vmware_ovf, ovirt_imageio, plugin_executor, mounted_output, ssh_input, ssh_output, cloud_dav, rbd_native, fs_metadata_archive, backup_chain, account_restore, scheduler, afs_volume, execution_policy::ExecutionLimits};
+use multi_backup_core::{portable, chunk_store, archive, archive_management, checkpoint_audit, dropbox_client, dropbox_hash, icloud_drive, cloud_drive, github_client, journal, remote_restore, updater, vault, immutable_vault, worm_vault, s3_vault, plugins, virtualization_inventory, hypervisor_inventory, vmware_ovf, ovirt_imageio, plugin_executor, mounted_output, ssh_input, ssh_output, rbd_native, fs_metadata_archive, backup_chain, account_restore, scheduler, afs_volume, execution_policy::ExecutionLimits};
 use zeroize::Zeroizing;
 use std::io::{self, Read};
 use std::{collections::BTreeMap, env, path::{Path,Component}, process};
@@ -41,7 +41,7 @@ fn usage() -> &'static str {
        multi-backup-native plugins cloud-file-upload --config PRIVATE_RCLONE.conf --provider ID --directory DIR --archive FILE.age --identity KEY --expected-sha256 SHA [--max-bytes N] [--rate-bps N] [--json]
        multi-backup-native plugins cloud-file-recover --config PRIVATE_RCLONE.conf --provider ID --path FILE.age --identity KEY --expected-sha256 SHA --destination NEW.age [--max-bytes N] [--rate-bps N] [--json]
        multi-backup-native plugins hdfs-file-restore --archive FILE.age --identity KEY --expected-bytes N --expected-sha256 SHA --helper-jar ABSOLUTE.jar --helper-sha256 SHA --target hdfs://HOST:PORT/DIR/restored-NAME --principal USER@REALM --confirm-target NEW-HDFS:PRINCIPAL:URI [--rate-bps N] [--json]
-       multi-backup-native plugins cloud-list --config PRIVATE_RCLONE.conf --provider dropbox|google-drive|icloud|onedrive|owncloud|nextcloud|box [--directory PATH] [--json]
+       multi-backup-native plugins cloud-list --config PRIVATE_RCLONE.conf --provider dropbox|google-drive|icloud|onedrive|box [--directory PATH] [--json]
        multi-backup-native plugins cloud-download --config PRIVATE_RCLONE.conf --provider PROVIDER --path FILE --destination NEW_FILE [--json]
        multi-backup-native plugins cloud-upload --config PRIVATE_RCLONE.conf --provider PROVIDER --directory PATH --file EXISTING_LOCAL_FILE [--json] (create unique new file, <=8MiB)
        multi-backup-native plugins cloud-delete --config PRIVATE_RCLONE.conf --provider PROVIDER --path EXACT_FILE --expected-sha256 SHA256 --confirm DELETE:PROVIDER:PATH [--json] (explicit destructive operation)
@@ -735,52 +735,20 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
         else {println!("Pinned SSH input encrypted and verified: {}",backup.id);}
         return Ok(());
     }
-    if family=="plugins" && command=="cloud-dav-source-restore" {
-        if password_stdin{return Err("Cloud DAV credentials require explicit configured credentials".into());}
-        accepted(&flags,&["--config","--filename","--new-filename","--expected-bytes","--expected-sha256","--root","--identity","--id","--confirm-target","--max-transfer-bps"])?;
-        let mut cfg=cloud_dav::Config::load(Path::new(required(&flags,"--config")?))?;
-        if let Some(rate)=flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?{
-            cfg.max_transfer_bps=Some(cfg.max_transfer_bps.map_or(rate,|old|old.min(rate)));
-        }
-        let result=cloud_dav::restore_source(cfg,required(&flags,"--filename")?,required(&flags,"--new-filename")?,
-            required(&flags,"--expected-bytes")?.parse()?,required(&flags,"--expected-sha256")?,
-            Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),
-            required(&flags,"--id")?,required(&flags,"--confirm-target")?)?;
-        if json{println!("{}",serde_json::to_string_pretty(&result)?);}else{println!("New cloud DAV file restored and independently verified");}
-        return Ok(());
+    if family=="plugins" && matches!(command,"cloud-dav-source-restore"|"cloud-dav-source-backup"|"cloud-dav-backup"|"cloud-dav-restore"){
+        return Err("Static cloud DAV execution retired; use approved signed module and typed DAV request".into());
     }
-    if family=="plugins" && command=="cloud-dav-source-backup" {
-        if password_stdin{return Err("Cloud DAV credentials require explicit configured credentials".into());}
-        accepted(&flags,&["--config","--filename","--expected-bytes","--expected-sha256","--root","--identity","--label","--max-transfer-bps"])?;
-        let mut cfg=cloud_dav::Config::load(Path::new(required(&flags,"--config")?))?;
-        if let Some(rate)=flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?{
-            cfg.max_transfer_bps=Some(cfg.max_transfer_bps.map_or(rate,|old|old.min(rate)));
-        }
-        let result=cloud_dav::backup_source(cfg,required(&flags,"--filename")?,
-            required(&flags,"--expected-bytes")?.parse()?,required(&flags,"--expected-sha256")?,
-            Path::new(required(&flags,"--root")?),Path::new(required(&flags,"--identity")?),
-            required(&flags,"--label")?)?;
-        if json{println!("{}",serde_json::to_string_pretty(&result)?);}else{println!("{}",result.id);}
-        return Ok(());
-    }
-    if family=="plugins" && matches!(command,"ssh-output-backup"|"ssh-output-restore"|"cloud-dav-backup"|"cloud-dav-restore") {
+    if family=="plugins" && matches!(command,"ssh-output-backup"|"ssh-output-restore") {
         if password_stdin{return Err("Provider requires explicit external identity and configured credentials".into());}
         let backup=command.ends_with("-backup");
         if backup{accepted(&flags,&["--config","--source","--filename","--recipient","--identity","--max-transfer-bps"])?;}else{accepted(&flags,&["--config","--filename","--identity","--destination","--max-transfer-bps"])?;}
         let key=Path::new(required(&flags,"--identity")?);
         let name=required(&flags,"--filename")?;
         let rate=flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?;
-        let value=if command.starts_with("ssh-"){
-            let mut cfg=ssh_output::Config::load(Path::new(required(&flags,"--config")?))?;
-            if let Some(rate)=rate{cfg.max_transfer_bps=Some(cfg.max_transfer_bps.map_or(rate,|old|old.min(rate)));}
-            if backup{serde_json::to_value(ssh_output::backup(&cfg,Path::new(required(&flags,"--source")?),name,required(&flags,"--recipient")?,key)?)?}
-            else{serde_json::json!({"provider":cfg.transport.as_deref().unwrap_or("ssh"),"restored_members":ssh_output::restore(&cfg,name,key,Path::new(required(&flags,"--destination")?))?,"verified":true})}
-        }else{
-            let mut cfg=cloud_dav::Config::load(Path::new(required(&flags,"--config")?))?;
-            if let Some(rate)=rate{cfg.max_transfer_bps=Some(cfg.max_transfer_bps.map_or(rate,|old|old.min(rate)));}
-            if backup{serde_json::to_value(cloud_dav::backup(cfg,Path::new(required(&flags,"--source")?),name,required(&flags,"--recipient")?,key)?)?}
-            else{cloud_dav::restore(cfg,name,key,Path::new(required(&flags,"--destination")?))?}
-        };
+        let mut cfg=ssh_output::Config::load(Path::new(required(&flags,"--config")?))?;
+        if let Some(rate)=rate{cfg.max_transfer_bps=Some(cfg.max_transfer_bps.map_or(rate,|old|old.min(rate)));}
+        let value=if backup{serde_json::to_value(ssh_output::backup(&cfg,Path::new(required(&flags,"--source")?),name,required(&flags,"--recipient")?,key)?)?}
+            else{serde_json::json!({"provider":cfg.transport.as_deref().unwrap_or("ssh"),"restored_members":ssh_output::restore(&cfg,name,key,Path::new(required(&flags,"--destination")?))?,"verified":true})};
         if json{println!("{}",serde_json::to_string_pretty(&value)?);}else{println!("Encrypted provider operation verified");}
         return Ok(());
     }

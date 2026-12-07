@@ -126,9 +126,12 @@ MB_TASK_ID=webdav;MB_TASK_ROOT="$WORK/signed-runtime"
 mkdir -m 700 "$MB_TASK_ROOT"
 source scripts/ci/signed-task-fixture.sh
 mb_sign_fixture webdav "$(realpath rust/target/release/libmulti_backup_plugin_webdav.so)" "$MB_TASK_ROOT" '["b-in","b-out","r-in","r-out"]'
-jq -n --arg m "$RO" --arg s "$MOUNT_SOURCE" --arg t "$FSTYPE" --argjson mi "$(findmnt -rn --mountpoint "$RO" -o ID)" '{provider:"webdav",mount:$m,source:$s,fs_type:$t,mount_id:$mi,access:"backup-read",snapshot_attested:true,davfs_cache_not_on_remote:true}' > "$WORK/mounted-ro.json"
+mkdir -m 700 "$WORK/mounted-private"
+install -m 600 "$IDENTITY" "$WORK/mounted-private/key"
+jq -n --arg m "$RO" --arg s "$MOUNT_SOURCE" --arg t "$FSTYPE" --argjson mi "$(findmnt -rn --mountpoint "$RO" -o ID)" '{provider:"webdav",mount:$m,source:$s,fs_type:$t,mount_id:$mi,access:"backup-read",snapshot_attested:true,davfs_cache_not_on_remote:true}' > "$WORK/mounted-private/ro.json"
 SID=$("$CLI" recovery identify --root "$STORE" --identity "$IDENTITY")
-TREE=$(jq -n --arg p "$WORK/mounted-ro.json" --arg r "$STORE" --arg k "$IDENTITY" --arg sid "$SID" '{operation:"tree-backup-v1",profile:$p,root:$r,identity:$k,storage_id:$sid,label:"genuine davfs2 signed input",namespace:"data"}')
+TREE=$(jq -n --arg p "$WORK/mounted-private/ro.json" --arg r "$STORE" --arg k "$WORK/mounted-private/key" --arg sid "$SID" '{operation:"tree-backup-v1",profile:$p,root:$r,identity:$k,storage_id:$sid,label:"genuine davfs2 signed input",namespace:"data"}')
+if mb_task b-in "$(jq --arg k "$IDENTITY" '.identity=$k' <<<"$TREE")" >/dev/null 2>&1;then echo 'FAIL ancestor credential parent accepted';exit 1;fi
 mb_task b-in "$TREE" > "$WORK/result.json"
 if "$CLI" plugins backup --input webdav --output posix --source "$RO" --root "$STORE" --identity "$IDENTITY" --label retired --source-snapshot-attested --davfs-cache-not-on-remote > "$WORK/retired-mount.log" 2>&1;then echo 'FAIL static DAV mount';exit 1;fi
 grep -qi 'static mounted.*retired' "$WORK/retired-mount.log"

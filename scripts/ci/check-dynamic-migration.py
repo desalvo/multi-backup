@@ -134,6 +134,15 @@ def main():
     assert (ROOT/"rust/src/fs_metadata_archive.rs").read_text().count('signed_only_mounted(provider)')==2
     assert 'signed_only_mounted(&lease.plugin_id)||lease.spec.get("signed").is_some()' in (ROOT/"rust-server/src/cluster_worker.rs").read_text()
     assert 'Static mounted schedule retired' in (ROOT/"rust/src/scheduler.rs").read_text()
+    # The retired vendor DAV CLI and rclone fallback are terminal; portable
+    # recovery is independently available through explicit signed HTTPS.
+    for provider in ("owncloud","nextcloud"):
+        entry=next(p for p in actual if p["id"]==provider)
+        assert entry["static_execution_removed"] and entry["migration"]=="dynamic_candidate"
+    assert 'Static cloud DAV execution retired' in cli
+    assert 'Static cloud DAV execution retired' in (ROOT/"rust/src/cloud_drive.rs").read_text()
+    assert 'dav-portable-restore-v1' in (ROOT/"rust/plugins/remote-file-common/adapter.rs").read_text()
+    assert 'MULTI_BACKUP_WEBDAV_PASSWORD' not in (ROOT/"rust/src/webdav_output.rs").read_text()
     # Catalog collision exceptions must exactly match independently extracted
     # legacy providers; no metadata-only or partially migrated exception.
     import re

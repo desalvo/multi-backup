@@ -103,44 +103,11 @@ impl Config{
         webdav_output::Config{endpoint:self.endpoint.clone(),username:self.username.clone()}
     }
 }
-pub fn backup(config:Config,source:&Path,filename:&str,
-              recipient:&str,identity:&Path)->Result<Receipt>{
-    config.status_attestation()?;
-    let out=webdav_output::backup_directory_vendor_limited(config.webdav(),source,
-                                              filename,recipient,identity,config.max_transfer_bps)?;
-    Ok(Receipt{provider:config.provider,archive:out.remote_file,
-        bytes:out.bytes,sha256:out.sha256,encrypted:out.encrypted,
-        create_only:out.create_only,
-        independent_remote_readback:out.independent_https_readback,
-        restored_members:out.verified_members,vendor_status_verified:true})
-}
-pub fn restore(config:Config,filename:&str,identity:&Path,dest:&Path)->Result<serde_json::Value>{
-    config.status_attestation()?;
-    let count=webdav_output::restore_archive_vendor_limited(config.webdav(),filename,identity,dest,config.max_transfer_bps)?;
-    Ok(serde_json::json!({"provider":config.provider,"restored_members":count,
-      "age_verified":true,"create_only_local_restore":true,
-      "vendor_status_verified":true}))
-}
-/// One exact source file, retrieved over authenticated HTTPS and encrypted
-/// directly into a private chunk store. No source-side write or plaintext spool.
-pub fn backup_source(config:Config,filename:&str,expected_bytes:u64,expected_sha:&str,
-    root:&Path,identity:&Path,label:&str)->Result<crate::chunk_store::LogicalBackup>{
-    config.status_attestation()?;
-    webdav_output::backup_source_limited(config.webdav(),&config.provider,filename,
-        expected_bytes,expected_sha,root,identity,label,config.max_transfer_bps)
-}
-/// Restore exactly one independently identified source to a NEW remote
-/// filename. The explicit confirmation includes provider, account and target.
-pub fn restore_source(config:Config,source_name:&str,new_name:&str,expected_bytes:u64,
-    expected_sha:&str,root:&Path,identity:&Path,id:&str,confirmation:&str)->Result<serde_json::Value>{
-    config.validate()?;
-    if confirmation!=format!("NEW-DAV:{}:{}:{}",config.provider,config.username,new_name){
-        return Err("Explicit new DAV target confirmation mismatch".into());
-    }
-    config.status_attestation()?;
-    webdav_output::restore_source_limited(config.webdav(),&config.provider,source_name,new_name,
-        expected_bytes,expected_sha,root,identity,id,config.max_transfer_bps)
-}
+const RETIRED:&str="Static cloud DAV execution retired; use approved signed module";
+pub fn backup(_:Config,_:&Path,_:&str,_:&str,_:&Path)->Result<Receipt>{Err(RETIRED.into())}
+pub fn restore(_:Config,_:&str,_:&Path,_:&Path)->Result<serde_json::Value>{Err(RETIRED.into())}
+pub fn backup_source(_:Config,_:&str,_:u64,_:&str,_:&Path,_:&Path,_:&str)->Result<crate::chunk_store::LogicalBackup>{Err(RETIRED.into())}
+pub fn restore_source(_:Config,_:&str,_:&str,_:u64,_:&str,_:&Path,_:&Path,_:&str,_:&str)->Result<serde_json::Value>{Err(RETIRED.into())}
 #[cfg(test)]
 mod tests{
     use super::*;

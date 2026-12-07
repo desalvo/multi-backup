@@ -94,9 +94,10 @@ roundtrip(){
   test ! -e "$work/private/too-big.age"
   echo "PASS: $provider exact SHA256 streaming B-In, authenticated B-Out, R-In and negative checks"
 }
-roundtrip owncloud
-roundtrip nextcloud
-roundtrip alfresco
+for provider in owncloud nextcloud alfresco;do
+ if "$cli" plugins cloud-file-import --config "$cfg" --provider "$provider" --path source.bin --recipient "$recipient" --expected-sha256 "$hash" --destination "$work/private/retired-$provider.age" >/dev/null 2>&1;then echo "FAIL retired provider $provider";exit 1;fi
+ test ! -e "$work/private/retired-$provider.age"
+done
 cat > "$work/bin/rclone" <<'PY'
 #!/usr/bin/env python3
 import pathlib, shutil, sys
@@ -129,4 +130,4 @@ sed 's,https://localhost,http://localhost,g' "$cfg" > "$work/private/unsafe.conf
 if "$cli" plugins cloud-file-import --config "$work/private/unsafe.conf" --provider owncloud --path source.bin \
   --recipient "$recipient" --expected-sha256 "$hash" --destination "$work/private/insecure.age" >/dev/null 2>&1;then exit 1;fi
 test ! -e "$work/private/insecure.age"
-echo 'PASS real rclone HTTPS WebDAV + synthetic Drive/Graph; no native vendor account certification'
+echo 'PASS retired vendor fallback denial and synthetic Drive/Graph; genuine vendor acceptance is separate'

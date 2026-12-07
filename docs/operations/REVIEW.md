@@ -162,3 +162,7 @@ EN: dav-chunk-backup-v1 and dav-chunk-restore-v1 require private provider/role p
 ## r475 — WebDAV signed-only / WebDAV solo firmato
 
 EN: use the approved WebDAV module with typed native HTTPS or RO mount tree request; davfs2 writes cannot establish durable remote publication. IT: usare il modulo WebDAV firmato con richieste HTTPS native o albero montato RO; scritture via cache davfs2 non qualificano la pubblicazione remota. Exact-head CI pending.
+
+## r476 — ownCloud and Nextcloud signed-only / solo firmati
+
+EN: use the approved module for directory, chunk, exact object and portable ZIP64 recovery. Portable R-In requires independent index SHA-256, authenticated backup ID, private workspace and explicit new-target confirmation. Legacy rclone explorer CRUD/mount is unavailable for these providers pending a separate signed interface. IT: usare i moduli approvati per directory, chunk, oggetti e ZIP64 portabili con digest indice e ID backup indipendenti, workspace privato e conferma esatta; explorer CRUD/mount legacy disabilitato in attesa di interfaccia firmata dedicata. Exact-head tests pending.

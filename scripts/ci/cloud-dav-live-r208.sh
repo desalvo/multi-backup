@@ -189,4 +189,32 @@ if mb_task r-out "$ROUT" >/dev/null 2>&1;then echo 'FAIL remote overwrite';exit 
 curl -fsS -u "$ACCOUNT:$PASSWORD" "$DAV$SOURCE_NAME" > "$W/source-independent"
 cmp "$W/source/blob.bin" "$W/source-independent"
 echo "PASS genuine $PROVIDER all four signed DAV directory/chunk roles, authenticated store and independent HTTPS readback"
+# Genuine vendor portable ZIP64 recovery without rclone or ambient password.
+"$CLI" storage export-zip --root "$W/source-store" --identity "$W/key" --id "$SOURCE_ID" --destination "$W/portable" --volume-mib 8
+curl -fsS -u "$ACCOUNT:$PASSWORD" -X MKCOL "${DAV}portable-r476/" >/dev/null
+for f in "$W/portable/"*;do curl -fsS -u "$ACCOUNT:$PASSWORD" -H 'If-None-Match: *' -T "$f" "${DAV}portable-r476/$(basename "$f")" >/dev/null;done
+INDEX=$(sha256sum "$W/portable/bundle.index.age"|cut -d' ' -f1)
+mkdir -m 700 "$W/portable-work" "$W/portable-out"
+INSPECT=$(jq -n --arg p "$W/recovery-read.json" --arg k "$W/key" --arg w "$W/portable-work" --arg b "$SOURCE_ID" --arg sha "$INDEX" '{operation:"dav-portable-inspect-v1",profile:$p,directory:"portable-r476",identity:$k,workspace:$w,backup_id:$b,index_sha256:$sha,max_bytes:16777216}')
+mb_task r-in "$INSPECT" > "$W/portable-index.json"
+jq -e --arg b "$SOURCE_ID" --arg sha "$INDEX" '.age_authenticated and .sha256_verified and .remote_index_revalidated and (.remote_version_atomic|not) and .backup_id==$b and .remote_index_sha256==$sha' "$W/portable-index.json"
+OUT="$W/portable-out/restored"
+REC=$(jq --arg d "$OUT" --arg s "cloud-dav/$PROVIDER/$SOURCE_NAME" --arg c "NEW-DAV-PORTABLE:$DAV:$ACCOUNT:portable-r476:$SOURCE_ID:$OUT" '.operation="dav-portable-restore-v1"|.destination=$d|.selections=[$s]|.confirm=$c' <<<"$INSPECT")
+for bad in "$(jq --arg sha "$(printf '%064d' 0)" '.index_sha256=$sha' <<<"$REC")" "$(jq --arg k "$W/wrongkey" '.identity=$k' <<<"$REC")" "$(jq '.confirm="wrong"' <<<"$REC")" "$(jq '.max_bytes=1' <<<"$REC")";do
+ if mb_task r-in "$bad" >/dev/null 2>&1;then echo 'FAIL invalid portable pin/key/confirmation/budget';exit 1;fi
+done
+test ! -e "$OUT"
+mb_task r-in "$REC" > "$W/portable-restored.json"
+jq -e '.create_only and .restored_files==1' "$W/portable-restored.json"
+cmp "$W/source/blob.bin" "$OUT/cloud-dav/$PROVIDER/$SOURCE_NAME"
+if mb_task r-in "$REC" >/dev/null 2>&1;then echo 'FAIL portable overwrite';exit 1;fi
+# Independently corrupt an encrypted volume on the disposable vendor server.
+printf 'invalid-volume' > "$W/corrupted.zip"
+curl -fsS -u "$ACCOUNT:$PASSWORD" -T "$W/corrupted.zip" "${DAV}portable-r476/part-000001.zip" >/dev/null
+if mb_task r-in "$INSPECT" >/dev/null 2>&1;then echo 'FAIL corrupted portable volume';exit 1;fi
+for verb in cloud-dav-backup cloud-dav-restore cloud-dav-source-backup cloud-dav-source-restore;do
+ if "$CLI" plugins "$verb" > "$W/$verb.log" 2>&1;then echo "FAIL legacy $verb";exit 1;fi
+ grep -qi 'static cloud DAV execution retired' "$W/$verb.log"
+done
+echo "PASS genuine $PROVIDER native signed portable inspect and selected restore with independent pinned index and negative controls"
 echo "NOT CERTIFIED provider source file revisions/shares/ACL, calendar/contact app metadata, enterprise HA or distributed transaction snapshots"

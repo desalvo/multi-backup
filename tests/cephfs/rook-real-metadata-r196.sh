@@ -107,7 +107,7 @@ jq -e '.provider=="cephfs" and .encrypted==true and .restores_acl_xattr==true' "
 if "$CLI" plugins metadata-snapshot-restore --output cephfs --root "$D/store" --identity "$D/identity" --id "$ID" --destination "$RW/r196-retired" >"$D/retired-out.log" 2>&1;then echo 'FAIL static PAX R-Out';exit 1;fi
 grep -qi 'static mounted.*retired' "$D/retired-out.log"
 test ! -e "$RW/r196-retired"
-RESTORE_REQ=$(jq -n --arg p "$D/rw.json" --arg r "$D/store" --arg i "$D/identity" --arg sid "$SID" --arg b "$ID" --arg n r196-restored-new --arg c "NEW-METADATA:cephfs:$(findmnt -rn --mountpoint "$RW" -o ID):$ID:r196-restored-new" '{operation:"metadata-restore-v1",profile:$p,root:$r,identity:$i,storage_id:$sid,backup_id:$b,filename:$n,confirm:$c,publication:"reserved-directory-v1",exclusive_writer_attested:true}')
+RESTORE_REQ=$(jq -n --arg p "$D/rw.json" --arg r "$D/store" --arg i "$D/identity" --arg sid "$SID" --arg b "$ID" --arg n restored-r196-new --arg c "NEW-METADATA:cephfs:$(findmnt -rn --mountpoint "$RW" -o ID):$ID:restored-r196-new" '{operation:"metadata-restore-v1",profile:$p,root:$r,identity:$i,storage_id:$sid,backup_id:$b,filename:$n,confirm:$c,publication:"reserved-directory-v1",exclusive_writer_attested:true}')
 echo 'CephFS PAX phase: independent native archive extraction on same RW filesystem'
 mkdir -m 700 "$RW/r196-independent-pax"
 set -o pipefail
@@ -120,15 +120,15 @@ echo 'CephFS PAX phase: signed snapshot recovery with exclusive reserved-directo
 mb_task r-out "$RESTORE_REQ" > "$D/recovery.json"
 echo 'CephFS PAX phase: signed recovery receipt verified'
 jq -e '.verified and .create_only and .publication=="reserved-directory-v1" and (.atomic_directory_visibility|not)' "$D/recovery.json"
-test -d "$RW/r196-restored-new.multi-backup-complete"
+test -d "$RW/restored-r196-new.multi-backup-complete"
 jq -e '.provider=="cephfs" and .restores_acl_xattr==true' "$D/recovery.json" >/dev/null
 wait "$WRITER"
 WRITER=""
-test "$(cat "$RW/r196-restored-new/nested/data.txt")" = 'stable snapshot version'
-test "$SOURCE_SHA" = "$(sha256sum "$RW/r196-restored-new/nested/payload.bin" | awk '{print $1}')"
-test "$(getfattr --only-values -n user.mb_ci_r196 "$RW/r196-restored-new/nested/data.txt" 2>/dev/null)" = "genuine-cephfs-metadata"
-getfacl -cp "$RW/r196-restored-new/nested/data.txt" | grep -Eq '^user:1001:r--$'
-getfacl -cp "$RW/r196-restored-new/nested" | grep -Eq '^default:user:1001:r-x$'
+test "$(cat "$RW/restored-r196-new/nested/data.txt")" = 'stable snapshot version'
+test "$SOURCE_SHA" = "$(sha256sum "$RW/restored-r196-new/nested/payload.bin" | awk '{print $1}')"
+test "$(getfattr --only-values -n user.mb_ci_r196 "$RW/restored-r196-new/nested/data.txt" 2>/dev/null)" = "genuine-cephfs-metadata"
+getfacl -cp "$RW/restored-r196-new/nested/data.txt" | grep -Eq '^user:1001:r--$'
+getfacl -cp "$RW/restored-r196-new/nested" | grep -Eq '^default:user:1001:r-x$'
 if mb_task r-out "$RESTORE_REQ" >/dev/null 2>&1;then
   echo 'FAIL: ACL/xattr restore overwrote existing target' >&2;exit 1
 fi

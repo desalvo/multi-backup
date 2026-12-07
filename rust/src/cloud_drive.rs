@@ -19,11 +19,10 @@ const PROVIDERS:&[Provider]=&[
     Provider{id:"google-drive",kind:"drive",vendor:None},
     Provider{id:"icloud",kind:"iclouddrive",vendor:None},
     Provider{id:"onedrive",kind:"onedrive",vendor:None},
-    Provider{id:"owncloud",kind:"webdav",vendor:Some("owncloud")},
-    Provider{id:"nextcloud",kind:"webdav",vendor:Some("nextcloud")},
     Provider{id:"box",kind:"box",vendor:None},
 ];
 fn provider(id:&str)->Result<Provider> {
+    if matches!(id,"owncloud"|"nextcloud"){return Err(error("Static cloud DAV execution retired; use approved signed module"));}
     PROVIDERS.iter().find(|p|p.id==id).copied().ok_or_else(||error("Unapproved cloud provider"))
 }
 pub fn valid_path(path:&str,allow_root:bool)->Result<()>{
@@ -608,7 +607,7 @@ mod tests {
         assert!(check_config(&file,"owncloud").is_err());
         fs::write(&file,"[dropbox]\ntype=dropbox\n[owncloud]\ntype=webdav\nvendor=owncloud\n").unwrap();
         assert!(check_config(&file,"dropbox").is_ok());
-        assert!(check_config(&file,"owncloud").is_ok());
+        assert!(check_config(&file,"owncloud").is_err());
         assert!(check_config(&file,"nextcloud").is_err());
     }
     #[test]

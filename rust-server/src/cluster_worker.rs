@@ -132,7 +132,7 @@ fn run_signed(lease:&Lease,live:multi_backup_core::lease_checkpoint::Authority,r
     use multi_backup_core::{chunk_store::Store,dynamic_plugins,protected_config};
     use zeroize::Zeroizing;
     live(true)?;
-    if lease.source_transport!="server_local"||!matches!(lease.plugin_id.as_str(),"posix"|"nfs"|"smb"|"sshfs"|"gpfs"|"cephfs"|"glusterfs"|"lustre"){
+    if lease.source_transport!="server_local"||!matches!(lease.plugin_id.as_str(),"posix"|"nfs"|"smb"|"sshfs"|"gpfs"|"cephfs"|"glusterfs"|"lustre"|"webdav"){
         return Err("Unsupported signed cluster filesystem transport".into());
     }
     let limits:ExecutionLimits=serde_json::from_value(lease.limits.clone())?;

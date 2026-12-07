@@ -19,6 +19,11 @@ fn ordinary_directory(path:&Path)->Result<()> {
 }
 fn prepare(config:&Path,provider:&str,directory:&str,identity:&Path,
            workspace:&Path,max_bytes:u64)->Result<Ready>{
+    prepare_with(directory,identity,workspace,max_bytes,None,
+        |path,destination,cap|cloud_drive::download_to_new(config,provider,path,destination,cap))
+}
+fn prepare_with(directory:&str,identity:&Path,workspace:&Path,max_bytes:u64,
+    pinned:Option<(&str,&str)>,mut download:impl FnMut(&str,&Path,u64)->Result<(u64,String)>)->Result<Ready>{
     cloud_drive::valid_path(directory,false)?;
     ordinary_directory(workspace)?;
     if !fs::symlink_metadata(identity)?.file_type().is_file(){
@@ -32,9 +37,10 @@ fn prepare(config:&Path,provider:&str,directory:&str,identity:&Path,
     fs::create_dir(&pkg)?;
     let index_path=pkg.join("bundle.index.age");
     let index_remote=format!("{directory}/bundle.index.age");
-    let (index_size,index_sha256)=cloud_drive::download_to_new(config,provider,
-        &index_remote,&index_path,8*1024*1024)?;
+    let (index_size,index_sha256)=download(&index_remote,&index_path,8*1024*1024)?;
+    if pinned.is_some_and(|(_,sha)|sha!=index_sha256){return Err("Portable ciphertext index differs from independent pin".into());}
     let index=portable::inventory(&fs::read(&index_path)?,identity)?;
+    if pinned.is_some_and(|(id,_)|id!=index.backup_id){return Err("Portable authenticated backup ID differs".into());}
     // Account for BOTH authenticated index reads in the strict byte budget.
     let mut total=index_size.checked_mul(2).ok_or("Recovery index budget overflow")?;
     if total>max_bytes{return Err("Cloud recovery budget below catalog read cost".into());}
@@ -43,7 +49,7 @@ fn prepare(config:&Path,provider:&str,directory:&str,identity:&Path,
         if total>max_bytes{return Err("Cloud backup exceeds transfer budget".into());}
     }
     for volume in &index.volumes {
-        let (bytes,sha)=cloud_drive::download_to_new(config,provider,
+        let (bytes,sha)=download(
             &format!("{directory}/{}",volume.name),
             &pkg.join(&volume.name),volume.size)?;
         if bytes!=volume.size||sha!=volume.sha256 {
@@ -55,8 +61,7 @@ fn prepare(config:&Path,provider:&str,directory:&str,identity:&Path,
     // version fencing. For true atomicity, cloud provider conditional reads
     // (e.g. If-Match + version ID) will still be required.
     let recheck_path=stage.path().join("index-postflight.age");
-    let (recheck_size,recheck_sha)=cloud_drive::download_to_new(
-        config,provider,&index_remote,&recheck_path,index_size)?;
+    let (recheck_size,recheck_sha)=download(&index_remote,&recheck_path,index_size)?;
     if recheck_size!=index_size || recheck_sha!=index_sha256 {
         return Err("Remote catalog changed during encrypted volume transfer".into());
     }
@@ -103,6 +108,21 @@ pub fn restore(config:&Path,provider:&str,directory:&str,identity:&Path,
     response["restored_files"]=json!(count);
     response["new_restore_directory"]=json!(destination.to_string_lossy().to_string());
     response["overwrote_existing"]=json!(false);
+    Ok(response)
+}
+/// Transport-neutral verified portable inspection and staged selected recovery.
+pub fn signed_portable_with(provider:&str,directory:&str,identity:&Path,workspace:&Path,
+    max_bytes:u64,backup_id:&str,index_sha:&str,destination:Option<&Path>,selections:&[String],
+    download:impl FnMut(&str,&Path,u64)->Result<(u64,String)>)->Result<Value>{
+    if cloud_drive::backup_digest(backup_id)?!=backup_id||cloud_drive::backup_digest(index_sha)?!=index_sha||
+       (destination.is_none()&&!selections.is_empty()){return Err("Exact portable backup/index pins and restore scope required".into());}
+    let ready=prepare_with(directory,identity,workspace,max_bytes,Some((backup_id,index_sha)),download)?;
+    let mut response=report(&ready,provider,directory);
+    if let Some(dest)=destination{
+        if fs::symlink_metadata(dest).is_ok(){return Err("New staging recovery target required".into());}
+        let count=ready.store.restore_many(identity,&ready.backup.id,selections,dest)?;
+        response["restored_files"]=json!(count);
+    }
     Ok(response)
 }
 #[cfg(test)]

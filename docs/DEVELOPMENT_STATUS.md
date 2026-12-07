@@ -1,3 +1,9 @@
+## r476 — retire ownCloud/Nextcloud bridges; correct mounted acceptance
+
+- r475 32/37 workflows passed, real ownCloud and Nextcloud four-role signed native acceptance green. CephFS PAX independent native extraction passed; signed fixture used prohibited restore filename, now uses restored-* and checks the same metadata/marker. WebDAV mounted fixture credentials/profile ancestor overlapped source, now private sibling and explicit negative. Cluster worker WebDAV admission aligned with broker; no fallback. RGW setup and stale documentation evidence remain separate failures.
+- ownCloud/Nextcloud legacy native operations and all generic rclone access denied. Signed HTTPS portable ZIP64 inspection and selected recovery added using independently pinned encrypted index and backup ID, byte budget, postflight index reread, verified volumes and exclusive no-replace publication. Real vendor CI uploads portable artifacts independently and exercises success/negative cases. Generic explorer fault tests moved to OneDrive, still a legacy provider. Raw explorer CRUD/mount for retired providers is intentionally unavailable until separately scoped signed UI transport is implemented; no bypass.
+- 80/90 static-free, 10 bridges, 280/284 admitted roles. Exact r476 tests pending; no READY promotion or production release.
+
 ## r475 — retire WebDAV static bridge
 
 - r474 WebDAV workflow passed; vendor and CephFS runs still pending when this revision was prepared.

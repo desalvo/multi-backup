@@ -174,10 +174,72 @@ mod linux{
         out["plugin"]=json!(id);out["direction"]=json!("r-out");out["operation"]=json!(r.operation);
         Ok(out)
     }
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct PortableRequest{
+        operation:String,profile:PathBuf,directory:String,identity:PathBuf,workspace:PathBuf,
+        backup_id:String,index_sha256:String,max_bytes:u64,destination:Option<PathBuf>,
+        #[serde(default)]selections:Vec<String>,confirm:Option<String>,rate:Option<u64>
+    }
+    fn portable_task(id:&str,role:u32,body:&[u8])->Result<Value>{
+        use std::{ffi::CString,os::unix::{ffi::OsStrExt,fs::MetadataExt,io::AsRawFd}};
+        if role!=3||!matches!(id,"webdav"|"owncloud"|"nextcloud"){return Err("Signed portable recovery requires DAV R-In".into());}
+        let r:PortableRequest=serde_json::from_slice(body)?;
+        let restore=r.operation=="dav-portable-restore-v1";
+        if (!restore&&r.operation!="dav-portable-inspect-v1")||
+            (restore!=(r.destination.is_some()&&r.confirm.is_some()))||
+            (!restore&&(r.destination.is_some()||r.confirm.is_some()||!r.selections.is_empty()))||
+            r.selections.len()>1000||r.max_bytes==0||r.max_bytes>32*1024*1024*1024{
+            return Err("Invalid signed portable scope".into());
+        }
+        let p:Profile=c::profile(&r.profile)?;
+        if p.provider!=id||p.access!="recovery-read"{return Err("Signed DAV portable profile mismatch".into());}
+        let inputs=[&r.profile,&p.config,&p.credential,&r.identity];
+        c::private_dir(&r.workspace)?;
+        for (i,path) in inputs.iter().enumerate(){
+            if inputs[..i].contains(path)||path.starts_with(&r.workspace){return Err("Distinct private portable inputs outside workspace required".into());}
+            c::parent(path)?;
+        }
+        secret(&r.identity)?;
+        let raw=Zeroizing::new(protected_config::read_owner_only(&p.config,16384)?);
+        let credential:Credential=c::profile(&p.credential)?;
+        if credential.access_key.is_some()||credential.secret_key.is_some()||credential.session_token.is_some(){return Err("DAV password only".into());}
+        let password=credential.password.as_deref().ok_or("Password required")?;
+        let (cfg,rate)=if id=="webdav"{(serde_json::from_slice(&raw)?,r.rate)}else{
+            let cfg:cloud_dav::Config=serde_json::from_slice(&raw)?;
+            if r.rate.is_some(){return Err("Vendor rate is configured in private profile".into());}
+            (cfg.signed_webdav(id)?,cfg.max_transfer_bps)
+        };
+        let confirmation=r.destination.as_ref().map(|d|format!("NEW-DAV-PORTABLE:{}:{}:{}:{}:{}",cfg.endpoint,cfg.username,r.directory,r.backup_id,d.display()));
+        if r.confirm!=confirmation{return Err("Exact new DAV portable target confirmation required".into());}
+        let reader=webdav_output::SignedBundleReader::new(cfg,rate,password)?;
+        let work=|destination:Option<&Path>|multi_backup_core::cloud_recovery::signed_portable_with(id,&r.directory,&r.identity,&r.workspace,r.max_bytes,&r.backup_id,&r.index_sha256,destination,&r.selections,|path,out,cap|reader.download(path,out,cap));
+        let mut out=if let Some(dest)=r.destination.as_deref(){
+            let parent=c::parent(dest)?;c::absent(dest)?;
+            if dest.starts_with(&r.workspace)||r.workspace.starts_with(dest)||inputs.iter().any(|p|p.starts_with(dest)){
+                return Err("Portable restore target overlaps workspace or protected inputs".into());
+            }
+            let parent_fd=File::open(parent)?;let original=parent_fd.metadata()?;
+            let stage=tempfile::Builder::new().prefix(".mb-dav-portable-").tempdir_in(parent)?;
+            let tree=stage.path().join("tree");
+            let mut receipt=work(Some(&tree))?;
+            let stage_fd=File::open(stage.path())?;
+            c::private_dir(parent)?;let current=std::fs::metadata(parent)?;
+            if original.dev()!=current.dev()||original.ino()!=current.ino(){return Err("Portable recovery parent changed".into());}
+            let from=CString::new("tree")?;
+            let to=CString::new(dest.file_name().ok_or("Missing destination name")?.as_bytes())?;
+            if unsafe{libc::syscall(libc::SYS_renameat2,stage_fd.as_raw_fd(),from.as_ptr(),parent_fd.as_raw_fd(),to.as_ptr(),libc::RENAME_NOREPLACE)}!=0{
+                return Err("Exclusive DAV portable publication refused".into());
+            }
+            stage_fd.sync_all()?;parent_fd.sync_all()?;
+            receipt["create_only"]=json!(true);receipt["new_restore_directory"]=json!(dest);receipt
+        }else{work(None)?};
+        out["plugin"]=json!(id);out["direction"]=json!("r-in");out["operation"]=json!(r.operation);out["vendor_status_verified"]=json!(id!="webdav");Ok(out)
+    }
     pub fn run(id:&str,role:u32,body:&[u8])->Result<Value>{
         let envelope:Value=serde_json::from_slice(body)?;
         match envelope.get("operation").and_then(Value::as_str){
             Some("dav-chunk-backup-v1"|"dav-chunk-restore-v1")=>return chunk_task(id,role,body),
+            Some("dav-portable-inspect-v1"|"dav-portable-restore-v1")=>return portable_task(id,role,body),
             Some(_)=>return directory_task(id,role,body),
             None=>{if envelope.get("operation").is_some(){return Err("Invalid DAV operation".into());}}
         }
@@ -266,6 +328,11 @@ mod linux{
         #[test]fn chunk_operation_requires_exact_role_and_provider(){
             for (provider,role) in [("s3",1),("kdrive",4),("webdav",2),("owncloud",3),("nextcloud",0)]{
                 assert!(run(provider,role,br#"{"operation":"dav-chunk-backup-v1","profile":"/missing","filename":"x","root":"/missing-store","identity":"/missing-key","storage_id":"bad","expected_bytes":1,"expected_sha256":"bad","label":"test"}"#).is_err());
+            }
+        }
+        #[test]fn portable_requires_read_only_dav_and_complete_request(){
+            for (provider,role) in [("s3",3),("kdrive",3),("webdav",2),("owncloud",4),("nextcloud",1),("nextcloud",3)]{
+                assert!(run(provider,role,br#"{"operation":"dav-portable-restore-v1","profile":"/missing"}"#).is_err());
             }
         }
         #[test]fn directory_operation_requires_exact_role_and_provider(){

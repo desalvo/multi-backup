@@ -81,10 +81,6 @@ struct Client{
     limits:ExecutionLimits,
 }
 impl Client {
-    fn new(config:Config,rate:Option<u64>)->Result<Self>{
-        let pass=Zeroizing::new(std::env::var("MULTI_BACKUP_WEBDAV_PASSWORD")?);
-        Self::new_explicit(config,rate,pass.as_str())
-    }
     fn new_explicit(config:Config,rate:Option<u64>,pass:&str)->Result<Self>{
         config.check()?;
         let limits=ExecutionLimits{max_transfer_bytes_per_sec:rate,..Default::default()};
@@ -205,17 +201,6 @@ pub fn backup_directory_limited(config:Config,source:&Path,filename:&str,
     let _=(config,source,filename,recipient,identity,rate);
     Err("Static WebDAV execution retired; use approved signed module".into())
 }
-// Vendor-specific cloud DAV product adapters retain their separately
-// qualified conditional-create path; generic DAV uses exclusive locks.
-pub(crate) fn backup_directory_vendor_limited(config:Config,source:&Path,filename:&str,
-    recipient:&str,identity:&Path,rate:Option<u64>)->Result<Receipt>{
-    backup_directory_mode(config,source,filename,recipient,identity,rate,false)
-}
-fn backup_directory_mode(config:Config,source:&Path,filename:&str,
-    recipient:&str,identity:&Path,rate:Option<u64>,generic:bool)->Result<Receipt>{
-    let client=Client::new(config,rate)?;
-    backup_directory_client(client,source,filename,recipient,identity,generic)
-}
 // Provider-neutral transport primitive for independently authorized signed
 // DAV modules: no environment credentials, no legacy CLI dispatch.
 pub fn signed_backup_directory(config:Config,source:&Path,filename:&str,
@@ -263,25 +248,6 @@ pub fn restore_archive_limited(config:Config,filename:&str,identity:&Path,
     let _=(config,filename,identity,destination,rate);
     Err("Static WebDAV execution retired; use approved signed module".into())
 }
-pub(crate) fn restore_archive_vendor_limited(config:Config,filename:&str,identity:&Path,
-    destination:&Path,rate:Option<u64>)->Result<usize>{
-    basename(filename)?;
-    if fs::symlink_metadata(destination).is_ok(){
-        return Err("WebDAV restore refuses an existing destination".into());
-    }
-    let client=Client::new(config,rate)?;
-    let (temp,local)=temp_archive(Path::new(filename))?;
-    let side_name=format!("{filename}.sha256");
-    client.get_into(&side_name,&PathBuf::from(format!("{}.sha256",local.display())),4096)?;
-    client.get_into(filename,&local,1_099_511_627_776)?;
-    let bytes=archive::verify(&local,identity)?;
-    let extracted=archive::extract(&local,identity,destination)?;
-    if bytes!=extracted.len(){
-        return Err("WebDAV recovered member count mismatched verified archive".into());
-    }
-    drop(temp);
-    Ok(bytes)
-}
 /// Retrieve the archive and completion marker from the actual HTTPS origin.
 /// Require independent ciphertext size/digest before age authentication.
 /// The caller supplies a new path inside private staging, then publishes
@@ -309,6 +275,44 @@ pub fn signed_recover_directory(config:Config,filename:&str,identity:&Path,
     }
     Ok(count)
 }
+/// Read-only HTTPS transport for an authenticated portable bundle.
+pub struct SignedBundleReader { client:Client }
+impl SignedBundleReader {
+    pub fn new(config:Config,rate:Option<u64>,password:&str)->Result<Self>{
+        Ok(Self{client:Client::new_explicit(config,rate,password)?})
+    }
+    pub fn download(&self,path:&str,destination:&Path,max_bytes:u64)->Result<(u64,String)>{
+        crate::cloud_drive::valid_path(path,false)?;
+        if max_bytes==0||max_bytes>32*1024*1024*1024{return Err("Invalid portable DAV transfer cap".into());}
+        let parts:Vec<_>=path.split('/').collect();
+        if parts.len()<2||parts.len()>32||parts.iter().any(|v|!source_name(v)){
+            return Err("Canonical DAV portable path required".into());
+        }
+        let name=parts.last().ok_or("Missing portable object")?;
+        if *name!="bundle.index.age"&&!name.strip_prefix("part-").and_then(|n|n.strip_suffix(".zip")).is_some_and(|n|n.len()==6&&n.bytes().all(|b|b.is_ascii_digit())){
+            return Err("Only portable encrypted index and ZIP volume reads allowed".into());
+        }
+        let mut url=Url::parse(&self.client.config.endpoint)?;
+        {let mut p=url.path_segments_mut().map_err(|_|"Invalid DAV collection")?;p.pop_if_empty();for part in parts{p.push(part);}}
+        let response=self.client.agent.get(url.as_str()).set("Authorization",self.client.auth.as_str())
+            .set("Accept-Encoding","identity").call().map_err(|_|"Portable DAV GET refused")?;
+        if response.status()!=200||response.header("Content-Range").is_some()||
+           response.header("Content-Encoding").is_some_and(|v|!v.eq_ignore_ascii_case("identity"))||
+           response.header("Content-Length").is_some_and(|v|v.parse::<u64>().map_or(true,|n|n>max_bytes)){
+            return Err("Portable DAV response exceeds scope or cap".into());
+        }
+        let parent=destination.parent().ok_or("Missing portable staging parent")?;
+        let mut stage=tempfile::NamedTempFile::new_in(parent)?;
+        let reader=ThrottledReader::new(response.into_reader(),self.client.limits.clone())?;
+        let bytes=std::io::copy(&mut reader.take(max_bytes+1),stage.as_file_mut())?;
+        if bytes==0||bytes>max_bytes{return Err("Portable DAV transfer exceeds exact cap".into());}
+        stage.as_file().sync_all()?;
+        let (actual,sha)=sha256_file(stage.path())?;
+        if actual!=bytes{return Err("Portable staging length differs".into());}
+        stage.persist_noclobber(destination).map_err(|e|e.error)?;
+        Ok((bytes,sha))
+    }
+}
 // Read-only single-file source; unlike ciphertext target(), this accepts a
 // narrow ordinary filename, never a URL, directory, escaped path or traversal.
 fn source_name(name:&str)->bool{
@@ -330,12 +334,6 @@ impl<R:Read> Read for SourceReader<'_,R>{
 /// Stream a product-attested account's single immutable file into the age
 /// chunk store. The finish callback rejects mismatches before manifest commit.
 /// The caller supplies independent content evidence, not the server's ETag.
-pub(crate) fn backup_source_limited(config:Config,provider:&str,name:&str,
-    expected_bytes:u64,expected_sha:&str,root:&Path,identity:&Path,label:&str,
-    rate:Option<u64>)->Result<crate::chunk_store::LogicalBackup>{
-    let client=Client::new(config,rate)?;
-    backup_source_client(client,provider,name,expected_bytes,expected_sha,root,identity,label)
-}
 /// Provider-neutral chunk-store primitive with explicit scoped credential.
 pub fn signed_backup_pinned_file(config:Config,provider:&str,name:&str,
     expected_bytes:u64,expected_sha:&str,root:&Path,identity:&Path,label:&str,
@@ -632,12 +630,6 @@ fn publish_locked_ciphertext(client:&Client,mode:GenericLockMode,name:&str,sourc
 }
 
 /// Explicit, bounded plaintext R-Out to a distinct new account object.
-pub(crate) fn restore_source_limited(config:Config,provider:&str,source_name_arg:&str,
-    new_name:&str,expected_bytes:u64,expected_sha:&str,root:&Path,identity:&Path,
-    id:&str,rate:Option<u64>)->Result<serde_json::Value>{
-    let client=Client::new(config,rate)?;
-    restore_source_client(client,provider,source_name_arg,new_name,expected_bytes,expected_sha,root,identity,id)
-}
 /// Authenticated chunk recovery and guarded create-only plaintext publication.
 pub fn signed_restore_pinned_file(config:Config,provider:&str,source_name_arg:&str,
     new_name:&str,expected_bytes:u64,expected_sha:&str,root:&Path,identity:&Path,
