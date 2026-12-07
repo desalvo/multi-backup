@@ -16,6 +16,7 @@ rand = "0.8"
 hex = "0.4"
 rpassword = "7.3"
 zeroize = "1.8"
+tempfile = "3.10"
 
 lettre = { version = "=0.11.24", default-features = false, features = ["builder","smtp-transport","rustls-tls"] }
 
@@ -44,5 +45,4 @@ axum-server = { version = "=0.8.0", features = ["tls-rustls"] }
 # transitively enable ring and aws-lc-rs simultaneously.
 rustls = { version = "0.23", features = ["aws_lc_rs"] }
 
-[dev-dependencies]
-tempfile = "3.10"
+

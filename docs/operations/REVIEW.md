@@ -122,3 +122,7 @@ EN: Explicit cluster signed profile and module digest opt-in; cooperative privat
 ## r464 — guarded worker acceptance / collaudo checkpoint
 
 EN: Mandatory genuine ext4 signed process test rejects absent authority, denies the pre-manifest checkpoint without creating a manifest and verifies positive execution. Injected authority, not a PostgreSQL/HA storage fence. Signed cluster errors leave durable lease record for quarantine and reconciliation, no automatic retry. IT: test firmato ext4 reale nega autorità assente, rifiuta checkpoint pre-manifest senza creare manifest e verifica esecuzione positiva. Autorità di test, non fencing PostgreSQL/HA. Errori cluster firmati lasciano lease durevole per quarantena e riconciliazione, nessun retry automatico.
+
+## r465 — server build / build server
+
+EN/IT: tempfile promoted from dev-only to runtime dependency for private pinned profile staging; existing lockfile version retained. Exact CI required.

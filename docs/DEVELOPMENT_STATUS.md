@@ -1,3 +1,7 @@
+## r465 — correct server runtime dependency
+
+- r463 Azurite job 146320270413 and FTPS job 146320270299 failed compiling server: tempfile was dev-dependency only. Move already locked tempfile to runtime dependencies for private pinned cluster profile staging. No version or lockfile change. r463 signed mounted tree acceptance 47724745795 PASS; guarded integration test r464 not yet qualified. No bridge retirement or production qualification.
+
 ## r464 — exercise real signed checkpoint denial and quarantine uncertain cluster writes
 
 - Mandatory actual mounted signed-worker integration test in existing genuine ext4 lab, using exact compiled test artifact and ephemeral signed fixture. Normal pinned execution of guarded request is rejected; test coordinator revokes before manifest, verifies store manifest count unchanged; then explicit positive authority verifies receipt, at least four forced checks, encrypted store integrity. Injected authority is not a PostgreSQL or physical storage fence test. CI not yet complete.
