@@ -1,3 +1,8 @@
+## r458 — migrate FC positive regression to independent module
+
+- Exact r456 Rust focused 47719412317 and FC preview job 146303318743 failed because core test still called retired static positive FC restore. Preserve valid authenticated fixture in core as terminal denial/no mutation test. Move positive age roundtrip (correct/wrong identity, exact bytes, duplicate denial, unrelated image denial) to independent FC module adapter test; mandatory SAN workflow runs module topology tests, age offline test and ignored raw-writer test from actual module, not removed core. No physical FC or full signed-package qualification claim; exact CI required.
+- r456 real LVM job 146303318957 PASS and PBS laboratory 47719412438 PASS. Documentation gate 47719412218 correctly rejects changed pinned web source; no stale evidence pin overwritten. r457 PVE/PBS structural retirement unchanged: 70/90 static-free, 20 bridges; historical scoped readiness only; no production qualification.
+
 ## r457 — retire PVE and PBS execution bridges on development branch
 
 - PVE data/media/archive and PVE/PBS direct guest core implementations terminal compatibility types; seven legacy CLI names now translate to signed requests only, requiring explicit --module-root, --policy, --host, --timeout-seconds. Existing PBS data tombstones unchanged. No ambient fallback. Signed PVE data adapters return original provider receipt nested for alias JSON compatibility. Scope is structural, not field acceptance; old field procedures must supply approved runtime before execution.

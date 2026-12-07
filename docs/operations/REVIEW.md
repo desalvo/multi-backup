@@ -94,3 +94,7 @@ EN: FC execution is signed-module-only; old CLI and core operations deny without
 ## r457 — signed-only virtual aliases / alias virtuali soltanto firmati
 
 EN: Legacy PVE media/archive/start/guest commands and PBS native guest creation are signed request aliases. Supply --module-root DIR --policy FILE --host HOST --timeout-seconds N; guest control requires local r-out-guest and remote vzdump start requires local b-in-vzdump in addition to the base role. A UPID is only launch acceptance. No fallback; no hypervisor boot/content certification. IT: i vecchi comandi PVE media/archivio/avvio/guest e PBS guest sono alias di richieste firmate; indicare --module-root DIR --policy FILE --host HOST --timeout-seconds N. Creazione guest richiede r-out-guest locale; avvio vzdump richiede b-in-vzdump locale oltre al ruolo base. UPID prova solo l'accettazione dell'avvio; nessun fallback o certificazione del boot/contenuto. I laboratori sul campo devono usare il runtime firmato.
+
+## r458 — FC regression migration / migrazione test FC
+
+EN: Positive age offline recovery and raw-writer regressions execute in the independent FC module; the core checks terminal rejection of an authenticated fixture. Physical FC remains unqualified. IT: ripristino offline age positivo e regressioni raw nel modulo FC indipendente; il core verifica il rifiuto terminale di un backup autenticato. Fabric FC reale non qualificato.
