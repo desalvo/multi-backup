@@ -33,12 +33,16 @@ jobs:
           EVIDENCE_SHA: ${{ inputs.evidence_sha }}
         run: |
           set -euo pipefail
+          args=()
           if test "$GITHUB_EVENT_NAME" = push; then
             if ! test -f .github/ci-requests/expansion-requalification.sha; then exit 0; fi
-            EVIDENCE_SHA="$(cat .github/ci-requests/expansion-requalification.sha)"
-          fi
-          args=()
-          if test -n "$EVIDENCE_SHA"; then
+            mapfile -t requested < .github/ci-requests/expansion-requalification.sha
+            test "${#requested[@]}" -ge 1 && test "${#requested[@]}" -le 8
+            for sha in "${requested[@]}"; do
+              [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+              args+=(--evidence-sha "$sha")
+            done
+          elif test -n "$EVIDENCE_SHA"; then
             [[ "$EVIDENCE_SHA" =~ ^[0-9a-f]{40}$ ]]
             args=(--evidence-sha "$EVIDENCE_SHA")
           fi

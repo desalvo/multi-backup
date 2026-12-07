@@ -170,3 +170,7 @@ EN: use the approved module for directory, chunk, exact object and portable ZIP6
 ## r477 — S3, WORM and POSIX / S3, WORM e POSIX
 
 EN: s3-chunk-backup-v1 and s3-chunk-restore-v1 use explicit TLS scoped profiles, authenticated storage ID and independent source evidence. worm-verify-v1 authenticates the escrowed retained receipt without publishing plaintext. POSIX full/incremental, selection and explicit parity recovery now have signed acceptance. Legacy caller retirement remains pending. IT: profili TLS espliciti, identificazione store, evidenza indipendente e verifica WORM senza pubblicare dati in chiaro; test POSIX firmati con ripristino parità esplicito. Collaudi esatti r477 e ritiro dei chiamanti residui pendenti.
+
+## r478 — recurring signed POSIX chain / catena POSIX firmata ricorrente
+
+EN: use the existing signed scheduler, repeat=true, chain_previous=true, exact request_sha256, profile_sha256 and module_sha256. First run is full unless an explicit parent is pinned; next parent derives solely from last verified receipt. Inspect durable last_backup_id and attempt_parent_id; uncertainty blocks retries. This is a local administrative Linux scope, not automatic legacy schedule migration. IT: usare lo scheduler firmato con repeat=true e chain_previous=true e hash esatti di richiesta, profilo e modulo. Primo backup completo salvo parent esplicito, incrementi dal solo ultimo esito verificato. Il journal mostra ID backup e parent tentato; esito incerto blocca ogni retry. Migrazione dei vecchi scheduler e collaudo esatto ancora pendenti.

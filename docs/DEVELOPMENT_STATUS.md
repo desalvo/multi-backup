@@ -1,3 +1,10 @@
+## r478 — recurring signed POSIX chains and source-bound requalification
+
+- r477 real signed POSIX full/incremental/selected recovery and explicit parity acceptance passed; real RustFS also passed. WORM IAM and remaining r477 jobs pending at review.
+- Extend existing signed scheduler with opt-in recurring POSIX chain. Exact request template and profile SHA-256, module digest, role and store ID are pinned. The first cycle is full or uses an independently pinned initial parent; following cycles derive only the last successful authenticated receipt. Persist the attempted parent and last verified backup ID; invalid receipts and uncertain execution block retries. Add native signed scheduler full/incremental CI, mutation/deletion and independent recovery, wrong profile/role and ambiguous receipt unit tests. Existing fixed-request journal identities unchanged.
+- Requalification audit now accepts a bounded list of explicit source SHAs, only reuses runs with identical required blobs and exact log markers; r476/r477 requested. Historical readiness not refreshed or promoted without complete evidence.
+- 80/90 static-free, 10 bridges, 280/284 admitted roles. POSIX generic CLI/legacy scheduler/cluster cutover, S3 and WORM static entry points still outstanding; no production qualification or release.
+
 ## r477 — signed S3 chunk parity, WORM verify-only, POSIX exact fixture migration
 
 - r476 genuine ownCloud/Nextcloud and mounted tree acceptance passed; WebDAV genuine acceptance now green. Full CI still active; source-bound documentation remains stale.

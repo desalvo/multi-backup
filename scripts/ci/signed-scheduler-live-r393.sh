@@ -69,3 +69,40 @@ jq -e '.[0].status=="abandoned_terminal" and .[1].status=="blocked_dependency" a
 if "$SCHED" --abandon "$W/state.json" revoked "$REV" 1 "$EVIDENCE" "ABANDON:revoked:$REV:1";then echo 'FAIL repeat abandonment';exit 1;fi
 test ! -e "$W/archive.age.new.age"
 echo 'PASS signed scheduler terminal operator acknowledgement, no retry and no dependent execution'
+
+# Genuine recurring POSIX chain on the same approved module/runtime, using
+# only the previous verified receipt as the next incremental parent.
+P="$W/posix-chain"
+mkdir -m 700 "$P" "$P/source" "$P/private" "$P/runtime" "$P/recovery"
+printf 'full-v1\n' > "$P/source/proof"
+printf 'deleted-after-full\n' > "$P/source/old"
+age-keygen -o "$P/private/key" >/dev/null 2>&1
+KEY="$P/private/key"
+RECIPIENT=$(age-keygen -y "$KEY")
+"$CLI" storage init --root "$P/store" --recipient "$RECIPIENT"
+SID=$("$CLI" recovery identify --root "$P/store" --identity "$KEY")
+MB_TASK_ROOT="$P/runtime";MB_TASK_ID=posix
+mb_sign_fixture posix rust/target/release/libmulti_backup_plugin_posix.so "$MB_TASK_ROOT" '["b-in"]'
+DIGEST=$(jq -er .approved.posix.sha256 "$MB_TASK_ROOT/policy.json")
+jq -n --arg m "$P/source" --arg s "$(findmnt -rn -T "$P/source" -o SOURCE)" --arg t "$(findmnt -rn -T "$P/source" -o FSTYPE)" --argjson mi "$(findmnt -rn -T "$P/source" -o ID)" '{provider:"posix",mount:$m,source:$s,fs_type:$t,mount_id:$mi,access:"backup-read",snapshot_attested:true,local_directory:true}' > "$P/private/profile.json"
+jq -n --arg p "$P/private/profile.json" --arg r "$P/store" --arg k "$KEY" --arg sid "$SID" '{operation:"tree-backup-v1",profile:$p,root:$r,identity:$k,storage_id:$sid,label:"signed recurring POSIX",namespace:"files"}' > "$P/private/request.json"
+jq -n --arg d "$DIGEST" --arg p "$P/private/request.json" --arg h "$(sha256sum "$P/private/request.json"|cut -d' ' -f1)" --arg ph "$(sha256sum "$P/private/profile.json"|cut -d' ' -f1)" '{schema:1,tasks:[{id:"chain",enabled:true,interval_seconds:60,plugin:"posix",role:"b-in",module_sha256:$d,request:$p,request_sha256:$h,timeout_seconds:120,repeat:true,chain_previous:true,profile_sha256:$ph}]}' > "$P/private/schedule.json"
+chain_run(){ "$SCHED" "$P/private/schedule.json" "$P/private/state.json" "$MB_TASK_ROOT/modules" "$MB_TASK_ROOT/policy.json" "$MB_TASK_HOST"; }
+chain_run | jq -e '.[0].status=="completed" and .[0].attempt==1'
+FULL=$("$SCHED" --inspect "$P/private/state.json"|jq -er '.[0].last_backup_id|select(length==64)')
+"$CLI" storage info --root "$P/store" --identity "$KEY" --id "$FULL" --json | jq -e '.kind=="full"'
+chain_run | jq -e '.[0].status=="not_due" and .[0].attempt==1'
+printf 'incremental-v2\n' > "$P/source/proof"
+rm "$P/source/old"
+sleep 61
+chain_run | jq -e '.[0].status=="completed" and .[0].attempt==2'
+"$SCHED" --inspect "$P/private/state.json" > "$P/private/journal.json"
+INC=$(jq -er '.[0].last_backup_id|select(length==64)' "$P/private/journal.json")
+jq -e --arg b "$FULL" '.[0].attempt_parent_id==$b' "$P/private/journal.json"
+test "$INC" != "$FULL"
+"$CLI" storage info --root "$P/store" --identity "$KEY" --id "$INC" --json | jq -e --arg b "$FULL" '.kind=="incremental" and .previous_increment_id==$b'
+"$CLI" storage verify-chain --root "$P/store" --identity "$KEY" --id "$INC"
+"$CLI" storage restore --root "$P/store" --identity "$KEY" --id "$INC" --destination "$P/recovery/restored"
+cmp "$P/source/proof" "$P/recovery/restored/files/proof"
+test ! -e "$P/recovery/restored/files/old"
+echo 'PASS genuine recurring signed POSIX full/incremental chain, pinned mount profile and durable verified parent receipt'
