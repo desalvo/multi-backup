@@ -1,3 +1,9 @@
+## r486 — fail-closed external field prerequisites and CI guard
+
+- Fix shell group syntax, preserve exact configured WORM prefix, reject invalid timeout before creating the lab, and remove independent Ceph admin credentials from the signed worker environment. Admin credentials are injected via shell environment rather than command arguments. Sync escrowed receipt filesystem.
+- Rust focused CI now runs external field script syntax and missing-approval denial tests without touching a backend. This is not a real external field qualification.
+- Further inventory reveals ambient WORM paths in web server endpoints and automatic internal PostgreSQL backup; migrate both before retiring legacy core APIs. 81/90 static-free, 9 bridges, 280/284 admitted roles. Exact-head tests pending; no RC.
+
 ## r485 — signed desktop WORM and external Ceph field path
 
 - Desktop WORM buttons now dispatch approved, digest-pinned signed roles via the broker with bounded owner-only requests, explicit role selection and configurable timeout. Backup/adoption require a new private independent receipt path; no ambient credentials or export of the session age identity. Non-Linux remote WORM controls are unavailable rather than static fallback. Operation matching unit tests added.

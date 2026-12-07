@@ -13,8 +13,8 @@ test "${CEPH_WORM_FIELD_APPROVAL:-}" = "YES-DEDICATED-DISPOSABLE-CI-BUCKET" || {
 test -x rust/target/debug/multi-backup-native || {
   echo "NOT RUN: compile Rust native executable first" >&2; exit 3;
 }
-command -v aws >/dev/null || {echo "NOT RUN: awscli needed ONLY for adversarial test" >&2; exit 3;}
-command -v age-keygen >/dev/null || {echo "NOT RUN: age needed" >&2; exit 3;}
+command -v aws >/dev/null || { echo "NOT RUN: awscli needed ONLY for adversarial test" >&2; exit 3;}
+command -v age-keygen >/dev/null || { echo "NOT RUN: age needed" >&2; exit 3;}
 mapfile -t FIELDS < <(python3 - "$CEPH_S3_VAULT_CONFIG" "$CEPH_ADMIN_CONTROL_BUCKET" <<'PY'
 import json,sys
 with open(sys.argv[1],encoding='utf-8') as f: c=json.load(f)
@@ -23,10 +23,10 @@ if c.get("provider")!="ceph-rgw" or not c.get("endpoint","").startswith("https:/
     raise SystemExit("Ceph RGW HTTPS provider required")
 if not b.endswith("-ci-worm") or not control.endswith("-ci-control") or b==control:
     raise SystemExit("ONLY dedicated -ci-worm and -ci-control buckets are permitted")
-print(c["endpoint"]);print(b);print(c.get("prefix","").strip("/"));print(control);print(c.get("region","us-east-1"))
+print(c["endpoint"]);print(b);print(c.get("prefix",""));print(control);print(c.get("region","us-east-1"))
 PY
 )
-test "${#FIELDS[@]}" -eq 5 || {echo "NOT RUN: invalid lab config" >&2;exit 3;}
+test "${#FIELDS[@]}" -eq 5 || { echo "NOT RUN: invalid lab config" >&2;exit 3;}
 ENDPOINT="${FIELDS[0]}"; BUCKET="${FIELDS[1]}"; PREFIX="${FIELDS[2]}"
 CONTROL="${FIELDS[3]}"; REGION="${FIELDS[4]}"
 # Signed runtime must be preinstalled and approved independently.
@@ -36,9 +36,9 @@ CONTROL="${FIELDS[3]}"; REGION="${FIELDS[4]}"
 : "${CEPH_WORM_FIELD_WRITER_CREDENTIAL:?NOT RUN: owner-only writer credential file}"
 : "${CEPH_WORM_FIELD_RECOVERY_CREDENTIAL:?NOT RUN: owner-only recovery credential file}"
 : "${CEPH_WORM_FIELD_RECEIPT_DIR:?NOT RUN: existing independent private receipt directory}"
-command -v jq >/dev/null || {echo "NOT RUN: jq required" >&2; exit 3;}
+command -v jq >/dev/null || { echo "NOT RUN: jq required" >&2; exit 3;}
 for path in "$CEPH_WORM_FIELD_MODULE_DIR" "$CEPH_WORM_FIELD_POLICY" "$CEPH_WORM_FIELD_HOST" "$CEPH_WORM_FIELD_WRITER_CREDENTIAL" "$CEPH_WORM_FIELD_RECOVERY_CREDENTIAL" "$CEPH_WORM_FIELD_RECEIPT_DIR";do
-  [[ "$path" = /* ]] || {echo "NOT RUN: absolute provision paths required" >&2;exit 3;}
+  [[ "$path" = /* ]] || { echo "NOT RUN: absolute provision paths required" >&2;exit 3;}
 done
 test -x "$CEPH_WORM_FIELD_HOST"
 test -d "$CEPH_WORM_FIELD_MODULE_DIR"
@@ -56,7 +56,9 @@ private(w)
 private(r)
 PY
 TIMEOUT="${CEPH_WORM_FIELD_TIMEOUT_SECONDS:-300}"
-[[ "$TIMEOUT" =~ ^[0-9]+$ ]] && (( 10#$TIMEOUT >= 1 && 10#$TIMEOUT <= 1800 ))
+if ! [[ "$TIMEOUT" =~ ^[0-9]{1,4}$ ]] || ! (( 10#$TIMEOUT >= 1 && 10#$TIMEOUT <= 1800 ));then
+  echo "NOT RUN: timeout must be 1–1800 seconds" >&2;exit 3
+fi
 ROOT="$(mktemp -d)"
 trap 'rm -rf -- "$ROOT"' EXIT
 NATIVE=rust/target/debug/multi-backup-native
@@ -72,6 +74,7 @@ done
 signed_task(){
   local role="$1" request="$2"
   env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY -u AWS_SESSION_TOKEN \
+      -u CEPH_ADMIN_ACCESS_KEY_ID -u CEPH_ADMIN_SECRET_ACCESS_KEY \
       -u MB_WORM_WRITER_ACCESS_KEY_ID -u MB_WORM_WRITER_SECRET_ACCESS_KEY -u MB_WORM_WRITER_SESSION_TOKEN \
       -u MB_WORM_RECOVERY_ACCESS_KEY_ID -u MB_WORM_RECOVERY_SECRET_ACCESS_KEY -u MB_WORM_RECOVERY_SESSION_TOKEN \
       "$NATIVE" plugins dynamic-execute --module-root "$CEPH_WORM_FIELD_MODULE_DIR" \
@@ -86,8 +89,9 @@ done
 # Independently prove admin delete permission on the unprotected control bucket.
 printf 'control permissions\n' > "$ROOT/control.txt"
 admin_aws(){
-  env -u AWS_SESSION_TOKEN AWS_ACCESS_KEY_ID="$CEPH_ADMIN_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$CEPH_ADMIN_SECRET_ACCESS_KEY" \
-    aws --endpoint-url "$ENDPOINT" --region "$REGION" "$@"
+  ( unset AWS_SESSION_TOKEN
+    export AWS_ACCESS_KEY_ID="$CEPH_ADMIN_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$CEPH_ADMIN_SECRET_ACCESS_KEY"
+    exec aws --endpoint-url "$ENDPOINT" --region "$REGION" "$@" )
 }
 SENTINEL="multi-backup-field-delete-control-$$"
 admin_aws s3api put-object --bucket "$CONTROL" --key "$SENTINEL" --body "$ROOT/control.txt" >/dev/null
@@ -100,7 +104,7 @@ jq -n --arg p "$ROOT/writer-profile.json" --arg s "$ROOT/source" --arg c "NEW-WO
 signed_task b-out "$ROOT/backup.json" | jq -e 'select(.compliance_locked and (.writer_received_age_identity|not) and (.recovery_verified|not))|.record|select(.manifest_version and .archive_version)' > "$RECEIPT"
 # The receipt directory must remain external to the lab source and temporary workspace.
 # The disposable identity is removed at exit; this is a destructive lab fixture, not an operator backup.
-sync "$RECEIPT"
+sync -f "$RECEIPT"
 ID="$(jq -er .id "$RECEIPT")";VERSION="$(jq -er .archive_version "$RECEIPT")";MANIFEST="$(jq -er .manifest_version "$RECEIPT")"
 jq -n --arg p "$ROOT/recovery-profile.json" --arg r "$RECEIPT" --arg k "$ROOT/identity" --arg c "VERIFY-WORM:$ID:$MANIFEST" '{operation:"worm-verify-v1",profile:$p,receipt:$r,identity:$k,confirm:$c}' > "$ROOT/verify.json"
 signed_task r-in "$ROOT/verify.json" | jq -e '.verified and .compliance_locked and (.plaintext_published|not)' >/dev/null

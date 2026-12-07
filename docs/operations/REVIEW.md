@@ -202,3 +202,7 @@ EN: `s3-vault` and `vault-worm` legacy native commands now deny. Use `plugins dy
 ## r485 — desktop and external Ceph signed WORM / WORM firmato desktop e Ceph esterno
 
 EN: provision MULTI_BACKUP_PLUGIN_DIR, MULTI_BACKUP_PLUGIN_POLICY and MULTI_BACKUP_PLUGIN_HOST; Linux desktop requires a private typed JSON request, approved module digest and explicit new independent receipt file for backup/adoption. Recovery requires a private identity file and pinned receipt; no RAM identity export or non-Linux fallback. External Ceph lab additionally requires CEPH_WORM_FIELD_MODULE_DIR, CEPH_WORM_FIELD_POLICY, CEPH_WORM_FIELD_HOST, CEPH_WORM_FIELD_WRITER_CREDENTIAL, CEPH_WORM_FIELD_RECOVERY_CREDENTIAL and CEPH_WORM_FIELD_RECEIPT_DIR; optional CEPH_WORM_FIELD_TIMEOUT_SECONDS (default 300). Disposable lab only. IT: usare runtime approvato, richiesta privata e digest esatto; conservare la ricevuta indipendente. Nessun fallback statico; il laboratorio richiede profili writer/recovery distinti e directory ricevute privata. Collaudi esatti pendenti.
+
+## r486 — field prerequisite checks / controlli prerequisiti campo
+
+EN/IT: exact configured prefix, timeout 1–1800 s, mandatory disposable-lab approval, separate admin environment and durable receipt; CI validates syntax and missing approval rejection without backend access. This does not certify external field operation. Ambient web and internal DB backup callers remain.

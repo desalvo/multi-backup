@@ -16,6 +16,7 @@ on:
       - "rust-desktop/**"
       - "rust-server/**"
       - "scripts/ci/cluster-db-ha-live.sh"
+      - "scripts/ci/s3-worm-ceph-field.sh"
       - ".github/workflows/rust-focused.yml"
 
 permissions:
@@ -35,6 +36,16 @@ jobs:
       desktop: ${{ steps.force.outputs.desktop || steps.filter.outputs.desktop }}
     steps:
       - uses: actions/checkout@v4
+      - name: Validate field shell and mandatory approval denial
+        shell: bash
+        run: |
+          bash -n scripts/ci/s3-worm-ceph-field.sh
+          set +e
+          env -u CEPH_WORM_FIELD_APPROVAL bash scripts/ci/s3-worm-ceph-field.sh > /tmp/mb-ceph-field-denial.log 2>&1
+          rc=$?
+          set -e
+          test "$rc" = 3
+          grep -q "explicit disposable Ceph RGW lab approval is required" /tmp/mb-ceph-field-denial.log
       - name: Reuse every existing component test in a single-SHA readiness gate
         id: force
         if: inputs.full_suite == true
