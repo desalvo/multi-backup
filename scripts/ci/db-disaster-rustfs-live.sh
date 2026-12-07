@@ -73,7 +73,8 @@ source "$ROOT/scripts/ci/signed-task-fixture.sh"
 S3_LAB="$TMP/signed-s3-lab"
 CLI="$(realpath "$NATIVE")";MB_TASK_HOST="$ROOT/rust/target/debug/multi-backup-plugin-host"
 test -f "$S3_LAB/key.json"
-mb_worm_lab_init
+test -f "$S3_LAB/worm-runtime/policy.json"
+test -f "$S3_LAB/worm-runtime/modules/anti-ransomware-vault/plugin.so"
 mb_worm_lab_backup "$TMP/dr-db.json" "$TMP/dr-db-source" > "$TMP/dr-db-receipt.json"
 mb_worm_lab_backup "$TMP/dr-data.json" "$TMP/dr-data-source" > "$TMP/dr-data-receipt.json"
 DB_PROFILE=$(mb_worm_lab_profile "$TMP/dr-db.json" recovery-read)

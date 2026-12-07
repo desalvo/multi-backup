@@ -119,3 +119,46 @@ mb_worm_lab_backup(){
   request=$(jq -n --arg p "$profile" --arg s "$source" --arg c "NEW-WORM:https://localhost:9443:$bucket:$prefix" '{profile:$p,source:$s,confirm:$c}') || return 1
   mb_worm_lab_task b-out "$request" | jq -e 'select(.compliance_locked and (.writer_received_age_identity|not) and (.recovery_verified|not))|.record'
 }
+
+mb_worm_lab_scope(){ jq -er '"https://localhost:9443:"+.bucket+":"+.prefix' "$1"; }
+mb_worm_lab_preflight(){
+  local cfg="$1" role="$2" access p scope req
+  case "$role" in b-out) access=archive-write;; r-in) access=recovery-read;; *) return 1;; esac
+  p=$(mb_worm_lab_profile "$cfg" "$access") || return 1
+  scope=$(mb_worm_lab_scope "$cfg") || return 1
+  req=$(jq -n --arg p "$p" --arg c "PREFLIGHT-WORM:$scope:$role" '{operation:"worm-preflight-v1",profile:$p,confirm:$c}') || return 1
+  mb_worm_lab_task "$role" "$req"
+}
+mb_worm_lab_verify(){
+  local cfg="$1" receipt="$2" key="$3" p id version req
+  p=$(mb_worm_lab_profile "$cfg" recovery-read) || return 1
+  id=$(jq -er .id "$receipt") || return 1
+  version=$(jq -er '.manifest_version|select(type=="string" and length>0)' "$receipt") || return 1
+  req=$(jq -n --arg p "$p" --arg r "$receipt" --arg k "$key" --arg c "VERIFY-WORM:$id:$version" '{operation:"worm-verify-v1",profile:$p,receipt:$r,identity:$k,confirm:$c}') || return 1
+  mb_worm_lab_task r-in "$req" | jq -e 'select(.verified and .compliance_locked and (.plaintext_published|not))'
+}
+mb_worm_lab_restore(){
+  local cfg="$1" receipt="$2" key="$3" dest="$4" p id req
+  p=$(mb_worm_lab_profile "$cfg" recovery-read) || return 1
+  id=$(jq -er .id "$receipt") || return 1
+  req=$(jq -n --arg p "$p" --arg r "$receipt" --arg k "$key" --arg d "$dest" --arg c "RECOVER-WORM:$id:$dest" '{profile:$p,receipt:$r,identity:$k,destination:$d,confirm:$c}') || return 1
+  mb_worm_lab_task r-in "$req" | jq -e 'select(.verified and .create_only and .compliance_locked)'
+}
+mb_worm_lab_negatives(){
+  local cfg="$1" receipt="$2" key="$3" source="$4" p w scope id version req bad pin
+  p=$(mb_worm_lab_profile "$cfg" recovery-read) || return 1
+  w=$(mb_worm_lab_profile "$cfg" archive-write) || return 1
+  scope=$(mb_worm_lab_scope "$cfg") || return 1
+  id=$(jq -er .id "$receipt") || return 1
+  version=$(jq -er .manifest_version "$receipt") || return 1
+  req=$(jq -n --arg p "$p" --arg r "$receipt" --arg k "$key" --arg c "VERIFY-WORM:$id:$version" '{operation:"worm-verify-v1",profile:$p,receipt:$r,identity:$k,confirm:$c}') || return 1
+  if mb_worm_lab_task b-out "$req" >/dev/null 2>&1;then echo 'FAIL writer invoked recovery';return 1;fi
+  if mb_worm_lab_task r-in "$(jq --arg p "$w" '.profile=$p' <<<"$req")" >/dev/null 2>&1;then echo 'FAIL writer profile used for recovery';return 1;fi
+  if mb_worm_lab_task r-in "$(jq -n --arg p "$w" --arg s "$source" --arg c "NEW-WORM:$scope" '{profile:$p,source:$s,confirm:$c}')" >/dev/null 2>&1;then echo 'FAIL recovery role invoked backup';return 1;fi
+  for bad in "$(jq 'del(.manifest_version)' "$receipt")" "$(jq --arg s "$(printf '%064d' 0)" '.sha256=$s' "$receipt")" "$(jq '.bytes+=1' "$receipt")";do
+    pin=$(mktemp "$S3_LAB/bad-receipt.XXXXXXXX") || return 1
+    printf '%s' "$bad" > "$pin"
+    if mb_worm_lab_verify "$cfg" "$pin" "$key" >/dev/null 2>&1;then echo 'FAIL invalid pinned receipt';return 1;fi
+  done
+  echo 'PASS signed WORM wrong-role, wrong-profile and missing/altered independent receipt controls'
+}

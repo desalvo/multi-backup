@@ -33,7 +33,7 @@ jobs:
       - name: Compile native Rust vault executable
         run: |
           cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
-          cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-s3
+          cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-s3 -p multi-backup-plugin-anti-ransomware-vault
           bash -n scripts/ci/signed-s3-backend-fixture.sh
       - name: Execute REAL MinIO S3 WORM acceptance (no mock, no release)
         run: bash scripts/ci/s3-worm-minio-live.sh

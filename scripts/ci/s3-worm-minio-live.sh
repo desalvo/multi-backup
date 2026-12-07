@@ -82,25 +82,28 @@ base["bucket"]="vault-no-lock"
 with open(os.path.join(os.environ["TMP"],"unsafe.json"),"w",encoding="utf8") as f: json.dump(base,f)
 PY
 
-"$NATIVE" s3-vault preflight --config "$TMP/s3.json"
-if "$NATIVE" s3-vault preflight --config "$TMP/unsafe.json"; then
+source "$ROOT/scripts/ci/signed-s3-backend-fixture.sh"
+mb_s3_lab_init "$TMP" "$NATIVE"
+mb_s3_lab_retirement
+mb_worm_lab_init
+mb_worm_lab_preflight "$TMP/s3.json" b-out
+mb_worm_lab_preflight "$TMP/s3.json" r-in
+if mb_worm_lab_preflight "$TMP/unsafe.json" b-out; then
   echo "FAIL: S3 vault accepted bucket without Object Lock" >&2; exit 1
 fi
 mkdir -p "$TMP/source"
 printf 'immutable S3 vault sample\n' > "$TMP/source/hello.txt"
-"$NATIVE" s3-vault backup --config "$TMP/s3.json" --source "$TMP/source" > "$TMP/result.json"
+mb_worm_lab_backup "$TMP/s3.json" "$TMP/source" > "$TMP/result.json"
 ID="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["id"])' "$TMP/result.json")"
 VER="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["archive_version"])' "$TMP/result.json")"
-"$NATIVE" s3-vault verify --config "$TMP/s3.json" --id "$ID" --identity "$TMP/identity"
-if "$NATIVE" s3-vault verify --config "$TMP/s3.json" --id "$ID" --identity "$TMP/wrong-identity"; then
+mb_worm_lab_verify "$TMP/s3.json" "$TMP/result.json" "$TMP/identity"
+if mb_worm_lab_verify "$TMP/s3.json" "$TMP/result.json" "$TMP/wrong-identity" ; then
   echo "FAIL: bad age identity passed verification" >&2; exit 1
 fi
-"$NATIVE" s3-vault restore --config "$TMP/s3.json" --id "$ID" \
-  --identity "$TMP/identity" --destination "$TMP/restored"
+mb_worm_lab_restore "$TMP/s3.json" "$TMP/result.json" "$TMP/identity" "$TMP/restored"
 test "$(find "$TMP/restored" -type f | wc -l)" -eq 1
 grep -Rq 'immutable S3 vault sample' "$TMP/restored"
-if "$NATIVE" s3-vault restore --config "$TMP/s3.json" --id "$ID" \
-  --identity "$TMP/identity" --destination "$TMP/restored"; then
+if mb_worm_lab_restore "$TMP/s3.json" "$TMP/result.json" "$TMP/identity" "$TMP/restored" ; then
   echo "FAIL: S3 restore overwrote an existing directory" >&2; exit 1
 fi
 # Version-specific deletion MUST be denied by MinIO, including the root user.
@@ -108,7 +111,8 @@ if s3 delete-object --bucket vault-worm --key "ci/test-r047/snapshots/$ID.tar.gz
     --version-id "$VER" >/dev/null 2>&1; then
   echo "FAIL: COMPLIANCE-retained archive version was deleted" >&2; exit 1
 fi
-"$NATIVE" s3-vault verify --config "$TMP/s3.json" --id "$ID" --identity "$TMP/identity"
+mb_worm_lab_verify "$TMP/s3.json" "$TMP/result.json" "$TMP/identity"
+mb_worm_lab_negatives "$TMP/s3.json" "$TMP/result.json" "$TMP/identity" "$TMP/source"
 # r178 independent REAL MinIO B-In versioned object import: immutable
 # versionId + caller-provided raw SHA256, verified age restore into a new path.
 INPUT_OBJECT=ci/test-r047/source-20261116.txt
@@ -122,9 +126,6 @@ s3 put-object --bucket vault-worm --key "$INPUT_OBJECT" \
 HASH="$(sha256sum "$TMP/input-old.txt" | cut -d' ' -f1)"
 mkdir -p "$TMP/import-store"
 "$NATIVE" storage init --root "$TMP/import-store" --recipient "$RECIPIENT"
-source "$ROOT/scripts/ci/signed-s3-backend-fixture.sh"
-mb_s3_lab_init "$TMP" "$NATIVE"
-mb_s3_lab_retirement
 BYTES=$(stat -c %s "$TMP/input-old.txt")
 mb_s3_lab_backup "$TMP/s3.json" source-20261116.txt "$OLD" "$HASH" "$BYTES" "$TMP/import-store" "$TMP/identity" "MinIO older exact source version" > "$TMP/pinned-input.json"
 SNAPSHOT="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["id"])' "$TMP/pinned-input.json")"

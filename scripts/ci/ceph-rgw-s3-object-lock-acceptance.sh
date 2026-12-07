@@ -52,8 +52,14 @@ config["bucket"] = "mb-ci-control"
 with open(os.path.join(os.environ["WORK"], "unlocked.json"), "w", encoding="utf-8") as file:
     json.dump(config, file)
 PY
-"$CLI" s3-vault preflight --config "$WORK/ceph.json"
-if "$CLI" s3-vault preflight --config "$WORK/unlocked.json" >/dev/null 2>&1; then
+source scripts/ci/signed-s3-backend-fixture.sh
+trap mb_s3_lab_cleanup EXIT
+mb_s3_lab_init "$WORK" "$CLI"
+mb_s3_lab_retirement
+mb_worm_lab_init
+mb_worm_lab_preflight "$WORK/ceph.json" b-out
+mb_worm_lab_preflight "$WORK/ceph.json" r-in
+if mb_worm_lab_preflight "$WORK/unlocked.json" b-out >/dev/null 2>&1; then
   echo "FAIL: Rust claimed non-WORM Ceph RGW bucket was compliant" >&2; exit 1
 fi
 mkdir -p "$WORK/source/nested"
@@ -81,10 +87,6 @@ test "$NEW_VERSION" != "$OLD_VERSION"
 DIGEST="$(sha256sum "$WORK/source/data.bin" | awk '{print $1}')"
 mkdir -p "$WORK/s3-import-store"
 "$CLI" storage init --root "$WORK/s3-import-store" --recipient "$PUB" >/dev/null
-source scripts/ci/signed-s3-backend-fixture.sh
-trap mb_s3_lab_cleanup EXIT
-mb_s3_lab_init "$WORK" "$CLI"
-mb_s3_lab_retirement
 BYTES=$(stat -c %s "$WORK/source/data.bin")
 mb_s3_lab_backup "$WORK/ceph.json" r188/source-versioned.bin "$OLD_VERSION" "$DIGEST" "$BYTES" "$WORK/s3-import-store" "$WORK/key.age" "Real Ceph RGW pinned S3 B-In" > "$WORK/s3-import.json"
 IMPORT_ID="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["id"])' "$WORK/s3-import.json")"
@@ -100,7 +102,7 @@ if mb_s3_lab_backup "$WORK/ceph.json" r188/source-versioned.bin "$OLD_VERSION" "
 fi
 echo "PASS: genuine Ceph RGW S3 B-In pinned older version, encrypted chunk restore and bad-hash rejection"
 
-"$CLI" s3-vault backup --config "$WORK/ceph.json" --source "$WORK/source" > "$WORK/record.json"
+mb_worm_lab_backup "$WORK/ceph.json" "$WORK/source" > "$WORK/record.json"
 read -r ID VERSION < <(python3 - "$WORK/record.json" <<'PY'
 import json,sys
 record=json.load(open(sys.argv[1],encoding="utf-8"))
@@ -125,19 +127,16 @@ MANIFEST_VER="$(s3 head-object --bucket "$BUCKET" --key "$MANIFEST" --query Vers
 valid_version "$MANIFEST_VER"
 s3 get-object-retention --bucket "$BUCKET" --key "$MANIFEST" --version-id="${MANIFEST_VER}" \
   --query 'Retention.Mode' --output text | grep -qx COMPLIANCE
-"$CLI" s3-vault verify --config "$WORK/ceph.json" --id "$ID" --identity "$WORK/key.age"
-if "$CLI" s3-vault verify --config "$WORK/ceph.json" --id "$ID" \
-    --identity "$WORK/wrong.age" >/dev/null 2>&1; then
+mb_worm_lab_verify "$WORK/ceph.json" "$WORK/record.json" "$WORK/key.age"
+if mb_worm_lab_verify "$WORK/ceph.json" "$WORK/record.json" "$WORK/wrong.age" >/dev/null 2>&1; then
   echo "FAIL: wrong age identity verified S3 ciphertext" >&2;exit 1
 fi
-"$CLI" s3-vault restore --config "$WORK/ceph.json" --id "$ID" \
-  --identity "$WORK/key.age" --destination "$WORK/restored"
+mb_worm_lab_restore "$WORK/ceph.json" "$WORK/record.json" "$WORK/key.age" "$WORK/restored"
 RESTORE_FILES="$WORK/restored/multi-backup/s3-vault/$ID"
 test -d "$RESTORE_FILES"
 cmp "$WORK/source/data.bin" "$RESTORE_FILES/data.bin"
 cmp "$WORK/source/nested/example.txt" "$RESTORE_FILES/nested/example.txt"
-if "$CLI" s3-vault restore --config "$WORK/ceph.json" --id "$ID" \
-   --identity "$WORK/key.age" --destination "$WORK/restored" >/dev/null 2>&1;then
+if mb_worm_lab_restore "$WORK/ceph.json" "$WORK/record.json" "$WORK/key.age" "$WORK/restored" >/dev/null 2>&1;then
   echo "FAIL: restore overwrote an existing path" >&2;exit 1
 fi
 
@@ -169,24 +168,22 @@ assert after["Mode"] == "COMPLIANCE"
 parse=lambda s:datetime.datetime.fromisoformat(s.replace("Z","+00:00"))
 assert parse(after["RetainUntilDate"]) >= parse(before["RetainUntilDate"])
 PY
-"$CLI" s3-vault verify --config "$WORK/ceph.json" --id "$ID" --identity "$WORK/key.age"
+mb_worm_lab_verify "$WORK/ceph.json" "$WORK/record.json" "$WORK/key.age"
 # An unversioned DELETE may hide the current manifest but Object Lock
 # preserves the independently recorded version. Rescue MUST work.
 s3 delete-object --bucket "$BUCKET" --key "$MANIFEST" > "$WORK/delete-marker.json"
 if s3 head-object --bucket "$BUCKET" --key "$MANIFEST" >/dev/null 2>&1;then
   echo "FAIL: delete marker did not conceal current RGW manifest" >&2;exit 1
 fi
-if "$CLI" s3-vault verify --config "$WORK/ceph.json" --id "$ID" \
-   --identity "$WORK/key.age" >/dev/null 2>&1;then
+jq 'del(.manifest_version)' "$WORK/record.json" > "$WORK/missing-pin.json"
+if mb_worm_lab_verify "$WORK/ceph.json" "$WORK/missing-pin.json" "$WORK/key.age" >/dev/null 2>&1;then
   echo "FAIL: unpinned RGW manifest lookup bypassed delete marker" >&2;exit 1
 fi
-"$CLI" s3-vault verify --config "$WORK/ceph.json" --id "$ID" \
-  --identity "$WORK/key.age" --manifest-version "$MANIFEST_VER"
-"$CLI" s3-vault restore --config "$WORK/ceph.json" --id "$ID" \
-  --identity "$WORK/key.age" --manifest-version "$MANIFEST_VER" \
-  --destination "$WORK/pinned-restored"
+mb_worm_lab_verify "$WORK/ceph.json" "$WORK/record.json" "$WORK/key.age"
+mb_worm_lab_restore "$WORK/ceph.json" "$WORK/record.json" "$WORK/key.age" "$WORK/pinned-restored"
 cmp "$WORK/source/data.bin" "$WORK/pinned-restored/multi-backup/s3-vault/$ID/data.bin"
 cmp "$WORK/source/nested/example.txt" "$WORK/pinned-restored/multi-backup/s3-vault/$ID/nested/example.txt"
+mb_worm_lab_negatives "$WORK/ceph.json" "$WORK/record.json" "$WORK/key.age" "$WORK/source"
 echo "PASS: real Ceph RGW S3 COMPLIANCE retention, denied deletion, Rust age restore and pinned recovery after delete marker"
 
 # r262: real RGW conditional-create R-Out. A nonconforming backend fails closed.

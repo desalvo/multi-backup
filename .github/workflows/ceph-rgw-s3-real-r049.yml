@@ -68,7 +68,7 @@ jobs:
           cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
           cargo build --locked --manifest-path rust-server/Cargo.toml --bin multi-backup-server
           cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-rados
-          cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-rados -p multi-backup-plugin-s3
+          cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-rados -p multi-backup-plugin-s3 -p multi-backup-plugin-anti-ransomware-vault
           bash -n scripts/ci/signed-s3-backend-fixture.sh
       - name: Start physical Ceph daemons on 3 disposable kind workers and verify S3 WORM
         env:

@@ -1,3 +1,9 @@
+## r483 — three real WORM backend fixtures on signed execution
+
+- Preserve r482 historical receipt adoption and paired database disaster recovery. Install the WORM module once per disposable backend lab, reuse the exact runtime for the RustFS database/data DR child.
+- MinIO, RustFS and Ceph RGW preflight, backup, verify and recovery use signed explicit role profiles and independently escrowed receipts over trusted TLS. Retention and deletion controls, pinned recovery after delete marker, wrong key and duplicate destination, wrong role/profile and altered/missing receipt controls retained. Shared lab admin keys are not IAM separation certification.
+- 81/90 static-free, 9 bridges, 280/284 admitted roles. Desktop, field and CLI vault callers and local append-only preview remain. Exact r483 CI pending; no RC.
+
 ## r482 — signed historical WORM receipt adoption and paired database disaster recovery
 
 - r481 retired ambient S3 object APIs and converted real backend object fixtures; CI pending. r480 evidence/documentation gates still incomplete.

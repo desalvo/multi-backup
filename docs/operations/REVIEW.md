@@ -190,3 +190,7 @@ EN: old s3-object-backup/restore commands deny. Use approved s3 module, b-in wit
 ## r482 — signed paired disaster recovery / disaster recovery firmato
 
 EN: require MULTI_BACKUP_DR_DB_WORM_PROFILE (and DATA_WORM_PROFILE for paired data), MULTI_BACKUP_DR_PLUGIN_DIR, MULTI_BACKUP_DR_PLUGIN_POLICY, MULTI_BACKUP_DR_PLUGIN_HOST, independently escrowed DB/DATA_MANIFEST_VERSION, and matching IDs; MULTI_BACKUP_DR_TASK_TIMEOUT_SECONDS defaults to 300. Older raw WORM configs/ambient credentials are no longer execution authority for this DR script. Signed adoption verifies exact retained version and age before exporting receipt; both receipts verified before restoring either archive. IT: usare profili WORM di recupero firmati e runtime approvato, versioni manifest conservate indipendentemente, timeout configurabile; nessun lookup latest o fallback statico. I due archivi devono essere verificati prima del ripristino. Il vecchio formato resta leggibile attraverso la versione manifest conservata, senza migrare i dati. Collaudi esatti pendenti.
+
+## r483 — real signed WORM labs / laboratori WORM firmati reali
+
+EN: use the full independent retained receipt, not the current manifest; MinIO/RustFS/Ceph RGW labs use signed B-Out/R-In, TLS and independent retention controls. IT: usare la ricevuta indipendente, non il manifest corrente; verifica reale di ritenzione e recupero firmato. Shared admin lab credentials do not certify IAM separation. Exact-head tests pending.
