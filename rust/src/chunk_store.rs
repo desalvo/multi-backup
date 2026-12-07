@@ -300,6 +300,26 @@ impl Store {
         self.backup_in_namespace_mode_guard(identity,label,top_namespace,
             sources,kind,parent_id,&|_|Ok(()))
     }
+    /// Explicit local storage import, not plugin dispatch.
+    pub fn backup_local_sources(&self,identity:&Path,label:&str,top_namespace:&str,
+        sources:&[Source],kind:BackupKind,parent:Option<&str>)->Res<LogicalBackup>{
+        let store=self.root.parent().ok_or("Missing storage root")?.canonicalize()?;
+        if !fs::symlink_metadata(identity)?.is_file(){return Err("Ordinary non-symlink identity required".into());}
+        let identity=identity.canonicalize()?;
+        if label.trim().is_empty(){return Err("Backup label required".into());}
+        let mut checked=Vec::with_capacity(sources.len());
+        for source in sources{
+            if !fs::symlink_metadata(&source.directory)?.is_dir(){return Err("Ordinary source directory required".into());}
+            let directory=source.directory.canonicalize()?;
+            if directory.starts_with(&store)||store.starts_with(&directory)||identity.starts_with(&directory){
+                return Err("Local storage source overlaps encrypted store or private identity".into());
+            }
+            checked.push(Source{namespace:source.namespace.clone(),directory});
+        }
+        let backup=self.backup_in_namespace_mode(&identity,label,top_namespace,&checked,kind,parent)?;
+        if !self.verify(&identity,&backup.id)?.healthy{return Err("Local backup failed authenticated verification".into());}
+        Ok(backup)
+    }
     /// A distributed worker calls this guard before every file/chunk and
     /// immediately before manifest publication. A lost lease cannot START
     /// publishing another manifest; expired leases must also be quarantined
@@ -641,6 +661,20 @@ impl Store {
         let selected: Vec<String> = selection.iter().map(|s|s.to_string()).collect();
         self.restore_many(identity,id,&selected,dest)
     }
+    /// Local core storage recovery into a new, disjoint target.
+    pub fn restore_local(&self,identity:&Path,id:&str,selections:&[String],dest:&Path)->Res<usize>{
+        let store=self.root.parent().ok_or("Missing storage root")?.canonicalize()?;
+        if !fs::symlink_metadata(identity)?.is_file(){return Err("Ordinary non-symlink identity required".into());}
+        let identity=identity.canonicalize()?;
+        if fs::symlink_metadata(dest).is_ok(){return Err("New recovery directory required".into());}
+        let parent=dest.parent().filter(|p|!p.as_os_str().is_empty()).ok_or("Explicit restore parent required")?;
+        if !fs::symlink_metadata(parent)?.is_dir(){return Err("Ordinary restore parent required".into());}
+        let destination=parent.canonicalize()?.join(dest.file_name().ok_or("Missing restore directory name")?);
+        if destination.starts_with(&store)||store.starts_with(&destination)||identity.starts_with(&destination){
+            return Err("Restore destination overlaps encrypted store or private identity".into());
+        }
+        self.restore_many_inner(&identity,id,selections,&destination,None,true)
+    }
     /// Multi-select file manager restore, combining arbitrary files/folders in
     /// the SAME logical backup, with a single atomic fresh destination.
     pub fn restore_many(&self, identity: &Path, id: &str, selections:&[String],
@@ -649,11 +683,15 @@ impl Store {
     }
     pub fn restore_many_limited(&self,identity:&Path,id:&str,selections:&[String],
                                 dest:&Path,output_bps:Option<u64>)->Res<usize>{
+        self.restore_many_inner(identity,id,selections,dest,output_bps,false)
+    }
+    fn restore_many_inner(&self,identity:&Path,id:&str,selections:&[String],
+        dest:&Path,output_bps:Option<u64>,strict_local:bool)->Res<usize>{
         let mut budget=crate::execution_policy::StreamBudget::new(output_bps)?;
         // In-flight restore is a live reader; hold the GC/purge lock for its
         // entire verified chunk stream and atomic new-directory publication.
         let _reader_guard=self.app_lock()?;
-        if dest.exists(){return Err("Never overwrite a restore target".into());}
+        if fs::symlink_metadata(dest).is_ok(){return Err("Never overwrite a restore target".into());}
         if selections.len()>1000||selections.iter().any(|s|!safe_path(s)){
             return Err("Invalid file/folder selection".into());
         }
@@ -688,6 +726,20 @@ impl Store {
             return Err("No matching selected files or folders".into());
         }
         reporter.finalizing();
+        #[cfg(target_os="linux")]
+        if strict_local{
+            use std::{ffi::CString,os::unix::{ffi::OsStrExt,io::AsRawFd}};
+            let dir=File::open(parent)?;
+            let from=CString::new(stage.path().file_name().ok_or("Missing stage name")?.as_bytes())?;
+            let to=CString::new(dest.file_name().ok_or("Missing target name")?.as_bytes())?;
+            if unsafe{libc::syscall(libc::SYS_renameat2,dir.as_raw_fd(),from.as_ptr(),dir.as_raw_fd(),to.as_ptr(),libc::RENAME_NOREPLACE)}!=0{
+                return Err(std::io::Error::last_os_error().into());
+            }
+            dir.sync_all()?;
+            return Ok(count);
+        }
+        let _=strict_local;
+        if fs::symlink_metadata(dest).is_ok(){return Err("Never overwrite a restore target".into());}
         fs::rename(stage.path(),dest)?;
         Ok(count)
     }

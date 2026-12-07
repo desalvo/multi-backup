@@ -1618,7 +1618,7 @@ impl NativeApp {
                             if id.is_empty(){return Err("Selezionare il backup precedente per l'incrementale".into());}
                             Some(id.as_str())
                         }else{None};
-                        let b=store.backup_in_namespace_mode(key,&label,&top_namespace,&input,
+                        let b=store.backup_local_sources(key,&label,&top_namespace,&input,
                             kind,parent).map_err(|e|e.to_string())?;
                         format!("Creato un solo backup logico {} con {} file",
                             b.id,b.entries.len())
@@ -1732,7 +1732,7 @@ impl NativeApp {
                         let choices:Vec<String>=selection.split(['\n',';'])
                             .map(str::trim).filter(|s|!s.is_empty())
                             .map(str::to_owned).collect();
-                        let n=store.restore_many(key,&id,&choices,Path::new(&destination))
+                        let n=store.restore_local(key,&id,&choices,Path::new(&destination))
                             .map_err(|e|e.to_string())?;
                         format!("{} file ricostruiti nella nuova directory {}",n,destination)
                     },

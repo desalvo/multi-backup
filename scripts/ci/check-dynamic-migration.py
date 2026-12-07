@@ -124,16 +124,23 @@ def main():
     oracle=next(p for p in actual if p["id"]=="oracle")
     assert oracle["static_execution_removed"] and (ROOT/oracle["module"]/"Cargo.toml").is_file()
     # Retired mounted provider paths are signed-only in every dispatcher.
-    mounted_retired={"gpfs","nfs","smb","glusterfs","sshfs","cephfs","lustre","webdav"}
+    mounted_retired={"gpfs","nfs","smb","glusterfs","sshfs","cephfs","lustre","webdav","posix"}
     for p in actual:
         if p["id"] in mounted_retired:
             assert p["static_execution_removed"] and p["migration"]=="dynamic_candidate", p
-    assert 'SIGNED_ONLY_MOUNTED_IDS:&[&str]=&["gpfs","nfs","smb","glusterfs","sshfs","cephfs","lustre","webdav"]' in (ROOT/"rust/src/dynamic_plugins.rs").read_text()
+    assert 'SIGNED_ONLY_MOUNTED_IDS:&[&str]=&["gpfs","nfs","smb","glusterfs","sshfs","cephfs","lustre","webdav","posix"]' in (ROOT/"rust/src/dynamic_plugins.rs").read_text()
     assert 'signed_only_mounted(input)||crate::dynamic_plugins::signed_only_mounted(output)' in (ROOT/"rust/src/plugin_executor.rs").read_text()
     assert 'signed_only_mounted(plugin)' in (ROOT/"rust/src/mounted_output.rs").read_text()
     assert (ROOT/"rust/src/fs_metadata_archive.rs").read_text().count('signed_only_mounted(provider)')==2
     assert 'signed_only_mounted(&lease.plugin_id)||lease.spec.get("signed").is_some()' in (ROOT/"rust-server/src/cluster_worker.rs").read_text()
     assert 'Static mounted schedule retired' in (ROOT/"rust/src/scheduler.rs").read_text()
+    executor=(ROOT/"rust/src/plugin_executor.rs").read_text()
+    assert "Store::open" not in executor and "mount_probe::probe" not in executor
+    for caller in ("rust/src/bin/multi-backup-native.rs","rust/src/scheduler.rs","rust-server/src/cluster_worker.rs","rust-desktop/src/main.rs"):
+        assert "plugin_executor::" not in (ROOT/caller).read_text(), caller
+    assert "let preview_executable=false;" in (ROOT/"rust/src/plugins.rs").read_text()
+    assert "backup_local_sources" in (ROOT/"rust/src/chunk_store.rs").read_text()
+    assert "migration_plan" in (ROOT/"rust/src/scheduler.rs").read_text()
     # The retired vendor DAV CLI and rclone fallback are terminal; portable
     # recovery is independently available through explicit signed HTTPS.
     for provider in ("owncloud","nextcloud"):

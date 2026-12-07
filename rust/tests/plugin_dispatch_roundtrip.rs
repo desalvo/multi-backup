@@ -1,5 +1,5 @@
-//! Compiled binary acceptance for the first genuine generic Rust plugin pair.
-//! This must run with age-keygen/age, including on Windows and macOS runners.
+//! Cross-platform local encrypted storage and retired generic dispatcher.
+//! Signed provider acceptance is separate on the supported Linux runtime.
 use serde_json::Value;
 use std::{fs, path::Path, process::{Command,Output}};
 use tempfile::tempdir;
@@ -15,7 +15,7 @@ fn cli(args: &[&str], success: bool) -> Output {
 fn path(p: &Path) -> &str { p.to_str().expect("test path UTF-8") }
 
 #[test]
-fn posix_pair_encrypts_verifies_and_restores_without_python() {
+fn local_storage_encrypts_verifies_and_restores_without_python() {
     let tmp=tempdir().unwrap();
     let key=tmp.path().join("identity.txt");
     let generated=Command::new("age-keygen").arg("-o").arg(&key).output()
@@ -38,15 +38,17 @@ fn posix_pair_encrypts_verifies_and_restores_without_python() {
         "--output","posix","--json"],true);
     let capability:Value=serde_json::from_slice(&plan.stdout).unwrap();
     assert_eq!(capability["preview_executable"],false);
-    assert_eq!(capability["executable"],true);
+    assert_eq!(capability["executable"],false);
     assert_eq!(capability["source_stage"],"ready");
     assert_eq!(capability["destination_stage"],"ready");
-    assert!(capability["reason"].as_str().unwrap().contains("content-only"));
+    assert!(capability["reason"].as_str().unwrap().contains("signed-only"));
 
-    let b=cli(&["plugins","backup","--input","posix","--output","posix",
-        "--source",path(&source),"--root",path(&root),"--identity",path(&key),
-        "--label","Rust native","--namespace","github","--top-namespace","Projects/Team",
-        "--json"],true);
+    cli(&["plugins","backup","--input","posix","--output","posix",
+        "--source",path(&source),"--root",path(&root),"--identity",path(&key),"--label","retired"],false);
+    let sources=tmp.path().join("sources.json");
+    fs::write(&sources,serde_json::to_vec(&serde_json::json!([{"namespace":"github","directory":source}])).unwrap()).unwrap();
+    let b=cli(&["storage","backup","--sources-json",path(&sources),"--root",path(&root),"--identity",path(&key),
+        "--label","Rust native","--top-namespace","Projects/Team","--json"],true);
     let snapshot:Value=serde_json::from_slice(&b.stdout).unwrap();
     let id=snapshot["id"].as_str().unwrap();
     assert_eq!(id.len(),64);
@@ -56,16 +58,19 @@ fn posix_pair_encrypts_verifies_and_restores_without_python() {
         "--id",id],true);
 
     let restored=tmp.path().join("restored");
-    cli(&["plugins","restore","--input","posix","--output","posix",
+    cli(&["plugins","restore","--input","posix","--output","posix","--root",path(&root),
+        "--identity",path(&key),"--id",id,"--destination",path(&restored)],false);
+    assert!(!restored.exists());
+    cli(&["storage","restore",
         "--root",path(&root),"--identity",path(&key),"--id",id,
         "--destination",path(&restored),"--selection","Projects/Team/github/nested/data.bin"],true);
     assert_eq!(fs::read(restored.join("Projects/Team/github/nested/data.bin")).unwrap(),payload);
     assert!(!restored.join("Projects/Team/github/README.txt").exists());
-    cli(&["plugins","restore","--input","posix","--output","posix",
+    cli(&["storage","restore",
         "--root",path(&root),"--identity",path(&key),"--id",id,
         "--destination",path(&restored)],false);
     let all=tmp.path().join("full-restore");
-    cli(&["plugins","restore","--input","posix","--output","posix",
+    cli(&["storage","restore",
         "--root",path(&root),"--identity",path(&key),"--id",id,
         "--destination",path(&all)],true);
     assert_eq!(fs::read(all.join("Projects/Team/github/README.txt")).unwrap(),b"shared metadata");
@@ -81,7 +86,7 @@ fn posix_pair_encrypts_verifies_and_restores_without_python() {
     encrypted[midpoint]^=0x40;
     fs::write(&block_path,&encrypted).unwrap();
     let parity_restore=tmp.path().join("recovered-from-parity");
-    cli(&["plugins","restore","--input","posix","--output","posix",
+    cli(&["storage","restore",
         "--root",path(&root),"--identity",path(&key),"--id",id,
         "--destination",path(&parity_restore)],true);
     assert_eq!(fs::read(parity_restore.join("Projects/Team/github/nested/data.bin")).unwrap(),payload);
@@ -109,11 +114,12 @@ fn posix_pair_encrypts_verifies_and_restores_without_python() {
     cli(&["plugins","backup","--input","posix","--output","anti-ransomware-vault",
         "--source",path(&source),"--root",path(&root),"--identity",path(&key),
         "--label","not allowed"],false);
-    cli(&["plugins","backup","--input","posix","--output","posix",
-        "--source",path(tmp.path()),"--root",path(&root),"--identity",path(&key),
+    let recursion=tmp.path().join("recursion.json");
+    fs::write(&recursion,serde_json::to_vec(&serde_json::json!([{"namespace":"bad","directory":tmp.path()}])).unwrap()).unwrap();
+    cli(&["storage","backup","--sources-json",path(&recursion),"--root",path(&root),"--identity",path(&key),
         "--label","recursion"],false);
     let bad=tmp.path().join("bad");
-    cli(&["plugins","restore","--input","posix","--output","posix",
+    cli(&["storage","restore",
         "--root",path(&root),"--identity",path(&key),"--id","not-an-id",
         "--destination",path(&bad)],false);
     assert!(!bad.exists());
@@ -130,8 +136,14 @@ fn key_inside_source_and_uninitialized_store_are_rejected() {
     assert!(generated.status.success());
     let store=tmp.path().join("store");
     fs::create_dir(&store).unwrap();
-    cli(&["plugins","backup","--input","posix","--output","posix",
-        "--source",path(&source),"--root",path(&store),
+    let sources=tmp.path().join("sources.json");
+    fs::write(&sources,serde_json::to_vec(&serde_json::json!([{"namespace":"data","directory":source}])).unwrap()).unwrap();
+    cli(&["storage","backup","--sources-json",path(&sources),"--root",path(&store),
+        "--identity",path(&key),"--label","no uninitialized store"],false);
+    let key_text=fs::read_to_string(&key).unwrap();
+    let recipient=key_text.lines().find_map(|s|s.strip_prefix("# public key: ")).unwrap().trim();
+    cli(&["storage","init","--root",path(&store),"--recipient",recipient],true);
+    cli(&["storage","backup","--sources-json",path(&sources),"--root",path(&store),
         "--identity",path(&key),"--label","no private keys"],false);
 }
 
@@ -152,19 +164,20 @@ fn posix_ready_scope_is_exact_regular_file_data_and_fails_closed() {
     fs::write(source.join("empty.bin"),[]).unwrap();
     let store=tmp.path().join("store");
     cli(&["storage","init","--root",path(&store),"--recipient",recipient],true);
-    let result=cli(&["plugins","backup","--input","posix","--output","posix",
-        "--source",path(&source),"--root",path(&store),"--identity",path(&key),
-        "--label","READY content only","--namespace","data","--json"],true);
+    let sources=tmp.path().join("sources.json");
+    fs::write(&sources,serde_json::to_vec(&serde_json::json!([{"namespace":"data","directory":source}])).unwrap()).unwrap();
+    let result=cli(&["storage","backup","--sources-json",path(&sources),"--root",path(&store),"--identity",path(&key),
+        "--label","local regular files","--json"],true);
     let obj:Value=serde_json::from_slice(&result.stdout).unwrap();
     let id=obj["id"].as_str().unwrap();
     let restored=tmp.path().join("restored");
-    cli(&["plugins","restore","--input","posix","--output","posix",
+    cli(&["storage","restore",
         "--root",path(&store),"--identity",path(&key),"--id",id,
         "--destination",path(&restored)],true);
     assert_eq!(fs::read(restored.join("data/tree/blob.bin")).unwrap(),payload);
     assert!(fs::read(restored.join("data/empty.bin")).unwrap().is_empty());
     // Restore cannot overwrite existing data or clobber an existing path.
-    cli(&["plugins","restore","--input","posix","--output","posix",
+    cli(&["storage","restore",
         "--root",path(&store),"--identity",path(&key),"--id",id,
         "--destination",path(&restored)],false);
     // Unrelated age identity never authorizes decrypt or new restore.
@@ -172,7 +185,7 @@ fn posix_ready_scope_is_exact_regular_file_data_and_fails_closed() {
     assert!(Command::new("age-keygen").arg("-o").arg(&wrong)
         .status().unwrap().success());
     let denied=tmp.path().join("denied");
-    cli(&["plugins","restore","--input","posix","--output","posix",
+    cli(&["storage","restore",
         "--root",path(&store),"--identity",path(&wrong),"--id",id,
         "--destination",path(&denied)],false);
     assert!(!denied.exists());
@@ -182,9 +195,8 @@ fn posix_ready_scope_is_exact_regular_file_data_and_fails_closed() {
         let outside=tmp.path().join("outside");
         fs::write(&outside,b"excluded sensitive data").unwrap();
         symlink(&outside,source.join("escape")).unwrap();
-        cli(&["plugins","backup","--input","posix","--output","posix",
-            "--source",path(&source),"--root",path(&store),"--identity",path(&key),
-            "--label","reject symlink","--namespace","data"],false);
+        cli(&["storage","backup","--sources-json",path(&sources),"--root",path(&store),"--identity",path(&key),
+            "--label","reject symlink"],false);
         fs::remove_file(source.join("escape")).unwrap();
     }
     // A local plain directory is not an NFS mount even with user attestation.

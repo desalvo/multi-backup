@@ -59,7 +59,8 @@ for id in iscsi fc lvm nvmeof;do
  esac
  mkdir -m 700 -p "$W/typed-$id/$(dirname "$member")"
  cp "$W/fixture.img" "$W/typed-$id/$member"
- "$CLI" plugins backup --input posix --output posix --source "$W/typed-$id" --root "$W/typed-store" --identity "$W/key" --namespace "$id" --label "typed offline fixture $id" --json > "$W/$id-typed.json"
+ jq -n --arg d "$W/typed-$id" --arg ns "$id" '[{namespace:$ns,directory:$d}]' > "$W/$id-typed-sources.json"
+ "$CLI" storage backup --sources-json "$W/$id-typed-sources.json" --root "$W/typed-store" --identity "$W/key" --label "typed offline fixture $id" --json > "$W/$id-typed.json"
  BID=$(jq -er .id "$W/$id-typed.json")
  req=$(jq -n --arg r "$W/typed-store" --arg k "$W/key" --arg i "$BID" --arg d "$W/restored-$id" --arg c "NEW-BLOCK-IMAGE:$id:$W/restored-$id" '{root:$r,identity:$k,id:$i,destination:$d,confirm:$c}')
  mb_task r-out "$req" | jq -e '.verified and .create_only and .offline_image_only and (.block_device_written|not)'

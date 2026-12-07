@@ -7,7 +7,7 @@ use multi_backup_core::{
     chunk_store::BackupKind,
     local_recovery::{Report,Kind},
     execution_policy::ExecutionLimits,
-    plugin_executor,plugins::GpfsAccess
+    plugins::GpfsAccess
 };
 use serde::Deserialize;
 use serde_json::{json,Value};
@@ -65,7 +65,7 @@ impl RecoveryContext{
     }
     pub(crate) fn validate_local_job(&self,lease:&Lease)->Res<()>{
         if lease.source_transport!="server_local"||!matches!(lease.plugin_id.as_str(),
-            "posix"|"nfs"|"smb"|"sshfs"|"gpfs"|"cephfs"|"glusterfs"|"lustre"){
+            "posix"|"nfs"|"smb"|"sshfs"|"gpfs"|"cephfs"|"glusterfs"|"lustre"|"webdav"){
             return Err("Local ownership transfer contains unsupported jobs; reconcile them separately".into());
         }
         let mut profile:FilesystemSpec=serde_json::from_value(lease.spec.clone())?;
@@ -73,58 +73,11 @@ impl RecoveryContext{
     }
 }
 
-pub(crate) fn run(lease:&Lease,live:&dyn Fn(bool)->Result<(),String>,recovery:Option<(&RecoveryContext,bool)>)->Res<Value>{
-    live(true)?;
-    // SSH/agent delegated work is deliberately executed only via a
-    // separately authorized agent dispatch route, not as a shell on a pod.
-    if lease.source_transport!="server_local"{
-        return Err("Replica direct executor supports server_local only; remote dispatch requires approved transport integration".into());
+pub(crate) fn run(lease:&Lease,_live:&dyn Fn(bool)->Result<(),String>,_recovery:Option<(&RecoveryContext,bool)>)->Res<Value>{
+    if multi_backup_core::dynamic_plugins::signed_only_mounted(&lease.plugin_id){
+        return Err("Static mounted execution retired; signed cluster provision required".into());
     }
-    if !matches!(lease.plugin_id.as_str(),"posix"|"nfs"|"smb"|"sshfs"|"gpfs"|"cephfs"|"glusterfs"|"lustre"){
-        return Err("Input plugin is not supported by Rust filesystem executor".into());
-    }
-    let limits:ExecutionLimits=serde_json::from_value(lease.limits.clone())?;
-    limits.validate().map_err(|x|->Box<dyn Error+Send+Sync>{x.into()})?;
-    limits.check_host().map_err(|x|->Box<dyn Error+Send+Sync>{x.into()})?;
-    let mut profile:FilesystemSpec=serde_json::from_value(lease.spec.clone())?;
-    if let Some((context,local))=recovery{context.resolve(lease,local,&mut profile)?;}
-    if !profile.source.is_absolute()||!profile.store.is_absolute()||
-       !profile.identity.is_absolute(){
-        return Err("Cluster filesystem paths must be absolute".into());
-    }
-    if multi_backup_core::dynamic_plugins::signed_only_mounted(&lease.plugin_id){return Err("Static mounted execution retired; signed cluster provision required".into());}
-    if profile.signed.is_some(){return Err("Signed cluster task requires owned coordinator guard; no static fallback".into());}
-    let access=profile.gpfs_access.as_deref().map(GpfsAccess::parse)
-        .transpose()?;
-    // Recheck identity before forced publication checkpoints; keep lease check
-    // even for legacy/external jobs. Source bytes are not authenticated by a marker.
-    let last_host_check=Mutex::new(Instant::now());
-    let checked=|force:bool|->Result<(),String>{
-        live(force)?;
-        {
-            let mut last=last_host_check.lock().map_err(|_|"Host check poisoned")?;
-            if force||last.elapsed()>=Duration::from_secs(1){
-                limits.check_host()?;
-                *last=Instant::now();
-            }
-        }
-        if force{
-            if let Some((context,local))=recovery{
-                let mut current:FilesystemSpec=serde_json::from_value(lease.spec.clone()).map_err(|e|e.to_string())?;
-                context.resolve(lease,local,&mut current).map_err(|e|e.to_string())?;
-                if current.store!=profile.store||current.source!=profile.source{return Err("Resolved job path changed".into());}
-            }
-        }
-        Ok(())
-    };
-    let snapshot=plugin_executor::backup_limited(&lease.plugin_id,"posix",
-        &profile.source,&profile.store,&profile.identity,&profile.label,
-        &profile.namespace,&profile.top_namespace,
-        profile.snapshot_attested,access,profile.mode,
-        profile.parent_id.as_deref(),false,&checked,limits.max_transfer_bytes_per_sec)?;
-    Ok(json!({"backup_id":snapshot.id,"label":snapshot.label,
-        "logical_files":snapshot.entries.len(),"transport":"server_local",
-        "replica_lease_attempt":lease.attempts}))
+    Err("Unsupported cluster transport; approved signed provision required".into())
 }
 /// Explicit signed mode. Provisioned module runtime comes from operator
 /// configuration, never the queued job. No downgrade on validation failure.
@@ -169,6 +122,10 @@ fn run_signed(lease:&Lease,live:multi_backup_core::lease_checkpoint::Authority,r
     use std::io::Write;
     // The mounted adapter requires an owner-private profile parent.
     let dir=tempfile::tempdir()?;
+    #[cfg(unix)]{
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(dir.path(),std::fs::Permissions::from_mode(0o700))?;
+    }
     let mut pinned=tempfile::NamedTempFile::new_in(dir.path())?;
     pinned.write_all(&raw)?;pinned.as_file().sync_all()?;
     let path=dir.path().join("mount.json");

@@ -795,29 +795,18 @@ pub fn plan_profiles(mode: Mode, source_id: &str, destination_id: &str,
     }
     // A generic pair is executable only when BOTH role stages are Ready AND
     // its actual compiled dispatcher is independently allowlisted below.
-    // The sole Ready scope in r214 is quiesced regular-file content POSIX->POSIX;
-    // native/provider-specific Preview commands never become generic jobs.
-    // Reflect the ACTUAL compiled generic dispatcher, not catalog roles.
-    // AFS uses separate typed volume CLI commands and cannot be generalized
-    // as a mounted-file backup or a POSIX directory restore.
-    let preview_executable = match mode {
-        Mode::Backup => destination.id == "posix" && matches!(source.id,
-            "posix" | "nfs" | "smb" | "gpfs" | "sshfs" | "webdav" |
-            "cephfs" | "glusterfs" | "lustre"),
-        Mode::Restore => source.id == "posix" && matches!(destination.id,
-            "posix" | "nfs" | "smb" | "gpfs" | "sshfs" | "cephfs" | "glusterfs" | "lustre"),
-    };
-    let executable = source_stage == Stage::Ready && destination_stage == Stage::Ready
-        && preview_executable && source.id == "posix" && destination.id == "posix";
+    // All generic statically dispatched filesystem pairs are retired.
+    let preview_executable=false;
+    let executable=false;
     Ok(Plan {
         mode, source_plugin: source.id, destination_plugin: destination.id,
         source_stage, destination_stage, executable, preview_executable:preview_executable && !executable,
-        reason: if executable { "READY in explicitly narrow quiesced regular-file content-only scope; POSIX metadata/ACL/xattr and live snapshots excluded" } else if source_stage == Stage::Experimental || destination_stage == Stage::Experimental {
+        reason: if crate::dynamic_plugins::signed_only_mounted(source.id)||crate::dynamic_plugins::signed_only_mounted(destination.id){
+            "signed-only: explicit approved module and typed request required; metadata/ACL/xattr fidelity depends on selected operation"
+        } else if source_stage == Stage::Experimental || destination_stage == Stage::Experimental {
             "EXPERIMENTAL: optional provider, external IBM field qualification pending; never a default RC blocker"
-        } else if preview_executable {
-            "compiled local or read-only mounted-source preview available; production qualification pending"
         } else {
-            "catalog/planning only: one or both generic adapters are not wired or qualified"
+            "catalog/planning only: generic static plugin execution retired"
         },
         confirmation_required_before_writes: true,
         input_lvm_mode, output_lvm_mode, input_gpfs_access, output_gpfs_access,
@@ -844,9 +833,9 @@ mod tests {
         let p=plan(Mode::Backup,"posix","posix").unwrap();
         assert_eq!(p.source_stage,Stage::Ready);
         assert_eq!(p.destination_stage,Stage::Ready);
-        assert!(p.executable && !p.preview_executable);
+        assert!(!p.executable && !p.preview_executable);
         let restore=plan(Mode::Restore,"posix","posix").unwrap();
-        assert!(restore.executable && !restore.preview_executable);
+        assert!(!restore.executable && !restore.preview_executable);
         let postgres=find("postgresql").unwrap();
         assert_eq!(postgres.backup_input,Stage::Ready);
         assert_eq!(postgres.restore_output,Stage::Ready);
@@ -945,7 +934,7 @@ mod tests {
             assert!(d.ready_scope.unwrap().contains("no "));
             assert!(!plan(Mode::Backup,id,"posix").unwrap().executable);
             assert!(!plan(Mode::Restore,"posix",id).unwrap().executable);
-            assert!(plan(Mode::Backup,id,"posix").unwrap().preview_executable);
+            assert!(!plan(Mode::Backup,id,"posix").unwrap().preview_executable);
         }
         assert_eq!(find("gpfs").unwrap().backup_input,Stage::Preview);
         assert_eq!(find("gpfs").unwrap().backup_output,Stage::Preview);
@@ -1058,27 +1047,27 @@ mod tests {
         for source in catalog_for(Mode::Backup, true) {
             for target in catalog_for(Mode::Backup, false) {
                 let p=plan(Mode::Backup, source.id, target.id).unwrap();
-                assert_eq!(p.executable,source.id=="posix"&&target.id=="posix");
+                assert!(!p.executable && !p.preview_executable);
                 assert!(p.confirmation_required_before_writes);
             }
         }
         for source in catalog_for(Mode::Restore, true) {
             for target in catalog_for(Mode::Restore, false) {
-                assert_eq!(plan(Mode::Restore, source.id, target.id).unwrap().executable,
-                    source.id=="posix"&&target.id=="posix");
+                let p=plan(Mode::Restore,source.id,target.id).unwrap();
+                assert!(!p.executable && !p.preview_executable);
             }
         }
     }
     #[test]
     fn actual_preview_pairs_match_the_native_dispatcher(){
-        assert!(plan(Mode::Backup,"posix","posix").unwrap().executable);
+        assert!(!plan(Mode::Backup,"posix","posix").unwrap().executable);
         for input in ["nfs","smb","gpfs","sshfs","webdav",
                       "cephfs","glusterfs","lustre"]{
-            assert!(plan(Mode::Backup,input,"posix").unwrap().preview_executable);
+            assert!(!plan(Mode::Backup,input,"posix").unwrap().preview_executable);
         }
-        assert!(plan(Mode::Restore,"posix","posix").unwrap().executable);
+        assert!(!plan(Mode::Restore,"posix","posix").unwrap().executable);
         for output in ["nfs","smb","sshfs","cephfs","glusterfs","lustre"]{
-            assert!(plan(Mode::Restore,"posix",output).unwrap().preview_executable);
+            assert!(!plan(Mode::Restore,"posix",output).unwrap().preview_executable);
         }
         assert!(!plan(Mode::Backup,"afs","posix").unwrap().preview_executable,
             "AFS volume commands are separate, not filesystem dispatcher");
@@ -1286,7 +1275,7 @@ mod tests {
         assert_eq!(d.gpfs_access,GPFS_CES_ACCESS);
         assert_eq!(d.backup_input,Stage::Preview);
         assert!(!plan(Mode::Backup,"gpfs","posix").unwrap().executable);
-        assert!(plan_profiles(Mode::Restore,"posix","gpfs",None,None,
+        assert!(!plan_profiles(Mode::Restore,"posix","gpfs",None,None,
             None,Some(GpfsAccess::CesNfs)).unwrap().preview_executable);
         for protocol in GPFS_CES_ACCESS {
             let b=plan_profiles(Mode::Backup,"gpfs","sshfs",None,None,Some(*protocol),None).unwrap();
@@ -1306,7 +1295,7 @@ mod tests {
         assert_eq!(d.backup_output, Stage::Ready);
         assert_eq!(d.restore_output,Stage::Ready);
         let webdav_plan=plan(Mode::Backup,"webdav","posix").unwrap();
-        assert!(webdav_plan.preview_executable);
+        assert!(!webdav_plan.preview_executable);
         assert!(!webdav_plan.executable);
         assert!(webdav_plan.required_preflight.iter().any(|s|s.contains("davfs2")));
         assert!(!plan(Mode::Restore,"posix","webdav").unwrap().preview_executable);

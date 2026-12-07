@@ -35,7 +35,8 @@ disk=12345678-1234-1234-1234-123456789abe
 mkdir -p "$W/disk-source/vm/$vm/backup/$backup"
 dd if=/dev/urandom of="$W/disk-source/vm/$vm/backup/$backup/$disk.raw" bs=1024 count=64 status=none
 "$CLI" storage init --root "$W/disk-store" --recipient "$(age-keygen -y "$W/ovirt-key")" --chunk-mib 1 >/dev/null
-"$CLI" plugins backup --input posix --output posix --source "$W/disk-source" --root "$W/disk-store" --identity "$W/ovirt-key" --label ovirt-fixture --namespace ovirt --json > "$W/disk-backup.json"
+jq -n --arg d "$W/disk-source" '[{namespace:"ovirt",directory:$d}]' > "$W/disk-sources.json"
+"$CLI" storage backup --sources-json "$W/disk-sources.json" --root "$W/disk-store" --identity "$W/ovirt-key" --label ovirt-fixture --json > "$W/disk-backup.json"
 ID=$(jq -er '.id' "$W/disk-backup.json")
 request(){
  jq -n --arg r "$W/disk-store" --arg i "$W/ovirt-key" --arg id "$ID" --arg d "$W/disk-output/$1" --arg c "NEW-VIRTUAL-RECOVERY:ovirt:$W/disk-output/$1" '{root:$r,identity:$i,id:$id,destination:$d,confirm:$c}'

@@ -109,7 +109,7 @@ if "$CLI" plugins ssh-backup --config "$W/ssh-in.json" --root "$W/store" --ident
 mb_ssh_b_in "$W/ssh-in.json" "$W/store" "$W/agekey" real-ssh-b-in > "$W/ssh-in-result.json"
 ID=$(jq -er .id "$W/ssh-in-result.json")
 "$CLI" storage verify-chain --root "$W/store" --identity "$W/agekey" --id "$ID" >/dev/null
-"$CLI" plugins restore --input posix --output posix --root "$W/store" \
+"$CLI" storage restore --root "$W/store" \
  --identity "$W/agekey" --id "$ID" --destination "$W/ssh-b-in-restored" >/dev/null
 RECOVERED=$(find "$W/ssh-b-in-restored" -type f -name '*.bin' -print -quit)
 test -n "$RECOVERED"

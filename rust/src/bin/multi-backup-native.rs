@@ -2,7 +2,7 @@
 //! the primary development path; Python data migration is optional.
 #[cfg(target_os="linux")]
 use multi_backup_core::{block_archive, pbs_native};
-use multi_backup_core::{portable, chunk_store, archive, archive_management, checkpoint_audit, dropbox_client, dropbox_hash, icloud_drive, cloud_drive, github_client, journal, remote_restore, updater, vault, immutable_vault, worm_vault, s3_vault, plugins, virtualization_inventory, hypervisor_inventory, vmware_ovf, ovirt_imageio, plugin_executor, mounted_output, ssh_input, ssh_output, rbd_native, fs_metadata_archive, backup_chain, account_restore, scheduler, afs_volume, execution_policy::ExecutionLimits};
+use multi_backup_core::{portable, chunk_store, archive, archive_management, checkpoint_audit, dropbox_client, dropbox_hash, icloud_drive, cloud_drive, github_client, journal, remote_restore, updater, vault, immutable_vault, worm_vault, s3_vault, plugins, virtualization_inventory, hypervisor_inventory, vmware_ovf, ovirt_imageio, mounted_output, ssh_input, ssh_output, rbd_native, fs_metadata_archive, backup_chain, account_restore, scheduler, afs_volume, execution_policy::ExecutionLimits};
 use zeroize::Zeroizing;
 use std::io::{self, Read};
 use std::{collections::BTreeMap, env, path::{Path,Component}, process};
@@ -102,9 +102,10 @@ fn usage() -> &'static str {
        multi-backup-native plugins afs-restore-plan --target-json NEW_VOLUME_TARGET.json [--json]\n\
        multi-backup-native plugins afs-restore-new --target-json NEW_VOLUME_TARGET.json --root STORE --identity AGE_KEY --id BACKUP_ID --confirm-target CELL:SERVER:/vicepXX:NEWNAME [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins probe --plugin gpfs|sshfs|webdav|nfs|smb|cephfs|glusterfs|lustre --mount PREMOUNTED_DIR [--access ces-nfs|ces-smb] [--json]\n\
-       multi-backup-native plugins backup --input posix|nfs|smb|sshfs|gpfs|webdav|cephfs|glusterfs|lustre --output posix --source DIR --root STORE --identity AGE_KEY --label NAME [--namespace NAME] [--top-namespace PATH] [--source-snapshot-attested] [--davfs-cache-not-on-remote] [--input-gpfs-access ces-nfs|ces-smb] [--input-max-transfer-bps RATE] [--json]\n\
-       multi-backup-native plugins restore --input posix --output posix|nfs|smb|gpfs|sshfs|cephfs|glusterfs|lustre --root STORE --identity AGE_KEY --id HASH --destination NEW_DIR [--selection PATH] [--output-gpfs-access ces-nfs|ces-smb] [--output-max-transfer-bps RATE] [--json]\n\
-       multi-backup-native schedule run --config JOBS.json --state PRIVATE_STATE.json [--force] [--json]\n\
+       multi-backup-native plugins backup --module PROVIDER --module-root DIR --policy FILE --host EXE --timeout-seconds N --signed-request FILE [--json]\n\
+       multi-backup-native plugins restore --module PROVIDER --module-root DIR --policy FILE --host EXE --timeout-seconds N --signed-request FILE [--json]\n\
+       multi-backup-native schedule migration-plan --config JOBS.json --state PRIVATE_STATE.json [--json]\n\
+       multi-backup-native schedule run --config VERIFY_JOBS.json --state PRIVATE_STATE.json [--force] [--json]\n\
        multi-backup-native schedule daemon --config JOBS.json --state PRIVATE_STATE.json [--poll-seconds 60]\n\
        multi-backup-native recovery identify --root DIR --identity AGE_KEY\n\
        multi-backup-native recovery create-registry --root DIR --identity AGE_KEY --registry NEW_JSON\n\
@@ -1322,44 +1323,8 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
                     evidence.plugin,evidence.mountpoint,evidence.fs_type,
                     evidence.rw_mount_option);}
             },
-            "backup" => {
-                accepted(&flags, &["--input","--output","--source","--root",
-                                    "--identity","--label","--namespace","--top-namespace",
-                                    "--source-snapshot-attested","--davfs-cache-not-on-remote","--input-gpfs-access",
-                                    "--mode","--parent","--input-max-transfer-bps"])?;
-                let kind=chunk_store::BackupKind::parse(
-                    flags.get("--mode").copied().unwrap_or("full"))?;
-                let source_bps=flags.get("--input-max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?;
-                let snapshot=plugin_executor::backup_limited(
-                    required(&flags,"--input")?,required(&flags,"--output")?,
-                    Path::new(required(&flags,"--source")?),
-                    Path::new(required(&flags,"--root")?),
-                    Path::new(required(&flags,"--identity")?),
-                    required(&flags,"--label")?,
-                    flags.get("--namespace").copied().unwrap_or("files"),
-                    flags.get("--top-namespace").copied().unwrap_or(""),
-                    flags.contains_key("--source-snapshot-attested"),
-                    flags.get("--input-gpfs-access").map(|v|plugins::GpfsAccess::parse(v)).transpose()?,
-                    kind,flags.get("--parent").copied(),flags.contains_key("--davfs-cache-not-on-remote"),
-                    &|_|Ok(()),source_bps)?;
-                if json { println!("{}",serde_json::to_string_pretty(&snapshot)?); }
-                else {println!("Verified encrypted plugin backup {} ({} files)",
-                              snapshot.id,snapshot.entries.len());}
-            },
-            "restore" => {
-                accepted(&flags, &["--input","--output","--root","--identity",
-                                    "--id","--destination","--selection","--output-gpfs-access","--output-max-transfer-bps"])?;
-                let output_bps=flags.get("--output-max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?;
-                let count = plugin_executor::restore_limited(
-                    required(&flags,"--input")?,required(&flags,"--output")?,
-                    Path::new(required(&flags,"--root")?),
-                    Path::new(required(&flags,"--identity")?),
-                    required(&flags,"--id")?,
-                    Path::new(required(&flags,"--destination")?),
-                    flags.get("--selection").copied(),
-                    flags.get("--output-gpfs-access").map(|v|plugins::GpfsAccess::parse(v)).transpose()?,output_bps)?;
-                if json { println!("{}",serde_json::json!({"restored_files":count})); }
-                else {println!("Restored {count} verified files to a new directory");}
+            "backup"|"restore"=>{
+                return Err("Static mounted provider execution retired; use signed --module/--signed-request or explicit storage backup/restore".into());
             },
             _ => return Err(usage().into()),
         }
@@ -1371,6 +1336,12 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
         let config=Path::new(required(&flags,"--config")?);
         let state=Path::new(required(&flags,"--state")?);
         match command {
+            "migration-plan"=>{
+                if flags.contains_key("--force")||flags.contains_key("--poll-seconds"){
+                    return Err("Read-only migration plan accepts config and state only".into());
+                }
+                println!("{}",serde_json::to_string_pretty(&scheduler::migration_plan(config,state)?)?);
+            },
             "run"=>{
                 if flags.contains_key("--poll-seconds") {
                     return Err("Polling interval is valid only in daemon mode".into());
@@ -1438,7 +1409,7 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
                 }).collect::<Result<_,_>>()?;
                 let kind=chunk_store::BackupKind::parse(
                     flags.get("--mode").copied().unwrap_or("full"))?;
-                let snapshot = store.backup_in_namespace_mode(identity, required(&flags,"--label")?,
+                let snapshot = store.backup_local_sources(identity, required(&flags,"--label")?,
                     flags.get("--top-namespace").copied().unwrap_or(""), &sources,
                     kind,flags.get("--parent").copied())?;
                 println!("{}", serde_json::to_string_pretty(&snapshot)?);
@@ -1602,9 +1573,9 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
             "restore" => {
                 accepted(&flags, &["--root","--identity","--id","--selection","--destination"])?;
                 let identity = Path::new(required(&flags, "--identity")?);
-                let count = chunk_store::Store::open(root, identity)?.restore(
-                    identity,required(&flags,"--id")?,
-                    flags.get("--selection").copied(),
+                let selections:Vec<String>=flags.get("--selection").iter().map(|s|s.to_string()).collect();
+                let count = chunk_store::Store::open(root, identity)?.restore_local(
+                    identity,required(&flags,"--id")?,&selections,
                     Path::new(required(&flags,"--destination")?))?;
                 println!("Restored {} verified files to a fresh directory",count);
             }

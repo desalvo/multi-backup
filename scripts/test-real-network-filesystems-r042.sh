@@ -227,8 +227,8 @@ test ! -e "$RW/retired-recovery"
 "$CLI" storage verify-chain --root "$TREE/store" --identity "$TREE/key" --id "$T2" >/dev/null
 # Independently recover the signed backup locally to verify content, not
 # just a receipt or a synthetic filesystem type.
-"$CLI" plugins restore --input posix --output posix --root "$TREE/store" --identity "$TREE/key" --id "$T1" --destination "$WORK/tree-first-local" >/dev/null
-"$CLI" plugins restore --input posix --output posix --root "$TREE/store" --identity "$TREE/key" --id "$T2" --destination "$WORK/tree-second-local" >/dev/null
+"$CLI" storage restore --root "$TREE/store" --identity "$TREE/key" --id "$T1" --destination "$WORK/tree-first-local" >/dev/null
+"$CLI" storage restore --root "$TREE/store" --identity "$TREE/key" --id "$T2" --destination "$WORK/tree-second-local" >/dev/null
 printf 'signed generation one\n' | cmp - "$WORK/tree-first-local/files/signed-tree-proof.txt"
 printf 'signed generation two\n' | cmp - "$WORK/tree-second-local/files/signed-tree-proof.txt"
 test ! -e "$WORK/tree-first-local/files/signed-tree-added.txt"

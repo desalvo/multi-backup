@@ -159,10 +159,10 @@ def main() -> None:
             '"fuse.glusterfs"')
     require(read("rust/src/plugin_executor.rs"),
             "signed_only_mounted(input)",
-            "exact read-write mount")
+            "Static generic plugin execution retired")
     require(read("rust/src/dynamic_plugins.rs"), "SIGNED_ONLY_MOUNTED_IDS",
-            '"glusterfs"', '"sshfs"', '"cephfs"', '"lustre"', '"webdav"')
-    for provider in ("glusterfs","sshfs","cephfs","lustre","webdav"):
+            '"glusterfs"', '"sshfs"', '"cephfs"', '"lustre"', '"webdav"', '"posix"')
+    for provider in ("glusterfs","sshfs","cephfs","lustre","webdav","posix"):
         require(read(f"rust/plugins/{provider}/src/lib.rs"), f'const PROVIDER:&str="{provider}";')
     require(read("rust/src/bin/multi-backup-native.rs"),
             '"afs-backup"','"afs-restore-new"','"afs-restore-plan"')

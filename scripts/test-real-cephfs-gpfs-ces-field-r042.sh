@@ -81,7 +81,7 @@ ALIAS=(--module "$PLUGIN" --module-root "$MB_FIELD_MODULE_ROOT" --policy "$MB_FI
 "$CLI" plugins backup "${ALIAS[@]}" --signed-request "$WORK/backup-request.json" > "$WORK/backup.json"
 ID=$(jq -er '.id | select(length==64)' "$WORK/backup.json")
 "$CLI" storage verify-chain --root "$WORK/store" --identity "$WORK/identity" --id "$ID" >/dev/null
-"$CLI" plugins restore --input posix --output posix --root "$WORK/store" --identity "$WORK/identity" --id "$ID" --destination "$WORK/recovered" >/dev/null
+"$CLI" storage restore --root "$WORK/store" --identity "$WORK/identity" --id "$ID" --destination "$WORK/recovered" >/dev/null
 cmp "$RO/test.bin" "$WORK/recovered/data/test.bin"
 if [ "$MODE" = cephfs ];then
   "$CLI" plugins probe --plugin cephfs --mount "$RW" --json > "$WORK/rw.json"

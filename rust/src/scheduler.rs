@@ -5,8 +5,6 @@
 use crate::{
     backup_chain,
     chunk_store::{BackupKind, Store},
-    plugin_executor,
-    plugins::GpfsAccess,
 };
 use fs2::FileExt;
 use serde::{Deserialize,Serialize};
@@ -116,9 +114,6 @@ fn load_config(file:&Path)->Res<Configuration>{
             return Err("Schedule interval must be from 60 seconds to 366 days".into());
         }
         if job.label.len()>256 {return Err("Schedule label too long".into());}
-        if matches!(job.action,Action::Backup)&&(crate::dynamic_plugins::signed_only_mounted(&job.input_plugin)||crate::dynamic_plugins::signed_only_mounted(&job.output_plugin)){
-            return Err("Static mounted schedule retired; provision a pinned signed schedule task".into());
-        }
         if matches!(job.action,Action::Backup) && job.source.is_none(){
             return Err("Backup schedule requires source path".into());
         }
@@ -160,12 +155,31 @@ fn save_state(path:&Path,state:&State)->Res<()>{
     }
     Ok(())
 }
+/// Read-only inventory of legacy schedules. State IDs are advisory, not
+/// authority for a new chain; an operator must verify/pin the initial parent.
+pub fn migration_plan(config_path:&Path,state_path:&Path)->Res<serde_json::Value>{
+    let config=load_config(config_path)?;
+    let state=load_state(state_path)?;
+    let jobs:Vec<_>=config.jobs.iter().map(|job|{
+        let previous=state.jobs.get(&job.id).and_then(|s|s.last_backup_id.as_deref()).or(job.parent_id.as_deref());
+        serde_json::json!({"job_id":job.id,"enabled":job.enabled,"action":job.action,
+            "input_plugin":job.input_plugin,"output_plugin":job.output_plugin,
+            "interval_seconds":job.interval_seconds,"backup_mode":job.backup_mode,
+            "previous_backup_id_advisory":previous,
+            "requires_signed_migration":matches!(job.action,Action::Backup),
+            "verify_initial_parent":matches!(job.action,Action::Backup)&&job.backup_mode==BackupKind::Incremental})
+    }).collect();
+    Ok(serde_json::json!({"schema":1,"read_only":true,"automatic_activation":false,"jobs":jobs}))
+}
 /// A failed job is not marked successful or advanced. The lock prevents
 /// multiple scheduled runners from performing the same backup cycle.
 pub fn run_once(config_path:&Path,state_path:&Path,force:bool,now:u64)
     ->Res<Vec<RunResult>>
 {
     let config=load_config(config_path)?;
+    if config.jobs.iter().any(|j|j.enabled&&matches!(j.action,Action::Backup)){
+        return Err("Static mounted schedule retired; inspect schedule migration-plan and provision a pinned signed schedule task".into());
+    }
     let state_parent=state_path.parent().ok_or("Missing scheduler state parent")?;
     if !fs::symlink_metadata(state_parent)?.file_type().is_dir(){
         return Err("Scheduler state parent must be a real directory".into());
@@ -199,21 +213,7 @@ pub fn run_once(config_path:&Path,state_path:&Path,force:bool,now:u64)
         let store=Store::open(&job.root,&job.identity)?;
         let state_entry=state.jobs.entry(job.id.clone()).or_default();
         let (id,verified)=match job.action {
-            Action::Backup=>{
-                let parent=if job.backup_mode==BackupKind::Incremental {
-                    state_entry.last_backup_id.as_deref()
-                        .or(job.parent_id.as_deref())
-                }else{None};
-                let source=job.source.as_deref().ok_or("Missing source")?;
-                let access=job.input_gpfs_access.as_deref().map(GpfsAccess::parse)
-                    .transpose()?;
-                let backup=plugin_executor::backup_with_mode(
-                    &job.input_plugin,&job.output_plugin,source,&job.root,
-                    &job.identity,&job.label,&job.namespace,&job.top_namespace,
-                    job.source_snapshot_attested,access,job.backup_mode,parent)?;
-                state_entry.last_backup_id=Some(backup.id.clone());
-                (backup.id,None)
-            }
+            Action::Backup=>return Err("Static mounted schedule retired; use signed scheduler".into()),
             Action::Verify=>{
                 let selected=job.backup_id.as_deref()
                     .or(state_entry.last_backup_id.as_deref())
@@ -236,6 +236,20 @@ pub fn run_once(config_path:&Path,state_path:&Path,force:bool,now:u64)
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]
+    fn legacy_backup_plan_is_read_only_and_execution_denied_before_state(){
+        let d=tempfile::tempdir().unwrap();
+        let config=d.path().join("jobs.json");let state=d.path().join("state.json");
+        fs::write(&config,serde_json::to_vec(&serde_json::json!({"version":1,"jobs":[{"id":"old","enabled":true,
+            "action":"backup","source":d.path().join("missing-source"),"root":d.path().join("missing-store"),
+            "identity":d.path().join("missing-key"),"backup_mode":"incremental","parent_id":"a".repeat(64)}]})).unwrap()).unwrap();
+        let plan=migration_plan(&config,&state).unwrap();
+        assert_eq!(plan["jobs"][0]["requires_signed_migration"],true);
+        assert_eq!(plan["jobs"][0]["verify_initial_parent"],true);
+        assert!(!state.exists());
+        assert!(run_once(&config,&state,false,100).unwrap_err().to_string().contains("Static mounted schedule retired"));
+        assert!(!state.exists());assert!(!state.with_extension("lock").exists());
+    }
     #[test]
     fn held_lock_has_finite_wait_and_explicit_release(){
         let d=tempfile::tempdir().unwrap();let p=d.path().join("lock");

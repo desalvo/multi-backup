@@ -1,3 +1,11 @@
+## r480 — retire the POSIX bridge and the last generic static filesystem dispatcher
+
+- r479 signed scheduler, real mounted tree and two-principal WORM IAM, Rust focused validation passed. Exact r480 validation pending.
+- POSIX signed-only admission; old generic plugin APIs are terminal denial compatibility signatures and no longer contain filesystem/store operations. CLI old generic routes denied before accessing paths. Cluster worker requires existing guarded signed provision; desktop already signed. Generic plans no longer advertise a compiled execution capability. Provider-neutral local storage remains cross-platform, with explicit disjointness of source/store/identity and Linux local RENAME_NOREPLACE recovery; provider-internal staging semantics unchanged.
+- Old backup schedules cannot execute; read-only migration-plan inventories job IDs, intervals, mode and advisory previous IDs, without generating or activating credentials/tasks. Existing storage verification schedules remain. Operator must independently authenticate initial parent and provision signed runtime before resuming backup.
+- Convert native installed-package, independent SAN/virtual storage fixture and filesystem readback calls to storage backup/restore. Cross-platform local regression covers selection, parity repair, no overwrite, recursion, key inclusion, symlink and retired static command denials; genuine signed POSIX provider lab remains separate. Update production gate and migration inventory.
+- 81/90 static-free (90%), 9 bridges, 280/284 admitted roles. Remaining S3, WORM, HDFS, AFS, GitHub, Dropbox, iCloud, Google Drive, OneDrive. No READY promotion/RC/release. Requalification still blocked until complete exact-source evidence is collected.
+
 ## r479 — desktop signed tree cutover, scheduler fix, WORM signed-only IAM fixture
 
 - r477 native POSIX, two-principal WORM IAM and RustFS passed; r478 core 296 passed/1 failed/1 ignored. Recurring scheduler temp directory owner-only permissions now explicit before creating its private profile copy; exact-head tests pending.

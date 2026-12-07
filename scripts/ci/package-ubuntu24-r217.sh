@@ -59,12 +59,13 @@ recipient="$(sed -n 's/^# public key: //p' "$tmp/key" | head -n 1)"
 test -n "$recipient"
 cli=/usr/bin/multi-backup-native
 "$cli" storage init --root "$tmp/store" --recipient "$recipient"
-"$cli" plugins backup --input posix --output posix --source "$tmp/src" --root "$tmp/store" --identity "$tmp/key" --label "r217 installed" --namespace rc216 --json > "$tmp/back.json"
+jq -n --arg d "$tmp/src" '[{namespace:"rc216",directory:$d}]' > "$tmp/sources.json"
+"$cli" storage backup --sources-json "$tmp/sources.json" --root "$tmp/store" --identity "$tmp/key" --label "r217 installed" --json > "$tmp/back.json"
 id="$(jq -er '.id | select(length == 64)' "$tmp/back.json")"
 "$cli" storage verify --root "$tmp/store" --identity "$tmp/key" --id "$id"
-"$cli" plugins restore --input posix --output posix --root "$tmp/store" --identity "$tmp/key" --id "$id" --destination "$tmp/restored"
+"$cli" storage restore --root "$tmp/store" --identity "$tmp/key" --id "$id" --destination "$tmp/restored"
 cmp "$tmp/src/sub/probe.bin" "$tmp/restored/rc216/sub/probe.bin"
-if "$cli" plugins restore --input posix --output posix --root "$tmp/store" --identity "$tmp/key" --id "$id" --destination "$tmp/restored" >/dev/null 2>&1;then
+if "$cli" storage restore --root "$tmp/store" --identity "$tmp/key" --id "$id" --destination "$tmp/restored" >/dev/null 2>&1;then
   echo 'Unsafe overwrite accepted' >&2;exit 1
 fi
 sudo apt-get purge -y "$package"
