@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Disposable hosted CI only. Admin lab credentials do not certify IAM separation.
+mb_s3_lab_init(){
+  test "${GITHUB_ACTIONS:-}" = true && test "${RUNNER_ENVIRONMENT:-}" = github-hosted || return 1
+  S3_LAB=$(realpath "$1")/signed-s3-lab
+  CLI=$(realpath "$2")
+  local repo
+  repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+  MB_TASK_HOST="$repo/rust/target/debug/multi-backup-plugin-host"
+  mkdir -m 700 "$S3_LAB" "$S3_LAB/runtime"
+  S3_CA="/usr/local/share/ca-certificates/mb-s3-ci-$$.crt"
+  openssl req -x509 -newkey rsa:3072 -nodes -sha256 -days 2 -subj '/CN=MB disposable S3 CI CA' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' -keyout "$S3_LAB/ca.key" -out "$S3_LAB/ca.crt" >/dev/null 2>&1
+  openssl req -newkey rsa:2048 -nodes -sha256 -subj /CN=localhost -keyout "$S3_LAB/tls.key" -out "$S3_LAB/tls.csr" >/dev/null 2>&1
+  printf 'subjectAltName=DNS:localhost,IP:127.0.0.1\nbasicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n' > "$S3_LAB/tls.ext"
+  openssl x509 -req -in "$S3_LAB/tls.csr" -CA "$S3_LAB/ca.crt" -CAkey "$S3_LAB/ca.key" -CAcreateserial -days 1 -sha256 -extfile "$S3_LAB/tls.ext" -out "$S3_LAB/tls.crt" >/dev/null 2>&1
+  openssl verify -purpose sslserver -CAfile "$S3_LAB/ca.crt" "$S3_LAB/tls.crt"
+  sudo install -m 0644 "$S3_LAB/ca.crt" "$S3_CA"
+  sudo update-ca-certificates >/dev/null
+  cat > "$S3_LAB/nginx.conf" <<EOF
+worker_processes 1;
+pid $S3_LAB/nginx.pid;
+error_log $S3_LAB/nginx.error warn;
+events { worker_connections 128; }
+http {
+  client_max_body_size 120m;
+  server {
+    listen 127.0.0.1:9443 ssl;
+    ssl_certificate $S3_LAB/tls.crt;
+    ssl_certificate_key $S3_LAB/tls.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    location / {
+      proxy_pass http://127.0.0.1:9000;
+      proxy_http_version 1.1;
+      proxy_set_header Host \$http_host;
+      proxy_request_buffering off;
+      proxy_read_timeout 180s;
+    }
+  }
+}
+EOF
+  sudo nginx -c "$S3_LAB/nginx.conf" -p "$S3_LAB/"
+  curl --silent --show-error --max-time 10 -o /dev/null https://localhost:9443/
+  source "$repo/scripts/ci/signed-task-fixture.sh"
+  MB_TASK_ROOT="$S3_LAB/runtime";MB_TASK_ID=s3
+  mb_sign_fixture s3 "$repo/rust/target/release/libmulti_backup_plugin_s3.so" "$MB_TASK_ROOT" '["b-in","r-out"]'
+  jq -n --arg a "${AWS_ACCESS_KEY_ID:?}" --arg s "${AWS_SECRET_ACCESS_KEY:?}" '{access_key:$a,secret_key:$s}' > "$S3_LAB/key.json"
+}
+mb_s3_lab_cleanup(){
+  if [[ -n "${S3_LAB:-}" && -f "$S3_LAB/nginx.conf" ]];then
+    sudo nginx -s stop -c "$S3_LAB/nginx.conf" -p "$S3_LAB/" >/dev/null 2>&1 || :
+  fi
+  if [[ -n "${S3_CA:-}" ]];then
+    sudo rm -f -- "$S3_CA"
+    sudo update-ca-certificates >/dev/null 2>&1 || :
+  fi
+}
+mb_s3_lab_profile(){
+  local input="$1" access="$2" config profile
+  config=$(mktemp "$S3_LAB/config.XXXXXXXX") || return 1
+  profile=$(mktemp "$S3_LAB/profile.XXXXXXXX") || return 1
+  jq '.endpoint="https://localhost:9443"|.allow_loopback_http_for_testing=false' "$input" > "$config" || return 1
+  jq -n --arg c "$config" --arg k "$S3_LAB/key.json" --arg a "$access" '{provider:"s3",access:$a,config:$c,credential:$k}' > "$profile" || return 1
+  printf '%s' "$profile"
+}
+mb_s3_lab_task(){
+  ( unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN MB_WORM_WRITER_ACCESS_KEY_ID MB_WORM_WRITER_SECRET_ACCESS_KEY MB_WORM_RECOVERY_ACCESS_KEY_ID MB_WORM_RECOVERY_SECRET_ACCESS_KEY
+    mb_task "$@" )
+}
+mb_s3_lab_backup(){
+  local cfg="$1" key="$2" version="$3" sha="$4" bytes="$5" root="$6" identity="$7" label="$8" p sid req
+  p=$(mb_s3_lab_profile "$cfg" backup-read) || return 1
+  sid=$("$CLI" recovery identify --root "$root" --identity "$identity") || return 1
+  req=$(jq -n --arg p "$p" --arg key "$key" --arg v "$version" --arg sha "$sha" --argjson bytes "$bytes" --arg r "$root" --arg i "$identity" --arg sid "$sid" --arg label "$label" '{operation:"s3-chunk-backup-v1",profile:$p,root:$r,identity:$i,storage_id:$sid,object:$key,version:$v,label:$label,expected_bytes:$bytes,expected_sha256:$sha}') || return 1
+  mb_s3_lab_task b-in "$req"
+}
+mb_s3_lab_restore(){
+  local cfg="$1" dst="$2" key="$3" new="$4" sha="$5" bytes="$6" root="$7" identity="$8" id="$9" confirm="${10}" p source sid req
+  p=$(mb_s3_lab_profile "$dst" restore-write) || return 1
+  source=$(mktemp "$S3_LAB/source.XXXXXXXX") || return 1
+  jq '.endpoint="https://localhost:9443"|.allow_loopback_http_for_testing=false' "$cfg" > "$source" || return 1
+  sid=$("$CLI" recovery identify --root "$root" --identity "$identity") || return 1
+  req=$(jq -n --arg p "$p" --arg c "$source" --arg key "$key" --arg n "$new" --arg sha "$sha" --argjson bytes "$bytes" --arg r "$root" --arg i "$identity" --arg sid "$sid" --arg id "$id" --arg confirm "$confirm" '{operation:"s3-chunk-restore-v1",profile:$p,root:$r,identity:$i,storage_id:$sid,object:$key,new_key:$n,source_config:$c,backup_id:$id,expected_bytes:$bytes,expected_sha256:$sha,confirm:$confirm}') || return 1
+  mb_s3_lab_task r-out "$req"
+}
+mb_s3_lab_retirement(){
+  for verb in s3-object-backup s3-object-restore;do
+    if "$CLI" plugins "$verb" > "$S3_LAB/retired-$verb.log" 2>&1;then return 1;fi
+    grep -q 'Static S3 object execution retired' "$S3_LAB/retired-$verb.log" || return 1
+  done
+}

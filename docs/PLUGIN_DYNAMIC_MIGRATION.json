@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r480",
+  "revision": "r481",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -109,7 +109,7 @@
       "static_execution_removed": false,
       "module": "rust/plugins/s3",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux HTTPS exact immutable version, explicit role-scoped key file, 8/16 MiB, COMPLIANCE ciphertext output and verified create-only restore. Static scheduler remains. r477: Typed signed version-pinned chunk streaming B-In and authenticated-store R-Out with explicit profile, independent size/hash, versioned create-only publication and native HTTPS MinIO lab. Legacy S3 vault and RGW paths remain."
+      "dynamic_scope": "Linux HTTPS exact immutable version, explicit role-scoped key file, 8/16 MiB, COMPLIANCE ciphertext output and verified create-only restore. Static scheduler remains. r477: Typed signed version-pinned chunk streaming B-In and authenticated-store R-Out with explicit profile, independent size/hash, versioned create-only publication and native HTTPS MinIO lab. Legacy S3 vault and RGW paths remain. r481: static S3 pinned object B-In/R-Out APIs and old CLI verbs retired; signed module uses the same authenticated Store handle throughout, not a second open; real MinIO/RustFS/Ceph RGW object fixtures use TLS and independently pinned version/length/digest. WORM archive and disaster-recovery callers remain legacy, so no complete S3 retirement claimed. Exact-head tests pending."
     },
     {
       "id": "webdav",

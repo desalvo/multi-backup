@@ -9,6 +9,9 @@ on:
       - 'rust/Cargo.toml'
       - 'rust/Cargo.lock'
       - 'scripts/ci/s3-worm-rustfs-live.sh'
+      - 'scripts/ci/signed-s3-backend-fixture.sh'
+      - 'rust/plugins/s3/**'
+      - 'rust/plugins/remote-file-common/**'
       - 'scripts/ci/db-disaster-rustfs-live.sh'
       - 'scripts/db-disaster-restore.sh'
   workflow_dispatch:
@@ -29,7 +32,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y age postgresql-client-16
+          sudo apt-get install -y age postgresql-client-16 nginx curl openssl ca-certificates jq
           python3 -m pip install 'awscli>=1.42,<2'
           bash -n scripts/ci/s3-worm-rustfs-live.sh
           bash -n scripts/ci/db-disaster-rustfs-live.sh
@@ -38,6 +41,8 @@ jobs:
         run: |
           cargo test --manifest-path rust/Cargo.toml --lib s3_vault
           cargo test --manifest-path rust/Cargo.toml --lib worm_vault
-          cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-s3
+          bash -n scripts/ci/signed-s3-backend-fixture.sh
       - name: Test actual RustFS WORM server, not mock, with negative deletions
         run: bash scripts/ci/s3-worm-rustfs-live.sh

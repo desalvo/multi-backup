@@ -27,10 +27,13 @@ jobs:
       - name: Prepare isolated official-source MinIO and native backup tests
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y age
+          sudo apt-get install -y age nginx curl openssl ca-certificates jq
           python3 -m pip install 'awscli>=1.42,<2'
           bash -n scripts/ci/s3-worm-minio-live.sh
       - name: Compile native Rust vault executable
-        run: cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
+        run: |
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-s3
+          bash -n scripts/ci/signed-s3-backend-fixture.sh
       - name: Execute REAL MinIO S3 WORM acceptance (no mock, no release)
         run: bash scripts/ci/s3-worm-minio-live.sh

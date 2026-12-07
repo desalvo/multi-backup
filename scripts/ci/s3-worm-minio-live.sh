@@ -16,6 +16,7 @@ command -v age-keygen >/dev/null
 TMP="$(mktemp -d)"
 SERVER_PID=""
 cleanup() {
+  if declare -F mb_s3_lab_cleanup >/dev/null;then mb_s3_lab_cleanup;fi
   if [ -n "$SERVER_PID" ]; then
     kill "$SERVER_PID" 2>/dev/null || :; wait "$SERVER_PID" 2>/dev/null || :
   fi
@@ -121,18 +122,16 @@ s3 put-object --bucket vault-worm --key "$INPUT_OBJECT" \
 HASH="$(sha256sum "$TMP/input-old.txt" | cut -d' ' -f1)"
 mkdir -p "$TMP/import-store"
 "$NATIVE" storage init --root "$TMP/import-store" --recipient "$RECIPIENT"
-"$NATIVE" plugins s3-object-backup --config "$TMP/s3.json" \
- --object-key source-20261116.txt --version-id "$OLD" --sha256 "$HASH" \
- --root "$TMP/import-store" --identity "$TMP/identity" \
- --label "MinIO older exact source version" --json > "$TMP/pinned-input.json"
+source "$ROOT/scripts/ci/signed-s3-backend-fixture.sh"
+mb_s3_lab_init "$TMP" "$NATIVE"
+mb_s3_lab_retirement
+BYTES=$(stat -c %s "$TMP/input-old.txt")
+mb_s3_lab_backup "$TMP/s3.json" source-20261116.txt "$OLD" "$HASH" "$BYTES" "$TMP/import-store" "$TMP/identity" "MinIO older exact source version" > "$TMP/pinned-input.json"
 SNAPSHOT="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["id"])' "$TMP/pinned-input.json")"
 "$NATIVE" storage restore --root "$TMP/import-store" --identity "$TMP/identity" \
   --id "$SNAPSHOT" --destination "$TMP/input-restored"
 cmp "$TMP/input-old.txt" "$TMP/input-restored/s3/vault-worm/$INPUT_OBJECT"
-if "$NATIVE" plugins s3-object-backup --config "$TMP/s3.json" \
-   --object-key source-20261116.txt --version-id "$OLD" \
-   --sha256 "$(printf '0%.0s' {1..64})" --root "$TMP/import-store" \
-   --identity "$TMP/identity" --label "Expect rejection" >/dev/null 2>&1;then
+if mb_s3_lab_backup "$TMP/s3.json" source-20261116.txt "$OLD" "$(printf '%064d' 0)" "$BYTES" "$TMP/import-store" "$TMP/identity" "Expect rejection" >/dev/null 2>&1;then
   echo "FAIL: MinIO S3 B-In accepted incorrect independently pinned SHA" >&2
   exit 1
 fi
@@ -143,7 +142,7 @@ echo "PASS: real MinIO source build, Object Lock COMPLIANCE negative delete, enc
 s3 put-bucket-versioning --bucket vault-no-lock --versioning-configuration Status=Enabled
 TARGET=restored/r262.txt
 FULL_TARGET="ci/test-r047/$TARGET"
-CONFIRM="NEW-S3:http://localhost:9000:vault-no-lock:$FULL_TARGET"
+CONFIRM="NEW-S3:https://localhost:9443:vault-no-lock:$FULL_TARGET"
 BYTES="$(stat -c %s "$TMP/input-old.txt")"
 PROBE=ci/test-r047/restored/conditional-probe
 s3 put-object --bucket vault-no-lock --key "$PROBE" --body "$TMP/input-old.txt" --if-none-match '*' >/dev/null
@@ -153,9 +152,7 @@ fi
 s3 get-object --bucket vault-no-lock --key "$PROBE" "$TMP/probe-check" >/dev/null
 cmp "$TMP/input-old.txt" "$TMP/probe-check"
 restore_s3(){
-  "$NATIVE" plugins s3-object-restore --config "$TMP/s3.json" --target-config "$TMP/unsafe.json" --object-key source-20261116.txt \
-    --new-key "$TARGET" --expected-bytes "$BYTES" --sha256 "$1" --root "$TMP/import-store" \
-    --identity "$2" --id "$SNAPSHOT" --confirm-target "$3" --json
+  mb_s3_lab_restore "$TMP/s3.json" "$TMP/unsafe.json" source-20261116.txt "$TARGET" "$1" "$BYTES" "$TMP/import-store" "$2" "$SNAPSHOT" "$3"
 }
 if restore_s3 "$HASH" "$TMP/identity" WRONG; then echo 'FAIL wrong confirmation'; exit 1; fi
 if restore_s3 "$(printf '%064d' 0)" "$TMP/identity" "$CONFIRM"; then echo 'FAIL wrong SHA'; exit 1; fi

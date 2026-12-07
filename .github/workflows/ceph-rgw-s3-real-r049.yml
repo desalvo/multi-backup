@@ -4,6 +4,9 @@ on:
     branches: ["feature/r060-baremetal-server-cluster-vault", "feature/r262-s3-remote-recovery", "feature/r264-ssh-sftp-remote-recovery", "feature/r320-plugin-diagnostics", "feature/r423-independent-virtual-storage"]
     paths:
       - 'scripts/ci/ceph-rgw-s3-object-lock-acceptance.sh'
+      - 'scripts/ci/signed-s3-backend-fixture.sh'
+      - 'rust/plugins/s3/**'
+      - 'rust/plugins/remote-file-common/**'
       - '.github/workflows/ceph-rgw-s3-real-r049.yml'
       - 'rust/src/s3_vault.rs'
       - 'rust/plugins/rados/**'
@@ -49,7 +52,7 @@ jobs:
       - name: Install actual Ceph S3 test dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y age jq
+          sudo apt-get install -y age jq nginx curl openssl ca-certificates
           python3 -m pip install 'awscli>=1.42,<2'
           for path in scripts/ci/ceph-rgw-kind-cluster.sh scripts/ci/ceph-rgw-s3-object-lock-acceptance.sh; do
             bash -n "$path"
@@ -65,7 +68,8 @@ jobs:
           cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
           cargo build --locked --manifest-path rust-server/Cargo.toml --bin multi-backup-server
           cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-rados
-          cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-rados
+          cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-rados -p multi-backup-plugin-s3
+          bash -n scripts/ci/signed-s3-backend-fixture.sh
       - name: Start physical Ceph daemons on 3 disposable kind workers and verify S3 WORM
         env:
           MB_RADOS_LAB: 1

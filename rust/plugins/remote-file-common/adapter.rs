@@ -268,7 +268,6 @@ mod linux{
         secret(&r.identity)?;
         let store=multi_backup_core::chunk_store::Store::open(&r.root,&r.identity)?;
         if store.storage_id()!=r.storage_id{return Err("Exact authenticated storage ID required".into());}
-        drop(store);
         let cfg:s3_vault::Config=c::profile(&p.config)?;
         if cfg.allow_loopback_http_for_testing||!cfg.endpoint.starts_with("https://"){return Err("Signed S3 requires HTTPS".into());}
         let key:Credential=c::profile(&p.credential)?;
@@ -277,13 +276,13 @@ mod linux{
             key.secret_key.as_deref().ok_or("Missing secret key")?,key.session_token.as_deref(),write)?;
         let mut out=if read{
             let record=client.backup_to_store(&r.object,r.version.as_deref().ok_or("Missing version")?,r.expected_bytes,
-                &r.expected_sha256,&r.root,&r.identity,r.label.as_deref().ok_or("Missing label")?,&r.top_namespace)?;
+                &r.expected_sha256,&store,&r.identity,r.label.as_deref().ok_or("Missing label")?,&r.top_namespace)?;
             let mut out=serde_json::to_value(record)?;out["verified"]=json!(true);out
         }else{
             let source:s3_vault::Config=c::profile(r.source_config.as_deref().ok_or("Missing source descriptor")?)?;
             if source.allow_loopback_http_for_testing||!source.endpoint.starts_with("https://"){return Err("Signed S3 source descriptor must use HTTPS".into());}
             client.restore_from_store(&source,&r.object,r.new_key.as_deref().ok_or("Missing target")?,r.expected_bytes,
-                &r.expected_sha256,&r.root,&r.identity,r.backup_id.as_deref().ok_or("Missing backup ID")?,
+                &r.expected_sha256,&store,&r.identity,r.backup_id.as_deref().ok_or("Missing backup ID")?,
                 &r.top_namespace,r.confirm.as_deref().ok_or("Missing confirmation")?)?
         };
         out["plugin"]=json!(id);out["direction"]=json!(if read{"b-in"}else{"r-out"});out["operation"]=json!(r.operation);Ok(out)

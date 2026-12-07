@@ -1,3 +1,10 @@
+## r481 — retire ambient S3 object execution; migrate three real backends
+
+- r480 signed POSIX retirement implemented; full CI still running at review. Historical requalification still incomplete.
+- Remove operational bodies of old ambient S3 object import and restore APIs; old CLI verbs deny before reading configuration. Signed S3 chunk requests retain exact version/length/SHA, scope, store identity, target conditional creation and independent version readback. The already-authenticated Store is passed through instead of reopening it. This does not claim complete filesystem TOCTOU elimination.
+- MinIO, RustFS and Ceph RGW object integration fixtures now install real signed S3 module, use a temporary trusted HTTPS endpoint, remove ambient credentials from broker subprocess and retain independent admin readback/negative controls. These lab admin credentials do not establish separate IAM principal certification. The dedicated MinIO two-principal WORM gate remains separate.
+- 81/90 static-free, 9 bridges, 280/284 admitted roles. Legacy WORM archive and DR callers remain; no S3 or Vault full retirement or READY promotion claimed. Exact-head r481 CI pending.
+
 ## r480 — retire the POSIX bridge and the last generic static filesystem dispatcher
 
 - r479 signed scheduler, real mounted tree and two-principal WORM IAM, Rust focused validation passed. Exact r480 validation pending.

@@ -409,11 +409,11 @@ pub fn backup_object_to_store(
     config:&Config,object_key:&str,version:&str,expected_sha:&str,
     store_root:&Path,identity:&Path,label:&str,top_namespace:&str,
 )->Result<LogicalBackup>{
-    let client=Client::new(config)?;
-    backup_object_client(&client,object_key,version,expected_sha,None,store_root,identity,label,top_namespace)
+    let _=(config,object_key,version,expected_sha,store_root,identity,label,top_namespace);
+    Err("Static S3 object execution retired; use approved signed S3 module".into())
 }
 fn backup_object_client(client:&Client,object_key:&str,version:&str,expected_sha:&str,
-    expected_bytes:Option<u64>,store_root:&Path,identity:&Path,label:&str,top_namespace:&str)->Result<LogicalBackup>{
+    expected_bytes:u64,store:&Store,identity:&Path,label:&str,top_namespace:&str)->Result<LogicalBackup>{
     check_pinned_s3_source(object_key,version,expected_sha)?;
     if label.trim().is_empty() || label.len()>256 ||
         (!top_namespace.is_empty()&&!crate::backup_policy::safe_namespace(top_namespace)) {
@@ -434,14 +434,13 @@ fn backup_object_client(client:&Client,object_key:&str,version:&str,expected_sha
     }
     let length:u64=response.header("Content-Length")
         .ok_or("Pinned S3 GET missing Content-Length")?.parse()?;
-    if length==0 || length>MAX_SOURCE_OBJECT || expected_bytes.is_some_and(|n|n!=length) {
+    if length==0 || length>MAX_SOURCE_OBJECT || expected_bytes!=length {
         return Err("Pinned S3 content length outside permitted bounds".into());
     }
     let proof=Rc::new(RefCell::new(SourceEvidence{digest:Sha256::new(),bytes:0}));
     let check=Rc::clone(&proof);
     let expected=expected_sha.to_ascii_lowercase();
     let mut source=PinnedSource{input:response.into_reader(),proof,limit:length};
-    let store=Store::open(store_root,identity)?;
     let logical=format!("s3/{}/{}",config.bucket,full_key);
     let snapshot=store.backup_stream(identity,label,top_namespace,&logical,
         &mut source,BackupKind::Full,None,move||{
@@ -465,67 +464,8 @@ fn backup_object_client(client:&Client,object_key:&str,version:&str,expected_sha
 pub fn restore_object_to_new_key(config:&Config,destination:&Config,source_key:&str,new_key:&str,
     expected_bytes:u64,expected_sha:&str,store_root:&Path,identity:&Path,id:&str,
     top_namespace:&str,confirm:&str)->Result<serde_json::Value>{
-    config.validate()?;
-    destination.validate()?;
-    if !valid_key(source_key)||!valid_key(new_key)||source_key==new_key||
-       !new_key.starts_with("restored/")||expected_bytes==0||expected_bytes>8*1024*1024||
-       expected_sha.len()!=64||!expected_sha.bytes().all(|b|b.is_ascii_hexdigit())||
-       (!top_namespace.is_empty()&&!crate::backup_policy::safe_namespace(top_namespace)){
-        return Err("Invalid bounded S3 restore: distinct restored/ key and exact SHA-256 required".into());
-    }
-    let source=config.object_key(source_key);
-    let target=destination.object_key(new_key);
-    if !valid_key(&source)||!valid_key(&target)||
-       confirm!=format!("NEW-S3:{}:{}:{}",destination.endpoint,destination.bucket,target){
-        return Err("Exact S3 endpoint, bucket and destination key confirmation required".into());
-    }
-    let client=Client::new(destination)?;
-    let (versioning,_)=client.small_get(None,&[("versioning","")],MAX_XML)?;
-    if xml_value(&versioning,"Status")!=Some("Enabled"){
-        return Err("S3 restore requires enabled versioning".into());
-    }
-    let logical=format!("s3/{}/{}",config.bucket,source);
-    let logical=if top_namespace.is_empty(){logical}else{format!("{top_namespace}/{logical}")};
-    let store=Store::open(store_root,identity)?;
-    let data=store.read_single_memory(identity,id,&logical,expected_bytes)?;
-    let expected=expected_sha.to_ascii_lowercase();
-    if hex_sha(data.as_slice())!=expected{
-        return Err("Recovered S3 source does not match independent SHA-256".into());
-    }
-    match client.sign("HEAD",Some(&target),&[],&[],EMPTY_HASH)?.call(){
-        Err(ureq::Error::Status(404,r)) if r.header("x-amz-delete-marker")!=Some("true")=>{},
-        _=>return Err("S3 current target not proven absent; no PUT".into()),
-    }
-    let md5=base64::engine::general_purpose::STANDARD.encode(Md5::digest(data.as_slice()));
-    let response=client.sign("PUT",Some(&target),&[],
-        &[("if-none-match","*"),("content-md5",&md5)],&expected)?
-        .set("Content-Length",&expected_bytes.to_string()).send_bytes(data.as_slice());
-    let response=match response{
-        Ok(r) if r.status()==200=>r,
-        Err(ureq::Error::Status(412,_))=>return Err("S3 conditional restore refused overwrite".into()),
-        _=>return Err("S3 restore outcome uncertain; inspect target, do not blindly retry".into()),
-    };
-    let version=response.header("x-amz-version-id").unwrap_or("").to_owned();
-    if version.is_empty()||version=="null"{
-        return Err("S3 restore lacks version receipt; inspect target".into());
-    }
-    let response=client.sign("GET",Some(&target),&[("versionId",&version)],&[],EMPTY_HASH)?
-        .set("Accept-Encoding","identity").call()?;
-    if response.status()!=200||response.header("x-amz-version-id")!=Some(version.as_str())||
-       response.header("Content-Encoding").is_some_and(|s|!s.eq_ignore_ascii_case("identity")){
-        return Err("S3 readback did not return exact unencoded target version".into());
-    }
-    let proof=Rc::new(RefCell::new(SourceEvidence{digest:Sha256::new(),bytes:0}));
-    let mut reader=PinnedSource{input:response.into_reader(),proof:Rc::clone(&proof),limit:expected_bytes};
-    std::io::copy(&mut reader,&mut std::io::sink())?;
-    let p=proof.borrow();
-    if p.bytes!=expected_bytes||hex::encode(p.digest.clone().finalize())!=expected{
-        return Err("S3 version readback mismatched; inspect target, never overwrite".into());
-    }
-    Ok(serde_json::json!({"provider":destination.provider,"bucket":destination.bucket,
-        "key":target,"version_id":version,"bytes":expected_bytes,"sha256":expected,
-        "create_only":true,"independent_version_readback":true,
-        "plaintext_remote_restore":true,"plaintext_spool":false}))
+    let _=(config,destination,source_key,new_key,expected_bytes,expected_sha,store_root,identity,id,top_namespace,confirm);
+    Err("Static S3 object execution retired; use approved signed S3 module".into())
 }
 
 pub fn backup(config:&Config,source:&Path)->Result<Record> {
@@ -866,17 +806,17 @@ impl SignedFileClient {
     /// Stream a large, independently pinned immutable source version into
     /// the authenticated chunk store; the caller holds the signed read role.
     pub fn backup_to_store(&self,key:&str,version:&str,bytes:u64,sha:&str,
-        root:&Path,identity:&Path,label:&str,top_namespace:&str)->Result<LogicalBackup>{
+        store:&Store,identity:&Path,label:&str,top_namespace:&str)->Result<LogicalBackup>{
         if self.write||bytes==0||bytes>MAX_SOURCE_OBJECT||crate::cloud_drive::backup_digest(sha)?!=sha{
             return Err("Exact read-only version, size and digest required".into());
         }
-        backup_object_client(&self.client,key,version,sha,Some(bytes),root,identity,label,top_namespace)
+        backup_object_client(&self.client,key,version,sha,bytes,store,identity,label,top_namespace)
     }
     /// Read the authenticated source from local encrypted storage. The
     /// target credential is never used for the source origin, and the
     /// existing signed put path proves a new version by independent GET.
     pub fn restore_from_store(&self,source:&Config,source_key:&str,target:&str,
-        bytes:u64,sha:&str,root:&Path,identity:&Path,id:&str,top_namespace:&str,
+        bytes:u64,sha:&str,store:&Store,identity:&Path,id:&str,top_namespace:&str,
         confirm:&str)->Result<serde_json::Value>{
         source.validate()?;
         let key=source.object_key(source_key);
@@ -889,7 +829,6 @@ impl SignedFileClient {
         }
         let logical=format!("s3/{}/{}",source.bucket,key);
         let logical=if top_namespace.is_empty(){logical}else{format!("{top_namespace}/{logical}")};
-        let store=Store::open(root,identity)?;
         let data=store.read_single_memory(identity,id,&logical,bytes)?;
         if data.len() as u64!=bytes||hex_sha(data.as_slice())!=sha{return Err("Authenticated S3 source digest or size differs".into());}
         let version=self.put(target,data.as_slice(),sha,false)?;

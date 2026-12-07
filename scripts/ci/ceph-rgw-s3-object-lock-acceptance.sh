@@ -81,11 +81,12 @@ test "$NEW_VERSION" != "$OLD_VERSION"
 DIGEST="$(sha256sum "$WORK/source/data.bin" | awk '{print $1}')"
 mkdir -p "$WORK/s3-import-store"
 "$CLI" storage init --root "$WORK/s3-import-store" --recipient "$PUB" >/dev/null
-"$CLI" plugins s3-object-backup --config "$WORK/ceph.json" \
-  --object-key r188/source-versioned.bin --version-id "$OLD_VERSION" \
-  --sha256 "$DIGEST" --root "$WORK/s3-import-store" \
-  --identity "$WORK/key.age" --label "Real Ceph RGW pinned S3 B-In" \
-  --json > "$WORK/s3-import.json"
+source scripts/ci/signed-s3-backend-fixture.sh
+trap mb_s3_lab_cleanup EXIT
+mb_s3_lab_init "$WORK" "$CLI"
+mb_s3_lab_retirement
+BYTES=$(stat -c %s "$WORK/source/data.bin")
+mb_s3_lab_backup "$WORK/ceph.json" r188/source-versioned.bin "$OLD_VERSION" "$DIGEST" "$BYTES" "$WORK/s3-import-store" "$WORK/key.age" "Real Ceph RGW pinned S3 B-In" > "$WORK/s3-import.json"
 IMPORT_ID="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["id"])' "$WORK/s3-import.json")"
 "$CLI" storage verify --root "$WORK/s3-import-store" --identity "$WORK/key.age" \
   --id "$IMPORT_ID" >/dev/null
@@ -94,11 +95,7 @@ IMPORT_ID="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["id"
   --destination "$WORK/s3-import-recovered"
 cmp "$WORK/source/data.bin" \
   "$WORK/s3-import-recovered/s3/$BUCKET/$S3_SOURCE_KEY"
-if "$CLI" plugins s3-object-backup --config "$WORK/ceph.json" \
-  --object-key r188/source-versioned.bin --version-id "$OLD_VERSION" \
-  --sha256 "$(printf '0%.0s' {1..64})" \
-  --root "$WORK/s3-import-store" --identity "$WORK/key.age" \
-  --label "Wrong digest must fail" >/dev/null 2>&1;then
+if mb_s3_lab_backup "$WORK/ceph.json" r188/source-versioned.bin "$OLD_VERSION" "$(printf '%064d' 0)" "$BYTES" "$WORK/s3-import-store" "$WORK/key.age" "Wrong digest must fail" >/dev/null 2>&1;then
   echo "FAIL: genuine Ceph RGW B-In accepted wrong independent SHA256" >&2;exit 1
 fi
 echo "PASS: genuine Ceph RGW S3 B-In pinned older version, encrypted chunk restore and bad-hash rejection"
@@ -196,7 +193,7 @@ echo "PASS: real Ceph RGW S3 COMPLIANCE retention, denied deletion, Rust age res
 s3 put-bucket-versioning --bucket "$CONTROL" --versioning-configuration Status=Enabled
 TARGET=restored/r262-rgw.bin
 FULL_TARGET="ceph/real/ci/$TARGET"
-CONFIRM="NEW-S3:http://127.0.0.1:9000:$CONTROL:$FULL_TARGET"
+CONFIRM="NEW-S3:https://localhost:9443:$CONTROL:$FULL_TARGET"
 BYTES="$(stat -c %s "$WORK/source/data.bin")"
 PROBE=ceph/real/ci/restored/conditional-probe
 s3 put-object --bucket "$CONTROL" --key "$PROBE" --body "$WORK/source/data.bin" --if-none-match '*' >/dev/null
@@ -215,9 +212,7 @@ test "$code" = 412 || { echo 'FAIL RGW did not return HTTP 412; no R-Out certifi
 s3 get-object --bucket "$CONTROL" --key "$PROBE" "$WORK/r262-probe-check" >/dev/null
 cmp "$WORK/source/data.bin" "$WORK/r262-probe-check"
 restore_rgw(){
-  "$CLI" plugins s3-object-restore --config "$WORK/ceph.json" --target-config "$WORK/unlocked.json" --object-key r188/source-versioned.bin \
-    --new-key "$TARGET" --expected-bytes "$BYTES" --sha256 "$1" --root "$WORK/s3-import-store" \
-    --identity "$2" --id "$IMPORT_ID" --confirm-target "$3" --json
+  mb_s3_lab_restore "$WORK/ceph.json" "$WORK/unlocked.json" r188/source-versioned.bin "$TARGET" "$1" "$BYTES" "$WORK/s3-import-store" "$2" "$IMPORT_ID" "$3"
 }
 if restore_rgw "$DIGEST" "$WORK/key.age" WRONG; then echo 'FAIL wrong confirmation'; exit 1; fi
 if restore_rgw "$(printf '%064d' 0)" "$WORK/key.age" "$CONFIRM"; then echo 'FAIL wrong SHA'; exit 1; fi

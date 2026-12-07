@@ -1,7 +1,15 @@
 name: r262 real MinIO remote restore candidate
 on:
   push:
-    branches: ['feature/r262-s3-remote-recovery','feature/r264-ssh-sftp-remote-recovery']
+    branches: ['feature/r262-s3-remote-recovery','feature/r264-ssh-sftp-remote-recovery','feature/r423-independent-virtual-storage']
+    paths:
+      - 'rust/src/s3_vault.rs'
+      - 'rust/plugins/s3/**'
+      - 'rust/plugins/remote-file-common/**'
+      - 'scripts/ci/signed-s3-backend-fixture.sh'
+      - 'scripts/ci/s3-worm-minio-live.sh'
+      - '.github/workflows/r262-s3-remote-restore.yml'
+      - '.github/workflows/s3-minio-live-r048.yml'
   workflow_dispatch:
 permissions:
   contents: read

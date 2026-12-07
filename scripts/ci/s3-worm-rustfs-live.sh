@@ -12,7 +12,7 @@ for dep in docker aws age-keygen python3 openssl;do command -v "$dep" >/dev/null
 TMP="$(mktemp -d)"
 CONTAINER="mb-rustfs-ci-$$"
 IMAGE="docker.io/rustfs/rustfs:1.0.3"
-cleanup(){ docker rm -f "$CONTAINER" >/dev/null 2>&1 || :;rm -rf -- "$TMP"; }
+cleanup(){ if declare -F mb_s3_lab_cleanup >/dev/null;then mb_s3_lab_cleanup;fi; docker rm -f "$CONTAINER" >/dev/null 2>&1 || :;rm -rf -- "$TMP"; }
 trap cleanup EXIT
 export AWS_ACCESS_KEY_ID="rustfs-ci-$(openssl rand -hex 8)"
 export AWS_SECRET_ACCESS_KEY="$(openssl rand -hex 24)"
@@ -250,19 +250,17 @@ s3 put-object --bucket "$BUCKET" --key "$INPUT_KEY" \
 DIGEST="$(sha256sum "$TMP/s3-original.txt" | cut -d' ' -f1)"
 mkdir "$TMP/age-object-store"
 "$NATIVE" storage init --root "$TMP/age-object-store" --recipient "$PUB"
-"$NATIVE" plugins s3-object-backup --config "$TMP/rustfs.json" \
-  --object-key source-versioned.txt --version-id "$OLD_VERSION" \
-  --sha256 "$DIGEST" --root "$TMP/age-object-store" \
-  --identity "$TMP/key.age" --label "Pinned RustFS object" --json > "$TMP/imported.json"
+source "$ROOT/scripts/ci/signed-s3-backend-fixture.sh"
+mb_s3_lab_init "$TMP" "$NATIVE"
+mb_s3_lab_retirement
+BYTES=$(stat -c %s "$TMP/s3-original.txt")
+mb_s3_lab_backup "$TMP/rustfs.json" source-versioned.txt "$OLD_VERSION" "$DIGEST" "$BYTES" "$TMP/age-object-store" "$TMP/key.age" "Pinned RustFS object" > "$TMP/imported.json"
 IMPORTED_ID="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["id"])' "$TMP/imported.json")"
 "$NATIVE" storage restore --root "$TMP/age-object-store" --identity "$TMP/key.age" \
   --id "$IMPORTED_ID" --destination "$TMP/object-recovery"
 cmp "$TMP/s3-original.txt" \
   "$TMP/object-recovery/s3/$BUCKET/$INPUT_KEY"
-if "$NATIVE" plugins s3-object-backup --config "$TMP/rustfs.json" \
-  --object-key source-versioned.txt --version-id "$OLD_VERSION" \
-  --sha256 "$(printf '0%.0s' {1..64})" --root "$TMP/age-object-store" \
-  --identity "$TMP/key.age" --label "Reject corrupt digest" >/dev/null 2>&1;then
+if mb_s3_lab_backup "$TMP/rustfs.json" source-versioned.txt "$OLD_VERSION" "$(printf '%064d' 0)" "$BYTES" "$TMP/age-object-store" "$TMP/key.age" "Reject corrupt digest" >/dev/null 2>&1;then
   echo "FAIL: RustFS B-In accepted an independent mismatching SHA256" >&2
   exit 1
 fi
