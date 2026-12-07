@@ -166,3 +166,7 @@ EN: use the approved WebDAV module with typed native HTTPS or RO mount tree requ
 ## r476 — ownCloud and Nextcloud signed-only / solo firmati
 
 EN: use the approved module for directory, chunk, exact object and portable ZIP64 recovery. Portable R-In requires independent index SHA-256, authenticated backup ID, private workspace and explicit new-target confirmation. Legacy rclone explorer CRUD/mount is unavailable for these providers pending a separate signed interface. IT: usare i moduli approvati per directory, chunk, oggetti e ZIP64 portabili con digest indice e ID backup indipendenti, workspace privato e conferma esatta; explorer CRUD/mount legacy disabilitato in attesa di interfaccia firmata dedicata. Exact-head tests pending.
+
+## r477 — S3, WORM and POSIX / S3, WORM e POSIX
+
+EN: s3-chunk-backup-v1 and s3-chunk-restore-v1 use explicit TLS scoped profiles, authenticated storage ID and independent source evidence. worm-verify-v1 authenticates the escrowed retained receipt without publishing plaintext. POSIX full/incremental, selection and explicit parity recovery now have signed acceptance. Legacy caller retirement remains pending. IT: profili TLS espliciti, identificazione store, evidenza indipendente e verifica WORM senza pubblicare dati in chiaro; test POSIX firmati con ripristino parità esplicito. Collaudi esatti r477 e ritiro dei chiamanti residui pendenti.

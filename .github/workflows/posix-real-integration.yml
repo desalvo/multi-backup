@@ -11,6 +11,9 @@ on:
       - 'rust/Cargo.toml'
       - 'rust/Cargo.lock'
       - 'scripts/test-posix-real-roundtrip.sh'
+      - 'rust/plugins/posix/**'
+      - 'rust/plugins/mounted-tree-common/**'
+      - 'scripts/ci/signed-task-fixture.sh'
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,8 +30,10 @@ jobs:
       - name: Install real age, jq and coreutils
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y age jq
+          sudo apt-get install -y age jq openssl
       - name: Compile real Rust plugin
-        run: cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
+        run: |
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-posix
       - name: Real POSIX filesystem encrypted full/incremental restore
         run: bash scripts/test-posix-real-roundtrip.sh

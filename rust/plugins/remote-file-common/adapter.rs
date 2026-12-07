@@ -235,11 +235,65 @@ mod linux{
         }else{work(None)?};
         out["plugin"]=json!(id);out["direction"]=json!("r-in");out["operation"]=json!(r.operation);out["vendor_status_verified"]=json!(id!="webdav");Ok(out)
     }
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct S3ChunkRequest{
+        operation:String,profile:PathBuf,root:PathBuf,identity:PathBuf,storage_id:String,
+        object:String,expected_bytes:u64,expected_sha256:String,
+        #[serde(default)]top_namespace:String,
+        version:Option<String>,label:Option<String>,source_config:Option<PathBuf>,
+        backup_id:Option<String>,new_key:Option<String>,confirm:Option<String>
+    }
+    fn s3_chunk_task(id:&str,role:u32,body:&[u8])->Result<Value>{
+        if id!="s3"{return Err("S3 chunk task requires fixed S3 provider".into());}
+        let r:S3ChunkRequest=serde_json::from_slice(body)?;
+        let read=role==1&&r.operation=="s3-chunk-backup-v1";
+        let write=role==4&&r.operation=="s3-chunk-restore-v1";
+        if !(read||write)||r.expected_bytes==0||r.expected_bytes>1_099_511_627_776||
+            cloud_drive::backup_digest(&r.expected_sha256)?!=r.expected_sha256||
+            (read&&!(r.version.is_some()&&r.label.is_some()&&r.source_config.is_none()&&r.backup_id.is_none()&&r.new_key.is_none()&&r.confirm.is_none()))||
+            (write&&!(r.version.is_none()&&r.label.is_none()&&r.source_config.is_some()&&r.backup_id.as_ref().is_some_and(|s|cloud_drive::backup_digest(s).is_ok_and(|v|v==*s))&&r.new_key.is_some()&&r.confirm.is_some())){
+            return Err("Exact typed S3 chunk scope required".into());
+        }
+        let p:Profile=c::profile(&r.profile)?;
+        if p.provider!=id||p.access!=if read{"backup-read"}else{"restore-write"}{
+            return Err("Signed S3 chunk profile mismatch".into());
+        }
+        c::private_dir(&r.root)?;
+        let mut inputs=vec![&r.profile,&p.config,&p.credential,&r.identity];
+        if let Some(s)=r.source_config.as_ref(){inputs.push(s);}
+        for (i,path) in inputs.iter().enumerate(){
+            if inputs[..i].contains(path)||path.starts_with(&r.root)||r.root.starts_with(path){return Err("Distinct private S3 inputs outside store required".into());}
+            c::parent(path)?;
+        }
+        secret(&r.identity)?;
+        let store=multi_backup_core::chunk_store::Store::open(&r.root,&r.identity)?;
+        if store.storage_id()!=r.storage_id{return Err("Exact authenticated storage ID required".into());}
+        drop(store);
+        let cfg:s3_vault::Config=c::profile(&p.config)?;
+        if cfg.allow_loopback_http_for_testing||!cfg.endpoint.starts_with("https://"){return Err("Signed S3 requires HTTPS".into());}
+        let key:Credential=c::profile(&p.credential)?;
+        if key.password.is_some(){return Err("Explicit scoped S3 credential required".into());}
+        let client=s3_vault::SignedFileClient::new(&cfg,key.access_key.as_deref().ok_or("Missing access key")?,
+            key.secret_key.as_deref().ok_or("Missing secret key")?,key.session_token.as_deref(),write)?;
+        let mut out=if read{
+            let record=client.backup_to_store(&r.object,r.version.as_deref().ok_or("Missing version")?,r.expected_bytes,
+                &r.expected_sha256,&r.root,&r.identity,r.label.as_deref().ok_or("Missing label")?,&r.top_namespace)?;
+            let mut out=serde_json::to_value(record)?;out["verified"]=json!(true);out
+        }else{
+            let source:s3_vault::Config=c::profile(r.source_config.as_deref().ok_or("Missing source descriptor")?)?;
+            if source.allow_loopback_http_for_testing||!source.endpoint.starts_with("https://"){return Err("Signed S3 source descriptor must use HTTPS".into());}
+            client.restore_from_store(&source,&r.object,r.new_key.as_deref().ok_or("Missing target")?,r.expected_bytes,
+                &r.expected_sha256,&r.root,&r.identity,r.backup_id.as_deref().ok_or("Missing backup ID")?,
+                &r.top_namespace,r.confirm.as_deref().ok_or("Missing confirmation")?)?
+        };
+        out["plugin"]=json!(id);out["direction"]=json!(if read{"b-in"}else{"r-out"});out["operation"]=json!(r.operation);Ok(out)
+    }
     pub fn run(id:&str,role:u32,body:&[u8])->Result<Value>{
         let envelope:Value=serde_json::from_slice(body)?;
         match envelope.get("operation").and_then(Value::as_str){
             Some("dav-chunk-backup-v1"|"dav-chunk-restore-v1")=>return chunk_task(id,role,body),
             Some("dav-portable-inspect-v1"|"dav-portable-restore-v1")=>return portable_task(id,role,body),
+            Some("s3-chunk-backup-v1"|"s3-chunk-restore-v1")=>return s3_chunk_task(id,role,body),
             Some(_)=>return directory_task(id,role,body),
             None=>{if envelope.get("operation").is_some(){return Err("Invalid DAV operation".into());}}
         }
@@ -328,6 +382,11 @@ mod linux{
         #[test]fn chunk_operation_requires_exact_role_and_provider(){
             for (provider,role) in [("s3",1),("kdrive",4),("webdav",2),("owncloud",3),("nextcloud",0)]{
                 assert!(run(provider,role,br#"{"operation":"dav-chunk-backup-v1","profile":"/missing","filename":"x","root":"/missing-store","identity":"/missing-key","storage_id":"bad","expected_bytes":1,"expected_sha256":"bad","label":"test"}"#).is_err());
+            }
+        }
+        #[test]fn s3_chunk_rejects_wrong_role_provider_and_incomplete_body(){
+            for (provider,role) in [("webdav",1),("owncloud",4),("s3",2),("s3",3),("s3",1),("s3",4)]{
+                assert!(run(provider,role,br#"{"operation":"s3-chunk-backup-v1","profile":"/missing"}"#).is_err());
             }
         }
         #[test]fn portable_requires_read_only_dav_and_complete_request(){

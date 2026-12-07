@@ -409,23 +409,32 @@ pub fn backup_object_to_store(
     config:&Config,object_key:&str,version:&str,expected_sha:&str,
     store_root:&Path,identity:&Path,label:&str,top_namespace:&str,
 )->Result<LogicalBackup>{
-    check_pinned_s3_source(object_key,version,expected_sha)?;
-    if label.trim().is_empty() || label.len()>256 {
-        return Err("S3 B-In label must be 1..256 characters".into());
-    }
     let client=Client::new(config)?;
+    backup_object_client(&client,object_key,version,expected_sha,None,store_root,identity,label,top_namespace)
+}
+fn backup_object_client(client:&Client,object_key:&str,version:&str,expected_sha:&str,
+    expected_bytes:Option<u64>,store_root:&Path,identity:&Path,label:&str,top_namespace:&str)->Result<LogicalBackup>{
+    check_pinned_s3_source(object_key,version,expected_sha)?;
+    if label.trim().is_empty() || label.len()>256 ||
+        (!top_namespace.is_empty()&&!crate::backup_policy::safe_namespace(top_namespace)) {
+        return Err("S3 B-In label and namespace must be valid".into());
+    }
+    let config=&client.cfg;
     let full_key=config.object_key(object_key);
+    if !valid_key(&full_key)||version=="null"{return Err("Exact immutable S3 object version required".into());}
     // The explicit version subresource pins a stable snapshot even when the
     // latest object is modified or hidden by a delete marker.
     let response=client.sign("GET",Some(&full_key),&[("versionId",version)],
         &[],EMPTY_HASH)?.set("Accept-Encoding","identity").call()?;
-    if response.header("x-amz-version-id")!=Some(version) ||
-       response.header("x-amz-delete-marker")==Some("true"){
+    if response.status()!=200||response.header("x-amz-version-id")!=Some(version) ||
+       response.header("x-amz-delete-marker")==Some("true")||
+       response.header("Content-Range").is_some()||
+       response.header("Content-Encoding").is_some_and(|s|!s.eq_ignore_ascii_case("identity")){
         return Err("S3 returned an unpinned, different or deleted object version".into());
     }
     let length:u64=response.header("Content-Length")
         .ok_or("Pinned S3 GET missing Content-Length")?.parse()?;
-    if length==0 || length>MAX_SOURCE_OBJECT {
+    if length==0 || length>MAX_SOURCE_OBJECT || expected_bytes.is_some_and(|n|n!=length) {
         return Err("Pinned S3 content length outside permitted bounds".into());
     }
     let proof=Rc::new(RefCell::new(SourceEvidence{digest:Sha256::new(),bytes:0}));
@@ -578,8 +587,8 @@ impl ScopedWormClient{
         if self.client.role!=CredentialRole::WormWriter{return Err("WORM writer role required".into())}
         backup_client(&self.client.cfg,source,&self.client)
     }
-    pub fn recover(&self,pin:&Record,identity:&Path,destination:&Path)->Result<Record>{
-        if self.client.role!=CredentialRole::WormRecovery||fs::symlink_metadata(destination).is_ok()||
+    fn pinned_record(&self,pin:&Record)->Result<Record>{
+        if self.client.role!=CredentialRole::WormRecovery||
             pin.schema!=1||pin.bytes==0||pin.files==0||pin.sha256.len()!=64||
             !pin.sha256.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f')){
             return Err("Exact WORM receipt and new recovery directory required".into());
@@ -591,6 +600,18 @@ impl ScopedWormClient{
            utc_time::parse(&record.retain_until)?<=utc_time::now(){
             return Err("WORM immutable receipt mismatch or retention expired".into());
         }
+        Ok(record)
+    }
+    /// Authenticate the exact retained archive without publishing plaintext.
+    pub fn verify(&self,pin:&Record,identity:&Path)->Result<Record>{
+        let record=self.pinned_record(pin)?;
+        let temp=tempfile::tempdir()?;let file=staged(&self.client,&record,temp.path())?;
+        if archive::verify(&file,identity)?!=record.files{return Err("WORM archive membership mismatch".into())}
+        Ok(record)
+    }
+    pub fn recover(&self,pin:&Record,identity:&Path,destination:&Path)->Result<Record>{
+        if fs::symlink_metadata(destination).is_ok(){return Err("New recovery directory required".into());}
+        let record=self.pinned_record(pin)?;
         let temp=tempfile::tempdir()?;let file=staged(&self.client,&record,temp.path())?;
         if archive::verify(&file,identity)?!=record.files{return Err("WORM archive membership mismatch".into())}
         if archive::extract(&file,identity,destination)?.len()!=record.files{return Err("Incomplete WORM extraction".into())}
@@ -838,6 +859,40 @@ impl SignedFileClient {
     }
     pub fn confirm(&self,name:&str)->String{
         let cfg=&self.client.cfg;format!("NEW-S3:{}:{}:{}",cfg.endpoint,cfg.bucket,cfg.object_key(name))
+    }
+    /// Stream a large, independently pinned immutable source version into
+    /// the authenticated chunk store; the caller holds the signed read role.
+    pub fn backup_to_store(&self,key:&str,version:&str,bytes:u64,sha:&str,
+        root:&Path,identity:&Path,label:&str,top_namespace:&str)->Result<LogicalBackup>{
+        if self.write||bytes==0||bytes>MAX_SOURCE_OBJECT||crate::cloud_drive::backup_digest(sha)?!=sha{
+            return Err("Exact read-only version, size and digest required".into());
+        }
+        backup_object_client(&self.client,key,version,sha,Some(bytes),root,identity,label,top_namespace)
+    }
+    /// Read the authenticated source from local encrypted storage. The
+    /// target credential is never used for the source origin, and the
+    /// existing signed put path proves a new version by independent GET.
+    pub fn restore_from_store(&self,source:&Config,source_key:&str,target:&str,
+        bytes:u64,sha:&str,root:&Path,identity:&Path,id:&str,top_namespace:&str,
+        confirm:&str)->Result<serde_json::Value>{
+        source.validate()?;
+        let key=source.object_key(source_key);
+        if !self.write||!valid_key(source_key)||!valid_key(&key)||!valid_key(target)||
+            bytes==0||bytes>8*1024*1024||crate::cloud_drive::backup_digest(sha)?!=sha||
+            (!top_namespace.is_empty()&&!crate::backup_policy::safe_namespace(top_namespace))||
+            confirm!=self.confirm(target)||
+            (source.endpoint==self.client.cfg.endpoint&&source.bucket==self.client.cfg.bucket&&key==self.client.cfg.object_key(target)){
+            return Err("Exact distinct signed S3 recovery target and pinned source required".into());
+        }
+        let logical=format!("s3/{}/{}",source.bucket,key);
+        let logical=if top_namespace.is_empty(){logical}else{format!("{top_namespace}/{logical}")};
+        let store=Store::open(root,identity)?;
+        let data=store.read_single_memory(identity,id,&logical,bytes)?;
+        if data.len() as u64!=bytes||hex_sha(data.as_slice())!=sha{return Err("Authenticated S3 source digest or size differs".into());}
+        let version=self.put(target,data.as_slice(),sha,false)?;
+        Ok(serde_json::json!({"provider":self.client.cfg.provider,"bucket":self.client.cfg.bucket,
+            "key":self.client.cfg.object_key(target),"version_id":version,"bytes":bytes,"sha256":sha,
+            "create_only":true,"independent_version_readback":true,"plaintext_remote_restore":true,"plaintext_spool":false}))
     }
     fn versioned_get(&self,name:&str,version:&str,bytes:u64)->Result<ureq::Response>{
         check_pinned_s3_source(name,version,EMPTY_HASH)?;

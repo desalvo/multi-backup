@@ -20,6 +20,8 @@ mod linux{
     struct WormBackup{profile:PathBuf,source:PathBuf,confirm:String}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct WormRecover{profile:PathBuf,receipt:PathBuf,identity:PathBuf,destination:PathBuf,confirm:String}
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct WormVerify{operation:String,profile:PathBuf,receipt:PathBuf,identity:PathBuf,confirm:String}
     fn worm(p:&Path,outer:&Path,scope:&Path,role:s3_vault::CredentialRole,other:&[&Path])->Result<(s3_vault::Config,s3_vault::ScopedWormClient)>{
         let w:WormProfile=c::profile(p)?;
         if w.config==w.credential||w.config==outer||w.credential==outer||w.config==p||w.credential==p||
@@ -30,6 +32,23 @@ mod linux{
         Ok((cfg,client))
     }
     pub fn run(id:&str,role:u32,body:&[u8])->Result<Value>{
+        let value:Value=serde_json::from_slice(body)?;
+        if value.get("operation").is_some(){
+            if id!="anti-ransomware-vault"||role!=3||value["operation"]!="worm-verify-v1"{return Err("Unknown signed WORM operation or role".into());}
+            let r:WormVerify=serde_json::from_slice(body)?;
+            if r.operation!="worm-verify-v1"||r.receipt==r.identity{return Err("Distinct signed WORM receipt and identity required".into());}
+            secret(&r.identity)?;
+            let p=profile(id,&r.profile,"recovery-read",&[&r.receipt,&r.identity])?;
+            let (_,client)=worm(&p,&r.profile,&r.receipt,s3_vault::CredentialRole::WormRecovery,&[&r.receipt,&r.identity])?;
+            let pin:s3_vault::Record=c::profile(&r.receipt)?;
+            if r.confirm!=format!("VERIFY-WORM:{}:{}",pin.id,pin.manifest_version.as_deref().unwrap_or("")){
+                return Err("Exact pinned WORM verification confirmation required".into());
+            }
+            let b=client.verify(&pin,&r.identity)?;
+            return Ok(json!({"plugin":id,"direction":"r-in","operation":r.operation,"id":b.id,
+                "bytes":b.bytes,"sha256":b.sha256,"verified":true,"compliance_locked":true,
+                "plaintext_published":false,"root_compromise_certified":false}));
+        }
         match (id,role){
             ("anti-ransomware-vault",2)=>{
                 let r:WormBackup=serde_json::from_slice(body)?;

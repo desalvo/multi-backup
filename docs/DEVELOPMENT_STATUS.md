@@ -1,3 +1,10 @@
+## r477 — signed S3 chunk parity, WORM verify-only, POSIX exact fixture migration
+
+- r476 genuine ownCloud/Nextcloud and mounted tree acceptance passed; WebDAV genuine acceptance now green. Full CI still active; source-bound documentation remains stale.
+- S3: add typed signed version/size/SHA-pinned B-In streaming directly to encrypted chunk storage and R-Out from an authenticated store, scoped target credential only, separate source descriptor, versioned no-overwrite publication and independent version readback. Legacy native S3/WORM paths remain until migration.
+- Anti-ransomware Vault: signed verify-only R-In on the exact retained manifest/archive receipt, no plaintext publication. Add real MinIO TLS front end, distinct non-admin writer/recovery signed role acceptance and independent IAM negatives; separate versioned non-WORM S3 recovery bucket lab. No physical root/storage-loss or cross-provider IAM claim.
+- POSIX: genuine full, incremental chain, UTF-8/empty/binary files, selected restore, wrong key, symlink/FIFO, and explicit parity-repair fixture migrated to signed module. Existing core storage and old scheduler/CLI callers still need separation. 80/90 static-free; 10 bridges, 280/284 admitted roles. No READY promotion or production release; r477 CI pending.
+
 ## r476 — retire ownCloud/Nextcloud bridges; correct mounted acceptance
 
 - r475 32/37 workflows passed, real ownCloud and Nextcloud four-role signed native acceptance green. CephFS PAX independent native extraction passed; signed fixture used prohibited restore filename, now uses restored-* and checks the same metadata/marker. WebDAV mounted fixture credentials/profile ancestor overlapped source, now private sibling and explicit negative. Cluster worker WebDAV admission aligned with broker; no fallback. RGW setup and stale documentation evidence remain separate failures.
