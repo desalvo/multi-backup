@@ -106,3 +106,7 @@ EN: Eight mounted signed modules now share full ciphertext archive B-Out/R-In re
 ## r460 — archive publication / pubblicazione archivi
 
 EN: Signed archive recovery uses a private destination-side staging tree and descriptor-bound RENAME_NOREPLACE. B-Out emits exact SHA; genuine ext4 CI tests signed B-Out/R-In and denial cases. IT: ripristino in staging privato sul filesystem destinazione e pubblicazione esclusiva RENAME_NOREPLACE; B-Out restituisce SHA esatto. Laboratorio ext4 reale con B-Out/R-In firmati e rifiuti.
+
+## r461 — ordinary POSIX directories / directory POSIX ordinarie
+
+EN: local_directory=true only for signed POSIX tree profiles; explicit independent stable/exclusive directory attestation and actual mount identity required. Same-filesystem siblings allowed, bind aliases denied. All eight tree modules support explicit repair_before_restore (default false). IT: local_directory=true solo POSIX firmato, attestazione indipendente di stabilità/esclusività e identità mount reale. Directory sorelle sullo stesso filesystem ammesse, alias bind negati. repair_before_restore esplicito, predefinito false, per tutti gli otto moduli. Collaudi esatti e migrazione cluster ancora da completare.

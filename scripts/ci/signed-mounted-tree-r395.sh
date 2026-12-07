@@ -118,6 +118,36 @@ if mb_task r-in "$(archive_recovery "$R/recovery/existing" "$SHA")" >/dev/null 2
 test -z "$(ls -A "$R/recovery/existing")"
 echo 'PASS signed POSIX full ciphertext archive B-Out/R-In, checksum-last, SHA pin, byte-identical recovery and duplicate denial'
 
+
+# Ordinary local POSIX siblings on the same genuine ext4 filesystem.
+# Unlike an exact remote mount, this does not assert kernel-enforced RO.
+mkdir -m 700 "$W/rw/local-source" "$W/rw/local-target" "$W/rw/local-private" "$W/rw/local-private/store"
+printf 'ordinary local directory proof\n' > "$W/rw/local-source/proof"
+cp "$R/key" "$W/rw/local-private/key";chmod 600 "$W/rw/local-private/key"
+LOCAL="$W/rw/local-private"
+"$CLI" storage init --root "$LOCAL/store" --recipient "$(age-keygen -y "$LOCAL/key")" --chunk-mib 1
+LOCAL_SID=$("$CLI" recovery identify --root "$LOCAL/store" --identity "$LOCAL/key")
+local_profile(){
+ local dir="$1" access="$2" out="$3"
+ jq -n --arg p "$dir" --arg s "$(findmnt -rn --target "$dir" -o SOURCE)" --arg f "$(findmnt -rn --target "$dir" -o FSTYPE)" --argjson mi "$(findmnt -rn --target "$dir" -o ID)" --arg a "$access" '{provider:"posix",mount:$p,source:$s,fs_type:$f,mount_id:$mi,access:$a,snapshot_attested:true,local_directory:true}' > "$out"
+}
+local_profile "$W/rw/local-source" backup-read "$LOCAL/source.json"
+local_profile "$W/rw/local-target" restore-write "$LOCAL/target.json"
+LOCAL_REQUEST=$(jq -n --arg p "$LOCAL/source.json" --arg r "$LOCAL/store" --arg i "$LOCAL/key" --arg sid "$LOCAL_SID" '{operation:"tree-backup-v1",profile:$p,root:$r,identity:$i,storage_id:$sid,label:"ordinary-posix",namespace:"files"}')
+mb_task b-in "$LOCAL_REQUEST" > "$LOCAL/backup.json"
+jq -e '.ordinary_posix_directory and .verified and .entries==1' "$LOCAL/backup.json"
+LOCAL_ID=$(jq -er .id "$LOCAL/backup.json")
+LOCAL_RESTORE=$(jq -n --arg p "$LOCAL/target.json" --arg r "$LOCAL/store" --arg i "$LOCAL/key" --arg sid "$LOCAL_SID" --arg b "$LOCAL_ID" --arg c "NEW-TREE:posix:$(findmnt -rn --target "$W/rw/local-target" -o ID):$LOCAL_ID:restored-local" '{operation:"tree-restore-v1",profile:$p,root:$r,identity:$i,storage_id:$sid,backup_id:$b,filename:"restored-local",confirm:$c,repair_before_restore:true}')
+mb_task r-out "$LOCAL_RESTORE" > "$LOCAL/restore.json"
+jq -e '.ordinary_posix_directory and .verified and .repair_before_restore' "$LOCAL/restore.json"
+cmp "$W/rw/local-source/proof" "$W/rw/local-target/restored-local/files/proof"
+if mb_task r-out "$LOCAL_RESTORE" >/dev/null 2>&1;then echo 'FAIL ordinary local duplicate';exit 1;fi
+jq '.snapshot_attested=false' "$LOCAL/source.json" > "$LOCAL/unattested.json"
+if mb_task b-in "$(jq --arg p "$LOCAL/unattested.json" '.profile=$p' <<<"$LOCAL_REQUEST")" >/dev/null 2>&1;then echo 'FAIL unattested local directory';exit 1;fi
+jq --arg p "$W/rw" '.mount=$p' "$LOCAL/source.json" > "$LOCAL/overlap.json"
+if mb_task b-in "$(jq --arg p "$LOCAL/overlap.json" '.profile=$p' <<<"$LOCAL_REQUEST")" >/dev/null 2>&1;then echo 'FAIL overlapping local store';exit 1;fi
+echo 'PASS signed ordinary POSIX same-filesystem siblings, explicit stability attestation and overlap/duplicate denial'
+
 for id in nfs smb cephfs glusterfs lustre sshfs gpfs;do
  MB_TASK_ID="$id"; MB_TASK_ROOT="$R/$id";mkdir -m 700 "$MB_TASK_ROOT"
  mb_sign_fixture "$id" "rust/target/release/libmulti_backup_plugin_$id.so" "$MB_TASK_ROOT"

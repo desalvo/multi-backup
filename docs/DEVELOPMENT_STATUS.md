@@ -1,3 +1,9 @@
+## r461 — ordinary POSIX directories and explicit parity recovery in signed tree module
+
+- Add local_directory profile option only for POSIX tree backup/restore. Require independently attested stable/exclusive directory, exact descriptor mount/source/type/access, allow RW stable local source without pretending kernel RO, reject nested mounts, overlapping paths and same-device different-mount alias. Same-mount disjoint sibling directories permitted for local source/store/target. Existing remote exact mount RO/RW checks unchanged.
+- All eight tree modules support explicit repair_before_restore option, authenticated parity repair only after failed verification and recheck before publication. Receipt reports opt-in, not proof repair was necessary. No implicit repair or overwrite. Add genuine ext4 signed ordinary sibling roundtrip and negative controls for overlap, duplicate and absent attestation to mandatory mounted lab.
+- Legacy scheduler/cluster paths and metadata fallback parity remain unresolved. No complete bridge retired; 70/90 static-free, 20 bridges; 280/284 admitted roles. Exact CI required; no release.
+
 ## r460 — harden mounted archive publication and mandatory signed roundtrip
 
 - Do not use archive extractor's ordinary final rename against a requested restore name. Extract only within a new private owner stage on the actual destination filesystem; verify full descriptor-bound tree, then explicit RENAME_NOREPLACE between pinned stage and destination parent, sync and recheck identity. No cleanup of final target, retain private stage on error. Add ciphertext SHA to signed B-Out receipt for pinned recovery.

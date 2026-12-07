@@ -32,7 +32,7 @@ mod linux{
  use sha2::{Digest,Sha256};
  use zeroize::Zeroizing;
  #[derive(Deserialize)]#[serde(deny_unknown_fields)]
- struct Profile{provider:String,mount:PathBuf,source:String,fs_type:String,mount_id:u64,access:String,snapshot_attested:bool,#[serde(default="default_timeout")]operation_timeout_seconds:u64}
+ struct Profile{provider:String,mount:PathBuf,source:String,fs_type:String,mount_id:u64,access:String,snapshot_attested:bool,#[serde(default)]local_directory:bool,#[serde(default="default_timeout")]operation_timeout_seconds:u64}
  fn default_timeout()->u64{multi_backup_core::operation_timeout::DEFAULT_SECONDS}
  #[derive(Deserialize)]#[serde(deny_unknown_fields)]
  struct Backup{operation:String,profile:PathBuf,root:PathBuf,identity:PathBuf,storage_id:String,label:String,namespace:String,
@@ -41,7 +41,7 @@ mod linux{
  struct Restore{operation:String,profile:PathBuf,root:PathBuf,identity:PathBuf,storage_id:String,backup_id:String,filename:String,confirm:String,
   #[serde(default)]selections:Vec<String>,
   #[serde(default="default_publication")]publication:String,
-  #[serde(default)]exclusive_writer_attested:bool,#[serde(default)]max_transfer_bps:Option<u64>}
+  #[serde(default)]exclusive_writer_attested:bool,#[serde(default)]max_transfer_bps:Option<u64>,#[serde(default)]repair_before_restore:bool}
  fn default_publication()->String{"atomic-rename".into()}
  const COMPLETE:&str=".multi-backup-complete";
  fn hash(s:&str)->bool{s.len()==64&&s.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'))}
@@ -241,6 +241,9 @@ mod linux{
  fn profile_access(provider:&str,types:&[&str],path:&Path,access:&str,write:bool)->Res<Profile>{
   let p:Profile=c::profile(path)?;
   multi_backup_core::operation_timeout::validate(p.operation_timeout_seconds)?;
+  if p.local_directory&&(provider!="posix"||!matches!(access,"backup-read"|"restore-write")||!p.snapshot_attested){
+   return Err("Ordinary POSIX directory requires explicit stable/exclusive directory attestation".into());
+  }
   if p.provider!=provider||!types.contains(&p.fs_type.as_str())||p.mount_id==0||
    p.source.is_empty()||p.source.len()>1024||p.source.chars().any(char::is_control)||
    p.access!=access||
@@ -259,12 +262,14 @@ mod linux{
    let p=&self.p;let current=directory(&p.mount)?;let m=current.metadata()?;
    if descriptor_id(&self.dir)?!=p.mount_id||descriptor_id(&current)?!=p.mount_id||m.dev()!=self.dev||m.ino()!=self.ino{return Err("Pinned mount changed".into());}
    let mut cmd=Command::new("/usr/bin/findmnt");
-   cmd.env_clear().env("PATH","/usr/bin:/bin").args(["--json","--mountpoint"]).arg(&p.mount).args(["--output","ID,TARGET,SOURCE,FSTYPE,OPTIONS"]);
+   cmd.env_clear().env("PATH","/usr/bin:/bin").arg("--json").arg(if p.local_directory{"--target"}else{"--mountpoint"}).arg(&p.mount).args(["--output","ID,TARGET,SOURCE,FSTYPE,OPTIONS"]);
    let v:Value=serde_json::from_slice(&multi_backup_core::operation_timeout::capture(cmd,p.operation_timeout_seconds,65536)?)?;
    let rows=v["filesystems"].as_array().filter(|a|a.len()==1).ok_or("Ambiguous mount")?;let r=&rows[0];
    let id=r["id"].as_u64().or_else(||r["id"].as_str().and_then(|x|x.parse().ok()));
-   if id!=Some(p.mount_id)||r["target"].as_str()!=p.mount.to_str()||r["source"].as_str()!=Some(p.source.as_str())||
-      r["fstype"].as_str()!=Some(p.fs_type.as_str())||!r["options"].as_str().is_some_and(|o|o.split(',').any(|v|v==if self.write{"rw"}else{"ro"})){
+   let target_ok=if p.local_directory{r["target"].as_str().is_some_and(|v|Path::new(v).is_absolute()&&p.mount.starts_with(v))}else{r["target"].as_str()==p.mount.to_str()};
+   let access_ok=r["options"].as_str().is_some_and(|o|o.split(',').any(|v|if self.write{v=="rw"}else if p.local_directory{matches!(v,"ro"|"rw")}else{v=="ro"}));
+   if id!=Some(p.mount_id)||!target_ok||r["source"].as_str()!=Some(p.source.as_str())||
+      r["fstype"].as_str()!=Some(p.fs_type.as_str())||!access_ok{
       return Err("Exact mount source/type/access differs".into());
    }
    // Reject nested mounts; tree traversal must not silently cross to a
@@ -283,7 +288,13 @@ mod linux{
    let parent=if dir{c::private_dir(path)?;path}else{c::parent(path)?};
    if parent.starts_with(&self.p.mount)||self.p.mount.starts_with(parent){return Err("Store or credential overlaps mount".into());}
    let d=directory(parent)?;
-   if descriptor_id(&d)?==self.p.mount_id||d.metadata()?.dev()==self.dev{return Err("Store or credential aliases source filesystem".into());}Ok(())
+   let id=descriptor_id(&d)?;let meta=d.metadata()?;
+   // Local sibling directories on a single mount may share the same device.
+   // A second mount ID on the same device could alias the protected tree.
+   if self.p.local_directory{
+    if meta.dev()==self.dev&&(id!=self.p.mount_id||meta.ino()==self.ino){return Err("Ordinary directory bind alias or identical inode denied".into());}
+   }else if id==self.p.mount_id||meta.dev()==self.dev{return Err("Store or credential aliases source filesystem".into());}
+   Ok(())
   }
   fn store(&self,profile:&Path,root:&Path,identity:&Path,id:&str)->Res<(Store,Zeroizing<Vec<u8>>)>{
    if !hash(id)||profile==identity||identity.starts_with(root)||profile.starts_with(root){return Err("Separate pinned store and credentials required".into());}
@@ -546,7 +557,7 @@ mod linux{
        &|_|mount.recheck().map_err(|_|"Pinned mounted tree changed".to_owned()),r.max_transfer_bps)?;
     if !store.verify(&r.identity,&snapshot.id)?.healthy{return Err("Encrypted tree verification failed".into());}
     mount.recheck()?;
-    Ok(json!({"plugin":provider,"direction":"b-in","operation":"tree-backup-v1","id":snapshot.id,"storage_id":r.storage_id,"max_transfer_bps":r.max_transfer_bps,"verified":true}))
+    Ok(json!({"plugin":provider,"direction":"b-in","operation":"tree-backup-v1","id":snapshot.id,"storage_id":r.storage_id,"max_transfer_bps":r.max_transfer_bps,"verified":true,"ordinary_posix_directory":mount.p.local_directory,"snapshot_consistency_attested":mount.p.snapshot_attested,"entries":snapshot.entries.len()}))
    }
    4=>{
     let r:Restore=serde_json::from_slice(body)?;
@@ -557,7 +568,11 @@ mod linux{
     let mount=Mount::open(profile(provider,types,&r.profile,true)?,true)?;
     if r.confirm!=format!("NEW-TREE:{}:{}:{}:{}",provider,mount.p.mount_id,r.backup_id,r.filename){return Err("Exact new tree target confirmation required".into());}
     let (store,_key)=mount.store(&r.profile,&r.root,&r.identity,&r.storage_id)?;
-    if !store.verify(&r.identity,&r.backup_id)?.healthy{return Err("Encrypted tree integrity failed".into());}
+    if !store.verify(&r.identity,&r.backup_id)?.healthy{
+     if !r.repair_before_restore{return Err("Encrypted tree integrity failed; explicit repair option required".into());}
+     mount.recheck()?;store.repair(&r.identity,&r.backup_id)?;
+     if !store.verify(&r.identity,&r.backup_id)?.healthy{return Err("Encrypted tree integrity failed after parity repair".into());}
+    }
     let root=PathBuf::from(format!("/proc/self/fd/{}",mount.dir.as_raw_fd()));
     let final_path=root.join(&r.filename);c::absent(&final_path)?;
     // Restore into a private directory on the pinned mount. Prefer
@@ -653,7 +668,7 @@ mod linux{
      (Ok(_),Err(_))=>return Err("Tree published; private staging cleanup uncertain, inspect target and do not retry".into()),
      (Err(_),Err(_))=>return Err("Tree publication rejected or uncertain; private stage retained, inspect target and do not retry".into()),
     };
-    Ok(json!({"plugin":provider,"direction":"r-out","operation":"tree-restore-v1","id":r.backup_id,"restored_members":count,"max_transfer_bps":r.max_transfer_bps,"create_only":true,"verified":true,
+    Ok(json!({"plugin":provider,"direction":"r-out","operation":"tree-restore-v1","id":r.backup_id,"restored_members":count,"max_transfer_bps":r.max_transfer_bps,"create_only":true,"verified":true,"ordinary_posix_directory":mount.p.local_directory,"repair_before_restore":r.repair_before_restore,
        "publication":if reserved{"reserved-directory-v1"}else{"atomic-rename"},"atomic_directory_visibility":!reserved,
        "completion_marker":if reserved{Some(COMPLETE)}else{None}}))
    }
