@@ -94,7 +94,7 @@ def validate():
         module=ROOT/'rust/plugins'/provider
         assert (module/'Cargo.toml').is_file(), 'Missing independent mounted module: '+provider
         assert f'const PROVIDER:&str="{provider}";' in (module/'src/lib.rs').read_text('utf-8')
-    for provider in ("glusterfs","sshfs","nfs","smb","gpfs"):
+    for provider in ("glusterfs","sshfs","nfs","smb","gpfs","cephfs"):
         assert f'"{provider}"' in broker.split('SIGNED_ONLY_MOUNTED_IDS:&[&str]=&[',1)[1].split('];',1)[0], 'Missing signed-only mounted admission: '+provider
     for source in ('rust/src/bin/multi-backup-agent.rs',
                    'rust/src/afs_volume.rs',

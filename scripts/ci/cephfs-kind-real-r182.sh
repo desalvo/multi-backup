@@ -100,9 +100,9 @@ kubectl -n rook-ceph cp "$ROOT/rust/target/debug/multi-backup-native" \
   mb-ci-cephfs-client:/usr/local/bin/multi-backup-native
 kubectl -n rook-ceph cp "$ROOT/tests/cephfs/rook-real-client-r182.sh" \
   mb-ci-cephfs-client:/tmp/cephfs-acceptance.sh
-# Only the explicit signed-tree CI mode copies/executes the new module.
-# Other historical callers retain their original scope.
-if [ "${MB_SIGNED_CEPHFS_TREE_LAB:-0}" = 1 ];then
+# CephFS requires signed-only provisioning even for historical callers.
+test "${MB_SIGNED_CEPHFS_TREE_LAB:-0}" = 1 || { echo 'FAIL retired CephFS requires signed lab';exit 1; }
+{
   for f in "$ROOT/rust/target/debug/multi-backup-plugin-host" "$ROOT/rust/target/release/libmulti_backup_plugin_cephfs.so";do test -f "$f";done
   kubectl -n rook-ceph exec mb-ci-cephfs-client -- bash -lc 'command -v openssl >/dev/null || dnf -y install openssl'
   kubectl -n rook-ceph cp "$ROOT/rust/target/debug/multi-backup-plugin-host" mb-ci-cephfs-client:/usr/local/bin/multi-backup-plugin-host
@@ -110,9 +110,7 @@ if [ "${MB_SIGNED_CEPHFS_TREE_LAB:-0}" = 1 ];then
   kubectl -n rook-ceph cp "$ROOT/scripts/ci/signed-task-fixture.sh" mb-ci-cephfs-client:/tmp/signed-task-fixture.sh
   kubectl -n rook-ceph cp "$ROOT/scripts/ci/signed-mounted-remote-tree.sh" mb-ci-cephfs-client:/tmp/signed-mounted-remote-tree.sh
   kubectl -n rook-ceph exec mb-ci-cephfs-client -- env MB_SIGNED_CEPHFS_TREE_LAB=1 bash /tmp/cephfs-acceptance.sh
-else
-  kubectl -n rook-ceph exec mb-ci-cephfs-client -- bash /tmp/cephfs-acceptance.sh
-fi
+}
 if [ "${MB_RBD_LAB:-0}" = 1 ];then
   kubectl -n rook-ceph cp "$ROOT/tests/cephfs/rook-real-rbd-r195.sh" \
     mb-ci-cephfs-client:/tmp/rbd-acceptance.sh

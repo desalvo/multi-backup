@@ -1,3 +1,9 @@
+## r471 — retire CephFS static bridge
+
+- r470: 33/34 workflows passed, including genuine SSHFS/CephFS and Rust focused/independent-module contract/policy. Source-bound document evidence remains stale.
+- CephFS signed-only generic, mounted archive, typed metadata, scheduler and cluster paths. Hosted three-node lab requires signed four-role execution, tests old routes terminal, and converts genuine native immutable .snap PAX lab to signed backup/recovery while keeping independent data/ACL/xattr validation. Private CephFS/GPFS field script requires operator-approved installed runtime, no implicit fallback or ephemeral signer on that path.
+- 76/90 static-free, 14 bridges; 280/284 admitted roles. Exact r471 acceptance pending. Lustre guest still depends on static musl executable and needs compatible dynamic host/module. POSIX remains provider-neutral store recovery dependency until callers migrate. No production qualification or release.
+
 ## r470 — retire SSHFS static bridge; repair prior CI contracts
 
 - SSHFS generic/metadata/mounted paths denied by shared signed-only admission; signed scheduler and guarded cluster mandatory. Actual SSHFS test uses distinct RO source, RW output and RO output-view mount. Full signed encrypted archive, independent byte recovery and wrong key/digest/duplicate controls added to shared CephFS/SSHFS lab; complete PAX metadata fidelity not qualified.

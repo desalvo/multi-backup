@@ -76,15 +76,35 @@ WRITER=$!
 age-keygen -o "$D/identity" >/dev/null 2>&1
 RECIPIENT=$(age-keygen -y "$D/identity")
 "$CLI" storage init --root "$D/store" --recipient "$RECIPIENT" >/dev/null
-"$CLI" plugins metadata-snapshot-backup --input cephfs --source "$SNAP" \
-  --root "$D/store" --identity "$D/identity" --label cephfs-real-snapshot-acl-xattr \
-  --source-snapshot-attested --json > "$D/snapshot.json"
+# Sign/install the exact compiled module in this disposable lab.
+MB_TASK_HOST=/usr/local/bin/multi-backup-plugin-host
+MB_TASK_ID=cephfs
+MB_TASK_ROOT="$D/runtime"
+mkdir -m 700 "$MB_TASK_ROOT"
+source /tmp/signed-task-fixture.sh
+mb_sign_fixture cephfs /tmp/libmulti_backup_plugin_cephfs.so "$MB_TASK_ROOT" '["b-in","r-out"]'
+SID=$("$CLI" recovery identify --root "$D/store" --identity "$D/identity")
+profile(){
+ local m="$1" access="$2" out="$3"
+ jq -n --arg p cephfs --arg m "$m" --arg s "$(findmnt -rn --mountpoint "$m" -o SOURCE)" --arg t "$(findmnt -rn --mountpoint "$m" -o FSTYPE)" --argjson mi "$(findmnt -rn --mountpoint "$m" -o ID)" --arg a "$access" '{provider:$p,mount:$m,source:$s,fs_type:$t,mount_id:$mi,access:$a,snapshot_attested:($a=="backup-read")}' > "$out"
+}
+if "$CLI" plugins metadata-snapshot-backup --input cephfs --source "$SNAP" \
+ --root "$D/store" --identity "$D/identity" --label retired --source-snapshot-attested >"$D/retired-in.log" 2>&1;then echo 'FAIL static PAX B-In';exit 1;fi
+grep -qi 'static mounted.*retired' "$D/retired-in.log"
+profile "$SNAP" backup-read "$D/ro.json"
+chmod 700 "$RW"
+profile "$RW" restore-write "$D/rw.json"
+REQ=$(jq -n --arg p "$D/ro.json" --arg r "$D/store" --arg i "$D/identity" --arg sid "$SID" '{operation:"metadata-backup-v1",profile:$p,root:$r,identity:$i,storage_id:$sid,label:"cephfs-real-snapshot-acl-xattr"}')
+mb_task b-in "$REQ" > "$D/snapshot.json"
 ID=$(jq -er .backup_id "$D/snapshot.json")
 jq -e '.provider=="cephfs" and .encrypted==true and .restores_acl_xattr==true' "$D/snapshot.json" >/dev/null
 "$CLI" storage verify-chain --root "$D/store" --identity "$D/identity" --id "$ID" >/dev/null
-"$CLI" plugins metadata-snapshot-restore --output cephfs --root "$D/store" \
-  --identity "$D/identity" --id "$ID" \
-  --destination "$RW/r196-restored-new" --json > "$D/recovery.json"
+if "$CLI" plugins metadata-snapshot-restore --output cephfs --root "$D/store" --identity "$D/identity" --id "$ID" --destination "$RW/r196-retired" >"$D/retired-out.log" 2>&1;then echo 'FAIL static PAX R-Out';exit 1;fi
+grep -qi 'static mounted.*retired' "$D/retired-out.log"
+test ! -e "$RW/r196-retired"
+RESTORE_REQ=$(jq -n --arg p "$D/rw.json" --arg r "$D/store" --arg i "$D/identity" --arg sid "$SID" --arg b "$ID" --arg n r196-restored-new --arg c "NEW-METADATA:cephfs:$(findmnt -rn --mountpoint "$RW" -o ID):$ID:r196-restored-new" '{operation:"metadata-restore-v1",profile:$p,root:$r,identity:$i,storage_id:$sid,backup_id:$b,filename:$n,confirm:$c,publication:"auto",exclusive_writer_attested:true}')
+mb_task r-out "$RESTORE_REQ" > "$D/recovery.json"
+jq -e '.verified and .create_only' "$D/recovery.json"
 jq -e '.provider=="cephfs" and .restores_acl_xattr==true' "$D/recovery.json" >/dev/null
 wait "$WRITER"
 WRITER=""
@@ -93,8 +113,7 @@ test "$SOURCE_SHA" = "$(sha256sum "$RW/r196-restored-new/nested/payload.bin" | a
 test "$(getfattr --only-values -n user.mb_ci_r196 "$RW/r196-restored-new/nested/data.txt" 2>/dev/null)" = "genuine-cephfs-metadata"
 getfacl -cp "$RW/r196-restored-new/nested/data.txt" | grep -Eq '^user:1001:r--$'
 getfacl -cp "$RW/r196-restored-new/nested" | grep -Eq '^default:user:1001:r-x$'
-if "$CLI" plugins metadata-snapshot-restore --output cephfs --root "$D/store" \
-  --identity "$D/identity" --id "$ID" --destination "$RW/r196-restored-new" >/dev/null 2>&1;then
+if mb_task r-out "$RESTORE_REQ" >/dev/null 2>&1;then
   echo 'FAIL: ACL/xattr restore overwrote existing target' >&2;exit 1
 fi
 echo 'PASS genuine concurrently mutated CephFS .snap, immutable PAX ACL+xattr encrypted Rust backup, create-only restore and independent metadata readback'

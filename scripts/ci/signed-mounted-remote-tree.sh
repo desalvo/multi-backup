@@ -38,8 +38,8 @@ backup(){
 }
 mb_task b-in "$(backup)" > "$W/backup.json"
 B=$(jq -er '.id | select(length==64)' "$W/backup.json")
-if [[ "$ID" == sshfs ]];then
- if "$CLI" plugins restore --input posix --output "$ID" --root "$W/store" --identity "$W/key" --id "$B" --destination "$RW/retired-tree" >"$W/retired-tree.log" 2>&1;then echo 'FAIL retired SSHFS R-Out';exit 1;fi
+if [[ "$ID" == sshfs || "$ID" == cephfs ]];then
+ if "$CLI" plugins restore --input posix --output "$ID" --root "$W/store" --identity "$W/key" --id "$B" --destination "$RW/retired-tree" >"$W/retired-tree.log" 2>&1;then echo 'FAIL retired mounted provider R-Out';exit 1;fi
  grep -qi 'static mounted.*retired' "$W/retired-tree.log"
  test ! -e "$RW/retired-tree"
 fi
@@ -87,8 +87,8 @@ read_req(){
  local dest="$1" key="$2" digest="$3"
  jq -n --arg p "$W/archive-read.json" --arg k "$key" --arg stage "$W/cipher-stage" --arg a "$NAME" --arg d "$dest" --arg sha "$digest" --arg c "NEW-MOUNT-RECOVERY:$ID:$(findmnt -rn --mountpoint "$ARCHIVE_RO" -o ID):$dest" --argjson bytes "$BYTES" '{operation:"archive-recover-v1",profile:$p,identity:$k,stage_root:$stage,destination:$d,filename:$a,expected_sha256:$sha,expected_bytes:$bytes,confirm:$c}'
 }
-if [[ "$ID" == sshfs ]];then
- if "$CLI" plugins mounted-restore --input "$ID" --mount "$ARCHIVE_RO" --filename "$NAME" --identity "$W/key" --destination "$W/recovery/retired" >"$W/retired.log" 2>&1;then echo 'FAIL retired SSHFS R-In';exit 1;fi
+if [[ "$ID" == sshfs || "$ID" == cephfs ]];then
+ if "$CLI" plugins mounted-restore --input "$ID" --mount "$ARCHIVE_RO" --filename "$NAME" --identity "$W/key" --destination "$W/recovery/retired" >"$W/retired.log" 2>&1;then echo 'FAIL retired mounted provider R-In';exit 1;fi
  grep -qi 'static mounted.*retired' "$W/retired.log"
  test ! -e "$W/recovery/retired"
 fi

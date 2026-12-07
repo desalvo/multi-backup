@@ -142,3 +142,7 @@ EN: New mounted tasks require installed approved module and exact profile; migra
 ## r470 — SSHFS signed-only / SSHFS solo firmato
 
 EN: use the approved signed SSHFS module with exact RO/RW profiles; no implicit bridge. Ciphertext recovery requires a separate RO view of the output share and pinned digest/length. IT: usare modulo SSHFS approvato con profili RO/RW esatti; nessun bridge implicito. Recupero ciphertext tramite vista RO separata dell'output, digest e lunghezza fissati. Qualificazione metadati remoti pendente.
+
+## r471 — CephFS signed-only / CephFS solo firmato
+
+EN: use the approved signed module, exact mount profiles and guarded cluster/scheduler paths. Native .snap PAX recovery uses signed typed requests; private field coordinator must provision the signed host, root and policy explicitly. IT: usare modulo CephFS approvato, mount esatti e modalità scheduler/cluster firmate; PAX .snap tramite richieste tipizzate, laboratorio privato con runtime firmato esplicitamente predisposto. No production qualification.

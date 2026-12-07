@@ -61,30 +61,43 @@ trap 'rm -rf -- "$WORK"' EXIT
 age-keygen -o "$WORK/identity" >/dev/null 2>&1
 RECIPIENT=$(sed -n 's/^# public key: //p' "$WORK/identity" | head -1)
 "$CLI" storage init --root "$WORK/store" --recipient "$RECIPIENT" >/dev/null
-set --
-if [ "$PLUGIN" = gpfs ]; then set -- --input-gpfs-access "$ACCESS"; fi
-"$CLI" plugins backup --input "$PLUGIN" --output posix --source "$RO" \
-  --root "$WORK/store" --identity "$WORK/identity" --label "$MODE field" \
-  --namespace data --source-snapshot-attested "$@" --json > "$WORK/backup.json"
+# This private lab uses an independently provisioned, approved signed
+# runtime, never an ephemeral production signer or an implicit fallback.
+: "${MB_FIELD_MODULE_ROOT:?Operator-approved installed module root required}"
+: "${MB_FIELD_MODULE_POLICY:?Operator-approved policy required}"
+: "${MB_FIELD_MODULE_HOST:?Operator-approved plugin host required}"
+for p in "$MB_FIELD_MODULE_ROOT" "$MB_FIELD_MODULE_POLICY" "$MB_FIELD_MODULE_HOST";do
+  test "${p:0:1}" = / && test -e "$p" && test ! -L "$p"
+done
+test -x "$MB_FIELD_MODULE_HOST"
+SID=$("$CLI" recovery identify --root "$WORK/store" --identity "$WORK/identity")
+profile(){
+ local m="$1" access="$2" out="$3"
+ jq -n --arg p "$PLUGIN" --arg m "$m" --arg s "$(findmnt -rn --mountpoint "$m" -o SOURCE)" --arg t "$(findmnt -rn --mountpoint "$m" -o FSTYPE)" --argjson mi "$(findmnt -rn --mountpoint "$m" -o ID)" --arg a "$access" '{provider:$p,mount:$m,source:$s,fs_type:$t,mount_id:$mi,access:$a,snapshot_attested:($a=="backup-read")}' > "$out"
+}
+profile "$RO" backup-read "$WORK/ro.json"
+jq -n --arg p "$WORK/ro.json" --arg r "$WORK/store" --arg i "$WORK/identity" --arg sid "$SID" '{operation:"tree-backup-v1",profile:$p,root:$r,identity:$i,storage_id:$sid,label:"independent field",namespace:"data"}' > "$WORK/backup-request.json"
+ALIAS=(--module "$PLUGIN" --module-root "$MB_FIELD_MODULE_ROOT" --policy "$MB_FIELD_MODULE_POLICY" --host "$MB_FIELD_MODULE_HOST" --timeout-seconds 180 --json)
+"$CLI" plugins backup "${ALIAS[@]}" --signed-request "$WORK/backup-request.json" > "$WORK/backup.json"
 ID=$(jq -er '.id | select(length==64)' "$WORK/backup.json")
 "$CLI" storage verify-chain --root "$WORK/store" --identity "$WORK/identity" --id "$ID" >/dev/null
-"$CLI" plugins restore --input posix --output posix --root "$WORK/store" \
-  --identity "$WORK/identity" --id "$ID" --destination "$WORK/recovered" >/dev/null
+"$CLI" plugins restore --input posix --output posix --root "$WORK/store" --identity "$WORK/identity" --id "$ID" --destination "$WORK/recovered" >/dev/null
 cmp "$RO/test.bin" "$WORK/recovered/data/test.bin"
-if [ "$MODE" = cephfs ]; then
+if [ "$MODE" = cephfs ];then
   "$CLI" plugins probe --plugin cephfs --mount "$RW" --json > "$WORK/rw.json"
   test "$(jq -r .rw_mount_option "$WORK/rw.json")" = true
+  # The private operator must explicitly attest exclusive ownership of the
+  # disposable RW recovery mount before reserving a new target.
+  test "${MB_FIELD_EXCLUSIVE_WRITER_ATTESTATION:-}" = EXCLUSIVE_DISPOSABLE_WRITER_R042
   NAME="r042-recovery-$(date +%s)-$$"
-  "$CLI" plugins restore --input posix --output cephfs --root "$WORK/store" \
-    --identity "$WORK/identity" --id "$ID" --destination "$RW/$NAME" >/dev/null
+  profile "$RW" restore-write "$WORK/rw-profile.json"
+  jq -n --arg p "$WORK/rw-profile.json" --arg r "$WORK/store" --arg i "$WORK/identity" --arg sid "$SID" --arg b "$ID" --arg n "$NAME" --arg c "NEW-TREE:cephfs:$(findmnt -rn --mountpoint "$RW" -o ID):$ID:$NAME" '{operation:"tree-restore-v1",profile:$p,root:$r,identity:$i,storage_id:$sid,backup_id:$b,filename:$n,confirm:$c,publication:"auto",exclusive_writer_attested:true}' > "$WORK/restore-request.json"
+  "$CLI" plugins restore "${ALIAS[@]}" --signed-request "$WORK/restore-request.json" >/dev/null
   cmp "$RO/test.bin" "$RW/$NAME/data/test.bin"
-  if "$CLI" plugins restore --input posix --output cephfs --root "$WORK/store" \
-    --identity "$WORK/identity" --id "$ID" --destination "$RW/$NAME" >/dev/null 2>&1; then
-    echo "FAIL: a live CephFS restore overwrote existing data" >&2; exit 1
-  fi
-  echo "PASS real CephFS fixture to Rust encrypted store and create-only CephFS recovery"
+  if "$CLI" plugins restore "${ALIAS[@]}" --signed-request "$WORK/restore-request.json" >/dev/null 2>&1;then echo 'FAIL duplicate field recovery';exit 1;fi
+  echo 'PASS real CephFS signed field backup and create-only recovery'
 else
-  echo "PASS operator-attested GPFS CES snapshot to Rust encrypted storage and local recovery"
-  echo "NOT CERTIFIED: native GPFS driver, GPFS direct restore or ILM/ACL preservation"
+  echo 'PASS operator-attested GPFS CES signed snapshot to encrypted storage and local recovery'
+  echo 'NOT CERTIFIED: native GPFS driver, GPFS direct restore or ILM/ACL preservation'
 fi
-echo "NOT CERTIFIED: production snapshots, metadata fidelity, crash atomicity and physical write fencing"
+echo 'NOT CERTIFIED: production snapshots, metadata fidelity, crash atomicity and physical write fencing'

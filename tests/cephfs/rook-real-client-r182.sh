@@ -46,48 +46,23 @@ chmod 0755 "$CLI"
 "$CLI" storage init --root "$LOCAL/store" --recipient "$RECIPIENT" >/dev/null
 "$CLI" plugins probe --plugin cephfs --mount "$RO" --json |
   jq -e '.rw_mount_option == false and (.fs_type=="fuse.ceph-fuse" or .fs_type=="ceph")'
-if "$CLI" plugins backup --input cephfs --output posix --source "$RO" \
-  --root "$LOCAL/store" --identity "$LOCAL/identity" \
-  --label no-attestation >/dev/null 2>&1;then
-  echo 'FAIL: CephFS accepted source without consistency attestation' >&2;exit 1
-fi
-"$CLI" plugins backup --input cephfs --output posix --source "$RO" \
-  --root "$LOCAL/store" --identity "$LOCAL/identity" \
-  --source-snapshot-attested --namespace cephfs --label real-cephfs-full \
-  --json >"$LOCAL/full.json"
-FULL="$(jq -er .id "$LOCAL/full.json")"
-"$CLI" storage verify-chain --root "$LOCAL/store" --identity "$LOCAL/identity" --id "$FULL"
-"$CLI" plugins restore --input posix --output cephfs \
-  --root "$LOCAL/store" --identity "$LOCAL/identity" --id "$FULL" \
-  --destination "$RW/recovered-full"
-cmp "$RW/source/payload.bin" "$RW/recovered-full/cephfs/source/payload.bin"
-test "$HASH" = "$(sha256sum "$RW/recovered-full/cephfs/source/payload.bin" | awk '{print $1}')"
-if "$CLI" plugins restore --input posix --output cephfs \
-  --root "$LOCAL/store" --identity "$LOCAL/identity" --id "$FULL" \
-  --destination "$RW/recovered-full" >/dev/null 2>&1;then
-  echo 'FAIL: CephFS restore overwrote existing target' >&2;exit 1
-fi
-mkdir -p "$LOCAL/local-input/nested"
-printf 'real CephFS B-Out encrypted archive\n' >"$LOCAL/local-input/nested/value.txt"
-"$CLI" plugins mounted-backup --output cephfs --mount "$RW" \
-  --source "$LOCAL/local-input" --filename cephfs-output.tar.gz.age \
-  --recipient "$RECIPIENT" --identity "$LOCAL/identity" --json >"$LOCAL/out.json"
-jq -e '.create_only and .encrypted and (.verified_members==.source_members)' "$LOCAL/out.json"
-test -f "$RW/cephfs-output.tar.gz.age.sha256"
-"$CLI" plugins mounted-restore --input cephfs --mount "$RW" \
-  --filename cephfs-output.tar.gz.age --identity "$LOCAL/identity" \
-  --destination "$LOCAL/recovered-output"
-cmp "$LOCAL/local-input/nested/value.txt" \
-  "$LOCAL/recovered-output/multi-backup/mounted-output/nested/value.txt"
-if "$CLI" plugins mounted-backup --output cephfs --mount "$RW" \
-  --source "$LOCAL/local-input" --filename cephfs-output.tar.gz.age \
-  --recipient "$RECIPIENT" --identity "$LOCAL/identity" >/dev/null 2>&1;then
-  echo 'FAIL CephFS B-Out overwrote an existing encrypted archive' >&2;exit 1
-fi
-echo 'PASS real CephFS MDS/OSD FUSE mounts, Rust age backup, create-only remote restore and encrypted archive B-Out'
-
-if [ "${MB_SIGNED_CEPHFS_TREE_LAB:-0}" = 1 ];then
-  chmod 700 "$RW"
-  chmod 755 /usr/local/bin/multi-backup-plugin-host
-  MB_DISPOSABLE_MOUNTED_LAB=YES_ISOLATED_HOSTED_FIXTURE bash /tmp/signed-mounted-remote-tree.sh cephfs "$RO" "$RW" "$LOCAL" source/payload.bin "$CLI" /usr/local/bin/multi-backup-plugin-host /tmp/libmulti_backup_plugin_cephfs.so /tmp/signed-task-fixture.sh
-fi
+# Signed-only is mandatory on this exact branch; no legacy success path.
+test "${MB_SIGNED_CEPHFS_TREE_LAB:-0}" = 1
+deny_static(){
+ local label="$1";shift
+ if "$CLI" "$@" >"$LOCAL/$label.log" 2>&1;then echo "FAIL retired CephFS $label";exit 1;fi
+ grep -qi 'static mounted.*retired' "$LOCAL/$label.log"
+}
+deny_static retired-b-in plugins backup --input cephfs --output posix --source "$RO" \
+ --root "$LOCAL/store" --identity "$LOCAL/identity" --label retired --source-snapshot-attested
+mkdir -m 700 "$LOCAL/retired-input"
+printf 'must not publish\n' > "$LOCAL/retired-input/proof"
+deny_static retired-b-out plugins mounted-backup --output cephfs --mount "$RW" \
+ --source "$LOCAL/retired-input" --filename retired.tar.gz.age --recipient "$RECIPIENT" --identity "$LOCAL/identity"
+test ! -e "$RW/retired.tar.gz.age"
+test ! -e "$RW/retired.tar.gz.age.sha256"
+chmod 700 "$RW"
+chmod 755 /usr/local/bin/multi-backup-plugin-host
+MB_DISPOSABLE_MOUNTED_LAB=YES_ISOLATED_HOSTED_FIXTURE bash /tmp/signed-mounted-remote-tree.sh cephfs "$RO" "$RW" "$LOCAL" source/payload.bin "$CLI" /usr/local/bin/multi-backup-plugin-host /tmp/libmulti_backup_plugin_cephfs.so /tmp/signed-task-fixture.sh
+test "$HASH" = "$(sha256sum "$RW/restored-signed-cephfs/files/source/payload.bin" | awk '{print $1}')"
+echo 'PASS real CephFS signed-only tree and full archive recovery, no legacy fallback'
