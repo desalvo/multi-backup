@@ -110,3 +110,7 @@ EN: Signed archive recovery uses a private destination-side staging tree and des
 ## r461 — ordinary POSIX directories / directory POSIX ordinarie
 
 EN: local_directory=true only for signed POSIX tree profiles; explicit independent stable/exclusive directory attestation and actual mount identity required. Same-filesystem siblings allowed, bind aliases denied. All eight tree modules support explicit repair_before_restore (default false). IT: local_directory=true solo POSIX firmato, attestazione indipendente di stabilità/esclusività e identità mount reale. Directory sorelle sullo stesso filesystem ammesse, alias bind negati. repair_before_restore esplicito, predefinito false, per tutti gli otto moduli. Collaudi esatti e migrazione cluster ancora da completare.
+
+## r462 — signed filesystem CLI transition / transizione CLI filesystem
+
+EN: Six historical filesystem commands support --signed-request OWNER_ONLY.json --module PROVIDER --module-root DIR --policy FILE --host HOST --timeout-seconds N. Operation/role/provider fixed, no fallback on partial signed configuration, no mixed legacy flags. Old invocation without signed options retained until callers migrate. IT: sei comandi storici supportano richiesta firmata esatta e runtime esplicito; nessun fallback con opzioni firmate incomplete, nessun flag legacy misto. Vecchie invocazioni senza opzioni firmate mantenute fino alla migrazione dei chiamanti.

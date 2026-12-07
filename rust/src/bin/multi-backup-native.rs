@@ -164,6 +164,7 @@ fn usage() -> &'static str {
        multi-backup-native vault change-password --file PROTECTED.agevault [--password-stdin]\n\
        multi-backup-native updates check --channel early-release|stable\n\
        multi-backup-native updates stage --channel early-release|stable --directory PRIVATE_UPDATE_DIR\n\
+       multi-backup-native plugins {backup|restore|mounted-backup|mounted-restore|metadata-snapshot-backup|metadata-snapshot-restore} --module PROVIDER --signed-request OWNER_ONLY.json --module-root DIR --policy FILE --host HOST --timeout-seconds N [--json] (signed path; never falls back)\n\
      Safety: explicit identity required, encrypted output only, no overwriting.\n"
 }
 
@@ -293,6 +294,44 @@ fn virtual_signed_alias(command:&str,flags:&BTreeMap<&str,&str>,json_output:bool
     Ok(())
 }
 
+/// Migrate the six historical mounted CLI verbs without translating mutable
+/// mount guesses or implicit credentials. A protected exact request and
+/// explicit signed runtime are the only inputs on this path.
+#[cfg(target_os="linux")]
+fn filesystem_signed_alias(command:&str,flags:&BTreeMap<&str,&str>,json_output:bool,password_stdin:bool)->Result<(),Box<dyn std::error::Error+Send+Sync>>{
+    use multi_backup_core::{dynamic_plugins,dynamic_task::{Role,MAX_REQUEST},protected_config};
+    if password_stdin{return Err("Signed filesystem alias requires protected request and identity files".into());}
+    accepted(flags,&["--module","--module-root","--policy","--host","--timeout-seconds","--signed-request"])?;
+    let module=required(flags,"--module")?;
+    if !matches!(module,"posix"|"nfs"|"smb"|"cephfs"|"glusterfs"|"lustre"|"gpfs"|"sshfs"){
+        return Err("Signed filesystem alias requires a supported mounted module".into());
+    }
+    let (role,operation)=match command{
+        "backup"=>(Role::BackupInput,"tree-backup-v1"),
+        "restore"=>(Role::RestoreOutput,"tree-restore-v1"),
+        "mounted-backup"=>(Role::BackupOutput,"archive-backup-v1"),
+        "mounted-restore"=>(Role::RestoreInput,"archive-recover-v1"),
+        "metadata-snapshot-backup"=>(Role::BackupInput,"metadata-backup-v1"),
+        "metadata-snapshot-restore"=>(Role::RestoreOutput,"metadata-restore-v1"),
+        _=>return Err("Unknown signed filesystem alias".into())
+    };
+    let raw=Zeroizing::new(protected_config::read_owner_only(Path::new(required(flags,"--signed-request")?),MAX_REQUEST as u64)?);
+    let envelope:serde_json::Value=serde_json::from_slice(&raw)?;
+    if envelope.get("operation").and_then(serde_json::Value::as_str)!=Some(operation){
+        return Err("Signed request operation does not match historical CLI verb".into());
+    }
+    let result=dynamic_plugins::execute_local(
+        Path::new(required(flags,"--module-root")?),Path::new(required(flags,"--policy")?),module,role,
+        Path::new(required(flags,"--host")?),&raw,std::time::Duration::from_secs(required(flags,"--timeout-seconds")?.parse()?))?;
+    if result["plugin"].as_str()!=Some(module)||result["direction"].as_str()!=Some(role.as_str())||
+       result["operation"].as_str()!=Some(operation)||result["verified"].as_bool()!=Some(true){
+        return Err("Unexpected signed filesystem receipt; reconcile before retry".into());
+    }
+    if json_output{println!("{}",serde_json::to_string_pretty(&result)?);}
+    else{println!("Verified signed filesystem task completed: {module} {operation}");}
+    Ok(())
+}
+
 fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     if args.len() == 1 && args[0] == "--version" {
         println!("multi-backup-native {}-r057-native-preview (build {})",env!("CARGO_PKG_VERSION"),match option_env!("GITHUB_SHA"){Some(v)=>v,None=>"local"});
@@ -302,6 +341,11 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
     let family = args[0].as_str();
     let command = args[1].as_str();
     let (flags, json, password_stdin) = options(&args[2..])?;
+    if family=="plugins"&&matches!(command,"backup"|"restore"|"mounted-backup"|"mounted-restore"|"metadata-snapshot-backup"|"metadata-snapshot-restore")&&
+       ["--signed-request","--module","--module-root","--policy","--host","--timeout-seconds"].iter().any(|f|flags.contains_key(f)){
+        #[cfg(target_os="linux")]{return filesystem_signed_alias(command,&flags,json,password_stdin);}
+        #[cfg(not(target_os="linux"))]{return Err("Signed filesystem aliases require Linux".into());}
+    }
     if family=="plugins" && matches!(command,"dynamic-install"|"dynamic-update"|"dynamic-remove"){
         use multi_backup_core::dynamic_plugins::lifecycle;
         if password_stdin{return Err("Package lifecycle uses a separate owner-only policy".into());}

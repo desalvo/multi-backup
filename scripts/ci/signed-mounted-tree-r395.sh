@@ -147,6 +147,18 @@ if mb_task b-in "$(jq --arg p "$LOCAL/unattested.json" '.profile=$p' <<<"$LOCAL_
 jq --arg p "$W/rw" '.mount=$p' "$LOCAL/source.json" > "$LOCAL/overlap.json"
 if mb_task b-in "$(jq --arg p "$LOCAL/overlap.json" '.profile=$p' <<<"$LOCAL_REQUEST")" >/dev/null 2>&1;then echo 'FAIL overlapping local store';exit 1;fi
 echo 'PASS signed ordinary POSIX same-filesystem siblings, explicit stability attestation and overlap/duplicate denial'
+# Migrate historical command verbs via an exact protected signed request.
+ALIAS_REQUEST="$LOCAL/alias-request.json"
+printf '%s' "$(jq '.filename="restored-alias"|.confirm=(.confirm|sub("restored-local$";"restored-alias"))' <<<"$LOCAL_RESTORE")" > "$ALIAS_REQUEST"
+ALIAS=(--module posix --signed-request "$ALIAS_REQUEST" --module-root "$MB_TASK_ROOT/modules" --policy "$MB_TASK_ROOT/policy.json" --host "$MB_TASK_HOST" --timeout-seconds 120 --json)
+"$CLI" plugins restore "${ALIAS[@]}" > "$LOCAL/alias-receipt.json"
+jq -e '.operation=="tree-restore-v1" and .verified' "$LOCAL/alias-receipt.json"
+cmp "$W/rw/local-source/proof" "$W/rw/local-target/restored-alias/files/proof"
+if "$CLI" plugins backup "${ALIAS[@]}" >/dev/null 2>&1;then echo 'FAIL wrong alias operation';exit 1;fi
+if "$CLI" plugins restore --module posix --signed-request "$ALIAS_REQUEST" >/dev/null 2>&1;then echo 'FAIL missing signed runtime';exit 1;fi
+if "$CLI" plugins restore "${ALIAS[@]}" --destination "$W/rw/local-target/unexpected" >/dev/null 2>&1;then echo 'FAIL mixed legacy flags';exit 1;fi
+test ! -e "$W/rw/local-target/unexpected"
+echo 'PASS historical filesystem CLI verb signed-only mode, wrong operation and mixed legacy options denied'
 
 for id in nfs smb cephfs glusterfs lustre sshfs gpfs;do
  MB_TASK_ID="$id"; MB_TASK_ROOT="$R/$id";mkdir -m 700 "$MB_TASK_ROOT"

@@ -1,3 +1,8 @@
+## r462 — six historical mounted CLI verbs accept exact signed request mode
+
+- backup, restore, mounted-backup, mounted-restore, metadata-snapshot-backup and metadata-snapshot-restore now have explicit signed mode using owner-only --signed-request plus module, module root, policy, host and timeout. Exact verb/operation/role/provider mapping, strict flags, verify receipt identity; any partial signed-runtime options fail closed and never fall back to static execution. No automatic mount/profile guessing or privilege broadening. Existing no-signed-option CLI mode retained pending migration of legacy lab and cluster callers. Eight filesystem providers affected; no full bridge retirement claimed.
+- Extend real ext4 lab with historical restore verb through signed broker and negative wrong operation, missing runtime and mixed legacy flags. r460 signed mounted full archive acceptance 47722358670 PASS. r461 ordinary directory and repair tests pending. Strict documentation remains blocked by stale historical evidence. 70/90 static-free, 20 bridges; no promotion.
+
 ## r461 — ordinary POSIX directories and explicit parity recovery in signed tree module
 
 - Add local_directory profile option only for POSIX tree backup/restore. Require independently attested stable/exclusive directory, exact descriptor mount/source/type/access, allow RW stable local source without pretending kernel RO, reject nested mounts, overlapping paths and same-device different-mount alias. Same-mount disjoint sibling directories permitted for local source/store/target. Existing remote exact mount RO/RW checks unchanged.
