@@ -266,3 +266,7 @@ EN/IT: add iCloud to integrated signed cloud test/build; historical archived qua
 ## r501 — signed historical Dropbox archive / archivio storico Dropbox firmato
 
 EN/IT: typed dropbox-archive-upload-v1 (B-Out) and dropbox-archive-recover-v1 (R-In) require separate role profiles, exact confirmations, private identity, bounded ciphertext, pinned account/folder and revision/content hash/SHA256. Upload is create-only with full independent readback; recovery publishes a new directory only. Old CLI aliases still require migration. No real account qualification.
+
+## r502 — signed Dropbox archive aliases / alias archivi Dropbox firmati
+
+EN/IT: MULTI_BACKUP_DROPBOX_ARCHIVE_WRITER_CONFIG is private JSON {runtime:{module_root,policy,host,module_digest,profile,identity,timeout_seconds,rate},input,remote_path,recipient,max_bytes}; recipient null for existing archive. MULTI_BACKUP_DROPBOX_ARCHIVE_RECOVERY_CONFIG uses {runtime,destination_parent}. Explicit identity, exact role profile and digest, no ambient Dropbox token. Existing receipt format retained, 32 GiB bound. Generic cloud explorer/rclone paths still separate; no live account qualification.

@@ -1,24 +1,30 @@
-//! Legacy Dropbox output/recovery compatibility; recursive B-In is signed-only.
+//! Native Dropbox compatibility aliases: signed execution only.
 //! Remote source data is never deleted or moved.
+#[cfg(test)]
 use crate::{archive, dropbox_hash};
 use serde_json::{json, Value};
+#[cfg(test)]
 use sha2::{Digest, Sha256};
 use std::{
-    fs::{self, File, OpenOptions},
-    io::{self, Read},
     path::{Path, PathBuf},
     time::Duration,
 };
+#[cfg(test)]
+use std::{fs::{self,File,OpenOptions},io::{self,Read}};
+#[cfg(test)]
 use tempfile::TempDir;
-use ureq::{Agent, Response};
+
 
 pub type DropboxResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 fn err(message: &'static str) -> Box<dyn std::error::Error + Send + Sync> {
     message.into()
 }
+#[cfg(test)]
 const API: &str = "https://api.dropboxapi.com/2/files/";
+#[cfg(test)]
 const DOWNLOAD: &str = "https://content.dropboxapi.com/2/files/download";
 
+#[cfg(test)]
 fn sha256(path: &Path) -> DropboxResult<String> {
     if !fs::symlink_metadata(path)?.file_type().is_file() {
         return Err(err("Unsafe archive file"));
@@ -33,6 +39,7 @@ fn sha256(path: &Path) -> DropboxResult<String> {
     }
     Ok(format!("{:x}", hasher.finalize()))
 }
+#[cfg(test)]
 fn verified_archive(path: &Path) -> DropboxResult<bool> {
     if !path.exists() { return Ok(false); }
     let sidecar = PathBuf::from(format!("{}.sha256", path.display()));
@@ -46,6 +53,7 @@ fn verified_archive(path: &Path) -> DropboxResult<bool> {
     }
     Ok(true)
 }
+#[cfg(test)]
 fn manifest_filename(name: &str) -> bool {
     if !name.ends_with(".tar.gz.age") { return false; }
     let stamp = &name[..name.len() - ".tar.gz.age".len()];
@@ -54,29 +62,6 @@ fn manifest_filename(name: &str) -> bool {
     }
     stamp[..8].bytes().all(|b| b.is_ascii_digit()) &&
         stamp[9..21].bytes().all(|b| b.is_ascii_digit())
-}
-pub struct DropboxClient {
-    agent: Agent,
-    token: String,
-}
-impl DropboxClient {
-    fn from_env() -> DropboxResult<Self> {
-        let token = std::env::var("MULTI_BACKUP_DROPBOX_TOKEN")?;
-        if token.trim().len() < 12 || token.contains('\n') || token.contains('\r') {
-            return Err(err("Dropbox access token is absent or malformed"));
-        }
-        let agent = crate::http_tls::agent_builder()
-            .timeout_connect(Duration::from_secs(15))
-            .timeout_read(Duration::from_secs(180))
-            .timeout_write(Duration::from_secs(120))
-            .redirects(0)
-            .build();
-        Ok(Self { agent, token })
-    }
-}
-fn field<'a>(item: &'a Value, name: &str) -> DropboxResult<&'a str> {
-    item[name].as_str().filter(|v| !v.is_empty())
-        .ok_or_else(|| err("Required Dropbox metadata field missing"))
 }
 // Historical public B-In aliases retain the signature but cannot execute
 // a provider statically or discover credentials from the environment.
@@ -95,20 +80,19 @@ pub fn backup(output:&Path,remote:&str,recipient:&str,resume:bool)->DropboxResul
 /// Create-only Dropbox B-Out for an already encrypted authenticated archive.
 /// The API token must have files.content.write + files.metadata.read.
 /// A failed/ambiguous commit is NEVER retried blindly or auto-renamed.
-const OUTPUT_CHUNK: usize = 4 * 1024 * 1024;
 const MAX_UPLOAD_BYTES: u64 = 2_199_019_061_248;
-const CONTENT_API: &str = "https://content.dropboxapi.com/2/files/";
-const METADATA_API: &str = "https://api.dropboxapi.com/2/files/get_metadata";
 fn valid_output_path(path:&str)->bool{
     path.starts_with('/') && path.len()<=1024 && path.ends_with(".tar.gz.age") &&
     path.len()>"/x.tar.gz.age".len() &&
     path.bytes().all(|b|b.is_ascii_graphic() && b!=b'\\') &&
     path.split('/').skip(1).all(|segment|!segment.is_empty()&&segment!="."&&segment!="..")
 }
+#[cfg(test)]
 fn create_only_commit(path:&str)->Value {
     json!({"path":path,"mode":"add","autorename":false,
            "strict_conflict":true,"mute":true})
 }
+#[cfg(test)]
 fn validate_remote_receipt(remote:&str,local_size:u64,local_hash:&str,
                            committed:&Value,readback:&Value)->DropboxResult<()>{
     for item in [committed,readback]{
@@ -130,106 +114,64 @@ fn validate_remote_receipt(remote:&str,local_size:u64,local_hash:&str,
     }
     Ok(())
 }
-fn authenticated_upload(client:&DropboxClient,endpoint:&str,
-                        parameters:&Value,payload:&[u8])->DropboxResult<Response>{
-    // No caller-controlled HTTP origin or redirect. Credentials are never
-    // printed; a failed request is not retried because its offset is unknown.
-    if !["upload_session/start","upload_session/append_v2",
-          "upload_session/finish"].contains(&endpoint) {
-        return Err(err("Unapproved Dropbox B-Out method"));
+// Fixed local administrator provisions; separate writer and recovery credentials.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Runtime{
+    module_root:PathBuf,policy:PathBuf,host:PathBuf,module_digest:String,profile:PathBuf,
+    identity:PathBuf,timeout_seconds:u64,rate:Option<u64>,
+}
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WriterProvision{runtime:Runtime,input:PathBuf,remote_path:String,recipient:Option<String>,max_bytes:u64}
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RecoveryProvision{runtime:Runtime,destination_parent:PathBuf}
+fn provision<T:serde::de::DeserializeOwned>(name:&str)->DropboxResult<T>{
+    let path=std::env::var_os(name).ok_or("Signed Dropbox archive provision required; no static fallback")?;
+    let path=Path::new(&path);
+    if !cfg!(target_os="linux")||!path.is_absolute()||path.canonicalize()?!=path{return Err(err("Canonical private Linux Dropbox provision required"));}
+    let raw=zeroize::Zeroizing::new(crate::protected_config::read_owner_only(path,16384)?);
+    Ok(serde_json::from_slice(&raw)?)
+}
+impl Runtime{
+    fn execute(&self,role:crate::dynamic_task::Role,request:&Value)->DropboxResult<Value>{
+        if !(1..=1800).contains(&self.timeout_seconds){return Err(err("Invalid Dropbox archive deadline"));}
+        let result=crate::dynamic_plugins::execute_local_pinned(&self.module_root,&self.policy,"dropbox",role,
+            &self.host,&serde_json::to_vec(request)?,Duration::from_secs(self.timeout_seconds),&self.module_digest)?;
+        if result["plugin"]!="dropbox"||result["direction"]!=role.as_str()||result["operation"]!=request["operation"]{
+            return Err(err("Signed Dropbox archive receipt scope mismatch"));
+        }
+        Ok(result)
     }
-    let api=parameters.to_string();
-    if !api.is_ascii() || api.len()>4096 {
-        return Err(err("Unsafe Dropbox upload arguments"));
+}
+fn upload(input:&Path,remote:&str,recipient:Option<&str>)->DropboxResult<Value>{
+    use crate::dynamic_task::Role;
+    let p:WriterProvision=provision("MULTI_BACKUP_DROPBOX_ARCHIVE_WRITER_CONFIG")?;
+    if p.input!=input||p.remote_path!=remote||p.recipient.as_deref()!=recipient||
+        !valid_output_path(remote)||!(1..=32*1024*1024*1024).contains(&p.max_bytes){
+        return Err(err("Dropbox archive source or target differs from approved provision"));
     }
-    let result=client.agent.post(&format!("{CONTENT_API}{endpoint}"))
-        .set("Authorization",&format!("Bearer {}",client.token))
-        .set("Dropbox-API-Arg",&api)
-        .set("Content-Type","application/octet-stream")
-        .send_bytes(payload);
-    match result {
-        Ok(response)=>Ok(response),
-        Err(ureq::Error::Status(_, _))=>Err(err("Dropbox upload rejected: conflict, permission or quota; never overwrite or auto-retry")),
-        Err(_)=>Err(err("Dropbox upload transport uncertain: inspect remote before retrying")),
+    let request=json!({"operation":"dropbox-archive-upload-v1","profile":p.runtime.profile,
+        "archive":if recipient.is_none(){Some(input)}else{None},"source":if recipient.is_some(){Some(input)}else{None},
+        "recipient":recipient,"identity":p.runtime.identity,"remote_path":remote,"max_bytes":p.max_bytes,
+        "rate":p.runtime.rate,"confirm":format!("DROPBOX-ARCHIVE:{}:{remote}",input.display())});
+    let result=p.runtime.execute(Role::BackupOutput,&request)?;
+    let pin:RecoveryPin=serde_json::from_value(json!({"id":result["id"],"rev":result["rev"],"bytes":result["bytes"],
+        "sha256":result["sha256"],"content_hash":result["content_hash"]}))?;
+    pin.validate()?;
+    if result["path"]!=remote||result["create_only"]!=true||result["overwrite"]!=false||
+        result["readback_verified"]!=true||pin.bytes>p.max_bytes{
+        return Err(err("Dropbox archive publication proof mismatch; inspect remote target"));
     }
+    Ok(result)
 }
 pub fn upload_encrypted_archive(archive_file:&Path,remote_path:&str)->DropboxResult<Value>{
-    if !valid_output_path(remote_path) {
-        return Err(err("Dropbox B-Out requires a safe absolute .tar.gz.age NEW object path"));
-    }
-    if !archive_file.to_string_lossy().ends_with(".tar.gz.age") ||
-       !verified_archive(archive_file)? {
-        return Err(err("Dropbox B-Out only accepts existing age ciphertext with verified SHA-256 sidecar"));
-    }
-    let size=fs::symlink_metadata(archive_file)?.len();
-    if size==0 || size>=MAX_UPLOAD_BYTES {
-        return Err(err("Dropbox encrypted upload outside permitted size"));
-    }
-    let sha=sha256(archive_file)?;
-    let block_hash=dropbox_hash::hash_file(archive_file)?;
-    let client=DropboxClient::from_env()?;
-    let start:Value=authenticated_upload(&client,"upload_session/start",
-        &json!({"close":false}),&[])?.into_json()?;
-    let session=start["session_id"].as_str()
-        .filter(|v|!v.is_empty()&&v.len()<512&&!v.bytes().any(|c|c.is_ascii_control()))
-        .ok_or_else(||err("Dropbox returned invalid upload session"))?.to_owned();
-    let mut source=File::open(archive_file)?;
-    let mut offset=0u64;
-    let mut buffer=vec![0u8;OUTPUT_CHUNK];
-    while size-offset>OUTPUT_CHUNK as u64 {
-        source.read_exact(&mut buffer)?;
-        authenticated_upload(&client,"upload_session/append_v2",
-            &json!({"cursor":{"session_id":session,"offset":offset},"close":false}),
-            &buffer)?;
-        offset+=OUTPUT_CHUNK as u64;
-    }
-    let tail=(size-offset) as usize;
-    source.read_exact(&mut buffer[..tail])?;
-    let finish=json!({
-        "cursor":{"session_id":session,"offset":offset},
-        "commit":create_only_commit(remote_path)
-    });
-    let receipt:Value=authenticated_upload(&client,"upload_session/finish",
-        &finish,&buffer[..tail])?.into_json()?;
-    // Metadata readback prevents claiming a successful commit based on a 200
-    // alone. The stable file ID + revision and server-calculated Dropbox hash
-    // must independently match the locally verified ciphertext.
-    let id=field(&receipt,"id")?.to_owned();
-    let readback:Value=client.agent.post(METADATA_API)
-        .set("Authorization",&format!("Bearer {}",client.token))
-        .set("Content-Type","application/json")
-        .send_json(json!({"path":id}))
-        .map_err(|_|err("Dropbox metadata readback failed; commit status requires inspection"))?
-        .into_json()?;
-    validate_remote_receipt(remote_path,size,&block_hash,&receipt,&readback)?;
-    Ok(json!({"provider":"dropbox","path":remote_path,"id":id,
-        "rev":receipt["rev"],"bytes":size,"sha256":sha,
-        "content_hash":block_hash,"create_only":true,
-        "overwrite":false,"metadata_readback_verified":true}))
+    upload(archive_file,remote_path,None)
 }
-/// Encrypt a user-selected local directory first; only the encrypted tar.gz.age
-/// is transmitted to Dropbox. The encrypted temporary file is owned by the
-/// process and discarded automatically; no plaintext archive is staged.
-pub fn backup_directory_to_dropbox(
-    source:&Path,remote_path:&str,recipient:&str
-)->DropboxResult<Value>{
-    if !valid_output_path(remote_path) {
-        return Err(err("Dropbox output path must be a new absolute .tar.gz.age file"));
-    }
-    if !recipient.starts_with("age1") || recipient.len()<24 || recipient.len()>128 ||
-       !recipient.bytes().all(|b|b.is_ascii_lowercase()||b.is_ascii_digit()) {
-        return Err(err("Dropbox B-Out requires a valid age public recipient"));
-    }
-    let metadata=fs::symlink_metadata(source)?;
-    if !metadata.file_type().is_dir() || metadata.file_type().is_symlink() {
-        return Err(err("Dropbox B-Out input must be a genuine directory"));
-    }
-    let private=TempDir::new()?;
-    let encrypted=private.path().join("encrypted.tar.gz.age");
-    archive::create(source,&encrypted,recipient,"multi-backup/dropbox-output")?;
-    upload_encrypted_archive(&encrypted,remote_path)
+pub fn backup_directory_to_dropbox(source:&Path,remote_path:&str,recipient:&str)->DropboxResult<Value>{
+    upload(source,remote_path,Some(recipient))
 }
-
 
 #[derive(Debug,serde::Deserialize,serde::Serialize)]
 #[serde(deny_unknown_fields)]
@@ -251,6 +193,7 @@ impl RecoveryPin {
         }
         Ok(())
     }
+    #[cfg(test)]
     fn check_metadata(&self,meta:&Value)->DropboxResult<()>{
         if meta["id"]!=self.id||meta["rev"]!=self.rev||meta["size"].as_u64()!=Some(self.bytes)||meta["content_hash"]!=self.content_hash{
             return Err(err("Dropbox response differs from the independently pinned receipt"));
@@ -258,6 +201,7 @@ impl RecoveryPin {
         Ok(())
     }
 }
+#[cfg(test)]
 fn recover_pinned_stream(pin:&RecoveryPin,meta:&Value,reader:impl Read,key:&Path,dest:&Path,
     limits:&crate::execution_policy::ExecutionLimits)->DropboxResult<usize>{
     use crate::execution_policy::ThrottledReader;
@@ -279,18 +223,26 @@ fn recover_pinned_stream(pin:&RecoveryPin,meta:&Value,reader:impl Read,key:&Path
 /// revision of a file. An unavailable revision fails closed.
 pub fn restore_pinned_archive(pin:&RecoveryPin,key:&Path,dest:&Path,
     limits:&crate::execution_policy::ExecutionLimits)->DropboxResult<Value>{
-    pin.validate()?;
-    if !dest.is_absolute()||fs::symlink_metadata(dest).is_ok(){return Err(err("Dropbox restore needs new absolute destination"));}
-    let client=DropboxClient::from_env()?;
-    let response=client.agent.post(DOWNLOAD)
-        .set("Authorization",&format!("Bearer {}",client.token))
-        .set("Dropbox-API-Arg",&json!({"path":format!("rev:{}",pin.rev)}).to_string())
-        .call().map_err(|_|err("Pinned Dropbox revision download refused"))?;
-    let meta:Value=serde_json::from_str(response.header("Dropbox-API-Result").ok_or_else(||err("Missing Dropbox revision metadata"))?)?;
-    let members=recover_pinned_stream(pin,&meta,response.into_reader(),key,dest,limits)?;
-    Ok(json!({"provider":"dropbox","id":pin.id,"rev":pin.rev,"bytes":pin.bytes,
-        "sha256":pin.sha256,"content_hash":pin.content_hash,"verified":true,"restored_members":members,
-        "create_only_local_restore":true}))
+    use crate::dynamic_task::Role;
+    pin.validate()?;limits.check_host()?;
+    let p:RecoveryProvision=provision("MULTI_BACKUP_DROPBOX_ARCHIVE_RECOVERY_CONFIG")?;
+    if key!=p.runtime.identity||dest.parent()!=Some(p.destination_parent.as_path())||
+        !dest.is_absolute()||pin.bytes>32*1024*1024*1024{
+        return Err(err("Dropbox historical recovery differs from approved private scope"));
+    }
+    let rate=match(p.runtime.rate,limits.max_transfer_bytes_per_sec){
+        (Some(a),Some(b))=>Some(a.min(b)),(a,b)=>a.or(b),
+    };
+    let request=json!({"operation":"dropbox-archive-recover-v1","profile":p.runtime.profile,"pin":pin,
+        "identity":key,"destination":dest,"rate":rate,
+        "confirm":format!("DROPBOX-RECOVER:{}:{}:{}:{}",pin.id,pin.rev,pin.sha256,dest.display())});
+    let result=p.runtime.execute(Role::RestoreInput,&request)?;
+    if result["id"]!=pin.id||result["rev"]!=pin.rev||result["bytes"].as_u64()!=Some(pin.bytes)||
+        result["sha256"]!=pin.sha256||result["content_hash"]!=pin.content_hash||result["verified"]!=true||
+        result["create_only_local_restore"]!=true||result["restored_members"].as_u64().is_none(){
+        return Err(err("Dropbox historical recovery receipt mismatch"));
+    }
+    Ok(result)
 }
 #[cfg(test)]
 mod recovery_tests{

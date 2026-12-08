@@ -98,3 +98,15 @@ for op in dropbox-archive-upload-v1 dropbox-archive-recover-v1;do
   if mb_task "$role" "$(jq -n --arg op "$op" '{operation:$op}')" >/dev/null 2>&1;then echo "FAIL incomplete Dropbox archive request";exit 1;fi
  done
 done
+
+# Historical aliases deny without signed provision before opening any archive,
+# even with ambient credentials present. No real token is used.
+for verb in dropbox-upload dropbox-backup dropbox-restore-pinned;do
+ case "$verb" in
+   dropbox-upload) old=(--archive "$W/missing.tar.gz.age" --remote-path /approved/new.tar.gz.age);;
+   dropbox-backup) old=(--source "$W/missing" --remote-path /approved/new.tar.gz.age --recipient age1fixture);;
+   dropbox-restore-pinned) jq -n '{id:"id:fixture",rev:"abc123",bytes:1,sha256:("a"*64),content_hash:("b"*64)}' > "$W/pin"; old=(--receipt "$W/pin" --identity "$W/missing-key" --destination "$W/never-restored");;
+ esac
+ if env -u MULTI_BACKUP_DROPBOX_ARCHIVE_WRITER_CONFIG -u MULTI_BACKUP_DROPBOX_ARCHIVE_RECOVERY_CONFIG MULTI_BACKUP_DROPBOX_TOKEN=synthetic-not-a-token "$CLI" plugins "$verb" "${old[@]}" > "$W/alias-out" 2> "$W/alias-error";then echo "FAIL legacy Dropbox fallback $verb";exit 1;fi
+ grep -F 'Signed Dropbox archive provision required' "$W/alias-error" >/dev/null
+done

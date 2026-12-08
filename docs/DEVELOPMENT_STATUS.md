@@ -1,3 +1,8 @@
+## r502 — retire native ambient Dropbox archive execution
+
+- Route native dropbox-upload, dropbox-backup and dropbox-restore-pinned compatibility aliases through the exact digest-pinned signed module; remove legacy network client, ambient token discovery and static upload/recovery bodies. Separate private writer/recovery provision with explicit identity, source/target or destination parent, deadline and rate. Preserve historical receipt schema and archive format; require complete returned proof. Add CLI no-fallback tests with synthetic ambient token.
+- Generic rclone cloud explorer/transfer paths still remain and real Dropbox account acceptance not available. No complete bridge retirement or qualification promotion; 82/90 static-free, 280/284 admitted roles. Exact-head tests pending.
+
 ## r501 — signed Dropbox historical archive upload and recovery
 
 - Add independent signed B-Out archive upload and R-In historical recovery operations, explicit role profile, exact account/folder, bounded 32 GiB ciphertext, authenticated age archive, dual SHA256/Dropbox content hash, pinned revision and independent full remote readback. Upload uses 4 MiB create-only session chunks, no ambiguous commit retry; recovery verifies before descriptor-checked new directory publication. Offline negative role/bound tests added.

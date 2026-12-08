@@ -99,6 +99,7 @@ fn upload(body:&[u8])->Result<Value>{
         let mut out=OpenOptions::new().create_new(true).write(true).mode(0o600).open(&cipher)?;
         copy_bounded(f,&mut out,r.max_bytes,|_|Ok(()))?;out.sync_all()?;
     }
+    File::open(&cipher)?.sync_all()?;
     let bytes=fs::metadata(&cipher)?.len();
     if bytes==0||bytes>r.max_bytes{return Err("Encrypted archive exceeds approved upload size".into());}
     let (_,sha)=copy_bounded(File::open(&cipher)?,std::io::sink(),bytes,|_|Ok(()))?;

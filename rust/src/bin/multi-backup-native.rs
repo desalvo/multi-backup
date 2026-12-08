@@ -1038,7 +1038,7 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
         return Ok(());
     }
     if family=="plugins" && command=="dropbox-restore-pinned" {
-        if password_stdin{return Err("Dropbox pinned recovery requires explicit age identity and authorized Dropbox credential".into());}
+        if password_stdin{return Err("Dropbox pinned recovery requires explicit age identity and signed recovery provision".into());}
         accepted(&flags,&["--receipt","--identity","--destination","--max-transfer-bps"])?;
         let pin=dropbox_client::RecoveryPin::load(Path::new(required(&flags,"--receipt")?))?;
         let limits=ExecutionLimits{max_transfer_bytes_per_sec:flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?,..Default::default()};
@@ -1047,7 +1047,7 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
         return Ok(());
     }
     if family=="plugins" && matches!(command,"dropbox-upload"|"dropbox-backup"){
-        if password_stdin {return Err("Dropbox access token comes only from environment".into());}
+        if password_stdin {return Err("Dropbox archive operation requires explicit private signed provision".into());}
         let _=plugins::plan(plugins::Mode::Backup,"posix","dropbox")?;
         let remote=required(&flags,"--remote-path")?;
         let receipt=if command=="dropbox-upload" {
