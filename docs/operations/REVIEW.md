@@ -222,3 +222,7 @@ EN/IT: migrate relocated POSIX and concurrent endpoint-rate positive tests to th
 ## r490 — synchronized Preview quarantine / quarantena Preview sincronizzata
 
 EN/IT: remove the 28 obsolete cross-manifest labels; historical evidence is only reconstructed in regression fixtures, never current qualification. Strict source and consistency validators remain unchanged.
+
+## r491 — S3 signed-only and HA key isolation / S3 solo firmato e isolamento chiavi HA
+
+EN/IT: native S3 execution is signed-only; use dynamic-install and dynamic-execute for S3 object operations and anti-ransomware-vault for WORM directory archives. Retired static commands never execute. HA disposable fixtures use private sibling key directories instead of a common ancestor of the source. 82/90 static-free, exact-head CI pending; no RC.

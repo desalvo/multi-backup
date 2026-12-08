@@ -255,6 +255,15 @@ def main():
     bridge_ids=set(re.findall(r'"([a-z0-9-]+)"',bridge.group(1)))
     assert not ids.intersection(bridge_ids)
     assert bridge_ids=={p["id"] for p in actual if p["origin"]=="legacy" and p["migration"]=="dynamic_candidate_with_legacy_bridge"}|retired_aliases
+    s3=next(p for p in actual if p["id"]=="s3")
+    assert s3["static_execution_removed"] and "s3" in ids and "s3" not in bridge_ids
+    transport=(ROOT/"rust/src/s3_vault.rs").read_text()
+    assert "fn new_for(" not in transport and "env::var" not in transport
+    assert "static_worm_compatibility_symbols_are_fail_closed" in transport
+    assert "s3_vault::backup(" not in (ROOT/"rust-desktop/src/main.rs").read_text()
+    assert "s3_vault::backup(" not in (ROOT/"rust-server/src/main.rs").read_text()
+    assert "s3_vault::backup(" not in (ROOT/"rust-server/src/internal_db_backup.rs").read_text()
+
     expansion_roles=re.search(r'EXPANSION_CATALOG_ROLES:&\[\(&str,&\[&str\]\)\]=&\[(.*?)\];',broker,re.S)
     assert expansion_roles is not None
     reserved={pid:set(re.findall(r'"([a-z-]+)"', roles))

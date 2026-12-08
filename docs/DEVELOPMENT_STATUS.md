@@ -1,3 +1,9 @@
+## r491 — S3 signed-only admission, WORM manuals and disjoint HA fixture keys
+
+- S3 moves to the signed-only migrated catalog with explicit four-role admission. Native static object/archive symbols fail closed, ambient principal discovery removed, desktop/web/DB callers migrated; actual r488 MinIO native, RustFS, three-node Ceph RGW and two-principal WORM acceptance passed. Add structural checks; exact-head CI pending. Local append-only anti-ransomware-vault bridge remains distinct. 82/90 static-free, 8 bridges; 280/284 admitted roles.
+- Fix operational S3/Vault command inventories to use actual signed module install/execute, with bilingual scope and receipt instructions; no retired command advertised as working. Correct compiled S3 scope description.
+- Two HA tests use separate private key directories outside the source and store. The previous fixture put identity in a parent encompassing source, correctly denied by the signed plugin. Positive lease, timing and restore assertions remain. Exact qualification and RC pending.
+
 ## r490 — synchronize quarantined Preview labels and strict regression fixtures
 
 - Remove 28 stale experimental Preview labels from dynamic migration manifest, aligned with r488 candidate downgrade and archived historical evidence. No admission or production qualification promotion.

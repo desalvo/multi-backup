@@ -588,11 +588,14 @@ fn live_signed_posix_spec(profile:&std::path::Path)->serde_json::Value{
 fn real_pg_relocated_filesystem_job_and_encrypted_restore(){
     use crate::cluster_worker::{RecoveryContext,route};
     use multi_backup_core::{chunk_store::{Store,DEFAULT_CHUNK},local_recovery::{Registry,Entity,Kind,mark_directory}};
-    use std::{fs,process::Command};
+    use std::{fs,os::unix::fs::PermissionsExt,process::Command};
     let db=live_pg_ci_fixture();
     let tmp=tempfile::tempdir().unwrap();
     let root=fs::canonicalize(tmp.path()).unwrap();
-    let key=root.join("age.key");
+    let keys=root.join("keys");
+    fs::create_dir(&keys).unwrap();
+    fs::set_permissions(&keys,fs::Permissions::from_mode(0o700)).unwrap();
+    let key=keys.join("age.key");
     assert!(Command::new("age-keygen").arg("-o").arg(&key).output().unwrap().status.success());
     let recipient=String::from_utf8(Command::new("age-keygen").arg("-y").arg(&key).output().unwrap().stdout).unwrap();
     let old_store=root.join("old-store");let new_store=root.join("new-store");
@@ -760,7 +763,7 @@ fn real_pg_endpoint_budget_aliases_independent_jobs(){
 fn real_pg_endpoint_inherited_rate_two_encrypted_jobs(){
     use crate::cluster_worker::route;
     use multi_backup_core::chunk_store::{Store,DEFAULT_CHUNK};
-    use std::{fs,process::Command,sync::{Arc,Barrier},thread,time::{Instant,Duration}};
+    use std::{fs,os::unix::fs::PermissionsExt,process::Command,sync::{Arc,Barrier},thread,time::{Instant,Duration}};
     let db=live_pg_ci_fixture();
     let temp=tempfile::tempdir().unwrap();
     let root=fs::canonicalize(temp.path()).unwrap();
@@ -769,7 +772,10 @@ fn real_pg_endpoint_inherited_rate_two_encrypted_jobs(){
     fs::create_dir(&source).unwrap();
     let proof=vec![42u8;12288];
     fs::write(source.join("proof.bin"),&proof).unwrap();
-    let identity=root.join("identity.age");
+    let keys=root.join("keys");
+    fs::create_dir(&keys).unwrap();
+    fs::set_permissions(&keys,fs::Permissions::from_mode(0o700)).unwrap();
+    let identity=keys.join("identity.age");
     assert!(Command::new("age-keygen").arg("-o").arg(&identity).output().unwrap().status.success());
     let recipient=String::from_utf8(Command::new("age-keygen").arg("-y").arg(&identity).output().unwrap().stdout).unwrap();
     let signed=live_signed_posix_profile(&source,&root.join("rate-profile.json"));

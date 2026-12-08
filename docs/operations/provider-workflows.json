@@ -118,22 +118,20 @@
   },
   "s3": {
     "it": {
-      "source": "Oggetto S3 con key/version-id, SHA-256 indipendente; bucket Object Lock COMPLIANCE per deposito; IAM distinto. r342: candidato dinamico firmato Linux con profilo privato {provider,config,credential,access}; un principal per ruolo (backup-read, archive-write, recovery-read, restore-write), file credenziali 0600, nessuna variabile ambiente.",
-      "backup": "Importa oggetto singolo pinning versione; per B-Out usa vault S3 cifrato, verifica versione e manifest. Percorso dynamic-execute: B-In/R-Out 8 MiB, B-Out/R-In ciphertext 16 MiB, SHA-256 e versione esatta (ETag forte DAV o VersionId S3). B-Out pubblica solo archive cifrati con verifica age e readback.",
-      "restore": "R-In: recupera manifest/versione esatta con principal di sola lettura e decifra in nuova directory. R-Out READY circoscritto a MinIO e Ceph RGW: singolo file fino a 8 MiB, chiave distinta restored/, conferma esatta endpoint/bucket/key, bucket destinazione versionato separato (--target-config), PUT condizionale e readback della nuova versione. Principal separato dal vault WORM; non inviare plaintext al vault. CI reali 47103858990 e 47105180624. Conferma NEW-S3:endpoint:bucket:key; B-Out Object Lock COMPLIANCE; R-Out solo bucket versionato senza Object Lock con prova di assenza esplicita, nome restored/.",
+      "source": "Modulo S3 firmato su Linux, profilo privato con provider, config, credential e access distinti per ruolo. HTTPS verificato, oggetto e VersionId esatti, digest SHA-256 indipendente. Per un archivio WORM di directory usare il modulo anti-ransomware-vault.",
+      "backup": "Usare plugins dynamic-execute --module s3 --role b-in per importare l'oggetto immutabile in chunk age; b-out per archivio ciphertext con profilo archive-write. Le vecchie API s3-object-backup e s3-vault sono ritirate, senza fallback.",
+      "restore": "R-In con profilo recovery-read, versione, dimensione e digest fissati; R-Out con profilo restore-write e destinazione nuova distinta, bucket versionato non WORM, conferma esatta e readback. Usare il modulo firmato anti-ransomware-vault per recuperare gli archivi WORM di directory.",
       "retention": "Retention WORM lato servizio: nessun purge anticipato; conserva version ID e ricevute."
     },
     "en": {
-      "source": "S3 object with key/version-id and independent SHA-256; Object Lock COMPLIANCE bucket for output; separate IAM. r342: signed Linux candidate with private {provider,config,credential,access} profile; distinct role principal (backup-read, archive-write, recovery-read, restore-write), 0600 credential file, no ambient environment.",
-      "backup": "Import one pinned object; use encrypted S3 vault output, verify version and manifest. dynamic-execute route: B-In/R-Out 8 MiB, B-Out/R-In ciphertext 16 MiB, SHA-256 and exact version (strong DAV ETag or S3 VersionId). B-Out publishes authenticated age archives with readback.",
-      "restore": "R-In: recover exact manifest/version using read-only principal and decrypt to a new directory. READY R-Out scoped to MinIO and Ceph RGW: one file up to 8 MiB, distinct restored/ key, exact endpoint/bucket/key confirmation, separate versioned recovery bucket (--target-config), conditional PUT and readback of new version. Principal separate from WORM vault; never send plaintext to ciphertext vault. Genuine CI 47103858990 and 47105180624. NEW-S3:endpoint:bucket:key confirmation; B-Out Object Lock COMPLIANCE; R-Out only in versioned bucket with explicit proof of absent Object Lock and restored/ key.",
+      "source": "Signed Linux S3 module, private provider/config/credential/access profile per role. Verified HTTPS, exact object and VersionId, independently supplied SHA-256. For directory WORM archives use the anti-ransomware-vault module.",
+      "backup": "Use plugins dynamic-execute --module s3 --role b-in for pinned object import into age chunks; b-out for ciphertext archive with archive-write profile. Legacy s3-object-backup and s3-vault are retired without fallback.",
+      "restore": "R-In with recovery-read profile and pinned version, size and digest; R-Out with restore-write profile and distinct create-only destination, versioned non-WORM bucket, exact confirmation and readback. Use the signed anti-ransomware-vault module for WORM directory archive recovery.",
       "retention": "Service-enforced WORM retention: no early purge; retain version IDs and receipts."
     },
     "commands": [
-      "s3-object-backup",
-      "s3-vault backup",
-      "s3-vault restore",
-      "s3-object-restore"
+      "dynamic-install",
+      "dynamic-execute"
     ]
   },
   "webdav": {
@@ -705,21 +703,19 @@
   "anti-ransomware-vault": {
     "it": {
       "source": "MinIO S3 Object Lock COMPLIANCE versionato, credenziali writer e recovery separate non admin. r347: modulo firmato Linux, profilo archive-write oppure recovery-read, config e credenziale S3 separati; TLS obbligatorio. Nessuna credenziale ambientale.",
-      "backup": "Preflight verifica retention provider; writer senza chiave privata salva ciphertext e manifest immutabile, registra version ID. B-Out writer senza identità privata age; conferma NEW-WORM:endpoint:bucket:prefix, archivio e manifest finale bloccati COMPLIANCE; writer non certifica la recuperabilità.",
-      "restore": "Principal recovery indipendente, manifest/versione fissata e identità age offline; verifica e recupera in directory nuova. R-In usa ricevuta completa indipendente con manifest_version, archive_version, hash, byte, membri e retention; chiave age solo recovery. Conferma RECOVER-WORM:id:destinazione. Nessun overwrite, nessuna cancellazione; qualifica dinamica reale pendente.",
+      "backup": "Preflight verifica retention provider; writer senza chiave privata salva ciphertext e manifest immutabile, registra version ID. B-Out writer senza identità privata age; conferma NEW-WORM:endpoint:bucket:prefix, archivio e manifest finale bloccati COMPLIANCE; writer non certifica la recuperabilità. Usare plugins dynamic-execute --module anti-ransomware-vault --role b-out con richiesta privata; preflight e verifica usano le operazioni tipizzate worm-preflight-v1 e worm-verify-v1.",
+      "restore": "Principal recovery indipendente, manifest/versione fissata e identità age offline; verifica e recupera in directory nuova. R-In usa ricevuta completa indipendente con manifest_version, archive_version, hash, byte, membri e retention; chiave age solo recovery. Conferma RECOVER-WORM:id:destinazione. Nessun overwrite, nessuna cancellazione; collaudi firmati reali MinIO, RustFS, Ceph RGW e IAM a due principal riusciti su r488; qualificazione exact-head e gate RC ancora pendenti.",
       "retention": "Nessun purge anticipato WORM; conserva ricevute/versioni e verifica indipendenza; non promette immunità ransomware."
     },
     "en": {
       "source": "Versioned MinIO S3 Object Lock COMPLIANCE, separate non-admin writer/recovery credentials. r347: signed Linux module, archive-write or recovery-read profile, separate S3 config/credential, mandatory HTTPS. No ambient credentials.",
-      "backup": "Preflight checks provider retention; writer without private key stores ciphertext and immutable manifest, record version ID. B-Out writer without private age identity; NEW-WORM:endpoint:bucket:prefix confirmation, locked archive and final manifest; writer does not certify recoverability.",
-      "restore": "Independent recovery principal, pinned manifest/version and offline age identity; verify and recover to new directory. R-In independent full receipt with manifest_version, archive_version, hash, bytes, members and retention; age key only in recovery. RECOVER-WORM:id:destination confirmation. No overwrite/delete; genuine signed WORM qualification pending.",
+      "backup": "Preflight checks provider retention; writer without private key stores ciphertext and immutable manifest, record version ID. B-Out writer without private age identity; NEW-WORM:endpoint:bucket:prefix confirmation, locked archive and final manifest; writer does not certify recoverability. Use plugins dynamic-execute --module anti-ransomware-vault --role b-out with a private request; preflight and verification use typed worm-preflight-v1 and worm-verify-v1 operations.",
+      "restore": "Independent recovery principal, pinned manifest/version and offline age identity; verify and recover to new directory. R-In independent full receipt with manifest_version, archive_version, hash, bytes, members and retention; age key only in recovery. RECOVER-WORM:id:destination confirmation. No overwrite/delete; genuine signed MinIO, RustFS, Ceph RGW and two-principal IAM acceptance passed on r488; exact-head qualification and RC gate remain pending.",
       "retention": "No early WORM purge; keep receipts/versions and verify independence; no ransomware immunity."
     },
     "commands": [
-      "vault-worm preflight",
-      "vault-worm backup",
-      "vault-worm verify",
-      "vault-worm restore"
+      "dynamic-install",
+      "dynamic-execute"
     ]
   }
 }
