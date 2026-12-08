@@ -13,6 +13,7 @@ mod agent_registry;
 mod agent_api;
 mod cluster_worker;
 mod internal_db_backup;
+mod signed_worm;
 mod monitoring;
 mod cloud_api;
 mod dynamic_inventory;
@@ -50,7 +51,7 @@ struct AppConfig {
     expected_storage_id: Option<String>,
     identity: Option<PathBuf>,
     immutable_vault_root: Option<PathBuf>,
-    s3_vault_config: Option<multi_backup_core::s3_vault::Config>,
+    s3_vault_config: Option<signed_worm::Provision>,
     exports: PathBuf,
     audit: PathBuf,
     smtp: Option<SmtpConfig>,
@@ -480,7 +481,7 @@ async fn s3_vault_status(State(state):State<AppState>,headers:HeaderMap)
     let config=state.0.s3_vault_config.clone().ok_or_else(||(
         StatusCode::SERVICE_UNAVAILABLE,Json(json!({"error":"s3_vault_not_configured"}))))?;
     let result=tokio::task::spawn_blocking(move||
-        multi_backup_core::s3_vault::preflight(&config)).await;
+        config.preflight()).await;
     result.map_err(|_|(StatusCode::SERVICE_UNAVAILABLE,Json(json!({"error":"s3_worker_failed"}))))?
         .map_err(|_|(StatusCode::SERVICE_UNAVAILABLE,Json(json!({"error":"s3_worm_preflight_failed"}))))?;
     Ok(Json(json!({"configured":true,"bucket_versioning":"Enabled",
@@ -498,7 +499,7 @@ async fn s3_vault_backup(State(state):State<AppState>,headers:HeaderMap)
         StatusCode::SERVICE_UNAVAILABLE,Json(json!({"error":"s3_vault_not_configured"}))))?;
     let source=state.0.root.clone(); // Only server-owned data; never browser-supplied path.
     let result=tokio::task::spawn_blocking(move||
-        multi_backup_core::s3_vault::backup(&config,&source)).await;
+        {let scope=config.scope()?;config.backup(&source,&scope)}).await;
     let record=result.map_err(|_|(StatusCode::SERVICE_UNAVAILABLE,Json(json!({"error":"s3_worker_failed"}))))?
         .map_err(|_|(StatusCode::SERVICE_UNAVAILABLE,Json(json!({"error":"s3_backup_failed"}))))?;
     audit_actor(&state.0,"s3_worm_vault_backup_created",&actor.user);
@@ -517,7 +518,7 @@ async fn s3_vault_verify(State(state):State<AppState>,headers:HeaderMap,Json(req
         StatusCode::SERVICE_UNAVAILABLE,Json(json!({"error":"vault_identity_not_configured"}))))?;
     let snapshot=req.id;
     let result=tokio::task::spawn_blocking(move||
-        multi_backup_core::s3_vault::verify(&config,&snapshot,&identity)).await;
+        config.verify(&snapshot,&identity)).await;
     let record=result.map_err(|_|(StatusCode::SERVICE_UNAVAILABLE,Json(json!({"error":"s3_worker_failed"}))))?
         .map_err(|_|(StatusCode::BAD_REQUEST,Json(json!({"error":"s3_verify_failed"}))))?;
     Ok(Json(serde_json::to_value(record).unwrap_or(json!({"error":"serialization_failed"}))))
@@ -542,7 +543,7 @@ async fn s3_vault_restore(State(state):State<AppState>,headers:HeaderMap,Json(re
     let target=destination.clone();
     let snapshot=req.id;
     let result=tokio::task::spawn_blocking(move||
-        multi_backup_core::s3_vault::restore(&config,&snapshot,&identity,&target)).await;
+        config.restore(&snapshot,&identity,&target)).await;
     let record=result.map_err(|_|(StatusCode::SERVICE_UNAVAILABLE,Json(json!({"error":"s3_worker_failed"}))))?
         .map_err(|_|(StatusCode::BAD_REQUEST,Json(json!({"error":"s3_restore_failed"}))))?;
     audit_actor(&state.0,"s3_worm_vault_restore_completed",&actor.user);
@@ -872,9 +873,8 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
         }
         multi_backup_core::immutable_vault::status(&vault)?;
     }
-    let s3_vault_config=std::env::var_os("MULTI_BACKUP_S3_VAULT_CONFIG")
-        .map(|config| multi_backup_core::s3_vault::Config::load(&PathBuf::from(config)))
-        .transpose()?;
+    let s3_vault_config=signed_worm::Provision::from_env("MULTI_BACKUP_S3_VAULT_SIGNED_CONFIG","MULTI_BACKUP_S3_VAULT_CONFIG")?;
+    if let Some(p)=&s3_vault_config{p.require_disjoint(&root)?;}
     let audit=PathBuf::from(std::env::var("MULTI_BACKUP_AUDIT_LOG")
         .unwrap_or_else(|_|"/data/audit/events.jsonl".into()));
     // The postgres 0.19 synchronous client internally blocks on a Tokio

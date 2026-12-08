@@ -3,7 +3,7 @@
 //! PostgreSQL is one logical HA database. All replicas coordinate via a
 //! transactional PostgreSQL lease, not via independent crontabs.
 use crate::cluster::Database;
-use multi_backup_core::s3_vault;
+use crate::signed_worm::Provision;
 use serde_json::{json,Value};
 use std::{
     env,error::Error,fs,io,os::unix::fs::PermissionsExt,
@@ -33,14 +33,11 @@ fn temporary_stage()->Result<Stage>{
     fs::set_permissions(&stage,fs::Permissions::from_mode(0o700))?;
     Ok(Stage(stage))
 }
-fn config()->Result<s3_vault::Config>{
-    let cfg=env::var("MULTI_BACKUP_DB_BACKUP_S3_CONFIG")
-       .map_err(|_|"Independent DB S3 WORM config is required")?;
-    let storage=s3_vault::Config::load(Path::new(&cfg))?;
-    if storage.retention_days<30 {
-        return Err("Internal DB WORM retention requires >=30 days".into());
-    }
-    Ok(storage)
+fn config()->Result<Provision>{
+    let p=Provision::from_env("MULTI_BACKUP_DB_BACKUP_SIGNED_CONFIG","MULTI_BACKUP_DB_BACKUP_S3_CONFIG")?
+        .ok_or("Independent signed DB WORM runtime required")?;
+    if p.scope()?.retention_days<30{return Err("Internal DB WORM retention requires >=30 days".into());}
+    Ok(p)
 }
 fn pg_dump_to_encrypted_file(stage:&Path,recipient:&str)->Result<()>{
     let dsn=env::var("MULTI_BACKUP_CLUSTER_DATABASE_URL")?;
@@ -83,19 +80,23 @@ fn verify_live_lease(db:&Database,lease:&str,active:&AtomicBool)->Result<()>{
 }
 fn perform(db:&Database,lease:&str,active:&AtomicBool)->Result<Value>{
     verify_live_lease(db,lease,active)?;
-    let cfg=config()?;
-    // S3 WORM preflight (versioning+COMPLIANCE) happens again during backup.
-    s3_vault::preflight(&cfg)?;
+    let provision=config()?;
+    let cfg=provision.scope()?;
+    if cfg.retention_days<30{return Err("Internal DB WORM retention requires >=30 days".into());}
+    provision.preflight()?;
     let stage=temporary_stage()?;
+    provision.require_disjoint(stage.0.parent().ok_or("DB stage root missing")?)?;
     pg_dump_to_encrypted_file(&stage.0,&cfg.recipient)?;
     // Never publish this new WORM snapshot if the original owner has died,
     // timed out or lost the lease during a long PostgreSQL dump.
     verify_live_lease(db,lease,active)?;
-    let result=s3_vault::backup(&cfg,&stage.0)?;
+    let result=provision.backup(&stage.0,&cfg)?;
+    // The full immutable receipt is escrowed before lease or recovery checks.
+    verify_live_lease(db,lease,active)?;
     // Verify that the independently committed S3 object actually decrypts
     // with the locally-provisioned recovery identity before recording PASS.
     let key=PathBuf::from(env::var("MULTI_BACKUP_AGE_IDENTITY_FILE")?);
-    let checked=s3_vault::verify(&cfg,&result.id,&key)?;
+    let checked=provision.verify(&result.id,&key)?;
     if result.archive_version!=checked.archive_version || result.sha256!=checked.sha256 {
         return Err("WORM object version/checksum changed after storage commit".into());
     }
@@ -158,7 +159,8 @@ pub async fn spawn(db:Database,replica:String){
     }
 }
 pub fn backup_configured()->bool{
-    env::var_os("MULTI_BACKUP_DB_BACKUP_S3_CONFIG").is_some()
+    env::var_os("MULTI_BACKUP_DB_BACKUP_SIGNED_CONFIG").is_some()||
+        env::var_os("MULTI_BACKUP_DB_BACKUP_S3_CONFIG").is_some()
 }
 pub fn require_ready()->Result<()>{
     let c=config()?;
@@ -166,7 +168,7 @@ pub fn require_ready()->Result<()>{
       .unwrap_or_else(|_|"/var/lib/multi-backup/db-staging".into())).is_absolute(){
       return Err("Invalid DB backup staging path".into());
     }
-    c.validate()?;
+    c.scope()?;
     Ok(())
 }
 

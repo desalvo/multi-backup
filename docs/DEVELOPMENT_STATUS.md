@@ -1,3 +1,9 @@
+## r487 — migrate web and internal database WORM callers
+
+- Web status/backup/verify/restore now invoke the fixed digest-pinned signed broker under the existing admin, CSRF and recovery approval boundaries. The browser supplies only a snapshot ID; recovery uses a private independently escrowed full receipt, not the current manifest. New receipts are create-only and fsynced outside the source. No ambient fallback; legacy configuration alone fails startup.
+- Internal PostgreSQL automatic backup uses the same signed broker with separate writer/recovery profiles, >=30-day policy, encrypted staging, receipt escrow before post-upload lease checks and pinned verification before database success. Same-host service possession of both profiles is not external IAM isolation. Existing pg_dump pipeline deadline remains a separate issue.
+- Added server unit tests for path-safe IDs and signed recovery receipt binding. Legacy core WORM entrypoints and local preview remain, no complete bridge retirement or READY promotion. 81/90 static-free, 9 bridges, 280/284 admitted roles. Exact-head tests pending; no RC.
+
 ## r486 — fail-closed external field prerequisites and CI guard
 
 - Fix shell group syntax, preserve exact configured WORM prefix, reject invalid timeout before creating the lab, and remove independent Ceph admin credentials from the signed worker environment. Admin credentials are injected via shell environment rather than command arguments. Sync escrowed receipt filesystem.

@@ -206,3 +206,7 @@ EN: provision MULTI_BACKUP_PLUGIN_DIR, MULTI_BACKUP_PLUGIN_POLICY and MULTI_BACK
 ## r486 — field prerequisite checks / controlli prerequisiti campo
 
 EN/IT: exact configured prefix, timeout 1–1800 s, mandatory disposable-lab approval, separate admin environment and durable receipt; CI validates syntax and missing approval rejection without backend access. This does not certify external field operation. Ambient web and internal DB backup callers remain.
+
+## r487 — signed web and DB WORM / WORM firmato web e database
+
+EN: set MULTI_BACKUP_S3_VAULT_SIGNED_CONFIG or MULTI_BACKUP_DB_BACKUP_SIGNED_CONFIG to an absolute owner-only JSON provision: {module_root,policy,host,module_digest,writer_profile,recovery_profile,receipt_dir,timeout_seconds}. Each profile is the existing anti-ransomware-vault typed role profile (archive-write or recovery-read), pointing to a private inner config+credential; same HTTPS scope/config, distinct credential files. Receipt dir must be canonical, owner-only, outside source/export/staging and independently preserved; restore by ID requires that full pinned receipt. DB requires >=30-day retention and existing private age identity. Legacy MULTI_BACKUP_S3_VAULT_CONFIG or MULTI_BACKUP_DB_BACKUP_S3_CONFIG alone is rejected. IT: predisporre runtime firmato e digest approvato, profili distinti, directory ricevute indipendente; conservare le ricevute anche in caso di perdita lease. Non costituisce certificazione IAM separata sullo stesso host. Exact-head CI pending.
