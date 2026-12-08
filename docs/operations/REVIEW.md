@@ -258,3 +258,7 @@ EN/IT: operation dropbox-tree-backup-v1 with explicit recursive-backup-read prof
 ## r499 — Dropbox recursive clients / client ricorsivi Dropbox
 
 EN/IT: set MULTI_BACKUP_DROPBOX_TREE_SIGNED_CONFIG to private JSON {module_root,policy,host,module_digest,profile,output,remote_path,recipient,timeout_seconds,max_entries,max_file_bytes,max_total_bytes,rate}. Both CLI and desktop require exact path/output/recipient; signed request additionally checks actual account/folder path and independent revisions. Existing B-In aliases never discover an ambient token. B-Out and historical archive recovery remain separate; Linux only, no live account qualification.
+
+## r500 — integrated regression repair / correzione regressioni integrate
+
+EN/IT: add iCloud to integrated signed cloud test/build; historical archived qualification fixtures are tested with archived hash observations only inside unit tests, real current-source validation remains mandatory. No change to production gate or readiness status.

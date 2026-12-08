@@ -1,3 +1,9 @@
+## r500 — repair exact integrated cloud and qualification regression fixtures
+
+- r499 signed exact-cloud CI and package lifecycle pass; r492 genuine PostgreSQL HA acceptance passes. Integrated r423 failed because the shared signed cloud fixture now requires an iCloud release build; include iCloud in its test/build matrix.
+- Repair scoped readiness/Preview unit fixtures after r488 quarantine: reconstruct historical records only in tests, independently replay archived blob hashes for structural mutation checks, and keep actual current-source validation unmocked. Explicitly reject stale historical qualification on current sources. Production validators and qualification pins unchanged. No promotion.
+- Exact-head CI pending; 82/90 static-free, 280/284 admitted roles. No RC.
+
 ## r499 — native recursive Dropbox clients signed-only
 
 - Route native CLI backup/resume and desktop Dropbox tree backup through fixed digest-pinned private provision. Require exact selected remote path, output and age recipient, and confirm returned folder path against account/folder IDs. Remove legacy recursive ambient execution body from core; historical B-In aliases use broker only. Existing B-Out and historical archive recovery still static, not a fully retired bridge. Desktop polls actual worker telemetry and phase ETA, finalization separate.
