@@ -1,6 +1,6 @@
 //! S3-compatible WORM vault transport (Ceph RGW / MinIO).
-//! Explicit COMPLIANCE retention is mandatory. Credentials come from the
-//! process environment, never from files, command arguments or log output.
+//! Explicit COMPLIANCE retention is mandatory. Signed adapters pass explicit
+//! scoped credentials; ambient environment credential discovery is retired.
 //! No DeleteObject, DeleteObjects, PutObjectRetention or bucket mutation API.
 use crate::{archive,chunk_store::{BackupKind,LogicalBackup,Store}};
 use std::{cell::RefCell,rc::Rc,io};
@@ -11,7 +11,7 @@ use hmac::{Hmac, Mac};
 use rand::{rngs::OsRng, RngCore};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::{collections::BTreeMap, env, fs::{self, File}, io::{Read, Write},
+use std::{collections::BTreeMap, fs::{self, File}, io::{Read, Write},
           path::Path, time::Duration as Timeout};
 use url::Url;
 use zeroize::Zeroize;
@@ -161,13 +161,6 @@ impl Config {
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum CredentialRole { Ambient, WormWriter, WormRecovery }
 impl CredentialRole {
-    fn names(self)->(&'static str,&'static str,&'static str) {
-        match self {
-            Self::Ambient=>("AWS_ACCESS_KEY_ID","AWS_SECRET_ACCESS_KEY","AWS_SESSION_TOKEN"),
-            Self::WormWriter=>("MB_WORM_WRITER_ACCESS_KEY_ID","MB_WORM_WRITER_SECRET_ACCESS_KEY","MB_WORM_WRITER_SESSION_TOKEN"),
-            Self::WormRecovery=>("MB_WORM_RECOVERY_ACCESS_KEY_ID","MB_WORM_RECOVERY_SECRET_ACCESS_KEY","MB_WORM_RECOVERY_SESSION_TOKEN"),
-        }
-    }
     fn permits(self,cfg:&Config,method:&str,key:Option<&str>,query:&[(&str,&str)])->bool {
         if self==Self::Ambient {return true;}
         let bucket=method=="GET" && key.is_none() &&
@@ -201,33 +194,6 @@ impl Drop for Client {
     }
 }
 impl Client {
-    fn new(cfg:&Config)->Result<Self>{Self::new_for(cfg,CredentialRole::Ambient)}
-    fn new_for(cfg:&Config,role:CredentialRole)->Result<Self>{
-        cfg.validate()?;
-        if role!=CredentialRole::Ambient{
-            let other=if role==CredentialRole::WormWriter{
-                CredentialRole::WormRecovery
-            }else{CredentialRole::WormWriter};
-            let (other_access,other_secret,other_token)=other.names();
-            if [other_access,other_secret,other_token,
-                "AWS_ACCESS_KEY_ID","AWS_SECRET_ACCESS_KEY","AWS_SESSION_TOKEN"]
-                .iter().any(|name|env::var_os(name).is_some()){
-                return Err("WORM credential isolation failed: ambient or opposite principal present".into());
-            }
-        }
-        let (ak,sk,tk)=role.names();
-        let access=env::var(ak).map_err(|_|"Missing scoped S3 principal")?;
-        let secret=env::var(sk).map_err(|_|"Missing scoped S3 secret")?;
-        if access.is_empty() || secret.is_empty() || access.bytes().any(|b|b==b'\n'||b==b'\r')
-            || secret.bytes().any(|b|b==b'\n'||b==b'\r') {
-            return Err("Missing or unsafe S3 credentials".into());
-        }
-        let token=env::var(tk).ok();
-        if token.as_deref().is_some_and(|s|s.bytes().any(|b|b==b'\n'||b==b'\r')) {
-            return Err("Unsafe S3 session token".into());
-        }
-        Ok(Self{cfg:cfg.clone(),access,secret,token,role})
-    }
     fn sign(&self, method:&str, key:Option<&str>, query:&[(&str,&str)],
             extra:&[(&str,&str)], hash:&str) -> Result<ureq::Request> {
         if !self.role.permits(&self.cfg,method,key,query){
@@ -367,10 +333,9 @@ impl Client {
     }
 }
 
-pub fn preflight(config:&Config)->Result<()> { Client::new(config)?.preflight() }
-pub fn preflight_for_role(config:&Config,role:CredentialRole)->Result<()> {
-    Client::new_for(config,role)?.preflight()
-}
+const WORM_RETIRED:&str="Static WORM execution retired; use approved signed anti-ransomware-vault module";
+pub fn preflight(_: &Config)->Result<()> { Err(WORM_RETIRED.into()) }
+pub fn preflight_for_role(_: &Config,_:CredentialRole)->Result<()> { Err(WORM_RETIRED.into()) }
 
 // B-In S3 / Ceph RGW / RustFS: read ONLY a caller-pinned object version.
 // Never LIST the mutable current view or materialize plaintext to a local
@@ -468,13 +433,8 @@ pub fn restore_object_to_new_key(config:&Config,destination:&Config,source_key:&
     Err("Static S3 object execution retired; use approved signed S3 module".into())
 }
 
-pub fn backup(config:&Config,source:&Path)->Result<Record> {
-    backup_for_role(config,source,CredentialRole::Ambient)
-}
-pub fn backup_for_role(config:&Config,source:&Path,role:CredentialRole)->Result<Record>{
-    let client=Client::new_for(config,role)?;
-    backup_client(config,source,&client)
-}
+pub fn backup(_: &Config,_:&Path)->Result<Record>{Err(WORM_RETIRED.into())}
+pub fn backup_for_role(_: &Config,_:&Path,_:CredentialRole)->Result<Record>{Err(WORM_RETIRED.into())}
 fn backup_client(config:&Config,source:&Path,client:&Client)->Result<Record>{
     client.preflight()?;
     let meta=fs::symlink_metadata(source)?;
@@ -606,96 +566,31 @@ fn staged(client:&Client,record:&Record,where_to:&Path)->Result<std::path::PathB
     }
     Ok(output)
 }
-/// Rescue a still-retained COMPLIANCE version even if an attacker placed an
-/// unversioned S3 delete marker over the current manifest. The version ID
-/// comes from an independently escrowed backup receipt, not a mutable LIST.
-pub fn verify_at_version(config:&Config,id:&str,manifest_version:&str,identity:&Path)->Result<Record>{
-    verify_at_version_for_role(config,id,manifest_version,identity,CredentialRole::Ambient)
-}
-pub fn verify_at_version_for_role(config:&Config,id:&str,manifest_version:&str,
-                                  identity:&Path,role:CredentialRole)->Result<Record>{
-    if manifest_version.is_empty()||manifest_version.len()>512||
-       manifest_version.bytes().any(|c|c.is_ascii_control()||c==b'/'||c==b'\\'){
-       return Err("Invalid pinned manifest version ID".into());
-    }
-    let client=Client::new_for(config,role)?;
-    let record=read_record(&client,id,Some(manifest_version))?;
-    let temp=tempfile::tempdir()?;
-    let file=staged(&client,&record,temp.path())?;
-    if archive::verify(&file,identity)?!=record.files{
-        return Err("Pinned WORM restore member count mismatch".into());
-    }
-    Ok(record)
-}
-pub fn restore_at_version(config:&Config,id:&str,manifest_version:&str,
-                          identity:&Path,destination:&Path)->Result<Record>{
-    restore_at_version_for_role(config,id,manifest_version,identity,destination,CredentialRole::Ambient)
-}
-pub fn restore_at_version_for_role(config:&Config,id:&str,manifest_version:&str,
-                          identity:&Path,destination:&Path,role:CredentialRole)->Result<Record>{
-    if fs::symlink_metadata(destination).is_ok(){
-        return Err("Pinned WORM restore cannot overwrite an existing path".into());
-    }
-    let record=verify_at_version_for_role(config,id,manifest_version,identity,role)?;
-    let client=Client::new_for(config,role)?;
-    let temporary=tempfile::tempdir()?;
-    let file=staged(&client,&record,temporary.path())?;
-    archive::extract(&file,identity,destination)?;
-    Ok(record)
-}
-
-pub fn verify(config:&Config,id:&str,identity:&Path)->Result<Record>{
-    let client=Client::new(config)?;
-    let record=read_record(&client,id,None)?;
-    let temp=tempfile::tempdir()?;
-    let file=staged(&client,&record,temp.path())?;
-    let actual=archive::verify(&file,identity)?;
-    if actual!=record.files {return Err("S3 archive member count mismatch".into());}
-    Ok(record)
-}
-pub fn restore(config:&Config,id:&str,identity:&Path,destination:&Path)->Result<Record>{
-    if fs::symlink_metadata(destination).is_ok() {
-        return Err("S3 vault restore destination must not exist".into());
-    }
-    let client=Client::new(config)?;
-    let record=read_record(&client,id,None)?;
-    let temp=tempfile::tempdir()?;
-    let file=staged(&client,&record,temp.path())?;
-    let actual=archive::verify(&file,identity)?;
-    if actual!=record.files {return Err("S3 vault archive membership mismatch".into());}
-    archive::extract(&file,identity,destination)?;
-    Ok(record)
-}
-
-
-/// Native GUI path: the unlocked age identity stays in RAM, never on disk.
-pub fn verify_from_memory(config:&Config,id:&str,secret:&[u8])->Result<Record>{
-    let client=Client::new(config)?;
-    let record=read_record(&client,id,None)?;
-    let temp=tempfile::tempdir()?;
-    let file=staged(&client,&record,temp.path())?;
-    let actual=archive::verify_from_memory(&file,secret)?;
-    if actual!=record.files {return Err("S3 age identity or archive verification failed".into());}
-    Ok(record)
-}
-/// Restore using the same in-memory identity as the protected local key vault.
-pub fn restore_from_memory(config:&Config,id:&str,secret:&[u8],destination:&Path)->Result<Record>{
-    if fs::symlink_metadata(destination).is_ok() {
-        return Err("S3 restore destination must not exist".into());
-    }
-    let client=Client::new(config)?;
-    let record=read_record(&client,id,None)?;
-    let temp=tempfile::tempdir()?;
-    let file=staged(&client,&record,temp.path())?;
-    let actual=archive::verify_from_memory(&file,secret)?;
-    if actual!=record.files {return Err("S3 age integrity or membership failed".into());}
-    archive::extract_from_memory(&file,secret,destination)?;
-    Ok(record)
-}
+// Compatibility symbols reject before accessing configuration, credentials or remote data.
+pub fn verify_at_version(_: &Config,_:&str,_:&str,_:&Path)->Result<Record>{Err(WORM_RETIRED.into())}
+pub fn verify_at_version_for_role(_: &Config,_:&str,_:&str,_:&Path,_:CredentialRole)->Result<Record>{Err(WORM_RETIRED.into())}
+pub fn restore_at_version(_: &Config,_:&str,_:&str,_:&Path,_:&Path)->Result<Record>{Err(WORM_RETIRED.into())}
+pub fn restore_at_version_for_role(_: &Config,_:&str,_:&str,_:&Path,_:&Path,_:CredentialRole)->Result<Record>{Err(WORM_RETIRED.into())}
+pub fn verify(_: &Config,_:&str,_:&Path)->Result<Record>{Err(WORM_RETIRED.into())}
+pub fn restore(_: &Config,_:&str,_:&Path,_:&Path)->Result<Record>{Err(WORM_RETIRED.into())}
+pub fn verify_from_memory(_: &Config,_:&str,_:&[u8])->Result<Record>{Err(WORM_RETIRED.into())}
+pub fn restore_from_memory(_: &Config,_:&str,_:&[u8],_:&Path)->Result<Record>{Err(WORM_RETIRED.into())}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test] fn static_worm_compatibility_symbols_are_fail_closed(){
+        let c=config();let p=Path::new("/nonexistent-private-worm-fixture");
+        let errors=[
+            preflight(&c).unwrap_err(),preflight_for_role(&c,CredentialRole::WormWriter).unwrap_err(),
+            backup(&c,p).unwrap_err(),backup_for_role(&c,p,CredentialRole::WormWriter).unwrap_err(),
+            verify_at_version(&c,"id","v",p).unwrap_err(),verify_at_version_for_role(&c,"id","v",p,CredentialRole::WormRecovery).unwrap_err(),
+            restore_at_version(&c,"id","v",p,p).unwrap_err(),restore_at_version_for_role(&c,"id","v",p,p,CredentialRole::WormRecovery).unwrap_err(),
+            verify(&c,"id",p).unwrap_err(),restore(&c,"id",p,p).unwrap_err(),
+            verify_from_memory(&c,"id",b"").unwrap_err(),restore_from_memory(&c,"id",b"",p).unwrap_err()
+        ];
+        assert!(errors.iter().all(|e|e.to_string()==WORM_RETIRED));
+    }
     #[test] fn worm_role_signing_is_fail_closed(){
         let c=config();
         let d=c.object_key("snapshots/test.age");

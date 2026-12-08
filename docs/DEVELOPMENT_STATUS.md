@@ -1,3 +1,9 @@
+## r488 — retire ambient WORM transport and quarantine stale qualifications
+
+- Removed environment principal discovery and every static WORM archive execution body in s3_vault and worm_vault. Compatibility symbols fail before accessing a backend. Explicit signed client and signed S3 object client remain. Added negative tests for all legacy symbols.
+- Archived source-bound qualification records for 53 expansion providers after comparing exact blob IDs against r487; 66 ready_scoped and 90 preview roles revert to candidate pending exact-source requalification. Historical records retained without altering pins or weakening the gate. Dynamic implementation/admission counts unchanged.
+- PostgreSQL HA acceptance still fails two historical filesystem tests that call the retired dispatcher; signed fixtures need migration. S3/Vault complete retirement not claimed until local append-only execution and all remaining routes are audited. 81/90 static-free, 280/284 admitted roles. Exact-head tests pending.
+
 ## r487 — migrate web and internal database WORM callers
 
 - Web status/backup/verify/restore now invoke the fixed digest-pinned signed broker under the existing admin, CSRF and recovery approval boundaries. The browser supplies only a snapshot ID; recovery uses a private independently escrowed full receipt, not the current manifest. New receipts are create-only and fsynced outside the source. No ambient fallback; legacy configuration alone fails startup.
