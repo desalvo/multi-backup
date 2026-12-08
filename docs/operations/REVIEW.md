@@ -226,3 +226,7 @@ EN/IT: remove the 28 obsolete cross-manifest labels; historical evidence is only
 ## r491 — S3 signed-only and HA key isolation / S3 solo firmato e isolamento chiavi HA
 
 EN/IT: native S3 execution is signed-only; use dynamic-install and dynamic-execute for S3 object operations and anti-ransomware-vault for WORM directory archives. Retired static commands never execute. HA disposable fixtures use private sibling key directories instead of a common ancestor of the source. 82/90 static-free, exact-head CI pending; no RC.
+
+## r492 — internal DB dump deadline / timeout dump DB interno
+
+EN/IT: MULTI_BACKUP_DB_DUMP_TIMEOUT_SECONDS defaults to 300, range 1–1800. Both actual pg_dump and age subprocesses are supervised concurrently; a failure, deadline or revoked lease aborts before WORM publication. This does not certify cancellation of uninterruptible kernel I/O. Tests pending exact-head CI.

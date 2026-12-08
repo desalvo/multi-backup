@@ -1,3 +1,9 @@
+## r492 — bounded encrypted PostgreSQL dump pipeline
+
+- Supervise actual pg_dump and age children concurrently under a configurable monotonic deadline (MULTI_BACKUP_DB_DUMP_TIMEOUT_SECONDS, default 300, range 1–1800). Failure, deadline or revoked lease cancels both helpers and denies publishing an incomplete snapshot; no blocking wait after cancellation, bounded cleanup. Age child receives no ambient database/cloud credentials. No plaintext staging.
+- Added real subprocess success/failure, independent parallel timeout and lease-cancellation unit tests. Uninterruptible OS/filesystem I/O still requires operator attention; no end-to-end scheduler deadlock immunity claim. Exact-head tests pending.
+- S3 signed-only count 82/90, 8 bridges; 280/284 admitted roles. No RC.
+
 ## r491 — S3 signed-only admission, WORM manuals and disjoint HA fixture keys
 
 - S3 moves to the signed-only migrated catalog with explicit four-role admission. Native static object/archive symbols fail closed, ambient principal discovery removed, desktop/web/DB callers migrated; actual r488 MinIO native, RustFS, three-node Ceph RGW and two-principal WORM acceptance passed. Add structural checks; exact-head CI pending. Local append-only anti-ransomware-vault bridge remains distinct. 82/90 static-free, 8 bridges; 280/284 admitted roles.
