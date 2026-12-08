@@ -1,3 +1,8 @@
+## r494 — route all native local Vault clients through signed provision
+
+- Move the original local append-only archive implementation into the signed anti-ransomware-vault module, preserving on-disk format. Core compatibility symbols reject before touching storage. Add a shared fixed-root, digest-pinned signed local vault broker with private role profiles and bounded timeout; CLI vault-store aliases, native desktop and web endpoints use it. Server status/list run off async executor; existing admin/CSRF/recovery checks remain. No automatic export of session identity; Linux and explicit private key required for signed recovery.
+- Existing configured local vault requires MULTI_BACKUP_LOCAL_VAULT_SIGNED_CONFIG; relocation requires updated approved profiles. Signed lab adds compatibility CLI and no-fallback controls; core negative tests cover retired APIs. Exact-head tests pending; inventory not yet promoted until full regression and caller audit. 82/90 static-free; 280/284 admitted roles.
+
 ## r493 — signed local append-only Vault adapter and real roundtrip
 
 - Add typed Linux local-vault init/backup (b-out), status/list/verify/restore (r-in) to signed anti-ransomware-vault module, using distinct private role profiles, exact scope confirmations, bounded broker execution and create-only descriptor-checked recovery publication. Preserve existing local archive format; no external WORM or root-immune claim.

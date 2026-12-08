@@ -24,6 +24,7 @@ pub mod cloud_recovery;
 pub mod github_client;
 pub mod vault;
 pub mod immutable_vault;
+pub mod local_vault_broker;
 pub mod worm_vault;
 pub mod s3_vault;
 pub mod plugins;

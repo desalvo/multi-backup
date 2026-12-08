@@ -1,7 +1,7 @@
 //! Signed local append-only preview. Never advertises external WORM.
 //! Existing on-disk archive layout is intentionally unchanged.
 use crate::{guards::{common as c,disjoint,secret},publication::publish_new};
-use multi_backup_core::immutable_vault;
+use crate::local_store as immutable_vault;
 use serde::Deserialize;
 use serde_json::{json,Value};
 use std::path::{Path,PathBuf};

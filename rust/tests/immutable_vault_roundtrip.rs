@@ -1,76 +1,23 @@
-//! Actual compiled Rust CLI vault roundtrip, no external account or network.
-use serde_json::Value;
-use std::{fs, path::Path, process::{Command,Output}};
-use tempfile::tempdir;
-
-fn run(args:&[&str],success:bool)->Output{
-    let result=Command::new(env!("CARGO_BIN_EXE_multi-backup-native"))
-        .args(args).output().expect("compiled Rust CLI required");
-    assert_eq!(result.status.success(),success,
-        "args {:?}\nstdout {}\nstderr {}",args,
-        String::from_utf8_lossy(&result.stdout),
-        String::from_utf8_lossy(&result.stderr));
-    result
-}
-fn strpath(path:&Path)->&str{path.to_str().unwrap()}
+//! Legacy CLI cannot fall back to local archive operations without signed provision.
+//! Genuine signed positive roundtrip is in signed-s3-backend-fixture.sh.
+use multi_backup_core::immutable_vault;
+use std::{path::Path,process::Command};
 #[test]
-fn true_age_archive_roundtrip_and_no_overwrite(){
-    let temp=tempdir().unwrap();
-    let source=temp.path().join("source");
-    let vault=temp.path().join("independent-vault");
-    let key=temp.path().join("identity");
-    let dest=temp.path().join("restored");
-    fs::create_dir_all(source.join("sub")).unwrap();
-    fs::create_dir(&vault).unwrap();
-    let payload=b"Immutability preview \0 \xff \x01";
-    fs::write(source.join("sub/file.bin"),payload).unwrap();
-    let output=Command::new("age-keygen").arg("-o").arg(&key).output().unwrap();
-    assert!(output.status.success());
-    let identity=fs::read_to_string(&key).unwrap();
-    let recipient=identity.lines().find_map(|line|line.strip_prefix("# public key: "))
-        .unwrap().trim();
-
-    run(&["vault-store","init","--root",strpath(&vault),
-        "--recipient",recipient],true);
-    run(&["vault-store","init","--root",strpath(&vault),
-        "--recipient",recipient],false);
-    let status=run(&["vault-store","status","--root",strpath(&vault)],true);
-    let policy:Value=serde_json::from_slice(&status.stdout).unwrap();
-    assert_eq!(policy["external_worm_verified"],false);
-    assert_eq!(policy["delete_supported"],false);
-    let backup=run(&["vault-store","backup","--root",strpath(&vault),
-        "--source",strpath(&source)],true);
-    let meta:Value=serde_json::from_slice(&backup.stdout).unwrap();
-    let id=meta["id"].as_str().unwrap();
-    assert_eq!(id.len(),32);
-    assert_eq!(meta["external_worm_verified"],false);
-    let list=run(&["vault-store","list","--root",strpath(&vault)],true);
-    let items:Value=serde_json::from_slice(&list.stdout).unwrap();
-    assert_eq!(items.as_array().unwrap().len(),1);
-    assert_eq!(items[0]["id"],id);
-    run(&["vault-store","verify","--root",strpath(&vault),"--id",id,
-        "--identity",strpath(&key)],true);
-    run(&["vault-store","restore","--root",strpath(&vault),"--id",id,
-        "--identity",strpath(&key),"--destination",strpath(&dest)],true);
-    assert_eq!(fs::read(dest.join(format!("multi-backup/vault/{id}/sub/file.bin"))).unwrap(),
-        payload);
-    run(&["vault-store","restore","--root",strpath(&vault),"--id",id,
-        "--identity",strpath(&key),"--destination",strpath(&dest)],false);
-
-    let wrong=temp.path().join("wrong-identity");
-    assert!(Command::new("age-keygen").arg("-o").arg(&wrong).status().unwrap().success());
-    run(&["vault-store","verify","--root",strpath(&vault),"--id",id,
-        "--identity",strpath(&wrong)],false);
-    run(&["vault-store","restore","--root",strpath(&vault),
-        "--id","../../escape","--identity",strpath(&key),
-        "--destination",strpath(&temp.path().join("escape"))],false);
-    run(&["vault-store","backup","--root",strpath(&vault),
-        "--source",strpath(&vault)],false);
-    let object=vault.join("snapshots").join(format!("{id}.tar.gz.age"));
-    let mut bytes=fs::read(&object).unwrap();
-    bytes[20]^=0x60;
-    fs::write(&object,bytes).unwrap();
-    run(&["vault-store","verify","--root",strpath(&vault),
-        "--id",id,"--identity",strpath(&key)],false);
-    run(&["vault-store","list","--root",strpath(&vault)],false);
+fn old_local_vault_symbols_and_cli_fail_closed(){
+    let p=Path::new("/nonexistent-local-vault");
+    assert!(immutable_vault::init(p,"age1invalid").is_err());
+    assert!(immutable_vault::backup(p,p).is_err());
+    assert!(immutable_vault::status(p).is_err());
+    assert!(immutable_vault::list(p).is_err());
+    assert!(immutable_vault::verify(p,"id",p).is_err());
+    assert!(immutable_vault::restore(p,"id",p,p).is_err());
+    assert!(immutable_vault::verify_from_memory(p,"id",b"").is_err());
+    assert!(immutable_vault::restore_from_memory(p,"id",b"",p).is_err());
+    for op in ["init","backup","status","list","verify","restore"]{
+        let output=Command::new(env!("CARGO_BIN_EXE_multi-backup-native"))
+            .env_remove("MULTI_BACKUP_LOCAL_VAULT_SIGNED_CONFIG")
+            .args(["vault-store",op,"--root","/nonexistent-local-vault"]).output().unwrap();
+        assert!(!output.status.success());
+        assert!(String::from_utf8_lossy(&output.stderr).contains("Signed local vault provision required"));
+    }
 }

@@ -6,6 +6,8 @@ const PROVIDER:&str="anti-ransomware-vault";
 #[path="../../virtual-storage-common/adapter.rs"]mod publication;
 #[cfg(target_os="linux")]
 mod local_preview;
+#[cfg(target_os="linux")]
+mod local_store;
 mod adapter;
 use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};
 #[no_mangle]pub extern "C" fn multi_backup_plugin_abi()->u32{1}

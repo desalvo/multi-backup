@@ -50,7 +50,7 @@ struct AppConfig {
     root: PathBuf,
     expected_storage_id: Option<String>,
     identity: Option<PathBuf>,
-    immutable_vault_root: Option<PathBuf>,
+    immutable_vault_root: Option<multi_backup_core::local_vault_broker::LocalVault>,
     s3_vault_config: Option<signed_worm::Provision>,
     exports: PathBuf,
     audit: PathBuf,
@@ -411,7 +411,8 @@ async fn vault_store_status(State(state):State<AppState>,headers:HeaderMap)
     if actor.user!=state.0.name {return Err((StatusCode::FORBIDDEN,Json(json!({"error":"admin_required"}))));}
     let root=state.0.immutable_vault_root.as_ref().ok_or_else(||(
         StatusCode::SERVICE_UNAVAILABLE,Json(json!({"error":"immutable_vault_not_configured"}))))?;
-    let value=multi_backup_core::immutable_vault::status(root).map_err(|_|(
+    let vault=root.clone();
+    let value=tokio::task::spawn_blocking(move||vault.status()).await.map_err(|_|(StatusCode::SERVICE_UNAVAILABLE,Json(json!({"error":"vault_worker_failed"}))))?.map_err(|_|(
         StatusCode::SERVICE_UNAVAILABLE,Json(json!({"error":"immutable_vault_unavailable"}))))?;
     Ok(Json(value))
 }
@@ -421,7 +422,8 @@ async fn vault_store_list(State(state):State<AppState>,headers:HeaderMap)
     if actor.user!=state.0.name {return Err((StatusCode::FORBIDDEN,Json(json!({"error":"admin_required"}))));}
     let root=state.0.immutable_vault_root.as_ref().ok_or_else(||(
         StatusCode::SERVICE_UNAVAILABLE,Json(json!({"error":"immutable_vault_not_configured"}))))?;
-    let list=multi_backup_core::immutable_vault::list(root).map_err(|_|(
+    let vault=root.clone();
+    let list=tokio::task::spawn_blocking(move||vault.list()).await.map_err(|_|(StatusCode::SERVICE_UNAVAILABLE,Json(json!({"error":"vault_worker_failed"}))))?.map_err(|_|(
         StatusCode::SERVICE_UNAVAILABLE,Json(json!({"error":"immutable_vault_read_failed"}))))?;
     Ok(Json(json!({"snapshots":list,"external_worm_verified":false})))
 }
@@ -435,7 +437,7 @@ async fn vault_store_backup(State(state):State<AppState>,headers:HeaderMap)
     let root=state.0.immutable_vault_root.clone().ok_or_else(||(
         StatusCode::SERVICE_UNAVAILABLE,Json(json!({"error":"immutable_vault_not_configured"}))))?;
     let source=state.0.root.clone();
-    let task=tokio::task::spawn_blocking(move||multi_backup_core::immutable_vault::backup(&root,&source));
+    let task=tokio::task::spawn_blocking(move||root.backup(&source));
     let record=task.await.map_err(|_|(
         StatusCode::SERVICE_UNAVAILABLE,Json(json!({"error":"vault_backup_worker_failed"}))))?
         .map_err(|_|(StatusCode::SERVICE_UNAVAILABLE,Json(json!({"error":"vault_backup_failed"}))))?;
@@ -462,12 +464,12 @@ async fn vault_store_restore(State(state):State<AppState>,headers:HeaderMap,Json
     let snapshot=req.id;
     let task_dest=dest.clone();
     let task=tokio::task::spawn_blocking(move||
-        multi_backup_core::immutable_vault::restore(&root,&snapshot,&identity,&task_dest));
+        root.restore(&snapshot,&identity,&task_dest));
     let record=task.await.map_err(|_|(
         StatusCode::SERVICE_UNAVAILABLE,Json(json!({"error":"vault_restore_worker_failed"}))))?
         .map_err(|_|(StatusCode::BAD_REQUEST,Json(json!({"error":"vault_restore_integrity_failed"}))))?;
     audit_actor(&state.0,"immutable_vault_restore_completed",&actor.user);
-    Ok(Json(json!({"snapshot_id":record.id,"files":record.files,
+    Ok(Json(json!({"snapshot_id":record["id"],"files":record["files"],
         "new_restore_directory":dest.to_string_lossy(),"overwrote_existing":false})))
 }
 
@@ -841,7 +843,9 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
     let exports=PathBuf::from(std::env::var("MULTI_BACKUP_EXPORT_ROOT")
         .unwrap_or_else(|_|"/data/exports".into()));
     let identity=std::env::var_os("MULTI_BACKUP_AGE_IDENTITY_FILE").map(PathBuf::from);
-    let mut immutable_vault_root=std::env::var_os("MULTI_BACKUP_IMMUTABLE_VAULT_ROOT").map(PathBuf::from);
+    let local_vault=multi_backup_core::local_vault_broker::LocalVault::from_env()?;
+    let mut immutable_vault_root=std::env::var_os("MULTI_BACKUP_IMMUTABLE_VAULT_ROOT").map(PathBuf::from)
+        .or_else(||local_vault.as_ref().map(|p|p.root().to_path_buf()));
     let mut expected_storage_id=None;
     let mut recovery_context=None;
     // Opt-in registry: discover only before registering a replica or starting workers.
@@ -871,8 +875,12 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
         if vault.starts_with(&live)||live.starts_with(&vault){
             return Err("Immutable vault and live store must be disjoint".into());
         }
-        multi_backup_core::immutable_vault::status(&vault)?;
+        let provision=local_vault.as_ref().ok_or("Legacy local vault root requires signed provision")?;
+        if provision.root()!=vault{return Err("Relocated vault requires updated approved signed profile".into());}
+        let check=provision.clone();
+        tokio::task::spawn_blocking(move||check.status()).await??;
     }
+    let immutable_vault_root=local_vault;
     let s3_vault_config=signed_worm::Provision::from_env("MULTI_BACKUP_S3_VAULT_SIGNED_CONFIG","MULTI_BACKUP_S3_VAULT_CONFIG")?;
     if let Some(p)=&s3_vault_config{p.require_disjoint(&root)?;}
     let audit=PathBuf::from(std::env::var("MULTI_BACKUP_AUDIT_LOG")

@@ -2,7 +2,7 @@
 //! the primary development path; Python data migration is optional.
 #[cfg(target_os="linux")]
 use multi_backup_core::{block_archive, pbs_native};
-use multi_backup_core::{portable, chunk_store, archive, archive_management, checkpoint_audit, dropbox_client, dropbox_hash, icloud_drive, cloud_drive, github_client, journal, remote_restore, updater, vault, immutable_vault, plugins, virtualization_inventory, hypervisor_inventory, vmware_ovf, ovirt_imageio, mounted_output, ssh_input, ssh_output, rbd_native, fs_metadata_archive, backup_chain, account_restore, scheduler, afs_volume, execution_policy::ExecutionLimits};
+use multi_backup_core::{portable, chunk_store, archive, archive_management, checkpoint_audit, dropbox_client, dropbox_hash, icloud_drive, cloud_drive, github_client, journal, remote_restore, updater, vault, local_vault_broker::LocalVault, plugins, virtualization_inventory, hypervisor_inventory, vmware_ovf, ovirt_imageio, mounted_output, ssh_input, ssh_output, rbd_native, fs_metadata_archive, backup_chain, account_restore, scheduler, afs_volume, execution_policy::ExecutionLimits};
 use zeroize::Zeroizing;
 use std::io::{self, Read};
 use std::{collections::BTreeMap, env, path::{Path,Component}, process};
@@ -1004,47 +1004,18 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
         return Err("Static WORM archive execution retired; use approved signed anti-ransomware-vault module with explicit role, profile and pinned receipt".into());
     }
     if family == "vault-store" {
-        if password_stdin { return Err("Vault store does not accept plaintext passwords".into()); }
-        match command {
-            "init" => {
-                accepted(&flags,&["--root","--recipient"])?;
-                immutable_vault::init(Path::new(required(&flags,"--root")?),
-                    required(&flags,"--recipient")?)?;
-                println!("Created an APPEND-ONLY PREVIEW vault (external WORM NOT VERIFIED)");
-            },
-            "backup" => {
-                accepted(&flags,&["--root","--source"])?;
-                let item=immutable_vault::backup(
-                    Path::new(required(&flags,"--root")?),
-                    Path::new(required(&flags,"--source")?))?;
-                println!("{}",serde_json::to_string_pretty(&item)?);
-            },
-            "status" => {
-                accepted(&flags,&["--root"])?;
-                println!("{}",immutable_vault::status(Path::new(required(&flags,"--root")?))?);
-            },
-            "list" => {
-                accepted(&flags,&["--root"])?;
-                println!("{}",serde_json::to_string_pretty(
-                    &immutable_vault::list(Path::new(required(&flags,"--root")?))?)?);
-            },
-            "verify" => {
-                accepted(&flags,&["--root","--id","--identity"])?;
-                let record=immutable_vault::verify(
-                    Path::new(required(&flags,"--root")?),required(&flags,"--id")?,
-                    Path::new(required(&flags,"--identity")?))?;
-                println!("{}",serde_json::to_string_pretty(&record)?);
-            },
-            "restore" => {
-                accepted(&flags,&["--root","--id","--identity","--destination"])?;
-                let record=immutable_vault::restore(
-                    Path::new(required(&flags,"--root")?),required(&flags,"--id")?,
-                    Path::new(required(&flags,"--identity")?),
-                    Path::new(required(&flags,"--destination")?))?;
-                println!("{}",serde_json::to_string_pretty(&record)?);
-            },
-            _ => return Err(usage().into()),
-        }
+        if password_stdin{return Err("Vault store requires an approved signed provision".into());}
+        let vault=LocalVault::require(Path::new(required(&flags,"--root")?))?;
+        let result=match command{
+            "init"=>{accepted(&flags,&["--root","--recipient"])?;vault.init(required(&flags,"--recipient")?)?},
+            "backup"=>{accepted(&flags,&["--root","--source"])?;vault.backup(Path::new(required(&flags,"--source")?))?},
+            "status"=>{accepted(&flags,&["--root"])?;vault.status()?},
+            "list"=>{accepted(&flags,&["--root"])?;vault.list()?},
+            "verify"=>{accepted(&flags,&["--root","--id","--identity"])?;vault.verify(required(&flags,"--id")?,Path::new(required(&flags,"--identity")?))?},
+            "restore"=>{accepted(&flags,&["--root","--id","--identity","--destination"])?;vault.restore(required(&flags,"--id")?,Path::new(required(&flags,"--identity")?),Path::new(required(&flags,"--destination")?))?},
+            _=>return Err(usage().into()),
+        };
+        println!("{}",serde_json::to_string_pretty(&result)?);
         return Ok(());
     }
     if family == "plugins" {

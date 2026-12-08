@@ -194,5 +194,14 @@ mb_local_vault_signed_roundtrip(){
   mb_worm_lab_task r-in "$req" | jq -e '.local_append_only_preview and (.external_worm_verified==false)' >/dev/null || return 1
   cmp "$r/source/proof.txt" "$r/exports/new/multi-backup/vault/$id/proof.txt" || return 1
   if mb_worm_lab_task r-in "$req" >/dev/null 2>&1;then echo 'FAIL local preview overwrite';return 1;fi
+  # Same installed module through compatibility CLI aliases, no static execution.
+  jq -n --arg r "$r/vault" --arg m "$S3_LAB/worm-runtime/modules" --arg p "$S3_LAB/worm-runtime/policy.json" \
+      --arg h "$MB_TASK_HOST" --arg w "$writer" --arg k "$reader" \
+      --arg d "$(jq -er .approved[\"anti-ransomware-vault\"].sha256 "$S3_LAB/worm-runtime/policy.json")" \
+      '{root:$r,module_root:$m,policy:$p,host:$h,module_digest:$d,writer_profile:$w,recovery_profile:$k,timeout_seconds:120}' > "$r/profiles/provision.json"
+  chmod 600 "$r/profiles/provision.json"
+  MULTI_BACKUP_LOCAL_VAULT_SIGNED_CONFIG="$r/profiles/provision.json" "$CLI" vault-store status --root "$r/vault" | jq -e '.external_worm_verified==false' >/dev/null || return 1
+  MULTI_BACKUP_LOCAL_VAULT_SIGNED_CONFIG="$r/profiles/provision.json" "$CLI" vault-store list --root "$r/vault" | jq -e --arg id "$id" 'length==1 and .[0].id==$id' >/dev/null || return 1
+  if env -u MULTI_BACKUP_LOCAL_VAULT_SIGNED_CONFIG "$CLI" vault-store backup --root "$r/vault" --source "$r/source" >/dev/null 2>&1;then echo 'FAIL static vault fallback';return 1;fi
   echo 'PASS signed local append-only preview, independent content restore and no overwrite; no WORM claim'
 }

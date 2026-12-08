@@ -234,3 +234,7 @@ EN/IT: MULTI_BACKUP_DB_DUMP_TIMEOUT_SECONDS defaults to 300, range 1–1800. Bot
 ## r493 — signed local preview / preview locale firmata
 
 EN/IT: local-vault-* operations use the existing archive format, private profile {provider:anti-ransomware-vault,access:local-archive-write or local-recovery-read,root:absolute-private-directory}, exact LOCAL-* confirmations and signed broker. Local append-only is not external WORM. Legacy callers still require migration. Exact-head CI pending.
+
+## r494 — native local Vault broker / broker Vault locale nativo
+
+EN/IT: set MULTI_BACKUP_LOCAL_VAULT_SIGNED_CONFIG to a private absolute JSON file with root, module_root, policy, host, module_digest, writer_profile, recovery_profile, timeout_seconds. Both private profiles bind the same canonical root with local-archive-write or local-recovery-read access. Native vault-store aliases and desktop/web use signed execution only. Relocated root requires updated approved profiles; explicit private age identity for restore; no RAM export or non-Linux fallback. Existing archive layout preserved. Local append-only is not WORM. CI pending.
