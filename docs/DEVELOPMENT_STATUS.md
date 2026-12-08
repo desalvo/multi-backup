@@ -1,3 +1,8 @@
+## r498 — signed bounded recursive Dropbox backup candidate
+
+- Add typed Dropbox tree backup B-In with exact account/folder confirmation, explicit private OAuth profile, bounded recursive pagination and independent provider content-hash/revision checks, no remote mutation. Plaintext file and manifest staging on verified ramfs/tmpfs-noswap only; encrypted archives retain existing object and manifest layout. Private per-object scope evidence and exact-listing resume checkpoint, exclusive store lock, no unreceipted legacy object reuse or overwrite. Real downloaded bytes feed numeric telemetry; final source listing rechecked before manifest creation.
+- Offline role/request tests and signed negative fixture added; no live account qualification. Old CLI and desktop recursive callers remain until broker and positive qualification; no bridge count change. 82/90 static-free, 280/284 admitted roles. Exact-head tests pending.
+
 ## r497 — exact-head signed cloud CI and canonical iCloud receipt digest
 
 - Add a dedicated branch-triggered cloud contract workflow compiling and testing seven actual modules, installing signed packages and exercising transfer aliases and role boundaries. Includes installed iCloud b-in/r-in admission and write denial. Existing full integrated production gate unchanged; this is offline boundary evidence, not live provider qualification.

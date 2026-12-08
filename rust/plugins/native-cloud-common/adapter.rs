@@ -2,9 +2,9 @@
 use serde_json::Value;
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 #[cfg(target_os="linux")]
-#[path="../database-snapshot-common/linux.rs"]mod common;
+#[path="../database-snapshot-common/linux.rs"]pub(crate) mod common;
 #[cfg(target_os="linux")]
-#[path="api.rs"]mod api;
+#[path="api.rs"]pub(crate) mod api;
 #[cfg(target_os="linux")]
 mod linux{
     use super::*;

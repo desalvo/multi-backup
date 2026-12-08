@@ -58,9 +58,9 @@ fn json_response(r:ureq::Response)->Result<Value>{
     if raw.len()>1_048_576{return Err("Cloud metadata exceeds response bound".into())}
     Ok(serde_json::from_slice(&raw)?)
 }
-struct Client{agent:ureq::Agent,auth:Zeroizing<String>}
+pub(crate) struct Client{agent:ureq::Agent,auth:Zeroizing<String>}
 impl Client{
-    fn connect(c:&Config)->Result<Self>{
+    pub(crate) fn connect(c:&Config)->Result<Self>{
         c.check()?;c.module_bound()?;
         let raw=Zeroizing::new(multi_backup_core::protected_config::read_owner_only(&c.token_file,16384)?);
         let token=std::str::from_utf8(&raw)?.trim();
@@ -127,6 +127,38 @@ impl Client{
             }
         }else{return Err("Unsupported cloud provider".into())}
         Ok(())
+    }
+}
+// Recursive Dropbox only: exact account/folder checks use the same fixed
+// endpoints and secret-bearing client as the signed exact-object path.
+impl Client{
+    pub(crate) fn recursive_dropbox_folder(&self,c:&Config)->Result<String>{
+        if crate::PROVIDER!="dropbox"||c.provider!="dropbox"{return Err("Dropbox recursive module required".into());}
+        self.verify_folder(c,false)?;
+        self.dropbox_folder(c)
+    }
+    pub(crate) fn recursive_dropbox_page(&self,c:&Config,cursor:Option<&str>)->Result<Value>{
+        if crate::PROVIDER!="dropbox"||c.provider!="dropbox"{return Err("Dropbox recursive module required".into());}
+        let (endpoint,body)=match cursor{
+            Some(cur) if !cur.is_empty()&&cur.len()<=16384=>("files/list_folder/continue",json!({"cursor":cur})),
+            None=>("files/list_folder",json!({"path":c.parent_id,"recursive":true,"include_deleted":false,"limit":100})),
+            _=>return Err("Invalid Dropbox cursor".into()),
+        };
+        json_response(self.dropbox(endpoint).send_json(body).map_err(|_|"Dropbox listing refused")?)
+    }
+    pub(crate) fn recursive_dropbox_download(&self,c:&Config,id:&str,rev:&str,bytes:u64,hash:&str)->Result<ureq::Response>{
+        if crate::PROVIDER!="dropbox"||c.provider!="dropbox"||!file_id(c,id)||!version_token(rev){
+            return Err("Invalid exact Dropbox revision".into());
+        }
+        let r=self.agent.post("https://content.dropboxapi.com/2/files/download").set("Authorization",self.auth.as_str())
+            .set("Dropbox-API-Arg",&json!({"path":format!("rev:{rev}")}).to_string())
+            .set("Accept-Encoding","identity").call().map_err(|_|"Dropbox pinned revision refused")?;
+        let proof:Value=serde_json::from_str(r.header("Dropbox-API-Result").filter(|s|s.len()<=32768).ok_or("Missing Dropbox download proof")?)?;
+        if r.status()!=200||r.header("Content-Range").is_some()||r.header("Content-Encoding").is_some_and(|s|!s.eq_ignore_ascii_case("identity"))||
+            proof["id"]!=id||proof["rev"]!=rev||proof["size"].as_u64()!=Some(bytes)||proof["content_hash"]!=hash{
+            return Err("Dropbox revision/content proof mismatch".into());
+        }
+        Ok(r)
     }
 }
 // The Graph response may provide a preauthorized URL. Do not send the OAuth

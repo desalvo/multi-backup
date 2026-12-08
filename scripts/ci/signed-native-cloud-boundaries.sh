@@ -83,3 +83,11 @@ for verb in cloud-file-upload cloud-file-restore;do
  grep -F 'iCloud signed write roles are not admitted' "$W/alias-error" >/dev/null
 done
 echo 'PASS installed iCloud signed read admission and write denial; no live Apple qualification'
+
+# Recursive Dropbox request is a separate B-In operation, never an upload or
+# recovery alias. Invalid request must not connect or create destination.
+MB_TASK_ID=dropbox;MB_TASK_ROOT="$W/signed-dropbox"
+for role in b-out r-in r-out;do
+ if mb_task "$role" '{"operation":"dropbox-tree-backup-v1"}' >/dev/null 2>&1;then echo "FAIL recursive Dropbox crossed role";exit 1;fi
+done
+if mb_task b-in '{"operation":"dropbox-tree-backup-v1"}' >/dev/null 2>&1;then echo 'FAIL incomplete recursive Dropbox request';exit 1;fi

@@ -250,3 +250,7 @@ EN/IT: exact cloud source receipts include the independently pinned object, vers
 ## r497 — exact cloud contract CI / CI contratto cloud esatto
 
 EN/IT: dedicated signed-cloud-exact workflow builds and tests seven modules and installs signed fixtures, including explicit iCloud read-only admission. No real cloud account qualification or change to mandatory integrated production gate.
+
+## r498 — Dropbox signed tree backup / backup ricorsivo Dropbox firmato
+
+EN/IT: operation dropbox-tree-backup-v1 with explicit recursive-backup-read profile {provider,access,config,ram_stage}, private native account/folder/token config, output, recipient, resume, max_entries, max_file_bytes, max_total_bytes, optional rate, confirmation DROPBOX-TREE:account:folder:output:recipient. RAM stage ramfs or tmpfs noswap, disjoint private output. Existing archive layout retained; old objects without signed scope evidence require reconciliation or separate new store. Exact listing must match on resume; no remote writes. Candidate; live account and native clients pending.
