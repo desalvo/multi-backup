@@ -1,3 +1,9 @@
+## r490 — synchronize quarantined Preview labels and strict regression fixtures
+
+- Remove 28 stale experimental Preview labels from dynamic migration manifest, aligned with r488 candidate downgrade and archived historical evidence. No admission or production qualification promotion.
+- Preview cross-manifest unit tests check the current pair separately and reconstruct the historical consistent pair solely for negative regressions; explicitly reject leaked historical labels on current candidates. The strict gate is unchanged.
+- r489 guarded PostgreSQL HA acceptance and r488 retired WORM APIs pending exact-head CI. 81/90 static-free; 280/284 admitted roles. No RC.
+
 ## r489 — migrate live PostgreSQL HA filesystem acceptance to signed POSIX
 
 - Both failing historical positive acceptance tests now use the actual guarded cluster router with an independently installed signed POSIX module, exact digest, private mount profile and genuine PostgreSQL lease callbacks. Relocation uses a new explicit profile for the authenticated new source; two-job rate tests use actual authenticated store IDs. Existing elapsed-time, ciphertext verification, restored-content and fencing assertions remain.

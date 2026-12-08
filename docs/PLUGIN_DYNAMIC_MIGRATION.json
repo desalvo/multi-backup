@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r489",
+  "revision": "r490",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -577,20 +577,7 @@
       "migration": "dynamic_candidate",
       "static_execution_removed": true,
       "module": "rust/plugins/gcs",
-      "dynamic_field_evidence": null,
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "b-out",
-          "r-in",
-          "r-out"
-        ],
-        "basis": "unit_guard",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852621,
-        "job_id": 146111494611,
-        "production_qualified": false
-      }
+      "dynamic_field_evidence": null
     },
     {
       "id": "swift",
@@ -621,20 +608,7 @@
       "static_execution_removed": true,
       "module": "rust/plugins/b2-native",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux local admin signed B-In/B-Out/R-In/R-Out, bounded exact objects (read 8 MiB; write 8 MiB maximum), independent SHA/length and age. Native content-addressed version append with explicit 7–365 day Compliance retention, distinct read/write tokens, exact file ID and retention header readback. Never latest-by-name recovery; NOT exclusive creation by name. No deletion. Candidate only; actual provider account acceptance pending.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "b-out",
-          "r-in",
-          "r-out"
-        ],
-        "basis": "unit_guard",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852718,
-        "job_id": 146111495123,
-        "production_qualified": false
-      }
+      "dynamic_scope": "Linux local admin signed B-In/B-Out/R-In/R-Out, bounded exact objects (read 8 MiB; write 8 MiB maximum), independent SHA/length and age. Native content-addressed version append with explicit 7–365 day Compliance retention, distinct read/write tokens, exact file ID and retention header readback. Never latest-by-name recovery; NOT exclusive creation by name. No deletion. Candidate only; actual provider account acceptance pending."
     },
     {
       "id": "azure-files",
@@ -649,20 +623,7 @@
       "static_execution_removed": true,
       "module": "rust/plugins/azure-files",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux local admin signed B-In/B-Out/R-In/R-Out, bounded exact objects (read 8 MiB; write 4 MiB maximum), independent SHA/length and age. FileREST 2026-02-06 create-with-data, up to 4 MiB, file-scoped HTTPS SAS with permission c only and separate read-only SAS, ETag and SHA readback; no Put Range, overwrite or delete. Candidate only; actual provider account acceptance pending.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "b-out",
-          "r-in",
-          "r-out"
-        ],
-        "basis": "unit_guard",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852718,
-        "job_id": 146111495123,
-        "production_qualified": false
-      }
+      "dynamic_scope": "Linux local admin signed B-In/B-Out/R-In/R-Out, bounded exact objects (read 8 MiB; write 4 MiB maximum), independent SHA/length and age. FileREST 2026-02-06 create-with-data, up to 4 MiB, file-scoped HTTPS SAS with permission c only and separate read-only SAS, ETag and SHA readback; no Put Range, overwrite or delete. Candidate only; actual provider account acceptance pending."
     },
     {
       "id": "ftp-ftps",
@@ -723,20 +684,7 @@
       "static_execution_removed": true,
       "module": "rust/plugins/box",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux native public-cloud HTTPS exact file and folder/account IDs, provider version, protected role-specific token, SHA256 and age, new object only, bounded 8 MiB clear/16 MiB ciphertext. Genuine account acceptance pending. Native REST protocol extracted to rust/plugins/native-cloud-common/api.rs; fixed module identity, signed-only native operations. Google ID reservation uses signed write role. No static backup execution.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "b-out",
-          "r-in",
-          "r-out"
-        ],
-        "basis": "signed_boundary",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852767,
-        "job_id": 146111495793,
-        "production_qualified": false
-      }
+      "dynamic_scope": "Linux native public-cloud HTTPS exact file and folder/account IDs, provider version, protected role-specific token, SHA256 and age, new object only, bounded 8 MiB clear/16 MiB ciphertext. Genuine account acceptance pending. Native REST protocol extracted to rust/plugins/native-cloud-common/api.rs; fixed module identity, signed-only native operations. Google ID reservation uses signed write role. No static backup execution."
     },
     {
       "id": "oci-object",
@@ -751,20 +699,7 @@
       "static_execution_removed": true,
       "module": "rust/plugins/oci-object",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux local admin signed B-In/B-Out/R-In/R-Out, bounded exact objects (read 8 MiB; write 8 MiB maximum), independent SHA/length and age. Native PUT If-None-Match: *, separate exact-object PAR credentials, pinned ETag and SHA readback; no multipart or overwrite. Real PAR concurrent conflict semantics not yet qualified. Candidate only; actual provider account acceptance pending.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "b-out",
-          "r-in",
-          "r-out"
-        ],
-        "basis": "unit_guard",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852718,
-        "job_id": 146111495123,
-        "production_qualified": false
-      }
+      "dynamic_scope": "Linux local admin signed B-In/B-Out/R-In/R-Out, bounded exact objects (read 8 MiB; write 8 MiB maximum), independent SHA/length and age. Native PUT If-None-Match: *, separate exact-object PAR credentials, pinned ETag and SHA readback; no multipart or overwrite. Real PAR concurrent conflict semantics not yet qualified. Candidate only; actual provider account acceptance pending."
     },
     {
       "id": "seafile",
@@ -779,20 +714,7 @@
       "static_execution_removed": true,
       "module": "rust/plugins/seafile",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Independent signed Linux native repository-token API, pinned library UUID and dedicated directory, read-only r or write rw library permissions, exact content ID/version and SHA256/bytes, same-origin HTTPS capability URLs without library token forwarding, age and create-only upload replace=0, exact returned name and readback. Collision may create renamed object; reject and reconcile manually. 8/16 MiB. Genuine Community service, encrypted libraries, full library history and scheduler pending.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "b-out",
-          "r-in",
-          "r-out"
-        ],
-        "basis": "signed_boundary",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852767,
-        "job_id": 146111495793,
-        "production_qualified": false
-      }
+      "dynamic_scope": "Independent signed Linux native repository-token API, pinned library UUID and dedicated directory, read-only r or write rw library permissions, exact content ID/version and SHA256/bytes, same-origin HTTPS capability URLs without library token forwarding, age and create-only upload replace=0, exact returned name and readback. Collision may create renamed object; reject and reconcile manually. 8/16 MiB. Genuine Community service, encrypted libraries, full library history and scheduler pending."
     },
     {
       "id": "pcloud",
@@ -807,20 +729,7 @@
       "static_execution_removed": true,
       "module": "rust/plugins/pcloud",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Independent signed Linux native regional OAuth API, pinned numeric user/folder/file ID and content hash version, owned unshared non-root folder, explicit write authority attestation (not independently proven least privilege), vendor HTTPS download host with no OAuth forwarding, age/SHA256, upload renameifexists=1/nopartial=1, exact created name and independent readback. Collision may create alternate name; reject and reconcile manually. 8/16 MiB. Real account, restricted privileges and scheduler acceptance pending.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "b-out",
-          "r-in",
-          "r-out"
-        ],
-        "basis": "signed_boundary",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852767,
-        "job_id": 146111495793,
-        "production_qualified": false
-      }
+      "dynamic_scope": "Independent signed Linux native regional OAuth API, pinned numeric user/folder/file ID and content hash version, owned unshared non-root folder, explicit write authority attestation (not independently proven least privilege), vendor HTTPS download host with no OAuth forwarding, age/SHA256, upload renameifexists=1/nopartial=1, exact created name and independent readback. Collision may create alternate name; reject and reconcile manually. 8/16 MiB. Real account, restricted privileges and scheduler acceptance pending."
     },
     {
       "id": "mega",
@@ -835,20 +744,7 @@
       "static_execution_removed": true,
       "module": "rust/plugins/mega",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux local admin signed B-In/B-Out/R-In/R-Out, exact bounded object <=8 MiB, SHA/length, age and create-only local recovery. Official MEGAcmd native B-In/R-In; bounded random-name append B-Out/R-Out in an operator-attested dedicated preauthenticated writable folder session. 128-bit random suffix generated inside plugin, SHA/length and independent readback. NOT atomic create-only, NOT WORM, no real account collision or permission qualification. Candidate only; actual provider account acceptance pending.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "b-out",
-          "r-in",
-          "r-out"
-        ],
-        "basis": "unit_guard",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852718,
-        "job_id": 146111495123,
-        "production_qualified": false
-      }
+      "dynamic_scope": "Linux local admin signed B-In/B-Out/R-In/R-Out, exact bounded object <=8 MiB, SHA/length, age and create-only local recovery. Official MEGAcmd native B-In/R-In; bounded random-name append B-Out/R-Out in an operator-attested dedicated preauthenticated writable folder session. 128-bit random suffix generated inside plugin, SHA/length and independent readback. NOT atomic create-only, NOT WORM, no real account collision or permission qualification. Candidate only; actual provider account acceptance pending."
     },
     {
       "id": "proton-drive",
@@ -863,20 +759,7 @@
       "static_execution_removed": true,
       "module": "rust/plugins/proton-drive",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux local admin signed B-In/B-Out/R-In/R-Out, bounded exact objects (read 8 MiB; write 8 MiB maximum), independent SHA/length and age. Official SDK CLI, dedicated preauthenticated OS secret store, RAM cache/staging. Content-addressed upload with file/folder conflict skip and exact SHA readback; receipt confirms content present, not newly created or atomic exclusion. No replacement requested. Candidate only; actual provider account acceptance pending.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "b-out",
-          "r-in",
-          "r-out"
-        ],
-        "basis": "unit_guard",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852718,
-        "job_id": 146111495123,
-        "production_qualified": false
-      }
+      "dynamic_scope": "Linux local admin signed B-In/B-Out/R-In/R-Out, bounded exact objects (read 8 MiB; write 8 MiB maximum), independent SHA/length and age. Official SDK CLI, dedicated preauthenticated OS secret store, RAM cache/staging. Content-addressed upload with file/folder conflict skip and exact SHA readback; receipt confirms content present, not newly created or atomic exclusion. No replacement requested. Candidate only; actual provider account acceptance pending."
     },
     {
       "id": "kdrive",
@@ -891,20 +774,7 @@
       "static_execution_removed": true,
       "module": "rust/plugins/kdrive",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Independent signed Linux kDrive WebDAV exact-file candidate. Numeric drive ID bound to canonical Infomaniak HTTPS folder; private per-role app password, strong ETag, exact SHA256/size, age, generic DAV locking and create-only readback. 8/16 MiB. Real account, server lock semantics and account entitlement pending. No static execution.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "b-out",
-          "r-in",
-          "r-out"
-        ],
-        "basis": "signed_boundary",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852767,
-        "job_id": 146111495779,
-        "production_qualified": false
-      }
+      "dynamic_scope": "Independent signed Linux kDrive WebDAV exact-file candidate. Numeric drive ID bound to canonical Infomaniak HTTPS folder; private per-role app password, strong ETag, exact SHA256/size, age, generic DAV locking and create-only readback. 8/16 MiB. Real account, server lock semantics and account entitlement pending. No static execution."
     },
     {
       "id": "storj-native",
@@ -919,20 +789,7 @@
       "static_execution_removed": true,
       "module": "rust/plugins/storj-native",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux local admin signed B-In/B-Out/R-In/R-Out, bounded exact objects (read 8 MiB; write 8 MiB maximum), independent SHA/length and age. Native Uplink copy with a temporary RAM-only derived grant scoped to object prefix, disallow deletes and lists, short lifetime, readback; actual satellite duplicate race and bucket versioning behavior unqualified. Candidate only; actual provider account acceptance pending.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "b-out",
-          "r-in",
-          "r-out"
-        ],
-        "basis": "unit_guard",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852718,
-        "job_id": 146111495123,
-        "production_qualified": false
-      }
+      "dynamic_scope": "Linux local admin signed B-In/B-Out/R-In/R-Out, bounded exact objects (read 8 MiB; write 8 MiB maximum), independent SHA/length and age. Native Uplink copy with a temporary RAM-only derived grant scoped to object prefix, disallow deletes and lists, short lifetime, readback; actual satellite duplicate race and bucket versioning behavior unqualified. Candidate only; actual provider account acceptance pending."
     },
     {
       "id": "sia",
@@ -947,20 +804,7 @@
       "static_execution_removed": true,
       "module": "rust/plugins/sia",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux local admin signed B-In/B-Out/R-In/R-Out, exact bounded object <=8 MiB, SHA/length, age and create-only local recovery. Native renterd v2 GET or official Sia Foundation s3d GET; B-Out/R-Out through official s3d conditional PUT, distinct exact short-lived SigV4 capabilities from private files, If-None-Match signed, exact ETag/SHA/length readback. Not a claim of native renterd conditional upload, live s3d and decentralized network acceptance pending. Candidate only; actual provider account acceptance pending.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "b-out",
-          "r-in",
-          "r-out"
-        ],
-        "basis": "unit_guard",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852718,
-        "job_id": 146111495123,
-        "production_qualified": false
-      }
+      "dynamic_scope": "Linux local admin signed B-In/B-Out/R-In/R-Out, exact bounded object <=8 MiB, SHA/length, age and create-only local recovery. Native renterd v2 GET or official Sia Foundation s3d GET; B-Out/R-Out through official s3d conditional PUT, distinct exact short-lived SigV4 capabilities from private files, If-None-Match signed, exact ETag/SHA/length readback. Not a claim of native renterd conditional upload, live s3d and decentralized network acceptance pending. Candidate only; actual provider account acceptance pending."
     },
     {
       "id": "removable",
@@ -1036,20 +880,7 @@
       "static_execution_removed": true,
       "module": "rust/plugins/beegfs",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "b-out",
-          "r-in",
-          "r-out"
-        ],
-        "basis": "signed_boundary",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852767,
-        "job_id": 146111495801,
-        "production_qualified": false
-      }
+      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim."
     },
     {
       "id": "orangefs",
@@ -1064,20 +895,7 @@
       "static_execution_removed": true,
       "module": "rust/plugins/orangefs",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "b-out",
-          "r-in",
-          "r-out"
-        ],
-        "basis": "signed_boundary",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852767,
-        "job_id": 146111495801,
-        "production_qualified": false
-      }
+      "dynamic_scope": "Linux exact source/type/mount ID, read-only attested single file, 8 MiB plaintext / 16 MiB ciphertext, pinned digest, explicit create-only target and independent readback. Real provider qualification pending; no full-tree or metadata claim."
     },
     {
       "id": "daos",
@@ -1092,20 +910,7 @@
       "static_execution_removed": true,
       "module": "rust/plugins/daos",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux exact pre-mounted file, distinct role profile, pinned mount ID, source/type, RO/RW, 8/16 MiB, SHA256, age, exclusive create and independent readback. DAOS dfuse (fuse.daos, source dfuse); native pool/container UUID API and snapshots not included. Genuine provider acceptance pending.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "b-out",
-          "r-in",
-          "r-out"
-        ],
-        "basis": "signed_boundary",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852767,
-        "job_id": 146111495801,
-        "production_qualified": false
-      }
+      "dynamic_scope": "Linux exact pre-mounted file, distinct role profile, pinned mount ID, source/type, RO/RW, 8/16 MiB, SHA256, age, exclusive create and independent readback. DAOS dfuse (fuse.daos, source dfuse); native pool/container UUID API and snapshots not included. Genuine provider acceptance pending."
     },
     {
       "id": "xrootd",
@@ -1120,20 +925,7 @@
       "static_execution_removed": true,
       "module": "rust/plugins/xrootd",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux exact pre-mounted file, distinct role profile, pinned mount ID, source/type, RO/RW, 8/16 MiB, SHA256, age, exclusive create and independent readback. EOS explicit FUSE subtype and host:/eos namespace only; generic FUSE, direct XRootD protocol, SciTokens/X.509 orchestration not included; actual subtype and exclusive-create semantics require field qualification. Genuine provider acceptance pending.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "b-out",
-          "r-in",
-          "r-out"
-        ],
-        "basis": "signed_boundary",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852767,
-        "job_id": 146111495801,
-        "production_qualified": false
-      }
+      "dynamic_scope": "Linux exact pre-mounted file, distinct role profile, pinned mount ID, source/type, RO/RW, 8/16 MiB, SHA256, age, exclusive create and independent readback. EOS explicit FUSE subtype and host:/eos namespace only; generic FUSE, direct XRootD protocol, SciTokens/X.509 orchestration not included; actual subtype and exclusive-create semantics require field qualification. Genuine provider acceptance pending."
     },
     {
       "id": "dcache",
@@ -1148,20 +940,7 @@
       "static_execution_removed": true,
       "module": "rust/plugins/dcache",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux independent dynamic candidate, operator-attested dCache NFSv4.1 door FQDN and exact dedicated export; kernel nfs4, vers=4.1, hard, sec=krb5p and role/mount ID pinned. Flat exact regular file, 8 MiB plaintext /16 MiB ciphertext, age, pinned SHA256 and independent readback; create-only outputs. No direct XRootD/WebDAV, server-product attestation, tape/namespace/ACL orchestration or real dCache field acceptance. Native server exclusive-create semantics and pNFS/Kerberos field pending. r367 dynamic module contract 47377400928 PASS on six OS/CPU build targets; mounted-family negative fixture job 145196039603 PASS. No real dCache field test.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "b-out",
-          "r-in",
-          "r-out"
-        ],
-        "basis": "signed_boundary",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852767,
-        "job_id": 146111495801,
-        "production_qualified": false
-      }
+      "dynamic_scope": "Linux independent dynamic candidate, operator-attested dCache NFSv4.1 door FQDN and exact dedicated export; kernel nfs4, vers=4.1, hard, sec=krb5p and role/mount ID pinned. Flat exact regular file, 8 MiB plaintext /16 MiB ciphertext, age, pinned SHA256 and independent readback; create-only outputs. No direct XRootD/WebDAV, server-product attestation, tape/namespace/ACL orchestration or real dCache field acceptance. Native server exclusive-create semantics and pNFS/Kerberos field pending. r367 dynamic module contract 47377400928 PASS on six OS/CPU build targets; mounted-family negative fixture job 145196039603 PASS. No real dCache field test."
     },
     {
       "id": "optical-rdx",
@@ -1226,18 +1005,7 @@
       "static_execution_removed": true,
       "module": "rust/plugins/mssql",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .bak artifact, <=8 MiB, independent SHA/length, bounded structural inspection, nonswappable RAM, age and create-only file handoff: private operator-produced SQL Server MTF .bak, signature only, no RESTORE VERIFYONLY, full/diff/log chain or live instance. No real service qualification.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "basis": "signed_artifact_handoff",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852551,
-        "job_id": 146111494564,
-        "production_qualified": false
-      }
+      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .bak artifact, <=8 MiB, independent SHA/length, bounded structural inspection, nonswappable RAM, age and create-only file handoff: private operator-produced SQL Server MTF .bak, signature only, no RESTORE VERIFYONLY, full/diff/log chain or live instance. No real service qualification."
     },
     {
       "id": "sqlite",
@@ -1277,18 +1045,7 @@
       "module": "rust/plugins/opensearch",
       "dynamic_field_evidence": null,
       "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: quiesced filesystem snapshot repository TAR: index.latest, index-N, indices tree; no repository creation or live restore. No full service qualification.",
-      "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "basis": "signed_artifact_handoff",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852460,
-        "job_id": 146111494291,
-        "production_qualified": false
-      }
+      "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification."
     },
     {
       "id": "cassandra",
@@ -1302,18 +1059,7 @@
       "module": "rust/plugins/cassandra",
       "dynamic_field_evidence": null,
       "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: single-table SSTable TAR with schema.cql and paired Data.db/Statistics.db; no SSTable contents or topology verification. No full service qualification.",
-      "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "basis": "signed_artifact_handoff",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852460,
-        "job_id": 146111494291,
-        "production_qualified": false
-      }
+      "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification."
     },
     {
       "id": "clickhouse",
@@ -1342,18 +1088,7 @@
       "module": "rust/plugins/influxdb",
       "dynamic_field_evidence": null,
       "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: InfluxDB 2 backup directory TAR, JSON manifest and gzip payload; no nested inspection. No full service qualification.",
-      "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "basis": "signed_artifact_handoff",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852460,
-        "job_id": 146111494291,
-        "production_qualified": false
-      }
+      "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification."
     },
     {
       "id": "ldap",
@@ -1379,18 +1114,7 @@
       "static_execution_removed": true,
       "module": "rust/plugins/ad",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, independent SHA/length, bounded structural inspection, nonswappable RAM, age and create-only file handoff: operator-produced Samba AD domain backup TAR with backup.txt, private/sam.ldb and etc/smb.conf, structural inspection only; no Windows system state or domain restore. No real service qualification.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "basis": "signed_artifact_handoff",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852551,
-        "job_id": 146111494564,
-        "production_qualified": false
-      }
+      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, independent SHA/length, bounded structural inspection, nonswappable RAM, age and create-only file handoff: operator-produced Samba AD domain backup TAR with backup.txt, private/sam.ldb and etc/smb.conf, structural inspection only; no Windows system state or domain restore. No real service qualification."
     },
     {
       "id": "openstack",
@@ -1447,18 +1171,7 @@
       "module": "rust/plugins/xen",
       "dynamic_field_evidence": null,
       "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: offline XVA TAR with ova.xml and Ref:N chunks; no XAPI or live VM import. No full service qualification.",
-      "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "basis": "signed_artifact_handoff",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852460,
-        "job_id": 146111494291,
-        "production_qualified": false
-      }
+      "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification."
     },
     {
       "id": "container",
@@ -1502,18 +1215,7 @@
       "module": "rust/plugins/gitlab",
       "dynamic_field_evidence": null,
       "dynamic_scope": "Linux exact pre-produced operator-attested quiesced GitLab uncompressed backup TAR, private file <=8 MiB, bounded regular file/directory entries, backup_information.yml and db/database.sql.gz presence, no extraction or nested archive validation, exact SHA/age; R-Out new TAR handoff. Synthetic layout lab only; service restore, registry/artifacts and secrets unqualified.",
-      "native_contract_evidence": "Exact r378 47409643949 all six OS/CPU builds PASS; 47409643998/145309394302 synthetic archive and hardened routes PASS, not genuine forge field evidence.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "basis": "signed_artifact_handoff",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852517,
-        "job_id": 146111494489,
-        "production_qualified": false
-      }
+      "native_contract_evidence": "Exact r378 47409643949 all six OS/CPU builds PASS; 47409643998/145309394302 synthetic archive and hardened routes PASS, not genuine forge field evidence."
     },
     {
       "id": "gitea",
@@ -1527,18 +1229,7 @@
       "module": "rust/plugins/gitea",
       "dynamic_field_evidence": null,
       "dynamic_scope": "Linux exact pre-produced operator-attested quiesced Gitea dump ZIP, private file <=8 MiB, bounded ZIP structure/member count/expanded bytes, gitea-db.sql and repos members, no extraction, exact SHA/age; R-Out new ZIP handoff, external restore required. Synthetic layout lab only, Forgejo and genuine service DR unqualified.",
-      "native_contract_evidence": "Exact r378 47409643949 all six OS/CPU builds PASS; 47409643998/145309394626 synthetic archive and hardened routes PASS, not genuine forge field evidence.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "basis": "signed_artifact_handoff",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852517,
-        "job_id": 146111494544,
-        "production_qualified": false
-      }
+      "native_contract_evidence": "Exact r378 47409643949 all six OS/CPU builds PASS; 47409643998/145309394626 synthetic archive and hardened routes PASS, not genuine forge field evidence."
     },
     {
       "id": "bitbucket",
@@ -1566,18 +1257,7 @@
       "static_execution_removed": true,
       "module": "rust/plugins/m365",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .pst artifact, <=8 MiB, independent SHA/length, bounded structural inspection, nonswappable RAM, age and create-only file handoff: operator-produced Outlook/Exchange PST, bounded header signature only, no Graph API, Teams, SharePoint or mailbox import. No real service qualification.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "basis": "signed_artifact_handoff",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852551,
-        "job_id": 146111494564,
-        "production_qualified": false
-      }
+      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .pst artifact, <=8 MiB, independent SHA/length, bounded structural inspection, nonswappable RAM, age and create-only file handoff: operator-produced Outlook/Exchange PST, bounded header signature only, no Graph API, Teams, SharePoint or mailbox import. No real service qualification."
     },
     {
       "id": "gworkspace",
@@ -1590,18 +1270,7 @@
       "static_execution_removed": true,
       "module": "rust/plugins/gworkspace",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, independent SHA/length, bounded structural inspection, nonswappable RAM, age and create-only file handoff: operator-produced Google Takeout TAR with Drive/Mail/Calendar content path, no API, permissions or item restoration. No real service qualification.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "basis": "signed_artifact_handoff",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852551,
-        "job_id": 146111494564,
-        "production_qualified": false
-      }
+      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, independent SHA/length, bounded structural inspection, nonswappable RAM, age and create-only file handoff: operator-produced Google Takeout TAR with Drive/Mail/Calendar content path, no API, permissions or item restoration. No real service qualification."
     },
     {
       "id": "imap",
@@ -1629,18 +1298,7 @@
       "static_execution_removed": true,
       "module": "rust/plugins/cmis",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, independent SHA/length, bounded structural inspection, nonswappable RAM, age and create-only file handoff: operator-created single document TAR envelope, CMIS Browser Binding property-shaped JSON, content.bin independently digest/length pinned, no repository API or native universal archive claim. No real service qualification.",
-      "experimental_preview": {
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "basis": "signed_artifact_handoff",
-        "source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
-        "run_id": 47658852551,
-        "job_id": 146111494564,
-        "production_qualified": false
-      }
+      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, independent SHA/length, bounded structural inspection, nonswappable RAM, age and create-only file handoff: operator-created single document TAR envelope, CMIS Browser Binding property-shaped JSON, content.bin independently digest/length pinned, no repository API or native universal archive claim. No real service qualification."
     },
     {
       "id": "restic-borg-import",

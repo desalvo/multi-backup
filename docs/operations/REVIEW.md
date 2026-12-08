@@ -218,3 +218,7 @@ EN/IT: historical static WORM API symbols return a retirement error; only explic
 ## r489 — guarded live PostgreSQL acceptance / collaudo PostgreSQL con broker firmato
 
 EN/IT: migrate relocated POSIX and concurrent endpoint-rate positive tests to the actual signed router, using a disposable independently installed module, private local-directory profiles, exact digest, real lease callbacks and authenticated store IDs. Existing positive assertions retained; CI result pending. No static fallback.
+
+## r490 — synchronized Preview quarantine / quarantena Preview sincronizzata
+
+EN/IT: remove the 28 obsolete cross-manifest labels; historical evidence is only reconstructed in regression fixtures, never current qualification. Strict source and consistency validators remain unchanged.
