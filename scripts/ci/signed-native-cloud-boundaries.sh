@@ -110,3 +110,21 @@ for verb in dropbox-upload dropbox-backup dropbox-restore-pinned;do
  if env -u MULTI_BACKUP_DROPBOX_ARCHIVE_WRITER_CONFIG -u MULTI_BACKUP_DROPBOX_ARCHIVE_RECOVERY_CONFIG MULTI_BACKUP_DROPBOX_TOKEN=synthetic-not-a-token "$CLI" plugins "$verb" "${old[@]}" > "$W/alias-out" 2> "$W/alias-error";then echo "FAIL legacy Dropbox fallback $verb";exit 1;fi
  grep -F 'Signed Dropbox archive provision required' "$W/alias-error" >/dev/null
 done
+
+# Retired exact-file aliases must deny before even opening a legacy config or
+# invoking rclone. A sentinel executable detects any accidental fallback.
+mkdir -m 700 "$W/no-fallback-bin"
+cat > "$W/no-fallback-bin/rclone" <<'SH'
+#!/bin/sh
+: > "$MB_RCLONE_SENTINEL"
+exit 97
+SH
+chmod 700 "$W/no-fallback-bin/rclone"
+for id in google-drive onedrive dropbox box icloud;do
+ for verb in cloud-file-import cloud-file-upload cloud-file-recover;do
+  if PATH="$W/no-fallback-bin:$PATH" MB_RCLONE_SENTINEL="$W/rclone-called" "$CLI" plugins "$verb" --provider "$id" --config "$W/never-config" --expected-sha256 "$(printf '%064d' 0)" --json > "$W/alias-out" 2> "$W/alias-error";then echo "FAIL retired exact-file fallback $id $verb";exit 1;fi
+  grep -F 'Static cloud exact-file execution retired' "$W/alias-error" >/dev/null
+  test ! -e "$W/rclone-called"
+ done
+done
+echo 'PASS retired static exact-file aliases for five providers'

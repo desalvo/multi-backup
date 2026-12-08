@@ -1,3 +1,9 @@
+## r503 — retire remaining native cloud exact-file CLI fallback
+
+- Google Drive, OneDrive, Dropbox, Box and iCloud exact-file import/upload/recovery aliases now deny legacy rclone configuration before reading it; signed exact-object aliases remain supported (iCloud read-only admission). HDFS and unrelated legacy paths are unchanged. Remove obsolete exact-file command help.
+- Extend installed signed cloud contract with 15 explicit denial cases, missing config and sentinel rclone; update historical r241 synthetic Drive/Graph CLI expectations. This does not substitute for real provider acceptance. Generic explorer/mount, portable bundle recovery and separate iCloud legacy paths still require migration.
+- r502: 15 observed workflows succeeded, including signed cloud, integrated r423, documentation and Rust focused. r503 exact-head CI pending. No bridge or qualification promotion: 82/90 static-free, 280/284 admitted roles. No RC.
+
 ## r502 — retire native ambient Dropbox archive execution
 
 - Route native dropbox-upload, dropbox-backup and dropbox-restore-pinned compatibility aliases through the exact digest-pinned signed module; remove legacy network client, ambient token discovery and static upload/recovery bodies. Separate private writer/recovery provision with explicit identity, source/target or destination parent, deadline and rate. Preserve historical receipt schema and archive format; require complete returned proof. Add CLI no-fallback tests with synthetic ambient token.

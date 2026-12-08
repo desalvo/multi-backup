@@ -1470,3 +1470,10 @@ Merged #75 after 47074449593 passed all six jobs. r255 candidate scopes PBS READ
 
 ### r255 continued — release documentation and PBS VM input
 Fixed runner-dependent PBS certificate CN using deterministic local FQDN and no DNS search. Actual PBS VM image B-In and offline restore passed 47083984761 along with host ciphertext B-Out/R-In; new catalog promotes only three roles, R-Out planned. CI 47083984761 manuals passed 70+23 pages per language, 12 screenshot captures and 9 negative/positive release assembly tests; Ceph cancelled by later pushes, aggregate not qualified. Production CI now requires source-bound operational-documentation job and build-rust-release collects four verified same-run PDF assets and manifests. Canonical main PDFs not yet replaced. r256 branch feature/r256-maintained-time is stacked on earlier r255 checkpoint, replaces core chrono via time 0.3.55 with wire-format regression tests; lockfiles pending CI 47084649385, server OIDC and GUI dependency advisories unresolved. r254 Linux restricted workers and six-platform functional tests PASS on 47078706624, security red; no production dynamic dispatch. No stable release or waiver.
+
+## r503 — retire remaining native cloud exact-file CLI fallback
+
+- Google Drive, OneDrive, Dropbox, Box and iCloud exact-file import/upload/recovery aliases now deny legacy rclone configuration before reading it; signed exact-object aliases remain supported (iCloud read-only admission). HDFS and unrelated legacy paths are unchanged. Remove obsolete exact-file command help.
+- Extend installed signed cloud contract with 15 explicit denial cases, missing config and sentinel rclone; update historical r241 synthetic Drive/Graph CLI expectations. This does not substitute for real provider acceptance. Generic explorer/mount, portable bundle recovery and separate iCloud legacy paths still require migration.
+- r502: 15 observed workflows succeeded, including signed cloud, integrated r423, documentation and Rust focused. r503 exact-head CI pending. No bridge or qualification promotion: 82/90 static-free, 280/284 admitted roles. No RC.
+

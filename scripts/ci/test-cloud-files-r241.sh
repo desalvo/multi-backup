@@ -124,10 +124,16 @@ else:
 PY
 chmod 700 "$work/bin/rclone"
 export PATH="$work/bin:$PATH"
-roundtrip google-drive
-roundtrip onedrive
+# The previous synthetic Drive/Graph roundtrip exercised the retired CLI
+# route, not a genuine vendor account. Test deliberate denial instead.
+for provider in google-drive onedrive;do
+  for verb in cloud-file-import cloud-file-upload cloud-file-recover;do
+    if "$cli" plugins "$verb" --config "$cfg" --provider "$provider" --expected-sha256 "$hash" --json > "$work/retired-out" 2> "$work/retired-error";then exit 1;fi
+    grep -F 'Static cloud exact-file execution retired' "$work/retired-error" >/dev/null
+  done
+done
 sed 's,https://localhost,http://localhost,g' "$cfg" > "$work/private/unsafe.conf"
 if "$cli" plugins cloud-file-import --config "$work/private/unsafe.conf" --provider owncloud --path source.bin \
   --recipient "$recipient" --expected-sha256 "$hash" --destination "$work/private/insecure.age" >/dev/null 2>&1;then exit 1;fi
 test ! -e "$work/private/insecure.age"
-echo 'PASS retired vendor fallback denial and synthetic Drive/Graph; genuine vendor acceptance is separate'
+echo 'PASS retired vendor fallback denial and retired Drive/Graph aliases; genuine vendor acceptance is separate'
