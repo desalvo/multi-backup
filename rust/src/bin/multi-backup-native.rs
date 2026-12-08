@@ -2,7 +2,7 @@
 //! the primary development path; Python data migration is optional.
 #[cfg(target_os="linux")]
 use multi_backup_core::{block_archive, pbs_native};
-use multi_backup_core::{portable, chunk_store, archive, archive_management, checkpoint_audit, dropbox_client, dropbox_hash, icloud_drive, cloud_drive, github_client, journal, remote_restore, updater, vault, local_vault_broker::LocalVault, plugins, virtualization_inventory, hypervisor_inventory, vmware_ovf, ovirt_imageio, mounted_output, ssh_input, ssh_output, rbd_native, fs_metadata_archive, backup_chain, account_restore, scheduler, afs_volume, execution_policy::ExecutionLimits};
+use multi_backup_core::{portable, chunk_store, archive, archive_management, checkpoint_audit, dropbox_client, dropbox_hash, cloud_drive, github_client, journal, remote_restore, updater, vault, local_vault_broker::LocalVault, plugins, virtualization_inventory, hypervisor_inventory, vmware_ovf, ovirt_imageio, mounted_output, ssh_input, ssh_output, rbd_native, fs_metadata_archive, backup_chain, account_restore, scheduler, afs_volume, execution_policy::ExecutionLimits};
 use zeroize::Zeroizing;
 use std::io::{self, Read};
 use std::{collections::BTreeMap, env, path::{Path,Component}, process};
@@ -44,8 +44,6 @@ fn usage() -> &'static str {
        multi-backup-native plugins cloud-upload --config PRIVATE_RCLONE.conf --provider PROVIDER --directory PATH --file EXISTING_LOCAL_FILE [--json] (create unique new file, <=8MiB)
        multi-backup-native plugins cloud-delete --config PRIVATE_RCLONE.conf --provider PROVIDER --path EXACT_FILE --expected-sha256 SHA256 --confirm DELETE:PROVIDER:PATH [--json] (explicit destructive operation)
        multi-backup-native plugins cloud-mount --config PRIVATE_RCLONE.conf --provider PROVIDER --mountpoint EMPTY_DIR [--access ro|rw] [--confirm-rw EXACT_PROVIDER] (foreground FUSE/WinFsp; RO by default)
-       multi-backup-native plugins icloud-import --config PRIVATE_RCLONE.conf --remote icloud:path/file --recipient age1PUBLIC --expected-sha256 SHA256 --destination NEW.age [--max-bytes N] [--json] (B-In single pinned iCloud Drive file; age stream)
-       multi-backup-native plugins icloud-upload --config PRIVATE_RCLONE.conf --remote-parent icloud:NewBackup --archive VERIFIED.age --identity AGE_PRIVATE --expected-sha256 SHA256 [--max-bytes N] [--json] (B-Out unique encrypted object + remote SHA256 readback; PREVIEW)
        multi-backup-native plugins dropbox-restore-pinned --receipt OWNER_ONLY.json --identity AGE_KEY --destination NEW_DIR [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins dropbox-upload --archive VERIFIED.tar.gz.age --remote-path /New/Archive.tar.gz.age [--json] (B-Out Dropbox: create-only encrypted upload)\n\
        multi-backup-native plugins dropbox-backup --source LOCAL_DIR --remote-path /New/Archive.tar.gz.age --recipient AGE_PUBLIC [--json] (B-Out encrypted, no plaintext archive)\n\
@@ -1013,29 +1011,7 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
         return Ok(());
     }
     if family=="plugins" && matches!(command,"icloud-import"|"icloud-upload"){
-        if password_stdin {return Err("iCloud rclone Apple authentication uses an external owner-only config; no passwords on CLI".into());}
-        let cap:u64=flags.get("--max-bytes").copied().unwrap_or("8589934592").parse()?;
-        let config=Path::new(required(&flags,"--config")?);
-        let expected=required(&flags,"--expected-sha256")?;
-        let receipt=if command=="icloud-import" {
-            accepted(&flags,&["--config","--remote","--recipient","--expected-sha256",
-                              "--destination","--max-bytes"])?;
-            let _=plugins::plan(plugins::Mode::Backup,"icloud","posix")?;
-            icloud_drive::import_file(config,required(&flags,"--remote")?,
-                required(&flags,"--recipient")?,expected,
-                Path::new(required(&flags,"--destination")?),cap)?
-        } else {
-            accepted(&flags,&["--config","--remote-parent","--archive","--identity",
-                              "--expected-sha256","--max-bytes"])?;
-            let _=plugins::plan(plugins::Mode::Backup,"posix","icloud")?;
-            icloud_drive::upload_ciphertext(config,required(&flags,"--remote-parent")?,
-                Path::new(required(&flags,"--archive")?),
-                Path::new(required(&flags,"--identity")?),expected,cap)?
-        };
-        if json {println!("{}",serde_json::to_string_pretty(&receipt)?);}
-        else{println!("iCloud Drive {} preview verified: {}",
-            receipt["direction"],receipt["ciphertext_sha256"]);}
-        return Ok(());
+        return Err("Static iCloud execution retired; use signed cloud-file-import or cloud-file-recover; iCloud write roles are not admitted".into());
     }
     if family=="plugins" && command=="dropbox-restore-pinned" {
         if password_stdin{return Err("Dropbox pinned recovery requires explicit age identity and signed recovery provision".into());}

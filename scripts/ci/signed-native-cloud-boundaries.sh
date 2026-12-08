@@ -128,3 +128,10 @@ for id in google-drive onedrive dropbox box icloud;do
  done
 done
 echo 'PASS retired static exact-file aliases for five providers'
+
+# Historical iCloud verb family must not bypass read-only signed admission.
+for verb in icloud-import icloud-upload;do
+ if PATH="$W/no-fallback-bin:$PATH" MB_RCLONE_SENTINEL="$W/rclone-called" "$CLI" plugins "$verb" --config "$W/never-config" --json > "$W/alias-out" 2> "$W/alias-error";then echo "FAIL retired iCloud verb $verb";exit 1;fi
+ grep -F 'Static iCloud execution retired' "$W/alias-error" >/dev/null
+ test ! -e "$W/rclone-called"
+done

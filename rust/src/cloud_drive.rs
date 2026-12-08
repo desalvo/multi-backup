@@ -272,7 +272,7 @@ pub fn mount_foreground(config:&Path,id:&str,mountpoint:&Path,read_write:bool)->
 fn backup_config(config:&Path,id:&str)->Result<()> {
     // These are backup-only remotes, not raw cloud GUI/delete/mount providers.
     let p=match id{
-        "box"=>return Err(error("Box backup tasks require an authorized signed native plugin")),
+        "google-drive"|"onedrive"|"dropbox"|"box"|"icloud"=>return Err(error("Static cloud exact-file execution retired; authorized signed native plugin required")),
         "hdfs"=>Provider{id:"hdfs",kind:"hdfs",vendor:None},
         "alfresco"=>return Err(error("Alfresco backup tasks require an authorized signed native plugin")),
         _=>provider(id)?,
@@ -628,6 +628,20 @@ mod tests {
         fs::write(&file,"[alfresco]\ntype=webdav\nvendor=other\nurl=https://localhost/alfresco/webdav\n").unwrap();
         assert!(backup_config(&file,"alfresco").is_err());
         assert!(check_config(&file,"alfresco").is_err());
+    }
+    #[test]
+    fn signed_cloud_exact_file_core_denies_before_any_path_access(){
+        let t=tempfile::tempdir().unwrap();
+        let missing=t.path().join("never-config");
+        let dest=t.path().join("never.age");
+        for id in ["google-drive","onedrive","dropbox","box","icloud"]{
+            for result in [backup_import(&missing,id,"source","invalid","invalid",&dest,0),
+                           backup_upload(&missing,id,"parent",&missing,&missing,"invalid",0),
+                           backup_recover(&missing,id,"source",&missing,"invalid",&dest,0)]{
+                assert!(result.unwrap_err().to_string().contains("Static cloud exact-file execution retired"));
+            }
+            assert!(!dest.exists());
+        }
     }
     #[test]
     fn delete_confirmation_never_accepts_implicit_wildcards(){

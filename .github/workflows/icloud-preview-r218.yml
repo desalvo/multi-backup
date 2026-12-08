@@ -1,4 +1,4 @@
-name: Multi Backup r218 - optional iCloud Drive B-In B-Out encrypted preview
+name: Multi Backup r218 - historical iCloud no-fallback contract
 on:
   push:
     branches: ["feature/r218-mobile-clients"]
@@ -32,10 +32,10 @@ jobs:
           set -euo pipefail
           cargo test --manifest-path rust/Cargo.toml icloud -- --nocapture
           cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
-      - name: Real age encryption with synthetic rclone file transport
+      - name: Retired iCloud CLI no-fallback contract
         run: bash scripts/ci/test-icloud-r218.sh
       - name: Record incomplete Apple certification
         if: success()
         run: |
-          echo 'PASS offline Rust and age iCloud commands; Apple 2FA and real iCloud Drive field test NOT performed.' >> "$GITHUB_STEP_SUMMARY"
-          echo 'iCloud remains PREVIEW. This workflow cannot block r217 RC.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'PASS retired iCloud static commands deny; signed read tested separately; no Apple field test.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'iCloud writes remain unadmitted; no RC qualification.' >> "$GITHUB_STEP_SUMMARY"

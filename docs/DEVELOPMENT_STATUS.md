@@ -1,3 +1,9 @@
+## r504 — retire core iCloud transport and cloud exact-file bypass
+
+- Remove static iCloud data-plane execution bodies, ambient subprocess launch, and legacy CLI dispatch. Preserve pure validation and fail-closed public compatibility symbols. B-In/R-In use the signed exact-object aliases; B-Out/R-Out remain unadmitted. No silent fallback.
+- Deny the five migrated exact-file provider families in core backup_import/upload/recover before config or filesystem access; keep HDFS and separate generic explorer/bundle paths unchanged. Add core negative tests for 15 exact-file calls and two iCloud calls, plus sentinel CLI denial. Update obsolete historical iCloud fixture and bilingual operational note. Historical synthetic evidence is not current qualification.
+- r503: all 14 observed exact-head workflows passed. r504 exact-head CI pending; 82/90 static-free, 280/284 admitted roles. No complete cloud bridge promotion, no RC.
+
 ## r503 — retire remaining native cloud exact-file CLI fallback
 
 - Google Drive, OneDrive, Dropbox, Box and iCloud exact-file import/upload/recovery aliases now deny legacy rclone configuration before reading it; signed exact-object aliases remain supported (iCloud read-only admission). HDFS and unrelated legacy paths are unchanged. Remove obsolete exact-file command help.
