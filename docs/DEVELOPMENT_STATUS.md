@@ -1,3 +1,8 @@
+## r501 — signed Dropbox historical archive upload and recovery
+
+- Add independent signed B-Out archive upload and R-In historical recovery operations, explicit role profile, exact account/folder, bounded 32 GiB ciphertext, authenticated age archive, dual SHA256/Dropbox content hash, pinned revision and independent full remote readback. Upload uses 4 MiB create-only session chunks, no ambiguous commit retry; recovery verifies before descriptor-checked new directory publication. Offline negative role/bound tests added.
+- Existing native archive aliases not yet switched; no live account qualification or bridge promotion. 82/90 static-free; 280/284 admitted roles. Exact-head tests pending.
+
 ## r500 — repair exact integrated cloud and qualification regression fixtures
 
 - r499 signed exact-cloud CI and package lifecycle pass; r492 genuine PostgreSQL HA acceptance passes. Integrated r423 failed because the shared signed cloud fixture now requires an iCloud release build; include iCloud in its test/build matrix.

@@ -4,6 +4,10 @@ const PROVIDER:&str="dropbox";
 mod adapter;
 #[cfg(target_os="linux")]
 mod recursive;
+#[cfg(target_os="linux")]
+mod archive_transfer;
+#[cfg(target_os="linux")]
+#[path="../../virtual-storage-common/adapter.rs"]mod publication;
 use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};
 #[no_mangle]pub extern "C" fn multi_backup_plugin_abi()->u32{1}
 #[no_mangle]pub extern "C" fn multi_backup_plugin_probe()->i32{0}
@@ -21,6 +25,7 @@ fn execute(role:u32,body:&[u8])->Result<serde_json::Value,Box<dyn std::error::Er
     {
         let v:serde_json::Value=serde_json::from_slice(body)?;
         if v["operation"]=="dropbox-tree-backup-v1"{return recursive::run(role,body);}
+        if matches!(v["operation"].as_str(),Some("dropbox-archive-recover-v1"|"dropbox-archive-upload-v1")){return archive_transfer::run(role,body);}
     }
     adapter::execute(PROVIDER,role,body)
 }

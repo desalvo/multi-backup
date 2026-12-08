@@ -262,3 +262,7 @@ EN/IT: set MULTI_BACKUP_DROPBOX_TREE_SIGNED_CONFIG to private JSON {module_root,
 ## r500 — integrated regression repair / correzione regressioni integrate
 
 EN/IT: add iCloud to integrated signed cloud test/build; historical archived qualification fixtures are tested with archived hash observations only inside unit tests, real current-source validation remains mandatory. No change to production gate or readiness status.
+
+## r501 — signed historical Dropbox archive / archivio storico Dropbox firmato
+
+EN/IT: typed dropbox-archive-upload-v1 (B-Out) and dropbox-archive-recover-v1 (R-In) require separate role profiles, exact confirmations, private identity, bounded ciphertext, pinned account/folder and revision/content hash/SHA256. Upload is create-only with full independent readback; recovery publishes a new directory only. Old CLI aliases still require migration. No real account qualification.

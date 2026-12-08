@@ -91,3 +91,10 @@ for role in b-out r-in r-out;do
  if mb_task "$role" '{"operation":"dropbox-tree-backup-v1"}' >/dev/null 2>&1;then echo "FAIL recursive Dropbox crossed role";exit 1;fi
 done
 if mb_task b-in '{"operation":"dropbox-tree-backup-v1"}' >/dev/null 2>&1;then echo 'FAIL incomplete recursive Dropbox request';exit 1;fi
+
+# Historical archive transfer operations have independent read/write roles.
+for op in dropbox-archive-upload-v1 dropbox-archive-recover-v1;do
+ for role in b-in b-out r-in r-out;do
+  if mb_task "$role" "$(jq -n --arg op "$op" '{operation:$op}')" >/dev/null 2>&1;then echo "FAIL incomplete Dropbox archive request";exit 1;fi
+ done
+done

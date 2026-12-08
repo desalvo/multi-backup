@@ -146,6 +146,30 @@ impl Client{
         };
         json_response(self.dropbox(endpoint).send_json(body).map_err(|_|"Dropbox listing refused")?)
     }
+    pub(crate) fn archive_dropbox_member(&self,c:&Config,id:&str)->Result<()>{
+        if crate::PROVIDER!="dropbox"||c.provider!="dropbox"{return Err("Dropbox archive module required".into());}
+        self.verify_folder(c,false)?;
+        let _=metadata(self,c,id)?;
+        Ok(())
+    }
+    pub(crate) fn archive_dropbox_target(&self,c:&Config)->Result<String>{
+        if crate::PROVIDER!="dropbox"||c.provider!="dropbox"{return Err("Dropbox archive module required".into());}
+        self.verify_target(c)?;self.dropbox_folder(c)
+    }
+    pub(crate) fn archive_dropbox_upload_chunk(&self,c:&Config,method:&str,args:&Value,data:&[u8])->Result<Value>{
+        if crate::PROVIDER!="dropbox"||c.provider!="dropbox"||!matches!(method,"upload_session/start"|"upload_session/append_v2"|"upload_session/finish")||data.len()>4*1024*1024{
+            return Err("Invalid Dropbox bounded upload session operation".into());
+        }
+        let arg=args.to_string();
+        if !arg.is_ascii()||arg.len()>4096{return Err("Invalid Dropbox session argument".into());}
+        let response=self.agent.post(&format!("https://content.dropboxapi.com/2/files/{method}"))
+            .set("Authorization",self.auth.as_str()).set("Dropbox-API-Arg",&arg)
+            .set("Content-Type","application/octet-stream").send_bytes(data)
+            .map_err(|_|"Dropbox upload rejected or uncertain; inspect remote target before retry")?;
+        if response.status()!=200{return Err("Dropbox upload not confirmed".into());}
+        if method=="upload_session/append_v2"{return Ok(Value::Null);}
+        json_response(response)
+    }
     pub(crate) fn recursive_dropbox_download(&self,c:&Config,id:&str,rev:&str,bytes:u64,hash:&str)->Result<ureq::Response>{
         if crate::PROVIDER!="dropbox"||c.provider!="dropbox"||!file_id(c,id)||!version_token(rev){
             return Err("Invalid exact Dropbox revision".into());

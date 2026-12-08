@@ -231,7 +231,7 @@ pub fn backup_directory_to_dropbox(
 }
 
 
-#[derive(Debug,serde::Deserialize)]
+#[derive(Debug,serde::Deserialize,serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct RecoveryPin {
     pub id:String,pub rev:String,pub bytes:u64,pub sha256:String,pub content_hash:String,
