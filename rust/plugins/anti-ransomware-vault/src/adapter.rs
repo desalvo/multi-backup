@@ -37,6 +37,9 @@ mod linux{
     }
     pub fn run(id:&str,role:u32,body:&[u8])->Result<Value>{
         let value:Value=serde_json::from_slice(body)?;
+        if value["operation"].as_str().is_some_and(|op|op.starts_with("local-vault-")){
+            return crate::local_preview::run(role,body);
+        }
         if value["operation"]=="worm-adopt-receipt-v1"{
             if id!="anti-ransomware-vault"||role!=3{return Err("WORM receipt adoption requires recovery-only role".into());}
             let r:WormAdopt=serde_json::from_slice(body)?;

@@ -167,3 +167,6 @@ if restore_s3 "$HASH" "$TMP/identity" "$CONFIRM"; then echo 'FAIL overwrite'; ex
 s3 get-object --bucket vault-no-lock --key "$FULL_TARGET" "$TMP/r262-current" >/dev/null
 cmp "$TMP/input-old.txt" "$TMP/r262-current"
 echo 'PASS genuine MinIO conditional-create S3 R-Out with pinned version and independent byte readback'
+
+# Exercise local preview through the same independently signed module.
+mb_local_vault_signed_roundtrip

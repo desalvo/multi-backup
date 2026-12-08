@@ -169,3 +169,30 @@ mb_worm_lab_negatives(){
   done
   echo 'PASS signed WORM wrong-role, wrong-profile and missing/altered independent receipt controls'
 }
+
+# Exercise the existing append-only archive format via the signed broker. No
+# network credentials or external WORM claims are used by this local fixture.
+mb_local_vault_signed_roundtrip(){
+  local r="$S3_LAB/local-preview" pub id req out writer reader
+  mkdir -m 700 -p "$r" "$r/vault" "$r/source" "$r/profiles" "$r/keys" "$r/exports"
+  age-keygen -o "$r/keys/identity" >/dev/null 2>&1 || return 1
+  pub=$(age-keygen -y "$r/keys/identity") || return 1
+  printf 'signed local append-only preview fixture\n' > "$r/source/proof.txt"
+  writer="$r/profiles/writer.json";reader="$r/profiles/reader.json"
+  jq -n --arg r "$r/vault" '{provider:"anti-ransomware-vault",access:"local-archive-write",root:$r}' > "$writer"
+  jq -n --arg r "$r/vault" '{provider:"anti-ransomware-vault",access:"local-recovery-read",root:$r}' > "$reader"
+  chmod 600 "$writer" "$reader"
+  req=$(jq -n --arg p "$writer" --arg a "$pub" --arg c "LOCAL-INIT:$r/vault:$pub" '{operation:"local-vault-init-v1",profile:$p,recipient:$a,confirm:$c}')
+  mb_worm_lab_task b-out "$req" | jq -e '.local_append_only_preview and (.external_worm_verified==false) and (.result.external_worm_verified==false)' >/dev/null || return 1
+  req=$(jq -n --arg p "$writer" --arg s "$r/source" --arg c "LOCAL-BACKUP:$r/vault:$r/source" '{operation:"local-vault-backup-v1",profile:$p,source:$s,confirm:$c}')
+  if mb_worm_lab_task r-in "$req" >/dev/null 2>&1;then echo 'FAIL local preview reader invoked backup';return 1;fi
+  out=$(mb_worm_lab_task b-out "$req") || return 1
+  id=$(jq -er 'select(.external_worm_verified==false)|.result.id' <<<"$out") || return 1
+  req=$(jq -n --arg p "$reader" --arg i "$id" --arg k "$r/keys/identity" --arg c "LOCAL-VERIFY:$r/vault:$id:$r/keys/identity" '{operation:"local-vault-verify-v1",profile:$p,id:$i,identity:$k,confirm:$c}')
+  mb_worm_lab_task r-in "$req" | jq -e '.result.files==1 and (.external_worm_verified==false)' >/dev/null || return 1
+  req=$(jq -n --arg p "$reader" --arg i "$id" --arg k "$r/keys/identity" --arg d "$r/exports/new" --arg c "LOCAL-RESTORE:$r/vault:$id:$r/keys/identity:$r/exports/new" '{operation:"local-vault-restore-v1",profile:$p,id:$i,identity:$k,destination:$d,confirm:$c}')
+  mb_worm_lab_task r-in "$req" | jq -e '.local_append_only_preview and (.external_worm_verified==false)' >/dev/null || return 1
+  cmp "$r/source/proof.txt" "$r/exports/new/multi-backup/vault/$id/proof.txt" || return 1
+  if mb_worm_lab_task r-in "$req" >/dev/null 2>&1;then echo 'FAIL local preview overwrite';return 1;fi
+  echo 'PASS signed local append-only preview, independent content restore and no overwrite; no WORM claim'
+}

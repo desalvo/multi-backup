@@ -1,3 +1,9 @@
+## r493 — signed local append-only Vault adapter and real roundtrip
+
+- Add typed Linux local-vault init/backup (b-out), status/list/verify/restore (r-in) to signed anti-ransomware-vault module, using distinct private role profiles, exact scope confirmations, bounded broker execution and create-only descriptor-checked recovery publication. Preserve existing local archive format; no external WORM or root-immune claim.
+- Real signed MinIO workflow additionally runs an independent local encrypted archive roundtrip, content comparison, wrong-role and overwrite denials. Unit tests cover operation/role and malformed request denial. Legacy CLI, desktop and server callers remain until migrated; no bridge count change. Exact-head tests pending.
+- 82/90 static-free, 280/284 admitted roles. No RC.
+
 ## r492 — bounded encrypted PostgreSQL dump pipeline
 
 - Supervise actual pg_dump and age children concurrently under a configurable monotonic deadline (MULTI_BACKUP_DB_DUMP_TIMEOUT_SECONDS, default 300, range 1–1800). Failure, deadline or revoked lease cancels both helpers and denies publishing an incomplete snapshot; no blocking wait after cancellation, bounded cleanup. Age child receives no ambient database/cloud credentials. No plaintext staging.

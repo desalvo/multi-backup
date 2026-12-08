@@ -230,3 +230,7 @@ EN/IT: native S3 execution is signed-only; use dynamic-install and dynamic-execu
 ## r492 — internal DB dump deadline / timeout dump DB interno
 
 EN/IT: MULTI_BACKUP_DB_DUMP_TIMEOUT_SECONDS defaults to 300, range 1–1800. Both actual pg_dump and age subprocesses are supervised concurrently; a failure, deadline or revoked lease aborts before WORM publication. This does not certify cancellation of uninterruptible kernel I/O. Tests pending exact-head CI.
+
+## r493 — signed local preview / preview locale firmata
+
+EN/IT: local-vault-* operations use the existing archive format, private profile {provider:anti-ransomware-vault,access:local-archive-write or local-recovery-read,root:absolute-private-directory}, exact LOCAL-* confirmations and signed broker. Local append-only is not external WORM. Legacy callers still require migration. Exact-head CI pending.
