@@ -423,7 +423,7 @@ def main():
             assert set(scoped_roles) < set(p["roles"]), p
             assert set(scoped_roles) == {"b-in","r-in"}, p
             if p["origin"]=="legacy":
-                assert state == "dynamic_candidate_with_legacy_bridge" and p["id"] in {"icloud","afs"},p
+                assert (p["id"]=="icloud" and state=="dynamic_candidate" and p["static_execution_removed"]) or (p["id"]=="afs" and state=="dynamic_candidate_with_legacy_bridge"),p
                 assert '"icloud"|"afs"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-in"))' in broker
             else:
                 assert state=="dynamic_candidate" and p["id"] in {"mega","sia"},p
@@ -431,7 +431,7 @@ def main():
                 assert {r for r,status in statuses.items() if status!="planned"}==set(scoped_roles),p
         counts[state] += len(scoped_roles)
         if "dynamic_roles" in p:
-            counts["static_pending" if p["origin"]=="legacy" else "planned_dynamic_only"] += len(p["roles"]) - len(scoped_roles)
+            counts["static_pending" if p["origin"]=="legacy" and not p["static_execution_removed"] else "planned_dynamic_only"] += len(p["roles"]) - len(scoped_roles)
         if state == "dynamic_qualified":
             assert p["static_execution_removed"] is True, p
             assert p.get("dynamic_field_evidence"), p

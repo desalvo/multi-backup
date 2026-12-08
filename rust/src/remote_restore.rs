@@ -7,7 +7,6 @@ use std::{
     fs::{self, File},
     io::Read,
     path::Path,
-    process::Command,
     time::Duration,
 };
 use tempfile::TempDir;
@@ -27,12 +26,6 @@ pub fn github_slug(slug: &str) -> RestoreResult<(&str, &str)> {
     }
     Ok((parts[0], parts[1]))
 }
-fn checked_command(command: &str, args: &[&str]) -> RestoreResult<()> {
-    if command != "gh" && command != "git" { return Err(err("Unsupported remote helper")); }
-    let status = Command::new(command).args(args).status()?;
-    if !status.success() { return Err(err("Remote GitHub restore command failed")); }
-    Ok(())
-}
 enum Identity<'a> {
     File(&'a Path),
     Memory(&'a [u8]),
@@ -48,57 +41,8 @@ impl<'a> Identity<'a> {
         Ok(())
     }
 }
-pub fn github_new_repository(archive_path: &Path, identity: &Path,
-                             target: &str, private: bool) -> RestoreResult<String> {
-    github_new_repository_with(archive_path, Identity::File(identity), target, private)
-}
-pub fn github_new_repository_from_memory(archive_path: &Path, secret: &[u8],
-                                         target: &str, private: bool) -> RestoreResult<String> {
-    github_new_repository_with(archive_path, Identity::Memory(secret), target, private)
-}
-fn github_new_repository_with(archive_path: &Path, identity: Identity<'_>,
-                             target: &str, private: bool) -> RestoreResult<String> {
-    github_slug(target)?;
-    let temp = TempDir::new()?;
-    let extracted = temp.path().join("decoded");
-    identity.extract(archive_path, &extracted)?;
-    let mut matches = Vec::new();
-    for found in walkdir::WalkDir::new(&extracted).follow_links(false)
-        .max_depth(12).into_iter().filter_map(Result::ok)
-    {
-        if !found.file_type().is_dir() { continue; }
-        let path = found.path();
-        if path.extension().and_then(|s|s.to_str()) != Some("git") { continue; }
-        if path.parent().and_then(|p|p.file_name()).and_then(|s|s.to_str()) == Some("git") {
-            matches.push(path.to_path_buf());
-        }
-    }
-    if matches.len() != 1 {
-        return Err(err("Authenticated archive must contain exactly one Git bare mirror"));
-    }
-    let git_dir = matches.remove(0);
-    if !git_dir.join("HEAD").is_file() || !git_dir.join("objects").is_dir() {
-        return Err(err("Archive did not contain a complete Git mirror"));
-    }
-    let source = git_dir.to_str().ok_or_else(|| err("Git mirror path is not UTF-8"))?;
-    checked_command("gh", &["auth","status"])?;
-    // gh repo view exits 0 for an existing destination. Refuse any overwrite.
-    if Command::new("gh").args(["repo","view",target,"--json","name"])
-        .output()?.status.success() {
-        return Err(err("Destination GitHub repository already exists"));
-    }
-    checked_command("gh", &[
-        "repo","create",target,
-        if private {"--private"} else {"--public"}
-    ])?;
-    let url = format!("https://github.com/{target}.git");
-    checked_command("gh", &["auth","setup-git"])?;
-    checked_command("git", &["-C",source,"fsck","--full"])?;
-    checked_command("git", &["-C",source,"push","--mirror",&url])?;
-    // Never return success if LFS content exists but could not be pushed.
-    checked_command("git", &["-C",source,"lfs","push","--all",&url])?;
-    Ok(format!("https://github.com/{target}"))
-}
+pub fn github_new_repository(_archive_path:&Path,_identity:&Path,_target:&str,_private:bool)->RestoreResult<String>{Err(err("Static GitHub execution retired; approved signed module required"))}
+pub fn github_new_repository_from_memory(_archive_path:&Path,_secret:&[u8],_target:&str,_private:bool)->RestoreResult<String>{Err(err("Static GitHub execution retired; approved signed module required"))}
 fn dropbox_target(path: &str) -> RestoreResult<()> {
     if !path.starts_with('/') || path.ends_with('/') || path.len() > 1024 ||
         path.contains('\n') || path.contains('\r') ||

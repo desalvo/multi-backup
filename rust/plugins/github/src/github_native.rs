@@ -1,6 +1,6 @@
 //! Signed GitHub execution: only exact per-task scoped credentials; no ambient CLI fallback.
 //! Full-account backup/retention and unscoped restore are not compiled into this adapter.
-use multi_backup_core::archive;
+use multi_backup_core::{archive,archive_management,journal};
 use serde_json::{json,Value};
 use sha2::{Digest,Sha256};
 use std::{fs::{self,File},io::{Read,Write},path::{Path,PathBuf},process::{Command,Stdio},cell::RefCell};
@@ -112,6 +112,223 @@ fn api(endpoint:&str)->GithubResult<Value>{
         return Err(err("Invalid GitHub API path"));
     }
     recovery_gh("GET",endpoint,None)
+}
+
+fn pages(endpoint: &str, collection: Option<&str>, max: usize) -> GithubResult<Vec<Value>> {
+    let mut all = Vec::new();
+    for page in 1..=500 {
+        let separator = if endpoint.contains('?') { '&' } else { '?' };
+        let url = format!("{endpoint}{separator}per_page=100&page={page}");
+        let response = api(&url)?;
+        let values = match collection {
+            Some(name) => response[name].as_array().ok_or_else(|| err("GitHub API collection missing"))?,
+            None => response.as_array().ok_or_else(|| err("GitHub API array missing"))?,
+        };
+        if all.len().saturating_add(values.len()) > max {
+            return Err(err("GitHub resource enumeration exceeded safety limit"));
+        }
+        all.extend(values.iter().cloned());
+        if values.len() < 100 { return Ok(all); }
+        if page==500{return Err(err("GitHub enumeration did not reach a final page"));}
+    }
+    Ok(all)
+}
+fn enforce_snapshot_retention(root: &Path, slug: &str, keep: usize)
+    -> GithubResult<usize>
+{
+    safe_slug(slug)?;
+    if keep == 0 { return Err(err("At least one distinct snapshot must be retained")); }
+    let parent = root.join("repositories").join(slug).join("native-snapshots");
+    if !parent.exists() { return Ok(0); }
+    let mut entries = Vec::new();
+    for item in fs::read_dir(&parent)? {
+        let item = item?;
+        let path = item.path();
+        if !path.to_string_lossy().ends_with(".tar.gz.age") { continue; }
+        let meta = fs::symlink_metadata(&path)?;
+        if !meta.file_type().is_file() {
+            return Err(err("Unsafe repository snapshot in retention catalog"));
+        }
+        entries.push((meta.modified()?, path));
+    }
+    // SystemTime ordering descending; retain the latest complete files.
+    entries.sort_by(|a,b| b.0.cmp(&a.0));
+    if entries.len() <= keep { return Ok(0); }
+    // Preflight ALL older candidates before ANY local deletion. A corrupt
+    // old archive must be preserved for manual recovery, not silently removed.
+    for (_, path) in entries.iter().skip(keep) {
+        verify_existing_archive(path)?;
+        archive_management::plan(root, path)?;
+    }
+    let mut deleted = 0;
+    for (_, path) in entries.iter().skip(keep) {
+        let name = path.file_name().and_then(|n|n.to_str())
+            .ok_or_else(|| err("Invalid snapshot file name"))?;
+        archive_management::delete(root, path, name, false)?;
+        deleted += 1;
+    }
+    Ok(deleted)
+}
+
+fn metadata_for(slug: &str, root: &Path, max_runs: usize) -> GithubResult<Value> {
+    safe_slug(slug)?;
+    let base = root.join("repositories").join(slug);
+    private_dir(&base)?;
+    let repo = api(&format!("/repos/{slug}"))?;
+    json_file(&base.join("repository.json"), &repo)?;
+    let resources: &[(&str, &str)] = &[
+        ("branches","branches"),("tags","tags"),
+        ("releases","releases"),("issues","issues"),
+        ("pulls","pulls"),("actions/workflows","workflows"),
+        ("actions/secrets","secrets_METADATA_ONLY"),
+        ("actions/variables","variables_METADATA_ONLY"),
+    ];
+    let mut status = Vec::new();
+    for (endpoint, name) in resources {
+        // Only read-only metadata endpoints. A 403/404 is recorded as an
+        // explicit omission, not falsified as an empty successful collection.
+        match pages(&format!("/repos/{slug}/{endpoint}"),
+                    if *endpoint=="actions/workflows" {Some("workflows")}
+                    else if *endpoint=="actions/secrets" {Some("secrets")}
+                    else if *endpoint=="actions/variables" {Some("variables")}
+                    else {None}, 100_000) {
+            Ok(items) => {
+                json_file(&base.join(format!("{name}.json")), &json!(items))?;
+                status.push(json!({"resource":name,"ok":true,"count":items.len()}));
+            }
+            Err(_) => status.push(json!({"resource":name,"ok":false,"reason":"API read failed"})),
+        }
+    }
+    let candidates = pages(&format!("/repos/{slug}/actions/runs"), Some("workflow_runs"), 100_000)?;
+    json_file(&base.join("ci-runs-candidates.json"), &json!(candidates))?;
+    let ci_dir = base.join("ci").join("runs");
+    private_dir(&ci_dir)?;
+    let mut archived = 0usize;
+    let mut rejected = Vec::new();
+    let successful=candidates.iter().filter(|r|r["status"]=="completed"&&r["conclusion"]=="success").count();
+    let target = if max_runs == 0 { successful } else { max_runs.min(successful) };
+    for run in &candidates {
+        if archived >= target { break; }
+        if run["status"] != "completed" || run["conclusion"] != "success" {
+            continue;
+        }
+        let Some(id) = run["id"].as_u64() else { continue };
+        let where_to = ci_dir.join(id.to_string());
+        private_dir(&where_to)?;
+        json_file(&where_to.join("run.json"), run)?;
+        // CI download is conservative: never count a run as complete when its
+        // declared artifacts cannot be downloaded. An older run backfills it.
+        let artifacts = api(&format!(
+            "/repos/{slug}/actions/runs/{id}/artifacts?per_page=100"))?;
+        let artifact_count = artifacts["total_count"].as_u64()
+            .ok_or_else(|| err("Actions artifact inventory missing total_count"))?;
+        if artifact_count > 0 {
+            let directory = where_to.join("artifacts");
+            private_dir(&directory)?;
+            let Some(dest) = directory.to_str() else { return Err(err("Invalid CI artifact staging path")); };
+            if run_capture("gh", &["run", "download", &id.to_string(),
+                             "-R", slug, "--dir", dest], None).is_err() {
+                rejected.push(id);
+                continue;
+            }
+        }
+        // Store run metadata for all successful candidates. Logs are
+        // retrieved by a dedicated read-only GitHub API endpoint.
+        // Archive logs directly to disk; never collect arbitrarily large
+        // Actions log ZIPs in Rust process memory.
+        let path = where_to.join("logs.zip");
+        let sink = File::create(&path)?;
+        let status = scoped_command("gh")?
+            .args(["api", &format!("/repos/{slug}/actions/runs/{id}/logs")])
+            .stdin(Stdio::null()).stdout(Stdio::from(sink)).stderr(Stdio::null()).status();
+        if !matches!(status, Ok(s) if s.success()) ||
+           fs::metadata(&path)?.len() == 0 {
+            let _ = fs::remove_file(path);
+            rejected.push(id);
+            continue;
+        }
+        archived += 1;
+    }
+    if archived < target {
+        return Err(err("CI backup shortfall: insufficient verified successful runs"));
+    }
+    let summary = json!({
+        "backend":"github", "repository":slug,
+        "ci_target":target, "ci_complete":archived, "ci_rejected":rejected,
+        "metadata":status
+    });
+    json_file(&base.join("backup_status.json"), &summary)?;
+    Ok(summary)
+}
+
+/// Full-account operation under the same isolated explicit token scope.
+pub fn backup_account_scoped(output:&Path,recipient:&str,identity:&Path,resume:bool,max_runs:usize,user_id:u64,token:&Path)->GithubResult<Value>{
+    if user_id==0||max_runs>100_000||!recipient.starts_with("age1")||recipient.len()<24{return Err(err("Explicit account backup scope required"));}
+    with_scoped_auth(token,||{
+        private_dir(output)?;
+        let me=api("/user")?;
+        if me["id"].as_u64()!=Some(user_id){return Err(err("GitHub backup principal mismatch"));}
+        let login=me["login"].as_str().ok_or("Missing account login")?;
+        let repos=pages("/user/repos?affiliation=owner,collaborator,organization_member",None,5000)?;
+        let mut pinned=std::collections::BTreeMap::new();
+        let mut ids=std::collections::BTreeSet::new();
+        for r in repos{
+            let slug=r["full_name"].as_str().ok_or("Missing repository slug")?;
+            safe_slug(slug)?;
+            let id=r["id"].as_u64().filter(|v|*v>0).ok_or("Missing repository ID")?;
+            if !ids.insert(id)||pinned.insert(slug.to_owned(),id).is_some(){return Err(err("Duplicate GitHub repository identity"));}
+        }
+        if pinned.is_empty(){return Err(err("No GitHub repositories available"));}
+        let config=json!({"recipient":recipient,"source":"github-signed-account-v1","user_id":user_id,"repositories":pinned,"max_runs_per_repo":max_runs});
+        let mut session=journal::Journal::start(&output.join(".state"),&config,!resume,resume)?;
+        let cycle=session.cycle()?.to_owned();
+        let mut outcomes=Vec::new();
+        for (slug,id) in &pinned{
+            let check=||->GithubResult<()>{let v=api(&format!("/repos/{slug}"))?;
+                if v["id"].as_u64()!=Some(*id)||v["full_name"].as_str()!=Some(slug.as_str()){return Err(err("GitHub pinned repository identity changed"));}Ok(())};
+            check()?;
+            let git_step=format!("repo:{slug}:git");let meta_step=format!("repo:{slug}:metadata");
+            if session.done(&git_step)&&session.done(&meta_step){
+                for step in [&git_step,&meta_step]{
+                    let p=session.status()["steps"][step.as_str()]["path"].as_str().ok_or("Missing checkpoint archive")?;
+                    let p=Path::new(p);if !p.starts_with(output){return Err(err("Checkpoint archive outside approved output"));}
+                    verify_existing_archive(p)?;if archive::verify(p,identity)?==0{return Err(err("Empty resumed archive"));}
+                }
+                check()?;outcomes.push(json!({"repository":slug,"repository_id":id,"resumed":true}));continue;
+            }
+            let stage=TempDir::new_in(output)?;
+            let mirror=stage.path().join("git").join(format!("{}.git",slug.rsplit('/').next().unwrap()));
+            private_dir(mirror.parent().ok_or("Missing mirror parent")?)?;
+            checked_clone(slug,&mirror)?;
+            let fp=fingerprint(&mirror)?;
+            let permanent=output.join("repositories").join(slug).join("native-snapshots");private_dir(&permanent)?;
+            let dest=permanent.join(format!("{fp}.tar.gz.age"));
+            if fs::symlink_metadata(&dest).is_err(){archive::create(&stage.path().join("git"),&dest,recipient,&format!("multi-backup/repositories/{slug}/git"))?;}
+            verify_existing_archive(&dest)?;if archive::verify(&dest,identity)?==0{return Err(err("Empty Git archive"));}
+            let meta_stage=TempDir::new_in(output)?;
+            let info=metadata_for(slug,meta_stage.path(),max_runs)?;
+            let meta_dest=output.join("metadata").join("cycles").join(&cycle).join("repositories").join(slug).join("native-metadata.tar.gz.age");
+            private_dir(meta_dest.parent().ok_or("Missing metadata parent")?)?;
+            if fs::symlink_metadata(&meta_dest).is_ok(){
+                // An interrupted unrecorded metadata publication is uncertain.
+                // Keep it intact; require Start instead of silently adopting it.
+                return Err(err("Uncommitted metadata archive exists; preserve and inspect before starting a new cycle"));
+            }
+            archive::create(&meta_stage.path().join("repositories").join(slug),&meta_dest,recipient,&format!("multi-backup/repositories/{slug}"))?;
+            verify_existing_archive(&meta_dest)?;if archive::verify(&meta_dest,identity)?==0{return Err(err("Empty metadata archive"));}
+            check()?;session.record(&git_step,&dest)?;session.record(&meta_step,&meta_dest)?;
+            outcomes.push(json!({"repository":slug,"repository_id":id,"fingerprint":fp,"metadata":info}));
+        }
+        let after=api("/user")?;if after["id"].as_u64()!=Some(user_id){return Err(err("GitHub principal changed"));}
+        let summary=output.join("metadata").join("cycles").join(&cycle).join("native-github-summary.json");
+        let complete=outcomes.iter().all(|v|v["resumed"]!=true&&v["metadata"]["metadata"].as_array().is_some_and(|a|a.iter().all(|r|r["ok"]==true)));
+        let result=json!({"schema":1,"backend":"github","cycle":cycle,"account":login,"account_id":user_id,"repositories":outcomes,"complete":complete,"remote_cleanup":"disabled"});
+        if fs::symlink_metadata(&summary).is_ok(){return Err(err("Uncommitted summary exists; inspect checkpoint"));}
+        json_file(&summary,&result)?;session.record("native-summary",&summary)?;session.finish()?;
+        let mut pruned=0;for slug in pinned.keys(){pruned+=enforce_snapshot_retention(output,slug,5)?;}
+        Ok(json!({"plugin":"github","direction":"b-in","operation":"github-account-backup-v1","backend":"github","account_id":user_id,
+            "cycle":cycle,"repository_count":pinned.len(),"summary":summary,"complete":complete,"encrypted":true,"remote_modified":false,"retention_pruned":pruned}))
+    })
 }
 
 fn json_file(path: &Path, data: &Value) -> GithubResult<()> {

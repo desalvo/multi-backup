@@ -17,12 +17,25 @@ mod linux{
     struct GitImport{profile:PathBuf,output:PathBuf,identity:PathBuf,recipient:String,repository:String,repository_id:u64}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct GitRestore{profile:PathBuf,archive:PathBuf,identity:PathBuf,source:String,target:String,confirm:String}
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct AccountImport{operation:String,profile:PathBuf,output:PathBuf,identity:PathBuf,recipient:String,resume:bool,max_runs:usize,confirm:String}
+    fn account_import(body:&[u8])->Result<Value>{
+        let r:AccountImport=serde_json::from_slice(body)?;
+        if r.operation!="github-account-backup-v1"||r.max_runs>100_000{return Err("Invalid account backup scope".into());}
+        c::private_dir(&r.output)?;secret(&r.identity)?;
+        let p=profile("github",&r.profile,"account-backup-read",&[&r.identity,&r.output])?;
+        let g=git_config(&p,&r.output,&r.identity,&r.profile)?;
+        if r.confirm!=format!("GITHUB-ACCOUNT:{}:{}:{}:{}",g.user_id,r.output.display(),r.recipient,r.max_runs){return Err("Exact account backup confirmation required".into());}
+        github_native::backup_account_scoped(&r.output,&r.recipient,&r.identity,r.resume,r.max_runs,g.user_id,&g.token_file)
+    }
     fn git_config(p:&Path,root:&Path,key:&Path,profile:&Path)->Result<GitConfig>{
         let v:GitConfig=c::profile(p)?;secret(&v.token_file)?;
         disjoint(root,&[p,key,profile,&v.token_file])?;
         if v.user_id==0||v.token_file==key||v.token_file==p||v.token_file==profile{return Err("Separate GitHub authority required".into())}Ok(v)
     }
     pub fn run(id:&str,role:u32,body:&[u8])->Result<Value>{
+        let envelope:Value=serde_json::from_slice(body)?;
+        if envelope["operation"]=="github-account-backup-v1"{if id!="github"||role!=1{return Err("GitHub account backup requires B-In".into());}return account_import(body);}
         match (id,role){
             ("github",1)=>{
                 let r:GitImport=serde_json::from_slice(body)?;

@@ -148,13 +148,13 @@ impl Policy{
 /// Catalog IDs whose entire provider-specific execution path has been removed
 /// from the core. This is intentionally a code allowlist, not a mutable
 /// policy switch. A descriptor retained for documentation is not dispatch.
-pub const MIGRATED_CATALOG_IDS:&[&str]=&["mail-server","tape-library","postgresql","mysql","oracle","alfresco","fc","proxmox","pbs","gpfs","nfs","smb","glusterfs","sshfs","cephfs","lustre","webdav","owncloud","nextcloud","posix","s3","anti-ransomware-vault","hdfs","google-drive","onedrive","dropbox"];
+pub const MIGRATED_CATALOG_IDS:&[&str]=&["mail-server","tape-library","postgresql","mysql","oracle","alfresco","fc","proxmox","pbs","gpfs","nfs","smb","glusterfs","sshfs","cephfs","lustre","webdav","owncloud","nextcloud","posix","s3","anti-ransomware-vault","hdfs","google-drive","onedrive","dropbox","icloud"];
 /// Mounted providers whose provider-specific execution is signed-only.
 pub const SIGNED_ONLY_MOUNTED_IDS:&[&str]=&["gpfs","nfs","smb","glusterfs","sshfs","cephfs","lustre","webdav","posix"];
 pub fn signed_only_mounted(id:&str)->bool{SIGNED_ONLY_MOUNTED_IDS.contains(&id)}
 /// Explicit development-only signed task candidates. They never replace or
 /// fall back to a static dispatch automatically; production gate blocks bridges.
-pub const BRIDGE_CATALOG_IDS:&[&str]=&["ssh","iscsi","lvm","nvmeof","rbd","vmware","ovirt","github","kubernetes","icloud","afs"];
+pub const BRIDGE_CATALOG_IDS:&[&str]=&["ssh","iscsi","lvm","nvmeof","rbd","vmware","ovirt","github","kubernetes","afs"];
 /// Reserved approved expansion IDs. Empty roles are intentionally denied
 /// until a real independent module is implemented. Third-party IDs outside
 /// the product catalog remain subject to normal signed local approval.

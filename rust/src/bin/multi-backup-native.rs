@@ -21,8 +21,6 @@ fn usage() -> &'static str {
        multi-backup-native plugins cloud-dav-source-backup --config OWNER_ONLY.json --filename SOURCE_FILE --expected-bytes N --expected-sha256 SHA --root STORE --identity AGE_KEY --label LABEL [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins {ssh-output,cloud-dav}-backup --config OWNER_ONLY.json --source DIR --filename NAME.tar.gz.age --recipient AGE_RECIPIENT --identity AGE_KEY [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins {ssh-output,cloud-dav}-restore --config OWNER_ONLY.json --filename NAME.tar.gz.age --identity AGE_KEY --destination NEW_DIR [--max-transfer-bps RATE] [--json]\n\
-       multi-backup-native plugins github-repository-backup --repository OWNER/REPO --output-dir PRIVATE --recipient AGE_RECIPIENT --identity AGE_KEY [--json]\n\
-       multi-backup-native plugins github-repository-restore-remote --repository OWNER/REPO --archive ARCHIVE --identity AGE_KEY --target-repository OWNER/restored-NAME --expected-user-id ID --confirm-target NEW-GITHUB-PRIVATE:OWNER:ID:NAME [--json]\n\
        multi-backup-native plugins github-repository-restore-offline --repository OWNER/REPO --archive ARCHIVE --identity AGE_KEY --destination NEW_DIR [--json]\n\
        multi-backup-native plugins list [--role input|output] [--mode backup|restore] [--json]\n\
        multi-backup-native plugins cluster-restore-services --config OWNER_ONLY.json --root STORE --identity AGE_KEY --id HASH --confirm-target NEW-SERVICES:SOURCE_NS:DEST_NS [--json]\n\
@@ -136,8 +134,6 @@ fn usage() -> &'static str {
        multi-backup-native dropbox resume --output-dir PRIVATE_DIR --recipient age1KEY --remote-path /folder\n\
        multi-backup-native github backup --output-dir PRIVATE_DIR --recipient age1KEY [--max-runs 5]\n\
        multi-backup-native github resume --output-dir PRIVATE_DIR --recipient age1KEY [--max-runs 5]\n\
-       multi-backup-native restore github --archive ARCHIVE --identity AGE_KEY --target OWNER/NEW [--visibility private] --confirm CREATE-NEW\n\
-       multi-backup-native restore github --archive ARCHIVE --vault PROTECTED.agevault --target OWNER/NEW --confirm CREATE-NEW [--password-stdin]\n\
        multi-backup-native restore dropbox --archive ARCHIVE --identity AGE_KEY --path /new/file --confirm CREATE-NEW\n\
        multi-backup-native vault-store init --root EXISTING_DIR --recipient age1PUBLIC\n\
        multi-backup-native vault-store backup --root VAULT_DIR --source DIR [--json]\n\
@@ -705,17 +701,8 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
         println!("{}",serde_json::to_string_pretty(&backup)?);
         return Ok(());
     }
-    if family=="plugins" && command=="github-repository-backup" {
-        if password_stdin{return Err("GitHub backup requires explicit age key and gh account".into());}
-        accepted(&flags,&["--repository","--output-dir","--recipient","--identity"])?;
-        let r=github_client::backup_single_repository(
-            Path::new(required(&flags,"--output-dir")?),
-            required(&flags,"--recipient")?,
-            Path::new(required(&flags,"--identity")?),
-            required(&flags,"--repository")?)?;
-        if json{println!("{}",serde_json::to_string_pretty(&r)?);}
-        else{println!("GitHub scoped mirror and metadata encrypted: {}",r["repository"]);}
-        return Ok(());
+    if family=="plugins" && matches!(command,"github-repository-backup"|"github-repository-restore-remote") {
+        return Err("Static GitHub execution retired; use approved signed module and typed request".into());
     }
     if family=="plugins" && matches!(command,"afs-archive-backup"|"afs-archive-recover"){
         if password_stdin{return Err("AFS archive requires separate age identity".into());}
@@ -732,14 +719,6 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
                 required(&flags,"--expected-sha256")?,Path::new(required(&flags,"--destination")?))?
         };
         println!("{}",serde_json::to_string_pretty(&receipt)?);return Ok(());
-    }
-    if family=="plugins" && command=="github-repository-restore-remote" {
-        if password_stdin{return Err("GitHub remote restore requires age key and separate gh account".into());}
-        accepted(&flags,&["--repository","--archive","--identity","--target-repository","--expected-user-id","--confirm-target"])?;
-        let r=github_client::restore_single_remote(Path::new(required(&flags,"--archive")?),Path::new(required(&flags,"--identity")?),
-            required(&flags,"--repository")?,required(&flags,"--target-repository")?,
-            required(&flags,"--expected-user-id")?.parse()?,required(&flags,"--confirm-target")?)?;
-        println!("{}",serde_json::to_string_pretty(&r)?);return Ok(());
     }
     if family=="plugins" && command=="github-repository-restore-offline" {
         if password_stdin{return Err("GitHub offline recovery requires age key file".into());}
@@ -1575,6 +1554,7 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
         return Ok(());
     }
     if family == "restore" {
+        if command=="github"{return Err("Static GitHub execution retired; use approved signed module and typed r-out request".into());}
         if json { return Err("Unsupported remote restore JSON flag".into()); }
         if required(&flags, "--confirm")? != "CREATE-NEW" {
             return Err("Remote restore requires explicit --confirm CREATE-NEW".into());
