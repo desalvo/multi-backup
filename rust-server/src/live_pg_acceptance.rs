@@ -558,10 +558,35 @@ fn real_pg_fenced_local_storage_transfer(){
     assert!(db.finish(&new,&job,&lease.token,true,&json!({})).unwrap());
 }
 
+// Build only operator-side local-directory profiles for disposable live CI.
+// The workflow installs an actual signed POSIX module and pins its digest.
+fn live_signed_posix_profile(source:&std::path::Path,profile:&std::path::Path)->serde_json::Value{
+    use std::{fs,os::unix::fs::PermissionsExt,process::Command};
+    let read=|field:&str|->String{
+        let out=Command::new("findmnt").args(["-rn","--target"]).arg(source).args(["-o",field]).output().unwrap();
+        assert!(out.status.success(),"findmnt failed for {field}");
+        let result=String::from_utf8(out.stdout).unwrap().trim().to_owned();
+        assert!(!result.is_empty()&&!result.contains('\n'));
+        result
+    };
+    fs::set_permissions(profile.parent().unwrap(),fs::Permissions::from_mode(0o700)).unwrap();
+    let value=json!({"provider":"posix","mount":source,"source":read("SOURCE"),
+        "fs_type":read("FSTYPE"),"mount_id":read("ID").parse::<u64>().unwrap(),
+        "access":"backup-read","snapshot_attested":true,"local_directory":true});
+    fs::write(profile,serde_json::to_vec(&value).unwrap()).unwrap();
+    fs::set_permissions(profile,fs::Permissions::from_mode(0o600)).unwrap();
+    live_signed_posix_spec(profile)
+}
+fn live_signed_posix_spec(profile:&std::path::Path)->serde_json::Value{
+    let digest=std::env::var("MB_LIVE_PG_POSIX_DIGEST").expect("mandatory signed POSIX fixture");
+    assert_eq!(digest.len(),64);
+    json!({"profile":profile,"module_sha256":digest,"timeout_seconds":120,"checkpoint_timeout_seconds":5})
+}
+
 #[test]
 #[ignore = "requires disposable genuine PostgreSQL 16 plus age"]
 fn real_pg_relocated_filesystem_job_and_encrypted_restore(){
-    use crate::cluster_worker::{RecoveryContext,run};
+    use crate::cluster_worker::{RecoveryContext,route};
     use multi_backup_core::{chunk_store::{Store,DEFAULT_CHUNK},local_recovery::{Registry,Entity,Kind,mark_directory}};
     use std::{fs,process::Command};
     let db=live_pg_ci_fixture();
@@ -588,9 +613,12 @@ fn real_pg_relocated_filesystem_job_and_encrypted_restore(){
         visibility:StorageVisibility::NodeLocal,owner_replica:Some(old.clone())}).unwrap();
     db.heartbeat_replica(&old,1,&[id.clone()]).unwrap();
     let rate=ExecutionLimits{max_transfer_bytes_per_sec:Some(4096),..Default::default()};
+    let signed_path=root.join("relocated-profile.json");
     db.enqueue(&job,"posix",&id,SourceTransport::ServerLocal,&rate,
-        &json!({"source":old_source,"store":old_store,"identity":"/old-guest/key","label":"relocated","namespace":"fixture","snapshot_attested":false}),0).unwrap();
+        &json!({"source":old_source,"store":old_store,"identity":"/old-guest/key","label":"relocated","namespace":"fixture",
+            "snapshot_attested":true,"signed":live_signed_posix_spec(&signed_path)}),0).unwrap();
     fs::rename(&old_store,&new_store).unwrap();fs::rename(&old_source,&new_source).unwrap();
+    live_signed_posix_profile(&new_source,&signed_path);
     // Wrong or replacement data at historical paths must never be selected.
     fs::create_dir(&old_source).unwrap();fs::write(old_source.join("proof.txt"),b"wrong source").unwrap();
     let report=registry.discover(&key).unwrap();
@@ -600,9 +628,10 @@ fn real_pg_relocated_filesystem_job_and_encrypted_restore(){
     assert_eq!(db.transfer_local_storage(&id,&old,&new,true,&|l|context.validate_local_job(l)).unwrap(),1);
     db.heartbeat_replica(&new,1,&[id.clone()]).unwrap();
     let lease=db.claim(&new,120).unwrap().unwrap();
-    let guard=|_:bool|if db.is_current(&new,&job,&lease.token).unwrap(){Ok(())}else{Err("lease lost".into())};
+    let guard_db=db.clone();let guard_replica=new.clone();let guard_job=job.clone();let token=lease.token.clone();
+    let guard=std::sync::Arc::new(move|_:bool|if guard_db.is_current(&guard_replica,&guard_job,&token).unwrap(){Ok(())}else{Err("lease lost".into())});
     let started=std::time::Instant::now();
-    let result=run(&lease,&guard,Some((&context,true))).unwrap();
+    let result=route(&lease,guard,Some((&context,true))).unwrap();
     assert!(started.elapsed()>=std::time::Duration::from_millis(1800),"worker must enforce actual source-read bandwidth cap");
     let snapshot=result["backup_id"].as_str().unwrap();
     let store=Store::open(&new_store,&key).unwrap();
@@ -729,7 +758,7 @@ fn real_pg_endpoint_budget_aliases_independent_jobs(){
 #[test]
 #[ignore = "requires disposable genuine PostgreSQL 16 plus age"]
 fn real_pg_endpoint_inherited_rate_two_encrypted_jobs(){
-    use crate::cluster_worker::run;
+    use crate::cluster_worker::route;
     use multi_backup_core::chunk_store::{Store,DEFAULT_CHUNK};
     use std::{fs,process::Command,sync::{Arc,Barrier},thread,time::{Instant,Duration}};
     let db=live_pg_ci_fixture();
@@ -743,20 +772,22 @@ fn real_pg_endpoint_inherited_rate_two_encrypted_jobs(){
     let identity=root.join("identity.age");
     assert!(Command::new("age-keygen").arg("-o").arg(&identity).output().unwrap().status.success());
     let recipient=String::from_utf8(Command::new("age-keygen").arg("-y").arg(&identity).output().unwrap().stdout).unwrap();
+    let signed=live_signed_posix_profile(&source,&root.join("rate-profile.json"));
     let source_alias=source.to_str().unwrap().to_string();
     let group=format!("rate{tag}");
     db.configure_endpoint_budget("source",&group,Some(2),Some(8192),&[source_alias]).unwrap();
     let mut tasks=Vec::new();
     for n in 0..2{
         let replica=format!("rep{n}{tag}");
-        let store_id=format!("dst{n}{tag}");
         let job=format!("ratejob{n}{tag}");
         let store_path=root.join(format!("store{n}"));
         Store::init(&store_path,recipient.trim(),DEFAULT_CHUNK).unwrap();
+        let store_id=Store::open(&store_path,&identity).unwrap().storage_id();
         db.register_storage(&StorageLocation{storage_id:store_id.clone(),backend:"posix".into(),visibility:StorageVisibility::NodeLocal,owner_replica:Some(replica.clone())}).unwrap();
         db.heartbeat_replica(&replica,1,&[store_id.clone()]).unwrap();
         db.enqueue(&job,"posix",&store_id,SourceTransport::ServerLocal,&ExecutionLimits::default(),
-            &json!({"source":source,"store":store_path,"identity":identity,"label":"endpoint rate","namespace":"fixture","snapshot_attested":false}),0).unwrap();
+            &json!({"source":source,"store":store_path,"identity":identity,"label":"endpoint rate","namespace":"fixture",
+                "snapshot_attested":true,"signed":signed}),0).unwrap();
         let lease=db.claim(&replica,120).unwrap().unwrap();
         assert_eq!(lease.limits["max_transfer_bytes_per_sec"],4096);
         tasks.push((replica,job,store_path,lease));
@@ -766,10 +797,11 @@ fn real_pg_endpoint_inherited_rate_two_encrypted_jobs(){
         let db=db.clone();let barrier=barrier.clone();
         let key=identity.clone();let proof=proof.clone();
         thread::spawn(move||{
-            let guard=|_:bool|if db.is_current(&replica,&job,&lease.token).unwrap(){Ok(())}else{Err("lease lost".into())};
+            let guard_db=db.clone();let guard_replica=replica.clone();let guard_job=job.clone();let token=lease.token.clone();
+            let guard=Arc::new(move|_:bool|if guard_db.is_current(&guard_replica,&guard_job,&token).unwrap(){Ok(())}else{Err("lease lost".into())});
             barrier.wait();
             let start=Instant::now();
-            let result=run(&lease,&guard,None).unwrap();
+            let result=route(&lease,guard,None).unwrap();
             assert!(start.elapsed()>=Duration::from_millis(2700),"inherited rate must pace real payload, not just admission");
             let id=result["backup_id"].as_str().unwrap();
             let store=Store::open(&store_path,&key).unwrap();

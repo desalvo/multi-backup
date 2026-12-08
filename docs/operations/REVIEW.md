@@ -214,3 +214,7 @@ EN: set MULTI_BACKUP_S3_VAULT_SIGNED_CONFIG or MULTI_BACKUP_DB_BACKUP_SIGNED_CON
 ## r488 — ambient WORM retirement and evidence quarantine / ritiro WORM ambientale e quarantena evidenze
 
 EN/IT: historical static WORM API symbols return a retirement error; only explicit signed client operations remain. Expansion provider evidence is retained in PROVIDER_EXPANSION_HISTORICAL_R488.json with exact changed blob IDs; all stale labels downgraded to candidate, not requalified. PostgreSQL HA signed fixture migration remains necessary.
+
+## r489 — guarded live PostgreSQL acceptance / collaudo PostgreSQL con broker firmato
+
+EN/IT: migrate relocated POSIX and concurrent endpoint-rate positive tests to the actual signed router, using a disposable independently installed module, private local-directory profiles, exact digest, real lease callbacks and authenticated store IDs. Existing positive assertions retained; CI result pending. No static fallback.

@@ -1,3 +1,9 @@
+## r489 — migrate live PostgreSQL HA filesystem acceptance to signed POSIX
+
+- Both failing historical positive acceptance tests now use the actual guarded cluster router with an independently installed signed POSIX module, exact digest, private mount profile and genuine PostgreSQL lease callbacks. Relocation uses a new explicit profile for the authenticated new source; two-job rate tests use actual authenticated store IDs. Existing elapsed-time, ciphertext verification, restored-content and fencing assertions remain.
+- CI builds/signs/installs the real POSIX module and host, not a mock, and cleans disposable fixture material. No static fallback re-enabled. Exact SHA acceptance pending.
+- r488 stale qualification evidence remains archived; no READY/Preview requalification or bridge count promotion. 81/90 static-free; 280/284 admitted roles. No RC.
+
 ## r488 — retire ambient WORM transport and quarantine stale qualifications
 
 - Removed environment principal discovery and every static WORM archive execution body in s3_vault and worm_vault. Compatibility symbols fail before accessing a backend. Explicit signed client and signed S3 object client remain. Added negative tests for all legacy symbols.

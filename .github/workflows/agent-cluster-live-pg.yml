@@ -10,6 +10,11 @@ on:
       - "rust/src/cluster_offline.rs"
       - "scripts/ci/cluster-db-ha-live.sh"
       - "rust-server/src/live_pg_acceptance.rs"
+      - "rust-server/src/cluster_worker.rs"
+      - "rust/plugins/posix/**"
+      - "rust/plugins/mounted-tree-common/**"
+      - "rust/src/dynamic_plugins.rs"
+      - "scripts/ci/signed-task-fixture.sh"
       - "rust-server/src/agent_registry.rs"
       - "rust-server/src/internal_db_backup.rs"
       - "rust-server/src/monitoring.rs"
@@ -43,8 +48,27 @@ jobs:
       - name: Install native age encryption/restore binaries
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y age
+          sudo apt-get install -y age jq openssl util-linux
           age --version
+      - name: Install genuine signed POSIX fixture for HA workers
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-posix
+          CLI="$PWD/rust/target/debug/multi-backup-native"
+          MB_TASK_HOST="$PWD/rust/target/debug/multi-backup-plugin-host"
+          ROOT="$(mktemp -d)"
+          source scripts/ci/signed-task-fixture.sh
+          mb_sign_fixture posix "$PWD/rust/target/release/libmulti_backup_plugin_posix.so" "$ROOT"
+          {
+            echo "MULTI_BACKUP_PLUGIN_DIR=$ROOT/modules"
+            echo "MULTI_BACKUP_PLUGIN_POLICY=$ROOT/policy.json"
+            echo "MULTI_BACKUP_PLUGIN_HOST=$MB_TASK_HOST"
+            echo "MB_LIVE_PG_POSIX_DIGEST=$(jq -er .approved.posix.sha256 "$ROOT/policy.json")"
+            echo "MB_LIVE_PG_FIXTURE_ROOT=$ROOT"
+          } >> "$GITHUB_ENV"
       - name: Exercise real database enrollment, nonces, replica leases and quarantine
         env:
           MULTI_BACKUP_TEST_PG_DSN: postgresql://mb_live:local_ci_only@127.0.0.1:5432/mb_ci?sslmode=disable
@@ -52,3 +76,10 @@ jobs:
           set -euo pipefail
           # Physical standby tests have their own isolated fixture in Rust focused CI.
           cargo test --locked --manifest-path rust-server/Cargo.toml real_pg_ -- --ignored --test-threads=1 --nocapture
+      - name: Remove disposable signed fixture
+        if: always()
+        shell: bash
+        run: |
+          if [[ -n "${MB_LIVE_PG_FIXTURE_ROOT:-}" && "$MB_LIVE_PG_FIXTURE_ROOT" == /tmp/tmp.* ]]; then
+            rm -rf -- "$MB_LIVE_PG_FIXTURE_ROOT"
+          fi

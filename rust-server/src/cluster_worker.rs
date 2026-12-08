@@ -166,7 +166,7 @@ fn run_signed(lease:&Lease,live:multi_backup_core::lease_checkpoint::Authority,r
     Ok(json!({"backup_id":backup,"label":profile.label,"logical_files":count,"transport":"server_local",
         "replica_lease_attempt":lease.attempts,"signed_worker":true}))
 }
-fn route(lease:&Lease,guard:multi_backup_core::lease_checkpoint::Authority,recovery:Option<(&RecoveryContext,bool)>)->Res<Value>{
+pub(crate) fn route(lease:&Lease,guard:multi_backup_core::lease_checkpoint::Authority,recovery:Option<(&RecoveryContext,bool)>)->Res<Value>{
     if multi_backup_core::dynamic_plugins::signed_only_mounted(&lease.plugin_id)||lease.spec.get("signed").is_some(){run_signed(lease,guard,recovery)}
     else{run(lease,&*guard,recovery)}
 }
