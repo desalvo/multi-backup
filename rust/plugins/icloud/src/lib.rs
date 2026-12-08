@@ -110,12 +110,12 @@ mod linux{
             https_object::encrypt_reader(Cursor::new(data.as_slice()),r.bytes,&sha,r.recipient.as_deref().ok_or("Missing recipient")?,&sealed)?
         }else{
             https_object::recover_reader(Cursor::new(data.as_slice()),r.bytes,&sha,r.identity.as_deref().ok_or("Missing identity")?,&sealed)?;
-            (r.bytes,sha)
+            (r.bytes,sha.clone())
         };
         File::open(&sealed)?.sync_all()?;fs::hard_link(&sealed,&r.destination)?;File::open(dir)?.sync_all()?;
         Ok(json!({"plugin":"icloud","direction":if role==1{"b-in"}else{"r-in"},"ciphertext_bytes":cipher_bytes,
             "ciphertext_sha256":cipher_sha,"encrypted":true,"age_authenticated":role==3,
-            "source_remote":r.remote,"source_bytes":r.bytes,"source_sha256":r.sha256,
+            "source_remote":r.remote,"source_bytes":r.bytes,"source_sha256":sha,
             "independent_readback":true,"remote_modified":false,"create_only_local":true}))
     }
     #[cfg(test)]

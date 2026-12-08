@@ -246,3 +246,7 @@ EN/IT: plugins cloud-file-import|cloud-file-upload|cloud-file-recover|cloud-file
 ## r496 — cloud evidence and progress / evidenze e progresso cloud
 
 EN/IT: exact cloud source receipts include the independently pinned object, version (except iCloud), length and digest. Signed native write evidence validates actual provider response. Numeric progress reports real bytes of the read or post-write independent readback phase, not overall job completion; no synthetic ETA before measurements. Full provider qualification remains pending.
+
+## r497 — exact cloud contract CI / CI contratto cloud esatto
+
+EN/IT: dedicated signed-cloud-exact workflow builds and tests seven modules and installs signed fixtures, including explicit iCloud read-only admission. No real cloud account qualification or change to mandatory integrated production gate.

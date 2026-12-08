@@ -1,3 +1,8 @@
+## r497 — exact-head signed cloud CI and canonical iCloud receipt digest
+
+- Add a dedicated branch-triggered cloud contract workflow compiling and testing seven actual modules, installing signed packages and exercising transfer aliases and role boundaries. Includes installed iCloud b-in/r-in admission and write denial. Existing full integrated production gate unchanged; this is offline boundary evidence, not live provider qualification.
+- Canonicalize iCloud receipt source SHA256 to the independently checked lowercase digest, retaining a copy for recovery. No new bridge or qualification promotion. 82/90 static-free; 280/284 admitted roles. Exact-head tests pending.
+
 ## r496 — cloud exact-object evidence and measured transfer telemetry
 
 - Native signed Google Drive, OneDrive, Dropbox and Box read receipts now bind immutable request object ID, provider version, independent SHA256 and length. iCloud binds path, byte count and hash with independent double read; no immutable provider version claim. CLI aliases check exact input/recovery proof and output readback proof.

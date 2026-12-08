@@ -68,3 +68,18 @@ for id in seafile pcloud;do
  test ! -e "$W/never.age"
 done
 echo 'PASS signed Seafile/pCloud offline boundaries; real service acceptance pending'
+
+# iCloud admits only the two signed read roles. No live account needed.
+MB_TASK_ID=icloud; MB_TASK_ROOT="$W/signed-icloud";mkdir -m 700 "$MB_TASK_ROOT"
+mb_sign_fixture icloud rust/target/release/libmulti_backup_plugin_icloud.so "$MB_TASK_ROOT" '["b-in","r-in"]'
+printf '%s' '{}' > "$W/request"
+digest=$(jq -er '.approved.icloud.sha256' "$MB_TASK_ROOT/policy.json")
+args=(--provider icloud --module-root "$MB_TASK_ROOT/modules" --policy "$MB_TASK_ROOT/policy.json" --host "$MB_TASK_HOST" --module-digest "$digest" --signed-request "$W/request" --timeout-seconds 10 --json)
+for verb in cloud-file-import cloud-file-recover;do
+ if "$CLI" plugins "$verb" "${args[@]}" >/dev/null 2>&1;then echo "FAIL empty iCloud read alias";exit 1;fi
+done
+for verb in cloud-file-upload cloud-file-restore;do
+ if "$CLI" plugins "$verb" "${args[@]}" > "$W/alias-out" 2> "$W/alias-error";then echo "FAIL unadmitted iCloud write";exit 1;fi
+ grep -F 'iCloud signed write roles are not admitted' "$W/alias-error" >/dev/null
+done
+echo 'PASS installed iCloud signed read admission and write denial; no live Apple qualification'
