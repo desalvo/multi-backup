@@ -1,3 +1,9 @@
+## r506 — close HDFS static execution bridge
+
+- Retire static HDFS import/upload/recover and ambient Hadoop helper R-Out at CLI and core boundaries, before credentials or filesystem access. Signed-only catalog classification with four existing admitted roles; explicit profiles and approved signed module required. Add negative core and CLI checks.
+- Migrate genuine Kerberos fixture to signed B-In for all modes, signed R-In with independently verified disposable setup, and genuine signed B-Out/R-Out after privacy restart. Retain independent Hadoop byte comparison and duplicate, wrong-role, digest, key and helper guards. Two independent signed CI jobs, triggered on current development branch; exact-head results pending.
+- Inventory 84/90 static-free, six bridges, 280/284 admitted roles. No production qualification promotion, no RC.
+
 ## r505 — close anti-ransomware-vault bridge and repair structural cloud check
 
 - Move anti-ransomware-vault into the migrated signed-only catalog (B-Out/R-In only). Local archive execution lives in the signed module; CLI/desktop/web/internal DB use pinned brokers. WORM and local legacy symbols deny; explicit credential-scoped shared S3 library is not a static dispatcher. Add structural assertions for retired API, signed module and absence of direct caller execution. No new role admission.

@@ -273,7 +273,7 @@ fn backup_config(config:&Path,id:&str)->Result<()> {
     // These are backup-only remotes, not raw cloud GUI/delete/mount providers.
     let p=match id{
         "google-drive"|"onedrive"|"dropbox"|"box"|"icloud"=>return Err(error("Static cloud exact-file execution retired; authorized signed native plugin required")),
-        "hdfs"=>Provider{id:"hdfs",kind:"hdfs",vendor:None},
+        "hdfs"=>return Err(error("Static HDFS execution retired; approved signed hdfs module required")),
         "alfresco"=>return Err(error("Alfresco backup tasks require an authorized signed native plugin")),
         _=>provider(id)?,
     };
@@ -282,9 +282,6 @@ fn backup_config(config:&Path,id:&str)->Result<()> {
     let mut selected=false;
     let mut sections=0;
     let mut url=None;
-    let mut namenode=None;
-    let mut service_principal=None;
-    let mut protection=None;
     let mut keys=std::collections::HashSet::new();
     for line in text.lines(){
         let line=line.trim();
@@ -297,9 +294,6 @@ fn backup_config(config:&Path,id:&str)->Result<()> {
                 if !keys.insert(key.clone()){return Err(error("Duplicate remote option"))}
                 match key.as_str(){
                     "url"=>url=Some(value.trim()),
-                    "namenode"=>namenode=Some(value.trim()),
-                    "service_principal_name"=>service_principal=Some(value.trim()),
-                    "data_transfer_protection"=>protection=Some(value.trim()),
                     _=>{},
                 }
                 if matches!(key.as_str(),"no_check_certificate"|"insecure"|"no_check_certificate_path"){
@@ -312,11 +306,6 @@ fn backup_config(config:&Path,id:&str)->Result<()> {
     if matches!(id,"owncloud"|"nextcloud")&&
         !url.is_some_and(|v|v.starts_with("https://")&&v.len()>8){
         return Err(error("Cloud WebDAV backup requires HTTPS"))
-    }
-    if id=="hdfs"&&(!namenode.is_some_and(|v|!v.is_empty())||
-        !service_principal.is_some_and(|v|v.starts_with("hdfs/")&&v.len()>5)||
-        protection!=Some("privacy")){
-        return Err(error("HDFS backup requires explicit NameNode, Kerberos hdfs service principal and data transfer privacy"))
     }
     Ok(())
 }
@@ -512,61 +501,11 @@ pub fn decrypt_pinned_raw(archive:&Path,identity:&Path,expected_bytes:u64,
     }
     Ok(data)
 }
-/// Native Hadoop helper invokes the actual FileSystem.create(overwrite=false)
-/// API, not rclone copy/ignore-existing or an ambiguous rename.
-pub fn restore_hdfs_native(archive:&Path,identity:&Path,expected_bytes:u64,expected_sha:&str,
-    helper:&Path,helper_sha:&str,target:&str,principal:&str,confirm:&str,
-    rate:Option<u64>)->Result<Value>{
-    let uri=url::Url::parse(target)?;
-    if uri.scheme()!="hdfs"||uri.host_str().is_none()||uri.port().is_none()||
-       !uri.username().is_empty()||uri.password().is_some()||uri.query().is_some()||uri.fragment().is_some()||
-       !target.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b':'|b'/'|b'.'|b'_'|b'-'))||
-       uri.path().trim_start_matches('/').split('/').any(|p|p.is_empty()||p=="."||p=="..")||
-       !uri.path().rsplit('/').next().is_some_and(|p|p.starts_with("restored-"))||
-       principal.len()>256||principal.matches('@').count()!=1||
-       !principal.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'@'|b'.'|b'_'|b'-'|b'/'))||
-       confirm!=format!("NEW-HDFS:{principal}:{target}"){
-        return Err(error("Explicit Kerberos principal and new exact HDFS URI required"));
-    }
-    if !helper.is_absolute()||helper.extension().and_then(|v|v.to_str())!=Some("jar"){
-        return Err(error("Expected absolute trusted Hadoop restore helper JAR"));
-    }
-    let (_,actual_helper)=backup_copy(private_cipher(helper)?,std::io::sink(),4*1024*1024)?;
-    if actual_helper!=backup_digest(helper_sha)?{return Err(error("Pinned Hadoop helper SHA256 mismatch"))}
-    let limits=crate::execution_policy::ExecutionLimits{max_transfer_bytes_per_sec:rate,..Default::default()};
-    limits.check_host()?;
-    let data=decrypt_pinned_raw(archive,identity,expected_bytes,expected_sha)?;
-    let expected=backup_digest(expected_sha)?;
-    let make=|action:&str|{
-        let mut c=Command::new("hadoop");
-        c.arg("jar").arg(helper).args(["MultiBackupHdfsRestore",action,target,principal])
-          .arg(expected_bytes.to_string()).stderr(Stdio::null());
-        c
-    };
-    let mut child=make("write").stdin(Stdio::piped()).stdout(Stdio::null()).spawn()?;
-    let written=(||->Result<()>{
-        let mut input=child.stdin.take().ok_or("Missing Hadoop helper input")?;
-        let mut reader=crate::execution_policy::ThrottledReader::new(std::io::Cursor::new(data.as_slice()),limits.clone())?;
-        if std::io::copy(&mut reader,&mut input)?!=expected_bytes{return Err("HDFS upload length mismatch".into());}
-        Ok(())
-    })();
-    if written.is_err(){let _=child.kill();}
-    let status=child.wait()?;written?;
-    if !status.success(){return Err(error("Native HDFS exclusive create rejected or uncertain; inspect target"))}
-    let mut child=make("read").stdin(Stdio::null()).stdout(Stdio::piped()).spawn()?;
-    let read=(||->Result<(u64,String)>{
-        let out=child.stdout.take().ok_or("Missing Hadoop readback output")?;
-        let reader=crate::execution_policy::ThrottledReader::new(out,limits)?;
-        backup_copy(reader,std::io::sink(),expected_bytes)
-    })();
-    if read.is_err(){let _=child.kill();}
-    let status=child.wait()?;let (n,hash)=read?;
-    if !status.success()||n!=expected_bytes||hash!=expected{
-        return Err(error("Independent native HDFS readback mismatch; inspect target"));
-    }
-    Ok(json!({"plugin":"hdfs","direction":"r-out","target":target,
-        "principal":principal,"bytes":n,"sha256":hash,"create_only":true,
-        "independent_remote_readback":true,"plaintext_spool":false}))
+/// Retired compatibility API; no Hadoop helper execution outside the signed worker.
+pub fn restore_hdfs_native(_archive:&Path,_identity:&Path,_expected_bytes:u64,_expected_sha:&str,
+    _helper:&Path,_helper_sha:&str,_target:&str,_principal:&str,_confirm:&str,
+    _rate:Option<u64>)->Result<Value>{
+    Err(error("Static HDFS execution retired; approved signed hdfs module required"))
 }
 
 #[cfg(test)]
@@ -621,7 +560,7 @@ mod tests {
         }
         assert!(backup_config(&file,"hdfs").is_err());
         fs::write(&file,"[hdfs]\ntype=hdfs\nnamenode=localhost:8020\nservice_principal_name=hdfs/localhost\ndata_transfer_protection=privacy\n").unwrap();
-        assert!(backup_config(&file,"hdfs").is_ok());
+        assert!(backup_config(&file,"hdfs").unwrap_err().to_string().contains("Static HDFS execution retired"));
         assert!(check_config(&file,"hdfs").is_err());
         fs::write(&file,"[alfresco]\ntype=webdav\nvendor=other\nurl=http://localhost/alfresco/webdav\n").unwrap();
         assert!(backup_config(&file,"alfresco").is_err());
@@ -642,6 +581,18 @@ mod tests {
             }
             assert!(!dest.exists());
         }
+    }
+    #[test]
+    fn retired_hdfs_core_denies_before_any_path_access(){
+        let t=tempfile::tempdir().unwrap();
+        let p=t.path().join("missing");let d=t.path().join("never.age");
+        for r in [backup_import(&p,"hdfs","source","bad","bad",&d,0),
+            backup_upload(&p,"hdfs","parent",&p,&p,"bad",0),
+            backup_recover(&p,"hdfs","source",&p,"bad",&d,0),
+            restore_hdfs_native(&p,&p,0,"bad",&p,"bad","bad","bad","bad",None)]{
+            assert!(r.unwrap_err().to_string().contains("Static HDFS execution retired"));
+        }
+        assert!(!d.exists());
     }
     #[test]
     fn delete_confirmation_never_accepts_implicit_wildcards(){

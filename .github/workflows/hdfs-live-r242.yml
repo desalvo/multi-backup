@@ -1,7 +1,7 @@
 name: Multi Backup - real HDFS Kerberos privacy acceptance
 on:
   push:
-    branches: ["feature/r218-mobile-clients","feature/r264-ssh-sftp-remote-recovery","feature/r320-plugin-diagnostics"]
+    branches: ["feature/r218-mobile-clients","feature/r264-ssh-sftp-remote-recovery","feature/r320-plugin-diagnostics","feature/r423-independent-virtual-storage"]
     paths:
       - ".github/workflows/hdfs-live-r242.yml"
       - "scripts/ci/test-hdfs-r242.sh"
@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [baseline, native-r-out, signed-reads, write-candidates]
+        mode: [signed-reads, write-candidates]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:

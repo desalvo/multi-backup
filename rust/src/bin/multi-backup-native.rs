@@ -38,7 +38,6 @@ fn usage() -> &'static str {
        multi-backup-native plugins cloud-backup-inspect --config PRIVATE_RCLONE.conf --provider PROVIDER --directory REMOTE_PORTABLE_ZIP_DIR --identity AGE_ID --work-dir PRIVATE_EXISTING_DIR [--max-bytes N] [--json] (verified encrypted index, ZIP64 volumes, manifest and file listing)
        multi-backup-native plugins cloud-backup-restore --config PRIVATE_RCLONE.conf --provider PROVIDER --directory REMOTE_PORTABLE_ZIP_DIR --identity AGE_ID --work-dir PRIVATE_EXISTING_DIR --destination NEW_LOCAL_DIR --confirm RESTORE:PROVIDER:REMOTE_PORTABLE_ZIP_DIR [--selection FILE_OR_FOLDER] [--max-bytes N] [--json] (full authentication before create-only selective restore)
        multi-backup-native plugins cloud-file-import|cloud-file-upload|cloud-file-recover|cloud-file-restore --provider google-drive|onedrive|dropbox|box|icloud --module-root DIR --policy FILE --host EXE --module-digest SHA256 --signed-request OWNER_ONLY.json --timeout-seconds N [--json] (iCloud read roles only)\n\
-       multi-backup-native plugins hdfs-file-restore --archive FILE.age --identity KEY --expected-bytes N --expected-sha256 SHA --helper-jar ABSOLUTE.jar --helper-sha256 SHA --target hdfs://HOST:PORT/DIR/restored-NAME --principal USER@REALM --confirm-target NEW-HDFS:PRINCIPAL:URI [--rate-bps N] [--json]
        multi-backup-native plugins cloud-list --config PRIVATE_RCLONE.conf --provider dropbox|google-drive|icloud|onedrive|box [--directory PATH] [--json]
        multi-backup-native plugins cloud-download --config PRIVATE_RCLONE.conf --provider PROVIDER --path FILE --destination NEW_FILE [--json]
        multi-backup-native plugins cloud-upload --config PRIVATE_RCLONE.conf --provider PROVIDER --directory PATH --file EXISTING_LOCAL_FILE [--json] (create unique new file, <=8MiB)
@@ -888,16 +887,7 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
         return Err("Alfresco requires an installed authorized signed module; use plugins dynamic-execute with a private role profile".into());
     }
     if family=="plugins" && command=="hdfs-file-restore"{
-        if password_stdin{return Err("HDFS restore requires separate age identity and Kerberos ticket".into());}
-        accepted(&flags,&["--archive","--identity","--expected-bytes","--expected-sha256","--helper-jar","--helper-sha256","--target","--principal","--confirm-target","--rate-bps"])?;
-        let result=multi_backup_core::cloud_drive::restore_hdfs_native(
-            Path::new(required(&flags,"--archive")?),Path::new(required(&flags,"--identity")?),
-            required(&flags,"--expected-bytes")?.parse()?,required(&flags,"--expected-sha256")?,
-            Path::new(required(&flags,"--helper-jar")?),required(&flags,"--helper-sha256")?,
-            required(&flags,"--target")?,required(&flags,"--principal")?,required(&flags,"--confirm-target")?,
-            flags.get("--rate-bps").map(|v|v.parse::<u64>()).transpose()?)?;
-        println!("{}",serde_json::to_string_pretty(&result)?);
-        return Ok(());
+        return Err("Static HDFS execution retired; use approved signed hdfs module and typed r-out request".into());
     }
     if family=="plugins" && matches!(command,"cloud-file-import"|"cloud-file-upload"|"cloud-file-recover"|"cloud-file-restore") &&
         (command=="cloud-file-restore"||["--signed-request","--module-root","--policy","--host","--module-digest","--timeout-seconds"].iter().any(|f|flags.contains_key(f))){
@@ -906,6 +896,7 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
     if family=="plugins" && matches!(command,"cloud-file-import"|"cloud-file-upload"|"cloud-file-recover"){
         if password_stdin{return Err("Cloud credentials require an external private rclone configuration".into());}
         let provider=required(&flags,"--provider")?;
+        if provider=="hdfs"{return Err("Static HDFS execution retired; use approved signed hdfs module and typed request".into());}
         if matches!(provider,"google-drive"|"onedrive"|"dropbox"|"box"|"icloud"){
             return Err("Static cloud exact-file execution retired; use approved signed module and typed exact-object request".into());
         }

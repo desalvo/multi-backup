@@ -435,6 +435,10 @@ def main():
             assert p["static_execution_removed"] is False or state == "dynamic_candidate", p
     hdfs=next(p for p in actual if p["id"]=="hdfs")
     assert "dynamic_roles" not in hdfs and set(hdfs["roles"])==set(ROLES),hdfs
+    assert hdfs["static_execution_removed"] and hdfs["migration"]=="dynamic_candidate" and "hdfs" in ids and "hdfs" not in bridge_ids
+    assert "retired_hdfs_core_denies_before_any_path_access" in cloud_core
+    assert "Static HDFS execution retired" in cli
+    assert 'Command::new("hadoop")' not in cloud_core
     assert '"hdfs"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out"))' in broker
     assert sum(counts.values()) == 284
     print(json.dumps({"providers": len(actual), "roles": 284,

@@ -1491,3 +1491,10 @@ Fixed runner-dependent PBS certificate CN using deterministic local FQDN and no 
 - Real MinIO job 147607596881 (run 48103146329, a2991164d936d2bae494d57503852193bd169534) passed signed WORM and local append-only content roundtrip/no overwrite. Overall run failed independent documentation qualification, so no production promotion. r504 documentation preflight failed on an obsolete Box literal assertion; update to the exact common five-provider rejection plus core regression markers. Gate remains strict.
 - Inventory now 83/90 static-free, seven residual bridges, 280/284 admitted roles. Exact r505 CI pending; no RC.
 
+
+## r506 — close HDFS static execution bridge
+
+- Retire static HDFS import/upload/recover and ambient Hadoop helper R-Out at CLI and core boundaries, before credentials or filesystem access. Signed-only catalog classification with four existing admitted roles; explicit profiles and approved signed module required. Add negative core and CLI checks.
+- Migrate genuine Kerberos fixture to signed B-In for all modes, signed R-In with independently verified disposable setup, and genuine signed B-Out/R-Out after privacy restart. Retain independent Hadoop byte comparison and duplicate, wrong-role, digest, key and helper guards. Two independent signed CI jobs, triggered on current development branch; exact-head results pending.
+- Inventory 84/90 static-free, six bridges, 280/284 admitted roles. No production qualification promotion, no RC.
+
