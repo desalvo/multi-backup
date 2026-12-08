@@ -1,7 +1,7 @@
 //! Native Google Drive / Microsoft Graph / Dropbox / Box exact-file candidates.
 //! Public provider endpoints only. No fallback to rclone overwrite, no OAuth
 //! token in CLI arguments, no credential forwarding to signed upload/download URLs.
-use multi_backup_core::execution_policy::{ExecutionLimits,ThrottledReader};
+use multi_backup_core::{execution_policy::{ExecutionLimits,ThrottledReader},task_progress::{ParallelPlan,Phase}};
 use rand::RngCore;
 use serde::Deserialize;
 use serde_json::{json,Value};
@@ -252,7 +252,7 @@ pub fn signed_restore(c:Config,archive:&Path,identity:&Path,bytes:u64,sha:&str,n
     let id=create_object(&client,&c,new_id,name,data.as_slice(),&expected,&limits)?;
     let (pin,_)=metadata(&client,&c,&id)?;
     if pin.name!=name||pin.bytes!=bytes{return Err("Cloud created file mismatch".into())}
-    let _=read_exact(&client,&c,&id,&pin.version,bytes,&expected,&limits,MAX)?;
+    let _=read_exact(&client,&c,&id,&pin.version,bytes,&expected,&limits,MAX,Phase::SourceReadback)?;
     Ok(json!({"plugin":c.provider,"direction":"r-out","principal_id":c.principal_id,"drive_id":c.drive_id,
         "parent_id":c.parent_id,"new_id":id,"version":pin.version,"name":name,"bytes":bytes,"sha256":expected,
         "create_only":true,"independent_remote_readback":true,"plaintext_spool":false,
@@ -352,7 +352,7 @@ fn download(client:&Client,c:&Config,id:&str,pin:&Pin,v:&Value)->Result<ureq::Re
     }
     Ok(r)
 }
-fn read_exact(client:&Client,c:&Config,id:&str,version:&str,bytes:u64,sha:&str,limits:&ExecutionLimits,cap:u64)->Result<Zeroizing<Vec<u8>>>{
+fn read_exact(client:&Client,c:&Config,id:&str,version:&str,bytes:u64,sha:&str,limits:&ExecutionLimits,cap:u64,phase:Phase)->Result<Zeroizing<Vec<u8>>>{
     if bytes==0||bytes>cap||!version_token(version){return Err("Invalid pinned native cloud object size/version".into())}
     let digest=multi_backup_core::cloud_drive::backup_digest(sha)?;
     client.verify_folder(c,false)?;
@@ -360,10 +360,12 @@ fn read_exact(client:&Client,c:&Config,id:&str,version:&str,bytes:u64,sha:&str,l
     if pin.version!=version||pin.bytes!=bytes{return Err("Cloud version/size mismatch".into())}
     let r=download(client,c,id,&pin,&v)?;
     let mut data=Zeroizing::new(Vec::with_capacity(bytes as usize));
-    multi_backup_core::https_object::pinned_copy(ThrottledReader::new(r.into_reader(),limits.clone())?,&mut *data,bytes,&digest)?;
+    let (plan,mut parts)=ParallelPlan::new(phase,&[bytes])?;
+    multi_backup_core::https_object::pinned_copy(parts.remove(0).reader(ThrottledReader::new(r.into_reader(),limits.clone())?),&mut *data,bytes,&digest)?;
     let (after,_)=metadata(client,c,id)?;
     if after!=pin{return Err("Cloud object identity changed during transfer".into())}
     client.verify_folder(c,false)?;
+    plan.finalizing();
     Ok(data)
 }
 fn dropbox_create(client:&Client,c:&Config,name:&str,data:&[u8],expected:&str,limits:&ExecutionLimits)->Result<String>{
@@ -424,14 +426,18 @@ pub fn signed_read(c:Config,id:&str,version:&str,bytes:u64,sha:&str,dest:&Path,r
     let digest=multi_backup_core::cloud_drive::backup_digest(sha)?;
     match (recipient,identity){
         (Some(recipient),None)=>{
-            let data=read_exact(&client,&c,id,version,bytes,&digest,&limits,8*1024*1024)?;
+            let data=read_exact(&client,&c,id,version,bytes,&digest,&limits,8*1024*1024,Phase::SourceTransfer)?;
             let (n,h)=multi_backup_core::https_object::encrypt_reader(Cursor::new(data.as_slice()),bytes,&digest,recipient,dest)?;
-            Ok(json!({"plugin":c.provider,"direction":"b-in","encrypted":true,"source_bytes":bytes,"ciphertext_bytes":n,"ciphertext_sha256":h,"version_verified":true}))
+            Ok(json!({"plugin":c.provider,"direction":"b-in","encrypted":true,"source_id":id,"source_version":version,
+                "source_bytes":bytes,"source_sha256":digest,"ciphertext_bytes":n,"ciphertext_sha256":h,"version_verified":true,
+                "create_only_local":true}))
         }
         (None,Some(identity))=>{
-            let data=read_exact(&client,&c,id,version,bytes,&digest,&limits,16*1024*1024)?;
+            let data=read_exact(&client,&c,id,version,bytes,&digest,&limits,16*1024*1024,Phase::RestoreTransfer)?;
             multi_backup_core::https_object::recover_reader(Cursor::new(data.as_slice()),bytes,&digest,identity,dest)?;
-            Ok(json!({"plugin":c.provider,"direction":"r-in","age_authenticated":true,"ciphertext_bytes":bytes,"ciphertext_sha256":digest,"version_verified":true}))
+            Ok(json!({"plugin":c.provider,"direction":"r-in","age_authenticated":true,"source_id":id,"source_version":version,
+                "source_bytes":bytes,"source_sha256":digest,"ciphertext_bytes":bytes,"ciphertext_sha256":digest,"version_verified":true,
+                "create_only_local":true}))
         }
         _=>Err("Exactly one input or recovery key role required".into())
     }
@@ -458,7 +464,7 @@ pub fn signed_archive_output(c:Config,archive:&Path,identity:&Path,bytes:u64,sha
     let id=create_object(&client,&c,new_id,name,data.as_slice(),&expected,&limits)?;
     let (pin,_)=metadata(&client,&c,&id)?;
     if pin.name!=name||pin.bytes!=bytes{return Err("Cloud new archive metadata mismatch".into())}
-    let _=read_exact(&client,&c,&id,&pin.version,bytes,&expected,&limits,16*1024*1024)?;
+    let _=read_exact(&client,&c,&id,&pin.version,bytes,&expected,&limits,16*1024*1024,Phase::SourceReadback)?;
     Ok(json!({"plugin":c.provider,"direction":"b-out","id":id,"version":pin.version,"ciphertext_bytes":bytes,"ciphertext_sha256":expected,"encrypted":true,"create_only":true,"readback_verified":true}))
 }
 

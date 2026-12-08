@@ -1,3 +1,9 @@
+## r496 — cloud exact-object evidence and measured transfer telemetry
+
+- Native signed Google Drive, OneDrive, Dropbox and Box read receipts now bind immutable request object ID, provider version, independent SHA256 and length. iCloud binds path, byte count and hash with independent double read; no immutable provider version claim. CLI aliases check exact input/recovery proof and output readback proof.
+- Native write receipt builder checks actual provider return fields instead of copying success from the request; rejects incorrect ID, size, hash, version or missing create-only/readback evidence. Negative unit coverage added.
+- Actual remote read bytes feed existing numeric progress channel (source/restore transfer or independent write readback); finalization is explicitly indeterminate. No invented ETA for metadata, remote write publication or encryption. Existing web tracker can consume the task samples; legacy recursive paths still need migration. 82/90 static-free; 280/284 admitted roles. Exact-head tests pending.
+
 ## r495 — shared digest-pinned native cloud transfer aliases
 
 - Add a common signed CLI exact-object route for Dropbox, Google Drive, OneDrive, Box and read-only iCloud: explicit provider, verb-bound role, private request, exact digest, approved runtime/policy and configurable timeout. Partial signed parameters cannot fall through to rclone. Reject mixed options, reservation/other operation envelopes and nonadmitted iCloud writes before execution; validate receipt provider/role.

@@ -42,6 +42,25 @@ mod linux{
         }
         secret(&v.token_file)?;Ok(v)
     }
+    // Do not synthesize success from request fields; bind returned provider
+    // evidence to the exact authorized bytes/hash and newly created object.
+    fn write_receipt(id:&str,role:u32,r:&Output,b:&Value)->Result<Value>{
+        if !matches!(role,2|4){return Err("Invalid cloud write role".into());}
+        let (direction,object,length,digest,proof)=if role==2{
+            ("b-out","id","ciphertext_bytes","ciphertext_sha256","readback_verified")
+        }else{("r-out","new_id","bytes","sha256","independent_remote_readback")};
+        let expected=multi_backup_core::cloud_drive::backup_digest(&r.sha256)?;
+        if b["plugin"]!=id||b["direction"]!=direction||b["create_only"]!=true||b[proof]!=true||
+            b[length].as_u64()!=Some(r.bytes)||b[digest].as_str()!=Some(expected.as_str())||
+            !b[object].as_str().is_some_and(|s|!s.is_empty())||
+            !b["version"].as_str().is_some_and(|s|!s.is_empty())||
+            (role==2&&b["encrypted"]!=true)||(role==4&&b["plaintext_spool"]!=false)||
+            r.new_id.as_ref().is_some_and(|pin|b[object].as_str()!=Some(pin.as_str())){
+            return Err("Missing or inconsistent exact cloud publication/readback proof; reconcile target".into());
+        }
+        Ok(json!({"plugin":id,"direction":direction,"id":b[object],"version":b["version"],
+            "bytes":r.bytes,"sha256":expected,"encrypted":role==2,"create_only":true,"readback_verified":true}))
+    }
     pub fn run(id:&str,role:u32,body:&[u8])->Result<Value>{
         match role{
             1=>{
@@ -73,14 +92,27 @@ mod linux{
                 let p=profile(id,&r.profile,access,&[&r.archive,&r.identity])?;
                 let b=if role==2{n::signed_archive_output(p,&r.archive,&r.identity,r.bytes,&r.sha256,&r.name,r.new_id.as_deref(),&r.confirm,r.rate)?}
                     else{n::signed_restore(p,&r.archive,&r.identity,r.bytes,&r.sha256,&r.name,r.new_id.as_deref(),&r.confirm,r.rate)?};
-                if b["create_only"]!=true{return Err("Missing create-only cloud proof".into())}
-                Ok(json!({"plugin":id,"direction":if role==2{"b-out"}else{"r-out"},"id":if role==2{&b["id"]}else{&b["new_id"]},"version":b["version"],"bytes":r.bytes,"sha256":r.sha256,"encrypted":role==2,"create_only":true,"readback_verified":true}))
+                write_receipt(id,role,&r,&b)
             }
             _=>Err("Unknown native cloud task role".into())
         }
     }
     #[cfg(test)]mod tests{
         use super::*;
+        #[test]fn write_receipt_cannot_invent_remote_success(){
+            let sha="a".repeat(64);
+            let r:Output=serde_json::from_value(json!({"profile":"/p","archive":"/a","identity":"/k","bytes":3,
+                "sha256":sha,"name":"archive-x.age","new_id":"reserved-id","confirm":"exact"})).unwrap();
+            let good=json!({"plugin":"google-drive","direction":"b-out","id":"reserved-id","version":"7",
+                "ciphertext_bytes":3,"ciphertext_sha256":sha,"encrypted":true,"create_only":true,"readback_verified":true});
+            assert!(write_receipt("google-drive",2,&r,&good).is_ok());
+            for (field,value) in [("id",json!("different")),("version",json!("")),("ciphertext_bytes",json!(4)),
+                ("ciphertext_sha256",json!("wrong")),("readback_verified",json!(false)),("create_only",json!(false))]{
+                let mut bad=good.clone();bad[field]=value;
+                assert!(write_receipt("google-drive",2,&r,&bad).is_err());
+            }
+            assert!(write_receipt("google-drive",4,&r,&good).is_err());
+        }
         #[test]fn reservation_requires_google_write_role_and_exact_operation(){
             for id in ["google-drive","onedrive","dropbox","box"]{
                 for role in 0..=5{

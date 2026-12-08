@@ -115,6 +115,7 @@ mod linux{
         File::open(&sealed)?.sync_all()?;fs::hard_link(&sealed,&r.destination)?;File::open(dir)?.sync_all()?;
         Ok(json!({"plugin":"icloud","direction":if role==1{"b-in"}else{"r-in"},"ciphertext_bytes":cipher_bytes,
             "ciphertext_sha256":cipher_sha,"encrypted":true,"age_authenticated":role==3,
+            "source_remote":r.remote,"source_bytes":r.bytes,"source_sha256":r.sha256,
             "independent_readback":true,"remote_modified":false,"create_only_local":true}))
     }
     #[cfg(test)]

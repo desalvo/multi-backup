@@ -252,6 +252,29 @@ fn cloud_signed_alias(command:&str,flags:&BTreeMap<&str,&str>,password_stdin:boo
     if result["plugin"]!=provider||result["direction"]!=role.as_str(){
         return Err("Signed cloud transfer receipt scope mismatch".into());
     }
+    let sha=envelope["sha256"].as_str().ok_or("Missing source digest")?;
+    let expected=multi_backup_core::cloud_drive::backup_digest(sha)?;
+    let bytes=envelope["bytes"].as_u64().ok_or("Missing independent source length")?;
+    let valid=match role{
+        Role::BackupInput|Role::RestoreInput=>{
+            let source_matches=if provider=="icloud"{
+                result["source_remote"]==envelope["remote"]&&result["independent_readback"]==true
+            }else{
+                result["source_id"]==envelope["id"]&&result["source_version"]==envelope["version"]&&result["version_verified"]==true
+            };
+            source_matches&&result["source_bytes"].as_u64()==Some(bytes)&&result["source_sha256"].as_str()==Some(expected.as_str())&&
+                result["create_only_local"]==true&&
+                (if role==Role::BackupInput{result["encrypted"]==true&&result["ciphertext_bytes"].as_u64().is_some_and(|n|n>0)}
+                 else{result["age_authenticated"]==true&&result["ciphertext_bytes"].as_u64()==Some(bytes)&&
+                    result["ciphertext_sha256"].as_str()==Some(expected.as_str())})
+        },
+        Role::BackupOutput|Role::RestoreOutput=>{
+            result["create_only"]==true&&result["readback_verified"]==true&&result["bytes"].as_u64()==Some(bytes)&&
+            result["sha256"].as_str()==Some(expected.as_str())&&result["id"].as_str().is_some_and(|s|!s.is_empty())&&
+            result["version"].as_str().is_some_and(|s|!s.is_empty())&&result["encrypted"]==(role==Role::BackupOutput)
+        }
+    };
+    if !valid{return Err("Signed cloud transfer proof mismatch; inspect uncertain target before retry".into());}
     println!("{}",serde_json::to_string_pretty(&result)?);
     Ok(())
 }

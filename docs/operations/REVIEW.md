@@ -242,3 +242,7 @@ EN/IT: set MULTI_BACKUP_LOCAL_VAULT_SIGNED_CONFIG to a private absolute JSON fil
 ## r495 — signed cloud transfer aliases / alias trasferimenti cloud firmati
 
 EN/IT: plugins cloud-file-import|cloud-file-upload|cloud-file-recover|cloud-file-restore with explicit --provider, --signed-request, --module-digest, --module-root, --policy, --host, --timeout-seconds. Request follows the selected adapter schema; Google Drive reservation is a separate dynamic-execute operation, not a transfer. iCloud only import/recover. No fallback on incomplete signed provision. Existing recursive legacy workflows remain until equivalent signed implementations are qualified.
+
+## r496 — cloud evidence and progress / evidenze e progresso cloud
+
+EN/IT: exact cloud source receipts include the independently pinned object, version (except iCloud), length and digest. Signed native write evidence validates actual provider response. Numeric progress reports real bytes of the read or post-write independent readback phase, not overall job completion; no synthetic ETA before measurements. Full provider qualification remains pending.
