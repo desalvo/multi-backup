@@ -1,3 +1,9 @@
+## r507 — close three shared cloud execution bridges and migrate portable recovery
+
+- Retire ambient rclone explorer/read/upload/delete/mount and old portable recovery from core, CLI and web gateway; remove underlying transport code. Explicit disabled capabilities/410, no fallback. Retain pure validation/age primitives and retired compatibility symbols.
+- Introduce signed native portable R-In inspect/restore for Google Drive, OneDrive, Dropbox and Box: independent exact per-member object ID/version/length/hash, pinned folder, bounded total budget, twice-read authenticated index, authenticated chunk verification and descriptor-pinned no-replace recovery. Negative contract tests and 49 historical CLI no-transport cases. No live cloud account acceptance. Raw explorer/mount/mutation not yet replaced; iCloud bundle recovery unavailable.
+- Google Drive, OneDrive, Dropbox moved to signed-only catalog. iCloud remains partial due to two unadmitted write roles; do not inflate inventory. 87/90 static-free, three residual bridges (GitHub, iCloud, AFS), 280/284 admitted roles. Exact-head CI pending, no RC.
+
 ## r506 — close HDFS static execution bridge
 
 - Retire static HDFS import/upload/recover and ambient Hadoop helper R-Out at CLI and core boundaries, before credentials or filesystem access. Signed-only catalog classification with four existing admitted roles; explicit profiles and approved signed module required. Add negative core and CLI checks.

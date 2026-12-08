@@ -135,3 +135,6 @@ for verb in icloud-import icloud-upload;do
  grep -F 'Static iCloud execution retired' "$W/alias-error" >/dev/null
  test ! -e "$W/rclone-called"
 done
+
+# Historical raw explorer and portable gateway must not invoke any transport.
+bash scripts/ci/test-cloud-explorer-r218.sh

@@ -1498,3 +1498,10 @@ Fixed runner-dependent PBS certificate CN using deterministic local FQDN and no 
 - Migrate genuine Kerberos fixture to signed B-In for all modes, signed R-In with independently verified disposable setup, and genuine signed B-Out/R-Out after privacy restart. Retain independent Hadoop byte comparison and duplicate, wrong-role, digest, key and helper guards. Two independent signed CI jobs, triggered on current development branch; exact-head results pending.
 - Inventory 84/90 static-free, six bridges, 280/284 admitted roles. No production qualification promotion, no RC.
 
+
+## r507 — close three shared cloud execution bridges and migrate portable recovery
+
+- Retire ambient rclone explorer/read/upload/delete/mount and old portable recovery from core, CLI and web gateway; remove underlying transport code. Explicit disabled capabilities/410, no fallback. Retain pure validation/age primitives and retired compatibility symbols.
+- Introduce signed native portable R-In inspect/restore for Google Drive, OneDrive, Dropbox and Box: independent exact per-member object ID/version/length/hash, pinned folder, bounded total budget, twice-read authenticated index, authenticated chunk verification and descriptor-pinned no-replace recovery. Negative contract tests and 49 historical CLI no-transport cases. No live cloud account acceptance. Raw explorer/mount/mutation not yet replaced; iCloud bundle recovery unavailable.
+- Google Drive, OneDrive, Dropbox moved to signed-only catalog. iCloud remains partial due to two unadmitted write roles; do not inflate inventory. 87/90 static-free, three residual bridges (GitHub, iCloud, AFS), 280/284 admitted roles. Exact-head CI pending, no RC.
+

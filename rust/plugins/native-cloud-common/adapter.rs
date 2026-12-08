@@ -6,6 +6,8 @@ type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 #[cfg(target_os="linux")]
 #[path="api.rs"]pub(crate) mod api;
 #[cfg(target_os="linux")]
+#[path="../virtual-storage-common/adapter.rs"]mod publication;
+#[cfg(target_os="linux")]
 mod linux{
     use super::*;
     use crate::adapter::common as c;
@@ -31,7 +33,7 @@ mod linux{
         id=="google-drive"&&matches!(role,2|4)&&op=="reserve-id"
     }
     fn secret(path:&Path)->Result<()>{c::parent(path)?;let _key=Zeroizing::new(protected_config::read_owner_only(path,65536)?);Ok(())}
-    fn profile(id:&str,path:&Path,access:&str,other:&[&Path])->Result<n::Config>{
+    fn profile_with_path(id:&str,path:&Path,access:&str,other:&[&Path])->Result<(n::Config,PathBuf)>{
         let p:Profile=c::profile(path)?;
         if p.provider!=id||p.access!=access||p.config==path||other.iter().any(|v|*v==path||*v==p.config){
             return Err("Distinct role-specific profile required".into());
@@ -40,8 +42,9 @@ mod linux{
         if v.provider!=id||v.token_file==path||v.token_file==p.config||other.iter().any(|x|*x==v.token_file){
             return Err("Signed provider or credential mismatch".into());
         }
-        secret(&v.token_file)?;Ok(v)
+        secret(&v.token_file)?;Ok((v,p.config))
     }
+    fn profile(id:&str,path:&Path,access:&str,other:&[&Path])->Result<n::Config>{Ok(profile_with_path(id,path,access,other)?.0)}
     // Do not synthesize success from request fields; bind returned provider
     // evidence to the exact authorized bytes/hash and newly created object.
     fn write_receipt(id:&str,role:u32,r:&Output,b:&Value)->Result<Value>{
@@ -61,7 +64,72 @@ mod linux{
         Ok(json!({"plugin":id,"direction":direction,"id":b[object],"version":b["version"],
             "bytes":r.bytes,"sha256":expected,"encrypted":role==2,"create_only":true,"readback_verified":true}))
     }
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct BundlePin{id:String,version:String,bytes:u64,sha256:String}
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct PortableRequest{operation:String,profile:PathBuf,directory:String,identity:PathBuf,workspace:PathBuf,
+        backup_id:String,index_sha256:String,max_bytes:u64,objects:std::collections::BTreeMap<String,BundlePin>,
+        destination:Option<PathBuf>,#[serde(default)]selections:Vec<String>,confirm:Option<String>,rate:Option<u64>}
+    fn portable_scope(role:u32,r:&PortableRequest)->Result<()>{
+        use multi_backup_core::cloud_drive::{valid_path,backup_digest};
+        let restore=r.operation=="cloud-portable-restore-v1";
+        if role!=3||(!restore&&r.operation!="cloud-portable-inspect-v1")||
+            (restore!=(r.destination.is_some()&&r.confirm.is_some()))||
+            (!restore&&(r.destination.is_some()||r.confirm.is_some()||!r.selections.is_empty()))||
+            r.max_bytes==0||r.max_bytes>32*1024*1024*1024||r.objects.is_empty()||r.objects.len()>512||r.selections.len()>1000{
+            return Err("Invalid signed cloud portable scope".into());
+        }
+        valid_path(&r.directory,false)?;
+        backup_digest(&r.backup_id)?;backup_digest(&r.index_sha256)?;
+        let index=r.objects.get("bundle.index.age").ok_or("Missing pinned portable index")?;
+        if index.sha256!=r.index_sha256||index.bytes>8*1024*1024{return Err("Portable index pin differs".into());}
+        let mut ids=std::collections::BTreeSet::new();
+        let mut total=index.bytes;
+        for (name,pin) in &r.objects{
+            valid_path(name,false)?;
+            if name.contains('/')||(!name.eq("bundle.index.age")&&!name.ends_with(".zip"))||
+                pin.bytes==0||!ids.insert(&pin.id)||backup_digest(&pin.sha256)?!=pin.sha256{
+                return Err("Invalid or duplicate portable member pin".into());
+            }
+            total=total.checked_add(pin.bytes).ok_or("Portable byte budget overflow")?;
+        }
+        if total>r.max_bytes{return Err("Portable pins exceed transfer budget".into());}
+        Ok(())
+    }
+    fn portable_task(id:&str,role:u32,body:&[u8])->Result<Value>{
+        use super::publication as pubguard;
+        let r:PortableRequest=serde_json::from_slice(body)?;portable_scope(role,&r)?;
+        c::private_dir(&r.workspace)?;secret(&r.identity)?;
+        let (p,config_path)=profile_with_path(id,&r.profile,"recovery-read",&[&r.identity,&r.workspace])?;
+        let inputs=[r.profile.as_path(),r.identity.as_path(),config_path.as_path(),p.token_file.as_path()];
+        pubguard::disjoint(&r.workspace,&inputs)?;
+        let expected=r.destination.as_ref().map(|d|format!("NEW-CLOUD-PORTABLE:{}:{}:{}:{}:{}:{}:{}",id,p.principal_id,p.drive_id.as_deref().unwrap_or("-"),p.parent_id,r.directory,r.backup_id,d.display()));
+        if r.confirm!=expected{return Err("Exact cloud portable destination confirmation required".into());}
+        let work=|destination:Option<&Path>|->Result<Value>{
+            let mut used=std::collections::BTreeSet::new();
+            let prefix=format!("{}/",r.directory);
+            let mut receipt=multi_backup_core::cloud_recovery::signed_portable_with(id,&r.directory,&r.identity,&r.workspace,r.max_bytes,&r.backup_id,&r.index_sha256,destination,&r.selections,
+                |path,out,cap|{
+                    let name=path.strip_prefix(&prefix).ok_or("Portable path outside requested directory")?;
+                    let pin=r.objects.get(name).ok_or("Missing independent portable member pin")?;
+                    let result=n::portable_part(&p,&pin.id,&pin.version,name,pin.bytes,&pin.sha256,out,cap,r.rate)?;
+                    used.insert(name.to_owned());Ok(result)
+                })?;
+            if used.len()!=r.objects.len(){return Err("Unexpected unused portable member pins".into());}
+            receipt["plugin"]=json!(id);receipt["direction"]=json!("r-in");receipt["operation"]=json!(r.operation);
+            receipt["provider_version_pins_verified"]=json!(true);Ok(receipt)
+        };
+        if let Some(dest)=r.destination.as_deref(){
+            pubguard::disjoint(dest,&inputs)?;pubguard::disjoint(dest,&[&r.workspace])?;
+            let mut receipt=pubguard::publish_new(dest,|stage|work(Some(stage)))?;
+            receipt["create_only"]=json!(true);receipt["new_restore_directory"]=json!(dest);Ok(receipt)
+        }else{work(None)}
+    }
     pub fn run(id:&str,role:u32,body:&[u8])->Result<Value>{
+        let envelope:Value=serde_json::from_slice(body)?;
+        if matches!(envelope["operation"].as_str(),Some("cloud-portable-inspect-v1"|"cloud-portable-restore-v1")){
+            return portable_task(id,role,body);
+        }
         match role{
             1=>{
                 let r:Input=serde_json::from_slice(body)?;
@@ -99,6 +167,17 @@ mod linux{
     }
     #[cfg(test)]mod tests{
         use super::*;
+        #[test]fn portable_scope_rejects_wrong_role_budget_and_duplicate_object(){
+            let mut v=json!({"operation":"cloud-portable-inspect-v1","profile":"/missing/profile","identity":"/missing/key",
+                "workspace":"/missing/work","directory":"snapshot","backup_id":"a".repeat(64),"index_sha256":"b".repeat(64),
+                "max_bytes":3,"objects":{"bundle.index.age":{"id":"fixture","version":"1","bytes":1,"sha256":"b".repeat(64)}}});
+            let parse=|v:&Value|serde_json::from_value::<PortableRequest>(v.clone()).unwrap();
+            assert!(portable_scope(3,&parse(&v)).is_ok());
+            for role in [0,1,2,4,5]{assert!(portable_scope(role,&parse(&v)).is_err());}
+            v["max_bytes"]=json!(1);assert!(portable_scope(3,&parse(&v)).is_err());
+            v["max_bytes"]=json!(4);v["objects"]["part-000001.zip"]=v["objects"]["bundle.index.age"].clone();
+            assert!(portable_scope(3,&parse(&v)).is_err());
+        }
         #[test]fn write_receipt_cannot_invent_remote_success(){
             let sha="a".repeat(64);
             let r:Output=serde_json::from_value(json!({"profile":"/p","archive":"/a","identity":"/k","bytes":3,

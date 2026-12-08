@@ -17,11 +17,6 @@ fn ordinary_directory(path:&Path)->Result<()> {
     }
     Ok(())
 }
-fn prepare(config:&Path,provider:&str,directory:&str,identity:&Path,
-           workspace:&Path,max_bytes:u64)->Result<Ready>{
-    prepare_with(directory,identity,workspace,max_bytes,None,
-        |path,destination,cap|cloud_drive::download_to_new(config,provider,path,destination,cap))
-}
 fn prepare_with(directory:&str,identity:&Path,workspace:&Path,max_bytes:u64,
     pinned:Option<(&str,&str)>,mut download:impl FnMut(&str,&Path,u64)->Result<(u64,String)>)->Result<Ready>{
     cloud_drive::valid_path(directory,false)?;
@@ -87,28 +82,14 @@ fn report(ready:&Ready,provider:&str,directory:&str)->Value{
            "remote_index_sha256":ready.index_sha256,
            "remote_version_atomic":false})
 }
-/// Inspect every authenticated logical file, no plaintext restore.
-pub fn inspect(config:&Path,provider:&str,directory:&str,identity:&Path,
-               workspace:&Path,max_bytes:u64)->Result<Value>{
-    let ready=prepare(config,provider,directory,identity,workspace,max_bytes)?;
-    Ok(report(&ready,provider,directory))
+/// Legacy ambient transport compatibility entry points: fail before I/O.
+pub fn inspect(_config:&Path,_provider:&str,_directory:&str,_identity:&Path,
+               _workspace:&Path,_max_bytes:u64)->Result<Value>{
+    Err("Static cloud portable recovery retired; signed module required".into())
 }
-/// Restore selected paths/folders into a new local directory after full verify.
-pub fn restore(config:&Path,provider:&str,directory:&str,identity:&Path,
-               workspace:&Path,destination:&Path,selections:&[String],
-               max_bytes:u64)->Result<Value>{
-    ordinary_directory(workspace)?;
-    ordinary_directory(destination.parent().ok_or("Restore parent missing")?)?;
-    if fs::symlink_metadata(destination).is_ok(){
-        return Err("Refusing to overwrite an existing restore target".into());
-    }
-    let ready=prepare(config,provider,directory,identity,workspace,max_bytes)?;
-    let count=ready.store.restore_many(identity,&ready.backup.id,selections,destination)?;
-    let mut response=report(&ready,provider,directory);
-    response["restored_files"]=json!(count);
-    response["new_restore_directory"]=json!(destination.to_string_lossy().to_string());
-    response["overwrote_existing"]=json!(false);
-    Ok(response)
+pub fn restore(_config:&Path,_provider:&str,_directory:&str,_identity:&Path,
+               _workspace:&Path,_destination:&Path,_selections:&[String],_max_bytes:u64)->Result<Value>{
+    Err("Static cloud portable recovery retired; signed module required".into())
 }
 /// Transport-neutral verified portable inspection and staged selected recovery.
 pub fn signed_portable_with(provider:&str,directory:&str,identity:&Path,workspace:&Path,

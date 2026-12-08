@@ -39,9 +39,8 @@ pub struct Deletion {
     expected_sha256:String,
     confirmation:String,
 }
-fn config(state:&AppState)->Result<PathBuf,ApiError>{
-    state.0.cloud_config.clone()
-       .ok_or_else(||denied(StatusCode::SERVICE_UNAVAILABLE,"cloud_browser_not_configured"))
+fn config(_state:&AppState)->Result<PathBuf,ApiError>{
+    Err(denied(StatusCode::GONE,"static_cloud_gateway_retired_use_signed_task"))
 }
 async fn can_read(state:&AppState,headers:&HeaderMap)->Result<String,ApiError>{
     let user=session(headers,&state.0).await.ok_or_else(unauthorized)?.1.user;
@@ -89,15 +88,9 @@ async fn endpoint_operation<T:Send+'static>(
 pub async fn remotes(State(state):State<AppState>,headers:HeaderMap)
     ->Result<Json<Value>,ApiError>{
     can_read(&state,&headers).await?;
-    let cfg=config(&state)?;
-    let providers=tokio::task::spawn_blocking(move||cloud_drive::configured(&cfg))
-        .await.map_err(|_|denied(StatusCode::SERVICE_UNAVAILABLE,"cloud_worker_failed"))?
-        .map_err(|_|denied(StatusCode::SERVICE_UNAVAILABLE,"cloud_config_invalid"))?;
-    Ok(Json(json!({"providers":providers,
-        "write_enabled":state.0.cloud_write_enabled && state.0.security.hardened(),
-        "delete_enabled":state.0.cloud_delete_enabled && state.0.cloud_write_enabled &&
-          state.0.security.hardened(),"mount_is_local_desktop_only":true,
-        "cloud_recovery_enabled":state.0.cloud_recovery_enabled})))
+    Ok(Json(json!({"providers":[],"write_enabled":false,"delete_enabled":false,
+        "mount_is_local_desktop_only":false,"cloud_recovery_enabled":false,
+        "static_gateway_retired":true,"signed_tasks_required":true})))
 }
 pub async fn list(State(state):State<AppState>,headers:HeaderMap,
                   Query(req):Query<Selection>)->Result<Json<Value>,ApiError>{

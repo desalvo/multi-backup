@@ -35,14 +35,7 @@ fn usage() -> &'static str {
        multi-backup-native plugins mounted-restore --input MOUNT_PROVIDER --mount EXACT_MOUNT --filename VERIFIED.tar.gz.age --identity AGE_PRIVATE --destination NEW_DIR [--input-gpfs-access ces-nfs|ces-smb] [--json]\n\
        multi-backup-native plugins dynamic-execute --module s3 --role b-in --module-root DIR --policy FILE --host EXE --request S3_CHUNK_BACKUP.json --timeout-seconds N [--json]\n\
        multi-backup-native plugins dynamic-execute --module s3 --role r-out --module-root DIR --policy FILE --host EXE --request S3_CHUNK_RESTORE.json --timeout-seconds N [--json]\n\
-       multi-backup-native plugins cloud-backup-inspect --config PRIVATE_RCLONE.conf --provider PROVIDER --directory REMOTE_PORTABLE_ZIP_DIR --identity AGE_ID --work-dir PRIVATE_EXISTING_DIR [--max-bytes N] [--json] (verified encrypted index, ZIP64 volumes, manifest and file listing)
-       multi-backup-native plugins cloud-backup-restore --config PRIVATE_RCLONE.conf --provider PROVIDER --directory REMOTE_PORTABLE_ZIP_DIR --identity AGE_ID --work-dir PRIVATE_EXISTING_DIR --destination NEW_LOCAL_DIR --confirm RESTORE:PROVIDER:REMOTE_PORTABLE_ZIP_DIR [--selection FILE_OR_FOLDER] [--max-bytes N] [--json] (full authentication before create-only selective restore)
        multi-backup-native plugins cloud-file-import|cloud-file-upload|cloud-file-recover|cloud-file-restore --provider google-drive|onedrive|dropbox|box|icloud --module-root DIR --policy FILE --host EXE --module-digest SHA256 --signed-request OWNER_ONLY.json --timeout-seconds N [--json] (iCloud read roles only)\n\
-       multi-backup-native plugins cloud-list --config PRIVATE_RCLONE.conf --provider dropbox|google-drive|icloud|onedrive|box [--directory PATH] [--json]
-       multi-backup-native plugins cloud-download --config PRIVATE_RCLONE.conf --provider PROVIDER --path FILE --destination NEW_FILE [--json]
-       multi-backup-native plugins cloud-upload --config PRIVATE_RCLONE.conf --provider PROVIDER --directory PATH --file EXISTING_LOCAL_FILE [--json] (create unique new file, <=8MiB)
-       multi-backup-native plugins cloud-delete --config PRIVATE_RCLONE.conf --provider PROVIDER --path EXACT_FILE --expected-sha256 SHA256 --confirm DELETE:PROVIDER:PATH [--json] (explicit destructive operation)
-       multi-backup-native plugins cloud-mount --config PRIVATE_RCLONE.conf --provider PROVIDER --mountpoint EMPTY_DIR [--access ro|rw] [--confirm-rw EXACT_PROVIDER] (foreground FUSE/WinFsp; RO by default)
        multi-backup-native plugins dropbox-restore-pinned --receipt OWNER_ONLY.json --identity AGE_KEY --destination NEW_DIR [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins dropbox-upload --archive VERIFIED.tar.gz.age --remote-path /New/Archive.tar.gz.age [--json] (B-Out Dropbox: create-only encrypted upload)\n\
        multi-backup-native plugins dropbox-backup --source LOCAL_DIR --remote-path /New/Archive.tar.gz.age --recipient AGE_PUBLIC [--json] (B-Out encrypted, no plaintext archive)\n\
@@ -850,35 +843,7 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
         return Err("Static S3 object execution retired; use approved signed S3 module and typed chunk request".into());
     }
     if family=="plugins" && matches!(command,"cloud-backup-inspect"|"cloud-backup-restore"){
-        if password_stdin{return Err("Cloud recovery requires a separately supplied age identity file".into());}
-        accepted(&flags,&["--config","--provider","--directory","--identity",
-            "--work-dir","--max-bytes","--destination","--selection","--confirm"])?;
-        let provider=required(&flags,"--provider")?;
-        let directory=required(&flags,"--directory")?;
-        let config=Path::new(required(&flags,"--config")?);
-        let identity=Path::new(required(&flags,"--identity")?);
-        let workspace=Path::new(required(&flags,"--work-dir")?);
-        let cap=flags.get("--max-bytes").copied().unwrap_or("8589934592").parse()?;
-        let result=if command=="cloud-backup-inspect"{
-            if flags.contains_key("--destination")||flags.contains_key("--selection")||
-               flags.contains_key("--confirm"){
-                return Err("Inspect does not accept restore-only options".into());
-            }
-            multi_backup_core::cloud_recovery::inspect(
-                config,provider,directory,identity,workspace,cap)?
-        }else{
-            if required(&flags,"--confirm")?!=format!("RESTORE:{provider}:{directory}"){
-                return Err("Restore requires --confirm RESTORE:provider:directory".into());
-            }
-            let selections=flags.get("--selection").map(|v|vec![(*v).to_owned()])
-                .unwrap_or_default();
-            multi_backup_core::cloud_recovery::restore(
-                config,provider,directory,identity,workspace,
-                Path::new(required(&flags,"--destination")?),&selections,cap)?
-        };
-        if json{println!("{}",serde_json::to_string_pretty(&result)?);}
-        else{println!("{result}");}
-        return Ok(());
+        return Err("Static cloud portable recovery retired; use approved signed dynamic-execute with a pinned portable request".into());
     }
     if family=="plugins" && matches!(command,"google-drive-reserve-id"|"cloud-native-restore"){
         return Err("Native cloud API operations require an installed authorized signed module; use plugins dynamic-execute".into());
@@ -933,73 +898,10 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
     }
     if family=="plugins" && matches!(command,
         "cloud-list"|"cloud-download"|"cloud-upload"|"cloud-delete"|"cloud-mount"){
-        if password_stdin {
-            return Err("Cloud credentials are supplied through externally configured private rclone.conf only".into());
+        if matches!(flags.get("--provider").copied(),Some("owncloud"|"nextcloud")){
+            return Err("Static cloud DAV execution retired; use approved signed module".into());
         }
-        let provider=required(&flags,"--provider")?;
-        let cfg=Path::new(required(&flags,"--config")?);
-        let result=match command {
-            "cloud-list"=>{
-                accepted(&flags,&["--config","--provider","--directory"])?;
-                cloud_drive::list(cfg,provider,flags.get("--directory").copied().unwrap_or(""))?
-            },
-            "cloud-download"=>{
-                accepted(&flags,&["--config","--provider","--path","--destination"])?;
-                let data=cloud_drive::read(cfg,provider,required(&flags,"--path")?,64*1024*1024)?;
-                let target=Path::new(required(&flags,"--destination")?);
-                let parent=target.parent().ok_or("No destination parent")?;
-                let meta=std::fs::symlink_metadata(parent)?;
-                if !meta.is_dir() || target.exists(){return Err("Cloud download destination must be new inside an existing directory".into());}
-                let mut tmp=tempfile::NamedTempFile::new_in(parent)?;
-                #[cfg(unix)]{
-                    use std::os::unix::fs::PermissionsExt;
-                    tmp.as_file().set_permissions(std::fs::Permissions::from_mode(0o600))?;
-                }
-                use std::io::Write;
-                tmp.write_all(&data)?;
-                tmp.as_file().sync_all()?;
-                std::fs::hard_link(tmp.path(),target)?;
-                serde_json::json!({"provider":provider,"downloaded_to":target,"bytes":data.len(),
-                     "sha256":hex::encode(Sha256::digest(&data))})
-            },
-            "cloud-upload"=>{
-                accepted(&flags,&["--config","--provider","--directory","--file"])?;
-                let source=Path::new(required(&flags,"--file")?);
-                let info=std::fs::symlink_metadata(source)?;
-                if !info.file_type().is_file() || info.len()==0 || info.len()>8*1024*1024 {
-                    return Err("Cloud upload requires regular existing file <=8 MiB".into());
-                }
-                let data=std::fs::read(source)?;
-                let filename=source.file_name().and_then(|s|s.to_str()).ok_or("Invalid source filename")?;
-                cloud_drive::write_new(cfg,provider,flags.get("--directory").copied().unwrap_or(""),
-                    filename,&data)?
-            },
-            "cloud-delete"=>{
-                accepted(&flags,&["--config","--provider","--path","--expected-sha256","--confirm"])?;
-                let path=required(&flags,"--path")?;
-                let expected=format!("DELETE:{provider}:{path}");
-                if required(&flags,"--confirm")?!=expected{
-                    return Err("Cloud delete requires exact typed DELETE:provider:path confirmation".into());
-                }
-                cloud_drive::delete_file(cfg,provider,path,required(&flags,"--expected-sha256")?,
-                                         &format!("DELETE {provider}:{path}"))?
-            },
-            "cloud-mount"=>{
-                accepted(&flags,&["--config","--provider","--mountpoint","--access","--confirm-rw"])?;
-                let rw=match flags.get("--access").copied().unwrap_or("ro"){
-                    "ro"=>false,"rw"=>true,_=>return Err("Mount access must be ro or rw".into())};
-                if rw && flags.get("--confirm-rw").copied()!=Some(provider){
-                    return Err("Writable mount requires --confirm-rw matching the exact provider".into());
-                }
-                cloud_drive::mount_foreground(cfg,provider,
-                    Path::new(required(&flags,"--mountpoint")?),rw)?;
-                serde_json::json!({"mounted":false,"stopped":true,"provider":provider,"read_write":rw})
-            },
-            _=>unreachable!(),
-        };
-        if json{println!("{}",serde_json::to_string_pretty(&result)?);}
-        else{println!("{}",result);}
-        return Ok(());
+        return Err("Static cloud explorer and mount execution retired; approved signed task required".into());
     }
     if family=="plugins" && matches!(command,"icloud-import"|"icloud-upload"){
         return Err("Static iCloud execution retired; use signed cloud-file-import or cloud-file-recover; iCloud write roles are not admitted".into());

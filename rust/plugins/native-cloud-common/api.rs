@@ -424,6 +424,23 @@ fn read_exact(client:&Client,c:&Config,id:&str,version:&str,bytes:u64,sha:&str,l
     plan.finalizing();
     Ok(data)
 }
+/// Stream one pinned encrypted portable-bundle member into an internal stage.
+/// No raw explorer exposure, provider write, or unverified download.
+pub(crate) fn portable_part(c:&Config,id:&str,version:&str,name:&str,bytes:u64,sha:&str,out:&Path,cap:u64,rate:Option<u64>)->Result<(u64,String)>{
+    if bytes==0||bytes>cap||!version_token(version){return Err("Invalid portable object pin".into());}
+    let digest=multi_backup_core::cloud_drive::backup_digest(sha)?;
+    let limits=ExecutionLimits{max_transfer_bytes_per_sec:rate,..Default::default()};limits.check_host()?;
+    let client=Client::connect(c)?;client.verify_folder(c,false)?;
+    let (pin,v)=metadata(&client,c,id)?;
+    if pin.version!=version||pin.bytes!=bytes||pin.name!=name{return Err("Portable member identity mismatch".into());}
+    let response=download(&client,c,id,&pin,&v)?;
+    let mut file=multi_backup_core::cloud_drive::create_private_cipher(out)?;
+    multi_backup_core::https_object::pinned_copy(ThrottledReader::new(response.into_reader(),limits)?,&mut file,bytes,&digest)?;
+    let (after,_)=metadata(&client,c,id)?;
+    if after!=pin{return Err("Portable member changed during transfer".into());}
+    client.verify_folder(c,false)?;file.sync_all()?;
+    Ok((bytes,digest))
+}
 fn dropbox_create(client:&Client,c:&Config,name:&str,data:&[u8],expected:&str,limits:&ExecutionLimits)->Result<String>{
     client.dropbox_folder(c)?;
     let path=format!("{}/{name}",c.parent_id);

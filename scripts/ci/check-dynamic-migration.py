@@ -306,6 +306,13 @@ def main():
     assert '"google-drive"|"onedrive"|"dropbox"|"box"|"icloud"=>return Err(error("Static cloud exact-file execution retired; authorized signed native plugin required"))' in cloud_core
     assert "signed_cloud_exact_file_core_denies_before_any_path_access" in cloud_core
     assert "legacy_execution_denied_before_paths_or_credentials" in (ROOT/"rust/src/icloud_drive.rs").read_text()
+    assert 'Command::new("rclone")' not in cloud_core
+    assert "retired_explorer_never_opens_credentials_or_destination" in cloud_core
+    for name in ("google-drive","onedrive","dropbox"):
+        entry=next(p for p in actual if p["id"]==name)
+        assert entry["static_execution_removed"] and entry["migration"]=="dynamic_candidate" and name in ids and name not in bridge_ids
+    assert "static_cloud_gateway_retired_use_signed_task" in (ROOT/"rust-server/src/cloud_api.rs").read_text()
+    assert "cloud-portable-restore-v1" in (ROOT/"rust/plugins/native-cloud-common/adapter.rs").read_text()
     assert "mod native_cloud_restore;" not in core and not (ROOT/"rust/src/native_cloud_restore.rs").exists()
     assert "native_cloud_restore::" not in cli
     native=(ROOT/"rust/plugins/native-cloud-common/api.rs").read_text()
