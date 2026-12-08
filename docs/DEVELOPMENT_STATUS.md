@@ -1,3 +1,8 @@
+## r495 — shared digest-pinned native cloud transfer aliases
+
+- Add a common signed CLI exact-object route for Dropbox, Google Drive, OneDrive, Box and read-only iCloud: explicit provider, verb-bound role, private request, exact digest, approved runtime/policy and configurable timeout. Partial signed parameters cannot fall through to rclone. Reject mixed options, reservation/other operation envelopes and nonadmitted iCloud writes before execution; validate receipt provider/role.
+- Extend actual installed signed cloud negative fixture across all transfer verbs; correct quoted jq digest selector in local Vault fixture. Bilingual provider commands updated. Existing legacy recursive and generic rclone paths remain distinct, not claimed removed; no live cloud account acceptance. 82/90 static-free, 280/284 admitted roles. Exact-head tests pending.
+
 ## r494 — route all native local Vault clients through signed provision
 
 - Move the original local append-only archive implementation into the signed anti-ransomware-vault module, preserving on-disk format. Core compatibility symbols reject before touching storage. Add a shared fixed-root, digest-pinned signed local vault broker with private role profiles and bounded timeout; CLI vault-store aliases, native desktop and web endpoints use it. Server status/list run off async executor; existing admin/CSRF/recovery checks remain. No automatic export of session identity; Linux and explicit private key required for signed recovery.

@@ -197,7 +197,7 @@ mb_local_vault_signed_roundtrip(){
   # Same installed module through compatibility CLI aliases, no static execution.
   jq -n --arg r "$r/vault" --arg m "$S3_LAB/worm-runtime/modules" --arg p "$S3_LAB/worm-runtime/policy.json" \
       --arg h "$MB_TASK_HOST" --arg w "$writer" --arg k "$reader" \
-      --arg d "$(jq -er .approved[\"anti-ransomware-vault\"].sha256 "$S3_LAB/worm-runtime/policy.json")" \
+      --arg d "$(jq -er '.approved["anti-ransomware-vault"].sha256' "$S3_LAB/worm-runtime/policy.json")" \
       '{root:$r,module_root:$m,policy:$p,host:$h,module_digest:$d,writer_profile:$w,recovery_profile:$k,timeout_seconds:120}' > "$r/profiles/provision.json"
   chmod 600 "$r/profiles/provision.json"
   MULTI_BACKUP_LOCAL_VAULT_SIGNED_CONFIG="$r/profiles/provision.json" "$CLI" vault-store status --root "$r/vault" | jq -e '.external_worm_verified==false' >/dev/null || return 1

@@ -37,6 +37,7 @@ fn usage() -> &'static str {
        multi-backup-native plugins dynamic-execute --module s3 --role r-out --module-root DIR --policy FILE --host EXE --request S3_CHUNK_RESTORE.json --timeout-seconds N [--json]\n\
        multi-backup-native plugins cloud-backup-inspect --config PRIVATE_RCLONE.conf --provider PROVIDER --directory REMOTE_PORTABLE_ZIP_DIR --identity AGE_ID --work-dir PRIVATE_EXISTING_DIR [--max-bytes N] [--json] (verified encrypted index, ZIP64 volumes, manifest and file listing)
        multi-backup-native plugins cloud-backup-restore --config PRIVATE_RCLONE.conf --provider PROVIDER --directory REMOTE_PORTABLE_ZIP_DIR --identity AGE_ID --work-dir PRIVATE_EXISTING_DIR --destination NEW_LOCAL_DIR --confirm RESTORE:PROVIDER:REMOTE_PORTABLE_ZIP_DIR [--selection FILE_OR_FOLDER] [--max-bytes N] [--json] (full authentication before create-only selective restore)
+       multi-backup-native plugins cloud-file-import|cloud-file-upload|cloud-file-recover|cloud-file-restore --provider google-drive|onedrive|dropbox|box|icloud --module-root DIR --policy FILE --host EXE --module-digest SHA256 --signed-request OWNER_ONLY.json --timeout-seconds N [--json] (iCloud read roles only)\n\
        multi-backup-native plugins cloud-file-import --config PRIVATE_RCLONE.conf --provider ID --path FILE --recipient age1PUBLIC --expected-sha256 SHA --destination NEW.age [--max-bytes N] [--rate-bps N] [--json]
        multi-backup-native plugins cloud-file-upload --config PRIVATE_RCLONE.conf --provider ID --directory DIR --archive FILE.age --identity KEY --expected-sha256 SHA [--max-bytes N] [--rate-bps N] [--json]
        multi-backup-native plugins cloud-file-recover --config PRIVATE_RCLONE.conf --provider ID --path FILE.age --identity KEY --expected-sha256 SHA --destination NEW.age [--max-bytes N] [--rate-bps N] [--json]
@@ -214,6 +215,44 @@ fn accepted(args: &BTreeMap<&str, &str>, known: &[&str]) -> Result<(), String> {
             return Err(format!("Unknown option {key}"));
         }
     }
+    Ok(())
+}
+
+/// Signed exact-object aliases share the broker, but a verb cannot select an
+/// unrelated module, operation or role. Legacy recursive cloud backup is a
+/// separate workflow and is not translated into an exact-object request.
+fn cloud_signed_alias(command:&str,flags:&BTreeMap<&str,&str>,password_stdin:bool)->Result<(),Box<dyn std::error::Error+Send+Sync>>{
+    use multi_backup_core::{dynamic_plugins,dynamic_task::{Role,MAX_REQUEST},protected_config};
+    if password_stdin{return Err("Signed cloud task requires protected request and credential files".into());}
+    accepted(flags,&["--provider","--module-root","--policy","--host","--timeout-seconds","--module-digest","--signed-request"])?;
+    let provider=required(flags,"--provider")?;
+    let role=match command{
+        "cloud-file-import"=>Role::BackupInput,
+        "cloud-file-upload"=>Role::BackupOutput,
+        "cloud-file-recover"=>Role::RestoreInput,
+        "cloud-file-restore"=>Role::RestoreOutput,
+        _=>return Err("Unknown signed cloud alias".into()),
+    };
+    if !matches!(provider,"google-drive"|"onedrive"|"dropbox"|"box"|"icloud"){
+        return Err("Unsupported signed cloud alias provider".into());
+    }
+    if provider=="icloud"&&!matches!(role,Role::BackupInput|Role::RestoreInput){
+        return Err("iCloud signed write roles are not admitted".into());
+    }
+    let raw=Zeroizing::new(protected_config::read_owner_only(Path::new(required(flags,"--signed-request")?),MAX_REQUEST as u64)?);
+    let envelope:serde_json::Value=serde_json::from_slice(&raw)?;
+    if !envelope.is_object()||envelope.get("operation").is_some()||envelope.get("lease_guard_required").is_some(){
+        return Err("Signed cloud transfer alias accepts only exact-object transfer requests, not reservation or other operation".into());
+    }
+    let result=dynamic_plugins::execute_local_pinned(
+        Path::new(required(flags,"--module-root")?),Path::new(required(flags,"--policy")?),provider,role,
+        Path::new(required(flags,"--host")?),&raw,
+        std::time::Duration::from_secs(required(flags,"--timeout-seconds")?.parse::<u64>()?),
+        required(flags,"--module-digest")?)?;
+    if result["plugin"]!=provider||result["direction"]!=role.as_str(){
+        return Err("Signed cloud transfer receipt scope mismatch".into());
+    }
+    println!("{}",serde_json::to_string_pretty(&result)?);
     Ok(())
 }
 
@@ -841,6 +880,10 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
             flags.get("--rate-bps").map(|v|v.parse::<u64>()).transpose()?)?;
         println!("{}",serde_json::to_string_pretty(&result)?);
         return Ok(());
+    }
+    if family=="plugins" && matches!(command,"cloud-file-import"|"cloud-file-upload"|"cloud-file-recover"|"cloud-file-restore") &&
+        (command=="cloud-file-restore"||["--signed-request","--module-root","--policy","--host","--module-digest","--timeout-seconds"].iter().any(|f|flags.contains_key(f))){
+        return cloud_signed_alias(command,&flags,password_stdin);
     }
     if family=="plugins" && matches!(command,"cloud-file-import"|"cloud-file-upload"|"cloud-file-recover"){
         if password_stdin{return Err("Cloud credentials require an external private rclone configuration".into());}

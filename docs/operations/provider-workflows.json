@@ -20,13 +20,13 @@
   },
   "dropbox": {
     "it": {
-      "source": "File/account Dropbox, ID e revisione esatti; token dell'utente con scope minimo. r346: modulo dinamico firmato Linux via API native, profilo per ruolo {provider,access,config}, account e cartella fissati, token breve in file privato distinto. API REST estratta dal Core; le altre funzioni Dropbox legacy restano separate.",
+      "source": "File/account Dropbox, ID e revisione esatti; token dell'utente con scope minimo. r346: modulo dinamico firmato Linux via API native, profilo per ruolo {provider,access,config}, account e cartella fissati, token breve in file privato distinto. API REST estratta dal Core; le altre funzioni Dropbox legacy restano separate. r495: per trasferimenti esatti usare alias cloud-file-* con --signed-request, --module-digest, --module-root, --policy, --host e timeout esplicito; nessun fallback se si seleziona il percorso firmato. iCloud ammette solo B-In/R-In; backup ricorsivi precedenti separati.",
       "backup": "Per acquisire usa il percorso Dropbox dedicato; per deposito invia solo archivio age verificato a nome nuovo e conserva ricevuta ID/rev/hash. B-In/R-In richiedono ID, versione (Drive version, Graph eTag o Dropbox rev), byte e SHA256; verifica metadati prima e dopo GET, age senza spool plaintext. B-Out archivio age autenticato, nome archive-*.age, max 16 MiB, creazione nativa e readback.",
       "restore": "Recupera la revisione fissata con la ricevuta, verifica hash e decifra in nuova directory; restore remoto solo preview. R-Out max 8 MiB e nome restored-*, conferma NEW-CLOUD:provider:principal:drive-or--:parent:name:reserved-id-or--; Drive richiede ID riservato, Graph conflictBehavior=fail, Dropbox add/strict_conflict/no autorename. Nessun token su URL di download preautorizzati. Collaudi con account reali pendenti.",
       "retention": "Conserva ricevuta e revisione; nessuna eliminazione remota automatica certificata."
     },
     "en": {
-      "source": "Dropbox file/account, exact ID and revision; user's least-scope token. r346: signed Linux dynamic module using native APIs, role-specific {provider,access,config} profile, pinned account and folder, separate private short-lived token file. Native REST extracted from core; other legacy Dropbox functions remain separate.",
+      "source": "Dropbox file/account, exact ID and revision; user's least-scope token. r346: signed Linux dynamic module using native APIs, role-specific {provider,access,config} profile, pinned account and folder, separate private short-lived token file. Native REST extracted from core; other legacy Dropbox functions remain separate. r495: exact transfers can use cloud-file-* aliases with --signed-request, --module-digest, --module-root, --policy, --host and explicit timeout; no fallback when signed mode is selected. iCloud admits B-In/R-In only; historical recursive workflows remain separate.",
       "backup": "Use dedicated Dropbox source path; for storage upload verified age archive at a new name and retain ID/rev/hash receipt. B-In/R-In require file ID, version (Drive version, Graph eTag or Dropbox rev), bytes and SHA256; metadata before/after GET, age without plaintext spool. B-Out authenticated age archive, archive-*.age name, max 16 MiB, native create and readback.",
       "restore": "Recover pinned revision with receipt, verify hashes and decrypt to a new directory; remote restore is preview. R-Out max 8 MiB, restored-* name, NEW-CLOUD:provider:principal:drive-or--:parent:name:reserved-id-or-- confirmation; Drive reserved ID, Graph conflictBehavior=fail, Dropbox add/strict_conflict/no autorename. No OAuth forwarding to preauthorized content URLs. Real account qualification pending.",
       "retention": "Keep receipt and revision; no certified automatic remote deletion."
@@ -34,18 +34,24 @@
     "commands": [
       "dropbox backup",
       "dropbox-upload",
-      "dropbox-restore-pinned"
+      "dropbox-restore-pinned",
+      "dynamic-install",
+      "dynamic-execute",
+      "cloud-file-import",
+      "cloud-file-recover",
+      "cloud-file-upload",
+      "cloud-file-restore"
     ]
   },
   "icloud": {
     "it": {
-      "source": "File iCloud Drive, rclone privato e sessione Apple 2FA; non iCloud Photos. Per il candidato firmato Linux B-In/R-In usare profilo separato per ruolo e SHA-256 della configurazione dedicata.",
+      "source": "File iCloud Drive, rclone privato e sessione Apple 2FA; non iCloud Photos. Per il candidato firmato Linux B-In/R-In usare profilo separato per ruolo e SHA-256 della configurazione dedicata. r495: per trasferimenti esatti usare alias cloud-file-* con --signed-request, --module-digest, --module-root, --policy, --host e timeout esplicito; nessun fallback se si seleziona il percorso firmato. iCloud ammette solo B-In/R-In; backup ricorsivi precedenti separati.",
       "backup": "Acquisisci un file esatto con SHA-256 indipendente, crea .age nuovo; per deposito carica ciphertext con nome unico e readback. Il modulo firmato ammette soltanto lettura con limite 8 MiB in chiaro; B-Out resta statico Preview.",
       "restore": "Recupera ciphertext con hash fissato e decifra in nuova directory; scrittura remota in anteprima. R-In firmato: massimo 16 MiB, doppia lettura, verifica age e pubblicazione locale senza sovrascrittura; R-Out non autorizzato nel broker.",
       "retention": "Conserva identificativo remoto e hash; rinnova 2FA senza condividere il token. La copia privata temporanea non aggiorna la sessione originale; rinnovarla fuori dal modulo. Qualificazione Apple reale pendente."
     },
     "en": {
-      "source": "iCloud Drive file, private rclone configuration and Apple 2FA; not iCloud Photos. For the signed Linux B-In/R-In candidate, use a distinct role profile and a pinned SHA-256 of the dedicated configuration.",
+      "source": "iCloud Drive file, private rclone configuration and Apple 2FA; not iCloud Photos. For the signed Linux B-In/R-In candidate, use a distinct role profile and a pinned SHA-256 of the dedicated configuration. r495: exact transfers can use cloud-file-* aliases with --signed-request, --module-digest, --module-root, --policy, --host and explicit timeout; no fallback when signed mode is selected. iCloud admits B-In/R-In only; historical recursive workflows remain separate.",
       "backup": "Import one exact file with independently attested SHA-256 to a new .age; upload ciphertext with unique name and readback. The signed module permits read-only input up to 8 MiB plaintext; B-Out remains static Preview.",
       "restore": "Retrieve pinned ciphertext and decrypt to new directory; remote writes are preview. Signed R-In: maximum 16 MiB, two reads, age authentication and exclusive local publication; R-Out not authorized in broker.",
       "retention": "Keep remote identifier and hash; renew 2FA without sharing token. The private temporary copy does not update the original session; renew it outside the module. Genuine Apple qualification pending."
@@ -53,18 +59,21 @@
     "commands": [
       "icloud-import",
       "icloud-upload",
-      "cloud-file-recover"
+      "cloud-file-recover",
+      "dynamic-install",
+      "dynamic-execute",
+      "cloud-file-import"
     ]
   },
   "google-drive": {
     "it": {
-      "source": "File binario Drive, account OAuth/rclone privato e SHA-256 attestato; non conversione Docs. r346: modulo dinamico firmato Linux via API native, profilo per ruolo {provider,access,config}, account e cartella fissati, token breve in file privato distinto.",
+      "source": "File binario Drive, account OAuth/rclone privato e SHA-256 attestato; non conversione Docs. r346: modulo dinamico firmato Linux via API native, profilo per ruolo {provider,access,config}, account e cartella fissati, token breve in file privato distinto. r495: per trasferimenti esatti usare alias cloud-file-* con --signed-request, --module-digest, --module-root, --policy, --host e timeout esplicito; nessun fallback se si seleziona il percorso firmato. iCloud ammette solo B-In/R-In; backup ricorsivi precedenti separati.",
       "backup": "Importa file esatto in .age; carica solo archivio cifrato in directory remota autorizzata, verifica readback. B-In/R-In richiedono ID, versione (Drive version, Graph eTag o Dropbox rev), byte e SHA256; verifica metadati prima e dopo GET, age senza spool plaintext. B-Out archivio age autenticato, nome archive-*.age, max 16 MiB, creazione nativa e readback.",
       "restore": "Recupera oggetto cifrato con digest; estrai localmente. Restore nativo Drive non disponibile. Candidato nativo: dynamic-execute con operation=reserve-id fissa un ID nuovo (i nomi Drive non sono unici), dynamic-execute r-out usa POST create con ID riservato, account permissionId e cartella fissati, SHA e byte del file .age decifrato (max 8 MiB) e GET indipendente. Token OAuth breve in file privato, niente PATCH o overwrite. Collaudo account reale necessario. R-Out max 8 MiB e nome restored-*, conferma NEW-CLOUD:provider:principal:drive-or--:parent:name:reserved-id-or--; Drive richiede ID riservato, Graph conflictBehavior=fail, Dropbox add/strict_conflict/no autorename. Nessun token su URL di download preautorizzati. Collaudi con account reali pendenti. Le operazioni API native richiedono ora il modulo firmato; gli altri percorsi legacy restano separati. Riservare ID tramite b-out o r-out con JSON {profile,operation:\"reserve-id\",confirm:\"RESERVE-GOOGLE-ID:PRINCIPAL:PARENT\"}; non crea un file.",
       "retention": "Conserva path, digest e ricevuta; non usare eliminazione remota come GC dei chunk."
     },
     "en": {
-      "source": "Drive binary file, private OAuth/rclone account and independently attested SHA-256; not Docs conversion. r346: signed Linux dynamic module using native APIs, role-specific {provider,access,config} profile, pinned account and folder, separate private short-lived token file.",
+      "source": "Drive binary file, private OAuth/rclone account and independently attested SHA-256; not Docs conversion. r346: signed Linux dynamic module using native APIs, role-specific {provider,access,config} profile, pinned account and folder, separate private short-lived token file. r495: exact transfers can use cloud-file-* aliases with --signed-request, --module-digest, --module-root, --policy, --host and explicit timeout; no fallback when signed mode is selected. iCloud admits B-In/R-In only; historical recursive workflows remain separate.",
       "backup": "Import exact file to .age; upload encrypted archive only to authorized remote directory and verify readback. B-In/R-In require file ID, version (Drive version, Graph eTag or Dropbox rev), bytes and SHA256; metadata before/after GET, age without plaintext spool. B-Out authenticated age archive, archive-*.age name, max 16 MiB, native create and readback.",
       "restore": "Recover ciphertext by digest and extract locally; native Drive restore unavailable. Native candidate: dynamic-execute with operation=reserve-id allocates a new ID (Drive names are not unique), dynamic-execute r-out uses POST create with reserved ID, pinned account permissionId and folder, pinned decrypted age bytes/SHA (8 MiB max), independent GET. Short-lived OAuth token in private file, no PATCH/overwrite. Real account acceptance required. R-Out max 8 MiB, restored-* name, NEW-CLOUD:provider:principal:drive-or--:parent:name:reserved-id-or-- confirmation; Drive reserved ID, Graph conflictBehavior=fail, Dropbox add/strict_conflict/no autorename. No OAuth forwarding to preauthorized content URLs. Real account qualification pending. Native API operations now require the signed module; other legacy routes remain separate. Reserve ID via b-out or r-out with JSON {profile,operation:\"reserve-id\",confirm:\"RESERVE-GOOGLE-ID:PRINCIPAL:PARENT\"}; does not create a file.",
       "retention": "Keep path, digest and receipt; never use remote deletion as chunk GC."
@@ -73,18 +82,20 @@
       "cloud-file-import",
       "cloud-file-upload",
       "cloud-file-recover",
-      "dynamic-execute"
+      "dynamic-execute",
+      "dynamic-install",
+      "cloud-file-restore"
     ]
   },
   "onedrive": {
     "it": {
-      "source": "File OneDrive/SharePoint, account OAuth/rclone personale, path e hash esatti. r346: modulo dinamico firmato Linux via API native, profilo per ruolo {provider,access,config}, account e cartella fissati, token breve in file privato distinto.",
+      "source": "File OneDrive/SharePoint, account OAuth/rclone personale, path e hash esatti. r346: modulo dinamico firmato Linux via API native, profilo per ruolo {provider,access,config}, account e cartella fissati, token breve in file privato distinto. r495: per trasferimenti esatti usare alias cloud-file-* con --signed-request, --module-digest, --module-root, --policy, --host e timeout esplicito; nessun fallback se si seleziona il percorso firmato. iCloud ammette solo B-In/R-In; backup ricorsivi precedenti separati.",
       "backup": "Importa un file binario con digest attestato; deposito con nome nuovo e verifica indipendente. B-In/R-In richiedono ID, versione (Drive version, Graph eTag o Dropbox rev), byte e SHA256; verifica metadati prima e dopo GET, age senza spool plaintext. B-Out archivio age autenticato, nome archive-*.age, max 16 MiB, creazione nativa e readback.",
       "restore": "Recupera archivio cifrato fissato e decifra localmente; niente restore nativo su SharePoint. Candidato nativo: dynamic-execute r-out con account/drive/cartella fissati, sessione Microsoft Graph conflictBehavior=fail, nuovo file e verifica GET tramite URL preautorizzato senza inoltrare token. Max 8 MiB; token breve in file protetto. Collaudo account reale necessario. R-Out max 8 MiB e nome restored-*, conferma NEW-CLOUD:provider:principal:drive-or--:parent:name:reserved-id-or--; Drive richiede ID riservato, Graph conflictBehavior=fail, Dropbox add/strict_conflict/no autorename. Nessun token su URL di download preautorizzati. Collaudi con account reali pendenti. Le operazioni API native richiedono ora il modulo firmato; gli altri percorsi legacy restano separati.",
       "retention": "Conserva ricevute e versioni necessarie; policy tenant separate."
     },
     "en": {
-      "source": "OneDrive/SharePoint file, personal OAuth/rclone account, exact path and digest. r346: signed Linux dynamic module using native APIs, role-specific {provider,access,config} profile, pinned account and folder, separate private short-lived token file.",
+      "source": "OneDrive/SharePoint file, personal OAuth/rclone account, exact path and digest. r346: signed Linux dynamic module using native APIs, role-specific {provider,access,config} profile, pinned account and folder, separate private short-lived token file. r495: exact transfers can use cloud-file-* aliases with --signed-request, --module-digest, --module-root, --policy, --host and explicit timeout; no fallback when signed mode is selected. iCloud admits B-In/R-In only; historical recursive workflows remain separate.",
       "backup": "Import one attested binary file; store under a new name with independent verification. B-In/R-In require file ID, version (Drive version, Graph eTag or Dropbox rev), bytes and SHA256; metadata before/after GET, age without plaintext spool. B-Out authenticated age archive, archive-*.age name, max 16 MiB, native create and readback.",
       "restore": "Recover pinned ciphertext and decrypt locally; no native SharePoint restore. Native candidate: dynamic-execute r-out pins account/drive/folder, Microsoft Graph upload session conflictBehavior=fail, new file and independent GET through preauthorized URL without forwarding token. 8 MiB bound, short-lived token in protected file. Real account acceptance required. R-Out max 8 MiB, restored-* name, NEW-CLOUD:provider:principal:drive-or--:parent:name:reserved-id-or-- confirmation; Drive reserved ID, Graph conflictBehavior=fail, Dropbox add/strict_conflict/no autorename. No OAuth forwarding to preauthorized content URLs. Real account qualification pending. Native API operations now require the signed module; other legacy routes remain separate.",
       "retention": "Keep required receipts and versions; tenant policies are separate."
@@ -93,7 +104,9 @@
       "cloud-file-import",
       "cloud-file-upload",
       "cloud-file-recover",
-      "dynamic-execute"
+      "dynamic-execute",
+      "dynamic-install",
+      "cloud-file-restore"
     ]
   },
   "posix": {

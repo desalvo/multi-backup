@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r494",
+  "revision": "r495",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -30,7 +30,7 @@
       "static_execution_removed": false,
       "module": "rust/plugins/dropbox",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux native public-cloud HTTPS exact file and folder/account IDs, provider version, protected role-specific token, SHA256 and age, new object only, bounded 8 MiB clear/16 MiB ciphertext. Genuine account acceptance pending. Native REST protocol extracted to rust/plugins/native-cloud-common/api.rs; fixed module identity, signed-only native operations. Google ID reservation uses signed write role. Other legacy routes remain; full migration not claimed."
+      "dynamic_scope": "Linux native public-cloud HTTPS exact file and folder/account IDs, provider version, protected role-specific token, SHA256 and age, new object only, bounded 8 MiB clear/16 MiB ciphertext. Genuine account acceptance pending. Native REST protocol extracted to rust/plugins/native-cloud-common/api.rs; fixed module identity, signed-only native operations. Google ID reservation uses signed write role. Other legacy routes remain; full migration not claimed. r495: shared exact-object CLI signed alias with explicit digest, role-bound verb and private request; denies mixed legacy/signed options and operation substitutions; iCloud read roles only. Legacy recursive/cloud explorer paths unchanged; exact-head tests pending."
     },
     {
       "id": "icloud",
@@ -49,7 +49,7 @@
         "r-in"
       ],
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux signed read-only exact object B-In/R-In; pinned dedicated config SHA256, two fresh isolated rclone reads, 8 MiB clear/16 MiB ciphertext, age, local exclusive publication. Remote writes excluded from broker; two roles remain static Preview. Real Apple account acceptance pending. r410 adds internal B-Out/R-Out candidate with bounded pinned age input, role-specific isolated namespace, explicit nonce/target, persistent create-once attempt journal, RAM staging, immutable rclone copy and two fresh readbacks. No provider-side atomic guarantee; broker admission remains read-only. Exact compile and mock acceptance pending. r411 restricts journal to persistent local ext4/XFS/Btrfs and folds ASCII target identity to prevent case-variant retries. r425 module-local config/path validation; signed B-In/R-In now require explicit private nonswappable RAM stage for credential snapshots, fresh cache directories and bounded helper execution. No new account or remote-write qualification. r451 descriptor-pinned persistent journal keeps existing case-folded attempt key and record format; completion after provider readbacks and RAM authority recheck. No write admission or production claim."
+      "dynamic_scope": "Linux signed read-only exact object B-In/R-In; pinned dedicated config SHA256, two fresh isolated rclone reads, 8 MiB clear/16 MiB ciphertext, age, local exclusive publication. Remote writes excluded from broker; two roles remain static Preview. Real Apple account acceptance pending. r410 adds internal B-Out/R-Out candidate with bounded pinned age input, role-specific isolated namespace, explicit nonce/target, persistent create-once attempt journal, RAM staging, immutable rclone copy and two fresh readbacks. No provider-side atomic guarantee; broker admission remains read-only. Exact compile and mock acceptance pending. r411 restricts journal to persistent local ext4/XFS/Btrfs and folds ASCII target identity to prevent case-variant retries. r425 module-local config/path validation; signed B-In/R-In now require explicit private nonswappable RAM stage for credential snapshots, fresh cache directories and bounded helper execution. No new account or remote-write qualification. r451 descriptor-pinned persistent journal keeps existing case-folded attempt key and record format; completion after provider readbacks and RAM authority recheck. No write admission or production claim. r495: shared exact-object CLI signed alias with explicit digest, role-bound verb and private request; denies mixed legacy/signed options and operation substitutions; iCloud read roles only. Legacy recursive/cloud explorer paths unchanged; exact-head tests pending."
     },
     {
       "id": "google-drive",
@@ -64,7 +64,7 @@
       "static_execution_removed": false,
       "module": "rust/plugins/google-drive",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux native public-cloud HTTPS exact file and folder/account IDs, provider version, protected role-specific token, SHA256 and age, new object only, bounded 8 MiB clear/16 MiB ciphertext. Genuine account acceptance pending. Native REST protocol extracted to rust/plugins/native-cloud-common/api.rs; fixed module identity, signed-only native operations. Google ID reservation uses signed write role. Other legacy routes remain; full migration not claimed."
+      "dynamic_scope": "Linux native public-cloud HTTPS exact file and folder/account IDs, provider version, protected role-specific token, SHA256 and age, new object only, bounded 8 MiB clear/16 MiB ciphertext. Genuine account acceptance pending. Native REST protocol extracted to rust/plugins/native-cloud-common/api.rs; fixed module identity, signed-only native operations. Google ID reservation uses signed write role. Other legacy routes remain; full migration not claimed. r495: shared exact-object CLI signed alias with explicit digest, role-bound verb and private request; denies mixed legacy/signed options and operation substitutions; iCloud read roles only. Legacy recursive/cloud explorer paths unchanged; exact-head tests pending."
     },
     {
       "id": "onedrive",
@@ -79,7 +79,7 @@
       "static_execution_removed": false,
       "module": "rust/plugins/onedrive",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux native public-cloud HTTPS exact file and folder/account IDs, provider version, protected role-specific token, SHA256 and age, new object only, bounded 8 MiB clear/16 MiB ciphertext. Genuine account acceptance pending. Native REST protocol extracted to rust/plugins/native-cloud-common/api.rs; fixed module identity, signed-only native operations. Google ID reservation uses signed write role. Other legacy routes remain; full migration not claimed."
+      "dynamic_scope": "Linux native public-cloud HTTPS exact file and folder/account IDs, provider version, protected role-specific token, SHA256 and age, new object only, bounded 8 MiB clear/16 MiB ciphertext. Genuine account acceptance pending. Native REST protocol extracted to rust/plugins/native-cloud-common/api.rs; fixed module identity, signed-only native operations. Google ID reservation uses signed write role. Other legacy routes remain; full migration not claimed. r495: shared exact-object CLI signed alias with explicit digest, role-bound verb and private request; denies mixed legacy/signed options and operation substitutions; iCloud read roles only. Legacy recursive/cloud explorer paths unchanged; exact-head tests pending."
     },
     {
       "id": "posix",
@@ -684,7 +684,7 @@
       "static_execution_removed": true,
       "module": "rust/plugins/box",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux native public-cloud HTTPS exact file and folder/account IDs, provider version, protected role-specific token, SHA256 and age, new object only, bounded 8 MiB clear/16 MiB ciphertext. Genuine account acceptance pending. Native REST protocol extracted to rust/plugins/native-cloud-common/api.rs; fixed module identity, signed-only native operations. Google ID reservation uses signed write role. No static backup execution."
+      "dynamic_scope": "Linux native public-cloud HTTPS exact file and folder/account IDs, provider version, protected role-specific token, SHA256 and age, new object only, bounded 8 MiB clear/16 MiB ciphertext. Genuine account acceptance pending. Native REST protocol extracted to rust/plugins/native-cloud-common/api.rs; fixed module identity, signed-only native operations. Google ID reservation uses signed write role. No static backup execution. r495: shared exact-object CLI signed alias with explicit digest, role-bound verb and private request; denies mixed legacy/signed options and operation substitutions; iCloud read roles only. Legacy recursive/cloud explorer paths unchanged; exact-head tests pending."
     },
     {
       "id": "oci-object",

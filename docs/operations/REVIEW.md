@@ -238,3 +238,7 @@ EN/IT: local-vault-* operations use the existing archive format, private profile
 ## r494 — native local Vault broker / broker Vault locale nativo
 
 EN/IT: set MULTI_BACKUP_LOCAL_VAULT_SIGNED_CONFIG to a private absolute JSON file with root, module_root, policy, host, module_digest, writer_profile, recovery_profile, timeout_seconds. Both private profiles bind the same canonical root with local-archive-write or local-recovery-read access. Native vault-store aliases and desktop/web use signed execution only. Relocated root requires updated approved profiles; explicit private age identity for restore; no RAM export or non-Linux fallback. Existing archive layout preserved. Local append-only is not WORM. CI pending.
+
+## r495 — signed cloud transfer aliases / alias trasferimenti cloud firmati
+
+EN/IT: plugins cloud-file-import|cloud-file-upload|cloud-file-recover|cloud-file-restore with explicit --provider, --signed-request, --module-digest, --module-root, --policy, --host, --timeout-seconds. Request follows the selected adapter schema; Google Drive reservation is a separate dynamic-execute operation, not a transfer. iCloud only import/recover. No fallback on incomplete signed provision. Existing recursive legacy workflows remain until equivalent signed implementations are qualified.

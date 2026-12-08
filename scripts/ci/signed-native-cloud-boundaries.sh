@@ -17,6 +17,21 @@ for id in google-drive onedrive dropbox box;do
  for role in b-in b-out r-in r-out;do
   if mb_task "$role" '{}' >/dev/null 2>&1;then echo "FAIL empty request $id $role";exit 1;fi
  done
+ # Real signed alias invokes the same exact role, not an ambient rclone fallback.
+ printf '%s' '{}' > "$W/request"
+ digest=$(jq -er --arg id "$id" '.approved[$id].sha256' "$MB_TASK_ROOT/policy.json")
+ alias_args=(--provider "$id" --module-root "$MB_TASK_ROOT/modules" --policy "$MB_TASK_ROOT/policy.json" --host "$MB_TASK_HOST" --module-digest "$digest" --signed-request "$W/request" --timeout-seconds 10 --json)
+ for verb in cloud-file-import cloud-file-upload cloud-file-recover cloud-file-restore;do
+  if "$CLI" plugins "$verb" "${alias_args[@]}" >/dev/null 2>&1;then echo "FAIL empty signed alias $id $verb";exit 1;fi
+  if "$CLI" plugins "$verb" --provider "$id" --signed-request "$W/request" --config "$W/config" >/dev/null 2>&1;then echo "FAIL mixed static/signed alias $id $verb";exit 1;fi
+ done
+ jq -n --arg p "$W/profile" '{profile:$p,operation:"reserve-id",confirm:"wrong"}' > "$W/request"
+ if "$CLI" plugins cloud-file-upload "${alias_args[@]}" > "$W/alias-out" 2> "$W/alias-error";then echo "FAIL reservation via transfer alias $id";exit 1;fi
+ grep -F 'exact-object transfer requests' "$W/alias-error" >/dev/null
+ if "$CLI" plugins cloud-file-upload --provider icloud --signed-request "$W/request" > "$W/alias-out" 2> "$W/alias-error";then echo 'FAIL unadmitted iCloud write alias';exit 1;fi
+ grep -F 'iCloud signed write roles are not admitted' "$W/alias-error" >/dev/null
+ printf '%s' '{}' > "$W/request"
+ if "$CLI" plugins cloud-file-import --provider hdfs --signed-request "$W/request" >/dev/null 2>&1;then echo 'FAIL cross-family alias';exit 1;fi
  payload=$(jq -n --arg p "$W/profile" --arg d "$W/never.age" '{profile:$p,id:"fixture",version:"1",bytes:1,sha256:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",recipient:"age1fixture",destination:$d}')
  if mb_task b-in "$payload" >/dev/null 2>&1;then echo "FAIL crossed role $id";exit 1;fi
  test ! -e "$W/never.age"
