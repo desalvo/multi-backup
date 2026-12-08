@@ -1,7 +1,7 @@
 //! Standalone Rust GUI preview. This is NOT a Python/Tk wrapper.
 //! Backend functions are the same compiled Rust operations as the native CLI.
 use eframe::egui::{self, Align, Color32, Context, RichText, TextureHandle, Vec2};
-use multi_backup_core::{chunk_store, portable, archive, archive_management, dropbox_client, github_client, progress_rgb, remote_restore, updater, vault, local_vault_broker::LocalVault, plugins, backup_chain, virtualization_inventory, hypervisor_inventory};
+use multi_backup_core::{chunk_store, portable, archive, archive_management, github_client, progress_rgb, remote_restore, updater, vault, local_vault_broker::LocalVault, plugins, backup_chain, virtualization_inventory, hypervisor_inventory};
 use std::{
     path::{Path, PathBuf},
     sync::{mpsc::{self, Receiver}, Arc},
@@ -551,13 +551,25 @@ impl NativeApp {
                         let _ = tx.send(Event::Progress(fraction, message.into()));
                     }).map_err(|e|e.to_string())
             } else {
-                dropbox_client::backup_with_progress(
-                    &output, &remote, &recipient, resume,
-                    |done, total, message| {
-                        let fraction = if total == 0 {0.0}
-                            else {(done as f32 / total as f32) * 0.96};
-                        let _ = tx.send(Event::Progress(fraction, message.into()));
-                    }).map_err(|e|e.to_string())
+                let tracker=std::sync::Arc::new(std::sync::Mutex::new(multi_backup_core::task_progress::Tracker::default()));
+                let (stop,stopped)=mpsc::channel::<()>();
+                let progress=tracker.clone();let events=tx.clone();
+                let monitor=thread::spawn(move||{
+                    while matches!(stopped.recv_timeout(std::time::Duration::from_millis(250)),Err(mpsc::RecvTimeoutError::Timeout)){
+                        let view=progress.lock().ok().and_then(|t|t.view(Instant::now()));
+                        if let Some(v)=view{
+                            if v.total>0{
+                                let eta=v.eta_seconds.map(|s|format!(" - ETA fase {s}s")).unwrap_or_default();
+                                let _=events.send(Event::Progress((v.done as f32/v.total as f32)*0.95,
+                                    format!("Dropbox: {} / {} B{}",v.done,v.total,eta)));
+                            }else{let _=events.send(Event::Status("Dropbox: finalizzazione e verifica".into()));}
+                        }
+                    }
+                });
+                let result=multi_backup_core::task_progress::scope(tracker,||
+                    multi_backup_core::dropbox_tree_broker::backup(&output,&remote,&recipient,resume)).map_err(|e|e.to_string());
+                let _=stop.send(());let _=monitor.join();
+                result
             };
             match result {
                 Ok(info) => {

@@ -254,3 +254,7 @@ EN/IT: dedicated signed-cloud-exact workflow builds and tests seven modules and 
 ## r498 — Dropbox signed tree backup / backup ricorsivo Dropbox firmato
 
 EN/IT: operation dropbox-tree-backup-v1 with explicit recursive-backup-read profile {provider,access,config,ram_stage}, private native account/folder/token config, output, recipient, resume, max_entries, max_file_bytes, max_total_bytes, optional rate, confirmation DROPBOX-TREE:account:folder:output:recipient. RAM stage ramfs or tmpfs noswap, disjoint private output. Existing archive layout retained; old objects without signed scope evidence require reconciliation or separate new store. Exact listing must match on resume; no remote writes. Candidate; live account and native clients pending.
+
+## r499 — Dropbox recursive clients / client ricorsivi Dropbox
+
+EN/IT: set MULTI_BACKUP_DROPBOX_TREE_SIGNED_CONFIG to private JSON {module_root,policy,host,module_digest,profile,output,remote_path,recipient,timeout_seconds,max_entries,max_file_bytes,max_total_bytes,rate}. Both CLI and desktop require exact path/output/recipient; signed request additionally checks actual account/folder path and independent revisions. Existing B-In aliases never discover an ambient token. B-Out and historical archive recovery remain separate; Linux only, no live account qualification.

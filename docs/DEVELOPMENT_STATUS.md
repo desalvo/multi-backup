@@ -1,3 +1,8 @@
+## r499 — native recursive Dropbox clients signed-only
+
+- Route native CLI backup/resume and desktop Dropbox tree backup through fixed digest-pinned private provision. Require exact selected remote path, output and age recipient, and confirm returned folder path against account/folder IDs. Remove legacy recursive ambient execution body from core; historical B-In aliases use broker only. Existing B-Out and historical archive recovery still static, not a fully retired bridge. Desktop polls actual worker telemetry and phase ETA, finalization separate.
+- Existing archives remain readable; old recursive checkpoints/objects require separate reconciliation, no unverified reuse. Offline role tests pending, real Dropbox account acceptance not available. 82/90 static-free; 280/284 admitted roles. No RC.
+
 ## r498 — signed bounded recursive Dropbox backup candidate
 
 - Add typed Dropbox tree backup B-In with exact account/folder confirmation, explicit private OAuth profile, bounded recursive pagination and independent provider content-hash/revision checks, no remote mutation. Plaintext file and manifest staging on verified ramfs/tmpfs-noswap only; encrypted archives retain existing object and manifest layout. Private per-object scope evidence and exact-listing resume checkpoint, exclusive store lock, no unreceipted legacy object reuse or overwrite. Real downloaded bytes feed numeric telemetry; final source listing rechecked before manifest creation.

@@ -18,6 +18,7 @@ pub mod http_tls;
 pub mod https_object;
 pub mod dropbox_hash;
 pub mod dropbox_client;
+pub mod dropbox_tree_broker;
 pub mod icloud_drive;
 pub mod cloud_drive;
 pub mod cloud_recovery;

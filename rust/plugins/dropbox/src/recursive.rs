@@ -12,7 +12,7 @@ type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 #[derive(Deserialize)]#[serde(deny_unknown_fields)]
 struct Profile{provider:String,access:String,config:PathBuf,ram_stage:PathBuf}
 #[derive(Deserialize)]#[serde(deny_unknown_fields)]
-struct Request{operation:String,profile:PathBuf,output:PathBuf,recipient:String,resume:bool,
+struct Request{operation:String,profile:PathBuf,output:PathBuf,remote_path:String,recipient:String,resume:bool,
     max_entries:usize,max_file_bytes:u64,max_total_bytes:u64,rate:Option<u64>,confirm:String}
 fn hash(s:&str)->bool{s.len()==64&&s.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'))}
 fn sha_file(p:&Path)->Result<String>{
@@ -41,6 +41,8 @@ fn same_or_nested(a:&Path,b:&Path)->bool{a.starts_with(b)||b.starts_with(a)}
 fn fields(r:&Request)->Result<()>{
     if r.operation!="dropbox-tree-backup-v1"||!(1..=10000).contains(&r.max_entries)||
         !(1..=1024*1024*1024).contains(&r.max_file_bytes)||r.max_total_bytes<r.max_file_bytes||r.max_total_bytes>1024*1024*1024*1024||
+        !r.remote_path.starts_with('/')||r.remote_path.len()>1024||r.remote_path.chars().any(char::is_control)||
+        r.remote_path.split('/').skip(1).any(|s|s.is_empty()||s=="."||s=="..")||
         !r.recipient.starts_with("age1")||r.recipient.len()<24||r.recipient.len()>160||
         !r.recipient.bytes().all(|b|b.is_ascii_lowercase()||b.is_ascii_digit()){
         return Err("Invalid bounded Dropbox recursive request".into());
@@ -124,15 +126,16 @@ pub(crate) fn run(role:u32,body:&[u8])->Result<Value>{
     }
     for path in [&r.profile,&p.config,&cfg.token_file]{if same_or_nested(&p.ram_stage,path){return Err("Separate Dropbox RAM stage required".into());}}
     let ram=c::ram_proof(&p.ram_stage)?;
-    let expected=format!("DROPBOX-TREE:{}:{}:{}:{}",cfg.principal_id,cfg.parent_id,r.output.display(),r.recipient);
+    let expected=format!("DROPBOX-TREE:{}:{}:{}:{}:{}",cfg.principal_id,cfg.parent_id,r.remote_path,r.output.display(),r.recipient);
     if r.confirm!=expected{return Err("Exact recursive Dropbox scope confirmation required".into());}
     let limits=ExecutionLimits{max_transfer_bytes_per_sec:r.rate,..Default::default()};limits.check_host()?;
     let client=Client::connect(&cfg)?;
     let root=client.recursive_dropbox_folder(&cfg)?;
+    if root!=r.remote_path.to_lowercase(){return Err("Dropbox folder differs from approved path".into());}
     let (entries,total)=listing(&client,&cfg,&r,&root)?;
     if client.recursive_dropbox_folder(&cfg)?!=root{return Err("Dropbox folder moved during enumeration".into());}
     let scope=journal::config_hash(&json!({"provider":"dropbox","principal":cfg.principal_id,"folder":cfg.parent_id,
-        "output":r.output,"recipient":r.recipient}));
+        "output":r.output,"recipient":r.recipient,"remote_path":r.remote_path}));
     let state=r.output.join(".state");child_dir(&state)?;
     let lock=OpenOptions::new().read(true).write(true).create(true).mode(0o600).custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK).open(state.join("dropbox-signed.lock"))?;
     if !lock.metadata()?.is_file()||unsafe{libc::flock(lock.as_raw_fd(),libc::LOCK_EX|libc::LOCK_NB)}!=0{return Err("Another Dropbox signed session owns this store".into());}
@@ -212,7 +215,7 @@ pub(crate) fn run(role:u32,body:&[u8])->Result<Value>{
     use super::*;
     #[test]fn recursive_role_and_request_limits(){
         assert!(run(2,b"{}").unwrap_err().to_string().contains("requires B-In"));
-        let mut r:Request=serde_json::from_value(json!({"operation":"dropbox-tree-backup-v1","profile":"/p","output":"/o",
+        let mut r:Request=serde_json::from_value(json!({"operation":"dropbox-tree-backup-v1","profile":"/p","output":"/o","remote_path":"/approved",
             "recipient":"age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq","resume":false,"max_entries":10,"max_file_bytes":1024,"max_total_bytes":4096,"confirm":"x"})).unwrap();
         assert!(fields(&r).is_ok());r.max_entries=10001;assert!(fields(&r).is_err());
         assert_ne!(object_key("id:a","bc"),object_key("id:ab","c"));

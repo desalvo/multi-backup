@@ -145,8 +145,8 @@ fn usage() -> &'static str {
        multi-backup-native journal record --directory STATE_DIR --config CONFIG.json --step STEP --file ARCHIVE\n\
        multi-backup-native journal finish --directory STATE_DIR --config CONFIG.json\n\
        multi-backup-native dropbox hash --file LOCAL_FILE\n\
-       multi-backup-native dropbox backup --output-dir PRIVATE_DIR --recipient age1KEY [--remote-path /folder]\n\
-       multi-backup-native dropbox resume --output-dir PRIVATE_DIR --recipient age1KEY [--remote-path /folder]\n\
+       multi-backup-native dropbox backup --output-dir PRIVATE_DIR --recipient age1KEY --remote-path /folder\n\
+       multi-backup-native dropbox resume --output-dir PRIVATE_DIR --recipient age1KEY --remote-path /folder\n\
        multi-backup-native github backup --output-dir PRIVATE_DIR --recipient age1KEY [--max-runs 5]\n\
        multi-backup-native github resume --output-dir PRIVATE_DIR --recipient age1KEY [--max-runs 5]\n\
        multi-backup-native restore github --archive ARCHIVE --identity AGE_KEY --target OWNER/NEW [--visibility private] --confirm CREATE-NEW\n\
@@ -1797,7 +1797,7 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
         let out = Path::new(required(&flags, "--output-dir")?);
         let recipient = required(&flags, "--recipient")?;
         let remote = flags.get("--remote-path").copied().unwrap_or("");
-        let result = dropbox_client::backup(out, remote, recipient, command == "resume")?;
+        let result = multi_backup_core::dropbox_tree_broker::backup(out, remote, recipient, command == "resume")?;
         println!("{}", serde_json::to_string_pretty(&result)?);
         return Ok(());
     }
