@@ -263,6 +263,22 @@ def main():
     assert "s3_vault::backup(" not in (ROOT/"rust-desktop/src/main.rs").read_text()
     assert "s3_vault::backup(" not in (ROOT/"rust-server/src/main.rs").read_text()
     assert "s3_vault::backup(" not in (ROOT/"rust-server/src/internal_db_backup.rs").read_text()
+    vault=next(p for p in actual if p["id"]=="anti-ransomware-vault")
+    assert vault["static_execution_removed"] and vault["migration"]=="dynamic_candidate"
+    assert "anti-ransomware-vault" in ids and "anti-ransomware-vault" not in bridge_ids
+    assert '"anti-ransomware-vault"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-out"|"r-in"))' in broker
+    for name in ("immutable_vault","worm_vault"):
+        body=(ROOT/"rust/src"/(name+".rs")).read_text()
+        assert "retired" in body.lower() and "Err(RETIRED.into())" in body
+        assert "Command::new" not in body and "fs::" not in body
+    assert (ROOT/"rust/plugins/anti-ransomware-vault/src/local_store.rs").is_file()
+    assert 'mod local_store;' in (ROOT/"rust/plugins/anti-ransomware-vault/src/lib.rs").read_text()
+    assert "LocalVault::require" in cli
+    for path in ("rust-desktop/src/main.rs","rust-server/src/main.rs","rust-server/src/internal_db_backup.rs"):
+        body=(ROOT/path).read_text()
+        assert "immutable_vault::backup(" not in body and "worm_vault::backup(" not in body
+        assert "ScopedWormClient::new(" not in body
+    assert "old_local_vault_symbols_and_cli_fail_closed" in (ROOT/"rust/tests/immutable_vault_roundtrip.rs").read_text()
 
     expansion_roles=re.search(r'EXPANSION_CATALOG_ROLES:&\[\(&str,&\[&str\]\)\]=&\[(.*?)\];',broker,re.S)
     assert expansion_roles is not None
@@ -286,7 +302,10 @@ def main():
     assert kdrive["static_execution_removed"] and (ROOT/kdrive["module"]/"src/lib.rs").is_file()
     assert 'const PROVIDER:&str="kdrive";' in (ROOT/kdrive["module"]/"src/lib.rs").read_text()
     assert "plugins dynamic-execute" in cli
-    assert '"box"=>return Err(error("Box backup tasks require an authorized signed native plugin"))' in (ROOT/"rust/src/cloud_drive.rs").read_text()
+    cloud_core=(ROOT/"rust/src/cloud_drive.rs").read_text()
+    assert '"google-drive"|"onedrive"|"dropbox"|"box"|"icloud"=>return Err(error("Static cloud exact-file execution retired; authorized signed native plugin required"))' in cloud_core
+    assert "signed_cloud_exact_file_core_denies_before_any_path_access" in cloud_core
+    assert "legacy_execution_denied_before_paths_or_credentials" in (ROOT/"rust/src/icloud_drive.rs").read_text()
     assert "mod native_cloud_restore;" not in core and not (ROOT/"rust/src/native_cloud_restore.rs").exists()
     assert "native_cloud_restore::" not in cli
     native=(ROOT/"rust/plugins/native-cloud-common/api.rs").read_text()

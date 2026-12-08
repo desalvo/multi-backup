@@ -1484,3 +1484,10 @@ Fixed runner-dependent PBS certificate CN using deterministic local FQDN and no 
 - Deny the five migrated exact-file provider families in core backup_import/upload/recover before config or filesystem access; keep HDFS and separate generic explorer/bundle paths unchanged. Add core negative tests for 15 exact-file calls and two iCloud calls, plus sentinel CLI denial. Update obsolete historical iCloud fixture and bilingual operational note. Historical synthetic evidence is not current qualification.
 - r503: all 14 observed exact-head workflows passed. r504 exact-head CI pending; 82/90 static-free, 280/284 admitted roles. No complete cloud bridge promotion, no RC.
 
+
+## r505 — close anti-ransomware-vault bridge and repair structural cloud check
+
+- Move anti-ransomware-vault into the migrated signed-only catalog (B-Out/R-In only). Local archive execution lives in the signed module; CLI/desktop/web/internal DB use pinned brokers. WORM and local legacy symbols deny; explicit credential-scoped shared S3 library is not a static dispatcher. Add structural assertions for retired API, signed module and absence of direct caller execution. No new role admission.
+- Real MinIO job 147607596881 (run 48103146329, a2991164d936d2bae494d57503852193bd169534) passed signed WORM and local append-only content roundtrip/no overwrite. Overall run failed independent documentation qualification, so no production promotion. r504 documentation preflight failed on an obsolete Box literal assertion; update to the exact common five-provider rejection plus core regression markers. Gate remains strict.
+- Inventory now 83/90 static-free, seven residual bridges, 280/284 admitted roles. Exact r505 CI pending; no RC.
+
