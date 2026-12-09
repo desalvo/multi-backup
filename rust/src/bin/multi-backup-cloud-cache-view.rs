@@ -58,6 +58,14 @@ mod linux{
             return Err("Active swap forbidden for cloud RAM view".into());
         }Ok(())
     }
+    fn guard_plaintext()->Result<()>{
+        no_swap()?;
+        let limit=libc::rlimit{rlim_cur:0,rlim_max:0};
+        if unsafe{libc::setrlimit(libc::RLIMIT_CORE,&limit)}!=0||
+           unsafe{libc::prctl(libc::PR_SET_DUMPABLE,0 as libc::c_ulong,0 as libc::c_ulong,0 as libc::c_ulong,0 as libc::c_ulong)}!=0{
+            return Err("Unable to disable cache operation core dumps".into());
+        }Ok(())
+    }
     fn helper(path:&str)->Command{
         let mut c=Command::new(path);c.env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C");c
     }
@@ -141,11 +149,7 @@ mod linux{
             return Err("RAM assembly directory busy".into());
         }
         prove_ram(&a.source)?;prove_ram(parent)?;
-        let limit=libc::rlimit{rlim_cur:0,rlim_max:0};
-        if unsafe{libc::setrlimit(libc::RLIMIT_CORE,&limit)}!=0||
-            unsafe{libc::prctl(libc::PR_SET_DUMPABLE,0 as libc::c_ulong,0 as libc::c_ulong,0 as libc::c_ulong,0 as libc::c_ulong)}!=0{
-            return Err("Unable to disable assembly core dumps".into());
-        }
+        guard_plaintext()?;
         let input=Manifest{schema:1,source:a.source.clone(),mountpoint:parent.to_owned(),
             files:a.segments.iter().map(|s|Entry{name:s.name.clone(),bytes:s.bytes,sha256:s.sha256.clone()}).collect()};
         verify(&input,&src)?;
@@ -211,7 +215,7 @@ mod linux{
         if unsafe{libc::flock(dir.as_raw_fd(),libc::LOCK_EX|libc::LOCK_NB)}!=0{
             return Err("Cache eviction denied while writer or view active".into());
         }
-        prove_ram(&e.source)?;
+        prove_ram(&e.source)?;guard_plaintext()?;
         let m=Manifest{schema:1,source:e.source.clone(),mountpoint:e.source.clone(),files:e.files};
         verify(&m,&dir)?;
         let pinned=PathBuf::from(format!("/proc/self/fd/{}",dir.as_raw_fd()));
@@ -260,18 +264,22 @@ mod linux{
         parse_mount(&fs::read_to_string("/proc/self/mountinfo")?,path.to_str().ok_or("Invalid mountpoint")?)
     }
     fn ours(m:&Mount,source:&str)->bool{m.kind=="fuse.bindfs"&&m.source==source}
+    fn owned(m:&Mount)->bool{
+        let uid=format!("user_id={}",unsafe{libc::geteuid()});
+        m.super_options.split(',').any(|v|v==uid.as_str())
+    }
     fn protected(m:&Mount)->bool{
         let opts:Vec<_>=m.options.split(',').chain(m.super_options.split(',')).collect();
         ["ro","nodev","nosuid","noexec"].iter().all(|s|m.options.split(',').any(|v|v==*s))&&
             !opts.iter().any(|v|matches!(*v,"allow_other"|"allow_root"))&&
-            m.super_options.split(',').any(|v|v==format!("user_id={}",unsafe{libc::geteuid()}))
+            owned(m)
     }
     struct View{child:Child,target:PathBuf,source:String,mount_id:Option<u64>}
     impl Drop for View{
         fn drop(&mut self){
             // Never unmount an unrelated filesystem and never use lazy/force.
             if let Ok(Some(m))=mounted(&self.target){
-                if self.mount_id==Some(m.id)&&ours(&m,&self.source){
+                if self.mount_id==Some(m.id)&&ours(&m,&self.source)&&owned(&m){
                     let mut cmd=helper("/usr/bin/fusermount3");cmd.arg("-u").arg(&self.target);
                     let _=operation_timeout::capture(cmd,10,1024);
                 }
@@ -297,7 +305,7 @@ mod linux{
         // Native signed RAM writers acquire an exclusive lease on this same
         // directory. The read-only view retains a shared lease until teardown.
         if unsafe{libc::flock(source.as_raw_fd(),libc::LOCK_SH|libc::LOCK_NB)}!=0{return Err("RAM cache busy".into());}
-        verify(m,&source)?;
+        guard_plaintext()?;verify(m,&source)?;
         let _parent=private_dir(m.mountpoint.parent().ok_or("Missing private mount parent")?)?;
         let target=private_dir(&m.mountpoint)?;
         if fs::read_dir(&m.mountpoint)?.next().is_some()||mounted(&m.mountpoint)?.is_some(){
@@ -320,7 +328,7 @@ mod linux{
                 return Err("FUSE startup failed or timed out".into());
             }
             if let Some(mount)=mounted(&m.mountpoint)?{
-                if ours(&mount,&view.source){view.mount_id=Some(mount.id);}
+                if ours(&mount,&view.source)&&owned(&mount){view.mount_id=Some(mount.id);}
                 if !ours(&mount,&view.source)||!protected(&mount){return Err(format!("Unexpected FUSE identity or missing protection: kind={}, source_matches={}, options={}, super_options={}",mount.kind,mount.source==view.source,mount.options,mount.super_options).into());}
                 break mount.id;
             }
