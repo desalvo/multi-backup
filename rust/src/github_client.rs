@@ -1,6 +1,5 @@
-//! Rust-native GitHub mirror and read-only metadata backup, invoking the
-//! official gh/git clients without shells or tokens in process arguments.
-//! Remote deletion and organization write APIs are intentionally absent.
+//! Signed GitHub account broker and local offline archive verification.
+//! GitHub remote execution is exclusively in the independently signed module.
 use crate::{archive, archive_management};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};

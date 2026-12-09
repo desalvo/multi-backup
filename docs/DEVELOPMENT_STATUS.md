@@ -1,3 +1,7 @@
+## r511 — signed AFS stream finalizer compatibility
+
+- Convert worker child-wait and root-proof errors to the chunk store finalizer's explicit String error contract. No change to authority, transfer or publication policy. Clean stale core GitHub header and redundant Dropbox reference. Exact CI pending; inventory 89/90 static-free, 280/284 admitted roles.
+
 ## r510 — close overlooked historical Dropbox plaintext restore gateway
 
 - Eliminate ambient DropboxWriter and old remote token API from core. Native CLI/desktop now use a fixed protected signed R-Out provision, exact account/folder/target, independent ciphertext and payload sizes/SHA256, no-swap RAM extraction, bounded 1 GiB nonempty plaintext and exclusive upload session with pinned revision readback. Vault identity must match pre-provisioned key. Historical ciphertext paths unaffected. Add negative role and ambient-token denial tests. Exact and real account acceptance pending.

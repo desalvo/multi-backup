@@ -138,7 +138,7 @@ fn publish(cfg:&Config,source:&Path,remote_path:&str,bytes:u64,sha:&str,content:
         return Err("Dropbox commit proof mismatch; reconcile target".into());
     }
     client.archive_dropbox_member(cfg,id)?;
-    let response=client.recursive_dropbox_download(cfg,id,rev,bytes,&content)?;
+    let response=client.recursive_dropbox_download(cfg,id,rev,bytes,content)?;
     let (n,digest)=copy_bounded(ThrottledReader::new(response.into_reader(),limits.clone())?,std::io::sink(),bytes,|n|{checked.update(n)?;Ok(())})?;
     if n!=bytes||digest!=sha||client.archive_dropbox_target(cfg)?!=folder{return Err("Dropbox independent readback failed; reconcile target".into());}
     client.archive_dropbox_member(cfg,id)?;plan.finalizing();

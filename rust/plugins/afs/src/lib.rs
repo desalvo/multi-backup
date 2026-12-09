@@ -215,7 +215,7 @@ mod linux{
         };
         let path=format!("afs/{}/{}.vos",p.cell,p.volume);
         let result=store.backup_stream(&r.identity,&r.label,"",&path,&mut stream,kind,parent,||{
-            if !child.wait()?.success()||prove(&p)?!=pinned_root{return Err("AFS volume dump failed or source identity changed".into());}
+            if !child.wait().map_err(|e|e.to_string())?.success()||prove(&p).map_err(|e|e.to_string())?!=pinned_root{return Err("AFS volume dump failed or source identity changed".into());}
             Ok(())
         });
         let backup=match result{Ok(b)=>b,Err(e)=>{let _=child.kill();let _=child.wait();return Err(e);}};
