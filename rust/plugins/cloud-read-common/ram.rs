@@ -3,9 +3,8 @@
 use super::Result;
 use std::{fs::{self,File,OpenOptions},io::{Read,Write,Seek,SeekFrom},
     os::{fd::AsRawFd,unix::fs::{MetadataExt,OpenOptionsExt,PermissionsExt}},path::{Path,PathBuf}};
-use sha2::{Digest,Sha256};
-use zeroize::Zeroizing;
-const MAX:u64=8*1024*1024;
+#[cfg(test)]use sha2::{Digest,Sha256};
+pub(crate) const MAX:u64=64*1024*1024;
 pub(crate) const DEFAULT_CACHE_BYTES:u64=64*1024*1024;
 pub(crate) const DEFAULT_CACHE_FILES:usize=128;
 const MAX_CACHE_BYTES:u64=512*1024*1024;
@@ -95,20 +94,32 @@ impl Stage{
             _=>Err("Materialization target already exists or is inaccessible".into())
         }
     }
-    pub(crate) fn publish(&self,dest:&Path,data:&[u8],bytes:u64,sha:&str,proof:impl Fn(&Path)->Result<(u64,u64)>)->Result<()>{
-        pin(bytes,sha)?;self.check(&proof)?;
-        if data.len() as u64!=bytes||hex::encode(Sha256::digest(data))!=sha{return Err("Materialization digest mismatch".into());}
-        self.reserve(dest,bytes)?;
+    // Each callback must perform a fresh independently pinned provider read.
+    // The first stream goes to a private RAM inode; the second is verified
+    // and discarded. Local readback uses a bounded zeroizing streaming buffer.
+    // Never allocate a whole-object Vec or publish a partial transfer.
+    pub(crate) fn publish_stream(&self,dest:&Path,bytes:u64,sha:&str,
+        proof:impl Fn(&Path)->Result<(u64,u64)>,mut read:impl FnMut(&mut dyn Write)->Result<()>)->Result<()>{
+        use multi_backup_core::https_object::pinned_copy;
+        pin(bytes,sha)?;self.check(&proof)?;self.reserve(dest,bytes)?;
         let target=self.target(dest)?;
         let mut file=tempfile::Builder::new().prefix(".mb-cloud-read-").tempfile_in(self.fd_path())?;
-        let mut f=file.as_file_mut();f.write_all(data)?;f.sync_all()?;
+        let f=file.as_file_mut();
+        // Limit even a faulty transport callback to exactly the admitted bytes.
+        let mut writer=BoundedWriter{out:&mut *f,left:bytes};
+        read(&mut writer)?;
+        if writer.left!=0{return Err("Incomplete RAM stream".into());}
+        f.sync_all()?;f.seek(SeekFrom::Start(0))?;
+        pinned_copy(&mut *f,std::io::sink(),bytes,sha)?;
+        self.check(&proof)?;
+        let mut discard=BoundedWriter{out:std::io::sink(),left:bytes};
+        read(&mut discard)?;
+        if discard.left!=0{return Err("Incomplete independent RAM stream".into());}
+        // Re-read the staged inode after the independent provider proof.
         f.seek(SeekFrom::Start(0))?;
-        let mut copy=Zeroizing::new(Vec::new());
-        (&mut f).take(bytes+1).read_to_end(&mut *copy)?;
-        if copy.as_slice()!=data{return Err("Independent RAM readback differs".into());}
+        pinned_copy(&mut *f,std::io::sink(),bytes,sha)?;
         f.set_permissions(fs::Permissions::from_mode(0o400))?;f.sync_all()?;
         self.check(&proof)?;
-        // Both pathnames resolve through the already opened RAM directory.
         fs::hard_link(file.path(),&target)?;
         drop(file);
         self.dir.sync_all()?;self.check(&proof)?;
@@ -116,11 +127,21 @@ impl Stage{
         let m=published.metadata()?;
         if !m.is_file()||m.uid()!=unsafe{libc::geteuid()}||m.mode()&0o777!=0o400||
             m.dev()!=self.identity.0||m.nlink()!=1||m.len()!=bytes{return Err("Uncertain RAM publication; inspect local target".into());}
-        let mut verified=Zeroizing::new(Vec::new());
-        published.take(bytes+1).read_to_end(&mut *verified)?;
-        if verified.as_slice()!=data{return Err("Published RAM file readback differs".into());}
+        pinned_copy(published,std::io::sink(),bytes,sha)?;
         Ok(())
     }
+    #[cfg(test)]
+    fn publish(&self,dest:&Path,data:&[u8],bytes:u64,sha:&str,proof:impl Fn(&Path)->Result<(u64,u64)>)->Result<()>{
+        self.publish_stream(dest,bytes,sha,proof,|out|multi_backup_core::https_object::pinned_copy(data,out,bytes,sha))
+    }
+}
+struct BoundedWriter<W>{out:W,left:u64}
+impl<W:Write> Write for BoundedWriter<W>{
+    fn write(&mut self,buf:&[u8])->std::io::Result<usize>{
+        if buf.len() as u64>self.left{return Err(std::io::Error::other("RAM stream exceeds admitted length"));}
+        let n=self.out.write(buf)?;self.left-=n as u64;Ok(n)
+    }
+    fn flush(&mut self)->std::io::Result<()>{self.out.flush()}
 }
 #[cfg(test)]mod tests{
     use super::*;
@@ -166,6 +187,32 @@ impl Stage{
         assert!(stage.reserve(&target,1).is_err());
         fs::remove_file(d.path().join("unexpected")).unwrap();
         assert_eq!(stage.usage().unwrap(),(0,0));
+        drop(stage);
+        let stage=Stage::open(d.path(),32*1024*1024,2,proof).unwrap();
+        let size=12*1024*1024u64;
+        let mut h=Sha256::new();
+        for _ in 0..size/65536{h.update([0x5a;65536]);}
+        let sha=hex::encode(h.finalize());
+        let mut calls=0;
+        stage.publish_stream(&target,size,&sha,proof,|out|{
+            calls+=1;
+            multi_backup_core::https_object::pinned_copy(std::io::repeat(0x5a).take(size),out,size,&sha)
+        }).unwrap();
+        assert_eq!(calls,2);assert_eq!(stage.usage().unwrap(),(size,1));
+        fs::remove_file(&target).unwrap();
+        let mut calls=0;
+        assert!(stage.publish_stream(&target,size,&sha,proof,|out|{
+            calls+=1;
+            multi_backup_core::https_object::pinned_copy(std::io::repeat(if calls==1{0x5a}else{0x5b}).take(size),out,size,&sha)
+        }).is_err());
+        assert_eq!(calls,2);assert!(!target.exists());assert_eq!(stage.usage().unwrap(),(0,0));
+    }
+    #[test]fn bounded_writer_refuses_overflow_and_tracks_partial_writes(){
+        let mut w=BoundedWriter{out:Vec::new(),left:3};
+        assert!(w.write_all(b"abcd").is_err());assert!(w.out.is_empty());
+        w.write_all(b"ab").unwrap();assert_eq!(w.left,1);
+        assert!(w.write_all(b"cd").is_err());w.write_all(b"c").unwrap();
+        assert_eq!(w.left,0);assert_eq!(w.out,b"abc");
     }
     #[test]fn pins_are_bounded_and_canonical(){
         assert!(pin(1,&"a".repeat(64)).is_ok());
