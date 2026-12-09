@@ -128,6 +128,45 @@ impl Stage{
         for name in ["",".","..","../x",".mb-cloud-read-abc","x/y"]{assert!(!valid_name(name));}
         assert!(valid_name("object.bin"));
     }
+    // Dedicated process on a real, operator-provisioned disposable RAM mount.
+    // Ignored in ordinary tests: host_guard changes this test process's dump policy.
+    #[test]
+    #[ignore="requires explicit no-swap RAM filesystem fixture"]
+    fn real_ram_cache_publication_and_fencing(){
+        let root=PathBuf::from(std::env::var_os("MB_CLOUD_RAM_TEST_ROOT").expect("RAM fixture root"));
+        let proof=super::super::common::ram_proof;
+        proof(&root).expect("genuine no-swap RAM mount");
+        let d=tempfile::Builder::new().prefix("mb-cache-test-").tempdir_in(&root).unwrap();
+        fs::set_permissions(d.path(),fs::Permissions::from_mode(0o700)).unwrap();
+        let data=b"abc";let sha=hex::encode(Sha256::digest(data));
+        let target=d.path().join("first");
+        let second=d.path().join("second");
+        let stage=Stage::open(d.path(),5,2,proof).unwrap();
+        assert!(Stage::open(d.path(),5,2,proof).is_err());
+        assert!(stage.reserve(&target,6).is_err());
+        assert!(stage.reserve(&d.path().join(".mb-cloud-read-bad"),1).is_err());
+        assert!(stage.publish(&target,data,3,&"a".repeat(64),proof).is_err());
+        assert!(!target.exists());
+        stage.publish(&target,data,3,&sha,proof).unwrap();
+        assert_eq!(fs::read(&target).unwrap(),data);
+        assert_eq!(fs::metadata(&target).unwrap().mode()&0o777,0o400);
+        assert!(stage.publish(&target,data,3,&sha,proof).is_err());
+        assert!(stage.reserve(&second,3).is_err());
+        assert_eq!(stage.usage().unwrap(),(3,1));
+        drop(stage);
+        let stage=Stage::open(d.path(),5,2,proof).unwrap();
+        let small=b"xy";let small_sha=hex::encode(Sha256::digest(small));
+        stage.publish(&second,small,2,&small_sha,proof).unwrap();
+        assert_eq!(stage.usage().unwrap(),(5,2));
+        assert!(stage.reserve(&d.path().join("third"),1).is_err());
+        fs::remove_file(&second).unwrap();
+        fs::remove_file(&target).unwrap();
+        assert_eq!(stage.usage().unwrap(),(0,0));
+        std::os::unix::fs::symlink("/dev/null",d.path().join("unexpected")).unwrap();
+        assert!(stage.reserve(&target,1).is_err());
+        fs::remove_file(d.path().join("unexpected")).unwrap();
+        assert_eq!(stage.usage().unwrap(),(0,0));
+    }
     #[test]fn pins_are_bounded_and_canonical(){
         assert!(pin(1,&"a".repeat(64)).is_ok());
         assert!(pin(0,&"a".repeat(64)).is_err());
