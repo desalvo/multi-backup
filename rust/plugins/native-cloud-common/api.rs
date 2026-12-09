@@ -682,6 +682,81 @@ fn read_exact(client:&Client,c:&Config,id:&str,version:&str,bytes:u64,sha:&str,l
     plan.finalizing();
     Ok(data)
 }
+/// Strict single HTTP byte range with independently supplied segment digest.
+/// A 200 fallback, wrong range/length, encoding or multipart body is denied.
+pub(crate) fn range_end(total:u64,offset:u64,bytes:u64)->Result<u64>{
+    if total==0||total>16*1024*1024*1024*1024||bytes==0||bytes>8*1024*1024||offset>=total{
+        return Err("Invalid bounded cloud byte range".into());
+    }
+    let end=offset.checked_add(bytes-1).ok_or("Cloud range overflow")?;
+    if end>=total{return Err("Cloud range exceeds pinned object".into());}Ok(end)
+}
+fn range_response(status:u16,range:Option<&str>,length:Option<&str>,encoding:Option<&str>,
+    content_type:Option<&str>,total:u64,offset:u64,bytes:u64)->Result<()>{
+    let end=range_end(total,offset,bytes)?;
+    let expected=format!("bytes {offset}-{end}/{total}");
+    if status!=206||range!=Some(expected.as_str())||
+        length.is_some_and(|s|s.parse::<u64>().ok()!=Some(bytes))||
+        encoding.is_some_and(|s|!s.eq_ignore_ascii_case("identity"))||
+        content_type.is_some_and(|s|s.to_ascii_lowercase().starts_with("multipart/")){
+        return Err("Expected exact unencoded single HTTP 206 range".into());
+    }Ok(())
+}
+pub(crate) fn ram_range_into(c:&Config,id:&str,version:&str,total:u64,offset:u64,bytes:u64,sha:&str,
+    rate:Option<u64>,part:multi_backup_core::task_progress::Part,out:&mut dyn std::io::Write)->Result<()>{
+    let end=range_end(total,offset,bytes)?;
+    if !version_token(version){return Err("Invalid pinned range version".into());}
+    let digest=multi_backup_core::cloud_drive::backup_digest(sha)?;
+    let limits=ExecutionLimits{max_transfer_bytes_per_sec:rate,..Default::default()};limits.check_host()?;
+    let client=Client::connect(c)?;client.verify_folder(c,false)?;
+    let (pin,v)=metadata(&client,c,id)?;
+    if pin.version!=version||pin.bytes!=total{return Err("Cloud range version/total size differs".into());}
+    let range=format!("bytes={offset}-{end}");
+    let ranged=|request:ureq::Request|request.set("Range",&range).set("Accept-Encoding","identity");
+    let r=match c.provider.as_str(){
+        "google-drive"=>ranged(client.google("GET",&format!("/drive/v3/files/{id}?alt=media&supportsAllDrives=true")))
+            .call().map_err(|_|"Google range refused")?,
+        "onedrive"=>{
+            let u=signed_microsoft_url(v["@microsoft.graph.downloadUrl"].as_str().ok_or("Missing signed Graph download URL")?)?;
+            ranged(client.agent.get(u.as_str())).call().map_err(|_|"Graph range refused")?
+        }
+        "dropbox"=>{
+            let arg=json!({"path":format!("rev:{}",pin.version)}).to_string();
+            let r=ranged(client.agent.post("https://content.dropboxapi.com/2/files/download")
+                .set("Authorization",client.auth.as_str()).set("Dropbox-API-Arg",&arg))
+                .call().map_err(|_|"Dropbox pinned range refused")?;
+            let proof:Value=serde_json::from_str(r.header("Dropbox-API-Result").filter(|s|s.len()<=32768).ok_or("Missing Dropbox range proof")?)?;
+            if proof["id"].as_str()!=Some(id)||proof["rev"].as_str()!=Some(version)||proof["size"].as_u64()!=Some(total){
+                return Err("Dropbox range revision proof mismatch".into());
+            }r
+        }
+        _=>return Err("Native range provider not admitted".into())
+    };
+    range_response(r.status(),r.header("Content-Range"),r.header("Content-Length"),r.header("Content-Encoding"),
+        r.header("Content-Type"),total,offset,bytes)?;
+    multi_backup_core::https_object::pinned_copy(part.reader(ThrottledReader::new(r.into_reader(),limits)?),out,bytes,&digest)?;
+    let (after,_)=metadata(&client,c,id)?;
+    if after!=pin{return Err("Cloud object changed during range transfer".into());}
+    client.verify_folder(c,false)?;Ok(())
+}
+#[cfg(test)]mod range_tests{
+    use super::*;
+    #[test]fn exact_range_rejects_full_response_wrong_offset_total_and_encoding(){
+        assert_eq!(range_end(100,50,10).unwrap(),59);
+        for (total,offset,bytes) in [(0,0,1),(100,100,1),(100,99,2),(100,0,0),(u64::MAX,u64::MAX-1,4)]{
+            assert!(range_end(total,offset,bytes).is_err());
+        }
+        let check=|status,range,length,encoding,kind|range_response(status,range,length,encoding,kind,100,50,10);
+        assert!(check(206,Some("bytes 50-59/100"),Some("10"),None,None).is_ok());
+        assert!(check(200,Some("bytes 50-59/100"),Some("10"),None,None).is_err());
+        assert!(check(206,Some("bytes 49-58/100"),Some("10"),None,None).is_err());
+        assert!(check(206,Some("bytes 50-59/101"),Some("10"),None,None).is_err());
+        assert!(check(206,Some("bytes 50-59/*"),Some("10"),None,None).is_err());
+        assert!(check(206,Some("bytes 50-59/100"),Some("11"),None,None).is_err());
+        assert!(check(206,Some("bytes 50-59/100"),None,Some("gzip"),None).is_err());
+        assert!(check(206,Some("bytes 50-59/100"),None,None,Some("multipart/byteranges")).is_err());
+    }
+}
 /// One fresh fixed-endpoint stream with independent hash/version/size pins.
 pub(crate) fn ram_read_into(c:&Config,id:&str,version:&str,bytes:u64,sha:&str,
     rate:Option<u64>,part:multi_backup_core::task_progress::Part,out:&mut dyn std::io::Write)->Result<()>{
