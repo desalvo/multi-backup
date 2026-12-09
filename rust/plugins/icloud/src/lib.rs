@@ -134,7 +134,7 @@ mod linux{
         if c::ram_proof(&p.ram_stage)?!=proof{return Err("iCloud RAM identity changed".into());}
         let second=listing(&cfg,&p)?;
         if first!=second||c::ram_proof(&p.ram_stage)?!=proof{return Err("Independent iCloud listing or RAM proof differs".into());}
-        let snapshot=hex::encode(Sha256::digest(serde_json::to_vec(&first)?));
+        let snapshot=hex::encode(Sha256::digest(serde_json::to_vec(&json!({"config_sha256":sha,"remote_parent":p.remote_parent,"items":first}))?));
         if r.snapshot_sha256.as_deref().is_some_and(|s|s!=snapshot){return Err("iCloud listing changed between pages; restart browse".into());}
         let offset=r.offset.unwrap_or(0) as usize;
         if offset>first.len(){return Err("iCloud page offset exceeds snapshot".into());}
