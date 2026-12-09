@@ -130,7 +130,10 @@ impl Policy{
         }
         let operation=serde_json::from_slice::<serde_json::Value>(request).ok()
             .and_then(|v|v.get("operation").and_then(|s|s.as_str()).map(str::to_owned));
-        if operation.as_deref()==Some("cloud-file-ram-read-v1"){
+        if matches!(operation.as_deref(),Some("cloud-file-ram-read-v1"|"cloud-file-ram-range-v1")){
+            if operation.as_deref()==Some("cloud-file-ram-range-v1")&&!matches!(plugin,"google-drive"|"onedrive"|"dropbox"){
+                return Err("Native range provider not admitted".into());
+            }
             if service_pinned||role!=crate::dynamic_task::Role::BackupInput||
                 !matches!(plugin,"google-drive"|"onedrive"|"dropbox"|"box"|"icloud")||
                 !self.approved.get(plugin).is_some_and(|a|a.roles.iter().any(|r|r=="b-in-ram-read")){
@@ -979,6 +982,10 @@ mod raw_operation_tests{
             assert_eq!(policy.keys_checked().is_ok(),provider!="s3");
             assert_eq!(policy.authorize_operation(provider,Role::BackupInput,body,false).is_ok(),provider!="s3");
             assert!(policy.authorize_operation(provider,Role::BackupInput,body,true).is_err());
+            let range=br#"{"operation":"cloud-file-ram-range-v1"}"#;
+            assert_eq!(policy.authorize_operation(provider,Role::BackupInput,range,false).is_ok(),matches!(provider,"google-drive"|"onedrive"|"dropbox"));
+            assert!(policy.authorize_operation(provider,Role::BackupInput,range,true).is_err());
+            assert!(policy.authorize_operation(provider,Role::RestoreInput,range,false).is_err());
             for role in [Role::BackupOutput,Role::RestoreInput,Role::RestoreOutput]{
                 assert!(policy.authorize_operation(provider,role,body,false).is_err());
             }
