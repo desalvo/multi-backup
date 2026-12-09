@@ -13,6 +13,8 @@ mod write;
 #[cfg(target_os="linux")]
 mod guards;
 #[cfg(target_os="linux")]
+#[path="../../cloud-read-common/ram.rs"]mod ram;
+#[cfg(target_os="linux")]
 mod linux{
     use super::*;
     use super::common as c;
@@ -148,9 +150,49 @@ mod linux{
             "snapshot_sha256":snapshot,"independent_listing_match":true,"remote_modified":false,
             "content_hashes_verified":false,"provider_versions_verified":false}))
     }
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct RamRead{operation:String,profile:PathBuf,remote:String,bytes:u64,sha256:String,destination:PathBuf,confirm:String}
+    fn ram_scope(role:u32,r:&RamRead)->Result<()>{
+        if role!=1||r.operation!="cloud-file-ram-read-v1"||!c::safe_path(&r.profile)||
+            !c::safe_path(&r.destination)||r.profile==r.destination{
+            return Err("Explicit local bounded B-In RAM read required".into());
+        }
+        icloud_drive::remote_path(&r.remote,false)?;
+        super::ram::pin(r.bytes,&r.sha256)
+    }
+    fn ram_task(role:u32,body:&[u8])->Result<Value>{
+        let r:RamRead=serde_json::from_slice(body)?;ram_scope(role,&r)?;
+        let p:BrowseProfile=c::profile(&r.profile)?;
+        multi_backup_core::operation_timeout::validate(p.operation_timeout_seconds)?;
+        icloud_drive::remote_path(&p.remote_parent,true)?;
+        let sha=cloud_drive::backup_digest(&p.config_sha256)?;
+        if p.provider!="icloud"||p.access!="ram-read"||p.config==r.profile||
+           [&p.config,&r.profile].iter().any(|v|v.starts_with(&p.ram_stage)||p.ram_stage.starts_with(v))||
+           r.remote.rsplit_once('/').map(|(parent,_)|parent)!=Some(p.remote_parent.as_str())||
+           r.confirm!=format!("RAM-ICLOUD:{}:{}:{}:{}:{}:{}",sha,p.remote_parent,r.remote,r.bytes,r.sha256,r.destination.display()){
+            return Err("Exact iCloud RAM-read profile, direct child and confirmation required".into());
+        }
+        c::parent(&p.config)?;
+        let cfg=Zeroizing::new(protected_config::read_owner_only(&p.config,65536)?);
+        if hex::encode(Sha256::digest(cfg.as_slice()))!=sha{return Err("Pinned iCloud RAM-read config mismatch".into());}
+        let stage=super::ram::Stage::open(&p.ram_stage,c::ram_proof)?;
+        stage.target(&r.destination)?;
+        let proof=c::ram_proof(&p.ram_stage)?;
+        let (plan,mut parts)=multi_backup_core::task_progress::ParallelPlan::new(multi_backup_core::task_progress::Phase::SourceReadback,&[r.bytes,r.bytes])?;
+        let data=read_pinned(&cfg,&r.remote,r.bytes,&r.sha256,&p.ram_stage,p.operation_timeout_seconds,parts.remove(0))?;
+        if c::ram_proof(&p.ram_stage)?!=proof{return Err("RAM stage changed".into());}
+        let second=read_pinned(&cfg,&r.remote,r.bytes,&r.sha256,&p.ram_stage,p.operation_timeout_seconds,parts.remove(0))?;
+        if data.as_slice()!=second.as_slice(){return Err("Independent iCloud file read differs".into());}
+        drop(second);plan.finalizing();
+        stage.publish(&r.destination,&data,r.bytes,&r.sha256,c::ram_proof)?;
+        Ok(json!({"plugin":"icloud","direction":"b-in","operation":r.operation,"bytes":r.bytes,"sha256":r.sha256,
+            "source_remote":r.remote,"independent_readback":true,"version_verified":false,
+            "remote_modified":false,"create_only_local":true,"ram_only":true,"owner_read_only":true}))
+    }
     pub fn run(role:u32,body:&[u8])->Result<Value>{
         let envelope:Value=serde_json::from_slice(body)?;
         if envelope["operation"]=="cloud-folder-browse-v1"{return browse(role,body);}
+        if envelope["operation"]=="cloud-file-ram-read-v1"{return ram_task(role,body);}
         let r:Request=serde_json::from_slice(body)?;
         request_valid(&r,role)?;
         let dir=c::parent(&r.destination)?;c::absent(&r.destination)?;
@@ -200,6 +242,14 @@ mod linux{
     #[cfg(test)]
     mod tests{
         use super::*;
+        #[test]fn ram_read_requires_bounded_exact_local_file(){
+            let mut r:RamRead=serde_json::from_value(json!({"operation":"cloud-file-ram-read-v1","profile":"/private/p",
+                "remote":"icloud:folder/file","bytes":3,"sha256":"a".repeat(64),"destination":"/ram/object","confirm":"exact"})).unwrap();
+            assert!(ram_scope(1,&r).is_ok());
+            for role in [0,2,3,4,5]{assert!(ram_scope(role,&r).is_err());}
+            r.remote="icloud:folder/../file".into();assert!(ram_scope(1,&r).is_err());
+            r.remote="icloud:folder/file".into();r.bytes=0;assert!(ram_scope(1,&r).is_err());
+        }
         #[test]fn browse_snapshot_digest_binds_config_and_parent_even_for_empty_folders(){
             let a=browse_snapshot_digest(&"a".repeat(64),"icloud:one",&[]).unwrap();
             assert_ne!(a,browse_snapshot_digest(&"b".repeat(64),"icloud:one",&[]).unwrap());
