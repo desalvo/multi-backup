@@ -58,18 +58,40 @@ cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-iclou
 cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view
 cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view
 BIN="$(realpath rust/target/debug/multi-backup-cloud-cache-view)"
-mkdir -m 700 "$RAM/source"
+mkdir -m 700 "$RAM/source" "$RAM/segments"
+# Assemble two independently pinned 6 MiB segments, without any disk spool.
+dd if=/dev/zero of="$RAM/segments/first" bs=1M count=6 status=none
+dd if=/dev/zero of="$RAM/segments/second" bs=1M count=6 status=none
+printf 'large-file-tail' | dd of="$RAM/segments/second" bs=1 seek=6291434 conv=notrunc status=none
+chmod 400 "$RAM/segments/"*
+FIRST_SHA=$(sha256sum "$RAM/segments/first"|cut -d' ' -f1)
+SECOND_SHA=$(sha256sum "$RAM/segments/second"|cut -d' ' -f1)
+LARGE_SHA=$(cat "$RAM/segments/first" "$RAM/segments/second"|sha256sum|cut -d' ' -f1)
+LARGE_BYTES=12582912
+jq -n --arg src "$RAM/segments" --arg dst "$RAM/source/large.bin" --arg sha "$LARGE_SHA" \
+ --arg first "$FIRST_SHA" --arg second "$SECOND_SHA" \
+ '{schema:1,source:$src,destination:$dst,bytes:12582912,sha256:$sha,segments:[
+ {name:"first",offset:0,bytes:6291456,sha256:$first},
+ {name:"second",offset:6291456,bytes:6291456,sha256:$second}]}' > "$W/assembly.json"
+APIN=$(sha256sum "$W/assembly.json"|cut -d' ' -f1)
+jq '.sha256=("a"*64)' "$W/assembly.json" > "$W/assembly-bad.json"
+BADPIN=$(sha256sum "$W/assembly-bad.json"|cut -d' ' -f1)
+if "$BIN" assemble "$W/assembly-bad.json" "$BADPIN";then echo 'FAIL wrong whole-object hash';exit 1;fi
+test ! -e "$RAM/source/large.bin"
+jq '.segments[1].offset+=1' "$W/assembly.json" > "$W/assembly-gap.json"
+GAPPIN=$(sha256sum "$W/assembly-gap.json"|cut -d' ' -f1)
+if "$BIN" assemble "$W/assembly-gap.json" "$GAPPIN";then echo 'FAIL gap';exit 1;fi
+test ! -e "$RAM/source/large.bin"
+"$BIN" assemble "$W/assembly.json" "$APIN" | jq -e '.whole_object_verified==true and .segments==2'
+if "$BIN" assemble "$W/assembly.json" "$APIN";then echo 'FAIL repeat assembly';exit 1;fi
+test "$(sha256sum "$RAM/source/large.bin"|cut -d' ' -f1)" = "$LARGE_SHA"
+test "$(stat -c %a "$RAM/source/large.bin")" = 400
+test "$(sha256sum "$RAM/segments/first"|cut -d' ' -f1)" = "$FIRST_SHA"
+test "$(sha256sum "$RAM/segments/second"|cut -d' ' -f1)" = "$SECOND_SHA"
 printf '%s' 'independent RAM FUSE fixture' > "$RAM/source/object"
 chmod 400 "$RAM/source/object"
 EXPECTED=$(sha256sum "$RAM/source/object"|cut -d' ' -f1)
 BYTES=$(stat -c %s "$RAM/source/object")
-# A seek across a multi-megabyte file proves the larger local FUSE view,
-# not provider-side range requests.
-dd if=/dev/zero of="$RAM/source/large.bin" bs=1M count=12 status=none
-printf 'large-file-tail' | dd of="$RAM/source/large.bin" bs=1 seek=12582890 conv=notrunc status=none
-chmod 400 "$RAM/source/large.bin"
-LARGE_BYTES=$(stat -c %s "$RAM/source/large.bin")
-LARGE_SHA=$(sha256sum "$RAM/source/large.bin"|cut -d' ' -f1)
 printf '{"schema":1,"source":"%s","mountpoint":"%s","files":[{"name":"object","bytes":%s,"sha256":"%s"},{"name":"large.bin","bytes":%s,"sha256":"%s"}]}\n' "$RAM/source" "$VIEW" "$BYTES" "$EXPECTED" "$LARGE_BYTES" "$LARGE_SHA" > "$W/manifest.json"
 PIN=$(sha256sum "$W/manifest.json"|cut -d' ' -f1)
 if "$BIN" mount "$W/manifest.json" "$(printf '%064d' 0)" 30;then echo 'FAIL manifest pin bypass';exit 1;fi
