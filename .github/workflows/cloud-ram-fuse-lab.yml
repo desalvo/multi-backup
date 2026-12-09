@@ -1,0 +1,30 @@
+name: Signed cloud RAM cache and read-only FUSE lab
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feature/r423-independent-virtual-storage']
+    paths:
+      - 'rust/plugins/cloud-read-common/**'
+      - 'rust/plugins/native-cloud-common/**'
+      - 'rust/plugins/icloud/**'
+      - 'scripts/ci/cloud-ram-fuse-lab.sh'
+      - '.github/workflows/cloud-ram-fuse-lab.yml'
+permissions:
+  contents: read
+concurrency:
+  group: mb-cloud-ram-fuse-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ram-fuse:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install disposable FUSE fixture dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y bindfs fuse3
+      - name: Real non-swappable RAM publication and private read-only FUSE transport
+        env:
+          MB_CLOUD_RAM_LAB_APPROVAL: DISPOSABLE-RAM-FUSE-LAB
+        run: |
+          bash -n scripts/ci/cloud-ram-fuse-lab.sh
+          bash scripts/ci/cloud-ram-fuse-lab.sh
