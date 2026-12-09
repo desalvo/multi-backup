@@ -825,7 +825,10 @@ async function refreshDynamicTasks(){
   if(!body.enabled)return;
   for(const t of body.tasks){
     const row=el("div",t.id+" · "+t.plugin+" · "+t.role+" · "+t.digest.slice(0,12));
-    const button=el("button","Esegui task");button.type="button";
+    const button=el("button",t.browse_pagination?"Apri / aggiorna cartella":"Esegui task");button.type="button";
+    const next=el("button","Pagina successiva");next.type="button";next.disabled=true;next.hidden=!t.browse_pagination;
+    const listing=el("div");listing.hidden=!t.browse_pagination;
+    let nextPage=null;
     const result=el("pre","");
     const bar=el("progress");bar.max=100;bar.value=0;bar.setAttribute("aria-label","Progresso "+t.id);
     const detail=el("p","Timeout job: "+durationText(t.timeout_seconds),"small muted");
@@ -836,8 +839,10 @@ async function refreshDynamicTasks(){
       pollDynamicRun(existing);
     }
     if(existing){existing.bar=bar;existing.detail=detail;existing.button=button;button.disabled=!existing.finished;showDynamicRun(existing,bar,detail);}
-    button.addEventListener("click",async()=>{
+    async function executePage(page=null){
+      if(dynamicRuns.get(t.id)?.finished===false)return;
       if(!window.confirm("Eseguire il task amministrativo "+t.id+" ("+t.role+")?"))return;
+      next.disabled=true;nextPage=null;listing.replaceChildren();
       const invocation=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
       const lookup=document.getElementById("dynamic-job-id");lookup.value=invocation;
       button.disabled=true;result.textContent="Task in esecuzione · ID "+invocation;
@@ -850,20 +855,52 @@ async function refreshDynamicTasks(){
         approval.value="";
         const r=await fetch("/api/plugins/dynamic/tasks/"+encodeURIComponent(t.id)+"/run",{method:"POST",credentials:"same-origin",
           headers,signal:AbortSignal.timeout((t.timeout_seconds+60)*1000),
-          body:JSON.stringify({confirm:"RUN:"+t.id+":"+t.revision})});
-        result.textContent=r.ok?JSON.stringify((await r.json()).receipt,null,2):
-          (r.status===409?"Altro task attivo":"Task rifiutato o fallito; verificare configurazione e stato prima di riprovare");
-      }catch(_){result.textContent="Esito sconosciuto; verificare lo stato prima di riprovare";}
+          body:JSON.stringify({confirm:"RUN:"+t.id+":"+t.revision,...(page?{page}:{})})});
+        if(!r.ok){
+          result.textContent=r.status===409?"Altro task attivo":"Task rifiutato o fallito; verificare configurazione e stato prima di riprovare";
+        }else{
+          const reply=await r.json();const receipt=reply.receipt;
+          if(!t.browse_pagination){result.textContent=JSON.stringify(receipt,null,2);}
+          else{
+            if(receipt?.operation!=="cloud-folder-browse-v1"||receipt.plugin!==t.plugin||receipt.direction!=="b-in"||
+               receipt.independent_listing_match!==true||receipt.remote_modified!==false||!Array.isArray(receipt.items)||
+               receipt.items.length>40||!/^[a-f0-9]{64}$/.test(receipt.snapshot_sha256||"")||
+               receipt.offset!==(page?.offset??0)||(page?.snapshot_sha256&&page.snapshot_sha256!==receipt.snapshot_sha256)){
+              throw Error("Ricevuta explorer non valida");
+            }
+            const total=receipt.total??receipt.total_items;
+            if(!Number.isSafeInteger(total)||total<0||total>4096||receipt.offset+receipt.items.length>total)
+              throw Error("Dimensione snapshot non valida");
+            const end=receipt.offset+receipt.items.length;
+            if(receipt.next_offset!==null&&(!Number.isSafeInteger(receipt.next_offset)||receipt.next_offset!==end||receipt.next_offset<=receipt.offset||receipt.next_offset>=total))
+              throw Error("Continuazione explorer non valida");
+            if(receipt.next_offset===null&&end!==total)throw Error("Pagina finale incompleta");
+            result.textContent="Metadati verificati due volte · "+(receipt.items.length?receipt.offset+1:0)+"–"+end+" / "+total+
+              (receipt.excluded_unsupported?" · Esclusi: "+receipt.excluded_unsupported:"")+" · Nessuna verifica hash contenuti";
+            for(const item of receipt.items){
+              const kind=item.kind??(item.is_dir===true?"folder":item.is_dir===false?"file":null);
+              const name=item.name;
+              if(typeof name!=="string"||!["file","folder"].includes(kind))throw Error("Elemento explorer non valido");
+              listing.append(el("p",(kind==="folder"?"Cartella · ":"File · ")+name+
+                (Number.isSafeInteger(item.bytes)?" · "+item.bytes.toLocaleString("it-IT")+" byte":"")));
+            }
+            if(receipt.next_offset!==null)nextPage={offset:receipt.next_offset,snapshot_sha256:receipt.snapshot_sha256};
+          }
+        }
+      }catch(_){nextPage=null;listing.replaceChildren();result.textContent="Esito sconosciuto o ricevuta non valida; verificare lo stato prima di riprovare";}
       finally{
         run.postPending=false;
         try{run.status=await readDynamicRun(invocation);run.stale=false;}catch(_){run.stale=true;}
         if(run.status?.state!=="running")run.finished=true;
         if(run.bar?.isConnected)showDynamicRun(run,run.bar,run.detail);
         if(run.button?.isConnected)run.button.disabled=!run.finished;
+        next.disabled=!nextPage||!run.finished;
         await lookupDynamicJob();
       }
-    });
-    row.append(button,bar,detail,result);target.append(row);
+    }
+    button.addEventListener("click",()=>executePage());
+    next.addEventListener("click",()=>{if(nextPage)executePage(nextPage);});
+    row.append(button,next,bar,detail,result,listing);target.append(row);
   }
 }
 async function lookupDynamicJob(){
