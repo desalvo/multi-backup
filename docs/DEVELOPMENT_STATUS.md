@@ -1,3 +1,7 @@
+## r521 — authorized cloud folder graph and backward snapshot paging
+
+- Independently provisioned signed B-In folder tasks may be linked via protected browse_parent metadata. Verify graph, scope, task revision and request pins; match listed folder ID/name in GUI and focus the existing authorized task, without automatic execution. Previous-page continuity including offset zero; iCloud snapshot digest additionally binds config and parent. New regression tests; r520 Rust validation PASS 48242640758. r521 exact CI and live provider acceptance pending. No new role admission or production promotion; 90/90 static-free, 284/284 candidates (280 schedulable), 0/90 fully qualified.
+
 ## r520 — administrator web integration of signed cloud snapshots
 
 - Signed opt-in pagination in existing pinned B-In cloud tasks for five providers; only bounded offset/digest vary from owner-private template. Revision, request digest, approval, invocation journal, timeout and module policy preserved. Web explorer metadata and next-page controls; retired gateway controls hidden. Negative Rust tests and browser syntax CI check. Exact server validation pending; no live provider or mount qualification. 90/90 static-free; 284/284 admitted candidates, 280 scheduler routes; 0/90 production-qualified.
