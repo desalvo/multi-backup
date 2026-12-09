@@ -140,7 +140,10 @@ mod linux{
         match r.offset{Some(offset)=>n::signed_browse_snapshot(p,r.limit,&r.confirm,offset,r.snapshot_sha256.as_deref()),None=>n::signed_browse(p,r.limit,&r.confirm)}
     }
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
-    struct RamProfile{provider:String,access:String,config:PathBuf,config_sha256:String,ram_stage:PathBuf}
+    struct RamProfile{provider:String,access:String,config:PathBuf,config_sha256:String,ram_stage:PathBuf,
+        #[serde(default="default_cache_bytes")]max_cache_bytes:u64,#[serde(default="default_cache_files")]max_cache_files:usize}
+    fn default_cache_bytes()->u64{super::ram::DEFAULT_CACHE_BYTES}
+    fn default_cache_files()->usize{super::ram::DEFAULT_CACHE_FILES}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct RamRead{operation:String,profile:PathBuf,id:String,version:String,bytes:u64,sha256:String,
         destination:PathBuf,confirm:String,rate:Option<u64>}
@@ -169,8 +172,8 @@ mod linux{
         let expected=format!("RAM-CLOUD:{}:{}:{}:{}:{}:{}:{}:{}:{}",id,config.principal_id,
             config.drive_id.as_deref().unwrap_or("-"),config.parent_id,r.id,r.version,r.bytes,r.sha256,r.destination.display());
         if r.confirm!=expected{return Err("Exact cloud object and RAM destination confirmation required".into());}
-        let stage=super::ram::Stage::open(&p.ram_stage,c::ram_proof)?;
-        stage.target(&r.destination)?;
+        let stage=super::ram::Stage::open(&p.ram_stage,p.max_cache_bytes,p.max_cache_files,c::ram_proof)?;
+        stage.reserve(&r.destination,r.bytes)?;
         let data=n::ram_read(&config,&r.id,&r.version,r.bytes,&r.sha256,r.rate)?;
         stage.publish(&r.destination,&data,r.bytes,&r.sha256,c::ram_proof)?;
         Ok(json!({"plugin":id,"direction":"b-in","operation":r.operation,"bytes":r.bytes,"sha256":r.sha256,
