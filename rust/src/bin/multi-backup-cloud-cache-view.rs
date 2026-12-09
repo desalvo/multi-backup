@@ -10,7 +10,7 @@ mod linux{
         process::{Child,Command,Stdio},sync::atomic::{AtomicBool,Ordering},thread,time::{Duration,Instant}};
     use zeroize::Zeroizing;
     type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
-    const MAX_FILE:u64=8*1024*1024;
+    const MAX_FILE:u64=64*1024*1024;
     const MAX_BYTES:u64=512*1024*1024;
     const MAX_FILES:usize=4096;
     static STOP:AtomicBool=AtomicBool::new(false);
