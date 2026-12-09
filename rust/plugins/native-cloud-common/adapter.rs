@@ -174,8 +174,12 @@ mod linux{
         if r.confirm!=expected{return Err("Exact cloud object and RAM destination confirmation required".into());}
         let stage=super::ram::Stage::open(&p.ram_stage,p.max_cache_bytes,p.max_cache_files,c::ram_proof)?;
         stage.reserve(&r.destination,r.bytes)?;
-        let data=n::ram_read(&config,&r.id,&r.version,r.bytes,&r.sha256,r.rate)?;
-        stage.publish(&r.destination,&data,r.bytes,&r.sha256,c::ram_proof)?;
+        let (plan,mut parts)=multi_backup_core::task_progress::ParallelPlan::new(
+            multi_backup_core::task_progress::Phase::SourceReadback,&[r.bytes,r.bytes])?;
+        stage.publish_stream(&r.destination,r.bytes,&r.sha256,c::ram_proof,|out|{
+            n::ram_read_into(&config,&r.id,&r.version,r.bytes,&r.sha256,r.rate,parts.remove(0),out)
+        })?;
+        plan.finalizing();
         Ok(json!({"plugin":id,"direction":"b-in","operation":r.operation,"bytes":r.bytes,"sha256":r.sha256,
             "source_id":r.id,"source_version":r.version,"independent_readback":true,"version_verified":true,
             "remote_modified":false,"create_only_local":true,"ram_only":true,"owner_read_only":true}))
