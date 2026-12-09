@@ -1,6 +1,8 @@
 //! Descriptor-pinned, append-only create attempt journal for provider candidates.
 //! Requires one administrator-provisioned persistent journal per exclusive
-//! namespace. Does not provide distributed fencing or remote atomic creation.
+//! namespace. Hold one nonblocking exclusive directory lease throughout each
+//! production writer; unresolved prior attempts fence subsequent writers.
+//! Does not provide distributed fencing or remote atomic creation.
 use crate::common as c;
 use sha2::{Digest,Sha256};
 use std::{fs::{self,File,OpenOptions},io::{Read,Write},os::{fd::AsRawFd,unix::fs::{MetadataExt,OpenOptionsExt}},path::{Path,PathBuf},process::Command};
@@ -27,7 +29,62 @@ impl Journal{
   find.env_clear().env("PATH","/usr/bin:/bin").args(["-n","-T"]).arg(path).args(["-o","FSTYPE"]);
   let raw=c::run(find)?;
   if !matches!(std::str::from_utf8(&raw)?.trim(),"ext4"|"xfs"|"btrfs"){return Err("Persistent local ext4, XFS or Btrfs journal required".into());}
-  j.recheck()?;Ok(j)
+  j.lock_namespace()?;
+  j.recheck()?;
+  j.check_namespace()?;
+  Ok(j)
+ }
+ // An open directory file description is the lease, not an attacker-
+ // replaceable lock file. Process exit releases it without clearing records.
+ fn lock_namespace(&self)->Result<()>{
+  if unsafe{libc::flock(self.dir.as_raw_fd(),libc::LOCK_EX|libc::LOCK_NB)}!=0{
+   return Err("Persistent writer journal already locked or lock unavailable".into());
+  }
+  self.recheck()
+ }
+ // Inspect the exact descriptor while holding the lease. Unknown entries,
+ // partial writes and orphan completions are deliberately not recoverable
+ // by automatic retry. An operator must independently reconcile the target.
+ fn check_namespace(&self)->Result<()>{
+  self.recheck()?;
+  const MAX_RECORDS:usize=32768;
+  let mut records=std::collections::BTreeMap::<String,(bool,bool)>::new();
+  let pinned=PathBuf::from(format!("/proc/self/fd/{}",self.dir.as_raw_fd()));
+  for (i,entry) in fs::read_dir(pinned)?.enumerate(){
+   if i>=MAX_RECORDS{return Err("Persistent writer journal record bound exceeded; reconcile offline".into());}
+   let entry=entry?;let name=entry.file_name();
+   let name=name.to_str().ok_or("Unrecognized writer journal entry")?;
+   let (key,suffix)=name.split_once('.').ok_or("Unrecognized writer journal entry")?;
+   if key.len()!=64||!key.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'))||
+      !matches!(suffix,"attempt"|"complete"){return Err("Unrecognized writer journal entry".into());}
+   let flags=records.entry(key.into()).or_default();
+   if suffix=="attempt"{flags.0=true;}else{flags.1=true;}
+  }
+  for (key,(attempt,complete)) in records{
+   if !attempt||!complete{return Err("Unresolved writer journal attempt; reconcile namespace before another write".into());}
+   let raw=self.read_member(&key,"attempt",8192)?;
+   #[derive(serde::Deserialize)]
+   #[serde(deny_unknown_fields)]
+   struct Record{schema:u32,target:String,sha256:String,bytes:u64}
+   let record:Record=serde_json::from_slice(&raw)?;
+   if record.schema!=1||record.target.is_empty()||record.target.len()>2048||record.target.chars().any(char::is_control)||
+      hash(&record.target)!=key||record.bytes==0||record.sha256.len()!=64||
+      !record.sha256.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'))||
+      self.read_member(&key,"complete",64)?!=record.sha256.as_bytes(){
+    return Err("Inconsistent persistent writer journal; reconcile offline".into());
+   }
+  }
+  self.recheck()
+ }
+ fn read_member(&self,key:&str,suffix:&str,max:u64)->Result<Vec<u8>>{
+  let f=OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK|libc::O_CLOEXEC)
+   .open(self.member(key,suffix))?;
+  let m=f.metadata()?;
+  if !m.is_file()||m.nlink()!=1||m.uid()!=unsafe{libc::geteuid()}||m.mode()&0o077!=0||
+     m.len()>max||mount_id(&f)?!=mount_id(&self.dir)?{return Err("Unsafe persistent writer journal record".into());}
+  let mut data=Vec::new();f.take(max+1).read_to_end(&mut data)?;
+  if data.len() as u64!=m.len(){return Err("Writer journal record changed".into());}
+  Ok(data)
  }
  fn pin(path:&Path)->Result<Self>{
   let j=Self{path:path.to_owned(),dir:directory(path)?};j.recheck()?;Ok(j)
@@ -94,6 +151,27 @@ mod tests{
  use super::*;
  use std::os::unix::fs::{symlink,PermissionsExt};
  fn temp()->tempfile::TempDir{let d=tempfile::tempdir().unwrap();fs::set_permissions(d.path(),fs::Permissions::from_mode(0o700)).unwrap();d}
+ #[test]fn namespace_lock_serializes_different_targets_and_releases_on_drop(){
+  let d=temp();let j=Journal::fixture(d.path()).unwrap();let other=Journal::fixture(d.path()).unwrap();
+  j.lock_namespace().unwrap();assert!(other.lock_namespace().is_err());
+  j.claim("one",&"a".repeat(64),1).unwrap().complete().unwrap();
+  drop(j);other.lock_namespace().unwrap();assert!(other.check_namespace().is_ok());
+ }
+ #[test]fn unresolved_or_tampered_records_block_even_unrelated_new_targets(){
+  let d=temp();let j=Journal::fixture(d.path()).unwrap();j.lock_namespace().unwrap();
+  assert!(j.check_namespace().is_ok());
+  let a=j.claim("one",&"a".repeat(64),1).unwrap();assert!(j.check_namespace().is_err());
+  a.complete().unwrap();assert!(j.check_namespace().is_ok());
+  fs::write(j.member(&hash("one"),"complete"),b"tamper").unwrap();
+  assert!(j.check_namespace().is_err());
+ }
+ #[test]fn orphan_completion_and_unknown_members_are_not_ignored(){
+  let d=temp();let j=Journal::fixture(d.path()).unwrap();j.lock_namespace().unwrap();
+  let path=j.member(&hash("one"),"complete");j.write(&path,b"orphan").unwrap();
+  assert!(j.check_namespace().is_err());fs::remove_file(path).unwrap();
+  fs::write(d.path().join("unrecognized"),b"unknown").unwrap();
+  assert!(j.check_namespace().is_err());
+ }
  #[test]fn ambiguous_claim_and_case_variants_never_retry(){
   let d=temp();let j=Journal::fixture(d.path()).unwrap();
   let sha="a".repeat(64);
