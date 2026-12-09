@@ -33,3 +33,7 @@ System dependency reference: https://bindfs.org/docs/bindfs.1.html
 The local fixed-manifest view now admits nonempty files up to 64 MiB, still with aggregate 512 MiB/4096-file bounds. The real laboratory includes a 12 MiB object checksum and a seek near its end. These are local seek tests, not remote HTTP Range support. The r524 laboratory run 48246650940 failed at silent preflight before Rust/FUSE execution; r525 names each failed prerequisite explicitly and prepares swap/FUSE only on a disposable GitHub-hosted VM. No swap or kernel module reconfiguration on self-hosted machines is performed by the script. Missing requirements still fail the test. The new lab result is pending.
 
 Italiano: limite di 64 MiB per file nella vista locale. Test con checksum e accesso a offset di un file di 12 MiB. Il laboratorio r524 era fallito nei prerequisiti; ora la CI mostra la causa e prepara solamente la VM hosted temporanea. Nessun bypass o risultato verde simulato. Il nuovo collaudo non è ancora verificato.
+
+## r527 update
+
+The observed bindfs 1.14.7 mount reports the canonical RAM source path, not the requested custom fsname. The coordinator now pins the canonical source, current kernel owner UID and observed mount ID; it retains all read-only/private flags and only unmounts the observed owned matching mount. New local commands assemble and evict, see CLOUD_CACHE_ASSEMBLY_R527.md. The r526 lab passed RAM publication and view unit tests but failed mount identity; r527 actual acceptance pending.
