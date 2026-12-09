@@ -3,7 +3,7 @@
 use super::Result;
 use std::{fs::{self,File,OpenOptions},io::{Read,Write,Seek,SeekFrom},
     os::{fd::AsRawFd,unix::fs::{MetadataExt,OpenOptionsExt,PermissionsExt}},path::{Path,PathBuf}};
-#[cfg(test)]use sha2::{Digest,Sha256};
+use sha2::{Digest,Sha256};
 pub(crate) const MAX:u64=64*1024*1024;
 pub(crate) const DEFAULT_CACHE_BYTES:u64=64*1024*1024;
 pub(crate) const DEFAULT_CACHE_FILES:usize=128;
@@ -106,15 +106,15 @@ impl Stage{
         let mut file=tempfile::Builder::new().prefix(".mb-cloud-read-").tempfile_in(self.fd_path())?;
         let f=file.as_file_mut();
         // Limit even a faulty transport callback to exactly the admitted bytes.
-        let mut writer=BoundedWriter{out:&mut *f,left:bytes};
+        let mut writer=BoundedWriter{out:&mut *f,left:bytes,hash:Sha256::new()};
         read(&mut writer)?;
-        if writer.left!=0{return Err("Incomplete RAM stream".into());}
+        if writer.left!=0||hex::encode(writer.hash.finalize())!=sha{return Err("Incomplete or corrupt RAM stream".into());}
         f.sync_all()?;f.seek(SeekFrom::Start(0))?;
         pinned_copy(&mut *f,std::io::sink(),bytes,sha)?;
         self.check(&proof)?;
-        let mut discard=BoundedWriter{out:std::io::sink(),left:bytes};
+        let mut discard=BoundedWriter{out:std::io::sink(),left:bytes,hash:Sha256::new()};
         read(&mut discard)?;
-        if discard.left!=0{return Err("Incomplete independent RAM stream".into());}
+        if discard.left!=0||hex::encode(discard.hash.finalize())!=sha{return Err("Incomplete or corrupt independent RAM stream".into());}
         // Re-read the staged inode after the independent provider proof.
         f.seek(SeekFrom::Start(0))?;
         pinned_copy(&mut *f,std::io::sink(),bytes,sha)?;
@@ -135,11 +135,11 @@ impl Stage{
         self.publish_stream(dest,bytes,sha,proof,|out|multi_backup_core::https_object::pinned_copy(data,out,bytes,sha))
     }
 }
-struct BoundedWriter<W>{out:W,left:u64}
+struct BoundedWriter<W>{out:W,left:u64,hash:Sha256}
 impl<W:Write> Write for BoundedWriter<W>{
     fn write(&mut self,buf:&[u8])->std::io::Result<usize>{
         if buf.len() as u64>self.left{return Err(std::io::Error::other("RAM stream exceeds admitted length"));}
-        let n=self.out.write(buf)?;self.left-=n as u64;Ok(n)
+        let n=self.out.write(buf)?;self.left-=n as u64;self.hash.update(&buf[..n]);Ok(n)
     }
     fn flush(&mut self)->std::io::Result<()>{self.out.flush()}
 }
@@ -208,7 +208,7 @@ impl<W:Write> Write for BoundedWriter<W>{
         assert_eq!(calls,2);assert!(!target.exists());assert_eq!(stage.usage().unwrap(),(0,0));
     }
     #[test]fn bounded_writer_refuses_overflow_and_tracks_partial_writes(){
-        let mut w=BoundedWriter{out:Vec::new(),left:3};
+        let mut w=BoundedWriter{out:Vec::new(),left:3,hash:Sha256::new()};
         assert!(w.write_all(b"abcd").is_err());assert!(w.out.is_empty());
         w.write_all(b"ab").unwrap();assert_eq!(w.left,1);
         assert!(w.write_all(b"cd").is_err());w.write_all(b"c").unwrap();
