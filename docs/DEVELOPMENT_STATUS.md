@@ -1,3 +1,7 @@
+## r519 — bounded signed pagination for four native cloud providers
+
+- Extend signed B-In browsing to bounded full-folder metadata snapshots (Google Drive, OneDrive, Dropbox and Box), two independent enumerations and exact scope digest continuity, internal-only continuation tokens, strict Graph endpoint reconstruction, negative tests. Preserve first-page compatibility; no static fallback or privilege expansion. Exact CI and real provider acceptance pending; no readiness promotion. 90/90 static-free, 284/284 admitted candidate roles (4 local-only), 0/90 production-qualified. r518 exact push workflows 5/5 successful.
+
 ## r518 — iCloud signed paginated metadata explorer
 
 - Add exact signed B-In browse-read operation with pinned iCloud configuration SHA256 and remote parent, two isolated fresh no-swap RAM listings, strict direct-child normalization, bounded 4096-row/1 MiB snapshot, 40-row pages and metadata digest continuity. No raw provider URLs, content hashes, version or account identity claim beyond config, writes or mount. Unit/negative tests and bilingual docs; real Apple acceptance pending. All five major cloud modules now have bounded signed metadata browse; four native APIs still first-page only. No role or qualification promotion; exact CI pending.
