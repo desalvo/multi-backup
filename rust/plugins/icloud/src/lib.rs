@@ -44,6 +44,12 @@ mod linux{
         }
     }
     fn read_pinned(config:&[u8],remote:&str,bytes:u64,sha:&str,parent:&Path,seconds:u64,part:multi_backup_core::task_progress::Part)->Result<Zeroizing<Vec<u8>>>{
+        let mut data=Zeroizing::new(Vec::with_capacity(bytes as usize));
+        read_pinned_into(config,remote,bytes,sha,parent,seconds,part,&mut *data)?;
+        Ok(data)
+    }
+    fn read_pinned_into(config:&[u8],remote:&str,bytes:u64,sha:&str,parent:&Path,seconds:u64,
+        part:multi_backup_core::task_progress::Part,out:&mut dyn std::io::Write)->Result<()>{
         multi_backup_core::operation_timeout::validate(seconds)?;
         // Each read uses a fresh private snapshot. No re-open of the original
         // credential path by rclone, no ambient rclone or proxy overrides,
@@ -60,18 +66,14 @@ mod linux{
             .arg("--cache-dir").arg(work.path().join("cache")).args(["--no-check-certificate=false","--disable-http2",
                 "--contimeout","10s","--timeout","30s","--retries","1","--low-level-retries","1","cat",remote])
             .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
-        let mut data=Zeroizing::new(Vec::with_capacity(bytes as usize));
         let result=(||->Result<()>{
-            part.reader(child.stdout.take().ok_or("Missing iCloud stream")?.take(bytes+1)).read_to_end(&mut *data)?;
-            if data.len() as u64!=bytes||hex::encode(Sha256::digest(data.as_slice()))!=sha{
-                return Err("Pinned iCloud length or SHA256 mismatch".into());
-            }
-            Ok(())
+            let stream=child.stdout.take().ok_or("Missing iCloud stream")?;
+            https_object::pinned_copy(part.reader(stream.take(bytes+1)),out,bytes,sha)
         })();
         if result.is_err(){let _=child.kill();}
         let status=child.wait()?;result?;
         if !status.success(){return Err("iCloud read failed".into());}
-        Ok(data)
+        Ok(())
     }
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct BrowseProfile{provider:String,access:String,config:PathBuf,config_sha256:String,ram_stage:PathBuf,
@@ -185,12 +187,13 @@ mod linux{
         stage.reserve(&r.destination,r.bytes)?;
         let proof=c::ram_proof(&p.ram_stage)?;
         let (plan,mut parts)=multi_backup_core::task_progress::ParallelPlan::new(multi_backup_core::task_progress::Phase::SourceReadback,&[r.bytes,r.bytes])?;
-        let data=read_pinned(&cfg,&r.remote,r.bytes,&r.sha256,&p.ram_stage,p.operation_timeout_seconds,parts.remove(0))?;
-        if c::ram_proof(&p.ram_stage)?!=proof{return Err("RAM stage changed".into());}
-        let second=read_pinned(&cfg,&r.remote,r.bytes,&r.sha256,&p.ram_stage,p.operation_timeout_seconds,parts.remove(0))?;
-        if data.as_slice()!=second.as_slice(){return Err("Independent iCloud file read differs".into());}
-        drop(second);plan.finalizing();
-        stage.publish(&r.destination,&data,r.bytes,&r.sha256,c::ram_proof)?;
+        stage.publish_stream(&r.destination,r.bytes,&r.sha256,c::ram_proof,|out|{
+            if c::ram_proof(&p.ram_stage)?!=proof{return Err("RAM stage changed".into());}
+            read_pinned_into(&cfg,&r.remote,r.bytes,&r.sha256,&p.ram_stage,p.operation_timeout_seconds,parts.remove(0),out)?;
+            if c::ram_proof(&p.ram_stage)?!=proof{return Err("RAM stage changed".into());}
+            Ok(())
+        })?;
+        plan.finalizing();
         Ok(json!({"plugin":"icloud","direction":"b-in","operation":r.operation,"bytes":r.bytes,"sha256":r.sha256,
             "source_remote":r.remote,"independent_readback":true,"version_verified":false,
             "remote_modified":false,"create_only_local":true,"ram_only":true,"owner_read_only":true}))
