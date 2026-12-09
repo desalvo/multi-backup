@@ -1,3 +1,7 @@
+## r520 — administrator web integration of signed cloud snapshots
+
+- Signed opt-in pagination in existing pinned B-In cloud tasks for five providers; only bounded offset/digest vary from owner-private template. Revision, request digest, approval, invocation journal, timeout and module policy preserved. Web explorer metadata and next-page controls; retired gateway controls hidden. Negative Rust tests and browser syntax CI check. Exact server validation pending; no live provider or mount qualification. 90/90 static-free; 284/284 admitted candidates, 280 scheduler routes; 0/90 production-qualified.
+
 ## r519 — bounded signed pagination for four native cloud providers
 
 - Extend signed B-In browsing to bounded full-folder metadata snapshots (Google Drive, OneDrive, Dropbox and Box), two independent enumerations and exact scope digest continuity, internal-only continuation tokens, strict Graph endpoint reconstruction, negative tests. Preserve first-page compatibility; no static fallback or privilege expansion. Exact CI and real provider acceptance pending; no readiness promotion. 90/90 static-free, 284/284 admitted candidate roles (4 local-only), 0/90 production-qualified. r518 exact push workflows 5/5 successful.
