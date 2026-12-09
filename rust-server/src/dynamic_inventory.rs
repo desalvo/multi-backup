@@ -3,7 +3,7 @@
 //! cluster execution or production readiness claim.
 use super::{AppState,session,same_origin,audit_actor,secure_headers};
 use axum::{extract::{State,Path},http::{HeaderMap,StatusCode},response::Response,Json};
-use multi_backup_core::dynamic_plugins::Registry;
+use multi_backup_core::dynamic_plugins::{Registry,local_isolated_write};
 use serde_json::json;
 use std::{path::{Path as FsPath,PathBuf},sync::{OnceLock,Mutex},time::{Duration,Instant},collections::BTreeMap};
 use serde::Deserialize;
@@ -71,6 +71,11 @@ impl Task{
         digest(&self.request_sha256)&&self.request.is_absolute()&&(1..=1800).contains(&self.timeout_seconds)&&
         (!self.browse_pagination||(self.role=="b-in"&&matches!(self.plugin.as_str(),"google-drive"|"onedrive"|"dropbox"|"box"|"icloud")))&&
         self.browse_parent.as_ref().is_none_or(|p|self.browse_pagination&&token(&p.task)&&folder_key(&p.folder))
+    }
+    fn execution_blocked_reason(&self)->Option<&'static str>{
+        if Role::parse(&self.role).is_some_and(|role|local_isolated_write(&self.plugin,role)){
+            Some("isolated_local_write_only")
+        }else{None}
     }
     // Bind confirmation to all executable inputs, including path and deadline.
     // The operator sees only this opaque revision, never the request SHA/path.
@@ -183,6 +188,7 @@ fn public_tasks(tasks:&TaskFile)->serde_json::Value{
     json!(tasks.tasks.iter().map(|(id,t)|json!({"id":id,"plugin":t.plugin,"role":t.role,
         "digest":t.digest,"revision":t.revision(id),"timeout_seconds":t.timeout_seconds,"browse_pagination":t.browse_pagination,
         "browse_parent":t.browse_parent.as_ref().map(|p|json!({"task":p.task,"folder":p.folder})),
+        "execution_blocked_reason":t.execution_blocked_reason(),
         "active_invocation":active.as_ref().filter(|(task,_)|task==id).map(|(_,invocation)|invocation)})).collect::<Vec<_>>())
 }
 static REGISTRY:OnceLock<Registry>=OnceLock::new();
@@ -384,6 +390,12 @@ pub async fn run(State(state):State<AppState>,headers:HeaderMap,Path(id):Path<St
                 return (status,None);
             }
         };
+        // Reject unqualified isolated writer roles before a service journal
+        // claim, instead of exposing a misleading runnable task.
+        if task.execution_blocked_reason().is_some(){
+            audit_actor(&state.0,"external_plugin_task_approval_denied",&actor.user);
+            return (StatusCode::FORBIDDEN,None);
+        }
         let Ok(raw)=task.request_bytes() else{return (StatusCode::UNPROCESSABLE_ENTITY,None);};
         let Ok(request)=browse_request(task,&raw,body.page.as_ref()) else{return (StatusCode::UNPROCESSABLE_ENTITY,None);};
         // Different pages are not comparable historical work estimates.
@@ -560,6 +572,18 @@ mod tests{
         data["tasks"].as_object_mut().unwrap().remove("duplicate");
         std::fs::write(dir.path().join("child.json"),b"tamper").unwrap();
         assert!(validate_browse_graph(&serde_json::from_value(data).unwrap()).is_err());
+    }
+    #[test]fn service_inventory_exposes_local_only_roles_as_non_runnable(){
+        for plugin in ["afs","icloud","box"]{
+            for role in ["b-in","b-out","r-in","r-out"]{
+                let task:Task=serde_json::from_value(json!({"plugin":plugin,"role":role,"digest":"a".repeat(64),
+                    "request":"/private/request","request_sha256":"b".repeat(64),"timeout_seconds":30})).unwrap();
+                let blocked=matches!(plugin,"afs"|"icloud")&&matches!(role,"b-out"|"r-out");
+                assert_eq!(task.execution_blocked_reason().is_some(),blocked);
+                let file=TaskFile{schema:1,tasks:BTreeMap::from([("candidate".into(),task)])};
+                assert_eq!(public_tasks(&file)[0]["execution_blocked_reason"].is_string(),blocked);
+            }
+        }
     }
     #[test]fn task_config_pins_private_request_and_exposes_no_paths(){
         let dir=tempfile::tempdir().unwrap();
