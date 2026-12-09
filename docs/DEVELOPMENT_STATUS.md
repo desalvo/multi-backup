@@ -1,3 +1,7 @@
+## r524 — bounded RAM cache and native pre-materialized FUSE view
+
+- Configurable shared RAM cache capacity and nonblocking exclusive writer lease for five signed cloud modules; strict cache membership and no auto-eviction. Native local Linux FUSE view of independently pinned existing files with shared lease, verified manifest, read-only owner-only kernel options and bounded teardown. No remote lazy loading, large-file support, arbitrary paths or production packaging. Dedicated actual RAM/FUSE lab including positive publication and mutation denial; exact CI and live account testing pending. r523 intermediate broker regressions 11 observed PASS, not integrated certification. 90/90 static-free, 284/284 candidates (280 scheduler routes), 0/90 production-qualified.
+
 ## r523 — signed local cloud RAM materialization
 
 - Five cloud providers now implement an opt-in bounded exact file read into a private RAM directory, with independently pinned SHA256, two reads, descriptor-pinned create-only publication and owner read-only mode. Separate local-only b-in-ram-read policy capability; scheduled/pinned/web routes denied. No FUSE, arbitrary paths, persistent plaintext spool by design, browser download or additional ABI role. Exact CI and positive RAM/live account acceptance pending. r522 signed cloud and SQLite regressions PASS on intermediate broker SHA. 90/90 static-free; 284/284 candidates (280 scheduler routes), 0/90 production-qualified. Guide: docs/CLOUD_RAM_READ_R523.md.
