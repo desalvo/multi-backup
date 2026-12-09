@@ -230,7 +230,10 @@ mod linux{
             r["remote_modified"]==false&&r["create_only_local"]==true&&r["ram_only"]==true&&r["owner_read_only"]==true
     }
     fn fetch(p:&FetchPlan,manifest:&Path)->Result<()>{
-        use multi_backup_core::dynamic_plugins::execute_local_cloud_range;
+        fetch_with(p,manifest,|request,timeout|multi_backup_core::dynamic_plugins::execute_local_cloud_range(
+            &p.module_root,&p.policy,&p.provider,&p.host,request,timeout,&p.module_sha256))
+    }
+    fn fetch_with(p:&FetchPlan,manifest:&Path,mut dispatch:impl FnMut(&[u8],Duration)->Result<serde_json::Value>)->Result<()>{
         use std::os::unix::fs::PermissionsExt;
         if unsafe{libc::geteuid()}==0||unsafe{libc::getuid()}!=unsafe{libc::geteuid()}||!fetch_valid(p){
             return Err("Explicit local bounded range acquisition plan required".into());
@@ -279,8 +282,7 @@ mod linux{
                 return Err("Acquisition directory identity changed".into());
             }
             let request=serde_json::to_vec(&range_request(p,seg,&snapshot))?;
-            let receipt=execute_local_cloud_range(&p.module_root,&p.policy,&p.provider,&p.host,&request,
-                remaining.min(Duration::from_secs(p.segment_timeout_seconds)),&p.module_sha256)?;
+            let receipt=dispatch(&request,remaining.min(Duration::from_secs(p.segment_timeout_seconds)))?;
             if !range_receipt(p,seg,&receipt){return Err("Signed segment receipt differs from acquisition plan".into());}
             if unsafe{libc::flock(src.as_raw_fd(),libc::LOCK_SH|libc::LOCK_NB)}!=0{return Err("Segment cache busy after acquisition".into());}
             verified.push(Entry{name:seg.name.clone(),bytes:seg.bytes,sha256:seg.sha256.clone()});
@@ -472,6 +474,46 @@ mod linux{
     }
     #[cfg(test)]mod tests{
         use super::*;
+        #[test]
+        #[ignore="requires explicit no-swap RAM filesystem fixture"]
+        fn real_ram_acquisition_coordinator_with_synthetic_dispatch(){
+            use std::os::unix::fs::PermissionsExt;
+            let root=PathBuf::from(std::env::var_os("MB_CLOUD_RAM_TEST_ROOT").expect("RAM fixture root"));
+            prove_ram(&root).unwrap();
+            let ram=tempfile::tempdir_in(&root).unwrap();let authority=tempfile::tempdir().unwrap();
+            let source=ram.path().join("segments");let output=ram.path().join("output");
+            for d in [&source,&output]{fs::create_dir(d).unwrap();fs::set_permissions(d,fs::Permissions::from_mode(0o700)).unwrap();}
+            let profile=authority.path().join("profile.json");let manifest=authority.path().join("plan.json");
+            let raw=serde_json::to_vec(&serde_json::json!({"provider":"box","access":"ram-read","ram_stage":source})).unwrap();
+            fs::write(&profile,&raw).unwrap();fs::set_permissions(&profile,fs::Permissions::from_mode(0o600)).unwrap();
+            fs::write(&manifest,b"synthetic test only").unwrap();
+            let hash=|data:&[u8]|hex::encode(Sha256::digest(data));
+            let p:FetchPlan=serde_json::from_value(serde_json::json!({"schema":1,"provider":"box",
+                "module_root":authority.path(),"policy":profile,"host":manifest,
+                "module_sha256":"a".repeat(64),"profile":profile,"profile_sha256":hash(&raw),
+                "principal_id":"123","drive_id":null,"parent_id":"456","id":"789","version":"1",
+                "timeout_seconds":60,"segment_timeout_seconds":10,
+                "assembly":{"schema":1,"source":source,"destination":output.join("object"),"bytes":6,"sha256":hash(b"abcdef"),
+                    "segments":[{"name":"first","offset":0,"bytes":3,"sha256":hash(b"abc")},
+                                {"name":"second","offset":3,"bytes":3,"sha256":hash(b"def")}]}})).unwrap();
+            let mut calls=0;
+            let mut dispatch=|request:&[u8],timeout:Duration|->Result<serde_json::Value>{
+                assert!(timeout<=Duration::from_secs(10)&&!timeout.is_zero());
+                let r:serde_json::Value=serde_json::from_slice(request)?;
+                let seg=&p.assembly.segments[calls];let bytes=if calls==0{b"abc"}else{b"def"};
+                let dest=PathBuf::from(r["destination"].as_str().unwrap());
+                assert_eq!(dest,source.join(&seg.name));
+                let mut file=OpenOptions::new().write(true).create_new(true).mode(0o600).open(dest)?;
+                file.write_all(bytes)?;file.set_permissions(fs::Permissions::from_mode(0o400))?;drop(file);calls+=1;
+                Ok(serde_json::json!({"plugin":"box","direction":"b-in","operation":"cloud-file-ram-range-v1",
+                    "source_id":"789","source_version":"1","object_bytes":6,"offset":seg.offset,"bytes":seg.bytes,"sha256":seg.sha256,
+                    "whole_object_verified":false,"version_verified":true,"independent_readback":true,
+                    "remote_modified":false,"create_only_local":true,"ram_only":true,"owner_read_only":true}))
+            };
+            fetch_with(&p,&manifest,&mut dispatch).unwrap();
+            drop(dispatch);assert_eq!(calls,2);assert_eq!(fs::read(output.join("object")).unwrap(),b"abcdef");
+            assert!(fetch_with(&p,&manifest,|_,_|panic!("nonempty cache must deny before dispatch")).is_err());
+        }
         #[test]fn acquisition_requires_exact_scope_and_constructs_only_range_requests(){
             let mut p:FetchPlan=serde_json::from_value(serde_json::json!({"schema":1,"provider":"box",
                 "module_root":"/private/modules","policy":"/private/policy.json","host":"/private/host",
