@@ -840,6 +840,8 @@ async function refreshDynamicTasks(){
   for(const t of body.tasks){
     const row=el("div",t.id+" · "+t.plugin+" · "+t.role+" · "+t.digest.slice(0,12));
     const button=el("button",t.browse_pagination?"Apri / aggiorna cartella":"Esegui task");button.type="button";
+    const executionBlocked=Boolean(t.execution_blocked_reason);
+    if(executionBlocked){button.disabled=true;button.textContent="Solo operatore locale";button.title="Ruolo non ammesso allo scheduler";}
     const next=el("button","Pagina successiva");next.type="button";next.disabled=true;next.hidden=!t.browse_pagination;
     const listing=el("div");listing.hidden=!t.browse_pagination;
     let nextPage=null;
@@ -857,9 +859,9 @@ async function refreshDynamicTasks(){
       dynamicRuns.set(t.id,existing);
       pollDynamicRun(existing);
     }
-    if(existing){existing.bar=bar;existing.detail=detail;existing.button=button;button.disabled=!existing.finished;showDynamicRun(existing,bar,detail);}
+    if(existing){existing.bar=bar;existing.detail=detail;existing.button=executionBlocked?null:button;button.disabled=executionBlocked||!existing.finished;showDynamicRun(existing,bar,detail);}
     async function executePage(page=null){
-      if(dynamicRuns.get(t.id)?.finished===false)return;
+      if(executionBlocked||dynamicRuns.get(t.id)?.finished===false)return;
       if(!window.confirm("Eseguire il task amministrativo "+t.id+" ("+t.role+")?"))return;
       next.disabled=true;previous.disabled=true;nextPage=null;previousPage=null;listing.replaceChildren();
       const invocation=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
@@ -933,7 +935,9 @@ async function refreshDynamicTasks(){
     button.addEventListener("click",()=>executePage());
     next.addEventListener("click",()=>{if(nextPage)executePage(nextPage);});
     previous.addEventListener("click",()=>{if(previousPage)executePage(previousPage);});
-    row.append(button,parent,previous,next,bar,detail,result,listing);target.append(row);
+    row.append(button,parent,previous,next,bar,detail,result,listing);
+    if(executionBlocked)row.append(el("p","Scrittura candidata isolata: esecuzione web e pianificata non autorizzate.","small muted"));
+    target.append(row);
   }
 }
 async function lookupDynamicJob(){
