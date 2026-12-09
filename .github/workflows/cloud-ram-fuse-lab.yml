@@ -23,6 +23,21 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install disposable FUSE fixture dependencies
         run: sudo apt-get update -qq && sudo apt-get install -y bindfs fuse3
+      - name: Prepare disposable hosted runner only
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          uname -r
+          free -m
+          if test "$(wc -l < /proc/swaps)" != 1; then
+            echo "Disabling swap on this disposable hosted VM"
+            sudo timeout 60s swapoff -a
+          fi
+          test "$(wc -l < /proc/swaps)" = 1
+          if ! test -c /dev/fuse; then
+            sudo modprobe fuse
+          fi
+          test -c /dev/fuse
+          ls -l /dev/fuse
       - name: Real non-swappable RAM publication and private read-only FUSE transport
         env:
           MB_CLOUD_RAM_LAB_APPROVAL: DISPOSABLE-RAM-FUSE-LAB
