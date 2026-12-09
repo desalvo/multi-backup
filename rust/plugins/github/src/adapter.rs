@@ -16,7 +16,7 @@ mod linux{
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct GitImport{profile:PathBuf,output:PathBuf,identity:PathBuf,recipient:String,repository:String,repository_id:u64}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
-    struct GitRestore{profile:PathBuf,archive:PathBuf,identity:PathBuf,source:String,target:String,confirm:String}
+    struct GitRestore{profile:PathBuf,archive:PathBuf,identity:PathBuf,source:String,target:String,confirm:String,archive_sha256:Option<String>}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct AccountImport{operation:String,profile:PathBuf,output:PathBuf,identity:PathBuf,recipient:String,resume:bool,max_runs:usize,confirm:String}
     fn account_import(body:&[u8])->Result<Value>{
@@ -55,8 +55,25 @@ mod linux{
                 if r.archive==r.identity{return Err("Separate archive and identity required".into())}
                 let p=profile(id,&r.profile,"restore-write",&[&r.archive,&r.identity])?;
                 let g=git_config(&p,&r.archive,&r.identity,&r.profile)?;
-                let b=github_native::restore_single_scoped(&r.archive,&r.identity,&r.source,&r.target,g.user_id,&r.confirm,&g.token_file)?;
-                Ok(json!({"plugin":id,"direction":"r-out","repository_id":b["repository_id"],"private":b["private"],"actions_disabled":b["actions_disabled"],"create_only":b["create_only"],"independent_ref_readback":b["independent_ref_readback"],"metadata_lfs_restored":false}))
+                // Capture an independently pinned ciphertext into a private
+                // worker stage before any remote mutation. Never adopt a
+                // mutable sidecar as the broker's independent authority.
+                let stage=tempfile::tempdir_in(c::parent(&r.archive)?)?;
+                let pinned=stage.path().join("mirror.tar.gz.age");
+                let (archive_path,digest)=if let Some(expected)=r.archive_sha256.as_deref(){
+                    let digest=multi_backup_core::cloud_drive::backup_digest(expected)?;
+                    if digest!=expected{return Err("Canonical archive digest required".into());}
+                    let input=multi_backup_core::cloud_drive::private_cipher(&r.archive)?;
+                    let bytes=input.metadata()?.len();
+                    if bytes==0||bytes>32*1024*1024*1024{return Err("GitHub archive exceeds approved bound".into());}
+                    let mut out=multi_backup_core::cloud_drive::create_private_cipher(&pinned)?;
+                    multi_backup_core::https_object::pinned_copy(input,&mut out,bytes,&digest)?;out.sync_all()?;drop(out);
+                    let side=stage.path().join("mirror.tar.gz.age.sha256");
+                    c::write_new(&side,format!("{digest}  mirror.tar.gz.age\n").as_bytes())?;
+                    (pinned.as_path(),Some(digest))
+                }else{(r.archive.as_path(),None)};
+                let b=github_native::restore_single_scoped(archive_path,&r.identity,&r.source,&r.target,g.user_id,&r.confirm,&g.token_file)?;
+                Ok(json!({"plugin":id,"direction":"r-out","source":r.source,"target":r.target,"archive_sha256":digest,"repository_id":b["repository_id"],"private":b["private"],"actions_disabled":b["actions_disabled"],"create_only":b["create_only"],"independent_ref_readback":b["independent_ref_readback"],"metadata_lfs_restored":false}))
             }
             _=>Err("Unknown signed service role".into())
         }

@@ -332,6 +332,16 @@ def main():
     native=(github/"github_native.rs").read_text()
     assert "Explicit scoped GitHub authority required" in native and "Command::new(program)" not in native
     assert "github_client" not in (github/"adapter.rs").read_text() and "publish_new(" in (github/"adapter.rs").read_text()
+    git=next(p for p in actual if p["id"]=="github")
+    assert git["static_execution_removed"] and "github" in ids and "github" not in bridge_ids
+    git_core=(ROOT/"rust/src/github_client.rs").read_text()
+    assert "MULTI_BACKUP_GITHUB_ACCOUNT_SIGNED_CONFIG" in git_core and 'Command::new("gh")' not in git_core
+    assert "Only local Git verification is allowed in core" in git_core
+    remote=(ROOT/"rust/src/remote_restore.rs").read_text()
+    assert "MULTI_BACKUP_GITHUB_RESTORE_SIGNED_CONFIG" in remote and "dynamic_plugins::execute_local_pinned" in remote
+    assert 'Command::new("gh")' not in remote and "archive_sha256" in (github/"adapter.rs").read_text()
+    assert "afs-volume-dump-v1" in (ROOT/"rust/plugins/afs/src/lib.rs").read_text()
+    assert "MULTI_BACKUP_AFS_VOLUME_SIGNED_CONFIG" in (ROOT/"rust/src/afs_volume.rs").read_text()
     assert "publish_new(" in (ROOT/"rust/plugins/anti-ransomware-vault/src/adapter.rs").read_text()
     # Signed SAN libraries must not call legacy provider implementations.
     # Raw writes are explicitly approved separately and local only.

@@ -134,6 +134,7 @@ fn usage() -> &'static str {
        multi-backup-native dropbox resume --output-dir PRIVATE_DIR --recipient age1KEY --remote-path /folder\n\
        multi-backup-native github backup --output-dir PRIVATE_DIR --recipient age1KEY [--max-runs 5]\n\
        multi-backup-native github resume --output-dir PRIVATE_DIR --recipient age1KEY [--max-runs 5]\n\
+       multi-backup-native restore github --archive ARCHIVE --identity AGE_KEY --target OWNER/restored-NEW --confirm CREATE-NEW (private signed restore provision required)\n\
        multi-backup-native restore dropbox --archive ARCHIVE --identity AGE_KEY --path /new/file --confirm CREATE-NEW\n\
        multi-backup-native vault-store init --root EXISTING_DIR --recipient age1PUBLIC\n\
        multi-backup-native vault-store backup --root VAULT_DIR --source DIR [--json]\n\
@@ -1554,7 +1555,6 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
         return Ok(());
     }
     if family == "restore" {
-        if command=="github"{return Err("Static GitHub execution retired; use approved signed module and typed r-out request".into());}
         if json { return Err("Unsupported remote restore JSON flag".into()); }
         if required(&flags, "--confirm")? != "CREATE-NEW" {
             return Err("Remote restore requires explicit --confirm CREATE-NEW".into());
@@ -1597,9 +1597,7 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
                     // permissions authorize writes only to the new account.
                 }
                 let visibility = flags.get("--visibility").copied().unwrap_or("private");
-                if visibility != "private" && visibility != "public" {
-                    return Err("Visibility must be private or public".into());
-                }
+                if visibility != "private" {return Err("Signed GitHub restore permits private repositories only".into());}
                 let url = if let Some(secret) = &secret {
                     remote_restore::github_new_repository_from_memory(
                         from, secret, target, visibility == "private")?

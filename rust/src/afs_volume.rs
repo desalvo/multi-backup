@@ -261,52 +261,34 @@ pub fn backup_volume_to_store(
     job:&VolumeJob,root:&Path,identity:&Path,label:&str,
     limits:&crate::execution_policy::ExecutionLimits,
 )->Result<crate::chunk_store::LogicalBackup,String>{
-    plan(job)?;
-    limits.validate()?;
-    limits.check_host()?;
-    // Direct local token and pinned SSH agentless execution are supported;
-    // SSH -localauth needs an attested fileserver and explicit site. Raw
-    // server-side scripts, unapproved keytabs and managed-agent impersonation
-    // are NOT accepted here.
-    match (&job.execution,&job.auth){
-        (Execution::Local,Authentication::ExistingToken) |
-        (Execution::SshAgentless{..},Authentication::ExistingToken) |
-        (Execution::SshAgentless{afs_server:true,..},Authentication::LocalAuth)=>{},
-        _=>return Err("Unsupported AFS producer credentials or transport; use approved agent profile".into()),
-    }
-    let (kind,parent)=match &job.mode{
-        DumpMode::Full=>(crate::chunk_store::BackupKind::Full,None),
-        DumpMode::Incremental{parent_backup_id,..}=>
-            (crate::chunk_store::BackupKind::Incremental,Some(parent_backup_id.as_str()))
-    };
-    let store=crate::chunk_store::Store::open(root,identity)
-        .map_err(|e|e.to_string())?;
-    let mut child=match &job.execution{
-        Execution::Local=>spawn_local(job)?,
-        Execution::SshAgentless{..}=>spawn_ssh(job)?,
-        Execution::ManagedAgent{..}=>return Err("Managed agent must run a locally approved AFS profile".into())
-    };
-    let stdout=child.stdout.take().ok_or("Missing vos stdout")?;
-    let mut input=crate::execution_policy::ThrottledReader::new(
-        stdout,limits.clone())?;
-    let logical_path=format!("afs/{}/{}.vos",job.cell,job.volume);
-    let outcome=store.backup_stream(identity,label,"",&logical_path,
-        &mut input,kind,parent,||{
-            let status=child.wait().map_err(|e|e.to_string())?;
-            if !status.success(){return Err("vos dump returned nonzero exit status".into());}
-            Ok(())
-        });
-    let backup=match outcome{
-        Ok(value)=>value,
-        Err(error)=>{
-            let _=child.kill();let _=child.wait();
-            return Err(error.to_string());
+    use crate::{dynamic_plugins,dynamic_task::Role,protected_config};
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct Provision{module_root:PathBuf,policy:PathBuf,host:PathBuf,module_digest:String,profile:PathBuf,timeout_seconds:u64}
+    let run=||->Result<crate::chunk_store::LogicalBackup,Box<dyn std::error::Error+Send+Sync>>{
+        let path=std::env::var_os("MULTI_BACKUP_AFS_VOLUME_SIGNED_CONFIG").ok_or("Signed AFS volume provision required; no static fallback")?;
+        let path=Path::new(&path);if !path.is_absolute()||path.canonicalize()?!=path{return Err("Canonical private AFS provision required".into());}
+        let raw=zeroize::Zeroizing::new(protected_config::read_owner_only(path,16384)?);
+        let p:Provision=serde_json::from_slice(&raw)?;
+        if !(1..=1800).contains(&p.timeout_seconds){return Err("Invalid AFS task deadline".into());}
+        limits.validate()?;limits.check_host()?;
+        // Do not silently drop non-transfer host policy: the caller enforces
+        // host limits locally and the signed worker runs on this same host.
+        let req=serde_json::json!({"operation":"afs-volume-dump-v1","profile":p.profile,
+            "job":job,"root":root,"identity":identity,"label":label,"rate":limits.max_transfer_bytes_per_sec});
+        let v=dynamic_plugins::execute_local_pinned(&p.module_root,&p.policy,"afs",Role::BackupInput,&p.host,
+            &serde_json::to_vec(&req)?,std::time::Duration::from_secs(p.timeout_seconds),&p.module_digest)?;
+        let id=v["backup_id"].as_str().ok_or("Missing signed AFS backup ID")?;
+        if crate::cloud_drive::backup_digest(id)?!=id||v["plugin"]!="afs"||v["direction"]!="b-in"||
+            v["operation"]!="afs-volume-dump-v1"||v["encrypted"]!=true||v["verified"]!=true||v["remote_modified"]!=false{
+            return Err("Signed AFS dump receipt mismatch".into());
         }
-    };
-    if !store.verify(identity,&backup.id).map_err(|e|e.to_string())?.healthy{
-        return Err("AFS encrypted dump failed verified 8+2 integrity check".into());
-    }
-    Ok(backup)
+        let store=crate::chunk_store::Store::open(root,identity)?;
+        let b=store.load(identity,id)?;
+        if b.entries.len()!=1||b.entries[0].path!=format!("afs/{}/{}.vos",job.cell,job.volume)||!store.verify(identity,id)?.healthy{
+            return Err("Signed AFS backup identity or integrity mismatch".into());
+        }
+        Ok(b)
+    };run().map_err(|e|e.to_string())
 }
 /// A restore target is deliberately NEW, never an existing AFS volume.
 /// AFS volume names must be <=22 bytes and cannot use readonly/backup suffix.

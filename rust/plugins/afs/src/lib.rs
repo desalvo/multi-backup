@@ -1,4 +1,4 @@
-//! Signed OpenAFS exact-file reads and internal write candidates; no vos dump/restore.
+//! Signed OpenAFS exact-file reads, scoped local vos dump, and internal write candidates.
 //! Broker admission for write roles remains denied pending real cell tests.
 //! The deployment must provision a dedicated worker identity/PAG and modern
 //! protected network transport. Legacy AFS fcrypt is not a modern cipher.
@@ -153,7 +153,79 @@ mod linux{
         }
         Ok(f)
     }
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct VolumeProfile{provider:String,access:String,mount_profile:PathBuf,
+        job:multi_backup_core::afs_volume::VolumeJob,root:PathBuf,identity:PathBuf,max_bytes:u64}
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct VolumeDump{operation:String,profile:PathBuf,job:multi_backup_core::afs_volume::VolumeJob,
+        root:PathBuf,identity:PathBuf,label:String,rate:Option<u64>}
+    struct Cap<R>{inner:R,remaining:u64}
+    impl<R:std::io::Read> std::io::Read for Cap<R>{
+        fn read(&mut self,buf:&mut [u8])->std::io::Result<usize>{
+            if buf.is_empty(){return Ok(0);}
+            if self.remaining==0{
+                let mut extra=[0u8;1];
+                return if self.inner.read(&mut extra)?==0{Ok(0)}else{Err(std::io::Error::other("AFS dump exceeds approved byte budget"))};
+            }
+            let limit=buf.len().min(self.remaining.min(usize::MAX as u64) as usize);
+            let n=self.inner.read(&mut buf[..limit])?;self.remaining-=n as u64;Ok(n)
+        }
+    }
+    fn volume_dump(role:u32,body:&[u8])->Result<Value>{
+        use multi_backup_core::{afs_volume::{self,Authentication,Execution,DumpMode},chunk_store::{Store,BackupKind},
+            execution_policy::{ExecutionLimits,ThrottledReader}};
+        use std::process::Stdio;
+        if role!=1{return Err("AFS volume dump requires B-In".into());}
+        let r:VolumeDump=serde_json::from_slice(body)?;
+        if r.operation!="afs-volume-dump-v1"||r.label.is_empty()||r.label.len()>256||
+            !matches!(&r.job.execution,Execution::Local)||!matches!(&r.job.auth,Authentication::ExistingToken){
+            return Err("Only explicitly provisioned local existing-token volume dumps are allowed".into());
+        }
+        local(&r.profile)?;local(&r.identity)?;c::private_dir(&r.root)?;
+        let q:VolumeProfile=c::profile(&r.profile)?;
+        if q.provider!="afs"||q.access!="volume-backup-read"||q.root!=r.root||q.identity!=r.identity||
+           serde_json::to_value(&q.job)?!=serde_json::to_value(&r.job)?||q.max_bytes==0||q.max_bytes>32*1024*1024*1024{
+            return Err("Exact private AFS volume backup provision required".into());
+        }
+        local(&q.mount_profile)?;
+        let inputs=[r.profile.as_path(),q.mount_profile.as_path(),r.identity.as_path(),r.root.as_path()];
+        for (i,p) in inputs.iter().enumerate(){if inputs[..i].iter().any(|v|p.starts_with(v)||v.starts_with(p)){return Err("Separate AFS input and store paths required".into());}}
+        if r.root.starts_with("/afs")||fs_magic(&directory(&r.root)?)?==AFS_MAGIC{return Err("Local protected chunk store required".into());}
+        let _key=Zeroizing::new(protected_config::read_owner_only(&r.identity,65536)?);
+        let p:Profile=c::profile(&q.mount_profile)?;valid_profile(&p,1)?;
+        if p.cell!=r.job.cell||p.volume!=r.job.volume{return Err("AFS job and mounted identity differ".into());}
+        let pinned_root=prove(&p)?;
+        let plan=afs_volume::plan(&r.job)?;
+        let mut args=plan.arguments;
+        // The authorized root FID is the numeric source volume identity.
+        if args.get(1).map(String::as_str)!=Some("-id"){return Err("Unexpected typed vos plan".into());}
+        args[2]=p.volume_id.to_string();
+        let limits=ExecutionLimits{max_transfer_bytes_per_sec:r.rate,..Default::default()};
+        limits.validate()?;limits.check_host()?;
+        let (kind,parent)=match &r.job.mode{DumpMode::Full=>(BackupKind::Full,None),
+            DumpMode::Incremental{parent_backup_id,..}=>(BackupKind::Incremental,Some(parent_backup_id.as_str()))};
+        let store=Store::open(&r.root,&r.identity)?;
+        let mut cmd=Command::new("/usr/bin/vos");
+        cmd.env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C").args(args)
+            .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+        let mut child=cmd.spawn()?;
+        let stdout=child.stdout.take().ok_or("Missing vos output")?;
+        let mut stream=match ThrottledReader::new(Cap{inner:stdout,remaining:q.max_bytes},limits){
+            Ok(v)=>v,Err(e)=>{let _=child.kill();let _=child.wait();return Err(e.into());}
+        };
+        let path=format!("afs/{}/{}.vos",p.cell,p.volume);
+        let result=store.backup_stream(&r.identity,&r.label,"",&path,&mut stream,kind,parent,||{
+            if !child.wait()?.success()||prove(&p)?!=pinned_root{return Err("AFS volume dump failed or source identity changed".into());}
+            Ok(())
+        });
+        let backup=match result{Ok(b)=>b,Err(e)=>{let _=child.kill();let _=child.wait();return Err(e);}};
+        if !store.verify(&r.identity,&backup.id)?.healthy{return Err("AFS dump chunk integrity check failed".into());}
+        Ok(json!({"plugin":"afs","direction":"b-in","operation":r.operation,"backup_id":backup.id,
+            "volume_id":p.volume_id,"encrypted":true,"verified":true,"remote_modified":false}))
+    }
     pub fn run(role:u32,body:&[u8])->Result<Value>{
+        let v:Value=serde_json::from_slice(body)?;
+        if v["operation"]=="afs-volume-dump-v1"{return volume_dump(role,body);}
         let r:Request=serde_json::from_slice(body)?;valid_request(&r,role)?;
         local(&r.profile)?;let dir=local(&r.destination)?;c::absent(&r.destination)?;
         cloud_drive::private_new_target(&r.destination)?;
@@ -286,6 +358,13 @@ mod linux{
             assert!(rights_valid("rl",false));assert!(rights_valid("rlwi",true));
             for a in ["rlidw","rliwa","rliwk","rli","rlw","rlwii","rlwix"]{assert!(!rights_valid(a,true));}
             assert!(!rights_valid("rlw",false));
+        }
+        #[test]fn volume_byte_cap_never_truncates_to_success(){
+            use std::io::Read;
+            let mut reader=Cap{inner:std::io::Cursor::new(b"abc"),remaining:2};
+            let mut out=Vec::new();assert!(reader.read_to_end(&mut out).is_err());assert_eq!(out,b"ab");
+            let mut reader=Cap{inner:std::io::Cursor::new(b"abc"),remaining:3};
+            let mut out=Vec::new();assert_eq!(reader.read_to_end(&mut out).unwrap(),3);
         }
         #[test]fn ordinary_directory_cannot_be_afs(){
             let t=tempfile::tempdir().unwrap();

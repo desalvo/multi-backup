@@ -41,8 +41,54 @@ impl<'a> Identity<'a> {
         Ok(())
     }
 }
-pub fn github_new_repository(_archive_path:&Path,_identity:&Path,_target:&str,_private:bool)->RestoreResult<String>{Err(err("Static GitHub execution retired; approved signed module required"))}
-pub fn github_new_repository_from_memory(_archive_path:&Path,_secret:&[u8],_target:&str,_private:bool)->RestoreResult<String>{Err(err("Static GitHub execution retired; approved signed module required"))}
+/// Fixed private R-Out provision shared by native CLI and desktop.
+/// No token is read by this broker and no decrypted key is written to disk.
+fn signed_github_restore(archive_path:&Path,identity:Identity<'_>,target:&str,private:bool)->RestoreResult<String>{
+    use crate::{dynamic_plugins,dynamic_task::Role,protected_config};
+    use serde::Deserialize;
+    use std::path::PathBuf;
+    use zeroize::Zeroizing;
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct Provision{module_root:PathBuf,policy:PathBuf,host:PathBuf,module_digest:String,profile:PathBuf,
+        archive:PathBuf,archive_sha256:String,identity:PathBuf,source:String,target:String,user_id:u64,timeout_seconds:u64}
+    let path=std::env::var_os("MULTI_BACKUP_GITHUB_RESTORE_SIGNED_CONFIG").ok_or("Signed GitHub restore provision required; no static fallback")?;
+    let path=Path::new(&path);
+    if !path.is_absolute()||path.canonicalize()?!=path{return Err(err("Canonical private GitHub restore provision required"));}
+    let raw=Zeroizing::new(protected_config::read_owner_only(path,16384)?);
+    let p:Provision=serde_json::from_slice(&raw)?;
+    let (owner,name)=github_slug(target)?;github_slug(&p.source)?;
+    if !private||target!=p.target||!name.starts_with("restored-")||archive_path!=p.archive||
+        p.source==p.target||p.user_id==0||!(1..=1800).contains(&p.timeout_seconds)||
+        crate::cloud_drive::backup_digest(&p.archive_sha256)?!=p.archive_sha256{
+        return Err(err("GitHub restore differs from approved private new target"));
+    }
+    match identity{
+        Identity::File(file) if file==p.identity=>{},
+        Identity::Memory(secret)=>{
+            let key=Zeroizing::new(protected_config::read_owner_only(&p.identity,65536)?);
+            if key.as_slice()!=secret{return Err(err("Unlocked vault differs from provisioned recovery identity"));}
+        }
+        _=>return Err(err("Recovery identity differs from approved provision"))
+    }
+    let confirm=format!("NEW-GITHUB-PRIVATE:{owner}:{}:{name}",p.user_id);
+    let request=json!({"profile":p.profile,"archive":archive_path,"archive_sha256":p.archive_sha256,
+        "identity":p.identity,"source":p.source,"target":target,"confirm":confirm});
+    let v=dynamic_plugins::execute_local_pinned(&p.module_root,&p.policy,"github",Role::RestoreOutput,&p.host,
+        &serde_json::to_vec(&request)?,Duration::from_secs(p.timeout_seconds),&p.module_digest)?;
+    if v["plugin"]!="github"||v["direction"]!="r-out"||v["target"]!=target||v["source"]!=p.source||
+        v["archive_sha256"]!=p.archive_sha256||v["private"]!=true||v["actions_disabled"]!=true||
+        v["create_only"]!=true||v["independent_ref_readback"]!=true||
+        !v["repository_id"].as_u64().is_some_and(|id|id>0){
+        return Err(err("Signed GitHub restore receipt mismatch; inspect uncertain target"));
+    }
+    Ok(format!("https://github.com/{target}"))
+}
+pub fn github_new_repository(archive_path:&Path,identity:&Path,target:&str,private:bool)->RestoreResult<String>{
+    signed_github_restore(archive_path,Identity::File(identity),target,private)
+}
+pub fn github_new_repository_from_memory(archive_path:&Path,secret:&[u8],target:&str,private:bool)->RestoreResult<String>{
+    signed_github_restore(archive_path,Identity::Memory(secret),target,private)
+}
 fn dropbox_target(path: &str) -> RestoreResult<()> {
     if !path.starts_with('/') || path.ends_with('/') || path.len() > 1024 ||
         path.contains('\n') || path.contains('\r') ||

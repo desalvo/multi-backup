@@ -1,3 +1,9 @@
+## r509 — close GitHub native bridge; signed local AFS volume dump
+
+- r508 exact CI 34/34 successful. Route desktop and legacy private GitHub remote restore through fixed signed R-Out provision with independent ciphertext pin and staged verified copy, source/target/account pins and receipt validation. Vault memory must match pre-provisioned protected age key; no automatic export. Remove ambient gh and core remote Git execution; local Git fsck retained. GitHub static bridge classified retired, not live qualified. Exact-head tests pending.
+- Native AFS volume backup now signed B-In via explicit profile, actual root FID, numeric vos volume, fixed local existing-token job, byte budget, rate and worker deadline; preserve chunk manifest and integrity verification. Existing agent stream, SSH migration, historical archive and new-volume restore remain open. No write admission. Inventory 89/90 static-free, 280/284 admitted roles; no RC.
+- Audit caveat: separate historical Dropbox plaintext restore gateway still uses ambient write token (not the r507 raw explorer or r502 ciphertext archive paths); requires signed migration and inventory re-audit before claiming full independence.
+
 ## r508 — signed GitHub account orchestration and independent iCloud retirement accounting
 
 - Move native full-account GitHub backup/resume data-plane into signed module: pinned account and repository IDs, isolated gh/git, verified encrypted mirror and metadata checkpoints, successful-run CI metadata, five-distinct-snapshot retention. Existing CLI and desktop account operation use a fixed explicit private signed provision. Direct legacy single-repository and remote restore APIs deny; offline recovery retained. No ambient remote fallback. Desktop remote restore replacement, caller audit and exact live acceptance pending; GitHub bridge not yet promoted.
