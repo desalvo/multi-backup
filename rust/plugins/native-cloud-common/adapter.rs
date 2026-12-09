@@ -8,6 +8,8 @@ type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 #[cfg(target_os="linux")]
 #[path="../virtual-storage-common/adapter.rs"]mod publication;
 #[cfg(target_os="linux")]
+#[path="../cloud-read-common/ram.rs"]mod ram;
+#[cfg(target_os="linux")]
 mod linux{
     use super::*;
     use crate::adapter::common as c;
@@ -137,9 +139,48 @@ mod linux{
         let p=profile(id,&r.profile,"browse-read",&[])?;
         match r.offset{Some(offset)=>n::signed_browse_snapshot(p,r.limit,&r.confirm,offset,r.snapshot_sha256.as_deref()),None=>n::signed_browse(p,r.limit,&r.confirm)}
     }
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct RamProfile{provider:String,access:String,config:PathBuf,config_sha256:String,ram_stage:PathBuf}
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct RamRead{operation:String,profile:PathBuf,id:String,version:String,bytes:u64,sha256:String,
+        destination:PathBuf,confirm:String,rate:Option<u64>}
+    fn ram_scope(role:u32,r:&RamRead)->Result<()>{
+        if role!=1||r.operation!="cloud-file-ram-read-v1"||!c::safe_path(&r.profile)||!c::safe_path(&r.destination)||
+            r.profile==r.destination||r.id.is_empty()||r.id.len()>256||r.version.is_empty()||r.version.len()>256{
+            return Err("Explicit local bounded B-In RAM read required".into());
+        }
+        super::ram::pin(r.bytes,&r.sha256)
+    }
+    fn ram_task(id:&str,role:u32,body:&[u8])->Result<Value>{
+        let r:RamRead=serde_json::from_slice(body)?;ram_scope(role,&r)?;
+        let p:RamProfile=c::profile(&r.profile)?;
+        if p.provider!=id||p.access!="ram-read"||p.config==r.profile||
+           multi_backup_core::cloud_drive::backup_digest(&p.config_sha256)?!=p.config_sha256{
+            return Err("Dedicated pinned RAM-read profile required".into());
+        }
+        c::parent(&p.config)?;
+        let config=n::Config::load_pinned(&p.config,&p.config_sha256)?;
+        if config.provider!=id||config.token_file==r.profile||config.token_file==p.config||
+            [&r.profile,&p.config,&config.token_file].iter().any(|v|v.starts_with(&p.ram_stage)||
+                p.ram_stage.starts_with(v)){
+            return Err("Private RAM stage must be separate from all credentials and profiles".into());
+        }
+        secret(&config.token_file)?;
+        let expected=format!("RAM-CLOUD:{}:{}:{}:{}:{}:{}:{}:{}:{}",id,config.principal_id,
+            config.drive_id.as_deref().unwrap_or("-"),config.parent_id,r.id,r.version,r.bytes,r.sha256,r.destination.display());
+        if r.confirm!=expected{return Err("Exact cloud object and RAM destination confirmation required".into());}
+        let stage=super::ram::Stage::open(&p.ram_stage,c::ram_proof)?;
+        stage.target(&r.destination)?;
+        let data=n::ram_read(&config,&r.id,&r.version,r.bytes,&r.sha256,r.rate)?;
+        stage.publish(&r.destination,&data,r.bytes,&r.sha256,c::ram_proof)?;
+        Ok(json!({"plugin":id,"direction":"b-in","operation":r.operation,"bytes":r.bytes,"sha256":r.sha256,
+            "source_id":r.id,"source_version":r.version,"independent_readback":true,"version_verified":true,
+            "remote_modified":false,"create_only_local":true,"ram_only":true,"owner_read_only":true}))
+    }
     pub fn run(id:&str,role:u32,body:&[u8])->Result<Value>{
         let envelope:Value=serde_json::from_slice(body)?;
         if envelope["operation"]=="cloud-folder-browse-v1"{return browse_task(id,role,body);}
+        if envelope["operation"]=="cloud-file-ram-read-v1"{return ram_task(id,role,body);}
         if matches!(envelope["operation"].as_str(),Some("cloud-portable-inspect-v1"|"cloud-portable-restore-v1")){
             return portable_task(id,role,body);
         }
@@ -180,6 +221,15 @@ mod linux{
     }
     #[cfg(test)]mod tests{
         use super::*;
+        #[test]fn ram_read_requires_bounded_exact_local_request(){
+            let mut r:RamRead=serde_json::from_value(json!({"operation":"cloud-file-ram-read-v1","profile":"/private/p",
+                "id":"object","version":"1","bytes":3,"sha256":"a".repeat(64),"destination":"/ram/object","confirm":"exact"})).unwrap();
+            assert!(ram_scope(1,&r).is_ok());
+            for role in [0,2,3,4,5]{assert!(ram_scope(role,&r).is_err());}
+            r.bytes=0;assert!(ram_scope(1,&r).is_err());
+            r.bytes=3;r.destination="/ram/../object".into();assert!(ram_scope(1,&r).is_err());
+            assert!(serde_json::from_str::<RamRead>(r#"{"operation":"cloud-file-ram-read-v1","profile":"/private/p","id":"x","version":"1","bytes":1,"sha256":"x","destination":"/ram/object","confirm":"x","url":"https://example.org"}"#).is_err());
+        }
         #[test]fn browse_scope_requires_read_role_and_bounded_page(){
             let mut r=Browse{operation:"cloud-folder-browse-v1".into(),profile:"/missing".into(),limit:40,confirm:"wrong".into(),offset:None,snapshot_sha256:None};
             assert!(browse_scope(1,&r).is_ok());
