@@ -102,6 +102,93 @@ mod linux{
         }
         Ok(())
     }
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Assembly{schema:u32,source:PathBuf,destination:PathBuf,bytes:u64,sha256:String,segments:Vec<Segment>}
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Segment{name:String,offset:u64,bytes:u64,sha256:String}
+    const MAX_SEGMENT:u64=8*1024*1024;
+    fn assembly_valid(a:&Assembly)->bool{
+        if a.schema!=1||!safe_path(&a.source)||!safe_path(&a.destination)||
+            !a.destination.file_name().and_then(|v|v.to_str()).is_some_and(component)||
+            a.bytes==0||a.bytes>MAX_FILE||!digest(&a.sha256)||
+            a.segments.is_empty()||a.segments.len()>MAX_FILES{return false;}
+        let Some(parent)=a.destination.parent() else{return false;};
+        if !disjoint(&a.source,parent){return false;}
+        let mut next=0u64;let mut names=BTreeSet::new();
+        for seg in &a.segments{
+            if !component(&seg.name)||!names.insert(&seg.name)||seg.offset!=next||
+                seg.bytes==0||seg.bytes>MAX_SEGMENT||!digest(&seg.sha256){return false;}
+            next=match next.checked_add(seg.bytes){Some(n) if n<=a.bytes=>n,_=>return false};
+        }
+        next==a.bytes
+    }
+    fn assemble(a:&Assembly,manifest:&Path)->Result<()>{
+        use multi_backup_core::https_object::pinned_copy;
+        use std::{io::{Seek,SeekFrom},os::unix::fs::PermissionsExt};
+        if unsafe{libc::geteuid()}==0||unsafe{libc::getuid()}!=unsafe{libc::geteuid()}||!assembly_valid(a){
+            return Err("Explicit non-root bounded assembly required".into());
+        }
+        let parent=a.destination.parent().ok_or("Missing destination parent")?;
+        if !disjoint(manifest,&a.source)||!disjoint(manifest,parent){return Err("Manifest must be outside both RAM directories".into());}
+        let _src_parent=private_dir(a.source.parent().ok_or("Missing private source parent")?)?;
+        let _dst_parent=private_dir(parent.parent().ok_or("Missing private destination parent")?)?;
+        let src=private_dir(&a.source)?;let dst=private_dir(parent)?;
+        if identity(&src)?==identity(&dst)?{return Err("Distinct RAM directories required".into());}
+        if unsafe{libc::flock(src.as_raw_fd(),libc::LOCK_SH|libc::LOCK_NB)}!=0||
+           unsafe{libc::flock(dst.as_raw_fd(),libc::LOCK_EX|libc::LOCK_NB)}!=0{
+            return Err("RAM assembly directory busy".into());
+        }
+        prove_ram(&a.source)?;prove_ram(parent)?;
+        let limit=libc::rlimit{rlim_cur:0,rlim_max:0};
+        if unsafe{libc::setrlimit(libc::RLIMIT_CORE,&limit)}!=0||
+            unsafe{libc::prctl(libc::PR_SET_DUMPABLE,0 as libc::c_ulong,0 as libc::c_ulong,0 as libc::c_ulong,0 as libc::c_ulong)}!=0{
+            return Err("Unable to disable assembly core dumps".into());
+        }
+        let input=Manifest{schema:1,source:a.source.clone(),mountpoint:parent.to_owned(),
+            files:a.segments.iter().map(|s|Entry{name:s.name.clone(),bytes:s.bytes,sha256:s.sha256.clone()}).collect()};
+        verify(&input,&src)?;
+        let src_fd=PathBuf::from(format!("/proc/self/fd/{}",src.as_raw_fd()));
+        let dst_fd=PathBuf::from(format!("/proc/self/fd/{}",dst.as_raw_fd()));
+        if fs::read_dir(&dst_fd)?.next().is_some(){return Err("Assembly output directory must be empty".into());}
+        let target=dst_fd.join(a.destination.file_name().ok_or("Missing destination name")?);
+        let mut file=tempfile::Builder::new().prefix(".mb-cloud-read-").tempfile_in(&dst_fd)?;
+        for seg in &a.segments{
+            let path=src_fd.join(&seg.name);
+            let f=OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK|libc::O_CLOEXEC).open(&path)?;
+            let before=f.metadata()?;
+            if !before.is_file()||before.uid()!=unsafe{libc::geteuid()}||before.mode()&0o777!=0o400||
+                before.nlink()!=1||before.len()!=seg.bytes||identity(&f)?.2!=identity(&src)?.2{
+                return Err("Unsafe segment descriptor".into());
+            }
+            pinned_copy(&f,file.as_file_mut(),seg.bytes,&seg.sha256)?;
+            if !stable(&before,&f.metadata()?)||!stable(&before,&fs::symlink_metadata(&path)?){
+                return Err("Segment changed during assembly".into());
+            }
+        }
+        let f=file.as_file_mut();f.sync_all()?;f.seek(SeekFrom::Start(0))?;
+        pinned_copy(&mut *f,std::io::sink(),a.bytes,&a.sha256)?;
+        f.set_permissions(fs::Permissions::from_mode(0o400))?;f.sync_all()?;
+        verify(&input,&src)?;prove_ram(parent)?;
+        if identity(&private_dir(parent)?)?!=identity(&dst)?{
+            return Err("Assembly destination directory changed".into());
+        }
+        fs::hard_link(file.path(),&target)?;drop(file);dst.sync_all()?;
+        let published=OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK|libc::O_CLOEXEC).open(&target)?;
+        let m=published.metadata()?;
+        if !m.is_file()||m.uid()!=unsafe{libc::geteuid()}||m.mode()&0o777!=0o400||m.nlink()!=1||
+            m.len()!=a.bytes||identity(&published)?.2!=identity(&dst)?.2{
+            return Err("Uncertain assembly publication; inspect local target".into());
+        }
+        pinned_copy(published,std::io::sink(),a.bytes,&a.sha256)?;
+        if identity(&private_dir(parent)?)?!=identity(&dst)?{return Err("Assembly destination changed after publication".into());}
+        prove_ram(parent)?;
+        println!("{}",serde_json::json!({"operation":"cloud-segment-assemble-v1","bytes":a.bytes,
+            "sha256":a.sha256,"segments":a.segments.len(),"whole_object_verified":true,
+            "create_only_local":true,"ram_only":true,"source_modified":false}));
+        Ok(())
+    }
     #[derive(Debug,PartialEq,Eq)]
     struct Mount{id:u64,kind:String,source:String,options:String,super_options:String}
     fn parse_mount(raw:&str,path:&str)->Result<Option<Mount>>{
@@ -205,17 +292,31 @@ mod linux{
     }
     pub(super) fn run()->Result<()>{
         let args:Vec<_>=std::env::args_os().skip(1).collect();
-        if args.len()!=4||args[0]!="mount"{return Err("Usage: multi-backup-cloud-cache-view mount MANIFEST SHA256 SECONDS".into());}
+        let mount=args.len()==4&&args[0]=="mount";
+        let assembly=args.len()==3&&args[0]=="assemble";
+        if !mount&&!assembly{return Err("Usage: multi-backup-cloud-cache-view mount MANIFEST SHA256 SECONDS | assemble MANIFEST SHA256".into());}
         let manifest=PathBuf::from(&args[1]);let pin=args[2].to_str().ok_or("Invalid manifest digest")?;
-        let seconds=args[3].to_str().ok_or("Invalid duration")?.parse::<u64>()?;
         if !safe_path(&manifest)||manifest.canonicalize()?!=manifest||!digest(pin){return Err("Canonical exact private manifest required".into());}
         let raw=Zeroizing::new(protected_config::read_owner_only(&manifest,1024*1024)?);
         if hex::encode(Sha256::digest(raw.as_slice()))!=pin{return Err("View manifest digest differs".into());}
+        if assembly{return assemble(&serde_json::from_slice(&raw)?,&manifest);}
+        let seconds=args[3].to_str().ok_or("Invalid duration")?.parse::<u64>()?;
         let m:Manifest=serde_json::from_slice(&raw)?;
         execute(&m,&manifest,seconds)
     }
     #[cfg(test)]mod tests{
         use super::*;
+        #[test]fn assembly_requires_exact_contiguous_unique_segment_pins(){
+            let mut a:Assembly=serde_json::from_value(serde_json::json!({"schema":1,"source":"/private/segments",
+                "destination":"/private/output/object","bytes":4,"sha256":"a".repeat(64),"segments":[
+                    {"name":"first","offset":0,"bytes":2,"sha256":"b".repeat(64)},
+                    {"name":"second","offset":2,"bytes":2,"sha256":"c".repeat(64)}]})).unwrap();
+            assert!(assembly_valid(&a));
+            for offset in [0,1,3,u64::MAX]{a.segments[1].offset=offset;assert!(!assembly_valid(&a));}
+            a.segments[1].offset=2;a.segments[1].name="first".into();assert!(!assembly_valid(&a));
+            a.segments[1].name="second".into();a.bytes=5;assert!(!assembly_valid(&a));
+            a.bytes=4;a.destination="/private/segments/object".into();assert!(!assembly_valid(&a));
+        }
         #[test]fn manifest_denies_traversal_overlap_duplicate_and_oversize(){
             let mut m:Manifest=serde_json::from_value(serde_json::json!({"schema":1,"source":"/private/ram",
                 "mountpoint":"/private/view","files":[{"name":"object","bytes":3,"sha256":"a".repeat(64)}]})).unwrap();
