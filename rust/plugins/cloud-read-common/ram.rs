@@ -1,6 +1,6 @@
 //! Shared local-only bounded plaintext materialization for cloud modules.
 //! No disk spool, content in receipts, overwrite, provider mutation or mount.
-use crate::Result;
+use super::Result;
 use std::{fs::{self,File,OpenOptions},io::{Read,Write,Seek,SeekFrom},
     os::{fd::AsRawFd,unix::fs::{MetadataExt,OpenOptionsExt,PermissionsExt}},path::{Path,PathBuf}};
 use sha2::{Digest,Sha256};
@@ -21,7 +21,7 @@ fn host_guard()->Result<()>{
     }
     let limit=libc::rlimit{rlim_cur:0,rlim_max:0};
     if unsafe{libc::setrlimit(libc::RLIMIT_CORE,&limit)}!=0||
-       unsafe{libc::prctl(libc::PR_SET_DUMPABLE,0,0,0,0)}!=0{
+       unsafe{libc::prctl(libc::PR_SET_DUMPABLE,0 as libc::c_ulong,0 as libc::c_ulong,0 as libc::c_ulong,0 as libc::c_ulong)}!=0{
         return Err("Unable to disable worker core dumps".into());
     }Ok(())
 }
