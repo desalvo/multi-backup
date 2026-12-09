@@ -985,6 +985,18 @@ mod raw_operation_tests{
         policy.approved.get_mut("pbs").unwrap().roles.retain(|r|r!="r-out");
         assert!(policy.keys_checked().is_err());
     }
+    #[test]fn narrow_local_range_entrypoint_denies_wrong_operation_before_filesystem(){
+        let missing=Path::new("/nonexistent");
+        for (provider,body,pin) in [
+            ("box",br#"{"operation":"cloud-file-ram-read-v1"}"#.as_slice(),"a".repeat(64)),
+            ("box",br#"{"operation":"guest-restore-v1"}"#.as_slice(),"a".repeat(64)),
+            ("icloud",br#"{"operation":"cloud-file-ram-range-v1"}"#.as_slice(),"a".repeat(64)),
+            ("box",br#"{"operation":"cloud-file-ram-range-v1"}"#.as_slice(),"invalid".into())
+        ]{
+            let error=execute_local_cloud_range(missing,missing,provider,missing,body,Duration::from_secs(10),&pin).unwrap_err();
+            assert!(error.to_string().contains("local cloud range"));
+        }
+    }
     #[test]fn ram_read_requires_separate_local_b_in_authority(){
         let body=br#"{"operation":"cloud-file-ram-read-v1"}"#;
         for provider in ["google-drive","onedrive","dropbox","box","icloud","s3"]{
