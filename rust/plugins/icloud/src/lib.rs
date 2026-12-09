@@ -160,9 +160,15 @@ mod linux{
         icloud_drive::remote_path(&r.remote,false)?;
         super::ram::pin(r.bytes,&r.sha256)
     }
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct RamProfile{provider:String,access:String,config:PathBuf,config_sha256:String,ram_stage:PathBuf,
+        remote_parent:String,#[serde(default="default_timeout")]operation_timeout_seconds:u64,
+        #[serde(default="default_cache_bytes")]max_cache_bytes:u64,#[serde(default="default_cache_files")]max_cache_files:usize}
+    fn default_cache_bytes()->u64{super::ram::DEFAULT_CACHE_BYTES}
+    fn default_cache_files()->usize{super::ram::DEFAULT_CACHE_FILES}
     fn ram_task(role:u32,body:&[u8])->Result<Value>{
         let r:RamRead=serde_json::from_slice(body)?;ram_scope(role,&r)?;
-        let p:BrowseProfile=c::profile(&r.profile)?;
+        let p:RamProfile=c::profile(&r.profile)?;
         multi_backup_core::operation_timeout::validate(p.operation_timeout_seconds)?;
         icloud_drive::remote_path(&p.remote_parent,true)?;
         let sha=cloud_drive::backup_digest(&p.config_sha256)?;
@@ -175,8 +181,8 @@ mod linux{
         c::parent(&p.config)?;
         let cfg=Zeroizing::new(protected_config::read_owner_only(&p.config,65536)?);
         if hex::encode(Sha256::digest(cfg.as_slice()))!=sha{return Err("Pinned iCloud RAM-read config mismatch".into());}
-        let stage=super::ram::Stage::open(&p.ram_stage,c::ram_proof)?;
-        stage.target(&r.destination)?;
+        let stage=super::ram::Stage::open(&p.ram_stage,p.max_cache_bytes,p.max_cache_files,c::ram_proof)?;
+        stage.reserve(&r.destination,r.bytes)?;
         let proof=c::ram_proof(&p.ram_stage)?;
         let (plan,mut parts)=multi_backup_core::task_progress::ParallelPlan::new(multi_backup_core::task_progress::Phase::SourceReadback,&[r.bytes,r.bytes])?;
         let data=read_pinned(&cfg,&r.remote,r.bytes,&r.sha256,&p.ram_stage,p.operation_timeout_seconds,parts.remove(0))?;
