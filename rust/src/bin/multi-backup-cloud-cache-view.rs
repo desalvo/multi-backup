@@ -150,6 +150,7 @@ mod linux{
         if !(1..=1800).contains(&seconds)||!valid(m)||!disjoint(manifest,&m.source)||!disjoint(manifest,&m.mountpoint){
             return Err("Invalid independently pinned view manifest or duration".into());
         }
+        let _source_parent=private_dir(m.source.parent().ok_or("Missing private RAM source parent")?)?;
         let source=private_dir(&m.source)?;
         // Native signed RAM writers acquire an exclusive lease on this same
         // directory. The read-only view retains a shared lease until teardown.
