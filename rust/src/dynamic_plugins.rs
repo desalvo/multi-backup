@@ -96,10 +96,12 @@ impl Policy{
         }
         for (name,a) in &self.approved{
             if !id(name)||!version(&a.version)||!hex_digest(&a.sha256)||!hex_digest(&a.signer)||
-                a.roles.is_empty()||a.roles.len()>6||
-                a.roles.iter().any(|r|!matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out"|"r-out-raw"|"r-out-guest"|"b-in-vzdump"|"b-out-isolated"|"r-out-isolated"))||
+                a.roles.is_empty()||a.roles.len()>(if name=="icloud"{7}else{6})||
+                a.roles.iter().any(|r|!matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out"|"r-out-raw"|"r-out-guest"|"b-in-vzdump"|"b-out-isolated"|"r-out-isolated"|"b-in-ram-read"))||
                 (a.roles.iter().any(|r|r=="r-out-raw")&&
                  (!matches!(name.as_str(),"fc"|"nvmeof"|"lvm"|"iscsi")||!a.roles.iter().any(|r|r=="r-out")))||
+                (a.roles.iter().any(|r|r=="b-in-ram-read")&&
+                 (!matches!(name.as_str(),"google-drive"|"onedrive"|"dropbox"|"box"|"icloud")||!a.roles.iter().any(|r|r=="b-in")))||
                 (a.roles.iter().any(|r|r=="b-in-vzdump")&&
                  (name!="proxmox"||!a.roles.iter().any(|r|r=="b-in")))||
                 (a.roles.iter().any(|r|r=="r-out-guest")&&
@@ -128,6 +130,14 @@ impl Policy{
         }
         let operation=serde_json::from_slice::<serde_json::Value>(request).ok()
             .and_then(|v|v.get("operation").and_then(|s|s.as_str()).map(str::to_owned));
+        if operation.as_deref()==Some("cloud-file-ram-read-v1"){
+            if service_pinned||role!=crate::dynamic_task::Role::BackupInput||
+                !matches!(plugin,"google-drive"|"onedrive"|"dropbox"|"box"|"icloud")||
+                !self.approved.get(plugin).is_some_and(|a|a.roles.iter().any(|r|r=="b-in-ram-read")){
+                return Err("Explicit local cloud RAM-read authority required; scheduled/pinned plaintext reads denied".into());
+            }
+            return Ok(());
+        }
         if operation.as_deref()==Some("vzdump-start-v1"){
             if service_pinned||plugin!="proxmox"||role!=crate::dynamic_task::Role::BackupInput||
                !self.approved.get(plugin).is_some_and(|a|a.roles.iter().any(|r|r=="b-in-vzdump")){
@@ -955,6 +965,26 @@ mod raw_operation_tests{
         assert!(policy.authorize_operation("pbs",Role::RestoreOutput,br#"{"operation":"raw-restore-v1"}"#,false).is_err());
         policy.approved.get_mut("pbs").unwrap().roles.retain(|r|r!="r-out");
         assert!(policy.keys_checked().is_err());
+    }
+    #[test]fn ram_read_requires_separate_local_b_in_authority(){
+        let body=br#"{"operation":"cloud-file-ram-read-v1"}"#;
+        for provider in ["google-drive","onedrive","dropbox","box","icloud","s3"]{
+            let mut policy:Policy=serde_json::from_value(serde_json::json!({"schema":1,"keys":[],"approved":{
+                (provider):{"version":"0.1.0","sha256":"a".repeat(64),"signer":"b".repeat(64),"roles":["b-in","b-out","r-in","r-out"]}
+            },"revoked_signers":[],"revoked_digests":[]})).unwrap();
+            assert!(policy.authorize_operation(provider,Role::BackupInput,body,false).is_err());
+            let a=policy.approved.get_mut(provider).unwrap();
+            if provider=="icloud"{a.roles.extend(["b-out-isolated".into(),"r-out-isolated".into()]);}
+            a.roles.push("b-in-ram-read".into());
+            assert_eq!(policy.keys_checked().is_ok(),provider!="s3");
+            assert_eq!(policy.authorize_operation(provider,Role::BackupInput,body,false).is_ok(),provider!="s3");
+            assert!(policy.authorize_operation(provider,Role::BackupInput,body,true).is_err());
+            for role in [Role::BackupOutput,Role::RestoreInput,Role::RestoreOutput]{
+                assert!(policy.authorize_operation(provider,role,body,false).is_err());
+            }
+            policy.approved.get_mut(provider).unwrap().roles.retain(|r|r!="b-in");
+            assert!(policy.keys_checked().is_err());
+        }
     }
     #[test]fn local_only_role_boundary_is_not_provider_wide(){
         for provider in ["afs","icloud","box","hdfs","s3"]{
