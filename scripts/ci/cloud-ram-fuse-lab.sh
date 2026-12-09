@@ -53,7 +53,14 @@ printf '%s' 'independent RAM FUSE fixture' > "$RAM/source/object"
 chmod 400 "$RAM/source/object"
 EXPECTED=$(sha256sum "$RAM/source/object"|cut -d' ' -f1)
 BYTES=$(stat -c %s "$RAM/source/object")
-printf '{"schema":1,"source":"%s","mountpoint":"%s","files":[{"name":"object","bytes":%s,"sha256":"%s"}]}\n' "$RAM/source" "$VIEW" "$BYTES" "$EXPECTED" > "$W/manifest.json"
+# A seek across a multi-megabyte file proves the larger local FUSE view,
+# not provider-side range requests.
+dd if=/dev/zero of="$RAM/source/large.bin" bs=1M count=12 status=none
+printf 'large-file-tail' | dd of="$RAM/source/large.bin" bs=1 seek=12582890 conv=notrunc status=none
+chmod 400 "$RAM/source/large.bin"
+LARGE_BYTES=$(stat -c %s "$RAM/source/large.bin")
+LARGE_SHA=$(sha256sum "$RAM/source/large.bin"|cut -d' ' -f1)
+printf '{"schema":1,"source":"%s","mountpoint":"%s","files":[{"name":"object","bytes":%s,"sha256":"%s"},{"name":"large.bin","bytes":%s,"sha256":"%s"}]}\n' "$RAM/source" "$VIEW" "$BYTES" "$EXPECTED" "$LARGE_BYTES" "$LARGE_SHA" > "$W/manifest.json"
 PIN=$(sha256sum "$W/manifest.json"|cut -d' ' -f1)
 if "$BIN" mount "$W/manifest.json" "$(printf '%064d' 0)" 30;then echo 'FAIL manifest pin bypass';exit 1;fi
 printf x > "$RAM/source/unexpected";chmod 400 "$RAM/source/unexpected"
@@ -75,6 +82,9 @@ for opt in ro nodev nosuid noexec;do
 done
 case ",$opts," in *,allow_other,*|*,allow_root,*) exit 1;;esac
 test "$(sha256sum "$VIEW/object"|cut -d' ' -f1)" = "$EXPECTED"
+test "$(sha256sum "$VIEW/large.bin"|cut -d' ' -f1)" = "$LARGE_SHA"
+test "$(dd if="$VIEW/large.bin" bs=1 skip=12582890 count=15 status=none)" = large-file-tail
+
 if printf x > "$VIEW/object";then echo 'FAIL overwrite';exit 1;fi
 if touch "$VIEW/new";then echo 'FAIL create';exit 1;fi
 if rm "$VIEW/object";then echo 'FAIL unlink';exit 1;fi
