@@ -88,6 +88,21 @@ test "$(sha256sum "$RAM/source/large.bin"|cut -d' ' -f1)" = "$LARGE_SHA"
 test "$(stat -c %a "$RAM/source/large.bin")" = 400
 test "$(sha256sum "$RAM/segments/first"|cut -d' ' -f1)" = "$FIRST_SHA"
 test "$(sha256sum "$RAM/segments/second"|cut -d' ' -f1)" = "$SECOND_SHA"
+# Explicit cache eviction requires the entire independently pinned membership.
+jq '{schema,source,files:[.segments[]|{name,bytes,sha256}]}' "$W/assembly.json" > "$W/evict.json"
+EPIN=$(sha256sum "$W/evict.json"|cut -d' ' -f1)
+jq '.files[0].sha256=("b"*64)' "$W/evict.json" > "$W/evict-bad.json"
+EBAD=$(sha256sum "$W/evict-bad.json"|cut -d' ' -f1)
+if "$BIN" evict "$W/evict-bad.json" "$EBAD";then echo 'FAIL eviction digest bypass';exit 1;fi
+test -f "$RAM/segments/first" && test -f "$RAM/segments/second"
+(
+ flock -s 9
+ if "$BIN" evict "$W/evict.json" "$EPIN";then echo 'FAIL eviction lease bypass';exit 1;fi
+) 9< "$RAM/segments"
+test -f "$RAM/segments/first" && test -f "$RAM/segments/second"
+"$BIN" evict "$W/evict.json" "$EPIN" | jq -e '.cache_empty==true and .files==2 and .bytes==12582912 and .remote_modified==false'
+test -z "$(ls -A "$RAM/segments")"
+test "$(sha256sum "$RAM/source/large.bin"|cut -d' ' -f1)" = "$LARGE_SHA"
 printf '%s' 'independent RAM FUSE fixture' > "$RAM/source/object"
 chmod 400 "$RAM/source/object"
 EXPECTED=$(sha256sum "$RAM/source/object"|cut -d' ' -f1)
