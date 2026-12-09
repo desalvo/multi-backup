@@ -1,3 +1,9 @@
+## r512 — migrate AFS agent and historical recovery; repair regression fixtures
+
+- r511 CI 4/5 green; focused test failed because synthetic CLI fixture still expected retired ambient vos dump. Move fake producer exclusively into integration harness, keep real encrypted full/incremental store, partial failure and legacy restore tests, and assert CLI fails closed without signed provision.
+- Managed-agent push/pull now delegates local vos/age spool to approved signed AFS B-In module, exact agent/job/recipient/mount identity, local and server resource limits, byte cap and deadline. Independent ciphertext digest check before transport. Retire direct static vos producer/SSH dump execution. No silent fallback.
+- Historical AFS archive recovery now signed R-In (32 GiB cap, FID/length/hash, two descriptors, age authentication, no-replace directory publish); static historical archive B-Out rejected because role not admitted. No live-cell claim. Remaining bridge is legacy new-volume restore; direct SSH source requires replacement. 89/90 static-free, 280/284 admitted roles. Exact-head tests pending.
+
 ## r511 — signed AFS stream finalizer compatibility
 
 - Convert worker child-wait and root-proof errors to the chunk store finalizer's explicit String error contract. No change to authority, transfer or publication policy. Clean stale core GitHub header and redundant Dropbox reference. Exact CI pending; inventory 89/90 static-free, 280/284 admitted roles.

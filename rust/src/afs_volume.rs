@@ -152,20 +152,8 @@ pub fn ssh_remote_command(plan:&ExecutionPlan)->String{
         .chain(plan.arguments.iter().map(String::as_str))
         .map(shell_quote).collect::<Vec<_>>().join(" ")
 }
-pub fn spawn_local(job:&VolumeJob)->Result<std::process::Child,String>{
-    if !matches!(&job.execution,Execution::Local){
-        return Err("Local execution cannot impersonate remote SSH/managed agents".into());
-    }
-    let plan=plan(job)?;
-    if matches!(&job.auth,Authentication::Keytab{..}){
-        return Err("Keytab jobs require managed credential acquisition; standalone dump refuses uninitialized Kerberos context".into());
-    }
-    if matches!(&job.auth,Authentication::LocalAuth){
-        return Err("Privileged -localauth needs server-side managed command approval".into());
-    }
-    Command::new(&plan.executable).args(&plan.arguments)
-        .stdout(Stdio::piped()).stderr(Stdio::inherit()).spawn()
-        .map_err(|e|e.to_string())
+pub fn spawn_local(_job:&VolumeJob)->Result<std::process::Child,String>{
+    Err("Static AFS dump execution retired; approved signed module required".into())
 }
 /// A single pinned transport builder is shared by AFS backup and restore.
 /// User ssh_config, ProxyCommand, ProxyJump, password and forwarding are
@@ -195,64 +183,14 @@ fn ssh_command_for(transport:&Execution,remote:&str)->Result<Command,String>{
     cmd.arg(remote);
     Ok(cmd)
 }
-pub fn spawn_ssh(job:&VolumeJob)->Result<std::process::Child,String>{
-    let plan=plan(job)?;
-    let Execution::SshAgentless{host,user,identity,known_hosts,..}=&job.execution else{
-        return Err("SSH execution requires an explicit SSH transport".into())
-    };
-    if matches!(&job.auth,Authentication::Keytab{..}){
-        return Err("Remote keytab execution requires a separately approved remote credential profile".into());
-    }
-    let mut cmd=ssh_command_for(&job.execution,&ssh_remote_command(&plan))?;
-    // stderr must never be piped without a draining worker: remote vos can
-    // emit enough diagnostics to deadlock the stdout backup stream.
-    cmd.stdout(Stdio::piped()).stderr(Stdio::inherit()).spawn()
-        .map_err(|e|e.to_string())
+pub fn spawn_ssh(_job:&VolumeJob)->Result<std::process::Child,String>{
+    Err("Static AFS dump execution retired; approved signed module required".into())
 }
-pub fn stream_dump_to<W:io::Write>(job:&VolumeJob,target:W)
-    ->Result<u64,String>{
-    stream_dump_limited(job,target,&crate::execution_policy::ExecutionLimits::default())
+pub fn stream_dump_to<W:io::Write>(_job:&VolumeJob,_target:W)->Result<u64,String>{
+    Err("Static AFS dump execution retired; approved signed module required".into())
 }
-/// Limits apply to the host actually executing vos or SSH, with independent
-/// server/agent policy intersection. A single volume remains one stream;
-/// separate volumes can use separate concurrent jobs.
-pub fn stream_dump_limited<W:io::Write>(job:&VolumeJob,mut target:W,
-        limits:&crate::execution_policy::ExecutionLimits)->Result<u64,String>{
-    limits.validate()?;
-    limits.check_host()?;
-    let mut child=match &job.execution{
-        Execution::Local=>spawn_local(job)?,
-        Execution::SshAgentless{..}=>spawn_ssh(job)?,
-        Execution::ManagedAgent{..}=>return Err("Managed agent execution must originate at the approved host".into()),
-    };
-    let Some(mut source)=child.stdout.take() else {
-        let _=child.kill();let _=child.wait();
-        return Err("Missing vos dump stdout".into())
-    };
-    let mut buffer=[0u8;65536];let mut bytes=0u64;
-    let mut last_check=std::time::Instant::now()-std::time::Duration::from_secs(2);
-    let mut throttled=crate::execution_policy::ThrottledWriter::new(&mut target,limits)?;
-    let result=(||->Result<(),String>{
-        loop{
-            if last_check.elapsed()>std::time::Duration::from_secs(2){
-                limits.check_host()?;last_check=std::time::Instant::now();
-            }
-            let n=io::Read::read(&mut source,&mut buffer).map_err(|e|e.to_string())?;
-            if n==0{break}
-            throttled.write_all(&buffer[..n]).map_err(|e|e.to_string())?;
-            bytes=bytes.checked_add(n as u64).ok_or("Dump byte counter overflow")?;
-        }
-        throttled.flush().map_err(|e|e.to_string())?;
-        Ok(())
-    })();
-    if let Err(reason)=result{
-        let _=child.kill();let _=child.wait();
-        return Err(reason);
-    }
-    let status=child.wait().map_err(|e|e.to_string())?;
-    if !status.success(){return Err("vos dump command failed; partial dump must be discarded".into());}
-    if bytes==0{return Err("AFS dump produced empty stream".into());}
-    Ok(bytes)
+pub fn stream_dump_limited<W:io::Write>(_job:&VolumeJob,_target:W,_limits:&crate::execution_policy::ExecutionLimits)->Result<u64,String>{
+    Err("Static AFS dump execution retired; approved signed module required".into())
 }
 /// Stream a real vos dump stdout directly into authenticated age/zstd chunks.
 /// The resulting manifest is published only after vos has exited with code 0.

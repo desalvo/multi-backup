@@ -10,6 +10,8 @@ type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
 #[cfg(target_os="linux")]
 #[path="../../write-attempt-common/journal.rs"]mod attempt_journal;
 #[cfg(target_os="linux")]
+#[path="../../virtual-storage-common/adapter.rs"]mod publication;
+#[cfg(target_os="linux")]
 mod linux{
     use super::*;
     use crate::common as c;
@@ -223,9 +225,121 @@ mod linux{
         Ok(json!({"plugin":"afs","direction":"b-in","operation":r.operation,"backup_id":backup.id,
             "volume_id":p.volume_id,"encrypted":true,"verified":true,"remote_modified":false}))
     }
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct AgentProfile{provider:String,access:String,mount_profile:PathBuf,agent_id:String,
+        job:multi_backup_core::afs_volume::VolumeJob,spool:PathBuf,recipient:String,max_bytes:u64,
+        limits:multi_backup_core::execution_policy::ExecutionLimits}
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct AgentDump{operation:String,profile:PathBuf,agent_id:String,job:multi_backup_core::afs_volume::VolumeJob,
+        destination:PathBuf,recipient:String,limits:multi_backup_core::execution_policy::ExecutionLimits}
+    fn agent_dump(role:u32,body:&[u8])->Result<Value>{
+        use multi_backup_core::{afs_volume::{self,Authentication,Execution},execution_policy::{ExecutionLimits,ThrottledReader}};
+        use std::{io::{Read,Write},process::Stdio};
+        use sha2::{Digest,Sha256};
+        if role!=1{return Err("AFS agent dump requires B-In".into());}
+        let r:AgentDump=serde_json::from_slice(body)?;
+        if r.operation!="afs-agent-dump-v1"||!matches!(&r.job.auth,Authentication::ExistingToken)||
+           !matches!(&r.job.execution,Execution::ManagedAgent{agent_id} if agent_id==&r.agent_id)||
+           !r.recipient.starts_with("age1")||r.recipient.len()<24||r.recipient.len()>120||
+           !r.recipient.bytes().all(|b|b.is_ascii_alphanumeric()){
+            return Err("Explicit managed agent dump and recipient required".into());
+        }
+        local(&r.profile)?;let parent=local(&r.destination)?;c::absent(&r.destination)?;
+        let name=r.destination.file_name().and_then(|v|v.to_str()).ok_or("Missing spool filename")?;
+        if !name.starts_with("pending-afs-")||!name.ends_with(".age")||!ident(name){return Err("New agent spool filename required".into());}
+        let q:AgentProfile=c::profile(&r.profile)?;
+        if q.provider!="afs"||q.access!="agent-volume-backup-read"||q.agent_id!=r.agent_id||q.spool!=parent||
+           q.recipient!=r.recipient||serde_json::to_value(&q.job)?!=serde_json::to_value(&r.job)?||
+           q.max_bytes==0||q.max_bytes>32*1024*1024*1024{return Err("Exact agent job and private spool provision required".into());}
+        local(&q.mount_profile)?;
+        crate::publication::disjoint(&q.spool,&[&r.profile,&q.mount_profile])?;
+        if q.mount_profile==r.profile{return Err("Separate AFS mount evidence required".into());}
+        let p:Profile=c::profile(&q.mount_profile)?;valid_profile(&p,1)?;
+        if p.cell!=r.job.cell||p.volume!=r.job.volume{return Err("Agent job differs from mounted volume identity".into());}
+        let root=prove(&p)?;
+        let effective=ExecutionLimits::strictest(&q.limits,&r.limits)?;effective.check_host()?;
+        let mut job=r.job.clone();job.execution=Execution::Local;
+        let mut args=afs_volume::plan(&job)?.arguments;
+        if args.get(1).map(String::as_str)!=Some("-id"){return Err("Invalid typed vos plan".into());}
+        args[2]=p.volume_id.to_string();
+        let stage=tempfile::tempdir_in(parent)?;let sealed=stage.path().join("dump.age");
+        let out=cloud_drive::create_private_cipher(&sealed)?;
+        let mut age=Command::new("/usr/bin/age").env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C")
+            .arg("-r").arg(&r.recipient).stdin(Stdio::piped()).stdout(Stdio::from(out)).stderr(Stdio::null()).spawn()?;
+        let mut vos=match Command::new("/usr/bin/vos").env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C")
+            .args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn(){
+            Ok(v)=>v,Err(e)=>{let _=age.kill();let _=age.wait();return Err(e.into());}
+        };
+        let copied=(||->Result<u64>{
+            let mut input=ThrottledReader::new(Cap{inner:vos.stdout.take().ok_or("Missing vos output")?,remaining:q.max_bytes},effective)?;
+            let mut output=age.stdin.take().ok_or("Missing age input")?;
+            let n=std::io::copy(&mut input,&mut output)?;output.flush()?;drop(output);
+            if n==0{return Err("Empty volume dump".into());}Ok(n)
+        })();
+        if copied.is_err(){let _=vos.kill();let _=age.kill();}
+        let vstatus=vos.wait();let astatus=age.wait();
+        let plain=copied?;
+        if !vstatus?.success()||!astatus?.success()||prove(&p)?!=root{return Err("AFS/age pipeline failed or source identity changed".into());}
+        let mut file=cloud_drive::private_cipher(&sealed)?;file.sync_all()?;
+        let bytes=file.metadata()?.len();if bytes==0{return Err("Empty encrypted spool".into());}
+        let mut h=Sha256::new();let mut b=[0u8;65536];
+        loop{let n=file.read(&mut b)?;if n==0{break;}h.update(&b[..n]);}
+        let digest=hex::encode(h.finalize());
+        fs::hard_link(&sealed,&r.destination)?;File::open(parent)?.sync_all()?;
+        Ok(json!({"plugin":"afs","direction":"b-in","operation":r.operation,"agent_id":r.agent_id,
+            "volume_id":p.volume_id,"destination":r.destination,"recipient":r.recipient,
+            "plaintext_bytes":plain,"ciphertext_bytes":bytes,"ciphertext_sha256":digest,
+            "encrypted":true,"producer_exit_verified":true,"create_only_local":true,"remote_modified":false}))
+    }
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct ArchiveRecover{operation:String,profile:PathBuf,filename:String,vnode:u32,unique:u32,
+        bytes:u64,sha256:String,identity:PathBuf,destination:PathBuf,confirm:String}
+    fn recover_archive(role:u32,body:&[u8])->Result<Value>{
+        use multi_backup_core::archive;
+        if role!=3{return Err("Historical AFS recovery requires R-In".into());}
+        let r:ArchiveRecover=serde_json::from_slice(body)?;
+        if r.operation!="afs-archive-recover-v1"||!ident(&r.filename)||!r.filename.ends_with(".tar.gz.age")||
+            r.vnode==0||r.unique==0||r.bytes==0||r.bytes>32*1024*1024*1024{return Err("Exact historical AFS archive pin required".into());}
+        let sha=cloud_drive::backup_digest(&r.sha256)?;
+        if sha!=r.sha256{return Err("Canonical ciphertext digest required".into());}
+        local(&r.profile)?;local(&r.identity)?;let parent=local(&r.destination)?;
+        c::absent(&r.destination)?;crate::publication::secret(&r.identity)?;
+        crate::publication::disjoint(&r.destination,&[&r.profile,&r.identity])?;
+        if r.profile==r.identity{return Err("Separate profile and key required".into());}
+        let p:Profile=c::profile(&r.profile)?;valid_profile(&p,3)?;
+        if r.confirm!=format!("RECOVER-AFS-ARCHIVE:{}:{}:{}:{}:{}:{}",p.cell,p.volume_id,r.vnode,r.unique,sha,r.destination.display()){
+            return Err("Exact historical archive recovery confirmation required".into());
+        }
+        let root=prove(&p)?;
+        let pin=Request{profile:r.profile.clone(),filename:r.filename.clone(),vnode:r.vnode,unique:r.unique,bytes:r.bytes,
+            sha256:sha.clone(),destination:r.destination.clone(),recipient:None,identity:Some(r.identity.clone())};
+        let stage=tempfile::tempdir_in(parent)?;let sealed=stage.path().join("recovery.tar.gz.age");
+        let mut out=cloud_drive::create_private_cipher(&sealed)?;
+        let (plan,mut parts)=multi_backup_core::task_progress::ParallelPlan::new(multi_backup_core::task_progress::Phase::SourceReadback,&[r.bytes,r.bytes])?;
+        https_object::pinned_copy(parts.remove(0).reader(read(&p,&pin,root)?),&mut out,r.bytes,&sha)?;
+        out.sync_all()?;drop(out);
+        https_object::pinned_copy(parts.remove(0).reader(read(&p,&pin,root)?),std::io::sink(),r.bytes,&sha)?;
+        if prove(&p)?!=root{return Err("AFS source identity changed".into());}
+        plan.finalizing();
+        let members=archive::verify(&sealed,&r.identity)?;
+        crate::publication::publish_new(&r.destination,|work|{
+            let dest=work.parent().ok_or("Missing stage")?.canonicalize()?.join("result");
+            if archive::extract(&sealed,&r.identity,&dest)?.len()!=members{return Err("Authenticated archive inventory changed".into());}
+            Ok(())
+        })?;
+        Ok(json!({"plugin":"afs","direction":"r-in","operation":r.operation,"volume_id":p.volume_id,
+            "vnode":r.vnode,"unique":r.unique,"ciphertext_bytes":r.bytes,"ciphertext_sha256":sha,
+            "members":members,"destination":r.destination,"age_authenticated":true,
+            "independent_descriptor_read":true,"create_only":true,"remote_modified":false}))
+    }
     pub fn run(role:u32,body:&[u8])->Result<Value>{
         let v:Value=serde_json::from_slice(body)?;
-        if v["operation"]=="afs-volume-dump-v1"{return volume_dump(role,body);}
+        match v["operation"].as_str(){
+            Some("afs-volume-dump-v1")=>return volume_dump(role,body),
+            Some("afs-agent-dump-v1")=>return agent_dump(role,body),
+            Some("afs-archive-recover-v1")=>return recover_archive(role,body),
+            _=>{}
+        }
         let r:Request=serde_json::from_slice(body)?;valid_request(&r,role)?;
         local(&r.profile)?;let dir=local(&r.destination)?;c::absent(&r.destination)?;
         cloud_drive::private_new_target(&r.destination)?;

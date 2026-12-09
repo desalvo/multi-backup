@@ -345,6 +345,12 @@ def main():
     assert "dropbox-payload-restore-v1" in (ROOT/"rust/plugins/dropbox/src/archive_transfer.rs").read_text()
     assert "afs-volume-dump-v1" in (ROOT/"rust/plugins/afs/src/lib.rs").read_text()
     assert "MULTI_BACKUP_AFS_VOLUME_SIGNED_CONFIG" in (ROOT/"rust/src/afs_volume.rs").read_text()
+    afs=(ROOT/"rust/plugins/afs/src/lib.rs").read_text()
+    assert "afs-agent-dump-v1" in afs and "afs-archive-recover-v1" in afs
+    agent=(ROOT/"rust/src/bin/multi-backup-agent.rs").read_text()
+    assert "MULTI_BACKUP_AFS_AGENT_SIGNED_CONFIG" in agent and "afs_volume::stream_dump_limited" not in agent
+    old_archive=(ROOT/"rust/src/afs_archive.rs").read_text()
+    assert "Static AFS archive execution retired" in old_archive and "Command::new" not in old_archive
     assert "publish_new(" in (ROOT/"rust/plugins/anti-ransomware-vault/src/adapter.rs").read_text()
     # Signed SAN libraries must not call legacy provider implementations.
     # Raw writes are explicitly approved separately and local only.

@@ -82,7 +82,6 @@ fn usage() -> &'static str {
        multi-backup-native plugins rbd-restore-new --root STORE --identity AGE_KEY --id HASH --pool POOL --image NEW --confirm-new-image POOL/NEW [--json]\n\
        multi-backup-native plugins pbs-snapshots --config-json OWNER_ONLY_PBS.json --datastore DATASTORE [--namespace NS] [--json] (read-only native VM/CT/host snapshots; PBS verification is not Multi Backup verification)\n\
        multi-backup-native plugins plan --input PLUGIN --output PLUGIN --mode backup|restore [--input-lvm MODE] [--output-lvm MODE] [--input-gpfs-access ces-nfs|ces-smb] [--output-gpfs-access ces-nfs|ces-smb] [--json]\n\
-       multi-backup-native plugins afs-archive-backup --config PRIVATE.json --source DIR --filename NAME.tar.gz.age --recipient AGE_RECIPIENT --identity AGE_KEY --confirm-target NEW-AFS-ARCHIVE:CELL:VOLUME:ID:NAME [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins afs-archive-recover --config PRIVATE.json --filename NAME.tar.gz.age --identity AGE_KEY --expected-bytes N --expected-sha256 SHA --destination NEW_DIR [--json]\n\
        multi-backup-native plugins afs-backup --job-json APPROVED_VOLUME_JOB.json --root STORE --identity AGE_KEY --label NAME [--max-transfer-bps RATE] [--json]\n\
        multi-backup-native plugins afs-restore-plan --target-json NEW_VOLUME_TARGET.json [--json]\n\
@@ -705,20 +704,15 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
     if family=="plugins" && matches!(command,"github-repository-backup"|"github-repository-restore-remote") {
         return Err("Static GitHub execution retired; use approved signed module and typed request".into());
     }
-    if family=="plugins" && matches!(command,"afs-archive-backup"|"afs-archive-recover"){
+    if family=="plugins" && command=="afs-archive-backup"{
+        return Err("Static AFS archive upload retired; B-Out not admitted".into());
+    }
+    if family=="plugins" && command=="afs-archive-recover"{
         if password_stdin{return Err("AFS archive requires separate age identity".into());}
-        let p=multi_backup_core::afs_archive::Profile::load(Path::new(required(&flags,"--config")?))?;
-        let name=required(&flags,"--filename")?;
-        let identity=Path::new(required(&flags,"--identity")?);
-        let receipt=if command=="afs-archive-backup"{
-            accepted(&flags,&["--config","--filename","--source","--recipient","--identity","--confirm-target","--max-transfer-bps"])?;
-            multi_backup_core::afs_archive::backup(p,Path::new(required(&flags,"--source")?),name,required(&flags,"--recipient")?,identity,
-                required(&flags,"--confirm-target")?,flags.get("--max-transfer-bps").map(|v|v.parse::<u64>()).transpose()?)?
-        }else{
-            accepted(&flags,&["--config","--filename","--identity","--expected-bytes","--expected-sha256","--destination"])?;
-            multi_backup_core::afs_archive::recover(p,name,identity,required(&flags,"--expected-bytes")?.parse()?,
-                required(&flags,"--expected-sha256")?,Path::new(required(&flags,"--destination")?))?
-        };
+        accepted(&flags,&["--config","--filename","--identity","--expected-bytes","--expected-sha256","--destination"])?;
+        let receipt=multi_backup_core::afs_archive::recover_signed(
+            Path::new(required(&flags,"--config")?),required(&flags,"--filename")?,Path::new(required(&flags,"--identity")?),
+            required(&flags,"--expected-bytes")?.parse()?,required(&flags,"--expected-sha256")?,Path::new(required(&flags,"--destination")?))?;
         println!("{}",serde_json::to_string_pretty(&receipt)?);return Ok(());
     }
     if family=="plugins" && command=="github-repository-restore-offline" {

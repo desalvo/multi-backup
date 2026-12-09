@@ -12,7 +12,6 @@ use std::{
     env,fs::{self,File,OpenOptions},
     io::{Read,Write},
     path::{Path,PathBuf},
-    process::{Command,Stdio},
     time::Duration
 };
 
@@ -271,36 +270,36 @@ fn acquire_slot(config:&Config,limits:&ExecutionLimits)->Res<SlotGuard>{
     Err("Agent concurrent job ceiling reached: no free worker slot".into())
 }
 fn age_encrypt_to_spool(config:&Config,p:&AgentProfile,limits:&ExecutionLimits)->Res<PathBuf>{
+    use multi_backup_core::{dynamic_plugins,dynamic_task::Role,cloud_drive};
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct Provision{module_root:PathBuf,policy:PathBuf,host:PathBuf,module_digest:String,
+        profiles_dir:PathBuf,timeout_seconds:u64}
     limits.validate()?;limits.check_host()?;
-    fs::create_dir_all(&config.spool_dir).map_err(err)?;
-    let ciphertext=tempfile::Builder::new().prefix("pending-afs-")
-        .suffix(".age").tempfile_in(&config.spool_dir).map_err(err)?;
-    let target=ciphertext.path().to_owned();
-    // No plaintext AFS dump is ever materialized on disk.
-    let mut encryption=Command::new("age").arg("-r").arg(&p.recipient)
-        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit())
-        .spawn().map_err(err)?;
-    let stdout=encryption.stdout.take().ok_or("age stdout unavailable")?;
-    let mut encrypted_file=ciphertext.reopen().map_err(err)?;
-    let copy=std::thread::spawn(move||{
-        let mut encrypted=stdout;
-        let result=std::io::copy(&mut encrypted,&mut encrypted_file);
-        if result.is_ok(){let _=encrypted_file.sync_all();}
-        result
-    });
-    let mut stdin=encryption.stdin.take().ok_or("age stdin unavailable")?;
-    let mut job=p.job.clone();
-    // The pinned configuration names the agent; locally it has no need
-    // for a network listener and executes only its own allowlisted vos command.
-    job.execution=Execution::Local;
-    let dump=afs_volume::stream_dump_limited(&job,&mut stdin,limits);
-    drop(stdin);
-    let output=copy.join().map_err(|_|"Encrypted pipeline worker failed")?
-        .map_err(err)?;
-    let status=encryption.wait().map_err(err)?;
-    if let Err(reason)=dump{return Err(reason);}
-    if !status.success()||output==0{return Err("age encryption failed".into());}
-    ciphertext.keep().map_err(|e|err(e.error))?;
+    let path=env::var_os("MULTI_BACKUP_AFS_AGENT_SIGNED_CONFIG").ok_or("Signed AFS agent provision required; no static fallback")?;
+    let path=Path::new(&path);
+    if !path.is_absolute()||path.canonicalize().map_err(err)?!=path{return Err("Canonical private agent provision required".into());}
+    let raw=zeroize::Zeroizing::new(protected_config::read_owner_only(path,16384).map_err(err)?);
+    let q:Provision=serde_json::from_slice(&raw).map_err(err)?;
+    if !(1..=1800).contains(&q.timeout_seconds)||q.profiles_dir.canonicalize().map_err(err)?!=q.profiles_dir{
+        return Err("Invalid signed agent deadline or profile directory".into());
+    }
+    let signed_profile=q.profiles_dir.join(format!("{}.json",p.id));
+    let spool=config.spool_dir.canonicalize().map_err(err)?;
+    let target=spool.join(format!("pending-afs-{}.age",hex::encode(rand::random::<[u8;16]>())));
+    let req=json!({"operation":"afs-agent-dump-v1","profile":signed_profile,"agent_id":config.agent_id,
+        "job":p.job,"recipient":p.recipient,"destination":target,"limits":limits});
+    let v=dynamic_plugins::execute_local_pinned(&q.module_root,&q.policy,"afs",Role::BackupInput,&q.host,
+        &serde_json::to_vec(&req).map_err(err)?,Duration::from_secs(q.timeout_seconds),&q.module_digest).map_err(err)?;
+    if v["plugin"]!="afs"||v["direction"]!="b-in"||v["operation"]!="afs-agent-dump-v1"||
+        v["agent_id"]!=config.agent_id||v["recipient"]!=p.recipient||
+        v["destination"]!=json!(target)||v["encrypted"]!=true||v["producer_exit_verified"]!=true||
+        v["create_only_local"]!=true||v["remote_modified"]!=false{return Err("Signed AFS agent receipt mismatch".into());}
+    let mut file=cloud_drive::private_cipher(&target).map_err(err)?;
+    let bytes=file.metadata().map_err(err)?.len();
+    if bytes==0||v["ciphertext_bytes"].as_u64()!=Some(bytes){return Err("Signed AFS spool length mismatch".into());}
+    let mut sha=Sha256::new();let mut b=[0u8;65536];
+    loop{let n=file.read(&mut b).map_err(err)?;if n==0{break;}sha.update(&b[..n]);}
+    if v["ciphertext_sha256"]!=hex::encode(sha.finalize()){return Err("Signed AFS spool digest mismatch".into());}
     Ok(target)
 }
 fn push(config:&Config,profile_id:&str,force:bool,limits:&ExecutionLimits,

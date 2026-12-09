@@ -1,4 +1,4 @@
-//! Real compiled Rust CLI + age ciphertext + fake vos process acceptance.
+//! CLI retirement guard + real age/chunk chain + test-only fake vos producer.
 //! The fake executable verifies subprocess streaming without requiring a live
 //! privileged AFS cell. LIVE CELL restore certification is still separate.
 #![cfg(unix)]
@@ -12,11 +12,30 @@ fn cli(args:&[&str],bin:&Path,dump_result:&Path,success:bool)->Output{
     let result=Command::new(env!("CARGO_BIN_EXE_multi-backup-native"))
         .env("PATH",format!("{}:{path}",bin.display()))
         .env("FAKE_VOS_DEST",dump_result)
+        .env_remove("MULTI_BACKUP_AFS_VOLUME_SIGNED_CONFIG")
         .args(args).output().unwrap();
     assert_eq!(result.status.success(),success,
        "CLI {args:?}: stdout={} stderr={}",
        String::from_utf8_lossy(&result.stdout),
        String::from_utf8_lossy(&result.stderr));
+    result
+}
+fn fixture_backup(store:&Store,key:&Path,label:&str,job:&Value,vos:&Path,cell:Option<&Path>,fail:bool)->Result<multi_backup_core::chunk_store::LogicalBackup,Box<dyn std::error::Error+Send+Sync>>{
+    use std::process::Stdio;
+    let job:multi_backup_core::afs_volume::VolumeJob=serde_json::from_value(job.clone())?;
+    let plan=multi_backup_core::afs_volume::plan(&job)?;
+    let mut cmd=Command::new(vos);cmd.args(&plan.arguments).stdout(Stdio::piped()).stderr(Stdio::null());
+    if let Some(cell)=cell{cmd.env("AFS_TEST_CELL",cell);}
+    cmd.env("AFS_TEST_FAIL_DUMP",if fail{"1"}else{"0"});
+    let mut child=cmd.spawn()?;let mut stdout=child.stdout.take().ok_or("Missing fixture stdout")?;
+    let (kind,parent)=match &job.mode{
+        multi_backup_core::afs_volume::DumpMode::Full=>(BackupKind::Full,None),
+        multi_backup_core::afs_volume::DumpMode::Incremental{parent_backup_id,..}=>(BackupKind::Incremental,Some(parent_backup_id.as_str()))
+    };
+    let result=store.backup_stream(key,label,"",&format!("afs/{}/{}.vos",job.cell,job.volume),&mut stdout,kind,parent,||{
+        if !child.wait().map_err(|e|e.to_string())?.success(){return Err("Fixture producer failed".into());}Ok(())
+    });
+    if result.is_err(){let _=child.kill();let _=child.wait();}
     result
 }
 #[test]
@@ -72,12 +91,14 @@ esac
         "volume":"user.original","auth":{"type":"existing_token"},
         "execution":{"type":"local"},"mode":kind});
     fs::write(&jobfile,serde_json::to_vec(&job(json!({"kind":"full"}))).unwrap()).unwrap();
-    let full=cli(&["plugins","afs-backup","--job-json",string(&jobfile),
+    let denied=cli(&["plugins","afs-backup","--job-json",string(&jobfile),
         "--root",string(&storepath),"--identity",string(&key),
-        "--label","afs-full","--json"],&fakedir,&root.join("restored"),true);
-    let full:Value=serde_json::from_slice(&full.stdout).unwrap();
-    let id=full["id"].as_str().unwrap().to_owned();
+        "--label","afs-full","--json"],&fakedir,&root.join("restored"),false);
+    assert!(String::from_utf8_lossy(&denied.stderr).contains("Signed AFS volume provision required"));
     let store=Store::open(&storepath,&key).unwrap();
+    assert!(store.list(&key).unwrap().is_empty());
+    let full=fixture_backup(&store,&key,"afs-full",&job(json!({"kind":"full"})),&vos,None,false).unwrap();
+    let id=full.id;
     let backup=store.load(&key,&id).unwrap();
     assert_eq!(backup.kind,BackupKind::Full);
     assert_eq!(backup.entries.len(),1);
@@ -88,11 +109,9 @@ esac
         "kind":"incremental","since":"11/15/2026 01:00",
         "parent_backup_id":id
     }))).unwrap()).unwrap();
-    let increment=cli(&["plugins","afs-backup","--job-json",string(&jobfile),
-        "--root",string(&storepath),"--identity",string(&key),
-        "--label","afs-inc","--json"],&fakedir,&root.join("restored"),true);
-    let increment:Value=serde_json::from_slice(&increment.stdout).unwrap();
-    let current=increment["id"].as_str().unwrap();
+    let inc_job:Value=serde_json::from_slice(&fs::read(&jobfile).unwrap()).unwrap();
+    let increment=fixture_backup(&store,&key,"afs-inc",&inc_job,&vos,None,false).unwrap();
+    let current=increment.id.as_str();
     assert_eq!(store.load(&key,current).unwrap().kind,BackupKind::Incremental);
     assert_eq!(store.load(&key,current).unwrap().parent_id.as_deref(),Some(id.as_str()));
     let restored=root.join("restored");
@@ -245,6 +264,7 @@ esac
             .env("PATH",format!("{}:{path}",fakedir.display()))
             .env("AFS_TEST_CELL",&cell)
             .env("AFS_TEST_FAIL_DUMP",if fail {"1"} else {"0"})
+            .env_remove("MULTI_BACKUP_AFS_VOLUME_SIGNED_CONFIG")
             .args(args).output().unwrap()
     };
     let job=json!({"id":"volume-job","cell":"example.org","volume":"user.original",
@@ -255,19 +275,17 @@ esac
         "--root",string(&storepath),"--identity",string(&key),
         "--label","virtual-afs","--json"];
     let result=exec(&backup_args,false);
-    assert!(result.status.success(),"full: {}",String::from_utf8_lossy(&result.stderr));
-    let fullid:Value=serde_json::from_slice(&result.stdout).unwrap();
-    let id=fullid["id"].as_str().unwrap().to_owned();
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("Signed AFS volume provision required"));
     let store=Store::open(&storepath,&key).unwrap();
+    assert!(store.list(&key).unwrap().is_empty());
+    let id=fixture_backup(&store,&key,"virtual-afs",&job,&vos,Some(&cell),false).unwrap().id;
     assert!(store.verify(&key,&id).unwrap().healthy);
     let mut incr=job.clone();
     incr["mode"]=json!({"kind":"incremental",
         "since":"11/15/2026 01:00","parent_backup_id":id});
     fs::write(&jobfile,serde_json::to_vec(&incr).unwrap()).unwrap();
-    let result=exec(&backup_args,false);
-    assert!(result.status.success(),"incremental: {}",String::from_utf8_lossy(&result.stderr));
-    let value:Value=serde_json::from_slice(&result.stdout).unwrap();
-    let current=value["id"].as_str().unwrap().to_owned();
+    let current=fixture_backup(&store,&key,"virtual-inc",&incr,&vos,Some(&cell),false).unwrap().id;
     assert!(store.verify(&key,&current).unwrap().healthy);
     let restore_args=["plugins","afs-restore-new","--target-json",string(&targetfile),
         "--root",string(&storepath),"--identity",string(&key),
@@ -289,7 +307,7 @@ esac
     assert_eq!(fs::read(cell.join("restored/production.volume.dat")).unwrap(),
         b"original-production");
     fs::write(&jobfile,serde_json::to_vec(&job).unwrap()).unwrap();
-    assert!(!exec(&backup_args,true).status.success());
+    assert!(fixture_backup(&store,&key,"failed",&job,&vos,Some(&cell),true).is_err());
     assert_eq!(store.list(&key).unwrap().len(),2);
     assert!(store.verify(&key,&id).unwrap().healthy);
     assert!(store.verify(&key,&current).unwrap().healthy);
