@@ -18,17 +18,27 @@ RAM="$W/ram"
 VIEW="$W/view"
 mkdir -m 700 "$RAM" "$VIEW"
 PID=
+# Read kernel mountinfo, not stat on a potentially disconnected FUSE mount.
+# Fixture paths are generated safe ASCII paths without whitespace.
+mounted_view(){
+ awk -v target="$VIEW" '$5==target {found=1} END{exit !found}' /proc/self/mountinfo
+}
 cleanup(){
  local rc=$?
  trap - EXIT
+ if test "$rc" != 0 && test -f "$W/fuse.log";then
+  cat "$W/fuse.log" >&2
+  awk -v target="$VIEW" '$5==target' /proc/self/mountinfo >&2
+ fi
  if test -n "$PID";then
   kill -TERM "$PID" 2>/dev/null || true
   for i in $(seq 1 150);do kill -0 "$PID" 2>/dev/null || break;sleep 0.1;done
   kill -KILL "$PID" 2>/dev/null || true
   wait "$PID" 2>/dev/null || true
  fi
- if mountpoint -q "$VIEW";then
+ if mounted_view;then
   timeout 10s fusermount3 -u "$VIEW" || { echo 'FUSE unmount failed; preserve disposable fixture' >&2;exit 1; }
+  if mounted_view;then echo "FUSE mount still present; preserve fixture" >&2;exit 1;fi
  fi
  if mountpoint -q "$RAM";then
   sudo umount "$RAM" || { echo 'RAM unmount failed; preserve disposable fixture' >&2;exit 1; }
@@ -69,11 +79,11 @@ rm "$RAM/source/unexpected"
 "$BIN" mount "$W/manifest.json" "$PIN" 60 > "$W/fuse.log" 2>&1 &
 PID=$!
 for i in $(seq 1 50);do
- if grep -q "mounted read-only" "$W/fuse.log" && mountpoint -q "$VIEW";then break;fi
+ if grep -q "mounted read-only" "$W/fuse.log" && mounted_view;then break;fi
  kill -0 "$PID" || { cat "$W/fuse.log";exit 1; }
  sleep 0.1
 done
-mountpoint -q "$VIEW"
+mounted_view
 grep -q "mounted read-only" "$W/fuse.log"
 if flock -xn "$RAM/source" true;then echo "FAIL shared view lease";exit 1;fi
 opts=$(findmnt -n -M "$VIEW" -o OPTIONS)
@@ -93,7 +103,7 @@ test "$(sha256sum "$RAM/source/object"|cut -d' ' -f1)" = "$EXPECTED"
 test ! -e "$RAM/source/new" && test ! -e "$RAM/source/renamed"
 kill -TERM "$PID"
 wait "$PID";PID=
-! mountpoint -q "$VIEW"
+! mounted_view
 grep -q "source unchanged" "$W/fuse.log"
 flock -xn "$RAM/source" true
 echo 'PASS genuine RAM cache publication and native owner-only read-only FUSE view; no live provider mount certification'
