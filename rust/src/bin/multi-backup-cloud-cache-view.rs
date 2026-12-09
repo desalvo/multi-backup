@@ -189,6 +189,60 @@ mod linux{
             "create_only_local":true,"ram_only":true,"source_modified":false}));
         Ok(())
     }
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Eviction{schema:u32,source:PathBuf,files:Vec<Entry>}
+    // This is an exact operator-authorized local cache purge, not a remote
+    // delete or an LRU policy. Verify all members before deleting any.
+    fn evict(e:Eviction,manifest:&Path)->Result<()>{
+        if unsafe{libc::geteuid()}==0||unsafe{libc::getuid()}!=unsafe{libc::geteuid()}||
+            e.schema!=1||!safe_path(&e.source)||!disjoint(manifest,&e.source)||
+            e.files.is_empty()||e.files.len()>MAX_FILES{return Err("Explicit non-root cache eviction manifest required".into());}
+        let mut names=BTreeSet::new();let mut total=0u64;
+        for f in &e.files{
+            if !component(&f.name)||!names.insert(&f.name)||f.bytes==0||f.bytes>MAX_FILE||!digest(&f.sha256){
+                return Err("Invalid cache eviction member pin".into());
+            }
+            total=total.checked_add(f.bytes).ok_or("Cache eviction byte overflow")?;
+            if total>MAX_BYTES{return Err("Cache eviction exceeds bound".into());}
+        }
+        let _parent=private_dir(e.source.parent().ok_or("Missing private cache parent")?)?;
+        let dir=private_dir(&e.source)?;
+        if unsafe{libc::flock(dir.as_raw_fd(),libc::LOCK_EX|libc::LOCK_NB)}!=0{
+            return Err("Cache eviction denied while writer or view active".into());
+        }
+        prove_ram(&e.source)?;
+        let m=Manifest{schema:1,source:e.source.clone(),mountpoint:e.source.clone(),files:e.files};
+        verify(&m,&dir)?;
+        let pinned=PathBuf::from(format!("/proc/self/fd/{}",dir.as_raw_fd()));
+        // Cooperative writers and mounts are excluded by the directory lease.
+        // Recheck identity and exact content immediately before each unlink;
+        // never recurse, follow links, evict unlisted files or retry silently.
+        let mut removed=0usize;
+        for entry in &m.files{
+            no_swap()?;
+            if identity(&private_dir(&m.source)?)?!=identity(&dir)?{return Err("Cache directory changed during eviction".into());}
+            let path=pinned.join(&entry.name);
+            let f=OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK|libc::O_CLOEXEC).open(&path)?;
+            let before=f.metadata()?;
+            if !before.is_file()||before.uid()!=unsafe{libc::geteuid()}||before.mode()&0o777!=0o400||
+                before.nlink()!=1||before.len()!=entry.bytes||identity(&f)?.2!=identity(&dir)?.2{
+                return Err("Unsafe cache eviction descriptor; inspect partially completed eviction".into());
+            }
+            multi_backup_core::https_object::pinned_copy(&f,std::io::sink(),entry.bytes,&entry.sha256)?;
+            if !stable(&before,&f.metadata()?)||!stable(&before,&fs::symlink_metadata(&path)?){
+                return Err("Cache eviction member changed; inspect remaining files".into());
+            }
+            fs::remove_file(&path)?;removed+=1;
+        }
+        dir.sync_all()?;
+        if fs::read_dir(&pinned)?.next().is_some()||identity(&private_dir(&m.source)?)?!=identity(&dir)?{
+            return Err("Cache eviction uncertain; inspect remaining local files".into());
+        }
+        println!("{}",serde_json::json!({"operation":"cloud-cache-evict-v1","files":removed,"bytes":total,
+            "remote_modified":false,"cache_empty":true}));
+        Ok(())
+    }
     #[derive(Debug,PartialEq,Eq)]
     struct Mount{id:u64,kind:String,source:String,options:String,super_options:String}
     fn parse_mount(raw:&str,path:&str)->Result<Option<Mount>>{
@@ -294,12 +348,14 @@ mod linux{
         let args:Vec<_>=std::env::args_os().skip(1).collect();
         let mount=args.len()==4&&args[0]=="mount";
         let assembly=args.len()==3&&args[0]=="assemble";
-        if !mount&&!assembly{return Err("Usage: multi-backup-cloud-cache-view mount MANIFEST SHA256 SECONDS | assemble MANIFEST SHA256".into());}
+        let eviction=args.len()==3&&args[0]=="evict";
+        if !mount&&!assembly&&!eviction{return Err("Usage: multi-backup-cloud-cache-view mount MANIFEST SHA256 SECONDS | assemble MANIFEST SHA256 | evict MANIFEST SHA256".into());}
         let manifest=PathBuf::from(&args[1]);let pin=args[2].to_str().ok_or("Invalid manifest digest")?;
         if !safe_path(&manifest)||manifest.canonicalize()?!=manifest||!digest(pin){return Err("Canonical exact private manifest required".into());}
         let raw=Zeroizing::new(protected_config::read_owner_only(&manifest,1024*1024)?);
         if hex::encode(Sha256::digest(raw.as_slice()))!=pin{return Err("View manifest digest differs".into());}
         if assembly{return assemble(&serde_json::from_slice(&raw)?,&manifest);}
+        if eviction{return evict(serde_json::from_slice(&raw)?,&manifest);}
         let seconds=args[3].to_str().ok_or("Invalid duration")?.parse::<u64>()?;
         let m:Manifest=serde_json::from_slice(&raw)?;
         execute(&m,&manifest,seconds)
