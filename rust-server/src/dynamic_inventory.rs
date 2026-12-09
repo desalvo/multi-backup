@@ -489,6 +489,8 @@ mod tests{
         assert_eq!(first["offset"],0);assert!(first.get("snapshot_sha256").is_none());
         let next:serde_json::Value=serde_json::from_slice(&browse_request(&task,base,Some(&page)).unwrap()).unwrap();
         assert_eq!(next["profile"],"/private/profile");assert_eq!(next["offset"],40);assert_eq!(next["snapshot_sha256"],"c".repeat(64));
+        let back:serde_json::Value=serde_json::from_slice(&browse_request(&task,base,Some(&BrowsePage{offset:0,snapshot_sha256:Some("c".repeat(64))})).unwrap()).unwrap();
+        assert_eq!(back["offset"],0);assert_eq!(back["snapshot_sha256"],"c".repeat(64));
         assert!(browse_request(&task,base,Some(&BrowsePage{offset:1,snapshot_sha256:None})).is_err());
         assert!(browse_request(&task,base,Some(&BrowsePage{offset:4097,snapshot_sha256:Some("c".repeat(64))})).is_err());
         assert!(browse_request(&task,base,Some(&BrowsePage{offset:1,snapshot_sha256:Some("z".repeat(64))})).is_err());
@@ -523,6 +525,41 @@ mod tests{
         assert!(validate_browse_graph(&file).is_err());
         let file:TaskFile=serde_json::from_value(json!({"schema":1,"tasks":{"a":make(Some("missing"),"1")}})).unwrap();
         assert!(validate_browse_graph(&file).is_err());
+    }
+    #[cfg(unix)]
+    #[test]fn provisioned_browse_graph_accepts_exact_links_and_rejects_tampering(){
+        use std::os::unix::fs::PermissionsExt;
+        let dir=tempfile::tempdir().unwrap();
+        let make=|id:&str,folder:&str,parent:Option<(&str,&str)>|{
+            let path=dir.path().join(format!("{id}.json"));
+            let body=serde_json::to_vec(&json!({"operation":"cloud-folder-browse-v1","profile":"/private/profile",
+                "limit":40,"confirm":format!("BROWSE-CLOUD:box:123:-:{folder}")})).unwrap();
+            std::fs::write(&path,&body).unwrap();
+            std::fs::set_permissions(&path,std::fs::Permissions::from_mode(0o600)).unwrap();
+            json!({"plugin":"box","role":"b-in","digest":"a".repeat(64),"request":path,
+                "request_sha256":hex::encode(Sha256::digest(&body)),"timeout_seconds":30,
+                "browse_pagination":true,"browse_parent":parent.map(|(task,folder)|json!({"task":task,"folder":folder}))})
+        };
+        let mut data=json!({"schema":1,"tasks":{"root":make("root","100",None),"child":make("child","101",Some(("root","101")))}});
+        let file:TaskFile=serde_json::from_value(data.clone()).unwrap();
+        assert!(validate_browse_graph(&file).is_ok());
+        let published=public_tasks(&file);
+        let rows=published.as_array().unwrap();
+        let child=rows.iter().find(|r|r["id"]=="child").unwrap();
+        assert_eq!(child["browse_parent"],json!({"task":"root","folder":"101"}));
+        assert!(!published.to_string().contains("/private/profile"));
+        assert!(!published.to_string().contains("child.json"));
+        let original=file.tasks["child"].revision("child");
+        data["tasks"]["child"]["browse_parent"]["folder"]=json!("102");
+        let bad:TaskFile=serde_json::from_value(data.clone()).unwrap();
+        assert_ne!(bad.tasks["child"].revision("child"),original);
+        assert!(validate_browse_graph(&bad).is_err());
+        data["tasks"]["child"]["browse_parent"]["folder"]=json!("101");
+        data["tasks"]["duplicate"]=make("duplicate","101",Some(("root","101")));
+        assert!(validate_browse_graph(&serde_json::from_value(data.clone()).unwrap()).is_err());
+        data["tasks"].as_object_mut().unwrap().remove("duplicate");
+        std::fs::write(dir.path().join("child.json"),b"tamper").unwrap();
+        assert!(validate_browse_graph(&serde_json::from_value(data).unwrap()).is_err());
     }
     #[test]fn task_config_pins_private_request_and_exposes_no_paths(){
         let dir=tempfile::tempdir().unwrap();
