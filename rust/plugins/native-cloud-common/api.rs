@@ -32,6 +32,11 @@ impl Config{
         let raw=Zeroizing::new(multi_backup_core::protected_config::read_owner_only(path,16384)?);
         let c:Self=serde_json::from_slice(&raw)?;c.check()?;c.module_bound()?;Ok(c)
     }
+    pub(crate) fn load_pinned(path:&Path,sha:&str)->Result<Self>{
+        let raw=Zeroizing::new(multi_backup_core::protected_config::read_owner_only(path,16384)?);
+        if hex::encode(Sha256::digest(raw.as_slice()))!=sha{return Err("Pinned cloud configuration digest differs".into());}
+        let c:Self=serde_json::from_slice(&raw)?;c.check()?;c.module_bound()?;Ok(c)
+    }
     fn check(&self)->Result<()>{
         if !matches!(self.provider.as_str(),"google-drive"|"onedrive"|"dropbox"|"box")||
             !(if self.provider=="dropbox"{self.principal_id.strip_prefix("dbid:").is_some_and(safe_id)&&self.parent_id.strip_prefix("id:").is_some_and(safe_id)}
@@ -676,6 +681,17 @@ fn read_exact(client:&Client,c:&Config,id:&str,version:&str,bytes:u64,sha:&str,l
     client.verify_folder(c,false)?;
     plan.finalizing();
     Ok(data)
+}
+/// Two independent fixed-endpoint transfers with external hash/version/size pins.
+pub(crate) fn ram_read(c:&Config,id:&str,version:&str,bytes:u64,sha:&str,rate:Option<u64>)->Result<Zeroizing<Vec<u8>>>{
+    let limits=ExecutionLimits{max_transfer_bytes_per_sec:rate,..Default::default()};limits.check_host()?;
+    let first=Client::connect(c)?;
+    let a=read_exact(&first,c,id,version,bytes,sha,&limits,MAX,Phase::SourceReadback)?;
+    drop(first);
+    let second=Client::connect(c)?;
+    let b=read_exact(&second,c,id,version,bytes,sha,&limits,MAX,Phase::SourceReadback)?;
+    if a.as_slice()!=b.as_slice(){return Err("Independent cloud file read differs".into());}
+    Ok(a)
 }
 /// Stream one pinned encrypted portable-bundle member into an internal stage.
 /// No raw explorer exposure, provider write, or unverified download.
