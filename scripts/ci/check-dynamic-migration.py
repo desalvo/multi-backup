@@ -340,6 +340,9 @@ def main():
     remote=(ROOT/"rust/src/remote_restore.rs").read_text()
     assert "MULTI_BACKUP_GITHUB_RESTORE_SIGNED_CONFIG" in remote and "dynamic_plugins::execute_local_pinned" in remote
     assert 'Command::new("gh")' not in remote and "archive_sha256" in (github/"adapter.rs").read_text()
+    assert "MULTI_BACKUP_DROPBOX_PAYLOAD_RESTORE_SIGNED_CONFIG" in remote
+    assert "MULTI_BACKUP_DROPBOX_WRITE_TOKEN" not in remote and "DropboxWriter" not in remote and "https://content.dropboxapi.com" not in remote
+    assert "dropbox-payload-restore-v1" in (ROOT/"rust/plugins/dropbox/src/archive_transfer.rs").read_text()
     assert "afs-volume-dump-v1" in (ROOT/"rust/plugins/afs/src/lib.rs").read_text()
     assert "MULTI_BACKUP_AFS_VOLUME_SIGNED_CONFIG" in (ROOT/"rust/src/afs_volume.rs").read_text()
     assert "publish_new(" in (ROOT/"rust/plugins/anti-ransomware-vault/src/adapter.rs").read_text()

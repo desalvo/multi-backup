@@ -1519,3 +1519,9 @@ Fixed runner-dependent PBS certificate CN using deterministic local FQDN and no 
 - Native AFS volume backup now signed B-In via explicit profile, actual root FID, numeric vos volume, fixed local existing-token job, byte budget, rate and worker deadline; preserve chunk manifest and integrity verification. Existing agent stream, SSH migration, historical archive and new-volume restore remain open. No write admission. Inventory 89/90 static-free, 280/284 admitted roles; no RC.
 - Audit caveat: separate historical Dropbox plaintext restore gateway still uses ambient write token (not the r507 raw explorer or r502 ciphertext archive paths); requires signed migration and inventory re-audit before claiming full independence.
 
+
+## r510 — close overlooked historical Dropbox plaintext restore gateway
+
+- Eliminate ambient DropboxWriter and old remote token API from core. Native CLI/desktop now use a fixed protected signed R-Out provision, exact account/folder/target, independent ciphertext and payload sizes/SHA256, no-swap RAM extraction, bounded 1 GiB nonempty plaintext and exclusive upload session with pinned revision readback. Vault identity must match pre-provisioned key. Historical ciphertext paths unaffected. Add negative role and ambient-token denial tests. Exact and real account acceptance pending.
+- Resolves the additional Dropbox bypass identified in r509 audit. Inventory remains 89/90 static-free, AFS only catalog bridge, 280/284 admitted roles. No RC; AFS legacy agent, archive and restore paths and four unadmitted write roles remain.
+

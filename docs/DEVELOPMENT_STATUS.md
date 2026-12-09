@@ -1,3 +1,8 @@
+## r510 — close overlooked historical Dropbox plaintext restore gateway
+
+- Eliminate ambient DropboxWriter and old remote token API from core. Native CLI/desktop now use a fixed protected signed R-Out provision, exact account/folder/target, independent ciphertext and payload sizes/SHA256, no-swap RAM extraction, bounded 1 GiB nonempty plaintext and exclusive upload session with pinned revision readback. Vault identity must match pre-provisioned key. Historical ciphertext paths unaffected. Add negative role and ambient-token denial tests. Exact and real account acceptance pending.
+- Resolves the additional Dropbox bypass identified in r509 audit. Inventory remains 89/90 static-free, AFS only catalog bridge, 280/284 admitted roles. No RC; AFS legacy agent, archive and restore paths and four unadmitted write roles remain.
+
 ## r509 — close GitHub native bridge; signed local AFS volume dump
 
 - r508 exact CI 34/34 successful. Route desktop and legacy private GitHub remote restore through fixed signed R-Out provision with independent ciphertext pin and staged verified copy, source/target/account pins and receipt validation. Vault memory must match pre-provisioned protected age key; no automatic export. Remove ambient gh and core remote Git execution; local Git fsck retained. GitHub static bridge classified retired, not live qualified. Exact-head tests pending.

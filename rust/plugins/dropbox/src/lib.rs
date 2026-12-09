@@ -25,7 +25,7 @@ fn execute(role:u32,body:&[u8])->Result<serde_json::Value,Box<dyn std::error::Er
     {
         let v:serde_json::Value=serde_json::from_slice(body)?;
         if v["operation"]=="dropbox-tree-backup-v1"{return recursive::run(role,body);}
-        if matches!(v["operation"].as_str(),Some("dropbox-archive-recover-v1"|"dropbox-archive-upload-v1")){return archive_transfer::run(role,body);}
+        if matches!(v["operation"].as_str(),Some("dropbox-archive-recover-v1"|"dropbox-archive-upload-v1"|"dropbox-payload-restore-v1")){return archive_transfer::run(role,body);}
     }
     adapter::execute(PROVIDER,role,body)
 }

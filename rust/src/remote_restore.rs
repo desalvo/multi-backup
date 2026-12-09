@@ -1,16 +1,8 @@
 //! Explicit, non-overwriting remote restoration from authentic age archives.
 //! No remote operation occurs during preview/list/verification; all remote
 //! writes are only reachable through dedicated user-requested CLI commands.
-use crate::archive;
 use serde_json::{json, Value};
-use std::{
-    fs::{self, File},
-    io::Read,
-    path::Path,
-    time::Duration,
-};
-use tempfile::TempDir;
-use ureq::{Agent};
+use std::{path::Path,time::Duration};
 
 pub type RestoreResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 fn err(message: &'static str) -> Box<dyn std::error::Error + Send + Sync> {
@@ -29,17 +21,6 @@ pub fn github_slug(slug: &str) -> RestoreResult<(&str, &str)> {
 enum Identity<'a> {
     File(&'a Path),
     Memory(&'a [u8]),
-}
-impl<'a> Identity<'a> {
-    fn extract(self, archive_path: &Path, destination: &Path) -> RestoreResult<()> {
-        match self {
-            Self::File(file) => { archive::extract(archive_path, file, destination)?; },
-            Self::Memory(secret) => {
-                archive::extract_from_memory(archive_path, secret, destination)?;
-            },
-        }
-        Ok(())
-    }
 }
 /// Fixed private R-Out provision shared by native CLI and desktop.
 /// No token is read by this broker and no decrypted key is written to disk.
@@ -97,73 +78,6 @@ fn dropbox_target(path: &str) -> RestoreResult<()> {
     }
     Ok(())
 }
-struct DropboxWriter {
-    agent: Agent,
-    token: String,
-}
-impl DropboxWriter {
-    fn new(expected_account:Option<&str>) -> RestoreResult<Self> {
-        let token = std::env::var("MULTI_BACKUP_DROPBOX_WRITE_TOKEN")?;
-        if token.len() < 12 || token.contains('\n') || token.contains('\r') {
-            return Err(err("Dropbox write token not provided"));
-        }
-        let result=Self {
-            agent: crate::http_tls::agent_builder()
-                .timeout_connect(Duration::from_secs(20))
-                .timeout_read(Duration::from_secs(180))
-                .timeout_write(Duration::from_secs(180))
-                .redirects(0).build(),
-            token,
-        };
-        if let Some(expected)=expected_account {
-            if expected.len()>254 || expected.is_empty() ||
-               expected.chars().any(|c|c=='\n'||c=='\r') {
-                return Err(err("Invalid Dropbox destination account"));
-            }
-            // This is the WRITE token, not the origin user's read token.
-            // Never infer the destination account from an archived manifest.
-            let response=result.agent.post("https://api.dropboxapi.com/2/users/get_current_account")
-                .set("Authorization",&format!("Bearer {}",result.token))
-                .set("Content-Type","application/json")
-                .send_json(json!({}))?;
-            let body:Value=response.into_json()?;
-            let actual_id=body["account_id"].as_str().unwrap_or("");
-            let actual_email=body["email"].as_str().unwrap_or("");
-            if !expected.eq_ignore_ascii_case(actual_id) &&
-               !expected.eq_ignore_ascii_case(actual_email) {
-                return Err(err("Dropbox write token is not authorized for the explicitly selected destination account"));
-            }
-        }
-        Ok(result)
-    }
-    fn upload(&self, name: &str, payload: &Value, bytes: &[u8]) -> RestoreResult<Value> {
-        if !["upload_session/start", "upload_session/append_v2",
-              "upload_session/finish"].contains(&name) {
-            return Err(err("Unauthorized Dropbox remote write operation"));
-        }
-        let url = format!("https://content.dropboxapi.com/2/files/{name}");
-        let response = self.agent.post(&url)
-            .set("Authorization", &format!("Bearer {}", self.token))
-            .set("Dropbox-API-Arg", &payload.to_string())
-            .set("Content-Type","application/octet-stream")
-            .send_bytes(bytes);
-        match response {
-            Ok(value) => {
-                let mut bytes = Vec::new();
-                value.into_reader().take(1024 * 1024).read_to_end(&mut bytes)?;
-                // Dropbox upload_session/append_v2 succeeds with an empty body.
-                let content: Value = if bytes.is_empty() { json!({}) }
-                    else { serde_json::from_slice(&bytes)? };
-                if !content.is_object() { return Err(err("Dropbox write was not acknowledged")); }
-                Ok(content)
-            },
-            Err(ureq::Error::Status(_, _)) => {
-                Err(err("Dropbox rejected the new-path upload; no overwrite permitted"))
-            },
-            Err(_) => Err(err("Dropbox upload network operation failed")),
-        }
-    }
-}
 pub fn dropbox_new_file(archive_path: &Path, identity: &Path,
                         target: &str) -> RestoreResult<Value> {
     dropbox_new_file_with(archive_path, Identity::File(identity), target,None)
@@ -180,58 +94,47 @@ pub fn dropbox_new_file_for_account_from_memory(archive_path:&Path,secret:&[u8],
                                     target:&str,target_account:&str)->RestoreResult<Value>{
     dropbox_new_file_with(archive_path,Identity::Memory(secret),target,Some(target_account))
 }
-fn dropbox_new_file_with(archive_path: &Path, identity: Identity<'_>,
-                        target: &str,expected_account:Option<&str>) -> RestoreResult<Value> {
+fn dropbox_new_file_with(archive_path:&Path,identity:Identity<'_>,target:&str,expected_account:Option<&str>)->RestoreResult<Value>{
+    use crate::{dynamic_plugins,dynamic_task::Role,protected_config};
+    use serde::Deserialize;
+    use std::path::PathBuf;
+    use zeroize::Zeroizing;
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct Provision{module_root:PathBuf,policy:PathBuf,host:PathBuf,module_digest:String,profile:PathBuf,
+        archive:PathBuf,archive_bytes:u64,archive_sha256:String,identity:PathBuf,remote_path:String,
+        account_id:String,bytes:u64,sha256:String,rate:Option<u64>,timeout_seconds:u64}
+    let path=std::env::var_os("MULTI_BACKUP_DROPBOX_PAYLOAD_RESTORE_SIGNED_CONFIG").ok_or("Signed Dropbox payload restore provision required; no static fallback")?;
+    let path=Path::new(&path);if !path.is_absolute()||path.canonicalize()?!=path{return Err(err("Canonical private Dropbox provision required"));}
+    let raw=Zeroizing::new(protected_config::read_owner_only(path,16384)?);
+    let p:Provision=serde_json::from_slice(&raw)?;
     dropbox_target(target)?;
-    let temp = TempDir::new()?;
-    let extracted = temp.path().join("decoded");
-    identity.extract(archive_path, &extracted)?;
-    let files = walkdir::WalkDir::new(&extracted).follow_links(false)
-        .into_iter().filter_map(Result::ok)
-        .filter(|e| e.file_type().is_file())
-        .map(|e| e.into_path()).collect::<Vec<_>>();
-    if files.len() != 1 ||
-       files[0].file_name().and_then(|s|s.to_str()) != Some("payload") {
-        return Err(err("Dropbox archive must contain exactly one payload file"));
+    if p.archive!=archive_path||p.remote_path!=target||expected_account.is_some_and(|s|s!=p.account_id)||
+        !p.account_id.starts_with("dbid:")||!(1..=1800).contains(&p.timeout_seconds)||
+        crate::cloud_drive::backup_digest(&p.archive_sha256)?!=p.archive_sha256||crate::cloud_drive::backup_digest(&p.sha256)?!=p.sha256{
+        return Err(err("Dropbox restore differs from approved exact provision"));
     }
-    let payload = &files[0];
-    let total = fs::metadata(payload)?.len();
-    let hash = crate::dropbox_hash::hash_file(payload)?;
-    let mut file = File::open(payload)?;
-    let writer = DropboxWriter::new(expected_account)?;
-    let chunk_size = 8 * 1024 * 1024;
-    let mut buffer = vec![0u8; chunk_size];
-    let first = file.read(&mut buffer)?;
-    let session = writer.upload("upload_session/start", &json!({"close":false}),
-                                &buffer[..first])?;
-    let session_id = session["session_id"].as_str()
-        .ok_or_else(|| err("Dropbox did not return a session id"))?;
-    let mut offset = first as u64;
-    while total.saturating_sub(offset) > chunk_size as u64 {
-        let n = file.read(&mut buffer)?;
-        if n == 0 { return Err(err("Restore input ended unexpectedly")); }
-        writer.upload("upload_session/append_v2",
-                      &json!({"cursor":{"session_id":session_id,"offset":offset},
-                              "close":false}), &buffer[..n])?;
-        offset = offset.checked_add(n as u64).ok_or_else(|| err("Upload size overflow"))?;
+    match identity{
+        Identity::File(file) if file==p.identity=>{},
+        Identity::Memory(secret)=>{
+            let key=Zeroizing::new(protected_config::read_owner_only(&p.identity,65536)?);
+            if key.as_slice()!=secret{return Err(err("Unlocked vault differs from provisioned recovery identity"));}
+        }
+        _=>return Err(err("Recovery identity differs from approved provision"))
     }
-    let mut last = Vec::with_capacity(chunk_size);
-    file.read_to_end(&mut last)?;
-    if offset.checked_add(last.len() as u64) != Some(total) {
-        return Err(err("Restore archive file changed during upload"));
+    let confirm=format!("NEW-DROPBOX-PAYLOAD:{}:{}:{}:{}",p.account_id,target,p.archive_sha256,p.sha256);
+    let req=json!({"operation":"dropbox-payload-restore-v1","profile":p.profile,"archive":archive_path,
+        "archive_bytes":p.archive_bytes,"archive_sha256":p.archive_sha256,"identity":p.identity,
+        "remote_path":target,"account_id":p.account_id,"bytes":p.bytes,"sha256":p.sha256,"rate":p.rate,"confirm":confirm});
+    let v=dynamic_plugins::execute_local_pinned(&p.module_root,&p.policy,"dropbox",Role::RestoreOutput,&p.host,
+        &serde_json::to_vec(&req)?,Duration::from_secs(p.timeout_seconds),&p.module_digest)?;
+    if v["plugin"]!="dropbox"||v["direction"]!="r-out"||v["operation"]!="dropbox-payload-restore-v1"||
+        v["account_id"]!=p.account_id||v["path"]!=target||v["archive_sha256"]!=p.archive_sha256||
+        v["bytes"].as_u64()!=Some(p.bytes)||v["sha256"]!=p.sha256||v["create_only"]!=true||
+        v["readback_verified"]!=true||v["plaintext_disk_spool"]!=false||
+        !v["id"].as_str().is_some_and(|s|!s.is_empty())||!v["rev"].as_str().is_some_and(|s|!s.is_empty()){
+        return Err(err("Signed Dropbox payload restore receipt mismatch; reconcile target"));
     }
-    let commit = json!({
-        "path":target,"mode":"add","autorename":false,
-        "strict_conflict":true,"mute":false
-    });
-    let answer = writer.upload("upload_session/finish",
-        &json!({"cursor":{"session_id":session_id,"offset":offset},
-                "commit":commit}), &last)?;
-    if answer["id"].as_str().is_none() ||
-       answer["content_hash"].as_str() != Some(hash.as_str()) {
-        return Err(err("Dropbox did not confirm the expected uploaded file integrity"));
-    }
-    Ok(answer)
+    Ok(v)
 }
 #[cfg(test)]
 mod tests {

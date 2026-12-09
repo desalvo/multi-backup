@@ -138,3 +138,11 @@ done
 
 # Historical raw explorer and portable gateway must not invoke any transport.
 bash scripts/ci/test-cloud-explorer-r218.sh
+
+# Historical plaintext payload restore is now signed-only as well.
+MB_TASK_ID=dropbox;MB_TASK_ROOT="$W/signed-dropbox"
+for role in b-in b-out r-in r-out;do
+ if mb_task "$role" '{"operation":"dropbox-payload-restore-v1"}' >/dev/null 2>&1;then echo 'FAIL incomplete signed payload restore';exit 1;fi
+done
+if env -u MULTI_BACKUP_DROPBOX_PAYLOAD_RESTORE_SIGNED_CONFIG MULTI_BACKUP_DROPBOX_WRITE_TOKEN=synthetic-not-a-token "$CLI" restore dropbox --archive "$W/missing.tar.gz.age" --identity "$W/missing-key" --path /new/payload --confirm CREATE-NEW > "$W/alias-out" 2> "$W/alias-error";then echo 'FAIL ambient Dropbox restore fallback';exit 1;fi
+grep -F 'Signed Dropbox payload restore provision required' "$W/alias-error" >/dev/null
