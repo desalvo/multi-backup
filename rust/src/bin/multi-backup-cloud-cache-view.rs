@@ -375,7 +375,7 @@ mod linux{
         }).collect()}
     }
     fn cache_lock(dir:&File,mode:libc::c_int)->Result<()>{
-        if unsafe{libc::flock(dir.as_raw_fd(),mode|libc::LOCK_NB)}!=0{return Err("Window cache lease unavailable".into());}
+        if unsafe{libc::flock(dir.as_raw_fd(),if mode==libc::LOCK_UN{mode}else{mode|libc::LOCK_NB})}!=0{return Err("Window cache lease unavailable".into());}
         Ok(())
     }
     fn window_run(p:&WindowPlan,manifest:&Path)->Result<()>{
@@ -740,6 +740,76 @@ mod linux{
             }).is_err());
             assert_eq!(denied_calls,1);assert!(!output.join("object").exists());
 
+        }
+        #[test]
+        #[ignore="requires explicit no-swap RAM filesystem fixture"]
+        fn real_ram_sparse_windows_lru_with_synthetic_dispatch(){
+            use std::os::unix::fs::PermissionsExt;
+            let root=PathBuf::from(std::env::var_os("MB_CLOUD_RAM_TEST_ROOT").expect("RAM fixture root"));
+            prove_ram(&root).unwrap();
+            let ram=tempfile::tempdir_in(&root).unwrap();let authority=tempfile::tempdir().unwrap();
+            let source=ram.path().join("segments");let output=ram.path().join("output");
+            for d in [&source,&output]{fs::create_dir(d).unwrap();fs::set_permissions(d,fs::Permissions::from_mode(0o700)).unwrap();}
+            let profile=authority.path().join("profile.json");let manifest=authority.path().join("plan.json");
+            let raw=serde_json::to_vec(&serde_json::json!({"provider":"box","access":"ram-read",
+                "ram_stage":source,"max_cache_bytes":3,"max_cache_files":1})).unwrap();
+            fs::write(&profile,&raw).unwrap();fs::set_permissions(&profile,fs::Permissions::from_mode(0o600)).unwrap();
+            fs::write(&manifest,b"synthetic test only").unwrap();
+            let hash=|data:&[u8]|hex::encode(Sha256::digest(data));
+            let base=100*1024*1024u64;
+            let mut p:WindowPlan=serde_json::from_value(serde_json::json!({"schema":1,"provider":"box",
+                "module_root":authority.path(),"policy":profile,"host":manifest,
+                "module_sha256":"a".repeat(64),"profile":profile,"profile_sha256":hash(&raw),
+                "principal_id":"123","drive_id":null,"parent_id":"456","id":"789","version":"1",
+                "timeout_seconds":60,"segment_timeout_seconds":10,"source":source,"output":output,
+                "object_bytes":base+100,"segments":[
+                    {"name":"first","offset":base,"bytes":3,"sha256":hash(b"abc")},
+                    {"name":"second","offset":base+3,"bytes":3,"sha256":hash(b"def")},
+                    {"name":"unused","offset":base+90,"bytes":3,"sha256":hash(b"xyz")}],
+                "windows":[{"name":"cross","offset":base+1,"bytes":4,"sha256":hash(b"bcde")},
+                           {"name":"hit","offset":base+4,"bytes":2,"sha256":hash(b"ef")},
+                           {"name":"refetch","offset":base,"bytes":1,"sha256":hash(b"a")}] })).unwrap();
+            assert!(windows_valid(&p));
+            assert_eq!(window_segments(&p,&p.windows[0]).unwrap(),vec![0,1]);
+            p.segments[1].offset+=1;assert!(!windows_valid(&p));p.segments[1].offset-=1;
+            p.windows[0].bytes=MAX_FILE+1;assert!(!windows_valid(&p));p.windows[0].bytes=4;
+            let mut requests=Vec::new();
+            windows_with(&p,&manifest,|request,timeout|{
+                assert!(!timeout.is_zero()&&timeout<=Duration::from_secs(10));
+                let r:serde_json::Value=serde_json::from_slice(request)?;
+                let offset=r["offset"].as_u64().unwrap();
+                requests.push(offset);
+                let bytes=if offset==base{b"abc"}else if offset==base+3{b"def"}else{panic!("unrequested segment fetched")};
+                let dest=PathBuf::from(r["destination"].as_str().unwrap());
+                let mut file=OpenOptions::new().write(true).create_new(true).mode(0o600).open(dest)?;
+                file.write_all(bytes)?;file.set_permissions(fs::Permissions::from_mode(0o400))?;drop(file);
+                Ok(serde_json::json!({"plugin":"box","direction":"b-in","operation":"cloud-file-ram-range-v1",
+                    "source_id":"789","source_version":"1","object_bytes":base+100,"offset":offset,"bytes":3,"sha256":hash(bytes),
+                    "whole_object_verified":false,"version_verified":true,"independent_readback":true,
+                    "remote_modified":false,"create_only_local":true,"ram_only":true,"owner_read_only":true}))
+            }).unwrap();
+            assert_eq!(requests,vec![base,base+3,base]);
+            assert_eq!(fs::read(output.join("cross")).unwrap(),b"bcde");
+            assert_eq!(fs::read(output.join("hit")).unwrap(),b"ef");
+            assert_eq!(fs::read(output.join("refetch")).unwrap(),b"a");
+            assert_eq!(fs::read_dir(&source).unwrap().count(),1);
+            assert!(source.join("first").is_file());assert!(!source.join("unused").exists());
+            assert!(windows_with(&p,&manifest,|_,_|panic!("nonempty cache must deny before dispatch")).is_err());
+        }
+        #[test]fn sparse_windows_reject_overlap_gap_and_overflow(){
+            let mut p:WindowPlan=serde_json::from_value(serde_json::json!({"schema":1,"provider":"box",
+                "module_root":"/private/modules","policy":"/private/policy.json","host":"/private/host",
+                "module_sha256":"a".repeat(64),"profile":"/private/profile.json","profile_sha256":"b".repeat(64),
+                "principal_id":"123","drive_id":null,"parent_id":"456","id":"789","version":"1",
+                "timeout_seconds":60,"segment_timeout_seconds":10,"source":"/ram/segments","output":"/ram/output",
+                "object_bytes":1000000000,"segments":[{"name":"first","offset":100,"bytes":3,"sha256":"c".repeat(64)},
+                {"name":"second","offset":103,"bytes":3,"sha256":"d".repeat(64)}],
+                "windows":[{"name":"cross","offset":101,"bytes":4,"sha256":"e".repeat(64)}]})).unwrap();
+            assert!(windows_valid(&p));
+            p.segments[1].offset=102;assert!(!windows_valid(&p));
+            p.segments[1].offset=104;assert!(!windows_valid(&p));
+            p.segments[1].offset=103;p.windows[0].offset=u64::MAX;assert!(!windows_valid(&p));
+            p.windows[0].offset=101;p.provider="icloud".into();assert!(!windows_valid(&p));
         }
         #[test]fn acquisition_requires_exact_scope_and_constructs_only_range_requests(){
             let mut p:FetchPlan=serde_json::from_value(serde_json::json!({"schema":1,"provider":"box",
