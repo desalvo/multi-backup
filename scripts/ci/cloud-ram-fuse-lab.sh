@@ -16,10 +16,15 @@ PID=
 cleanup(){
  local rc=$?
  trap - EXIT
- if mountpoint -q "$VIEW";then
-  fusermount3 -u "$VIEW" || { echo 'FUSE unmount failed; preserve disposable fixture' >&2;exit 1; }
+ if test -n "$PID";then
+  kill -TERM "$PID" 2>/dev/null || true
+  for i in $(seq 1 150);do kill -0 "$PID" 2>/dev/null || break;sleep 0.1;done
+  kill -KILL "$PID" 2>/dev/null || true
+  wait "$PID" 2>/dev/null || true
  fi
- if test -n "$PID";then kill "$PID" 2>/dev/null || true;wait "$PID" 2>/dev/null || true;fi
+ if mountpoint -q "$VIEW";then
+  timeout 10s fusermount3 -u "$VIEW" || { echo 'FUSE unmount failed; preserve disposable fixture' >&2;exit 1; }
+ fi
  if mountpoint -q "$RAM";then
   sudo umount "$RAM" || { echo 'RAM unmount failed; preserve disposable fixture' >&2;exit 1; }
  fi
@@ -34,19 +39,31 @@ cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-box \
  real_ram_cache_publication_and_fencing -- --ignored --test-threads=1
 cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-icloud \
  real_ram_cache_publication_and_fencing -- --ignored --test-threads=1
-# Real FUSE transport fixture, not a remote provider or an application mount.
+# Exercise the actual native cache view, not a direct bindfs command.
+cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view
+cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view
+BIN="$(realpath rust/target/debug/multi-backup-cloud-cache-view)"
 mkdir -m 700 "$RAM/source"
 printf '%s' 'independent RAM FUSE fixture' > "$RAM/source/object"
 chmod 400 "$RAM/source/object"
 EXPECTED=$(sha256sum "$RAM/source/object"|cut -d' ' -f1)
-bindfs -f -r --no-allow-other -o nodev,nosuid,noexec "$RAM/source" "$VIEW" > "$W/fuse.log" 2>&1 &
+BYTES=$(stat -c %s "$RAM/source/object")
+printf '{"schema":1,"source":"%s","mountpoint":"%s","files":[{"name":"object","bytes":%s,"sha256":"%s"}]}\n' "$RAM/source" "$VIEW" "$BYTES" "$EXPECTED" > "$W/manifest.json"
+PIN=$(sha256sum "$W/manifest.json"|cut -d' ' -f1)
+if "$BIN" mount "$W/manifest.json" "$(printf '%064d' 0)" 30;then echo 'FAIL manifest pin bypass';exit 1;fi
+printf x > "$RAM/source/unexpected";chmod 400 "$RAM/source/unexpected"
+if "$BIN" mount "$W/manifest.json" "$PIN" 30;then echo 'FAIL unexpected source file';exit 1;fi
+rm "$RAM/source/unexpected"
+"$BIN" mount "$W/manifest.json" "$PIN" 60 > "$W/fuse.log" 2>&1 &
 PID=$!
 for i in $(seq 1 50);do
- if mountpoint -q "$VIEW";then break;fi
+ if grep -q "mounted read-only" "$W/fuse.log" && mountpoint -q "$VIEW";then break;fi
  kill -0 "$PID" || { cat "$W/fuse.log";exit 1; }
  sleep 0.1
 done
 mountpoint -q "$VIEW"
+grep -q "mounted read-only" "$W/fuse.log"
+if flock -xn "$RAM/source" true;then echo "FAIL shared view lease";exit 1;fi
 opts=$(findmnt -n -M "$VIEW" -o OPTIONS)
 for opt in ro nodev nosuid noexec;do
  case ",$opts," in *",$opt,"*) ;; *) echo "Missing mount protection $opt";exit 1;;esac
@@ -59,7 +76,9 @@ if rm "$VIEW/object";then echo 'FAIL unlink';exit 1;fi
 if mv "$VIEW/object" "$VIEW/renamed";then echo 'FAIL rename';exit 1;fi
 test "$(sha256sum "$RAM/source/object"|cut -d' ' -f1)" = "$EXPECTED"
 test ! -e "$RAM/source/new" && test ! -e "$RAM/source/renamed"
-fusermount3 -u "$VIEW"
+kill -TERM "$PID"
 wait "$PID";PID=
 ! mountpoint -q "$VIEW"
-echo 'PASS genuine RAM cache publication and genuine owner-only read-only FUSE transport fixture; no remote mount certification'
+grep -q "source unchanged" "$W/fuse.log"
+flock -xn "$RAM/source" true
+echo 'PASS genuine RAM cache publication and native owner-only read-only FUSE view; no live provider mount certification'
