@@ -682,16 +682,22 @@ fn read_exact(client:&Client,c:&Config,id:&str,version:&str,bytes:u64,sha:&str,l
     plan.finalizing();
     Ok(data)
 }
-/// Two independent fixed-endpoint transfers with external hash/version/size pins.
-pub(crate) fn ram_read(c:&Config,id:&str,version:&str,bytes:u64,sha:&str,rate:Option<u64>)->Result<Zeroizing<Vec<u8>>>{
+/// One fresh fixed-endpoint stream with independent hash/version/size pins.
+pub(crate) fn ram_read_into(c:&Config,id:&str,version:&str,bytes:u64,sha:&str,
+    rate:Option<u64>,part:multi_backup_core::task_progress::Part,out:&mut dyn std::io::Write)->Result<()>{
+    if bytes==0||bytes>64*1024*1024||!version_token(version){return Err("Invalid pinned native RAM object size/version".into());}
+    let digest=multi_backup_core::cloud_drive::backup_digest(sha)?;
     let limits=ExecutionLimits{max_transfer_bytes_per_sec:rate,..Default::default()};limits.check_host()?;
-    let first=Client::connect(c)?;
-    let a=read_exact(&first,c,id,version,bytes,sha,&limits,MAX,Phase::SourceReadback)?;
-    drop(first);
-    let second=Client::connect(c)?;
-    let b=read_exact(&second,c,id,version,bytes,sha,&limits,MAX,Phase::SourceReadback)?;
-    if a.as_slice()!=b.as_slice(){return Err("Independent cloud file read differs".into());}
-    Ok(a)
+    let client=Client::connect(c)?;
+    client.verify_folder(c,false)?;
+    let (pin,v)=metadata(&client,c,id)?;
+    if pin.version!=version||pin.bytes!=bytes{return Err("Cloud version/size mismatch".into());}
+    let r=download(&client,c,id,&pin,&v)?;
+    multi_backup_core::https_object::pinned_copy(part.reader(ThrottledReader::new(r.into_reader(),limits)?),out,bytes,&digest)?;
+    let (after,_)=metadata(&client,c,id)?;
+    if after!=pin{return Err("Cloud object identity changed during streaming transfer".into());}
+    client.verify_folder(c,false)?;
+    Ok(())
 }
 /// Stream one pinned encrypted portable-bundle member into an internal stage.
 /// No raw explorer exposure, provider write, or unverified download.
