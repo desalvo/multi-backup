@@ -65,6 +65,7 @@ jobs:
               - 'scripts/ci/cluster-db-ha-live.sh'
             server:
               - 'rust-server/**'
+              - '.github/workflows/rust-focused.yml'
               - 'rust/src/cluster_*.rs'
               - 'scripts/ci/cluster-db-ha-live.sh'
               - 'rust/src/lib.rs'
