@@ -164,7 +164,7 @@ mod linux{
         let target_id=identity(&target)?;
         let fsname=format!("mb-cloud-view-{:016x}",rand::random::<u64>());
         let mut c=helper("/usr/bin/bindfs");
-        c.args(["-f","-r","--no-allow-other","-o",&format!("nodev,nosuid,noexec,fsname={fsname}")])
+        c.args(["-f","-r","--no-allow-other","-o",&format!("ro,nodev,nosuid,noexec,subtype=bindfs,fsname={fsname}")])
             .arg(&m.source).arg(&m.mountpoint).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
         unsafe{libc::signal(libc::SIGINT,stop as *const () as libc::sighandler_t);libc::signal(libc::SIGTERM,stop as *const () as libc::sighandler_t);}
         if identity(&private_dir(&m.mountpoint)?)?!=target_id||identity(&private_dir(&m.source)?)?!=identity(&source)?{
@@ -177,7 +177,7 @@ mod linux{
                 return Err("FUSE startup failed or timed out".into());
             }
             if let Some(mount)=mounted(&m.mountpoint)?{
-                if !ours(&mount,&view.source)||!protected(&mount){return Err("Unexpected FUSE identity or missing protection".into());}
+                if !ours(&mount,&view.source)||!protected(&mount){return Err(format!("Unexpected FUSE identity or missing protection: kind={}, source_matches={}, options={}, super_options={}",mount.kind,mount.source==view.source,mount.options,mount.super_options).into());}
                 break mount.id;
             }
             thread::sleep(Duration::from_millis(100));
