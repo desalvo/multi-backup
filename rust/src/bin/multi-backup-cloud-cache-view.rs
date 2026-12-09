@@ -122,14 +122,15 @@ mod linux{
     fn protected(m:&Mount)->bool{
         let opts:Vec<_>=m.options.split(',').chain(m.super_options.split(',')).collect();
         ["ro","nodev","nosuid","noexec"].iter().all(|s|m.options.split(',').any(|v|v==*s))&&
-            !opts.iter().any(|v|matches!(*v,"allow_other"|"allow_root"))
+            !opts.iter().any(|v|matches!(*v,"allow_other"|"allow_root"))&&
+            m.super_options.split(',').any(|v|v==format!("user_id={}",unsafe{libc::geteuid()}))
     }
-    struct View{child:Child,target:PathBuf,source:String}
+    struct View{child:Child,target:PathBuf,source:String,mount_id:Option<u64>}
     impl Drop for View{
         fn drop(&mut self){
             // Never unmount an unrelated filesystem and never use lazy/force.
             if let Ok(Some(m))=mounted(&self.target){
-                if ours(&m,&self.source){
+                if self.mount_id==Some(m.id)&&ours(&m,&self.source){
                     let mut cmd=helper("/usr/bin/fusermount3");cmd.arg("-u").arg(&self.target);
                     let _=operation_timeout::capture(cmd,10,1024);
                 }
@@ -162,21 +163,23 @@ mod linux{
             return Err("Exact empty unmounted private target required".into());
         }
         let target_id=identity(&target)?;
-        let fsname=format!("mb-cloud-view-{:016x}",rand::random::<u64>());
+        // bindfs 1.14.7 reports the canonical source path even with fsname set.
+        let source_name=m.source.to_str().ok_or("Invalid source path")?.to_owned();
         let mut c=helper("/usr/bin/bindfs");
-        c.args(["-f","-r","--no-allow-other","-o",&format!("ro,nodev,nosuid,noexec,subtype=bindfs,fsname={fsname}")])
+        c.args(["-f","-r","--no-allow-other","-o","ro,nodev,nosuid,noexec,subtype=bindfs"])
             .arg(&m.source).arg(&m.mountpoint).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
         unsafe{libc::signal(libc::SIGINT,stop as *const () as libc::sighandler_t);libc::signal(libc::SIGTERM,stop as *const () as libc::sighandler_t);}
         if identity(&private_dir(&m.mountpoint)?)?!=target_id||identity(&private_dir(&m.source)?)?!=identity(&source)?{
             return Err("Source or mountpoint changed before FUSE launch".into());
         }
-        let mut view=View{child:c.spawn()?,target:m.mountpoint.clone(),source:fsname};
+        let mut view=View{child:c.spawn()?,target:m.mountpoint.clone(),source:source_name,mount_id:None};
         let startup=Instant::now()+Duration::from_secs(10);
         let id=loop{
             if STOP.load(Ordering::Relaxed)||Instant::now()>=startup||view.child.try_wait()?.is_some(){
                 return Err("FUSE startup failed or timed out".into());
             }
             if let Some(mount)=mounted(&m.mountpoint)?{
+                if ours(&mount,&view.source){view.mount_id=Some(mount.id);}
                 if !ours(&mount,&view.source)||!protected(&mount){return Err(format!("Unexpected FUSE identity or missing protection: kind={}, source_matches={}, options={}, super_options={}",mount.kind,mount.source==view.source,mount.options,mount.super_options).into());}
                 break mount.id;
             }
@@ -222,10 +225,10 @@ mod linux{
             m.mountpoint="/private/view".into();m.files.push(Entry{name:"object".into(),bytes:1,sha256:"b".repeat(64)});assert!(!valid(&m));
         }
         #[test]fn mountinfo_requires_exact_identity_and_private_read_only_options(){
-            let raw="32 20 0:42 / /private/view ro,nosuid,nodev,noexec - fuse.bindfs mb-cloud-view-test ro,user_id=1000,group_id=1000\n";
-            let mount=parse_mount(raw,"/private/view").unwrap().unwrap();
-            assert!(ours(&mount,"mb-cloud-view-test"));assert!(protected(&mount));
-            assert!(!ours(&mount,"other"));assert!(parse_mount(raw,"/private/other").unwrap().is_none());
+            let raw=format!("32 20 0:42 / /private/view ro,nosuid,nodev,noexec - fuse.bindfs /private/ram ro,user_id={},group_id=1000\n",unsafe{libc::geteuid()});
+            let mount=parse_mount(&raw,"/private/view").unwrap().unwrap();
+            assert!(ours(&mount,"/private/ram"));assert!(protected(&mount));
+            assert!(!ours(&mount,"other"));assert!(parse_mount(&raw,"/private/other").unwrap().is_none());
             assert!(parse_mount(&format!("{raw}{raw}"),"/private/view").is_err());
             let mount=parse_mount(&raw.replace("group_id=1000","group_id=1000,allow_other"),"/private/view").unwrap().unwrap();
             assert!(!protected(&mount));
