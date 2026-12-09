@@ -50,10 +50,13 @@ fn previous_duration(root:&FsPath,task:&str,revision:&str)->Option<u64>{
 struct TaskFile{schema:u32,tasks:BTreeMap<String,Task>}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Task{plugin:String,role:String,digest:String,request:PathBuf,request_sha256:String,timeout_seconds:u64}
+struct Task{plugin:String,role:String,digest:String,request:PathBuf,request_sha256:String,timeout_seconds:u64,#[serde(default)]browse_pagination:bool}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Confirmation{confirm:String}
+pub struct Confirmation{confirm:String,#[serde(default)]page:Option<BrowsePage>}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BrowsePage{offset:u32,#[serde(default)]snapshot_sha256:Option<String>}
 fn token(s:&str)->bool{!s.is_empty()&&s.len()<=80&&s.bytes().all(|b|b.is_ascii_lowercase()||b.is_ascii_digit()||b==b'-')}
 fn digest(s:&str)->bool{s.len()==64&&s.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'))}
 fn canonical_file(p:&FsPath)->bool{
@@ -62,7 +65,8 @@ fn canonical_file(p:&FsPath)->bool{
 impl Task{
     fn valid(&self)->bool{
         token(&self.plugin)&&Role::parse(&self.role).is_some()&&digest(&self.digest)&&
-        digest(&self.request_sha256)&&self.request.is_absolute()&&(1..=1800).contains(&self.timeout_seconds)
+        digest(&self.request_sha256)&&self.request.is_absolute()&&(1..=1800).contains(&self.timeout_seconds)&&
+        (!self.browse_pagination||(self.role=="b-in"&&matches!(self.plugin.as_str(),"google-drive"|"onedrive"|"dropbox"|"box"|"icloud")))
     }
     // Bind confirmation to all executable inputs, including path and deadline.
     // The operator sees only this opaque revision, never the request SHA/path.
@@ -72,7 +76,9 @@ impl Task{
             self.request.as_os_str().as_encoded_bytes(),self.request_sha256.as_bytes()]{
             h.update((v.len() as u64).to_be_bytes());h.update(v);
         }
-        h.update(self.timeout_seconds.to_be_bytes());hex::encode(h.finalize())
+        h.update(self.timeout_seconds.to_be_bytes());
+        if self.browse_pagination{h.update(b"browse-pagination-v1");}
+        hex::encode(h.finalize())
     }
     fn request_bytes(&self)->Result<Zeroizing<Vec<u8>>>{
         if !canonical_file(&self.request){return Err("Invalid private task request".into());}
@@ -166,7 +172,7 @@ fn configure_tasks(clustered:bool)->Result<()>{
 fn public_tasks(tasks:&TaskFile)->serde_json::Value{
     let active=RUNNING.lock().ok().and_then(|r|r.as_ref().map(|v|(v.task.clone(),v.invocation.clone())));
     json!(tasks.tasks.iter().map(|(id,t)|json!({"id":id,"plugin":t.plugin,"role":t.role,
-        "digest":t.digest,"revision":t.revision(id),"timeout_seconds":t.timeout_seconds,
+        "digest":t.digest,"revision":t.revision(id),"timeout_seconds":t.timeout_seconds,"browse_pagination":t.browse_pagination,
         "active_invocation":active.as_ref().filter(|(task,_)|task==id).map(|(_,invocation)|invocation)})).collect::<Vec<_>>())
 }
 static REGISTRY:OnceLock<Registry>=OnceLock::new();
@@ -241,13 +247,35 @@ fn confirmed_task<'a>(file:&'a TaskFile,id:&str,confirmation:&str)->std::result:
     if confirmation!=format!("RUN:{id}:{revision}"){return Err(StatusCode::UNPROCESSABLE_ENTITY);}
     Ok((t,revision))
 }
-fn run_task(service:&TaskService,registry:&Registry,id:&str,confirmation:&str)->Result<serde_json::Value>{
-    if !token(id)||!canonical_file(&service.host){return Err("Invalid configured task".into());}
-    let file=load_tasks(&service.config)?;
-    let (t,_)=confirmed_task(&file,id,confirmation).map_err(|_|"Task not provisioned or revision confirmation mismatch")?;
-    let request=t.request_bytes()?;
+// The only browser-derived request fields are a bounded page offset and
+// metadata digest. They cannot select a provider, credential, path, operation,
+// role, target or timeout. All executable authority remains operator-pinned.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BrowseBase{operation:String,profile:PathBuf,limit:u32,confirm:String}
+fn browse_request(task:&Task,raw:&[u8],page:Option<&BrowsePage>)->Result<Zeroizing<Vec<u8>>>{
+    if !task.browse_pagination{
+        if page.is_some(){return Err("Pagination not provisioned".into());}
+        return Ok(Zeroizing::new(raw.to_vec()));
+    }
+    if !task.valid(){return Err("Invalid browse task role/provider".into());}
+    let base:BrowseBase=serde_json::from_slice(raw)?;
+    if base.operation!="cloud-folder-browse-v1"||!base.profile.is_absolute()||!(1..=40).contains(&base.limit)||base.confirm.is_empty()||base.confirm.len()>2048{
+        return Err("Invalid operator-pinned browse template".into());
+    }
+    let (offset,pin)=page.map(|p|(p.offset,p.snapshot_sha256.as_deref())).unwrap_or((0,None));
+    if offset>4096||(offset>0&&pin.is_none())||(offset==0&&pin.is_some())||pin.is_some_and(|p|!digest(p)){
+        return Err("Invalid browse page or snapshot pin".into());
+    }
+    let mut body=json!({"operation":base.operation,"profile":base.profile,"limit":base.limit,"confirm":base.confirm,"offset":offset});
+    if let Some(pin)=pin{body["snapshot_sha256"]=json!(pin);}
+    let bytes=Zeroizing::new(serde_json::to_vec(&body)?);
+    if bytes.len()>MAX_REQUEST{return Err("Derived browse request exceeds worker bound".into());}Ok(bytes)
+}
+fn run_task(service:&TaskService,registry:&Registry,t:&Task,request:&[u8])->Result<serde_json::Value>{
+    if !canonical_file(&service.host){return Err("Invalid configured task host".into());}
     registry.execute_pinned(&t.plugin,Role::parse(&t.role).ok_or("Invalid role")?,&service.host,
-        &request,Duration::from_secs(t.timeout_seconds),&t.digest)
+        request,Duration::from_secs(t.timeout_seconds),&t.digest)
 }
 pub async fn run(State(state):State<AppState>,headers:HeaderMap,Path(id):Path<String>,Json(body):Json<Confirmation>)->Response{
     let Some((_,actor))=session(&headers,&state.0).await else{return secure_headers(StatusCode::UNAUTHORIZED)};
@@ -285,7 +313,10 @@ pub async fn run(State(state):State<AppState>,headers:HeaderMap,Path(id):Path<St
                 return (status,None);
             }
         };
-        let estimate=previous_duration(&service.journal,&id,&revision);
+        let Ok(raw)=task.request_bytes() else{return (StatusCode::UNPROCESSABLE_ENTITY,None);};
+        let Ok(request)=browse_request(task,&raw,body.page.as_ref()) else{return (StatusCode::UNPROCESSABLE_ENTITY,None);};
+        // Different pages are not comparable historical work estimates.
+        let estimate=if task.browse_pagination{None}else{previous_duration(&service.journal,&id,&revision)};
         if journal_begin(&service.journal,&job,&id,&revision).is_err(){return (StatusCode::SERVICE_UNAVAILABLE,None);}
         let started=Instant::now();
         let telemetry=multi_backup_core::task_progress::Shared::default();
@@ -294,7 +325,7 @@ pub async fn run(State(state):State<AppState>,headers:HeaderMap,Path(id):Path<St
             *running=Some(Running{invocation:job.clone(),task:id.clone(),started,timeout:task.timeout_seconds,estimate,telemetry:telemetry.clone()});
         }
         let _running=RunningGuard;
-        let result=multi_backup_core::task_progress::scope(telemetry,||run_task(service,registry,&id,&body.confirm));
+        let result=multi_backup_core::task_progress::scope(telemetry,||run_task(service,registry,task,&request));
         let saved=journal_finish(&service.journal,&job,result.is_ok(),started.elapsed().as_secs().max(1));
         audit_actor(&state.0,if result.is_ok(){"external_plugin_task_succeeded"}else{"external_plugin_task_failed"},&actor.user);
         if saved.is_err(){return (StatusCode::SERVICE_UNAVAILABLE,None);}
@@ -375,6 +406,24 @@ mod tests{
         assert!(progress(20,Some(20),60)["eta_seconds"].is_null());
         assert!(progress(70,None,60)["progress_percent"].is_null());
         assert_eq!(progress(70,None,60)["timeout_remaining_seconds"],0);
+    }
+    #[test]fn signed_browse_page_cannot_change_operator_authority(){
+        let mut task:Task=serde_json::from_value(json!({"plugin":"box","role":"b-in","digest":"a".repeat(64),
+            "request":"/private/request","request_sha256":"b".repeat(64),"timeout_seconds":30})).unwrap();
+        let base=br#"{"operation":"cloud-folder-browse-v1","profile":"/private/profile","limit":40,"confirm":"BROWSE-CLOUD:box:123:-:456"}"#;
+        let page=BrowsePage{offset:40,snapshot_sha256:Some("c".repeat(64))};
+        assert!(browse_request(&task,base,Some(&page)).is_err());
+        let old=task.revision("browse");task.browse_pagination=true;assert_ne!(old,task.revision("browse"));
+        let first:serde_json::Value=serde_json::from_slice(&browse_request(&task,base,None).unwrap()).unwrap();
+        assert_eq!(first["offset"],0);assert!(first.get("snapshot_sha256").is_none());
+        let next:serde_json::Value=serde_json::from_slice(&browse_request(&task,base,Some(&page)).unwrap()).unwrap();
+        assert_eq!(next["profile"],"/private/profile");assert_eq!(next["offset"],40);assert_eq!(next["snapshot_sha256"],"c".repeat(64));
+        assert!(browse_request(&task,base,Some(&BrowsePage{offset:1,snapshot_sha256:None})).is_err());
+        assert!(browse_request(&task,base,Some(&BrowsePage{offset:4097,snapshot_sha256:Some("c".repeat(64))})).is_err());
+        assert!(browse_request(&task,base,Some(&BrowsePage{offset:1,snapshot_sha256:Some("z".repeat(64))})).is_err());
+        assert!(browse_request(&task,br#"{"operation":"cloud-folder-browse-v1","profile":"/private/profile","limit":40,"confirm":"x","offset":0}"#,None).is_err());
+        assert!(serde_json::from_str::<Confirmation>(r#"{"confirm":"x","page":{"offset":1,"profile":"/other"}}"#).is_err());
+        task.role="r-out".into();assert!(browse_request(&task,base,None).is_err());
     }
     #[test]fn task_config_pins_private_request_and_exposes_no_paths(){
         let dir=tempfile::tempdir().unwrap();
