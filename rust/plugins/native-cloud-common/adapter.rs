@@ -126,16 +126,16 @@ mod linux{
         }else{work(None)}
     }
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
-    struct Browse{operation:String,profile:PathBuf,limit:u32,confirm:String}
+    struct Browse{operation:String,profile:PathBuf,limit:u32,confirm:String,#[serde(default)]offset:Option<usize>,#[serde(default)]snapshot_sha256:Option<String>}
     fn browse_scope(role:u32,r:&Browse)->Result<()>{
-        if role!=1||r.operation!="cloud-folder-browse-v1"||!(1..=40).contains(&r.limit){
+        if role!=1||r.operation!="cloud-folder-browse-v1"||!(1..=40).contains(&r.limit)||r.offset.is_some_and(|o|o>4096||(o>0&&r.snapshot_sha256.is_none()))||(r.snapshot_sha256.is_some()&&r.offset.is_none())||r.snapshot_sha256.as_deref().is_some_and(|p|p.len()!=64||!p.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'))){
             return Err("Bounded B-In cloud browse required".into());
         }Ok(())
     }
     fn browse_task(id:&str,role:u32,body:&[u8])->Result<Value>{
         let r:Browse=serde_json::from_slice(body)?;browse_scope(role,&r)?;
         let p=profile(id,&r.profile,"browse-read",&[])?;
-        n::signed_browse(p,r.limit,&r.confirm)
+        match r.offset{Some(offset)=>n::signed_browse_snapshot(p,r.limit,&r.confirm,offset,r.snapshot_sha256.as_deref()),None=>n::signed_browse(p,r.limit,&r.confirm)}
     }
     pub fn run(id:&str,role:u32,body:&[u8])->Result<Value>{
         let envelope:Value=serde_json::from_slice(body)?;
@@ -181,10 +181,14 @@ mod linux{
     #[cfg(test)]mod tests{
         use super::*;
         #[test]fn browse_scope_requires_read_role_and_bounded_page(){
-            let mut r=Browse{operation:"cloud-folder-browse-v1".into(),profile:"/missing".into(),limit:40,confirm:"wrong".into()};
+            let mut r=Browse{operation:"cloud-folder-browse-v1".into(),profile:"/missing".into(),limit:40,confirm:"wrong".into(),offset:None,snapshot_sha256:None};
             assert!(browse_scope(1,&r).is_ok());
             for role in [0,2,3,4,5]{assert!(browse_scope(role,&r).is_err());}
             r.limit=41;assert!(browse_scope(1,&r).is_err());r.limit=0;assert!(browse_scope(1,&r).is_err());
+            r.limit=40;r.offset=Some(0);assert!(browse_scope(1,&r).is_ok());
+            r.offset=Some(1);assert!(browse_scope(1,&r).is_err());r.snapshot_sha256=Some("a".repeat(64));assert!(browse_scope(1,&r).is_ok());
+            r.offset=Some(4097);assert!(browse_scope(1,&r).is_err());r.offset=None;assert!(browse_scope(1,&r).is_err());
+            r.offset=Some(1);r.snapshot_sha256=Some("z".repeat(64));assert!(browse_scope(1,&r).is_err());
         }
         #[test]fn portable_scope_rejects_wrong_role_budget_and_duplicate_object(){
             let mut v=json!({"operation":"cloud-portable-inspect-v1","profile":"/missing/profile","identity":"/missing/key",
