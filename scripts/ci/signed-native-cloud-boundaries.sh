@@ -206,3 +206,37 @@ for id in google-drive onedrive dropbox box icloud;do
  grep -F 'Explicit local cloud RAM-read authority required' "$W/error"
 done
 echo 'PASS five signed RAM-read capability and malformed request denial; no positive provider or mount claim'
+
+
+# Signed range operation must not inherit ordinary B-In or service authority.
+# Invalid size/offset/hash or arbitrary URL must fail before remote access.
+for id in google-drive onedrive dropbox box icloud;do
+ MB_TASK_ID="$id"; MB_TASK_ROOT="$W/signed-$id"
+ payload='{"operation":"cloud-file-ram-range-v1"}'
+ if mb_task b-in "$payload" > "$W/out" 2> "$W/error";then exit 1;fi
+ if test "$id" = icloud;then
+  grep -F 'Native range provider not admitted' "$W/error"
+ else
+  grep -F 'Explicit local cloud RAM-read authority required' "$W/error"
+ fi
+ cp "$MB_TASK_ROOT/policy.json" "$W/range-original"
+ jq --arg id "$id" '.approved[$id].roles += ["b-in-ram-read"]' "$W/range-original" > "$MB_TASK_ROOT/policy.json"
+ if mb_task b-in "$payload" > "$W/out" 2> "$W/error";then exit 1;fi
+ if test "$id" = icloud;then
+  grep -F 'Native range provider not admitted' "$W/error"
+ else
+  if grep -F 'Explicit local cloud RAM-read authority required' "$W/error";then exit 1;fi
+  for role in b-out r-in r-out;do
+   if mb_task "$role" "$payload" > "$W/out" 2> "$W/error";then exit 1;fi
+   grep -F 'Explicit local cloud RAM-read authority required' "$W/error"
+  done
+  for offset in 100 101;do
+   invalid=$(jq -n --arg p "$W/missing" --arg d "$W/never-range" --argjson o "$offset" \
+     '{operation:"cloud-file-ram-range-v1",profile:$p,id:"123",version:"1",object_bytes:100,offset:$o,bytes:1,sha256:("a"*64),destination:$d,confirm:"wrong"}')
+   if mb_task b-in "$invalid" > "$W/out" 2> "$W/error";then exit 1;fi
+   test ! -e "$W/never-range"
+  done
+ fi
+ cp "$W/range-original" "$MB_TASK_ROOT/policy.json"
+done
+echo 'PASS signed native range authority, unsupported provider and bounds denial; no positive provider claim'
