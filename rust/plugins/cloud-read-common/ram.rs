@@ -6,6 +6,14 @@ use std::{fs::{self,File,OpenOptions},io::{Read,Write,Seek,SeekFrom},
 use sha2::{Digest,Sha256};
 use zeroize::Zeroizing;
 const MAX:u64=8*1024*1024;
+pub(crate) const DEFAULT_CACHE_BYTES:u64=64*1024*1024;
+pub(crate) const DEFAULT_CACHE_FILES:usize=128;
+const MAX_CACHE_BYTES:u64=512*1024*1024;
+const MAX_CACHE_FILES:usize=4096;
+fn valid_name(name:&str)->bool{
+    !name.is_empty()&&name.len()<=160&&name!="."&&name!=".."&&!name.starts_with(".mb-cloud-read-")&&
+        name.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'_'|b'-'|b'.'))
+}
 pub(crate) fn pin(bytes:u64,sha:&str)->Result<()>{
     if bytes==0||bytes>MAX||sha.len()!=64||!sha.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f')){
         return Err("Explicit nonempty bounded file and lowercase independent SHA256 required".into());
@@ -25,13 +33,22 @@ fn host_guard()->Result<()>{
         return Err("Unable to disable worker core dumps".into());
     }Ok(())
 }
-pub(crate) struct Stage{path:PathBuf,dir:File,identity:(u64,u64)}
+pub(crate) struct Stage{path:PathBuf,dir:File,identity:(u64,u64),max_bytes:u64,max_files:usize}
 impl Stage{
-    pub(crate) fn open(path:&Path,proof:impl Fn(&Path)->Result<(u64,u64)>)->Result<Self>{
+    pub(crate) fn open(path:&Path,max_bytes:u64,max_files:usize,proof:impl Fn(&Path)->Result<(u64,u64)>)->Result<Self>{
+        if !(1..=MAX_CACHE_BYTES).contains(&max_bytes)||!(1..=MAX_CACHE_FILES).contains(&max_files){
+            return Err("Invalid bounded RAM cache budget".into());
+        }
         host_guard()?;
         let identity=proof(path)?;
         let dir=OpenOptions::new().read(true).custom_flags(libc::O_DIRECTORY|libc::O_NOFOLLOW|libc::O_CLOEXEC).open(path)?;
-        let s=Self{path:path.to_owned(),dir,identity};s.check(&proof)?;Ok(s)
+        let s=Self{path:path.to_owned(),dir,identity,max_bytes,max_files};
+        // Serialize budget admission and publication across provider processes
+        // that share this exact directory. No lock file or indefinite wait.
+        if unsafe{libc::flock(s.dir.as_raw_fd(),libc::LOCK_EX|libc::LOCK_NB)}!=0{
+            return Err("RAM cache busy or exclusive lease unavailable".into());
+        }
+        s.check(&proof)?;Ok(s)
     }
     fn check(&self,proof:impl Fn(&Path)->Result<(u64,u64)>)->Result<()>{
         host_guard()?;
@@ -43,10 +60,33 @@ impl Stage{
         Ok(())
     }
     fn fd_path(&self)->PathBuf{PathBuf::from(format!("/proc/self/fd/{}",self.dir.as_raw_fd()))}
+    fn usage(&self)->Result<(u64,usize)>{
+        let mut bytes=0u64;let mut files=0usize;
+        for entry in fs::read_dir(self.fd_path())?{
+            let entry=entry?;let name=entry.file_name();
+            if !name.to_str().is_some_and(valid_name){return Err("Unknown or incomplete RAM cache member; inspect before reuse".into());}
+            let m=fs::symlink_metadata(entry.path())?;
+            if !m.is_file()||m.uid()!=unsafe{libc::geteuid()}||m.mode()&0o777!=0o400||
+                m.dev()!=self.identity.0||m.nlink()!=1||m.len()==0||m.len()>MAX{
+                return Err("Unexpected RAM cache member; inspect before reuse".into());
+            }
+            bytes=bytes.checked_add(m.len()).ok_or("RAM cache size overflow")?;
+            files+=1;
+            if bytes>self.max_bytes||files>self.max_files{return Err("Existing RAM cache exceeds configured budget".into());}
+        }
+        Ok((bytes,files))
+    }
+    pub(crate) fn reserve(&self,dest:&Path,bytes:u64)->Result<()>{
+        self.target(dest)?;
+        let (used,files)=self.usage()?;
+        if bytes==0||bytes>MAX||used.checked_add(bytes).is_none_or(|n|n>self.max_bytes)||files>=self.max_files{
+            return Err("RAM cache capacity exhausted; explicit owner cleanup required".into());
+        }
+        Ok(())
+    }
     pub(crate) fn target(&self,dest:&Path)->Result<PathBuf>{
         let name=dest.file_name().and_then(|v|v.to_str()).ok_or("Missing materialization name")?;
-        if dest.parent()!=Some(self.path.as_path())||name.len()>160||name=="."||name==".."||
-            !name.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'_'|b'-'|b'.')){
+        if dest.parent()!=Some(self.path.as_path())||!valid_name(name){
             return Err("Exact direct child of private RAM stage required".into());
         }
         let target=self.fd_path().join(name);
@@ -58,6 +98,7 @@ impl Stage{
     pub(crate) fn publish(&self,dest:&Path,data:&[u8],bytes:u64,sha:&str,proof:impl Fn(&Path)->Result<(u64,u64)>)->Result<()>{
         pin(bytes,sha)?;self.check(&proof)?;
         if data.len() as u64!=bytes||hex::encode(Sha256::digest(data))!=sha{return Err("Materialization digest mismatch".into());}
+        self.reserve(dest,bytes)?;
         let target=self.target(dest)?;
         let mut file=tempfile::Builder::new().prefix(".mb-cloud-read-").tempfile_in(self.fd_path())?;
         let mut f=file.as_file_mut();f.write_all(data)?;f.sync_all()?;
@@ -83,6 +124,10 @@ impl Stage{
 }
 #[cfg(test)]mod tests{
     use super::*;
+    #[test]fn names_reserve_internal_staging_prefix(){
+        for name in ["",".","..","../x",".mb-cloud-read-abc","x/y"]{assert!(!valid_name(name));}
+        assert!(valid_name("object.bin"));
+    }
     #[test]fn pins_are_bounded_and_canonical(){
         assert!(pin(1,&"a".repeat(64)).is_ok());
         assert!(pin(0,&"a".repeat(64)).is_err());
