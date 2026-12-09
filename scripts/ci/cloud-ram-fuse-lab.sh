@@ -2,12 +2,17 @@
 # Disposable CI-only Linux real RAM and FUSE fixture. No remote accounts.
 set -Eeuo pipefail
 umask 077
-test "$(id -u)" != 0
-test "$MB_CLOUD_RAM_LAB_APPROVAL" = DISPOSABLE-RAM-FUSE-LAB
-test "$(wc -l < /proc/swaps)" = 1
-command -v bindfs >/dev/null
-command -v fusermount3 >/dev/null
-test -c /dev/fuse
+die(){ echo "RAM/FUSE preflight: $*" >&2;exit 1; }
+test "$(id -u)" != 0 || die 'non-root test user required'
+test "$MB_CLOUD_RAM_LAB_APPROVAL" = DISPOSABLE-RAM-FUSE-LAB || die 'disposable lab approval missing'
+uname -r
+if test "$(wc -l < /proc/swaps)" != 1;then
+ die 'active swap; prepare a dedicated disposable no-swap runner before starting this lab'
+fi
+command -v bindfs >/dev/null || die 'bindfs unavailable'
+command -v fusermount3 >/dev/null || die 'fusermount3 unavailable'
+test -c /dev/fuse || die '/dev/fuse unavailable'
+echo 'RAM/FUSE preflight passed'
 W=$(mktemp -d /tmp/mb-cloud-ram-lab.XXXXXXXX)
 RAM="$W/ram"
 VIEW="$W/view"
