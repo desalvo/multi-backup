@@ -391,14 +391,30 @@ mod task_input_tests{
 /// until process-tree cancellation and filesystem isolation are qualified.
 pub fn execute_local(root:&Path,policy_path:&Path,plugin:&str,role:crate::dynamic_task::Role,
     host:&Path,request:&[u8],timeout:Duration)->Result<serde_json::Value>{
-    execute_local_inner(root,policy_path,plugin,role,host,request,timeout,None,None)
+    execute_local_inner(root,policy_path,plugin,role,host,request,timeout,None,None,false)
 }
 /// Admission pin for preconfigured service tasks. Verify inside the package
 /// lease, not against a stale discovery snapshot or before acquiring a lease.
 pub fn execute_local_pinned(root:&Path,policy_path:&Path,plugin:&str,role:crate::dynamic_task::Role,
     host:&Path,request:&[u8],timeout:Duration,expected_digest:&str)->Result<serde_json::Value>{
     if !hex_digest(expected_digest){return Err("Invalid exact task module digest".into());}
-    execute_local_inner(root,policy_path,plugin,role,host,request,timeout,Some(expected_digest),None)
+    execute_local_inner(root,policy_path,plugin,role,host,request,timeout,Some(expected_digest),None,true)
+}
+/// Explicit local cloud range coordinator admission. Pin the module digest
+/// inside the existing package lease, without granting service-pinned access.
+/// This narrow entry point cannot execute any write or arbitrary operation.
+pub fn execute_local_cloud_range(root:&Path,policy_path:&Path,plugin:&str,host:&Path,
+    request:&[u8],timeout:Duration,expected_digest:&str)->Result<serde_json::Value>{
+    if !hex_digest(expected_digest)||!matches!(plugin,"google-drive"|"onedrive"|"dropbox"|"box")||
+        request.is_empty()||request.len()>crate::dynamic_task::MAX_REQUEST{
+        return Err("Invalid exact local cloud range admission".into());
+    }
+    let body:serde_json::Value=serde_json::from_slice(request)?;
+    if body["operation"]!="cloud-file-ram-range-v1"{
+        return Err("Only exact local cloud range operation admitted".into());
+    }
+    execute_local_inner(root,policy_path,plugin,crate::dynamic_task::Role::BackupInput,host,request,timeout,
+        Some(expected_digest),None,false)
 }
 /// Local interactive tree backup with an independently pinned mount profile.
 /// The desktop and other local administrative callers must not execute a
@@ -472,11 +488,11 @@ pub fn execute_local_guarded(root:&Path,policy_path:&Path,plugin:&str,host:&Path
         return Err("Invalid guarded mounted task admission".into());
     }
     execute_local_inner(root,policy_path,plugin,crate::dynamic_task::Role::BackupInput,host,request,timeout,
-        Some(expected_digest),Some((checkpoint_seconds,authority)))
+        Some(expected_digest),Some((checkpoint_seconds,authority)),true)
 }
 fn execute_local_inner(root:&Path,policy_path:&Path,plugin:&str,role:crate::dynamic_task::Role,
     host:&Path,request:&[u8],timeout:Duration,expected_digest:Option<&str>,
-    guard:Option<(u64,crate::lease_checkpoint::Authority)>)->Result<serde_json::Value>{
+    guard:Option<(u64,crate::lease_checkpoint::Authority)>,service_pinned:bool)->Result<serde_json::Value>{
     use crate::plugin_diagnostics::{observe,record,Phase,Outcome};
     if !cfg!(target_os="linux"){return Err("Dynamic task execution currently requires Linux".into());}
     if request.is_empty()||request.len()>crate::dynamic_task::MAX_REQUEST||
@@ -500,7 +516,7 @@ fn execute_local_inner(root:&Path,policy_path:&Path,plugin:&str,role:crate::dyna
     // Read policy from disk for every task; never treat discovery as admission.
     let policy=Policy::load(policy_path)?;
     let module=observe(Phase::Authorization,Some(plugin),||verify(root,plugin,&policy))?;
-    policy.authorize_operation(plugin,role,request,expected_digest.is_some())?;
+    policy.authorize_operation(plugin,role,request,service_pinned)?;
     if expected_digest.is_some_and(|expected|expected!=module.installed.manifest.sha256.as_str()){
         return Err("Approved module differs from pinned task digest".into());
     }
@@ -522,7 +538,7 @@ fn execute_local_inner(root:&Path,policy_path:&Path,plugin:&str,role:crate::dyna
         return Err("Module signer no longer trusted".into());
     }
     current.authorize(&module.installed.manifest,&module.installed.signer)?;
-    current.authorize_operation(plugin,role,request,expected_digest.is_some())?;
+    current.authorize_operation(plugin,role,request,service_pinned)?;
     let phase=match role{
         crate::dynamic_task::Role::BackupInput=>Phase::BackupInput,
         crate::dynamic_task::Role::BackupOutput=>Phase::BackupOutput,
