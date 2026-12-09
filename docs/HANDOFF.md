@@ -1574,3 +1574,8 @@ Fixed runner-dependent PBS certificate CN using deterministic local FQDN and no 
 
 - Add exact signed B-In browse-read operation with pinned iCloud configuration SHA256 and remote parent, two isolated fresh no-swap RAM listings, strict direct-child normalization, bounded 4096-row/1 MiB snapshot, 40-row pages and metadata digest continuity. No raw provider URLs, content hashes, version or account identity claim beyond config, writes or mount. Unit/negative tests and bilingual docs; real Apple acceptance pending. All five major cloud modules now have bounded signed metadata browse; four native APIs still first-page only. No role or qualification promotion; exact CI pending.
 
+
+
+## r519 — bounded signed pagination for four native cloud providers
+
+- Extend existing B-In cloud-folder-browse-v1 with optional offset/snapshot_sha256, preserving r517 first-page mode. Google Drive, OneDrive, Dropbox and Box enumerate a provisioned folder twice using fixed API endpoints, bounded 128 pages/4096 children/1 MiB normalized metadata, 40 entries per receipt. No caller continuation token or URL. Graph accepts only exact HTTPS folder endpoint and reconstructs the request with its opaque skiptoken. Reject duplicate normalized IDs, repeated cursors, incomplete Google search, changed snapshot and cross-scope digest. Tests for pagination, scope, changed metadata and Graph endpoint refusal added; exact CI pending. No web integration, mount or live-provider acceptance. Inventory remains 90/90 static-free, 284/284 candidate roles (4 local-only), 0/90 production-qualified. Baseline r518 exact push workflows 5/5 PASS. No RC promotion.
