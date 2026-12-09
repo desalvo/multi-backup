@@ -162,7 +162,7 @@ mod linux{
     fn ram_task(id:&str,role:u32,body:&[u8])->Result<Value>{
         let r:RamRead=serde_json::from_slice(body)?;ram_scope(role,&r)?;
         let range=r.offset.zip(r.object_bytes);
-        if range.is_some()&&!matches!(id,"google-drive"|"onedrive"|"dropbox"){
+        if range.is_some()&&!matches!(id,"google-drive"|"onedrive"|"dropbox"|"box"){
             return Err("Native range provider not admitted".into());
         }
         let p:RamProfile=c::profile(&r.profile)?;
