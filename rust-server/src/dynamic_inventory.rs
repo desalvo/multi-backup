@@ -277,7 +277,7 @@ fn scope_of(task:&Task,raw:&[u8])->Result<(String,String)>{
         return Ok((config.into(),parent.into()));
     }
     let prefix=format!("BROWSE-CLOUD:{}:",task.plugin);
-    let rest=base.confirm.strip_prefix(&prefix).ok_or("Missing exact native browse scope")?;
+    let rest=base.confirm.strip_prefix(prefix.as_str()).ok_or("Missing exact native browse scope")?;
     let (authority,parent)=if task.plugin=="onedrive"{
         let (account,rest)=rest.split_once(':').ok_or("Missing Graph account")?;
         let (drive,folder)=rest.split_once(':').ok_or("Missing Graph drive")?;
@@ -335,7 +335,7 @@ fn browse_request(task:&Task,raw:&[u8],page:Option<&BrowsePage>)->Result<Zeroizi
         return Err("Invalid operator-pinned browse template".into());
     }
     let (offset,pin)=page.map(|p|(p.offset,p.snapshot_sha256.as_deref())).unwrap_or((0,None));
-    if offset>4096||(offset>0&&pin.is_none())||(offset==0&&pin.is_some())||pin.is_some_and(|p|!digest(p)){
+    if offset>4096||(offset>0&&pin.is_none())||pin.is_some_and(|p|!digest(p)){
         return Err("Invalid browse page or snapshot pin".into());
     }
     let mut body=json!({"operation":base.operation,"profile":base.profile,"limit":base.limit,"confirm":base.confirm,"offset":offset});
