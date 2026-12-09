@@ -305,6 +305,210 @@ mod linux{
         if Instant::now()>=deadline{return Err("Acquisition deadline reached before assembly; inspect segments".into());}
         assemble(a,manifest)
     }
+    // Sparse independently pinned object manifest for demand-driven windows.
+    // Keep the eager fetch schema unchanged; these are distinct operations.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct WindowPlan{
+        schema:u32,provider:String,module_root:PathBuf,policy:PathBuf,host:PathBuf,module_sha256:String,
+        profile:PathBuf,profile_sha256:String,principal_id:String,drive_id:Option<String>,parent_id:String,
+        id:String,version:String,timeout_seconds:u64,segment_timeout_seconds:u64,
+        source:PathBuf,output:PathBuf,object_bytes:u64,segments:Vec<Segment>,windows:Vec<Window>
+    }
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Window{name:String,offset:u64,bytes:u64,sha256:String}
+    const MAX_OBJECT:u64=16*1024*1024*1024*1024;
+    fn window_segments(p:&WindowPlan,w:&Window)->Option<Vec<usize>>{
+        let end=w.offset.checked_add(w.bytes)?;
+        if w.bytes==0||w.bytes>MAX_FILE||end>p.object_bytes{return None;}
+        let mut next=w.offset;let mut selected=Vec::new();
+        for (i,s) in p.segments.iter().enumerate(){
+            let stop=s.offset.checked_add(s.bytes)?;
+            if stop<=next{continue;}
+            if s.offset>next{return None;}
+            selected.push(i);next=stop.min(end);
+            if next==end{return Some(selected);}
+        }None
+    }
+    fn windows_valid(p:&WindowPlan)->bool{
+        if p.schema!=1||!matches!(p.provider.as_str(),"google-drive"|"onedrive"|"dropbox"|"box")||
+            ![&p.module_root,&p.policy,&p.host,&p.profile,&p.source,&p.output].iter().all(|v|safe_path(v))||
+            !disjoint(&p.source,&p.output)||!digest(&p.module_sha256)||!digest(&p.profile_sha256)||
+            ![&p.principal_id,&p.parent_id,&p.id,&p.version].iter().all(|v|scope_token(v))||
+            p.drive_id.as_ref().is_some_and(|v|!scope_token(v))||
+            (p.provider=="onedrive")!=p.drive_id.is_some()||
+            !(1..=1800).contains(&p.timeout_seconds)||!(1..=p.timeout_seconds).contains(&p.segment_timeout_seconds)||
+            p.object_bytes==0||p.object_bytes>MAX_OBJECT||p.segments.is_empty()||p.segments.len()>4096||
+            p.windows.is_empty()||p.windows.len()>128{return false;}
+        let mut names=BTreeSet::new();let mut end=0;
+        for s in &p.segments{
+            if !component(&s.name)||!names.insert(&s.name)||!digest(&s.sha256)||
+                s.bytes==0||s.bytes>MAX_SEGMENT||s.offset<end{return false;}
+            end=match s.offset.checked_add(s.bytes){Some(n) if n<=p.object_bytes=>n,_=>return false};
+        }
+        let mut names=BTreeSet::new();let mut bytes=0u64;
+        for w in &p.windows{
+            if !component(&w.name)||!names.insert(&w.name)||!digest(&w.sha256)||window_segments(p,w).is_none(){return false;}
+            bytes=match bytes.checked_add(w.bytes){Some(n) if n<=MAX_BYTES=>n,_=>return false};
+        }true
+    }
+    fn window_request(p:&WindowPlan,s:&Segment,profile:&Path)->serde_json::Value{
+        let dst=p.source.join(&s.name);
+        let confirm=format!("RAM-RANGE-CLOUD:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}",p.provider,p.principal_id,
+            p.drive_id.as_deref().unwrap_or("-"),p.parent_id,p.id,p.version,p.object_bytes,
+            s.offset,s.bytes,s.sha256,dst.display());
+        serde_json::json!({"operation":"cloud-file-ram-range-v1","profile":profile,
+            "id":p.id,"version":p.version,"object_bytes":p.object_bytes,"offset":s.offset,
+            "bytes":s.bytes,"sha256":s.sha256,"destination":dst,"confirm":confirm})
+    }
+    fn window_receipt(p:&WindowPlan,s:&Segment,r:&serde_json::Value)->bool{
+        r["plugin"]==p.provider&&r["direction"]=="b-in"&&r["operation"]=="cloud-file-ram-range-v1"&&
+            r["source_id"]==p.id&&r["source_version"]==p.version&&r["object_bytes"].as_u64()==Some(p.object_bytes)&&
+            r["offset"].as_u64()==Some(s.offset)&&r["bytes"].as_u64()==Some(s.bytes)&&r["sha256"]==s.sha256&&
+            r["whole_object_verified"]==false&&r["version_verified"]==true&&r["independent_readback"]==true&&
+            r["remote_modified"]==false&&r["create_only_local"]==true&&r["ram_only"]==true&&r["owner_read_only"]==true
+    }
+    fn cache_manifest(p:&WindowPlan,indices:&std::collections::VecDeque<usize>)->Manifest{
+        Manifest{schema:1,source:p.source.clone(),mountpoint:p.output.clone(),files:indices.iter().map(|&i|{
+            let s=&p.segments[i];Entry{name:s.name.clone(),bytes:s.bytes,sha256:s.sha256.clone()}
+        }).collect()}
+    }
+    fn cache_lock(dir:&File,mode:libc::c_int)->Result<()>{
+        if unsafe{libc::flock(dir.as_raw_fd(),mode|libc::LOCK_NB)}!=0{return Err("Window cache lease unavailable".into());}
+        Ok(())
+    }
+    fn window_run(p:&WindowPlan,manifest:&Path)->Result<()>{
+        windows_with(p,manifest,|request,timeout|multi_backup_core::dynamic_plugins::execute_local_cloud_range(
+            &p.module_root,&p.policy,&p.provider,&p.host,request,timeout,&p.module_sha256))
+    }
+    fn windows_with(p:&WindowPlan,manifest:&Path,mut dispatch:impl FnMut(&[u8],Duration)->Result<serde_json::Value>)->Result<()>{
+        use multi_backup_core::https_object::pinned_copy;
+        use std::{collections::VecDeque,io::{Seek,SeekFrom},os::unix::fs::PermissionsExt};
+        if unsafe{libc::geteuid()}==0||unsafe{libc::getuid()}!=unsafe{libc::geteuid()}||!windows_valid(p){
+            return Err("Explicit non-root bounded sparse window plan required".into());
+        }
+        for path in [p.module_root.as_path(),p.policy.as_path(),p.host.as_path(),p.profile.as_path(),manifest]{
+            if !disjoint(path,&p.source)||!disjoint(path,&p.output)||path.canonicalize()?!=path{
+                return Err("Canonical authority paths outside both RAM directories required".into());
+            }
+        }
+        let _src_parent=private_dir(p.source.parent().ok_or("Missing private cache parent")?)?;
+        let _dst_parent=private_dir(p.output.parent().ok_or("Missing private output parent")?)?;
+        let src=private_dir(&p.source)?;let dst=private_dir(&p.output)?;
+        let src_id=identity(&src)?;let dst_id=identity(&dst)?;
+        if src_id==dst_id{return Err("Distinct window cache and output required".into());}
+        prove_ram(&p.source)?;prove_ram(&p.output)?;guard_plaintext()?;
+        cache_lock(&dst,libc::LOCK_EX)?;cache_lock(&src,libc::LOCK_EX)?;
+        let src_fd=PathBuf::from(format!("/proc/self/fd/{}",src.as_raw_fd()));
+        let dst_fd=PathBuf::from(format!("/proc/self/fd/{}",dst.as_raw_fd()));
+        if fs::read_dir(&src_fd)?.next().is_some()||fs::read_dir(&dst_fd)?.next().is_some(){
+            return Err("Window session requires empty dedicated directories; inspect prior state".into());
+        }
+        cache_lock(&src,libc::LOCK_UN)?;
+        let raw=Zeroizing::new(protected_config::read_owner_only(&p.profile,65536)?);
+        if hex::encode(Sha256::digest(raw.as_slice()))!=p.profile_sha256{return Err("Window profile digest differs".into());}
+        let profile:serde_json::Value=serde_json::from_slice(&raw)?;
+        let budget=|key:&str,default:u64,max:u64|->Result<u64>{
+            match profile.get(key){None=>Ok(default),Some(v)=>v.as_u64().filter(|n|(1..=max).contains(n)).ok_or_else(||"Invalid cache budget".into())}
+        };
+        let cap=budget("max_cache_bytes",64*1024*1024,MAX_BYTES)?;
+        let count=budget("max_cache_files",128,MAX_FILES as u64)? as usize;
+        if profile["provider"]!=p.provider||profile["access"]!="ram-read"||
+            profile["ram_stage"].as_str()!=p.source.to_str()||p.segments.iter().any(|s|s.bytes>cap){
+            return Err("Exact window profile and sufficient per-segment cache budget required".into());
+        }
+        let temp=tempfile::tempdir()?;
+        fs::set_permissions(temp.path(),fs::Permissions::from_mode(0o700))?;
+        let snapshot=temp.path().join("profile.json");
+        let mut file=OpenOptions::new().write(true).create_new(true).mode(0o600).open(&snapshot)?;
+        file.write_all(raw.as_slice())?;file.sync_all()?;drop(file);
+        let deadline=Instant::now()+Duration::from_secs(p.timeout_seconds);
+        let mut lru=VecDeque::<usize>::new();let mut used=0u64;
+        let mut hits=0u64;let mut misses=0u64;let mut evictions=0u64;
+        for w in &p.windows{
+            no_swap()?;
+            if identity(&private_dir(&p.source)?)?!=src_id||identity(&private_dir(&p.output)?)?!=dst_id{
+                return Err("Window directory identity changed".into());
+            }
+            let mut out=tempfile::Builder::new().prefix(".mb-cloud-read-").tempfile_in(&dst_fd)?;
+            let end=w.offset+w.bytes;
+            for i in window_segments(p,w).ok_or("Uncovered requested window")?{
+                if Instant::now()>=deadline{return Err("Window session deadline reached; inspect cache".into());}
+                let seg=&p.segments[i];
+                cache_lock(&src,libc::LOCK_EX)?;
+                verify(&cache_manifest(p,&lru),&src)?;
+                if let Some(pos)=lru.iter().position(|v|*v==i){
+                    lru.remove(pos);lru.push_back(i);hits+=1;
+                }else{
+                    // Evict only known, verified members of this session; no
+                    // persistent access-time heuristics or arbitrary deletion.
+                    while used.checked_add(seg.bytes).is_none_or(|n|n>cap)||lru.len()>=count{
+                        let old=lru.pop_front().ok_or("Cache budget cannot admit segment")?;
+                        let entry=&p.segments[old];
+                        let path=src_fd.join(&entry.name);
+                        let f=OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK|libc::O_CLOEXEC).open(&path)?;
+                        let before=f.metadata()?;
+                        if !before.is_file()||before.uid()!=unsafe{libc::geteuid()}||before.mode()&0o777!=0o400||
+                            before.nlink()!=1||before.len()!=entry.bytes||identity(&f)?.2!=src_id.2{
+                            return Err("Unsafe LRU eviction member".into());
+                        }
+                        pinned_copy(&f,std::io::sink(),entry.bytes,&entry.sha256)?;
+                        if !stable(&before,&f.metadata()?)||!stable(&before,&fs::symlink_metadata(&path)?){
+                            return Err("LRU eviction member changed".into());
+                        }
+                        fs::remove_file(path)?;used-=entry.bytes;evictions+=1;
+                    }
+                    src.sync_all()?;cache_lock(&src,libc::LOCK_UN)?;
+                    let remaining=deadline.saturating_duration_since(Instant::now());
+                    if remaining.is_zero(){return Err("Window session deadline reached before dispatch".into());}
+                    let request=serde_json::to_vec(&window_request(p,seg,&snapshot))?;
+                    let receipt=dispatch(&request,remaining.min(Duration::from_secs(p.segment_timeout_seconds)))?;
+                    if !window_receipt(p,seg,&receipt){return Err("Signed window segment receipt differs".into());}
+                    if Instant::now()>=deadline{return Err("Window deadline reached after dispatch".into());}
+                    cache_lock(&src,libc::LOCK_EX)?;
+                    lru.push_back(i);used+=seg.bytes;misses+=1;
+                    verify(&cache_manifest(p,&lru),&src)?;
+                }
+                // Validate full segment, then extract only the requested
+                // subrange from the same descriptor under the lease.
+                let path=src_fd.join(&seg.name);
+                let mut f=OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK|libc::O_CLOEXEC).open(&path)?;
+                let before=f.metadata()?;
+                if !before.is_file()||before.uid()!=unsafe{libc::geteuid()}||before.mode()&0o777!=0o400||
+                    before.nlink()!=1||before.len()!=seg.bytes||identity(&f)?.2!=src_id.2{return Err("Unsafe window source".into());}
+                pinned_copy(&f,std::io::sink(),seg.bytes,&seg.sha256)?;
+                let start=w.offset.max(seg.offset);let stop=end.min(seg.offset+seg.bytes);
+                f.seek(SeekFrom::Start(start-seg.offset))?;
+                let mut left=stop-start;let mut buf=Zeroizing::new([0u8;65536]);
+                while left>0{
+                    let n=left.min(buf.len() as u64) as usize;f.read_exact(&mut buf[..n])?;
+                    out.as_file_mut().write_all(&buf[..n])?;left-=n as u64;
+                }
+                if !stable(&before,&f.metadata()?)||!stable(&before,&fs::symlink_metadata(&path)?){
+                    return Err("Window source changed during extraction".into());
+                }
+                cache_lock(&src,libc::LOCK_UN)?;
+            }
+            let f=out.as_file_mut();f.sync_all()?;f.seek(SeekFrom::Start(0))?;
+            pinned_copy(&mut *f,std::io::sink(),w.bytes,&w.sha256)?;
+            f.set_permissions(fs::Permissions::from_mode(0o400))?;f.sync_all()?;
+            prove_ram(&p.output)?;
+            if identity(&private_dir(&p.output)?)?!=dst_id{return Err("Window output directory changed".into());}
+            let target=dst_fd.join(&w.name);fs::hard_link(out.path(),&target)?;drop(out);dst.sync_all()?;
+            let published=OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK|libc::O_CLOEXEC).open(&target)?;
+            let m=published.metadata()?;
+            if !m.is_file()||m.uid()!=unsafe{libc::geteuid()}||m.mode()&0o777!=0o400||
+                m.nlink()!=1||m.len()!=w.bytes||identity(&published)?.2!=dst_id.2{
+                return Err("Uncertain window publication; inspect local output".into());
+            }
+            pinned_copy(published,std::io::sink(),w.bytes,&w.sha256)?;
+            println!("{}",serde_json::json!({"operation":"cloud-window-read-v1","name":w.name,
+                "offset":w.offset,"bytes":w.bytes,"sha256":w.sha256,"whole_object_verified":false,
+                "remote_modified":false,"cache_hits":hits,"cache_misses":misses,"cache_evictions":evictions}));
+        }
+        Ok(())
+    }
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Eviction{schema:u32,source:PathBuf,files:Vec<Entry>}
@@ -470,11 +674,13 @@ mod linux{
         let assembly=args.len()==3&&args[0]=="assemble";
         let eviction=args.len()==3&&args[0]=="evict";
         let acquisition=args.len()==3&&args[0]=="fetch";
-        if !mount&&!assembly&&!eviction&&!acquisition{return Err("Usage: multi-backup-cloud-cache-view mount MANIFEST SHA256 SECONDS | assemble MANIFEST SHA256 | evict MANIFEST SHA256 | fetch MANIFEST SHA256".into());}
+        let windows=args.len()==3&&args[0]=="windows";
+        if !mount&&!assembly&&!eviction&&!acquisition&&!windows{return Err("Usage: multi-backup-cloud-cache-view mount MANIFEST SHA256 SECONDS | assemble MANIFEST SHA256 | evict MANIFEST SHA256 | fetch MANIFEST SHA256 | windows MANIFEST SHA256".into());}
         let manifest=PathBuf::from(&args[1]);let pin=args[2].to_str().ok_or("Invalid manifest digest")?;
         if !safe_path(&manifest)||manifest.canonicalize()?!=manifest||!digest(pin){return Err("Canonical exact private manifest required".into());}
         let raw=Zeroizing::new(protected_config::read_owner_only(&manifest,1024*1024)?);
         if hex::encode(Sha256::digest(raw.as_slice()))!=pin{return Err("View manifest digest differs".into());}
+        if windows{return window_run(&serde_json::from_slice(&raw)?,&manifest);}
         if acquisition{return fetch(&serde_json::from_slice(&raw)?,&manifest);}
         if assembly{return assemble(&serde_json::from_slice(&raw)?,&manifest);}
         if eviction{return evict(serde_json::from_slice(&raw)?,&manifest);}
