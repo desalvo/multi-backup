@@ -1,5 +1,5 @@
 //! Signed OpenAFS exact-file reads, scoped local/SSH vos dumps, and internal write candidates.
-//! Broker admission for write roles remains denied pending real cell tests.
+//! Write roles require explicit local isolated candidate approval; no production qualification.
 //! The deployment must provision a dedicated worker identity/PAG and modern
 //! protected network transport. Legacy AFS fcrypt is not a modern cipher.
 use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};
@@ -481,7 +481,7 @@ mod linux{
         let raw=call("/usr/bin/vos",&["listvldb","-name",&t.volume,"-cell",&t.cell,"-noresolve","-encrypt"],p.operation_timeout_seconds)?;
         vldb_id(&raw,&t.volume,&t.server,&t.partition)
     }
-    // Internal candidate only; the manifest/broker still deny AFS R-Out.
+    // Local isolated candidate only; scheduled/pinned AFS R-Out remains denied.
     // The journal is a local refusal mechanism, not distributed fencing.
     fn restore_volume(role:u32,body:&[u8])->Result<Value>{
         use multi_backup_core::{afs_volume::{self,Execution},chunk_store::{Store,BackupKind},

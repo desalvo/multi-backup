@@ -220,7 +220,7 @@ fn cloud_signed_alias(command:&str,flags:&BTreeMap<&str,&str>,password_stdin:boo
         return Err("Unsupported signed cloud alias provider".into());
     }
     if provider=="icloud"&&!matches!(role,Role::BackupInput|Role::RestoreInput){
-        return Err("iCloud signed write roles are not admitted".into());
+        return Err("iCloud signed write roles are not admitted through transfer aliases; use explicit local dynamic-execute isolated candidate approval".into());
     }
     let raw=Zeroizing::new(protected_config::read_owner_only(Path::new(required(flags,"--signed-request")?),MAX_REQUEST as u64)?);
     let envelope:serde_json::Value=serde_json::from_slice(&raw)?;
@@ -705,7 +705,7 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
         return Err("Static GitHub execution retired; use approved signed module and typed request".into());
     }
     if family=="plugins" && command=="afs-archive-backup"{
-        return Err("Static AFS archive upload retired; B-Out not admitted".into());
+        return Err("Static AFS archive upload retired; use explicit local signed dynamic-execute B-Out isolated candidate".into());
     }
     if family=="plugins" && command=="afs-archive-recover"{
         if password_stdin{return Err("AFS archive requires separate age identity".into());}

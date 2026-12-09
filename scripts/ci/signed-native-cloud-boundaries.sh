@@ -69,7 +69,7 @@ for id in seafile pcloud;do
 done
 echo 'PASS signed Seafile/pCloud offline boundaries; real service acceptance pending'
 
-# iCloud admits only the two signed read roles. No live account needed.
+# Read-only iCloud package remains valid; isolated writes require extra local approval.
 MB_TASK_ID=icloud; MB_TASK_ROOT="$W/signed-icloud";mkdir -m 700 "$MB_TASK_ROOT"
 mb_sign_fixture icloud rust/target/release/libmulti_backup_plugin_icloud.so "$MB_TASK_ROOT" '["b-in","r-in"]'
 printf '%s' '{}' > "$W/request"
@@ -82,7 +82,21 @@ for verb in cloud-file-upload cloud-file-restore;do
  if "$CLI" plugins "$verb" "${args[@]}" > "$W/alias-out" 2> "$W/alias-error";then echo "FAIL unadmitted iCloud write";exit 1;fi
  grep -F 'iCloud signed write roles are not admitted' "$W/alias-error" >/dev/null
 done
-echo 'PASS installed iCloud signed read admission and write denial; no live Apple qualification'
+# Verify the actual four-role signed package is admitted only by separate
+# local approval. Keep the legacy cloud aliases blocked for candidate writes.
+mkdir -m 700 "$W/icloud-forbidden"
+if mb_sign_fixture icloud rust/target/release/libmulti_backup_plugin_icloud.so "$W/icloud-forbidden" '["b-in","b-out","r-in","r-out"]' > "$W/out" 2> "$W/error";then exit 1;fi
+MB_TASK_ROOT="$W/icloud-isolated";mkdir -m 700 "$MB_TASK_ROOT"
+mb_sign_fixture icloud rust/target/release/libmulti_backup_plugin_icloud.so "$MB_TASK_ROOT" '["b-in","b-out","r-in","r-out"]' '["b-in","b-out","r-in","r-out","b-out-isolated","r-out-isolated"]'
+for role in b-out r-out;do
+ if mb_task "$role" '{}' > "$W/out" 2> "$W/error";then echo 'FAIL incomplete iCloud candidate';exit 1;fi
+ if grep -E 'Incompatible module manifest|Isolated candidate write role requires separate|Explicit local isolated candidate write authority required|Dynamic module role is not approved' "$W/error";then exit 1;fi
+done
+cp "$MB_TASK_ROOT/policy.json" "$W/icloud-full-policy"
+jq '.approved.icloud.roles |= map(select(.!="b-out-isolated"))' "$W/icloud-full-policy" > "$MB_TASK_ROOT/policy.json"
+if mb_task b-out '{}' > "$W/out" 2> "$W/error";then exit 1;fi
+grep -F 'Isolated candidate write role requires separate explicit local approval' "$W/error"
+echo 'PASS four-role local iCloud candidate admission and explicit revocation; no live Apple qualification'
 
 # Recursive Dropbox request is a separate B-In operation, never an upload or
 # recovery alias. Invalid request must not connect or create destination.

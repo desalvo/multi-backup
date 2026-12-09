@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Sourced only in disposable CI labs. Ephemeral signer is never published.
-# Arguments: module ID, absolute/relative compiled library, private lab root.
+# Arguments: module ID, compiled library, private lab root, manifest roles, optional distinct approval roles.
 mb_sign_fixture(){
  local id="$1" library="$2" root="$3" roles="${4:-[\"b-in\",\"b-out\",\"r-in\",\"r-out\"]}" pub signer digest arch
+ local approval_roles="${5:-$roles}"
  test -d "$root" && test -f "$library" || return 1
  root=$(realpath "$root") || return 1
  mkdir -m 700 -p "$root/incoming/$id"
@@ -18,7 +19,7 @@ mb_sign_fixture(){
  jq -n --arg id "$id" --arg arch "$arch" --arg digest "$digest" --argjson roles "$roles" '{id:$id,version:"0.1.0",abi:1,os:"linux",arch:$arch,library:"plugin.so",sha256:$digest,roles:$roles}' > "$root/incoming/$id/manifest.json"
  openssl pkeyutl -sign -inkey "$root/fixture-signing-key.pem" -rawin -in "$root/incoming/$id/manifest.json" -out "$root/incoming/$id/manifest.sig"
  rm "$root/fixture-signing-key.pem"
- jq -n --arg id "$id" --arg pub "$pub" --arg signer "$signer" --arg digest "$digest" --argjson roles "$roles" '{schema:1,keys:[$pub],approved:{($id):{version:"0.1.0",sha256:$digest,signer:$signer,roles:$roles}},revoked_signers:[],revoked_digests:[]}' > "$root/policy.json"
+ jq -n --arg id "$id" --arg pub "$pub" --arg signer "$signer" --arg digest "$digest" --argjson roles "$approval_roles" '{schema:1,keys:[$pub],approved:{($id):{version:"0.1.0",sha256:$digest,signer:$signer,roles:$roles}},revoked_signers:[],revoked_digests:[]}' > "$root/policy.json"
  chmod 600 "$root/policy.json" "$root/incoming/$id/manifest.json" "$root/incoming/$id/manifest.sig"
  mb_install_fixture "$id" "$root" "$digest" "${MB_TASK_HOST:-$(dirname "$(realpath "$CLI")")/multi-backup-plugin-host}"
 }

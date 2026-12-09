@@ -92,13 +92,17 @@ impl Policy{
         for (name,a) in &self.approved{
             if !id(name)||!version(&a.version)||!hex_digest(&a.sha256)||!hex_digest(&a.signer)||
                 a.roles.is_empty()||a.roles.len()>6||
-                a.roles.iter().any(|r|!matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out"|"r-out-raw"|"r-out-guest"|"b-in-vzdump"))||
+                a.roles.iter().any(|r|!matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out"|"r-out-raw"|"r-out-guest"|"b-in-vzdump"|"b-out-isolated"|"r-out-isolated"))||
                 (a.roles.iter().any(|r|r=="r-out-raw")&&
                  (!matches!(name.as_str(),"fc"|"nvmeof"|"lvm"|"iscsi")||!a.roles.iter().any(|r|r=="r-out")))||
                 (a.roles.iter().any(|r|r=="b-in-vzdump")&&
                  (name!="proxmox"||!a.roles.iter().any(|r|r=="b-in")))||
                 (a.roles.iter().any(|r|r=="r-out-guest")&&
                  (!matches!(name.as_str(),"proxmox"|"pbs")||!a.roles.iter().any(|r|r=="r-out")))||
+                (a.roles.iter().any(|r|r=="b-out-isolated")&&
+                 (!matches!(name.as_str(),"afs"|"icloud")||!a.roles.iter().any(|r|r=="b-out")))||
+                (a.roles.iter().any(|r|r=="r-out-isolated")&&
+                 (!matches!(name.as_str(),"afs"|"icloud")||!a.roles.iter().any(|r|r=="r-out")))||
                 a.roles.iter().collect::<BTreeSet<_>>().len()!=a.roles.len(){
                 return Err("Invalid explicit module approval".into());
             }
@@ -108,6 +112,15 @@ impl Policy{
     // Raw recovery is a local administrative capability, NOT an additional
     // advertised plugin ABI role. Existing R-Out approval never grants it.
     fn authorize_operation(&self,plugin:&str,role:crate::dynamic_task::Role,request:&[u8],service_pinned:bool)->Result<()>{
+        // Scoped candidate writes are an explicit local operator capability.
+        // Pinned service/alias routes remain denied; no claim of provider
+        // atomicity or production readiness follows from package admission.
+        if matches!(plugin,"afs"|"icloud")&&matches!(role,crate::dynamic_task::Role::BackupOutput|crate::dynamic_task::Role::RestoreOutput){
+            let required=if role==crate::dynamic_task::Role::BackupOutput{"b-out-isolated"}else{"r-out-isolated"};
+            if service_pinned||!self.approved.get(plugin).is_some_and(|a|a.roles.iter().any(|r|r==required)){
+                return Err("Explicit local isolated candidate write authority required; scheduled/pinned writes denied".into());
+            }
+        }
         let operation=serde_json::from_slice::<serde_json::Value>(request).ok()
             .and_then(|v|v.get("operation").and_then(|s|s.as_str()).map(str::to_owned));
         if operation.as_deref()==Some("vzdump-start-v1"){
@@ -141,6 +154,11 @@ impl Policy{
         if a.version!=m.version||a.sha256!=m.sha256||a.signer!=signer||
             m.roles.iter().any(|r|!a.roles.contains(r)){
             return Err("Module differs from approved version, digest, signer or roles".into());
+        }
+        if matches!(m.id.as_str(),"afs"|"icloud")&&
+            [("b-out","b-out-isolated"),("r-out","r-out-isolated")].iter().any(|(role,cap)|
+                m.roles.iter().any(|r|r==role)&&!a.roles.iter().any(|r|r==cap)){
+            return Err("Isolated candidate write role requires separate explicit local approval".into());
         }
         Ok(())
     }
@@ -223,7 +241,7 @@ fn catalog_role_allowed(m:&Manifest)->bool{
         "alfresco"|"fc"|"proxmox"|"pbs"|"gpfs"|"nfs"|"smb"|"glusterfs"|"sshfs"|"cephfs"|"lustre"|"webdav"|"owncloud"|"nextcloud"|"posix"|"s3"|"google-drive"|"onedrive"|"dropbox"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out")),
         "tape-library"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-out"|"r-in")),
         "vmware"|"ovirt"|"github"|"kubernetes"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-out")),
-        "icloud"|"afs"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-in")),
+        "icloud"|"afs"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out")),
         // HDFS writes admitted as bounded signed candidates after exact r421 native lab.
         "hdfs"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out")),
         "anti-ransomware-vault"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-out"|"r-in")),
@@ -931,6 +949,32 @@ mod raw_operation_tests{
         assert!(policy.authorize_operation("proxmox",Role::RestoreOutput,body,false).is_err());
         assert!(policy.authorize_operation("pbs",Role::RestoreOutput,br#"{"operation":"raw-restore-v1"}"#,false).is_err());
         policy.approved.get_mut("pbs").unwrap().roles.retain(|r|r!="r-out");
+        assert!(policy.keys_checked().is_err());
+    }
+    #[test]fn isolated_candidate_writes_require_role_specific_local_authority(){
+        for provider in ["afs","icloud"]{
+            let mut policy:Policy=serde_json::from_value(serde_json::json!({"schema":1,"keys":[],"approved":{
+                (provider):{"version":"0.1.0","sha256":"a".repeat(64),"signer":"b".repeat(64),"roles":["b-in","b-out","r-in","r-out"]}
+            },"revoked_signers":[],"revoked_digests":[]})).unwrap();
+            for role in [Role::BackupOutput,Role::RestoreOutput]{
+                assert!(policy.authorize_operation(provider,role,b"{}",false).is_err());
+            }
+            policy.approved.get_mut(provider).unwrap().roles.push("b-out-isolated".into());
+            assert!(policy.keys_checked().is_ok());
+            assert!(policy.authorize_operation(provider,Role::BackupOutput,b"{}",false).is_ok());
+            assert!(policy.authorize_operation(provider,Role::RestoreOutput,b"{}",false).is_err());
+            policy.approved.get_mut(provider).unwrap().roles.push("r-out-isolated".into());
+            assert!(policy.keys_checked().is_ok());
+            for role in [Role::BackupOutput,Role::RestoreOutput]{
+                assert!(policy.authorize_operation(provider,role,b"{}",false).is_ok());
+                assert!(policy.authorize_operation(provider,role,b"{}",true).is_err());
+            }
+            policy.approved.get_mut(provider).unwrap().roles.retain(|r|r!="r-out");
+            assert!(policy.keys_checked().is_err());
+        }
+        let policy:Policy=serde_json::from_value(serde_json::json!({"schema":1,"keys":[],"approved":{
+            "s3":{"version":"0.1.0","sha256":"a".repeat(64),"signer":"b".repeat(64),"roles":["b-out","b-out-isolated"]}
+        },"revoked_signers":[],"revoked_digests":[]})).unwrap();
         assert!(policy.keys_checked().is_err());
     }
     #[test]fn raw_restore_requires_explicit_local_authority(){

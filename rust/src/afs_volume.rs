@@ -255,7 +255,7 @@ pub fn plan_restore_new(target:&RestoreNewJob)->Result<RestorePlan,String>{
         confirmation:format!("{}:{}:{}:{}",
            target.cell,target.server,target.partition,target.volume)})
 }
-/// Fixed signed new-volume restore broker. AFS R-Out remains unadmitted.
+/// Fixed signed new-volume restore broker. Pinned AFS R-Out remains denied; use explicit local dynamic-execute.
 /// No provider subprocess can start from the core, even on legacy callers.
 pub fn restore_new_chain_from_store(
     root:&Path,identity:&Path,backup_id:&str,target:&RestoreNewJob,

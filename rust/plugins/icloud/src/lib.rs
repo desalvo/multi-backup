@@ -1,5 +1,5 @@
 //! Signed iCloud exact-object development candidate.
-//! Write roles are internal candidates only; broker denies them until qualification.
+//! Write roles are local isolated candidates only; explicit additional policy approval required.
 use multi_backup_core::dynamic_task::{MAX_REQUEST,encode_receipt};
 use serde_json::Value;
 type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;

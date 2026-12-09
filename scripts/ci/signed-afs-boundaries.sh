@@ -35,10 +35,24 @@ grep -F 'Signed AFS restore provision required' "$W/error"
 if "$CLI" plugins afs-archive-backup --config "$W/missing" --json > "$W/out" 2> "$W/error";then exit 1;fi
 grep -F 'Static AFS archive upload retired' "$W/error"
 test ! -e "$W/called"
-# Even a fully signed manifest/policy may not admit missing write roles.
+# Ordinary signature/role approval is insufficient for isolated candidate writes.
 mkdir -m 700 "$W/forbidden"
 if mb_sign_fixture afs "$ROOT/rust/target/release/libmulti_backup_plugin_afs.so" "$W/forbidden" '["b-in","b-out","r-in","r-out"]' > "$W/write-out" 2> "$W/write-error";then
  echo 'FAIL signed package with unadmitted AFS write roles installed';exit 1
 fi
 test ! -e "$W/forbidden/modules/afs"
-echo 'PASS genuine signed AFS lifecycle and deny-only static/write boundaries; no live cell claim'
+# Explicitly approved full ABI manifest installs through real package lifecycle.
+MB_TASK_ROOT="$W/isolated";mkdir -m 700 "$MB_TASK_ROOT"
+mb_sign_fixture afs "$ROOT/rust/target/release/libmulti_backup_plugin_afs.so" "$MB_TASK_ROOT" '["b-in","b-out","r-in","r-out"]' '["b-in","b-out","r-in","r-out","b-out-isolated","r-out-isolated"]'
+for role in b-out r-out;do
+ if mb_task "$role" '{}' > "$W/out" 2> "$W/error";then echo 'FAIL incomplete candidate write';exit 1;fi
+ # Explicit role approval must reach worker validation, not a catalog denial.
+ if grep -E 'Incompatible module manifest|Isolated candidate write role requires separate|Explicit local isolated candidate write authority required|Dynamic module role is not approved' "$W/error";then exit 1;fi
+done
+# Missing one extra capability revokes package execution immediately.
+cp "$MB_TASK_ROOT/policy.json" "$W/full-policy"
+jq '.approved.afs.roles |= map(select(.!="r-out-isolated"))' "$W/full-policy" > "$MB_TASK_ROOT/policy.json"
+if mb_task r-out '{}' > "$W/out" 2> "$W/error";then exit 1;fi
+grep -F 'Isolated candidate write role requires separate explicit local approval' "$W/error"
+test ! -e "$W/called"
+echo 'PASS genuine signed AFS four-role candidate admission, extra-capability revocation and static denial; no live cell claim'

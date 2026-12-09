@@ -1,0 +1,13 @@
+# AFS and iCloud isolated write admission (r515)
+
+B-Out/R-Out are **local, explicitly approved candidates**, not READY or production-qualified. Ordinary signed role approval is insufficient. The manifest has the four standard ABI roles. In the owner-private policy, an administrator must additionally approve b-out-isolated and/or r-out-isolated for the exact provider, signed artifact digest, version and signer. These are policy-only capabilities, not ABI roles. Read-only manifests continue to work unchanged. A manifest advertising both writes requires both extra capabilities; a one-write manifest requires only its matching capability. Revocation is checked again before each task.
+
+Use the local native CLI `plugins dynamic-execute` with the exact installed module, private policy, host, request file, role and deadline. Pinned/service/scheduled execution and legacy transfer aliases are deliberately denied. This is not a switch to enable production writes. Do not approve on shared, non-isolated or production namespaces.
+
+iCloud: role-specific archive-write/restore-write profile, dedicated pinned rclone config, exclusive writer namespace, no-swap RAM, persistent local journal, exact 256-bit nonce and confirmation; 8 MiB plaintext/16 MiB ciphertext bound. Two independent fresh readbacks; rclone immutable copy is not provider atomic create. AFS exact-file: dedicated non-root PAG/token, real RW mount and numeric FID, rliw ACL, independently protected transport, isolated writer, same age/length/hash bounds, exclusive descriptor create and persistent journal. AFS volume restore: separate volume-restore-write profile, verified chain, pinned IPv4/site, restored.* new volume, exact confirmation, journal and fresh RW VLDB ID checks. No independent restored content proof yet. No SSH R-Out. Failed or uncertain attempts remain for manual reconciliation; never automatically remove the journal or retry the target.
+
+The four candidate roles are admitted conditionally, not qualified by the offline package/authorization tests. Genuine Apple account and isolated real-cell tests, two-client concurrency/atomicity or independently enforceable exclusive namespace, and exact-source production gate remain mandatory. No live task was executed by the admission change.
+
+## Italiano
+
+I quattro ruoli sono ammessi come candidati locali con autorizzazione aggiuntiva distinta per B-Out/R-Out. La normale firma del pacchetto non basta. I percorsi schedulati, pinned e gli alias storici di scrittura restano negati. Le attestazioni di isolamento e i journal non costituiscono una prova di atomicità distribuita. La qualificazione su servizi reali e il production gate rimangono obbligatori.

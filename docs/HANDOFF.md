@@ -1551,3 +1551,9 @@ Fixed runner-dependent PBS certificate CN using deterministic local FQDN and no 
 - Replace obsolete real-cell static acceptance script with signed B-In full volume and exact file plus historical R-In proof; isolated owner-reviewed self-hosted lab, pre-provisioned dedicated nonroot identity/PAG, exact private fixture and independently supplied pins required. Missing fixture fails, no silent skip; preserve old pinned historical workflow as historical evidence only. No live dispatch or write admission.
 - Document operator preparation in docs/AFS_SIGNED_FIELD_R514.md. Inventory remains 90/90 static-free, 280/284 admitted roles, zero fully qualified exact current providers. Exact r513/r514 CI and live lab acceptance pending; no RC.
 
+
+## r515 — complete conditional local candidate role admission for AFS and iCloud
+
+- r514 AFS signed boundary and documentation passed. Admit all four ABI roles for AFS/iCloud with separate administrator approval capabilities b-out-isolated and r-out-isolated, checked on package verification and fresh execution. Restrict candidate writes to explicit local dynamic-execute; pinned/scheduled aliases remain denied. Ordinary role approval cannot enable remote writes. No change to existing provider writer isolation, persistent attempt journal, bounded age verification, target confirmation or readback. No provider-side atomicity claim.
+- Real signed package tests cover ordinary approval denial, isolated approval installation, incomplete requests and per-capability revocation; unit tests verify pinned route refusal and provider/role restrictions. Update source-bound inventory/manuals. 90/90 static-free; 284/284 ABI roles conditionally admitted as candidates (4 local-only); 0/90 fully qualified on current source. Exact CI and genuine cell/Apple qualification pending. No RC.
+

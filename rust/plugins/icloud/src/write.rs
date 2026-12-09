@@ -1,6 +1,6 @@
 //! Bounded iCloud write candidates. No claim of provider atomic create.
 //! Requires an independently isolated single writer namespace and a
-//! persistent local attempt journal. Broker admission remains disabled.
+//! persistent local attempt journal. Explicit local isolated candidate approval required.
 use crate::{common as c,Result};
 use multi_backup_core::{cloud_drive,https_object,protected_config};
 use crate::guards as icloud_drive;

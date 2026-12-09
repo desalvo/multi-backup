@@ -356,7 +356,15 @@ def main():
     assert "afs-volume-restore-v1" in afs and "ssh_worker_attested" in afs and "GlobalKnownHostsFile=/dev/null" in afs
     row=next(p for p in actual if p["id"]=="afs")
     assert row["static_execution_removed"] and "afs" in ids and "afs" not in bridge_ids
-    assert set(row["dynamic_roles"])=={"b-in","r-in"}
+    assert "dynamic_roles" not in row and set(row["roles"])==set(ROLES)
+    for name in ("afs","icloud"):
+        entry=next(p for p in actual if p["id"]==name)
+        assert "dynamic_roles" not in entry and set(entry["roles"])==set(ROLES)
+        assert entry["migration"]=="dynamic_candidate" and entry["static_execution_removed"]
+    assert '"icloud"|"afs"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out"))' in broker
+    assert "b-out-isolated" in broker and "r-out-isolated" in broker
+    assert "Isolated candidate write role requires separate explicit local approval" in broker
+    assert "scheduled/pinned writes denied" in broker
     assert "publish_new(" in (ROOT/"rust/plugins/anti-ransomware-vault/src/adapter.rs").read_text()
     # Signed SAN libraries must not call legacy provider implementations.
     # Raw writes are explicitly approved separately and local only.
@@ -447,13 +455,9 @@ def main():
             assert scoped_roles and len(scoped_roles) == len(set(scoped_roles)), p
             assert set(scoped_roles) < set(p["roles"]), p
             assert set(scoped_roles) == {"b-in","r-in"}, p
-            if p["origin"]=="legacy":
-                assert p["id"] in {"icloud","afs"} and state=="dynamic_candidate" and p["static_execution_removed"],p
-                assert '"icloud"|"afs"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-in"))' in broker
-            else:
-                assert state=="dynamic_candidate" and p["id"] in {"mega","sia"},p
-                statuses=next(x["role_status"] for x in expansion if x["id"]==p["id"])
-                assert {r for r,status in statuses.items() if status!="planned"}==set(scoped_roles),p
+            assert p["origin"]=="expansion" and state=="dynamic_candidate" and p["id"] in {"mega","sia"},p
+            statuses=next(x["role_status"] for x in expansion if x["id"]==p["id"])
+            assert {r for r,status in statuses.items() if status!="planned"}==set(scoped_roles),p
         counts[state] += len(scoped_roles)
         if "dynamic_roles" in p:
             counts["static_pending" if p["origin"]=="legacy" and not p["static_execution_removed"] else "planned_dynamic_only"] += len(p["roles"]) - len(scoped_roles)

@@ -404,11 +404,13 @@ fn worm_bridge_denies_plaintext_roles(){
 }
 
 #[test]
-fn icloud_bridge_denies_remote_write_roles(){
+fn icloud_write_roles_require_separate_local_approval(){
     for role in ["b-out","r-out"]{
         let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
-        let (policy,_)=named_fixture(&root,1,"icloud",vec![role.into()]);
+        let (mut policy,_)=named_fixture(&root,1,"icloud",vec![role.into()]);
         assert!(dp::verify(&root,"icloud",&policy).is_err());
+        policy.approved.get_mut("icloud").unwrap().roles.push(format!("{role}-isolated"));
+        assert!(dp::verify(&root,"icloud",&policy).is_ok());
     }
 }
 
@@ -451,10 +453,13 @@ fn hdfs_bridge_requires_exact_signed_approval_for_all_four_roles(){
 }
 
 #[test]
-fn afs_bridge_denies_remote_write_roles(){
+fn afs_write_roles_require_separate_local_approval(){
     let tmp=tempfile::tempdir().unwrap();let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
     for role in ["b-out","r-out"]{
-        let (policy,_)=named_fixture(&root,1,"afs",vec![role.into()]);assert!(dp::verify(&root,"afs",&policy).is_err());
+        let (mut policy,_)=named_fixture(&root,1,"afs",vec![role.into()]);
+        assert!(dp::verify(&root,"afs",&policy).is_err());
+        policy.approved.get_mut("afs").unwrap().roles.push(format!("{role}-isolated"));
+        assert!(dp::verify(&root,"afs",&policy).is_ok());
         fs::remove_dir_all(root.join("afs")).unwrap();
     }
 }
