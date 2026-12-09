@@ -115,6 +115,9 @@ mod linux{
         let raw=Zeroizing::new(multi_backup_core::operation_timeout::capture(cmd,p.operation_timeout_seconds,1024*1024)?);
         normalize_listing(&raw)
     }
+    fn browse_snapshot_digest(config_sha:&str,parent:&str,items:&[Value])->Result<String>{
+        Ok(hex::encode(Sha256::digest(serde_json::to_vec(&json!({"config_sha256":config_sha,"remote_parent":parent,"items":items}))?)))
+    }
     fn browse(role:u32,body:&[u8])->Result<Value>{
         let r:Browse=serde_json::from_slice(body)?;browse_scope(&r,role)?;
         let p:BrowseProfile=c::profile(&r.profile)?;
@@ -134,7 +137,7 @@ mod linux{
         if c::ram_proof(&p.ram_stage)?!=proof{return Err("iCloud RAM identity changed".into());}
         let second=listing(&cfg,&p)?;
         if first!=second||c::ram_proof(&p.ram_stage)?!=proof{return Err("Independent iCloud listing or RAM proof differs".into());}
-        let snapshot=hex::encode(Sha256::digest(serde_json::to_vec(&json!({"config_sha256":sha,"remote_parent":p.remote_parent,"items":first}))?));
+        let snapshot=browse_snapshot_digest(&sha,&p.remote_parent,&first)?;
         if r.snapshot_sha256.as_deref().is_some_and(|s|s!=snapshot){return Err("iCloud listing changed between pages; restart browse".into());}
         let offset=r.offset.unwrap_or(0) as usize;
         if offset>first.len(){return Err("iCloud page offset exceeds snapshot".into());}
@@ -197,6 +200,12 @@ mod linux{
     #[cfg(test)]
     mod tests{
         use super::*;
+        #[test]fn browse_snapshot_digest_binds_config_and_parent_even_for_empty_folders(){
+            let a=browse_snapshot_digest(&"a".repeat(64),"icloud:one",&[]).unwrap();
+            assert_ne!(a,browse_snapshot_digest(&"b".repeat(64),"icloud:one",&[]).unwrap());
+            assert_ne!(a,browse_snapshot_digest(&"a".repeat(64),"icloud:two",&[]).unwrap());
+            assert_eq!(a,browse_snapshot_digest(&"a".repeat(64),"icloud:one",&[]).unwrap());
+        }
         #[test]fn browse_never_returns_raw_urls_and_rejects_case_aliases(){
             let raw=br#"[{"Name":"b","Path":"b","Size":3,"IsDir":false,"ID":"private"},{"Name":"a","Path":"a","Size":-1,"IsDir":true}]"#;
             let rows=normalize_listing(raw).unwrap();
