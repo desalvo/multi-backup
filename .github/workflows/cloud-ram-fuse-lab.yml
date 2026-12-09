@@ -5,6 +5,7 @@ on:
     branches: ['feature/r423-independent-virtual-storage']
     paths:
       - 'rust/src/bin/multi-backup-cloud-cache-view.rs'
+      - 'rust/src/dynamic_plugins.rs'
       - 'rust/plugins/cloud-read-common/**'
       - 'rust/plugins/native-cloud-common/**'
       - 'rust/plugins/icloud/**'
