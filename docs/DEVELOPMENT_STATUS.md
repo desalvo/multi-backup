@@ -1,3 +1,7 @@
+## r523 — signed local cloud RAM materialization
+
+- Five cloud providers now implement an opt-in bounded exact file read into a private RAM directory, with independently pinned SHA256, two reads, descriptor-pinned create-only publication and owner read-only mode. Separate local-only b-in-ram-read policy capability; scheduled/pinned/web routes denied. No FUSE, arbitrary paths, persistent plaintext spool by design, browser download or additional ABI role. Exact CI and positive RAM/live account acceptance pending. r522 signed cloud and SQLite regressions PASS on intermediate broker SHA. 90/90 static-free; 284/284 candidates (280 scheduler routes), 0/90 production-qualified. Guide: docs/CLOUD_RAM_READ_R523.md.
+
 ## r522 — isolated writer namespace fencing and reconciliation inspection
 
 - Local persistent writer journal now serializes writers with exclusive nonblocking directory lease, refuses unresolved/invalid record pairs before any new target, and keeps create-only per-target claims. Linux read-only inspector and four self-tests; web task inventory marks AFS/iCloud B-Out/R-Out local-only and denies before service journal. No distributed fencing, automatic reconciliation, or new scheduler grants. r521 signed cloud and Rust server validation PASS. Exact r522 CI and real AFS/iCloud multi-client field tests pending. 90/90 static-free; 284/284 candidates (280 scheduler routes), 0/90 fully production-qualified. Bilingual operational guide: docs/ISOLATED_WRITER_JOURNAL_R522.md.
