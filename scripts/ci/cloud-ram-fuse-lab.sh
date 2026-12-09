@@ -58,6 +58,8 @@ cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-iclou
 cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view
 cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view \
  real_ram_acquisition_coordinator_with_synthetic_dispatch -- --ignored --test-threads=1
+cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view \
+ real_ram_sparse_windows_lru_with_synthetic_dispatch -- --ignored --test-threads=1
 cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view
 BIN="$(realpath rust/target/debug/multi-backup-cloud-cache-view)"
 mkdir -m 700 "$RAM/source" "$RAM/segments"
