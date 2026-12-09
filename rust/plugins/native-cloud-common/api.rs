@@ -411,36 +411,72 @@ fn browse_entry(c:&Config,v:&Value,dropbox_parent:Option<&str>)->Result<Option<V
     Ok(Some(json!({"id":id,"name":name,"kind":"file","version":version.ok_or("Listed file missing version")?,
         "bytes":bytes.ok_or("Listed file missing size")?})))
 }
-fn browse_page(client:&Client,c:&Config,limit:u32)->Result<Value>{
+// Continuations remain inside the worker. Never send a provider-supplied URL.
+fn continuation(v:Option<&Value>)->Result<Option<String>>{
+    match v{
+        None|Some(Value::Null)=>Ok(None),
+        Some(Value::String(s)) if s.is_empty()=>Ok(None),
+        Some(Value::String(s)) if s.len()<=16384&&!s.chars().any(char::is_control)=>Ok(Some(s.clone())),
+        _=>Err("Invalid or oversized continuation".into())
+    }
+}
+fn graph_continuation(c:&Config,v:Option<&Value>)->Result<Option<String>>{
+    let Some(link)=continuation(v)? else{return Ok(None)};
+    let u=url::Url::parse(&link).map_err(|_|"Invalid Graph continuation URL")?;
+    let expected=format!("/v1.0/drives/{}/items/{}/children",c.drive_id.as_deref().ok_or("Missing drive")?,c.parent_id);
+    if u.scheme()!="https"||u.host_str()!=Some("graph.microsoft.com")||u.port_or_known_default()!=Some(443)||
+        !u.username().is_empty()||u.password().is_some()||u.fragment().is_some()||u.path()!=expected{
+        return Err("Graph continuation escaped exact folder endpoint".into());
+    }
+    let mut tokens=u.query_pairs().filter(|(k,_)|k=="$skiptoken");
+    let token=tokens.next().ok_or("Missing Graph skiptoken")?.1.into_owned();
+    if tokens.next().is_some(){return Err("Duplicate Graph skiptoken".into());}
+    continuation(Some(&Value::String(token)))?.map(Some).ok_or_else(||"Empty Graph skiptoken".into())
+}
+fn browse_page(client:&Client,c:&Config,limit:u32,cursor:Option<&str>,snapshot:bool)->Result<(Value,Option<String>,usize)>{
     let root=if c.provider=="dropbox"{Some(client.dropbox_folder(c)?)}else{None};
-    let (raw,key,truncated)=match c.provider.as_str(){
+    let (raw,key,truncated,next)=match c.provider.as_str(){
         "google-drive"=>{
             let query=format!("'{}' in parents and trashed = false",c.parent_id);
-            let v=json_response(client.google("GET","/drive/v3/files").query("q",&query)
+            let mut req=client.google("GET","/drive/v3/files").query("q",&query)
                 .query("pageSize",&limit.to_string()).query("orderBy","name")
                 .query("supportsAllDrives","true").query("includeItemsFromAllDrives","true")
-                .query("fields","nextPageToken,incompleteSearch,files(id,name,parents,size,trashed,mimeType,version)")
-                .call().map_err(|_|"Google bounded folder listing refused")?)?;
-            let more=v["nextPageToken"].as_str().is_some_and(|s|!s.is_empty())||v["incompleteSearch"]==true;(v,"files",more)
+                .query("fields","nextPageToken,incompleteSearch,files(id,name,parents,size,trashed,mimeType,version)");
+            if let Some(cur)=cursor{req=req.query("pageToken",cur);}
+            let v=json_response(req.call().map_err(|_|"Google bounded folder listing refused")?)?;
+            let next=continuation(v.get("nextPageToken"))?;
+            let incomplete=v["incompleteSearch"]==true;
+            if snapshot&&incomplete{return Err("Google incomplete search cannot form a full snapshot".into());}
+            let more=next.is_some()||incomplete;(v,"files",more,next)
         }
         "onedrive"=>{
-            let v=json_response(client.graph("GET",&format!("/drives/{}/items/{}/children",c.drive_id.as_deref().ok_or("Missing drive")?,c.parent_id))
+            let mut req=client.graph("GET",&format!("/drives/{}/items/{}/children",c.drive_id.as_deref().ok_or("Missing drive")?,c.parent_id))
                 .query("$top",&limit.to_string()).query("$orderby","name")
-                .query("$select","id,name,size,parentReference,file,folder,eTag,remoteItem,package")
-                .call().map_err(|_|"Graph bounded folder listing refused")?)?;
-            let more=v["@odata.nextLink"].as_str().is_some_and(|s|!s.is_empty());(v,"value",more)
+                .query("$select","id,name,size,parentReference,file,folder,eTag,remoteItem,package");
+            if let Some(cur)=cursor{req=req.query("$skiptoken",cur);}
+            let v=json_response(req.call().map_err(|_|"Graph bounded folder listing refused")?)?;
+            let more=continuation(v.get("@odata.nextLink"))?.is_some();
+            let next=if snapshot{graph_continuation(c,v.get("@odata.nextLink"))?}else{None};
+            (v,"value",more,next)
         }
         "dropbox"=>{
-            let v=json_response(client.dropbox("files/list_folder").send_json(json!({"path":c.parent_id,
-                "recursive":false,"include_deleted":false,"limit":limit})).map_err(|_|"Dropbox bounded folder listing refused")?)?;
-            let more=v["has_more"].as_bool().ok_or("Missing Dropbox continuation state")?;(v,"entries",more)
+            let req=match cursor{
+                Some(cur)=>client.dropbox("files/list_folder/continue").send_json(json!({"cursor":cur})),
+                None=>client.dropbox("files/list_folder").send_json(json!({"path":c.parent_id,
+                    "recursive":false,"include_deleted":false,"limit":limit}))
+            };
+            let v=json_response(req.map_err(|_|"Dropbox bounded folder listing refused")?)?;
+            let more=v["has_more"].as_bool().ok_or("Missing Dropbox continuation state")?;
+            let next=if more&&snapshot{Some(continuation(v.get("cursor"))?.ok_or("Missing Dropbox cursor")?)}else{None};
+            (v,"entries",more,next)
         }
         "box"=>{
-            let v=json_response(client.box_request("GET",&format!("/folders/{}/items",c.parent_id))
+            let mut req=client.box_request("GET",&format!("/folders/{}/items",c.parent_id))
                 .query("limit",&limit.to_string()).query("usemarker","true")
-                .query("fields","id,type,name,size,parent,file_version,item_status")
-                .call().map_err(|_|"Box bounded folder listing refused")?)?;
-            let more=v["next_marker"].as_str().is_some_and(|s|!s.is_empty());(v,"entries",more)
+                .query("fields","id,type,name,size,parent,file_version,item_status");
+            if let Some(cur)=cursor{req=req.query("marker",cur);}
+            let v=json_response(req.call().map_err(|_|"Box bounded folder listing refused")?)?;
+            let next=continuation(v.get("next_marker"))?;let more=next.is_some();(v,"entries",more,next)
         }
         _=>return Err("Unsupported cloud browse provider".into())
     };
@@ -455,17 +491,56 @@ fn browse_page(client:&Client,c:&Config,limit:u32)->Result<Value>{
     }
     items.sort_by(|a,b|a["name"].as_str().cmp(&b["name"].as_str()).then_with(||a["id"].as_str().cmp(&b["id"].as_str())));
     if root.is_some()&&Some(client.dropbox_folder(c)?)!=root{return Err("Dropbox folder moved during browse".into());}
-    Ok(json!({"items":items,"truncated":truncated,"excluded_unsupported":entries.len()-items.len()}))
+    if snapshot&&truncated!=next.is_some(){return Err("Incomplete cloud continuation".into());}
+    let count=entries.len();
+    Ok((json!({"items":items,"truncated":truncated,"excluded_unsupported":count-items.len()}),next,count))
 }
-pub(crate) fn signed_browse(c:Config,limit:u32,confirm:&str)->Result<Value>{
+fn browse_snapshot(client:&Client,c:&Config)->Result<Value>{
+    let root=if c.provider=="dropbox"{Some(client.dropbox_folder(c)?)}else{None};
+    let mut cursor=None;let mut cursors=std::collections::BTreeSet::new();
+    let mut ids=std::collections::BTreeSet::new();let mut items=Vec::new();
+    let mut total=0usize;let mut excluded=0u64;let mut normalized_bytes=0usize;
+    for _ in 0..128{
+        let (page,next,count)=browse_page(client,c,40,cursor.as_deref(),true)?;
+        total+=count;
+        if total>4096{return Err("Cloud snapshot exceeds 4096 direct children".into());}
+        excluded+=page["excluded_unsupported"].as_u64().ok_or("Invalid excluded count")?;
+        for item in page["items"].as_array().ok_or("Missing normalized page")?{
+            if !ids.insert(item["id"].as_str().ok_or("Missing listed ID")?.to_owned()){
+                return Err("Duplicate cloud object across pages".into());
+            }
+            normalized_bytes+=serde_json::to_vec(item)?.len()+1;
+            if normalized_bytes>1024*1024{return Err("Cloud snapshot exceeds 1 MiB metadata".into());}
+            items.push(item.clone());
+        }
+        match next{
+            None=>{
+                if root.is_some()&&Some(client.dropbox_folder(c)?)!=root{return Err("Dropbox folder moved during snapshot".into());}
+                items.sort_by(|a,b|a["name"].as_str().cmp(&b["name"].as_str()).then_with(||a["id"].as_str().cmp(&b["id"].as_str())));
+                let result=json!({"items":items,"excluded_unsupported":excluded,"raw_count":total});
+                if serde_json::to_vec(&result)?.len()>1024*1024{return Err("Cloud snapshot exceeds 1 MiB metadata".into());}
+                return Ok(result);
+            }
+            Some(next)=>{
+                if !cursors.insert(next.clone()){return Err("Repeated cloud continuation".into());}
+                cursor=Some(next);
+            }
+        }
+    }
+    Err("Cloud snapshot exceeds page budget".into())
+}
+fn browse_confirmation(c:&Config,limit:u32,confirm:&str)->Result<()>{
     c.check()?;c.module_bound()?;
     if !(1..=40).contains(&limit)||confirm!=format!("BROWSE-CLOUD:{}:{}:{}:{}",c.provider,c.principal_id,c.drive_id.as_deref().unwrap_or("-"),c.parent_id){
         return Err("Exact cloud browse scope and bounded page required".into());
-    }
+    }Ok(())
+}
+pub(crate) fn signed_browse(c:Config,limit:u32,confirm:&str)->Result<Value>{
+    browse_confirmation(&c,limit,confirm)?;
     let first=Client::connect(&c)?;first.verify_folder(&c,false)?;
-    let a=browse_page(&first,&c,limit)?;first.verify_folder(&c,false)?;
+    let (a,_,_)=browse_page(&first,&c,limit,None,false)?;first.verify_folder(&c,false)?;
     let second=Client::connect(&c)?;second.verify_folder(&c,false)?;
-    let b=browse_page(&second,&c,limit)?;second.verify_folder(&c,false)?;
+    let (b,_,_)=browse_page(&second,&c,limit,None,false)?;second.verify_folder(&c,false)?;
     if a!=b{return Err("Cloud folder first page changed during independent browse".into());}
     let result=json!({"plugin":c.provider,"direction":"b-in","operation":"cloud-folder-browse-v1",
         "parent_id":c.parent_id,"principal_id":c.principal_id,"drive_id":c.drive_id,
@@ -473,9 +548,64 @@ pub(crate) fn signed_browse(c:Config,limit:u32,confirm:&str)->Result<Value>{
         "independent_listing_match":true,"remote_modified":false,"content_hashes_verified":false});
     if serde_json::to_vec(&result)?.len()>48*1024{return Err("Browse receipt exceeds safe bound".into());}Ok(result)
 }
+fn snapshot_receipt(c:&Config,snapshot:&Value,limit:u32,offset:usize,pin:Option<&str>)->Result<Value>{
+    if !(1..=40).contains(&limit)||offset>4096||(offset>0&&pin.is_none()){
+        return Err("Invalid snapshot page or missing preceding digest".into());
+    }
+    let digest=hex::encode(Sha256::digest(serde_json::to_vec(&json!({"provider":c.provider,"principal_id":c.principal_id,
+        "drive_id":c.drive_id,"parent_id":c.parent_id,"snapshot":snapshot}))?));
+    if pin.is_some_and(|p|p!=digest.as_str()){return Err("Cloud snapshot changed; restart browse".into());}
+    let items=snapshot["items"].as_array().ok_or("Missing snapshot items")?;
+    if offset>items.len()||(offset>0&&offset==items.len()){return Err("Snapshot offset outside folder".into());}
+    let end=(offset+limit as usize).min(items.len());
+    let result=json!({"plugin":c.provider,"direction":"b-in","operation":"cloud-folder-browse-v1",
+        "parent_id":c.parent_id,"principal_id":c.principal_id,"drive_id":c.drive_id,
+        "items":&items[offset..end],"offset":offset,"total":items.len(),
+        "next_offset":if end<items.len(){Some(end)}else{None},"truncated":end<items.len(),
+        "snapshot_sha256":digest,"excluded_unsupported":snapshot["excluded_unsupported"],
+        "independent_listing_match":true,"remote_modified":false,"content_hashes_verified":false});
+    if serde_json::to_vec(&result)?.len()>48*1024{return Err("Browse receipt exceeds safe bound".into());}Ok(result)
+}
+pub(crate) fn signed_browse_snapshot(c:Config,limit:u32,confirm:&str,offset:usize,pin:Option<&str>)->Result<Value>{
+    browse_confirmation(&c,limit,confirm)?;
+    if offset>4096||(offset>0&&pin.is_none())||pin.is_some_and(|p|p.len()!=64||!p.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'))){
+        return Err("Invalid cloud snapshot offset or digest".into());
+    }
+    let first=Client::connect(&c)?;first.verify_folder(&c,false)?;
+    let a=browse_snapshot(&first,&c)?;first.verify_folder(&c,false)?;
+    let second=Client::connect(&c)?;second.verify_folder(&c,false)?;
+    let b=browse_snapshot(&second,&c)?;second.verify_folder(&c,false)?;
+    if a!=b{return Err("Cloud folder changed during independent snapshot".into());}
+    snapshot_receipt(&c,&a,limit,offset,pin)
+}
 #[cfg(test)]
 mod browse_tests{
     use super::*;
+    #[test]fn snapshot_pagination_pins_scope_and_metadata(){
+        let mut c=Config{provider:"google-drive".into(),principal_id:"account".into(),parent_id:"parent".into(),drive_id:None,token_file:"/missing".into()};
+        let snapshot=json!({"items":[{"id":"a"},{"id":"b"},{"id":"c"}],"excluded_unsupported":0,"raw_count":3});
+        let first=snapshot_receipt(&c,&snapshot,2,0,None).unwrap();
+        let pin=first["snapshot_sha256"].as_str().unwrap();
+        assert_eq!(first["next_offset"],2);
+        let last=snapshot_receipt(&c,&snapshot,2,2,Some(pin)).unwrap();
+        assert_eq!(last["items"],json!([{"id":"c"}]));assert!(last["next_offset"].is_null());
+        assert!(snapshot_receipt(&c,&snapshot,2,2,None).is_err());
+        assert!(snapshot_receipt(&c,&snapshot,2,3,Some(pin)).is_err());
+        let mut changed=snapshot.clone();changed["items"][0]["id"]=json!("d");
+        assert!(snapshot_receipt(&c,&changed,2,2,Some(pin)).is_err());
+        c.parent_id="different".into();assert!(snapshot_receipt(&c,&snapshot,2,2,Some(pin)).is_err());
+    }
+    #[test]fn graph_continuation_is_reconstructed_only_for_exact_endpoint(){
+        let c=Config{provider:"onedrive".into(),principal_id:"account".into(),parent_id:"parent".into(),drive_id:Some("drive".into()),token_file:"/missing".into()};
+        let good=json!("https://graph.microsoft.com/v1.0/drives/drive/items/parent/children?$skiptoken=abc%2Bdef");
+        assert_eq!(graph_continuation(&c,Some(&good)).unwrap().as_deref(),Some("abc+def"));
+        for bad in ["https://evil.invalid/v1.0/drives/drive/items/parent/children?$skiptoken=x",
+            "https://graph.microsoft.com/v1.0/drives/drive/items/other/children?$skiptoken=x",
+            "https://graph.microsoft.com/v1.0/drives/drive/items/parent/children?$skiptoken=a&$skiptoken=b",
+            "https://graph.microsoft.com/v1.0/drives/drive/items/parent/children?other=x"]{
+            assert!(graph_continuation(&c,Some(&json!(bad))).is_err());
+        }
+    }
     #[test]fn listing_normalizes_only_exact_folder_metadata(){
         let c=Config{provider:"google-drive".into(),principal_id:"account".into(),parent_id:"parent".into(),drive_id:None,token_file:"/missing".into()};
         let mut v=json!({"id":"object","name":"report.pdf","parents":["parent"],"size":"3","trashed":false,
