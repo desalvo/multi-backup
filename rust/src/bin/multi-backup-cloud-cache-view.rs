@@ -261,9 +261,18 @@ mod linux{
         let raw=Zeroizing::new(protected_config::read_owner_only(&p.profile,65536)?);
         if hex::encode(Sha256::digest(raw.as_slice()))!=p.profile_sha256{return Err("Range profile digest differs".into());}
         let profile:serde_json::Value=serde_json::from_slice(&raw)?;
+        let budget=|key:&str,default:u64,max:u64|->Result<u64>{
+            match profile.get(key){
+                None=>Ok(default),
+                Some(v)=>v.as_u64().filter(|n|(1..=max).contains(n)).ok_or_else(||"Invalid exact cache budget".into())
+            }
+        };
+        let cache_bytes=budget("max_cache_bytes",64*1024*1024,MAX_BYTES)?;
+        let cache_files=budget("max_cache_files",128,MAX_FILES as u64)?;
         if profile["provider"]!=p.provider||profile["access"]!="ram-read"||
-            profile["ram_stage"].as_str()!=a.source.to_str(){
-            return Err("Exact dedicated range profile and segment directory required".into());
+            profile["ram_stage"].as_str()!=a.source.to_str()||a.bytes>cache_bytes||
+            a.segments.len() as u64>cache_files{
+            return Err("Exact dedicated range profile and sufficient segment cache budget required".into());
         }
         // Snapshot non-secret profile metadata in a private directory; the
         // worker independently verifies its separately pinned config bytes.
@@ -284,6 +293,7 @@ mod linux{
             let request=serde_json::to_vec(&range_request(p,seg,&snapshot))?;
             let receipt=dispatch(&request,remaining.min(Duration::from_secs(p.segment_timeout_seconds)))?;
             if !range_receipt(p,seg,&receipt){return Err("Signed segment receipt differs from acquisition plan".into());}
+            if Instant::now()>=deadline{return Err("Acquisition deadline reached after worker; inspect segments".into());}
             if unsafe{libc::flock(src.as_raw_fd(),libc::LOCK_SH|libc::LOCK_NB)}!=0{return Err("Segment cache busy after acquisition".into());}
             verified.push(Entry{name:seg.name.clone(),bytes:seg.bytes,sha256:seg.sha256.clone()});
             let check=Manifest{schema:1,source:a.source.clone(),mountpoint:parent.to_owned(),files:std::mem::take(&mut verified)};
@@ -513,6 +523,17 @@ mod linux{
             fetch_with(&p,&manifest,&mut dispatch).unwrap();
             drop(dispatch);assert_eq!(calls,2);assert_eq!(fs::read(output.join("object")).unwrap(),b"abcdef");
             assert!(fetch_with(&p,&manifest,|_,_|panic!("nonempty cache must deny before dispatch")).is_err());
+            // A successful worker with a mismatched receipt must not trigger
+            // assembly, a second request or a blind retry.
+            fs::remove_file(output.join("object")).unwrap();
+            fs::remove_file(source.join("first")).unwrap();
+            fs::remove_file(source.join("second")).unwrap();
+            let mut denied_calls=0;
+            assert!(fetch_with(&p,&manifest,|_,_|{
+                denied_calls+=1;Ok(serde_json::json!({"whole_object_verified":true}))
+            }).is_err());
+            assert_eq!(denied_calls,1);assert!(!output.join("object").exists());
+
         }
         #[test]fn acquisition_requires_exact_scope_and_constructs_only_range_requests(){
             let mut p:FetchPlan=serde_json::from_value(serde_json::json!({"schema":1,"provider":"box",
