@@ -1,3 +1,8 @@
+## r516 — qualification infrastructure across all 90 providers
+
+- Fix signed candidate matrix for 284 ABI roles: 280 scheduler routes + four explicitly local-only AFS/iCloud writes, twice across x86_64/aarch64. Real package lifecycle, role-specific policy admission, actual local worker dispatch on malformed request, pre-worker denial for missing capabilities and scheduler write restriction. Schema 3 evidence; 568 negative dispatches expected, no positive provider certification claim. Make reusable matrix a mandatory dependency of the single Production Gate.
+- Repair 53-provider expansion reconciler after r488 quarantine: recover historical scope as a test requirement, require exact source blobs and successful real run/job markers, preserve authoritative candidates until independently validated. Emit partial proposal for verified subsets without changing backlog. Add regression test and update bilingual qualification guide. Exact CI pending; no qualification promotion or publication.
+
 ## r515 — complete conditional local candidate role admission for AFS and iCloud
 
 - r514 AFS signed boundary and documentation passed. Admit all four ABI roles for AFS/iCloud with separate administrator approval capabilities b-out-isolated and r-out-isolated, checked on package verification and fresh execution. Restrict candidate writes to explicit local dynamic-execute; pinned/scheduled aliases remain denied. Ordinary role approval cannot enable remote writes. No change to existing provider writer isolation, persistent attempt journal, bounded age verification, target confirmation or readback. No provider-side atomicity claim.

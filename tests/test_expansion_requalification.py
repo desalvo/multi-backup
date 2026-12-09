@@ -6,6 +6,18 @@ spec=importlib.util.spec_from_file_location("requalification",Path(__file__).res
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 
 class Qualification(unittest.TestCase):
+    def test_archived_scope_is_only_a_reconciliation_input(self):
+        p={"id":"example","roles":["b-in"],"role_status":{"b-in":"candidate"}}
+        old={"example":{"id":"example","role_status":{"b-in":"preview"},
+             "preview_evidence":{"source_blobs":{"x":"old"}}}}
+        restored=m.evidence_input(p,old)
+        self.assertEqual(restored["role_status"],{"b-in":"preview"})
+        self.assertEqual(p["role_status"],{"b-in":"candidate"})
+        self.assertNotIn("preview_evidence",p)
+        restored["preview_evidence"]["source_blobs"]["x"]="new"
+        self.assertEqual(old["example"]["preview_evidence"]["source_blobs"]["x"],"old")
+        with self.assertRaises(ValueError):m.evidence_input(p,{})
+        with self.assertRaises(ValueError):m.evidence_input({**p,"role_status":{"b-in":"ready_scoped"}},old)
     def test_exact_markers_not_shell_echoes(self):
         lines=m.marker_lines("2026-12-06T10:00:00.123Z echo 'PASS actual'\n2026-12-06T10:00:01.123Z PASS actual longer\n")
         self.assertFalse(m.has_marker(lines,"PASS actual"))

@@ -19,6 +19,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SHARDS = 6
 ROLES = {"b-in", "b-out", "r-in", "r-out"}
+LOCAL_ONLY = {"afs", "icloud"}
+
+
+def local_roles(name, roles):
+    return sorted(set(roles) & {"b-out", "r-out"}) if name in LOCAL_ONLY else []
+
+
+def scheduler_roles(name, roles):
+    return sorted(set(roles) - set(local_roles(name, roles)))
+
+
+def approval_roles(name, roles):
+    return list(roles) + [r + "-isolated" for r in local_roles(name, roles)]
 CHECKS = [
     "untrusted_signature_denied",
     "unapproved_digest_denied",
@@ -35,6 +48,7 @@ CHECKS = [
     "wrong_pinned_module_digest_denied_before_worker",
     "revoked_module_denied_before_worker",
     "no_automatic_retry_after_failure",
+    "local_only_roles_denied_to_scheduler_and_checked_on_local_route",
 ]
 HEX = re.compile(r"[0-9a-f]{64}")
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -76,7 +90,7 @@ def inventory():
         require(roles and len(roles) == len(set(roles)) and set(roles) <= ROLES, "Invalid roles")
         require(p["module"] == f"rust/plugins/{name}", "Unexpected module path")
         rows[name] = roles
-    require(len(rows) == 90 and sum(map(len, rows.values())) == 280, "Inventory scope changed: review lab")
+    require(len(rows) == 90 and sum(map(len, rows.values())) == 284, "Inventory scope changed: review lab")
     return rows
 
 
@@ -125,7 +139,8 @@ def routing(name, roles, sha, work, installed, pol, host, scheduler, policy, *, 
     journal = work / ("revoked-journal.json" if revoked else "routing-journal.json")
     write_json(cfg, {"schema": 1, "tasks": tasks})
     args = [scheduler, cfg, journal, installed, pol, wrapper]
-    expected = [] if revoked else [f"{role} {sha}" for role in roles]
+    scheduled = scheduler_roles(name, roles)
+    expected = [] if revoked else [f"{role} {sha}" for role in scheduled]
     for _ in range(2):
         result = subprocess.run([str(x) for x in args], cwd=ROOT, capture_output=True,
                                 timeout=120, check=False)
@@ -140,9 +155,40 @@ def routing(name, roles, sha, work, installed, pol, host, scheduler, policy, *, 
                 and all(e["status"] == "blocked_reconciliation" and e["attempt"] == 1
                         for e in entries), "Journal did not retain all exact denied attempts")
     require(digest(installed / name / "plugin.so") == sha, "Routing changed installed module")
-    return {"admitted_roles_tested": roles if not revoked else [],
+    return {"admitted_roles_tested": scheduled if not revoked else [],
+            "local_only_roles_denied_before_worker": local_roles(name, roles) if not revoked else [],
             "unadmitted_roles_tested": sorted(ROLES - set(roles)) if not revoked else [],
             "actual_worker_launches": len(expected), "revoked": revoked}
+
+
+def local_routing(name, roles, sha, work, installed, pol, host, cli, policy):
+    local = local_roles(name, roles)
+    if not local:
+        return {"local_roles_tested": [], "actual_worker_launches": 0, "missing_capability_launches": 0}
+    marker = work / "worker-invocations"
+    wrapper = work / "observed-native-host"
+    request = work / "malformed-request.json"
+    if marker.exists():
+        marker.unlink()
+    def invoke(role):
+        return run([cli, "plugins", "dynamic-execute", "--module-root", installed,
+                    "--policy", pol, "--module", name, "--role", role, "--host",
+                    wrapper, "--request", request, "--timeout-seconds", "15", "--json"], denial=True)
+    for role in local:
+        invoke(role)
+    expected = [f"{role} {sha}" for role in local]
+    require(marker.read_text().splitlines() == expected,
+            "Local isolated approval did not reach actual native worker")
+    for role in local:
+        reduced = json.loads(json.dumps(policy))
+        reduced["approved"][name]["roles"].remove(role + "-isolated")
+        write_json(pol, reduced)
+        invoke(role)
+        require(marker.read_text().splitlines() == expected,
+                "Missing isolated capability reached worker")
+    write_json(pol, policy)
+    return {"local_roles_tested": local, "actual_worker_launches": len(local),
+            "missing_capability_launches": 0}
 
 
 def candidate(name, roles, arch, base, cli, host, scheduler, key, pub):
@@ -170,7 +216,7 @@ def candidate(name, roles, arch, base, cli, host, scheduler, key, pub):
     sig.chmod(0o600)
     original_sig = sig.read_bytes()
     require(len(original_sig) == 64, "Not an Ed25519 detached signature")
-    approval = {"version": "0.1.0", "sha256": sha, "signer": signer, "roles": roles}
+    approval = {"version": "0.1.0", "sha256": sha, "signer": signer, "roles": approval_roles(name, roles)}
     policy = {"schema": 1, "keys": [pub.hex()], "approved": {name: approval},
               "revoked_signers": [], "revoked_digests": []}
     pol = work / "policy.json"
@@ -204,6 +250,13 @@ def candidate(name, roles, arch, base, cli, host, scheduler, key, pub):
         stream.write(original)
     require(digest(binary) == sha, "Fixture restoration failed")
 
+    if local_roles(name, roles):
+        ordinary = json.loads(json.dumps(policy))
+        ordinary["approved"][name]["roles"] = roles
+        write_json(pol, ordinary)
+        run(install, denial=True)
+        require(not (installed / name).exists(), "Ordinary write approval installed isolated module")
+        write_json(pol, policy)
     policy_sha = digest(pol)
     receipt = json.loads(run(install))
     require(receipt == {"id": name, "operation": "install", "old_digest": None,
@@ -219,6 +272,7 @@ def candidate(name, roles, arch, base, cli, host, scheduler, key, pub):
     run(remove, denial=True)
     require(digest(installed / name / "plugin.so") == sha, "Approved package removed")
     route = routing(name, roles, sha, work, installed, pol, host, scheduler, policy)
+    local = local_routing(name, roles, sha, work, installed, pol, host, cli, policy)
     require(digest(pol) == policy_sha, "Scheduler modified authorization policy")
     write_json(pol, {**policy, "revoked_digests": [sha]})
     revoked_sha = digest(pol)
@@ -231,7 +285,7 @@ def candidate(name, roles, arch, base, cli, host, scheduler, key, pub):
     require(not (installed / name).exists(), "Revoked package still installed")
     result = {"id": name, "roles": roles, "arch": arch, "os": "linux", "abi": 1,
               "module_sha256": sha, "manifest_sha256": digest(mf), "signer_sha256": signer,
-              "checks": CHECKS, "negative_routing": route,
+              "checks": CHECKS, "negative_routing": route, "negative_local_routing": local,
               "revoked_worker_launches": revoked["actual_worker_launches"]}
     shutil.rmtree(work)
     return result
@@ -269,7 +323,7 @@ def build_shard(args, rows, meta):
     args.output.mkdir(parents=True, exist_ok=True)
     report = args.output / f"package-{args.arch}-{args.shard}.json"
     require(not report.exists(), "Report already exists")
-    write_json(report, {**meta, "schema": 2, "arch": args.arch,
+    write_json(report, {**meta, "schema": 3, "arch": args.arch,
                         "shard": args.shard, "providers": results})
 
 
@@ -281,7 +335,7 @@ def aggregate(args, rows, meta):
     reports = []
     for path in paths:
         doc = json.loads(path.read_text())
-        require(all(doc.get(k) == v for k, v in meta.items()) and doc.get("schema") == 2,
+        require(all(doc.get(k) == v for k, v in meta.items()) and doc.get("schema") == 3,
                 "Mixed source, run or trust scope")
         arch, shard = doc["arch"], doc["shard"]
         require(arch in ("x86_64", "aarch64") and type(shard) is int and 0 <= shard < SHARDS,
@@ -297,20 +351,29 @@ def aggregate(args, rows, meta):
                     "Incorrect per-provider evidence")
             require(all(HEX.fullmatch(r[k]) for k in ("module_sha256", "manifest_sha256", "signer_sha256")),
                     "Missing exact evidence digests")
-            require(r["negative_routing"] == {"admitted_roles_tested": rows[name],
+            scheduled = scheduler_roles(name, rows[name])
+            local = local_roles(name, rows[name])
+            require(r["negative_routing"] == {"admitted_roles_tested": scheduled,
+                    "local_only_roles_denied_before_worker": local,
                     "unadmitted_roles_tested": sorted(ROLES - set(rows[name])),
-                    "actual_worker_launches": len(rows[name]), "revoked": False}
+                    "actual_worker_launches": len(scheduled), "revoked": False}
+                    and r["negative_local_routing"] == {"local_roles_tested": local,
+                    "actual_worker_launches": len(local), "missing_capability_launches": 0}
                     and r["revoked_worker_launches"] == 0, "Incorrect routing evidence")
             seen.add((arch, name))
             reports.append(r)
     require(seen == {(a, p) for a in ("x86_64", "aarch64") for p in rows}, "Missing provider package")
     args.output.mkdir(parents=True, exist_ok=True)
-    write_json(args.output / "candidate-package-matrix.json", {**meta, "schema": 2,
-               "providers_per_arch": 90, "admitted_roles_per_arch": 280,
+    write_json(args.output / "candidate-package-matrix.json", {**meta, "schema": 3,
+               "providers_per_arch": 90, "admitted_roles_per_arch": 284,
+               "scheduled_roles_per_arch": sum(len(scheduler_roles(n, r)) for n, r in rows.items()),
+               "local_only_roles_per_arch": sum(len(local_roles(n, r)) for n, r in rows.items()),
+               "negative_scheduler_dispatches": 2 * sum(len(scheduler_roles(n, r)) for n, r in rows.items()),
+               "negative_local_dispatches": 2 * sum(len(local_roles(n, r)) for n, r in rows.items()),
                "negative_worker_dispatches": 2 * sum(map(len, rows.values())),
                "production_qualified": False, "providers": reports})
     print("PASS 180/180 independently installed signed candidate packages; not production signing")
-    print("PASS 560 exact native negative scheduler dispatches and all pre-admission denial/no-retry checks")
+    print("PASS 560 scheduler + 8 isolated local exact native negative dispatches; all pre-admission denial/no-retry checks")
 
 
 def main():

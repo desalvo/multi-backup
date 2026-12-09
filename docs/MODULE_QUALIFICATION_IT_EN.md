@@ -1,59 +1,13 @@
-# Qualificazione moduli / Module qualification
+# Qualificazione moduli / Module qualification — r516
 
 ## Italiano
-Tre denominatori distinti: 90 moduli compilabili, 284 ruoli applicabili,
-278 ruoli attualmente ammessi dal broker. Due ruoli iCloud non hanno
-implementazione dinamica; quattro HDFS/OpenAFS sono candidati interni
-di scrittura non ammessi. L'inventario non deve confondere un candidato
-con un ruolo ammesso o un test locale con una qualifica di produzione.
 
-Il workflow signed-candidate-packages esegue 90 installazioni reali per
-architettura Linux (x86_64 e aarch64), divise in sei shard. Verifica
-firma Ed25519, approvazione digest/ruoli, integrità del file, probe
-nativo, installazione, rifiuto duplicato, rifiuto rimozione approvata
-e rimozione dopo revoca. Conserva soltanto report JSON con digest e
-identità esatta del run/source. Il signer è effimero; nessuna chiave
-privata o libreria pubblicata. Il risultato non certifica un pacchetto
-di release, le operazioni del provider, il routing GUI/cluster o la
-sicurezza della produzione. Il gate di promozione resta invariato.
+90 moduli indipendenti, 284 ruoli ABI ammessi, di cui 280 schedulabili e 4 candidati locali con autorizzazione aggiuntiva AFS/iCloud. Non sono sinonimi di READY. Il workflow signed-candidate-packages verifica 180 installazioni reali (90 per architettura Linux x86_64/aarch64), firma Ed25519 effimera, digest, policy, probe, installazione, rifiuto duplicato e rimozione dopo revoca. Schema 3 distingue 560 dispatch negativi reali dello scheduler e 8 dispatch negativi locali; verifica anche il rifiuto pre-worker delle scritture locali in scheduler, della capability mancante e della revoca. Non certifica un backup positivo o un ripristino di ogni provider. La matrice è prerequisito del Production Gate unico.
 
-Secondo RELEASE_QUALIFICATION_POLICY.json non è obbligatorio possedere
-hardware fisico se un laboratorio software rappresentativo soddisfa
-i requisiti applicabili. Le limitazioni dell'evidenza devono essere
-esplicite; non attribuire all'hardware reale una prova virtuale.
+Il riconciliatore delle evidenze dei 53 provider expansion riparte dall'archivio r488, non attribuisce risultati storici a codice cambiato, cerca run/job conclusi con successo e identità esatta dei blob e produce proposte parziali solo per record verificati. Gli altri mantengono lo stato corrente; nessuna promozione automatica. La qualifica produttiva resta separata e richiede i gate applicabili.
 
 ## English
-The denominators are distinct: 90 buildable modules, 284 applicable
-roles, 278 broker-admitted roles. Two iCloud write roles lack dynamic
-implementation; four HDFS/OpenAFS write candidates remain unadmitted.
-The signed-candidate-packages workflow runs six shards per native
-Linux architecture, testing actual signed installation and probe,
-tampered signature/binary and missing approval refusal, duplicate
-install refusal, approved removal refusal and removal after revocation.
-Only source/run-bound JSON digest reports are uploaded. An ephemeral
-CI signer does not establish release signing, actual provider recovery,
-production GUI/cluster routing or final qualification. No production
-state is promoted by this workflow. Physical hardware is not a
-mandatory release gate under the existing qualification policy;
-representative software acceptance and honest scope remain required.
 
-## r415: qualificazione negativa del routing / Negative routing acceptance
+90 independent modules, 284 admitted ABI roles, including 280 scheduler-capable and four explicitly authorized isolated local candidates for AFS/iCloud. This is not READY. The signed-candidate-packages matrix tests 180 native installations, ephemeral Ed25519 signatures, digests, policy, native probe, duplicate refusal and removal after revocation. Schema 3 records 560 real negative scheduler dispatches and eight local dispatches, including pre-worker denial of local-only writes via scheduler, missing capability and revocation. It does not prove positive provider recovery or release signing. The matrix is a prerequisite of the single Production Gate.
 
-La matrice usa lo scheduler reale, il broker e il worker nativo di ogni
-modulo. Un wrapper esclusivamente di laboratorio registra ruolo e SHA256
-della libreria effettivamente ricevuta dal broker, quindi esegue il vero
-host, senza leggere payload o credenziali. Le richieste vuote devono
-essere negate dal modulo ammesso. I ruoli non ammessi, digest errato
-e revoca devono essere bloccati prima del worker. Il journal deve
-conservare il tentativo incerto e impedire un secondo avvio. Il report
-schema 2 aggrega 556 dispatch negativi effettivi (278 per architettura)
-e le negazioni pre-worker. Non è un test funzionale positivo di tutti
-i provider né routing GUI/distribuito o firma di produzione.
-
-The real scheduler and broker dispatch malformed requests to the actual
-installed native modules; a disposable observation wrapper records
-only the received role and staged module SHA256 before execing the real
-host. Unadmitted roles, wrong digest and revoked module never reach the
-worker. Durable journal blocks all retries. Schema 2 reports 556
-negative worker dispatches across both architectures. This is not
-positive provider acceptance, production signing or GUI/cluster routing.
+The 53-provider expansion reconciler uses the quarantined r488 historical scope only as a requirement for new matching evidence, validates completed runs/jobs and exact relevant source blobs, and emits partial proposals without changing authoritative status. Unresolved providers remain candidates. Physical hardware is not a mandatory release gate under RELEASE_QUALIFICATION_POLICY.json if representative software acceptance exists; scope limitations and genuine service tests must be reported honestly.

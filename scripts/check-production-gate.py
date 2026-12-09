@@ -27,6 +27,9 @@ def validate():
     flow=load('.github/workflows/ci.yml')
     native=load('.github/workflows/build-native.yml')
     jobs=flow['jobs']; assert 'production-gate' in jobs
+    assert jobs['signed-candidate-lifecycle']['uses']=='./.github/workflows/signed-candidate-packages.yml'
+    assert 'signed-candidate-lifecycle' in jobs['production-gate']['needs']
+    assert "needs.signed-candidate-lifecycle.result == 'success'" in jobs['production-gate']['if']
     # r039 native agent builds are release-critical across all supported OSes.
     for agent_job in ('rust-agent-macos','rust-agent-windows',
                       'rust-agent-debian','rust-agent-rpm'):

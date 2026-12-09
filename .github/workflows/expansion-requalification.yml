@@ -5,6 +5,7 @@ on:
     paths:
       - 'scripts/ci/requalify-expansion.py'
       - 'tests/test_expansion_requalification.py'
+      - 'docs/PROVIDER_EXPANSION_HISTORICAL_R488.json'
       - '.github/workflows/expansion-requalification.yml'
       - '.github/ci-requests/expansion-requalification.sha'
   workflow_dispatch:

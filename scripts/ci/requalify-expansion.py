@@ -19,6 +19,7 @@ from collections import Counter
 ROOT=Path(__file__).resolve().parents[2]
 REPO="desalvo/multi-backup"
 BACKLOG="docs/PROVIDER_EXPANSION_BACKLOG.json"
+HISTORICAL="docs/PROVIDER_EXPANSION_HISTORICAL_R488.json"
 DYNAMIC=".github/workflows/dynamic-plugins-v1.yml"
 CALLER=".github/workflows/virtual-storage-r423.yml"
 COMMON={"rust/src/dynamic_plugins.rs","rust/Cargo.toml","rust/Cargo.lock",
@@ -170,6 +171,24 @@ def reconcile(item,source,sha,api):
         new["matrix_workflow"]=matrix["workflow"]
     return updated,None
 
+def evidence_input(item, historical):
+    """Use archived scope as a test requirement, never as current evidence."""
+    result=copy.deepcopy(item)
+    if result.get("scoped_readiness") or result.get("preview_evidence"):
+        return result
+    old=historical.get(item["id"])
+    if not old or set(old["role_status"])!=set(item["roles"]):
+        raise ValueError("Missing or incompatible archived evidence: "+item["id"])
+    fields=[key for key in ("scoped_readiness","preview_evidence") if old.get(key)]
+    if len(fields)!=1:
+        raise ValueError("Ambiguous archived evidence: "+item["id"])
+    # Do not silently downgrade or overwrite an already-current declaration.
+    if any(v!="candidate" for v in item["role_status"].values()):
+        raise ValueError("Unexpected noncandidate scope without evidence: "+item["id"])
+    result["role_status"]=copy.deepcopy(old["role_status"])
+    result[fields[0]]=copy.deepcopy(old[fields[0]])
+    return result
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--evidence-sha",action="append",default=[],help="Explicit alternate SHA with identical required blobs")
@@ -182,6 +201,9 @@ def main():
     source=tree(sha)
     backlog=json.loads(git("show",sha+":"+BACKLOG))
     if len(backlog["proposals"])!=53:raise SystemExit("Expected 53 expansion providers")
+    history=json.loads(git("show",sha+":"+HISTORICAL))["providers"]
+    historical={p["id"]:p for p in history}
+    if len(history)!=53 or set(historical)!={p["id"] for p in backlog["proposals"]}:raise SystemExit("Invalid archived scope inventory")
     out=args.out.resolve()
     out.mkdir(parents=True,exist_ok=False)
     spec=importlib.util.spec_from_file_location("expansion_gate",ROOT/"scripts/ci/check-provider-expansion.py")
@@ -191,14 +213,15 @@ def main():
             "scope":"read-only requalification proposal; no promotion or publication","providers":[]}
     candidate=copy.deepcopy(backlog)
     counts=Counter()
-    for i,item in enumerate(backlog["proposals"]):
+    for i,current in enumerate(backlog["proposals"]):
+        item=evidence_input(current,historical)
         field="scoped_readiness" if item.get("scoped_readiness") else "preview_evidence"
         old=item.get(field)
         roles=len(item["roles"])
         if not old:raise SystemExit("Missing historical evidence for "+item["id"])
         stale=sorted(p for p,v in old["source_blobs"].items() if source.get(p)!=v)
         row={"id":item["id"],"roles":roles,"historical_status":item["role_status"],
-             "historical_source_commit":old["source_commit"],"stale_pins":stale}
+             "current_status":current["role_status"],"historical_source_commit":old["source_commit"],"stale_pins":stale}
         if api is None:
             row["result"]="stale" if stale else "historical_pins_match"
         else:
@@ -228,8 +251,11 @@ def main():
     report["role_counts"]=dict(counts)
     report["candidate_complete"]=counts.get("revalidated",0)==156
     (out/"requalification-report.json").write_text(json.dumps(report,indent=2,ensure_ascii=False)+"\n")
-    if report["candidate_complete"]:
-        (out/"PROVIDER_EXPANSION_BACKLOG.candidate.json").write_text(json.dumps(candidate,indent=2,ensure_ascii=False)+"\n")
+    # A proposal may contain independently validated subsets. Unresolved
+    # providers retain their exact authoritative current declaration.
+    if counts.get("revalidated",0):
+        name="PROVIDER_EXPANSION_BACKLOG.candidate.json" if report["candidate_complete"] else "PROVIDER_EXPANSION_BACKLOG.partial-candidate.json"
+        (out/name).write_text(json.dumps(candidate,indent=2,ensure_ascii=False)+"\n")
     print("Expansion evidence audit:",json.dumps(report["role_counts"],sort_keys=True))
     return 0 if args.offline or report["candidate_complete"] else 2
 
