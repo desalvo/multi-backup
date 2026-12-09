@@ -70,6 +70,11 @@ pub struct Policy{
     pub revoked_signers:BTreeSet<String>,
     pub revoked_digests:BTreeSet<String>,
 }
+/// Role-level safety boundary shared by broker and service admission UI.
+/// A discovered signed ABI role is not necessarily schedulable.
+pub fn local_isolated_write(plugin:&str,role:crate::dynamic_task::Role)->bool{
+    matches!(plugin,"afs"|"icloud")&&matches!(role,crate::dynamic_task::Role::BackupOutput|crate::dynamic_task::Role::RestoreOutput)
+}
 impl Policy{
     pub fn load(path:&Path)->Result<Self>{
         let raw=crate::protected_config::read_owner_only(path,128*1024)?;
@@ -115,7 +120,7 @@ impl Policy{
         // Scoped candidate writes are an explicit local operator capability.
         // Pinned service/alias routes remain denied; no claim of provider
         // atomicity or production readiness follows from package admission.
-        if matches!(plugin,"afs"|"icloud")&&matches!(role,crate::dynamic_task::Role::BackupOutput|crate::dynamic_task::Role::RestoreOutput){
+        if local_isolated_write(plugin,role){
             let required=if role==crate::dynamic_task::Role::BackupOutput{"b-out-isolated"}else{"r-out-isolated"};
             if service_pinned||!self.approved.get(plugin).is_some_and(|a|a.roles.iter().any(|r|r==required)){
                 return Err("Explicit local isolated candidate write authority required; scheduled/pinned writes denied".into());
@@ -950,6 +955,14 @@ mod raw_operation_tests{
         assert!(policy.authorize_operation("pbs",Role::RestoreOutput,br#"{"operation":"raw-restore-v1"}"#,false).is_err());
         policy.approved.get_mut("pbs").unwrap().roles.retain(|r|r!="r-out");
         assert!(policy.keys_checked().is_err());
+    }
+    #[test]fn local_only_role_boundary_is_not_provider_wide(){
+        for provider in ["afs","icloud","box","hdfs","s3"]{
+            for role in [Role::BackupInput,Role::BackupOutput,Role::RestoreInput,Role::RestoreOutput]{
+                assert_eq!(local_isolated_write(provider,role),
+                    matches!(provider,"afs"|"icloud")&&matches!(role,Role::BackupOutput|Role::RestoreOutput));
+            }
+        }
     }
     #[test]fn isolated_candidate_writes_require_role_specific_local_authority(){
         for provider in ["afs","icloud"]{
