@@ -17,6 +17,7 @@ on:
       - "rust-server/**"
       - "scripts/ci/cluster-db-ha-live.sh"
       - "scripts/ci/s3-worm-ceph-field.sh"
+      - "scripts/ci/inspect-provider-write-journal.py"
       - ".github/workflows/rust-focused.yml"
 
 permissions:
@@ -36,6 +37,8 @@ jobs:
       desktop: ${{ steps.force.outputs.desktop || steps.filter.outputs.desktop }}
     steps:
       - uses: actions/checkout@v4
+      - name: Exercise read-only provider journal inspection
+        run: python3 scripts/ci/inspect-provider-write-journal.py --self-test
       - name: Validate field shell and mandatory approval denial
         shell: bash
         run: |
