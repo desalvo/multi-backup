@@ -186,3 +186,23 @@ done
 if mb_task b-in '{"operation":"cloud-folder-browse-v1","profile":"/missing","limit":40,"offset":1,"confirm":"wrong"}' >/dev/null 2>&1;then exit 1;fi
 if mb_task b-in '{"operation":"cloud-folder-browse-v1","profile":"/missing","limit":41,"confirm":"wrong"}' >/dev/null 2>&1;then exit 1;fi
 echo 'PASS signed iCloud bounded browse and snapshot-pin denial; no live Apple claim'
+
+
+# No ordinary B-In or pinned service approval can expose plaintext. With the
+# explicit extra capability, malformed requests still fail inside the worker.
+for id in google-drive onedrive dropbox box icloud;do
+ MB_TASK_ID="$id"; MB_TASK_ROOT="$W/signed-$id"
+ payload='{"operation":"cloud-file-ram-read-v1"}'
+ if mb_task b-in "$payload" > "$W/out" 2> "$W/error";then exit 1;fi
+ grep -F 'Explicit local cloud RAM-read authority required' "$W/error"
+ cp "$MB_TASK_ROOT/policy.json" "$W/ram-original"
+ jq --arg id "$id" '.approved[$id].roles += ["b-in-ram-read"]' "$W/ram-original" > "$MB_TASK_ROOT/policy.json"
+ if mb_task b-in "$payload" > "$W/out" 2> "$W/error";then exit 1;fi
+ if grep -F 'Explicit local cloud RAM-read authority required' "$W/error";then exit 1;fi
+ if mb_task r-in "$payload" > "$W/out" 2> "$W/error";then exit 1;fi
+ grep -F 'Explicit local cloud RAM-read authority required' "$W/error"
+ cp "$W/ram-original" "$MB_TASK_ROOT/policy.json"
+ if mb_task b-in "$payload" > "$W/out" 2> "$W/error";then exit 1;fi
+ grep -F 'Explicit local cloud RAM-read authority required' "$W/error"
+done
+echo 'PASS five signed RAM-read capability and malformed request denial; no positive provider or mount claim'
