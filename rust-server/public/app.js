@@ -906,7 +906,7 @@ async function refreshDynamicTasks(){
               if(kind==="folder"){
                 const key=t.plugin==="icloud"?name:item.id;
                 const child=typeof key==="string"?browseLinks.get(t.id)?.get(key):null;
-                if(child){const open=el("button","Apri cartella autorizzata");open.type="button";open.addEventListener("click",()=>goToBrowseTask(child));line.append(open);}
+                if(child){const open=el("button","Vai alla cartella autorizzata");open.type="button";open.addEventListener("click",()=>goToBrowseTask(child));line.append(open);}
                 else line.append(el("span"," · non provisionata"));
               }
               listing.append(line);
@@ -915,7 +915,7 @@ async function refreshDynamicTasks(){
             // Every nonterminal page is the same operator-pinned size. The
             // incoming page history supplies the previous offset; no guessing.
             if(receipt.offset>0){const step=page?.step??0;const back=Math.max(0,receipt.offset-step);
-              if(step>0)previousPage=back===0?{offset:0}:{offset:back,snapshot_sha256:receipt.snapshot_sha256,step};}
+              if(step>0)previousPage={offset:back,snapshot_sha256:receipt.snapshot_sha256,step};}
             if(nextPage)nextPage.step=page?.step??receipt.items.length;
           }
         }
