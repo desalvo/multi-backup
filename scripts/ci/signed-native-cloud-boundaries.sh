@@ -160,3 +160,15 @@ for role in b-in b-out r-in r-out;do
 done
 if env -u MULTI_BACKUP_DROPBOX_PAYLOAD_RESTORE_SIGNED_CONFIG MULTI_BACKUP_DROPBOX_WRITE_TOKEN=synthetic-not-a-token "$CLI" restore dropbox --archive "$W/missing.tar.gz.age" --identity "$W/missing-key" --path /new/payload --confirm CREATE-NEW > "$W/alias-out" 2> "$W/alias-error";then echo 'FAIL ambient Dropbox restore fallback';exit 1;fi
 grep -F 'Signed Dropbox payload restore provision required' "$W/alias-error" >/dev/null
+
+# Read-only explorer metadata operation must not cross roles or use an
+# existing archive-write profile. No remote account or live claim.
+for id in google-drive onedrive dropbox box;do
+ MB_TASK_ID="$id"; MB_TASK_ROOT="$W/signed-$id"
+ for role in b-out r-in r-out;do
+  if mb_task "$role" '{"operation":"cloud-folder-browse-v1","profile":"/missing","limit":40,"confirm":"wrong"}' >/dev/null 2>&1;then exit 1;fi
+ done
+ if mb_task b-in '{"operation":"cloud-folder-browse-v1","profile":"/missing","limit":41,"confirm":"wrong"}' >/dev/null 2>&1;then exit 1;fi
+ if mb_task b-in '{"operation":"cloud-folder-browse-v1","profile":"/missing","limit":40,"confirm":"wrong","cursor":"https://untrusted.invalid"}' >/dev/null 2>&1;then exit 1;fi
+done
+echo 'PASS signed cloud browse role, bounds and arbitrary continuation denial; no live account claim'

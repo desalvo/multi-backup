@@ -365,6 +365,129 @@ fn metadata(client:&Client,c:&Config,id:&str)->Result<(Pin,Value)>{
         name:v["name"].as_str().filter(|s|!s.is_empty()&&s.len()<=768&&!s.chars().any(char::is_control)).ok_or("Invalid file name")?.into()};
     Ok((p,v))
 }
+// Read-only bounded explorer. Never expose an OAuth credential, signed
+// download URL, raw provider response or untrusted continuation URL.
+// This is a snapshot of the first page of one provisioned folder, not a
+// full filesystem or a source of independent content hash authority.
+fn browse_entry(c:&Config,v:&Value,dropbox_parent:Option<&str>)->Result<Option<Value>>{
+    let id=v["id"].as_str().filter(|s|file_id(c,s)).ok_or("Invalid listed object ID")?;
+    let name=v["name"].as_str().filter(|s|!s.is_empty()&&s.len()<=256&&
+        !s.contains('/')&&!s.contains('\\')&&!s.chars().any(char::is_control)&&*s!="."&&*s!="..").ok_or("Invalid listed object name")?;
+    let (folder,version,bytes)=match c.provider.as_str(){
+        "google-drive"=>{
+            if v["trashed"]!=false||v["parents"].as_array().is_none_or(|a|a.len()!=1||a[0].as_str()!=Some(c.parent_id.as_str())){
+                return Err("Listed Google object outside exact folder".into());
+            }
+            let mime=v["mimeType"].as_str().ok_or("Missing Google object type")?;
+            let folder=mime=="application/vnd.google-apps.folder";
+            if !folder&&mime.starts_with("application/vnd.google-apps."){return Ok(None);}
+            (folder,v["version"].as_str().filter(|s|numeric(s)),v["size"].as_str().and_then(|s|s.parse::<u64>().ok()))
+        }
+        "onedrive"=>{
+            if v["parentReference"]["id"].as_str()!=Some(c.parent_id.as_str())||
+                v["parentReference"]["driveId"].as_str()!=c.drive_id.as_deref(){return Err("Listed Graph object outside exact drive/folder".into());}
+            if v.get("remoteItem").is_some()||v.get("package").is_some(){return Ok(None);}
+            let folder=v["folder"].is_object();
+            if folder==v["file"].is_object(){return Ok(None);}
+            (folder,v["eTag"].as_str().filter(|s|version_token(s)),v["size"].as_u64())
+        }
+        "dropbox"=>{
+            if dropbox_parent.is_none()||v["path_lower"].as_str().and_then(|s|s.rsplit_once('/').map(|(p,_)|p))!=dropbox_parent{
+                return Err("Listed Dropbox object outside exact folder".into());
+            }
+            let folder=match v[".tag"].as_str(){Some("folder")=>true,Some("file")=>false,_=>return Ok(None)};
+            (folder,v["rev"].as_str().filter(|s|safe_id(s)),v["size"].as_u64())
+        }
+        "box"=>{
+            if v["parent"]["id"].as_str()!=Some(c.parent_id.as_str())||v["item_status"]!="active"{
+                return Err("Listed Box object outside exact active folder".into());
+            }
+            let folder=match v["type"].as_str(){Some("folder")=>true,Some("file")=>false,_=>return Ok(None)};
+            (folder,v["file_version"]["id"].as_str().filter(|s|numeric(s)),v["size"].as_u64())
+        }
+        _=>return Err("Unsupported cloud browse provider".into())
+    };
+    if folder{return Ok(Some(json!({"id":id,"name":name,"kind":"folder"})));}
+    Ok(Some(json!({"id":id,"name":name,"kind":"file","version":version.ok_or("Listed file missing version")?,
+        "bytes":bytes.ok_or("Listed file missing size")?})))
+}
+fn browse_page(client:&Client,c:&Config,limit:u32)->Result<Value>{
+    let root=if c.provider=="dropbox"{Some(client.dropbox_folder(c)?)}else{None};
+    let (raw,key,truncated)=match c.provider.as_str(){
+        "google-drive"=>{
+            let query=format!("'{}' in parents and trashed = false",c.parent_id);
+            let v=json_response(client.google("GET","/drive/v3/files").query("q",&query)
+                .query("pageSize",&limit.to_string()).query("orderBy","name")
+                .query("supportsAllDrives","true").query("includeItemsFromAllDrives","true")
+                .query("fields","nextPageToken,incompleteSearch,files(id,name,parents,size,trashed,mimeType,version)")
+                .call().map_err(|_|"Google bounded folder listing refused")?)?;
+            let more=v["nextPageToken"].as_str().is_some_and(|s|!s.is_empty())||v["incompleteSearch"]==true;(v,"files",more)
+        }
+        "onedrive"=>{
+            let v=json_response(client.graph("GET",&format!("/drives/{}/items/{}/children",c.drive_id.as_deref().ok_or("Missing drive")?,c.parent_id))
+                .query("$top",&limit.to_string()).query("$orderby","name")
+                .query("$select","id,name,size,parentReference,file,folder,eTag,remoteItem,package")
+                .call().map_err(|_|"Graph bounded folder listing refused")?)?;
+            let more=v["@odata.nextLink"].as_str().is_some_and(|s|!s.is_empty());(v,"value",more)
+        }
+        "dropbox"=>{
+            let v=json_response(client.dropbox("files/list_folder").send_json(json!({"path":c.parent_id,
+                "recursive":false,"include_deleted":false,"limit":limit})).map_err(|_|"Dropbox bounded folder listing refused")?)?;
+            let more=v["has_more"].as_bool().ok_or("Missing Dropbox continuation state")?;(v,"entries",more)
+        }
+        "box"=>{
+            let v=json_response(client.box_request("GET",&format!("/folders/{}/items",c.parent_id))
+                .query("limit",&limit.to_string()).query("usemarker","true")
+                .query("fields","id,type,name,size,parent,file_version,item_status")
+                .call().map_err(|_|"Box bounded folder listing refused")?)?;
+            let more=v["next_marker"].as_str().is_some_and(|s|!s.is_empty());(v,"entries",more)
+        }
+        _=>return Err("Unsupported cloud browse provider".into())
+    };
+    let entries=raw[key].as_array().ok_or("Missing bounded folder listing")?;
+    if entries.len()>limit as usize{return Err("Provider listing exceeds requested bound".into());}
+    let mut items=Vec::new();let mut ids=std::collections::BTreeSet::new();
+    for row in entries{
+        if let Some(item)=browse_entry(c,row,root.as_deref())?{
+            if !ids.insert(item["id"].as_str().ok_or("Missing listed ID")?.to_owned()){return Err("Duplicate object ID in listing".into());}
+            items.push(item);
+        }
+    }
+    items.sort_by(|a,b|a["name"].as_str().cmp(&b["name"].as_str()).then_with(||a["id"].as_str().cmp(&b["id"].as_str())));
+    if root.is_some()&&Some(client.dropbox_folder(c)?)!=root{return Err("Dropbox folder moved during browse".into());}
+    Ok(json!({"items":items,"truncated":truncated,"excluded_unsupported":entries.len()-items.len()}))
+}
+pub(crate) fn signed_browse(c:Config,limit:u32,confirm:&str)->Result<Value>{
+    c.check()?;c.module_bound()?;
+    if !(1..=40).contains(&limit)||confirm!=format!("BROWSE-CLOUD:{}:{}:{}:{}",c.provider,c.principal_id,c.drive_id.as_deref().unwrap_or("-"),c.parent_id){
+        return Err("Exact cloud browse scope and bounded page required".into());
+    }
+    let first=Client::connect(&c)?;first.verify_folder(&c,false)?;
+    let a=browse_page(&first,&c,limit)?;first.verify_folder(&c,false)?;
+    let second=Client::connect(&c)?;second.verify_folder(&c,false)?;
+    let b=browse_page(&second,&c,limit)?;second.verify_folder(&c,false)?;
+    if a!=b{return Err("Cloud folder first page changed during independent browse".into());}
+    let result=json!({"plugin":c.provider,"direction":"b-in","operation":"cloud-folder-browse-v1",
+        "parent_id":c.parent_id,"principal_id":c.principal_id,"drive_id":c.drive_id,
+        "items":a["items"],"truncated":a["truncated"],"excluded_unsupported":a["excluded_unsupported"],
+        "independent_listing_match":true,"remote_modified":false,"content_hashes_verified":false});
+    if serde_json::to_vec(&result)?.len()>48*1024{return Err("Browse receipt exceeds safe bound".into());}Ok(result)
+}
+#[cfg(test)]
+mod browse_tests{
+    use super::*;
+    #[test]fn listing_normalizes_only_exact_folder_metadata(){
+        let c=Config{provider:"google-drive".into(),principal_id:"account".into(),parent_id:"parent".into(),drive_id:None,token_file:"/missing".into()};
+        let mut v=json!({"id":"object","name":"report.pdf","parents":["parent"],"size":"3","trashed":false,
+            "mimeType":"application/pdf","version":"42","downloadUrl":"https://private.invalid/secret"});
+        let out=browse_entry(&c,&v,None).unwrap().unwrap();
+        assert_eq!(out,json!({"id":"object","name":"report.pdf","kind":"file","version":"42","bytes":3}));
+        v["parents"]=json!(["other"]);assert!(browse_entry(&c,&v,None).is_err());
+        v["parents"]=json!(["parent"]);v["mimeType"]=json!("application/vnd.google-apps.shortcut");
+        assert!(browse_entry(&c,&v,None).unwrap().is_none());
+        v["mimeType"]=json!("application/pdf");v["name"]=json!("../bad");assert!(browse_entry(&c,&v,None).is_err());
+    }
+}
 fn box_download_url(s:&str)->Result<url::Url>{
     if s.len()>16384{return Err("Oversized Box signed URL".into())}
     let u=url::Url::parse(s).map_err(|_|"Invalid Box signed URL")?;

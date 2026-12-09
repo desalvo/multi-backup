@@ -1563,3 +1563,9 @@ Fixed runner-dependent PBS certificate CN using deterministic local FQDN and no 
 - Fix signed candidate matrix for 284 ABI roles: 280 scheduler routes + four explicitly local-only AFS/iCloud writes, twice across x86_64/aarch64. Real package lifecycle, role-specific policy admission, actual local worker dispatch on malformed request, pre-worker denial for missing capabilities and scheduler write restriction. Schema 3 evidence; 568 negative dispatches expected, no positive provider certification claim. Make reusable matrix a mandatory dependency of the single Production Gate.
 - Repair 53-provider expansion reconciler after r488 quarantine: recover historical scope as a test requirement, require exact source blobs and successful real run/job markers, preserve authoritative candidates until independently validated. Emit partial proposal for verified subsets without changing backlog. Add regression test and update bilingual qualification guide. Exact CI pending; no qualification promotion or publication.
 
+
+## r517 — restore bounded signed cloud explorer metadata
+
+- Add shared cloud-folder-browse-v1 B-In operation for Google Drive, OneDrive, Dropbox and Box. Dedicated browse-read profile, exact provider/account/drive/parent confirmation, first page 1–40 entries, direct-parent checks, normalized IDs/names/file versions/lengths, two fresh independent listing reads, bounded receipt and explicit truncation. No arbitrary continuation URLs, provider token/URL exposure, raw download or mutation. Unit/real signed negative tests; live account acceptance pending.
+- Expose via existing native dynamic-execute; existing hardened provisioned server task pathway can invoke B-In but old generic explorer UI/API remains retired. Mount, navigation/pagination, iCloud browse and raw operations remain open. No static fallback or role/qualification promotion.
+

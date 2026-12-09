@@ -2,8 +2,8 @@
 """Read-only, source-bound evidence reconciliation; never promote a provider.
 
 Run in a trusted checkout with gh authenticated to the repository (actions:read).
-Candidate JSON is written OUTSIDE the repository backlog only after all 53
-existing records validate; an incomplete collection emits a report only.
+Candidate JSON is written OUTSIDE the repository backlog for independently
+validated subsets; unresolved records retain their authoritative status.
 Historical evidence is never relabeled merely because source pins changed.
 """
 from __future__ import annotations
