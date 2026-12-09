@@ -50,7 +50,10 @@ fn previous_duration(root:&FsPath,task:&str,revision:&str)->Option<u64>{
 struct TaskFile{schema:u32,tasks:BTreeMap<String,Task>}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Task{plugin:String,role:String,digest:String,request:PathBuf,request_sha256:String,timeout_seconds:u64,#[serde(default)]browse_pagination:bool}
+struct Task{plugin:String,role:String,digest:String,request:PathBuf,request_sha256:String,timeout_seconds:u64,#[serde(default)]browse_pagination:bool,#[serde(default)]browse_parent:Option<BrowseLink>}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BrowseLink{task:String,folder:String}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Confirmation{confirm:String,#[serde(default)]page:Option<BrowsePage>}
@@ -66,7 +69,8 @@ impl Task{
     fn valid(&self)->bool{
         token(&self.plugin)&&Role::parse(&self.role).is_some()&&digest(&self.digest)&&
         digest(&self.request_sha256)&&self.request.is_absolute()&&(1..=1800).contains(&self.timeout_seconds)&&
-        (!self.browse_pagination||(self.role=="b-in"&&matches!(self.plugin.as_str(),"google-drive"|"onedrive"|"dropbox"|"box"|"icloud")))
+        (!self.browse_pagination||(self.role=="b-in"&&matches!(self.plugin.as_str(),"google-drive"|"onedrive"|"dropbox"|"box"|"icloud")))&&
+        self.browse_parent.as_ref().is_none_or(|p|self.browse_pagination&&token(&p.task)&&folder_key(&p.folder))
     }
     // Bind confirmation to all executable inputs, including path and deadline.
     // The operator sees only this opaque revision, never the request SHA/path.
@@ -78,6 +82,10 @@ impl Task{
         }
         h.update(self.timeout_seconds.to_be_bytes());
         if self.browse_pagination{h.update(b"browse-pagination-v1");}
+        if let Some(p)=&self.browse_parent{
+            h.update(b"browse-parent-v1");
+            for v in [p.task.as_bytes(),p.folder.as_bytes()]{h.update((v.len() as u64).to_be_bytes());h.update(v);}
+        }
         hex::encode(h.finalize())
     }
     fn request_bytes(&self)->Result<Zeroizing<Vec<u8>>>{
@@ -94,6 +102,7 @@ fn load_tasks(path:&FsPath)->Result<TaskFile>{
     if tasks.schema!=1||tasks.tasks.len()>64||tasks.tasks.iter().any(|(id,t)|!token(id)||!t.valid()){
         return Err("Invalid local task allowlist".into());
     }
+    validate_browse_graph(&tasks)?;
     Ok(tasks)
 }
 
@@ -173,6 +182,7 @@ fn public_tasks(tasks:&TaskFile)->serde_json::Value{
     let active=RUNNING.lock().ok().and_then(|r|r.as_ref().map(|v|(v.task.clone(),v.invocation.clone())));
     json!(tasks.tasks.iter().map(|(id,t)|json!({"id":id,"plugin":t.plugin,"role":t.role,
         "digest":t.digest,"revision":t.revision(id),"timeout_seconds":t.timeout_seconds,"browse_pagination":t.browse_pagination,
+        "browse_parent":t.browse_parent.as_ref().map(|p|json!({"task":p.task,"folder":p.folder})),
         "active_invocation":active.as_ref().filter(|(task,_)|task==id).map(|(_,invocation)|invocation)})).collect::<Vec<_>>())
 }
 static REGISTRY:OnceLock<Registry>=OnceLock::new();
@@ -253,6 +263,67 @@ fn confirmed_task<'a>(file:&'a TaskFile,id:&str,confirmation:&str)->std::result:
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BrowseBase{operation:String,profile:PathBuf,limit:u32,confirm:String}
+// An explorer link is presentation metadata, never an authorization grant.
+fn folder_key(s:&str)->bool{
+    !s.is_empty()&&s.len()<=256&&s!="."&&s!=".."&&!s.contains('/')&&!s.contains('\\')&&!s.chars().any(char::is_control)
+}
+fn scope_of(task:&Task,raw:&[u8])->Result<(String,String)>{
+    let base:BrowseBase=serde_json::from_slice(raw)?;
+    if !task.browse_pagination||base.operation!="cloud-folder-browse-v1"||!base.profile.is_absolute()||
+        !(1..=40).contains(&base.limit)||base.confirm.len()>2048{return Err("Invalid browse scope template".into());}
+    if task.plugin=="icloud"{
+        let (config,parent)=base.confirm.strip_prefix("BROWSE-ICLOUD:").and_then(|v|v.split_once(':')).ok_or("Missing iCloud scope")?;
+        if !digest(config)||!parent.starts_with("icloud:"){return Err("Invalid iCloud scope".into());}
+        return Ok((config.into(),parent.into()));
+    }
+    let prefix=format!("BROWSE-CLOUD:{}:",task.plugin);
+    let rest=base.confirm.strip_prefix(&prefix).ok_or("Missing exact native browse scope")?;
+    let (authority,parent)=if task.plugin=="onedrive"{
+        let (account,rest)=rest.split_once(':').ok_or("Missing Graph account")?;
+        let (drive,folder)=rest.split_once(':').ok_or("Missing Graph drive")?;
+        if account.is_empty()||drive.is_empty()||folder.contains(':'){return Err("Invalid Graph browse scope".into());}
+        (format!("{account}:{drive}"),folder)
+    }else{
+        let (account,folder)=rest.split_once(":-:").ok_or("Missing native folder separator")?;
+        if account.is_empty(){return Err("Missing browse account".into());}
+        (account.into(),folder)
+    };
+    if !folder_key(parent){return Err("Invalid exact folder key".into());}
+    Ok((authority,parent.into()))
+}
+fn linked_scope_matches(plugin:&str,parent:&(String,String),child:&(String,String),key:&str)->bool{
+    if parent.0!=child.0||!folder_key(key){return false;}
+    if plugin=="icloud"{
+        if key.contains(':'){return false;}
+        let expected=if parent.1.ends_with(':'){format!("{}{key}",parent.1)}
+            else{format!("{}/{key}",parent.1.trim_end_matches('/'))};
+        child.1==expected
+    }else{child.1==key&&parent.1!=child.1}
+}
+fn validate_browse_graph(file:&TaskFile)->Result<()>{
+    let mut links=std::collections::BTreeSet::new();
+    for (id,task) in &file.tasks{
+        let Some(link)=&task.browse_parent else{continue};
+        let parent=file.tasks.get(&link.task).ok_or("Unknown browse parent task")?;
+        if !task.valid()||!parent.valid()||!parent.browse_pagination||parent.plugin!=task.plugin||id==&link.task||
+            !links.insert((link.task.as_str(),link.folder.as_str())){
+            return Err("Invalid or ambiguous browse task link".into());
+        }
+        let mut seen=std::collections::BTreeSet::new();
+        let mut cursor=id.as_str();
+        loop{
+            if !seen.insert(cursor){return Err("Cyclic browse task graph".into());}
+            let node=file.tasks.get(cursor).ok_or("Unknown browse ancestor")?;
+            match &node.browse_parent{Some(p)=>cursor=&p.task,None=>break}
+        }
+        let p=scope_of(parent,&parent.request_bytes()?)?;
+        let c=scope_of(task,&task.request_bytes()?)?;
+        if !linked_scope_matches(&task.plugin,&p,&c,&link.folder){
+            return Err("Browse link scope differs from pinned task templates".into());
+        }
+    }
+    Ok(())
+}
 fn browse_request(task:&Task,raw:&[u8],page:Option<&BrowsePage>)->Result<Zeroizing<Vec<u8>>>{
     if !task.browse_pagination{
         if page.is_some(){return Err("Pagination not provisioned".into());}
@@ -424,6 +495,34 @@ mod tests{
         assert!(browse_request(&task,br#"{"operation":"cloud-folder-browse-v1","profile":"/private/profile","limit":40,"confirm":"x","offset":0}"#,None).is_err());
         assert!(serde_json::from_str::<Confirmation>(r#"{"confirm":"x","page":{"offset":1,"profile":"/other"}}"#).is_err());
         task.role="r-out".into();assert!(browse_request(&task,base,None).is_err());
+    }
+    #[test]fn linked_browse_scopes_reject_cross_account_and_wrong_folder(){
+        let task:Task=serde_json::from_value(json!({"plugin":"dropbox","role":"b-in","digest":"a".repeat(64),
+            "request":"/private/request","request_sha256":"b".repeat(64),"timeout_seconds":30,"browse_pagination":true})).unwrap();
+        let scope=|confirm:&str|scope_of(&task,&serde_json::to_vec(&json!({"operation":"cloud-folder-browse-v1",
+            "profile":"/private/profile","limit":40,"confirm":confirm})).unwrap()).unwrap();
+        let p=scope("BROWSE-CLOUD:dropbox:dbid:account:-:id:parent");
+        let c=scope("BROWSE-CLOUD:dropbox:dbid:account:-:id:child");
+        assert!(linked_scope_matches("dropbox",&p,&c,"id:child"));
+        assert!(!linked_scope_matches("dropbox",&p,&c,"id:other"));
+        assert!(!linked_scope_matches("dropbox",&p,&scope("BROWSE-CLOUD:dropbox:dbid:other:-:id:child"),"id:child"));
+        assert!(!linked_scope_matches("dropbox",&p,&p,"id:parent"));
+        let p=("config".into(),"icloud:".into());
+        let c=("config".into(),"icloud:child".into());
+        assert!(linked_scope_matches("icloud",&p,&c,"child"));
+        assert!(!linked_scope_matches("icloud",&p,&c,"../child"));
+        assert!(!linked_scope_matches("icloud",&p,&("other".into(),c.1.clone()),"child"));
+        assert!(!linked_scope_matches("icloud",&c,&("config".into(),"icloud:other/grandchild".into()),"grandchild"));
+        assert!(linked_scope_matches("icloud",&c,&("config".into(),"icloud:child/grandchild".into()),"grandchild"));
+    }
+    #[test]fn browse_graph_rejects_cycles_and_unknown_parents(){
+        let make=|parent:Option<&str>,folder:&str|json!({"plugin":"box","role":"b-in","digest":"a".repeat(64),
+            "request":"/private/missing","request_sha256":"b".repeat(64),"timeout_seconds":30,
+            "browse_pagination":true,"browse_parent":parent.map(|p|json!({"task":p,"folder":folder}))});
+        let file:TaskFile=serde_json::from_value(json!({"schema":1,"tasks":{"a":make(Some("b"),"1"),"b":make(Some("a"),"2")}})).unwrap();
+        assert!(validate_browse_graph(&file).is_err());
+        let file:TaskFile=serde_json::from_value(json!({"schema":1,"tasks":{"a":make(Some("missing"),"1")}})).unwrap();
+        assert!(validate_browse_graph(&file).is_err());
     }
     #[test]fn task_config_pins_private_request_and_exposes_no_paths(){
         let dir=tempfile::tempdir().unwrap();
