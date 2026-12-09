@@ -13,6 +13,7 @@ fn cli(args:&[&str],bin:&Path,dump_result:&Path,success:bool)->Output{
         .env("PATH",format!("{}:{path}",bin.display()))
         .env("FAKE_VOS_DEST",dump_result)
         .env_remove("MULTI_BACKUP_AFS_VOLUME_SIGNED_CONFIG")
+        .env_remove("MULTI_BACKUP_AFS_RESTORE_SIGNED_CONFIG")
         .args(args).output().unwrap();
     assert_eq!(result.status.success(),success,
        "CLI {args:?}: stdout={} stderr={}",
@@ -37,6 +38,39 @@ fn fixture_backup(store:&Store,key:&Path,label:&str,job:&Value,vos:&Path,cell:Op
     });
     if result.is_err(){let _=child.kill();let _=child.wait();}
     result
+}
+fn fixture_restore(store:&Store,key:&Path,id:&str,target:&Value,bin:&Path,dest:&Path,cell:Option<&Path>)->Result<(usize,u64),Box<dyn std::error::Error+Send+Sync>>{
+    use std::{io::Write,process::Stdio};
+    use multi_backup_core::{afs_volume::{self,Execution},backup_chain};
+    let t:afs_volume::RestoreNewJob=serde_json::from_value(target.clone())?;
+    let plan=afs_volume::plan_restore_new(&t)?;
+    if !backup_chain::verify_chain(store,key,id,true)?.healthy{return Err("Fixture chain invalid".into());}
+    let chain=backup_chain::ancestors(store,key,id)?;
+    let mut total=0u64;
+    for (i,s) in chain.iter().enumerate(){
+        let mut args=plan.arguments.clone();
+        if i>0{*args.last_mut().unwrap()="incremental".into();}
+        let mut cmd=if matches!(&t.execution,Some(Execution::SshAgentless{..})){
+            let mut c=Command::new(bin.join("ssh"));
+            let remote=std::iter::once("vos").chain(args.iter().map(String::as_str))
+                .map(|s|format!("'{}'",s.replace('\'',"'\\''"))).collect::<Vec<_>>().join(" ");
+            c.args(["-F","none","-o","StrictHostKeyChecking=yes","-o","ProxyCommand=none"]).arg(remote);c
+        }else{let mut c=Command::new(bin.join("vos"));c.args(args);c};
+        let path=std::env::var("PATH").unwrap_or_default();
+        cmd.env("PATH",format!("{}:{path}",bin.display())).env("FAKE_VOS_DEST",dest);
+        if let Some(cell)=cell{cmd.env("AFS_TEST_CELL",cell);}
+        let mut child=cmd.stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
+        let write=(||->Result<(),Box<dyn std::error::Error+Send+Sync>>{
+            let mut stdin=child.stdin.take().ok_or("Missing fixture input")?;
+            for chunk in &s.entries[0].chunks{
+                let payload=store.read_chunk_ref(key,chunk)?;
+                stdin.write_all(&payload)?;total+=payload.len() as u64;
+            }stdin.flush()?;Ok(())
+        })();
+        if write.is_err(){let _=child.kill();}let status=child.wait();write?;
+        if !status?.success(){return Err("Virtual vos restore failed".into());}
+    }
+    Ok((chain.len(),total))
 }
 #[test]
 fn afs_full_incremental_encrypted_stream_then_new_volume_restore(){
@@ -124,9 +158,11 @@ esac
         "--root",string(&storepath),"--identity",string(&key),
         "--id",current,"--confirm-target",
         "example.org:afs.example.org:/vicepa:new.recovered","--json"],
-        &fakedir,&restored,true);
-    let status:Value=serde_json::from_slice(&completed.stdout).unwrap();
-    assert_eq!(status["restored_dumps"],2);
+        &fakedir,&restored,false);
+    assert!(String::from_utf8_lossy(&completed.stderr).contains("Signed AFS restore provision required"));
+    assert!(!restored.exists());
+    let target_value:Value=serde_json::from_slice(&fs::read(&target).unwrap()).unwrap();
+    assert_eq!(fixture_restore(&store,&key,current,&target_value,&fakedir,&restored,None).unwrap().0,2);
     assert_eq!(fs::read(&restored).unwrap(),b"full-AFS-payloadincremental-AFS-payload");
 
     // Agentless SSH restore: no real network is used, but the transport must
@@ -164,7 +200,10 @@ exec /bin/sh -c "$remote"
         "--root",string(&storepath),"--identity",string(&key),
         "--id",current,"--confirm-target",
         "example.org:afs.example.org:/vicepa:new.remote","--json"],
-        &fakedir,&output,true);
+        &fakedir,&output,false);
+    assert!(!output.exists());
+    let target_value:Value=serde_json::from_slice(&fs::read(&remote_target).unwrap()).unwrap();
+    assert_eq!(fixture_restore(&store,&key,current,&target_value,&fakedir,&output,None).unwrap().0,2);
     assert_eq!(fs::read(&output).unwrap(),
         b"full-AFS-payloadincremental-AFS-payload");
 }
@@ -265,6 +304,7 @@ esac
             .env("AFS_TEST_CELL",&cell)
             .env("AFS_TEST_FAIL_DUMP",if fail {"1"} else {"0"})
             .env_remove("MULTI_BACKUP_AFS_VOLUME_SIGNED_CONFIG")
+            .env_remove("MULTI_BACKUP_AFS_RESTORE_SIGNED_CONFIG")
             .args(args).output().unwrap()
     };
     let job=json!({"id":"volume-job","cell":"example.org","volume":"user.original",
@@ -297,12 +337,14 @@ esac
     assert!(!wrong.status.success());
     assert!(!cell.join("restored/new.recovered.dat").exists());
     let result=exec(&restore_args,false);
-    assert!(result.status.success(),"restore: {}",String::from_utf8_lossy(&result.stderr));
-    let restored:Value=serde_json::from_slice(&result.stdout).unwrap();
-    assert_eq!(restored["restored_dumps"],2);
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("Signed AFS restore provision required"));
+    assert!(!cell.join("restored/new.recovered.dat").exists());
+    let target_value:Value=serde_json::from_slice(&fs::read(&targetfile).unwrap()).unwrap();
+    assert_eq!(fixture_restore(&store,&key,&current,&target_value,&fakedir,&root.join("unused"),Some(&cell)).unwrap().0,2);
     full.extend_from_slice(&delta);
     assert_eq!(fs::read(cell.join("restored/new.recovered.dat")).unwrap(),full);
-    assert!(!exec(&restore_args,false).status.success());
+    assert!(fixture_restore(&store,&key,&current,&target_value,&fakedir,&root.join("unused"),Some(&cell)).is_err());
     assert_eq!(fs::read(cell.join("restored/new.recovered.dat")).unwrap(),full);
     assert_eq!(fs::read(cell.join("restored/production.volume.dat")).unwrap(),
         b"original-production");

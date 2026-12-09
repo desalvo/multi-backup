@@ -2,8 +2,7 @@
 //! The OpenAFS "vos" executable is an external runtime, not bundled here.
 //! Plans deliberately refuse arbitrary server-supplied shell commands.
 use serde::{Deserialize,Serialize};
-use std::{path::{Path,PathBuf},process::{Command,Stdio},io};
-use std::io::Write;
+use std::{path::{Path,PathBuf},io};
 
 #[derive(Clone,Debug,Serialize,Deserialize)]
 #[serde(rename_all="snake_case",tag="type")]
@@ -155,34 +154,6 @@ pub fn ssh_remote_command(plan:&ExecutionPlan)->String{
 pub fn spawn_local(_job:&VolumeJob)->Result<std::process::Child,String>{
     Err("Static AFS dump execution retired; approved signed module required".into())
 }
-/// A single pinned transport builder is shared by AFS backup and restore.
-/// User ssh_config, ProxyCommand, ProxyJump, password and forwarding are
-/// explicitly disabled. Remote content must be a typed vos argument plan.
-fn ssh_command_for(transport:&Execution,remote:&str)->Result<Command,String>{
-    let Execution::SshAgentless{host,user,identity,known_hosts,..}=transport else{
-        return Err("Not an agentless SSH transport".into());
-    };
-    if !valid(host,253,host_char)||!valid(user,64,username){
-        return Err("Invalid SSH target".into());
-    }
-    validate_regular(identity)?;
-    validate_regular(known_hosts)?;
-    let mut cmd=Command::new("ssh");
-    cmd.args(["-T","-F","none",
-              "-o","BatchMode=yes","-o","StrictHostKeyChecking=yes",
-              "-o","IdentitiesOnly=yes","-o","PreferredAuthentications=publickey",
-              "-o","PasswordAuthentication=no","-o","KbdInteractiveAuthentication=no",
-              "-o","ForwardAgent=no","-o","ForwardX11=no",
-              "-o","ClearAllForwardings=yes","-o","ControlMaster=no",
-              "-o","ProxyCommand=none","-o","ProxyJump=none",
-              "-o","UpdateHostKeys=no","-o","PermitLocalCommand=no",
-              "-o","ConnectTimeout=20","-o"]);
-    cmd.arg(format!("UserKnownHostsFile={}",known_hosts.display()));
-    cmd.arg("-i").arg(identity);
-    cmd.arg("--").arg(format!("{user}@{host}"));
-    cmd.arg(remote);
-    Ok(cmd)
-}
 pub fn spawn_ssh(_job:&VolumeJob)->Result<std::process::Child,String>{
     Err("Static AFS dump execution retired; approved signed module required".into())
 }
@@ -212,7 +183,7 @@ pub fn backup_volume_to_store(
         // Do not silently drop non-transfer host policy: the caller enforces
         // host limits locally and the signed worker runs on this same host.
         let req=serde_json::json!({"operation":"afs-volume-dump-v1","profile":p.profile,
-            "job":job,"root":root,"identity":identity,"label":label,"rate":limits.max_transfer_bytes_per_sec});
+            "job":job,"root":root,"identity":identity,"label":label,"rate":limits.max_transfer_bytes_per_sec,"limits":limits});
         let v=dynamic_plugins::execute_local_pinned(&p.module_root,&p.policy,"afs",Role::BackupInput,&p.host,
             &serde_json::to_vec(&req)?,std::time::Duration::from_secs(p.timeout_seconds),&p.module_digest)?;
         let id=v["backup_id"].as_str().ok_or("Missing signed AFS backup ID")?;
@@ -284,116 +255,40 @@ pub fn plan_restore_new(target:&RestoreNewJob)->Result<RestorePlan,String>{
         confirmation:format!("{}:{}:{}:{}",
            target.cell,target.server,target.partition,target.volume)})
 }
-/// Restores one authenticated AFS full dump followed by its increments in
-/// order, to the NEW target created by the first command of this invocation.
-/// The first full restore uses -overwrite abort; subsequent increments use
-/// -overwrite incremental ONLY after that fresh full operation succeeded.
-/// In case of any failure the partial NEW target is left for manual review;
-/// this method never deletes or retries over an existing AFS volume.
-/// Redirect child progress to stderr, reserving the CLI's stdout for JSON.
-/// The worker runs concurrently with stdin streaming, so even a verbose vos
-/// or SSH process cannot deadlock on a filled stdout pipe.
-fn forward_child_stdout_to_stderr(
-    child:&mut std::process::Child,
-)->Result<std::thread::JoinHandle<io::Result<u64>>,String>{
-    let mut output=child.stdout.take().ok_or("vos restore stdout pipe absent")?;
-    Ok(std::thread::spawn(move||{
-        let stderr=io::stderr();
-        let mut diagnostics=stderr.lock();
-        io::copy(&mut output,&mut diagnostics)
-    }))
-}
+/// Fixed signed new-volume restore broker. AFS R-Out remains unadmitted.
+/// No provider subprocess can start from the core, even on legacy callers.
 pub fn restore_new_chain_from_store(
     root:&Path,identity:&Path,backup_id:&str,target:&RestoreNewJob,
     confirmation:&str,limits:&crate::execution_policy::ExecutionLimits
 )->Result<(usize,u64),String>{
-    let plan=plan_restore_new(target)?;
-    if confirmation!=plan.confirmation {
-        return Err("Confirmation must match cell:server:/vicepXX:new-volume exactly".into());
-    }
-    limits.validate()?;limits.check_host()?;
-    let store=crate::chunk_store::Store::open(root,identity)
-        .map_err(|e|e.to_string())?;
-    let verified=crate::backup_chain::verify_chain(&store,identity,backup_id,true)
-        .map_err(|e|e.to_string())?;
-    if !verified.healthy{return Err("AFS full/incremental chain is not fully verified".into());}
-    let chain=crate::backup_chain::ancestors(&store,identity,backup_id)
-        .map_err(|e|e.to_string())?;
-    let root_source=chain.first().and_then(|b|b.entries.first())
-        .map(|e|e.path.as_str()).ok_or("AFS chain has no source object")?;
-    if !root_source.starts_with("afs/")||!root_source.ends_with(".vos")||
-       root_source.split('/').count()!=3{
-        return Err("Backup is not a typed per-volume AFS dump".into());
-    }
-    if chain.iter().enumerate().any(|(index,snapshot)|
-        snapshot.entries.len()!=1||
-        snapshot.entries[0].path!=root_source||
-        (index==0&&snapshot.kind!=crate::chunk_store::BackupKind::Full)||
-        (index>0&&snapshot.kind!=crate::chunk_store::BackupKind::Incremental)){
-        return Err("AFS restore chain mixes volume identities or dump types".into());
-    }
-    let mut bytes=0u64;
-    for (index,snapshot) in chain.iter().enumerate(){
-        // Native vos restore -overwrite=incremental is only reached after
-        // the fresh full was created successfully in THIS invocation.
-        let mut args=plan.arguments.clone();
-        if index>0 {
-            let last=args.last_mut().ok_or("Invalid restore arguments")?;
-            *last="incremental".into();
+    use crate::{dynamic_plugins,dynamic_task::Role,protected_config};
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct Provision{module_root:PathBuf,policy:PathBuf,host:PathBuf,module_digest:String,profile:PathBuf,timeout_seconds:u64}
+    let run=||->Result<(usize,u64),Box<dyn std::error::Error+Send+Sync>>{
+        let plan=plan_restore_new(target)?;
+        if confirmation!=plan.confirmation{return Err("Exact new volume confirmation required".into());}
+        let path=std::env::var_os("MULTI_BACKUP_AFS_RESTORE_SIGNED_CONFIG").ok_or("Signed AFS restore provision required; R-Out not admitted; no static fallback")?;
+        let path=Path::new(&path);
+        if !path.is_absolute()||path.canonicalize()?!=path{return Err("Canonical private AFS restore provision required".into());}
+        let raw=zeroize::Zeroizing::new(protected_config::read_owner_only(path,16384)?);
+        let p:Provision=serde_json::from_slice(&raw)?;
+        if !(1..=1800).contains(&p.timeout_seconds){return Err("Invalid AFS restore deadline".into());}
+        limits.validate()?;limits.check_host()?;
+        let req=serde_json::json!({"operation":"afs-volume-restore-v1","profile":p.profile,
+            "target":target,"root":root,"identity":identity,"backup_id":backup_id,"confirm":confirmation,"limits":limits});
+        let v=dynamic_plugins::execute_local_pinned(&p.module_root,&p.policy,"afs",Role::RestoreOutput,&p.host,
+            &serde_json::to_vec(&req)?,std::time::Duration::from_secs(p.timeout_seconds),&p.module_digest)?;
+        // A structural candidate receipt is not a production acceptance.
+        if v["plugin"]!="afs"||v["direction"]!="r-out"||v["operation"]!="afs-volume-restore-v1"||
+           v["backup_id"]!=backup_id||v["new_volume"]!=target.volume||v["overwrites_existing"]!=false||
+           v["vldb_identity_verified"]!=true||v["persistent_attempt_journal"]!=true||
+           !v["new_volume_id"].as_u64().is_some_and(|id|id>0){
+            return Err("Signed AFS restore receipt mismatch; reconcile target".into());
         }
-        // With SSH agentless the exact typed vos command is quote-escaped
-        // and executed under pinned SSH host identity, not a server-supplied
-        // shell snippet. The TLS/SSH transport is responsible for ciphertext
-        // confidentiality in transit; no plaintext dump is staged on disk.
-        let mut cmd=if let Some(exec@Execution::SshAgentless{..})=&target.execution{
-            let remote=std::iter::once(plan.executable.as_str())
-                .chain(args.iter().map(String::as_str))
-                .map(shell_quote).collect::<Vec<_>>().join(" ");
-            ssh_command_for(exec,&remote)?
-        }else{
-            Command::new(&plan.executable)
-        };
-        if !matches!(&target.execution,Some(Execution::SshAgentless{..})){
-            cmd.args(&args);
-        }
-        // Preserve a strict machine-readable stdout for the parent CLI's
-        // --json mode. Both local vos and remote SSH may print progress to
-        // stdout. Drain it CONCURRENTLY to stderr, without buffering the
-        // full diagnostic stream or risking a blocking child pipe.
-        let mut child=cmd.stdin(Stdio::piped()).stdout(Stdio::piped())
-            .stderr(Stdio::inherit()).spawn().map_err(|e|e.to_string())?;
-        let diagnostics=forward_child_stdout_to_stderr(&mut child)?;
-        let mut input=child.stdin.take().ok_or("vos restore stdin absent")?;
-        let mut output=crate::execution_policy::ThrottledWriter::new(
-            &mut input,limits)?;
-        let writing=(||->Result<(),String>{
-            for chunk in &snapshot.entries[0].chunks{
-                limits.check_host()?;
-                let payload=store.read_chunk_ref(identity,chunk)
-                    .map_err(|e|e.to_string())?;
-                output.write_all(&payload).map_err(|e|e.to_string())?;
-                bytes=bytes.checked_add(payload.len() as u64)
-                    .ok_or("AFS restore size overflow")?;
-            }
-            output.flush().map_err(|e|e.to_string())?;
-            Ok(())
-        })();
-        drop(output);drop(input);
-        if let Err(error)=writing{
-            let _=child.kill();let _=child.wait();
-            let _=diagnostics.join();
-            return Err(format!("AFS restore stream failed; review partial new volume manually: {error}"));
-        }
-        let status=child.wait().map_err(|e|e.to_string())?;
-        let diagnostic_result=diagnostics.join()
-            .map_err(|_|"vos restore diagnostics reader panicked".to_string())?
-            .map_err(|e|format!("vos restore diagnostics reader error: {e}"))?;
-        let _=diagnostic_result;
-        if !status.success(){
-            return Err("AFS restore failed; inspect newly created partial volume, never automatically overwrite or remove it".into());
-        }
-    }
-    Ok((chain.len(),bytes))
+        let segments=v["restored_dumps"].as_u64().filter(|n|*n>0&&*n<=512).ok_or("Invalid restore segment count")? as usize;
+        let bytes=v["restored_dump_bytes"].as_u64().filter(|n|*n>0).ok_or("Invalid restore size")?;
+        Ok((segments,bytes))
+    };run().map_err(|e|e.to_string())
 }
 #[cfg(test)]
 mod tests{
@@ -402,19 +297,10 @@ mod tests{
         volume:"user.test".into(),auth:Authentication::ExistingToken,
         execution:Execution::Local,mode:DumpMode::Full,
         server:None,partition:None,command_profile:None}}
-    #[cfg(unix)]
-    #[test]fn restore_child_stdout_is_drained_without_polluting_machine_stdout(){
-        // A local stand-in verifies only process stream plumbing; the field
-        // CI still requires real vos, KDC, VLDB and byte-identical restore.
-        let mut child=Command::new("sh")
-            .args(["-c","printf 'vos progress message\\n'"])
-            .stdin(Stdio::null()).stdout(Stdio::piped())
-            .stderr(Stdio::null()).spawn().unwrap();
-        let reader=forward_child_stdout_to_stderr(&mut child).unwrap();
-        assert!(child.wait().unwrap().success());
-        assert_eq!(reader.join().unwrap().unwrap(),21);
-        let machine_result=serde_json::json!({"restored_dumps":2});
-        assert_eq!(machine_result["restored_dumps"],2);
+    #[test]fn legacy_dump_producers_deny_before_io(){
+        let j=job();
+        assert!(spawn_local(&j).is_err());assert!(spawn_ssh(&j).is_err());
+        assert!(stream_dump_to(&j,io::sink()).is_err());
     }
     #[test]fn restore_only_creates_explicit_new_volume_with_no_overwrite(){
         let mut target=RestoreNewJob{

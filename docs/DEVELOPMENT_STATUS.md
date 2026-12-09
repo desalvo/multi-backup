@@ -1,3 +1,9 @@
+## r513 — remove final catalog static AFS execution bridge
+
+- r512 exact CI 15/15 successful. Move remaining native new-volume restore data plane into AFS internal R-Out candidate; existing CLI/core route pinned signed broker, no fallback. R-Out remains denied. Local candidate verifies full/incremental chain, pinned numeric site and dedicated authority, max byte/resource/deadline limits, persistent attempt journal, initial abort-create and fresh RW VLDB ID before/after every increment. No remote content readback or cross-client atomicity qualification. SSH R-Out not implemented. Synthetic chain/restore fixtures remain test-only, with explicit retired CLI denial.
+- Add signed existing-token SSH B-In to native volume backup with fixed numeric volume, actual local FID proof, dedicated remote worker attestation, independent SSH key/known_hosts pins, absolute SSH/vos, no ambient config/forwarding and encrypted vos operation. Real SSH/cell test still pending. Keytab/localauth and old historical archive B-Out remain unavailable. Pass full caller resource limits to worker.
+- Inventory now 90/90 physically static-free, 280/284 admitted roles. Four AFS/iCloud write roles remain blocked; full feature parity, real cell/account evidence, production qualification and RC remain open. No production release. Exact r513 CI pending.
+
 ## r512 — migrate AFS agent and historical recovery; repair regression fixtures
 
 - r511 CI 4/5 green; focused test failed because synthetic CLI fixture still expected retired ambient vos dump. Move fake producer exclusively into integration harness, keep real encrypted full/incremental store, partial failure and legacy restore tests, and assert CLI fails closed without signed provision.

@@ -1537,3 +1537,10 @@ Fixed runner-dependent PBS certificate CN using deterministic local FQDN and no 
 - Managed-agent push/pull now delegates local vos/age spool to approved signed AFS B-In module, exact agent/job/recipient/mount identity, local and server resource limits, byte cap and deadline. Independent ciphertext digest check before transport. Retire direct static vos producer/SSH dump execution. No silent fallback.
 - Historical AFS archive recovery now signed R-In (32 GiB cap, FID/length/hash, two descriptors, age authentication, no-replace directory publish); static historical archive B-Out rejected because role not admitted. No live-cell claim. Remaining bridge is legacy new-volume restore; direct SSH source requires replacement. 89/90 static-free, 280/284 admitted roles. Exact-head tests pending.
 
+
+## r513 — remove final catalog static AFS execution bridge
+
+- r512 exact CI 15/15 successful. Move remaining native new-volume restore data plane into AFS internal R-Out candidate; existing CLI/core route pinned signed broker, no fallback. R-Out remains denied. Local candidate verifies full/incremental chain, pinned numeric site and dedicated authority, max byte/resource/deadline limits, persistent attempt journal, initial abort-create and fresh RW VLDB ID before/after every increment. No remote content readback or cross-client atomicity qualification. SSH R-Out not implemented. Synthetic chain/restore fixtures remain test-only, with explicit retired CLI denial.
+- Add signed existing-token SSH B-In to native volume backup with fixed numeric volume, actual local FID proof, dedicated remote worker attestation, independent SSH key/known_hosts pins, absolute SSH/vos, no ambient config/forwarding and encrypted vos operation. Real SSH/cell test still pending. Keytab/localauth and old historical archive B-Out remain unavailable. Pass full caller resource limits to worker.
+- Inventory now 90/90 physically static-free, 280/284 admitted roles. Four AFS/iCloud write roles remain blocked; full feature parity, real cell/account evidence, production qualification and RC remain open. No production release. Exact r513 CI pending.
+

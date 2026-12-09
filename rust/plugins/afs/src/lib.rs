@@ -1,4 +1,4 @@
-//! Signed OpenAFS exact-file reads, scoped local vos dump, and internal write candidates.
+//! Signed OpenAFS exact-file reads, scoped local/SSH vos dumps, and internal write candidates.
 //! Broker admission for write roles remains denied pending real cell tests.
 //! The deployment must provision a dedicated worker identity/PAG and modern
 //! protected network transport. Legacy AFS fcrypt is not a modern cipher.
@@ -157,10 +157,15 @@ mod linux{
     }
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct VolumeProfile{provider:String,access:String,mount_profile:PathBuf,
-        job:multi_backup_core::afs_volume::VolumeJob,root:PathBuf,identity:PathBuf,max_bytes:u64}
+        job:multi_backup_core::afs_volume::VolumeJob,root:PathBuf,identity:PathBuf,max_bytes:u64,
+        #[serde(default)]limits:multi_backup_core::execution_policy::ExecutionLimits,
+        #[serde(default)]ssh_worker_attested:bool,
+        #[serde(default)]ssh_identity_sha256:Option<String>,
+        #[serde(default)]ssh_known_hosts_sha256:Option<String>}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct VolumeDump{operation:String,profile:PathBuf,job:multi_backup_core::afs_volume::VolumeJob,
-        root:PathBuf,identity:PathBuf,label:String,rate:Option<u64>}
+        root:PathBuf,identity:PathBuf,label:String,rate:Option<u64>,
+        #[serde(default)]limits:multi_backup_core::execution_policy::ExecutionLimits}
     struct Cap<R>{inner:R,remaining:u64}
     impl<R:std::io::Read> std::io::Read for Cap<R>{
         fn read(&mut self,buf:&mut [u8])->std::io::Result<usize>{
@@ -173,6 +178,52 @@ mod linux{
             let n=self.inner.read(&mut buf[..limit])?;self.remaining-=n as u64;Ok(n)
         }
     }
+    // The pinned SSH account must be dedicated to the approved read-only
+    // volume task. A separate local AFS FID proof is still required. SSH
+    // authentication is not evidence of remote PAG or server-side isolation.
+    fn dump_command(q:&VolumeProfile,job:&multi_backup_core::afs_volume::VolumeJob,args:&[String],stage:&Path)->Result<Command>{
+        use multi_backup_core::afs_volume::Execution;
+        use sha2::{Digest,Sha256};
+        let mut cmd=match &job.execution{
+            Execution::Local=>{
+                if q.ssh_worker_attested||q.ssh_identity_sha256.is_some()||q.ssh_known_hosts_sha256.is_some(){
+                    return Err("Local dump must not carry SSH authority".into());
+                }
+                let mut cmd=Command::new("/usr/bin/vos");cmd.args(args);cmd
+            },
+            Execution::SshAgentless{host,user,identity,known_hosts,..}=>{
+                if !q.ssh_worker_attested||!ident(host)||!ident(user)||host.starts_with('-')||user.starts_with('-')||
+                   identity==known_hosts{return Err("Dedicated pinned SSH read worker required".into());}
+                local(identity)?;local(known_hosts)?;
+                crate::publication::disjoint(&q.root,&[identity,known_hosts])?;
+                if [identity,known_hosts].iter().any(|v|*v==&q.identity||*v==&q.mount_profile){
+                    return Err("Separate SSH credential files required".into());
+                }
+                let key=Zeroizing::new(protected_config::read_owner_only(identity,65536)?);
+                let hosts=Zeroizing::new(protected_config::read_owner_only(known_hosts,65536)?);
+                if q.ssh_identity_sha256.as_deref()!=Some(hex::encode(Sha256::digest(key.as_slice())).as_str())||
+                   q.ssh_known_hosts_sha256.as_deref()!=Some(hex::encode(Sha256::digest(hosts.as_slice())).as_str()){
+                    return Err("Pinned SSH credentials changed".into());
+                }
+                let key_path=stage.join("ssh-key");let hosts_path=stage.join("known-hosts");
+                c::write_new(&key_path,&key)?;c::write_new(&hosts_path,&hosts)?;
+                let remote=std::iter::once("/usr/bin/vos").chain(args.iter().map(String::as_str))
+                    .map(|s|format!("'{}'",s.replace('\'',"'\\''"))).collect::<Vec<_>>().join(" ");
+                let mut cmd=Command::new("/usr/bin/ssh");
+                cmd.args(["-T","-F","none","-o","BatchMode=yes","-o","StrictHostKeyChecking=yes",
+                    "-o","IdentitiesOnly=yes","-o","IdentityAgent=none","-o","PreferredAuthentications=publickey",
+                    "-o","PasswordAuthentication=no","-o","KbdInteractiveAuthentication=no","-o","ForwardAgent=no",
+                    "-o","ForwardX11=no","-o","ClearAllForwardings=yes","-o","ControlMaster=no",
+                    "-o","ProxyCommand=none","-o","ProxyJump=none","-o","UpdateHostKeys=no","-o","PermitLocalCommand=no",
+                    "-o","GlobalKnownHostsFile=/dev/null","-o","ConnectTimeout=20","-o","ServerAliveInterval=15",
+                    "-o","ServerAliveCountMax=2","-o"]).arg(format!("UserKnownHostsFile={}",hosts_path.display()))
+                    .arg("-i").arg(key_path).arg("--").arg(format!("{user}@{host}")).arg(remote);
+                cmd
+            },
+            _=>return Err("Use independently provisioned agent dump operation".into())
+        };
+        cmd.env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C");Ok(cmd)
+    }
     fn volume_dump(role:u32,body:&[u8])->Result<Value>{
         use multi_backup_core::{afs_volume::{self,Authentication,Execution,DumpMode},chunk_store::{Store,BackupKind},
             execution_policy::{ExecutionLimits,ThrottledReader}};
@@ -180,8 +231,8 @@ mod linux{
         if role!=1{return Err("AFS volume dump requires B-In".into());}
         let r:VolumeDump=serde_json::from_slice(body)?;
         if r.operation!="afs-volume-dump-v1"||r.label.is_empty()||r.label.len()>256||
-            !matches!(&r.job.execution,Execution::Local)||!matches!(&r.job.auth,Authentication::ExistingToken){
-            return Err("Only explicitly provisioned local existing-token volume dumps are allowed".into());
+            !matches!(&r.job.execution,Execution::Local|Execution::SshAgentless{..})||!matches!(&r.job.auth,Authentication::ExistingToken){
+            return Err("Only provisioned local or pinned SSH existing-token volume dumps are allowed".into());
         }
         local(&r.profile)?;local(&r.identity)?;c::private_dir(&r.root)?;
         let q:VolumeProfile=c::profile(&r.profile)?;
@@ -202,14 +253,16 @@ mod linux{
         // The authorized root FID is the numeric source volume identity.
         if args.get(1).map(String::as_str)!=Some("-id"){return Err("Unexpected typed vos plan".into());}
         args[2]=p.volume_id.to_string();
-        let limits=ExecutionLimits{max_transfer_bytes_per_sec:r.rate,..Default::default()};
-        limits.validate()?;limits.check_host()?;
+        args.push("-encrypt".into());
+        let requested=ExecutionLimits::strictest(&r.limits,&ExecutionLimits{max_transfer_bytes_per_sec:r.rate,..r.limits.clone()})?;
+        let limits=ExecutionLimits::strictest(&q.limits,&requested)?;
+        limits.check_host()?;
         let (kind,parent)=match &r.job.mode{DumpMode::Full=>(BackupKind::Full,None),
             DumpMode::Incremental{parent_backup_id,..}=>(BackupKind::Incremental,Some(parent_backup_id.as_str()))};
         let store=Store::open(&r.root,&r.identity)?;
-        let mut cmd=Command::new("/usr/bin/vos");
-        cmd.env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C").args(args)
-            .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+        let stage=tempfile::tempdir_in(c::parent(&r.profile)?)?;
+        let mut cmd=dump_command(&q,&r.job,&args,stage.path())?;
+        cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
         let mut child=cmd.spawn()?;
         let stdout=child.stdout.take().ok_or("Missing vos output")?;
         let mut stream=match ThrottledReader::new(Cap{inner:stdout,remaining:q.max_bytes},limits){
@@ -386,7 +439,145 @@ mod linux{
         }
         cloud_drive::backup_digest(&r.sha256)?;cloud_drive::backup_digest(&r.cipher_sha256)?;Ok(())
     }
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct RestoreVolumeProfile{
+        provider:String,access:String,target:multi_backup_core::afs_volume::RestoreNewJob,
+        source:String,root:PathBuf,identity:PathBuf,backup_id:String,journal:PathBuf,ram_stage:PathBuf,
+        afs_id:u32,worker_uid:u32,identity_isolated_attested:bool,protected_transport_attested:bool,
+        exclusive_namespace_attested:bool,max_bytes:u64,
+        limits:multi_backup_core::execution_policy::ExecutionLimits,
+        #[serde(default="default_timeout")]operation_timeout_seconds:u64
+    }
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct RestoreVolume{
+        operation:String,profile:PathBuf,target:multi_backup_core::afs_volume::RestoreNewJob,
+        root:PathBuf,identity:PathBuf,backup_id:String,confirm:String,
+        limits:multi_backup_core::execution_policy::ExecutionLimits
+    }
+    // Require one unambiguous RW VLDB entry, no aliases/RO sites and exact
+    // numeric server/partition. This intentionally supports a narrow layout.
+    fn vldb_id(raw:&str,name:&str,server:&str,partition:&str)->Result<u32>{
+        let rows:Vec<_>=raw.lines().map(str::trim).filter(|s|!s.is_empty()).collect();
+        if rows.len()!=4||rows[0]!=name||rows[2]!="number of sites -> 1"||
+           rows[3]!=format!("server {server} partition {partition} RW Site"){
+            return Err("Unambiguous new AFS VLDB RW site required".into());
+        }
+        let fields:Vec<_>=rows[1].split_whitespace().collect();
+        if fields.len()!=2||fields[0]!="RWrite:"{return Err("Unexpected AFS VLDB volume identifiers".into());}
+        let id:u32=fields[1].parse()?;
+        if id==0{return Err("Invalid newly created volume ID".into());}Ok(id)
+    }
+    fn restore_authority(p:&RestoreVolumeProfile)->Result<()>{
+        if !token(&call("/usr/bin/tokens",&[],p.operation_timeout_seconds)?,&p.target.cell,p.afs_id){
+            return Err("Exact isolated AFS restore token required".into());
+        }
+        if call("/usr/bin/fs",&["getcrypt"],p.operation_timeout_seconds)?.trim()!="Security level is currently crypt (data security)."{
+            return Err("AFS crypt protection not enabled".into());
+        }
+        Ok(())
+    }
+    fn restore_vldb(p:&RestoreVolumeProfile)->Result<u32>{
+        let t=&p.target;
+        let raw=call("/usr/bin/vos",&["listvldb","-name",&t.volume,"-cell",&t.cell,"-noresolve","-encrypt"],p.operation_timeout_seconds)?;
+        vldb_id(&raw,&t.volume,&t.server,&t.partition)
+    }
+    // Internal candidate only; the manifest/broker still deny AFS R-Out.
+    // The journal is a local refusal mechanism, not distributed fencing.
+    fn restore_volume(role:u32,body:&[u8])->Result<Value>{
+        use multi_backup_core::{afs_volume::{self,Execution},chunk_store::{Store,BackupKind},
+            backup_chain,execution_policy::{ExecutionLimits,ThrottledWriter},task_progress::{ParallelPlan,Phase}};
+        use std::{io::Write,process::Stdio};
+        if role!=4{return Err("AFS volume restore requires R-Out".into());}
+        let r:RestoreVolume=serde_json::from_slice(body)?;
+        if r.operation!="afs-volume-restore-v1"||!matches!(r.target.execution.as_ref(),None|Some(Execution::Local))||
+           !r.target.volume.starts_with("restored.")||r.target.server.parse::<std::net::Ipv4Addr>().is_err(){
+            return Err("Candidate restore requires new restored.* volume at pinned numeric local site".into());
+        }
+        let plan=afs_volume::plan_restore_new(&r.target)?;
+        if r.confirm!=plan.confirmation||cloud_drive::backup_digest(&r.backup_id)?!=r.backup_id{
+            return Err("Exact new target and authenticated backup ID required".into());
+        }
+        local(&r.profile)?;local(&r.identity)?;c::private_dir(&r.root)?;
+        let p:RestoreVolumeProfile=c::profile(&r.profile)?;
+        if p.provider!="afs"||p.access!="volume-restore-write"||p.root!=r.root||p.identity!=r.identity||
+           p.backup_id!=r.backup_id||serde_json::to_value(&p.target)?!=serde_json::to_value(&r.target)?||
+           p.worker_uid==0||p.worker_uid!=unsafe{libc::geteuid()}||p.afs_id==0||
+           !p.identity_isolated_attested||!p.protected_transport_attested||!p.exclusive_namespace_attested||
+           p.max_bytes==0||p.max_bytes>32*1024*1024*1024{
+            return Err("Exact isolated, independently provisioned volume restore authority required".into());
+        }
+        multi_backup_core::operation_timeout::validate(p.operation_timeout_seconds)?;
+        let paths=[r.profile.as_path(),r.root.as_path(),r.identity.as_path(),p.journal.as_path(),p.ram_stage.as_path()];
+        for (i,a) in paths.iter().enumerate(){if paths[..i].iter().any(|b|a.starts_with(b)||b.starts_with(a)){return Err("Separate restore authority, store, key and journal required".into());}}
+        if r.root.starts_with("/afs")||p.journal.starts_with("/afs")||p.ram_stage.starts_with("/afs")||
+           fs_magic(&directory(&r.root)?)?==AFS_MAGIC{return Err("Local protected recovery store required".into());}
+        crate::publication::secret(&r.identity)?;
+        let ram=c::ram_proof(&p.ram_stage)?;
+        let journal=crate::attempt_journal::Journal::open(&p.journal,ram.0)?;
+        let target=format!("afs-volume:{}:{}",r.target.cell,r.target.volume);
+        journal.available(&target)?;
+        let limits=ExecutionLimits::strictest(&p.limits,&r.limits)?;limits.check_host()?;
+        let store=Store::open(&r.root,&r.identity)?;
+        if !backup_chain::verify_chain(&store,&r.identity,&r.backup_id,true)?.healthy{return Err("AFS restore chain failed verification".into());}
+        let chain=backup_chain::ancestors(&store,&r.identity,&r.backup_id)?;
+        if chain.is_empty()||chain.len()>512||!p.source.starts_with("afs/")||!p.source.ends_with(".vos")||p.source.split('/').count()!=3{
+            return Err("Exact bounded AFS source chain required".into());
+        }
+        let mut total=0u64;let mut sizes=Vec::new();
+        for (i,s) in chain.iter().enumerate(){
+            if s.entries.len()!=1||s.entries[0].path!=p.source||
+                (i==0&&s.kind!=BackupKind::Full)||(i>0&&s.kind!=BackupKind::Incremental)||s.entries[0].bytes==0{
+                return Err("Mixed or empty AFS dump chain".into());
+            }
+            total=total.checked_add(s.entries[0].bytes).ok_or("AFS restore budget overflow")?;sizes.push(s.entries[0].bytes);
+        }
+        if total>p.max_bytes{return Err("AFS restore exceeds approved byte budget".into());}
+        restore_authority(&p)?;
+        let attempt=journal.claim(&target,&r.backup_id,total)?;
+        let (progress,parts)=ParallelPlan::new(Phase::RestoreTransfer,&sizes)?;
+        let mut fresh=None;let mut sent=0u64;
+        for (i,(snapshot,mut part)) in chain.iter().zip(parts).enumerate(){
+            attempt.recheck()?;restore_authority(&p)?;
+            if let Some(id)=fresh{if restore_vldb(&p)?!=id{return Err("New volume identity changed before increment".into());}}
+            let mut args=plan.arguments.clone();
+            if i>0{*args.last_mut().ok_or("Missing restore overwrite mode")?="incremental".into();}
+            args.push("-encrypt".into());
+            let mut child=Command::new("/usr/bin/vos").env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C")
+                .args(args).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
+            let result=(||->Result<()>{
+                let input=child.stdin.take().ok_or("Missing vos input")?;
+                let mut out=ThrottledWriter::new(input,&limits)?;
+                let mut n=0u64;
+                for chunk in &snapshot.entries[0].chunks{
+                    limits.check_host()?;
+                    let plain=Zeroizing::new(store.read_chunk_ref(&r.identity,chunk)?);
+                    n=n.checked_add(plain.len() as u64).ok_or("AFS stream count overflow")?;
+                    if n>snapshot.entries[0].bytes{return Err("AFS segment exceeds manifest length".into());}
+                    out.write_all(&plain)?;part.update(n)?;
+                }
+                out.flush()?;drop(out);
+                if n!=snapshot.entries[0].bytes{return Err("AFS segment length differs".into());}Ok(())
+            })();
+            if result.is_err(){let _=child.kill();}
+            let status=child.wait();result?;
+            if !status?.success(){return Err("Uncertain AFS restore; inspect new volume, never retry".into());}
+            let actual=restore_vldb(&p)?;
+            if fresh.is_some_and(|id|id!=actual){return Err("New AFS volume identity changed".into());}
+            fresh=Some(actual);sent=sent.checked_add(snapshot.entries[0].bytes).ok_or("Restore count overflow")?;
+        }
+        restore_authority(&p)?;
+        if restore_vldb(&p)?!=fresh.ok_or("Missing restored volume ID")?||sent!=total||c::ram_proof(&p.ram_stage)?!=ram{
+            return Err("AFS final authority or target differs; reconcile manually".into());
+        }
+        progress.finalizing();attempt.complete()?;
+        Ok(json!({"plugin":"afs","direction":"r-out","operation":r.operation,"backup_id":r.backup_id,
+            "new_volume":r.target.volume,"new_volume_id":fresh,"restored_dumps":chain.len(),"restored_dump_bytes":sent,
+            "overwrites_existing":false,"vldb_identity_verified":true,"content_readback_verified":false,
+            "persistent_attempt_journal":true,"cross_client_atomicity_verified":false,"stage":"candidate"}))
+    }
     pub fn run_write(role:u32,body:&[u8])->Result<Value>{
+        let v:Value=serde_json::from_slice(body)?;
+        if v["operation"]=="afs-volume-restore-v1"{return restore_volume(role,body);}
         use std::{io::{Cursor,Write},process::Stdio};
         use sha2::{Digest,Sha256};
         let r:WriteRequest=serde_json::from_slice(body)?;
@@ -479,6 +670,15 @@ mod linux{
             let mut out=Vec::new();assert!(reader.read_to_end(&mut out).is_err());assert_eq!(out,b"ab");
             let mut reader=Cap{inner:std::io::Cursor::new(b"abc"),remaining:3};
             let mut out=Vec::new();assert_eq!(reader.read_to_end(&mut out).unwrap(),3);
+        }
+        #[test]fn vldb_requires_one_exact_new_rw_site(){
+            let valid="restored.test\n RWrite: 123\n number of sites -> 1\n server 192.0.2.1 partition /vicepa RW Site\n";
+            assert_eq!(vldb_id(valid,"restored.test","192.0.2.1","/vicepa").unwrap(),123);
+            for wrong in [valid.replace("RWrite: 123","RWrite: 0"),valid.replace("number of sites -> 1","number of sites -> 2"),
+                valid.replace("192.0.2.1","192.0.2.2"),format!("{valid}Volume is currently LOCKED\n"),valid.replace("RWrite: 123","RWrite: 123 ROnly: 124")]{
+                assert!(vldb_id(&wrong,"restored.test","192.0.2.1","/vicepa").is_err());
+            }
+            for role in 0..=5{assert!(restore_volume(role,br#"{"operation":"afs-volume-restore-v1"}"#).is_err());}
         }
         #[test]fn ordinary_directory_cannot_be_afs(){
             let t=tempfile::tempdir().unwrap();

@@ -351,6 +351,12 @@ def main():
     assert "MULTI_BACKUP_AFS_AGENT_SIGNED_CONFIG" in agent and "afs_volume::stream_dump_limited" not in agent
     old_archive=(ROOT/"rust/src/afs_archive.rs").read_text()
     assert "Static AFS archive execution retired" in old_archive and "Command::new" not in old_archive
+    afs_core=(ROOT/"rust/src/afs_volume.rs").read_text()
+    assert "MULTI_BACKUP_AFS_RESTORE_SIGNED_CONFIG" in afs_core and "Command::new" not in afs_core
+    assert "afs-volume-restore-v1" in afs and "ssh_worker_attested" in afs and "GlobalKnownHostsFile=/dev/null" in afs
+    row=next(p for p in actual if p["id"]=="afs")
+    assert row["static_execution_removed"] and "afs" in ids and "afs" not in bridge_ids
+    assert set(row["dynamic_roles"])=={"b-in","r-in"}
     assert "publish_new(" in (ROOT/"rust/plugins/anti-ransomware-vault/src/adapter.rs").read_text()
     # Signed SAN libraries must not call legacy provider implementations.
     # Raw writes are explicitly approved separately and local only.
@@ -442,7 +448,7 @@ def main():
             assert set(scoped_roles) < set(p["roles"]), p
             assert set(scoped_roles) == {"b-in","r-in"}, p
             if p["origin"]=="legacy":
-                assert (p["id"]=="icloud" and state=="dynamic_candidate" and p["static_execution_removed"]) or (p["id"]=="afs" and state=="dynamic_candidate_with_legacy_bridge"),p
+                assert p["id"] in {"icloud","afs"} and state=="dynamic_candidate" and p["static_execution_removed"],p
                 assert '"icloud"|"afs"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"r-in"))' in broker
             else:
                 assert state=="dynamic_candidate" and p["id"] in {"mega","sia"},p
