@@ -195,6 +195,106 @@ mod linux{
     }
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
+    struct FetchPlan{
+        schema:u32,provider:String,module_root:PathBuf,policy:PathBuf,host:PathBuf,module_sha256:String,
+        profile:PathBuf,profile_sha256:String,principal_id:String,drive_id:Option<String>,parent_id:String,
+        id:String,version:String,timeout_seconds:u64,segment_timeout_seconds:u64,assembly:Assembly
+    }
+    fn scope_token(v:&str)->bool{
+        !v.is_empty()&&v.len()<=256&&!v.chars().any(|c|c.is_control()||c.is_whitespace())
+    }
+    fn fetch_valid(p:&FetchPlan)->bool{
+        p.schema==1&&matches!(p.provider.as_str(),"google-drive"|"onedrive"|"dropbox"|"box")&&
+            [&p.module_root,&p.policy,&p.host,&p.profile].iter().all(|v|safe_path(v))&&
+            digest(&p.module_sha256)&&digest(&p.profile_sha256)&&
+            [&p.principal_id,&p.parent_id,&p.id,&p.version].iter().all(|v|scope_token(v))&&
+            p.drive_id.as_ref().is_none_or(|v|scope_token(v))&&
+            (p.provider=="onedrive")==p.drive_id.is_some()&&
+            (1..=1800).contains(&p.timeout_seconds)&&(1..=p.timeout_seconds).contains(&p.segment_timeout_seconds)&&
+            p.assembly.segments.len()<=128&&assembly_valid(&p.assembly)
+    }
+    fn range_request(p:&FetchPlan,seg:&Segment,profile:&Path)->serde_json::Value{
+        let dst=p.assembly.source.join(&seg.name);
+        let confirm=format!("RAM-RANGE-CLOUD:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}",p.provider,p.principal_id,
+            p.drive_id.as_deref().unwrap_or("-"),p.parent_id,p.id,p.version,p.assembly.bytes,
+            seg.offset,seg.bytes,seg.sha256,dst.display());
+        serde_json::json!({"operation":"cloud-file-ram-range-v1","profile":profile,
+            "id":p.id,"version":p.version,"object_bytes":p.assembly.bytes,"offset":seg.offset,
+            "bytes":seg.bytes,"sha256":seg.sha256,"destination":dst,"confirm":confirm})
+    }
+    fn range_receipt(p:&FetchPlan,seg:&Segment,r:&serde_json::Value)->bool{
+        r["plugin"]==p.provider&&r["direction"]=="b-in"&&r["operation"]=="cloud-file-ram-range-v1"&&
+            r["source_id"]==p.id&&r["source_version"]==p.version&&r["object_bytes"].as_u64()==Some(p.assembly.bytes)&&
+            r["offset"].as_u64()==Some(seg.offset)&&r["bytes"].as_u64()==Some(seg.bytes)&&r["sha256"]==seg.sha256&&
+            r["whole_object_verified"]==false&&r["version_verified"]==true&&r["independent_readback"]==true&&
+            r["remote_modified"]==false&&r["create_only_local"]==true&&r["ram_only"]==true&&r["owner_read_only"]==true
+    }
+    fn fetch(p:&FetchPlan,manifest:&Path)->Result<()>{
+        use multi_backup_core::dynamic_plugins::execute_local_cloud_range;
+        use std::os::unix::fs::PermissionsExt;
+        if unsafe{libc::geteuid()}==0||unsafe{libc::getuid()}!=unsafe{libc::geteuid()}||!fetch_valid(p){
+            return Err("Explicit local bounded range acquisition plan required".into());
+        }
+        let a=&p.assembly;let parent=a.destination.parent().ok_or("Missing destination parent")?;
+        for path in [p.module_root.as_path(),p.policy.as_path(),p.host.as_path(),p.profile.as_path(),manifest]{
+            if !disjoint(path,&a.source)||!disjoint(path,parent)||path.canonicalize()?!=path{
+                return Err("Canonical authority paths outside both RAM directories required".into());
+            }
+        }
+        let _src_parent=private_dir(a.source.parent().ok_or("Missing private segment parent")?)?;
+        let _dst_parent=private_dir(parent.parent().ok_or("Missing private output parent")?)?;
+        let src=private_dir(&a.source)?;let dst=private_dir(parent)?;
+        let src_id=identity(&src)?;let dst_id=identity(&dst)?;
+        if src_id==dst_id{return Err("Distinct acquisition directories required".into());}
+        prove_ram(&a.source)?;prove_ram(parent)?;guard_plaintext()?;
+        // Never resume an ambiguous prior run or replace any existing file.
+        for (dir,path) in [(&src,a.source.as_path()),(&dst,parent)]{
+            if unsafe{libc::flock(dir.as_raw_fd(),libc::LOCK_EX|libc::LOCK_NB)}!=0{
+                return Err("Acquisition directory busy".into());
+            }
+            if fs::read_dir(path)?.next().is_some(){return Err("Acquisition requires empty dedicated directories".into());}
+            if unsafe{libc::flock(dir.as_raw_fd(),libc::LOCK_UN)}!=0{return Err("Directory lease release failed".into());}
+        }
+        let raw=Zeroizing::new(protected_config::read_owner_only(&p.profile,65536)?);
+        if hex::encode(Sha256::digest(raw.as_slice()))!=p.profile_sha256{return Err("Range profile digest differs".into());}
+        let profile:serde_json::Value=serde_json::from_slice(&raw)?;
+        if profile["provider"]!=p.provider||profile["access"]!="ram-read"||
+            profile["ram_stage"].as_str()!=a.source.to_str(){
+            return Err("Exact dedicated range profile and segment directory required".into());
+        }
+        // Snapshot non-secret profile metadata in a private directory; the
+        // worker independently verifies its separately pinned config bytes.
+        let temp=tempfile::tempdir()?;
+        fs::set_permissions(temp.path(),fs::Permissions::from_mode(0o700))?;
+        let snapshot=temp.path().join("profile.json");
+        let mut file=OpenOptions::new().write(true).create_new(true).mode(0o600).open(&snapshot)?;
+        file.write_all(raw.as_slice())?;file.sync_all()?;drop(file);
+        let deadline=Instant::now()+Duration::from_secs(p.timeout_seconds);
+        let mut verified=Vec::new();let mut completed=0u64;
+        for seg in &a.segments{
+            let remaining=deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero(){return Err("Acquisition deadline reached; inspect segment directory".into());}
+            no_swap()?;
+            if identity(&private_dir(&a.source)?)?!=src_id||identity(&private_dir(parent)?)?!=dst_id{
+                return Err("Acquisition directory identity changed".into());
+            }
+            let request=serde_json::to_vec(&range_request(p,seg,&snapshot))?;
+            let receipt=execute_local_cloud_range(&p.module_root,&p.policy,&p.provider,&p.host,&request,
+                remaining.min(Duration::from_secs(p.segment_timeout_seconds)),&p.module_sha256)?;
+            if !range_receipt(p,seg,&receipt){return Err("Signed segment receipt differs from acquisition plan".into());}
+            if unsafe{libc::flock(src.as_raw_fd(),libc::LOCK_SH|libc::LOCK_NB)}!=0{return Err("Segment cache busy after acquisition".into());}
+            verified.push(Entry{name:seg.name.clone(),bytes:seg.bytes,sha256:seg.sha256.clone()});
+            let check=Manifest{schema:1,source:a.source.clone(),mountpoint:parent.to_owned(),files:std::mem::take(&mut verified)};
+            verify(&check,&src)?;verified=check.files;
+            if unsafe{libc::flock(src.as_raw_fd(),libc::LOCK_UN)}!=0{return Err("Segment verification lease release failed".into());}
+            completed+=seg.bytes;
+            eprintln!("Verified cloud segments: {}/{}; bytes {}/{}",verified.len(),a.segments.len(),completed,a.bytes);
+        }
+        if Instant::now()>=deadline{return Err("Acquisition deadline reached before assembly; inspect segments".into());}
+        assemble(a,manifest)
+    }
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
     struct Eviction{schema:u32,source:PathBuf,files:Vec<Entry>}
     // This is an exact operator-authorized local cache purge, not a remote
     // delete or an LRU policy. Verify all members before deleting any.
@@ -357,11 +457,13 @@ mod linux{
         let mount=args.len()==4&&args[0]=="mount";
         let assembly=args.len()==3&&args[0]=="assemble";
         let eviction=args.len()==3&&args[0]=="evict";
-        if !mount&&!assembly&&!eviction{return Err("Usage: multi-backup-cloud-cache-view mount MANIFEST SHA256 SECONDS | assemble MANIFEST SHA256 | evict MANIFEST SHA256".into());}
+        let acquisition=args.len()==3&&args[0]=="fetch";
+        if !mount&&!assembly&&!eviction&&!acquisition{return Err("Usage: multi-backup-cloud-cache-view mount MANIFEST SHA256 SECONDS | assemble MANIFEST SHA256 | evict MANIFEST SHA256 | fetch MANIFEST SHA256".into());}
         let manifest=PathBuf::from(&args[1]);let pin=args[2].to_str().ok_or("Invalid manifest digest")?;
         if !safe_path(&manifest)||manifest.canonicalize()?!=manifest||!digest(pin){return Err("Canonical exact private manifest required".into());}
         let raw=Zeroizing::new(protected_config::read_owner_only(&manifest,1024*1024)?);
         if hex::encode(Sha256::digest(raw.as_slice()))!=pin{return Err("View manifest digest differs".into());}
+        if acquisition{return fetch(&serde_json::from_slice(&raw)?,&manifest);}
         if assembly{return assemble(&serde_json::from_slice(&raw)?,&manifest);}
         if eviction{return evict(serde_json::from_slice(&raw)?,&manifest);}
         let seconds=args[3].to_str().ok_or("Invalid duration")?.parse::<u64>()?;
@@ -370,6 +472,23 @@ mod linux{
     }
     #[cfg(test)]mod tests{
         use super::*;
+        #[test]fn acquisition_requires_exact_scope_and_constructs_only_range_requests(){
+            let mut p:FetchPlan=serde_json::from_value(serde_json::json!({"schema":1,"provider":"box",
+                "module_root":"/private/modules","policy":"/private/policy.json","host":"/private/host",
+                "module_sha256":"a".repeat(64),"profile":"/private/profile.json","profile_sha256":"b".repeat(64),
+                "principal_id":"account","drive_id":null,"parent_id":"123","id":"456","version":"789",
+                "timeout_seconds":60,"segment_timeout_seconds":10,"assembly":{"schema":1,"source":"/ram/segments",
+                "destination":"/ram/output/object","bytes":3,"sha256":"c".repeat(64),"segments":[
+                    {"name":"first","offset":0,"bytes":3,"sha256":"d".repeat(64)}]}})).unwrap();
+            assert!(fetch_valid(&p));
+            let seg=&p.assembly.segments[0];let r=range_request(&p,seg,Path::new("/private/snapshot.json"));
+            assert_eq!(r["operation"],"cloud-file-ram-range-v1");assert_eq!(r["destination"],"/ram/segments/first");
+            assert_eq!(r["confirm"],format!("RAM-RANGE-CLOUD:box:account:-:123:456:789:3:0:3:{}:/ram/segments/first","d".repeat(64)));
+            assert!(!range_receipt(&p,seg,&serde_json::json!({"whole_object_verified":true})));
+            p.provider="icloud".into();assert!(!fetch_valid(&p));
+            p.provider="onedrive".into();assert!(!fetch_valid(&p));p.drive_id=Some("drive".into());assert!(fetch_valid(&p));
+            p.segment_timeout_seconds=61;assert!(!fetch_valid(&p));
+        }
         #[test]fn assembly_requires_exact_contiguous_unique_segment_pins(){
             let mut a:Assembly=serde_json::from_value(serde_json::json!({"schema":1,"source":"/private/segments",
                 "destination":"/private/output/object","bytes":4,"sha256":"a".repeat(64),"segments":[
