@@ -1,3 +1,7 @@
+## r518 — iCloud signed paginated metadata explorer
+
+- Add exact signed B-In browse-read operation with pinned iCloud configuration SHA256 and remote parent, two isolated fresh no-swap RAM listings, strict direct-child normalization, bounded 4096-row/1 MiB snapshot, 40-row pages and metadata digest continuity. No raw provider URLs, content hashes, version or account identity claim beyond config, writes or mount. Unit/negative tests and bilingual docs; real Apple acceptance pending. All five major cloud modules now have bounded signed metadata browse; four native APIs still first-page only. No role or qualification promotion; exact CI pending.
+
 ## r517 — restore bounded signed cloud explorer metadata
 
 - Add shared cloud-folder-browse-v1 B-In operation for Google Drive, OneDrive, Dropbox and Box. Dedicated browse-read profile, exact provider/account/drive/parent confirmation, first page 1–40 entries, direct-parent checks, normalized IDs/names/file versions/lengths, two fresh independent listing reads, bounded receipt and explicit truncation. No arbitrary continuation URLs, provider token/URL exposure, raw download or mutation. Unit/real signed negative tests; live account acceptance pending.

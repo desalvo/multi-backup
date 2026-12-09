@@ -71,7 +71,83 @@ mod linux{
         if !status.success(){return Err("iCloud read failed".into());}
         Ok(data)
     }
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct BrowseProfile{provider:String,access:String,config:PathBuf,config_sha256:String,ram_stage:PathBuf,
+        remote_parent:String,#[serde(default="default_timeout")]operation_timeout_seconds:u64}
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct Browse{operation:String,profile:PathBuf,limit:u32,offset:Option<u32>,snapshot_sha256:Option<String>,confirm:String}
+    #[derive(Deserialize)]
+    struct Listed{#[serde(rename="Name")]name:String,#[serde(rename="Path")]path:String,
+        #[serde(rename="Size")]size:i64,#[serde(rename="IsDir")]directory:bool}
+    fn browse_scope(r:&Browse,role:u32)->Result<()>{
+        if role!=1||r.operation!="cloud-folder-browse-v1"||!(1..=40).contains(&r.limit)||
+           r.offset.unwrap_or(0)>4096||(r.offset.unwrap_or(0)>0&&r.snapshot_sha256.is_none()){
+            return Err("Bounded B-In iCloud browse with previous snapshot pin required".into());
+        }
+        if let Some(sha)=r.snapshot_sha256.as_deref(){cloud_drive::backup_digest(sha)?;}
+        Ok(())
+    }
+    fn normalize_listing(raw:&[u8])->Result<Vec<Value>>{
+        let rows:Vec<Listed>=serde_json::from_slice(raw)?;
+        if rows.len()>4096{return Err("iCloud listing exceeds bounded snapshot".into());}
+        let mut names=std::collections::BTreeSet::new();let mut result=Vec::new();
+        for r in rows{
+            if r.name.is_empty()||r.name.len()>256||r.name!=r.path||r.name=="."||r.name==".."||
+                r.name.contains('/')||r.name.contains('\\')||r.name.contains(':')||r.name.chars().any(char::is_control)||
+                !names.insert(r.name.to_lowercase())||(!r.directory&&r.size<0){
+                return Err("Invalid or ambiguous iCloud direct-child metadata".into());
+            }
+            result.push(if r.directory{json!({"name":r.name,"kind":"folder"})}
+                else{json!({"name":r.name,"kind":"file","bytes":r.size})});
+        }
+        result.sort_by(|a,b|a["name"].as_str().cmp(&b["name"].as_str()));Ok(result)
+    }
+    fn listing(config:&[u8],p:&BrowseProfile)->Result<Vec<Value>>{
+        let work=tempfile::tempdir_in(&p.ram_stage)?;
+        fs::set_permissions(work.path(),fs::Permissions::from_mode(0o700))?;c::private_dir(work.path())?;
+        let conf=work.path().join("rclone.conf");c::write_new(&conf,config)?;icloud_drive::config_guard(&conf)?;
+        let mut cmd=Command::new("/usr/bin/rclone");
+        cmd.env_clear().env("PATH","/usr/bin:/bin").env("HOME",work.path()).env("LC_ALL","C")
+            .env("XDG_CACHE_HOME",work.path()).env("XDG_CONFIG_HOME",work.path())
+            .arg("--config").arg(&conf).arg("--cache-dir").arg(work.path().join("cache"))
+            .args(["--no-check-certificate=false","--disable-http2","--contimeout","10s","--timeout","30s",
+                "--retries","1","--low-level-retries","lsjson","--max-depth","1","--no-modtime","--no-mimetype",&p.remote_parent]);
+        let raw=Zeroizing::new(multi_backup_core::operation_timeout::capture(cmd,p.operation_timeout_seconds,1024*1024)?);
+        normalize_listing(&raw)
+    }
+    fn browse(role:u32,body:&[u8])->Result<Value>{
+        let r:Browse=serde_json::from_slice(body)?;browse_scope(&r,role)?;
+        let p:BrowseProfile=c::profile(&r.profile)?;
+        multi_backup_core::operation_timeout::validate(p.operation_timeout_seconds)?;
+        icloud_drive::remote_path(&p.remote_parent,true)?;
+        let sha=cloud_drive::backup_digest(&p.config_sha256)?;
+        if p.provider!="icloud"||p.access!="browse-read"||p.config==r.profile||
+           [&p.config,&r.profile].iter().any(|v|v.starts_with(&p.ram_stage))||
+           r.confirm!=format!("BROWSE-ICLOUD:{}:{}",sha,p.remote_parent){
+            return Err("Exact iCloud browse config and parent confirmation required".into());
+        }
+        c::parent(&p.config)?;
+        let cfg=Zeroizing::new(protected_config::read_owner_only(&p.config,65536)?);
+        if hex::encode(Sha256::digest(cfg.as_slice()))!=sha{return Err("Pinned iCloud browse config mismatch".into());}
+        let proof=c::ram_proof(&p.ram_stage)?;
+        let first=listing(&cfg,&p)?;
+        if c::ram_proof(&p.ram_stage)?!=proof{return Err("iCloud RAM identity changed".into());}
+        let second=listing(&cfg,&p)?;
+        if first!=second||c::ram_proof(&p.ram_stage)?!=proof{return Err("Independent iCloud listing or RAM proof differs".into());}
+        let snapshot=hex::encode(Sha256::digest(serde_json::to_vec(&first)?));
+        if r.snapshot_sha256.as_deref().is_some_and(|s|s!=snapshot){return Err("iCloud listing changed between pages; restart browse".into());}
+        let offset=r.offset.unwrap_or(0) as usize;
+        if offset>first.len(){return Err("iCloud page offset exceeds snapshot".into());}
+        let end=(offset+r.limit as usize).min(first.len());
+        Ok(json!({"plugin":"icloud","direction":"b-in","operation":r.operation,
+            "remote_parent":p.remote_parent,"items":&first[offset..end],"total_items":first.len(),
+            "offset":offset,"next_offset":if end<first.len(){Some(end)}else{None},
+            "snapshot_sha256":snapshot,"independent_listing_match":true,"remote_modified":false,
+            "content_hashes_verified":false,"provider_versions_verified":false}))
+    }
     pub fn run(role:u32,body:&[u8])->Result<Value>{
+        let envelope:Value=serde_json::from_slice(body)?;
+        if envelope["operation"]=="cloud-folder-browse-v1"{return browse(role,body);}
         let r:Request=serde_json::from_slice(body)?;
         request_valid(&r,role)?;
         let dir=c::parent(&r.destination)?;c::absent(&r.destination)?;
@@ -121,6 +197,19 @@ mod linux{
     #[cfg(test)]
     mod tests{
         use super::*;
+        #[test]fn browse_never_returns_raw_urls_and_rejects_case_aliases(){
+            let raw=br#"[{"Name":"b","Path":"b","Size":3,"IsDir":false,"ID":"private"},{"Name":"a","Path":"a","Size":-1,"IsDir":true}]"#;
+            let rows=normalize_listing(raw).unwrap();
+            assert_eq!(rows,json!([{"name":"a","kind":"folder"},{"name":"b","kind":"file","bytes":3}]).as_array().unwrap().clone());
+            assert!(normalize_listing(br#"[{"Name":"a","Path":"a","Size":1,"IsDir":false},{"Name":"A","Path":"A","Size":1,"IsDir":false}]"#).is_err());
+            assert!(normalize_listing(br#"[{"Name":"a","Path":"dir/a","Size":1,"IsDir":false}]"#).is_err());
+            let mut r=Browse{operation:"cloud-folder-browse-v1".into(),profile:"/missing".into(),limit:40,offset:None,snapshot_sha256:None,confirm:"wrong".into()};
+            assert!(browse_scope(&r,1).is_ok());
+            for role in [0,2,3,4,5]{assert!(browse_scope(&r,role).is_err());}
+            r.offset=Some(1);assert!(browse_scope(&r,1).is_err());
+            r.snapshot_sha256=Some("a".repeat(64));assert!(browse_scope(&r,1).is_ok());
+            r.limit=41;assert!(browse_scope(&r,1).is_err());
+        }
         #[test]fn scoped_roles_require_exclusive_credentials_and_bounded_sizes(){
             let mut r:Request=serde_json::from_value(json!({"profile":"/x/p","remote":"icloud:a.age","bytes":3,
                 "sha256":"a".repeat(64),"destination":"/x/new.age","recipient":"age1example"})).unwrap();

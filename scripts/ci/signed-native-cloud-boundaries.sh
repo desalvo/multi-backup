@@ -172,3 +172,13 @@ for id in google-drive onedrive dropbox box;do
  if mb_task b-in '{"operation":"cloud-folder-browse-v1","profile":"/missing","limit":40,"confirm":"wrong","cursor":"https://untrusted.invalid"}' >/dev/null 2>&1;then exit 1;fi
 done
 echo 'PASS signed cloud browse role, bounds and arbitrary continuation denial; no live account claim'
+
+# iCloud uses the previously installed read-only package, never the
+# separately revoked isolated-write policy. Page offsets require a pin.
+MB_TASK_ID=icloud;MB_TASK_ROOT="$W/signed-icloud"
+for role in b-out r-in r-out;do
+ if mb_task "$role" '{"operation":"cloud-folder-browse-v1","profile":"/missing","limit":40,"confirm":"wrong"}' >/dev/null 2>&1;then exit 1;fi
+done
+if mb_task b-in '{"operation":"cloud-folder-browse-v1","profile":"/missing","limit":40,"offset":1,"confirm":"wrong"}' >/dev/null 2>&1;then exit 1;fi
+if mb_task b-in '{"operation":"cloud-folder-browse-v1","profile":"/missing","limit":41,"confirm":"wrong"}' >/dev/null 2>&1;then exit 1;fi
+echo 'PASS signed iCloud bounded browse and snapshot-pin denial; no live Apple claim'
