@@ -823,12 +823,31 @@ async function refreshDynamicTasks(){
   if(!response.ok)return;
   const body=await response.json();
   if(!body.enabled)return;
+  const browseCards=new Map();
+  const browseLinks=new Map();
+  for(const task of body.tasks){
+    if(task.browse_pagination&&task.browse_parent){
+      const p=task.browse_parent;
+      if(!browseLinks.has(p.task))browseLinks.set(p.task,new Map());
+      browseLinks.get(p.task).set(p.folder,task.id);
+    }
+  }
+  function goToBrowseTask(id){
+    const card=browseCards.get(id);
+    if(!card||!card.row.isConnected)return;
+    card.row.scrollIntoView({block:"start"});card.button.focus();
+  }
   for(const t of body.tasks){
     const row=el("div",t.id+" · "+t.plugin+" · "+t.role+" · "+t.digest.slice(0,12));
     const button=el("button",t.browse_pagination?"Apri / aggiorna cartella":"Esegui task");button.type="button";
     const next=el("button","Pagina successiva");next.type="button";next.disabled=true;next.hidden=!t.browse_pagination;
     const listing=el("div");listing.hidden=!t.browse_pagination;
     let nextPage=null;
+    const previous=el("button","Pagina precedente");previous.type="button";previous.hidden=!t.browse_pagination;previous.disabled=true;
+    let previousPage=null;
+    const parent=el("button","Torna alla cartella autorizzata superiore");parent.type="button";parent.hidden=!t.browse_parent;
+    if(t.browse_pagination)browseCards.set(t.id,{row,button});
+    parent.addEventListener("click",()=>{if(t.browse_parent)goToBrowseTask(t.browse_parent.task);});
     const result=el("pre","");
     const bar=el("progress");bar.max=100;bar.value=0;bar.setAttribute("aria-label","Progresso "+t.id);
     const detail=el("p","Timeout job: "+durationText(t.timeout_seconds),"small muted");
@@ -842,7 +861,7 @@ async function refreshDynamicTasks(){
     async function executePage(page=null){
       if(dynamicRuns.get(t.id)?.finished===false)return;
       if(!window.confirm("Eseguire il task amministrativo "+t.id+" ("+t.role+")?"))return;
-      next.disabled=true;nextPage=null;listing.replaceChildren();
+      next.disabled=true;previous.disabled=true;nextPage=null;previousPage=null;listing.replaceChildren();
       const invocation=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
       const lookup=document.getElementById("dynamic-job-id");lookup.value=invocation;
       button.disabled=true;result.textContent="Task in esecuzione · ID "+invocation;
@@ -855,7 +874,7 @@ async function refreshDynamicTasks(){
         approval.value="";
         const r=await fetch("/api/plugins/dynamic/tasks/"+encodeURIComponent(t.id)+"/run",{method:"POST",credentials:"same-origin",
           headers,signal:AbortSignal.timeout((t.timeout_seconds+60)*1000),
-          body:JSON.stringify({confirm:"RUN:"+t.id+":"+t.revision,...(page?{page}:{})})});
+          body:JSON.stringify({confirm:"RUN:"+t.id+":"+t.revision,...(page?{page:{offset:page.offset,...(page.snapshot_sha256?{snapshot_sha256:page.snapshot_sha256}:{})}}:{})})});
         if(!r.ok){
           result.textContent=r.status===409?"Altro task attivo":"Task rifiutato o fallito; verificare configurazione e stato prima di riprovare";
         }else{
@@ -881,26 +900,40 @@ async function refreshDynamicTasks(){
               const kind=item.kind??(item.is_dir===true?"folder":item.is_dir===false?"file":null);
               const name=item.name;
               if(typeof name!=="string"||!["file","folder"].includes(kind))throw Error("Elemento explorer non valido");
-              listing.append(el("p",(kind==="folder"?"Cartella · ":"File · ")+name+
+              const line=el("div");
+              line.append(el("span",(kind==="folder"?"Cartella · ":"File · ")+name+
                 (Number.isSafeInteger(item.bytes)?" · "+item.bytes.toLocaleString("it-IT")+" byte":"")));
+              if(kind==="folder"){
+                const key=t.plugin==="icloud"?name:item.id;
+                const child=typeof key==="string"?browseLinks.get(t.id)?.get(key):null;
+                if(child){const open=el("button","Apri cartella autorizzata");open.type="button";open.addEventListener("click",()=>goToBrowseTask(child));line.append(open);}
+                else line.append(el("span"," · non provisionata"));
+              }
+              listing.append(line);
             }
             if(receipt.next_offset!==null)nextPage={offset:receipt.next_offset,snapshot_sha256:receipt.snapshot_sha256};
+            // Every nonterminal page is the same operator-pinned size. The
+            // incoming page history supplies the previous offset; no guessing.
+            if(receipt.offset>0){const step=page?.step??0;const back=Math.max(0,receipt.offset-step);
+              if(step>0)previousPage=back===0?{offset:0}:{offset:back,snapshot_sha256:receipt.snapshot_sha256,step};}
+            if(nextPage)nextPage.step=page?.step??receipt.items.length;
           }
         }
-      }catch(_){nextPage=null;listing.replaceChildren();result.textContent="Esito sconosciuto o ricevuta non valida; verificare lo stato prima di riprovare";}
+      }catch(_){nextPage=null;previousPage=null;listing.replaceChildren();result.textContent="Esito sconosciuto o ricevuta non valida; verificare lo stato prima di riprovare";}
       finally{
         run.postPending=false;
         try{run.status=await readDynamicRun(invocation);run.stale=false;}catch(_){run.stale=true;}
         if(run.status?.state!=="running")run.finished=true;
         if(run.bar?.isConnected)showDynamicRun(run,run.bar,run.detail);
         if(run.button?.isConnected)run.button.disabled=!run.finished;
-        next.disabled=!nextPage||!run.finished;
+        next.disabled=!nextPage||!run.finished;previous.disabled=!previousPage||!run.finished;
         await lookupDynamicJob();
       }
     }
     button.addEventListener("click",()=>executePage());
     next.addEventListener("click",()=>{if(nextPage)executePage(nextPage);});
-    row.append(button,next,bar,detail,result,listing);target.append(row);
+    previous.addEventListener("click",()=>{if(previousPage)executePage(previousPage);});
+    row.append(button,parent,previous,next,bar,detail,result,listing);target.append(row);
   }
 }
 async function lookupDynamicJob(){
