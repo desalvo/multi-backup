@@ -13,7 +13,8 @@ permissions:
   contents: read
 jobs:
   authentic-afs-kdc-volume-restore:
-    name: Field-only real OpenAFS/Kerberos full+incremental volume restore
+    name: Field-only real OpenAFS/Kerberos signed read acceptance
+    if: github.actor == 'desalvo'
     runs-on: [self-hosted, linux, x64, openafs-ci]
     timeout-minutes: 90
     steps:
@@ -75,11 +76,14 @@ jobs:
           for tool in vos fs tokens kinit aklog; do command -v "$tool"; done
           mount | grep -i afs
           test -d /afs/example.com/test
-      - name: Compile actual Rust backup/restore executable
-        run: cargo build --manifest-path rust/Cargo.toml --release --bin multi-backup-native
-      - name: Mandatory Kerberos, VLDB, full+incremental and restore on NEW volume
+      - name: Compile exact signed native CLI, host and AFS module
+        run: |
+          cargo build --locked --manifest-path rust/Cargo.toml --release --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo build --locked --manifest-path rust/Cargo.toml --release -p multi-backup-plugin-afs
+      - name: Mandatory real signed read tasks and denial of unadmitted writes
         run: bash scripts/test-real-afs-cell.sh
       - name: Summarize exact certified commit and verified real-cell results
         run: |
-          echo "PASS: genuine Kerberos KDC, AFS token, VLDB, volserver, mounted client, encrypted full/incremental and new-volume restore" >> "$GITHUB_STEP_SUMMARY"
+          echo "PASS: genuine signed AFS full dump, exact-file B-In, historical archive R-In, and write-role denial" >> "$GITHUB_STEP_SUMMARY"
+          echo "NOT CERTIFIED: live incremental, SSH/agent, B-Out/R-Out, or production readiness" >> "$GITHUB_STEP_SUMMARY"
           echo "Certified exact source SHA: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

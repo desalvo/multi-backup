@@ -1544,3 +1544,10 @@ Fixed runner-dependent PBS certificate CN using deterministic local FQDN and no 
 - Add signed existing-token SSH B-In to native volume backup with fixed numeric volume, actual local FID proof, dedicated remote worker attestation, independent SSH key/known_hosts pins, absolute SSH/vos, no ambient config/forwarding and encrypted vos operation. Real SSH/cell test still pending. Keytab/localauth and old historical archive B-Out remain unavailable. Pass full caller resource limits to worker.
 - Inventory now 90/90 physically static-free, 280/284 admitted roles. Four AFS/iCloud write roles remain blocked; full feature parity, real cell/account evidence, production qualification and RC remain open. No production release. Exact r513 CI pending.
 
+
+## r514 — align AFS acceptance gates with the final signed-only architecture
+
+- Add hosted exact signed AFS package lifecycle, incomplete request and unadmitted write role denial, poisoned PATH alias tests and real encrypted chain fixture; no live-cell claim. Update old runner lint to disallow native subprocesses and field mutations.
+- Replace obsolete real-cell static acceptance script with signed B-In full volume and exact file plus historical R-In proof; isolated owner-reviewed self-hosted lab, pre-provisioned dedicated nonroot identity/PAG, exact private fixture and independently supplied pins required. Missing fixture fails, no silent skip; preserve old pinned historical workflow as historical evidence only. No live dispatch or write admission.
+- Document operator preparation in docs/AFS_SIGNED_FIELD_R514.md. Inventory remains 90/90 static-free, 280/284 admitted roles, zero fully qualified exact current providers. Exact r513/r514 CI and live lab acceptance pending; no RC.
+

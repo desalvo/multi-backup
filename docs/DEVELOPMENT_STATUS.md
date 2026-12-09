@@ -1,3 +1,9 @@
+## r514 — align AFS acceptance gates with the final signed-only architecture
+
+- Add hosted exact signed AFS package lifecycle, incomplete request and unadmitted write role denial, poisoned PATH alias tests and real encrypted chain fixture; no live-cell claim. Update old runner lint to disallow native subprocesses and field mutations.
+- Replace obsolete real-cell static acceptance script with signed B-In full volume and exact file plus historical R-In proof; isolated owner-reviewed self-hosted lab, pre-provisioned dedicated nonroot identity/PAG, exact private fixture and independently supplied pins required. Missing fixture fails, no silent skip; preserve old pinned historical workflow as historical evidence only. No live dispatch or write admission.
+- Document operator preparation in docs/AFS_SIGNED_FIELD_R514.md. Inventory remains 90/90 static-free, 280/284 admitted roles, zero fully qualified exact current providers. Exact r513/r514 CI and live lab acceptance pending; no RC.
+
 ## r513 — remove final catalog static AFS execution bridge
 
 - r512 exact CI 15/15 successful. Move remaining native new-volume restore data plane into AFS internal R-Out candidate; existing CLI/core route pinned signed broker, no fallback. R-Out remains denied. Local candidate verifies full/incremental chain, pinned numeric site and dedicated authority, max byte/resource/deadline limits, persistent attempt journal, initial abort-create and fresh RW VLDB ID before/after every increment. No remote content readback or cross-client atomicity qualification. SSH R-Out not implemented. Synthetic chain/restore fixtures remain test-only, with explicit retired CLI denial.
