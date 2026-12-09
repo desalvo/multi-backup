@@ -1,0 +1,241 @@
+//! Local, bounded read-only FUSE view of independently materialized RAM files.
+//! No cloud credentials, provider transport, arbitrary remote paths or live fetch.
+#[cfg(target_os="linux")]
+mod linux{
+    use multi_backup_core::{operation_timeout,protected_config};
+    use serde::Deserialize;
+    use sha2::{Digest,Sha256};
+    use std::{collections::BTreeSet,fs::{self,File,OpenOptions},io::{Read,Write},
+        os::{fd::AsRawFd,unix::fs::{MetadataExt,OpenOptionsExt}},path::{Path,PathBuf},
+        process::{Child,Command,Stdio},sync::atomic::{AtomicBool,Ordering},thread,time::{Duration,Instant}};
+    use zeroize::Zeroizing;
+    type Result<T>=std::result::Result<T,Box<dyn std::error::Error+Send+Sync>>;
+    const MAX_FILE:u64=8*1024*1024;
+    const MAX_BYTES:u64=512*1024*1024;
+    const MAX_FILES:usize=4096;
+    static STOP:AtomicBool=AtomicBool::new(false);
+    extern "C" fn stop(_:libc::c_int){STOP.store(true,Ordering::Relaxed);}
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Manifest{schema:u32,source:PathBuf,mountpoint:PathBuf,files:Vec<Entry>}
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Entry{name:String,bytes:u64,sha256:String}
+    fn digest(s:&str)->bool{s.len()==64&&s.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'))}
+    fn component(s:&str)->bool{
+        !s.is_empty()&&s.len()<=160&&s!="."&&s!=".."&&!s.starts_with(".mb-cloud-read-")&&
+            s.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'_'|b'-'|b'.'))
+    }
+    fn safe_path(path:&Path)->bool{
+        path.to_str().is_some_and(|s|s.len()<=1024&&s.strip_prefix('/').is_some_and(|v|v.split('/').all(component)))
+    }
+    fn disjoint(a:&Path,b:&Path)->bool{!a.starts_with(b)&&!b.starts_with(a)}
+    fn valid(m:&Manifest)->bool{
+        if m.schema!=1||!safe_path(&m.source)||!safe_path(&m.mountpoint)||!disjoint(&m.source,&m.mountpoint)||
+            m.files.is_empty()||m.files.len()>MAX_FILES{return false;}
+        let mut names=BTreeSet::new();let mut total=0u64;
+        for f in &m.files{
+            if !component(&f.name)||!names.insert(&f.name)||f.bytes==0||f.bytes>MAX_FILE||!digest(&f.sha256){return false;}
+            total=match total.checked_add(f.bytes){Some(n) if n<=MAX_BYTES=>n,_=>return false};
+        }true
+    }
+    fn private_dir(path:&Path)->Result<File>{
+        if !safe_path(path)||path.canonicalize()?!=path{return Err("Canonical private directory required".into());}
+        let f=OpenOptions::new().read(true).custom_flags(libc::O_DIRECTORY|libc::O_NOFOLLOW|libc::O_CLOEXEC).open(path)?;
+        let m=f.metadata()?;
+        if !m.is_dir()||m.uid()!=unsafe{libc::geteuid()}||m.mode()&0o077!=0{return Err("Owner-private directory required".into());}
+        Ok(f)
+    }
+    fn identity(f:&File)->Result<(u64,u64,u64)>{
+        let m=f.metadata()?;
+        let info=fs::read_to_string(format!("/proc/self/fdinfo/{}",f.as_raw_fd()))?;
+        let mount=info.lines().find_map(|s|s.strip_prefix("mnt_id:")).ok_or("Missing mount identity")?.trim().parse()?;
+        Ok((m.dev(),m.ino(),mount))
+    }
+    fn no_swap()->Result<()>{
+        let raw=fs::read_to_string("/proc/swaps")?;let mut lines=raw.lines();
+        if !lines.next().is_some_and(|s|s.starts_with("Filename"))||lines.any(|s|!s.trim().is_empty()){
+            return Err("Active swap forbidden for cloud RAM view".into());
+        }Ok(())
+    }
+    fn helper(path:&str)->Command{
+        let mut c=Command::new(path);c.env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C");c
+    }
+    fn prove_ram(path:&Path)->Result<()>{
+        no_swap()?;
+        let mut c=helper("/usr/bin/findmnt");c.args(["-n","-T"]).arg(path).args(["-o","FSTYPE,OPTIONS"]);
+        let raw=operation_timeout::capture(c,5,8192)?;
+        let mut fields=std::str::from_utf8(&raw)?.split_whitespace();
+        let kind=fields.next().ok_or("Missing RAM filesystem")?;let opts=fields.next().ok_or("Missing RAM mount options")?;
+        if fields.next().is_some()||!(kind=="ramfs"||kind=="tmpfs"&&opts.split(',').any(|s|s=="noswap")){
+            return Err("Explicit ramfs or tmpfs noswap required".into());
+        }Ok(())
+    }
+    fn stable(a:&fs::Metadata,b:&fs::Metadata)->bool{
+        a.dev()==b.dev()&&a.ino()==b.ino()&&a.uid()==b.uid()&&a.mode()==b.mode()&&a.nlink()==b.nlink()&&
+            a.len()==b.len()&&a.mtime()==b.mtime()&&a.mtime_nsec()==b.mtime_nsec()&&a.ctime()==b.ctime()&&a.ctime_nsec()==b.ctime_nsec()
+    }
+    fn verify(m:&Manifest,dir:&File)->Result<()>{
+        if identity(&private_dir(&m.source)?)?!=identity(dir)?{return Err("RAM source directory changed".into());}
+        prove_ram(&m.source)?;
+        let pinned=PathBuf::from(format!("/proc/self/fd/{}",dir.as_raw_fd()));
+        let mut actual=BTreeSet::new();
+        for entry in fs::read_dir(&pinned)?{
+            let name=entry?.file_name().into_string().map_err(|_|"Invalid RAM member")?;
+            if !component(&name)||!actual.insert(name)||actual.len()>MAX_FILES{return Err("Unexpected RAM member".into());}
+        }
+        let expected:BTreeSet<_>=m.files.iter().map(|f|f.name.clone()).collect();
+        if actual!=expected{return Err("RAM cache membership differs from independent manifest".into());}
+        for e in &m.files{
+            let path=pinned.join(&e.name);
+            let f=OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK|libc::O_CLOEXEC).open(&path)?;
+            let before=f.metadata()?;
+            if !before.is_file()||before.uid()!=unsafe{libc::geteuid()}||before.mode()&0o777!=0o400||
+                before.nlink()!=1||before.len()!=e.bytes||identity(&f)?.2!=identity(dir)?.2{
+                return Err("Unsafe or unexpected RAM file".into());
+            }
+            let mut reader=(&f).take(e.bytes+1);let mut h=Sha256::new();let mut n=0u64;
+            let mut buf=Zeroizing::new([0u8;65536]);
+            loop{let count=reader.read(&mut buf[..])?;if count==0{break;}n+=count as u64;h.update(&buf[..count]);}
+            if n!=e.bytes||hex::encode(h.finalize())!=e.sha256||!stable(&before,&f.metadata()?)||
+                !stable(&before,&fs::symlink_metadata(&path)?){return Err("RAM file pin or identity changed".into());}
+        }
+        Ok(())
+    }
+    #[derive(Debug,PartialEq,Eq)]
+    struct Mount{id:u64,kind:String,source:String,options:String,super_options:String}
+    fn parse_mount(raw:&str,path:&str)->Result<Option<Mount>>{
+        let mut found=None;
+        for line in raw.lines(){
+            let (left,right)=line.split_once(" - ").ok_or("Malformed mountinfo")?;
+            let a:Vec<_>=left.split_whitespace().collect();let b:Vec<_>=right.split_whitespace().collect();
+            if a.len()<6||b.len()!=3{return Err("Malformed mountinfo fields".into());}
+            if a[4]!=path{continue;}
+            if found.is_some(){return Err("Stacked mounts at target are forbidden".into());}
+            found=Some(Mount{id:a[0].parse()?,kind:b[0].into(),source:b[1].into(),options:a[5].into(),super_options:b[2].into()});
+        }Ok(found)
+    }
+    fn mounted(path:&Path)->Result<Option<Mount>>{
+        parse_mount(&fs::read_to_string("/proc/self/mountinfo")?,path.to_str().ok_or("Invalid mountpoint")?)
+    }
+    fn ours(m:&Mount,source:&str)->bool{m.kind=="fuse.bindfs"&&m.source==source}
+    fn protected(m:&Mount)->bool{
+        let opts:Vec<_>=m.options.split(',').chain(m.super_options.split(',')).collect();
+        ["ro","nodev","nosuid","noexec"].iter().all(|s|m.options.split(',').any(|v|v==*s))&&
+            !opts.iter().any(|v|matches!(*v,"allow_other"|"allow_root"))
+    }
+    struct View{child:Child,target:PathBuf,source:String}
+    impl Drop for View{
+        fn drop(&mut self){
+            // Never unmount an unrelated filesystem and never use lazy/force.
+            if let Ok(Some(m))=mounted(&self.target){
+                if ours(&m,&self.source){
+                    let mut cmd=helper("/usr/bin/fusermount3");cmd.arg("-u").arg(&self.target);
+                    let _=operation_timeout::capture(cmd,10,1024);
+                }
+            }
+            if !matches!(self.child.try_wait(),Ok(Some(_))){
+                let _=self.child.kill();let deadline=Instant::now()+Duration::from_secs(2);
+                while Instant::now()<deadline{
+                    if matches!(self.child.try_wait(),Ok(Some(_))){break;}
+                    thread::sleep(Duration::from_millis(20));
+                }
+            }
+        }
+    }
+    fn execute(m:&Manifest,manifest:&Path,seconds:u64)->Result<()>{
+        if unsafe{libc::geteuid()}==0||unsafe{libc::getuid()}!=unsafe{libc::geteuid()}{
+            return Err("Dedicated non-root local operator required".into());
+        }
+        if !(1..=1800).contains(&seconds)||!valid(m)||!disjoint(manifest,&m.source)||!disjoint(manifest,&m.mountpoint){
+            return Err("Invalid independently pinned view manifest or duration".into());
+        }
+        let source=private_dir(&m.source)?;
+        // Native signed RAM writers acquire an exclusive lease on this same
+        // directory. The read-only view retains a shared lease until teardown.
+        if unsafe{libc::flock(source.as_raw_fd(),libc::LOCK_SH|libc::LOCK_NB)}!=0{return Err("RAM cache busy".into());}
+        verify(m,&source)?;
+        let _parent=private_dir(m.mountpoint.parent().ok_or("Missing private mount parent")?)?;
+        let target=private_dir(&m.mountpoint)?;
+        if fs::read_dir(&m.mountpoint)?.next().is_some()||mounted(&m.mountpoint)?.is_some(){
+            return Err("Exact empty unmounted private target required".into());
+        }
+        let target_id=identity(&target)?;
+        let fsname=format!("mb-cloud-view-{:016x}",rand::random::<u64>());
+        let mut c=helper("/usr/bin/bindfs");
+        c.args(["-f","-r","--no-allow-other","-o",&format!("nodev,nosuid,noexec,fsname={fsname}")])
+            .arg(&m.source).arg(&m.mountpoint).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        unsafe{libc::signal(libc::SIGINT,stop as *const () as libc::sighandler_t);libc::signal(libc::SIGTERM,stop as *const () as libc::sighandler_t);}
+        if identity(&private_dir(&m.mountpoint)?)?!=target_id||identity(&private_dir(&m.source)?)?!=identity(&source)?{
+            return Err("Source or mountpoint changed before FUSE launch".into());
+        }
+        let mut view=View{child:c.spawn()?,target:m.mountpoint.clone(),source:fsname};
+        let startup=Instant::now()+Duration::from_secs(10);
+        let id=loop{
+            if STOP.load(Ordering::Relaxed)||Instant::now()>=startup||view.child.try_wait()?.is_some(){
+                return Err("FUSE startup failed or timed out".into());
+            }
+            if let Some(mount)=mounted(&m.mountpoint)?{
+                if !ours(&mount,&view.source)||!protected(&mount){return Err("Unexpected FUSE identity or missing protection".into());}
+                break mount.id;
+            }
+            thread::sleep(Duration::from_millis(100));
+        };
+        println!("Cloud RAM view mounted read-only; expires after {seconds} seconds");
+        std::io::stdout().flush()?;
+        let end=Instant::now()+Duration::from_secs(seconds);
+        while Instant::now()<end&&!STOP.load(Ordering::Relaxed){
+            no_swap()?;
+            if !mounted(&m.mountpoint)?.is_some_and(|p|p.id==id&&ours(&p,&view.source)&&protected(&p))||
+                identity(&private_dir(&m.source)?)?!=identity(&source)?||view.child.try_wait()?.is_some(){
+                return Err("RAM view identity lost; inspect local mount".into());
+            }
+            thread::sleep(Duration::from_millis(250));
+        }
+        drop(view);
+        if mounted(&m.mountpoint)?.is_some(){return Err("FUSE teardown incomplete; inspect mount manually".into());}
+        if identity(&private_dir(&m.mountpoint)?)?!=target_id{return Err("Mountpoint changed after teardown".into());}
+        verify(m,&source)?;
+        println!("Cloud RAM view unmounted; source unchanged");
+        Ok(())
+    }
+    pub(super) fn run()->Result<()>{
+        let args:Vec<_>=std::env::args_os().skip(1).collect();
+        if args.len()!=4||args[0]!="mount"{return Err("Usage: multi-backup-cloud-cache-view mount MANIFEST SHA256 SECONDS".into());}
+        let manifest=PathBuf::from(&args[1]);let pin=args[2].to_str().ok_or("Invalid manifest digest")?;
+        let seconds=args[3].to_str().ok_or("Invalid duration")?.parse::<u64>()?;
+        if !safe_path(&manifest)||manifest.canonicalize()?!=manifest||!digest(pin){return Err("Canonical exact private manifest required".into());}
+        let raw=Zeroizing::new(protected_config::read_owner_only(&manifest,1024*1024)?);
+        if hex::encode(Sha256::digest(raw.as_slice()))!=pin{return Err("View manifest digest differs".into());}
+        let m:Manifest=serde_json::from_slice(&raw)?;
+        execute(&m,&manifest,seconds)
+    }
+    #[cfg(test)]mod tests{
+        use super::*;
+        #[test]fn manifest_denies_traversal_overlap_duplicate_and_oversize(){
+            let mut m:Manifest=serde_json::from_value(serde_json::json!({"schema":1,"source":"/private/ram",
+                "mountpoint":"/private/view","files":[{"name":"object","bytes":3,"sha256":"a".repeat(64)}]})).unwrap();
+            assert!(valid(&m));m.files[0].name="../object".into();assert!(!valid(&m));
+            m.files[0].name="object".into();m.files[0].bytes=MAX_FILE+1;assert!(!valid(&m));
+            m.files[0].bytes=3;m.mountpoint="/private/ram/view".into();assert!(!valid(&m));
+            m.mountpoint="/private/view".into();m.files.push(Entry{name:"object".into(),bytes:1,sha256:"b".repeat(64)});assert!(!valid(&m));
+        }
+        #[test]fn mountinfo_requires_exact_identity_and_private_read_only_options(){
+            let raw="32 20 0:42 / /private/view ro,nosuid,nodev,noexec - fuse.bindfs mb-cloud-view-test ro,user_id=1000,group_id=1000\n";
+            let mount=parse_mount(raw,"/private/view").unwrap().unwrap();
+            assert!(ours(&mount,"mb-cloud-view-test"));assert!(protected(&mount));
+            assert!(!ours(&mount,"other"));assert!(parse_mount(raw,"/private/other").unwrap().is_none());
+            assert!(parse_mount(&format!("{raw}{raw}"),"/private/view").is_err());
+            let mount=parse_mount(&raw.replace("group_id=1000","group_id=1000,allow_other"),"/private/view").unwrap().unwrap();
+            assert!(!protected(&mount));
+            let mount=parse_mount(&raw.replace("ro,nosuid","rw,nosuid"),"/private/view").unwrap().unwrap();
+            assert!(!protected(&mount));
+        }
+    }
+}
+fn main(){
+    #[cfg(target_os="linux")]
+    if let Err(e)=linux::run(){eprintln!("Cloud RAM view refused or failed: {e}");std::process::exit(1);}
+    #[cfg(not(target_os="linux"))]
+    {eprintln!("Cloud RAM view currently requires Linux");std::process::exit(1);}
+}
