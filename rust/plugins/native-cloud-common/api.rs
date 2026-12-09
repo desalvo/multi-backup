@@ -730,6 +730,15 @@ pub(crate) fn ram_range_into(c:&Config,id:&str,version:&str,total:u64,offset:u64
                 return Err("Dropbox range revision proof mismatch".into());
             }r
         }
+        "box"=>{
+            let r=ranged(client.box_request("GET",&format!("/files/{id}/content?version={}",pin.version)))
+                .call().map_err(|_|"Box pinned range refused")?;
+            if r.status()==302{
+                let u=box_download_url(r.header("Location").ok_or("Missing Box signed range URL")?)?;
+                // Reapply Range to the approved signed host, never OAuth.
+                ranged(client.agent.get(u.as_str())).call().map_err(|_|"Box signed range refused")?
+            }else{r}
+        }
         _=>return Err("Native range provider not admitted".into())
     };
     range_response(r.status(),r.header("Content-Range"),r.header("Content-Length"),r.header("Content-Encoding"),
