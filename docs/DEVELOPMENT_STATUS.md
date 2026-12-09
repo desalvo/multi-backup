@@ -1,3 +1,7 @@
+## r522 — isolated writer namespace fencing and reconciliation inspection
+
+- Local persistent writer journal now serializes writers with exclusive nonblocking directory lease, refuses unresolved/invalid record pairs before any new target, and keeps create-only per-target claims. Linux read-only inspector and four self-tests; web task inventory marks AFS/iCloud B-Out/R-Out local-only and denies before service journal. No distributed fencing, automatic reconciliation, or new scheduler grants. r521 signed cloud and Rust server validation PASS. Exact r522 CI and real AFS/iCloud multi-client field tests pending. 90/90 static-free; 284/284 candidates (280 scheduler routes), 0/90 fully production-qualified. Bilingual operational guide: docs/ISOLATED_WRITER_JOURNAL_R522.md.
+
 ## r521 — authorized cloud folder graph and backward snapshot paging
 
 - Independently provisioned signed B-In folder tasks may be linked via protected browse_parent metadata. Verify graph, scope, task revision and request pins; match listed folder ID/name in GUI and focus the existing authorized task, without automatic execution. Previous-page continuity including offset zero; iCloud snapshot digest additionally binds config and parent. New regression tests; r520 Rust validation PASS 48242640758. r521 exact CI and live provider acceptance pending. No new role admission or production promotion; 90/90 static-free, 284/284 candidates (280 schedulable), 0/90 fully qualified.
