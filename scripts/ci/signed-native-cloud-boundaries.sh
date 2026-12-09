@@ -170,8 +170,12 @@ for id in google-drive onedrive dropbox box;do
  done
  if mb_task b-in '{"operation":"cloud-folder-browse-v1","profile":"/missing","limit":41,"confirm":"wrong"}' >/dev/null 2>&1;then exit 1;fi
  if mb_task b-in '{"operation":"cloud-folder-browse-v1","profile":"/missing","limit":40,"confirm":"wrong","cursor":"https://untrusted.invalid"}' >/dev/null 2>&1;then exit 1;fi
+ if mb_task b-in '{"operation":"cloud-folder-browse-v1","profile":"/missing","limit":40,"offset":1,"confirm":"wrong"}' >/dev/null 2>&1;then exit 1;fi
+ if mb_task b-in '{"operation":"cloud-folder-browse-v1","profile":"/missing","limit":40,"offset":4097,"confirm":"wrong"}' >/dev/null 2>&1;then exit 1;fi
+ if mb_task b-in '{"operation":"cloud-folder-browse-v1","profile":"/missing","limit":40,"offset":1,"snapshot_sha256":"bad","confirm":"wrong"}' >/dev/null 2>&1;then exit 1;fi
 done
 echo 'PASS signed cloud browse role, bounds and arbitrary continuation denial; no live account claim'
+echo 'PASS signed native cloud snapshot pin and offset negative dispatch; no live account claim'
 
 # iCloud uses the previously installed read-only package, never the
 # separately revoked isolated-write policy. Page offsets require a pin.
