@@ -310,6 +310,29 @@ fn lazy_files_with(files:&[(&str,&WindowPlan)],frontend:&Path,frontend_sha256:&s
 mod lazy_tests{
     use super::*;
     #[test]
+    fn tree_admission_rejects_aliases_conflicts_and_incomplete_maps(){
+        let scope=|source:&str|->WindowPlan{serde_json::from_value(serde_json::json!({
+            "schema":1,"provider":"box","module_root":"/private/modules","policy":"/private/policy.json",
+            "host":"/private/host","module_sha256":"a".repeat(64),"profile":"/private/profile.json",
+            "profile_sha256":"b".repeat(64),"principal_id":"123","drive_id":null,"parent_id":"456",
+            "id":"789","version":"1","timeout_seconds":60,"segment_timeout_seconds":10,
+            "source":source,"output":"/private/mount","object_bytes":3,
+            "segments":[{"name":"first","offset":0,"bytes":3,"sha256":"c".repeat(64)}],"windows":[]
+        })).unwrap()};
+        let first=scope("/private/cache/one");let mut second=scope("/private/cache/two");
+        assert!(tree_valid(&[("docs/one",&first),("docs/two",&second)]));
+        for name in ["","/other","docs//two","docs/../two","docs/.","docs/.mb-cloud-read-bad","a/b/c/d/e/f/g/h/i"]{
+            assert!(!tree_valid(&[(name,&first)]));
+        }
+        assert!(!tree_valid(&[("docs",&first),("docs/two",&second)]));
+        assert!(!tree_valid(&[("docs/two",&first),("docs",&second)]));
+        assert!(!tree_valid(&[("one",&first),("one",&second)]));
+        assert!(!tree_valid(&[("one",&first),("two",&first)]));
+        second.source="/private/cache/one/child".into();assert!(!tree_valid(&[("one",&first),("two",&second)]));
+        second.source="/private/cache/two".into();second.timeout_seconds=61;assert!(!tree_valid(&[("one",&first),("two",&second)]));
+        second.timeout_seconds=60;second.object_bytes=4;assert!(!tree_valid(&[("one",&first),("two",&second)]));
+    }
+    #[test]
     #[ignore="requires explicit no-swap RAM filesystem and genuine FUSE fixture"]
     fn real_lazy_fuse_with_synthetic_dispatch(){exercise_lazy_mount(false);}
     #[test]
