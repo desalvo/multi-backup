@@ -331,7 +331,7 @@ mod linux{
             if next==end{return Some(selected);}
         }None
     }
-    fn windows_valid(p:&WindowPlan)->bool{
+    fn sparse_valid(p:&WindowPlan)->bool{
         if p.schema!=1||!matches!(p.provider.as_str(),"google-drive"|"onedrive"|"dropbox"|"box")||
             ![&p.module_root,&p.policy,&p.host,&p.profile,&p.source,&p.output].iter().all(|v|safe_path(v))||
             !disjoint(&p.source,&p.output)||!digest(&p.module_sha256)||!digest(&p.profile_sha256)||
@@ -340,13 +340,17 @@ mod linux{
             (p.provider=="onedrive")!=p.drive_id.is_some()||
             !(1..=1800).contains(&p.timeout_seconds)||!(1..=p.timeout_seconds).contains(&p.segment_timeout_seconds)||
             p.object_bytes==0||p.object_bytes>MAX_OBJECT||p.segments.is_empty()||p.segments.len()>4096||
-            p.windows.is_empty()||p.windows.len()>128{return false;}
+            p.windows.len()>128{return false;}
         let mut names=BTreeSet::new();let mut end=0;
         for s in &p.segments{
             if !component(&s.name)||!names.insert(&s.name)||!digest(&s.sha256)||
                 s.bytes==0||s.bytes>MAX_SEGMENT||s.offset<end{return false;}
             end=match s.offset.checked_add(s.bytes){Some(n) if n<=p.object_bytes=>n,_=>return false};
         }
+        true
+    }
+    fn windows_valid(p:&WindowPlan)->bool{
+        if !sparse_valid(p)||p.windows.is_empty(){return false;}
         let mut names=BTreeSet::new();let mut bytes=0u64;
         for w in &p.windows{
             if !component(&w.name)||!names.insert(&w.name)||!digest(&w.sha256)||window_segments(p,w).is_none(){return false;}
@@ -668,6 +672,7 @@ mod linux{
         println!("Cloud RAM view unmounted; source unchanged");
         Ok(())
     }
+    include!("cloud_cache_lazy/implementation.rs");
     pub(super) fn run()->Result<()>{
         let args:Vec<_>=std::env::args_os().skip(1).collect();
         let mount=args.len()==4&&args[0]=="mount";
@@ -675,11 +680,13 @@ mod linux{
         let eviction=args.len()==3&&args[0]=="evict";
         let acquisition=args.len()==3&&args[0]=="fetch";
         let windows=args.len()==3&&args[0]=="windows";
-        if !mount&&!assembly&&!eviction&&!acquisition&&!windows{return Err("Usage: multi-backup-cloud-cache-view mount MANIFEST SHA256 SECONDS | assemble MANIFEST SHA256 | evict MANIFEST SHA256 | fetch MANIFEST SHA256 | windows MANIFEST SHA256".into());}
+        let lazy=args.len()==3&&args[0]=="lazy-mount";
+        if !mount&&!assembly&&!eviction&&!acquisition&&!windows&&!lazy{return Err("Usage: multi-backup-cloud-cache-view mount MANIFEST SHA256 SECONDS | assemble MANIFEST SHA256 | evict MANIFEST SHA256 | fetch MANIFEST SHA256 | windows MANIFEST SHA256 | lazy-mount MANIFEST SHA256".into());}
         let manifest=PathBuf::from(&args[1]);let pin=args[2].to_str().ok_or("Invalid manifest digest")?;
         if !safe_path(&manifest)||manifest.canonicalize()?!=manifest||!digest(pin){return Err("Canonical exact private manifest required".into());}
         let raw=Zeroizing::new(protected_config::read_owner_only(&manifest,1024*1024)?);
         if hex::encode(Sha256::digest(raw.as_slice()))!=pin{return Err("View manifest digest differs".into());}
+        if lazy{return lazy_mount(&serde_json::from_slice(&raw)?,&manifest);}
         if windows{return window_run(&serde_json::from_slice(&raw)?,&manifest);}
         if acquisition{return fetch(&serde_json::from_slice(&raw)?,&manifest);}
         if assembly{return assemble(&serde_json::from_slice(&raw)?,&manifest);}
