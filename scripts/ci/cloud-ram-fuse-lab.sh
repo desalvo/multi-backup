@@ -60,6 +60,12 @@ cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cac
  real_ram_acquisition_coordinator_with_synthetic_dispatch -- --ignored --test-threads=1
 cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view \
  real_ram_sparse_windows_lru_with_synthetic_dispatch -- --ignored --test-threads=1
+# Genuine kernel callbacks via the compiled native transport.
+cc -std=gnu11 -O2 -Wall -Wextra -Werror rust/native/cloud-lazy-fuse.c $(pkg-config --cflags --libs fuse3) -o "$W/cloud-lazy-fuse"
+chmod 500 "$W/cloud-lazy-fuse"
+export MB_CLOUD_LAZY_FRONTEND="$W/cloud-lazy-fuse"
+cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view \
+ real_lazy_fuse_with_synthetic_dispatch -- --ignored --test-threads=1
 cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view
 BIN="$(realpath rust/target/debug/multi-backup-cloud-cache-view)"
 mkdir -m 700 "$RAM/source" "$RAM/segments"
