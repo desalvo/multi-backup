@@ -216,6 +216,53 @@ mod discovery_tests{
         assert!(browse_page_check(&p,f,&r,0,Some(&"e".repeat(64)),None,None).is_err());
         p.folders[0].parent=Some(0);assert!(!discovery_valid(&p));
     }
+    #[test]
+    #[ignore="requires dedicated non-root Linux fixture"]
+    fn discovery_paginates_and_checks_child_binding_with_synthetic_dispatch(){
+        use std::os::unix::fs::PermissionsExt;
+        let temp=tempfile::tempdir().unwrap();let root=temp.path().canonicalize().unwrap();
+        let write=|name:&str,v:serde_json::Value|->(PathBuf,String){
+            let path=root.join(name);let bytes=serde_json::to_vec(&v).unwrap();
+            fs::write(&path,&bytes).unwrap();fs::set_permissions(&path,fs::Permissions::from_mode(0o600)).unwrap();
+            (path,hex::encode(Sha256::digest(bytes)))
+        };
+        let mut p=plan();p.module_root=root.join("modules");fs::create_dir(&p.module_root).unwrap();
+        p.policy=write("policy.json",serde_json::json!({})).0;p.host=write("host",serde_json::json!({})).0;
+        let manifest=write("plan.json",serde_json::json!({})).0;
+        p.folders.clear();
+        for (i,id) in ["34","35"].iter().enumerate(){
+            let (config,config_sha256)=write(&format!("config-{i}"),serde_json::json!({
+                "provider":"box","principal_id":"12","parent_id":id,"drive_id":null,"token_file":root.join("token")}));
+            let (profile,profile_sha256)=write(&format!("profile-{i}"),serde_json::json!({"provider":"box","access":"browse-read","config":config}));
+            p.folders.push(DiscoveryFolder{id:id.to_string(),parent:if i==0{None}else{Some(0)},profile,profile_sha256,config_sha256});
+        }
+        let mut rows:Vec<_>=(0..40).map(|i|serde_json::json!({"kind":"file","id":format!("f{i}"),
+            "name":format!("file{i:02}"),"version":"1","bytes":3})).collect();
+        rows.push(serde_json::json!({"kind":"folder","id":"35","name":"nested"}));
+        let children=vec![serde_json::json!({"kind":"file","id":"99","name":"child","version":"2","bytes":5})];
+        let mut calls=Vec::new();
+        let catalog=discover_with(&p,&manifest,|body,timeout|{
+            assert!(!timeout.is_zero()&&timeout<=Duration::from_secs(10));
+            let req:serde_json::Value=serde_json::from_slice(body)?;
+            let id=if req["confirm"]=="BROWSE-CLOUD:box:12:-:34"{"34"}else{
+                assert_eq!(req["confirm"],"BROWSE-CLOUD:box:12:-:35");"35"};
+            let items=if id=="34"{&rows}else{&children};
+            let offset=req["offset"].as_u64().unwrap() as usize;calls.push((id.to_owned(),offset));
+            let snapshot=serde_json::json!({"items":items,"excluded_unsupported":0,"raw_count":items.len()});
+            let sha=hex::encode(Sha256::digest(serde_json::to_vec(&serde_json::json!({
+                "provider":"box","principal_id":"12","drive_id":null,"parent_id":id,"snapshot":snapshot}))?));
+            if offset>0{assert_eq!(req["snapshot_sha256"],sha);}else{assert!(req["snapshot_sha256"].is_null());}
+            let end=(offset+40).min(items.len());let next=if end<items.len(){Some(end)}else{None};
+            Ok(serde_json::json!({"plugin":"box","direction":"b-in","operation":"cloud-folder-browse-v1",
+                "parent_id":id,"principal_id":"12","drive_id":null,"offset":offset,"total":items.len(),
+                "excluded_unsupported":0,"snapshot_sha256":sha,"next_offset":next,"truncated":next.is_some(),
+                "independent_listing_match":true,"remote_modified":false,"content_hashes_verified":false,
+                "items":&items[offset..end]}))
+        }).unwrap();
+        assert_eq!(calls,vec![("34".into(),0),("34".into(),40),("35".into(),0)]);
+        assert_eq!(catalog["folders"][1]["items"][0]["id"],"99");
+        assert_eq!(catalog["mount_authorized"],false);
+    }
     #[test]fn review_rejects_changed_object_version_size_and_unpinned_segments(){
         let catalog=serde_json::json!({"schema":1,"operation":"cloud-discovery-v1","provider":"box",
             "principal_id":"12","drive_id":null,"module_sha256":"a".repeat(64),"content_hashes_verified":false,
