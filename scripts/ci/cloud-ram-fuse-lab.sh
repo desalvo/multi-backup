@@ -68,6 +68,8 @@ cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cac
  real_lazy_fuse_with_synthetic_dispatch -- --ignored --test-threads=1
 cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view \
  real_lazy_tree_with_synthetic_dispatch -- --ignored --test-threads=1
+cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view \
+ discovery_paginates_and_checks_child_binding_with_synthetic_dispatch -- --ignored --test-threads=1
 cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view
 BIN="$(realpath rust/target/debug/multi-backup-cloud-cache-view)"
 mkdir -m 700 "$RAM/source" "$RAM/segments"
