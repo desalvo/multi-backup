@@ -17,7 +17,7 @@ permissions:
   contents: read
 concurrency:
   group: mb-cloud-ram-fuse-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   ram-fuse:
     runs-on: ubuntu-24.04
