@@ -159,50 +159,109 @@ fn channel_write(out:&mut impl Write,mut data:&[u8],deadline:Instant)->Result<()
         }
     }Ok(())
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LazyTreePlan{schema:u32,frontend:PathBuf,frontend_sha256:String,files:Vec<LazyTreeObject>}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LazyTreeObject{path:String,scope:WindowPlan}
+fn tree_name(s:&str)->bool{
+    !s.is_empty()&&s.len()<=512&&s.split('/').count()<=8&&s.split('/').all(component)
+}
+fn complete_scope(s:&WindowPlan)->bool{
+    if !sparse_valid(s)||!s.windows.is_empty(){return false;}
+    let mut next=0u64;
+    for seg in &s.segments{
+        if seg.offset!=next{return false;}
+        next=match next.checked_add(seg.bytes){Some(n)=>n,None=>return false};
+    }
+    next==s.object_bytes
+}
+fn tree_valid(files:&[(&str,&WindowPlan)])->bool{
+    if files.is_empty()||files.len()>32{return false;}
+    let first=files[0].1;
+    let mut total_segments=0usize;
+    for (i,(name,s)) in files.iter().enumerate(){
+        if !tree_name(name)||!complete_scope(s)||s.output!=first.output||s.timeout_seconds!=first.timeout_seconds{return false;}
+        total_segments+=s.segments.len();
+        if total_segments>4096{return false;}
+        for (other,t) in &files[..i]{
+            if name==other||name.strip_prefix(*other).is_some_and(|tail|tail.starts_with('/'))||
+                other.strip_prefix(*name).is_some_and(|tail|tail.starts_with('/'))||!disjoint(&s.source,&t.source){return false;}
+        }
+    }
+    true
+}
 fn lazy_mount(p:&LazyPlan,manifest:&Path)->Result<()>{
     lazy_mount_with(p,manifest,|request,timeout|multi_backup_core::dynamic_plugins::execute_local_cloud_range(
         &p.scope.module_root,&p.scope.policy,&p.scope.provider,&p.scope.host,request,timeout,&p.scope.module_sha256))
 }
 fn lazy_mount_with(p:&LazyPlan,manifest:&Path,mut dispatch:impl FnMut(&[u8],Duration)->Result<serde_json::Value>)->Result<()>{
-    if unsafe{libc::geteuid()}==0||unsafe{libc::getuid()}!=unsafe{libc::geteuid()}||!lazy_valid(p){
-        return Err("Explicit complete locally pinned lazy mount plan required".into());
+    if !lazy_valid(p){return Err("Invalid single lazy mount plan".into());}
+    lazy_files_with(&[(p.filename.as_str(),&p.scope)],&p.frontend,&p.frontend_sha256,manifest,|_,r,t|dispatch(r,t))
+}
+fn lazy_tree(p:&LazyTreePlan,manifest:&Path)->Result<()>{
+    if p.schema!=1{return Err("Invalid tree schema".into());}
+    let files:Vec<_>=p.files.iter().map(|f|(f.path.as_str(),&f.scope)).collect();
+    lazy_files_with(&files,&p.frontend,&p.frontend_sha256,manifest,|i,r,t|{
+        let s=&p.files[i].scope;
+        multi_backup_core::dynamic_plugins::execute_local_cloud_range(&s.module_root,&s.policy,&s.provider,&s.host,r,t,&s.module_sha256)
+    })
+}
+fn lazy_files_with(files:&[(&str,&WindowPlan)],frontend:&Path,frontend_sha256:&str,manifest:&Path,
+    mut dispatch:impl FnMut(usize,&[u8],Duration)->Result<serde_json::Value>)->Result<()>{
+    if unsafe{libc::geteuid()}==0||unsafe{libc::getuid()}!=unsafe{libc::geteuid()}||
+        !tree_valid(files)||!safe_path(frontend)||!digest(frontend_sha256){
+        return Err("Explicit complete locally pinned lazy file tree required".into());
     }
-    let s=&p.scope;
-    for path in [s.module_root.as_path(),s.policy.as_path(),s.host.as_path(),s.profile.as_path(),p.frontend.as_path(),manifest]{
-        if !disjoint(path,&s.source)||!disjoint(path,&s.output)||path.canonicalize()?!=path{
-            return Err("Canonical authority paths outside mount and cache required".into());
+    let mountpoint=files[0].1.output.as_path();
+    for (_,s) in files{
+        for path in [s.module_root.as_path(),s.policy.as_path(),s.host.as_path(),s.profile.as_path(),frontend,manifest]{
+            if !disjoint(path,mountpoint)||files.iter().any(|(_,t)|!disjoint(path,&t.source))||path.canonicalize()?!=path{
+                return Err("Canonical authority paths outside mount and every cache required".into());
+            }
         }
     }
-    let helper_file=OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_CLOEXEC|libc::O_NONBLOCK).open(&p.frontend)?;
+    let helper_file=OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_CLOEXEC|libc::O_NONBLOCK).open(frontend)?;
     let meta=helper_file.metadata()?;
     if !meta.is_file()||meta.mode()&0o022!=0||meta.mode()&0o6000!=0||
         !matches!(meta.uid(),0) && meta.uid()!=unsafe{libc::geteuid()}||meta.len()==0||meta.len()>16*1024*1024{
         return Err("Untrusted FUSE frontend".into());
     }
-    multi_backup_core::https_object::pinned_copy(&helper_file,std::io::sink(),meta.len(),&p.frontend_sha256)?;
+    multi_backup_core::https_object::pinned_copy(&helper_file,std::io::sink(),meta.len(),frontend_sha256)?;
     guard_plaintext()?;
-    let mut cache=LazyCache::open(s)?;
-    let _parent=private_dir(s.output.parent().ok_or("Missing mount parent")?)?;
-    let target=private_dir(&s.output)?;
-    if fs::read_dir(&s.output)?.next().is_some()||mounted(&s.output)?.is_some(){return Err("Exact empty unmounted target required".into());}
+    let mut caches=Vec::new();let mut cap=0u64;let mut count=0usize;
+    let mut ids=BTreeSet::new();
+    for (_,scope) in files{
+        let cache=LazyCache::open(scope)?;
+        if !ids.insert(cache.src_id){return Err("Aliased tree cache directory".into());}
+        cap=cap.checked_add(cache.cap).ok_or("Tree cache budget overflow")?;
+        count=count.checked_add(cache.count).ok_or("Tree cache count overflow")?;
+        if cap>MAX_BYTES||count>MAX_FILES{return Err("Aggregate tree cache budget exceeds limit".into());}
+        caches.push(cache);
+    }
+    let _parent=private_dir(mountpoint.parent().ok_or("Missing mount parent")?)?;
+    let target=private_dir(mountpoint)?;
+    if fs::read_dir(mountpoint)?.next().is_some()||mounted(mountpoint)?.is_some(){return Err("Exact empty unmounted target required".into());}
     let target_id=identity(&target)?;
     let source=format!("mb-cloud-lazy-{:016x}",rand::random::<u64>());
     // Execute the verified descriptor, not a second resolution of the name.
     let fd_path=format!("/proc/self/fd/{}",helper_file.as_raw_fd());
     let mut cmd=helper(&fd_path);
-    cmd.arg(&p.filename).arg(s.object_bytes.to_string()).arg(&s.output).arg(&source)
-        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+    cmd.arg(mountpoint).arg(&source);
+    for (name,scope) in files{cmd.arg(name).arg(scope.object_bytes.to_string());}
+    cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
     STOP.store(false,Ordering::Relaxed);
     unsafe{libc::signal(libc::SIGINT,stop as *const () as libc::sighandler_t);libc::signal(libc::SIGTERM,stop as *const () as libc::sighandler_t);}
-    if identity(&private_dir(&s.output)?)?!=target_id||!stable(&meta,&helper_file.metadata()?){return Err("Mountpoint or frontend changed".into());}
-    let mut view=LazyMount{child:cmd.spawn()?,target:s.output.clone(),source,mount_id:None};
+    if identity(&private_dir(mountpoint)?)?!=target_id||!stable(&meta,&helper_file.metadata()?){return Err("Mountpoint or frontend changed".into());}
+    let mut view=LazyMount{child:cmd.spawn()?,target:mountpoint.to_owned(),source,mount_id:None};
     let mut input=view.child.stdout.take().ok_or("Missing FUSE input")?;
     let mut output=view.child.stdin.take().ok_or("Missing FUSE output")?;
     nonblocking(input.as_raw_fd())?;nonblocking(output.as_raw_fd())?;
     let startup=Instant::now()+Duration::from_secs(10);
     let id=loop{
         if STOP.load(Ordering::Relaxed)||Instant::now()>=startup||view.child.try_wait()?.is_some(){return Err("Lazy FUSE startup failed".into());}
-        if let Some(m)=mounted(&s.output)?{
+        if let Some(m)=mounted(mountpoint)?{
             if lazy_ours(&m,&view.source){view.mount_id=Some(m.id);}
             if !lazy_ours(&m,&view.source)||!protected(&m){
                 return Err(format!("Lazy FUSE identity or protection mismatch: kind={}, source_matches={}, options={}, super_options={}",m.kind,m.source==view.source,m.options,m.super_options).into());
@@ -212,21 +271,23 @@ fn lazy_mount_with(p:&LazyPlan,manifest:&Path,mut dispatch:impl FnMut(&[u8],Dura
         thread::sleep(Duration::from_millis(100));
     };
     println!("Cloud lazy view mounted read-only");std::io::stdout().flush()?;
-    let deadline=Instant::now()+Duration::from_secs(s.timeout_seconds);
+    let deadline=Instant::now()+Duration::from_secs(files[0].1.timeout_seconds);
     let check=||->Result<()>{
         no_swap()?;
-        if !mounted(&s.output)?.is_some_and(|m|m.id==id&&lazy_ours(&m,&view.source)&&protected(&m)){
+        if !mounted(mountpoint)?.is_some_and(|m|m.id==id&&lazy_ours(&m,&view.source)&&protected(&m)){
             return Err("Lazy kernel mount identity lost".into());
         }Ok(())
     };
     let mut requests=0u64;
     loop{
-        let mut req=[0u8;20];
+        let mut req=[0u8;28];
         if !channel_read(&mut input,&mut req,deadline,&check)?{break;}
-        if &req[..4]!=b"MBR1"{return Err("Invalid FUSE request frame".into());}
-        let offset=u64::from_le_bytes(req[4..12].try_into()?);
-        let bytes=u64::from_le_bytes(req[12..20].try_into()?);
-        let data=match cache.read(offset,bytes,deadline,&mut dispatch){
+        if &req[..4]!=b"MBR2"{return Err("Invalid FUSE request frame".into());}
+        let index=usize::try_from(u64::from_le_bytes(req[4..12].try_into()?))?;
+        let offset=u64::from_le_bytes(req[12..20].try_into()?);
+        let bytes=u64::from_le_bytes(req[20..28].try_into()?);
+        let cache=caches.get_mut(index).ok_or("Unknown FUSE object index")?;
+        let data=match cache.read(offset,bytes,deadline,&mut |r,t|dispatch(index,r,t)){
             Ok(v)=>v,
             Err(e)=>{let _=channel_write(&mut output,&[1,0,0,0,0,0,0,0],deadline);return Err(e);}
         };
@@ -237,11 +298,11 @@ fn lazy_mount_with(p:&LazyPlan,manifest:&Path,mut dispatch:impl FnMut(&[u8],Dura
     }
     // Drop the channels only after normal unmount: FUSE callbacks have ended.
     drop(view);drop(input);drop(output);
-    if mounted(&s.output)?.is_some()||identity(&private_dir(&s.output)?)?!=target_id{
+    if mounted(mountpoint)?.is_some()||identity(&private_dir(mountpoint)?)?!=target_id{
         return Err("Lazy FUSE teardown incomplete".into());
     }
-    println!("{}",serde_json::json!({"operation":"cloud-lazy-view-v1","requests":requests,"cache_hits":cache.hits,
-        "cache_misses":cache.misses,"cache_evictions":cache.evictions,"remote_modified":false,"whole_object_verified":false}));
+    println!("{}",serde_json::json!({"operation":"cloud-lazy-view-v1","requests":requests,"objects":files.len(),"cache_hits":caches.iter().map(|c|c.hits).sum::<u64>(),
+        "cache_misses":caches.iter().map(|c|c.misses).sum::<u64>(),"cache_evictions":caches.iter().map(|c|c.evictions).sum::<u64>(),"remote_modified":false,"whole_object_verified":false}));
     Ok(())
 }
 
