@@ -410,7 +410,17 @@ def main():
         assert "multi_backup_core::"+unit not in signed
         validate_san_raw_declarations(unit, src)
     assert 'raw-restore-v1' in signed and 'r-out-raw' in (ROOT/"rust/src/dynamic_plugins.rs").read_text()
-    assert 'authorize_operation(plugin,role,request,expected_digest.is_some())' in (ROOT/"rust/src/dynamic_plugins.rs").read_text()
+    broker=(ROOT/"rust/src/dynamic_plugins.rs").read_text()
+    # Digest pinning and service admission are independent: only the narrow
+    # local B-In Range entrypoint can use a digest without service authority.
+    assert broker.count('authorize_operation(plugin,role,request,service_pinned)')==2
+    assert 'execute_local_inner(root,policy_path,plugin,role,host,request,timeout,Some(expected_digest),None,true)' in broker
+    assert 'Some(expected_digest),Some((checkpoint_seconds,authority)),true)' in broker
+    narrow=broker.split('pub fn execute_local_cloud_range(',1)[1].split('/// Local interactive tree backup',1)[0]
+    assert 'body["operation"]!="cloud-file-ram-range-v1"' in narrow
+    assert 'crate::dynamic_task::Role::BackupInput' in narrow
+    assert 'Some(expected_digest),None,false)' in narrow
+    assert 'if expected_digest.is_some_and(|expected|expected!=module.installed.manifest.sha256.as_str())' in broker
     for provider in ("iscsi","fc","lvm","nvmeof"):
         wrapper=(ROOT/"rust/plugins"/provider/"src/lib.rs").read_text()
         assert f'const PROVIDER:&str="{provider}";' in wrapper
