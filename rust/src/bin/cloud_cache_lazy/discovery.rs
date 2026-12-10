@@ -15,6 +15,9 @@ struct DiscoveryFolder{
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DiscoveryProfile{provider:String,access:String,config:PathBuf}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DiscoveryConfig{provider:String,principal_id:String,parent_id:String,drive_id:Option<String>,token_file:PathBuf}
 fn discovery_valid(p:&DiscoveryPlan)->bool{
     if p.schema!=1||!matches!(p.provider.as_str(),"google-drive"|"onedrive"|"dropbox"|"box")||
         !digest(&p.module_sha256)||!scope_token(&p.principal_id)||
@@ -97,17 +100,17 @@ fn discover_with(p:&DiscoveryPlan,manifest:&Path,mut dispatch:impl FnMut(&[u8],D
         }
         let config=Zeroizing::new(protected_config::read_owner_only(&profile.config,16384)?);
         if hex::encode(Sha256::digest(config.as_slice()))!=f.config_sha256{return Err("Browse config digest differs".into());}
-        let cfg:serde_json::Value=serde_json::from_slice(&config)?;
-        if cfg["provider"]!=p.provider||cfg["principal_id"]!=p.principal_id||cfg["parent_id"]!=f.id||
-            cfg["drive_id"]!=serde_json::json!(p.drive_id){
+        let cfg:DiscoveryConfig=serde_json::from_slice(&config)?;
+        if cfg.provider!=p.provider||cfg.principal_id!=p.principal_id||cfg.parent_id!=f.id||
+            cfg.drive_id!=p.drive_id||!safe_path(&cfg.token_file)||cfg.token_file==profile.config||cfg.token_file==f.profile{
             return Err("Browse configuration scope differs".into());
         }
         // Snapshot only config and profile bytes; the module validates the
         // separately protected credential path and provider identity itself.
         let config_path=temp.path().join(format!("config-{index}.json"));
         let profile_path=temp.path().join(format!("profile-{index}.json"));
-        for (path,bytes) in [(&config_path,config.as_slice()),(&profile_path,serde_json::to_vec(&serde_json::json!({
-            "provider":p.provider,"access":"browse-read","config":config_path}))?.as_slice())]{
+        let profile_bytes=serde_json::to_vec(&serde_json::json!({"provider":p.provider,"access":"browse-read","config":config_path}))?;
+        for (path,bytes) in [(&config_path,config.as_slice()),(&profile_path,profile_bytes.as_slice())]{
             let mut out=OpenOptions::new().write(true).create_new(true).mode(0o600).open(path)?;
             out.write_all(bytes)?;out.sync_all()?;
         }
@@ -181,4 +184,54 @@ fn prepare_tree(p:&PrepareTree)->Result<serde_json::Value>{
     // The operator must independently review and pin the resulting tree.
     // No implicit mount, no generated content hashes, no remote access.
     Ok(p.tree.clone())
+}
+
+#[cfg(test)]
+mod discovery_tests{
+    use super::*;
+    fn plan()->DiscoveryPlan{
+        serde_json::from_value(serde_json::json!({"schema":1,"provider":"box","module_root":"/private/modules",
+            "policy":"/private/policy.json","host":"/private/host","module_sha256":"a".repeat(64),
+            "principal_id":"12","drive_id":null,"timeout_seconds":60,"page_timeout_seconds":10,
+            "folders":[{"id":"34","parent":null,"profile":"/private/browse.json","profile_sha256":"b".repeat(64),
+                "config_sha256":"c".repeat(64)}]})).unwrap()
+    }
+    fn receipt()->serde_json::Value{
+        serde_json::json!({"plugin":"box","direction":"b-in","operation":"cloud-folder-browse-v1",
+            "parent_id":"34","principal_id":"12","drive_id":null,"offset":0,"total":1,
+            "excluded_unsupported":0,"snapshot_sha256":"d".repeat(64),"next_offset":null,"truncated":false,
+            "independent_listing_match":true,"remote_modified":false,"content_hashes_verified":false,
+            "items":[{"kind":"file","id":"56","name":"report","version":"78","bytes":3}]})
+    }
+    #[test]fn discovery_rejects_bad_scope_snapshot_cursor_and_forged_hash_claim(){
+        let mut p=plan();assert!(discovery_valid(&p));
+        let f=&p.folders[0];let r=receipt();
+        assert!(browse_page_check(&p,f,&r,0,None,None,None).is_ok());
+        for (key,value) in [("principal_id",serde_json::json!("99")),("parent_id",serde_json::json!("99")),
+            ("content_hashes_verified",serde_json::json!(true)),("next_offset",serde_json::json!(1)),
+            ("total",serde_json::json!(2)),("remote_modified",serde_json::json!(true))]{
+            let mut bad=r.clone();bad[key]=value;
+            assert!(browse_page_check(&p,f,&bad,0,None,None,None).is_err());
+        }
+        assert!(browse_page_check(&p,f,&r,0,Some(&"e".repeat(64)),None,None).is_err());
+        p.folders[0].parent=Some(0);assert!(!discovery_valid(&p));
+    }
+    #[test]fn review_rejects_changed_object_version_size_and_unpinned_segments(){
+        let catalog=serde_json::json!({"schema":1,"operation":"cloud-discovery-v1","provider":"box",
+            "principal_id":"12","drive_id":null,"module_sha256":"a".repeat(64),"content_hashes_verified":false,
+            "remote_modified":false,"mount_authorized":false,"folders":[{"id":"34","snapshot_sha256":"d".repeat(64),"items":receipt()["items"]}]});
+        let mut tree=serde_json::json!({"schema":1,"frontend":"/private/frontend","frontend_sha256":"f".repeat(64),
+            "files":[{"path":"docs/report","scope":{"schema":1,"provider":"box","module_root":"/private/modules",
+                "policy":"/private/policy.json","host":"/private/host","module_sha256":"a".repeat(64),
+                "profile":"/private/ram.json","profile_sha256":"b".repeat(64),"principal_id":"12","drive_id":null,
+                "parent_id":"34","id":"56","version":"78","timeout_seconds":60,"segment_timeout_seconds":10,
+                "source":"/private/cache/one","output":"/private/mount","object_bytes":3,
+                "segments":[{"name":"first","offset":0,"bytes":3,"sha256":"c".repeat(64)}],"windows":[]}}]});
+        assert!(review_tree(&catalog,&tree).is_ok());
+        tree["files"][0]["scope"]["version"]=serde_json::json!("79");assert!(review_tree(&catalog,&tree).is_err());
+        tree["files"][0]["scope"]["version"]=serde_json::json!("78");
+        tree["files"][0]["scope"]["object_bytes"]=serde_json::json!(4);assert!(review_tree(&catalog,&tree).is_err());
+        tree["files"][0]["scope"]["object_bytes"]=serde_json::json!(3);
+        tree["files"][0]["scope"]["segments"][0]["sha256"]=serde_json::json!("");assert!(review_tree(&catalog,&tree).is_err());
+    }
 }
