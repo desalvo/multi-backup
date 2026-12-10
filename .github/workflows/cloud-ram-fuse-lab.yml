@@ -5,6 +5,8 @@ on:
     branches: ['feature/r423-independent-virtual-storage']
     paths:
       - 'rust/src/bin/multi-backup-cloud-cache-view.rs'
+      - 'rust/src/bin/cloud_cache_lazy/**'
+      - 'rust/native/cloud-lazy-fuse.c'
       - 'rust/src/dynamic_plugins.rs'
       - 'rust/plugins/cloud-read-common/**'
       - 'rust/plugins/native-cloud-common/**'
@@ -23,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install disposable FUSE fixture dependencies
-        run: sudo apt-get update -qq && sudo apt-get install -y bindfs fuse3
+        run: sudo apt-get update -qq && sudo apt-get install -y bindfs fuse3 libfuse3-dev pkg-config
       - name: Prepare disposable hosted runner only
         run: |
           test "$RUNNER_ENVIRONMENT" = github-hosted
