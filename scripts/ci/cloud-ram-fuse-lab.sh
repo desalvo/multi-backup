@@ -66,6 +66,8 @@ chmod 500 "$W/cloud-lazy-fuse"
 export MB_CLOUD_LAZY_FRONTEND="$W/cloud-lazy-fuse"
 cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view \
  real_lazy_fuse_with_synthetic_dispatch -- --ignored --test-threads=1
+cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view \
+ real_lazy_tree_with_synthetic_dispatch -- --ignored --test-threads=1
 cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view
 BIN="$(realpath rust/target/debug/multi-backup-cloud-cache-view)"
 mkdir -m 700 "$RAM/source" "$RAM/segments"
