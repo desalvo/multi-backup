@@ -311,7 +311,11 @@ mod lazy_tests{
     use super::*;
     #[test]
     #[ignore="requires explicit no-swap RAM filesystem and genuine FUSE fixture"]
-    fn real_lazy_fuse_with_synthetic_dispatch(){
+    fn real_lazy_fuse_with_synthetic_dispatch(){exercise_lazy_mount(false);}
+    #[test]
+    #[ignore="requires explicit no-swap RAM filesystem and genuine FUSE fixture"]
+    fn real_lazy_tree_with_synthetic_dispatch(){exercise_lazy_mount(true);}
+    fn exercise_lazy_mount(multi:bool){
         use std::{io::{Seek,SeekFrom},os::unix::fs::PermissionsExt};
         let root=PathBuf::from(std::env::var_os("MB_CLOUD_RAM_TEST_ROOT").expect("RAM fixture root"));
         let frontend=PathBuf::from(std::env::var_os("MB_CLOUD_LAZY_FRONTEND").expect("FUSE frontend")).canonicalize().unwrap();
@@ -324,7 +328,7 @@ mod lazy_tests{
             "ram_stage":source,"max_cache_bytes":3,"max_cache_files":1})).unwrap();
         fs::write(&profile,&raw).unwrap();fs::set_permissions(&profile,fs::Permissions::from_mode(0o600)).unwrap();
         fs::write(&manifest,b"synthetic test only").unwrap();
-        let p:LazyPlan=serde_json::from_value(serde_json::json!({"schema":1,"filename":"object",
+        let plan=serde_json::json!({"schema":1,"filename":"object",
             "frontend":frontend,"frontend_sha256":hash(&fs::read(&frontend).unwrap()),"scope":{
             "schema":1,"provider":"box","module_root":authority.path().join("modules"),
             "policy":profile,"host":manifest,"module_sha256":"a".repeat(64),"profile":profile,
@@ -333,7 +337,30 @@ mod lazy_tests{
             "source":source,"output":mountpoint,"object_bytes":9,
             "segments":[{"name":"first","offset":0,"bytes":3,"sha256":hash(b"abc")},
               {"name":"second","offset":3,"bytes":3,"sha256":hash(b"def")},
-              {"name":"third","offset":6,"bytes":3,"sha256":hash(b"ghi")}],"windows":[]}})).unwrap();
+              {"name":"third","offset":6,"bytes":3,"sha256":hash(b"ghi")}],"windows":[]}});
+        let p:LazyPlan=serde_json::from_value(plan.clone()).unwrap();
+        let other_source=ram.path().join("other-segments");
+        let other_profile=authority.path().join("other-profile.json");
+        fs::create_dir(&other_source).unwrap();fs::set_permissions(&other_source,fs::Permissions::from_mode(0o700)).unwrap();
+        let other_raw=serde_json::to_vec(&serde_json::json!({"provider":"box","access":"ram-read",
+            "ram_stage":other_source,"max_cache_bytes":3,"max_cache_files":1})).unwrap();
+        fs::write(&other_profile,&other_raw).unwrap();fs::set_permissions(&other_profile,fs::Permissions::from_mode(0o600)).unwrap();
+        let mut other=plan["scope"].clone();
+        other["source"]=serde_json::json!(other_source);
+        other["profile"]=serde_json::json!(other_profile);
+        other["profile_sha256"]=serde_json::json!(hash(&other_raw));
+        other["id"]=serde_json::json!("790");
+        other["segments"]=serde_json::json!([{"name":"first","offset":0,"bytes":3,"sha256":hash(b"xyz")},
+             {"name":"second","offset":3,"bytes":3,"sha256":hash(b"uvw")},
+             {"name":"third","offset":6,"bytes":3,"sha256":hash(b"rst")}]);
+        let other:WindowPlan=serde_json::from_value(other).unwrap();
+        let mut files=vec![(p.filename.as_str(),&p.scope)];
+        if multi{files.push(("docs/nested/other",&other));}
+        assert!(tree_valid(&files));
+        assert!(!tree_valid(&[("object",&p.scope),("object",&other)]));
+        assert!(!tree_valid(&[("object",&p.scope),("object/child",&other)]));
+        assert!(!tree_valid(&[("object",&p.scope),("../other",&other)]));
+        assert!(!tree_valid(&[("object",&p.scope),("other",&p.scope)]));
         fs::create_dir(&p.scope.module_root).unwrap();
         assert!(lazy_valid(&p));
         let target=mountpoint.clone();
@@ -353,28 +380,39 @@ mod lazy_tests{
             let mut tail=[0u8;2];f.seek(SeekFrom::Start(4))?;f.read_exact(&mut tail)?;assert_eq!(&tail,b"ef");
             let mut first=[0u8;1];f.seek(SeekFrom::Start(0))?;f.read_exact(&mut first)?;assert_eq!(&first,b"a");
             drop(f);
+            if multi{
+                let root_names: BTreeSet<_>=fs::read_dir(&target)?.map(|e|e.unwrap().file_name().into_string().unwrap()).collect();
+                assert_eq!(root_names,BTreeSet::from(["docs".to_owned(),"object".to_owned()]));
+                assert_eq!(fs::read_dir(target.join("docs"))?.count(),1);
+                assert_eq!(fs::read_dir(target.join("docs/nested"))?.count(),1);
+                let path=target.join("docs/nested/other");assert_eq!(fs::metadata(&path)?.len(),9);
+                let mut g=File::open(&path)?;let mut data=[0u8;2];g.seek(SeekFrom::Start(1))?;g.read_exact(&mut data)?;assert_eq!(&data,b"yz");drop(g);
+                assert!(File::open(target.join("docs/missing")).is_err());
+                let mut f=File::open(&object)?;let mut data=[0u8;1];f.read_exact(&mut data)?;assert_eq!(&data,b"a");
+            }
             Ok(())
         });
         let mut requests=Vec::new();
-        let result=lazy_mount_with(&p,&manifest,|request,timeout|{
+        let result=lazy_files_with(&files,&p.frontend,&p.frontend_sha256,&manifest,|index,request,timeout|{
             assert!(!timeout.is_zero()&&timeout<=Duration::from_secs(5));
             let r:serde_json::Value=serde_json::from_slice(request)?;
-            let offset=r["offset"].as_u64().unwrap();requests.push(offset);
-            let bytes=if offset==0{b"abc"}else if offset==3{b"def"}else{panic!("unrequested segment fetched")};
+            let offset=r["offset"].as_u64().unwrap();requests.push((index,offset));
+            let bytes=match (index,offset){(0,0)=>b"abc",(0,3)=>b"def",(1,0)=>b"xyz",_=>panic!("unrequested segment fetched")};
             let dest=PathBuf::from(r["destination"].as_str().unwrap());
             let mut file=OpenOptions::new().write(true).create_new(true).mode(0o600).open(dest)?;
             file.write_all(bytes)?;file.set_permissions(fs::Permissions::from_mode(0o400))?;drop(file);
             Ok(serde_json::json!({"plugin":"box","direction":"b-in","operation":"cloud-file-ram-range-v1",
-                "source_id":"789","source_version":"1","object_bytes":9,"offset":offset,"bytes":3,"sha256":hash(bytes),
+                "source_id":if index==0{"789"}else{"790"},"source_version":"1","object_bytes":9,"offset":offset,"bytes":3,"sha256":hash(bytes),
                 "whole_object_verified":false,"version_verified":true,"independent_readback":true,
                 "remote_modified":false,"create_only_local":true,"ram_only":true,"owner_read_only":true}))
         });
         let read_result=reader.join().unwrap();
         STOP.store(false,Ordering::Relaxed);
         result.unwrap();read_result.unwrap();
-        assert_eq!(requests,vec![0,3,0]);
+        if multi{assert_eq!(requests,vec![(0,0),(0,3),(0,0),(1,0)]);}else{assert_eq!(requests,vec![(0,0),(0,3),(0,0)]);}
         assert!(mounted(&mountpoint).unwrap().is_none());
         assert_eq!(fs::read_dir(&source).unwrap().count(),1);
         assert!(source.join("first").is_file());assert!(!source.join("third").exists());
+        if multi{assert_eq!(fs::read(other_source.join("first")).unwrap(),b"xyz");}
     }
 }
