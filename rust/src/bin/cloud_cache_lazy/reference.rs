@@ -70,7 +70,7 @@ fn pin_tree(p:&PinTreePlan,manifest:&Path)->Result<serde_json::Value>{
     if p.references.len()!=files.len(){return Err("Exactly one independent reference per tree path required".into());}
     let mut names=BTreeSet::new();let mut paths=BTreeSet::new();
     for r in &p.references{
-        if !tree_name(&r.path)||!names.insert(&r.path)||!paths.insert(&r.reference)||
+        if !tree_name(&r.path)||!names.insert(r.path.as_str())||!paths.insert(&r.reference)||
             !safe_path(&r.reference)||!digest(&r.whole_sha256)||r.reference==p.catalog||r.reference==manifest{
             return Err("Invalid or duplicate independent reference".into());
         }
@@ -80,7 +80,7 @@ fn pin_tree(p:&PinTreePlan,manifest:&Path)->Result<serde_json::Value>{
     let mut count=0usize;
     for file in files.iter_mut(){
         let name=file["path"].as_str().ok_or("Missing reference tree path")?;
-        if !names.contains(&name.to_owned())||file["scope"]["segments"].as_array().is_none_or(|v|!v.is_empty()){
+        if !names.contains(name)||file["scope"]["segments"].as_array().is_none_or(|v|!v.is_empty()){
             return Err("Reference plan requires empty segment lists and exact path binding".into());
         }
         let bytes=file["scope"]["object_bytes"].as_u64().ok_or("Missing reference size")?;
@@ -120,6 +120,43 @@ fn pin_tree(p:&PinTreePlan,manifest:&Path)->Result<serde_json::Value>{
 mod reference_tests{
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+    #[test]
+    #[ignore="requires dedicated non-root no-swap fixture"]
+    fn independent_reference_tree_generation(){
+        let dir=tempfile::tempdir().unwrap();let root=dir.path().canonicalize().unwrap();
+        let private=|name:&str,data:&[u8]|->PathBuf{
+            let path=root.join(name);fs::write(&path,data).unwrap();
+            fs::set_permissions(&path,fs::Permissions::from_mode(0o600)).unwrap();path
+        };
+        let hash=|data:&[u8]|hex::encode(Sha256::digest(data));
+        let reference=private("reference",b"abcdefg");
+        let catalog=serde_json::json!({"schema":1,"operation":"cloud-discovery-v1","provider":"box",
+            "principal_id":"12","drive_id":null,"module_sha256":"a".repeat(64),"content_hashes_verified":false,
+            "remote_modified":false,"mount_authorized":false,"folders":[{"id":"34","snapshot_sha256":"d".repeat(64),
+            "items":[{"kind":"file","id":"56","name":"report","version":"78","bytes":7}]}]});
+        let data=serde_json::to_vec(&catalog).unwrap();let catalog_path=private("catalog.json",&data);
+        let manifest=private("manifest.json",b"test fixture");
+        let tree=serde_json::json!({"schema":1,"frontend":root.join("frontend"),"frontend_sha256":"f".repeat(64),
+            "files":[{"path":"docs/report","scope":{"schema":1,"provider":"box","module_root":root.join("modules"),
+                "policy":root.join("policy.json"),"host":root.join("host"),"module_sha256":"a".repeat(64),
+                "profile":root.join("ram.json"),"profile_sha256":"b".repeat(64),"principal_id":"12","drive_id":null,
+                "parent_id":"34","id":"56","version":"78","timeout_seconds":60,"segment_timeout_seconds":10,
+                "source":root.join("cache/one"),"output":root.join("mount"),"object_bytes":7,
+                "segments":[],"windows":[]}}]});
+        let mut p:PinTreePlan=serde_json::from_value(serde_json::json!({"schema":1,"catalog":catalog_path,
+            "catalog_sha256":hash(&data),"tree":tree,"segment_bytes":3,"timeout_seconds":10,
+            "references":[{"path":"docs/report","reference":reference,"whole_sha256":hash(b"abcdefg")}]})).unwrap();
+        let generated=pin_tree(&p,&manifest).unwrap();
+        review_tree(&catalog,&generated).unwrap();
+        assert_eq!(generated["files"][0]["scope"]["segments"][1]["sha256"],hash(b"def"));
+        assert_eq!(generated["files"][0]["scope"]["segments"][2]["sha256"],hash(b"g"));
+        assert_eq!(p.tree["files"][0]["scope"]["segments"],serde_json::json!([]));
+        assert_eq!(fs::read(&reference).unwrap(),b"abcdefg");
+        assert!(!serde_json::to_string(&generated).unwrap().contains(reference.to_str().unwrap()));
+        p.references[0].whole_sha256=hash(b"wrong");assert!(pin_tree(&p,&manifest).is_err());
+        p.references[0].whole_sha256=hash(b"abcdefg");
+        p.tree["files"][0]["scope"]["version"]=serde_json::json!("79");assert!(pin_tree(&p,&manifest).is_err());
+    }
     #[test]fn reference_hashes_exact_contiguous_segments_and_rejects_wrong_whole_digest(){
         let dir=tempfile::tempdir().unwrap();
         let path=dir.path().canonicalize().unwrap().join("reference");
