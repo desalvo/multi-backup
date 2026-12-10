@@ -681,11 +681,13 @@ mod linux{
         let acquisition=args.len()==3&&args[0]=="fetch";
         let windows=args.len()==3&&args[0]=="windows";
         let lazy=args.len()==3&&args[0]=="lazy-mount";
-        if !mount&&!assembly&&!eviction&&!acquisition&&!windows&&!lazy{return Err("Usage: multi-backup-cloud-cache-view mount MANIFEST SHA256 SECONDS | assemble MANIFEST SHA256 | evict MANIFEST SHA256 | fetch MANIFEST SHA256 | windows MANIFEST SHA256 | lazy-mount MANIFEST SHA256".into());}
+        let tree=args.len()==3&&args[0]=="lazy-tree";
+        if !mount&&!assembly&&!eviction&&!acquisition&&!windows&&!lazy&&!tree{return Err("Usage: multi-backup-cloud-cache-view mount MANIFEST SHA256 SECONDS | assemble MANIFEST SHA256 | evict MANIFEST SHA256 | fetch MANIFEST SHA256 | windows MANIFEST SHA256 | lazy-mount MANIFEST SHA256 | lazy-tree MANIFEST SHA256".into());}
         let manifest=PathBuf::from(&args[1]);let pin=args[2].to_str().ok_or("Invalid manifest digest")?;
         if !safe_path(&manifest)||manifest.canonicalize()?!=manifest||!digest(pin){return Err("Canonical exact private manifest required".into());}
         let raw=Zeroizing::new(protected_config::read_owner_only(&manifest,1024*1024)?);
         if hex::encode(Sha256::digest(raw.as_slice()))!=pin{return Err("View manifest digest differs".into());}
+        if tree{return lazy_tree(&serde_json::from_slice(&raw)?,&manifest);}
         if lazy{return lazy_mount(&serde_json::from_slice(&raw)?,&manifest);}
         if windows{return window_run(&serde_json::from_slice(&raw)?,&manifest);}
         if acquisition{return fetch(&serde_json::from_slice(&raw)?,&manifest);}
