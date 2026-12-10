@@ -1,0 +1,246 @@
+// Included in the Linux cache coordinator; no provider transport here.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LazyPlan{
+    schema:u32,scope:WindowPlan,filename:String,frontend:PathBuf,frontend_sha256:String,
+}
+const MAX_LAZY_READ:u64=1024*1024;
+fn lazy_valid(p:&LazyPlan)->bool{
+    if p.schema!=1||!sparse_valid(&p.scope)||!p.scope.windows.is_empty()||
+        !component(&p.filename)||!safe_path(&p.frontend)||!digest(&p.frontend_sha256){return false;}
+    let mut next=0u64;
+    for s in &p.scope.segments{
+        if s.offset!=next{return false;}
+        next=match next.checked_add(s.bytes){Some(n)=>n,None=>return false};
+    }
+    next==p.scope.object_bytes
+}
+struct LazyCache<'a>{
+    p:&'a WindowPlan,src:File,src_id:(u64,u64,u64),
+    snapshot:PathBuf,_profile_dir:tempfile::TempDir,cap:u64,count:usize,
+    lru:std::collections::VecDeque<usize>,used:u64,hits:u64,misses:u64,evictions:u64,
+}
+impl<'a> LazyCache<'a>{
+    fn open(p:&'a WindowPlan)->Result<Self>{
+        use std::os::unix::fs::PermissionsExt;
+        let _parent=private_dir(p.source.parent().ok_or("Missing cache parent")?)?;
+        let src=private_dir(&p.source)?;let src_id=identity(&src)?;
+        prove_ram(&p.source)?;cache_lock(&src,libc::LOCK_EX)?;
+        let pinned=PathBuf::from(format!("/proc/self/fd/{}",src.as_raw_fd()));
+        if fs::read_dir(pinned)?.next().is_some(){return Err("Lazy session requires empty cache".into());}
+        cache_lock(&src,libc::LOCK_UN)?;
+        let raw=Zeroizing::new(protected_config::read_owner_only(&p.profile,65536)?);
+        if hex::encode(Sha256::digest(raw.as_slice()))!=p.profile_sha256{return Err("Lazy profile digest differs".into());}
+        let profile:serde_json::Value=serde_json::from_slice(&raw)?;
+        let budget=|key:&str,default:u64,max:u64|->Result<u64>{
+            match profile.get(key){None=>Ok(default),Some(v)=>v.as_u64().filter(|n|(1..=max).contains(n)).ok_or_else(||"Invalid cache budget".into())}
+        };
+        let cap=budget("max_cache_bytes",64*1024*1024,MAX_BYTES)?;
+        let count=budget("max_cache_files",128,MAX_FILES as u64)? as usize;
+        if profile["provider"]!=p.provider||profile["access"]!="ram-read"||
+            profile["ram_stage"].as_str()!=p.source.to_str()||p.segments.iter().any(|s|s.bytes>cap){
+            return Err("Exact lazy RAM profile and sufficient per-segment budget required".into());
+        }
+        let temp=tempfile::tempdir()?;
+        fs::set_permissions(temp.path(),fs::Permissions::from_mode(0o700))?;
+        let snapshot=temp.path().join("profile.json");
+        let mut f=OpenOptions::new().write(true).create_new(true).mode(0o600).open(&snapshot)?;
+        f.write_all(raw.as_slice())?;f.sync_all()?;drop(f);
+        Ok(Self{p,src,src_id,snapshot,_profile_dir:temp,cap,count,lru:Default::default(),used:0,hits:0,misses:0,evictions:0})
+    }
+    fn check(&self)->Result<()>{
+        if identity(&private_dir(&self.p.source)?)?!=self.src_id{return Err("Lazy cache identity changed".into());}
+        prove_ram(&self.p.source)
+    }
+    fn member(&self,s:&Segment)->Result<(File,fs::Metadata,PathBuf)>{
+        let path=PathBuf::from(format!("/proc/self/fd/{}",self.src.as_raw_fd())).join(&s.name);
+        let f=OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK|libc::O_CLOEXEC).open(&path)?;
+        let m=f.metadata()?;
+        if !m.is_file()||m.uid()!=unsafe{libc::geteuid()}||m.mode()&0o777!=0o400||
+            m.nlink()!=1||m.len()!=s.bytes||identity(&f)?.2!=self.src_id.2{return Err("Unsafe lazy cache member".into());}
+        Ok((f,m,path))
+    }
+    fn read(&mut self,offset:u64,bytes:u64,deadline:Instant,
+        dispatch:&mut impl FnMut(&[u8],Duration)->Result<serde_json::Value>)->Result<Zeroizing<Vec<u8>>>{
+        use multi_backup_core::https_object::pinned_copy;
+        use std::io::{Seek,SeekFrom};
+        if bytes==0||bytes>MAX_LAZY_READ||offset.checked_add(bytes).is_none_or(|n|n>self.p.object_bytes){
+            return Err("Invalid kernel byte request".into());
+        }
+        let w=Window{name:String::new(),offset,bytes,sha256:String::new()};
+        let mut result=Zeroizing::new(Vec::with_capacity(bytes as usize));
+        for i in window_segments(self.p,&w).ok_or("Uncovered kernel request")?{
+            if STOP.load(Ordering::Relaxed)||Instant::now()>=deadline{return Err("Lazy session deadline or stop reached".into());}
+            let seg=&self.p.segments[i];self.check()?;
+            cache_lock(&self.src,libc::LOCK_EX)?;
+            verify(&cache_manifest(self.p,&self.lru),&self.src)?;
+            if let Some(pos)=self.lru.iter().position(|v|*v==i){
+                self.lru.remove(pos);self.lru.push_back(i);self.hits+=1;
+            }else{
+                while self.used.checked_add(seg.bytes).is_none_or(|n|n>self.cap)||self.lru.len()>=self.count{
+                    let old=self.lru.pop_front().ok_or("Lazy cache budget exhausted")?;
+                    let entry=&self.p.segments[old];let (f,before,path)=self.member(entry)?;
+                    pinned_copy(&f,std::io::sink(),entry.bytes,&entry.sha256)?;
+                    if !stable(&before,&f.metadata()?)||!stable(&before,&fs::symlink_metadata(&path)?){return Err("Lazy eviction member changed".into());}
+                    fs::remove_file(path)?;self.used-=entry.bytes;self.evictions+=1;
+                }
+                self.src.sync_all()?;cache_lock(&self.src,libc::LOCK_UN)?;
+                let remaining=deadline.saturating_duration_since(Instant::now());
+                if remaining.is_zero(){return Err("Lazy deadline before dispatch".into());}
+                let request=serde_json::to_vec(&window_request(self.p,seg,&self.snapshot))?;
+                let receipt=dispatch(&request,remaining.min(Duration::from_secs(self.p.segment_timeout_seconds)))?;
+                if !window_receipt(self.p,seg,&receipt){return Err("Lazy segment receipt mismatch".into());}
+                self.check()?;cache_lock(&self.src,libc::LOCK_EX)?;
+                self.lru.push_back(i);self.used+=seg.bytes;self.misses+=1;
+                verify(&cache_manifest(self.p,&self.lru),&self.src)?;
+            }
+            let (mut f,before,path)=self.member(seg)?;
+            pinned_copy(&f,std::io::sink(),seg.bytes,&seg.sha256)?;
+            let start=offset.max(seg.offset);let stop=(offset+bytes).min(seg.offset+seg.bytes);
+            f.seek(SeekFrom::Start(start-seg.offset))?;
+            let old=result.len();result.resize(old+(stop-start) as usize,0);
+            f.read_exact(&mut result[old..])?;
+            if !stable(&before,&f.metadata()?)||!stable(&before,&fs::symlink_metadata(&path)?){
+                return Err("Lazy cache member changed during read".into());
+            }
+            cache_lock(&self.src,libc::LOCK_UN)?;
+        }
+        if result.len() as u64!=bytes{return Err("Incomplete authenticated kernel read".into());}
+        Ok(result)
+    }
+}
+fn lazy_ours(m:&Mount,source:&str)->bool{m.kind=="fuse.mb-cloud-lazy"&&m.source==source&&owned(m)}
+struct LazyMount{child:Child,target:PathBuf,source:String,mount_id:Option<u64>}
+impl Drop for LazyMount{
+    fn drop(&mut self){
+        if let Ok(Some(m))=mounted(&self.target){
+            if self.mount_id==Some(m.id)&&lazy_ours(&m,&self.source){
+                let mut cmd=helper("/usr/bin/fusermount3");cmd.arg("-u").arg(&self.target);
+                let _=operation_timeout::capture(cmd,10,1024);
+            }
+        }
+        if !matches!(self.child.try_wait(),Ok(Some(_))){
+            let _=self.child.kill();let deadline=Instant::now()+Duration::from_secs(2);
+            while Instant::now()<deadline{
+                if matches!(self.child.try_wait(),Ok(Some(_))){break;}
+                thread::sleep(Duration::from_millis(20));
+            }
+        }
+    }
+}
+fn nonblocking(fd:libc::c_int)->Result<()>{
+    let flags=unsafe{libc::fcntl(fd,libc::F_GETFL)};
+    if flags<0||unsafe{libc::fcntl(fd,libc::F_SETFL,flags|libc::O_NONBLOCK)}<0{return Err("Unable to make FUSE channel nonblocking".into());}
+    Ok(())
+}
+fn channel_read(input:&mut impl Read,buf:&mut [u8],deadline:Instant,mut check:impl FnMut()->Result<()>)->Result<bool>{
+    let mut at=0;
+    while at<buf.len(){
+        if STOP.load(Ordering::Relaxed)||Instant::now()>=deadline{
+            if at==0{return Ok(false);}return Err("Incomplete FUSE request at session end".into());
+        }
+        check()?;
+        match input.read(&mut buf[at..]){
+            Ok(0)=>return Err("FUSE request channel closed".into()),
+            Ok(n)=>at+=n,
+            Err(e) if matches!(e.kind(),std::io::ErrorKind::WouldBlock|std::io::ErrorKind::Interrupted)=>thread::sleep(Duration::from_millis(20)),
+            Err(e)=>return Err(e.into())
+        }
+    }Ok(true)
+}
+fn channel_write(out:&mut impl Write,mut data:&[u8],deadline:Instant)->Result<()>{
+    while !data.is_empty(){
+        if STOP.load(Ordering::Relaxed)||Instant::now()>=deadline{return Err("FUSE response deadline reached".into());}
+        match out.write(data){
+            Ok(0)=>return Err("FUSE response channel closed".into()),
+            Ok(n)=>data=&data[n..],
+            Err(e) if matches!(e.kind(),std::io::ErrorKind::WouldBlock|std::io::ErrorKind::Interrupted)=>thread::sleep(Duration::from_millis(20)),
+            Err(e)=>return Err(e.into())
+        }
+    }Ok(())
+}
+fn lazy_mount(p:&LazyPlan,manifest:&Path)->Result<()>{
+    lazy_mount_with(p,manifest,|request,timeout|multi_backup_core::dynamic_plugins::execute_local_cloud_range(
+        &p.scope.module_root,&p.scope.policy,&p.scope.provider,&p.scope.host,request,timeout,&p.scope.module_sha256))
+}
+fn lazy_mount_with(p:&LazyPlan,manifest:&Path,mut dispatch:impl FnMut(&[u8],Duration)->Result<serde_json::Value>)->Result<()>{
+    if unsafe{libc::geteuid()}==0||unsafe{libc::getuid()}!=unsafe{libc::geteuid()}||!lazy_valid(p){
+        return Err("Explicit complete locally pinned lazy mount plan required".into());
+    }
+    let s=&p.scope;
+    for path in [s.module_root.as_path(),s.policy.as_path(),s.host.as_path(),s.profile.as_path(),p.frontend.as_path(),manifest]{
+        if !disjoint(path,&s.source)||!disjoint(path,&s.output)||path.canonicalize()?!=path{
+            return Err("Canonical authority paths outside mount and cache required".into());
+        }
+    }
+    let helper_file=OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_CLOEXEC|libc::O_NONBLOCK).open(&p.frontend)?;
+    let meta=helper_file.metadata()?;
+    if !meta.is_file()||meta.mode()&0o022!=0||meta.mode()&0o6000!=0||
+        !matches!(meta.uid(),0) && meta.uid()!=unsafe{libc::geteuid()}||meta.len()==0||meta.len()>16*1024*1024{
+        return Err("Untrusted FUSE frontend".into());
+    }
+    multi_backup_core::https_object::pinned_copy(&helper_file,std::io::sink(),meta.len(),&p.frontend_sha256)?;
+    guard_plaintext()?;
+    let mut cache=LazyCache::open(s)?;
+    let _parent=private_dir(s.output.parent().ok_or("Missing mount parent")?)?;
+    let target=private_dir(&s.output)?;
+    if fs::read_dir(&s.output)?.next().is_some()||mounted(&s.output)?.is_some(){return Err("Exact empty unmounted target required".into());}
+    let target_id=identity(&target)?;
+    let source=format!("mb-cloud-lazy-{:016x}",rand::random::<u64>());
+    // Execute the verified descriptor, not a second resolution of the name.
+    let fd_path=format!("/proc/self/fd/{}",helper_file.as_raw_fd());
+    let mut cmd=helper(&fd_path);
+    cmd.arg(&p.filename).arg(s.object_bytes.to_string()).arg(&s.output).arg(&source)
+        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+    STOP.store(false,Ordering::Relaxed);
+    unsafe{libc::signal(libc::SIGINT,stop as *const () as libc::sighandler_t);libc::signal(libc::SIGTERM,stop as *const () as libc::sighandler_t);}
+    if identity(&private_dir(&s.output)?)?!=target_id||!stable(&meta,&helper_file.metadata()?){return Err("Mountpoint or frontend changed".into());}
+    let mut view=LazyMount{child:cmd.spawn()?,target:s.output.clone(),source,mount_id:None};
+    let mut input=view.child.stdout.take().ok_or("Missing FUSE input")?;
+    let mut output=view.child.stdin.take().ok_or("Missing FUSE output")?;
+    nonblocking(input.as_raw_fd())?;nonblocking(output.as_raw_fd())?;
+    let startup=Instant::now()+Duration::from_secs(10);
+    let id=loop{
+        if STOP.load(Ordering::Relaxed)||Instant::now()>=startup||view.child.try_wait()?.is_some(){return Err("Lazy FUSE startup failed".into());}
+        if let Some(m)=mounted(&s.output)?{
+            if lazy_ours(&m,&view.source){view.mount_id=Some(m.id);}
+            if !lazy_ours(&m,&view.source)||!protected(&m){
+                return Err(format!("Lazy FUSE identity or protection mismatch: kind={}, source_matches={}, options={}, super_options={}",m.kind,m.source==view.source,m.options,m.super_options).into());
+            }
+            break m.id;
+        }
+        thread::sleep(Duration::from_millis(100));
+    };
+    println!("Cloud lazy view mounted read-only");std::io::stdout().flush()?;
+    let deadline=Instant::now()+Duration::from_secs(s.timeout_seconds);
+    let check=||->Result<()>{
+        no_swap()?;
+        if !mounted(&s.output)?.is_some_and(|m|m.id==id&&lazy_ours(&m,&view.source)&&protected(&m)){
+            return Err("Lazy kernel mount identity lost".into());
+        }Ok(())
+    };
+    let mut requests=0u64;
+    loop{
+        let mut req=[0u8;20];
+        if !channel_read(&mut input,&mut req,deadline,&check)?{break;}
+        if &req[..4]!=b"MBR1"{return Err("Invalid FUSE request frame".into());}
+        let offset=u64::from_le_bytes(req[4..12].try_into()?);
+        let bytes=u64::from_le_bytes(req[12..20].try_into()?);
+        let data=match cache.read(offset,bytes,deadline,&mut dispatch){
+            Ok(v)=>v,
+            Err(e)=>{let _=channel_write(&mut output,&[1,0,0,0,0,0,0,0],deadline);return Err(e);}
+        };
+        check()?;cache.check()?;
+        let mut header=[0u8;8];header[4..].copy_from_slice(&(data.len() as u32).to_le_bytes());
+        channel_write(&mut output,&header,deadline)?;channel_write(&mut output,&data,deadline)?;
+        requests+=1;
+    }
+    // Drop the channels only after normal unmount: FUSE callbacks have ended.
+    drop(view);drop(input);drop(output);
+    if mounted(&s.output)?.is_some()||identity(&private_dir(&s.output)?)?!=target_id{
+        return Err("Lazy FUSE teardown incomplete".into());
+    }
+    println!("{}",serde_json::json!({"operation":"cloud-lazy-view-v1","requests":requests,"cache_hits":cache.hits,
+        "cache_misses":cache.misses,"cache_evictions":cache.evictions,"remote_modified":false,"whole_object_verified":false}));
+    Ok(())
+}
