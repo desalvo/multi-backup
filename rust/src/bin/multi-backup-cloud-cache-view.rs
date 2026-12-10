@@ -674,6 +674,7 @@ mod linux{
     }
     include!("cloud_cache_lazy/implementation.rs");
     include!("cloud_cache_lazy/discovery.rs");
+    include!("cloud_cache_lazy/reference.rs");
     pub(super) fn run()->Result<()>{
         let args:Vec<_>=std::env::args_os().skip(1).collect();
         let mount=args.len()==4&&args[0]=="mount";
@@ -685,12 +686,14 @@ mod linux{
         let tree=args.len()==3&&args[0]=="lazy-tree";
         let discovery=args.len()==3&&args[0]=="discover";
         let preparation=args.len()==3&&args[0]=="prepare-tree";
-        if !mount&&!assembly&&!eviction&&!acquisition&&!windows&&!lazy&&!tree&&!discovery&&!preparation{return Err("Usage: multi-backup-cloud-cache-view mount MANIFEST SHA256 SECONDS | assemble MANIFEST SHA256 | evict MANIFEST SHA256 | fetch MANIFEST SHA256 | windows MANIFEST SHA256 | lazy-mount MANIFEST SHA256 | lazy-tree MANIFEST SHA256 | discover MANIFEST SHA256 | prepare-tree MANIFEST SHA256".into());}
+        let reference=args.len()==3&&args[0]=="pin-tree";
+        if !mount&&!assembly&&!eviction&&!acquisition&&!windows&&!lazy&&!tree&&!discovery&&!preparation&&!reference{return Err("Usage: multi-backup-cloud-cache-view mount MANIFEST SHA256 SECONDS | assemble MANIFEST SHA256 | evict MANIFEST SHA256 | fetch MANIFEST SHA256 | windows MANIFEST SHA256 | lazy-mount MANIFEST SHA256 | lazy-tree MANIFEST SHA256 | discover MANIFEST SHA256 | prepare-tree MANIFEST SHA256 | pin-tree MANIFEST SHA256".into());}
         let manifest=PathBuf::from(&args[1]);let pin=args[2].to_str().ok_or("Invalid manifest digest")?;
         if !safe_path(&manifest)||manifest.canonicalize()?!=manifest||!digest(pin){return Err("Canonical exact private manifest required".into());}
         let raw=Zeroizing::new(protected_config::read_owner_only(&manifest,1024*1024)?);
         if hex::encode(Sha256::digest(raw.as_slice()))!=pin{return Err("View manifest digest differs".into());}
         if discovery{println!("{}",serde_json::to_string(&discover(&serde_json::from_slice(&raw)?,&manifest)?)?);return Ok(());}
+        if reference{println!("{}",serde_json::to_string(&pin_tree(&serde_json::from_slice(&raw)?,&manifest)?)?);return Ok(());}
         if preparation{println!("{}",serde_json::to_string(&prepare_tree(&serde_json::from_slice(&raw)?)?)?);return Ok(());}
         if tree{return lazy_tree(&serde_json::from_slice(&raw)?,&manifest);}
         if lazy{return lazy_mount(&serde_json::from_slice(&raw)?,&manifest);}
