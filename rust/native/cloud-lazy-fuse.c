@@ -1,0 +1,117 @@
+/* Minimal local libfuse3 transport for the Rust signed-range coordinator.
+ * No cloud credentials, provider operations, network endpoints or file cache.
+ * Single-threaded foreground FUSE; stdin/stdout are a bounded binary channel.
+ */
+#define FUSE_USE_VERSION 31
+#define _FILE_OFFSET_BITS 64
+#include <fuse3/fuse.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <inttypes.h>
+#include <signal.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/prctl.h>
+#include <sys/resource.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#define MAX_READ (1024U * 1024U)
+static char file_path[162];
+static uint64_t file_size;
+static uid_t owner;
+static gid_t group;
+
+static int exact_io(int fd, void *data, size_t size, int writing) {
+    unsigned char *p = data;
+    while (size) {
+        ssize_t n = writing ? write(fd, p, size) : read(fd, p, size);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) return -1;
+        p += n; size -= (size_t)n;
+    }
+    return 0;
+}
+static void put64(unsigned char *p, uint64_t n) {
+    for (unsigned i=0; i<8; ++i) p[i] = (unsigned char)(n >> (8*i));
+}
+static uint32_t get32(const unsigned char *p) {
+    uint32_t n=0; for (unsigned i=0; i<4; ++i) n |= (uint32_t)p[i] << (8*i);
+    return n;
+}
+static int is_file(const char *p) { return !strcmp(p,file_path); }
+static void *init_view(struct fuse_conn_info *conn, struct fuse_config *cfg) {
+    (void)conn;
+    cfg->direct_io=1; cfg->kernel_cache=0; cfg->auto_cache=0;
+    cfg->attr_timeout=0; cfg->entry_timeout=0; cfg->negative_timeout=0;
+    return NULL;
+}
+static int attrs(const char *path, struct stat *st, struct fuse_file_info *fi) {
+    (void)fi; memset(st,0,sizeof(*st));
+    st->st_uid=owner; st->st_gid=group;
+    if (!strcmp(path,"/")) { st->st_mode=S_IFDIR|0500; st->st_nlink=2; return 0; }
+    if (!is_file(path)) return -ENOENT;
+    st->st_mode=S_IFREG|0400; st->st_nlink=1; st->st_size=(off_t)file_size;
+    return 0;
+}
+static int listing(const char *path, void *buf, fuse_fill_dir_t fill,
+                   off_t off, struct fuse_file_info *fi, enum fuse_readdir_flags flags) {
+    (void)off; (void)fi; (void)flags;
+    if (strcmp(path,"/")) return -ENOENT;
+    if (fill(buf,".",NULL,0,0) || fill(buf,"..",NULL,0,0)) return 0;
+    (void)fill(buf,file_path+1,NULL,0,0); return 0;
+}
+static int open_file(const char *path, struct fuse_file_info *fi) {
+    if (!is_file(path)) return -ENOENT;
+    if ((fi->flags&O_ACCMODE)!=O_RDONLY || (fi->flags&(O_TRUNC|O_APPEND|O_CREAT))) return -EROFS;
+    fi->direct_io=1; fi->keep_cache=0; fi->fh=1;
+    return 0;
+}
+static int read_file(const char *path, char *buf, size_t size, off_t off,
+                     struct fuse_file_info *fi) {
+    if (!is_file(path) || !fi || fi->fh!=1) return -EBADF;
+    if (off<0) return -EINVAL;
+    uint64_t pos=(uint64_t)off;
+    if (pos>=file_size || !size) return 0;
+    if (size>MAX_READ) size=MAX_READ;
+    if ((uint64_t)size>file_size-pos) size=(size_t)(file_size-pos);
+    unsigned char req[20]={'M','B','R','1'};
+    put64(req+4,pos); put64(req+12,(uint64_t)size);
+    unsigned char rep[8];
+    if (exact_io(STDOUT_FILENO,req,sizeof(req),1) ||
+        exact_io(STDIN_FILENO,rep,sizeof(rep),0)) return -EIO;
+    if (get32(rep)!=0 || get32(rep+4)!=size) return -EIO;
+    if (exact_io(STDIN_FILENO,buf,size,0)) return -EIO;
+    return (int)size;
+}
+static const struct fuse_operations ops={
+    .init=init_view,.getattr=attrs,.readdir=listing,.open=open_file,.read=read_file
+};
+static int safe_name(const char *s) {
+    size_t n=strlen(s);
+    if (!n || n>160 || !strcmp(s,".") || !strcmp(s,"..")) return 0;
+    for (size_t i=0;i<n;++i) {
+        unsigned char c=(unsigned char)s[i];
+        if (!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='-'||c=='_'||c=='.')) return 0;
+    }
+    return 1;
+}
+int main(int argc,char **argv) {
+    if (argc!=5 || geteuid()==0 || getuid()!=geteuid() || !safe_name(argv[1]) || argv[3][0]!='/') return 2;
+    if (strncmp(argv[4],"mb-cloud-lazy-",14) || !safe_name(argv[4])) return 2;
+    char *end=NULL; errno=0;
+    uintmax_t n=strtoumax(argv[2],&end,10);
+    if (errno || !end || *end || !n || n>UINT64_C(17592186044416)) return 2;
+    struct rlimit lim={0,0};
+    if (setrlimit(RLIMIT_CORE,&lim) || prctl(PR_SET_DUMPABLE,0,0,0,0)) return 2;
+    signal(SIGPIPE,SIG_IGN);
+    owner=geteuid(); group=getegid(); file_size=(uint64_t)n;
+    snprintf(file_path,sizeof(file_path),"/%s",argv[1]);
+    char options[256];
+    int written=snprintf(options,sizeof(options),"ro,nodev,nosuid,noexec,default_permissions,fsname=%s,subtype=mb-cloud-lazy",argv[4]);
+    if (written<0 || (size_t)written>=sizeof(options)) return 2;
+    char *args[]={argv[0],"-f","-s","-o",options,argv[3],NULL};
+    return fuse_main(6,args,&ops,NULL);
+}
