@@ -138,7 +138,145 @@ struct DiscoverySummary{
     raw:Zeroizing<Vec<u8>>,sha:String,
 }
 #[derive(Default)]
-struct BuilderEntry{path:String,profile:String,profile_sha:String,cache:String,reference:String,whole_sha:String}
+struct BuilderEntry{path:String,profile:String,profile_sha:String,cache:String,reference:String,whole_sha:String,
+    config:String,config_sha:String,cache_mib:u64,cache_files:u64,provision_confirmed:bool}
+#[derive(Clone,Copy)]
+enum ProvisionAction{Cache,Profile}
+fn cache_proof(path:&Path)->Result<()>{
+    let swaps=fs::read_to_string("/proc/swaps").map_err(|_|"Impossibile verificare swap")?;
+    let mut lines=swaps.lines();
+    if !lines.next().is_some_and(|s|s.starts_with("Filename"))||lines.any(|s|!s.trim().is_empty()){
+        return Err("Cache RAM: swap attivo o stato non verificabile".into());
+    }
+    let mut cmd=Command::new("/usr/bin/findmnt");
+    cmd.env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C").args(["-n","-T"]).arg(path).args(["-o","FSTYPE,OPTIONS"]);
+    let raw=multi_backup_core::operation_timeout::capture(cmd,5,8192).map_err(|_|"Filesystem RAM non verificabile")?;
+    let mut fields=std::str::from_utf8(&raw).map_err(|_|"Risposta findmnt non valida")?.split_whitespace();
+    let kind=fields.next().ok_or("Filesystem RAM mancante")?;
+    let opts=fields.next().ok_or("Opzioni filesystem RAM mancanti")?;
+    if fields.next().is_some()||!(kind=="ramfs"||kind=="tmpfs"&&opts.split(',').any(|s|s=="noswap")){
+        return Err("Serve un ramfs o tmpfs noswap già predisposto dall'amministratore".into());
+    }
+    Ok(())
+}
+fn private_directory(path:&Path)->Result<fs::File>{
+    if path.canonicalize().map_err(|_|"Directory privata non disponibile")?!=path{return Err("Directory non canonica".into());}
+    let f=OpenOptions::new().read(true).custom_flags(libc::O_DIRECTORY|libc::O_NOFOLLOW|libc::O_CLOEXEC)
+        .open(path).map_err(|_|"Directory privata non apribile")?;
+    let m=f.metadata().map_err(|_|"Metadati directory mancanti")?;
+    if !m.is_dir()||m.uid()!=unsafe{libc::geteuid()}||m.mode()&0o077!=0{
+        return Err("Directory di proprietà dell'utente, senza permessi di gruppo/altri, richiesta".into());
+    }
+    Ok(f)
+}
+fn verify_empty_cache(path:&Path,proof:impl Fn(&Path)->Result<()>)->Result<()>{
+    let dir=private_directory(path)?;
+    let parent=path.parent().ok_or("Directory padre cache mancante")?;
+    let _parent=private_directory(parent)?;
+    let m=dir.metadata().map_err(|_|"Identità cache non disponibile")?;
+    proof(path)?;
+    let anchor=PathBuf::from(format!("/proc/self/fd/{}",dir.as_raw_fd()));
+    if fs::read_dir(&anchor).map_err(|_|"Cache non leggibile")?.next().is_some(){
+        return Err("Cache non vuota: ispezionare e svuotare manualmente secondo policy".into());
+    }
+    if !fs::symlink_metadata(path).is_ok_and(|v|same_dir(&m,&v)&&v.uid()==m.uid()&&v.mode()&0o077==0)||
+        path.canonicalize().ok().as_deref()!=Some(path){return Err("Identità cache cambiata".into());}
+    Ok(())
+}
+fn create_cache(path:&str,proof:impl Fn(&Path)->Result<()>)->Result<()>{
+    if !plan_path(path){return Err("Percorso assoluto cache non valido".into());}
+    let path=Path::new(path);let parent=path.parent().ok_or("Directory padre cache mancante")?;
+    let name=path.file_name().ok_or("Nome cache mancante")?;
+    let dir=private_directory(parent)?;
+    let meta=dir.metadata().map_err(|_|"Identità directory padre non disponibile")?;
+    proof(parent)?;
+    let unchanged=||fs::symlink_metadata(parent).is_ok_and(|m|same_dir(&meta,&m)&&m.uid()==meta.uid()&&m.mode()&0o077==0)
+        &&parent.canonicalize().ok().as_deref()==Some(parent);
+    if !unchanged(){return Err("Directory padre cache cambiata".into());}
+    use std::os::unix::ffi::OsStrExt;
+    let name=std::ffi::CString::new(name.as_bytes()).map_err(|_|"Nome cache non valido")?;
+    if unsafe{libc::mkdirat(dir.as_raw_fd(),name.as_ptr(),0o700)}!=0{
+        return Err("Creazione rifiutata: cache esistente o directory non scrivibile".into());
+    }
+    if !unchanged()||verify_empty_cache(path,&proof).is_err(){
+        return Err("Directory creata, ma verifica finale non confermata: ispezionare localmente".into());
+    }
+    Ok(())
+}
+fn config_scope(cfg:&serde_json::Value,cat:&serde_json::Value,parent:&str)->Result<String>{
+    if !cfg.as_object().is_some_and(|v|v.keys().all(|k|matches!(k.as_str(),"provider"|"principal_id"|"parent_id"|"drive_id"|"token_file")))||
+        cfg["provider"]!=cat["provider"]||cfg["principal_id"]!=cat["principal_id"]||
+        cfg["drive_id"]!=cat["drive_id"]||cfg["parent_id"].as_str()!=Some(parent){
+        return Err("Configurazione RAM non corrispondente a provider/account/drive/cartella del catalogo".into());
+    }
+    cfg["token_file"].as_str().filter(|s|plan_path(s)).map(str::to_owned).ok_or("Percorso token privato non valido".into())
+}
+fn check_token_path(token:&str)->Result<()>{
+    let p=Path::new(token);
+    if p.canonicalize().ok().as_deref()!=Some(p){return Err("Percorso token non canonico".into());}
+    let m=fs::symlink_metadata(p).map_err(|_|"File token privato non disponibile")?;
+    if !m.is_file()||m.uid()!=unsafe{libc::geteuid()}||m.mode()&0o077!=0||m.nlink()!=1||m.len()==0||m.len()>16384{
+        return Err("Token deve essere un file privato regolare e limitato".into());
+    }
+    // Metadata only. The desktop never reads the token or calls a provider.
+    Ok(())
+}
+fn profile_value(e:&BuilderEntry,cat:&serde_json::Value,config:&serde_json::Value,parent:&str,chunk:u64)->Result<serde_json::Value>{
+    if ![&e.profile,&e.cache,&e.config].iter().all(|p|plan_path(p))||
+        Path::new(&e.profile).extension().and_then(|s|s.to_str())!=Some("json")||
+        !digest(&e.config_sha)||!(1..=512).contains(&e.cache_mib)||!(1..=4096).contains(&e.cache_files)||
+        e.cache_mib*1024*1024<chunk||e.profile==e.config{
+        return Err("Profilo RAM: percorso, digest config e budget validi richiesti".into());
+    }
+    let token=config_scope(config,cat,parent)?;
+    if token==e.profile||token==e.config||[e.profile.as_str(),e.config.as_str(),token.as_str()].iter().any(|p|!plan_disjoint(p,&e.cache)){
+        return Err("Profilo, configurazione e token devono essere distinti e fuori dalla cache".into());
+    }
+    Ok(serde_json::json!({"provider":cat["provider"],"access":"ram-read","config":e.config,
+        "config_sha256":e.config_sha,"ram_stage":e.cache,"max_cache_bytes":e.cache_mib*1024*1024,
+        "max_cache_files":e.cache_files}))
+}
+fn provision_entry(b:&PlanBuilder,r:&DiscoverySummary,index:usize,action:ProvisionAction)->Result<Option<String>>{
+    if unsafe{libc::geteuid()}==0||unsafe{libc::getuid()}!=unsafe{libc::geteuid()}{return Err("Utente locale non-root richiesto".into());}
+    let e=b.selected.get(&index).ok_or("File non selezionato")?;
+    let row=r.rows.get(index).ok_or("File non presente")?;
+    let parent=r.folder_ids.get(row.folder).ok_or("Cartella non presente")?;
+    if row.kind!="file"||!plan_path(&e.cache)||!plan_path(&b.mount)||
+        !plan_disjoint(&e.cache,&b.mount)||!plan_disjoint(&e.cache,&b.catalog)||
+        !plan_disjoint(&e.cache,&b.policy)||!plan_disjoint(&e.cache,&b.module_root){
+        return Err("Cache distinta da mount, catalogo e autorità richiesta".into());
+    }
+    // Protect all currently selected authority and reference paths, not only this row.
+    for (&i,other) in &b.selected{
+        if i!=index&&!other.cache.is_empty()&&!plan_disjoint(&other.cache,&e.cache){
+            return Err("Cache sovrapposta a un altro file selezionato".into());
+        }
+        for p in [&other.profile,&other.config,&other.reference]{
+            if !p.is_empty()&&!plan_disjoint(p,&e.cache){return Err("Cache sovrapposta a profilo, configurazione o reference".into());}
+        }
+    }
+    match action{
+        ProvisionAction::Cache=>{create_cache(&e.cache,cache_proof)?;Ok(None)},
+        ProvisionAction::Profile=>{
+            if !plan_path(&e.profile)||!plan_path(&e.config){return Err("Percorsi profilo e configurazione richiesti".into());}
+            let cat:serde_json::Value=serde_json::from_slice(&r.raw).map_err(|_|"Catalogo non valido")?;
+            private_json(&b.catalog,&r.sha,1024*1024+1)?;
+            let cfg=private_json(&e.config,&e.config_sha,16384)?;
+            let v=profile_value(e,&cat,&cfg,parent,b.segment_mib*1024*1024)?;
+            let token=config_scope(&cfg,&cat,parent)?;
+            check_token_path(&token)?;
+            for area in b.selected.values().map(|x|x.cache.as_str()).filter(|x|!x.is_empty()).chain(std::iter::once(b.mount.as_str())){
+                if [e.profile.as_str(),e.config.as_str(),token.as_str()].iter().any(|p|!plan_disjoint(p,area)){
+                    return Err("Autorità RAM sovrapposta a una cache o mount".into());
+                }
+            }
+            verify_empty_cache(Path::new(&e.cache),cache_proof)?;
+            let raw=Zeroizing::new(serde_json::to_vec(&v).map_err(|_|"Serializzazione profilo fallita")?);
+            let sha=catalog_sha(&raw);export_catalog(&e.profile,&raw,&sha)?;
+            Ok(Some(sha))
+        }
+    }
+}
 struct PlanPreview{raw:Zeroizing<Vec<u8>>,sha:String,count:usize,segments:u64}
 struct PlanBuilder{
     selected:BTreeMap<usize,BuilderEntry>,catalog:String,module_root:String,policy:String,mount:String,
@@ -245,7 +383,7 @@ impl PlanBuilder{
     fn toggle(&mut self,i:usize,row:&CatalogRow){
         if self.selected.remove(&i).is_none()&&self.selected.len()<32&&row.kind=="file"&&row.bytes.is_some_and(|n|n>0){
             let path=if relative_name(&row.name)&&plan_component(&row.name){row.name.clone()}else{format!("file-{i:04}")};
-            self.selected.insert(i,BuilderEntry{path,..Default::default()});
+            self.selected.insert(i,BuilderEntry{path,cache_mib:64,cache_files:128,..Default::default()});
         }
         self.invalidate();
     }
@@ -264,7 +402,7 @@ impl PlanBuilder{
             ui.label("Hashing (s)");changed|=ui.add(egui::DragValue::new(&mut self.hash_seconds).range(1..=1800)).changed();
             ui.label("Segmento (MiB)");changed|=ui.add(egui::DragValue::new(&mut self.segment_mib).range(1..=8)).changed();
         });
-        let mut remove=None;
+        let mut remove=None;let mut provision=None;
         for (&i,e) in &mut self.selected{
             let Some(row)=r.rows.get(i) else{continue};
             ui.push_id(("pin-builder-entry",i),|ui|{
@@ -274,12 +412,45 @@ impl PlanBuilder{
                         ("File reference indipendente",&mut e.reference),("SHA-256 completo indipendente",&mut e.whole_sha)]{
                         ui.label(label);changed|=ui.text_edit_singleline(value).changed();
                     }
+                    ui.collapsing("Predisponi cache e profilo RAM (locale)",|ui|{
+                        ui.small("Usa una configurazione privata di lettura già approvata per questa cartella. Non inserire credenziali nella GUI.");
+                        ui.label("Configurazione provider privata (JSON assoluto):");
+                        changed|=ui.text_edit_singleline(&mut e.config).changed();
+                        ui.label("SHA-256 indipendente configurazione:");
+                        changed|=ui.text_edit_singleline(&mut e.config_sha).changed();
+                        ui.horizontal_wrapped(|ui|{
+                            ui.label("Cache MiB");changed|=ui.add(egui::DragValue::new(&mut e.cache_mib).range(1..=512)).changed();
+                            ui.label("File cache");changed|=ui.add(egui::DragValue::new(&mut e.cache_files).range(1..=4096)).changed();
+                        });
+                        ui.checkbox(&mut e.provision_confirmed,"Confermo la sola creazione locale, senza nuove autorizzazioni o sovrascrittura");
+                        if ui.add_enabled(e.provision_confirmed,egui::Button::new("Crea nuova cache RAM privata")).clicked(){
+                            provision=Some((i,ProvisionAction::Cache));
+                        }
+                        if ui.add_enabled(e.provision_confirmed,egui::Button::new("Crea nuovo profilo RAM privato")).clicked(){
+                            provision=Some((i,ProvisionAction::Profile));
+                        }
+                    });
                     if ui.button("Rimuovi file").clicked(){remove=Some(i);}
                 });
             });
         }
         if let Some(i)=remove{self.selected.remove(&i);changed=true;}
-        if changed{self.invalidate();}
+        if changed{self.invalidate();for e in self.selected.values_mut(){e.provision_confirmed=false;}}
+        if let Some((i,action))=provision{
+            let confirmed=self.selected.get(&i).is_some_and(|e|e.provision_confirmed);
+            if let Some(e)=self.selected.get_mut(&i){e.provision_confirmed=false;}
+            if confirmed&&!changed{
+                self.invalidate();
+                match provision_entry(self,r,i,action){
+                    Ok(Some(sha))=>{
+                        if let Some(e)=self.selected.get_mut(&i){e.profile_sha=sha;}
+                        *status="Profilo RAM privato creato e verificato; SHA-256 inserito. Nessun accesso remoto.".into();
+                    },
+                    Ok(None)=>*status="Cache RAM privata creata e verificata. Nessun mount avviato.".into(),
+                    Err(e)=>*status=e,
+                }
+            }
+        }
         ui.small("Le reference e i digest completi devono essere forniti indipendentemente dal provider. Nessun contenuto remoto viene scaricato.");
         if ui.button("Verifica e genera anteprima piano").clicked(){
             self.invalidate();
@@ -935,6 +1106,36 @@ mod tests{
             thread::sleep(Duration::from_millis(10));
         }
     }
+    #[test]fn ram_profile_is_bound_to_exact_config_and_cache(){
+        let cat=serde_json::json!({"provider":"box","principal_id":"12","drive_id":null});
+        let mut cfg=serde_json::json!({"provider":"box","principal_id":"12","drive_id":null,"parent_id":"34","token_file":"/private/token"});
+        let mut e=BuilderEntry{profile:"/private/profile.json".into(),config:"/private/config.json".into(),
+            config_sha:"a".repeat(64),cache:"/ram/one".into(),cache_mib:64,cache_files:128,..Default::default()};
+        let p=profile_value(&e,&cat,&cfg,"34",8*1024*1024).unwrap();
+        assert_eq!(p["access"],"ram-read");assert_eq!(p["config_sha256"],e.config_sha);
+        assert_eq!(p["max_cache_bytes"],64*1024*1024);
+        cfg["parent_id"]="other".into();assert!(profile_value(&e,&cat,&cfg,"34",1).is_err());
+        cfg["parent_id"]="34".into();cfg["token_file"]="/ram/one/token".into();
+        assert!(profile_value(&e,&cat,&cfg,"34",1).is_err());
+        cfg["token_file"]="/private/token".into();e.cache_mib=1;
+        assert!(profile_value(&e,&cat,&cfg,"34",8*1024*1024).is_err());
+    }
+    #[test]fn cache_creation_is_private_create_only_and_proof_gated(){
+        use std::os::unix::fs::PermissionsExt;
+        let temp=tempfile::tempdir().unwrap();let root=temp.path().canonicalize().unwrap();
+        fs::set_permissions(&root,fs::Permissions::from_mode(0o700)).unwrap();
+        let path=root.join("cache");
+        assert!(create_cache(path.to_str().unwrap(),|_|Err("no RAM proof".into())).is_err());
+        assert!(!path.exists());
+        assert!(create_cache(path.to_str().unwrap(),|_|Ok(())).is_ok());
+        assert_eq!(fs::metadata(&path).unwrap().mode()&0o777,0o700);
+        assert!(create_cache(path.to_str().unwrap(),|_|Ok(())).is_err());
+        fs::write(path.join("existing"),b"do not delete").unwrap();
+        assert!(verify_empty_cache(&path,|_|Ok(())).is_err());
+        assert_eq!(fs::read(path.join("existing")).unwrap(),b"do not delete");
+        let link=root.join("link");std::os::unix::fs::symlink(&path,&link).unwrap();
+        assert!(create_cache(link.to_str().unwrap(),|_|Ok(())).is_err());
+    }
     #[test]fn guided_plan_preserves_catalog_identity_and_rejects_aliases(){
         let b=Bundle{bin:"/usr/bin".into(),pins:BTreeMap::from([(NAMES[1].into(),"f".repeat(64))])};
         let raw=Zeroizing::new(serde_json::to_vec(&serde_json::json!({"schema":1,"operation":"cloud-discovery-v1",
@@ -946,7 +1147,7 @@ mod tests{
         let mut p=PlanBuilder{catalog:"/private/catalog.json".into(),module_root:"/private/modules".into(),policy:"/private/policy".into(),
             mount:"/private/mount".into(),..Default::default()};
         let entry=|path:&str,cache:&str,reference:&str|BuilderEntry{path:path.into(),profile:"/private/profile".into(),
-            profile_sha:"b".repeat(64),cache:cache.into(),reference:reference.into(),whole_sha:"c".repeat(64)};
+            profile_sha:"b".repeat(64),cache:cache.into(),reference:reference.into(),whole_sha:"c".repeat(64),..Default::default()};
         p.selected.insert(0,entry("report","/ram/one","/private/reference"));
         let (v,n)=plan_value(&p,&r,&b).unwrap();assert_eq!(n,1);
         assert_eq!(v["tree"]["files"][0]["scope"]["id"],"one");

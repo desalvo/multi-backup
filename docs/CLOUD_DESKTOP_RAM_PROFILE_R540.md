@@ -1,0 +1,17 @@
+# Native Linux private RAM profile and cache provisioning — r540 candidate
+
+## English
+
+The catalog-guided pin-tree builder now exposes two separately confirmed local actions per selected file. The cache action creates one new owner-private directory (0700), beneath an existing canonical owner-private parent on administrator-provisioned ramfs or tmpfs with noswap. The desktop checks /proc/swaps and runs the fixed bounded /usr/bin/findmnt probe before creation and again verifies the empty cache after creation. It never mounts filesystems, enables/disables swap, invokes sudo, creates ancestor directories, deletes existing cache contents or overwrites an existing path. A failure after creation is reported as uncertain; inspect the directory manually.
+
+The profile action requires a pre-existing independently pinned private **read** configuration for the exact catalog provider, account, drive and folder. It checks the config digest, token file path/metadata only (never token bytes), separation from caches and mountpoint, and an empty verified RAM cache. Choose 1–512 MiB and 1–4096 cache entries, sufficient for the selected segment size. A new owner-private JSON ram-read profile is written without overwrite, verified by SHA-256 readback, and its digest is filled into the builder. The locally generated profile does not approve or install a signed module or grant provider credentials, scheduler access or mount permission. The operator must ensure the existing token is appropriately read-only and independently authorized; the signed plugin still validates actual scope and token at runtime. No new remote request is performed by either action. Partial creation does not trigger automatic cleanup. The bounded filesystem probe and local file publication currently execute in the desktop UI handler; they can delay rendering, and no asynchronous provisioning claim is made.
+
+Existing profile/manual path workflows remain supported. These actions need a separately prepared private RAM filesystem and mountpoint. Real RAM/FUSE and account tests remain required. No qualification promotion.
+
+## Italiano
+
+Il generatore guidato consente due azioni locali, da confermare separatamente per ogni file. La prima crea una nuova directory cache privata (0700), sotto una directory padre privata canonica su ramfs o tmpfs noswap già predisposto. Verifica assenza di swap e filesystem prima e dopo la creazione. Non monta filesystem, non modifica lo swap, non usa sudo, non crea antenati e non cancella cache esistenti. Se la verifica finale fallisce, controllare manualmente la directory.
+
+La seconda richiede una configurazione privata di lettura già autorizzata, con SHA-256 indipendente, coerente con provider, account, drive e cartella del catalogo. Controlla esclusivamente percorso e metadati del token, non il suo contenuto; verifica cache vuota, separazione dei percorsi e budget da 1–512 MiB e 1–4096 file. Crea il nuovo profilo JSON ram-read privato senza sovrascrittura, ne verifica il digest e lo inserisce nel generatore. Non concede autorizzazioni nuove, non installa moduli, non scarica dati remoti. La natura di sola lettura del token resta responsabilità dell'operatore; il plugin firmato ripete i controlli durante l'esecuzione. Le azioni locali sono sincrone e possono ritardare il rendering; nessun cleanup automatico.
+
+Restano necessari filesystem RAM e mountpoint predisposti, collaudo reale e qualificazione provider. Nessuna promozione produttiva.
