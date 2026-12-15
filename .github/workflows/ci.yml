@@ -61,9 +61,16 @@ jobs:
     with:
       full_suite: true
 
+  cloud-ram-fuse-contract:
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.action == 'ready_for_review' ||
+      github.event.label.name == 'full-ci'
+    uses: ./.github/workflows/cloud-ram-fuse-lab.yml
+
   production-gate:
     name: Production Gate - tests, security and release policy
-    needs: [mandatory-security-scan, clustered-vault-contract, signed-module-contract, signed-candidate-lifecycle, release-notification-contract, san-volume-contract, operational-documentation]
+    needs: [mandatory-security-scan, clustered-vault-contract, signed-module-contract, signed-candidate-lifecycle, release-notification-contract, san-volume-contract, operational-documentation, cloud-ram-fuse-contract]
     if: >-
       needs.mandatory-security-scan.result == 'success' &&
       needs.clustered-vault-contract.result == 'success' &&
@@ -72,6 +79,7 @@ jobs:
       needs.san-volume-contract.result == 'success' &&
       needs.release-notification-contract.result == 'success' &&
       needs.operational-documentation.result == 'success' &&
+      needs.cloud-ram-fuse-contract.result == 'success' &&
       (github.event_name != 'pull_request' ||
       github.event.action == 'ready_for_review' ||
       github.event.label.name == 'full-ci')
@@ -317,7 +325,7 @@ jobs:
       - name: Install native windowing, crypto and provider helper dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y xvfb xauth pkg-config libx11-dev libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libegl1-mesa-dev libgl1-mesa-dev libgl1-mesa-dri age gh git-lfs
+          sudo apt-get install -y xvfb xauth pkg-config libx11-dev libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libegl1-mesa-dev libgl1-mesa-dev libgl1-mesa-dri age gh git-lfs libfuse3-dev fuse3
       - name: Replace third-party banners with original local art
         run: |
           python -m pip install 'Pillow>=13,<14'
@@ -333,6 +341,13 @@ jobs:
           mkdir -p dist-rust-linux/bin
           cp rust-desktop/target/release/multi-backup-desktop dist-rust-linux/MultiBackupRust
           cp rust/target/release/multi-backup-native dist-rust-linux/bin/
+          cloud_stage=$(mktemp -d)
+          bash scripts/stage-cloud-view-linux.sh "$cloud_stage"
+          cp "$cloud_stage"/usr/bin/* dist-rust-linux/bin/
+          mkdir -p dist-rust-linux/share/multi-backup/cloud-view
+          cp "$cloud_stage"/usr/share/multi-backup/cloud-view/SHA256SUMS dist-rust-linux/share/multi-backup/cloud-view/
+          (cd dist-rust-linux/bin && sha256sum -c ../share/multi-backup/cloud-view/SHA256SUMS)
+          rm -rf "$cloud_stage"
           for helper in age age-keygen gh git-lfs; do
             cp -L "$(command -v "$helper")" "dist-rust-linux/bin/$helper"
           done
@@ -430,7 +445,7 @@ jobs:
           dnf config-manager --set-enabled crb || dnf config-manager --set-enabled powertools || true
           # Minimal EL9 images include curl-minimal; installing the full curl
           # package conflicts with it and fails the otherwise valid RPM job.
-          dnf install -y rpm-build gcc gcc-c++ make findutils tar gzip git pkgconf-pkg-config             libX11-devel libXi-devel libXcursor-devel libXrandr-devel libXinerama-devel             libxkbcommon-devel wayland-devel mesa-libGL-devel
+          dnf install -y rpm-build cpio gcc gcc-c++ make findutils tar gzip git pkgconf-pkg-config             libX11-devel libXi-devel libXcursor-devel libXrandr-devel libXinerama-devel             libxkbcommon-devel wayland-devel mesa-libGL-devel fuse3-devel fuse3
           command -v curl >/dev/null || dnf install -y curl-minimal
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
           source "$HOME/.cargo/env"
@@ -442,6 +457,11 @@ jobs:
           mkdir -p "$HOME/rpmbuild/"{BUILD,RPMS,SOURCES,SPECS,SRPMS} packages
           cp rust-desktop/target/release/multi-backup-desktop "$HOME/rpmbuild/SOURCES/MultiBackupRust"
           cp rust/target/release/multi-backup-native "$HOME/rpmbuild/SOURCES/"
+          cloud_stage=$(mktemp -d)
+          bash scripts/stage-cloud-view-linux.sh "$cloud_stage"
+          cp "$cloud_stage"/usr/bin/* "$HOME/rpmbuild/SOURCES/"
+          cp "$cloud_stage"/usr/share/multi-backup/cloud-view/SHA256SUMS "$HOME/rpmbuild/SOURCES/cloud-view-SHA256SUMS"
+          rm -rf "$cloud_stage"
           cp LICENSE packaging/linux/multi-backup-rust.desktop "$HOME/rpmbuild/SOURCES/"
           cp assets/icon-256.png "$HOME/rpmbuild/SOURCES/multi-backup.png"
           rpmbuild -bb packaging/linux/multi-backup-rust.spec --define "_topdir $HOME/rpmbuild"
@@ -451,6 +471,12 @@ jobs:
             rpm -qp --queryformat '%{NAME} %{VERSION} %{ARCH}\n' "packages/$filename"
             test "$(rpm -qp --queryformat '%{NAME}' "packages/$filename")" = multi-backup-rust
             ! rpm -qp --requires "packages/$filename" | grep -Ei 'python|pyinstaller|tkinter'
+            extracted=$(mktemp -d)
+            (cd "$extracted" && rpm2cpio "$GITHUB_WORKSPACE/packages/$filename" | cpio -idm --quiet)
+            (cd "$extracted/usr/bin" && sha256sum -c "$extracted/usr/share/multi-backup/cloud-view/SHA256SUMS")
+            test "$("$extracted/usr/bin/multi-backup-cloud-cache-view" --protocol-version)" = MBR2
+            test "$("$extracted/usr/bin/multi-backup-cloud-lazy-fuse" --protocol-version)" = MBR2
+            rm -rf "$extracted"
           done < <(find "$HOME/rpmbuild/RPMS" -type f -name '*.rpm' | sort)
           test -n "$(find packages -name '*.rpm' -print -quit)"
           sha256sum packages/*.rpm > packages/checksums.txt
@@ -486,7 +512,7 @@ jobs:
           apt-get install -y --no-install-recommends ca-certificates curl git git-lfs gh age \
             build-essential pkg-config dpkg-dev file libx11-dev libxi-dev libxcursor-dev \
             libxrandr-dev libxinerama-dev libxkbcommon-dev libwayland-dev \
-            libegl1-mesa-dev libgl1-mesa-dev libasound2-dev libgtk-3-dev libssl-dev
+            libegl1-mesa-dev libgl1-mesa-dev libasound2-dev libgtk-3-dev libssl-dev libfuse3-dev fuse3
           curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
       - name: Build and install native Debian package
         shell: bash
@@ -500,6 +526,9 @@ jobs:
           apt-get install -y ./packages/*.deb
           multi-backup-native --version
           multi-backup-rust --self-test
+          (cd /usr/bin && sha256sum -c /usr/share/multi-backup/cloud-view/SHA256SUMS)
+          test "$(multi-backup-cloud-cache-view --protocol-version)" = MBR2
+          test "$(multi-backup-cloud-lazy-fuse --protocol-version)" = MBR2
       - uses: actions/upload-artifact@v4
         with:
           name: rust-only-debian-${{ matrix.version }}-${{ matrix.arch }}-deb-preview
