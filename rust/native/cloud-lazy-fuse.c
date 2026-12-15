@@ -139,6 +139,7 @@ static int safe_path(const char *s) {
     } return 1;
 }
 int main(int argc,char **argv) {
+    if (argc==2 && !strcmp(argv[1],"--protocol-version")) { puts("MBR2"); return 0; }
     if (argc<5 || argc>3+2*MAX_FILES || (argc-3)%2 || geteuid()==0 || getuid()!=geteuid() || argv[1][0]!='/') return 2;
     if (strncmp(argv[2],"mb-cloud-lazy-",14) || !safe_name(argv[2])) return 2;
     file_count=(unsigned)(argc-3)/2;
