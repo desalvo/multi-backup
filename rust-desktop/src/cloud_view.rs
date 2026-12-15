@@ -1,11 +1,12 @@
 //! Local Linux desktop launcher for the packaged signed cloud view.
 //! No provider code, credential persistence, arbitrary command or service grant.
 use eframe::egui;
-use std::{collections::BTreeMap,fs::{self,OpenOptions},io::{self,Read},
+use std::{collections::BTreeMap,fs::{self,OpenOptions},io::{self,Read,Write},
     os::{fd::AsRawFd,unix::{fs::{MetadataExt,OpenOptionsExt},process::CommandExt}},
     path::{Path,PathBuf},process::{Command,Stdio},sync::mpsc::{self,Receiver,Sender},
     thread,time::{Duration,Instant}};
 use zeroize::Zeroizing;
+use sha2::{Digest,Sha256};
 type Result<T>=std::result::Result<T,String>;
 const NAMES:[&str;3]=["multi-backup-cloud-cache-view","multi-backup-cloud-lazy-fuse","multi-backup-plugin-host"];
 fn digest(s:&str)->bool{s.len()==64&&s.bytes().all(|c|c.is_ascii_digit()||matches!(c,b'a'..=b'f'))}
@@ -131,9 +132,63 @@ fn discovery_review_value(v:&serde_json::Value,b:&Bundle,manifest:PathBuf,sha:St
     Ok(DiscoveryReview{manifest,sha,provider:provider.into(),principal:v["principal_id"].clone(),
         drive:v["drive_id"].clone(),module:module.into(),folders,seconds})
 }
-#[derive(Debug)]
-struct DiscoverySummary{folders:usize,items:usize,excluded:u64,preview:Vec<String>}
+struct CatalogRow{folder:usize,kind:String,name:String,id:String,version:Option<String>,bytes:Option<u64>}
+struct DiscoverySummary{
+    folders:usize,items:usize,excluded:u64,rows:Vec<CatalogRow>,folder_ids:Vec<String>,
+    raw:Zeroizing<Vec<u8>>,sha:String,
+}
+fn catalog_sha(raw:&[u8])->String{format!("{:x}",Sha256::digest(raw))}
+fn same_dir(a:&fs::Metadata,b:&fs::Metadata)->bool{a.dev()==b.dev()&&a.ino()==b.ino()&&b.is_dir()}
+fn export_catalog(destination:&str,raw:&[u8],sha:&str)->Result<()>{
+    if !safe_path(destination)||raw.is_empty()||raw.len()>1024*1024+1||!digest(sha)||catalog_sha(raw)!=sha{
+        return Err("Percorso assoluto e catalogo esatto richiesti".into());
+    }
+    let path=Path::new(destination);
+    if path.extension().and_then(|x|x.to_str())!=Some("json"){return Err("Destinazione .json richiesta".into());}
+    let parent=path.parent().ok_or("Directory catalogo mancante")?;
+    let name=path.file_name().ok_or("Nome catalogo mancante")?;
+    if parent.canonicalize().map_err(|_|"Directory catalogo non disponibile")?!=parent{
+        return Err("Directory catalogo non canonica".into());
+    }
+    let dir=OpenOptions::new().read(true).custom_flags(libc::O_DIRECTORY|libc::O_NOFOLLOW|libc::O_CLOEXEC)
+        .open(parent).map_err(|_|"Directory catalogo non disponibile")?;
+    let meta=dir.metadata().map_err(|_|"Metadati directory mancanti")?;
+    if !meta.is_dir()||meta.uid()!=unsafe{libc::geteuid()}||meta.mode()&0o077!=0{
+        return Err("La directory del catalogo deve appartenere all'utente ed essere privata (0700)".into());
+    }
+    // Hold the original directory descriptor through the whole publication.
+    let anchor=PathBuf::from(format!("/proc/self/fd/{}",dir.as_raw_fd()));
+    let target=anchor.join(name);
+    let unchanged=||fs::symlink_metadata(parent).is_ok_and(|m|same_dir(&meta,&m)&&m.uid()==meta.uid()&&m.mode()&0o077==0)
+        &&parent.canonicalize().is_ok_and(|p|p==parent);
+    if !unchanged(){return Err("Directory catalogo cambiata".into());}
+    let mut tmp=tempfile::Builder::new().prefix(".mb-catalog-").tempfile_in(&anchor)
+        .map_err(|_|"Creazione catalogo temporaneo fallita")?;
+    use std::os::unix::fs::PermissionsExt;
+    tmp.as_file().set_permissions(fs::Permissions::from_mode(0o600)).map_err(|_|"Permessi catalogo non impostabili")?;
+    tmp.write_all(raw).and_then(|_|tmp.as_file().sync_all()).map_err(|_|"Scrittura catalogo fallita")?;
+    if !unchanged(){return Err("Directory catalogo cambiata prima della pubblicazione".into());}
+    // No overwrite, including symlinks or an existing file created concurrently.
+    let published=tmp.persist_noclobber(&target).map_err(|_|"Pubblicazione rifiutata: destinazione esistente o non disponibile")?;
+    let verified=(||->Result<()>{
+        dir.sync_all().map_err(|_|"Sincronizzazione directory fallita")?;
+        let f=OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW|libc::O_NONBLOCK|libc::O_CLOEXEC)
+            .open(&target).map_err(|_|"Catalogo pubblicato non rileggibile")?;
+        let m=f.metadata().map_err(|_|"Metadati catalogo non disponibili")?;
+        let p=published.metadata().map_err(|_|"Identità catalogo non disponibile")?;
+        if !unchanged()||!m.is_file()||m.uid()!=meta.uid()||m.mode()&0o777!=0o600||
+            m.nlink()!=1||m.dev()!=p.dev()||m.ino()!=p.ino()||m.len()!=raw.len() as u64{
+            return Err("Identità catalogo pubblicato non valida".into());
+        }
+        multi_backup_core::https_object::pinned_copy(f,io::sink(),raw.len() as u64,sha)
+            .map_err(|_|"Rilettura catalogo non corrispondente")?;
+        Ok(())
+    })();
+    verified.map_err(|_|"Pubblicazione avvenuta ma verifica finale non confermata: controllare il file localmente".into())
+}
+
 fn discovery_receipt(r:&DiscoveryReview,raw:&[u8])->Result<DiscoverySummary>{
+    if raw.is_empty()||raw.len()>1024*1024+1{return Err("Ricevuta discovery oltre il limite".into());}
     let v:serde_json::Value=serde_json::from_slice(raw).map_err(|_|"Ricevuta discovery non valida")?;
     if v["schema"]!=1||v["operation"]!="cloud-discovery-v1"||v["provider"]!=r.provider||
         v["principal_id"]!=r.principal||v["drive_id"]!=r.drive||v["module_sha256"]!=r.module||
@@ -141,8 +196,10 @@ fn discovery_receipt(r:&DiscoveryReview,raw:&[u8])->Result<DiscoverySummary>{
         return Err("Ricevuta discovery non coerente con lo scope approvato".into());
     }
     let fs=v["folders"].as_array().filter(|x|x.len()==r.folders.len()).ok_or("Cartelle ricevuta discovery non coerenti")?;
-    let mut result=DiscoverySummary{folders:fs.len(),items:0,excluded:0,preview:Vec::new()};
-    for (f,id) in fs.iter().zip(&r.folders){
+    let mut result=DiscoverySummary{folders:fs.len(),items:0,excluded:0,rows:Vec::new(),folder_ids:r.folders.clone(),
+        raw:Zeroizing::new(raw.to_vec()),sha:catalog_sha(raw)};
+    for (index,(f,id)) in fs.iter().zip(&r.folders).enumerate(){
+        let mut ids=std::collections::BTreeSet::new();
         if f["id"].as_str()!=Some(id.as_str())||!f["snapshot_sha256"].as_str().is_some_and(digest){return Err("Snapshot discovery non valido".into());}
         result.excluded+=f["excluded_unsupported"].as_u64().filter(|x|*x<=4096).ok_or("Conteggio discovery non valido")?;
         for item in f["items"].as_array().ok_or("Elementi discovery mancanti")?{
@@ -155,9 +212,10 @@ fn discovery_receipt(r:&DiscoveryReview,raw:&[u8])->Result<DiscoverySummary>{
                     item["bytes"].as_u64().is_none())){
                 return Err("Identità elemento discovery non valida".into());
             }
-            if result.preview.len()<100{
-                result.preview.push(format!("{kind}: {name}"));
-            }
+            let id=item["id"].as_str().ok_or("ID discovery mancante")?;
+            if !ids.insert(id){return Err("ID discovery duplicato nella cartella".into());}
+            result.rows.push(CatalogRow{folder:index,kind:kind.into(),name:name.into(),id:id.into(),
+                version:item["version"].as_str().map(str::to_owned),bytes:item["bytes"].as_u64()});
         }
     }
     Ok(result)
@@ -320,10 +378,13 @@ pub struct Panel{
     stop:Option<Sender<()>>,status:String,confirmed:bool,closing:bool,stop_requested:bool,started:Option<Instant>,
     discovery_path:String,discovery_sha:String,discovery_reviewed:Option<DiscoveryReview>,discovery_confirmed:bool,
     discovery_running:bool,discovery_result:Option<DiscoverySummary>,
+    catalog_destination:String,catalog_confirmed:bool,catalog_folder:Option<usize>,catalog_query:String,catalog_page:usize,
 }
 impl Panel{
     pub fn running(&self)->bool{self.stop.is_some()}
     pub fn discovering(&self)->bool{self.discovery_running}
+    fn clear_catalog(&mut self){self.discovery_result=None;self.catalog_destination.clear();self.catalog_confirmed=false;
+        self.catalog_folder=None;self.catalog_query.clear();self.catalog_page=0;}
     pub fn stop(&mut self){
         if !self.stop_requested{if let Some(tx)=&self.stop{let _=tx.send(());self.stop_requested=true;self.status=if self.discovery_running{"Annullamento discovery richiesto…"}else{"Smontaggio richiesto; attesa del coordinatore…"}.into();}}
     }
@@ -346,7 +407,7 @@ impl Panel{
                     finished=true;break;
                 },
                 Ok(Event::DiscoveryFinished(result))=>{
-                    self.discovery_reviewed=None;self.discovery_confirmed=false;self.discovery_result=None;
+                    self.discovery_reviewed=None;self.discovery_confirmed=false;self.clear_catalog();
                     match result{
                         Ok(r) if unlocked&&!self.stop_requested=>{self.discovery_result=Some(r);self.status="Discovery completata: solo metadata, nessun mount autorizzato.".into();},
                         Ok(_)=>self.status="Discovery annullata.".into(),Err(e)=>self.status=e,
@@ -361,7 +422,7 @@ impl Panel{
             }}
             if finished{self.rx=None;self.stop=None;self.discovery_running=false;self.started=None;self.stop_requested=false;self.confirmed=false;if !reviewed{self.reviewed=None;}}
         }
-        if !unlocked{self.reviewed=None;self.confirmed=false;self.discovery_reviewed=None;self.discovery_confirmed=false;self.discovery_result=None;self.discovery_path.clear();self.discovery_sha.clear();}
+        if !unlocked{self.reviewed=None;self.confirmed=false;self.discovery_reviewed=None;self.discovery_confirmed=false;self.clear_catalog();self.discovery_path.clear();self.discovery_sha.clear();}
         if self.running(){
             if !unlocked{self.stop();}
             if ctx.input(|i|i.viewport().close_requested()){self.closing=true;self.stop();}
@@ -404,9 +465,9 @@ impl Panel{
             let changed=ui.text_edit_singleline(&mut self.discovery_path).on_hover_text("Manifest discovery assoluto e privato").changed();
             ui.label("SHA-256 del manifest discovery:");
             let changed=ui.text_edit_singleline(&mut self.discovery_sha).on_hover_text("SHA-256 indipendente del manifest discovery").changed()||changed;
-            if changed{self.discovery_reviewed=None;self.discovery_confirmed=false;self.discovery_result=None;}
+            if changed{self.discovery_reviewed=None;self.discovery_confirmed=false;self.clear_catalog();}
             if ui.button("Verifica piano discovery").clicked()&&self.rx.is_none(){
-                self.discovery_reviewed=None;self.discovery_confirmed=false;self.discovery_result=None;
+                self.discovery_reviewed=None;self.discovery_confirmed=false;self.clear_catalog();
                 let (tx,rx)=mpsc::channel();let path=self.discovery_path.clone();let sha=self.discovery_sha.clone();
                 self.rx=Some(rx);self.status="Verifica piano discovery…".into();
                 thread::spawn(move||{let _=tx.send(Event::DiscoveryReviewed(discovery_review(&path,&sha)));});
@@ -427,9 +488,51 @@ impl Panel{
         });
         if let Some(r)=&self.discovery_result{
             ui.label(format!("{} cartelle · {} elementi · {} esclusi",r.folders,r.items,r.excluded));
-            ui.small("Anteprima dei primi 100 elementi; nessun contenuto o hash indipendente verificato.");
-            egui::ScrollArea::vertical().id_salt("cloud-discovery-preview").max_height(180.0).show(ui,|ui|{
-                for row in &r.preview{ui.label(row);}
+            ui.small("Catalogo locale dei metadata già verificati. La navigazione non esegue richieste remote.");
+            let previous=self.catalog_folder;
+            egui::ComboBox::from_id_salt("cloud-catalog-folder").selected_text(
+                self.catalog_folder.map(|i|format!("Cartella {}: {}",i+1,r.folder_ids[i])).unwrap_or_else(||"Tutte le cartelle".into())
+            ).show_ui(ui,|ui|{
+                ui.selectable_value(&mut self.catalog_folder,None,"Tutte le cartelle");
+                for (i,id) in r.folder_ids.iter().enumerate(){ui.selectable_value(&mut self.catalog_folder,Some(i),format!("{}: {id}",i+1));}
+            });
+            ui.horizontal(|ui|{
+                ui.label("Filtra nome o ID:");
+                if ui.text_edit_singleline(&mut self.catalog_query).changed(){self.catalog_page=0;}
+            });
+            if previous!=self.catalog_folder{self.catalog_page=0;}
+            let query=self.catalog_query.to_lowercase();
+            let matches:Vec<_>=r.rows.iter().filter(|row|self.catalog_folder.is_none_or(|i|row.folder==i)&&
+                (query.is_empty()||row.name.to_lowercase().contains(&query)||row.id.to_lowercase().contains(&query))).collect();
+            let pages=matches.len().div_ceil(100).max(1);
+            self.catalog_page=self.catalog_page.min(pages-1);
+            ui.horizontal(|ui|{
+                if ui.add_enabled(self.catalog_page>0,egui::Button::new("Precedente")).clicked(){self.catalog_page-=1;}
+                ui.label(format!("{} risultati · pagina {}/{}",matches.len(),self.catalog_page+1,pages));
+                if ui.add_enabled(self.catalog_page+1<pages,egui::Button::new("Successiva")).clicked(){self.catalog_page+=1;}
+            });
+            egui::ScrollArea::vertical().id_salt("cloud-discovery-preview").max_height(220.0).show(ui,|ui|{
+                for row in matches.into_iter().skip(self.catalog_page*100).take(100){
+                    ui.label(format!("[{}] {}: {}",row.folder+1,row.kind,row.name));
+                    ui.small(format!("ID: {} · versione: {} · byte: {}",row.id,row.version.as_deref().unwrap_or("-"),
+                        row.bytes.map(|n|n.to_string()).unwrap_or_else(||"-".into())));
+                    ui.separator();
+                }
+            });
+            ui.separator();
+            ui.label("Esporta catalogo JSON privato (metadata in chiaro; nessuna credenziale o contenuto).");
+            ui.monospace(&r.sha);
+            ui.add_enabled_ui(unlocked&&!busy&&self.rx.is_none(),|ui|{
+                ui.label("Nuovo percorso assoluto .json in una directory privata (0700):");
+                if ui.text_edit_singleline(&mut self.catalog_destination).changed(){self.catalog_confirmed=false;}
+                ui.checkbox(&mut self.catalog_confirmed,"Confermo il salvataggio locale dei metadata in chiaro, senza sovrascrittura");
+                if ui.add_enabled(self.catalog_confirmed&&safe_path(&self.catalog_destination),egui::Button::new("Esporta catalogo esatto")).clicked(){
+                    self.catalog_confirmed=false;
+                    self.status=match export_catalog(&self.catalog_destination,&r.raw,&r.sha){
+                        Ok(())=>format!("Catalogo esportato e verificato. SHA-256: {}",r.sha),
+                        Err(e)=>e,
+                    };
+                }
             });
         }
         if self.running(){
@@ -474,6 +577,27 @@ mod tests{
             thread::sleep(Duration::from_millis(10));
         }
     }
+    #[test]fn catalog_export_is_exact_private_and_create_only(){
+        use std::os::unix::fs::PermissionsExt;
+        let dir=tempfile::tempdir().unwrap();
+        fs::set_permissions(dir.path(),fs::Permissions::from_mode(0o700)).unwrap();
+        let root=dir.path().canonicalize().unwrap();
+        let dest=root.join("catalog.json");
+        let raw=b"{\"schema\":1}\n";let sha=catalog_sha(raw);
+        assert!(export_catalog(dest.to_str().unwrap(),raw,&sha).is_ok());
+        assert_eq!(fs::read(&dest).unwrap(),raw);
+        assert_eq!(fs::metadata(&dest).unwrap().mode()&0o777,0o600);
+        assert!(export_catalog(dest.to_str().unwrap(),raw,&sha).is_err());
+        let link=root.join("link.json");std::os::unix::fs::symlink(&dest,&link).unwrap();
+        assert!(export_catalog(link.to_str().unwrap(),raw,&sha).is_err());
+        assert_eq!(fs::read(&dest).unwrap(),raw);
+        let wrong=root.join("wrong.json");
+        assert!(export_catalog(wrong.to_str().unwrap(),raw,&"0".repeat(64)).is_err());
+        assert!(!wrong.exists());
+        fs::set_permissions(&root,fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(export_catalog(wrong.to_str().unwrap(),raw,&sha).is_err());
+        assert!(!wrong.exists());
+    }
     #[test]fn locking_drops_pending_discovery_preview(){
         let ctx=egui::Context::default();
         let mut panel=Panel::default();
@@ -496,6 +620,8 @@ mod tests{
             "items":[{"kind":"file","name":"report","id":"object","version":"v1","bytes":7}]}]});
         let summary=discovery_receipt(&r,&serde_json::to_vec(&receipt).unwrap()).unwrap();
         assert_eq!((summary.folders,summary.items,summary.excluded),(1,1,1));
+        assert_eq!(summary.rows[0].id,"object");
+        assert_eq!(summary.sha,catalog_sha(&summary.raw));
         receipt["mount_authorized"]=true.into();
         assert!(discovery_receipt(&r,&serde_json::to_vec(&receipt).unwrap()).is_err());
         receipt["mount_authorized"]=false.into();receipt["folders"][0]["id"]="other".into();

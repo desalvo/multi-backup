@@ -1581,6 +1581,8 @@ dependencies = [
  "multi-backup-core",
  "pollster",
  "serde_json",
+ "sha2",
+ "tempfile",
  "ureq",
  "url",
  "walkdir",
