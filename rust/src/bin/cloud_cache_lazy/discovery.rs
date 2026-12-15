@@ -177,7 +177,7 @@ fn prepare_tree(p:&PrepareTree)->Result<serde_json::Value>{
     if p.schema!=1||!safe_path(&p.catalog)||p.catalog.canonicalize()?!=p.catalog||!digest(&p.catalog_sha256){
         return Err("Exact private discovery catalog pin required".into());
     }
-    let raw=Zeroizing::new(protected_config::read_owner_only(&p.catalog,1024*1024)?);
+    let raw=Zeroizing::new(protected_config::read_owner_only(&p.catalog,1024*1024+1)?);
     if hex::encode(Sha256::digest(raw.as_slice()))!=p.catalog_sha256{return Err("Discovery catalog digest differs".into());}
     let catalog:serde_json::Value=serde_json::from_slice(&raw)?;
     review_tree(&catalog,&p.tree)?;

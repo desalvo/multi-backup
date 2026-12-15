@@ -1,0 +1,13 @@
+# Native Linux reviewed tree preparation — r538 candidate
+
+## English
+
+The Linux Plugin panel accepts an existing owner-private prepare-tree or pin-tree plan and its independently established SHA-256. Select pin-tree only for an empty segment layout and exactly one private independent reference and independently established whole-file digest per tree member. The desktop reviews the packaged frontend/host, plan and catalog digest, file count, target and maximum duration. Confirm local preparation separately. The fixed coordinator performs the complete catalog/tree review and, for pin-tree, no-swap reference hashing. No remote content download or mount is performed. The desktop verifies the returned tree exactly matches the reviewed input except for newly generated contiguous segment pins in pin-tree mode. Export is private, create-only and readback-verified. A separate button populates the mount panel, without launching or authorizing it. Mount requires new review and explicit confirmation.
+
+The UI does not create the initial plan from scratch, supply independent whole-file digests, or qualify a live provider. No credentials, static bridge, scheduler grant or web execution are introduced. Locking the vault clears pending and generated state and requests cancellation of the owned child; explicitly exported files remain. Existing CLI prepare-tree/pin-tree input formats are unchanged. The catalog byte limit is 1 MiB plus one transport newline, while final mount manifest input remains 1 MiB. The UI removes the final transport newline from a generated mount manifest only if necessary to fit that limit, and hashes the exported bytes.
+
+## Italiano
+
+Il pannello Plugin Linux consente di verificare un piano prepare-tree o pin-tree JSON privato già predisposto, con SHA-256 indipendente. Per pin-tree servono liste di segmenti vuote, una reference privata per file e il relativo digest completo stabilito indipendentemente. Dopo aver verificato piano, catalogo, pacchetto, destinazione e numero di file, autorizzare esplicitamente la preparazione locale. Il coordinatore verifica l'albero e il catalogo e, per pin-tree, calcola i segmenti dalle reference senza swap. Nessun download remoto o mount implicito. La GUI verifica che il risultato corrisponda al piano, salvo i segmenti generati, ed esporta il manifest in modo privato senza sovrascrittura con rilettura SHA-256. Il pulsante di trasferimento al pannello mount compila i campi ma non avvia né autorizza il mount: occorre una nuova verifica e conferma.
+
+Restano aperte la creazione guidata del piano iniziale dalla selezione del catalogo, l'acquisizione indipendente dei digest, l'accettazione reale GUI/FUSE e la qualificazione provider. Nessun avanzamento della qualificazione produttiva.

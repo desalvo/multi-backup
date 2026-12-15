@@ -224,10 +224,19 @@ fn launch_discovery(r:DiscoveryReview,stop:Receiver<()>)->Result<DiscoverySummar
     if discovery_review(r.manifest.to_str().ok_or("Manifest discovery non valido")?,&r.sha)?!=r{
         return Err("Manifest discovery cambiato".into());
     }
+    let raw=run_json(JsonCommand::Discover,&r.manifest,&r.sha,r.seconds,stop)?;
+    discovery_receipt(&r,&raw)
+}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+enum JsonCommand{Discover,PrepareTree,PinTree}
+impl JsonCommand{
+    fn verb(self)->&'static str{match self{Self::Discover=>"discover",Self::PrepareTree=>"prepare-tree",Self::PinTree=>"pin-tree"}}
+}
+fn run_json(command:JsonCommand,manifest:&Path,sha:&str,seconds:u64,stop:Receiver<()>)->Result<Zeroizing<Vec<u8>>>{
     let b=package()?;
-    if !matches!(stop.try_recv(),Err(mpsc::TryRecvError::Empty)){return Err("Discovery annullata".into());}
+    if !matches!(stop.try_recv(),Err(mpsc::TryRecvError::Empty)){return Err("Operazione annullata".into());}
     let mut cmd=Command::new(b.bin.join(NAMES[0]));
-    cmd.arg("discover").arg(&r.manifest).arg(&r.sha).env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C")
+    cmd.arg(command.verb()).arg(manifest).arg(sha).env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C")
         .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
     let parent=unsafe{libc::getpid()};
     unsafe{cmd.pre_exec(move||{
@@ -240,7 +249,7 @@ fn launch_discovery(r:DiscoveryReview,stop:Receiver<()>)->Result<DiscoverySummar
     let mut output=child.stdout.take().ok_or("Canale discovery mancante")?;
     let fd=output.as_raw_fd();let flags=unsafe{libc::fcntl(fd,libc::F_GETFL)};
     if flags<0||unsafe{libc::fcntl(fd,libc::F_SETFL,flags|libc::O_NONBLOCK)}<0{return Err("Canale discovery non disponibile".into());}
-    let deadline=Instant::now()+Duration::from_secs(r.seconds+10);
+    let deadline=Instant::now()+Duration::from_secs(seconds+10);
     let mut raw=Zeroizing::new(Vec::new());let mut buf=Zeroizing::new([0u8;8192]);
     let mut cancelled=false;
     loop{
@@ -263,13 +272,113 @@ fn launch_discovery(r:DiscoveryReview,stop:Receiver<()>)->Result<DiscoverySummar
                 if cancelled{return Err("Discovery annullata o scaduta".into());}
                 if !status.success(){return Err("Discovery rifiutata dal coordinatore".into());}
                 if !matches!(stop.try_recv(),Err(mpsc::TryRecvError::Empty)){return Err("Discovery annullata".into());}
-                return discovery_receipt(&r,&raw);
+                return Ok(raw);
             }
         }
         thread::sleep(Duration::from_millis(20));
     }
 }
-enum Event{Reviewed(Result<Review>),DiscoveryReviewed(Result<DiscoveryReview>),DiscoveryFinished(Result<DiscoverySummary>),Mounted,Stopping,Finished(Result<String>)}
+#[derive(Clone,Debug,PartialEq,Eq)]
+struct TreeReview{
+    plan:PathBuf,sha:String,command:JsonCommand,catalog:PathBuf,catalog_sha:String,
+    tree:serde_json::Value,seconds:u64,segment_bytes:Option<u64>,target:String,count:usize,
+}
+struct TreeOutput{raw:Zeroizing<Vec<u8>>,sha:String,count:usize,target:String}
+fn private_json(path:&str,sha:&str,max:u64)->Result<serde_json::Value>{
+    if !safe_path(path)||!digest(sha){return Err("Percorso assoluto e SHA-256 esatto richiesti".into());}
+    let p=Path::new(path);
+    if p.canonicalize().map_err(|_|"File JSON non disponibile")?!=p{return Err("Percorso JSON non canonico".into());}
+    let raw=Zeroizing::new(multi_backup_core::protected_config::read_owner_only(p,max)
+        .map_err(|_|"File JSON privato non disponibile")?);
+    if catalog_sha(&raw)!=sha{return Err("SHA-256 JSON non corrispondente".into());}
+    serde_json::from_slice(&raw).map_err(|_|"File JSON non valido".into())
+}
+fn tree_review_value(v:&serde_json::Value,b:&Bundle,plan:PathBuf,sha:String,pin:bool)->Result<TreeReview>{
+    if v["schema"]!=1{return Err("Schema piano albero non valido".into());}
+    let catalog=v["catalog"].as_str().filter(|x|safe_path(x)).ok_or("Percorso catalogo non valido")?;
+    let catalog_sha=v["catalog_sha256"].as_str().filter(|x|digest(x)).ok_or("Digest catalogo non valido")?;
+    if Path::new(catalog)==plan{return Err("Catalogo e piano devono essere distinti".into());}
+    let tree=&v["tree"];
+    let review=review_value(tree,b,plan.clone(),sha.clone(),true)?;
+    let files=tree["files"].as_array().ok_or("Albero mancante")?;
+    let mut paths=std::collections::BTreeSet::new();
+    for f in files{
+        let path=f["path"].as_str().filter(|x|!x.is_empty()&&x.len()<=4096&&!x.starts_with('/')&&
+            !x.chars().any(char::is_control)&&x.split('/').all(|c|!c.is_empty()&&c!="."&&c!="..")).ok_or("Percorso albero non valido")?;
+        if !paths.insert(path){return Err("Percorso albero duplicato".into());}
+        let segments=f["scope"]["segments"].as_array().ok_or("Segmenti mancanti")?;
+        if pin!=segments.is_empty(){return Err("Segmenti: usare pin-tree per liste vuote, prepare-tree per pin già indipendenti".into());}
+    }
+    let (seconds,segment_bytes)=if pin{
+        let seconds=v["timeout_seconds"].as_u64().filter(|x|(1..=1800).contains(x)).ok_or("Durata hashing non valida")?;
+        let chunk=v["segment_bytes"].as_u64().filter(|x|(1..=8*1024*1024).contains(x)).ok_or("Dimensione segmento non valida")?;
+        let refs=v["references"].as_array().filter(|x|x.len()==files.len()).ok_or("Una reference indipendente per ogni file richiesta")?;
+        let mut seen=std::collections::BTreeSet::new();let mut sources=std::collections::BTreeSet::new();
+        for r in refs{
+            let path=r["path"].as_str().filter(|x|paths.contains(x)).ok_or("Reference non associata all'albero")?;
+            let source=r["reference"].as_str().filter(|x|safe_path(x)).ok_or("Percorso reference non valido")?;
+            if !seen.insert(path)||!sources.insert(source)||Path::new(source)==plan||source==catalog||
+                !r["whole_sha256"].as_str().is_some_and(digest){return Err("Reference indipendente o digest non valido".into());}
+        }
+        (seconds,Some(chunk))
+    }else{(60,None)};
+    Ok(TreeReview{plan,sha,command:if pin{JsonCommand::PinTree}else{JsonCommand::PrepareTree},
+        catalog:catalog.into(),catalog_sha:catalog_sha.into(),tree:tree.clone(),seconds,segment_bytes,
+        target:review.target,count:review.files})
+}
+fn tree_review(path:&str,sha:&str,pin:bool)->Result<TreeReview>{
+    if unsafe{libc::geteuid()}==0||unsafe{libc::getuid()}!=unsafe{libc::geteuid()}{return Err("Utente locale non-root richiesto".into());}
+    let v=private_json(path,sha,1024*1024)?;
+    let r=tree_review_value(&v,&package()?,path.into(),sha.into(),pin)?;
+    let catalog=private_json(r.catalog.to_str().ok_or("Catalogo non valido")?,&r.catalog_sha,1024*1024+1)?;
+    if catalog["schema"]!=1||catalog["operation"]!="cloud-discovery-v1"||
+        catalog["content_hashes_verified"]!=false||catalog["remote_modified"]!=false||catalog["mount_authorized"]!=false{
+        return Err("Catalogo metadata non valido".into());
+    }
+    Ok(r)
+}
+fn tree_output(r:&TreeReview,raw:Zeroizing<Vec<u8>>)->Result<TreeOutput>{
+    // The exported manifest must fit the coordinator's exact input bound.
+    if raw.is_empty()||raw.len()>1024*1024+1{return Err("Manifest prodotto oltre il limite".into());}
+    let mut v:serde_json::Value=serde_json::from_slice(&raw).map_err(|_|"Manifest prodotto non valido")?;
+    if let Some(chunk)=r.segment_bytes{
+        let files=v["files"].as_array_mut().filter(|x|x.len()==r.count).ok_or("Albero prodotto non coerente")?;
+        let mut total=0usize;
+        for f in files{
+            let bytes=f["scope"]["object_bytes"].as_u64().filter(|x|*x>0).ok_or("Dimensione oggetto non valida")?;
+            let segments=f["scope"]["segments"].as_array().filter(|x|!x.is_empty()&&x.len()<=4096).ok_or("Segmenti prodotti mancanti")?;
+            total+=segments.len();if total>4096{return Err("Limite segmenti superato".into());}
+            let mut offset=0u64;
+            for (i,seg) in segments.iter().enumerate(){
+                let n=bytes.saturating_sub(offset).min(chunk);
+                if n==0||seg["name"].as_str()!=Some(format!("segment-{i:04}").as_str())||
+                    seg["offset"].as_u64()!=Some(offset)||seg["bytes"].as_u64()!=Some(n)||
+                    !seg["sha256"].as_str().is_some_and(digest)||seg["sha256"]=="0".repeat(64){
+                    return Err("Segmenti prodotti non coerenti con il piano".into());
+                }
+                offset=offset.checked_add(n).ok_or("Overflow segmenti")?;
+            }
+            if offset!=bytes{return Err("Copertura segmenti incompleta".into());}
+            f["scope"]["segments"]=serde_json::json!([]);
+        }
+    }
+    if v!=r.tree{return Err("Il coordinatore ha restituito un albero diverso dal piano approvato".into());}
+    // CLI prints a newline; strip only that transport delimiter if required to fit the manifest bound.
+    let mut raw=raw;
+    if raw.len()>1024*1024&&raw.last()==Some(&b'\n'){raw.pop();}
+    if raw.len()>1024*1024{return Err("Manifest oltre il limite di input".into());}
+    let sha=catalog_sha(&raw);
+    Ok(TreeOutput{raw,sha,count:r.count,target:r.target.clone()})
+}
+fn launch_tree(r:TreeReview,stop:Receiver<()>)->Result<TreeOutput>{
+    if tree_review(r.plan.to_str().ok_or("Piano non valido")?,&r.sha,r.command==JsonCommand::PinTree)?!=r{
+        return Err("Piano albero cambiato".into());
+    }
+    let raw=run_json(r.command,&r.plan,&r.sha,r.seconds,stop)?;
+    tree_output(&r,raw)
+}
+enum Event{Reviewed(Result<Review>),DiscoveryReviewed(Result<DiscoveryReview>),DiscoveryFinished(Result<DiscoverySummary>),
+    TreeReviewed(Result<TreeReview>),TreeFinished(Result<TreeOutput>),Mounted,Stopping,Finished(Result<String>)}
 fn send_stop(child:&mut std::process::Child)->io::Result<()>{
     if child.try_wait()?.is_some(){return Ok(());}
     if unsafe{libc::kill(child.id() as libc::pid_t,libc::SIGTERM)}!=0{return Err(io::Error::last_os_error());}
@@ -379,14 +488,18 @@ pub struct Panel{
     discovery_path:String,discovery_sha:String,discovery_reviewed:Option<DiscoveryReview>,discovery_confirmed:bool,
     discovery_running:bool,discovery_result:Option<DiscoverySummary>,
     catalog_destination:String,catalog_confirmed:bool,catalog_folder:Option<usize>,catalog_query:String,catalog_page:usize,
+    tree_plan:String,tree_plan_sha:String,tree_pin:bool,tree_reviewed:Option<TreeReview>,tree_confirmed:bool,
+    tree_running:bool,tree_output:Option<TreeOutput>,tree_destination:String,tree_export_confirmed:bool,tree_saved:Option<(String,String)>,
 }
 impl Panel{
     pub fn running(&self)->bool{self.stop.is_some()}
     pub fn discovering(&self)->bool{self.discovery_running}
+    pub fn preparing_tree(&self)->bool{self.tree_running}
+    fn clear_tree_output(&mut self){self.tree_output=None;self.tree_destination.clear();self.tree_export_confirmed=false;self.tree_saved=None;}
     fn clear_catalog(&mut self){self.discovery_result=None;self.catalog_destination.clear();self.catalog_confirmed=false;
         self.catalog_folder=None;self.catalog_query.clear();self.catalog_page=0;}
     pub fn stop(&mut self){
-        if !self.stop_requested{if let Some(tx)=&self.stop{let _=tx.send(());self.stop_requested=true;self.status=if self.discovery_running{"Annullamento discovery richiesto…"}else{"Smontaggio richiesto; attesa del coordinatore…"}.into();}}
+        if !self.stop_requested{if let Some(tx)=&self.stop{let _=tx.send(());self.stop_requested=true;self.status=if self.tree_running{"Annullamento preparazione albero richiesto…"}else if self.discovery_running{"Annullamento discovery richiesto…"}else{"Smontaggio richiesto; attesa del coordinatore…"}.into();}}
     }
     pub fn tick(&mut self,ctx:&egui::Context,unlocked:bool){
         // A lock invalidates pending previews even if the vault is unlocked again before the worker returns.
@@ -414,15 +527,32 @@ impl Panel{
                     }
                     finished=true;break;
                 },
+                Ok(Event::TreeReviewed(result))=>{
+                    self.tree_reviewed=None;self.tree_confirmed=false;
+                    match result{
+                        Ok(r) if unlocked=>{self.tree_reviewed=Some(r);self.status="Piano albero verificato; conferma esplicita richiesta.".into();},
+                        Ok(_)=>{},Err(e)=>self.status=e,
+                    }
+                    finished=true;break;
+                },
+                Ok(Event::TreeFinished(result))=>{
+                    self.tree_reviewed=None;self.tree_confirmed=false;self.clear_tree_output();
+                    match result{
+                        Ok(r) if unlocked&&!self.stop_requested=>{self.tree_output=Some(r);self.status="Manifest albero pronto per esportazione privata. Nessun mount autorizzato.".into();},
+                        Ok(_)=>self.status="Preparazione albero annullata.".into(),Err(e)=>self.status=e,
+                    }
+                    finished=true;break;
+                },
                 Ok(Event::Mounted)=>self.status="Mount locale attivo in sola lettura".into(),
                 Ok(Event::Stopping)=>self.status="Smontaggio in corso…".into(),
                 Ok(Event::Finished(result))=>{self.status=result.unwrap_or_else(|e|e);finished=true;break;},
                 Err(mpsc::TryRecvError::Empty)=>break,
                 Err(mpsc::TryRecvError::Disconnected)=>{self.status="Coordinatore non raggiungibile: verificare il mount locale".into();finished=true;break;}
             }}
-            if finished{self.rx=None;self.stop=None;self.discovery_running=false;self.started=None;self.stop_requested=false;self.confirmed=false;if !reviewed{self.reviewed=None;}}
+            if finished{self.rx=None;self.stop=None;self.discovery_running=false;self.tree_running=false;self.started=None;self.stop_requested=false;self.confirmed=false;if !reviewed{self.reviewed=None;}}
         }
-        if !unlocked{self.reviewed=None;self.confirmed=false;self.discovery_reviewed=None;self.discovery_confirmed=false;self.clear_catalog();self.discovery_path.clear();self.discovery_sha.clear();}
+        if !unlocked{self.reviewed=None;self.confirmed=false;self.discovery_reviewed=None;self.discovery_confirmed=false;self.clear_catalog();self.discovery_path.clear();self.discovery_sha.clear();
+            self.tree_reviewed=None;self.tree_confirmed=false;self.tree_plan.clear();self.tree_plan_sha.clear();self.clear_tree_output();}
         if self.running(){
             if !unlocked{self.stop();}
             if ctx.input(|i|i.viewport().close_requested()){self.closing=true;self.stop();}
@@ -535,8 +665,58 @@ impl Panel{
                 }
             });
         }
+        ui.separator();
+        ui.label("Preparazione albero da catalogo (locale, nessun mount)");
+        ui.add_enabled_ui(unlocked&&!busy&&self.rx.is_none(),|ui|{
+            let mut changed=ui.checkbox(&mut self.tree_pin,"Calcola segmenti da reference indipendenti (pin-tree)").changed();
+            ui.small("Disattivato: prepare-tree verifica un albero con segmenti già vincolati. Attivato: reference private e digest completi indipendenti, senza swap.");
+            ui.label("Piano albero JSON privato assoluto:");
+            changed|=ui.text_edit_singleline(&mut self.tree_plan).changed();
+            ui.label("SHA-256 indipendente del piano:");
+            changed|=ui.text_edit_singleline(&mut self.tree_plan_sha).changed();
+            if changed{self.tree_reviewed=None;self.tree_confirmed=false;self.clear_tree_output();}
+            if ui.button("Verifica piano albero").clicked(){
+                self.tree_reviewed=None;self.tree_confirmed=false;self.clear_tree_output();
+                let (tx,rx)=mpsc::channel();let p=self.tree_plan.clone();let sha=self.tree_plan_sha.clone();let pin=self.tree_pin;
+                self.rx=Some(rx);self.status="Verifica piano albero…".into();
+                thread::spawn(move||{let _=tx.send(Event::TreeReviewed(tree_review(&p,&sha,pin)));});
+            }
+            if let Some(r)=self.tree_reviewed.clone(){
+                ui.label(format!("{} · {} file · destinazione {} · massimo {} s",r.command.verb(),r.count,r.target,r.seconds));
+                ui.label(format!("Catalogo: {}",r.catalog.display()));ui.monospace(&r.catalog_sha);ui.monospace(&r.sha);
+                if let Some(n)=r.segment_bytes{ui.label(format!("Segmenti fino a {n} byte; i digest completi devono provenire da reference indipendenti."));}
+                ui.checkbox(&mut self.tree_confirmed,"Confermo solo la preparazione locale e l'origine indipendente dei digest");
+                if ui.add_enabled(self.tree_confirmed&&self.rx.is_none(),egui::Button::new("Prepara manifest albero")).clicked(){
+                    let (tx,rx)=mpsc::channel();let (stop,signal)=mpsc::channel();
+                    self.rx=Some(rx);self.stop=Some(stop);self.tree_running=true;self.started=Some(Instant::now());
+                    self.tree_confirmed=false;self.status="Preparazione albero in corso…".into();
+                    thread::spawn(move||{let result=launch_tree(r,signal);let _=tx.send(Event::TreeFinished(result));});
+                }
+            }
+        });
+        if let Some(r)=&self.tree_output{
+            ui.label(format!("Manifest: {} file · destinazione {}",r.count,r.target));ui.monospace(&r.sha);
+            ui.add_enabled_ui(unlocked&&!busy&&self.rx.is_none(),|ui|{
+                ui.label("Nuovo percorso assoluto .json privato:");
+                if ui.text_edit_singleline(&mut self.tree_destination).changed(){self.tree_export_confirmed=false;self.tree_saved=None;}
+                ui.checkbox(&mut self.tree_export_confirmed,"Confermo esportazione privata senza sovrascrittura");
+                if ui.add_enabled(self.tree_export_confirmed&&safe_path(&self.tree_destination),egui::Button::new("Esporta manifest albero")).clicked(){
+                    self.tree_export_confirmed=false;self.tree_saved=None;
+                    self.status=match export_catalog(&self.tree_destination,&r.raw,&r.sha){
+                        Ok(())=>{self.tree_saved=Some((self.tree_destination.clone(),r.sha.clone()));"Manifest esportato e verificato.".into()},
+                        Err(e)=>e,
+                    };
+                }
+                if let Some((path,sha))=self.tree_saved.clone(){
+                    if ui.button("Usa manifest nel pannello mount (senza avviare)").clicked(){
+                        self.tree=true;self.manifest=path;self.sha=sha;self.reviewed=None;self.confirmed=false;
+                        self.status="Manifest inserito: verificare nuovamente e autorizzare il mount separatamente.".into();
+                    }
+                }
+            });
+        }
         if self.running(){
-            if ui.add_enabled(!self.stop_requested,egui::Button::new(if self.discovery_running{"Annulla discovery"}else{"Smonta"})).clicked(){self.stop();}
+            if ui.add_enabled(!self.stop_requested,egui::Button::new(if self.tree_running{"Annulla preparazione"}else if self.discovery_running{"Annulla discovery"}else{"Smonta"})).clicked(){self.stop();}
             if let Some(start)=self.started{ui.label(format!("Tempo trascorso: {} s",start.elapsed().as_secs()));}
         }
         if !self.status.is_empty(){ui.label(&self.status);}
@@ -576,6 +756,22 @@ mod tests{
             assert!(Instant::now()<deadline,"owned child failed graceful termination");
             thread::sleep(Duration::from_millis(10));
         }
+    }
+    #[test]fn tree_output_accepts_only_reviewed_tree_and_exact_segment_layout(){
+        let tree=serde_json::json!({"schema":1,"files":[{"path":"file","scope":{"object_bytes":3,"segments":[]}}]});
+        let r=TreeReview{plan:"/private/p".into(),sha:"a".repeat(64),command:JsonCommand::PinTree,catalog:"/private/c".into(),
+            catalog_sha:"b".repeat(64),tree:tree.clone(),seconds:10,segment_bytes:Some(2),target:"/private/mount".into(),count:1};
+        let mut v=tree;
+        v["files"][0]["scope"]["segments"]=serde_json::json!([
+            {"name":"segment-0000","offset":0,"bytes":2,"sha256":"c".repeat(64)},
+            {"name":"segment-0001","offset":2,"bytes":1,"sha256":"d".repeat(64)}]);
+        let raw=|v:&serde_json::Value|Zeroizing::new(serde_json::to_vec(v).unwrap());
+        assert!(tree_output(&r,raw(&v)).is_ok());
+        v["files"][0]["scope"]["segments"][1]["offset"]=1.into();
+        assert!(tree_output(&r,raw(&v)).is_err());
+        v["files"][0]["scope"]["segments"][1]["offset"]=2.into();
+        v["files"][0]["path"]="other".into();
+        assert!(tree_output(&r,raw(&v)).is_err());
     }
     #[test]fn catalog_export_is_exact_private_and_create_only(){
         use std::os::unix::fs::PermissionsExt;

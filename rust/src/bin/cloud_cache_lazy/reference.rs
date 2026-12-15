@@ -62,7 +62,7 @@ fn pin_tree(p:&PinTreePlan,manifest:&Path)->Result<serde_json::Value>{
         return Err("Explicit local bounded independent reference plan required".into());
     }
     guard_plaintext()?;
-    let raw=Zeroizing::new(protected_config::read_owner_only(&p.catalog,1024*1024)?);
+    let raw=Zeroizing::new(protected_config::read_owner_only(&p.catalog,1024*1024+1)?);
     if hex::encode(Sha256::digest(raw.as_slice()))!=p.catalog_sha256{return Err("Reference catalog digest differs".into());}
     let catalog:serde_json::Value=serde_json::from_slice(&raw)?;
     let mut tree=p.tree.clone();
