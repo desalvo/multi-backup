@@ -270,3 +270,7 @@ EN/IT: typed dropbox-archive-upload-v1 (B-Out) and dropbox-archive-recover-v1 (R
 ## r502 — signed Dropbox archive aliases / alias archivi Dropbox firmati
 
 EN/IT: MULTI_BACKUP_DROPBOX_ARCHIVE_WRITER_CONFIG is private JSON {runtime:{module_root,policy,host,module_digest,profile,identity,timeout_seconds,rate},input,remote_path,recipient,max_bytes}; recipient null for existing archive. MULTI_BACKUP_DROPBOX_ARCHIVE_RECOVERY_CONFIG uses {runtime,destination_parent}. Explicit identity, exact role profile and digest, no ambient Dropbox token. Existing receipt format retained, 32 GiB bound. Generic cloud explorer/rclone paths still separate; no live account qualification.
+
+## r535 — desktop cloud mount / mount cloud desktop
+
+EN/IT: Linux Plugin page local mount panel accepts only packaged MBR2 coordinator, owner-private independently pinned manifest, exact packaged frontend/host and explicit confirmation after preview. Vault unlock required; lock, close and stop request graceful child teardown. Session status and final measured cache counters, no credential persistence or scheduler grant. See docs/CLOUD_DESKTOP_R535.md; exact desktop CI and live provider qualification pending.
