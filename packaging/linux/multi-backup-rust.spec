@@ -1,6 +1,6 @@
 Name:           multi-backup-rust
 Version:        0.1.0
-Release:        20.preview%{?dist}
+Release:        534.preview%{?dist}
 Summary:        Native Rust encrypted multi-provider backup desktop (preview)
 License:        EUPL-1.2
 URL:            https://github.com/desalvo/multi-backup
@@ -38,14 +38,15 @@ install -Dpm 0755 %{SOURCE6} %{buildroot}%{_bindir}/multi-backup-cloud-lazy-fuse
 install -Dpm 0755 %{SOURCE7} %{buildroot}%{_bindir}/multi-backup-plugin-host
 install -Dpm 0644 %{SOURCE8} %{buildroot}%{_datadir}/multi-backup/cloud-view/SHA256SUMS
 
+install -Dpm 0644 %{SOURCE2} %{buildroot}%{_licensedir}/multi-backup-rust/LICENSE
+install -Dpm 0644 %{SOURCE3} %{buildroot}%{_datadir}/applications/multi-backup-rust.desktop
+install -Dpm 0644 %{SOURCE4} %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/multi-backup-rust.png
+
 %check
 # RPM buildroot policy may strip ELF files; pin the actual packaged bytes.
 (cd %{buildroot}%{_bindir} && sha256sum multi-backup-cloud-cache-view multi-backup-cloud-lazy-fuse multi-backup-plugin-host) > %{buildroot}%{_datadir}/multi-backup/cloud-view/SHA256SUMS
 [ "$(%{buildroot}%{_bindir}/multi-backup-cloud-cache-view --protocol-version)" = MBR2 ]
 [ "$(%{buildroot}%{_bindir}/multi-backup-cloud-lazy-fuse --protocol-version)" = MBR2 ]
-install -Dpm 0644 %{SOURCE2} %{buildroot}%{_licensedir}/multi-backup-rust/LICENSE
-install -Dpm 0644 %{SOURCE3} %{buildroot}%{_datadir}/applications/multi-backup-rust.desktop
-install -Dpm 0644 %{SOURCE4} %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/multi-backup-rust.png
 
 %files
 %{_bindir}/multi-backup-rust
