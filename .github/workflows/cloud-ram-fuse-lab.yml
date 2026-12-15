@@ -1,6 +1,7 @@
 name: Signed cloud RAM cache and read-only FUSE lab
 on:
   workflow_dispatch:
+  workflow_call:
   push:
     branches: ['feature/r423-independent-virtual-storage']
     paths:
@@ -12,20 +13,23 @@ on:
       - 'rust/plugins/native-cloud-common/**'
       - 'rust/plugins/icloud/**'
       - 'scripts/ci/cloud-ram-fuse-lab.sh'
+      - 'scripts/stage-cloud-view-linux.sh'
       - '.github/workflows/cloud-ram-fuse-lab.yml'
 permissions:
   contents: read
 concurrency:
-  group: mb-cloud-ram-fuse-${{ github.ref }}
+  group: mb-cloud-ram-fuse-${{ github.workflow }}-${{ github.sha }}
   cancel-in-progress: false
 jobs:
   ram-fuse:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 55
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - name: Install disposable FUSE fixture dependencies
-        run: sudo apt-get update -qq && sudo apt-get install -y bindfs fuse3 libfuse3-dev pkg-config
+        run: sudo apt-get update -qq && sudo apt-get install -y bindfs fuse3 libfuse3-dev pkg-config build-essential dpkg-dev
       - name: Prepare disposable hosted runner only
         run: |
           test "$RUNNER_ENVIRONMENT" = github-hosted
