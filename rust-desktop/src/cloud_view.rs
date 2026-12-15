@@ -254,7 +254,7 @@ impl Panel{
                 if ui.add_enabled(self.confirmed&&self.rx.is_none(),egui::Button::new("Avvia mount")).clicked(){
                     let (tx,rx)=mpsc::channel();let (stop,signal)=mpsc::channel();
                     self.rx=Some(rx);self.stop=Some(stop);self.started=Some(Instant::now());
-                    self.status="Avvio del coordinatore firmato…".into();self.confirmed=false;
+                    self.status="Avvio del coordinatore locale…".into();self.confirmed=false;
                     thread::spawn(move||{let result=launch(r,signal,&tx);let _=tx.send(Event::Finished(result));});
                 }
             }
@@ -271,6 +271,36 @@ impl Drop for Panel{fn drop(&mut self){self.stop();}}
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]fn review_state_retained_only_while_unlocked_and_stop_is_idempotent(){
+        let ctx=egui::Context::default();
+        let mut panel=Panel::default();
+        let (tx,rx)=mpsc::channel();
+        panel.rx=Some(rx);
+        let review=Review{manifest:"/private/plan".into(),sha:"a".repeat(64),tree:false,
+            target:"/private/mount".into(),files:1,seconds:60};
+        tx.send(Event::Reviewed(Ok(review.clone()))).unwrap();
+        panel.tick(&ctx,true);
+        assert_eq!(panel.reviewed,Some(review));
+        assert!(panel.rx.is_none());
+        panel.confirmed=true;panel.tick(&ctx,false);
+        assert!(panel.reviewed.is_none()&&!panel.confirmed);
+        let (tx,rx)=mpsc::channel();panel.stop=Some(tx);
+        panel.stop();panel.stop();assert!(rx.try_recv().is_ok());assert!(rx.try_recv().is_err());
+    }
+    #[test]fn supervisor_requests_sigterm_and_reaps_only_its_own_child(){
+        let child=Command::new("/usr/bin/sleep").arg("30").spawn().unwrap();
+        let mut lease=ChildLease(child);
+        send_stop(&mut lease.0).unwrap();
+        let deadline=Instant::now()+Duration::from_secs(3);
+        loop{
+            if let Some(status)=lease.0.try_wait().unwrap(){
+                use std::os::unix::process::ExitStatusExt;
+                assert_eq!(status.signal(),Some(libc::SIGTERM));break;
+            }
+            assert!(Instant::now()<deadline,"owned child failed graceful termination");
+            thread::sleep(Duration::from_millis(10));
+        }
+    }
     #[test]fn preview_binds_packaged_frontend_host_and_duration(){
         let bundle=Bundle{bin:"/usr/bin".into(),pins:BTreeMap::from([(NAMES[1].into(),"a".repeat(64))])};
         let mut v=serde_json::json!({"schema":1,"frontend":"/usr/bin/multi-backup-cloud-lazy-fuse",
