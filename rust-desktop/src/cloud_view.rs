@@ -137,6 +137,171 @@ struct DiscoverySummary{
     folders:usize,items:usize,excluded:u64,rows:Vec<CatalogRow>,folder_ids:Vec<String>,
     raw:Zeroizing<Vec<u8>>,sha:String,
 }
+#[derive(Default)]
+struct BuilderEntry{path:String,profile:String,profile_sha:String,cache:String,reference:String,whole_sha:String}
+struct PlanPreview{raw:Zeroizing<Vec<u8>>,sha:String,count:usize,segments:u64}
+struct PlanBuilder{
+    selected:BTreeMap<usize,BuilderEntry>,catalog:String,module_root:String,policy:String,mount:String,
+    mount_seconds:u64,segment_seconds:u64,hash_seconds:u64,segment_mib:u64,
+    destination:String,confirmed:bool,preview:Option<PlanPreview>,
+}
+impl Default for PlanBuilder{
+    fn default()->Self{Self{selected:BTreeMap::new(),catalog:String::new(),module_root:String::new(),policy:String::new(),mount:String::new(),
+        mount_seconds:300,segment_seconds:30,hash_seconds:300,segment_mib:8,
+        destination:String::new(),confirmed:false,preview:None}}
+}
+fn plan_component(v:&str)->bool{
+    !v.is_empty()&&v.len()<=160&&v!="."&&v!=".."&&!v.starts_with(".mb-cloud-read-")&&
+        v.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'_'|b'-'|b'.'))
+}
+fn plan_path(v:&str)->bool{v.len()<=1024&&v.strip_prefix('/').is_some_and(|s|s.split('/').all(plan_component))}
+fn relative_name(v:&str)->bool{v.len()<=512&&v.split('/').count()<=8&&v.split('/').all(plan_component)}
+fn plan_disjoint(a:&str,b:&str)->bool{!Path::new(a).starts_with(b)&&!Path::new(b).starts_with(a)}
+fn plan_token(v:&str)->bool{!v.is_empty()&&v.len()<=256&&!v.chars().any(|c|c.is_whitespace()||c.is_control())}
+fn plan_value(b:&PlanBuilder,r:&DiscoverySummary,bundle:&Bundle)->Result<(serde_json::Value,u64)>{
+    if b.selected.is_empty()||b.selected.len()>32||
+        ![&b.catalog,&b.module_root,&b.policy,&b.mount].iter().all(|s|plan_path(s))||
+        !(1..=1800).contains(&b.mount_seconds)||!(1..=b.mount_seconds).contains(&b.segment_seconds)||
+        !(1..=1800).contains(&b.hash_seconds)||!(1..=8).contains(&b.segment_mib){
+        return Err("Selezionare 1–32 file e parametri assoluti, durate e segmenti validi".into());
+    }
+    let cat:serde_json::Value=serde_json::from_slice(&r.raw).map_err(|_|"Catalogo non valido")?;
+    let provider=cat["provider"].as_str().filter(|p|matches!(*p,"google-drive"|"onedrive"|"dropbox"|"box")).ok_or("Provider non valido")?;
+    if cat["schema"]!=1||cat["operation"]!="cloud-discovery-v1"||cat["mount_authorized"]!=false||
+        cat["remote_modified"]!=false||cat["content_hashes_verified"]!=false||
+        !cat["principal_id"].as_str().is_some_and(plan_token)||!cat["module_sha256"].as_str().is_some_and(digest)||
+        (provider=="onedrive"&&!cat["drive_id"].as_str().is_some_and(plan_token))||
+        (provider!="onedrive"&&!cat["drive_id"].is_null())||catalog_sha(&r.raw)!=r.sha{
+        return Err("Scope catalogo non valido".into());
+    }
+    let frontend=bundle.bin.join(NAMES[1]);let host=bundle.bin.join(NAMES[2]);
+    let frontend=frontend.to_str().filter(|s|plan_path(s)).ok_or("Frontend non valido")?;
+    let host=host.to_str().filter(|s|plan_path(s)).ok_or("Host non valido")?;
+    let frontend_sha=bundle.pins.get(NAMES[1]).filter(|s|digest(s)).ok_or("Pin frontend mancante")?;
+    let mut files=Vec::new();let mut references=Vec::new();let mut segments=0u64;
+    let mut names=Vec::<String>::new();let mut caches=Vec::<String>::new();
+    let mut refs=std::collections::BTreeSet::new();let mut objects=std::collections::BTreeSet::new();
+    let chunk=b.segment_mib*1024*1024;
+    for (&index,e) in &b.selected{
+        let row=r.rows.get(index).ok_or("Selezione non presente nel catalogo")?;
+        let parent=r.folder_ids.get(row.folder).filter(|s|plan_token(s)).ok_or("Cartella non valida")?;
+        let version=row.version.as_deref().filter(|s|plan_token(s)).ok_or("Versione oggetto mancante")?;
+        let bytes=row.bytes.filter(|n|*n>0).ok_or("File vuoti non supportati")?;
+        if row.kind!="file"||!plan_token(&row.id)||!objects.insert((parent.as_str(),row.id.as_str()))||
+            !relative_name(&e.path)||![&e.profile,&e.cache,&e.reference].iter().all(|s|plan_path(s))||
+            !digest(&e.profile_sha)||!digest(&e.whole_sha)||!refs.insert(e.reference.as_str())||
+            names.iter().any(|n|!plan_disjoint(n,&e.path))||caches.iter().any(|p|!plan_disjoint(p,&e.cache)){
+            return Err("File, percorso, reference, cache o digest non validi oppure duplicati".into());
+        }
+        names.push(e.path.clone());caches.push(e.cache.clone());
+        segments=segments.checked_add(bytes.div_ceil(chunk)).filter(|n|*n<=4096).ok_or("Massimo 4096 segmenti aggregati")?;
+        files.push(serde_json::json!({"path":e.path,"scope":{"schema":1,"provider":provider,
+            "module_root":b.module_root,"policy":b.policy,"host":host,"module_sha256":cat["module_sha256"],
+            "profile":e.profile,"profile_sha256":e.profile_sha,"principal_id":cat["principal_id"],"drive_id":cat["drive_id"],
+            "parent_id":parent,"id":row.id,"version":version,"timeout_seconds":b.mount_seconds,
+            "segment_timeout_seconds":b.segment_seconds,"source":e.cache,"output":b.mount,"object_bytes":bytes,
+            "segments":[],"windows":[]}}));
+        references.push(serde_json::json!({"path":e.path,"reference":e.reference,"whole_sha256":e.whole_sha}));
+    }
+    for e in b.selected.values(){
+        for area in caches.iter().map(String::as_str).chain(std::iter::once(b.mount.as_str())){
+            if [b.catalog.as_str(),b.module_root.as_str(),b.policy.as_str(),host,frontend,e.profile.as_str(),e.reference.as_str()]
+                .iter().any(|p|!plan_disjoint(p,area)){
+                return Err("Catalogo, autorità e reference devono essere fuori dal mount e da ogni cache".into());
+            }
+        }
+    }
+    if caches.iter().any(|p|!plan_disjoint(p,&b.mount)){return Err("Cache e mount devono essere distinti".into());}
+    Ok((serde_json::json!({"schema":1,"catalog":b.catalog,"catalog_sha256":r.sha,"segment_bytes":chunk,
+        "timeout_seconds":b.hash_seconds,"references":references,
+        "tree":{"schema":1,"frontend":frontend,"frontend_sha256":frontend_sha,"files":files}}),segments))
+}
+fn build_preview(b:&PlanBuilder,r:&DiscoverySummary)->Result<PlanPreview>{
+    if unsafe{libc::geteuid()}==0||unsafe{libc::getuid()}!=unsafe{libc::geteuid()}{return Err("Utente locale non-root richiesto".into());}
+    let bundle=package()?;
+    let (v,segments)=plan_value(b,r,&bundle)?;
+    private_json(&b.catalog,&r.sha,1024*1024+1)?;
+    for (&row_index,e) in &b.selected{
+        let profile=private_json(&e.profile,&e.profile_sha,65536)?;
+        if profile["provider"]!=v["tree"]["files"][0]["scope"]["provider"]||profile["access"]!="ram-read"||
+            profile["ram_stage"]!=e.cache{
+            return Err("Profilo RAM non coerente con provider, ruolo o cache".into());
+        }
+        let reference=Path::new(&e.reference);
+        if reference.canonicalize().map_err(|_|"Reference non disponibile")?!=reference{
+            return Err("Reference non canonica".into());
+        }
+        let m=fs::symlink_metadata(reference).map_err(|_|"Reference non disponibile")?;
+        if !m.is_file()||m.uid()!=unsafe{libc::geteuid()}||m.mode()&0o077!=0||m.nlink()!=1||
+            r.rows[row_index].bytes!=Some(m.len()){return Err("Reference privata regolare di dimensione esatta richiesta".into());}
+    }
+    let raw=Zeroizing::new(serde_json::to_vec(&v).map_err(|_|"Serializzazione piano fallita")?);
+    if raw.len()>1024*1024{return Err("Piano oltre il limite di 1 MiB".into());}
+    let sha=catalog_sha(&raw);
+    Ok(PlanPreview{raw,sha,count:b.selected.len(),segments})
+}
+impl PlanBuilder{
+    fn invalidate(&mut self){self.preview=None;self.confirmed=false;}
+    fn toggle(&mut self,i:usize,row:&CatalogRow){
+        if self.selected.remove(&i).is_none()&&self.selected.len()<32&&row.kind=="file"&&row.bytes.is_some_and(|n|n>0){
+            let path=if relative_name(&row.name)&&plan_component(&row.name){row.name.clone()}else{format!("file-{i:04}")};
+            self.selected.insert(i,BuilderEntry{path,..Default::default()});
+        }
+        self.invalidate();
+    }
+    fn ui(&mut self,ui:&mut egui::Ui,r:&DiscoverySummary,status:&mut String)->Option<(String,String)>{
+        ui.separator();ui.label(format!("Crea piano pin-tree guidato · {} / 32 file",self.selected.len()));
+        if self.selected.is_empty(){ui.small("Selezionare i file non vuoti dal catalogo.");return None;}
+        let mut changed=false;
+        ui.label("Catalogo JSON già esportato (digest vincolato al catalogo corrente):");
+        changed|=ui.text_edit_singleline(&mut self.catalog).changed();
+        for (label,value) in [("Directory moduli firmati",&mut self.module_root),("Policy locale",&mut self.policy),("Mountpoint privato",&mut self.mount)]{
+            ui.label(label);changed|=ui.text_edit_singleline(value).changed();
+        }
+        ui.horizontal_wrapped(|ui|{
+            ui.label("Mount (s)");changed|=ui.add(egui::DragValue::new(&mut self.mount_seconds).range(1..=1800)).changed();
+            ui.label("Segmento (s)");changed|=ui.add(egui::DragValue::new(&mut self.segment_seconds).range(1..=1800)).changed();
+            ui.label("Hashing (s)");changed|=ui.add(egui::DragValue::new(&mut self.hash_seconds).range(1..=1800)).changed();
+            ui.label("Segmento (MiB)");changed|=ui.add(egui::DragValue::new(&mut self.segment_mib).range(1..=8)).changed();
+        });
+        let mut remove=None;
+        for (&i,e) in &mut self.selected{
+            let Some(row)=r.rows.get(i) else{continue};
+            ui.push_id(("pin-builder-entry",i),|ui|{
+                ui.collapsing(format!("{} · {} byte · ID {}",row.name,row.bytes.unwrap_or(0),row.id),|ui|{
+                    for (label,value) in [("Nome relativo nel mount",&mut e.path),("Profilo RAM privato",&mut e.profile),
+                        ("SHA-256 indipendente profilo",&mut e.profile_sha),("Directory cache RAM privata",&mut e.cache),
+                        ("File reference indipendente",&mut e.reference),("SHA-256 completo indipendente",&mut e.whole_sha)]{
+                        ui.label(label);changed|=ui.text_edit_singleline(value).changed();
+                    }
+                    if ui.button("Rimuovi file").clicked(){remove=Some(i);}
+                });
+            });
+        }
+        if let Some(i)=remove{self.selected.remove(&i);changed=true;}
+        if changed{self.invalidate();}
+        ui.small("Le reference e i digest completi devono essere forniti indipendentemente dal provider. Nessun contenuto remoto viene scaricato.");
+        if ui.button("Verifica e genera anteprima piano").clicked(){
+            self.invalidate();
+            match build_preview(self,r){Ok(p)=>{self.preview=Some(p);*status="Piano generato in memoria; esportazione separata richiesta.".into();},Err(e)=>*status=e}
+        }
+        if let Some(p)=&self.preview{
+            ui.label(format!("{} file · {} segmenti previsti",p.count,p.segments));ui.monospace(&p.sha);
+            ui.label("Nuovo percorso assoluto .json privato per il piano:");
+            if ui.text_edit_singleline(&mut self.destination).changed(){self.confirmed=false;}
+            ui.checkbox(&mut self.confirmed,"Confermo esportazione del piano privato; nessun mount o hashing automatico");
+            if ui.add_enabled(self.confirmed&&plan_path(&self.destination),egui::Button::new("Esporta piano e compila pin-tree")).clicked(){
+                self.confirmed=false;
+                if p.raw.len()>1024*1024{*status="Piano oltre il limite".into();return None;}
+                match export_catalog(&self.destination,&p.raw,&p.sha){
+                    Ok(())=>{*status="Piano esportato: verificare e confermare pin-tree separatamente.".into();return Some((self.destination.clone(),p.sha.clone()));},
+                    Err(e)=>*status=e,
+                }
+            }
+        }
+        None
+    }
+}
 fn catalog_sha(raw:&[u8])->String{format!("{:x}",Sha256::digest(raw))}
 fn same_dir(a:&fs::Metadata,b:&fs::Metadata)->bool{a.dev()==b.dev()&&a.ino()==b.ino()&&b.is_dir()}
 fn export_catalog(destination:&str,raw:&[u8],sha:&str)->Result<()>{
@@ -488,6 +653,7 @@ pub struct Panel{
     discovery_path:String,discovery_sha:String,discovery_reviewed:Option<DiscoveryReview>,discovery_confirmed:bool,
     discovery_running:bool,discovery_result:Option<DiscoverySummary>,
     catalog_destination:String,catalog_confirmed:bool,catalog_folder:Option<usize>,catalog_query:String,catalog_page:usize,
+    builder:PlanBuilder,
     tree_plan:String,tree_plan_sha:String,tree_pin:bool,tree_reviewed:Option<TreeReview>,tree_confirmed:bool,
     tree_running:bool,tree_output:Option<TreeOutput>,tree_destination:String,tree_export_confirmed:bool,tree_saved:Option<(String,String)>,
 }
@@ -497,7 +663,7 @@ impl Panel{
     pub fn preparing_tree(&self)->bool{self.tree_running}
     fn clear_tree_output(&mut self){self.tree_output=None;self.tree_destination.clear();self.tree_export_confirmed=false;self.tree_saved=None;}
     fn clear_catalog(&mut self){self.discovery_result=None;self.catalog_destination.clear();self.catalog_confirmed=false;
-        self.catalog_folder=None;self.catalog_query.clear();self.catalog_page=0;}
+        self.catalog_folder=None;self.catalog_query.clear();self.catalog_page=0;self.builder=PlanBuilder::default();}
     pub fn stop(&mut self){
         if !self.stop_requested{if let Some(tx)=&self.stop{let _=tx.send(());self.stop_requested=true;self.status=if self.tree_running{"Annullamento preparazione albero richiesto…"}else if self.discovery_running{"Annullamento discovery richiesto…"}else{"Smontaggio richiesto; attesa del coordinatore…"}.into();}}
     }
@@ -632,7 +798,7 @@ impl Panel{
             });
             if previous!=self.catalog_folder{self.catalog_page=0;}
             let query=self.catalog_query.to_lowercase();
-            let matches:Vec<_>=r.rows.iter().filter(|row|self.catalog_folder.is_none_or(|i|row.folder==i)&&
+            let matches:Vec<_>=r.rows.iter().enumerate().filter(|(_,row)|self.catalog_folder.is_none_or(|i|row.folder==i)&&
                 (query.is_empty()||row.name.to_lowercase().contains(&query)||row.id.to_lowercase().contains(&query))).collect();
             let pages=matches.len().div_ceil(100).max(1);
             self.catalog_page=self.catalog_page.min(pages-1);
@@ -642,8 +808,15 @@ impl Panel{
                 if ui.add_enabled(self.catalog_page+1<pages,egui::Button::new("Successiva")).clicked(){self.catalog_page+=1;}
             });
             egui::ScrollArea::vertical().id_salt("cloud-discovery-preview").max_height(220.0).show(ui,|ui|{
-                for row in matches.into_iter().skip(self.catalog_page*100).take(100){
-                    ui.label(format!("[{}] {}: {}",row.folder+1,row.kind,row.name));
+                for (i,row) in matches.into_iter().skip(self.catalog_page*100).take(100){
+                    let mut checked=self.builder.selected.contains_key(&i);
+                    ui.horizontal_wrapped(|ui|{
+                        if ui.add_enabled(unlocked&&!busy&&self.rx.is_none()&&row.kind=="file"&&row.bytes.is_some_and(|n|n>0)&&
+                            (checked||self.builder.selected.len()<32),egui::Checkbox::new(&mut checked,"")).changed(){
+                            self.builder.toggle(i,row);
+                        }
+                        ui.label(format!("[{}] {}: {}",row.folder+1,row.kind,row.name));
+                    });
                     ui.small(format!("ID: {} · versione: {} · byte: {}",row.id,row.version.as_deref().unwrap_or("-"),
                         row.bytes.map(|n|n.to_string()).unwrap_or_else(||"-".into())));
                     ui.separator();
@@ -659,11 +832,16 @@ impl Panel{
                 if ui.add_enabled(self.catalog_confirmed&&safe_path(&self.catalog_destination),egui::Button::new("Esporta catalogo esatto")).clicked(){
                     self.catalog_confirmed=false;
                     self.status=match export_catalog(&self.catalog_destination,&r.raw,&r.sha){
-                        Ok(())=>format!("Catalogo esportato e verificato. SHA-256: {}",r.sha),
+                        Ok(())=>{self.builder.catalog=self.catalog_destination.clone();self.builder.invalidate();format!("Catalogo esportato e verificato. SHA-256: {}",r.sha)},
                         Err(e)=>e,
                     };
                 }
             });
+            let built=ui.add_enabled_ui(unlocked&&!busy&&self.rx.is_none(),|ui|self.builder.ui(ui,r,&mut self.status)).inner;
+            if let Some((path,sha))=built{
+                self.tree_pin=true;self.tree_plan=path;self.tree_plan_sha=sha;self.tree_reviewed=None;
+                self.tree_confirmed=false;self.clear_tree_output();
+            }
         }
         ui.separator();
         ui.label("Preparazione albero da catalogo (locale, nessun mount)");
@@ -756,6 +934,36 @@ mod tests{
             assert!(Instant::now()<deadline,"owned child failed graceful termination");
             thread::sleep(Duration::from_millis(10));
         }
+    }
+    #[test]fn guided_plan_preserves_catalog_identity_and_rejects_aliases(){
+        let b=Bundle{bin:"/usr/bin".into(),pins:BTreeMap::from([(NAMES[1].into(),"f".repeat(64))])};
+        let raw=Zeroizing::new(serde_json::to_vec(&serde_json::json!({"schema":1,"operation":"cloud-discovery-v1",
+            "provider":"box","principal_id":"acct","drive_id":null,"module_sha256":"a".repeat(64),
+            "mount_authorized":false,"remote_modified":false,"content_hashes_verified":false})).unwrap());
+        let sha=catalog_sha(&raw);
+        let row=|id:&str|CatalogRow{folder:0,kind:"file".into(),name:"report".into(),id:id.into(),version:Some("v1".into()),bytes:Some(7)};
+        let r=DiscoverySummary{folders:1,items:2,excluded:0,rows:vec![row("one"),row("two")],folder_ids:vec!["parent".into()],raw,sha};
+        let mut p=PlanBuilder{catalog:"/private/catalog.json".into(),module_root:"/private/modules".into(),policy:"/private/policy".into(),
+            mount:"/private/mount".into(),..Default::default()};
+        let entry=|path:&str,cache:&str,reference:&str|BuilderEntry{path:path.into(),profile:"/private/profile".into(),
+            profile_sha:"b".repeat(64),cache:cache.into(),reference:reference.into(),whole_sha:"c".repeat(64)};
+        p.selected.insert(0,entry("report","/ram/one","/private/reference"));
+        let (v,n)=plan_value(&p,&r,&b).unwrap();assert_eq!(n,1);
+        assert_eq!(v["tree"]["files"][0]["scope"]["id"],"one");
+        assert_eq!(v["tree"]["files"][0]["scope"]["parent_id"],"parent");
+        assert_eq!(v["tree"]["files"][0]["scope"]["object_bytes"],7);
+        assert_eq!(v["tree"]["files"][0]["scope"]["segments"],serde_json::json!([]));
+        assert_eq!(v["catalog_sha256"],r.sha);
+        assert!(tree_review_value(&v,&b,"/private/plan".into(),"d".repeat(64),true).is_ok());
+        p.selected.insert(1,entry("report/child","/ram/two","/private/reference2"));
+        assert!(plan_value(&p,&r,&b).is_err());
+        p.selected.get_mut(&1).unwrap().path="other".into();
+        p.selected.get_mut(&1).unwrap().cache="/ram/one/sub".into();
+        assert!(plan_value(&p,&r,&b).is_err());
+        p.selected.get_mut(&1).unwrap().cache="/ram/two".into();
+        assert!(plan_value(&p,&r,&b).is_ok());
+        p.selected.get_mut(&1).unwrap().reference="/ram/one/reference".into();
+        assert!(plan_value(&p,&r,&b).is_err());
     }
     #[test]fn tree_output_accepts_only_reviewed_tree_and_exact_segment_layout(){
         let tree=serde_json::json!({"schema":1,"files":[{"path":"file","scope":{"object_bytes":3,"segments":[]}}]});
