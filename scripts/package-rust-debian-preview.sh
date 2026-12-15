@@ -31,6 +31,7 @@ unpack="$(mktemp -d)"
 trap 'rm -rf "$stage" "$unpack"' EXIT
 install -Dpm0755 rust-desktop/target/release/multi-backup-desktop "$stage/usr/bin/multi-backup-rust"
 install -Dpm0755 rust/target/release/multi-backup-native "$stage/usr/bin/multi-backup-native"
+bash scripts/stage-cloud-view-linux.sh "$stage"
 install -Dpm0644 packaging/linux/multi-backup-rust.desktop "$stage/usr/share/applications/multi-backup-rust.desktop"
 install -Dpm0644 assets/icon-256.png "$stage/usr/share/icons/hicolor/256x256/apps/multi-backup-rust.png"
 install -Dpm0644 LICENSE "$stage/usr/share/doc/multi-backup-rust/copyright"
@@ -51,7 +52,7 @@ Architecture: any
 Description: compiled Rust backup preview
  Native encrypted backup manager.
 EOF
-dependencies="$(cd "$stage" && dpkg-shlibdeps -O -e"$stage/usr/bin/multi-backup-rust" -e"$stage/usr/bin/multi-backup-native")"
+dependencies="$(cd "$stage" && dpkg-shlibdeps -O -e"$stage/usr/bin/multi-backup-rust" -e"$stage/usr/bin/multi-backup-native" -e"$stage/usr/bin/multi-backup-cloud-cache-view" -e"$stage/usr/bin/multi-backup-cloud-lazy-fuse" -e"$stage/usr/bin/multi-backup-plugin-host")"
 rm -rf "$stage/debian"
 case "$dependencies" in
   shlibs:Depends=*) libdeps="${dependencies#shlibs:Depends=}" ;;
@@ -64,7 +65,8 @@ Section: utils
 Priority: optional
 Architecture: $DEBIAN_ARCH
 Maintainer: Multi Backup project <desalvo@users.noreply.github.com>
-Depends: age, git, git-lfs, gh, $libdeps
+Depends: age, git, git-lfs, gh, fuse3, util-linux, $libdeps
+Recommends: bindfs
 Homepage: https://github.com/desalvo/multi-backup
 Description: Multi Backup encrypted backup manager (compiled Rust preview)
  Native Rust desktop and encrypted backup CLI. This experimental package
@@ -82,5 +84,8 @@ dpkg-deb --contents "$output" | grep -F '/usr/share/applications/multi-backup-ru
 dpkg-deb -x "$output" "$unpack"
 cmp rust/target/release/multi-backup-native "$unpack/usr/bin/multi-backup-native"
 cmp rust-desktop/target/release/multi-backup-desktop "$unpack/usr/bin/multi-backup-rust"
+(cd "$unpack/usr/bin" && sha256sum -c "$unpack/usr/share/multi-backup/cloud-view/SHA256SUMS")
+test "$("$unpack/usr/bin/multi-backup-cloud-cache-view" --protocol-version)" = MBR2
+test "$("$unpack/usr/bin/multi-backup-cloud-lazy-fuse" --protocol-version)" = MBR2
 sha256sum "$output" >"$output.sha256"
 echo "Verified Debian $DEBIAN_VERSION $DEBIAN_ARCH: $output"
