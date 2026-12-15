@@ -11,6 +11,8 @@ use std::{
     time::{Duration, Instant},
 };
 use zeroize::{Zeroize, Zeroizing};
+#[cfg(target_os="linux")]
+mod cloud_view;
 
 const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), "-r057-native-preview");
 const BUILD_SHA: &str = match option_env!("GITHUB_SHA") { Some(v) => v, None => "local" };
@@ -429,6 +431,8 @@ struct NativeApp {
     chunk_confirmation: Option<(String,String)>,
     provider_inventory_result: String,
     server_monitor_result: String,
+    #[cfg(target_os="linux")]
+    cloud_view: cloud_view::Panel,
 }
 impl NativeApp {
     fn new(ctx: &egui::Context, smoke: bool) -> Self {
@@ -511,6 +515,8 @@ impl NativeApp {
             chunk_confirmation: None,
             provider_inventory_result: String::new(),
             server_monitor_result: String::new(),
+            #[cfg(target_os="linux")]
+            cloud_view: cloud_view::Panel::default(),
         }
     }
     fn rescan(&mut self) {
@@ -1121,6 +1127,13 @@ impl NativeApp {
             .to_owned() + "Nessun comando di backup viene avviato soltanto selezionando un provider.")
             .small().color(MUTED));
         ui.separator();
+        #[cfg(target_os="linux")]
+        egui::CollapsingHeader::new("Mount cloud locale firmato (Linux)")
+            .default_open(true).show(ui,|ui|{
+                self.cloud_view.ui(ui,self.vault_verified,self.active);
+            });
+        #[cfg(not(target_os="linux"))]
+        ui.label("Mount cloud FUSE: disponibile soltanto su Linux con il pacchetto nativo.");
         egui::CollapsingHeader::new("Inventari remoti sicuri (PVE/PBS/VMware/oVirt)")
             .default_open(false).show(ui,|ui|{
                 ui.label("Solo lettura; nessuna operazione distruttiva. File di configurazione API JSON privato (0600), senza password memorizzate nella GUI.");
@@ -2152,6 +2165,8 @@ impl eframe::App for NativeApp {
             ctx.request_repaint_after(Duration::from_millis(90));
         }
         self.poll();
+        #[cfg(target_os="linux")]
+        self.cloud_view.tick(ctx,self.vault_verified);
         if self.must_unlock_on_start && !self.vault_verified {
             self.unlock_screen(ctx);
             if self.about { self.about(ctx); }
@@ -2171,6 +2186,16 @@ impl eframe::App for NativeApp {
             }
         }
         if self.active { ctx.request_repaint_after(Duration::from_millis(100)); }
+        #[cfg(target_os="linux")]
+        if self.cloud_view.running(){
+            egui::TopBottomPanel::bottom("cloud-view-active").show(ctx,|ui|{
+                ui.horizontal_wrapped(|ui|{
+                    ui.label("Sessione mount cloud locale in corso");
+                    if ui.button("Vai al mount").clicked(){self.page=Page::Plugins;}
+                    if ui.button("Smonta").clicked(){self.cloud_view.stop();}
+                });
+            });
+        }
         egui::TopBottomPanel::top("app-toolbar").frame(egui::Frame::none().fill(NAVY))
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
