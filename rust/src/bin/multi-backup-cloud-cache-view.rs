@@ -677,6 +677,7 @@ mod linux{
     include!("cloud_cache_lazy/reference.rs");
     pub(super) fn run()->Result<()>{
         let args:Vec<_>=std::env::args_os().skip(1).collect();
+        if args.len()==1&&args[0]=="--protocol-version"{println!("MBR2");return Ok(());}
         let mount=args.len()==4&&args[0]=="mount";
         let assembly=args.len()==3&&args[0]=="assemble";
         let eviction=args.len()==3&&args[0]=="evict";
