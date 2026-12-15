@@ -60,10 +60,25 @@ cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cac
  real_ram_acquisition_coordinator_with_synthetic_dispatch -- --ignored --test-threads=1
 cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view \
  real_ram_sparse_windows_lru_with_synthetic_dispatch -- --ignored --test-threads=1
-# Genuine kernel callbacks via the compiled native transport.
-cc -std=gnu11 -O2 -Wall -Wextra -Werror rust/native/cloud-lazy-fuse.c $(pkg-config --cflags --libs fuse3) -o "$W/cloud-lazy-fuse"
-chmod 500 "$W/cloud-lazy-fuse"
-export MB_CLOUD_LAZY_FRONTEND="$W/cloud-lazy-fuse"
+# Build and extract a real disposable Debian package using the SAME native
+# staging contract as the desktop installers. This is a lab package, not a
+# published installer. Test the actual packaged binaries, not a debug helper.
+mkdir -p "$W/stage/DEBIAN" "$W/extracted"
+bash scripts/stage-cloud-view-linux.sh "$W/stage"
+cat > "$W/stage/DEBIAN/control" <<EOF
+Package: multi-backup-cloud-view-lab
+Version: 0.1.0
+Architecture: $(dpkg --print-architecture)
+Maintainer: Multi Backup CI <ci@example.invalid>
+Depends: fuse3, util-linux
+Description: Disposable exact-source cloud view laboratory payload
+EOF
+dpkg-deb --build --root-owner-group "$W/stage" "$W/cloud-view-lab.deb"
+dpkg-deb -x "$W/cloud-view-lab.deb" "$W/extracted"
+(cd "$W/extracted/usr/bin" && sha256sum -c "$W/extracted/usr/share/multi-backup/cloud-view/SHA256SUMS")
+test "$("$W/extracted/usr/bin/multi-backup-cloud-cache-view" --protocol-version)" = MBR2
+export MB_CLOUD_LAZY_FRONTEND="$W/extracted/usr/bin/multi-backup-cloud-lazy-fuse"
+test "$("$MB_CLOUD_LAZY_FRONTEND" --protocol-version)" = MBR2
 cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view \
  real_lazy_fuse_with_synthetic_dispatch -- --ignored --test-threads=1
 cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view \
@@ -72,8 +87,7 @@ cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cac
  discovery_paginates_and_checks_child_binding_with_synthetic_dispatch -- --ignored --test-threads=1
 cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view \
  independent_reference_tree_generation -- --ignored --test-threads=1
-cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view
-BIN="$(realpath rust/target/debug/multi-backup-cloud-cache-view)"
+BIN="$W/extracted/usr/bin/multi-backup-cloud-cache-view"
 mkdir -m 700 "$RAM/source" "$RAM/segments"
 # Assemble two independently pinned 6 MiB segments, without any disk spool.
 dd if=/dev/zero of="$RAM/segments/first" bs=1M count=6 status=none
@@ -159,4 +173,4 @@ wait "$PID";PID=
 ! mounted_view
 grep -q "source unchanged" "$W/fuse.log"
 flock -xn "$RAM/source" true
-echo 'PASS genuine RAM cache publication and native owner-only read-only FUSE view; no live provider mount certification'
+echo 'PASS packaged native cloud view, genuine RAM cache publication and owner-only FUSE lab; no live provider mount certification'
