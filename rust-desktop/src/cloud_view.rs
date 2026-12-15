@@ -413,6 +413,8 @@ impl Panel{
             }
             if let Some(r)=self.discovery_reviewed.clone(){
                 ui.label(format!("Provider: {} · {} cartelle preautorizzate · massimo {} s",r.provider,r.folders.len(),r.seconds));
+                if let Some(principal)=r.principal.as_str(){ui.label(format!("Account: {principal}"));}
+                if let Some(drive)=r.drive.as_str(){ui.label(format!("Drive: {drive}"));}
                 ui.monospace(&r.sha);
                 ui.checkbox(&mut self.discovery_confirmed,"Autorizzo esclusivamente questa lettura di metadata");
                 if ui.add_enabled(self.discovery_confirmed&&self.rx.is_none(),egui::Button::new("Avvia discovery")).clicked(){
