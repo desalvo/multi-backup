@@ -64,6 +64,7 @@ cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cac
 # staging contract as the desktop installers. This is a lab package, not a
 # published installer. Test the actual packaged binaries, not a debug helper.
 mkdir -p "$W/stage/DEBIAN" "$W/extracted"
+chmod 0755 "$W/stage" "$W/stage/DEBIAN"
 bash scripts/stage-cloud-view-linux.sh "$W/stage"
 cat > "$W/stage/DEBIAN/control" <<EOF
 Package: multi-backup-cloud-view-lab
@@ -73,6 +74,7 @@ Maintainer: Multi Backup CI <ci@example.invalid>
 Depends: fuse3, util-linux
 Description: Disposable exact-source cloud view laboratory payload
 EOF
+chmod 0644 "$W/stage/DEBIAN/control"
 dpkg-deb --build --root-owner-group "$W/stage" "$W/cloud-view-lab.deb"
 dpkg-deb -x "$W/cloud-view-lab.deb" "$W/extracted"
 (cd "$W/extracted/usr/bin" && sha256sum -c "$W/extracted/usr/share/multi-backup/cloud-view/SHA256SUMS")
