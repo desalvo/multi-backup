@@ -38,8 +38,10 @@ def validate():
     assert 'cloud-ram-fuse-lab.sh' in str(cloud['jobs']['ram-fuse']['steps'])
     for path in ('scripts/package-rust-debian-preview.sh','scripts/ci/cloud-ram-fuse-lab.sh'):
         assert 'stage-cloud-view-linux.sh' in (ROOT/path).read_text('utf-8')
-    for job in ('rust-desktop-smoke','rust-linux-rpm-native-preview'):
-        assert 'stage-cloud-view-linux.sh' in str(jobs[job]['steps'])
+    assert 'stage-cloud-view-linux.sh' in str(jobs['rust-desktop-smoke']['steps'])
+    rpm_packager=(ROOT/'scripts/package-rust-rpm-preview.sh').read_text('utf-8')
+    assert 'stage-cloud-view-linux.sh' in rpm_packager
+    assert 'package-rust-rpm-preview.sh' in str(jobs['rust-linux-rpm-native-preview']['steps'])
     spec=(ROOT/'packaging/linux/multi-backup-rust.spec').read_text('utf-8')
     for name in ('multi-backup-cloud-cache-view','multi-backup-cloud-lazy-fuse','multi-backup-plugin-host','cloud-view/SHA256SUMS'):
         assert name in spec
@@ -150,7 +152,7 @@ def validate():
     }, 'Debian 12/13 AMD64/ARM64 matrix must be complete'
     assert 'package-rust-debian-preview.sh' in str(jobs['rust-linux-debian-native-preview']['steps'])
     assert (ROOT/'scripts/package-rust-debian-preview.sh').is_file()
-    assert 'multi-backup-rust.spec' in str(jobs['rust-linux-rpm-native-preview']['steps']), 'Native Rust RPM spec missing'
+    assert 'multi-backup-rust.spec' in rpm_packager, 'Native Rust RPM spec missing'
     mac_matrix=jobs['rust-macos-native-preview']['strategy']['matrix']['include']
     assert {x['arch'] for x in mac_matrix}=={'arm64','x86_64'}, 'Both native Mac architectures are mandatory'
     assert 'package-rust-macos-preview.sh' in str(jobs['rust-macos-native-preview']['steps']), 'Native Mac DMG packaging missing'
