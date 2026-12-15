@@ -2190,9 +2190,10 @@ impl eframe::App for NativeApp {
         if self.cloud_view.running(){
             egui::TopBottomPanel::bottom("cloud-view-active").show(ctx,|ui|{
                 ui.horizontal_wrapped(|ui|{
-                    ui.label("Sessione mount cloud locale in corso");
-                    if ui.button("Vai al mount").clicked(){self.page=Page::Plugins;}
-                    if ui.button("Smonta").clicked(){self.cloud_view.stop();}
+                    let discovery=self.cloud_view.discovering();
+                    ui.label(if discovery{"Discovery cloud firmata in corso"}else{"Sessione mount cloud locale in corso"});
+                    if ui.button(if discovery{"Vai alla discovery"}else{"Vai al mount"}).clicked(){self.page=Page::Plugins;}
+                    if ui.button(if discovery{"Annulla discovery"}else{"Smonta"}).clicked(){self.cloud_view.stop();}
                 });
             });
         }

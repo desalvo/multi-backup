@@ -121,10 +121,10 @@ fn discovery_review_value(v:&serde_json::Value,b:&Bundle,manifest:PathBuf,sha:St
         !v["page_timeout_seconds"].as_u64().is_some_and(|x|x>=1&&x<=seconds){
         return Err("Scope discovery non coerente con il pacchetto".into());
     }
-    let mut folders=Vec::new();
+    let mut folders=Vec::<String>::new();
     for f in v["folders"].as_array().filter(|x|!x.is_empty()&&x.len()<=32).ok_or("Cartelle discovery non valide")?{
         let id=f["id"].as_str().filter(|x|!x.is_empty()&&x.len()<=1024&&!x.chars().any(char::is_control)).ok_or("ID cartella non valido")?;
-        if folders.iter().any(|x|x==id)||!f["profile_sha256"].as_str().is_some_and(digest)||
+        if folders.iter().any(|x|x.as_str()==id)||!f["profile_sha256"].as_str().is_some_and(digest)||
             !f["config_sha256"].as_str().is_some_and(digest){return Err("Pin cartella discovery non valido".into());}
         folders.push(id.to_owned());
     }
@@ -143,13 +143,18 @@ fn discovery_receipt(r:&DiscoveryReview,raw:&[u8])->Result<DiscoverySummary>{
     let fs=v["folders"].as_array().filter(|x|x.len()==r.folders.len()).ok_or("Cartelle ricevuta discovery non coerenti")?;
     let mut result=DiscoverySummary{folders:fs.len(),items:0,excluded:0,preview:Vec::new()};
     for (f,id) in fs.iter().zip(&r.folders){
-        if f["id"]!=*id||!f["snapshot_sha256"].as_str().is_some_and(digest){return Err("Snapshot discovery non valido".into());}
+        if f["id"].as_str()!=Some(id.as_str())||!f["snapshot_sha256"].as_str().is_some_and(digest){return Err("Snapshot discovery non valido".into());}
         result.excluded+=f["excluded_unsupported"].as_u64().filter(|x|*x<=4096).ok_or("Conteggio discovery non valido")?;
         for item in f["items"].as_array().ok_or("Elementi discovery mancanti")?{
             result.items+=1;
             if result.items>4096{return Err("Limite metadata discovery superato".into());}
             let name=item["name"].as_str().filter(|x|!x.is_empty()&&x.len()<=1024&&!x.chars().any(char::is_control)).ok_or("Nome discovery non valido")?;
             let kind=item["kind"].as_str().filter(|x|matches!(*x,"file"|"folder")).ok_or("Tipo discovery non valido")?;
+            if !item["id"].as_str().is_some_and(|x|!x.is_empty()&&x.len()<=1024&&!x.chars().any(char::is_control))||
+                (kind=="file"&&(!item["version"].as_str().is_some_and(|x|!x.is_empty()&&x.len()<=1024&&!x.chars().any(char::is_control))||
+                    item["bytes"].as_u64().is_none())){
+                return Err("Identità elemento discovery non valida".into());
+            }
             if result.preview.len()<100{
                 result.preview.push(format!("{kind}: {name}"));
             }
@@ -179,13 +184,17 @@ fn launch_discovery(r:DiscoveryReview,stop:Receiver<()>)->Result<DiscoverySummar
     if flags<0||unsafe{libc::fcntl(fd,libc::F_SETFL,flags|libc::O_NONBLOCK)}<0{return Err("Canale discovery non disponibile".into());}
     let deadline=Instant::now()+Duration::from_secs(r.seconds+10);
     let mut raw=Zeroizing::new(Vec::new());let mut buf=Zeroizing::new([0u8;8192]);
+    let mut cancelled=false;
     loop{
-        if !matches!(stop.try_recv(),Err(mpsc::TryRecvError::Empty))||Instant::now()>=deadline{return Err("Discovery annullata o scaduta".into());}
+        if !cancelled&&(!matches!(stop.try_recv(),Err(mpsc::TryRecvError::Empty))||Instant::now()>=deadline){
+            cancelled=true;raw.clear();
+            send_stop(child).map_err(|_|"Arresto discovery non confermato")?;
+        }
         let mut eof=false;
         loop{
             match output.read(&mut buf[..]){
                 Ok(0)=>{eof=true;break;},
-                Ok(n)=>{if raw.len()+n>1024*1024+1{return Err("Ricevuta discovery oltre il limite".into());}raw.extend_from_slice(&buf[..n]);},
+                Ok(n)=>{if !cancelled{if raw.len()+n>1024*1024+1{return Err("Ricevuta discovery oltre il limite".into());}raw.extend_from_slice(&buf[..n]);}},
                 Err(e) if e.kind()==io::ErrorKind::Interrupted=>continue,
                 Err(e) if e.kind()==io::ErrorKind::WouldBlock=>break,
                 Err(_)=>return Err("Lettura discovery fallita".into()),
@@ -193,6 +202,7 @@ fn launch_discovery(r:DiscoveryReview,stop:Receiver<()>)->Result<DiscoverySummar
         }
         if eof{
             if let Some(status)=child.try_wait().map_err(|_|"Stato discovery non disponibile")?{
+                if cancelled{return Err("Discovery annullata o scaduta".into());}
                 if !status.success(){return Err("Discovery rifiutata dal coordinatore".into());}
                 if !matches!(stop.try_recv(),Err(mpsc::TryRecvError::Empty)){return Err("Discovery annullata".into());}
                 return discovery_receipt(&r,&raw);
@@ -313,10 +323,13 @@ pub struct Panel{
 }
 impl Panel{
     pub fn running(&self)->bool{self.stop.is_some()}
+    pub fn discovering(&self)->bool{self.discovery_running}
     pub fn stop(&mut self){
         if !self.stop_requested{if let Some(tx)=&self.stop{let _=tx.send(());self.stop_requested=true;self.status=if self.discovery_running{"Annullamento discovery richiesto…"}else{"Smontaggio richiesto; attesa del coordinatore…"}.into();}}
     }
     pub fn tick(&mut self,ctx:&egui::Context,unlocked:bool){
+        // A lock invalidates pending previews even if the vault is unlocked again before the worker returns.
+        if !unlocked&&!self.running(){self.rx=None;}
         if let Some(rx)=&self.rx{
             let mut finished=false;let mut reviewed=false;
             loop{match rx.try_recv(){
@@ -387,7 +400,9 @@ impl Panel{
         ui.separator();
         ui.label("Discovery cloud firmata (solo metadata, anteprima locale)");
         ui.add_enabled_ui(self.rx.is_none()&&!busy&&unlocked,|ui|{
+            ui.label("Manifest discovery assoluto (JSON privato):");
             let changed=ui.text_edit_singleline(&mut self.discovery_path).on_hover_text("Manifest discovery assoluto e privato").changed();
+            ui.label("SHA-256 del manifest discovery:");
             let changed=ui.text_edit_singleline(&mut self.discovery_sha).on_hover_text("SHA-256 indipendente del manifest discovery").changed()||changed;
             if changed{self.discovery_reviewed=None;self.discovery_confirmed=false;self.discovery_result=None;}
             if ui.button("Verifica piano discovery").clicked()&&self.rx.is_none(){
@@ -457,6 +472,16 @@ mod tests{
             thread::sleep(Duration::from_millis(10));
         }
     }
+    #[test]fn locking_drops_pending_discovery_preview(){
+        let ctx=egui::Context::default();
+        let mut panel=Panel::default();
+        let (tx,rx)=mpsc::channel();panel.rx=Some(rx);
+        panel.discovery_path="/private/plan".into();panel.discovery_sha="a".repeat(64);
+        panel.tick(&ctx,false);
+        assert!(panel.rx.is_none()&&panel.discovery_reviewed.is_none()&&panel.discovery_result.is_none());
+        assert!(panel.discovery_path.is_empty()&&panel.discovery_sha.is_empty());
+        assert!(tx.send(Event::DiscoveryReviewed(Err("late".into()))).is_err());
+    }
     #[test]fn discovery_preview_and_receipt_are_scope_bound(){
         let b=Bundle{bin:"/usr/bin".into(),pins:BTreeMap::new()};
         let mut plan=serde_json::json!({"schema":1,"provider":"box","principal_id":"acct","drive_id":null,
@@ -466,7 +491,7 @@ mod tests{
         let mut receipt=serde_json::json!({"schema":1,"operation":"cloud-discovery-v1","provider":"box","principal_id":"acct",
             "drive_id":null,"module_sha256":"a".repeat(64),"content_hashes_verified":false,"remote_modified":false,
             "mount_authorized":false,"folders":[{"id":"folder","snapshot_sha256":"e".repeat(64),"excluded_unsupported":1,
-            "items":[{"kind":"file","name":"report"}]}]});
+            "items":[{"kind":"file","name":"report","id":"object","version":"v1","bytes":7}]}]});
         let summary=discovery_receipt(&r,&serde_json::to_vec(&receipt).unwrap()).unwrap();
         assert_eq!((summary.folders,summary.items,summary.excluded),(1,1,1));
         receipt["mount_authorized"]=true.into();
