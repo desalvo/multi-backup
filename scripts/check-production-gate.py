@@ -29,6 +29,20 @@ def validate():
     jobs=flow['jobs']; assert 'production-gate' in jobs
     assert jobs['signed-candidate-lifecycle']['uses']=='./.github/workflows/signed-candidate-packages.yml'
     assert 'signed-candidate-lifecycle' in jobs['production-gate']['needs']
+    assert jobs['cloud-ram-fuse-contract']['uses']=='./.github/workflows/cloud-ram-fuse-lab.yml'
+    assert 'cloud-ram-fuse-contract' in jobs['production-gate']['needs']
+    assert "needs.cloud-ram-fuse-contract.result == 'success'" in jobs['production-gate']['if']
+    cloud=load('.github/workflows/cloud-ram-fuse-lab.yml')
+    assert 'workflow_call' in cloud['on']
+    assert cloud['concurrency']['cancel-in-progress'] is False
+    assert 'cloud-ram-fuse-lab.sh' in str(cloud['jobs']['ram-fuse']['steps'])
+    for path in ('scripts/package-rust-debian-preview.sh','scripts/ci/cloud-ram-fuse-lab.sh'):
+        assert 'stage-cloud-view-linux.sh' in (ROOT/path).read_text('utf-8')
+    for job in ('rust-desktop-smoke','rust-linux-rpm-native-preview'):
+        assert 'stage-cloud-view-linux.sh' in str(jobs[job]['steps'])
+    spec=(ROOT/'packaging/linux/multi-backup-rust.spec').read_text('utf-8')
+    for name in ('multi-backup-cloud-cache-view','multi-backup-cloud-lazy-fuse','multi-backup-plugin-host','cloud-view/SHA256SUMS'):
+        assert name in spec
     assert "needs.signed-candidate-lifecycle.result == 'success'" in jobs['production-gate']['if']
     # r039 native agent builds are release-critical across all supported OSes.
     for agent_job in ('rust-agent-macos','rust-agent-windows',
