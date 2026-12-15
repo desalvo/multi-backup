@@ -1577,6 +1577,7 @@ version = "0.1.0"
 dependencies = [
  "eframe",
  "image",
+ "libc",
  "multi-backup-core",
  "pollster",
  "serde_json",
