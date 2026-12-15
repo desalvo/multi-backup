@@ -94,7 +94,114 @@ fn review(manifest:&str,sha:&str,tree:bool)->Result<Review>{
     let value=serde_json::from_slice(&raw).map_err(|_|"Manifest JSON non valido")?;
     review_value(&value,&package()?,path,sha.to_owned(),tree)
 }
-enum Event{Reviewed(Result<Review>),Mounted,Stopping,Finished(Result<String>)}
+#[derive(Clone,Debug,PartialEq,Eq)]
+struct DiscoveryReview{
+    manifest:PathBuf,sha:String,provider:String,principal:serde_json::Value,
+    drive:serde_json::Value,module:String,folders:Vec<String>,seconds:u64,
+}
+fn discovery_review(path:&str,sha:&str)->Result<DiscoveryReview>{
+    if unsafe{libc::geteuid()}==0||unsafe{libc::getuid()}!=unsafe{libc::geteuid()}||
+        !safe_path(path)||!digest(sha){return Err("Discovery: utente non-root, manifest privato assoluto e SHA-256 richiesti".into());}
+    let manifest=PathBuf::from(path);
+    if manifest.canonicalize().map_err(|_|"Manifest discovery non disponibile")?!=manifest{return Err("Manifest discovery non canonico".into());}
+    let raw=Zeroizing::new(multi_backup_core::protected_config::read_owner_only(&manifest,1024*1024)
+        .map_err(|_|"Manifest discovery privato non disponibile")?);
+    multi_backup_core::https_object::pinned_copy(raw.as_slice(),io::sink(),raw.len() as u64,sha)
+        .map_err(|_|"SHA-256 discovery non corrispondente")?;
+    let v:serde_json::Value=serde_json::from_slice(&raw).map_err(|_|"JSON discovery non valido")?;
+    discovery_review_value(&v,&package()?,manifest,sha.into())
+}
+fn discovery_review_value(v:&serde_json::Value,b:&Bundle,manifest:PathBuf,sha:String)->Result<DiscoveryReview>{
+    let provider=v["provider"].as_str().filter(|x|matches!(*x,"google-drive"|"onedrive"|"dropbox"|"box")).ok_or("Provider discovery non ammesso")?;
+    let seconds=v["timeout_seconds"].as_u64().filter(|x|(1..=1800).contains(x)).ok_or("Durata discovery non valida")?;
+    let module=v["module_sha256"].as_str().filter(|x|digest(x)).ok_or("Digest modulo mancante")?;
+    if v["schema"]!=1||v["host"].as_str()!=b.bin.join(NAMES[2]).to_str()||
+        !v["principal_id"].as_str().is_some_and(|x|!x.is_empty()&&x.len()<=1024&&!x.chars().any(char::is_control))||
+        (provider=="onedrive"&&!v["drive_id"].is_string())||(provider!="onedrive"&&!v["drive_id"].is_null())||
+        !v["page_timeout_seconds"].as_u64().is_some_and(|x|x>=1&&x<=seconds){
+        return Err("Scope discovery non coerente con il pacchetto".into());
+    }
+    let mut folders=Vec::new();
+    for f in v["folders"].as_array().filter(|x|!x.is_empty()&&x.len()<=32).ok_or("Cartelle discovery non valide")?{
+        let id=f["id"].as_str().filter(|x|!x.is_empty()&&x.len()<=1024&&!x.chars().any(char::is_control)).ok_or("ID cartella non valido")?;
+        if folders.iter().any(|x|x==id)||!f["profile_sha256"].as_str().is_some_and(digest)||
+            !f["config_sha256"].as_str().is_some_and(digest){return Err("Pin cartella discovery non valido".into());}
+        folders.push(id.to_owned());
+    }
+    Ok(DiscoveryReview{manifest,sha,provider:provider.into(),principal:v["principal_id"].clone(),
+        drive:v["drive_id"].clone(),module:module.into(),folders,seconds})
+}
+#[derive(Debug)]
+struct DiscoverySummary{folders:usize,items:usize,excluded:u64,preview:Vec<String>}
+fn discovery_receipt(r:&DiscoveryReview,raw:&[u8])->Result<DiscoverySummary>{
+    let v:serde_json::Value=serde_json::from_slice(raw).map_err(|_|"Ricevuta discovery non valida")?;
+    if v["schema"]!=1||v["operation"]!="cloud-discovery-v1"||v["provider"]!=r.provider||
+        v["principal_id"]!=r.principal||v["drive_id"]!=r.drive||v["module_sha256"]!=r.module||
+        v["content_hashes_verified"]!=false||v["remote_modified"]!=false||v["mount_authorized"]!=false{
+        return Err("Ricevuta discovery non coerente con lo scope approvato".into());
+    }
+    let fs=v["folders"].as_array().filter(|x|x.len()==r.folders.len()).ok_or("Cartelle ricevuta discovery non coerenti")?;
+    let mut result=DiscoverySummary{folders:fs.len(),items:0,excluded:0,preview:Vec::new()};
+    for (f,id) in fs.iter().zip(&r.folders){
+        if f["id"]!=*id||!f["snapshot_sha256"].as_str().is_some_and(digest){return Err("Snapshot discovery non valido".into());}
+        result.excluded+=f["excluded_unsupported"].as_u64().filter(|x|*x<=4096).ok_or("Conteggio discovery non valido")?;
+        for item in f["items"].as_array().ok_or("Elementi discovery mancanti")?{
+            result.items+=1;
+            if result.items>4096{return Err("Limite metadata discovery superato".into());}
+            let name=item["name"].as_str().filter(|x|!x.is_empty()&&x.len()<=1024&&!x.chars().any(char::is_control)).ok_or("Nome discovery non valido")?;
+            let kind=item["kind"].as_str().filter(|x|matches!(*x,"file"|"folder")).ok_or("Tipo discovery non valido")?;
+            if result.preview.len()<100{
+                result.preview.push(format!("{kind}: {name}"));
+            }
+        }
+    }
+    Ok(result)
+}
+fn launch_discovery(r:DiscoveryReview,stop:Receiver<()>)->Result<DiscoverySummary>{
+    if discovery_review(r.manifest.to_str().ok_or("Manifest discovery non valido")?,&r.sha)?!=r{
+        return Err("Manifest discovery cambiato".into());
+    }
+    let b=package()?;
+    if !matches!(stop.try_recv(),Err(mpsc::TryRecvError::Empty)){return Err("Discovery annullata".into());}
+    let mut cmd=Command::new(b.bin.join(NAMES[0]));
+    cmd.arg("discover").arg(&r.manifest).arg(&r.sha).env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C")
+        .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    let parent=unsafe{libc::getpid()};
+    unsafe{cmd.pre_exec(move||{
+        if libc::prctl(libc::PR_SET_PDEATHSIG,libc::SIGTERM as libc::c_ulong,0 as libc::c_ulong,0 as libc::c_ulong,0 as libc::c_ulong)!=0{return Err(io::Error::last_os_error());}
+        if libc::getppid()!=parent{return Err(io::Error::other("Desktop parent exited"));}
+        Ok(())
+    });}
+    let mut lease=ChildLease(cmd.spawn().map_err(|_|"Avvio discovery fallito")?);
+    let child=&mut lease.0;
+    let mut output=child.stdout.take().ok_or("Canale discovery mancante")?;
+    let fd=output.as_raw_fd();let flags=unsafe{libc::fcntl(fd,libc::F_GETFL)};
+    if flags<0||unsafe{libc::fcntl(fd,libc::F_SETFL,flags|libc::O_NONBLOCK)}<0{return Err("Canale discovery non disponibile".into());}
+    let deadline=Instant::now()+Duration::from_secs(r.seconds+10);
+    let mut raw=Zeroizing::new(Vec::new());let mut buf=Zeroizing::new([0u8;8192]);
+    loop{
+        if !matches!(stop.try_recv(),Err(mpsc::TryRecvError::Empty))||Instant::now()>=deadline{return Err("Discovery annullata o scaduta".into());}
+        let mut eof=false;
+        loop{
+            match output.read(&mut buf[..]){
+                Ok(0)=>{eof=true;break;},
+                Ok(n)=>{if raw.len()+n>1024*1024+1{return Err("Ricevuta discovery oltre il limite".into());}raw.extend_from_slice(&buf[..n]);},
+                Err(e) if e.kind()==io::ErrorKind::Interrupted=>continue,
+                Err(e) if e.kind()==io::ErrorKind::WouldBlock=>break,
+                Err(_)=>return Err("Lettura discovery fallita".into()),
+            }
+        }
+        if eof{
+            if let Some(status)=child.try_wait().map_err(|_|"Stato discovery non disponibile")?{
+                if !status.success(){return Err("Discovery rifiutata dal coordinatore".into());}
+                if !matches!(stop.try_recv(),Err(mpsc::TryRecvError::Empty)){return Err("Discovery annullata".into());}
+                return discovery_receipt(&r,&raw);
+            }
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+enum Event{Reviewed(Result<Review>),DiscoveryReviewed(Result<DiscoveryReview>),DiscoveryFinished(Result<DiscoverySummary>),Mounted,Stopping,Finished(Result<String>)}
 fn send_stop(child:&mut std::process::Child)->io::Result<()>{
     if child.try_wait()?.is_some(){return Ok(());}
     if unsafe{libc::kill(child.id() as libc::pid_t,libc::SIGTERM)}!=0{return Err(io::Error::last_os_error());}
@@ -201,11 +308,13 @@ fn launch(r:Review,stop:Receiver<()>,events:&Sender<Event>)->Result<String>{
 pub struct Panel{
     manifest:String,sha:String,tree:bool,reviewed:Option<Review>,rx:Option<Receiver<Event>>,
     stop:Option<Sender<()>>,status:String,confirmed:bool,closing:bool,stop_requested:bool,started:Option<Instant>,
+    discovery_path:String,discovery_sha:String,discovery_reviewed:Option<DiscoveryReview>,discovery_confirmed:bool,
+    discovery_running:bool,discovery_result:Option<DiscoverySummary>,
 }
 impl Panel{
     pub fn running(&self)->bool{self.stop.is_some()}
     pub fn stop(&mut self){
-        if !self.stop_requested{if let Some(tx)=&self.stop{let _=tx.send(());self.stop_requested=true;self.status="Smontaggio richiesto; attesa del coordinatore…".into();}}
+        if !self.stop_requested{if let Some(tx)=&self.stop{let _=tx.send(());self.stop_requested=true;self.status=if self.discovery_running{"Annullamento discovery richiesto…"}else{"Smontaggio richiesto; attesa del coordinatore…"}.into();}}
     }
     pub fn tick(&mut self,ctx:&egui::Context,unlocked:bool){
         if let Some(rx)=&self.rx{
@@ -215,15 +324,31 @@ impl Panel{
                     Ok(r)=>{self.reviewed=Some(r);self.status="Anteprima verificata. La policy e i segmenti saranno verificati dal coordinatore.".into();},
                     Err(e)=>self.status=e,
                 }reviewed=true;finished=true;break;},
+                Ok(Event::DiscoveryReviewed(result))=>{
+                    self.discovery_reviewed=None;self.discovery_confirmed=false;
+                    match result{
+                        Ok(r) if unlocked=>{self.discovery_reviewed=Some(r);self.status="Discovery pronta per conferma esplicita.".into();},
+                        Ok(_)=>{},Err(e)=>self.status=e,
+                    }
+                    finished=true;break;
+                },
+                Ok(Event::DiscoveryFinished(result))=>{
+                    self.discovery_reviewed=None;self.discovery_confirmed=false;self.discovery_result=None;
+                    match result{
+                        Ok(r) if unlocked&&!self.stop_requested=>{self.discovery_result=Some(r);self.status="Discovery completata: solo metadata, nessun mount autorizzato.".into();},
+                        Ok(_)=>self.status="Discovery annullata.".into(),Err(e)=>self.status=e,
+                    }
+                    finished=true;break;
+                },
                 Ok(Event::Mounted)=>self.status="Mount locale attivo in sola lettura".into(),
                 Ok(Event::Stopping)=>self.status="Smontaggio in corso…".into(),
                 Ok(Event::Finished(result))=>{self.status=result.unwrap_or_else(|e|e);finished=true;break;},
                 Err(mpsc::TryRecvError::Empty)=>break,
                 Err(mpsc::TryRecvError::Disconnected)=>{self.status="Coordinatore non raggiungibile: verificare il mount locale".into();finished=true;break;}
             }}
-            if finished{self.rx=None;self.stop=None;self.started=None;self.stop_requested=false;self.confirmed=false;if !reviewed{self.reviewed=None;}}
+            if finished{self.rx=None;self.stop=None;self.discovery_running=false;self.started=None;self.stop_requested=false;self.confirmed=false;if !reviewed{self.reviewed=None;}}
         }
-        if !unlocked{self.reviewed=None;self.confirmed=false;}
+        if !unlocked{self.reviewed=None;self.confirmed=false;self.discovery_reviewed=None;self.discovery_confirmed=false;self.discovery_result=None;self.discovery_path.clear();self.discovery_sha.clear();}
         if self.running(){
             if !unlocked{self.stop();}
             if ctx.input(|i|i.viewport().close_requested()){self.closing=true;self.stop();}
@@ -259,8 +384,39 @@ impl Panel{
                 }
             }
         });
+        ui.separator();
+        ui.label("Discovery cloud firmata (solo metadata, anteprima locale)");
+        ui.add_enabled_ui(self.rx.is_none()&&!busy&&unlocked,|ui|{
+            let changed=ui.text_edit_singleline(&mut self.discovery_path).on_hover_text("Manifest discovery assoluto e privato").changed();
+            let changed=ui.text_edit_singleline(&mut self.discovery_sha).on_hover_text("SHA-256 indipendente del manifest discovery").changed()||changed;
+            if changed{self.discovery_reviewed=None;self.discovery_confirmed=false;self.discovery_result=None;}
+            if ui.button("Verifica piano discovery").clicked()&&self.rx.is_none(){
+                self.discovery_reviewed=None;self.discovery_confirmed=false;self.discovery_result=None;
+                let (tx,rx)=mpsc::channel();let path=self.discovery_path.clone();let sha=self.discovery_sha.clone();
+                self.rx=Some(rx);self.status="Verifica piano discovery…".into();
+                thread::spawn(move||{let _=tx.send(Event::DiscoveryReviewed(discovery_review(&path,&sha)));});
+            }
+            if let Some(r)=self.discovery_reviewed.clone(){
+                ui.label(format!("Provider: {} · {} cartelle preautorizzate · massimo {} s",r.provider,r.folders.len(),r.seconds));
+                ui.monospace(&r.sha);
+                ui.checkbox(&mut self.discovery_confirmed,"Autorizzo esclusivamente questa lettura di metadata");
+                if ui.add_enabled(self.discovery_confirmed&&self.rx.is_none(),egui::Button::new("Avvia discovery")).clicked(){
+                    let (tx,rx)=mpsc::channel();let (stop,signal)=mpsc::channel();
+                    self.rx=Some(rx);self.stop=Some(stop);self.discovery_running=true;self.started=Some(Instant::now());
+                    self.discovery_confirmed=false;self.status="Discovery firmata in corso…".into();
+                    thread::spawn(move||{let result=launch_discovery(r,signal);let _=tx.send(Event::DiscoveryFinished(result));});
+                }
+            }
+        });
+        if let Some(r)=&self.discovery_result{
+            ui.label(format!("{} cartelle · {} elementi · {} esclusi",r.folders,r.items,r.excluded));
+            ui.small("Anteprima dei primi 100 elementi; nessun contenuto o hash indipendente verificato.");
+            egui::ScrollArea::vertical().id_salt("cloud-discovery-preview").max_height(180.0).show(ui,|ui|{
+                for row in &r.preview{ui.label(row);}
+            });
+        }
         if self.running(){
-            if ui.add_enabled(!self.stop_requested,egui::Button::new("Smonta")).clicked(){self.stop();}
+            if ui.add_enabled(!self.stop_requested,egui::Button::new(if self.discovery_running{"Annulla discovery"}else{"Smonta"})).clicked(){self.stop();}
             if let Some(start)=self.started{ui.label(format!("Tempo trascorso: {} s",start.elapsed().as_secs()));}
         }
         if !self.status.is_empty(){ui.label(&self.status);}
@@ -300,6 +456,25 @@ mod tests{
             assert!(Instant::now()<deadline,"owned child failed graceful termination");
             thread::sleep(Duration::from_millis(10));
         }
+    }
+    #[test]fn discovery_preview_and_receipt_are_scope_bound(){
+        let b=Bundle{bin:"/usr/bin".into(),pins:BTreeMap::new()};
+        let mut plan=serde_json::json!({"schema":1,"provider":"box","principal_id":"acct","drive_id":null,
+            "host":"/usr/bin/multi-backup-plugin-host","module_sha256":"a".repeat(64),"timeout_seconds":60,
+            "page_timeout_seconds":5,"folders":[{"id":"folder","profile_sha256":"b".repeat(64),"config_sha256":"c".repeat(64)}]});
+        let r=discovery_review_value(&plan,&b,"/private/discover".into(),"d".repeat(64)).unwrap();
+        let mut receipt=serde_json::json!({"schema":1,"operation":"cloud-discovery-v1","provider":"box","principal_id":"acct",
+            "drive_id":null,"module_sha256":"a".repeat(64),"content_hashes_verified":false,"remote_modified":false,
+            "mount_authorized":false,"folders":[{"id":"folder","snapshot_sha256":"e".repeat(64),"excluded_unsupported":1,
+            "items":[{"kind":"file","name":"report"}]}]});
+        let summary=discovery_receipt(&r,&serde_json::to_vec(&receipt).unwrap()).unwrap();
+        assert_eq!((summary.folders,summary.items,summary.excluded),(1,1,1));
+        receipt["mount_authorized"]=true.into();
+        assert!(discovery_receipt(&r,&serde_json::to_vec(&receipt).unwrap()).is_err());
+        receipt["mount_authorized"]=false.into();receipt["folders"][0]["id"]="other".into();
+        assert!(discovery_receipt(&r,&serde_json::to_vec(&receipt).unwrap()).is_err());
+        plan["host"]="/tmp/host".into();
+        assert!(discovery_review_value(&plan,&b,"/private/discover".into(),"d".repeat(64)).is_err());
     }
     #[test]fn preview_binds_packaged_frontend_host_and_duration(){
         let bundle=Bundle{bin:"/usr/bin".into(),pins:BTreeMap::from([(NAMES[1].into(),"a".repeat(64))])};
