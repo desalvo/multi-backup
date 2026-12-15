@@ -114,7 +114,7 @@ fn launch(r:Review,stop:Receiver<()>,events:&Sender<Event>)->Result<String>{
     let parent=unsafe{libc::getpid()};
     // Parent death requests normal teardown; no forced unmount or new session.
     unsafe{cmd.pre_exec(move||{
-        if libc::prctl(libc::PR_SET_PDEATHSIG,libc::SIGTERM,0,0,0)!=0{return Err(io::Error::last_os_error());}
+        if libc::prctl(libc::PR_SET_PDEATHSIG,libc::SIGTERM as libc::c_ulong,0 as libc::c_ulong,0 as libc::c_ulong,0 as libc::c_ulong)!=0{return Err(io::Error::last_os_error());}
         if libc::getppid()!=parent{return Err(io::Error::other("Desktop parent exited"));}
         Ok(())
     });}
@@ -194,19 +194,19 @@ impl Panel{
     }
     pub fn tick(&mut self,ctx:&egui::Context,unlocked:bool){
         if let Some(rx)=&self.rx{
-            let mut finished=false;
+            let mut finished=false;let mut reviewed=false;
             loop{match rx.try_recv(){
                 Ok(Event::Reviewed(result))=>{self.reviewed=None;self.confirmed=false;match result{
                     Ok(r)=>{self.reviewed=Some(r);self.status="Anteprima verificata. La policy e i segmenti saranno verificati dal coordinatore.".into();},
                     Err(e)=>self.status=e,
-                }finished=true;break;},
+                }reviewed=true;finished=true;break;},
                 Ok(Event::Mounted)=>self.status="Mount locale attivo in sola lettura".into(),
                 Ok(Event::Stopping)=>self.status="Smontaggio in corso…".into(),
                 Ok(Event::Finished(result))=>{self.status=result.unwrap_or_else(|e|e);finished=true;break;},
                 Err(mpsc::TryRecvError::Empty)=>break,
                 Err(mpsc::TryRecvError::Disconnected)=>{self.status="Coordinatore non raggiungibile: verificare il mount locale".into();finished=true;break;}
             }}
-            if finished{self.rx=None;self.stop=None;self.started=None;self.reviewed=None;self.confirmed=false;}
+            if finished{self.rx=None;self.stop=None;self.started=None;self.confirmed=false;if !reviewed{self.reviewed=None;}}
         }
         if self.running(){
             if !unlocked{self.stop();}
