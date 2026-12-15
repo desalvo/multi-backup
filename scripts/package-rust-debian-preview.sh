@@ -27,6 +27,7 @@ rust-desktop/target/release/multi-backup-desktop --self-test
 rust/target/release/multi-backup-native --version
 version="0.1.0~preview534+deb$DEBIAN_VERSION"
 stage="$(mktemp -d)"
+chmod 0755 "$stage"
 unpack="$(mktemp -d)"
 trap 'rm -rf "$stage" "$unpack"' EXIT
 install -Dpm0755 rust-desktop/target/release/multi-backup-desktop "$stage/usr/bin/multi-backup-rust"
