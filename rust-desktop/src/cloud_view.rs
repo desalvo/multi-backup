@@ -100,13 +100,27 @@ fn send_stop(child:&mut std::process::Child)->io::Result<()>{
     if unsafe{libc::kill(child.id() as libc::pid_t,libc::SIGTERM)}!=0{return Err(io::Error::last_os_error());}
     Ok(())
 }
+struct ChildLease(std::process::Child);
+impl Drop for ChildLease{
+    fn drop(&mut self){
+        if matches!(self.0.try_wait(),Ok(Some(_))){return;}
+        let _=send_stop(&mut self.0);
+        let deadline=Instant::now()+Duration::from_secs(2);
+        while Instant::now()<deadline{
+            if matches!(self.0.try_wait(),Ok(Some(_))){return;}
+            thread::sleep(Duration::from_millis(20));
+        }
+        // Never force unmount or SIGKILL a coordinator with an uncertain mount.
+        // Its parent-death signal and original bounded session remain in force.
+    }
+}
 fn launch(r:Review,stop:Receiver<()>,events:&Sender<Event>)->Result<String>{
     // Re-read and verify both manifest and package after confirmation.
     if review(r.manifest.to_str().ok_or("Manifest non valido")?,&r.sha,r.tree)?!=r{
         return Err("Manifest o anteprima cambiati".into());
     }
     let bundle=package()?;
-    if stop.try_recv().is_ok(){return Err("Avvio annullato".into());}
+    if !matches!(stop.try_recv(),Err(mpsc::TryRecvError::Empty)){return Err("Avvio annullato".into());}
     let mut cmd=Command::new(bundle.bin.join(NAMES[0]));
     cmd.arg(if r.tree{"lazy-tree"}else{"lazy-mount"}).arg(&r.manifest).arg(&r.sha)
         .env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C")
@@ -118,11 +132,12 @@ fn launch(r:Review,stop:Receiver<()>,events:&Sender<Event>)->Result<String>{
         if libc::getppid()!=parent{return Err(io::Error::other("Desktop parent exited"));}
         Ok(())
     });}
-    let mut child=cmd.spawn().map_err(|_|"Avvio del coordinatore fallito")?;
+    let mut lease=ChildLease(cmd.spawn().map_err(|_|"Avvio del coordinatore fallito")?);
+    let child=&mut lease.0;
     let mut output=child.stdout.take().ok_or("Canale stato mount mancante")?;
     let fd=output.as_raw_fd();let flags=unsafe{libc::fcntl(fd,libc::F_GETFL)};
     if flags<0||unsafe{libc::fcntl(fd,libc::F_SETFL,flags|libc::O_NONBLOCK)}<0{
-        let _=send_stop(&mut child);return Err("Canale stato mount non disponibile".into());
+        let _=send_stop(child);return Err("Canale stato mount non disponibile".into());
     }
     let mut line=Vec::new();let mut total=0usize;let mut mounted=false;let mut stopping=false;let mut invalid=false;
     let mut receipt=None;let mut buf=[0u8;1024];
@@ -157,7 +172,7 @@ fn launch(r:Review,stop:Receiver<()>,events:&Sender<Event>)->Result<String>{
         if !stopping&&(cancel||invalid||(!mounted&&start.elapsed()>Duration::from_secs(30))||
             start.elapsed()>Duration::from_secs(r.seconds+40)){
             stopping=true;
-            let _=send_stop(&mut child);let _=events.send(Event::Stopping);
+            let _=send_stop(child);let _=events.send(Event::Stopping);
         }
         if let Some(status)=child.try_wait().map_err(|_|"Stato coordinatore non disponibile")?{
             // The marker is only printed after the coordinator verifies unmount.
@@ -185,12 +200,12 @@ fn launch(r:Review,stop:Receiver<()>,events:&Sender<Event>)->Result<String>{
 #[derive(Default)]
 pub struct Panel{
     manifest:String,sha:String,tree:bool,reviewed:Option<Review>,rx:Option<Receiver<Event>>,
-    stop:Option<Sender<()>>,status:String,confirmed:bool,closing:bool,started:Option<Instant>,
+    stop:Option<Sender<()>>,status:String,confirmed:bool,closing:bool,stop_requested:bool,started:Option<Instant>,
 }
 impl Panel{
     pub fn running(&self)->bool{self.stop.is_some()}
     pub fn stop(&mut self){
-        if let Some(tx)=&self.stop{let _=tx.send(());self.status="Smontaggio richiesto; attesa del coordinatore…".into();}
+        if !self.stop_requested{if let Some(tx)=&self.stop{let _=tx.send(());self.stop_requested=true;self.status="Smontaggio richiesto; attesa del coordinatore…".into();}}
     }
     pub fn tick(&mut self,ctx:&egui::Context,unlocked:bool){
         if let Some(rx)=&self.rx{
@@ -206,8 +221,9 @@ impl Panel{
                 Err(mpsc::TryRecvError::Empty)=>break,
                 Err(mpsc::TryRecvError::Disconnected)=>{self.status="Coordinatore non raggiungibile: verificare il mount locale".into();finished=true;break;}
             }}
-            if finished{self.rx=None;self.stop=None;self.started=None;self.confirmed=false;if !reviewed{self.reviewed=None;}}
+            if finished{self.rx=None;self.stop=None;self.started=None;self.stop_requested=false;self.confirmed=false;if !reviewed{self.reviewed=None;}}
         }
+        if !unlocked{self.reviewed=None;self.confirmed=false;}
         if self.running(){
             if !unlocked{self.stop();}
             if ctx.input(|i|i.viewport().close_requested()){self.closing=true;self.stop();}
@@ -244,7 +260,7 @@ impl Panel{
             }
         });
         if self.running(){
-            if ui.button("Smonta").clicked(){self.stop();}
+            if ui.add_enabled(!self.stop_requested,egui::Button::new("Smonta")).clicked(){self.stop();}
             if let Some(start)=self.started{ui.label(format!("Tempo trascorso: {} s",start.elapsed().as_secs()));}
         }
         if !self.status.is_empty(){ui.label(&self.status);}
