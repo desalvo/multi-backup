@@ -132,16 +132,22 @@ fn discovery_review_value(v:&serde_json::Value,b:&Bundle,manifest:PathBuf,sha:St
     Ok(DiscoveryReview{manifest,sha,provider:provider.into(),principal:v["principal_id"].clone(),
         drive:v["drive_id"].clone(),module:module.into(),folders,seconds})
 }
+#[derive(Clone)]
 struct CatalogRow{folder:usize,kind:String,name:String,id:String,version:Option<String>,bytes:Option<u64>}
+#[derive(Clone)]
 struct DiscoverySummary{
     folders:usize,items:usize,excluded:u64,rows:Vec<CatalogRow>,folder_ids:Vec<String>,
     raw:Zeroizing<Vec<u8>>,sha:String,
 }
-#[derive(Default)]
+#[derive(Clone,Default)]
 struct BuilderEntry{path:String,profile:String,profile_sha:String,cache:String,reference:String,whole_sha:String,
     config:String,config_sha:String,cache_mib:u64,cache_files:u64,provision_confirmed:bool}
 #[derive(Clone,Copy)]
 enum ProvisionAction{Cache,Profile}
+enum BuilderAction{Exported(String,String),Provision(usize,ProvisionAction)}
+fn cancellation(stop:&Receiver<()>)->Result<()>{
+    if matches!(stop.try_recv(),Err(mpsc::TryRecvError::Empty)){Ok(())}else{Err("Operazione locale annullata prima della pubblicazione".into())}
+}
 fn cache_proof(path:&Path)->Result<()>{
     let swaps=fs::read_to_string("/proc/swaps").map_err(|_|"Impossibile verificare swap")?;
     let mut lines=swaps.lines();
@@ -183,7 +189,7 @@ fn verify_empty_cache(path:&Path,proof:impl Fn(&Path)->Result<()>)->Result<()>{
         path.canonicalize().ok().as_deref()!=Some(path){return Err("Identità cache cambiata".into());}
     Ok(())
 }
-fn create_cache(path:&str,proof:impl Fn(&Path)->Result<()>)->Result<()>{
+fn create_cache_checked(path:&str,proof:impl Fn(&Path)->Result<()>,before_create:impl FnOnce()->Result<()>)->Result<()>{
     if !plan_path(path){return Err("Percorso assoluto cache non valido".into());}
     let path=Path::new(path);let parent=path.parent().ok_or("Directory padre cache mancante")?;
     let name=path.file_name().ok_or("Nome cache mancante")?;
@@ -195,6 +201,7 @@ fn create_cache(path:&str,proof:impl Fn(&Path)->Result<()>)->Result<()>{
     if !unchanged(){return Err("Directory padre cache cambiata".into());}
     use std::os::unix::ffi::OsStrExt;
     let name=std::ffi::CString::new(name.as_bytes()).map_err(|_|"Nome cache non valido")?;
+    before_create()?;
     if unsafe{libc::mkdirat(dir.as_raw_fd(),name.as_ptr(),0o700)}!=0{
         return Err("Creazione rifiutata: cache esistente o directory non scrivibile".into());
     }
@@ -202,6 +209,39 @@ fn create_cache(path:&str,proof:impl Fn(&Path)->Result<()>)->Result<()>{
         return Err("Directory creata, ma verifica finale non confermata: ispezionare localmente".into());
     }
     Ok(())
+}
+#[cfg(test)]
+fn create_cache(path:&str,proof:impl Fn(&Path)->Result<()>)->Result<()>{create_cache_checked(path,proof,||Ok(()))}
+struct CacheUsage{files:u64,bytes:u64,allocated:u64}
+fn inspect_cache(path:&str,proof:impl Fn(&Path)->Result<()>)->Result<CacheUsage>{
+    if !plan_path(path){return Err("Percorso cache assoluto non valido".into());}
+    let path=Path::new(path);
+    let _parent=private_directory(path.parent().ok_or("Directory padre cache mancante")?)?;
+    let dir=private_directory(path)?;
+    let meta=dir.metadata().map_err(|_|"Identità cache mancante")?;
+    proof(path)?;
+    if unsafe{libc::flock(dir.as_raw_fd(),libc::LOCK_SH|libc::LOCK_NB)}!=0{
+        return Err("Cache occupata: riprovare dopo la sessione locale".into());
+    }
+    let anchor=PathBuf::from(format!("/proc/self/fd/{}",dir.as_raw_fd()));
+    let mut usage=CacheUsage{files:0,bytes:0,allocated:0};
+    for entry in fs::read_dir(&anchor).map_err(|_|"Cache non leggibile")?{
+        let entry=entry.map_err(|_|"Elemento cache non leggibile")?;
+        let name=entry.file_name();
+        if !name.to_str().is_some_and(plan_component){return Err("Elemento cache inatteso: ispezionare manualmente".into());}
+        let m=fs::symlink_metadata(entry.path()).map_err(|_|"Metadati cache mancanti")?;
+        if !m.is_file()||m.uid()!=meta.uid()||m.mode()&0o777!=0o400||m.nlink()!=1||m.dev()!=meta.dev()||
+            m.len()==0||m.len()>8*1024*1024{
+            return Err("Elemento non conforme alla cache segmentata; nessuna modifica effettuata".into());
+        }
+        usage.files+=1;if usage.files>4096{return Err("Numero elementi cache oltre il limite".into());}
+        usage.bytes=usage.bytes.checked_add(m.len()).ok_or("Dimensione cache oltre il limite")?;
+        usage.allocated=usage.allocated.checked_add(m.blocks().checked_mul(512).ok_or("Blocchi cache oltre il limite")?)
+            .ok_or("Blocchi cache oltre il limite")?;
+    }
+    if !fs::symlink_metadata(path).is_ok_and(|v|same_dir(&meta,&v)&&v.uid()==meta.uid()&&v.mode()&0o077==0)||
+        path.canonicalize().ok().as_deref()!=Some(path){return Err("Identità cache cambiata".into());}
+    Ok(usage)
 }
 fn config_scope(cfg:&serde_json::Value,cat:&serde_json::Value,parent:&str)->Result<String>{
     if !cfg.as_object().is_some_and(|v|v.keys().all(|k|matches!(k.as_str(),"provider"|"principal_id"|"parent_id"|"drive_id"|"token_file")))||
@@ -236,7 +276,8 @@ fn profile_value(e:&BuilderEntry,cat:&serde_json::Value,config:&serde_json::Valu
         "config_sha256":e.config_sha,"ram_stage":e.cache,"max_cache_bytes":e.cache_mib*1024*1024,
         "max_cache_files":e.cache_files}))
 }
-fn provision_entry(b:&PlanBuilder,r:&DiscoverySummary,index:usize,action:ProvisionAction)->Result<Option<String>>{
+fn provision_entry(b:&PlanBuilder,r:&DiscoverySummary,index:usize,action:ProvisionAction,stop:&Receiver<()>)->Result<Option<String>>{
+    cancellation(stop)?;
     if unsafe{libc::geteuid()}==0||unsafe{libc::getuid()}!=unsafe{libc::geteuid()}{return Err("Utente locale non-root richiesto".into());}
     let e=b.selected.get(&index).ok_or("File non selezionato")?;
     let row=r.rows.get(index).ok_or("File non presente")?;
@@ -256,7 +297,7 @@ fn provision_entry(b:&PlanBuilder,r:&DiscoverySummary,index:usize,action:Provisi
         }
     }
     match action{
-        ProvisionAction::Cache=>{create_cache(&e.cache,cache_proof)?;Ok(None)},
+        ProvisionAction::Cache=>{create_cache_checked(&e.cache,cache_proof,||cancellation(stop))?;Ok(None)},
         ProvisionAction::Profile=>{
             if !plan_path(&e.profile)||!plan_path(&e.config){return Err("Percorsi profilo e configurazione richiesti".into());}
             let cat:serde_json::Value=serde_json::from_slice(&r.raw).map_err(|_|"Catalogo non valido")?;
@@ -272,12 +313,14 @@ fn provision_entry(b:&PlanBuilder,r:&DiscoverySummary,index:usize,action:Provisi
             }
             verify_empty_cache(Path::new(&e.cache),cache_proof)?;
             let raw=Zeroizing::new(serde_json::to_vec(&v).map_err(|_|"Serializzazione profilo fallita")?);
-            let sha=catalog_sha(&raw);export_catalog(&e.profile,&raw,&sha)?;
+            let sha=catalog_sha(&raw);cancellation(stop)?;export_catalog(&e.profile,&raw,&sha)?;
             Ok(Some(sha))
         }
     }
 }
+#[derive(Clone)]
 struct PlanPreview{raw:Zeroizing<Vec<u8>>,sha:String,count:usize,segments:u64}
+#[derive(Clone)]
 struct PlanBuilder{
     selected:BTreeMap<usize,BuilderEntry>,catalog:String,module_root:String,policy:String,mount:String,
     mount_seconds:u64,segment_seconds:u64,hash_seconds:u64,segment_mib:u64,
@@ -387,7 +430,7 @@ impl PlanBuilder{
         }
         self.invalidate();
     }
-    fn ui(&mut self,ui:&mut egui::Ui,r:&DiscoverySummary,status:&mut String)->Option<(String,String)>{
+    fn ui(&mut self,ui:&mut egui::Ui,r:&DiscoverySummary,status:&mut String)->Option<BuilderAction>{
         ui.separator();ui.label(format!("Crea piano pin-tree guidato · {} / 32 file",self.selected.len()));
         if self.selected.is_empty(){ui.small("Selezionare i file non vuoti dal catalogo.");return None;}
         let mut changed=false;
@@ -441,14 +484,7 @@ impl PlanBuilder{
             if let Some(e)=self.selected.get_mut(&i){e.provision_confirmed=false;}
             if confirmed&&!changed{
                 self.invalidate();
-                match provision_entry(self,r,i,action){
-                    Ok(Some(sha))=>{
-                        if let Some(e)=self.selected.get_mut(&i){e.profile_sha=sha;}
-                        *status="Profilo RAM privato creato e verificato; SHA-256 inserito. Nessun accesso remoto.".into();
-                    },
-                    Ok(None)=>*status="Cache RAM privata creata e verificata. Nessun mount avviato.".into(),
-                    Err(e)=>*status=e,
-                }
+                return Some(BuilderAction::Provision(i,action));
             }
         }
         ui.small("Le reference e i digest completi devono essere forniti indipendentemente dal provider. Nessun contenuto remoto viene scaricato.");
@@ -465,7 +501,7 @@ impl PlanBuilder{
                 self.confirmed=false;
                 if p.raw.len()>1024*1024{*status="Piano oltre il limite".into();return None;}
                 match export_catalog(&self.destination,&p.raw,&p.sha){
-                    Ok(())=>{*status="Piano esportato: verificare e confermare pin-tree separatamente.".into();return Some((self.destination.clone(),p.sha.clone()));},
+                    Ok(())=>{*status="Piano esportato: verificare e confermare pin-tree separatamente.".into();return Some(BuilderAction::Exported(self.destination.clone(),p.sha.clone()));},
                     Err(e)=>*status=e,
                 }
             }
@@ -714,7 +750,8 @@ fn launch_tree(r:TreeReview,stop:Receiver<()>)->Result<TreeOutput>{
     tree_output(&r,raw)
 }
 enum Event{Reviewed(Result<Review>),DiscoveryReviewed(Result<DiscoveryReview>),DiscoveryFinished(Result<DiscoverySummary>),
-    TreeReviewed(Result<TreeReview>),TreeFinished(Result<TreeOutput>),Mounted,Stopping,Finished(Result<String>)}
+    TreeReviewed(Result<TreeReview>),TreeFinished(Result<TreeOutput>),
+    Provisioned(usize,Result<Option<String>>),CacheInspected(Result<CacheUsage>),Mounted,Stopping,Finished(Result<String>)}
 fn send_stop(child:&mut std::process::Child)->io::Result<()>{
     if child.try_wait()?.is_some(){return Ok(());}
     if unsafe{libc::kill(child.id() as libc::pid_t,libc::SIGTERM)}!=0{return Err(io::Error::last_os_error());}
@@ -824,7 +861,7 @@ pub struct Panel{
     discovery_path:String,discovery_sha:String,discovery_reviewed:Option<DiscoveryReview>,discovery_confirmed:bool,
     discovery_running:bool,discovery_result:Option<DiscoverySummary>,
     catalog_destination:String,catalog_confirmed:bool,catalog_folder:Option<usize>,catalog_query:String,catalog_page:usize,
-    builder:PlanBuilder,
+    builder:PlanBuilder,local_running:bool,cache_inspect_path:String,cache_usage:Option<CacheUsage>,
     tree_plan:String,tree_plan_sha:String,tree_pin:bool,tree_reviewed:Option<TreeReview>,tree_confirmed:bool,
     tree_running:bool,tree_output:Option<TreeOutput>,tree_destination:String,tree_export_confirmed:bool,tree_saved:Option<(String,String)>,
 }
@@ -832,11 +869,12 @@ impl Panel{
     pub fn running(&self)->bool{self.stop.is_some()}
     pub fn discovering(&self)->bool{self.discovery_running}
     pub fn preparing_tree(&self)->bool{self.tree_running}
+    pub fn local_operation(&self)->bool{self.local_running}
     fn clear_tree_output(&mut self){self.tree_output=None;self.tree_destination.clear();self.tree_export_confirmed=false;self.tree_saved=None;}
     fn clear_catalog(&mut self){self.discovery_result=None;self.catalog_destination.clear();self.catalog_confirmed=false;
         self.catalog_folder=None;self.catalog_query.clear();self.catalog_page=0;self.builder=PlanBuilder::default();}
     pub fn stop(&mut self){
-        if !self.stop_requested{if let Some(tx)=&self.stop{let _=tx.send(());self.stop_requested=true;self.status=if self.tree_running{"Annullamento preparazione albero richiesto…"}else if self.discovery_running{"Annullamento discovery richiesto…"}else{"Smontaggio richiesto; attesa del coordinatore…"}.into();}}
+        if !self.stop_requested{if let Some(tx)=&self.stop{let _=tx.send(());self.stop_requested=true;self.status=if self.local_running{"Annullamento operazione locale richiesto; eventuale creazione già iniziata può restare…"}else if self.tree_running{"Annullamento preparazione albero richiesto…"}else if self.discovery_running{"Annullamento discovery richiesto…"}else{"Smontaggio richiesto; attesa del coordinatore…"}.into();}}
     }
     pub fn tick(&mut self,ctx:&egui::Context,unlocked:bool){
         // A lock invalidates pending previews even if the vault is unlocked again before the worker returns.
@@ -880,16 +918,36 @@ impl Panel{
                     }
                     finished=true;break;
                 },
+                Ok(Event::Provisioned(index,result))=>{
+                    if unlocked&&!self.stop_requested{
+                        match result{
+                            Ok(Some(sha))=>{
+                                if let Some(e)=self.builder.selected.get_mut(&index){e.profile_sha=sha;}
+                                self.status="Profilo RAM privato creato e verificato; SHA-256 inserito.".into();
+                            },
+                            Ok(None)=>self.status="Cache RAM privata creata e verificata.".into(),
+                            Err(e)=>self.status=e,
+                        }
+                    }else{self.status="Operazione locale conclusa dopo annullamento o blocco: verificare eventuali file/directory già creati.".into();}
+                    finished=true;break;
+                },
+                Ok(Event::CacheInspected(result))=>{
+                    self.cache_usage=None;
+                    if unlocked&&!self.stop_requested{
+                        match result{Ok(usage)=>{self.cache_usage=Some(usage);self.status="Snapshot locale della cache (sola lettura).".into();},Err(e)=>self.status=e}
+                    }else{self.status="Ispezione cache annullata.".into();}
+                    finished=true;break;
+                },
                 Ok(Event::Mounted)=>self.status="Mount locale attivo in sola lettura".into(),
                 Ok(Event::Stopping)=>self.status="Smontaggio in corso…".into(),
                 Ok(Event::Finished(result))=>{self.status=result.unwrap_or_else(|e|e);finished=true;break;},
                 Err(mpsc::TryRecvError::Empty)=>break,
                 Err(mpsc::TryRecvError::Disconnected)=>{self.status="Coordinatore non raggiungibile: verificare il mount locale".into();finished=true;break;}
             }}
-            if finished{self.rx=None;self.stop=None;self.discovery_running=false;self.tree_running=false;self.started=None;self.stop_requested=false;self.confirmed=false;if !reviewed{self.reviewed=None;}}
+            if finished{self.rx=None;self.stop=None;self.discovery_running=false;self.tree_running=false;self.local_running=false;self.started=None;self.stop_requested=false;self.confirmed=false;if !reviewed{self.reviewed=None;}}
         }
         if !unlocked{self.reviewed=None;self.confirmed=false;self.discovery_reviewed=None;self.discovery_confirmed=false;self.clear_catalog();self.discovery_path.clear();self.discovery_sha.clear();
-            self.tree_reviewed=None;self.tree_confirmed=false;self.tree_plan.clear();self.tree_plan_sha.clear();self.clear_tree_output();}
+            self.tree_reviewed=None;self.tree_confirmed=false;self.tree_plan.clear();self.tree_plan_sha.clear();self.clear_tree_output();self.cache_inspect_path.clear();self.cache_usage=None;}
         if self.running(){
             if !unlocked{self.stop();}
             if ctx.input(|i|i.viewport().close_requested()){self.closing=true;self.stop();}
@@ -1009,9 +1067,20 @@ impl Panel{
                 }
             });
             let built=ui.add_enabled_ui(unlocked&&!busy&&self.rx.is_none(),|ui|self.builder.ui(ui,r,&mut self.status)).inner;
-            if let Some((path,sha))=built{
-                self.tree_pin=true;self.tree_plan=path;self.tree_plan_sha=sha;self.tree_reviewed=None;
-                self.tree_confirmed=false;self.clear_tree_output();
+            match built{
+                Some(BuilderAction::Exported(path,sha))=>{
+                    self.tree_pin=true;self.tree_plan=path;self.tree_plan_sha=sha;self.tree_reviewed=None;
+                    self.tree_confirmed=false;self.clear_tree_output();
+                },
+                Some(BuilderAction::Provision(index,action)) if self.rx.is_none()&&unlocked&&!busy=>{
+                    let snapshot=self.builder.clone();let catalog=r.clone();
+                    let (tx,rx)=mpsc::channel();let (stop,signal)=mpsc::channel();
+                    self.rx=Some(rx);self.stop=Some(stop);self.local_running=true;self.started=Some(Instant::now());
+                    self.cache_usage=None;self.status="Predisposizione locale in corso…".into();
+                    thread::spawn(move||{let result=provision_entry(&snapshot,&catalog,index,action,&signal);
+                        let _=tx.send(Event::Provisioned(index,result));});
+                },
+                _=>{},
             }
         }
         ui.separator();
@@ -1064,8 +1133,27 @@ impl Panel{
                 }
             });
         }
+        ui.separator();
+        ui.label("Ispezione cache RAM residua (sola lettura)");
+        ui.add_enabled_ui(unlocked&&!busy&&self.rx.is_none(),|ui|{
+            ui.label("Directory cache assoluta privata:");
+            if ui.text_edit_singleline(&mut self.cache_inspect_path).changed(){self.cache_usage=None;}
+            if ui.add_enabled(plan_path(&self.cache_inspect_path),egui::Button::new("Misura occupazione cache")).clicked(){
+                self.cache_usage=None;
+                let path=self.cache_inspect_path.clone();
+                let (tx,rx)=mpsc::channel();let (stop,signal)=mpsc::channel();
+                self.rx=Some(rx);self.stop=Some(stop);self.local_running=true;self.started=Some(Instant::now());
+                self.status="Ispezione cache in corso…".into();
+                thread::spawn(move||{let result=cancellation(&signal).and_then(|_|inspect_cache(&path,cache_proof));
+                    let _=tx.send(Event::CacheInspected(result));});
+            }
+        });
+        if let Some(u)=&self.cache_usage{
+            ui.label(format!("{} file · {} byte logici · {} byte allocati (st_blocks)",u.files,u.bytes,u.allocated));
+            ui.small("Snapshot non live; non include overhead del filesystem e non certifica i contenuti. Nessuna cancellazione.");
+        }
         if self.running(){
-            if ui.add_enabled(!self.stop_requested,egui::Button::new(if self.tree_running{"Annulla preparazione"}else if self.discovery_running{"Annulla discovery"}else{"Smonta"})).clicked(){self.stop();}
+            if ui.add_enabled(!self.stop_requested,egui::Button::new(if self.local_running{"Annulla operazione locale"}else if self.tree_running{"Annulla preparazione"}else if self.discovery_running{"Annulla discovery"}else{"Smonta"})).clicked(){self.stop();}
             if let Some(start)=self.started{ui.label(format!("Tempo trascorso: {} s",start.elapsed().as_secs()));}
         }
         if !self.status.is_empty(){ui.label(&self.status);}
@@ -1119,6 +1207,34 @@ mod tests{
         assert!(profile_value(&e,&cat,&cfg,"34",1).is_err());
         cfg["token_file"]="/private/token".into();e.cache_mib=1;
         assert!(profile_value(&e,&cat,&cfg,"34",8*1024*1024).is_err());
+    }
+    #[test]fn cache_inspection_counts_only_valid_segment_metadata(){
+        use std::os::unix::fs::PermissionsExt;
+        let temp=tempfile::tempdir().unwrap();let root=temp.path().canonicalize().unwrap();
+        fs::set_permissions(&root,fs::Permissions::from_mode(0o700)).unwrap();
+        let path=root.join("cache");create_cache(path.to_str().unwrap(),|_|Ok(())).unwrap();
+        let f=path.join("segment-0000");fs::write(&f,b"1234567").unwrap();
+        fs::set_permissions(&f,fs::Permissions::from_mode(0o400)).unwrap();
+        let u=inspect_cache(path.to_str().unwrap(),|_|Ok(())).unwrap();
+        assert_eq!((u.files,u.bytes),(1,7));
+        let held=private_directory(&path).unwrap();
+        assert_eq!(unsafe{libc::flock(held.as_raw_fd(),libc::LOCK_EX|libc::LOCK_NB)},0);
+        assert!(inspect_cache(path.to_str().unwrap(),|_|Ok(())).is_err());drop(held);
+        let link=path.join("segment-0001");std::os::unix::fs::symlink(&f,&link).unwrap();
+        assert!(inspect_cache(path.to_str().unwrap(),|_|Ok(())).is_err());
+        assert!(f.exists()&&link.symlink_metadata().is_ok());
+        let fresh=root.join("cancelled");let (tx,rx)=mpsc::channel();tx.send(()).unwrap();
+        assert!(create_cache_checked(fresh.to_str().unwrap(),|_|Ok(()),||cancellation(&rx)).is_err());
+        assert!(!fresh.exists());
+    }
+    #[test]fn locking_discards_late_provision_result(){
+        let ctx=egui::Context::default();let mut p=Panel::default();
+        let (tx,rx)=mpsc::channel();let (stop,signal)=mpsc::channel();
+        p.rx=Some(rx);p.stop=Some(stop);p.local_running=true;
+        p.builder.selected.insert(0,BuilderEntry::default());
+        p.tick(&ctx,false);assert!(signal.try_recv().is_ok());assert!(p.builder.selected.is_empty());
+        tx.send(Event::Provisioned(0,Ok(Some("a".repeat(64))))).unwrap();
+        p.tick(&ctx,true);assert!(p.builder.selected.is_empty()&&!p.running());
     }
     #[test]fn cache_creation_is_private_create_only_and_proof_gated(){
         use std::os::unix::fs::PermissionsExt;
