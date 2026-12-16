@@ -7,6 +7,10 @@ on:
       - 'scripts/ci/probe-oidc-migration.py'
       - 'scripts/ci/oidc-migration-candidate.rs'
       - 'tests/test_oidc_migration_probe.py'
+      - 'scripts/ci/oidc-migration-https-acceptance.rs'
+      - 'scripts/ci/run-oidc-migration-https-acceptance.sh'
+      - 'scripts/ci/stage-migration-lock.py'
+      - 'tests/test_migration_runtime_harnesses.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,7 +22,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: python -m unittest discover -s tests -p test_oidc_migration_probe.py -v
+      - run: |
+          python -m unittest discover -s tests -p test_oidc_migration_probe.py -v
+          python -m unittest discover -s tests -p test_migration_runtime_harnesses.py -v
       - name: Resolve only in disposable checkout and verify backend
         id: resolve
         run: |
@@ -30,6 +36,9 @@ jobs:
       - name: Genuine server OIDC signed-token and transport tests
         if: steps.resolve.outcome == 'success'
         run: cargo test --locked --manifest-path rust-server/Cargo.toml oidc::tests
+      - name: Actual HTTPS IdP and hardened single-node routes (ephemeral CA and JWS keys)
+        if: steps.resolve.outcome == 'success'
+        run: bash scripts/ci/run-oidc-migration-https-acceptance.sh
       - name: Audit resolved candidate (no exceptions)
         if: always() && steps.resolve.outcome == 'success'
         run: |
@@ -42,11 +51,22 @@ jobs:
       - name: Require removal of both original server blockers
         if: always() && steps.resolve.outcome == 'success'
         run: python scripts/ci/probe-oidc-migration.py gate --metadata "$RUNNER_TEMP/oidc-cargo-metadata.json"
-      - name: Preserve only public dependency summary (not modified lock or binary)
+      - name: Preserve public dependency summary (no executable)
         if: always() && steps.resolve.outcome == 'success'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: server-oidc-dependency-probe-${{ github.sha }}
           path: oidc-probe-report.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Stage exact candidate manifest and lock only after HTTPS tests and audit
+        if: success() && steps.resolve.outcome == 'success'
+        run: python scripts/ci/stage-migration-lock.py --component server --commit "${{ github.sha }}" --job ubuntu-24.04 --output candidate-lock-server
+      - name: Keep candidate input evidence for later review (no executable)
+        if: success() && steps.resolve.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: server-tested-lock-${{ github.sha }}
+          path: candidate-lock-server/
           if-no-files-found: error
           retention-days: 7

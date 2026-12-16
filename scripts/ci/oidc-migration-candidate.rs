@@ -15,7 +15,9 @@ type Res<T>=Result<T,Box<dyn std::error::Error+Send+Sync>>;
 #[derive(Clone)]
 pub struct OidcConfig{
     issuer:String,client_id:String,secret_file:PathBuf,
-    redirect_uri:String,allowed_subjects:HashSet<String>
+    redirect_uri:String,allowed_subjects:HashSet<String>,
+    #[cfg(test)]
+    fixture_ca:Option<Vec<u8>>,
 }
 pub struct Pending {
     pub verifier:String,
@@ -324,17 +326,28 @@ impl OidcConfig {
         // Validate at startup; re-open securely on each authorization/exchange.
         let _secret=read_secret(&secret_file)?;
         let redirect_uri=format!("{}/oidc/callback",origin.trim_end_matches('/'));
-        Ok(Some(Self{issuer,client_id,secret_file,redirect_uri,allowed_subjects}))
+        Ok(Some(Self{issuer,client_id,secret_file,redirect_uri,allowed_subjects,
+            #[cfg(test)] fixture_ca:None}))
     }
 
-    fn http()->Res<reqwest::Client>{
-        Ok(reqwest::ClientBuilder::new()
+    fn http_builder()->reqwest::ClientBuilder{
+        reqwest::ClientBuilder::new()
             .use_rustls_tls()
             .redirect(reqwest::redirect::Policy::none())
             .https_only(true)
             .min_tls_version(reqwest::tls::Version::TLS_1_2)
             .timeout(Duration::from_secs(14))
-            .build()?)
+    }
+    fn http()->Res<reqwest::Client>{Ok(Self::http_builder().build()?)}
+    fn client(&self)->Res<reqwest::Client>{
+        // Only a test binary can trust an ephemeral loopback fixture CA.
+        // Production uses the original verified public-root policy.
+        #[cfg(test)]
+        if let Some(pem)=&self.fixture_ca{
+            return Ok(Self::http_builder().no_proxy()
+                .add_root_certificate(reqwest::Certificate::from_pem(pem)?).build()?);
+        }
+        Self::http()
     }
     async fn metadata(&self,http:&reqwest::Client)->Res<Metadata>{
         let uri=format!("{}/.well-known/openid-configuration",self.issuer.trim_end_matches('/'));
@@ -344,7 +357,7 @@ impl OidcConfig {
         Ok(metadata)
     }
     pub async fn start(&self)->Res<(String,String,Pending)>{
-        let http=Self::http()?;
+        let http=self.client()?;
         let meta=self.metadata(&http).await?;
         let _secret=read_secret(&self.secret_file)?;
         let verifier=random_token()?;
@@ -369,7 +382,7 @@ impl OidcConfig {
            pending.verifier.len()<43||!ascii_bounded(&pending.nonce,256){
             return Err("Expired or malformed OIDC login".into());
         }
-        let http=Self::http()?;
+        let http=self.client()?;
         let meta=self.metadata(&http).await?;
         let secret=read_secret(&self.secret_file)?;
         let encoded_secret=Zeroizing::new(form_component(&secret));
@@ -450,7 +463,7 @@ mod tests{
             issuer:"https://identity.example/realm".into(),client_id:"client".into(),
             secret_file:PathBuf::from("unused-test-file"),
             redirect_uri:"https://backup.example/oidc/callback".into(),
-            allowed_subjects:HashSet::from(["subject-1".to_string()]),
+            allowed_subjects:HashSet::from(["subject-1".to_string()]),fixture_ca:None,
         };
         let metadata:Metadata=serde_json::from_value(serde_json::json!({
             "issuer":cfg.issuer,
@@ -601,3 +614,7 @@ mod tests{
     }
 
 }
+
+#[cfg(test)]
+#[path = "../../scripts/ci/oidc-migration-https-acceptance.rs"]
+mod https_acceptance;

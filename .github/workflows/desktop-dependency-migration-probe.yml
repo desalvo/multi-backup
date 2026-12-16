@@ -7,6 +7,9 @@ on:
       - 'scripts/ci/probe-eframe-migration.py'
       - 'scripts/ci/eframe-0.38-main.patch'
       - 'tests/test_eframe_migration_probe.py'
+      - 'scripts/ci/run-desktop-migration-smoke.py'
+      - 'scripts/ci/stage-migration-lock.py'
+      - 'tests/test_migration_runtime_harnesses.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,9 +18,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025, macos-15]
+        os: [ubuntu-24.04, windows-2025, macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 35
+    timeout-minutes: 45
     defaults:
       run:
         shell: bash
@@ -25,12 +28,14 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: python -m unittest discover -s tests -p test_eframe_migration_probe.py -v
+      - run: |
+          python -m unittest discover -s tests -p test_eframe_migration_probe.py -v
+          python -m unittest discover -s tests -p test_migration_runtime_harnesses.py -v
       - name: Native GUI build dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libgtk-3-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libxkbcommon-x11-dev libasound2-dev libssl-dev
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libxkbcommon-x11-dev libasound2-dev libssl-dev libgl1-mesa-dri xvfb xauth
       - name: Apply exact native UI port in disposable checkout
         run: |
           set -euo pipefail
@@ -49,6 +54,40 @@ jobs:
       - name: Compile real desktop source without changing renderer feature policy
         if: steps.resolve.outcome == 'success'
         run: cargo check --locked --manifest-path rust-desktop/Cargo.toml --all-targets
+      - name: Execute desktop regression tests and build exact locked binary
+        if: steps.resolve.outcome == 'success'
+        run: |
+          set -euo pipefail
+          cargo test --locked --manifest-path rust-desktop/Cargo.toml --all-targets
+          cargo build --locked --manifest-path rust-desktop/Cargo.toml
+      - name: Real Linux Xvfb native window, every page and About
+        if: runner.os == 'Linux'
+        run: python scripts/ci/run-desktop-migration-smoke.py --backend linux-xvfb --binary rust-desktop/target/debug/multi-backup-desktop
+      - name: Real macOS native window, every page and About
+        if: runner.os == 'macOS'
+        run: python scripts/ci/run-desktop-migration-smoke.py --backend macos-native --binary rust-desktop/target/debug/multi-backup-desktop
+      - name: Real Windows native LLVMpipe window, with pinned packaged Mesa
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          # Same pinned distributable as package-rust-windows-preview.ps1.
+          $version='26.3.0'
+          $digest='11dc079e356f33ce2ff84aa399c975da1a7bdd4c470f6eef4cf359ad8b9ca80f'
+          $archive=Join-Path $env:RUNNER_TEMP 'mb-migration-mesa.7z'
+          $stage=Join-Path $env:RUNNER_TEMP 'mb-migration-mesa'
+          if ((Test-Path $archive) -or (Test-Path $stage)) { throw 'Unexpected Mesa staging file' }
+          Invoke-WebRequest -Uri "https://github.com/mmozeiko/build-mesa/releases/download/$version/mesa-llvmpipe-x64-$version.7z" -OutFile $archive
+          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $digest) { throw 'Pinned Mesa digest mismatch' }
+          $sevenZip='C:\Program Files\7-Zip\7z.exe'
+          if (!(Test-Path -LiteralPath $sevenZip)) { throw 'Trusted 7-Zip missing' }
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          & $sevenZip x -y $archive "-o$stage" | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Mesa extraction failed' }
+          $dlls=@(Get-ChildItem -LiteralPath $stage -File -Filter 'opengl32.dll' -Recurse)
+          if ($dlls.Count -ne 1) { throw 'Exactly one pinned OpenGL DLL required' }
+          python scripts/ci/run-desktop-migration-smoke.py --backend windows-llvmpipe --binary rust-desktop/target/debug/multi-backup-desktop.exe --mesa-dll $dlls[0].FullName
+          if ($LASTEXITCODE -ne 0) { throw 'Real Windows LLVMpipe native GUI failed' }
       - name: Audit resolved candidate (no exceptions)
         if: always() && steps.resolve.outcome == 'success'
         run: |
@@ -61,11 +100,22 @@ jobs:
       - name: Require removal of both original blockers and consistent DX12 graph
         if: always() && steps.resolve.outcome == 'success'
         run: python scripts/ci/probe-eframe-migration.py gate
-      - name: Preserve only public dependency summary (not modified lock or binary)
+      - name: Preserve public dependency summary (no executable)
         if: always() && steps.resolve.outcome == 'success'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: desktop-dependency-probe-${{ matrix.os }}-${{ github.sha }}
           path: eframe-probe-report.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Stage exact candidate manifest and lock only after real GUI, tests and audit
+        if: success() && steps.resolve.outcome == 'success'
+        run: python scripts/ci/stage-migration-lock.py --component desktop --commit "${{ github.sha }}" --job "${{ matrix.os }}" --output candidate-lock-desktop
+      - name: Keep candidate input evidence for later review (no executable)
+        if: success() && steps.resolve.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: desktop-tested-lock-${{ matrix.os }}-${{ github.sha }}
+          path: candidate-lock-desktop/
           if-no-files-found: error
           retention-days: 7

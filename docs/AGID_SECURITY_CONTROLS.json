@@ -129,7 +129,13 @@
         "scripts/ci/oidc-migration-candidate.rs",
         "scripts/ci/probe-oidc-migration.py",
         "tests/test_oidc_migration_probe.py",
-        ".github/workflows/server-oidc-dependency-migration-probe.yml"
+        ".github/workflows/server-oidc-dependency-migration-probe.yml",
+        "docs/RC_RUNTIME_MIGRATION_GATES_R562.md",
+        "scripts/ci/oidc-migration-https-acceptance.rs",
+        "scripts/ci/run-oidc-migration-https-acceptance.sh",
+        "scripts/ci/run-desktop-migration-smoke.py",
+        "scripts/ci/stage-migration-lock.py",
+        "tests/test_migration_runtime_harnesses.py"
       ],
       "review": null
     },
@@ -150,7 +156,13 @@
         "scripts/ci/oidc-migration-candidate.rs",
         "scripts/ci/probe-oidc-migration.py",
         "tests/test_oidc_migration_probe.py",
-        ".github/workflows/server-oidc-dependency-migration-probe.yml"
+        ".github/workflows/server-oidc-dependency-migration-probe.yml",
+        "docs/RC_RUNTIME_MIGRATION_GATES_R562.md",
+        "scripts/ci/oidc-migration-https-acceptance.rs",
+        "scripts/ci/run-oidc-migration-https-acceptance.sh",
+        "scripts/ci/run-desktop-migration-smoke.py",
+        "scripts/ci/stage-migration-lock.py",
+        "tests/test_migration_runtime_harnesses.py"
       ],
       "review": null
     },
@@ -177,7 +189,13 @@
         "scripts/ci/oidc-migration-candidate.rs",
         "scripts/ci/probe-oidc-migration.py",
         "tests/test_oidc_migration_probe.py",
-        ".github/workflows/server-oidc-dependency-migration-probe.yml"
+        ".github/workflows/server-oidc-dependency-migration-probe.yml",
+        "docs/RC_RUNTIME_MIGRATION_GATES_R562.md",
+        "scripts/ci/oidc-migration-https-acceptance.rs",
+        "scripts/ci/run-oidc-migration-https-acceptance.sh",
+        "scripts/ci/run-desktop-migration-smoke.py",
+        "scripts/ci/stage-migration-lock.py",
+        "tests/test_migration_runtime_harnesses.py"
       ],
       "review": null
     },
@@ -312,7 +330,13 @@
         "scripts/ci/oidc-migration-candidate.rs",
         "scripts/ci/probe-oidc-migration.py",
         "tests/test_oidc_migration_probe.py",
-        ".github/workflows/server-oidc-dependency-migration-probe.yml"
+        ".github/workflows/server-oidc-dependency-migration-probe.yml",
+        "docs/RC_RUNTIME_MIGRATION_GATES_R562.md",
+        "scripts/ci/oidc-migration-https-acceptance.rs",
+        "scripts/ci/run-oidc-migration-https-acceptance.sh",
+        "scripts/ci/run-desktop-migration-smoke.py",
+        "scripts/ci/stage-migration-lock.py",
+        "tests/test_migration_runtime_harnesses.py"
       ],
       "review": null
     },
@@ -403,7 +427,13 @@
         "scripts/ci/oidc-migration-candidate.rs",
         "scripts/ci/probe-oidc-migration.py",
         "tests/test_oidc_migration_probe.py",
-        ".github/workflows/server-oidc-dependency-migration-probe.yml"
+        ".github/workflows/server-oidc-dependency-migration-probe.yml",
+        "docs/RC_RUNTIME_MIGRATION_GATES_R562.md",
+        "scripts/ci/oidc-migration-https-acceptance.rs",
+        "scripts/ci/run-oidc-migration-https-acceptance.sh",
+        "scripts/ci/run-desktop-migration-smoke.py",
+        "scripts/ci/stage-migration-lock.py",
+        "tests/test_migration_runtime_harnesses.py"
       ],
       "review": null
     },
@@ -451,7 +481,13 @@
         "scripts/ci/oidc-migration-candidate.rs",
         "scripts/ci/probe-oidc-migration.py",
         "tests/test_oidc_migration_probe.py",
-        ".github/workflows/server-oidc-dependency-migration-probe.yml"
+        ".github/workflows/server-oidc-dependency-migration-probe.yml",
+        "docs/RC_RUNTIME_MIGRATION_GATES_R562.md",
+        "scripts/ci/oidc-migration-https-acceptance.rs",
+        "scripts/ci/run-oidc-migration-https-acceptance.sh",
+        "scripts/ci/run-desktop-migration-smoke.py",
+        "scripts/ci/stage-migration-lock.py",
+        "tests/test_migration_runtime_harnesses.py"
       ],
       "review": null
     },
@@ -561,7 +597,13 @@
         "scripts/ci/oidc-migration-candidate.rs",
         "scripts/ci/probe-oidc-migration.py",
         "tests/test_oidc_migration_probe.py",
-        ".github/workflows/server-oidc-dependency-migration-probe.yml"
+        ".github/workflows/server-oidc-dependency-migration-probe.yml",
+        "docs/RC_RUNTIME_MIGRATION_GATES_R562.md",
+        "scripts/ci/oidc-migration-https-acceptance.rs",
+        "scripts/ci/run-oidc-migration-https-acceptance.sh",
+        "scripts/ci/run-desktop-migration-smoke.py",
+        "scripts/ci/stage-migration-lock.py",
+        "tests/test_migration_runtime_harnesses.py"
       ],
       "review": null
     },
@@ -583,7 +625,13 @@
         "scripts/ci/oidc-migration-candidate.rs",
         "scripts/ci/probe-oidc-migration.py",
         "tests/test_oidc_migration_probe.py",
-        ".github/workflows/server-oidc-dependency-migration-probe.yml"
+        ".github/workflows/server-oidc-dependency-migration-probe.yml",
+        "docs/RC_RUNTIME_MIGRATION_GATES_R562.md",
+        "scripts/ci/oidc-migration-https-acceptance.rs",
+        "scripts/ci/run-oidc-migration-https-acceptance.sh",
+        "scripts/ci/run-desktop-migration-smoke.py",
+        "scripts/ci/stage-migration-lock.py",
+        "tests/test_migration_runtime_harnesses.py"
       ],
       "review": null
     },
@@ -671,7 +719,13 @@
         "rust-server/src/cluster_vault_reshard.rs",
         "rust-server/src/cluster_db_endorsement.rs",
         "scripts/ci/native-artifact-reimport-r385.sh",
-        ".github/workflows/native-artifact-reimport-r385.yml"
+        ".github/workflows/native-artifact-reimport-r385.yml",
+        "docs/RC_RUNTIME_MIGRATION_GATES_R562.md",
+        "scripts/ci/oidc-migration-https-acceptance.rs",
+        "scripts/ci/run-oidc-migration-https-acceptance.sh",
+        "scripts/ci/run-desktop-migration-smoke.py",
+        "scripts/ci/stage-migration-lock.py",
+        "tests/test_migration_runtime_harnesses.py"
       ],
       "review": null
     },
@@ -682,7 +736,13 @@
       "it": "Hardening piattaforme, container, cluster e host",
       "status": "pending_review",
       "existing_evidence_candidates": [
-        "k8s/multi-backup-cluster-r039.preview.yaml"
+        "k8s/multi-backup-cluster-r039.preview.yaml",
+        "docs/RC_RUNTIME_MIGRATION_GATES_R562.md",
+        "scripts/ci/oidc-migration-https-acceptance.rs",
+        "scripts/ci/run-oidc-migration-https-acceptance.sh",
+        "scripts/ci/run-desktop-migration-smoke.py",
+        "scripts/ci/stage-migration-lock.py",
+        "tests/test_migration_runtime_harnesses.py"
       ],
       "review": null
     },
@@ -695,7 +755,13 @@
       "existing_evidence_candidates": [
         "k8s/multi-backup-cluster-r039.preview.yaml",
         "rust-server/src/oidc.rs",
-        "docs/RC_OIDC_TRANSPORT_R558.md"
+        "docs/RC_OIDC_TRANSPORT_R558.md",
+        "docs/RC_RUNTIME_MIGRATION_GATES_R562.md",
+        "scripts/ci/oidc-migration-https-acceptance.rs",
+        "scripts/ci/run-oidc-migration-https-acceptance.sh",
+        "scripts/ci/run-desktop-migration-smoke.py",
+        "scripts/ci/stage-migration-lock.py",
+        "tests/test_migration_runtime_harnesses.py"
       ],
       "review": null
     },
@@ -804,7 +870,13 @@
         "scripts/ci/oidc-migration-candidate.rs",
         "scripts/ci/probe-oidc-migration.py",
         "tests/test_oidc_migration_probe.py",
-        ".github/workflows/server-oidc-dependency-migration-probe.yml"
+        ".github/workflows/server-oidc-dependency-migration-probe.yml",
+        "docs/RC_RUNTIME_MIGRATION_GATES_R562.md",
+        "scripts/ci/oidc-migration-https-acceptance.rs",
+        "scripts/ci/run-oidc-migration-https-acceptance.sh",
+        "scripts/ci/run-desktop-migration-smoke.py",
+        "scripts/ci/stage-migration-lock.py",
+        "tests/test_migration_runtime_harnesses.py"
       ],
       "review": null
     },
