@@ -17,6 +17,29 @@ class CostPolicyTests(unittest.TestCase):
         self.assertIn('rust-only-*',release)
         self.assertIn('rust-agent-*',release)
         self.assertNotIn('cargo build',release)
+    def test_exact_candidate_production_ci_is_opt_in_and_nonpublishing(self):
+        import yaml
+        workflow=yaml.safe_load(self.read('ci.yml'))
+        triggers=workflow.get('on',workflow.get(True))
+        branch='feature/r423-independent-virtual-storage'
+        self.assertEqual(triggers['push']['branches'],['main',branch])
+        jobs=workflow['jobs']
+        prereqs=jobs['production-gate']['needs']
+        self.assertEqual(len(prereqs),8)
+        for job in [*prereqs,'production-gate']:
+            with self.subTest(job=job):
+                condition=jobs[job]['if']
+                self.assertIn("github.event_name != 'push'",condition)
+                self.assertIn("github.ref != 'refs/heads/"+branch+"'",condition)
+                self.assertIn("contains(github.event.head_commit.message, '[full-ci]')",condition)
+                self.assertIn("github.event.label.name == 'full-ci'",condition)
+        for job in ('publish-container','native-release'):
+            condition=jobs[job]['if']
+            self.assertIn("github.ref == 'refs/heads/main'",condition)
+            self.assertIn("startsWith(github.ref, 'refs/tags/v')",condition)
+            self.assertNotIn(branch,condition)
+        self.assertEqual(workflow['permissions'],{'contents':'read'})
+
     def test_python_matrix_provisions_yaml_before_loading_all_tests(self):
         # The PostgreSQL isolation suite imports scripts/ci/check-private-db-exposure.py
         # which imports yaml at module load time. Installing it only in the later

@@ -31,6 +31,14 @@ def validate():
     assert 'signed-candidate-lifecycle' in jobs['production-gate']['needs']
     assert jobs['cloud-ram-fuse-contract']['uses']=='./.github/workflows/cloud-ram-fuse-lab.yml'
     assert 'cloud-ram-fuse-contract' in jobs['production-gate']['needs']
+    branch='feature/r423-independent-virtual-storage'
+    assert flow['on']['push']['branches']==['main',branch], 'Unexpected production push scope'
+    for name in [*jobs['production-gate']['needs'],'production-gate']:
+        condition=jobs[name]['if']
+        assert "github.event_name != 'push'" in condition and "github.ref != 'refs/heads/"+branch+"'" in condition and "contains(github.event.head_commit.message, '[full-ci]')" in condition, 'Missing explicit candidate full CI opt-in: '+name
+    for name in ('publish-container','native-release'):
+        condition=jobs[name]['if']
+        assert branch not in condition and "github.ref == 'refs/heads/main'" in condition and "startsWith(github.ref, 'refs/tags/v')" in condition, 'Unexpected candidate publication path: '+name
     assert "needs.cloud-ram-fuse-contract.result == 'success'" in jobs['production-gate']['if']
     cloud=load('.github/workflows/cloud-ram-fuse-lab.yml')
     assert 'workflow_call' in cloud['on']

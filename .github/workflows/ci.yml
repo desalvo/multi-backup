@@ -1,7 +1,7 @@
 name: Multi Backup - Production CI
 on:
   push:
-    branches: [main]
+    branches: [main, 'feature/r423-independent-virtual-storage']
     tags: ['v*']
   pull_request:
     types: [ready_for_review, labeled]
@@ -15,57 +15,81 @@ jobs:
   mandatory-security-scan:
     name: Exact-source RustSec, Python and history secret scan
     if: >-
-      github.event_name != 'pull_request' ||
-      github.event.action == 'ready_for_review' ||
-      github.event.label.name == 'full-ci'
+      (github.event_name != 'push' ||
+       github.ref != 'refs/heads/feature/r423-independent-virtual-storage' ||
+       contains(github.event.head_commit.message, '[full-ci]')) &&
+      (github.event_name != 'pull_request' ||
+       github.event.action == 'ready_for_review' ||
+       github.event.label.name == 'full-ci')
     uses: ./.github/workflows/security-scan-reusable.yml
 
   clustered-vault-contract:
     if: >-
-      github.event_name != 'pull_request' ||
-      github.event.action == 'ready_for_review' ||
-      github.event.label.name == 'full-ci'
+      (github.event_name != 'push' ||
+       github.ref != 'refs/heads/feature/r423-independent-virtual-storage' ||
+       contains(github.event.head_commit.message, '[full-ci]')) &&
+      (github.event_name != 'pull_request' ||
+       github.event.action == 'ready_for_review' ||
+       github.event.label.name == 'full-ci')
     uses: ./.github/workflows/cluster-vault-native.yml
   signed-module-contract:
     if: >-
-      github.event_name != 'pull_request' ||
-      github.event.action == 'ready_for_review' ||
-      github.event.label.name == 'full-ci'
+      (github.event_name != 'push' ||
+       github.ref != 'refs/heads/feature/r423-independent-virtual-storage' ||
+       contains(github.event.head_commit.message, '[full-ci]')) &&
+      (github.event_name != 'pull_request' ||
+       github.event.action == 'ready_for_review' ||
+       github.event.label.name == 'full-ci')
     uses: ./.github/workflows/dynamic-plugins-v1.yml
   signed-candidate-lifecycle:
     if: >-
-      github.event_name != 'pull_request' ||
-      github.event.action == 'ready_for_review' ||
-      github.event.label.name == 'full-ci'
+      (github.event_name != 'push' ||
+       github.ref != 'refs/heads/feature/r423-independent-virtual-storage' ||
+       contains(github.event.head_commit.message, '[full-ci]')) &&
+      (github.event_name != 'pull_request' ||
+       github.event.action == 'ready_for_review' ||
+       github.event.label.name == 'full-ci')
     uses: ./.github/workflows/signed-candidate-packages.yml
   release-notification-contract:
     if: >-
-      github.event_name != 'pull_request' ||
-      github.event.action == 'ready_for_review' ||
-      github.event.label.name == 'full-ci'
+      (github.event_name != 'push' ||
+       github.ref != 'refs/heads/feature/r423-independent-virtual-storage' ||
+       contains(github.event.head_commit.message, '[full-ci]')) &&
+      (github.event_name != 'pull_request' ||
+       github.event.action == 'ready_for_review' ||
+       github.event.label.name == 'full-ci')
     uses: ./.github/workflows/release-notices-v1.yml
 
   san-volume-contract:
     if: >-
-      github.event_name != 'pull_request' ||
-      github.event.action == 'ready_for_review' ||
-      github.event.label.name == 'full-ci'
+      (github.event_name != 'push' ||
+       github.ref != 'refs/heads/feature/r423-independent-virtual-storage' ||
+       contains(github.event.head_commit.message, '[full-ci]')) &&
+      (github.event_name != 'pull_request' ||
+       github.event.action == 'ready_for_review' ||
+       github.event.label.name == 'full-ci')
     uses: ./.github/workflows/san-provider-preview.yml
 
   operational-documentation:
     if: >-
-      github.event_name != 'pull_request' ||
-      github.event.action == 'ready_for_review' ||
-      github.event.label.name == 'full-ci'
+      (github.event_name != 'push' ||
+       github.ref != 'refs/heads/feature/r423-independent-virtual-storage' ||
+       contains(github.event.head_commit.message, '[full-ci]')) &&
+      (github.event_name != 'pull_request' ||
+       github.event.action == 'ready_for_review' ||
+       github.event.label.name == 'full-ci')
     uses: ./.github/workflows/operational-documentation.yml
     with:
       full_suite: true
 
   cloud-ram-fuse-contract:
     if: >-
-      github.event_name != 'pull_request' ||
-      github.event.action == 'ready_for_review' ||
-      github.event.label.name == 'full-ci'
+      (github.event_name != 'push' ||
+       github.ref != 'refs/heads/feature/r423-independent-virtual-storage' ||
+       contains(github.event.head_commit.message, '[full-ci]')) &&
+      (github.event_name != 'pull_request' ||
+       github.event.action == 'ready_for_review' ||
+       github.event.label.name == 'full-ci')
     uses: ./.github/workflows/cloud-ram-fuse-lab.yml
 
   production-gate:
@@ -80,6 +104,9 @@ jobs:
       needs.release-notification-contract.result == 'success' &&
       needs.operational-documentation.result == 'success' &&
       needs.cloud-ram-fuse-contract.result == 'success' &&
+      (github.event_name != 'push' ||
+       github.ref != 'refs/heads/feature/r423-independent-virtual-storage' ||
+       contains(github.event.head_commit.message, '[full-ci]')) &&
       (github.event_name != 'pull_request' ||
       github.event.action == 'ready_for_review' ||
       github.event.label.name == 'full-ci')
