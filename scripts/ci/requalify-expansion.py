@@ -189,6 +189,22 @@ def evidence_input(item, historical):
     result[fields[0]]=copy.deepcopy(old[fields[0]])
     return result
 
+def unresolved_summary(rows):
+    """Report blockers and exact required suites; never admit extra evidence."""
+    counts=Counter()
+    scopes=[]
+    for row in rows:
+        if row.get("result")!="unresolved":
+            continue
+        reason=row["reason"]
+        if reason.startswith("strict source/record validation failed:"):
+            reason="strict source/record validation failed"
+        counts[reason]+=row["roles"]
+        scopes.append({"id":row["id"],"roles":row["roles"],"reason":reason,
+                       "required_workflows":row["required_workflows"]})
+    return {"role_counts_by_reason":dict(sorted(counts.items())),
+            "providers":sorted(scopes,key=lambda row:row["id"])}
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--evidence-sha",action="append",default=[],help="Explicit alternate SHA with identical required blobs")
@@ -220,8 +236,13 @@ def main():
         roles=len(item["roles"])
         if not old:raise SystemExit("Missing historical evidence for "+item["id"])
         stale=sorted(p for p,v in old["source_blobs"].items() if source.get(p)!=v)
+        required=set(old["source_blobs"])|COMMON
+        workflows={p for p in required if p.startswith(".github/workflows/")}
+        if field=="preview_evidence" or item["id"]=="sqlite":
+            workflows|={DYNAMIC,CALLER}
         row={"id":item["id"],"roles":roles,"historical_status":item["role_status"],
-             "current_status":current["role_status"],"historical_source_commit":old["source_commit"],"stale_pins":stale}
+             "current_status":current["role_status"],"historical_source_commit":old["source_commit"],"stale_pins":stale,
+             "required_workflows":sorted(workflows)}
         if api is None:
             row["result"]="stale" if stale else "historical_pins_match"
         else:
@@ -249,6 +270,7 @@ def main():
         counts[row["result"]]+=roles
         report["providers"].append(row)
     report["role_counts"]=dict(counts)
+    report["unresolved_summary"]=unresolved_summary(report["providers"])
     report["candidate_complete"]=counts.get("revalidated",0)==156
     (out/"requalification-report.json").write_text(json.dumps(report,indent=2,ensure_ascii=False)+"\n")
     # A proposal may contain independently validated subsets. Unresolved
@@ -257,6 +279,11 @@ def main():
         name="PROVIDER_EXPANSION_BACKLOG.candidate.json" if report["candidate_complete"] else "PROVIDER_EXPANSION_BACKLOG.partial-candidate.json"
         (out/name).write_text(json.dumps(candidate,indent=2,ensure_ascii=False)+"\n")
     print("Expansion evidence audit:",json.dumps(report["role_counts"],sort_keys=True))
+    if not args.offline:
+        print("Unresolved role counts by reason:",json.dumps(report["unresolved_summary"]["role_counts_by_reason"],sort_keys=True))
+        for row in report["unresolved_summary"]["providers"]:
+            print("Unresolved provider:",row["id"],"roles:",row["roles"],
+                  "reason:",row["reason"],"workflows:",",".join(row["required_workflows"]))
     return 0 if args.offline or report["candidate_complete"] else 2
 
 if __name__=="__main__":

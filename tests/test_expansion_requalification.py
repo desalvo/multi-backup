@@ -18,6 +18,22 @@ class Qualification(unittest.TestCase):
         self.assertEqual(old["example"]["preview_evidence"]["source_blobs"]["x"],"old")
         with self.assertRaises(ValueError):m.evidence_input(p,{})
         with self.assertRaises(ValueError):m.evidence_input({**p,"role_status":{"b-in":"ready_scoped"}},old)
+    def test_unresolved_summary_does_not_promote_or_echo_validator_details(self):
+        rows=[
+            {"id":"beta","roles":4,"result":"unresolved","reason":"matching preview markers or signed matrix not found",
+             "required_workflows":[m.DYNAMIC]},
+            {"id":"alpha","roles":2,"result":"unresolved","reason":"strict source/record validation failed: private diagnostic",
+             "required_workflows":[m.CALLER]},
+            {"id":"gamma","roles":4,"result":"revalidated","required_workflows":[m.DYNAMIC]},
+        ]
+        out=m.unresolved_summary(rows)
+        self.assertEqual(out["role_counts_by_reason"],{
+            "matching preview markers or signed matrix not found":4,
+            "strict source/record validation failed":2})
+        self.assertEqual([p["id"] for p in out["providers"]],["alpha","beta"])
+        self.assertNotIn("private diagnostic",str(out))
+        self.assertEqual(rows[1]["result"],"unresolved")
+
     def test_exact_markers_not_shell_echoes(self):
         lines=m.marker_lines("2026-12-06T10:00:00.123Z echo 'PASS actual'\n2026-12-06T10:00:01.123Z PASS actual longer\n")
         self.assertFalse(m.has_marker(lines,"PASS actual"))

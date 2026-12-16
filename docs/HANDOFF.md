@@ -1749,3 +1749,8 @@ Fixed runner-dependent PBS certificate CN using deterministic local FQDN and no 
 ## r550 candidate — residual security and exact evidence reconciliation
 
 - r549 ce90174: 33/35 workflows success, security 49839105955/job 153567517406 failure, Production CI skipped by opt-in. Core Rust audit 0 findings; serde_json/lettre eight advisories and previous serde/ecdsa yanked findings absent. Server residual chrono/RSA; desktop paste/ttf-parser/owned_ttf_parser. Registry-verified owned_ttf_parser 0.25.3 lock update; actual locked validation pending. Bandit private JSON with strict rule/severity/count-only summary, positive scan coverage, invalid/incomplete status fails, no raw disclosure. Tests added. Expansion reconciliation request adds exact r549 and r547 evidence SHAs, no authoritative promotion. Gitleaks owner review, 18 AgID reviews and production-qualified roles still pending. EN/IT docs/RC_SECURITY_RESIDUAL_R550.md. No merge/tag or release.
+
+
+## r551 candidate — desktop font compatibility and actionable evidence backlog
+
+- r550 focused desktop 49844537155/job 153586952934 failed ab_glyph 0.2.32 accessing private PreParsedSubtables.face in owned_ttf_parser 0.25.3. Update ab_glyph lock record to registry-verified 0.2.33 requiring ^0.25.3, retain non-yanked parser. Locked build pending; ttf-parser maintenance advisory remains. r550 expansion reconciliation 49844537040/job 153586811005 produced 42 revalidated / 114 unresolved roles, artifact 17023160231; exit 2 intentional. Add structured unresolved reason/workflow summary and tests, preserve exact evidence acceptance and authoritative backlog. r550 security still in progress; Python step failed, completed logs not available. EN/IT docs/RC_FONT_EVIDENCE_R551.md. No merge/tag or publication.
