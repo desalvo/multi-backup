@@ -124,7 +124,12 @@
         "tests/test_eframe_migration_probe.py",
         ".github/workflows/desktop-dependency-migration-probe.yml",
         "docs/RC_DESKTOP_API_MIGRATION_R560.md",
-        "scripts/ci/eframe-0.38-main.patch"
+        "scripts/ci/eframe-0.38-main.patch",
+        "docs/RC_OIDC_DEPENDENCY_MIGRATION_R561.md",
+        "scripts/ci/oidc-migration-candidate.rs",
+        "scripts/ci/probe-oidc-migration.py",
+        "tests/test_oidc_migration_probe.py",
+        ".github/workflows/server-oidc-dependency-migration-probe.yml"
       ],
       "review": null
     },
@@ -140,7 +145,12 @@
         "tests/test_eframe_migration_probe.py",
         ".github/workflows/desktop-dependency-migration-probe.yml",
         "docs/RC_DESKTOP_API_MIGRATION_R560.md",
-        "scripts/ci/eframe-0.38-main.patch"
+        "scripts/ci/eframe-0.38-main.patch",
+        "docs/RC_OIDC_DEPENDENCY_MIGRATION_R561.md",
+        "scripts/ci/oidc-migration-candidate.rs",
+        "scripts/ci/probe-oidc-migration.py",
+        "tests/test_oidc_migration_probe.py",
+        ".github/workflows/server-oidc-dependency-migration-probe.yml"
       ],
       "review": null
     },
@@ -162,7 +172,12 @@
         "tests/test_eframe_migration_probe.py",
         ".github/workflows/desktop-dependency-migration-probe.yml",
         "docs/RC_DESKTOP_API_MIGRATION_R560.md",
-        "scripts/ci/eframe-0.38-main.patch"
+        "scripts/ci/eframe-0.38-main.patch",
+        "docs/RC_OIDC_DEPENDENCY_MIGRATION_R561.md",
+        "scripts/ci/oidc-migration-candidate.rs",
+        "scripts/ci/probe-oidc-migration.py",
+        "tests/test_oidc_migration_probe.py",
+        ".github/workflows/server-oidc-dependency-migration-probe.yml"
       ],
       "review": null
     },
@@ -245,7 +260,12 @@
         "scripts/ci/native-artifact-reimport-r385.sh",
         ".github/workflows/native-artifact-reimport-r385.yml",
         "rust-server/src/oidc.rs",
-        "docs/RC_OIDC_TRANSPORT_R558.md"
+        "docs/RC_OIDC_TRANSPORT_R558.md",
+        "docs/RC_OIDC_DEPENDENCY_MIGRATION_R561.md",
+        "scripts/ci/oidc-migration-candidate.rs",
+        "scripts/ci/probe-oidc-migration.py",
+        "tests/test_oidc_migration_probe.py",
+        ".github/workflows/server-oidc-dependency-migration-probe.yml"
       ],
       "review": null
     },
@@ -287,7 +307,12 @@
         "rust-server/src/cluster_shard_https.rs",
         "rust-server/src/oidc.rs",
         "docs/RC_OIDC_TRANSPORT_R558.md",
-        "docs/RC_GCS_MATRIX_DESKTOP_PROBE_R559.md"
+        "docs/RC_GCS_MATRIX_DESKTOP_PROBE_R559.md",
+        "docs/RC_OIDC_DEPENDENCY_MIGRATION_R561.md",
+        "scripts/ci/oidc-migration-candidate.rs",
+        "scripts/ci/probe-oidc-migration.py",
+        "tests/test_oidc_migration_probe.py",
+        ".github/workflows/server-oidc-dependency-migration-probe.yml"
       ],
       "review": null
     },
@@ -373,7 +398,12 @@
         "scripts/ci/native-artifact-reimport-r385.sh",
         ".github/workflows/native-artifact-reimport-r385.yml",
         "rust-server/src/oidc.rs",
-        "docs/RC_OIDC_TRANSPORT_R558.md"
+        "docs/RC_OIDC_TRANSPORT_R558.md",
+        "docs/RC_OIDC_DEPENDENCY_MIGRATION_R561.md",
+        "scripts/ci/oidc-migration-candidate.rs",
+        "scripts/ci/probe-oidc-migration.py",
+        "tests/test_oidc_migration_probe.py",
+        ".github/workflows/server-oidc-dependency-migration-probe.yml"
       ],
       "review": null
     },
@@ -416,7 +446,12 @@
         "rust-server/src/oidc.rs",
         "docs/RC_OIDC_TRANSPORT_R558.md",
         "rust/tests/dynamic_plugins.rs",
-        "docs/RC_GCS_MATRIX_DESKTOP_PROBE_R559.md"
+        "docs/RC_GCS_MATRIX_DESKTOP_PROBE_R559.md",
+        "docs/RC_OIDC_DEPENDENCY_MIGRATION_R561.md",
+        "scripts/ci/oidc-migration-candidate.rs",
+        "scripts/ci/probe-oidc-migration.py",
+        "tests/test_oidc_migration_probe.py",
+        ".github/workflows/server-oidc-dependency-migration-probe.yml"
       ],
       "review": null
     },
@@ -521,7 +556,12 @@
         "scripts/ci/native-artifact-reimport-r385.sh",
         ".github/workflows/native-artifact-reimport-r385.yml",
         "scripts/ci/requalify-expansion.py",
-        "tests/test_expansion_requalification.py"
+        "tests/test_expansion_requalification.py",
+        "docs/RC_OIDC_DEPENDENCY_MIGRATION_R561.md",
+        "scripts/ci/oidc-migration-candidate.rs",
+        "scripts/ci/probe-oidc-migration.py",
+        "tests/test_oidc_migration_probe.py",
+        ".github/workflows/server-oidc-dependency-migration-probe.yml"
       ],
       "review": null
     },
@@ -538,7 +578,12 @@
         "scripts/ci/probe-eframe-migration.py",
         "tests/test_eframe_migration_probe.py",
         ".github/workflows/desktop-dependency-migration-probe.yml",
-        "scripts/ci/eframe-0.38-main.patch"
+        "scripts/ci/eframe-0.38-main.patch",
+        "docs/RC_OIDC_DEPENDENCY_MIGRATION_R561.md",
+        "scripts/ci/oidc-migration-candidate.rs",
+        "scripts/ci/probe-oidc-migration.py",
+        "tests/test_oidc_migration_probe.py",
+        ".github/workflows/server-oidc-dependency-migration-probe.yml"
       ],
       "review": null
     },
@@ -754,7 +799,12 @@
         "rust-server/src/oidc.rs",
         "docs/RC_OIDC_TRANSPORT_R558.md",
         "rust/tests/dynamic_plugins.rs",
-        "docs/RC_GCS_MATRIX_DESKTOP_PROBE_R559.md"
+        "docs/RC_GCS_MATRIX_DESKTOP_PROBE_R559.md",
+        "docs/RC_OIDC_DEPENDENCY_MIGRATION_R561.md",
+        "scripts/ci/oidc-migration-candidate.rs",
+        "scripts/ci/probe-oidc-migration.py",
+        "tests/test_oidc_migration_probe.py",
+        ".github/workflows/server-oidc-dependency-migration-probe.yml"
       ],
       "review": null
     },

@@ -115,7 +115,7 @@
                  egui::ScrollArea::vertical().show(ui, |ui| {
                      ui.set_min_width(420.0);
                      ui.add_space(18.);
-@@ -2340,21 +2342,21 @@
+@@ -2340,21 +2342,22 @@
  }
  
  /// On virtual Windows hosts (including GitHub's Windows 2025 runner) a D3D12
@@ -137,11 +137,12 @@
          compatible_surface:None,
          force_fallback_adapter:true,
 -    })).ok_or("No genuine Microsoft WARP / CPU D3D12 adapter is available")?;
++        apply_limit_buckets:false,
 +    })).map_err(|e|format!("No genuine Microsoft WARP / CPU D3D12 adapter is available: {e}"))?;
      let info=adapter.get_info();
      if !matches!(info.device_type,wgpu::DeviceType::Cpu|wgpu::DeviceType::Other){
          return Err(format!("Software renderer unexpectedly selected non-CPU device: {}",info.name));
-@@ -2367,14 +2369,16 @@
+@@ -2367,14 +2370,16 @@
              required_features:wgpu::Features::empty(),
              required_limits:limits,
              memory_hints:wgpu::MemoryHints::default(),
@@ -165,7 +166,7 @@
      println!("MULTI_BACKUP_GUI_RENDERER=Windows_D3D12_WARP name={}",info.name);
      Ok(config)
  }
-@@ -2385,9 +2389,9 @@
+@@ -2385,9 +2390,9 @@
      // Explicit opt-in is useful for verifying WARP on actual GPU hosts.
      if std::env::var_os("MULTI_BACKUP_FORCE_WARP").is_some(){return true;}
      let instance=wgpu::Instance::new(wgpu::InstanceDescriptor{
@@ -177,7 +178,7 @@
          .iter().any(|a|matches!(a.get_info().device_type,
              wgpu::DeviceType::DiscreteGpu|wgpu::DeviceType::IntegratedGpu|wgpu::DeviceType::VirtualGpu))
  }
-@@ -2446,7 +2450,7 @@
+@@ -2446,7 +2451,7 @@
              Err(error)=>{
                  eprintln!("No actual Windows software GUI renderer: {error}");
                  return Err(eframe::Error::Wgpu(
