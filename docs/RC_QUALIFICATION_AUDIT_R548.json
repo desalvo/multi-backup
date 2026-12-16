@@ -1,0 +1,3188 @@
+{
+  "schema": 1,
+  "target_sha": "305378dd310bc2ed2ad95f738083233ce0c12ef2",
+  "source_branch": "feature/r423-independent-virtual-storage",
+  "production_ci_run_id": 49830904873,
+  "scope": "Static source-pin inventory only; no promotion, no independent security review or runtime certification.",
+  "provider_counts": {
+    "total": 90,
+    "static_removed": 90,
+    "applicable_roles": 284,
+    "qualified": 0,
+    "field_evidence_recorded": 49
+  },
+  "historical_expansion_counts": {
+    "providers": 53,
+    "stale": 53,
+    "roles": 156,
+    "stale_roles": 156
+  },
+  "agid_counts": {
+    "total": 18,
+    "pending": 18,
+    "missing_candidate_paths": 0
+  },
+  "providers": [
+    {
+      "id": "github",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "dropbox",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "icloud",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "google-drive",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "onedrive",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "posix",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "s3",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "webdav",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "nfs",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "smb",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "cephfs",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "glusterfs",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "lustre",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "gpfs",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "hdfs",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "afs",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "alfresco",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "owncloud",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "nextcloud",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "rbd",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "iscsi",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "fc",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "lvm",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "nvmeof",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "proxmox",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "pbs",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "kubernetes",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "vmware",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "ovirt",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "mysql",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "postgresql",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "oracle",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "ssh",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "sshfs",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "mail-server",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "tape-library",
+      "roles": [
+        "b-out",
+        "r-in"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "anti-ransomware-vault",
+      "roles": [
+        "b-out",
+        "r-in"
+      ],
+      "origin": "legacy",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "azure-blob",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "gcs",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "swift",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "b2-native",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "azure-files",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "ftp-ftps",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "rsync",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "http",
+      "roles": [
+        "b-in",
+        "r-in"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "box",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "oci-object",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "seafile",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "pcloud",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "mega",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "proton-drive",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "kdrive",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "storj-native",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "sia",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "removable",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "zfs",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "btrfs",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "rados",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "beegfs",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "orangefs",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "daos",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "xrootd",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "dcache",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "optical-rdx",
+      "roles": [
+        "b-out",
+        "r-in"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "raw-disk",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "mongodb",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "redis",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "mssql",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "sqlite",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "etcd",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "opensearch",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "cassandra",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "clickhouse",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "influxdb",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "ldap",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "ad",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "openstack",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "hyperv",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "libvirt",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "xen",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "container",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "registry",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "gitlab",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "gitea",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "bitbucket",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "m365",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "gworkspace",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "imap",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "cmis",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": false,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    },
+    {
+      "id": "restic-borg-import",
+      "roles": [
+        "b-in",
+        "r-in"
+      ],
+      "origin": "expansion",
+      "migration": "dynamic_candidate",
+      "static_execution_removed": true,
+      "field_evidence_recorded": true,
+      "package_evidence_recorded": false,
+      "routing_evidence_recorded": false
+    }
+  ],
+  "expansion": [
+    {
+      "id": "azure-blob",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "scope": "scoped",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        "rust-server/Cargo.toml",
+        "rust-server/public/app.js",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "gcs",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "swift",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "scope": "scoped",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        "rust-server/Cargo.toml",
+        "rust-server/public/app.js",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "b2-native",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "azure-files",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "ftp-ftps",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "scope": "scoped",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        "rust-server/Cargo.toml",
+        "rust-server/public/app.js",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "rsync",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "scope": "scoped",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        "rust-server/Cargo.toml",
+        "rust-server/public/app.js",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh",
+        "scripts/ci/ssh-live-bidirectional-r206.sh"
+      ]
+    },
+    {
+      "id": "http",
+      "roles": [
+        "b-in",
+        "r-in"
+      ],
+      "scope": "scoped",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        "rust-server/Cargo.toml",
+        "rust-server/public/app.js",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "box",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/plugins/native-cloud-common/adapter.rs",
+        "rust/plugins/native-cloud-common/api.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-native-cloud-boundaries.sh",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "oci-object",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "seafile",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-native-cloud-boundaries.sh",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "pcloud",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-native-cloud-boundaries.sh",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "mega",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "proton-drive",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "kdrive",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/plugins/remote-file-common/adapter.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "storj-native",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "sia",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "removable",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "scope": "scoped",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        "rust-server/Cargo.toml",
+        "rust-server/public/app.js",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "zfs",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "scope": "scoped",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        "rust-server/Cargo.toml",
+        "rust-server/public/app.js",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "btrfs",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "scope": "scoped",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        "rust-server/Cargo.toml",
+        "rust-server/public/app.js",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "rados",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "scope": "scoped",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/ceph-rgw-s3-real-r049.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/public/app.js",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "beegfs",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "orangefs",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "daos",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "xrootd",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "dcache",
+      "roles": [
+        "b-in",
+        "b-out",
+        "r-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "optical-rdx",
+      "roles": [
+        "b-out",
+        "r-in"
+      ],
+      "scope": "scoped",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        "rust-server/Cargo.toml",
+        "rust-server/public/app.js",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "raw-disk",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "scope": "scoped",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        "rust-server/Cargo.toml",
+        "rust-server/public/app.js",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "mongodb",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "scope": "scoped",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        "rust-server/Cargo.toml",
+        "rust-server/public/app.js",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "redis",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "scope": "scoped",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        "rust-server/Cargo.toml",
+        "rust-server/public/app.js",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "mssql",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "sqlite",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "scope": "scoped",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/public/app.js",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "etcd",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "scope": "scoped",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        "rust-server/Cargo.toml",
+        "rust-server/public/app.js",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "opensearch",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "cassandra",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "clickhouse",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "scope": "scoped",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        "rust-server/Cargo.toml",
+        "rust-server/public/app.js",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "influxdb",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "ldap",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "scope": "scoped",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        "rust-server/Cargo.toml",
+        "rust-server/public/app.js",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "ad",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "openstack",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "scope": "scoped",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/public/app.js",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "hyperv",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "scope": "scoped",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/public/app.js",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "libvirt",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "scope": "scoped",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        "rust-server/Cargo.toml",
+        "rust-server/public/app.js",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/chunk_store.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "xen",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "container",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "scope": "scoped",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/public/app.js",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "registry",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "scope": "scoped",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/public/app.js",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "gitlab",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "gitea",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "bitbucket",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "scope": "scoped",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/public/app.js",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "m365",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "gworkspace",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "imap",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "scope": "scoped",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/public/app.js",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "cmis",
+      "roles": [
+        "b-in",
+        "r-out"
+      ],
+      "scope": "preview",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        ".github/workflows/dynamic-plugins-v1.yml",
+        "rust-server/Cargo.toml",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    },
+    {
+      "id": "restic-borg-import",
+      "roles": [
+        "b-in",
+        "r-in"
+      ],
+      "scope": "scoped",
+      "historical_source_commit": "d18acc6d2211e17858cafafd2fd0c443a9d41c71",
+      "stale_source_paths": [
+        "rust-server/Cargo.toml",
+        "rust-server/public/app.js",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust-server/src/main.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/cloud_drive.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "scripts/ci/signed-task-fixture.sh"
+      ]
+    }
+  ],
+  "agid": [
+    {
+      "id": "A-01",
+      "status": "pending_review",
+      "en": "Security requirements and lifecycle responsibilities",
+      "it": "Requisiti e responsabilità del ciclo di vita",
+      "existing_evidence_candidates": [
+        "docs/SECURITY.md",
+        "rust/src/cluster_access.rs",
+        "rust/src/cluster_database_ha.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        "docs/CLUSTER_IDENTITY_AND_DATABASE_HA.md",
+        "rust/src/cluster_offline.rs",
+        "rust/src/cluster_transport.rs",
+        "docs/CLUSTER_OFFLINE_AND_TRANSPORT.md",
+        "rust-server/src/cluster_db_policy.rs",
+        "rust-server/src/cluster_peer.rs",
+        "rust-server/src/cluster_https.rs",
+        "rust/src/cluster_sender.rs",
+        "rust-server/src/cluster_pg_tunnel.rs",
+        "rust/src/cluster_shard_store.rs",
+        "rust/src/cluster_shard_wire.rs",
+        "rust-server/src/cluster_shard_https.rs",
+        "rust/src/cluster_repair_stage.rs",
+        "rust-server/src/cluster_vault_catalog.rs",
+        "rust-server/src/cluster_vault_retention.rs",
+        "rust/plugins/bounded-artifact-common/format.rs",
+        "scripts/ci/bounded-artifact-live.sh",
+        "scripts/ci/bounded-artifact-fixture.py",
+        ".github/workflows/bounded-artifact-live.yml",
+        "rust/plugins/native-read-expansion-common/adapter.rs",
+        "rust/plugins/service-artifact-common/format.rs",
+        "scripts/ci/service-artifact-live.sh",
+        "scripts/ci/service-artifact-fixture.py",
+        ".github/workflows/provider-expansion-r381.yml",
+        ".github/workflows/native-cloud-remaining-r382.yml",
+        "rust-server/src/cluster_vault_reshard.rs",
+        "tests/test_expansion_scoped_readiness.py",
+        "scripts/ci/check-provider-expansion.py",
+        "rust-server/src/cluster_db_endorsement.rs",
+        "scripts/ci/native-artifact-reimport-r385.sh",
+        ".github/workflows/native-artifact-reimport-r385.yml"
+      ],
+      "missing_paths": []
+    },
+    {
+      "id": "A-02",
+      "status": "pending_review",
+      "en": "Independent review and security acceptance",
+      "it": "Revisione indipendente e criteri di accettazione",
+      "existing_evidence_candidates": [
+        ".github/workflows/ci.yml",
+        "scripts/ci/check-agid-security.py",
+        "rust/src/cluster_control.rs",
+        "rust/src/cluster_vault.rs",
+        "docs/CLUSTER_COMPATIBILITY_AND_HEALING.md",
+        "rust/src/cluster_access.rs",
+        "rust/src/cluster_database_ha.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        "docs/CLUSTER_IDENTITY_AND_DATABASE_HA.md",
+        "rust/src/cluster_offline.rs",
+        "rust/src/cluster_transport.rs",
+        "docs/CLUSTER_OFFLINE_AND_TRANSPORT.md",
+        "rust-server/src/cluster_reconcile.rs",
+        "scripts/ci/signed-admin-media-fixture.sh",
+        "scripts/ci/rdx-restic-live.sh",
+        "rust-server/src/cluster_db_policy.rs",
+        "rust-server/src/cluster_peer.rs",
+        "rust-server/src/cluster_https.rs",
+        "rust/src/cluster_sender.rs",
+        "rust-server/src/cluster_pg_tunnel.rs",
+        "rust/src/cluster_shard_store.rs",
+        "rust/src/cluster_shard_wire.rs",
+        "rust-server/src/cluster_shard_https.rs",
+        "rust/src/cluster_repair_stage.rs",
+        "rust-server/src/cluster_vault_catalog.rs",
+        "rust-server/src/cluster_vault_retention.rs",
+        "rust/plugins/bounded-artifact-common/format.rs",
+        "scripts/ci/bounded-artifact-live.sh",
+        "scripts/ci/bounded-artifact-fixture.py",
+        ".github/workflows/bounded-artifact-live.yml",
+        "rust/plugins/native-read-expansion-common/adapter.rs",
+        "rust/plugins/service-artifact-common/format.rs",
+        "scripts/ci/service-artifact-live.sh",
+        "scripts/ci/service-artifact-fixture.py",
+        ".github/workflows/provider-expansion-r381.yml",
+        ".github/workflows/native-cloud-remaining-r382.yml",
+        "rust-server/src/cluster_vault_reshard.rs",
+        "tests/test_expansion_scoped_readiness.py",
+        "scripts/ci/check-provider-expansion.py",
+        "rust-server/src/cluster_db_endorsement.rs",
+        "scripts/ci/native-artifact-reimport-r385.sh",
+        ".github/workflows/native-artifact-reimport-r385.yml"
+      ],
+      "missing_paths": []
+    },
+    {
+      "id": "A-03",
+      "status": "pending_review",
+      "en": "SAST, DAST, regression and penetration tests",
+      "it": "Analisi statica/dinamica, regressione e penetration test",
+      "existing_evidence_candidates": [
+        ".github/workflows/security-scan-reusable.yml"
+      ],
+      "missing_paths": []
+    },
+    {
+      "id": "A-04",
+      "status": "pending_review",
+      "en": "Vulnerabilities, patching, disclosure and end of support",
+      "it": "Vulnerabilità, patch, disclosure e fine supporto",
+      "existing_evidence_candidates": [
+        "docs/SECURITY.md"
+      ],
+      "missing_paths": []
+    },
+    {
+      "id": "A-05",
+      "status": "pending_review",
+      "en": "Supply chain, SBOM, immutable provenance and lockfiles",
+      "it": "Supply chain, SBOM, provenienza immutabile e lockfile",
+      "existing_evidence_candidates": [
+        "rust/Cargo.lock",
+        "rust-server/Cargo.lock",
+        "rust-desktop/Cargo.lock",
+        "scripts/ci/locked-component-inventory.py",
+        "tests/test_locked_component_inventory.py",
+        ".github/workflows/build-native.yml",
+        ".github/workflows/build-rust-release.yml"
+      ],
+      "missing_paths": []
+    },
+    {
+      "id": "B-01",
+      "status": "pending_review",
+      "en": "Input validation and injection prevention",
+      "it": "Validazione input e prevenzione injection",
+      "existing_evidence_candidates": [
+        "rust/src/ssh_input.rs",
+        "rust/src/archive.rs",
+        "rust/src/icloud_drive.rs",
+        "rust/plugins/icloud/src/lib.rs",
+        "rust/plugins/mounted-file-common/adapter.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/tests/dynamic_plugins.rs",
+        "scripts/ci/mounted-family-live.sh",
+        "rust/plugins/alfresco/src/api.rs",
+        "scripts/ci/test-alfresco-r268.sh",
+        ".github/workflows/alfresco-r268.yml",
+        "rust/plugins/remote-file-common/adapter.rs",
+        "rust/plugins/kdrive/src/lib.rs",
+        "scripts/ci/signed-kdrive-boundaries.sh",
+        "rust/plugins/hdfs/src/lib.rs",
+        "scripts/ci/signed-service-boundaries.sh",
+        "rust/plugins/afs/src/lib.rs",
+        "scripts/ci/test-hdfs-r242.sh",
+        ".github/workflows/hdfs-live-r242.yml",
+        "rust/plugins/cloud-create-common/adapter.rs",
+        "rust/plugins/seafile/src/provider.rs",
+        "rust/plugins/pcloud/src/provider.rs",
+        "scripts/ci/signed-native-cloud-boundaries.sh",
+        "scripts/ci/signed-admin-task-fixture.sh",
+        "scripts/ci/redis-rdb-live.sh",
+        "scripts/ci/etcd-snapshot-live.sh",
+        "scripts/ci/ldap-mdb-live.sh",
+        "scripts/ci/check-provider-expansion.py",
+        "tests/test_expansion_scoped_readiness.py",
+        "scripts/ci/raw-disk-live.sh",
+        "scripts/ci/libvirt-offline-live.sh",
+        ".github/workflows/raw-disk-live.yml",
+        ".github/workflows/libvirt-offline-live.yml",
+        "rust/src/cluster_control.rs",
+        "rust/src/cluster_vault.rs",
+        "docs/CLUSTER_COMPATIBILITY_AND_HEALING.md",
+        "rust/src/cluster_access.rs",
+        "rust/src/cluster_database_ha.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        "docs/CLUSTER_IDENTITY_AND_DATABASE_HA.md",
+        "rust/src/cluster_offline.rs",
+        "rust/src/cluster_transport.rs",
+        "docs/CLUSTER_OFFLINE_AND_TRANSPORT.md",
+        "rust-server/src/cluster_reconcile.rs",
+        "scripts/ci/signed-admin-media-fixture.sh",
+        "scripts/ci/rdx-restic-live.sh",
+        "rust-server/src/cluster_db_policy.rs",
+        "rust-server/src/cluster_peer.rs",
+        "rust-server/src/cluster_https.rs",
+        "rust/src/cluster_sender.rs",
+        "rust-server/src/cluster_pg_tunnel.rs",
+        "rust/src/cluster_shard_store.rs",
+        "rust/src/cluster_shard_wire.rs",
+        "rust-server/src/cluster_shard_https.rs",
+        "rust/src/cluster_repair_stage.rs",
+        "rust-server/src/cluster_vault_catalog.rs",
+        "rust-server/src/cluster_vault_retention.rs",
+        "rust/plugins/bounded-artifact-common/format.rs",
+        "scripts/ci/bounded-artifact-live.sh",
+        "scripts/ci/bounded-artifact-fixture.py",
+        ".github/workflows/bounded-artifact-live.yml",
+        "rust/plugins/native-read-expansion-common/adapter.rs",
+        "rust/plugins/service-artifact-common/format.rs",
+        "scripts/ci/service-artifact-live.sh",
+        "scripts/ci/service-artifact-fixture.py",
+        ".github/workflows/provider-expansion-r381.yml",
+        ".github/workflows/native-cloud-remaining-r382.yml",
+        "rust-server/src/cluster_vault_reshard.rs",
+        "rust-server/src/cluster_db_endorsement.rs",
+        "scripts/ci/native-artifact-reimport-r385.sh",
+        ".github/workflows/native-artifact-reimport-r385.yml"
+      ],
+      "missing_paths": []
+    },
+    {
+      "id": "B-02",
+      "status": "pending_review",
+      "en": "Authentication, sessions, authorization and tenant isolation",
+      "it": "Autenticazione, sessioni, autorizzazione e isolamento tenant",
+      "existing_evidence_candidates": [
+        "rust-server/src/agent_api.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/plugins/mounted-file-common/adapter.rs",
+        "rust/tests/dynamic_plugins.rs",
+        "scripts/ci/mounted-family-live.sh",
+        "rust/plugins/bounded-artifact-common/format.rs",
+        "scripts/ci/bounded-artifact-live.sh",
+        "scripts/ci/bounded-artifact-fixture.py",
+        ".github/workflows/bounded-artifact-live.yml",
+        "rust-server/src/cluster_db_policy.rs",
+        "rust/plugins/native-read-expansion-common/adapter.rs",
+        "rust/plugins/service-artifact-common/format.rs",
+        "scripts/ci/service-artifact-live.sh",
+        "scripts/ci/service-artifact-fixture.py",
+        ".github/workflows/provider-expansion-r381.yml",
+        "rust-server/src/cluster_vault_retention.rs",
+        "rust-server/src/cluster_vault_catalog.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        ".github/workflows/native-cloud-remaining-r382.yml",
+        "rust-server/src/cluster_vault_reshard.rs",
+        "tests/test_expansion_scoped_readiness.py",
+        "scripts/ci/check-provider-expansion.py",
+        "rust-server/src/cluster_db_endorsement.rs",
+        "rust-server/src/cluster_https.rs",
+        "rust/src/cluster_sender.rs",
+        "scripts/ci/native-artifact-reimport-r385.sh",
+        ".github/workflows/native-artifact-reimport-r385.yml",
+        "rust/src/cluster_shard_wire.rs",
+        "rust-server/src/cluster_shard_https.rs"
+      ],
+      "missing_paths": []
+    },
+    {
+      "id": "B-03",
+      "status": "pending_review",
+      "en": "Secret lifecycle, least privilege and zeroization",
+      "it": "Ciclo di vita delle credenziali, minimo privilegio e zeroizzazione",
+      "existing_evidence_candidates": [
+        "rust/src/protected_config.rs",
+        "rust/src/rbd_native.rs",
+        "rust/plugins/alfresco/src/lib.rs",
+        "rust/plugins/native-cloud-common/api.rs",
+        "rust/plugins/native-cloud-common/adapter.rs",
+        "scripts/ci/signed-native-cloud-boundaries.sh",
+        "rust/src/github_client.rs",
+        "rust/src/cluster_resources.rs",
+        "rust/src/s3_vault.rs",
+        "rust/plugins/service-bridge-common/adapter.rs",
+        "scripts/ci/signed-service-boundaries.sh",
+        "rust/src/icloud_drive.rs",
+        "rust/plugins/icloud/src/lib.rs",
+        "rust/plugins/alfresco/src/api.rs",
+        "scripts/ci/test-alfresco-r268.sh",
+        ".github/workflows/alfresco-r268.yml",
+        "rust/plugins/remote-file-common/adapter.rs",
+        "rust/plugins/kdrive/src/lib.rs",
+        "scripts/ci/signed-kdrive-boundaries.sh",
+        "rust/plugins/hdfs/src/lib.rs",
+        "rust/plugins/afs/src/lib.rs",
+        "scripts/ci/test-hdfs-r242.sh",
+        ".github/workflows/hdfs-live-r242.yml",
+        "rust/plugins/cloud-create-common/adapter.rs",
+        "rust/plugins/seafile/src/provider.rs",
+        "rust/plugins/pcloud/src/provider.rs",
+        "scripts/ci/signed-admin-task-fixture.sh",
+        "scripts/ci/redis-rdb-live.sh",
+        "scripts/ci/etcd-snapshot-live.sh",
+        "scripts/ci/ldap-mdb-live.sh",
+        "scripts/ci/check-provider-expansion.py",
+        "tests/test_expansion_scoped_readiness.py",
+        "scripts/ci/raw-disk-live.sh",
+        "scripts/ci/libvirt-offline-live.sh",
+        ".github/workflows/raw-disk-live.yml",
+        ".github/workflows/libvirt-offline-live.yml",
+        "rust/src/cluster_control.rs",
+        "rust/src/cluster_vault.rs",
+        "docs/CLUSTER_COMPATIBILITY_AND_HEALING.md",
+        "rust/src/cluster_access.rs",
+        "rust/src/cluster_database_ha.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        "docs/CLUSTER_IDENTITY_AND_DATABASE_HA.md",
+        "rust/src/cluster_offline.rs",
+        "rust/src/cluster_transport.rs",
+        "docs/CLUSTER_OFFLINE_AND_TRANSPORT.md",
+        "rust-server/src/cluster_reconcile.rs",
+        "scripts/ci/signed-admin-media-fixture.sh",
+        "scripts/ci/rdx-restic-live.sh",
+        "rust-server/src/cluster_db_policy.rs",
+        "rust-server/src/cluster_peer.rs",
+        "rust-server/src/cluster_https.rs",
+        "rust/src/cluster_sender.rs",
+        "rust-server/src/cluster_pg_tunnel.rs",
+        "rust/src/cluster_shard_store.rs",
+        "rust/src/cluster_shard_wire.rs",
+        "rust-server/src/cluster_shard_https.rs",
+        "rust/src/cluster_repair_stage.rs",
+        "rust-server/src/cluster_vault_catalog.rs",
+        "rust-server/src/cluster_vault_retention.rs",
+        "rust/plugins/bounded-artifact-common/format.rs",
+        "scripts/ci/bounded-artifact-live.sh",
+        "scripts/ci/bounded-artifact-fixture.py",
+        ".github/workflows/bounded-artifact-live.yml",
+        "rust/plugins/native-read-expansion-common/adapter.rs",
+        "rust/plugins/service-artifact-common/format.rs",
+        "scripts/ci/service-artifact-live.sh",
+        "scripts/ci/service-artifact-fixture.py",
+        ".github/workflows/provider-expansion-r381.yml",
+        ".github/workflows/native-cloud-remaining-r382.yml",
+        "rust-server/src/cluster_vault_reshard.rs",
+        "rust-server/src/cluster_db_endorsement.rs",
+        "scripts/ci/native-artifact-reimport-r385.sh",
+        ".github/workflows/native-artifact-reimport-r385.yml"
+      ],
+      "missing_paths": []
+    },
+    {
+      "id": "B-04",
+      "status": "pending_review",
+      "en": "Cryptography, verified TLS, integrity and replay protection",
+      "it": "Crittografia, TLS verificato, integrità e protezione replay",
+      "existing_evidence_candidates": [
+        "rust/src/http_tls.rs",
+        "rust/src/agent_protocol.rs",
+        "rust/plugins/native-cloud-common/api.rs",
+        "rust/plugins/native-cloud-common/adapter.rs",
+        "scripts/ci/signed-native-cloud-boundaries.sh",
+        "rust/src/github_client.rs",
+        "rust/src/cluster_resources.rs",
+        "rust/src/s3_vault.rs",
+        "rust/plugins/service-bridge-common/adapter.rs",
+        "scripts/ci/signed-service-boundaries.sh",
+        "rust/src/icloud_drive.rs",
+        "rust/plugins/icloud/src/lib.rs",
+        "rust/plugins/alfresco/src/api.rs",
+        "scripts/ci/test-alfresco-r268.sh",
+        ".github/workflows/alfresco-r268.yml",
+        "rust/plugins/remote-file-common/adapter.rs",
+        "rust/plugins/kdrive/src/lib.rs",
+        "scripts/ci/signed-kdrive-boundaries.sh",
+        "rust/plugins/hdfs/src/lib.rs",
+        "rust/plugins/afs/src/lib.rs",
+        "scripts/ci/test-hdfs-r242.sh",
+        ".github/workflows/hdfs-live-r242.yml",
+        "rust/plugins/cloud-create-common/adapter.rs",
+        "rust/plugins/seafile/src/provider.rs",
+        "rust/plugins/pcloud/src/provider.rs",
+        "rust/src/journal.rs",
+        "rust/plugins/mounted-file-common/adapter.rs",
+        "rust/plugins/dcache/src/lib.rs",
+        "scripts/ci/mounted-family-live.sh"
+      ],
+      "missing_paths": []
+    },
+    {
+      "id": "B-05",
+      "status": "pending_review",
+      "en": "File and archive handling, staging and race resistance",
+      "it": "File, archivi, staging sicuro e protezione race condition",
+      "existing_evidence_candidates": [
+        "rust/src/archive.rs",
+        "rust/src/protected_config.rs",
+        "rust/src/iscsi_snapshot.rs",
+        "rust/plugins/mounted-file-common/adapter.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/tests/dynamic_plugins.rs",
+        "scripts/ci/mounted-family-live.sh",
+        "rust/plugins/bounded-artifact-common/format.rs",
+        "scripts/ci/bounded-artifact-live.sh",
+        "scripts/ci/bounded-artifact-fixture.py",
+        ".github/workflows/bounded-artifact-live.yml",
+        "rust-server/src/cluster_db_policy.rs",
+        "rust/plugins/native-read-expansion-common/adapter.rs",
+        "rust/plugins/service-artifact-common/format.rs",
+        "scripts/ci/service-artifact-live.sh",
+        "scripts/ci/service-artifact-fixture.py",
+        ".github/workflows/provider-expansion-r381.yml",
+        "rust-server/src/cluster_vault_retention.rs",
+        "rust-server/src/cluster_vault_catalog.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        ".github/workflows/native-cloud-remaining-r382.yml",
+        "rust-server/src/cluster_vault_reshard.rs",
+        "tests/test_expansion_scoped_readiness.py",
+        "scripts/ci/check-provider-expansion.py",
+        "rust-server/src/cluster_db_endorsement.rs",
+        "rust-server/src/cluster_https.rs",
+        "rust/src/cluster_sender.rs",
+        "scripts/ci/native-artifact-reimport-r385.sh",
+        ".github/workflows/native-artifact-reimport-r385.yml",
+        "rust/src/cluster_shard_wire.rs",
+        "rust-server/src/cluster_shard_https.rs"
+      ],
+      "missing_paths": []
+    },
+    {
+      "id": "B-06",
+      "status": "pending_review",
+      "en": "Safe errors, anonymous diagnostics, security audit and privacy",
+      "it": "Errori sicuri, diagnostica anonima, audit e privacy",
+      "existing_evidence_candidates": [
+        "rust/src/plugin_diagnostics.rs",
+        "rust/plugins/alfresco/src/lib.rs",
+        "rust/plugins/alfresco/src/api.rs",
+        "scripts/ci/test-alfresco-r268.sh",
+        "scripts/ci/signed-admin-task-fixture.sh",
+        "scripts/ci/redis-rdb-live.sh",
+        "scripts/ci/etcd-snapshot-live.sh",
+        "scripts/ci/ldap-mdb-live.sh",
+        "scripts/ci/check-provider-expansion.py",
+        "tests/test_expansion_scoped_readiness.py",
+        "scripts/ci/raw-disk-live.sh",
+        "scripts/ci/libvirt-offline-live.sh",
+        ".github/workflows/raw-disk-live.yml",
+        ".github/workflows/libvirt-offline-live.yml",
+        "rust/src/cluster_control.rs",
+        "rust/src/cluster_vault.rs",
+        "docs/CLUSTER_COMPATIBILITY_AND_HEALING.md",
+        "rust/src/cluster_access.rs",
+        "rust/src/cluster_database_ha.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        "docs/CLUSTER_IDENTITY_AND_DATABASE_HA.md",
+        "rust/src/cluster_offline.rs",
+        "rust/src/cluster_transport.rs",
+        "docs/CLUSTER_OFFLINE_AND_TRANSPORT.md",
+        "rust-server/src/cluster_reconcile.rs",
+        "scripts/ci/signed-admin-media-fixture.sh",
+        "scripts/ci/rdx-restic-live.sh",
+        "rust-server/src/cluster_db_policy.rs",
+        "rust-server/src/cluster_peer.rs",
+        "rust-server/src/cluster_https.rs",
+        "rust/src/cluster_sender.rs",
+        "rust-server/src/cluster_pg_tunnel.rs",
+        "rust/src/cluster_shard_store.rs",
+        "rust/src/cluster_shard_wire.rs",
+        "rust-server/src/cluster_shard_https.rs",
+        "rust/src/cluster_repair_stage.rs",
+        "rust-server/src/cluster_vault_catalog.rs",
+        "rust-server/src/cluster_vault_retention.rs",
+        "rust/plugins/bounded-artifact-common/format.rs",
+        "scripts/ci/bounded-artifact-live.sh",
+        "scripts/ci/bounded-artifact-fixture.py",
+        ".github/workflows/bounded-artifact-live.yml",
+        "rust/plugins/native-read-expansion-common/adapter.rs",
+        "rust/plugins/service-artifact-common/format.rs",
+        "scripts/ci/service-artifact-live.sh",
+        "scripts/ci/service-artifact-fixture.py",
+        ".github/workflows/provider-expansion-r381.yml",
+        ".github/workflows/native-cloud-remaining-r382.yml",
+        "rust-server/src/cluster_vault_reshard.rs",
+        "rust-server/src/cluster_db_endorsement.rs",
+        "scripts/ci/native-artifact-reimport-r385.sh",
+        ".github/workflows/native-artifact-reimport-r385.yml"
+      ],
+      "missing_paths": []
+    },
+    {
+      "id": "B-07",
+      "status": "pending_review",
+      "en": "Memory safety, unsafe/FFI and resource limits",
+      "it": "Sicurezza memoria, unsafe/FFI e limiti risorse",
+      "existing_evidence_candidates": [
+        "rust/src/dynamic_task.rs",
+        "rust/src/execution_policy.rs"
+      ],
+      "missing_paths": []
+    },
+    {
+      "id": "B-08",
+      "status": "pending_review",
+      "en": "Backup/restore integrity and destructive action safeguards",
+      "it": "Integrità backup/restore e protezione operazioni distruttive",
+      "existing_evidence_candidates": [
+        "rust/src/s3_vault.rs",
+        "rust/src/webdav_output.rs",
+        "rust/plugins/san-common/adapter.rs",
+        "scripts/ci/signed-san-boundary.sh",
+        "rust/plugins/virtual-storage-common/adapter.rs",
+        "scripts/ci/signed-virtual-storage-boundaries.sh",
+        "rust/plugins/native-cloud-common/api.rs",
+        "rust/plugins/native-cloud-common/adapter.rs",
+        "scripts/ci/signed-native-cloud-boundaries.sh",
+        "rust/src/github_client.rs",
+        "rust/src/cluster_resources.rs",
+        "rust/plugins/service-bridge-common/adapter.rs",
+        "scripts/ci/signed-service-boundaries.sh",
+        "rust/plugins/mounted-file-common/adapter.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/tests/dynamic_plugins.rs",
+        "scripts/ci/mounted-family-live.sh",
+        "rust/plugins/alfresco/src/api.rs",
+        "scripts/ci/test-alfresco-r268.sh",
+        ".github/workflows/alfresco-r268.yml",
+        "rust/plugins/remote-file-common/adapter.rs",
+        "rust/plugins/kdrive/src/lib.rs",
+        "scripts/ci/signed-kdrive-boundaries.sh",
+        "rust/plugins/hdfs/src/lib.rs",
+        "rust/plugins/afs/src/lib.rs",
+        "scripts/ci/test-hdfs-r242.sh",
+        ".github/workflows/hdfs-live-r242.yml",
+        "rust/plugins/cloud-create-common/adapter.rs",
+        "rust/plugins/seafile/src/provider.rs",
+        "rust/plugins/pcloud/src/provider.rs",
+        "scripts/ci/signed-admin-task-fixture.sh",
+        "scripts/ci/redis-rdb-live.sh",
+        "scripts/ci/etcd-snapshot-live.sh",
+        "scripts/ci/ldap-mdb-live.sh",
+        "scripts/ci/check-provider-expansion.py",
+        "tests/test_expansion_scoped_readiness.py",
+        "scripts/ci/raw-disk-live.sh",
+        "scripts/ci/libvirt-offline-live.sh",
+        ".github/workflows/raw-disk-live.yml",
+        ".github/workflows/libvirt-offline-live.yml",
+        "rust/src/cluster_control.rs",
+        "rust/src/cluster_vault.rs",
+        "docs/CLUSTER_COMPATIBILITY_AND_HEALING.md",
+        "rust/src/cluster_access.rs",
+        "rust/src/cluster_database_ha.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        "docs/CLUSTER_IDENTITY_AND_DATABASE_HA.md",
+        "rust/src/cluster_offline.rs",
+        "rust/src/cluster_transport.rs",
+        "docs/CLUSTER_OFFLINE_AND_TRANSPORT.md",
+        "rust-server/src/cluster_reconcile.rs",
+        "scripts/ci/signed-admin-media-fixture.sh",
+        "scripts/ci/rdx-restic-live.sh",
+        "rust-server/src/cluster_db_policy.rs",
+        "rust-server/src/cluster_peer.rs",
+        "rust-server/src/cluster_https.rs",
+        "rust/src/cluster_sender.rs",
+        "rust-server/src/cluster_pg_tunnel.rs",
+        "rust/src/cluster_shard_store.rs",
+        "rust/src/cluster_shard_wire.rs",
+        "rust-server/src/cluster_shard_https.rs",
+        "rust/src/cluster_repair_stage.rs",
+        "rust-server/src/cluster_vault_catalog.rs",
+        "rust-server/src/cluster_vault_retention.rs",
+        "rust/plugins/bounded-artifact-common/format.rs",
+        "scripts/ci/bounded-artifact-live.sh",
+        "scripts/ci/bounded-artifact-fixture.py",
+        ".github/workflows/bounded-artifact-live.yml",
+        "rust/plugins/native-read-expansion-common/adapter.rs",
+        "rust/plugins/service-artifact-common/format.rs",
+        "scripts/ci/service-artifact-live.sh",
+        "scripts/ci/service-artifact-fixture.py",
+        ".github/workflows/provider-expansion-r381.yml",
+        ".github/workflows/native-cloud-remaining-r382.yml",
+        "rust-server/src/cluster_vault_reshard.rs",
+        "rust-server/src/cluster_db_endorsement.rs",
+        "scripts/ci/native-artifact-reimport-r385.sh",
+        ".github/workflows/native-artifact-reimport-r385.yml"
+      ],
+      "missing_paths": []
+    },
+    {
+      "id": "C-01",
+      "status": "pending_review",
+      "en": "Hardened platform, container, cluster and host",
+      "it": "Hardening piattaforme, container, cluster e host",
+      "existing_evidence_candidates": [
+        "k8s/multi-backup-cluster-r039.preview.yaml"
+      ],
+      "missing_paths": []
+    },
+    {
+      "id": "C-02",
+      "status": "pending_review",
+      "en": "Secure defaults, segmentation and deployment least privilege",
+      "it": "Default sicuri, segmentazione e minimo privilegio deployment",
+      "existing_evidence_candidates": [
+        "k8s/multi-backup-cluster-r039.preview.yaml"
+      ],
+      "missing_paths": []
+    },
+    {
+      "id": "C-03",
+      "status": "pending_review",
+      "en": "Signed installation, upgrade, rollback and revocation",
+      "it": "Installazione firmata, aggiornamento, rollback e revoca",
+      "existing_evidence_candidates": [
+        ".github/workflows/build-rust-release.yml",
+        "rust/src/dynamic_plugins.rs",
+        "rust/plugins/bounded-artifact-common/format.rs",
+        "scripts/ci/bounded-artifact-live.sh",
+        "scripts/ci/bounded-artifact-fixture.py",
+        ".github/workflows/bounded-artifact-live.yml",
+        "rust-server/src/cluster_db_policy.rs",
+        "rust/plugins/native-read-expansion-common/adapter.rs",
+        "rust/plugins/service-artifact-common/format.rs",
+        "scripts/ci/service-artifact-live.sh",
+        "scripts/ci/service-artifact-fixture.py",
+        ".github/workflows/provider-expansion-r381.yml",
+        "rust-server/src/cluster_vault_retention.rs",
+        "rust-server/src/cluster_vault_catalog.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        ".github/workflows/native-cloud-remaining-r382.yml",
+        "rust-server/src/cluster_vault_reshard.rs",
+        "tests/test_expansion_scoped_readiness.py",
+        "scripts/ci/check-provider-expansion.py",
+        "rust-server/src/cluster_db_endorsement.rs",
+        "rust-server/src/cluster_https.rs",
+        "rust/src/cluster_sender.rs",
+        "scripts/ci/native-artifact-reimport-r385.sh",
+        ".github/workflows/native-artifact-reimport-r385.yml",
+        "rust/src/cluster_shard_wire.rs",
+        "rust-server/src/cluster_shard_https.rs"
+      ],
+      "missing_paths": []
+    },
+    {
+      "id": "D-01",
+      "status": "pending_review",
+      "en": "Threat model, boundaries, abuse cases and residual risk",
+      "it": "Threat model, confini, abusi e rischio residuo",
+      "existing_evidence_candidates": [
+        "docs/SECURITY.md",
+        "docs/DYNAMIC_PLUGIN_ARCHITECTURE.md",
+        "scripts/ci/signed-admin-task-fixture.sh",
+        "scripts/ci/redis-rdb-live.sh",
+        "scripts/ci/etcd-snapshot-live.sh",
+        "scripts/ci/ldap-mdb-live.sh",
+        "scripts/ci/check-provider-expansion.py",
+        "tests/test_expansion_scoped_readiness.py",
+        "scripts/ci/raw-disk-live.sh",
+        "scripts/ci/libvirt-offline-live.sh",
+        ".github/workflows/raw-disk-live.yml",
+        ".github/workflows/libvirt-offline-live.yml",
+        "rust/src/cluster_control.rs",
+        "rust/src/cluster_vault.rs",
+        "docs/CLUSTER_COMPATIBILITY_AND_HEALING.md",
+        "rust/src/cluster_access.rs",
+        "rust/src/cluster_database_ha.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        "docs/CLUSTER_IDENTITY_AND_DATABASE_HA.md",
+        "rust/src/cluster_offline.rs",
+        "rust/src/cluster_transport.rs",
+        "docs/CLUSTER_OFFLINE_AND_TRANSPORT.md",
+        "rust-server/src/cluster_reconcile.rs",
+        "scripts/ci/signed-admin-media-fixture.sh",
+        "scripts/ci/rdx-restic-live.sh",
+        "rust-server/src/cluster_db_policy.rs",
+        "rust-server/src/cluster_peer.rs",
+        "rust-server/src/cluster_https.rs",
+        "rust/src/journal.rs",
+        "rust/plugins/mounted-file-common/adapter.rs",
+        "rust/plugins/dcache/src/lib.rs",
+        "scripts/ci/mounted-family-live.sh",
+        "rust/src/cluster_sender.rs",
+        "rust-server/src/cluster_pg_tunnel.rs",
+        "rust/src/cluster_shard_store.rs",
+        "rust/src/cluster_shard_wire.rs",
+        "rust-server/src/cluster_shard_https.rs",
+        "rust/src/cluster_repair_stage.rs",
+        "rust-server/src/cluster_vault_catalog.rs",
+        "rust-server/src/cluster_vault_retention.rs",
+        "rust/plugins/bounded-artifact-common/format.rs",
+        "scripts/ci/bounded-artifact-live.sh",
+        "scripts/ci/bounded-artifact-fixture.py",
+        ".github/workflows/bounded-artifact-live.yml",
+        "rust/plugins/native-read-expansion-common/adapter.rs",
+        "rust/plugins/service-artifact-common/format.rs",
+        "scripts/ci/service-artifact-live.sh",
+        "scripts/ci/service-artifact-fixture.py",
+        ".github/workflows/provider-expansion-r381.yml",
+        ".github/workflows/native-cloud-remaining-r382.yml",
+        "rust-server/src/cluster_vault_reshard.rs",
+        "rust-server/src/cluster_db_endorsement.rs",
+        "scripts/ci/native-artifact-reimport-r385.sh",
+        ".github/workflows/native-artifact-reimport-r385.yml"
+      ],
+      "missing_paths": []
+    },
+    {
+      "id": "D-02",
+      "status": "pending_review",
+      "en": "Privacy by design, minimization, retention, recovery and incident response",
+      "it": "Privacy by design, minimizzazione, retention, recupero e risposta incidenti",
+      "existing_evidence_candidates": [
+        "docs/SECURITY.md",
+        "rust/src/plugin_diagnostics.rs"
+      ],
+      "missing_paths": []
+    }
+  ],
+  "source_pins": {
+    "docs/PLUGIN_DYNAMIC_MIGRATION.json": "4c7f67e3abdf776f5f003880019cf25720635df6",
+    "docs/PROVIDER_EXPANSION_HISTORICAL_R488.json": "4269511ba26807b407353af433f96e2df2861e65",
+    "docs/PROVIDER_EXPANSION_BACKLOG.json": "372b45961e1b8cce6905e09ce3fbfc141a3d9990",
+    "docs/AGID_SECURITY_CONTROLS.json": "6cdd10bf3f049a4fd108ae814b1f5dc038d56db5"
+  }
+}
