@@ -122,7 +122,9 @@
         "docs/RC_GCS_MATRIX_DESKTOP_PROBE_R559.md",
         "scripts/ci/probe-eframe-migration.py",
         "tests/test_eframe_migration_probe.py",
-        ".github/workflows/desktop-dependency-migration-probe.yml"
+        ".github/workflows/desktop-dependency-migration-probe.yml",
+        "docs/RC_DESKTOP_API_MIGRATION_R560.md",
+        "scripts/ci/eframe-0.38-main.patch"
       ],
       "review": null
     },
@@ -136,7 +138,9 @@
         "docs/SECURITY.md",
         "scripts/ci/probe-eframe-migration.py",
         "tests/test_eframe_migration_probe.py",
-        ".github/workflows/desktop-dependency-migration-probe.yml"
+        ".github/workflows/desktop-dependency-migration-probe.yml",
+        "docs/RC_DESKTOP_API_MIGRATION_R560.md",
+        "scripts/ci/eframe-0.38-main.patch"
       ],
       "review": null
     },
@@ -156,7 +160,9 @@
         ".github/workflows/build-rust-release.yml",
         "scripts/ci/probe-eframe-migration.py",
         "tests/test_eframe_migration_probe.py",
-        ".github/workflows/desktop-dependency-migration-probe.yml"
+        ".github/workflows/desktop-dependency-migration-probe.yml",
+        "docs/RC_DESKTOP_API_MIGRATION_R560.md",
+        "scripts/ci/eframe-0.38-main.patch"
       ],
       "review": null
     },
@@ -527,7 +533,12 @@
       "status": "pending_review",
       "existing_evidence_candidates": [
         "rust/src/dynamic_task.rs",
-        "rust/src/execution_policy.rs"
+        "rust/src/execution_policy.rs",
+        "docs/RC_DESKTOP_API_MIGRATION_R560.md",
+        "scripts/ci/probe-eframe-migration.py",
+        "tests/test_eframe_migration_probe.py",
+        ".github/workflows/desktop-dependency-migration-probe.yml",
+        "scripts/ci/eframe-0.38-main.patch"
       ],
       "review": null
     },
