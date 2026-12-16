@@ -1764,3 +1764,8 @@ Fixed runner-dependent PBS certificate CN using deterministic local FQDN and no 
 ## r553 candidate — native explicit FTPS unique creation
 
 - r552 six executed nonsecurity workflows PASS; security 49846309787 confirms B103/B314 gone, B402 remains, core 0/server 2/desktop 2, Gitleaks possible exposure. Replace signed FTP STOU Python helper with narrow Rust/rustls control/data TLS, fixed system trust, authenticated control peer passive connection, bounded replies, strict unique name and fresh readback; no fallback or blind retry. Workspace dependency pins reused, parser unit tests and genuine plain-output denial added. Security workflow watches module changes. EN/IT docs/RC_FTPS_NATIVE_R553.md. Exact CI required, no claim of eliminated B402 yet. No promotion.
+
+
+## r554 candidate — scoped request for missing native provider evidence
+
+- r553 e5cebff: 34 focused/field/security workflows started, Production CI skipped by opt-in; FTPS 49853878896 and security 49853880006 pending at initial check. r551 reconciliation 42/156, 114 unresolved (90 preview/matrix, 24 native/server). Five existing workflow definitions did not trigger on r553 lock update: Azurite, snapshot-send (ZFS/Btrfs), Ceph/RADOS, removable, Hyper-V. Add explicit shared request path and request for 22 roles across six providers; SQLite remaining 2 already requested by r553 native/matrix. No product or lockfile change; r553 FTPS/matrix/security definitions untouched. Exact changed workflow blobs require fresh matching successful runs/markers. New static trigger regression, EN/IT docs/RC_NATIVE_PROVIDER_REQUEST_R554.md. Reconcile r553/r554 once completed, no authoritative promotion. No merge/tag or publication.

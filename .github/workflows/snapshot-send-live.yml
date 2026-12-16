@@ -3,6 +3,7 @@ on:
   push:
     branches: ["feature/**"]
     paths:
+      - '.github/ci-requests/rc-provider-native-qualification.request'
       - "rust/plugins/snapshot-common/**"
       - "rust/plugins/zfs/**"
       - "rust/plugins/btrfs/**"

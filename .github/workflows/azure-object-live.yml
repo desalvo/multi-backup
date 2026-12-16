@@ -3,6 +3,7 @@ on:
   push:
     branches: ["feature/**"]
     paths:
+      - '.github/ci-requests/rc-provider-native-qualification.request'
       - "rust/plugins/azure-blob/**"
       - "rust/plugins/gcs/**"
       - "rust/plugins/object-cloud-common/**"

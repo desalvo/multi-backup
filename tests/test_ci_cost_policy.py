@@ -52,6 +52,23 @@ class CostPolicyTests(unittest.TestCase):
             self.assertIn("requirements.txt 'PyYAML>=6,<7'",section,
                           f"Missing PyYAML before Python 3.{minor} unittest discovery")
 
+    def test_rc_native_provider_requalification_is_explicit_and_scoped(self):
+        import yaml
+        marker='.github/ci-requests/rc-provider-native-qualification.request'
+        targeted=["azure-object-live.yml","snapshot-send-live.yml","ceph-rgw-s3-real-r049.yml","media-object-live.yml","hyperv-reimport-r387.yml"]
+        for name in targeted:
+            with self.subTest(workflow=name):
+                flow=yaml.safe_load(self.read(name))
+                trigger=flow.get('on',flow.get(True))
+                self.assertIn(marker,trigger['push']['paths'])
+                self.assertEqual(trigger['push']['paths'].count(marker),1)
+                self.assertNotIn('rust/**',trigger['push']['paths'])
+                self.assertEqual(flow['permissions'],{'contents':'read'})
+                self.assertTrue(all('publish' not in job for job in flow['jobs']))
+        for file in ROOT.glob('*.yml'):
+            if file.name not in targeted:
+                self.assertNotIn(marker,file.read_text(encoding='utf-8'),file.name)
+
     def test_heavy_s3_is_manual_or_labeled(self):
         for wf,label in [('ceph-rgw-s3-real-r049.yml','run-ceph-ci'),('s3-minio-live-r048.yml','run-minio-ci')]:
             with self.subTest(wf=wf):

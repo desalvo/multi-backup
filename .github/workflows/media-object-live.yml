@@ -3,6 +3,7 @@ on:
   push:
     branches: ["feature/**"]
     paths:
+      - '.github/ci-requests/rc-provider-native-qualification.request'
       - "rust/plugins/removable/**"
       - "rust/src/dynamic_task.rs"
       - "rust/src/dynamic_plugins.rs"

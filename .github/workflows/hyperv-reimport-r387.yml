@@ -3,6 +3,7 @@ on:
   push:
     branches: ["feature/**"]
     paths:
+      - '.github/ci-requests/rc-provider-native-qualification.request'
       - "scripts/ci/hyperv-reimport-r387.sh"
       - ".github/workflows/hyperv-reimport-r387.yml"
       - "rust/plugins/hyperv/**"

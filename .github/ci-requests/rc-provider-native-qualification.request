@@ -1,0 +1,4 @@
+r554 native qualification request
+base=e5cebff91dca2245cc04999ac55f09bb312a00d3
+scope=azure-blob,zfs,btrfs,rados,removable,hyperv
+no-publication=true
