@@ -144,7 +144,7 @@ struct BuilderEntry{path:String,profile:String,profile_sha:String,cache:String,r
     config:String,config_sha:String,cache_mib:u64,cache_files:u64,provision_confirmed:bool}
 #[derive(Clone,Copy)]
 enum ProvisionAction{Cache,Profile}
-enum BuilderAction{Exported(String,String),Provision(usize,ProvisionAction)}
+enum BuilderAction{Exported(String,String),Provision(usize,ProvisionAction),Mountpoint(bool)}
 fn cancellation(stop:&Receiver<()>)->Result<()>{
     if matches!(stop.try_recv(),Err(mpsc::TryRecvError::Empty)){Ok(())}else{Err("Operazione locale annullata prima della pubblicazione".into())}
 }
@@ -243,6 +243,89 @@ fn inspect_cache(path:&str,proof:impl Fn(&Path)->Result<()>)->Result<CacheUsage>
         path.canonicalize().ok().as_deref()!=Some(path){return Err("Identità cache cambiata".into());}
     Ok(usage)
 }
+fn mountinfo_clear(raw:&str,path:&Path)->Result<()>{
+    let mut count=0usize;
+    for line in raw.lines(){
+        let mut f=line.split_whitespace();
+        let target=f.nth(4).ok_or("Mountinfo non valido")?;
+        if !target.starts_with('/')||!line.contains(" - "){return Err("Mountinfo non valido".into());}
+        // Plan paths contain no whitespace, backslash or non-ASCII components.
+        // Kernel escapes cannot alias any accepted plan path.
+        if Path::new(target).starts_with(path){return Err("Mountpoint o sottodirectory già montati".into());}
+        count+=1;
+    }
+    if count==0{return Err("Mountinfo vuoto".into());}Ok(())
+}
+fn unmounted_target(path:&Path)->Result<()>{
+    let file=fs::File::open("/proc/self/mountinfo").map_err(|_|"Mountinfo non disponibile")?;
+    let mut raw=String::new();
+    file.take(4*1024*1024+1).read_to_string(&mut raw).map_err(|_|"Mountinfo non leggibile")?;
+    if raw.len()>4*1024*1024{return Err("Mountinfo oltre il limite".into());}
+    mountinfo_clear(&raw,path)
+}
+fn verify_mountpoint(path:&Path,probe:impl Fn(&Path)->Result<()>)->Result<()>{
+    probe(path)?;
+    let _parent=private_directory(path.parent().ok_or("Directory padre mountpoint mancante")?)?;
+    let dir=private_directory(path)?;
+    let m=dir.metadata().map_err(|_|"Identità mountpoint mancante")?;
+    let anchor=PathBuf::from(format!("/proc/self/fd/{}",dir.as_raw_fd()));
+    if fs::read_dir(&anchor).map_err(|_|"Mountpoint non leggibile")?.next().is_some(){
+        return Err("Mountpoint non vuoto: nessuna modifica effettuata".into());
+    }
+    probe(path)?;
+    if !fs::symlink_metadata(path).is_ok_and(|v|same_dir(&m,&v)&&v.uid()==m.uid()&&v.mode()&0o077==0)||
+        path.canonicalize().ok().as_deref()!=Some(path){return Err("Identità mountpoint cambiata".into());}
+    Ok(())
+}
+fn prepare_mountpoint(path:&str,create:bool,probe:impl Fn(&Path)->Result<()>,before:impl FnOnce()->Result<()>)->Result<()>{
+    if !plan_path(path){return Err("Percorso assoluto mountpoint non valido".into());}
+    let path=Path::new(path);
+    probe(path)?;
+    if !create{before()?;return verify_mountpoint(path,&probe);}
+    let parent=path.parent().ok_or("Directory padre mountpoint mancante")?;
+    let dir=private_directory(parent)?;
+    let meta=dir.metadata().map_err(|_|"Identità directory padre mancante")?;
+    let unchanged=||fs::symlink_metadata(parent).is_ok_and(|m|same_dir(&meta,&m)&&m.uid()==meta.uid()&&m.mode()&0o077==0)
+        &&parent.canonicalize().ok().as_deref()==Some(parent);
+    use std::os::unix::ffi::OsStrExt;
+    let name=std::ffi::CString::new(path.file_name().ok_or("Nome mountpoint mancante")?.as_bytes())
+        .map_err(|_|"Nome mountpoint non valido")?;
+    if !unchanged(){return Err("Directory padre mountpoint cambiata".into());}
+    before()?;
+    if unsafe{libc::mkdirat(dir.as_raw_fd(),name.as_ptr(),0o700)}!=0{
+        return Err("Creazione rifiutata: mountpoint esistente o directory non scrivibile".into());
+    }
+    if !unchanged()||verify_mountpoint(path,&probe).is_err(){
+        return Err("Directory creata, verifica finale non confermata: ispezionare localmente".into());
+    }
+    Ok(())
+}
+fn provision_mountpoint(b:&PlanBuilder,create:bool,stop:&Receiver<()>)->Result<()>{
+    cancellation(stop)?;
+    if unsafe{libc::geteuid()}==0||unsafe{libc::getuid()}!=unsafe{libc::geteuid()}{return Err("Utente locale non-root richiesto".into());}
+    if ![&b.mount,&b.catalog,&b.policy,&b.module_root].iter().all(|p|plan_path(p)){
+        return Err("Percorsi mountpoint, catalogo e autorità richiesti".into());
+    }
+    let bundle=package()?;
+    if [&b.catalog,&b.policy,&b.module_root].iter().any(|p|!plan_disjoint(p,&b.mount))||
+        NAMES.iter().any(|n|bundle.bin.join(n).to_str().is_none_or(|p|!plan_disjoint(p,&b.mount))){
+        return Err("Mountpoint sovrapposto a catalogo o autorità".into());
+    }
+    for e in b.selected.values(){
+        for p in [&e.cache,&e.profile,&e.config,&e.reference]{
+            if !p.is_empty()&&(!plan_path(p)||!plan_disjoint(p,&b.mount)){
+                return Err("Mountpoint sovrapposto a cache, profilo, config o reference".into());
+            }
+        }
+        // If a pinned config is supplied, check its token path without reading token bytes.
+        if !e.config.is_empty(){
+            let cfg=private_json(&e.config,&e.config_sha,16384)?;
+            let token=cfg["token_file"].as_str().filter(|p|plan_path(p)).ok_or("Percorso token non valido")?;
+            if !plan_disjoint(token,&b.mount){return Err("Mountpoint sovrapposto al token".into());}
+        }
+    }
+    prepare_mountpoint(&b.mount,create,unmounted_target,||cancellation(stop))
+}
 fn config_scope(cfg:&serde_json::Value,cat:&serde_json::Value,parent:&str)->Result<String>{
     if !cfg.as_object().is_some_and(|v|v.keys().all(|k|matches!(k.as_str(),"provider"|"principal_id"|"parent_id"|"drive_id"|"token_file")))||
         cfg["provider"]!=cat["provider"]||cfg["principal_id"]!=cat["principal_id"]||
@@ -324,12 +407,12 @@ struct PlanPreview{raw:Zeroizing<Vec<u8>>,sha:String,count:usize,segments:u64}
 struct PlanBuilder{
     selected:BTreeMap<usize,BuilderEntry>,catalog:String,module_root:String,policy:String,mount:String,
     mount_seconds:u64,segment_seconds:u64,hash_seconds:u64,segment_mib:u64,
-    destination:String,confirmed:bool,preview:Option<PlanPreview>,
+    destination:String,confirmed:bool,preview:Option<PlanPreview>,mount_confirmed:bool,
 }
 impl Default for PlanBuilder{
     fn default()->Self{Self{selected:BTreeMap::new(),catalog:String::new(),module_root:String::new(),policy:String::new(),mount:String::new(),
         mount_seconds:300,segment_seconds:30,hash_seconds:300,segment_mib:8,
-        destination:String::new(),confirmed:false,preview:None}}
+        destination:String::new(),confirmed:false,preview:None,mount_confirmed:false}}
 }
 fn plan_component(v:&str)->bool{
     !v.is_empty()&&v.len()<=160&&v!="."&&v!=".."&&!v.starts_with(".mb-cloud-read-")&&
@@ -422,7 +505,7 @@ fn build_preview(b:&PlanBuilder,r:&DiscoverySummary)->Result<PlanPreview>{
     Ok(PlanPreview{raw,sha,count:b.selected.len(),segments})
 }
 impl PlanBuilder{
-    fn invalidate(&mut self){self.preview=None;self.confirmed=false;}
+    fn invalidate(&mut self){self.preview=None;self.confirmed=false;self.mount_confirmed=false;}
     fn toggle(&mut self,i:usize,row:&CatalogRow){
         if self.selected.remove(&i).is_none()&&self.selected.len()<32&&row.kind=="file"&&row.bytes.is_some_and(|n|n>0){
             let path=if relative_name(&row.name)&&plan_component(&row.name){row.name.clone()}else{format!("file-{i:04}")};
@@ -439,6 +522,12 @@ impl PlanBuilder{
         for (label,value) in [("Directory moduli firmati",&mut self.module_root),("Policy locale",&mut self.policy),("Mountpoint privato",&mut self.mount)]{
             ui.label(label);changed|=ui.text_edit_singleline(value).changed();
         }
+        let mut mount_action=None;
+        ui.horizontal_wrapped(|ui|{
+            ui.checkbox(&mut self.mount_confirmed,"Confermo solo predisposizione locale del mountpoint");
+            if ui.add_enabled(self.mount_confirmed&&plan_path(&self.mount),egui::Button::new("Crea mountpoint privato")).clicked(){mount_action=Some(true);}
+            if ui.add_enabled(plan_path(&self.mount),egui::Button::new("Verifica mountpoint esistente")).clicked(){mount_action=Some(false);}
+        });
         ui.horizontal_wrapped(|ui|{
             ui.label("Mount (s)");changed|=ui.add(egui::DragValue::new(&mut self.mount_seconds).range(1..=1800)).changed();
             ui.label("Segmento (s)");changed|=ui.add(egui::DragValue::new(&mut self.segment_seconds).range(1..=1800)).changed();
@@ -479,6 +568,12 @@ impl PlanBuilder{
         }
         if let Some(i)=remove{self.selected.remove(&i);changed=true;}
         if changed{self.invalidate();for e in self.selected.values_mut(){e.provision_confirmed=false;}}
+        if let Some(create)=mount_action{
+            if !changed&&(!create||self.mount_confirmed){
+                self.invalidate();return Some(BuilderAction::Mountpoint(create));
+            }
+            self.mount_confirmed=false;
+        }
         if let Some((i,action))=provision{
             let confirmed=self.selected.get(&i).is_some_and(|e|e.provision_confirmed);
             if let Some(e)=self.selected.get_mut(&i){e.provision_confirmed=false;}
@@ -751,7 +846,22 @@ fn launch_tree(r:TreeReview,stop:Receiver<()>)->Result<TreeOutput>{
 }
 enum Event{Reviewed(Result<Review>),DiscoveryReviewed(Result<DiscoveryReview>),DiscoveryFinished(Result<DiscoverySummary>),
     TreeReviewed(Result<TreeReview>),TreeFinished(Result<TreeOutput>),
-    Provisioned(usize,Result<Option<String>>),CacheInspected(Result<CacheUsage>),Mounted,Stopping,Finished(Result<String>)}
+    Provisioned(usize,Result<Option<String>>),CacheInspected(Result<CacheUsage>),MountpointChecked(Result<()>),
+    Mounted,Telemetry(MountTelemetry),Stopping,Finished(Result<String>)}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+struct MountTelemetry{requests:u64,hits:u64,misses:u64,evictions:u64,used:u64,cap:u64,files:u64,file_cap:u64}
+fn mount_telemetry(v:&serde_json::Value,objects:usize,previous:Option<MountTelemetry>)->Option<MountTelemetry>{
+    if v["operation"]!="cloud-lazy-view-progress-v1"||v["objects"].as_u64()!=Some(objects as u64)||
+        v["remote_modified"]!=false||v["whole_object_verified"]!=false{return None;}
+    let t=MountTelemetry{requests:v["requests"].as_u64()?,hits:v["cache_hits"].as_u64()?,
+        misses:v["cache_misses"].as_u64()?,evictions:v["cache_evictions"].as_u64()?,
+        used:v["cache_bytes"].as_u64()?,cap:v["cache_budget_bytes"].as_u64()?,
+        files:v["cache_files"].as_u64()?,file_cap:v["cache_budget_files"].as_u64()?};
+    if t.cap==0||t.cap>512*1024*1024||t.file_cap==0||t.file_cap>4096||t.used>t.cap||t.files>t.file_cap||
+        previous.is_some_and(|p|t.requests<p.requests||t.hits<p.hits||t.misses<p.misses||t.evictions<p.evictions||
+            t.cap!=p.cap||t.file_cap!=p.file_cap){return None;}
+    Some(t)
+}
 fn send_stop(child:&mut std::process::Child)->io::Result<()>{
     if child.try_wait()?.is_some(){return Ok(());}
     if unsafe{libc::kill(child.id() as libc::pid_t,libc::SIGTERM)}!=0{return Err(io::Error::last_os_error());}
@@ -780,7 +890,7 @@ fn launch(r:Review,stop:Receiver<()>,events:&Sender<Event>)->Result<String>{
     if !matches!(stop.try_recv(),Err(mpsc::TryRecvError::Empty)){return Err("Avvio annullato".into());}
     let mut cmd=Command::new(bundle.bin.join(NAMES[0]));
     cmd.arg(if r.tree{"lazy-tree"}else{"lazy-mount"}).arg(&r.manifest).arg(&r.sha)
-        .env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C")
+        .env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C").env("MB_CLOUD_DESKTOP_TELEMETRY","1")
         .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
     let parent=unsafe{libc::getpid()};
     // Parent death requests normal teardown; no forced unmount or new session.
@@ -797,20 +907,25 @@ fn launch(r:Review,stop:Receiver<()>,events:&Sender<Event>)->Result<String>{
         let _=send_stop(child);return Err("Canale stato mount non disponibile".into());
     }
     let mut line=Vec::new();let mut total=0usize;let mut mounted=false;let mut stopping=false;let mut invalid=false;
-    let mut receipt=None;let mut buf=[0u8;1024];
+    let mut receipt=None;let mut last=None;let mut buf=[0u8;1024];
     let start=Instant::now();
     loop{
         match output.read(&mut buf){
             Ok(n)=>{
                 total=total.saturating_add(n);
-                if total>16384{invalid=true;}
+                if total>256*1024{invalid=true;}
                 if !invalid{
                     for &c in &buf[..n]{
                         if c==b'\n'{
                             if line==b"Cloud lazy view mounted read-only"&&!mounted{
                                 mounted=true;let _=events.send(Event::Mounted);
                             }else if let Ok(v)=serde_json::from_slice::<serde_json::Value>(&line){
-                                if v["operation"]=="cloud-lazy-view-v1"&&v["remote_modified"]==false&&v["whole_object_verified"]==false{
+                                if v["operation"]=="cloud-lazy-view-progress-v1"{
+                                    if mounted&&!stopping{
+                                        if let Some(t)=mount_telemetry(&v,r.files,last){last=Some(t);let _=events.send(Event::Telemetry(t));}
+                                        else{invalid=true;break;}
+                                    }
+                                }else if v["operation"]=="cloud-lazy-view-v1"&&v["remote_modified"]==false&&v["whole_object_verified"]==false{
                                     if let (Some(requests),Some(hits),Some(misses),Some(evictions))=
                                         (v["requests"].as_u64(),v["cache_hits"].as_u64(),v["cache_misses"].as_u64(),v["cache_evictions"].as_u64()){
                                         receipt=Some(format!("Smontato. Letture: {requests} · cache hit: {hits} · miss: {misses} · eviction: {evictions}."));
@@ -835,7 +950,7 @@ fn launch(r:Review,stop:Receiver<()>,events:&Sender<Event>)->Result<String>{
             // The marker is only printed after the coordinator verifies unmount.
             // A final line may still be in the pipe; drain bounded data to EOF.
             let mut tail=Vec::new();
-            if output.take(16385).read_to_end(&mut tail).is_ok()&&tail.len()<=16384{
+            if output.take(262145).read_to_end(&mut tail).is_ok()&&total.saturating_add(tail.len())<=256*1024{
                 line.extend_from_slice(&tail);
                 for part in line.split(|c|*c==b'\n'){
                     if let Ok(v)=serde_json::from_slice::<serde_json::Value>(part){
@@ -861,7 +976,7 @@ pub struct Panel{
     discovery_path:String,discovery_sha:String,discovery_reviewed:Option<DiscoveryReview>,discovery_confirmed:bool,
     discovery_running:bool,discovery_result:Option<DiscoverySummary>,
     catalog_destination:String,catalog_confirmed:bool,catalog_folder:Option<usize>,catalog_query:String,catalog_page:usize,
-    builder:PlanBuilder,local_running:bool,cache_inspect_path:String,cache_usage:Option<CacheUsage>,
+    builder:PlanBuilder,local_running:bool,cache_inspect_path:String,cache_usage:Option<CacheUsage>,telemetry:Option<(MountTelemetry,Instant)>,
     tree_plan:String,tree_plan_sha:String,tree_pin:bool,tree_reviewed:Option<TreeReview>,tree_confirmed:bool,
     tree_running:bool,tree_output:Option<TreeOutput>,tree_destination:String,tree_export_confirmed:bool,tree_saved:Option<(String,String)>,
 }
@@ -938,16 +1053,22 @@ impl Panel{
                     }else{self.status="Ispezione cache annullata.".into();}
                     finished=true;break;
                 },
-                Ok(Event::Mounted)=>self.status="Mount locale attivo in sola lettura".into(),
+                Ok(Event::MountpointChecked(result))=>{
+                    self.status=if unlocked&&!self.stop_requested{result.map(|_|"Mountpoint privato, vuoto e non montato verificato; nessun mount avviato.".into()).unwrap_or_else(|e|e)}
+                        else{"Operazione mountpoint annullata: verificare eventuale directory creata.".into()};
+                    finished=true;break;
+                },
+                Ok(Event::Mounted)=>{self.telemetry=None;self.status="Mount locale attivo in sola lettura".into();},
+                Ok(Event::Telemetry(t))=>{if unlocked&&!self.stop_requested{self.telemetry=Some((t,Instant::now()));}},
                 Ok(Event::Stopping)=>self.status="Smontaggio in corso…".into(),
                 Ok(Event::Finished(result))=>{self.status=result.unwrap_or_else(|e|e);finished=true;break;},
                 Err(mpsc::TryRecvError::Empty)=>break,
                 Err(mpsc::TryRecvError::Disconnected)=>{self.status="Coordinatore non raggiungibile: verificare il mount locale".into();finished=true;break;}
             }}
-            if finished{self.rx=None;self.stop=None;self.discovery_running=false;self.tree_running=false;self.local_running=false;self.started=None;self.stop_requested=false;self.confirmed=false;if !reviewed{self.reviewed=None;}}
+            if finished{self.rx=None;self.stop=None;self.discovery_running=false;self.tree_running=false;self.local_running=false;self.telemetry=None;self.started=None;self.stop_requested=false;self.confirmed=false;if !reviewed{self.reviewed=None;}}
         }
         if !unlocked{self.reviewed=None;self.confirmed=false;self.discovery_reviewed=None;self.discovery_confirmed=false;self.clear_catalog();self.discovery_path.clear();self.discovery_sha.clear();
-            self.tree_reviewed=None;self.tree_confirmed=false;self.tree_plan.clear();self.tree_plan_sha.clear();self.clear_tree_output();self.cache_inspect_path.clear();self.cache_usage=None;}
+            self.tree_reviewed=None;self.tree_confirmed=false;self.tree_plan.clear();self.tree_plan_sha.clear();self.clear_tree_output();self.cache_inspect_path.clear();self.cache_usage=None;self.telemetry=None;}
         if self.running(){
             if !unlocked{self.stop();}
             if ctx.input(|i|i.viewport().close_requested()){self.closing=true;self.stop();}
@@ -978,7 +1099,7 @@ impl Panel{
                 if ui.add_enabled(self.confirmed&&self.rx.is_none(),egui::Button::new("Avvia mount")).clicked(){
                     let (tx,rx)=mpsc::channel();let (stop,signal)=mpsc::channel();
                     self.rx=Some(rx);self.stop=Some(stop);self.started=Some(Instant::now());
-                    self.status="Avvio del coordinatore locale…".into();self.confirmed=false;
+                    self.status="Avvio del coordinatore locale…".into();self.confirmed=false;self.telemetry=None;
                     thread::spawn(move||{let result=launch(r,signal,&tx);let _=tx.send(Event::Finished(result));});
                 }
             }
@@ -1072,6 +1193,14 @@ impl Panel{
                     self.tree_pin=true;self.tree_plan=path;self.tree_plan_sha=sha;self.tree_reviewed=None;
                     self.tree_confirmed=false;self.clear_tree_output();
                 },
+                Some(BuilderAction::Mountpoint(create)) if self.rx.is_none()&&unlocked&&!busy=>{
+                    let snapshot=self.builder.clone();
+                    let (tx,rx)=mpsc::channel();let (stop,signal)=mpsc::channel();
+                    self.rx=Some(rx);self.stop=Some(stop);self.local_running=true;self.started=Some(Instant::now());
+                    self.status="Verifica/predisposizione mountpoint in corso…".into();
+                    thread::spawn(move||{let result=provision_mountpoint(&snapshot,create,&signal);
+                        let _=tx.send(Event::MountpointChecked(result));});
+                },
                 Some(BuilderAction::Provision(index,action)) if self.rx.is_none()&&unlocked&&!busy=>{
                     let snapshot=self.builder.clone();let catalog=r.clone();
                     let (tx,rx)=mpsc::channel();let (stop,signal)=mpsc::channel();
@@ -1152,6 +1281,12 @@ impl Panel{
             ui.label(format!("{} file · {} byte logici · {} byte allocati (st_blocks)",u.files,u.bytes,u.allocated));
             ui.small("Snapshot non live; non include overhead del filesystem e non certifica i contenuti. Nessuna cancellazione.");
         }
+        if let Some((t,at))=&self.telemetry{
+            ui.separator();ui.label("Telemetria sessione mount (ultimo campione del coordinatore)");
+            ui.add(egui::ProgressBar::new(t.used as f32/t.cap as f32).text(format!("{} / {} byte cache",t.used,t.cap)));
+            ui.label(format!("{} / {} segmenti · letture {} · hit {} · miss {} · eviction {}",t.files,t.file_cap,t.requests,t.hits,t.misses,t.evictions));
+            ui.small(format!("Campione di {} s fa; aggiornato dopo letture riuscite, non durante attese o errori. Byte logici della cache, non RAM totale.",at.elapsed().as_secs()));
+        }
         if self.running(){
             if ui.add_enabled(!self.stop_requested,egui::Button::new(if self.local_running{"Annulla operazione locale"}else if self.tree_running{"Annulla preparazione"}else if self.discovery_running{"Annulla discovery"}else{"Smonta"})).clicked(){self.stop();}
             if let Some(start)=self.started{ui.label(format!("Tempo trascorso: {} s",start.elapsed().as_secs()));}
@@ -1207,6 +1342,36 @@ mod tests{
         assert!(profile_value(&e,&cat,&cfg,"34",1).is_err());
         cfg["token_file"]="/private/token".into();e.cache_mib=1;
         assert!(profile_value(&e,&cat,&cfg,"34",8*1024*1024).is_err());
+    }
+    #[test]fn mountpoint_create_only_and_no_existing_mount(){
+        use std::os::unix::fs::PermissionsExt;
+        let d=tempfile::tempdir().unwrap();let root=d.path().canonicalize().unwrap();
+        fs::set_permissions(&root,fs::Permissions::from_mode(0o700)).unwrap();
+        let p=root.join("mount");
+        let fake=format!("10 1 0:1 / {} rw - tmpfs tmpfs rw\n",p.display());
+        assert!(mountinfo_clear(&fake,&p).is_err());
+        let child=format!("10 1 0:1 / {}/child rw - tmpfs tmpfs rw\n",p.display());
+        assert!(mountinfo_clear(&child,&p).is_err());
+        assert!(mountinfo_clear("10 1 0:1 / /other rw - tmpfs tmpfs rw\n",&p).is_ok());
+        assert!(prepare_mountpoint(p.to_str().unwrap(),true,|_|Err("mounted".into()),||Ok(())).is_err());
+        assert!(!p.exists());
+        assert!(prepare_mountpoint(p.to_str().unwrap(),true,|_|Ok(()),||Ok(())).is_ok());
+        assert_eq!(fs::metadata(&p).unwrap().mode()&0o777,0o700);
+        assert!(prepare_mountpoint(p.to_str().unwrap(),true,|_|Ok(()),||Ok(())).is_err());
+        assert!(prepare_mountpoint(p.to_str().unwrap(),false,|_|Ok(()),||Ok(())).is_ok());
+        fs::write(p.join("keep"),b"data").unwrap();
+        assert!(prepare_mountpoint(p.to_str().unwrap(),false,|_|Ok(()),||Ok(())).is_err());
+        assert!(p.join("keep").exists());
+    }
+    #[test]fn telemetry_rejects_wrong_scope_and_impossible_counts(){
+        let mut v=serde_json::json!({"operation":"cloud-lazy-view-progress-v1","objects":1,"requests":2,
+            "cache_hits":1,"cache_misses":2,"cache_evictions":0,"cache_bytes":7,"cache_budget_bytes":8,
+            "cache_files":1,"cache_budget_files":2,"remote_modified":false,"whole_object_verified":false});
+        let t=mount_telemetry(&v,1,None).unwrap();
+        assert!(mount_telemetry(&v,2,None).is_none());
+        v["requests"]=1.into();assert!(mount_telemetry(&v,1,Some(t)).is_none());
+        v["requests"]=3.into();v["cache_bytes"]=9.into();assert!(mount_telemetry(&v,1,Some(t)).is_none());
+        v["cache_bytes"]=3.into();assert!(mount_telemetry(&v,1,Some(t)).is_some());
     }
     #[test]fn cache_inspection_counts_only_valid_segment_metadata(){
         use std::os::unix::fs::PermissionsExt;

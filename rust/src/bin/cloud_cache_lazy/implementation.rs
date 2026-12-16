@@ -208,6 +208,18 @@ fn lazy_tree(p:&LazyTreePlan,manifest:&Path)->Result<()>{
         multi_backup_core::dynamic_plugins::execute_local_cloud_range(&s.module_root,&s.policy,&s.provider,&s.host,r,t,&s.module_sha256)
     })
 }
+fn lazy_progress(caches:&[LazyCache<'_>],requests:u64)->serde_json::Value{
+    serde_json::json!({"operation":"cloud-lazy-view-progress-v1","requests":requests,"objects":caches.len(),
+        "cache_hits":caches.iter().map(|c|c.hits).sum::<u64>(),"cache_misses":caches.iter().map(|c|c.misses).sum::<u64>(),
+        "cache_evictions":caches.iter().map(|c|c.evictions).sum::<u64>(),"cache_bytes":caches.iter().map(|c|c.used).sum::<u64>(),
+        "cache_budget_bytes":caches.iter().map(|c|c.cap).sum::<u64>(),
+        "cache_files":caches.iter().map(|c|c.lru.len()).sum::<usize>(),"cache_budget_files":caches.iter().map(|c|c.count).sum::<usize>(),
+        "remote_modified":false,"whole_object_verified":false})
+}
+fn emit_lazy_progress(caches:&[LazyCache<'_>],requests:u64)->Result<()>{
+    // Opt-in local numeric telemetry; no path, object identity or content.
+    println!("{}",lazy_progress(caches,requests));std::io::stdout().flush()?;Ok(())
+}
 fn lazy_files_with(files:&[(&str,&WindowPlan)],frontend:&Path,frontend_sha256:&str,manifest:&Path,
     mut dispatch:impl FnMut(usize,&[u8],Duration)->Result<serde_json::Value>)->Result<()>{
     if unsafe{libc::geteuid()}==0||unsafe{libc::getuid()}!=unsafe{libc::geteuid()}||
@@ -279,6 +291,9 @@ fn lazy_files_with(files:&[(&str,&WindowPlan)],frontend:&Path,frontend_sha256:&s
         }Ok(())
     };
     let mut requests=0u64;
+    let telemetry=std::env::var_os("MB_CLOUD_DESKTOP_TELEMETRY").is_some_and(|v|v=="1");
+    let mut last_sample=Instant::now();
+    if telemetry{emit_lazy_progress(&caches,requests)?;}
     loop{
         let mut req=[0u8;28];
         if !channel_read(&mut input,&mut req,deadline,&check)?{break;}
@@ -295,6 +310,9 @@ fn lazy_files_with(files:&[(&str,&WindowPlan)],frontend:&Path,frontend_sha256:&s
         let mut header=[0u8;8];header[4..].copy_from_slice(&(data.len() as u32).to_le_bytes());
         channel_write(&mut output,&header,deadline)?;channel_write(&mut output,&data,deadline)?;
         requests+=1;
+        if telemetry&&last_sample.elapsed()>=Duration::from_secs(5){
+            emit_lazy_progress(&caches,requests)?;last_sample=Instant::now();
+        }
     }
     // Drop the channels only after normal unmount: FUSE callbacks have ended.
     drop(view);drop(input);drop(output);
