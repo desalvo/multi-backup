@@ -1,0 +1,62 @@
+name: Disposable desktop dependency migration probe
+on:
+  push:
+    branches: ['feature/r423-independent-virtual-storage']
+    paths:
+      - '.github/workflows/desktop-dependency-migration-probe.yml'
+      - 'scripts/ci/probe-eframe-migration.py'
+      - 'tests/test_eframe_migration_probe.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  eframe-probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python -m unittest discover -s tests -p test_eframe_migration_probe.py -v
+      - name: Native GUI build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libxkbcommon-x11-dev libasound2-dev libssl-dev
+      - name: Resolve only in disposable checkout and inspect complete lock graph
+        id: resolve
+        run: |
+          set -euo pipefail
+          python scripts/ci/probe-eframe-migration.py prepare
+          cargo update --manifest-path rust-desktop/Cargo.toml -p eframe --precise 0.38.1
+          python scripts/ci/probe-eframe-migration.py inspect
+      - name: Compile real desktop source without changing renderer feature policy
+        if: steps.resolve.outcome == 'success'
+        run: cargo check --locked --manifest-path rust-desktop/Cargo.toml --all-targets
+      - name: Audit resolved candidate (no exceptions)
+        if: always() && steps.resolve.outcome == 'success'
+        run: |
+          set -euo pipefail
+          cargo install cargo-audit --version 0.22.2 --locked > "$RUNNER_TEMP/mb-probe-install.log" 2>&1
+          rc=0
+          cargo audit --file rust-desktop/Cargo.lock --json --deny warnings > "$RUNNER_TEMP/mb-probe-audit.json" 2>"$RUNNER_TEMP/mb-probe-audit.log" || rc=1
+          python scripts/ci/summarize-rust-audit.py rust-desktop "$RUNNER_TEMP/mb-probe-audit.json" || rc=1
+          exit "$rc"
+      - name: Require removal of both original desktop blockers
+        if: always() && steps.resolve.outcome == 'success'
+        run: python scripts/ci/probe-eframe-migration.py gate
+      - name: Preserve only public dependency summary (not modified lock or binary)
+        if: always() && steps.resolve.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: desktop-dependency-probe-${{ matrix.os }}-${{ github.sha }}
+          path: eframe-probe-report.json
+          if-no-files-found: error
+          retention-days: 7

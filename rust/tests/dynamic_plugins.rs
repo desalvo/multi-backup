@@ -463,3 +463,36 @@ fn afs_write_roles_require_separate_local_approval(){
         fs::remove_dir_all(root.join("afs")).unwrap();
     }
 }
+
+#[test]
+fn gcs_signed_four_role_package_needs_every_local_grant_and_unrevoked_identity(){
+    let tmp=tempfile::tempdir().unwrap();
+    let root=tmp.path().join("modules");fs::create_dir(&root).unwrap();
+    let roles=["b-in","b-out","r-in","r-out"];
+    let (policy,binary)=named_fixture(&root,1,"gcs",roles.iter().map(|r|r.to_string()).collect());
+    let verified=dp::verify(&root,"gcs",&policy).unwrap();
+    assert_eq!(verified.installed().manifest.roles,roles.iter().map(|r|r.to_string()).collect::<Vec<_>>());
+    // A valid four-role signature is not sufficient if any independent
+    // grant is missing. In particular do not infer remote writes from reads.
+    for missing in roles{
+        let mut restricted=policy.clone();
+        restricted.approved.get_mut("gcs").unwrap().roles.retain(|role|role.as_str()!=missing);
+        assert!(dp::verify(&root,"gcs",&restricted).is_err(),"missing {}",missing);
+    }
+    let mut unapproved=policy.clone();unapproved.approved.clear();
+    assert!(dp::verify(&root,"gcs",&unapproved).is_err());
+    let mut revoke_signer=policy.clone();
+    revoke_signer.revoked_signers.insert(verified.installed().signer.clone());
+    assert!(dp::verify(&root,"gcs",&revoke_signer).is_err());
+    let mut revoke_digest=policy.clone();
+    revoke_digest.revoked_digests.insert(verified.installed().manifest.sha256.clone());
+    assert!(dp::verify(&root,"gcs",&revoke_digest).is_err());
+    // A signed GCS package must not satisfy a different provider identity.
+    fs::rename(root.join("gcs"),root.join("azure-blob")).unwrap();
+    let mut alias=policy.clone();
+    alias.approved.insert("azure-blob".into(),policy.approved["gcs"].clone());
+    assert!(dp::verify(&root,"azure-blob",&alias).is_err());
+    fs::rename(root.join("azure-blob"),root.join("gcs")).unwrap();
+    private_write(&binary,b"modified CI fixture");
+    assert!(dp::verify(&root,"gcs",&policy).is_err());
+}

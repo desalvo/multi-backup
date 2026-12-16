@@ -100,7 +100,9 @@
         "scripts/ci/native-artifact-reimport-r385.sh",
         ".github/workflows/native-artifact-reimport-r385.yml",
         "scripts/ci/requalify-expansion.py",
-        "tests/test_expansion_requalification.py"
+        "tests/test_expansion_requalification.py",
+        "rust/tests/dynamic_plugins.rs",
+        "docs/RC_GCS_MATRIX_DESKTOP_PROBE_R559.md"
       ],
       "review": null
     },
@@ -115,7 +117,12 @@
         "rust-server/src/oidc.rs",
         "docs/RC_OIDC_TRANSPORT_R558.md",
         "scripts/ci/requalify-expansion.py",
-        "tests/test_expansion_requalification.py"
+        "tests/test_expansion_requalification.py",
+        "rust/tests/dynamic_plugins.rs",
+        "docs/RC_GCS_MATRIX_DESKTOP_PROBE_R559.md",
+        "scripts/ci/probe-eframe-migration.py",
+        "tests/test_eframe_migration_probe.py",
+        ".github/workflows/desktop-dependency-migration-probe.yml"
       ],
       "review": null
     },
@@ -126,7 +133,10 @@
       "it": "Vulnerabilità, patch, disclosure e fine supporto",
       "status": "pending_review",
       "existing_evidence_candidates": [
-        "docs/SECURITY.md"
+        "docs/SECURITY.md",
+        "scripts/ci/probe-eframe-migration.py",
+        "tests/test_eframe_migration_probe.py",
+        ".github/workflows/desktop-dependency-migration-probe.yml"
       ],
       "review": null
     },
@@ -143,7 +153,10 @@
         "scripts/ci/locked-component-inventory.py",
         "tests/test_locked_component_inventory.py",
         ".github/workflows/build-native.yml",
-        ".github/workflows/build-rust-release.yml"
+        ".github/workflows/build-rust-release.yml",
+        "scripts/ci/probe-eframe-migration.py",
+        "tests/test_eframe_migration_probe.py",
+        ".github/workflows/desktop-dependency-migration-probe.yml"
       ],
       "review": null
     },
@@ -267,7 +280,8 @@
         "rust/src/cluster_shard_wire.rs",
         "rust-server/src/cluster_shard_https.rs",
         "rust-server/src/oidc.rs",
-        "docs/RC_OIDC_TRANSPORT_R558.md"
+        "docs/RC_OIDC_TRANSPORT_R558.md",
+        "docs/RC_GCS_MATRIX_DESKTOP_PROBE_R559.md"
       ],
       "review": null
     },
@@ -394,7 +408,9 @@
         "rust/plugins/dcache/src/lib.rs",
         "scripts/ci/mounted-family-live.sh",
         "rust-server/src/oidc.rs",
-        "docs/RC_OIDC_TRANSPORT_R558.md"
+        "docs/RC_OIDC_TRANSPORT_R558.md",
+        "rust/tests/dynamic_plugins.rs",
+        "docs/RC_GCS_MATRIX_DESKTOP_PROBE_R559.md"
       ],
       "review": null
     },
@@ -725,7 +741,9 @@
         "scripts/ci/native-artifact-reimport-r385.sh",
         ".github/workflows/native-artifact-reimport-r385.yml",
         "rust-server/src/oidc.rs",
-        "docs/RC_OIDC_TRANSPORT_R558.md"
+        "docs/RC_OIDC_TRANSPORT_R558.md",
+        "rust/tests/dynamic_plugins.rs",
+        "docs/RC_GCS_MATRIX_DESKTOP_PROBE_R559.md"
       ],
       "review": null
     },
