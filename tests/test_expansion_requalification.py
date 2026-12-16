@@ -87,6 +87,7 @@ class Qualification(unittest.TestCase):
                 raise subprocess.CalledProcessError(1,["gh"])
             return {"PASS different"}
         api.jobs=jobs
+        api.attempt_jobs=lambda run: []
         api.lines=lines
         self.assertIsNone(api.find({"file":"correct"},{path},["PASS expected"]))
         trace=api.searches[-1]
@@ -97,6 +98,33 @@ class Qualification(unittest.TestCase):
         result=api.find({"file":"correct"},{path},["PASS expected"])
         self.assertEqual(result["run_id"],4)
         self.assertTrue(api.searches[-1]["matched"])
+
+    def test_failed_matrix_attempt_is_diagnostic_only_and_private(self):
+        sha="a"*40
+        path=m.CALLER
+        run={"id":21,"head_sha":sha,"status":"completed","conclusion":"failure",
+             "event":"push","head_repository":{"full_name":m.REPO},"run_attempt":3,"path":path}
+        base={"run_id":21,"head_sha":sha,"status":"completed","run_attempt":3}
+        jobs=[{**base,"id":1,"conclusion":"success","name":"private passing job"},
+              {**base,"id":2,"conclusion":"cancelled","name":"private cancelled job"},
+              {**base,"id":2,"conclusion":"cancelled"},
+              {**base,"id":3,"conclusion":"private unexpected text"},
+              {**base,"id":4,"conclusion":"success","run_attempt":2},
+              {**base,"id":5,"conclusion":"success","head_sha":"b"*40},
+              {**base,"id":6,"conclusion":"success","run_id":22}]
+        api=m.GitHub.__new__(m.GitHub)
+        api.searches=[];api.trees={sha:{"file":"correct"}};api.runs=[run]
+        api.attempt_jobs=lambda r:jobs
+        api.jobs=lambda r:self.fail("failed workflow cannot reach evidence job selection")
+        api.lines=lambda j:self.fail("failed workflow cannot read logs for promotion")
+        self.assertIsNone(api.find({"file":"correct"},{m.DYNAMIC}))
+        trace=api.searches[-1]
+        self.assertEqual(trace["non_success"],1)
+        self.assertEqual(trace["failed_run_attempts"],[{
+            "run_id":21,"attempt":3,"conclusion":"failure",
+            "job_conclusions":{"cancelled":1,"success":1,"unknown":1}}])
+        self.assertNotIn("private",str(trace))
+        self.assertFalse(trace["matched"])
 
     def test_ftps_exact_native_replacement_requires_new_pin_and_all_markers(self):
         workflow=".github/workflows/ftps-object-live.yml"

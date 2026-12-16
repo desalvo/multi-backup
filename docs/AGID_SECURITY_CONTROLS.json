@@ -98,7 +98,9 @@
         "scripts/ci/check-provider-expansion.py",
         "rust-server/src/cluster_db_endorsement.rs",
         "scripts/ci/native-artifact-reimport-r385.sh",
-        ".github/workflows/native-artifact-reimport-r385.yml"
+        ".github/workflows/native-artifact-reimport-r385.yml",
+        "scripts/ci/requalify-expansion.py",
+        "tests/test_expansion_requalification.py"
       ],
       "review": null
     },
@@ -109,7 +111,11 @@
       "it": "Analisi statica/dinamica, regressione e penetration test",
       "status": "pending_review",
       "existing_evidence_candidates": [
-        ".github/workflows/security-scan-reusable.yml"
+        ".github/workflows/security-scan-reusable.yml",
+        "rust-server/src/oidc.rs",
+        "docs/RC_OIDC_TRANSPORT_R558.md",
+        "scripts/ci/requalify-expansion.py",
+        "tests/test_expansion_requalification.py"
       ],
       "review": null
     },
@@ -218,7 +224,9 @@
         "rust-server/src/cluster_vault_reshard.rs",
         "rust-server/src/cluster_db_endorsement.rs",
         "scripts/ci/native-artifact-reimport-r385.sh",
-        ".github/workflows/native-artifact-reimport-r385.yml"
+        ".github/workflows/native-artifact-reimport-r385.yml",
+        "rust-server/src/oidc.rs",
+        "docs/RC_OIDC_TRANSPORT_R558.md"
       ],
       "review": null
     },
@@ -257,7 +265,9 @@
         "scripts/ci/native-artifact-reimport-r385.sh",
         ".github/workflows/native-artifact-reimport-r385.yml",
         "rust/src/cluster_shard_wire.rs",
-        "rust-server/src/cluster_shard_https.rs"
+        "rust-server/src/cluster_shard_https.rs",
+        "rust-server/src/oidc.rs",
+        "docs/RC_OIDC_TRANSPORT_R558.md"
       ],
       "review": null
     },
@@ -341,7 +351,9 @@
         "rust-server/src/cluster_vault_reshard.rs",
         "rust-server/src/cluster_db_endorsement.rs",
         "scripts/ci/native-artifact-reimport-r385.sh",
-        ".github/workflows/native-artifact-reimport-r385.yml"
+        ".github/workflows/native-artifact-reimport-r385.yml",
+        "rust-server/src/oidc.rs",
+        "docs/RC_OIDC_TRANSPORT_R558.md"
       ],
       "review": null
     },
@@ -380,7 +392,9 @@
         "rust/src/journal.rs",
         "rust/plugins/mounted-file-common/adapter.rs",
         "rust/plugins/dcache/src/lib.rs",
-        "scripts/ci/mounted-family-live.sh"
+        "scripts/ci/mounted-family-live.sh",
+        "rust-server/src/oidc.rs",
+        "docs/RC_OIDC_TRANSPORT_R558.md"
       ],
       "review": null
     },
@@ -483,7 +497,9 @@
         "rust-server/src/cluster_vault_reshard.rs",
         "rust-server/src/cluster_db_endorsement.rs",
         "scripts/ci/native-artifact-reimport-r385.sh",
-        ".github/workflows/native-artifact-reimport-r385.yml"
+        ".github/workflows/native-artifact-reimport-r385.yml",
+        "scripts/ci/requalify-expansion.py",
+        "tests/test_expansion_requalification.py"
       ],
       "review": null
     },
@@ -605,7 +621,9 @@
       "it": "Default sicuri, segmentazione e minimo privilegio deployment",
       "status": "pending_review",
       "existing_evidence_candidates": [
-        "k8s/multi-backup-cluster-r039.preview.yaml"
+        "k8s/multi-backup-cluster-r039.preview.yaml",
+        "rust-server/src/oidc.rs",
+        "docs/RC_OIDC_TRANSPORT_R558.md"
       ],
       "review": null
     },
@@ -705,7 +723,9 @@
         "rust-server/src/cluster_vault_reshard.rs",
         "rust-server/src/cluster_db_endorsement.rs",
         "scripts/ci/native-artifact-reimport-r385.sh",
-        ".github/workflows/native-artifact-reimport-r385.yml"
+        ".github/workflows/native-artifact-reimport-r385.yml",
+        "rust-server/src/oidc.rs",
+        "docs/RC_OIDC_TRANSPORT_R558.md"
       ],
       "review": null
     },

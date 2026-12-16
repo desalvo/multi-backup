@@ -8,6 +8,7 @@ use openidconnect::{
 };
 use std::{collections::HashSet,env,path::PathBuf,time::{Duration,Instant}};
 use zeroize::Zeroizing;
+use url::Url;
 type Res<T>=Result<T,Box<dyn std::error::Error+Send+Sync>>;
 
 #[derive(Clone)]
@@ -30,15 +31,30 @@ fn read_secret(path:&std::path::Path)->Res<Zeroizing<String>> {
     }
     Ok(Zeroizing::new(value.to_owned()))
 }
+/// Validate operator-configured identity origins and browser endpoints before use.
+/// Issuer identifiers must not contain a query; the authorization endpoint may.
+fn trusted_https_url(value:&str, issuer:bool)->bool {
+    if !value.starts_with("https://") || value.len()>8192 ||
+       value.chars().any(|c|c.is_control()||c.is_whitespace()) ||
+       value.contains('\\') || value["https://".len()..].starts_with('/') {
+        return false;
+    }
+    let Ok(url)=Url::parse(value) else {return false;};
+    url.scheme()=="https" && url.host_str().is_some() &&
+        url.username().is_empty() && url.password().is_none() &&
+        url.fragment().is_none() &&
+        !value["https://".len()..].split(['/', '?', '#']).next().unwrap_or("").contains('@') &&
+        (!issuer || (url.query().is_none()&&!value.contains('@')))
+}
+
 impl OidcConfig {
     pub fn from_env(origin:&str)->Res<Option<Self>>{
         let issuer=env::var("MULTI_BACKUP_OIDC_ISSUER").unwrap_or_default();
         if issuer.is_empty(){return Ok(None);}
-        if !issuer.starts_with("https://")||issuer.contains('#')||
-           issuer.contains('@')||issuer.len()>512 {
+        if issuer.len()>512||!trusted_https_url(&issuer,true) {
             return Err("OIDC issuer must be a trusted HTTPS URL".into());
         }
-        if !origin.starts_with("https://"){
+        if !trusted_https_url(origin,true){
             return Err("OIDC requires HTTPS public origin".into());
         }
         let client_id=env::var("MULTI_BACKUP_OIDC_CLIENT_ID")?;
@@ -58,6 +74,10 @@ impl OidcConfig {
     fn http()->Res<reqwest::Client>{
         Ok(reqwest::ClientBuilder::new()
             .redirect(reqwest::redirect::Policy::none())
+            // The discovery document also controls JWKS and token URLs.
+            // Reject plaintext before any network I/O, not merely browser redirects.
+            .https_only(true)
+            .min_tls_version(reqwest::tls::Version::TLS_1_2)
             .timeout(Duration::from_secs(14))
             .build()?)
     }
@@ -82,7 +102,7 @@ impl OidcConfig {
             CsrfToken::new_random,Nonce::new_random)
             .add_scope(Scope::new("openid".into()))
             .set_pkce_challenge(challenge).url();
-        if url.scheme()!="https"{return Err("Refusing non-HTTPS OIDC authorization endpoint".into());}
+        if !trusted_https_url(url.as_str(),false){return Err("Refusing unsafe OIDC authorization endpoint".into());}
         Ok((url.to_string(),csrf.secret().to_string(),Pending{
             verifier:verifier.secret().to_string(),nonce:nonce.secret().to_string(),
             created:Instant::now()
@@ -138,6 +158,40 @@ mod tests{
         fs::remove_file(alias).unwrap();
         fs::hard_link(&file,dir.path().join("hard")).unwrap();
         assert!(read_secret(&file).is_err());
+    }
+    #[test]
+    fn identity_origin_and_authorization_url_policy() {
+        for good in ["https://idp.example", "https://idp.example:8443/tenant", "https://[::1]:8443/tenant"] {
+            assert!(trusted_https_url(good,true));
+        }
+        for bad in ["http://idp.example", "https://", "https:///idp.example",
+                    "https://user:password@idp.example", "https://@idp.example",
+                    "https://idp.example#fragment", "https://idp.example?tenant=1",
+                    "https://idp.example/\\evil", "https://idp.example/\n", "https:// idp.example"] {
+            assert!(!trusted_https_url(bad,true), "issuer must be rejected");
+        }
+        assert!(trusted_https_url("https://idp.example/authorize?state=opaque",false));
+        assert!(!trusted_https_url("https://user@idp.example/authorize",false));
+        assert!(!trusted_https_url("https://@idp.example/authorize",false));
+        assert!(!trusted_https_url("http://idp.example/authorize?state=opaque",false));
+        assert!(!trusted_https_url("https://idp.example/authorize#fragment",false));
+    }
+    #[tokio::test]
+    async fn discovery_and_token_transport_deny_plaintext_before_connecting() {
+        // A live loopback listener proves the policy denies both GET (discovery/JWKS)
+        // and POST (code/token exchange) without transmitting test credentials.
+        let listener=std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let base=format!("http://{}",listener.local_addr().unwrap());
+        let client=OidcConfig::http().unwrap();
+        let get=tokio::time::timeout(Duration::from_secs(2),
+            client.get(format!("{base}/.well-known/openid-configuration")).send()).await;
+        assert!(get.expect("plaintext GET must be rejected immediately").is_err());
+        let post=tokio::time::timeout(Duration::from_secs(2),
+            client.post(format!("{base}/token")).body("disposable-test-only").send()).await;
+        assert!(post.expect("plaintext POST must be rejected immediately").is_err());
+        let err=listener.accept().expect_err("plaintext must never connect to the listener");
+        assert_eq!(err.kind(),std::io::ErrorKind::WouldBlock);
     }
     #[test]
     fn pending_login_expiration_is_strict(){

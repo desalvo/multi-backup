@@ -77,10 +77,34 @@ def run_valid(run,sha):
     return (run_identity(run,sha) and run.get("status")=="completed" and
             run.get("conclusion")=="success")
 
-def job_valid(job,run):
+def job_identity(job,run):
     return (job.get("run_id")==run["id"] and job.get("head_sha")==run["head_sha"] and
-            job.get("run_attempt")==run["run_attempt"] and job.get("status")=="completed" and
-            job.get("conclusion")=="success" and type(job.get("id")) is int and job["id"]>0)
+            job.get("run_attempt")==run["run_attempt"] and type(job.get("id")) is int and job["id"]>0)
+
+def job_valid(job,run):
+    return (job_identity(job,run) and job.get("status")=="completed" and
+            job.get("conclusion")=="success")
+
+CONCLUSIONS={"success","failure","cancelled","timed_out","action_required","neutral",
+             "skipped","stale","startup_failure"}
+
+def safe_conclusion(record):
+    value=record.get("conclusion")
+    return value if isinstance(value,str) and value in CONCLUSIONS else "unknown"
+
+def summarize_failed_attempt(run,jobs):
+    # Diagnostic only. Do not select any job from unsuccessful runs, even
+    # when the requested job passed. Never expose job names or log content.
+    identities={}
+    for job in jobs:
+        if job_identity(job,run):
+            conclusion=safe_conclusion(job) if job.get("status")=="completed" else "not_completed"
+            prior=identities.setdefault(job["id"],conclusion)
+            if prior!=conclusion:
+                identities[job["id"]]="unknown"
+    return {"run_id":run["id"],"attempt":run["run_attempt"],
+            "conclusion":safe_conclusion(run),
+            "job_conclusions":dict(sorted(Counter(identities.values()).items()))}
 
 def actual_path(run):
     return run.get("path","").split("@",1)[0]
@@ -104,12 +128,14 @@ class GitHub:
         return subprocess.check_output(["gh","api",path,*args],cwd=ROOT,stderr=subprocess.DEVNULL)
     def pages(self,path):
         return json.loads(self.api(path,"--paginate","--slurp"))
-    def jobs(self,run):
+    def attempt_jobs(self,run):
         k=run["id"],run["run_attempt"]
         if k not in self.jobs_cache:
             pages=self.pages(f"/repos/{REPO}/actions/runs/{k[0]}/attempts/{k[1]}/jobs?per_page=100")
-            self.jobs_cache[k]=[j for p in pages for j in p["jobs"] if job_valid(j,run)]
+            self.jobs_cache[k]=[j for p in pages for j in p["jobs"] if job_identity(j,run)]
         return self.jobs_cache[k]
+    def jobs(self,run):
+        return [j for j in self.attempt_jobs(run) if job_valid(j,run)]
     def lines(self,job):
         k=job["id"]
         if k not in self.log_cache:
@@ -125,7 +151,7 @@ class GitHub:
         trace={"workflows":sorted(allowed),"job":job_name,"required_markers":len(markers),
                "workflow_runs":0,"pin_mismatch":0,"pending":0,"non_success":0,
                "successful_runs":0,"eligible_jobs":0,"missing_markers":0,
-               "unavailable_evidence":0,"matched":False}
+               "unavailable_evidence":0,"failed_run_attempts":[],"matched":False}
         self.searches.append(trace)
         for run in self.runs:
             if not workflow_allowed(actual_path(run),allowed):
@@ -139,6 +165,14 @@ class GitHub:
                 continue
             if not run_valid(run,run["head_sha"]):
                 trace["non_success"]+=1
+                # Explain a blocked matrix without treating its successful
+                # individual jobs as an admissible evidence receipt.
+                summary=summarize_failed_attempt(run,[])
+                try:
+                    summary=summarize_failed_attempt(run,self.attempt_jobs(run))
+                except (subprocess.CalledProcessError,OSError,ValueError,KeyError,TypeError):
+                    summary["job_summary_unavailable"]=True
+                trace["failed_run_attempts"].append(summary)
                 continue
             trace["successful_runs"]+=1
             try:
