@@ -71,9 +71,14 @@ impl<'a> LazyCache<'a>{
         let mut result=Zeroizing::new(Vec::with_capacity(bytes as usize));
         for i in window_segments(self.p,&w).ok_or("Uncovered kernel request")?{
             if STOP.load(Ordering::Relaxed)||Instant::now()>=deadline{return Err("Lazy session deadline or stop reached".into());}
-            let seg=&self.p.segments[i];self.check()?;
+            let seg=&self.p.segments[i];
+            #[cfg(test)]
+            eprintln!("lazy coordinator: verifying RAM identity before segment");
+            self.check()?;
             cache_lock(&self.src,libc::LOCK_EX)?;
             verify(&cache_manifest(self.p,&self.lru),&self.src)?;
+            #[cfg(test)]
+            eprintln!("lazy coordinator: cache membership verified");
             if let Some(pos)=self.lru.iter().position(|v|*v==i){
                 self.lru.remove(pos);self.lru.push_back(i);self.hits+=1;
             }else{
@@ -263,6 +268,11 @@ fn lazy_files_with(files:&[(&str,&WindowPlan)],frontend:&Path,frontend_sha256:&s
     cmd.arg(mountpoint).arg(&source);
     for (name,scope) in files{cmd.arg(name).arg(scope.object_bytes.to_string());}
     cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+    // Test-only diagnostics, never emit native frontend stderr in the desktop.
+    #[cfg(test)]
+    if std::env::var_os("MB_CLOUD_LAB_WORK_ROOT").is_some(){
+        cmd.env("MB_CLOUD_LAB_TRACE","1").stderr(Stdio::inherit());
+    }
     STOP.store(false,Ordering::Relaxed);
     unsafe{libc::signal(libc::SIGINT,stop as *const () as libc::sighandler_t);libc::signal(libc::SIGTERM,stop as *const () as libc::sighandler_t);}
     if identity(&private_dir(mountpoint)?)?!=target_id||!stable(&meta,&helper_file.metadata()?){return Err("Mountpoint or frontend changed".into());}
@@ -291,12 +301,16 @@ fn lazy_files_with(files:&[(&str,&WindowPlan)],frontend:&Path,frontend_sha256:&s
         }Ok(())
     };
     let mut requests=0u64;
+    #[cfg(test)]
+    eprintln!("lazy coordinator: entering request loop");
     let telemetry=std::env::var_os("MB_CLOUD_DESKTOP_TELEMETRY").is_some_and(|v|v=="1");
     let mut last_sample=Instant::now();
     if telemetry{emit_lazy_progress(&caches,requests)?;}
     loop{
         let mut req=[0u8;28];
         if !channel_read(&mut input,&mut req,deadline,&check)?{break;}
+        #[cfg(test)]
+        eprintln!("lazy coordinator: request frame received");
         if &req[..4]!=b"MBR2"{return Err("Invalid FUSE request frame".into());}
         let index=usize::try_from(u64::from_le_bytes(req[4..12].try_into()?))?;
         let offset=u64::from_le_bytes(req[12..20].try_into()?);
@@ -318,6 +332,8 @@ fn lazy_files_with(files:&[(&str,&WindowPlan)],frontend:&Path,frontend_sha256:&s
     // a frontend callback must receive EOF instead of waiting for a response
     // while fusermount waits for that callback. Drop the request channel too.
     // The verified mount identity remains required by LazyMount::drop.
+    #[cfg(test)]
+    eprintln!("lazy coordinator: closing channels and unmounting");
     drop(output);drop(input);drop(view);
     if mounted(mountpoint)?.is_some()||identity(&private_dir(mountpoint)?)?!=target_id{
         return Err("Lazy FUSE teardown incomplete".into());

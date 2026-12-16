@@ -69,15 +69,42 @@ mod linux{
     fn helper(path:&str)->Command{
         let mut c=Command::new(path);c.env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C");c
     }
+    // Do not invoke a path-resolving mount-table utility while servicing a
+    // single-threaded FUSE callback. Use the actual opened RAM directory's
+    // kernel mount ID, mountinfo superblock options and filesystem magic.
+    fn ram_mount_kind(raw:&str,id:u64,magic:u32)->Result<()>{
+        let mut found=false;
+        for line in raw.lines(){
+            let (left,right)=line.split_once(" - ").ok_or("Malformed RAM mountinfo")?;
+            let mut fields=left.split_whitespace();
+            let mount_id=fields.next().ok_or("Missing RAM mount ID")?.parse::<u64>()?;
+            if mount_id!=id{continue;}
+            if found||fields.count()<5{return Err("Ambiguous RAM mount identity".into());}
+            let b:Vec<_>=right.split_whitespace().collect();
+            if b.len()!=3{return Err("Malformed RAM mount superblock".into());}
+            let admitted=match b[0]{
+                "ramfs"=>magic==0x858458f6,
+                "tmpfs"=>magic==0x01021994&&b[2].split(',').any(|o|o=="noswap"),
+                _=>false,
+            };
+            if !admitted{return Err("Explicit ramfs or tmpfs noswap required".into());}
+            found=true;
+        }
+        if !found{return Err("RAM descriptor mount ID absent from mountinfo".into());}Ok(())
+    }
     fn prove_ram(path:&Path)->Result<()>{
         no_swap()?;
-        let mut c=helper("/usr/bin/findmnt");c.args(["-n","-T"]).arg(path).args(["-o","FSTYPE,OPTIONS"]);
-        let raw=operation_timeout::capture(c,5,8192)?;
-        let mut fields=std::str::from_utf8(&raw)?.split_whitespace();
-        let kind=fields.next().ok_or("Missing RAM filesystem")?;let opts=fields.next().ok_or("Missing RAM mount options")?;
-        if fields.next().is_some()||!(kind=="ramfs"||kind=="tmpfs"&&opts.split(',').any(|s|s=="noswap")){
-            return Err("Explicit ramfs or tmpfs noswap required".into());
-        }Ok(())
+        let dir=private_dir(path)?;
+        let before=identity(&dir)?;
+        let mut stat=std::mem::MaybeUninit::<libc::statfs>::uninit();
+        if unsafe{libc::fstatfs(dir.as_raw_fd(),stat.as_mut_ptr())}!=0{return Err(std::io::Error::last_os_error().into());}
+        let magic=unsafe{stat.assume_init()}.f_type as u32;
+        let mut raw=String::new();
+        File::open("/proc/self/mountinfo")?.take(4*1024*1024+1).read_to_string(&mut raw)?;
+        if raw.len()>4*1024*1024{return Err("RAM mountinfo exceeds bound".into());}
+        ram_mount_kind(&raw,before.2,magic)?;
+        if identity(&private_dir(path)?)?!=before{return Err("RAM path identity changed during proof".into());}
+        no_swap()
     }
     fn stable(a:&fs::Metadata,b:&fs::Metadata)->bool{
         a.dev()==b.dev()&&a.ino()==b.ino()&&a.uid()==b.uid()&&a.mode()==b.mode()&&a.nlink()==b.nlink()&&
@@ -864,6 +891,16 @@ mod linux{
             m.files[0].name="object".into();m.files[0].bytes=MAX_FILE+1;assert!(!valid(&m));
             m.files[0].bytes=3;m.mountpoint="/private/ram/view".into();assert!(!valid(&m));
             m.mountpoint="/private/view".into();m.files.push(Entry{name:"object".into(),bytes:1,sha256:"b".repeat(64)});assert!(!valid(&m));
+        }
+        #[test]fn ram_proof_matches_descriptor_mount_and_superblock(){
+            let raw="12 1 0:42 / /private/cache rw,nosuid,nodev - tmpfs tmpfs rw,size=65536k,noswap\n13 1 0:43 / /other rw - ramfs ramfs rw\n14 1 0:44 / /view ro - fuse.mb-cloud-lazy view ro\n";
+            assert!(ram_mount_kind(raw,12,0x01021994).is_ok());
+            assert!(ram_mount_kind(raw,13,0x858458f6).is_ok());
+            assert!(ram_mount_kind(raw,12,0x858458f6).is_err());
+            assert!(ram_mount_kind(raw,14,0x01021994).is_err());
+            assert!(ram_mount_kind(raw,99,0x01021994).is_err());
+            assert!(ram_mount_kind(&raw.replace(",noswap",""),12,0x01021994).is_err());
+            assert!(ram_mount_kind(&format!("{raw}{raw}"),12,0x01021994).is_err());
         }
         #[test]fn mountinfo_requires_exact_identity_and_private_read_only_options(){
             let raw=format!("32 20 0:42 / /private/view ro,nosuid,nodev,noexec - fuse.bindfs /private/ram ro,user_id={},group_id=1000\n",unsafe{libc::geteuid()});

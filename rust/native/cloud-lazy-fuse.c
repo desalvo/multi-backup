@@ -26,6 +26,11 @@ static struct object files[MAX_FILES];
 static unsigned file_count;
 static uid_t owner;
 static gid_t group;
+static int request_fd=-1, response_fd=-1;
+static int trace_enabled;
+static void trace_phase(const char *phase) {
+    if (trace_enabled) { fprintf(stderr, "lazy frontend: %s\n", phase); fflush(stderr); }
+}
 
 static int exact_io(int fd, void *data, size_t size, int writing) {
     unsigned char *p = data;
@@ -109,10 +114,14 @@ static int read_file(const char *path, char *buf, size_t size, off_t off,
     unsigned char req[28]={'M','B','R','2'};
     put64(req+4,(uint64_t)i); put64(req+12,pos); put64(req+20,(uint64_t)size);
     unsigned char rep[8];
-    if (exact_io(STDOUT_FILENO,req,sizeof(req),1) ||
-        exact_io(STDIN_FILENO,rep,sizeof(rep),0)) return -EIO;
+    trace_phase("read callback entered");
+    if (exact_io(request_fd,req,sizeof(req),1)) return -EIO;
+    trace_phase("request frame sent");
+    if (exact_io(response_fd,rep,sizeof(rep),0)) return -EIO;
+    trace_phase("response header received");
     if (get32(rep)!=0 || get32(rep+4)!=size) return -EIO;
-    if (exact_io(STDIN_FILENO,buf,size,0)) return -EIO;
+    if (exact_io(response_fd,buf,size,0)) return -EIO;
+    trace_phase("response payload received");
     return (int)size;
 }
 static const struct fuse_operations ops={
@@ -159,10 +168,19 @@ int main(int argc,char **argv) {
     struct rlimit lim={0,0};
     if (setrlimit(RLIMIT_CORE,&lim) || prctl(PR_SET_DUMPABLE,0,0,0,0)) return 2;
     signal(SIGPIPE,SIG_IGN);
+    /* Preserve the verified transport independently of libfuse stdio setup.
+     * CLOEXEC prevents inheritance by any subsequently executed helpers. */
+    request_fd=fcntl(STDOUT_FILENO,F_DUPFD_CLOEXEC,3);
+    response_fd=fcntl(STDIN_FILENO,F_DUPFD_CLOEXEC,3);
+    if (request_fd<0 || response_fd<0) return 2;
+    trace_enabled=getenv("MB_CLOUD_LAB_TRACE")!=NULL;
     owner=geteuid(); group=getegid();
     char options[256];
     int written=snprintf(options,sizeof(options),"ro,nodev,nosuid,noexec,default_permissions,fsname=%s,subtype=mb-cloud-lazy",argv[2]);
     if (written<0 || (size_t)written>=sizeof(options)) return 2;
     char *args[]={argv[0],"-f","-s","-o",options,argv[1],NULL};
-    return fuse_main(6,args,&ops,NULL);
+    trace_phase("entering foreground FUSE loop");
+    int rc=fuse_main(6,args,&ops,NULL);
+    close(request_fd);close(response_fd);
+    return rc;
 }
