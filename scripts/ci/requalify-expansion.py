@@ -64,13 +64,16 @@ def has_marker(lines,marker):
         return any(re.fullmatch(r"test (?:[A-Za-z0-9_]+::)*"+re.escape(marker)+r" \.\.\. ok",s) for s in lines)
     return False
 
-def run_valid(run,sha):
-    return (run.get("head_sha")==sha and run.get("status")=="completed" and
-            run.get("conclusion")=="success" and
+def run_identity(run,sha):
+    return (run.get("head_sha")==sha and
             run.get("event") in {"push","workflow_dispatch"} and
             (run.get("head_repository") or {}).get("full_name")==REPO and
             type(run.get("id")) is int and run["id"]>0 and
             type(run.get("run_attempt")) is int and run["run_attempt"]>0)
+
+def run_valid(run,sha):
+    return (run_identity(run,sha) and run.get("status")=="completed" and
+            run.get("conclusion")=="success")
 
 def job_valid(job,run):
     return (job.get("run_id")==run["id"] and job.get("head_sha")==run["head_sha"] and
@@ -86,16 +89,17 @@ def workflow_allowed(path,allowed):
 class GitHub:
     def __init__(self,shas):
         self.runs=[]
+        self.searches=[]
         self.trees={sha:tree(sha) for sha in shas}
         self.jobs_cache={}
         self.log_cache={}
         for sha in shas:
             pages=self.pages(f"/repos/{REPO}/actions/runs?head_sha={sha}&per_page=100")
-            self.runs.extend(r for p in pages for r in p["workflow_runs"] if run_valid(r,sha))
+            self.runs.extend(r for p in pages for r in p["workflow_runs"] if run_identity(r,sha))
         self.runs.sort(key=lambda r:r["id"],reverse=True)
     @staticmethod
     def api(path,*args):
-        return subprocess.check_output(["gh","api",path,*args],cwd=ROOT)
+        return subprocess.check_output(["gh","api",path,*args],cwd=ROOT,stderr=subprocess.DEVNULL)
     def pages(self,path):
         return json.loads(self.api(path,"--paginate","--slurp"))
     def jobs(self,run):
@@ -114,14 +118,44 @@ class GitHub:
             self.log_cache[k]=marker_lines(raw.decode("utf-8",errors="replace"))
         return self.log_cache[k]
     def find(self,pins,allowed,markers=(),job_name=None):
+        # Diagnostic counts never change admission. Only a successful run AND
+        # exact successful job with all markers can supply a receipt.
+        trace={"workflows":sorted(allowed),"job":job_name,"required_markers":len(markers),
+               "workflow_runs":0,"pin_mismatch":0,"pending":0,"non_success":0,
+               "successful_runs":0,"eligible_jobs":0,"missing_markers":0,
+               "unavailable_evidence":0,"matched":False}
+        self.searches.append(trace)
         for run in self.runs:
-            if not workflow_allowed(actual_path(run),allowed) or not pins_match(pins,self.trees[run["head_sha"]]):
+            if not workflow_allowed(actual_path(run),allowed):
                 continue
-            for job in self.jobs(run):
+            trace["workflow_runs"]+=1
+            if not pins_match(pins,self.trees[run["head_sha"]]):
+                trace["pin_mismatch"]+=1
+                continue
+            if run.get("status")!="completed":
+                trace["pending"]+=1
+                continue
+            if not run_valid(run,run["head_sha"]):
+                trace["non_success"]+=1
+                continue
+            trace["successful_runs"]+=1
+            try:
+                jobs=self.jobs(run)
+            except (subprocess.CalledProcessError,OSError,ValueError,KeyError,TypeError):
+                trace["unavailable_evidence"]+=1
+                continue
+            for job in jobs:
                 if job_name and job.get("name","").split(" / ")[-1]!=job_name:
                     continue
-                if markers and not all(has_marker(self.lines(job),m) for m in markers):
+                trace["eligible_jobs"]+=1
+                try:
+                    if markers and not all(has_marker(self.lines(job),m) for m in markers):
+                        trace["missing_markers"]+=1
+                        continue
+                except (subprocess.CalledProcessError,OSError,ValueError,KeyError,TypeError):
+                    trace["unavailable_evidence"]+=1
                     continue
+                trace["matched"]=True
                 return {"run_id":run["id"],"job_id":job["id"],"conclusion":"success",
                         "evidence_head_sha":run["head_sha"],"run_attempt":run["run_attempt"],
                         "workflow":actual_path(run)}
@@ -201,7 +235,8 @@ def unresolved_summary(rows):
             reason="strict source/record validation failed"
         counts[reason]+=row["roles"]
         scopes.append({"id":row["id"],"roles":row["roles"],"reason":reason,
-                       "required_workflows":row["required_workflows"]})
+                       "required_workflows":row["required_workflows"],
+                       "search_diagnostics":row.get("search_diagnostics",[])})
     return {"role_counts_by_reason":dict(sorted(counts.items())),
             "providers":sorted(scopes,key=lambda row:row["id"])}
 
@@ -246,7 +281,9 @@ def main():
         if api is None:
             row["result"]="stale" if stale else "historical_pins_match"
         else:
+            api.searches=[]
             updated,reason=reconcile(item,source,sha,api)
+            row["search_diagnostics"]=api.searches
             if updated is not None:
                 # The existing strict validator must pass; verify actual
                 # worktree file identity too, not just Git tree data.
@@ -284,6 +321,8 @@ def main():
         for row in report["unresolved_summary"]["providers"]:
             print("Unresolved provider:",row["id"],"roles:",row["roles"],
                   "reason:",row["reason"],"workflows:",",".join(row["required_workflows"]))
+            for search in row["search_diagnostics"]:
+                print("Evidence search:",json.dumps(search,sort_keys=True))
     return 0 if args.offline or report["candidate_complete"] else 2
 
 if __name__=="__main__":

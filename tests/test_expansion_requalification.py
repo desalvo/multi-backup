@@ -64,6 +64,40 @@ class Qualification(unittest.TestCase):
             self.assertFalse(m.run_valid({**run,**changed},sha))
         for changed in ({"run_attempt":1},{"run_id":3},{"conclusion":"failure"},{"head_sha":"b"*40}):
             self.assertFalse(m.job_valid({**job,**changed},run))
+    def test_pending_failed_mismatched_and_unavailable_never_supply_receipt(self):
+        import subprocess
+        sha="a"*40
+        path=".github/workflows/test.yml"
+        common={"head_sha":sha,"event":"push","head_repository":{"full_name":m.REPO},
+                "run_attempt":1,"path":path}
+        api=m.GitHub.__new__(m.GitHub)
+        api.searches=[]
+        api.trees={sha:{"file":"correct"},"b"*40:{"file":"wrong"}}
+        api.runs=[
+            {**common,"id":1,"status":"queued","conclusion":None},
+            {**common,"id":2,"status":"completed","conclusion":"failure"},
+            {**common,"id":3,"head_sha":"b"*40,"status":"completed","conclusion":"success"},
+            {**common,"id":4,"status":"completed","conclusion":"success"},
+            {**common,"id":5,"status":"completed","conclusion":"success"},
+        ]
+        def jobs(run):
+            return [{"id":run["id"],"name":"test"}]
+        def lines(job):
+            if job["id"]==4:
+                raise subprocess.CalledProcessError(1,["gh"])
+            return {"PASS different"}
+        api.jobs=jobs
+        api.lines=lines
+        self.assertIsNone(api.find({"file":"correct"},{path},["PASS expected"]))
+        trace=api.searches[-1]
+        for field in ("pending","non_success","pin_mismatch","missing_markers","unavailable_evidence"):
+            self.assertEqual(trace[field],1,field)
+        self.assertFalse(trace["matched"])
+        api.lines=lambda job: {"PASS expected"}
+        result=api.find({"file":"correct"},{path},["PASS expected"])
+        self.assertEqual(result["run_id"],4)
+        self.assertTrue(api.searches[-1]["matched"])
+
     def test_combined_job_must_supply_all_markers(self):
         old={"source_blobs":{"x":"old",".github/workflows/test.yml":"old"},
              "runs":[{"kind":"native_provider","run_id":1,"job_id":2,"log_marker":"PASS native"},
