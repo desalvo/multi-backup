@@ -1,6 +1,7 @@
 import copy
 import importlib.util
 import json
+import subprocess
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -83,19 +84,61 @@ class ScopedReady(unittest.TestCase):
                 with self.subTest(provider=pid,path=path),self.assertRaises(ValueError):scoped(p,ROOT)
     def test_network_adapter_and_hardened_fixture_pins_required(self):
         items=historical_items()
-        for pid,path in (("http","rust/plugins/http/src/adapter.rs"),("ftp-ftps","rust/plugins/ftp-ftps/src/ftps_unique_helper.py"),("swift","rust/plugins/swift/src/adapter.rs"),("azure-blob","rust/plugins/object-cloud-common/adapter.rs")):
+        for pid,path in (("http","rust/plugins/http/src/adapter.rs"),("swift","rust/plugins/swift/src/adapter.rs"),("azure-blob","rust/plugins/object-cloud-common/adapter.rs")):
             for removed in (path,"scripts/ci/signed-admin-media-fixture.sh"):
                 p=copy.deepcopy(next(x for x in items if x["id"]==pid))
                 p["scoped_readiness"]["source_blobs"].pop(removed)
                 with self.subTest(provider=pid,path=removed),self.assertRaises(ValueError):scoped(p,ROOT)
     def test_network_primary_fixture_is_required_and_sufficient(self):
         items=historical_items()
-        for pid,fixture in (("http","https-object"),("ftp-ftps","ftps-object"),("swift","swift-object"),("azure-blob","azure-object")):
+        for pid,fixture in (("http","https-object"),("swift","swift-object"),("azure-blob","azure-object")):
             p=copy.deepcopy(next(x for x in items if x["id"]==pid))
             with self.subTest(provider=pid):
                 self.assertTrue(scoped(p,ROOT))
                 p["scoped_readiness"]["source_blobs"].pop(f"scripts/ci/{fixture}-live.sh")
                 with self.assertRaises(ValueError):scoped(p,ROOT)
+    def test_retired_ftps_archive_is_not_current_qualification(self):
+        p=next(x for x in historical_items() if x["id"]=="ftp-ftps")
+        with self.assertRaisesRegex(ValueError,"native-only"):
+            gate.validate_scoped_ready(p,ROOT)
+
+    def test_native_ftps_structural_fixture_requires_all_current_pins(self):
+        # A local unit-test fixture only. Archived run IDs are copied for
+        # structural validation, never claimed as new operational evidence.
+        # The online reconciler, not this test, verifies actual run receipts.
+        archived=next(x for x in historical_items() if x["id"]=="ftp-ftps")
+        p=copy.deepcopy(archived)
+        retired="rust/plugins/ftp-ftps/src/ftps_unique_helper.py"
+        native="rust/plugins/ftp-ftps/src/unique.rs"
+        pins=set(p["scoped_readiness"]["source_blobs"])-{retired}|{native}
+        p["scoped_readiness"]["source_blobs"]={
+            path:subprocess.check_output(
+                ["git","hash-object","--no-filters","--",str(ROOT/path)],
+                cwd=ROOT,text=True).strip() for path in sorted(pins)}
+        self.assertIn(retired,archived["scoped_readiness"]["source_blobs"])
+        self.assertNotIn(retired,p["scoped_readiness"]["source_blobs"])
+        self.assertTrue(gate.validate_scoped_ready(p,ROOT))
+        for path in (native,"rust/plugins/ftp-ftps/src/adapter.rs",
+                     "scripts/ci/ftps-object-live.sh","scripts/ci/ftps-object-fixture.py",
+                     ".github/workflows/ftps-object-live.yml",
+                     "scripts/ci/signed-admin-media-fixture.sh"):
+            item=copy.deepcopy(p)
+            item["scoped_readiness"]["source_blobs"].pop(path)
+            with self.subTest(path=path),self.assertRaises(ValueError):
+                gate.validate_scoped_ready(item,ROOT)
+        item=copy.deepcopy(p)
+        item["scoped_readiness"]["source_blobs"][native]="0"*40
+        with self.assertRaisesRegex(ValueError,"source changed"):
+            gate.validate_scoped_ready(item,ROOT)
+        item=copy.deepcopy(p)
+        item["scoped_readiness"]["source_blobs"][retired]="a"*40
+        with self.assertRaisesRegex(ValueError,"native-only"):
+            gate.validate_scoped_ready(item,ROOT)
+        item=copy.deepcopy(p)
+        item["scoped_readiness"]["runs"][1]["log_markers"].pop()
+        with self.assertRaises(ValueError):
+            gate.validate_scoped_ready(item,ROOT)
+
     def test_mongodb_native_archive_fixture_and_common_adapter_required(self):
         items=historical_items()
         for path in ("scripts/ci/mongodb-live.sh",".github/workflows/mongodb-live.yml","rust/plugins/database-snapshot-common/linux.rs","scripts/ci/signed-admin-media-fixture.sh"):
