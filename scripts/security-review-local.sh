@@ -22,6 +22,22 @@ case "$rc" in
   23) echo "Potential exposures: inspect the redacted report locally, rotate/revoke real credentials, verify synthetic fixtures individually." ;;
   *) echo "Scanner failed; coverage incomplete." ;;
 esac
+# Optional static analysis with a preinstalled Bandit; never install packages
+# or upload diagnostics from this owner-controlled review.
+bandit_rc=0
+if command -v bandit >/dev/null 2>&1; then
+  (cd "$root" && bandit -q -r . -x ./tests,./.git -ll -f json -o "$dir/bandit.json") >"$dir/bandit.log" 2>&1 || bandit_rc=$?
+  chmod 600 "$dir"/bandit.* 2>/dev/null || true
+  if [[ "$bandit_rc" != 0 ]]; then
+    echo "Bandit findings or execution error: inspect the private local report."
+  else
+    echo "Bandit completed successfully."
+  fi
+else
+  echo "Bandit unavailable: install it in a trusted local virtual environment and repeat the static review."
+  bandit_rc=2
+fi
 printf 'Private report directory: %s\n' "$dir"
 echo "Do not upload, paste or commit this report. Remove it securely after review."
-exit "$rc"
+if [[ "$rc" != 0 ]]; then exit "$rc"; fi
+exit "$bandit_rc"

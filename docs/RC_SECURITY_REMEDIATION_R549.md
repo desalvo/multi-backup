@@ -1,0 +1,17 @@
+# Security remediation — r549 candidate
+
+## English
+
+Production run 49830904873 on r547 finished with 40 successful, one failed, two cancelled and 19 skipped jobs (62 total). The mandatory security job 153538315199 blocked the gate: pip-audit reported zero dependency advisories, Python static audit failed, Rust audit reported vulnerabilities, unmaintained and yanked dependencies, and Gitleaks reported possible exposure (exit 23). The redacted logs cannot distinguish real credentials from fixtures. No scanner exemptions, risk waivers, or history rewriting are introduced.
+
+This revision updates the committed three Rust lockfiles with registry-verified checksum and version records: serde/serde_core/serde_derive 1.0.230 (previous 1.0.229 yanked), serde_json 1.0.157 (RUSTSEC-2026-0649, -0650, -0659), lettre 0.11.26 (RUSTSEC-2026-0665 through -0669) and email-encoding 0.4.4 for its new requirement, plus ecdsa 0.17.1 (previous 0.17.0 yanked) in the server. Existing dependency lists retained; actual Cargo locked metadata, build and audit remain mandatory. No successful local Cargo run claimed. Core/server/desktop JSON minimum versions and server SMTP exact pin updated. Remaining RSA 0.9.10 (transitive OIDC), chrono, paste and font parser warnings require dependency graph migration or verified supported replacement; no blanket exception. The candidate branch now runs the existing standalone security workflow on scoped security/dependency changes, avoiding premature full build.
+
+Owner-only local review helper now captures Bandit JSON and logs in the same private directory as redacted Gitleaks output, with restrictive permissions and nonzero exit on findings or missing Bandit. Run on a trusted workstation in a checkout of the exact reviewed candidate, with Docker and Bandit installed: `bash scripts/security-review-local.sh`. Inspect locally; rotate/revoke actual exposed credentials and assess repository history, never paste or upload raw reports. Existing 18 independent AgID control reviews and provider evidence remain outstanding. No production publication.
+
+## Italiano
+
+La Production CI r547 ha concluso 40 job riusciti, 1 fallito, 2 annullati, 19 saltati. Lo scan obbligatorio ha bloccato il gate: zero advisory Python da pip-audit, audit statico Python fallito, vulnerabilità e dipendenze ritirate/non mantenute in Rust, potenziale esposizione di segreti (Gitleaks codice 23). I log redatti non consentono di classificare i risultati. Nessuna deroga.
+
+Aggiornati i tre lockfile Rust con versioni e checksum verificati nel registro: serde/serde_core/serde_derive 1.0.230, serde_json 1.0.157 (tre advisory), lettre 0.11.26 (cinque advisory), email-encoding 0.4.4 ed ecdsa 0.17.1 per server. Aggiornati requisiti minimi JSON e pin SMTP. Verifica Cargo --locked e audit effettivi ancora necessari. Restano RSA/OIDC, chrono, paste e font parser; nessuna esclusione. Lo scan autonomo esistente si attiva sul ramo candidato per modifiche circoscritte alla sicurezza e dipendenze.
+
+Il tool locale acquisisce anche il rapporto Bandit in directory privata, senza upload e con esito nonzero su problemi. Eseguire `bash scripts/security-review-local.sh` su workstation fidata con Docker e Bandit. Controllare i rapporti esclusivamente in locale, revocare/ruotare credenziali reali se esposte, valutare la cronologia. Restano 18 revisioni AgID indipendenti e qualificazione provider. Nessuna pubblicazione RC.

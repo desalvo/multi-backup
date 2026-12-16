@@ -8,7 +8,7 @@ publish = false
 [dependencies]
 multi-backup-core = { path = "../rust" }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
-serde_json = "1"
+serde_json = "1.0.157"
 walkdir = "2"
 zeroize = "1"
 ureq = { version = "2.12", default-features = false, features = ["tls", "json"] }

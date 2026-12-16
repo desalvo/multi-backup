@@ -4,7 +4,7 @@ on:
     - cron: '37 3 * * 1'
   workflow_dispatch:
   push:
-    branches: ['feature/r218-mobile-clients']
+    branches: ['feature/r218-mobile-clients', 'feature/r423-independent-virtual-storage']
     paths:
       - '.github/workflows/weekly-security.yml'
       - '.github/workflows/security-scan-reusable.yml'
