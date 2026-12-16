@@ -40,6 +40,12 @@ cleanup(){
   timeout 10s fusermount3 -u "$VIEW" || { echo 'FUSE unmount failed; preserve disposable fixture' >&2;exit 1; }
   if mounted_view;then echo "FUSE mount still present; preserve fixture" >&2;exit 1;fi
  fi
+ # Never recursively traverse a live or disconnected FUSE filesystem left by
+ # a timed-out ignored test. Preserve the disposable workspace for diagnosis.
+ if awk -v root="$W/" -v ram="$RAM" 'index($5,root)==1 && $5!=ram {print;found=1} END{exit !found}' /proc/self/mountinfo >&2;then
+  echo 'Nested fixture mount still present; preserve disposable fixture' >&2
+  exit 1
+ fi
  if mountpoint -q "$RAM";then
   sudo umount "$RAM" || { echo 'RAM unmount failed; preserve disposable fixture' >&2;exit 1; }
  fi
@@ -50,6 +56,21 @@ trap cleanup EXIT
 sudo mount -t tmpfs -o "size=64m,noswap,mode=0700,uid=$(id -u),gid=$(id -g),nodev,nosuid,noexec" tmpfs "$RAM"
 findmnt -n -T "$RAM" -o FSTYPE,OPTIONS | grep -E '^tmpfs .*noswap'
 export MB_CLOUD_RAM_TEST_ROOT="$RAM"
+export MB_CLOUD_LAB_WORK_ROOT="$W"
+# Each ignored case executes in a separate bounded process group. Never turn
+# a timeout into a skipped or passing test; print the exact stage and kernel state.
+run_case(){
+ local name=$1;shift
+ echo "BEGIN RAM/FUSE case: $name"
+ local rc=0
+ timeout --signal=TERM --kill-after=10s 180s "$@" || rc=$?
+ if test "$rc" != 0;then
+  echo "FAIL RAM/FUSE case: $name (exit $rc)" >&2
+  awk -v root="$W/" 'index($5,root)==1' /proc/self/mountinfo >&2
+  return "$rc"
+ fi
+ echo "PASS RAM/FUSE case: $name"
+}
 cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-box \
  real_ram_cache_publication_and_fencing -- --ignored --test-threads=1
 cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-icloud \
@@ -81,14 +102,14 @@ dpkg-deb -x "$W/cloud-view-lab.deb" "$W/extracted"
 test "$("$W/extracted/usr/bin/multi-backup-cloud-cache-view" --protocol-version)" = MBR2
 export MB_CLOUD_LAZY_FRONTEND="$W/extracted/usr/bin/multi-backup-cloud-lazy-fuse"
 test "$("$MB_CLOUD_LAZY_FRONTEND" --protocol-version)" = MBR2
-cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view \
- real_lazy_fuse_with_synthetic_dispatch -- --ignored --test-threads=1
-cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view \
- real_lazy_tree_with_synthetic_dispatch -- --ignored --test-threads=1
-cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view \
- discovery_paginates_and_checks_child_binding_with_synthetic_dispatch -- --ignored --test-threads=1
-cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view \
- independent_reference_tree_generation -- --ignored --test-threads=1
+run_case real_lazy_fuse_with_synthetic_dispatch cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view \
+ real_lazy_fuse_with_synthetic_dispatch -- --ignored --test-threads=1 --nocapture
+run_case real_lazy_tree_with_synthetic_dispatch cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view \
+ real_lazy_tree_with_synthetic_dispatch -- --ignored --test-threads=1 --nocapture
+run_case discovery_paginates_and_checks_child_binding_with_synthetic_dispatch cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view \
+ discovery_paginates_and_checks_child_binding_with_synthetic_dispatch -- --ignored --test-threads=1 --nocapture
+run_case independent_reference_tree_generation cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view \
+ independent_reference_tree_generation -- --ignored --test-threads=1 --nocapture
 BIN="$W/extracted/usr/bin/multi-backup-cloud-cache-view"
 mkdir -m 700 "$RAM/source" "$RAM/segments"
 # Assemble two independently pinned 6 MiB segments, without any disk spool.

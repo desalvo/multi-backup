@@ -36,6 +36,14 @@ def validate():
     assert 'workflow_call' in cloud['on']
     assert cloud['concurrency']['cancel-in-progress'] is False
     assert 'cloud-ram-fuse-lab.sh' in str(cloud['jobs']['ram-fuse']['steps'])
+    assert 'timeout --signal=TERM --kill-after=30s 35m' in str(cloud['jobs']['ram-fuse']['steps']), 'RAM/FUSE lab must have a bounded outer watchdog'
+    lab=(ROOT/'scripts/ci/cloud-ram-fuse-lab.sh').read_text('utf-8')
+    for marker in ('timeout --signal=TERM --kill-after=10s 180s',
+                   'run_case real_lazy_fuse_with_synthetic_dispatch',
+                   'run_case real_lazy_tree_with_synthetic_dispatch',
+                   'Nested fixture mount still present'):
+        assert marker in lab, 'Missing bounded RAM/FUSE fixture protection: '+marker
+    assert 'drop(output);drop(input);drop(view);' in (ROOT/'rust/src/bin/cloud_cache_lazy/implementation.rs').read_text('utf-8'), 'Lazy FUSE response EOF must precede teardown'
     for path in ('scripts/package-rust-debian-preview.sh','scripts/ci/cloud-ram-fuse-lab.sh'):
         assert 'stage-cloud-view-linux.sh' in (ROOT/path).read_text('utf-8')
     assert 'stage-cloud-view-linux.sh' in str(jobs['rust-desktop-smoke']['steps'])

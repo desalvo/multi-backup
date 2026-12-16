@@ -50,4 +50,4 @@ jobs:
           MB_CLOUD_RAM_LAB_APPROVAL: DISPOSABLE-RAM-FUSE-LAB
         run: |
           bash -n scripts/ci/cloud-ram-fuse-lab.sh
-          bash scripts/ci/cloud-ram-fuse-lab.sh
+          timeout --signal=TERM --kill-after=30s 35m bash scripts/ci/cloud-ram-fuse-lab.sh

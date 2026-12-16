@@ -314,8 +314,11 @@ fn lazy_files_with(files:&[(&str,&WindowPlan)],frontend:&Path,frontend_sha256:&s
             emit_lazy_progress(&caches,requests)?;last_sample=Instant::now();
         }
     }
-    // Drop the channels only after normal unmount: FUSE callbacks have ended.
-    drop(view);drop(input);drop(output);
+    // Close the response channel first. If a reader raced the deadline/stop,
+    // a frontend callback must receive EOF instead of waiting for a response
+    // while fusermount waits for that callback. Drop the request channel too.
+    // The verified mount identity remains required by LazyMount::drop.
+    drop(output);drop(input);drop(view);
     if mounted(mountpoint)?.is_some()||identity(&private_dir(mountpoint)?)?!=target_id{
         return Err("Lazy FUSE teardown incomplete".into());
     }
@@ -361,7 +364,12 @@ mod lazy_tests{
         let root=PathBuf::from(std::env::var_os("MB_CLOUD_RAM_TEST_ROOT").expect("RAM fixture root"));
         let frontend=PathBuf::from(std::env::var_os("MB_CLOUD_LAZY_FRONTEND").expect("FUSE frontend")).canonicalize().unwrap();
         let hash=|data:&[u8]|hex::encode(Sha256::digest(data));
-        let ram=tempfile::tempdir_in(&root).unwrap();let authority=tempfile::tempdir().unwrap();
+        let ram=tempfile::tempdir_in(&root).unwrap();
+        let authority=match std::env::var_os("MB_CLOUD_LAB_WORK_ROOT"){
+            Some(path)=>tempfile::tempdir_in(path).unwrap(),
+            None=>tempfile::tempdir().unwrap(),
+        };
+        eprintln!("lazy fixture: authority/cache directories created; multi={multi}");
         let source=ram.path().join("segments");let mountpoint=authority.path().join("mount");
         for d in [&source,&mountpoint]{fs::create_dir(d).unwrap();fs::set_permissions(d,fs::Permissions::from_mode(0o700)).unwrap();}
         let profile=authority.path().join("profile.json");let manifest=authority.path().join("plan.json");
@@ -405,6 +413,7 @@ mod lazy_tests{
         fs::create_dir(&p.scope.module_root).unwrap();
         assert!(lazy_valid(&p));
         let target=mountpoint.clone();
+        eprintln!("lazy fixture: starting kernel reader and coordinator");
         let reader=thread::spawn(move||->Result<()>{
             struct StopOnDrop;
             impl Drop for StopOnDrop{fn drop(&mut self){STOP.store(true,Ordering::Relaxed);}}
@@ -412,15 +421,18 @@ mod lazy_tests{
             let wait=Instant::now()+Duration::from_secs(8);
             while Instant::now()<wait&&mounted(&target)?.is_none(){thread::sleep(Duration::from_millis(50));}
             if mounted(&target)?.is_none(){return Err("Synthetic mount never appeared".into());}
+            eprintln!("lazy fixture reader: kernel mount visible; checking attributes");
             let object=target.join("object");
             assert_eq!(fs::metadata(&object)?.len(),9);
             assert!(OpenOptions::new().write(true).open(&object).is_err());
             assert!(fs::File::create(target.join("new")).is_err());
+            eprintln!("lazy fixture reader: checking cross-segment read");
             let mut f=File::open(&object)?;
             let mut buf=[0u8;4];f.seek(SeekFrom::Start(1))?;f.read_exact(&mut buf)?;assert_eq!(&buf,b"bcde");
             let mut tail=[0u8;2];f.seek(SeekFrom::Start(4))?;f.read_exact(&mut tail)?;assert_eq!(&tail,b"ef");
             let mut first=[0u8;1];f.seek(SeekFrom::Start(0))?;f.read_exact(&mut first)?;assert_eq!(&first,b"a");
             drop(f);
+            eprintln!("lazy fixture reader: basic reads completed");
             if multi{
                 let root_names: BTreeSet<_>=fs::read_dir(&target)?.map(|e|e.unwrap().file_name().into_string().unwrap()).collect();
                 assert_eq!(root_names,BTreeSet::from(["docs".to_owned(),"object".to_owned()]));
@@ -431,6 +443,7 @@ mod lazy_tests{
                 assert!(File::open(target.join("docs/missing")).is_err());
                 let mut f=File::open(&object)?;let mut data=[0u8;1];f.read_exact(&mut data)?;assert_eq!(&data,b"a");
             }
+            eprintln!("lazy fixture reader: all checks completed");
             Ok(())
         });
         let mut requests=Vec::new();
@@ -438,6 +451,7 @@ mod lazy_tests{
             assert!(!timeout.is_zero()&&timeout<=Duration::from_secs(5));
             let r:serde_json::Value=serde_json::from_slice(request)?;
             let offset=r["offset"].as_u64().unwrap();requests.push((index,offset));
+            eprintln!("lazy fixture: synthetic range dispatched index={index} offset={offset}");
             let bytes=match (index,offset){(0,0)=>b"abc",(0,3)=>b"def",(1,0)=>b"xyz",_=>panic!("unrequested segment fetched")};
             let dest=PathBuf::from(r["destination"].as_str().unwrap());
             let mut file=OpenOptions::new().write(true).create_new(true).mode(0o600).open(dest)?;
@@ -447,6 +461,17 @@ mod lazy_tests{
                 "whole_object_verified":false,"version_verified":true,"independent_readback":true,
                 "remote_modified":false,"create_only_local":true,"ram_only":true,"owner_read_only":true}))
         });
+        // A broken kernel callback must not block the complete CI job.
+        // On this ignored, isolated disposable lab test only, exit nonzero
+        // without walking possibly still-mounted TempDir trees. The outer
+        // supervisor records mountinfo and preserves an uncertain fixture.
+        eprintln!("lazy fixture: coordinator returned: {}",match &result{Ok(())=>"success".into(),Err(e)=>format!("{e}")});
+        let wait=Instant::now()+Duration::from_secs(8);
+        while !reader.is_finished()&&Instant::now()<wait{thread::sleep(Duration::from_millis(50));}
+        if !reader.is_finished(){
+            eprintln!("lazy fixture: kernel reader did not terminate after coordinator teardown");
+            std::process::exit(1);
+        }
         let read_result=reader.join().unwrap();
         STOP.store(false,Ordering::Relaxed);
         result.unwrap();read_result.unwrap();
