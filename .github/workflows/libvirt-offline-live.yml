@@ -30,7 +30,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends age jq openssl curl python3-argon2 libvirt-daemon-system libvirt-clients qemu-system-x86 qemu-utils libxml2-utils
+      - run: sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends age jq openssl curl python3-argon2 python3-defusedxml libvirt-daemon-system libvirt-clients qemu-system-x86 qemu-utils libxml2-utils
+      - name: Verify isolated XML parser and hostile document rejection
+        run: /usr/bin/python3 -m unittest discover -s tests -p test_libvirt_xml_security.py -v
       - run: sudo systemctl start libvirtd && sudo virsh --connect qemu:///system list --all
       - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
       - run: cargo build --locked --manifest-path rust-server/Cargo.toml

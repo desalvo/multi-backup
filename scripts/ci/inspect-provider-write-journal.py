@@ -199,7 +199,9 @@ class InspectorTests(unittest.TestCase):
         key = self.pair("hardlink")
         os.link(os.path.join(self.path, key + ".attempt"), os.path.join(self.path, "extra"))
         self.assertEqual(inspect(self.path)["issues"][0]["status"], "invalid_record")
-        os.chmod(self.path, 0o755)
+        # Group read alone violates the private directory policy. No need
+        # to grant directory traversal to group or other users.
+        os.chmod(self.path, 0o740)
         with self.assertRaises(ValueError):
             inspect(self.path)
 

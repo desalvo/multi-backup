@@ -1,9 +1,13 @@
 # Read only XML, never apply it to a host. Fixed conventional BIOS profile.
-import json,sys,xml.etree.ElementTree as ET
+import json,sys
+from defusedxml import ElementTree as ET
+
+if not __debug__:
+    raise ValueError("XML validation requires assertions enabled")
 with open(sys.argv[1],"rb") as f:
     data=f.read(65537)
 assert 0<len(data)<=65536 and b"<!DOCTYPE" not in data.upper() and b"<!ENTITY" not in data.upper()
-root=ET.fromstring(data)
+root=ET.fromstring(data,forbid_dtd=True,forbid_entities=True,forbid_external=True)
 assert root.tag=="domain" and root.get("type") in ("qemu","kvm")
 os=root.find("os")
 assert os is not None and not os.get("firmware") and os.find("loader") is None and os.find("nvram") is None

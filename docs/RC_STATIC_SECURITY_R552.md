@@ -1,0 +1,17 @@
+# r552 — static security corrections and exact evidence blockers
+
+## English
+
+r551 desktop focused validation 49845221802 passed, confirming the coordinated ab_glyph/owned_ttf_parser fix. r551 evidence reconciliation 49845221699 still reports 42/156 expansion roles revalidated and 114 unresolved: 90 missing matching preview markers or signed matrix, 24 missing matching native/hardened server acceptance. r550 security run 49844537245/job 153586812882 confirms core zero findings, server two, desktop two (owned_ttf_parser yanked finding removed); Bandit reports B103 MEDIUM, B314 MEDIUM, B402 HIGH, one each. Gitleaks still reports potential exposure. r551 security scan remains pending completion.
+
+r552 fixes two matching code locations: the write-journal negative permission test grants group read only (0740) rather than group/other traversal (0755), still testing rejection of any non-private directory; libvirt XML inspection uses defusedxml with explicit DTD/entity/external-reference denial and rejects optimized Python that disables assertions. The native signed module invokes isolated system Python; install python3-defusedxml (Debian/Ubuntu and compatible distro package where available) on hosts executing libvirt tasks. Absence of the dependency fails closed; no fallback. CI installs the dependency and tests valid XML, UTF-8/UTF-16 hostile DTD/entity input, size limits, device denial and disabled assertions before the genuine libvirt fixture. The existing requirements.txt already includes defusedxml. The standalone security workflow now triggers on either corrected file. Actual Bandit and signed libvirt CI confirmation required.
+
+B402 corresponds to a legacy Python ftplib import in the signed FTPS STOU helper. That helper uses FTP_TLS with default certificate verification, TLS >=1.2, AUTH TLS, PROT P and independent encrypted readback, not a plaintext FTP fallback. This does not constitute a scanner waiver; replace or independently review the helper without weakening the gate. RSA/chrono (OIDC), paste/ttf-parser (desktop), Gitleaks private review and 18 AgID reviews remain open. No promotion or publishing.
+
+## Italiano
+
+La compilazione desktop r551 è verde (49845221802). Riconciliazione 42/156 ruoli, 114 residui: 90 senza marker/matrice firmata corrispondenti, 24 senza accettazione nativa e server hardened corrispondente. L'audit r550 conferma core senza segnalazioni, due sul server e due sul desktop; eliminata la segnalazione owned_ttf_parser ritirato. Bandit: B103, B314, B402 (una ciascuna). Gitleaks ancora bloccante.
+
+Corretti due punti del codice: test negativo del journal con permessi 0740 anziché 0755, che verifica comunque il rifiuto della directory non privata; parser XML libvirt con defusedxml e divieto esplicito di DTD, entità e riferimenti esterni, rifiuto di Python ottimizzato. Installare python3-defusedxml sul sistema che esegue il modulo libvirt (pacchetto della distribuzione); senza dipendenza l'operazione fallisce senza fallback. CI con dipendenza e test su XML valido, DTD in UTF-8/UTF-16, dimensione, device e assert disabilitati. Scan autonomo attivato dalle modifiche. Conferma CI ancora necessaria.
+
+B402 riguarda l'import ftplib nell'helper FTPS STOU. Il codice impone FTP_TLS, verifica certificati, TLS >=1.2, AUTH TLS, PROT P e rilettura indipendente. Nessuna deroga automatica: sostituzione o revisione indipendente da completare. Restano RSA/chrono, paste/ttf-parser, revisione Gitleaks e 18 controlli AgID. Nessuna RC.
