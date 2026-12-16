@@ -30,6 +30,8 @@ SHA=re.compile(r"[0-9a-f]{40}\Z")
 ANSI=re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 STAMP=re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z ")
 LINUX_JOB="module-contract (ubuntu-24.04, x86_64)"
+FTPS_RETIRED="rust/plugins/ftp-ftps/src/ftps_unique_helper.py"
+FTPS_NATIVE="rust/plugins/ftp-ftps/src/unique.rs"
 
 def git(*args):
     return subprocess.check_output(["git",*args],cwd=ROOT)
@@ -161,15 +163,34 @@ class GitHub:
                         "workflow":actual_path(run)}
         return None
 
+def required_paths(item,source):
+    """Retain archived pins except an explicitly reviewed implementation migration.
+
+    The archive remains immutable. Only the current FTPS implementation may
+    replace its deleted helper pin, and both old and new implementations in
+    the target are refused. No generic missing-path forgiveness.
+    """
+    field="scoped_readiness" if item.get("scoped_readiness") else "preview_evidence"
+    required=set(item[field]["source_blobs"])|COMMON
+    if item["id"]=="ftp-ftps" and field=="scoped_readiness":
+        if FTPS_RETIRED in source or FTPS_NATIVE not in source:
+            raise ValueError("FTPS native-only implementation required")
+        required.discard(FTPS_RETIRED)
+        required.add(FTPS_NATIVE)
+    if field=="preview_evidence" or item["id"]=="sqlite":
+        required|={DYNAMIC,CALLER}
+    return required
+
 def reconcile(item,source,sha,api):
     updated=copy.deepcopy(item)
     field="scoped_readiness" if item.get("scoped_readiness") else "preview_evidence"
     old=item[field]
     new=updated[field]
-    required=set(old["source_blobs"])|COMMON
+    try:
+        required=required_paths(item,source)
+    except ValueError:
+        return None,"FTPS native-only implementation required"
     allowed={p for p in required if p.startswith(".github/workflows/")}
-    if field=="preview_evidence" or item["id"]=="sqlite":
-        required|={DYNAMIC,CALLER}
     if not required<=source.keys():return None,"missing required source path"
     pins={p:source[p] for p in sorted(required)}
     new["source_commit"]=sha
@@ -271,13 +292,15 @@ def main():
         roles=len(item["roles"])
         if not old:raise SystemExit("Missing historical evidence for "+item["id"])
         stale=sorted(p for p,v in old["source_blobs"].items() if source.get(p)!=v)
-        required=set(old["source_blobs"])|COMMON
+        try:
+            required=required_paths(item,source)
+        except ValueError:
+            required=set(old["source_blobs"])|COMMON
         workflows={p for p in required if p.startswith(".github/workflows/")}
-        if field=="preview_evidence" or item["id"]=="sqlite":
-            workflows|={DYNAMIC,CALLER}
         row={"id":item["id"],"roles":roles,"historical_status":item["role_status"],
              "current_status":current["role_status"],"historical_source_commit":old["source_commit"],"stale_pins":stale,
-             "required_workflows":sorted(workflows)}
+             "required_workflows":sorted(workflows),
+             "missing_required_paths":sorted(required-source.keys())}
         if api is None:
             row["result"]="stale" if stale else "historical_pins_match"
         else:

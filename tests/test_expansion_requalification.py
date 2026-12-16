@@ -98,6 +98,31 @@ class Qualification(unittest.TestCase):
         self.assertEqual(result["run_id"],4)
         self.assertTrue(api.searches[-1]["matched"])
 
+    def test_ftps_exact_native_replacement_requires_new_pin_and_all_markers(self):
+        workflow=".github/workflows/ftps-object-live.yml"
+        old={"source_blobs":{m.FTPS_RETIRED:"old",workflow:"old","shared":"old"},
+             "runs":[{"kind":"native_provider","run_id":1,"job_id":2,"log_marker":"PASS native"},
+                     {"kind":"hardened_server","run_id":1,"job_id":2,"log_markers":["PASS server"]}]}
+        p={"id":"ftp-ftps","roles":["b-in"],"role_status":{"b-in":"ready_scoped"},"scoped_readiness":old}
+        tree={k:"a"*40 for k in (set(old["source_blobs"])|m.COMMON)-{m.FTPS_RETIRED}}
+        tree[m.FTPS_NATIVE]="b"*40
+        class Exact:
+            def find(self,pins,allowed,markers=(),job_name=None):
+                if pins==tree and markers==["PASS native","PASS server"] and allowed=={workflow}:
+                    return {"run_id":10,"job_id":20,"conclusion":"success"}
+                return None
+        updated,reason=m.reconcile(p,tree,"a"*40,Exact())
+        self.assertIsNone(reason)
+        self.assertEqual(updated["scoped_readiness"]["source_blobs"],tree)
+        self.assertIn(m.FTPS_RETIRED,old["source_blobs"])
+        self.assertNotIn(m.FTPS_RETIRED,updated["scoped_readiness"]["source_blobs"])
+        for bad in ({k:v for k,v in tree.items() if k!=m.FTPS_NATIVE},
+                    {**tree,m.FTPS_RETIRED:"old"},
+                    {k:v for k,v in tree.items() if k!="shared"}):
+            self.assertIsNone(m.reconcile(p,bad,"a"*40,Exact())[0])
+        other={**p,"id":"another"}
+        self.assertIsNone(m.reconcile(other,tree,"a"*40,Exact())[0])
+
     def test_combined_job_must_supply_all_markers(self):
         old={"source_blobs":{"x":"old",".github/workflows/test.yml":"old"},
              "runs":[{"kind":"native_provider","run_id":1,"job_id":2,"log_marker":"PASS native"},

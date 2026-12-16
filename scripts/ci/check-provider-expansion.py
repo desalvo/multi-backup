@@ -58,7 +58,7 @@ def validate_scoped_ready(p,root=ROOT):
     # fixture and hardened API traceability, not only the common broker.
     network={
         "http":("https-object",["rust/plugins/http/src/adapter.rs","scripts/ci/https-object-fixture.py"]),
-        "ftp-ftps":("ftps-object",["rust/plugins/ftp-ftps/src/adapter.rs","rust/plugins/ftp-ftps/src/ftps_unique_helper.py","scripts/ci/ftps-object-fixture.py"]),
+        "ftp-ftps":("ftps-object",["rust/plugins/ftp-ftps/src/adapter.rs","rust/plugins/ftp-ftps/src/unique.rs","scripts/ci/ftps-object-fixture.py"]),
         "swift":("swift-object",["rust/plugins/swift/src/adapter.rs"]),
         "azure-blob":("azure-object",["rust/plugins/object-cloud-common/adapter.rs","scripts/ci/azure-object-setup.py"]),
         "removable":("media-object",["rust/plugins/removable/src/adapter.rs"]),
@@ -95,6 +95,10 @@ def validate_scoped_ready(p,root=ROOT):
                          ".github/workflows/native-archive-expansion-live.yml"})
     if p["id"]=="rsync":
         required.update({"rust/plugins/rsync/src/adapter.rs","scripts/ci/signed-admin-task-fixture.sh","scripts/ci/signed-admin-media-fixture.sh","scripts/ci/ssh-live-bidirectional-r206.sh",".github/workflows/ssh-live-bidirectional-r206.yml"})
+    if p["id"]=="ftp-ftps":
+        retired="rust/plugins/ftp-ftps/src/ftps_unique_helper.py"
+        if (root/retired).exists() or (root/retired).is_symlink() or isinstance(blobs,dict) and retired in blobs:
+            raise ValueError("FTPS scoped evidence requires native-only implementation")
     if p["id"] in network:
         fixture,extra=network[p["id"]]
         required.update({"scripts/ci/signed-admin-task-fixture.sh","scripts/ci/signed-admin-media-fixture.sh",

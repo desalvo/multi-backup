@@ -1774,3 +1774,8 @@ Fixed runner-dependent PBS certificate CN using deterministic local FQDN and no 
 ## r555 candidate — native FTPS acceptance and actionable evidence search
 
 - r553 FTPS 49853878896/job 153620253896 PASS: 4 unit tests, real TLS control/data, downgrade denial, all four unique concurrent roles, sentinel and independent readback, four hardened server routes and denial. Weekly security 49853880006 queued at initial review; B402 not yet confirmed absent. r554 targeted labs 49854498034/49854498232/49854498353/49854498006/49854498503 queued. Read-only reconciliation adds separate exact-source run/pin/pending/non-success/job/marker/unavailable counters and tests; no raw logs and no relaxed acceptance. Request adds exact r553/r554 SHAs; actual completed matching evidence required. EN/IT docs/RC_EVIDENCE_DIAGNOSTICS_R555.md. No product/lockfile changes, no promotion.
+
+
+## r556 candidate — exact native FTPS evidence pin migration
+
+- r555 reconciliation 49855113430/job 153624609150 seven tests PASS, 24/156 revalidated, 132 unresolved (38 native/server, 90 preview/matrix, 4 missing path); earlier 42/156 historical to prior pins. Missing path exclusively retired FTPS helper. Update reconciler and strict scoped validator to require native unique.rs for FTPS only, refuse retired helper, retain all other pins and exact successful native/hardened markers. Archive unchanged; regression for absent native, old helper present, unrelated missing pin. r553 FTPS 49853878896 PASS, eligible only if all required pins match; no promotion. r553 24 success/6 running/3 queued/2 cancelled/1 skipped at check; r554 labs and security pending. EN/IT docs/RC_FTPS_EVIDENCE_R556.md. No product/lockfile changes, merge, tag or release.
