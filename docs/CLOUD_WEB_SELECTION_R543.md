@@ -1,0 +1,13 @@
+# Local catalog selection interchange — r543 candidate
+
+## English
+
+The authenticated dashboard Cloud Drive section has a local catalog selection panel. Import a desktop-exported cloud discovery JSON and separately verified SHA-256 (exact bytes, up to 1 MiB plus transport newline). The browser uses Web Crypto, requires a secure context, and validates metadata schema, scope flags, identities and bounded folder/item counts. The catalog is only held in page memory; this feature performs no fetch, upload, persistent browser storage or filesystem operations. Existing dashboard network activity remains unchanged; use a trusted server and browser. Filter locally, select up to 32 nonempty files, and explicitly download a metadata-only selection JSON and display its exact SHA-256. Clear on input change, logout or pagehide. The downloaded file is not automatically private; move to an owner-private directory and chmod 0600.
+
+In the Linux desktop, perform the signed discovery and retain the exact matching catalog (digest includes all bytes). Import the selection file with its SHA-256 and explicitly confirm replacement of existing selection and per-file parameters. The desktop checks the exact catalog digest and each parent/ID/version/size tuple, rejects duplicates, ambiguity, extra fields or mount authorization. The browser does not produce a trusted content digest, configure profiles, create a mount, or grant access. Continue through existing pin-tree and mount confirmations. A rediscovery with different exact catalog bytes requires a new selection. The retired static gateway stays retired; capabilities now correctly report mount as local-desktop-only.
+
+## Italiano
+
+Nella dashboard autenticata Cloud Drive, importare il catalogo esportato dal desktop e lo SHA-256 verificato separatamente. Il file viene letto nel browser (Web Crypto, contesto sicuro), non inviato al server. Filtri e selezione di massimo 32 file non vuoti sono locali. Esportare esplicitamente il JSON dei soli metadati e il digest; spostare il file scaricato in directory privata con chmod 0600. Nessuna nuova chiamata di rete della funzione; le altre attività della dashboard sono invariate. Usare browser e server fidati.
+
+Nel desktop Linux mantenere il catalogo firmato corrente con gli stessi byte. Importare il JSON selezione privato con digest esatto e confermare la sostituzione dei file selezionati e dei loro parametri. Vengono ricontrollati cartella, ID, versione e dimensione; campi aggiuntivi, duplicati, digest diversi o autorizzazione mount sono rifiutati. Profili, reference indipendenti, hashing e mount restano separati. Nessun fallback statico, nessun accesso filesystem remoto. Test sintetici Node/Rust, collaudo browser reale e RAM/FUSE ancora necessari.

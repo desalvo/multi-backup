@@ -58,6 +58,20 @@ un filesystem locale resta assegnato soltanto alla replica che lo possiede.</p>
 <section id="cloud-drives">
 <div class="controls"><h2>Cloud Drive · explorer firmato</h2></div>
 <p class="muted">Apri i task explorer configurati nella sezione <a href="#dynamic-plugins">Plugin dinamici</a>. Sono disponibili esclusivamente metadati in sola lettura della cartella provisionata. Download, mount, upload, cancellazione e recupero ZIP64 tramite il gateway storico sono ritirati; nessun fallback.</p>
+<div class="cloud-recovery">
+<h3>Filesystem virtuale · selezione catalogo locale</h3>
+<p class="muted">Importa il catalogo esportato dal desktop Linux e il suo SHA-256 verificato separatamente. Il file viene letto nel browser, non caricato sul server. L'esportazione contiene soltanto la selezione di metadati; non autorizza download, hashing o mount. Usa una sessione e un server fidati, e proteggi il JSON scaricato.</p>
+<div class="controls"><label>Catalogo JSON locale <input type="file" id="local-catalog-file" accept=".json,application/json"></label>
+<label>SHA-256 catalogo <input type="text" id="local-catalog-sha" maxlength="64" autocomplete="off"></label>
+<button id="local-catalog-load" type="button">Verifica e apri localmente</button>
+<button id="local-catalog-clear" type="button">Cancella anteprima</button></div>
+<div class="controls"><label>Cartella <select id="local-catalog-folder"></select></label>
+<label>Filtro <input id="local-catalog-filter" type="search" maxlength="256"></label>
+<button id="local-catalog-prev" type="button" disabled>Precedente</button>
+<button id="local-catalog-next" type="button" disabled>Successiva</button></div>
+<p id="local-catalog-status" role="status"></p><div id="local-catalog-rows" class="cloud-files" role="region" aria-label="Catalogo locale"></div>
+<button id="local-catalog-export" type="button" disabled>Esporta selezione JSON per desktop</button>
+<p id="local-catalog-output" role="status" class="muted"></p></div>
 <div hidden aria-hidden="true"><div class="controls">
 <button id="cloud-refresh" type="button">Ricarica drive</button></div>
 <p class="muted">I cloud remoti sono configurati esclusivamente sul server. Download e navigazione sono disponibili in sola lettura; upload e cancellazione richiedono attivazione amministrativa e autorizzazione offline. La lista dei backup cifrati non equivale ad accesso ai loro contenuti in chiaro.</p>

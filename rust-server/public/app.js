@@ -990,3 +990,104 @@ document.getElementById("release-save").addEventListener("click",async()=>{
 });
 refreshReleaseNotice(true);
 setInterval(()=>refreshReleaseNotice(false),60000);
+
+/* r543 local-only catalog selection interchange. No network, storage or mount APIs. */
+function localCatalogDigest(s){return typeof s==="string"&&/^[a-f0-9]{64}$/.test(s);}
+function localCatalogToken(s){return typeof s==="string"&&s.length>0&&s.length<=256&&!/[\s\u0000-\u001f\u007f-\u009f]/u.test(s);}
+function localCatalogLabel(s){return typeof s==="string"&&s.length>0&&s.length<=1024&&!/[\u0000-\u001f\u007f-\u009f]/u.test(s);}
+function localCatalogRows(v){
+  if(v?.schema!==1||v.operation!=="cloud-discovery-v1"||!["google-drive","onedrive","dropbox","box"].includes(v.provider)||
+     !localCatalogToken(v.principal_id)||!localCatalogDigest(v.module_sha256)||
+     (v.provider==="onedrive"?!localCatalogToken(v.drive_id):v.drive_id!==null)||
+     v.content_hashes_verified!==false||v.remote_modified!==false||v.mount_authorized!==false||
+     !Array.isArray(v.folders)||v.folders.length<1||v.folders.length>32)throw Error("Catalogo metadata non valido");
+  const rows=[],folders=[],seen=new Set();
+  for(const f of v.folders){
+    if(!localCatalogToken(f?.id)||seen.has(f.id)||!localCatalogDigest(f.snapshot_sha256)||
+       !Number.isSafeInteger(f.excluded_unsupported)||f.excluded_unsupported<0||f.excluded_unsupported>4096||
+       !Array.isArray(f.items))throw Error("Cartella non valida");
+    seen.add(f.id);folders.push(f.id);const ids=new Set();
+    for(const i of f.items){
+      if(rows.length>=4096||!localCatalogLabel(i?.id)||ids.has(i.id)||!localCatalogLabel(i.name)||!["file","folder"].includes(i.kind))
+        throw Error("Elemento catalogo non valido");
+      ids.add(i.id);
+      if(i.kind==="file"&&(!localCatalogLabel(i.version)||!Number.isSafeInteger(i.bytes)||i.bytes<0))throw Error("Versione o dimensione non valida");
+      rows.push({parent_id:f.id,id:i.id,name:i.name,kind:i.kind,version:i.kind==="file"?i.version:null,
+        bytes:i.kind==="file"?i.bytes:null});
+    }
+  }
+  return {rows,folders,provider:v.provider};
+}
+function localCatalogSelection(model,sha,indices){
+  if(!localCatalogDigest(sha)||indices.size<1||indices.size>32)throw Error("Selezione non valida");
+  const items=[];
+  for(const index of [...indices].sort((a,b)=>a-b)){
+    const row=model.rows[index];
+    if(!row||row.kind!=="file"||!localCatalogToken(row.id)||!localCatalogToken(row.version)||
+       !Number.isSafeInteger(row.bytes)||row.bytes<=0)throw Error("File non selezionabile");
+    items.push({parent_id:row.parent_id,id:row.id,version:row.version,bytes:row.bytes});
+  }
+  return {schema:1,operation:"cloud-catalog-selection-v1",catalog_sha256:sha,mount_authorized:false,items};
+}
+async function localCatalogHash(bytes){
+  if(!globalThis.crypto?.subtle)throw Error("HTTPS e Web Crypto necessari");
+  return [...new Uint8Array(await crypto.subtle.digest("SHA-256",bytes))].map(n=>n.toString(16).padStart(2,"0")).join("");
+}
+function initLocalCatalog(){
+  const get=id=>document.getElementById("local-catalog-"+id);
+  const input=get("file"),expected=get("sha"),status=get("status"),list=get("rows"),folder=get("folder"),
+    filter=get("filter"),prev=get("prev"),next=get("next"),exportBtn=get("export"),out=get("output");
+  let model=null,sha="",page=0,generation=0;const selected=new Set();
+  function clear(){
+    generation++;model=null;sha="";page=0;selected.clear();list.replaceChildren();folder.replaceChildren();
+    out.textContent="";status.textContent="Nessun catalogo caricato";exportBtn.disabled=true;prev.disabled=true;next.disabled=true;
+  }
+  function render(){
+    list.replaceChildren();if(!model)return;
+    const q=filter.value.toLowerCase(),f=folder.value;
+    const matches=model.rows.map((r,i)=>({r,i})).filter(({r})=>(!f||r.parent_id===f)&&
+      (!q||r.name.toLowerCase().includes(q)||r.id.toLowerCase().includes(q)));
+    const pages=Math.max(1,Math.ceil(matches.length/100));page=Math.min(page,pages-1);
+    status.textContent=model.provider+" · "+matches.length+" risultati · pagina "+(page+1)+"/"+pages+" · "+selected.size+"/32 file selezionati";
+    prev.disabled=page===0;next.disabled=page+1>=pages;exportBtn.disabled=selected.size===0;
+    for(const {r,i} of matches.slice(page*100,(page+1)*100)){
+      const row=el("div",undefined,"cloud-entry"),box=document.createElement("input");box.type="checkbox";
+      box.checked=selected.has(i);box.disabled=r.kind!=="file"||!localCatalogToken(r.id)||!localCatalogToken(r.version)||
+        !(r.bytes>0)||(!box.checked&&selected.size>=32);
+      box.setAttribute("aria-label","Seleziona "+r.name);
+      box.addEventListener("change",()=>{if(box.checked&&selected.size<32)selected.add(i);else selected.delete(i);out.textContent="";render();});
+      row.append(box,el("span",r.kind+" · "+r.name),el("small",r.id+(r.kind==="file"?" · "+r.bytes+" byte":"")));list.append(row);
+    }
+  }
+  input.addEventListener("change",clear);expected.addEventListener("input",clear);
+  get("clear").addEventListener("click",()=>{clear();input.value="";expected.value="";filter.value="";});
+  get("load").addEventListener("click",async()=>{
+    clear();const run=generation,file=input.files?.[0],pin=expected.value.trim();
+    if(!file||file.size<1||file.size>1048577||!localCatalogDigest(pin)){status.textContent="Catalogo JSON ≤ 1 MiB + newline e SHA-256 esatto richiesti";return;}
+    try{
+      const bytes=await file.arrayBuffer();if(bytes.byteLength!==file.size)throw Error("Dimensione cambiata");
+      const actual=await localCatalogHash(bytes);if(actual!==pin)throw Error("SHA-256 non corrispondente");
+      const parsed=localCatalogRows(JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes)));
+      if(run!==generation)return;
+      model=parsed;sha=actual;const all=el("option","Tutte le cartelle");all.value="";folder.append(all);
+      for(const id of model.folders){const o=el("option",id);o.value=id;folder.append(o);}
+      render();
+    }catch(_){if(run===generation)status.textContent="Catalogo rifiutato: formato, digest o Web Crypto non validi";}
+  });
+  folder.addEventListener("change",()=>{page=0;render();});filter.addEventListener("input",()=>{page=0;render();});
+  prev.addEventListener("click",()=>{page=Math.max(0,page-1);render();});next.addEventListener("click",()=>{page++;render();});
+  exportBtn.addEventListener("click",async()=>{
+    if(!model)return;const run=generation;
+    try{
+      const bytes=new TextEncoder().encode(JSON.stringify(localCatalogSelection(model,sha,selected)));
+      const hash=await localCatalogHash(bytes);
+      if(run!==generation||!model)return;
+      const link=document.createElement("a");const url=URL.createObjectURL(new Blob([bytes],{type:"application/json"}));
+      link.href=url;link.download="cloud-catalog-selection.json";document.body.append(link);link.click();link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+      out.textContent="SHA-256 selezione: "+hash+" · Copiare in directory privata, chmod 0600, importare nel desktop. Nessuna autorizzazione al mount.";
+    }catch(_){out.textContent="Esportazione locale non riuscita";}
+  });
+  clear();window.addEventListener("pagehide",clear);document.getElementById("logout").addEventListener("click",clear);
+}
+initLocalCatalog();

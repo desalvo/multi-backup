@@ -89,7 +89,7 @@ pub async fn remotes(State(state):State<AppState>,headers:HeaderMap)
     ->Result<Json<Value>,ApiError>{
     can_read(&state,&headers).await?;
     Ok(Json(json!({"providers":[],"write_enabled":false,"delete_enabled":false,
-        "mount_is_local_desktop_only":false,"cloud_recovery_enabled":false,
+        "mount_is_local_desktop_only":true,"cloud_recovery_enabled":false,
         "static_gateway_retired":true,"signed_tasks_required":true})))
 }
 pub async fn list(State(state):State<AppState>,headers:HeaderMap,

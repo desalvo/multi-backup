@@ -604,6 +604,32 @@ impl PlanBuilder{
         None
     }
 }
+fn selection_indices(v:&serde_json::Value,r:&DiscoverySummary)->Result<Vec<usize>>{
+    if !v.as_object().is_some_and(|o|o.len()==5&&o.keys().all(|k|matches!(k.as_str(),"schema"|"operation"|"catalog_sha256"|"mount_authorized"|"items")))||
+        v["schema"]!=1||v["operation"]!="cloud-catalog-selection-v1"||v["catalog_sha256"]!=r.sha||v["mount_authorized"]!=false{
+        return Err("Selezione non vincolata al catalogo corrente, oppure formato non ammesso".into());
+    }
+    let items=v["items"].as_array().filter(|a|!a.is_empty()&&a.len()<=32).ok_or("Selezionare da 1 a 32 file")?;
+    let mut indices=std::collections::BTreeSet::new();
+    for item in items{
+        if !item.as_object().is_some_and(|o|o.len()==4&&o.keys().all(|k|matches!(k.as_str(),"parent_id"|"id"|"version"|"bytes"))){
+            return Err("Campi di selezione non ammessi".into());
+        }
+        let parent=item["parent_id"].as_str().filter(|s|plan_token(s)).ok_or("Cartella non valida")?;
+        let id=item["id"].as_str().filter(|s|plan_token(s)).ok_or("ID non valido")?;
+        let version=item["version"].as_str().filter(|s|plan_token(s)).ok_or("Versione non valida")?;
+        let bytes=item["bytes"].as_u64().filter(|n|*n>0).ok_or("Dimensione non valida")?;
+        let mut matches=r.rows.iter().enumerate().filter(|(_,row)|row.kind=="file"&&
+            r.folder_ids.get(row.folder).is_some_and(|s|s==parent)&&row.id==id&&row.version.as_deref()==Some(version)&&row.bytes==Some(bytes));
+        let (i,_)=matches.next().ok_or("File non presente nel catalogo corrente")?;
+        if matches.next().is_some()||!indices.insert(i){return Err("Selezione duplicata o ambigua".into());}
+    }
+    Ok(indices.into_iter().collect())
+}
+fn import_selection(path:&str,sha:&str,r:&DiscoverySummary)->Result<Vec<usize>>{
+    let value=private_json(path,sha,128*1024)?;
+    selection_indices(&value,r)
+}
 fn catalog_sha(raw:&[u8])->String{format!("{:x}",Sha256::digest(raw))}
 fn same_dir(a:&fs::Metadata,b:&fs::Metadata)->bool{a.dev()==b.dev()&&a.ino()==b.ino()&&b.is_dir()}
 fn export_catalog(destination:&str,raw:&[u8],sha:&str)->Result<()>{
@@ -976,7 +1002,7 @@ pub struct Panel{
     discovery_path:String,discovery_sha:String,discovery_reviewed:Option<DiscoveryReview>,discovery_confirmed:bool,
     discovery_running:bool,discovery_result:Option<DiscoverySummary>,
     catalog_destination:String,catalog_confirmed:bool,catalog_folder:Option<usize>,catalog_query:String,catalog_page:usize,
-    builder:PlanBuilder,local_running:bool,cache_inspect_path:String,cache_usage:Option<CacheUsage>,telemetry:Option<(MountTelemetry,Instant)>,
+    builder:PlanBuilder,selection_path:String,selection_sha:String,selection_confirmed:bool,local_running:bool,cache_inspect_path:String,cache_usage:Option<CacheUsage>,telemetry:Option<(MountTelemetry,Instant)>,
     tree_plan:String,tree_plan_sha:String,tree_pin:bool,tree_reviewed:Option<TreeReview>,tree_confirmed:bool,
     tree_running:bool,tree_output:Option<TreeOutput>,tree_destination:String,tree_export_confirmed:bool,tree_saved:Option<(String,String)>,
 }
@@ -987,7 +1013,8 @@ impl Panel{
     pub fn local_operation(&self)->bool{self.local_running}
     fn clear_tree_output(&mut self){self.tree_output=None;self.tree_destination.clear();self.tree_export_confirmed=false;self.tree_saved=None;}
     fn clear_catalog(&mut self){self.discovery_result=None;self.catalog_destination.clear();self.catalog_confirmed=false;
-        self.catalog_folder=None;self.catalog_query.clear();self.catalog_page=0;self.builder=PlanBuilder::default();}
+        self.catalog_folder=None;self.catalog_query.clear();self.catalog_page=0;self.builder=PlanBuilder::default();
+        self.selection_path.clear();self.selection_sha.clear();self.selection_confirmed=false;}
     pub fn stop(&mut self){
         if !self.stop_requested{if let Some(tx)=&self.stop{let _=tx.send(());self.stop_requested=true;self.status=if self.local_running{"Annullamento operazione locale richiesto; eventuale creazione già iniziata può restare…"}else if self.tree_running{"Annullamento preparazione albero richiesto…"}else if self.discovery_running{"Annullamento discovery richiesto…"}else{"Smontaggio richiesto; attesa del coordinatore…"}.into();}}
     }
@@ -1185,6 +1212,28 @@ impl Panel{
                         Ok(())=>{self.builder.catalog=self.catalog_destination.clone();self.builder.invalidate();format!("Catalogo esportato e verificato. SHA-256: {}",r.sha)},
                         Err(e)=>e,
                     };
+                }
+            });
+            ui.separator();ui.label("Importa selezione dalla dashboard web (solo metadati)");
+            ui.add_enabled_ui(unlocked&&!busy&&self.rx.is_none(),|ui|{
+                ui.small("La selezione deve riferirsi al catalogo corrente. Copiare il JSON in un file privato (0600), verificare il digest e confermare la sostituzione delle selezioni e dei relativi parametri.");
+                ui.label("Percorso assoluto JSON selezione:");
+                let mut changed=ui.text_edit_singleline(&mut self.selection_path).changed();
+                ui.label("SHA-256 esatto del JSON selezione:");
+                changed|=ui.text_edit_singleline(&mut self.selection_sha).changed();
+                if changed{self.selection_confirmed=false;}
+                ui.checkbox(&mut self.selection_confirmed,"Confermo sostituzione della selezione, senza autorizzazione al mount");
+                if ui.add_enabled(self.selection_confirmed&&plan_path(&self.selection_path)&&digest(&self.selection_sha),
+                    egui::Button::new("Importa selezione verificata")).clicked(){
+                    self.selection_confirmed=false;
+                    match import_selection(&self.selection_path,&self.selection_sha,r){
+                        Ok(indices)=>{
+                            self.builder.selected.clear();self.builder.invalidate();
+                            for i in indices{self.builder.toggle(i,&r.rows[i]);}
+                            self.status=format!("{} file selezionati; profili, reference e autorizzazioni devono essere predisposti separatamente.",self.builder.selected.len());
+                        },
+                        Err(e)=>self.status=e,
+                    }
                 }
             });
             let built=ui.add_enabled_ui(unlocked&&!busy&&self.rx.is_none(),|ui|self.builder.ui(ui,r,&mut self.status)).inner;
@@ -1416,6 +1465,22 @@ mod tests{
         assert_eq!(fs::read(path.join("existing")).unwrap(),b"do not delete");
         let link=root.join("link");std::os::unix::fs::symlink(&path,&link).unwrap();
         assert!(create_cache(link.to_str().unwrap(),|_|Ok(())).is_err());
+    }
+    #[test]fn web_selection_matches_current_catalog_and_never_grants_mount(){
+        let r=DiscoverySummary{folders:1,items:1,excluded:0,folder_ids:vec!["parent".into()],
+            rows:vec![CatalogRow{folder:0,kind:"file".into(),name:"file".into(),id:"object".into(),version:Some("v1".into()),bytes:Some(7)}],
+            raw:Zeroizing::new(vec![]),sha:"a".repeat(64)};
+        let mut v=serde_json::json!({"schema":1,"operation":"cloud-catalog-selection-v1","catalog_sha256":r.sha,
+            "mount_authorized":false,"items":[{"parent_id":"parent","id":"object","version":"v1","bytes":7}]});
+        assert_eq!(selection_indices(&v,&r).unwrap(),vec![0]);
+        v["items"][0]["bytes"]=8.into();assert!(selection_indices(&v,&r).is_err());
+        v["items"][0]["bytes"]=7.into();v["items"][0]["path"]="/private".into();assert!(selection_indices(&v,&r).is_err());
+        v["items"][0].as_object_mut().unwrap().remove("path");
+        v["mount_authorized"]=true.into();assert!(selection_indices(&v,&r).is_err());
+        v["mount_authorized"]=false.into();v["catalog_sha256"]="b".repeat(64).into();assert!(selection_indices(&v,&r).is_err());
+        v["catalog_sha256"]=r.sha.clone().into();
+        let item=v["items"][0].clone();v["items"].as_array_mut().unwrap().push(item);
+        assert!(selection_indices(&v,&r).is_err());
     }
     #[test]fn guided_plan_preserves_catalog_identity_and_rejects_aliases(){
         let b=Bundle{bin:"/usr/bin".into(),pins:BTreeMap::from([(NAMES[1].into(),"f".repeat(64))])};

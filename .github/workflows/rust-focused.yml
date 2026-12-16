@@ -106,7 +106,9 @@ jobs:
       - name: Install disposable PostgreSQL fixture dependencies
         run: sudo apt-get update -qq && sudo apt-get install -y postgresql-16 openssl age
       - name: Validate browser script syntax
-        run: node --check rust-server/public/app.js
+        run: |
+          node --check rust-server/public/app.js
+          node rust-server/tests/local-catalog.cjs
       - name: Compile/test server identity, mount and notifications
         run: cargo test --locked --manifest-path rust-server/Cargo.toml --all-targets
       - name: Genuine PostgreSQL replication, offline reconciliation and replacement
