@@ -713,6 +713,23 @@ fn discovery_receipt(r:&DiscoveryReview,raw:&[u8])->Result<DiscoverySummary>{
     }
     Ok(result)
 }
+fn reopen_catalog(plan:&str,plan_sha:&str,path:&str,sha:&str)->Result<DiscoverySummary>{
+    let review=discovery_review(plan,plan_sha)?;
+    if !plan_path(path)||!digest(sha)||Path::new(path)==review.manifest{
+        return Err("Catalogo privato distinto dal piano e SHA-256 esatto richiesti".into());
+    }
+    let p=Path::new(path);
+    if p.canonicalize().map_err(|_|"Catalogo non disponibile")?!=p{return Err("Catalogo non canonico".into());}
+    let raw=Zeroizing::new(multi_backup_core::protected_config::read_owner_only(p,1024*1024+1)
+        .map_err(|_|"Catalogo privato non disponibile")?);
+    reopen_catalog_value(&review,&raw,sha)
+}
+fn reopen_catalog_value(review:&DiscoveryReview,raw:&[u8],sha:&str)->Result<DiscoverySummary>{
+    if !digest(sha)||catalog_sha(raw)!=sha{return Err("SHA-256 del catalogo salvato non corrispondente".into());}
+    // An operator-pinned local snapshot, not a fresh provider receipt.
+    // The existing receipt parser rechecks scope and every bounded item.
+    discovery_receipt(review,raw)
+}
 fn launch_discovery(r:DiscoveryReview,stop:Receiver<()>)->Result<DiscoverySummary>{
     if discovery_review(r.manifest.to_str().ok_or("Manifest discovery non valido")?,&r.sha)?!=r{
         return Err("Manifest discovery cambiato".into());
@@ -871,7 +888,7 @@ fn launch_tree(r:TreeReview,stop:Receiver<()>)->Result<TreeOutput>{
     tree_output(&r,raw)
 }
 enum Event{Reviewed(Result<Review>),DiscoveryReviewed(Result<DiscoveryReview>),DiscoveryFinished(Result<DiscoverySummary>),
-    TreeReviewed(Result<TreeReview>),TreeFinished(Result<TreeOutput>),
+    TreeReviewed(Result<TreeReview>),TreeFinished(Result<TreeOutput>),CatalogReopened(String,Result<DiscoverySummary>),
     Provisioned(usize,Result<Option<String>>),CacheInspected(Result<CacheUsage>),MountpointChecked(Result<()>),
     Mounted,Telemetry(MountTelemetry),Stopping,Finished(Result<String>)}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
@@ -1002,6 +1019,7 @@ pub struct Panel{
     discovery_path:String,discovery_sha:String,discovery_reviewed:Option<DiscoveryReview>,discovery_confirmed:bool,
     discovery_running:bool,discovery_result:Option<DiscoverySummary>,
     catalog_destination:String,catalog_confirmed:bool,catalog_folder:Option<usize>,catalog_query:String,catalog_page:usize,
+    reopen_path:String,reopen_sha:String,reopen_confirmed:bool,catalog_reopened:bool,
     builder:PlanBuilder,selection_path:String,selection_sha:String,selection_confirmed:bool,local_running:bool,cache_inspect_path:String,cache_usage:Option<CacheUsage>,telemetry:Option<(MountTelemetry,Instant)>,
     tree_plan:String,tree_plan_sha:String,tree_pin:bool,tree_reviewed:Option<TreeReview>,tree_confirmed:bool,
     tree_running:bool,tree_output:Option<TreeOutput>,tree_destination:String,tree_export_confirmed:bool,tree_saved:Option<(String,String)>,
@@ -1014,7 +1032,8 @@ impl Panel{
     fn clear_tree_output(&mut self){self.tree_output=None;self.tree_destination.clear();self.tree_export_confirmed=false;self.tree_saved=None;}
     fn clear_catalog(&mut self){self.discovery_result=None;self.catalog_destination.clear();self.catalog_confirmed=false;
         self.catalog_folder=None;self.catalog_query.clear();self.catalog_page=0;self.builder=PlanBuilder::default();
-        self.selection_path.clear();self.selection_sha.clear();self.selection_confirmed=false;}
+        self.selection_path.clear();self.selection_sha.clear();self.selection_confirmed=false;
+        self.reopen_path.clear();self.reopen_sha.clear();self.reopen_confirmed=false;self.catalog_reopened=false;}
     pub fn stop(&mut self){
         if !self.stop_requested{if let Some(tx)=&self.stop{let _=tx.send(());self.stop_requested=true;self.status=if self.local_running{"Annullamento operazione locale richiesto; eventuale creazione già iniziata può restare…"}else if self.tree_running{"Annullamento preparazione albero richiesto…"}else if self.discovery_running{"Annullamento discovery richiesto…"}else{"Smontaggio richiesto; attesa del coordinatore…"}.into();}}
     }
@@ -1042,6 +1061,21 @@ impl Panel{
                         Ok(r) if unlocked&&!self.stop_requested=>{self.discovery_result=Some(r);self.status="Discovery completata: solo metadata, nessun mount autorizzato.".into();},
                         Ok(_)=>self.status="Discovery annullata.".into(),Err(e)=>self.status=e,
                     }
+                    finished=true;break;
+                },
+                Ok(Event::CatalogReopened(path,result))=>{
+                    if unlocked&&!self.stop_requested{
+                        match result{
+                            Ok(r)=>{
+                                self.clear_catalog();self.discovery_reviewed=None;self.discovery_confirmed=false;
+                                self.tree_reviewed=None;self.tree_confirmed=false;self.tree_plan.clear();self.tree_plan_sha.clear();self.clear_tree_output();
+                                self.reviewed=None;self.confirmed=false;self.manifest.clear();self.sha.clear();
+                                self.builder.catalog=path;self.discovery_result=Some(r);self.catalog_reopened=true;
+                                self.status="Catalogo storico riaperto offline: scope e digest verificati; freschezza non verificata, nessun mount autorizzato.".into();
+                            },
+                            Err(e)=>self.status=e,
+                        }
+                    }else{self.status="Riapertura catalogo annullata.".into();}
                     finished=true;break;
                 },
                 Ok(Event::TreeReviewed(result))=>{
@@ -1158,10 +1192,30 @@ impl Panel{
                     thread::spawn(move||{let result=launch_discovery(r,signal);let _=tx.send(Event::DiscoveryFinished(result));});
                 }
             }
+            ui.separator();ui.label("Riapri catalogo storico esportato (offline)");
+            ui.small("Richiede il piano discovery originale con digest esatto e il digest del catalogo registrato indipendentemente. Nessuna verifica della freschezza remota; non riapre un mount.");
+            ui.label("Percorso assoluto catalogo JSON privato:");
+            let mut changed=ui.text_edit_singleline(&mut self.reopen_path).changed();
+            ui.label("SHA-256 esatto del catalogo salvato:");
+            changed|=ui.text_edit_singleline(&mut self.reopen_sha).changed();
+            if changed{self.reopen_confirmed=false;}
+            ui.checkbox(&mut self.reopen_confirmed,"Confermo sostituzione del catalogo e delle selezioni; accetto metadati storici non aggiornati");
+            if ui.add_enabled(self.reopen_confirmed&&self.rx.is_none()&&plan_path(&self.reopen_path)&&digest(&self.reopen_sha)&&
+                safe_path(&self.discovery_path)&&digest(&self.discovery_sha),egui::Button::new("Riapri catalogo offline")).clicked(){
+                self.reopen_confirmed=false;self.discovery_confirmed=false;
+                let plan=self.discovery_path.clone();let plan_sha=self.discovery_sha.clone();
+                let path=self.reopen_path.clone();let sha=self.reopen_sha.clone();
+                let (tx,rx)=mpsc::channel();let (stop,signal)=mpsc::channel();
+                self.rx=Some(rx);self.stop=Some(stop);self.local_running=true;self.started=Some(Instant::now());
+                self.status="Verifica catalogo storico in corso…".into();
+                thread::spawn(move||{let result=cancellation(&signal).and_then(|_|reopen_catalog(&plan,&plan_sha,&path,&sha));
+                    let _=tx.send(Event::CatalogReopened(path,result));});
+            }
         });
         if let Some(r)=&self.discovery_result{
             ui.label(format!("{} cartelle · {} elementi · {} esclusi",r.folders,r.items,r.excluded));
-            ui.small("Catalogo locale dei metadata già verificati. La navigazione non esegue richieste remote.");
+            if self.catalog_reopened{ui.small("Snapshot storico: identità e digest locale verificati, freschezza non verificata. La navigazione non esegue richieste remote.");}
+            else{ui.small("Catalogo locale dei metadata già verificati. La navigazione non esegue richieste remote.");}
             let previous=self.catalog_folder;
             egui::ComboBox::from_id_salt("cloud-catalog-folder").selected_text(
                 self.catalog_folder.map(|i|format!("Cartella {}: {}",i+1,r.folder_ids[i])).unwrap_or_else(||"Tutte le cartelle".into())
@@ -1465,6 +1519,34 @@ mod tests{
         assert_eq!(fs::read(path.join("existing")).unwrap(),b"do not delete");
         let link=root.join("link");std::os::unix::fs::symlink(&path,&link).unwrap();
         assert!(create_cache(link.to_str().unwrap(),|_|Ok(())).is_err());
+    }
+    #[test]fn reopened_catalog_is_bound_to_original_review_and_exact_bytes(){
+        let review=DiscoveryReview{manifest:"/private/discovery.json".into(),sha:"a".repeat(64),provider:"box".into(),
+            principal:"12".into(),drive:serde_json::Value::Null,module:"b".repeat(64),folders:vec!["34".into()],seconds:60};
+        let mut v=serde_json::json!({"schema":1,"operation":"cloud-discovery-v1","provider":"box","principal_id":"12",
+            "drive_id":null,"module_sha256":"b".repeat(64),"content_hashes_verified":false,"remote_modified":false,
+            "mount_authorized":false,"folders":[{"id":"34","snapshot_sha256":"c".repeat(64),"excluded_unsupported":0,
+                "items":[{"kind":"file","id":"56","version":"v1","name":"report","bytes":7}]}]});
+        let mut raw=serde_json::to_vec(&v).unwrap();raw.push(b'\n');
+        let sha=catalog_sha(&raw);
+        let r=reopen_catalog_value(&review,&raw,&sha).unwrap();
+        assert_eq!(r.sha,sha);assert_eq!(r.raw.as_slice(),raw.as_slice());
+        assert_eq!(r.rows[0].id,"56");
+        raw.pop();assert!(reopen_catalog_value(&review,&raw,&sha).is_err());
+        v["principal_id"]="other".into();let raw=serde_json::to_vec(&v).unwrap();
+        assert!(reopen_catalog_value(&review,&raw,&catalog_sha(&raw)).is_err());
+        v["principal_id"]="12".into();v["mount_authorized"]=true.into();
+        let raw=serde_json::to_vec(&v).unwrap();
+        assert!(reopen_catalog_value(&review,&raw,&catalog_sha(&raw)).is_err());
+    }
+    #[test]fn reopening_after_vault_lock_cannot_restore_catalog(){
+        let ctx=egui::Context::default();let mut p=Panel::default();
+        let (tx,rx)=mpsc::channel();let (stop,signal)=mpsc::channel();
+        p.rx=Some(rx);p.stop=Some(stop);p.local_running=true;
+        p.tick(&ctx,false);assert!(signal.try_recv().is_ok());
+        let r=DiscoverySummary{folders:0,items:0,excluded:0,rows:vec![],folder_ids:vec![],raw:Zeroizing::new(vec![]),sha:"a".repeat(64)};
+        tx.send(Event::CatalogReopened("/private/catalog.json".into(),Ok(r))).unwrap();
+        p.tick(&ctx,true);assert!(p.discovery_result.is_none()&&!p.catalog_reopened&&!p.running());
     }
     #[test]fn web_selection_matches_current_catalog_and_never_grants_mount(){
         let r=DiscoverySummary{folders:1,items:1,excluded:0,folder_ids:vec!["parent".into()],

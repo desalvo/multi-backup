@@ -1037,9 +1037,9 @@ function initLocalCatalog(){
   const get=id=>document.getElementById("local-catalog-"+id);
   const input=get("file"),expected=get("sha"),status=get("status"),list=get("rows"),folder=get("folder"),
     filter=get("filter"),prev=get("prev"),next=get("next"),exportBtn=get("export"),out=get("output");
-  let model=null,sha="",page=0,generation=0;const selected=new Set();
+  let model=null,sha="",page=0,generation=0,selectionRevision=0;const selected=new Set();
   function clear(){
-    generation++;model=null;sha="";page=0;selected.clear();list.replaceChildren();folder.replaceChildren();
+    generation++;selectionRevision++;model=null;sha="";page=0;selected.clear();list.replaceChildren();folder.replaceChildren();
     out.textContent="";status.textContent="Nessun catalogo caricato";exportBtn.disabled=true;prev.disabled=true;next.disabled=true;
   }
   function render(){
@@ -1055,7 +1055,7 @@ function initLocalCatalog(){
       box.checked=selected.has(i);box.disabled=r.kind!=="file"||!localCatalogToken(r.id)||!localCatalogToken(r.version)||
         !(r.bytes>0)||(!box.checked&&selected.size>=32);
       box.setAttribute("aria-label","Seleziona "+r.name);
-      box.addEventListener("change",()=>{if(box.checked&&selected.size<32)selected.add(i);else selected.delete(i);out.textContent="";render();});
+      box.addEventListener("change",()=>{if(box.checked&&selected.size<32)selected.add(i);else selected.delete(i);selectionRevision++;out.textContent="";render();});
       row.append(box,el("span",r.kind+" · "+r.name),el("small",r.id+(r.kind==="file"?" · "+r.bytes+" byte":"")));list.append(row);
     }
   }
@@ -1077,17 +1077,18 @@ function initLocalCatalog(){
   folder.addEventListener("change",()=>{page=0;render();});filter.addEventListener("input",()=>{page=0;render();});
   prev.addEventListener("click",()=>{page=Math.max(0,page-1);render();});next.addEventListener("click",()=>{page++;render();});
   exportBtn.addEventListener("click",async()=>{
-    if(!model)return;const run=generation;
+    if(!model)return;const run=generation,revision=selectionRevision;
     try{
       const bytes=new TextEncoder().encode(JSON.stringify(localCatalogSelection(model,sha,selected)));
       const hash=await localCatalogHash(bytes);
-      if(run!==generation||!model)return;
+      if(run!==generation||revision!==selectionRevision||!model)return;
       const link=document.createElement("a");const url=URL.createObjectURL(new Blob([bytes],{type:"application/json"}));
       link.href=url;link.download="cloud-catalog-selection.json";document.body.append(link);link.click();link.remove();
       setTimeout(()=>URL.revokeObjectURL(url),1000);
       out.textContent="SHA-256 selezione: "+hash+" · Copiare in directory privata, chmod 0600, importare nel desktop. Nessuna autorizzazione al mount.";
     }catch(_){out.textContent="Esportazione locale non riuscita";}
   });
-  clear();window.addEventListener("pagehide",clear);document.getElementById("logout").addEventListener("click",clear);
+  const forget=()=>{clear();input.value="";expected.value="";filter.value="";};
+  clear();window.addEventListener("pagehide",forget);document.getElementById("logout").addEventListener("click",forget);
 }
 initLocalCatalog();
