@@ -92,11 +92,14 @@ echo 'PASS genuine explicit FTPS TLS control and data, B-In/R-In, plaintext FTP 
 
 # Explicit FTPS STOU uses a server-created unique filename, not a fixed STOR.
 profile "$TLS" archive-fixture.age writer upload
+profile "$PLAIN" archive-fixture.age writer plain-upload
 profile "$TLS" archive-fixture.age credential forbidden-write
 CONF="NEW-FTPS-UNIQUE:127.0.0.1:$TLS:/:archive-fixture.age"
 upload(){
  task b-out "$(jq -n --arg profile "$W/$1.json" --arg archive "$W/source.age" --arg identity "$2" --argjson bytes "$CBYTES" --arg sha "$CSHA" --arg confirm "$3" '{profile:$profile,archive:$archive,identity:$identity,bytes:$bytes,sha256:$sha,confirm:$confirm}')"
 }
+PCONF="NEW-FTPS-UNIQUE:127.0.0.1:$PLAIN:/:archive-fixture.age"
+if upload plain-upload "$W/identity" "$PCONF" >/dev/null 2>&1;then echo 'FAIL plaintext unique output';exit 1;fi
 if upload forbidden-write "$W/identity" "$CONF" >/dev/null 2>&1;then echo 'FAIL readonly account';exit 1;fi
 if upload upload "$W/wrong-key" "$CONF" >/dev/null 2>&1;then echo 'FAIL wrong key';exit 1;fi
 if upload upload "$W/identity" WRONG >/dev/null 2>&1;then echo 'FAIL wrong confirmation';exit 1;fi

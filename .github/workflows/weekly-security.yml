@@ -19,6 +19,7 @@ on:
       - 'scripts/ci/summarize-bandit-audit.py'
       - 'tests/test_bandit_audit_summary.py'
       - 'rust/plugins/libvirt/src/inspect.py'
+      - 'rust/plugins/ftp-ftps/**'
       - 'scripts/ci/inspect-provider-write-journal.py'
       - '**/Cargo.lock'
       - '**/Cargo.toml'

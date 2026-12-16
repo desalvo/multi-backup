@@ -1,5 +1,6 @@
 //! Signed independent explicit FTPS provider. No plaintext FTP downgrade.
 mod adapter;
+mod unique;
 pub use multi_backup_core::{cloud_drive,execution_policy,https_object,protected_config,plugin_diagnostics};
 use serde::Deserialize;
 use std::path::PathBuf;

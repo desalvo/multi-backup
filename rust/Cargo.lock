@@ -930,9 +930,12 @@ dependencies = [
 name = "multi-backup-plugin-ftp-ftps"
 version = "0.1.0"
 dependencies = [
+ "hex",
  "multi-backup-core",
+ "rustls",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "url",
  "zeroize",

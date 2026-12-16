@@ -89,7 +89,6 @@ pub fn read(p:Profile,bytes:u64,sha:&str,dest:&Path,recipient:Option<&str>,ident
     fs::hard_link(&local,dest)?;Ok(receipt)
 }
 
-const UNIQUE_HELPER:&str=include_str!("ftps_unique_helper.py");
 pub fn write(p:Profile,archive:&Path,identity:&Path,bytes:u64,sha:&str,confirm:&str,restore:bool,rate:Option<u64>)->Result<Value>{
     let u=p.check()?;
     if p.mode!="explicit"||!cfg!(target_os="linux")||bytes==0||bytes>if restore{8*1024*1024}else{16*1024*1024}{
@@ -115,25 +114,7 @@ pub fn write(p:Profile,archive:&Path,identity:&Path,bytes:u64,sha:&str,confirm:&
        c.password.is_empty()||c.password.len()>512||!c.password.bytes().all(|b|(32..=126).contains(&b)){
         return Err("Invalid private FTPS credential".into())
     }
-    #[derive(serde::Serialize)]
-    struct Request<'a>{host:&'a str,port:u16,directory:&'a str,prefix:&'a str,username:&'a str,password:&'a str,bytes:u64,sha256:&'a str,rate:Option<u64>}
-    let request=Zeroizing::new(serde_json::to_vec(&Request{host,port,directory,prefix,username:&c.username,password:&c.password,bytes,sha256:&sha,rate})?);
-    let mut child=Command::new("/usr/bin/python3").args(["-I","-c",UNIQUE_HELPER])
-        .env_remove("SSL_CERT_FILE").env_remove("SSL_CERT_DIR").env_remove("SSLKEYLOGFILE")
-        .env_remove("LD_PRELOAD").env_remove("LD_LIBRARY_PATH").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
-    let sent=(||->Result<()>{
-        let mut pipe=child.stdin.take().ok_or("Missing FTPS helper pipe")?;
-        pipe.write_all(&request)?;pipe.write_all(b"\n")?;pipe.write_all(data.as_slice())?;Ok(())
-    })();
-    if sent.is_err(){let _=child.kill();let _=child.wait();sent?;}
-    let mut response=Vec::new();
-    let received=child.stdout.take().ok_or("Missing FTPS receipt")?.take(4097).read_to_end(&mut response);
-    if received.is_err()||response.len()>4096{let _=child.kill();}
-    let status=child.wait()?;received?;
-    if !status.success()||response.len()>4096{return Err("FTPS STOU unique write refused or unconfirmed; never retry blindly".into())}
-    let receipt:Value=serde_json::from_slice(&response)?;
-    let name=receipt["name"].as_str().filter(|n|path_part(n)&&n.starts_with(prefix)&&*n!=prefix).ok_or("Invalid unique filename")?;
-    if receipt["bytes"].as_u64()!=Some(bytes)||receipt["sha256"].as_str()!=Some(sha.as_str()){return Err("FTPS readback receipt mismatch".into())}
+    let name=crate::unique::write_verified(host,port,directory,prefix,&c.username,&c.password,data.as_slice(),&sha,rate)?;
     let actual=format!("{}/{}",directory.trim_end_matches('/'),name);
     Ok(json!({"plugin":"ftp-ftps","direction":if restore{"r-out"}else{"b-out"},"remote_path":actual,"requested_prefix":prefix,
         "server_assigned_unique_name":true,"bytes":bytes,"sha256":sha,"encrypted":!restore,"create_only":true,

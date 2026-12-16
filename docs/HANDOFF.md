@@ -1759,3 +1759,8 @@ Fixed runner-dependent PBS certificate CN using deterministic local FQDN and no 
 ## r552 candidate — static security fixes and residual exact evidence
 
 - r551 focused Rust 49845221802 PASS (coordinated font fix). r551 expansion 49845221699: 42/156 revalidated, 114 unresolved (90 preview/signed matrix, 24 native/hardened server). r550 security 49844537245/job 153586812882: core 0, server 2, desktop 2; owned_ttf_parser yanked finding gone. Bandit B103/B314/B402 one each; Gitleaks exit 23. Correct matching B103 negative test to 0740, preserving group-access rejection; libvirt helper defusedxml with explicit DTD/entities/external denial and no optimized assertions, system Python dependency documented/installed in genuine CI, hostile encoding regression tests. Standalone security triggers on both corrections. Actual scanner/field CI pending. B402 FTPS helper remains review/migration blocker, no exclusion. RSA/chrono/paste/ttf-parser, Gitleaks and 18 independent AgID reviews remain. EN/IT docs/RC_STATIC_SECURITY_R552.md. No merge/tag or promotion.
+
+
+## r553 candidate — native explicit FTPS unique creation
+
+- r552 six executed nonsecurity workflows PASS; security 49846309787 confirms B103/B314 gone, B402 remains, core 0/server 2/desktop 2, Gitleaks possible exposure. Replace signed FTP STOU Python helper with narrow Rust/rustls control/data TLS, fixed system trust, authenticated control peer passive connection, bounded replies, strict unique name and fresh readback; no fallback or blind retry. Workspace dependency pins reused, parser unit tests and genuine plain-output denial added. Security workflow watches module changes. EN/IT docs/RC_FTPS_NATIVE_R553.md. Exact CI required, no claim of eliminated B402 yet. No promotion.
