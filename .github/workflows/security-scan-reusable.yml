@@ -45,8 +45,14 @@ jobs:
               rc=1
             fi
           done
-          # Never publish potentially sensitive scanner output from source lines.
-          bandit -q -r . -x ./tests,./.git -ll > "$RUNNER_TEMP/mb-bandit.log" 2>&1 || rc=1
+          # Only validated rule IDs and severity counts are public; no file,
+          # source, message, path, CWE URL, finding or raw scanner output.
+          umask 077
+          python3 -m unittest discover -s tests -p test_bandit_audit_summary.py -v || exit 1
+          bandit_rc=0
+          bandit -q -r . -x ./tests,./.git -ll -f json -o "$RUNNER_TEMP/mb-bandit.json" > "$RUNNER_TEMP/mb-bandit.log" 2>&1 || bandit_rc=$?
+          python3 scripts/ci/summarize-bandit-audit.py "$RUNNER_TEMP/mb-bandit.json" "$bandit_rc" || rc=1
+          if test "$bandit_rc" != 0; then rc=1; fi
           exit "$rc"
       - name: Rust dependency advisory audit
         id: rust

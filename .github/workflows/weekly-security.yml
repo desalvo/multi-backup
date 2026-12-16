@@ -16,6 +16,8 @@ on:
       - 'scripts/security-review-local.sh'
       - 'scripts/ci/summarize-rust-audit.py'
       - 'tests/test_security_audit_summary.py'
+      - 'scripts/ci/summarize-bandit-audit.py'
+      - 'tests/test_bandit_audit_summary.py'
       - '**/Cargo.lock'
       - '**/Cargo.toml'
 permissions:
