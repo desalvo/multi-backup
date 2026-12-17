@@ -1,4 +1,4 @@
-name: Linux age upstream provenance and private DEB candidate (no upload)
+name: Linux age upstream provenance and private DEB/RPM candidates (no upload)
 on:
   push:
     branches: ['feature/r423-independent-virtual-storage']
@@ -6,6 +6,8 @@ on:
       - '.github/workflows/linux-age-helper-candidate.yml'
       - 'scripts/ci/build-age-helper-deb-candidate.py'
       - 'scripts/ci/stage-age-hybrid-test.py'
+      - 'scripts/ci/cleanup-age-candidate-work.sh'
+      - 'tests/test_age_candidate_lifecycle_contract.py'
       - 'tests/test_age_helper_deb_candidate.py'
       - 'packaging/linux/age-helper/**'
   workflow_dispatch:
@@ -21,12 +23,14 @@ jobs:
             arch: amd64
             archive_bytes: 19429511
             proof_bytes: 1996
+            rocky_digest: sha256:aec7b43ad559a9374e65e18a201a3e837a77073e4cdc514b086b3cc717488e80
           - runner: ubuntu-24.04-arm
             arch: arm64
             archive_bytes: 17791351
             proof_bytes: 1921
+            rocky_digest: sha256:887e8d47e5c45a70fbde37c41fd9f998efbe09f91b48cc7cb017d9964a2ddbcd
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 50
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -39,15 +43,17 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends age
+          sudo apt-get install -y --no-install-recommends age python3-yaml
           command -v dpkg dpkg-deb
           test "$(uname -s)" = Linux
           /usr/bin/python3 -m unittest discover -s tests -p test_age_helper_deb_candidate.py -v
+          /usr/bin/python3 -m unittest discover -s tests -p test_age_candidate_lifecycle_contract.py -v
       - name: Verify actual upstream proof before constructing and installing private candidate
         env:
           MB_ARCH: ${{ matrix.arch }}
           ARCHIVE_BYTES: ${{ matrix.archive_bytes }}
           PROOF_BYTES: ${{ matrix.proof_bytes }}
+          ROCKY_DIGEST: ${{ matrix.rocky_digest }}
         run: |
           set -euo pipefail
           umask 077
@@ -57,8 +63,16 @@ jobs:
           work="$(mktemp -d "$RUNNER_TEMP/mb-age-candidate.XXXXXXXX")"
           installed=0
           cleanup() {
-            if test "$installed" = 1; then sudo dpkg --remove multi-backup-age-helper >/dev/null || true; fi
-            rm -rf -- "$work"
+            result=$?
+            trap - EXIT
+            set +e
+            cleanup_status=0
+            if test "$installed" = 1; then
+              sudo dpkg --remove multi-backup-age-helper >/dev/null || cleanup_status=$?
+            fi
+            bash scripts/ci/cleanup-age-candidate-work.sh "$work" "$RUNNER_TEMP" || cleanup_status=$?
+            if test "$result" != 0; then exit "$result"; fi
+            exit "$cleanup_status"
           }
           trap cleanup EXIT
           test ! -e /usr/lib/multi-backup/age/1.4.0
@@ -112,3 +126,18 @@ jobs:
           test ! -e "$helper/age" && test ! -e "$helper/age-keygen"
           sha256sum -c "$work/system-age.sha256"
           echo "PASS private age helper installed/reinstalled/removed; system age unchanged; unsigned development candidate"
+          # Reuse the same verified bytes, not a second unverified download.
+          # The pinned native Rocky container installs only its build tools
+          # while online; actual RPM construction and restore are offline.
+          dpkg-deb -x "$package" "$work/verified"
+          image="mb-age-rpm-$MB_ARCH:$GITHUB_SHA"
+          [[ "$ROCKY_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker build --platform "linux/$MB_ARCH" --pull \
+            --build-arg "BASE_IMAGE=rockylinux/rockylinux@$ROCKY_DIGEST" \
+            -f packaging/linux/age-helper/Dockerfile.rocky10-candidate -t "$image" packaging/linux/age-helper
+          image_id=$(docker image inspect --format '{{.Id}}' "$image")
+          [[ "$image_id" =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker run --rm --platform "linux/$MB_ARCH" --network none --security-opt no-new-privileges \
+            --mount "type=bind,src=$work/verified,dst=/verified,readonly" \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/packaging/linux/age-helper,dst=/spec,readonly" \
+            "$image_id" bash /spec/rpm-candidate-acceptance.sh "$MB_ARCH"

@@ -1,0 +1,5 @@
+# The caller supplies the architecture-specific Rocky 10.3 manifest digest.
+# No verified upstream age bytes are introduced in this network-enabled build.
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+RUN dnf -y install rpm-build python3 coreutils findutils diffutils && dnf clean all
