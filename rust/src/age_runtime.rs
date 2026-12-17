@@ -44,7 +44,7 @@ mod private_linux {
         path::{Path, PathBuf}, process::Stdio, sync::{Mutex, OnceLock}};
 
     const BIN: &str = "/usr/lib/multi-backup/age/1.4.0/bin";
-    const RECEIPT: &str = "/usr/share/doc/multi-backup-age-helper/provenance.json";
+    const RECEIPT: &str = "/usr/lib/multi-backup/age/1.4.0/provenance.json";
     const UPSTREAM_KEYS_SHA256: &str = "ca60c0504ac65cc43ef180a34579ce6ed8f909b9136afef0ca42c88280f42cdc";
     const MAX_RECEIPT: u64 = 16 * 1024;
     const MAX_TOOL: u64 = 64 * 1024 * 1024;
@@ -214,6 +214,21 @@ mod private_linux {
             assert!(validate_receipt(&serde_json::from_value(v.clone()).unwrap()).is_ok());
             v["upstream_keys_sha256"] = serde_json::json!("0".repeat(64));
             assert!(validate_receipt(&serde_json::from_value(v).unwrap()).unwrap_err().to_string().contains("upstream key digest"));
+        }
+        #[test]
+        fn private_receipt_directory_rejects_writable_ancestors() {
+            use std::os::unix::fs::PermissionsExt;
+            let t = tempfile::tempdir().unwrap();
+            let dir = t.path().join("version");
+            fs::create_dir(&dir).unwrap();
+            let uid = fs::metadata(&dir).unwrap().uid();
+            fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
+            assert!(ordinary(&dir, uid, true, true).is_ok());
+            for mode in [0o775, 0o757, 0o777] {
+                fs::set_permissions(&dir, fs::Permissions::from_mode(mode)).unwrap();
+                assert!(ordinary(&dir, uid, true, true).is_err());
+            }
+            assert_eq!(Path::new(RECEIPT).parent(), Path::new(BIN).parent());
         }
         #[test]
         fn rejects_unsafe_modes_and_redirects() {

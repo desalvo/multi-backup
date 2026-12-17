@@ -164,6 +164,7 @@
         "rust/tests/private_age_runtime.rs",
         "docs/RC_PRIVATE_AGE_RUNTIME_R569.md",
         "docs/RC_PRIVATE_AGE_AFS_CANDIDATE_R570.md",
+        "docs/RC_PRIVATE_AGE_RECEIPT_R571.md",
         "rust/tests/private_age_signed_worker.rs"
       ],
       "review": null
@@ -237,6 +238,7 @@
         "rust/tests/private_age_runtime.rs",
         "docs/RC_PRIVATE_AGE_RUNTIME_R569.md",
         "docs/RC_PRIVATE_AGE_AFS_CANDIDATE_R570.md",
+        "docs/RC_PRIVATE_AGE_RECEIPT_R571.md",
         "rust/tests/private_age_signed_worker.rs"
       ],
       "review": null
@@ -407,6 +409,7 @@
         "rust/tests/private_age_runtime.rs",
         "docs/RC_PRIVATE_AGE_RUNTIME_R569.md",
         "docs/RC_PRIVATE_AGE_AFS_CANDIDATE_R570.md",
+        "docs/RC_PRIVATE_AGE_RECEIPT_R571.md",
         "rust/tests/private_age_signed_worker.rs"
       ],
       "review": null
@@ -591,6 +594,7 @@
         "rust/tests/private_age_runtime.rs",
         "docs/RC_PRIVATE_AGE_RUNTIME_R569.md",
         "docs/RC_PRIVATE_AGE_AFS_CANDIDATE_R570.md",
+        "docs/RC_PRIVATE_AGE_RECEIPT_R571.md",
         "rust/tests/private_age_signed_worker.rs"
       ],
       "review": null
@@ -637,6 +641,7 @@
         "rust/tests/private_age_runtime.rs",
         "docs/RC_PRIVATE_AGE_RUNTIME_R569.md",
         "docs/RC_PRIVATE_AGE_AFS_CANDIDATE_R570.md",
+        "docs/RC_PRIVATE_AGE_RECEIPT_R571.md",
         "rust/tests/private_age_signed_worker.rs"
       ],
       "review": null
@@ -898,6 +903,7 @@
         "rust/tests/private_age_runtime.rs",
         "docs/RC_PRIVATE_AGE_RUNTIME_R569.md",
         "docs/RC_PRIVATE_AGE_AFS_CANDIDATE_R570.md",
+        "docs/RC_PRIVATE_AGE_RECEIPT_R571.md",
         "rust/tests/private_age_signed_worker.rs"
       ],
       "review": null
@@ -939,6 +945,7 @@
         "rust/tests/private_age_runtime.rs",
         "docs/RC_PRIVATE_AGE_RUNTIME_R569.md",
         "docs/RC_PRIVATE_AGE_AFS_CANDIDATE_R570.md",
+        "docs/RC_PRIVATE_AGE_RECEIPT_R571.md",
         "rust/tests/private_age_signed_worker.rs"
       ],
       "review": null
@@ -1027,6 +1034,7 @@
         "rust/tests/private_age_runtime.rs",
         "docs/RC_PRIVATE_AGE_RUNTIME_R569.md",
         "docs/RC_PRIVATE_AGE_AFS_CANDIDATE_R570.md",
+        "docs/RC_PRIVATE_AGE_RECEIPT_R571.md",
         "rust/tests/private_age_signed_worker.rs"
       ],
       "review": null

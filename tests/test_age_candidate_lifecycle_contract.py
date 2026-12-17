@@ -105,6 +105,8 @@ rm -rf -- "$GOMODCACHE"
         resolver = (ROOT / "rust/src/age_runtime.rs").read_text()
         self.assertIn('mode == "private-linux"', resolver)
         self.assertIn('/usr/lib/multi-backup/age/1.4.0/bin', resolver)
+        self.assertIn('const RECEIPT: &str = "/usr/lib/multi-backup/age/1.4.0/provenance.json"', resolver)
+        self.assertNotIn('/usr/share/doc/', resolver)
         self.assertIn('O_NOFOLLOW | libc::O_NONBLOCK', resolver)
         self.assertIn('validate_receipt(&r)?', resolver)
         self.assertIn('verify_bytes(&paths[i]', resolver)
@@ -133,13 +135,18 @@ rm -rf -- "$GOMODCACHE"
         self.assertIn('!service_pinned||expected_digest.is_none()', broker)
         self.assertIn('age_runtime::command(AgeTool::Encrypt)?', (ROOT / "rust/plugins/afs/src/lib.rs").read_text())
         workflow = FLOW.read_text()
-        for state in ("installed", "unsafe-mode", "tampered-binary", "tampered-receipt", "invalid-policy", "missing"):
+        for state in ("installed", "unsafe-mode", "tampered-binary", "tampered-receipt", "unsafe-receipt", "missing-receipt", "invalid-policy", "missing"):
             self.assertIn("MULTI_BACKUP_TEST_PRIVATE_AGE=" + state, workflow)
         self.assertIn('test ! -e "$MB_AGE_PATH_TRAP"', workflow)
         self.assertIn('dst=/native-cli,readonly', workflow)
         self.assertIn('helper-only; then', workflow)
         self.assertIn('test "$rpm_baseline" = 0', workflow)
         self.assertIn('--test private_age_signed_worker', workflow)
+        self.assertIn('MULTI_BACKUP_TEST_REAL_AFS_LIB="$afs_lib"', workflow)
+        self.assertIn('--release -p multi-backup-plugin-afs', workflow)
+        installer = (ROOT / ".github/workflows/native-adopted-installer-qualification.yml").read_text()
+        for path in ("rust/src/age_runtime.rs", "rust/src/dynamic_plugins.rs"):
+            self.assertIn("- '" + path + "'", installer)
         self.assertIn('agent_helper_selection_contract', workflow)
         rpm = RPM_ACCEPT.read_text()
         for verb in ("create", "verify", "extract"):
@@ -155,6 +162,11 @@ rm -rf -- "$GOMODCACHE"
             self.assertFalse(line.startswith(("%pre", "%post", "%trigger")) and
                              line not in ("%prep",), line)
             self.assertNotIn("/usr/bin/", line)
+        receipt = "/usr/lib/multi-backup/age/1.4.0/provenance.json"
+        self.assertIn(receipt, spec)
+        self.assertNotIn("/usr/share/doc/multi-backup-age-helper/provenance.json", spec)
+        self.assertIn(receipt, RPM_ACCEPT.read_text())
+        self.assertIn("0.2.candidate", spec)
         self.assertIn("rpm -Uvh --replacepkgs", RPM_ACCEPT.read_text())
         self.assertIn("rpm -e multi-backup-age-helper", RPM_ACCEPT.read_text())
         self.assertIn('test ! -s "$work/wrong"', RPM_ACCEPT.read_text())

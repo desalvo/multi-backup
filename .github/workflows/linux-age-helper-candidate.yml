@@ -109,20 +109,23 @@ jobs:
           /usr/bin/python3 scripts/ci/build-age-helper-deb-candidate.py \
             --arch "$MB_ARCH" --archive "$work/age.tar.gz" --proof "$work/age.tar.gz.proof" \
             --verifier "$work/gobin/sigsum-verify" --output-directory "$work/candidate"
-          package="$work/candidate/multi-backup-age-helper_1.4.0~candidate1_${MB_ARCH}.deb"
+          package="$work/candidate/multi-backup-age-helper_1.4.0~candidate2_${MB_ARCH}.deb"
           test "$(dpkg-deb --field "$package" Package)" = multi-backup-age-helper
           test "$(dpkg-deb --field "$package" Architecture)" = "$MB_ARCH"
-          test "$(dpkg-deb --field "$package" Version)" = '1.4.0~candidate1'
+          test "$(dpkg-deb --field "$package" Version)" = '1.4.0~candidate2'
           # Only local verified candidate bytes enter disposable runner dpkg.
           sudo dpkg --install "$package"
           installed=1
           helper=/usr/lib/multi-backup/age/1.4.0/bin
+          receipt=/usr/lib/multi-backup/age/1.4.0/provenance.json
+          test "$(stat -c '%u:%a' "$receipt")" = 0:644
+          test ! -e /usr/share/doc/multi-backup-age-helper/provenance.json
           test "$(stat -c '%u:%a' "$helper/age")" = 0:755
           test "$(stat -c '%u:%a' "$helper/age-keygen")" = 0:755
           /usr/bin/python3 - "$helper" <<'PY'
           import hashlib, json, pathlib, sys
           helper = pathlib.Path(sys.argv[1])
-          receipt = json.loads(pathlib.Path('/usr/share/doc/multi-backup-age-helper/provenance.json').read_text())
+          receipt = json.loads(pathlib.Path('/usr/lib/multi-backup/age/1.4.0/provenance.json').read_text())
           for name, digest in receipt['helpers'].items():
               assert name in ('age', 'age-keygen')
               with (helper/name).open('rb') as f:
@@ -134,7 +137,7 @@ jobs:
           sha256sum -c "$work/system-age.sha256"
           # Fixed, public install-path metadata only; bounded Rust rejection
           # categories will distinguish path trust from receipt and bytes.
-          namei -l "$helper/age" "$helper/age-keygen" /usr/share/doc/multi-backup-age-helper/provenance.json
+          namei -l "$helper/age" "$helper/age-keygen" /usr/lib/multi-backup/age/1.4.0/provenance.json
           # Test the RPM lifecycle independently before Rust runtime admission.
           # A failure is recorded and remains fatal, but does not suppress
           # Ubuntu strict diagnostics. No second upstream download.
@@ -174,7 +177,12 @@ jobs:
           cargo test --locked --manifest-path rust/Cargo.toml --lib age_runtime:: -- --nocapture
           MULTI_BACKUP_TEST_PRIVATE_AGE=installed \
             cargo test --locked --manifest-path rust/Cargo.toml --test private_age_runtime -- --nocapture
-          MULTI_BACKUP_TEST_PRIVATE_AGE=installed \
+          # Exact-source real AFS module plus a separate synthetic ABI worker.
+          # Test signing keys are ephemeral, never production provenance.
+          cargo build --locked --manifest-path rust/Cargo.toml --target-dir "$GITHUB_WORKSPACE/rust/target" --release -p multi-backup-plugin-afs
+          afs_lib="$GITHUB_WORKSPACE/rust/target/release/libmulti_backup_plugin_afs.so"
+          test -s "$afs_lib"
+          MULTI_BACKUP_TEST_REAL_AFS_LIB="$afs_lib" MULTI_BACKUP_TEST_PRIVATE_AGE=installed \
             cargo test --locked --manifest-path rust/Cargo.toml --test age_native_compatibility --test native_cli_restore_matrix --test private_age_signed_worker -- --nocapture
           MULTI_BACKUP_TEST_PRIVATE_AGE=installed \
             cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-afs agent_helper_selection_contract -- --nocapture
@@ -186,7 +194,13 @@ jobs:
           sudo sh -c 'printf "\n" >> "$1"' sh "$helper/age"
           MULTI_BACKUP_TEST_PRIVATE_AGE=tampered-binary cargo test --locked --manifest-path rust/Cargo.toml --test private_age_runtime -- --nocapture
           sudo dpkg --install "$package"
-          sudo sh -c 'printf "%s" "{}" > "$1"' sh /usr/share/doc/multi-backup-age-helper/provenance.json
+          sudo chmod 0664 "$receipt"
+          MULTI_BACKUP_TEST_PRIVATE_AGE=unsafe-receipt cargo test --locked --manifest-path rust/Cargo.toml --test private_age_runtime -- --nocapture
+          sudo chmod 0644 "$receipt"
+          sudo rm -- "$receipt"
+          MULTI_BACKUP_TEST_PRIVATE_AGE=missing-receipt cargo test --locked --manifest-path rust/Cargo.toml --test private_age_runtime -- --nocapture
+          sudo dpkg --install "$package"
+          sudo sh -c 'printf "%s" "{}" > "$1"' sh "$receipt"
           MULTI_BACKUP_TEST_PRIVATE_AGE=tampered-receipt cargo test --locked --manifest-path rust/Cargo.toml --test private_age_runtime -- --nocapture
           MULTI_BACKUP_AGE_MODE=invalid MULTI_BACKUP_TEST_PRIVATE_AGE=invalid-policy \
             cargo test --locked --manifest-path rust/Cargo.toml --test private_age_runtime -- --nocapture
@@ -196,7 +210,7 @@ jobs:
           sha256sum -c "$work/system-age.sha256"
           sudo dpkg --remove multi-backup-age-helper
           installed=0
-          test ! -e "$helper/age" && test ! -e "$helper/age-keygen"
+          test ! -e "$helper/age" && test ! -e "$helper/age-keygen" && test ! -e "$receipt"
           MULTI_BACKUP_TEST_PRIVATE_AGE=missing cargo test --locked --manifest-path rust/Cargo.toml --test private_age_runtime -- --nocapture
           MULTI_BACKUP_TEST_PRIVATE_AGE=missing cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-afs agent_helper_selection_contract -- --nocapture
           test ! -e "$MB_AGE_PATH_TRAP"

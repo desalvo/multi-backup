@@ -1,6 +1,6 @@
 Name: multi-backup-age-helper
 Version: 1.4.0
-Release: 0.1.candidate
+Release: 0.2.candidate
 Summary: Private age helper development candidate
 License: BSD-3-Clause
 URL: https://github.com/FiloSottile/age
@@ -27,7 +27,7 @@ license inventory and independent supply-chain review remain pending.
 install -Dpm0755 %{SOURCE0} %{buildroot}/usr/lib/multi-backup/age/1.4.0/bin/age
 install -Dpm0755 %{SOURCE1} %{buildroot}/usr/lib/multi-backup/age/1.4.0/bin/age-keygen
 install -Dpm0644 %{SOURCE2} %{buildroot}/usr/share/doc/multi-backup-age-helper/copyright
-install -Dpm0644 %{SOURCE3} %{buildroot}/usr/share/doc/multi-backup-age-helper/provenance.json
+install -Dpm0644 %{SOURCE3} %{buildroot}/usr/lib/multi-backup/age/1.4.0/provenance.json
 install -Dpm0644 %{SOURCE4} %{buildroot}/usr/share/doc/multi-backup-age-helper/age-sigsum-key.pub
 
 %files
@@ -40,5 +40,5 @@ install -Dpm0644 %{SOURCE4} %{buildroot}/usr/share/doc/multi-backup-age-helper/a
 /usr/lib/multi-backup/age/1.4.0/bin/age-keygen
 %dir /usr/share/doc/multi-backup-age-helper
 %license /usr/share/doc/multi-backup-age-helper/copyright
-/usr/share/doc/multi-backup-age-helper/provenance.json
+/usr/lib/multi-backup/age/1.4.0/provenance.json
 /usr/share/doc/multi-backup-age-helper/age-sigsum-key.pub

@@ -8,7 +8,7 @@ fn explicit_private_policy() {
     let Ok(state) = std::env::var("MULTI_BACKUP_TEST_PRIVATE_AGE") else { return; };
     let expected = match state.as_str() {
         "installed" => true,
-        "missing" | "unsafe-mode" | "tampered-binary" | "tampered-receipt" | "invalid-policy" => false,
+        "missing" | "unsafe-mode" | "tampered-binary" | "tampered-receipt" | "unsafe-receipt" | "missing-receipt" | "invalid-policy" => false,
         _ => panic!("Unknown private helper acceptance state"),
     };
     for (tool, name) in [(AgeTool::Encrypt, "age"), (AgeTool::Keygen, "age-keygen")] {

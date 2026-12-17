@@ -131,7 +131,13 @@ class AgeCandidate(unittest.TestCase):
             ["dpkg-deb", "--field", str(pkg), "Package"], text=True).strip(), m.PKG_NAME)
         extracted = self.root / "extracted"
         self.assertFalse((extracted / "usr/bin").exists())
-        self.assertEqual(json.loads((extracted/m.DOC/"provenance.json").read_text()), receipt)
+        self.assertEqual(json.loads((extracted / m.RECEIPT).read_text()), receipt)
+        self.assertEqual((extracted / m.RECEIPT).stat().st_mode & 0o777, 0o644)
+        self.assertFalse((extracted / m.DOC / "provenance.json").exists())
+        self.assertEqual(subprocess.check_output(
+            ["dpkg-deb", "--field", str(pkg), "Version"], text=True).strip(), "1.4.0~candidate2")
+        for folder in (m.RECEIPT.parent, m.PRIVATE):
+            self.assertEqual((extracted / folder).stat().st_mode & 0o777, 0o755)
         for name in hashes:
             p = extracted / m.PRIVATE / name
             self.assertEqual(hashlib.sha256(p.read_bytes()).hexdigest(), hashes[name])

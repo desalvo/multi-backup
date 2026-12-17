@@ -6,6 +6,8 @@ on:
       - '.github/workflows/native-adopted-installer-qualification.yml'
       - '.github/workflows/native-installers-r217.yml'
       - 'rust/src/age_format.rs'
+      - 'rust/src/age_runtime.rs'
+      - 'rust/src/dynamic_plugins.rs'
       - 'rust/tests/native_cli_restore_matrix.rs'
       - 'scripts/ci/package-ubuntu24-r217.sh'
       - 'scripts/ci/stage-age-hybrid-test.py'

@@ -20,9 +20,11 @@ SPEC = importlib.util.spec_from_file_location("age_stage", ROOT / "scripts/ci/st
 STAGE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(STAGE)
 VERSION = "1.4.0"
-PKG_VERSION = VERSION + "~candidate1"
+PKG_VERSION = VERSION + "~candidate2"
 PKG_NAME = "multi-backup-age-helper"
-PRIVATE = Path("usr/lib/multi-backup/age") / VERSION / "bin"
+PRIVATE_ROOT = Path("usr/lib/multi-backup/age") / VERSION
+PRIVATE = PRIVATE_ROOT / "bin"
+RECEIPT = PRIVATE_ROOT / "provenance.json"
 DOC = Path("usr/share/doc") / PKG_NAME
 ASSETS = ROOT / "packaging/linux/age-helper"
 UPSTREAM_COMMIT = "27282b6f4feedd127d810e21e119d1ca61fcbadb"
@@ -133,7 +135,7 @@ def package(arch, bin_dir, receipt, stage, output):
                 raise ValueError("Verified helper changed before packaging")
     shutil.copyfile(ASSETS / "LICENSE.age", doc / "copyright")
     shutil.copyfile(ASSETS / "age-sigsum-key.pub", doc / "age-sigsum-key.pub")
-    (doc / "provenance.json").write_text(json.dumps(receipt, sort_keys=True, indent=2) + "\n")
+    (stage / RECEIPT).write_text(json.dumps(receipt, sort_keys=True, indent=2) + "\n")
     (control / "control").write_text(
         f"Package: {PKG_NAME}\nVersion: {PKG_VERSION}\nArchitecture: {arch}\n"
         "Section: utils\nPriority: optional\n"
@@ -157,6 +159,12 @@ def package(arch, bin_dir, receipt, stage, output):
         with (extracted / PRIVATE / name).open("rb") as f:
             if hashlib.file_digest(f, "sha256").hexdigest() != receipt["helpers"][name]:
                 raise ValueError("Candidate archive changed verified helper bytes")
+    if (extracted / RECEIPT).read_bytes() != (stage / RECEIPT).read_bytes():
+        raise ValueError("Candidate archive changed provenance receipt")
+    if (extracted / RECEIPT).stat().st_mode & 0o777 != 0o644:
+        raise ValueError("Candidate provenance receipt has unexpected mode")
+    if (extracted / DOC / "provenance.json").exists():
+        raise ValueError("Candidate must not contain a legacy documentation receipt")
     if (extracted / "usr/bin").exists():
         raise ValueError("Candidate must not write system binaries")
 

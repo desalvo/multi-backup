@@ -18,6 +18,7 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 helper=/usr/lib/multi-backup/age/1.4.0/bin
 doc=/usr/share/doc/multi-backup-age-helper
+receipt=/usr/lib/multi-backup/age/1.4.0/provenance.json
 
 # Validate the actual verified payload again before copying or executing.
 # The receipt is trusted only because it is from the same runner's successful
@@ -28,7 +29,10 @@ import hashlib, json, pathlib, stat, sys
 root = pathlib.Path(sys.argv[1])
 helper = root / 'usr/lib/multi-backup/age/1.4.0/bin'
 doc = root / 'usr/share/doc/multi-backup-age-helper'
-receipt = json.loads((doc / 'provenance.json').read_text())
+receipt_path = helper.parent / 'provenance.json'
+assert stat.S_ISREG(receipt_path.lstat().st_mode) and not receipt_path.is_symlink()
+assert not (doc / 'provenance.json').exists()
+receipt = json.loads(receipt_path.read_text())
 assert receipt['upstream_release'] == 'v1.4.0'
 assert receipt['architecture'] == sys.argv[2]
 assert receipt['sigsum_policy'] == 'sigsum-generic-2025-1'
@@ -40,7 +44,7 @@ for name, digest in receipt['helpers'].items():
     assert stat.S_ISREG(p.lstat().st_mode) and not p.is_symlink()
     with p.open('rb') as f:
         assert hashlib.file_digest(f, 'sha256').hexdigest() == digest
-for filename in ('copyright', 'age-sigsum-key.pub', 'provenance.json'):
+for filename in ('copyright', 'age-sigsum-key.pub'):
     p = doc / filename
     assert stat.S_ISREG(p.lstat().st_mode) and not p.is_symlink()
 assert hashlib.sha256((doc / 'age-sigsum-key.pub').read_bytes()).hexdigest() == receipt['upstream_keys_sha256']
@@ -57,11 +61,11 @@ cmp /verified"$doc/copyright" /spec/LICENSE.age
 cmp /verified"$doc/age-sigsum-key.pub" /spec/age-sigsum-key.pub
 mkdir -p "$work/rpmbuild/"{BUILD,RPMS,SOURCES,SPECS,SRPMS}
 install -m0755 /verified"$helper/age" /verified"$helper/age-keygen" "$work/rpmbuild/SOURCES/"
-install -m0644 /verified"$doc/copyright" /verified"$doc/provenance.json" /verified"$doc/age-sigsum-key.pub" "$work/rpmbuild/SOURCES/"
+install -m0644 /verified"$doc/copyright" /verified"$receipt" /verified"$doc/age-sigsum-key.pub" "$work/rpmbuild/SOURCES/"
 rpmbuild -bb /spec/multi-backup-age-helper.spec --define "_topdir $work/rpmbuild"
-pkg="$work/rpmbuild/RPMS/$(uname -m)/multi-backup-age-helper-1.4.0-0.1.candidate.$(uname -m).rpm"
+pkg="$work/rpmbuild/RPMS/$(uname -m)/multi-backup-age-helper-1.4.0-0.2.candidate.$(uname -m).rpm"
 test -f "$pkg"
-test "$(rpm -qp --queryformat '%{NAME} %{VERSION} %{RELEASE} %{ARCH}' "$pkg")" = "multi-backup-age-helper 1.4.0 0.1.candidate $(uname -m)"
+test "$(rpm -qp --queryformat '%{NAME} %{VERSION} %{RELEASE} %{ARCH}' "$pkg")" = "multi-backup-age-helper 1.4.0 0.2.candidate $(uname -m)"
 test -z "$(rpm -qp --scripts "$pkg")"
 # Verify exact file list: no global binary or service path, no scriptlet.
 cat > "$work/expected" <<'PATHS'
@@ -74,7 +78,7 @@ cat > "$work/expected" <<'PATHS'
 /usr/share/doc/multi-backup-age-helper
 /usr/share/doc/multi-backup-age-helper/age-sigsum-key.pub
 /usr/share/doc/multi-backup-age-helper/copyright
-/usr/share/doc/multi-backup-age-helper/provenance.json
+/usr/lib/multi-backup/age/1.4.0/provenance.json
 PATHS
 rpm -qpl "$pkg" | LC_ALL=C sort > "$work/actual"
 LC_ALL=C sort "$work/expected" -o "$work/expected"
@@ -82,6 +86,8 @@ diff -u "$work/expected" "$work/actual"
 rpm -Uvh "$pkg"
 verify_installed() {
   verify_payload /
+  test "$(stat -c '%u:%a' "$receipt")" = 0:644
+  cmp "/verified$receipt" "$receipt"
   for name in age age-keygen; do
     test "$(stat -c '%u:%a' "$helper/$name")" = 0:755
     test "$("$helper/$name" --version)" = v1.4.0
@@ -141,7 +147,7 @@ fi
 rpm -Uvh --replacepkgs "$pkg"
 verify_installed
 rpm -e multi-backup-age-helper
-test ! -e "$helper/age" && test ! -e "$helper/age-keygen"
+test ! -e "$helper/age" && test ! -e "$helper/age-keygen" && test ! -e "$receipt"
 if test "$mode" = full; then
   if /native-cli archive verify --archive "$work/native-hybrid.tar.gz.age" --identity "$work/hybrid.key" >/dev/null 2>&1; then
     exit 3
