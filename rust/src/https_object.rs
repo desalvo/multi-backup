@@ -18,7 +18,7 @@ pub fn pinned_copy(mut reader:impl Read,mut out:impl Write,bytes:u64,sha:&str)->
     Ok(())
 }
 pub fn encrypt_reader(reader:impl Read,bytes:u64,sha:&str,recipient:&str,dest:&Path)->Result<(u64,String)>{
-    if !recipient.starts_with("age1")||recipient.len()>160||!recipient.bytes().all(|b|b.is_ascii_alphanumeric()){
+    if !crate::age_format::recipient_with_legacy(recipient,recipient.starts_with("age1")&&recipient.len()<=160&&recipient.bytes().all(|b|b.is_ascii_alphanumeric())){
         return Err("Expected public age recipient".into())
     }
     let dir=private_new_target(dest)?;let tmp=tempfile::tempdir_in(dir)?;

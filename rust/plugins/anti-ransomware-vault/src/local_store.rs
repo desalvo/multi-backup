@@ -19,8 +19,8 @@ pub struct VaultRecord {
 }
 
 fn acceptable_recipient(s: &str) -> bool {
-    s.starts_with("age1") && s.len() >= 24 && s.len() <= 128 &&
-        s.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+    multi_backup_core::age_format::recipient_with_legacy(s,s.starts_with("age1") && s.len() >= 24 && s.len() <= 128 &&
+        s.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()))
 }
 fn root_directory(path: &Path) -> Result<PathBuf> {
     let meta=fs::symlink_metadata(path)?;

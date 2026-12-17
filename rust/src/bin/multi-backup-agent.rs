@@ -166,8 +166,8 @@ fn profile(config:&Config,id:&str)->Res<AgentProfile>{
     let body=fs::read(&location).map_err(err)?;
     if body.len()>32*1024{return Err("Agent profile too large".into());}
     let p:AgentProfile=serde_json::from_slice(&body).map_err(err)?;
-    if p.id!=id||p.job.id!=id||!p.recipient.starts_with("age1")||
-       p.recipient.len()>120 || !p.recipient.bytes().all(|b|b.is_ascii_alphanumeric()){
+    if p.id!=id||p.job.id!=id||!multi_backup_core::age_format::recipient_with_legacy(&p.recipient,
+       p.recipient.starts_with("age1")&&p.recipient.len()<=120&&p.recipient.bytes().all(|b|b.is_ascii_alphanumeric())){
         return Err("Invalid pinned agent volume profile".into());
     }
     match &p.job.execution{

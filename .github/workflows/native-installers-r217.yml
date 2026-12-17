@@ -36,6 +36,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           cargo build --locked --manifest-path rust/Cargo.toml --release --bin multi-backup-native --bin multi-backup-agent
           cargo build --locked --manifest-path rust-desktop/Cargo.toml --release --bin multi-backup-desktop
+          cargo test --locked --manifest-path rust/Cargo.toml --test age_native_compatibility -- --nocapture
           bash scripts/ci/package-ubuntu24-r217.sh
       - name: Require unchanged committed dependency inputs
         shell: bash

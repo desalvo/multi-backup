@@ -16,6 +16,7 @@ test -x "$CLI" && test -x "$GUI"
 "$GUI" --self-test
 # Execute real encrypted create -> verify -> restored-byte comparison on
 # the same native macOS architecture used by the final preview app.
+MULTI_BACKUP_REQUIRE_AGE_PQ=1 cargo test --locked --manifest-path rust/Cargo.toml --test age_native_compatibility -- --nocapture
 cargo test --locked --manifest-path rust/Cargo.toml --test native_cli_restore_matrix
 cargo test --locked --manifest-path rust/Cargo.toml --test plugin_dispatch_roundtrip
 cargo test --locked --manifest-path rust/Cargo.toml --test incremental_chain_roundtrip

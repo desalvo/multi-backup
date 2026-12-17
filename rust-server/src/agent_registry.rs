@@ -245,7 +245,7 @@ pub fn validate_upload(meta:&[u8])->Res<UploadManifest>{
         !valid_hash(&form.profile_sha256)||
         form.provider!="afs"||!wire::valid_id(&form.cell)||
         !wire::valid_id(&form.volume)||form.encrypted_bytes==0||
-        !form.recipient.starts_with("age1")||form.recipient.len()>120||
+        !multi_backup_core::age_format::recipient_with_legacy(&form.recipient,form.recipient.starts_with("age1")&&form.recipient.len()<=120)||
         form.pull_job_id.as_deref().is_some_and(|v|!valid_hash(v)){
         return Err(fail("Invalid agent backup metadata or identity"));
     }

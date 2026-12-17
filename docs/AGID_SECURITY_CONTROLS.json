@@ -139,7 +139,11 @@
         "docs/RC_DEPENDENCY_ADOPTION_R563.md",
         "docs/RC_DEPENDENCY_ADOPTION_R563.json",
         "scripts/ci/check-r563-dependency-adoption.py",
-        ".github/workflows/native-adopted-installer-qualification.yml"
+        ".github/workflows/native-adopted-installer-qualification.yml",
+        "docs/RC_AGE_HYBRID_COMPATIBILITY_R564.md",
+        "rust/src/age_format.rs",
+        "rust/tests/age_native_compatibility.rs",
+        "tests/test_age_format.py"
       ],
       "review": null
     },
@@ -352,7 +356,11 @@
         "docs/RC_DEPENDENCY_ADOPTION_R563.md",
         "docs/RC_DEPENDENCY_ADOPTION_R563.json",
         "scripts/ci/check-r563-dependency-adoption.py",
-        ".github/workflows/native-adopted-installer-qualification.yml"
+        ".github/workflows/native-adopted-installer-qualification.yml",
+        "docs/RC_AGE_HYBRID_COMPATIBILITY_R564.md",
+        "rust/src/age_format.rs",
+        "rust/tests/age_native_compatibility.rs",
+        "tests/test_age_format.py"
       ],
       "review": null
     },
@@ -511,7 +519,11 @@
         "docs/RC_DEPENDENCY_ADOPTION_R563.md",
         "docs/RC_DEPENDENCY_ADOPTION_R563.json",
         "scripts/ci/check-r563-dependency-adoption.py",
-        ".github/workflows/native-adopted-installer-qualification.yml"
+        ".github/workflows/native-adopted-installer-qualification.yml",
+        "docs/RC_AGE_HYBRID_COMPATIBILITY_R564.md",
+        "rust/src/age_format.rs",
+        "rust/tests/age_native_compatibility.rs",
+        "tests/test_age_format.py"
       ],
       "review": null
     },

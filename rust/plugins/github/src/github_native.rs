@@ -263,7 +263,7 @@ fn metadata_for(slug: &str, root: &Path, max_runs: usize) -> GithubResult<Value>
 
 /// Full-account operation under the same isolated explicit token scope.
 pub fn backup_account_scoped(output:&Path,recipient:&str,identity:&Path,resume:bool,max_runs:usize,user_id:u64,token:&Path)->GithubResult<Value>{
-    if user_id==0||max_runs>100_000||!recipient.starts_with("age1")||recipient.len()<24{return Err(err("Explicit account backup scope required"));}
+    if user_id==0||max_runs>100_000||!multi_backup_core::age_format::recipient_with_legacy(recipient,recipient.starts_with("age1")&&recipient.len()>=24){return Err(err("Explicit account backup scope required"));}
     with_scoped_auth(token,||{
         private_dir(output)?;
         let me=api("/user")?;
@@ -403,7 +403,7 @@ fn fingerprint(mirror: &Path) -> GithubResult<String> {
 fn backup_single_repository(output:&Path,recipient:&str,identity:&Path,
                                 slug:&str)->GithubResult<Value>{
     safe_slug(slug)?;
-    if !recipient.starts_with("age1") || recipient.len()<24{
+    if !multi_backup_core::age_format::recipient_with_legacy(recipient,recipient.starts_with("age1")&&recipient.len()>=24){
         return Err(err("Scoped GitHub backup requires a public age recipient"));
     }
     private_dir(output)?;

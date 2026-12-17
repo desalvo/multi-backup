@@ -496,17 +496,23 @@ class PluginTests(unittest.TestCase):
         self.assertIn('  native-release:',ci)
         self.assertIn('    needs: [production-gate]',ci)
         self.assertIn('  publications-smoke:',ci)
-        self.assertIn(
-            '    needs: [production-gate, s3-vault-minio-real, publications-smoke, '
-            'rust-server-validation, kubernetes-real-cluster, rust-desktop-smoke, rust-macos-native-preview, '
-            'rust-windows-native-preview, rust-linux-rpm-native-preview, '
-            'rust-linux-debian-native-preview, rust-agent-macos, rust-agent-windows, '
-            'rust-agent-debian, rust-agent-rpm]', ci)
-        self.assertIn(
-            '    needs: [production-gate, s3-vault-minio-real, rust-server-validation, kubernetes-real-cluster, rust-desktop-smoke, '
-            'rust-macos-native-preview, rust-windows-native-preview, '
-            'rust-linux-rpm-native-preview, rust-linux-debian-native-preview, '
-            'publications-smoke]', ci)
+        # Bind direct prerequisites to the actual publication jobs, not
+        # an order-sensitive string anywhere in the workflow. Preserve every
+        # required gate, including the subsequently added virtual tape lab.
+        import re
+        def direct_needs(job):
+            block=re.search(r'(?m)^  '+re.escape(job)+r':\n((?:    .*\n|\n)*)',ci)
+            self.assertIsNotNone(block,job)
+            line=re.search(r'(?m)^    needs: \[([^\]]+)\]',block.group(1))
+            self.assertIsNotNone(line,job)
+            return {name.strip() for name in line.group(1).split(',')}
+        required={'production-gate','virtual-tape-acceptance','s3-vault-minio-real',
+                  'publications-smoke','rust-server-validation','kubernetes-real-cluster',
+                  'rust-desktop-smoke','rust-macos-native-preview','rust-windows-native-preview',
+                  'rust-linux-rpm-native-preview','rust-linux-debian-native-preview'}
+        self.assertTrue(required <= direct_needs('publish-container'))
+        self.assertTrue(required | {'rust-agent-macos','rust-agent-windows',
+                                    'rust-agent-debian','rust-agent-rpm'} <= direct_needs('native-release'))
         self.assertIn('  kubernetes-real-cluster:',ci)
         self.assertIn('kind create cluster --name multi-backup-ci',ci)
         self.assertIn('bash tests/kubernetes/test-kind-cluster.sh',ci)

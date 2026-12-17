@@ -43,8 +43,8 @@ fn fields(r:&Request)->Result<()>{
         !(1..=1024*1024*1024).contains(&r.max_file_bytes)||r.max_total_bytes<r.max_file_bytes||r.max_total_bytes>1024*1024*1024*1024||
         !r.remote_path.starts_with('/')||r.remote_path.len()>1024||r.remote_path.chars().any(char::is_control)||
         r.remote_path.split('/').skip(1).any(|s|s.is_empty()||s=="."||s=="..")||
-        !r.recipient.starts_with("age1")||r.recipient.len()<24||r.recipient.len()>160||
-        !r.recipient.bytes().all(|b|b.is_ascii_lowercase()||b.is_ascii_digit()){
+        !multi_backup_core::age_format::recipient_with_legacy(&r.recipient,r.recipient.starts_with("age1")&&r.recipient.len()>=24&&r.recipient.len()<=160&&
+        r.recipient.bytes().all(|b|b.is_ascii_lowercase()||b.is_ascii_digit())){
         return Err("Invalid bounded Dropbox recursive request".into());
     }Ok(())
 }

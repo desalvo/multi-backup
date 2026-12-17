@@ -186,7 +186,7 @@ pub fn backup_scoped(c:Config,node:&str,parent:&str,bytes:u64,sha:&str,recipient
 fn backup_impl(c:Config,node:&str,parent:&str,bytes:u64,sha:&str,recipient:&str,dest:&Path,rate:Option<u64>,password:&str)->Result<Value>{
     use std::{io::Write,process::{Command,Stdio}};
     use crate::cloud_drive::{private_new_target,create_private_cipher,private_cipher};
-    if !recipient.starts_with("age1")||recipient.len()>160||!recipient.bytes().all(|b|b.is_ascii_alphanumeric()){
+    if !multi_backup_core::age_format::recipient_with_legacy(recipient,recipient.starts_with("age1")&&recipient.len()<=160&&recipient.bytes().all(|b|b.is_ascii_alphanumeric())){
         return Err("Expected public age recipient".into())
     }
     let dir=private_new_target(dest)?;

@@ -4,11 +4,33 @@ on:
     branches: ['feature/r423-independent-virtual-storage']
     paths:
       - '.github/workflows/native-adopted-installer-qualification.yml'
+      - '.github/workflows/native-installers-r217.yml'
+      - 'rust/src/age_format.rs'
+      - 'secure_vault.py'
+      - 'tests/test_age_format.py'
+      - 'tests/test_multibackup.py'
+      - 'rust/src/vault.rs'
+      - 'rust/src/chunk_store.rs'
+      - 'rust/tests/age_native_compatibility.rs'
+      - 'scripts/package-rust-macos-preview.sh'
+      - 'scripts/package-rust-windows-preview.ps1'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  python-vault:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          python -m pip install -r requirements.txt
+          python -m unittest discover -s tests -p test_age_format.py -v
+          python -m unittest discover -s tests -p test_multibackup.py -v
   qualification:
+    needs: python-vault
     uses: ./.github/workflows/native-installers-r217.yml
     with:
       retain_artifacts: false

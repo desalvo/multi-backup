@@ -323,8 +323,8 @@ fn checked_sources(source: &Path) -> ArchiveResult<Vec<(PathBuf, PathBuf, bool, 
 pub fn create(source: &Path, destination: &Path, recipient: &str, prefix: &str)
     -> ArchiveResult<usize>
 {
-    if !recipient.starts_with("age1") || recipient.len() < 24 ||
-        !recipient.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()) {
+    if !crate::age_format::recipient_with_legacy(recipient, recipient.starts_with("age1") && recipient.len() >= 24 &&
+        recipient.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())) {
         return Err(err("Invalid age recipient"));
     }
     if !destination.to_string_lossy().ends_with(".tar.gz.age") {

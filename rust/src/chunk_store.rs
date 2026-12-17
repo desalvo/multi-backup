@@ -158,7 +158,7 @@ pub fn age(payload: &[u8], recipient: Option<&str>, identity: Option<&Path>) -> 
     if recipient.is_some() == identity.is_some() { return Err("Age needs recipient XOR identity".into()); }
     let mut cmd = Command::new("age");
     if let Some(recipient) = recipient {
-        if !recipient.starts_with("age1") || recipient.len() > 128 { return Err("Invalid recipient".into()); }
+        if !crate::age_format::recipient_with_legacy(recipient, recipient.starts_with("age1") && recipient.len() <= 128) { return Err("Invalid recipient".into()); }
         cmd.arg("-r").arg(recipient);
     } else { cmd.arg("-d").arg("-i").arg(identity.ok_or("Missing identity")?); }
     let mut child = cmd.stdin(Stdio::piped()).stdout(Stdio::piped())

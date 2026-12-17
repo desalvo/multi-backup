@@ -87,6 +87,10 @@ try {
 $previousPath = $env:PATH
 try {
     $env:PATH = "$(Join-Path $bundle 'bin');$previousPath"
+    $env:MULTI_BACKUP_REQUIRE_AGE_PQ='1'
+    cargo test --locked --manifest-path rust/Cargo.toml --test age_native_compatibility -- --nocapture
+    if ($LASTEXITCODE -ne 0) { throw 'Native Windows age vault compatibility failed' }
+    Remove-Item Env:MULTI_BACKUP_REQUIRE_AGE_PQ
     cargo test --locked --manifest-path rust/Cargo.toml --test native_cli_restore_matrix
     if ($LASTEXITCODE -ne 0) { throw 'Native Windows encrypted restore acceptance failed' }
     cargo test --locked --manifest-path rust/Cargo.toml --test plugin_dispatch_roundtrip

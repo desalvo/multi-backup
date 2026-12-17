@@ -293,8 +293,8 @@ mod linux{
         let r:AgentDump=serde_json::from_slice(body)?;
         if r.operation!="afs-agent-dump-v1"||!matches!(&r.job.auth,Authentication::ExistingToken)||
            !matches!(&r.job.execution,Execution::ManagedAgent{agent_id} if agent_id==&r.agent_id)||
-           !r.recipient.starts_with("age1")||r.recipient.len()<24||r.recipient.len()>120||
-           !r.recipient.bytes().all(|b|b.is_ascii_alphanumeric()){
+           !multi_backup_core::age_format::recipient_with_legacy(&r.recipient,r.recipient.starts_with("age1")&&r.recipient.len()>=24&&r.recipient.len()<=120&&
+           r.recipient.bytes().all(|b|b.is_ascii_alphanumeric())){
             return Err("Explicit managed agent dump and recipient required".into());
         }
         local(&r.profile)?;let parent=local(&r.destination)?;c::absent(&r.destination)?;

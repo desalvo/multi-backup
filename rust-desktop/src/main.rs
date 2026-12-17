@@ -296,7 +296,7 @@ fn build_native_prefs(fields:&Fields,provider:&str,channel:&str)
     if !matches!(provider,"github"|"dropbox") ||
        !matches!(channel,"stable"|"early-release"|"rc") ||
        fields.output.len()>4096 || fields.dropbox_path.len()>4096 ||
-       fields.recipient.len()>256{
+       !(fields.recipient.is_empty() || multi_backup_core::age_format::recipient_with_legacy(&fields.recipient, fields.recipient.len()<=256)){
         return Err("Invalid native setting".into());
     }
     let runs=fields.max_runs.parse::<u64>()
@@ -457,7 +457,7 @@ impl NativeApp {
             .unwrap_or_else(|| "").to_owned();
         let default_output_path = if output.is_empty() { default_output() } else { output };
         let age_recipient = prefs["default_recipient"].as_str()
-            .filter(|v|v.starts_with("age1") && v.len() >= 24 && v.len() < 256)
+            .filter(|v|multi_backup_core::age_format::recipient_with_legacy(v,v.starts_with("age1") && v.len() >= 24 && v.len() < 256))
             .unwrap_or("").to_owned();
         let max_runs = prefs["backup_ci_runs"].as_u64()
             .filter(|v| (1..=1000).contains(v)).unwrap_or(5);
@@ -895,7 +895,7 @@ impl NativeApp {
         });
         ui.label("Directory privata di destinazione");
         ui.text_edit_singleline(&mut self.fields.output);
-        ui.label("Destinatario pubblico age (age1…) ");
+        ui.label("Destinatario pubblico age (age1… / age1pq1…) ");
         ui.text_edit_singleline(&mut self.fields.recipient);
         if self.provider == "dropbox" {
             ui.label("Percorso Dropbox, vuoto per l'intero account");

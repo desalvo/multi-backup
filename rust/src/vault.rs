@@ -27,14 +27,15 @@ struct Envelope {
 }
 
 fn allowed_recipient(s: &str) -> bool {
-    s.starts_with("age1") && s.len() >= 24 &&
-        s[4..].bytes().all(|b| b"023456789acdefghjklmnpqrstuvwxyz".contains(&b))
+    crate::age_format::recipient_with_legacy(s,s.starts_with("age1") && s.len() >= 24 &&
+        s[4..].bytes().all(|b| b"023456789acdefghjklmnpqrstuvwxyz".contains(&b)))
 }
 
 fn valid_private_key(clear: &[u8]) -> bool {
     let Ok(text) = std::str::from_utf8(clear) else { return false };
     text.lines().any(|line| {
         let candidate = line.trim();
+        if candidate.starts_with("AGE-SECRET-KEY-PQ-") { return crate::age_format::is_hybrid_identity(candidate); }
         let Some(suffix) = candidate.strip_prefix("AGE-SECRET-KEY-") else {
             return false
         };
@@ -43,6 +44,17 @@ fn valid_private_key(clear: &[u8]) -> bool {
     })
 }
 
+fn identity_matches_family(clear: &[u8], recipient: &str) -> bool {
+    if !valid_private_key(clear) { return false; }
+    let Ok(text) = std::str::from_utf8(clear) else { return false };
+    let hybrid = recipient.starts_with("age1pq1");
+    let mut keys = text.lines().map(str::trim).filter(|line| line.starts_with("AGE-SECRET-KEY-"));
+    if hybrid {
+        keys.next().is_some_and(crate::age_format::is_hybrid_identity) && keys.next().is_none()
+    } else {
+        !keys.any(|line| line.starts_with("AGE-SECRET-KEY-PQ-"))
+    }
+}
 fn validate_password(password: &str, creating: bool) -> VaultResult<()> {
     if password.is_empty() || password.len() > 1024 ||
        (creating && password.chars().count() < 12) {
@@ -81,7 +93,7 @@ fn open(path: &Path, password: &str) -> VaultResult<(Zeroizing<Vec<u8>>, String)
         msg: &ciphertext, aad: aad.as_bytes(),
     }).map_err(|_| "Wrong password or invalid authenticated vault")?;
     let identity = Zeroizing::new(clear);
-    if identity.len() > 16_384 || !valid_private_key(&identity) {
+    if identity.len() > 16_384 || !identity_matches_family(&identity, &envelope.recipient) {
         return Err("Recovered age identity failed validation".into());
     }
     Ok((identity, envelope.recipient))
@@ -101,7 +113,7 @@ pub fn unlock_identity(path: &Path, password: &str) -> VaultResult<Zeroizing<Vec
 
 fn seal(clear: &[u8], recipient: &str, password: &str) -> VaultResult<Value> {
     validate_password(password, true)?;
-    if !allowed_recipient(recipient) || !valid_private_key(clear) || clear.len() > 16_384 {
+    if !allowed_recipient(recipient) || clear.len() > 16_384 || !identity_matches_family(clear,recipient) {
         return Err("Invalid public recipient or private identity".into());
     }
     let mut salt = [0u8; 16];

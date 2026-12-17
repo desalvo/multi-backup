@@ -30,6 +30,73 @@ SECRET_RE=re.compile(rb'(?m)^AGE-SECRET-KEY-[A-Z0-9]+\s*$')
 RECIPIENT_RE=re.compile(r'^age1[023456789acdefghjklmnpqrstuvwxyz]{20,}$')
 
 
+# age 1.4 native hybrid keys: bounded Bech32 envelope; age validates the
+# cryptographic key itself. Keep legacy v1 vault AAD and password KDF unchanged.
+_ALPHABET='qpzry9x8gf2tvdw0s3jn54khce6mua7l'
+_GENERATORS=(0x3b6a57b2,0x26508e6d,0x1ea119fa,0x3d4233dd,0x2a1462b3)
+
+
+def _hybrid_encoding(value, hrp, byte_count, uppercase=False):
+    words=(byte_count*8+4)//5
+    if not isinstance(value,str) or len(value)!=len(hrp)+1+words+6 or not value.startswith(hrp+'1'):
+        return False
+    if not value.isascii() or value != (value.upper() if uppercase else value.lower()):
+        return False
+    check=1
+    def step(v):
+        nonlocal check
+        top=check>>25
+        check=((check&0x1ffffff)<<5)^v
+        for i,g in enumerate(_GENERATORS):
+            if (top>>i)&1:
+                check^=g
+    for ch in hrp.lower():
+        step(ord(ch)>>5)
+    step(0)
+    for ch in hrp.lower():
+        step(ord(ch)&31)
+    for i,ch in enumerate(value[len(hrp)+1:].lower()):
+        v=_ALPHABET.find(ch)
+        if v<0 or (i==words-1 and v&((1<<(words*5-byte_count*8))-1)):
+            return False
+        step(v)
+    return check==1
+
+
+def _valid_recipient(value):
+    if not isinstance(value,str):
+        return False
+    if value.startswith('age1pq1'):
+        return _hybrid_encoding(value,'age1pq',1216)
+    return len(value)<=256 and bool(RECIPIENT_RE.fullmatch(value))
+
+
+def _identity_lines(clear):
+    if not isinstance(clear,bytes) or len(clear)>16384:
+        return []
+    return [line.strip() for line in clear.splitlines()
+            if line.strip().startswith(b'AGE-SECRET-KEY-')]
+
+
+def _hybrid_identity(line):
+    try:
+        return _hybrid_encoding(line.decode('ascii'),'AGE-SECRET-KEY-PQ-',32,True)
+    except UnicodeDecodeError:
+        return False
+
+
+def _valid_identity(clear, recipient=None):
+    keys=_identity_lines(clear)
+    if not keys:
+        return False
+    hybrid=[line for line in keys if line.startswith(b'AGE-SECRET-KEY-PQ-')]
+    if hybrid:
+        return (len(keys)==1 and _hybrid_identity(hybrid[0]) and
+                (recipient is None or recipient.startswith('age1pq1')))
+    return ((recipient is None or not recipient.startswith('age1pq1')) and
+            any(SECRET_RE.fullmatch(line) for line in keys))
+
+
 class VaultError(RuntimeError):
     pass
 
@@ -66,10 +133,12 @@ def _aad(recipient):
 
 
 def seal_identity(private_bytes, password, recipient):
-    if not isinstance(private_bytes,bytes) or not SECRET_RE.search(private_bytes):
+    if not _valid_identity(private_bytes):
         raise VaultError('Invalid age private identity')
-    if not isinstance(recipient,str) or not RECIPIENT_RE.fullmatch(recipient):
+    if not _valid_recipient(recipient):
         raise VaultError('Invalid public recipient')
+    if not _valid_identity(private_bytes,recipient):
+        raise VaultError('Private identity and recipient key types differ')
     if len(private_bytes)>16384:
         raise VaultError('Private identity exceeds size limit')
     salt=secrets.token_bytes(16)
@@ -88,7 +157,7 @@ def open_identity(data, password):
             data.get('cipher'))!=('scrypt',N,8,1,'AES-256-GCM'):
         raise VaultError('Unsupported or malformed protected identity')
     recipient=data.get('recipient')
-    if not isinstance(recipient,str) or not RECIPIENT_RE.fullmatch(recipient):
+    if not _valid_recipient(recipient):
         raise VaultError('Invalid public recipient in vault')
     salt=_decode(data.get('salt'))
     nonce=_decode(data.get('nonce'))
@@ -100,7 +169,7 @@ def open_identity(data, password):
             nonce,ciphertext,_aad(recipient))
     except InvalidTag as exc:
         raise VaultError('Incorrect password or damaged encryption key vault') from exc
-    if not SECRET_RE.search(clear):
+    if not _valid_identity(clear,recipient):
         raise VaultError('Recovered age identity failed validation')
     return clear,recipient
 
@@ -159,13 +228,13 @@ def create_identity(password, path=None):
         raise VaultError('An existing encryption identity must be unlocked or migrated')
     # age-keygen emits its private identity to stdout, not a disk file.
     proc=subprocess.run(['age-keygen'],capture_output=True,check=False,timeout=30)
-    if proc.returncode or not SECRET_RE.search(proc.stdout):
+    if proc.returncode or not _valid_identity(proc.stdout):
         raise VaultError('Failed to create new age identity')
     # age-keygen -y reads private identity on stdin; avoids temporary plaintext.
     pub=subprocess.run(['age-keygen','-y'],input=proc.stdout,capture_output=True,
                        check=False,timeout=30)
     recipient=pub.stdout.decode('ascii','replace').strip()
-    if pub.returncode or not RECIPIENT_RE.fullmatch(recipient):
+    if pub.returncode or not _valid_recipient(recipient):
         raise VaultError('Cannot derive the age public recipient')
     clear=proc.stdout
     data=seal_identity(clear,password,recipient)
@@ -190,7 +259,7 @@ def migrate_legacy(password, path=None):
     pub=subprocess.run(['age-keygen','-y',str(legacy)],capture_output=True,
                        check=False,timeout=30)
     recipient=pub.stdout.decode('ascii','replace').strip()
-    if pub.returncode or not RECIPIENT_RE.fullmatch(recipient):
+    if pub.returncode or not _valid_recipient(recipient):
         raise VaultError('Cannot determine recipient of previous identity')
     _write_vault(path,seal_identity(clear,password,recipient))
     recovered,_=unlock(password,path)
@@ -279,7 +348,7 @@ def recover_existing_vault(recovery_path,recovery_password,new_password,
 @contextlib.contextmanager
 def temporary_identity(private_bytes):
     """Private identity on disk only while an age subprocess needs a filename."""
-    if not isinstance(private_bytes,bytes) or not SECRET_RE.search(private_bytes):
+    if not _valid_identity(private_bytes):
         raise VaultError('Unlocked age identity not available')
     base=settings_path().parent
     if base.is_symlink():

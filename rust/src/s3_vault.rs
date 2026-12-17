@@ -133,8 +133,8 @@ impl Config {
         if self.retention_days<1 || self.retention_days>36500 {
             return Err("S3 WORM retention must be 1..36500 days".into());
         }
-        if !self.recipient.starts_with("age1") || self.recipient.len()<24
-            || self.recipient.len()>128 || !self.recipient.bytes().all(|b|b.is_ascii_lowercase()||b.is_ascii_digit()) {
+        if !crate::age_format::recipient_with_legacy(&self.recipient,self.recipient.starts_with("age1") && self.recipient.len()>=24
+            && self.recipient.len()<=128 && self.recipient.bytes().all(|b|b.is_ascii_lowercase()||b.is_ascii_digit())) {
             return Err("Invalid public age recipient".into());
         }
         let parsed=Url::parse(&self.endpoint)?;
