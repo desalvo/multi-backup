@@ -13,6 +13,38 @@ use std::time::{SystemTime,UNIX_EPOCH};
 pub const CLOCK_SKEW_SECONDS:i64=300;
 pub const MAX_AGENT_ID:usize=96;
 pub const MAX_METADATA_BYTES:usize=16*1024;
+/// Signed poll capability. Older clients cannot echo a specific lease.
+pub const LEASE_POLL: &[u8] = b"multi-backup-agent-lease-us-v1";
+
+/// Delivered over authenticated HTTPS only after database commit. The metadata
+/// hash binds the original signed bytes including the profile and pull lease.
+#[derive(Debug, Clone, Serialize, Deserialize, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct UploadReceipt {
+    schema: u32,
+    accepted: bool,
+    agent_id: String,
+    sequence: u64,
+    pub backup_id: String,
+    pub encrypted_bytes: u64,
+    ciphertext_sha256: String,
+    metadata_sha256: String,
+}
+
+impl UploadReceipt {
+    pub fn committed(proof: &AgentProof, backup_id: &str, encrypted_bytes: u64) -> Self {
+        Self {
+            schema: 1,
+            accepted: true,
+            agent_id: proof.agent_id.clone(),
+            sequence: proof.sequence,
+            backup_id: backup_id.into(),
+            encrypted_bytes,
+            ciphertext_sha256: proof.body_sha256.clone(),
+            metadata_sha256: proof.metadata_sha256.clone(),
+        }
+    }
+}
 
 #[derive(Debug,Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]

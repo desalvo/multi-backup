@@ -47,6 +47,8 @@ struct UploadManifest<'a> {
     recipient:&'a str,
     #[serde(skip_serializing_if="Option::is_none")]
     pull_job_id:Option<&'a str>,
+    #[serde(skip_serializing_if="Option::is_none")]
+    pull_lease_until_us:Option<i64>,
 }
 fn err<T:ToString>(value:T)->String{value.to_string()}
 fn arguments(args:&[String])->Res<BTreeMap<String,String>>{
@@ -219,15 +221,15 @@ fn next_sequence(config:&Config)->Res<u64>{
     Ok(next)
 }
 fn signed_headers(config:&Config,method:&str,route:&str,
-                  body_sha:&str,metadata:&[u8])->Res<Vec<(String,String)>>{
+                  body_sha:&str,metadata:&[u8])->Res<(Vec<(String,String)>,wire::AgentProof)>{
     let (token,private)=credentials(config)?;
     let proof=wire::sign(&private,method,route,&config.agent_id,
         &config.user,next_sequence(config)?,wire::now(),body_sha,metadata)?;
-    Ok(vec![
+    Ok((vec![
         ("Authorization".into(),format!("Bearer {token}")),
         ("X-MB-Agent-Proof".into(),B64.encode(serde_json::to_vec(&proof).map_err(err)?)),
         ("X-MB-Agent-Metadata".into(),B64.encode(metadata)),
-    ])
+    ],proof))
 }
 /// Keep the worker-verified ciphertext descriptor through signing and transfer.
 /// A later name lookup can invalidate the transfer, never redirect its input.
@@ -289,34 +291,65 @@ impl VerifiedSpool {
         Ok(spool)
     }
 }
-fn request(config:&Config,method:&str,route:&str,body:Option<&VerifiedSpool>,
+fn verify_upload_response(status: u16, length: Option<u64>, reader: impl Read,
+                          expected: &wire::UploadReceipt) -> Res<Value> {
+    const LIMIT: u64 = 4096;
+    if status != 201 {
+        return Err("Missing HTTP 201 upload confirmation".into());
+    }
+    let mut bytes = Vec::new();
+    reader.take(LIMIT + 1).read_to_end(&mut bytes)
+        .map_err(|_| "Incomplete upload confirmation")?;
+    // Deserialize directly from bytes. A Value intermediary would collapse
+    // duplicate keys, and serde structs also accept positional JSON arrays.
+    if bytes.len() > LIMIT as usize || length.is_some_and(|n| n != bytes.len() as u64)
+        || bytes.iter().find(|b| !b.is_ascii_whitespace()) != Some(&b'{') {
+        return Err("Invalid upload confirmation envelope".into());
+    }
+    let receipt: wire::UploadReceipt = serde_json::from_slice(&bytes)
+        .map_err(|_| "Malformed upload confirmation")?;
+    if &receipt != expected {
+        return Err("Upload confirmation does not match signed request".into());
+    }
+    // Keep the existing CLI output minimal. Do not copy peer diagnostics,
+    // agent identity or the metadata fingerprint to stdout.
+    Ok(json!({"accepted":true,"backup_id":receipt.backup_id,
+              "encrypted_bytes":receipt.encrypted_bytes}))
+}
+
+fn request(config:&Config,method:&str,route:&str,body:Option<(&VerifiedSpool,&str)>,
            metadata:&[u8],limits:&ExecutionLimits)->Res<Value>{
     limits.validate()?;
     limits.check_host()?;
     if !wire::valid_tls_endpoint(&config.server_url){
         return Err("Refusing non-HTTPS agent connection".into());
     }
-    let expected=if let Some(spool)=body{
+    let expected=if let Some((spool,_))=body{
         spool.check()?;
         spool.sha256.clone()
     }else{wire::hex_sha(b"")};
-    let headers=signed_headers(config,method,route,&expected,metadata)?;
+    let (headers,proof)=signed_headers(config,method,route,&expected,metadata)?;
     let endpoint=format!("{}{}",config.server_url.trim_end_matches('/'),route);
     let agent=multi_backup_core::http_tls::agent_builder().timeout_connect(Duration::from_secs(20))
         .timeout_read(Duration::from_secs(300))
         .timeout_write(Duration::from_secs(300)).redirects(0).build();
     let mut r=agent.request(method,&endpoint);
     for (key,value) in headers {r=r.set(&key,&value);}
-    let response=if let Some(spool)=body{
+    if let Some((spool,id))=body{
         spool.check()?;
         let mut upload=ThrottledReader::new(
             (&spool.file).take(spool.original.len()),limits.clone())?;
         if let Some(rate)=config.max_host_transfer_bytes_per_sec{
             upload=upload.with_host_upload_budget(&config.spool_dir,rate).map_err(err)?;
         }
-        r.set("Content-Type","application/octet-stream").send(upload)
-    }else{r.call()}.map_err(err)?;
-    response.into_json::<Value>().map_err(err)
+        let response=r.set("Content-Type","application/octet-stream")
+            .set("Accept-Encoding","identity").send(upload).map_err(err)?;
+        let receipt=wire::UploadReceipt::committed(&proof,id,spool.original.len());
+        let length=response.header("Content-Length").map(str::parse::<u64>).transpose()
+            .map_err(|_|"Invalid upload confirmation length")?;
+        return verify_upload_response(response.status(),length,response.into_reader(),&receipt);
+    }
+    r.call().map_err(err)?.into_json::<Value>().map_err(err)
 }
 /// Process-wide, crash-released slot permits. Each configured agent enforces
 /// concurrent jobs across multiple CLI commands/processes, not only across
@@ -373,11 +406,11 @@ fn age_encrypt_to_spool(config:&Config,p:&AgentProfile,limits:&ExecutionLimits)-
     VerifiedSpool::verified(target,&v)
 }
 fn push(config:&Config,snapshot:&ProfileSnapshot,limits:&ExecutionLimits,
-        pull_job_id:Option<&str>)->Res<()>{
+        lease:Option<(&str,i64)>)->Res<()>{
     let p=&snapshot.profile;
-    if !p.enable_push&&pull_job_id.is_none() {return Err("This agent profile has push disabled".into());}
+    if !p.enable_push&&lease.is_none() {return Err("This agent profile has push disabled".into());}
     // Only the poll path supplies a validated lease and pre-intersected limits.
-    let effective=if pull_job_id.is_some(){
+    let effective=if lease.is_some(){
         limits.clone() // Already intersected with server policy by signed poll.
     }else{
         let policy=request(config,"GET","/api/agents/policy",None,b"",limits)?;
@@ -391,15 +424,20 @@ fn push(config:&Config,snapshot:&ProfileSnapshot,limits:&ExecutionLimits,
     snapshot.require_current(config)?;
     let encrypted=age_encrypt_to_spool(config,p,&effective)?;
     let id=hex::encode(rand::random::<[u8;32]>());
+    upload_verified(config,snapshot,&effective,lease,&encrypted,&id)
+}
+fn upload_verified(config:&Config,snapshot:&ProfileSnapshot,limits:&ExecutionLimits,
+                   lease:Option<(&str,i64)>,encrypted:&VerifiedSpool,id:&str)->Res<()>{
+    let p=&snapshot.profile;
     let size=encrypted.original.len();
-    let manifest=UploadManifest{backup_id:&id,profile_id:&p.id,
+    let manifest=UploadManifest{backup_id:id,profile_id:&p.id,
         profile_sha256:&snapshot.sha256,provider:"afs",
         cell:&p.job.cell,volume:&p.job.volume,encrypted_bytes:size,
-        recipient:&p.recipient,pull_job_id};
+        recipient:&p.recipient,pull_job_id:lease.map(|l|l.0),pull_lease_until_us:lease.map(|l|l.1)};
     let meta=serde_json::to_vec(&manifest).map_err(err)?;
     // A changed or withdrawn profile must leave the ciphertext for review.
     let result=snapshot.require_current(config).and_then(|_|{
-        request(config,"POST","/api/agents/upload",Some(&encrypted),&meta,&effective)
+        request(config,"POST","/api/agents/upload",Some((encrypted,id)),&meta,limits)
     });
     match result{
         Ok(result)=>{
@@ -417,7 +455,7 @@ fn push(config:&Config,snapshot:&ProfileSnapshot,limits:&ExecutionLimits,
 fn poll(config:&Config,once:bool,interval:u64)->Res<()>{
     if !(10..=3600).contains(&interval){return Err("Poll seconds must be 10..3600".into());}
     loop{
-        match request(config,"GET","/api/agents/poll",None,b"",&config.limits){
+        match request(config,"GET","/api/agents/poll",None,wire::LEASE_POLL,&config.limits){
             Ok(json)=>{
                 if json["approved"]!=true {return Err("Agent is not approved by server".into());}
                 let server_limits:ExecutionLimits=serde_json::from_value(
@@ -432,8 +470,12 @@ fn poll(config:&Config,once:bool,interval:u64)->Res<()>{
                         let snapshot=profile(config,id)?;
                         snapshot.require_digest(job["profile_sha256"].as_str().unwrap_or(""))?;
                         let task=job["job_id"].as_str().ok_or("Missing pull lease ID")?;
-                        if !wire::valid_id(task){return Err("Invalid remote pull ID".into());}
-                        ready.push((snapshot,task.to_owned()));
+                        if task.len()!=64||!task.bytes().all(|b|b.is_ascii_hexdigit()){
+                            return Err("Invalid remote pull ID".into());
+                        }
+                        let deadline=job["lease_until_us"].as_i64().filter(|v|*v>0)
+                            .ok_or("Missing pull lease generation")?;
+                        ready.push((snapshot,task.to_owned(),deadline));
                     }
                     // Distinct AFS volumes are independent streams. Bounded
                     // parallel workers cannot split an individual vos dump.
@@ -442,10 +484,10 @@ fn poll(config:&Config,once:bool,interval:u64)->Res<()>{
                     std::thread::scope(|scope|->Res<()>{
                         for group in ready.chunks(max){
                             let mut handles=Vec::new();
-                            for (snapshot,task) in group{
+                            for (snapshot,task,deadline) in group{
                                 let l=effective.clone();
                                 handles.push(scope.spawn(move||
-                                    push(config,snapshot,&l,Some(task))));
+                                    push(config,snapshot,&l,Some((task,*deadline)))));
                             }
                             for worker in handles{
                                 worker.join().map_err(|_|"Agent worker panicked")??;
@@ -531,6 +573,99 @@ fn main(){if let Err(error)=run(){eprintln!("Agent error: {error}");std::process
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_a_complete_exact_created_receipt_confirms_the_signed_upload() {
+        let proof=wire::sign(&[9;32],"POST","/api/agents/upload","test-one","operator",
+            32,wire::now(),&wire::hex_sha(b"cipher"),b"manifest").unwrap();
+        let expected=wire::UploadReceipt::committed(&proof,&"a".repeat(64),6);
+        let valid=serde_json::to_string(&expected).unwrap();
+        let check=|s:u16,b:&str|verify_upload_response(s,None,b.as_bytes(),&expected);
+        assert!(check(201,&valid).is_ok());
+        for status in [200,202,204,302,409,503] {
+            assert!(check(status,&valid).is_err());
+        }
+        assert!(verify_upload_response(201,Some(valid.len() as u64+1),
+            valid.as_bytes(),&expected).is_err());
+        for bad in ["","{}","null","[]","{\"accepted\":false}",&valid[..valid.len()-1],
+            &format!("{valid}{{}}"),&format!("{valid}{}", " ".repeat(4096)),
+            &valid.replacen('{',"{\"accepted\":true,",1)] {
+            assert!(check(201,bad).is_err());
+        }
+        for (field,wrong) in [("schema",json!(2)),("agent_id",json!("test-two")),
+            ("sequence",json!(33)),("accepted",json!(false)),("backup_id",json!("b".repeat(64))),
+            ("encrypted_bytes",json!(7)),("ciphertext_sha256",json!("0".repeat(64))),
+            ("metadata_sha256",json!(wire::hex_sha(b"other lease"))),("extra",json!(true))] {
+            let mut item=serde_json::to_value(&expected).unwrap();
+            item[field]=wrong;
+            assert!(check(201,&item.to_string()).is_err());
+            if field!="extra" {
+                item.as_object_mut().unwrap().remove(field);
+                assert!(check(201,&item.to_string()).is_err());
+            }
+        }
+    }
+
+    // Test harness only. A real age file replaces the external AFS producer.
+    // Use the normal private profile, proof, HTTPS client and cleanup path.
+    #[cfg(unix)]
+    #[test]
+    #[ignore = "requires disposable loopback TLS and PostgreSQL test server"]
+    fn loopback_agent_upload() {
+        let root=PathBuf::from(env::var_os("MB_TEST_DIR").unwrap());
+        let case=env::var("MB_TEST_CASE").unwrap();
+        let port=env::var("MB_TEST_PORT").unwrap().parse::<u16>().unwrap();
+        let cfg=Config{
+            agent_id:env::var("MB_TEST_AGENT").unwrap(),user:"operator".into(),
+            server_url:format!("https://127.0.0.1:{port}"),
+            signing_key:root.join("key"),token_file:root.join("token"),
+            sequence_file:root.join("sequence"),profiles_dir:root.clone(),
+            spool_dir:root.clone(),limits:ExecutionLimits::default(),
+            max_host_transfer_bytes_per_sec:None,
+        };
+        let snapshot=profile(&cfg,"daily").unwrap();
+        let path=root.join("local.age");
+        let data=fs::read(&path).unwrap();
+        let encrypted=VerifiedSpool::verified(path.clone(),&json!({
+            "ciphertext_sha256":wire::hex_sha(&data),"ciphertext_bytes":data.len(),
+            "volume_id":7,"plaintext_bytes":42
+        })).unwrap();
+        let poll_server=||request(&cfg,"GET","/api/agents/poll",None,wire::LEASE_POLL,&cfg.limits);
+        let mut job=None;
+        if case!="push" && case!="untrusted" {
+            let payload=poll_server().unwrap();
+            assert_eq!(payload["approved"],true);
+            let jobs=payload["jobs"].as_array().unwrap();
+            if case=="revoked_queued" || case=="changed_queued" {
+                assert!(jobs.is_empty());
+                assert_eq!(fs::read(&path).unwrap(),data);
+                println!("MB_AGENT_FIXTURE_OK");
+                return;
+            }
+            assert_eq!(jobs.len(),1);
+            assert_eq!(jobs[0]["profile_id"],"daily");
+            snapshot.require_digest(jobs[0]["profile_sha256"].as_str().unwrap()).unwrap();
+            let task=jobs[0]["job_id"].as_str().unwrap().to_owned();
+            let deadline=jobs[0]["lease_until_us"].as_i64().unwrap();
+            if case=="reissued" {
+                let new=poll_server().unwrap();
+                assert_eq!(new["jobs"][0]["job_id"],task);
+                assert_ne!(new["jobs"][0]["lease_until_us"].as_i64().unwrap(),deadline);
+            }
+            job=Some((task,deadline));
+        }
+        let lease=job.as_ref().map(|(id,until)|(id.as_str(),*until));
+        let result=upload_verified(&cfg,&snapshot,&cfg.limits,lease,&encrypted,
+            &env::var("MB_TEST_BACKUP").unwrap());
+        if case=="pull" || case=="push" {
+            result.unwrap();
+            assert!(!path.exists());
+        } else {
+            assert!(result.is_err());
+            assert_eq!(fs::read(&path).unwrap(),data);
+        }
+        println!("MB_AGENT_FIXTURE_OK");
+    }
+
     fn agent_fixture(root:&tempfile::TempDir)->Config {
         Config{
             agent_id:"test-one".into(),user:"operator".into(),
@@ -572,7 +707,7 @@ mod tests {
         assert!(admitted.require_current(&cfg).is_err());
         assert_eq!(admitted.sha256,wire::hex_sha(&body));
         assert_eq!(profile(&cfg,"daily").unwrap().sha256,wire::hex_sha(&replacement));
-        assert!(push(&cfg,&admitted,&cfg.limits,Some("pull-id")).unwrap_err().contains("profile changed"));
+        assert!(push(&cfg,&admitted,&cfg.limits,Some(("pull-id",1))).unwrap_err().contains("profile changed"));
         fs::remove_file(&path).unwrap();
         assert!(admitted.require_current(&cfg).is_err());
         atomic_private_new(&path,&vec![b' ';32769]).unwrap();

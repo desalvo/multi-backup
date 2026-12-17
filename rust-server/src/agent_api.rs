@@ -131,7 +131,9 @@ pub async fn poll(State(state):State<AppState>,headers:HeaderMap)->Response{
     let Some(db)=state.0.cluster.clone() else {
         return error(StatusCode::SERVICE_UNAVAILABLE,"agent_registry_not_enabled")
     };
-    let proof_headers=headers.clone();
+    poll_registry(db,headers).await
+}
+pub(crate) async fn poll_registry(db:cluster::Database,proof_headers:HeaderMap)->Response{
     match tokio::task::spawn_blocking(move||{
         let verified=agents::authenticate(&db,&proof_headers,"GET","/api/agents/poll")?;
         if verified.proof.body_sha256!=multi_backup_core::agent_protocol::hex_sha(b""){
@@ -333,11 +335,11 @@ fn spool_directory()->Result<PathBuf,String>{
 /// Atomically publish ciphertext on the SAME filesystem without replacing
 /// an existing backup ID. A preflight exists()+rename() is a race across
 /// concurrent agents and replicas; hard_link is a kernel no-replace operation.
-fn publish_ciphertext_no_replace(temporary:&std::path::Path,destination:&std::path::Path)
+fn publish_ciphertext_no_replace(temporary:tempfile::TempPath,destination:&std::path::Path)
     ->std::io::Result<()>{
-    fs::hard_link(temporary,destination)?;
+    fs::hard_link(&temporary,destination)?;
     // The link exists even if cleanup fails; an operator can reconcile it.
-    fs::remove_file(temporary)?;
+    temporary.close()?;
     #[cfg(unix)]{
         let parent=destination.parent().ok_or_else(||
             std::io::Error::new(std::io::ErrorKind::InvalidInput,"No spool parent"))?;
@@ -350,6 +352,9 @@ pub async fn upload(State(state):State<AppState>,headers:HeaderMap,
     let Some(db)=state.0.cluster.clone() else {
         return error(StatusCode::SERVICE_UNAVAILABLE,"agent_registry_not_enabled")
     };
+    upload_to_registry(db,headers,body).await
+}
+pub(crate) async fn upload_to_registry(db:cluster::Database,headers:HeaderMap,body:Body)->Response{
     let verify_db=db.clone();
     let verify_headers=headers.clone();
     let verified=match tokio::task::spawn_blocking(move||
@@ -391,19 +396,15 @@ pub async fn upload(State(state):State<AppState>,headers:HeaderMap,
     let folder=match spool_directory(){
         Ok(v)=>v,Err(_)=>return error(StatusCode::SERVICE_UNAVAILABLE,"encrypted_spool_unavailable")
     };
-    let temporary=folder.join(format!(".incoming-{}.age",uuid::Uuid::new_v4()));
-    let mut output=match tokio::fs::OpenOptions::new().write(true).create_new(true)
-        .open(&temporary).await{
-        Ok(v)=>v,Err(_)=>return error(StatusCode::SERVICE_UNAVAILABLE,"encrypted_spool_unavailable")
+    // Create mode 0600 on Unix. The path guard owns only the temporary link,
+    // even if the request future is cancelled during creation or streaming.
+    let staging=folder.clone();
+    let (file,temporary)=match tokio::task::spawn_blocking(move||
+        tempfile::Builder::new().prefix(".incoming-").suffix(".age").tempfile_in(staging)).await{
+        Ok(Ok(tmp))=>tmp.into_parts(),
+        _=>return error(StatusCode::SERVICE_UNAVAILABLE,"encrypted_spool_unavailable")
     };
-    #[cfg(unix)]{
-        use std::os::unix::fs::PermissionsExt;
-        if tokio::fs::set_permissions(&temporary,std::fs::Permissions::from_mode(0o600))
-            .await.is_err(){
-            let _=tokio::fs::remove_file(&temporary).await;
-            return error(StatusCode::SERVICE_UNAVAILABLE,"secure_spool_permissions_failed");
-        }
-    }
+    let mut output=tokio::fs::File::from_std(file);
     let mut stream=body.into_data_stream();
     let mut digest=Sha256::new();
     let mut bytes=0u64;
@@ -434,39 +435,32 @@ pub async fn upload(State(state):State<AppState>,headers:HeaderMap,
     drop(output);
     if failed||bytes!=form.encrypted_bytes||
        !prefix.starts_with(b"age-encryption.org/v1"){
-        let _=tokio::fs::remove_file(&temporary).await;
         return error(StatusCode::BAD_REQUEST,"invalid_or_incomplete_encrypted_upload");
     }
     let hash=hex::encode(digest.finalize());
     if hash!=verified.proof.body_sha256{
-        let _=tokio::fs::remove_file(&temporary).await;
         return error(StatusCode::UNAUTHORIZED,"signed_ciphertext_integrity_mismatch");
     }
     let destination=folder.join(format!("{}.age",form.backup_id));
-    let publishing_source=temporary.clone();
     let publishing_destination=destination.clone();
     let published=tokio::task::spawn_blocking(move||
-        publish_ciphertext_no_replace(&publishing_source,&publishing_destination)).await;
+        publish_ciphertext_no_replace(temporary,&publishing_destination)).await;
     match published {
         Ok(Ok(()))=>{},
         Ok(Err(e)) if e.kind()==std::io::ErrorKind::AlreadyExists=>{
-            let _=tokio::fs::remove_file(&temporary).await;
             return error(StatusCode::CONFLICT,"backup_id_already_present");
         }
         _=>{
             // Any published but uncommitted object is quarantined for operator
             // reconciliation. Never delete the destination or claim success.
-            let _=tokio::fs::remove_file(&temporary).await;
             return error(StatusCode::SERVICE_UNAVAILABLE,"encrypted_upload_commit_uncertain");
         }
     }
     let final_path=destination.to_string_lossy().into_owned();
-    let upload_id=form.backup_id.clone();
     let record=tokio::task::spawn_blocking(move||
         agents::commit_upload(&db,&verified,&form,&final_path,&hash,bytes)).await;
     match record {
-        Ok(Ok(()))=>response(StatusCode::CREATED,
-            json!({"accepted":true,"backup_id":upload_id,"encrypted_bytes":bytes})),
+        Ok(Ok(receipt))=>response(StatusCode::CREATED,json!(receipt)),
         _=>{
             // If DB commit failed the age ciphertext must remain available
             // for an operator to reconcile; never claim completed backup.
@@ -482,28 +476,29 @@ mod atomic_publish_tests{
     fn existing_destination_is_never_replaced(){
         let root=tempfile::tempdir().unwrap();
         let existing=root.path().join("same-backup.age");
-        let incoming=root.path().join(".incoming.age");
+        let incoming=tempfile::NamedTempFile::new_in(root.path()).unwrap().into_temp_path();
+        let staging=incoming.to_path_buf();
         fs::write(&existing,b"original ciphertext").unwrap();
         fs::write(&incoming,b"malicious replacement").unwrap();
-        let e=publish_ciphertext_no_replace(&incoming,&existing).unwrap_err();
+        let e=publish_ciphertext_no_replace(incoming,&existing).unwrap_err();
         assert_eq!(e.kind(),std::io::ErrorKind::AlreadyExists);
         assert_eq!(fs::read(&existing).unwrap(),b"original ciphertext");
-        assert_eq!(fs::read(&incoming).unwrap(),b"malicious replacement");
+        assert!(!staging.exists());
     }
     #[test]
     fn racing_uploads_for_same_id_publish_exactly_once(){
         let root=tempfile::tempdir().unwrap();
         let target=root.path().join("same-backup.age");
-        let temp_a=root.path().join(".incoming-a.age");
-        let temp_b=root.path().join(".incoming-b.age");
+        let temp_a=tempfile::NamedTempFile::new_in(root.path()).unwrap().into_temp_path();
+        let temp_b=tempfile::NamedTempFile::new_in(root.path()).unwrap().into_temp_path();
         fs::write(&temp_a,b"ciphertext-a").unwrap();
         fs::write(&temp_b,b"ciphertext-b").unwrap();
         let dest_a=target.clone();
         let dest_b=target.clone();
         let a=std::thread::spawn(move||
-            publish_ciphertext_no_replace(&temp_a,&dest_a).is_ok());
+            publish_ciphertext_no_replace(temp_a,&dest_a).is_ok());
         let b=std::thread::spawn(move||
-            publish_ciphertext_no_replace(&temp_b,&dest_b).is_ok());
+            publish_ciphertext_no_replace(temp_b,&dest_b).is_ok());
         let successes=u8::from(a.join().unwrap())+u8::from(b.join().unwrap());
         assert_eq!(successes,1);
         assert!(matches!(fs::read(&target).unwrap().as_slice(),

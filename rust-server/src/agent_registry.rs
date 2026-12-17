@@ -66,6 +66,7 @@ pub struct UploadManifest{
     pub cell:String,pub volume:String,pub encrypted_bytes:u64,
     pub recipient:String,
     #[serde(default)]pub pull_job_id:Option<String>,
+    #[serde(default)]pub pull_lease_until_us:Option<i64>,
 }
 fn sha256(s:&str)->String{wire::token_sha(s)}
 fn valid_hash(s:&str)->bool{s.len()==64&&s.bytes().all(|b|b.is_ascii_hexdigit())}
@@ -221,21 +222,29 @@ pub fn record_sequence(db:&Database,proof:&AgentProof)->Res<bool>{
     Ok(true)
 }
 pub fn poll(db:&Database,identity:&Verified)->Res<Value>{
+    if identity.metadata.as_slice()!=wire::LEASE_POLL{
+        return Err(fail("Agent does not support fenced pull leases"));
+    }
     if !record_sequence(db,&identity.proof)?{return Err(fail("Replayed agent poll"));}
     let mut conn=db.connect()?;
     let rows=conn.query("UPDATE mb_agent_pull_jobs SET
-        state='leased',lease_until=now()+interval '15 minutes'
+        state='leased',lease_until=clock_timestamp()+interval '15 minutes'
         WHERE job_id IN (
-           SELECT job_id FROM mb_agent_pull_jobs
-           WHERE agent_id=$1 AND (state='queued' OR
-               (state='leased' AND lease_until<now()))
-           ORDER BY created_at LIMIT 4 FOR UPDATE SKIP LOCKED
+           SELECT j.job_id FROM mb_agent_pull_jobs j
+           JOIN mb_agent_registry a ON a.agent_id=j.agent_id
+           JOIN mb_agent_profiles p ON p.agent_id=j.agent_id AND p.profile_id=j.profile_id
+           WHERE j.agent_id=$1 AND a.approved AND NOT a.revoked
+             AND p.approved AND p.provider='afs' AND p.profile_sha256=j.profile_sha256
+             AND (j.state='queued' OR (j.state='leased' AND j.lease_until<=now()))
+           ORDER BY j.created_at LIMIT 4 FOR UPDATE OF j SKIP LOCKED FOR SHARE OF p,a
         )
-        RETURNING job_id,profile_id,profile_sha256",&[&identity.agent_id])?;
+        RETURNING job_id,profile_id,profile_sha256,
+          (extract(epoch from lease_until)*1000000)::bigint",&[&identity.agent_id])?;
     Ok(json!({"approved":true,"limits":identity.limits,"jobs":rows.into_iter().map(|r|json!({
         "job_id":r.get::<_,String>(0),
         "profile_id":r.get::<_,String>(1),
-        "profile_sha256":r.get::<_,String>(2)
+        "profile_sha256":r.get::<_,String>(2),
+        "lease_until_us":r.get::<_,i64>(3)
     })).collect::<Vec<_>>()}))
 }
 pub fn validate_upload(meta:&[u8])->Res<UploadManifest>{
@@ -246,6 +255,8 @@ pub fn validate_upload(meta:&[u8])->Res<UploadManifest>{
         form.provider!="afs"||!wire::valid_id(&form.cell)||
         !wire::valid_id(&form.volume)||form.encrypted_bytes==0||
         !multi_backup_core::age_format::recipient_with_legacy(&form.recipient,form.recipient.starts_with("age1")&&form.recipient.len()<=120)||
+        form.pull_job_id.is_some()!=form.pull_lease_until_us.is_some()||
+        form.pull_lease_until_us.is_some_and(|v|v<=0)||
         form.pull_job_id.as_deref().is_some_and(|v|!valid_hash(v)){
         return Err(fail("Invalid agent backup metadata or identity"));
     }
@@ -268,14 +279,15 @@ pub fn preflight_upload(db:&Database,identity:&Verified,
             WHERE j.agent_id=a.agent_id AND j.job_id=$5
               AND j.profile_id=p.profile_id
               AND j.profile_sha256=p.profile_sha256
-              AND j.state='leased' AND j.lease_until>now()
+              AND j.state='leased' AND j.lease_until>clock_timestamp()
+              AND (extract(epoch from j.lease_until)*1000000)::bigint=$6
           ))
     )",&[&identity.agent_id,&form.profile_id,&form.profile_sha256,
-        &form.provider,&form.pull_job_id])?;
+        &form.provider,&form.pull_job_id,&form.pull_lease_until_us])?;
     Ok(row.get(0))
 }
 pub fn commit_upload(db:&Database,identity:&Verified,form:&UploadManifest,
-                     path:&str,digest:&str,bytes:u64)->Res<()>{
+                     path:&str,digest:&str,bytes:u64)->Res<wire::UploadReceipt>{
     if bytes!=form.encrypted_bytes||digest!=identity.proof.body_sha256{
         return Err(fail("Ciphertext digest or size differs from signed upload"));
     }
@@ -298,8 +310,10 @@ pub fn commit_upload(db:&Database,identity:&Verified,form:&UploadManifest,
     if let Some(job_id)=&form.pull_job_id{
         let changed=tx.execute("UPDATE mb_agent_pull_jobs SET state='success',
             lease_until=NULL WHERE job_id=$1 AND agent_id=$2 AND profile_id=$3
-            AND profile_sha256=$4 AND state='leased' AND lease_until>now()",
-            &[&job_id,&identity.agent_id,&form.profile_id,&form.profile_sha256])?;
+            AND profile_sha256=$4 AND state='leased' AND lease_until>clock_timestamp()
+            AND (extract(epoch from lease_until)*1000000)::bigint=$5",
+            &[&job_id,&identity.agent_id,&form.profile_id,&form.profile_sha256,
+              &form.pull_lease_until_us])?;
         if changed!=1{return Err(fail("Pull job lease expired or not approved"));}
     }
     tx.execute("INSERT INTO mb_agent_uploads
@@ -310,7 +324,7 @@ pub fn commit_upload(db:&Database,identity:&Verified,form:&UploadManifest,
           &form.profile_id,&form.profile_sha256,&form.cell,&form.volume,
           &form.recipient,&path,&(bytes as i64),&digest])?;
     tx.commit()?;
-    Ok(())
+    Ok(wire::UploadReceipt::committed(&identity.proof,&form.backup_id,bytes))
 }
 #[cfg(test)]
 mod tests{
@@ -331,5 +345,23 @@ mod tests{
     #[test]fn unknown_agent_identity_is_not_a_valid_enrollment(){
         assert!(!wire::valid_id("../../tmp"));
         assert!(!wire::valid_user("user name"));
+    }
+    #[test]
+    fn pull_deadline_and_job_id_are_an_inseparable_pair() {
+        let mut item=json!({"backup_id":"1".repeat(64),"profile_id":"daily",
+            "profile_sha256":"a".repeat(64),"provider":"afs","cell":"example.org",
+            "volume":"user.test","encrypted_bytes":123,"recipient":format!("age1{}","q".repeat(32))});
+        let valid=|v:&Value|validate_upload(&serde_json::to_vec(v).unwrap()).is_ok();
+        assert!(valid(&item));
+        item["pull_job_id"]=json!("f".repeat(64));
+        assert!(!valid(&item));
+        for bad in [json!(0),json!(-1),json!("123"),json!(1.5)] {
+            item["pull_lease_until_us"]=bad;
+            assert!(!valid(&item));
+        }
+        item["pull_lease_until_us"]=json!(123);
+        assert!(valid(&item));
+        item.as_object_mut().unwrap().remove("pull_job_id");
+        assert!(!valid(&item));
     }
 }

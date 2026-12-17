@@ -172,7 +172,11 @@
         ".github/workflows/native-installers-r217.yml",
         "rust/src/bin/multi-backup-agent.rs",
         "scripts/test-real-afs-cell.sh",
-        ".github/workflows/afs-real-cell.yml"
+        ".github/workflows/afs-real-cell.yml",
+        "rust-server/src/agent_https_acceptance.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "scripts/ci/agent-https-pg.sh",
+        ".github/workflows/agent-cluster-live-pg.yml"
       ],
       "review": null
     },
@@ -338,7 +342,10 @@
         "scripts/ci/oidc-migration-candidate.rs",
         "scripts/ci/probe-oidc-migration.py",
         "tests/test_oidc_migration_probe.py",
-        ".github/workflows/server-oidc-dependency-migration-probe.yml"
+        ".github/workflows/server-oidc-dependency-migration-probe.yml",
+        "rust/src/bin/multi-backup-agent.rs",
+        "rust/src/agent_protocol.rs",
+        "rust-server/src/agent_registry.rs"
       ],
       "review": null
     },
@@ -425,7 +432,9 @@
         "docs/RC_MACOS_AFS_R572.md",
         "rust/src/bin/multi-backup-agent.rs",
         "scripts/test-real-afs-cell.sh",
-        ".github/workflows/afs-real-cell.yml"
+        ".github/workflows/afs-real-cell.yml",
+        "rust-server/src/agent_registry.rs",
+        "rust-server/src/agent_https_acceptance.rs"
       ],
       "review": null
     },
@@ -614,7 +623,10 @@
         "docs/RC_MACOS_AFS_R572.md",
         "rust/src/bin/multi-backup-agent.rs",
         "scripts/test-real-afs-cell.sh",
-        ".github/workflows/afs-real-cell.yml"
+        ".github/workflows/afs-real-cell.yml",
+        "rust-server/src/agent_registry.rs",
+        "rust-server/src/agent_api.rs",
+        "rust-server/src/agent_https_acceptance.rs"
       ],
       "review": null
     },
@@ -668,7 +680,9 @@
         ".github/workflows/native-installers-r217.yml",
         "rust/src/bin/multi-backup-agent.rs",
         "scripts/test-real-afs-cell.sh",
-        ".github/workflows/afs-real-cell.yml"
+        ".github/workflows/afs-real-cell.yml",
+        "rust-server/src/agent_api.rs",
+        "rust-server/src/agent_https_acceptance.rs"
       ],
       "review": null
     },
@@ -885,7 +899,10 @@
         "rust/src/bin/multi-backup-agent.rs",
         "rust/tests/private_age_signed_worker.rs",
         "scripts/test-real-afs-cell.sh",
-        ".github/workflows/afs-real-cell.yml"
+        ".github/workflows/afs-real-cell.yml",
+        "rust-server/src/agent_registry.rs",
+        "rust-server/src/agent_https_acceptance.rs",
+        "docs/RC_AGENT_HTTPS_R573.md"
       ],
       "review": null
     },
@@ -1078,7 +1095,8 @@
         "docs/RC_MACOS_AFS_R572.md",
         "rust/src/bin/multi-backup-agent.rs",
         "scripts/test-real-afs-cell.sh",
-        ".github/workflows/afs-real-cell.yml"
+        ".github/workflows/afs-real-cell.yml",
+        "docs/RC_AGENT_HTTPS_R573.md"
       ],
       "review": null
     },

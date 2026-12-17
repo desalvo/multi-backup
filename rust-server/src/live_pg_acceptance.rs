@@ -12,6 +12,10 @@ use base64::{engine::general_purpose::STANDARD as B64,Engine as _};
 use serde_json::json;
 use uuid::Uuid;
 
+#[cfg(unix)]
+#[path = "agent_https_acceptance.rs"]
+mod agent_https_acceptance;
+
 #[test]
 #[ignore = "requires disposable genuine PostgreSQL 16"]
 fn real_pg_agent_approval_replay_profile_pull_receipt_and_revoke() {
@@ -54,10 +58,14 @@ fn real_pg_agent_approval_replay_profile_pull_receipt_and_revoke() {
         agent_id:id.clone(),profile_id:"test-volume".into(),
         profile_sha256:hash.clone(),
     }).unwrap();
-    let poll=headers(2,"GET","/api/agents/poll",b"",b"");
+    let legacy=headers(2,"GET","/api/agents/poll",b"",b"");
+    let old=agent::authenticate(&db,&legacy,"GET","/api/agents/poll").unwrap();
+    assert!(agent::poll(&db,&old).is_err());
+    let poll=headers(2,"GET","/api/agents/poll",wire::LEASE_POLL,b"");
     let verified=agent::authenticate(&db,&poll,"GET","/api/agents/poll").unwrap();
-    assert!(agent::poll(&db,&verified).unwrap()["jobs"].as_array().unwrap()
-        .iter().any(|j|j["job_id"]==lease));
+    let leased=agent::poll(&db,&verified).unwrap();
+    let deadline=leased["jobs"].as_array().unwrap().iter()
+        .find(|j|j["job_id"]==lease).unwrap()["lease_until_us"].as_i64().unwrap();
     assert!(agent::poll(&db,&verified).is_err());
 
     // This is SQL receipt authorization, NOT real encrypted payload transport.
@@ -68,7 +76,7 @@ fn real_pg_agent_approval_replay_profile_pull_receipt_and_revoke() {
         "profile_sha256":hash,"provider":"afs","cell":"example.com",
         "volume":"user.test","encrypted_bytes":payload.len(),
         "recipient":format!("age1{}","q".repeat(32)),
-        "pull_job_id":lease,
+        "pull_job_id":lease,"pull_lease_until_us":deadline,
     })).unwrap();
     let upload=headers(3,"POST","/api/agents/upload",&meta,payload);
     let verified=agent::authenticate(&db,&upload,"POST","/api/agents/upload").unwrap();
@@ -77,8 +85,9 @@ fn real_pg_agent_approval_replay_profile_pull_receipt_and_revoke() {
     let mut unapproved=manifest.clone();
     unapproved.profile_sha256="f".repeat(64);
     assert!(!agent::preflight_upload(&db,&verified,&unapproved).unwrap());
-    agent::commit_upload(&db,&verified,&manifest,"/tmp/ci-receipt-only",
+    let receipt=agent::commit_upload(&db,&verified,&manifest,"/tmp/ci-receipt-only",
         &digest,payload.len() as u64).unwrap();
+    assert_eq!(receipt,wire::UploadReceipt::committed(&verified.proof,&digest,payload.len() as u64));
     assert!(agent::commit_upload(&db,&verified,&manifest,"/tmp/ci-replay",
         &digest,payload.len() as u64).is_err());
     let receipts:i64=db.connect().unwrap().query_one(
