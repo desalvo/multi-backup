@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "scope": "development dependency adoption; not release approval",
+  "source_commit": "37c075c2365c18582aebc648709ae9f5e88fda41",
+  "artifacts": [
+    {
+      "platform": "linux",
+      "run_id": 49930129974,
+      "job_id": 153891203712,
+      "artifact_id": 17061136602,
+      "zip_sha256": "770a49cdf57da03cd7716764d647d71846978552cde021e184aa41f75ea52411",
+      "receipt": {
+        "component": "desktop",
+        "files": {
+          "Cargo.lock": "32d42c3e8d88a0f189848cbb0c7454daae2408c69eca42c266e1f67669ae691e",
+          "Cargo.toml": "207b33caba8f2e185eebfad5fbba6b0737ecb8731194b252b03dfeb6db183f41"
+        },
+        "job": "ubuntu-24.04",
+        "schema": 1,
+        "scope": "tested candidate dependency inputs, not release approval",
+        "source_commit": "37c075c2365c18582aebc648709ae9f5e88fda41",
+        "source_sha256": "547613a2e98219008cbb75d5dbca245f4731e3afce2c0e9b6197b12984358fd2"
+      }
+    },
+    {
+      "platform": "mac-arm",
+      "run_id": 49930129974,
+      "job_id": 153891203826,
+      "artifact_id": 17058943428,
+      "zip_sha256": "5a8e411c814296facfc0ec7ac6c3f7f1d57bf1092141d64b517d46d2f280d73f",
+      "receipt": {
+        "component": "desktop",
+        "files": {
+          "Cargo.lock": "32d42c3e8d88a0f189848cbb0c7454daae2408c69eca42c266e1f67669ae691e",
+          "Cargo.toml": "207b33caba8f2e185eebfad5fbba6b0737ecb8731194b252b03dfeb6db183f41"
+        },
+        "job": "macos-15",
+        "schema": 1,
+        "scope": "tested candidate dependency inputs, not release approval",
+        "source_commit": "37c075c2365c18582aebc648709ae9f5e88fda41",
+        "source_sha256": "547613a2e98219008cbb75d5dbca245f4731e3afce2c0e9b6197b12984358fd2"
+      }
+    },
+    {
+      "platform": "mac-intel",
+      "run_id": 49930129974,
+      "job_id": 153891203787,
+      "artifact_id": 17060792210,
+      "zip_sha256": "9f674c0bea5eba8919d5bb2fc0d86ecb56f2cd4b82d2442afa032e2705336cb9",
+      "receipt": {
+        "component": "desktop",
+        "files": {
+          "Cargo.lock": "32d42c3e8d88a0f189848cbb0c7454daae2408c69eca42c266e1f67669ae691e",
+          "Cargo.toml": "207b33caba8f2e185eebfad5fbba6b0737ecb8731194b252b03dfeb6db183f41"
+        },
+        "job": "macos-15-intel",
+        "schema": 1,
+        "scope": "tested candidate dependency inputs, not release approval",
+        "source_commit": "37c075c2365c18582aebc648709ae9f5e88fda41",
+        "source_sha256": "547613a2e98219008cbb75d5dbca245f4731e3afce2c0e9b6197b12984358fd2"
+      }
+    },
+    {
+      "platform": "windows",
+      "run_id": 49930129974,
+      "job_id": 153891203215,
+      "artifact_id": 17060417320,
+      "zip_sha256": "85b873589c65e24d3eba9a55a5cfb0e07d9ecd0fc012d30a7022a697ad69f7fa",
+      "receipt": {
+        "component": "desktop",
+        "files": {
+          "Cargo.lock": "32d42c3e8d88a0f189848cbb0c7454daae2408c69eca42c266e1f67669ae691e",
+          "Cargo.toml": "e97741d26016b6777255ed981006cb34ef377fd93b69a5545a980faf99faeed9"
+        },
+        "job": "windows-2025",
+        "schema": 1,
+        "scope": "tested candidate dependency inputs, not release approval",
+        "source_commit": "37c075c2365c18582aebc648709ae9f5e88fda41",
+        "source_sha256": "5105ce79239e1b05f850cb5297c211a57258fcac098324f97e755f4203c34523"
+      }
+    },
+    {
+      "platform": "server",
+      "run_id": 49930129989,
+      "job_id": 153891203551,
+      "artifact_id": 17059687051,
+      "zip_sha256": "995dff5d2cc10803e91998ce38c63b672dcdea3a0ccfba0310e3db7fa79c9d15",
+      "receipt": {
+        "component": "server",
+        "files": {
+          "Cargo.lock": "b246a60c583ea3c6987274e3cb542d78452762b9a30f33b329416006ecefa929",
+          "Cargo.toml": "a1dfdbba90975c5b133870ad69fd116edfda2b0860945607f69950f624d8bc0d"
+        },
+        "job": "ubuntu-24.04",
+        "schema": 1,
+        "scope": "tested candidate dependency inputs, not release approval",
+        "source_commit": "37c075c2365c18582aebc648709ae9f5e88fda41",
+        "source_sha256": "73c6163d0a4f1e582f132cef8160ab99b97a30d61786115ddbdd4522439dce97"
+      }
+    }
+  ],
+  "adopted_files": {
+    "rust-desktop/Cargo.lock": "32d42c3e8d88a0f189848cbb0c7454daae2408c69eca42c266e1f67669ae691e",
+    "rust-desktop/Cargo.toml": "207b33caba8f2e185eebfad5fbba6b0737ecb8731194b252b03dfeb6db183f41",
+    "rust-desktop/src/main.rs": "547613a2e98219008cbb75d5dbca245f4731e3afce2c0e9b6197b12984358fd2",
+    "rust-server/Cargo.lock": "b246a60c583ea3c6987274e3cb542d78452762b9a30f33b329416006ecefa929",
+    "rust-server/Cargo.toml": "a1dfdbba90975c5b133870ad69fd116edfda2b0860945607f69950f624d8bc0d",
+    "rust-server/src/oidc.rs": "73c6163d0a4f1e582f132cef8160ab99b97a30d61786115ddbdd4522439dce97"
+  },
+  "windows_note": "Windows desktop lock is byte-identical to Linux and macOS; manifest and source hashes differ by CRLF checkout. Canonical LF files are the exact inputs tested on Linux and both macOS runners. R563 Windows locked runtime requalifies the committed source."
+}

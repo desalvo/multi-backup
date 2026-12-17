@@ -135,7 +135,11 @@
         "scripts/ci/run-oidc-migration-https-acceptance.sh",
         "scripts/ci/run-desktop-migration-smoke.py",
         "scripts/ci/stage-migration-lock.py",
-        "tests/test_migration_runtime_harnesses.py"
+        "tests/test_migration_runtime_harnesses.py",
+        "docs/RC_DEPENDENCY_ADOPTION_R563.md",
+        "docs/RC_DEPENDENCY_ADOPTION_R563.json",
+        "scripts/ci/check-r563-dependency-adoption.py",
+        ".github/workflows/native-adopted-installer-qualification.yml"
       ],
       "review": null
     },
@@ -162,7 +166,11 @@
         "scripts/ci/run-oidc-migration-https-acceptance.sh",
         "scripts/ci/run-desktop-migration-smoke.py",
         "scripts/ci/stage-migration-lock.py",
-        "tests/test_migration_runtime_harnesses.py"
+        "tests/test_migration_runtime_harnesses.py",
+        "docs/RC_DEPENDENCY_ADOPTION_R563.md",
+        "docs/RC_DEPENDENCY_ADOPTION_R563.json",
+        "scripts/ci/check-r563-dependency-adoption.py",
+        ".github/workflows/native-adopted-installer-qualification.yml"
       ],
       "review": null
     },
@@ -195,7 +203,11 @@
         "scripts/ci/run-oidc-migration-https-acceptance.sh",
         "scripts/ci/run-desktop-migration-smoke.py",
         "scripts/ci/stage-migration-lock.py",
-        "tests/test_migration_runtime_harnesses.py"
+        "tests/test_migration_runtime_harnesses.py",
+        "docs/RC_DEPENDENCY_ADOPTION_R563.md",
+        "docs/RC_DEPENDENCY_ADOPTION_R563.json",
+        "scripts/ci/check-r563-dependency-adoption.py",
+        ".github/workflows/native-adopted-installer-qualification.yml"
       ],
       "review": null
     },
@@ -336,7 +348,11 @@
         "scripts/ci/run-oidc-migration-https-acceptance.sh",
         "scripts/ci/run-desktop-migration-smoke.py",
         "scripts/ci/stage-migration-lock.py",
-        "tests/test_migration_runtime_harnesses.py"
+        "tests/test_migration_runtime_harnesses.py",
+        "docs/RC_DEPENDENCY_ADOPTION_R563.md",
+        "docs/RC_DEPENDENCY_ADOPTION_R563.json",
+        "scripts/ci/check-r563-dependency-adoption.py",
+        ".github/workflows/native-adopted-installer-qualification.yml"
       ],
       "review": null
     },
@@ -433,7 +449,11 @@
         "scripts/ci/run-oidc-migration-https-acceptance.sh",
         "scripts/ci/run-desktop-migration-smoke.py",
         "scripts/ci/stage-migration-lock.py",
-        "tests/test_migration_runtime_harnesses.py"
+        "tests/test_migration_runtime_harnesses.py",
+        "docs/RC_DEPENDENCY_ADOPTION_R563.md",
+        "docs/RC_DEPENDENCY_ADOPTION_R563.json",
+        "scripts/ci/check-r563-dependency-adoption.py",
+        ".github/workflows/native-adopted-installer-qualification.yml"
       ],
       "review": null
     },
@@ -487,7 +507,11 @@
         "scripts/ci/run-oidc-migration-https-acceptance.sh",
         "scripts/ci/run-desktop-migration-smoke.py",
         "scripts/ci/stage-migration-lock.py",
-        "tests/test_migration_runtime_harnesses.py"
+        "tests/test_migration_runtime_harnesses.py",
+        "docs/RC_DEPENDENCY_ADOPTION_R563.md",
+        "docs/RC_DEPENDENCY_ADOPTION_R563.json",
+        "scripts/ci/check-r563-dependency-adoption.py",
+        ".github/workflows/native-adopted-installer-qualification.yml"
       ],
       "review": null
     },
@@ -603,7 +627,11 @@
         "scripts/ci/run-oidc-migration-https-acceptance.sh",
         "scripts/ci/run-desktop-migration-smoke.py",
         "scripts/ci/stage-migration-lock.py",
-        "tests/test_migration_runtime_harnesses.py"
+        "tests/test_migration_runtime_harnesses.py",
+        "docs/RC_DEPENDENCY_ADOPTION_R563.md",
+        "docs/RC_DEPENDENCY_ADOPTION_R563.json",
+        "scripts/ci/check-r563-dependency-adoption.py",
+        ".github/workflows/native-adopted-installer-qualification.yml"
       ],
       "review": null
     },
@@ -631,7 +659,11 @@
         "scripts/ci/run-oidc-migration-https-acceptance.sh",
         "scripts/ci/run-desktop-migration-smoke.py",
         "scripts/ci/stage-migration-lock.py",
-        "tests/test_migration_runtime_harnesses.py"
+        "tests/test_migration_runtime_harnesses.py",
+        "docs/RC_DEPENDENCY_ADOPTION_R563.md",
+        "docs/RC_DEPENDENCY_ADOPTION_R563.json",
+        "scripts/ci/check-r563-dependency-adoption.py",
+        ".github/workflows/native-adopted-installer-qualification.yml"
       ],
       "review": null
     },
@@ -725,7 +757,11 @@
         "scripts/ci/run-oidc-migration-https-acceptance.sh",
         "scripts/ci/run-desktop-migration-smoke.py",
         "scripts/ci/stage-migration-lock.py",
-        "tests/test_migration_runtime_harnesses.py"
+        "tests/test_migration_runtime_harnesses.py",
+        "docs/RC_DEPENDENCY_ADOPTION_R563.md",
+        "docs/RC_DEPENDENCY_ADOPTION_R563.json",
+        "scripts/ci/check-r563-dependency-adoption.py",
+        ".github/workflows/native-adopted-installer-qualification.yml"
       ],
       "review": null
     },
@@ -742,7 +778,11 @@
         "scripts/ci/run-oidc-migration-https-acceptance.sh",
         "scripts/ci/run-desktop-migration-smoke.py",
         "scripts/ci/stage-migration-lock.py",
-        "tests/test_migration_runtime_harnesses.py"
+        "tests/test_migration_runtime_harnesses.py",
+        "docs/RC_DEPENDENCY_ADOPTION_R563.md",
+        "docs/RC_DEPENDENCY_ADOPTION_R563.json",
+        "scripts/ci/check-r563-dependency-adoption.py",
+        ".github/workflows/native-adopted-installer-qualification.yml"
       ],
       "review": null
     },
@@ -761,7 +801,11 @@
         "scripts/ci/run-oidc-migration-https-acceptance.sh",
         "scripts/ci/run-desktop-migration-smoke.py",
         "scripts/ci/stage-migration-lock.py",
-        "tests/test_migration_runtime_harnesses.py"
+        "tests/test_migration_runtime_harnesses.py",
+        "docs/RC_DEPENDENCY_ADOPTION_R563.md",
+        "docs/RC_DEPENDENCY_ADOPTION_R563.json",
+        "scripts/ci/check-r563-dependency-adoption.py",
+        ".github/workflows/native-adopted-installer-qualification.yml"
       ],
       "review": null
     },
@@ -876,7 +920,11 @@
         "scripts/ci/run-oidc-migration-https-acceptance.sh",
         "scripts/ci/run-desktop-migration-smoke.py",
         "scripts/ci/stage-migration-lock.py",
-        "tests/test_migration_runtime_harnesses.py"
+        "tests/test_migration_runtime_harnesses.py",
+        "docs/RC_DEPENDENCY_ADOPTION_R563.md",
+        "docs/RC_DEPENDENCY_ADOPTION_R563.json",
+        "scripts/ci/check-r563-dependency-adoption.py",
+        ".github/workflows/native-adopted-installer-qualification.yml"
       ],
       "review": null
     },

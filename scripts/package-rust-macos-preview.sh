@@ -6,9 +6,9 @@ cd "$(dirname "$0")/.."
 ARCH="$(uname -m)"
 if [[ -n "$(printenv MAC_ARCH || true)" ]]; then ARCH="$(printenv MAC_ARCH)"; fi
 case "$ARCH" in arm64|x86_64) ;; *) echo "Unsupported Mac architecture" >&2; exit 2;; esac
-cargo build --manifest-path rust/Cargo.toml --release
-cargo test --manifest-path rust-desktop/Cargo.toml --all-targets
-cargo build --manifest-path rust-desktop/Cargo.toml --release
+cargo build --locked --manifest-path rust/Cargo.toml --release
+cargo test --locked --manifest-path rust-desktop/Cargo.toml --all-targets
+cargo build --locked --manifest-path rust-desktop/Cargo.toml --release
 CLI="rust/target/release/multi-backup-native"
 GUI="rust-desktop/target/release/multi-backup-desktop"
 test -x "$CLI" && test -x "$GUI"
@@ -16,10 +16,10 @@ test -x "$CLI" && test -x "$GUI"
 "$GUI" --self-test
 # Execute real encrypted create -> verify -> restored-byte comparison on
 # the same native macOS architecture used by the final preview app.
-cargo test --manifest-path rust/Cargo.toml --test native_cli_restore_matrix
-cargo test --manifest-path rust/Cargo.toml --test plugin_dispatch_roundtrip
-cargo test --manifest-path rust/Cargo.toml --test incremental_chain_roundtrip
-cargo test --manifest-path rust/Cargo.toml --test garbage_collection_roundtrip
+cargo test --locked --manifest-path rust/Cargo.toml --test native_cli_restore_matrix
+cargo test --locked --manifest-path rust/Cargo.toml --test plugin_dispatch_roundtrip
+cargo test --locked --manifest-path rust/Cargo.toml --test incremental_chain_roundtrip
+cargo test --locked --manifest-path rust/Cargo.toml --test garbage_collection_roundtrip
 APP="dist-rust/Multi Backup Rust Preview.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/bin" "dist-rust"

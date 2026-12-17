@@ -66,7 +66,7 @@ def inspect(lock, metadata):
     if "aws_lc_rs" not in features or features & {"rust_crypto", "use_pem"}:
         raise ValueError("incorrect JWT crypto backend selection")
     blocked = sorted(BLOCKERS & versions.keys())
-    return {"schema": 1, "scope": "disposable OIDC migration; not release approval",
+    return {"schema": 1, "scope": "locked OIDC verification; not release approval",
             "versions": PINNED, "jwt_features": sorted(features),
             "remaining_original_blockers": blocked, "original_blockers_removed": not blocked}
 

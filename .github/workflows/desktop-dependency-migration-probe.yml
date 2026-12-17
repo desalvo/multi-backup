@@ -1,11 +1,13 @@
-name: Disposable desktop dependency migration probe
+name: Native desktop locked runtime qualification
 on:
   push:
     branches: ['feature/r423-independent-virtual-storage']
     paths:
       - '.github/workflows/desktop-dependency-migration-probe.yml'
       - 'scripts/ci/probe-eframe-migration.py'
-      - 'scripts/ci/eframe-0.38-main.patch'
+      - 'rust-desktop/**'
+      - 'rust/Cargo.toml'
+      - 'rust/Cargo.lock'
       - 'tests/test_eframe_migration_probe.py'
       - 'scripts/ci/run-desktop-migration-smoke.py'
       - 'scripts/ci/stage-migration-lock.py'
@@ -36,20 +38,11 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libgtk-3-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libxkbcommon-x11-dev libasound2-dev libssl-dev libgl1-mesa-dri xvfb xauth
-      - name: Apply exact native UI port in disposable checkout
-        run: |
-          set -euo pipefail
-          git apply --check --include=rust-desktop/src/main.rs scripts/ci/eframe-0.38-main.patch
-          git apply --include=rust-desktop/src/main.rs scripts/ci/eframe-0.38-main.patch
-          test "$(git diff --name-only)" = "rust-desktop/src/main.rs"
-      - name: Resolve only in disposable checkout and inspect complete lock graph
+      - name: Verify the committed locked graph (no dependency resolution changes)
         id: resolve
         run: |
           set -euo pipefail
-          python scripts/ci/probe-eframe-migration.py prepare
-          cargo update --manifest-path rust-desktop/Cargo.toml -p eframe --precise 0.38.1
-          python scripts/ci/probe-eframe-migration.py align-dx12
-          cargo metadata --manifest-path rust-desktop/Cargo.toml --format-version 1 > /dev/null
+          cargo metadata --locked --manifest-path rust-desktop/Cargo.toml --format-version 1 > /dev/null
           python scripts/ci/probe-eframe-migration.py inspect
       - name: Compile real desktop source without changing renderer feature policy
         if: steps.resolve.outcome == 'success'
@@ -88,7 +81,7 @@ jobs:
           if ($dlls.Count -ne 1) { throw 'Exactly one pinned OpenGL DLL required' }
           python scripts/ci/run-desktop-migration-smoke.py --backend windows-llvmpipe --binary rust-desktop/target/debug/multi-backup-desktop.exe --mesa-dll $dlls[0].FullName
           if ($LASTEXITCODE -ne 0) { throw 'Real Windows LLVMpipe native GUI failed' }
-      - name: Audit resolved candidate (no exceptions)
+      - name: Audit committed lock (no exceptions)
         if: always() && steps.resolve.outcome == 'success'
         run: |
           set -euo pipefail
@@ -108,7 +101,10 @@ jobs:
           path: eframe-probe-report.json
           if-no-files-found: error
           retention-days: 7
-      - name: Stage exact candidate manifest and lock only after real GUI, tests and audit
+      - name: Require unchanged committed dependency inputs
+        if: always() && steps.resolve.outcome == 'success'
+        run: git diff --exit-code -- rust-desktop/Cargo.toml rust-desktop/Cargo.lock rust-desktop/src/main.rs rust/Cargo.toml rust/Cargo.lock
+      - name: Stage exact committed manifest and lock only after real GUI, tests and audit
         if: success() && steps.resolve.outcome == 'success'
         run: python scripts/ci/stage-migration-lock.py --component desktop --commit "${{ github.sha }}" --job "${{ matrix.os }}" --output candidate-lock-desktop
       - name: Keep candidate input evidence for later review (no executable)

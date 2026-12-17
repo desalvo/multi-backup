@@ -1,11 +1,13 @@
-name: Disposable server OIDC dependency migration probe
+name: Native server locked OIDC HTTPS qualification
 on:
   push:
     branches: ['feature/r423-independent-virtual-storage']
     paths:
       - '.github/workflows/server-oidc-dependency-migration-probe.yml'
       - 'scripts/ci/probe-oidc-migration.py'
-      - 'scripts/ci/oidc-migration-candidate.rs'
+      - 'rust-server/**'
+      - 'rust/Cargo.toml'
+      - 'rust/Cargo.lock'
       - 'tests/test_oidc_migration_probe.py'
       - 'scripts/ci/oidc-migration-https-acceptance.rs'
       - 'scripts/ci/run-oidc-migration-https-acceptance.sh'
@@ -25,13 +27,11 @@ jobs:
       - run: |
           python -m unittest discover -s tests -p test_oidc_migration_probe.py -v
           python -m unittest discover -s tests -p test_migration_runtime_harnesses.py -v
-      - name: Resolve only in disposable checkout and verify backend
+      - name: Verify the committed locked graph and crypto backend
         id: resolve
         run: |
           set -euo pipefail
-          python scripts/ci/probe-oidc-migration.py prepare
-          test "$(git diff --name-only)" = "$(printf 'rust-server/Cargo.toml\nrust-server/src/oidc.rs')"
-          cargo metadata --manifest-path rust-server/Cargo.toml --format-version 1 > "$RUNNER_TEMP/oidc-cargo-metadata.json"
+          cargo metadata --locked --manifest-path rust-server/Cargo.toml --format-version 1 > "$RUNNER_TEMP/oidc-cargo-metadata.json"
           python scripts/ci/probe-oidc-migration.py inspect --metadata "$RUNNER_TEMP/oidc-cargo-metadata.json"
       - name: Genuine server OIDC signed-token and transport tests
         if: steps.resolve.outcome == 'success'
@@ -39,7 +39,7 @@ jobs:
       - name: Actual HTTPS IdP and hardened single-node routes (ephemeral CA and JWS keys)
         if: steps.resolve.outcome == 'success'
         run: bash scripts/ci/run-oidc-migration-https-acceptance.sh
-      - name: Audit resolved candidate (no exceptions)
+      - name: Audit committed lock (no exceptions)
         if: always() && steps.resolve.outcome == 'success'
         run: |
           set -euo pipefail
@@ -59,7 +59,10 @@ jobs:
           path: oidc-probe-report.json
           if-no-files-found: error
           retention-days: 7
-      - name: Stage exact candidate manifest and lock only after HTTPS tests and audit
+      - name: Require unchanged committed dependency inputs
+        if: always() && steps.resolve.outcome == 'success'
+        run: git diff --exit-code -- rust-server/Cargo.toml rust-server/Cargo.lock rust-server/src/oidc.rs rust/Cargo.toml rust/Cargo.lock
+      - name: Stage exact committed manifest and lock only after HTTPS tests and audit
         if: success() && steps.resolve.outcome == 'success'
         run: python scripts/ci/stage-migration-lock.py --component server --commit "${{ github.sha }}" --job ubuntu-24.04 --output candidate-lock-server
       - name: Keep candidate input evidence for later review (no executable)

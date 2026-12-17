@@ -437,7 +437,7 @@ struct NativeApp {
 impl NativeApp {
     fn new(ctx: &egui::Context, smoke: bool) -> Self {
         ctx.set_visuals(egui::Visuals::dark());
-        ctx.style_mut(|style| {
+        ctx.global_style_mut(|style| {
             style.visuals.panel_fill = NAVY;
             style.visuals.window_fill = PANEL;
             style.visuals.widgets.inactive.bg_fill = PANEL;
@@ -810,7 +810,7 @@ impl NativeApp {
                 let rack = egui::Rect::from_min_size(
                     egui::pos2(dx, rect.top() + 6.0), Vec2::new(step * 0.74, height - 12.0));
                 pen.rect_filled(rack, 5.0, Color32::from_rgb(12, 26, 60));
-                pen.rect_stroke(rack, 5.0, egui::Stroke::new(1.0, Color32::from_rgb(57, 96, 168)));
+                pen.rect_stroke(rack, 5.0, egui::Stroke::new(1.0, Color32::from_rgb(57, 96, 168)), egui::StrokeKind::Middle);
                 for j in 0..9 {
                     let led = egui::pos2(rack.left() + 8.0,
                         rack.top() + 10.0 + j as f32 * (height - 30.0) / 10.0);
@@ -821,7 +821,7 @@ impl NativeApp {
         }
         let card = rect.shrink2(Vec2::new(width * 0.16, height * 0.23));
         pen.rect_filled(card, 18.0, Color32::from_rgb(23, 38, 97));
-        pen.rect_stroke(card, 18.0, egui::Stroke::new(2.0, Color32::from_rgb(85, 205, 247)));
+        pen.rect_stroke(card, 18.0, egui::Stroke::new(2.0, Color32::from_rgb(85, 205, 247)), egui::StrokeKind::Middle);
         pen.text(card.center() - Vec2::new(0.0, height * 0.06),
             egui::Align2::CENTER_CENTER, "Multi Backup",
             egui::FontId::proportional((width * 0.044).clamp(18.0, 39.0)),INK);
@@ -2062,9 +2062,9 @@ impl NativeApp {
             self.status = "Inventario aggiornato".into();
         }
     }
-    fn unlock_screen(&mut self, ctx: &Context) {
-        egui::CentralPanel::default().frame(egui::Frame::none().fill(NAVY))
-            .show(ctx, |ui| {
+    fn unlock_screen(&mut self, root_ui: &mut egui::Ui) {
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(NAVY))
+            .show(root_ui, |ui| {
                 ui.vertical_centered(|ui| {
                     ui.add_space(55.0);
                     if let Some(logo) = &self.logo {
@@ -2144,7 +2144,9 @@ impl NativeApp {
     }
 }
 impl eframe::App for NativeApp {
-    fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
+    fn ui(&mut self, root_ui: &mut egui::Ui, _: &mut eframe::Frame) {
+        let context = root_ui.ctx().clone();
+        let ctx = &context;
         if let Some(frames) = &mut self.smoke_frames {
             *frames += 1;
             // A single native GUI process visits every sidebar page instead
@@ -2168,7 +2170,7 @@ impl eframe::App for NativeApp {
         #[cfg(target_os="linux")]
         self.cloud_view.tick(ctx,self.vault_verified);
         if self.must_unlock_on_start && !self.vault_verified {
-            self.unlock_screen(ctx);
+            self.unlock_screen(root_ui);
             if self.about { self.about(ctx); }
             return;
         }
@@ -2177,7 +2179,7 @@ impl eframe::App for NativeApp {
         if let Some(info)=&self.update_info{
             if BUILD_SHA.len()==40&&info.source_commit!=BUILD_SHA&&info.asset.is_some(){
                 let message=format!("Release {} disponibile sul canale {}. Verificare prima di aggiornare.",info.tag,info.channel);
-                egui::TopBottomPanel::bottom("native-release-notice").show(ctx,|ui|{
+                egui::Panel::bottom("native-release-notice").show(root_ui,|ui|{
                     ui.horizontal_wrapped(|ui|{
                         ui.label(message);
                         if ui.button("Aggiornamenti").clicked(){self.page=Page::Updates;}
@@ -2188,7 +2190,7 @@ impl eframe::App for NativeApp {
         if self.active { ctx.request_repaint_after(Duration::from_millis(100)); }
         #[cfg(target_os="linux")]
         if self.cloud_view.running(){
-            egui::TopBottomPanel::bottom("cloud-view-active").show(ctx,|ui|{
+            egui::Panel::bottom("cloud-view-active").show(root_ui,|ui|{
                 ui.horizontal_wrapped(|ui|{
                     let discovery=self.cloud_view.discovering();let preparing=self.cloud_view.preparing_tree();let local=self.cloud_view.local_operation();
                     ui.label(if local{"Operazione cache/profilo locale in corso"}else if preparing{"Preparazione albero cloud in corso"}else if discovery{"Discovery cloud firmata in corso"}else{"Sessione mount cloud locale in corso"});
@@ -2197,8 +2199,8 @@ impl eframe::App for NativeApp {
                 });
             });
         }
-        egui::TopBottomPanel::top("app-toolbar").frame(egui::Frame::none().fill(NAVY))
-            .show(ctx, |ui| {
+        egui::Panel::top("app-toolbar").frame(egui::Frame::NONE.fill(NAVY))
+            .show(root_ui, |ui| {
                 ui.horizontal(|ui| {
                     if ui.button("☰").clicked() {self.sidebar = !self.sidebar;}
                     ui.label(RichText::new("Multi Backup").color(INK).size(22.).strong());
@@ -2209,10 +2211,10 @@ impl eframe::App for NativeApp {
                 });
             });
         if self.sidebar {
-            egui::SidePanel::left("sidebar").resizable(false)
-                .default_width(242.).min_width(242.)
-                .frame(egui::Frame::none().fill(Color32::from_rgb(8,29,67)))
-                .show(ctx, |ui| {
+            egui::Panel::left("sidebar").resizable(false)
+                .default_size(242.).min_size(242.)
+                .frame(egui::Frame::NONE.fill(Color32::from_rgb(8,29,67)))
+                .show(root_ui, |ui| {
                     ui.add_space(12.0);
                     if let Some(logo) = &self.logo {
                         ui.vertical_centered(|ui| {
@@ -2243,8 +2245,8 @@ impl eframe::App for NativeApp {
                     ui.label(RichText::new(VERSION).small().color(MUTED));
                 });
         }
-        egui::CentralPanel::default().frame(egui::Frame::none().fill(NAVY))
-            .show(ctx, |ui| {
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(NAVY))
+            .show(root_ui, |ui| {
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     ui.set_min_width(420.0);
                     ui.add_space(18.);
@@ -2340,21 +2342,22 @@ fn configure_bundled_helpers() {
 }
 
 /// On virtual Windows hosts (including GitHub's Windows 2025 runner) a D3D12
-/// device may be present only as Microsoft WARP. eframe 0.30 explicitly asks
+/// device may be present only as Microsoft WARP. The default setup may ask
 /// wgpu for force_fallback_adapter=false, so the default window cannot start.
 /// Create the real D3D12 WARP device instead and give eframe its real adapter,
 /// device and queue. This is actual egui rendering, not a placeholder window.
 #[cfg(windows)]
 fn windows_warp_wgpu() -> Result<eframe::egui_wgpu::WgpuConfiguration,String> {
-    use eframe::{egui_wgpu::WgpuSetup, wgpu};
+    use eframe::{egui_wgpu::{WgpuSetup, WgpuSetupExisting}, wgpu};
     let instance=wgpu::Instance::new(wgpu::InstanceDescriptor{
-        backends:wgpu::Backends::DX12, ..Default::default()
+        backends:wgpu::Backends::DX12, ..wgpu::InstanceDescriptor::new_without_display_handle()
     });
     let adapter=pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions{
         power_preference:wgpu::PowerPreference::LowPower,
         compatible_surface:None,
         force_fallback_adapter:true,
-    })).ok_or("No genuine Microsoft WARP / CPU D3D12 adapter is available")?;
+        apply_limit_buckets:false,
+    })).map_err(|e|format!("No genuine Microsoft WARP / CPU D3D12 adapter is available: {e}"))?;
     let info=adapter.get_info();
     if !matches!(info.device_type,wgpu::DeviceType::Cpu|wgpu::DeviceType::Other){
         return Err(format!("Software renderer unexpectedly selected non-CPU device: {}",info.name));
@@ -2367,14 +2370,16 @@ fn windows_warp_wgpu() -> Result<eframe::egui_wgpu::WgpuConfiguration,String> {
             required_features:wgpu::Features::empty(),
             required_limits:limits,
             memory_hints:wgpu::MemoryHints::default(),
-        },None)).map_err(|e|format!("Cannot initialize genuine software device: {e}"))?;
+            experimental_features:wgpu::ExperimentalFeatures::disabled(),
+            trace:wgpu::Trace::Off,
+        })).map_err(|e|format!("Cannot initialize genuine software device: {e}"))?;
     let mut config=eframe::egui_wgpu::WgpuConfiguration::default();
-    config.wgpu_setup=WgpuSetup::Existing{
-        instance:Arc::new(instance),
-        adapter:Arc::new(adapter),
-        device:Arc::new(device),
-        queue:Arc::new(queue),
-    };
+    config.wgpu_setup=WgpuSetup::Existing(WgpuSetupExisting{
+        instance,
+        adapter,
+        device,
+        queue,
+    });
     println!("MULTI_BACKUP_GUI_RENDERER=Windows_D3D12_WARP name={}",info.name);
     Ok(config)
 }
@@ -2385,9 +2390,9 @@ fn windows_requires_software_renderer()->bool{
     // Explicit opt-in is useful for verifying WARP on actual GPU hosts.
     if std::env::var_os("MULTI_BACKUP_FORCE_WARP").is_some(){return true;}
     let instance=wgpu::Instance::new(wgpu::InstanceDescriptor{
-        backends:wgpu::Backends::DX12,..Default::default()
+        backends:wgpu::Backends::DX12,..wgpu::InstanceDescriptor::new_without_display_handle()
     });
-    !instance.enumerate_adapters(wgpu::Backends::DX12)
+    !pollster::block_on(instance.enumerate_adapters(wgpu::Backends::DX12))
         .iter().any(|a|matches!(a.get_info().device_type,
             wgpu::DeviceType::DiscreteGpu|wgpu::DeviceType::IntegratedGpu|wgpu::DeviceType::VirtualGpu))
 }
@@ -2446,7 +2451,7 @@ fn main() -> eframe::Result {
             Err(error)=>{
                 eprintln!("No actual Windows software GUI renderer: {error}");
                 return Err(eframe::Error::Wgpu(
-                    eframe::egui_wgpu::WgpuError::NoSuitableAdapterFound));
+                    eframe::egui_wgpu::WgpuError::CustomNativeAdapterSelectionError(error)));
             }
         };
     }

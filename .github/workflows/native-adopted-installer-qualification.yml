@@ -1,0 +1,14 @@
+name: Adopted dependency native installer qualification (no upload)
+on:
+  push:
+    branches: ['feature/r423-independent-virtual-storage']
+    paths:
+      - '.github/workflows/native-adopted-installer-qualification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualification:
+    uses: ./.github/workflows/native-installers-r217.yml
+    with:
+      retain_artifacts: false

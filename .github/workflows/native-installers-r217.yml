@@ -1,7 +1,17 @@
 name: Multi Backup r217 - actual native Rust installers for Linux Mac and Windows
 on:
   workflow_call:
+    inputs:
+      retain_artifacts:
+        description: Retain native installer artifacts for existing authorized callers
+        type: boolean
+        default: true
   workflow_dispatch:
+    inputs:
+      retain_artifacts:
+        description: Retain native installer artifacts
+        type: boolean
+        default: true
 permissions:
   contents: read
 jobs:
@@ -9,7 +19,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - name: Prepare native Rust GUI, age and package dependencies
         run: |
           set -euo pipefail
@@ -22,10 +34,14 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          cargo build --manifest-path rust/Cargo.toml --release --bin multi-backup-native --bin multi-backup-agent
-          cargo build --manifest-path rust-desktop/Cargo.toml --release --bin multi-backup-desktop
+          cargo build --locked --manifest-path rust/Cargo.toml --release --bin multi-backup-native --bin multi-backup-agent
+          cargo build --locked --manifest-path rust-desktop/Cargo.toml --release --bin multi-backup-desktop
           bash scripts/ci/package-ubuntu24-r217.sh
-      - uses: actions/upload-artifact@v4
+      - name: Require unchanged committed dependency inputs
+        shell: bash
+        run: git diff --exit-code -- rust/Cargo.toml rust/Cargo.lock rust-desktop/Cargo.toml rust-desktop/Cargo.lock
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: inputs.retain_artifacts
         with:
           name: rc217-ubuntu24-amd64-native-deb
           path: packages/*
@@ -42,7 +58,9 @@ jobs:
           - {runner: macos-15, arch: arm64}
           - {runner: macos-15-intel, arch: x86_64}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - name: Build authentic native GUI and relocatable DMG
         env:
           MAC_ARCH: ${{ matrix.arch }}
@@ -75,7 +93,11 @@ jobs:
           shasum -a 256 "$new" > "$new.sha256"
           printf '%s\n' "$GITHUB_SHA" > "SOURCE_SHA-mac-$MAC_ARCH.txt"
           echo 'Verified installed ad-hoc signed Rust DMG; NOT Apple-notarized' >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - name: Require unchanged committed dependency inputs
+        shell: bash
+        run: git diff --exit-code -- rust/Cargo.toml rust/Cargo.lock rust-desktop/Cargo.toml rust-desktop/Cargo.lock
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: inputs.retain_artifacts
         with:
           name: rc217-macos-${{ matrix.arch }}-adhoc-dmg
           path: |
@@ -89,7 +111,9 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - name: Compile native Rust CLI/GUI, verify real Inno Setup compiler and generate installer
         shell: pwsh
         run: |
@@ -128,7 +152,11 @@ jobs:
           "$sha  $([IO.Path]::GetFileName($installer))" | Set-Content -Encoding ascii SHA256SUMS-win-r217.txt
           Set-Content -Encoding ascii SOURCE_SHA-win-r217.txt $env:GITHUB_SHA
           Write-Output 'PASS installed Inno native Windows Rust GUI, CLI and age; UNSIGNED RC preview'
-      - uses: actions/upload-artifact@v4
+      - name: Require unchanged committed dependency inputs
+        shell: bash
+        run: git diff --exit-code -- rust/Cargo.toml rust/Cargo.lock rust-desktop/Cargo.toml rust-desktop/Cargo.lock
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: inputs.retain_artifacts
         with:
           name: rc217-windows-x64-unsigned-inno
           path: |

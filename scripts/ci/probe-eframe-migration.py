@@ -113,7 +113,7 @@ def inspect(lock):
         raise ValueError("candidate lockfile does not resolve exact eframe")
     # Cargo.lock is cross-platform, so Windows-only dependencies also count.
     blocked=sorted(BLOCKERS & versions.keys())
-    return {"schema":1,"scope":"disposable dependency resolution; not release approval",
+    return {"schema":1,"scope":"locked dependency verification; not release approval",
             "candidate":CANDIDATE,"selected_versions":{k:sorted(v) for k,v in sorted(versions.items())},
             "remaining_original_blockers":blocked, "original_blockers_removed":not blocked}
 
