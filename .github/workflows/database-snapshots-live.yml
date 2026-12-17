@@ -3,6 +3,17 @@ on:
   push:
     branches: ["feature/**"]
     paths:
+      - "rust-server/public/app.js"
+      - "rust-server/src/security.rs"
+      - "rust/src/age_runtime.rs"
+      - "rust/src/bin/multi-backup-native.rs"
+      - "rust/src/bin/multi-backup-plugin-host.rs"
+      - "rust/src/cloud_drive.rs"
+      - "rust/src/execution_policy.rs"
+      - "rust/src/https_object.rs"
+      - "rust/src/plugin_diagnostics.rs"
+      - "rust/src/protected_config.rs"
+      - "scripts/ci/dynamic-server-live.sh"
       - "rust/plugins/redis/**"
       - "rust/plugins/etcd/**"
       - "rust/plugins/database-snapshot-common/**"

@@ -3,6 +3,38 @@ on:
   push:
     branches: ['feature/r423-independent-virtual-storage','feature/r425-publication-ha']
     paths:
+      - ".github/workflows/azure-object-live.yml"
+      - ".github/workflows/bounded-artifact-live.yml"
+      - ".github/workflows/dynamic-plugins-v1.yml"
+      - ".github/workflows/native-archive-expansion-live.yml"
+      - ".github/workflows/native-cloud-remaining-r382.yml"
+      - ".github/workflows/provider-expansion-r381.yml"
+      - ".github/workflows/sqlite-online-live.yml"
+      - "rust-server/public/app.js"
+      - "rust-server/src/dynamic_inventory.rs"
+      - "rust-server/src/main.rs"
+      - "rust-server/src/security.rs"
+      - "rust/src/age_runtime.rs"
+      - "rust/src/bin/multi-backup-native.rs"
+      - "rust/src/bin/multi-backup-plugin-host.rs"
+      - "rust/src/cloud_drive.rs"
+      - "rust/src/dynamic_task.rs"
+      - "rust/src/execution_policy.rs"
+      - "rust/src/https_object.rs"
+      - "rust/src/plugin_diagnostics.rs"
+      - "rust/src/protected_config.rs"
+      - "scripts/ci/bounded-artifact-fixture.py"
+      - "scripts/ci/bounded-artifact-live.sh"
+      - "scripts/ci/dynamic-server-live.sh"
+      - "scripts/ci/mounted-family-live.sh"
+      - "scripts/ci/native-archive-expansion-live.sh"
+      - "scripts/ci/service-artifact-fixture.py"
+      - "scripts/ci/service-artifact-live.sh"
+      - "scripts/ci/signed-admin-media-fixture.sh"
+      - "scripts/ci/signed-kdrive-boundaries.sh"
+      - "scripts/ci/signed-native-cloud-boundaries.sh"
+      - "scripts/ci/signed-task-fixture.sh"
+      - "scripts/ci/sqlite-online-live.sh"
       - 'rust/plugins/**'
       - 'rust/tests/dynamic_plugins.rs'
       - 'rust/src/dynamic_plugins.rs'

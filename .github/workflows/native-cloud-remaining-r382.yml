@@ -3,6 +3,21 @@ on:
   push:
     branches: ["feature/**"]
     paths:
+      - ".github/workflows/dynamic-plugins-v1.yml"
+      - ".github/workflows/virtual-storage-r423.yml"
+      - "rust-server/src/dynamic_inventory.rs"
+      - "rust-server/src/main.rs"
+      - "rust-server/src/security.rs"
+      - "rust/plugins/database-snapshot-common/linux.rs"
+      - "rust/src/age_runtime.rs"
+      - "rust/src/bin/multi-backup-native.rs"
+      - "rust/src/bin/multi-backup-plugin-host.rs"
+      - "rust/src/cloud_drive.rs"
+      - "rust/src/dynamic_task.rs"
+      - "rust/src/execution_policy.rs"
+      - "rust/src/https_object.rs"
+      - "rust/src/protected_config.rs"
+      - "scripts/ci/signed-task-fixture.sh"
       - "rust/plugins/native-read-expansion-common/**"
       - "rust/plugins/b2-native/**"
       - "rust/plugins/azure-files/**"

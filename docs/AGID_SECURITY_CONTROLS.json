@@ -178,7 +178,8 @@
         "scripts/ci/agent-https-pg.sh",
         ".github/workflows/agent-cluster-live-pg.yml",
         "rust/src/agent_protocol/copy.rs",
-        "docs/RC_AGENT_RECONCILE_R574.md"
+        "docs/RC_AGENT_RECONCILE_R574.md",
+        "docs/RC_EXPANSION_TRIGGERS_R575.md"
       ],
       "review": null
     },
@@ -256,7 +257,9 @@
         "docs/RC_MACOS_AFS_R572.md",
         "scripts/ci/stage-macos-helpers.py",
         "tests/test_macos_helpers.py",
-        ".github/workflows/native-installers-r217.yml"
+        ".github/workflows/native-installers-r217.yml",
+        "tests/test_expansion_shared_triggers.py",
+        "docs/RC_EXPANSION_TRIGGERS_R575.md"
       ],
       "review": null
     },
@@ -1115,7 +1118,9 @@
         "docs/RC_AGENT_HTTPS_R573.md",
         "rust/src/agent_protocol/copy.rs",
         "rust-server/src/agent_https_acceptance.rs",
-        "docs/RC_AGENT_RECONCILE_R574.md"
+        "docs/RC_AGENT_RECONCILE_R574.md",
+        "tests/test_expansion_shared_triggers.py",
+        "docs/RC_EXPANSION_TRIGGERS_R575.md"
       ],
       "review": null
     },

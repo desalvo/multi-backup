@@ -3,6 +3,17 @@ on:
   push:
     branches: ["feature/rc-provider-completion","feature/r264-ssh-sftp-remote-recovery","feature/r320-plugin-diagnostics","feature/r423-independent-virtual-storage"]
     paths:
+      - "rust-server/public/app.js"
+      - "rust-server/src/dynamic_inventory.rs"
+      - "rust-server/src/main.rs"
+      - "rust-server/src/security.rs"
+      - "rust/src/age_runtime.rs"
+      - "rust/src/cloud_drive.rs"
+      - "rust/src/execution_policy.rs"
+      - "rust/src/https_object.rs"
+      - "rust/src/plugin_diagnostics.rs"
+      - "rust/src/protected_config.rs"
+      - "scripts/ci/dynamic-server-live.sh"
       - "rust/src/ssh_output.rs"
       - "rust/plugins/rsync/**"
       - "rust/plugins/ssh/**"

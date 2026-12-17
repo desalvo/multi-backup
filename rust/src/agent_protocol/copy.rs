@@ -1,6 +1,6 @@
 //! Compare two existing ciphertexts after an ambiguous upload. The result is
 //! deliberately a different type and status from a live upload receipt.
-use super::{hex_sha, valid_id, AgentProof};
+use super::{valid_id, AgentProof};
 use crate::{cloud_drive, execution_policy::ExecutionLimits};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -231,7 +231,7 @@ mod tests {
         let limits = ExecutionLimits::default();
         let read = || Snapshot::read(a.clone(), Some(data.len() as u64), &limits, None, || false);
         let snap = read().unwrap();
-        assert_eq!(snap.sha256, hex_sha(&data));
+        assert_eq!(snap.sha256, crate::agent_protocol::hex_sha(&data));
         assert!(Snapshot::read(a.clone(), Some(1), &limits, None, || false).is_err());
         assert!(Snapshot::read(a.clone(), None, &limits, None, || true).is_err());
         fs::rename(&a, &b).unwrap();

@@ -3,6 +3,22 @@ on:
   push:
     branches: ["feature/**"]
     paths:
+      - "rust-server/Cargo.lock"
+      - "rust-server/Cargo.toml"
+      - "rust-server/public/app.js"
+      - "rust-server/src/dynamic_inventory.rs"
+      - "rust-server/src/main.rs"
+      - "rust-server/src/security.rs"
+      - "rust/src/age_format.rs"
+      - "rust/src/age_runtime.rs"
+      - "rust/src/archive.rs"
+      - "rust/src/bin/multi-backup-native.rs"
+      - "rust/src/bin/multi-backup-plugin-host.rs"
+      - "rust/src/chunk_store.rs"
+      - "rust/src/execution_policy.rs"
+      - "rust/src/lib.rs"
+      - "rust/src/protected_config.rs"
+      - "scripts/ci/dynamic-server-live.sh"
       - "rust/plugins/optical-rdx/**"
       - "rust/plugins/restic-borg-import/**"
       - "rust/plugins/removable/**"

@@ -3,6 +3,22 @@ on:
   push:
     branches: ["feature/**"]
     paths:
+      - "rust-server/public/app.js"
+      - "rust-server/src/dynamic_inventory.rs"
+      - "rust-server/src/main.rs"
+      - "rust-server/src/security.rs"
+      - "rust/src/age_runtime.rs"
+      - "rust/src/cloud_drive.rs"
+      - "rust/src/execution_policy.rs"
+      - "rust/src/https_object.rs"
+      - "rust/src/plugin_diagnostics.rs"
+      - "rust/src/protected_config.rs"
+      - "scripts/ci/dynamic-server-live.sh"
+      - "scripts/ci/ftps-object-fixture.py"
+      - "scripts/ci/ftps-object-live.sh"
+      - "scripts/ci/signed-admin-media-fixture.sh"
+      - "scripts/ci/signed-admin-task-fixture.sh"
+      - "scripts/ci/signed-task-fixture.sh"
       - "rust/plugins/ftp-ftps/**"
       - "rust/src/dynamic_plugins.rs"
       - "rust/src/dynamic_task.rs"
