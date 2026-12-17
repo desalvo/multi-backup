@@ -27,11 +27,20 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/bin" "dist-rust"
 install -m 755 "$GUI" "$APP/Contents/MacOS/Multi Backup"
 install -m 755 "$CLI" "$APP/Contents/Resources/bin/multi-backup-native"
 for helper in age age-keygen gh git-lfs; do
-  binary="$(command -v "$helper" || true)"
+  if [[ -n "${MB_MAC_HELPER_DIR:-}" ]]; then
+    binary="$MB_MAC_HELPER_DIR/$helper"
+    [[ -x "$binary" && ! -L "$binary" && "$(command -v "$helper")" == "$binary" ]] || exit 1
+  else
+    binary="$(command -v "$helper" || true)"
+  fi
   if [[ ! -f "$binary" ]]; then echo "Missing required helper: $helper" >&2; exit 1; fi
   install -m 755 "$binary" "$APP/Contents/Resources/bin/$helper"
+  cmp "$binary" "$APP/Contents/Resources/bin/$helper"
   "$APP/Contents/Resources/bin/$helper" --version >/dev/null
 done
+mkdir -p "$APP/Contents/Resources/licenses"
+install -m 644 packaging/linux/age-helper/LICENSE.age packaging/macos/LICENSE.gh \
+  packaging/macos/LICENSE.git-lfs "$APP/Contents/Resources/licenses/"
 # LocalAuthentication/Keychain adapter is a compiled native Swift helper
 # rather than Python. It is device-only and never prints the vault password
 # except to the signed GUI over the explicitly requested unlock pipe.

@@ -9,6 +9,10 @@ on:
         description: "Exact reviewed 40-character commit SHA to certify"
         required: true
         type: string
+      private_agent:
+        description: "Also require private age 1.4 and signed standalone agent recovery on the reviewed cell"
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -44,7 +48,12 @@ jobs:
           sudo touch /var/lib/multi-backup-ci/afs-run-used
           uname -a
           test -d "/lib/modules/$(uname -r)/build"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Confirm reviewed checkout
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Install native system dependencies and prove OpenAFS DKMS kernel compatibility
         run: |
           set -euo pipefail
@@ -80,10 +89,26 @@ jobs:
         run: |
           cargo build --locked --manifest-path rust/Cargo.toml --release --bin multi-backup-native --bin multi-backup-plugin-host
           cargo build --locked --manifest-path rust/Cargo.toml --release -p multi-backup-plugin-afs
+      - name: Prepare private agent field test before acquiring the Kerberos identity
+        if: inputs.private_agent
+        run: |
+          set -euo pipefail
+          test -f /usr/lib/multi-backup/age/1.4.0/provenance.json
+          cargo test --locked --manifest-path rust/Cargo.toml --release --test private_age_signed_worker \
+            --no-run --message-format=json > "$RUNNER_TEMP/mb-agent-build.json"
+          field_bin=$(jq -ser '[.[] | select(.reason=="compiler-artifact" and .target.name=="private_age_signed_worker" and .profile.test==true and .executable!=null) | .executable] | if length==1 then .[0] else error("Expected one field test binary") end' "$RUNNER_TEMP/mb-agent-build.json")
+          test "$(dirname "$(realpath "$field_bin")")" = "$GITHUB_WORKSPACE/rust/target/release/deps"
+          test -x "$field_bin" && test ! -L "$field_bin"
+          install -m 0700 "$field_bin" rust/target/release/mb-private-afs-field-test
       - name: Mandatory real signed read tasks and denial of unadmitted writes
+        env:
+          MB_AFS_PRIVATE_AGENT: ${{ inputs.private_agent }}
         run: bash scripts/test-real-afs-cell.sh
       - name: Summarize exact certified commit and verified real-cell results
         run: |
           echo "PASS: genuine signed AFS full dump, exact-file B-In, historical archive R-In, and write-role denial" >> "$GITHUB_STEP_SUMMARY"
-          echo "NOT CERTIFIED: live incremental, SSH/agent, B-Out/R-Out, or production readiness" >> "$GITHUB_STEP_SUMMARY"
+          if test "${{ inputs.private_agent }}" = true; then
+            echo "PASS: signed standalone AFS agent, private hybrid dump, authenticated decryption, wrong-key rejection" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "NOT CERTIFIED: incremental, SSH, server upload, B-Out/R-Out, or production readiness" >> "$GITHUB_STEP_SUMMARY"
           echo "Certified exact source SHA: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

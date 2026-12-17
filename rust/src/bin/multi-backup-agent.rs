@@ -10,7 +10,7 @@ use sha2::{Digest,Sha256};
 use std::{
     collections::BTreeMap,
     env,fs::{self,File,OpenOptions},
-    io::{Read,Write},
+    io::{Read,Seek,Write},
     path::{Path,PathBuf},
     time::Duration
 };
@@ -158,13 +158,31 @@ fn load(opts:&BTreeMap<String,String>)->Res<Config>{
     }
     Ok(c)
 }
-fn profile(config:&Config,id:&str)->Res<AgentProfile>{
+/// Bind the job and its approval to one bounded read, including JSON whitespace.
+struct ProfileSnapshot {
+    profile: AgentProfile,
+    sha256: String,
+}
+impl ProfileSnapshot {
+    fn require_digest(&self, expected: &str) -> Res<()> {
+        if self.sha256 != expected {
+            return Err("Server job differs from locally approved profile".into());
+        }
+        Ok(())
+    }
+    fn require_current(&self, config: &Config) -> Res<()> {
+        let current = profile(config, &self.profile.id)?;
+        if current.sha256 != self.sha256 {
+            return Err("Agent profile changed since admission, refusing operation".into());
+        }
+        Ok(())
+    }
+}
+fn profile(config:&Config,id:&str)->Res<ProfileSnapshot>{
     if !wire::valid_id(id){return Err("Invalid approved profile identifier".into());}
     let location=config.profiles_dir.join(format!("{id}.json"));
-    let info=fs::symlink_metadata(&location).map_err(err)?;
-    if !info.file_type().is_file(){return Err("Unsafe agent job profile".into());}
-    let body=fs::read(&location).map_err(err)?;
-    if body.len()>32*1024{return Err("Agent profile too large".into());}
+    let body=zeroize::Zeroizing::new(protected_config::read_owner_only(&location,32*1024)
+        .map_err(|_|"Unsafe, missing or oversized agent job profile".to_string())?);
     let p:AgentProfile=serde_json::from_slice(&body).map_err(err)?;
     if p.id!=id||p.job.id!=id||!multi_backup_core::age_format::recipient_with_legacy(&p.recipient,
        p.recipient.starts_with("age1")&&p.recipient.len()<=120&&p.recipient.bytes().all(|b|b.is_ascii_alphanumeric())){
@@ -176,7 +194,7 @@ fn profile(config:&Config,id:&str)->Res<AgentProfile>{
     };
     // Configured profile is trusted locally; remote job may only select this
     // exact profile and must provide matching profile_sha256 to start it.
-    Ok(p)
+    Ok(ProfileSnapshot{profile:p,sha256:wire::hex_sha(&body)})
 }
 fn credentials(config:&Config)->Res<(String,[u8;32])>{
     let token=String::from_utf8(private_file(&config.token_file)?)
@@ -211,19 +229,76 @@ fn signed_headers(config:&Config,method:&str,route:&str,
         ("X-MB-Agent-Metadata".into(),B64.encode(metadata)),
     ])
 }
-fn request(config:&Config,method:&str,route:&str,body:Option<&Path>,
+/// Keep the worker-verified ciphertext descriptor through signing and transfer.
+/// A later name lookup can invalidate the transfer, never redirect its input.
+struct VerifiedSpool {
+    path: PathBuf,
+    file: File,
+    original: fs::Metadata,
+    sha256: String,
+    volume_id: u32,
+    plaintext_bytes: u64,
+}
+impl VerifiedSpool {
+    fn check(&self) -> Res<()> {
+        let current = fs::symlink_metadata(&self.path).map_err(err)?;
+        let original = &self.original;
+        if !current.is_file() || current.len() != original.len() || current.len() == 0 {
+            return Err("Encrypted spool changed".into());
+        }
+        #[cfg(unix)] {
+            use std::os::unix::fs::MetadataExt;
+            if current.dev() != original.dev() || current.ino() != original.ino()
+                || current.uid() != unsafe { libc::geteuid() } || current.nlink() != 1
+                || current.mode() & 0o077 != 0 || current.ctime() != original.ctime()
+                || current.ctime_nsec() != original.ctime_nsec() || current.mtime() != original.mtime()
+                || current.mtime_nsec() != original.mtime_nsec() {
+                return Err("Encrypted spool identity or metadata changed".into());
+            }
+        }
+        Ok(())
+    }
+    fn verified(path: PathBuf, receipt: &Value) -> Res<Self> {
+        let mut file = multi_backup_core::cloud_drive::private_cipher(&path).map_err(err)?;
+        let original = file.metadata().map_err(err)?;
+        let bytes = original.len();
+        if bytes == 0 || receipt["ciphertext_bytes"].as_u64() != Some(bytes) {
+            return Err("Signed AFS spool length mismatch".into());
+        }
+        let mut sha = Sha256::new();
+        let mut buf = [0u8; 65536];
+        let mut remaining = bytes;
+        while remaining != 0 {
+            let count = remaining.min(buf.len() as u64) as usize;
+            file.read_exact(&mut buf[..count]).map_err(err)?;
+            sha.update(&buf[..count]);
+            remaining -= count as u64;
+        }
+        let sha256 = hex::encode(sha.finalize());
+        if receipt["ciphertext_sha256"].as_str() != Some(sha256.as_str()) {
+            return Err("Signed AFS spool digest mismatch".into());
+        }
+        file.rewind().map_err(err)?;
+        let volume_id = receipt["volume_id"].as_u64().and_then(|v| u32::try_from(v).ok())
+            .filter(|&v| v != 0).ok_or("Missing or invalid signed AFS volume ID")?;
+        let plaintext_bytes = receipt["plaintext_bytes"].as_u64()
+            .filter(|&v| v > 0 && v <= 32 * 1024 * 1024 * 1024)
+            .ok_or("Invalid signed AFS plaintext size")?;
+        let spool = Self { path, file, original, sha256, volume_id, plaintext_bytes };
+        spool.check()?;
+        Ok(spool)
+    }
+}
+fn request(config:&Config,method:&str,route:&str,body:Option<&VerifiedSpool>,
            metadata:&[u8],limits:&ExecutionLimits)->Res<Value>{
     limits.validate()?;
     limits.check_host()?;
     if !wire::valid_tls_endpoint(&config.server_url){
         return Err("Refusing non-HTTPS agent connection".into());
     }
-    let expected=if let Some(path)=body{
-        let mut reader=File::open(path).map_err(err)?;
-        let mut sha=Sha256::new();let mut buffer=[0u8;65536];
-        loop{let n=reader.read(&mut buffer).map_err(err)?;
-            if n==0{break;}sha.update(&buffer[..n]);}
-        hex::encode(sha.finalize())
+    let expected=if let Some(spool)=body{
+        spool.check()?;
+        spool.sha256.clone()
     }else{wire::hex_sha(b"")};
     let headers=signed_headers(config,method,route,&expected,metadata)?;
     let endpoint=format!("{}{}",config.server_url.trim_end_matches('/'),route);
@@ -232,9 +307,10 @@ fn request(config:&Config,method:&str,route:&str,body:Option<&Path>,
         .timeout_write(Duration::from_secs(300)).redirects(0).build();
     let mut r=agent.request(method,&endpoint);
     for (key,value) in headers {r=r.set(&key,&value);}
-    let response=if let Some(path)=body{
+    let response=if let Some(spool)=body{
+        spool.check()?;
         let mut upload=ThrottledReader::new(
-            File::open(path).map_err(err)?,limits.clone())?;
+            (&spool.file).take(spool.original.len()),limits.clone())?;
         if let Some(rate)=config.max_host_transfer_bytes_per_sec{
             upload=upload.with_host_upload_budget(&config.spool_dir,rate).map_err(err)?;
         }
@@ -269,8 +345,8 @@ fn acquire_slot(config:&Config,limits:&ExecutionLimits)->Res<SlotGuard>{
     }
     Err("Agent concurrent job ceiling reached: no free worker slot".into())
 }
-fn age_encrypt_to_spool(config:&Config,p:&AgentProfile,limits:&ExecutionLimits)->Res<PathBuf>{
-    use multi_backup_core::{dynamic_plugins,dynamic_task::Role,cloud_drive};
+fn age_encrypt_to_spool(config:&Config,p:&AgentProfile,limits:&ExecutionLimits)->Res<VerifiedSpool>{
+    use multi_backup_core::{dynamic_plugins,dynamic_task::Role};
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct Provision{module_root:PathBuf,policy:PathBuf,host:PathBuf,module_digest:String,
         profiles_dir:PathBuf,timeout_seconds:u64}
@@ -294,21 +370,14 @@ fn age_encrypt_to_spool(config:&Config,p:&AgentProfile,limits:&ExecutionLimits)-
         v["agent_id"]!=config.agent_id||v["recipient"]!=p.recipient||
         v["destination"]!=json!(target)||v["encrypted"]!=true||v["producer_exit_verified"]!=true||
         v["create_only_local"]!=true||v["remote_modified"]!=false{return Err("Signed AFS agent receipt mismatch".into());}
-    let mut file=cloud_drive::private_cipher(&target).map_err(err)?;
-    let bytes=file.metadata().map_err(err)?.len();
-    if bytes==0||v["ciphertext_bytes"].as_u64()!=Some(bytes){return Err("Signed AFS spool length mismatch".into());}
-    let mut sha=Sha256::new();let mut b=[0u8;65536];
-    loop{let n=file.read(&mut b).map_err(err)?;if n==0{break;}sha.update(&b[..n]);}
-    if v["ciphertext_sha256"]!=hex::encode(sha.finalize()){return Err("Signed AFS spool digest mismatch".into());}
-    Ok(target)
+    VerifiedSpool::verified(target,&v)
 }
-fn push(config:&Config,profile_id:&str,force:bool,limits:&ExecutionLimits,
+fn push(config:&Config,snapshot:&ProfileSnapshot,limits:&ExecutionLimits,
         pull_job_id:Option<&str>)->Res<()>{
-    let p=profile(config,profile_id)?;
-    if !p.enable_push&&!force {return Err("This agent profile has push disabled".into());}
-    // Push is initiated by the AGENT, independently of a server schedule,
-    // but it still obtains the server's signed-session policy BEFORE running.
-    let effective=if force{
+    let p=&snapshot.profile;
+    if !p.enable_push&&pull_job_id.is_none() {return Err("This agent profile has push disabled".into());}
+    // Only the poll path supplies a validated lease and pre-intersected limits.
+    let effective=if pull_job_id.is_some(){
         limits.clone() // Already intersected with server policy by signed poll.
     }else{
         let policy=request(config,"GET","/api/agents/policy",None,b"",limits)?;
@@ -319,27 +388,28 @@ fn push(config:&Config,profile_id:&str,force:bool,limits:&ExecutionLimits,
         ExecutionLimits::strictest(&server,&config.limits)?
     };
     let _worker_slot=acquire_slot(config,&effective)?;
-    let encrypted=age_encrypt_to_spool(config,&p,&effective)?;
+    snapshot.require_current(config)?;
+    let encrypted=age_encrypt_to_spool(config,p,&effective)?;
     let id=hex::encode(rand::random::<[u8;32]>());
-    // The server approves the exact bytes of this locally installed profile,
-    // not merely the agent identity or a human-readable profile name.
-    let profile_body=fs::read(config.profiles_dir.join(format!("{profile_id}.json")))
-        .map_err(err)?;
-    let profile_sha256=wire::hex_sha(&profile_body);
-    let size=fs::metadata(&encrypted).map_err(err)?.len();
+    let size=encrypted.original.len();
     let manifest=UploadManifest{backup_id:&id,profile_id:&p.id,
-        profile_sha256:&profile_sha256,provider:"afs",
+        profile_sha256:&snapshot.sha256,provider:"afs",
         cell:&p.job.cell,volume:&p.job.volume,encrypted_bytes:size,
         recipient:&p.recipient,pull_job_id};
     let meta=serde_json::to_vec(&manifest).map_err(err)?;
-    match request(config,"POST","/api/agents/upload",Some(&encrypted),&meta,&effective){
+    // A changed or withdrawn profile must leave the ciphertext for review.
+    let result=snapshot.require_current(config).and_then(|_|{
+        request(config,"POST","/api/agents/upload",Some(&encrypted),&meta,&effective)
+    });
+    match result{
         Ok(result)=>{
-            fs::remove_file(encrypted).map_err(err)?;
+            encrypted.check()?;
+            fs::remove_file(&encrypted.path).map_err(err)?;
             println!("{}",result);
             Ok(())
         },
         Err(error)=>{
-            eprintln!("Encrypted spool retained for operator review: {}",encrypted.display());
+            eprintln!("Upload stopped. Inspect the private encrypted spool before retrying.");
             Err(error)
         }
     }
@@ -359,17 +429,11 @@ fn poll(config:&Config,once:bool,interval:u64)->Res<()>{
                     let mut ready=Vec::new();
                     for job in jobs{
                         let id=job["profile_id"].as_str().ok_or("Missing profile")?;
-                        let id=id.to_owned();
-                        let p=profile(config,&id)?;
-                        let body=fs::read(config.profiles_dir.join(format!("{id}.json")))
-                            .map_err(err)?;
-                        if wire::hex_sha(&body)!=job["profile_sha256"].as_str().unwrap_or(""){
-                            return Err("Server job differs from locally approved profile".into());
-                        }
+                        let snapshot=profile(config,id)?;
+                        snapshot.require_digest(job["profile_sha256"].as_str().unwrap_or(""))?;
                         let task=job["job_id"].as_str().ok_or("Missing pull lease ID")?;
                         if !wire::valid_id(task){return Err("Invalid remote pull ID".into());}
-                        let _=p;
-                        ready.push((id,task.to_owned()));
+                        ready.push((snapshot,task.to_owned()));
                     }
                     // Distinct AFS volumes are independent streams. Bounded
                     // parallel workers cannot split an individual vos dump.
@@ -378,10 +442,10 @@ fn poll(config:&Config,once:bool,interval:u64)->Res<()>{
                     std::thread::scope(|scope|->Res<()>{
                         for group in ready.chunks(max){
                             let mut handles=Vec::new();
-                            for (id,task) in group{
+                            for (snapshot,task) in group{
                                 let l=effective.clone();
                                 handles.push(scope.spawn(move||
-                                    push(config,id,true,&l,Some(task))));
+                                    push(config,snapshot,&l,Some(task))));
                             }
                             for worker in handles{
                                 worker.join().map_err(|_|"Agent worker panicked")??;
@@ -419,12 +483,11 @@ fn run()->Res<()>{
         "preview"=>{
             let cfg=load(&opts)?;
             let profile_id=required(&opts,"--profile")?;
-            let p=profile(&cfg,profile_id)?;
-            let mut job=p.job;
+            let snapshot=profile(&cfg,profile_id)?;
+            let mut job=snapshot.profile.job;
             job.execution=Execution::Local;
             let command=afs_volume::plan(&job)?;
-            let profile_sha256=wire::hex_sha(
-                &fs::read(cfg.profiles_dir.join(format!("{profile_id}.json"))).map_err(err)?);
+            let profile_sha256=snapshot.sha256;
             println!("{}",serde_json::to_string_pretty(&json!({
                 "agent_id":cfg.agent_id,
                 "profile_id":profile_id,
@@ -437,12 +500,21 @@ fn run()->Res<()>{
         "run"=>{
             let cfg=load(&opts)?;let p=profile(&cfg,required(&opts,"--profile")?)?;
             let _worker_slot=acquire_slot(&cfg,&cfg.limits)?;
-            let outfile=age_encrypt_to_spool(&cfg,&p,&cfg.limits)?;
-            println!("Encrypted standalone AFS volume dump: {}",outfile.display());Ok(())
+            p.require_current(&cfg)?;
+            let outfile=age_encrypt_to_spool(&cfg,&p.profile,&cfg.limits)?;
+            if opts.get("--json").is_some_and(|v|v=="true") {
+                println!("{}",json!({"profile_sha256":p.sha256,"volume_id":outfile.volume_id,
+                    "plaintext_bytes":outfile.plaintext_bytes,"ciphertext_bytes":outfile.original.len(),
+                    "ciphertext_sha256":outfile.sha256,"encrypted":true,"uploaded":false}));
+            } else {
+                println!("Encrypted standalone AFS volume dump: {}",outfile.path.display());
+            }
+            Ok(())
         }
         "push"=>{
             let cfg=load(&opts)?;
-            push(&cfg,required(&opts,"--profile")?,false,&cfg.limits,None)
+            let snapshot=profile(&cfg,required(&opts,"--profile")?)?;
+            push(&cfg,&snapshot,&cfg.limits,None)
         },
         "poll"=>{
             let interval=opts.get("--poll-seconds").map(|x|x.parse::<u64>().map_err(err))
@@ -459,10 +531,8 @@ fn main(){if let Err(error)=run(){eprintln!("Agent error: {error}");std::process
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn file_slots_enforce_concurrent_process_ceiling_and_release_on_drop(){
-        let root=tempfile::tempdir().unwrap();
-        let cfg=Config{
+    fn agent_fixture(root:&tempfile::TempDir)->Config {
+        Config{
             agent_id:"test-one".into(),user:"operator".into(),
             server_url:"https://backup.example.org/".into(),
             signing_key:root.path().join("key"),
@@ -473,7 +543,91 @@ mod tests {
             limits:ExecutionLimits{max_concurrent_jobs:1,
                 ..ExecutionLimits::default()},
             max_host_transfer_bytes_per_sec:None,
-        };
+        }
+    }
+
+    fn fixture_body() -> Vec<u8> {
+        serde_json::to_vec(&json!({"id":"daily","recipient":"age1abcdefghijklmnopqrstuvwxyz",
+            "job":{"id":"daily","cell":"example.com","volume":"test",
+                "auth":{"type":"existing_token"},"execution":{"type":"managed_agent","agent_id":"test-one"},
+                "mode":{"kind":"full"}}})).unwrap()
+    }
+
+    #[test]
+    fn exact_profile_bytes_survive_queue_and_changes_abort_before_execution() {
+        let root=tempfile::tempdir().unwrap();
+        let cfg=agent_fixture(&root);
+        fs::create_dir(&cfg.profiles_dir).unwrap();
+        let path=cfg.profiles_dir.join("daily.json");
+        let body=fixture_body();
+        atomic_private_new(&path,&body).unwrap();
+        let admitted=profile(&cfg,"daily").unwrap();
+        admitted.require_digest(&wire::hex_sha(&body)).unwrap();
+        assert!(admitted.require_digest("").is_err());
+        assert!(admitted.require_digest(&"0".repeat(64)).is_err());
+        admitted.require_current(&cfg).unwrap();
+        let mut replacement=body.clone();
+        replacement.push(b' ');
+        atomic_private(&path,&replacement).unwrap();
+        assert!(admitted.require_current(&cfg).is_err());
+        assert_eq!(admitted.sha256,wire::hex_sha(&body));
+        assert_eq!(profile(&cfg,"daily").unwrap().sha256,wire::hex_sha(&replacement));
+        assert!(push(&cfg,&admitted,&cfg.limits,Some("pull-id")).unwrap_err().contains("profile changed"));
+        fs::remove_file(&path).unwrap();
+        assert!(admitted.require_current(&cfg).is_err());
+        atomic_private_new(&path,&vec![b' ';32769]).unwrap();
+        assert!(profile(&cfg,"daily").is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn profile_refuses_links_and_shared_permissions() {
+        use std::os::unix::fs::{symlink,PermissionsExt};
+        let root=tempfile::tempdir().unwrap();
+        let cfg=agent_fixture(&root);
+        fs::create_dir(&cfg.profiles_dir).unwrap();
+        let path=cfg.profiles_dir.join("daily.json");
+        let other=root.path().join("other");
+        atomic_private_new(&other,&fixture_body()).unwrap();
+        symlink(&other,&path).unwrap();
+        assert!(profile(&cfg,"daily").is_err());
+        fs::remove_file(&path).unwrap();
+        fs::hard_link(&other,&path).unwrap();
+        assert!(profile(&cfg,"daily").is_err());
+        fs::remove_file(&other).unwrap();
+        fs::set_permissions(&path,fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(profile(&cfg,"daily").is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn spool_uses_the_verified_descriptor_and_denies_same_length_replacement() {
+        let root=tempfile::tempdir().unwrap();
+        let path=root.path().join("cipher.age");
+        let bytes=b"fixture bytes";
+        let receipt=json!({"ciphertext_sha256":wire::hex_sha(bytes),"ciphertext_bytes":bytes.len(),
+            "volume_id":7,"plaintext_bytes":4});
+        atomic_private_new(&path,bytes).unwrap();
+        for (field, invalid) in [("ciphertext_sha256",json!("0".repeat(64))),
+            ("volume_id",json!(0)),("plaintext_bytes",json!(0)),("ciphertext_bytes",json!(2))] {
+            let mut bad=receipt.clone();
+            bad[field]=invalid;
+            assert!(VerifiedSpool::verified(path.clone(),&bad).is_err());
+        }
+        let spool=VerifiedSpool::verified(path.clone(),&receipt).unwrap();
+        spool.check().unwrap();
+        atomic_private(&path,b"changed bytes").unwrap();
+        assert!(spool.check().is_err());
+        let mut data=Vec::new();
+        (&spool.file).take(spool.original.len()).read_to_end(&mut data).unwrap();
+        assert_eq!(data.as_slice(),bytes);
+        assert_eq!(fs::read(path).unwrap(),b"changed bytes");
+    }
+
+    #[test]
+    fn file_slots_enforce_concurrent_process_ceiling_and_release_on_drop(){
+        let root=tempfile::tempdir().unwrap();
+        let cfg=agent_fixture(&root);
         let first=acquire_slot(&cfg,&cfg.limits).unwrap();
         assert!(acquire_slot(&cfg,&cfg.limits).is_err());
         drop(first);

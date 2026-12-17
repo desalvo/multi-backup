@@ -165,7 +165,14 @@
         "docs/RC_PRIVATE_AGE_RUNTIME_R569.md",
         "docs/RC_PRIVATE_AGE_AFS_CANDIDATE_R570.md",
         "docs/RC_PRIVATE_AGE_RECEIPT_R571.md",
-        "rust/tests/private_age_signed_worker.rs"
+        "rust/tests/private_age_signed_worker.rs",
+        "docs/RC_MACOS_AFS_R572.md",
+        "scripts/ci/stage-macos-helpers.py",
+        "tests/test_macos_helpers.py",
+        ".github/workflows/native-installers-r217.yml",
+        "rust/src/bin/multi-backup-agent.rs",
+        "scripts/test-real-afs-cell.sh",
+        ".github/workflows/afs-real-cell.yml"
       ],
       "review": null
     },
@@ -239,7 +246,11 @@
         "docs/RC_PRIVATE_AGE_RUNTIME_R569.md",
         "docs/RC_PRIVATE_AGE_AFS_CANDIDATE_R570.md",
         "docs/RC_PRIVATE_AGE_RECEIPT_R571.md",
-        "rust/tests/private_age_signed_worker.rs"
+        "rust/tests/private_age_signed_worker.rs",
+        "docs/RC_MACOS_AFS_R572.md",
+        "scripts/ci/stage-macos-helpers.py",
+        "tests/test_macos_helpers.py",
+        ".github/workflows/native-installers-r217.yml"
       ],
       "review": null
     },
@@ -410,7 +421,11 @@
         "docs/RC_PRIVATE_AGE_RUNTIME_R569.md",
         "docs/RC_PRIVATE_AGE_AFS_CANDIDATE_R570.md",
         "docs/RC_PRIVATE_AGE_RECEIPT_R571.md",
-        "rust/tests/private_age_signed_worker.rs"
+        "rust/tests/private_age_signed_worker.rs",
+        "docs/RC_MACOS_AFS_R572.md",
+        "rust/src/bin/multi-backup-agent.rs",
+        "scripts/test-real-afs-cell.sh",
+        ".github/workflows/afs-real-cell.yml"
       ],
       "review": null
     },
@@ -595,7 +610,11 @@
         "docs/RC_PRIVATE_AGE_RUNTIME_R569.md",
         "docs/RC_PRIVATE_AGE_AFS_CANDIDATE_R570.md",
         "docs/RC_PRIVATE_AGE_RECEIPT_R571.md",
-        "rust/tests/private_age_signed_worker.rs"
+        "rust/tests/private_age_signed_worker.rs",
+        "docs/RC_MACOS_AFS_R572.md",
+        "rust/src/bin/multi-backup-agent.rs",
+        "scripts/test-real-afs-cell.sh",
+        ".github/workflows/afs-real-cell.yml"
       ],
       "review": null
     },
@@ -642,7 +661,14 @@
         "docs/RC_PRIVATE_AGE_RUNTIME_R569.md",
         "docs/RC_PRIVATE_AGE_AFS_CANDIDATE_R570.md",
         "docs/RC_PRIVATE_AGE_RECEIPT_R571.md",
-        "rust/tests/private_age_signed_worker.rs"
+        "rust/tests/private_age_signed_worker.rs",
+        "docs/RC_MACOS_AFS_R572.md",
+        "scripts/ci/stage-macos-helpers.py",
+        "tests/test_macos_helpers.py",
+        ".github/workflows/native-installers-r217.yml",
+        "rust/src/bin/multi-backup-agent.rs",
+        "scripts/test-real-afs-cell.sh",
+        ".github/workflows/afs-real-cell.yml"
       ],
       "review": null
     },
@@ -854,7 +880,12 @@
         "docs/RC_DEPENDENCY_ADOPTION_R563.md",
         "docs/RC_DEPENDENCY_ADOPTION_R563.json",
         "scripts/ci/check-r563-dependency-adoption.py",
-        ".github/workflows/native-adopted-installer-qualification.yml"
+        ".github/workflows/native-adopted-installer-qualification.yml",
+        "docs/RC_MACOS_AFS_R572.md",
+        "rust/src/bin/multi-backup-agent.rs",
+        "rust/tests/private_age_signed_worker.rs",
+        "scripts/test-real-afs-cell.sh",
+        ".github/workflows/afs-real-cell.yml"
       ],
       "review": null
     },
@@ -904,7 +935,11 @@
         "docs/RC_PRIVATE_AGE_RUNTIME_R569.md",
         "docs/RC_PRIVATE_AGE_AFS_CANDIDATE_R570.md",
         "docs/RC_PRIVATE_AGE_RECEIPT_R571.md",
-        "rust/tests/private_age_signed_worker.rs"
+        "rust/tests/private_age_signed_worker.rs",
+        "docs/RC_MACOS_AFS_R572.md",
+        "rust/src/bin/multi-backup-agent.rs",
+        "scripts/test-real-afs-cell.sh",
+        ".github/workflows/afs-real-cell.yml"
       ],
       "review": null
     },
@@ -946,7 +981,11 @@
         "docs/RC_PRIVATE_AGE_RUNTIME_R569.md",
         "docs/RC_PRIVATE_AGE_AFS_CANDIDATE_R570.md",
         "docs/RC_PRIVATE_AGE_RECEIPT_R571.md",
-        "rust/tests/private_age_signed_worker.rs"
+        "rust/tests/private_age_signed_worker.rs",
+        "docs/RC_MACOS_AFS_R572.md",
+        "scripts/ci/stage-macos-helpers.py",
+        "tests/test_macos_helpers.py",
+        ".github/workflows/native-installers-r217.yml"
       ],
       "review": null
     },
@@ -1035,7 +1074,11 @@
         "docs/RC_PRIVATE_AGE_RUNTIME_R569.md",
         "docs/RC_PRIVATE_AGE_AFS_CANDIDATE_R570.md",
         "docs/RC_PRIVATE_AGE_RECEIPT_R571.md",
-        "rust/tests/private_age_signed_worker.rs"
+        "rust/tests/private_age_signed_worker.rs",
+        "docs/RC_MACOS_AFS_R572.md",
+        "rust/src/bin/multi-backup-agent.rs",
+        "scripts/test-real-afs-cell.sh",
+        ".github/workflows/afs-real-cell.yml"
       ],
       "review": null
     },

@@ -62,6 +62,10 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00
+        with:
+          go-version: '1.27.4'
+          cache: false
       - name: Build authentic native GUI and relocatable DMG
         env:
           MAC_ARCH: ${{ matrix.arch }}
@@ -69,8 +73,15 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(uname -m)" = "$MAC_ARCH"
-          brew install age gh git-lfs
-          bash scripts/package-rust-macos-preview.sh
+          test "$(go env GOVERSION)" = go1.27.4
+          work="$(mktemp -d "$RUNNER_TEMP/mb-mac-helpers.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          mkdir -m700 "$work/gobin"
+          GOBIN="$work/gobin" GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org \
+            GOPRIVATE= GONOPROXY= GONOSUMDB= GOINSECURE= GOFLAGS= GOTOOLCHAIN=local \
+            go install sigsum.org/sigsum-go/cmd/sigsum-verify@v0.13.1
+          python3 scripts/ci/stage-macos-helpers.py --arch "$MAC_ARCH" --work "$work"
+          MB_MAC_HELPER_DIR="$work/bin" PATH="$work/bin:$PATH" bash scripts/package-rust-macos-preview.sh
       - name: Install from mounted DMG into fresh Applications directory and open GUI
         env:
           MAC_ARCH: ${{ matrix.arch }}
@@ -92,6 +103,8 @@ jobs:
           "$app/Contents/Resources/bin/multi-backup-native" --version
           "$app/Contents/Resources/bin/age" --version
           helper="$app/Contents/Resources/bin"
+          python3 scripts/ci/stage-macos-helpers.py --arch "$MAC_ARCH" --installed "$helper"
+          for license in age gh git-lfs; do test -s "$app/Contents/Resources/licenses/LICENSE.$license"; done
           PATH="$helper:$PATH" MULTI_BACKUP_REQUIRE_AGE_PQ=1 \
             MULTI_BACKUP_TEST_INSTALLED_CLI="$helper/multi-backup-native" \
             MULTI_BACKUP_TEST_AGE_BIN_DIR="$helper" \

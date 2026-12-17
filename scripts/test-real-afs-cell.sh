@@ -25,7 +25,11 @@ fi
 # Existing pre-provisioned private keytab is used only inside this fresh PAG.
 if test "${1:-}" != --in-pag;then
  export MB_AFS_FIELD_FIXTURE="$FIXTURE"
- exec pagsh -c 'exec bash scripts/test-real-afs-cell.sh --in-pag'
+ case "${MB_AFS_PRIVATE_AGENT:-false}" in
+   true) exec pagsh -c 'exec bash scripts/test-real-afs-cell.sh --in-pag --private-agent' ;;
+   false) exec pagsh -c 'exec bash scripts/test-real-afs-cell.sh --in-pag' ;;
+   *) exit 2 ;;
+ esac
 fi
 private_file(){
  local p="$1"
@@ -111,4 +115,19 @@ WRONG=$(jq -c --arg dst "$W/wrong.age" '.sha256=("0"*64) | .destination=$dst' <<
 if mb_task b-in "$WRONG" >/dev/null 2>&1;then echo 'FAIL wrong file pin';exit 1;fi
 test ! -e "$W/wrong.age"
 echo 'PASS genuine signed AFS full dump, exact file B-In, historical archive R-In, and write-role denial'
-echo 'NOT CERTIFIED incremental live delta, SSH/agent live, B-Out/R-Out, distributed atomicity or production readiness'
+if test "${2:-}" = --private-agent; then
+ test "${MB_AFS_PRIVATE_AGENT:-}" = true
+ test "$GITHUB_ACTOR" = desalvo
+ test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+ field_test="$ROOT/rust/target/release/mb-private-afs-field-test"
+ test -x "$field_test" && test ! -L "$field_test"
+ MULTI_BACKUP_TEST_PRIVATE_AGE=installed MULTI_BACKUP_AGE_MODE=private-linux \
+    MULTI_BACKUP_TEST_REAL_AFS_LIB="$LIB" MB_AFS_PRIVATE_MOUNT="$PROFILE" \
+    "$field_test" --ignored --exact private_agent_disposable_cell --nocapture > "$W/agent-result"
+ grep -Fq 'PRIVATE_AGE_AFS_FIELD=PASS_AUTHENTICATED_AGENT_DUMP' "$W/agent-result"
+ echo 'PASS signed standalone agent full dump, private age recovery and wrong-key denial'
+else
+ test "${MB_AFS_PRIVATE_AGENT:-false}" = false
+ echo 'Private agent qualification was not requested'
+fi
+echo 'NOT CERTIFIED incremental live delta, SSH, server upload, B-Out/R-Out, distributed atomicity or production readiness'

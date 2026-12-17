@@ -21,6 +21,12 @@ on:
       - 'rust/src/chunk_store.rs'
       - 'rust/tests/age_native_compatibility.rs'
       - 'scripts/package-rust-macos-preview.sh'
+      - 'scripts/ci/stage-macos-helpers.py'
+      - 'tests/test_macos_helpers.py'
+      - 'packaging/macos/LICENSE.*'
+      - 'packaging/linux/age-helper/age-sigsum-key.pub'
+      - 'packaging/linux/age-helper/LICENSE.age'
+      - 'rust/src/bin/multi-backup-agent.rs'
       - 'scripts/package-rust-windows-preview.ps1'
   workflow_dispatch:
 permissions:
@@ -46,6 +52,7 @@ jobs:
           "$py" -m unittest discover -s tests -p test_multibackup.py -v
           "$py" -m unittest discover -s tests -p test_age_hybrid_staging.py -v
           "$py" -m unittest discover -s tests -p test_installed_cli_qualification.py -v
+          "$py" -m unittest discover -s tests -p test_macos_helpers.py -v
   arm64-hybrid-core:
     needs: python-vault
     runs-on: ubuntu-24.04-arm

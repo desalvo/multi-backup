@@ -1,5 +1,5 @@
-//! Actual signed worker launch and environment isolation with an offline test
-//! module, not an OpenAFS cell or provider qualification.
+//! Signed worker isolation, real AFS package lifecycle and agent admission.
+//! Live reads require the separate, explicitly selected disposable cell test.
 #![cfg(target_os = "linux")]
 use multi_backup_core::{dynamic_plugins as dp, dynamic_task::Role};
 use ring::{rand::SystemRandom, signature::{Ed25519KeyPair, KeyPair}};
@@ -104,6 +104,23 @@ fn signed_pinned_candidate_enforces_exact_private_age_policy() {
 #[test]
 fn signed_real_afs_package_preserves_private_capability() {
     let Ok(path) = std::env::var("MULTI_BACKUP_TEST_REAL_AFS_LIB") else { return; };
+    real_afs_package(&path, None);
+}
+
+#[test]
+#[ignore = "owner-reviewed disposable OpenAFS cell with dedicated PAG only"]
+fn private_agent_disposable_cell() {
+    assert_eq!(std::env::var("RUNNER_ENVIRONMENT").as_deref(), Ok("self-hosted"));
+    assert_eq!(std::env::var("GITHUB_ACTOR").as_deref(), Ok("desalvo"));
+    assert_eq!(std::env::var("GITHUB_REPOSITORY").as_deref(), Ok("desalvo/multi-backup"));
+    assert_eq!(std::env::var("MB_AFS_PRIVATE_AGENT").as_deref(), Ok("true"));
+    let mount = std::env::var("MB_AFS_PRIVATE_MOUNT").unwrap();
+    let lib = std::env::var("MULTI_BACKUP_TEST_REAL_AFS_LIB").unwrap();
+    real_afs_package(&lib, Some(Path::new(&mount)));
+    println!("PRIVATE_AGE_AFS_FIELD=PASS_AUTHENTICATED_AGENT_DUMP");
+}
+
+fn real_afs_package(path: &str, mount: Option<&Path>) {
     assert_eq!(std::env::var("MULTI_BACKUP_TEST_PRIVATE_AGE").as_deref(), Ok("installed"));
     assert_eq!(std::env::var("MULTI_BACKUP_AGE_MODE").as_deref(), Ok("private-linux"));
     let bytes = fs::read(path).unwrap();
@@ -154,6 +171,7 @@ fn signed_real_afs_package_preserves_private_capability() {
     let task = || dp::execute_local_pinned(&root, &policy_path, "afs", Role::BackupInput,
         host, br#"{"operation":"afs-agent-dump-v1"}"#, Duration::from_secs(15), &digest);
     assert_eq!(task().unwrap_err().to_string(), "Dynamic plugin task failed or interrupted");
+    agent_checks(&base, &root, &policy_path, host, &digest, mount);
     let remove = format!("REMOVE:afs:{digest}");
     assert!(dp::lifecycle::remove(&root, &policy_path, "afs", &digest, &remove).is_err());
     assert!(installed.is_dir());
@@ -166,5 +184,117 @@ fn signed_real_afs_package_preserves_private_capability() {
     assert!(!installed.exists());
     assert!(folder.is_dir());
     assert_eq!(fs::read(&policy_path).unwrap(), revoked);
-    println!("PRIVATE_AGE_REAL_AFS_PACKAGE=PASS_SIGNED_LIFECYCLE_OFFLINE");
+    if mount.is_none() {
+        println!("PRIVATE_AGE_REAL_AFS_PACKAGE=PASS_SIGNED_LIFECYCLE_OFFLINE");
+    }
+}
+
+fn agent_checks(base: &Path, root: &Path, policy: &Path, host: &Path, digest: &str,
+                field_mount: Option<&Path>) {
+    use multi_backup_core::{age_format, age_runtime::{self, AgeTool}, protected_config};
+    use std::{io::Read, process::Stdio};
+    let config = base.join("agent.json");
+    let provision = base.join("provision.json");
+    let profiles = base.join("signed-profiles");
+    let spool = base.join("encrypted-spool");
+    fs::create_dir(&profiles).unwrap();
+    fs::set_permissions(&profiles, fs::Permissions::from_mode(0o700)).unwrap();
+    let agent = |verb: &str| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_multi-backup-agent"));
+        cmd.env_clear().env("PATH", "/usr/bin:/bin").env("LC_ALL", "C")
+            .env("MULTI_BACKUP_AGE_MODE", "private-linux")
+            .env("MULTI_BACKUP_AFS_AGENT_SIGNED_CONFIG", &provision)
+            .arg(verb).arg("--config").arg(&config);
+        cmd
+    };
+    fs::set_permissions(base, fs::Permissions::from_mode(0o700)).unwrap();
+    assert!(agent("init").args(["--id","lab-agent","--user","operator",
+        "--server","https://backup.example.org/"]).output().unwrap().status.success());
+    let identity = base.join("lab.key");
+    let generate = |path: &Path| {
+        let status = age_runtime::command(AgeTool::Keygen).unwrap().arg("-o").arg(path)
+            .stdout(Stdio::null()).stderr(Stdio::null()).status().unwrap();
+        assert!(status.success());
+    };
+    generate(&identity);
+    let derived = age_runtime::command(AgeTool::Keygen).unwrap().arg("-y").arg(&identity).output().unwrap();
+    assert!(derived.status.success());
+    let recipient = String::from_utf8(derived.stdout).unwrap().trim().to_owned();
+    assert!(age_format::is_hybrid_recipient(&recipient));
+
+    // The automatic case stops at an intentionally invalid mount profile.
+    // Only the explicitly selected field test can supply actual mount evidence.
+    let denied = base.join("unprovisioned.json");
+    owner_write(&denied, b"{}");
+    let mount = field_mount.unwrap_or(&denied);
+    let evidence: Value = if field_mount.is_some() {
+        let raw = protected_config::read_owner_only(mount, 16_384).unwrap();
+        let data: Value = serde_json::from_slice(&raw).unwrap();
+        assert_eq!(data["cell"], "example.com");
+        assert_eq!(data["access"], "backup-read");
+        assert!(data["volume_id"].as_u64().is_some_and(|id| id > 0));
+        data
+    } else {
+        json!({"cell":"example.com","volume":"unprovisioned"})
+    };
+    let job = json!({"id":"read-lab","cell":evidence["cell"],"volume":evidence["volume"],
+        "auth":{"type":"existing_token"},"execution":{"type":"managed_agent","agent_id":"lab-agent"},
+        "mode":{"kind":"full"}});
+    let raw = serde_json::to_vec(&json!({"id":"read-lab","recipient":recipient,
+        "job":job,"enable_push":false})).unwrap();
+    let profile = base.join("profiles/read-lab.json");
+    owner_write(&profile, &raw);
+    let pinned = hex::encode(Sha256::digest(&raw));
+    let preview = agent("preview").args(["--profile","read-lab"]).output().unwrap();
+    assert!(preview.status.success());
+    let receipt: Value = serde_json::from_slice(&preview.stdout).unwrap();
+    assert_eq!(receipt["profile_sha256"], pinned);
+    let provision_for = |sha: &str| {
+        owner_write(&provision, &serde_json::to_vec(&json!({"module_root":root,"policy":policy,
+            "host":host,"module_digest":sha,"profiles_dir":profiles,"timeout_seconds":1200})).unwrap());
+    };
+    let local = json!({"provider":"afs","access":"agent-volume-backup-read",
+        "mount_profile":mount,"agent_id":"lab-agent","job":job,"spool":spool,
+        "recipient":recipient,"max_bytes":34359738368_u64,"limits":{}});
+    owner_write(&profiles.join("read-lab.json"), &serde_json::to_vec(&local).unwrap());
+    let run = || agent("run").args(["--profile","read-lab","--json","true"]).output().unwrap();
+    let sealed = || fs::read_dir(&spool).unwrap().map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "age")).collect::<Vec<_>>();
+    provision_for(&"0".repeat(64));
+    let rejected = run();
+    assert!(!rejected.status.success());
+    assert!(String::from_utf8_lossy(&rejected.stderr).contains("differs from pinned task digest"));
+    assert!(sealed().is_empty());
+    provision_for(digest);
+    let result = run();
+    if field_mount.is_none() {
+        assert!(!result.status.success());
+        assert!(String::from_utf8_lossy(&result.stderr).contains("Dynamic plugin task failed or interrupted"));
+        assert!(sealed().is_empty());
+        println!("PRIVATE_AGE_AGENT=PASS_EXACT_PROFILE_AND_OFFLINE_DENIAL");
+        return;
+    }
+    assert!(result.status.success(), "signed agent field dump failed");
+    let summary: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(summary["profile_sha256"], pinned);
+    assert_eq!(summary["volume_id"], evidence["volume_id"]);
+    assert_eq!(summary["encrypted"], true);
+    assert_eq!(summary["uploaded"], false);
+    let expected = summary["plaintext_bytes"].as_u64().unwrap();
+    assert!((1..=34_359_738_368).contains(&expected));
+    let files = sealed();
+    assert_eq!(files.len(), 1);
+    let path = &files[0];
+    assert_eq!(summary["ciphertext_bytes"], fs::metadata(path).unwrap().len());
+    // Authenticate the full stream without leaving a plaintext volume on disk.
+    let mut child = age_runtime::command(AgeTool::Encrypt).unwrap().args(["-d","-i"]).arg(&identity)
+        .arg(path).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+    let copied = std::io::copy(&mut child.stdout.take().unwrap().take(expected + 1), &mut std::io::sink());
+    let success = child.wait().unwrap().success();
+    assert!(success);
+    assert_eq!(copied.unwrap(), expected);
+    let wrong = base.join("wrong.key");
+    generate(&wrong);
+    assert!(!age_runtime::command(AgeTool::Encrypt).unwrap().args(["-d","-i"]).arg(&wrong)
+        .arg(path).stdout(Stdio::null()).stderr(Stdio::null()).status().unwrap().success());
 }
