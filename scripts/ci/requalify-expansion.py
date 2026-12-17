@@ -22,9 +22,10 @@ BACKLOG="docs/PROVIDER_EXPANSION_BACKLOG.json"
 HISTORICAL="docs/PROVIDER_EXPANSION_HISTORICAL_R488.json"
 DYNAMIC=".github/workflows/dynamic-plugins-v1.yml"
 CALLER=".github/workflows/virtual-storage-r423.yml"
-COMMON={"rust/src/dynamic_plugins.rs","rust/Cargo.toml","rust/Cargo.lock",
-        "rust-server/Cargo.toml","rust-server/Cargo.lock",
-        "rust/src/age_format.rs","rust/src/lib.rs","rust/src/archive.rs","rust/src/chunk_store.rs"}
+spec=importlib.util.spec_from_file_location("expansion_gate",ROOT/"scripts/ci/check-provider-expansion.py")
+gate=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gate)
+COMMON=gate.COMMON_SOURCES
 SQLITE_NATIVE="PASS signed SQLite online WAL snapshot, atomic transaction consistency, integrity, encrypted recovery, private RAM staging and no overwrite"
 SQLITE_SERVER="PASS signed native SQLite via hardened server HTTP, session, CSRF, recovery approval, pinned request, revocation and independent readback"
 SHA=re.compile(r"[0-9a-f]{40}\Z")
@@ -50,6 +51,11 @@ def tree(sha):
 
 def pins_match(pins,source):
     return bool(pins) and all(source.get(k)==v for k,v in pins.items())
+
+def stale_source_pins(historical,required,source):
+    """Newly required paths cannot be inferred from older matching files."""
+    return sorted((set(required) - historical.keys()) |
+                  {p for p,oid in historical.items() if p not in source or source[p] != oid})
 
 def marker_lines(raw):
     # Preserve the Actions group prefix as proof this is a runner step header,
@@ -313,8 +319,6 @@ def main():
     if len(history)!=53 or set(historical)!={p["id"] for p in backlog["proposals"]}:raise SystemExit("Invalid archived scope inventory")
     out=args.out.resolve()
     out.mkdir(parents=True,exist_ok=False)
-    spec=importlib.util.spec_from_file_location("expansion_gate",ROOT/"scripts/ci/check-provider-expansion.py")
-    gate=importlib.util.module_from_spec(spec);spec.loader.exec_module(gate)
     api=None if args.offline else GitHub(list(dict.fromkeys([sha,*args.evidence_sha])))
     report={"schema":1,"target_sha":sha,"evidence_shas":args.evidence_sha,
             "scope":"read-only requalification proposal; no promotion or publication","providers":[]}
@@ -326,11 +330,11 @@ def main():
         old=item.get(field)
         roles=len(item["roles"])
         if not old:raise SystemExit("Missing historical evidence for "+item["id"])
-        stale=sorted(p for p,v in old["source_blobs"].items() if source.get(p)!=v)
         try:
             required=required_paths(item,source)
         except ValueError:
             required=set(old["source_blobs"])|COMMON
+        stale=stale_source_pins(old["source_blobs"],required,source)
         workflows={p for p in required if p.startswith(".github/workflows/")}
         row={"id":item["id"],"roles":roles,"historical_status":item["role_status"],
              "current_status":current["role_status"],"historical_source_commit":old["source_commit"],"stale_pins":stale,
@@ -346,8 +350,7 @@ def main():
                 # The existing strict validator must pass; verify actual
                 # worktree file identity too, not just Git tree data.
                 try:
-                    gate.validate_scoped_ready(updated,ROOT)
-                    gate.validate_preview(updated,ROOT)
+                    gate.validate_current_evidence(updated,ROOT)
                 except (ValueError,OSError,subprocess.CalledProcessError) as exc:
                     updated=None;reason="strict source/record validation failed: "+str(exc)
             if updated is None:

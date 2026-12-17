@@ -4,7 +4,10 @@ on:
     branches: ['feature/r423-independent-virtual-storage']
     paths:
       - 'scripts/ci/requalify-expansion.py'
+      - 'scripts/ci/check-provider-expansion.py'
       - 'tests/test_expansion_requalification.py'
+      - 'tests/test_expansion_scoped_readiness.py'
+      - 'tests/test_expansion_shared_triggers.py'
       - 'docs/PROVIDER_EXPANSION_HISTORICAL_R488.json'
       - '.github/workflows/expansion-requalification.yml'
       - '.github/ci-requests/expansion-requalification.sha'
@@ -26,7 +29,17 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - run: python3 -m unittest discover -s tests -p test_expansion_requalification.py -v
+      - name: Check requalification, historical scope and branch coverage
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! /usr/bin/python3 -c 'import yaml' 2>/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends python3-yaml
+          fi
+          for suite in requalification scoped_readiness shared_triggers; do
+            /usr/bin/python3 -m unittest discover -s tests -p "test_expansion_${suite}.py" -v
+          done
       - run: python3 scripts/ci/requalify-expansion.py --offline --out evidence-offline
       - name: Reconcile completed exact-source evidence without publication
         env:

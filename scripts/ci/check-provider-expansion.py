@@ -7,6 +7,29 @@ ROOT=Path(__file__).resolve().parents[2]
 ROLES=("b-in","b-out","r-in","r-out")
 FIELDS=("backup_input","backup_output","restore_input","restore_output")
 STATES={"planned","candidate","preview","lab_verified","field_verified","ready_scoped"}
+# Current proposals and online reconciliation use the same common inputs.
+# Archived records remain historical requirements only.
+COMMON_SOURCES = frozenset({
+    "rust/Cargo.toml", "rust/Cargo.lock", "rust/src/dynamic_plugins.rs",
+    "rust/src/age_format.rs", "rust/src/age_runtime.rs", "rust/src/lib.rs",
+    "rust/src/archive.rs", "rust/src/chunk_store.rs", "rust-server/Cargo.toml",
+    "rust-server/Cargo.lock", "rust-server/src/main.rs", "rust-server/src/security.rs",
+})
+
+
+def validate_current_evidence(item, root=ROOT):
+    """Enforce the current source set before validating every supplied digest."""
+    for field in ("scoped_readiness", "preview_evidence"):
+        record = item.get(field)
+        if record is None:
+            continue
+        pins = record.get("source_blobs") if isinstance(record, dict) else None
+        if not isinstance(pins, dict) or not COMMON_SOURCES.issubset(pins):
+            raise ValueError("Current evidence missing shared source pins")
+    validate_scoped_ready(item, root)
+    validate_preview(item, root)
+
+
 # Source-bound operational readiness is NOT production qualification, nor
 # permission to execute a task. Git blob IDs are traceability, not signatures.
 # Exact-head shared broker, package, security and production gates remain.
@@ -210,8 +233,7 @@ def main():
             assert set(p["role_status"].values())<=STATES
             if any(s in {"lab_verified","field_verified","ready_scoped"} for s in p["role_status"].values()):
                 assert p.get("evidence"),f"Missing test evidence: {p['id']}"
-            validate_scoped_ready(p)
-            validate_preview(p)
+            validate_current_evidence(p)
             counts.update(p["role_status"].values())
         all_counts.update(counts)
         tranches[str(t)]={"plugins":len(rows),"applicable_roles":expected[1],"role_counts":dict(counts)}

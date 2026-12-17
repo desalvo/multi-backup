@@ -58,6 +58,33 @@ class Qualification(unittest.TestCase):
         self.assertFalse(m.pins_match(target,prior))
         self.assertTrue(m.pins_match(target,target))
 
+    def test_shared_runtime_gateway_and_server_pins_required_on_both_paths(self):
+        target = {path: "a" * 40 for path in m.COMMON}
+        self.assertEqual(m.stale_source_pins(target, m.COMMON, target), [])
+        for path in ("rust-server/src/main.rs", "rust-server/src/security.rs", "rust/src/age_runtime.rs"):
+            self.assertIn(path, m.COMMON)
+            prior = dict(target)
+            prior.pop(path)
+            self.assertEqual(m.stale_source_pins(prior, m.COMMON, target), [path])
+            self.assertEqual(m.stale_source_pins(target, m.COMMON, prior), [path])
+            self.assertFalse(m.pins_match(target, prior))
+            for field in ("scoped_readiness", "preview_evidence"):
+                item = {field: {"source_blobs": prior}}
+                with self.assertRaisesRegex(ValueError, "missing shared source pins"):
+                    m.gate.validate_current_evidence(item)
+            prior[path] = "b" * 40
+            self.assertFalse(m.pins_match(target, prior))
+            self.assertEqual(m.stale_source_pins(prior, m.COMMON, target), [path])
+
+    def test_no_candidate_promotion_and_no_shortcut_for_incomplete_receipts(self):
+        candidate = {"id": "test", "roles": ["b-in"], "role_status": {"b-in": "candidate"}}
+        self.assertIsNone(m.gate.validate_current_evidence(candidate))
+        for field in ("scoped_readiness", "preview_evidence"):
+            for record in (False, [], {"source_blobs": None}, {"source_blobs": {}},
+                           {"source_blobs": {path: "a" * 40 for path in m.COMMON}}):
+                with self.assertRaises(ValueError):
+                    m.gate.validate_current_evidence({**candidate, field: record})
+
     def test_pins_and_workflow(self):
         self.assertTrue(m.pins_match({"a":"x"},{"a":"x","b":"z"}))
         self.assertFalse(m.pins_match({"a":"x"},{"a":"y"}))

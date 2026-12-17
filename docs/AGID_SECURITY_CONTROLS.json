@@ -181,7 +181,10 @@
         "docs/RC_AGENT_RECONCILE_R574.md",
         "docs/RC_EXPANSION_TRIGGERS_R575.md",
         "scripts/ci/signed-dav-apache-live.sh",
-        "docs/RC_DAV_RUNNER_R576.md"
+        "docs/RC_DAV_RUNNER_R576.md",
+        "scripts/ci/check-provider-expansion.py",
+        ".github/workflows/expansion-requalification.yml",
+        "docs/RC_EXPANSION_AUDIT_R577.md"
       ],
       "review": null
     },
@@ -261,7 +264,12 @@
         "tests/test_macos_helpers.py",
         ".github/workflows/native-installers-r217.yml",
         "tests/test_expansion_shared_triggers.py",
-        "docs/RC_EXPANSION_TRIGGERS_R575.md"
+        "docs/RC_EXPANSION_TRIGGERS_R575.md",
+        "scripts/ci/check-provider-expansion.py",
+        "scripts/ci/requalify-expansion.py",
+        "tests/test_expansion_requalification.py",
+        ".github/workflows/expansion-requalification.yml",
+        "docs/RC_EXPANSION_AUDIT_R577.md"
       ],
       "review": null
     },
@@ -1127,7 +1135,11 @@
         "rust-server/src/agent_https_acceptance.rs",
         "docs/RC_AGENT_RECONCILE_R574.md",
         "tests/test_expansion_shared_triggers.py",
-        "docs/RC_EXPANSION_TRIGGERS_R575.md"
+        "docs/RC_EXPANSION_TRIGGERS_R575.md",
+        "scripts/ci/requalify-expansion.py",
+        "tests/test_expansion_requalification.py",
+        ".github/workflows/expansion-requalification.yml",
+        "docs/RC_EXPANSION_AUDIT_R577.md"
       ],
       "review": null
     },

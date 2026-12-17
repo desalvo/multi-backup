@@ -1893,3 +1893,9 @@ Fixed runner-dependent PBS certificate CN using deterministic local FQDN and no 
 - r575 at 671b0e46 passed 26 development workflows including Ceph, Rust and the 27-case HTTPS test. Production skipped. Signed matrix 50176733089 failed only on 154738705565. Apache syntax was valid and the system service failed to start before any synthetic request. No conclusive root cause.
 - Run a private loopback-only Apache as www-data. Refuse non-hosted invocation, existing paths and unverified startup. Preserve signed roundtrips for all four roles. The caller follows fixture changes. See docs/RC_DAV_RUNNER_R576.md.
 - Repeat the matrix and associated workflows. Reconcile only exact required sources from successful attempts after completion. No provider, backlog or release change.
+
+## r577 — source-bound audit for current expansion suites
+
+- Request read-only reconciliation against r576 at dfed073ab6ab0ad21045bb84577e9be220d9895c and r575 at 671b0e4672b73258872bedade3719c1a0f69ffbe. Keep the 53 proposals and 156 roles unchanged. Match each provider's current inputs, workflow, run, successful job attempt and exact markers. A failed matrix cannot contribute even successful child jobs. Use r575 only for suites whose required files still match.
+- The online reconciler and current catalog validation now share the same twelve required files including the server gateway, entry point and age runtime. Offline comparisons flag newly required inputs that the original scope did not pin. The read-only workflow runs historical scope, trigger and reconciliation tests before querying evidence. See docs/RC_EXPANSION_AUDIT_R577.md in English and Italian.
+- No edits to the archived or current backlog. Preserve the owner-only Gitleaks review, 18 pending independent controls, field and production gates. No merge, release or change in operational qualification.
