@@ -93,6 +93,49 @@ rm -rf -- "$GOMODCACHE"
         self.assertNotIn("--privileged", steps)
         self.assertFalse(any("upload-artifact" in s.get("uses", "") for s in job["steps"]))
 
+    def test_rocky_preserves_existing_coreutils_provider(self):
+        dockerfile = (ROOT / "packaging/linux/age-helper/Dockerfile.rocky10-candidate").read_text()
+        install = next(line for line in dockerfile.splitlines() if "dnf -y install" in line)
+        self.assertNotIn("coreutils", install.split())
+        self.assertEqual(dockerfile.count("rpm -q coreutils-single"), 2)
+        for bypass in ("--allowerasing", "--skip-broken", "--nogpgcheck", "--nodeps"):
+            self.assertNotIn(bypass, dockerfile)
+
+    def test_strict_native_selection_contract(self):
+        resolver = (ROOT / "rust/src/age_runtime.rs").read_text()
+        self.assertIn('mode == "private-linux"', resolver)
+        self.assertIn('/usr/lib/multi-backup/age/1.4.0/bin', resolver)
+        self.assertIn('O_NOFOLLOW | libc::O_NONBLOCK', resolver)
+        self.assertIn('validate_receipt(&r)?', resolver)
+        self.assertIn('verify_bytes(&paths[i]', resolver)
+        self.assertLess(resolver.index('verify_bytes(&paths[i]'), resolver.index('Command::new(path).arg("--version")'))
+        self.assertIn('stamp(&ordinary(&paths[2]', resolver)
+        for name, calls in (("archive", 3), ("chunk_store", 2), ("vault", 2)):
+            core = (ROOT / f"rust/src/{name}.rs").read_text()
+            self.assertEqual(core.count("crate::age_runtime::command("), calls)
+            self.assertNotIn('Command::new("age', core)
+        # Exact upstream archive/proof pins must stay synchronized with builder.
+        import re
+        for path in ("scripts/ci/stage-age-hybrid-test.py", "scripts/ci/build-age-helper-deb-candidate.py"):
+            pins = re.findall(r'\(\d+, "([a-f0-9]{64})"\)', (ROOT / path).read_text())
+            self.assertEqual(len(pins), 2)
+            for pin in pins:
+                self.assertIn(pin, resolver)
+        broker = (ROOT / "rust/src/dynamic_plugins.rs").read_text()
+        gate = broker.index('if crate::age_runtime::private_required()?')
+        self.assertLess(gate, broker.index('let _task_lease', gate))
+        self.assertIn("Private age mode is not yet qualified for signed module tasks", broker)
+        workflow = FLOW.read_text()
+        for state in ("installed", "unsafe-mode", "tampered-binary", "tampered-receipt", "invalid-policy", "missing"):
+            self.assertIn("MULTI_BACKUP_TEST_PRIVATE_AGE=" + state, workflow)
+        self.assertIn('test ! -e "$MB_AGE_PATH_TRAP"', workflow)
+        self.assertIn('dst=/native-cli,readonly', workflow)
+        rpm = RPM_ACCEPT.read_text()
+        for verb in ("create", "verify", "extract"):
+            self.assertIn("/native-cli archive " + verb, rpm)
+        self.assertIn('MULTI_BACKUP_AGE_MODE=private-linux', rpm)
+        self.assertIn('test ! -e "$MB_AGE_PATH_TRAP"', rpm)
+
     def test_rpm_no_global_path_or_install_scriptlets(self):
         spec = SPEC.read_text()
         self.assertIn("%global _build_id_links none", spec)

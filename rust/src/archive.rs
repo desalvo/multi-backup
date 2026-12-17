@@ -9,7 +9,7 @@ use std::{
     fs::{self, File, OpenOptions},
     io::{self, Read, Write},
     path::{Component, Path, PathBuf},
-    process::{Child, Command, Stdio},
+    process::{Child, Stdio},
 };
 use tar::{Archive, Builder, EntryType, Header};
 use tempfile::{Builder as TempBuilder, NamedTempFile};
@@ -98,7 +98,7 @@ fn start_decrypt(archive: &Path, identity: &Path) -> ArchiveResult<Child> {
     if !fs::symlink_metadata(identity)?.file_type().is_file() {
         return Err(err("Age identity must be a regular, non-symlinked file"));
     }
-    let child = Command::new("age").arg("--decrypt").arg("-i")
+    let child = crate::age_runtime::command(crate::age_runtime::AgeTool::Encrypt)?.arg("--decrypt").arg("-i")
         .arg(identity).arg(archive)
         .stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
     Ok(child)
@@ -112,7 +112,7 @@ fn start_decrypt_from_memory(path: &Path, identity: &[u8]) -> ArchiveResult<Chil
     if identity.is_empty() || identity.len() > 16_384 {
         return Err(err("Invalid in-memory private identity length"));
     }
-    let mut child = Command::new("age").arg("--decrypt").arg("-i")
+    let mut child = crate::age_runtime::command(crate::age_runtime::AgeTool::Encrypt)?.arg("--decrypt").arg("-i")
         .arg("-").arg(path)
         .stdin(Stdio::piped()).stdout(Stdio::piped())
         .stderr(Stdio::piped()).spawn()?;
@@ -339,7 +339,7 @@ pub fn create(source: &Path, destination: &Path, recipient: &str, prefix: &str)
         .unwrap_or_else(|| Path::new("."));
     fs::create_dir_all(parent)?;
     let temporary = NamedTempFile::new_in(parent)?;
-    let mut child = Command::new("age").arg("-r").arg(recipient)
+    let mut child = crate::age_runtime::command(crate::age_runtime::AgeTool::Encrypt)?.arg("-r").arg(recipient)
         .stdin(Stdio::piped()).stdout(Stdio::from(temporary.reopen()?))
         .stderr(Stdio::piped()).spawn()?;
     let result = (|| -> ArchiveResult<()> {

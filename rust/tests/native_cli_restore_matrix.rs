@@ -66,7 +66,7 @@ fn native_cli_roundtrip_and_protected_logical_backup() {
     }
     let temp = tempdir().unwrap();
     let key = temp.path().join("age-identity.txt");
-    let keygen = Command::new("age-keygen").arg("-o").arg(&key).output()
+    let keygen = multi_backup_core::age_runtime::command(multi_backup_core::age_runtime::AgeTool::Keygen).expect("authorized age-keygen").arg("-o").arg(&key).output()
         .expect("age-keygen must be installed in the acceptance runner");
     assert!(keygen.status.success(), "age-keygen failed: {}",
         String::from_utf8_lossy(&keygen.stderr));
@@ -103,7 +103,7 @@ fn native_cli_roundtrip_and_protected_logical_backup() {
         "--identity", utf8(&key), "--destination", utf8(&restore)]);
 
     let wrong_key = temp.path().join("wrong-age-identity.txt");
-    let wrong = Command::new("age-keygen").arg("-o").arg(&wrong_key).output().unwrap();
+    let wrong = multi_backup_core::age_runtime::command(multi_backup_core::age_runtime::AgeTool::Keygen).expect("authorized age-keygen").arg("-o").arg(&wrong_key).output().unwrap();
     assert!(wrong.status.success());
     let denied_dest = temp.path().join("wrong-key-destination");
     denied(cli, &["archive", "extract", "--archive", utf8(&archive),

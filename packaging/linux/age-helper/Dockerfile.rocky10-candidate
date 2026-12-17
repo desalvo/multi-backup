@@ -2,4 +2,9 @@
 # No verified upstream age bytes are introduced in this network-enabled build.
 ARG BASE_IMAGE
 FROM ${BASE_IMAGE}
-RUN dnf -y install rpm-build python3 coreutils findutils diffutils && dnf clean all
+# Rocky's minimal image already provides coreutils via coreutils-single.
+# Installing the mutually exclusive coreutils RPM fails on both architectures.
+RUN rpm -q coreutils-single && \
+    dnf -y install rpm-build python3 findutils diffutils && \
+    rpm -q coreutils-single && \
+    dnf clean all

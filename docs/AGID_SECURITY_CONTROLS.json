@@ -159,7 +159,10 @@
         "tests/test_expansion_shared_triggers.py",
         "scripts/ci/stage-age-hybrid-test.py",
         "tests/test_age_hybrid_staging.py",
-        "rust/tests/native_cli_restore_matrix.rs"
+        "rust/tests/native_cli_restore_matrix.rs",
+        "rust/src/age_runtime.rs",
+        "rust/tests/private_age_runtime.rs",
+        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md"
       ],
       "review": null
     },
@@ -227,7 +230,10 @@
         "docs/RC_DEPENDENCY_ADOPTION_R563.md",
         "docs/RC_DEPENDENCY_ADOPTION_R563.json",
         "scripts/ci/check-r563-dependency-adoption.py",
-        ".github/workflows/native-adopted-installer-qualification.yml"
+        ".github/workflows/native-adopted-installer-qualification.yml",
+        "rust/src/age_runtime.rs",
+        "rust/tests/private_age_runtime.rs",
+        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md"
       ],
       "review": null
     },
@@ -392,7 +398,10 @@
         "tests/test_expansion_shared_triggers.py",
         "scripts/ci/stage-age-hybrid-test.py",
         "tests/test_age_hybrid_staging.py",
-        "rust/tests/native_cli_restore_matrix.rs"
+        "rust/tests/native_cli_restore_matrix.rs",
+        "rust/src/age_runtime.rs",
+        "rust/tests/private_age_runtime.rs",
+        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md"
       ],
       "review": null
     },
@@ -571,7 +580,10 @@
         "tests/test_expansion_shared_triggers.py",
         "scripts/ci/stage-age-hybrid-test.py",
         "tests/test_age_hybrid_staging.py",
-        "rust/tests/native_cli_restore_matrix.rs"
+        "rust/tests/native_cli_restore_matrix.rs",
+        "rust/src/age_runtime.rs",
+        "rust/tests/private_age_runtime.rs",
+        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md"
       ],
       "review": null
     },
@@ -612,7 +624,10 @@
         "scripts/ci/native-artifact-reimport-r385.sh",
         ".github/workflows/native-artifact-reimport-r385.yml",
         "rust/src/cluster_shard_wire.rs",
-        "rust-server/src/cluster_shard_https.rs"
+        "rust-server/src/cluster_shard_https.rs",
+        "rust/src/age_runtime.rs",
+        "rust/tests/private_age_runtime.rs",
+        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md"
       ],
       "review": null
     },
@@ -723,7 +738,10 @@
         "docs/RC_DEPENDENCY_ADOPTION_R563.md",
         "docs/RC_DEPENDENCY_ADOPTION_R563.json",
         "scripts/ci/check-r563-dependency-adoption.py",
-        ".github/workflows/native-adopted-installer-qualification.yml"
+        ".github/workflows/native-adopted-installer-qualification.yml",
+        "rust/src/age_runtime.rs",
+        "rust/tests/private_age_runtime.rs",
+        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md"
       ],
       "review": null
     },
@@ -865,7 +883,10 @@
         "docs/RC_DEPENDENCY_ADOPTION_R563.md",
         "docs/RC_DEPENDENCY_ADOPTION_R563.json",
         "scripts/ci/check-r563-dependency-adoption.py",
-        ".github/workflows/native-adopted-installer-qualification.yml"
+        ".github/workflows/native-adopted-installer-qualification.yml",
+        "rust/src/age_runtime.rs",
+        "rust/tests/private_age_runtime.rs",
+        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md"
       ],
       "review": null
     },
@@ -901,7 +922,10 @@
         "scripts/ci/native-artifact-reimport-r385.sh",
         ".github/workflows/native-artifact-reimport-r385.yml",
         "rust/src/cluster_shard_wire.rs",
-        "rust-server/src/cluster_shard_https.rs"
+        "rust-server/src/cluster_shard_https.rs",
+        "rust/src/age_runtime.rs",
+        "rust/tests/private_age_runtime.rs",
+        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md"
       ],
       "review": null
     },
@@ -984,7 +1008,10 @@
         "docs/RC_DEPENDENCY_ADOPTION_R563.md",
         "docs/RC_DEPENDENCY_ADOPTION_R563.json",
         "scripts/ci/check-r563-dependency-adoption.py",
-        ".github/workflows/native-adopted-installer-qualification.yml"
+        ".github/workflows/native-adopted-installer-qualification.yml",
+        "rust/src/age_runtime.rs",
+        "rust/tests/private_age_runtime.rs",
+        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md"
       ],
       "review": null
     },

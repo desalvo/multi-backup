@@ -2,7 +2,7 @@
 //! Modern runners must test both PQ-default and explicitly requested legacy
 //! fixture keys; older supported helpers exercise their native classic default.
 use multi_backup_core::{age_format,archive,vault};
-use std::{fs,process::Command};
+use std::fs;
 
 #[test]
 fn age_default_vault_recovery_and_classic_compatibility() {
@@ -34,10 +34,10 @@ fn age_default_vault_recovery_and_classic_compatibility() {
     if hybrid {
         // Test a classic key only as a regression fixture, never as a production fallback.
         let classic = dir.path().join("classic.txt");
-        let generated = Command::new("age-keygen").args(["-pq=false","-o"]).arg(&classic)
+        let generated = multi_backup_core::age_runtime::command(multi_backup_core::age_runtime::AgeTool::Keygen).expect("authorized age-keygen").args(["-pq=false","-o"]).arg(&classic)
             .output().expect("classic compatibility fixture");
         assert!(generated.status.success(),"explicit classic fixture generation failed");
-        let derived = Command::new("age-keygen").arg("-y").arg(&classic)
+        let derived = multi_backup_core::age_runtime::command(multi_backup_core::age_runtime::AgeTool::Keygen).expect("authorized age-keygen").arg("-y").arg(&classic)
             .output().expect("derive classic recipient");
         assert!(derived.status.success());
         let legacy = String::from_utf8(derived.stdout).unwrap();

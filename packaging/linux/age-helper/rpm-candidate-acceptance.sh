@@ -108,10 +108,40 @@ if "$helper/age" -d -i "$work/classic.key" -o "$work/wrong" "$work/hybrid.age" >
   exit 3
 fi
 test ! -s "$work/wrong"
+# Actual native Rust CLI uses the private RPM without adding it to PATH.
+# It is compiled on the same-architecture Ubuntu runner from the exact source;
+# this is an additional Rocky container runtime test, not a Rocky native build.
+test -x /native-cli
+mkdir -m700 "$work/decoy" "$work/source"
+cat > "$work/decoy/age" <<'SH'
+#!/bin/sh
+printf 'unexpected PATH helper invocation\n' > "$MB_AGE_PATH_TRAP"
+exit 42
+SH
+cp "$work/decoy/age" "$work/decoy/age-keygen"
+chmod 0700 "$work/decoy/"{age,age-keygen}
+export PATH="$work/decoy:$PATH"
+export MB_AGE_PATH_TRAP="$work/path-helper-invoked"
+export MULTI_BACKUP_AGE_MODE=private-linux
+cp "$work/plain" "$work/source/payload"
+# The recipient is public; no private key material in process arguments/output.
+# Restore both hybrid and classic through the real compiled archive CLI.
+for type in hybrid classic; do
+  recipient=${!type}
+  /native-cli archive create --source "$work/source" --output "$work/native-$type.tar.gz.age" --recipient "$recipient" --prefix fixture
+  /native-cli archive verify --archive "$work/native-$type.tar.gz.age" --identity "$work/$type.key"
+  /native-cli archive extract --archive "$work/native-$type.tar.gz.age" --identity "$work/$type.key" --destination "$work/native-$type"
+  cmp "$work/plain" "$work/native-$type/fixture/payload"
+done
+test ! -e "$MB_AGE_PATH_TRAP"
 rpm -Uvh --replacepkgs "$pkg"
 verify_installed
 rpm -e multi-backup-age-helper
 test ! -e "$helper/age" && test ! -e "$helper/age-keygen"
+if /native-cli archive verify --archive "$work/native-hybrid.tar.gz.age" --identity "$work/hybrid.key" >/dev/null 2>&1; then
+  exit 3
+fi
+test ! -e "$MB_AGE_PATH_TRAP"
 stock_receipt > "$work/stock.after"
 cmp "$work/stock.before" "$work/stock.after"
-echo "PASS private RPM real offline Rocky 10 $arch hybrid/classic restore, wrong-key rejection, reinstall/remove, stock paths unchanged; unsigned development candidate"
+echo "PASS private RPM real offline Rocky 10 $arch hybrid/classic helper and Rust CLI restore, wrong-key rejection, strict no-fallback after removal, reinstall/remove, stock paths unchanged; unsigned development candidate"

@@ -11,7 +11,7 @@ use std::{
     fs,
     io::Write,
     path::Path,
-    process::{Command, Stdio},
+    process::Stdio,
 };
 use tempfile::NamedTempFile;
 use zeroize::Zeroizing;
@@ -193,13 +193,13 @@ pub fn create(path: &Path, password: &str) -> VaultResult<String> {
             return Err("Legacy plaintext identity exists; migrate it instead".into());
         }
     }
-    let generated = Command::new("age-keygen")
+    let generated = crate::age_runtime::command(crate::age_runtime::AgeTool::Keygen)?
         .stdout(Stdio::piped()).stderr(Stdio::piped()).output()?;
     if !generated.status.success() || !valid_private_key(&generated.stdout) {
         return Err("age-keygen failed to generate a private identity".into());
     }
     let clear = Zeroizing::new(generated.stdout);
-    let mut derive = Command::new("age-keygen").arg("-y")
+    let mut derive = crate::age_runtime::command(crate::age_runtime::AgeTool::Keygen)?.arg("-y")
         .stdin(Stdio::piped()).stdout(Stdio::piped())
         .stderr(Stdio::piped()).spawn()?;
     if let Some(mut stdin) = derive.stdin.take() {
@@ -210,7 +210,8 @@ pub fn create(path: &Path, password: &str) -> VaultResult<String> {
     }
     let result = derive.wait_with_output()?;
     let recipient = String::from_utf8(result.stdout)?.trim().to_string();
-    if !result.status.success() || !allowed_recipient(&recipient) {
+    if !result.status.success() || !allowed_recipient(&recipient) ||
+        (crate::age_runtime::private_required()? && !crate::age_format::is_hybrid_recipient(&recipient)) {
         return Err("Could not derive age public recipient".into());
     }
     save_vault(path, &seal(&clear, &recipient, password)?, false)?;

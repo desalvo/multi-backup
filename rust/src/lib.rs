@@ -5,6 +5,7 @@
 
 pub mod archive;
 pub mod age_format;
+pub mod age_runtime;
 pub mod utc_time;
 pub mod chunk_store;
 pub mod plugin_storage;

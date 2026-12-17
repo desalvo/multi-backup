@@ -1,7 +1,7 @@
 //! Opt-in v1 content-addressed store: one logical backup manifest, encrypted chunks.
 //! This does NOT modify existing tar.gz.age archives. Chunks use HMAC-SHA256 IDs.
 use std::{collections::{HashMap, HashSet}, fs::{self, File, OpenOptions}, io::{Read, Write},
-    path::{Component, Path, PathBuf}, process::{Command, Stdio}};
+    path::{Component, Path, PathBuf}, process::Stdio};
 use hmac::{Hmac, Mac};
 use rand::RngCore;
 use serde::{Serialize, Deserialize};
@@ -156,7 +156,7 @@ fn write_new(path: &Path, payload: &[u8]) -> Res<bool> {
 }
 pub fn age(payload: &[u8], recipient: Option<&str>, identity: Option<&Path>) -> Res<Vec<u8>> {
     if recipient.is_some() == identity.is_some() { return Err("Age needs recipient XOR identity".into()); }
-    let mut cmd = Command::new("age");
+    let mut cmd = crate::age_runtime::command(crate::age_runtime::AgeTool::Encrypt)?;
     if let Some(recipient) = recipient {
         if !crate::age_format::recipient_with_legacy(recipient, recipient.starts_with("age1") && recipient.len() <= 128) { return Err("Invalid recipient".into()); }
         cmd.arg("-r").arg(recipient);
@@ -1386,7 +1386,7 @@ impl Store {
         let tempfile=tempfile::Builder::new()
             .prefix(".mb-legacy-").suffix(".tar.gz.age").tempfile_in(parent)?;
         let ciphertext_out=tempfile.as_file().try_clone()?;
-        let mut child=Command::new("age").arg("-r").arg(&self.cfg.recipient)
+        let mut child=crate::age_runtime::command(crate::age_runtime::AgeTool::Encrypt)?.arg("-r").arg(&self.cfg.recipient)
             .stdin(Stdio::piped()).stdout(Stdio::from(ciphertext_out))
             .stderr(Stdio::null()).spawn()?;
         let make=(||->Res<()>{

@@ -10,6 +10,16 @@ on:
       - 'tests/test_age_candidate_lifecycle_contract.py'
       - 'tests/test_age_helper_deb_candidate.py'
       - 'packaging/linux/age-helper/**'
+      - 'rust/src/age_runtime.rs'
+      - 'rust/src/dynamic_plugins.rs'
+      - 'rust/src/age_format.rs'
+      - 'rust/src/lib.rs'
+      - 'rust/src/archive.rs'
+      - 'rust/src/chunk_store.rs'
+      - 'rust/src/vault.rs'
+      - 'rust/tests/private_age_runtime.rs'
+      - 'rust/tests/age_native_compatibility.rs'
+      - 'rust/tests/native_cli_restore_matrix.rs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -70,7 +80,11 @@ jobs:
             if test "$installed" = 1; then
               sudo dpkg --remove multi-backup-age-helper >/dev/null || cleanup_status=$?
             fi
-            bash scripts/ci/cleanup-age-candidate-work.sh "$work" "$RUNNER_TEMP" || cleanup_status=$?
+            if bash scripts/ci/cleanup-age-candidate-work.sh "$work" "$RUNNER_TEMP"; then
+              echo "PASS scoped Go candidate cleanup"
+            else
+              cleanup_status=$?
+            fi
             if test "$result" != 0; then exit "$result"; fi
             exit "$cleanup_status"
           }
@@ -116,16 +130,49 @@ jobs:
           test "$("$helper/age" --version)" = v1.4.0
           test "$("$helper/age-keygen" --version)" = v1.4.0
           sha256sum -c "$work/system-age.sha256"
-          PATH="$helper:$PATH" MULTI_BACKUP_REQUIRE_AGE_PQ=1 \
-            cargo test --locked --manifest-path rust/Cargo.toml --test age_native_compatibility --test native_cli_restore_matrix -- --nocapture
-          # The same candidate can be reinstalled offline without changing stock age.
+          # No private helper on PATH: a decoy fails and records any attempted
+          # use. All actual Rust encryption and keygen use the strict resolver.
+          mkdir -m700 "$work/decoy"
+          cat > "$work/decoy/age" <<'SH'
+          #!/bin/sh
+          printf 'Unexpected PATH helper invocation\n' > "$MB_AGE_PATH_TRAP"
+          exit 42
+          SH
+          cp "$work/decoy/age" "$work/decoy/age-keygen"
+          chmod 0700 "$work/decoy/"{age,age-keygen}
+          export MB_AGE_PATH_TRAP="$work/path-helper-invoked"
+          export MULTI_BACKUP_AGE_MODE=private-linux
+          export MULTI_BACKUP_REQUIRE_AGE_PQ=1
+          export PATH="$work/decoy:$PATH"
+          MULTI_BACKUP_TEST_PRIVATE_AGE=installed \
+            cargo test --locked --manifest-path rust/Cargo.toml --test age_native_compatibility --test native_cli_restore_matrix --test private_age_runtime -- --nocapture
+          cargo test --locked --manifest-path rust/Cargo.toml --lib age_runtime:: -- --nocapture
+          # Negative policy cases: no execution of unsafe or changed bytes;
+          # no fallback to either the PATH decoy or distribution helper.
+          sudo chmod 0644 "$helper/age"
+          MULTI_BACKUP_TEST_PRIVATE_AGE=unsafe-mode cargo test --locked --manifest-path rust/Cargo.toml --test private_age_runtime -- --nocapture
+          sudo chmod 0755 "$helper/age"
+          sudo sh -c 'printf "\n" >> "$1"' sh "$helper/age"
+          MULTI_BACKUP_TEST_PRIVATE_AGE=tampered-binary cargo test --locked --manifest-path rust/Cargo.toml --test private_age_runtime -- --nocapture
           sudo dpkg --install "$package"
+          sudo sh -c 'printf "%s" "{}" > "$1"' sh /usr/share/doc/multi-backup-age-helper/provenance.json
+          MULTI_BACKUP_TEST_PRIVATE_AGE=tampered-receipt cargo test --locked --manifest-path rust/Cargo.toml --test private_age_runtime -- --nocapture
+          MULTI_BACKUP_AGE_MODE=invalid MULTI_BACKUP_TEST_PRIVATE_AGE=invalid-policy \
+            cargo test --locked --manifest-path rust/Cargo.toml --test private_age_runtime -- --nocapture
+          # Restore exact verified bytes by reinstalling the candidate.
+          sudo dpkg --install "$package"
+          MULTI_BACKUP_TEST_PRIVATE_AGE=installed cargo test --locked --manifest-path rust/Cargo.toml --test private_age_runtime -- --nocapture
           sha256sum -c "$work/system-age.sha256"
           sudo dpkg --remove multi-backup-age-helper
           installed=0
           test ! -e "$helper/age" && test ! -e "$helper/age-keygen"
+          MULTI_BACKUP_TEST_PRIVATE_AGE=missing cargo test --locked --manifest-path rust/Cargo.toml --test private_age_runtime -- --nocapture
+          test ! -e "$MB_AGE_PATH_TRAP"
           sha256sum -c "$work/system-age.sha256"
-          echo "PASS private age helper installed/reinstalled/removed; system age unchanged; unsigned development candidate"
+          echo "PASS private age helper installed/reinstalled/removed; strict Rust path and negative cases; system age unchanged; unsigned development candidate"
+          cargo build --locked --manifest-path rust/Cargo.toml --target-dir "$GITHUB_WORKSPACE/rust/target" --bin multi-backup-native
+          native="$GITHUB_WORKSPACE/rust/target/debug/multi-backup-native"
+          test -f "$native" && test -x "$native"
           # Reuse the same verified bytes, not a second unverified download.
           # The pinned native Rocky container installs only its build tools
           # while online; actual RPM construction and restore are offline.
@@ -139,5 +186,6 @@ jobs:
           [[ "$image_id" =~ ^sha256:[0-9a-f]{64}$ ]]
           docker run --rm --platform "linux/$MB_ARCH" --network none --security-opt no-new-privileges \
             --mount "type=bind,src=$work/verified,dst=/verified,readonly" \
+            --mount "type=bind,src=$native,dst=/native-cli,readonly" \
             --mount "type=bind,src=$GITHUB_WORKSPACE/packaging/linux/age-helper,dst=/spec,readonly" \
             "$image_id" bash /spec/rpm-candidate-acceptance.sh "$MB_ARCH"

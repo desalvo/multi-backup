@@ -495,6 +495,13 @@ fn execute_local_inner(root:&Path,policy_path:&Path,plugin:&str,role:crate::dyna
     guard:Option<(u64,crate::lease_checkpoint::Authority)>,service_pinned:bool)->Result<serde_json::Value>{
     use crate::plugin_diagnostics::{observe,record,Phase,Outcome};
     if !cfg!(target_os="linux"){return Err("Dynamic task execution currently requires Linux".into());}
+    // The existing signed worker launch deliberately clears its environment;
+    // older modules may call distribution age directly. Until exact signed
+    // helper-aware module qualification exists, an explicitly strict private
+    // age policy must reject the task before any provider mutation.
+    if crate::age_runtime::private_required()?{
+        return Err("Private age mode is not yet qualified for signed module tasks".into());
+    }
     if request.is_empty()||request.len()>crate::dynamic_task::MAX_REQUEST||
         timeout.is_zero()||timeout>Duration::from_secs(1800){
         return Err("Invalid dynamic task request or deadline".into());
