@@ -2,7 +2,7 @@
 //! Invoked on real macOS/Windows/Debian CI runners, not only on Ubuntu.
 //! This does not replace authenticated live GitHub/Dropbox restore testing.
 use serde_json::{json, Value};
-use std::{fs, path::Path, process::{Command, Output}};
+use std::{fs, path::{Path,PathBuf}, process::{Command, Output}};
 use tempfile::tempdir;
 
 fn call(exe: &Path, args: &[&str]) -> Output {
@@ -37,7 +37,33 @@ fn utf8(path: &Path) -> &str {
 fn native_cli_roundtrip_and_protected_logical_backup() {
     // Never silently skip the test when the age helper is unavailable: it is
     // required for a functioning installed backup/restore application.
-    let cli = Path::new(env!("CARGO_BIN_EXE_multi-backup-native"));
+    // Explicit, exact-source installation qualification. Ordinary core tests
+    // continue using Cargo's own binary; installed mode never falls back.
+    let installed = std::env::var_os("MULTI_BACKUP_TEST_INSTALLED_CLI");
+    let cli_path = installed.as_ref().map(|p| PathBuf::from(p.as_os_str()))
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_BIN_EXE_multi-backup-native")));
+    let cli = cli_path.as_path();
+    if installed.is_some() {
+        assert!(cli.is_absolute() && cli.is_file(), "installed CLI missing");
+        let sha = std::env::var("GITHUB_SHA").expect("installed qualification source SHA");
+        assert!(sha.len() == 40 && sha.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()));
+        let version = passed(cli, &["--version"]);
+        assert!(String::from_utf8_lossy(&version.stdout).contains(&format!("(build {sha})")),
+            "installed CLI is not the exact qualification source");
+        let bin = PathBuf::from(std::env::var_os("MULTI_BACKUP_TEST_AGE_BIN_DIR")
+            .expect("installed qualification age helper directory"));
+        let path = std::env::var_os("PATH").expect("qualification PATH");
+        let first = std::env::split_paths(&path).next().expect("qualification PATH entry");
+        assert!(bin.is_absolute() && bin.is_dir());
+        assert_eq!(first.canonicalize().unwrap(),bin.canonicalize().unwrap(),
+            "installed qualification must put the explicit helper directory first");
+        for name in ["age","age-keygen"] {
+            let helper = if cfg!(windows) { bin.join(format!("{name}.exe")) } else { bin.join(name) };
+            assert!(helper.is_file(), "missing exact qualification helper");
+            assert!(Command::new(helper).arg("--version").output().unwrap().status.success(),
+                "qualification helper version probe failed");
+        }
+    }
     let temp = tempdir().unwrap();
     let key = temp.path().join("age-identity.txt");
     let keygen = Command::new("age-keygen").arg("-o").arg(&key).output()
@@ -48,6 +74,10 @@ fn native_cli_roundtrip_and_protected_logical_backup() {
     let recipient = raw.lines().find_map(|line| line.strip_prefix("# public key: "))
         .expect("age-keygen public recipient header").trim().to_owned();
     assert!(recipient.starts_with("age1"));
+    let hybrid = multi_backup_core::age_format::is_hybrid_recipient(&recipient);
+    if std::env::var("MULTI_BACKUP_REQUIRE_AGE_PQ").as_deref() == Ok("1") {
+        assert!(hybrid, "this qualification requires actual hybrid default");
+    }
 
     let src = temp.path().join("original");
     fs::create_dir_all(src.join("nested")).unwrap();
@@ -115,4 +145,6 @@ fn native_cli_roundtrip_and_protected_logical_backup() {
     denied(cli, &["storage", "restore", "--root", utf8(&store),
         "--identity", utf8(&key), "--id", id,
         "--destination", utf8(&restored_store)]);
+    println!("NATIVE_CLI_RECOVERY=PASS_{}_{}", if installed.is_some() {"INSTALLED"} else {"CARGO"},
+        if hybrid {"HYBRID"} else {"CLASSIC"});
 }

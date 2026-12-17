@@ -47,6 +47,17 @@ class Qualification(unittest.TestCase):
         self.assertFalse(m.has_marker({"##[group]Run cargo tests"},"Run cargo test"))
         self.assertFalse(m.has_marker({"PASS real; unexpected scope"},"PASS real"))
         self.assertTrue(m.has_marker({"PASS real; not production"},"PASS real; not production"))
+    def test_migrated_age_core_must_be_source_bound(self):
+        required={"rust/src/age_format.rs","rust/src/lib.rs","rust/src/archive.rs","rust/src/chunk_store.rs"}
+        self.assertTrue(required <= m.COMMON)
+        target={path:"a"*40 for path in m.COMMON}
+        prior=dict(target)
+        prior.pop("rust/src/age_format.rs")
+        self.assertFalse(m.pins_match(target,prior))
+        prior["rust/src/age_format.rs"]="b"*40
+        self.assertFalse(m.pins_match(target,prior))
+        self.assertTrue(m.pins_match(target,target))
+
     def test_pins_and_workflow(self):
         self.assertTrue(m.pins_match({"a":"x"},{"a":"x","b":"z"}))
         self.assertFalse(m.pins_match({"a":"x"},{"a":"y"}))

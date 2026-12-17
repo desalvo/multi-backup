@@ -143,7 +143,11 @@
         "docs/RC_AGE_HYBRID_COMPATIBILITY_R564.md",
         "rust/src/age_format.rs",
         "rust/tests/age_native_compatibility.rs",
-        "tests/test_age_format.py"
+        "tests/test_age_format.py",
+        "docs/RC_INSTALLED_HYBRID_QUALIFICATION_R565.md",
+        "scripts/ci/stage-age-hybrid-test.py",
+        "tests/test_age_hybrid_staging.py",
+        "rust/tests/native_cli_restore_matrix.rs"
       ],
       "review": null
     },
@@ -360,7 +364,11 @@
         "docs/RC_AGE_HYBRID_COMPATIBILITY_R564.md",
         "rust/src/age_format.rs",
         "rust/tests/age_native_compatibility.rs",
-        "tests/test_age_format.py"
+        "tests/test_age_format.py",
+        "docs/RC_INSTALLED_HYBRID_QUALIFICATION_R565.md",
+        "scripts/ci/stage-age-hybrid-test.py",
+        "tests/test_age_hybrid_staging.py",
+        "rust/tests/native_cli_restore_matrix.rs"
       ],
       "review": null
     },
@@ -523,7 +531,11 @@
         "docs/RC_AGE_HYBRID_COMPATIBILITY_R564.md",
         "rust/src/age_format.rs",
         "rust/tests/age_native_compatibility.rs",
-        "tests/test_age_format.py"
+        "tests/test_age_format.py",
+        "docs/RC_INSTALLED_HYBRID_QUALIFICATION_R565.md",
+        "scripts/ci/stage-age-hybrid-test.py",
+        "tests/test_age_hybrid_staging.py",
+        "rust/tests/native_cli_restore_matrix.rs"
       ],
       "review": null
     },

@@ -23,7 +23,8 @@ HISTORICAL="docs/PROVIDER_EXPANSION_HISTORICAL_R488.json"
 DYNAMIC=".github/workflows/dynamic-plugins-v1.yml"
 CALLER=".github/workflows/virtual-storage-r423.yml"
 COMMON={"rust/src/dynamic_plugins.rs","rust/Cargo.toml","rust/Cargo.lock",
-        "rust-server/Cargo.toml","rust-server/Cargo.lock"}
+        "rust-server/Cargo.toml","rust-server/Cargo.lock",
+        "rust/src/age_format.rs","rust/src/lib.rs","rust/src/archive.rs","rust/src/chunk_store.rs"}
 SQLITE_NATIVE="PASS signed SQLite online WAL snapshot, atomic transaction consistency, integrity, encrypted recovery, private RAM staging and no overwrite"
 SQLITE_SERVER="PASS signed native SQLite via hardened server HTTP, session, CSRF, recovery approval, pinned request, revocation and independent readback"
 SHA=re.compile(r"[0-9a-f]{40}\Z")

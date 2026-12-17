@@ -29,7 +29,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             libgtk-3-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
             libxkbcommon-dev libxkbcommon-x11-dev libasound2-dev libgl1-mesa-dri \
-            xvfb xauth dpkg-dev age jq git git-lfs gh ca-certificates
+            xvfb xauth dpkg-dev age jq git git-lfs gh ca-certificates curl python3
       - name: Compile exact SHA GUI CLI agent, install DEB and prove restore
         run: |
           set -euo pipefail
@@ -91,6 +91,11 @@ jobs:
           "$app/Contents/MacOS/Multi Backup" --smoke
           "$app/Contents/Resources/bin/multi-backup-native" --version
           "$app/Contents/Resources/bin/age" --version
+          helper="$app/Contents/Resources/bin"
+          PATH="$helper:$PATH" MULTI_BACKUP_REQUIRE_AGE_PQ=1 \
+            MULTI_BACKUP_TEST_INSTALLED_CLI="$helper/multi-backup-native" \
+            MULTI_BACKUP_TEST_AGE_BIN_DIR="$helper" \
+            cargo test --locked --manifest-path rust/Cargo.toml --test native_cli_restore_matrix -- --nocapture
           shasum -a 256 "$new" > "$new.sha256"
           printf '%s\n' "$GITHUB_SHA" > "SOURCE_SHA-mac-$MAC_ARCH.txt"
           echo 'Verified installed ad-hoc signed Rust DMG; NOT Apple-notarized' >> "$GITHUB_STEP_SUMMARY"
@@ -149,6 +154,19 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'CLI failed' }
           & $age --version
           if ($LASTEXITCODE -ne 0) { throw 'Age helper failed' }
+          $previousPath=$env:PATH
+          try {
+            $helper=Join-Path $dest 'bin'
+            $env:PATH="$helper;$previousPath"
+            $env:MULTI_BACKUP_REQUIRE_AGE_PQ='1'
+            $env:MULTI_BACKUP_TEST_INSTALLED_CLI=$cli
+            $env:MULTI_BACKUP_TEST_AGE_BIN_DIR=$helper
+            cargo test --locked --manifest-path rust/Cargo.toml --test native_cli_restore_matrix -- --nocapture
+            if ($LASTEXITCODE -ne 0) { throw 'Installed Windows hybrid recovery failed' }
+          } finally {
+            $env:PATH=$previousPath
+            Remove-Item Env:MULTI_BACKUP_REQUIRE_AGE_PQ, Env:MULTI_BACKUP_TEST_INSTALLED_CLI, Env:MULTI_BACKUP_TEST_AGE_BIN_DIR -ErrorAction SilentlyContinue
+          }
           $sha=(Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
           "$sha  $([IO.Path]::GetFileName($installer))" | Set-Content -Encoding ascii SHA256SUMS-win-r217.txt
           Set-Content -Encoding ascii SOURCE_SHA-win-r217.txt $env:GITHUB_SHA

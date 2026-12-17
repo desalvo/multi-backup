@@ -68,6 +68,22 @@ cmp "$tmp/src/sub/probe.bin" "$tmp/restored/rc216/sub/probe.bin"
 if "$cli" storage restore --root "$tmp/store" --identity "$tmp/key" --id "$id" --destination "$tmp/restored" >/dev/null 2>&1;then
   echo 'Unsafe overwrite accepted' >&2;exit 1
 fi
+# Also qualify the installed CLI with an explicitly provisioned modern helper.
+# This does not install or replace the distribution's /usr/bin/age, and it
+# does not imply that the DEB itself ships a modern helper.
+modern="$tmp/age-hybrid"
+archive="$tmp/age-v1.4.0-linux-amd64.tar.gz"
+curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+  --max-time 120 --max-filesize 19429511 \
+  'https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz' \
+  --output "$archive"
+python3 scripts/ci/stage-age-hybrid-test.py --arch amd64 --archive "$archive" --destination "$modern"
+test "$("$modern/age" --version)" = v1.4.0
+test "$("$modern/age-keygen" --version)" = v1.4.0
+PATH="$modern:$PATH" MULTI_BACKUP_REQUIRE_AGE_PQ=1 cargo test --locked --manifest-path rust/Cargo.toml --test age_native_compatibility -- --nocapture
+PATH="$modern:$PATH" MULTI_BACKUP_REQUIRE_AGE_PQ=1 MULTI_BACKUP_TEST_INSTALLED_CLI="$cli" \
+  MULTI_BACKUP_TEST_AGE_BIN_DIR="$modern" \
+  cargo test --locked --manifest-path rust/Cargo.toml --test native_cli_restore_matrix -- --nocapture
 sudo apt-get purge -y "$package"
 test ! -e /usr/bin/multi-backup-rust
 test ! -e /usr/bin/multi-backup-native
