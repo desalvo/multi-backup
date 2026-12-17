@@ -176,7 +176,9 @@
         "rust-server/src/agent_https_acceptance.rs",
         "rust-server/src/live_pg_acceptance.rs",
         "scripts/ci/agent-https-pg.sh",
-        ".github/workflows/agent-cluster-live-pg.yml"
+        ".github/workflows/agent-cluster-live-pg.yml",
+        "rust/src/agent_protocol/copy.rs",
+        "docs/RC_AGENT_RECONCILE_R574.md"
       ],
       "review": null
     },
@@ -345,7 +347,10 @@
         ".github/workflows/server-oidc-dependency-migration-probe.yml",
         "rust/src/bin/multi-backup-agent.rs",
         "rust/src/agent_protocol.rs",
-        "rust-server/src/agent_registry.rs"
+        "rust-server/src/agent_registry.rs",
+        "rust/src/agent_protocol/copy.rs",
+        "rust-server/src/agent_https_acceptance.rs",
+        "docs/RC_AGENT_RECONCILE_R574.md"
       ],
       "review": null
     },
@@ -434,7 +439,9 @@
         "scripts/test-real-afs-cell.sh",
         ".github/workflows/afs-real-cell.yml",
         "rust-server/src/agent_registry.rs",
-        "rust-server/src/agent_https_acceptance.rs"
+        "rust-server/src/agent_https_acceptance.rs",
+        "rust/src/agent_protocol/copy.rs",
+        "docs/RC_AGENT_RECONCILE_R574.md"
       ],
       "review": null
     },
@@ -626,7 +633,9 @@
         ".github/workflows/afs-real-cell.yml",
         "rust-server/src/agent_registry.rs",
         "rust-server/src/agent_api.rs",
-        "rust-server/src/agent_https_acceptance.rs"
+        "rust-server/src/agent_https_acceptance.rs",
+        "rust/src/agent_protocol/copy.rs",
+        "docs/RC_AGENT_RECONCILE_R574.md"
       ],
       "review": null
     },
@@ -682,7 +691,9 @@
         "scripts/test-real-afs-cell.sh",
         ".github/workflows/afs-real-cell.yml",
         "rust-server/src/agent_api.rs",
-        "rust-server/src/agent_https_acceptance.rs"
+        "rust-server/src/agent_https_acceptance.rs",
+        "rust/src/agent_protocol/copy.rs",
+        "docs/RC_AGENT_RECONCILE_R574.md"
       ],
       "review": null
     },
@@ -796,7 +807,10 @@
         ".github/workflows/native-adopted-installer-qualification.yml",
         "rust/src/age_runtime.rs",
         "rust/tests/private_age_runtime.rs",
-        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md"
+        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md",
+        "rust/src/agent_protocol/copy.rs",
+        "rust-server/src/agent_https_acceptance.rs",
+        "docs/RC_AGENT_RECONCILE_R574.md"
       ],
       "review": null
     },
@@ -902,7 +916,9 @@
         ".github/workflows/afs-real-cell.yml",
         "rust-server/src/agent_registry.rs",
         "rust-server/src/agent_https_acceptance.rs",
-        "docs/RC_AGENT_HTTPS_R573.md"
+        "docs/RC_AGENT_HTTPS_R573.md",
+        "rust/src/agent_protocol/copy.rs",
+        "docs/RC_AGENT_RECONCILE_R574.md"
       ],
       "review": null
     },
@@ -1096,7 +1112,10 @@
         "rust/src/bin/multi-backup-agent.rs",
         "scripts/test-real-afs-cell.sh",
         ".github/workflows/afs-real-cell.yml",
-        "docs/RC_AGENT_HTTPS_R573.md"
+        "docs/RC_AGENT_HTTPS_R573.md",
+        "rust/src/agent_protocol/copy.rs",
+        "rust-server/src/agent_https_acceptance.rs",
+        "docs/RC_AGENT_RECONCILE_R574.md"
       ],
       "review": null
     },
@@ -1108,7 +1127,10 @@
       "status": "pending_review",
       "existing_evidence_candidates": [
         "docs/SECURITY.md",
-        "rust/src/plugin_diagnostics.rs"
+        "rust/src/plugin_diagnostics.rs",
+        "rust/src/agent_protocol/copy.rs",
+        "rust-server/src/agent_https_acceptance.rs",
+        "docs/RC_AGENT_RECONCILE_R574.md"
       ],
       "review": null
     }

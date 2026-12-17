@@ -286,6 +286,30 @@ pub fn preflight_upload(db:&Database,identity:&Verified,
         &form.provider,&form.pull_job_id,&form.pull_lease_until_us])?;
     Ok(row.get(0))
 }
+/// Make the same scoped decision before disk I/O and after hashing. Never
+/// return a row, reveal whether a different owner has this ID or open a DB path.
+pub fn registered_copy(db: &Database, agent: &Verified, q: &wire::copy::Query,
+                       expected_path: &str) -> Res<bool> {
+    if !q.valid() { return Ok(false); }
+    let mut db = db.connect()?;
+    let row = db.query_opt(
+        "SELECT u.cell, u.volume, u.recipient
+         FROM mb_agent_uploads u
+         JOIN mb_agent_registry a ON a.agent_id=u.agent_id AND a.owner_user=u.owner_user
+         JOIN mb_agent_profiles p ON p.agent_id=u.agent_id AND p.profile_id=u.profile_id
+         WHERE u.agent_id=$1 AND u.owner_user=$2 AND u.backup_id=$3
+           AND u.profile_id=$4 AND u.profile_sha256=$5
+           AND u.encrypted_bytes=$6 AND u.ciphertext_sha256=$7 AND u.blob_path=$8
+           AND p.approved AND p.provider='afs' AND p.profile_sha256=u.profile_sha256
+           AND a.approved AND NOT a.revoked AND NOT pg_is_in_recovery()
+         FOR SHARE OF a,p,u",
+        &[&agent.agent_id, &agent.owner_user, &q.backup_id, &q.profile_id,
+          &q.profile_sha256, &(q.encrypted_bytes as i64), &q.ciphertext_sha256, &expected_path],
+    )?;
+    let Some(row) = row else { return Ok(false); };
+    Ok(wire::copy::source_hash(row.try_get(0)?, row.try_get(1)?, row.try_get(2)?) == q.source_sha256)
+}
+
 pub fn commit_upload(db:&Database,identity:&Verified,form:&UploadManifest,
                      path:&str,digest:&str,bytes:u64)->Res<wire::UploadReceipt>{
     if bytes!=form.encrypted_bytes||digest!=identity.proof.body_sha256{

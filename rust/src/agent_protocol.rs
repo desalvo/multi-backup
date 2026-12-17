@@ -10,6 +10,8 @@ use serde::{Serialize,Deserialize};
 use sha2::{Digest,Sha256};
 use std::time::{SystemTime,UNIX_EPOCH};
 
+pub mod copy;
+
 pub const CLOCK_SKEW_SECONDS:i64=300;
 pub const MAX_AGENT_ID:usize=96;
 pub const MAX_METADATA_BYTES:usize=16*1024;

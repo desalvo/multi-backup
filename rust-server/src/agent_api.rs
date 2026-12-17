@@ -347,6 +347,62 @@ fn publish_ciphertext_no_replace(temporary:tempfile::TempPath,destination:&std::
     }
     Ok(())
 }
+pub async fn reconcile(State(state): State<AppState>, headers: HeaderMap, body: Body) -> Response {
+    let Some(db) = state.0.cluster.clone() else {
+        return error(StatusCode::SERVICE_UNAVAILABLE, "agent_registry_not_enabled");
+    };
+    reconcile_registry(db, headers, body).await
+}
+
+/// Comparison never calls commit_upload, leases work, accepts a path or
+/// removes either copy. A fresh signed nonce is mandatory even for a retry.
+pub(crate) async fn reconcile_registry(db: cluster::Database, headers: HeaderMap, body: Body) -> Response {
+    use multi_backup_core::agent_protocol::{self as wire, copy};
+    use std::time::{Duration, Instant};
+    static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+    let Ok(slot) = SLOTS.try_acquire() else {
+        return error(StatusCode::TOO_MANY_REQUESTS, "comparison_busy");
+    };
+    if !matches!(tokio::time::timeout(Duration::from_secs(5),
+            axum::body::to_bytes(body, 0)).await, Ok(Ok(bytes)) if bytes.is_empty()) {
+        return error(StatusCode::BAD_REQUEST, "expected_empty_body");
+    }
+    // Dropping the request closes the receiver. Keep the reservation and
+    // process slot in the blocking task until it actually stops reading.
+    let (sender, receiver) = tokio::sync::oneshot::channel::<()>();
+    let task = tokio::task::spawn_blocking(move || -> Option<copy::Match> {
+        let _slot = slot;
+        let start = Instant::now();
+        let cancelled = || sender.is_closed() || start.elapsed() >= Duration::from_secs(240);
+        let agent = agents::authenticate(&db, &headers, "POST", copy::ROUTE).ok()?;
+        if agent.proof.body_sha256 != wire::hex_sha(b"") || agent.metadata.first() != Some(&b'{') {
+            return None;
+        }
+        let query: copy::Query = serde_json::from_slice(&agent.metadata).ok()?;
+        if !query.valid() || !agents::record_sequence(&db, &agent.proof).ok()? { return None; }
+        let root = PathBuf::from(std::env::var("MULTI_BACKUP_AGENT_UPLOAD_ROOT").ok()?);
+        copy::private_root(&root).ok()?;
+        let path = root.join(format!("{}.age", query.backup_id));
+        let current = || agents::registered_copy(&db, &agent, &query, path.to_str()?).ok();
+        if !current()? || cancelled() { return None; }
+        let selector = format!("agent:{}", agent.agent_id);
+        let ticket = db.reserve_external(Some(&selector), Some("agent:spool"),
+                                         agent.limits.max_transfer_bytes_per_sec).ok()??;
+        let remote = copy::Snapshot::read(path.clone(), Some(query.encrypted_bytes),
+                                          &agent.limits, ticket.rate, &cancelled).ok()?;
+        if remote.sha256 != query.ciphertext_sha256 || cancelled() || !current()? { return None; }
+        remote.check().ok()?;
+        if cancelled() { return None; }
+        Some(copy::Match::for_query(&agent.proof))
+    });
+    let outcome = tokio::time::timeout(Duration::from_secs(245), task).await;
+    drop(receiver);
+    match outcome {
+        Ok(Ok(Some(matched))) => response(StatusCode::OK, json!(matched)),
+        _ => error(StatusCode::CONFLICT, "registered_copy_unconfirmed"),
+    }
+}
+
 pub async fn upload(State(state):State<AppState>,headers:HeaderMap,
                     body:Body)->Response{
     let Some(db)=state.0.cluster.clone() else {
@@ -375,7 +431,7 @@ pub(crate) async fn upload_to_registry(db:cluster::Database,headers:HeaderMap,bo
         Ok(Ok(true))=>{},
         _=>return error(StatusCode::FORBIDDEN,"agent_profile_not_approved")
     }
-    const MAX_UPLOAD_BYTES:u64=200*1024*1024*1024;
+    const MAX_UPLOAD_BYTES:u64=multi_backup_core::agent_protocol::copy::MAX_BYTES;
     if form.encrypted_bytes>MAX_UPLOAD_BYTES {
         return error(StatusCode::PAYLOAD_TOO_LARGE,"agent_upload_too_large");
     }

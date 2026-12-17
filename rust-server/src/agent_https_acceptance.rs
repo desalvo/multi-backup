@@ -61,6 +61,22 @@ async fn serve_request(req: Request<Incoming>, db: Database, id: String,
         return Ok(response);
     }
     assert_eq!(parts.method,hyper::Method::POST);
+    if parts.uri.path()==wire::copy::ROUTE {
+        let replay=parts.headers.clone();
+        let mut response=agent_api::reconcile_registry(db.clone(),parts.headers,Body::new(stream)).await;
+        observed.send(response.status().as_u16()).unwrap();
+        if case=="lost" {
+            let unexpected=agent_api::reconcile_registry(db.clone(),replay.clone(),Body::from("nonempty")).await;
+            assert_eq!(unexpected.status(),400);
+            let again=agent_api::reconcile_registry(db,replay,Body::empty()).await;
+            assert_eq!(again.status(),409);
+        }
+        if case=="check_reply" {
+            *response.body_mut()=Body::from("{}");
+            response.headers_mut().remove(hyper::header::CONTENT_LENGTH);
+        }
+        return Ok(response);
+    }
     assert_eq!(parts.uri.path(),"/api/agents/upload");
     let mut body=Body::new(stream);
     // Perform fault injection only when the production handler starts reading,
@@ -82,11 +98,11 @@ async fn serve_request(req: Request<Incoming>, db: Database, id: String,
     }
     let mut response=agent_api::upload_to_registry(db,parts.headers,body).await;
     observed.send(response.status().as_u16()).unwrap();
-    if case=="lost" {
+    if matches!(case,"lost"|"lost_push") {
         // Drop the transport after the real commit, before any response headers.
         return Err(io::Error::new(io::ErrorKind::ConnectionAborted,"injected ACK loss"));
     }
-    if case=="empty" {
+    if case=="empty" || case.starts_with("check_") {
         *response.body_mut()=Body::from("{}");
         response.headers_mut().remove(hyper::header::CONTENT_LENGTH);
     }
@@ -110,11 +126,20 @@ fn loopback_https_receipts_and_recovery() {
         ("revoked_queued",&[200]), ("changed_queued",&[200]),
         ("revoked",&[200,403]), ("device",&[200,401]), ("expired",&[200,403]),
         ("reissued",&[200,200,403]), ("altered",&[200,401]), ("short",&[200,400]),
-        ("collision",&[200,409]), ("during",&[200,503]), ("during_lease",&[200,503]),
-        ("empty",&[200,201]), ("lost",&[200,201]),
+        ("collision",&[200,409]), ("during",&[200,503]), ("during_lease",&[200,503,409]),
+        ("empty",&[200,201,200]), ("lost",&[200,201,200]), ("lost_push",&[201,200]),
+        ("check_reply",&[200,201,200]), ("check_local",&[200,201,409]),
+        ("check_remote",&[200,201,409]), ("check_link",&[200,201,409]),
+        ("check_device",&[200,201,409]), ("check_profile",&[200,201,409]),
+        ("check_owner",&[200,201,409]), ("check_pin",&[200,201,409]),
+        ("check_path",&[200,201,409]), ("check_source",&[200,201,409]),
     ];
     for &(case,statuses) in cases {
         let dir=tempfile::tempdir_in(&root).unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(dir.path(),fs::Permissions::from_mode(0o700)).unwrap();
+        let push=matches!(case,"push"|"lost_push");
+        let compare=case.starts_with("check_") || matches!(case,"empty"|"lost"|"lost_push"|"during_lease");
         let id=format!("agent{}",Uuid::new_v4().simple());
         let backup=wire::hex_sha(Uuid::new_v4().as_bytes());
         let path=server.join(format!("{backup}.age"));
@@ -125,7 +150,8 @@ fn loopback_https_receipts_and_recovery() {
         assert!(agent::set_approval(&db,&id,true,false).unwrap());
         private(&dir.path().join("key"),&key);
         private(&dir.path().join("token"),enroll["token_once"].as_str().unwrap().as_bytes());
-        private(&dir.path().join("local.age"),&encrypted);
+        let local=dir.path().join(format!("pending-afs-{backup}.age"));
+        private(&local,&encrypted);
         let profile=serde_json::to_vec(&json!({
             "id":"daily","recipient":recipient.trim(),"enable_push":true,
             "job":{"id":"daily","cell":"example.com","volume":"test",
@@ -138,7 +164,7 @@ fn loopback_https_receipts_and_recovery() {
             agent_id:id.clone(),profile_id:"daily".into(),profile_sha256:hash.clone(),
             provider:"afs".into(),
         }).unwrap());
-        if !matches!(case,"untrusted"|"push") {
+        if case!="untrusted" && !push {
             agent::enqueue_pull(&db,&agent::PullJob{
                 agent_id:id.clone(),profile_id:"daily".into(),profile_sha256:hash.clone(),
             }).unwrap();
@@ -163,7 +189,7 @@ fn loopback_https_receipts_and_recovery() {
                 let service=service_fn(move |req|serve_request(req,db.clone(),id.clone(),case,n==0,record.clone()));
                 let result=http1::Builder::new().keep_alive(false)
                     .serve_connection(TokioIo::new(socket),service).await;
-                if case=="lost" && n+1==count { assert!(result.is_err()); }
+                if matches!(case,"lost"|"lost_push") && n+2==count { assert!(result.is_err()); }
             }
         });
         let ca=if case=="untrusted" {"other.pem"} else {"ca.pem"};
@@ -176,13 +202,58 @@ fn loopback_https_receipts_and_recovery() {
         assert!(child.status.success() && String::from_utf8_lossy(&child.stdout)
             .contains("MB_AGENT_FIXTURE_OK"),"agent fixture failed for {case}: {}",
             String::from_utf8_lossy(&child.stderr));
+        if compare {
+            // The producer has exited. Use a separate production CLI process
+            // with only its private on-disk configuration and the backup ID.
+            let config=dir.path().join("agent.json");
+            private(&config,&serde_json::to_vec(&json!({
+                "agent_id":id,"user":"operator","server_url":format!("https://127.0.0.1:{port}"),
+                "signing_key":dir.path().join("key"),"token_file":dir.path().join("token"),
+                "sequence_file":dir.path().join("sequence"),"profiles_dir":dir.path(),
+                "spool_dir":dir.path()
+            })).unwrap());
+            let mut changed=encrypted.clone();
+            *changed.last_mut().unwrap()^=1;
+            let mutate=|sql:&str|assert_eq!(db.connect().unwrap().execute(sql,&[&id]).unwrap(),1);
+            match case {
+                "check_local" => fs::write(&local,&changed).unwrap(),
+                "check_remote" => fs::write(&path,&changed).unwrap(),
+                "check_link" => fs::hard_link(&path,dir.path().join("extra-link")).unwrap(),
+                "check_profile" => change(&db,&id,"revoked"),
+                "check_device" => change(&db,&id,"device"),
+                "check_pin" => change(&db,&id,"changed_queued"),
+                "check_owner" => mutate("UPDATE mb_agent_uploads SET owner_user='another' WHERE agent_id=$1"),
+                "check_source" => mutate("UPDATE mb_agent_uploads SET volume='different' WHERE agent_id=$1"),
+                "check_path" => mutate("UPDATE mb_agent_uploads SET blob_path='other.age' WHERE agent_id=$1"),
+                _ => {}
+            }
+            let before=fs::read(&local).unwrap();
+            let remote=fs::read(&path).unwrap();
+            let outcome=Command::new(env::var_os("MB_AGENT_CLI").unwrap())
+                .env_clear().env("SSL_CERT_FILE",root.join("ca.pem"))
+                .args(["reconcile","--config"]).arg(&config)
+                .args(["--profile","daily","--backup-id",&backup]).output().unwrap();
+            let matched=matches!(case,"lost"|"lost_push"|"empty");
+            assert_eq!(outcome.status.success(),matched,"comparison outcome for {case}: {}",
+                       String::from_utf8_lossy(&outcome.stderr));
+            if matched {
+                let report:serde_json::Value=serde_json::from_slice(&outcome.stdout).unwrap();
+                assert_eq!(report,json!({"registered_copy_matches":true,"local_retained":true,
+                                         "backup_id":backup,"encrypted_bytes":encrypted.len()}));
+            } else {
+                assert!(outcome.stdout.is_empty());
+            }
+            assert_eq!(fs::read(&local).unwrap(),before);
+            assert_eq!(fs::read(&path).unwrap(),remote);
+            println!("HTTPS_COMPARE={case} MATCH={matched} BOTH_RETAINED=true");
+        }
         runtime.block_on(async {tokio::time::timeout(Duration::from_secs(8),peer).await})
             .expect("agent never reached the expected TLS endpoint").unwrap();
         assert_eq!(rx.try_iter().collect::<Vec<_>>().as_slice(),statuses,"{case}");
         let mut sql=db.connect().unwrap();
         let rows=sql.query("SELECT backup_id,profile_sha256,encrypted_bytes,ciphertext_sha256,blob_path
             FROM mb_agent_uploads WHERE agent_id=$1",&[&id]).unwrap();
-        let committed=matches!(case,"push"|"pull"|"empty"|"lost");
+        let committed=case.starts_with("check_") || matches!(case,"push"|"pull"|"empty"|"lost"|"lost_push");
         assert_eq!(rows.len(),committed as usize,"{case}");
         if committed {
             let row=&rows[0];
@@ -190,15 +261,21 @@ fn loopback_https_receipts_and_recovery() {
             assert_eq!(row.get::<_,String>(1),hash);
             assert_eq!(row.get::<_,i64>(2),encrypted.len() as i64);
             assert_eq!(row.get::<_,String>(3),wire::hex_sha(&encrypted));
-            assert_eq!(row.get::<_,String>(4),path.to_str().unwrap());
+            let expected_path=if case=="check_path" { "other.age" } else { path.to_str().unwrap() };
+            assert_eq!(row.get::<_,String>(4),expected_path);
         }
-        if !matches!(case,"untrusted"|"push") {
+        if case!="untrusted" && !push {
             let state:String=sql.query_one("SELECT state FROM mb_agent_pull_jobs WHERE agent_id=$1",
                 &[&id]).unwrap().get(0);
             let want=if committed {"success"} else if case.ends_with("_queued") {"queued"} else {"leased"};
             assert_eq!(state,want,"{case}");
         }
-        if committed || matches!(case,"during"|"during_lease") {
+        if case=="check_remote" {
+            assert_ne!(fs::read(&path).unwrap(),encrypted);
+            let broken=Command::new("age").arg("--decrypt").arg("-i").arg(root.join("identity"))
+                .arg(&path).output().unwrap();
+            assert!(!broken.status.success());
+        } else if committed || matches!(case,"during"|"during_lease") {
             assert_eq!(fs::read(&path).unwrap(),encrypted);
             let plain=Command::new("age").arg("--decrypt").arg("-i").arg(root.join("identity"))
                 .arg(&path).output().unwrap();
@@ -212,7 +289,7 @@ fn loopback_https_receipts_and_recovery() {
         assert!(fs::read_dir(&server).unwrap().all(|e|
             !e.unwrap().file_name().to_string_lossy().starts_with(".incoming-")));
         let retained=!matches!(case,"push"|"pull");
-        assert_eq!(dir.path().join("local.age").exists(),retained);
+        assert_eq!(local.exists(),retained);
         println!("HTTPS_CASE={case} DB_COMMIT={committed} LOCAL_RETAINED={retained}");
     }
     println!("MB_AGENT_TLS_PG16_PASS={}",cases.len());

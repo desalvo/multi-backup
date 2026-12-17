@@ -291,26 +291,34 @@ impl VerifiedSpool {
         Ok(spool)
     }
 }
-fn verify_upload_response(status: u16, length: Option<u64>, reader: impl Read,
-                          expected: &wire::UploadReceipt) -> Res<Value> {
+fn exact_response<T: serde::de::DeserializeOwned + PartialEq>(
+    status: u16, required_status: u16, length: Option<u64>, reader: impl Read, expected: &T
+) -> Res<()> {
     const LIMIT: u64 = 4096;
-    if status != 201 {
-        return Err("Missing HTTP 201 upload confirmation".into());
+    if status != required_status {
+        return Err("Unexpected HTTPS confirmation status".into());
     }
     let mut bytes = Vec::new();
     reader.take(LIMIT + 1).read_to_end(&mut bytes)
-        .map_err(|_| "Incomplete upload confirmation")?;
+        .map_err(|_| "Incomplete HTTPS confirmation")?;
     // Deserialize directly from bytes. A Value intermediary would collapse
     // duplicate keys, and serde structs also accept positional JSON arrays.
     if bytes.len() > LIMIT as usize || length.is_some_and(|n| n != bytes.len() as u64)
         || bytes.iter().find(|b| !b.is_ascii_whitespace()) != Some(&b'{') {
-        return Err("Invalid upload confirmation envelope".into());
+        return Err("Invalid HTTPS confirmation envelope".into());
     }
-    let receipt: wire::UploadReceipt = serde_json::from_slice(&bytes)
-        .map_err(|_| "Malformed upload confirmation")?;
+    let receipt: T = serde_json::from_slice(&bytes)
+        .map_err(|_| "Malformed HTTPS confirmation")?;
     if &receipt != expected {
-        return Err("Upload confirmation does not match signed request".into());
+        return Err("HTTPS confirmation does not match signed request".into());
     }
+    Ok(())
+}
+
+fn verify_upload_response(status: u16, length: Option<u64>, reader: impl Read,
+                          expected: &wire::UploadReceipt) -> Res<Value> {
+    exact_response(status, 201, length, reader, expected)?;
+    let receipt = expected;
     // Keep the existing CLI output minimal. Do not copy peer diagnostics,
     // agent identity or the metadata fingerprint to stdout.
     Ok(json!({"accepted":true,"backup_id":receipt.backup_id,
@@ -349,6 +357,15 @@ fn request(config:&Config,method:&str,route:&str,body:Option<(&VerifiedSpool,&st
             .map_err(|_|"Invalid upload confirmation length")?;
         return verify_upload_response(response.status(),length,response.into_reader(),&receipt);
     }
+    if route == wire::copy::ROUTE {
+        let response = r.set("Accept-Encoding", "identity").call()
+            .map_err(|_| "Remote copy unconfirmed, preserve the encrypted spool")?;
+        let length = response.header("Content-Length").map(str::parse::<u64>).transpose()
+            .map_err(|_| "Invalid copy confirmation length")?;
+        exact_response(response.status(), 200, length, response.into_reader(),
+                       &wire::copy::Match::for_query(&proof))?;
+        return Ok(Value::Null);
+    }
     r.call().map_err(err)?.into_json::<Value>().map_err(err)
 }
 /// Process-wide, crash-released slot permits. Each configured agent enforces
@@ -378,7 +395,44 @@ fn acquire_slot(config:&Config,limits:&ExecutionLimits)->Res<SlotGuard>{
     }
     Err("Agent concurrent job ceiling reached: no free worker slot".into())
 }
-fn age_encrypt_to_spool(config:&Config,p:&AgentProfile,limits:&ExecutionLimits)->Res<VerifiedSpool>{
+fn upload_spool_path(root: &Path, id: &str) -> Res<PathBuf> {
+    if !wire::copy::valid_digest(id) { return Err("Invalid backup ID".into()); }
+    Ok(root.join(format!("pending-afs-{id}.age")))
+}
+
+/// A positive comparison is never an upload receipt. Keep the local copy
+/// even on success. No job execution, decryption or ciphertext transmission.
+fn reconcile(config: &Config, profile_id: &str, id: &str) -> Res<Value> {
+    use wire::copy;
+    let path = upload_spool_path(&config.spool_dir, id)?;
+    copy::private_root(&config.spool_dir)?;
+    let snapshot = profile(config, profile_id)?;
+    let _slot = acquire_slot(config, &config.limits)?;
+    let local = copy::Snapshot::read(path, None, &config.limits,
+                                     config.limits.max_transfer_bytes_per_sec, || false)?;
+    let p = &snapshot.profile;
+    let query = copy::Query {
+        schema: 1,
+        backup_id: id.into(),
+        profile_id: p.id.clone(),
+        profile_sha256: snapshot.sha256.clone(),
+        source_sha256: copy::source_hash(&p.job.cell, &p.job.volume, &p.recipient),
+        encrypted_bytes: local.len_bytes(),
+        ciphertext_sha256: local.sha256.clone(),
+    };
+    if !query.valid() { return Err("Invalid comparison metadata".into()); }
+    snapshot.require_current(config)?;
+    local.check()?;
+    let meta = serde_json::to_vec(&query).map_err(err)?;
+    request(config, "POST", copy::ROUTE, None, &meta, &config.limits)?;
+    snapshot.require_current(config)?;
+    local.check()?;
+    Ok(json!({"registered_copy_matches":true, "local_retained":true,
+              "backup_id":id, "encrypted_bytes":local.len_bytes()}))
+}
+
+fn age_encrypt_to_spool(config:&Config,p:&AgentProfile,limits:&ExecutionLimits,
+                        upload_id: Option<&str>)->Res<VerifiedSpool>{
     use multi_backup_core::{dynamic_plugins,dynamic_task::Role};
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct Provision{module_root:PathBuf,policy:PathBuf,host:PathBuf,module_digest:String,
@@ -394,7 +448,10 @@ fn age_encrypt_to_spool(config:&Config,p:&AgentProfile,limits:&ExecutionLimits)-
     }
     let signed_profile=q.profiles_dir.join(format!("{}.json",p.id));
     let spool=config.spool_dir.canonicalize().map_err(err)?;
-    let target=spool.join(format!("pending-afs-{}.age",hex::encode(rand::random::<[u8;16]>())));
+    let target=match upload_id {
+        Some(id) => upload_spool_path(&spool, id)?,
+        None => spool.join(format!("pending-afs-{}.age",hex::encode(rand::random::<[u8;16]>())))
+    };
     let req=json!({"operation":"afs-agent-dump-v1","profile":signed_profile,"agent_id":config.agent_id,
         "job":p.job,"recipient":p.recipient,"destination":target,"limits":limits});
     let v=dynamic_plugins::execute_local_pinned(&q.module_root,&q.policy,"afs",Role::BackupInput,&q.host,
@@ -422,8 +479,10 @@ fn push(config:&Config,snapshot:&ProfileSnapshot,limits:&ExecutionLimits,
     };
     let _worker_slot=acquire_slot(config,&effective)?;
     snapshot.require_current(config)?;
-    let encrypted=age_encrypt_to_spool(config,p,&effective)?;
+    // Give the local spool the remote ID before any network upload so a
+    // restart after ACK loss needs neither a sidecar nor a second dump.
     let id=hex::encode(rand::random::<[u8;32]>());
+    let encrypted=age_encrypt_to_spool(config,p,&effective,Some(&id))?;
     upload_verified(config,snapshot,&effective,lease,&encrypted,&id)
 }
 fn upload_verified(config:&Config,snapshot:&ProfileSnapshot,limits:&ExecutionLimits,
@@ -447,7 +506,7 @@ fn upload_verified(config:&Config,snapshot:&ProfileSnapshot,limits:&ExecutionLim
             Ok(())
         },
         Err(error)=>{
-            eprintln!("Upload stopped. Inspect the private encrypted spool before retrying.");
+            eprintln!("Upload stopped. Keep the private spool and use reconcile before retrying.");
             Err(error)
         }
     }
@@ -508,7 +567,7 @@ fn run()->Res<()>{
     if args.len()==1&&args[0]=="--version"{
         println!("multi-backup-agent {}-r057-native-preview (build {})",env!("CARGO_PKG_VERSION"),match option_env!("GITHUB_SHA"){Some(v)=>v,None=>"local"});return Ok(());
     }
-    if args.is_empty(){return Err("Usage: multi-backup-agent init|status|preview|run|push|poll [--config FILE] [--profile ID]".into());}
+    if args.is_empty(){return Err("Usage: multi-backup-agent init|status|preview|run|push|poll|reconcile [--config FILE] [--profile ID] [--backup-id HEX]".into());}
     let cmd=&args[0];let opts=arguments(&args[1..])?;
     match cmd.as_str(){
         "init"=>init(&opts),
@@ -543,7 +602,7 @@ fn run()->Res<()>{
             let cfg=load(&opts)?;let p=profile(&cfg,required(&opts,"--profile")?)?;
             let _worker_slot=acquire_slot(&cfg,&cfg.limits)?;
             p.require_current(&cfg)?;
-            let outfile=age_encrypt_to_spool(&cfg,&p.profile,&cfg.limits)?;
+            let outfile=age_encrypt_to_spool(&cfg,&p.profile,&cfg.limits,None)?;
             if opts.get("--json").is_some_and(|v|v=="true") {
                 println!("{}",json!({"profile_sha256":p.sha256,"volume_id":outfile.volume_id,
                     "plaintext_bytes":outfile.plaintext_bytes,"ciphertext_bytes":outfile.original.len(),
@@ -553,6 +612,14 @@ fn run()->Res<()>{
             }
             Ok(())
         }
+        "reconcile"=>{
+            if opts.keys().any(|k| !matches!(k.as_str(), "--profile" | "--config" | "--backup-id")) {
+                return Err("Expected only --config, --profile and --backup-id".into());
+            }
+            let cfg=load(&opts)?;
+            println!("{}",reconcile(&cfg,required(&opts,"--profile")?,required(&opts,"--backup-id")?)?);
+            Ok(())
+        },
         "push"=>{
             let cfg=load(&opts)?;
             let snapshot=profile(&cfg,required(&opts,"--profile")?)?;
@@ -573,6 +640,33 @@ fn main(){if let Err(error)=run(){eprintln!("Agent error: {error}");std::process
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn copy_checks_never_authorize_cleanup_or_another_query() {
+        let root = Path::new("root");
+        let id = "e".repeat(64);
+        assert_eq!(upload_spool_path(root, &id).unwrap(), root.join(format!("pending-afs-{id}.age")));
+        for bad in ["", "../backup", &"e".repeat(32), &"e".repeat(65), &"A".repeat(64)] {
+            assert!(upload_spool_path(root, bad).is_err());
+        }
+        let proof=wire::sign(&[9;32],"POST",wire::copy::ROUTE,"test-one","operator",
+            32,wire::now(),&wire::hex_sha(b""),b"query").unwrap();
+        let reply=wire::copy::Match::for_query(&proof);
+        let valid=serde_json::to_vec(&reply).unwrap();
+        let upload=wire::UploadReceipt::committed(&proof,&id,5000);
+        let other=serde_json::to_vec(&upload).unwrap();
+        assert!(exact_response(200,200,None,&valid[..],&reply).is_ok());
+        assert!(exact_response(201,200,None,&valid[..],&reply).is_err());
+        assert!(exact_response(200,200,None,&other[..],&reply).is_err());
+        assert!(verify_upload_response(201,None,&valid[..],&upload).is_err());
+        for (key,bad) in [("schema",json!(2)),("registered_copy_matches",json!(false)),
+                ("agent_id",json!("other")),("sequence",json!(33)),
+                ("query_sha256",json!(wire::hex_sha(b"other"))),("accepted",json!(true))] {
+            let mut value=serde_json::to_value(&reply).unwrap();
+            value[key]=bad;
+            assert!(exact_response(200,200,None,value.to_string().as_bytes(),&reply).is_err());
+        }
+    }
+
     #[test]
     fn only_a_complete_exact_created_receipt_confirms_the_signed_upload() {
         let proof=wire::sign(&[9;32],"POST","/api/agents/upload","test-one","operator",
@@ -623,7 +717,7 @@ mod tests {
             max_host_transfer_bytes_per_sec:None,
         };
         let snapshot=profile(&cfg,"daily").unwrap();
-        let path=root.join("local.age");
+        let path=upload_spool_path(&root,&env::var("MB_TEST_BACKUP").unwrap()).unwrap();
         let data=fs::read(&path).unwrap();
         let encrypted=VerifiedSpool::verified(path.clone(),&json!({
             "ciphertext_sha256":wire::hex_sha(&data),"ciphertext_bytes":data.len(),
@@ -631,7 +725,7 @@ mod tests {
         })).unwrap();
         let poll_server=||request(&cfg,"GET","/api/agents/poll",None,wire::LEASE_POLL,&cfg.limits);
         let mut job=None;
-        if case!="push" && case!="untrusted" {
+        if !matches!(case.as_str(),"push"|"untrusted"|"lost_push") {
             let payload=poll_server().unwrap();
             assert_eq!(payload["approved"],true);
             let jobs=payload["jobs"].as_array().unwrap();

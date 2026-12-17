@@ -110,6 +110,23 @@ impl SecurityPolicy {
     pub fn private_gate_enabled(&self)->bool {self.gate.is_some()}
     pub fn approval_enabled(&self)->bool {self.recovery.is_some()}
 }
+fn agent_route(path: &str) -> bool {
+    matches!(path, "/api/agents/poll" | "/api/agents/policy" | "/api/agents/upload")
+        || path == multi_backup_core::agent_protocol::copy::ROUTE
+}
+
+fn trusted_agent_proxy(origin: &str, secret: Option<&str>, headers: &HeaderMap) -> bool {
+    let Some(secret) = secret else { return false; };
+    let keys = headers.get_all("x-mb-trusted-https-proxy");
+    let protocols = headers.get_all("x-forwarded-proto");
+    let mut keys = keys.iter();
+    let mut protocols = protocols.iter();
+    let Some(key) = keys.next() else { return false; };
+    origin.starts_with("https://") && secret.len() >= 64
+        && keys.next().is_none() && protocols.next().is_some_and(|p| p.as_bytes() == b"https")
+        && protocols.next().is_none() && key.as_bytes().ct_eq(secret.as_bytes()).unwrap_u8() == 1
+}
+
 pub async fn enforce_gateway(State(state):State<AppState>,request:Request,next:Next)->Response {
     // Only a liveness endpoint is exempt; ingress MUST NOT publish it.
     if request.uri().path()=="/healthz" || request.uri().path()=="/readyz" {
@@ -119,18 +136,9 @@ pub async fn enforce_gateway(State(state):State<AppState>,request:Request,next:N
     // inject a 64+ character private secret over a trusted pod network after
     // validating the public TLS connection. The agent has its own bearer +
     // approved Ed25519 proof. Without both, fail closed, not an exemption.
-    if request.uri().path()=="/api/agents/poll" ||
-       request.uri().path()=="/api/agents/policy" ||
-       request.uri().path()=="/api/agents/upload" {
-        use subtle::ConstantTimeEq;
-        let value=request.headers().get("x-mb-trusted-https-proxy")
-            .and_then(|h|h.to_str().ok());
-        let tls=request.headers().get("x-forwarded-proto")
-            .and_then(|h|h.to_str().ok())==Some("https");
-        let ok=state.0.agent_proxy_key.as_ref().and_then(|secret|
-            value.map(|actual|secret.as_bytes()
-                .ct_eq(actual.as_bytes()).unwrap_u8()==1)).unwrap_or(false);
-        if !tls || !state.0.origin.starts_with("https://") || !ok {
+    if agent_route(request.uri().path()) {
+        if !trusted_agent_proxy(&state.0.origin,
+            state.0.agent_proxy_key.as_ref().map(|secret| secret.as_str()), request.headers()) {
             return StatusCode::NOT_FOUND.into_response();
         }
         return next.run(request).await;
@@ -152,6 +160,32 @@ mod tests {
             readers:HashSet::from(["oidc:reader-123".into()])
         }
     }
+    #[test]
+    fn copy_check_requires_single_trusted_https_proxy_headers() {
+        for route in ["/api/agents/reconcile", "/api/agents/poll", "/api/agents/policy", "/api/agents/upload"] {
+            assert!(agent_route(route));
+        }
+        assert!(!agent_route("/api/agents/admin/list"));
+        assert!(!agent_route("/api/agents/reconcile/other"));
+        let origin = "https://backup.example.org";
+        let key = "a".repeat(64);
+        let mut h = HeaderMap::new();
+        let ok = |headers: &HeaderMap| trusted_agent_proxy(origin, Some(&key), headers);
+        assert!(!ok(&h));
+        h.insert("x-mb-trusted-https-proxy", key.parse().unwrap());
+        assert!(!ok(&h));
+        h.insert("x-forwarded-proto", "https".parse().unwrap());
+        assert!(ok(&h));
+        assert!(!trusted_agent_proxy(origin, None, &h));
+        assert!(!trusted_agent_proxy(origin, Some(&"b".repeat(64)), &h));
+        assert!(!trusted_agent_proxy("http://127.0.0.1", Some(&key), &h));
+        h.append("x-forwarded-proto", "http".parse().unwrap());
+        assert!(!ok(&h));
+        h.insert("x-forwarded-proto", "https".parse().unwrap());
+        h.append("x-mb-trusted-https-proxy", key.parse().unwrap());
+        assert!(!ok(&h));
+    }
+
     #[test]
     fn public_origin_never_silently_disables_the_private_gateway() {
         let p=policy(true);

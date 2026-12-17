@@ -1122,6 +1122,7 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
         .route("/api/agents/admin/limits",post(agent_api::update_agent_limits))
         .route("/api/agents/policy",get(agent_api::policy))
         .route("/api/agents/poll",get(agent_api::poll))
+        .route(multi_backup_core::agent_protocol::copy::ROUTE,post(agent_api::reconcile))
         .route("/api/agents/upload",
             post(agent_api::upload).layer(axum::extract::DefaultBodyLimit::disable()))
         .route("/api/security/status",get(security_status))
