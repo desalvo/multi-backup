@@ -1887,3 +1887,9 @@ Fixed runner-dependent PBS certificate CN using deterministic local FQDN and no 
 - r574 commit 58299154 passed all 27 loopback PG16/TLS cases in run 50175302675, including 14 independent comparisons with both files preserved. The tests confirmed three matches and rejected eleven inconsistencies or failures. The Rust component jobs reported 372 core and 68 server passes across their respective summaries. Conditional tests require their own evidence.
 - All 53 expansion records pin rust-server/src/main.rs. Nineteen of the 23 branch workflows missed it. Extend the path filters to cover each family's required files and companion workflows. Test the actual inventory, branch, read permissions and coverage. Keep the existing reusable signed matrix. No permissions or job changes. Removed a test-only unused import in the comparison module.
 - See docs/RC_EXPANSION_TRIGGERS_R575.md. Wait for fresh CI and reconcile exact evidence with the gateway and age resolver pinned. No automatic promotion, production release or acceptance of archived results. Security and field blockers unchanged.
+
+## r576 — run signed WebDAV checks with a dedicated Apache process
+
+- r575 at 671b0e46 passed 26 development workflows including Ceph, Rust and the 27-case HTTPS test. Production skipped. Signed matrix 50176733089 failed only on 154738705565. Apache syntax was valid and the system service failed to start before any synthetic request. No conclusive root cause.
+- Run a private loopback-only Apache as www-data. Refuse non-hosted invocation, existing paths and unverified startup. Preserve signed roundtrips for all four roles. The caller follows fixture changes. See docs/RC_DAV_RUNNER_R576.md.
+- Repeat the matrix and associated workflows. Reconcile only exact required sources from successful attempts after completion. No provider, backlog or release change.

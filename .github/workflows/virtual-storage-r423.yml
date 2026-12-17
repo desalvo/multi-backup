@@ -31,6 +31,7 @@ on:
       - "scripts/ci/service-artifact-fixture.py"
       - "scripts/ci/service-artifact-live.sh"
       - "scripts/ci/signed-admin-media-fixture.sh"
+      - "scripts/ci/signed-dav-apache-live.sh"
       - "scripts/ci/signed-kdrive-boundaries.sh"
       - "scripts/ci/signed-native-cloud-boundaries.sh"
       - "scripts/ci/signed-task-fixture.sh"

@@ -179,7 +179,9 @@
         ".github/workflows/agent-cluster-live-pg.yml",
         "rust/src/agent_protocol/copy.rs",
         "docs/RC_AGENT_RECONCILE_R574.md",
-        "docs/RC_EXPANSION_TRIGGERS_R575.md"
+        "docs/RC_EXPANSION_TRIGGERS_R575.md",
+        "scripts/ci/signed-dav-apache-live.sh",
+        "docs/RC_DAV_RUNNER_R576.md"
       ],
       "review": null
     },
@@ -638,7 +640,9 @@
         "rust-server/src/agent_api.rs",
         "rust-server/src/agent_https_acceptance.rs",
         "rust/src/agent_protocol/copy.rs",
-        "docs/RC_AGENT_RECONCILE_R574.md"
+        "docs/RC_AGENT_RECONCILE_R574.md",
+        "scripts/ci/signed-dav-apache-live.sh",
+        "docs/RC_DAV_RUNNER_R576.md"
       ],
       "review": null
     },
@@ -975,7 +979,10 @@
         "docs/RC_MACOS_AFS_R572.md",
         "rust/src/bin/multi-backup-agent.rs",
         "scripts/test-real-afs-cell.sh",
-        ".github/workflows/afs-real-cell.yml"
+        ".github/workflows/afs-real-cell.yml",
+        "scripts/ci/signed-dav-apache-live.sh",
+        "tests/test_expansion_shared_triggers.py",
+        "docs/RC_DAV_RUNNER_R576.md"
       ],
       "review": null
     },

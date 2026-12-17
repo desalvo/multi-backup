@@ -2,18 +2,44 @@
 # Genuine Apache HTTPS WebDAV, disposable hosted runner only.
 set -Eeuo pipefail
 umask 077
-test "${GITHUB_ACTIONS:-}" = true && test "${RUNNER_ENVIRONMENT:-}" = github-hosted
-W=$(mktemp -d /tmp/mb-dav-r342.XXXXXXXX)
+if [[ "${GITHUB_ACTIONS:-}" != true || "${RUNNER_ENVIRONMENT:-}" != github-hosted ]]; then
+ echo "A disposable GitHub-hosted runner is required" >&2
+ exit 2
+fi
+BASE=/var/lib/mb-r342-dav
 PUBLIC=/var/www/mb-r342-dav
 CERT=/usr/local/share/ca-certificates/mb-r342-dav.crt
-SITE=/etc/apache2/conf-enabled/mb-r342-dav.conf
-cleanup(){ local rc=$?;if test "$rc" != 0;then echo "Apache synthetic request method/status:";sudo cat /var/log/apache2/mb-r342-method-status.log 2>/dev/null || :;fi;sudo systemctl stop apache2 >/dev/null 2>&1 || :;sudo rm -f "$CERT" "$SITE";sudo rm -rf "$PUBLIC" /var/lib/mb-r342-dav;sudo update-ca-certificates --fresh >/dev/null 2>&1 || :;rm -rf "$W"; }
+SITE=$BASE/apache.conf
+# Refuse to reuse any previous instance, including broken symlinks.
+for target in "$BASE" "$PUBLIC" "$CERT"; do
+ sudo test ! -e "$target" && sudo test ! -L "$target" || exit 2
+done
+W=$(mktemp -d /tmp/mb-dav-r342.XXXXXXXX)
+apache(){ (cd / && sudo -u www-data /usr/sbin/apache2 -f "$SITE" "$@"); }
+cleanup(){
+ local rc=$?
+ set +e
+ if sudo test -f "$BASE/runtime/httpd.pid"; then
+   apache -k stop >/dev/null 2>&1 || rc=1
+ fi
+ if ((rc)); then
+   echo "Apache synthetic method/status and diagnostic codes only"
+   sudo grep -E '^[A-Z]{3,16} [0-9]{3}$' "$BASE/runtime/status.log" 2>/dev/null | tail -40
+   sudo grep -Eo 'AH[0-9]{5}' "$BASE/runtime/error.log" 2>/dev/null | sort -u
+ fi
+ sudo rm -f -- "$CERT" || rc=1
+ sudo rm -rf -- "$PUBLIC" "$BASE" || rc=1
+ sudo update-ca-certificates --fresh >/dev/null 2>&1 || rc=1
+ rm -rf -- "$W" || rc=1
+ exit "$rc"
+}
 trap cleanup EXIT
 mkdir -m 700 "$W/private"
 R="$W/private"; CLI="$(realpath rust/target/debug/multi-backup-native)"
 MB_TASK_HOST="$(realpath rust/target/debug/multi-backup-plugin-host)"
 source scripts/ci/signed-task-fixture.sh
-sudo install -d -o www-data -g www-data -m 0755 "$PUBLIC" /var/lib/mb-r342-dav
+sudo install -d -o root -g www-data -m 0750 "$BASE"
+sudo install -d -o www-data -g www-data -m 0700 "$PUBLIC" "$BASE/runtime"
 printf 'signed Apache DAV fixture\n' > "$R/plain.bin"
 sudo install -o www-data -g www-data -m 0644 "$R/plain.bin" "$PUBLIC/plain.bin"
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=MB-r342-test-CA -keyout "$R/ca.key" -out "$R/ca.crt" >/dev/null 2>&1
@@ -23,7 +49,7 @@ openssl x509 -req -in "$R/tls.csr" -CA "$R/ca.crt" -CAkey "$R/ca.key" -CAcreates
 sudo install -m 0644 "$R/ca.crt" "$CERT"
 sudo update-ca-certificates >/dev/null
 sudo install -m 0644 "$R/tls.crt" /var/lib/mb-r342-dav/tls.crt
-sudo install -m 0600 "$R/tls.key" /var/lib/mb-r342-dav/tls.key
+sudo install -m 0640 -o root -g www-data "$R/tls.key" /var/lib/mb-r342-dav/tls.key
 for user in backup recovery archive restore;do
  pass=$(openssl rand -hex 18)
  if test "$user" = backup;then printf '%s\n' "$pass" | sudo htpasswd -ic /var/lib/mb-r342-dav/htpasswd "$user" >/dev/null;else printf '%s\n' "$pass" | sudo htpasswd -i /var/lib/mb-r342-dav/htpasswd "$user" >/dev/null;fi
@@ -34,13 +60,34 @@ for user in backup recovery archive restore;do
 done
 sudo chown root:www-data /var/lib/mb-r342-dav/htpasswd
 sudo chmod 0640 /var/lib/mb-r342-dav/htpasswd
-sudo a2enmod ssl dav dav_fs >/dev/null
 sudo tee "$SITE" >/dev/null <<'APACHE'
+ServerRoot "/etc/apache2"
+ServerName localhost
+DefaultRuntimeDir /var/lib/mb-r342-dav/runtime
+PidFile /var/lib/mb-r342-dav/runtime/httpd.pid
+ErrorLog /var/lib/mb-r342-dav/runtime/error.log
+LoadModule mpm_event_module /usr/lib/apache2/modules/mod_mpm_event.so
+LoadModule authn_core_module /usr/lib/apache2/modules/mod_authn_core.so
+LoadModule authn_file_module /usr/lib/apache2/modules/mod_authn_file.so
+LoadModule authz_core_module /usr/lib/apache2/modules/mod_authz_core.so
+LoadModule authz_user_module /usr/lib/apache2/modules/mod_authz_user.so
+LoadModule auth_basic_module /usr/lib/apache2/modules/mod_auth_basic.so
+LoadModule socache_shmcb_module /usr/lib/apache2/modules/mod_socache_shmcb.so
+LoadModule ssl_module /usr/lib/apache2/modules/mod_ssl.so
+LoadModule dav_module /usr/lib/apache2/modules/mod_dav.so
+LoadModule dav_fs_module /usr/lib/apache2/modules/mod_dav_fs.so
+User www-data
+Group www-data
 Listen 127.0.0.1:24443 https
-DavLockDB /var/lib/mb-r342-dav/lock
+SSLProtocol -all +TLSv1.2 +TLSv1.3
+SSLSessionCache none
+DavLockDB /var/lib/mb-r342-dav/runtime/lock
+<Directory />
+ Require all denied
+</Directory>
 <VirtualHost *:24443>
  ServerName localhost
- CustomLog /var/log/apache2/mb-r342-method-status.log "%m %>s"
+ CustomLog /var/lib/mb-r342-dav/runtime/status.log "%m %>s"
  FileETag MTime Size
  DocumentRoot /var/www/mb-r342-dav
  SSLEngine on
@@ -62,8 +109,22 @@ DavLockDB /var/lib/mb-r342-dav/lock
  </Directory>
 </VirtualHost>
 APACHE
-sudo apache2ctl configtest
-sudo systemctl restart apache2
+sudo chown root:www-data "$SITE"
+sudo chmod 0640 "$SITE"
+apache -t
+apache -k start
+# Wait for the intended private CA and an authentication challenge before
+# sending any credentials. A different listener must never satisfy readiness.
+ready=false
+for attempt in {1..30}; do
+ status=$(curl --silent --noproxy '*' --cacert "$R/ca.crt" --max-time 2 \
+   --resolve localhost:24443:127.0.0.1 --output /dev/null --write-out '%{http_code}' \
+   https://localhost:24443/plain.bin) || status=000
+ if [[ "$status" == 401 ]]; then ready=true; break; fi
+ sleep 0.25
+done
+[[ "$ready" == true ]] || { echo "Private DAV readiness check failed" >&2; exit 1; }
+echo "PASS isolated unprivileged Apache HTTPS DAV challenge"
 etag(){ local user="$1" name="$2" pass;pass=$(jq -er .password "$R/$user.credential");printf 'user = "%s:%s"\n' "$user" "$pass" | curl --config - --silent --show-error --fail -H "Accept-Encoding: identity" -D - -o /dev/null "https://localhost:24443/$name"|awk 'tolower($1)=="etag:"{sub(/\r$/,"",$2);print $2}'|tail -1; }
 strong_etag(){
  local tag="" i

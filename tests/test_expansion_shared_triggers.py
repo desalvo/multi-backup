@@ -2,6 +2,7 @@
 import collections
 import importlib.util
 import json
+import subprocess
 from pathlib import Path
 import unittest
 
@@ -76,6 +77,24 @@ class SharedTriggerContract(unittest.TestCase):
         for forbidden in ("**", "**/*", "*", "!" + missing):
             with self.assertRaises(ValueError):
                 uncovered({missing}, {missing, forbidden})
+
+    def test_dav_fixture_is_runner_only_and_uses_a_private_httpd(self):
+        path = "scripts/ci/signed-dav-apache-live.sh"
+        caller = yaml.safe_load((ROOT / m.CALLER).read_text())
+        self.assertIn(path, caller.get("on", caller.get(True))["push"]["paths"])
+        script = (ROOT / path).read_text()
+        self.assertIn("sudo -u www-data /usr/sbin/apache2", script)
+        self.assertIn("Listen 127.0.0.1:24443 https", script)
+        self.assertIn('if [[ "$status" == 401 ]]', script)
+        self.assertIn('--cacert "$R/ca.crt"', script)
+        self.assertNotIn("systemctl", script)
+        self.assertNotIn("a2enmod", script)
+        self.assertNotIn("--insecure", script)
+        for env in ({}, {"GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "self-hosted"},
+                    {"RUNNER_ENVIRONMENT": "github-hosted"}):
+            result = subprocess.run(["bash", path], cwd=ROOT, env=env, capture_output=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn(b"disposable GitHub-hosted runner", result.stderr)
 
     def test_reusable_matrix_preserved_and_no_installer_upload(self):
         caller = yaml.safe_load((ROOT / m.CALLER).read_text())
