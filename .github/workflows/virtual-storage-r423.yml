@@ -8,6 +8,14 @@ on:
       - 'rust/src/dynamic_plugins.rs'
       - 'scripts/ci/signed-virtual-storage-boundaries.sh'
       - '.github/workflows/virtual-storage-r423.yml'
+      - "rust/Cargo.toml"
+      - "rust/Cargo.lock"
+      - "rust-server/Cargo.toml"
+      - "rust-server/Cargo.lock"
+      - "rust/src/age_format.rs"
+      - "rust/src/lib.rs"
+      - "rust/src/archive.rs"
+      - "rust/src/chunk_store.rs"
   workflow_dispatch:
 permissions:
   contents: read

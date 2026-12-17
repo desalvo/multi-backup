@@ -9,6 +9,8 @@ on:
       - 'rust/tests/native_cli_restore_matrix.rs'
       - 'scripts/ci/package-ubuntu24-r217.sh'
       - 'scripts/ci/stage-age-hybrid-test.py'
+      - 'scripts/ci/run-installed-cli-qualification.py'
+      - 'tests/test_installed_cli_qualification.py'
       - 'tests/test_age_hybrid_staging.py'
       - 'secure_vault.py'
       - 'tests/test_age_format.py'
@@ -41,6 +43,7 @@ jobs:
           "$py" -m unittest discover -s tests -p test_age_format.py -v
           "$py" -m unittest discover -s tests -p test_multibackup.py -v
           "$py" -m unittest discover -s tests -p test_age_hybrid_staging.py -v
+          "$py" -m unittest discover -s tests -p test_installed_cli_qualification.py -v
   arm64-hybrid-core:
     needs: python-vault
     runs-on: ubuntu-24.04-arm

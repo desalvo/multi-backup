@@ -145,6 +145,10 @@
         "rust/tests/age_native_compatibility.rs",
         "tests/test_age_format.py",
         "docs/RC_INSTALLED_HYBRID_QUALIFICATION_R565.md",
+        "docs/RC_INSTALLED_WINDOWS_AND_EXPANSION_R566.md",
+        "scripts/ci/run-installed-cli-qualification.py",
+        "tests/test_installed_cli_qualification.py",
+        "tests/test_expansion_shared_triggers.py",
         "scripts/ci/stage-age-hybrid-test.py",
         "tests/test_age_hybrid_staging.py",
         "rust/tests/native_cli_restore_matrix.rs"
@@ -366,6 +370,10 @@
         "rust/tests/age_native_compatibility.rs",
         "tests/test_age_format.py",
         "docs/RC_INSTALLED_HYBRID_QUALIFICATION_R565.md",
+        "docs/RC_INSTALLED_WINDOWS_AND_EXPANSION_R566.md",
+        "scripts/ci/run-installed-cli-qualification.py",
+        "tests/test_installed_cli_qualification.py",
+        "tests/test_expansion_shared_triggers.py",
         "scripts/ci/stage-age-hybrid-test.py",
         "tests/test_age_hybrid_staging.py",
         "rust/tests/native_cli_restore_matrix.rs"
@@ -533,6 +541,10 @@
         "rust/tests/age_native_compatibility.rs",
         "tests/test_age_format.py",
         "docs/RC_INSTALLED_HYBRID_QUALIFICATION_R565.md",
+        "docs/RC_INSTALLED_WINDOWS_AND_EXPANSION_R566.md",
+        "scripts/ci/run-installed-cli-qualification.py",
+        "tests/test_installed_cli_qualification.py",
+        "tests/test_expansion_shared_triggers.py",
         "scripts/ci/stage-age-hybrid-test.py",
         "tests/test_age_hybrid_staging.py",
         "rust/tests/native_cli_restore_matrix.rs"

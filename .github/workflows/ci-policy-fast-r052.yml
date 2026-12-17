@@ -23,6 +23,7 @@ on:
       - 'k8s/multi-backup-cluster-r039.preview.yaml'
       - '.github/workflows/**'
       - 'tests/test_ci_cost_policy.py'
+      - 'tests/test_expansion_shared_triggers.py'
       - 'docs/CI_MINUTES_POLICY_R051_IT.md'
   pull_request:
     types: [ready_for_review, labeled]
@@ -44,6 +45,7 @@ jobs:
           set -euo pipefail
           python3 -m pip install --quiet 'PyYAML>=6,<7'
           python3 -m unittest discover -s tests -p test_ci_cost_policy.py -v
+          python3 -m unittest discover -s tests -p test_expansion_shared_triggers.py -v
           python3 -m unittest discover -s tests -p test_ceph_osd_crush_alignment.py -v
           python3 -m unittest discover -s tests -p test_ceph_osd_node_alignment.py -v
           python3 -m unittest discover -s tests -p test_ceph_rgw_ci_attestation.py -v

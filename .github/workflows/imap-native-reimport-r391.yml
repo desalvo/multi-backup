@@ -15,6 +15,12 @@ on:
       - "rust/Cargo.lock"
       - "scripts/ci/signed-task-fixture.sh"
       - "scripts/ci/signed-admin-media-fixture.sh"
+      - "rust-server/Cargo.toml"
+      - "rust-server/Cargo.lock"
+      - "rust/src/age_format.rs"
+      - "rust/src/lib.rs"
+      - "rust/src/archive.rs"
+      - "rust/src/chunk_store.rs"
 permissions:
   contents: read
 jobs:

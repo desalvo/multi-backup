@@ -154,17 +154,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'CLI failed' }
           & $age --version
           if ($LASTEXITCODE -ne 0) { throw 'Age helper failed' }
-          $previousPath=$env:PATH
           try {
             $helper=Join-Path $dest 'bin'
-            $env:PATH="$helper;$previousPath"
             $env:MULTI_BACKUP_REQUIRE_AGE_PQ='1'
             $env:MULTI_BACKUP_TEST_INSTALLED_CLI=$cli
             $env:MULTI_BACKUP_TEST_AGE_BIN_DIR=$helper
-            cargo test --locked --manifest-path rust/Cargo.toml --test native_cli_restore_matrix -- --nocapture
+            # Cargo prepends dependency directories to PATH when it launches
+            # a Windows test. Build only, then execute the exact JSON-selected
+            # test artifact with the installed directory first.
+            python scripts/ci/run-installed-cli-qualification.py
             if ($LASTEXITCODE -ne 0) { throw 'Installed Windows hybrid recovery failed' }
           } finally {
-            $env:PATH=$previousPath
             Remove-Item Env:MULTI_BACKUP_REQUIRE_AGE_PQ, Env:MULTI_BACKUP_TEST_INSTALLED_CLI, Env:MULTI_BACKUP_TEST_AGE_BIN_DIR -ErrorAction SilentlyContinue
           }
           $sha=(Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()

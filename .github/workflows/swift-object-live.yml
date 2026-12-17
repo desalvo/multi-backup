@@ -12,6 +12,12 @@ on:
       - "rust/src/bin/multi-backup-native.rs"
       - "scripts/ci/swift-object-live.sh"
       - ".github/workflows/swift-object-live.yml"
+      - "rust-server/Cargo.toml"
+      - "rust-server/Cargo.lock"
+      - "rust/src/age_format.rs"
+      - "rust/src/lib.rs"
+      - "rust/src/archive.rs"
+      - "rust/src/chunk_store.rs"
 permissions:
   contents: read
 jobs:

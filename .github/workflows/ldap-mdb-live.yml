@@ -15,6 +15,12 @@ on:
       - "rust-server/src/dynamic_inventory.rs"
       - "rust-server/src/main.rs"
       - ".github/workflows/ldap-mdb-live.yml"
+      - "rust-server/Cargo.toml"
+      - "rust-server/Cargo.lock"
+      - "rust/src/age_format.rs"
+      - "rust/src/lib.rs"
+      - "rust/src/archive.rs"
+      - "rust/src/chunk_store.rs"
   workflow_dispatch:
 permissions:
   contents: read

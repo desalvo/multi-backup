@@ -14,6 +14,14 @@ on:
       - "rust/src/bin/multi-backup-native.rs"
       - "scripts/ci/azure-object-*"
       - ".github/workflows/azure-object-live.yml"
+      - "rust/Cargo.toml"
+      - "rust/Cargo.lock"
+      - "rust-server/Cargo.toml"
+      - "rust-server/Cargo.lock"
+      - "rust/src/age_format.rs"
+      - "rust/src/lib.rs"
+      - "rust/src/archive.rs"
+      - "rust/src/chunk_store.rs"
 permissions:
   contents: read
 jobs:
