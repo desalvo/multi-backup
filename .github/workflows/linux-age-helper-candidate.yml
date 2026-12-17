@@ -18,6 +18,8 @@ on:
       - 'rust/src/chunk_store.rs'
       - 'rust/src/vault.rs'
       - 'rust/tests/private_age_runtime.rs'
+      - 'rust/tests/private_age_signed_worker.rs'
+      - 'rust/plugins/afs/**'
       - 'rust/tests/age_native_compatibility.rs'
       - 'rust/tests/native_cli_restore_matrix.rs'
   workflow_dispatch:
@@ -130,6 +132,29 @@ jobs:
           test "$("$helper/age" --version)" = v1.4.0
           test "$("$helper/age-keygen" --version)" = v1.4.0
           sha256sum -c "$work/system-age.sha256"
+          # Fixed, public install-path metadata only; bounded Rust rejection
+          # categories will distinguish path trust from receipt and bytes.
+          namei -l "$helper/age" "$helper/age-keygen" /usr/share/doc/multi-backup-age-helper/provenance.json
+          # Test the RPM lifecycle independently before Rust runtime admission.
+          # A failure is recorded and remains fatal, but does not suppress
+          # Ubuntu strict diagnostics. No second upstream download.
+          dpkg-deb -x "$package" "$work/verified"
+          image="mb-age-rpm-$MB_ARCH:$GITHUB_SHA"
+          [[ "$ROCKY_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          rpm_baseline=1
+          if docker build --platform "linux/$MB_ARCH" --pull \
+              --build-arg "BASE_IMAGE=rockylinux/rockylinux@$ROCKY_DIGEST" \
+              -f packaging/linux/age-helper/Dockerfile.rocky10-candidate -t "$image" packaging/linux/age-helper &&
+              image_id=$(docker image inspect --format '{{.Id}}' "$image") &&
+              [[ "$image_id" =~ ^sha256:[0-9a-f]{64}$ ]] &&
+              docker run --rm --platform "linux/$MB_ARCH" --network none --security-opt no-new-privileges \
+                --mount "type=bind,src=$work/verified,dst=/verified,readonly" \
+                --mount "type=bind,src=$GITHUB_WORKSPACE/packaging/linux/age-helper,dst=/spec,readonly" \
+                "$image_id" bash /spec/rpm-candidate-acceptance.sh "$MB_ARCH" helper-only; then
+            rpm_baseline=0
+          else
+            echo "::error::Rocky RPM baseline failed; continuing Ubuntu diagnostics (the final gate remains failed)"
+          fi
           # No private helper on PATH: a decoy fails and records any attempted
           # use. All actual Rust encryption and keygen use the strict resolver.
           mkdir -m700 "$work/decoy"
@@ -144,9 +169,15 @@ jobs:
           export MULTI_BACKUP_AGE_MODE=private-linux
           export MULTI_BACKUP_REQUIRE_AGE_PQ=1
           export PATH="$work/decoy:$PATH"
-          MULTI_BACKUP_TEST_PRIVATE_AGE=installed \
-            cargo test --locked --manifest-path rust/Cargo.toml --test age_native_compatibility --test native_cli_restore_matrix --test private_age_runtime -- --nocapture
+          # Run the focused installed-helper check before full restore to
+          # report the exact rejection category if the installation is bad.
           cargo test --locked --manifest-path rust/Cargo.toml --lib age_runtime:: -- --nocapture
+          MULTI_BACKUP_TEST_PRIVATE_AGE=installed \
+            cargo test --locked --manifest-path rust/Cargo.toml --test private_age_runtime -- --nocapture
+          MULTI_BACKUP_TEST_PRIVATE_AGE=installed \
+            cargo test --locked --manifest-path rust/Cargo.toml --test age_native_compatibility --test native_cli_restore_matrix --test private_age_signed_worker -- --nocapture
+          MULTI_BACKUP_TEST_PRIVATE_AGE=installed \
+            cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-afs agent_helper_selection_contract -- --nocapture
           # Negative policy cases: no execution of unsafe or changed bytes;
           # no fallback to either the PATH decoy or distribution helper.
           sudo chmod 0644 "$helper/age"
@@ -167,22 +198,16 @@ jobs:
           installed=0
           test ! -e "$helper/age" && test ! -e "$helper/age-keygen"
           MULTI_BACKUP_TEST_PRIVATE_AGE=missing cargo test --locked --manifest-path rust/Cargo.toml --test private_age_runtime -- --nocapture
+          MULTI_BACKUP_TEST_PRIVATE_AGE=missing cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-afs agent_helper_selection_contract -- --nocapture
           test ! -e "$MB_AGE_PATH_TRAP"
           sha256sum -c "$work/system-age.sha256"
           echo "PASS private age helper installed/reinstalled/removed; strict Rust path and negative cases; system age unchanged; unsigned development candidate"
           cargo build --locked --manifest-path rust/Cargo.toml --target-dir "$GITHUB_WORKSPACE/rust/target" --bin multi-backup-native
           native="$GITHUB_WORKSPACE/rust/target/debug/multi-backup-native"
           test -f "$native" && test -x "$native"
-          # Reuse the same verified bytes, not a second unverified download.
-          # The pinned native Rocky container installs only its build tools
-          # while online; actual RPM construction and restore are offline.
-          dpkg-deb -x "$package" "$work/verified"
-          image="mb-age-rpm-$MB_ARCH:$GITHUB_SHA"
-          [[ "$ROCKY_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
-          docker build --platform "linux/$MB_ARCH" --pull \
-            --build-arg "BASE_IMAGE=rockylinux/rockylinux@$ROCKY_DIGEST" \
-            -f packaging/linux/age-helper/Dockerfile.rocky10-candidate -t "$image" packaging/linux/age-helper
-          image_id=$(docker image inspect --format '{{.Id}}' "$image")
+          # Full Rust CLI qualification uses the same pinned offline image
+          # and verified payload. Baseline failure is never waived.
+          test "$rpm_baseline" = 0
           [[ "$image_id" =~ ^sha256:[0-9a-f]{64}$ ]]
           docker run --rm --platform "linux/$MB_ARCH" --network none --security-opt no-new-privileges \
             --mount "type=bind,src=$work/verified,dst=/verified,readonly" \

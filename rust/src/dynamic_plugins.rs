@@ -19,7 +19,32 @@ pub struct Manifest {
 pub struct Installed {pub manifest:Manifest,pub signer:String}
 #[derive(Clone,Debug,Default,Serialize,PartialEq,Eq)]
 pub struct Inventory {pub modules:BTreeMap<String,Installed>,pub rejected:usize}
-pub struct Verified {installed:Installed,bytes:Vec<u8>,raw_manifest:Vec<u8>,signature:Vec<u8>}
+pub struct Verified {installed:Installed,bytes:Vec<u8>,raw_manifest:Vec<u8>,signature:Vec<u8>,private_age_candidate:bool}
+/// Signed capability and local approval are distinct: neither a caller's
+/// request nor an unsupplemented legacy signature can enable strict workers.
+pub const PRIVATE_AGE_AFS_CANDIDATE:&str="private-age-afs-agent-1.4.0-v1";
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SignedManifest {
+    id:String,version:String,abi:u32,os:String,arch:String,
+    library:String,sha256:String,roles:Vec<String>,
+    #[serde(default)]
+    private_age:Option<String>,
+}
+fn parse_signed_manifest(raw:&[u8])->Result<(Manifest,bool)>{
+    // Parse the original signed bytes directly (including duplicate-field
+    // rejection); do not normalize JSON before verifying its signature.
+    let w:SignedManifest=serde_json::from_slice(raw)?;
+    let private_age_candidate=match w.private_age.as_deref(){
+        None=>false,
+        Some(PRIVATE_AGE_AFS_CANDIDATE) if w.id=="afs"&&w.os=="linux"&&w.roles.iter().any(|r|r=="b-in")=>true,
+        Some(_)=>return Err("Unknown or out-of-scope signed private age capability".into()),
+    };
+    let m=Manifest{id:w.id,version:w.version,abi:w.abi,os:w.os,arch:w.arch,
+        library:w.library,sha256:w.sha256,roles:w.roles};
+    Ok((m,private_age_candidate))
+}
+
 impl Verified { pub fn installed(&self)->&Installed{&self.installed} }
 fn id(s:&str)->bool{
     !s.is_empty()&&s.len()<=80&&s.bytes().all(|b|b.is_ascii_lowercase()||b.is_ascii_digit()||b==b'-')
@@ -96,8 +121,10 @@ impl Policy{
         }
         for (name,a) in &self.approved{
             if !id(name)||!version(&a.version)||!hex_digest(&a.sha256)||!hex_digest(&a.signer)||
-                a.roles.is_empty()||a.roles.len()>(if name=="icloud"{7}else{6})||
-                a.roles.iter().any(|r|!matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out"|"r-out-raw"|"r-out-guest"|"b-in-vzdump"|"b-out-isolated"|"r-out-isolated"|"b-in-ram-read"))||
+                a.roles.is_empty()||a.roles.len()>(if name=="icloud"||name=="afs"{7}else{6})||
+                a.roles.iter().any(|r|!matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out"|"r-out-raw"|"r-out-guest"|"b-in-vzdump"|"b-out-isolated"|"r-out-isolated"|"b-in-ram-read"|PRIVATE_AGE_AFS_CANDIDATE))||
+                (a.roles.iter().any(|r|r==PRIVATE_AGE_AFS_CANDIDATE)&&
+                 (name!="afs"||!a.roles.iter().any(|r|r=="b-in")))||
                 (a.roles.iter().any(|r|r=="r-out-raw")&&
                  (!matches!(name.as_str(),"fc"|"nvmeof"|"lvm"|"iscsi")||!a.roles.iter().any(|r|r=="r-out")))||
                 (a.roles.iter().any(|r|r=="b-in-ram-read")&&
@@ -161,6 +188,13 @@ impl Policy{
             !matches!(plugin,"fc"|"nvmeof"|"lvm"|"iscsi")||
             !self.approved.get(plugin).is_some_and(|a|a.roles.iter().any(|r|r=="r-out-raw")){
             return Err("Explicit local raw restore authority required; scheduled raw recovery denied".into());
+        }
+        Ok(())
+    }
+    fn authorize_private_age(&self,module:&Verified)->Result<()>{
+        if !module.private_age_candidate||!self.approved.get(&module.installed.manifest.id)
+            .is_some_and(|a|a.roles.iter().any(|r|r==PRIVATE_AGE_AFS_CANDIDATE)){
+            return Err("Exact signed private age capability and local approval required".into());
         }
         Ok(())
     }
@@ -283,7 +317,7 @@ pub fn verify(root:&Path,plugin:&str,policy:&Policy)->Result<Verified>{
     if signature.len()!=64{return Err("Invalid detached signature size".into());}
     let key=keys.iter().find(|k|UnparsedPublicKey::new(&ED25519,k.as_slice()).verify(&raw,&signature).is_ok())
         .ok_or("Module signature not trusted")?;
-    let manifest:Manifest=serde_json::from_slice(&raw)?;
+    let (manifest,private_age_candidate)=parse_signed_manifest(&raw)?;
     if !manifest_ok(&manifest,plugin)||!catalog_role_allowed(&manifest){return Err("Incompatible module manifest".into());}
     let signer=hex::encode(Sha256::digest(key));
     policy.authorize(&manifest,&signer)?;
@@ -291,7 +325,7 @@ pub fn verify(root:&Path,plugin:&str,policy:&Policy)->Result<Verified>{
     if hex::encode(Sha256::digest(&bytes))!=manifest.sha256{
         return Err("Module binary digest mismatch".into());
     }
-    Ok(Verified{installed:Installed{manifest,signer},bytes,raw_manifest:raw,signature})
+    Ok(Verified{installed:Installed{manifest,signer},bytes,raw_manifest:raw,signature,private_age_candidate})
 }
 pub fn scan(root:&Path,policy:&Policy)->Result<Inventory>{
     policy.keys_checked()?;
@@ -495,11 +529,11 @@ fn execute_local_inner(root:&Path,policy_path:&Path,plugin:&str,role:crate::dyna
     guard:Option<(u64,crate::lease_checkpoint::Authority)>,service_pinned:bool)->Result<serde_json::Value>{
     use crate::plugin_diagnostics::{observe,record,Phase,Outcome};
     if !cfg!(target_os="linux"){return Err("Dynamic task execution currently requires Linux".into());}
-    // The existing signed worker launch deliberately clears its environment;
-    // older modules may call distribution age directly. Until exact signed
-    // helper-aware module qualification exists, an explicitly strict private
-    // age policy must reject the task before any provider mutation.
-    if crate::age_runtime::private_required()?{
+    // Strict mode defaults to refusal. Only the exact pinned AFS Agent
+    // dump candidate can proceed to signed capability and local approval.
+    let private_age=crate::age_runtime::private_required()?;
+    if private_age && (plugin!="afs"||role!=crate::dynamic_task::Role::BackupInput||
+        !service_pinned||expected_digest.is_none()||guard.is_some()){
         return Err("Private age mode is not yet qualified for signed module tasks".into());
     }
     if request.is_empty()||request.len()>crate::dynamic_task::MAX_REQUEST||
@@ -507,6 +541,9 @@ fn execute_local_inner(root:&Path,policy_path:&Path,plugin:&str,role:crate::dyna
         return Err("Invalid dynamic task request or deadline".into());
     }
     let envelope:serde_json::Value=serde_json::from_slice(request)?;
+    if private_age && envelope["operation"]!="afs-agent-dump-v1" {
+        return Err("Private age mode is not yet qualified for signed module tasks".into());
+    }
     let required=envelope.get("lease_guard_required");
     if required.is_some_and(|v|!v.is_boolean())||
        required.and_then(|v|v.as_bool()).unwrap_or(false)!=guard.is_some()||
@@ -530,6 +567,11 @@ fn execute_local_inner(root:&Path,policy_path:&Path,plugin:&str,role:crate::dyna
     if !module.installed.manifest.roles.iter().any(|r|r==role.as_str()){
         return Err("Dynamic module role is not approved".into());
     }
+    if private_age {
+        policy.authorize_private_age(&module)?;
+        // Verify installed helper before copying or launching a worker.
+        crate::age_runtime::command(crate::age_runtime::AgeTool::Encrypt)?;
+    }
     let dir=tempfile::tempdir()?;
     let library=dir.path().join(&module.installed.manifest.library);
     let mut f=fs::OpenOptions::new().write(true).create_new(true).open(&library)?;
@@ -546,6 +588,7 @@ fn execute_local_inner(root:&Path,policy_path:&Path,plugin:&str,role:crate::dyna
     }
     current.authorize(&module.installed.manifest,&module.installed.signer)?;
     current.authorize_operation(plugin,role,request,service_pinned)?;
+    if private_age { current.authorize_private_age(&module)?; }
     let phase=match role{
         crate::dynamic_task::Role::BackupInput=>Phase::BackupInput,
         crate::dynamic_task::Role::BackupOutput=>Phase::BackupOutput,
@@ -558,6 +601,9 @@ fn execute_local_inner(root:&Path,policy_path:&Path,plugin:&str,role:crate::dyna
             .env_clear().env("PATH","/usr/sbin:/usr/bin:/sbin:/bin")
             .env("MULTI_BACKUP_LOCK_TIMEOUT_SECONDS",crate::lock_deadline::configured_seconds()?.min(timeout.as_secs().max(1)).to_string()).current_dir(dir.path())
             .stdin(Stdio::from(input)).stdout(Stdio::piped()).stderr(Stdio::null());
+        // Forward only the trusted, constant, non-secret policy selection;
+        // never inherit PATH, credentials, or an arbitrary helper path.
+        if private_age { command.env("MULTI_BACKUP_AGE_MODE","private-linux"); }
         #[cfg(unix)]{
             use std::os::unix::process::CommandExt;
             command.process_group(0);
@@ -830,7 +876,7 @@ pub mod lifecycle {
             }
             if actual!=expected{return Err("Unexpected installed package layout".into());}
             let raw=crate::protected_config::read_owner_only(&dir.join("manifest.json"),16384)?;
-            let m:Manifest=serde_json::from_slice(&raw)?;
+            let (m,_)=parse_signed_manifest(&raw)?;
             if !manifest_ok(&m,name)||m.sha256!=digest{return Err("Installed manifest does not match expected digest".into());}
             let sig=crate::protected_config::read_owner_only(&dir.join("manifest.sig"),128)?;
             if sig.len()!=64{return Err("Invalid installed signature length".into());}

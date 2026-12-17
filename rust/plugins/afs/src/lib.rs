@@ -285,6 +285,27 @@ mod linux{
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct AgentDump{operation:String,profile:PathBuf,agent_id:String,job:multi_backup_core::afs_volume::VolumeJob,
         destination:PathBuf,recipient:String,limits:multi_backup_core::execution_policy::ExecutionLimits}
+    fn agent_age_command()->Result<Command>{
+        use multi_backup_core::age_runtime::{self,AgeTool};
+        if age_runtime::private_required()?{
+            Ok(age_runtime::command(AgeTool::Encrypt)?)
+        }else{
+            Ok(Command::new("/usr/bin/age"))
+        }
+    }
+    #[cfg(test)]
+    #[test]
+    fn agent_helper_selection_contract(){
+        let Ok(state)=std::env::var("MULTI_BACKUP_TEST_PRIVATE_AGE") else {return;};
+        match state.as_str(){
+            "installed"=>{
+                let cmd=agent_age_command().unwrap();
+                assert_eq!(cmd.get_program(),std::ffi::OsStr::new("/usr/lib/multi-backup/age/1.4.0/bin/age"));
+            },
+            "missing"=>assert!(agent_age_command().is_err()),
+            _=>panic!("Unknown AFS helper test state"),
+        }
+    }
     fn agent_dump(role:u32,body:&[u8])->Result<Value>{
         use multi_backup_core::{afs_volume::{self,Authentication,Execution},execution_policy::{ExecutionLimits,ThrottledReader}};
         use std::{io::{Read,Write},process::Stdio};
@@ -317,7 +338,8 @@ mod linux{
         args[2]=p.volume_id.to_string();
         let stage=tempfile::tempdir_in(parent)?;let sealed=stage.path().join("dump.age");
         let out=cloud_drive::create_private_cipher(&sealed)?;
-        let mut age=Command::new("/usr/bin/age").env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C")
+        let mut age_command=agent_age_command()?;
+        let mut age=age_command.env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C")
             .arg("-r").arg(&r.recipient).stdin(Stdio::piped()).stdout(Stdio::from(out)).stderr(Stdio::null()).spawn()?;
         let mut vos=match Command::new("/usr/bin/vos").env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C")
             .args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn(){

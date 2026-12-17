@@ -162,7 +162,9 @@
         "rust/tests/native_cli_restore_matrix.rs",
         "rust/src/age_runtime.rs",
         "rust/tests/private_age_runtime.rs",
-        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md"
+        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md",
+        "docs/RC_PRIVATE_AGE_AFS_CANDIDATE_R570.md",
+        "rust/tests/private_age_signed_worker.rs"
       ],
       "review": null
     },
@@ -233,7 +235,9 @@
         ".github/workflows/native-adopted-installer-qualification.yml",
         "rust/src/age_runtime.rs",
         "rust/tests/private_age_runtime.rs",
-        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md"
+        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md",
+        "docs/RC_PRIVATE_AGE_AFS_CANDIDATE_R570.md",
+        "rust/tests/private_age_signed_worker.rs"
       ],
       "review": null
     },
@@ -401,7 +405,9 @@
         "rust/tests/native_cli_restore_matrix.rs",
         "rust/src/age_runtime.rs",
         "rust/tests/private_age_runtime.rs",
-        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md"
+        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md",
+        "docs/RC_PRIVATE_AGE_AFS_CANDIDATE_R570.md",
+        "rust/tests/private_age_signed_worker.rs"
       ],
       "review": null
     },
@@ -583,7 +589,9 @@
         "rust/tests/native_cli_restore_matrix.rs",
         "rust/src/age_runtime.rs",
         "rust/tests/private_age_runtime.rs",
-        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md"
+        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md",
+        "docs/RC_PRIVATE_AGE_AFS_CANDIDATE_R570.md",
+        "rust/tests/private_age_signed_worker.rs"
       ],
       "review": null
     },
@@ -627,7 +635,9 @@
         "rust-server/src/cluster_shard_https.rs",
         "rust/src/age_runtime.rs",
         "rust/tests/private_age_runtime.rs",
-        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md"
+        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md",
+        "docs/RC_PRIVATE_AGE_AFS_CANDIDATE_R570.md",
+        "rust/tests/private_age_signed_worker.rs"
       ],
       "review": null
     },
@@ -886,7 +896,9 @@
         ".github/workflows/native-adopted-installer-qualification.yml",
         "rust/src/age_runtime.rs",
         "rust/tests/private_age_runtime.rs",
-        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md"
+        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md",
+        "docs/RC_PRIVATE_AGE_AFS_CANDIDATE_R570.md",
+        "rust/tests/private_age_signed_worker.rs"
       ],
       "review": null
     },
@@ -925,7 +937,9 @@
         "rust-server/src/cluster_shard_https.rs",
         "rust/src/age_runtime.rs",
         "rust/tests/private_age_runtime.rs",
-        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md"
+        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md",
+        "docs/RC_PRIVATE_AGE_AFS_CANDIDATE_R570.md",
+        "rust/tests/private_age_signed_worker.rs"
       ],
       "review": null
     },
@@ -1011,7 +1025,9 @@
         ".github/workflows/native-adopted-installer-qualification.yml",
         "rust/src/age_runtime.rs",
         "rust/tests/private_age_runtime.rs",
-        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md"
+        "docs/RC_PRIVATE_AGE_RUNTIME_R569.md",
+        "docs/RC_PRIVATE_AGE_AFS_CANDIDATE_R570.md",
+        "rust/tests/private_age_signed_worker.rs"
       ],
       "review": null
     },
