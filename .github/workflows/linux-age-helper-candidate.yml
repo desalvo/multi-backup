@@ -1,0 +1,114 @@
+name: Linux age upstream provenance and private DEB candidate (no upload)
+on:
+  push:
+    branches: ['feature/r423-independent-virtual-storage']
+    paths:
+      - '.github/workflows/linux-age-helper-candidate.yml'
+      - 'scripts/ci/build-age-helper-deb-candidate.py'
+      - 'scripts/ci/stage-age-hybrid-test.py'
+      - 'tests/test_age_helper_deb_candidate.py'
+      - 'packaging/linux/age-helper/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+            archive_bytes: 19429511
+            proof_bytes: 1996
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+            archive_bytes: 17791351
+            proof_bytes: 1921
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: Install stock distribution age and run the negative qualification suite
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age
+          command -v dpkg dpkg-deb
+          test "$(uname -s)" = Linux
+          /usr/bin/python3 -m unittest discover -s tests -p test_age_helper_deb_candidate.py -v
+      - name: Verify actual upstream proof before constructing and installing private candidate
+        env:
+          MB_ARCH: ${{ matrix.arch }}
+          ARCHIVE_BYTES: ${{ matrix.archive_bytes }}
+          PROOF_BYTES: ${{ matrix.proof_bytes }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$(dpkg --print-architecture)" = "$MB_ARCH"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(go env GOVERSION)" = go1.27.4
+          work="$(mktemp -d "$RUNNER_TEMP/mb-age-candidate.XXXXXXXX")"
+          installed=0
+          cleanup() {
+            if test "$installed" = 1; then sudo dpkg --remove multi-backup-age-helper >/dev/null || true; fi
+            rm -rf -- "$work"
+          }
+          trap cleanup EXIT
+          test ! -e /usr/lib/multi-backup/age/1.4.0
+          ! dpkg-query -W multi-backup-age-helper >/dev/null 2>&1
+          sha256sum /usr/bin/age /usr/bin/age-keygen > "$work/system-age.sha256"
+          # The verifier uses the upstream documented module version and the
+          # public checksum database; no executable from the age archive yet.
+          mkdir -m700 "$work/gobin" "$work/gomodcache" "$work/gocache"
+          GOBIN="$work/gobin" GOMODCACHE="$work/gomodcache" GOCACHE="$work/gocache" \
+            GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org \
+            GOPRIVATE= GONOPROXY= GONOSUMDB= GOINSECURE= GOFLAGS= GOTOOLCHAIN=local \
+            go install sigsum.org/sigsum-go/cmd/sigsum-verify@v0.13.1
+          base="https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-$MB_ARCH.tar.gz"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            --max-time 120 --max-filesize "$ARCHIVE_BYTES" "$base" --output "$work/age.tar.gz"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            --max-time 120 --max-filesize "$PROOF_BYTES" "$base.proof" --output "$work/age.tar.gz.proof"
+          /usr/bin/python3 scripts/ci/build-age-helper-deb-candidate.py \
+            --arch "$MB_ARCH" --archive "$work/age.tar.gz" --proof "$work/age.tar.gz.proof" \
+            --verifier "$work/gobin/sigsum-verify" --output-directory "$work/candidate"
+          package="$work/candidate/multi-backup-age-helper_1.4.0~candidate1_${MB_ARCH}.deb"
+          test "$(dpkg-deb --field "$package" Package)" = multi-backup-age-helper
+          test "$(dpkg-deb --field "$package" Architecture)" = "$MB_ARCH"
+          test "$(dpkg-deb --field "$package" Version)" = '1.4.0~candidate1'
+          # Only local verified candidate bytes enter disposable runner dpkg.
+          sudo dpkg --install "$package"
+          installed=1
+          helper=/usr/lib/multi-backup/age/1.4.0/bin
+          test "$(stat -c '%u:%a' "$helper/age")" = 0:755
+          test "$(stat -c '%u:%a' "$helper/age-keygen")" = 0:755
+          /usr/bin/python3 - "$helper" <<'PY'
+          import hashlib, json, pathlib, sys
+          helper = pathlib.Path(sys.argv[1])
+          receipt = json.loads(pathlib.Path('/usr/share/doc/multi-backup-age-helper/provenance.json').read_text())
+          for name, digest in receipt['helpers'].items():
+              assert name in ('age', 'age-keygen')
+              with (helper/name).open('rb') as f:
+                  assert hashlib.file_digest(f, 'sha256').hexdigest() == digest
+          assert set(receipt['helpers']) == {'age', 'age-keygen'}
+          PY
+          test "$("$helper/age" --version)" = v1.4.0
+          test "$("$helper/age-keygen" --version)" = v1.4.0
+          sha256sum -c "$work/system-age.sha256"
+          PATH="$helper:$PATH" MULTI_BACKUP_REQUIRE_AGE_PQ=1 \
+            cargo test --locked --manifest-path rust/Cargo.toml --test age_native_compatibility --test native_cli_restore_matrix -- --nocapture
+          # The same candidate can be reinstalled offline without changing stock age.
+          sudo dpkg --install "$package"
+          sha256sum -c "$work/system-age.sha256"
+          sudo dpkg --remove multi-backup-age-helper
+          installed=0
+          test ! -e "$helper/age" && test ! -e "$helper/age-keygen"
+          sha256sum -c "$work/system-age.sha256"
+          echo "PASS private age helper installed/reinstalled/removed; system age unchanged; unsigned development candidate"
