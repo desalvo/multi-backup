@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0",
+  "repository": "desalvo/multi-backup",
+  "work_branch": "feature/r423-independent-virtual-storage",
+  "baseline_source_commit": "bd87079cb38eb99a8dd251c9d9da1809372b412a",
+  "status": "active",
+  "updated_at": "2026-12-18",
+  "last_agent": "ChatGPT",
+  "summary": "r577 development; main is older; no production promotion.",
+  "progress_percent": null,
+  "progress_basis": "Use project role and evidence matrices; do not aggregate different denominators.",
+  "ci_status": "Not re-run by protocol-only migration; inspect exact source and current run(s).",
+  "evidence": [
+    "https://github.com/desalvo/multi-backup/commit/bd87079cb38eb99a8dd251c9d9da1809372b412a"
+  ],
+  "detail_paths": [
+    "docs/HANDOFF.md",
+    "docs/RC_EXPANSION_AUDIT_R577.md",
+    "docs/PROVIDER_EXPANSION_BACKLOG.json",
+    "docs/PLUGIN_DYNAMIC_MIGRATION.json"
+  ],
+  "library_backup_filename": "Multi-Backup-HANDOFF-GitHub.md"
+}

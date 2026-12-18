@@ -1,0 +1,14 @@
+[
+  {
+    "id": "MB-01",
+    "title": "Continue large-file reconciliation and non-Unix identity review; preserve no-delete semantics.",
+    "status": "pending",
+    "evidence": []
+  },
+  {
+    "id": "MB-02",
+    "title": "Requalify exact-source provider evidence and resolve owner-only historical Gitleaks review, 18 pending AgID controls and field/release gates.",
+    "status": "pending",
+    "evidence": []
+  }
+]
