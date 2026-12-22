@@ -1,14 +1,26 @@
 [
   {
     "id": "MB-01",
-    "title": "Continue large-file reconciliation and non-Unix identity review; preserve no-delete semantics.",
-    "status": "pending",
-    "evidence": []
+    "title": "Test long reads, cancellation and authorization changes. Non-Unix comparison still requires a native identity and ACL implementation.",
+    "status": "in_progress",
+    "evidence": [
+      "docs/RC_RECOVERY_CATALOG_R578.md"
+    ]
   },
   {
     "id": "MB-02",
-    "title": "Requalify exact-source provider evidence and resolve owner-only historical Gitleaks review, 18 pending AgID controls and field/release gates.",
-    "status": "pending",
-    "evidence": []
+    "title": "Recheck expansion evidence, owner-only historical Gitleaks review, 18 independent AgID controls, operational role and release gates.",
+    "status": "blocked",
+    "evidence": [
+      "docs/RC_EXPANSION_AUDIT_R577.md"
+    ]
+  },
+  {
+    "id": "MB-03",
+    "status": "in_progress",
+    "title": "Resolve superseded drafts and review signed catalog continuity, durable sequence storage, rollback, UI and isolation without importing legacy execution.",
+    "evidence": [
+      "docs/RC_RECOVERY_CATALOG_R578.md"
+    ]
   }
 ]

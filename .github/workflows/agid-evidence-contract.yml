@@ -1,7 +1,7 @@
 name: AgID secure development evidence contract
 on:
   push:
-    branches: ['feature/r320-plugin-diagnostics']
+    branches: ['feature/r320-plugin-diagnostics', 'feature/r423-independent-virtual-storage']
     paths:
       - 'docs/AGID_SECURITY_CONTROLS.json'
       - 'scripts/ci/check-agid-security.py'

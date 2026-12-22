@@ -360,6 +360,15 @@ pub(crate) async fn reconcile_registry(db: cluster::Database, headers: HeaderMap
     use multi_backup_core::agent_protocol::{self as wire, copy};
     use std::time::{Duration, Instant};
     static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+    static EXTENDED: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+    let setting = std::env::var_os("MULTI_BACKUP_AGENT_RECONCILE_MAX_SECONDS");
+    let ceiling = match setting.as_ref() {
+        None => copy::DEFAULT_SECONDS,
+        Some(value) => match value.to_str().and_then(|s| copy::seconds(Some(s)).ok()) {
+            Some(seconds) => seconds,
+            None => return error(StatusCode::SERVICE_UNAVAILABLE, "invalid_comparison_policy"),
+        },
+    };
     let Ok(slot) = SLOTS.try_acquire() else {
         return error(StatusCode::TOO_MANY_REQUESTS, "comparison_busy");
     };
@@ -370,24 +379,44 @@ pub(crate) async fn reconcile_registry(db: cluster::Database, headers: HeaderMap
     // Dropping the request closes the receiver. Keep the reservation and
     // process slot in the blocking task until it actually stops reading.
     let (sender, receiver) = tokio::sync::oneshot::channel::<()>();
+    let start = Instant::now();
+    let deadline = tokio::time::Instant::now();
+    let (permit_tx, permit_rx) = tokio::sync::oneshot::channel::<u64>();
     let task = tokio::task::spawn_blocking(move || -> Option<copy::Match> {
         let _slot = slot;
-        let start = Instant::now();
-        let cancelled = || sender.is_closed() || start.elapsed() >= Duration::from_secs(240);
+        if sender.is_closed() { return None; }
         let agent = agents::authenticate(&db, &headers, "POST", copy::ROUTE).ok()?;
         if agent.proof.body_sha256 != wire::hex_sha(b"") || agent.metadata.first() != Some(&b'{') {
             return None;
         }
         let query: copy::Query = serde_json::from_slice(&agent.metadata).ok()?;
-        if !query.valid() || !agents::record_sequence(&db, &agent.proof).ok()? { return None; }
+        if !query.valid() || query.server_seconds > ceiling { return None; }
+        let expired = || sender.is_closed() || start.elapsed() >= Duration::from_secs(query.server_seconds);
+        if expired() || !agents::record_sequence(&db, &agent.proof).ok()? { return None; }
+        let _extended = if query.server_seconds > copy::DEFAULT_SECONDS {
+            Some(EXTENDED.try_acquire().ok()?)
+        } else { None };
         let root = PathBuf::from(std::env::var("MULTI_BACKUP_AGENT_UPLOAD_ROOT").ok()?);
         copy::private_root(&root).ok()?;
         let path = root.join(format!("{}.age", query.backup_id));
         let current = || agents::registered_copy(&db, &agent, &query, path.to_str()?).ok();
-        if !current()? || cancelled() { return None; }
+        if !current()? || expired() { return None; }
+        permit_tx.send(query.server_seconds).ok()?;
+        // Keep checking authority even while a long read is rate limited.
+        let last = std::cell::Cell::new(Instant::now());
+        let cancelled = || {
+            if expired() { return true; }
+            if last.get().elapsed() >= Duration::from_secs(30) {
+                if current() != Some(true) || expired() { return true; }
+                last.set(Instant::now());
+            }
+            false
+        };
         let selector = format!("agent:{}", agent.agent_id);
         let ticket = db.reserve_external(Some(&selector), Some("agent:spool"),
                                          agent.limits.max_transfer_bytes_per_sec).ok()??;
+        if !copy::fits_window(query.encrypted_bytes, ticket.rate, query.server_seconds)
+            || cancelled() { return None; }
         let remote = copy::Snapshot::read(path.clone(), Some(query.encrypted_bytes),
                                           &agent.limits, ticket.rate, &cancelled).ok()?;
         if remote.sha256 != query.ciphertext_sha256 || cancelled() || !current()? { return None; }
@@ -395,7 +424,12 @@ pub(crate) async fn reconcile_registry(db: cluster::Database, headers: HeaderMap
         if cancelled() { return None; }
         Some(copy::Match::for_query(&agent.proof))
     });
-    let outcome = tokio::time::timeout(Duration::from_secs(245), task).await;
+    // A slow authentication or stalled registry lookup cannot consume the
+    // longer allowance before the signed request has been authorized.
+    let initial = deadline + Duration::from_secs(copy::DEFAULT_SECONDS + 5);
+    let allowed = tokio::time::timeout_at(initial, permit_rx).await
+        .ok().and_then(|r| r.ok()).unwrap_or(copy::DEFAULT_SECONDS);
+    let outcome = tokio::time::timeout_at(deadline + Duration::from_secs(allowed + 5), task).await;
     drop(receiver);
     match outcome {
         Ok(Ok(Some(matched))) => response(StatusCode::OK, json!(matched)),

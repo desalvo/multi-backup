@@ -184,7 +184,9 @@
         "docs/RC_DAV_RUNNER_R576.md",
         "scripts/ci/check-provider-expansion.py",
         ".github/workflows/expansion-requalification.yml",
-        "docs/RC_EXPANSION_AUDIT_R577.md"
+        "docs/RC_EXPANSION_AUDIT_R577.md",
+        "docs/RC_RECOVERY_CATALOG_R578.md",
+        "rust/src/bin/multi-backup-plugin-catalog.rs"
       ],
       "review": null
     },
@@ -363,7 +365,9 @@
         "rust-server/src/agent_registry.rs",
         "rust/src/agent_protocol/copy.rs",
         "rust-server/src/agent_https_acceptance.rs",
-        "docs/RC_AGENT_RECONCILE_R574.md"
+        "docs/RC_AGENT_RECONCILE_R574.md",
+        "docs/RC_RECOVERY_CATALOG_R578.md",
+        "rust-server/src/agent_api.rs"
       ],
       "review": null
     },
@@ -454,7 +458,8 @@
         "rust-server/src/agent_registry.rs",
         "rust-server/src/agent_https_acceptance.rs",
         "rust/src/agent_protocol/copy.rs",
-        "docs/RC_AGENT_RECONCILE_R574.md"
+        "docs/RC_AGENT_RECONCILE_R574.md",
+        "docs/RC_RECOVERY_CATALOG_R578.md"
       ],
       "review": null
     },
@@ -650,7 +655,9 @@
         "rust/src/agent_protocol/copy.rs",
         "docs/RC_AGENT_RECONCILE_R574.md",
         "scripts/ci/signed-dav-apache-live.sh",
-        "docs/RC_DAV_RUNNER_R576.md"
+        "docs/RC_DAV_RUNNER_R576.md",
+        "docs/RC_RECOVERY_CATALOG_R578.md",
+        "rust/src/bin/multi-backup-plugin-catalog.rs"
       ],
       "review": null
     },
@@ -708,7 +715,8 @@
         "rust-server/src/agent_api.rs",
         "rust-server/src/agent_https_acceptance.rs",
         "rust/src/agent_protocol/copy.rs",
-        "docs/RC_AGENT_RECONCILE_R574.md"
+        "docs/RC_AGENT_RECONCILE_R574.md",
+        "docs/RC_RECOVERY_CATALOG_R578.md"
       ],
       "review": null
     },
@@ -825,7 +833,9 @@
         "docs/RC_PRIVATE_AGE_RUNTIME_R569.md",
         "rust/src/agent_protocol/copy.rs",
         "rust-server/src/agent_https_acceptance.rs",
-        "docs/RC_AGENT_RECONCILE_R574.md"
+        "docs/RC_AGENT_RECONCILE_R574.md",
+        "docs/RC_RECOVERY_CATALOG_R578.md",
+        "rust-server/src/agent_api.rs"
       ],
       "review": null
     },
@@ -933,7 +943,9 @@
         "rust-server/src/agent_https_acceptance.rs",
         "docs/RC_AGENT_HTTPS_R573.md",
         "rust/src/agent_protocol/copy.rs",
-        "docs/RC_AGENT_RECONCILE_R574.md"
+        "docs/RC_AGENT_RECONCILE_R574.md",
+        "docs/RC_RECOVERY_CATALOG_R578.md",
+        "rust-server/src/agent_api.rs"
       ],
       "review": null
     },
@@ -1036,7 +1048,9 @@
         "docs/RC_MACOS_AFS_R572.md",
         "scripts/ci/stage-macos-helpers.py",
         "tests/test_macos_helpers.py",
-        ".github/workflows/native-installers-r217.yml"
+        ".github/workflows/native-installers-r217.yml",
+        "docs/RC_RECOVERY_CATALOG_R578.md",
+        "rust/src/bin/multi-backup-plugin-catalog.rs"
       ],
       "review": null
     },
@@ -1139,7 +1153,9 @@
         "scripts/ci/requalify-expansion.py",
         "tests/test_expansion_requalification.py",
         ".github/workflows/expansion-requalification.yml",
-        "docs/RC_EXPANSION_AUDIT_R577.md"
+        "docs/RC_EXPANSION_AUDIT_R577.md",
+        "docs/RC_RECOVERY_CATALOG_R578.md",
+        "rust-server/src/agent_api.rs"
       ],
       "review": null
     },

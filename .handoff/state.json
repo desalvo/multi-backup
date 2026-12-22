@@ -2,22 +2,24 @@
   "schema_version": "1.0",
   "repository": "desalvo/multi-backup",
   "work_branch": "feature/r423-independent-virtual-storage",
-  "baseline_source_commit": "bd87079cb38eb99a8dd251c9d9da1809372b412a",
+  "baseline_source_commit": "4babf94c0d9bc70763e9381b296c69669c93af40",
   "status": "active",
-  "updated_at": "2026-12-18",
+  "updated_at": "2026-12-22",
   "last_agent": "ChatGPT",
-  "summary": "r577 development; main is older; no production promotion.",
+  "summary": "r578 adds bounded signed comparison windows, offline signed plugin catalog and package inspection, six-target checks and historical draft review. Development only.",
   "progress_percent": null,
   "progress_basis": "Use project role and evidence matrices; do not aggregate different denominators.",
-  "ci_status": "Not re-run by protocol-only migration; inspect exact source and current run(s).",
+  "ci_status": "4babf94c documentation passed, production skipped. Local structural checks and four AgID contract tests passed. Rust, six native targets, extended TLS/PG16 and provider evidence pending on the new commit.",
   "evidence": [
-    "https://github.com/desalvo/multi-backup/commit/bd87079cb38eb99a8dd251c9d9da1809372b412a"
+    "https://github.com/desalvo/multi-backup/commit/4babf94c0d9bc70763e9381b296c69669c93af40",
+    "https://github.com/desalvo/multi-backup/actions/runs/50295497181"
   ],
   "detail_paths": [
     "docs/HANDOFF.md",
     "docs/RC_EXPANSION_AUDIT_R577.md",
     "docs/PROVIDER_EXPANSION_BACKLOG.json",
-    "docs/PLUGIN_DYNAMIC_MIGRATION.json"
+    "docs/PLUGIN_DYNAMIC_MIGRATION.json",
+    "docs/RC_RECOVERY_CATALOG_R578.md"
   ],
   "library_backup_filename": "Multi-Backup-HANDOFF-GitHub.md"
 }

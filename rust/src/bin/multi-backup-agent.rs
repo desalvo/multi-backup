@@ -338,8 +338,13 @@ fn request(config:&Config,method:&str,route:&str,body:Option<(&VerifiedSpool,&st
     }else{wire::hex_sha(b"")};
     let (headers,proof)=signed_headers(config,method,route,&expected,metadata)?;
     let endpoint=format!("{}{}",config.server_url.trim_end_matches('/'),route);
+    let read_seconds = if route == wire::copy::ROUTE {
+        let q: wire::copy::Query = serde_json::from_slice(metadata).map_err(err)?;
+        if !q.valid() { return Err("Invalid comparison metadata".into()); }
+        q.server_seconds + 60
+    } else { 300 };
     let agent=multi_backup_core::http_tls::agent_builder().timeout_connect(Duration::from_secs(20))
-        .timeout_read(Duration::from_secs(300))
+        .timeout_read(Duration::from_secs(read_seconds))
         .timeout_write(Duration::from_secs(300)).redirects(0).build();
     let mut r=agent.request(method,&endpoint);
     for (key,value) in headers {r=r.set(&key,&value);}
@@ -402,7 +407,7 @@ fn upload_spool_path(root: &Path, id: &str) -> Res<PathBuf> {
 
 /// A positive comparison is never an upload receipt. Keep the local copy
 /// even on success. No job execution, decryption or ciphertext transmission.
-fn reconcile(config: &Config, profile_id: &str, id: &str) -> Res<Value> {
+fn reconcile(config: &Config, profile_id: &str, id: &str, server_seconds: u64) -> Res<Value> {
     use wire::copy;
     let path = upload_spool_path(&config.spool_dir, id)?;
     copy::private_root(&config.spool_dir)?;
@@ -412,6 +417,7 @@ fn reconcile(config: &Config, profile_id: &str, id: &str) -> Res<Value> {
                                      config.limits.max_transfer_bytes_per_sec, || false)?;
     let p = &snapshot.profile;
     let query = copy::Query {
+        server_seconds,
         schema: 1,
         backup_id: id.into(),
         profile_id: p.id.clone(),
@@ -567,7 +573,7 @@ fn run()->Res<()>{
     if args.len()==1&&args[0]=="--version"{
         println!("multi-backup-agent {}-r057-native-preview (build {})",env!("CARGO_PKG_VERSION"),match option_env!("GITHUB_SHA"){Some(v)=>v,None=>"local"});return Ok(());
     }
-    if args.is_empty(){return Err("Usage: multi-backup-agent init|status|preview|run|push|poll|reconcile [--config FILE] [--profile ID] [--backup-id HEX]".into());}
+    if args.is_empty(){return Err("Usage: multi-backup-agent init|status|preview|run|push|poll|reconcile [--config FILE] [--profile ID] [--backup-id HEX] [--server-seconds 240..3600]".into());}
     let cmd=&args[0];let opts=arguments(&args[1..])?;
     match cmd.as_str(){
         "init"=>init(&opts),
@@ -613,11 +619,12 @@ fn run()->Res<()>{
             Ok(())
         }
         "reconcile"=>{
-            if opts.keys().any(|k| !matches!(k.as_str(), "--profile" | "--config" | "--backup-id")) {
-                return Err("Expected only --config, --profile and --backup-id".into());
+            if opts.keys().any(|k| !matches!(k.as_str(), "--profile" | "--config" | "--backup-id" | "--server-seconds")) {
+                return Err("Unexpected comparison option".into());
             }
             let cfg=load(&opts)?;
-            println!("{}",reconcile(&cfg,required(&opts,"--profile")?,required(&opts,"--backup-id")?)?);
+            let seconds = wire::copy::seconds(opts.get("--server-seconds").map(String::as_str))?;
+            println!("{}",reconcile(&cfg,required(&opts,"--profile")?,required(&opts,"--backup-id")?,seconds)?);
             Ok(())
         },
         "push"=>{

@@ -128,6 +128,7 @@ fn loopback_https_receipts_and_recovery() {
         ("reissued",&[200,200,403]), ("altered",&[200,401]), ("short",&[200,400]),
         ("collision",&[200,409]), ("during",&[200,503]), ("during_lease",&[200,503,409]),
         ("empty",&[200,201,200]), ("lost",&[200,201,200]), ("lost_push",&[201,200]),
+        ("check_extended",&[200,201,200]), ("check_ceiling",&[200,201,409]),
         ("check_reply",&[200,201,200]), ("check_local",&[200,201,409]),
         ("check_remote",&[200,201,409]), ("check_link",&[200,201,409]),
         ("check_device",&[200,201,409]), ("check_profile",&[200,201,409]),
@@ -229,11 +230,15 @@ fn loopback_https_receipts_and_recovery() {
             }
             let before=fs::read(&local).unwrap();
             let remote=fs::read(&path).unwrap();
-            let outcome=Command::new(env::var_os("MB_AGENT_CLI").unwrap())
+            let mut cli=Command::new(env::var_os("MB_AGENT_CLI").unwrap());
+            cli
                 .env_clear().env("SSL_CERT_FILE",root.join("ca.pem"))
                 .args(["reconcile","--config"]).arg(&config)
-                .args(["--profile","daily","--backup-id",&backup]).output().unwrap();
-            let matched=matches!(case,"lost"|"lost_push"|"empty");
+                .args(["--profile","daily","--backup-id",&backup]);
+            if case=="check_extended" { cli.args(["--server-seconds","900"]); }
+            if case=="check_ceiling" { cli.args(["--server-seconds","901"]); }
+            let outcome=cli.output().unwrap();
+            let matched=matches!(case,"lost"|"lost_push"|"empty"|"check_extended");
             assert_eq!(outcome.status.success(),matched,"comparison outcome for {case}: {}",
                        String::from_utf8_lossy(&outcome.stderr));
             if matched {

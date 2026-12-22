@@ -1899,3 +1899,11 @@ Fixed runner-dependent PBS certificate CN using deterministic local FQDN and no 
 - Request read-only reconciliation against r576 at dfed073ab6ab0ad21045bb84577e9be220d9895c and r575 at 671b0e4672b73258872bedade3719c1a0f69ffbe. Keep the 53 proposals and 156 roles unchanged. Match each provider's current inputs, workflow, run, successful job attempt and exact markers. A failed matrix cannot contribute even successful child jobs. Use r575 only for suites whose required files still match.
 - The online reconciler and current catalog validation now share the same twelve required files including the server gateway, entry point and age runtime. Offline comparisons flag newly required inputs that the original scope did not pin. The read-only workflow runs historical scope, trigger and reconciliation tests before querying evidence. See docs/RC_EXPANSION_AUDIT_R577.md in English and Italian.
 - No edits to the archived or current backlog. Preserve the owner-only Gitleaks review, 18 pending independent controls, field and production gates. No merge, release or change in operational qualification.
+
+## r578 · 2026-12-22
+
+r578 adds bounded signed comparison windows, offline signed plugin catalog and package inspection, six-target checks and historical draft review. Development only.
+
+4babf94c documentation passed, production skipped. Local structural checks and four AgID contract tests passed. Rust, six native targets, extended TLS/PG16 and provider evidence pending on the new commit.
+
+Review at docs/RC_RECOVERY_CATALOG_R578.md. 19 draft PRs closed as superseded or consolidated. Verify #78 and #83 after porting selected changes. No branch deletion, merge into main, tag, deployment or release. Review the 12 publication paths on main before any integration. Keep the owner-only historical scan private.

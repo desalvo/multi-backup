@@ -13,6 +13,30 @@ use std::{
 
 pub const ROUTE: &str = "/api/agents/reconcile";
 pub const MAX_BYTES: u64 = 200 * 1024 * 1024 * 1024;
+pub const DEFAULT_SECONDS: u64 = 240;
+pub const MAX_SECONDS: u64 = 3600;
+
+fn default_seconds() -> u64 { DEFAULT_SECONDS }
+fn is_default(value: &u64) -> bool { *value == DEFAULT_SECONDS }
+
+/// Only an explicit operator setting can extend the normal comparison window.
+pub fn seconds(setting: Option<&str>) -> Result<u64> {
+    let Some(s) = setting else { return Ok(DEFAULT_SECONDS); };
+    if s.len() <= 4 && !s.starts_with('0') && s.bytes().all(|b| b.is_ascii_digit()) {
+        if let Ok(n @ DEFAULT_SECONDS..=MAX_SECONDS) = s.parse::<u64>() {
+            return Ok(n);
+        }
+    }
+    Err("Comparison window must be 240..3600 seconds")
+}
+
+/// The rate limiter admits at most one initial bucket and one per elapsed
+/// second. Refuse impossible reads before reading any ciphertext.
+pub fn fits_window(bytes: u64, rate: Option<u64>, seconds: u64) -> bool {
+    (1..=MAX_BYTES).contains(&bytes) && (DEFAULT_SECONDS..=MAX_SECONDS).contains(&seconds)
+        && rate.is_none_or(|bps| bytes <= bps.saturating_mul(seconds))
+}
+
 type Result<T> = std::result::Result<T, &'static str>;
 
 pub fn valid_digest(s: &str) -> bool {
@@ -35,6 +59,8 @@ pub fn source_hash(cell: &str, volume: &str, recipient: &str) -> String {
 #[serde(deny_unknown_fields)]
 pub struct Query {
     pub schema: u32,
+    #[serde(default = "default_seconds", skip_serializing_if = "is_default")]
+    pub server_seconds: u64,
     pub backup_id: String,
     pub profile_id: String,
     pub profile_sha256: String,
@@ -45,7 +71,8 @@ pub struct Query {
 
 impl Query {
     pub fn valid(&self) -> bool {
-        self.schema == 1 && valid_id(&self.profile_id)
+        self.schema == 1 && (DEFAULT_SECONDS..=MAX_SECONDS).contains(&self.server_seconds)
+            && valid_id(&self.profile_id)
             && (1..=MAX_BYTES).contains(&self.encrypted_bytes)
             && valid_digest(&self.backup_id) && valid_digest(&self.profile_sha256)
             && valid_digest(&self.source_sha256) && valid_digest(&self.ciphertext_sha256)
@@ -178,6 +205,7 @@ impl Snapshot {
             remaining -= count;
             used += count;
         }
+        if cancelled() { return Err("Ciphertext comparison interrupted"); }
         item.sha256 = hex::encode(digest.finalize());
         item.check()?;
         Ok(item)
@@ -191,11 +219,18 @@ mod tests {
     #[test]
     fn selectors_are_bounded_and_source_fields_are_separate() {
         let q = Query {
-            schema: 1, backup_id: "1".repeat(64), profile_id: "daily".into(),
+            schema: 1, server_seconds: DEFAULT_SECONDS, backup_id: "1".repeat(64), profile_id: "daily".into(),
             profile_sha256: "2".repeat(64), source_sha256: source_hash("ab","c","d"),
             encrypted_bytes: MAX_BYTES, ciphertext_sha256: "a".repeat(64),
         };
         assert!(q.valid());
+        let mut old = serde_json::to_value(&q).unwrap();
+        assert!(old.get("server_seconds").is_none());
+        assert_eq!(serde_json::from_value::<Query>(old.clone()).unwrap().server_seconds, 240);
+        old["server_seconds"] = serde_json::json!(3600);
+        let extended = serde_json::from_value::<Query>(old.clone()).unwrap();
+        assert!(extended.valid());
+        assert_eq!(serde_json::to_value(&extended).unwrap(), old);
         assert_ne!(q.source_sha256, source_hash("a","bc","d"));
         assert_ne!(q.source_sha256, source_hash("ab","c","e"));
         for bad in ["../bad", &"f".repeat(63), &"f".repeat(65), &"A".repeat(64),
@@ -203,6 +238,8 @@ mod tests {
             assert!(!valid_digest(bad));
         }
         for (field, wrong) in [
+            ("server_seconds", serde_json::json!(239)), ("server_seconds", serde_json::json!(3601)),
+            ("server_seconds", serde_json::json!(null)), ("server_seconds", serde_json::json!("3600")),
             ("schema", serde_json::json!(0)), ("encrypted_bytes", serde_json::json!(0)),
             ("encrypted_bytes", serde_json::json!(MAX_BYTES + 1)), ("profile_id", serde_json::json!("a/b")),
             ("source_sha256", serde_json::json!("")), ("backup_id", serde_json::json!("..")),
@@ -214,6 +251,25 @@ mod tests {
             item[field] = wrong;
             assert!(!serde_json::from_value::<Query>(item).is_ok_and(|v| v.valid()));
         }
+    }
+
+    #[test]
+    fn bounded_windows_and_rate_feasibility_for_large_copies() {
+        assert_eq!(seconds(None), Ok(240));
+        for n in [240, 241, 900, 3600] {
+            assert_eq!(seconds(Some(&n.to_string())), Ok(n));
+        }
+        for bad in ["", "+240", "0240", " 240", "239", "3601", "300s", "99999999999999999999"] {
+            assert!(seconds(Some(bad)).is_err());
+        }
+        let rate = Some(64 * 1024 * 1024);
+        assert!(!fits_window(MAX_BYTES, rate, 240));
+        assert!(fits_window(MAX_BYTES, rate, 3600));
+        assert!(fits_window(240 * 1024, Some(1024), 240));
+        assert!(!fits_window(240 * 1024 + 1, Some(1024), 240));
+        assert!(!fits_window(1, Some(0), 3600));
+        assert!(fits_window(MAX_BYTES, Some(u64::MAX), 240));
+        assert!(!fits_window(MAX_BYTES + 1, None, 3600));
     }
 
     #[cfg(unix)]
@@ -234,6 +290,11 @@ mod tests {
         assert_eq!(snap.sha256, crate::agent_protocol::hex_sha(&data));
         assert!(Snapshot::read(a.clone(), Some(1), &limits, None, || false).is_err());
         assert!(Snapshot::read(a.clone(), None, &limits, None, || true).is_err());
+        let calls = std::cell::Cell::new(0);
+        assert!(Snapshot::read(a.clone(), None, &limits, None, || {
+            calls.set(calls.get() + 1);
+            calls.get() == 4 // cancellation immediately after the final short block
+        }).is_err());
         fs::rename(&a, &b).unwrap();
         symlink(&b, &a).unwrap();
         assert!(read().is_err());

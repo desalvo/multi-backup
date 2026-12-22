@@ -38,10 +38,13 @@ export MB_AGENT_TEST_BIN
 cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-agent
 export MB_AGENT_CLI="$PWD/rust/target/debug/multi-backup-agent"
 test -x "$MB_AGENT_CLI"
+export MULTI_BACKUP_AGENT_RECONCILE_MAX_SECONDS=900
 cargo test --locked --manifest-path rust-server/Cargo.toml loopback_https_receipts_and_recovery \
   -- --ignored --test-threads=1 --nocapture | tee "$root/results.log"
 grep -Fxq 'HTTPS_COMPARE=lost MATCH=true BOTH_RETAINED=true' "$root/results.log"
 grep -Fxq 'HTTPS_COMPARE=lost_push MATCH=true BOTH_RETAINED=true' "$root/results.log"
 grep -Fxq 'HTTPS_COMPARE=check_remote MATCH=false BOTH_RETAINED=true' "$root/results.log"
 grep -Fxq 'HTTPS_COMPARE=during_lease MATCH=false BOTH_RETAINED=true' "$root/results.log"
-grep -Fxq 'MB_AGENT_TLS_PG16_PASS=27' "$root/results.log"
+grep -Fxq 'HTTPS_COMPARE=check_extended MATCH=true BOTH_RETAINED=true' "$root/results.log"
+grep -Fxq 'HTTPS_COMPARE=check_ceiling MATCH=false BOTH_RETAINED=true' "$root/results.log"
+grep -Fxq 'MB_AGENT_TLS_PG16_PASS=29' "$root/results.log"
