@@ -14,7 +14,9 @@
     "status": "blocked",
     "evidence": [
       "https://github.com/desalvo/multi-backup/actions/runs/51194454980",
-      "https://github.com/desalvo/multi-backup/actions/runs/51194454970"
+      "https://github.com/desalvo/multi-backup/actions/runs/51194454970",
+      "docs/AGID_SECURE_DEVELOPMENT.md",
+      "docs/SECURITY_CREDENTIALS_AND_RISK.md"
     ]
   },
   {
@@ -29,9 +31,10 @@
   {
     "id": "MB-04",
     "status": "in_progress",
-    "title": "Verify signed catalog/package matrix. Retain independent review of durable sequence state, rollback, UI and worker isolation.",
+    "title": "Catalog and native package matrix passed. Pending durable sequence state, rollback, UI and worker isolation review.",
     "evidence": [
-      "docs/RC_RECOVERY_CATALOG_R578.md"
+      "docs/RC_RECOVERY_CATALOG_R578.md",
+      "https://github.com/desalvo/multi-backup/actions/runs/51195751436"
     ]
   }
 ]

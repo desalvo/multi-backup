@@ -24,3 +24,16 @@ Exact account, folder, version and role-specific token file; readback and indepe
 
 ### r347 — scoped service principals / identità per servizio
 Signed GitHub operations scope explicit token to isolated child environment, pin account/repository and LFS endpoint; Kubernetes signed restore verifies the new UID and sanitized Service spec independently; WORM signed writer/recovery roles use explicit protected credentials, no private age identity in writer and independent full versioned receipt on recovery. Native provider signed acceptance and independent assurance remain pending. IT: nessuna attestazione di immunità ransomware o conformità completa, nessun bypass del gate AgID.
+
+### r580 · Independent review index / Indice per la revisione indipendente
+
+From a clean checkout of the exact source under review, run
+
+```sh
+python3 scripts/ci/agid-review-index.py --commit "$(git rev-parse HEAD)" --output review-index.json
+python3 scripts/ci/check-agid-security.py --source-digest
+```
+
+Compare the digest to source_sha256 in the index. Use the commit and blob IDs for the proposed evidence of each control. Only tracked candidates are listed. The index omits source text, findings, reviewer names, record contents and rationales. The command refuses an unexpected commit, changes to tracked files or staging, untracked candidates, excluded review records and duplicate paths within a control. Use a fresh output name. The CI retains only the index from this step. Treat the index as a navigation aid and verify against the exact repository revision. Approval, clause mapping and evaluation of the underlying evidence remain the independent reviewer's responsibility. Publication still requires the separate mandatory checks. Never attach confidential scanner results.
+
+Da una copia pulita del commit da esaminare, eseguire i comandi sopra e confrontare il secondo risultato con source_sha256. Usare commit e identificatori Git dei file per verificare le evidenze proposte per ciascun controllo. L’indice esclude contenuti, rilievi, nomi, motivazioni e verbali. Il comando rifiuta commit inattesi, modifiche locali ai file tracciati o all’indice Git, candidati esterni, verbali esclusi e duplicati per controllo. Scegliere un nome di uscita nuovo. In CI viene conservato soltanto l’indice di questo passaggio. Il revisore indipendente verifica le evidenze, associa i requisiti puntuali e valuta ogni controllo. Restano obbligatorie le verifiche di pubblicazione. Non allegare rapporti riservati.

@@ -102,7 +102,10 @@
         "scripts/ci/requalify-expansion.py",
         "tests/test_expansion_requalification.py",
         "rust/tests/dynamic_plugins.rs",
-        "docs/RC_GCS_MATRIX_DESKTOP_PROBE_R559.md"
+        "docs/RC_GCS_MATRIX_DESKTOP_PROBE_R559.md",
+        "scripts/ci/agid-review-index.py",
+        "tests/test_agid_review_index.py",
+        "docs/AGID_SECURE_DEVELOPMENT.md"
       ],
       "review": null
     },
@@ -188,7 +191,11 @@
         "docs/RC_RECOVERY_CATALOG_R578.md",
         "rust/src/bin/multi-backup-plugin-catalog.rs",
         "scripts/ci/signed-candidate-packages.py",
-        "tests/test_signed_catalog_matrix.py"
+        "tests/test_signed_catalog_matrix.py",
+        "scripts/security-review-local.sh",
+        "scripts/ci/check-review-history.sh",
+        "tests/test_review_history.py",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md"
       ],
       "review": null
     },
@@ -219,7 +226,11 @@
         "docs/RC_DEPENDENCY_ADOPTION_R563.md",
         "docs/RC_DEPENDENCY_ADOPTION_R563.json",
         "scripts/ci/check-r563-dependency-adoption.py",
-        ".github/workflows/native-adopted-installer-qualification.yml"
+        ".github/workflows/native-adopted-installer-qualification.yml",
+        "scripts/security-review-local.sh",
+        "scripts/ci/check-review-history.sh",
+        "tests/test_review_history.py",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md"
       ],
       "review": null
     },
@@ -275,7 +286,10 @@
         ".github/workflows/expansion-requalification.yml",
         "docs/RC_EXPANSION_AUDIT_R577.md",
         "scripts/ci/signed-candidate-packages.py",
-        "tests/test_signed_catalog_matrix.py"
+        "tests/test_signed_catalog_matrix.py",
+        "scripts/ci/agid-review-index.py",
+        "tests/test_agid_review_index.py",
+        "docs/AGID_SECURE_DEVELOPMENT.md"
       ],
       "review": null
     },
@@ -564,7 +578,11 @@
         "docs/RC_DEPENDENCY_ADOPTION_R563.md",
         "docs/RC_DEPENDENCY_ADOPTION_R563.json",
         "scripts/ci/check-r563-dependency-adoption.py",
-        ".github/workflows/native-adopted-installer-qualification.yml"
+        ".github/workflows/native-adopted-installer-qualification.yml",
+        "scripts/security-review-local.sh",
+        "scripts/ci/check-review-history.sh",
+        "tests/test_review_history.py",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md"
       ],
       "review": null
     },
@@ -799,7 +817,10 @@
         "docs/RC_DEPENDENCY_ADOPTION_R563.md",
         "docs/RC_DEPENDENCY_ADOPTION_R563.json",
         "scripts/ci/check-r563-dependency-adoption.py",
-        ".github/workflows/native-adopted-installer-qualification.yml"
+        ".github/workflows/native-adopted-installer-qualification.yml",
+        "scripts/ci/agid-review-index.py",
+        "tests/test_agid_review_index.py",
+        "docs/AGID_SECURE_DEVELOPMENT.md"
       ],
       "review": null
     },
@@ -1161,7 +1182,10 @@
         ".github/workflows/expansion-requalification.yml",
         "docs/RC_EXPANSION_AUDIT_R577.md",
         "docs/RC_RECOVERY_CATALOG_R578.md",
-        "rust-server/src/agent_api.rs"
+        "rust-server/src/agent_api.rs",
+        "scripts/ci/agid-review-index.py",
+        "tests/test_agid_review_index.py",
+        "docs/AGID_SECURE_DEVELOPMENT.md"
       ],
       "review": null
     },

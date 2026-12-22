@@ -1,5 +1,13 @@
 # Multi Backup
 
+## Sviluppo 0.1.0 · Stato della RC
+
+Il ramo di sviluppo comprende 90 provider indipendenti candidati, per 284 ruoli. La qualifica di produzione è ancora aperta. Le note storiche qui sotto descrivono le rispettive versioni. Il [passaggio di consegne](HANDOFF.md) riporta i commit collaudati e il lavoro residuo.
+
+- **Manca la conferma di caricamento?** Sospendere il profilo e [confrontare le due copie cifrate](docs/RC_RECOVERY_CATALOG_R578.md). Conservare entrambi i file e verificare separatamente il ripristino.
+- **Per valutare un aggiornamento** usare il [controllo offline del catalogo](docs/RC_RECOVERY_CATALOG_R578.md). Verifica i metadati firmati e, facoltativamente, i pacchetti senza installarli.
+- **Prima del rilascio** consultare la [qualifica dei moduli](docs/MODULE_QUALIFICATION_IT_EN.md), i [controlli di sicurezza indipendenti](docs/AGID_SECURE_DEVELOPMENT.md) e la [politica di rilascio](docs/RELEASE_QUALIFICATION_POLICY.md).
+
 ## r218 — Cloud Drive, iCloud B-In/B-Out e applicazioni mobili
 
 **RC0 r217 installabile, CI verde:** [full CI #44246558178](https://github.com/desalvo/multi-backup/actions/runs/44246558178), SHA b085abc. Collaudati i quattro installer nativi, CephFS/RBD e tutti i gate richiesti; bundle CI RC0 non firmato, non ancora stable pubblica.

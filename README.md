@@ -1,5 +1,13 @@
 # Multi Backup
 
+## 0.1.0 development · RC status
+
+The working branch has 90 independent provider candidates covering 284 roles. Production qualification is still open. Previous release notes below describe their original builds. The current [handoff](HANDOFF.md) tracks tested commits and outstanding work.
+
+- **Missing upload confirmation?** Pause the affected profile and [compare the two encrypted copies](docs/RC_RECOVERY_CATALOG_R578.md). Keep both files and verify recovery separately.
+- **Review a plugin update** with the [offline catalog inspector](docs/RC_RECOVERY_CATALOG_R578.md). It checks signed metadata and optional package bytes without installing anything.
+- **Before release**, review [module qualification](docs/MODULE_QUALIFICATION_IT_EN.md), [independent security controls](docs/AGID_SECURE_DEVELOPMENT.md) and [release policy](docs/RELEASE_QUALIFICATION_POLICY.md).
+
 **Future roadmap:** 90 current RC-scope providers, 70 additional planned providers (160 target total) and 11 shared capabilities. See [approved post-RC roadmap](docs/POST_RC_EXPANSION_ROADMAP.md). Planned providers are not available or qualified.
 
 ## r218 — Cloud Drive, iCloud B-In/B-Out and native mobile server consoles

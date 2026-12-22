@@ -6,6 +6,7 @@ if [[ -n "${CI:-}" || -n "${GITHUB_ACTIONS:-}" ]]; then
   echo "Run on an owner-controlled workstation only." >&2; exit 2
 fi
 root=$(git rev-parse --show-toplevel)
+bash "$root/scripts/ci/check-review-history.sh"
 dir=$(mktemp -d "${HOME}/multi-backup-security.XXXXXXXX")
 chmod 700 "$dir"
 image=ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
@@ -18,7 +19,7 @@ docker run --rm --network none --read-only --cap-drop ALL \
   --report-path /report/findings.json /repo >"$dir/scanner.log" 2>&1 || rc=$?
 chmod 600 "$dir"/* 2>/dev/null || true
 case "$rc" in
-  0) echo "No findings." ;;
+  0) echo "No findings in the locally available history." ;;
   23) echo "Potential exposures: inspect the redacted report locally, rotate/revoke real credentials, verify synthetic fixtures individually." ;;
   *) echo "Scanner failed; coverage incomplete." ;;
 esac

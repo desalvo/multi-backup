@@ -1915,3 +1915,11 @@ r579 extends native signed-package tests with offline catalog inspection. All 21
 r578 at 2a34eb16 passed Rust (378 core, 68 server), live PG16 with 29 HTTPS cases, signed AFS, OIDC, Linux age, documentation (8 PDFs), trigger policy, AgID contract and expansion audit. Linux and Windows portability passed on both architectures. macOS and installer workflows still pending at checkpoint. New package matrix pending.
 
 See docs/RC_RECOVERY_CATALOG_R578.md. Verified 156/156 candidate roles for 53 providers, 34 successful jobs across 22 runs and artifact 17605616286 (SHA-256 cd5da66755eacc4bcf40abd709ccff9fef72c1e6d02828180cce5dfd684fd1a9). Preserve historical scope. Local release policy check passed. The strict AgID gate remains blocked. Never post results of the owner-only historical scan. No automatic qualification or publication.
+
+## r580 · Independent security review preparation
+
+r580 prepares the source-bound independent review index and rejects incomplete histories before the private owner scan. All 21 draft PRs closed after review, no branch deletion or main merge. No RC or production release.
+
+r579 passed 13 signed package jobs, documentation, trigger policy and AgID contract. 180 real Linux installs and catalog checks, 720 catalog denials, 568 negative worker dispatches. r578 passed core/server, 29 HTTPS cases, 156/156 expansion evidence checks and Ubuntu DEB recovery. Native portability passed on Linux and Windows on both architectures and macOS Intel. Check outstanding macOS ARM64 and native installer jobs on r578. r580 local policy checks and 16 tests passed. Check remote CI on the checkpoint itself.
+
+Verified r579 matrix archive 17605172532 against its GitHub SHA-256 cda251db2547ec984ef5ecb0395711d277535f3f7b11106d06d24db2477d7d1c and all 90 provider role sets per Linux target. Ephemeral signer, no promotion. Preserve the private review boundary for issue #58. The new Git preflight uses isolated synthetic test histories. Only the owner runs the confidential scan. The index supplies reviewed-source identifiers for independent assessment without assigning any approvals. The production gate still requires 18 independent control decisions. See docs/AGID_SECURE_DEVELOPMENT.md and docs/SECURITY_CREDENTIALS_AND_RISK.md.
