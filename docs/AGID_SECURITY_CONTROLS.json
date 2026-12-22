@@ -206,6 +206,10 @@
       "it": "Vulnerabilità, patch, disclosure e fine supporto",
       "status": "pending_review",
       "existing_evidence_candidates": [
+        "requirements.txt",
+        "requirements-docs.txt",
+        ".github/workflows/weekly-security.yml",
+        ".github/workflows/operational-documentation.yml",
         "docs/SECURITY.md",
         "scripts/ci/probe-eframe-migration.py",
         "tests/test_eframe_migration_probe.py",
@@ -690,6 +694,8 @@
       "it": "File, archivi, staging sicuro e protezione race condition",
       "status": "pending_review",
       "existing_evidence_candidates": [
+        "scripts/build-publications.py",
+        "scripts/ci/test-publication-cover.py",
         "rust/src/archive.rs",
         "rust/src/protected_config.rs",
         "rust/src/iscsi_snapshot.rs",

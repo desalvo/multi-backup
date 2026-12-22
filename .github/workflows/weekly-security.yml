@@ -12,6 +12,8 @@ on:
       - 'tests/test_confidential_artifacts.py'
       - 'docs/SECURITY_CREDENTIALS_AND_RISK.md'
       - '.github/dependabot.yml'
+      - 'requirements.txt'
+      - 'requirements-docs.txt'
       - '.gitleaksignore'
       - 'scripts/security-review-local.sh'
       - 'scripts/ci/summarize-rust-audit.py'

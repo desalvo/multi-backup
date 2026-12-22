@@ -323,11 +323,14 @@ def prepend_cover(document: Book, output: Path) -> None:
     writer.append(PdfReader(str(output)))
     writer.add_metadata({'/Title':f'Multi Backup {document.kind} {document.lang}',
                          '/Author':'Multi Backup Project'})
-    temp=output.with_name(output.stem+'.partial.pdf')
+    stream = tempfile.NamedTemporaryFile(
+        dir=output.parent, prefix='.cover-', suffix='.pdf', delete=False
+    )
+    temp = Path(stream.name)
     try:
-        with temp.open('wb') as file:
-            writer.write(file)
-        os.replace(temp,output)
+        with stream:
+            writer.write(stream)
+        os.replace(temp, output)
     finally:
         temp.unlink(missing_ok=True)
 

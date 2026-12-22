@@ -69,8 +69,10 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends fonts-dejavu-core poppler-utils libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libxkbcommon-x11-dev libasound2-dev libgl1-mesa-dri xvfb xauth imagemagick x11-utils libwayland-dev libgl1-mesa-dev libx11-dev libxi-dev
           python3 -m venv .docs-venv
-          .docs-venv/bin/pip install --disable-pip-version-check 'reportlab>=4.2,<5' 'Pillow>=13,<14' 'playwright>=1.55,<2' 'pymupdf>=1.24,<2'
+          .docs-venv/bin/pip install --disable-pip-version-check -r requirements-docs.txt 'playwright>=1.55,<2' 'pymupdf>=1.24,<2'
           timeout 180 .docs-venv/bin/python -m playwright install --only-shell chromium
+      - name: Test PDF cover assembly and interrupted writes
+        run: .docs-venv/bin/python scripts/ci/test-publication-cover.py -v
       - name: Verify future roadmap isolation and provenance footer
         run: |
           python3 -m unittest discover -s tests -p test_post_rc_roadmap.py -v

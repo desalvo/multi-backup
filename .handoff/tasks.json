@@ -10,13 +10,15 @@
   },
   {
     "id": "MB-02",
-    "title": "Owner-only Gitleaks review (#58), 18 independent AgID reviews, exact operational role and release gates remain.",
+    "title": "Resolve remaining Python audit counts, private owner history review (#58), 18 independent AgID reviews, exact operational role and release gates.",
     "status": "blocked",
     "evidence": [
       "https://github.com/desalvo/multi-backup/actions/runs/51194454980",
       "https://github.com/desalvo/multi-backup/actions/runs/51194454970",
       "docs/AGID_SECURE_DEVELOPMENT.md",
-      "docs/SECURITY_CREDENTIALS_AND_RISK.md"
+      "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+      "https://github.com/desalvo/multi-backup/actions/runs/51197064262",
+      "https://github.com/desalvo/multi-backup/actions/runs/51197064017"
     ]
   },
   {
