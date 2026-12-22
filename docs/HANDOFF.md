@@ -1907,3 +1907,11 @@ r578 adds bounded signed comparison windows, offline signed plugin catalog and p
 4babf94c documentation passed, production skipped. Local structural checks and four AgID contract tests passed. Rust, six native targets, extended TLS/PG16 and provider evidence pending on the new commit.
 
 Review at docs/RC_RECOVERY_CATALOG_R578.md. 19 draft PRs closed as superseded or consolidated. Verify #78 and #83 after porting selected changes. No branch deletion, merge into main, tag, deployment or release. Review the 12 publication paths on main before any integration. Keep the owner-only historical scan private.
+
+## r579 · 2026-12-22
+
+r579 extends native signed-package tests with offline catalog inspection. All 21 historical drafts closed after review, no branches removed. Main and releases unchanged.
+
+r578 at 2a34eb16 passed Rust (378 core, 68 server), live PG16 with 29 HTTPS cases, signed AFS, OIDC, Linux age, documentation (8 PDFs), trigger policy, AgID contract and expansion audit. Linux and Windows portability passed on both architectures. macOS and installer workflows still pending at checkpoint. New package matrix pending.
+
+See docs/RC_RECOVERY_CATALOG_R578.md. Verified 156/156 candidate roles for 53 providers, 34 successful jobs across 22 runs and artifact 17605616286 (SHA-256 cd5da66755eacc4bcf40abd709ccff9fef72c1e6d02828180cce5dfd684fd1a9). Preserve historical scope. Local release policy check passed. The strict AgID gate remains blocked. Never post results of the owner-only historical scan. No automatic qualification or publication.

@@ -5,6 +5,8 @@ Only disposable hosted fixtures; reports are CI evidence, not release approvals.
 No task payloads, private signing key or installable binaries leave this lab.
 """
 import argparse
+import base64
+import time
 import hashlib
 import json
 import os
@@ -33,6 +35,9 @@ def scheduler_roles(name, roles):
 def approval_roles(name, roles):
     return list(roles) + [r + "-isolated" for r in local_roles(name, roles)]
 CHECKS = [
+    "offline_catalog_matches_installed_and_signed_package",
+    "wrong_sequence_and_wrong_catalog_pin_denied",
+    "revoked_package_and_changed_envelope_denied",
     "untrusted_signature_denied",
     "unapproved_digest_denied",
     "modified_binary_denied",
@@ -191,6 +196,66 @@ def local_routing(name, roles, sha, work, installed, pol, host, cli, policy):
             "missing_capability_launches": 0}
 
 
+def review_catalog(work, installed, policy_path, policy, key, folder, inspector):
+    """Test the actual offline reader on the exact bytes installed by the broker."""
+    manifest = json.loads((folder / "manifest.json").read_bytes())
+    name = manifest["id"]
+    package = {"schema": 1}
+    for label, file in (("manifest", "manifest.json"), ("signature", "manifest.sig"),
+                        ("library", "plugin.so")):
+        package[label] = base64.b64encode((folder / file).read_bytes()).decode("ascii")
+    blob = work / "envelope.json"
+    write_json(blob, package)
+    package_hash = digest(blob)
+    target = work / ("mbp-" + package_hash + ".json")
+    blob.rename(target)
+    release = {k: v for k, v in manifest.items() if k != "library"}
+    release.update(core_min="0.1.0", core_max_exclusive="0.2.0", channel="stable",
+                   signer=policy["approved"][name]["signer"], package_sha256=package_hash,
+                   package_bytes=target.stat().st_size)
+    now = int(time.time())
+    source = work / "payload.json"
+    write_json(source, {"schema": 1, "sequence": 7, "issued_at": now,
+                        "expires_at": now + 600, "releases": [release]})
+    signature = run(["openssl", "pkeyutl", "-sign", "-inkey", key, "-rawin", "-in", source])
+    catalog = work / "catalog.json"
+    write_json(catalog, {"payload": source.read_text(encoding="utf-8"), "signature": signature.hex()})
+    config = work / "inspect.json"
+    request = {"policy": str(policy_path), "modules": str(installed), "packages": str(work),
+               "catalog": str(catalog), "catalog_sha256": digest(catalog),
+               "sequence": 7, "channel": "stable"}
+    cmd = [inspector, config]
+    write_json(config, request)
+    report = json.loads(run(cmd))
+    expected = {"sequence": 7, "read_only": True, "installation_authorized": False,
+                "packages_checked": 1, "offers": [{"release": release, "status": "current",
+                                                    "installed_version": manifest["version"]}]}
+    require(report == expected, "Signed catalog does not match installed module")
+    def reject():
+        result = subprocess.run(cmd, cwd=ROOT, timeout=60, capture_output=True, check=False)
+        require(result.returncode == 1 and not result.stdout and
+                result.stderr.strip() == b"Offline catalog verification failed",
+                "Catalog denial missing, crashed or disclosed details")
+    write_json(config, {**request, "sequence": 8})
+    reject()
+    wrong = "1" * 64 if request["catalog_sha256"] != "1" * 64 else "2" * 64
+    write_json(config, {**request, "catalog_sha256": wrong})
+    reject()
+    write_json(config, request)
+    # A separate policy fixture leaves the installed policy untouched.
+    denied = work / "revoked-policy.json"
+    write_json(denied, {**policy, "revoked_digests": [package_hash]})
+    write_json(config, {**request, "policy": str(denied)})
+    reject()
+    write_json(config, request)
+    with target.open("ab") as stream:
+        stream.write(b" ")
+    reject()
+    require(digest(installed / name / "plugin.so") == manifest["sha256"]
+            and digest(catalog) == request["catalog_sha256"], "Review modified trusted inputs")
+    return {"catalog_sha256": request["catalog_sha256"], "package_sha256": package_hash}
+
+
 def candidate(name, roles, arch, base, cli, host, scheduler, key, pub):
     work = base / name
     work.mkdir(mode=0o700)
@@ -267,6 +332,9 @@ def candidate(name, roles, arch, base, cli, host, scheduler, key, pub):
         require(dst.is_file() and not dst.is_symlink() and digest(src) == digest(dst),
                 "Installed bytes differ from package")
         require(dst.stat().st_mode & 0o077 == 0, "Installed package permissions unsafe")
+    reviewed = review_catalog(work, installed, pol, policy, key, folder,
+                              cli.with_name("multi-backup-plugin-catalog"))
+    require(digest(pol) == policy_sha, "Review changed trust policy")
     run(install, denial=True)
     require(digest(installed / name / "plugin.so") == sha, "Duplicate changed installed bytes")
     run(remove, denial=True)
@@ -283,7 +351,7 @@ def candidate(name, roles, arch, base, cli, host, scheduler, key, pub):
     require(receipt == {"id": name, "operation": "remove", "old_digest": sha,
                         "new_digest": None, "requires_rescan": True}, "Unexpected removal receipt")
     require(not (installed / name).exists(), "Revoked package still installed")
-    result = {"id": name, "roles": roles, "arch": arch, "os": "linux", "abi": 1,
+    result = {**reviewed, "id": name, "roles": roles, "arch": arch, "os": "linux", "abi": 1,
               "module_sha256": sha, "manifest_sha256": digest(mf), "signer_sha256": signer,
               "checks": CHECKS, "negative_routing": route, "negative_local_routing": local,
               "revoked_worker_launches": revoked["actual_worker_launches"]}
@@ -302,7 +370,7 @@ def build_shard(args, rows, meta):
                     "rust/Cargo.toml", *packages], cwd=ROOT, check=True, timeout=1800)
     subprocess.run(["cargo", "build", "--locked", "--manifest-path", "rust/Cargo.toml",
                     "--bin", "multi-backup-native", "--bin", "multi-backup-plugin-host",
-                    "--bin", "multi-backup-signed-scheduler"],
+                    "--bin", "multi-backup-signed-scheduler", "--bin", "multi-backup-plugin-catalog"],
                    cwd=ROOT, check=True, timeout=900)
     cli = ROOT / "rust/target/debug/multi-backup-native"
     host = ROOT / "rust/target/debug/multi-backup-plugin-host"
@@ -325,6 +393,16 @@ def build_shard(args, rows, meta):
     require(not report.exists(), "Report already exists")
     write_json(report, {**meta, "schema": 3, "arch": args.arch,
                         "shard": args.shard, "providers": results})
+
+
+def validate_catalog_pins(reports):
+    # Each descriptor contains a unique (provider, native target) and each
+    # package a signed, target-specific manifest. Pins cannot be shared.
+    for field in ("catalog_sha256", "package_sha256"):
+        values = [row.get(field) for row in reports]
+        require(all(isinstance(value, str) and HEX.fullmatch(value) for value in values),
+                "Missing catalog or package digest")
+        require(len(set(values)) == len(reports), "Reused catalog or package digest")
 
 
 def aggregate(args, rows, meta):
@@ -364,7 +442,10 @@ def aggregate(args, rows, meta):
             reports.append(r)
     require(seen == {(a, p) for a in ("x86_64", "aarch64") for p in rows}, "Missing provider package")
     args.output.mkdir(parents=True, exist_ok=True)
+    validate_catalog_pins(reports)
     write_json(args.output / "candidate-package-matrix.json", {**meta, "schema": 3,
+               "catalog_packages_checked": len(reports),
+               "catalog_negative_checks": 4 * len(reports),
                "providers_per_arch": 90, "admitted_roles_per_arch": 284,
                "scheduled_roles_per_arch": sum(len(scheduler_roles(n, r)) for n, r in rows.items()),
                "local_only_roles_per_arch": sum(len(local_roles(n, r)) for n, r in rows.items()),
@@ -372,6 +453,7 @@ def aggregate(args, rows, meta):
                "negative_local_dispatches": 2 * sum(len(local_roles(n, r)) for n, r in rows.items()),
                "negative_worker_dispatches": 2 * sum(map(len, rows.values())),
                "production_qualified": False, "providers": reports})
+    print("PASS 180 exact catalogs and 720 offline rejection cases")
     print("PASS 180/180 independently installed signed candidate packages; not production signing")
     print("PASS 560 scheduler + 8 isolated local exact native negative dispatches; all pre-admission denial/no-retry checks")
 

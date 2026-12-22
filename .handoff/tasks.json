@@ -1,24 +1,35 @@
 [
   {
     "id": "MB-01",
-    "title": "Test long reads, cancellation and authorization changes. Non-Unix comparison still requires a native identity and ACL implementation.",
+    "title": "Extended comparison passed positive and negative PG/TLS fixtures. Measure long reads and review non-Unix file identity and ACLs.",
     "status": "in_progress",
     "evidence": [
-      "docs/RC_RECOVERY_CATALOG_R578.md"
+      "docs/RC_RECOVERY_CATALOG_R578.md",
+      "https://github.com/desalvo/multi-backup/actions/runs/51194454836"
     ]
   },
   {
     "id": "MB-02",
-    "title": "Recheck expansion evidence, owner-only historical Gitleaks review, 18 independent AgID controls, operational role and release gates.",
+    "title": "Owner-only Gitleaks review (#58), 18 independent AgID reviews, exact operational role and release gates remain.",
     "status": "blocked",
     "evidence": [
-      "docs/RC_EXPANSION_AUDIT_R577.md"
+      "https://github.com/desalvo/multi-backup/actions/runs/51194454980",
+      "https://github.com/desalvo/multi-backup/actions/runs/51194454970"
     ]
   },
   {
     "id": "MB-03",
+    "status": "done",
+    "title": "Review and consolidate historical drafts. The parallel runtime was deliberately excluded and follow-up scope moved to MB-04.",
+    "evidence": [
+      "docs/RC_RECOVERY_CATALOG_R578.md",
+      "https://github.com/desalvo/multi-backup/pulls"
+    ]
+  },
+  {
+    "id": "MB-04",
     "status": "in_progress",
-    "title": "Resolve superseded drafts and review signed catalog continuity, durable sequence storage, rollback, UI and isolation without importing legacy execution.",
+    "title": "Verify signed catalog/package matrix. Retain independent review of durable sequence state, rollback, UI and worker isolation.",
     "evidence": [
       "docs/RC_RECOVERY_CATALOG_R578.md"
     ]

@@ -186,7 +186,9 @@
         ".github/workflows/expansion-requalification.yml",
         "docs/RC_EXPANSION_AUDIT_R577.md",
         "docs/RC_RECOVERY_CATALOG_R578.md",
-        "rust/src/bin/multi-backup-plugin-catalog.rs"
+        "rust/src/bin/multi-backup-plugin-catalog.rs",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_signed_catalog_matrix.py"
       ],
       "review": null
     },
@@ -271,7 +273,9 @@
         "scripts/ci/requalify-expansion.py",
         "tests/test_expansion_requalification.py",
         ".github/workflows/expansion-requalification.yml",
-        "docs/RC_EXPANSION_AUDIT_R577.md"
+        "docs/RC_EXPANSION_AUDIT_R577.md",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_signed_catalog_matrix.py"
       ],
       "review": null
     },
@@ -1050,7 +1054,9 @@
         "tests/test_macos_helpers.py",
         ".github/workflows/native-installers-r217.yml",
         "docs/RC_RECOVERY_CATALOG_R578.md",
-        "rust/src/bin/multi-backup-plugin-catalog.rs"
+        "rust/src/bin/multi-backup-plugin-catalog.rs",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_signed_catalog_matrix.py"
       ],
       "review": null
     },

@@ -71,3 +71,9 @@ GitHub baseline [4babf94c](https://github.com/desalvo/multi-backup/commit/4babf9
 | #83 | Port the outstanding six-target age prerequisite change from dd908a42e, with current tool pin, path filters and agent/catalog checks. |
 
 Le bozze storiche restano disponibili nei rispettivi rami. La chiusura non certifica equivalenza o fusione. Il lavoro residuo sui plugin comprende stato persistente, ripristino della versione, interfaccia e isolamento. Prima di integrare il ramo corrente preservare manuali e attestazioni su main.
+
+## r579 · Linux package matrix / Matrice dei pacchetti Linux
+
+For each of 90 providers on x86-64 and ARM64, the hosted lab uses an ephemeral signer and the actual installed library. It checks the signed offer, manifest, native bytes and current version. Four refusals per package cover a mismatched sequence, wrong catalog pin, revoked package and modified envelope. The expected refusal requires exit 1, empty stdout and the generic error. The aggregator rejects missing, malformed or reused pins. Only checks and digests enter the reports. No private keys, signed packages or module binaries are uploaded. Operational restore and independent review remain separate.
+
+Per ciascuno dei 90 provider su x86-64 e ARM64, la CI usa una chiave temporanea e la libreria effettivamente installata. Controlla offerta firmata, manifesto, contenuto nativo e versione. Per ogni pacchetto verifica quattro rifiuti con sequenza errata, impronta errata, pacchetto revocato e contenuto alterato. Sono richiesti codice 1, uscita standard vuota e messaggio generico. L’aggregazione respinge impronte mancanti, malformate o riutilizzate. I rapporti contengono solo verifiche e impronte. Le prove operative di ripristino e la revisione indipendente restano separate.

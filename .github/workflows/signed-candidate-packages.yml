@@ -6,6 +6,9 @@ on:
       - "rust/plugins/**"
       - "rust/src/dynamic_plugins.rs"
       - "rust/src/bin/multi-backup-plugin-host.rs"
+      - "rust/src/bin/multi-backup-plugin-catalog.rs"
+      - "rust/src/protected_config.rs"
+      - "tests/test_signed_catalog_matrix.py"
       - "rust/src/signed_scheduler.rs"
       - "rust/src/bin/multi-backup-signed-scheduler.rs"
       - "rust/src/bin/multi-backup-native.rs"
@@ -58,6 +61,7 @@ jobs:
         with:
           pattern: candidate-package-*
           path: candidate-shards
+      - run: python3 -m unittest discover -s tests -p test_signed_catalog_matrix.py -v
       - run: python3 scripts/ci/signed-candidate-packages.py --input candidate-shards --output candidate-matrix
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
