@@ -6,6 +6,7 @@ ARG GITHUB_REF=refs/heads/local
 ENV GITHUB_SHA=${GITHUB_SHA} GITHUB_REF=${GITHUB_REF}
 COPY rust/ rust/
 COPY rust-server/ rust-server/
+COPY packaging/linux/age-helper/age-sigsum-key.pub packaging/linux/age-helper/age-sigsum-key.pub
 RUN cargo build --locked --manifest-path rust-server/Cargo.toml --release
 
 # Optional LXC appliance build; not part of the OCI runtime image.

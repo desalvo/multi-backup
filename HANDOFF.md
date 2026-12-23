@@ -4,11 +4,11 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [73a0a42735f123e998974b437bcbeb13a0bc6bce](https://github.com/desalvo/multi-backup/commit/73a0a42735f123e998974b437bcbeb13a0bc6bce).
+Baseline source commit: [f097e608bed79578af663f63fe3f442d785bf596](https://github.com/desalvo/multi-backup/commit/f097e608bed79578af663f63fe3f442d785bf596).
 
-r599 requires overlapping voter observations and checks configured synchrony, distinct TLS senders and WAL replay. Disposable jobs exercise replica loss, stalled replay, rolling cohorts, Patroni faults and Kubernetes recovery.
+r600 supplies the missing public age key in the build stage and adds encrypted Patroni and signed Kubernetes restore to isolated acceptance.
 
-r598 passed all ten workflows including six native targets, four installer builds, 14 database checks and 34 live HTTPS tests. Local r599 passed 46 core cluster tests and 64 server tests. Verify the hosted jobs separately.
+r599 passed Rust including the live PG16 fault and replacement checks, signed 5/7 cohorts and both Patroni fault jobs. The Kubernetes build failed before startup. Verify the corrected build and the two additional restore jobs.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
@@ -33,7 +33,7 @@ r598 passed all ten workflows including six native targets, four installer build
 - **MB-02** (blocked) Recheck MB-58 on 2026-12-30 before the Pillow exception expires on 2027-01-06 UTC. Complete the 18 independent AgID control reviews and the remaining release gates.
 - **MB-03** (done) Review and consolidate historical drafts. The parallel runtime was deliberately excluded and follow-up scope moved to MB-04.
 - **MB-04** (in_progress) Prioritize positive provider acceptance for the 90 experimental roles and worker isolation. Revalidate or downgrade records before changing pinned source.
-- **MB-05** (in_progress) Check hosted failures and recovery. Keep VM evidence separate from the independent three-host power drill and external fencing.
+- **MB-05** (in_progress) Check the rebuilt Kubernetes image and isolated restore workflows. Qualify VM recovery separately from physical power isolation and external fencing.
 
 ## Continuing work / Riprendere
 Follow [AGENTS.md](AGENTS.md), [protocol](.handoff/PROTOCOL.md), [structured state](.handoff/state.json), [tasks](.handoff/tasks.json), [history](.handoff/history.jsonl) and [resume prompts](AI_RESUME_PROMPTS.md). Always inspect current GitHub branch, commit differences and exact-commit CI before edits. In ChatGPT, refresh `Multi-Backup-HANDOFF-GitHub.md` from GitHub after verification; never treat it as the source of truth. If another model cannot access ChatGPT Library, defer this refresh and report it.

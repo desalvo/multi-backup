@@ -11,7 +11,11 @@ on:
       - 'rust/src/cluster_control.rs'
       - 'rust/src/cluster_database_ha.rs'
       - 'rust-server/src/cluster_durability.rs'
-      - 'tests/kubernetes/test-kind-cluster.sh'
+      - 'tests/kubernetes/**'
+      - 'Dockerfile'
+      - 'packaging/linux/age-helper/age-sigsum-key.pub'
+      - '.github/workflows/patroni-db-real-r209.yml'
+      - '.github/workflows/signed-kubernetes-resource-live.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,6 +24,10 @@ jobs:
     uses: ./.github/workflows/patroni-etcd-real-ha-r093.yml
   network-partition:
     uses: ./.github/workflows/patroni-netns-real-ha-r149.yml
+  encrypted-patroni-restore:
+    uses: ./.github/workflows/patroni-db-real-r209.yml
+  signed-kubernetes-restore:
+    uses: ./.github/workflows/signed-kubernetes-resource-live.yml
   multi-worker:
     runs-on: ubuntu-24.04
     timeout-minutes: 50
@@ -36,7 +44,10 @@ jobs:
           docker build --build-arg GITHUB_SHA="$GITHUB_SHA" --tag multi-backup:ci-kind .
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends age
-          GOWORK=off GOSUMDB=sum.golang.org GOBIN="$RUNNER_TEMP" go install sigs.k8s.io/kind@v0.27.0
+          curl -fsSL --retry 4 -o "$RUNNER_TEMP/kind" https://kind.sigs.k8s.io/dl/v0.27.0/kind-linux-amd64
+          curl -fsSL --retry 4 -o "$RUNNER_TEMP/kind.sha256" https://github.com/kubernetes-sigs/kind/releases/download/v0.27.0/kind-linux-amd64.sha256sum
+          echo "$(awk 'NR==1 {print $1}' "$RUNNER_TEMP/kind.sha256")  $RUNNER_TEMP/kind" | sha256sum -c -
+          chmod 0755 "$RUNNER_TEMP/kind"
           "$RUNNER_TEMP/kind" version
       - name: Verify cross-pod revocation, replacement and restricted volume recovery
         shell: bash
@@ -49,6 +60,7 @@ jobs:
           "$kind" create cluster --config tests/kubernetes/kind-config.yaml --name multi-backup-ci --wait 240s
           test "$(kubectl config current-context)" = kind-multi-backup-ci
           kubectl wait --for=condition=Ready nodes --all --timeout=240s
+          test "$(kubectl get nodes --no-headers | wc -l)" -eq 3
           "$kind" load docker-image multi-backup:ci-kind --name multi-backup-ci
           bash tests/kubernetes/test-kind-cluster.sh
           bash tests/kubernetes/test-openshift-restricted-r225.sh

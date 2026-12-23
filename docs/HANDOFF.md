@@ -2137,3 +2137,17 @@ r598 passed all ten workflows including six native targets, four installer build
 Check hosted failures and recovery. Keep VM evidence separate from the independent three-host power drill and external fencing.
 
 Evidence / Evidenze · [73a0a42735f123e998974b437bcbeb13a0bc6bce](https://github.com/desalvo/multi-backup/commit/73a0a42735f123e998974b437bcbeb13a0bc6bce) · [51459340749](https://github.com/desalvo/multi-backup/actions/runs/51459340749) · [51459340766](https://github.com/desalvo/multi-backup/actions/runs/51459340766) · [51459340736](https://github.com/desalvo/multi-backup/actions/runs/51459340736) · [51459340741](https://github.com/desalvo/multi-backup/actions/runs/51459340741)
+
+## r600 — Cluster acceptance / Verifiche cluster
+
+r600 supplies the missing public age key in the build stage and adds encrypted Patroni and signed Kubernetes restore to isolated acceptance.
+
+La r600 include nella build la chiave pubblica di age mancante e aggiunge le verifiche di ripristino per Patroni e Kubernetes.
+
+[EN / IT](CLUSTER_ACCEPTANCE_R599.md)
+
+r599 passed Rust including the live PG16 fault and replacement checks, signed 5/7 cohorts and both Patroni fault jobs. The Kubernetes build failed before startup. Verify the corrected build and the two additional restore jobs.
+
+Check the rebuilt Kubernetes image and isolated restore workflows. Qualify VM recovery separately from physical power isolation and external fencing.
+
+Evidence / Evidenze · [f097e608bed79578af663f63fe3f442d785bf596](https://github.com/desalvo/multi-backup/commit/f097e608bed79578af663f63fe3f442d785bf596) · [51466144491](https://github.com/desalvo/multi-backup/actions/runs/51466144491) · [51466144715](https://github.com/desalvo/multi-backup/actions/runs/51466144715)

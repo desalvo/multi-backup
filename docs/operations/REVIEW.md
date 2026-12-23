@@ -342,3 +342,11 @@ r599 requires overlapping voter observations and checks configured synchrony, di
 La r599 verifica la finestra comune di stabilità, il quorum configurato, le repliche TLS distinte e il replay del WAL. Le nuove prove coprono guasti alle repliche, aggiornamenti, Patroni e ripristino su Kubernetes.
 
 [EN / IT](../CLUSTER_ACCEPTANCE_R599.md)
+
+## r600 — Cluster acceptance / Verifiche cluster
+
+r600 supplies the missing public age key in the build stage and adds encrypted Patroni and signed Kubernetes restore to isolated acceptance.
+
+La r600 include nella build la chiave pubblica di age mancante e aggiunge le verifiche di ripristino per Patroni e Kubernetes.
+
+[EN / IT](../CLUSTER_ACCEPTANCE_R599.md)

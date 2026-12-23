@@ -215,7 +215,10 @@
         "rust/src/cluster_control.rs",
         "scripts/ci/cluster-db-ha-live.sh",
         ".github/workflows/cluster-faults.yml",
-        "docs/CLUSTER_ACCEPTANCE_R599.md"
+        "docs/CLUSTER_ACCEPTANCE_R599.md",
+        "Dockerfile",
+        ".github/workflows/patroni-db-real-r209.yml",
+        ".github/workflows/signed-kubernetes-resource-live.yml"
       ],
       "review": null
     },
@@ -738,7 +741,10 @@
         "rust/src/cluster_control.rs",
         "scripts/ci/cluster-db-ha-live.sh",
         ".github/workflows/cluster-faults.yml",
-        "docs/CLUSTER_ACCEPTANCE_R599.md"
+        "docs/CLUSTER_ACCEPTANCE_R599.md",
+        "Dockerfile",
+        ".github/workflows/patroni-db-real-r209.yml",
+        ".github/workflows/signed-kubernetes-resource-live.yml"
       ],
       "review": null
     },
@@ -808,7 +814,10 @@
         "rust-server/src/cluster_durability.rs",
         "rust/src/cluster_control.rs",
         ".github/workflows/cluster-faults.yml",
-        "docs/CLUSTER_ACCEPTANCE_R599.md"
+        "docs/CLUSTER_ACCEPTANCE_R599.md",
+        "Dockerfile",
+        ".github/workflows/patroni-db-real-r209.yml",
+        ".github/workflows/signed-kubernetes-resource-live.yml"
       ],
       "review": null
     },
@@ -939,7 +948,10 @@
         "rust/src/cluster_control.rs",
         "scripts/ci/cluster-db-ha-live.sh",
         ".github/workflows/cluster-faults.yml",
-        "docs/CLUSTER_ACCEPTANCE_R599.md"
+        "docs/CLUSTER_ACCEPTANCE_R599.md",
+        "Dockerfile",
+        ".github/workflows/patroni-db-real-r209.yml",
+        ".github/workflows/signed-kubernetes-resource-live.yml"
       ],
       "review": null
     },
@@ -1055,7 +1067,10 @@
         ".github/workflows/r260-portability.yml",
         "rust-server/src/cluster_durability.rs",
         ".github/workflows/cluster-faults.yml",
-        "docs/CLUSTER_ACCEPTANCE_R599.md"
+        "docs/CLUSTER_ACCEPTANCE_R599.md",
+        "Dockerfile",
+        ".github/workflows/patroni-db-real-r209.yml",
+        ".github/workflows/signed-kubernetes-resource-live.yml"
       ],
       "review": null
     },
@@ -1081,7 +1096,10 @@
         "rust/src/cluster_control.rs",
         "scripts/ci/cluster-db-ha-live.sh",
         ".github/workflows/cluster-faults.yml",
-        "docs/CLUSTER_ACCEPTANCE_R599.md"
+        "docs/CLUSTER_ACCEPTANCE_R599.md",
+        "Dockerfile",
+        ".github/workflows/patroni-db-real-r209.yml",
+        ".github/workflows/signed-kubernetes-resource-live.yml"
       ],
       "review": null
     },
@@ -1291,7 +1309,10 @@
         "rust/tests/retained_copy.rs",
         "rust-server/src/cluster_durability.rs",
         ".github/workflows/cluster-faults.yml",
-        "docs/CLUSTER_ACCEPTANCE_R599.md"
+        "docs/CLUSTER_ACCEPTANCE_R599.md",
+        "Dockerfile",
+        ".github/workflows/patroni-db-real-r209.yml",
+        ".github/workflows/signed-kubernetes-resource-live.yml"
       ],
       "review": null
     },
