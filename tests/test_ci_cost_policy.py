@@ -159,6 +159,53 @@ class CostPolicyTests(unittest.TestCase):
         self.assertIn('fn signature_expiry_rollback_revocation()',shared)
         self.assertIn('fn verify_package_before_reporting_a_match()',shared)
 
+    def test_native_macos_age_tools_are_pinned_and_checked_before_path_change(self):
+        import shutil
+        import subprocess
+        import yaml
+        steps = yaml.safe_load(self.read("r260-portability.yml"))["jobs"]["native"]["steps"]
+        mac, = [s for s in steps if s.get("if") == "runner.os == 'macOS'"]
+        self.assertEqual(mac["env"]["NATIVE_ARCH"], "${{ runner.arch }}")
+        script = mac["run"]
+        self.assertNotIn("brew ", script)
+        self.assertIn('test "$(uname -m)" = "$cpu"', script)
+        self.assertIn('test "$(go env GOHOSTARCH)" = "$goarch"', script)
+        self.assertIn("GOSUMDB=sum.golang.org", script)
+        self.assertIn('mktemp -d "$RUNNER_TEMP/mb-age.', script)
+        self.assertIn("X64) cpu=x86_64; goarch=amd64", script)
+        self.assertIn("ARM64) cpu=arm64; goarch=arm64", script)
+        self.assertIn("*) exit 1", script)
+        install, = [line.split() for line in script.splitlines() if line.startswith("go install ")]
+        self.assertEqual(install, ["go", "install", "-trimpath",
+            "filippo.io/age/cmd/age@v1.4.0", "filippo.io/age/cmd/age-keygen@v1.4.0"])
+        self.assertIn('test ! -L "$bin"', script)
+        self.assertEqual(script.count("GITHUB_PATH"), 1)
+        for check in ('/usr/bin/lipo -archs', 'go version -m', '"$bin" --version', 'done'):
+            self.assertLess(script.index(check), script.index('GITHUB_PATH'))
+        if shutil.which("bash"):
+            subprocess.run(["bash", "-n"], input=script, text=True, check=True)
+
+    def test_macos_age_metadata_rejects_wrong_module_version_command_and_redirects(self):
+        import shutil
+        import subprocess
+        import yaml
+        if not shutil.which("awk"):
+            self.skipTest("Requires awk")
+        steps = yaml.safe_load(self.read("r260-portability.yml"))["jobs"]["native"]["steps"]
+        mac, = [s["run"] for s in steps if s.get("if") == "runner.os == 'macOS'"]
+        program = mac.split('awk -v cmd="filippo.io/age/cmd/$tool" ', 1)[1].split("'")[1]
+        for tool in ("age", "age-keygen"):
+            cmd = "filippo.io/age/cmd/" + tool
+            good = f"path {cmd}\nmod filippo.io/age v1.4.0 h1:fixture\n"
+            def accepts(data):
+                return subprocess.run(["awk", "-v", "cmd="+cmd, program],
+                                      input=data, text=True).returncode == 0
+            self.assertTrue(accepts(good))
+            for bad in ("", good+good, good.replace(cmd, cmd+"x"), good.replace("v1.4.0", "v1.3.2"),
+                        good.replace("mod filippo", "mod other"), good.replace("h1:", ""),
+                        good+"=> other v1.4.0\n"):
+                self.assertFalse(accepts(bad))
+
     def test_fast_component_selection(self):
         s=self.read('rust-focused.yml')
         self.assertIn('dorny/paths-filter@v3',s)

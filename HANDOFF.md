@@ -4,11 +4,11 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [29ec7b4324fdd396a847d061a42f0433480d03cb](https://github.com/desalvo/multi-backup/commit/29ec7b4324fdd396a847d061a42f0433480d03cb).
+Baseline source commit: [4c0f051335b6e863a450e41f3a0e4ccb5635affc](https://github.com/desalvo/multi-backup/commit/4c0f051335b6e863a450e41f3a0e4ccb5635affc).
 
-r593 binds each Unix recovery comparison to an open private directory and file. Both peers recheck identity and access during long reads. Five new PG16 and HTTPS cases cover unsafe locations without deleting either copy. No release or provider scope change.
+r594 builds only age and age-keygen v1.4.0 for the two macOS portability jobs. It checks the native CPU, command paths and Go module records before exposing the binaries. The six-runner matrix and separate installer verification remain in place.
 
-r592 passed all five applicable GitHub workflows. The downloaded evidence confirmed 156 roles and 180 candidate packages. Production CI was skipped. Local r593 checks passed seven focused Rust tests and 419 Python tests on each of 3.11, 3.12 and 3.13. Full Rust, long-read and r593 GitHub results pending at this checkpoint.
+r593 passed 34 PG16 and HTTPS cases, Rust core and server, OIDC, manuals, CI policy and AgID inventory. Both Linux and both Windows jobs passed. macOS was pending at inspection. Production CI was skipped. Verify all r594 native jobs on GitHub.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
@@ -27,7 +27,7 @@ r592 passed all five applicable GitHub workflows. The downloaded evidence confir
 
 ## Next steps / Prossimi passi
 
-- **MB-01** (in_progress) Verify the 34-case PG16 and HTTPS suite and the extended read. Keep non-Unix comparison disabled until handle identity, ownership, reparse points and ACL checks pass native review.
+- **MB-01** (in_progress) PG16 and HTTPS passed all 34 cases. Long local comparisons passed. Qualify Windows file handles, reparse points, owner and effective ACLs before enabling reconciliation. Validate cancellation under real slow storage.
 - **MB-02** (blocked) Recheck MB-58 on 2026-12-30 before the Pillow exception expires on 2027-01-06 UTC. Complete the 18 independent AgID control reviews and the remaining release gates.
 - **MB-03** (done) Review and consolidate historical drafts. The parallel runtime was deliberately excluded and follow-up scope moved to MB-04.
 - **MB-04** (in_progress) Prioritize positive provider acceptance for the 90 experimental roles, worker isolation and remaining cluster safety gates. Revalidate or downgrade records before changing pinned source.

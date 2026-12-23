@@ -1,9 +1,17 @@
 [
   {
     "id": "MB-01",
-    "title": "Verify the 34-case PG16 and HTTPS suite and the extended read. Keep non-Unix comparison disabled until handle identity, ownership, reparse points and ACL checks pass native review.",
+    "title": "PG16 and HTTPS passed all 34 cases. Long local comparisons passed. Qualify Windows file handles, reparse points, owner and effective ACLs before enabling reconciliation. Validate cancellation under real slow storage.",
     "status": "in_progress",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/4c0f051335b6e863a450e41f3a0e4ccb5635affc",
+      "https://github.com/desalvo/multi-backup/actions/runs/51352219385",
+      "https://github.com/desalvo/multi-backup/actions/runs/51352219548",
+      "https://github.com/desalvo/multi-backup/actions/runs/51352219495",
+      "https://github.com/desalvo/multi-backup/actions/runs/51352219497",
+      "https://github.com/desalvo/multi-backup/actions/runs/51352219508",
+      "https://github.com/desalvo/multi-backup/actions/runs/51352219552",
+      "https://github.com/desalvo/multi-backup/actions/runs/51352219338",
       "https://github.com/desalvo/multi-backup/commit/29ec7b4324fdd396a847d061a42f0433480d03cb",
       "https://github.com/desalvo/multi-backup/actions/runs/51347509687",
       "https://github.com/desalvo/multi-backup/actions/runs/51347509689",

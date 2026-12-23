@@ -304,3 +304,9 @@ Ripristinati 24 ruoli limitati a Linux x86_64 e 18 in anteprima su 18 provider. 
 r593 binds each Unix recovery comparison to an open private directory and file. Both peers recheck identity and access during long reads. Five new PG16 and HTTPS cases cover unsafe locations without deleting either copy. No release or provider scope change.
 
 Il confronto Unix mantiene aperti directory e file e ne ricontrolla identità e permessi durante la lettura. Cinque nuovi casi verificano i rifiuti lato agente e server. Entrambe le copie vanno conservate. Su Windows la funzione resta disabilitata fino alla verifica nativa delle autorizzazioni. Nessun cambiamento alle qualifiche dei provider o ai criteri di rilascio.
+
+## r594 · RC
+
+r594 builds only age and age-keygen v1.4.0 for the two macOS portability jobs. It checks the native CPU, command paths and Go module records before exposing the binaries. The six-runner matrix and separate installer verification remain in place.
+
+La r593 ha superato i 34 casi PostgreSQL e HTTPS, compresi i cinque rifiuti con conservazione di entrambe le copie. Lettura locale cifrata da 256 MiB a 1 MiB/s completata in 256,626 secondi con impronta verificata. La r594 compila soltanto i due comandi age per le prove macOS e controlla architettura e versione. Restano sei piattaforme e verifiche separate per gli installer. Il confronto su Windows rimane disabilitato.

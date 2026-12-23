@@ -31,9 +31,39 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends age
-      - name: Install real age tools (macOS)
+      - name: Build only the pinned native age test tools on macOS
         if: runner.os == 'macOS'
-        run: brew install age
+        shell: bash
+        env:
+          NATIVE_ARCH: ${{ runner.arch }}
+        run: |
+          set -euo pipefail
+          umask 077
+          case "$NATIVE_ARCH" in
+            X64) cpu=x86_64; goarch=amd64 ;;
+            ARM64) cpu=arm64; goarch=arm64 ;;
+            *) exit 1 ;;
+          esac
+          test "$(uname -m)" = "$cpu"
+          test "$(go env GOHOSTOS)" = darwin
+          test "$(go env GOHOSTARCH)" = "$goarch"
+          export GOWORK=off GOSUMDB=sum.golang.org CGO_ENABLED=0
+          export GOOS=darwin GOARCH="$goarch"
+          GOBIN="$(mktemp -d "$RUNNER_TEMP/mb-age.XXXXXXXX")"
+          export GOBIN
+          go install -trimpath filippo.io/age/cmd/age@v1.4.0 filippo.io/age/cmd/age-keygen@v1.4.0
+          for tool in age age-keygen; do
+            bin="$GOBIN/$tool"
+            test -f "$bin" && test -x "$bin" && test ! -L "$bin" || exit 1
+            test "$(/usr/bin/lipo -archs "$bin")" = "$cpu"
+            go version -m "$bin" | awk -v cmd="filippo.io/age/cmd/$tool" '
+              $1=="path" {paths++; correct=($2==cmd)}
+              $1=="mod" {mods++; pinned=($2=="filippo.io/age" && $3=="v1.4.0" && $4~/^h1:/)}
+              $1=="=>" {replaced=1}
+              END {exit !(paths==1 && correct && mods==1 && pinned && !replaced)}'
+            "$bin" --version
+          done
+          printf '%s\n' "$GOBIN" >> "$GITHUB_PATH"
       - name: Build pinned age tools for the native Windows runner
         if: runner.os == 'Windows'
         shell: pwsh

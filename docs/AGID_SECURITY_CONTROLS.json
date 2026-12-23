@@ -108,7 +108,10 @@
         "docs/RC_GCS_MATRIX_DESKTOP_PROBE_R559.md",
         "scripts/ci/agid-review-index.py",
         "tests/test_agid_review_index.py",
-        "docs/AGID_SECURE_DEVELOPMENT.md"
+        "docs/AGID_SECURE_DEVELOPMENT.md",
+        ".github/workflows/r260-portability.yml",
+        "tests/test_ci_cost_policy.py",
+        "docs/RC_R260.md"
       ],
       "review": null
     },
@@ -198,7 +201,10 @@
         "scripts/security-review-local.sh",
         "scripts/ci/check-review-history.sh",
         "tests/test_review_history.py",
-        "docs/SECURITY_CREDENTIALS_AND_RISK.md"
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        ".github/workflows/r260-portability.yml",
+        "tests/test_ci_cost_policy.py",
+        "docs/RC_R260.md"
       ],
       "review": null
     },
