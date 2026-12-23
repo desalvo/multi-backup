@@ -4,6 +4,8 @@
 
 The working branch has 90 independent provider candidates covering 284 roles. Production qualification is still open. Previous release notes below describe their original builds. The current [handoff](HANDOFF.md) tracks tested commits and outstanding work.
 
+Of the 156 expansion roles, [66 are READY* and 90 are in preview](docs/MODULE_QUALIFICATION_IT_EN.md). READY* applies only to the reviewed local administrative tasks on Linux x86-64.
+
 - **Missing upload confirmation?** Pause the affected profile and [compare the two encrypted copies](docs/RC_RECOVERY_CATALOG_R578.md). Keep both files and verify recovery separately.
 - **Review a plugin update** with the [offline catalog inspector](docs/RC_RECOVERY_CATALOG_R578.md). It checks signed metadata and optional package bytes without installing anything.
 - **Linux plugin maintenance** supports [tracking signed sequences and reverting a module](docs/RC_RECOVERY_CATALOG_R578.md#r582--catalog-history-and-operator-rollback-on-linux). Inspect the catalog in Plugins before an explicit CLI change.

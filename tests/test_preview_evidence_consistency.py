@@ -46,10 +46,28 @@ class PreviewEvidence(unittest.TestCase):
         self.check()
 
     def test_historical_label_cannot_leak_into_current_candidate(self):
-        current = next(p for p in self.current_actual if p["id"] == self.preview["id"])
+        # Exercise a demoted provider even if the current batch is fully reconciled.
+        pid = self.preview["id"]
+        proposal = next(p for p in self.current_expansion if p["id"] == pid)
+        proposal["role_status"] = {r: "candidate" for r in proposal["roles"]}
+        proposal.pop("preview_evidence", None)
+        current = next(p for p in self.current_actual if p["id"] == pid)
         current["experimental_preview"] = copy.deepcopy(self.preview["experimental_preview"])
         with self.assertRaisesRegex(ValueError, "unexpected Preview label"):
             gate.validate_preview_labels(self.current_actual, self.current_expansion)
+
+    def test_archive_cannot_replace_a_revalidated_preview(self):
+        # Replace one current label at a time, keeping its verified proposal unchanged.
+        for current in self.current_actual:
+            if "experimental_preview" not in current:
+                continue
+            with self.subTest(provider=current["id"]):
+                original = current["experimental_preview"]
+                prior = self.historical[current["id"]]["preview_evidence"]
+                current["experimental_preview"] = {**original, "source_commit": prior["source_commit"]}
+                with self.assertRaisesRegex(ValueError, "stale Preview evidence field source_commit"):
+                    gate.validate_preview_labels(self.current_actual, self.current_expansion)
+                current["experimental_preview"] = original
 
     def test_every_stale_field_denied(self):
         for key in ("basis", "source_commit", "run_id", "job_id"):

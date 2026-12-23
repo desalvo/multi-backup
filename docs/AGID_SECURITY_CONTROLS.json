@@ -1047,6 +1047,10 @@
       "it": "Installazione firmata, aggiornamento, rollback e revoca",
       "status": "pending_review",
       "existing_evidence_candidates": [
+        "docs/PROVIDER_EXPANSION_BACKLOG.json",
+        "docs/PLUGIN_DYNAMIC_MIGRATION.json",
+        "tests/test_preview_evidence_consistency.py",
+        "docs/MODULE_QUALIFICATION_IT_EN.md",
         "rust/src/plugin_catalog.rs",
         "rust/src/bin/multi-backup-native.rs",
         "rust-desktop/src/main.rs",

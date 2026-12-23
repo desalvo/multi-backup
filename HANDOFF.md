@@ -4,11 +4,11 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [31eb8a8c17da947b9d49eee940967ce5ef64ff72](https://github.com/desalvo/multi-backup/commit/31eb8a8c17da947b9d49eee940967ce5ef64ff72).
+Baseline source commit: [51b67da5c84618bf4e8923219c000083824310ca](https://github.com/desalvo/multi-backup/commit/51b67da5c84618bf4e8923219c000083824310ca).
 
-r585 validates job provenance on each active expansion record and requests a fresh review of 156 roles against the r582 code and r584 RADOS lab. No automatic promotion.
+r586 records 66 scoped Linux x86-64 administrator roles across 25 expansion providers and 90 experimental roles across the other 28. No production authorization or promotion. All 90 modules remain dynamic candidates. The 21 previous PRs are closed, no main merge or publication.
 
-r582 passed 378 core, 68 server and 27 desktop tests with 32 ignored. 180 Linux updates and rollbacks, 2160 state denials, 1620 change denials, 720 catalog denials and 568 negative dispatches passed. All 14 dynamic module jobs passed. r584 passed the three-node Ceph rerun including RGW WORM, four native RADOS roles and four signed admin routes. Policy and PDF jobs passed. macOS installer and portability still pending after ARM64 runner cancellation. r581 security blockers remain.
+r585 audit revalidated 156/156 expansion roles, 216 distinct source pins and 34 jobs across 23 successful runs. r582 signed Linux matrix passed 180/180 update and rollback cycles, 473 Rust tests passed and 32 were ignored. r584 Ceph, policy and 8-PDF rebuild passed. Windows and Ubuntu installer tests passed. Recheck macOS, the refreshed package matrix, both inventories and regenerated manuals. Security last failed on r581 with one advisory per Python manifest and an unresolved private history scan. 18 independent AgID reviews pending.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
@@ -23,12 +23,14 @@ r582 passed 378 core, 68 server and 27 desktop tests with 32 ignored. 180 Linux 
 - [docs/AGID_SECURE_DEVELOPMENT.md](docs/AGID_SECURE_DEVELOPMENT.md)
 - [docs/SECURITY_CREDENTIALS_AND_RISK.md](docs/SECURITY_CREDENTIALS_AND_RISK.md)
 
+- [docs/MODULE_QUALIFICATION_IT_EN.md](docs/MODULE_QUALIFICATION_IT_EN.md)
+
 ## Next steps / Prossimi passi
 
 - **MB-01** (in_progress) Extended comparison passed positive and negative PG/TLS fixtures. Measure long reads and review non-Unix file identity and ACLs.
 - **MB-02** (blocked) Resolve remaining Python audit counts, private owner history review (#58), 18 independent AgID reviews, exact operational role and release gates.
 - **MB-03** (done) Review and consolidate historical drafts. The parallel runtime was deliberately excluded and follow-up scope moved to MB-04.
-- **MB-04** (in_progress) Read the r585 expansion audit, check referenced jobs and source pins, apply only substantiated role scopes. Verify pending native macOS jobs and independent review requirements.
+- **MB-04** (in_progress) Confirm latest native jobs and scope rendering. Prioritize positive provider acceptance for the 90 experimental roles, worker isolation and remaining cluster safety gates. Revalidate or downgrade records before changing pinned source.
 
 ## Continuing work / Riprendere
 Follow [AGENTS.md](AGENTS.md), [protocol](.handoff/PROTOCOL.md), [structured state](.handoff/state.json), [tasks](.handoff/tasks.json), [history](.handoff/history.jsonl) and [resume prompts](AI_RESUME_PROMPTS.md). Always inspect current GitHub branch, commit differences and exact-commit CI before edits. In ChatGPT, refresh `Multi-Backup-HANDOFF-GitHub.md` from GitHub after verification; never treat it as the source of truth. If another model cannot access ChatGPT Library, defer this refresh and report it.

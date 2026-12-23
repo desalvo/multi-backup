@@ -17,3 +17,18 @@ The 53-provider expansion reconciler uses the quarantined r488 historical scope 
 The [native Linux matrix](https://github.com/desalvo/multi-backup/actions/runs/51205757958) tested 90 modules on both x86-64 and ARM64. Each cycle installed the signed package, advanced its catalog from sequence 7 to 8, updated a module to a signed fixture with a distinct ELF metadata section and rolled it back to the original bytes. Every cycle checked 12 refusals for catalog state and 9 for package changes. The executable behavior of the two test revisions is the same. Temporary signing keys and synthetic version changes do not cover production upgrades or data migration. See [operator procedure](RC_RECOVERY_CATALOG_R578.md).
 
 La [matrice Linux](https://github.com/desalvo/multi-backup/actions/runs/51205757958) ha collaudato i 90 moduli su x86-64 e ARM64. Per ciascun modulo ha installato il pacchetto firmato, avanzato il catalogo dalla sequenza 7 alla 8, aggiornato la libreria di prova e ripristinato i byte originali. Ogni ciclo ha verificato 12 rifiuti sullo stato e 9 sulle sostituzioni. Le due revisioni di prova differiscono nei metadati ELF e mantengono lo stesso codice eseguibile. Le chiavi temporanee e le versioni di laboratorio non qualificano una migrazione dei dati o un aggiornamento di produzione. Consultare la [procedura amministrativa](RC_RECOVERY_CATALOG_R578.md).
+
+## r586 · Reviewed expansion scope / Ambito di espansione verificato
+
+The [reconciliation run](https://github.com/desalvo/multi-backup/actions/runs/51210500885) checked all 156 roles across the 53 expansion providers. The reviewed records refer to 216 source files and 34 jobs in 23 successful workflow runs. The [RADOS run](https://github.com/desalvo/multi-backup/actions/runs/51207999387) used the corrected Tentacle client. The other results refer to the unchanged relevant files from [r582](https://github.com/desalvo/multi-backup/commit/ac2f64cd0516f475c17ed93fa15e22520d65c2e2).
+
+La [verifica](https://github.com/desalvo/multi-backup/actions/runs/51210500885) copre i 156 ruoli dei 53 provider aggiuntivi. I riferimenti comprendono 216 file e 34 job di 23 esecuzioni concluse con successo. Il laboratorio RADOS ha usato il client Tentacle aggiornato. Per gli altri risultati i file rilevanti corrispondono alla r582.
+
+| Scope / Ambito | Providers | Roles / Ruoli | Evidence / Prova |
+| --- | ---: | ---: | --- |
+| READY* | 25 | 66 | Native provider and signed local administrator route on Linux x86-64 / Provider nativo e percorso amministrativo locale firmato su Linux x86-64 |
+| Preview / Anteprima | 28 | 90 | 32 unit checks, 36 signed boundary checks, 22 signed artifact handoffs / 32 controlli unitari, 36 sui limiti delle operazioni firmate, 22 sul trasferimento di artefatti firmati |
+
+Read the specific limits for each provider in the [expansion inventory](PROVIDER_EXPANSION_BACKLOG.json) before planning recovery. READY* covers only the listed operations. Examples include an offline disk and a local emulator. The designation gives no authority to run a task. Deployment and qualification of all 284 roles remain separate.
+
+Consultare i limiti del singolo provider nell’[inventario](PROVIDER_EXPANSION_BACKLOG.json) prima di pianificare un ripristino. READY* copre soltanto le operazioni indicate, in alcuni casi su disco offline o emulatore locale. La classificazione non concede privilegi di esecuzione. Restano separati il rilascio e la qualifica di produzione dei 284 ruoli.

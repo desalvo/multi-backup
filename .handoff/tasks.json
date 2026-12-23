@@ -35,7 +35,7 @@
   {
     "id": "MB-04",
     "status": "in_progress",
-    "title": "Read the r585 expansion audit, check referenced jobs and source pins, apply only substantiated role scopes. Verify pending native macOS jobs and independent review requirements.",
+    "title": "Confirm latest native jobs and scope rendering. Prioritize positive provider acceptance for the 90 experimental roles, worker isolation and remaining cluster safety gates. Revalidate or downgrade records before changing pinned source.",
     "evidence": [
       "docs/RC_RECOVERY_CATALOG_R578.md",
       "https://github.com/desalvo/multi-backup/actions/runs/51195751436",
@@ -47,7 +47,8 @@
       "https://github.com/desalvo/multi-backup/actions/runs/51205757536",
       "https://github.com/desalvo/multi-backup/actions/runs/51206331968",
       "https://github.com/desalvo/multi-backup/actions/runs/51205757958",
-      "https://github.com/desalvo/multi-backup/actions/runs/51207999387"
+      "https://github.com/desalvo/multi-backup/actions/runs/51207999387",
+      "https://github.com/desalvo/multi-backup/actions/runs/51210500885"
     ]
   }
 ]
