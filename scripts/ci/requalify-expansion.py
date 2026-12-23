@@ -9,6 +9,7 @@ Historical evidence is never relabeled merely because source pins changed.
 from __future__ import annotations
 import argparse
 import copy
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -19,6 +20,7 @@ from collections import Counter
 ROOT=Path(__file__).resolve().parents[2]
 REPO="desalvo/multi-backup"
 BACKLOG="docs/PROVIDER_EXPANSION_BACKLOG.json"
+MIGRATION="docs/PLUGIN_DYNAMIC_MIGRATION.json"
 HISTORICAL="docs/PROVIDER_EXPANSION_HISTORICAL_R488.json"
 DYNAMIC=".github/workflows/dynamic-plugins-v1.yml"
 CALLER=".github/workflows/virtual-storage-r423.yml"
@@ -302,6 +304,56 @@ def unresolved_summary(rows):
     return {"role_counts_by_reason":dict(sorted(counts.items())),
             "providers":sorted(scopes,key=lambda row:row["id"])}
 
+def paired_migration(migration, backlog, candidate):
+    """Project validated Preview receipts into a copy of the same Git snapshot."""
+    spec = importlib.util.spec_from_file_location(
+        "migration_gate", ROOT / "scripts/ci/check-dynamic-migration.py")
+    migration_gate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration_gate)
+    original = backlog["proposals"]
+    proposals = candidate["proposals"]
+    migration_gate.validate_preview_labels(migration["providers"], original)
+    if [(p["id"], p["roles"]) for p in proposals] != [(p["id"], p["roles"]) for p in original]:
+        raise ValueError("Reconciliation cannot replace a provider or change its roles")
+    paired = copy.deepcopy(migration)
+    by_id = {p["id"]: p for p in paired["providers"]}
+    for previous, proposal in zip(original, proposals):
+        for entry in (previous, proposal):
+            if (set(entry["roles"]) != set(entry["role_status"])
+                    or len(entry["roles"]) != len(entry["role_status"])):
+                raise ValueError("Role status keys must match the declared roles")
+        if previous == proposal:
+            continue
+        # The online pass has already checked job outcome, markers and file
+        # contents. Check the identity again before deriving display metadata.
+        evidence = proposal.get("preview_evidence")
+        if evidence is None:
+            continue
+        if set(previous["role_status"].values()) not in ({"candidate"}, {"preview"}):
+            raise ValueError("Cannot replace another qualification with Preview")
+        gate.validate_receipt_identity(evidence, True)
+        label = {key: evidence[key] for key in ("basis", "source_commit", "run_id", "job_id")}
+        label.update(roles=list(evidence["roles"]), production_qualified=False)
+        by_id[proposal["id"]]["experimental_preview"] = label
+    migration_gate.validate_preview_labels(paired["providers"], proposals)
+    return paired
+
+
+def write_proposal(out, report, backlog, candidate, migration):
+    """Use the report as a completion record. A partial write has no report."""
+    paired = paired_migration(migration, backlog, candidate)
+    suffix = "candidate" if report["candidate_complete"] else "partial-candidate"
+    digests = {}
+    for path, obj in ((BACKLOG, candidate), (MIGRATION, paired)):
+        name = f"{Path(path).stem}.{suffix}.json"
+        data = (json.dumps(obj, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+        with (out / name).open("xb") as f:
+            if f.write(data) != len(data):
+                raise OSError("Short proposal write")
+        digests[name] = hashlib.sha256(data).hexdigest()
+    report["proposal_sha256"] = digests
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--evidence-sha",action="append",default=[],help="Explicit alternate SHA with identical required blobs")
@@ -370,12 +422,14 @@ def main():
     report["role_counts"]=dict(counts)
     report["unresolved_summary"]=unresolved_summary(report["providers"])
     report["candidate_complete"]=counts.get("revalidated",0)==156
-    (out/"requalification-report.json").write_text(json.dumps(report,indent=2,ensure_ascii=False)+"\n")
-    # A proposal may contain independently validated subsets. Unresolved
-    # providers retain their exact authoritative current declaration.
-    if counts.get("revalidated",0):
-        name="PROVIDER_EXPANSION_BACKLOG.candidate.json" if report["candidate_complete"] else "PROVIDER_EXPANSION_BACKLOG.partial-candidate.json"
-        (out/name).write_text(json.dumps(candidate,indent=2,ensure_ascii=False)+"\n")
+    # Keep unresolved records unchanged. Only a complete, validated pair
+    # receives a report with byte digests. The caller creates a new out directory.
+    if counts.get("revalidated", 0):
+        migration = json.loads(git("show", sha + ":" + MIGRATION))
+        write_proposal(out, report, backlog, candidate, migration)
+    pending = out / ".report.tmp"
+    pending.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    pending.rename(out / "requalification-report.json")
     print("Expansion evidence audit:",json.dumps(report["role_counts"],sort_keys=True))
     if not args.offline:
         print("Unresolved role counts by reason:",json.dumps(report["unresolved_summary"]["role_counts_by_reason"],sort_keys=True))

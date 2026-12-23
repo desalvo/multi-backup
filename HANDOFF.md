@@ -4,11 +4,11 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [241fe6e714a813638450a82753ae2b5641be0113](https://github.com/desalvo/multi-backup/commit/241fe6e714a813638450a82753ae2b5641be0113).
+Baseline source commit: [6831989c67067c14a5548e3cd19f863b0fc32b29](https://github.com/desalvo/multi-backup/commit/6831989c67067c14a5548e3cd19f863b0fc32b29).
 
-r591 fixes all six remaining multiple imports and runs the same Ruff checks in lightweight CI. The 42 affected roles revert to candidate pending fresh evidence. Expansion totals are 42 scoped, 72 preview and 42 candidate roles. No provider was removed.
+r592 restores 24 scoped Linux x86_64 roles and 18 Preview roles across 18 providers with fresh r591 evidence. All 156 expansion roles now have current evidence within their existing scope, 66 scoped and 90 Preview. The reconciliation tool produces matching inventories with SHA-256 digests.
 
-r590 passed security, AgID inventory, Rust, libvirt, documentation, package lifecycle, CI policy and expansion reconciliation. The macOS ARM64 job was cancelled before a step ran. Its retry was queued at inspection. Production CI was skipped.
+r591 passed all 15 applicable push workflows, including the 14-job platform matrix and the three-node Ceph lab. Production CI was skipped. Local checks passed 419 tests each on Python 3.11, 3.12 and 3.13, 38 tests across 18 Rust modules, Ruff and Bandit at medium or higher severity. The r592 online audit is pending at this checkpoint.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
@@ -28,7 +28,7 @@ r590 passed security, AgID inventory, Rust, libvirt, documentation, package life
 ## Next steps / Prossimi passi
 
 - **MB-01** (in_progress) Extended comparison passed positive and negative PG/TLS fixtures. Measure long reads and review non-Unix file identity and ACLs.
-- **MB-02** (blocked) Requalify 42 roles on the new blobs. Recheck MB-58 on 2026-12-30 before expiry on 2027-01-06 UTC. Complete the independent reviews and release gates.
+- **MB-02** (blocked) Recheck MB-58 on 2026-12-30 before the Pillow exception expires on 2027-01-06 UTC. Complete the 18 independent AgID control reviews and the remaining release gates.
 - **MB-03** (done) Review and consolidate historical drafts. The parallel runtime was deliberately excluded and follow-up scope moved to MB-04.
 - **MB-04** (in_progress) Prioritize positive provider acceptance for the 90 experimental roles, worker isolation and remaining cluster safety gates. Revalidate or downgrade records before changing pinned source.
 

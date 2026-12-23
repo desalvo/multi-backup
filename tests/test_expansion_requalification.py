@@ -242,5 +242,103 @@ class ReceiptIdentity(unittest.TestCase):
                 m.gate.validate_receipt_identity({**self.preview, key: value}, True)
 
 
-if __name__=="__main__":
+class PairedMigration(unittest.TestCase):
+    def setUp(self):
+        import copy
+        self.migration = {"providers": [
+            {"id": "p", "origin": "expansion", "migration": "dynamic_candidate"},
+            {"id": "q", "origin": "expansion", "migration": "dynamic_candidate"},
+        ]}
+        self.before = {"proposals": [
+            {"id": pid, "roles": ["b-in"], "role_status": {"b-in": "candidate"}}
+            for pid in ("p", "q")
+        ]}
+        self.after = copy.deepcopy(self.before)
+        workflow = ".github/workflows/test.yml"
+        record = {"source_commit": "a" * 40, "basis": "signed_artifact_handoff", "roles": ["b-in"],
+                  "source_blobs": {m.CALLER: "b" * 40, workflow: "c" * 40},
+                  "workflow": workflow, "run_id": 11, "run_attempt": 2, "job_id": 51,
+                  "evidence_head_sha": "a" * 40, "matrix_workflow": m.CALLER,
+                  "matrix_run_id": 12, "matrix_run_attempt": 1, "matrix_linux_job_id": 52,
+                  "matrix_evidence_head_sha": "a" * 40}
+        self.after["proposals"][0].update(role_status={"b-in": "preview"}, preview_evidence=record)
+
+    def test_partial_pair_keeps_other_candidates_and_cannot_promote(self):
+        paired = m.paired_migration(self.migration, self.before, self.after)
+        label = paired["providers"][0]["experimental_preview"]
+        self.assertIs(label["production_qualified"], False)
+        self.assertEqual((label["job_id"], label["run_id"]), (51, 11))
+        self.assertEqual(paired["providers"][1], self.migration["providers"][1])
+        self.assertNotIn("experimental_preview", self.migration["providers"][0])
+        label["roles"].clear()
+        self.assertEqual(self.after["proposals"][0]["preview_evidence"]["roles"], ["b-in"])
+
+    def test_refresh_replaces_both_identifiers(self):
+        import copy
+        paired = m.paired_migration(self.migration, self.before, self.after)
+        newer = copy.deepcopy(self.after)
+        newer["proposals"][0]["preview_evidence"].update(run_id=15, job_id=55)
+        refreshed = m.paired_migration(paired, self.after, newer)
+        label = refreshed["providers"][0]["experimental_preview"]
+        self.assertEqual((label["run_id"], label["job_id"]), (15, 55))
+
+    def test_bad_receipts_and_role_drift_rejected(self):
+        import copy
+        for change in ({"matrix_run_attempt": 0}, {"roles": ["r-out"]}, {"matrix_workflow": "other"}):
+            bad = copy.deepcopy(self.after)
+            bad["proposals"][0]["preview_evidence"].update(change)
+            with self.assertRaises(ValueError):
+                m.paired_migration(self.migration, self.before, bad)
+        self.after["proposals"][1]["roles"].append("b-out")
+        with self.assertRaises(ValueError):
+            m.paired_migration(self.migration, self.before, self.after)
+
+    def test_matching_label_and_status_cannot_invent_a_role(self):
+        proposal = self.after["proposals"][0]
+        proposal["preview_evidence"]["roles"] = ["r-out"]
+        proposal["role_status"] = {"r-out": "preview"}
+        with self.assertRaisesRegex(ValueError, "declared roles"):
+            m.paired_migration(self.migration, self.before, self.after)
+
+    def test_existing_stale_label_or_wrong_origin_rejected(self):
+        self.migration["providers"][0]["experimental_preview"] = {"run_id": 99}
+        with self.assertRaises(ValueError):
+            m.paired_migration(self.migration, self.before, self.after)
+        del self.migration["providers"][0]["experimental_preview"]
+        self.migration["providers"][0]["origin"] = "legacy"
+        with self.assertRaises(ValueError):
+            m.paired_migration(self.migration, self.before, self.after)
+
+    def test_receipt_hashes_match_both_utf8_proposals(self):
+        import hashlib
+        import json
+        import tempfile
+        for complete in (False, True):
+            with tempfile.TemporaryDirectory() as folder:
+                out = Path(folder)
+                report = {"candidate_complete": complete}
+                self.after["proposals"][0]["title"] = "Validità"
+                m.write_proposal(out, report, self.before, self.after, self.migration)
+                suffix = "candidate" if complete else "partial-candidate"
+                names = {f"{Path(p).stem}.{suffix}.json" for p in (m.BACKLOG, m.MIGRATION)}
+                self.assertEqual(set(report["proposal_sha256"]), names)
+                for name, digest in report["proposal_sha256"].items():
+                    data = (out / name).read_bytes()
+                    self.assertEqual(hashlib.sha256(data).hexdigest(), digest)
+                    self.assertTrue(json.loads(data))
+
+    def test_second_write_failure_never_attests_a_partial_pair(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            report = {"candidate_complete": True}
+            prior = out / "PLUGIN_DYNAMIC_MIGRATION.candidate.json"
+            prior.write_bytes(b"existing")
+            with self.assertRaises(FileExistsError):
+                m.write_proposal(out, report, self.before, self.after, self.migration)
+            self.assertNotIn("proposal_sha256", report)
+            self.assertEqual(prior.read_bytes(), b"existing")
+
+
+if __name__ == "__main__":
     unittest.main()

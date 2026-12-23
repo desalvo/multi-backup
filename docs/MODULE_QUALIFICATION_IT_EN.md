@@ -32,3 +32,13 @@ La [verifica](https://github.com/desalvo/multi-backup/actions/runs/51210500885) 
 Read the specific limits for each provider in the [expansion inventory](PROVIDER_EXPANSION_BACKLOG.json) before planning recovery. READY* covers only the listed operations. Examples include an offline disk and a local emulator. The designation gives no authority to run a task. Deployment and qualification of all 284 roles remain separate.
 
 Consultare i limiti del singolo provider nell’[inventario](PROVIDER_EXPANSION_BACKLOG.json) prima di pianificare un ripristino. READY* copre soltanto le operazioni indicate, in alcuni casi su disco offline o emulatore locale. La classificazione non concede privilegi di esecuzione. Restano separati il rilascio e la qualifica di produzione dei 284 ruoli.
+
+## Checking a proposal pair / Verifica dei due registri
+
+The online reconciliation tool writes both the expansion backlog and the module inventory when at least one role has new evidence. Review files with the same suffix together. A partial proposal preserves all unresolved entries. Its nonzero exit status still signals incomplete coverage. The offline check only identifies changed sources.
+
+Use the final `requalification-report.json` in the same output directory. Confirm the target Git commit and both SHA-256 values in `proposal_sha256` before reviewing a pair. Discard incomplete outputs. Each Preview label must match the validated job, run, scope and source and must remain excluded from production. The hashes check the files in transit. Verify the origin of the report and the underlying job evidence independently. The tool leaves tracked files unchanged.
+
+La riconciliazione online propone insieme il registro dei provider e l’inventario dei moduli quando ci sono nuove prove. Esaminare i due file con lo stesso suffisso. Una proposta parziale conserva le voci irrisolte e termina con un codice di errore. La modalità offline identifica soltanto i sorgenti cambiati.
+
+Prima della revisione controllare il commit e le due impronte SHA-256 nel campo `proposal_sha256` del rapporto finale `requalification-report.json`. Scartare output incompleti. Verificare anche la provenienza del rapporto e i risultati originali dei job. Le etichette Preview devono riferirsi alle stesse esecuzioni e restano escluse dalla produzione. Il comando lascia invariati i file versionati.

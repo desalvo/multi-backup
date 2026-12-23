@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "r591",
+  "revision": "r592",
   "required_for_production_rc": true,
   "policy": "No compatibility obligation to unused historical providers or archives. All provider execution must move to independently signed and locally approved modules; no compiled fallback for any migrated provider. Production RC requires all 90 provider modules and 284 applicable roles qualified, approved packaging and routing.",
   "providers": [
@@ -1218,7 +1218,18 @@
       "static_execution_removed": true,
       "module": "rust/plugins/mssql",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .bak artifact, <=8 MiB, independent SHA/length, bounded structural inspection, nonswappable RAM, age and create-only file handoff: private operator-produced SQL Server MTF .bak, signature only, no RESTORE VERIFYONLY, full/diff/log chain or live instance. No real service qualification."
+      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .bak artifact, <=8 MiB, independent SHA/length, bounded structural inspection, nonswappable RAM, age and create-only file handoff: private operator-produced SQL Server MTF .bak, signature only, no RESTORE VERIFYONLY, full/diff/log chain or live instance. No real service qualification.",
+      "experimental_preview": {
+        "basis": "signed_artifact_handoff",
+        "source_commit": "6831989c67067c14a5548e3cd19f863b0fc32b29",
+        "run_id": 51344850195,
+        "job_id": 158625151771,
+        "roles": [
+          "b-in",
+          "r-out"
+        ],
+        "production_qualified": false
+      }
     },
     {
       "id": "sqlite",
@@ -1258,7 +1269,18 @@
       "module": "rust/plugins/opensearch",
       "dynamic_field_evidence": null,
       "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: quiesced filesystem snapshot repository TAR: index.latest, index-N, indices tree; no repository creation or live restore. No full service qualification.",
-      "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification."
+      "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification.",
+      "experimental_preview": {
+        "basis": "signed_artifact_handoff",
+        "source_commit": "6831989c67067c14a5548e3cd19f863b0fc32b29",
+        "run_id": 51344850322,
+        "job_id": 158625152890,
+        "roles": [
+          "b-in",
+          "r-out"
+        ],
+        "production_qualified": false
+      }
     },
     {
       "id": "cassandra",
@@ -1272,7 +1294,18 @@
       "module": "rust/plugins/cassandra",
       "dynamic_field_evidence": null,
       "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: single-table SSTable TAR with schema.cql and paired Data.db/Statistics.db; no SSTable contents or topology verification. No full service qualification.",
-      "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification."
+      "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification.",
+      "experimental_preview": {
+        "basis": "signed_artifact_handoff",
+        "source_commit": "6831989c67067c14a5548e3cd19f863b0fc32b29",
+        "run_id": 51344850322,
+        "job_id": 158625152890,
+        "roles": [
+          "b-in",
+          "r-out"
+        ],
+        "production_qualified": false
+      }
     },
     {
       "id": "clickhouse",
@@ -1301,7 +1334,18 @@
       "module": "rust/plugins/influxdb",
       "dynamic_field_evidence": null,
       "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: InfluxDB 2 backup directory TAR, JSON manifest and gzip payload; no nested inspection. No full service qualification.",
-      "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification."
+      "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification.",
+      "experimental_preview": {
+        "basis": "signed_artifact_handoff",
+        "source_commit": "6831989c67067c14a5548e3cd19f863b0fc32b29",
+        "run_id": 51344850322,
+        "job_id": 158625152890,
+        "roles": [
+          "b-in",
+          "r-out"
+        ],
+        "production_qualified": false
+      }
     },
     {
       "id": "ldap",
@@ -1327,7 +1371,18 @@
       "static_execution_removed": true,
       "module": "rust/plugins/ad",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, independent SHA/length, bounded structural inspection, nonswappable RAM, age and create-only file handoff: operator-produced Samba AD domain backup TAR with backup.txt, private/sam.ldb and etc/smb.conf, structural inspection only; no Windows system state or domain restore. No real service qualification."
+      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, independent SHA/length, bounded structural inspection, nonswappable RAM, age and create-only file handoff: operator-produced Samba AD domain backup TAR with backup.txt, private/sam.ldb and etc/smb.conf, structural inspection only; no Windows system state or domain restore. No real service qualification.",
+      "experimental_preview": {
+        "basis": "signed_artifact_handoff",
+        "source_commit": "6831989c67067c14a5548e3cd19f863b0fc32b29",
+        "run_id": 51344850195,
+        "job_id": 158625151771,
+        "roles": [
+          "b-in",
+          "r-out"
+        ],
+        "production_qualified": false
+      }
     },
     {
       "id": "openstack",
@@ -1384,7 +1439,18 @@
       "module": "rust/plugins/xen",
       "dynamic_field_evidence": null,
       "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: offline XVA TAR with ova.xml and Ref:N chunks; no XAPI or live VM import. No full service qualification.",
-      "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification."
+      "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification.",
+      "experimental_preview": {
+        "basis": "signed_artifact_handoff",
+        "source_commit": "6831989c67067c14a5548e3cd19f863b0fc32b29",
+        "run_id": 51344850322,
+        "job_id": 158625152890,
+        "roles": [
+          "b-in",
+          "r-out"
+        ],
+        "production_qualified": false
+      }
     },
     {
       "id": "container",
@@ -1492,7 +1558,18 @@
       "static_execution_removed": true,
       "module": "rust/plugins/m365",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .pst artifact, <=8 MiB, independent SHA/length, bounded structural inspection, nonswappable RAM, age and create-only file handoff: operator-produced Outlook/Exchange PST, bounded header signature only, no Graph API, Teams, SharePoint or mailbox import. No real service qualification."
+      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .pst artifact, <=8 MiB, independent SHA/length, bounded structural inspection, nonswappable RAM, age and create-only file handoff: operator-produced Outlook/Exchange PST, bounded header signature only, no Graph API, Teams, SharePoint or mailbox import. No real service qualification.",
+      "experimental_preview": {
+        "basis": "signed_artifact_handoff",
+        "source_commit": "6831989c67067c14a5548e3cd19f863b0fc32b29",
+        "run_id": 51344850195,
+        "job_id": 158625151771,
+        "roles": [
+          "b-in",
+          "r-out"
+        ],
+        "production_qualified": false
+      }
     },
     {
       "id": "gworkspace",
@@ -1505,7 +1582,18 @@
       "static_execution_removed": true,
       "module": "rust/plugins/gworkspace",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, independent SHA/length, bounded structural inspection, nonswappable RAM, age and create-only file handoff: operator-produced Google Takeout TAR with Drive/Mail/Calendar content path, no API, permissions or item restoration. No real service qualification."
+      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, independent SHA/length, bounded structural inspection, nonswappable RAM, age and create-only file handoff: operator-produced Google Takeout TAR with Drive/Mail/Calendar content path, no API, permissions or item restoration. No real service qualification.",
+      "experimental_preview": {
+        "basis": "signed_artifact_handoff",
+        "source_commit": "6831989c67067c14a5548e3cd19f863b0fc32b29",
+        "run_id": 51344850195,
+        "job_id": 158625151771,
+        "roles": [
+          "b-in",
+          "r-out"
+        ],
+        "production_qualified": false
+      }
     },
     {
       "id": "imap",
@@ -1533,7 +1621,18 @@
       "static_execution_removed": true,
       "module": "rust/plugins/cmis",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, independent SHA/length, bounded structural inspection, nonswappable RAM, age and create-only file handoff: operator-created single document TAR envelope, CMIS Browser Binding property-shaped JSON, content.bin independently digest/length pinned, no repository API or native universal archive claim. No real service qualification."
+      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, independent SHA/length, bounded structural inspection, nonswappable RAM, age and create-only file handoff: operator-created single document TAR envelope, CMIS Browser Binding property-shaped JSON, content.bin independently digest/length pinned, no repository API or native universal archive claim. No real service qualification.",
+      "experimental_preview": {
+        "basis": "signed_artifact_handoff",
+        "source_commit": "6831989c67067c14a5548e3cd19f863b0fc32b29",
+        "run_id": 51344850195,
+        "job_id": 158625151771,
+        "roles": [
+          "b-in",
+          "r-out"
+        ],
+        "production_qualified": false
+      }
     },
     {
       "id": "restic-borg-import",
@@ -1549,11 +1648,11 @@
     }
   ],
   "candidate_package_lifecycle_evidence": {
-    "source_commit": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-    "run_id": 51205757958,
-    "aggregate_job_id": 158171793899,
-    "artifact_id": 17611615752,
-    "artifact_sha256": "9c4ca54303f43c5c70ffb376e50b4c77b32cfb0dea267bde78fb43fa41ff551e",
+    "source_commit": "6831989c67067c14a5548e3cd19f863b0fc32b29",
+    "run_id": 51344850200,
+    "aggregate_job_id": 158633518725,
+    "artifact_id": 17667229051,
+    "artifact_sha256": "48c1bca042cac035ea3514e29ada7be95869969a6abe20cf42529510be735180",
     "providers": 90,
     "architectures": [
       "x86_64",
@@ -1568,11 +1667,11 @@
     "scope": "Ephemeral CI signer. Local package install, probe, recorded sequence, version change, rollback, revocation and removal. Disposable ELF metadata revision, no production release."
   },
   "candidate_package_routing_evidence": {
-    "source_commit": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-    "run_id": 51205757958,
-    "aggregate_job_id": 158171793899,
-    "artifact_id": 17611615752,
-    "artifact_sha256": "9c4ca54303f43c5c70ffb376e50b4c77b32cfb0dea267bde78fb43fa41ff551e",
+    "source_commit": "6831989c67067c14a5548e3cd19f863b0fc32b29",
+    "run_id": 51344850200,
+    "aggregate_job_id": 158633518725,
+    "artifact_id": 17667229051,
+    "artifact_sha256": "48c1bca042cac035ea3514e29ada7be95869969a6abe20cf42529510be735180",
     "providers": 90,
     "architectures": [
       "x86_64",

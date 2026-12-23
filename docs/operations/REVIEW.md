@@ -292,3 +292,9 @@ Nessuna variazione per l’utente. I tre ambienti CI installano le dipendenze de
 r591 fixes all six remaining multiple imports and runs the same Ruff checks in lightweight CI. The 42 affected roles revert to candidate pending fresh evidence. Expansion totals are 42 scoped, 72 preview and 42 candidate roles. No provider was removed.
 
 Risolti i sei errori Ruff residui. La CI veloce controlla tutti i file Python. In attesa delle nuove prove, 42 ruoli di 18 provider tornano candidati. Le funzioni e i permessi restano invariati. Nessun rilascio autorizzato.
+
+## r592 · RC
+
+r592 restores 24 scoped Linux x86_64 roles and 18 Preview roles across 18 providers with fresh r591 evidence. All 156 expansion roles now have current evidence within their existing scope, 66 scoped and 90 Preview. The reconciliation tool produces matching inventories with SHA-256 digests.
+
+Ripristinati 24 ruoli limitati a Linux x86_64 e 18 in anteprima su 18 provider. Le prove coprono i 156 ruoli di espansione nei limiti dichiarati, 66 a perimetro ristretto e 90 in anteprima. Verificati 180 cicli di aggiornamento e ritorno alla versione precedente con chiavi temporanee. Il rapporto associa i due inventari allo stesso commit con impronte SHA-256. Restano aperte le revisioni indipendenti e la qualifica di produzione.
