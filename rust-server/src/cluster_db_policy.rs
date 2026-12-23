@@ -94,12 +94,7 @@ fn load(tx:&mut Transaction<'_>,authority:Authority<'_>)->Res<State>{
  Ok(State{registry,policy,sync,managed:r.get(7)})
 }
 fn require_sync(tx:&mut Transaction<'_>,required:usize)->Res<()>{
- let r=tx.query_one("SELECT pg_is_in_recovery(),current_setting('synchronous_standby_names'),
-   (SELECT count(DISTINCT NULLIF(application_name,'')) FROM pg_stat_replication r JOIN pg_stat_ssl s USING(pid) WHERE r.state='streaming' AND s.ssl AND r.sync_state IN ('sync','quorum'))",&[])?;
- if r.get::<_,bool>(0)||r.get::<_,String>(1).trim().is_empty()||usize::try_from(r.get::<_,i64>(2))?<required{
-    return Err("Synchronous database protection unavailable".into());
- }
- Ok(())
+ super::durability::require_sync(tx,i32::try_from(required)?)
 }
 /// Future common settings view; actual placement comes from the controller.
 pub fn view(db:&mut Client,authority:Authority<'_>)->Res<View>{
@@ -144,7 +139,7 @@ pub fn live_status(db:&mut Client,a:Authority<'_>,primary:&str,apps:&BTreeMap<St
  for(node,app)in apps{if !seen.contains(app){replicas.push(LiveReplica{node:node.clone(),application:app.clone(),streaming:false,synchronous:false,tls:false,replay_lsn:None,lag_bytes:None});}}
  replicas.sort_by(|x,y|x.node.cmp(&y.node));
  let healthy=replicas.iter().filter(|r|r.streaming&&r.synchronous&&r.tls&&r.replay_lsn.is_some()).count();
- let ready=unknown==0&&healthy>=state.sync&&!state.view().membership_shortage&&replicas.iter().filter(|r|r.streaming&&r.tls&&r.replay_lsn.is_some()).count()>=state.policy.total_copies-1;
+ let ready=super::durability::available(&mut tx,i32::try_from(state.sync)?)?&&unknown==0&&healthy>=state.sync&&!state.view().membership_shortage&&replicas.iter().filter(|r|r.streaming&&r.tls&&r.replay_lsn.is_some()).count()>=state.policy.total_copies-1;
  let settings=state.view();tx.commit()?;
  Ok(LiveStatus{settings,primary:identity,replicas,unmapped_connections:unknown,synchronous_healthy:healthy,ready_for_policy:ready})
 }
@@ -255,22 +250,11 @@ pub fn change(db:&mut Client,authority:Authority<'_>,registry_revision:u64,expec
        &[&rev,&registry_rev,&authority.epoch,&authority.actor,&i32::try_from(previous)?,&total])?;
  }
  state.policy=next;let v=state.view();tx.commit()?;
- // Distinct synchronous application names; controller still must pin
- // actual peer identity and prevent privileged concurrent reconfiguration.
- let lsn:String=db.query_one("SELECT pg_current_wal_insert_lsn()::text",&[])?.get(0);
- for _ in 0..50{
-    let row=db.query_one("SELECT pg_is_in_recovery(),current_setting('synchronous_standby_names'),
-      (SELECT count(DISTINCT NULLIF(application_name,'')) FROM pg_stat_replication r JOIN pg_stat_ssl s USING(pid) WHERE r.state='streaming' AND s.ssl AND r.sync_state IN ('sync','quorum') AND replay_lsn >= $1::text::pg_lsn)",&[&lsn])?;
-    if !row.get::<_,bool>(0)&&!row.get::<_,String>(1).trim().is_empty()&&usize::try_from(row.get::<_,i64>(2))?>=state.sync{
-       // Do not acknowledge a stale or revoked policy after WAL confirmation.
-       // An already committed change is not rolled back; caller must reread.
-       let current=view(db,authority)?;
-       if current!=v{return Err("Copy policy changed before replay acknowledgement; reread authoritative policy".into());}
-       return Ok(current);
-    }
-    std::thread::sleep(std::time::Duration::from_millis(100));
- }
- Err("Copy policy commit outcome requires authoritative reread: replay unconfirmed".into())
+ super::durability::confirm_replay(db,i32::try_from(state.sync)?)?;
+ // Do not acknowledge a stale or revoked policy after WAL confirmation.
+ let current=view(db,authority)?;
+ if current!=v{return Err("Copy policy changed before replay acknowledgement, reread authoritative policy".into());}
+ Ok(current)
 }
 #[cfg(all(test,unix))]
 mod tests{

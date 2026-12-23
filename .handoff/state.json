@@ -2,15 +2,20 @@
   "schema_version": "1.0",
   "repository": "desalvo/multi-backup",
   "work_branch": "feature/r423-independent-virtual-storage",
-  "baseline_source_commit": "1805223ff8a5a8e10740c81d890baf295e9e607b",
+  "baseline_source_commit": "73a0a42735f123e998974b437bcbeb13a0bc6bce",
   "status": "active",
-  "updated_at": "2026-12-23",
+  "updated_at": "2026-12-24",
   "last_agent": "ChatGPT",
-  "summary": "r598 adds signed Windows client reconciliation on private NTFS, validates sequence replacement and checks the real CLI against a disposable HTTPS peer. The server still requires Unix. The Apple Silicon portability and no-upload installer jobs now use macOS 26.",
+  "summary": "r599 requires overlapping voter observations and checks configured synchrony, distinct TLS senders and WAL replay. Disposable jobs exercise replica loss, stalled replay, rolling cohorts, Patroni faults and Kubernetes recovery.",
   "progress_percent": null,
   "progress_basis": "Use project role and evidence matrices; do not aggregate different denominators.",
-  "ci_status": "r597 passed Windows x64 and ARM64, both Linux targets, Mac Intel, focused Rust, documentation and the AgID contract. The Apple Silicon jobs for r597 portability and r596 DMG were cancelled without starting. Local r598 passed 384 Rust tests (12 ignored) including both retained-copy tests, 421 Python tests and the Windows filesystem module checks for both MSVC targets. Check the new native and PostgreSQL jobs on the checkpoint.",
+  "ci_status": "r598 passed all ten workflows including six native targets, four installer builds, 14 database checks and 34 live HTTPS tests. Local r599 passed 46 core cluster tests and 64 server tests. Verify the hosted jobs separately.",
   "evidence": [
+    "https://github.com/desalvo/multi-backup/commit/73a0a42735f123e998974b437bcbeb13a0bc6bce",
+    "https://github.com/desalvo/multi-backup/actions/runs/51459340749",
+    "https://github.com/desalvo/multi-backup/actions/runs/51459340766",
+    "https://github.com/desalvo/multi-backup/actions/runs/51459340736",
+    "https://github.com/desalvo/multi-backup/actions/runs/51459340741",
     "https://github.com/desalvo/multi-backup/commit/1805223ff8a5a8e10740c81d890baf295e9e607b",
     "https://github.com/desalvo/multi-backup/actions/runs/51436606325",
     "https://github.com/desalvo/multi-backup/actions/runs/51436606472",
@@ -150,7 +155,8 @@
     "docs/RC_RECOVERY_CATALOG_R578.md",
     "docs/AGID_SECURE_DEVELOPMENT.md",
     "docs/SECURITY_CREDENTIALS_AND_RISK.md",
-    "docs/MODULE_QUALIFICATION_IT_EN.md"
+    "docs/MODULE_QUALIFICATION_IT_EN.md",
+    "docs/CLUSTER_ACCEPTANCE_R599.md"
   ],
   "library_backup_filename": "Multi-Backup-HANDOFF-GitHub.md"
 }

@@ -31,11 +31,7 @@ pub fn heartbeat(db:&mut Client,local_node:&str,actual_cert_sha256:&str,e:&PeerE
  tx.batch_execute("SET LOCAL synchronous_commit='remote_apply'; SET LOCAL statement_timeout='30s'; SET LOCAL lock_timeout='10s'")?;
  let ctl=tx.query_one("SELECT cluster_id,epoch,sync_required FROM mb_peer_control WHERE singleton FOR SHARE",&[])?;
  let cluster:String=ctl.get(0);let epoch:i64=ctl.get(1);let required:i32=ctl.get(2);
- let status=tx.query_one("SELECT pg_is_in_recovery(),current_setting('synchronous_standby_names'),
-   (SELECT count(DISTINCT NULLIF(application_name,'')) FROM pg_stat_replication WHERE state='streaming' AND sync_state IN ('sync','quorum'))",&[])?;
- if status.get::<_,bool>(0)||status.get::<_,String>(1).trim().is_empty()||status.get::<_,i64>(2)<i64::from(required){
-    return Err("Synchronous peer admission unavailable".into());
- }
+ crate::cluster::durability::require_sync(&mut tx,required)?;
  // Lock both enrollment rows in stable order; revoke or change epoch
  // transactionally before accepting a new incarnation.
  let rows=tx.query("SELECT node,boot_id,epoch,public_key,cert_sha256,admitted FROM mb_peer_enrolled WHERE node IN ($1,$2) ORDER BY node FOR SHARE",&[&e.sender,&local_node])?;
@@ -53,16 +49,7 @@ pub fn heartbeat(db:&mut Client,local_node:&str,actual_cert_sha256:&str,e:&PeerE
    WHERE mb_peer_heartbeat.sequence<EXCLUDED.sequence",&[&e.sender,&local_node,&epoch,&seq])?;
  if changed!=1{return Err("Peer replay or stale sequence".into());}
  tx.commit()?;
- // Independent replay proof before success. A lost response must not
- // authorize replay; sender can issue a fresh higher sequence.
- let lsn:String=db.query_one("SELECT pg_current_wal_insert_lsn()::text",&[])?.get(0);
- for _ in 0..50{
-    let r=db.query_one("SELECT pg_is_in_recovery(),current_setting('synchronous_standby_names'),
-      (SELECT count(DISTINCT NULLIF(application_name,'')) FROM pg_stat_replication WHERE state='streaming' AND sync_state IN ('sync','quorum') AND replay_lsn >= $1::text::pg_lsn)",&[&lsn])?;
-    if !r.get::<_,bool>(0)&&!r.get::<_,String>(1).trim().is_empty()&&r.get::<_,i64>(2)>=i64::from(required){return Ok(());}
-    std::thread::sleep(std::time::Duration::from_millis(100));
- }
- Err("Peer heartbeat commit outcome ambiguous; replay unconfirmed".into())
+ super::durability::confirm_replay(db,required)
 }
 #[cfg(all(test,unix))]
 mod tests{

@@ -1,3 +1,11 @@
+## r599 — Cluster acceptance / Verifiche cluster
+
+r599 requires overlapping voter observations and checks configured synchrony, distinct TLS senders and WAL replay. Disposable jobs exercise replica loss, stalled replay, rolling cohorts, Patroni faults and Kubernetes recovery.
+
+La r599 verifica la finestra comune di stabilità, il quorum configurato, le repliche TLS distinte e il replay del WAL. Le nuove prove coprono guasti alle repliche, aggiornamenti, Patroni e ripristino su Kubernetes.
+
+[EN / IT](CLUSTER_ACCEPTANCE_R599.md)
+
 ## r598 — Windows agent recovery / Recupero agente Windows
 
 r598 adds signed Windows client reconciliation on private NTFS, validates sequence replacement and checks the real CLI against a disposable HTTPS peer. The server still requires Unix. The Apple Silicon portability and no-upload installer jobs now use macOS 26.

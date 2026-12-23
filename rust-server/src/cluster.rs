@@ -14,6 +14,9 @@ use std::{env,fmt::Display};
 use uuid::Uuid;
 
 type BoxError=Box<dyn std::error::Error+Send+Sync>;
+#[path="cluster_durability.rs"]
+#[allow(dead_code)]
+mod durability;
 #[path="cluster_reconcile.rs"]
 #[allow(dead_code)] // Not wired to a live route until authenticated membership/fencing exists.
 pub(crate) mod reconcile;

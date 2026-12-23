@@ -1,0 +1,54 @@
+name: Cluster failure and recovery acceptance
+on:
+  push:
+    branches: ['feature/r423-independent-virtual-storage']
+    paths:
+      - '.github/workflows/cluster-faults.yml'
+      - '.github/workflows/patroni-etcd-real-ha-r093.yml'
+      - '.github/workflows/patroni-netns-real-ha-r149.yml'
+      - 'scripts/ci/patroni-etcd-real-ha.py'
+      - 'scripts/ci/patroni-netns-real-ha-r149.py'
+      - 'rust/src/cluster_control.rs'
+      - 'rust/src/cluster_database_ha.rs'
+      - 'rust-server/src/cluster_durability.rs'
+      - 'tests/kubernetes/test-kind-cluster.sh'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  primary-loss:
+    uses: ./.github/workflows/patroni-etcd-real-ha-r093.yml
+  network-partition:
+    uses: ./.github/workflows/patroni-netns-real-ha-r149.yml
+  multi-worker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build server and verify the disposable test context
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          docker build --build-arg GITHUB_SHA="$GITHUB_SHA" --tag multi-backup:ci-kind .
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age
+          GOWORK=off GOSUMDB=sum.golang.org GOBIN="$RUNNER_TEMP" go install sigs.k8s.io/kind@v0.27.0
+          "$RUNNER_TEMP/kind" version
+      - name: Verify cross-pod revocation, replacement and restricted volume recovery
+        shell: bash
+        run: |
+          set -euo pipefail
+          export KUBECONFIG="$RUNNER_TEMP/mb-kind.conf"
+          test ! -e "$KUBECONFIG"
+          kind="$RUNNER_TEMP/kind"
+          trap '"$kind" delete cluster --name multi-backup-ci' EXIT
+          "$kind" create cluster --config tests/kubernetes/kind-config.yaml --name multi-backup-ci --wait 240s
+          test "$(kubectl config current-context)" = kind-multi-backup-ci
+          kubectl wait --for=condition=Ready nodes --all --timeout=240s
+          "$kind" load docker-image multi-backup:ci-kind --name multi-backup-ci
+          bash tests/kubernetes/test-kind-cluster.sh
+          bash tests/kubernetes/test-openshift-restricted-r225.sh

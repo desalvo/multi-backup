@@ -114,11 +114,7 @@ where F:FnOnce(&str,&str)->Res<[u8;32]>{
     // Check that actual synchronous streaming peers exist and no read-only
     // endpoint can issue a receipt. Do not treat this observation alone as
     // distributed fencing or protection against privileged DB reconfiguration.
-    let status=tx.query_one("SELECT pg_is_in_recovery(),current_setting('synchronous_standby_names'),
-        (SELECT count(DISTINCT NULLIF(application_name,'')) FROM pg_stat_replication WHERE state='streaming' AND sync_state IN ('sync','quorum'))",&[])?;
-    if status.get::<_,bool>(0)||status.get::<_,String>(1).trim().is_empty()||status.get::<_,i64>(2)<i64::from(sync_required){
-        return Err("Synchronous durability unavailable".into());
-    }
+    crate::cluster::durability::require_sync(&mut tx,sync_required)?;
     if let Some((local,cert,request))=wire{wire_admission(&mut tx,local,cert,request,sync_required)?;}
     let row=tx.query_opt("SELECT stream,epoch,admitted,head_seq,head_digest FROM mb_sync_peers WHERE node=$1 FOR UPDATE",&[&peer.node])?
         .ok_or("Unknown enrolled peer")?;
@@ -155,30 +151,7 @@ where F:FnOnce(&str,&str)->Res<[u8;32]>{
     // Projection + receipt + cursor are one commit. No ACK before commit.
     tx.commit()?;confirm_replay(db,sync_required)?;Ok(receipt)
 }
-/// A synchronous wait can be interrupted after local commit. Before issuing
-/// even a historical duplicate ACK, verify replay of a conservative upper
-/// bound of the committed WAL on the required number of sync standbys.
-/// Failure leaves the sender's durable outbox intact.
-pub(super) fn confirm_replay(db:&mut Client,required:i32)->Res<()>{
-    let lsn:String=db.query_one("SELECT pg_current_wal_insert_lsn()::text",&[])?.get(0);
-    // A remote_apply commit has already completed. pg_stat_replication
-    // can report the replay position on the standby status interval
-    // (10 seconds by default); five seconds was an undersized observation
-    // window. Keep the same WAL barrier and replica count, never replay a
-    // write or return an acknowledgement on timeout.
-    let deadline=std::time::Instant::now()+std::time::Duration::from_secs(20);
-    loop{
-        let row=db.query_one("SELECT pg_is_in_recovery(),current_setting('synchronous_standby_names'),
-            (SELECT count(DISTINCT NULLIF(application_name,'')) FROM pg_stat_replication WHERE state='streaming' AND sync_state IN ('sync','quorum') AND replay_lsn >= $1::text::pg_lsn)",&[&lsn])?;
-        if !row.get::<_,bool>(0)&&!row.get::<_,String>(1).trim().is_empty()&&row.get::<_,i64>(2)>=i64::from(required){
-            return Ok(());
-        }
-        let remaining=deadline.saturating_duration_since(std::time::Instant::now());
-        if remaining.is_zero(){break;}
-        std::thread::sleep(remaining.min(std::time::Duration::from_millis(100)));
-    }
-    Err("Durable synchronous replay not confirmed; retain outbox".into())
-}
+pub(super) use super::durability::confirm_replay;
 fn apply_projection(tx:&mut Transaction<'_>,peer:&Peer<'_>,event:&Event,scope:&str,seq:i64)->Res<()>{
     match &event.activity{
         Activity::BackupCommitted{backup}=>{
@@ -219,7 +192,7 @@ mod tests{
         let stream=store.cursor().unwrap().stream.clone();
         let peer=Peer{cluster:"c1",node:"n1",stream:&stream,epoch:1};
         let scope=scope_id("n1","u1","ns").unwrap();
-        db.execute("INSERT INTO mb_sync_control VALUES(true,'c1',1,1)",&[]).unwrap();
+        db.execute("INSERT INTO mb_sync_control VALUES(true,'c1',1,2)",&[]).unwrap();
         db.execute("INSERT INTO mb_sync_peers VALUES('n1',$1,1,true,0,$2)",&[&stream,&ZERO]).unwrap();
         db.execute("INSERT INTO mb_sync_grants VALUES('n1',$1,'key1',true)",&[&scope]).unwrap();
         let start=store.record(Activity::JobStarted{job_id:"j1".into(),owner:"u1".into(),namespace:"ns".into()}).unwrap();

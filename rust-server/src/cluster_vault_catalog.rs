@@ -65,11 +65,7 @@ where F:FnMut(&Target,&Receipt)->Res<Vec<u8>>{
  if ctl.get::<_,String>(0)!=authority.cluster||ctl.get::<_,i64>(1)!=authority.epoch||
     ctl.get::<_,String>(2)!=authority.controller||!ctl.get::<_,bool>(4){return Err("Current fenced controller required".into());}
  let required:i32=ctl.get(3);
- let pg=tx.query_one("SELECT pg_is_in_recovery(),current_setting('synchronous_standby_names'),
-    (SELECT count(DISTINCT NULLIF(application_name,'')) FROM pg_stat_replication WHERE state='streaming' AND sync_state IN ('sync','quorum'))",&[])?;
- if pg.get::<_,bool>(0)||pg.get::<_,String>(1).trim().is_empty()||pg.get::<_,i64>(2)<i64::from(required){
-    return Err("Synchronous catalog protection unavailable".into());
- }
+ crate::cluster::durability::require_sync(&mut tx,required)?;
  let grant=tx.query_opt("SELECT enabled FROM mb_vault_repair_grants WHERE vault=$1 AND stripe=$2 AND cluster_epoch=$3 AND controller=$4 FOR SHARE",
     &[&a.vault,&a.stripe,&authority.epoch,&authority.controller])?.ok_or("Exact repair grant required")?;
  if !grant.get::<_,bool>(0){return Err("Repair grant revoked".into());}

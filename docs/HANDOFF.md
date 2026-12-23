@@ -2123,3 +2123,17 @@ Use [the recovery guide](RC_AGENT_RECONCILE_R574.md) for private NTFS requiremen
 Seguire la [procedura di recupero](RC_AGENT_RECONCILE_R574.md). Vietati azzeramenti e modifiche ai permessi delle credenziali. Il test locale non qualifica il collegamento tra un agente Windows e il server Unix con PostgreSQL. Restano aperte le revisioni indipendenti.
 
 Evidence / Evidenze · [1805223ff8a5a8e10740c81d890baf295e9e607b](https://github.com/desalvo/multi-backup/commit/1805223ff8a5a8e10740c81d890baf295e9e607b) · [51436606325](https://github.com/desalvo/multi-backup/actions/runs/51436606325) · [51436606472](https://github.com/desalvo/multi-backup/actions/runs/51436606472) · [51436606313](https://github.com/desalvo/multi-backup/actions/runs/51436606313) · [51436606271](https://github.com/desalvo/multi-backup/actions/runs/51436606271) · [51435646687](https://github.com/desalvo/multi-backup/actions/runs/51435646687)
+
+## r599 — Cluster acceptance / Verifiche cluster
+
+r599 requires overlapping voter observations and checks configured synchrony, distinct TLS senders and WAL replay. Disposable jobs exercise replica loss, stalled replay, rolling cohorts, Patroni faults and Kubernetes recovery.
+
+La r599 verifica la finestra comune di stabilità, il quorum configurato, le repliche TLS distinte e il replay del WAL. Le nuove prove coprono guasti alle repliche, aggiornamenti, Patroni e ripristino su Kubernetes.
+
+[EN / IT](CLUSTER_ACCEPTANCE_R599.md)
+
+r598 passed all ten workflows including six native targets, four installer builds, 14 database checks and 34 live HTTPS tests. Local r599 passed 46 core cluster tests and 64 server tests. Verify the hosted jobs separately.
+
+Check hosted failures and recovery. Keep VM evidence separate from the independent three-host power drill and external fencing.
+
+Evidence / Evidenze · [73a0a42735f123e998974b437bcbeb13a0bc6bce](https://github.com/desalvo/multi-backup/commit/73a0a42735f123e998974b437bcbeb13a0bc6bce) · [51459340749](https://github.com/desalvo/multi-backup/actions/runs/51459340749) · [51459340766](https://github.com/desalvo/multi-backup/actions/runs/51459340766) · [51459340736](https://github.com/desalvo/multi-backup/actions/runs/51459340736) · [51459340741](https://github.com/desalvo/multi-backup/actions/runs/51459340741)

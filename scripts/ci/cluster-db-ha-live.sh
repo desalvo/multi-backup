@@ -3,11 +3,15 @@
 # No production DSN, no access to production PGDATA, no automatic promotion.
 set -Eeuo pipefail
 umask 077
-test "${GITHUB_ACTIONS:-}" = true && test "${RUNNER_ENVIRONMENT:-}" = github-hosted
+# Never inherit a service, production DSN, postmaster or socket selection.
+for key in "${!PG@}"; do unset "$key"; done
 test "$(id -u)" -ne 0
+test "${GITHUB_ACTIONS:-}" = true
+test "${RUNNER_ENVIRONMENT:-}" = github-hosted
 PG=/usr/lib/postgresql/16/bin
-for bin in initdb pg_ctl pg_basebackup pg_verifybackup psql;do test -x "$PG/$bin";done
-W=$(mktemp -d)
+for bin in initdb postgres pg_ctl pg_basebackup pg_verifybackup psql;do test -x "$PG/$bin";done
+[[ "$("$PG/postgres" --version)" == "postgres (PostgreSQL) 16."* ]]
+W=$(mktemp -d /tmp/mb-ha.XXXXXXXX)
 P="$W/primary";S="$W/standby";T="$W/standby-two";R="$W/replacement";R2="$W/replacement-two"
 cleanup(){
  for d in "$W/tunnel-standby" "$R2" "$R" "$T" "$S" "$P";do
@@ -47,6 +51,7 @@ wal_level = replica
 max_wal_senders = 5
 max_replication_slots = 5
 wal_keep_size = '128MB'
+wal_receiver_status_interval = '1s'
 hot_standby = on
 synchronous_commit = on
 EOF
@@ -85,6 +90,16 @@ wait_sql(){
  done
  echo 'FAIL bounded PostgreSQL replication condition' >&2;return 1
 }
+run_exact(){
+ local case_name="$1"
+ MB_OFFLINE_TEST_SOCKET="$W/primary-sock" MB_OFFLINE_TEST_STANDBY_SOCKET="$W/standby-sock" \
+  cargo test --locked --manifest-path rust-server/Cargo.toml "$case_name" -- --ignored --exact --nocapture 2>&1 | tee "$W/case.log"
+ # An empty test filter exits successfully, but is never evidence.
+ grep -Fq 'test result: ok. 1 passed; 0 failed' "$W/case.log"
+}
+probe(){
+ MB_HA_CASE="$1" run_exact cluster::durability::physical::quorum_probe
+}
 seed "$S" 25432 mb_standby 25433 standby
 seed "$T" 25432 mb_standby_two 25435 standby-two
 wait_sql primary 25432 "SELECT count(*) FROM pg_stat_replication r JOIN pg_stat_ssl s USING(pid) WHERE r.application_name IN ('mb_standby','mb_standby_two') AND r.state='streaming' AND s.ssl" 2
@@ -99,12 +114,47 @@ wait_sql standby 25433 'SELECT acl_revision FROM mb_ha_fixture WHERE id=1' 2
 wait_sql standby-two 25435 'SELECT acl_revision FROM mb_ha_fixture WHERE id=1' 2
 if sql standby 25433 -c "UPDATE mb_ha_fixture SET marker='forbidden' WHERE id=1" >/dev/null 2>&1;then echo 'FAIL standby accepted write';exit 1;fi
 echo 'PASS physical standby seed verification, TLS streaming, read-only replica and synchronous acknowledged ACL revision'
-MB_OFFLINE_TEST_SOCKET="$W/primary-sock" MB_OFFLINE_TEST_STANDBY_SOCKET="$W/standby-sock" cargo test --locked --manifest-path rust-server/Cargo.toml cluster::reconcile::tests::physical_pg_offline_reconcile -- --ignored --exact --nocapture
+# Two connected quorum senders are not evidence that two ACKs are required.
+probe healthy
+sql primary 25432 -c "ALTER SYSTEM SET synchronous_standby_names='ANY 1 (mb_standby,mb_standby_two)'"
+sql primary 25432 -c 'SELECT pg_reload_conf()' >/dev/null
+wait_sql primary 25432 'SHOW synchronous_standby_names' 'ANY 1 (mb_standby,mb_standby_two)'
+probe weakened
+sql primary 25432 -c "ALTER SYSTEM SET synchronous_standby_names='ANY 2 (mb_standby,mb_standby_two)'"
+sql primary 25432 -c 'SELECT pg_reload_conf()' >/dev/null
+wait_sql primary 25432 'SHOW synchronous_standby_names' 'ANY 2 (mb_standby,mb_standby_two)'
+# Stop only the disposable second standby. No write can be admitted with one.
+"$PG/pg_ctl" -D "$T" -m fast -w stop >/dev/null
+wait_sql primary 25432 "SELECT count(*) FROM pg_stat_replication WHERE state='streaming' AND sync_state='quorum'" 1
+probe missing
+"$PG/pg_ctl" -D "$T" -l "$W/standby-two.log" -w start >/dev/null
+wait_sql primary 25432 "SELECT count(*) FROM pg_stat_replication WHERE state='streaming' AND sync_state='quorum' AND replay_lsn IS NOT NULL" 2
+probe healthy
+echo 'PASS reduced ACK policy and lost standby refused, synchronous pair restored'
+
+# Hold actual WAL replay. The backend must still be waiting for SyncRep after
+# the first standby has applied the row. A timeout alone is not protection.
+sql standby-two 25435 -c 'SELECT pg_wal_replay_pause()' >/dev/null
+wait_sql standby-two 25435 'SELECT pg_get_wal_replay_pause_state()' paused
+PGAPPNAME=mb_barrier sql primary 25432 -c "SET statement_timeout='60s'; SET synchronous_commit=remote_apply; UPDATE mb_ha_fixture SET acl_revision=3 WHERE id=1" > "$W/waiting" &
+writer=$!
+wait_sql primary 25432 "SELECT count(*) FROM pg_stat_activity WHERE application_name='mb_barrier' AND wait_event='SyncRep'" 1
+wait_sql standby 25433 'SELECT acl_revision FROM mb_ha_fixture WHERE id=1' 3
+test "$(sql standby-two 25435 -c 'SELECT acl_revision FROM mb_ha_fixture WHERE id=1')" = 2
+probe paused
+kill -0 "$writer"
+sql standby-two 25435 -c 'SELECT pg_wal_replay_resume()' >/dev/null
+wait "$writer"
+wait_sql standby-two 25435 'SELECT acl_revision FROM mb_ha_fixture WHERE id=1' 3
+probe healthy
+echo 'PASS remote_apply held in SyncRep until second standby replay resumed'
+run_exact cluster::durability::physical::rolling_cohorts
+run_exact cluster::reconcile::tests::physical_pg_offline_reconcile
 wait_sql standby 25433 'SELECT head_seq FROM mb_offline_fixture.mb_sync_peers' 3
 wait_sql standby 25433 'SELECT count(*) FROM mb_offline_fixture.mb_sync_backups' 1
 wait_sql standby 25433 'SELECT completed FROM mb_offline_fixture.mb_sync_jobs' t
 echo 'PASS independent physical standby replay of offline catalogue projection and durable receipt cursor'
-MB_OFFLINE_TEST_SOCKET="$W/primary-sock" MB_OFFLINE_TEST_STANDBY_SOCKET="$W/standby-sock" cargo test --locked --manifest-path rust-server/Cargo.toml cluster::db_policy::tests::physical_pg_copy_policy -- --ignored --exact --nocapture
+run_exact cluster::db_policy::tests::physical_pg_copy_policy
 for pair in 'standby 25433' 'standby-two 25435';do
  read -r name port <<< "$pair"
  wait_sql "$name" "$port" 'SELECT policy_revision FROM mb_policy_fixture.mb_managed_db_policy' 4
@@ -115,13 +165,13 @@ for pair in 'standby 25433' 'standby-two 25435';do
  wait_sql "$name" "$port" 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_endorsement_cursor' 3
 done
 echo 'PASS desired policy and audit independently replayed on two physical standbys'
-MB_OFFLINE_TEST_SOCKET="$W/primary-sock" cargo test --locked --manifest-path rust-server/Cargo.toml cluster::peer::tests::physical_pg_peer_heartbeat -- --ignored --exact --nocapture
+run_exact cluster::peer::tests::physical_pg_peer_heartbeat
 for pair in 'standby 25433' 'standby-two 25435';do
  read -r name port <<< "$pair"
  wait_sql "$name" "$port" 'SELECT sequence FROM mb_peer_fixture.mb_peer_heartbeat' 2
 done
 echo 'PASS durable peer replay cursor independently read on two physical standbys'
-MB_OFFLINE_TEST_SOCKET="$W/primary-sock" cargo test --locked --manifest-path rust-server/Cargo.toml cluster::vault_catalog::tests::physical_pg_repair_activation -- --ignored --exact --nocapture
+run_exact cluster::vault_catalog::tests::physical_pg_repair_activation
 for pair in 'standby 25433' 'standby-two 25435';do
  read -r name port <<< "$pair"
  wait_sql "$name" "$port" 'SELECT generation FROM mb_vault_fixture.mb_vault_heads WHERE stripe=$$stripe$$' 2
@@ -138,7 +188,7 @@ for pair in 'standby 25433' 'standby-two 25435';do
  wait_sql "$name" "$port" 'SELECT legal_hold FROM mb_vault_fixture.mb_vault_retention' t
 done
 echo 'PASS EC repair catalog head and history independently replayed on two physical standbys'
-MB_OFFLINE_TEST_SOCKET="$W/primary-sock" cargo test --locked --manifest-path rust-server/Cargo.toml cluster::https::tests::physical_pg_https_heartbeat -- --ignored --exact --nocapture
+run_exact cluster::https::tests::physical_pg_https_heartbeat
 for pair in 'standby 25433' 'standby-two 25435';do
  read -r name port <<< "$pair"
  wait_sql "$name" "$port" 'SELECT sequence FROM mb_https_fixture.mb_peer_heartbeat' 4
@@ -178,37 +228,41 @@ wait_sql standby 25433 "SELECT count(*) FROM pg_stat_replication r JOIN pg_stat_
 sql standby 25433 -c "SET statement_timeout='30s'; SET synchronous_commit=remote_apply; INSERT INTO mb_ha_fixture VALUES (2,3,'replacement');" >/dev/null
 wait_sql replacement 25434 "SELECT string_agg(marker,',' ORDER BY id) FROM mb_ha_fixture" acknowledged,replacement
 wait_sql replacement-two 25437 "SELECT string_agg(marker,',' ORDER BY id) FROM mb_ha_fixture" acknowledged,replacement
-wait_sql replacement 25434 'SELECT count(*) FROM mb_offline_fixture.mb_sync_events' 3
-wait_sql replacement 25434 'SELECT policy_revision FROM mb_policy_fixture.mb_managed_db_policy' 4
-wait_sql replacement 25434 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_policy_audit' 3
-wait_sql replacement 25434 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_placement_intents WHERE withdrawn_at IS NOT NULL' 1
-wait_sql replacement 25434 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_intent_endorsements' 3
-wait_sql replacement 25434 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_endorsement_cursor' 3
-wait_sql replacement 25434 'SELECT sequence FROM mb_peer_fixture.mb_peer_heartbeat' 2
-wait_sql replacement 25434 'SELECT sequence FROM mb_https_fixture.mb_peer_heartbeat' 4
-wait_sql replacement 25434 'SELECT head_seq FROM mb_https_fixture.mb_sync_peers' 2
-wait_sql replacement 25434 'SELECT sequence FROM mb_https_fixture.mb_sync_wire_cursor' 10
-wait_sql replacement 25434 'SELECT completed FROM mb_https_fixture.mb_sync_jobs' t
-wait_sql replacement 25434 'SELECT marker FROM mb_https_fixture.mb_tunnel_wal_proof WHERE id=1' after-reconnect
-wait_sql replacement 25434 'SELECT sequence FROM mb_https_fixture.mb_shard_wire_cursor' 17
-wait_sql replacement 25434 'SELECT generation FROM mb_vault_fixture.mb_vault_heads WHERE stripe=$$stripe$$' 2
-wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_generations' 3
-wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_activation_audit' 1
-wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases' 5
-wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases WHERE expires_at<=clock_timestamp()' 5
-wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases WHERE released' 4
-wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_retirement_candidates' 1
-wait_sql replacement 25434 'SELECT generation FROM mb_vault_fixture.mb_vault_heads WHERE stripe=$$resharded$$' 3
-wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reshard_batches' 1
-wait_sql replacement 25434 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reshard_mapping' 2
-wait_sql replacement 25434 'SELECT sequence FROM mb_vault_fixture.mb_shard_wire_cursor' 7
-wait_sql replacement 25434 'SELECT legal_hold FROM mb_vault_fixture.mb_vault_retention' t
-wait_sql replacement-two 25437 'SELECT sequence FROM mb_vault_fixture.mb_shard_wire_cursor' 7
-wait_sql replacement-two 25437 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases WHERE released' 4
-wait_sql replacement-two 25437 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reshard_mapping' 2
-wait_sql replacement-two 25437 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_intent_endorsements' 3
-wait_sql replacement-two 25437 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_placement_intents WHERE withdrawn_at IS NOT NULL' 1
-if sql replacement-two 25437 -c "UPDATE mb_ha_fixture SET marker='forbidden' WHERE id=2" >/dev/null 2>&1;then echo 'FAIL replacement standby accepted write';exit 1;fi
+for pair in 'replacement 25434' 'replacement-two 25437';do
+ read -r name port <<< "$pair"
+ wait_sql "$name" "$port" 'SELECT acl_revision FROM mb_ha_fixture WHERE id=1' 3
+ for cohort in 5 7; do
+  wait_sql "$name" "$port" "SELECT epoch FROM mb_cohort_${cohort}.mb_peer_control" 2
+  wait_sql "$name" "$port" "SELECT count(*) FROM mb_cohort_${cohort}.mb_peer_heartbeat WHERE epoch=1 AND sequence=2" "$cohort"
+  wait_sql "$name" "$port" "SELECT count(*) FROM mb_cohort_${cohort}.mb_peer_heartbeat WHERE epoch=2 AND sequence=1" "$((cohort/2+1))"
+ done
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_offline_fixture.mb_sync_events' 3
+ wait_sql "$name" "$port" 'SELECT policy_revision FROM mb_policy_fixture.mb_managed_db_policy' 4
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_policy_audit' 3
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_placement_intents WHERE withdrawn_at IS NOT NULL' 1
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_intent_endorsements' 3
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_policy_fixture.mb_managed_db_endorsement_cursor' 3
+ wait_sql "$name" "$port" 'SELECT sequence FROM mb_peer_fixture.mb_peer_heartbeat' 2
+ wait_sql "$name" "$port" 'SELECT sequence FROM mb_https_fixture.mb_peer_heartbeat' 4
+ wait_sql "$name" "$port" 'SELECT head_seq FROM mb_https_fixture.mb_sync_peers' 2
+ wait_sql "$name" "$port" 'SELECT sequence FROM mb_https_fixture.mb_sync_wire_cursor' 10
+ wait_sql "$name" "$port" 'SELECT completed FROM mb_https_fixture.mb_sync_jobs' t
+ wait_sql "$name" "$port" 'SELECT marker FROM mb_https_fixture.mb_tunnel_wal_proof WHERE id=1' after-reconnect
+ wait_sql "$name" "$port" 'SELECT sequence FROM mb_https_fixture.mb_shard_wire_cursor' 17
+ wait_sql "$name" "$port" 'SELECT generation FROM mb_vault_fixture.mb_vault_heads WHERE stripe=$$stripe$$' 2
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_generations' 3
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_activation_audit' 1
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases' 5
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases WHERE expires_at<=clock_timestamp()' 5
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reader_leases WHERE released' 4
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_retirement_candidates' 1
+ wait_sql "$name" "$port" 'SELECT generation FROM mb_vault_fixture.mb_vault_heads WHERE stripe=$$resharded$$' 3
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reshard_batches' 1
+ wait_sql "$name" "$port" 'SELECT count(*) FROM mb_vault_fixture.mb_vault_reshard_mapping' 2
+ wait_sql "$name" "$port" 'SELECT sequence FROM mb_vault_fixture.mb_shard_wire_cursor' 7
+ wait_sql "$name" "$port" 'SELECT legal_hold FROM mb_vault_fixture.mb_vault_retention' t
+ if sql "$name" "$port" -c "UPDATE mb_ha_fixture SET marker='forbidden' WHERE id=2" >/dev/null 2>&1;then echo 'FAIL replacement standby accepted write';exit 1;fi
+done
 sql standby 25433 -c "SET statement_timeout='30s'; SET synchronous_commit=remote_apply; UPDATE mb_ha_fixture SET acl_revision=4 WHERE id=2;" >/dev/null
 test "$(sql replacement 25434 -c 'SELECT acl_revision FROM mb_ha_fixture WHERE id=2')" = 4
 test "$(sql replacement-two 25437 -c 'SELECT acl_revision FROM mb_ha_fixture WHERE id=2')" = 4

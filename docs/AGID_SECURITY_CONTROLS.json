@@ -210,7 +210,12 @@
         "tests/test_ci_cost_policy.py",
         "docs/RC_R260.md",
         "rust/src/agent_protocol/copy/windows.rs",
-        "rust/tests/retained_copy.rs"
+        "rust/tests/retained_copy.rs",
+        "rust-server/src/cluster_durability.rs",
+        "rust/src/cluster_control.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        ".github/workflows/cluster-faults.yml",
+        "docs/CLUSTER_ACCEPTANCE_R599.md"
       ],
       "review": null
     },
@@ -728,7 +733,12 @@
         ".github/workflows/agent-cluster-live-pg.yml",
         "scripts/ci/agent-https-pg.sh",
         "rust/src/agent_protocol/copy/windows.rs",
-        "rust/tests/retained_copy.rs"
+        "rust/tests/retained_copy.rs",
+        "rust-server/src/cluster_durability.rs",
+        "rust/src/cluster_control.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        ".github/workflows/cluster-faults.yml",
+        "docs/CLUSTER_ACCEPTANCE_R599.md"
       ],
       "review": null
     },
@@ -794,7 +804,11 @@
         ".github/workflows/agent-cluster-live-pg.yml",
         "scripts/ci/agent-https-pg.sh",
         "rust/src/agent_protocol/copy/windows.rs",
-        "rust/tests/retained_copy.rs"
+        "rust/tests/retained_copy.rs",
+        "rust-server/src/cluster_durability.rs",
+        "rust/src/cluster_control.rs",
+        ".github/workflows/cluster-faults.yml",
+        "docs/CLUSTER_ACCEPTANCE_R599.md"
       ],
       "review": null
     },
@@ -920,7 +934,12 @@
         "rust/src/agent_protocol/copy/windows.rs",
         "rust/tests/retained_copy.rs",
         ".github/workflows/r260-portability.yml",
-        "rust/src/bin/multi-backup-agent.rs"
+        "rust/src/bin/multi-backup-agent.rs",
+        "rust-server/src/cluster_durability.rs",
+        "rust/src/cluster_control.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        ".github/workflows/cluster-faults.yml",
+        "docs/CLUSTER_ACCEPTANCE_R599.md"
       ],
       "review": null
     },
@@ -1033,7 +1052,10 @@
         "rust-server/src/agent_api.rs",
         "rust/src/agent_protocol/copy/windows.rs",
         "rust/tests/retained_copy.rs",
-        ".github/workflows/r260-portability.yml"
+        ".github/workflows/r260-portability.yml",
+        "rust-server/src/cluster_durability.rs",
+        ".github/workflows/cluster-faults.yml",
+        "docs/CLUSTER_ACCEPTANCE_R599.md"
       ],
       "review": null
     },
@@ -1054,7 +1076,12 @@
         "docs/RC_DEPENDENCY_ADOPTION_R563.md",
         "docs/RC_DEPENDENCY_ADOPTION_R563.json",
         "scripts/ci/check-r563-dependency-adoption.py",
-        ".github/workflows/native-adopted-installer-qualification.yml"
+        ".github/workflows/native-adopted-installer-qualification.yml",
+        "rust-server/src/cluster_durability.rs",
+        "rust/src/cluster_control.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        ".github/workflows/cluster-faults.yml",
+        "docs/CLUSTER_ACCEPTANCE_R599.md"
       ],
       "review": null
     },
@@ -1261,7 +1288,10 @@
         ".github/workflows/agent-cluster-live-pg.yml",
         "scripts/ci/agent-https-pg.sh",
         "rust/src/agent_protocol/copy/windows.rs",
-        "rust/tests/retained_copy.rs"
+        "rust/tests/retained_copy.rs",
+        "rust-server/src/cluster_durability.rs",
+        ".github/workflows/cluster-faults.yml",
+        "docs/CLUSTER_ACCEPTANCE_R599.md"
       ],
       "review": null
     },

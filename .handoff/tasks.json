@@ -1,9 +1,14 @@
 [
   {
     "id": "MB-01",
-    "title": "Verify both Windows architectures and macOS 26, then exercise the Windows client against a Unix server with PostgreSQL. Test interruption during sequence replacement and cancellation on slow storage.",
+    "title": "Exercise the Windows client against a Unix server with PostgreSQL. Test interruption during sequence replacement and cancellation on slow storage.",
     "status": "in_progress",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/73a0a42735f123e998974b437bcbeb13a0bc6bce",
+      "https://github.com/desalvo/multi-backup/actions/runs/51459340749",
+      "https://github.com/desalvo/multi-backup/actions/runs/51459340766",
+      "https://github.com/desalvo/multi-backup/actions/runs/51459340736",
+      "https://github.com/desalvo/multi-backup/actions/runs/51459340741",
       "https://github.com/desalvo/multi-backup/commit/1805223ff8a5a8e10740c81d890baf295e9e607b",
       "https://github.com/desalvo/multi-backup/actions/runs/51436606325",
       "https://github.com/desalvo/multi-backup/actions/runs/51436606472",
@@ -117,8 +122,13 @@
   {
     "id": "MB-04",
     "status": "in_progress",
-    "title": "Prioritize positive provider acceptance for the 90 experimental roles, worker isolation and remaining cluster safety gates. Revalidate or downgrade records before changing pinned source.",
+    "title": "Prioritize positive provider acceptance for the 90 experimental roles and worker isolation. Revalidate or downgrade records before changing pinned source.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/73a0a42735f123e998974b437bcbeb13a0bc6bce",
+      "https://github.com/desalvo/multi-backup/actions/runs/51459340749",
+      "https://github.com/desalvo/multi-backup/actions/runs/51459340766",
+      "https://github.com/desalvo/multi-backup/actions/runs/51459340736",
+      "https://github.com/desalvo/multi-backup/actions/runs/51459340741",
       "https://github.com/desalvo/multi-backup/actions/runs/51206331968",
       "https://github.com/desalvo/multi-backup/actions/runs/51205757901",
       "https://github.com/desalvo/multi-backup/actions/runs/51211071293",
@@ -135,6 +145,19 @@
       "https://github.com/desalvo/multi-backup/actions/runs/51205757958",
       "https://github.com/desalvo/multi-backup/actions/runs/51207999387",
       "https://github.com/desalvo/multi-backup/actions/runs/51210500885"
+    ]
+  },
+  {
+    "id": "MB-05",
+    "status": "in_progress",
+    "title": "Check hosted failures and recovery. Keep VM evidence separate from the independent three-host power drill and external fencing.",
+    "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/73a0a42735f123e998974b437bcbeb13a0bc6bce",
+      "https://github.com/desalvo/multi-backup/actions/runs/51459340749",
+      "https://github.com/desalvo/multi-backup/actions/runs/51459340766",
+      "https://github.com/desalvo/multi-backup/actions/runs/51459340736",
+      "https://github.com/desalvo/multi-backup/actions/runs/51459340741",
+      "docs/CLUSTER_ACCEPTANCE_R599.md"
     ]
   }
 ]

@@ -75,18 +75,28 @@ pub fn decide(p:&Policy,m:&Membership,observations:&[Observation],now:u64)->Res<
     p.validate()?;m.validate(p)?;
     if observations.len()>4096{return Err("Too many observations".into());}
     let mut by_node=BTreeMap::new();let mut cohorts:BTreeMap<Generation,BTreeSet<String>>=BTreeMap::new();
-    let mut stable:BTreeMap<Generation,usize>=BTreeMap::new();
+    let mut windows:BTreeMap<Generation,Vec<(u64,u64)>>=BTreeMap::new();
     for o in observations{
         if !id(&o.node)||!id(&o.boot_id)||!version(&o.release)||o.last_seen>now||o.compatible_since>o.last_seen||
             by_node.insert(o.node.as_str(),o).is_some(){return Err("Invalid or duplicate authenticated observation".into());}
         if !m.voters.contains(&o.node)||!fresh(o,p,now)||o.draining||!o.previous_writer_fenced{continue;}
         if let Some(g)=p.releases.get(&o.release).copied().filter(|g|*g>=m.active_generation){
             cohorts.entry(g).or_default().insert(o.node.clone());
-            if now-o.compatible_since>=p.upgrade_stable_secs{*stable.entry(g).or_default()+=1;}
+            windows.entry(g).or_default().push((o.compatible_since,o.last_seen));
         }
     }
     let quorum=p.quorum(m.voters.len());
-    let proposed_generation=stable.iter().rev().find(|(g,n)|**g>m.active_generation&&**n>=quorum).map(|(g,_)|*g);
+    // A silent peer cannot accrue stability. Require one common interval
+    // supported by a quorum of actual observations. Its left endpoint can
+    // always be chosen at a member's compatible_since (at most 128 voters).
+    let proposed_generation=windows.iter().rev().find_map(|(&generation, intervals)| {
+        if generation<=m.active_generation || intervals.len()<quorum {return None;}
+        intervals.iter().any(|&(start,_)| {
+            let Some(end)=start.checked_add(p.upgrade_stable_secs) else {return false;};
+            intervals.iter().filter(|&&(since,seen)|since<=start && seen>=end)
+                .take(quorum).count()==quorum
+        }).then_some(generation)
+    });
     // A proposed upgrade MUST NOT admit new generation work before commit.
     let current=cohorts.remove(&m.active_generation).unwrap_or_default();
     let eligible_voters=if proposed_generation.is_none()&&current.len()>=quorum{current}else{BTreeSet::new()};
@@ -266,6 +276,66 @@ mod tests{
         o[1].previous_writer_fenced=true;assert_eq!(decide(&p,&m,&o,100).unwrap().proposed_generation,Some(2));
         assert!(decide(&p,&m,&o,191).unwrap().eligible_voters.is_empty());
     }
+    #[test]
+    fn silence_or_disjoint_health_intervals_cannot_complete_an_upgrade() {
+        let p=policy();
+        let m=membership(5);
+        let mut o=obs(5,3);
+        o[0].compatible_since=90;
+        assert_eq!(decide(&p,&m,&o,130).unwrap().proposed_generation,None);
+        // All three separately have 30 seconds, but no common 30 seconds.
+        o[0].last_seen=120;
+        assert_eq!(decide(&p,&m,&o,130).unwrap().proposed_generation,None);
+        o[1].last_seen=120;
+        o[2].last_seen=120;
+        assert_eq!(decide(&p,&m,&o,130).unwrap().proposed_generation,Some(2));
+        // A restart resets the trusted stability window.
+        o[1].boot_id="restarted".into();
+        o[1].compatible_since=120;
+        assert_eq!(decide(&p,&m,&o,130).unwrap().proposed_generation,None);
+    }
+
+    #[test]
+    fn every_three_five_seven_voter_partition_fences_minorities_and_stale_writers() {
+        let p=policy();
+        let mut cases=0;
+        for (n,needed) in [(3,3),(5,3),(7,4)] {
+            let m=membership(n);
+            for mask in 0..(1usize<<n) {
+                let left=|i:usize|mask&(1<<i)!=0;
+                let all=obs(n,0);
+                let mut admitted=0;
+                for side in [true,false] {
+                    let subset:Vec<_>=all.iter().enumerate()
+                        .filter(|(i,_)|left(*i)==side).map(|(_,o)|o.clone()).collect();
+                    let d=decide(&p,&m,&subset,100).unwrap();
+                    assert_eq!(d.quorum,needed);
+                    assert_eq!(d.eligible_voters.len(),if subset.len()>=needed{subset.len()}else{0});
+                    admitted+=usize::from(!d.eligible_voters.is_empty());
+                }
+                assert!(admitted<=1);
+                let mut rolling=all.clone();
+                for (i,o) in rolling.iter_mut().enumerate() {
+                    if left(i){o.release="0.2.0".into();}
+                }
+                let can_upgrade=mask.count_ones() as usize>=needed;
+                let proposed=decide(&p,&m,&rolling,100).unwrap();
+                assert_eq!(proposed.proposed_generation,can_upgrade.then_some(2));
+                assert_eq!(next_generation(&p,&m,&rolling,100,false).is_err(),can_upgrade);
+                if let Some(next)=next_generation(&p,&m,&rolling,100,true).unwrap(){
+                    assert_eq!(next.epoch,m.epoch+1);
+                    assert!(proposed.eligible_voters.is_empty());
+                    assert!(decide(&p,&next,&all,100).unwrap().eligible_voters.is_empty());
+                    let resumed=decide(&p,&next,&rolling,100).unwrap();
+                    assert_eq!(resumed.eligible_voters.len(),mask.count_ones() as usize);
+                    assert!(next_generation(&p,&next,&all,100,true).unwrap().is_none());
+                }
+                cases+=1;
+            }
+        }
+        assert_eq!(cases,168);
+    }
+
     #[test]fn joint_membership_and_no_heartbeat_reenrollment(){
         let p=policy();let m=membership(5);let mut n=m.voters.clone();n.remove("n4");n.insert("n5".into());
         let votes:BTreeSet<String>=["n0","n1","n2"].into_iter().map(str::to_owned).collect();

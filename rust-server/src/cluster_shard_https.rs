@@ -45,11 +45,7 @@ where F:FnOnce(&Command,&[u8])->Res<Vec<u8>>{
 fn admit(tx:&mut postgres::Transaction<'_>,local:&str,cert:&str,e:&PeerEnvelope,body:&[u8],r:&multi_backup_core::cluster_vault::storage::Receipt,operation:Operation)->Res<i32>{
  let ctl=tx.query_one("SELECT cluster_id,epoch,sync_required FROM mb_peer_control WHERE singleton FOR SHARE",&[])?;
  let cluster:String=ctl.get(0);let epoch:i64=ctl.get(1);let required:i32=ctl.get(2);
- let status=tx.query_one("SELECT pg_is_in_recovery(),current_setting('synchronous_standby_names'),
-    (SELECT count(DISTINCT NULLIF(application_name,'')) FROM pg_stat_replication r JOIN pg_stat_ssl s USING(pid) WHERE r.state='streaming' AND s.ssl AND r.sync_state IN ('sync','quorum'))",&[])?;
- if status.get::<_,bool>(0)||status.get::<_,String>(1).trim().is_empty()||status.get::<_,i64>(2)<i64::from(required){
-    return Err("Synchronous shard admission unavailable".into());
- }
+ crate::cluster::durability::require_sync(tx,required)?;
  let rows=tx.query("SELECT node,boot_id,epoch,public_key,cert_sha256,admitted FROM mb_peer_enrolled WHERE node IN ($1,$2) ORDER BY node FOR SHARE",&[&e.sender,&local])?;
  if rows.len()!=2||rows.iter().any(|r|!r.get::<_,bool>(5)||r.get::<_,i64>(2)!=epoch){return Err("Peer not enrolled".into());}
  let row=rows.iter().find(|r|r.get::<_,String>(0)==e.sender).ok_or("Unknown sender")?;

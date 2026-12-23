@@ -7,6 +7,8 @@ on:
       - 'rust/src/bin/multi-backup-plugin-catalog.rs'
       - 'rust/src/plugin_catalog.rs'
       - 'rust/src/agent_protocol/**'
+      - 'rust/src/cluster_*.rs'
+      - 'rust/tests/removable_store_roundtrip.rs'
       - 'rust/tests/retained_copy.rs'
       - 'rust/src/bin/multi-backup-agent.rs'
       - 'rust/src/plugins.rs'
@@ -100,6 +102,10 @@ jobs:
       - run: cargo check --locked --manifest-path rust/Cargo.toml --bin multi-backup-agent
       - name: Verify retained age copies and signed agent reconciliation over loopback TLS
         run: cargo test --locked --manifest-path rust/Cargo.toml --test retained_copy
+      - name: Exercise cluster control, vault recovery, placement and removable storage
+        run: |
+          cargo test --locked --manifest-path rust/Cargo.toml --lib cluster_
+          cargo test --locked --manifest-path rust/Cargo.toml --test removable_store_roundtrip
       - name: Measure retained ciphertext comparison beyond the normal window
         if: github.event_name == 'workflow_dispatch' && matrix.os == 'ubuntu-24.04'
         run: >-

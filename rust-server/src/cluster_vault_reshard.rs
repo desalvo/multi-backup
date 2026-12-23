@@ -46,8 +46,7 @@ pub fn publish<F>(db:&mut Client,a:Authority<'_>,vault_id:&str,batch_id:&str,old
  let ctl=tx.query_one("SELECT cluster_id,cluster_epoch,controller,sync_required,enabled FROM mb_vault_repair_authority WHERE singleton FOR SHARE",&[])?;
  if ctl.get::<_,String>(0)!=a.cluster||ctl.get::<_,i64>(1)!=a.epoch||ctl.get::<_,String>(2)!=a.controller||!ctl.get::<_,bool>(4){return Err("Current fenced controller required".into());}
  let required:i32=ctl.get(3);
- let pg=tx.query_one("SELECT pg_is_in_recovery(),current_setting('synchronous_standby_names'),(SELECT count(DISTINCT NULLIF(r.application_name,'')) FROM pg_stat_replication r JOIN pg_stat_ssl s USING(pid) WHERE r.state='streaming' AND s.ssl AND r.sync_state IN ('sync','quorum'))",&[])?;
- if pg.get::<_,bool>(0)||pg.get::<_,String>(1).trim().is_empty()||pg.get::<_,i64>(2)<i64::from(required){return Err("Synchronous TLS catalog protection unavailable".into());}
+ crate::cluster::durability::require_sync(&mut tx,required)?;
  // Serialize all operations for this vault across disjoint source sets;
  // unique catalog constraints remain the final guard.
  tx.query_one("SELECT pg_advisory_xact_lock(hashtextextended($1, 9383))",&[&vault_id])?;
