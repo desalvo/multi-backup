@@ -155,6 +155,11 @@ class CostPolicyTests(unittest.TestCase):
         commands=[step.get('run','') for step in job['steps'] if 'if' not in step]
         self.assertIn('cargo check --locked --manifest-path rust/Cargo.toml --bin multi-backup-plugin-catalog',commands)
         self.assertIn('cargo test --locked --manifest-path rust/Cargo.toml --lib plugin_catalog::',commands)
+        watched = portable.get('on',portable.get(True))['push']['paths']
+        for target in ('rust/src/agent_protocol/**', 'rust/src/bin/multi-backup-agent.rs',
+                       'rust/tests/retained_copy.rs'):
+            self.assertIn(target, watched)
+        self.assertIn('cargo test --locked --manifest-path rust/Cargo.toml --test retained_copy', commands)
         shared=(ROOT.parents[1]/'rust/src/plugin_catalog.rs').read_text(encoding='utf-8')
         self.assertIn('fn signature_expiry_rollback_revocation()',shared)
         self.assertIn('fn verify_package_before_reporting_a_match()',shared)

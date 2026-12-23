@@ -1,9 +1,17 @@
 [
   {
     "id": "MB-01",
-    "title": "PG16 and HTTPS passed all 34 cases. Long local comparisons passed. Qualify Windows file handles, reparse points, owner and effective ACLs before enabling reconciliation. Validate cancellation under real slow storage.",
+    "title": "Verify the six-platform offline comparison. Qualify Windows configuration, profile, key, token and sequence access before online reconciliation. Validate cancellation under real slow storage.",
     "status": "in_progress",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/11d4f41f844b4e8f0d86540457176898dcbf928b",
+      "https://github.com/desalvo/multi-backup/actions/runs/51356147523",
+      "https://github.com/desalvo/multi-backup/actions/runs/51356147690",
+      "https://github.com/desalvo/multi-backup/actions/runs/51356147502",
+      "https://github.com/desalvo/multi-backup/actions/runs/51356147552",
+      "https://github.com/desalvo/multi-backup/actions/runs/51356147421",
+      "docs/RC_AGENT_RECONCILE_R574.md",
+      "rust/tests/retained_copy.rs",
       "https://github.com/desalvo/multi-backup/commit/1dac8f21618a66c13aa96b5fc2936dcc93d60e98",
       "https://github.com/desalvo/multi-backup/actions/runs/51354675244",
       "https://github.com/desalvo/multi-backup/actions/runs/51354675474",

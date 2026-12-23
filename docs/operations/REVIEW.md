@@ -316,3 +316,9 @@ La r593 ha superato i 34 casi PostgreSQL e HTTPS, compresi i cinque rifiuti con 
 r595 provisions the installer-pinned Go 1.27.4 toolchain for both native macOS portability jobs and checks version and target before building the two age commands. A regression test requires setup before use. No product or release scope change.
 
 La r595 predispone Go 1.27.4 su entrambi i runner macOS. La r594 aveva richiesto Go senza installarlo e il job Intel si è fermato prima della compilazione. Il test di regressione controlla ordine, versione e uso della toolchain locale. Le prove degli installer e le regole di rilascio rimangono invariate.
+
+## r596 · RC
+
+r596 adds compare-retained for offline byte comparison of a retained agent ciphertext and a separate export. Unix and fixed local NTFS use private file checks. Both copies stay in place. Windows online reconciliation remains disabled.
+
+Il comando compare-retained verifica due file cifrati locali senza configurazione, credenziali o rete. Mantiene entrambe le copie. Su Windows richiede NTFS locale e permessi riservati al proprietario. Verificare sempre il ripristino autenticato separatamente. La riconciliazione online Windows resta disabilitata.

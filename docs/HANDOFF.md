@@ -2083,3 +2083,15 @@ The prior workflow assumed a host Go executable. Use the same immutable setup ac
 La r595 predispone Go 1.27.4 su entrambi i runner macOS. La r594 aveva richiesto Go senza installarlo e il job Intel si è fermato prima della compilazione. Il test di regressione controlla ordine, versione e uso della toolchain locale. Le prove degli installer e le regole di rilascio rimangono invariate.
 
 Evidence / Evidenze · [1dac8f21618a66c13aa96b5fc2936dcc93d60e98](https://github.com/desalvo/multi-backup/commit/1dac8f21618a66c13aa96b5fc2936dcc93d60e98) · [51354675244](https://github.com/desalvo/multi-backup/actions/runs/51354675244) · [51354675474](https://github.com/desalvo/multi-backup/actions/runs/51354675474) · [51354675257](https://github.com/desalvo/multi-backup/actions/runs/51354675257) · [51354675281](https://github.com/desalvo/multi-backup/actions/runs/51354675281) · [51354675282](https://github.com/desalvo/multi-backup/actions/runs/51354675282) · [51352219508](https://github.com/desalvo/multi-backup/actions/runs/51352219508)
+
+## r596 · Offline recovery / Recupero locale
+
+r596 adds compare-retained for offline byte comparison of a retained agent ciphertext and a separate export. Unix and fixed local NTFS use private file checks. Both copies stay in place. Windows online reconciliation remains disabled.
+
+r595 passed all five applicable GitHub workflows including all six native jobs after an Apple Silicon retry. Production CI was skipped. Local r596 checks passed 421 Python and 383 Rust tests with 12 Rust cases ignored. The Windows module compiled to metadata for x64 and ARM64. Native r596 checks are pending.
+
+Treat paths and metadata as untrusted. Windows handles must refer to private, single-link local NTFS files and private directories owned by the process user. Reject reparse points, multiple principals and unsupported access entries. The offline result is neither a server receipt nor proof of recovery. The fixture encrypts disposable data using age and removes the private key before comparison. Review Win32 FFI, path races and ACL semantics independently. See docs/RC_AGENT_RECONCILE_R574.md.
+
+Il comando compare-retained verifica due file cifrati locali senza configurazione, credenziali o rete. Mantiene entrambe le copie. Su Windows richiede NTFS locale e permessi riservati al proprietario. Verificare sempre il ripristino autenticato separatamente. La riconciliazione online Windows resta disabilitata.
+
+Evidence / Evidenze · [11d4f41f844b4e8f0d86540457176898dcbf928b](https://github.com/desalvo/multi-backup/commit/11d4f41f844b4e8f0d86540457176898dcbf928b) · [51356147523](https://github.com/desalvo/multi-backup/actions/runs/51356147523) · [51356147690](https://github.com/desalvo/multi-backup/actions/runs/51356147690) · [51356147502](https://github.com/desalvo/multi-backup/actions/runs/51356147502) · [51356147552](https://github.com/desalvo/multi-backup/actions/runs/51356147552) · [51356147421](https://github.com/desalvo/multi-backup/actions/runs/51356147421)

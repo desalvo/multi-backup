@@ -206,7 +206,9 @@
         "docs/SECURITY_CREDENTIALS_AND_RISK.md",
         ".github/workflows/r260-portability.yml",
         "tests/test_ci_cost_policy.py",
-        "docs/RC_R260.md"
+        "docs/RC_R260.md",
+        "rust/src/agent_protocol/copy/windows.rs",
+        "rust/tests/retained_copy.rs"
       ],
       "review": null
     },
@@ -415,7 +417,10 @@
         "rust-server/src/agent_https_acceptance.rs",
         "docs/RC_AGENT_RECONCILE_R574.md",
         "docs/RC_RECOVERY_CATALOG_R578.md",
-        "rust-server/src/agent_api.rs"
+        "rust-server/src/agent_api.rs",
+        "rust/src/agent_protocol/copy/windows.rs",
+        "rust/tests/retained_copy.rs",
+        ".github/workflows/r260-portability.yml"
       ],
       "review": null
     },
@@ -507,7 +512,10 @@
         "rust-server/src/agent_https_acceptance.rs",
         "rust/src/agent_protocol/copy.rs",
         "docs/RC_AGENT_RECONCILE_R574.md",
-        "docs/RC_RECOVERY_CATALOG_R578.md"
+        "docs/RC_RECOVERY_CATALOG_R578.md",
+        "rust/src/agent_protocol/copy/windows.rs",
+        "rust/tests/retained_copy.rs",
+        ".github/workflows/r260-portability.yml"
       ],
       "review": null
     },
@@ -712,7 +720,9 @@
         "rust/src/bin/multi-backup-plugin-catalog.rs",
         ".github/workflows/r260-portability.yml",
         ".github/workflows/agent-cluster-live-pg.yml",
-        "scripts/ci/agent-https-pg.sh"
+        "scripts/ci/agent-https-pg.sh",
+        "rust/src/agent_protocol/copy/windows.rs",
+        "rust/tests/retained_copy.rs"
       ],
       "review": null
     },
@@ -776,7 +786,9 @@
         "docs/RC_RECOVERY_CATALOG_R578.md",
         ".github/workflows/r260-portability.yml",
         ".github/workflows/agent-cluster-live-pg.yml",
-        "scripts/ci/agent-https-pg.sh"
+        "scripts/ci/agent-https-pg.sh",
+        "rust/src/agent_protocol/copy/windows.rs",
+        "rust/tests/retained_copy.rs"
       ],
       "review": null
     },
@@ -898,7 +910,10 @@
         "rust-server/src/agent_https_acceptance.rs",
         "docs/RC_AGENT_RECONCILE_R574.md",
         "docs/RC_RECOVERY_CATALOG_R578.md",
-        "rust-server/src/agent_api.rs"
+        "rust-server/src/agent_api.rs",
+        "rust/src/agent_protocol/copy/windows.rs",
+        "rust/tests/retained_copy.rs",
+        ".github/workflows/r260-portability.yml"
       ],
       "review": null
     },
@@ -1008,7 +1023,10 @@
         "rust/src/agent_protocol/copy.rs",
         "docs/RC_AGENT_RECONCILE_R574.md",
         "docs/RC_RECOVERY_CATALOG_R578.md",
-        "rust-server/src/agent_api.rs"
+        "rust-server/src/agent_api.rs",
+        "rust/src/agent_protocol/copy/windows.rs",
+        "rust/tests/retained_copy.rs",
+        ".github/workflows/r260-portability.yml"
       ],
       "review": null
     },
@@ -1234,7 +1252,9 @@
         "docs/AGID_SECURE_DEVELOPMENT.md",
         ".github/workflows/r260-portability.yml",
         ".github/workflows/agent-cluster-live-pg.yml",
-        "scripts/ci/agent-https-pg.sh"
+        "scripts/ci/agent-https-pg.sh",
+        "rust/src/agent_protocol/copy/windows.rs",
+        "rust/tests/retained_copy.rs"
       ],
       "review": null
     },
@@ -1249,7 +1269,10 @@
         "rust/src/plugin_diagnostics.rs",
         "rust/src/agent_protocol/copy.rs",
         "rust-server/src/agent_https_acceptance.rs",
-        "docs/RC_AGENT_RECONCILE_R574.md"
+        "docs/RC_AGENT_RECONCILE_R574.md",
+        "rust/src/agent_protocol/copy/windows.rs",
+        "rust/tests/retained_copy.rs",
+        ".github/workflows/r260-portability.yml"
       ],
       "review": null
     }

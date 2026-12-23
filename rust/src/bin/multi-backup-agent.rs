@@ -573,7 +573,7 @@ fn run()->Res<()>{
     if args.len()==1&&args[0]=="--version"{
         println!("multi-backup-agent {}-r057-native-preview (build {})",env!("CARGO_PKG_VERSION"),match option_env!("GITHUB_SHA"){Some(v)=>v,None=>"local"});return Ok(());
     }
-    if args.is_empty(){return Err("Usage: multi-backup-agent init|status|preview|run|push|poll|reconcile [--config FILE] [--profile ID] [--backup-id HEX] [--server-seconds 240..3600]".into());}
+    if args.is_empty(){return Err("Usage: multi-backup-agent compare-retained --spool-dir DIR --export-dir DIR --backup-id HEX or init|status|preview|run|push|poll|reconcile [--config FILE] [--profile ID] [--backup-id HEX] [--server-seconds 240..3600]".into());}
     let cmd=&args[0];let opts=arguments(&args[1..])?;
     match cmd.as_str(){
         "init"=>init(&opts),
@@ -618,6 +618,17 @@ fn run()->Res<()>{
             }
             Ok(())
         }
+        "compare-retained"=>{
+            if opts.keys().any(|k| !matches!(k.as_str(), "--spool-dir" | "--export-dir" | "--backup-id")) {
+                return Err("Unexpected offline comparison option".into());
+            }
+            let bytes=wire::copy::compare_retained(&path(&opts,"--spool-dir")?,
+                &path(&opts,"--export-dir")?,required(&opts,"--backup-id")?,||false)
+                .map_err(|_|"Local copies unconfirmed. Keep both files.".to_string())?;
+            println!("{}",json!({"local_bytes_match":true,"encrypted_bytes":bytes,
+                                "both_retained":true,"registry_checked":false}));
+            Ok(())
+        },
         "reconcile"=>{
             if opts.keys().any(|k| !matches!(k.as_str(), "--profile" | "--config" | "--backup-id" | "--server-seconds")) {
                 return Err("Unexpected comparison option".into());

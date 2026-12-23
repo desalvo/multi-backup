@@ -4,11 +4,11 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [1dac8f21618a66c13aa96b5fc2936dcc93d60e98](https://github.com/desalvo/multi-backup/commit/1dac8f21618a66c13aa96b5fc2936dcc93d60e98).
+Baseline source commit: [11d4f41f844b4e8f0d86540457176898dcbf928b](https://github.com/desalvo/multi-backup/commit/11d4f41f844b4e8f0d86540457176898dcbf928b).
 
-r595 provisions the installer-pinned Go 1.27.4 toolchain for both native macOS portability jobs and checks version and target before building the two age commands. A regression test requires setup before use. No product or release scope change.
+r596 adds compare-retained for offline byte comparison of a retained agent ciphertext and a separate export. Unix and fixed local NTFS use private file checks. Both copies stay in place. Windows online reconciliation remains disabled.
 
-r594 passed security with one RC-only MB-58 exception, AgID inventory, CI policy and manuals. Both Linux and both Windows jobs passed. Intel macOS failed before compilation because go was missing. The r593 Intel job passed after 611 seconds of Homebrew setup and its Apple Silicon job was cancelled before starting. Local r595 CI policy checks passed 15 tests each on Python 3.11 through 3.13. Check the r595 native matrix.
+r595 passed all five applicable GitHub workflows including all six native jobs after an Apple Silicon retry. Production CI was skipped. Local r596 checks passed 421 Python and 383 Rust tests with 12 Rust cases ignored. The Windows module compiled to metadata for x64 and ARM64. Native r596 checks are pending.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
@@ -27,7 +27,7 @@ r594 passed security with one RC-only MB-58 exception, AgID inventory, CI policy
 
 ## Next steps / Prossimi passi
 
-- **MB-01** (in_progress) PG16 and HTTPS passed all 34 cases. Long local comparisons passed. Qualify Windows file handles, reparse points, owner and effective ACLs before enabling reconciliation. Validate cancellation under real slow storage.
+- **MB-01** (in_progress) Verify the six-platform offline comparison. Qualify Windows configuration, profile, key, token and sequence access before online reconciliation. Validate cancellation under real slow storage.
 - **MB-02** (blocked) Recheck MB-58 on 2026-12-30 before the Pillow exception expires on 2027-01-06 UTC. Complete the 18 independent AgID control reviews and the remaining release gates.
 - **MB-03** (done) Review and consolidate historical drafts. The parallel runtime was deliberately excluded and follow-up scope moved to MB-04.
 - **MB-04** (in_progress) Prioritize positive provider acceptance for the 90 experimental roles, worker isolation and remaining cluster safety gates. Revalidate or downgrade records before changing pinned source.

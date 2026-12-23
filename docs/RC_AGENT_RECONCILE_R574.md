@@ -62,7 +62,7 @@ Use a private, canonical, absolute spool directory owned by the agent or server 
 
 During active reading, both peers recheck directory and file identity, ownership, permissions and file metadata approximately once a second and again at completion. A blocked filesystem operation can delay detection. These are sampled checks. They cannot detect every transient change. Keep the parent path trusted, restrict ACLs separately and avoid replacing the directory during recovery. Server registry checks retain their separate interval. On a refusal preserve both files and investigate before retrying. A match does not authorize deletion.
 
-Windows and other non-Unix targets still reject this comparison locally. The current reader cannot establish equivalent owner and ACL restrictions or verify handle identity and reparse points there. Do not retry with a less strict reader. Restore a separate verified copy into an isolated location if necessary.
+Windows and other non-Unix targets reject online reconciliation. For the separate offline Windows command see r596 below. Do not retry with a less strict reader. Restore a separate verified copy into an isolated location if necessary.
 
 ### Italiano
 
@@ -70,7 +70,7 @@ Usare una directory di lavoro privata, assoluta e canonica, di proprietà dell�
 
 Durante la lettura, circa ogni secondo e al termine, vengono ricontrollati identità, proprietario e permessi della directory e del file, oltre ai metadati del file. Una chiamata al filesystem bloccata può ritardare il controllo. Modifiche transitorie tra due controlli possono sfuggire. Proteggere le directory superiori, verificare separatamente le ACL ed evitare di sostituire la directory durante il recupero. Le verifiche del registro sul server mantengono la propria cadenza. In caso di rifiuto conservare entrambe le copie e verificare la causa prima di riprovare. Anche dopo un riscontro positivo conservare le copie.
 
-Su Windows e sugli altri sistemi non Unix il confronto resta disabilitato. Mancano verifiche equivalenti di proprietario, ACL, identità degli handle e punti di reindirizzamento. Evitare lettori meno restrittivi. Se necessario ripristinare separatamente una copia verificata in una destinazione isolata.
+Su Windows e sugli altri sistemi non Unix la riconciliazione online resta disabilitata. Per il confronto locale su Windows vedere la sezione r596. Evitare lettori meno restrittivi. Se necessario ripristinare separatamente una copia verificata in una destinazione isolata.
 
 ### Reproducible timing check / Prova di durata ripetibile
 
@@ -83,3 +83,29 @@ cargo test --locked --manifest-path rust/Cargo.toml --lib \
   agent_protocol::copy::tests::extended_read_crosses_default_window_and_retains_source \
   -- --ignored --exact
 ```
+
+## r596 · Compare two local copies offline / Confronto locale senza rete
+
+### English
+
+Use `compare-retained` when you have both the retained agent upload and a separately exported server file. Pause writers and keep both originals. Use two distinct private directories on trusted storage. Supply the original backup ID (64 lowercase hexadecimal characters). Keep this identifier and the shell history private. The agent directory must contain `pending-afs-<id>.age` and the export directory must contain `<id>.age`. Do not rename an unrelated file to force a comparison.
+
+```sh
+multi-backup-agent compare-retained --spool-dir "$SPOOL" --export-dir "$EXPORT" --backup-id "$BACKUP_ID"
+```
+
+The command takes no configuration, token, identity key or server address. It reads up to 200 GiB per file, in bounded blocks, without writing either copy. A successful JSON response reports `local_bytes_match`, `encrypted_bytes`, `both_retained` and `registry_checked=false`. A refusal returns a nonzero exit code without a match report. Only nonempty files with the same size and SHA-256 qualify. A match proves neither origin, successful decryption nor receipt by a server. Verify a separate authenticated restore before any retention decision. On failure retain both copies and review storage identity and access privately.
+
+On Unix apply the private directory and file requirements above. On Windows use two fixed local NTFS locations with absolute drive paths and exact on-disk spelling. Use a dedicated account that owns both directories and both files. Only ordinary allow entries for that account are accepted, including inherited entries. Other principals, even administrative groups, are outside this narrow profile. Never remove an organization's required permissions to make a check pass. Use separate approved staging locations. Mapped network drives, UNC paths, streams, hard links and reparse points are excluded. Protect ancestors and use a trusted host. The reader samples permissions during active reads and rechecks both handles after comparison. It cannot detect every transient change. Windows online `reconcile` remains disabled pending credential, profile and sequence-file review.
+
+### Italiano
+
+Usare `compare-retained` per confrontare il file rimasto sull’agente con una copia esportata separatamente dal server. Fermare le scritture e conservare entrambi gli originali. Servono due directory private distinte su storage fidato. Usare l’ID originale di 64 cifre esadecimali minuscole e proteggere la cronologia della shell. Il comando cerca `pending-afs-<id>.age` nella directory dell’agente e `<id>.age` in quella di esportazione.
+
+```powershell
+multi-backup-agent.exe compare-retained --spool-dir $Spool --export-dir $Export --backup-id $BackupId
+```
+
+Il comando non usa credenziali, chiavi o rete. Legge al massimo 200 GiB per file, a blocchi, senza modificare le copie. Se i due file non vuoti hanno la stessa dimensione e impronta SHA-256, il risultato JSON indica `local_bytes_match=true`, il numero di byte, `both_retained=true` e `registry_checked=false`. Un rifiuto termina con un codice di errore senza conferma. La corrispondenza non attesta la provenienza, la decifrabilità o la ricezione del backup. Conservare le copie e verificare un ripristino autenticato in una destinazione isolata.
+
+Su Unix valgono i requisiti precedenti. Su Windows usare unità NTFS locali fisse e percorsi assoluti con la grafia effettiva dei nomi. L’account dedicato deve possedere file e directory. Sono ammesse solo autorizzazioni ordinarie per tale account, anche ereditate. Altri soggetti, compresi gruppi amministrativi, restano esclusi. Non eliminare permessi aziendali obbligatori. Usare directory di lavoro separate e autorizzate. Sono esclusi percorsi UNC, unità di rete, flussi alternativi, collegamenti fisici e punti di reindirizzamento. Proteggere le directory superiori. I controlli periodici e finali non rilevano necessariamente ogni modifica transitoria. Su Windows il comando online `reconcile` resta disabilitato in attesa di verificare credenziali, profili e contatori delle richieste.

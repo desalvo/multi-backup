@@ -11,6 +11,9 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[cfg(windows)]
+mod windows;
+
 pub const ROUTE: &str = "/api/agents/reconcile";
 pub const MAX_BYTES: u64 = 200 * 1024 * 1024 * 1024;
 pub const DEFAULT_SECONDS: u64 = 240;
@@ -174,14 +177,17 @@ fn open_pair(path: &Path) -> Result<(File, File)> {
     Ok((directory, file))
 }
 
-#[cfg(not(unix))]
+#[cfg(not(any(unix,windows)))]
 fn open_pair(_: &Path) -> Result<(File, File)> {
     Err("Ciphertext comparison requires Unix file identity checks")
 }
 
 pub struct Snapshot {
     path: PathBuf,
+    #[cfg(not(windows))]
     directory: File,
+    #[cfg(windows)]
+    directory: windows::Guard,
     file: File,
     original: Metadata,
     pub sha256: String,
@@ -191,7 +197,9 @@ impl Snapshot {
     pub fn len_bytes(&self) -> u64 { self.original.len() }
 
     pub fn check(&self) -> Result<()> {
-        #[cfg(not(unix))]
+        #[cfg(windows)]
+        { self.directory.check(&self.path, &self.file) }
+        #[cfg(not(any(unix, windows)))]
         { Err("Ciphertext comparison requires Unix file identity checks") }
         #[cfg(unix)]
         {
@@ -220,7 +228,19 @@ impl Snapshot {
     /// Check cancellation while pacing even if the configured rate is tiny.
     pub fn read(path: PathBuf, expected: Option<u64>, limits: &ExecutionLimits,
                 rate: Option<u64>, cancelled: impl Fn() -> bool) -> Result<Self> {
+        // A local comparison must never implicitly enable authenticated
+        // reconciliation on platforms without a qualified credential path.
+        #[cfg(not(unix))]
+        private_root(path.parent().ok_or("Missing spool")?)?;
+        Self::read_inner(path, expected, limits, rate, cancelled)
+    }
+
+    fn read_inner(path: PathBuf, expected: Option<u64>, limits: &ExecutionLimits,
+                  rate: Option<u64>, cancelled: impl Fn() -> bool) -> Result<Self> {
         limits.check_host().map_err(|_| "Host limits exceeded")?;
+        #[cfg(windows)]
+        let (directory, file) = windows::Guard::acquire(&path)?;
+        #[cfg(not(windows))]
         let (directory, file) = open_pair(&path)?;
         let original = file.metadata().map_err(|_| "Unreadable ciphertext")?;
         let bytes = original.len();
@@ -269,6 +289,38 @@ impl Snapshot {
         item.check()?;
         Ok(item)
     }
+}
+
+/// Compare two retained local files without loading any agent config, changing
+/// the registry or authorizing cleanup. An ID is never used as a path directly.
+pub fn compare_retained(spool: &Path, exported: &Path, id: &str,
+                        cancelled: impl Fn() -> bool) -> Result<u64> {
+    if !valid_digest(id) || spool == exported {
+        return Err("Expected separate private directories and a valid backup ID");
+    }
+    let limits = ExecutionLimits::default();
+    let local = Snapshot::read_inner(spool.join(format!("pending-afs-{id}.age")),
+        None, &limits, None, &cancelled)?;
+    let other = Snapshot::read_inner(exported.join(format!("{id}.age")),
+        Some(local.len_bytes()), &limits, None, &cancelled)?;
+    #[cfg(unix)]
+    let same = {
+        use std::os::unix::fs::MetadataExt;
+        let a = local.directory.metadata().map_err(|_| "Missing spool")?;
+        let b = other.directory.metadata().map_err(|_| "Missing export")?;
+        (a.dev(), a.ino()) == (b.dev(), b.ino())
+            || (local.original.dev(), local.original.ino()) == (other.original.dev(), other.original.ino())
+    };
+    #[cfg(windows)]
+    let same = local.directory.same(&other.directory);
+    #[cfg(not(any(unix, windows)))]
+    let same = true;
+    local.check()?;
+    other.check()?;
+    if same || local.sha256 != other.sha256 || cancelled() {
+        return Err("Retained copies unconfirmed");
+    }
+    Ok(local.len_bytes())
 }
 
 #[cfg(test)]
