@@ -4,11 +4,11 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [6831989c67067c14a5548e3cd19f863b0fc32b29](https://github.com/desalvo/multi-backup/commit/6831989c67067c14a5548e3cd19f863b0fc32b29).
+Baseline source commit: [29ec7b4324fdd396a847d061a42f0433480d03cb](https://github.com/desalvo/multi-backup/commit/29ec7b4324fdd396a847d061a42f0433480d03cb).
 
-r592 restores 24 scoped Linux x86_64 roles and 18 Preview roles across 18 providers with fresh r591 evidence. All 156 expansion roles now have current evidence within their existing scope, 66 scoped and 90 Preview. The reconciliation tool produces matching inventories with SHA-256 digests.
+r593 binds each Unix recovery comparison to an open private directory and file. Both peers recheck identity and access during long reads. Five new PG16 and HTTPS cases cover unsafe locations without deleting either copy. No release or provider scope change.
 
-r591 passed all 15 applicable push workflows, including the 14-job platform matrix and the three-node Ceph lab. Production CI was skipped. Local checks passed 419 tests each on Python 3.11, 3.12 and 3.13, 38 tests across 18 Rust modules, Ruff and Bandit at medium or higher severity. The r592 online audit is pending at this checkpoint.
+r592 passed all five applicable GitHub workflows. The downloaded evidence confirmed 156 roles and 180 candidate packages. Production CI was skipped. Local r593 checks passed seven focused Rust tests and 419 Python tests on each of 3.11, 3.12 and 3.13. Full Rust, long-read and r593 GitHub results pending at this checkpoint.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
@@ -27,7 +27,7 @@ r591 passed all 15 applicable push workflows, including the 14-job platform matr
 
 ## Next steps / Prossimi passi
 
-- **MB-01** (in_progress) Extended comparison passed positive and negative PG/TLS fixtures. Measure long reads and review non-Unix file identity and ACLs.
+- **MB-01** (in_progress) Verify the 34-case PG16 and HTTPS suite and the extended read. Keep non-Unix comparison disabled until handle identity, ownership, reparse points and ACL checks pass native review.
 - **MB-02** (blocked) Recheck MB-58 on 2026-12-30 before the Pillow exception expires on 2027-01-06 UTC. Complete the 18 independent AgID control reviews and the remaining release gates.
 - **MB-03** (done) Review and consolidate historical drafts. The parallel runtime was deliberately excluded and follow-up scope moved to MB-04.
 - **MB-04** (in_progress) Prioritize positive provider acceptance for the 90 experimental roles, worker isolation and remaining cluster safety gates. Revalidate or downgrade records before changing pinned source.

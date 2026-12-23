@@ -53,3 +53,33 @@ La richiesta ha corpo vuoto e metadati firmati con una nuova sequenza. L’impro
 Entrambi i lati leggono il file intero in blocchi fino a 64 KiB. Il server applica i limiti dell’agente e dello spool e ammette due confronti per processo. Richiede l’interruzione dopo 240 secondi o alla disconnessione e termina l’attesa dopo 245 secondi. Una chiamata bloccata al sistema o al database può durare di più. Per file grandi o forti limiti di velocità può servire la verifica manuale. Proteggere account di servizio, directory superiori, database, proxy e orologio. La verifica vale per il momento del confronto. Un soggetto autorizzato alla scrittura può modificare i file in seguito.
 
 Il collaudo isolato usa PostgreSQL 16, TLS temporaneo su loopback, un vero file age e un nuovo processo CLI dopo l’uscita dell’agente iniziale. Copre conferme perse in push e pull, richieste ripetute, risposte errate, modifiche locali e remote, link aggiuntivi, revoche, proprietario, profilo, origine, percorso e file senza registrazione. I test unitari controllano separatamente gli header del proxy. Restano aperti OpenAFS reale, ingresso di produzione, durabilità in alta affidabilità, revisione indipendente e qualifica sul campo.
+
+## r593 · File identity during recovery / Identità del file durante il recupero
+
+### English
+
+Use a private, canonical, absolute spool directory owned by the agent or server account and accessible to that account for reading and traversal (typically 0700). Keep the original encrypted file private (typically 0600), regular and singly linked. Both peers retain an open directory descriptor while comparing. They open only a single name relative to that directory, without following a final symlink. A new job can add unrelated siblings safely.
+
+During active reading, both peers recheck directory and file identity, ownership, permissions and file metadata approximately once a second and again at completion. A blocked filesystem operation can delay detection. These are sampled checks. They cannot detect every transient change. Keep the parent path trusted, restrict ACLs separately and avoid replacing the directory during recovery. Server registry checks retain their separate interval. On a refusal preserve both files and investigate before retrying. A match does not authorize deletion.
+
+Windows and other non-Unix targets still reject this comparison locally. The current reader cannot establish equivalent owner and ACL restrictions or verify handle identity and reparse points there. Do not retry with a less strict reader. Restore a separate verified copy into an isolated location if necessary.
+
+### Italiano
+
+Usare una directory di lavoro privata, assoluta e canonica, di proprietà dell’account del servizio, con permessi di lettura e attraversamento per il proprietario (tipicamente 0700). Il file cifrato deve essere ordinario, privato (tipicamente 0600) e con un solo collegamento. Agente e server tengono aperta la directory e aprono il file per nome al suo interno, senza seguire collegamenti simbolici. Altri lavori possono aggiungere file indipendenti.
+
+Durante la lettura, circa ogni secondo e al termine, vengono ricontrollati identità, proprietario e permessi della directory e del file, oltre ai metadati del file. Una chiamata al filesystem bloccata può ritardare il controllo. Modifiche transitorie tra due controlli possono sfuggire. Proteggere le directory superiori, verificare separatamente le ACL ed evitare di sostituire la directory durante il recupero. Le verifiche del registro sul server mantengono la propria cadenza. In caso di rifiuto conservare entrambe le copie e verificare la causa prima di riprovare. Anche dopo un riscontro positivo conservare le copie.
+
+Su Windows e sugli altri sistemi non Unix il confronto resta disabilitato. Mancano verifiche equivalenti di proprietario, ACL, identità degli handle e punti di reindirizzamento. Evitare lettori meno restrittivi. Se necessario ripristinare separatamente una copia verificata in una destinazione isolata.
+
+### Reproducible timing check / Prova di durata ripetibile
+
+Run on Unix with an isolated synthetic file. Allow just over four minutes. The test checks the local reader only. The PostgreSQL and HTTPS job separately checks both peers with disposable credentials and real encrypted files.
+
+Eseguire su Unix con un file sintetico isolato. Servono poco più di quattro minuti. La prova misura il lettore locale. La verifica separata PostgreSQL e HTTPS collauda i due estremi con credenziali temporanee e file cifrati reali.
+
+```sh
+cargo test --locked --manifest-path rust/Cargo.toml --lib \
+  agent_protocol::copy::tests::extended_read_crosses_default_window_and_retains_source \
+  -- --ignored --exact
+```

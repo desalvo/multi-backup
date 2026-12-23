@@ -1,3 +1,9 @@
+## r593 — Agent recovery and RC status
+
+r593 binds each Unix recovery comparison to an open private directory and file. Both peers recheck identity and access during long reads. Five new PG16 and HTTPS cases cover unsafe locations without deleting either copy. No release or provider scope change.
+
+Il confronto Unix mantiene aperti directory e file e ne ricontrolla identità e permessi durante la lettura. Cinque nuovi casi verificano i rifiuti lato agente e server. Entrambe le copie vanno conservate. Su Windows la funzione resta disabilitata fino alla verifica nativa delle autorizzazioni. Nessun cambiamento alle qualifiche dei provider o ai criteri di rilascio.
+
 ## r592 — Provider checks and RC status
 
 r592 restores 24 scoped Linux x86_64 roles and 18 Preview roles across 18 providers with fresh r591 evidence. All 156 expansion roles now have current evidence within their existing scope, 66 scoped and 90 Preview. The reconciliation tool produces matching inventories with SHA-256 digests.

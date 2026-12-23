@@ -134,6 +134,10 @@ fn loopback_https_receipts_and_recovery() {
         ("check_device",&[200,201,409]), ("check_profile",&[200,201,409]),
         ("check_owner",&[200,201,409]), ("check_pin",&[200,201,409]),
         ("check_path",&[200,201,409]), ("check_source",&[200,201,409]),
+        // Unsafe local files must fail before a comparison request or nonce.
+        ("check_local_mode",&[200,201]), ("check_local_symlink",&[200,201]),
+        ("check_server_mode",&[200,201,409]), ("check_server_symlink",&[200,201,409]),
+        ("check_server_spool",&[200,201,409]),
     ];
     for &(case,statuses) in cases {
         let dir=tempfile::tempdir_in(&root).unwrap();
@@ -216,7 +220,18 @@ fn loopback_https_receipts_and_recovery() {
             let mut changed=encrypted.clone();
             *changed.last_mut().unwrap()^=1;
             let mutate=|sql:&str|assert_eq!(db.connect().unwrap().execute(sql,&[&id]).unwrap(),1);
+            let previous_sequence=fs::read(dir.path().join("sequence")).unwrap();
+            let replace_with_alias=|target: &Path| {
+                let original=target.with_extension("original");
+                fs::rename(target,&original).unwrap();
+                std::os::unix::fs::symlink(original,target).unwrap();
+            };
             match case {
+                "check_local_mode" => fs::set_permissions(&local,fs::Permissions::from_mode(0o640)).unwrap(),
+                "check_local_symlink" => replace_with_alias(&local),
+                "check_server_mode" => fs::set_permissions(&path,fs::Permissions::from_mode(0o640)).unwrap(),
+                "check_server_symlink" => replace_with_alias(&path),
+                "check_server_spool" => fs::set_permissions(&server,fs::Permissions::from_mode(0o750)).unwrap(),
                 "check_local" => fs::write(&local,&changed).unwrap(),
                 "check_remote" => fs::write(&path,&changed).unwrap(),
                 "check_link" => fs::hard_link(&path,dir.path().join("extra-link")).unwrap(),
@@ -238,6 +253,14 @@ fn loopback_https_receipts_and_recovery() {
             if case=="check_extended" { cli.args(["--server-seconds","900"]); }
             if case=="check_ceiling" { cli.args(["--server-seconds","901"]); }
             let outcome=cli.output().unwrap();
+            if case=="check_server_spool" {
+                fs::set_permissions(&server,fs::Permissions::from_mode(0o700)).unwrap();
+            }
+            if matches!(case,"check_local_mode"|"check_local_symlink") {
+                assert_eq!(fs::read(dir.path().join("sequence")).unwrap(),previous_sequence);
+            }
+            if case=="check_local_symlink" { assert!(local.is_symlink()); }
+            if case=="check_server_symlink" { assert!(path.is_symlink()); }
             let matched=matches!(case,"lost"|"lost_push"|"empty"|"check_extended");
             assert_eq!(outcome.status.success(),matched,"comparison outcome for {case}: {}",
                        String::from_utf8_lossy(&outcome.stderr));

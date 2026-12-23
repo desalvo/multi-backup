@@ -1,9 +1,15 @@
 [
   {
     "id": "MB-01",
-    "title": "Extended comparison passed positive and negative PG/TLS fixtures. Measure long reads and review non-Unix file identity and ACLs.",
+    "title": "Verify the 34-case PG16 and HTTPS suite and the extended read. Keep non-Unix comparison disabled until handle identity, ownership, reparse points and ACL checks pass native review.",
     "status": "in_progress",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/29ec7b4324fdd396a847d061a42f0433480d03cb",
+      "https://github.com/desalvo/multi-backup/actions/runs/51347509687",
+      "https://github.com/desalvo/multi-backup/actions/runs/51347509689",
+      "https://github.com/desalvo/multi-backup/actions/runs/51347509604",
+      "https://github.com/desalvo/multi-backup/actions/runs/51347509693",
+      "https://github.com/desalvo/multi-backup/actions/runs/51347509605",
       "docs/RC_RECOVERY_CATALOG_R578.md",
       "https://github.com/desalvo/multi-backup/actions/runs/51194454836"
     ]

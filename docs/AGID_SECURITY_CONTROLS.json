@@ -701,7 +701,10 @@
         "scripts/ci/signed-dav-apache-live.sh",
         "docs/RC_DAV_RUNNER_R576.md",
         "docs/RC_RECOVERY_CATALOG_R578.md",
-        "rust/src/bin/multi-backup-plugin-catalog.rs"
+        "rust/src/bin/multi-backup-plugin-catalog.rs",
+        ".github/workflows/r260-portability.yml",
+        ".github/workflows/agent-cluster-live-pg.yml",
+        "scripts/ci/agent-https-pg.sh"
       ],
       "review": null
     },
@@ -762,7 +765,10 @@
         "rust-server/src/agent_https_acceptance.rs",
         "rust/src/agent_protocol/copy.rs",
         "docs/RC_AGENT_RECONCILE_R574.md",
-        "docs/RC_RECOVERY_CATALOG_R578.md"
+        "docs/RC_RECOVERY_CATALOG_R578.md",
+        ".github/workflows/r260-portability.yml",
+        ".github/workflows/agent-cluster-live-pg.yml",
+        "scripts/ci/agent-https-pg.sh"
       ],
       "review": null
     },
@@ -1217,7 +1223,10 @@
         "rust-server/src/agent_api.rs",
         "scripts/ci/agid-review-index.py",
         "tests/test_agid_review_index.py",
-        "docs/AGID_SECURE_DEVELOPMENT.md"
+        "docs/AGID_SECURE_DEVELOPMENT.md",
+        ".github/workflows/r260-portability.yml",
+        ".github/workflows/agent-cluster-live-pg.yml",
+        "scripts/ci/agent-https-pg.sh"
       ],
       "review": null
     },

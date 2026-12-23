@@ -1,7 +1,7 @@
 //! Compare two existing ciphertexts after an ambiguous upload. The result is
 //! deliberately a different type and status from a live upload receipt.
 use super::{valid_id, AgentProof};
-use crate::{cloud_drive, execution_policy::ExecutionLimits};
+use crate::execution_policy::ExecutionLimits;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
@@ -103,29 +103,85 @@ impl Match {
 
 // Both peers use their own configured root. Never follow a client-supplied
 // path or a path read from a database row. Do not create a missing root.
+#[cfg(unix)]
+fn root_identity(path: &Path) -> Result<Metadata> {
+    use std::os::unix::fs::MetadataExt;
+    let meta = fs::symlink_metadata(path).map_err(|_| "Missing private spool")?;
+    // SAFETY: geteuid has no arguments and returns the effective process UID.
+    let uid = unsafe { libc::geteuid() };
+    if !path.is_absolute() || fs::canonicalize(path).ok().as_deref() != Some(path)
+        || !meta.is_dir() || meta.uid() != uid || meta.mode() & 0o077 != 0
+    {
+        return Err("Unsafe private spool");
+    }
+    Ok(meta)
+}
+
+#[cfg(unix)]
 pub fn private_root(path: &Path) -> Result<()> {
-    #[cfg(not(unix))]
+    root_identity(path).map(|_| ())
+}
+
+#[cfg(not(unix))]
+pub fn private_root(_: &Path) -> Result<()> {
+    Err("Ciphertext comparison requires Unix file identity checks")
+}
+
+#[cfg(unix)]
+fn check_directory(directory: &File, expected: &Metadata) -> Result<()> {
+    use std::os::unix::fs::MetadataExt;
+    let held = directory.metadata().map_err(|_| "Missing private spool")?;
+    // Other jobs can add siblings. Directory timestamps are not identity.
+    if !held.is_dir() || held.dev() != expected.dev() || held.ino() != expected.ino()
+        || held.uid() != expected.uid() || held.mode() & 0o077 != 0
     {
-        let _ = path;
-        Err("Ciphertext comparison requires Unix file identity checks")
+        return Err("Private spool identity changed");
     }
-    #[cfg(unix)]
+    Ok(())
+}
+
+#[cfg(unix)]
+fn open_pair(path: &Path) -> Result<(File, File)> {
+    use std::os::fd::{AsRawFd, FromRawFd};
+    use std::os::unix::{ffi::OsStrExt, fs::{MetadataExt, OpenOptionsExt}};
+    let root = path.parent().ok_or("Missing spool")?;
+    let expected = root_identity(root)?;
+    let directory = fs::OpenOptions::new().read(true)
+        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(root).map_err(|_| "Unable to open private spool")?;
+    check_directory(&directory, &expected)?;
+    let leaf = path.file_name().ok_or("Invalid ciphertext name")?;
+    let name = std::ffi::CString::new(leaf.as_bytes()).map_err(|_| "Invalid ciphertext name")?;
+    let before = fs::symlink_metadata(path).map_err(|_| "Unsafe ciphertext")?;
+    if !before.is_file() || before.nlink() != 1 || before.uid() != expected.uid()
+        || before.mode() & 0o077 != 0
     {
-        use std::os::unix::fs::MetadataExt;
-        let meta = fs::symlink_metadata(path).map_err(|_| "Missing private spool")?;
-        // SAFETY: geteuid has no arguments and returns the effective process UID.
-        let uid = unsafe { libc::geteuid() };
-        if !path.is_absolute() || fs::canonicalize(path).ok().as_deref() != Some(path)
-            || !meta.is_dir() || meta.uid() != uid || meta.mode() & 0o077 != 0
-        {
-            return Err("Unsafe private spool");
-        }
-        Ok(())
+        return Err("Unsafe ciphertext");
     }
+    // SAFETY: the live directory descriptor and NUL-terminated single component
+    // outlive openat. No creation flags, so no mode argument is required.
+    let fd = unsafe {
+        libc::openat(directory.as_raw_fd(), name.as_ptr(),
+            libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC)
+    };
+    if fd < 0 { return Err("Unsafe ciphertext"); }
+    // SAFETY: successful openat returned a new descriptor owned only by this File.
+    let file = unsafe { File::from_raw_fd(fd) };
+    let opened = file.metadata().map_err(|_| "Unreadable ciphertext")?;
+    if before.dev() != opened.dev() || before.ino() != opened.ino() {
+        return Err("Ciphertext identity changed");
+    }
+    Ok((directory, file))
+}
+
+#[cfg(not(unix))]
+fn open_pair(_: &Path) -> Result<(File, File)> {
+    Err("Ciphertext comparison requires Unix file identity checks")
 }
 
 pub struct Snapshot {
     path: PathBuf,
+    directory: File,
     file: File,
     original: Metadata,
     pub sha256: String,
@@ -141,7 +197,7 @@ impl Snapshot {
         {
             use std::os::unix::fs::MetadataExt;
             let root = self.path.parent().ok_or("Missing spool")?;
-            private_root(root)?;
+            check_directory(&self.directory, &root_identity(root)?)?;
             let original = &self.original;
             // SAFETY: geteuid has no arguments and returns the effective process UID.
             let uid = unsafe { libc::geteuid() };
@@ -164,16 +220,15 @@ impl Snapshot {
     /// Check cancellation while pacing even if the configured rate is tiny.
     pub fn read(path: PathBuf, expected: Option<u64>, limits: &ExecutionLimits,
                 rate: Option<u64>, cancelled: impl Fn() -> bool) -> Result<Self> {
-        private_root(path.parent().ok_or("Missing spool")?)?;
         limits.check_host().map_err(|_| "Host limits exceeded")?;
-        let file = cloud_drive::private_cipher(&path).map_err(|_| "Unsafe ciphertext")?;
+        let (directory, file) = open_pair(&path)?;
         let original = file.metadata().map_err(|_| "Unreadable ciphertext")?;
         let bytes = original.len();
         if !(1..=MAX_BYTES).contains(&bytes) || expected.is_some_and(|n| n != bytes)
             || rate == Some(0) {
             return Err("Invalid ciphertext size or rate");
         }
-        let mut item = Self { path, file, original, sha256: String::new() };
+        let mut item = Self { path, directory, file, original, sha256: String::new() };
         item.check()?;
         let mut remaining = bytes;
         let mut digest = Sha256::new();
@@ -185,6 +240,7 @@ impl Snapshot {
             if cancelled() { return Err("Ciphertext comparison interrupted"); }
             if last_check.elapsed() >= Duration::from_secs(1) {
                 limits.check_host().map_err(|_| "Host limits exceeded")?;
+                item.check()?;
                 last_check = Instant::now();
             }
             let mut count = remaining.min(block.len() as u64);
@@ -194,7 +250,10 @@ impl Snapshot {
                     used = 0;
                 }
                 if used >= bps {
-                    std::thread::sleep(Duration::from_millis(50));
+                    // Do not bill another full polling interval when only a
+                    // fraction remains. Never borrow bytes from the next bucket.
+                    let wait = Duration::from_secs(1).saturating_sub(start.elapsed());
+                    std::thread::sleep(wait.min(Duration::from_millis(50)));
                     continue;
                 }
                 count = count.min(bps - used);
@@ -313,5 +372,116 @@ mod tests {
         assert!(read().is_err());
         assert_eq!(fs::read(&a).unwrap(), data);
         assert_eq!(fs::read(&b).unwrap(), data);
+    }
+
+    #[cfg(not(unix))]
+    #[test]
+    fn unsupported_identity_fails_before_reading_any_ciphertext() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("pending.age");
+        fs::write(&path, b"preserve").unwrap();
+        assert!(private_root(tmp.path()).is_err());
+        let result = Snapshot::read(path.clone(), None, &ExecutionLimits::default(), None,
+            || panic!("unsupported platform entered the read loop"));
+        assert_eq!(result.err(), Some("Ciphertext comparison requires Unix file identity checks"));
+        assert_eq!(fs::read(path).unwrap(), b"preserve");
+    }
+
+    #[cfg(unix)]
+    fn fixture(bytes: usize) -> (tempfile::TempDir, PathBuf) {
+        use std::os::unix::fs::PermissionsExt;
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap().join("private");
+        fs::create_dir(&root).unwrap();
+        fs::set_permissions(&root, fs::Permissions::from_mode(0o700)).unwrap();
+        let path = root.join("pending.age");
+        fs::write(&path, vec![17u8; bytes]).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        (temp, path)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn spool_identity_is_pinned_but_sibling_jobs_are_allowed() {
+        use std::os::unix::fs::PermissionsExt;
+        let (_temp, path) = fixture(1024);
+        let root = path.parent().unwrap();
+        let snap = Snapshot::read(path.clone(), None, &ExecutionLimits::default(), None, || false).unwrap();
+        fs::write(root.join("another-job"), b"unrelated").unwrap();
+        snap.check().unwrap();
+        let moved = root.with_file_name("previous");
+        fs::rename(root, &moved).unwrap();
+        fs::create_dir(root).unwrap();
+        fs::set_permissions(root, fs::Permissions::from_mode(0o700)).unwrap();
+        fs::rename(moved.join("pending.age"), &path).unwrap();
+        assert_eq!(snap.check(), Err("Private spool identity changed"));
+        assert_eq!(fs::read(&path).unwrap(), vec![17u8; 1024]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn private_spool_aliases_and_non_regular_entries_are_rejected() {
+        use std::os::unix::fs::symlink;
+        let (_temp, path) = fixture(64);
+        let root = path.parent().unwrap();
+        let alias = root.with_file_name("alias");
+        symlink(root, &alias).unwrap();
+        let nested = root.join("nested");
+        fs::create_dir(&nested).unwrap();
+        for bad in [alias.join("pending.age"), root.to_owned(), nested, root.join("missing")] {
+            assert!(Snapshot::read(bad, None, &ExecutionLimits::default(), None,
+                || panic!("unsafe entry reached read loop")).is_err());
+        }
+        assert_eq!(fs::read(path).unwrap(), vec![17u8; 64]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn changed_permissions_interrupt_paced_reads_before_another_bucket() {
+        use std::os::unix::fs::PermissionsExt;
+        let (_temp, path) = fixture(8192);
+        let calls = std::cell::Cell::new(0);
+        let start = Instant::now();
+        let outcome = Snapshot::read(path.clone(), None, &ExecutionLimits::default(), Some(1024), || {
+            calls.set(calls.get() + 1);
+            if calls.get() == 2 {
+                fs::set_permissions(&path, fs::Permissions::from_mode(0o640)).unwrap();
+            }
+            start.elapsed() >= Duration::from_secs(5)
+        });
+        assert_eq!(outcome.err(), Some("Ciphertext identity changed"));
+        assert_eq!(fs::read(path).unwrap(), vec![17u8; 8192]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn paced_read_can_be_cancelled_before_the_next_bucket() {
+        let (_temp, path) = fixture(4096);
+        let calls = std::cell::Cell::new(0);
+        let result = Snapshot::read(path.clone(), None, &ExecutionLimits::default(), Some(1024), || {
+            calls.set(calls.get() + 1);
+            calls.get() == 3
+        });
+        assert_eq!(result.err(), Some("Ciphertext comparison interrupted"));
+        assert_eq!(fs::read(path).unwrap(), vec![17u8; 4096]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    #[ignore = "real elapsed time over four minutes, synthetic local spool only"]
+    fn extended_read_crosses_default_window_and_retains_source() {
+        let rate = Some(1024);
+        let bytes = (DEFAULT_SECONDS + 2) * 1024;
+        let (_temp, path) = fixture(bytes as usize);
+        assert!(!fits_window(bytes, rate, DEFAULT_SECONDS));
+        assert!(fits_window(bytes, rate, 900));
+        let start = Instant::now();
+        let snapshot = Snapshot::read(path.clone(), Some(bytes), &ExecutionLimits::default(),
+            rate, || start.elapsed() >= Duration::from_secs(900)).unwrap();
+        assert!(start.elapsed() > Duration::from_secs(DEFAULT_SECONDS));
+        snapshot.check().unwrap();
+        let original = vec![17u8; bytes as usize];
+        assert_eq!(snapshot.sha256, crate::agent_protocol::hex_sha(&original));
+        assert_eq!(fs::read(path).unwrap(), original);
     }
 }

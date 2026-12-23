@@ -298,3 +298,9 @@ Risolti i sei errori Ruff residui. La CI veloce controlla tutti i file Python. I
 r592 restores 24 scoped Linux x86_64 roles and 18 Preview roles across 18 providers with fresh r591 evidence. All 156 expansion roles now have current evidence within their existing scope, 66 scoped and 90 Preview. The reconciliation tool produces matching inventories with SHA-256 digests.
 
 Ripristinati 24 ruoli limitati a Linux x86_64 e 18 in anteprima su 18 provider. Le prove coprono i 156 ruoli di espansione nei limiti dichiarati, 66 a perimetro ristretto e 90 in anteprima. Verificati 180 cicli di aggiornamento e ritorno alla versione precedente con chiavi temporanee. Il rapporto associa i due inventari allo stesso commit con impronte SHA-256. Restano aperte le revisioni indipendenti e la qualifica di produzione.
+
+## r593 · RC
+
+r593 binds each Unix recovery comparison to an open private directory and file. Both peers recheck identity and access during long reads. Five new PG16 and HTTPS cases cover unsafe locations without deleting either copy. No release or provider scope change.
+
+Il confronto Unix mantiene aperti directory e file e ne ricontrolla identità e permessi durante la lettura. Cinque nuovi casi verificano i rifiuti lato agente e server. Entrambe le copie vanno conservate. Su Windows la funzione resta disabilitata fino alla verifica nativa delle autorizzazioni. Nessun cambiamento alle qualifiche dei provider o ai criteri di rilascio.

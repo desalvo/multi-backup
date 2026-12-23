@@ -47,4 +47,7 @@ grep -Fxq 'HTTPS_COMPARE=check_remote MATCH=false BOTH_RETAINED=true' "$root/res
 grep -Fxq 'HTTPS_COMPARE=during_lease MATCH=false BOTH_RETAINED=true' "$root/results.log"
 grep -Fxq 'HTTPS_COMPARE=check_extended MATCH=true BOTH_RETAINED=true' "$root/results.log"
 grep -Fxq 'HTTPS_COMPARE=check_ceiling MATCH=false BOTH_RETAINED=true' "$root/results.log"
-grep -Fxq 'MB_AGENT_TLS_PG16_PASS=29' "$root/results.log"
+for refusal in local_mode local_symlink server_mode server_symlink server_spool; do
+  grep -Fxq "HTTPS_COMPARE=check_${refusal} MATCH=false BOTH_RETAINED=true" "$root/results.log"
+done
+grep -Fxq 'MB_AGENT_TLS_PG16_PASS=34' "$root/results.log"
