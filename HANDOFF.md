@@ -4,11 +4,11 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [c392f63e756fc340e6ca806ac2085bd2b98c9640](https://github.com/desalvo/multi-backup/commit/c392f63e756fc340e6ca806ac2085bd2b98c9640).
+Baseline source commit: [dd795affc965cb0515ffb8aa91fe0162cdc1f053](https://github.com/desalvo/multi-backup/commit/dd795affc965cb0515ffb8aa91fe0162cdc1f053).
 
-r589 implements owner approval MB-58 for one shared unpatched finding on the non-publishing RC branch until 2027-01-06 00:00 UTC. Production remains strict. Recheck upstream before expiry.
+r590 records closure of #58 after the r589 weekly review passed with one explicit RC acceptance. Recheck on 2026-12-30. It expires on 2027-01-06 at 00 UTC. Production still requires remediation.
 
-r588 weekly review failed only on the shared Python finding. Documentation and AgID inventory passed. Local r589 checks reproduced the finding and distinguished RC acceptance from production failure. Verify the new weekly run before closing #58.
+r589 passed security, AgID inventory, trigger policy and documentation. Full production CI was skipped. The r590 local suite passed 407 tests per Python version with four native Rust tests skipped per version. Check the new remote runs.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
@@ -28,7 +28,7 @@ r588 weekly review failed only on the shared Python finding. Documentation and A
 ## Next steps / Prossimi passi
 
 - **MB-01** (in_progress) Extended comparison passed positive and negative PG/TLS fixtures. Measure long reads and review non-Unix file identity and ACLs.
-- **MB-02** (blocked) Follow up MB-58 by 2026-12-30 and remove acceptance on remediation. Resolve pinned-source lint, complete 18 independent AgID reviews, operational qualification and release gates.
+- **MB-02** (blocked) Follow up MB-58 on 2026-12-30. Requalify 42 roles when fixing six pinned source lint errors. Complete 18 independent AgID reviews, operational qualification and release gates.
 - **MB-03** (done) Review and consolidate historical drafts. The parallel runtime was deliberately excluded and follow-up scope moved to MB-04.
 - **MB-04** (in_progress) Prioritize positive provider acceptance for the 90 experimental roles, worker isolation and remaining cluster safety gates. Revalidate or downgrade records before changing pinned source.
 

@@ -210,6 +210,8 @@
         "scripts/ci/audit-python.sh",
         "scripts/ci/summarize-pip-audit.py",
         "tests/test_pip_audit_summary.py",
+        "tests/test_ci_cost_policy.py",
+        "tests/test_document_build_identity.py",
         "requirements-docs.txt",
         ".github/workflows/weekly-security.yml",
         ".github/workflows/operational-documentation.yml",

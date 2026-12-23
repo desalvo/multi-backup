@@ -1,5 +1,6 @@
 # Read only XML, never apply it to a host. Fixed conventional BIOS profile.
-import json,sys
+import json
+import sys
 from defusedxml import ElementTree as ET
 
 if not __debug__:

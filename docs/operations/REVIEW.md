@@ -280,3 +280,9 @@ EN/IT: Linux Plugin page local mount panel accepts only packaged MBR2 coordinato
 EN — The Linux Plugins panel compares offline offers asynchronously. Operators can check the recorded catalog without advancing it. Explicit state changes and package rollback remain administrative CLI operations. See [procedure and recovery limits](../RC_RECOVERY_CATALOG_R578.md).
 
 IT — La pagina Plugin su Linux confronta in background le offerte firmate e controlla la sequenza registrata. La CLI amministrativa gestisce l’avanzamento e il ripristino esplicito di un pacchetto. Consultare [procedura e limiti di recupero](../RC_RECOVERY_CATALOG_R578.md).
+
+## r590 · Test prerequisites / Prerequisiti dei test
+
+No user-visible change. The three CI test environments install the PDF and requirement parsers before discovery. The libvirt XML helper and evidence checks only separate import statements. Keep the existing XML rejection and native acceptance checks.
+
+Nessuna variazione per l’utente. I tre ambienti CI installano le dipendenze dei test PDF e degli audit prima della raccolta dei test. Nel componente XML libvirt e nei controlli delle evidenze cambiano solo le righe di importazione. Restano obbligatorie le verifiche XML e native.

@@ -10,9 +10,14 @@
   },
   {
     "id": "MB-02",
-    "title": "Follow up MB-58 by 2026-12-30 and remove acceptance on remediation. Resolve pinned-source lint, complete 18 independent AgID reviews, operational qualification and release gates.",
+    "title": "Follow up MB-58 on 2026-12-30. Requalify 42 roles when fixing six pinned source lint errors. Complete 18 independent AgID reviews, operational qualification and release gates.",
     "status": "blocked",
     "evidence": [
+      "tests/test_ci_cost_policy.py",
+      "https://github.com/desalvo/multi-backup/actions/runs/51339882124",
+      "https://github.com/desalvo/multi-backup/actions/runs/51339882116",
+      "https://github.com/desalvo/multi-backup/actions/runs/51339882191",
+      "https://github.com/desalvo/multi-backup/actions/runs/51339882163",
       "scripts/ci/audit-python.sh",
       "tests/test_pip_audit_summary.py",
       "https://github.com/desalvo/multi-backup/actions/runs/51321672042",

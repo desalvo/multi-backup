@@ -1,3 +1,8 @@
+## r590 — Security review and CI prerequisites
+
+- Issue #58 closed after the r589 security review. One temporary development-only acceptance expires on 6 January 2027 at 00 UTC. Production requires remediation. The independent reviews, provider evidence and native release checks remain mandatory.
+- La segnalazione #58 è chiusa. La deroga temporanea riguarda solo la candidata di sviluppo. La matrice di test Python 3.11–3.13 installa i moduli necessari alla verifica dei PDF e dei rapporti di sicurezza. Restano sei errori di importazione multipla in file legati alle prove dei provider.
+
 ## r535 — native Linux desktop local cloud mount controls
 
 - r534 actual Debian13 AMD64/Rocky10 x86_64 package jobs both PASS, final lifecycle/docs PASS; corrected FUSE lab still running. r535 Linux Plugin page supports independently pinned manifest review, packaged MBR2 frontend/host and executable digest inventory, explicit confirmation after vault unlock, background fixed coordinator launch and graceful stop on lock/close/parent death, actual mount state/final receipt counters. No arbitrary shell, new provider bridge or web/scheduler grant. Desktop unit tests and bilingual workflow added; exact GUI/actual lazy FUSE/live accounts pending. 90/90 static-free; 284/284 candidates (280 scheduler routes), 0/90 production-qualified. See docs/CLOUD_DESKTOP_R535.md.

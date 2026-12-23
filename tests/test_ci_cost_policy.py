@@ -52,6 +52,20 @@ class CostPolicyTests(unittest.TestCase):
             self.assertIn("requirements.txt 'PyYAML>=6,<7'",section,
                           f"Missing PyYAML before Python 3.{minor} unittest discovery")
 
+    def test_python_matrix_provisions_pdf_and_audit_parsers_before_discovery(self):
+        import yaml
+        steps = yaml.safe_load(self.read("ci.yml"))["jobs"]["production-gate"]["steps"]
+        for version in ("3.11", "3.12", "3.13"):
+            start = next(i for i, step in enumerate(steps)
+                         if step.get("name") == "Test Python " + version)
+            end = next(i for i in range(start + 1, len(steps))
+                       if "unittest discover" in steps[i].get("run", ""))
+            commands = [s.get("run", "") for s in steps[start + 1:end]]
+            installs = [c for c in commands if c.startswith("python -m pip install -r requirements.txt ")]
+            self.assertEqual(len(installs), 1, version)
+            for requirement in ("PyMuPDF>=1.24.3,<2", "packaging>=24.2,<27"):
+                self.assertIn(requirement, installs[0], version)
+
     def test_rc_native_provider_requalification_is_explicit_and_scoped(self):
         import yaml
         marker='.github/ci-requests/rc-provider-native-qualification.request'

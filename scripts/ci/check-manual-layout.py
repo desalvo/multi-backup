@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Check real rendered PDF page geometry, navigation and visible density."""
 from pathlib import Path
-import argparse, json, statistics, re
+import argparse
+import json
+import statistics
+import re
 import fitz
 
 def density(page):

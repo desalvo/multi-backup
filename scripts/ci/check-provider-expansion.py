@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Check approved expansion separately from compiled 37-provider RC catalog."""
-import argparse,json,re,subprocess
+import argparse
+import json
+import re
+import subprocess
 from collections import Counter
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]

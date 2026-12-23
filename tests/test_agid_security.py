@@ -28,7 +28,8 @@ class AgidSecurityTests(unittest.TestCase):
             with self.subTest(kind=kind),self.assertRaises(ValueError):
                 gate.validate(m,ROOT)
     def test_no_assert_bypass(self):
-        import subprocess,sys
+        import subprocess
+        import sys
         p=subprocess.run([sys.executable,"-O",str(ROOT/"scripts/ci/check-agid-security.py")],capture_output=True)
         self.assertEqual(p.returncode,0)
         if gate.validate(self.matrix,ROOT):
@@ -36,7 +37,8 @@ class AgidSecurityTests(unittest.TestCase):
             self.assertNotEqual(p.returncode,0)
 
     def test_digest_binds_policy_and_executable_mode_not_review_fields(self):
-        import subprocess,tempfile
+        import subprocess
+        import tempfile
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder)
             subprocess.run(["git","init","-q",str(root)],check=True)

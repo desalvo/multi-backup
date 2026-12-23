@@ -44,11 +44,11 @@ def lines(info,lang):
     )
 
 def band_rect(page):
-    import fitz
+    import pymupdf as fitz
     return fitz.Rect(0,page.rect.height-BAND,page.rect.width,page.rect.height)
 
 def upper_render(page):
-    import fitz
+    import pymupdf as fitz
     # Stay a point away from the border to avoid antialias rounding.
     r=fitz.Rect(0,0,page.rect.width,page.rect.height-BAND-1)
     return hashlib.sha256(page.get_pixmap(clip=r,alpha=False).samples).hexdigest()
@@ -69,7 +69,7 @@ def verify(page,info,lang):
     return expected
 
 def add(page,info,lang):
-    import fitz
+    import pymupdf as fitz
     band=band_rect(page)
     if page.get_textbox(band).strip():
         raise ValueError("Cover footer reservation overlaps existing text")
@@ -87,7 +87,7 @@ def add(page,info,lang):
         raise ValueError("Cover changed outside reserved footer band")
 
 def stamp_file(path,info,lang):
-    import fitz
+    import pymupdf as fitz
     path=Path(path);tmp=path.with_suffix(".stamped.pdf")
     with fitz.open(path) as doc:
         add(doc[0],info,lang)

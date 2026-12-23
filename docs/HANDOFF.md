@@ -2011,3 +2011,15 @@ The two real pip-audit 2.10.1 reports agreed on one finding. The candidate path 
 La decisione del proprietario riguarda un solo avviso comune ai due manifest, fino al 6 gennaio 2027 alle 00 UTC. Riesaminare il 30 dicembre o prima in caso di aggiornamenti. I controlli di produzione restano bloccanti. Correggere gli import multipli e ripetere le qualifiche legate ai sorgenti interessati. Restano aperte le 18 revisioni indipendenti AgID e le prove operative.
 
 Evidence / Evidenze · [c392f63e756fc340e6ca806ac2085bd2b98c9640](https://github.com/desalvo/multi-backup/commit/c392f63e756fc340e6ca806ac2085bd2b98c9640) · [51321672042](https://github.com/desalvo/multi-backup/actions/runs/51321672042) · [51321672095](https://github.com/desalvo/multi-backup/actions/runs/51321672095) · [51321672044](https://github.com/desalvo/multi-backup/actions/runs/51321672044)
+
+## r590 · [#58](https://github.com/desalvo/multi-backup/issues/58) closed / chiusa
+
+r590 records closure of #58 after the r589 weekly review passed with one explicit RC acceptance. Recheck on 2026-12-30. It expires on 2027-01-06 at 00 UTC. Production still requires remediation.
+
+r589 passed security, AgID inventory, trigger policy and documentation. Full production CI was skipped. The r590 local suite passed 407 tests per Python version with four native Rust tests skipped per version. Check the new remote runs.
+
+Python 3.11, 3.12 and 3.13 now install PyMuPDF and packaging before discovering tests. The PDF provenance tests previously failed to import the renderer. These dependencies stay in CI. The weekly workflow also tracks changes to the CI caller and matrix tests. Five of eleven multiple-import violations were fixed without changing source pins. Six E401 violations remain in the RADOS helper and Azure, HTTPS, FTPS, bounded-artifact and service-artifact fixtures. Changes would invalidate 24 scoped and 18 preview roles across 18 providers. Obtain fresh native, server and preview matrix evidence before restoring their records. No new provider qualification.
+
+La scansione r589 ha confermato il superamento dei controlli su segreti, Rust, riservatezza e inventario AgID. Bandit non ha rilevato problemi di gravità media o alta. Un solo avviso è stato accettato temporaneamente per la RC. La matrice Python installa i moduli richiesti prima dei test. Risolti cinque errori sugli import. I sei rimanenti richiedono nuove verifiche sui sorgenti di 18 provider. Nessuna autorizzazione alla pubblicazione.
+
+Evidence / Evidenze · [dd795affc965cb0515ffb8aa91fe0162cdc1f053](https://github.com/desalvo/multi-backup/commit/dd795affc965cb0515ffb8aa91fe0162cdc1f053) · [51339882124](https://github.com/desalvo/multi-backup/actions/runs/51339882124) · [51339882116](https://github.com/desalvo/multi-backup/actions/runs/51339882116) · [51339882191](https://github.com/desalvo/multi-backup/actions/runs/51339882191) · [51339882163](https://github.com/desalvo/multi-backup/actions/runs/51339882163)

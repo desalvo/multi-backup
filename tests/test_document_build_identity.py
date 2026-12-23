@@ -2,7 +2,7 @@ import importlib.util
 from pathlib import Path
 import tempfile
 import unittest
-import fitz
+import pymupdf as fitz
 ROOT=Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location("build_identity",ROOT/"scripts/document_build_identity.py")
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
