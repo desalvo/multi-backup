@@ -36,18 +36,20 @@ jobs:
           source "$RUNNER_TEMP/mb-audit/bin/activate"
           python -m pip install 'pip-audit==2.10.1' 'bandit>=1.7,<2' || exit 1
           rc=0
+          umask 077
+          python3 -m unittest discover -s tests -p test_pip_audit_summary.py -v || exit 1
+          reports=()
           for req in requirements.txt requirements-docs.txt; do
-            python -m pip_audit -r "$req" --format json --output "$RUNNER_TEMP/mb-$req.json" > "$RUNNER_TEMP/mb-$req.log" 2>&1 || rc=1
-            # Only counts are public; advisory details remain in the private review process.
-            if [ -s "$RUNNER_TEMP/mb-$req.json" ]; then
-              python -c 'import json,sys; p=json.load(open(sys.argv[1])); print("Dependency advisories:",sum(len(d.get("vulns",[])) for d in p.get("dependencies",[])))' "$RUNNER_TEMP/mb-$req.json" || rc=1
-            else
-              rc=1
-            fi
+            audit_rc=0
+            report="$RUNNER_TEMP/mb-$req.json"
+            python -m pip_audit -r "$req" --format json --output "$report" > "$RUNNER_TEMP/mb-$req.log" 2>&1 || audit_rc=$?
+            if [ "$audit_rc" != 0 ]; then rc=1; fi
+            reports+=("$report" "$audit_rc")
           done
+          # Never publish dependency names, advisory IDs, descriptions or reports.
+          python3 scripts/ci/summarize-pip-audit.py "${reports[@]}" || rc=1
           # Only validated rule IDs and severity counts are public; no file,
           # source, message, path, CWE URL, finding or raw scanner output.
-          umask 077
           python3 -m unittest discover -s tests -p test_bandit_audit_summary.py -v || exit 1
           bandit_rc=0
           bandit -q -r . -x ./tests,./.git -ll -f json -o "$RUNNER_TEMP/mb-bandit.json" > "$RUNNER_TEMP/mb-bandit.log" 2>&1 || bandit_rc=$?

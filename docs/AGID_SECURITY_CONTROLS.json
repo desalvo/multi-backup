@@ -207,6 +207,8 @@
       "status": "pending_review",
       "existing_evidence_candidates": [
         "requirements.txt",
+        "scripts/ci/summarize-pip-audit.py",
+        "tests/test_pip_audit_summary.py",
         "requirements-docs.txt",
         ".github/workflows/weekly-security.yml",
         ".github/workflows/operational-documentation.yml",

@@ -4,11 +4,11 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [b29c6fc2a0c108c5019b8af0e4c36c3201dc406d](https://github.com/desalvo/multi-backup/commit/b29c6fc2a0c108c5019b8af0e4c36c3201dc406d).
+Baseline source commit: [ae142a16da26938631b73a195199575a588785a7](https://github.com/desalvo/multi-backup/commit/ae142a16da26938631b73a195199575a588785a7).
 
-r587 adds ten owner-reviewed historical fingerprints for issue #58. The r586 private rerun reproduced all ten and returned zero findings with the proposed configuration. Each entry is limited to one commit, path, rule and line. No release approval.
+r588 compares both Python audits using package, version and advisory identity. Only counts reach the CI logs. Incomplete results and every finding still block release. No risk acceptance or release authorization.
 
-The macOS ARM64 retries passed, completing six portability and seven installer jobs. The r586 signed package matrix, documentation and AgID evidence contract passed. The r581 scan reported one dependency advisory per Python manifest. Verify the weekly scan on this change. Eighteen independent AgID reviews remain open.
+The r587 weekly job confirmed zero Gitleaks findings, zero medium or high Bandit findings and a successful Rust audit. Both Python reports counted one advisory. The aggregate gate failed. Documentation passed. Eighteen independent AgID reviews remain pending.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
@@ -28,7 +28,7 @@ The macOS ARM64 retries passed, completing six portability and seven installer j
 ## Next steps / Prossimi passi
 
 - **MB-01** (in_progress) Extended comparison passed positive and negative PG/TLS fixtures. Measure long reads and review non-Unix file identity and ACLs.
-- **MB-02** (blocked) Verify the updated history scan and both Python audits for #58. Complete 18 independent AgID reviews, operational qualification and release gates.
+- **MB-02** (blocked) Resolve the Python dependency findings for #58 and verify a clean scan. Complete 18 independent AgID reviews, operational qualification and release gates.
 - **MB-03** (done) Review and consolidate historical drafts. The parallel runtime was deliberately excluded and follow-up scope moved to MB-04.
 - **MB-04** (in_progress) Prioritize positive provider acceptance for the 90 experimental roles, worker isolation and remaining cluster safety gates. Revalidate or downgrade records before changing pinned source.
 

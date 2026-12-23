@@ -10,11 +10,13 @@
   },
   {
     "id": "MB-02",
-    "title": "Verify the updated history scan and both Python audits for #58. Complete 18 independent AgID reviews, operational qualification and release gates.",
+    "title": "Resolve the Python dependency findings for #58 and verify a clean scan. Complete 18 independent AgID reviews, operational qualification and release gates.",
     "status": "blocked",
     "evidence": [
       ".gitleaksignore",
       "https://github.com/desalvo/multi-backup/issues/58",
+      "https://github.com/desalvo/multi-backup/actions/runs/51320613004",
+      "https://github.com/desalvo/multi-backup/actions/runs/51320612914",
       "https://github.com/desalvo/multi-backup/actions/runs/51194454980",
       "https://github.com/desalvo/multi-backup/actions/runs/51194454970",
       "docs/AGID_SECURE_DEVELOPMENT.md",

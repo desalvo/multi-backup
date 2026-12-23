@@ -1989,3 +1989,13 @@ The macOS ARM64 retries passed, completing six portability and seven installer j
 The review covered seven synthetic values and three public identifiers. Existing exclusions are unchanged. Recheck any new finding separately. No private reports are tracked. Il proprietario ha verificato sette valori sintetici e tre identificatori pubblici. Ogni eccezione riguarda una singola occorrenza storica. Restano attivi i controlli sulle nuove modifiche e sulle dipendenze.
 
 Evidence / Evidenze · [51206331968](https://github.com/desalvo/multi-backup/actions/runs/51206331968) · [51205757901](https://github.com/desalvo/multi-backup/actions/runs/51205757901) · [51211071293](https://github.com/desalvo/multi-backup/actions/runs/51211071293) · [51211071220](https://github.com/desalvo/multi-backup/actions/runs/51211071220) · [51211071180](https://github.com/desalvo/multi-backup/actions/runs/51211071180)
+
+## r588 · Issue #58
+
+r588 compares both Python audits using package, version and advisory identity. Only counts reach the CI logs. Incomplete results and every finding still block release. No risk acceptance or release authorization.
+
+The r587 weekly job confirmed zero Gitleaks findings, zero medium or high Bandit findings and a successful Rust audit. Both Python reports counted one advisory. The aggregate gate failed. Documentation passed. Eighteen independent AgID reviews remain pending.
+
+On r587 the owner-reviewed policy passed its first independent GitHub scan. The new comparison rejects missing direct requirements, skipped dependencies and inconsistent scanner output. A reported fix is not evidence that a compatible release is installable. La CI sulla r587 ha confermato il risultato del proprietario. Il confronto dei due manifest conserva i rapporti in privato e blocca anche gli esiti incompleti. Verificare la disponibilità delle correzioni prima di cambiare i vincoli.
+
+Evidence / Evidenze · [51320613004](https://github.com/desalvo/multi-backup/actions/runs/51320613004) · [51320612914](https://github.com/desalvo/multi-backup/actions/runs/51320612914)

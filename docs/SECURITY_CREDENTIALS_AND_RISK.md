@@ -69,3 +69,9 @@ The cover generator works on build-owned PDFs in a trusted output directory. It 
 La CI installa le dipendenze di documentazione dallo stesso manifest per le prove e per la generazione dei PDF. Il generatore richiede pypdf dalla versione 7.4.2 della serie 7.x. Le modifiche a entrambi i manifest avviano la scansione di sicurezza. Ogni avviso sulle dipendenze resta bloccante. Esaminare i dettagli in ambiente privato senza inserirli nel codice, nelle segnalazioni o negli artefatti.
 
 Il generatore di copertine opera su PDF prodotti dalla build in una cartella fidata. Crea un file temporaneo esclusivo nella stessa cartella e lo chiude prima della sostituzione atomica. Se la scrittura o la sostituzione fallisce, il PDF precedente resta intatto. Un eventuale file con il vecchio nome temporaneo rimane invariato. Restano esclusi PDF esterni e cartelle condivise.
+
+### Comparing Python scans / Confronto delle scansioni Python
+
+The weekly job checks every active direct requirement against the resolved version in its private report. A shared finding requires the same normalized package, resolved version and advisory ID in both reports. Counts distinguish repeated findings and missing fix metadata. A listed fix may still be unavailable or incompatible. Any finding, missing requirement, skipped package, malformed report or inconsistent exit status blocks the check. Reports and logs remain private.
+
+Il controllo settimanale verifica che ogni dipendenza diretta attiva compaia nel rapporto con una versione compatibile. Due riscontri coincidono solo se concordano pacchetto normalizzato, versione risolta e identificativo dell’avviso. I conteggi distinguono le ripetizioni e gli avvisi privi di una versione correttiva indicata. La disponibilità effettiva della correzione va verificata. Ogni avviso o scansione incompleta blocca il controllo. Rapporti e log restano riservati.

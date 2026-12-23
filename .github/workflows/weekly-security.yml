@@ -18,6 +18,8 @@ on:
       - 'scripts/security-review-local.sh'
       - 'scripts/ci/summarize-rust-audit.py'
       - 'tests/test_security_audit_summary.py'
+      - 'scripts/ci/summarize-pip-audit.py'
+      - 'tests/test_pip_audit_summary.py'
       - 'scripts/ci/summarize-bandit-audit.py'
       - 'tests/test_bandit_audit_summary.py'
       - 'rust-server/src/oidc.rs'
