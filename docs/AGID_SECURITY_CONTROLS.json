@@ -245,6 +245,9 @@
       "it": "Supply chain, SBOM, provenienza immutabile e lockfile",
       "status": "pending_review",
       "existing_evidence_candidates": [
+        "scripts/ci/rados-object-field.sh",
+        "tests/test_ceph_rgw_ci_attestation.py",
+        "docs/expansion/RADOS.md",
         "rust/Cargo.lock",
         "rust-server/Cargo.lock",
         "rust-desktop/Cargo.lock",

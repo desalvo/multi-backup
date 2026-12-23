@@ -1,6 +1,8 @@
 """Fail-closed guardrails for interpreting actual Ceph status and CRUSH evidence."""
 import importlib.util
+import os
 import pathlib
+import shutil
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -90,6 +92,44 @@ class CephRealClusterAttestationTests(unittest.TestCase):
         tree["nodes"][-1]["status"] = "down"
         with self.assertRaises(ValueError):
             module.attest(status, tree)
+
+
+class TentacleClient(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("bash") and os.name == "posix",
+                         "Requires Bash and POSIX tools")
+    def test_signed_noble_pair_and_version_mismatches(self):
+        import subprocess
+        source = (ROOT / "scripts/ci/rados-object-field.sh").read_text()
+        self.assertIn("signed-by=/etc/apt/keyrings/ceph-release.gpg", source)
+        self.assertIn("APT::Update::Error-Mode=any", source)
+        self.assertIn("08B73419AC32B4E966C1A330E84AC2C0460F3994", source)
+        block = source[source.index(" readonly client_version="):source.index(" /usr/bin/python3 -I -c 'import rados")]
+        self.assertIn('readonly client_version=20.2.6-1noble', block)
+        mocks = """
+set -euo pipefail
+apt-cache() {
+  test "$1" = madison
+  local version=20.2.6-1noble repo=https://download.ceph.com/debian-tentacle
+  if [[ "$2" = "$missing" ]]; then version=20.2.5-1noble; fi
+  if [[ "$2" = "$untrusted" ]]; then repo=https://mirror.invalid; fi
+  printf '%s | %s | %s noble/main amd64 Packages\n' "$2" "$version" "$repo"
+}
+apt-get() {
+  [[ "$*" == *"python3-rados=20.2.6-1noble librados2=20.2.6-1noble"* ]] || exit 3
+  echo installation
+}
+dpkg-query() {
+  if [[ "$3" = "$mismatch" ]]; then echo 20.2.5-1noble; else echo 20.2.6-1noble; fi
+}
+"""
+        for condition in ("valid", "missing", "untrusted", "mismatch"):
+            for package in ("python3-rados", "librados2"):
+                env = {k: package if k == condition else "" for k in ("missing", "untrusted", "mismatch")}
+                with self.subTest(condition=condition, package=package):
+                    result = subprocess.run(["bash", "-s"], input=mocks + block, text=True,
+                                            env=env, capture_output=True, timeout=10)
+                    self.assertEqual(result.returncode, 0 if condition == "valid" else 1)
+                    self.assertEqual("installation" in result.stdout, condition in ("valid", "mismatch"))
 
 
 if __name__ == "__main__":

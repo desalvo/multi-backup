@@ -1949,3 +1949,13 @@ r582 SQLite and signed AFS suites passed. Portability failed to parse the unquot
 Una stringa YAML non delimitata impediva di avviare i test multipiattaforma. La nuova regressione verifica i sei runner, i percorsi che attivano i test e la selezione del modulo Rust. No change to release triggers, provider approvals or private review requirements.
 
 Evidence / Evidenze · [51205754576](https://github.com/desalvo/multi-backup/actions/runs/51205754576) · [51205757390](https://github.com/desalvo/multi-backup/actions/runs/51205757390) · [51205757466](https://github.com/desalvo/multi-backup/actions/runs/51205757466) · [51205757456](https://github.com/desalvo/multi-backup/actions/runs/51205757456) · [51205757958](https://github.com/desalvo/multi-backup/actions/runs/51205757958)
+
+## r584 · Signed Tentacle lab dependency pair
+
+r584 refreshes the pinned Tentacle lab client pair and checks origin and installed versions before provisioning disposable credentials. No provider, cluster or release settings changed.
+
+r582 passed the live PostgreSQL, AFS, SQLite, Redis/etcd, HTTPS, SSH, PBS, MongoDB, Swift, Azure emulator, RDX and libvirt labs. The Ceph test passed RGW retention and restore, then failed obtaining its pinned RADOS client. r583 portability recognized and running. Local r584 shell syntax and 11 attestation tests passed. Other suites pending. The production security review remains blocked.
+
+Il laboratorio temporaneo passa alla coppia 20.2.6-1noble e rifiuta pacchetti di provenienza o versione errata. No production cluster access. Preserve signed upstream packages and secure CephX. Only a complete rerun can support the four RADOS roles.
+
+Evidence / Evidenze · [51205757536](https://github.com/desalvo/multi-backup/actions/runs/51205757536) · [51206331968](https://github.com/desalvo/multi-backup/actions/runs/51206331968) · [51205757533](https://github.com/desalvo/multi-backup/actions/runs/51205757533) · [51205758103](https://github.com/desalvo/multi-backup/actions/runs/51205758103) · [51205757696](https://github.com/desalvo/multi-backup/actions/runs/51205757696) · [51205757958](https://github.com/desalvo/multi-backup/actions/runs/51205757958)

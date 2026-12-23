@@ -61,7 +61,7 @@ kubectl apply -f "$W/rados-client.yaml"
 kubectl -n rook-ceph wait --for=condition=Ready pod/"$POD" --timeout=300s
 # Match the host glibc ABI AND support modern CephX aes256k keys.
 # Noble's default Squid 19.2.3 cannot decode those keys. Pin the
-# signed upstream Tentacle 20.2.5 client, never weaken cluster ciphers.
+# signed upstream Tentacle 20.2.6 client, never weaken cluster ciphers.
 kubectl -n rook-ceph exec -i "$POD" -- bash -s <<'CLIENT_SETUP'
  set -euo pipefail
  export DEBIAN_FRONTEND=noninteractive
@@ -74,9 +74,20 @@ kubectl -n rook-ceph exec -i "$POD" -- bash -s <<'CLIENT_SETUP'
  gpg --batch --dearmor -o /etc/apt/keyrings/ceph-release.gpg /tmp/ceph-release.asc
  chmod 0644 /etc/apt/keyrings/ceph-release.gpg
  printf '%s\n' 'deb [signed-by=/etc/apt/keyrings/ceph-release.gpg] https://download.ceph.com/debian-tentacle/ noble main' > /etc/apt/sources.list.d/ceph.list
- apt-get update -qq
- apt-get install -y --no-install-recommends python3-rados=20.2.5-1noble librados2=20.2.5-1noble python3-argon2 jq openssl age
- test "$(dpkg-query -W -f='${Version}' python3-rados)" = 20.2.5-1noble
+ apt-get -o APT::Update::Error-Mode=any update -qq
+ # Verify both packages from the authenticated Noble index before creating any client keys.
+ readonly client_version=20.2.6-1noble
+ for package in python3-rados librados2; do
+   versions=$(apt-cache madison "$package" | awk -F'|' '$3 ~ /^[[:space:]]*https:\/\/download[.]ceph[.]com\/debian-tentacle\/?[[:space:]]+noble\/main/ {gsub(/[[:space:]]/, "", $2); print $2}')
+   if ! grep -Fxq -- "$client_version" <<<"$versions"; then
+     echo "Missing pinned Tentacle client package $package ($client_version)" >&2
+     exit 1
+   fi
+ done
+ apt-get install -y --no-install-recommends "python3-rados=$client_version" "librados2=$client_version" python3-argon2 jq openssl age
+ for package in python3-rados librados2; do
+   test "$(dpkg-query -W -f='${Version}' "$package")" = "$client_version"
+ done
  /usr/bin/python3 -I -c 'import rados, argon2'
  getconf GNU_LIBC_VERSION
  umask 077;mkdir -m 700 /tmp/mb-rados

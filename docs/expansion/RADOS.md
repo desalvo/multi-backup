@@ -5,3 +5,9 @@ IT: Profilo privato con FSID, pool e ID numerico, namespace non vuoto, client no
 EN: Private exact FSID/pool ID/namespace/nonadmin CephX profile and v2 monitor list, system Python librados binding, secure messenger. Pin object version and independent bytes/SHA. Atomic exclusive create plus write_full in one OSD operation, independent new-ioctx readback. 8/16 MiB; no deletion, overwrite, metadata/omap, network pacing or WORM claim. Real cluster field acceptance pending.
 
 Four-role lab evidence: 47129156914 actual three-MON/three-OSD native RADOS, exact version, scoped nonadmin CephX and atomic race/readback. Scope remains bounded and not signed production READY.
+
+## r584 · Disposable Tentacle lab / Laboratorio temporaneo Tentacle
+
+The hosted three-worker lab uses the signed [Ceph Tentacle repository](https://download.ceph.com/debian-tentacle/) for Ubuntu 24.04. It requires the [20.2.6 release](https://docs.ceph.com/en/latest/releases/tentacle/) of both python3-rados and librados2, pinned to 20.2.6-1noble. The test verifies the release key, package origin, exact pair and installed versions before provisioning namespace credentials. An unavailable pin stops the lab. Review the upstream package pair and rerun the full lab before changing this requirement. RGW retention alone cannot establish native RADOS recovery.
+
+Il laboratorio CI a tre nodi usa il repository firmato di Ceph Tentacle su Ubuntu 24.04. Richiede python3-rados e librados2 alla stessa versione 20.2.6-1noble. Prima di creare le credenziali per i namespace verifica la chiave di distribuzione, la provenienza e la versione di entrambi i pacchetti installati. Se un pacchetto manca, il laboratorio si ferma. Per cambiare versione verificare entrambi i pacchetti pubblicati e ripetere il collaudo completo. La prova di conservazione RGW da sola non qualifica il ripristino RADOS.

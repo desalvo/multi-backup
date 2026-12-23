@@ -35,7 +35,7 @@
   {
     "id": "MB-04",
     "status": "in_progress",
-    "title": "Check r583 portability and policy. Verify r582 package changes and repeat expansion reconciliation after the provider runs complete.",
+    "title": "Verify r584 Ceph, r583 portability and r582 native lifecycle, installer and provider jobs. Reconcile all 156 roles against the matching source sets.",
     "evidence": [
       "docs/RC_RECOVERY_CATALOG_R578.md",
       "https://github.com/desalvo/multi-backup/actions/runs/51195751436",
@@ -43,7 +43,9 @@
       "scripts/ci/signed-candidate-packages.py",
       "rust/src/dynamic_plugins.rs",
       "https://github.com/desalvo/multi-backup/actions/runs/51205754576",
-      "https://github.com/desalvo/multi-backup/actions/runs/51205757390"
+      "https://github.com/desalvo/multi-backup/actions/runs/51205757390",
+      "https://github.com/desalvo/multi-backup/actions/runs/51205757536",
+      "https://github.com/desalvo/multi-backup/actions/runs/51206331968"
     ]
   }
 ]
