@@ -208,5 +208,39 @@ class Qualification(unittest.TestCase):
         self.assertEqual(old["source_blobs"]["x"],"old")
         self.assertEqual(updated["scoped_readiness"]["source_blobs"],tree)
 
+class ReceiptIdentity(unittest.TestCase):
+    def setUp(self):
+        self.provider = ".github/workflows/azure-object-live.yml"
+        self.pins = {path: "a" * 40 for path in (self.provider, m.DYNAMIC, m.CALLER)}
+        self.row = dict(run_id=7, job_id=13, evidence_head_sha="b"*40,
+                        run_attempt=1, workflow=self.provider)
+        self.preview = dict(self.row, source_blobs=self.pins, matrix_run_id=9,
+                            matrix_linux_job_id=17, matrix_evidence_head_sha="c"*40,
+                            matrix_run_attempt=2, matrix_workflow=m.CALLER)
+
+    def test_native_and_server_can_share_a_consistent_job(self):
+        def check(other):
+            m.gate.validate_receipt_identity(dict(source_blobs=self.pins, runs=[self.row, other]), False)
+        check(dict(self.row))
+        check(dict(self.row, job_id=19))
+        for change in (dict(run_attempt=2), dict(workflow=m.CALLER),
+                       dict(evidence_head_sha="f"*40), dict(run_id=8)):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "Conflicting"):
+                check(dict(self.row, **change))
+
+    def test_attempt_source_and_workflow_are_required_for_both_receipts(self):
+        m.gate.validate_receipt_identity(self.preview, True)
+        for key in ("run_id", "job_id", "run_attempt", "matrix_run_id",
+                    "matrix_linux_job_id", "matrix_run_attempt"):
+            for value in (True, 0, None, "1"):
+                with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                    m.gate.validate_receipt_identity({**self.preview, key: value}, True)
+        for key, value in (("evidence_head_sha", "a"*39), ("matrix_evidence_head_sha", "A"*40),
+                           ("matrix_workflow", self.provider), ("workflow", ".github/workflows/other.yml"),
+                           ("matrix_workflow", None), ("workflow", "../workflow.yml")):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                m.gate.validate_receipt_identity({**self.preview, key: value}, True)
+
+
 if __name__=="__main__":
     unittest.main()

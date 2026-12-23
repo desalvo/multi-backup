@@ -17,6 +17,39 @@ COMMON_SOURCES = frozenset({
 })
 
 
+def validate_receipt_identity(record, preview):
+    """Check identities retained from the online reconciliation, without network access."""
+    pins = record["source_blobs"]
+    matrix_paths = {".github/workflows/virtual-storage-r423.yml", ".github/workflows/dynamic-plugins-v1.yml"}
+    seen_runs = {}
+    seen_jobs = {}
+
+    def add(row, prefix="", job_key="job_id"):
+        if not isinstance(row, dict):
+            raise ValueError("Invalid job receipt")
+        run, job = row.get(prefix + "run_id"), row.get(job_key)
+        head, attempt = row.get(prefix + "evidence_head_sha"), row.get(prefix + "run_attempt")
+        workflow = row.get(prefix + "workflow")
+        if (any(type(n) is not int or n <= 0 for n in (run, job, attempt))
+                or not isinstance(head, str) or not re.fullmatch(r"[a-f0-9]{40}", head)
+                or not isinstance(workflow, str) or not re.fullmatch(r"\.github/workflows/[A-Za-z0-9_.-]+\.yml", workflow)
+                or workflow not in pins or (prefix and workflow not in matrix_paths)):
+            raise ValueError("Missing or unpinned job identity")
+        identity = (head, attempt, workflow)
+        if seen_runs.setdefault(run, identity) != identity or seen_jobs.setdefault(job, run) != run:
+            raise ValueError("Conflicting job identity")
+
+    if preview:
+        add(record)
+        add(record, "matrix_", "matrix_linux_job_id")
+    else:
+        rows = record.get("runs")
+        if not isinstance(rows, list) or len(rows) != 2:
+            raise ValueError("Missing scoped job receipts")
+        for row in rows:
+            add(row)
+
+
 def validate_current_evidence(item, root=ROOT):
     """Enforce the current source set before validating every supplied digest."""
     for field in ("scoped_readiness", "preview_evidence"):
@@ -26,6 +59,7 @@ def validate_current_evidence(item, root=ROOT):
         pins = record.get("source_blobs") if isinstance(record, dict) else None
         if not isinstance(pins, dict) or not COMMON_SOURCES.issubset(pins):
             raise ValueError("Current evidence missing shared source pins")
+        validate_receipt_identity(record, field == "preview_evidence")
     validate_scoped_ready(item, root)
     validate_preview(item, root)
 
