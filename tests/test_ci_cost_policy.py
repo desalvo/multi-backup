@@ -112,6 +112,24 @@ class CostPolicyTests(unittest.TestCase):
                     self.assertIn('const PROVIDER:&str="'+p['id']+'";',s)
                     self.assertRegex(s,r'const FS_TYPES:&\[&str\]=&\["[a-z0-9._-]+"(?:,"[a-z0-9._-]+")*\];')
                     self.assertNotIn('[TYPES]',s)
+    def test_catalog_verification_tracks_shared_source_and_runs_on_six_targets(self):
+        import yaml
+        portable=yaml.safe_load(self.read('r260-portability.yml'))
+        for workflow in [portable,yaml.safe_load(self.read('signed-candidate-packages.yml'))]:
+            paths=workflow.get('on',workflow.get(True))['push']['paths']
+            for required in ('rust/src/plugin_catalog.rs','rust/src/bin/multi-backup-plugin-catalog.rs',
+                             'rust/src/dynamic_plugins.rs'):
+                self.assertIn(required,paths)
+        job=portable['jobs']['native']
+        self.assertCountEqual(job['strategy']['matrix']['os'],[
+            'ubuntu-24.04','ubuntu-24.04-arm','macos-15','macos-15-intel','windows-2025','windows-11-arm'])
+        commands=[step.get('run','') for step in job['steps'] if 'if' not in step]
+        self.assertIn('cargo check --locked --manifest-path rust/Cargo.toml --bin multi-backup-plugin-catalog',commands)
+        self.assertIn('cargo test --locked --manifest-path rust/Cargo.toml --lib plugin_catalog::',commands)
+        shared=(ROOT.parents[1]/'rust/src/plugin_catalog.rs').read_text(encoding='utf-8')
+        self.assertIn('fn signature_expiry_rollback_revocation()',shared)
+        self.assertIn('fn verify_package_before_reporting_a_match()',shared)
+
     def test_fast_component_selection(self):
         s=self.read('rust-focused.yml')
         self.assertIn('dorny/paths-filter@v3',s)

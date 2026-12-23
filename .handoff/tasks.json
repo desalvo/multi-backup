@@ -35,13 +35,15 @@
   {
     "id": "MB-04",
     "status": "in_progress",
-    "title": "Verify Linux recorded history, rollback and desktop review. Reconcile all 156 expansion roles on the new broker and review worker isolation.",
+    "title": "Check r583 portability and policy. Verify r582 package changes and repeat expansion reconciliation after the provider runs complete.",
     "evidence": [
       "docs/RC_RECOVERY_CATALOG_R578.md",
       "https://github.com/desalvo/multi-backup/actions/runs/51195751436",
       "rust/src/plugin_catalog.rs",
       "scripts/ci/signed-candidate-packages.py",
-      "rust/src/dynamic_plugins.rs"
+      "rust/src/dynamic_plugins.rs",
+      "https://github.com/desalvo/multi-backup/actions/runs/51205754576",
+      "https://github.com/desalvo/multi-backup/actions/runs/51205757390"
     ]
   }
 ]

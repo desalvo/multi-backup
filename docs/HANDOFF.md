@@ -1939,3 +1939,13 @@ r582 adds Linux catalog sequence tracking, a read-only desktop comparison and an
 r578 passed native portability 6/6 and installer qualification 7/7 including Intel DMG. r579 passed the 180-package matrix. r581 passed documentation including 8 PDFs with pypdf 7.4.2, trigger policy and the 195-file AgID index. Security failed with one advisory in each Python manifest and pending history review. Production CI skipped. r582 local matrix evidence tests 6/6 passed. Verify the native matrix, GUI, installer and expansion runs on GitHub before attributing results to r582.
 
 Protect local trust policy, installed packages, administrator state and task leases. Avoid stale sequences, ambiguous versions and interrupted replacement. State relies on a trusted local owner and directory. No automatic authorization, install or rollback. The matrix uses temporary keys and a distinct test ELF metadata section for its second version. It must return to the exact original bytes before dispatch. No operational promotion. Review the latest source-bound evidence and rerun expansion reconciliation after the shared broker change. See docs/RC_RECOVERY_CATALOG_R578.md.
+
+## r583 · Portable catalog test selection
+
+r583 repairs a YAML test filter and checks that all six native runners test the shared catalog module and compile its CLI. No product code change since r582. No release.
+
+r582 SQLite and signed AFS suites passed. Portability failed to parse the unquoted Rust test filter. A separate policy job parses all workflows. Check both again on r583. The corrected workflows parse locally and the targeted policy test passed. Native package, installer and service suites still running on r582. r581 security review remains blocked.
+
+Una stringa YAML non delimitata impediva di avviare i test multipiattaforma. La nuova regressione verifica i sei runner, i percorsi che attivano i test e la selezione del modulo Rust. No change to release triggers, provider approvals or private review requirements.
+
+Evidence / Evidenze · [51205754576](https://github.com/desalvo/multi-backup/actions/runs/51205754576) · [51205757390](https://github.com/desalvo/multi-backup/actions/runs/51205757390) · [51205757466](https://github.com/desalvo/multi-backup/actions/runs/51205757466) · [51205757456](https://github.com/desalvo/multi-backup/actions/runs/51205757456) · [51205757958](https://github.com/desalvo/multi-backup/actions/runs/51205757958)
