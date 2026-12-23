@@ -4,11 +4,11 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [11d4f41f844b4e8f0d86540457176898dcbf928b](https://github.com/desalvo/multi-backup/commit/11d4f41f844b4e8f0d86540457176898dcbf928b).
+Baseline source commit: [d763cb9a8455c4d7cd3e2def4e7cbfbde6b33e53](https://github.com/desalvo/multi-backup/commit/d763cb9a8455c4d7cd3e2def4e7cbfbde6b33e53).
 
-r596 adds compare-retained for offline byte comparison of a retained agent ciphertext and a separate export. Unix and fixed local NTFS use private file checks. Both copies stay in place. Windows online reconciliation remains disabled.
+r597 creates disposable Windows ACLs with .NET and checks the owner, inheritance protection and expected principals before testing offline comparison. The production reader is unchanged.
 
-r595 passed all five applicable GitHub workflows including all six native jobs after an Apple Silicon retry. Production CI was skipped. Local r596 checks passed 421 Python and 383 Rust tests with 12 Rust cases ignored. The Windows module compiled to metadata for x64 and ARM64. Native r596 checks are pending.
+r596 passed both native Linux comparison jobs, Rust, signed AFS, Linux age provenance, security with one RC-only MB-58 exception, CI policy and AgID inventory. Both Windows jobs stopped in the test fixture because Set-Acl could not load. The local extended test passed in 241.91 seconds. Recheck native CI on r597.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
@@ -27,7 +27,7 @@ r595 passed all five applicable GitHub workflows including all six native jobs a
 
 ## Next steps / Prossimi passi
 
-- **MB-01** (in_progress) Verify the six-platform offline comparison. Qualify Windows configuration, profile, key, token and sequence access before online reconciliation. Validate cancellation under real slow storage.
+- **MB-01** (in_progress) Verify Windows offline comparison with read-back of test ACLs. Keep Windows network reconciliation disabled until separate credential and sequence handling is qualified. Check cancellation on slow storage.
 - **MB-02** (blocked) Recheck MB-58 on 2026-12-30 before the Pillow exception expires on 2027-01-06 UTC. Complete the 18 independent AgID control reviews and the remaining release gates.
 - **MB-03** (done) Review and consolidate historical drafts. The parallel runtime was deliberately excluded and follow-up scope moved to MB-04.
 - **MB-04** (in_progress) Prioritize positive provider acceptance for the 90 experimental roles, worker isolation and remaining cluster safety gates. Revalidate or downgrade records before changing pinned source.

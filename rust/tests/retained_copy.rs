@@ -24,11 +24,15 @@ fn permissions(path: &Path, shared: bool) {
     let script = r#"
 $ErrorActionPreference='Stop'
 $user=[Security.Principal.WindowsIdentity]::GetCurrent().User
-$item=Get-Item -LiteralPath $env:FIXTURE
-if ($item.PSIsContainer) {
+# Use Windows PowerShell's built-in .NET Framework types. A parent pwsh
+# module path may point at incompatible versions of the Set-Acl cmdlet.
+$folder=[IO.Directory]::Exists($env:FIXTURE)
+if ($folder) {
+    $item=[IO.DirectoryInfo]::new($env:FIXTURE)
     $acl=[Security.AccessControl.DirectorySecurity]::new()
     $flags=[Security.AccessControl.InheritanceFlags]'ContainerInherit, ObjectInherit'
 } else {
+    $item=[IO.FileInfo]::new($env:FIXTURE)
     $acl=[Security.AccessControl.FileSecurity]::new()
     $flags=[Security.AccessControl.InheritanceFlags]::None
 }
@@ -39,9 +43,27 @@ if ($env:SHARED -eq 'yes') {
     $other=[Security.Principal.SecurityIdentifier]::new('S-1-1-0')
     $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($other,'Read','Allow'))
 }
-Set-Acl -LiteralPath $item.FullName -AclObject $acl
+$item.SetAccessControl($acl)
+$readback=$item.GetAccessControl()
+$sidType=[Security.Principal.SecurityIdentifier]
+if (-not $readback.GetOwner($sidType).Equals($user)) { throw 'Fixture owner mismatch' }
+$rules=$readback.GetAccessRules($true,$true,$sidType)
+$expected=if ($env:SHARED -eq 'yes') { 2 } else { 1 }
+if (-not $readback.AreAccessRulesProtected -or $rules.Count -ne $expected) {
+    throw 'Fixture ACL mismatch'
+}
+$matched=0
+foreach ($rule in $rules) {
+    if ($rule.AccessControlType -ne 'Allow') { throw 'Unexpected fixture rule' }
+    if ($rule.IdentityReference.Equals($user)) { $matched++ }
+    elseif ($expected -ne 2 -or -not $rule.IdentityReference.Equals($other)) {
+        throw 'Unexpected fixture principal'
+    }
+}
+if ($matched -ne 1) { throw 'Fixture owner rule missing' }
 "#;
     let result = Command::new("powershell.exe")
+        .env_remove("PSModulePath")
         .args(["-NoProfile", "-NonInteractive", "-Command", script])
         .env("FIXTURE", path)
         .env("SHARED", if shared { "yes" } else { "no" })
@@ -132,6 +154,11 @@ fn encrypted_copies_require_private_distinct_files_and_no_credentials() {
     refused(cli(&a, &b, &id, &[]));
     fs::write(&right, &saved).unwrap();
     permissions(&right, false);
+    // Distinguish reader failures from CLI formatting without printing paths.
+    assert_eq!(
+        copy::compare_retained(&a, &b, &id, || false),
+        Ok(saved.len() as u64)
+    );
     let ok = cli(&a, &b, &id, &[]);
     assert!(
         ok.status.success(),
@@ -165,7 +192,7 @@ fn encrypted_copies_require_private_distinct_files_and_no_credentials() {
     #[cfg(unix)]
     std::os::unix::fs::symlink(&b, &alias).unwrap();
     #[cfg(windows)]
-    assert!(Command::new("powershell.exe").args(["-NoProfile","-NonInteractive","-Command",
+    assert!(Command::new("powershell.exe").env_remove("PSModulePath").args(["-NoProfile","-NonInteractive","-Command",
         "$ErrorActionPreference='Stop'; New-Item -ItemType Junction -Path $env:LINK -Target $env:REAL | Out-Null"])
         .env("LINK",&alias).env("REAL",&b).output().unwrap().status.success());
     refused(cli(&a, &alias, &id, &[]));

@@ -1,3 +1,9 @@
+## r597 — Offline comparison and RC status
+
+r597 creates disposable Windows ACLs with .NET and checks the owner, inheritance protection and expected principals before testing offline comparison. The production reader is unchanged.
+
+Il test Windows verifica proprietario, protezione delle ACL e utenti autorizzati prima di chiamare il lettore. Il programma non modifica i permessi. La prova Linux su 96 MiB cifrati ha conservato entrambe le copie in caso di interruzione, sostituzione del file o ampliamento dei permessi.
+
 ## r596 — Offline comparison and RC status
 
 r596 adds compare-retained for offline byte comparison of a retained agent ciphertext and a separate export. Unix and fixed local NTFS use private file checks. Both copies stay in place. Windows online reconciliation remains disabled.

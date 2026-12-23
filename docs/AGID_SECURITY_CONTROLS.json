@@ -113,7 +113,9 @@
         "tests/test_ci_cost_policy.py",
         "docs/RC_R260.md",
         ".github/workflows/native-installers-r217.yml",
-        "docs/RC_MACOS_AFS_R572.md"
+        "docs/RC_MACOS_AFS_R572.md",
+        "rust/tests/retained_copy.rs",
+        "rust/src/agent_protocol/copy/windows.rs"
       ],
       "review": null
     },

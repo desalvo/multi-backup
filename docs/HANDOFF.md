@@ -2095,3 +2095,15 @@ Treat paths and metadata as untrusted. Windows handles must refer to private, si
 Il comando compare-retained verifica due file cifrati locali senza configurazione, credenziali o rete. Mantiene entrambe le copie. Su Windows richiede NTFS locale e permessi riservati al proprietario. Verificare sempre il ripristino autenticato separatamente. La riconciliazione online Windows resta disabilitata.
 
 Evidence / Evidenze · [11d4f41f844b4e8f0d86540457176898dcbf928b](https://github.com/desalvo/multi-backup/commit/11d4f41f844b4e8f0d86540457176898dcbf928b) · [51356147523](https://github.com/desalvo/multi-backup/actions/runs/51356147523) · [51356147690](https://github.com/desalvo/multi-backup/actions/runs/51356147690) · [51356147502](https://github.com/desalvo/multi-backup/actions/runs/51356147502) · [51356147552](https://github.com/desalvo/multi-backup/actions/runs/51356147552) · [51356147421](https://github.com/desalvo/multi-backup/actions/runs/51356147421)
+
+## r597 · Offline recovery / Recupero locale
+
+r597 creates disposable Windows ACLs with .NET and checks the owner, inheritance protection and expected principals before testing offline comparison. The production reader is unchanged.
+
+r596 passed both native Linux comparison jobs, Rust, signed AFS, Linux age provenance, security with one RC-only MB-58 exception, CI policy and AgID inventory. Both Windows jobs stopped in the test fixture because Set-Acl could not load. The local extended test passed in 241.91 seconds. Recheck native CI on r597.
+
+The Windows fixture uses Windows PowerShell with a clean module search path, direct .NET file and directory security calls and a separate read-back. The CLI never changes permissions. The Linux 96 MiB encrypted exercise confirmed that cancellation, replacement and expanded permissions produced no match and preserved both payloads.
+
+Il test Windows verifica proprietario, protezione delle ACL e utenti autorizzati prima di chiamare il lettore. Il programma non modifica i permessi. La prova Linux su 96 MiB cifrati ha conservato entrambe le copie in caso di interruzione, sostituzione del file o ampliamento dei permessi.
+
+Evidence / Evidenze · [d763cb9a8455c4d7cd3e2def4e7cbfbde6b33e53](https://github.com/desalvo/multi-backup/commit/d763cb9a8455c4d7cd3e2def4e7cbfbde6b33e53) · [51435646688](https://github.com/desalvo/multi-backup/actions/runs/51435646688) · [51435646773](https://github.com/desalvo/multi-backup/actions/runs/51435646773) · [51435646619](https://github.com/desalvo/multi-backup/actions/runs/51435646619) · [51435646598](https://github.com/desalvo/multi-backup/actions/runs/51435646598) · [51435646666](https://github.com/desalvo/multi-backup/actions/runs/51435646666) · [51435646564](https://github.com/desalvo/multi-backup/actions/runs/51435646564) · [51435646698](https://github.com/desalvo/multi-backup/actions/runs/51435646698)
