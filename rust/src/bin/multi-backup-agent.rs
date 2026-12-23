@@ -204,7 +204,7 @@ fn credentials(config:&Config)->Res<(String,[u8;32])>{
     if token.len()<43||token.len()>256 ||token.chars().any(char::is_whitespace){
         return Err("Agent server token missing, weak or malformed".into());
     }
-    let keybytes=private_file(&config.signing_key)?;
+    let keybytes=zeroize::Zeroizing::new(private_file(&config.signing_key)?);
     let key:[u8;32]=keybytes.as_slice().try_into()
         .map_err(|_|"Invalid Ed25519 private key file")?;
     Ok((token,key))
@@ -223,8 +223,15 @@ fn next_sequence(config:&Config)->Res<u64>{
 fn signed_headers(config:&Config,method:&str,route:&str,
                   body_sha:&str,metadata:&[u8])->Res<(Vec<(String,String)>,wire::AgentProof)>{
     let (token,private)=credentials(config)?;
+    let private=zeroize::Zeroizing::new(private);
+    #[cfg(windows)]
+    let sequence=if route == wire::copy::ROUTE {
+        wire::copy::reserve_sequence(&config.sequence_file)?
+    } else { next_sequence(config)? };
+    #[cfg(not(windows))]
+    let sequence=next_sequence(config)?;
     let proof=wire::sign(&private,method,route,&config.agent_id,
-        &config.user,next_sequence(config)?,wire::now(),body_sha,metadata)?;
+        &config.user,sequence,wire::now(),body_sha,metadata)?;
     Ok((vec![
         ("Authorization".into(),format!("Bearer {token}")),
         ("X-MB-Agent-Proof".into(),B64.encode(serde_json::to_vec(&proof).map_err(err)?)),
@@ -405,16 +412,66 @@ fn upload_spool_path(root: &Path, id: &str) -> Res<PathBuf> {
     Ok(root.join(format!("pending-afs-{id}.age")))
 }
 
+// Agent init stores canonical drive names with the Win32 verbatim prefix.
+// Convert only that form. Pinned checks the ordinary path and exact spelling.
+#[cfg(windows)]
+fn recovery_config(options: &BTreeMap<String,String>, id: &str)
+    -> Res<(Config, Vec<wire::copy::Pinned>)>
+{
+    use wire::copy::Pinned;
+    if !wire::valid_id(id) { return Err("Invalid approved profile identifier".into()); }
+    let settings = Pinned::input(&path(options, "--config")?)?;
+    let mut cfg = load(options).map_err(|_| "Invalid private agent settings")?;
+    settings.check()?;
+    for location in [&mut cfg.profiles_dir, &mut cfg.spool_dir, &mut cfg.signing_key,
+                     &mut cfg.token_file, &mut cfg.sequence_file] {
+        if let Some(raw) = location.to_str().and_then(|s| s.strip_prefix(r"\\?\")) {
+            if !raw.as_bytes().get(1..3).is_some_and(|p| p == b":\\") {
+                return Err("Invalid private agent location".into());
+            }
+            *location = PathBuf::from(raw);
+        }
+    }
+    let inputs = vec![
+        settings,
+        Pinned::input(&cfg.profiles_dir.join(format!("{id}.json")))?,
+        Pinned::input(&cfg.signing_key)?,
+        Pinned::input(&cfg.token_file)?,
+        // A retained upload has already acquired slot zero. Require a quiet
+        // recovery window and never initialize lock files through an alias.
+        Pinned::lock(&cfg.spool_dir.join(".backup-slot-000.lock"))?,
+    ];
+    Ok((cfg, inputs))
+}
+
 /// A positive comparison is never an upload receipt. Keep the local copy
 /// even on success. No job execution, decryption or ciphertext transmission.
-fn reconcile(config: &Config, profile_id: &str, id: &str, server_seconds: u64) -> Res<Value> {
+fn reconcile(options: &BTreeMap<String,String>, profile_id: &str, id: &str, server_seconds: u64) -> Res<Value> {
     use wire::copy;
+    if !copy::valid_digest(id) { return Err("Invalid backup ID".into()); }
+    #[cfg(windows)]
+    let (cfg, inputs) = recovery_config(options, profile_id)?;
+    #[cfg(not(windows))]
+    let cfg = load(options)?;
+    let config = &cfg;
     let path = upload_spool_path(&config.spool_dir, id)?;
+    #[cfg(not(windows))]
     copy::private_root(&config.spool_dir)?;
-    let snapshot = profile(config, profile_id)?;
+    let snapshot = profile(config, profile_id).map_err(|_| "Invalid recovery profile")?;
+    #[cfg(not(windows))]
     let _slot = acquire_slot(config, &config.limits)?;
+    #[cfg(not(windows))]
     let local = copy::Snapshot::read(path, None, &config.limits,
                                      config.limits.max_transfer_bytes_per_sec, || false)?;
+    #[cfg(windows)]
+    let local = copy::Snapshot::read_for_agent(path, &config.limits)?;
+    let check = || -> Res<()> {
+        #[cfg(windows)]
+        for input in &inputs { input.check()?; }
+        snapshot.require_current(config)?;
+        local.check()?;
+        Ok(())
+    };
     let p = &snapshot.profile;
     let query = copy::Query {
         server_seconds,
@@ -427,12 +484,10 @@ fn reconcile(config: &Config, profile_id: &str, id: &str, server_seconds: u64) -
         ciphertext_sha256: local.sha256.clone(),
     };
     if !query.valid() { return Err("Invalid comparison metadata".into()); }
-    snapshot.require_current(config)?;
-    local.check()?;
+    check()?;
     let meta = serde_json::to_vec(&query).map_err(err)?;
     request(config, "POST", copy::ROUTE, None, &meta, &config.limits)?;
-    snapshot.require_current(config)?;
-    local.check()?;
+    check()?;
     Ok(json!({"registered_copy_matches":true, "local_retained":true,
               "backup_id":id, "encrypted_bytes":local.len_bytes()}))
 }
@@ -633,9 +688,8 @@ fn run()->Res<()>{
             if opts.keys().any(|k| !matches!(k.as_str(), "--profile" | "--config" | "--backup-id" | "--server-seconds")) {
                 return Err("Unexpected comparison option".into());
             }
-            let cfg=load(&opts)?;
             let seconds = wire::copy::seconds(opts.get("--server-seconds").map(String::as_str))?;
-            println!("{}",reconcile(&cfg,required(&opts,"--profile")?,required(&opts,"--backup-id")?,seconds)?);
+            println!("{}",reconcile(&opts,required(&opts,"--profile")?,required(&opts,"--backup-id")?,seconds)?);
             Ok(())
         },
         "push"=>{

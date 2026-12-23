@@ -328,3 +328,9 @@ Il comando compare-retained verifica due file cifrati locali senza configurazion
 r597 creates disposable Windows ACLs with .NET and checks the owner, inheritance protection and expected principals before testing offline comparison. The production reader is unchanged.
 
 Il test Windows verifica proprietario, protezione delle ACL e utenti autorizzati prima di chiamare il lettore. Il programma non modifica i permessi. La prova Linux su 96 MiB cifrati ha conservato entrambe le copie in caso di interruzione, sostituzione del file o ampliamento dei permessi.
+
+## r598 — Windows agent recovery / Recupero agente Windows
+
+r598 adds signed Windows client reconciliation on private NTFS, validates sequence replacement and checks the real CLI against a disposable HTTPS peer. The server still requires Unix. The Apple Silicon portability and no-upload installer jobs now use macOS 26.
+
+La r598 aggiunge il confronto firmato dal client Windows su NTFS privato. Verifica proprietario, permessi, credenziali, blocchi e avanzamento del contatore. Il server resta Unix. La prova HTTPS locale rifiuta una risposta precedente e accetta quella esatta senza eliminare il file. Le verifiche Apple Silicon di portabilità e installazione senza pubblicazione passano a macOS 26.

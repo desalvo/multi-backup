@@ -622,7 +622,11 @@
         "scripts/security-review-local.sh",
         "scripts/ci/check-review-history.sh",
         "tests/test_review_history.py",
-        "docs/SECURITY_CREDENTIALS_AND_RISK.md"
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "rust/src/bin/multi-backup-agent.rs",
+        "rust/src/agent_protocol/copy/windows.rs",
+        "rust/tests/retained_copy.rs",
+        "docs/RC_AGENT_RECONCILE_R574.md"
       ],
       "review": null
     },
@@ -915,7 +919,8 @@
         "rust-server/src/agent_api.rs",
         "rust/src/agent_protocol/copy/windows.rs",
         "rust/tests/retained_copy.rs",
-        ".github/workflows/r260-portability.yml"
+        ".github/workflows/r260-portability.yml",
+        "rust/src/bin/multi-backup-agent.rs"
       ],
       "review": null
     },

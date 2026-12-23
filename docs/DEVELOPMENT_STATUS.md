@@ -1,3 +1,9 @@
+## r598 — Windows agent recovery / Recupero agente Windows
+
+r598 adds signed Windows client reconciliation on private NTFS, validates sequence replacement and checks the real CLI against a disposable HTTPS peer. The server still requires Unix. The Apple Silicon portability and no-upload installer jobs now use macOS 26.
+
+La r598 aggiunge il confronto firmato dal client Windows su NTFS privato. Verifica proprietario, permessi, credenziali, blocchi e avanzamento del contatore. Il server resta Unix. La prova HTTPS locale rifiuta una risposta precedente e accetta quella esatta senza eliminare il file. Le verifiche Apple Silicon di portabilità e installazione senza pubblicazione passano a macOS 26.
+
 ## r597 — Offline comparison and RC status
 
 r597 creates disposable Windows ACLs with .NET and checks the owner, inheritance protection and expected principals before testing offline comparison. The production reader is unchanged.

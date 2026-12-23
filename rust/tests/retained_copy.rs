@@ -211,3 +211,298 @@ fn encrypted_copies_require_private_distinct_files_and_no_credentials() {
     assert_eq!(fs::read(&left).unwrap(), saved);
     assert_eq!(fs::read(&right).unwrap(), saved);
 }
+
+// A disposable TLS peer checks the real CLI proof, independent of server/PG
+// acceptance. No trusted roots are installed on the developer or runner.
+fn tls_fixture(dir: &Path) -> rustls::ServerConfig {
+    use rustls::pki_types::{pem::PemObject, CertificateDer, PrivateKeyDer};
+    let openssl = |args: &[&str]| {
+        let out = Command::new("openssl")
+            .current_dir(dir)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "Ephemeral certificate generation failed"
+        );
+    };
+    fs::write(dir.join("test.cnf"), "[req]\nprompt=no\ndistinguished_name=dn\n[dn]\nCN=temporary\n[ca_ext]\nbasicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\n[leaf_ext]\nbasicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\nsubjectAltName=IP:127.0.0.1\n").unwrap();
+    openssl(&[
+        "req",
+        "-new",
+        "-x509",
+        "-config",
+        "test.cnf",
+        "-extensions",
+        "ca_ext",
+        "-newkey",
+        "rsa:2048",
+        "-nodes",
+        "-days",
+        "1",
+        "-keyout",
+        "ca.key",
+        "-out",
+        "ca.pem",
+    ]);
+    openssl(&[
+        "req",
+        "-new",
+        "-config",
+        "test.cnf",
+        "-subj",
+        "/CN=loopback",
+        "-newkey",
+        "rsa:2048",
+        "-nodes",
+        "-keyout",
+        "peer.key",
+        "-out",
+        "peer.csr",
+    ]);
+    openssl(&[
+        "x509",
+        "-req",
+        "-in",
+        "peer.csr",
+        "-CA",
+        "ca.pem",
+        "-CAkey",
+        "ca.key",
+        "-set_serial",
+        "17",
+        "-days",
+        "1",
+        "-extfile",
+        "test.cnf",
+        "-extensions",
+        "leaf_ext",
+        "-out",
+        "peer.pem",
+    ]);
+    let cert = CertificateDer::from_pem_file(dir.join("peer.pem")).unwrap();
+    let key = PrivateKeyDer::from_pem_file(dir.join("peer.key")).unwrap();
+    rustls::ServerConfig::builder_with_provider(std::sync::Arc::new(
+        rustls::crypto::ring::default_provider(),
+    ))
+    .with_safe_default_protocol_versions()
+    .unwrap()
+    .with_no_client_auth()
+    .with_single_cert(vec![cert], key)
+    .unwrap()
+}
+
+#[test]
+fn signed_recovery_requires_private_inputs_and_exact_https_confirmation() {
+    use base64::{engine::general_purpose::STANDARD as b64, Engine};
+    use multi_backup_core::agent_protocol as wire;
+    use serde_json::json;
+    use std::{
+        io::{Read, Write},
+        net::TcpListener,
+        process::Stdio,
+        time::{Duration, Instant},
+    };
+    #[cfg(unix)]
+    let tmp = tempfile::tempdir().unwrap();
+    #[cfg(windows)]
+    let tmp = tempfile::tempdir_in(std::env::var_os("LOCALAPPDATA").unwrap()).unwrap();
+    let root = base(&tmp);
+    permissions(&root, false);
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let tls = std::sync::Arc::new(tls_fixture(&root));
+    let (device, public) = wire::device_keypair();
+    let token = wire::hex_sha(&rand::random::<[u8; 32]>());
+    let id = "c".repeat(64);
+    let private = |name: &str, bytes: &[u8]| {
+        let path = root.join(name);
+        fs::write(&path, bytes).unwrap();
+        permissions(&path, false);
+        path
+    };
+    let key = private("device", &device);
+    let bearer = private("bearer", token.as_bytes());
+    let seq = private("seq.txt", b"9");
+    let lock = private("seq.lock", b"");
+    let slot = private(".backup-slot-000.lock", b"");
+    let payload = rand::random::<[u8; 32]>();
+    let local = private(&format!("pending-afs-{id}.age"), &payload);
+    let profile = serde_json::to_vec(&json!({"id":"daily","recipient":"age1abcdefghijklmnopqrstuvwxyz",
+        "job":{"id":"daily","cell":"example.com","volume":"test",
+            "auth":{"type":"existing_token"},"execution":{"type":"managed_agent","agent_id":"test-one"},
+            "mode":{"kind":"full"}}})).unwrap();
+    let job = private("daily.json", &profile);
+    let cfg = private("config.json",&serde_json::to_vec(&json!({
+        "agent_id":"test-one","user":"operator","server_url":format!("https://{}/",listener.local_addr().unwrap()),
+        "signing_key":key.canonicalize().unwrap(),"token_file":bearer,"sequence_file":seq,
+        "profiles_dir":root,"spool_dir":root
+    })).unwrap());
+    let run = || {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_multi-backup-agent"));
+        cmd.args(["reconcile", "--config"])
+            .arg(&cfg)
+            .args(["--profile", "daily", "--backup-id", &id])
+            .env("SSL_CERT_FILE", root.join("ca.pem"))
+            .env_remove("SSL_CERT_DIR")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        cmd
+    };
+    let denied = || {
+        let mut child = run().spawn().unwrap();
+        let start = Instant::now();
+        while child.try_wait().unwrap().is_none() {
+            if listener.accept().is_ok() || start.elapsed() > Duration::from_secs(10) {
+                let _ = child.kill();
+                let _ = child.wait();
+                panic!("Invalid local state must abort before connection");
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let out = child.wait_with_output().unwrap();
+        assert!(!out.status.success() && out.stdout.is_empty());
+        assert!(!String::from_utf8_lossy(&out.stderr).contains(&token));
+        assert!(listener.accept().is_err());
+        assert_eq!(fs::read(&local).unwrap(), payload);
+    };
+    for file in [&cfg, &job, &key, &bearer, &local] {
+        permissions(file, true);
+        denied();
+        permissions(file, false);
+        assert_eq!(fs::read(&seq).unwrap(), b"9");
+    }
+    #[cfg(windows)]
+    {
+        for file in [&lock, &slot, &seq] {
+            permissions(file, true);
+            denied();
+            permissions(file, false);
+            assert_eq!(fs::read(&seq).unwrap(), b"9");
+        }
+        for file in [&slot, &lock] {
+            let busy = fs::File::open(file).unwrap();
+            fs2::FileExt::try_lock_exclusive(&busy).unwrap();
+            denied();
+            drop(busy);
+            assert_eq!(fs::read(&seq).unwrap(), b"9");
+        }
+        let alias = root.join("other");
+        fs::hard_link(&key, &alias).unwrap();
+        denied();
+        fs::remove_file(alias).unwrap();
+        for bad in [
+            "",
+            "0",
+            "01",
+            "-1",
+            "9\n",
+            "18446744073709551615",
+            "18446744073709551616",
+        ] {
+            fs::write(&seq, bad).unwrap();
+            denied();
+            assert_eq!(fs::read(&seq).unwrap(), bad.as_bytes());
+        }
+        fs::remove_file(&seq).unwrap();
+        denied();
+        assert!(!seq.exists());
+        private("seq.txt", b"9");
+    }
+    assert!(slot.exists() && lock.exists());
+    for sequence in [10, 11] {
+        let mut child = run().spawn().unwrap();
+        let start = Instant::now();
+        let socket = loop {
+            if let Ok((socket, _)) = listener.accept() {
+                break socket;
+            }
+            if child.try_wait().unwrap().is_some() || start.elapsed() > Duration::from_secs(15) {
+                let _ = child.kill();
+                let output = child.wait_with_output().unwrap();
+                assert!(!String::from_utf8_lossy(&output.stderr).contains(&token));
+                panic!(
+                    "No signed connection: {}",
+                    String::from_utf8_lossy(&output.stderr)
+                );
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        };
+        socket.set_nonblocking(false).unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(15)))
+            .unwrap();
+        let mut peer =
+            rustls::StreamOwned::new(rustls::ServerConnection::new(tls.clone()).unwrap(), socket);
+        let mut request = Vec::new();
+        while !request.ends_with(b"\r\n\r\n") {
+            assert!(request.len() < 16384);
+            let mut byte = [0];
+            peer.read_exact(&mut byte).unwrap();
+            request.push(byte[0]);
+        }
+        let request = String::from_utf8(request).unwrap();
+        assert!(request.starts_with("POST /api/agents/reconcile HTTP/1.1\r\n"));
+        let header = |name: &str| {
+            request
+                .lines()
+                .filter_map(|s| s.split_once(':'))
+                .find(|(k, _)| k.eq_ignore_ascii_case(name))
+                .map(|(_, v)| v.trim())
+        };
+        assert!(header("authorization") == Some(format!("Bearer {token}").as_str()));
+        assert!(header("transfer-encoding").is_none());
+        assert_eq!(header("content-length").unwrap_or("0"), "0");
+        let meta = b64.decode(header("x-mb-agent-metadata").unwrap()).unwrap();
+        let proof: wire::AgentProof =
+            serde_json::from_slice(&b64.decode(header("x-mb-agent-proof").unwrap()).unwrap())
+                .unwrap();
+        wire::verify(
+            &public,
+            &proof,
+            "POST",
+            copy::ROUTE,
+            &meta,
+            sequence - 1,
+            wire::now(),
+        )
+        .unwrap();
+        assert_eq!(proof.sequence, sequence);
+        assert_eq!(proof.body_sha256, wire::hex_sha(b""));
+        let query: copy::Query = serde_json::from_slice(&meta).unwrap();
+        assert!(
+            query.valid()
+                && query.backup_id == id
+                && query.profile_sha256 == wire::hex_sha(&profile)
+                && query.ciphertext_sha256 == wire::hex_sha(&payload)
+                && query.encrypted_bytes == 32
+        );
+        assert_eq!(fs::read_to_string(&seq).unwrap(), sequence.to_string());
+        #[cfg(windows)]
+        {
+            assert!(fs::OpenOptions::new().write(true).open(&key).is_err());
+            assert!(fs::OpenOptions::new().write(true).open(&local).is_err());
+        }
+        let mut response = serde_json::to_value(copy::Match::for_query(&proof)).unwrap();
+        if sequence == 10 {
+            response["sequence"] = json!(9);
+        }
+        let bytes = serde_json::to_vec(&response).unwrap();
+        write!(peer,"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",bytes.len()).unwrap();
+        peer.write_all(&bytes).unwrap();
+        peer.flush().unwrap();
+        drop(peer);
+        let result = child.wait_with_output().unwrap();
+        if sequence == 10 {
+            assert!(!result.status.success() && result.stdout.is_empty());
+        } else {
+            assert!(result.status.success(), "Exact match was refused");
+            assert_eq!(
+                serde_json::from_slice::<serde_json::Value>(&result.stdout).unwrap(),
+                json!({"registered_copy_matches":true,"local_retained":true,"backup_id":id,"encrypted_bytes":32})
+            );
+        }
+        assert_eq!(fs::read(&local).unwrap(), payload);
+    }
+}

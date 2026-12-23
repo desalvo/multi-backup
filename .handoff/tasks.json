@@ -1,9 +1,15 @@
 [
   {
     "id": "MB-01",
-    "title": "Verify Windows offline comparison with read-back of test ACLs. Keep Windows network reconciliation disabled until separate credential and sequence handling is qualified. Check cancellation on slow storage.",
+    "title": "Verify both Windows architectures and macOS 26, then exercise the Windows client against a Unix server with PostgreSQL. Test interruption during sequence replacement and cancellation on slow storage.",
     "status": "in_progress",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/1805223ff8a5a8e10740c81d890baf295e9e607b",
+      "https://github.com/desalvo/multi-backup/actions/runs/51436606325",
+      "https://github.com/desalvo/multi-backup/actions/runs/51436606472",
+      "https://github.com/desalvo/multi-backup/actions/runs/51436606313",
+      "https://github.com/desalvo/multi-backup/actions/runs/51436606271",
+      "https://github.com/desalvo/multi-backup/actions/runs/51435646687",
       "https://github.com/desalvo/multi-backup/commit/d763cb9a8455c4d7cd3e2def4e7cbfbde6b33e53",
       "https://github.com/desalvo/multi-backup/actions/runs/51435646688",
       "https://github.com/desalvo/multi-backup/actions/runs/51435646773",

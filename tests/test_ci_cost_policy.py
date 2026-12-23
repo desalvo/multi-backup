@@ -151,7 +151,7 @@ class CostPolicyTests(unittest.TestCase):
                 self.assertIn(required,paths)
         job=portable['jobs']['native']
         self.assertCountEqual(job['strategy']['matrix']['os'],[
-            'ubuntu-24.04','ubuntu-24.04-arm','macos-15','macos-15-intel','windows-2025','windows-11-arm'])
+            'ubuntu-24.04','ubuntu-24.04-arm','macos-26','macos-15-intel','windows-2025','windows-11-arm'])
         commands=[step.get('run','') for step in job['steps'] if 'if' not in step]
         self.assertIn('cargo check --locked --manifest-path rust/Cargo.toml --bin multi-backup-plugin-catalog',commands)
         self.assertIn('cargo test --locked --manifest-path rust/Cargo.toml --lib plugin_catalog::',commands)

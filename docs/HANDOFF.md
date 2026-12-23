@@ -2107,3 +2107,19 @@ The Windows fixture uses Windows PowerShell with a clean module search path, dir
 Il test Windows verifica proprietario, protezione delle ACL e utenti autorizzati prima di chiamare il lettore. Il programma non modifica i permessi. La prova Linux su 96 MiB cifrati ha conservato entrambe le copie in caso di interruzione, sostituzione del file o ampliamento dei permessi.
 
 Evidence / Evidenze · [d763cb9a8455c4d7cd3e2def4e7cbfbde6b33e53](https://github.com/desalvo/multi-backup/commit/d763cb9a8455c4d7cd3e2def4e7cbfbde6b33e53) · [51435646688](https://github.com/desalvo/multi-backup/actions/runs/51435646688) · [51435646773](https://github.com/desalvo/multi-backup/actions/runs/51435646773) · [51435646619](https://github.com/desalvo/multi-backup/actions/runs/51435646619) · [51435646598](https://github.com/desalvo/multi-backup/actions/runs/51435646598) · [51435646666](https://github.com/desalvo/multi-backup/actions/runs/51435646666) · [51435646564](https://github.com/desalvo/multi-backup/actions/runs/51435646564) · [51435646698](https://github.com/desalvo/multi-backup/actions/runs/51435646698)
+
+## r598 — Windows agent recovery / Recupero agente Windows
+
+r598 adds signed Windows client reconciliation on private NTFS, validates sequence replacement and checks the real CLI against a disposable HTTPS peer. The server still requires Unix. The Apple Silicon portability and no-upload installer jobs now use macOS 26.
+
+La r598 aggiunge il confronto firmato dal client Windows su NTFS privato. Verifica proprietario, permessi, credenziali, blocchi e avanzamento del contatore. Il server resta Unix. La prova HTTPS locale rifiuta una risposta precedente e accetta quella esatta senza eliminare il file. Le verifiche Apple Silicon di portabilità e installazione senza pubblicazione passano a macOS 26.
+
+r597 passed Windows x64 and ARM64, both Linux targets, Mac Intel, focused Rust, documentation and the AgID contract. The Apple Silicon jobs for r597 portability and r596 DMG were cancelled without starting. Local r598 passed 384 Rust tests (12 ignored) including both retained-copy tests, 421 Python tests and the Windows filesystem module checks for both MSVC targets. Check the new native and PostgreSQL jobs on the checkpoint.
+
+Verify both Windows architectures and macOS 26, then exercise the Windows client against a Unix server with PostgreSQL. Test interruption during sequence replacement and cancellation on slow storage.
+
+Use [the recovery guide](RC_AGENT_RECONCILE_R574.md) for private NTFS requirements. The staged update copies the existing owner and DACL only to a new empty file. No reset on missing state. The HTTPS peer verifies the signature and checks that a mismatched reply consumes the request number without authorizing cleanup. No independent review or production promotion.
+
+Seguire la [procedura di recupero](RC_AGENT_RECONCILE_R574.md). Vietati azzeramenti e modifiche ai permessi delle credenziali. Il test locale non qualifica il collegamento tra un agente Windows e il server Unix con PostgreSQL. Restano aperte le revisioni indipendenti.
+
+Evidence / Evidenze · [1805223ff8a5a8e10740c81d890baf295e9e607b](https://github.com/desalvo/multi-backup/commit/1805223ff8a5a8e10740c81d890baf295e9e607b) · [51436606325](https://github.com/desalvo/multi-backup/actions/runs/51436606325) · [51436606472](https://github.com/desalvo/multi-backup/actions/runs/51436606472) · [51436606313](https://github.com/desalvo/multi-backup/actions/runs/51436606313) · [51436606271](https://github.com/desalvo/multi-backup/actions/runs/51436606271) · [51435646687](https://github.com/desalvo/multi-backup/actions/runs/51435646687)

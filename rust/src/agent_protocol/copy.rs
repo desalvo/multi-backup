@@ -13,6 +13,8 @@ use std::{
 
 #[cfg(windows)]
 mod windows;
+#[cfg(windows)]
+pub use windows::{Pinned, reserve_sequence};
 
 pub const ROUTE: &str = "/api/agents/reconcile";
 pub const MAX_BYTES: u64 = 200 * 1024 * 1024 * 1024;
@@ -233,6 +235,12 @@ impl Snapshot {
         #[cfg(not(unix))]
         private_root(path.parent().ok_or("Missing spool")?)?;
         Self::read_inner(path, expected, limits, rate, cancelled)
+    }
+
+    /// Windows agent only. The server still requires Unix identity checks.
+    #[cfg(windows)]
+    pub fn read_for_agent(path: PathBuf, limits: &ExecutionLimits) -> Result<Self> {
+        Self::read_inner(path, None, limits, limits.max_transfer_bytes_per_sec, || false)
     }
 
     fn read_inner(path: PathBuf, expected: Option<u64>, limits: &ExecutionLimits,

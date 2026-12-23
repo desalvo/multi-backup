@@ -1,4 +1,4 @@
-//! Read-only Windows spool checks. No shell, ACL edits or credential access.
+//! Windows recovery handles. Only a new, empty sequence stage receives an ACL.
 //! Deliberately narrower than Windows effective access: every grant must be
 //! an ordinary allow ACE for the process user, who must also own the object.
 use super::Result;
@@ -93,6 +93,15 @@ extern "system" {
         sacl: *mut Ptr,
         descriptor: *mut Ptr,
     ) -> u32;
+    fn SetSecurityInfo(
+        h: RawHandle,
+        kind: i32,
+        info: u32,
+        owner: Ptr,
+        group: Ptr,
+        dacl: Ptr,
+        sacl: Ptr,
+    ) -> u32;
     fn IsValidAcl(acl: Ptr) -> i32;
     fn GetAce(acl: Ptr, index: u32, ace: *mut Ptr) -> i32;
     fn IsValidSid(sid: Ptr) -> i32;
@@ -110,6 +119,10 @@ impl Drop for Descriptor {
 }
 
 fn private_acl(file: &File) -> Result<()> {
+    checked_acl(file, None)
+}
+
+fn checked_acl(file: &File, empty_stage: Option<&File>) -> Result<()> {
     let mut token = null_mut();
     let mut used = 0;
     // TOKEN_USER and the SID it references fit here. Never retry a failed query
@@ -183,6 +196,23 @@ fn private_acl(file: &File) -> Result<()> {
             if 16 + 4 * usize::from(*trustee.add(1)) > len
                 || IsValidSid(trustee.cast()) == 0
                 || EqualSid(trustee.cast(), sid) == 0
+            {
+                return Err(DENIED);
+            }
+        }
+        if let Some(stage) = empty_stage {
+            // SAFETY: the owner and ACL borrow the live, checked descriptor.
+            // SE_FILE_OBJECT, OWNER | DACL | PROTECTED_DACL. Only the handle of
+            // our CREATE_NEW staging file has WRITE_OWNER and WRITE_DAC access.
+            if SetSecurityInfo(
+                stage.as_raw_handle(),
+                1,
+                0x80000005,
+                owner,
+                null_mut(),
+                acl,
+                null_mut(),
+            ) != 0
             {
                 return Err(DENIED);
             }
@@ -359,6 +389,108 @@ impl Guard {
     pub(super) fn same(&self, other: &Self) -> bool {
         self.root == other.root || self.original.id == other.original.id
     }
+}
+
+/// Keep a local file and its parents open without write or delete sharing.
+/// Existing readers may reopen it while these handles pin the validated name.
+pub struct Pinned {
+    guard: Guard,
+    path: std::path::PathBuf,
+    file: File,
+}
+
+impl Pinned {
+    pub fn input(path: &Path) -> Result<Self> {
+        let (guard, file) = Guard::acquire(path)?;
+        Ok(Self {
+            guard,
+            path: path.into(),
+            file,
+        })
+    }
+
+    pub fn check(&self) -> Result<()> {
+        self.guard.check(&self.path, &self.file)
+    }
+
+    pub fn lock(path: &Path) -> Result<Self> {
+        let held = Self::input(path)?;
+        if held.guard.original.size != 0 {
+            return Err(DENIED);
+        }
+        // Match the worker and signing locks. Never create a missing lock,
+        // wait indefinitely, or follow a reparse point. Close releases it.
+        fs2::FileExt::try_lock_exclusive(&held.file).map_err(|_| DENIED)?;
+        held.check()?;
+        Ok(held)
+    }
+
+    fn sequence(&self) -> Result<u64> {
+        use std::io::Read;
+        let size = self.guard.original.size;
+        if !(1..=20).contains(&size) {
+            return Err(DENIED);
+        }
+        let mut bytes = [0; 20];
+        let value = &mut bytes[..size as usize];
+        (&self.file).read_exact(value).map_err(|_| DENIED)?;
+        self.check()?;
+        if value[0] == b'0' || !value.iter().all(u8::is_ascii_digit) {
+            return Err(DENIED);
+        }
+        std::str::from_utf8(value)
+            .map_err(|_| DENIED)?
+            .parse()
+            .map_err(|_| DENIED)
+    }
+}
+
+/// A retained upload has already consumed a sequence. Missing or damaged state
+/// is never a first-use identity. A failed request may consume a number.
+pub fn reserve_sequence(path: &Path) -> Result<u64> {
+    use std::io::Write;
+    let lock = Pinned::lock(&path.with_extension("lock"))?;
+    let old = Pinned::input(path)?;
+    let next = old.sequence()?.checked_add(1).ok_or(DENIED)?;
+    let mut stage = tempfile::Builder::new()
+        .rand_bytes(16)
+        .make_in(path.parent().ok_or(DENIED)?, |name| {
+            OpenOptions::new()
+                .create_new(true)
+                .write(true)
+                .access_mode(0xc00c0000) // GENERIC_READ | GENERIC_WRITE | WRITE_DAC | WRITE_OWNER
+                .share_mode(0)
+                .custom_flags(OPEN_REPARSE_POINT)
+                .open(name)
+        })
+        .map_err(|_| DENIED)?;
+    checked_acl(&old.file, Some(stage.as_file()))?;
+    let staged = inspect(stage.as_file(), false)?;
+    if staged.size != 0 || staged.id.0 != old.guard.root.0 {
+        return Err(DENIED);
+    }
+    stage
+        .write_all(next.to_string().as_bytes())
+        .map_err(|_| DENIED)?;
+    stage.as_file().sync_all().map_err(|_| DENIED)?;
+    let stage = stage.into_temp_path();
+    let pending = Pinned::input(&stage)?;
+    if pending.guard.original.id != staged.id || pending.sequence()? != next {
+        return Err(DENIED);
+    }
+    lock.check()?;
+    old.check()?;
+    // The exclusive sibling lock pins the private directory throughout the
+    // same-directory replacement. Release only the two deny-delete handles.
+    drop(pending);
+    drop(old);
+    stage.persist(path).map_err(|_| DENIED)?;
+    let committed = Pinned::input(path)?;
+    if committed.guard.original.id != staged.id || committed.sequence()? != next {
+        return Err(DENIED);
+    }
+    lock.check()?;
+    Ok(next)
 }
 
 #[cfg(test)]

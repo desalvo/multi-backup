@@ -56,7 +56,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {runner: macos-15, arch: arm64}
+          # Exercise the current ARM64 pool on no-upload qualification runs.
+          - runner: ${{ inputs.retain_artifacts && 'macos-15' || 'macos-26' }}
+            arch: arm64
           - {runner: macos-15-intel, arch: x86_64}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
