@@ -1,3 +1,11 @@
+## r602 — Cluster acceptance / Verifiche cluster
+
+r602 verifies randomized per-pod credential paths and full plaintext recovery from the replacement pod after comparing encrypted PVC files. Build the matching native CLI with the server.
+
+La r602 verifica la directory privata casuale di ciascun pod e il contenuto ripristinato dal volume persistente del pod sostitutivo. Il confronto locale ha confermato il ripristino esatto del file.
+
+[EN / IT](CLUSTER_ACCEPTANCE_R599.md)
+
 ## r601 — Cluster acceptance / Verifiche cluster
 
 r601 adds a local Proxmox guest observer with read-only preflight, manual UI or separately confirmed API operation and two replicated witnesses. Offline journal tests resolve the temporary parent on macOS and still reject aliased store paths.

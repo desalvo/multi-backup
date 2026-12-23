@@ -2165,3 +2165,17 @@ r599 passed 14 PG16 checks and 34 agent HTTPS cases. The Intel Mac failed two of
 Verify native portability and the multi-worker job. Run the separate VM trial only in a prepared isolated lab with operator approval. Three independent physical hosts and external fencing remain unverified.
 
 Evidence / Evidenze · [ea12100c5b02d6413c6fba522378b69ee891a242](https://github.com/desalvo/multi-backup/commit/ea12100c5b02d6413c6fba522378b69ee891a242) · [51466835402](https://github.com/desalvo/multi-backup/actions/runs/51466835402) · [51466144431](https://github.com/desalvo/multi-backup/actions/runs/51466144431) · [51466144491](https://github.com/desalvo/multi-backup/actions/runs/51466144491) · [51466144415](https://github.com/desalvo/multi-backup/actions/runs/51466144415)
+
+## r602 — Cluster acceptance / Verifiche cluster
+
+r602 verifies randomized per-pod credential paths and full plaintext recovery from the replacement pod after comparing encrypted PVC files. Build the matching native CLI with the server.
+
+La r602 verifica la directory privata casuale di ciascun pod e il contenuto ripristinato dal volume persistente del pod sostitutivo. Il confronto locale ha confermato il ripristino esatto del file.
+
+[EN / IT](CLUSTER_ACCEPTANCE_R599.md)
+
+r600 passed cross-worker session revocation and pod replacement before failing on obsolete credential paths in the restricted test. r601 passed the 18 offline observer tests and the HAProxy configuration check. The r602 local CLI recovered the original file. Verify the hosted PVC roundtrip and r601 native matrix before crediting them.
+
+Verify hosted PVC recovery and the native matrix. Keep the approved operator-controlled VM drill and independent Redfish host trial separate. No live power fault or external fencing claim.
+
+Evidence / Evidenze · [107249f79b64fdc1571bd3df2c20194861216baa](https://github.com/desalvo/multi-backup/commit/107249f79b64fdc1571bd3df2c20194861216baa) · [51466835402](https://github.com/desalvo/multi-backup/actions/runs/51466835402) · [51467730166](https://github.com/desalvo/multi-backup/actions/runs/51467730166) · [51467730083](https://github.com/desalvo/multi-backup/actions/runs/51467730083) · [51467729949](https://github.com/desalvo/multi-backup/actions/runs/51467729949) · [51467730134](https://github.com/desalvo/multi-backup/actions/runs/51467730134) · [51467730084](https://github.com/desalvo/multi-backup/actions/runs/51467730084)

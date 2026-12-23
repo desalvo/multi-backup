@@ -40,15 +40,24 @@ test "$(kubectl -n "$ns" get pvc multi-backup-data -o jsonpath='{.status.phase}'
 check_runtime(){
   kubectl -n "$ns" exec deployment/multi-backup -- sh -ec '
     test "$(id -u)" = 1001230000
-    test "$(stat -c %a /run/private/admin-hash)" = 600
-    test "$(stat -c %a /run/private/age-identity)" = 600
-    test "$(stat -c %u /run/private/age-identity)" = 1001230000
+    set -- /run/private/credentials.????????
+    test "$#" -eq 1
+    dir=$1
+    test -d "$dir" && test ! -L "$dir" || exit 1
+    case "$(stat -c %a "$dir")" in 700|2700) ;; *) exit 1 ;; esac
+    test "$(stat -c %u "$dir")" = 1001230000
+    for name in admin-hash private-gate recovery-secret age-identity; do
+      test ! -e "/run/private/$name"
+      test -f "$dir/$name" && test ! -L "$dir/$name" || exit 1
+      test "$(stat -c %a:%u:%h "$dir/$name")" = 600:1001230000:1
+    done
+    printf "%s\n" "$dir"
     test ! -e /var/run/secrets/kubernetes.io/serviceaccount/token
-    ! touch /etc/mb-restricted-must-fail 2>/dev/null
+    if touch /etc/mb-restricted-must-fail 2>/dev/null; then exit 1; fi
     test -w /data
   '
 }
-check_runtime
+first_dir="$(check_runtime)"
 cli=rust/target/debug/multi-backup-native
 "$cli" storage init --root "$tmp/store" --recipient "$recipient"
 mkdir "$tmp/fixture"
@@ -89,7 +98,20 @@ kubectl -n "$ns" rollout restart deployment/multi-backup
 kubectl -n "$ns" rollout status deployment/multi-backup --timeout=300s
 new="$(kubectl -n "$ns" get pod -l app=multi-backup -o jsonpath='{.items[0].metadata.uid}')"
 [[ "$old" != "$new" ]]
-check_runtime
+next_dir="$(check_runtime)"
+[[ -n "$first_dir" && -n "$next_dir" && "$first_dir" != "$next_dir" ]]
 test "$(kubectl -n "$ns" exec deployment/multi-backup -- cat /data/pvc-proof)" = persistent
 check_http
+# Only request the regular files from our original encrypted fixture.
+# Never extract guest-controlled archive paths on the runner.
+mkdir "$tmp/returned"
+while IFS= read -r -d '' file; do
+  rel="${file#"$tmp/store/"}"
+  mkdir -p "$tmp/returned/$(dirname "$rel")"
+  kubectl -n "$ns" exec deployment/multi-backup -- cat "/data/backups/$rel" > "$tmp/returned/$rel"
+  cmp "$file" "$tmp/returned/$rel"
+done < <(find "$tmp/store" -type f -print0)
+"$cli" storage restore --root "$tmp/returned" --identity "$tmp/age-identity" --id "$id" --destination "$tmp/restore"
+cmp "$tmp/fixture/proof.txt" "$tmp/restore/fixture/proof.txt"
+echo 'PASS byte-for-byte recovery of encrypted PVC data from the new pod'
 echo 'PASS actual restricted Kubernetes admission, high UID runtime, encrypted PVC catalog after pod replacement; no actual OpenShift SCC claim'

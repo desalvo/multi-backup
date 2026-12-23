@@ -358,3 +358,11 @@ r601 adds a local Proxmox guest observer with read-only preflight, manual UI or 
 La r601 aggiunge il controllo Proxmox in sola lettura e una prova facoltativa con due scritture, gestibile dalla console o tramite API previa conferma. La correzione macOS riguarda solo i test. L’archivio continua a rifiutare i percorsi indiretti. Nessuno spegnimento eseguito.
 
 [EN / IT](../PROXMOX_VM_LAB.md)
+
+## r602 — Cluster acceptance / Verifiche cluster
+
+r602 verifies randomized per-pod credential paths and full plaintext recovery from the replacement pod after comparing encrypted PVC files. Build the matching native CLI with the server.
+
+La r602 verifica la directory privata casuale di ciascun pod e il contenuto ripristinato dal volume persistente del pod sostitutivo. Il confronto locale ha confermato il ripristino esatto del file.
+
+[EN / IT](../CLUSTER_ACCEPTANCE_R599.md)

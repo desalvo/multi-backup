@@ -4,11 +4,11 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [ea12100c5b02d6413c6fba522378b69ee891a242](https://github.com/desalvo/multi-backup/commit/ea12100c5b02d6413c6fba522378b69ee891a242).
+Baseline source commit: [107249f79b64fdc1571bd3df2c20194861216baa](https://github.com/desalvo/multi-backup/commit/107249f79b64fdc1571bd3df2c20194861216baa).
 
-r601 adds a local Proxmox guest observer with read-only preflight, manual UI or separately confirmed API operation and two replicated witnesses. Offline journal tests resolve the temporary parent on macOS and still reject aliased store paths.
+r602 verifies randomized per-pod credential paths and full plaintext recovery from the replacement pod after comparing encrypted PVC files. Build the matching native CLI with the server.
 
-r599 passed 14 PG16 checks and 34 agent HTTPS cases. The Intel Mac failed two offline tests through a temporary symlink. Both failures reproduced locally before the fix. r600 passed both Patroni faults, encrypted PostgreSQL recovery and signed Kubernetes Service recovery. Check the multi-worker result separately. Local r601 passed 439 Python tests including 18 offline observer tests, 47 cluster tests with aliased TMPDIR and the removable-store roundtrip. No guest has been powered off.
+r600 passed cross-worker session revocation and pod replacement before failing on obsolete credential paths in the restricted test. r601 passed the 18 offline observer tests and the HAProxy configuration check. The r602 local CLI recovered the original file. Verify the hosted PVC roundtrip and r601 native matrix before crediting them.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
@@ -35,7 +35,7 @@ r599 passed 14 PG16 checks and 34 agent HTTPS cases. The Intel Mac failed two of
 - **MB-02** (blocked) Recheck MB-58 on 2026-12-30 before the Pillow exception expires on 2027-01-06 UTC. Complete the 18 independent AgID control reviews and the remaining release gates.
 - **MB-03** (done) Review and consolidate historical drafts. The parallel runtime was deliberately excluded and follow-up scope moved to MB-04.
 - **MB-04** (in_progress) Prioritize positive provider acceptance for the 90 experimental roles and worker isolation. Revalidate or downgrade records before changing pinned source.
-- **MB-05** (in_progress) Verify native portability and the multi-worker job. Run the separate VM trial only in a prepared isolated lab with operator approval. Three independent physical hosts and external fencing remain unverified.
+- **MB-05** (in_progress) Verify hosted PVC recovery and the native matrix. Keep the approved operator-controlled VM drill and independent Redfish host trial separate. No live power fault or external fencing claim.
 
 ## Continuing work / Riprendere
 Follow [AGENTS.md](AGENTS.md), [protocol](.handoff/PROTOCOL.md), [structured state](.handoff/state.json), [tasks](.handoff/tasks.json), [history](.handoff/history.jsonl) and [resume prompts](AI_RESUME_PROMPTS.md). Always inspect current GitHub branch, commit differences and exact-commit CI before edits. In ChatGPT, refresh `Multi-Backup-HANDOFF-GitHub.md` from GitHub after verification; never treat it as the source of truth. If another model cannot access ChatGPT Library, defer this refresh and report it.
