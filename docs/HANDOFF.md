@@ -2151,3 +2151,17 @@ r599 passed Rust including the live PG16 fault and replacement checks, signed 5/
 Check the rebuilt Kubernetes image and isolated restore workflows. Qualify VM recovery separately from physical power isolation and external fencing.
 
 Evidence / Evidenze · [f097e608bed79578af663f63fe3f442d785bf596](https://github.com/desalvo/multi-backup/commit/f097e608bed79578af663f63fe3f442d785bf596) · [51466144491](https://github.com/desalvo/multi-backup/actions/runs/51466144491) · [51466144715](https://github.com/desalvo/multi-backup/actions/runs/51466144715)
+
+## r601 — Cluster acceptance / Verifiche cluster
+
+r601 adds a local Proxmox guest observer with read-only preflight, manual UI or separately confirmed API operation and two replicated witnesses. Offline journal tests resolve the temporary parent on macOS and still reject aliased store paths.
+
+La r601 aggiunge il controllo Proxmox in sola lettura e una prova facoltativa con due scritture, gestibile dalla console o tramite API previa conferma. La correzione macOS riguarda solo i test. L’archivio continua a rifiutare i percorsi indiretti. Nessuno spegnimento eseguito.
+
+[EN / IT](PROXMOX_VM_LAB.md)
+
+r599 passed 14 PG16 checks and 34 agent HTTPS cases. The Intel Mac failed two offline tests through a temporary symlink. Both failures reproduced locally before the fix. r600 passed both Patroni faults, encrypted PostgreSQL recovery and signed Kubernetes Service recovery. Check the multi-worker result separately. Local r601 passed 439 Python tests including 18 offline observer tests, 47 cluster tests with aliased TMPDIR and the removable-store roundtrip. No guest has been powered off.
+
+Verify native portability and the multi-worker job. Run the separate VM trial only in a prepared isolated lab with operator approval. Three independent physical hosts and external fencing remain unverified.
+
+Evidence / Evidenze · [ea12100c5b02d6413c6fba522378b69ee891a242](https://github.com/desalvo/multi-backup/commit/ea12100c5b02d6413c6fba522378b69ee891a242) · [51466835402](https://github.com/desalvo/multi-backup/actions/runs/51466835402) · [51466144431](https://github.com/desalvo/multi-backup/actions/runs/51466144431) · [51466144491](https://github.com/desalvo/multi-backup/actions/runs/51466144491) · [51466144415](https://github.com/desalvo/multi-backup/actions/runs/51466144415)

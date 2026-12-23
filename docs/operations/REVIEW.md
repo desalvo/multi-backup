@@ -350,3 +350,11 @@ r600 supplies the missing public age key in the build stage and adds encrypted P
 La r600 include nella build la chiave pubblica di age mancante e aggiunge le verifiche di ripristino per Patroni e Kubernetes.
 
 [EN / IT](../CLUSTER_ACCEPTANCE_R599.md)
+
+## r601 — Cluster acceptance / Verifiche cluster
+
+r601 adds a local Proxmox guest observer with read-only preflight, manual UI or separately confirmed API operation and two replicated witnesses. Offline journal tests resolve the temporary parent on macOS and still reject aliased store paths.
+
+La r601 aggiunge il controllo Proxmox in sola lettura e una prova facoltativa con due scritture, gestibile dalla console o tramite API previa conferma. La correzione macOS riguarda solo i test. L’archivio continua a rifiutare i percorsi indiretti. Nessuno spegnimento eseguito.
+
+[EN / IT](../PROXMOX_VM_LAB.md)

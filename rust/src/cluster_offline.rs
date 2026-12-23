@@ -277,7 +277,26 @@ mod disk{
     }
     #[cfg(test)]mod tests{
         use super::*;use std::os::unix::fs::PermissionsExt;
-        fn root()->tempfile::TempDir{let d=tempfile::tempdir().unwrap();fs::set_permissions(d.path(),fs::Permissions::from_mode(0o700)).unwrap();d}
+        fn root() -> tempfile::TempDir {
+            // macOS may expose TMPDIR through /var -> /private/var.
+            // Resolve the test parent only, never relax the store's path check.
+            let parent = std::env::temp_dir().canonicalize().unwrap();
+            let d = tempfile::tempdir_in(parent).unwrap();
+            fs::set_permissions(d.path(), fs::Permissions::from_mode(0o700)).unwrap();
+            d
+        }
+        #[test]
+        fn reject_aliased_parent_before_creating_offline_state() {
+            let d = root();
+            let target = d.path().join("real");
+            fs::create_dir(&target).unwrap();
+            fs::set_permissions(&target, fs::Permissions::from_mode(0o700)).unwrap();
+            let alias = d.path().join("alias");
+            std::os::unix::fs::symlink(d.path(), &alias).unwrap();
+            assert!(Store::init(&alias.join("real"), "n1", [7; 32]).is_err());
+            assert!(fs::read_dir(&target).unwrap().next().is_none());
+            Store::init(&target, "n1", [7; 32]).unwrap();
+        }
         fn backup()->Activity{Activity::BackupCommitted{backup:Backup{backup_id:"a".repeat(64),owner:"user-a".into(),owner_server:"n1".into(),namespace:"private".into(),storage_id:"local".into(),manifest_sha256:"b".repeat(64),bytes:42,local_complete:true}}}
         #[test]fn durable_restart_and_exact_ack(){
             let d=root();let path=d.path();let key=[7;32];

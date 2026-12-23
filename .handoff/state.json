@@ -2,15 +2,20 @@
   "schema_version": "1.0",
   "repository": "desalvo/multi-backup",
   "work_branch": "feature/r423-independent-virtual-storage",
-  "baseline_source_commit": "f097e608bed79578af663f63fe3f442d785bf596",
+  "baseline_source_commit": "ea12100c5b02d6413c6fba522378b69ee891a242",
   "status": "active",
   "updated_at": "2026-12-24",
   "last_agent": "ChatGPT",
-  "summary": "r600 supplies the missing public age key in the build stage and adds encrypted Patroni and signed Kubernetes restore to isolated acceptance.",
+  "summary": "r601 adds a local Proxmox guest observer with read-only preflight, manual UI or separately confirmed API operation and two replicated witnesses. Offline journal tests resolve the temporary parent on macOS and still reject aliased store paths.",
   "progress_percent": null,
   "progress_basis": "Use project role and evidence matrices; do not aggregate different denominators.",
-  "ci_status": "r599 passed Rust including the live PG16 fault and replacement checks, signed 5/7 cohorts and both Patroni fault jobs. The Kubernetes build failed before startup. Verify the corrected build and the two additional restore jobs.",
+  "ci_status": "r599 passed 14 PG16 checks and 34 agent HTTPS cases. The Intel Mac failed two offline tests through a temporary symlink. Both failures reproduced locally before the fix. r600 passed both Patroni faults, encrypted PostgreSQL recovery and signed Kubernetes Service recovery. Check the multi-worker result separately. Local r601 passed 439 Python tests including 18 offline observer tests, 47 cluster tests with aliased TMPDIR and the removable-store roundtrip. No guest has been powered off.",
   "evidence": [
+    "https://github.com/desalvo/multi-backup/commit/ea12100c5b02d6413c6fba522378b69ee891a242",
+    "https://github.com/desalvo/multi-backup/actions/runs/51466835402",
+    "https://github.com/desalvo/multi-backup/actions/runs/51466144431",
+    "https://github.com/desalvo/multi-backup/actions/runs/51466144491",
+    "https://github.com/desalvo/multi-backup/actions/runs/51466144415",
     "https://github.com/desalvo/multi-backup/commit/f097e608bed79578af663f63fe3f442d785bf596",
     "https://github.com/desalvo/multi-backup/actions/runs/51466144491",
     "https://github.com/desalvo/multi-backup/actions/runs/51466144715",
@@ -159,7 +164,8 @@
     "docs/AGID_SECURE_DEVELOPMENT.md",
     "docs/SECURITY_CREDENTIALS_AND_RISK.md",
     "docs/MODULE_QUALIFICATION_IT_EN.md",
-    "docs/CLUSTER_ACCEPTANCE_R599.md"
+    "docs/CLUSTER_ACCEPTANCE_R599.md",
+    "docs/PROXMOX_VM_LAB.md"
   ],
   "library_backup_filename": "Multi-Backup-HANDOFF-GitHub.md"
 }

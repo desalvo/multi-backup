@@ -1,0 +1,20 @@
+name: Proxmox observer offline contract
+on:
+  push:
+    branches: ['feature/r423-independent-virtual-storage']
+    paths:
+      - 'scripts/ci/ha-three-vm-proxmox.py'
+      - 'tests/test_ha_proxmox_vm.py'
+      - 'packaging/ha/proxmox-ha-lab.json.example'
+      - '.github/workflows/proxmox-observer-tests.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 tests/test_ha_proxmox_vm.py -v

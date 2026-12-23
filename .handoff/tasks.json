@@ -150,8 +150,14 @@
   {
     "id": "MB-05",
     "status": "in_progress",
-    "title": "Check the rebuilt Kubernetes image and isolated restore workflows. Qualify VM recovery separately from physical power isolation and external fencing.",
+    "title": "Verify native portability and the multi-worker job. Run the separate VM trial only in a prepared isolated lab with operator approval. Three independent physical hosts and external fencing remain unverified.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/ea12100c5b02d6413c6fba522378b69ee891a242",
+      "https://github.com/desalvo/multi-backup/actions/runs/51466835402",
+      "https://github.com/desalvo/multi-backup/actions/runs/51466144431",
+      "https://github.com/desalvo/multi-backup/actions/runs/51466144491",
+      "https://github.com/desalvo/multi-backup/actions/runs/51466144415",
+      "docs/PROXMOX_VM_LAB.md",
       "https://github.com/desalvo/multi-backup/commit/f097e608bed79578af663f63fe3f442d785bf596",
       "https://github.com/desalvo/multi-backup/actions/runs/51466144491",
       "https://github.com/desalvo/multi-backup/actions/runs/51466144715",

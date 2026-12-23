@@ -218,7 +218,13 @@
         "docs/CLUSTER_ACCEPTANCE_R599.md",
         "Dockerfile",
         ".github/workflows/patroni-db-real-r209.yml",
-        ".github/workflows/signed-kubernetes-resource-live.yml"
+        ".github/workflows/signed-kubernetes-resource-live.yml",
+        "scripts/ci/ha-three-vm-proxmox.py",
+        "tests/test_ha_proxmox_vm.py",
+        "packaging/ha/proxmox-ha-lab.json.example",
+        ".github/workflows/proxmox-observer-tests.yml",
+        "rust/src/cluster_offline.rs",
+        "docs/PROXMOX_VM_LAB.md"
       ],
       "review": null
     },
@@ -744,7 +750,13 @@
         "docs/CLUSTER_ACCEPTANCE_R599.md",
         "Dockerfile",
         ".github/workflows/patroni-db-real-r209.yml",
-        ".github/workflows/signed-kubernetes-resource-live.yml"
+        ".github/workflows/signed-kubernetes-resource-live.yml",
+        "scripts/ci/ha-three-vm-proxmox.py",
+        "tests/test_ha_proxmox_vm.py",
+        "packaging/ha/proxmox-ha-lab.json.example",
+        ".github/workflows/proxmox-observer-tests.yml",
+        "rust/src/cluster_offline.rs",
+        "docs/PROXMOX_VM_LAB.md"
       ],
       "review": null
     },
@@ -817,7 +829,13 @@
         "docs/CLUSTER_ACCEPTANCE_R599.md",
         "Dockerfile",
         ".github/workflows/patroni-db-real-r209.yml",
-        ".github/workflows/signed-kubernetes-resource-live.yml"
+        ".github/workflows/signed-kubernetes-resource-live.yml",
+        "scripts/ci/ha-three-vm-proxmox.py",
+        "tests/test_ha_proxmox_vm.py",
+        "packaging/ha/proxmox-ha-lab.json.example",
+        ".github/workflows/proxmox-observer-tests.yml",
+        "rust/src/cluster_offline.rs",
+        "docs/PROXMOX_VM_LAB.md"
       ],
       "review": null
     },
@@ -951,7 +969,13 @@
         "docs/CLUSTER_ACCEPTANCE_R599.md",
         "Dockerfile",
         ".github/workflows/patroni-db-real-r209.yml",
-        ".github/workflows/signed-kubernetes-resource-live.yml"
+        ".github/workflows/signed-kubernetes-resource-live.yml",
+        "scripts/ci/ha-three-vm-proxmox.py",
+        "tests/test_ha_proxmox_vm.py",
+        "packaging/ha/proxmox-ha-lab.json.example",
+        ".github/workflows/proxmox-observer-tests.yml",
+        "rust/src/cluster_offline.rs",
+        "docs/PROXMOX_VM_LAB.md"
       ],
       "review": null
     },
@@ -1070,7 +1094,12 @@
         "docs/CLUSTER_ACCEPTANCE_R599.md",
         "Dockerfile",
         ".github/workflows/patroni-db-real-r209.yml",
-        ".github/workflows/signed-kubernetes-resource-live.yml"
+        ".github/workflows/signed-kubernetes-resource-live.yml",
+        "scripts/ci/ha-three-vm-proxmox.py",
+        "tests/test_ha_proxmox_vm.py",
+        "packaging/ha/proxmox-ha-lab.json.example",
+        ".github/workflows/proxmox-observer-tests.yml",
+        "docs/PROXMOX_VM_LAB.md"
       ],
       "review": null
     },
@@ -1099,7 +1128,13 @@
         "docs/CLUSTER_ACCEPTANCE_R599.md",
         "Dockerfile",
         ".github/workflows/patroni-db-real-r209.yml",
-        ".github/workflows/signed-kubernetes-resource-live.yml"
+        ".github/workflows/signed-kubernetes-resource-live.yml",
+        "scripts/ci/ha-three-vm-proxmox.py",
+        "tests/test_ha_proxmox_vm.py",
+        "packaging/ha/proxmox-ha-lab.json.example",
+        ".github/workflows/proxmox-observer-tests.yml",
+        "rust/src/cluster_offline.rs",
+        "docs/PROXMOX_VM_LAB.md"
       ],
       "review": null
     },
@@ -1312,7 +1347,12 @@
         "docs/CLUSTER_ACCEPTANCE_R599.md",
         "Dockerfile",
         ".github/workflows/patroni-db-real-r209.yml",
-        ".github/workflows/signed-kubernetes-resource-live.yml"
+        ".github/workflows/signed-kubernetes-resource-live.yml",
+        "scripts/ci/ha-three-vm-proxmox.py",
+        "tests/test_ha_proxmox_vm.py",
+        "packaging/ha/proxmox-ha-lab.json.example",
+        ".github/workflows/proxmox-observer-tests.yml",
+        "docs/PROXMOX_VM_LAB.md"
       ],
       "review": null
     },
