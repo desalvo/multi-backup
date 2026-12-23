@@ -164,6 +164,27 @@ fn desktop_worm_actions_reject_cross_operation(){
     assert!(worm_desktop_role("verify",&json!({"operation":"worm-adopt-receipt-v1"})).is_err());
 }
 
+#[cfg(target_os="linux")]
+fn catalog_label(status:&str)->&'static str {
+    match status {
+        "available"=>"Disponibile",
+        "update_available"=>"Aggiornamento disponibile",
+        "installed_newer"=>"Versione installata più recente",
+        "artifact_conflict"=>"Conflitto tra pacchetti",
+        "current"=>"Versione corrispondente",
+        _=>"Stato sconosciuto",
+    }
+}
+
+#[cfg(all(test,target_os="linux"))]
+#[test]
+fn catalog_display_distinguishes_newer_conflicts_and_unknown_state(){
+    assert_eq!(catalog_label("installed_newer"),"Versione installata più recente");
+    assert_eq!(catalog_label("artifact_conflict"),"Conflitto tra pacchetti");
+    assert_eq!(catalog_label("other"),"Stato sconosciuto");
+    assert_ne!(catalog_label("update_available"),catalog_label("current"));
+}
+
 enum Event {
     Status(String),
     Progress(f32, String),
@@ -172,6 +193,8 @@ enum Event {
     UpdateInfo(updater::ReleaseInfo),
     ChunkCatalog(Vec<chunk_store::LogicalBackup>),
     ProviderInventory(String),
+    #[cfg(target_os="linux")]
+    Catalog(multi_backup_core::plugin_catalog::Report),
     ServerMonitor(String),
 }
 #[derive(Default)]
@@ -223,6 +246,10 @@ struct Fields {
     plugin_module_digest: String,
     plugin_timeout_seconds: String,
     plugin_search: String,
+    #[cfg(target_os="linux")]
+    catalog_request: String,
+    #[cfg(target_os="linux")]
+    catalog_state: String,
     plugin_api_config: String,
     plugin_pve_node: String,
     plugin_pve_storage: String,
@@ -430,6 +457,8 @@ struct NativeApp {
     /// (action, immutable backup id) captured when confirmation opens.
     chunk_confirmation: Option<(String,String)>,
     provider_inventory_result: String,
+    #[cfg(target_os="linux")]
+    catalog_result: Option<multi_backup_core::plugin_catalog::Report>,
     server_monitor_result: String,
     #[cfg(target_os="linux")]
     cloud_view: cloud_view::Panel,
@@ -514,6 +543,8 @@ impl NativeApp {
             chunk_selected: String::new(),
             chunk_confirmation: None,
             provider_inventory_result: String::new(),
+            #[cfg(target_os="linux")]
+            catalog_result: None,
             server_monitor_result: String::new(),
             #[cfg(target_os="linux")]
             cloud_view: cloud_view::Panel::default(),
@@ -734,6 +765,8 @@ impl NativeApp {
                         self.active = false; completed = true;
                     }
                     Event::ProviderInventory(text) => self.provider_inventory_result = text,
+                    #[cfg(target_os="linux")]
+                    Event::Catalog(report) => self.catalog_result=Some(report),
                     Event::ServerMonitor(text) => self.server_monitor_result = text,
                     Event::ChunkCatalog(backups) => {
                         if !backups.iter().any(|b| b.id == self.chunk_selected) {
@@ -1110,6 +1143,69 @@ impl NativeApp {
             }
         });
     }
+    #[cfg(target_os="linux")]
+    fn catalog_panel(&mut self, ui:&mut egui::Ui) {
+        use multi_backup_core::plugin_catalog::{self,Mode};
+        ui.label("Confronta il catalogo firmato con i plugin locali. La verifica non installa né autorizza moduli.");
+        ui.label("Richiesta JSON privata (percorso assoluto)");
+        if ui.add_enabled(!self.active,egui::TextEdit::singleline(&mut self.fields.catalog_request)).changed(){
+            self.catalog_result=None;
+        }
+        ui.label("Cartella dello stato già registrato (facoltativa)");
+        if ui.add_enabled(!self.active,egui::TextEdit::singleline(&mut self.fields.catalog_state)).changed(){
+            self.catalog_result=None;
+        }
+        let tracked=!self.fields.catalog_state.is_empty();
+        if !tracked {
+            ui.label("Anteprima senza controllo della sequenza storica.");
+        }
+        let button=if tracked{"Verifica sequenza e pacchetti"}else{"Mostra anteprima"};
+        if ui.add_enabled(!self.active,egui::Button::new(button)).clicked(){
+            self.catalog_result=None;
+            let file=PathBuf::from(&self.fields.catalog_request);
+            let dir=PathBuf::from(&self.fields.catalog_state);
+            if !file.is_absolute() || (tracked && !dir.is_absolute()){
+                self.status="Inserire percorsi assoluti per il catalogo e lo stato.".into();
+                return;
+            }
+            let (tx,rx)=mpsc::channel();
+            self.receiver=Some(rx);
+            self.active=true;
+            self.started=Instant::now();
+            self.last_activity=Instant::now();
+            self.progress=None;
+            self.status="Verifica del catalogo firmato in corso…".into();
+            thread::spawn(move||{
+                let result=if tracked {plugin_catalog::tracked(&file,&dir,Mode::Check)}
+                           else {plugin_catalog::preview(&file)};
+                match result{
+                    Ok(report)=>{
+                        let _=tx.send(Event::Catalog(report));
+                        let _=tx.send(Event::Success("Verifica completata in sola lettura.".into()));
+                    }
+                    Err(_)=>{
+                        let _=tx.send(Event::Failure("Catalogo rifiutato. Verificare stato, firme e autorizzazioni locali.".into()));
+                    }
+                }
+            });
+        }
+        if let Some(report)=&self.catalog_result {
+            ui.label(format!("Sequenza {} · {} offerte · {} pacchetti verificati",
+                             report.sequence,report.offers.len(),report.packages_checked));
+            if report.packages_checked==0 {ui.label("Nessun pacchetto binario verificato.");}
+            egui::ScrollArea::vertical().max_height(240.0).show(ui,|ui|{
+                for offer in &report.offers {
+                    let release=&offer.release;
+                    ui.label(RichText::new(format!("{} · {}",release.id,catalog_label(offer.status))).strong());
+                    ui.label(format!("Installata {} · Proposta {} ({})",
+                        offer.installed_version.as_deref().unwrap_or("—"),release.version,release.channel));
+                    ui.monospace(format!("SHA-256 {}",release.sha256));
+                    ui.separator();
+                }
+            });
+        }
+    }
+
     fn plugins(&mut self, ui: &mut egui::Ui) {
         ui.heading("Catalogo plugin Rust");
         ui.label("Input = origine del backup; Output = destinazione dell'archivio. "
@@ -1127,6 +1223,9 @@ impl NativeApp {
             .to_owned() + "Nessun comando di backup viene avviato soltanto selezionando un provider.")
             .small().color(MUTED));
         ui.separator();
+        #[cfg(target_os="linux")]
+        egui::CollapsingHeader::new("Aggiornamenti plugin firmati (Linux)")
+            .default_open(false).show(ui,|ui|self.catalog_panel(ui));
         #[cfg(target_os="linux")]
         egui::CollapsingHeader::new("Mount cloud locale firmato (Linux)")
             .default_open(true).show(ui,|ui|{

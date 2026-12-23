@@ -1044,6 +1044,10 @@
       "it": "Installazione firmata, aggiornamento, rollback e revoca",
       "status": "pending_review",
       "existing_evidence_candidates": [
+        "rust/src/plugin_catalog.rs",
+        "rust/src/bin/multi-backup-native.rs",
+        "rust-desktop/src/main.rs",
+        "rust/tests/dynamic_plugins.rs",
         ".github/workflows/build-rust-release.yml",
         "rust/src/dynamic_plugins.rs",
         "rust/plugins/bounded-artifact-common/format.rs",

@@ -196,6 +196,186 @@ def local_routing(name, roles, sha, work, installed, pol, host, cli, policy):
             "missing_capability_launches": 0}
 
 
+HISTORY_DENIALS = [
+    "uninitialized", "reinitialize", "check_ahead", "invalid_package", "stale_sequence",
+    "same_sequence_different_pin", "wrong_channel", "state_locked", "state_alias",
+    "state_corrupt", "state_hardlink", "state_permissions",
+]
+CHANGE_DENIALS = [
+    "upgrade_as_rollback", "same_version", "downgrade_as_update", "wrong_confirmation",
+    "revoked_target", "untrusted_installed_version", "active_lease", "wrong_previous", "failed_probe",
+]
+
+
+def exercise_history(work, inspector, config, request, key, target, expected):
+    import fcntl
+    state = work / "history"
+    state.mkdir(mode=0o700)
+    floor = state / "floor.json"
+    cases = []
+
+    def invoke(action, label=None, directory=state, sequence=7, changed=False):
+        cmd = [inspector, f"--{action}-state", directory, config]
+        if label:
+            result = subprocess.run(cmd, cwd=ROOT, timeout=60, capture_output=True, check=False)
+            require(result.returncode == 1 and not result.stdout and
+                    result.stderr.strip() == b"Offline catalog verification failed", label)
+            cases.append(label)
+        else:
+            report = json.loads(run(cmd))
+            require(report == {**expected, "sequence": sequence, "read_only": not changed},
+                    "Incorrect tracked catalog receipt")
+
+    invoke("advance", "uninitialized")
+    require(not floor.exists(), "Implicit state bootstrap")
+    invoke("initialize", changed=True)
+    require(floor.is_file() and not floor.is_symlink() and floor.stat().st_mode & 0o077 == 0,
+            "Unsafe floor file")
+    first = digest(floor)
+    invoke("initialize", "reinitialize")
+    invoke("advance")
+    invoke("check")
+    original = json.loads(Path(request["catalog"]).read_bytes())
+    payload = json.loads(original["payload"])
+
+    def newer(extra):
+        source = work / "sequence.json"
+        write_json(source, {**payload, "sequence": 8, "expires_at": payload["expires_at"] + extra})
+        signature = run(["openssl", "pkeyutl", "-sign", "-inkey", key, "-rawin", "-in", source])
+        catalog = work / f"catalog-next-{extra}.json"
+        write_json(catalog, {"payload": source.read_text(encoding="utf-8"), "signature": signature.hex()})
+        return {**request, "catalog": str(catalog), "catalog_sha256": digest(catalog), "sequence": 8}
+
+    advanced = newer(0)
+    write_json(config, advanced)
+    invoke("check", "check_ahead")
+    saved = target.read_bytes()
+    target.write_bytes(saved + b" ")
+    invoke("advance", "invalid_package")
+    target.write_bytes(saved)
+    require(first == digest(floor), "Rejected catalog moved floor")
+    invoke("advance", sequence=8, changed=True)
+    second = digest(floor)
+    require(second != first, "Catalog sequence not persisted")
+    write_json(config, request)
+    invoke("advance", "stale_sequence")
+    write_json(config, newer(1))
+    invoke("advance", "same_sequence_different_pin")
+    write_json(config, {**advanced, "channel": "early-release"})
+    invoke("check", "wrong_channel")
+    write_json(config, advanced)
+    fd = os.open(state, os.O_DIRECTORY | os.O_RDONLY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        invoke("advance", "state_locked")
+    finally:
+        os.close(fd)
+    alias = work / "history-alias"
+    alias.symlink_to(state, target_is_directory=True)
+    invoke("check", "state_alias", directory=alias)
+    require(second == digest(floor), "Rejected replay changed state")
+    intact = floor.read_bytes()
+    floor.write_bytes(intact[:-1])
+    invoke("advance", "state_corrupt")
+    require(floor.read_bytes() == intact[:-1], "Automatic corrupt floor recovery")
+    floor.write_bytes(intact)
+    link = work / "floor-link"
+    os.link(floor, link)
+    invoke("check", "state_hardlink")
+    link.unlink()
+    floor.chmod(0o644)
+    invoke("advance", "state_permissions")
+    floor.chmod(0o600)
+    invoke("check", sequence=8)
+    require(second == digest(floor) and cases == HISTORY_DENIALS, "Incomplete history validation")
+    write_json(config, request)
+    return {"floor_sha256": second, "advanced_catalog_sha256": advanced["catalog_sha256"],
+            "sequence": 8, "history_denials": cases}
+
+
+def exercise_changes(work, cli, host, installed, pol, policy, key, folder):
+    import fcntl
+    current = json.loads((folder / "manifest.json").read_bytes())
+    name = current["id"]
+    old = current["sha256"]
+    source = work / "update-source"
+    source.mkdir(mode=0o700)
+    stage = source / name
+    stage.mkdir(mode=0o700)
+    # A disposable ELF metadata section makes a distinct real library, without
+    # changing the provider's executable code or claiming a new product release.
+    marker = work / "revision.txt"
+    marker.write_bytes(b"CI lifecycle fixture")
+    binary = stage / "plugin.so"
+    run(["objcopy", "--add-section", f".mb_ci_revision={marker}", folder / "plugin.so", binary])
+    binary.chmod(0o600)
+    new = digest(binary)
+    require(new != old, "Indistinguishable module fixture")
+    cases = []
+
+    def version(ver):
+        write_json(stage / "manifest.json", {**current, "sha256": new, "version": ver})
+        sig = stage / "manifest.sig"
+        run(["openssl", "pkeyutl", "-sign", "-inkey", key, "-rawin", "-in",
+             stage / "manifest.json", "-out", sig])
+        sig.chmod(0o600)
+        write_json(pol, {**policy, "approved": {name: {**policy["approved"][name],
+                                                     "version": ver, "sha256": new}}})
+
+    def change(action, previous, dest, label=None, confirmation=None, previous_arg=None, probe=host):
+        command = [cli, "plugins", "dynamic-" + action, "--module-root", installed,
+                   "--policy", pol, "--module", name, "--digest", dest, "--source-root",
+                   source if dest == new else folder.parent, "--host", probe,
+                   "--previous-digest", previous_arg or previous,
+                   "--confirm-target", confirmation or f"{action.upper()}:{name}:{previous}:{dest}"]
+        before = digest(pol)
+        if label:
+            denied = subprocess.run(command, cwd=ROOT, timeout=60, capture_output=True, check=False)
+            require(denied.returncode == 2 and not denied.stdout and
+                    denied.stderr.startswith(b"Multi Backup native archive error:"), label)
+        else:
+            result = run(command)
+        require(before == digest(pol), "Trust policy changed in lifecycle")
+        if label:
+            require(digest(installed / name / "plugin.so") == previous, "Denial changed library")
+            cases.append(label)
+        else:
+            require(json.loads(result) == {"id": name, "operation": action, "old_digest": previous,
+                    "new_digest": dest, "requires_rescan": True}, "Incorrect lifecycle receipt")
+            expected = stage if dest == new else folder
+            for part in ("manifest.json", "manifest.sig", "plugin.so"):
+                require(digest(installed / name / part) == digest(expected / part), "Partial replacement")
+
+    version("0.1.1")
+    change("rollback", old, new, "upgrade_as_rollback")
+    version("0.1.0")
+    change("update", old, new, "same_version")
+    version("0.1.1")
+    change("update", old, new)
+    write_json(pol, policy)
+    change("update", new, old, "downgrade_as_update")
+    change("rollback", new, old, "wrong_confirmation", confirmation=f"UPDATE:{name}:{new}:{old}")
+    write_json(pol, {**policy, "revoked_digests": [old]})
+    change("rollback", new, old, "revoked_target")
+    write_json(pol, policy)
+    mf = installed / name / "manifest.json"
+    saved = mf.read_bytes()
+    write_json(mf, {**json.loads(saved), "version": "0.1.2"})
+    change("rollback", new, old, "untrusted_installed_version")
+    mf.write_bytes(saved)
+    with (installed / ".mb-package-state/lock").open("rb") as lock:
+        fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        change("rollback", new, old, "active_lease")
+    wrong = "1" * 64 if "1" * 64 not in (old, new) else "2" * 64
+    change("rollback", new, old, "wrong_previous", previous_arg=wrong,
+           confirmation=f"ROLLBACK:{name}:{wrong}:{old}")
+    change("rollback", new, old, "failed_probe", probe=Path("/usr/bin/false"))
+    change("rollback", new, old)
+    require(cases == CHANGE_DENIALS, "Missing change denial")
+    return {"update_sha256": new, "rollback_sha256": digest(installed / name / "plugin.so"),
+            "change_denials": cases}
+
+
 def review_catalog(work, installed, policy_path, policy, key, folder, inspector):
     """Test the actual offline reader on the exact bytes installed by the broker."""
     manifest = json.loads((folder / "manifest.json").read_bytes())
@@ -231,6 +411,8 @@ def review_catalog(work, installed, policy_path, policy, key, folder, inspector)
                 "packages_checked": 1, "offers": [{"release": release, "status": "current",
                                                     "installed_version": manifest["version"]}]}
     require(report == expected, "Signed catalog does not match installed module")
+    history = exercise_history(work, inspector, config, request, key, target, expected)
+
     def reject():
         result = subprocess.run(cmd, cwd=ROOT, timeout=60, capture_output=True, check=False)
         require(result.returncode == 1 and not result.stdout and
@@ -253,7 +435,7 @@ def review_catalog(work, installed, policy_path, policy, key, folder, inspector)
     reject()
     require(digest(installed / name / "plugin.so") == manifest["sha256"]
             and digest(catalog) == request["catalog_sha256"], "Review modified trusted inputs")
-    return {"catalog_sha256": request["catalog_sha256"], "package_sha256": package_hash}
+    return {**history, "catalog_sha256": request["catalog_sha256"], "package_sha256": package_hash}
 
 
 def candidate(name, roles, arch, base, cli, host, scheduler, key, pub):
@@ -335,6 +517,8 @@ def candidate(name, roles, arch, base, cli, host, scheduler, key, pub):
     reviewed = review_catalog(work, installed, pol, policy, key, folder,
                               cli.with_name("multi-backup-plugin-catalog"))
     require(digest(pol) == policy_sha, "Review changed trust policy")
+    reviewed.update(exercise_changes(work, cli, host, installed, pol, policy, key, folder))
+    require(digest(pol) == policy_sha, "Rollback left an unexpected policy")
     run(install, denial=True)
     require(digest(installed / name / "plugin.so") == sha, "Duplicate changed installed bytes")
     run(remove, denial=True)
@@ -405,6 +589,21 @@ def validate_catalog_pins(reports):
         require(len(set(values)) == len(reports), "Reused catalog or package digest")
 
 
+def validate_lifecycle(reports):
+    for row in reports:
+        require(row.get("history_denials") == HISTORY_DENIALS and row.get("change_denials") == CHANGE_DENIALS
+                and type(row.get("sequence")) is int and row["sequence"] == 8,
+                "Incomplete lifecycle evidence")
+        require(row.get("rollback_sha256") == row.get("module_sha256")
+                and row.get("update_sha256") != row.get("module_sha256")
+                and row.get("advanced_catalog_sha256") != row.get("catalog_sha256"),
+                "Unexpected lifecycle digests")
+    for field in ("floor_sha256", "advanced_catalog_sha256", "update_sha256", "rollback_sha256"):
+        values = [r.get(field) for r in reports]
+        require(all(isinstance(v, str) and HEX.fullmatch(v) for v in values)
+                and len(set(values)) == len(reports), "Missing or reused lifecycle digest")
+
+
 def aggregate(args, rows, meta):
     paths = sorted(args.input.rglob("package-*.json"))
     require(len(paths) == SHARDS * 2, "Incomplete package matrix")
@@ -443,7 +642,11 @@ def aggregate(args, rows, meta):
     require(seen == {(a, p) for a in ("x86_64", "aarch64") for p in rows}, "Missing provider package")
     args.output.mkdir(parents=True, exist_ok=True)
     validate_catalog_pins(reports)
+    validate_lifecycle(reports)
     write_json(args.output / "candidate-package-matrix.json", {**meta, "schema": 3,
+               "stateful_catalogs": len(reports), "updates": len(reports), "rollbacks": len(reports),
+               "history_denials": len(HISTORY_DENIALS) * len(reports),
+               "change_denials": len(CHANGE_DENIALS) * len(reports),
                "catalog_packages_checked": len(reports),
                "catalog_negative_checks": 4 * len(reports),
                "providers_per_arch": 90, "admitted_roles_per_arch": 284,
@@ -453,6 +656,7 @@ def aggregate(args, rows, meta):
                "negative_local_dispatches": 2 * sum(len(local_roles(n, r)) for n, r in rows.items()),
                "negative_worker_dispatches": 2 * sum(map(len, rows.values())),
                "production_qualified": False, "providers": reports})
+    print("PASS 180 tracked catalogs and native update/rollback cycles")
     print("PASS 180 exact catalogs and 720 offline rejection cases")
     print("PASS 180/180 independently installed signed candidate packages; not production signing")
     print("PASS 560 scheduler + 8 isolated local exact native negative dispatches; all pre-admission denial/no-retry checks")

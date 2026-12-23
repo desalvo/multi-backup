@@ -51,6 +51,7 @@ fn usage() -> &'static str {
        multi-backup-native plugins pbs-restore-new-pve-guest --source-storage PBS --kind vm|ct --source-vmid ID --snapshot-time YYYY-MM-DDTHH:MM:SSZ --new-vmid NEW_ID --destination-storage STORE --confirm-new-guest vm|ct:NEW_ID:STORE --module-root DIR --policy FILE --host HOST --timeout-seconds N [--json] (restore a NATIVE PBS PVE backup via qmrestore/pct, not from age)\n\
        multi-backup-native plugins dynamic-install --module-root PRIVATE_MODULES --policy OWNER_ONLY.json --source-root PACKAGE_ROOT --host TRUSTED_HOST --module ID --digest SHA256 --confirm-target INSTALL:ID:SHA256 [--json]\n\
        multi-backup-native plugins dynamic-update --module-root PRIVATE_MODULES --policy OWNER_ONLY.json --source-root PACKAGE_ROOT --host TRUSTED_HOST --module ID --digest SHA256 --previous-digest OLD_SHA256 --confirm-target UPDATE:ID:OLD_SHA256:SHA256 [--json]\n\
+       multi-backup-native plugins dynamic-rollback --module-root PRIVATE_MODULES --policy OWNER_ONLY.json --source-root PACKAGE_ROOT --host TRUSTED_HOST --module ID --digest SHA256 --previous-digest OLD_SHA256 --confirm-target ROLLBACK:ID:OLD_SHA256:SHA256 [--json]\n\
        multi-backup-native plugins dynamic-remove --module-root PRIVATE_MODULES --policy OWNER_ONLY.json --module ID --digest SHA256 --confirm-target REMOVE:ID:SHA256 [--json]\n\
        multi-backup-native plugins dynamic-execute --module-root PRIVATE_MODULES --policy OWNER_ONLY.json --module ID --role b-in|b-out|r-in|r-out --host TRUSTED_HOST --request OWNER_ONLY.json --timeout-seconds N [--json]\n\
        multi-backup-native plugins pve-archive-backup --config PRIVATE.json --source DIR --filename NAME.tar.gz.age --recipient AGE_RECIPIENT --identity AGE_KEY --confirm-target NEW-PVE-ARCHIVE:NODE:STORAGE:DEV:INO:NAME [--max-transfer-bps RATE] --module-root DIR --policy FILE --host HOST --timeout-seconds N [--json]\n\
@@ -391,7 +392,7 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
         #[cfg(target_os="linux")]{return filesystem_signed_alias(command,&flags,json,password_stdin);}
         #[cfg(not(target_os="linux"))]{return Err("Signed filesystem aliases require Linux".into());}
     }
-    if family=="plugins" && matches!(command,"dynamic-install"|"dynamic-update"|"dynamic-remove"){
+    if family=="plugins" && matches!(command,"dynamic-install"|"dynamic-update"|"dynamic-rollback"|"dynamic-remove"){
         use multi_backup_core::dynamic_plugins::lifecycle;
         if password_stdin{return Err("Package lifecycle uses a separate owner-only policy".into());}
         let root=Path::new(required(&flags,"--module-root")?);
@@ -403,14 +404,20 @@ fn run(args:Vec<String>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
             accepted(&flags,&["--module-root","--policy","--module","--digest","--confirm-target"])?;
             lifecycle::remove(root,policy,name,digest,confirm)?
         }else{
-            let old=if command=="dynamic-update"{
+            let old=if matches!(command,"dynamic-update"|"dynamic-rollback"){
                 accepted(&flags,&["--module-root","--policy","--source-root","--host","--module","--digest","--previous-digest","--confirm-target"])?;
                 Some(required(&flags,"--previous-digest")?)
             }else{
                 accepted(&flags,&["--module-root","--policy","--source-root","--host","--module","--digest","--confirm-target"])?;
                 None
             };
-            lifecycle::install(root,policy,Path::new(required(&flags,"--source-root")?),Path::new(required(&flags,"--host")?),name,digest,old,confirm)?
+            let source=Path::new(required(&flags,"--source-root")?);
+            let host=Path::new(required(&flags,"--host")?);
+            if command=="dynamic-rollback"{
+                lifecycle::rollback(root,policy,source,host,name,digest,old.ok_or("Previous digest required")?,confirm)?
+            }else{
+                lifecycle::install(root,policy,source,host,name,digest,old,confirm)?
+            }
         };
         println!("{}",serde_json::to_string_pretty(&receipt)?);
         return Ok(());

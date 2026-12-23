@@ -37,3 +37,33 @@ class CatalogEvidence(unittest.TestCase):
                         matrix.validate_catalog_pins(rows)
         with self.assertRaises(RuntimeError):
             matrix.validate_catalog_pins([{}])
+
+
+class LifecycleEvidence(unittest.TestCase):
+    def setUp(self):
+        self.rows = [{**{k: f"{i + 256*j:064x}" for j,k in enumerate((
+            "module_sha256", "catalog_sha256", "advanced_catalog_sha256", "floor_sha256", "update_sha256"))},
+            "rollback_sha256": f"{i:064x}", "sequence": 8,
+            "history_denials": list(matrix.HISTORY_DENIALS), "change_denials": list(matrix.CHANGE_DENIALS)}
+            for i in range(1,181)]
+
+    def test_complete_replacement_and_return(self):
+        self.assertEqual(len(matrix.HISTORY_DENIALS),12)
+        self.assertEqual(len(matrix.CHANGE_DENIALS),9)
+        matrix.validate_lifecycle(self.rows)
+
+    def test_omissions_and_bad_directions(self):
+        old = self.rows[0]
+        for field, value in [("history_denials", matrix.HISTORY_DENIALS[:-1]),
+                             ("change_denials", []), ("sequence", 8.0), ("sequence", 7),
+                             ("advanced_catalog_sha256", old["catalog_sha256"]),
+                             ("rollback_sha256", old["update_sha256"]),
+                             ("update_sha256", old["module_sha256"]), ("floor_sha256", None)]:
+            with self.subTest(field=field), self.assertRaises(RuntimeError):
+                matrix.validate_lifecycle([{**old, field:value}, *self.rows[1:]])
+
+    def test_reused_receipts(self):
+        for key in ("floor_sha256", "advanced_catalog_sha256", "update_sha256"):
+            rows = [{**self.rows[0], key:self.rows[1][key]}, *self.rows[1:]]
+            with self.subTest(key=key), self.assertRaisesRegex(RuntimeError, "reused"):
+                matrix.validate_lifecycle(rows)

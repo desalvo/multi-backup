@@ -6,6 +6,7 @@ Il ramo di sviluppo comprende 90 provider indipendenti candidati, per 284 ruoli.
 
 - **Manca la conferma di caricamento?** Sospendere il profilo e [confrontare le due copie cifrate](docs/RC_RECOVERY_CATALOG_R578.md). Conservare entrambi i file e verificare separatamente il ripristino.
 - **Per valutare un aggiornamento** usare il [controllo offline del catalogo](docs/RC_RECOVERY_CATALOG_R578.md). Verifica i metadati firmati e, facoltativamente, i pacchetti senza installarli.
+- **Manutenzione dei plugin Linux** con [cronologia firmata e ripristino di un modulo](docs/RC_RECOVERY_CATALOG_R578.md#r582--cronologia-e-ripristino-dei-plugin-su-linux). Controllare il catalogo dalla pagina Plugin prima di intervenire da CLI.
 - **Prima del rilascio** consultare la [qualifica dei moduli](docs/MODULE_QUALIFICATION_IT_EN.md), i [controlli di sicurezza indipendenti](docs/AGID_SECURE_DEVELOPMENT.md) e la [politica di rilascio](docs/RELEASE_QUALIFICATION_POLICY.md).
 
 ## r218 — Cloud Drive, iCloud B-In/B-Out e applicazioni mobili

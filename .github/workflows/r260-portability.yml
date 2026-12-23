@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/r260-portability.yml'
       - 'rust/src/bin/multi-backup-plugin-catalog.rs'
+      - 'rust/src/plugin_catalog.rs'
       - 'rust/src/agent_protocol/**'
       - 'rust/src/bin/multi-backup-agent.rs'
       - 'rust/src/plugins.rs'
@@ -54,6 +55,7 @@ jobs:
           age-keygen --version
       - run: cargo check --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
       - run: 'cargo test --locked --manifest-path rust/Cargo.toml --lib plugins::'
-      - run: cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-plugin-catalog
+      - run: cargo check --locked --manifest-path rust/Cargo.toml --bin multi-backup-plugin-catalog
+      - run: cargo test --locked --manifest-path rust/Cargo.toml --lib plugin_catalog::
       - run: 'cargo test --locked --manifest-path rust/Cargo.toml --lib agent_protocol::copy::'
       - run: cargo check --locked --manifest-path rust/Cargo.toml --bin multi-backup-agent

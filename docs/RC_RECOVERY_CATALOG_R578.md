@@ -77,3 +77,42 @@ Le bozze storiche restano disponibili nei rispettivi rami. La chiusura non certi
 For each of 90 providers on x86-64 and ARM64, the hosted lab uses an ephemeral signer and the actual installed library. It checks the signed offer, manifest, native bytes and current version. Four refusals per package cover a mismatched sequence, wrong catalog pin, revoked package and modified envelope. The expected refusal requires exit 1, empty stdout and the generic error. The aggregator rejects missing, malformed or reused pins. Only checks and digests enter the reports. No private keys, signed packages or module binaries are uploaded. Operational restore and independent review remain separate.
 
 Per ciascuno dei 90 provider su x86-64 e ARM64, la CI usa una chiave temporanea e la libreria effettivamente installata. Controlla offerta firmata, manifesto, contenuto nativo e versione. Per ogni pacchetto verifica quattro rifiuti con sequenza errata, impronta errata, pacchetto revocato e contenuto alterato. Sono richiesti codice 1, uscita standard vuota e messaggio generico. L’aggregazione respinge impronte mancanti, malformate o riutilizzate. I rapporti contengono solo verifiche e impronte. Le prove operative di ripristino e la revisione indipendente restano separate.
+
+## r582 · Catalog history and operator rollback on Linux
+
+The Plugins page now offers **Aggiornamenti plugin firmati (Linux)**. Supply an absolute path to the owner-only request above. A blank state path previews the signed offers without checking history. An explicit state directory requires the exact recorded sequence and pin. The panel runs in the background, shows offered and installed versions, the library digest and package count, and never grants execution, changes state or installs a plugin.
+
+Keep one dedicated local directory per feed and channel. Use a trusted parent and an empty directory owned by the service with mode 0700. Use canonical absolute paths for the policy and modules. Place state outside the modules and outside any backup restore target. Include the packages directory. Verify the initial pin independently. Only the owner initializes a new feed. A check verifies the current catalog. After reviewing a newer pin and sequence, advance explicitly.
+
+```sh
+multi-backup-plugin-catalog --initialize-state "$STATE" "$FIRST_REQUEST"
+multi-backup-plugin-catalog --check-state "$STATE" "$FIRST_REQUEST"
+multi-backup-plugin-catalog --advance-state "$STATE" "$NEW_REQUEST"
+multi-backup-plugin-catalog --check-state "$STATE" "$NEW_REQUEST"
+```
+
+The tracker locks the directory, binds the channel, policy path, module path and platform, then checks the inventory and all selected packages. It rejects missing or corrupt state, conflicting equal sequences, partial verification, invalid signatures and stale offers. Retrying the identical pin is safe. Writes use a private file, synchronization and atomic replacement. Stop for inspection after a crash or directory mismatch. Compare the last known pin with independent records before recovery. Never reinitialize to suppress a failure. A restored older disk image, compromised owner or untrusted clock requires independent verification. Local state alone cannot detect those events. Standalone previews and administrative installation are separate operations.
+
+### Revert a module
+
+Keep the previous signed package externally before updating. Suspend scheduling and drain workers. Review the current policy and both publisher keys. Retain the trusted verification key for the installed manifest during key rotation. Approve only the exact desired destination and permitted roles. If the previous key has been revoked, stop and use the separately controlled removal and clean installation procedure after incident review. A failed operation can leave the installed module unapproved until the owner reviews policy. Never automatically restore an authorization.
+
+```sh
+multi-backup-native plugins dynamic-rollback --module-root "$MODULES" --policy "$POLICY" \
+  --source-root "$SAVED_PACKAGES" --host "$TRUSTED_HOST" --module "$ID" \
+  --previous-digest "$CURRENT" --digest "$SAVED" --confirm-target "ROLLBACK:$ID:$CURRENT:$SAVED"
+```
+
+Both digests identify library bytes. The package source holds the provider directory with its manifest, detached signature and library. Use a trusted local filesystem supporting atomic directory exchange. An update strictly increases the numeric version. A rollback strictly decreases it, requires a new exact confirmation and keeps the catalog sequence unchanged. A shared task lease prevents replacement. The broker checks the installed signature and destination policy under lock, probes the staged library in a separate process and checks both packages again. Inspect the receipt and rescan before restarting work. After a post-exchange failure, inspect the installed digest and transaction directory before retrying. Restoring plugin code does not undo data or schema changes.
+
+## r582 · Cronologia e ripristino dei plugin su Linux
+
+Nella pagina Plugin aprire **Aggiornamenti plugin firmati (Linux)** e inserire il percorso assoluto della richiesta privata. Senza cartella di stato si ottiene un’anteprima senza verifica storica. Con la cartella si controllano la sequenza e l’impronta già registrate. Il pannello confronta le versioni in background, mostra l’impronta della libreria e il numero di pacchetti verificati. Non installa moduli né modifica le autorizzazioni.
+
+Per ogni catalogo e canale usare una cartella locale vuota, privata del servizio, con permessi 0700, fuori dai moduli e dai percorsi di ripristino. Usare percorsi assoluti canonici e indicare i pacchetti. Verificare l’impronta iniziale tramite un canale indipendente. I comandi sopra inizializzano una sola volta, controllano la versione registrata, accettano una sequenza superiore dopo la revisione e ricontrollano lo stato.
+
+Il controllo blocca la cartella durante l’operazione e verifica piattaforma, canale, percorsi, firme, inventario e pacchetti. Rifiuta sequenze precedenti, impronte discordanti a parità di sequenza, verifiche incomplete e stato mancante o danneggiato. Ripetere la stessa verifica è sicuro. La sostituzione del file è atomica. Dopo un’interruzione fermarsi e confrontare lo stato con un registro esterno. Evitare di reinizializzare la cartella per superare un errore. Il ripristino di un intero disco a una data precedente, un account compromesso o un orologio errato richiedono verifiche indipendenti.
+
+Conservare il vecchio pacchetto firmato prima dell’aggiornamento. Sospendere la pianificazione e attendere che i processi terminino. Mantenere la chiave attendibile per verificare il manifesto installato e autorizzare solo la destinazione esatta con i ruoli necessari. In caso di chiave revocata fermarsi e valutare una rimozione e una nuova installazione dopo la revisione dell’incidente. Un errore può lasciare il modulo esistente senza autorizzazione. Riesaminare la politica prima di riattivarlo.
+
+Usare il comando di rollback sopra con le impronte delle due librerie, la cartella dei pacchetti conservati e il processo di verifica fidato. Serve un filesystem locale con scambio atomico delle cartelle. L’aggiornamento richiede una versione superiore, il rollback una inferiore. La sequenza del catalogo rimane invariata. Il gestore blocca le modifiche durante i lavori attivi e verifica firma, autorizzazioni e integrità prima e dopo la prova del modulo. Controllare la ricevuta e ripetere l’inventario prima di riavviare i lavori. In caso di errore dopo lo scambio controllare l’impronta installata e la cartella della transazione. Il rollback del codice lascia invariati i dati e gli schemi.

@@ -18,7 +18,9 @@
       "docs/AGID_SECURE_DEVELOPMENT.md",
       "docs/SECURITY_CREDENTIALS_AND_RISK.md",
       "https://github.com/desalvo/multi-backup/actions/runs/51197064262",
-      "https://github.com/desalvo/multi-backup/actions/runs/51197064017"
+      "https://github.com/desalvo/multi-backup/actions/runs/51197064017",
+      "https://github.com/desalvo/multi-backup/actions/runs/51198618135",
+      "https://github.com/desalvo/multi-backup/actions/runs/51198618094"
     ]
   },
   {
@@ -33,10 +35,13 @@
   {
     "id": "MB-04",
     "status": "in_progress",
-    "title": "Catalog and native package matrix passed. Pending durable sequence state, rollback, UI and worker isolation review.",
+    "title": "Verify Linux recorded history, rollback and desktop review. Reconcile all 156 expansion roles on the new broker and review worker isolation.",
     "evidence": [
       "docs/RC_RECOVERY_CATALOG_R578.md",
-      "https://github.com/desalvo/multi-backup/actions/runs/51195751436"
+      "https://github.com/desalvo/multi-backup/actions/runs/51195751436",
+      "rust/src/plugin_catalog.rs",
+      "scripts/ci/signed-candidate-packages.py",
+      "rust/src/dynamic_plugins.rs"
     ]
   }
 ]

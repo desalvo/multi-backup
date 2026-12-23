@@ -274,3 +274,9 @@ EN/IT: MULTI_BACKUP_DROPBOX_ARCHIVE_WRITER_CONFIG is private JSON {runtime:{modu
 ## r535 — desktop cloud mount / mount cloud desktop
 
 EN/IT: Linux Plugin page local mount panel accepts only packaged MBR2 coordinator, owner-private independently pinned manifest, exact packaged frontend/host and explicit confirmation after preview. Vault unlock required; lock, close and stop request graceful child teardown. Session status and final measured cache counters, no credential persistence or scheduler grant. See docs/CLOUD_DESKTOP_R535.md; exact desktop CI and live provider qualification pending.
+
+## r582 · Signed catalog review and version direction
+
+EN — The Linux Plugins panel compares offline offers asynchronously. Operators can check the recorded catalog without advancing it. Explicit state changes and package rollback remain administrative CLI operations. See [procedure and recovery limits](../RC_RECOVERY_CATALOG_R578.md).
+
+IT — La pagina Plugin su Linux confronta in background le offerte firmate e controlla la sequenza registrata. La CLI amministrativa gestisce l’avanzamento e il ripristino esplicito di un pacchetto. Consultare [procedura e limiti di recupero](../RC_RECOVERY_CATALOG_R578.md).

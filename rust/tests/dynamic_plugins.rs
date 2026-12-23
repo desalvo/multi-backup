@@ -307,7 +307,7 @@ fn signed_lifecycle_is_atomic_exact_and_separate_from_policy(){
     assert!(dp::lifecycle::install(&root,&policy_file,&source,host,name,&bad,Some(&old),&format!("UPDATE:{name}:{old}:{bad}")).is_err());
     assert!(dp::verify(&root,name,&old_policy).is_ok());
     fs::remove_dir_all(source.join(name)).unwrap();
-    let (new_policy,_)=versioned_fixture(&source,1,name,vec!["b-in".into()],2);
+    let (mut new_policy,_)=versioned_fixture(&source,1,name,vec!["b-in".into()],2);
     let new=new_policy.approved[name].sha256.clone();
     private_write(&policy_file,&policy_bytes);
     assert_ne!(old,new);
@@ -315,6 +315,10 @@ fn signed_lifecycle_is_atomic_exact_and_separate_from_policy(){
     assert!(dp::lifecycle::install(&root,&policy_file,&source,host,name,&new,Some(&old),&update).is_err());
     private_write(&policy_file,&serde_json::to_vec(&new_policy).unwrap());
     assert!(dp::verify(&root,name,&new_policy).is_err());
+    // A publisher rotation must retain the previous verification key during replacement.
+    assert!(dp::lifecycle::install(&root,&policy_file,&source,host,name,&new,Some(&old),&update).is_err());
+    new_policy.keys.extend(old_policy.keys.clone());
+    private_write(&policy_file,&serde_json::to_vec(&new_policy).unwrap());
     dp::lifecycle::install(&root,&policy_file,&source,host,name,&new,Some(&old),&update).unwrap();
     assert!(dp::verify(&root,name,&new_policy).is_ok());
     let receipt=dp::execute_local(&root,&policy_file,name,multi_backup_core::dynamic_task::Role::BackupInput,host,b"{}",std::time::Duration::from_secs(5)).unwrap();

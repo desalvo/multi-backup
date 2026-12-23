@@ -892,13 +892,37 @@ pub mod lifecycle {
             }
             Ok(())
         }
-        pub fn install(root:&Path,policy_path:&Path,source:&Path,host:&Path,name:&str,new_digest:&str,old_digest:Option<&str>,confirm:&str)->Result<Change>{
+        fn version_tuple(text:&str)->Result<(u32,u32,u32)>{
+            if !version(text){return Err("Invalid release version".into());}
+            let mut fields=text.split('.');
+            let mut part=||->Result<u32>{Ok(fields.next().ok_or("Missing version field")?.parse()?)};
+            Ok((part()?,part()?,part()?))
+        }
+        // The policy approves the destination only. Authenticate the installed version
+        // independently so an edited version string cannot reverse the intended change.
+        fn previous(root:&Path,name:&str,digest:&str,policy:&Policy)->Result<Manifest>{
+            let current=exact_package(root,name,digest)?;
+            let dir=root.join(name);
+            let raw=crate::protected_config::read_owner_only(&dir.join("manifest.json"),16384)?;
+            let signature=crate::protected_config::read_owner_only(&dir.join("manifest.sig"),128)?;
+            if parse_signed_manifest(&raw)?.0!=current || !policy.keys_checked()?.iter().any(|key|{
+                let signer=hex::encode(Sha256::digest(key));
+                !policy.revoked_signers.contains(&signer) &&
+                UnparsedPublicKey::new(&ED25519,key.as_slice()).verify(&raw,&signature).is_ok()
+            }){
+                return Err("Cannot authenticate installed version".into());
+            }
+            Ok(current)
+        }
+        pub fn install(root:&Path,policy_path:&Path,source:&Path,host:&Path,name:&str,
+                       new_digest:&str,old_digest:Option<&str>,confirm:&str,rollback:bool)->Result<Change>{
             if !policy_path.is_absolute()||!source.is_absolute()||source.canonicalize()?!=source||
                source==root||source.starts_with(root)||!id(name)||!hex_digest(new_digest){
                 return Err("Separate canonical package source and exact approved digest required".into());
             }
             let expected=match old_digest{
-                None=>format!("INSTALL:{name}:{new_digest}"),
+                None if !rollback=>format!("INSTALL:{name}:{new_digest}"),
+                Some(old) if rollback&&hex_digest(old)&&old!=new_digest=>format!("ROLLBACK:{name}:{old}:{new_digest}"),
                 Some(old) if hex_digest(old)&&old!=new_digest=>format!("UPDATE:{name}:{old}:{new_digest}"),
                 _=>return Err("Invalid expected previous package digest".into())
             };
@@ -908,8 +932,16 @@ pub mod lifecycle {
             let v=verify(source,name,&policy)?;
             if v.installed.manifest.sha256!=new_digest{return Err("Source digest differs from requested package".into());}
             let target=root.join(name);
-            if let Some(old)=old_digest{exact_package(root,name,old)?;}
-            else if !matches!(fs::symlink_metadata(&target),Err(e) if e.kind()==std::io::ErrorKind::NotFound){
+            let prior=if let Some(old)=old_digest{
+                let before=previous(root,name,old,&policy)?;
+                let a=version_tuple(&before.version)?;
+                let b=version_tuple(&v.installed.manifest.version)?;
+                if (rollback && b>=a) || (!rollback && b<=a){
+                    return Err("Incorrect package version direction".into());
+                }
+                Some(before)
+            }else{None};
+            if old_digest.is_none() && !matches!(fs::symlink_metadata(&target),Err(e) if e.kind()==std::io::ErrorKind::NotFound){
                 return Err("Package already installed".into());
             }
             let stage=tempfile::Builder::new().prefix("txn-").tempdir_in(&state)?;
@@ -921,13 +953,18 @@ pub mod lifecycle {
             fs::File::open(&candidate)?.sync_all()?;
             let latest=Policy::load(policy_path)?;
             let checked=verify(stage.path(),name,&latest)?;
-            if checked.installed.manifest.sha256!=new_digest{return Err("Staged package changed".into());}
+            if checked.installed!=v.installed || checked.raw_manifest!=v.raw_manifest || checked.signature!=v.signature{
+                return Err("Staged package changed".into());
+            }
             probe(&checked,&latest,host)?;
             let admission=Policy::load(policy_path)?;
             let final_check=verify(stage.path(),name,&admission)?;
-            if final_check.installed!=checked.installed{return Err("Staged package or policy changed".into());}
+            if final_check.installed!=checked.installed || final_check.raw_manifest!=checked.raw_manifest
+                || final_check.signature!=checked.signature{return Err("Staged package or policy changed".into());}
             if let Some(old)=old_digest{
-                exact_package(root,name,old)?;
+                if Some(previous(root,name,old,&admission)?)!=prior{
+                    return Err("Installed module changed during probe".into());
+                }
                 rename(&candidate,&target,libc::RENAME_EXCHANGE)?;
             }else{
                 rename(&candidate,&target,libc::RENAME_NOREPLACE)?;
@@ -943,7 +980,7 @@ pub mod lifecycle {
             }
             fs::remove_dir(&stage_path)?;
             fs::File::open(&state)?.sync_all()?;
-            Ok(Change{id:name.into(),operation:if old_digest.is_some(){"update"}else{"install"},
+            Ok(Change{id:name.into(),operation:if rollback{"rollback"}else if old_digest.is_some(){"update"}else{"install"},
                 old_digest:old_digest.map(str::to_owned),new_digest:Some(new_digest.into()),requires_rescan:true})
         }
         fn delete_exact(dir:&Path)->Result<()>{
@@ -994,8 +1031,12 @@ pub mod lifecycle {
         let (_,file)=linux::lock(root,false)?;Ok(file)
     }
     pub fn install(root:&Path,policy:&Path,source:&Path,host:&Path,name:&str,digest:&str,old:Option<&str>,confirm:&str)->Result<Change>{
-        #[cfg(target_os="linux")]{linux::install(root,policy,source,host,name,digest,old,confirm)}
+        #[cfg(target_os="linux")]{linux::install(root,policy,source,host,name,digest,old,confirm,false)}
         #[cfg(not(target_os="linux"))]{let _=(root,policy,source,host,name,digest,old,confirm);Err("Package lifecycle requires qualified Linux private atomic directories".into())}
+    }
+    pub fn rollback(root:&Path,policy:&Path,source:&Path,host:&Path,name:&str,digest:&str,old:&str,confirm:&str)->Result<Change>{
+        #[cfg(target_os="linux")]{linux::install(root,policy,source,host,name,digest,Some(old),confirm,true)}
+        #[cfg(not(target_os="linux"))]{let _=(root,policy,source,host,name,digest,old,confirm);Err("Package rollback requires Linux".into())}
     }
     pub fn remove(root:&Path,policy:&Path,name:&str,digest:&str,confirm:&str)->Result<Change>{
         #[cfg(target_os="linux")]{linux::remove(root,policy,name,digest,confirm)}

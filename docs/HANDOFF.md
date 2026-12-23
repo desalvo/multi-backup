@@ -1931,3 +1931,11 @@ r581 updates the PDF dependency, shares its manifest across CI, checks atomic co
 r578 passed native portability 6/6, core/server, 29 HTTPS fixtures, 156/156 expansion evidence and installer recovery on Ubuntu, Windows and macOS ARM64. Recheck Intel DMG. r579 passed 13 signed package jobs with 180 installs, 720 catalog denials and 568 dispatch denials. r580 passed documentation, policy and AgID inventory. The security run failed on Python dependencies (1 and 2 advisories per manifest) and private history review. Rust audit and Bandit medium/high counts were zero. Three r581 local PDF regressions passed with the prior local library. Verify the upgraded dependency and audit results on GitHub.
 
 The r580 independent review index matched 189 repository paths. A-04 and B-05 now include manifest, workflow and file-handling evidence candidates. No approval or exception was recorded. Rerun the exact-source index and review before any release decision. See docs/SECURITY_CREDENTIALS_AND_RISK.md. Keep reports private.
+
+## r582 · Tracked catalogs and explicit module rollback
+
+r582 adds Linux catalog sequence tracking, a read-only desktop comparison and an explicit signed downgrade procedure under the existing lifecycle lock. No PRs open at baseline. No main merge or release.
+
+r578 passed native portability 6/6 and installer qualification 7/7 including Intel DMG. r579 passed the 180-package matrix. r581 passed documentation including 8 PDFs with pypdf 7.4.2, trigger policy and the 195-file AgID index. Security failed with one advisory in each Python manifest and pending history review. Production CI skipped. r582 local matrix evidence tests 6/6 passed. Verify the native matrix, GUI, installer and expansion runs on GitHub before attributing results to r582.
+
+Protect local trust policy, installed packages, administrator state and task leases. Avoid stale sequences, ambiguous versions and interrupted replacement. State relies on a trusted local owner and directory. No automatic authorization, install or rollback. The matrix uses temporary keys and a distinct test ELF metadata section for its second version. It must return to the exact original bytes before dispatch. No operational promotion. Review the latest source-bound evidence and rerun expansion reconciliation after the shared broker change. See docs/RC_RECOVERY_CATALOG_R578.md.

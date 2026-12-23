@@ -7,6 +7,7 @@ on:
       - "rust/src/dynamic_plugins.rs"
       - "rust/src/bin/multi-backup-plugin-host.rs"
       - "rust/src/bin/multi-backup-plugin-catalog.rs"
+      - "rust/src/plugin_catalog.rs"
       - "rust/src/protected_config.rs"
       - "tests/test_signed_catalog_matrix.py"
       - "rust/src/signed_scheduler.rs"
