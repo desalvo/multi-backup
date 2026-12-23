@@ -111,7 +111,9 @@
         "docs/AGID_SECURE_DEVELOPMENT.md",
         ".github/workflows/r260-portability.yml",
         "tests/test_ci_cost_policy.py",
-        "docs/RC_R260.md"
+        "docs/RC_R260.md",
+        ".github/workflows/native-installers-r217.yml",
+        "docs/RC_MACOS_AFS_R572.md"
       ],
       "review": null
     },

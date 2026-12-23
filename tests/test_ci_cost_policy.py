@@ -164,7 +164,11 @@ class CostPolicyTests(unittest.TestCase):
         import subprocess
         import yaml
         steps = yaml.safe_load(self.read("r260-portability.yml"))["jobs"]["native"]["steps"]
-        mac, = [s for s in steps if s.get("if") == "runner.os == 'macOS'"]
+        setup, mac = [s for s in steps if s.get("if") == "runner.os == 'macOS'"]
+        self.assertEqual(setup["uses"], "actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00")
+        self.assertEqual(setup["with"], {"go-version": "1.27.4", "cache": False})
+        self.assertEqual(mac["env"]["GOTOOLCHAIN"], "local")
+        self.assertIn('test "$(go env GOVERSION)" = go1.27.4', mac["run"])
         self.assertEqual(mac["env"]["NATIVE_ARCH"], "${{ runner.arch }}")
         script = mac["run"]
         self.assertNotIn("brew ", script)
@@ -192,7 +196,7 @@ class CostPolicyTests(unittest.TestCase):
         if not shutil.which("awk"):
             self.skipTest("Requires awk")
         steps = yaml.safe_load(self.read("r260-portability.yml"))["jobs"]["native"]["steps"]
-        mac, = [s["run"] for s in steps if s.get("if") == "runner.os == 'macOS'"]
+        mac, = [s["run"] for s in steps if "run" in s and s.get("if") == "runner.os == 'macOS'"]
         program = mac.split('awk -v cmd="filippo.io/age/cmd/$tool" ', 1)[1].split("'")[1]
         for tool in ("age", "age-keygen"):
             cmd = "filippo.io/age/cmd/" + tool

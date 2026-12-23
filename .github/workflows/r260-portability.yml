@@ -31,10 +31,17 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends age
+      - name: Provision the same native Go toolchain as the macOS installer
+        if: runner.os == 'macOS'
+        uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00
+        with:
+          go-version: '1.27.4'
+          cache: false
       - name: Build only the pinned native age test tools on macOS
         if: runner.os == 'macOS'
         shell: bash
         env:
+          GOTOOLCHAIN: local
           NATIVE_ARCH: ${{ runner.arch }}
         run: |
           set -euo pipefail
@@ -45,6 +52,7 @@ jobs:
             *) exit 1 ;;
           esac
           test "$(uname -m)" = "$cpu"
+          test "$(go env GOVERSION)" = go1.27.4
           test "$(go env GOHOSTOS)" = darwin
           test "$(go env GOHOSTARCH)" = "$goarch"
           export GOWORK=off GOSUMDB=sum.golang.org CGO_ENABLED=0

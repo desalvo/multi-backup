@@ -4,11 +4,11 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [4c0f051335b6e863a450e41f3a0e4ccb5635affc](https://github.com/desalvo/multi-backup/commit/4c0f051335b6e863a450e41f3a0e4ccb5635affc).
+Baseline source commit: [1dac8f21618a66c13aa96b5fc2936dcc93d60e98](https://github.com/desalvo/multi-backup/commit/1dac8f21618a66c13aa96b5fc2936dcc93d60e98).
 
-r594 builds only age and age-keygen v1.4.0 for the two macOS portability jobs. It checks the native CPU, command paths and Go module records before exposing the binaries. The six-runner matrix and separate installer verification remain in place.
+r595 provisions the installer-pinned Go 1.27.4 toolchain for both native macOS portability jobs and checks version and target before building the two age commands. A regression test requires setup before use. No product or release scope change.
 
-r593 passed 34 PG16 and HTTPS cases, Rust core and server, OIDC, manuals, CI policy and AgID inventory. Both Linux and both Windows jobs passed. macOS was pending at inspection. Production CI was skipped. Verify all r594 native jobs on GitHub.
+r594 passed security with one RC-only MB-58 exception, AgID inventory, CI policy and manuals. Both Linux and both Windows jobs passed. Intel macOS failed before compilation because go was missing. The r593 Intel job passed after 611 seconds of Homebrew setup and its Apple Silicon job was cancelled before starting. Local r595 CI policy checks passed 15 tests each on Python 3.11 through 3.13. Check the r595 native matrix.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 

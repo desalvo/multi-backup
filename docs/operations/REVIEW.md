@@ -310,3 +310,9 @@ Il confronto Unix mantiene aperti directory e file e ne ricontrolla identità e 
 r594 builds only age and age-keygen v1.4.0 for the two macOS portability jobs. It checks the native CPU, command paths and Go module records before exposing the binaries. The six-runner matrix and separate installer verification remain in place.
 
 La r593 ha superato i 34 casi PostgreSQL e HTTPS, compresi i cinque rifiuti con conservazione di entrambe le copie. Lettura locale cifrata da 256 MiB a 1 MiB/s completata in 256,626 secondi con impronta verificata. La r594 compila soltanto i due comandi age per le prove macOS e controlla architettura e versione. Restano sei piattaforme e verifiche separate per gli installer. Il confronto su Windows rimane disabilitato.
+
+## r595 · RC
+
+r595 provisions the installer-pinned Go 1.27.4 toolchain for both native macOS portability jobs and checks version and target before building the two age commands. A regression test requires setup before use. No product or release scope change.
+
+La r595 predispone Go 1.27.4 su entrambi i runner macOS. La r594 aveva richiesto Go senza installarlo e il job Intel si è fermato prima della compilazione. Il test di regressione controlla ordine, versione e uso della toolchain locale. Le prove degli installer e le regole di rilascio rimangono invariate.
