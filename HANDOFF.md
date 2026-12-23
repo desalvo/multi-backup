@@ -4,11 +4,11 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [dd795affc965cb0515ffb8aa91fe0162cdc1f053](https://github.com/desalvo/multi-backup/commit/dd795affc965cb0515ffb8aa91fe0162cdc1f053).
+Baseline source commit: [241fe6e714a813638450a82753ae2b5641be0113](https://github.com/desalvo/multi-backup/commit/241fe6e714a813638450a82753ae2b5641be0113).
 
-r590 records closure of #58 after the r589 weekly review passed with one explicit RC acceptance. Recheck on 2026-12-30. It expires on 2027-01-06 at 00 UTC. Production still requires remediation.
+r591 fixes all six remaining multiple imports and runs the same Ruff checks in lightweight CI. The 42 affected roles revert to candidate pending fresh evidence. Expansion totals are 42 scoped, 72 preview and 42 candidate roles. No provider was removed.
 
-r589 passed security, AgID inventory, trigger policy and documentation. Full production CI was skipped. The r590 local suite passed 407 tests per Python version with four native Rust tests skipped per version. Check the new remote runs.
+r590 passed security, AgID inventory, Rust, libvirt, documentation, package lifecycle, CI policy and expansion reconciliation. The macOS ARM64 job was cancelled before a step ran. Its retry was queued at inspection. Production CI was skipped.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
@@ -28,7 +28,7 @@ r589 passed security, AgID inventory, trigger policy and documentation. Full pro
 ## Next steps / Prossimi passi
 
 - **MB-01** (in_progress) Extended comparison passed positive and negative PG/TLS fixtures. Measure long reads and review non-Unix file identity and ACLs.
-- **MB-02** (blocked) Follow up MB-58 on 2026-12-30. Requalify 42 roles when fixing six pinned source lint errors. Complete 18 independent AgID reviews, operational qualification and release gates.
+- **MB-02** (blocked) Requalify 42 roles on the new blobs. Recheck MB-58 on 2026-12-30 before expiry on 2027-01-06 UTC. Complete the independent reviews and release gates.
 - **MB-03** (done) Review and consolidate historical drafts. The parallel runtime was deliberately excluded and follow-up scope moved to MB-04.
 - **MB-04** (in_progress) Prioritize positive provider acceptance for the 90 experimental roles, worker isolation and remaining cluster safety gates. Revalidate or downgrade records before changing pinned source.
 

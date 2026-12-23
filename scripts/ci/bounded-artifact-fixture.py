@@ -1,6 +1,13 @@
 #!/usr/bin/env python3
 """Synthetic format fixtures; git and disk images use actual native tools."""
-import gzip, hashlib, io, json, os, subprocess, sys, tarfile
+import gzip
+import hashlib
+import io
+import json
+import os
+import subprocess
+import sys
+import tarfile
 from pathlib import Path
 kind=sys.argv[1]
 root=Path(sys.argv[2])

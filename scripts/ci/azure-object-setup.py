@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Independent official Azure SDK against genuine Azurite HTTPS."""
-import os,sys,json,datetime
+import os
+import sys
+import json
+import datetime
 from pathlib import Path
 from azure.storage.blob import BlobServiceClient,generate_container_sas,ContainerSasPermissions
 root=Path(sys.argv[1]);origin=sys.argv[2];account="mbtestaccount"

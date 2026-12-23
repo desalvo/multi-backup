@@ -286,3 +286,9 @@ IT — La pagina Plugin su Linux confronta in background le offerte firmate e co
 No user-visible change. The three CI test environments install the PDF and requirement parsers before discovery. The libvirt XML helper and evidence checks only separate import statements. Keep the existing XML rejection and native acceptance checks.
 
 Nessuna variazione per l’utente. I tre ambienti CI installano le dipendenze dei test PDF e degli audit prima della raccolta dei test. Nel componente XML libvirt e nei controlli delle evidenze cambiano solo le righe di importazione. Restano obbligatorie le verifiche XML e native.
+
+## r591 · RC
+
+r591 fixes all six remaining multiple imports and runs the same Ruff checks in lightweight CI. The 42 affected roles revert to candidate pending fresh evidence. Expansion totals are 42 scoped, 72 preview and 42 candidate roles. No provider was removed.
+
+Risolti i sei errori Ruff residui. La CI veloce controlla tutti i file Python. In attesa delle nuove prove, 42 ruoli di 18 provider tornano candidati. Le funzioni e i permessi restano invariati. Nessun rilascio autorizzato.

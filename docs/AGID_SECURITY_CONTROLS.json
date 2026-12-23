@@ -239,7 +239,14 @@
         "scripts/security-review-local.sh",
         "scripts/ci/check-review-history.sh",
         "tests/test_review_history.py",
-        "docs/SECURITY_CREDENTIALS_AND_RISK.md"
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        ".github/workflows/ci-policy-fast-r052.yml",
+        "rust/plugins/rados/src/rados_object_helper.py",
+        "scripts/ci/azure-object-setup.py",
+        "scripts/ci/bounded-artifact-fixture.py",
+        "scripts/ci/ftps-object-fixture.py",
+        "scripts/ci/https-object-fixture.py",
+        "scripts/ci/service-artifact-fixture.py"
       ],
       "review": null
     },

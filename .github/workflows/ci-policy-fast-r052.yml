@@ -3,6 +3,7 @@ on:
   push:
     branches: ["feature/**"]
     paths:
+      - '**/*.py'
       - 'scripts/ci/ceph-osd-crush-align.py'
       - 'tests/test_ceph_osd_crush_alignment.py'
       - 'scripts/ci/ceph-osd-node-align.py'
@@ -38,12 +39,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - name: Validate CI policy and YAML without Rust/containers
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m pip install --quiet 'PyYAML>=6,<7'
+          python3 -m pip install --quiet 'PyYAML>=6,<7' 'ruff>=0.9,<1'
+          ruff check --select E4,E9,F63,F7,F82 --extend-select E722 .
           python3 -m unittest discover -s tests -p test_ci_cost_policy.py -v
           python3 -m unittest discover -s tests -p test_expansion_shared_triggers.py -v
           python3 -m unittest discover -s tests -p test_ceph_osd_crush_alignment.py -v

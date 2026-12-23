@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Real TLS transport fixture; no mocked Rust HTTP calls."""
-import http.server,ssl,sys,hashlib,hmac
+import http.server
+import ssl
+import sys
+import hashlib
+import hmac
 from pathlib import Path
 root=Path(sys.argv[1])
 class Handler(http.server.BaseHTTPRequestHandler):

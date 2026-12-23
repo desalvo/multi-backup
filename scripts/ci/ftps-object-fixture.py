@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Actual explicit FTPS server with mandatory TLS control and data."""
-import sys,json
+import sys
+import json
 from pathlib import Path
 from pyftpdlib.authorizers import DummyAuthorizer
 from pyftpdlib.handlers import TLS_FTPHandler,FTPHandler

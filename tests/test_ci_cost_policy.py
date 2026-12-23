@@ -4,6 +4,21 @@ import unittest
 ROOT=Path(__file__).resolve().parents[1]/'.github'/'workflows'
 class CostPolicyTests(unittest.TestCase):
     def read(self,name): return (ROOT/name).read_text(encoding='utf-8')
+    def test_lightweight_lint_matches_production_on_all_python_changes(self):
+        import yaml
+        fast = yaml.safe_load(self.read("ci-policy-fast-r052.yml"))
+        push = fast.get("on", fast.get(True))["push"]
+        self.assertIn("**/*.py", push["paths"])
+        self.assertIn("feature/**", push["branches"])
+        self.assertEqual(fast["permissions"], {"contents": "read"})
+        prod = yaml.safe_load(self.read("ci.yml"))
+        def lint(job):
+            return [line.strip() for step in job["steps"] for line in step.get("run", "").splitlines()
+                    if line.strip().startswith("ruff check ")]
+        expected = ["ruff check --select E4,E9,F63,F7,F82 --extend-select E722 ."]
+        self.assertEqual(lint(prod["jobs"]["production-gate"]), expected)
+        self.assertEqual(lint(fast["jobs"]["ci-policy"]), expected)
+
     def test_full_ci_opt_in_and_required_minio(self):
         s=self.read('ci.yml')
         self.assertIn('types: [ready_for_review, labeled]',s)

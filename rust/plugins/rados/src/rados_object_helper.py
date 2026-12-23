@@ -1,6 +1,8 @@
 # Embedded official Python librados helper. stdin header + bounded payload,
 # stdout receipt + optional bytes. No shell, external command or key argv.
-import hashlib,json,sys
+import hashlib
+import json
+import sys
 import rados
 def require(ok):
     if not ok: raise ValueError("identity or content refused")

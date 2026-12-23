@@ -25,86 +25,12 @@
       "qualification": "Azurite then Azure real account; conditional create, version and immutable policies",
       "tranche": 1,
       "role_status": {
-        "b-in": "ready_scoped",
-        "b-out": "ready_scoped",
-        "r-in": "ready_scoped",
-        "r-out": "ready_scoped"
+        "b-in": "candidate",
+        "b-out": "candidate",
+        "r-in": "candidate",
+        "r-out": "candidate"
       },
-      "evidence": "Linux x86_64 · native_provider 51205758103/158159672424 · hardened_server 51205758103/158159672424.",
-      "scoped_readiness": {
-        "schema": 1,
-        "scope": "linux_x86_64_local_admin_signed_task",
-        "roles": [
-          "b-in",
-          "b-out",
-          "r-in",
-          "r-out"
-        ],
-        "source_commit": "51b67da5c84618bf4e8923219c000083824310ca",
-        "runs": [
-          {
-            "kind": "native_provider",
-            "run_id": 51205758103,
-            "job_id": 158159672424,
-            "conclusion": "success",
-            "log_marker": "PASS genuine Azurite HTTPS implementation all four roles, independent Azure SDK readback and concurrent no-overwrite; emulator not Azure cloud",
-            "evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-            "run_attempt": 1,
-            "workflow": ".github/workflows/azure-object-live.yml"
-          },
-          {
-            "kind": "hardened_server",
-            "run_id": 51205758103,
-            "job_id": 158159672424,
-            "conclusion": "success",
-            "log_markers": [
-              "PASS hardened signed server route azure-blob b-in",
-              "PASS hardened signed server route azure-blob b-out",
-              "PASS hardened signed server route azure-blob r-in",
-              "PASS hardened signed server route azure-blob r-out"
-            ],
-            "evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-            "run_attempt": 1,
-            "workflow": ".github/workflows/azure-object-live.yml"
-          }
-        ],
-        "scope_it": "Linux x86_64, task amministrativi locali firmati. Azurite HTTPS locale, SAS scoped senza delete, ETag, 8/16 MiB, create-only e riscontro SDK Azure indipendente. Azure cloud reale, immutabilità WORM e versioning non qualificati. Scheduler, delega, altri OS e RC non qualificati.",
-        "scope_en": "Linux x86_64 local administrative signed tasks. Local Azurite HTTPS, scoped no-delete SAS, ETag, 8/16 MiB, create-only and independent Azure SDK readback. Real Azure cloud, WORM and versioning unqualified. Scheduler, delegation, other OS and RC unqualified.",
-        "source_blobs": {
-          ".github/workflows/azure-object-live.yml": "8cc6609155b51abdbd64e8bde0148491f0f90f09",
-          "rust-server/Cargo.lock": "ce21d0c57fd70adba8bd8d6af232875459ab1227",
-          "rust-server/Cargo.toml": "63c76575cfa4be9c61f118d18b1c9dc0b241f182",
-          "rust-server/public/app.js": "91b508ccd5dc870937a34f8a52ad661d8cfb6528",
-          "rust-server/src/dynamic_inventory.rs": "ca721f5880b91fdae0e4e83e9b09ffd276974339",
-          "rust-server/src/main.rs": "82db91b0e2626cb9e05130229184f2f45406dc88",
-          "rust-server/src/security.rs": "47bf332105a4723149cb38a93671f1e7a1c64885",
-          "rust/Cargo.lock": "e2abbe82e2805ee53dd8d410982ee0aed7a476d9",
-          "rust/Cargo.toml": "a4a21697b1526d13bda23dfe7af7619d9538b65e",
-          "rust/plugins/azure-blob/Cargo.toml": "23ca31ad00536eb08676f5cb24f14c123b9c6ec6",
-          "rust/plugins/azure-blob/src/lib.rs": "534df79965c14377b8404328deadd3902121f593",
-          "rust/plugins/object-cloud-common/adapter.rs": "994bd536ba6c7442c6daff94e9660f84caea5cc6",
-          "rust/src/age_format.rs": "af1de598fd819204182f227ae69bebb5a26bca2b",
-          "rust/src/age_runtime.rs": "fc8c117b7af609695ff72e056d18848f299f60d3",
-          "rust/src/archive.rs": "a8335f3f8eb2b81c3beaa717df5a07e43f58e14d",
-          "rust/src/bin/multi-backup-native.rs": "2816cce04969ca4711ba6a784da6ebeb6b694b94",
-          "rust/src/bin/multi-backup-plugin-host.rs": "a638d56549b9a9a0c4e392f399c441fd2fc7be08",
-          "rust/src/chunk_store.rs": "897a277715a63dba538235bb97037903318f22bf",
-          "rust/src/cloud_drive.rs": "6513015c7e7d28d6a3b69262c63ea5a14921e060",
-          "rust/src/dynamic_plugins.rs": "a5207acbfeda5bf3bb40004228b43140b61ff6de",
-          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
-          "rust/src/execution_policy.rs": "a06345a571f2a984d720afab6d3b889c6f6e4f90",
-          "rust/src/https_object.rs": "24aa559b4944395d433b3b381837f2141f9e7a97",
-          "rust/src/lib.rs": "c121d5ecba5a71e439cfb5cc995ea45b5fa66e63",
-          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
-          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
-          "scripts/ci/azure-object-live.sh": "d42f02af79931f8bd32f1ffd18a0558a386dee1d",
-          "scripts/ci/azure-object-setup.py": "215e7226335ce6ca6470a4b50df2f7bd5797de80",
-          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
-          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
-          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
-          "scripts/ci/signed-task-fixture.sh": "434374aaa00f9d3998e6b3cfb0801ab249376839"
-        }
-      }
+      "evidence": "r591: waiting for new source-bound acceptance after import-only changes. Prior evidence remains on 241fe6e."
     },
     {
       "id": "gcs",
@@ -452,88 +378,13 @@
       "qualification": "FTPS mandatory by default; plaintext FTP isolated opt-in; verify server exclusive semantics, never assume RNTO is no-clobber",
       "tranche": 1,
       "role_status": {
-        "b-in": "ready_scoped",
-        "b-out": "ready_scoped",
-        "r-in": "ready_scoped",
-        "r-out": "ready_scoped"
+        "b-in": "candidate",
+        "b-out": "candidate",
+        "r-in": "candidate",
+        "r-out": "candidate"
       },
       "implementation_scope": "Native FTP protocol through system curl, explicit/implicit FTPS only, mandatory control/data TLS, no downgrade, pinned exact object bytes/SHA, ciphertext age; write and plaintext FTP remain pending. Explicit TLS STOU server-assigned unique name with strict preliminary response, separate authenticated readback, no STOR or RNTO, bounded 8/16 MiB. Implicit writes pending.",
-      "evidence": "Linux x86_64 · native_provider 51205757594/158159671368 · hardened_server 51205757594/158159671368.",
-      "scoped_readiness": {
-        "schema": 1,
-        "scope": "linux_x86_64_local_admin_signed_task",
-        "roles": [
-          "b-in",
-          "b-out",
-          "r-in",
-          "r-out"
-        ],
-        "source_commit": "51b67da5c84618bf4e8923219c000083824310ca",
-        "runs": [
-          {
-            "kind": "native_provider",
-            "run_id": 51205757594,
-            "job_id": 158159671368,
-            "conclusion": "success",
-            "log_marker": "PASS genuine explicit FTPS all four roles with STOU server-assigned distinct concurrent names, sentinel preserved and independent readback",
-            "evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-            "run_attempt": 1,
-            "workflow": ".github/workflows/ftps-object-live.yml"
-          },
-          {
-            "kind": "hardened_server",
-            "run_id": 51205757594,
-            "job_id": 158159671368,
-            "conclusion": "success",
-            "log_markers": [
-              "PASS hardened signed server route ftp-ftps b-in",
-              "PASS hardened signed server route ftp-ftps b-out",
-              "PASS hardened signed server route ftp-ftps r-in",
-              "PASS hardened signed server route ftp-ftps r-out"
-            ],
-            "evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-            "run_attempt": 1,
-            "workflow": ".github/workflows/ftps-object-live.yml"
-          }
-        ],
-        "scope_it": "Linux x86_64, task amministrativi locali firmati. FTPS esplicito, TLS controllo/dati, oggetto esatto, STOU con nome unico assegnato dal server; nessuna STOR/RNTO, FTP in chiaro o FTPS implicito qualificati. Scheduler, delega, altri OS e RC non qualificati.",
-        "scope_en": "Linux x86_64 local administrative signed tasks. Explicit FTPS, control/data TLS, exact object, server-assigned unique STOU; no STOR/RNTO, plaintext FTP or implicit FTPS qualification. Scheduler, delegation, other OS and RC unqualified.",
-        "source_blobs": {
-          ".github/workflows/ftps-object-live.yml": "e93850b41e6d20e9a68dc53ce30fc3b05bc84cbc",
-          "rust-server/Cargo.lock": "ce21d0c57fd70adba8bd8d6af232875459ab1227",
-          "rust-server/Cargo.toml": "63c76575cfa4be9c61f118d18b1c9dc0b241f182",
-          "rust-server/public/app.js": "91b508ccd5dc870937a34f8a52ad661d8cfb6528",
-          "rust-server/src/dynamic_inventory.rs": "ca721f5880b91fdae0e4e83e9b09ffd276974339",
-          "rust-server/src/main.rs": "82db91b0e2626cb9e05130229184f2f45406dc88",
-          "rust-server/src/security.rs": "47bf332105a4723149cb38a93671f1e7a1c64885",
-          "rust/Cargo.lock": "e2abbe82e2805ee53dd8d410982ee0aed7a476d9",
-          "rust/Cargo.toml": "a4a21697b1526d13bda23dfe7af7619d9538b65e",
-          "rust/plugins/ftp-ftps/Cargo.toml": "59e3880df68a468fd29199338f1dbe48262f7bc6",
-          "rust/plugins/ftp-ftps/src/adapter.rs": "321b919d3664e1295c211de787377f49a0ade0f0",
-          "rust/plugins/ftp-ftps/src/lib.rs": "e6132e690da8d044df7e71061eecb72c018f06c9",
-          "rust/plugins/ftp-ftps/src/unique.rs": "618c65a57b51ffba625e71d547667473a1fd3ee8",
-          "rust/src/age_format.rs": "af1de598fd819204182f227ae69bebb5a26bca2b",
-          "rust/src/age_runtime.rs": "fc8c117b7af609695ff72e056d18848f299f60d3",
-          "rust/src/archive.rs": "a8335f3f8eb2b81c3beaa717df5a07e43f58e14d",
-          "rust/src/bin/multi-backup-native.rs": "2816cce04969ca4711ba6a784da6ebeb6b694b94",
-          "rust/src/bin/multi-backup-plugin-host.rs": "a638d56549b9a9a0c4e392f399c441fd2fc7be08",
-          "rust/src/chunk_store.rs": "897a277715a63dba538235bb97037903318f22bf",
-          "rust/src/cloud_drive.rs": "6513015c7e7d28d6a3b69262c63ea5a14921e060",
-          "rust/src/dynamic_plugins.rs": "a5207acbfeda5bf3bb40004228b43140b61ff6de",
-          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
-          "rust/src/execution_policy.rs": "a06345a571f2a984d720afab6d3b889c6f6e4f90",
-          "rust/src/https_object.rs": "24aa559b4944395d433b3b381837f2141f9e7a97",
-          "rust/src/lib.rs": "c121d5ecba5a71e439cfb5cc995ea45b5fa66e63",
-          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
-          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
-          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
-          "scripts/ci/ftps-object-fixture.py": "2210082c146f9328695e8017d6cb3b07c9c093a0",
-          "scripts/ci/ftps-object-live.sh": "b10d3d3029b341c0325e1feb02d12927d297c8dc",
-          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
-          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
-          "scripts/ci/signed-task-fixture.sh": "434374aaa00f9d3998e6b3cfb0801ab249376839"
-        }
-      }
+      "evidence": "r591: waiting for new source-bound acceptance after import-only changes. Prior evidence remains on 241fe6e."
     },
     {
       "id": "rsync",
@@ -642,80 +493,10 @@
       "qualification": "HTTPS exact source, SHA and length; no generic write",
       "tranche": 1,
       "role_status": {
-        "b-in": "ready_scoped",
-        "r-in": "ready_scoped"
+        "b-in": "candidate",
+        "r-in": "candidate"
       },
-      "evidence": "Linux x86_64 · native_provider 51205757401/158159670308 · hardened_server 51205757401/158159670308.",
-      "scoped_readiness": {
-        "schema": 1,
-        "scope": "linux_x86_64_local_admin_signed_task",
-        "roles": [
-          "b-in",
-          "r-in"
-        ],
-        "source_commit": "51b67da5c84618bf4e8923219c000083824310ca",
-        "runs": [
-          {
-            "kind": "native_provider",
-            "run_id": 51205757401,
-            "job_id": 158159670308,
-            "conclusion": "success",
-            "log_marker": "PASS authenticated HTTPS 12 MiB streaming B-In/R-In, real TLS, ETag, wrong key/hash, no redirects/partial/overwrite",
-            "evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-            "run_attempt": 1,
-            "workflow": ".github/workflows/https-object-live.yml"
-          },
-          {
-            "kind": "hardened_server",
-            "run_id": 51205757401,
-            "job_id": 158159670308,
-            "conclusion": "success",
-            "log_markers": [
-              "PASS hardened signed server route http b-in",
-              "PASS hardened signed server route http r-in"
-            ],
-            "evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-            "run_attempt": 1,
-            "workflow": ".github/workflows/https-object-live.yml"
-          }
-        ],
-        "scope_it": "Linux x86_64, task amministrativi locali firmati. HTTP HTTPS esatto con TLS, ETag/SHA, B-In/R-In 12 MiB collaudati; solo file, nessuna scrittura remota. Scheduler, delega, altri OS e RC non qualificati.",
-        "scope_en": "Linux x86_64 local administrative signed tasks. Exact TLS HTTPS, ETag/SHA, B-In/R-In 12 MiB tested; exact object only, no remote writes. Scheduler, delegation, other OS and RC unqualified.",
-        "source_blobs": {
-          ".github/workflows/https-object-live.yml": "cce0c44301463d11cb2c9edeac7a9045ba6a0699",
-          "rust-server/Cargo.lock": "ce21d0c57fd70adba8bd8d6af232875459ab1227",
-          "rust-server/Cargo.toml": "63c76575cfa4be9c61f118d18b1c9dc0b241f182",
-          "rust-server/public/app.js": "91b508ccd5dc870937a34f8a52ad661d8cfb6528",
-          "rust-server/src/dynamic_inventory.rs": "ca721f5880b91fdae0e4e83e9b09ffd276974339",
-          "rust-server/src/main.rs": "82db91b0e2626cb9e05130229184f2f45406dc88",
-          "rust-server/src/security.rs": "47bf332105a4723149cb38a93671f1e7a1c64885",
-          "rust/Cargo.lock": "e2abbe82e2805ee53dd8d410982ee0aed7a476d9",
-          "rust/Cargo.toml": "a4a21697b1526d13bda23dfe7af7619d9538b65e",
-          "rust/plugins/http/Cargo.toml": "858870a913a6fa92f8c0cb510361817a53ff8015",
-          "rust/plugins/http/src/adapter.rs": "8e41ca69af2317f3a43cf4da4ebc194ee098f646",
-          "rust/plugins/http/src/lib.rs": "bba88bb70c5c3d0e81d55c181e2a09bc7361a4b9",
-          "rust/src/age_format.rs": "af1de598fd819204182f227ae69bebb5a26bca2b",
-          "rust/src/age_runtime.rs": "fc8c117b7af609695ff72e056d18848f299f60d3",
-          "rust/src/archive.rs": "a8335f3f8eb2b81c3beaa717df5a07e43f58e14d",
-          "rust/src/bin/multi-backup-native.rs": "2816cce04969ca4711ba6a784da6ebeb6b694b94",
-          "rust/src/bin/multi-backup-plugin-host.rs": "a638d56549b9a9a0c4e392f399c441fd2fc7be08",
-          "rust/src/chunk_store.rs": "897a277715a63dba538235bb97037903318f22bf",
-          "rust/src/cloud_drive.rs": "6513015c7e7d28d6a3b69262c63ea5a14921e060",
-          "rust/src/dynamic_plugins.rs": "a5207acbfeda5bf3bb40004228b43140b61ff6de",
-          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
-          "rust/src/execution_policy.rs": "a06345a571f2a984d720afab6d3b889c6f6e4f90",
-          "rust/src/https_object.rs": "24aa559b4944395d433b3b381837f2141f9e7a97",
-          "rust/src/lib.rs": "c121d5ecba5a71e439cfb5cc995ea45b5fa66e63",
-          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
-          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
-          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
-          "scripts/ci/https-object-fixture.py": "9fead2482d518cfc2e6ffe303d56c8c4ec56a70d",
-          "scripts/ci/https-object-live.sh": "a1fa63c3b472737ac0af82368342b9b924904af1",
-          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
-          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
-          "scripts/ci/signed-task-fixture.sh": "434374aaa00f9d3998e6b3cfb0801ab249376839"
-        }
-      }
+      "evidence": "r591: waiting for new source-bound acceptance after import-only changes. Prior evidence remains on 241fe6e."
     },
     {
       "id": "box",
@@ -1734,92 +1515,13 @@
       "qualification": "cephx minimal pool namespace scopes, exclusive create; real multi-node Ceph",
       "tranche": 1,
       "role_status": {
-        "b-in": "ready_scoped",
-        "b-out": "ready_scoped",
-        "r-in": "ready_scoped",
-        "r-out": "ready_scoped"
+        "b-in": "candidate",
+        "b-out": "candidate",
+        "r-in": "candidate",
+        "r-out": "candidate"
       },
       "implementation_scope": "Native librados via pinned embedded Python helper, CephX msgr2 secure, exact FSID/pool ID/namespace/nonadmin principal, atomic exclusive create+write_full; 8/16 MiB, no network pacing, metadata or real field evidence yet.",
-      "evidence": "Linux x86_64 · native_provider 51207999387/158167258142 · hardened_server 51207999387/158167258142.",
-      "scoped_readiness": {
-        "schema": 1,
-        "scope": "linux_x86_64_local_admin_signed_task",
-        "roles": [
-          "b-in",
-          "b-out",
-          "r-in",
-          "r-out"
-        ],
-        "source_commit": "51b67da5c84618bf4e8923219c000083824310ca",
-        "runs": [
-          {
-            "kind": "native_provider",
-            "run_id": 51207999387,
-            "job_id": 158167258142,
-            "conclusion": "success",
-            "log_marker": "PASS native RADOS four roles: exact object version, non-admin scoped CephX, atomic exclusive race and independent content",
-            "evidence_head_sha": "31eb8a8c17da947b9d49eee940967ce5ef64ff72",
-            "run_attempt": 1,
-            "workflow": ".github/workflows/ceph-rgw-s3-real-r049.yml"
-          },
-          {
-            "kind": "hardened_server",
-            "run_id": 51207999387,
-            "job_id": 158167258142,
-            "conclusion": "success",
-            "log_markers": [
-              "PASS hardened signed server route rados b-in",
-              "PASS hardened signed server route rados b-out",
-              "PASS hardened signed server route rados r-in",
-              "PASS hardened signed server route rados r-out"
-            ],
-            "evidence_head_sha": "31eb8a8c17da947b9d49eee940967ce5ef64ff72",
-            "run_attempt": 1,
-            "workflow": ".github/workflows/ceph-rgw-s3-real-r049.yml"
-          }
-        ],
-        "scope_it": "Linux x86_64, task amministrativi locali firmati, librados Tentacle 20.2.5 su Noble, CephX aes256k e msgr2 secure, FSID/pool ID/namespace e identità non-admin fissati; oggetto singolo 8/16 MiB, versione/SHA, create-only e rilettura indipendente. Tre MON/OSD su worker kind virtuali, non HA fisica. Niente delete, overwrite, omap/xattr, pacing, scheduler, delega, altri OS o RC.",
-        "scope_en": "Linux x86_64 local administrative signed tasks, Tentacle 20.2.5 librados on Noble, aes256k CephX and secure msgr2, exact FSID/pool ID/namespace and non-admin identity; one 8/16 MiB object, version/SHA, create-only and independent readback. Three MON/OSD virtual kind workers, not physical HA. No delete, overwrite, omap/xattrs, pacing, scheduler, delegation, other OS or RC.",
-        "source_blobs": {
-          ".github/workflows/ceph-rgw-s3-real-r049.yml": "14c628c8d2f16d96c1b2ba52da178d04612b699e",
-          "rust-server/Cargo.lock": "ce21d0c57fd70adba8bd8d6af232875459ab1227",
-          "rust-server/Cargo.toml": "63c76575cfa4be9c61f118d18b1c9dc0b241f182",
-          "rust-server/public/app.js": "91b508ccd5dc870937a34f8a52ad661d8cfb6528",
-          "rust-server/src/dynamic_inventory.rs": "ca721f5880b91fdae0e4e83e9b09ffd276974339",
-          "rust-server/src/main.rs": "82db91b0e2626cb9e05130229184f2f45406dc88",
-          "rust-server/src/security.rs": "47bf332105a4723149cb38a93671f1e7a1c64885",
-          "rust/Cargo.lock": "e2abbe82e2805ee53dd8d410982ee0aed7a476d9",
-          "rust/Cargo.toml": "a4a21697b1526d13bda23dfe7af7619d9538b65e",
-          "rust/plugins/rados/Cargo.toml": "bb152a2c9520bb37d1e00206c05cd8238e4ac714",
-          "rust/plugins/rados/src/adapter.rs": "dc8a16f0fd5f33db4e70e4273e7cc7e2350119ae",
-          "rust/plugins/rados/src/lib.rs": "7d2d25f383544ce5037b88030d626212f1fd5098",
-          "rust/plugins/rados/src/rados_object_helper.py": "1cade6e064789219b4280a2e666f4e0b8d1e836c",
-          "rust/src/age_format.rs": "af1de598fd819204182f227ae69bebb5a26bca2b",
-          "rust/src/age_runtime.rs": "fc8c117b7af609695ff72e056d18848f299f60d3",
-          "rust/src/archive.rs": "a8335f3f8eb2b81c3beaa717df5a07e43f58e14d",
-          "rust/src/bin/multi-backup-native.rs": "2816cce04969ca4711ba6a784da6ebeb6b694b94",
-          "rust/src/bin/multi-backup-plugin-host.rs": "a638d56549b9a9a0c4e392f399c441fd2fc7be08",
-          "rust/src/chunk_store.rs": "897a277715a63dba538235bb97037903318f22bf",
-          "rust/src/cloud_drive.rs": "6513015c7e7d28d6a3b69262c63ea5a14921e060",
-          "rust/src/dynamic_plugins.rs": "a5207acbfeda5bf3bb40004228b43140b61ff6de",
-          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
-          "rust/src/execution_policy.rs": "a06345a571f2a984d720afab6d3b889c6f6e4f90",
-          "rust/src/https_object.rs": "24aa559b4944395d433b3b381837f2141f9e7a97",
-          "rust/src/lib.rs": "c121d5ecba5a71e439cfb5cc995ea45b5fa66e63",
-          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
-          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
-          "scripts/ci/ceph-assert-cluster.py": "93baa436a23268793459e16a23a51f78c701d4ef",
-          "scripts/ci/ceph-osd-crush-align.py": "c58299b3744cdab040bcaeb55c8425eac65cac70",
-          "scripts/ci/ceph-osd-node-align.py": "d905129b97fbe9c34cd572c081e82c926741b6cd",
-          "scripts/ci/ceph-rgw-kind-cluster.sh": "e7ca470d714e3cdb4002266bd5b5b9c37539cc5d",
-          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
-          "scripts/ci/rados-object-client.sh": "e68194989624014e4fae44e2880f399ff35763ed",
-          "scripts/ci/rados-object-field.sh": "e15569bb7c241629e27e5d18e4b7bec674ffa40d",
-          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
-          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
-          "scripts/ci/signed-task-fixture.sh": "434374aaa00f9d3998e6b3cfb0801ab249376839"
-        }
-      }
+      "evidence": "r591: waiting for new source-bound acceptance after import-only changes. Prior evidence remains on 241fe6e."
     },
     {
       "id": "beegfs",
@@ -2576,72 +2278,11 @@
       "qualification": "native full/diff/log backup and restore, Linux/Windows",
       "tranche": 2,
       "role_status": {
-        "b-in": "preview",
-        "r-out": "preview"
+        "b-in": "candidate",
+        "r-out": "candidate"
       },
       "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .bak artifact, <=8 MiB, independent SHA/length, bounded structural inspection, nonswappable RAM, age and create-only file handoff: private operator-produced SQL Server MTF .bak, signature only, no RESTORE VERIFYONLY, full/diff/log chain or live instance. No real service qualification.",
-      "evidence": "Preview · signed_artifact_handoff · 51205758246/158159673093 · Linux 51205757867/158159673246.",
-      "preview_evidence": {
-        "schema": 1,
-        "scope": "experimental_bounded_not_production",
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "source_commit": "51b67da5c84618bf4e8923219c000083824310ca",
-        "basis": "signed_artifact_handoff",
-        "run_id": 51205758246,
-        "job_id": 158159673093,
-        "conclusion": "success",
-        "matrix_run_id": 51205757867,
-        "matrix_linux_job_id": 158159673246,
-        "markers": [
-          "PASS mssql bounded artifact handoff, independent bytes, negative cases and protected routes; no live service qualification",
-          "PASS hardened signed server route mssql b-in",
-          "PASS hardened signed server route mssql r-out"
-        ],
-        "limitations": "Exact signed bounded synthetic artifact roundtrip and protected admin routes. Structural validation only; no live service restore.",
-        "source_blobs": {
-          ".github/workflows/dynamic-plugins-v1.yml": "d4d1a1984f8a2c89a0c36a9adc1a2f81b4d6d64c",
-          ".github/workflows/provider-expansion-r381.yml": "1d951aa9a156926737dd5034648e0f64d52f44c1",
-          ".github/workflows/virtual-storage-r423.yml": "23c7935d960b9857ade71202d616f32ad884aa0d",
-          "rust-server/Cargo.lock": "ce21d0c57fd70adba8bd8d6af232875459ab1227",
-          "rust-server/Cargo.toml": "63c76575cfa4be9c61f118d18b1c9dc0b241f182",
-          "rust-server/src/dynamic_inventory.rs": "ca721f5880b91fdae0e4e83e9b09ffd276974339",
-          "rust-server/src/main.rs": "82db91b0e2626cb9e05130229184f2f45406dc88",
-          "rust-server/src/security.rs": "47bf332105a4723149cb38a93671f1e7a1c64885",
-          "rust/Cargo.lock": "e2abbe82e2805ee53dd8d410982ee0aed7a476d9",
-          "rust/Cargo.toml": "a4a21697b1526d13bda23dfe7af7619d9538b65e",
-          "rust/plugins/database-snapshot-common/linux.rs": "06d6185219c79ff0956fa6e314e57019e94dcb0c",
-          "rust/plugins/forge-archive-common/adapter.rs": "fbc900a72668b97c4b66cf7fe28b174b638c29cf",
-          "rust/plugins/mssql/Cargo.toml": "f0057f28504f2011d7bf964c92ae09aff803e405",
-          "rust/plugins/mssql/src/lib.rs": "a83756b7b69282b576717c28abc13c1545531742",
-          "rust/plugins/service-artifact-common/format.rs": "63ca775b2a7364b3c6ecc0faddc1c1838e1c2f85",
-          "rust/src/age_format.rs": "af1de598fd819204182f227ae69bebb5a26bca2b",
-          "rust/src/age_runtime.rs": "fc8c117b7af609695ff72e056d18848f299f60d3",
-          "rust/src/archive.rs": "a8335f3f8eb2b81c3beaa717df5a07e43f58e14d",
-          "rust/src/bin/multi-backup-native.rs": "2816cce04969ca4711ba6a784da6ebeb6b694b94",
-          "rust/src/bin/multi-backup-plugin-host.rs": "a638d56549b9a9a0c4e392f399c441fd2fc7be08",
-          "rust/src/chunk_store.rs": "897a277715a63dba538235bb97037903318f22bf",
-          "rust/src/cloud_drive.rs": "6513015c7e7d28d6a3b69262c63ea5a14921e060",
-          "rust/src/dynamic_plugins.rs": "a5207acbfeda5bf3bb40004228b43140b61ff6de",
-          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
-          "rust/src/execution_policy.rs": "a06345a571f2a984d720afab6d3b889c6f6e4f90",
-          "rust/src/https_object.rs": "24aa559b4944395d433b3b381837f2141f9e7a97",
-          "rust/src/lib.rs": "c121d5ecba5a71e439cfb5cc995ea45b5fa66e63",
-          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
-          "scripts/ci/service-artifact-fixture.py": "a5f64e0b21f9faa2fc4e0bbdb71eab463293b766",
-          "scripts/ci/service-artifact-live.sh": "99a1f2016ff3d009d2b9f0a3b9b2c9f6170367b6",
-          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
-          "scripts/ci/signed-task-fixture.sh": "434374aaa00f9d3998e6b3cfb0801ab249376839"
-        },
-        "evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-        "run_attempt": 1,
-        "workflow": ".github/workflows/provider-expansion-r381.yml",
-        "matrix_evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-        "matrix_run_attempt": 1,
-        "matrix_workflow": ".github/workflows/virtual-storage-r423.yml"
-      }
+      "evidence": "r591: waiting for new source-bound acceptance after import-only changes. Prior evidence remains on 241fe6e."
     },
     {
       "id": "sqlite",
@@ -2826,72 +2467,11 @@
       "qualification": "native snapshots and repository permissions; isolated restore",
       "tranche": 3,
       "role_status": {
-        "b-in": "preview",
-        "r-out": "preview"
+        "b-in": "candidate",
+        "r-out": "candidate"
       },
       "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: quiesced filesystem snapshot repository TAR: index.latest, index-N, indices tree; no repository creation or live restore. No full service qualification.",
-      "evidence": "Preview · signed_artifact_handoff · 51205758128/158159672758 · Linux 51205757867/158159673246.",
-      "preview_evidence": {
-        "schema": 1,
-        "scope": "experimental_bounded_not_production",
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "source_commit": "51b67da5c84618bf4e8923219c000083824310ca",
-        "basis": "signed_artifact_handoff",
-        "run_id": 51205758128,
-        "job_id": 158159672758,
-        "conclusion": "success",
-        "matrix_run_id": 51205757867,
-        "matrix_linux_job_id": 158159673246,
-        "markers": [
-          "PASS opensearch bounded artifact handoff, independent bytes, negative cases and protected routes; no live service qualification",
-          "PASS hardened signed server route opensearch b-in",
-          "PASS hardened signed server route opensearch r-out"
-        ],
-        "limitations": "Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.",
-        "source_blobs": {
-          ".github/workflows/bounded-artifact-live.yml": "c93b95934832b5665d766e6ae5cac8cb3d158e9b",
-          ".github/workflows/dynamic-plugins-v1.yml": "d4d1a1984f8a2c89a0c36a9adc1a2f81b4d6d64c",
-          ".github/workflows/virtual-storage-r423.yml": "23c7935d960b9857ade71202d616f32ad884aa0d",
-          "rust-server/Cargo.lock": "ce21d0c57fd70adba8bd8d6af232875459ab1227",
-          "rust-server/Cargo.toml": "63c76575cfa4be9c61f118d18b1c9dc0b241f182",
-          "rust-server/src/dynamic_inventory.rs": "ca721f5880b91fdae0e4e83e9b09ffd276974339",
-          "rust-server/src/main.rs": "82db91b0e2626cb9e05130229184f2f45406dc88",
-          "rust-server/src/security.rs": "47bf332105a4723149cb38a93671f1e7a1c64885",
-          "rust/Cargo.lock": "e2abbe82e2805ee53dd8d410982ee0aed7a476d9",
-          "rust/Cargo.toml": "a4a21697b1526d13bda23dfe7af7619d9538b65e",
-          "rust/plugins/bounded-artifact-common/format.rs": "58e0519239d6a6a8d07569d2ed89f9928da5f2ea",
-          "rust/plugins/database-snapshot-common/linux.rs": "06d6185219c79ff0956fa6e314e57019e94dcb0c",
-          "rust/plugins/forge-archive-common/adapter.rs": "fbc900a72668b97c4b66cf7fe28b174b638c29cf",
-          "rust/plugins/opensearch/Cargo.toml": "0dfa240b9d03c6f0a0b063a34daa81b96e7ad193",
-          "rust/plugins/opensearch/src/lib.rs": "5aa2f5a028b812fd7cd9e9e533d4a7ee87c1138c",
-          "rust/src/age_format.rs": "af1de598fd819204182f227ae69bebb5a26bca2b",
-          "rust/src/age_runtime.rs": "fc8c117b7af609695ff72e056d18848f299f60d3",
-          "rust/src/archive.rs": "a8335f3f8eb2b81c3beaa717df5a07e43f58e14d",
-          "rust/src/bin/multi-backup-native.rs": "2816cce04969ca4711ba6a784da6ebeb6b694b94",
-          "rust/src/bin/multi-backup-plugin-host.rs": "a638d56549b9a9a0c4e392f399c441fd2fc7be08",
-          "rust/src/chunk_store.rs": "897a277715a63dba538235bb97037903318f22bf",
-          "rust/src/cloud_drive.rs": "6513015c7e7d28d6a3b69262c63ea5a14921e060",
-          "rust/src/dynamic_plugins.rs": "a5207acbfeda5bf3bb40004228b43140b61ff6de",
-          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
-          "rust/src/execution_policy.rs": "a06345a571f2a984d720afab6d3b889c6f6e4f90",
-          "rust/src/https_object.rs": "24aa559b4944395d433b3b381837f2141f9e7a97",
-          "rust/src/lib.rs": "c121d5ecba5a71e439cfb5cc995ea45b5fa66e63",
-          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
-          "scripts/ci/bounded-artifact-fixture.py": "de80ddb360c437097e0aa53b2b6f124efc3a5a4e",
-          "scripts/ci/bounded-artifact-live.sh": "b07cb50a003658a30543e2524526893c82c2925a",
-          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
-          "scripts/ci/signed-task-fixture.sh": "434374aaa00f9d3998e6b3cfb0801ab249376839"
-        },
-        "evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-        "run_attempt": 1,
-        "workflow": ".github/workflows/bounded-artifact-live.yml",
-        "matrix_evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-        "matrix_run_attempt": 1,
-        "matrix_workflow": ".github/workflows/virtual-storage-r423.yml"
-      }
+      "evidence": "r591: waiting for new source-bound acceptance after import-only changes. Prior evidence remains on 241fe6e."
     },
     {
       "id": "cassandra",
@@ -2905,72 +2485,11 @@
       "qualification": "sstable snapshots, schema and topology",
       "tranche": 3,
       "role_status": {
-        "b-in": "preview",
-        "r-out": "preview"
+        "b-in": "candidate",
+        "r-out": "candidate"
       },
       "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: single-table SSTable TAR with schema.cql and paired Data.db/Statistics.db; no SSTable contents or topology verification. No full service qualification.",
-      "evidence": "Preview · signed_artifact_handoff · 51205758128/158159672758 · Linux 51205757867/158159673246.",
-      "preview_evidence": {
-        "schema": 1,
-        "scope": "experimental_bounded_not_production",
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "source_commit": "51b67da5c84618bf4e8923219c000083824310ca",
-        "basis": "signed_artifact_handoff",
-        "run_id": 51205758128,
-        "job_id": 158159672758,
-        "conclusion": "success",
-        "matrix_run_id": 51205757867,
-        "matrix_linux_job_id": 158159673246,
-        "markers": [
-          "PASS cassandra bounded artifact handoff, independent bytes, negative cases and protected routes; no live service qualification",
-          "PASS hardened signed server route cassandra b-in",
-          "PASS hardened signed server route cassandra r-out"
-        ],
-        "limitations": "Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.",
-        "source_blobs": {
-          ".github/workflows/bounded-artifact-live.yml": "c93b95934832b5665d766e6ae5cac8cb3d158e9b",
-          ".github/workflows/dynamic-plugins-v1.yml": "d4d1a1984f8a2c89a0c36a9adc1a2f81b4d6d64c",
-          ".github/workflows/virtual-storage-r423.yml": "23c7935d960b9857ade71202d616f32ad884aa0d",
-          "rust-server/Cargo.lock": "ce21d0c57fd70adba8bd8d6af232875459ab1227",
-          "rust-server/Cargo.toml": "63c76575cfa4be9c61f118d18b1c9dc0b241f182",
-          "rust-server/src/dynamic_inventory.rs": "ca721f5880b91fdae0e4e83e9b09ffd276974339",
-          "rust-server/src/main.rs": "82db91b0e2626cb9e05130229184f2f45406dc88",
-          "rust-server/src/security.rs": "47bf332105a4723149cb38a93671f1e7a1c64885",
-          "rust/Cargo.lock": "e2abbe82e2805ee53dd8d410982ee0aed7a476d9",
-          "rust/Cargo.toml": "a4a21697b1526d13bda23dfe7af7619d9538b65e",
-          "rust/plugins/bounded-artifact-common/format.rs": "58e0519239d6a6a8d07569d2ed89f9928da5f2ea",
-          "rust/plugins/cassandra/Cargo.toml": "e31cc40b8cc7e0aaf0cb088ed9179f6bb0479f07",
-          "rust/plugins/cassandra/src/lib.rs": "b1df6794a6f287175c90eae43b370da2f0f9f0b8",
-          "rust/plugins/database-snapshot-common/linux.rs": "06d6185219c79ff0956fa6e314e57019e94dcb0c",
-          "rust/plugins/forge-archive-common/adapter.rs": "fbc900a72668b97c4b66cf7fe28b174b638c29cf",
-          "rust/src/age_format.rs": "af1de598fd819204182f227ae69bebb5a26bca2b",
-          "rust/src/age_runtime.rs": "fc8c117b7af609695ff72e056d18848f299f60d3",
-          "rust/src/archive.rs": "a8335f3f8eb2b81c3beaa717df5a07e43f58e14d",
-          "rust/src/bin/multi-backup-native.rs": "2816cce04969ca4711ba6a784da6ebeb6b694b94",
-          "rust/src/bin/multi-backup-plugin-host.rs": "a638d56549b9a9a0c4e392f399c441fd2fc7be08",
-          "rust/src/chunk_store.rs": "897a277715a63dba538235bb97037903318f22bf",
-          "rust/src/cloud_drive.rs": "6513015c7e7d28d6a3b69262c63ea5a14921e060",
-          "rust/src/dynamic_plugins.rs": "a5207acbfeda5bf3bb40004228b43140b61ff6de",
-          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
-          "rust/src/execution_policy.rs": "a06345a571f2a984d720afab6d3b889c6f6e4f90",
-          "rust/src/https_object.rs": "24aa559b4944395d433b3b381837f2141f9e7a97",
-          "rust/src/lib.rs": "c121d5ecba5a71e439cfb5cc995ea45b5fa66e63",
-          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
-          "scripts/ci/bounded-artifact-fixture.py": "de80ddb360c437097e0aa53b2b6f124efc3a5a4e",
-          "scripts/ci/bounded-artifact-live.sh": "b07cb50a003658a30543e2524526893c82c2925a",
-          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
-          "scripts/ci/signed-task-fixture.sh": "434374aaa00f9d3998e6b3cfb0801ab249376839"
-        },
-        "evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-        "run_attempt": 1,
-        "workflow": ".github/workflows/bounded-artifact-live.yml",
-        "matrix_evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-        "matrix_run_attempt": 1,
-        "matrix_workflow": ".github/workflows/virtual-storage-r423.yml"
-      }
+      "evidence": "r591: waiting for new source-bound acceptance after import-only changes. Prior evidence remains on 241fe6e."
     },
     {
       "id": "clickhouse",
@@ -3071,72 +2590,11 @@
       "qualification": "version-aware native backup/restore",
       "tranche": 3,
       "role_status": {
-        "b-in": "preview",
-        "r-out": "preview"
+        "b-in": "candidate",
+        "r-out": "candidate"
       },
       "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: InfluxDB 2 backup directory TAR, JSON manifest and gzip payload; no nested inspection. No full service qualification.",
-      "evidence": "Preview · signed_artifact_handoff · 51205758128/158159672758 · Linux 51205757867/158159673246.",
-      "preview_evidence": {
-        "schema": 1,
-        "scope": "experimental_bounded_not_production",
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "source_commit": "51b67da5c84618bf4e8923219c000083824310ca",
-        "basis": "signed_artifact_handoff",
-        "run_id": 51205758128,
-        "job_id": 158159672758,
-        "conclusion": "success",
-        "matrix_run_id": 51205757867,
-        "matrix_linux_job_id": 158159673246,
-        "markers": [
-          "PASS influxdb bounded artifact handoff, independent bytes, negative cases and protected routes; no live service qualification",
-          "PASS hardened signed server route influxdb b-in",
-          "PASS hardened signed server route influxdb r-out"
-        ],
-        "limitations": "Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.",
-        "source_blobs": {
-          ".github/workflows/bounded-artifact-live.yml": "c93b95934832b5665d766e6ae5cac8cb3d158e9b",
-          ".github/workflows/dynamic-plugins-v1.yml": "d4d1a1984f8a2c89a0c36a9adc1a2f81b4d6d64c",
-          ".github/workflows/virtual-storage-r423.yml": "23c7935d960b9857ade71202d616f32ad884aa0d",
-          "rust-server/Cargo.lock": "ce21d0c57fd70adba8bd8d6af232875459ab1227",
-          "rust-server/Cargo.toml": "63c76575cfa4be9c61f118d18b1c9dc0b241f182",
-          "rust-server/src/dynamic_inventory.rs": "ca721f5880b91fdae0e4e83e9b09ffd276974339",
-          "rust-server/src/main.rs": "82db91b0e2626cb9e05130229184f2f45406dc88",
-          "rust-server/src/security.rs": "47bf332105a4723149cb38a93671f1e7a1c64885",
-          "rust/Cargo.lock": "e2abbe82e2805ee53dd8d410982ee0aed7a476d9",
-          "rust/Cargo.toml": "a4a21697b1526d13bda23dfe7af7619d9538b65e",
-          "rust/plugins/bounded-artifact-common/format.rs": "58e0519239d6a6a8d07569d2ed89f9928da5f2ea",
-          "rust/plugins/database-snapshot-common/linux.rs": "06d6185219c79ff0956fa6e314e57019e94dcb0c",
-          "rust/plugins/forge-archive-common/adapter.rs": "fbc900a72668b97c4b66cf7fe28b174b638c29cf",
-          "rust/plugins/influxdb/Cargo.toml": "31c3b6c3cca428f2b2c42518ed8c527bae38a846",
-          "rust/plugins/influxdb/src/lib.rs": "42ee82019da5978b4b1fd1e8d60a5c6f2d51d7cb",
-          "rust/src/age_format.rs": "af1de598fd819204182f227ae69bebb5a26bca2b",
-          "rust/src/age_runtime.rs": "fc8c117b7af609695ff72e056d18848f299f60d3",
-          "rust/src/archive.rs": "a8335f3f8eb2b81c3beaa717df5a07e43f58e14d",
-          "rust/src/bin/multi-backup-native.rs": "2816cce04969ca4711ba6a784da6ebeb6b694b94",
-          "rust/src/bin/multi-backup-plugin-host.rs": "a638d56549b9a9a0c4e392f399c441fd2fc7be08",
-          "rust/src/chunk_store.rs": "897a277715a63dba538235bb97037903318f22bf",
-          "rust/src/cloud_drive.rs": "6513015c7e7d28d6a3b69262c63ea5a14921e060",
-          "rust/src/dynamic_plugins.rs": "a5207acbfeda5bf3bb40004228b43140b61ff6de",
-          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
-          "rust/src/execution_policy.rs": "a06345a571f2a984d720afab6d3b889c6f6e4f90",
-          "rust/src/https_object.rs": "24aa559b4944395d433b3b381837f2141f9e7a97",
-          "rust/src/lib.rs": "c121d5ecba5a71e439cfb5cc995ea45b5fa66e63",
-          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
-          "scripts/ci/bounded-artifact-fixture.py": "de80ddb360c437097e0aa53b2b6f124efc3a5a4e",
-          "scripts/ci/bounded-artifact-live.sh": "b07cb50a003658a30543e2524526893c82c2925a",
-          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
-          "scripts/ci/signed-task-fixture.sh": "434374aaa00f9d3998e6b3cfb0801ab249376839"
-        },
-        "evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-        "run_attempt": 1,
-        "workflow": ".github/workflows/bounded-artifact-live.yml",
-        "matrix_evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-        "matrix_run_attempt": 1,
-        "matrix_workflow": ".github/workflows/virtual-storage-r423.yml"
-      }
+      "evidence": "r591: waiting for new source-bound acceptance after import-only changes. Prior evidence remains on 241fe6e."
     },
     {
       "id": "ldap",
@@ -3236,72 +2694,11 @@
       "qualification": "system state/domain backup, authoritative vs nonauthoritative restore",
       "tranche": 3,
       "role_status": {
-        "b-in": "preview",
-        "r-out": "preview"
+        "b-in": "candidate",
+        "r-out": "candidate"
       },
       "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, independent SHA/length, bounded structural inspection, nonswappable RAM, age and create-only file handoff: operator-produced Samba AD domain backup TAR with backup.txt, private/sam.ldb and etc/smb.conf, structural inspection only; no Windows system state or domain restore. No real service qualification.",
-      "evidence": "Preview · signed_artifact_handoff · 51205758246/158159673093 · Linux 51205757867/158159673246.",
-      "preview_evidence": {
-        "schema": 1,
-        "scope": "experimental_bounded_not_production",
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "source_commit": "51b67da5c84618bf4e8923219c000083824310ca",
-        "basis": "signed_artifact_handoff",
-        "run_id": 51205758246,
-        "job_id": 158159673093,
-        "conclusion": "success",
-        "matrix_run_id": 51205757867,
-        "matrix_linux_job_id": 158159673246,
-        "markers": [
-          "PASS ad bounded artifact handoff, independent bytes, negative cases and protected routes; no live service qualification",
-          "PASS hardened signed server route ad b-in",
-          "PASS hardened signed server route ad r-out"
-        ],
-        "limitations": "Exact signed bounded synthetic artifact roundtrip and protected admin routes. Structural validation only; no live service restore.",
-        "source_blobs": {
-          ".github/workflows/dynamic-plugins-v1.yml": "d4d1a1984f8a2c89a0c36a9adc1a2f81b4d6d64c",
-          ".github/workflows/provider-expansion-r381.yml": "1d951aa9a156926737dd5034648e0f64d52f44c1",
-          ".github/workflows/virtual-storage-r423.yml": "23c7935d960b9857ade71202d616f32ad884aa0d",
-          "rust-server/Cargo.lock": "ce21d0c57fd70adba8bd8d6af232875459ab1227",
-          "rust-server/Cargo.toml": "63c76575cfa4be9c61f118d18b1c9dc0b241f182",
-          "rust-server/src/dynamic_inventory.rs": "ca721f5880b91fdae0e4e83e9b09ffd276974339",
-          "rust-server/src/main.rs": "82db91b0e2626cb9e05130229184f2f45406dc88",
-          "rust-server/src/security.rs": "47bf332105a4723149cb38a93671f1e7a1c64885",
-          "rust/Cargo.lock": "e2abbe82e2805ee53dd8d410982ee0aed7a476d9",
-          "rust/Cargo.toml": "a4a21697b1526d13bda23dfe7af7619d9538b65e",
-          "rust/plugins/ad/Cargo.toml": "8457fd5c961d0990683da5f0861e4db7e2c535d5",
-          "rust/plugins/ad/src/lib.rs": "accddedef0287ff2bfb5b11056eb968ae5a60e90",
-          "rust/plugins/database-snapshot-common/linux.rs": "06d6185219c79ff0956fa6e314e57019e94dcb0c",
-          "rust/plugins/forge-archive-common/adapter.rs": "fbc900a72668b97c4b66cf7fe28b174b638c29cf",
-          "rust/plugins/service-artifact-common/format.rs": "63ca775b2a7364b3c6ecc0faddc1c1838e1c2f85",
-          "rust/src/age_format.rs": "af1de598fd819204182f227ae69bebb5a26bca2b",
-          "rust/src/age_runtime.rs": "fc8c117b7af609695ff72e056d18848f299f60d3",
-          "rust/src/archive.rs": "a8335f3f8eb2b81c3beaa717df5a07e43f58e14d",
-          "rust/src/bin/multi-backup-native.rs": "2816cce04969ca4711ba6a784da6ebeb6b694b94",
-          "rust/src/bin/multi-backup-plugin-host.rs": "a638d56549b9a9a0c4e392f399c441fd2fc7be08",
-          "rust/src/chunk_store.rs": "897a277715a63dba538235bb97037903318f22bf",
-          "rust/src/cloud_drive.rs": "6513015c7e7d28d6a3b69262c63ea5a14921e060",
-          "rust/src/dynamic_plugins.rs": "a5207acbfeda5bf3bb40004228b43140b61ff6de",
-          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
-          "rust/src/execution_policy.rs": "a06345a571f2a984d720afab6d3b889c6f6e4f90",
-          "rust/src/https_object.rs": "24aa559b4944395d433b3b381837f2141f9e7a97",
-          "rust/src/lib.rs": "c121d5ecba5a71e439cfb5cc995ea45b5fa66e63",
-          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
-          "scripts/ci/service-artifact-fixture.py": "a5f64e0b21f9faa2fc4e0bbdb71eab463293b766",
-          "scripts/ci/service-artifact-live.sh": "99a1f2016ff3d009d2b9f0a3b9b2c9f6170367b6",
-          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
-          "scripts/ci/signed-task-fixture.sh": "434374aaa00f9d3998e6b3cfb0801ab249376839"
-        },
-        "evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-        "run_attempt": 1,
-        "workflow": ".github/workflows/provider-expansion-r381.yml",
-        "matrix_evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-        "matrix_run_attempt": 1,
-        "matrix_workflow": ".github/workflows/virtual-storage-r423.yml"
-      }
+      "evidence": "r591: waiting for new source-bound acceptance after import-only changes. Prior evidence remains on 241fe6e."
     },
     {
       "id": "openstack",
@@ -3315,11 +2712,11 @@
       "qualification": "volume/image backup and VM reconstruction, separate Swift transport",
       "tranche": 3,
       "role_status": {
-        "b-in": "ready_scoped",
-        "r-out": "ready_scoped"
+        "b-in": "candidate",
+        "r-out": "candidate"
       },
       "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .qcow2 artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: one offline exported QCOW2, header v2/v3 and bounded virtual size, no backing or external data file; no OpenStack API. No full service qualification.",
-      "evidence": "Linux x86_64 · native_provider 51205758062/158159673449 · hardened_server 51205758062/158159673449.",
+      "evidence": "r591: waiting for new source-bound acceptance after import-only changes. Prior evidence remains on 241fe6e.",
       "next_lab": {
         "revision": "r399",
         "workflow": ".github/workflows/native-artifact-reimport-r385.yml",
@@ -3332,81 +2729,6 @@
         "run_id": 47505450702,
         "job_id": 145628578111,
         "source_commit": "22560e31f04b54fb5fd1675b636b0da9ec69af07"
-      },
-      "scoped_readiness": {
-        "schema": 1,
-        "scope": "linux_x86_64_local_admin_signed_task",
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "source_commit": "51b67da5c84618bf4e8923219c000083824310ca",
-        "runs": [
-          {
-            "kind": "native_provider",
-            "run_id": 51205758062,
-            "job_id": 158159673449,
-            "conclusion": "success",
-            "log_marker": "PASS openstack genuine native artifact export and independent import/content verification; bounded signed handoff only; no remote service qualification",
-            "evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-            "run_attempt": 1,
-            "workflow": ".github/workflows/native-artifact-reimport-r385.yml"
-          },
-          {
-            "kind": "hardened_server",
-            "run_id": 51205758062,
-            "job_id": 158159673449,
-            "conclusion": "success",
-            "log_markers": [
-              "PASS hardened signed server route openstack b-in",
-              "PASS hardened signed server route openstack r-out"
-            ],
-            "evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-            "run_attempt": 1,
-            "workflow": ".github/workflows/native-artifact-reimport-r385.yml"
-          }
-        ],
-        "scope_it": "Linux x86_64, task amministrativi locali firmati, singolo artefatto quiescente <=8 MiB, SHA/age, nuovo file e reimportazione indipendente mediante tool nativo. Nessuna qualifica servizio remoto, backup completo, scheduler, delega, altri OS o RC.",
-        "scope_en": "Linux x86_64 local signed admin tasks, one quiesced artifact <=8 MiB, SHA/age, create-only file and independent native-tool reimport. No remote service, complete backup, scheduler, delegation, other OS or RC qualification.",
-        "source_blobs": {
-          ".github/workflows/bounded-artifact-live.yml": "c93b95934832b5665d766e6ae5cac8cb3d158e9b",
-          ".github/workflows/dynamic-plugins-v1.yml": "d4d1a1984f8a2c89a0c36a9adc1a2f81b4d6d64c",
-          ".github/workflows/native-artifact-reimport-r385.yml": "2c524c6178878e87380c5b307285e9e1321f6e4e",
-          "rust-server/Cargo.lock": "ce21d0c57fd70adba8bd8d6af232875459ab1227",
-          "rust-server/Cargo.toml": "63c76575cfa4be9c61f118d18b1c9dc0b241f182",
-          "rust-server/public/app.js": "91b508ccd5dc870937a34f8a52ad661d8cfb6528",
-          "rust-server/src/dynamic_inventory.rs": "ca721f5880b91fdae0e4e83e9b09ffd276974339",
-          "rust-server/src/main.rs": "82db91b0e2626cb9e05130229184f2f45406dc88",
-          "rust-server/src/security.rs": "47bf332105a4723149cb38a93671f1e7a1c64885",
-          "rust/Cargo.lock": "e2abbe82e2805ee53dd8d410982ee0aed7a476d9",
-          "rust/Cargo.toml": "a4a21697b1526d13bda23dfe7af7619d9538b65e",
-          "rust/plugins/bounded-artifact-common/format.rs": "58e0519239d6a6a8d07569d2ed89f9928da5f2ea",
-          "rust/plugins/database-snapshot-common/linux.rs": "06d6185219c79ff0956fa6e314e57019e94dcb0c",
-          "rust/plugins/forge-archive-common/adapter.rs": "fbc900a72668b97c4b66cf7fe28b174b638c29cf",
-          "rust/plugins/openstack/Cargo.toml": "7a1024fad989020b70096462a774d257e4311253",
-          "rust/plugins/openstack/src/lib.rs": "1357ad94b7aba81cd4f15b917bacec617b92d71d",
-          "rust/src/age_format.rs": "af1de598fd819204182f227ae69bebb5a26bca2b",
-          "rust/src/age_runtime.rs": "fc8c117b7af609695ff72e056d18848f299f60d3",
-          "rust/src/archive.rs": "a8335f3f8eb2b81c3beaa717df5a07e43f58e14d",
-          "rust/src/bin/multi-backup-native.rs": "2816cce04969ca4711ba6a784da6ebeb6b694b94",
-          "rust/src/bin/multi-backup-plugin-host.rs": "a638d56549b9a9a0c4e392f399c441fd2fc7be08",
-          "rust/src/chunk_store.rs": "897a277715a63dba538235bb97037903318f22bf",
-          "rust/src/cloud_drive.rs": "6513015c7e7d28d6a3b69262c63ea5a14921e060",
-          "rust/src/dynamic_plugins.rs": "a5207acbfeda5bf3bb40004228b43140b61ff6de",
-          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
-          "rust/src/execution_policy.rs": "a06345a571f2a984d720afab6d3b889c6f6e4f90",
-          "rust/src/https_object.rs": "24aa559b4944395d433b3b381837f2141f9e7a97",
-          "rust/src/lib.rs": "c121d5ecba5a71e439cfb5cc995ea45b5fa66e63",
-          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
-          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
-          "scripts/ci/bounded-artifact-fixture.py": "de80ddb360c437097e0aa53b2b6f124efc3a5a4e",
-          "scripts/ci/bounded-artifact-live.sh": "b07cb50a003658a30543e2524526893c82c2925a",
-          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
-          "scripts/ci/native-artifact-reimport-r385.sh": "e3b46c40145afb453a58564999abe0a0b6854556",
-          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
-          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
-          "scripts/ci/signed-task-fixture.sh": "434374aaa00f9d3998e6b3cfb0801ab249376839"
-        }
       }
     },
     {
@@ -3608,72 +2930,11 @@
       "qualification": "XAPI export, snapshot, isolated import",
       "tranche": 3,
       "role_status": {
-        "b-in": "preview",
-        "r-out": "preview"
+        "b-in": "candidate",
+        "r-out": "candidate"
       },
       "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: offline XVA TAR with ova.xml and Ref:N chunks; no XAPI or live VM import. No full service qualification.",
-      "evidence": "Preview · signed_artifact_handoff · 51205758128/158159672758 · Linux 51205757867/158159673246.",
-      "preview_evidence": {
-        "schema": 1,
-        "scope": "experimental_bounded_not_production",
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "source_commit": "51b67da5c84618bf4e8923219c000083824310ca",
-        "basis": "signed_artifact_handoff",
-        "run_id": 51205758128,
-        "job_id": 158159672758,
-        "conclusion": "success",
-        "matrix_run_id": 51205757867,
-        "matrix_linux_job_id": 158159673246,
-        "markers": [
-          "PASS xen bounded artifact handoff, independent bytes, negative cases and protected routes; no live service qualification",
-          "PASS hardened signed server route xen b-in",
-          "PASS hardened signed server route xen r-out"
-        ],
-        "limitations": "Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.",
-        "source_blobs": {
-          ".github/workflows/bounded-artifact-live.yml": "c93b95934832b5665d766e6ae5cac8cb3d158e9b",
-          ".github/workflows/dynamic-plugins-v1.yml": "d4d1a1984f8a2c89a0c36a9adc1a2f81b4d6d64c",
-          ".github/workflows/virtual-storage-r423.yml": "23c7935d960b9857ade71202d616f32ad884aa0d",
-          "rust-server/Cargo.lock": "ce21d0c57fd70adba8bd8d6af232875459ab1227",
-          "rust-server/Cargo.toml": "63c76575cfa4be9c61f118d18b1c9dc0b241f182",
-          "rust-server/src/dynamic_inventory.rs": "ca721f5880b91fdae0e4e83e9b09ffd276974339",
-          "rust-server/src/main.rs": "82db91b0e2626cb9e05130229184f2f45406dc88",
-          "rust-server/src/security.rs": "47bf332105a4723149cb38a93671f1e7a1c64885",
-          "rust/Cargo.lock": "e2abbe82e2805ee53dd8d410982ee0aed7a476d9",
-          "rust/Cargo.toml": "a4a21697b1526d13bda23dfe7af7619d9538b65e",
-          "rust/plugins/bounded-artifact-common/format.rs": "58e0519239d6a6a8d07569d2ed89f9928da5f2ea",
-          "rust/plugins/database-snapshot-common/linux.rs": "06d6185219c79ff0956fa6e314e57019e94dcb0c",
-          "rust/plugins/forge-archive-common/adapter.rs": "fbc900a72668b97c4b66cf7fe28b174b638c29cf",
-          "rust/plugins/xen/Cargo.toml": "e38336166e927f30b342f6bfe2baa7d325342d07",
-          "rust/plugins/xen/src/lib.rs": "458afc2955f72f3339fce6f2eaf3cbe2709befd1",
-          "rust/src/age_format.rs": "af1de598fd819204182f227ae69bebb5a26bca2b",
-          "rust/src/age_runtime.rs": "fc8c117b7af609695ff72e056d18848f299f60d3",
-          "rust/src/archive.rs": "a8335f3f8eb2b81c3beaa717df5a07e43f58e14d",
-          "rust/src/bin/multi-backup-native.rs": "2816cce04969ca4711ba6a784da6ebeb6b694b94",
-          "rust/src/bin/multi-backup-plugin-host.rs": "a638d56549b9a9a0c4e392f399c441fd2fc7be08",
-          "rust/src/chunk_store.rs": "897a277715a63dba538235bb97037903318f22bf",
-          "rust/src/cloud_drive.rs": "6513015c7e7d28d6a3b69262c63ea5a14921e060",
-          "rust/src/dynamic_plugins.rs": "a5207acbfeda5bf3bb40004228b43140b61ff6de",
-          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
-          "rust/src/execution_policy.rs": "a06345a571f2a984d720afab6d3b889c6f6e4f90",
-          "rust/src/https_object.rs": "24aa559b4944395d433b3b381837f2141f9e7a97",
-          "rust/src/lib.rs": "c121d5ecba5a71e439cfb5cc995ea45b5fa66e63",
-          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
-          "scripts/ci/bounded-artifact-fixture.py": "de80ddb360c437097e0aa53b2b6f124efc3a5a4e",
-          "scripts/ci/bounded-artifact-live.sh": "b07cb50a003658a30543e2524526893c82c2925a",
-          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
-          "scripts/ci/signed-task-fixture.sh": "434374aaa00f9d3998e6b3cfb0801ab249376839"
-        },
-        "evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-        "run_attempt": 1,
-        "workflow": ".github/workflows/bounded-artifact-live.yml",
-        "matrix_evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-        "matrix_run_attempt": 1,
-        "matrix_workflow": ".github/workflows/virtual-storage-r423.yml"
-      }
+      "evidence": "r591: waiting for new source-bound acceptance after import-only changes. Prior evidence remains on 241fe6e."
     },
     {
       "id": "container",
@@ -3687,11 +2948,11 @@
       "qualification": "container config, volumes, images, no live database claim",
       "tranche": 3,
       "role_status": {
-        "b-in": "ready_scoped",
-        "r-out": "ready_scoped"
+        "b-in": "candidate",
+        "r-out": "candidate"
       },
       "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: one Docker-save-compatible image TAR, manifest/config/layers; no volumes, runtime state or automatic load. No full service qualification.",
-      "evidence": "Linux x86_64 · native_provider 51205758062/158159672986 · hardened_server 51205758062/158159672986.",
+      "evidence": "r591: waiting for new source-bound acceptance after import-only changes. Prior evidence remains on 241fe6e.",
       "next_lab": {
         "revision": "r399",
         "workflow": ".github/workflows/native-artifact-reimport-r385.yml",
@@ -3704,81 +2965,6 @@
         "run_id": 47505450702,
         "job_id": 145628578242,
         "source_commit": "22560e31f04b54fb5fd1675b636b0da9ec69af07"
-      },
-      "scoped_readiness": {
-        "schema": 1,
-        "scope": "linux_x86_64_local_admin_signed_task",
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "source_commit": "51b67da5c84618bf4e8923219c000083824310ca",
-        "runs": [
-          {
-            "kind": "native_provider",
-            "run_id": 51205758062,
-            "job_id": 158159672986,
-            "conclusion": "success",
-            "log_marker": "PASS container genuine native artifact export and independent import/content verification; bounded signed handoff only; no remote service qualification",
-            "evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-            "run_attempt": 1,
-            "workflow": ".github/workflows/native-artifact-reimport-r385.yml"
-          },
-          {
-            "kind": "hardened_server",
-            "run_id": 51205758062,
-            "job_id": 158159672986,
-            "conclusion": "success",
-            "log_markers": [
-              "PASS hardened signed server route container b-in",
-              "PASS hardened signed server route container r-out"
-            ],
-            "evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-            "run_attempt": 1,
-            "workflow": ".github/workflows/native-artifact-reimport-r385.yml"
-          }
-        ],
-        "scope_it": "Linux x86_64, task amministrativi locali firmati, singolo artefatto quiescente <=8 MiB, SHA/age, nuovo file e reimportazione indipendente mediante tool nativo. Nessuna qualifica servizio remoto, backup completo, scheduler, delega, altri OS o RC.",
-        "scope_en": "Linux x86_64 local signed admin tasks, one quiesced artifact <=8 MiB, SHA/age, create-only file and independent native-tool reimport. No remote service, complete backup, scheduler, delegation, other OS or RC qualification.",
-        "source_blobs": {
-          ".github/workflows/bounded-artifact-live.yml": "c93b95934832b5665d766e6ae5cac8cb3d158e9b",
-          ".github/workflows/dynamic-plugins-v1.yml": "d4d1a1984f8a2c89a0c36a9adc1a2f81b4d6d64c",
-          ".github/workflows/native-artifact-reimport-r385.yml": "2c524c6178878e87380c5b307285e9e1321f6e4e",
-          "rust-server/Cargo.lock": "ce21d0c57fd70adba8bd8d6af232875459ab1227",
-          "rust-server/Cargo.toml": "63c76575cfa4be9c61f118d18b1c9dc0b241f182",
-          "rust-server/public/app.js": "91b508ccd5dc870937a34f8a52ad661d8cfb6528",
-          "rust-server/src/dynamic_inventory.rs": "ca721f5880b91fdae0e4e83e9b09ffd276974339",
-          "rust-server/src/main.rs": "82db91b0e2626cb9e05130229184f2f45406dc88",
-          "rust-server/src/security.rs": "47bf332105a4723149cb38a93671f1e7a1c64885",
-          "rust/Cargo.lock": "e2abbe82e2805ee53dd8d410982ee0aed7a476d9",
-          "rust/Cargo.toml": "a4a21697b1526d13bda23dfe7af7619d9538b65e",
-          "rust/plugins/bounded-artifact-common/format.rs": "58e0519239d6a6a8d07569d2ed89f9928da5f2ea",
-          "rust/plugins/container/Cargo.toml": "58e4e896ffd035514382113d3195b83b40ff2a01",
-          "rust/plugins/container/src/lib.rs": "eba19a2a7450f1f051b233ba331aebdbae573687",
-          "rust/plugins/database-snapshot-common/linux.rs": "06d6185219c79ff0956fa6e314e57019e94dcb0c",
-          "rust/plugins/forge-archive-common/adapter.rs": "fbc900a72668b97c4b66cf7fe28b174b638c29cf",
-          "rust/src/age_format.rs": "af1de598fd819204182f227ae69bebb5a26bca2b",
-          "rust/src/age_runtime.rs": "fc8c117b7af609695ff72e056d18848f299f60d3",
-          "rust/src/archive.rs": "a8335f3f8eb2b81c3beaa717df5a07e43f58e14d",
-          "rust/src/bin/multi-backup-native.rs": "2816cce04969ca4711ba6a784da6ebeb6b694b94",
-          "rust/src/bin/multi-backup-plugin-host.rs": "a638d56549b9a9a0c4e392f399c441fd2fc7be08",
-          "rust/src/chunk_store.rs": "897a277715a63dba538235bb97037903318f22bf",
-          "rust/src/cloud_drive.rs": "6513015c7e7d28d6a3b69262c63ea5a14921e060",
-          "rust/src/dynamic_plugins.rs": "a5207acbfeda5bf3bb40004228b43140b61ff6de",
-          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
-          "rust/src/execution_policy.rs": "a06345a571f2a984d720afab6d3b889c6f6e4f90",
-          "rust/src/https_object.rs": "24aa559b4944395d433b3b381837f2141f9e7a97",
-          "rust/src/lib.rs": "c121d5ecba5a71e439cfb5cc995ea45b5fa66e63",
-          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
-          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
-          "scripts/ci/bounded-artifact-fixture.py": "de80ddb360c437097e0aa53b2b6f124efc3a5a4e",
-          "scripts/ci/bounded-artifact-live.sh": "b07cb50a003658a30543e2524526893c82c2925a",
-          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
-          "scripts/ci/native-artifact-reimport-r385.sh": "e3b46c40145afb453a58564999abe0a0b6854556",
-          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
-          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
-          "scripts/ci/signed-task-fixture.sh": "434374aaa00f9d3998e6b3cfb0801ab249376839"
-        }
       }
     },
     {
@@ -3793,11 +2979,11 @@
       "qualification": "digest-pinned manifests, blobs, multi-arch, referrers/signatures",
       "tranche": 3,
       "role_status": {
-        "b-in": "ready_scoped",
-        "r-out": "ready_scoped"
+        "b-in": "candidate",
+        "r-out": "candidate"
       },
       "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: OCI image-layout TAR, index descriptors and present SHA256 blobs verified; no recursive graph completeness, referrers, signatures or registry API. No full service qualification.",
-      "evidence": "Linux x86_64 · native_provider 51205758062/158159673341 · hardened_server 51205758062/158159673341.",
+      "evidence": "r591: waiting for new source-bound acceptance after import-only changes. Prior evidence remains on 241fe6e.",
       "next_lab": {
         "revision": "r399",
         "workflow": ".github/workflows/native-artifact-reimport-r385.yml",
@@ -3810,81 +2996,6 @@
         "run_id": 47505450702,
         "job_id": 145628578329,
         "source_commit": "22560e31f04b54fb5fd1675b636b0da9ec69af07"
-      },
-      "scoped_readiness": {
-        "schema": 1,
-        "scope": "linux_x86_64_local_admin_signed_task",
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "source_commit": "51b67da5c84618bf4e8923219c000083824310ca",
-        "runs": [
-          {
-            "kind": "native_provider",
-            "run_id": 51205758062,
-            "job_id": 158159673341,
-            "conclusion": "success",
-            "log_marker": "PASS registry genuine native artifact export and independent import/content verification; bounded signed handoff only; no remote service qualification",
-            "evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-            "run_attempt": 1,
-            "workflow": ".github/workflows/native-artifact-reimport-r385.yml"
-          },
-          {
-            "kind": "hardened_server",
-            "run_id": 51205758062,
-            "job_id": 158159673341,
-            "conclusion": "success",
-            "log_markers": [
-              "PASS hardened signed server route registry b-in",
-              "PASS hardened signed server route registry r-out"
-            ],
-            "evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-            "run_attempt": 1,
-            "workflow": ".github/workflows/native-artifact-reimport-r385.yml"
-          }
-        ],
-        "scope_it": "Linux x86_64, task amministrativi locali firmati, singolo artefatto quiescente <=8 MiB, SHA/age, nuovo file e reimportazione indipendente mediante tool nativo. Nessuna qualifica servizio remoto, backup completo, scheduler, delega, altri OS o RC.",
-        "scope_en": "Linux x86_64 local signed admin tasks, one quiesced artifact <=8 MiB, SHA/age, create-only file and independent native-tool reimport. No remote service, complete backup, scheduler, delegation, other OS or RC qualification.",
-        "source_blobs": {
-          ".github/workflows/bounded-artifact-live.yml": "c93b95934832b5665d766e6ae5cac8cb3d158e9b",
-          ".github/workflows/dynamic-plugins-v1.yml": "d4d1a1984f8a2c89a0c36a9adc1a2f81b4d6d64c",
-          ".github/workflows/native-artifact-reimport-r385.yml": "2c524c6178878e87380c5b307285e9e1321f6e4e",
-          "rust-server/Cargo.lock": "ce21d0c57fd70adba8bd8d6af232875459ab1227",
-          "rust-server/Cargo.toml": "63c76575cfa4be9c61f118d18b1c9dc0b241f182",
-          "rust-server/public/app.js": "91b508ccd5dc870937a34f8a52ad661d8cfb6528",
-          "rust-server/src/dynamic_inventory.rs": "ca721f5880b91fdae0e4e83e9b09ffd276974339",
-          "rust-server/src/main.rs": "82db91b0e2626cb9e05130229184f2f45406dc88",
-          "rust-server/src/security.rs": "47bf332105a4723149cb38a93671f1e7a1c64885",
-          "rust/Cargo.lock": "e2abbe82e2805ee53dd8d410982ee0aed7a476d9",
-          "rust/Cargo.toml": "a4a21697b1526d13bda23dfe7af7619d9538b65e",
-          "rust/plugins/bounded-artifact-common/format.rs": "58e0519239d6a6a8d07569d2ed89f9928da5f2ea",
-          "rust/plugins/database-snapshot-common/linux.rs": "06d6185219c79ff0956fa6e314e57019e94dcb0c",
-          "rust/plugins/forge-archive-common/adapter.rs": "fbc900a72668b97c4b66cf7fe28b174b638c29cf",
-          "rust/plugins/registry/Cargo.toml": "6634777e251c27e69bc0b7b9da333530feb4ebdb",
-          "rust/plugins/registry/src/lib.rs": "d7d61330bda511947bdc3cb7ef17d7974dd03735",
-          "rust/src/age_format.rs": "af1de598fd819204182f227ae69bebb5a26bca2b",
-          "rust/src/age_runtime.rs": "fc8c117b7af609695ff72e056d18848f299f60d3",
-          "rust/src/archive.rs": "a8335f3f8eb2b81c3beaa717df5a07e43f58e14d",
-          "rust/src/bin/multi-backup-native.rs": "2816cce04969ca4711ba6a784da6ebeb6b694b94",
-          "rust/src/bin/multi-backup-plugin-host.rs": "a638d56549b9a9a0c4e392f399c441fd2fc7be08",
-          "rust/src/chunk_store.rs": "897a277715a63dba538235bb97037903318f22bf",
-          "rust/src/cloud_drive.rs": "6513015c7e7d28d6a3b69262c63ea5a14921e060",
-          "rust/src/dynamic_plugins.rs": "a5207acbfeda5bf3bb40004228b43140b61ff6de",
-          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
-          "rust/src/execution_policy.rs": "a06345a571f2a984d720afab6d3b889c6f6e4f90",
-          "rust/src/https_object.rs": "24aa559b4944395d433b3b381837f2141f9e7a97",
-          "rust/src/lib.rs": "c121d5ecba5a71e439cfb5cc995ea45b5fa66e63",
-          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
-          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
-          "scripts/ci/bounded-artifact-fixture.py": "de80ddb360c437097e0aa53b2b6f124efc3a5a4e",
-          "scripts/ci/bounded-artifact-live.sh": "b07cb50a003658a30543e2524526893c82c2925a",
-          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
-          "scripts/ci/native-artifact-reimport-r385.sh": "e3b46c40145afb453a58564999abe0a0b6854556",
-          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
-          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
-          "scripts/ci/signed-task-fixture.sh": "434374aaa00f9d3998e6b3cfb0801ab249376839"
-        }
       }
     },
     {
@@ -4053,11 +3164,11 @@
       "qualification": "repository and API metadata; dedicated account",
       "tranche": 3,
       "role_status": {
-        "b-in": "ready_scoped",
-        "r-out": "ready_scoped"
+        "b-in": "candidate",
+        "r-out": "candidate"
       },
       "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .bundle artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: standalone Git bundle v2/v3 with explicit refs, no prerequisites and PACK signature; no Bitbucket API/metadata/LFS. No full service qualification.",
-      "evidence": "Linux x86_64 · native_provider 51205758062/158159673311 · hardened_server 51205758062/158159673311.",
+      "evidence": "r591: waiting for new source-bound acceptance after import-only changes. Prior evidence remains on 241fe6e.",
       "next_lab": {
         "revision": "r399",
         "workflow": ".github/workflows/native-artifact-reimport-r385.yml",
@@ -4070,81 +3181,6 @@
         "run_id": 47505450702,
         "job_id": 145628578309,
         "source_commit": "22560e31f04b54fb5fd1675b636b0da9ec69af07"
-      },
-      "scoped_readiness": {
-        "schema": 1,
-        "scope": "linux_x86_64_local_admin_signed_task",
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "source_commit": "51b67da5c84618bf4e8923219c000083824310ca",
-        "runs": [
-          {
-            "kind": "native_provider",
-            "run_id": 51205758062,
-            "job_id": 158159673311,
-            "conclusion": "success",
-            "log_marker": "PASS bitbucket genuine native artifact export and independent import/content verification; bounded signed handoff only; no remote service qualification",
-            "evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-            "run_attempt": 1,
-            "workflow": ".github/workflows/native-artifact-reimport-r385.yml"
-          },
-          {
-            "kind": "hardened_server",
-            "run_id": 51205758062,
-            "job_id": 158159673311,
-            "conclusion": "success",
-            "log_markers": [
-              "PASS hardened signed server route bitbucket b-in",
-              "PASS hardened signed server route bitbucket r-out"
-            ],
-            "evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-            "run_attempt": 1,
-            "workflow": ".github/workflows/native-artifact-reimport-r385.yml"
-          }
-        ],
-        "scope_it": "Linux x86_64, task amministrativi locali firmati, singolo artefatto quiescente <=8 MiB, SHA/age, nuovo file e reimportazione indipendente mediante tool nativo. Nessuna qualifica servizio remoto, backup completo, scheduler, delega, altri OS o RC.",
-        "scope_en": "Linux x86_64 local signed admin tasks, one quiesced artifact <=8 MiB, SHA/age, create-only file and independent native-tool reimport. No remote service, complete backup, scheduler, delegation, other OS or RC qualification.",
-        "source_blobs": {
-          ".github/workflows/bounded-artifact-live.yml": "c93b95934832b5665d766e6ae5cac8cb3d158e9b",
-          ".github/workflows/dynamic-plugins-v1.yml": "d4d1a1984f8a2c89a0c36a9adc1a2f81b4d6d64c",
-          ".github/workflows/native-artifact-reimport-r385.yml": "2c524c6178878e87380c5b307285e9e1321f6e4e",
-          "rust-server/Cargo.lock": "ce21d0c57fd70adba8bd8d6af232875459ab1227",
-          "rust-server/Cargo.toml": "63c76575cfa4be9c61f118d18b1c9dc0b241f182",
-          "rust-server/public/app.js": "91b508ccd5dc870937a34f8a52ad661d8cfb6528",
-          "rust-server/src/dynamic_inventory.rs": "ca721f5880b91fdae0e4e83e9b09ffd276974339",
-          "rust-server/src/main.rs": "82db91b0e2626cb9e05130229184f2f45406dc88",
-          "rust-server/src/security.rs": "47bf332105a4723149cb38a93671f1e7a1c64885",
-          "rust/Cargo.lock": "e2abbe82e2805ee53dd8d410982ee0aed7a476d9",
-          "rust/Cargo.toml": "a4a21697b1526d13bda23dfe7af7619d9538b65e",
-          "rust/plugins/bitbucket/Cargo.toml": "2d3f20b36b5fb40df47e1b5723e7e726eb1a0d44",
-          "rust/plugins/bitbucket/src/lib.rs": "07acaef4545ac1ce7355fbaf6f6761fed4c6e059",
-          "rust/plugins/bounded-artifact-common/format.rs": "58e0519239d6a6a8d07569d2ed89f9928da5f2ea",
-          "rust/plugins/database-snapshot-common/linux.rs": "06d6185219c79ff0956fa6e314e57019e94dcb0c",
-          "rust/plugins/forge-archive-common/adapter.rs": "fbc900a72668b97c4b66cf7fe28b174b638c29cf",
-          "rust/src/age_format.rs": "af1de598fd819204182f227ae69bebb5a26bca2b",
-          "rust/src/age_runtime.rs": "fc8c117b7af609695ff72e056d18848f299f60d3",
-          "rust/src/archive.rs": "a8335f3f8eb2b81c3beaa717df5a07e43f58e14d",
-          "rust/src/bin/multi-backup-native.rs": "2816cce04969ca4711ba6a784da6ebeb6b694b94",
-          "rust/src/bin/multi-backup-plugin-host.rs": "a638d56549b9a9a0c4e392f399c441fd2fc7be08",
-          "rust/src/chunk_store.rs": "897a277715a63dba538235bb97037903318f22bf",
-          "rust/src/cloud_drive.rs": "6513015c7e7d28d6a3b69262c63ea5a14921e060",
-          "rust/src/dynamic_plugins.rs": "a5207acbfeda5bf3bb40004228b43140b61ff6de",
-          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
-          "rust/src/execution_policy.rs": "a06345a571f2a984d720afab6d3b889c6f6e4f90",
-          "rust/src/https_object.rs": "24aa559b4944395d433b3b381837f2141f9e7a97",
-          "rust/src/lib.rs": "c121d5ecba5a71e439cfb5cc995ea45b5fa66e63",
-          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
-          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
-          "scripts/ci/bounded-artifact-fixture.py": "de80ddb360c437097e0aa53b2b6f124efc3a5a4e",
-          "scripts/ci/bounded-artifact-live.sh": "b07cb50a003658a30543e2524526893c82c2925a",
-          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
-          "scripts/ci/native-artifact-reimport-r385.sh": "e3b46c40145afb453a58564999abe0a0b6854556",
-          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
-          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
-          "scripts/ci/signed-task-fixture.sh": "434374aaa00f9d3998e6b3cfb0801ab249376839"
-        }
       }
     },
     {
@@ -4159,72 +3195,11 @@
       "qualification": "Exchange/SharePoint/Teams object model, Graph, permissions and retention",
       "tranche": 3,
       "role_status": {
-        "b-in": "preview",
-        "r-out": "preview"
+        "b-in": "candidate",
+        "r-out": "candidate"
       },
       "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .pst artifact, <=8 MiB, independent SHA/length, bounded structural inspection, nonswappable RAM, age and create-only file handoff: operator-produced Outlook/Exchange PST, bounded header signature only, no Graph API, Teams, SharePoint or mailbox import. No real service qualification.",
-      "evidence": "Preview · signed_artifact_handoff · 51205758246/158159673093 · Linux 51205757867/158159673246.",
-      "preview_evidence": {
-        "schema": 1,
-        "scope": "experimental_bounded_not_production",
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "source_commit": "51b67da5c84618bf4e8923219c000083824310ca",
-        "basis": "signed_artifact_handoff",
-        "run_id": 51205758246,
-        "job_id": 158159673093,
-        "conclusion": "success",
-        "matrix_run_id": 51205757867,
-        "matrix_linux_job_id": 158159673246,
-        "markers": [
-          "PASS m365 bounded artifact handoff, independent bytes, negative cases and protected routes; no live service qualification",
-          "PASS hardened signed server route m365 b-in",
-          "PASS hardened signed server route m365 r-out"
-        ],
-        "limitations": "Exact signed bounded synthetic artifact roundtrip and protected admin routes. Structural validation only; no live service restore.",
-        "source_blobs": {
-          ".github/workflows/dynamic-plugins-v1.yml": "d4d1a1984f8a2c89a0c36a9adc1a2f81b4d6d64c",
-          ".github/workflows/provider-expansion-r381.yml": "1d951aa9a156926737dd5034648e0f64d52f44c1",
-          ".github/workflows/virtual-storage-r423.yml": "23c7935d960b9857ade71202d616f32ad884aa0d",
-          "rust-server/Cargo.lock": "ce21d0c57fd70adba8bd8d6af232875459ab1227",
-          "rust-server/Cargo.toml": "63c76575cfa4be9c61f118d18b1c9dc0b241f182",
-          "rust-server/src/dynamic_inventory.rs": "ca721f5880b91fdae0e4e83e9b09ffd276974339",
-          "rust-server/src/main.rs": "82db91b0e2626cb9e05130229184f2f45406dc88",
-          "rust-server/src/security.rs": "47bf332105a4723149cb38a93671f1e7a1c64885",
-          "rust/Cargo.lock": "e2abbe82e2805ee53dd8d410982ee0aed7a476d9",
-          "rust/Cargo.toml": "a4a21697b1526d13bda23dfe7af7619d9538b65e",
-          "rust/plugins/database-snapshot-common/linux.rs": "06d6185219c79ff0956fa6e314e57019e94dcb0c",
-          "rust/plugins/forge-archive-common/adapter.rs": "fbc900a72668b97c4b66cf7fe28b174b638c29cf",
-          "rust/plugins/m365/Cargo.toml": "728b1b6efb0be2e9b1fd20f0ad098ba1c45867d6",
-          "rust/plugins/m365/src/lib.rs": "4d63edb9f54e82c1892217153eb3b3336cf703ce",
-          "rust/plugins/service-artifact-common/format.rs": "63ca775b2a7364b3c6ecc0faddc1c1838e1c2f85",
-          "rust/src/age_format.rs": "af1de598fd819204182f227ae69bebb5a26bca2b",
-          "rust/src/age_runtime.rs": "fc8c117b7af609695ff72e056d18848f299f60d3",
-          "rust/src/archive.rs": "a8335f3f8eb2b81c3beaa717df5a07e43f58e14d",
-          "rust/src/bin/multi-backup-native.rs": "2816cce04969ca4711ba6a784da6ebeb6b694b94",
-          "rust/src/bin/multi-backup-plugin-host.rs": "a638d56549b9a9a0c4e392f399c441fd2fc7be08",
-          "rust/src/chunk_store.rs": "897a277715a63dba538235bb97037903318f22bf",
-          "rust/src/cloud_drive.rs": "6513015c7e7d28d6a3b69262c63ea5a14921e060",
-          "rust/src/dynamic_plugins.rs": "a5207acbfeda5bf3bb40004228b43140b61ff6de",
-          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
-          "rust/src/execution_policy.rs": "a06345a571f2a984d720afab6d3b889c6f6e4f90",
-          "rust/src/https_object.rs": "24aa559b4944395d433b3b381837f2141f9e7a97",
-          "rust/src/lib.rs": "c121d5ecba5a71e439cfb5cc995ea45b5fa66e63",
-          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
-          "scripts/ci/service-artifact-fixture.py": "a5f64e0b21f9faa2fc4e0bbdb71eab463293b766",
-          "scripts/ci/service-artifact-live.sh": "99a1f2016ff3d009d2b9f0a3b9b2c9f6170367b6",
-          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
-          "scripts/ci/signed-task-fixture.sh": "434374aaa00f9d3998e6b3cfb0801ab249376839"
-        },
-        "evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-        "run_attempt": 1,
-        "workflow": ".github/workflows/provider-expansion-r381.yml",
-        "matrix_evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-        "matrix_run_attempt": 1,
-        "matrix_workflow": ".github/workflows/virtual-storage-r423.yml"
-      }
+      "evidence": "r591: waiting for new source-bound acceptance after import-only changes. Prior evidence remains on 241fe6e."
     },
     {
       "id": "gworkspace",
@@ -4238,72 +3213,11 @@
       "qualification": "Gmail/Drive/Calendar APIs, export and safe item-level restore",
       "tranche": 3,
       "role_status": {
-        "b-in": "preview",
-        "r-out": "preview"
+        "b-in": "candidate",
+        "r-out": "candidate"
       },
       "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, independent SHA/length, bounded structural inspection, nonswappable RAM, age and create-only file handoff: operator-produced Google Takeout TAR with Drive/Mail/Calendar content path, no API, permissions or item restoration. No real service qualification.",
-      "evidence": "Preview · signed_artifact_handoff · 51205758246/158159673093 · Linux 51205757867/158159673246.",
-      "preview_evidence": {
-        "schema": 1,
-        "scope": "experimental_bounded_not_production",
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "source_commit": "51b67da5c84618bf4e8923219c000083824310ca",
-        "basis": "signed_artifact_handoff",
-        "run_id": 51205758246,
-        "job_id": 158159673093,
-        "conclusion": "success",
-        "matrix_run_id": 51205757867,
-        "matrix_linux_job_id": 158159673246,
-        "markers": [
-          "PASS gworkspace bounded artifact handoff, independent bytes, negative cases and protected routes; no live service qualification",
-          "PASS hardened signed server route gworkspace b-in",
-          "PASS hardened signed server route gworkspace r-out"
-        ],
-        "limitations": "Exact signed bounded synthetic artifact roundtrip and protected admin routes. Structural validation only; no live service restore.",
-        "source_blobs": {
-          ".github/workflows/dynamic-plugins-v1.yml": "d4d1a1984f8a2c89a0c36a9adc1a2f81b4d6d64c",
-          ".github/workflows/provider-expansion-r381.yml": "1d951aa9a156926737dd5034648e0f64d52f44c1",
-          ".github/workflows/virtual-storage-r423.yml": "23c7935d960b9857ade71202d616f32ad884aa0d",
-          "rust-server/Cargo.lock": "ce21d0c57fd70adba8bd8d6af232875459ab1227",
-          "rust-server/Cargo.toml": "63c76575cfa4be9c61f118d18b1c9dc0b241f182",
-          "rust-server/src/dynamic_inventory.rs": "ca721f5880b91fdae0e4e83e9b09ffd276974339",
-          "rust-server/src/main.rs": "82db91b0e2626cb9e05130229184f2f45406dc88",
-          "rust-server/src/security.rs": "47bf332105a4723149cb38a93671f1e7a1c64885",
-          "rust/Cargo.lock": "e2abbe82e2805ee53dd8d410982ee0aed7a476d9",
-          "rust/Cargo.toml": "a4a21697b1526d13bda23dfe7af7619d9538b65e",
-          "rust/plugins/database-snapshot-common/linux.rs": "06d6185219c79ff0956fa6e314e57019e94dcb0c",
-          "rust/plugins/forge-archive-common/adapter.rs": "fbc900a72668b97c4b66cf7fe28b174b638c29cf",
-          "rust/plugins/gworkspace/Cargo.toml": "603d262107aa8bf1b32d99831d4ed87439440ea0",
-          "rust/plugins/gworkspace/src/lib.rs": "d37512bd86d77f354de6c669b1089747bdfb5949",
-          "rust/plugins/service-artifact-common/format.rs": "63ca775b2a7364b3c6ecc0faddc1c1838e1c2f85",
-          "rust/src/age_format.rs": "af1de598fd819204182f227ae69bebb5a26bca2b",
-          "rust/src/age_runtime.rs": "fc8c117b7af609695ff72e056d18848f299f60d3",
-          "rust/src/archive.rs": "a8335f3f8eb2b81c3beaa717df5a07e43f58e14d",
-          "rust/src/bin/multi-backup-native.rs": "2816cce04969ca4711ba6a784da6ebeb6b694b94",
-          "rust/src/bin/multi-backup-plugin-host.rs": "a638d56549b9a9a0c4e392f399c441fd2fc7be08",
-          "rust/src/chunk_store.rs": "897a277715a63dba538235bb97037903318f22bf",
-          "rust/src/cloud_drive.rs": "6513015c7e7d28d6a3b69262c63ea5a14921e060",
-          "rust/src/dynamic_plugins.rs": "a5207acbfeda5bf3bb40004228b43140b61ff6de",
-          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
-          "rust/src/execution_policy.rs": "a06345a571f2a984d720afab6d3b889c6f6e4f90",
-          "rust/src/https_object.rs": "24aa559b4944395d433b3b381837f2141f9e7a97",
-          "rust/src/lib.rs": "c121d5ecba5a71e439cfb5cc995ea45b5fa66e63",
-          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
-          "scripts/ci/service-artifact-fixture.py": "a5f64e0b21f9faa2fc4e0bbdb71eab463293b766",
-          "scripts/ci/service-artifact-live.sh": "99a1f2016ff3d009d2b9f0a3b9b2c9f6170367b6",
-          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
-          "scripts/ci/signed-task-fixture.sh": "434374aaa00f9d3998e6b3cfb0801ab249376839"
-        },
-        "evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-        "run_attempt": 1,
-        "workflow": ".github/workflows/provider-expansion-r381.yml",
-        "matrix_evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-        "matrix_run_attempt": 1,
-        "matrix_workflow": ".github/workflows/virtual-storage-r423.yml"
-      }
+      "evidence": "r591: waiting for new source-bound acceptance after import-only changes. Prior evidence remains on 241fe6e."
     },
     {
       "id": "imap",
@@ -4317,92 +3231,17 @@
       "qualification": "mailbox IDs, flags and message fidelity; no universal UID preservation",
       "tranche": 3,
       "role_status": {
-        "b-in": "ready_scoped",
-        "r-out": "ready_scoped"
+        "b-in": "candidate",
+        "r-out": "candidate"
       },
       "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .mbox artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: LF mbox with From delimiters and basic message headers; no UID/flags, IMAP authentication or remote writes. No full service qualification.",
-      "evidence": "Linux x86_64 · native_provider 51205758027/158159672793 · hardened_server 51205758027/158159672793.",
+      "evidence": "r591: waiting for new source-bound acceptance after import-only changes. Prior evidence remains on 241fe6e.",
       "next_lab": {
         "revision": "r396",
         "workflow": ".github/workflows/imap-native-reimport-r391.yml",
         "script": "scripts/ci/imap-native-reimport-r391.sh",
         "scope": "Dovecot native mbox export, signed CLI/admin roundtrip, independent new Maildir import and exact message-ID/subject/body comparison. No remote IMAP/UID/flags qualification.",
         "status": "passed_scoped"
-      },
-      "scoped_readiness": {
-        "schema": 1,
-        "scope": "linux_x86_64_local_admin_signed_task",
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "source_commit": "51b67da5c84618bf4e8923219c000083824310ca",
-        "runs": [
-          {
-            "kind": "native_provider",
-            "run_id": 51205758027,
-            "job_id": 158159672793,
-            "conclusion": "success",
-            "log_marker": "PASS imap genuine Dovecot export and independent mailbox import/content verification; bounded signed mbox handoff only; no remote service qualification",
-            "evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-            "run_attempt": 1,
-            "workflow": ".github/workflows/imap-native-reimport-r391.yml"
-          },
-          {
-            "kind": "hardened_server",
-            "run_id": 51205758027,
-            "job_id": 158159672793,
-            "conclusion": "success",
-            "log_markers": [
-              "PASS hardened signed server route imap b-in",
-              "PASS hardened signed server route imap r-out"
-            ],
-            "evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-            "run_attempt": 1,
-            "workflow": ".github/workflows/imap-native-reimport-r391.yml"
-          }
-        ],
-        "scope_it": "Linux x86_64, task amministrativi locali firmati, singolo mbox quiescente <=8 MiB, age/SHA e nuova destinazione; export Dovecot e import indipendente con Message-ID, subject e corpo verificati. Non certifica IMAP remoto, UID, flag, ACL, scheduler, delega o produzione.",
-        "scope_en": "Linux x86_64 signed local admin tasks, one quiescent mbox <=8 MiB, age/SHA and create-only target; Dovecot export and independent import verifying Message-ID, subject and body. No remote IMAP, UID, flags, ACL, scheduler, delegation or production qualification.",
-        "source_blobs": {
-          ".github/workflows/bounded-artifact-live.yml": "c93b95934832b5665d766e6ae5cac8cb3d158e9b",
-          ".github/workflows/dynamic-plugins-v1.yml": "d4d1a1984f8a2c89a0c36a9adc1a2f81b4d6d64c",
-          ".github/workflows/imap-native-reimport-r391.yml": "eda27f6f95558fbc65573e1eb7b7f5b7e98e6f62",
-          "rust-server/Cargo.lock": "ce21d0c57fd70adba8bd8d6af232875459ab1227",
-          "rust-server/Cargo.toml": "63c76575cfa4be9c61f118d18b1c9dc0b241f182",
-          "rust-server/public/app.js": "91b508ccd5dc870937a34f8a52ad661d8cfb6528",
-          "rust-server/src/dynamic_inventory.rs": "ca721f5880b91fdae0e4e83e9b09ffd276974339",
-          "rust-server/src/main.rs": "82db91b0e2626cb9e05130229184f2f45406dc88",
-          "rust-server/src/security.rs": "47bf332105a4723149cb38a93671f1e7a1c64885",
-          "rust/Cargo.lock": "e2abbe82e2805ee53dd8d410982ee0aed7a476d9",
-          "rust/Cargo.toml": "a4a21697b1526d13bda23dfe7af7619d9538b65e",
-          "rust/plugins/bounded-artifact-common/format.rs": "58e0519239d6a6a8d07569d2ed89f9928da5f2ea",
-          "rust/plugins/database-snapshot-common/linux.rs": "06d6185219c79ff0956fa6e314e57019e94dcb0c",
-          "rust/plugins/forge-archive-common/adapter.rs": "fbc900a72668b97c4b66cf7fe28b174b638c29cf",
-          "rust/plugins/imap/Cargo.toml": "c316100a96fa2e65d8f38a6892ad93c372390713",
-          "rust/plugins/imap/src/lib.rs": "2eed54b841c5e42e1119075f5209ed2a7d320c3b",
-          "rust/src/age_format.rs": "af1de598fd819204182f227ae69bebb5a26bca2b",
-          "rust/src/age_runtime.rs": "fc8c117b7af609695ff72e056d18848f299f60d3",
-          "rust/src/archive.rs": "a8335f3f8eb2b81c3beaa717df5a07e43f58e14d",
-          "rust/src/bin/multi-backup-native.rs": "2816cce04969ca4711ba6a784da6ebeb6b694b94",
-          "rust/src/bin/multi-backup-plugin-host.rs": "a638d56549b9a9a0c4e392f399c441fd2fc7be08",
-          "rust/src/chunk_store.rs": "897a277715a63dba538235bb97037903318f22bf",
-          "rust/src/cloud_drive.rs": "6513015c7e7d28d6a3b69262c63ea5a14921e060",
-          "rust/src/dynamic_plugins.rs": "a5207acbfeda5bf3bb40004228b43140b61ff6de",
-          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
-          "rust/src/execution_policy.rs": "a06345a571f2a984d720afab6d3b889c6f6e4f90",
-          "rust/src/https_object.rs": "24aa559b4944395d433b3b381837f2141f9e7a97",
-          "rust/src/lib.rs": "c121d5ecba5a71e439cfb5cc995ea45b5fa66e63",
-          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
-          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
-          "scripts/ci/bounded-artifact-fixture.py": "de80ddb360c437097e0aa53b2b6f124efc3a5a4e",
-          "scripts/ci/bounded-artifact-live.sh": "b07cb50a003658a30543e2524526893c82c2925a",
-          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
-          "scripts/ci/imap-native-reimport-r391.sh": "5b9684e38e0f390ff17562555a35a0e3c7e28c89",
-          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
-          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
-          "scripts/ci/signed-task-fixture.sh": "434374aaa00f9d3998e6b3cfb0801ab249376839"
-        }
       }
     },
     {
@@ -4417,72 +3256,11 @@
       "qualification": "repository-agnostic content and metadata; not duplicate Alfresco REST",
       "tranche": 3,
       "role_status": {
-        "b-in": "preview",
-        "r-out": "preview"
+        "b-in": "candidate",
+        "r-out": "candidate"
       },
       "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, independent SHA/length, bounded structural inspection, nonswappable RAM, age and create-only file handoff: operator-created single document TAR envelope, CMIS Browser Binding property-shaped JSON, content.bin independently digest/length pinned, no repository API or native universal archive claim. No real service qualification.",
-      "evidence": "Preview · signed_artifact_handoff · 51205758246/158159673093 · Linux 51205757867/158159673246.",
-      "preview_evidence": {
-        "schema": 1,
-        "scope": "experimental_bounded_not_production",
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "source_commit": "51b67da5c84618bf4e8923219c000083824310ca",
-        "basis": "signed_artifact_handoff",
-        "run_id": 51205758246,
-        "job_id": 158159673093,
-        "conclusion": "success",
-        "matrix_run_id": 51205757867,
-        "matrix_linux_job_id": 158159673246,
-        "markers": [
-          "PASS cmis bounded artifact handoff, independent bytes, negative cases and protected routes; no live service qualification",
-          "PASS hardened signed server route cmis b-in",
-          "PASS hardened signed server route cmis r-out"
-        ],
-        "limitations": "Exact signed bounded synthetic artifact roundtrip and protected admin routes. Structural validation only; no live service restore.",
-        "source_blobs": {
-          ".github/workflows/dynamic-plugins-v1.yml": "d4d1a1984f8a2c89a0c36a9adc1a2f81b4d6d64c",
-          ".github/workflows/provider-expansion-r381.yml": "1d951aa9a156926737dd5034648e0f64d52f44c1",
-          ".github/workflows/virtual-storage-r423.yml": "23c7935d960b9857ade71202d616f32ad884aa0d",
-          "rust-server/Cargo.lock": "ce21d0c57fd70adba8bd8d6af232875459ab1227",
-          "rust-server/Cargo.toml": "63c76575cfa4be9c61f118d18b1c9dc0b241f182",
-          "rust-server/src/dynamic_inventory.rs": "ca721f5880b91fdae0e4e83e9b09ffd276974339",
-          "rust-server/src/main.rs": "82db91b0e2626cb9e05130229184f2f45406dc88",
-          "rust-server/src/security.rs": "47bf332105a4723149cb38a93671f1e7a1c64885",
-          "rust/Cargo.lock": "e2abbe82e2805ee53dd8d410982ee0aed7a476d9",
-          "rust/Cargo.toml": "a4a21697b1526d13bda23dfe7af7619d9538b65e",
-          "rust/plugins/cmis/Cargo.toml": "69fac01c79636da4822f42adb195ad1ed2a56a53",
-          "rust/plugins/cmis/src/lib.rs": "cc2855d5b142fcff7bbb8c27cc7cd25b20df637f",
-          "rust/plugins/database-snapshot-common/linux.rs": "06d6185219c79ff0956fa6e314e57019e94dcb0c",
-          "rust/plugins/forge-archive-common/adapter.rs": "fbc900a72668b97c4b66cf7fe28b174b638c29cf",
-          "rust/plugins/service-artifact-common/format.rs": "63ca775b2a7364b3c6ecc0faddc1c1838e1c2f85",
-          "rust/src/age_format.rs": "af1de598fd819204182f227ae69bebb5a26bca2b",
-          "rust/src/age_runtime.rs": "fc8c117b7af609695ff72e056d18848f299f60d3",
-          "rust/src/archive.rs": "a8335f3f8eb2b81c3beaa717df5a07e43f58e14d",
-          "rust/src/bin/multi-backup-native.rs": "2816cce04969ca4711ba6a784da6ebeb6b694b94",
-          "rust/src/bin/multi-backup-plugin-host.rs": "a638d56549b9a9a0c4e392f399c441fd2fc7be08",
-          "rust/src/chunk_store.rs": "897a277715a63dba538235bb97037903318f22bf",
-          "rust/src/cloud_drive.rs": "6513015c7e7d28d6a3b69262c63ea5a14921e060",
-          "rust/src/dynamic_plugins.rs": "a5207acbfeda5bf3bb40004228b43140b61ff6de",
-          "rust/src/dynamic_task.rs": "3b3895bbed59edb560ed584b7661eb7cc4b24279",
-          "rust/src/execution_policy.rs": "a06345a571f2a984d720afab6d3b889c6f6e4f90",
-          "rust/src/https_object.rs": "24aa559b4944395d433b3b381837f2141f9e7a97",
-          "rust/src/lib.rs": "c121d5ecba5a71e439cfb5cc995ea45b5fa66e63",
-          "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
-          "scripts/ci/service-artifact-fixture.py": "a5f64e0b21f9faa2fc4e0bbdb71eab463293b766",
-          "scripts/ci/service-artifact-live.sh": "99a1f2016ff3d009d2b9f0a3b9b2c9f6170367b6",
-          "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
-          "scripts/ci/signed-task-fixture.sh": "434374aaa00f9d3998e6b3cfb0801ab249376839"
-        },
-        "evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-        "run_attempt": 1,
-        "workflow": ".github/workflows/provider-expansion-r381.yml",
-        "matrix_evidence_head_sha": "ac2f64cd0516f475c17ed93fa15e22520d65c2e2",
-        "matrix_run_attempt": 1,
-        "matrix_workflow": ".github/workflows/virtual-storage-r423.yml"
-      }
+      "evidence": "r591: waiting for new source-bound acceptance after import-only changes. Prior evidence remains on 241fe6e."
     },
     {
       "id": "restic-borg-import",
@@ -4603,7 +3381,7 @@
   },
   "approved_on": "2026-12-03",
   "approval": "All proposed providers and roles approved by project owner; preserve scope and prioritization.",
-  "last_review_revision": "r586",
+  "last_review_revision": "r591",
   "status_definitions": {
     "planned": "Approved but not yet implemented",
     "candidate": "Native/CLI candidate; exact role qualification incomplete",

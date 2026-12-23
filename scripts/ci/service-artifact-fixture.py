@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Synthetic service archive shapes, not evidence of live service recovery."""
-import hashlib,io,json,sys,tarfile
+import hashlib
+import io
+import json
+import sys
+import tarfile
 from pathlib import Path
 kind=sys.argv[1];root=Path(sys.argv[2])
 def tar(path,entries,bad=False):

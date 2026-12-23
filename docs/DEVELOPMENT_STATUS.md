@@ -1,3 +1,9 @@
+## r591 — Provider checks and RC status
+
+r591 fixes all six remaining multiple imports and runs the same Ruff checks in lightweight CI. The 42 affected roles revert to candidate pending fresh evidence. Expansion totals are 42 scoped, 72 preview and 42 candidate roles. No provider was removed.
+
+Risolti i sei errori Ruff residui. La CI veloce controlla tutti i file Python. In attesa delle nuove prove, 42 ruoli di 18 provider tornano candidati. Le funzioni e i permessi restano invariati. Nessun rilascio autorizzato.
+
 ## r590 — Security review and CI prerequisites
 
 - Issue #58 closed after the r589 security review. One temporary development-only acceptance expires on 6 January 2027 at 00 UTC. Production requires remediation. The independent reviews, provider evidence and native release checks remain mandatory.
