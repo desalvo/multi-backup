@@ -38,16 +38,7 @@ jobs:
           rc=0
           umask 077
           python3 -m unittest discover -s tests -p test_pip_audit_summary.py -v || exit 1
-          reports=()
-          for req in requirements.txt requirements-docs.txt; do
-            audit_rc=0
-            report="$RUNNER_TEMP/mb-$req.json"
-            python -m pip_audit -r "$req" --format json --output "$report" > "$RUNNER_TEMP/mb-$req.log" 2>&1 || audit_rc=$?
-            if [ "$audit_rc" != 0 ]; then rc=1; fi
-            reports+=("$report" "$audit_rc")
-          done
-          # Never publish dependency names, advisory IDs, descriptions or reports.
-          python3 scripts/ci/summarize-pip-audit.py "${reports[@]}" || rc=1
+          bash scripts/ci/audit-python.sh || rc=1
           # Only validated rule IDs and severity counts are public; no file,
           # source, message, path, CWE URL, finding or raw scanner output.
           python3 -m unittest discover -s tests -p test_bandit_audit_summary.py -v || exit 1

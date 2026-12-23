@@ -1999,3 +1999,15 @@ The r587 weekly job confirmed zero Gitleaks findings, zero medium or high Bandit
 On r587 the owner-reviewed policy passed its first independent GitHub scan. The new comparison rejects missing direct requirements, skipped dependencies and inconsistent scanner output. A reported fix is not evidence that a compatible release is installable. La CI sulla r587 ha confermato il risultato del proprietario. Il confronto dei due manifest conserva i rapporti in privato e blocca anche gli esiti incompleti. Verificare la disponibilità delle correzioni prima di cambiare i vincoli.
 
 Evidence / Evidenze · [51320613004](https://github.com/desalvo/multi-backup/actions/runs/51320613004) · [51320612914](https://github.com/desalvo/multi-backup/actions/runs/51320612914)
+
+## r589 · Weekly review and RC policy / Verifica settimanale e criteri RC
+
+r589 implements owner approval MB-58 for one shared unpatched finding on the non-publishing RC branch until 2027-01-06 00:00 UTC. Production remains strict. Recheck upstream before expiry.
+
+r588 weekly review failed only on the shared Python finding. Documentation and AgID inventory passed. Local r589 checks reproduced the finding and distinguished RC acceptance from production failure. Verify the new weekly run before closing #58.
+
+The two real pip-audit 2.10.1 reports agreed on one finding. The candidate path emitted a warning and the same reports failed under main. All 64 targeted tests passed. Local Bandit reported zero medium/high findings. The static production policy check passed. Repository-wide Ruff found 11 existing E401 violations in ten files including evidence-bound provider sources. Requalify those sources with fresh jobs before replacing their evidence. No change to release eligibility.
+
+La decisione del proprietario riguarda un solo avviso comune ai due manifest, fino al 6 gennaio 2027 alle 00 UTC. Riesaminare il 30 dicembre o prima in caso di aggiornamenti. I controlli di produzione restano bloccanti. Correggere gli import multipli e ripetere le qualifiche legate ai sorgenti interessati. Restano aperte le 18 revisioni indipendenti AgID e le prove operative.
+
+Evidence / Evidenze · [c392f63e756fc340e6ca806ac2085bd2b98c9640](https://github.com/desalvo/multi-backup/commit/c392f63e756fc340e6ca806ac2085bd2b98c9640) · [51321672042](https://github.com/desalvo/multi-backup/actions/runs/51321672042) · [51321672095](https://github.com/desalvo/multi-backup/actions/runs/51321672095) · [51321672044](https://github.com/desalvo/multi-backup/actions/runs/51321672044)

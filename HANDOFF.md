@@ -4,11 +4,11 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [ae142a16da26938631b73a195199575a588785a7](https://github.com/desalvo/multi-backup/commit/ae142a16da26938631b73a195199575a588785a7).
+Baseline source commit: [c392f63e756fc340e6ca806ac2085bd2b98c9640](https://github.com/desalvo/multi-backup/commit/c392f63e756fc340e6ca806ac2085bd2b98c9640).
 
-r588 compares both Python audits using package, version and advisory identity. Only counts reach the CI logs. Incomplete results and every finding still block release. No risk acceptance or release authorization.
+r589 implements owner approval MB-58 for one shared unpatched finding on the non-publishing RC branch until 2027-01-06 00:00 UTC. Production remains strict. Recheck upstream before expiry.
 
-The r587 weekly job confirmed zero Gitleaks findings, zero medium or high Bandit findings and a successful Rust audit. Both Python reports counted one advisory. The aggregate gate failed. Documentation passed. Eighteen independent AgID reviews remain pending.
+r588 weekly review failed only on the shared Python finding. Documentation and AgID inventory passed. Local r589 checks reproduced the finding and distinguished RC acceptance from production failure. Verify the new weekly run before closing #58.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
@@ -28,7 +28,7 @@ The r587 weekly job confirmed zero Gitleaks findings, zero medium or high Bandit
 ## Next steps / Prossimi passi
 
 - **MB-01** (in_progress) Extended comparison passed positive and negative PG/TLS fixtures. Measure long reads and review non-Unix file identity and ACLs.
-- **MB-02** (blocked) Resolve the Python dependency findings for #58 and verify a clean scan. Complete 18 independent AgID reviews, operational qualification and release gates.
+- **MB-02** (blocked) Follow up MB-58 by 2026-12-30 and remove acceptance on remediation. Resolve pinned-source lint, complete 18 independent AgID reviews, operational qualification and release gates.
 - **MB-03** (done) Review and consolidate historical drafts. The parallel runtime was deliberately excluded and follow-up scope moved to MB-04.
 - **MB-04** (in_progress) Prioritize positive provider acceptance for the 90 experimental roles, worker isolation and remaining cluster safety gates. Revalidate or downgrade records before changing pinned source.
 
