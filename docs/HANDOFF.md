@@ -1979,3 +1979,13 @@ r585 audit revalidated 156/156 expansion roles, 216 distinct source pins and 34 
 Reviewed the r585 ZIP (17611543294, SHA-256 7b159133e6fab616e1f66d5d8f52e902ba9bae1613160ef8490c1988b88c953a) against GitHub and checked each referenced job ID, attempt, workflow, source and outcome. No source was changed in the pinned evidence set during adoption. Preview labels are bound to their current verified proposals and covered by stale-reference tests. The scope excludes public cloud field certification and production release authority. I 66 ruoli READY* coprono operazioni amministrative locali firmate su Linux x86-64. I restanti 90 ruoli aggiuntivi rimangono in anteprima. Le classificazioni non concedono autorizzazioni.
 
 Evidence / Evidenze · [51210500885](https://github.com/desalvo/multi-backup/actions/runs/51210500885) · [51205757958](https://github.com/desalvo/multi-backup/actions/runs/51205757958) · [51207999387](https://github.com/desalvo/multi-backup/actions/runs/51207999387) · [51205757867](https://github.com/desalvo/multi-backup/actions/runs/51205757867) · [51205758274](https://github.com/desalvo/multi-backup/actions/runs/51205758274) · [51206331968](https://github.com/desalvo/multi-backup/actions/runs/51206331968) · [51205757901](https://github.com/desalvo/multi-backup/actions/runs/51205757901)
+
+## r587 · Issue #58
+
+r587 adds ten owner-reviewed historical fingerprints for issue #58. The r586 private rerun reproduced all ten and returned zero findings with the proposed configuration. Each entry is limited to one commit, path, rule and line. No release approval.
+
+The macOS ARM64 retries passed, completing six portability and seven installer jobs. The r586 signed package matrix, documentation and AgID evidence contract passed. The r581 scan reported one dependency advisory per Python manifest. Verify the weekly scan on this change. Eighteen independent AgID reviews remain open.
+
+The review covered seven synthetic values and three public identifiers. Existing exclusions are unchanged. Recheck any new finding separately. No private reports are tracked. Il proprietario ha verificato sette valori sintetici e tre identificatori pubblici. Ogni eccezione riguarda una singola occorrenza storica. Restano attivi i controlli sulle nuove modifiche e sulle dipendenze.
+
+Evidence / Evidenze · [51206331968](https://github.com/desalvo/multi-backup/actions/runs/51206331968) · [51205757901](https://github.com/desalvo/multi-backup/actions/runs/51205757901) · [51211071293](https://github.com/desalvo/multi-backup/actions/runs/51211071293) · [51211071220](https://github.com/desalvo/multi-backup/actions/runs/51211071220) · [51211071180](https://github.com/desalvo/multi-backup/actions/runs/51211071180)

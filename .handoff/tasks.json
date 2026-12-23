@@ -10,9 +10,11 @@
   },
   {
     "id": "MB-02",
-    "title": "Resolve remaining Python audit counts, private owner history review (#58), 18 independent AgID reviews, exact operational role and release gates.",
+    "title": "Verify the updated history scan and both Python audits for #58. Complete 18 independent AgID reviews, operational qualification and release gates.",
     "status": "blocked",
     "evidence": [
+      ".gitleaksignore",
+      "https://github.com/desalvo/multi-backup/issues/58",
       "https://github.com/desalvo/multi-backup/actions/runs/51194454980",
       "https://github.com/desalvo/multi-backup/actions/runs/51194454970",
       "docs/AGID_SECURE_DEVELOPMENT.md",
@@ -35,8 +37,13 @@
   {
     "id": "MB-04",
     "status": "in_progress",
-    "title": "Confirm latest native jobs and scope rendering. Prioritize positive provider acceptance for the 90 experimental roles, worker isolation and remaining cluster safety gates. Revalidate or downgrade records before changing pinned source.",
+    "title": "Prioritize positive provider acceptance for the 90 experimental roles, worker isolation and remaining cluster safety gates. Revalidate or downgrade records before changing pinned source.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/actions/runs/51206331968",
+      "https://github.com/desalvo/multi-backup/actions/runs/51205757901",
+      "https://github.com/desalvo/multi-backup/actions/runs/51211071293",
+      "https://github.com/desalvo/multi-backup/actions/runs/51211071220",
+      "https://github.com/desalvo/multi-backup/actions/runs/51211071180",
       "docs/RC_RECOVERY_CATALOG_R578.md",
       "https://github.com/desalvo/multi-backup/actions/runs/51195751436",
       "rust/src/plugin_catalog.rs",
@@ -45,7 +52,6 @@
       "https://github.com/desalvo/multi-backup/actions/runs/51205754576",
       "https://github.com/desalvo/multi-backup/actions/runs/51205757390",
       "https://github.com/desalvo/multi-backup/actions/runs/51205757536",
-      "https://github.com/desalvo/multi-backup/actions/runs/51206331968",
       "https://github.com/desalvo/multi-backup/actions/runs/51205757958",
       "https://github.com/desalvo/multi-backup/actions/runs/51207999387",
       "https://github.com/desalvo/multi-backup/actions/runs/51210500885"

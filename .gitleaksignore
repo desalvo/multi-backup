@@ -10,3 +10,15 @@
 # OpenAFS lab documentation, no keytab/token value.
 32b8dbde94c0fd0d4828b08252f13d2ab170b4c5:docs/AGENTS_AFS_R039_IT.md:generic-api-key:121
 b3d47c0b59f66e1326ff3738be30d96f1e348d55:docs/AGENTS_AFS_R039_IT.md:generic-api-key:121
+# Issue #58. Owner-reviewed r586 historical occurrences only.
+# Seven synthetic values and three public identifiers.
+3ce3f5daea6c30704ca724e3322020fb5b957d53:docs/PLUGIN_DYNAMIC_MIGRATION.json:generic-api-key:817
+3ce3f5daea6c30704ca724e3322020fb5b957d53:docs/PROVIDER_EXPANSION_BACKLOG.json:generic-api-key:650
+3ce3f5daea6c30704ca724e3322020fb5b957d53:docs/operations/expansion-workflows.json:generic-api-key:746
+3ce3f5daea6c30704ca724e3322020fb5b957d53:docs/operations/expansion-workflows.json:generic-api-key:818
+3ce3f5daea6c30704ca724e3322020fb5b957d53:docs/operations/expansion-workflows.json:generic-api-key:824
+4020f5e12ff96f34ee939e696b71545327939e80:docs/PROVIDER_EXPANSION_BACKLOG.json:generic-api-key:639
+a7dc6359ff51f5e55296a44c5ed293b6df210fcb:docs/DEVELOPMENT_STATUS.md:generic-api-key:4
+abcb194efa4ed53cc1c7dbcfc43b6cb7228cc7de:docs/PROVIDER_EXPANSION_HISTORICAL_R488.json:generic-api-key:971
+b29c6fc2a0c108c5019b8af0e4c36c3201dc406d:docs/PROVIDER_EXPANSION_BACKLOG.json:generic-api-key:773
+d412c0949dc1637360f848de271b572eedcb8042:scripts/ci/stage-macos-helpers.py:generic-api-key:18
