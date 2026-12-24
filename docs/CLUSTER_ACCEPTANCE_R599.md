@@ -31,3 +31,26 @@ Le prove r599 hanno verificato il rifiuto del quorum ridotto, la perdita di una 
 Two distinct workers passed verified TLS registration, private login, cross-pod revocation and replacement in [r600](https://github.com/desalvo/multi-backup/actions/runs/51466835402). The restricted workload started, but its test still expected a fixed credential path. The revised test inspects the generated private directory and all four file modes and owners, requires a new directory after replacement, reads the known encrypted files from the replacement pod, restores into a fresh directory and compares the fixture byte for byte. The workflow now builds the required native CLI explicitly. No change to deployment permissions. See the [separate VM lab](PROXMOX_VM_LAB.md) for guest failover.
 
 Due worker distinti hanno superato le verifiche di registrazione TLS, accesso privato, revoca tra pod e sostituzione nella r600. Il pod con permessi limitati si è avviato, ma il test cercava le credenziali in un percorso fisso obsoleto. La nuova prova controlla la directory privata generata, i permessi e il proprietario dei quattro file e richiede una nuova directory al riavvio. Legge poi i file cifrati dal pod sostitutivo, esegue il ripristino in una directory nuova e confronta i dati originali byte per byte. La CI compila esplicitamente la CLI necessaria. I permessi del deployment restano invariati. Per la prova su VM seguire la [guida separata](PROXMOX_VM_LAB.md).
+
+## Results / Risultati · 2026-12-24
+
+The five jobs on [r602](https://github.com/desalvo/multi-backup/commit/894118983e36e35717d865b9b05292d68eeee29e) passed on isolated GitHub runners. The application source is identical to [r601](https://github.com/desalvo/multi-backup/commit/107249f79b64fdc1571bd3df2c20194861216baa). The results below supersede the earlier failed container build and obsolete credential-path check.
+
+I cinque job sulla r602 sono riusciti su runner isolati. Il codice applicativo coincide con la r601. Le nuove prove coprono sia la correzione della build sia quella dei controlli sulle credenziali.
+
+| Job | Verified | Risultato |
+| --- | --- | --- |
+| [Patroni](https://github.com/desalvo/multi-backup/actions/runs/51468023051/job/159049782658) | Crash, automatic promotion, acknowledged row retained, no ACK without peers | Promozione automatica senza perdita del dato confermato, nessuna conferma senza repliche |
+| [Network](https://github.com/desalvo/multi-backup/actions/runs/51468023051/job/159049782840) | Network split, stale primary excluded, single leader after healing | Partizione di rete, esclusione del vecchio primario e rientro con un unico leader |
+| [PostgreSQL](https://github.com/desalvo/multi-backup/actions/runs/51468023051/job/159049783283) | Refused replica, verified encrypted chunks and restored into a new database | Rifiuto della replica, verifica dei blocchi cifrati e ripristino in un nuovo database |
+| [Kubernetes](https://github.com/desalvo/multi-backup/actions/runs/51468023051/job/159049782671) | Signed, encrypted Service recovery with independent API readback and duplicate rejection | Ripristino firmato di un Service da dati cifrati, verifica via API e rifiuto dei duplicati |
+| [Workers and PVC](https://github.com/desalvo/multi-backup/actions/runs/51468023051/job/159049782371) | TLS registration, cross-pod revocation, replacement and byte-exact restore under restricted admission | Registrazione TLS, revoca tra pod, sostituzione e ripristino identico con permessi limitati |
+
+Additional checks on r601 / Altre verifiche sulla r601
+
+- [PostgreSQL 16](https://github.com/desalvo/multi-backup/actions/runs/51467730134/job/159048871515) · Reduced quorum and missing standby refused, no early acknowledgement while replay paused, one epoch winner for each signed cohort of 5 and 7. / Rifiuto del quorum ridotto e della replica mancante, nessuna conferma anticipata durante la pausa, un solo vincitore per cambio di epoca.
+- [Agent](https://github.com/desalvo/multi-backup/actions/runs/51467730084) · 14 database checks and 34 live HTTPS assertions. / 14 prove sul database e 34 verifiche HTTPS.
+- [VM observer](https://github.com/desalvo/multi-backup/actions/runs/51467730166) · 18 offline tests only. / 18 test simulati. Nessun accesso a Proxmox.
+- [Native portability](https://github.com/desalvo/multi-backup/actions/runs/51467729949) · Check each target separately. The macOS Intel runner passed all 47 cluster cases including the symlink regression. / Verificare ogni sistema separatamente. Su macOS Intel sono passati tutti i 47 test cluster, incluso quello sui link simbolici.
+
+Physical fencing, the three-guest lab, independent host power loss, real OpenShift SCC and production qualification remain outside this result. / Restano esclusi il fencing fisico, il laboratorio su tre VM, la perdita di alimentazione su host indipendenti, le SCC su OpenShift reale e la qualifica di produzione.

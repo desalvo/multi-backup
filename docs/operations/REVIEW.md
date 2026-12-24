@@ -366,3 +366,11 @@ r602 verifies randomized per-pod credential paths and full plaintext recovery fr
 La r602 verifica la directory privata casuale di ciascun pod e il contenuto ripristinato dal volume persistente del pod sostitutivo. Il confronto locale ha confermato il ripristino esatto del file.
 
 [EN / IT](../CLUSTER_ACCEPTANCE_R599.md)
+
+## r603 — Cluster acceptance / Verifiche cluster
+
+r603 records five successful hosted cluster jobs on r602, including byte-exact recovery after restricted pod replacement. No application change or release action.
+
+Tutti e cinque i job cluster della r602 sono superati. Il contenuto recuperato dopo la sostituzione del pod coincide con l’originale. Le prove su VM e su host indipendenti richiedono un laboratorio e autorizzazioni separate.
+
+[EN / IT](../CLUSTER_ACCEPTANCE_R599.md)

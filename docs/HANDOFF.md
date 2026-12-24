@@ -2179,3 +2179,17 @@ r600 passed cross-worker session revocation and pod replacement before failing o
 Verify hosted PVC recovery and the native matrix. Keep the approved operator-controlled VM drill and independent Redfish host trial separate. No live power fault or external fencing claim.
 
 Evidence / Evidenze · [107249f79b64fdc1571bd3df2c20194861216baa](https://github.com/desalvo/multi-backup/commit/107249f79b64fdc1571bd3df2c20194861216baa) · [51466835402](https://github.com/desalvo/multi-backup/actions/runs/51466835402) · [51467730166](https://github.com/desalvo/multi-backup/actions/runs/51467730166) · [51467730083](https://github.com/desalvo/multi-backup/actions/runs/51467730083) · [51467729949](https://github.com/desalvo/multi-backup/actions/runs/51467729949) · [51467730134](https://github.com/desalvo/multi-backup/actions/runs/51467730134) · [51467730084](https://github.com/desalvo/multi-backup/actions/runs/51467730084)
+
+## r603 — Cluster acceptance / Verifiche cluster
+
+r603 records five successful hosted cluster jobs on r602, including byte-exact recovery after restricted pod replacement. No application change or release action.
+
+Tutti e cinque i job cluster della r602 sono superati. Il contenuto recuperato dopo la sostituzione del pod coincide con l’originale. Le prove su VM e su host indipendenti richiedono un laboratorio e autorizzazioni separate.
+
+[EN / IT](CLUSTER_ACCEPTANCE_R599.md)
+
+r602 passed all five cluster jobs, source-bound documentation, CI policy and AgID evidence structure. Production skipped. The r601 live PG16 and agent suites passed, as did 18 offline Proxmox observer tests. Linux and Windows on x64 and ARM64 plus Intel macOS passed. Check the separate Apple Silicon job on r601 for its final status.
+
+Hosted cluster software acceptance passed on r602. See the five job links in the cluster verification record.
+
+Evidence / Evidenze · [894118983e36e35717d865b9b05292d68eeee29e](https://github.com/desalvo/multi-backup/commit/894118983e36e35717d865b9b05292d68eeee29e) · [51468023051](https://github.com/desalvo/multi-backup/actions/runs/51468023051) · [51468022858](https://github.com/desalvo/multi-backup/actions/runs/51468022858) · [51468022900](https://github.com/desalvo/multi-backup/actions/runs/51468022900) · [51467730134](https://github.com/desalvo/multi-backup/actions/runs/51467730134) · [51467730084](https://github.com/desalvo/multi-backup/actions/runs/51467730084) · [51467730166](https://github.com/desalvo/multi-backup/actions/runs/51467730166) · [51467729949](https://github.com/desalvo/multi-backup/actions/runs/51467729949)

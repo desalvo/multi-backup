@@ -149,9 +149,18 @@
   },
   {
     "id": "MB-05",
-    "status": "in_progress",
-    "title": "Verify hosted PVC recovery and the native matrix. Keep the approved operator-controlled VM drill and independent Redfish host trial separate. No live power fault or external fencing claim.",
+    "status": "done",
+    "title": "Hosted cluster software acceptance passed on r602. See the five job links in the cluster verification record.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/894118983e36e35717d865b9b05292d68eeee29e",
+      "https://github.com/desalvo/multi-backup/actions/runs/51468023051",
+      "https://github.com/desalvo/multi-backup/actions/runs/51468022858",
+      "https://github.com/desalvo/multi-backup/actions/runs/51468022900",
+      "https://github.com/desalvo/multi-backup/actions/runs/51467730134",
+      "https://github.com/desalvo/multi-backup/actions/runs/51467730084",
+      "https://github.com/desalvo/multi-backup/actions/runs/51467730166",
+      "https://github.com/desalvo/multi-backup/actions/runs/51467729949",
+      "docs/CLUSTER_ACCEPTANCE_R599.md",
       "https://github.com/desalvo/multi-backup/commit/107249f79b64fdc1571bd3df2c20194861216baa",
       "https://github.com/desalvo/multi-backup/actions/runs/51466835402",
       "https://github.com/desalvo/multi-backup/actions/runs/51467730166",
@@ -176,6 +185,16 @@
       "https://github.com/desalvo/multi-backup/actions/runs/51459340736",
       "https://github.com/desalvo/multi-backup/actions/runs/51459340741",
       "docs/CLUSTER_ACCEPTANCE_R599.md"
+    ]
+  },
+  {
+    "id": "MB-06",
+    "status": "blocked",
+    "title": "Prepare three isolated Proxmox guests for the operator-led trial. Physical Redfish, three independent hosts and external fencing require separate evidence and authorization. No power action approved.",
+    "evidence": [
+      "docs/PROXMOX_VM_LAB.md",
+      "scripts/ci/ha-three-vm-proxmox.py",
+      "scripts/ci/ha-three-physical-redfish-r204.py"
     ]
   }
 ]

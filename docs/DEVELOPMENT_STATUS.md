@@ -1,3 +1,11 @@
+## r603 — Cluster acceptance / Verifiche cluster
+
+r603 records five successful hosted cluster jobs on r602, including byte-exact recovery after restricted pod replacement. No application change or release action.
+
+Tutti e cinque i job cluster della r602 sono superati. Il contenuto recuperato dopo la sostituzione del pod coincide con l’originale. Le prove su VM e su host indipendenti richiedono un laboratorio e autorizzazioni separate.
+
+[EN / IT](CLUSTER_ACCEPTANCE_R599.md)
+
 ## r602 — Cluster acceptance / Verifiche cluster
 
 r602 verifies randomized per-pod credential paths and full plaintext recovery from the replacement pod after comparing encrypted PVC files. Build the matching native CLI with the server.
