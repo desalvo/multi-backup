@@ -37,7 +37,7 @@ jobs:
           cargo test --locked --manifest-path rust/Cargo.toml --lib github_client
           cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-github
           cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
-          cargo build --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-github
+          cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-github
       - name: Exercise GitHub provider and independent Git object restore
         env:
           GH_TOKEN: ${{ github.token }}

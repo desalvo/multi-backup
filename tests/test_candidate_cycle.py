@@ -70,3 +70,17 @@ class CandidateCycle(unittest.TestCase):
                 self.assertTrue(any("cargo build" in line and "--locked" in line
                                     and "--release" in line and "-p multi-backup-plugin-" + provider in line
                                     for line in commands.splitlines()), (workflow, provider))
+
+    def test_signed_labs_install_the_bounded_release_library(self):
+        for workflow, script, provider in [
+            ("github-real-source-r207", "github-real-repo-source-r207", "github"),
+            ("cluster-service-live-r251", "cluster-service-live-r251", "kubernetes"),
+        ]:
+            with self.subTest(provider=provider):
+                build = (WF / (workflow + ".yml")).read_text()
+                lab = (ROOT / "scripts/ci" / (script + ".sh")).read_text()
+                self.assertIn("cargo build --release --locked --manifest-path rust/Cargo.toml -p "
+                              "multi-backup-plugin-" + provider, build)
+                self.assertIn("library=rust/target/release/libmulti_backup_plugin_" + provider + ".so", lab)
+                self.assertLess(lab.index("-gt 16777216"), lab.index("mb_sign_fixture " + provider))
+                self.assertNotIn("target/debug/libmulti_backup_plugin_", lab)

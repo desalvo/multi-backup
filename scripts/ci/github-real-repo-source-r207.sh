@@ -23,7 +23,13 @@ MB_TASK_ID=github
 MB_TASK_HOST=$(realpath rust/target/debug/multi-backup-plugin-host)
 MB_TASK_ROOT="$W/signed"
 mkdir -m 700 "$MB_TASK_ROOT"
-mb_sign_fixture github rust/target/debug/libmulti_backup_plugin_github.so "$MB_TASK_ROOT" '["b-in"]'
+library=rust/target/release/libmulti_backup_plugin_github.so
+# Verify the unmodified release binary before signing. Keep the broker's
+# existing size limit and fail here with an actionable diagnostic.
+if ! test -s "$library" || test "$(stat -c %s "$library")" -gt 16777216;then
+ echo "FAIL missing or oversized $MB_TASK_ID release module (16 MiB limit)" >&2;exit 1
+fi
+mb_sign_fixture github "$library" "$MB_TASK_ROOT" '["b-in"]'
 jq -n --arg token "$W/token" --arg repo "$FIXTURE" \
  '{token_file:$token,repository:$repo,repository_id:1296269,owner_id:583231}' > "$W/config"
 jq -n --arg c "$W/config" '{provider:"github",access:"public-backup-read",config:$c}' > "$W/profile"

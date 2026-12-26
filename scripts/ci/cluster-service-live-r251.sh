@@ -20,7 +20,13 @@ MB_TASK_ID=kubernetes
 MB_TASK_HOST="$(realpath rust/target/debug/multi-backup-plugin-host)"
 MB_TASK_ROOT="$W/signed"
 mkdir -m 700 "$MB_TASK_ROOT"
-mb_sign_fixture kubernetes rust/target/debug/libmulti_backup_plugin_kubernetes.so "$MB_TASK_ROOT" '["b-in","r-out"]'
+library=rust/target/release/libmulti_backup_plugin_kubernetes.so
+# Verify the unmodified release binary before signing. Keep the broker's
+# existing size limit and fail here with an actionable diagnostic.
+if ! test -s "$library" || test "$(stat -c %s "$library")" -gt 16777216;then
+ echo "FAIL missing or oversized $MB_TASK_ID release module (16 MiB limit)" >&2;exit 1
+fi
+mb_sign_fixture kubernetes "$library" "$MB_TASK_ROOT" '["b-in","r-out"]'
 kind create cluster --name "$NAME" --wait 120s
 kubectl config view --raw --minify -o jsonpath='{.clusters[0].cluster.certificate-authority-data}' | base64 -d > "$W/ca.crt"
 sudo install -m 0644 "$W/ca.crt" /usr/local/share/ca-certificates/mb-r251.crt

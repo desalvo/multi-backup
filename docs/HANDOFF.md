@@ -2235,3 +2235,17 @@ All six r604 cluster vault jobs passed. The r604 integrated run caught a retired
 Verify integrated CI and the independent installer hash report on this exact revision. Record unresolved software failures, independent AgID reviews and per-role qualification before any RC assembly.
 
 Evidence / Evidenze · [f6f47117e149283b533f5dae964e18442ed37638](https://github.com/desalvo/multi-backup/commit/f6f47117e149283b533f5dae964e18442ed37638) · [51881797667](https://github.com/desalvo/multi-backup/actions/runs/51881797667) · [51881797648](https://github.com/desalvo/multi-backup/actions/runs/51881797648) · [51880639040](https://github.com/desalvo/multi-backup/actions/runs/51880639040) · [51880639210](https://github.com/desalvo/multi-backup/actions/runs/51880639210)
+
+## r607 — Unsigned candidate / Candidata non firmata
+
+r607 verifies the size of locked release libraries before signing for the GitHub and Kubernetes labs. The broker still caps every module at 16 MiB.
+
+La r607 verifica la dimensione delle librerie release prima della firma nei laboratori GitHub e Kubernetes. Il limite del broker resta di 16 MiB.
+
+[EN / IT](RC_CYCLE_R604.md)
+
+The r605 hosted security rescan passed including Bandit, RustSec, secret scanning and temporary MB-58 acceptance. Its GitHub fixture failed the bounded file check before backup. The r606 local suite passed 447 Python tests. Only exact-source receipts can establish installer acceptance.
+
+Inspect the exact full CI run, four installation hashes and Kubernetes/GitHub receipts. Independent reviews and full module qualification are still required. Do not mix builds or mark unsupported scopes verified.
+
+Evidence / Evidenze · [0f2f60ff52a6370963c58803da1556a557f64648](https://github.com/desalvo/multi-backup/commit/0f2f60ff52a6370963c58803da1556a557f64648) · [51881797667](https://github.com/desalvo/multi-backup/actions/runs/51881797667) · [51881797648](https://github.com/desalvo/multi-backup/actions/runs/51881797648) · [51882592789](https://github.com/desalvo/multi-backup/actions/runs/51882592789) · [51882592843](https://github.com/desalvo/multi-backup/actions/runs/51882592843)

@@ -4,11 +4,11 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [f6f47117e149283b533f5dae964e18442ed37638](https://github.com/desalvo/multi-backup/commit/f6f47117e149283b533f5dae964e18442ed37638).
+Baseline source commit: [0f2f60ff52a6370963c58803da1556a557f64648](https://github.com/desalvo/multi-backup/commit/0f2f60ff52a6370963c58803da1556a557f64648).
 
-r606 runs scoped Kubernetes recovery through the signed module with named readback, provisions the required signed S3 and WORM libraries before CephFS and MinIO and checks the Windows portable companion beside the four installer receipts.
+r607 verifies the size of locked release libraries before signing for the GitHub and Kubernetes labs. The broker still caps every module at 16 MiB.
 
-All six r604 cluster vault jobs passed. The r604 integrated run caught a retired Kubernetes command and missing RGW lab dependencies, alongside the GitHub, desktop and Bandit failures addressed in r605. Local validation includes ten installed-recipe restore tests, five Kubernetes tests and crossed-role denial. New hosted results must be tied to the exact source.
+The r605 hosted security rescan passed including Bandit, RustSec, secret scanning and temporary MB-58 acceptance. Its GitHub fixture failed the bounded file check before backup. The r606 local suite passed 447 Python tests. Only exact-source receipts can establish installer acceptance.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
@@ -39,7 +39,7 @@ All six r604 cluster vault jobs passed. The r604 integrated run caught a retired
 - **MB-04** (in_progress) Prioritize positive provider acceptance for the 90 experimental roles and worker isolation. Revalidate or downgrade records before changing pinned source.
 - **MB-05** (done) Hosted cluster software acceptance passed on r602. See the five job links in the cluster verification record.
 - **MB-06** (blocked) Optional field verification only. Use three isolated Proxmox guests for the operator-led trial. Physical Redfish, three independent hosts and external fencing require separate evidence and authorization. No power action approved.
-- **MB-07** (in_progress) Verify integrated CI and the independent installer hash report on this exact revision. Record unresolved software failures, independent AgID reviews and per-role qualification before any RC assembly.
+- **MB-07** (in_progress) Inspect the exact full CI run, four installation hashes and Kubernetes/GitHub receipts. Independent reviews and full module qualification are still required. Do not mix builds or mark unsupported scopes verified.
 
 ## Continuing work / Riprendere
 Follow [AGENTS.md](AGENTS.md), [protocol](.handoff/PROTOCOL.md), [structured state](.handoff/state.json), [tasks](.handoff/tasks.json), [history](.handoff/history.jsonl) and [resume prompts](AI_RESUME_PROMPTS.md). Always inspect current GitHub branch, commit differences and exact-commit CI before edits. In ChatGPT, refresh `Multi-Backup-HANDOFF-GitHub.md` from GitHub after verification; never treat it as the source of truth. If another model cannot access ChatGPT Library, defer this refresh and report it.

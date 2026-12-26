@@ -1,3 +1,11 @@
+## r607 — Unsigned candidate / Candidata non firmata
+
+r607 verifies the size of locked release libraries before signing for the GitHub and Kubernetes labs. The broker still caps every module at 16 MiB.
+
+La r607 verifica la dimensione delle librerie release prima della firma nei laboratori GitHub e Kubernetes. Il limite del broker resta di 16 MiB.
+
+[EN / IT](RC_CYCLE_R604.md)
+
 ## r606 — Unsigned candidate / Candidata non firmata
 
 r606 runs scoped Kubernetes recovery through the signed module with named readback, provisions the required signed S3 and WORM libraries before CephFS and MinIO and checks the Windows portable companion beside the four installer receipts.

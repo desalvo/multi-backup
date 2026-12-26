@@ -398,3 +398,11 @@ r606 runs scoped Kubernetes recovery through the signed module with named readba
 La r606 verifica il recupero dei Service Kubernetes con modulo firmato e rilettura nominativa, prepara S3 e WORM per CephFS e MinIO e controlla lo ZIP Windows insieme alle ricevute dei quattro installer.
 
 [EN / IT](../RC_CYCLE_R604.md)
+
+## r607 — Unsigned candidate / Candidata non firmata
+
+r607 verifies the size of locked release libraries before signing for the GitHub and Kubernetes labs. The broker still caps every module at 16 MiB.
+
+La r607 verifica la dimensione delle librerie release prima della firma nei laboratori GitHub e Kubernetes. Il limite del broker resta di 16 MiB.
+
+[EN / IT](../RC_CYCLE_R604.md)

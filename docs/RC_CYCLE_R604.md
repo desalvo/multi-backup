@@ -51,3 +51,11 @@ Il laboratorio Kind installa il modulo Kubernetes firmato. L’account di lettur
 Il test CephFS verifica prima un bucket RGW reale. Compila i moduli S3 e antiransomware e controlla la presenza delle quattro librerie prima di creare il cluster. Il test MinIO usa gli stessi moduli e prerequisiti TLS. I laboratori non hanno permessi di pubblicazione.
 
 Lo ZIP portabile Windows accompagna l’EXE con un proprio SHA-256. File mancanti nella coppia, alterati o estranei causano il rifiuto. I quattro installer restano il DEB, i due DMG e l’EXE. Il rapporto degli hash, conservato per 21 giorni, identifica il commit e non autorizza il rilascio. Entrambe le prove Mac ARM usano macOS 15.
+
+## r607 · Module installation / Installazione dei moduli
+
+The GitHub and Kubernetes labs sign the locked release libraries. Check that the library exists and fits the existing 16 MiB broker limit before installation. Debugging symbols depend on the build environment. The local debug build omitted them, while the hosted build retained them. Never raise the broker limit to accommodate the test. The CLI and host still run their debug checks.
+
+I laboratori GitHub e Kubernetes firmano le librerie compilate in modalità release con dipendenze bloccate. Prima dell’installazione verificano esistenza e dimensione rispetto al limite di 16 MiB del broker. La configurazione locale ometteva i simboli di debug che il runner includeva. Il limite del broker resta invariato. La CLI e il processo che ospita i moduli mantengono le verifiche di debug.
+
+Local Linux check / Verifica locale Linux · 448 Python tests passed. Signed GitHub (2,187,904 bytes) and Kubernetes (6,029,072 bytes) release fixtures installed and refused incorrect profiles. Le prove locali escludono la rete. Le prove di recupero con servizi reali richiedono i risultati dei runner.
