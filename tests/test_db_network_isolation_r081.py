@@ -34,4 +34,22 @@ class DBIsolation(unittest.TestCase):
         with self.assertRaises(ValueError):
             mod.check_private_config(cfgs[0].replace("bind 127.0.0.1:6432",
                          "bind 0.0.0.0:6432"),*cfgs[1:])
+        for index, old, new in [
+            (0, "bind 127.0.0.1:6432", "bind 127.0.0.1:6432\n bind *:6432"),
+            (0, "bind 127.0.0.1:6432", "# bind 127.0.0.1:6432"),
+            (0, "verify required", "verify none # verify required"),
+            (1, "10.70.0.11:5432", "0.0.0.0:5432"),
+            (2, "10.70.0.11:2379", "10.70.0.11:2379,https://192.0.2.1:2379"),
+            (2, "10.70.0.11:2379", "10.70.0.11:2379@public.example:2379"),
+            (2, "ETCD_LISTEN_PEER_URLS", "DISABLED_PEER_URLS"),
+            (2, "ETCD_PEER_CLIENT_CERT_AUTH=true", "ETCD_PEER_CLIENT_CERT_AUTH=false"),
+            (3, "PROMETHEUS_ENABLED=false", "PROMETHEUS_ENABLED=false\nMULTI_BACKUP_PROMETHEUS_ENABLED=true"),
+        ]:
+            with self.subTest(field=old, replacement=new):
+                bad = list(cfgs)
+                self.assertIn(old, bad[index])
+                bad[index] = bad[index].replace(old, new)
+                with self.assertRaises(ValueError):
+                    mod.check_private_config(*bad)
+
 if __name__=="__main__":unittest.main()

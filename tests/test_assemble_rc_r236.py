@@ -58,6 +58,47 @@ class CandidateBundle(unittest.TestCase):
             digest, name = line.split("  ", 1)
             self.assertEqual(digest, rc.sha256(self.out / name))
 
+    def test_nested_installer_and_portable_are_both_preserved(self):
+        win = self.platforms / "rc217-windows-x64-unsigned-inno"
+        exe = next(win.glob("*.exe"))
+        (win / "installers").mkdir()
+        exe.rename(win / "installers" / exe.name)
+        portable = win / "multi-backup-rust-preview-windows-x64.zip"
+        portable.write_bytes(b"fixture" * 4096)
+        portable.with_suffix(".zip.sha256").write_text(f"{rc.sha256(portable)}  {portable.name}\n")
+        self.assertEqual(len(self.build()), 7)
+        self.assertEqual(rc.sha256(self.out / portable.name), rc.sha256(portable))
+        self.assertTrue((self.out / exe.name).is_file())
+
+    def test_trial_requires_correct_scope_and_no_production_permissions(self):
+        self.report.update(technical_trial=True, run_attempt="1", lifecycle="success", ram_fuse="success")
+        self.save()
+        proof = dict(source_commit=SHA, channel="technical-rc-unsigned", run_id="test", run_attempt="1",
+                     production_qualified=False, release_authorized=False, eligible_roles=158,
+                     excluded_preview_roles=126, providers={str(i): {} for i in range(90)},
+                     package_recoveries=180)
+        path = self.evidence / "TECHNICAL-SCOPE.json"
+        with self.assertRaises(ValueError):
+            self.build()
+        for key, bad in (("run_attempt", "2"), ("production_qualified", True), ("release_authorized", True),
+                         ("providers", {}), ("package_recoveries", 179), ("excluded_preview_roles", 0)):
+            path.write_text(json.dumps({**proof, key: bad}))
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                self.build()
+        path.write_text(json.dumps(proof))
+        with self.assertRaisesRegex(ValueError, "portable Windows"):
+            self.build()
+        portable = (self.platforms / "rc217-windows-x64-unsigned-inno"
+                    / "multi-backup-rust-preview-windows-x64.zip")
+        portable.write_bytes(b"fixture" * 4096)
+        portable.with_suffix(".zip.sha256").write_text(f"{rc.sha256(portable)}  {portable.name}\n")
+        self.assertEqual(len(self.build()), 7)
+        manifest = json.loads((self.out / "RC-MANIFEST.json").read_bytes())
+        self.assertEqual(manifest["channel"], proof["channel"])
+        self.assertIs(manifest["release_authorized"], False)
+        self.assertEqual(manifest["technical_scope_sha256"], rc.sha256(self.out / path.name))
+        self.assertIn("Preview", (self.out / "TECHNICAL_RC.md").read_text())
+
     def test_failed_mandatory_lab_blocks(self):
         self.report["jobs"]["virtual_tape_scsi_and_ltfs"] = "failure"
         self.save()

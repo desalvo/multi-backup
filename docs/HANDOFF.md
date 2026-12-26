@@ -2343,3 +2343,11 @@ r615 waits for Rook to create the RGW pod within the existing readiness deadline
 r614 reached the three-OSD Ceph quorum while the RGW pod was still absent. The r615 regression covers delayed creation, absent pods, API errors and failed readiness. All storage and restore checks remain mandatory.
 
 L'attesa del gateway usa lo stesso limite di 900 secondi per creazione e disponibilità. La matrice dei moduli ha superato i 14 job. Ripetere le verifiche di storage e riconciliare le evidenze prima della RC tecnica.
+
+## r616 — Technical RC / RC tecnica
+
+r616 implements the owner-approved unsigned technical trial with explicit per-role limits and no production privileges. It reconciles the 53 source-bound expansion records after archive hardening. The 90 Linux candidates have 158 bounded and 126 excluded Preview roles. No production promotion.
+
+r615 passed Ceph RGW and CephFS acceptance. All 156 expansion roles now have current source references, including Preview evidence. r613 native Windows and Linux PostgreSQL 16 both passed 34 cases. Local tests include 15 live PG cases, the native GUI, all 90 module suites, separate SAN recovery, Rust core and server regressions. The exact candidate requires a successful Integrated candidate verification (no publication) run, its seven installable or portable assets and TECHNICAL-SCOPE.json. Verify run status before use. Formal AgID approvals and production gates remain pending.
+
+RC tecnica non firmata solo per prove isolate. I controlli ora verificano anche i pacchetti su entrambe le architetture Linux, le ricevute dello stesso tentativo, 21 prove dedicate e i riferimenti AgID. Il client desktop accetta lo stato aggregato e i server precedenti. Il filtro dei ruoli Preview delimita la qualifica. Restano obbligatori i controlli di autorizzazione. Il riesame tecnico AI non conferisce approvazioni formali.

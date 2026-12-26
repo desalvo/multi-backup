@@ -677,6 +677,52 @@ def validate_lifecycle(reports):
                 and len(set(values)) == len(reports), "Missing or reused lifecycle digest")
 
 
+def check_row(r, arch, rows, seen):
+    name = r["id"]
+    require(all(type(n) is int for n in (r["abi"], r["revoked_worker_launches"],
+                r["negative_routing"]["actual_worker_launches"],
+                r["negative_local_routing"]["actual_worker_launches"],
+                r["negative_local_routing"]["missing_capability_launches"]))
+            and r["negative_routing"]["revoked"] is False, "Invalid counter or revocation type")
+    require((arch, name) not in seen and r["arch"] == arch and r["os"] == "linux"
+            and r["abi"] == 1 and r["roles"] == rows[name] and r["checks"] == CHECKS,
+            "Incorrect per-provider evidence")
+    require(all(HEX.fullmatch(r[k]) for k in ("module_sha256", "manifest_sha256", "signer_sha256")),
+            "Missing exact evidence digests")
+    scheduled = scheduler_roles(name, rows[name])
+    local = local_roles(name, rows[name])
+    require(r["negative_routing"] == {"admitted_roles_tested": scheduled,
+            "local_only_roles_denied_before_worker": local,
+            "unadmitted_roles_tested": sorted(ROLES - set(rows[name])),
+            "actual_worker_launches": len(scheduled), "revoked": False}
+            and r["negative_local_routing"] == {"local_roles_tested": local,
+            "actual_worker_launches": len(local), "missing_capability_launches": 0}
+            and r["revoked_worker_launches"] == 0, "Incorrect routing evidence")
+    seen.add((arch, name))
+
+
+def package_matrix(reports, rows, meta):
+    validate_catalog_pins(reports)
+    validate_lifecycle(reports)
+    validate_recovery(reports)
+    return {**meta, "schema": 3,
+               "package_recoveries": len(reports),
+               "native_tests": sum(row["native_suite"]["passed"] for row in reports),
+               "native_ignored": sum(row["native_suite"]["ignored"] for row in reports),
+               "stateful_catalogs": len(reports), "updates": len(reports), "rollbacks": len(reports),
+               "history_denials": len(HISTORY_DENIALS) * len(reports),
+               "change_denials": len(CHANGE_DENIALS) * len(reports),
+               "catalog_packages_checked": len(reports),
+               "catalog_negative_checks": 4 * len(reports),
+               "providers_per_arch": 90, "admitted_roles_per_arch": 284,
+               "scheduled_roles_per_arch": sum(len(scheduler_roles(n, r)) for n, r in rows.items()),
+               "local_only_roles_per_arch": sum(len(local_roles(n, r)) for n, r in rows.items()),
+               "negative_scheduler_dispatches": 2 * sum(len(scheduler_roles(n, r)) for n, r in rows.items()),
+               "negative_local_dispatches": 2 * sum(len(local_roles(n, r)) for n, r in rows.items()),
+               "negative_worker_dispatches": 2 * sum(map(len, rows.values())),
+               "production_qualified": False, "providers": reports}
+
+
 def aggregate(args, rows, meta):
     paths = sorted(args.input.rglob("package-*.json"))
     require(len(paths) == SHARDS * 2, "Incomplete package matrix")
@@ -695,44 +741,11 @@ def aggregate(args, rows, meta):
         expected = sorted(rows)[shard::SHARDS]
         require([r["id"] for r in doc["providers"]] == expected, "Incomplete or reordered shard")
         for r in doc["providers"]:
-            name = r["id"]
-            require((arch, name) not in seen and r["arch"] == arch and r["os"] == "linux"
-                    and r["abi"] == 1 and r["roles"] == rows[name] and r["checks"] == CHECKS,
-                    "Incorrect per-provider evidence")
-            require(all(HEX.fullmatch(r[k]) for k in ("module_sha256", "manifest_sha256", "signer_sha256")),
-                    "Missing exact evidence digests")
-            scheduled = scheduler_roles(name, rows[name])
-            local = local_roles(name, rows[name])
-            require(r["negative_routing"] == {"admitted_roles_tested": scheduled,
-                    "local_only_roles_denied_before_worker": local,
-                    "unadmitted_roles_tested": sorted(ROLES - set(rows[name])),
-                    "actual_worker_launches": len(scheduled), "revoked": False}
-                    and r["negative_local_routing"] == {"local_roles_tested": local,
-                    "actual_worker_launches": len(local), "missing_capability_launches": 0}
-                    and r["revoked_worker_launches"] == 0, "Incorrect routing evidence")
-            seen.add((arch, name))
+            check_row(r, arch, rows, seen)
             reports.append(r)
     require(seen == {(a, p) for a in ("x86_64", "aarch64") for p in rows}, "Missing provider package")
     args.output.mkdir(parents=True, exist_ok=True)
-    validate_catalog_pins(reports)
-    validate_lifecycle(reports)
-    validate_recovery(reports)
-    write_json(args.output / "candidate-package-matrix.json", {**meta, "schema": 3,
-               "package_recoveries": len(reports),
-               "native_tests": sum(row["native_suite"]["passed"] for row in reports),
-               "native_ignored": sum(row["native_suite"]["ignored"] for row in reports),
-               "stateful_catalogs": len(reports), "updates": len(reports), "rollbacks": len(reports),
-               "history_denials": len(HISTORY_DENIALS) * len(reports),
-               "change_denials": len(CHANGE_DENIALS) * len(reports),
-               "catalog_packages_checked": len(reports),
-               "catalog_negative_checks": 4 * len(reports),
-               "providers_per_arch": 90, "admitted_roles_per_arch": 284,
-               "scheduled_roles_per_arch": sum(len(scheduler_roles(n, r)) for n, r in rows.items()),
-               "local_only_roles_per_arch": sum(len(local_roles(n, r)) for n, r in rows.items()),
-               "negative_scheduler_dispatches": 2 * sum(len(scheduler_roles(n, r)) for n, r in rows.items()),
-               "negative_local_dispatches": 2 * sum(len(local_roles(n, r)) for n, r in rows.items()),
-               "negative_worker_dispatches": 2 * sum(map(len, rows.values())),
-               "production_qualified": False, "providers": reports})
+    write_json(args.output / "candidate-package-matrix.json", package_matrix(reports, rows, meta))
     print("PASS 180 encrypted package restores, independent reinstalls and native suites")
     print("PASS 180 tracked catalogs and native update/rollback cycles")
     print("PASS 180 exact catalogs and 720 offline rejection cases")

@@ -1,6 +1,10 @@
 name: Multi Backup - exact-source integrated unsigned RC gate
 on:
   workflow_call:
+    inputs:
+      technical_trial:
+        type: boolean
+        default: false
   push:
     branches: ["feature/r218-mobile-clients"]
     paths:
@@ -83,12 +87,12 @@ jobs:
     name: Verify the four native receipts even if a separate lab fails
     needs: native-installers
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           pattern: rc217-*
           path: platform-assets
@@ -162,7 +166,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -184,6 +188,7 @@ jobs:
           python3 -m unittest discover -s tests -p test_tape_gate_r233.py -v
           python3 -m unittest discover -s tests -p test_release_qualification_r235.py -v
           python3 -m unittest discover -s tests -p test_candidate_cycle.py -v
+          python3 -m unittest discover -s tests -p test_technical_candidate.py -v
           python3 -m unittest discover -s tests -p test_assemble_rc_r236.py -v
           node --check rust-server/public/app.js
       - name: Mandatory static and dependency security checks
@@ -230,20 +235,32 @@ jobs:
     with:
       skip_nvme: true
 
+  candidate-lifecycle:
+    if: inputs.technical_trial
+    uses: ./.github/workflows/signed-candidate-packages.yml
+
+  candidate-ram:
+    if: inputs.technical_trial
+    uses: ./.github/workflows/cloud-ram-fuse-lab.yml
+
   exact-source-gate:
     name: Reject skipped / failed exact-SHA jobs; record candidate evidence
-    needs: [scoped-ready, verify-installers, software, cloud-recovery, native-installers, release-security, mandatory-security-scan, nvmeof-live, lxc-templates,
+    needs: [candidate-lifecycle, candidate-ram, scoped-ready, verify-installers, software, cloud-recovery, native-installers, release-security, mandatory-security-scan, nvmeof-live, lxc-templates,
             real_database, galera_live, mysql84, ceph_rbd_cephfs, iscsi_tgt, oracle_free, minio_worm_iam, minio_s3_object, openssh_sshfs, webdav_https, lustre_qemu, clustered-vault-native, signed-module-native, release-notices, san-volume-contract, patroni-logical, rdx-restic, nfs_smb_gluster, tape-virtual]
     if: always()
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
       - name: Require every family green; produce immutable readiness status
         shell: bash
         env:
+          TECHNICAL_TRIAL: ${{ inputs.technical_trial && 'yes' || 'no' }}
+          FULL_CI: ${{ contains(github.event.head_commit.message, '[full-ci]') && 'yes' || 'no' }}
+          LIFECYCLE_RESULT: ${{ needs.candidate-lifecycle.result }}
+          RAM_RESULT: ${{ needs.candidate-ram.result }}
           RECEIPTS_RESULT: ${{ needs.verify-installers.result }}
           READY_RESULT: ${{ needs.scoped-ready.result }}
           SOFTWARE_RESULT: ${{ needs.software.result }}
@@ -306,12 +323,18 @@ jobs:
               'nfs_smb_gluster':os.environ['LAB_NFS_SMB_GLUSTER'],
               'virtual_tape_scsi_and_ltfs':os.environ['TAPE_VIRTUAL'],
           }
+          trial = os.environ['TECHNICAL_TRIAL']=='yes'
+          if trial:
+              import runpy
+              runpy.run_path('scripts/ci/technical-candidate.py')['require_context'](os.environ)
           if os.environ['RECEIPTS_RESULT']!='success':
               sys.exit('DENIED: native installer receipts missing or invalid')
           complete=all(value=='success' for value in names.values())
           report={
               'project':'multi-backup','branch':os.environ['GITHUB_REF_NAME'],
               'source_sha':os.environ['GITHUB_SHA'],
+              'technical_trial':trial,'run_attempt':os.environ['GITHUB_RUN_ATTEMPT'],
+              'lifecycle':os.environ['LIFECYCLE_RESULT'],'ram_fuse':os.environ['RAM_RESULT'],
               'run_id':os.environ['GITHUB_RUN_ID'],'jobs':names,
               'unsigned_candidate_software_gate':complete,
               'rc_software_qualified':complete,
@@ -341,7 +364,7 @@ jobs:
           if not complete:
               sys.exit('DENIED: missing, skipped or failing current-SHA acceptance family')
           PY
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           pattern: rc217-*
           path: platform-assets
@@ -351,7 +374,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           python3 scripts/ci/verify-platform-artifacts-r217.py --root platform-assets --source-sha "$GITHUB_SHA" --output evidence/platform-assets-manifest.json
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: multi-backup-lxc-templates-r224
           path: lxc-assets
@@ -362,7 +385,7 @@ jobs:
           test "$(find lxc-assets -maxdepth 1 -name '*.tar.zst' | wc -l)" -eq 2
           (cd lxc-assets && sha256sum --strict -c SHA256SUMS)
           cp lxc-assets/SHA256SUMS evidence/lxc-SHA256SUMS
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: current-compiled-plugin-readiness
           path: plugin-readiness
@@ -377,9 +400,25 @@ jobs:
           assert p==q and p["source_sha"]==os.environ["GITHUB_SHA"] and p["run_id"]==os.environ["GITHUB_RUN_ID"]
           PY
       - name: Require complete signed dynamic provider migration before RC assembly
+        if: ${{ !inputs.technical_trial }}
         run: |
           set -euo pipefail
+          python3 scripts/ci/check-agid-security.py --require-complete
           python3 scripts/ci/check-dynamic-migration.py --require-complete --catalog <(python3 -c 'import json;print(json.dumps(json.load(open("plugin-readiness/PLUGIN_READINESS.json"))["plugins"]))') > evidence/dynamic-migration.json
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: inputs.technical_trial
+        with:
+          pattern: '{automated-control-evidence,scoped-provider-recovery,windows-unix-pg16-proof,signed-candidate-package-matrix}'
+          path: receipts
+          merge-multiple: false
+      - name: Verify same-attempt receipts and exclude Preview roles from the unsigned trial
+        if: inputs.technical_trial
+        run: |
+          set -euo pipefail
+          python3 -c 'import json;print(json.dumps(json.load(open("plugin-readiness/PLUGIN_READINESS.json"))["plugins"]))' > evidence/catalog.json
+          python3 scripts/ci/check-dynamic-migration.py --catalog evidence/catalog.json > evidence/dynamic-migration.json
+          python3 scripts/ci/check-provider-expansion.py --catalog evidence/catalog.json --out evidence
+          python3 scripts/ci/technical-candidate.py --receipts receipts --evidence evidence
       - name: Assemble installable RC candidate bundle only after exact-SHA acceptance
         run: |
           set -euo pipefail
@@ -388,14 +427,14 @@ jobs:
             --evidence evidence --sha "$GITHUB_SHA" --out qualified-rc
           cp verified-readiness/PLUGIN_READINESS.* qualified-rc/
           (cd qualified-rc && rm SHA256SUMS && sha256sum -- * > SHA256SUMS && sha256sum --strict -c SHA256SUMS)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: multi-backup-0.1.0-rc-candidate
+          name: ${{ inputs.technical_trial && 'multi-backup-0.1.0-technical-rc-unsigned' || 'multi-backup-0.1.0-rc-candidate' }}
           path: qualified-rc/
           retention-days: 30
           if-no-files-found: error
       - name: Attach machine-readable evidence only if every job actually passed
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: multi-backup-r218-exact-sha-unsigned-gate
           path: evidence/

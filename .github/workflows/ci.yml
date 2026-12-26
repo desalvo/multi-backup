@@ -200,7 +200,13 @@ jobs:
       - name: Reject plaintext confidential artifacts
         run: python scripts/check-confidential-artifacts.py
       - name: Mandatory AgID secure development evidence gate
-        run: python3 scripts/ci/check-agid-security.py --require-complete
+        run: |
+          set -euo pipefail
+          status=0
+          python3 scripts/ci/check-agid-security.py --require-complete || status=1
+          rust/target/release/multi-backup-native plugins list --json > "$RUNNER_TEMP/production-catalog.json"
+          python3 scripts/ci/check-dynamic-migration.py --require-complete --catalog "$RUNNER_TEMP/production-catalog.json" || status=1
+          exit "$status"
       - name: Packaging, documentation and trust-policy gate
         run: python scripts/check-production-gate.py
       - name: Rust r038 operator documentation contract

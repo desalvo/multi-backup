@@ -2,15 +2,22 @@
   "schema_version": "1.0",
   "repository": "desalvo/multi-backup",
   "work_branch": "feature/r423-independent-virtual-storage",
-  "baseline_source_commit": "577fb1c9dae0121ea54b28e6f9350f9ee70a0b85",
+  "baseline_source_commit": "b52e1fdaaf08075cea9b9fafbae0ef92152f3f47",
   "status": "active",
   "updated_at": "2026-12-26",
   "last_agent": "ChatGPT",
-  "summary": "r615 waits for Rook to create the RGW pod within the existing readiness deadline. The r614 module matrix passed all 14 jobs across six targets. Reconcile all source-bound records before trial assembly.",
+  "summary": "r616 implements the owner-approved unsigned technical trial with explicit per-role limits and no production privileges. It reconciles the 53 source-bound expansion records after archive hardening. The 90 Linux candidates have 158 bounded and 126 excluded Preview roles. No production promotion.",
   "progress_percent": null,
   "progress_basis": "Use project role and evidence matrices; do not aggregate different denominators.",
-  "ci_status": "r614 reached the three-OSD Ceph quorum while the RGW pod was still absent. The r615 regression covers delayed creation, absent pods, API errors and failed readiness. All storage and restore checks remain mandatory.",
+  "ci_status": "r615 passed Ceph RGW and CephFS acceptance. All 156 expansion roles now have current source references, including Preview evidence. r613 native Windows and Linux PostgreSQL 16 both passed 34 cases. Local tests include 15 live PG cases, the native GUI, all 90 module suites, separate SAN recovery, Rust core and server regressions. The exact candidate requires a successful Integrated candidate verification (no publication) run, its seven installable or portable assets and TECHNICAL-SCOPE.json. Verify run status before use. Formal AgID approvals and production gates remain pending.",
   "evidence": [
+    "https://github.com/desalvo/multi-backup/commit/b52e1fdaaf08075cea9b9fafbae0ef92152f3f47",
+    "https://github.com/desalvo/multi-backup/actions/runs/51933804060/job/160573446639",
+    "https://github.com/desalvo/multi-backup/actions/runs/51933804126/job/160568634970",
+    "https://github.com/desalvo/multi-backup/actions/runs/51937764702",
+    "https://github.com/desalvo/multi-backup/actions/runs/51939787916",
+    "https://github.com/desalvo/multi-backup/actions/runs/51939787843",
+    "docs/TECHNICAL_RC.md",
     "https://github.com/desalvo/multi-backup/commit/577fb1c9dae0121ea54b28e6f9350f9ee70a0b85",
     "https://github.com/desalvo/multi-backup/actions/runs/51937764702",
     "https://github.com/desalvo/multi-backup/actions/runs/51937764848",
@@ -229,7 +236,9 @@
     "docs/PROXMOX_VM_LAB.md",
     "docs/RC_CYCLE_R604.md",
     "docs/RC_EVIDENCE_R608.md",
-    "docs/SERVER_TRIAL_R614.md"
+    "docs/SERVER_TRIAL_R614.md",
+    "docs/TECHNICAL_RC.md",
+    "docs/AGID_SECTION_PAGES.json"
   ],
   "library_backup_filename": "Multi-Backup-HANDOFF-GitHub.md"
 }

@@ -77,6 +77,7 @@ def validate():
     assert all(v in agent_debian for v in ('12','13','amd64','arm64'))
     assert all(v in agent_rpm for v in ('rocky','alma','8','9','10'))
     gate_steps=str(jobs['production-gate']['steps'])
+    assert 'check-dynamic-migration.py --require-complete' in gate_steps, 'Missing signed migration gate'
     assert 'check-agid-security.py --require-complete' in gate_steps, 'Missing mandatory AgID evidence gate'
     for evidence in ('agent_protocol','afs_volume','execution_policy',
                      'cluster_placement','check-documentation-consistency.py'):

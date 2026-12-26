@@ -209,14 +209,64 @@ fn credentials(config:&Config)->Res<(String,[u8;32])>{
         .map_err(|_|"Invalid Ed25519 private key file")?;
     Ok((token,key))
 }
-fn next_sequence(config:&Config)->Res<u64>{
-    let lock_path=config.sequence_file.with_extension("lock");
-    let lock=OpenOptions::new().create(true).write(true).open(lock_path).map_err(err)?;
+fn next_sequence(config: &Config, comparison: bool) -> Res<u64> {
+    let path = &config.sequence_file;
+    let lock_path = path.with_extension("lock");
+    if lock_path == *path { return Err("Invalid sequence path".into()); }
+    let mut options = OpenOptions::new();
+    options.write(true);
+    #[cfg(unix)] {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600).custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    // Only the creator of a new lock may initialize a missing counter.
+    // Once the lock exists, losing the sequence must never restart it at one.
+    let (lock, first_use) = if comparison {
+        (options.open(&lock_path).map_err(err)?, false)
+    } else {
+        match options.create_new(true).open(&lock_path) {
+            Ok(file) => (file, true),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists =>
+                (options.create_new(false).open(&lock_path).map_err(err)?, false),
+            Err(e) => return Err(err(e)),
+        }
+    };
     fs2::FileExt::lock_exclusive(&lock).map_err(err)?;
-    let old=fs::read_to_string(&config.sequence_file).unwrap_or_else(|_|"0".into());
-    let next=old.trim().parse::<u64>().map_err(err)?.checked_add(1)
-        .ok_or("Agent request sequence exhausted")?;
-    atomic_private(&config.sequence_file,next.to_string().as_bytes())?;
+    let check_lock = || -> Res<()> {
+        let held = lock.metadata().map_err(err)?;
+        let current = fs::symlink_metadata(&lock_path).map_err(err)?;
+        if !current.is_file() || !held.is_file() || held.len() != 0 {
+            return Err("Unsafe sequence lock".into());
+        }
+        #[cfg(unix)] {
+            use std::os::unix::fs::MetadataExt;
+            // SAFETY: geteuid has no arguments or preconditions.
+            if held.uid() != unsafe { libc::geteuid() } || held.nlink() != 1
+                || held.mode() & 0o022 != 0 || current.dev() != held.dev()
+                || current.ino() != held.ino() {
+                return Err("Unsafe sequence lock".into());
+            }
+        }
+        Ok(())
+    };
+    check_lock()?;
+    let old = match fs::symlink_metadata(path) {
+        Err(e) if first_use && e.kind() == std::io::ErrorKind::NotFound => 0,
+        Err(_) => return Err("Missing request sequence".into()),
+        Ok(_) => {
+            let bytes = protected_config::read_owner_only(path, 20)
+                .map_err(|_| "Unsafe request sequence")?;
+            if bytes.first() == Some(&b'0') || !bytes.iter().all(u8::is_ascii_digit) {
+                return Err("Malformed request sequence".into());
+            }
+            std::str::from_utf8(&bytes).map_err(err)?.parse::<u64>().map_err(err)?
+        }
+    };
+    let next = old.checked_add(1).ok_or("Agent request sequence exhausted")?;
+    check_lock()?;
+    if old == 0 { atomic_private_new(path, b"1")?; }
+    else { atomic_private(path, next.to_string().as_bytes())?; }
+    check_lock()?;
     fs2::FileExt::unlock(&lock).map_err(err)?;
     Ok(next)
 }
@@ -227,9 +277,9 @@ fn signed_headers(config:&Config,method:&str,route:&str,
     #[cfg(windows)]
     let sequence=if route == wire::copy::ROUTE {
         wire::copy::reserve_sequence(&config.sequence_file)?
-    } else { next_sequence(config)? };
+    } else { next_sequence(config, false)? };
     #[cfg(not(windows))]
-    let sequence=next_sequence(config)?;
+    let sequence=next_sequence(config, route == wire::copy::ROUTE)?;
     let proof=wire::sign(&private,method,route,&config.agent_id,
         &config.user,sequence,wire::now(),body_sha,metadata)?;
     Ok((vec![
@@ -845,6 +895,37 @@ mod tests {
                 ..ExecutionLimits::default()},
             max_host_transfer_bytes_per_sec:None,
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn sequence_refuses_missing_state_aliases_and_corruption() {
+        let root = tempfile::tempdir().unwrap();
+        let cfg = agent_fixture(&root);
+        let seq = &cfg.sequence_file;
+        let lock = seq.with_extension("lock");
+        assert!(next_sequence(&cfg, true).is_err());
+        assert_eq!(next_sequence(&cfg, false).unwrap(), 1);
+        assert_eq!(next_sequence(&cfg, true).unwrap(), 2);
+        let alias = root.path().join("alias");
+        for file in [seq, &lock] {
+            fs::hard_link(file, &alias).unwrap();
+            assert!(next_sequence(&cfg, true).is_err());
+            fs::remove_file(&alias).unwrap();
+            assert_eq!(fs::read(seq).unwrap(), b"2");
+        }
+        for bad in ["0","01","7\n","18446744073709551615","123456789012345678901",""] {
+            fs::write(seq, bad).unwrap();
+            assert!(next_sequence(&cfg, false).is_err());
+            assert_eq!(fs::read(seq).unwrap(), bad.as_bytes());
+        }
+        fs::remove_file(seq).unwrap();
+        assert!(next_sequence(&cfg, true).is_err());
+        assert!(next_sequence(&cfg, false).is_err());
+        assert!(!seq.exists());
+        std::os::unix::fs::symlink(root.path().join("missing"), seq).unwrap();
+        assert!(next_sequence(&cfg, false).is_err());
+        assert!(seq.is_symlink());
     }
 
     fn fixture_body() -> Vec<u8> {

@@ -4,6 +4,10 @@ on:
     branches: ['feature/r320-plugin-diagnostics', 'feature/r423-independent-virtual-storage']
     paths:
       - 'docs/AGID_SECURITY_CONTROLS.json'
+      - 'docs/AGID_AUTOMATION.json'
+      - 'docs/AGID_SECTION_PAGES.json'
+      - 'scripts/ci/agid-sections.py'
+      - 'scripts/ci/agid-automation.py'
       - 'scripts/ci/check-agid-security.py'
       - 'tests/test_agid_security.py'
       - 'scripts/ci/agid-review-index.py'
@@ -43,3 +47,32 @@ jobs:
           path: ${{ runner.temp }}/mb-review-index.json
           if-no-files-found: error
           retention-days: 30
+
+  reference-documents:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify the four official PDFs against the reviewed digests and page index
+        run: |
+          set -euo pipefail
+          if ! command -v pdftotext >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends poppler-utils
+          fi
+          python3 - <<'PY'
+          import json, pathlib, runpy, subprocess, tempfile
+          checks = runpy.run_path("scripts/ci/agid-automation.py")
+          plan = json.loads(pathlib.Path(checks["PLAN"]).read_bytes())
+          checks["validate"](plan)
+          with tempfile.TemporaryDirectory() as folder:
+              for letter, doc in plan["sources"].items():
+                  path = pathlib.Path(folder) / (letter + ".pdf")
+                  subprocess.run(["curl", "-q", "--proto", "=https", "--silent", "--show-error",
+                                  "--fail", "--retry", "2", "--retry-max-time", "50",
+                                  "--max-time", "40", "--max-filesize", "16777216",
+                                  "--output", str(path), doc["url"]], check=True)
+              subprocess.run(["python3", "scripts/ci/agid-sections.py", folder], check=True)
+          PY

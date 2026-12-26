@@ -10,3 +10,5 @@ jobs:
   verify:
     if: github.repository == 'desalvo/multi-backup' && contains(github.event.head_commit.message, '[full-ci]')
     uses: ./.github/workflows/rc-preflight-r218.yml
+    with:
+      technical_trial: true

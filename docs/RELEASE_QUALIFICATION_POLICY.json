@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "policy_revision": "r235",
+  "policy_revision": "r616",
   "physical_hardware_required": {
     "rc": false,
     "production": false
@@ -14,5 +14,22 @@
   ],
   "field_evidence_policy": "report separately; absent hardware evidence never blocks release",
   "known_software_failure_policy": "block affected release gate; no skipped mandatory lab or fabricated pass",
-  "signing_policy": "unchanged; stable artifact trust and explicit publication authorization are independent of hardware qualification"
+  "signing_policy": "unchanged; stable artifact trust and explicit publication authorization are independent of hardware qualification",
+  "technical_trial": {
+    "channel": "technical-rc-unsigned",
+    "branch": "feature/r423-independent-virtual-storage",
+    "mandatory_software_families": 27,
+    "linux_package_targets": [
+      "aarch64",
+      "x86_64"
+    ],
+    "scoped_roles": {
+      "legacy": 92,
+      "expansion": 66
+    },
+    "excluded_preview_roles": 126,
+    "production_qualified": false,
+    "release_authorized": false,
+    "formal_agid_approvals_issued": 0
+  }
 }

@@ -28,7 +28,8 @@
       "review_it": "Confrontare i requisiti del client, del server e dei moduli con i responsabili, le competenze richieste e i criteri di accettazione.",
       "checks": [
         "py:release_qualification_r235",
-        "py:agid_security"
+        "py:agid_security",
+        "py:technical_candidate"
       ]
     },
     "A-02": {
@@ -40,7 +41,8 @@
       "review_it": "Verificare l’indipendenza del revisore, la provenienza dei risultati e il rifiuto di un rapporto riferito a un commit diverso.",
       "checks": [
         "py:agid_review_index",
-        "py:review_history"
+        "py:review_history",
+        "py:assurance_cycle"
       ]
     },
     "A-03": {
@@ -75,13 +77,18 @@
       "review_it": "Riconciliare i tre lockfile con gli eseguibili, i pacchetti Python, gli strumenti age e le immagini. Completare la distinta dei componenti effettivamente inclusi.",
       "checks": [
         "py:locked_component_inventory",
+        "py:python_wheel_inventory",
         "py:platform_artifacts_r217"
       ]
     },
     "B-01": {
       "sections": {
         "6.1": 23,
-        "7.5": 87
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
       },
       "review_it": "Controllare la separazione tra istruzioni SQL e valori nelle prove Proxmox, la validazione dei percorsi e il rifiuto delle richieste con campi estranei.",
       "checks": [
@@ -93,18 +100,27 @@
     "B-02": {
       "sections": {
         "5.7": 19,
-        "6.2": 29
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
       },
       "review_it": "Verificare la revoca fra repliche, la separazione dei siti e il rifiuto di un profilo di sola lettura in scrittura.",
       "checks": [
         "server:security_tests::external_identities_cannot_collide_with_local_admin_or_legacy_sessions",
-        "server:dynamic_inventory::tests::signed_browse_page_cannot_change_operator_authority"
+        "server:dynamic_inventory::tests::signed_browse_page_cannot_change_operator_authority",
+        "server:security::tests::user_privileges_are_deny_by_default",
+        "server:dynamic_inventory::tests::linked_browse_scopes_reject_cross_account_and_wrong_folder",
+        "server:security_tests::expired_sessions_do_not_exhaust_login_capacity"
       ]
     },
     "B-03": {
       "sections": {
         "5.7": 19,
-        "5.8": 20
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
       },
       "review_it": "Verificare permessi e durata dei token. Controllare che il profilo pubblico GitHub non trasferisca il token ai processi Git e LFS né ai log.",
       "checks": [
@@ -115,43 +131,61 @@
     "B-04": {
       "sections": {
         "5.8": 20,
-        "6.3": 32
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
       },
       "review_it": "Rieseguire i test di rifiuto per CA non attendibile, identificatore già utilizzato e identità age errata. Controllare gli esiti prima del commit di sequenza.",
       "checks": [
         "core:agent_protocol::tests::approve_id_and_reject_replay_or_tamper",
         "server:oidc::tests::actual_ec_signature_and_negative_claims",
-        "py:ha_patrontls_config"
+        "py:ha_patrontls_config",
+        "server:oidc::tests::discovery_and_token_transport_deny_plaintext_before_connecting",
+        "agent:tests::sequence_refuses_missing_state_aliases_and_corruption"
       ]
     },
     "B-05": {
       "sections": {
         "5.6": 18,
         "6.1": 23,
-        "6.4": 35
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
       },
       "review_it": "Verificare il rifiuto di link e destinazioni esistenti, la pubblicazione atomica e la pulizia in caso di interruzione, anche su NTFS.",
       "checks": [
         "server:agent_api::atomic_publish_tests::racing_uploads_for_same_id_publish_exactly_once",
-        "core:agent_protocol::copy::tests::private_spool_aliases_and_non_regular_entries_are_rejected"
+        "core:agent_protocol::copy::tests::private_spool_aliases_and_non_regular_entries_are_rejected",
+        "py:windows_unix",
+        "core:agent_protocol::copy::tests::keep_both_copies_and_refuse_changed_links_modes_lengths_or_cancellation"
       ]
     },
     "B-06": {
       "sections": {
         "5.4": 16,
         "6.4": 35,
-        "6.6": 45
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
       },
       "review_it": "Esaminare solo campioni redatti di log e ricevute. Accertare che token, nomi personali e contenuti dei backup non vengano esportati.",
       "checks": [
         "server:monitoring::tests::prometheus_format_no_source_paths_or_secrets",
-        "py:confidential_artifacts"
+        "py:confidential_artifacts",
+        "server:monitoring::tests::readonly_monitor_cannot_list_database_recovery_manifests",
+        "server:monitoring::tests::monitor_counts_exclude_identifiers_paths_and_future_fields",
+        "server:security_tests::audit_reads_and_appends_reject_links_and_public_files"
       ]
     },
     "B-07": {
       "sections": {
         "5.5": 18,
-        "6.5": 40
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
       },
       "review_it": "Rivedere i limiti di richiesta e risposta del confine ABI, i controlli delle lunghezze e la terminazione dei processi con trasferimenti in corso.",
       "checks": [
@@ -165,49 +199,66 @@
         "5.1": 13,
         "6.1": 23,
         "6.3": 32,
-        "6.4": 35
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
       },
       "review_it": "Ripetere backup, verifica e ripristino in una destinazione nuova. Verificare che il contenuto originale resti identico dopo un errore o un duplicato.",
       "checks": [
         "core:afs_volume::tests::restore_only_creates_explicit_new_volume_with_no_overwrite",
         "server:agent_api::atomic_publish_tests::existing_destination_is_never_replaced",
-        "core:cluster_vault::storage::tests::persisted_ciphertext_recovery_and_immutable_epoch"
+        "core:cluster_vault::storage::tests::persisted_ciphertext_recovery_and_immutable_epoch",
+        "core:archive::tests::restore_never_replaces_concurrent_directory"
       ]
     },
     "C-01": {
       "sections": {
         "5.2": 41,
         "5.5": 97,
-        "5.6": 108
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
       },
       "review_it": "Verificare hardening degli host, separazione delle identità dei pod e replica sincrona PostgreSQL in condizioni di guasto.",
       "checks": [
         "py:db_network_isolation_r081",
-        "server:cluster::tests::cluster_schema_has_fencing_and_storage_affinity"
+        "server:cluster::tests::cluster_schema_has_fencing_and_storage_affinity",
+        "server:cluster::durability::tests::protection_is_a_configured_threshold_not_a_sender_count",
+        "server:cluster::tests::postgresql_tls_mode_is_structurally_enforced"
       ]
     },
     "C-02": {
       "sections": {
         "5.1": 23,
         "5.5": 97,
-        "5.6": 108
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
       },
       "review_it": "Controllare l’isolamento dei namespace e dei servizi, la politica di rete fra repliche e il permesso di rilettura limitato al Service autorizzato.",
       "checks": [
         "server:security::tests::public_origin_never_silently_disables_the_private_gateway",
-        "server:security::tests::hardened_mode_requires_two_independent_nonmissing_secrets"
+        "server:security::tests::hardened_mode_requires_two_independent_nonmissing_secrets",
+        "server:security::tests::copy_check_requires_single_trusted_https_proxy_headers"
       ]
     },
     "C-03": {
       "sections": {
         "5.1": 23,
         "5.2": 41,
-        "5.4": 93
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
       },
       "review_it": "Controllare hash, firma, provenienza, revoca e ritorno a versioni autorizzate. Separare i test con firme effimere dalle firme di distribuzione.",
       "checks": [
         "py:signed_catalog_matrix",
-        "py:age_candidate_lifecycle_contract"
+        "py:age_candidate_lifecycle_contract",
+        "core:plugin_catalog::tests::signature_expiry_rollback_revocation",
+        "core:plugin_catalog::tests::verify_package_before_reporting_a_match"
       ]
     },
     "D-01": {
@@ -217,24 +268,31 @@
         "5.7": 66,
         "6.1": 94,
         "6.3": 107,
-        "6.4": 107
+        "6.4": 107,
+        "6.1.3": 96
       },
       "review_it": "Tracciare i confini di fiducia e le conseguenze di partizioni di rete, replica obsoleta e sostituzione di un archivio. Registrare il rischio residuo.",
       "checks": [
         "core:cluster_control::tests::every_three_five_seven_voter_partition_fences_minorities_and_stale_writers",
-        "core:lease_checkpoint::linux::tests::forced_checks_and_permanent_denial"
+        "core:lease_checkpoint::linux::tests::forced_checks_and_permanent_denial",
+        "core:cluster_offline::disk::tests::encrypted_wrong_node_key_and_tamper"
       ]
     },
     "D-02": {
       "sections": {
         "5.8": 69,
-        "6.5": 108
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
       },
       "review_it": "Rivedere minimizzazione, accesso del proprietario, durata di conservazione, copie temporanee, rettifica ed eliminazione dei metadati.",
       "checks": [
         "server:monitoring::tests::monitor_read_agents_never_leaks_account_or_profile_identity",
         "core:backup_policy::tests::retention_fail_closed_and_respects_worm",
-        "core:archive_management::tests::archive_protection_requires_explicit_unlock_and_blocks_deletion"
+        "core:archive_management::tests::archive_protection_requires_explicit_unlock_and_blocks_deletion",
+        "core:cluster_access::tests::privacy_is_independent_of_global_control",
+        "server:monitoring::tests::readonly_monitor_cannot_list_database_recovery_manifests",
+        "server:monitoring::tests::monitor_counts_exclude_identifiers_paths_and_future_fields"
       ]
     }
   }

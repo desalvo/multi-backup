@@ -29,6 +29,8 @@ REQUIRED_FAMILIES = {
     "real_database",
     "galera_quorum_encrypted_pitr",
     "mysql84",
+    "signed_patroni_logical",
+    "signed_rdx_restic",
     "ceph_rbd_cephfs",
     "iscsi_tgt",
     "oracle_free",
@@ -61,6 +63,22 @@ def assemble(platforms, lxc, evidence, sha, out):
             or jobs.get("virtual_tape_scsi_and_ltfs") != "success"
             or any(value != "success" for value in jobs.values())):
         raise ValueError("No complete same-SHA software gate")
+    trial = report.get("technical_trial", False)
+    if type(trial) is not bool:
+        raise ValueError("Invalid trial flag")
+    if trial:
+        scope = evidence / "TECHNICAL-SCOPE.json"
+        if scope.is_symlink() or not scope.is_file():
+            raise ValueError("Missing trial scope")
+        scope_bytes = scope.read_bytes()
+        proof = json.loads(scope_bytes)
+        if (proof["source_commit"] != sha or proof["channel"] != "technical-rc-unsigned"
+                or proof["production_qualified"] is not False or proof["release_authorized"] is not False
+                or proof["run_id"] != report["run_id"] or proof["run_attempt"] != report["run_attempt"]
+                or report["lifecycle"] != "success" or report["ram_fuse"] != "success"
+                or len(proof["providers"]) != 90 or proof["package_recoveries"] != 180
+                or proof["eligible_roles"] + proof["excluded_preview_roles"] != 284):
+            raise ValueError("Unverified trial")
     records = platform.verify(platforms, sha)
     if (lxc / "SOURCE_SHA").read_text().strip() != sha:
         raise ValueError("Wrong LXC source")
@@ -83,8 +101,13 @@ def assemble(platforms, lxc, evidence, sha, out):
     for r in records:
         source = platforms / r["artifact"] / r["filename"]
         sources.append((source, r["sha256"]))
+        if "portable" in r:
+            portable = r["portable"]
+            sources.append((platforms / r["artifact"] / portable["filename"], portable["sha256"]))
     for p in images:
         sources.append((p, checks[p.name]))
+    if trial and len(sources) != 7:
+        raise ValueError("Technical trial requires the verified portable Windows archive")
     if len({p.name for p, _ in sources}) != len(sources):
         raise ValueError("Duplicate package filename")
     out.mkdir(parents=False, exist_ok=False)
@@ -98,14 +121,23 @@ def assemble(platforms, lxc, evidence, sha, out):
             raise ValueError("Artifact bytes changed during copy")
         assets.append({"name": p.name, "sha256": digest, "bytes": target.stat().st_size})
     (out / "RC-MANIFEST.json").write_text(json.dumps({
-        "version": "0.1.0", "channel": "rc", "source_sha": sha,
+        "version": "0.1.0", "channel": "technical-rc-unsigned" if trial else "rc", "source_sha": sha,
+        "run_attempt": report.get("run_attempt"), "production_qualified": False,
+        "release_authorized": False, "technical_scope_sha256": hashlib.sha256(scope_bytes).hexdigest() if trial else None,
         "run_id": report["run_id"], "rc_software_qualified": True,
         "stable_release_certified": False, "physical_hardware_required": False,
         "assets": assets, "field_evidence": {k: v for k, v in report.items()
           if k.endswith("_verified")},
     }, indent=2, sort_keys=True) + "\n")
     shutil.copyfile(evidence / "r218-exact-source-gate.json", out / "GATE-EVIDENCE.json")
+    if trial:
+        (out / scope.name).write_bytes(scope_bytes)
+        shutil.copyfile(HERE.parents[1] / "docs/TECHNICAL_RC.md", out / "TECHNICAL_RC.md")
+        shutil.copyfile(HERE.parents[1] / "docs/SERVER_TRIAL_R614.md", out / "SERVER_TRIAL_R614.md")
     (out / "README.txt").write_text(
+        ("UNSIGNED TECHNICAL TRIAL ONLY. Preview excluded. Read TECHNICAL_RC.md and TECHNICAL-SCOPE.json.\n"
+         "RC TECNICA NON FIRMATA. Preview escluse. Uso di laboratorio, nessun rilascio o uso in produzione.\n"
+         if trial else "") +
         "Multi Backup 0.1.0 software-qualified RC candidate\n"
         "Native installers and LXC archives built and tested at the recorded SHA.\n"
         "Physical hardware testing is optional and not implied.\n"

@@ -51,6 +51,7 @@ jobs:
           mkdir "$RUNNER_TEMP/assurance"
           python3 scripts/ci/agid-review-index.py --commit "$GITHUB_SHA" --output "$RUNNER_TEMP/assurance/index.json"
           python3 scripts/ci/locked-component-inventory.py --out "$RUNNER_TEMP/assurance/components.json"
+          python3 scripts/ci/python-wheel-inventory.py --out "$RUNNER_TEMP/assurance/python-wheels.json"
           python3 scripts/ci/agid-automation.py --commit "$GITHUB_SHA" --output "$RUNNER_TEMP/assurance/controls.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

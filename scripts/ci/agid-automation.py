@@ -4,6 +4,8 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import os
+import runpy
 from pathlib import Path
 import re
 import subprocess
@@ -37,8 +39,13 @@ def validate(plan):
         checks = row["checks"]
         require(type(checks) is list and len(set(checks)) == len(checks) >= 2, "Insufficient checks " + name)
         for check in checks:
-            require(re.fullmatch(r"(?:py:[a-z0-9_]+|(?:core|server):[a-z0-9_]+(?:::[a-z0-9_]+)+)", check),
+            require(re.fullmatch(r"(?:py:[a-z0-9_]+|(?:core|server|agent):[a-z0-9_]+(?:::[a-z0-9_]+)+)", check),
                     "Invalid check identifier")
+
+
+    sections = runpy.run_path(str(Path(__file__).with_name("agid-sections.py")))
+    require(sections["section_index"](plan) == json.loads(sections["INDEX"].read_bytes()),
+            "Control references differ from the verified PDF section index")
 
 
 def invoke(args, timeout=180):
@@ -51,6 +58,8 @@ def invoke(args, timeout=180):
 def build(component):
     directory, target, flag = ("rust", "multi_backup_core", ["--lib"]) if component == "core" else (
         "rust-server", "multi-backup-server", ["--bin", "multi-backup-server"])
+    if component == "agent":
+        directory, target, flag = "rust", "multi-backup-agent", ["--bin", "multi-backup-agent"]
     data, _ = invoke(["cargo", "test", "--locked", "--manifest-path", directory + "/Cargo.toml",
                       *flag, "--no-run", "--message-format=json"], timeout=1200)
     executables = [item["executable"] for item in map(json.loads, data.splitlines())
@@ -74,7 +83,7 @@ def count_passed(kind, name, stdout, stderr):
 
 def exercise(plan):
     validate(plan)
-    bins = {key: build(key) for key in ["core", "server"]}
+    bins = {key: build(key) for key in ["core", "server", "agent"]}
     counts = {}
     for control, row in plan["controls"].items():
         for check in row["checks"]:
@@ -92,13 +101,21 @@ def report(commit):
     before = index.review_index(ROOT, commit)
     plan = json.loads((ROOT / PLAN).read_text(encoding="utf-8"))
     counts = exercise(plan)
+    return assemble_report(commit, before, plan, counts, os.getenv("GITHUB_RUN_ID"), os.getenv("GITHUB_RUN_ATTEMPT"))
+
+
+def assemble_report(commit, before, plan, counts, run_id, attempt):
+    validate(plan)
+    expected = {key for row in plan["controls"].values() for key in row["checks"]}
+    require(set(counts) == expected and all(type(n) is int and n > 0 for n in counts.values()),
+            "Missing or unexpected control test")
     after = index.review_index(ROOT, commit)
     require(before == after, "Tracked source changed during execution")
     refs = {row["id"]: row for row in before["controls"]}
     for name, row in plan["controls"].items():
         row["pending_independent_review"] = refs[name]["pending"]
         row["tracked_inputs"] = len(refs[name]["candidate_paths"])
-    return {**plan, "scope": "regression_evidence_only", "approvals_issued": 0, "source_commit": commit,
+    return {**plan, "run_id": run_id, "run_attempt": attempt, "scope": "regression_evidence_only", "approvals_issued": 0, "source_commit": commit,
             "source_sha256": before["source_sha256"], "pending": before["pending"],
             "plan_sha256": hashlib.sha256((ROOT / PLAN).read_bytes()).hexdigest(),
             "checks_passed": len(counts), "individual_tests": sum(counts.values()), "test_counts": counts}

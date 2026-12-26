@@ -75,6 +75,11 @@ cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-box \
  real_ram_cache_publication_and_fencing -- --ignored --test-threads=1
 cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-icloud \
  real_ram_cache_publication_and_fencing -- --ignored --test-threads=1
+for name in dropbox google-drive onedrive; do
+ cargo test --locked --manifest-path rust/Cargo.toml -p "multi-backup-plugin-$name" \
+  real_ram_cache_publication_and_fencing -- --ignored --test-threads=1 | tee "$W/$name.log"
+ grep -q '^test result: ok. 1 passed; 0 failed;' "$W/$name.log"
+done
 # Exercise the actual native cache view, not a direct bindfs command.
 cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view
 cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-cloud-cache-view \

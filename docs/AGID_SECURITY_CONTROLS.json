@@ -49,7 +49,12 @@
         ".github/workflows/native-artifact-reimport-r385.yml",
         "docs/AGID_AUTOMATION.json",
         "scripts/ci/agid-automation.py",
-        "tests/test_assurance_cycle.py"
+        "tests/test_assurance_cycle.py",
+        "scripts/ci/technical-candidate.py",
+        "tests/test_technical_candidate.py",
+        ".github/workflows/rc-qualification.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "scripts/ci/assemble-rc-r236.py"
       ],
       "review": null
     },
@@ -152,7 +157,9 @@
         "scripts/ci/signed-candidate-packages.py",
         "tests/test_assurance_cycle.py",
         "docs/AGID_AUTOMATION.json",
-        "scripts/ci/cephfs-kind-real-r182.sh"
+        "scripts/ci/cephfs-kind-real-r182.sh",
+        "scripts/ci/agid-sections.py",
+        "docs/AGID_SECTION_PAGES.json"
       ],
       "review": null
     },
@@ -366,6 +373,8 @@
         "rust-desktop/Cargo.lock",
         "scripts/ci/locked-component-inventory.py",
         "tests/test_locked_component_inventory.py",
+        "scripts/ci/python-wheel-inventory.py",
+        "tests/test_python_wheel_inventory.py",
         ".github/workflows/build-native.yml",
         ".github/workflows/build-rust-release.yml",
         "scripts/ci/probe-eframe-migration.py",
@@ -514,7 +523,9 @@
         ".github/workflows/r260-portability.yml",
         "docs/AGID_AUTOMATION.json",
         "scripts/ci/agid-automation.py",
-        "tests/test_assurance_cycle.py"
+        "tests/test_assurance_cycle.py",
+        "rust/plugins/libvirt/src/inspect.py",
+        "tests/test_libvirt_xml_security.py"
       ],
       "review": null
     },
@@ -613,6 +624,7 @@
         "docs/AGID_AUTOMATION.json",
         "scripts/ci/agid-automation.py",
         "tests/test_assurance_cycle.py",
+        "rust-server/src/dynamic_inventory.rs",
         "rust-server/src/main.rs",
         "rust-server/src/cluster.rs",
         "rust-server/src/live_pg_acceptance.rs",
@@ -728,7 +740,8 @@
         "docs/RC_AGENT_RECONCILE_R574.md",
         "docs/AGID_AUTOMATION.json",
         "scripts/ci/agid-automation.py",
-        "tests/test_assurance_cycle.py"
+        "tests/test_assurance_cycle.py",
+        "rust-server/src/monitoring.rs"
       ],
       "review": null
     },
@@ -848,7 +861,9 @@
         "tests/kubernetes/test-openshift-restricted-r225.sh",
         "docs/AGID_AUTOMATION.json",
         "scripts/ci/agid-automation.py",
-        "tests/test_assurance_cycle.py"
+        "tests/test_assurance_cycle.py",
+        "scripts/ci/windows-unix-driver.py",
+        "rust-server/src/windows_peer.rs"
       ],
       "review": null
     },
@@ -931,7 +946,11 @@
         "tests/kubernetes/test-openshift-restricted-r225.sh",
         "docs/AGID_AUTOMATION.json",
         "scripts/ci/agid-automation.py",
-        "tests/test_assurance_cycle.py"
+        "tests/test_assurance_cycle.py",
+        "scripts/ci/windows-unix-driver.py",
+        "rust-server/src/windows_peer.rs",
+        "scripts/ci/windows-unix-acl.ps1",
+        "tests/test_windows_unix.py"
       ],
       "review": null
     },
@@ -1017,6 +1036,7 @@
         "docs/AGID_AUTOMATION.json",
         "scripts/ci/agid-automation.py",
         "tests/test_assurance_cycle.py",
+        "rust-server/src/monitoring.rs",
         "rust-server/src/main.rs",
         "rust-server/src/cluster.rs",
         "rust-server/src/live_pg_acceptance.rs",
@@ -1112,7 +1132,8 @@
         "scripts/ci/signed-candidate-packages.py",
         "tests/test_assurance_cycle.py",
         "docs/AGID_AUTOMATION.json",
-        "scripts/ci/cephfs-kind-real-r182.sh"
+        "scripts/ci/cephfs-kind-real-r182.sh",
+        "rust/src/dynamic_plugins.rs"
       ],
       "review": null
     },
@@ -1270,7 +1291,8 @@
         "scripts/ci/signed-candidate-packages.py",
         "tests/test_assurance_cycle.py",
         "docs/AGID_AUTOMATION.json",
-        "scripts/ci/cephfs-kind-real-r182.sh"
+        "scripts/ci/cephfs-kind-real-r182.sh",
+        "rust/src/archive.rs"
       ],
       "review": null
     },
@@ -1342,7 +1364,9 @@
         "scripts/ci/signed-candidate-packages.py",
         "tests/test_assurance_cycle.py",
         "docs/AGID_AUTOMATION.json",
-        "scripts/ci/cephfs-kind-real-r182.sh"
+        "scripts/ci/cephfs-kind-real-r182.sh",
+        "scripts/ci/check-private-db-exposure.py",
+        "tests/test_db_network_isolation_r081.py"
       ],
       "review": null
     },
@@ -1381,7 +1405,8 @@
         "docs/RC_DAV_RUNNER_R576.md",
         "docs/AGID_AUTOMATION.json",
         "scripts/ci/agid-automation.py",
-        "tests/test_assurance_cycle.py"
+        "tests/test_assurance_cycle.py",
+        "scripts/ci/check-private-db-exposure.py"
       ],
       "review": null
     },
@@ -1622,6 +1647,7 @@
         "docs/AGID_AUTOMATION.json",
         "scripts/ci/agid-automation.py",
         "tests/test_assurance_cycle.py",
+        "rust-server/src/monitoring.rs",
         "rust-server/src/main.rs",
         "rust-server/src/cluster.rs",
         "rust-server/src/live_pg_acceptance.rs",

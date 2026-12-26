@@ -34,7 +34,7 @@ class ReleaseQualification(unittest.TestCase):
     def test_checkout_cannot_erase_gate_receipt(self):
         gate = (ROOT / ".github/workflows/rc-preflight-r218.yml").read_text()
         job = gate.split("  exact-source-gate:\n", 1)[1]
-        checkout = "uses: actions/checkout@v4"
+        checkout = "uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683"
         report = "Require every family green; produce immutable readiness status"
         self.assertEqual(job.count(checkout), 1)
         self.assertLess(job.index(checkout), job.index(report))

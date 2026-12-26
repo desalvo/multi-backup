@@ -1,9 +1,15 @@
 [
   {
     "id": "MB-01",
-    "title": "Native Windows and Linux PostgreSQL 16 acceptance passed 34 cases including 21 comparisons. Repeat at candidate SHA.",
+    "title": "Windows native NTFS and Linux PG16 passed 34 cases with 21 comparisons. Repeat on each integrated source.",
     "status": "done",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/actions/runs/51933804060/job/160573446639",
+      "https://github.com/desalvo/multi-backup/actions/runs/51933804126/job/160568634970",
+      "https://github.com/desalvo/multi-backup/actions/runs/51937764702",
+      "https://github.com/desalvo/multi-backup/actions/runs/51939787916",
+      "https://github.com/desalvo/multi-backup/actions/runs/51939787843",
+      "docs/TECHNICAL_RC.md",
       "https://github.com/desalvo/multi-backup/actions/runs/51933804060/job/160573446639",
       "https://github.com/desalvo/multi-backup/actions/runs/51933804126/job/160568634970",
       "https://github.com/desalvo/multi-backup/actions/runs/51933804393",
@@ -64,9 +70,15 @@
   },
   {
     "id": "MB-02",
-    "title": "Review the 18 source-bound AgID records independently after automated regressions. Recheck MB-58 on 2026-12-30 before the Pillow exception expires on 2027-01-06 UTC.",
+    "title": "Keep all 18 formal AgID reviews pending until independent source-bound approval. Recheck MB-58 on 2026-12-30 before expiry on 2027-01-06 UTC.",
     "status": "blocked",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/actions/runs/51933804060/job/160573446639",
+      "https://github.com/desalvo/multi-backup/actions/runs/51933804126/job/160568634970",
+      "https://github.com/desalvo/multi-backup/actions/runs/51937764702",
+      "https://github.com/desalvo/multi-backup/actions/runs/51939787916",
+      "https://github.com/desalvo/multi-backup/actions/runs/51939787843",
+      "docs/TECHNICAL_RC.md",
       "https://github.com/desalvo/multi-backup/commit/6831989c67067c14a5548e3cd19f863b0fc32b29",
       "https://github.com/desalvo/multi-backup/actions/runs/51344850406",
       "https://github.com/desalvo/multi-backup/actions/runs/51344850281",
@@ -129,8 +141,14 @@
   {
     "id": "MB-04",
     "status": "in_progress",
-    "title": "Verify RGW after the Rook readiness fix and reconcile all 53 expansion records with current source pins.",
+    "title": "Retain 90 dynamic candidates. Verify the two-architecture lifecycle on each trial and require full evidence for every production role.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/actions/runs/51933804060/job/160573446639",
+      "https://github.com/desalvo/multi-backup/actions/runs/51933804126/job/160568634970",
+      "https://github.com/desalvo/multi-backup/actions/runs/51937764702",
+      "https://github.com/desalvo/multi-backup/actions/runs/51939787916",
+      "https://github.com/desalvo/multi-backup/actions/runs/51939787843",
+      "docs/TECHNICAL_RC.md",
       "https://github.com/desalvo/multi-backup/actions/runs/51937764702",
       "https://github.com/desalvo/multi-backup/actions/runs/51937764848",
       "tests/test_ceph_rgw_ci_attestation.py",
@@ -216,8 +234,14 @@
   {
     "id": "MB-07",
     "status": "in_progress",
-    "title": "Build the owner-authorized unsigned technical candidate after all software gates. Preserve strict production checks and prevent publication.",
+    "title": "Verify the integrated run and its unsigned technical bundle on the exact candidate SHA. No tag, release, signing or deployment.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/actions/runs/51933804060/job/160573446639",
+      "https://github.com/desalvo/multi-backup/actions/runs/51933804126/job/160568634970",
+      "https://github.com/desalvo/multi-backup/actions/runs/51937764702",
+      "https://github.com/desalvo/multi-backup/actions/runs/51939787916",
+      "https://github.com/desalvo/multi-backup/actions/runs/51939787843",
+      "docs/TECHNICAL_RC.md",
       "https://github.com/desalvo/multi-backup/actions/runs/51931526802",
       "https://github.com/desalvo/multi-backup/actions/runs/51931526548",
       "https://github.com/desalvo/multi-backup/commit/7e47bd9c07acd8a9508756560f7c63a5b17a1d92",
