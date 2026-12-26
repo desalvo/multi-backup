@@ -1,0 +1,56 @@
+name: Windows native agent to Linux PostgreSQL
+on:
+  workflow_call:
+  push:
+    branches: ['feature/r423-independent-virtual-storage']
+    paths:
+      - '.github/workflows/windows-unix.yml'
+      - 'scripts/ci/windows-unix*'
+      - 'rust-server/src/windows_peer.rs'
+permissions:
+  contents: read
+jobs:
+  guest:
+    if: github.event_name != 'push' || github.workflow != 'Windows native agent to Linux PostgreSQL' || !contains(github.event.head_commit.message, '[full-ci]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - id: build
+        run: bash scripts/ci/windows-unix-root.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: isolated-pg16-guest
+          path: ${{ runner.temp }}/guest.tar.gz
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+  native:
+    needs: guest
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: isolated-pg16-guest
+          path: ${{ runner.temp }}
+      - name: Native Windows HTTPS and retained-copy reconciliation with Linux PG16
+        shell: pwsh
+        env:
+          IMAGE_SHA256: ${{ needs.guest.outputs.digest }}
+          CARGO_PROFILE_DEV_DEBUG: '0'
+          CARGO_PROFILE_TEST_DEBUG: '0'
+        run: ./scripts/ci/windows-unix.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-unix-pg16-proof
+          path: windows-unix.json
+          retention-days: 21
+          if-no-files-found: error

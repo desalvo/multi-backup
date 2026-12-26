@@ -2249,3 +2249,17 @@ The r605 hosted security rescan passed including Bandit, RustSec, secret scannin
 Inspect the exact full CI run, four installation hashes and Kubernetes/GitHub receipts. Independent reviews and full module qualification are still required. Do not mix builds or mark unsupported scopes verified.
 
 Evidence / Evidenze · [0f2f60ff52a6370963c58803da1556a557f64648](https://github.com/desalvo/multi-backup/commit/0f2f60ff52a6370963c58803da1556a557f64648) · [51881797667](https://github.com/desalvo/multi-backup/actions/runs/51881797667) · [51881797648](https://github.com/desalvo/multi-backup/actions/runs/51881797648) · [51882592789](https://github.com/desalvo/multi-backup/actions/runs/51882592789) · [51882592843](https://github.com/desalvo/multi-backup/actions/runs/51882592843)
+
+## r608 — Unsigned candidate / Candidata non firmata
+
+r608 adds an isolated native Windows client and Linux PostgreSQL 16 acceptance matrix with 32 HTTPS cases.
+
+La r608 introduce 32 prove HTTPS tra il client Windows nativo e il server Linux con PostgreSQL 16, credenziali effimere e riscontro indipendente dei dati.
+
+[EN / IT](RC_EVIDENCE_R608.md)
+
+r607 passed 926 ordinary local tests, 80 integrated jobs and 43 production jobs. Dynamic qualification and independent AgID reviews blocked the two gates. r608 requires a native Windows job before interoperability is accepted.
+
+Check the native Windows driver, automate module and control evidence on a single SHA, retain mandatory field and independent review requirements.
+
+Evidence / Evidenze · [6966ca77fe7a2b2939f11013059461d7a30a2b69](https://github.com/desalvo/multi-backup/commit/6966ca77fe7a2b2939f11013059461d7a30a2b69) · [51883126966](https://github.com/desalvo/multi-backup/actions/runs/51883126966) · [51883126865](https://github.com/desalvo/multi-backup/actions/runs/51883126865) · [51883126685](https://github.com/desalvo/multi-backup/actions/runs/51883126685)

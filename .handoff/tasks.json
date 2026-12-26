@@ -200,8 +200,13 @@
   {
     "id": "MB-07",
     "status": "in_progress",
-    "title": "Inspect the exact full CI run, four installation hashes and Kubernetes/GitHub receipts. Independent reviews and full module qualification are still required. Do not mix builds or mark unsupported scopes verified.",
+    "title": "Check the native Windows driver, automate module and control evidence on a single SHA, retain mandatory field and independent review requirements.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/6966ca77fe7a2b2939f11013059461d7a30a2b69",
+      "https://github.com/desalvo/multi-backup/actions/runs/51883126966",
+      "https://github.com/desalvo/multi-backup/actions/runs/51883126865",
+      "https://github.com/desalvo/multi-backup/actions/runs/51883126685",
+      "docs/RC_EVIDENCE_R608.md",
       "https://github.com/desalvo/multi-backup/commit/0f2f60ff52a6370963c58803da1556a557f64648",
       "https://github.com/desalvo/multi-backup/actions/runs/51881797667",
       "https://github.com/desalvo/multi-backup/actions/runs/51881797648",

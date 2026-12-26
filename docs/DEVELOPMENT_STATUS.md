@@ -1,3 +1,11 @@
+## r608 — Unsigned candidate / Candidata non firmata
+
+r608 adds an isolated native Windows client and Linux PostgreSQL 16 acceptance matrix with 32 HTTPS cases.
+
+La r608 introduce 32 prove HTTPS tra il client Windows nativo e il server Linux con PostgreSQL 16, credenziali effimere e riscontro indipendente dei dati.
+
+[EN / IT](RC_EVIDENCE_R608.md)
+
 ## r607 — Unsigned candidate / Candidata non firmata
 
 r607 verifies the size of locked release libraries before signing for the GitHub and Kubernetes labs. The broker still caps every module at 16 MiB.

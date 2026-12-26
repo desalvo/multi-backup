@@ -112,6 +112,19 @@ async fn serve_request(req: Request<Incoming>, db: Database, id: String,
 #[test]
 #[ignore = "dedicated ephemeral PG16, age, native agent and TLS fixture"]
 fn loopback_https_receipts_and_recovery() {
+    https_matrix(false);
+}
+
+#[path = "windows_peer.rs"]
+mod windows_peer;
+
+#[test]
+#[ignore = "native Windows peer, disposable Linux PG16 and ephemeral TLS"]
+fn windows_to_unix_pg16() {
+    https_matrix(true);
+}
+
+fn https_matrix(windows: bool) {
     let db=live_pg_ci_fixture();
     let root=std::path::PathBuf::from(env::var_os("MB_HTTPS_ROOT").unwrap());
     let server=root.join("server");
@@ -139,7 +152,12 @@ fn loopback_https_receipts_and_recovery() {
         ("check_server_mode",&[200,201,409]), ("check_server_symlink",&[200,201,409]),
         ("check_server_spool",&[200,201,409]),
     ];
+    let mut executed = 0;
     for &(case,statuses) in cases {
+        // Unix permission bits and symlinks are covered on Unix. NTFS ACL and
+        // sharing constraints have separate native tests on real Windows.
+        if windows && matches!(case, "check_local_mode" | "check_local_symlink") { continue; }
+        executed += 1;
         let dir=tempfile::tempdir_in(&root).unwrap();
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(dir.path(),fs::Permissions::from_mode(0o700)).unwrap();
@@ -198,15 +216,21 @@ fn loopback_https_receipts_and_recovery() {
             }
         });
         let ca=if case=="untrusted" {"other.pem"} else {"ca.pem"};
-        let child=Command::new(env::var_os("MB_AGENT_TEST_BIN").unwrap())
-            .env_clear().env("SSL_CERT_FILE",root.join(ca)).env("MB_TEST_DIR",dir.path())
-            .env("MB_TEST_AGENT",&id).env("MB_TEST_BACKUP",&backup).env("MB_TEST_CASE",case)
-            .env("MB_TEST_PORT",port.to_string())
-            .args(["--ignored","--exact","tests::loopback_agent_upload","--nocapture"])
-            .output().unwrap();
-        assert!(child.status.success() && String::from_utf8_lossy(&child.stdout)
-            .contains("MB_AGENT_FIXTURE_OK"),"agent fixture failed for {case}: {}",
-            String::from_utf8_lossy(&child.stderr));
+        if windows {
+            windows_peer::exchange(case, "upload", json!({
+                "agent": id, "port": port, "backup": backup, "case": case,
+            }), dir.path(), &root.join(ca), &backup);
+        } else {
+            let child=Command::new(env::var_os("MB_AGENT_TEST_BIN").unwrap())
+                .env_clear().env("SSL_CERT_FILE",root.join(ca)).env("MB_TEST_DIR",dir.path())
+                .env("MB_TEST_AGENT",&id).env("MB_TEST_BACKUP",&backup).env("MB_TEST_CASE",case)
+                .env("MB_TEST_PORT",port.to_string())
+                .args(["--ignored","--exact","tests::loopback_agent_upload","--nocapture"])
+                .output().unwrap();
+            assert!(child.status.success() && String::from_utf8_lossy(&child.stdout)
+                .contains("MB_AGENT_FIXTURE_OK"),"agent fixture failed for {case}: {}",
+                String::from_utf8_lossy(&child.stderr));
+        }
         if compare {
             // The producer has exited. Use a separate production CLI process
             // with only its private on-disk configuration and the backup ID.
@@ -245,14 +269,23 @@ fn loopback_https_receipts_and_recovery() {
             }
             let before=fs::read(&local).unwrap();
             let remote=fs::read(&path).unwrap();
-            let mut cli=Command::new(env::var_os("MB_AGENT_CLI").unwrap());
-            cli
-                .env_clear().env("SSL_CERT_FILE",root.join("ca.pem"))
-                .args(["reconcile","--config"]).arg(&config)
-                .args(["--profile","daily","--backup-id",&backup]);
-            if case=="check_extended" { cli.args(["--server-seconds","900"]); }
-            if case=="check_ceiling" { cli.args(["--server-seconds","901"]); }
-            let outcome=cli.output().unwrap();
+            let (success, stdout) = if windows {
+                windows_peer::exchange(case, "compare", json!({"case": case, "backup": backup}),
+                                       dir.path(), &root.join(ca), &backup)
+            } else {
+                let mut cli=Command::new(env::var_os("MB_AGENT_CLI").unwrap());
+                cli
+                    .env_clear().env("SSL_CERT_FILE",root.join("ca.pem"))
+                    .args(["reconcile","--config"]).arg(&config)
+                    .args(["--profile","daily","--backup-id",&backup]);
+                if case=="check_extended" { cli.args(["--server-seconds","900"]); }
+                if case=="check_ceiling" { cli.args(["--server-seconds","901"]); }
+                let outcome=cli.output().unwrap();
+                if outcome.status.success() != matches!(case,"lost"|"lost_push"|"empty"|"check_extended") {
+                    eprintln!("comparison failed for {case}: {}", String::from_utf8_lossy(&outcome.stderr));
+                }
+                (outcome.status.success(), outcome.stdout)
+            };
             if case=="check_server_spool" {
                 fs::set_permissions(&server,fs::Permissions::from_mode(0o700)).unwrap();
             }
@@ -262,14 +295,13 @@ fn loopback_https_receipts_and_recovery() {
             if case=="check_local_symlink" { assert!(local.is_symlink()); }
             if case=="check_server_symlink" { assert!(path.is_symlink()); }
             let matched=matches!(case,"lost"|"lost_push"|"empty"|"check_extended");
-            assert_eq!(outcome.status.success(),matched,"comparison outcome for {case}: {}",
-                       String::from_utf8_lossy(&outcome.stderr));
+            assert_eq!(success, matched, "comparison outcome for {case}");
             if matched {
-                let report:serde_json::Value=serde_json::from_slice(&outcome.stdout).unwrap();
+                let report:serde_json::Value=serde_json::from_slice(&stdout).unwrap();
                 assert_eq!(report,json!({"registered_copy_matches":true,"local_retained":true,
                                          "backup_id":backup,"encrypted_bytes":encrypted.len()}));
             } else {
-                assert!(outcome.stdout.is_empty());
+                assert!(stdout.is_empty());
             }
             assert_eq!(fs::read(&local).unwrap(),before);
             assert_eq!(fs::read(&path).unwrap(),remote);
@@ -320,5 +352,11 @@ fn loopback_https_receipts_and_recovery() {
         assert_eq!(local.exists(),retained);
         println!("HTTPS_CASE={case} DB_COMMIT={committed} LOCAL_RETAINED={retained}");
     }
-    println!("MB_AGENT_TLS_PG16_PASS={}",cases.len());
+    if windows {
+        assert_eq!(executed, 32);
+        println!("MB_WINDOWS_UNIX_PG16_PASS={executed}");
+    } else {
+        assert_eq!(executed, cases.len());
+        println!("MB_AGENT_TLS_PG16_PASS={}",cases.len());
+    }
 }

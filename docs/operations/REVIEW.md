@@ -406,3 +406,11 @@ r607 verifies the size of locked release libraries before signing for the GitHub
 La r607 verifica la dimensione delle librerie release prima della firma nei laboratori GitHub e Kubernetes. Il limite del broker resta di 16 MiB.
 
 [EN / IT](../RC_CYCLE_R604.md)
+
+## r608 — Unsigned candidate / Candidata non firmata
+
+r608 adds an isolated native Windows client and Linux PostgreSQL 16 acceptance matrix with 32 HTTPS cases.
+
+La r608 introduce 32 prove HTTPS tra il client Windows nativo e il server Linux con PostgreSQL 16, credenziali effimere e riscontro indipendente dei dati.
+
+[EN / IT](../RC_EVIDENCE_R608.md)

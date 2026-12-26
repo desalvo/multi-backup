@@ -2,15 +2,19 @@
   "schema_version": "1.0",
   "repository": "desalvo/multi-backup",
   "work_branch": "feature/r423-independent-virtual-storage",
-  "baseline_source_commit": "0f2f60ff52a6370963c58803da1556a557f64648",
+  "baseline_source_commit": "6966ca77fe7a2b2939f11013059461d7a30a2b69",
   "status": "active",
   "updated_at": "2026-12-26",
   "last_agent": "ChatGPT",
-  "summary": "r607 verifies the size of locked release libraries before signing for the GitHub and Kubernetes labs. The broker still caps every module at 16 MiB.",
+  "summary": "r608 adds an isolated native Windows client and Linux PostgreSQL 16 acceptance matrix with 32 HTTPS cases.",
   "progress_percent": null,
   "progress_basis": "Use project role and evidence matrices; do not aggregate different denominators.",
-  "ci_status": "The r605 hosted security rescan passed including Bandit, RustSec, secret scanning and temporary MB-58 acceptance. Its GitHub fixture failed the bounded file check before backup. The r606 local suite passed 447 Python tests. Only exact-source receipts can establish installer acceptance.",
+  "ci_status": "r607 passed 926 ordinary local tests, 80 integrated jobs and 43 production jobs. Dynamic qualification and independent AgID reviews blocked the two gates. r608 requires a native Windows job before interoperability is accepted.",
   "evidence": [
+    "https://github.com/desalvo/multi-backup/commit/6966ca77fe7a2b2939f11013059461d7a30a2b69",
+    "https://github.com/desalvo/multi-backup/actions/runs/51883126966",
+    "https://github.com/desalvo/multi-backup/actions/runs/51883126865",
+    "https://github.com/desalvo/multi-backup/actions/runs/51883126685",
     "https://github.com/desalvo/multi-backup/commit/0f2f60ff52a6370963c58803da1556a557f64648",
     "https://github.com/desalvo/multi-backup/actions/runs/51881797667",
     "https://github.com/desalvo/multi-backup/actions/runs/51881797648",
@@ -200,7 +204,8 @@
     "docs/MODULE_QUALIFICATION_IT_EN.md",
     "docs/CLUSTER_ACCEPTANCE_R599.md",
     "docs/PROXMOX_VM_LAB.md",
-    "docs/RC_CYCLE_R604.md"
+    "docs/RC_CYCLE_R604.md",
+    "docs/RC_EVIDENCE_R608.md"
   ],
   "library_backup_filename": "Multi-Backup-HANDOFF-GitHub.md"
 }

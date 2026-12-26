@@ -130,7 +130,17 @@
         "scripts/ci/cluster-service-live-r251.sh",
         ".github/workflows/cephfs-kind-real-r182.yml",
         "scripts/ci/verify-platform-artifacts-r217.py",
-        "tests/test_platform_artifacts_r217.py"
+        "tests/test_platform_artifacts_r217.py",
+        ".github/workflows/windows-unix.yml",
+        "rust-server/src/agent_https_acceptance.rs",
+        "rust-server/src/windows_peer.rs",
+        "rust/src/bin/multi-backup-agent.rs",
+        "scripts/ci/windows-unix-driver.py",
+        "scripts/ci/windows-unix-guest.sh",
+        "scripts/ci/windows-unix-root.sh",
+        "scripts/ci/windows-unix.ps1",
+        "tests/test_windows_unix.py",
+        "docs/RC_EVIDENCE_R608.md"
       ],
       "review": null
     },
@@ -253,7 +263,15 @@
         "scripts/ci/cluster-service-live-r251.sh",
         ".github/workflows/cephfs-kind-real-r182.yml",
         "scripts/ci/verify-platform-artifacts-r217.py",
-        "tests/test_platform_artifacts_r217.py"
+        "tests/test_platform_artifacts_r217.py",
+        ".github/workflows/windows-unix.yml",
+        "rust-server/src/windows_peer.rs",
+        "scripts/ci/windows-unix-driver.py",
+        "scripts/ci/windows-unix-guest.sh",
+        "scripts/ci/windows-unix-root.sh",
+        "scripts/ci/windows-unix.ps1",
+        "tests/test_windows_unix.py",
+        "docs/RC_EVIDENCE_R608.md"
       ],
       "review": null
     },
@@ -1021,7 +1039,15 @@
         ".github/workflows/cephfs-kind-real-r182.yml",
         ".github/workflows/native-installers-r217.yml",
         "scripts/ci/verify-platform-artifacts-r217.py",
-        "tests/test_platform_artifacts_r217.py"
+        "tests/test_platform_artifacts_r217.py",
+        ".github/workflows/windows-unix.yml",
+        "rust-server/src/windows_peer.rs",
+        "scripts/ci/windows-unix-driver.py",
+        "scripts/ci/windows-unix-guest.sh",
+        "scripts/ci/windows-unix-root.sh",
+        "scripts/ci/windows-unix.ps1",
+        "tests/test_windows_unix.py",
+        "docs/RC_EVIDENCE_R608.md"
       ],
       "review": null
     },
@@ -1160,7 +1186,15 @@
         ".github/workflows/cephfs-kind-real-r182.yml",
         ".github/workflows/native-installers-r217.yml",
         "scripts/ci/verify-platform-artifacts-r217.py",
-        "tests/test_platform_artifacts_r217.py"
+        "tests/test_platform_artifacts_r217.py",
+        ".github/workflows/windows-unix.yml",
+        "rust-server/src/windows_peer.rs",
+        "scripts/ci/windows-unix-driver.py",
+        "scripts/ci/windows-unix-guest.sh",
+        "scripts/ci/windows-unix-root.sh",
+        "scripts/ci/windows-unix.ps1",
+        "tests/test_windows_unix.py",
+        "docs/RC_EVIDENCE_R608.md"
       ],
       "review": null
     },
@@ -1211,7 +1245,17 @@
         ".github/workflows/cephfs-kind-real-r182.yml",
         ".github/workflows/native-installers-r217.yml",
         "scripts/ci/verify-platform-artifacts-r217.py",
-        "tests/test_platform_artifacts_r217.py"
+        "tests/test_platform_artifacts_r217.py",
+        ".github/workflows/windows-unix.yml",
+        "rust-server/src/agent_https_acceptance.rs",
+        "rust-server/src/windows_peer.rs",
+        "rust/src/bin/multi-backup-agent.rs",
+        "scripts/ci/windows-unix-driver.py",
+        "scripts/ci/windows-unix-guest.sh",
+        "scripts/ci/windows-unix-root.sh",
+        "scripts/ci/windows-unix.ps1",
+        "tests/test_windows_unix.py",
+        "docs/RC_EVIDENCE_R608.md"
       ],
       "review": null
     },
@@ -1444,7 +1488,15 @@
         ".github/workflows/cephfs-kind-real-r182.yml",
         ".github/workflows/native-installers-r217.yml",
         "scripts/ci/verify-platform-artifacts-r217.py",
-        "tests/test_platform_artifacts_r217.py"
+        "tests/test_platform_artifacts_r217.py",
+        ".github/workflows/windows-unix.yml",
+        "rust-server/src/windows_peer.rs",
+        "scripts/ci/windows-unix-driver.py",
+        "scripts/ci/windows-unix-guest.sh",
+        "scripts/ci/windows-unix-root.sh",
+        "scripts/ci/windows-unix.ps1",
+        "tests/test_windows_unix.py",
+        "docs/RC_EVIDENCE_R608.md"
       ],
       "review": null
     },

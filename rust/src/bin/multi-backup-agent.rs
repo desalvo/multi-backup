@@ -773,7 +773,7 @@ mod tests {
 
     // Test harness only. A real age file replaces the external AFS producer.
     // Use the normal private profile, proof, HTTPS client and cleanup path.
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     #[test]
     #[ignore = "requires disposable loopback TLS and PostgreSQL test server"]
     fn loopback_agent_upload() {
