@@ -350,6 +350,51 @@ fn signed_recovery_requires_private_inputs_and_exact_https_confirmation() {
             .stderr(Stdio::piped());
         cmd
     };
+    // Interrupt a real paced client while its worker lease is held. Do not
+    // rely on a sleeping process alone as proof that the read has started.
+    let original_cfg = fs::read(&cfg).unwrap();
+    let mut slow_cfg: serde_json::Value = serde_json::from_slice(&original_cfg).unwrap();
+    slow_cfg["limits"] = json!({"max_concurrent_jobs":1,"max_transfer_bytes_per_sec":1024});
+    fs::write(&cfg, serde_json::to_vec(&slow_cfg).unwrap()).unwrap();
+    let slow = vec![17u8; 128 * 1024];
+    fs::write(&local, &slow).unwrap();
+    let mut child = run().spawn().unwrap();
+    let deadline = Instant::now() + Duration::from_secs(15);
+    std::thread::sleep(Duration::from_millis(200));
+    loop {
+        assert!(
+            child.try_wait().unwrap().is_none(),
+            "Agent quit before pacing"
+        );
+        if Instant::now() > deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!("Never observed the agent lease");
+        }
+        let probe = fs::File::open(&slot).unwrap();
+        if let Err(error) = fs2::FileExt::try_lock_exclusive(&probe) {
+            assert_eq!(
+                error.raw_os_error(),
+                fs2::lock_contended_error().raw_os_error()
+            );
+            break;
+        }
+        drop(probe);
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    std::thread::sleep(Duration::from_millis(150));
+    child.kill().unwrap();
+    let interrupted = child.wait_with_output().unwrap();
+    assert!(!interrupted.status.success() && interrupted.stdout.is_empty());
+    assert!(listener.accept().is_err());
+    assert_eq!(fs::read(&local).unwrap(), slow);
+    assert_eq!(fs::read(&seq).unwrap(), b"9");
+    let probe = fs::File::open(&slot).unwrap();
+    fs2::FileExt::try_lock_exclusive(&probe).unwrap();
+    drop(probe);
+    fs::write(&cfg, original_cfg).unwrap();
+    fs::write(&local, payload).unwrap();
+
     let denied = || {
         let mut child = run().spawn().unwrap();
         let start = Instant::now();
@@ -375,6 +420,21 @@ fn signed_recovery_requires_private_inputs_and_exact_https_confirmation() {
     }
     #[cfg(windows)]
     {
+        // An independent validated reader denies delete sharing, forcing
+        // same-volume replacement to fail after staging and before signing.
+        let blocker = copy::Pinned::input(&seq).unwrap();
+        let names = || {
+            fs::read_dir(&root)
+                .unwrap()
+                .map(|e| e.unwrap().file_name())
+                .collect::<std::collections::BTreeSet<_>>()
+        };
+        let before = names();
+        assert!(copy::reserve_sequence(&seq).is_err());
+        assert_eq!(names(), before);
+        blocker.check().unwrap();
+        assert_eq!(fs::read(&seq).unwrap(), b"9");
+        drop(blocker);
         for file in [&lock, &slot, &seq] {
             permissions(file, true);
             denied();

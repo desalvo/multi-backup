@@ -1,10 +1,14 @@
-name: Multi Backup r218 - 27 bounded READY in 37-provider catalog and POSIX acceptance
+name: Multi Backup r218 - 28 bounded READY in 37-provider catalog and POSIX acceptance
 on:
   workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  signed-afs:
+    uses: ./.github/workflows/signed-afs-boundaries.yml
+  signed-posix:
+    uses: ./.github/workflows/posix-real-integration.yml
   vmware-vcsim:
     uses: ./.github/workflows/vmware-govc-vcsim-r212.yml
   vmware-vmdk:
@@ -22,14 +26,16 @@ jobs:
   kubernetes-services:
     uses: ./.github/workflows/cluster-service-live-r251.yml
   scoped-ready:
-    needs: [vmware-vcsim, vmware-vmdk, cloud-files, hdfs, github-scoped, ssh-output, cloud-dav, kubernetes-services]
+    needs: [signed-afs, signed-posix, vmware-vcsim, vmware-vmdk, cloud-files, hdfs, github-scoped, ssh-output, cloud-dav, kubernetes-services]
     if: always()
     name: Native Rust READY roles, exact dispatcher and age restore
     runs-on: ubuntu-24.04
     timeout-minutes: 32
     steps:
-      - name: Require actual VMware simulator, cloud and HDFS suites before catalog acceptance
+      - name: Require signed AFS, POSIX, VMware, cloud and HDFS suites before catalog acceptance
         env:
+          AFS: ${{ needs.signed-afs.result }}
+          POSIX: ${{ needs.signed-posix.result }}
           VC: ${{ needs.vmware-vcsim.result }}
           VMDK: ${{ needs.vmware-vmdk.result }}
           CLOUD: ${{ needs.cloud-files.result }}
@@ -40,13 +46,11 @@ jobs:
           KUBE_SERVICES: ${{ needs.kubernetes-services.result }}
         run: |
           set -euo pipefail
-          test "$VC" = success && test "$VMDK" = success && test "$CLOUD" = success && test "$HDFS" = success && test "$GITHUB_SCOPE" = success && test "$SSH_OUT" = success && test "$DAV_VENDOR" = success && test "$KUBE_SERVICES" = success
+          test "$AFS" = success && test "$POSIX" = success && test "$VC" = success && test "$VMDK" = success && test "$CLOUD" = success && test "$HDFS" = success && test "$GITHUB_SCOPE" = success && test "$SSH_OUT" = success && test "$DAV_VENDOR" = success && test "$KUBE_SERVICES" = success
       - uses: actions/checkout@v4
-      - name: Require exact historically qualified OpenAFS adapter and cell fixture
+      - name: Record historical OpenAFS limits without granting current readiness
         run: |
-          test "$(git hash-object rust/src/afs_volume.rs)" = 2df693ce5b6dac442f836abbf0f87b4bffbd1fd9
-          test "$(git hash-object scripts/test-real-afs-cell.sh)" = 98cbdd9d0b2dc27912a18a759dd003e65de0c707
-          echo 'AFS bounded volume field proof 43747477666; changed source requires new real cell qualification.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'AFS is Preview only. Historical cell run 43747477666 cannot qualify the current signed adapter.' >> "$GITHUB_STEP_SUMMARY"
       - name: Real age and native executable prerequisites
         run: |
           set -euo pipefail
@@ -89,9 +93,9 @@ jobs:
           assert set(observed)==set(roles),(observed,roles)
           for mode in ['backup','restore']:
               p=json.load(open('/tmp/posix-'+mode+'.json'))
-              assert p['executable'] and not p['preview_executable']
+              assert not p["executable"] and not p["preview_executable"]
               assert p['confirmation_required_before_writes']
-          print('PASS r218 compiled Rust catalog: 27 candidate scoped READY providers and 10 not READY')
+          print('PASS r218 compiled Rust catalog: 28 scoped READY providers and 9 in Preview')
           PY
           python3 scripts/ci/readiness-r240.py --catalog /tmp/mb-r215.json --out plugin-readiness
       - uses: actions/upload-artifact@v4
@@ -103,5 +107,5 @@ jobs:
       - name: Explicit per-provider Ready versus general production limits
         if: success()
         run: |
-          echo 'PASS r218 candidate READY stage/role scope; complete RC gate still required. Generic dispatcher remains POSIX-only; all other provider commands are individually typed.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'PASS r218 candidate READY stage/role scope; complete RC gate still required. Direct POSIX dispatch is disabled. The signed POSIX job performs actual recovery.' >> "$GITHUB_STEP_SUMMARY"
           echo 'Genuine provider hardware/IAM/Oracle/MySQL/3OSD labs are separate mandatory same-source jobs, never a simulated substitute.' >> "$GITHUB_STEP_SUMMARY"

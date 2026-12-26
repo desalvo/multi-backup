@@ -1,7 +1,7 @@
 [
   {
     "id": "MB-01",
-    "title": "Exercise the Windows client against a Unix server with PostgreSQL. Test interruption during sequence replacement and cancellation on slow storage.",
+    "title": "Verify Windows client interoperability with a Unix server backed by PostgreSQL. Recheck the new interrupted read and denied replacement cases on each native target.",
     "status": "in_progress",
     "evidence": [
       "https://github.com/desalvo/multi-backup/commit/73a0a42735f123e998974b437bcbeb13a0bc6bce",
@@ -190,11 +190,23 @@
   {
     "id": "MB-06",
     "status": "blocked",
-    "title": "Prepare three isolated Proxmox guests for the operator-led trial. Physical Redfish, three independent hosts and external fencing require separate evidence and authorization. No power action approved.",
+    "title": "Optional field verification only. Use three isolated Proxmox guests for the operator-led trial. Physical Redfish, three independent hosts and external fencing require separate evidence and authorization. No power action approved.",
     "evidence": [
       "docs/PROXMOX_VM_LAB.md",
       "scripts/ci/ha-three-vm-proxmox.py",
       "scripts/ci/ha-three-physical-redfish-r204.py"
+    ]
+  },
+  {
+    "id": "MB-07",
+    "status": "in_progress",
+    "title": "Review both exact-source workflows and the four native installer receipts. Preserve every negative result. Do not publish, bypass independent review or promote preview roles.",
+    "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/0070f7449ec51fe64af23f854d622d6d150a6d3d",
+      "https://github.com/desalvo/multi-backup/actions/runs/51469157475",
+      "https://github.com/desalvo/multi-backup/actions/runs/51467729949",
+      "https://github.com/desalvo/multi-backup/actions/runs/51468023051",
+      "docs/RC_CYCLE_R604.md"
     ]
   }
 ]

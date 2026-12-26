@@ -13,7 +13,6 @@ READY_ROLES.update({
     "rbd": (("ready","ready","ready","ready"), "ceph_rbd_pinned_snapshot_full_image_new_image_readback_ciphertext_image_bout_rin"),
     "kubernetes": (("ready","unsupported","unsupported","ready"), "kubernetes_kind_https_scoped_service_manifest_age_create_only_clusterip_rbac"),
     "alfresco": (("ready","ready","ready","ready"), "alfresco_community_rest_uuid_pinned_age_sha256_all_four_roles"),
-    "afs": (("ready","preview","preview","ready"), "openafs_real_kdc_vldb_volserver_full_incremental_age_new_volume_restore"),
     "cephfs": (("ready","ready","ready","ready"), "cephfs_snapshot_attested_mounted_regular_file_content_create_only_ciphertext_bout_rin"),
     "s3": (("ready","ready","ready","ready"), "minio_version_pinned_single_object_sha256_age_import_object_lock_archive_bout_rin_ceph_rgw_conditional_new_version_rout"),
     "iscsi": (("ready","ready","ready","ready"), "linux_tgt_loopback_readonly_pinned_snapshot_new_lun_readback_ext4_ciphertext_bout_rin"),
@@ -30,6 +29,7 @@ READY_ROLES.update({
     "pbs": (("ready","ready","ready","preview"), "pbs_4_2_distinct_nonadmin_host_ciphertext_archive_bout_rin_pinned_receipt_vm_disk_bin_pinned_tls_offline_readback"),
     "vmware": (("ready","unsupported","unsupported","ready"), "vmware_govc_vcsim_offline_ovf_vmdk_new_poweredoff_vm"),
 })
+READY_ROLES.pop("afs", None)  # historical cell run predates signed dispatch
 STAGES = {"ready","preview","planned","unsupported","experimental"}
 CLOUD = {"google-drive","onedrive"}
 
@@ -43,6 +43,8 @@ def validate(catalog):
         if not set(role)<=STAGES:
             raise ValueError("Invalid role")
         counts[next(k for k in counts if k in role)]+=1
+        if p["id"] == "afs" and role != ("preview",)*4:
+            raise ValueError("Current signed AFS module needs fresh cell evidence")
         if p["id"] == "fc" and role != ("preview","preview","preview","preview"):
             raise ValueError("Block volume preview must not imply unqualified raw write or hardware readiness")
         if p["id"] == "hdfs" and role != ("ready","ready","ready","ready"):

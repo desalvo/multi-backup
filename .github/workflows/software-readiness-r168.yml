@@ -51,7 +51,7 @@ jobs:
       - name: Build one exact-commit server image
         run: |
           set -euo pipefail
-          docker build --progress plain --tag multi-backup:ci-kind .
+          docker build --progress plain --build-arg GITHUB_SHA="$GITHUB_SHA" --tag multi-backup:ci-kind .
       - name: Reuse existing hardened OCI gateway acceptance
         run: bash scripts/test-server-gateway-container.sh multi-backup:ci-kind
       - name: Test arbitrary UID restricted container runtime and deployment policy
@@ -84,8 +84,10 @@ jobs:
       - name: Real namespace-scoped API backup and encrypted manifest recovery
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends age
-          cargo build --manifest-path rust/Cargo.toml --bin multi-backup-native
+          sudo apt-get install -y --no-install-recommends age jq openssl
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-kubernetes
+          cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-kubernetes
           bash tests/kubernetes/test-resource-backup-r220.sh
       - name: Restricted Kubernetes deployment with SCC-like UID and real persistent volume restart
         run: bash tests/kubernetes/test-openshift-restricted-r225.sh

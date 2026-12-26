@@ -2,15 +2,19 @@
   "schema_version": "1.0",
   "repository": "desalvo/multi-backup",
   "work_branch": "feature/r423-independent-virtual-storage",
-  "baseline_source_commit": "894118983e36e35717d865b9b05292d68eeee29e",
+  "baseline_source_commit": "0070f7449ec51fe64af23f854d622d6d150a6d3d",
   "status": "active",
-  "updated_at": "2026-12-24",
+  "updated_at": "2026-12-26",
   "last_agent": "ChatGPT",
-  "summary": "r603 records five successful hosted cluster jobs on r602, including byte-exact recovery after restricted pod replacement. No application change or release action.",
+  "summary": "r604 restores the unsigned integrated gate on the authorized development branch, verifies installer receipts separately, requires signed POSIX and AFS checks and exercises interruption of retained uploads. Stale AFS readiness is withdrawn.",
   "progress_percent": null,
   "progress_basis": "Use project role and evidence matrices; do not aggregate different denominators.",
-  "ci_status": "r602 passed all five cluster jobs, source-bound documentation, CI policy and AgID evidence structure. Production skipped. The r601 live PG16 and agent suites passed, as did 18 offline Proxmox observer tests. Linux and Windows on x64 and ARM64 plus Intel macOS passed. Check the separate Apple Silicon job on r601 for its final status.",
+  "ci_status": "r603 documentation passed. The r601 ARM Mac job was cancelled before execution. Local r604 passed 442 Python tests, 46 plugin tests and both retained-copy integrations. The 156 expansion pins still match. No independent approval or dynamic production qualification is inferred.",
   "evidence": [
+    "https://github.com/desalvo/multi-backup/commit/0070f7449ec51fe64af23f854d622d6d150a6d3d",
+    "https://github.com/desalvo/multi-backup/actions/runs/51469157475",
+    "https://github.com/desalvo/multi-backup/actions/runs/51467729949",
+    "https://github.com/desalvo/multi-backup/actions/runs/51468023051",
     "https://github.com/desalvo/multi-backup/commit/894118983e36e35717d865b9b05292d68eeee29e",
     "https://github.com/desalvo/multi-backup/actions/runs/51468023051",
     "https://github.com/desalvo/multi-backup/actions/runs/51468022858",
@@ -180,7 +184,8 @@
     "docs/SECURITY_CREDENTIALS_AND_RISK.md",
     "docs/MODULE_QUALIFICATION_IT_EN.md",
     "docs/CLUSTER_ACCEPTANCE_R599.md",
-    "docs/PROXMOX_VM_LAB.md"
+    "docs/PROXMOX_VM_LAB.md",
+    "docs/RC_CYCLE_R604.md"
   ],
   "library_backup_filename": "Multi-Backup-HANDOFF-GitHub.md"
 }

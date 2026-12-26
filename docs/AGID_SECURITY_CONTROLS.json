@@ -115,7 +115,11 @@
         ".github/workflows/native-installers-r217.yml",
         "docs/RC_MACOS_AFS_R572.md",
         "rust/tests/retained_copy.rs",
-        "rust/src/agent_protocol/copy/windows.rs"
+        "rust/src/agent_protocol/copy/windows.rs",
+        ".github/workflows/rc-qualification.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_candidate_cycle.py",
+        "docs/RC_CYCLE_R604.md"
       ],
       "review": null
     },
@@ -225,7 +229,11 @@
         ".github/workflows/proxmox-observer-tests.yml",
         "rust/src/cluster_offline.rs",
         "docs/PROXMOX_VM_LAB.md",
-        "tests/kubernetes/test-openshift-restricted-r225.sh"
+        "tests/kubernetes/test-openshift-restricted-r225.sh",
+        ".github/workflows/rc-qualification.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_candidate_cycle.py",
+        "docs/RC_CYCLE_R604.md"
       ],
       "review": null
     },
@@ -979,7 +987,11 @@
         ".github/workflows/proxmox-observer-tests.yml",
         "rust/src/cluster_offline.rs",
         "docs/PROXMOX_VM_LAB.md",
-        "tests/kubernetes/test-openshift-restricted-r225.sh"
+        "tests/kubernetes/test-openshift-restricted-r225.sh",
+        ".github/workflows/rc-qualification.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_candidate_cycle.py",
+        "docs/RC_CYCLE_R604.md"
       ],
       "review": null
     },
@@ -1104,7 +1116,11 @@
         "packaging/ha/proxmox-ha-lab.json.example",
         ".github/workflows/proxmox-observer-tests.yml",
         "docs/PROXMOX_VM_LAB.md",
-        "tests/kubernetes/test-openshift-restricted-r225.sh"
+        "tests/kubernetes/test-openshift-restricted-r225.sh",
+        ".github/workflows/rc-qualification.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_candidate_cycle.py",
+        "docs/RC_CYCLE_R604.md"
       ],
       "review": null
     },
@@ -1140,7 +1156,12 @@
         ".github/workflows/proxmox-observer-tests.yml",
         "rust/src/cluster_offline.rs",
         "docs/PROXMOX_VM_LAB.md",
-        "tests/kubernetes/test-openshift-restricted-r225.sh"
+        "tests/kubernetes/test-openshift-restricted-r225.sh",
+        ".github/workflows/rc-qualification.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_candidate_cycle.py",
+        "rust/tests/retained_copy.rs",
+        "docs/RC_CYCLE_R604.md"
       ],
       "review": null
     },
@@ -1359,7 +1380,11 @@
         "packaging/ha/proxmox-ha-lab.json.example",
         ".github/workflows/proxmox-observer-tests.yml",
         "docs/PROXMOX_VM_LAB.md",
-        "tests/kubernetes/test-openshift-restricted-r225.sh"
+        "tests/kubernetes/test-openshift-restricted-r225.sh",
+        ".github/workflows/rc-qualification.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_candidate_cycle.py",
+        "docs/RC_CYCLE_R604.md"
       ],
       "review": null
     },

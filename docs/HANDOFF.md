@@ -2193,3 +2193,17 @@ r602 passed all five cluster jobs, source-bound documentation, CI policy and AgI
 Hosted cluster software acceptance passed on r602. See the five job links in the cluster verification record.
 
 Evidence / Evidenze · [894118983e36e35717d865b9b05292d68eeee29e](https://github.com/desalvo/multi-backup/commit/894118983e36e35717d865b9b05292d68eeee29e) · [51468023051](https://github.com/desalvo/multi-backup/actions/runs/51468023051) · [51468022858](https://github.com/desalvo/multi-backup/actions/runs/51468022858) · [51468022900](https://github.com/desalvo/multi-backup/actions/runs/51468022900) · [51467730134](https://github.com/desalvo/multi-backup/actions/runs/51467730134) · [51467730084](https://github.com/desalvo/multi-backup/actions/runs/51467730084) · [51467730166](https://github.com/desalvo/multi-backup/actions/runs/51467730166) · [51467729949](https://github.com/desalvo/multi-backup/actions/runs/51467729949)
+
+## r604 — Unsigned candidate / Candidata non firmata
+
+r604 restores the unsigned integrated gate on the authorized development branch, verifies installer receipts separately, requires signed POSIX and AFS checks and exercises interruption of retained uploads. Stale AFS readiness is withdrawn.
+
+La r604 riattiva il controllo integrato sul ramo autorizzato, verifica le ricevute degli installer e le interruzioni durante il recupero. POSIX e AFS richiedono le prove dei moduli firmati. OpenAFS torna in anteprima in attesa di nuove evidenze.
+
+[EN / IT](RC_CYCLE_R604.md)
+
+r603 documentation passed. The r601 ARM Mac job was cancelled before execution. Local r604 passed 442 Python tests, 46 plugin tests and both retained-copy integrations. The 156 expansion pins still match. No independent approval or dynamic production qualification is inferred.
+
+Review both exact-source workflows and the four native installer receipts. Preserve every negative result. Do not publish, bypass independent review or promote preview roles.
+
+Evidence / Evidenze · [0070f7449ec51fe64af23f854d622d6d150a6d3d](https://github.com/desalvo/multi-backup/commit/0070f7449ec51fe64af23f854d622d6d150a6d3d) · [51469157475](https://github.com/desalvo/multi-backup/actions/runs/51469157475) · [51467729949](https://github.com/desalvo/multi-backup/actions/runs/51467729949) · [51468023051](https://github.com/desalvo/multi-backup/actions/runs/51468023051)

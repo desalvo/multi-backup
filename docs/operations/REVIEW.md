@@ -374,3 +374,11 @@ r603 records five successful hosted cluster jobs on r602, including byte-exact r
 Tutti e cinque i job cluster della r602 sono superati. Il contenuto recuperato dopo la sostituzione del pod coincide con l’originale. Le prove su VM e su host indipendenti richiedono un laboratorio e autorizzazioni separate.
 
 [EN / IT](../CLUSTER_ACCEPTANCE_R599.md)
+
+## r604 — Unsigned candidate / Candidata non firmata
+
+r604 restores the unsigned integrated gate on the authorized development branch, verifies installer receipts separately, requires signed POSIX and AFS checks and exercises interruption of retained uploads. Stale AFS readiness is withdrawn.
+
+La r604 riattiva il controllo integrato sul ramo autorizzato, verifica le ricevute degli installer e le interruzioni durante il recupero. POSIX e AFS richiedono le prove dei moduli firmati. OpenAFS torna in anteprima in attesa di nuove evidenze.
+
+[EN / IT](../RC_CYCLE_R604.md)

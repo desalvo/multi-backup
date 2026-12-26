@@ -1,5 +1,6 @@
 name: Multi Backup - exact-source integrated unsigned RC gate
 on:
+  workflow_call:
   push:
     branches: ["feature/r218-mobile-clients"]
     paths:
@@ -78,6 +79,24 @@ jobs:
     name: Actual Ubuntu, macOS Apple/Intel, Windows native install and self-test
     uses: ./.github/workflows/native-installers-r217.yml
 
+  verify-installers:
+    name: Verify the four native receipts even if a separate lab fails
+    needs: native-installers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: rc217-*
+          path: platform-assets
+          merge-multiple: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 scripts/ci/verify-platform-artifacts-r217.py --root platform-assets --source-sha "$GITHUB_SHA" --output "$RUNNER_TEMP/platform-assets-manifest.json"
   lxc-templates:
     name: Debian 12 and 13 Proxmox LXC appliance archives
     uses: ./.github/workflows/lxc-templates-r221.yml
@@ -143,7 +162,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install XML entity-expansion prevention dependency
-        run: python3 -m pip install 'defusedxml>=0.7.1,<1'
+        run: python3 -m pip install 'defusedxml>=0.7.1,<1' 'PyYAML>=6,<7'
       - name: Validate preflight and packaging security fail-closed cases
         shell: bash
         run: |
@@ -157,19 +176,29 @@ jobs:
           bash -n scripts/ci/tape-ltfs-file-r231.sh
           python3 -m unittest discover -s tests -p test_tape_gate_r233.py -v
           python3 -m unittest discover -s tests -p test_release_qualification_r235.py -v
+          python3 -m unittest discover -s tests -p test_candidate_cycle.py -v
           python3 -m unittest discover -s tests -p test_assemble_rc_r236.py -v
           node --check rust-server/public/app.js
       - name: Mandatory static and dependency security checks
         run: |
           set -euo pipefail
-          python3 -m pip install 'bandit>=1.7,<2' 'ruff>=0.9,<1' 'pip-audit>=2.7,<3'
+          python3 -m pip install 'bandit>=1.7,<2' 'ruff>=0.9,<1' 'pip-audit==2.10.1'
           ruff check --select E4,E9,F63,F7,F82 --extend-select E722 .
           bandit -q -r . -x ./tests,./.git -ll
-          python3 -m pip_audit -r requirements.txt
-          python3 -m pip_audit -r requirements-docs.txt
+          if [[ "$GITHUB_REF" == refs/heads/feature/r423-independent-virtual-storage ]]; then
+            bash scripts/ci/audit-python.sh
+          else
+            python3 -m pip_audit --strict -r requirements.txt
+            python3 -m pip_audit --strict -r requirements-docs.txt
+          fi
       - name: Restrict candidate to unsigned and never call stable release publisher
         run: |
-          test "$GITHUB_REF" = "refs/heads/feature/r218-mobile-clients"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$GITHUB_REPOSITORY" = desalvo/multi-backup
+          case "$GITHUB_REF" in
+            refs/heads/feature/r218-mobile-clients|refs/heads/feature/r423-independent-virtual-storage) ;;
+            *) exit 1 ;;
+          esac
           echo "Preview only: no production credentials, release/tag mutation or stable promotion." >> "$GITHUB_STEP_SUMMARY"
 
   nvmeof-live:
@@ -196,7 +225,7 @@ jobs:
 
   exact-source-gate:
     name: Reject skipped / failed exact-SHA jobs; record candidate evidence
-    needs: [scoped-ready, software, cloud-recovery, native-installers, release-security, mandatory-security-scan, nvmeof-live, lxc-templates,
+    needs: [scoped-ready, verify-installers, software, cloud-recovery, native-installers, release-security, mandatory-security-scan, nvmeof-live, lxc-templates,
             real_database, galera_live, mysql84, ceph_rbd_cephfs, iscsi_tgt, oracle_free, minio_worm_iam, minio_s3_object, openssh_sshfs, webdav_https, lustre_qemu, clustered-vault-native, signed-module-native, release-notices, san-volume-contract, patroni-logical, rdx-restic, nfs_smb_gluster, tape-virtual]
     if: always()
     runs-on: ubuntu-24.04
@@ -208,6 +237,7 @@ jobs:
       - name: Require every family green; produce immutable readiness status
         shell: bash
         env:
+          RECEIPTS_RESULT: ${{ needs.verify-installers.result }}
           READY_RESULT: ${{ needs.scoped-ready.result }}
           SOFTWARE_RESULT: ${{ needs.software.result }}
           CLOUD_RESULT: ${{ needs.cloud-recovery.result }}
@@ -269,9 +299,11 @@ jobs:
               'nfs_smb_gluster':os.environ['LAB_NFS_SMB_GLUSTER'],
               'virtual_tape_scsi_and_ltfs':os.environ['TAPE_VIRTUAL'],
           }
+          if os.environ['RECEIPTS_RESULT']!='success':
+              sys.exit('DENIED: native installer receipts missing or invalid')
           complete=all(value=='success' for value in names.values())
           report={
-              'project':'multi-backup','branch':'feature/r218-mobile-clients',
+              'project':'multi-backup','branch':os.environ['GITHUB_REF_NAME'],
               'source_sha':os.environ['GITHUB_SHA'],
               'run_id':os.environ['GITHUB_RUN_ID'],'jobs':names,
               'unsigned_candidate_software_gate':complete,

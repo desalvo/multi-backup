@@ -1,5 +1,6 @@
 name: Signed AFS execution and retirement contract
 on:
+  workflow_call:
   push:
     branches: ['feature/r423-independent-virtual-storage']
     paths:
