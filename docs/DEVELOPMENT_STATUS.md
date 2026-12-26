@@ -1,3 +1,11 @@
+## r610 — Unsigned candidate / Candidata non firmata
+
+r610 sets and verifies private Windows fixture ownership and requires signed sequence advancement on every remote comparison.
+
+La r610 imposta e verifica il proprietario dei soli file del laboratorio Windows e controlla ogni avanzamento del contatore firmato.
+
+[EN / IT](RC_EVIDENCE_R608.md)
+
 ## r609 — Unsigned candidate / Candidata non firmata
 
 r609 validates the guest runuser dependency and locates it in the restricted system path before starting unprivileged PostgreSQL.

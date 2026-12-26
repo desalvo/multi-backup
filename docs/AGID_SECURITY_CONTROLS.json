@@ -140,7 +140,8 @@
         "scripts/ci/windows-unix-root.sh",
         "scripts/ci/windows-unix.ps1",
         "tests/test_windows_unix.py",
-        "docs/RC_EVIDENCE_R608.md"
+        "docs/RC_EVIDENCE_R608.md",
+        "scripts/ci/windows-unix-acl.ps1"
       ],
       "review": null
     },
@@ -271,7 +272,8 @@
         "scripts/ci/windows-unix-root.sh",
         "scripts/ci/windows-unix.ps1",
         "tests/test_windows_unix.py",
-        "docs/RC_EVIDENCE_R608.md"
+        "docs/RC_EVIDENCE_R608.md",
+        "scripts/ci/windows-unix-acl.ps1"
       ],
       "review": null
     },
@@ -1047,7 +1049,8 @@
         "scripts/ci/windows-unix-root.sh",
         "scripts/ci/windows-unix.ps1",
         "tests/test_windows_unix.py",
-        "docs/RC_EVIDENCE_R608.md"
+        "docs/RC_EVIDENCE_R608.md",
+        "scripts/ci/windows-unix-acl.ps1"
       ],
       "review": null
     },
@@ -1194,7 +1197,8 @@
         "scripts/ci/windows-unix-root.sh",
         "scripts/ci/windows-unix.ps1",
         "tests/test_windows_unix.py",
-        "docs/RC_EVIDENCE_R608.md"
+        "docs/RC_EVIDENCE_R608.md",
+        "scripts/ci/windows-unix-acl.ps1"
       ],
       "review": null
     },
@@ -1255,7 +1259,8 @@
         "scripts/ci/windows-unix-root.sh",
         "scripts/ci/windows-unix.ps1",
         "tests/test_windows_unix.py",
-        "docs/RC_EVIDENCE_R608.md"
+        "docs/RC_EVIDENCE_R608.md",
+        "scripts/ci/windows-unix-acl.ps1"
       ],
       "review": null
     },
@@ -1496,7 +1501,8 @@
         "scripts/ci/windows-unix-root.sh",
         "scripts/ci/windows-unix.ps1",
         "tests/test_windows_unix.py",
-        "docs/RC_EVIDENCE_R608.md"
+        "docs/RC_EVIDENCE_R608.md",
+        "scripts/ci/windows-unix-acl.ps1"
       ],
       "review": null
     },

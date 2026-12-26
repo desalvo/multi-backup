@@ -2277,3 +2277,17 @@ r608 built and imported the exact Linux guest. Windows stopped at runuser before
 Require a complete successful Windows and Linux harness receipt. Verify the signed package and AgID gates on one revision.
 
 Evidence / Evidenze · [a598095f2b530a4d00bb5bc02c1bcb21efee7360](https://github.com/desalvo/multi-backup/commit/a598095f2b530a4d00bb5bc02c1bcb21efee7360) · [51926612632](https://github.com/desalvo/multi-backup/actions/runs/51926612632)
+
+## r610 — Unsigned candidate / Candidata non firmata
+
+r610 sets and verifies private Windows fixture ownership and requires signed sequence advancement on every remote comparison.
+
+La r610 imposta e verifica il proprietario dei soli file del laboratorio Windows e controlla ogni avanzamento del contatore firmato.
+
+[EN / IT](RC_EVIDENCE_R608.md)
+
+r608 passed the original Unix agent suite and native portability. r609 reached the signed Windows uploads but its first reconciliation did not contact the server. It remains unverified.
+
+Check all 32 cases, including recovery after lost acknowledgement and refusal of changed ciphertext, against both processes.
+
+Evidence / Evidenze · [025fd97f946a7c24b80ae31f991fdaba58e0dd9d](https://github.com/desalvo/multi-backup/commit/025fd97f946a7c24b80ae31f991fdaba58e0dd9d) · [51927181943](https://github.com/desalvo/multi-backup/actions/runs/51927181943) · [51926612546](https://github.com/desalvo/multi-backup/actions/runs/51926612546)

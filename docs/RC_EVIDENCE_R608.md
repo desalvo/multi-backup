@@ -17,3 +17,9 @@ I 32 casi includono CA errata, scadenze, riemissione, revoche, perdita di confer
 The first Windows run built and imported the image but its restricted search path excluded runuser. Verify the executable during image construction and use the explicit system administration directory. PostgreSQL still runs as its unprivileged user.
 
 La prima prova ha importato l’immagine ma si è fermata prima dell’avvio del database. La ricerca di runuser include ora la directory amministrativa di sistema e la creazione dell’immagine ne controlla la presenza. PostgreSQL resta privo di privilegi amministrativi.
+
+### r610 · Native file owner / Proprietario dei file nativi
+
+The r609 guest reached real TLS uploads. Its first negative reconciliation did not reach the server. An elevated Windows runner can create files with the Administrators group as owner. Provision and read back the owner and protected allow list for every temporary input, including the upload sequence. Require a sequence increment and a real server response even for expected denials. Never repair customer ACLs at runtime.
+
+Il laboratorio r609 ha completato caricamenti TLS ma il primo confronto negativo non ha raggiunto il server. Il laboratorio ora imposta e rilegge proprietario e ACL degli input temporanei. Anche i casi negativi richiedono l’avanzamento del contatore e il riscontro del server. Le autorizzazioni dei file utente restano invariate.

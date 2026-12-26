@@ -422,3 +422,11 @@ r609 validates the guest runuser dependency and locates it in the restricted sys
 La r609 controlla runuser nella fase di costruzione e lo rende disponibile al lancio di PostgreSQL senza privilegi.
 
 [EN / IT](../RC_EVIDENCE_R608.md)
+
+## r610 — Unsigned candidate / Candidata non firmata
+
+r610 sets and verifies private Windows fixture ownership and requires signed sequence advancement on every remote comparison.
+
+La r610 imposta e verifica il proprietario dei soli file del laboratorio Windows e controlla ogni avanzamento del contatore firmato.
+
+[EN / IT](../RC_EVIDENCE_R608.md)

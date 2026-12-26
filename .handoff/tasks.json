@@ -200,8 +200,12 @@
   {
     "id": "MB-07",
     "status": "in_progress",
-    "title": "Require a complete successful Windows and Linux harness receipt. Verify the signed package and AgID gates on one revision.",
+    "title": "Check all 32 cases, including recovery after lost acknowledgement and refusal of changed ciphertext, against both processes.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/025fd97f946a7c24b80ae31f991fdaba58e0dd9d",
+      "https://github.com/desalvo/multi-backup/actions/runs/51927181943",
+      "https://github.com/desalvo/multi-backup/actions/runs/51926612546",
+      "docs/RC_EVIDENCE_R608.md",
       "https://github.com/desalvo/multi-backup/commit/a598095f2b530a4d00bb5bc02c1bcb21efee7360",
       "https://github.com/desalvo/multi-backup/actions/runs/51926612632",
       "docs/RC_EVIDENCE_R608.md",

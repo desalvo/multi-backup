@@ -61,6 +61,12 @@ def run_case(channel, args):
                    MB_TEST_PORT=str(port), MB_TEST_BACKUP=backup)
         cmd = [args.test, "--ignored", "--exact", "tests::loopback_agent_upload", "--nocapture"]
     else:
+        # Only the test harness provisions credentials. The agent still
+        # rejects any untrusted file or ACL before accessing the network.
+        subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-File",
+                        Path(__file__).with_name("windows-unix-acl.ps1")],
+                       env=dict(env, MB_WINDOWS_CASE=str(root)), check=True, timeout=30)
+        previous = int((root / "sequence").read_text(encoding="ascii"))
         if case == "check_local":
             data = bytearray(local.read_bytes())
             data[-1] ^= 1
@@ -78,6 +84,8 @@ def run_case(channel, args):
     if phase == "upload":
         require(ok and b"MB_AGENT_FIXTURE_OK" in result.stdout, "Native Windows upload test failed")
     else:
+        require(int((root / "sequence").read_text(encoding="ascii")) == previous + 1,
+                "Reconciliation was rejected locally before signing")
         require(ok == (case in MATCH), "Unexpected native reconciliation status")
         require(ok or not result.stdout, "Refusal disclosed output")
     report = dict(case=case, phase=phase, success=ok, retained=retained,
