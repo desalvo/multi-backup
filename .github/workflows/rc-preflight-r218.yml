@@ -97,6 +97,13 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           python3 scripts/ci/verify-platform-artifacts-r217.py --root platform-assets --source-sha "$GITHUB_SHA" --output "$RUNNER_TEMP/platform-assets-manifest.json"
+      - name: Retain the verified hash list separately from any candidate bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-installer-hashes-${{ github.sha }}
+          path: ${{ runner.temp }}/platform-assets-manifest.json
+          retention-days: 21
+          if-no-files-found: error
   lxc-templates:
     name: Debian 12 and 13 Proxmox LXC appliance archives
     uses: ./.github/workflows/lxc-templates-r221.yml

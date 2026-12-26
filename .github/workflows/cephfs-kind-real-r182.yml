@@ -52,7 +52,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y age jq udev fuse3
+          sudo apt-get install -y age jq udev fuse3 nginx curl openssl ca-certificates
           python3 -m pip install 'awscli>=1.42,<2'
           python3 -m unittest discover -s tests -p test_ceph_rgw_ci_attestation.py -v
           python3 -m unittest discover -s tests -p test_ceph_osd_crush_alignment.py -v
@@ -60,9 +60,13 @@ jobs:
       - name: Compile THIS EXACT branch Rust executable, no source/artifact substitution
         run: |
           cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
-          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-cephfs -p multi-backup-plugin-rbd
-          cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-cephfs -p multi-backup-plugin-rbd
+          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-cephfs -p multi-backup-plugin-rbd -p multi-backup-plugin-s3 -p multi-backup-plugin-anti-ransomware-vault
+          cargo build --locked --release --manifest-path rust/Cargo.toml -p multi-backup-plugin-cephfs -p multi-backup-plugin-rbd -p multi-backup-plugin-s3 -p multi-backup-plugin-anti-ransomware-vault
+          bash -n scripts/ci/signed-s3-backend-fixture.sh
           bash -n scripts/ci/signed-mounted-remote-tree.sh
+          for plugin in s3 anti_ransomware_vault cephfs rbd; do
+            test -s "rust/target/release/libmulti_backup_plugin_$plugin.so"
+          done
       - name: Genuine Rook-Ceph RGW + CephFS client read/write and age-encrypted roundtrip
         env:
           MB_CEPHFS_LAB: "1"

@@ -46,3 +46,27 @@ class CandidateCycle(unittest.TestCase):
                         raw.index("assemble-rc-r236.py"))
         self.assertNotIn("secrets: inherit", raw)
         self.assertNotIn("contents: write", raw)
+
+    def test_real_kubernetes_roles_and_independent_readback(self):
+        lab = (ROOT / "scripts/ci/cluster-service-live-r251.sh").read_text()
+        workflow = (WF / "cluster-service-live-r251.yml").read_text()
+        self.assertIn("--bin multi-backup-plugin-host", workflow)
+        self.assertIn("-p multi-backup-plugin-kubernetes", workflow)
+        for required in ("mb_sign_fixture kubernetes", "mb_task b-in", "mb_task r-out",
+                         ".independent_readback", ".services_created==1", "refuse read-only",
+                         "refuse denied", "--resource-name=internal", "UID_BEFORE"):
+            self.assertIn(required, lab)
+        self.assertNotIn('"$CLI" plugins cluster-', lab)
+
+    def test_rgw_and_minio_build_both_signed_providers(self):
+        for workflow, job in [("cephfs-kind-real-r182.yml", "real-cephfs"),
+                              ("ci.yml", "s3-vault-minio-real"),
+                              ("s3-minio-live-r048.yml", "minio-real")]:
+            steps = yaml.safe_load((WF / workflow).read_text())["jobs"][job]["steps"]
+            commands = "\n".join(step.get("run", "") for step in steps)
+            self.assertIn("nginx", commands)
+            self.assertIn("--bin multi-backup-plugin-host", commands)
+            for provider in ("s3", "anti-ransomware-vault"):
+                self.assertTrue(any("cargo build" in line and "--locked" in line
+                                    and "--release" in line and "-p multi-backup-plugin-" + provider in line
+                                    for line in commands.splitlines()), (workflow, provider))

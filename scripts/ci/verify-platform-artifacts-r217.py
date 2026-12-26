@@ -28,6 +28,23 @@ SHA=re.compile(r"^[0-9a-f]{40}$")
 class UntrustedPackage(ValueError):
     pass
 
+def bounded_text(path:Path, limit:int)->str:
+    if path.is_symlink() or not path.is_file() or path.stat().st_size>limit:
+        raise UntrustedPackage("Missing or invalid installer receipt")
+    try:
+        return path.read_text(encoding="ascii").strip()
+    except UnicodeError as exc:
+        raise UntrustedPackage("Unexpected receipt encoding") from exc
+
+
+def file_digest(path:Path)->str:
+    h=hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda:stream.read(1<<20),b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def verify(root:Path, sha:str)->list[dict]:
     if not SHA.fullmatch(sha):
         raise UntrustedPackage("Expected full Git commit SHA")
@@ -42,7 +59,7 @@ def verify(root:Path, sha:str)->list[dict]:
         if folder.is_symlink() or not folder.is_dir():
             raise UntrustedPackage(f"Artifact folder is not real: {name}")
         source=folder/identity
-        if source.is_symlink() or source.read_text().strip()!=sha:
+        if bounded_text(source,128)!=sha:
             raise UntrustedPackage(f"Wrong source SHA for {name}")
         assets=[p for p in folder.iterdir() if p.is_file() and not p.is_symlink()]
         checks=[p for p in assets if p.name.endswith(checksum_suffix)]
@@ -67,9 +84,26 @@ def verify(root:Path, sha:str)->list[dict]:
         if len(binaries)!=1 or len(checks)!=1:
             raise UntrustedPackage(f"Expected exactly one installer and checksum for {name}")
         archive=binaries[0]
+        expected_files={source, checks[0], nested if archive.parent==nested else archive}
+        extra={}
+        # Only Windows may supply the portable companion. Never silently
+        # accept an archive without a checksum, or count it as an installer.
+        portable=folder/"multi-backup-rust-preview-windows-x64.zip"
+        if name=="rc217-windows-x64-unsigned-inno" and portable.exists():
+            sidecar=portable.with_suffix(".zip.sha256")
+            line=bounded_text(sidecar,512)
+            if portable.is_symlink() or not portable.is_file() or portable.stat().st_size<16384:
+                raise UntrustedPackage("Untrusted portable companion")
+            digest=file_digest(portable)
+            if line!=f"{digest}  {portable.name}":
+                raise UntrustedPackage("Portable companion checksum mismatch")
+            expected_files.update((portable,sidecar))
+            extra["portable"]={"filename":portable.name,"sha256":digest,"bytes":portable.stat().st_size}
+        if set(folder.iterdir())!=expected_files:
+            raise UntrustedPackage("Unexpected installer artifact member")
         if archive.stat().st_size<16384:
             raise UntrustedPackage(f"Installer unexpectedly small: {archive.name}")
-        line=checks[0].read_text(encoding="ascii").strip()
+        line=bounded_text(checks[0],512)
         # The Ubuntu packager correctly emits "packages/filename.deb" because
         # it hashes before upload. Artifacts are flattened by upload-artifact,
         # so accept exactly that one trusted prefix, never arbitrary paths.
@@ -79,17 +113,13 @@ def verify(root:Path, sha:str)->list[dict]:
         if hit is None or hit.group(2)!=archive.name:
             raise UntrustedPackage(f"Checksum not strictly associated with packaged binary: {name}")
         expected=hit.group(1)
-        h=hashlib.sha256()
-        with archive.open("rb") as inp:
-            for chunk in iter(lambda:inp.read(1<<20),b""):
-                h.update(chunk)
-        if h.hexdigest()!=expected:
+        if file_digest(archive)!=expected:
             raise UntrustedPackage(f"Installer bytes differ from same-run checksum: {name}")
         records.append({
             "artifact":name,"filename":archive.relative_to(folder).as_posix(),"sha256":expected,
             "bytes":archive.stat().st_size,"source_sha":sha,
             "actual_native_install_smoke_required":True,
-            "signed_production_release":False,
+            "signed_production_release":False,**extra,
         })
     return records
 

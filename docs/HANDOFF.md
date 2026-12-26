@@ -2221,3 +2221,17 @@ r604 portability passed on all six native runners. The initial integrated and pr
 Verify signed public recovery and the security rescan, finish the native receipt review and retest failed integrated labs. Retain the independent security review and signed provider qualification requirements.
 
 Evidence / Evidenze · [a50868936262778f8422e997eaba4c1e1298b70d](https://github.com/desalvo/multi-backup/commit/a50868936262778f8422e997eaba4c1e1298b70d) · [51880638973](https://github.com/desalvo/multi-backup/actions/runs/51880638973) · [51880638994](https://github.com/desalvo/multi-backup/actions/runs/51880638994) · [51880639210](https://github.com/desalvo/multi-backup/actions/runs/51880639210) · [51880639040](https://github.com/desalvo/multi-backup/actions/runs/51880639040)
+
+## r606 — Unsigned candidate / Candidata non firmata
+
+r606 runs scoped Kubernetes recovery through the signed module with named readback, provisions the required signed S3 and WORM libraries before CephFS and MinIO and checks the Windows portable companion beside the four installer receipts.
+
+La r606 verifica il recupero dei Service Kubernetes con modulo firmato e rilettura nominativa, prepara S3 e WORM per CephFS e MinIO e controlla lo ZIP Windows insieme alle ricevute dei quattro installer.
+
+[EN / IT](RC_CYCLE_R604.md)
+
+All six r604 cluster vault jobs passed. The r604 integrated run caught a retired Kubernetes command and missing RGW lab dependencies, alongside the GitHub, desktop and Bandit failures addressed in r605. Local validation includes ten installed-recipe restore tests, five Kubernetes tests and crossed-role denial. New hosted results must be tied to the exact source.
+
+Verify integrated CI and the independent installer hash report on this exact revision. Record unresolved software failures, independent AgID reviews and per-role qualification before any RC assembly.
+
+Evidence / Evidenze · [f6f47117e149283b533f5dae964e18442ed37638](https://github.com/desalvo/multi-backup/commit/f6f47117e149283b533f5dae964e18442ed37638) · [51881797667](https://github.com/desalvo/multi-backup/actions/runs/51881797667) · [51881797648](https://github.com/desalvo/multi-backup/actions/runs/51881797648) · [51880639040](https://github.com/desalvo/multi-backup/actions/runs/51880639040) · [51880639210](https://github.com/desalvo/multi-backup/actions/runs/51880639210)

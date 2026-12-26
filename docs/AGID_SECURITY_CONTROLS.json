@@ -125,7 +125,12 @@
         "rust/plugins/github/src/github_native.rs",
         "rust/plugins/github/src/adapter.rs",
         "scripts/ci/ha-three-vm-proxmox.py",
-        "tests/test_ha_proxmox_vm.py"
+        "tests/test_ha_proxmox_vm.py",
+        ".github/workflows/cluster-service-live-r251.yml",
+        "scripts/ci/cluster-service-live-r251.sh",
+        ".github/workflows/cephfs-kind-real-r182.yml",
+        "scripts/ci/verify-platform-artifacts-r217.py",
+        "tests/test_platform_artifacts_r217.py"
       ],
       "review": null
     },
@@ -243,7 +248,12 @@
         ".github/workflows/github-real-source-r207.yml",
         "scripts/ci/github-real-repo-source-r207.sh",
         "rust/plugins/github/src/github_native.rs",
-        "rust/plugins/github/src/adapter.rs"
+        "rust/plugins/github/src/adapter.rs",
+        ".github/workflows/cluster-service-live-r251.yml",
+        "scripts/ci/cluster-service-live-r251.sh",
+        ".github/workflows/cephfs-kind-real-r182.yml",
+        "scripts/ci/verify-platform-artifacts-r217.py",
+        "tests/test_platform_artifacts_r217.py"
       ],
       "review": null
     },
@@ -1005,7 +1015,13 @@
         ".github/workflows/github-real-source-r207.yml",
         "scripts/ci/github-real-repo-source-r207.sh",
         "rust/plugins/github/src/github_native.rs",
-        "rust/plugins/github/src/adapter.rs"
+        "rust/plugins/github/src/adapter.rs",
+        ".github/workflows/cluster-service-live-r251.yml",
+        "scripts/ci/cluster-service-live-r251.sh",
+        ".github/workflows/cephfs-kind-real-r182.yml",
+        ".github/workflows/native-installers-r217.yml",
+        "scripts/ci/verify-platform-artifacts-r217.py",
+        "tests/test_platform_artifacts_r217.py"
       ],
       "review": null
     },
@@ -1138,7 +1154,13 @@
         ".github/workflows/github-real-source-r207.yml",
         "scripts/ci/github-real-repo-source-r207.sh",
         "rust/plugins/github/src/github_native.rs",
-        "rust/plugins/github/src/adapter.rs"
+        "rust/plugins/github/src/adapter.rs",
+        ".github/workflows/cluster-service-live-r251.yml",
+        "scripts/ci/cluster-service-live-r251.sh",
+        ".github/workflows/cephfs-kind-real-r182.yml",
+        ".github/workflows/native-installers-r217.yml",
+        "scripts/ci/verify-platform-artifacts-r217.py",
+        "tests/test_platform_artifacts_r217.py"
       ],
       "review": null
     },
@@ -1183,7 +1205,13 @@
         ".github/workflows/github-real-source-r207.yml",
         "scripts/ci/github-real-repo-source-r207.sh",
         "rust/plugins/github/src/github_native.rs",
-        "rust/plugins/github/src/adapter.rs"
+        "rust/plugins/github/src/adapter.rs",
+        ".github/workflows/cluster-service-live-r251.yml",
+        "scripts/ci/cluster-service-live-r251.sh",
+        ".github/workflows/cephfs-kind-real-r182.yml",
+        ".github/workflows/native-installers-r217.yml",
+        "scripts/ci/verify-platform-artifacts-r217.py",
+        "tests/test_platform_artifacts_r217.py"
       ],
       "review": null
     },
@@ -1410,7 +1438,13 @@
         ".github/workflows/github-real-source-r207.yml",
         "scripts/ci/github-real-repo-source-r207.sh",
         "rust/plugins/github/src/github_native.rs",
-        "rust/plugins/github/src/adapter.rs"
+        "rust/plugins/github/src/adapter.rs",
+        ".github/workflows/cluster-service-live-r251.yml",
+        "scripts/ci/cluster-service-live-r251.sh",
+        ".github/workflows/cephfs-kind-real-r182.yml",
+        ".github/workflows/native-installers-r217.yml",
+        "scripts/ci/verify-platform-artifacts-r217.py",
+        "tests/test_platform_artifacts_r217.py"
       ],
       "review": null
     },

@@ -390,3 +390,11 @@ r605 binds Proxmox witnesses through psql, aligns desktop OpenAFS expectations a
 La r605 parametrizza le query Proxmox, allinea i test OpenAFS sul desktop e collauda i mirror GitHub pubblici firmati con controllo di identità e visibilità, Git e LFS anonimi e recupero locale cifrato.
 
 [EN / IT](../RC_CYCLE_R604.md)
+
+## r606 — Unsigned candidate / Candidata non firmata
+
+r606 runs scoped Kubernetes recovery through the signed module with named readback, provisions the required signed S3 and WORM libraries before CephFS and MinIO and checks the Windows portable companion beside the four installer receipts.
+
+La r606 verifica il recupero dei Service Kubernetes con modulo firmato e rilettura nominativa, prepara S3 e WORM per CephFS e MinIO e controlla lo ZIP Windows insieme alle ricevute dei quattro installer.
+
+[EN / IT](../RC_CYCLE_R604.md)

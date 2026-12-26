@@ -56,8 +56,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Exercise the current ARM64 pool on no-upload qualification runs.
-          - runner: ${{ inputs.retain_artifacts && 'macos-15' || 'macos-26' }}
+          # Both modes exercise the same native ARM64 installer and toolchain.
+          - runner: macos-15
             arch: arm64
           - {runner: macos-15-intel, arch: x86_64}
     steps:
@@ -184,6 +184,9 @@ jobs:
           }
           $sha=(Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
           "$sha  $([IO.Path]::GetFileName($installer))" | Set-Content -Encoding ascii SHA256SUMS-win-r217.txt
+          $portable='multi-backup-rust-preview-windows-x64.zip'
+          $zipSha=(Get-FileHash $portable -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$zipSha  $portable" | Set-Content -Encoding ascii "$portable.sha256"
           Set-Content -Encoding ascii SOURCE_SHA-win-r217.txt $env:GITHUB_SHA
           Write-Output 'PASS installed Inno native Windows Rust GUI, CLI and age; UNSIGNED RC preview'
       - name: Require unchanged committed dependency inputs
@@ -196,6 +199,7 @@ jobs:
           path: |
             installers/multi-backup-rust-preview-windows-x64.exe
             multi-backup-rust-preview-windows-x64.zip
+            multi-backup-rust-preview-windows-x64.zip.sha256
             SHA256SUMS-win-r217.txt
             SOURCE_SHA-win-r217.txt
           retention-days: 21

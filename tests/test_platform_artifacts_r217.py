@@ -71,6 +71,28 @@ class InstallerProof(unittest.TestCase):
             with self.assertRaises(art.UntrustedPackage):
                 art.verify(root,SHA)
 
+    def test_portable_companion_and_unexpected_files(self):
+        with TemporaryDirectory() as temp:
+            root=Path(temp)
+            create_fixture(root)
+            folder=root/"rc217-windows-x64-unsigned-inno"
+            zipfile=folder/"multi-backup-rust-preview-windows-x64.zip"
+            zipfile.write_bytes(b"portable"*4096)
+            with self.assertRaises(art.UntrustedPackage):
+                art.verify(root,SHA)
+            digest=hashlib.sha256(zipfile.read_bytes()).hexdigest()
+            zipfile.with_suffix(".zip.sha256").write_text(f"{digest}  {zipfile.name}\n")
+            items=art.verify(root,SHA)
+            self.assertEqual(len(items),4)
+            self.assertEqual([x["portable"]["sha256"] for x in items if "portable" in x],[digest])
+            (folder/"unexpected.txt").write_text("extra")
+            with self.assertRaises(art.UntrustedPackage):
+                art.verify(root,SHA)
+            (folder/"unexpected.txt").unlink()
+            zipfile.write_bytes(b"changed!"*4096)
+            with self.assertRaises(art.UntrustedPackage):
+                art.verify(root,SHA)
+
     def test_wrong_source_sha_denied(self):
         with TemporaryDirectory() as temp:
             root=Path(temp)

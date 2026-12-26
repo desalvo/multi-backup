@@ -200,8 +200,14 @@
   {
     "id": "MB-07",
     "status": "in_progress",
-    "title": "Verify signed public recovery and the security rescan, finish the native receipt review and retest failed integrated labs. Retain the independent security review and signed provider qualification requirements.",
+    "title": "Verify integrated CI and the independent installer hash report on this exact revision. Record unresolved software failures, independent AgID reviews and per-role qualification before any RC assembly.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/f6f47117e149283b533f5dae964e18442ed37638",
+      "https://github.com/desalvo/multi-backup/actions/runs/51881797667",
+      "https://github.com/desalvo/multi-backup/actions/runs/51881797648",
+      "https://github.com/desalvo/multi-backup/actions/runs/51880639040",
+      "https://github.com/desalvo/multi-backup/actions/runs/51880639210",
+      "docs/RC_CYCLE_R604.md",
       "https://github.com/desalvo/multi-backup/commit/a50868936262778f8422e997eaba4c1e1298b70d",
       "https://github.com/desalvo/multi-backup/actions/runs/51880638973",
       "https://github.com/desalvo/multi-backup/actions/runs/51880638994",

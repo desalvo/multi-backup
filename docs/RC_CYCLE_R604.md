@@ -35,3 +35,19 @@ Il runner usa un token di installazione temporaneo in sola lettura. Per un mirro
 Prima e dopo il mirror si controllano la visibilità pubblica e le due identità. Git e LFS operano in forma anonima. La sostituzione del repository e la sovrascrittura devono essere rifiutate. Una prova separata verifica il riuso dello stesso archivio cifrato. Restano distinti i permessi personali e di scrittura. La prova non certifica account privati, ripristino remoto o contenuti LFS reali.
 
 Il test Proxmox usa query fisse e un parametro esadecimale di 32 caratteri passato tramite lo standard input di psql. I valori errati vengono rifiutati prima di SSH. Il controllo preliminare resta in sola lettura. Il test desktop di Windows ora controlla che i quattro ruoli OpenAFS siano in anteprima.
+
+## r606 · Cluster services, object storage and installer integrity
+
+The disposable Kind lab installs the signed Kubernetes module. The reader can list Services in the source namespace. The restoring account can create in the destination and read back only the Service named `internal`. Refuse a wrong confirmation, swapped role, read-only principal, duplicate and denied namespace. Check the original UID after duplicate refusal. Neither PVC data nor workloads are part of this test.
+
+CephFS acceptance first exercises a real RGW bucket. Build the signed S3 and anti-ransomware libraries and check all four libraries before allocating the cluster. The production MinIO lab uses the same host, modules and TLS dependencies. No lab receives publishing permissions.
+
+The Windows portable ZIP travels beside the EXE with its own SHA-256. Reject an unpaired, altered or unexpected file. The four installed products remain DEB, two DMGs and EXE. The verified hash report is retained for 21 days as a separate test artifact. The report carries the source SHA and never authorizes release. Both ARM Mac installer modes use the same macOS 15 runner.
+
+## r606 · Servizi cluster, storage a oggetti e integrità degli installer
+
+Il laboratorio Kind installa il modulo Kubernetes firmato. L’account di lettura può elencare i Service nel namespace di origine. Quello di ripristino può creare nel namespace di destinazione e rileggere soltanto il Service `internal`. Il test rifiuta conferma errata, ruolo scambiato, account in sola lettura, duplicati e namespace vietato. Dopo il rifiuto del duplicato controlla che lo UID resti invariato. La prova esclude dati dei PVC e avvio dei carichi.
+
+Il test CephFS verifica prima un bucket RGW reale. Compila i moduli S3 e antiransomware e controlla la presenza delle quattro librerie prima di creare il cluster. Il test MinIO usa gli stessi moduli e prerequisiti TLS. I laboratori non hanno permessi di pubblicazione.
+
+Lo ZIP portabile Windows accompagna l’EXE con un proprio SHA-256. File mancanti nella coppia, alterati o estranei causano il rifiuto. I quattro installer restano il DEB, i due DMG e l’EXE. Il rapporto degli hash, conservato per 21 giorni, identifica il commit e non autorizza il rilascio. Entrambe le prove Mac ARM usano macOS 15.
