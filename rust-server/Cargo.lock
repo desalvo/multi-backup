@@ -1388,6 +1388,7 @@ dependencies = [
  "jsonwebtoken",
  "ldap3",
  "lettre",
+ "libc",
  "multi-backup-core",
  "native-tls",
  "percent-encoding",

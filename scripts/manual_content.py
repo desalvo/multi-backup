@@ -1269,7 +1269,7 @@ CHAPTERS["IT"][21:21] = [
     "Monitoraggio, audit e backup del DB",
     "Controlla il servizio e la possibilità di ricostruirlo.",
     [
-      "Nella console Monitoraggio genera token REST con scope monitor.read e durata limitata. Conserva il token al momento della creazione, non condividerlo e revocalo se compromesso. La configurazione Prometheus, REST e SNMP richiede listener e credenziali specifici; proteggi i listener dalla rete pubblica.",
+      "Nella console Monitoraggio genera token REST con scope monitor.read e durata limitata. Conserva il token al momento della creazione, non condividerlo e revocalo se compromesso. Le risposte REST di stato, cluster e database usano lo schema 2 con soli contatori aggregati. Aggiorna i client che leggono dati dei singoli nodi. Configura listener e credenziali dedicati per Prometheus, REST e SNMP e proteggili dalla rete pubblica.",
       "Nella sezione Database interno configura il piano di backup automatico verso S3 WORM COMPLIANCE e controlla storico e standby. Audit è riservato all'amministratore e permette ricerca e paginazione."
     ],
     [
@@ -1397,7 +1397,7 @@ CHAPTERS["EN"][21:21] = [
     "Monitoring, audit and database backups",
     "Monitor service health and the ability to rebuild it.",
     [
-      "In Monitoring generate REST tokens with monitor.read scope and limited lifetime. Save a token at creation, never share it and revoke it if compromised. Prometheus, REST and SNMP require configured listeners and credentials; keep listeners off public networks.",
+      "In Monitoring generate REST tokens with monitor.read scope and limited lifetime. Save a token at creation, never share it and revoke it if compromised. REST status, cluster and database responses use schema 2 with aggregate counts only. Update clients that read individual node details. Configure separate listeners and credentials for Prometheus, REST and SNMP and keep them off public networks.",
       "In Internal database configure scheduled backups to S3 WORM COMPLIANCE and monitor history and standbys. Audit is administrator-only and supports search and pagination."
     ],
     [

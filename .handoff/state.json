@@ -2,15 +2,20 @@
   "schema_version": "1.0",
   "repository": "desalvo/multi-backup",
   "work_branch": "feature/r423-independent-virtual-storage",
-  "baseline_source_commit": "02226122f1bf12f037a6bffd06c03b8ac37328e6",
+  "baseline_source_commit": "a52cf42d10aa41360c3b2dc6c9cf78cd29379385",
   "status": "active",
   "updated_at": "2026-12-26",
   "last_agent": "ChatGPT",
-  "summary": "r613 hardens encrypted archive extraction and starts the 53-provider requalification after a shared source change. Native Windows tests now cover an additional ACL trustee and a second NTFS name before signing.",
+  "summary": "r614 fixes cluster login saturation, private audit descriptor handling and aggregate REST monitoring with compatible desktop readback. The 53 expansion records require new evidence for the changed server. GitHub cancelled the previous macOS ARM64 module job before assigning a runner. Repeat the six-target matrix with macOS 26 ARM64 and the same Intel, Linux and Windows architectures.",
   "progress_percent": null,
   "progress_basis": "Use project role and evidence matrices; do not aggregate different denominators.",
-  "ci_status": "r612 native Windows, automated control checks and CephFS passed. Current Unix loopback PostgreSQL 16 passed 34 cases locally. Treat previous expansion evidence as stale until fresh successful job receipts are reconciled. The owner accepts a separate unsigned technical RC excluding Preview roles. No production approval.",
+  "ci_status": "r613 passed Windows native NTFS and Linux PG16 acceptance with 34 cases each. Its documentation and module verification did not pass. Local r614 tests passed 67 server unit cases, 15 PostgreSQL acceptance cases with concurrent admission, and 27 desktop cases. Technical trial assembly and AgID automation follow after requalification. No production authorization.",
   "evidence": [
+    "https://github.com/desalvo/multi-backup/commit/a52cf42d10aa41360c3b2dc6c9cf78cd29379385",
+    "https://github.com/desalvo/multi-backup/actions/runs/51933804060/job/160573446639",
+    "https://github.com/desalvo/multi-backup/actions/runs/51933804126/job/160568634970",
+    "https://github.com/desalvo/multi-backup/actions/runs/51933804393",
+    "docs/SERVER_TRIAL_R614.md",
     "https://github.com/desalvo/multi-backup/commit/02226122f1bf12f037a6bffd06c03b8ac37328e6",
     "https://github.com/desalvo/multi-backup/actions/runs/51931526802",
     "https://github.com/desalvo/multi-backup/actions/runs/51931526548",
@@ -219,7 +224,8 @@
     "docs/CLUSTER_ACCEPTANCE_R599.md",
     "docs/PROXMOX_VM_LAB.md",
     "docs/RC_CYCLE_R604.md",
-    "docs/RC_EVIDENCE_R608.md"
+    "docs/RC_EVIDENCE_R608.md",
+    "docs/SERVER_TRIAL_R614.md"
   ],
   "library_backup_filename": "Multi-Backup-HANDOFF-GitHub.md"
 }

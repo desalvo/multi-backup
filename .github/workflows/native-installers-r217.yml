@@ -57,7 +57,7 @@ jobs:
       matrix:
         include:
           # Both modes exercise the same native ARM64 installer and toolchain.
-          - runner: macos-15
+          - runner: macos-26
             arch: arm64
           - {runner: macos-15-intel, arch: x86_64}
     steps:

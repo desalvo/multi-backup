@@ -495,11 +495,27 @@ fn real_pg_agent_encrypted_upload_no_clobber_and_restore(){
     let bytes=runtime.block_on(axum::body::to_bytes(status.into_body(),1_048_576))
         .expect("Bounded REST JSON status");
     let live_status:serde_json::Value=serde_json::from_slice(&bytes).unwrap();
-    assert_eq!(live_status["schema"],1);
+    assert_eq!(live_status["schema"],2);
     assert_eq!(live_status["read_only"],true);
-    assert!(live_status["cluster"]["jobs"].is_array());
-    assert!(live_status["cluster"]["replicas"].is_array());
-    assert!(live_status["database"]["database"].is_object());
+    assert!(live_status["cluster"]["nodes_total"].is_u64());
+    assert!(live_status["cluster"]["jobs_queued"].is_u64());
+    assert!(live_status["database"]["primary"].is_u64());
+    for name in ["cluster","database"] {
+        let reply=if name=="cluster" {
+            runtime.block_on(crate::monitoring::api_cluster(State(state.clone()),monitor_headers(&monitor_token)))
+        }else{
+            runtime.block_on(crate::monitoring::api_db(State(state.clone()),monitor_headers(&monitor_token)))
+        };
+        assert_eq!(reply.status(),StatusCode::OK);
+        assert_eq!(reply.headers()["cache-control"],"no-store");
+        let body=runtime.block_on(axum::body::to_bytes(reply.into_body(),8192)).unwrap();
+        let data:serde_json::Value=serde_json::from_slice(&body).unwrap();
+        assert_eq!(data,live_status[name]);
+        assert!(data.as_object().unwrap().values().all(|v|v.is_u64()));
+    }
+    for secret in [&token, &monitor_token, &agent_id, &profile_hash] {
+        assert!(!live_status.to_string().contains(secret));
+    }
 
     let visible=runtime.block_on(crate::monitoring::api_agents(
         State(state.clone()),monitor_headers(&monitor_token)));
@@ -888,4 +904,42 @@ fn real_pg_cloud_directional_reservations(){
     drop(write);drop(read);
     db.configure_endpoint_budget("source",&group,None,None,&[]).unwrap();
     db.configure_endpoint_budget("destination",&group,None,None,&[]).unwrap();
+}
+
+#[test]
+#[ignore = "requires an isolated PostgreSQL 16 session table, single-threaded test suite"]
+fn real_pg_session_limit_expiry_and_concurrent_admission() {
+    let db = live_pg_ci_fixture();
+    let mut sql = db.connect().unwrap();
+    let principal = format!("oidc:{}", Uuid::new_v4().simple());
+    let active: i64 = sql.query_one(
+        "SELECT count(*) FROM mb_cluster_sessions WHERE expires_at>now()", &[]).unwrap().get(0);
+    let fill = crate::SESSION_LIMIT as i64 - active - 1;
+    assert!(fill > 0);
+    sql.execute("INSERT INTO mb_cluster_sessions (token_sha256,user_id,csrf_token,expires_at)
+        SELECT $1||'-'||n::text,$1,'fixture',now()+interval '1 hour' FROM generate_series(1,$2::bigint) n",
+        &[&principal, &fill]).unwrap();
+    let start = std::sync::Arc::new(std::sync::Barrier::new(2));
+    let jobs: Vec<_> = (0..2).map(|_| {
+        let (db, user, start) = (db.clone(), principal.clone(), start.clone());
+        std::thread::spawn(move || {
+            let token = crate::random_token();
+            start.wait();
+            let accepted = db.put_session(&token, &user, &crate::random_token()).unwrap();
+            (token, accepted)
+        })
+    }).collect();
+    let rows: Vec<_> = jobs.into_iter().map(|j| j.join().unwrap()).collect();
+    assert_eq!(rows.iter().filter(|r| r.1).count(), 1);
+    for (token, accepted) in &rows {
+        assert_eq!(db.get_session(token).unwrap().is_some(), *accepted);
+    }
+    sql.execute("UPDATE mb_cluster_sessions SET expires_at=now()-interval '1 minute' WHERE user_id=$1",
+                &[&principal]).unwrap();
+    let fresh = crate::random_token();
+    assert!(db.put_session(&fresh, &principal, &crate::random_token()).unwrap());
+    assert_eq!(sql.query_one("SELECT count(*) FROM mb_cluster_sessions WHERE user_id=$1",
+                             &[&principal]).unwrap().get::<_,i64>(0), 1);
+    db.delete_session(&fresh).unwrap();
+    assert!(db.get_session(&fresh).unwrap().is_none());
 }

@@ -5,7 +5,7 @@ use axum::{extract::{Json,State},http::{header,HeaderMap,StatusCode},
     response::{IntoResponse,Response},routing::get,Router};
 use serde::Deserialize;
 use serde_json::{json,Value};
-use std::{env,error::Error,fs,net::SocketAddr,path::PathBuf,sync::Arc};
+use std::{env,error::Error,fs,net::SocketAddr,path::Path,sync::Arc};
 use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;
 type ErrBox=Box<dyn Error+Send+Sync>;
@@ -43,25 +43,28 @@ fn binding(key:&str,default:u16)->Result<SocketAddr,ErrBox>{
     }
     Ok(socket)
 }
-fn checked_tls_pem(cert:&str,key:&str)->Result<(),ErrBox>{
-    // Reject symlinked, empty or unexpectedly large PEMs; the private
-    // key MUST be accessible only to the daemon owner on Unix.
-    for (path,private) in [(cert,false),(key,true)]{
-        let md=fs::symlink_metadata(path)?;
-        if !md.file_type().is_file()||md.len()==0||md.len()>1_048_576{
-            return Err("Monitoring TLS PEM must be a nonempty bounded regular file".into());
-        }
-        #[cfg(unix)]{
-            if private{
-                use std::os::unix::fs::PermissionsExt;
-                if md.permissions().mode()&0o077 !=0{
-                    return Err("Monitoring TLS private key must be mode 0600".into());
-                }
-            }
-        }
-        #[cfg(not(unix))]let _=private;
+fn checked_tls_pem(cert: &str, key: &str) -> Result<(Vec<u8>, Vec<u8>), ErrBox> {
+    use std::io::Read;
+    let before = fs::symlink_metadata(cert)?;
+    if !before.is_file() || !(1..=1_048_576).contains(&before.len()) {
+        return Err("Expected a bounded TLS certificate".into());
     }
-    Ok(())
+    let file = fs::File::open(cert)?;
+    let md = file.metadata()?;
+    if !md.is_file() || md.len() != before.len() {
+        return Err("TLS certificate changed".into());
+    }
+    #[cfg(unix)] {
+        use std::os::unix::fs::MetadataExt;
+        if md.dev() != before.dev() || md.ino() != before.ino() || md.mode() & 0o022 != 0 {
+            return Err("Unsafe TLS certificate".into());
+        }
+    }
+    let mut public = Vec::new();
+    file.take(1_048_577).read_to_end(&mut public)?;
+    if public.len() as u64 != md.len() { return Err("TLS certificate changed".into()); }
+    let private = multi_backup_core::protected_config::read_owner_only(Path::new(key), 1_048_576)?;
+    Ok((public, private))
 }
 fn remote_prometheus_safe(address:SocketAddr,has_token:bool,has_tls:bool)
     ->Result<(),ErrBox>{
@@ -77,15 +80,7 @@ fn prometheus_key()->Result<Option<Arc<Zeroizing<Vec<u8>>>>,ErrBox>{
     let Some(path)=env::var_os("MULTI_BACKUP_PROMETHEUS_TOKEN_FILE") else{
         return Ok(None);
     };
-    let m=fs::symlink_metadata(&path)?;
-    if !m.file_type().is_file()||m.len()>256{return Err("Invalid Prometheus secret".into());}
-    #[cfg(unix)]{
-        use std::os::unix::fs::PermissionsExt;
-        if m.permissions().mode()&0o077 !=0{
-            return Err("Prometheus token must be mode 0600".into());
-        }
-    }
-    let value=Zeroizing::new(fs::read(path)?);
+    let value=Zeroizing::new(multi_backup_core::protected_config::read_owner_only(Path::new(&path),256)?);
     if !(32..=256).contains(&value.len())||value.contains(&b'\n')||value.contains(&b'\r'){
         return Err("Prometheus bearer must be >=32 opaque bytes".into());
     }
@@ -179,28 +174,42 @@ async fn verify_api(state:&AppState,headers:&HeaderMap)->Result<(),Response>{
     if matches!(tokio::task::spawn_blocking(move||db.monitor_token_valid(&token)).await,
         Ok(Ok(true))){Ok(())}else{Err(StatusCode::UNAUTHORIZED.into_response())}
 }
+// Include only named counters on monitor.read. New cluster or backup fields
+// must not implicitly become readable by an infrastructure token.
+fn monitor_counts(data: &Value) -> Value {
+    let mut cluster = serde_json::Map::new();
+    let mut database = serde_json::Map::new();
+    for (name, value) in gauges(data) {
+        if let Some(key) = name.strip_prefix("multi_backup_cluster_") {
+            cluster.insert(key.to_owned(), json!(value));
+        }
+        if let Some(key) = name.strip_prefix("multi_backup_database_") {
+            database.insert(key.to_owned(), json!(value));
+        }
+    }
+    json!({"schema": 2, "read_only": true, "cluster": cluster, "database": database})
+}
 pub(crate) async fn api_status(State(state):State<AppState>,headers:HeaderMap)->Response{
     if let Err(e)=verify_api(&state,&headers).await{return e;}
     match state_snapshot(&state).await{
         Ok(data)=>([(header::CACHE_CONTROL,"no-store")],
-            Json(json!({"schema":1,"read_only":true,"cluster":data["cluster"],
-                "database":data["database"]}))).into_response(),
+            Json(monitor_counts(&data))).into_response(),
         Err(_)=>StatusCode::SERVICE_UNAVAILABLE.into_response()
     }
 }
-async fn api_cluster(State(state):State<AppState>,headers:HeaderMap)->Response{
+pub(crate) async fn api_cluster(State(state):State<AppState>,headers:HeaderMap)->Response{
     if let Err(e)=verify_api(&state,&headers).await{return e;}
     match state_snapshot(&state).await{
         Ok(data)=>([(header::CACHE_CONTROL,"no-store")],
-            Json(data["cluster"].clone())).into_response(),
+            Json(monitor_counts(&data)["cluster"].clone())).into_response(),
         Err(_)=>StatusCode::SERVICE_UNAVAILABLE.into_response()
     }
 }
-async fn api_db(State(state):State<AppState>,headers:HeaderMap)->Response{
+pub(crate) async fn api_db(State(state):State<AppState>,headers:HeaderMap)->Response{
     if let Err(e)=verify_api(&state,&headers).await{return e;}
     match state_snapshot(&state).await{
         Ok(data)=>([(header::CACHE_CONTROL,"no-store")],
-            Json(data["database"].clone())).into_response(),
+            Json(monitor_counts(&data)["database"].clone())).into_response(),
         Err(_)=>StatusCode::SERVICE_UNAVAILABLE.into_response()
     }
 }
@@ -285,8 +294,8 @@ pub async fn start(state:AppState)->Result<(),ErrBox>{
         let app=Router::new().route("/metrics",get(metrics))
             .with_state(PromState{state:state.clone(),key});
         if let (Some(cert),Some(tls_key))=(cert,tls_key){
-            checked_tls_pem(&cert,&tls_key)?;
-            let tls=axum_server::tls_rustls::RustlsConfig::from_pem_file(cert,tls_key).await?;
+            let (cert,tls_key)=checked_tls_pem(&cert,&tls_key)?;
+            let tls=axum_server::tls_rustls::RustlsConfig::from_pem(cert,tls_key).await?;
             tokio::spawn(async move{
                 if let Err(e)=axum_server::bind_rustls(ip,tls)
                     .serve(app.into_make_service()).await{
@@ -311,8 +320,8 @@ pub async fn start(state:AppState)->Result<(),ErrBox>{
         let ip=binding("MULTI_BACKUP_REST_API_BIND",8443)?;
         let cert=env::var("MULTI_BACKUP_REST_TLS_CERT_FILE")?;
         let key=env::var("MULTI_BACKUP_REST_TLS_KEY_FILE")?;
-        checked_tls_pem(&cert,&key)?;
-        let tls=axum_server::tls_rustls::RustlsConfig::from_pem_file(cert,key).await?;
+        let (cert,key)=checked_tls_pem(&cert,&key)?;
+        let tls=axum_server::tls_rustls::RustlsConfig::from_pem(cert,key).await?;
         let router=Router::new()
             .route("/v1/status",get(api_status))
             .route("/v1/cluster",get(api_cluster))
@@ -371,6 +380,9 @@ mod tests{
         assert!(checked_tls_pem(cert.to_str().unwrap(),key.to_str().unwrap()).is_err());
         fs::set_permissions(&key,fs::Permissions::from_mode(0o600)).unwrap();
         assert!(checked_tls_pem(cert.to_str().unwrap(),key.to_str().unwrap()).is_ok());
+        fs::hard_link(&key,root.join("other.key")).unwrap();
+        assert!(checked_tls_pem(cert.to_str().unwrap(),key.to_str().unwrap()).is_err());
+        fs::remove_file(root.join("other.key")).unwrap();
         let link=root.join("symlink.key");
         std::os::unix::fs::symlink(&key,&link).unwrap();
         assert!(checked_tls_pem(cert.to_str().unwrap(),link.to_str().unwrap()).is_err());
@@ -391,6 +403,19 @@ mod tests{
         assert_eq!(db["history"][0]["job_id"],"opaque");
         assert!(db["history"][0].get("manifest").is_none());
         assert!(!db.to_string().contains("/secret/"));
+    }
+    #[test]
+    fn monitor_counts_exclude_identifiers_paths_and_future_fields() {
+        let data = json!({"cluster":{"jobs":[{"id":"private","status":"failed"}],
+            "storage":[{"path":"private"}],"replicas":[{"name":"private","healthy":true}]},
+            "database":{"history":[{"job_id":"private","status":"failed"}],
+            "database":{"role":"primary","standbys":[]},"new_field":"private"}});
+        let safe = monitor_counts(&data);
+        assert_eq!(safe["cluster"]["nodes_healthy"], 1);
+        assert_eq!(safe["cluster"]["jobs_failed"], 1);
+        assert_eq!(safe["database"]["backup_failed"], 1);
+        assert_eq!(safe["database"]["primary"], 1);
+        assert!(!safe.to_string().contains("private"));
     }
     #[test]fn monitor_read_agents_never_leaks_account_or_profile_identity(){
         let raw=json!({"agents":[

@@ -483,7 +483,7 @@ impl Database {
         Ok(result.map(|row|(row.get(0),row.get(1))))
     }
     pub fn put_session(&self,token:&str,user:&str,csrf:&str)
-        ->Result<(),BoxError>{
+        ->Result<bool,BoxError>{
         if token.len()!=64 || csrf.len()!=64 ||
            !token.bytes().all(|v|v.is_ascii_hexdigit())||
            !csrf.bytes().all(|v|v.is_ascii_hexdigit())||
@@ -492,11 +492,21 @@ impl Database {
         }
         let digest=multi_backup_core::agent_protocol::hex_sha(token.as_bytes());
         let mut db=self.connect()?;
-        db.execute("INSERT INTO mb_cluster_sessions
+        let mut tx = db.transaction()?;
+        // Serialize admission across replicas, but leave ordinary reads available.
+        tx.batch_execute("LOCK TABLE mb_cluster_sessions IN SHARE ROW EXCLUSIVE MODE")?;
+        tx.execute("DELETE FROM mb_cluster_sessions WHERE expires_at<=now()", &[])?;
+        let active: i64 = tx.query_one("SELECT count(*) FROM mb_cluster_sessions", &[])?.get(0);
+        if active >= crate::SESSION_LIMIT as i64 {
+            tx.commit()?;
+            return Ok(false);
+        }
+        tx.execute("INSERT INTO mb_cluster_sessions
             (token_sha256,user_id,csrf_token,expires_at)
             VALUES ($1,$2,$3,now()+interval '8 hours')",
             &[&digest,&user,&csrf])?;
-        Ok(())
+        tx.commit()?;
+        Ok(true)
     }
     pub fn get_session(&self,token:&str)->Result<Option<(String,String)>,BoxError>{
         if token.len()!=64 || !token.bytes().all(|v|v.is_ascii_hexdigit()){

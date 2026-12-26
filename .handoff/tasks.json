@@ -1,9 +1,13 @@
 [
   {
     "id": "MB-01",
-    "title": "Verify all 34 Windows and Unix cases, including two local denials without consuming a request sequence.",
-    "status": "in_progress",
+    "title": "Native Windows and Linux PostgreSQL 16 acceptance passed 34 cases including 21 comparisons. Repeat at candidate SHA.",
+    "status": "done",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/actions/runs/51933804060/job/160573446639",
+      "https://github.com/desalvo/multi-backup/actions/runs/51933804126/job/160568634970",
+      "https://github.com/desalvo/multi-backup/actions/runs/51933804393",
+      "docs/SERVER_TRIAL_R614.md",
       "https://github.com/desalvo/multi-backup/actions/runs/51931526802",
       "https://github.com/desalvo/multi-backup/actions/runs/51931526548",
       "https://github.com/desalvo/multi-backup/actions/runs/51927776210/job/160550144514",
@@ -125,8 +129,12 @@
   {
     "id": "MB-04",
     "status": "in_progress",
-    "title": "Requalify the 53 expansion records affected by archive.rs and exclude every Preview role from technical RC eligibility.",
+    "title": "Requalify all 53 expansion records for the new server and verify all native architecture jobs before the technical trial.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/actions/runs/51933804060/job/160573446639",
+      "https://github.com/desalvo/multi-backup/actions/runs/51933804126/job/160568634970",
+      "https://github.com/desalvo/multi-backup/actions/runs/51933804393",
+      "docs/SERVER_TRIAL_R614.md",
       "https://github.com/desalvo/multi-backup/actions/runs/51931526802",
       "https://github.com/desalvo/multi-backup/actions/runs/51931526548",
       "https://github.com/desalvo/multi-backup/commit/73a0a42735f123e998974b437bcbeb13a0bc6bce",

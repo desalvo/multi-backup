@@ -612,7 +612,11 @@
         ".github/workflows/r260-portability.yml",
         "docs/AGID_AUTOMATION.json",
         "scripts/ci/agid-automation.py",
-        "tests/test_assurance_cycle.py"
+        "tests/test_assurance_cycle.py",
+        "rust-server/src/main.rs",
+        "rust-server/src/cluster.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "docs/SERVER_TRIAL_R614.md"
       ],
       "review": null
     },
@@ -1012,7 +1016,11 @@
         "docs/AGID_SECURE_DEVELOPMENT.md",
         "docs/AGID_AUTOMATION.json",
         "scripts/ci/agid-automation.py",
-        "tests/test_assurance_cycle.py"
+        "tests/test_assurance_cycle.py",
+        "rust-server/src/main.rs",
+        "rust-server/src/cluster.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "docs/SERVER_TRIAL_R614.md"
       ],
       "review": null
     },
@@ -1613,7 +1621,11 @@
         ".github/workflows/r260-portability.yml",
         "docs/AGID_AUTOMATION.json",
         "scripts/ci/agid-automation.py",
-        "tests/test_assurance_cycle.py"
+        "tests/test_assurance_cycle.py",
+        "rust-server/src/main.rs",
+        "rust-server/src/cluster.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "docs/SERVER_TRIAL_R614.md"
       ],
       "review": null
     }

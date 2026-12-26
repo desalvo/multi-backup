@@ -96,34 +96,47 @@ fn monitor_server(origin:&str,token_file:&str)->Result<String,String>{
 
 /// Validate the server REST contract before any values enter native GUI text.
 fn summarize_monitor_status(state:&serde_json::Value,agents:&serde_json::Value)->Result<String,String>{
-    if state["schema"]!=1||state["read_only"]!=true||
-       agents["schema"]!=1||agents["read_only"]!=true{
-        return Err("REST non conforme al protocollo read-only v1".into());
+    if state["read_only"]!=true || agents["schema"]!=1 || agents["read_only"]!=true {
+        return Err("REST non conforme al protocollo di sola lettura".into());
     }
-    let replicas=state["cluster"]["replicas"].as_array()
-        .ok_or("Inventario repliche mancante")?;
-    let jobs=state["cluster"]["jobs"].as_array()
-        .ok_or("Inventario job mancante")?;
+    let cluster=&state["cluster"];
+    let (total,active,queued,running,failed,role)=match state["schema"].as_u64() {
+        Some(2)=>{
+            let counter=|key:&str|cluster[key].as_u64().ok_or_else(||format!("Contatore cluster {key} mancante"));
+            let total=counter("nodes_total")?;
+            let active=counter("nodes_healthy")?;
+            if active>total { return Err("Conteggio nodi non valido".into()); }
+            let role=match state["database"]["primary"].as_u64() {
+                Some(1)=>"primary",
+                Some(0)=>"non primario",
+                _=>return Err("Stato PostgreSQL non valido".into()),
+            };
+            (total,active,counter("jobs_queued")?,counter("jobs_running")?,counter("jobs_failed")?,role)
+        }
+        Some(1)=>{
+            // Older peers may return personal data. Only render aggregate counters.
+            let replicas=cluster["replicas"].as_array().ok_or("Inventario repliche mancante")?;
+            let jobs=cluster["jobs"].as_array().ok_or("Inventario job mancante")?;
+            let count=|status:&str|jobs.iter().filter(|j|j["status"]==status).count() as u64;
+            let role=match state["database"]["database"]["role"].as_str(){
+                Some("primary")=>"primary",Some("standby")=>"standby",Some("standalone")=>"standalone",
+                _=>"non disponibile",
+            };
+            (replicas.len() as u64,replicas.iter().filter(|r|r["healthy"]==true).count() as u64,
+             count("queued"),count("running"),count("failed"),role)
+        }
+        _=>return Err("Versione REST sconosciuta".into()),
+    };
     let counts=&agents["agents"];
     let count=|field:&str|->Result<u64,String>{
         counts[field].as_u64().ok_or_else(||
             format!("Contatore agente {field} mancante"))
     };
-    let mut report=format!(
+    Ok(format!(
         "Cluster: {} repliche, {} attive\nJob: {} in coda, {} in esecuzione, {} falliti\nPostgreSQL: {}\nAgenti: {} totali, {} online, {} approvati, {} revocati\n",
-        replicas.len(),replicas.iter().filter(|r|r["healthy"]==true).count(),
-        jobs.iter().filter(|j|j["status"]=="queued").count(),
-        jobs.iter().filter(|j|j["status"]=="running").count(),
-        jobs.iter().filter(|j|j["status"]=="failed").count(),
-        state["database"]["database"]["role"].as_str().unwrap_or("non disponibile"),
+        total,active,queued,running,failed,role,
         count("total")?,count("online")?,count("approved")?,count("revoked")?
-    );
-    for replica in replicas.iter().take(32){
-        report.push_str(&format!("Replica {}: {}\n",
-            replica["id"].as_str().unwrap_or("sconosciuta"),
-            if replica["healthy"]==true{"OK"}else{"NON DISPONIBILE"}));
-    }
-    Ok(report)
+    ))
 }
 fn matching_providers(query:&str)->Vec<&'static plugins::PluginDescriptor>{
     let needle=query.trim().to_lowercase();
@@ -2601,7 +2614,15 @@ mod provider_gui_tests{
         let text=summarize_monitor_status(&status,&agents).unwrap();
         assert!(text.contains("Cluster: 2 repliche, 1 attive\nJob:"));
         assert!(text.contains("PostgreSQL: primary\nAgenti: 3 totali"));
-        assert!(text.contains("Replica worker-b: NON DISPONIBILE\n"));
+        assert!(!text.contains("worker-"));
+        let mut v2=serde_json::json!({"schema":2,"read_only":true,
+            "cluster":{"nodes_total":2,"nodes_healthy":1,"jobs_queued":1,"jobs_running":0,"jobs_failed":1},
+            "database":{"primary":1}});
+        assert_eq!(summarize_monitor_status(&v2,&agents).unwrap(),text);
+        for bad in [serde_json::json!(3),serde_json::json!("1"),serde_json::Value::Null] {
+            v2["cluster"]["nodes_healthy"]=bad;
+            assert!(summarize_monitor_status(&v2,&agents).is_err());
+        }
         assert!(!text.contains("\\n"),"GUI must show real line breaks");
         let mut malformed=agents.clone();
         malformed["agents"]["online"]=serde_json::Value::Null;

@@ -78,18 +78,55 @@ struct VaultRestore { id: String }
 fn random_token() -> String {
     let mut bytes=[0u8;32];rand::rngs::OsRng.fill_bytes(&mut bytes);hex::encode(bytes)
 }
+// The parent directory must be reserved to this service. Validate the opened
+// object before any payload I/O, even when the name was replaced concurrently.
+fn audit_file(path: &std::path::Path, append: bool) -> std::io::Result<fs::File> {
+    use std::io::{Error, ErrorKind};
+    let denied = || Error::new(ErrorKind::PermissionDenied, "Unsafe audit file");
+    let mut options = OpenOptions::new();
+    if append {
+        if let Some(parent) = path.parent() { fs::create_dir_all(parent)?; }
+        options.create(true).append(true);
+    } else {
+        options.read(true);
+    }
+    #[cfg(unix)] {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600).custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    #[cfg(windows)] {
+        use std::os::windows::fs::OpenOptionsExt;
+        options.custom_flags(0x00200000); // FILE_FLAG_OPEN_REPARSE_POINT
+    }
+    let file = options.open(path)?;
+    let fd = file.metadata()?;
+    let named = fs::symlink_metadata(path).map_err(|_| denied())?;
+    if !fd.is_file() || !named.is_file() { return Err(denied()); }
+    #[cfg(unix)] {
+        use std::os::unix::fs::MetadataExt;
+        // SAFETY: geteuid has no arguments or preconditions.
+        if fd.uid() != unsafe { libc::geteuid() } || fd.nlink() != 1 || fd.mode() & 0o077 != 0
+            || fd.dev() != named.dev() || fd.ino() != named.ino() {
+            return Err(denied());
+        }
+    }
+    #[cfg(windows)] {
+        use std::os::windows::fs::MetadataExt;
+        if fd.file_attributes() & 0x400 != 0 || named.file_attributes() & 0x400 != 0 {
+            return Err(denied());
+        }
+    }
+    Ok(file)
+}
+
 fn audit_actor(state:&AppConfig,event:&str,actor:&str) {
-    if let Some(parent)=state.audit.parent(){let _=fs::create_dir_all(parent);}
-    // Refuse nonregular/symlinked audit files; never append through a symlink.
-    if let Ok(meta)=fs::symlink_metadata(&state.audit) {
-        if !meta.file_type().is_file(){return;}
-    }
-    if let Ok(mut log)=OpenOptions::new().create(true).append(true).open(&state.audit) {
-        let line=json!({"time":multi_backup_core::utc_time::rfc3339_auto(multi_backup_core::utc_time::now()),
-            "event":event,"user":actor});
-        let _=writeln!(log,"{}",line);
-        let _=log.sync_data();
-    }
+    let line=json!({"time":multi_backup_core::utc_time::rfc3339_auto(multi_backup_core::utc_time::now()),
+        "event":event,"user":actor});
+    let result = audit_file(&state.audit, true).and_then(|mut log| {
+        log.write_all(format!("{line}\n").as_bytes())?;
+        log.sync_data()
+    });
+    if result.is_err() { eprintln!("Audit append unavailable. Check private storage permissions."); }
 }
 fn audit(state:&AppConfig,event:&str){audit_actor(state,event,"system");}
 fn oidc_cookie_state(headers:&HeaderMap)->Option<String>{
@@ -121,6 +158,35 @@ fn valid_session_principal(user:&str,admin:&str)->bool{
     user.strip_prefix("oidc:").is_some_and(|subject|
         !subject.is_empty() && subject.len()<=512 && !subject.chars().any(char::is_control))
 }
+const SESSION_LIMIT: usize = 100;
+
+fn insert_local_session(sessions: &mut HashMap<String,Session>, token: &str, user: &str, csrf: String) -> bool {
+    let now = Instant::now();
+    sessions.retain(|_, entry| entry.until > now);
+    if sessions.len() >= SESSION_LIMIT || sessions.contains_key(token) { return false; }
+    sessions.insert(token.to_owned(), Session {
+        csrf, until: now + Duration::from_secs(8*3600), user: user.to_owned()
+    });
+    true
+}
+
+async fn admit_session(state: &AppConfig, token: &str, user: &str, csrf: String) -> Result<(), StatusCode> {
+    // One authority for admission, lookup and revocation. Never cache a
+    // PostgreSQL session on a replica that cannot observe remote logouts.
+    let inserted = if let Some(db) = &state.cluster {
+        let db = db.clone();
+        let token = token.to_owned();
+        let user = user.to_owned();
+        tokio::task::spawn_blocking(move || db.put_session(&token, &user, &csrf))
+            .await.map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+    } else {
+        let mut sessions = state.sessions.lock().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        insert_local_session(&mut sessions, token, user, csrf)
+    };
+    if inserted { Ok(()) } else { Err(StatusCode::TOO_MANY_REQUESTS) }
+}
+
 async fn session(headers:&HeaderMap,state:&AppConfig)->Option<(String,Session)> {
     let cookie=headers.get(header::COOKIE)?.to_str().ok()?;
     let token=cookie.split(';').find_map(|part|
@@ -252,27 +318,9 @@ async fn do_login(State(state):State<AppState>,headers:HeaderMap,
     let token=random_token();
     let csrf=random_token();
     let principal=login_principal(&login.username,local);
-    if let Some(db)=&state.0.cluster {
-        // Shared session write must succeed before publishing the cookie.
-        let db=db.clone();
-        let write_token=token.clone();
-        let write_user=principal.clone();
-        let write_csrf=csrf.clone();
-        if !matches!(tokio::task::spawn_blocking(move||
-                db.put_session(&write_token,&write_user,&write_csrf)).await,
-                Ok(Ok(()))) {
-            return secure_headers(StatusCode::SERVICE_UNAVAILABLE);
-        }
+    if let Err(status) = admit_session(&state.0, &token, &principal, csrf).await {
+        return secure_headers(status);
     }
-    let mut sessions=match state.0.sessions.lock(){
-        Ok(value)=>value,Err(_)=>return secure_headers(StatusCode::INTERNAL_SERVER_ERROR)
-    };
-    if sessions.len()>=100{return secure_headers(StatusCode::TOO_MANY_REQUESTS);}
-    sessions.insert(token.clone(),Session{
-        csrf,until:Instant::now()+Duration::from_secs(8*3600),
-        user:principal.clone()
-    });
-    drop(sessions);
     audit_actor(&state.0,if local{"login_local_success"}else{"login_ldaps_success"},&principal);
     let secure=if state.0.origin.starts_with("https://"){"; Secure"}else{""};
     let cookie=format!("mb_session={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=28800{secure}");
@@ -364,26 +412,8 @@ async fn oidc_callback(State(state):State<AppState>,headers:HeaderMap,
     };
     let cookie_id=random_token();
     let csrf=random_token();
-    if let Some(db)=&state.0.cluster{
-        let db=db.clone();
-        let token=cookie_id.clone();
-        let user=format!("oidc:{subject}");
-        let session_csrf=csrf.clone();
-        if !matches!(tokio::task::spawn_blocking(move||
-                db.put_session(&token,&user,&session_csrf)).await,
-                Ok(Ok(()))) {
-            return secure_headers(StatusCode::SERVICE_UNAVAILABLE);
-        }
-    }
-    {
-        let Ok(mut sessions)=state.0.sessions.lock() else {
-            return secure_headers(StatusCode::INTERNAL_SERVER_ERROR);
-        };
-        if sessions.len()>=100{return secure_headers(StatusCode::TOO_MANY_REQUESTS);}
-        sessions.insert(cookie_id.clone(),Session{
-            csrf,until:Instant::now()+Duration::from_secs(8*3600),
-            user:format!("oidc:{subject}")
-        });
+    if let Err(status) = admit_session(&state.0, &cookie_id, &format!("oidc:{subject}"), csrf).await {
+        return secure_headers(status);
     }
     audit_actor(&state.0,"login_oidc_success",&format!("oidc:{subject}"));
     let session_cookie=format!("mb_session={cookie_id}; Path=/; HttpOnly; SameSite=Lax; Max-Age=28800; Secure");
@@ -655,14 +685,18 @@ async fn audit_list(State(state):State<AppState>,headers:HeaderMap,
         return Err((StatusCode::BAD_REQUEST,Json(json!({"error":"audit_filter_invalid"}))));
     }
     let mut rows=Vec::new();
-    if let Ok(meta)=fs::symlink_metadata(&state.0.audit){
-        if !meta.file_type().is_file()||meta.len()>32*1024*1024 {
-            return Err((StatusCode::SERVICE_UNAVAILABLE,
-                Json(json!({"error":"audit_store_unavailable"}))));
-        }
-        use std::io::{BufRead,BufReader};
-        let log=fs::File::open(&state.0.audit).map_err(|_|(
-            StatusCode::SERVICE_UNAVAILABLE,Json(json!({"error":"audit_read_failed"}))))?;
+    let unavailable = || (StatusCode::SERVICE_UNAVAILABLE, Json(json!({"error":"audit_store_unavailable"})));
+    let opened = match audit_file(&state.0.audit, false) {
+        Ok(file) => Some(file),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(_) => return Err(unavailable()),
+    };
+    if let Some(log) = opened {
+        use std::io::{BufRead, BufReader, Read};
+        const LIMIT: u64 = 32 * 1024 * 1024;
+        let size = log.metadata().map_err(|_| unavailable())?.len();
+        if size > LIMIT { return Err(unavailable()); }
+        let log = log.take(size);
         for record in BufReader::new(log).lines(){
             let record=record.map_err(|_|(StatusCode::SERVICE_UNAVAILABLE,
                 Json(json!({"error":"audit_read_failed"}))))?;
@@ -1141,6 +1175,39 @@ async fn main()->Result<(),Box<dyn std::error::Error+Send+Sync>> {
 #[cfg(test)]
 mod security_tests{
     use super::*;
+    #[test]
+    fn expired_sessions_do_not_exhaust_login_capacity() {
+        let mut rows = HashMap::new();
+        for n in 0..SESSION_LIMIT {
+            assert!(insert_local_session(&mut rows, &n.to_string(), "admin", random_token()));
+        }
+        assert!(!insert_local_session(&mut rows, "extra", "admin", random_token()));
+        rows.get_mut("0").unwrap().until = Instant::now();
+        assert!(insert_local_session(&mut rows, "extra", "admin", random_token()));
+        assert!(!rows.contains_key("0"));
+        assert_eq!(rows.len(), SESSION_LIMIT);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn audit_reads_and_appends_reject_links_and_public_files() {
+        use std::os::unix::fs::{symlink, PermissionsExt};
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("audit");
+        let alias = root.path().join("other");
+        audit_file(&path, true).unwrap().write_all(b"{}\n").unwrap();
+        assert!(audit_file(&path, false).is_ok());
+        symlink(&path, &alias).unwrap();
+        for write in [false, true] { assert!(audit_file(&alias, write).is_err()); }
+        fs::remove_file(&alias).unwrap();
+        fs::hard_link(&path, &alias).unwrap();
+        for write in [false, true] { assert!(audit_file(&path, write).is_err()); }
+        fs::remove_file(alias).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+        for write in [false, true] { assert!(audit_file(&path, write).is_err()); }
+        assert_eq!(fs::read(path).unwrap(), b"{}\n");
+    }
+
     #[test]
     fn external_identities_cannot_collide_with_local_admin_or_legacy_sessions(){
         assert!(valid_admin_name("admin"));
