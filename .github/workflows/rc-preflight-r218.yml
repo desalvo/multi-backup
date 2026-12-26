@@ -221,13 +221,20 @@ jobs:
     name: Exact-source RustSec, Python and history secret scan
     uses: ./.github/workflows/security-scan-reusable.yml
 
+  # Let the installers request macOS runners first. Keep each family mandatory.
   clustered-vault-native:
+    needs: release-security
+    if: ${{ !cancelled() }}
     uses: ./.github/workflows/cluster-vault-native.yml
 
   signed-module-native:
+    needs: mandatory-security-scan
+    if: ${{ !cancelled() }}
     uses: ./.github/workflows/dynamic-plugins-v1.yml
 
   release-notices:
+    needs: clustered-vault-native
+    if: ${{ !cancelled() }}
     uses: ./.github/workflows/release-notices-v1.yml
 
   san-volume-contract:

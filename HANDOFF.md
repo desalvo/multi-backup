@@ -4,11 +4,11 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [b52e1fdaaf08075cea9b9fafbae0ef92152f3f47](https://github.com/desalvo/multi-backup/commit/b52e1fdaaf08075cea9b9fafbae0ef92152f3f47).
+Baseline source commit: [415af9ca5c6ce56b9aeb7fb06a64a7af72931c83](https://github.com/desalvo/multi-backup/commit/415af9ca5c6ce56b9aeb7fb06a64a7af72931c83).
 
-r616 implements the owner-approved unsigned technical trial with explicit per-role limits and no production privileges. It reconciles the 53 source-bound expansion records after archive hardening. The 90 Linux candidates have 158 bounded and 126 excluded Preview roles. No production promotion.
+r617 staggers macOS work and adds a single retry entry point to regenerate every receipt at the same SHA and attempt after runner cancellation. No software check is optional. Only an integrated successful run with all seven assets qualifies the unsigned technical bundle for isolated testing.
 
-r615 passed Ceph RGW and CephFS acceptance. All 156 expansion roles now have current source references, including Preview evidence. r613 native Windows and Linux PostgreSQL 16 both passed 34 cases. Local tests include 15 live PG cases, the native GUI, all 90 module suites, separate SAN recovery, Rust core and server regressions. The exact candidate requires a successful Integrated candidate verification (no publication) run, its seven installable or portable assets and TECHNICAL-SCOPE.json. Verify run status before use. Formal AgID approvals and production gates remain pending.
+r616 passed native Windows to Linux PG16, 21 recoveries, AgID automation and both Linux architectures for all 90 packages. The integrated ARM64 installer was cancelled before runner assignment. Separate native acceptance passed but cannot substitute for that receipt. The three technical reviews on r616 issued no formal approvals. Review and verify the r617 run before using any bundle.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
@@ -47,7 +47,7 @@ r615 passed Ceph RGW and CephFS acceptance. All 156 expansion roles now have cur
 - **MB-04** (in_progress) Retain 90 dynamic candidates. Verify the two-architecture lifecycle on each trial and require full evidence for every production role.
 - **MB-05** (done) Hosted cluster software acceptance passed on r602. See the five job links in the cluster verification record.
 - **MB-06** (blocked) Optional field verification only. Use three isolated Proxmox guests for the operator-led trial. Physical Redfish, three independent hosts and external fencing require separate evidence and authorization. No power action approved.
-- **MB-07** (in_progress) Verify the integrated run and its unsigned technical bundle on the exact candidate SHA. No tag, release, signing or deployment.
+- **MB-07** (in_progress) Verify all installer receipts and gates within one integrated r617 attempt. Use the source job for a complete retry after runner cancellation.
 
 ## Continuing work / Riprendere
 Follow [AGENTS.md](AGENTS.md), [protocol](.handoff/PROTOCOL.md), [structured state](.handoff/state.json), [tasks](.handoff/tasks.json), [history](.handoff/history.jsonl) and [resume prompts](AI_RESUME_PROMPTS.md). Always inspect current GitHub branch, commit differences and exact-commit CI before edits. In ChatGPT, refresh `Multi-Backup-HANDOFF-GitHub.md` from GitHub after verification; never treat it as the source of truth. If another model cannot access ChatGPT Library, defer this refresh and report it.

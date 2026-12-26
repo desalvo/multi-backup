@@ -29,3 +29,9 @@ Keep the audit directory private and owner-only. Read SERVER_TRIAL_R614.md befor
 Sono ammessi 92 ruoli del catalogo compilato e 66 ruoli di espansione con limiti documentati. In 51 moduli rientrano tutti i ruoli applicabili. GitHub e PBS hanno copertura parziale e 37 moduli sono interamente Preview. I 126 ruoli Preview restano esclusi. La profondità delle prove varia dalla gestione dei pacchetti alla rilettura dei dati. Ogni variazione richiede un aggiornamento esplicito della politica. La dicitura RC identifica solo il pacchetto software non firmato. Quando il perimetro di un modulo di espansione esclude la qualifica RC, restano ammesse solo le operazioni di laboratorio elencate. Lo stato di rilascio del modulo rimane invariato.
 
 Riservare la directory dei log di audit all’utente di servizio. Leggere SERVER_TRIAL_R614.md prima di aggiornare. PostgreSQL applica il limite di 100 sessioni simultanee fra tutte le repliche. Usare amministratori fidati e predisporre la rotazione protetta dei log.
+
+## CI recovery / Ripresa della CI
+
+On a runner cancellation, wait for the integrated run to finish and rerun its **source** job with all dependent jobs. This recreates all trial evidence for one attempt. Recheck the new receipts and package checksums. A successful standalone installer cannot replace a missing integrated installer.
+
+Se GitHub annulla un job, attendere la fine del ciclo integrato e ripetere il job **source** con tutti i dipendenti. Il nuovo tentativo rigenera insieme le prove della RC. Verificare le nuove ricevute e le impronte del pacchetto. Il risultato di una build separata resta escluso dall’assemblaggio.

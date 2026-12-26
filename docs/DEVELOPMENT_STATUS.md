@@ -3167,3 +3167,11 @@ r616 implements the owner-approved unsigned technical trial with explicit per-ro
 r615 passed Ceph RGW and CephFS acceptance. All 156 expansion roles now have current source references, including Preview evidence. r613 native Windows and Linux PostgreSQL 16 both passed 34 cases. Local tests include 15 live PG cases, the native GUI, all 90 module suites, separate SAN recovery, Rust core and server regressions. The exact candidate requires a successful Integrated candidate verification (no publication) run, its seven installable or portable assets and TECHNICAL-SCOPE.json. Verify run status before use. Formal AgID approvals and production gates remain pending.
 
 RC tecnica non firmata solo per prove isolate. I controlli ora verificano anche i pacchetti su entrambe le architetture Linux, le ricevute dello stesso tentativo, 21 prove dedicate e i riferimenti AgID. Il client desktop accetta lo stato aggregato e i server precedenti. Il filtro dei ruoli Preview delimita la qualifica. Restano obbligatori i controlli di autorizzazione. Il riesame tecnico AI non conferisce approvazioni formali.
+
+## r617 — Technical RC / RC tecnica
+
+r617 staggers macOS work and adds a single retry entry point to regenerate every receipt at the same SHA and attempt after runner cancellation. No software check is optional. Only an integrated successful run with all seven assets qualifies the unsigned technical bundle for isolated testing.
+
+r616 passed native Windows to Linux PG16, 21 recoveries, AgID automation and both Linux architectures for all 90 packages. The integrated ARM64 installer was cancelled before runner assignment. Separate native acceptance passed but cannot substitute for that receipt. The three technical reviews on r616 issued no formal approvals. Review and verify the r617 run before using any bundle.
+
+La r616 ha superato 472 test Python e la riconciliazione dei 156 ruoli di espansione. Il pacchetto integrato richiede anche il DMG ARM64 dello stesso ciclo. Se un runner è indisponibile, ripetere il job iniziale e le dipendenze. Restano esclusi i 126 ruoli Preview. Firma, pubblicazione e uso produttivo non sono autorizzati.

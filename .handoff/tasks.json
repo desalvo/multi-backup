@@ -234,8 +234,12 @@
   {
     "id": "MB-07",
     "status": "in_progress",
-    "title": "Verify the integrated run and its unsigned technical bundle on the exact candidate SHA. No tag, release, signing or deployment.",
+    "title": "Verify all installer receipts and gates within one integrated r617 attempt. Use the source job for a complete retry after runner cancellation.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/actions/runs/51941804876",
+      "https://github.com/desalvo/multi-backup/actions/runs/51941804524",
+      "https://github.com/desalvo/multi-backup/actions/runs/51941804468",
+      "docs/TECHNICAL_RC.md",
       "https://github.com/desalvo/multi-backup/actions/runs/51933804060/job/160573446639",
       "https://github.com/desalvo/multi-backup/actions/runs/51933804126/job/160568634970",
       "https://github.com/desalvo/multi-backup/actions/runs/51937764702",

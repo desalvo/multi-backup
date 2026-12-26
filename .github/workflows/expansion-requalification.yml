@@ -3,6 +3,7 @@ on:
   push:
     branches: ['feature/r423-independent-virtual-storage']
     paths:
+      - '.github/workflows/rc-qualification.yml'
       - 'scripts/ci/requalify-expansion.py'
       - 'scripts/ci/check-provider-expansion.py'
       - 'tests/test_expansion_requalification.py'

@@ -24,7 +24,9 @@ jobs:
     uses: ./.github/workflows/security-scan-reusable.yml
 
   clustered-vault-contract:
+    needs: mandatory-security-scan
     if: >-
+      (!cancelled()) &&
       (github.event_name != 'push' ||
        github.ref != 'refs/heads/feature/r423-independent-virtual-storage' ||
        contains(github.event.head_commit.message, '[full-ci]')) &&
@@ -33,7 +35,9 @@ jobs:
        github.event.label.name == 'full-ci')
     uses: ./.github/workflows/cluster-vault-native.yml
   signed-module-contract:
+    needs: san-volume-contract
     if: >-
+      (!cancelled()) &&
       (github.event_name != 'push' ||
        github.ref != 'refs/heads/feature/r423-independent-virtual-storage' ||
        contains(github.event.head_commit.message, '[full-ci]')) &&
@@ -51,7 +55,9 @@ jobs:
        github.event.label.name == 'full-ci')
     uses: ./.github/workflows/signed-candidate-packages.yml
   release-notification-contract:
+    needs: clustered-vault-contract
     if: >-
+      (!cancelled()) &&
       (github.event_name != 'push' ||
        github.ref != 'refs/heads/feature/r423-independent-virtual-storage' ||
        contains(github.event.head_commit.message, '[full-ci]')) &&

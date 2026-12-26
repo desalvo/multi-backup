@@ -22,6 +22,28 @@ class CandidateCycle(unittest.TestCase):
         self.assertIn("contains(github.event.head_commit.message, '[full-ci]')", job["if"])
         self.assertNotIn("secrets", job)
 
+    def test_retry_parent_and_staggered_native_checks(self):
+        caller = yaml.safe_load((WF / "rc-qualification.yml").read_text())["jobs"]
+        self.assertEqual(caller["verify"]["needs"], "source")
+        self.assertEqual(caller["source"]["if"], caller["verify"]["if"])
+        self.assertIn("historical_pins_match", str(caller["source"]["steps"]))
+        for flow, gate, order in (
+            ("rc-preflight-r218", "exact-source-gate", {
+                "clustered-vault-native": "release-security",
+                "signed-module-native": "mandatory-security-scan",
+                "release-notices": "clustered-vault-native"}),
+            ("ci", "production-gate", {
+                "clustered-vault-contract": "mandatory-security-scan",
+                "signed-module-contract": "san-volume-contract",
+                "release-notification-contract": "clustered-vault-contract"}),
+        ):
+            jobs = yaml.safe_load((WF / (flow + ".yml")).read_text())["jobs"]
+            for job, parent in order.items():
+                self.assertEqual(jobs[job]["needs"], parent)
+                self.assertIn("!cancelled()", jobs[job]["if"])
+                self.assertIn(job, jobs[gate]["needs"])
+                self.assertIn(parent, jobs[gate]["needs"])
+
     def test_signed_execution_and_no_historical_ready(self):
         check = runpy.run_path(str(ROOT / "scripts/ci/readiness-r240.py"))
         self.assertNotIn("afs", check["READY_ROLES"])
