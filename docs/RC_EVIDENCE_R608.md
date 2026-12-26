@@ -11,3 +11,9 @@ The 32 cases include wrong CA, expired/reissued leases, revoked devices, ACK los
 Il processo Windows usa un disco NTFS privato e comunica su HTTPS con il server Linux compilato sullo stesso sorgente. PostgreSQL 16 è confinato al laboratorio. La directory di scambio inizializza il dispositivo con credenziali effimere e trasporta i risultati dei test. Le richieste firmate, il caricamento e il confronto transitano sulla connessione TLS. Il server controlla le righe SQL, le scadenze, il contenuto e la decifratura. Il confronto preserva entrambe le copie, anche quando si perde la conferma.
 
 I 32 casi includono CA errata, scadenze, riemissione, revoche, perdita di conferma, troncamento, alterazioni, collisioni e replay. I due controlli specifici di permessi e collegamenti Unix restano nella suite originale da 34 casi. I controlli ACL e di condivisione Windows sono separati. Si usa un archivio cifrato di prova senza contattare una cella AFS. L’ambiente temporaneo viene eliminato a fine lavoro. Il risultato è valido solo dopo il completamento sul commit indicato. Nessun segreto compare nella ricevuta.
+
+### r609 · Guest prerequisites / Prerequisiti del laboratorio
+
+The first Windows run built and imported the image but its restricted search path excluded runuser. Verify the executable during image construction and use the explicit system administration directory. PostgreSQL still runs as its unprivileged user.
+
+La prima prova ha importato l’immagine ma si è fermata prima dell’avvio del database. La ricerca di runuser include ora la directory amministrativa di sistema e la creazione dell’immagine ne controlla la presenza. PostgreSQL resta privo di privilegi amministrativi.

@@ -414,3 +414,11 @@ r608 adds an isolated native Windows client and Linux PostgreSQL 16 acceptance m
 La r608 introduce 32 prove HTTPS tra il client Windows nativo e il server Linux con PostgreSQL 16, credenziali effimere e riscontro indipendente dei dati.
 
 [EN / IT](../RC_EVIDENCE_R608.md)
+
+## r609 — Unsigned candidate / Candidata non firmata
+
+r609 validates the guest runuser dependency and locates it in the restricted system path before starting unprivileged PostgreSQL.
+
+La r609 controlla runuser nella fase di costruzione e lo rende disponibile al lancio di PostgreSQL senza privilegi.
+
+[EN / IT](../RC_EVIDENCE_R608.md)

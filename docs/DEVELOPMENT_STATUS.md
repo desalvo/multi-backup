@@ -1,3 +1,11 @@
+## r609 — Unsigned candidate / Candidata non firmata
+
+r609 validates the guest runuser dependency and locates it in the restricted system path before starting unprivileged PostgreSQL.
+
+La r609 controlla runuser nella fase di costruzione e lo rende disponibile al lancio di PostgreSQL senza privilegi.
+
+[EN / IT](RC_EVIDENCE_R608.md)
+
 ## r608 — Unsigned candidate / Candidata non firmata
 
 r608 adds an isolated native Windows client and Linux PostgreSQL 16 acceptance matrix with 32 HTTPS cases.

@@ -200,8 +200,11 @@
   {
     "id": "MB-07",
     "status": "in_progress",
-    "title": "Check the native Windows driver, automate module and control evidence on a single SHA, retain mandatory field and independent review requirements.",
+    "title": "Require a complete successful Windows and Linux harness receipt. Verify the signed package and AgID gates on one revision.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/a598095f2b530a4d00bb5bc02c1bcb21efee7360",
+      "https://github.com/desalvo/multi-backup/actions/runs/51926612632",
+      "docs/RC_EVIDENCE_R608.md",
       "https://github.com/desalvo/multi-backup/commit/6966ca77fe7a2b2939f11013059461d7a30a2b69",
       "https://github.com/desalvo/multi-backup/actions/runs/51883126966",
       "https://github.com/desalvo/multi-backup/actions/runs/51883126865",

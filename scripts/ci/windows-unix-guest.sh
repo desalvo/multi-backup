@@ -2,7 +2,8 @@
 # This entire guest is disposed of by the native Windows runner.
 set -euo pipefail
 umask 077
-export PATH=/usr/lib/postgresql/16/bin:/usr/bin:/bin
+export PATH=/usr/lib/postgresql/16/bin:/usr/sbin:/usr/bin:/bin
+command -v runuser >/dev/null
 [[ "$(id -u)" == 0 && "$1" =~ ^/mnt/c/mb-ci-[a-f0-9]{32}/exchange$ && -d "$1" ]]
 export MB_WINDOWS_EXCHANGE="$1"
 [[ "$(cat /opt/source)" == "$2" ]]

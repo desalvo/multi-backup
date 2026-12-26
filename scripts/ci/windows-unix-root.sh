@@ -23,7 +23,7 @@ RUN mkdir -p /etc/postgresql-common && echo 'create_main_cluster = false' > /etc
     apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends age openssl postgresql-16 util-linux && \
     rm -rf /var/lib/apt/lists/* && rm -f /etc/ssl/private/ssl-cert-snakeoil.key && test ! -e /var/lib/postgresql/16/main
 COPY server-test guest.sh fixture.sh source /opt/
-RUN /opt/server-test --list | grep 'windows_to_unix_pg16: test'
+RUN test -x /usr/sbin/runuser && /opt/server-test --list | grep 'windows_to_unix_pg16: test'
 EOF
 docker build -q -t mb-wsl-ci .
 id=$(docker create mb-wsl-ci)

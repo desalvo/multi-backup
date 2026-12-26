@@ -4,11 +4,11 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [6966ca77fe7a2b2939f11013059461d7a30a2b69](https://github.com/desalvo/multi-backup/commit/6966ca77fe7a2b2939f11013059461d7a30a2b69).
+Baseline source commit: [a598095f2b530a4d00bb5bc02c1bcb21efee7360](https://github.com/desalvo/multi-backup/commit/a598095f2b530a4d00bb5bc02c1bcb21efee7360).
 
-r608 adds an isolated native Windows client and Linux PostgreSQL 16 acceptance matrix with 32 HTTPS cases.
+r609 validates the guest runuser dependency and locates it in the restricted system path before starting unprivileged PostgreSQL.
 
-r607 passed 926 ordinary local tests, 80 integrated jobs and 43 production jobs. Dynamic qualification and independent AgID reviews blocked the two gates. r608 requires a native Windows job before interoperability is accepted.
+r608 built and imported the exact Linux guest. Windows stopped at runuser before PostgreSQL initialization. No interoperability credit for that attempt.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
@@ -41,7 +41,7 @@ r607 passed 926 ordinary local tests, 80 integrated jobs and 43 production jobs.
 - **MB-04** (in_progress) Prioritize positive provider acceptance for the 90 experimental roles and worker isolation. Revalidate or downgrade records before changing pinned source.
 - **MB-05** (done) Hosted cluster software acceptance passed on r602. See the five job links in the cluster verification record.
 - **MB-06** (blocked) Optional field verification only. Use three isolated Proxmox guests for the operator-led trial. Physical Redfish, three independent hosts and external fencing require separate evidence and authorization. No power action approved.
-- **MB-07** (in_progress) Check the native Windows driver, automate module and control evidence on a single SHA, retain mandatory field and independent review requirements.
+- **MB-07** (in_progress) Require a complete successful Windows and Linux harness receipt. Verify the signed package and AgID gates on one revision.
 
 ## Continuing work / Riprendere
 Follow [AGENTS.md](AGENTS.md), [protocol](.handoff/PROTOCOL.md), [structured state](.handoff/state.json), [tasks](.handoff/tasks.json), [history](.handoff/history.jsonl) and [resume prompts](AI_RESUME_PROMPTS.md). Always inspect current GitHub branch, commit differences and exact-commit CI before edits. In ChatGPT, refresh `Multi-Backup-HANDOFF-GitHub.md` from GitHub after verification; never treat it as the source of truth. If another model cannot access ChatGPT Library, defer this refresh and report it.

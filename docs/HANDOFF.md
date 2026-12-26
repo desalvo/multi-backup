@@ -2263,3 +2263,17 @@ r607 passed 926 ordinary local tests, 80 integrated jobs and 43 production jobs.
 Check the native Windows driver, automate module and control evidence on a single SHA, retain mandatory field and independent review requirements.
 
 Evidence / Evidenze · [6966ca77fe7a2b2939f11013059461d7a30a2b69](https://github.com/desalvo/multi-backup/commit/6966ca77fe7a2b2939f11013059461d7a30a2b69) · [51883126966](https://github.com/desalvo/multi-backup/actions/runs/51883126966) · [51883126865](https://github.com/desalvo/multi-backup/actions/runs/51883126865) · [51883126685](https://github.com/desalvo/multi-backup/actions/runs/51883126685)
+
+## r609 — Unsigned candidate / Candidata non firmata
+
+r609 validates the guest runuser dependency and locates it in the restricted system path before starting unprivileged PostgreSQL.
+
+La r609 controlla runuser nella fase di costruzione e lo rende disponibile al lancio di PostgreSQL senza privilegi.
+
+[EN / IT](RC_EVIDENCE_R608.md)
+
+r608 built and imported the exact Linux guest. Windows stopped at runuser before PostgreSQL initialization. No interoperability credit for that attempt.
+
+Require a complete successful Windows and Linux harness receipt. Verify the signed package and AgID gates on one revision.
+
+Evidence / Evidenze · [a598095f2b530a4d00bb5bc02c1bcb21efee7360](https://github.com/desalvo/multi-backup/commit/a598095f2b530a4d00bb5bc02c1bcb21efee7360) · [51926612632](https://github.com/desalvo/multi-backup/actions/runs/51926612632)
