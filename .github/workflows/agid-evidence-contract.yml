@@ -3,6 +3,7 @@ on:
   push:
     branches: ['feature/r320-plugin-diagnostics', 'feature/r423-independent-virtual-storage']
     paths:
+      - '.github/workflows/rc-preflight-r218.yml'
       - '.github/workflows/rc-qualification.yml'
       - 'docs/AGID_SECURITY_CONTROLS.json'
       - 'docs/AGID_AUTOMATION.json'

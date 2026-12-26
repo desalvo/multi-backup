@@ -486,3 +486,11 @@ r617 staggers macOS work and adds a single retry entry point to regenerate every
 r616 passed native Windows to Linux PG16, 21 recoveries, AgID automation and both Linux architectures for all 90 packages. The integrated ARM64 installer was cancelled before runner assignment. Separate native acceptance passed but cannot substitute for that receipt. The three technical reviews on r616 issued no formal approvals. Review and verify the r617 run before using any bundle.
 
 La r616 ha superato 472 test Python e la riconciliazione dei 156 ruoli di espansione. Il pacchetto integrato richiede anche il DMG ARM64 dello stesso ciclo. Se un runner è indisponibile, ripetere il job iniziale e le dipendenze. Restano esclusi i 126 ruoli Preview. Firma, pubblicazione e uso produttivo non sono autorizzati.
+
+## r618 — Technical RC / RC tecnica
+
+r618 isolates intermediate artifacts by Actions attempt. The technical assembler accepts exactly four current native receipts and four current evidence groups. Source, run and attempt matching remain mandatory. No change to production checks or role qualification.
+
+r617 established that generic artifact names can select stale data after retries. The fourth attempt correctly rejected a previous x86-64 shard even though the current twelve existed. Other attempts encountered unassigned macOS runners and an upload timeout. Rebuild all evidence on r618. No r617 bundle was accepted.
+
+Il prefisso di tentativo ora separa i risultati dei singoli gruppi Linux, le ricevute applicative, il guest PostgreSQL, i pacchetti, il catalogo e i template LXC. Le directory incomplete, inattese o miste impediscono l’assemblaggio. Confermare il successo della verifica integrata e le impronte del pacchetto sul commit corrente.

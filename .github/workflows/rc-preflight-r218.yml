@@ -82,6 +82,8 @@ jobs:
   native-installers:
     name: Actual Ubuntu, macOS Apple/Intel, Windows native install and self-test
     uses: ./.github/workflows/native-installers-r217.yml
+    with:
+      isolate_attempt: true
 
   verify-installers:
     name: Verify the four native receipts even if a separate lab fails
@@ -94,9 +96,10 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          pattern: rc217-*
+          pattern: try-${{ github.run_attempt }}-rc217-*
           path: platform-assets
           merge-multiple: false
+      - run: python3 scripts/ci/attempt-artifacts.py platform-assets
       - run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
@@ -189,6 +192,7 @@ jobs:
           python3 -m unittest discover -s tests -p test_release_qualification_r235.py -v
           python3 -m unittest discover -s tests -p test_candidate_cycle.py -v
           python3 -m unittest discover -s tests -p test_technical_candidate.py -v
+          python3 -m unittest discover -s tests -p test_attempt_artifacts.py -v
           python3 -m unittest discover -s tests -p test_assemble_rc_r236.py -v
           node --check rust-server/public/app.js
       - name: Mandatory static and dependency security checks
@@ -373,9 +377,10 @@ jobs:
           PY
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          pattern: rc217-*
+          pattern: try-${{ github.run_attempt }}-rc217-*
           path: platform-assets
           merge-multiple: false
+      - run: python3 scripts/ci/attempt-artifacts.py platform-assets
       - name: Independently verify native installer checksums and source SHA
         run: |
           set -euo pipefail
@@ -383,7 +388,7 @@ jobs:
           python3 scripts/ci/verify-platform-artifacts-r217.py --root platform-assets --source-sha "$GITHUB_SHA" --output evidence/platform-assets-manifest.json
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: multi-backup-lxc-templates-r224
+          name: try-${{ github.run_attempt }}-multi-backup-lxc-templates-r224
           path: lxc-assets
       - name: Independently verify LXC archive digests and exact source
         run: |
@@ -394,7 +399,7 @@ jobs:
           cp lxc-assets/SHA256SUMS evidence/lxc-SHA256SUMS
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: current-compiled-plugin-readiness
+          name: try-${{ github.run_attempt }}-current-compiled-plugin-readiness
           path: plugin-readiness
       - name: Independently match compiled plugin readiness to exact source and run
         run: |
@@ -415,7 +420,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         if: inputs.technical_trial
         with:
-          pattern: '{automated-control-evidence,scoped-provider-recovery,windows-unix-pg16-proof,signed-candidate-package-matrix}'
+          pattern: 'try-${{ github.run_attempt }}-{automated-control-evidence,scoped-provider-recovery,windows-unix-pg16-proof,signed-candidate-package-matrix}'
           path: receipts
           merge-multiple: false
       - name: Verify same-attempt receipts and exclude Preview roles from the unsigned trial
@@ -425,6 +430,7 @@ jobs:
           python3 -c 'import json;print(json.dumps(json.load(open("plugin-readiness/PLUGIN_READINESS.json"))["plugins"]))' > evidence/catalog.json
           python3 scripts/ci/check-dynamic-migration.py --catalog evidence/catalog.json > evidence/dynamic-migration.json
           python3 scripts/ci/check-provider-expansion.py --catalog evidence/catalog.json --out evidence
+          python3 scripts/ci/attempt-artifacts.py receipts
           python3 scripts/ci/technical-candidate.py --receipts receipts --evidence evidence
       - name: Assemble installable RC candidate bundle only after exact-SHA acceptance
         run: |

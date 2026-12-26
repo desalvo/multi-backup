@@ -47,7 +47,7 @@ jobs:
           echo "Two Debian amd64 system-container archives built and chroot-tested; actual PVE boot remains pending." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: multi-backup-lxc-templates-r224
+          name: try-${{ github.run_attempt }}-multi-backup-lxc-templates-r224
           path: lxc-assets/
           if-no-files-found: error
           retention-days: 30

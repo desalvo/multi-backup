@@ -100,7 +100,7 @@ jobs:
           python3 scripts/ci/readiness-r240.py --catalog /tmp/mb-r215.json --out plugin-readiness
       - uses: actions/upload-artifact@v4
         with:
-          name: current-compiled-plugin-readiness
+          name: try-${{ github.run_attempt }}-current-compiled-plugin-readiness
           path: plugin-readiness/
           retention-days: 30
           if-no-files-found: error

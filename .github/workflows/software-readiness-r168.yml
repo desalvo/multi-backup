@@ -55,7 +55,7 @@ jobs:
           python3 scripts/ci/agid-automation.py --commit "$GITHUB_SHA" --output "$RUNNER_TEMP/assurance/controls.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: automated-control-evidence
+          name: try-${{ github.run_attempt }}-automated-control-evidence
           path: ${{ runner.temp }}/assurance/*.json
           retention-days: 21
           if-no-files-found: error
@@ -75,7 +75,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: scoped-provider-recovery
+          name: try-${{ github.run_attempt }}-scoped-provider-recovery
           path: ${{ runner.temp }}/provider-recovery.json
           retention-days: 21
           if-no-files-found: error

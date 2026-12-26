@@ -35,3 +35,7 @@ Riservare la directory dei log di audit all’utente di servizio. Leggere SERVER
 On a runner cancellation, wait for the integrated run to finish and rerun its **source** job with all dependent jobs. This recreates all trial evidence for one attempt. Recheck the new receipts and package checksums. A successful standalone installer cannot replace a missing integrated installer.
 
 Se GitHub annulla un job, attendere la fine del ciclo integrato e ripetere il job **source** con tutti i dipendenti. Il nuovo tentativo rigenera insieme le prove della RC. Verificare le nuove ricevute e le impronte del pacchetto. Il risultato di una build separata resta escluso dall’assemblaggio.
+
+Each intermediate artifact name starts with `try-N-` for the current attempt N. This isolates same-name files left by previous retries. The verifier checks the complete set of directories before removing the prefix locally. Stored JSON still has to match the run, attempt and source.
+
+Il prefisso `try-N-` separa gli artefatti intermedi dei singoli tentativi. I controlli verificano che tutte le directory appartengano al tentativo N prima di rimuovere il prefisso nella copia locale. Restano obbligatori i controlli sui dati JSON, inclusi esecuzione, tentativo e sorgente.

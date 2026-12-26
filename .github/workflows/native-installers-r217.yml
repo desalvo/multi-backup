@@ -2,6 +2,10 @@ name: Multi Backup r217 - actual native Rust installers for Linux Mac and Window
 on:
   workflow_call:
     inputs:
+      isolate_attempt:
+        type: boolean
+        default: false
+        description: Prefix artifact names for integrated runs with strict per-attempt provenance
       retain_artifacts:
         description: Retain native installer artifacts for existing authorized callers
         type: boolean
@@ -44,7 +48,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: inputs.retain_artifacts
         with:
-          name: rc217-ubuntu24-amd64-native-deb
+          name: ${{ inputs.isolate_attempt && format('try-{0}-', github.run_attempt) || '' }}rc217-ubuntu24-amd64-native-deb
           path: packages/*
           retention-days: 21
           if-no-files-found: error
@@ -120,7 +124,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: inputs.retain_artifacts
         with:
-          name: rc217-macos-${{ matrix.arch }}-adhoc-dmg
+          name: ${{ inputs.isolate_attempt && format('try-{0}-', github.run_attempt) || '' }}rc217-macos-${{ matrix.arch }}-adhoc-dmg
           path: |
             multi-backup-r217-rc-preview-macos-${{ matrix.arch }}.dmg
             multi-backup-r217-rc-preview-macos-${{ matrix.arch }}.dmg.sha256
@@ -195,7 +199,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: inputs.retain_artifacts
         with:
-          name: rc217-windows-x64-unsigned-inno
+          name: ${{ inputs.isolate_attempt && format('try-{0}-', github.run_attempt) || '' }}rc217-windows-x64-unsigned-inno
           path: |
             installers/multi-backup-rust-preview-windows-x64.exe
             multi-backup-rust-preview-windows-x64.zip

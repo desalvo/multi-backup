@@ -234,8 +234,12 @@
   {
     "id": "MB-07",
     "status": "in_progress",
-    "title": "Verify all installer receipts and gates within one integrated r617 attempt. Use the source job for a complete retry after runner cancellation.",
+    "title": "Verify all four attempt-local installer directories, all four evidence groups and seven assembled assets on a successful r618 run. No publication or production trust.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/actions/runs/51946691121/job/160647641644",
+      "https://github.com/desalvo/multi-backup/actions/runs/51946690993/job/160621500611",
+      "docs/TECHNICAL_RC.md",
+      "tests/test_attempt_artifacts.py",
       "https://github.com/desalvo/multi-backup/actions/runs/51941804876",
       "https://github.com/desalvo/multi-backup/actions/runs/51941804524",
       "https://github.com/desalvo/multi-backup/actions/runs/51941804468",
