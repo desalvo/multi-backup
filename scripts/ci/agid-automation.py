@@ -16,6 +16,15 @@ SPEC = importlib.util.spec_from_file_location("agid_index", Path(__file__).with_
 index = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(index)
 PLAN = "docs/AGID_AUTOMATION.json"
+# Each test creates its own temporary keys and files. Never turn on the entire
+# ignored suite, which also contains tests requiring real isolated services.
+SAN = ("fc", "iscsi", "lvm", "nvmeof")
+AGE_FIXTURES = frozenset({
+    "core:dropbox_client::recovery_tests::pinned_ciphertext_recovery_rejects_bad_revision_hash_and_overwrite",
+    "fc:offline_roundtrip::fc_offline_image_recovery_is_create_only_and_key_bound",
+    *(p + ":fc_snapshot::raw_restore_tests::raw_writer_refuses_nonblank_and_roundtrips_authenticated_chunks"
+      for p in SAN),
+})
 
 
 def require(condition, reason):
@@ -39,8 +48,10 @@ def validate(plan):
         checks = row["checks"]
         require(type(checks) is list and len(set(checks)) == len(checks) >= 2, "Insufficient checks " + name)
         for check in checks:
-            require(re.fullmatch(r"(?:py:[a-z0-9_]+|(?:core|server|agent):[a-z0-9_]+(?:::[a-z0-9_]+)+)", check),
+            require(check in AGE_FIXTURES or re.fullmatch(
+                    r"(?:py:[a-z0-9_]+|(?:core|server|agent|github):[a-z0-9_]+(?:::[a-z0-9_]+)+)", check),
                     "Invalid check identifier")
+    require(AGE_FIXTURES <= set(controls["B-08"]["checks"]), "Missing offline recovery tests")
 
 
     sections = runpy.run_path(str(Path(__file__).with_name("agid-sections.py")))
@@ -56,10 +67,13 @@ def invoke(args, timeout=180):
 
 
 def build(component):
-    directory, target, flag = ("rust", "multi_backup_core", ["--lib"]) if component == "core" else (
-        "rust-server", "multi-backup-server", ["--bin", "multi-backup-server"])
-    if component == "agent":
-        directory, target, flag = "rust", "multi-backup-agent", ["--bin", "multi-backup-agent"]
+    directory, target, flag = {
+        "core": ("rust", "multi_backup_core", ["--lib"]),
+        "server": ("rust-server", "multi-backup-server", ["--bin", "multi-backup-server"]),
+        "agent": ("rust", "multi-backup-agent", ["--bin", "multi-backup-agent"]),
+        "github": ("rust", "multi_backup_plugin_github", ["-p", "multi-backup-plugin-github", "--lib"]),
+        **{p: ("rust", "multi_backup_plugin_" + p, ["-p", "multi-backup-plugin-" + p, "--lib"]) for p in SAN},
+    }[component]
     data, _ = invoke(["cargo", "test", "--locked", "--manifest-path", directory + "/Cargo.toml",
                       *flag, "--no-run", "--message-format=json"], timeout=1200)
     executables = [item["executable"] for item in map(json.loads, data.splitlines())
@@ -81,17 +95,23 @@ def count_passed(kind, name, stdout, stderr):
     return 1
 
 
+def test_command(check, bins):
+    kind, name = check.split(":", 1)
+    if kind == "py":
+        return [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_" + name + ".py"]
+    return [bins[kind], "--exact", name, "--test-threads=1"] + (["--ignored"] if check in AGE_FIXTURES else [])
+
+
 def exercise(plan):
     validate(plan)
-    bins = {key: build(key) for key in ["core", "server", "agent"]}
+    bins = {key: build(key) for key in ["core", "server", "agent", "github", *SAN]}
     counts = {}
     for control, row in plan["controls"].items():
         for check in row["checks"]:
             if check in counts:
                 continue
             kind, name = check.split(":", 1)
-            cmd = ([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_" + name + ".py"]
-                   if kind == "py" else [bins[kind], "--exact", name, "--test-threads=1"])
+            cmd = test_command(check, bins)
             print(control, check, flush=True)
             counts[check] = count_passed(kind, name, *invoke(cmd))
     return counts

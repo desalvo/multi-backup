@@ -1,5 +1,9 @@
 # r608 · Windows agent and Unix service / Agente Windows e servizio Unix
 
+> Historical baseline. The current [trial procedure](TECHNICAL_RC.md) requires 34 cases and 21 comparisons, including two NTFS denials before signing.
+>
+> Riferimento storico. La [prova attuale](TECHNICAL_RC.md) richiede 34 casi e 21 confronti, inclusi due rifiuti locali NTFS prima della firma.
+
 ## English
 
 The native Windows job imports a disposable Linux filesystem built from the same commit, checks the image digest, runs PostgreSQL 16 on loopback and calls the Linux server's real registry and HTTPS handlers. Synthetic age ciphertext replaces the external AFS producer. A private NTFS directory hands off one-time enrollment data, case identifiers and outcomes. Only the native Windows processes send the signed requests, upload and reconciliation over verified HTTPS. The Linux harness checks the actual SQL rows, leases, object bytes and decryption. Successful reconciliation must keep both copies. Only a valid committed upload receipt allows local removal.

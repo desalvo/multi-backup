@@ -4,6 +4,8 @@
     "title": "Windows native NTFS and Linux PG16 passed 34 cases with 21 comparisons. Repeat on each integrated source.",
     "status": "done",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/actions/runs/51959589852/attempts/2",
+      "docs/RC_VERIFICATION_R619.md",
       "https://github.com/desalvo/multi-backup/actions/runs/51933804060/job/160573446639",
       "https://github.com/desalvo/multi-backup/actions/runs/51933804126/job/160568634970",
       "https://github.com/desalvo/multi-backup/actions/runs/51937764702",
@@ -73,6 +75,9 @@
     "title": "Keep all 18 formal AgID reviews pending until independent source-bound approval. Recheck MB-58 on 2026-12-30 before expiry on 2027-01-06 UTC.",
     "status": "blocked",
     "evidence": [
+      "docs/RC_VERIFICATION_R619.md",
+      "docs/AGID_AUTOMATION.json",
+      "tests/test_assurance_cycle.py",
       "https://github.com/desalvo/multi-backup/actions/runs/51933804060/job/160573446639",
       "https://github.com/desalvo/multi-backup/actions/runs/51933804126/job/160568634970",
       "https://github.com/desalvo/multi-backup/actions/runs/51937764702",
@@ -143,6 +148,9 @@
     "status": "in_progress",
     "title": "Retain 90 dynamic candidates. Verify the two-architecture lifecycle on each trial and require full evidence for every production role.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/actions/runs/51959589852/attempts/2",
+      "docs/RC_VERIFICATION_R619.md",
+      "scripts/ci/technical-candidate.py",
       "https://github.com/desalvo/multi-backup/actions/runs/51933804060/job/160573446639",
       "https://github.com/desalvo/multi-backup/actions/runs/51933804126/job/160568634970",
       "https://github.com/desalvo/multi-backup/actions/runs/51937764702",
@@ -233,9 +241,15 @@
   },
   {
     "id": "MB-07",
-    "status": "in_progress",
-    "title": "Verify all four attempt-local installer directories, all four evidence groups and seven assembled assets on a successful r618 run. No publication or production trust.",
+    "status": "done",
+    "title": "Verified the r618 unsigned technical RC on run 51959589852 attempt 2. Four native receipts, four external evidence groups and seven assembled assets matched. No publication or production trust.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/9f7906dd4161bdc401e4bc43c0b45281591e2ec6",
+      "https://github.com/desalvo/multi-backup/actions/runs/51959589852/attempts/2",
+      "https://github.com/desalvo/multi-backup/actions/runs/51959589852/artifacts/17937395043",
+      "docs/RC_VERIFICATION_R619.md",
+      "scripts/ci/verify-technical-rc.py",
+      "tests/test_verify_technical_rc.py",
       "https://github.com/desalvo/multi-backup/actions/runs/51946691121/job/160647641644",
       "https://github.com/desalvo/multi-backup/actions/runs/51946690993/job/160621500611",
       "docs/TECHNICAL_RC.md",

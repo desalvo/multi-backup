@@ -3183,3 +3183,15 @@ r618 isolates intermediate artifacts by Actions attempt. The technical assembler
 r617 established that generic artifact names can select stale data after retries. The fourth attempt correctly rejected a previous x86-64 shard even though the current twelve existed. Other attempts encountered unassigned macOS runners and an upload timeout. Rebuild all evidence on r618. No r617 bundle was accepted.
 
 Il prefisso di tentativo ora separa i risultati dei singoli gruppi Linux, le ricevute applicative, il guest PostgreSQL, i pacchetti, il catalogo e i template LXC. Le directory incomplete, inattese o miste impediscono l’assemblaggio. Confermare il successo della verifica integrata e le impronte del pacchetto sul commit corrente.
+
+## r619 · Trial verification / Verifica della RC tecnica
+
+The unsigned 0.1.0 technical RC is verified on r618 (9f7906dd4161). r619 adds offline ZIP verification, recovery module hash matching and 72 automated checks covering 170 tests. The installer sources and production requirements are unchanged. Keep 126 Preview roles excluded.
+
+Integrated run 51959589852 attempt 2 passed all 27 mandatory software families, lifecycle and RAM checks. All seven package digests matched. The r618 control receipt covers 132 tests. The 170-test plan and 485 Python tests were run locally for r619. Production remains blocked by 18 pending independent approvals and zero production-qualified roles. Do not sign, publish or deploy.
+
+RC tecnica 0.1.0 non firmata verificata sul commit r618. Il secondo tentativo ha superato le 27 famiglie obbligatorie e le prove aggiuntive. Confermate le impronte di tutti i sette pacchetti e dei 21 moduli di recupero. Su 284 ruoli, 158 rientrano nella prova limitata e 126 Preview restano esclusi. La r619 aggiorna gli strumenti di verifica senza ricostruire gli installer. Restano aperte le 18 approvazioni formali e la qualifica produttiva.
+
+[GitHub Actions](https://github.com/desalvo/multi-backup/actions/runs/51959589852/attempts/2) · [Evidence / Prove](https://github.com/desalvo/multi-backup/blob/feature/r423-independent-virtual-storage/docs/RC_VERIFICATION_R619.md)
+
+[Original ZIP / ZIP originale](https://github.com/desalvo/multi-backup/actions/runs/51959589852/artifacts/17937395043) · SHA-256 `f6512b11b90e45a0b530679a1772cab9aac621f475a54eca35a6805cad50e7ea`

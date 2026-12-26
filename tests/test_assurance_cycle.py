@@ -20,6 +20,23 @@ providers = script("provider-recovery")
 
 
 class SecurityAutomation(unittest.TestCase):
+    def test_isolated_age_cases_are_explicit_and_never_enable_other_ignored_tests(self):
+        plan = json.loads((ROOT / agid.PLAN).read_bytes())
+        self.assertEqual(len(agid.AGE_FIXTURES), 6)
+        for check in agid.AGE_FIXTURES:
+            component, name = check.split(":", 1)
+            self.assertEqual(agid.test_command(check, {component: "test-bin"}),
+                             ["test-bin", "--exact", name, "--test-threads=1", "--ignored"])
+        self.assertNotIn("--ignored", agid.test_command("github:github_native::public_tests::public_reuse",
+                                                       {"github": "test-bin"}))
+        checks = plan["controls"]["B-08"]["checks"]
+        checks.remove(next(iter(agid.AGE_FIXTURES)))
+        with self.assertRaises(ValueError):
+            agid.validate(plan)
+        checks.append("fc:other::unreviewed")
+        with self.assertRaises(ValueError):
+            agid.validate(plan)
+
     def test_ceph_client_rechecks_both_helpers_before_use(self):
         source = (ROOT / "scripts/ci/cephfs-kind-real-r182.sh").read_text()
         self.assertNotIn("epel-release", source)

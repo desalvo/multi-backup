@@ -65,6 +65,18 @@ def recovery(doc, identity):
     return {row["id"]: row["scope"] for row in completed}
 
 
+def match_recovery_modules(doc, proof):
+    """The recovery lab runs the same x86-64 release modules as the package tests."""
+    expected = set(script("provider-recovery")["plan"]())
+    tested = [p for p in proof["providers"] if p["arch"] == "x86_64" and p["id"] in expected]
+    restored = {r["id"]: r["module_sha256"] for r in doc["completed"]}
+    require(len(tested) == len(doc["completed"]) == len(expected) and restored.keys() == expected
+            and all(re.fullmatch(r"[a-f0-9]{64}", digest) for digest in restored.values()),
+            "Incomplete recovery modules")
+    same(restored, {p["id"]: p["module_sha256"] for p in tested}, "recovery module binaries")
+    return len(restored)
+
+
 def matrix(doc, packages, inventory, meta):
     seen = set()
     for row in doc["providers"]:
@@ -127,7 +139,9 @@ def verify(receipts, evidence):
     proof = receipt("signed-candidate-package-matrix", "candidate-package-matrix.json")
     matrix(proof, packages, inventory, meta)
     windows(receipt("windows-unix-pg16-proof", "windows-unix.json"), identity)
-    routes = recovery(receipt("scoped-provider-recovery", "provider-recovery.json"), identity)
+    recovered = receipt("scoped-provider-recovery", "provider-recovery.json")
+    routes = recovery(recovered, identity)
+    matched = match_recovery_modules(recovered, proof)
     agid = script("agid-automation")
     group = "automated-control-evidence"
     same(receipt(group, "components.json"), script("locked-component-inventory")["inventory"](ROOT),
@@ -152,6 +166,7 @@ def verify(receipts, evidence):
                 receipt_sha256=files, linux_ci_wheels=len(wheels["wheels"]),
                 agid_regressions=tests["individual_tests"],
                 pending_formal_reviews=index["pending"], package_tests=proof["native_tests"],
+                package_tests_ignored=proof["native_ignored"], recovery_modules_matched=matched,
                 package_recoveries=proof["package_recoveries"], windows_cases=34,
                 package_test_signer=meta["scope"], migration=migration)
 

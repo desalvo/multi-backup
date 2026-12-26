@@ -4,15 +4,17 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [1fe9fd22e08617e4223670bc7fb9365c30c75395](https://github.com/desalvo/multi-backup/commit/1fe9fd22e08617e4223670bc7fb9365c30c75395).
+Baseline source commit: [9f7906dd4161bdc401e4bc43c0b45281591e2ec6](https://github.com/desalvo/multi-backup/commit/9f7906dd4161bdc401e4bc43c0b45281591e2ec6).
 
-r618 isolates intermediate artifacts by Actions attempt. The technical assembler accepts exactly four current native receipts and four current evidence groups. Source, run and attempt matching remain mandatory. No change to production checks or role qualification.
+The unsigned 0.1.0 technical RC is verified on r618 (9f7906dd4161). r619 adds offline ZIP verification, recovery module hash matching and 72 automated checks covering 170 tests. The installer sources and production requirements are unchanged. Keep 126 Preview roles excluded.
 
-r617 established that generic artifact names can select stale data after retries. The fourth attempt correctly rejected a previous x86-64 shard even though the current twelve existed. Other attempts encountered unassigned macOS runners and an upload timeout. Rebuild all evidence on r618. No r617 bundle was accepted.
+Integrated run 51959589852 attempt 2 passed all 27 mandatory software families, lifecycle and RAM checks. All seven package digests matched. The r618 control receipt covers 132 tests. The 170-test plan and 485 Python tests were run locally for r619. Production remains blocked by 18 pending independent approvals and zero production-qualified roles. Do not sign, publish or deploy.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
 ## Project records
+
+- [docs/RC_VERIFICATION_R619.md](docs/RC_VERIFICATION_R619.md)
 
 - [docs/AGID_SECTION_PAGES.json](docs/AGID_SECTION_PAGES.json)
 
@@ -47,7 +49,7 @@ r617 established that generic artifact names can select stale data after retries
 - **MB-04** (in_progress) Retain 90 dynamic candidates. Verify the two-architecture lifecycle on each trial and require full evidence for every production role.
 - **MB-05** (done) Hosted cluster software acceptance passed on r602. See the five job links in the cluster verification record.
 - **MB-06** (blocked) Optional field verification only. Use three isolated Proxmox guests for the operator-led trial. Physical Redfish, three independent hosts and external fencing require separate evidence and authorization. No power action approved.
-- **MB-07** (in_progress) Verify all four attempt-local installer directories, all four evidence groups and seven assembled assets on a successful r618 run. No publication or production trust.
+- **MB-07** (done) Verified the r618 unsigned technical RC on run 51959589852 attempt 2. Four native receipts, four external evidence groups and seven assembled assets matched. No publication or production trust.
 
 ## Continuing work / Riprendere
 Follow [AGENTS.md](AGENTS.md), [protocol](.handoff/PROTOCOL.md), [structured state](.handoff/state.json), [tasks](.handoff/tasks.json), [history](.handoff/history.jsonl) and [resume prompts](AI_RESUME_PROMPTS.md). Always inspect current GitHub branch, commit differences and exact-commit CI before edits. In ChatGPT, refresh `Multi-Backup-HANDOFF-GitHub.md` from GitHub after verification; never treat it as the source of truth. If another model cannot access ChatGPT Library, defer this refresh and report it.

@@ -421,7 +421,9 @@
         "docs/AGID_SECURE_DEVELOPMENT.md",
         "docs/AGID_AUTOMATION.json",
         "scripts/ci/agid-automation.py",
-        "tests/test_assurance_cycle.py"
+        "tests/test_assurance_cycle.py",
+        "scripts/ci/verify-technical-rc.py",
+        "tests/test_verify_technical_rc.py"
       ],
       "review": null
     },
@@ -525,7 +527,11 @@
         "scripts/ci/agid-automation.py",
         "tests/test_assurance_cycle.py",
         "rust/plugins/libvirt/src/inspect.py",
-        "tests/test_libvirt_xml_security.py"
+        "tests/test_libvirt_xml_security.py",
+        "scripts/ci/verify-technical-rc.py",
+        "tests/test_verify_technical_rc.py",
+        "scripts/ci/ha-three-vm-proxmox.py",
+        "tests/test_ha_proxmox_vm.py"
       ],
       "review": null
     },
@@ -741,7 +747,8 @@
         "docs/AGID_AUTOMATION.json",
         "scripts/ci/agid-automation.py",
         "tests/test_assurance_cycle.py",
-        "rust-server/src/monitoring.rs"
+        "rust-server/src/monitoring.rs",
+        "rust/plugins/github/src/github_native.rs"
       ],
       "review": null
     },
@@ -950,7 +957,9 @@
         "scripts/ci/windows-unix-driver.py",
         "rust-server/src/windows_peer.rs",
         "scripts/ci/windows-unix-acl.ps1",
-        "tests/test_windows_unix.py"
+        "tests/test_windows_unix.py",
+        "scripts/ci/verify-technical-rc.py",
+        "tests/test_verify_technical_rc.py"
       ],
       "review": null
     },
@@ -1133,7 +1142,8 @@
         "tests/test_assurance_cycle.py",
         "docs/AGID_AUTOMATION.json",
         "scripts/ci/cephfs-kind-real-r182.sh",
-        "rust/src/dynamic_plugins.rs"
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/operation_timeout.rs"
       ],
       "review": null
     },
@@ -1292,7 +1302,16 @@
         "tests/test_assurance_cycle.py",
         "docs/AGID_AUTOMATION.json",
         "scripts/ci/cephfs-kind-real-r182.sh",
-        "rust/src/archive.rs"
+        "rust/src/archive.rs",
+        "scripts/ci/technical-candidate.py",
+        "tests/test_technical_candidate.py",
+        "rust/src/dropbox_client.rs",
+        "rust/plugins/san-common/fc_snapshot.rs",
+        "rust/plugins/fc/src/lib.rs",
+        "rust/plugins/iscsi/src/lib.rs",
+        "rust/plugins/lvm/src/lib.rs",
+        "rust/plugins/nvmeof/src/lib.rs",
+        "docs/RC_VERIFICATION_R619.md"
       ],
       "review": null
     },
@@ -1467,7 +1486,9 @@
         "tests/test_signed_catalog_matrix.py",
         "docs/AGID_AUTOMATION.json",
         "scripts/ci/agid-automation.py",
-        "tests/test_assurance_cycle.py"
+        "tests/test_assurance_cycle.py",
+        "scripts/ci/verify-technical-rc.py",
+        "tests/test_verify_technical_rc.py"
       ],
       "review": null
     },
@@ -1625,7 +1646,9 @@
         "scripts/ci/signed-candidate-packages.py",
         "tests/test_assurance_cycle.py",
         "docs/AGID_AUTOMATION.json",
-        "scripts/ci/cephfs-kind-real-r182.sh"
+        "scripts/ci/cephfs-kind-real-r182.sh",
+        "scripts/ci/verify-technical-rc.py",
+        "tests/test_verify_technical_rc.py"
       ],
       "review": null
     },

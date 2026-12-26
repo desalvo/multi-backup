@@ -78,7 +78,8 @@
       "checks": [
         "py:locked_component_inventory",
         "py:python_wheel_inventory",
-        "py:platform_artifacts_r217"
+        "py:platform_artifacts_r217",
+        "py:verify_technical_rc"
       ]
     },
     "B-01": {
@@ -94,7 +95,8 @@
       "checks": [
         "core:archive::tests::traversal_and_links_have_no_safe_member_path",
         "core:cloud_drive::tests::rejects_traversal_unknown_backend_and_unsafe_names",
-        "py:libvirt_xml_security"
+        "py:libvirt_xml_security",
+        "py:ha_proxmox_vm"
       ]
     },
     "B-02": {
@@ -125,7 +127,8 @@
       "review_it": "Verificare permessi e durata dei token. Controllare che il profilo pubblico GitHub non trasferisca il token ai processi Git e LFS né ai log.",
       "checks": [
         "server:oidc::tests::client_secret_refuses_unsafe_permissions_symlinks_and_hardlinks",
-        "server:monitoring::tests::tls_private_key_must_be_regular_and_owner_only"
+        "server:monitoring::tests::tls_private_key_must_be_regular_and_owner_only",
+        "github:github_native::public_tests::public_git_and_lfs_inherit_no_authority"
       ]
     },
     "B-04": {
@@ -191,7 +194,8 @@
       "checks": [
         "core:dynamic_task::receipt_tests::bounded_object_only",
         "core:execution_policy::tests::deny_invalid_resource_limits",
-        "core:chunk_store::tests::codecs_roundtrip_and_decompression_limits"
+        "core:chunk_store::tests::codecs_roundtrip_and_decompression_limits",
+        "core:operation_timeout::tests::silent_child_does_not_block_independent_parallel_operation"
       ]
     },
     "B-08": {
@@ -209,7 +213,14 @@
         "core:afs_volume::tests::restore_only_creates_explicit_new_volume_with_no_overwrite",
         "server:agent_api::atomic_publish_tests::existing_destination_is_never_replaced",
         "core:cluster_vault::storage::tests::persisted_ciphertext_recovery_and_immutable_epoch",
-        "core:archive::tests::restore_never_replaces_concurrent_directory"
+        "core:archive::tests::restore_never_replaces_concurrent_directory",
+        "py:technical_candidate",
+        "core:dropbox_client::recovery_tests::pinned_ciphertext_recovery_rejects_bad_revision_hash_and_overwrite",
+        "fc:fc_snapshot::raw_restore_tests::raw_writer_refuses_nonblank_and_roundtrips_authenticated_chunks",
+        "fc:offline_roundtrip::fc_offline_image_recovery_is_create_only_and_key_bound",
+        "iscsi:fc_snapshot::raw_restore_tests::raw_writer_refuses_nonblank_and_roundtrips_authenticated_chunks",
+        "lvm:fc_snapshot::raw_restore_tests::raw_writer_refuses_nonblank_and_roundtrips_authenticated_chunks",
+        "nvmeof:fc_snapshot::raw_restore_tests::raw_writer_refuses_nonblank_and_roundtrips_authenticated_chunks"
       ]
     },
     "C-01": {

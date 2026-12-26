@@ -133,3 +133,18 @@ class TechnicalTrial(unittest.TestCase):
         roles["one"]["eligible"].append(roles["one"]["excluded_preview"].pop())
         with self.assertRaises(ValueError):
             trial["check_policy"](roles, gate)
+
+    def test_recovery_requires_same_binary_on_x86_64(self):
+        names = trial["script"]("provider-recovery")["plan"]()
+        rows = [dict(id=name, module_sha256=f"{i:064x}") for i, name in enumerate(names, 1)]
+        tested = [dict(r, arch="x86_64") for r in rows] + [
+            dict(id=r["id"], module_sha256="b" * 64, arch="aarch64") for r in rows]
+        check = trial["match_recovery_modules"]
+        self.assertEqual(check({"completed": rows}, {"providers": tested}), 21)
+        for wrong in (rows[1:], rows + [rows[0]], rows[1:] + [rows[1]],
+                      [dict(rows[0], module_sha256="b" * 64), *rows[1:]]):
+            with self.assertRaises(ValueError):
+                check({"completed": wrong}, {"providers": tested})
+        for wrong in (tested[1:], tested + [tested[0]], tested[1:] + [tested[1]]):
+            with self.assertRaises(ValueError):
+                check({"completed": rows}, {"providers": wrong})
