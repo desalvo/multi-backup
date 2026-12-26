@@ -21,6 +21,8 @@ on:
       - 'scripts/ci/summarize-rust-audit.py'
       - 'tests/test_security_audit_summary.py'
       - 'scripts/ci/audit-python.sh'
+      - 'scripts/ci/ha-three-vm-proxmox.py'
+      - 'tests/test_ha_proxmox_vm.py'
       - 'scripts/ci/summarize-pip-audit.py'
       - 'tests/test_pip_audit_summary.py'
       - 'scripts/ci/summarize-bandit-audit.py'

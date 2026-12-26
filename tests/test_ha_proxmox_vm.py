@@ -15,6 +15,29 @@ lab = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(lab)
 
 
+class WitnessBinding(unittest.TestCase):
+    def test_only_bounded_parameters_on_stdin(self):
+        token = uuid.uuid4().hex
+        with patch.object(lab, "ssh") as ssh:
+            for query in (lab.WITNESS_INSERT, lab.WITNESS_COUNT):
+                lab.sql({}, query, token)
+                _, command, data = ssh.call_args.args
+                self.assertNotIn(token, command)
+                self.assertEqual(data.count(token), 1)
+                self.assertTrue(data.startswith("\\set witness " + token + "\n"))
+                self.assertIn(":'witness'", data)
+                self.assertTrue(data.endswith(query + ";\n"))
+
+    def test_rejects_malformed_witness_and_unknown_query_before_ssh(self):
+        with patch.object(lab, "ssh") as ssh:
+            for token in (None, "0" * 31, "a" * 33, "b" * 32 + "\n", "'"):
+                with self.assertRaises(RuntimeError):
+                    lab.sql({}, lab.WITNESS_INSERT, token)
+            with self.assertRaises(RuntimeError):
+                lab.sql({}, "unexpected", uuid.uuid4().hex)
+            ssh.assert_not_called()
+
+
 def fixture():
     return {
         "api": "pve.invalid",
@@ -99,11 +122,11 @@ class Drill(unittest.TestCase):
     def test_new_data_must_reach_returning_guest(self):
         writes = []
 
-        def readback(vm, query):
+        def readback(vm, query, nonce):
             if query.startswith("INSERT"):
-                writes.append(query)
+                writes.append(nonce)
             elif (
-                len(writes) == 2 and vm is self.old and query.split("'")[1] in writes[1]
+                len(writes) == 2 and vm is self.old and nonce == writes[1]
             ):
                 return "0"
             return "1"

@@ -1,3 +1,11 @@
+## r605 — Unsigned candidate / Candidata non firmata
+
+r605 binds Proxmox witnesses through psql, aligns desktop OpenAFS expectations and exercises signed, public-only GitHub mirrors with identity and visibility checks, anonymous Git/LFS and encrypted offline recovery.
+
+La r605 parametrizza le query Proxmox, allinea i test OpenAFS sul desktop e collauda i mirror GitHub pubblici firmati con controllo di identità e visibilità, Git e LFS anonimi e recupero locale cifrato.
+
+[EN / IT](RC_CYCLE_R604.md)
+
 ## r604 — Unsigned candidate / Candidata non firmata
 
 r604 restores the unsigned integrated gate on the authorized development branch, verifies installer receipts separately, requires signed POSIX and AFS checks and exercises interruption of retained uploads. Stale AFS readiness is withdrawn.

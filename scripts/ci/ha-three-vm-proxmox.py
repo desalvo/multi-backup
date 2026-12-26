@@ -200,11 +200,25 @@ def ssh(vm, command, stdin=""):
     return result.stdout.strip()
 
 
-def sql(vm, query):
+WITNESS_INSERT = "INSERT INTO public.mb_vm_witness(id) VALUES (:'witness')"
+WITNESS_COUNT = "SELECT count(*) FROM public.mb_vm_witness WHERE id=:'witness'"
+
+
+def sql(vm, query, witness=None):
+    binding = ""
+    if query in (WITNESS_INSERT, WITNESS_COUNT):
+        require(
+            isinstance(witness, str) and re.fullmatch(r"[a-f0-9]{32}", witness),
+            "Invalid witness identifier",
+        )
+        # psql quotes :'witness' as a literal. Keep identifiers off the command line.
+        binding = "\\set witness " + witness + "\n"
+    else:
+        require(query == ROLES and witness is None, "Unexpected probe")
     return ssh(
         vm,
         "psql -XAtq -h /var/run/postgresql -p 5432 -d postgres -v ON_ERROR_STOP=1",
-        "SET statement_timeout='10s';\n" + query + ";\n",
+        binding + "SET statement_timeout='10s';\n" + query + ";\n",
     )
 
 
@@ -276,14 +290,13 @@ def drill(api, vms, scope, execute=None, manual=False):
 
     def witness(writer, targets):
         nonce = uuid.uuid4().hex
-        query = f"SELECT count(*) FROM public.mb_vm_witness WHERE id='{nonce}'"
-        sql(writer, f"INSERT INTO public.mb_vm_witness(id) VALUES ('{nonce}')")
+        sql(writer, WITNESS_INSERT, nonce)
         wait(
             "witness on active guests",
-            lambda: all(sql(v, query) == "1" for v in targets),
+            lambda: all(sql(v, WITNESS_COUNT, nonce) == "1" for v in targets),
             60,
         )
-        return query
+        return nonce
 
     check = witness(old, vms)
     require(snapshot(api, vms, scope) == before, "Cluster changed before stop")
@@ -299,7 +312,7 @@ def drill(api, vms, scope, execute=None, manual=False):
     def elected():
         require(api.state(old) == "stopped", "Unexpected old primary restart")
         pair = snapshot(api, peers, scope)
-        if not pair or not all(sql(v, check) == "1" for v in peers):
+        if not pair or not all(sql(v, WITNESS_COUNT, check) == "1" for v in peers):
             return None
         require(
             all(pair[k][1:] == before[k][1:] for k in pair), "Unexpected peer reboot"
@@ -329,7 +342,11 @@ def drill(api, vms, scope, execute=None, manual=False):
                 and (boot != before[key][2]) == (key == leader),
                 "Machine or boot evidence inconsistent",
             )
-        return all(sql(v, query) == "1" for query in (check, second) for v in vms)
+        return all(
+            sql(v, WITNESS_COUNT, nonce) == "1"
+            for nonce in (check, second)
+            for v in vms
+        )
 
     wait("old primary rejoining as replica", recovered, 300)
     print("PASS VM-only failover, witness and replica recovery")

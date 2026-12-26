@@ -200,8 +200,14 @@
   {
     "id": "MB-07",
     "status": "in_progress",
-    "title": "Review both exact-source workflows and the four native installer receipts. Preserve every negative result. Do not publish, bypass independent review or promote preview roles.",
+    "title": "Verify signed public recovery and the security rescan, finish the native receipt review and retest failed integrated labs. Retain the independent security review and signed provider qualification requirements.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/a50868936262778f8422e997eaba4c1e1298b70d",
+      "https://github.com/desalvo/multi-backup/actions/runs/51880638973",
+      "https://github.com/desalvo/multi-backup/actions/runs/51880638994",
+      "https://github.com/desalvo/multi-backup/actions/runs/51880639210",
+      "https://github.com/desalvo/multi-backup/actions/runs/51880639040",
+      "docs/RC_CYCLE_R604.md",
       "https://github.com/desalvo/multi-backup/commit/0070f7449ec51fe64af23f854d622d6d150a6d3d",
       "https://github.com/desalvo/multi-backup/actions/runs/51469157475",
       "https://github.com/desalvo/multi-backup/actions/runs/51467729949",

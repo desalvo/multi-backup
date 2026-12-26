@@ -1,8 +1,9 @@
 name: Multi Backup - genuine GitHub read-only repository/LFS encrypted source acceptance
 on:
   push:
-    branches: ["feature/rc-provider-completion"]
+    branches: ["feature/rc-provider-completion","feature/r423-independent-virtual-storage"]
     paths:
+      - "rust/plugins/github/**"
       - "rust/src/github_client.rs"
       - "rust/src/bin/multi-backup-native.rs"
       - "scripts/ci/github-real-repo-source-r207.sh"
@@ -34,7 +35,9 @@ jobs:
       - name: Compile exact commit of real Rust native B-In
         run: |
           cargo test --locked --manifest-path rust/Cargo.toml --lib github_client
-          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+          cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-github
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo build --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-github
       - name: Exercise GitHub provider and independent Git object restore
         env:
           GH_TOKEN: ${{ github.token }}
@@ -42,5 +45,5 @@ jobs:
       - name: Record certification scope
         if: success()
         run: |
-          echo "PASS actual authenticated GitHub API plus Git mirror (LFS command, no nonempty LFS qualification), two encrypted Rust archives, full git fsck and create-only offline age restore." >> "$GITHUB_STEP_SUMMARY"
+          echo "PASS signed public-only B-In, authenticated GitHub API plus Git mirror (LFS command, no nonempty LFS qualification), two encrypted Rust archives, full git fsck and create-only offline age restore." >> "$GITHUB_STEP_SUMMARY"
           echo "NOT CERTIFIED all-account organization settings, full CI artifact history, GitHub remote repository provisioning or private org OAuth scopes." >> "$GITHUB_STEP_SUMMARY"

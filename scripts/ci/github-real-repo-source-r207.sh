@@ -14,15 +14,38 @@ W=$(mktemp -d /tmp/mb-github-source.XXXXXXXX)
 trap 'rm -rf -- "$W"' EXIT
 age-keygen -o "$W/agekey" >/dev/null 2>&1
 RECIPIENT=$(age-keygen -y "$W/agekey")
-gh api "/repos/$FIXTURE" --jq .full_name > "$W/remote-id"
-test "$(cat "$W/remote-id")" = "$FIXTURE"
-"$CLI" plugins github-repository-backup \
- --repository "$FIXTURE" --output-dir "$W/private" \
- --recipient "$RECIPIENT" --identity "$W/agekey" --json > "$W/receipt.json"
-jq -e '.provider=="github" and .verified and .encrypted and
- .remote_modified==false and .git_members>0 and .metadata_members>=2' "$W/receipt.json"
-ARCHIVE=$(jq -r .git_archive "$W/receipt.json")
-META=$(jq -r .metadata_archive "$W/receipt.json")
+gh api "/repos/$FIXTURE" | jq -c '[.id,.owner.id,.full_name,.private,.visibility]' > "$W/remote-id"
+jq -e '.==[1296269,583231,"octocat/Hello-World",false,"public"]' "$W/remote-id" >/dev/null
+printf '%s' "$GH_TOKEN" > "$W/token"
+unset GH_TOKEN
+source scripts/ci/signed-task-fixture.sh
+MB_TASK_ID=github
+MB_TASK_HOST=$(realpath rust/target/debug/multi-backup-plugin-host)
+MB_TASK_ROOT="$W/signed"
+mkdir -m 700 "$MB_TASK_ROOT"
+mb_sign_fixture github rust/target/debug/libmulti_backup_plugin_github.so "$MB_TASK_ROOT" '["b-in"]'
+jq -n --arg token "$W/token" --arg repo "$FIXTURE" \
+ '{token_file:$token,repository:$repo,repository_id:1296269,owner_id:583231}' > "$W/config"
+jq -n --arg c "$W/config" '{provider:"github",access:"public-backup-read",config:$c}' > "$W/profile"
+payload=$(jq -n --arg p "$W/profile" --arg k "$W/agekey" --arg r "$RECIPIENT" \
+ --arg d "$W/private" --arg repo "$FIXTURE" \
+ '{operation:"github-public-backup-v1",profile:$p,output:$d,identity:$k,recipient:$r,repository:$repo,repository_id:1296269}')
+for invalid in '.repository_id=1' 'del(.operation)' '.repository="octocat/other"';do
+ if mb_task b-in "$(jq "$invalid" <<< "$payload")" >/dev/null 2>&1;then
+  echo 'FAIL public source accepted the wrong scope' >&2;exit 1
+ fi
+ test ! -e "$W/private"
+done
+mb_task b-in "$payload" > "$W/receipt.json"
+jq -e '.plugin=="github" and .direction=="b-in" and .operation=="github-public-backup-v1" and
+ .repository_id==1296269 and .verified and .encrypted and .remote_modified==false and
+ .git_members>0 and .metadata_members>=2 and (.fingerprint_sha256|test("^[0-9a-f]{64}$"))' "$W/receipt.json"
+hash=$(jq -er .fingerprint_sha256 "$W/receipt.json")
+ARCHIVE="$W/private/repositories/$FIXTURE/native-snapshots/$hash.tar.gz.age"
+shopt -s nullglob
+metadata=("$W/private/metadata/repositories/$FIXTURE/$hash"-*-metadata.tar.gz.age)
+test "${#metadata[@]}" = 1
+META=${metadata[0]}
 test -s "$ARCHIVE" && test -s "$META"
 test -s "$ARCHIVE.sha256" && test -s "$META.sha256"
 "$CLI" plugins github-repository-restore-offline \
@@ -54,13 +77,13 @@ if "$CLI" plugins github-repository-restore-offline \
  echo 'FAIL GitHub encrypted archive accepted unrelated age key' >&2;exit 1
 fi
 test ! -e "$W/unauthorized"
-# A second identical snapshot must reuse its immutable encrypted hash ID.
-"$CLI" plugins github-repository-backup \
- --repository "$FIXTURE" --output-dir "$W/private" \
- --recipient "$RECIPIENT" --identity "$W/agekey" --json > "$W/second.json"
-test "$(jq -r .fingerprint_sha256 "$W/receipt.json")" = \
-     "$(jq -r .fingerprint_sha256 "$W/second.json")"
-test "$(jq -r .git_archive "$W/receipt.json")" = \
-     "$(jq -r .git_archive "$W/second.json")"
+# Signed publication is create-only. Check reuse inside the provider separately.
+if mb_task b-in "$payload" >/dev/null 2>&1;then
+ echo 'FAIL signed backup replaced an existing snapshot' >&2;exit 1
+fi
+MB_PUBLIC_LAB="$W" MB_RECIPIENT="$RECIPIENT" cargo test --locked --offline \
+ --manifest-path rust/Cargo.toml -p multi-backup-plugin-github \
+ github_native::public_tests::public_reuse -- --ignored --exact > "$W/reuse.log"
+grep -q 'test result: ok. 1 passed' "$W/reuse.log"
 echo 'PASS actual GitHub remote API and git --mirror (LFS command executed; this public fixture does not establish nonempty LFS coverage), encrypted full Git and metadata B-In, offline new mirror fsck, age/overwrite negative tests'
 echo 'NOT CERTIFIED all-account settings, organization policy/secrets, full historical Actions artifacts or create-new remote GitHub repo'

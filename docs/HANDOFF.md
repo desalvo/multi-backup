@@ -2207,3 +2207,17 @@ r603 documentation passed. The r601 ARM Mac job was cancelled before execution. 
 Review both exact-source workflows and the four native installer receipts. Preserve every negative result. Do not publish, bypass independent review or promote preview roles.
 
 Evidence / Evidenze · [0070f7449ec51fe64af23f854d622d6d150a6d3d](https://github.com/desalvo/multi-backup/commit/0070f7449ec51fe64af23f854d622d6d150a6d3d) · [51469157475](https://github.com/desalvo/multi-backup/actions/runs/51469157475) · [51467729949](https://github.com/desalvo/multi-backup/actions/runs/51467729949) · [51468023051](https://github.com/desalvo/multi-backup/actions/runs/51468023051)
+
+## r605 — Unsigned candidate / Candidata non firmata
+
+r605 binds Proxmox witnesses through psql, aligns desktop OpenAFS expectations and exercises signed, public-only GitHub mirrors with identity and visibility checks, anonymous Git/LFS and encrypted offline recovery.
+
+La r605 parametrizza le query Proxmox, allinea i test OpenAFS sul desktop e collauda i mirror GitHub pubblici firmati con controllo di identità e visibilità, Git e LFS anonimi e recupero locale cifrato.
+
+[EN / IT](RC_CYCLE_R604.md)
+
+r604 portability passed on all six native runners. The initial integrated and production runs reported a retired GitHub command, the obsolete desktop expectation and two Bandit findings. The scoped Pillow acceptance worked. Local r605 passed 20 VM, 27 desktop and 9 GitHub module tests. Hosted public recovery and aggregate gates still require verification.
+
+Verify signed public recovery and the security rescan, finish the native receipt review and retest failed integrated labs. Retain the independent security review and signed provider qualification requirements.
+
+Evidence / Evidenze · [a50868936262778f8422e997eaba4c1e1298b70d](https://github.com/desalvo/multi-backup/commit/a50868936262778f8422e997eaba4c1e1298b70d) · [51880638973](https://github.com/desalvo/multi-backup/actions/runs/51880638973) · [51880638994](https://github.com/desalvo/multi-backup/actions/runs/51880638994) · [51880639210](https://github.com/desalvo/multi-backup/actions/runs/51880639210) · [51880639040](https://github.com/desalvo/multi-backup/actions/runs/51880639040)

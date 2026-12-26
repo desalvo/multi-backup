@@ -16,6 +16,10 @@ mod linux{
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct GitImport{profile:PathBuf,output:PathBuf,identity:PathBuf,recipient:String,repository:String,repository_id:u64}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct PublicConfig{token_file:PathBuf,repository:String,repository_id:u64,owner_id:u64}
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
+    struct PublicImport{operation:String,profile:PathBuf,output:PathBuf,identity:PathBuf,recipient:String,repository:String,repository_id:u64}
+    #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct GitRestore{profile:PathBuf,archive:PathBuf,identity:PathBuf,source:String,target:String,confirm:String,archive_sha256:Option<String>}
     #[derive(Deserialize)]#[serde(deny_unknown_fields)]
     struct AccountImport{operation:String,profile:PathBuf,output:PathBuf,identity:PathBuf,recipient:String,resume:bool,max_runs:usize,confirm:String}
@@ -33,9 +37,35 @@ mod linux{
         disjoint(root,&[p,key,profile,&v.token_file])?;
         if v.user_id==0||v.token_file==key||v.token_file==p||v.token_file==profile{return Err("Separate GitHub authority required".into())}Ok(v)
     }
+    fn public_import(body:&[u8])->Result<Value>{
+        let r:PublicImport=serde_json::from_slice(body)?;
+        if r.operation!="github-public-backup-v1"{return Err("Expected public backup".into());}
+        c::parent(&r.output)?; c::absent(&r.output)?; secret(&r.identity)?;
+        let p=profile("github",&r.profile,"public-backup-read",&[&r.identity,&r.output])?;
+        let g:PublicConfig=c::profile(&p)?;
+        if g.repository!=r.repository || g.repository_id!=r.repository_id ||
+            g.token_file==p || g.token_file==r.profile || g.token_file==r.identity{
+            return Err("Public repository grant mismatch".into());
+        }
+        secret(&g.token_file)?;
+        disjoint(&r.output,&[&p,&r.profile,&r.identity,&g.token_file])?;
+        let b=publish_new(&r.output,|stage|{
+            fs::DirBuilder::new().mode(0o700).create(stage)?;
+            github_native::backup_public_scoped(&stage.canonicalize()?,&r.recipient,&r.identity,
+                &r.repository,r.repository_id,g.owner_id,&g.token_file)
+        })?;
+        Ok(json!({"plugin":"github","direction":"b-in","operation":r.operation,
+            "encrypted":true,"verified":b["verified"],"repository_id":r.repository_id,
+            "git_members":b["git_members"],"metadata_members":b["metadata_members"],
+            "fingerprint_sha256":b["fingerprint_sha256"],"remote_modified":false}))
+    }
     pub fn run(id:&str,role:u32,body:&[u8])->Result<Value>{
         let envelope:Value=serde_json::from_slice(body)?;
         if envelope["operation"]=="github-account-backup-v1"{if id!="github"||role!=1{return Err("GitHub account backup requires B-In".into());}return account_import(body);}
+        if envelope["operation"]=="github-public-backup-v1"{
+            if id!="github" || role!=1{return Err("Public backup requires GitHub B-In".into());}
+            return public_import(body);
+        }
         match (id,role){
             ("github",1)=>{
                 let r:GitImport=serde_json::from_slice(body)?;

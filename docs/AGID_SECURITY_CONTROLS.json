@@ -119,7 +119,13 @@
         ".github/workflows/rc-qualification.yml",
         ".github/workflows/rc-preflight-r218.yml",
         "tests/test_candidate_cycle.py",
-        "docs/RC_CYCLE_R604.md"
+        "docs/RC_CYCLE_R604.md",
+        ".github/workflows/github-real-source-r207.yml",
+        "scripts/ci/github-real-repo-source-r207.sh",
+        "rust/plugins/github/src/github_native.rs",
+        "rust/plugins/github/src/adapter.rs",
+        "scripts/ci/ha-three-vm-proxmox.py",
+        "tests/test_ha_proxmox_vm.py"
       ],
       "review": null
     },
@@ -233,7 +239,11 @@
         ".github/workflows/rc-qualification.yml",
         ".github/workflows/rc-preflight-r218.yml",
         "tests/test_candidate_cycle.py",
-        "docs/RC_CYCLE_R604.md"
+        "docs/RC_CYCLE_R604.md",
+        ".github/workflows/github-real-source-r207.yml",
+        "scripts/ci/github-real-repo-source-r207.sh",
+        "rust/plugins/github/src/github_native.rs",
+        "rust/plugins/github/src/adapter.rs"
       ],
       "review": null
     },
@@ -991,7 +1001,11 @@
         ".github/workflows/rc-qualification.yml",
         ".github/workflows/rc-preflight-r218.yml",
         "tests/test_candidate_cycle.py",
-        "docs/RC_CYCLE_R604.md"
+        "docs/RC_CYCLE_R604.md",
+        ".github/workflows/github-real-source-r207.yml",
+        "scripts/ci/github-real-repo-source-r207.sh",
+        "rust/plugins/github/src/github_native.rs",
+        "rust/plugins/github/src/adapter.rs"
       ],
       "review": null
     },
@@ -1120,7 +1134,11 @@
         ".github/workflows/rc-qualification.yml",
         ".github/workflows/rc-preflight-r218.yml",
         "tests/test_candidate_cycle.py",
-        "docs/RC_CYCLE_R604.md"
+        "docs/RC_CYCLE_R604.md",
+        ".github/workflows/github-real-source-r207.yml",
+        "scripts/ci/github-real-repo-source-r207.sh",
+        "rust/plugins/github/src/github_native.rs",
+        "rust/plugins/github/src/adapter.rs"
       ],
       "review": null
     },
@@ -1161,7 +1179,11 @@
         ".github/workflows/rc-preflight-r218.yml",
         "tests/test_candidate_cycle.py",
         "rust/tests/retained_copy.rs",
-        "docs/RC_CYCLE_R604.md"
+        "docs/RC_CYCLE_R604.md",
+        ".github/workflows/github-real-source-r207.yml",
+        "scripts/ci/github-real-repo-source-r207.sh",
+        "rust/plugins/github/src/github_native.rs",
+        "rust/plugins/github/src/adapter.rs"
       ],
       "review": null
     },
@@ -1384,7 +1406,11 @@
         ".github/workflows/rc-qualification.yml",
         ".github/workflows/rc-preflight-r218.yml",
         "tests/test_candidate_cycle.py",
-        "docs/RC_CYCLE_R604.md"
+        "docs/RC_CYCLE_R604.md",
+        ".github/workflows/github-real-source-r207.yml",
+        "scripts/ci/github-real-repo-source-r207.sh",
+        "rust/plugins/github/src/github_native.rs",
+        "rust/plugins/github/src/adapter.rs"
       ],
       "review": null
     },

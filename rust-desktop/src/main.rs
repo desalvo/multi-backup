@@ -2694,13 +2694,16 @@ mod provider_gui_tests{
             matches!(p.backup_input,plugins::Stage::Ready) ||
             matches!(p.backup_output,plugins::Stage::Ready)).collect::<Vec<_>>();
         assert_eq!(ready.iter().map(|p|p.id).collect::<Vec<_>>(),
-            vec!["github","posix","s3","webdav","nfs","smb","cephfs","glusterfs","lustre","hdfs","afs","alfresco","owncloud","nextcloud","rbd",
+            vec!["github","posix","s3","webdav","nfs","smb","cephfs","glusterfs","lustre","hdfs","alfresco","owncloud","nextcloud","rbd",
                  "iscsi","lvm","nvmeof","pbs","kubernetes","vmware","mysql","postgresql","oracle","ssh","sshfs","mail-server","tape-library","anti-ransomware-vault"]);
         assert!(ready.iter().all(|p|p.ready_scope.is_some()),
             "Every visible Ready label must reveal the exact supported scope");
         assert!(plugins::CATALOG.iter().filter(|p|p.ready_scope.is_none())
             .all(|p|p.backup_input!=plugins::Stage::Ready &&
                      p.backup_output!=plugins::Stage::Ready));
+        let afs=plugins::find("afs").unwrap();
+        assert!(afs.ready_scope.is_none());
+        assert!([afs.backup_input,afs.backup_output,afs.restore_input,afs.restore_output].iter().all(|role|*role==plugins::Stage::Preview));
         // READY is identified by stable plugin ID, never display/catalog index.
         assert!(plugins::find("posix").unwrap().ready_scope.unwrap().contains("content_only"));
         assert!(plugins::find("postgresql").unwrap().ready_scope.unwrap().contains("single_database"));

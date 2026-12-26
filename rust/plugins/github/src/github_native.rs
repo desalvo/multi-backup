@@ -7,16 +7,20 @@ use std::{fs::{self,File},io::{Read,Write},path::{Path,PathBuf},process::{Comman
 use tempfile::TempDir;
 use zeroize::Zeroizing;
 type GithubResult<T>=Result<T,Box<dyn std::error::Error+Send+Sync>>;
-struct ScopedAuth{token:Zeroizing<String>,home:PathBuf}
+struct ScopedAuth{token:Zeroizing<String>,home:PathBuf,public_only:bool}
 thread_local!{static SCOPED_AUTH:RefCell<Option<ScopedAuth>>=const{RefCell::new(None)};}
 fn scoped()->bool{SCOPED_AUTH.with(|s|s.borrow().is_some())}
 fn with_scoped_auth<T>(token_file:&Path,operation:impl FnOnce()->GithubResult<T>)->GithubResult<T>{
+    scoped_session(token_file,false,operation)
+}
+
+fn scoped_session<T>(token_file:&Path,public_only:bool,operation:impl FnOnce()->GithubResult<T>)->GithubResult<T>{
     if scoped(){return Err(err("Nested GitHub credential scope denied"))}
     let raw=Zeroizing::new(multi_backup_core::protected_config::read_owner_only(token_file,16384)?);
     let token=std::str::from_utf8(&raw)?.trim();
     if token.len()<16||token.len()>16000||!token.bytes().all(|b|b.is_ascii_graphic()){return Err(err("Invalid scoped GitHub token"))}
     let home=TempDir::new()?;
-    SCOPED_AUTH.with(|s|*s.borrow_mut()=Some(ScopedAuth{token:Zeroizing::new(token.to_owned()),home:home.path().to_owned()}));
+    SCOPED_AUTH.with(|s|*s.borrow_mut()=Some(ScopedAuth{token:Zeroizing::new(token.to_owned()),home:home.path().to_owned(),public_only}));
     struct Reset;
     impl Drop for Reset{fn drop(&mut self){SCOPED_AUTH.with(|s|{s.borrow_mut().take();});}}
     let _reset=Reset;operation()
@@ -30,9 +34,12 @@ fn scoped_command(program:&str)->GithubResult<Command>{
         let mut c=Command::new(bin);
         c.env_clear().env("PATH","/usr/bin:/bin").env("LC_ALL","C").env("HOME",&auth.home)
          .env("GH_CONFIG_DIR",&auth.home).env("GH_HOST","github.com").env("GH_PROMPT_DISABLED","1")
-         .env("GH_TOKEN",auth.token.as_str()).env("GIT_CONFIG_NOSYSTEM","1").env("GIT_CONFIG_GLOBAL","/dev/null")
+         .env("GIT_CONFIG_NOSYSTEM","1").env("GIT_CONFIG_GLOBAL","/dev/null")
          .env("GIT_TERMINAL_PROMPT","0").env("GIT_NO_REPLACE_OBJECTS","1")
          .env("GIT_LFS_SKIP_SMUDGE","1").env("GIT_ALLOW_PROTOCOL","https:file");
+        // The metadata token never reaches git, its credential helper or LFS
+        // in public-only mode. Private mirrors keep their existing GitHub scope.
+        if program=="gh"||!auth.public_only{c.env("GH_TOKEN",auth.token.as_str());}
         Ok(c)
     })
 }
@@ -45,9 +52,34 @@ pub fn backup_single_scoped(output:&Path,recipient:&str,identity:&Path,slug:&str
         if me["id"].as_u64()!=Some(user_id){return Err(err("GitHub backup principal mismatch"))}
         let before=recovery_gh("GET",&format!("/repos/{slug}"),None)?;
         if before["id"].as_u64()!=Some(repo_id)||before["full_name"].as_str()!=Some(slug){return Err(err("GitHub repository identity mismatch"))}
-        let r=backup_single_repository(output,recipient,identity,slug)?;
+        let r=backup_single_repository(output,recipient,identity,slug,repo_id,None)?;
         let after=recovery_gh("GET",&format!("/repos/{slug}"),None)?;
         if after["id"].as_u64()!=Some(repo_id)||after["full_name"].as_str()!=Some(slug){return Err(err("GitHub source changed during backup"))}
+        Ok(r)
+    })
+}
+
+fn check_source(remote:&Value, slug:&str, repo_id:u64, public_owner:Option<u64>)->GithubResult<()>{
+    if repo_id==0 || remote["id"].as_u64()!=Some(repo_id) || remote["full_name"].as_str()!=Some(slug){
+        return Err(err("GitHub repository identity mismatch"));
+    }
+    if let Some(owner)=public_owner{
+        if owner==0 || remote["owner"]["id"].as_u64()!=Some(owner) ||
+           remote["private"].as_bool()!=Some(false) || remote["visibility"].as_str()!=Some("public"){
+            return Err(err("Expected pinned public GitHub repository"));
+        }
+    }
+    Ok(())
+}
+
+// Installation tokens cannot attest to a personal /user identity. A separate
+// public-only grant binds the owner, repository ID and name. No account access.
+pub fn backup_public_scoped(output:&Path,recipient:&str,identity:&Path,slug:&str,repo_id:u64,owner:u64,token:&Path)->GithubResult<Value>{
+    safe_slug(slug)?;
+    if repo_id==0||owner==0{return Err(err("Public GitHub pins required"))}
+    scoped_session(token,true,||{
+        let r=backup_single_repository(output,recipient,identity,slug,repo_id,Some(owner))?;
+        check_source(&api(&format!("/repos/{slug}"))?,slug,repo_id,Some(owner))?;
         Ok(r)
     })
 }
@@ -401,7 +433,7 @@ fn fingerprint(mirror: &Path) -> GithubResult<String> {
 }
 
 fn backup_single_repository(output:&Path,recipient:&str,identity:&Path,
-                                slug:&str)->GithubResult<Value>{
+                                slug:&str,repo_id:u64,public_owner:Option<u64>)->GithubResult<Value>{
     safe_slug(slug)?;
     if !multi_backup_core::age_format::recipient_with_legacy(recipient,recipient.starts_with("age1")&&recipient.len()>=24){
         return Err(err("Scoped GitHub backup requires a public age recipient"));
@@ -414,9 +446,7 @@ fn backup_single_repository(output:&Path,recipient:&str,identity:&Path,
     let mirror=git_root.join(format!("{repository_name}.git"));
     // Read-only authenticated GitHub API and Git mirror; no repo mutation.
     let remote=api(&format!("/repos/{slug}"))?;
-    if remote["full_name"].as_str()!=Some(slug){
-        return Err(err("Authenticated GitHub repository identity mismatch"));
-    }
+    check_source(&remote,slug,repo_id,public_owner)?;
     checked_clone(slug,&mirror)?;
     let hash=fingerprint(&mirror)?;
     let target=output.join("repositories").join(slug).join("native-snapshots");
@@ -462,8 +492,11 @@ fn backup_single_repository(output:&Path,recipient:&str,identity:&Path,
 
 fn recovery_git(args:&[&str],cwd:&Path)->GithubResult<Vec<u8>>{
     let mut cmd=scoped_command("git")?;
-    cmd.args(["-c","credential.helper=","-c","credential.helper=!gh auth git-credential",
-            "-c","http.followRedirects=false","-c","core.hooksPath="])
+    cmd.args(["-c","credential.helper="]);
+    if SCOPED_AUTH.with(|s|s.borrow().as_ref().is_some_and(|a|!a.public_only)){
+        cmd.args(["-c","credential.helper=!gh auth git-credential"]);
+    }
+    cmd.args(["-c","http.followRedirects=false","-c","core.hooksPath="])
         .args(args).current_dir(cwd);
     scoped_capture(cmd,8*1024*1024)
 }
@@ -694,4 +727,60 @@ fn restore_single_remote(archive_path:&Path,identity:&Path,source:&str,target:&s
      Ok(())
    }).unwrap();
  }
+}
+
+#[cfg(test)]
+mod public_tests {
+    use super::*;
+
+    #[test]
+    fn public_source_requires_all_pins() {
+        let v = json!({"full_name":"a/b","id":9,"owner":{"id":4},"private":false,"visibility":"public"});
+        assert!(check_source(&v, "a/b", 9, Some(4)).is_ok());
+        assert!(check_source(&v, "a/B", 9, Some(4)).is_err());
+        assert!(check_source(&v, "a/b", 8, Some(4)).is_err());
+        assert!(check_source(&v, "a/b", 9, Some(5)).is_err());
+        for (field, value) in [("private",json!(true)), ("visibility",json!("internal")), ("owner",Value::Null), ("private",Value::Null)] {
+            let mut other = v.clone();
+            other[field] = value;
+            assert!(check_source(&other, "a/b", 9, Some(4)).is_err());
+        }
+    }
+
+    #[test]
+    fn public_git_and_lfs_inherit_no_authority() {
+        let dir = TempDir::new().unwrap();
+        let token = dir.path().join("token");
+        let mut f = File::create_new(&token).unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        f.set_permissions(fs::Permissions::from_mode(0o600)).unwrap();
+        f.write_all(&[b'x'; 24]).unwrap();
+        drop(f);
+        scoped_session(&token, true, || {
+            for program in ["gh","git"] {
+                let cmd = scoped_command(program)?;
+                assert_eq!(cmd.get_envs().any(|(k,v)| k=="GH_TOKEN" && v.is_some()), program=="gh");
+            }
+            Ok(())
+        }).unwrap();
+        assert!(scoped_command("gh").is_err());
+    }
+
+    // Only the genuine read-only lab invokes this test. Reuse an existing
+    // snapshot within one private store, never through an overwrite request.
+    #[test]
+    #[ignore = "requires hosted GitHub public fixture"]
+    fn public_reuse() {
+        let root = PathBuf::from(std::env::var("MB_PUBLIC_LAB").unwrap());
+        let target = root.join("reuse");
+        let read = || backup_public_scoped(&target, &std::env::var("MB_RECIPIENT").unwrap(),
+            &root.join("agekey"), "octocat/Hello-World", 1296269, 583231, &root.join("token")).unwrap();
+        let a = read();
+        let file = a["git_archive"].as_str().unwrap();
+        let original = fs::read(file).unwrap();
+        let b = read();
+        assert_eq!(a["fingerprint_sha256"], b["fingerprint_sha256"]);
+        assert_eq!(a["git_archive"], b["git_archive"]);
+        assert!(fs::read(file).unwrap()==original);
+    }
 }
