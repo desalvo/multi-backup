@@ -4,11 +4,11 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [a52cf42d10aa41360c3b2dc6c9cf78cd29379385](https://github.com/desalvo/multi-backup/commit/a52cf42d10aa41360c3b2dc6c9cf78cd29379385).
+Baseline source commit: [577fb1c9dae0121ea54b28e6f9350f9ee70a0b85](https://github.com/desalvo/multi-backup/commit/577fb1c9dae0121ea54b28e6f9350f9ee70a0b85).
 
-r614 fixes cluster login saturation, private audit descriptor handling and aggregate REST monitoring with compatible desktop readback. The 53 expansion records require new evidence for the changed server. GitHub cancelled the previous macOS ARM64 module job before assigning a runner. Repeat the six-target matrix with macOS 26 ARM64 and the same Intel, Linux and Windows architectures.
+r615 waits for Rook to create the RGW pod within the existing readiness deadline. The r614 module matrix passed all 14 jobs across six targets. Reconcile all source-bound records before trial assembly.
 
-r613 passed Windows native NTFS and Linux PG16 acceptance with 34 cases each. Its documentation and module verification did not pass. Local r614 tests passed 67 server unit cases, 15 PostgreSQL acceptance cases with concurrent admission, and 27 desktop cases. Technical trial assembly and AgID automation follow after requalification. No production authorization.
+r614 reached the three-OSD Ceph quorum while the RGW pod was still absent. The r615 regression covers delayed creation, absent pods, API errors and failed readiness. All storage and restore checks remain mandatory.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
@@ -40,7 +40,7 @@ r613 passed Windows native NTFS and Linux PG16 acceptance with 34 cases each. It
 - **MB-01** (done) Native Windows and Linux PostgreSQL 16 acceptance passed 34 cases including 21 comparisons. Repeat at candidate SHA.
 - **MB-02** (blocked) Review the 18 source-bound AgID records independently after automated regressions. Recheck MB-58 on 2026-12-30 before the Pillow exception expires on 2027-01-06 UTC.
 - **MB-03** (done) Review and consolidate historical drafts. The parallel runtime was deliberately excluded and follow-up scope moved to MB-04.
-- **MB-04** (in_progress) Requalify all 53 expansion records for the new server and verify all native architecture jobs before the technical trial.
+- **MB-04** (in_progress) Verify RGW after the Rook readiness fix and reconcile all 53 expansion records with current source pins.
 - **MB-05** (done) Hosted cluster software acceptance passed on r602. See the five job links in the cluster verification record.
 - **MB-06** (blocked) Optional field verification only. Use three isolated Proxmox guests for the operator-led trial. Physical Redfish, three independent hosts and external fencing require separate evidence and authorization. No power action approved.
 - **MB-07** (in_progress) Build the owner-authorized unsigned technical candidate after all software gates. Preserve strict production checks and prevent publication.

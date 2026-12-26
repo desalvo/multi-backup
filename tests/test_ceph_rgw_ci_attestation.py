@@ -3,6 +3,7 @@ import importlib.util
 import os
 import pathlib
 import shutil
+import subprocess
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -34,6 +35,41 @@ def fixture(mons=3, up=3, hosts=3):
 
 
 class CephRealClusterAttestationTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("bash"), "requires Bash")
+    def test_rgw_creation_and_readiness_share_a_deadline(self):
+        script = (ROOT / "scripts/ci/ceph-rgw-kind-cluster.sh").read_text()
+        start = script.index("wait_for_rgw() {")
+        function = script[start:script.index("\n}\n", start) + 2]
+        harness = r"""
+set -eu
+delayed=0
+sleep() {
+  delayed=1
+  if [[ $mode == missing ]]; then SECONDS=10000; else SECONDS=200; fi
+}
+kubectl() {
+  if [[ $3 == get ]]; then
+    [[ $mode != api_error ]] || return 3
+    if (( delayed )); then echo pod/rgw; fi
+    return 0
+  fi
+  [[ $3 == wait && $4 == --for=condition=Ready && $delayed == 1 ]] || return 4
+  [[ $* =~ --timeout=([0-9]+)s && ${BASH_REMATCH[1]} -le 701 ]] || return 5
+  echo waiting
+  [[ $mode == ready ]]
+}
+mode=$1
+SECONDS=0
+wait_for_rgw
+"""
+        for mode in ("ready", "missing", "api_error", "unready"):
+            with self.subTest(mode=mode):
+                result = subprocess.run(
+                    ["bash", "-c", function + harness, "test", mode],
+                    capture_output=True, text=True, timeout=5)
+                self.assertEqual(result.returncode == 0, mode == "ready", result.stderr)
+                self.assertEqual("waiting" in result.stdout, mode in ("ready", "unready"))
+
     def test_three_mons_osds_hosts_pass(self):
         value = module.attest(*fixture())
         self.assertEqual(value["quorum"], 3)

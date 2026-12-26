@@ -2335,3 +2335,11 @@ r614 fixes cluster login saturation, private audit descriptor handling and aggre
 r613 passed Windows native NTFS and Linux PG16 acceptance with 34 cases each. Its documentation and module verification did not pass. Local r614 tests passed 67 server unit cases, 15 PostgreSQL acceptance cases with concurrent admission, and 27 desktop cases. Technical trial assembly and AgID automation follow after requalification. No production authorization.
 
 Il limite delle 100 sessioni è condiviso tramite PostgreSQL, le sessioni scadute vengono eliminate e i log Unix devono essere privati. Il desktop legge entrambi gli schemi REST. Verificare nuovamente tutti i moduli di espansione. Nessun avanzamento di stato sulla base di esecuzioni parziali.
+
+## r615 — Technical RC / RC tecnica
+
+r615 waits for Rook to create the RGW pod within the existing readiness deadline. The r614 module matrix passed all 14 jobs across six targets. Reconcile all source-bound records before trial assembly.
+
+r614 reached the three-OSD Ceph quorum while the RGW pod was still absent. The r615 regression covers delayed creation, absent pods, API errors and failed readiness. All storage and restore checks remain mandatory.
+
+L'attesa del gateway usa lo stesso limite di 900 secondi per creazione e disponibilità. La matrice dei moduli ha superato i 14 job. Ripetere le verifiche di storage e riconciliare le evidenze prima della RC tecnica.

@@ -129,8 +129,11 @@
   {
     "id": "MB-04",
     "status": "in_progress",
-    "title": "Requalify all 53 expansion records for the new server and verify all native architecture jobs before the technical trial.",
+    "title": "Verify RGW after the Rook readiness fix and reconcile all 53 expansion records with current source pins.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/actions/runs/51937764702",
+      "https://github.com/desalvo/multi-backup/actions/runs/51937764848",
+      "tests/test_ceph_rgw_ci_attestation.py",
       "https://github.com/desalvo/multi-backup/actions/runs/51933804060/job/160573446639",
       "https://github.com/desalvo/multi-backup/actions/runs/51933804126/job/160568634970",
       "https://github.com/desalvo/multi-backup/actions/runs/51933804393",

@@ -332,7 +332,24 @@ fi
 python3 "$ROOT/scripts/ci/ceph-assert-cluster.py" "$TEMP/ceph-status.json" "$TEMP/osd-tree.json"
 echo "PASS: three distinct virtual kind-worker Ceph OSD/CRUSH hosts (not physical fault domains)"
 
-kubectl -n rook-ceph wait --for=condition=Ready pod -l app=rook-ceph-rgw --timeout=900s
+# Rook can still be reconciling the object store after OSD quorum.
+# A selector with no matching pods makes kubectl wait fail immediately.
+wait_for_rgw() {
+  local deadline=$((SECONDS + 900)) pods remaining
+  while (( SECONDS < deadline )); do
+    pods=$(kubectl -n rook-ceph get pods -l app=rook-ceph-rgw -o name --request-timeout=15s) || return 1
+    if [[ -n "$pods" ]]; then
+      remaining=$((deadline - SECONDS))
+      (( remaining > 0 )) || break
+      kubectl -n rook-ceph wait --for=condition=Ready pod -l app=rook-ceph-rgw --timeout="${remaining}s" || return 1
+      return 0
+    fi
+    sleep 5
+  done
+  echo "::error::Timed out waiting for Rook to create the RGW pod" >&2
+  return 1
+}
+wait_for_rgw
 SECRET=rook-ceph-object-user-mb-ci-store-mb-ci-user
 for n in $(seq 1 60);do
   if kubectl -n rook-ceph get secret "$SECRET" >/dev/null 2>&1;then break;fi
