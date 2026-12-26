@@ -423,7 +423,11 @@
         "scripts/ci/agid-automation.py",
         "tests/test_assurance_cycle.py",
         "scripts/ci/verify-technical-rc.py",
-        "tests/test_verify_technical_rc.py"
+        "tests/test_verify_technical_rc.py",
+        "scripts/document_build_identity.py",
+        "tests/test_document_build_identity.py",
+        "scripts/ci/collect-operational-docs.py",
+        ".github/workflows/operational-documentation.yml"
       ],
       "review": null
     },

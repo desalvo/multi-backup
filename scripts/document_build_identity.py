@@ -13,16 +13,22 @@ NAVY=(20/255,45/255,66/255)
 def git(*args,root=ROOT):
     return subprocess.check_output(["git",*args],cwd=root,text=True).strip()
 
+def development_revision(status):
+    """Read the highest numbered build heading in the committed development log."""
+    heading = re.compile(r"^## (r[0-9]+)\b", re.MULTILINE)
+    if not heading.match(status):
+        raise ValueError("Missing canonical development build revision")
+    # Older checkpoints were prepended, while r613 through r619 were appended.
+    # Sorting strings would also put r99 ahead of r100.
+    return max(heading.findall(status), key=lambda revision: int(revision[1:]))
+
 def identity(sha=None,document_date=None,*,root=ROOT):
     head=git("rev-parse","HEAD",root=root)
     sha=sha or head
     if not re.fullmatch(r"[a-f0-9]{40}",sha) or sha!=head:
         raise ValueError("Documentation source must equal the checked-out full Git SHA")
     status=git("show",sha+":docs/DEVELOPMENT_STATUS.md",root=root)
-    match=re.match(r"## (r[0-9]+)\b",status)
-    if not match:
-        raise ValueError("Missing canonical development build revision")
-    revision=match.group(1)
+    revision=development_revision(status)
     core=tomllib.loads(git("show",sha+":rust/Cargo.toml",root=root))["package"]["version"]
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+",core):
         raise ValueError("Unexpected core version")

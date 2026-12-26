@@ -75,6 +75,13 @@
     "title": "Keep all 18 formal AgID reviews pending until independent source-bound approval. Recheck MB-58 on 2026-12-30 before expiry on 2027-01-06 UTC.",
     "status": "blocked",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/actions/runs/51959589823/attempts/3",
+      "https://github.com/desalvo/multi-backup/commit/8af07d3e677264f688bc502abec5c4a8dd1c7382",
+      "https://github.com/desalvo/multi-backup/actions/runs/52012406354",
+      "https://github.com/desalvo/multi-backup/actions/runs/52012406368",
+      "https://github.com/desalvo/multi-backup/actions/runs/52012406367",
+      "scripts/document_build_identity.py",
+      "tests/test_document_build_identity.py",
       "docs/RC_VERIFICATION_R619.md",
       "docs/AGID_AUTOMATION.json",
       "tests/test_assurance_cycle.py",

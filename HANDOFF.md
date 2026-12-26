@@ -4,15 +4,17 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [9f7906dd4161bdc401e4bc43c0b45281591e2ec6](https://github.com/desalvo/multi-backup/commit/9f7906dd4161bdc401e4bc43c0b45281591e2ec6).
+Baseline source commit: [8af07d3e677264f688bc502abec5c4a8dd1c7382](https://github.com/desalvo/multi-backup/commit/8af07d3e677264f688bc502abec5c4a8dd1c7382).
 
-The unsigned 0.1.0 technical RC is verified on r618 (9f7906dd4161). r619 adds offline ZIP verification, recovery module hash matching and 72 automated checks covering 170 tests. The installer sources and production requirements are unchanged. Keep 126 Preview roles excluded.
+r620 corrects the build revision on manuals and brochures. The unsigned 0.1.0 technical RC remains the verified r618 ZIP (9f7906dd4161). Use the r619 offline verifier or later with the matching role policy. All 126 Preview roles remain excluded.
 
-Integrated run 51959589852 attempt 2 passed all 27 mandatory software families, lifecycle and RAM checks. All seven package digests matched. The r618 control receipt covers 132 tests. The 170-test plan and 485 Python tests were run locally for r619. Production remains blocked by 18 pending independent approvals and zero production-qualified roles. Do not sign, publish or deploy.
+The r618 integrated run 51959589852 attempt 2 passed 27/27 software families, package lifecycle and RAM checks. Seven package hashes matched. Separate production run 51959589823 attempt 3 ended when GitHub cancelled the unassigned macOS ARM64 module job. Its production gate did not execute. The r619 hosted policy, AgID evidence and documentation jobs passed. Both manifests and all eight r619 PDF covers carried an outdated r612 label. Use regenerated r620 PDFs after checking the new run. The r619 plan passed 170 local tests. All 18 formal approvals and 284 production role qualifications remain outstanding.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
 ## Project records
+
+- [Verified unsigned r618 ZIP](https://github.com/desalvo/multi-backup/actions/runs/51959589852/artifacts/17937395043) · [Verification and digests](docs/RC_VERIFICATION_R619.md)
 
 - [docs/RC_VERIFICATION_R619.md](docs/RC_VERIFICATION_R619.md)
 

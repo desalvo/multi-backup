@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -9,6 +10,24 @@ m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 class Cover(unittest.TestCase):
     def setUp(self):
         self.info=m.identity()
+    def test_revision_tracks_current_committed_checkpoint(self):
+        events = m.git("show", "HEAD:.handoff/history.jsonl").splitlines()
+        checkpoint = json.loads(events[-1])["id"]
+        revision = checkpoint.rsplit("-", 1)[-1]
+        if revision.startswith("r") and revision[1:].isdigit():
+            self.assertEqual(self.info["revision"], revision)
+
+    def test_appended_build_and_numeric_order(self):
+        for log, expected in (
+            ("## r612 old\n## r611 prior\n## r619 appended\n", "r619"),
+            ("## r100 latest\n## r99 earlier\n## r12 older\n", "r100"),
+            ("## r178 current\nsee r999\n### r1000 detail\n## r300beta\n", "r178"),
+        ):
+            self.assertEqual(m.development_revision(log), expected)
+        for log in ("", "## draft\n## r20 older", "## r99beta"):
+            with self.assertRaises(ValueError):
+                m.development_revision(log)
+
     def test_exact_identity(self):
         self.assertRegex(self.info["build"],r"^0\.1\.0-r[0-9]+$")
         self.assertEqual(self.info["source_sha"],m.git("rev-parse","HEAD"))
