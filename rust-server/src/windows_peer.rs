@@ -51,6 +51,18 @@ pub(super) fn exchange(
         assert!(phase == "upload" && ok && matches!(case, "push" | "pull"));
         fs::remove_file(payload).unwrap();
     }
+    if phase == "compare" {
+        let old = fs::read_to_string(source.join("sequence"))
+            .unwrap()
+            .parse::<u64>()
+            .unwrap();
+        let delta = if matches!(case, "check_local_acl" | "check_local_link") {
+            0
+        } else {
+            1
+        };
+        assert_eq!(report["sequence"].as_u64().unwrap(), old + delta, "{case}");
+    }
     if phase == "upload" {
         assert!(ok, "native Windows fixture failed for {case}");
         let seq = report["sequence"].as_u64().unwrap();

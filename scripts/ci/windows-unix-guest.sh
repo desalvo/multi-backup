@@ -24,7 +24,10 @@ export MULTI_BACKUP_TEST_PG_DSN="postgresql://postgres:$(cat "$pgdir/password")@
 export MULTI_BACKUP_AGENT_RECONCILE_MAX_SECONDS=900
 source /opt/fixture.sh
 /opt/server-test windows_to_unix_pg16 --ignored --test-threads=1 --nocapture | tee "$root/results.log"
-grep -Fxq 'MB_WINDOWS_UNIX_PG16_PASS=32' "$root/results.log"
+grep -Fxq 'MB_WINDOWS_UNIX_PG16_PASS=34' "$root/results.log"
 grep -Fxq 'HTTPS_COMPARE=lost MATCH=true BOTH_RETAINED=true' "$root/results.log"
 grep -Fxq 'HTTPS_COMPARE=check_remote MATCH=false BOTH_RETAINED=true' "$root/results.log"
+for case in check_local_acl check_local_link; do
+    grep -Fxq "HTTPS_COMPARE=$case MATCH=false BOTH_RETAINED=true" "$root/results.log"
+done
 touch "$1/server-ok"

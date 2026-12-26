@@ -2319,3 +2319,11 @@ r611 passed 32 Windows and 34 Unix cases, 21 recovery labs and 180 package recov
 Verify exact-source CI and retain independent review of 18 controls and production evidence for 90 modules as release prerequisites. Recheck transient worker receipt cleanup under concurrent tests.
 
 Evidence / Evidenze · [7e47bd9c07acd8a9508756560f7c63a5b17a1d92](https://github.com/desalvo/multi-backup/commit/7e47bd9c07acd8a9508756560f7c63a5b17a1d92) · [51928356377](https://github.com/desalvo/multi-backup/actions/runs/51928356377) · [51928356215](https://github.com/desalvo/multi-backup/actions/runs/51928356215)
+
+## r613 — Technical RC / RC tecnica
+
+r613 hardens encrypted archive extraction and starts the 53-provider requalification after a shared source change. Native Windows tests now cover an additional ACL trustee and a second NTFS name before signing.
+
+r612 native Windows, automated control checks and CephFS passed. Current Unix loopback PostgreSQL 16 passed 34 cases locally. Treat previous expansion evidence as stale until fresh successful job receipts are reconciled. The owner accepts a separate unsigned technical RC excluding Preview roles. No production approval.
+
+Il ripristino rifiuta i flussi NTFS nei sottopercorsi, evita di sostituire directory comparse durante l’estrazione e omette i dettagli diagnostici di age. Su filesystem privi di pubblicazione esclusiva il recupero si interrompe. I due casi Windows aggiuntivi devono rifiutare il confronto senza firmare. Riconvalidare le 53 schede prima della RC tecnica.

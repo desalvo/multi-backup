@@ -1,9 +1,11 @@
 [
   {
     "id": "MB-01",
-    "title": "Native Windows client interoperability passed 32 Linux PG16 cases on r610, including 19 retained-copy comparisons. Repeat inside each full software gate.",
-    "status": "done",
+    "title": "Verify all 34 Windows and Unix cases, including two local denials without consuming a request sequence.",
+    "status": "in_progress",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/actions/runs/51931526802",
+      "https://github.com/desalvo/multi-backup/actions/runs/51931526548",
       "https://github.com/desalvo/multi-backup/actions/runs/51927776210/job/160550144514",
       "https://github.com/desalvo/multi-backup/commit/73a0a42735f123e998974b437bcbeb13a0bc6bce",
       "https://github.com/desalvo/multi-backup/actions/runs/51459340749",
@@ -123,8 +125,10 @@
   {
     "id": "MB-04",
     "status": "in_progress",
-    "title": "Collect positive provider evidence for 126 preview roles. Package recovery and negative dispatch across 90 modules do not qualify production backup or restore. Recheck scoped evidence after source changes.",
+    "title": "Requalify the 53 expansion records affected by archive.rs and exclude every Preview role from technical RC eligibility.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/actions/runs/51931526802",
+      "https://github.com/desalvo/multi-backup/actions/runs/51931526548",
       "https://github.com/desalvo/multi-backup/commit/73a0a42735f123e998974b437bcbeb13a0bc6bce",
       "https://github.com/desalvo/multi-backup/actions/runs/51459340749",
       "https://github.com/desalvo/multi-backup/actions/runs/51459340766",
@@ -201,8 +205,10 @@
   {
     "id": "MB-07",
     "status": "in_progress",
-    "title": "Verify exact-source CI and retain independent review of 18 controls and production evidence for 90 modules as release prerequisites. Recheck transient worker receipt cleanup under concurrent tests.",
+    "title": "Build the owner-authorized unsigned technical candidate after all software gates. Preserve strict production checks and prevent publication.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/actions/runs/51931526802",
+      "https://github.com/desalvo/multi-backup/actions/runs/51931526548",
       "https://github.com/desalvo/multi-backup/commit/7e47bd9c07acd8a9508756560f7c63a5b17a1d92",
       "https://github.com/desalvo/multi-backup/actions/runs/51928356377",
       "https://github.com/desalvo/multi-backup/actions/runs/51928356215",

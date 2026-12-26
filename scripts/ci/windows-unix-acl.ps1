@@ -24,3 +24,20 @@ foreach ($item in @($root) + $root.GetFiles()) {
         $rules.Count -ne 1 -or -not $rules[0].IdentityReference.Equals($user) -or
         $rules[0].AccessControlType -ne 'Allow') { throw 'Unsafe Windows fixture' }
 }
+
+# Only an encrypted, disposable test object receives this extra ACE. Never
+# grant another interactive user access to the profile, key or token.
+if ($env:MB_TEST_ACL_FILE) {
+    if ($root.Name -cne 'check_local_acl' -or
+        $env:MB_TEST_ACL_FILE -cnotmatch '^pending-afs-[0-9a-f]{64}\.age$') { throw 'Unexpected ACL target' }
+    $targets = @($root.GetFiles($env:MB_TEST_ACL_FILE))
+    if ($targets.Count -ne 1) { throw 'Expected one temporary ciphertext' }
+    $file = $targets[0]
+    $system = [Security.Principal.SecurityIdentifier]::new('S-1-5-18')
+    $acl = $file.GetAccessControl()
+    $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($system, 'Read', 'Allow'))
+    $file.SetAccessControl($acl)
+    $rules = $file.GetAccessControl().GetAccessRules($true, $true, $sid)
+    $extra = @($rules | Where-Object { $_.IdentityReference.Equals($system) -and $_.AccessControlType -eq 'Allow' })
+    if ($rules.Count -ne 2 -or $extra.Count -ne 1) { throw 'Missing second ACL principal' }
+}

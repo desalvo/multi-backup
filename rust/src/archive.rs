@@ -44,8 +44,8 @@ pub fn safe_path(name: &str) -> ArchiveResult<PathBuf> {
     if normalized.is_empty() || normalized.split('/').any(|p| p.is_empty() || p == "." || p == "..") {
         return Err(err("Unsafe archive member component"));
     }
-    if normalized.split('/').next().unwrap_or("").contains(':') {
-        return Err(err("Unsafe drive-qualified archive path"));
+    if normalized.contains(':') {
+        return Err(err("Unsafe drive or alternate stream in archive path"));
     }
     let path = PathBuf::from(normalized);
     if path.components().any(|part| !matches!(part, Component::Normal(_))) {
@@ -100,7 +100,7 @@ fn start_decrypt(archive: &Path, identity: &Path) -> ArchiveResult<Child> {
     }
     let child = crate::age_runtime::command(crate::age_runtime::AgeTool::Encrypt)?.arg("--decrypt").arg("-i")
         .arg(identity).arg(archive)
-        .stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
+        .stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
     Ok(child)
 }
 
@@ -115,7 +115,7 @@ fn start_decrypt_from_memory(path: &Path, identity: &[u8]) -> ArchiveResult<Chil
     let mut child = crate::age_runtime::command(crate::age_runtime::AgeTool::Encrypt)?.arg("--decrypt").arg("-i")
         .arg("-").arg(path)
         .stdin(Stdio::piped()).stdout(Stdio::piped())
-        .stderr(Stdio::piped()).spawn()?;
+        .stderr(Stdio::null()).spawn()?;
     let written = (|| -> io::Result<()> {
         let mut pipe = child.stdin.take().ok_or_else(|| {
             io::Error::new(io::ErrorKind::BrokenPipe, "Missing age identity pipe")
@@ -146,13 +146,7 @@ fn with_child<T>(
         drop(remaining);
         let status = child.wait()?;
         if !status.success() {
-            let mut stderr = Vec::new();
-            if let Some(pipe) = child.stderr.take() {
-                let _ = pipe.take(4096).read_to_end(&mut stderr);
-            }
-            return Err(err(format!("age decryption failed: {}",
-                String::from_utf8_lossy(&stderr)
-                    .chars().take(360).collect::<String>())));
+            return Err(err("age decryption failed"));
         }
         Ok(output)
     })();
@@ -232,7 +226,52 @@ fn assert_safe_parent(root: &Path, path: &Path) -> ArchiveResult<()> {
     Ok(())
 }
 
-fn extract_from_child(child: Child, destination: &Path) -> ArchiveResult<Vec<Member>> {
+// Check at the point of publication. A racing creator must retain even an
+// empty directory. Unsupported filesystems must leave staging unpublished.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn publish_restore(from: &Path, to: &Path) -> ArchiveResult<()> {
+    use std::{ffi::CString, os::unix::ffi::OsStrExt};
+    let from = CString::new(from.as_os_str().as_bytes())?;
+    let to = CString::new(to.as_os_str().as_bytes())?;
+    // SAFETY: both paths are live, NUL-terminated strings. Neither call
+    // stores their pointers. Both flags require a new destination.
+    #[cfg(target_os = "linux")]
+    let status = unsafe {
+        libc::syscall(libc::SYS_renameat2, libc::AT_FDCWD, from.as_ptr(),
+                      libc::AT_FDCWD, to.as_ptr(), libc::RENAME_NOREPLACE)
+    };
+    #[cfg(target_os = "macos")]
+    let status = unsafe { libc::renamex_np(from.as_ptr(), to.as_ptr(), libc::RENAME_EXCL) };
+    if status != 0 { return Err(io::Error::last_os_error().into()); }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn publish_restore(from: &Path, to: &Path) -> ArchiveResult<()> {
+    use std::os::windows::ffi::OsStrExt;
+    #[link(name = "kernel32")]
+    extern "system" { fn MoveFileW(existing: *const u16, new: *const u16) -> i32; }
+    fn wide(p: &Path) -> ArchiveResult<Vec<u16>> {
+        let mut v: Vec<_> = p.as_os_str().encode_wide().collect();
+        if v.contains(&0) { return Err(err("Invalid restore path")); }
+        v.push(0);
+        Ok(v)
+    }
+    let from = wide(from)?;
+    let to = wide(to)?;
+    // SAFETY: live, terminated UTF-16 paths. MoveFileW refuses replacement.
+    if unsafe { MoveFileW(from.as_ptr(), to.as_ptr()) } == 0 {
+        return Err(io::Error::last_os_error().into());
+    }
+    Ok(())
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+fn publish_restore(_: &Path, _: &Path) -> ArchiveResult<()> {
+    Err(err("Exclusive directory publication unavailable"))
+}
+
+fn extract_from_child(start: impl FnOnce() -> ArchiveResult<Child>, destination: &Path) -> ArchiveResult<Vec<Member>> {
     // Never touch an existing restore destination, even an empty directory.
     if fs::symlink_metadata(destination).is_ok() {
         return Err(err("Restore destination already exists"));
@@ -251,7 +290,7 @@ fn extract_from_child(child: Child, destination: &Path) -> ArchiveResult<Vec<Mem
     }
     let staging = TempBuilder::new().prefix(".multi-backup-rust-restore-")
         .tempdir_in(&canonical_parent)?;
-    let result = with_child(child, |archive| {
+    let result = with_child(start()?, |archive| {
         scan(archive, |entry, member, relative| {
             let dest = staging.path().join(relative);
             let parent = dest.parent().ok_or_else(|| err("Invalid archive member parent"))?;
@@ -281,17 +320,17 @@ fn extract_from_child(child: Child, destination: &Path) -> ArchiveResult<Vec<Mem
         })
     })?;
     // Publish the fully decrypted and checked restore atomically.
-    fs::rename(staging.path(), &final_path)?;
-    std::mem::forget(staging);
+    publish_restore(staging.path(), &final_path)?;
+    let _ = staging.keep();
     Ok(result)
 }
 pub fn extract(archive: &Path, identity: &Path, destination: &Path) -> ArchiveResult<Vec<Member>> {
-    extract_from_child(start_decrypt(archive, identity)?, destination)
+    extract_from_child(|| start_decrypt(archive, identity), destination)
 }
 pub fn extract_from_memory(archive: &Path, identity: &[u8], destination: &Path)
     -> ArchiveResult<Vec<Member>>
 {
-    extract_from_child(start_decrypt_from_memory(archive, identity)?, destination)
+    extract_from_child(|| start_decrypt_from_memory(archive, identity), destination)
 }
 
 fn checked_sources(source: &Path) -> ArchiveResult<Vec<(PathBuf, PathBuf, bool, u64)>> {
@@ -341,7 +380,7 @@ pub fn create(source: &Path, destination: &Path, recipient: &str, prefix: &str)
     let temporary = NamedTempFile::new_in(parent)?;
     let mut child = crate::age_runtime::command(crate::age_runtime::AgeTool::Encrypt)?.arg("-r").arg(recipient)
         .stdin(Stdio::piped()).stdout(Stdio::from(temporary.reopen()?))
-        .stderr(Stdio::piped()).spawn()?;
+        .stderr(Stdio::null()).spawn()?;
     let result = (|| -> ArchiveResult<()> {
         let stdin = child.stdin.take().ok_or_else(|| err("Cannot create encrypted stream"))?;
         let gzip = GzEncoder::new(stdin, Compression::default());
@@ -379,11 +418,8 @@ pub fn create(source: &Path, destination: &Path, recipient: &str, prefix: &str)
         let _ = child.wait();
         return result.map(|_| sources.len());
     }
-    let output = child.wait_with_output()?;
-    if !output.status.success() {
-        return Err(err(format!("age encryption failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-                .chars().take(360).collect::<String>())));
+    if !child.wait()?.success() {
+        return Err(err("age encryption failed"));
     }
     let mut hasher = Sha256::new();
     let mut file = File::open(temporary.path())?;
@@ -415,13 +451,29 @@ mod tests {
     use super::*;
     #[test]
     fn traversal_and_links_have_no_safe_member_path() {
-        for s in ["", "/", "/etc/passwd", "../x", "a/../../b", "a//b",
+        for s in ["nested/file:stream", "nested/C:/file", "", "/", "/etc/passwd", "../x", "a/../../b", "a//b",
                   "./x", "a/./b", "C:/windows/system32", "a\\..\\x",
                   "\\\\server\\share", "x\0y"] {
             assert!(safe_path(s).is_err(), "{s:?} was accepted");
         }
         assert_eq!(safe_path("multi-backup/repositories/foo.git/HEAD").unwrap(),
                    PathBuf::from("multi-backup/repositories/foo.git/HEAD"));
+    }
+    #[test]
+    fn restore_never_replaces_concurrent_directory() {
+        let root = tempfile::tempdir().unwrap();
+        let stage = root.path().join("stage");
+        let target = root.path().join("new");
+        fs::create_dir(&stage).unwrap();
+        fs::write(stage.join("sentinel"), b"verified").unwrap();
+        fs::create_dir(&target).unwrap();
+        assert!(publish_restore(&stage, &target).is_err());
+        assert_eq!(fs::read_dir(&target).unwrap().count(), 0);
+        assert!(stage.join("sentinel").is_file());
+        assert!(extract_from_child(|| panic!("must not launch"), &target).is_err());
+        fs::remove_dir(&target).unwrap();
+        publish_restore(&stage, &target).unwrap();
+        assert_eq!(fs::read(target.join("sentinel")).unwrap(), b"verified");
     }
     #[test]
     fn directory_member_trailing_slash_accepted() {

@@ -446,3 +446,11 @@ r612 uses a disposable Python environment for isolated XML validation and verifi
 La r611 ha superato 32 scenari Windows, 34 Unix, 21 prove di recupero e 180 reinstallazioni cifrate. La r612 corregge l’ambiente isolato di Python e verifica i binari age prima dell’uso nel pod CephFS. Restano da verificare gli esiti sul nuovo commit.
 
 [EN / IT](../RC_EVIDENCE_R608.md)
+
+## r613 — Technical RC / RC tecnica
+
+r613 hardens encrypted archive extraction and starts the 53-provider requalification after a shared source change. Native Windows tests now cover an additional ACL trustee and a second NTFS name before signing.
+
+r612 native Windows, automated control checks and CephFS passed. Current Unix loopback PostgreSQL 16 passed 34 cases locally. Treat previous expansion evidence as stale until fresh successful job receipts are reconciled. The owner accepts a separate unsigned technical RC excluding Preview roles. No production approval.
+
+Il ripristino rifiuta i flussi NTFS nei sottopercorsi, evita di sostituire directory comparse durante l’estrazione e omette i dettagli diagnostici di age. Su filesystem privi di pubblicazione esclusiva il recupero si interrompe. I due casi Windows aggiuntivi devono rifiutare il confronto senza firmare. Riconvalidare le 53 schede prima della RC tecnica.

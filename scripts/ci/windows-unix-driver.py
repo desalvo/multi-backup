@@ -13,9 +13,10 @@ CASES = frozenset("""
 untrusted push pull revoked_queued changed_queued revoked device expired reissued altered
 short collision during during_lease empty lost lost_push check_extended check_ceiling
 check_reply check_local check_remote check_link check_device check_profile check_owner
-check_pin check_path check_source check_server_mode check_server_symlink check_server_spool
+check_local_acl check_local_link check_pin check_path check_source check_server_mode check_server_symlink check_server_spool
 """.split())
 COMPARE = {case for case in CASES if case.startswith("check_")} | {"lost", "lost_push", "empty", "during_lease"}
+LOCAL = frozenset({"check_local_acl", "check_local_link"})
 MATCH = {"lost", "lost_push", "empty", "check_extended"}
 
 
@@ -34,6 +35,14 @@ def validate_request(folder, request):
         return "upload"
     require(case in COMPARE and folder == case + "-compare", "Unexpected comparison")
     return "compare"
+
+
+def check_comparison(case, previous, current, ok, output):
+    require(case in COMPARE and previous > 0, "Invalid comparison")
+    increment = 0 if case in LOCAL else 1
+    require(current == previous + increment, "Unexpected number of signed comparisons")
+    require(ok == (case in MATCH), "Unexpected native reconciliation status")
+    require(ok or not output, "Refusal disclosed output")
 
 
 def run_case(channel, args):
@@ -65,8 +74,14 @@ def run_case(channel, args):
         # rejects any untrusted file or ACL before accessing the network.
         subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-File",
                         Path(__file__).with_name("windows-unix-acl.ps1")],
-                       env=dict(env, MB_WINDOWS_CASE=str(root)), check=True, timeout=30)
+                       env=dict(env, MB_WINDOWS_CASE=str(root),
+                                MB_TEST_ACL_FILE=local.name if case == "check_local_acl" else ""),
+                       check=True, timeout=30)
         previous = int((root / "sequence").read_text(encoding="ascii"))
+        if case == "check_local_link":
+            alias = root / "second-name.age"
+            os.link(local, alias)
+            require(local.stat().st_nlink == 2 and local.samefile(alias), "Missing NTFS alias")
         if case == "check_local":
             data = bytearray(local.read_bytes())
             data[-1] ^= 1
@@ -84,10 +99,10 @@ def run_case(channel, args):
     if phase == "upload":
         require(ok and b"MB_AGENT_FIXTURE_OK" in result.stdout, "Native Windows upload test failed")
     else:
-        require(int((root / "sequence").read_text(encoding="ascii")) == previous + 1,
-                "Reconciliation was rejected locally before signing")
-        require(ok == (case in MATCH), "Unexpected native reconciliation status")
-        require(ok or not result.stdout, "Refusal disclosed output")
+        check_comparison(case, previous, int((root / "sequence").read_text(encoding="ascii")),
+                         ok, result.stdout)
+        if case == "check_local_link":
+            require(local.stat().st_nlink == 2 and local.samefile(alias), "NTFS alias changed")
     report = dict(case=case, phase=phase, success=ok, retained=retained,
                   sequence=int((root / "sequence").read_text(encoding="ascii")),
                   sha256=hashlib.sha256(before).hexdigest(),
@@ -123,15 +138,17 @@ def main():
                     done.add(channel.name)
             time.sleep(0.1)
         require(guest_process.returncode == 0 and (exchange / "server-ok").is_file(), "PG16 server rejected results")
-        require(done == expected and len(CASES) == 32, "Incomplete native coverage")
+        require(done == expected and len(CASES) == 34, "Incomplete native coverage")
     finally:
         if guest_process.poll() is None:
             guest_process.terminate()
             guest_process.wait(timeout=20)
     evidence = dict(source_commit=os.environ["GITHUB_SHA"], cases=sorted(CASES),
-                    comparisons=sorted(COMPARE), matches=sorted(MATCH), platform="windows-native-linux-pg16",
+                    run_id=os.environ["GITHUB_RUN_ID"], run_attempt=os.environ["GITHUB_RUN_ATTEMPT"],
+                    comparisons=sorted(COMPARE), local_denials=sorted(LOCAL), matches=sorted(MATCH), platform="windows-native-linux-pg16",
                     agent_sha256=hashlib.sha256(args.cli.read_bytes()).hexdigest())
-    Path("windows-unix.json").write_text(json.dumps(evidence, sort_keys=True), encoding="ascii")
+    with Path("windows-unix.json").open("x", encoding="ascii") as output:
+        json.dump(evidence, output, sort_keys=True)
     print("Windows to Linux PG16 acceptance passed", len(CASES), len(COMPARE))
 
 

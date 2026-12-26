@@ -154,9 +154,12 @@ fn https_matrix(windows: bool) {
     ];
     let mut executed = 0;
     for &(case,statuses) in cases {
-        // Unix permission bits and symlinks are covered on Unix. NTFS ACL and
-        // sharing constraints have separate native tests on real Windows.
-        if windows && matches!(case, "check_local_mode" | "check_local_symlink") { continue; }
+        // A second NTFS name is a hard link. The Unix fixture uses a symlink.
+        let case = match (windows, case) {
+            (true, "check_local_mode") => "check_local_acl",
+            (true, "check_local_symlink") => "check_local_link",
+            _ => case,
+        };
         executed += 1;
         let dir=tempfile::tempdir_in(&root).unwrap();
         use std::os::unix::fs::PermissionsExt;
@@ -353,7 +356,7 @@ fn https_matrix(windows: bool) {
         println!("HTTPS_CASE={case} DB_COMMIT={committed} LOCAL_RETAINED={retained}");
     }
     if windows {
-        assert_eq!(executed, 32);
+        assert_eq!(executed, cases.len());
         println!("MB_WINDOWS_UNIX_PG16_PASS={executed}");
     } else {
         assert_eq!(executed, cases.len());
