@@ -28,6 +28,52 @@ concurrency:
 # Reuse existing CI jobs and test scripts. This is the single entry point
 # for software readiness; no duplicate copies of Rust/PG/GUI test logic.
 jobs:
+  windows-unix:
+    uses: ./.github/workflows/windows-unix.yml
+
+  agid-automation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age
+          python3 -m pip install -r requirements.txt 'PyYAML>=6,<7' 'defusedxml>=0.7.1,<1' 'packaging>=24.2,<27'
+          mkdir "$RUNNER_TEMP/assurance"
+          python3 scripts/ci/agid-review-index.py --commit "$GITHUB_SHA" --output "$RUNNER_TEMP/assurance/index.json"
+          python3 scripts/ci/locked-component-inventory.py --out "$RUNNER_TEMP/assurance/components.json"
+          python3 scripts/ci/agid-automation.py --commit "$GITHUB_SHA" --output "$RUNNER_TEMP/assurance/controls.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: automated-control-evidence
+          path: ${{ runner.temp }}/assurance/*.json
+          retention-days: 21
+          if-no-files-found: error
+
+  provider-recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age jq openssl util-linux curl python3-argon2 qemu-utils git sqlite3 redis-server redis-tools etcd-server etcd-client
+          python3 scripts/ci/provider-recovery.py "$RUNNER_TEMP/provider-recovery.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: scoped-provider-recovery
+          path: ${{ runner.temp }}/provider-recovery.json
+          retention-days: 21
+          if-no-files-found: error
+
   rust-unit:
     name: Reuse existing Rust core/server/GUI unit suites
     uses: ./.github/workflows/rust-focused.yml
@@ -102,13 +148,16 @@ jobs:
         run: kind delete cluster --name multi-backup-ci || true
 
   software-readiness:
-    name: All four software acceptance families must succeed on the same SHA
+    name: All seven software acceptance families must succeed on the same SHA
     if: always()
-    needs: [rust-unit, postgres-and-agents, native-gui-linux, server-oci-kubernetes]
+    needs: [windows-unix, agid-automation, provider-recovery, rust-unit, postgres-and-agents, native-gui-linux, server-oci-kubernetes]
     runs-on: ubuntu-24.04
     steps:
       - name: Assert exact-SHA fan-in without accepting skipped tests
         env:
+          WINDOWS: ${{ needs.windows-unix.result }}
+          AGID: ${{ needs.agid-automation.result }}
+          PROVIDERS: ${{ needs.provider-recovery.result }}
           CORE: ${{ needs.rust-unit.result }}
           POSTGRES: ${{ needs.postgres-and-agents.result }}
           GUI: ${{ needs.native-gui-linux.result }}
@@ -118,7 +167,7 @@ jobs:
           set -euo pipefail
           printf '## Software acceptance on exact SHA %s\n' "$COMMIT" >> "$GITHUB_STEP_SUMMARY"
           status=0
-          for name in CORE POSTGRES GUI SERVER; do
+          for name in CORE POSTGRES GUI SERVER WINDOWS AGID PROVIDERS; do
             value="${!name}"
             printf -- '- %s: %s\n' "$name" "$value" >> "$GITHUB_STEP_SUMMARY"
             if [[ "$value" != success ]]; then status=1; fi

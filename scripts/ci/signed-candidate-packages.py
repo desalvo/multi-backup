@@ -438,6 +438,74 @@ def review_catalog(work, installed, policy_path, policy, key, folder, inspector)
     return {**history, "catalog_sha256": request["catalog_sha256"], "package_sha256": package_hash}
 
 
+def exercise_recovery(name, cli, host, work, source, policy, module_digest):
+    """Recover the exact signed distribution, then install and probe a second time."""
+    archive = work / "plugin.tar.gz.age"
+    identity = work / "recovery.agekey"
+    wrong = work / "other.agekey"
+    for dest in (identity, wrong):
+        run(["age-keygen", "-o", dest])
+        dest.chmod(0o600)
+    recipient = run(["age-keygen", "-y", identity]).decode("ascii").strip()
+    run([cli, "archive", "create", "--source", source, "--prefix", name,
+         "--recipient", recipient, "--output", archive])
+    run([cli, "archive", "verify", "--archive", archive, "--identity", identity])
+    recovered = work / "restored"
+    extract = [cli, "archive", "extract", "--archive", archive, "--destination", recovered, "--identity"]
+    run([*extract, wrong], denial=True)
+    require(not recovered.exists(), "A wrong key published files")
+    run([*extract, identity])
+    folder = recovered / name
+    files = ("manifest.json", "manifest.sig", "plugin.so")
+    require(not recovered.is_symlink() and not folder.is_symlink() and
+            set(recovered.iterdir()) == {folder} and
+            set(folder.iterdir()) == {folder / item for item in files}, "Unexpected restore path")
+    replay = work / "second-install"
+    replay.mkdir(mode=0o700)
+    run([*extract, identity], denial=True)
+    for item in files:
+        dest = folder / item
+        require(not dest.is_symlink() and dest.is_file() and dest.stat().st_nlink == 1
+                and dest.stat().st_mode & 0o077 == 0 and digest(dest) == digest(source / item),
+                "Restored package changed or permissions too broad")
+    receipt = json.loads(run([cli, "plugins", "dynamic-install", "--module-root", replay,
+        "--policy", policy, "--module", name, "--digest", module_digest, "--source-root", recovered,
+        "--host", host, "--confirm-target", f"INSTALL:{name}:{module_digest}"]))
+    require(receipt == {"id": name, "operation": "install", "old_digest": None,
+                        "new_digest": module_digest, "requires_rescan": True},
+            "Recovered package did not pass the native installer")
+    for item in files:
+        require(digest(replay / name / item) == digest(source / item), "Installed content mismatch")
+    return {"ciphertext_sha256": digest(archive), "reinstalled_sha256": digest(replay / name / "plugin.so"),
+            "restored_manifest_sha256": digest(folder / "manifest.json"),
+            "wrong_key_rejected": True, "overwrite_rejected": True}
+
+
+def native_suite(name):
+    result = run(["cargo", "test", "--offline", "--locked", "--manifest-path", "rust/Cargo.toml",
+                  "--lib", "-p", "multi-backup-plugin-" + name])
+    summary = re.findall(rb"^test result: ok[.] (\d+) passed; 0 failed; (\d+) ignored; 0 measured; 0 filtered out;", result, re.M)
+    require(len(summary) == 1 and int(summary[0][0]) > 0, "Empty or incomplete native plugin suite")
+    return {"passed": int(summary[0][0]), "ignored": int(summary[0][1])}
+
+
+def validate_recovery(reports):
+    ciphertexts = set()
+    for row in reports:
+        proof = row.get("recovery", {})
+        archive = proof.get("ciphertext_sha256")
+        require(isinstance(archive, str) and HEX.fullmatch(archive) and archive not in ciphertexts
+                and proof.get("reinstalled_sha256") == row["module_sha256"]
+                and proof.get("restored_manifest_sha256") == row["manifest_sha256"]
+                and proof.get("wrong_key_rejected") is True and proof.get("overwrite_rejected") is True,
+                "Invalid or reused recovery evidence")
+        ciphertexts.add(archive)
+        suite = row.get("native_suite", {})
+        require(type(suite.get("passed")) is int and suite["passed"] > 0
+                and type(suite.get("ignored")) is int and suite["ignored"] >= 0,
+                "Missing native provider tests")
+
+
 def candidate(name, roles, arch, base, cli, host, scheduler, key, pub):
     work = base / name
     work.mkdir(mode=0o700)
@@ -514,6 +582,7 @@ def candidate(name, roles, arch, base, cli, host, scheduler, key, pub):
         require(dst.is_file() and not dst.is_symlink() and digest(src) == digest(dst),
                 "Installed bytes differ from package")
         require(dst.stat().st_mode & 0o077 == 0, "Installed package permissions unsafe")
+    recovery = exercise_recovery(name, cli, host, work, folder, pol, sha)
     reviewed = review_catalog(work, installed, pol, policy, key, folder,
                               cli.with_name("multi-backup-plugin-catalog"))
     require(digest(pol) == policy_sha, "Review changed trust policy")
@@ -535,7 +604,7 @@ def candidate(name, roles, arch, base, cli, host, scheduler, key, pub):
     require(receipt == {"id": name, "operation": "remove", "old_digest": sha,
                         "new_digest": None, "requires_rescan": True}, "Unexpected removal receipt")
     require(not (installed / name).exists(), "Revoked package still installed")
-    result = {**reviewed, "id": name, "roles": roles, "arch": arch, "os": "linux", "abi": 1,
+    result = {**reviewed, "recovery": recovery, "id": name, "roles": roles, "arch": arch, "os": "linux", "abi": 1,
               "module_sha256": sha, "manifest_sha256": digest(mf), "signer_sha256": signer,
               "checks": CHECKS, "negative_routing": route, "negative_local_routing": local,
               "revoked_worker_launches": revoked["actual_worker_launches"]}
@@ -559,6 +628,9 @@ def build_shard(args, rows, meta):
     cli = ROOT / "rust/target/debug/multi-backup-native"
     host = ROOT / "rust/target/debug/multi-backup-plugin-host"
     scheduler = ROOT / "rust/target/debug/multi-backup-signed-scheduler"
+    subprocess.run(["cargo", "test", "--locked", "--manifest-path", "rust/Cargo.toml",
+                    "--lib", "--no-run", *packages], cwd=ROOT, check=True, timeout=900)
+    suites = {name: native_suite(name) for name in names}
     with tempfile.TemporaryDirectory(prefix="mb-package-ci-") as tmp:
         base = Path(tmp).resolve()
         base.chmod(0o700)
@@ -571,6 +643,7 @@ def build_shard(args, rows, meta):
         results = []
         for name in names:
             results.append(candidate(name, rows[name], args.arch, base, cli, host, scheduler, key, pub))
+            results[-1]["native_suite"] = suites[name]
             print(f"PASS signed package lifecycle {args.arch} {name}", flush=True)
     args.output.mkdir(parents=True, exist_ok=True)
     report = args.output / f"package-{args.arch}-{args.shard}.json"
@@ -643,7 +716,11 @@ def aggregate(args, rows, meta):
     args.output.mkdir(parents=True, exist_ok=True)
     validate_catalog_pins(reports)
     validate_lifecycle(reports)
+    validate_recovery(reports)
     write_json(args.output / "candidate-package-matrix.json", {**meta, "schema": 3,
+               "package_recoveries": len(reports),
+               "native_tests": sum(row["native_suite"]["passed"] for row in reports),
+               "native_ignored": sum(row["native_suite"]["ignored"] for row in reports),
                "stateful_catalogs": len(reports), "updates": len(reports), "rollbacks": len(reports),
                "history_denials": len(HISTORY_DENIALS) * len(reports),
                "change_denials": len(CHANGE_DENIALS) * len(reports),
@@ -656,6 +733,7 @@ def aggregate(args, rows, meta):
                "negative_local_dispatches": 2 * sum(len(local_roles(n, r)) for n, r in rows.items()),
                "negative_worker_dispatches": 2 * sum(map(len, rows.values())),
                "production_qualified": False, "providers": reports})
+    print("PASS 180 encrypted package restores, independent reinstalls and native suites")
     print("PASS 180 tracked catalogs and native update/rollback cycles")
     print("PASS 180 exact catalogs and 720 offline rejection cases")
     print("PASS 180/180 independently installed signed candidate packages; not production signing")

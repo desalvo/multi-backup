@@ -2,6 +2,9 @@
 """Check exact migration scope; --require-complete blocks a production RC."""
 import argparse
 import collections
+import hashlib
+import re
+import subprocess
 import json
 from pathlib import Path
 
@@ -11,6 +14,40 @@ FIELDS = ("backup_input", "backup_output", "restore_input", "restore_output")
 
 def load(path):
     return json.loads(path.read_text(encoding="utf-8"))
+
+def independent(provider):
+    """Retirement is architectural. Promotion requires full role evidence below."""
+    return provider["migration"] in {"dynamic_candidate", "dynamic_qualified"}
+
+
+def qualification_source():
+    """Bind the attestation to committed runtime, test and workflow inputs."""
+    paths = ["rust", "rust-server", "rust-desktop", "scripts", "tests", ".github/workflows"]
+    manifest = subprocess.check_output(["git", "ls-tree", "-r", "-z", "HEAD", "--", *paths], cwd=ROOT)
+    if not manifest or subprocess.run(["git", "diff", "--quiet", "HEAD", "--", *paths], cwd=ROOT).returncode:
+        raise ValueError("Missing or modified qualification source")
+    return hashlib.sha256(manifest).hexdigest()
+
+
+def require_production_evidence(provider, statuses, source):
+    """A positive signal on a subset or a disposable CI receipt is insufficient."""
+    roles = set(provider["roles"])
+    if (provider.get("static_execution_removed") is not True or not roles
+            or set(provider.get("dynamic_roles", roles)) != roles
+            or any(statuses.get(role) not in {"ready", "ready_scoped"} for role in roles)):
+        raise ValueError("Incomplete operational coverage: " + provider["id"])
+    for key in ("dynamic_field_evidence", "signed_package_evidence", "runtime_routing_evidence"):
+        proof = provider.get(key)
+        if not isinstance(proof, dict):
+            raise ValueError("Missing evidence: " + key)
+        if (proof.get("production_qualified") is not True
+                or proof.get("source_sha256") != source or proof.get("kind") != key
+                or any(type(proof.get(k)) is not int or proof[k] < 1 for k in ("run_id", "job_id"))
+                or not re.fullmatch("[0-9a-f]{64}", proof.get("receipt_sha256", ""))
+                or proof.get("scope") == "disposable_ci_signer"
+                or proof.get("id") != provider["id"] or sorted(proof.get("roles", ())) != sorted(roles)):
+            raise ValueError("Invalid production scope: " + key)
+
 
 def validate_preview_labels(actual, expansion):
     """Fail closed on stale, missing, duplicate or out-of-scope Preview labels."""
@@ -127,7 +164,7 @@ def main():
     mounted_retired={"gpfs","nfs","smb","glusterfs","sshfs","cephfs","lustre","webdav","posix"}
     for p in actual:
         if p["id"] in mounted_retired:
-            assert p["static_execution_removed"] and p["migration"]=="dynamic_candidate", p
+            assert p["static_execution_removed"] and independent(p), p
     assert 'SIGNED_ONLY_MOUNTED_IDS:&[&str]=&["gpfs","nfs","smb","glusterfs","sshfs","cephfs","lustre","webdav","posix"]' in (ROOT/"rust/src/dynamic_plugins.rs").read_text()
     assert 'signed_only_mounted(input)||crate::dynamic_plugins::signed_only_mounted(output)' in (ROOT/"rust/src/plugin_executor.rs").read_text()
     assert 'signed_only_mounted(plugin)' in (ROOT/"rust/src/mounted_output.rs").read_text()
@@ -145,7 +182,7 @@ def main():
     # recovery is independently available through explicit signed HTTPS.
     for provider in ("owncloud","nextcloud"):
         entry=next(p for p in actual if p["id"]==provider)
-        assert entry["static_execution_removed"] and entry["migration"]=="dynamic_candidate"
+        assert entry["static_execution_removed"] and independent(entry)
     assert 'Static cloud DAV execution retired' in cli
     assert 'Static cloud DAV execution retired' in (ROOT/"rust/src/cloud_drive.rs").read_text()
     assert 'dav-portable-restore-v1' in (ROOT/"rust/plugins/remote-file-common/adapter.rs").read_text()
@@ -160,7 +197,7 @@ def main():
     retired_aliases={p["id"] for p in actual if p.get("retired_legacy_admission_alias") is True}
     assert retired_aliases=={"ovirt","vmware","kubernetes","ssh","rbd","nvmeof","lvm","iscsi"}
     ovirt=next(p for p in actual if p["id"]=="ovirt")
-    assert ovirt["static_execution_removed"] is True and ovirt["migration"]=="dynamic_candidate"
+    assert ovirt["static_execution_removed"] is True and independent(ovirt)
     # Exact terminal compatibility tombstone, no operational implementation.
     tombstone=(ROOT/"rust/src/ovirt_imageio.rs").read_text()
     assert "pub fn load(_: &Path)->Result<Self>{Err(RETIRED.into())}" in tombstone
@@ -171,7 +208,7 @@ def main():
     assert "multi_backup_core::ovirt_imageio" not in (ROOT/"rust/plugins/ovirt/src/adapter.rs").read_text()
     assert "pub fn backup(config:&Config" in (ROOT/"rust/plugins/ovirt/src/imageio.rs").read_text()
     vmware=next(p for p in actual if p["id"]=="vmware")
-    assert vmware["static_execution_removed"] and vmware["migration"]=="dynamic_candidate"
+    assert vmware["static_execution_removed"] and independent(vmware)
     vt=(ROOT/"rust/src/vmware_ovf.rs").read_text()
     assert "pub fn load(_: &Path)->Result<Self>{Err(RETIRED.into())}" in vt
     assert "pub fn backup(_: &Profile,_:&Path,_:&Path,_:&str,_:&Path)->Result<Receipt>{Err(RETIRED.into())}" in vt
@@ -183,7 +220,7 @@ def main():
     assert "multi_backup_core::vmware_ovf" not in (ROOT/"rust/plugins/vmware/src/adapter.rs").read_text()
     assert "pub fn backup_package(" in (ROOT/"rust/plugins/vmware/src/ovf.rs").read_text()
     kube=next(p for p in actual if p["id"]=="kubernetes")
-    assert kube["static_execution_removed"] and kube["migration"]=="dynamic_candidate"
+    assert kube["static_execution_removed"] and independent(kube)
     kt=(ROOT/"rust/src/cluster_resources.rs").read_text()
     assert "pub fn backup(_: &Config,_:&Path,_:&Path,_:&str)->Result<LogicalBackup>{Err(RETIRED.into())}" in kt
     assert "pub fn restore_services(_: &RestoreConfig,_:&Path,_:&Path,_:&str,_:&str)->Result<Value>{Err(RETIRED.into())}" in kt
@@ -193,7 +230,7 @@ def main():
     assert "multi_backup_core::cluster_resources" not in (ROOT/"rust/plugins/kubernetes/src/adapter.rs").read_text()
     assert "pub fn restore_services_scoped(" in (ROOT/"rust/plugins/kubernetes/src/resources.rs").read_text()
     rbd=next(p for p in actual if p["id"]=="rbd")
-    assert rbd["static_execution_removed"] and rbd["migration"]=="dynamic_candidate"
+    assert rbd["static_execution_removed"] and independent(rbd)
     rt=(ROOT/"rust/src/rbd_native.rs").read_text()
     assert "Static RBD execution retired" in rt
     assert all(x not in rt for x in ("Store::","Command::","fs::","fn ceph_command","archive::","fn output"))
@@ -207,7 +244,7 @@ def main():
     assert "max_transfer_bps" in (ROOT/"rust/plugins/san-common/adapter.rs").read_text()
     # FC uses an independently signed module, not a compiled fallback.
     fc=next(p for p in actual if p["id"]=="fc")
-    assert fc["static_execution_removed"] and fc["migration"]=="dynamic_candidate"
+    assert fc["static_execution_removed"] and independent(fc)
     fc_core=(ROOT/"rust/src/fc_snapshot.rs").read_text()
     assert "Static FC execution retired" in fc_core and fc_core.count("Err(RETIRED.into())")==6
     assert all(x not in fc_core for x in ("Store::","OpenOptions","fs::","fn write_blank","fn topology"))
@@ -222,7 +259,7 @@ def main():
         assert "operation_timeout::capture" in (module/"guest_restore.rs").read_text()
     for pid in ("pbs","proxmox"):
         row=next(p for p in actual if p["id"]==pid)
-        assert row["static_execution_removed"] and row["migration"]=="dynamic_candidate"
+        assert row["static_execution_removed"] and independent(row)
     for unit,count in (("pve_media",2),("pve_archive",3),("pve_guest_restore",1),("pbs_pve_guest_restore",1)):
         source=(ROOT/"rust/src"/(unit+".rs")).read_text()
         assert source.count("Err(RETIRED.into())")==count
@@ -264,7 +301,7 @@ def main():
     assert "s3_vault::backup(" not in (ROOT/"rust-server/src/main.rs").read_text()
     assert "s3_vault::backup(" not in (ROOT/"rust-server/src/internal_db_backup.rs").read_text()
     vault=next(p for p in actual if p["id"]=="anti-ransomware-vault")
-    assert vault["static_execution_removed"] and vault["migration"]=="dynamic_candidate"
+    assert vault["static_execution_removed"] and independent(vault)
     assert "anti-ransomware-vault" in ids and "anti-ransomware-vault" not in bridge_ids
     assert '"anti-ransomware-vault"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-out"|"r-in"))' in broker
     for name in ("immutable_vault","worm_vault"):
@@ -310,7 +347,7 @@ def main():
     assert "retired_explorer_never_opens_credentials_or_destination" in cloud_core
     for name in ("google-drive","onedrive","dropbox"):
         entry=next(p for p in actual if p["id"]==name)
-        assert entry["static_execution_removed"] and entry["migration"]=="dynamic_candidate" and name in ids and name not in bridge_ids
+        assert entry["static_execution_removed"] and independent(entry) and name in ids and name not in bridge_ids
     assert "static_cloud_gateway_retired_use_signed_task" in (ROOT/"rust-server/src/cloud_api.rs").read_text()
     assert "cloud-portable-restore-v1" in (ROOT/"rust/plugins/native-cloud-common/adapter.rs").read_text()
     assert "mod native_cloud_restore;" not in core and not (ROOT/"rust/src/native_cloud_restore.rs").exists()
@@ -360,7 +397,7 @@ def main():
     for name in ("afs","icloud"):
         entry=next(p for p in actual if p["id"]==name)
         assert "dynamic_roles" not in entry and set(entry["roles"])==set(ROLES)
-        assert entry["migration"]=="dynamic_candidate" and entry["static_execution_removed"]
+        assert independent(entry) and entry["static_execution_removed"]
     assert '"icloud"|"afs"=>m.roles.iter().all(|r|matches!(r.as_str(),"b-in"|"b-out"|"r-in"|"r-out"))' in broker
     assert "b-out-isolated" in broker and "r-out-isolated" in broker
     assert "Isolated candidate write role requires separate explicit local approval" in broker
@@ -381,19 +418,19 @@ def main():
         assert reason in cli
     assert "iscsi_new_lun::create_and_restore" not in cli and "nvmeof_snapshot::restore_blank_namespace" not in cli
     iscsi=next(p for p in actual if p["id"]=="iscsi")
-    assert iscsi["static_execution_removed"] and iscsi["migration"]=="dynamic_candidate"
+    assert iscsi["static_execution_removed"] and independent(iscsi)
     iscsi_core=(ROOT/"rust/src/iscsi_new_lun.rs").read_text()
     assert "Static iSCSI TGT recovery retired" in cli and iscsi_core.count("Err(RETIRED.into())")==1
     assert all(x not in iscsi_core for x in ("Store::","Command::","OpenOptions","fs::"))
     assert all(x not in (ROOT/"rust/src/iscsi_snapshot.rs").read_text() for x in ("Command::","OpenOptions","fs::"))
     assert "super::iscsi_new_lun::create_and_restore" in (ROOT/"rust/plugins/san-common/adapter.rs").read_text()
     nvme=next(p for p in actual if p["id"]=="nvmeof")
-    assert nvme["static_execution_removed"] and nvme["migration"]=="dynamic_candidate"
+    assert nvme["static_execution_removed"] and independent(nvme)
     nvme_core=(ROOT/"rust/src/nvmeof_snapshot.rs").read_text()
     assert "Static NVMe raw recovery retired" in cli and nvme_core.count("Err(RAW_RETIRED.into())")==3
     assert all(x not in nvme_core for x in ("Store::","OpenOptions","fs::","write_blank(","attest_mode("))
     lvm=next(p for p in actual if p["id"]=="lvm")
-    assert lvm["static_execution_removed"] and lvm["migration"]=="dynamic_candidate"
+    assert lvm["static_execution_removed"] and independent(lvm)
     lvm_core=(ROOT/"rust/src/lvm_snapshot.rs").read_text()
     assert "Static LVM execution retired" in cli and lvm_core.count("Err(RETIRED.into())")==8
     assert all(x not in lvm_core for x in ("Store::","OpenOptions","fs::","Command::","backup_stream("))
@@ -434,7 +471,7 @@ def main():
     assert "multi_backup_core::plugin_storage::with_verified_single_reader" in (ssh/"ssh_output.rs").read_text()
     assert "store.with_verified_single_reader" in (ROOT/"rust/src/plugin_storage.rs").read_text()
     ssh_entry=next(p for p in actual if p["id"]=="ssh")
-    assert ssh_entry["static_execution_removed"] and ssh_entry["migration"]=="dynamic_candidate"
+    assert ssh_entry["static_execution_removed"] and independent(ssh_entry)
     for filename in ("ssh_input.rs","ssh_output.rs"):
         tombstone=(ROOT/"rust/src"/filename).read_text()
         assert "pub fn load(_: &Path)->Result<Self>{Err(RETIRED.into())}" in tombstone
@@ -442,6 +479,8 @@ def main():
     mail=(ROOT/"rust/plugins/mail-server/src/lib.rs").read_text()
     assert '../../ssh/src/ssh_input.rs' in mail and '../../ssh/src/ssh_output.rs' in mail
     assert "ssh_input,ssh_output,protected_config" not in (ROOT/"rust/plugins/mail-server/src/adapter.rs").read_text()
+    statuses_by_id = {p["id"]: dict(zip(ROLES, (p[k] for k in FIELDS))) for p in catalog}
+    statuses_by_id.update({p["id"]: p["role_status"] for p in expansion})
     counts = collections.Counter()
     for p in actual:
         assert (p["origin"], set(p["roles"])) == expected[p["id"]], p
@@ -472,16 +511,13 @@ def main():
         if "dynamic_roles" in p:
             counts["static_pending" if p["origin"]=="legacy" and not p["static_execution_removed"] else "planned_dynamic_only"] += len(p["roles"]) - len(scoped_roles)
         if state == "dynamic_qualified":
-            assert p["static_execution_removed"] is True, p
-            assert p.get("dynamic_field_evidence"), p
-            assert p.get("signed_package_evidence"), p
-            assert p.get("runtime_routing_evidence"), p
+            require_production_evidence(p, statuses_by_id[p["id"]], qualification_source())
             complete.append(p["id"])
         else:
             assert p["static_execution_removed"] is False or state == "dynamic_candidate", p
     hdfs=next(p for p in actual if p["id"]=="hdfs")
     assert "dynamic_roles" not in hdfs and set(hdfs["roles"])==set(ROLES),hdfs
-    assert hdfs["static_execution_removed"] and hdfs["migration"]=="dynamic_candidate" and "hdfs" in ids and "hdfs" not in bridge_ids
+    assert hdfs["static_execution_removed"] and independent(hdfs) and "hdfs" in ids and "hdfs" not in bridge_ids
     assert "retired_hdfs_core_denies_before_any_path_access" in cloud_core
     assert "Static HDFS execution retired" in cli
     assert 'Command::new("hadoop")' not in cloud_core

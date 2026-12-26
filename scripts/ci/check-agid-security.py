@@ -99,8 +99,11 @@ def main():
         if args.source_digest:
             print(tracked_digest(ROOT))
             return 0
-        pending=validate(json.loads((ROOT/MATRIX).read_text(encoding="utf-8")),ROOT,args.require_complete)
+        pending=validate(json.loads((ROOT/MATRIX).read_text(encoding="utf-8")),ROOT)
         print(f"AgID evidence contract: {len(REQUIRED)-len(pending)}/{len(REQUIRED)} reviewed; {len(pending)} pending (not a certification)")
+        if args.require_complete and pending:
+            print("Independent review required for " + ", ".join(pending),file=sys.stderr)
+            return 1
         return 0
     except (ValueError,KeyError,TypeError,OSError,subprocess.SubprocessError) as exc:
         print("AgID evidence contract blocked: "+type(exc).__name__,file=sys.stderr)

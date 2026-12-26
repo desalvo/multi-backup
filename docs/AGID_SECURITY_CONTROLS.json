@@ -46,7 +46,10 @@
         "scripts/ci/check-provider-expansion.py",
         "rust-server/src/cluster_db_endorsement.rs",
         "scripts/ci/native-artifact-reimport-r385.sh",
-        ".github/workflows/native-artifact-reimport-r385.yml"
+        ".github/workflows/native-artifact-reimport-r385.yml",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/agid-automation.py",
+        "tests/test_assurance_cycle.py"
       ],
       "review": null
     },
@@ -141,7 +144,14 @@
         "scripts/ci/windows-unix.ps1",
         "tests/test_windows_unix.py",
         "docs/RC_EVIDENCE_R608.md",
-        "scripts/ci/windows-unix-acl.ps1"
+        "scripts/ci/windows-unix-acl.ps1",
+        ".github/workflows/signed-candidate-packages.yml",
+        ".github/workflows/software-readiness-r168.yml",
+        "scripts/ci/agid-automation.py",
+        "scripts/ci/provider-recovery.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_assurance_cycle.py",
+        "docs/AGID_AUTOMATION.json"
       ],
       "review": null
     },
@@ -273,7 +283,15 @@
         "scripts/ci/windows-unix.ps1",
         "tests/test_windows_unix.py",
         "docs/RC_EVIDENCE_R608.md",
-        "scripts/ci/windows-unix-acl.ps1"
+        "scripts/ci/windows-unix-acl.ps1",
+        ".github/workflows/signed-candidate-packages.yml",
+        ".github/workflows/software-readiness-r168.yml",
+        "scripts/ci/agid-automation.py",
+        "scripts/ci/check-agid-security.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/provider-recovery.py",
+        "tests/test_assurance_cycle.py",
+        "docs/AGID_AUTOMATION.json"
       ],
       "review": null
     },
@@ -324,7 +342,10 @@
         "scripts/ci/bounded-artifact-fixture.py",
         "scripts/ci/ftps-object-fixture.py",
         "scripts/ci/https-object-fixture.py",
-        "scripts/ci/service-artifact-fixture.py"
+        "scripts/ci/service-artifact-fixture.py",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/agid-automation.py",
+        "tests/test_assurance_cycle.py"
       ],
       "review": null
     },
@@ -386,7 +407,10 @@
         "tests/test_signed_catalog_matrix.py",
         "scripts/ci/agid-review-index.py",
         "tests/test_agid_review_index.py",
-        "docs/AGID_SECURE_DEVELOPMENT.md"
+        "docs/AGID_SECURE_DEVELOPMENT.md",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/agid-automation.py",
+        "tests/test_assurance_cycle.py"
       ],
       "review": null
     },
@@ -485,7 +509,10 @@
         "rust-server/src/agent_api.rs",
         "rust/src/agent_protocol/copy/windows.rs",
         "rust/tests/retained_copy.rs",
-        ".github/workflows/r260-portability.yml"
+        ".github/workflows/r260-portability.yml",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/agid-automation.py",
+        "tests/test_assurance_cycle.py"
       ],
       "review": null
     },
@@ -580,7 +607,10 @@
         "docs/RC_RECOVERY_CATALOG_R578.md",
         "rust/src/agent_protocol/copy/windows.rs",
         "rust/tests/retained_copy.rs",
-        ".github/workflows/r260-portability.yml"
+        ".github/workflows/r260-portability.yml",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/agid-automation.py",
+        "tests/test_assurance_cycle.py"
       ],
       "review": null
     },
@@ -689,7 +719,10 @@
         "rust/src/bin/multi-backup-agent.rs",
         "rust/src/agent_protocol/copy/windows.rs",
         "rust/tests/retained_copy.rs",
-        "docs/RC_AGENT_RECONCILE_R574.md"
+        "docs/RC_AGENT_RECONCILE_R574.md",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/agid-automation.py",
+        "tests/test_assurance_cycle.py"
       ],
       "review": null
     },
@@ -806,7 +839,10 @@
         ".github/workflows/proxmox-observer-tests.yml",
         "rust/src/cluster_offline.rs",
         "docs/PROXMOX_VM_LAB.md",
-        "tests/kubernetes/test-openshift-restricted-r225.sh"
+        "tests/kubernetes/test-openshift-restricted-r225.sh",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/agid-automation.py",
+        "tests/test_assurance_cycle.py"
       ],
       "review": null
     },
@@ -886,7 +922,10 @@
         ".github/workflows/proxmox-observer-tests.yml",
         "rust/src/cluster_offline.rs",
         "docs/PROXMOX_VM_LAB.md",
-        "tests/kubernetes/test-openshift-restricted-r225.sh"
+        "tests/kubernetes/test-openshift-restricted-r225.sh",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/agid-automation.py",
+        "tests/test_assurance_cycle.py"
       ],
       "review": null
     },
@@ -968,7 +1007,10 @@
         ".github/workflows/native-adopted-installer-qualification.yml",
         "scripts/ci/agid-review-index.py",
         "tests/test_agid_review_index.py",
-        "docs/AGID_SECURE_DEVELOPMENT.md"
+        "docs/AGID_SECURE_DEVELOPMENT.md",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/agid-automation.py",
+        "tests/test_assurance_cycle.py"
       ],
       "review": null
     },
@@ -1050,7 +1092,16 @@
         "scripts/ci/windows-unix.ps1",
         "tests/test_windows_unix.py",
         "docs/RC_EVIDENCE_R608.md",
-        "scripts/ci/windows-unix-acl.ps1"
+        "scripts/ci/windows-unix-acl.ps1",
+        ".github/workflows/signed-candidate-packages.yml",
+        ".github/workflows/software-readiness-r168.yml",
+        "scripts/ci/agid-automation.py",
+        "scripts/ci/check-agid-security.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/provider-recovery.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_assurance_cycle.py",
+        "docs/AGID_AUTOMATION.json"
       ],
       "review": null
     },
@@ -1198,7 +1249,16 @@
         "scripts/ci/windows-unix.ps1",
         "tests/test_windows_unix.py",
         "docs/RC_EVIDENCE_R608.md",
-        "scripts/ci/windows-unix-acl.ps1"
+        "scripts/ci/windows-unix-acl.ps1",
+        ".github/workflows/signed-candidate-packages.yml",
+        ".github/workflows/software-readiness-r168.yml",
+        "scripts/ci/agid-automation.py",
+        "scripts/ci/check-agid-security.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/provider-recovery.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_assurance_cycle.py",
+        "docs/AGID_AUTOMATION.json"
       ],
       "review": null
     },
@@ -1260,7 +1320,16 @@
         "scripts/ci/windows-unix.ps1",
         "tests/test_windows_unix.py",
         "docs/RC_EVIDENCE_R608.md",
-        "scripts/ci/windows-unix-acl.ps1"
+        "scripts/ci/windows-unix-acl.ps1",
+        ".github/workflows/signed-candidate-packages.yml",
+        ".github/workflows/software-readiness-r168.yml",
+        "scripts/ci/agid-automation.py",
+        "scripts/ci/check-agid-security.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/provider-recovery.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_assurance_cycle.py",
+        "docs/AGID_AUTOMATION.json"
       ],
       "review": null
     },
@@ -1296,7 +1365,10 @@
         ".github/workflows/afs-real-cell.yml",
         "scripts/ci/signed-dav-apache-live.sh",
         "tests/test_expansion_shared_triggers.py",
-        "docs/RC_DAV_RUNNER_R576.md"
+        "docs/RC_DAV_RUNNER_R576.md",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/agid-automation.py",
+        "tests/test_assurance_cycle.py"
       ],
       "review": null
     },
@@ -1354,7 +1426,10 @@
         "docs/RC_RECOVERY_CATALOG_R578.md",
         "rust/src/bin/multi-backup-plugin-catalog.rs",
         "scripts/ci/signed-candidate-packages.py",
-        "tests/test_signed_catalog_matrix.py"
+        "tests/test_signed_catalog_matrix.py",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/agid-automation.py",
+        "tests/test_assurance_cycle.py"
       ],
       "review": null
     },
@@ -1502,7 +1577,16 @@
         "scripts/ci/windows-unix.ps1",
         "tests/test_windows_unix.py",
         "docs/RC_EVIDENCE_R608.md",
-        "scripts/ci/windows-unix-acl.ps1"
+        "scripts/ci/windows-unix-acl.ps1",
+        ".github/workflows/signed-candidate-packages.yml",
+        ".github/workflows/software-readiness-r168.yml",
+        "scripts/ci/agid-automation.py",
+        "scripts/ci/check-agid-security.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/provider-recovery.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_assurance_cycle.py",
+        "docs/AGID_AUTOMATION.json"
       ],
       "review": null
     },
@@ -1520,7 +1604,10 @@
         "docs/RC_AGENT_RECONCILE_R574.md",
         "rust/src/agent_protocol/copy/windows.rs",
         "rust/tests/retained_copy.rs",
-        ".github/workflows/r260-portability.yml"
+        ".github/workflows/r260-portability.yml",
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/agid-automation.py",
+        "tests/test_assurance_cycle.py"
       ],
       "review": null
     }

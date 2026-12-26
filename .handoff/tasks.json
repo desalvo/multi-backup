@@ -1,9 +1,10 @@
 [
   {
     "id": "MB-01",
-    "title": "Verify Windows client interoperability with a Unix server backed by PostgreSQL. Recheck the new interrupted read and denied replacement cases on each native target.",
-    "status": "in_progress",
+    "title": "Native Windows client interoperability passed 32 Linux PG16 cases on r610, including 19 retained-copy comparisons. Repeat inside each full software gate.",
+    "status": "done",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/actions/runs/51927776210/job/160550144514",
       "https://github.com/desalvo/multi-backup/commit/73a0a42735f123e998974b437bcbeb13a0bc6bce",
       "https://github.com/desalvo/multi-backup/actions/runs/51459340749",
       "https://github.com/desalvo/multi-backup/actions/runs/51459340766",
@@ -57,7 +58,7 @@
   },
   {
     "id": "MB-02",
-    "title": "Recheck MB-58 on 2026-12-30 before the Pillow exception expires on 2027-01-06 UTC. Complete the 18 independent AgID control reviews and the remaining release gates.",
+    "title": "Review the 18 source-bound AgID records independently after automated regressions. Recheck MB-58 on 2026-12-30 before the Pillow exception expires on 2027-01-06 UTC.",
     "status": "blocked",
     "evidence": [
       "https://github.com/desalvo/multi-backup/commit/6831989c67067c14a5548e3cd19f863b0fc32b29",
@@ -122,7 +123,7 @@
   {
     "id": "MB-04",
     "status": "in_progress",
-    "title": "Prioritize positive provider acceptance for the 90 experimental roles and worker isolation. Revalidate or downgrade records before changing pinned source.",
+    "title": "Collect positive provider evidence for 126 preview roles. Package recovery and negative dispatch across 90 modules do not qualify production backup or restore. Recheck scoped evidence after source changes.",
     "evidence": [
       "https://github.com/desalvo/multi-backup/commit/73a0a42735f123e998974b437bcbeb13a0bc6bce",
       "https://github.com/desalvo/multi-backup/actions/runs/51459340749",
@@ -200,8 +201,12 @@
   {
     "id": "MB-07",
     "status": "in_progress",
-    "title": "Check all 32 cases, including recovery after lost acknowledgement and refusal of changed ciphertext, against both processes.",
+    "title": "Inspect exact-source full CI package, Windows, provider and control receipts. Preserve private signer boundaries and collect positive role evidence and independent security decisions before release.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/f243831ca736bfa631aa64f99c29afed01c2bd26",
+      "https://github.com/desalvo/multi-backup/actions/runs/51927776210",
+      "https://github.com/desalvo/multi-backup/actions/runs/51926612546",
+      "docs/RC_EVIDENCE_R608.md",
       "https://github.com/desalvo/multi-backup/commit/025fd97f946a7c24b80ae31f991fdaba58e0dd9d",
       "https://github.com/desalvo/multi-backup/actions/runs/51927181943",
       "https://github.com/desalvo/multi-backup/actions/runs/51926612546",

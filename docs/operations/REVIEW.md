@@ -430,3 +430,11 @@ r610 sets and verifies private Windows fixture ownership and requires signed seq
 La r610 imposta e verifica il proprietario dei soli file del laboratorio Windows e controlla ogni avanzamento del contatore firmato.
 
 [EN / IT](../RC_EVIDENCE_R608.md)
+
+## r611 — Unsigned candidate / Candidata non firmata
+
+r611 binds 18 AgID control families to executable checks, adds package recovery and native suites for all 90 modules, and requires Windows/Linux and 21 bounded service or artifact labs in the combined software gate.
+
+La r611 automatizza prove sulle 18 famiglie AgID e sui 90 moduli. Integra il laboratorio Windows e 21 prove aggiuntive di acquisizione e ripristino. La r610 ha superato 32 casi Windows verso Linux con 19 confronti.
+
+[EN / IT](../RC_EVIDENCE_R608.md)

@@ -2291,3 +2291,17 @@ r608 passed the original Unix agent suite and native portability. r609 reached t
 Check all 32 cases, including recovery after lost acknowledgement and refusal of changed ciphertext, against both processes.
 
 Evidence / Evidenze · [025fd97f946a7c24b80ae31f991fdaba58e0dd9d](https://github.com/desalvo/multi-backup/commit/025fd97f946a7c24b80ae31f991fdaba58e0dd9d) · [51927181943](https://github.com/desalvo/multi-backup/actions/runs/51927181943) · [51926612546](https://github.com/desalvo/multi-backup/actions/runs/51926612546)
+
+## r611 — Unsigned candidate / Candidata non firmata
+
+r611 binds 18 AgID control families to executable checks, adds package recovery and native suites for all 90 modules, and requires Windows/Linux and 21 bounded service or artifact labs in the combined software gate.
+
+La r611 automatizza prove sulle 18 famiglie AgID e sui 90 moduli. Integra il laboratorio Windows e 21 prove aggiuntive di acquisizione e ripristino. La r610 ha superato 32 casi Windows verso Linux con 19 confronti.
+
+[EN / IT](RC_EVIDENCE_R608.md)
+
+r610 passed 32 native Windows to Linux PG16 HTTPS scenarios including 19 comparisons. The r611 worktree passed 455 Python tests, 566 module tests with 12 ignored, 90 local Linux x86_64 encrypted package restores and reinstalls, and 41 regression selections. Hosted results and independent approvals remain separate.
+
+Inspect exact-source full CI package, Windows, provider and control receipts. Preserve private signer boundaries and collect positive role evidence and independent security decisions before release.
+
+Evidence / Evidenze · [f243831ca736bfa631aa64f99c29afed01c2bd26](https://github.com/desalvo/multi-backup/commit/f243831ca736bfa631aa64f99c29afed01c2bd26) · [51927776210](https://github.com/desalvo/multi-backup/actions/runs/51927776210) · [51926612546](https://github.com/desalvo/multi-backup/actions/runs/51926612546)

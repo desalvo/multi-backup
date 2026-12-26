@@ -27,6 +27,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   package:
+    # Production CI already calls this exact workflow on full candidate pushes.
+    if: github.event_name != 'push' || github.workflow != 'Signed candidate package lifecycle matrix' || github.ref != 'refs/heads/feature/r423-independent-virtual-storage' || !contains(github.event.head_commit.message, '[full-ci]')
     strategy:
       fail-fast: false
       matrix:
@@ -43,6 +45,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age
       - run: python3 scripts/ci/signed-candidate-packages.py --arch "${{ matrix.arch }}" --shard "${{ matrix.shard }}" --output candidate-evidence
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
