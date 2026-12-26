@@ -201,8 +201,12 @@
   {
     "id": "MB-07",
     "status": "in_progress",
-    "title": "Inspect exact-source full CI package, Windows, provider and control receipts. Preserve private signer boundaries and collect positive role evidence and independent security decisions before release.",
+    "title": "Verify exact-source CI and retain independent review of 18 controls and production evidence for 90 modules as release prerequisites. Recheck transient worker receipt cleanup under concurrent tests.",
     "evidence": [
+      "https://github.com/desalvo/multi-backup/commit/7e47bd9c07acd8a9508756560f7c63a5b17a1d92",
+      "https://github.com/desalvo/multi-backup/actions/runs/51928356377",
+      "https://github.com/desalvo/multi-backup/actions/runs/51928356215",
+      "docs/RC_EVIDENCE_R608.md",
       "https://github.com/desalvo/multi-backup/commit/f243831ca736bfa631aa64f99c29afed01c2bd26",
       "https://github.com/desalvo/multi-backup/actions/runs/51927776210",
       "https://github.com/desalvo/multi-backup/actions/runs/51926612546",

@@ -20,6 +20,38 @@ providers = script("provider-recovery")
 
 
 class SecurityAutomation(unittest.TestCase):
+    def test_ceph_client_rechecks_both_helpers_before_use(self):
+        source = (ROOT / "scripts/ci/cephfs-kind-real-r182.sh").read_text()
+        self.assertNotIn("epel-release", source)
+        for line in source.splitlines():
+            if "dnf -y" in line:
+                self.assertIn('--disablerepo="epel*"', line)
+        staged = source.index("stage-age-hybrid-test.py")
+        fingerprints = source.index("sha256sum age age-keygen")
+        receipt = source.index("sha256sum --strict -c -")
+        self.assertLess(staged, fingerprints)
+        self.assertLess(fingerprints, receipt)
+        for tool in ("age", "age-keygen"):
+            self.assertLess(receipt, source.index(tool + " --version"))
+        self.assertLess(receipt, source.index("etc/ceph"))
+
+    def test_isolated_xml_dependency_is_checked_before_native_builds(self):
+        import yaml
+
+        workflow = (ROOT / ".github/workflows/software-readiness-r168.yml").read_text()
+        steps = yaml.safe_load(workflow)["jobs"]["agid-automation"]["steps"]
+        runner, = [s["run"] for s in steps if "agid-automation.py" in s.get("run", "")]
+        required = [
+            'python3 -m venv "$RUNNER_TEMP/assurance-env"',
+            'source "$RUNNER_TEMP/assurance-env/bin/activate"',
+            "python3 -I -m pip --require-virtualenv install -r requirements.txt",
+            "python3 -I -c 'from defusedxml import ElementTree'",
+            "python3 scripts/ci/agid-automation.py",
+        ]
+        offsets = [runner.index(command) for command in required]
+        self.assertEqual(offsets, sorted(offsets))
+        self.assertNotIn("--user", runner)
+
     def test_exact_plan_and_invalid_evidence(self):
         plan = json.loads((ROOT / agid.PLAN).read_text())
         agid.validate(plan)

@@ -2305,3 +2305,17 @@ r610 passed 32 native Windows to Linux PG16 HTTPS scenarios including 19 compari
 Inspect exact-source full CI package, Windows, provider and control receipts. Preserve private signer boundaries and collect positive role evidence and independent security decisions before release.
 
 Evidence / Evidenze · [f243831ca736bfa631aa64f99c29afed01c2bd26](https://github.com/desalvo/multi-backup/commit/f243831ca736bfa631aa64f99c29afed01c2bd26) · [51927776210](https://github.com/desalvo/multi-backup/actions/runs/51927776210) · [51926612546](https://github.com/desalvo/multi-backup/actions/runs/51926612546)
+
+## r612 — Unsigned candidate / Candidata non firmata
+
+r612 uses a disposable Python environment for isolated XML validation and verifies both pinned age helpers in the Tentacle pod without relying on EPEL metadata.
+
+La r611 ha superato 32 scenari Windows, 34 Unix, 21 prove di recupero e 180 reinstallazioni cifrate. La r612 corregge l’ambiente isolato di Python e verifica i binari age prima dell’uso nel pod CephFS. Restano da verificare gli esiti sul nuovo commit.
+
+[EN / IT](RC_EVIDENCE_R608.md)
+
+r611 passed 32 Windows and 34 Unix cases, 21 recovery labs and 180 package recoveries with 1,132 native tests. Its XML dependency and CephFS setup failed and a macOS job was cancelled. Locally the corrected environment passed 94 checks and rejected altered helper bytes. Complete hosted checks must run on the new commit.
+
+Verify exact-source CI and retain independent review of 18 controls and production evidence for 90 modules as release prerequisites. Recheck transient worker receipt cleanup under concurrent tests.
+
+Evidence / Evidenze · [7e47bd9c07acd8a9508756560f7c63a5b17a1d92](https://github.com/desalvo/multi-backup/commit/7e47bd9c07acd8a9508756560f7c63a5b17a1d92) · [51928356377](https://github.com/desalvo/multi-backup/actions/runs/51928356377) · [51928356215](https://github.com/desalvo/multi-backup/actions/runs/51928356215)

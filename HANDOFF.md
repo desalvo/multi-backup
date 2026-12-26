@@ -4,11 +4,11 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [f243831ca736bfa631aa64f99c29afed01c2bd26](https://github.com/desalvo/multi-backup/commit/f243831ca736bfa631aa64f99c29afed01c2bd26).
+Baseline source commit: [7e47bd9c07acd8a9508756560f7c63a5b17a1d92](https://github.com/desalvo/multi-backup/commit/7e47bd9c07acd8a9508756560f7c63a5b17a1d92).
 
-r611 binds 18 AgID control families to executable checks, adds package recovery and native suites for all 90 modules, and requires Windows/Linux and 21 bounded service or artifact labs in the combined software gate.
+r612 uses a disposable Python environment for isolated XML validation and verifies both pinned age helpers in the Tentacle pod without relying on EPEL metadata.
 
-r610 passed 32 native Windows to Linux PG16 HTTPS scenarios including 19 comparisons. The r611 worktree passed 455 Python tests, 566 module tests with 12 ignored, 90 local Linux x86_64 encrypted package restores and reinstalls, and 41 regression selections. Hosted results and independent approvals remain separate.
+r611 passed 32 Windows and 34 Unix cases, 21 recovery labs and 180 package recoveries with 1,132 native tests. Its XML dependency and CephFS setup failed and a macOS job was cancelled. Locally the corrected environment passed 94 checks and rejected altered helper bytes. Complete hosted checks must run on the new commit.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
@@ -41,7 +41,7 @@ r610 passed 32 native Windows to Linux PG16 HTTPS scenarios including 19 compari
 - **MB-04** (in_progress) Collect positive provider evidence for 126 preview roles. Package recovery and negative dispatch across 90 modules do not qualify production backup or restore. Recheck scoped evidence after source changes.
 - **MB-05** (done) Hosted cluster software acceptance passed on r602. See the five job links in the cluster verification record.
 - **MB-06** (blocked) Optional field verification only. Use three isolated Proxmox guests for the operator-led trial. Physical Redfish, three independent hosts and external fencing require separate evidence and authorization. No power action approved.
-- **MB-07** (in_progress) Inspect exact-source full CI package, Windows, provider and control receipts. Preserve private signer boundaries and collect positive role evidence and independent security decisions before release.
+- **MB-07** (in_progress) Verify exact-source CI and retain independent review of 18 controls and production evidence for 90 modules as release prerequisites. Recheck transient worker receipt cleanup under concurrent tests.
 
 ## Continuing work / Riprendere
 Follow [AGENTS.md](AGENTS.md), [protocol](.handoff/PROTOCOL.md), [structured state](.handoff/state.json), [tasks](.handoff/tasks.json), [history](.handoff/history.jsonl) and [resume prompts](AI_RESUME_PROMPTS.md). Always inspect current GitHub branch, commit differences and exact-commit CI before edits. In ChatGPT, refresh `Multi-Backup-HANDOFF-GitHub.md` from GitHub after verification; never treat it as the source of truth. If another model cannot access ChatGPT Library, defer this refresh and report it.

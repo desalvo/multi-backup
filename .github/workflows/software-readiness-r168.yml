@@ -41,8 +41,13 @@ jobs:
       - run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends age
-          python3 -m pip install -r requirements.txt 'PyYAML>=6,<7' 'defusedxml>=0.7.1,<1' 'packaging>=24.2,<27'
+          sudo apt-get install -y --no-install-recommends age python3-venv
+          # libvirt validates XML in a separate Python -I process. User-site
+          # installs are deliberately invisible to this interpreter.
+          python3 -m venv "$RUNNER_TEMP/assurance-env"
+          source "$RUNNER_TEMP/assurance-env/bin/activate"
+          python3 -I -m pip --require-virtualenv install -r requirements.txt 'PyYAML>=6,<7' 'packaging>=24.2,<27'
+          python3 -I -c 'from defusedxml import ElementTree'
           mkdir "$RUNNER_TEMP/assurance"
           python3 scripts/ci/agid-review-index.py --commit "$GITHUB_SHA" --output "$RUNNER_TEMP/assurance/index.json"
           python3 scripts/ci/locked-component-inventory.py --out "$RUNNER_TEMP/assurance/components.json"

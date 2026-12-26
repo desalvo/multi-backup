@@ -438,3 +438,11 @@ r611 binds 18 AgID control families to executable checks, adds package recovery 
 La r611 automatizza prove sulle 18 famiglie AgID e sui 90 moduli. Integra il laboratorio Windows e 21 prove aggiuntive di acquisizione e ripristino. La r610 ha superato 32 casi Windows verso Linux con 19 confronti.
 
 [EN / IT](../RC_EVIDENCE_R608.md)
+
+## r612 — Unsigned candidate / Candidata non firmata
+
+r612 uses a disposable Python environment for isolated XML validation and verifies both pinned age helpers in the Tentacle pod without relying on EPEL metadata.
+
+La r611 ha superato 32 scenari Windows, 34 Unix, 21 prove di recupero e 180 reinstallazioni cifrate. La r612 corregge l’ambiente isolato di Python e verifica i binari age prima dell’uso nel pod CephFS. Restano da verificare gli esiti sul nuovo commit.
+
+[EN / IT](../RC_EVIDENCE_R608.md)

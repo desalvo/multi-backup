@@ -59,3 +59,25 @@ The last check intentionally blocks pending reviews. L’ultimo controllo resta 
 Retirement checks accept independent candidates and fully evidenced modules. A promotion requires operational coverage of every approved role. Each of the three evidence fields must identify its kind, provider id, complete roles, production scope, run and job IDs, receipt SHA-256 and source SHA-256 from qualification_source in check-dynamic-migration.py. The source fingerprint covers the tracked Git trees for Rust, server, desktop, scripts, tests and workflows. A declared record is a structural check only. Review the referenced signed evidence separately. The historical notes and CI-only keys are insufficient.
 
 I controlli di rimozione dei percorsi statici riconoscono i moduli indipendenti in entrambe le fasi. La promozione richiede tutti i ruoli e tre riscontri strutturati con identificativi della prova, impronta della ricevuta e del sorgente. I controlli sulla struttura non verificano da soli l’autenticità delle attestazioni. Le note storiche e i firmatari temporanei restano esclusi.
+
+### r612 · Isolated XML checks / Verifiche XML isolate
+
+The [r611 runner](https://github.com/desalvo/multi-backup/actions/runs/51928356377/job/160551481397) installed the XML parser in the user site. The libvirt subprocess runs Python with `-I`, so it could not import that parser. Use a disposable virtual environment for the complete control job. Check the import under `-I` before compiling Rust. Preserve the refusal of DTDs, entities, oversized documents and unsupported devices. The environment and all private test outputs stay outside the uploaded directory. Every failure still blocks the job.
+
+Il [runner r611](https://github.com/desalvo/multi-backup/actions/runs/51928356377/job/160551481397) ha installato il parser XML nella directory utente, esclusa da Python con `-I`. La verifica usa ora un ambiente virtuale temporaneo e controlla l’importazione in modalità isolata prima di compilare Rust. Restano obbligatori i rifiuti di DTD, entità, file troppo grandi e dispositivi non ammessi. L’ambiente e gli output privati restano fuori dalla cartella dei rapporti. Un errore interrompe il controllo.
+
+For local reproduction, activate the environment before running the three commands above. Per riprodurre le verifiche, attivare l’ambiente prima dei tre comandi precedenti.
+
+```bash
+env_dir=$(mktemp -d)
+python3 -m venv "$env_dir/assurance-env"
+source "$env_dir/assurance-env/bin/activate"
+python3 -I -m pip --require-virtualenv install -r requirements.txt 'PyYAML>=6,<7' 'packaging>=24.2,<27'
+python3 -I -c 'from defusedxml import ElementTree'
+```
+
+### r612 · CephFS acceptance / Collaudo CephFS
+
+The [r611 three-node lab](https://github.com/desalvo/multi-backup/actions/runs/51928356377/job/160551481920) verified RGW and stopped during client provisioning when EPEL mirrors failed to return matching metadata. The disposable Tentacle pod now uses the same pinned age 1.4 Linux archive as the Ubuntu acceptance job. Verify the archive length and hash before extraction and both executable hashes inside the pod before use. Reject pre-existing destinations. Disable EPEL only on the remaining client package transactions. Keep all CephFS, metadata, RBD, quorum and encryption tests mandatory.
+
+Nella [prova a tre nodi r611](https://github.com/desalvo/multi-backup/actions/runs/51928356377/job/160551481920) RGW ha superato la verifica, poi i mirror EPEL non hanno fornito i metadati richiesti. Il pod temporaneo Tentacle usa la stessa coppia di eseguibili age 1.4 del laboratorio Ubuntu. Si verificano dimensione e impronta prima dell’estrazione, si rifiutano destinazioni esistenti e si riconfrontano i due file nel pod prima dell’uso. EPEL è escluso solo per le operazioni DNF del client di prova. Restano obbligatori i collaudi CephFS, metadati, RBD, quorum e cifratura.

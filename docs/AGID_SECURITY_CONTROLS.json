@@ -151,7 +151,8 @@
         "scripts/ci/provider-recovery.py",
         "scripts/ci/signed-candidate-packages.py",
         "tests/test_assurance_cycle.py",
-        "docs/AGID_AUTOMATION.json"
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/cephfs-kind-real-r182.sh"
       ],
       "review": null
     },
@@ -291,7 +292,8 @@
         "scripts/ci/check-dynamic-migration.py",
         "scripts/ci/provider-recovery.py",
         "tests/test_assurance_cycle.py",
-        "docs/AGID_AUTOMATION.json"
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/cephfs-kind-real-r182.sh"
       ],
       "review": null
     },
@@ -1101,7 +1103,8 @@
         "scripts/ci/provider-recovery.py",
         "scripts/ci/signed-candidate-packages.py",
         "tests/test_assurance_cycle.py",
-        "docs/AGID_AUTOMATION.json"
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/cephfs-kind-real-r182.sh"
       ],
       "review": null
     },
@@ -1258,7 +1261,8 @@
         "scripts/ci/provider-recovery.py",
         "scripts/ci/signed-candidate-packages.py",
         "tests/test_assurance_cycle.py",
-        "docs/AGID_AUTOMATION.json"
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/cephfs-kind-real-r182.sh"
       ],
       "review": null
     },
@@ -1329,7 +1333,8 @@
         "scripts/ci/provider-recovery.py",
         "scripts/ci/signed-candidate-packages.py",
         "tests/test_assurance_cycle.py",
-        "docs/AGID_AUTOMATION.json"
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/cephfs-kind-real-r182.sh"
       ],
       "review": null
     },
@@ -1586,7 +1591,8 @@
         "scripts/ci/provider-recovery.py",
         "scripts/ci/signed-candidate-packages.py",
         "tests/test_assurance_cycle.py",
-        "docs/AGID_AUTOMATION.json"
+        "docs/AGID_AUTOMATION.json",
+        "scripts/ci/cephfs-kind-real-r182.sh"
       ],
       "review": null
     },
