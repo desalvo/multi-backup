@@ -1268,19 +1268,8 @@
       "static_execution_removed": true,
       "module": "rust/plugins/opensearch",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: quiesced filesystem snapshot repository TAR: index.latest, index-N, indices tree; no repository creation or live restore. No full service qualification.",
-      "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification.",
-      "experimental_preview": {
-        "basis": "signed_artifact_handoff",
-        "source_commit": "b52e1fdaaf08075cea9b9fafbae0ef92152f3f47",
-        "run_id": 51937764892,
-        "job_id": 160581147523,
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "production_qualified": false
-      }
+      "dynamic_scope": "Linux x86_64 signed local administrator handoff of a quiescent archive up to 8 MiB. OpenSearch single-index filesystem snapshot in TAR, restore and read one document. No remote scheduling, full service recovery, other platforms or production.",
+      "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification."
     },
     {
       "id": "cassandra",
@@ -1293,19 +1282,8 @@
       "static_execution_removed": true,
       "module": "rust/plugins/cassandra",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: single-table SSTable TAR with schema.cql and paired Data.db/Statistics.db; no SSTable contents or topology verification. No full service qualification.",
-      "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification.",
-      "experimental_preview": {
-        "basis": "signed_artifact_handoff",
-        "source_commit": "b52e1fdaaf08075cea9b9fafbae0ef92152f3f47",
-        "run_id": 51937764892,
-        "job_id": 160581147523,
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "production_qualified": false
-      }
+      "dynamic_scope": "Linux x86_64 signed local administrator handoff of a quiescent archive up to 8 MiB. Cassandra single-table snapshot in TAR, SSTable import into a fresh matching schema and row query. No remote scheduling, full service recovery, other platforms or production.",
+      "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification."
     },
     {
       "id": "clickhouse",
@@ -1333,19 +1311,8 @@
       "static_execution_removed": true,
       "module": "rust/plugins/influxdb",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: InfluxDB 2 backup directory TAR, JSON manifest and gzip payload; no nested inspection. No full service qualification.",
-      "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification.",
-      "experimental_preview": {
-        "basis": "signed_artifact_handoff",
-        "source_commit": "b52e1fdaaf08075cea9b9fafbae0ef92152f3f47",
-        "run_id": 51937764892,
-        "job_id": 160581147523,
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "production_qualified": false
-      }
+      "dynamic_scope": "Linux x86_64 signed local administrator handoff of a quiescent archive up to 8 MiB. InfluxDB portable snapshot in TAR, restore to a fresh database and query one point. No remote scheduling, full service recovery, other platforms or production.",
+      "native_contract_evidence": "r380 47418041572/145338883505 Linux compilation and signed bounded handoff PASS; no live service qualification."
     },
     {
       "id": "ldap",
@@ -1518,19 +1485,8 @@
       "static_execution_removed": true,
       "module": "rust/plugins/gitea",
       "dynamic_field_evidence": null,
-      "dynamic_scope": "Linux exact pre-produced operator-attested quiesced Gitea dump ZIP, private file <=8 MiB, bounded ZIP structure/member count/expanded bytes, gitea-db.sql and repos members, no extraction, exact SHA/age; R-Out new ZIP handoff, external restore required. Synthetic layout lab only, Forgejo and genuine service DR unqualified.",
-      "native_contract_evidence": "Exact r378 47409643949 all six OS/CPU builds PASS; 47409643998/145309394626 synthetic archive and hardened routes PASS, not genuine forge field evidence.",
-      "experimental_preview": {
-        "basis": "signed_artifact_handoff",
-        "source_commit": "b52e1fdaaf08075cea9b9fafbae0ef92152f3f47",
-        "run_id": 51937764755,
-        "job_id": 160581147339,
-        "roles": [
-          "b-in",
-          "r-out"
-        ],
-        "production_qualified": false
-      }
+      "dynamic_scope": "Linux x86_64 signed local administrator handoff of a quiescent archive up to 8 MiB. Gitea dump ZIP and fresh Git history readback via fsck. SQL import, Forgejo and LFS excluded. No remote scheduling, full service recovery, other platforms or production.",
+      "native_contract_evidence": "Exact r378 47409643949 all six OS/CPU builds PASS; 47409643998/145309394626 synthetic archive and hardened routes PASS, not genuine forge field evidence."
     },
     {
       "id": "bitbucket",

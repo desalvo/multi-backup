@@ -1,3 +1,11 @@
+## r625 · Verified readback and AI review / Rilettura verificata e revisione IA
+
+r625 moves eight Linux administrator roles to scoped readiness after four verified native exports and readbacks on r624. The unsigned lab policy covers 166 roles and excludes 118 Preview roles. All 90 independent modules remain candidates. Use the exact-source AI decisions for internal security review.
+
+Native recovery run 52040080085 exercised Cassandra, InfluxDB, OpenSearch and Gitea. On r623, Windows interruption, cross-replica logout and 180 Linux packages passed with disposable keys. Local AgID regressions covered 195 tests. Verify the integrated and production runs on this commit before relying on any new candidate. Production requires all control decisions and 270 operational receipts, including authorized package signatures. No publication or deployment.
+
+Il ciclo aggiunge otto ruoli di laboratorio, limitati a operazioni amministrative Linux x86_64 su archivi quiescenti. Le tre sessioni IA valutano separatamente i 18 controlli. Le motivazioni e le prove mancanti sono in docs/agid-evidence. Consultare lo stato effettivo con il validatore e controllare i job sullo stesso commit. La RC storica r618 mantiene la propria politica. Nessuna autorizzazione di rilascio.
+
 ## r624 · Security responsibilities and CI coverage / Responsabilità e copertura CI
 
 r624 records the internal AI review process, lifecycle responsibilities, threat owners and incident response. Pin all common workflow triggers and independently check preserved data after a refused recovery.

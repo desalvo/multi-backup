@@ -65,12 +65,15 @@ def validate_decision(control, review, record, plan):
             or record.get("date") != review["date"]):
         fail("Review identity mismatch " + cid)
     decision = record["decisions"][cid]
-    if (decision.get("verdict") != {"verified": "APPROVE", "not_applicable": "NOT_APPLICABLE"}[control["status"]]
+    if (decision.get("verdict") != {"verified": "APPROVE", "not_applicable": "NOT_APPLICABLE", "withheld": "WITHHOLD"}[control["status"]]
             or decision.get("rationale") != review["rationale"]
             or not isinstance(decision.get("scope"), str) or not decision["scope"].strip()
             or decision.get("sections") != plan["controls"][cid]["sections"]
             or record["references"][cid[0]] != plan["sources"][cid[0]]["sha256"]):
         fail("Review scope mismatch " + cid)
+    if (control["status"] == "withheld" and
+            (not isinstance(decision.get("required"), str) or not decision["required"].strip())):
+        fail("Missing resolution criteria " + cid)
     paths = decision.get("evidence")
     if (not isinstance(paths, list) or not paths or len(paths) != len(set(paths))
             or not set(paths) <= set(control["existing_evidence_candidates"])):
@@ -98,7 +101,7 @@ def validate(matrix,root,require_complete=False,digest=None,today=None):
     pending=[]
     for c in controls:
         cid=c["id"]
-        if c.get("annex")!=cid[0] or c.get("status") not in {"pending_review","verified","not_applicable"}:
+        if c.get("annex")!=cid[0] or c.get("status") not in {"pending_review","verified","not_applicable","withheld"}:
             fail("Invalid control "+cid)
         if not all(isinstance(c.get(k),str) and c[k].strip() for k in ("en","it")):
             fail("Missing bilingual control")
@@ -128,7 +131,7 @@ def validate(matrix,root,require_complete=False,digest=None,today=None):
         check_record(root,c,r,path)
         if digest is None:
             digest=tracked_digest(root)
-        if r["source_sha256"]!=digest:
+        if c["status"]=="withheld" or r["source_sha256"]!=digest:
             pending.append(cid)
     if require_complete and pending:
         fail("Publication blocked: unverified controls "+",".join(pending))
@@ -142,10 +145,15 @@ def main():
         if args.source_digest:
             print(tracked_digest(ROOT))
             return 0
-        pending=validate(json.loads((ROOT/MATRIX).read_bytes(),object_pairs_hook=unique_pairs),ROOT)
-        print(f"AgID evidence contract: {len(REQUIRED)-len(pending)}/{len(REQUIRED)} reviewed; {len(pending)} pending (not a certification)")
+        matrix=json.loads((ROOT/MATRIX).read_bytes(),object_pairs_hook=unique_pairs)
+        digest=tracked_digest(ROOT)
+        pending=validate(matrix,ROOT,digest=digest)
+        current=[c for c in matrix["controls"] if (c.get("review") or {}).get("source_sha256")==digest]
+        accepted=sum(c["status"]=="verified" for c in current)
+        withheld=sum(c["status"]=="withheld" for c in current)
+        print(f"AgID internal AI decisions {len(current)}/{len(REQUIRED)}, approved {accepted}, withheld {withheld}, unresolved {len(pending)}")
         if args.require_complete and pending:
-            print("Internal AI review pending for " + ", ".join(pending),file=sys.stderr)
+            print("Unresolved internal controls " + ", ".join(pending),file=sys.stderr)
             return 1
         return 0
     except (AttributeError,ValueError,KeyError,TypeError,OSError,subprocess.SubprocessError) as exc:

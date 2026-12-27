@@ -1,0 +1,132 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-27",
+  "source_sha256": "c6908ec1b9ecb861d1d0ca7b80d81d1cec39756b89547ab631de4def4bacfd89",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Configurazione software dei pod e replica sincrona PostgreSQL 16 nel laboratorio isolato.",
+      "rationale": "Il server opera senza privilegi di root. Helm disattiva il token automatico e applica seccomp. Il controllo delle porte private è riuscito. Il job 160906502339 su r624 ha rifiutato il quorum ridotto e la perdita di una replica, trattenendo la conferma fino alla ripresa del replay. La logica di replica esaminata è invariata in r625.",
+      "required": "Validare identità, permessi, collocazione delle repliche e isolamento nei siti destinatari. La prova su un solo host non dimostra indipendenza fisica.",
+      "evidence": [
+        "Dockerfile",
+        "deploy/helm/multi-backup/templates/deployment.yaml",
+        "tests/kubernetes/ci-cluster.yaml",
+        "rust-server/src/cluster_durability.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        "scripts/ci/check-private-db-exposure.py",
+        "docs/CLUSTER_ACCEPTANCE_R599.md",
+        "docs/SECURITY_DECISIONS.md"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "WITHHOLD",
+      "scope": "Separazione delle identità, accesso Kubernetes e politica di rete fra repliche.",
+      "rationale": "Il gateway richiede credenziali distinte e il laboratorio limita la rilettura al Service autorizzato. Il profilo Helm isolatedReader ha passato il controllo del manifesto e dieci rifiuti. La guida esclude espressamente le repliche da quel profilo. La politica alternativa disciplina solo gli ingressi e resta facoltativa. Il traffico consentito fra repliche non è quindi coperto dalla prova.",
+      "required": "Definire per le repliche una politica esplicita o una misura equivalente, specificando identità, destinazioni e porte. Verificare che siano ammessi i collegamenti previsti e negati quelli estranei. Distinguere prove sui manifesti ed effettiva applicazione nel sito.",
+      "evidence": [
+        "rust-server/src/security.rs",
+        "scripts/ci/cluster-service-live-r251.sh",
+        "scripts/ci/check-private-db-exposure.py",
+        "deploy/helm/multi-backup/values.yaml",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "scripts/ci/test-isolated-reader.py",
+        "docs/INTERNAL_QUALIFICATION.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Ciclo di vita dei moduli Linux firmati con chiavi di prova e separazione della fiducia di distribuzione.",
+      "rationale": "Ho riconvalidato le 180 righe x86_64 e aarch64 del job di matrice r623, comprese sostituzione, ritorno ai byte autorizzati e assenza di avvii dopo revoca. Il codice pertinente è invariato. Il catalogo controlla firma, scadenza, sequenza e impronta. La pipeline esclude la promozione stabile dei pacchetti di prova.",
+      "required": "Prima della distribuzione verificare il firmatario autorizzato e la provenienza dei pacchetti finali per ogni piattaforma, compresi aggiornamento e ritorno alla versione autorizzata. Questa decisione non copre firme di produzione, notarizzazione, installazione automatica o qualificazione dei singoli ruoli.",
+      "evidence": [
+        "rust/src/plugin_catalog.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/updater.rs",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_signed_catalog_matrix.py",
+        ".github/workflows/build-rust-release.yml",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/SECURITY_DECISIONS.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Confini di fiducia e valutazione dei rischi per i flussi documentati della versione 0.1.0.",
+      "rationale": "Il registro collega flussi, impatti, priorità, responsabili, contromisure e motivi di riesame per partizioni, replica in ritardo, scambio di archivio, credenziali e log. I test coprono 168 partizioni, revoca del permesso e alterazione del catalogo. Ho verificato la coerenza delle quattro ricevute di recupero nativo r624 con le impronte dei relativi archivi.",
+      "required": "Riesaminare ogni variazione di quorum, origine, destinazione o autorità. Il titolare conserva la responsabilità di accettare il rischio residuo di guasti comuni, revoche differite e compromissione della fonte.",
+      "evidence": [
+        "docs/SECURITY.md",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "rust/src/cluster_control.rs",
+        "rust/src/lease_checkpoint.rs",
+        "rust/src/cluster_offline.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        "scripts/ci/native-provider-recovery.sh"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Minimizzazione, titolarità, rettifica e conservazione nei flussi software provati con dati sintetici.",
+      "rationale": "Il monitoraggio espone aggregati. Il test di rettifica preserva proprietario e revoca tra siti. Le prove locali esercitano eliminazione selettiva e blocchi di conservazione. Il job 160903984153 su r623 ha verificato la revoca HTTP su due listener con cache obsoleta e la rotazione privata dei log senza cookie o token CSRF. Il registro definisce custodia, gestione dei temporanei e recupero dopo incidente.",
+      "required": "Il gestore del sito deve definire tempi, destinatari e vincoli di conservazione, verificare la rotazione effettiva e ripetere una prova di recupero dopo incidente. Resta il rischio di correlazione dei metadati. Nessuna attestazione di conformità normativa.",
+      "evidence": [
+        "rust-server/src/main.rs",
+        "rust-server/src/monitoring.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust/src/cluster_access.rs",
+        "rust/src/backup_policy.rs",
+        "rust/src/archive_management.rs",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

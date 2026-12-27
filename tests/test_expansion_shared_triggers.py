@@ -55,7 +55,8 @@ def uncovered(required, filters):
 class SharedTriggerContract(unittest.TestCase):
     def test_exact_pins_companions_and_self_trigger(self):
         workflows = trigger_contract()
-        self.assertEqual(len(workflows), 23)
+        self.assertEqual(len(workflows), 24)
+        self.assertIn(".github/workflows/provider-native-recovery.yml", workflows)
         for path, required in workflows.items():
             with self.subTest(path=path):
                 data = yaml.safe_load((ROOT / path).read_text())

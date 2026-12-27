@@ -176,6 +176,24 @@ mod tests{
         assert!(r.control("bob",ControlAction::ManageServer,Some("n1")));
         assert_eq!(r.visible("alice",&[p,q]).len(),1);
     }
+    #[test]
+    fn metadata_correction_preserves_ownership_after_grant_revocation() {
+        let initial = fixture();
+        let other = item("n3", "eve");
+        let grant = initial.set_site_admin("alice", initial.revision, "paris", "bob", true, "carol").unwrap();
+        assert!(grant.data("bob", &other, DataAction::ReadMetadata));
+        let revoked = grant.set_site_admin("alice", grant.revision, "paris", "bob", false, "carol").unwrap();
+        assert!(revoked.rename("carol", grant.revision, "n3", "corrected").is_err());
+        let next = revoked.rename("carol", revoked.revision, "n3", "corrected").unwrap();
+        assert_eq!(next.revision, revoked.revision + 1);
+        assert_eq!(revoked.servers["n3"].alias, "n3");
+        assert_eq!(next.servers["n3"].alias, "corrected");
+        for action in [DataAction::List, DataAction::ReadMetadata, DataAction::Export, DataAction::Restore] {
+            assert!(!next.data("bob", &other, action));
+            assert!(next.data("eve", &other, action));
+        }
+        assert!(!next.data("eve", &other, DataAction::ReadCredential));
+    }
     #[test]fn elevation_and_last_admin(){
         let r=fixture();assert!(r.set_cluster_admin("bob",r.revision,"bob",true).is_err());
         assert!(r.set_cluster_admin("alice",r.revision,"alice",false).is_err());

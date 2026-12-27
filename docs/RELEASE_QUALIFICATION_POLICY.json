@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "policy_revision": "r616",
+  "policy_revision": "r625",
   "physical_hardware_required": {
     "rc": false,
     "production": false
@@ -25,9 +25,9 @@
     ],
     "scoped_roles": {
       "legacy": 92,
-      "expansion": 66
+      "expansion": 74
     },
-    "excluded_preview_roles": 126,
+    "excluded_preview_roles": 118,
     "production_qualified": false,
     "release_authorized": false,
     "formal_agid_approvals_issued": 0

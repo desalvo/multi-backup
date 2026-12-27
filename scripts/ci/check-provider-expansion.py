@@ -137,6 +137,35 @@ def validate_scoped_ready(p,root=ROOT):
                          "scripts/ci/native-artifact-reimport-r385.sh",".github/workflows/native-artifact-reimport-r385.yml"})
         if native["run_id"]!=server["run_id"] or native["job_id"]!=server["job_id"] or native.get("log_marker")!=f"PASS {p['id']} genuine native artifact export and independent import/content verification; bounded signed handoff only; no remote service qualification":
             raise ValueError("Missing exact independent native reimport evidence")
+    if p["id"] in {"opensearch","influxdb","cassandra","gitea"}:
+        pid = p["id"]
+        workflow = ".github/workflows/provider-native-recovery.yml"
+        harness = "scripts/ci/native-provider-recovery.sh"
+        required.update({workflow,harness,"scripts/ci/native-recovery-archive.py",
+                         "rust/plugins/database-snapshot-common/linux.rs","rust/plugins/forge-archive-common/adapter.rs",
+                         "scripts/ci/signed-admin-media-fixture.sh","scripts/ci/signed-admin-task-fixture.sh"})
+        if pid != "gitea":
+            required.add("rust/plugins/bounded-artifact-common/format.rs")
+        proof = record.get("readback", {})
+        receipt = proof.get("receipt", {})
+        archive = proof.get("archive", {})
+        image = receipt.get("image", "")
+        if (set(roles) != {"b-in","r-out"} or native.get("workflow") != workflow
+                or any(native.get(k) != server.get(k) for k in ("workflow","run_id","job_id","run_attempt","evidence_head_sha"))
+                or native.get("log_marker") != f"PASS {pid} native export and independent readback from signed administrator recovery"
+                or receipt.get("provider") != pid or receipt.get("schema") != 1
+                or receipt.get("run") != str(native["run_id"]) or receipt.get("attempt") != str(native["run_attempt"])
+                or receipt.get("source") != native.get("evidence_head_sha")
+                or receipt.get("production") is not False or receipt.get("administrator_route") is not True
+                or receipt.get("native_readback") is not True or receipt.get("roles") != roles
+                or type(receipt.get("bytes")) is not int or not 0 < receipt["bytes"] <= 8 * 1024 * 1024
+                or not re.fullmatch(r"[a-z0-9/]+@sha256:[a-f0-9]{64}", image)
+                or ("image=" + image) not in (root/harness).read_text()
+                or any(not re.fullmatch("[a-f0-9]{64}",receipt.get(k,"")) for k in ("artifact_sha256","module_sha256"))
+                or archive.get("name") != f"try-{native['run_attempt']}-native-recovery-{pid}"
+                or not re.fullmatch("sha256:[a-f0-9]{64}",archive.get("digest",""))
+                or type(archive.get("id")) is not int or archive["id"] <= 0):
+            raise ValueError("Missing or mismatched native readback proof")
     if p["id"]=="imap":
         required.update({"rust/plugins/database-snapshot-common/linux.rs","rust/plugins/forge-archive-common/adapter.rs",
                          "rust/plugins/bounded-artifact-common/format.rs","scripts/ci/signed-admin-media-fixture.sh",
@@ -163,7 +192,7 @@ def validate_scoped_ready(p,root=ROOT):
         fixture,extra=network[p["id"]]
         required.update({"scripts/ci/signed-admin-task-fixture.sh","scripts/ci/signed-admin-media-fixture.sh",
                          f"scripts/ci/{fixture}-live.sh",f".github/workflows/{fixture}-live.yml",*extra})
-    if not isinstance(blobs,dict) or not required<=set(blobs) or not any(k.startswith("scripts/ci/") and (k not in required or k=="scripts/ci/rdx-restic-live.sh" or (p["id"]=="rsync" and k=="scripts/ci/ssh-live-bidirectional-r206.sh") or (p["id"]=="mongodb" and k=="scripts/ci/mongodb-live.sh") or (p["id"]=="rados" and k=="scripts/ci/rados-object-field.sh") or (p["id"]=="clickhouse" and k=="scripts/ci/native-archive-expansion-live.sh") or (p["id"] in {"container","registry","bitbucket","openstack"} and k=="scripts/ci/native-artifact-reimport-r385.sh") or (p["id"]=="hyperv" and k=="scripts/ci/hyperv-reimport-r387.sh") or (p["id"]=="imap" and k=="scripts/ci/imap-native-reimport-r391.sh") or (p["id"] in network and k==f"scripts/ci/{network[p['id']][0]}-live.sh")) for k in blobs) or not any(k.startswith(".github/workflows/") for k in blobs):
+    if not isinstance(blobs,dict) or not required<=set(blobs) or not any(k.startswith("scripts/ci/") and (k not in required or (p["id"] in {"opensearch","influxdb","cassandra","gitea"} and k=="scripts/ci/native-provider-recovery.sh") or k=="scripts/ci/rdx-restic-live.sh" or (p["id"]=="rsync" and k=="scripts/ci/ssh-live-bidirectional-r206.sh") or (p["id"]=="mongodb" and k=="scripts/ci/mongodb-live.sh") or (p["id"]=="rados" and k=="scripts/ci/rados-object-field.sh") or (p["id"]=="clickhouse" and k=="scripts/ci/native-archive-expansion-live.sh") or (p["id"] in {"container","registry","bitbucket","openstack"} and k=="scripts/ci/native-artifact-reimport-r385.sh") or (p["id"]=="hyperv" and k=="scripts/ci/hyperv-reimport-r387.sh") or (p["id"]=="imap" and k=="scripts/ci/imap-native-reimport-r391.sh") or (p["id"] in network and k==f"scripts/ci/{network[p['id']][0]}-live.sh")) for k in blobs) or not any(k.startswith(".github/workflows/") for k in blobs):
         raise ValueError("Incomplete scoped source traceability")
     for name,expected in blobs.items():
         path=root/name

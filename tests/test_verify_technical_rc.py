@@ -65,7 +65,7 @@ def sample():
                 lifecycle="success", ram_fuse="success", technical_trial=True, rc_software_qualified=True,
                 unsigned_candidate_software_gate=True, stable_release_certified=False, **fields,
                 jobs=dict.fromkeys(script("assemble-rc-r236")["REQUIRED_FAMILIES"], "success"))
-    proof = dict(**identity, **limits, source_commit=SHA, schema=1, eligible_roles=158, excluded_preview_roles=126,
+    proof = dict(**identity, **limits, source_commit=SHA, schema=1, eligible_roles=166, excluded_preview_roles=118,
                  approvals_issued=0, package_recoveries=180, package_tests=180, windows_cases=34,
                  package_test_signer="disposable_ci_signer", providers=rows, agid_regressions=132,
                  pending_formal_reviews=script("check-agid-security")["REQUIRED"],
@@ -113,8 +113,8 @@ class VerifyBundle(unittest.TestCase):
 
     def test_complete_zip_no_extraction_or_assumed_receipts(self):
         result = v["verify"](self.path, self.write(self.docs), SHA, RUN, ATTEMPT)
-        self.assertEqual(result["eligible_roles"], 158)
-        self.assertEqual(result["excluded_preview_roles"], 126)
+        self.assertEqual(result["eligible_roles"], 166)
+        self.assertEqual(result["excluded_preview_roles"], 118)
         self.assertFalse(result["external_receipts_checked"])
         self.assertEqual(list(self.path.parent.iterdir()), [self.path])
 

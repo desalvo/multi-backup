@@ -402,6 +402,29 @@ mod tests{
     use super::*;
     #[cfg(unix)]
     #[test]
+    fn rotated_secret_is_reloaded_and_missing_store_fails_closed() {
+        use std::{fs, io::Write};
+        let root = tempfile::tempdir().unwrap();
+        let live = root.path().join("current");
+        for _ in 0..2 {
+            let value = Zeroizing::new(crate::random_token());
+            let mut slot = tempfile::NamedTempFile::new_in(root.path()).unwrap();
+            slot.write_all(value.as_bytes()).unwrap();
+            slot.as_file().sync_all().unwrap();
+            slot.persist(&live).unwrap();
+            assert!(read_secret(&live).unwrap().as_str() == value.as_str());
+        }
+        fs::remove_file(&live).unwrap();
+        assert!(read_secret(&live).is_err());
+        let bad = crate::random_token();
+        let mut slot = tempfile::NamedTempFile::new_in(root.path()).unwrap();
+        writeln!(slot, "{bad}\tinvalid").unwrap();
+        slot.persist(&live).unwrap();
+        let message = read_secret(&live).err().unwrap().to_string();
+        assert!(!message.contains(&bad) && !message.contains(root.path().to_str().unwrap()));
+    }
+    #[cfg(unix)]
+    #[test]
     fn client_secret_refuses_unsafe_permissions_symlinks_and_hardlinks() {
         use std::{fs,os::unix::fs::{PermissionsExt,symlink}};
         let dir=tempfile::tempdir().unwrap();

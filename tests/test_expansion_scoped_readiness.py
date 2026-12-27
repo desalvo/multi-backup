@@ -240,4 +240,24 @@ class ExperimentalPreview(unittest.TestCase):
         p["role_status"]["b-in"]="ready_scoped"
         with self.assertRaises(ValueError):scoped(p,ROOT)
 
+
+
+
+class NativeReadback(unittest.TestCase):
+    def test_require_matched_hosted_native_and_admin_readback(self):
+        items = [p for p in current_items() if p["id"] in {"influxdb", "gitea", "cassandra", "opensearch"}]
+        self.assertEqual(len(items), 4)
+        for p in items:
+            for key, value in (("native_readback", False), ("production", True),
+                               ("provider", "different"), ("source", "0"*40), ("attempt", "0"),
+                               ("image", "untested"), ("bytes", 8388609), ("administrator_route", False)):
+                item = copy.deepcopy(p)
+                item["scoped_readiness"]["readback"]["receipt"][key] = value
+                with self.subTest(provider=p["id"], key=key), self.assertRaises(ValueError):
+                    gate.validate_scoped_ready(item)
+            item = copy.deepcopy(p)
+            item["scoped_readiness"]["source_blobs"].pop("scripts/ci/native-recovery-archive.py")
+            with self.assertRaises(ValueError):
+                gate.validate_scoped_ready(item)
+
 if __name__=="__main__":unittest.main()

@@ -78,6 +78,14 @@ class StructuredReview(unittest.TestCase):
                       external_attestation=False, source_sha256=r["source_sha256"], date=r["date"],
                       references={"B": plan["sources"]["B"]["sha256"]}, decisions={"B-01": decision})
         gate.validate_decision(c, r, record, plan)
+        hold = dict(c, status="withheld")
+        refused = dict(decision, verdict="WITHHOLD")
+        with self.assertRaises(ValueError):
+            gate.validate_decision(hold, r, dict(record, decisions={"B-01": refused}), plan)
+        refused["required"] = "Repeat readback"
+        gate.validate_decision(hold, r, dict(record, decisions={"B-01": refused}), plan)
+        with self.assertRaises(ValueError):
+            gate.validate_decision(c, r, dict(record, decisions={"B-01": refused}), plan)
         for key, value in (("reviewer", "review_a"), ("reviewer", "implementation"), ("date", "2024-12-12"),
                            ("external_attestation", True), ("source_sha256", "d"*64), ("references", {"B": 0})):
             with self.subTest(key=key), self.assertRaises(ValueError):

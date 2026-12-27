@@ -1,0 +1,187 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-27",
+  "source_sha256": "c6908ec1b9ecb861d1d0ca7b80d81d1cec39756b89547ab631de4def4bacfd89",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Prove Proxmox, XML libvirt, percorsi di archivio e messaggi agente.",
+      "rationale": "Il laboratorio Proxmox vincola le query e passa il valore esadecimale separatamente come variabile SQL quotata. Il lettore XML limita la dimensione e rifiuta DTD. Le prove coprono attraversamenti e link. Il protocollo rifiuta campi estranei e il registro usa parametri SQL.",
+      "required": "Ripetere le prove a ogni modifica di formato o query. Il test Proxmox usa un ambiente simulato.",
+      "evidence": [
+        "scripts/ci/ha-three-vm-proxmox.py",
+        "tests/test_ha_proxmox_vm.py",
+        "rust/plugins/libvirt/src/inspect.py",
+        "tests/test_libvirt_xml_security.py",
+        "rust/src/archive.rs",
+        "rust/src/agent_protocol.rs",
+        "rust-server/src/agent_registry.rs"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Due listener HTTP locali con PostgreSQL 16 condiviso, permessi di sito e profili in lettura.",
+      "rationale": "Nel job 160903984153 l’origine e il CSRF errati lasciano la sessione attiva. Dopo il logout entrambe le repliche rispondono 401 anche con cache locale obsoleta. La revoca del grant prevale sulla correzione dell’alias e preserva il proprietario. Il lettore può consultare ma non ripristinare. La navigazione tra account viene negata.",
+      "required": "Rivalutare persistenza dei cookie, inattività e grants offline nella configurazione di esercizio. La prova HTTP non simula una partizione.",
+      "evidence": [
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust-server/src/main.rs",
+        "rust-server/src/cluster.rs",
+        "rust-server/src/security.rs",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust/src/cluster_access.rs"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Segreto OIDC su Unix, deposito cifrato, token monitor.read e profilo GitHub pubblico.",
+      "rationale": "La prova OIDC rilegge due valori privati, rifiuta il deposito assente o malformato e verifica l’errore redatto. Il codice azzera i buffer sensibili. Il monitor verifica scadenza e revoca con durata da 1 a 365 giorni. Nel profilo pubblico solo gh riceve il token. Git e LFS operano con ambiente ripulito e gli errori non riportano il segreto.",
+      "required": "Verificare custodia, rotazione e revoca negli ambienti di destinazione. Restano esclusi i profili privati dei fornitori.",
+      "evidence": [
+        "rust-server/src/oidc.rs",
+        "rust/src/protected_config.rs",
+        "rust/src/vault.rs",
+        "rust-server/src/monitoring.rs",
+        "rust/plugins/github/src/github_native.rs",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Agente HTTPS Windows–Linux, autorizzazioni firmate e recupero age locale.",
+      "rationale": "I controlli di fiducia e firma precedono l’accettazione. La transazione del registro impedisce il riuso dell’identificatore. La prova Windows–Linux del job 160904636603 copre CA non attendibile, replay e confronto dello stato. Il recupero FC locale rifiuta l’identità age errata senza creare la destinazione.",
+      "required": "Ripetere con le autorità e le identità previste dal sito. La firma di distribuzione richiede una verifica separata.",
+      "evidence": [
+        "rust/src/agent_protocol.rs",
+        "rust-server/src/agent_registry.rs",
+        "rust-server/src/agent_https_acceptance.rs",
+        "scripts/ci/windows-unix-driver.py",
+        "rust/plugins/fc/src/lib.rs"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Conservazione delle copie, pubblicazione concorrente e prenotazione della sequenza NTFS.",
+      "rationale": "Le prove rifiutano alias, link e destinazioni occupate e ammettono una sola pubblicazione concorrente. Il job 160904636603 interrompe la prenotazione prima e dopo la sostituzione su NTFS, riapre il contatore, verifica i dati trattenuti e la pulizia e riprova senza riutilizzare la sequenza impegnata.",
+      "required": "La copertura riguarda interruzioni cooperative. Verificare separatamente la durabilità in caso di caduta di alimentazione.",
+      "evidence": [
+        "rust/src/agent_protocol/copy.rs",
+        "rust/src/agent_protocol/copy/windows.rs",
+        "rust-server/src/agent_api.rs",
+        "scripts/ci/windows-unix.ps1",
+        "scripts/ci/windows-unix-acl.ps1"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Esportazioni di monitoraggio, ricevute tecniche redatte e rotazione dell’audit locale privato.",
+      "rationale": "I contatori escludono identificativi, percorsi e campi non previsti. Il monitor non legge i manifesti di ripristino. Le ricevute campionate contengono metadati tecnici senza token, nomi personali o contenuti. Il job 160903984153 verifica prima e dopo la rotazione permessi privati e assenza di cookie e CSRF.",
+      "required": "Il registro privato può identificare l’attore. Limitare accessi e conservazione e riesaminare ogni nuovo destinatario o formato di esportazione.",
+      "evidence": [
+        "rust-server/src/monitoring.rs",
+        "rust-server/src/main.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "tests/test_confidential_artifacts.py",
+        "docs/SECURITY_DECISIONS.md"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "ABI v1, gruppi di processi Linux e moduli ELF x86_64 e aarch64 del laboratorio.",
+      "rationale": "Richiesta e ricevuta sono limitate a 64 KiB ciascuna. Il supervisore controlla le lunghezze, termina il gruppo in caso di errore o scadenza e rifiuta il successo se un discendente trattiene la pipe. Le prove coprono overflow e timeout. Le 180 ricevute del run 52039284991 attestano stack NX, separazione scrittura ed esecuzione e RELRO con risoluzione immediata.",
+      "required": "Esclusi processi sganciati dal gruppo e I/O non interrompibile. Ispezionare il destinatario prima di riprovare un trasferimento incerto e ripetere i controlli sui moduli definitivi.",
+      "evidence": [
+        "rust/src/dynamic_task.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/operation_timeout.rs",
+        "rust/tests/dynamic_plugins.rs",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_signed_catalog_matrix.py"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Recupero locale Dropbox e SAN simulato. Percorso amministrativo Linux b-in e r-out per Cassandra, OpenSearch, InfluxDB e Gitea.",
+      "rationale": "La prova Dropbox preserva i byte modificati dopo il duplicato, ricontrolla entrambe le impronte del cifrato e recupera l’originale in una cartella nuova. Le prove SAN rifiutano destinazioni non vuote. Per i quattro servizi del run 52040080085 ho verificato i pin e le ricevute. Il laboratorio confronta i byte dopo il rifiuto e rilegge i dati con strumenti nativi.",
+      "required": "Esclusi tenant Dropbox reali, supporti fisici e ruoli Preview. Ripetere per ogni destinazione, ruolo e modulo prima della qualifica produttiva.",
+      "evidence": [
+        "rust/src/dropbox_client.rs",
+        "rust/src/archive.rs",
+        "rust/plugins/san-common/fc_snapshot.rs",
+        "rust/plugins/fc/src/lib.rs",
+        "scripts/ci/native-provider-recovery.sh",
+        "scripts/ci/native-recovery-archive.py",
+        "scripts/ci/check-provider-expansion.py",
+        "docs/PROVIDER_EXPANSION_BACKLOG.json",
+        "docs/INTERNAL_QUALIFICATION.md"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

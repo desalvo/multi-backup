@@ -269,7 +269,17 @@ mod recovery_tests{
         assert!(!dest.exists());
         recover_pinned_stream(&pin,&meta,File::open(&file).unwrap(),&key,&dest,&limits).unwrap();
         assert_eq!(fs::read(dest.join("fixture/payload")).unwrap(),b"fixture");
+        // A pre-existing restore may have been edited. Verify the actual bytes
+        // after denial, not only the error or the continued existence of a path.
+        fs::write(dest.join("fixture/payload"), b"preserve local edits").unwrap();
         assert!(recover_pinned_stream(&pin,&meta,File::open(&file).unwrap(),&key,&dest,&limits).is_err());
+        assert_eq!(fs::read(dest.join("fixture/payload")).unwrap(), b"preserve local edits");
+        assert_eq!(sha256(&file).unwrap(), pin.sha256);
+        assert_eq!(dropbox_hash::hash_file(&file).unwrap(), pin.content_hash);
+        let fresh=d.path().join("fresh");
+        recover_pinned_stream(&pin,&meta,File::open(&file).unwrap(),&key,&fresh,&limits).unwrap();
+        assert_eq!(fs::read(fresh.join("fixture/payload")).unwrap(), b"fixture");
+        assert_eq!(fs::read(dest.join("fixture/payload")).unwrap(), b"preserve local edits");
     }
 }
 #[cfg(test)]

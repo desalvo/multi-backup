@@ -21,3 +21,27 @@ Il rapporto --qualification-report elenca i ruoli e le ricevute mancanti per ogn
 The NTFS test interrupts a sequence reservation on both sides of replacement. It reopens the counter, verifies retained bytes and staged-file cleanup, then retries without reusing a committed sequence. This models cooperative failure, excluding power loss. A PostgreSQL test checks an HTTP logout on two loopback listeners, one with stale local state, then rotates the private audit file and checks that no cookie or anti-forgery token was stored. Linux module checks inspect the actual shared library for a non-executable stack, non-writable executable segments, RELRO and immediate binding before installation.
 
 Il test NTFS interrompe la prenotazione prima e dopo la sostituzione del contatore. Controlla la copia trattenuta e la pulizia dei file temporanei prima di riprovare. Resta esclusa la perdita di alimentazione. Due repliche HTTP di laboratorio condividono PostgreSQL. La prova verifica la revoca anche con cache obsoleta, la rotazione del registro e l'assenza di cookie e token CSRF. Sulle librerie Linux si verificano protezione dello stack, separazione scrittura ed esecuzione, RELRO e risoluzione immediata dei simboli. I riferimenti storici in testo libero restano esclusi dal conteggio delle ricevute produttive.
+
+## Reading the result / Lettura dell’esito
+
+Run `python3 scripts/ci/check-agid-security.py` from the exact checkout. A review is current only for its tracked source digest. Each WITHHOLD is recorded with its reason and required follow-up. Unresolved decisions block production. Changing a verdict alone or reusing an unrelated report fails validation. The records are internal and integrity checked. They do not authenticate the reviewer outside the project.
+
+Eseguire il validatore sul checkout esatto. Ogni WITHHOLD conserva la motivazione e le condizioni per un nuovo giudizio. Il rapporto distingue fra decisioni ricevute, approvazioni e controlli sospesi. Le decisioni mancanti o superate dalle modifiche al codice impediscono la qualifica produttiva. Per il rilascio verificare anche la provenienza delle decisioni.
+
+The OIDC file test rotates an owner-only value, removes the store and checks redacted refusal. The registry test corrects a server alias after a site grant has been revoked. The Dropbox test changes the first restored copy locally, checks duplicate refusal and restores the original encrypted object in another directory. No external tenant is contacted.
+
+La prova OIDC sostituisce un segreto privato, rimuove il deposito e controlla che l’errore non riveli dati. La prova del registro modifica un alias dopo la revoca fra siti. La prova Dropbox controlla che le modifiche locali persistano dopo un duplicato rifiutato, poi ripristina di nuovo l’originale in una cartella diversa. Nessun accesso a servizi esterni.
+
+## Remaining laboratory coverage at r625 / Prove di laboratorio ancora necessarie alla r625
+
+The four native readbacks leave 118 Preview roles on 35 providers. GitHub and PBS each have just one outstanding role. Keep all Preview roles out of the unsigned technical trial. The role list comes from the compiled catalogue and the 53 proposals. Recalculate using the qualification report after each change.
+
+| Providers / Moduli | Roles / Ruoli | Evidence for reassessment / Evidenza per il riesame |
+|---|---:|---|
+| azure-files, b2-native, box, dropbox, gcs, google-drive, icloud, kdrive, mega, oci-object, onedrive, pcloud, proton-drive, seafile, sia, storj-native | 64 | Provider-specific version and grant, authenticated readback, duplicate refusal and revocation. Check each promised direction. |
+| afs, beegfs, daos, dcache, fc, gpfs, orangefs, xrootd | 32 | Prove backend identity, protected mount or isolated volume, interruption and content recovery. Enforce local-only permissions. |
+| ovirt, pbs, proxmox, xen | 9 | Recover a fresh guest or service artifact with the corresponding tools. Check remote identity, storage target and independent content. |
+| ad, cmis, gitlab, gworkspace, m365, mssql | 12 | Export natively, consume recovered data with a separate reader and verify content and applicable metadata in an empty destination. |
+| github | 1 | Verify restore output in a fresh authorized repository, comparing refs and preserving existing content. |
+
+Restano 118 ruoli Preview su 35 moduli. Per i servizi cloud verificare versione, autorizzazioni, revoca e duplicati. Per i file system provare identità del backend, interruzione e ripristino in isolamento. Per virtualizzazione e applicazioni occorre rileggere i dati con gli strumenti nativi e verificare i metadati applicabili. Per GitHub e PBS resta la sola uscita di ripristino. Ricalcolare il dettaglio per ruolo dal rapporto dopo ogni modifica. Anche un ruolo ammesso alle prove richiede le tre ricevute del proprio modulo prima della qualifica produttiva.

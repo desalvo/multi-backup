@@ -113,7 +113,8 @@
         "server:dynamic_inventory::tests::signed_browse_page_cannot_change_operator_authority",
         "server:security::tests::user_privileges_are_deny_by_default",
         "server:dynamic_inventory::tests::linked_browse_scopes_reject_cross_account_and_wrong_folder",
-        "server:security_tests::expired_sessions_do_not_exhaust_login_capacity"
+        "server:security_tests::expired_sessions_do_not_exhaust_login_capacity",
+        "core:cluster_access::tests::metadata_correction_preserves_ownership_after_grant_revocation"
       ]
     },
     "B-03": {
@@ -128,7 +129,10 @@
       "checks": [
         "server:oidc::tests::client_secret_refuses_unsafe_permissions_symlinks_and_hardlinks",
         "server:monitoring::tests::tls_private_key_must_be_regular_and_owner_only",
-        "github:github_native::public_tests::public_git_and_lfs_inherit_no_authority"
+        "github:github_native::public_tests::public_git_and_lfs_inherit_no_authority",
+        "server:oidc::tests::rotated_secret_is_reloaded_and_missing_store_fails_closed",
+        "core:vault::tests::encrypted_identity_rejects_aliases_and_insecure_permissions",
+        "core:vault::tests::rejects_plaintext_and_oversized_vault"
       ]
     },
     "B-04": {
@@ -307,7 +311,10 @@
         "core:archive_management::tests::archive_protection_requires_explicit_unlock_and_blocks_deletion",
         "core:cluster_access::tests::privacy_is_independent_of_global_control",
         "server:monitoring::tests::readonly_monitor_cannot_list_database_recovery_manifests",
-        "server:monitoring::tests::monitor_counts_exclude_identifiers_paths_and_future_fields"
+        "server:monitoring::tests::monitor_counts_exclude_identifiers_paths_and_future_fields",
+        "core:cluster_access::tests::metadata_correction_preserves_ownership_after_grant_revocation",
+        "core:archive_management::tests::deletes_only_selected_local_archive_with_audit",
+        "core:archive_management::tests::corrupt_or_symlink_protection_marker_fails_closed"
       ]
     }
   }

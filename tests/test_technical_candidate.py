@@ -127,7 +127,7 @@ class TechnicalTrial(unittest.TestCase):
 
     def test_role_changes_require_a_new_scope_decision(self):
         roles = {"one": dict(family="legacy", eligible=list(range(92)), excluded_preview=list(range(36))),
-                 "two": dict(family="expansion", eligible=list(range(66)), excluded_preview=list(range(90)))}
+                 "two": dict(family="expansion", eligible=list(range(74)), excluded_preview=list(range(82)))}
         gate = {"jobs": list(range(27))}
         trial["check_policy"](roles, gate)
         roles["one"]["eligible"].append(roles["one"]["excluded_preview"].pop())

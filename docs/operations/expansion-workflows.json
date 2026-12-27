@@ -530,13 +530,13 @@
       "source": "Dump ZIP nativo Gitea già prodotto dall'operatore a servizio quiescente, file privato, byte/SHA esatti.",
       "backup": "B-In ispezione ZIP limitata e verifica gitea-db.sql/repos, cifratura age; nessuna estrazione.",
       "restore": "R-Out nuovo ZIP autenticato e verificato; ripristino amministrativo esterno.",
-      "retention": "Massimo 8 MiB, fixture sintetica; produzione nativa, Forgejo, consistenza, restore servizio, altri OS non qualificati. r378: struttura sintetica e due route amministrative verificate; servizio reale non qualificato. Evidenza Preview: round-trip firmato dell'artefatto; nessuna qualificazione di produzione o esecuzione automatica."
+      "retention": "Conservare originale e ricevuta. Nessuna cancellazione automatica. READY* limitato. Passaggio di archivio quiescente fino a 8 MiB su Linux x86_64 tramite amministratore locale e moduli firmati. Dump ZIP di Gitea e rilettura della storia Git con fsck. Esclusi importazione SQL, Forgejo e LFS. Esclusi pianificazione remota, recupero integrale del servizio, altre piattaforme e produzione."
     },
     "en": {
       "source": "Operator-produced native Gitea ZIP dump at quiescence, private file and exact bytes/SHA.",
       "backup": "B-In bounded ZIP inspection and gitea-db.sql/repos check, age sealing; no extraction.",
       "restore": "R-Out new authenticated verified ZIP; external operator restore.",
-      "retention": "8 MiB maximum, synthetic fixture; native production, Forgejo, consistency, service restore and other OS unqualified. r378: synthetic layout and both admin routes verified; real service unqualified. Preview evidence: signed_artifact_handoff; no production qualification or automatic execution permission."
+      "retention": "Preserve the original and receipt. No automatic deletion. Scoped READY*. Linux x86_64 signed local administrator handoff of a quiescent archive up to 8 MiB. Gitea dump ZIP and fresh Git history readback via fsck. SQL import, Forgejo and LFS excluded. No remote scheduling, full service recovery, other platforms or production."
     }
   },
   "gitlab": {
@@ -566,13 +566,13 @@
       "source": "File privato .tar prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. TAR repository snapshot quiescente: index.latest, index-N, indices; nessun restore live.",
       "backup": "B-In: profilo privato, RAM non swappabile, ispezione strutturale limitata, cifratura age e SHA, massimo 8 MiB.",
       "restore": "R-Out: nuovo file .tar, conferma NEW-OPENSEARCH-ARCHIVE con percorso esatto, age e rilettura; import esterno.",
-      "retention": "Preview sperimentale, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta. Evidenza Preview: round-trip firmato dell'artefatto; nessuna qualificazione di produzione o esecuzione automatica."
+      "retention": "Conservare originale e ricevuta. Nessuna cancellazione automatica. READY* limitato. Passaggio di archivio quiescente fino a 8 MiB su Linux x86_64 tramite amministratore locale e moduli firmati. Snapshot filesystem in TAR di un indice OpenSearch, ripristino e rilettura di un documento. Esclusi pianificazione remota, recupero integrale del servizio, altre piattaforme e produzione."
     },
     "en": {
       "source": "Private operator-produced quiesced .tar artifact, independently pinned bytes/SHA. quiesced filesystem snapshot repository TAR: index.latest, index-N, indices tree; no repository creation or live restore.",
       "backup": "B-In: private profile, nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
       "restore": "R-Out: new .tar file, exact NEW-OPENSEARCH-ARCHIVE confirmation and readback; external import.",
-      "retention": "Experimental Preview, no real provider service qualification, no delete or overwrite; keep artifact and receipt. Preview evidence: signed_artifact_handoff; no production qualification or automatic execution permission."
+      "retention": "Preserve the original and receipt. No automatic deletion. Scoped READY*. Linux x86_64 signed local administrator handoff of a quiescent archive up to 8 MiB. OpenSearch single-index filesystem snapshot in TAR, restore and read one document. No remote scheduling, full service recovery, other platforms or production."
     }
   },
   "cassandra": {
@@ -584,13 +584,13 @@
       "source": "File privato .tar prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. TAR SSTable tabella singola con schema.cql e Data.db/Statistics.db; nessuna verifica interna o topologia.",
       "backup": "B-In: profilo privato, RAM non swappabile, ispezione strutturale limitata, cifratura age e SHA, massimo 8 MiB.",
       "restore": "R-Out: nuovo file .tar, conferma NEW-CASSANDRA-ARCHIVE con percorso esatto, age e rilettura; import esterno.",
-      "retention": "Preview sperimentale, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta. Evidenza Preview: round-trip firmato dell'artefatto; nessuna qualificazione di produzione o esecuzione automatica."
+      "retention": "Conservare originale e ricevuta. Nessuna cancellazione automatica. READY* limitato. Passaggio di archivio quiescente fino a 8 MiB su Linux x86_64 tramite amministratore locale e moduli firmati. Snapshot in TAR di una tabella Cassandra, importazione SSTable con schema identico e lettura di una riga. Esclusi pianificazione remota, recupero integrale del servizio, altre piattaforme e produzione."
     },
     "en": {
       "source": "Private operator-produced quiesced .tar artifact, independently pinned bytes/SHA. single-table SSTable TAR with schema.cql and paired Data.db/Statistics.db; no SSTable contents or topology verification.",
       "backup": "B-In: private profile, nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
       "restore": "R-Out: new .tar file, exact NEW-CASSANDRA-ARCHIVE confirmation and readback; external import.",
-      "retention": "Experimental Preview, no real provider service qualification, no delete or overwrite; keep artifact and receipt. Preview evidence: signed_artifact_handoff; no production qualification or automatic execution permission."
+      "retention": "Preserve the original and receipt. No automatic deletion. Scoped READY*. Linux x86_64 signed local administrator handoff of a quiescent archive up to 8 MiB. Cassandra single-table snapshot in TAR, SSTable import into a fresh matching schema and row query. No remote scheduling, full service recovery, other platforms or production."
     }
   },
   "influxdb": {
@@ -602,13 +602,13 @@
       "source": "File privato .tar prodotto dall'operatore a servizio quiescente; byte/SHA indipendenti. TAR directory backup InfluxDB 2, manifest JSON e gzip; niente ispezione annidata.",
       "backup": "B-In: profilo privato, RAM non swappabile, ispezione strutturale limitata, cifratura age e SHA, massimo 8 MiB.",
       "restore": "R-Out: nuovo file .tar, conferma NEW-INFLUXDB-ARCHIVE con percorso esatto, age e rilettura; import esterno.",
-      "retention": "Preview sperimentale, nessun collaudo servizio reale, nessuna cancellazione o sovrascrittura; conservare artefatto e ricevuta. Evidenza Preview: round-trip firmato dell'artefatto; nessuna qualificazione di produzione o esecuzione automatica."
+      "retention": "Conservare originale e ricevuta. Nessuna cancellazione automatica. READY* limitato. Passaggio di archivio quiescente fino a 8 MiB su Linux x86_64 tramite amministratore locale e moduli firmati. Snapshot portabile di InfluxDB in TAR, ripristino in una nuova base dati e interrogazione di un punto. Esclusi pianificazione remota, recupero integrale del servizio, altre piattaforme e produzione."
     },
     "en": {
       "source": "Private operator-produced quiesced .tar artifact, independently pinned bytes/SHA. InfluxDB 2 backup directory TAR, JSON manifest and gzip payload; no nested inspection.",
       "backup": "B-In: private profile, nonswappable RAM, bounded structural inspection, age/SHA, maximum 8 MiB.",
       "restore": "R-Out: new .tar file, exact NEW-INFLUXDB-ARCHIVE confirmation and readback; external import.",
-      "retention": "Experimental Preview, no real provider service qualification, no delete or overwrite; keep artifact and receipt. Preview evidence: signed_artifact_handoff; no production qualification or automatic execution permission."
+      "retention": "Preserve the original and receipt. No automatic deletion. Scoped READY*. Linux x86_64 signed local administrator handoff of a quiescent archive up to 8 MiB. InfluxDB portable snapshot in TAR, restore to a fresh database and query one point. No remote scheduling, full service recovery, other platforms or production."
     }
   },
   "openstack": {

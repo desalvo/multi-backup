@@ -2826,37 +2826,51 @@
       "qualification": "native snapshots and repository permissions; isolated restore",
       "tranche": 3,
       "role_status": {
-        "b-in": "preview",
-        "r-out": "preview"
+        "b-in": "ready_scoped",
+        "r-out": "ready_scoped"
       },
-      "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: quiesced filesystem snapshot repository TAR: index.latest, index-N, indices tree; no repository creation or live restore. No full service qualification.",
-      "evidence": "Preview · signed_artifact_handoff · 51344850322/158625152890 · Linux 51344850406/158625155736.; exact source-pin revalidation: Preview 51937764892/160581147523 (SHA 577fb1c9dae0121ea54b28e6f9350f9ee70a0b85), Linux matrix 51937764702/160581147591 (SHA 577fb1c9dae0121ea54b28e6f9350f9ee70a0b85). Existing scope only; no promotion.",
-      "preview_evidence": {
+      "implementation_scope": "Linux x86_64 signed local administrator handoff of a quiescent archive up to 8 MiB. OpenSearch single-index filesystem snapshot in TAR, restore and read one document. No remote scheduling, full service recovery, other platforms or production.",
+      "evidence": "Linux x86_64 · native_provider and hardened_server 52040080085/160906502440 · fa70341ceff74b149d24de153a0fac9e67407810",
+      "scoped_readiness": {
         "schema": 1,
-        "scope": "experimental_bounded_not_production",
+        "scope": "linux_x86_64_local_admin_signed_task",
         "roles": [
           "b-in",
           "r-out"
         ],
-        "source_commit": "b52e1fdaaf08075cea9b9fafbae0ef92152f3f47",
-        "basis": "signed_artifact_handoff",
-        "run_id": 51937764892,
-        "job_id": 160581147523,
-        "conclusion": "success",
-        "matrix_run_id": 51937764702,
-        "matrix_linux_job_id": 160581147591,
-        "markers": [
-          "PASS opensearch bounded artifact handoff, independent bytes, negative cases and protected routes; no live service qualification",
-          "PASS hardened signed server route opensearch b-in",
-          "PASS hardened signed server route opensearch r-out"
+        "source_commit": "fa70341ceff74b149d24de153a0fac9e67407810",
+        "runs": [
+          {
+            "kind": "native_provider",
+            "run_id": 52040080085,
+            "job_id": 160906502440,
+            "conclusion": "success",
+            "evidence_head_sha": "fa70341ceff74b149d24de153a0fac9e67407810",
+            "run_attempt": 1,
+            "workflow": ".github/workflows/provider-native-recovery.yml",
+            "log_marker": "PASS opensearch native export and independent readback from signed administrator recovery"
+          },
+          {
+            "kind": "hardened_server",
+            "run_id": 52040080085,
+            "job_id": 160906502440,
+            "conclusion": "success",
+            "evidence_head_sha": "fa70341ceff74b149d24de153a0fac9e67407810",
+            "run_attempt": 1,
+            "workflow": ".github/workflows/provider-native-recovery.yml",
+            "log_markers": [
+              "PASS hardened signed server route opensearch b-in",
+              "PASS hardened signed server route opensearch r-out"
+            ]
+          }
         ],
-        "limitations": "Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.",
+        "scope_it": "Passaggio di archivio quiescente fino a 8 MiB su Linux x86_64 tramite amministratore locale e moduli firmati. Snapshot filesystem in TAR di un indice OpenSearch, ripristino e rilettura di un documento. Esclusi pianificazione remota, recupero integrale del servizio, altre piattaforme e produzione.",
+        "scope_en": "Linux x86_64 signed local administrator handoff of a quiescent archive up to 8 MiB. OpenSearch single-index filesystem snapshot in TAR, restore and read one document. No remote scheduling, full service recovery, other platforms or production.",
         "source_blobs": {
-          ".github/workflows/bounded-artifact-live.yml": "c93b95934832b5665d766e6ae5cac8cb3d158e9b",
-          ".github/workflows/dynamic-plugins-v1.yml": "cc628c58a81987acd851a38c574e460c82134d95",
-          ".github/workflows/virtual-storage-r423.yml": "23c7935d960b9857ade71202d616f32ad884aa0d",
+          ".github/workflows/provider-native-recovery.yml": "0debb185d4d4f64a9d7af1c4508da675fb746c1e",
           "rust-server/Cargo.lock": "e24319fc9da16f2e04910f3856c7a285fa1997d6",
           "rust-server/Cargo.toml": "378022012aada33c28da188a7136a553c948f025",
+          "rust-server/public/app.js": "91b508ccd5dc870937a34f8a52ad661d8cfb6528",
           "rust-server/src/dynamic_inventory.rs": "ca721f5880b91fdae0e4e83e9b09ffd276974339",
           "rust-server/src/main.rs": "e919c047356d268d16825e79e67e443632078dc0",
           "rust-server/src/security.rs": "47bf332105a4723149cb38a93671f1e7a1c64885",
@@ -2879,18 +2893,41 @@
           "rust/src/execution_policy.rs": "a06345a571f2a984d720afab6d3b889c6f6e4f90",
           "rust/src/https_object.rs": "24aa559b4944395d433b3b381837f2141f9e7a97",
           "rust/src/lib.rs": "c121d5ecba5a71e439cfb5cc995ea45b5fa66e63",
+          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
           "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
-          "scripts/ci/bounded-artifact-fixture.py": "bdf7c02a5b3dfc0d8e221a87944a504bd2fb1f03",
-          "scripts/ci/bounded-artifact-live.sh": "b07cb50a003658a30543e2524526893c82c2925a",
+          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
+          "scripts/ci/native-provider-recovery.sh": "dd0cd3bbe5deb725e4de55b9128e9de5759cd2ed",
+          "scripts/ci/native-recovery-archive.py": "4a31cb058283b7ab93b2645853f03300b217fb97",
           "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
+          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
           "scripts/ci/signed-task-fixture.sh": "434374aaa00f9d3998e6b3cfb0801ab249376839"
         },
-        "evidence_head_sha": "577fb1c9dae0121ea54b28e6f9350f9ee70a0b85",
-        "run_attempt": 1,
-        "workflow": ".github/workflows/bounded-artifact-live.yml",
-        "matrix_evidence_head_sha": "577fb1c9dae0121ea54b28e6f9350f9ee70a0b85",
-        "matrix_run_attempt": 1,
-        "matrix_workflow": ".github/workflows/virtual-storage-r423.yml"
+        "readback": {
+          "receipt": {
+            "schema": 1,
+            "provider": "opensearch",
+            "source": "fa70341ceff74b149d24de153a0fac9e67407810",
+            "run": "52040080085",
+            "attempt": "1",
+            "image": "opensearchproject/opensearch@sha256:e96cc6ae1500a073d973c0906f30f7cf4d9c461f32f855f9242a2da933660cdd",
+            "module_sha256": "6c8e60b25f15ee497a49d6a396956f09e3b031a8cb28ccceeb49e0d69f39ad1e",
+            "bytes": 20480,
+            "artifact_sha256": "9260a16833832bc3418ea3c2ec240ea2ebc2c999e2b2345c59b72c24468271d8",
+            "roles": [
+              "b-in",
+              "r-out"
+            ],
+            "native_readback": true,
+            "administrator_route": true,
+            "production": false
+          },
+          "archive": {
+            "id": 17948605169,
+            "name": "try-1-native-recovery-opensearch",
+            "digest": "sha256:3db859b072bb9fe6f75ba9f153d685059840103affe400f911c92b5998b9d971",
+            "size_in_bytes": 512
+          }
+        }
       }
     },
     {
@@ -2905,37 +2942,51 @@
       "qualification": "sstable snapshots, schema and topology",
       "tranche": 3,
       "role_status": {
-        "b-in": "preview",
-        "r-out": "preview"
+        "b-in": "ready_scoped",
+        "r-out": "ready_scoped"
       },
-      "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: single-table SSTable TAR with schema.cql and paired Data.db/Statistics.db; no SSTable contents or topology verification. No full service qualification.",
-      "evidence": "Preview · signed_artifact_handoff · 51344850322/158625152890 · Linux 51344850406/158625155736.; exact source-pin revalidation: Preview 51937764892/160581147523 (SHA 577fb1c9dae0121ea54b28e6f9350f9ee70a0b85), Linux matrix 51937764702/160581147591 (SHA 577fb1c9dae0121ea54b28e6f9350f9ee70a0b85). Existing scope only; no promotion.",
-      "preview_evidence": {
+      "implementation_scope": "Linux x86_64 signed local administrator handoff of a quiescent archive up to 8 MiB. Cassandra single-table snapshot in TAR, SSTable import into a fresh matching schema and row query. No remote scheduling, full service recovery, other platforms or production.",
+      "evidence": "Linux x86_64 · native_provider and hardened_server 52040080085/160906502201 · fa70341ceff74b149d24de153a0fac9e67407810",
+      "scoped_readiness": {
         "schema": 1,
-        "scope": "experimental_bounded_not_production",
+        "scope": "linux_x86_64_local_admin_signed_task",
         "roles": [
           "b-in",
           "r-out"
         ],
-        "source_commit": "b52e1fdaaf08075cea9b9fafbae0ef92152f3f47",
-        "basis": "signed_artifact_handoff",
-        "run_id": 51937764892,
-        "job_id": 160581147523,
-        "conclusion": "success",
-        "matrix_run_id": 51937764702,
-        "matrix_linux_job_id": 160581147591,
-        "markers": [
-          "PASS cassandra bounded artifact handoff, independent bytes, negative cases and protected routes; no live service qualification",
-          "PASS hardened signed server route cassandra b-in",
-          "PASS hardened signed server route cassandra r-out"
+        "source_commit": "fa70341ceff74b149d24de153a0fac9e67407810",
+        "runs": [
+          {
+            "kind": "native_provider",
+            "run_id": 52040080085,
+            "job_id": 160906502201,
+            "conclusion": "success",
+            "evidence_head_sha": "fa70341ceff74b149d24de153a0fac9e67407810",
+            "run_attempt": 1,
+            "workflow": ".github/workflows/provider-native-recovery.yml",
+            "log_marker": "PASS cassandra native export and independent readback from signed administrator recovery"
+          },
+          {
+            "kind": "hardened_server",
+            "run_id": 52040080085,
+            "job_id": 160906502201,
+            "conclusion": "success",
+            "evidence_head_sha": "fa70341ceff74b149d24de153a0fac9e67407810",
+            "run_attempt": 1,
+            "workflow": ".github/workflows/provider-native-recovery.yml",
+            "log_markers": [
+              "PASS hardened signed server route cassandra b-in",
+              "PASS hardened signed server route cassandra r-out"
+            ]
+          }
         ],
-        "limitations": "Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.",
+        "scope_it": "Passaggio di archivio quiescente fino a 8 MiB su Linux x86_64 tramite amministratore locale e moduli firmati. Snapshot in TAR di una tabella Cassandra, importazione SSTable con schema identico e lettura di una riga. Esclusi pianificazione remota, recupero integrale del servizio, altre piattaforme e produzione.",
+        "scope_en": "Linux x86_64 signed local administrator handoff of a quiescent archive up to 8 MiB. Cassandra single-table snapshot in TAR, SSTable import into a fresh matching schema and row query. No remote scheduling, full service recovery, other platforms or production.",
         "source_blobs": {
-          ".github/workflows/bounded-artifact-live.yml": "c93b95934832b5665d766e6ae5cac8cb3d158e9b",
-          ".github/workflows/dynamic-plugins-v1.yml": "cc628c58a81987acd851a38c574e460c82134d95",
-          ".github/workflows/virtual-storage-r423.yml": "23c7935d960b9857ade71202d616f32ad884aa0d",
+          ".github/workflows/provider-native-recovery.yml": "0debb185d4d4f64a9d7af1c4508da675fb746c1e",
           "rust-server/Cargo.lock": "e24319fc9da16f2e04910f3856c7a285fa1997d6",
           "rust-server/Cargo.toml": "378022012aada33c28da188a7136a553c948f025",
+          "rust-server/public/app.js": "91b508ccd5dc870937a34f8a52ad661d8cfb6528",
           "rust-server/src/dynamic_inventory.rs": "ca721f5880b91fdae0e4e83e9b09ffd276974339",
           "rust-server/src/main.rs": "e919c047356d268d16825e79e67e443632078dc0",
           "rust-server/src/security.rs": "47bf332105a4723149cb38a93671f1e7a1c64885",
@@ -2958,18 +3009,41 @@
           "rust/src/execution_policy.rs": "a06345a571f2a984d720afab6d3b889c6f6e4f90",
           "rust/src/https_object.rs": "24aa559b4944395d433b3b381837f2141f9e7a97",
           "rust/src/lib.rs": "c121d5ecba5a71e439cfb5cc995ea45b5fa66e63",
+          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
           "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
-          "scripts/ci/bounded-artifact-fixture.py": "bdf7c02a5b3dfc0d8e221a87944a504bd2fb1f03",
-          "scripts/ci/bounded-artifact-live.sh": "b07cb50a003658a30543e2524526893c82c2925a",
+          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
+          "scripts/ci/native-provider-recovery.sh": "dd0cd3bbe5deb725e4de55b9128e9de5759cd2ed",
+          "scripts/ci/native-recovery-archive.py": "4a31cb058283b7ab93b2645853f03300b217fb97",
           "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
+          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
           "scripts/ci/signed-task-fixture.sh": "434374aaa00f9d3998e6b3cfb0801ab249376839"
         },
-        "evidence_head_sha": "577fb1c9dae0121ea54b28e6f9350f9ee70a0b85",
-        "run_attempt": 1,
-        "workflow": ".github/workflows/bounded-artifact-live.yml",
-        "matrix_evidence_head_sha": "577fb1c9dae0121ea54b28e6f9350f9ee70a0b85",
-        "matrix_run_attempt": 1,
-        "matrix_workflow": ".github/workflows/virtual-storage-r423.yml"
+        "readback": {
+          "receipt": {
+            "schema": 1,
+            "provider": "cassandra",
+            "source": "fa70341ceff74b149d24de153a0fac9e67407810",
+            "run": "52040080085",
+            "attempt": "1",
+            "image": "cassandra@sha256:8b774810a1a6cf1c5974c4a719b84b3f9096d5d12e923c56e3f8031a942e8bf9",
+            "module_sha256": "a622b141bd7aed98965cf44399c8394a423a8f85ab53971c195f926e423c3ec4",
+            "bytes": 20480,
+            "artifact_sha256": "b4d25fdd0d7a6d113f3c8136dfadff2fa5900990f6b5a576b318c5fee1a57dac",
+            "roles": [
+              "b-in",
+              "r-out"
+            ],
+            "native_readback": true,
+            "administrator_route": true,
+            "production": false
+          },
+          "archive": {
+            "id": 17948571090,
+            "name": "try-1-native-recovery-cassandra",
+            "digest": "sha256:631b547f166a874bdf4d3f378e82b0e5e7ebb0e1589df934d176b26ec10a474c",
+            "size_in_bytes": 502
+          }
+        }
       }
     },
     {
@@ -3071,37 +3145,51 @@
       "qualification": "version-aware native backup/restore",
       "tranche": 3,
       "role_status": {
-        "b-in": "preview",
-        "r-out": "preview"
+        "b-in": "ready_scoped",
+        "r-out": "ready_scoped"
       },
-      "implementation_scope": "Linux signed B-In/R-Out of one private operator-attested quiesced .tar artifact, <=8 MiB, exact independent length/SHA, bounded structural inspection, nonswappable RAM, age, new-only file handoff: InfluxDB 2 backup directory TAR, JSON manifest and gzip payload; no nested inspection. No full service qualification.",
-      "evidence": "Preview · signed_artifact_handoff · 51344850322/158625152890 · Linux 51344850406/158625155736.; exact source-pin revalidation: Preview 51937764892/160581147523 (SHA 577fb1c9dae0121ea54b28e6f9350f9ee70a0b85), Linux matrix 51937764702/160581147591 (SHA 577fb1c9dae0121ea54b28e6f9350f9ee70a0b85). Existing scope only; no promotion.",
-      "preview_evidence": {
+      "implementation_scope": "Linux x86_64 signed local administrator handoff of a quiescent archive up to 8 MiB. InfluxDB portable snapshot in TAR, restore to a fresh database and query one point. No remote scheduling, full service recovery, other platforms or production.",
+      "evidence": "Linux x86_64 · native_provider and hardened_server 52040080085/160906502504 · fa70341ceff74b149d24de153a0fac9e67407810",
+      "scoped_readiness": {
         "schema": 1,
-        "scope": "experimental_bounded_not_production",
+        "scope": "linux_x86_64_local_admin_signed_task",
         "roles": [
           "b-in",
           "r-out"
         ],
-        "source_commit": "b52e1fdaaf08075cea9b9fafbae0ef92152f3f47",
-        "basis": "signed_artifact_handoff",
-        "run_id": 51937764892,
-        "job_id": 160581147523,
-        "conclusion": "success",
-        "matrix_run_id": 51937764702,
-        "matrix_linux_job_id": 160581147591,
-        "markers": [
-          "PASS influxdb bounded artifact handoff, independent bytes, negative cases and protected routes; no live service qualification",
-          "PASS hardened signed server route influxdb b-in",
-          "PASS hardened signed server route influxdb r-out"
+        "source_commit": "fa70341ceff74b149d24de153a0fac9e67407810",
+        "runs": [
+          {
+            "kind": "native_provider",
+            "run_id": 52040080085,
+            "job_id": 160906502504,
+            "conclusion": "success",
+            "evidence_head_sha": "fa70341ceff74b149d24de153a0fac9e67407810",
+            "run_attempt": 1,
+            "workflow": ".github/workflows/provider-native-recovery.yml",
+            "log_marker": "PASS influxdb native export and independent readback from signed administrator recovery"
+          },
+          {
+            "kind": "hardened_server",
+            "run_id": 52040080085,
+            "job_id": 160906502504,
+            "conclusion": "success",
+            "evidence_head_sha": "fa70341ceff74b149d24de153a0fac9e67407810",
+            "run_attempt": 1,
+            "workflow": ".github/workflows/provider-native-recovery.yml",
+            "log_markers": [
+              "PASS hardened signed server route influxdb b-in",
+              "PASS hardened signed server route influxdb r-out"
+            ]
+          }
         ],
-        "limitations": "Exact signed bounded artifact byte roundtrip via CLI and protected admin route. Synthetic structures except qemu-img and git bundle fixtures; no live service restore.",
+        "scope_it": "Passaggio di archivio quiescente fino a 8 MiB su Linux x86_64 tramite amministratore locale e moduli firmati. Snapshot portabile di InfluxDB in TAR, ripristino in una nuova base dati e interrogazione di un punto. Esclusi pianificazione remota, recupero integrale del servizio, altre piattaforme e produzione.",
+        "scope_en": "Linux x86_64 signed local administrator handoff of a quiescent archive up to 8 MiB. InfluxDB portable snapshot in TAR, restore to a fresh database and query one point. No remote scheduling, full service recovery, other platforms or production.",
         "source_blobs": {
-          ".github/workflows/bounded-artifact-live.yml": "c93b95934832b5665d766e6ae5cac8cb3d158e9b",
-          ".github/workflows/dynamic-plugins-v1.yml": "cc628c58a81987acd851a38c574e460c82134d95",
-          ".github/workflows/virtual-storage-r423.yml": "23c7935d960b9857ade71202d616f32ad884aa0d",
+          ".github/workflows/provider-native-recovery.yml": "0debb185d4d4f64a9d7af1c4508da675fb746c1e",
           "rust-server/Cargo.lock": "e24319fc9da16f2e04910f3856c7a285fa1997d6",
           "rust-server/Cargo.toml": "378022012aada33c28da188a7136a553c948f025",
+          "rust-server/public/app.js": "91b508ccd5dc870937a34f8a52ad661d8cfb6528",
           "rust-server/src/dynamic_inventory.rs": "ca721f5880b91fdae0e4e83e9b09ffd276974339",
           "rust-server/src/main.rs": "e919c047356d268d16825e79e67e443632078dc0",
           "rust-server/src/security.rs": "47bf332105a4723149cb38a93671f1e7a1c64885",
@@ -3124,18 +3212,41 @@
           "rust/src/execution_policy.rs": "a06345a571f2a984d720afab6d3b889c6f6e4f90",
           "rust/src/https_object.rs": "24aa559b4944395d433b3b381837f2141f9e7a97",
           "rust/src/lib.rs": "c121d5ecba5a71e439cfb5cc995ea45b5fa66e63",
+          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
           "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
-          "scripts/ci/bounded-artifact-fixture.py": "bdf7c02a5b3dfc0d8e221a87944a504bd2fb1f03",
-          "scripts/ci/bounded-artifact-live.sh": "b07cb50a003658a30543e2524526893c82c2925a",
+          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
+          "scripts/ci/native-provider-recovery.sh": "dd0cd3bbe5deb725e4de55b9128e9de5759cd2ed",
+          "scripts/ci/native-recovery-archive.py": "4a31cb058283b7ab93b2645853f03300b217fb97",
           "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
+          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
           "scripts/ci/signed-task-fixture.sh": "434374aaa00f9d3998e6b3cfb0801ab249376839"
         },
-        "evidence_head_sha": "577fb1c9dae0121ea54b28e6f9350f9ee70a0b85",
-        "run_attempt": 1,
-        "workflow": ".github/workflows/bounded-artifact-live.yml",
-        "matrix_evidence_head_sha": "577fb1c9dae0121ea54b28e6f9350f9ee70a0b85",
-        "matrix_run_attempt": 1,
-        "matrix_workflow": ".github/workflows/virtual-storage-r423.yml"
+        "readback": {
+          "receipt": {
+            "schema": 1,
+            "provider": "influxdb",
+            "source": "fa70341ceff74b149d24de153a0fac9e67407810",
+            "run": "52040080085",
+            "attempt": "1",
+            "image": "influxdb@sha256:299ebda2c7e308dbef42e26ac9b8fd1d9b3bcb8a0aee80c6509aa0219c1d0290",
+            "module_sha256": "0c09194894a754e2919b8e19cc109bcc36faeb6c9e168d48e9c79f0a7e64d881",
+            "bytes": 10240,
+            "artifact_sha256": "a0545add333725f503c80e2649ff66160e416e6c85afffe8bcd22daccde00a84",
+            "roles": [
+              "b-in",
+              "r-out"
+            ],
+            "native_readback": true,
+            "administrator_route": true,
+            "production": false
+          },
+          "archive": {
+            "id": 17948141719,
+            "name": "try-1-native-recovery-influxdb",
+            "digest": "sha256:c36bf690d205e57f90ded57970c872f25de121e2f367ccfbce12c08de74f5f6e",
+            "size_in_bytes": 500
+          }
+        }
       }
     },
     {
@@ -3976,37 +4087,51 @@
       "qualification": "native service backup and restore; repositories and metadata",
       "tranche": 3,
       "role_status": {
-        "b-in": "preview",
-        "r-out": "preview"
+        "b-in": "ready_scoped",
+        "r-out": "ready_scoped"
       },
-      "implementation_scope": "Linux exact pre-produced operator-attested quiesced Gitea dump ZIP, private file <=8 MiB, bounded ZIP structure/member count/expanded bytes, gitea-db.sql and repos members, no extraction, exact SHA/age; R-Out new ZIP handoff, external restore required. Synthetic layout lab only, Forgejo and genuine service DR unqualified.",
-      "evidence": "Preview · signed_artifact_handoff · 51205757535/158159671062 · Linux 51205757867/158159673246.; exact source-pin revalidation: Preview 51937764755/160581147339 (SHA 577fb1c9dae0121ea54b28e6f9350f9ee70a0b85), Linux matrix 51937764702/160581147591 (SHA 577fb1c9dae0121ea54b28e6f9350f9ee70a0b85). Existing scope only; no promotion.",
-      "preview_evidence": {
+      "implementation_scope": "Linux x86_64 signed local administrator handoff of a quiescent archive up to 8 MiB. Gitea dump ZIP and fresh Git history readback via fsck. SQL import, Forgejo and LFS excluded. No remote scheduling, full service recovery, other platforms or production.",
+      "evidence": "Linux x86_64 · native_provider and hardened_server 52040080085/160906502549 · fa70341ceff74b149d24de153a0fac9e67407810",
+      "scoped_readiness": {
         "schema": 1,
-        "scope": "experimental_bounded_not_production",
+        "scope": "linux_x86_64_local_admin_signed_task",
         "roles": [
           "b-in",
           "r-out"
         ],
-        "source_commit": "b52e1fdaaf08075cea9b9fafbae0ef92152f3f47",
-        "basis": "signed_artifact_handoff",
-        "run_id": 51937764755,
-        "job_id": 160581147339,
-        "conclusion": "success",
-        "matrix_run_id": 51937764702,
-        "matrix_linux_job_id": 160581147591,
-        "markers": [
-          "PASS synthetic gitea archive layout, signed handoff, protected route and negative structural tests; NO genuine forge service qualification",
-          "PASS hardened signed server route gitea b-in",
-          "PASS hardened signed server route gitea r-out"
+        "source_commit": "fa70341ceff74b149d24de153a0fac9e67407810",
+        "runs": [
+          {
+            "kind": "native_provider",
+            "run_id": 52040080085,
+            "job_id": 160906502549,
+            "conclusion": "success",
+            "evidence_head_sha": "fa70341ceff74b149d24de153a0fac9e67407810",
+            "run_attempt": 1,
+            "workflow": ".github/workflows/provider-native-recovery.yml",
+            "log_marker": "PASS gitea native export and independent readback from signed administrator recovery"
+          },
+          {
+            "kind": "hardened_server",
+            "run_id": 52040080085,
+            "job_id": 160906502549,
+            "conclusion": "success",
+            "evidence_head_sha": "fa70341ceff74b149d24de153a0fac9e67407810",
+            "run_attempt": 1,
+            "workflow": ".github/workflows/provider-native-recovery.yml",
+            "log_markers": [
+              "PASS hardened signed server route gitea b-in",
+              "PASS hardened signed server route gitea r-out"
+            ]
+          }
         ],
-        "limitations": "Synthetic archive handoff, byte roundtrip, signed CLI and protected admin routes. No actual forge restore.",
+        "scope_it": "Passaggio di archivio quiescente fino a 8 MiB su Linux x86_64 tramite amministratore locale e moduli firmati. Dump ZIP di Gitea e rilettura della storia Git con fsck. Esclusi importazione SQL, Forgejo e LFS. Esclusi pianificazione remota, recupero integrale del servizio, altre piattaforme e produzione.",
+        "scope_en": "Linux x86_64 signed local administrator handoff of a quiescent archive up to 8 MiB. Gitea dump ZIP and fresh Git history readback via fsck. SQL import, Forgejo and LFS excluded. No remote scheduling, full service recovery, other platforms or production.",
         "source_blobs": {
-          ".github/workflows/dynamic-plugins-v1.yml": "cc628c58a81987acd851a38c574e460c82134d95",
-          ".github/workflows/native-archive-expansion-live.yml": "d8a1c1e86e7ec7b4bb16e44ef9b31903b9105613",
-          ".github/workflows/virtual-storage-r423.yml": "23c7935d960b9857ade71202d616f32ad884aa0d",
+          ".github/workflows/provider-native-recovery.yml": "0debb185d4d4f64a9d7af1c4508da675fb746c1e",
           "rust-server/Cargo.lock": "e24319fc9da16f2e04910f3856c7a285fa1997d6",
           "rust-server/Cargo.toml": "378022012aada33c28da188a7136a553c948f025",
+          "rust-server/public/app.js": "91b508ccd5dc870937a34f8a52ad661d8cfb6528",
           "rust-server/src/dynamic_inventory.rs": "ca721f5880b91fdae0e4e83e9b09ffd276974339",
           "rust-server/src/main.rs": "e919c047356d268d16825e79e67e443632078dc0",
           "rust-server/src/security.rs": "47bf332105a4723149cb38a93671f1e7a1c64885",
@@ -4028,17 +4153,41 @@
           "rust/src/execution_policy.rs": "a06345a571f2a984d720afab6d3b889c6f6e4f90",
           "rust/src/https_object.rs": "24aa559b4944395d433b3b381837f2141f9e7a97",
           "rust/src/lib.rs": "c121d5ecba5a71e439cfb5cc995ea45b5fa66e63",
+          "rust/src/plugin_diagnostics.rs": "63581daf04323ff7b16d92a8f29dbab5d8f0aa7a",
           "rust/src/protected_config.rs": "7daed84cf44e2ac13aadbf922465de4823cfa144",
-          "scripts/ci/native-archive-expansion-live.sh": "4162a80d0b17648a060b3210a110b74d5e3195f8",
+          "scripts/ci/dynamic-server-live.sh": "0d961c1163054add5e9fc94da8b6136fe60c2aa8",
+          "scripts/ci/native-provider-recovery.sh": "dd0cd3bbe5deb725e4de55b9128e9de5759cd2ed",
+          "scripts/ci/native-recovery-archive.py": "4a31cb058283b7ab93b2645853f03300b217fb97",
           "scripts/ci/signed-admin-media-fixture.sh": "93e6f6ca0ff14361d7522418cff056fb15093605",
+          "scripts/ci/signed-admin-task-fixture.sh": "f8410ae72846d31121a4971964f7465b8d193e46",
           "scripts/ci/signed-task-fixture.sh": "434374aaa00f9d3998e6b3cfb0801ab249376839"
         },
-        "evidence_head_sha": "577fb1c9dae0121ea54b28e6f9350f9ee70a0b85",
-        "run_attempt": 1,
-        "workflow": ".github/workflows/native-archive-expansion-live.yml",
-        "matrix_evidence_head_sha": "577fb1c9dae0121ea54b28e6f9350f9ee70a0b85",
-        "matrix_run_attempt": 1,
-        "matrix_workflow": ".github/workflows/virtual-storage-r423.yml"
+        "readback": {
+          "receipt": {
+            "schema": 1,
+            "provider": "gitea",
+            "source": "fa70341ceff74b149d24de153a0fac9e67407810",
+            "run": "52040080085",
+            "attempt": "1",
+            "image": "gitea/gitea@sha256:4216d612992a25ed5fe6062679ca0be0b224f93c0b6fdba03e6c8f3d623cfb4e",
+            "module_sha256": "0b54632c320dde8d10d504d536d2ddfbbb5941ff6a3ff0553b4646ef3d5a6448",
+            "bytes": 72072,
+            "artifact_sha256": "e106ab8b46c0ecdac078b5144965d0d2b3f05993b345b10e58825158299203f0",
+            "roles": [
+              "b-in",
+              "r-out"
+            ],
+            "native_readback": true,
+            "administrator_route": true,
+            "production": false
+          },
+          "archive": {
+            "id": 17948097702,
+            "name": "try-1-native-recovery-gitea",
+            "digest": "sha256:205732e374aa4687712c2f62c3d98b121414703c2602346a4d7896cbe39b023a",
+            "size_in_bytes": 503
+          }
+        }
       }
     },
     {
@@ -4603,7 +4752,7 @@
   },
   "approved_on": "2026-12-03",
   "approval": "All proposed providers and roles approved by project owner; preserve scope and prioritization.",
-  "last_review_revision": "r592",
+  "last_review_revision": "r625",
   "status_definitions": {
     "planned": "Approved but not yet implemented",
     "candidate": "Native/CLI candidate; exact role qualification incomplete",
