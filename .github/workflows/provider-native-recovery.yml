@@ -6,7 +6,22 @@ on:
       - .github/workflows/provider-native-recovery.yml
       - scripts/ci/native-provider-recovery.sh
       - scripts/ci/native-recovery-archive.py
-      - scripts/ci/signed*fixture.sh
+      - rust-server/Cargo.lock
+      - rust-server/Cargo.toml
+      - rust-server/src/main.rs
+      - rust-server/src/security.rs
+      - rust/Cargo.lock
+      - rust/Cargo.toml
+      - rust/src/age_format.rs
+      - rust/src/age_runtime.rs
+      - rust/src/archive.rs
+      - rust/src/chunk_store.rs
+      - rust/src/dynamic_plugins.rs
+      - rust/src/lib.rs
+      - scripts/ci/dynamic-server-live.sh
+      - scripts/ci/signed-admin-media-fixture.sh
+      - scripts/ci/signed-admin-task-fixture.sh
+      - scripts/ci/signed-task-fixture.sh
       - rust/**
       - rust-server/**
   workflow_dispatch:

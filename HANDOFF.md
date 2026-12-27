@@ -4,11 +4,11 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [c2f7a7554421a6afbc0491f65a88bd359de802b9](https://github.com/desalvo/multi-backup/commit/c2f7a7554421a6afbc0491f65a88bd359de802b9).
+Baseline source commit: [7aabab93fa60cc0fd0dd7405419c17b9317f646b](https://github.com/desalvo/multi-backup/commit/7aabab93fa60cc0fd0dd7405419c17b9317f646b).
 
-r623 adds a cross-replica HTTP session revocation and audit rotation test, controlled NTFS interruption checks and shared-library build protection checks. Count only structured evidence in the production receipt inventory. Recreate missing refs directories for Gitea dumps with packed Git references.
+r624 records the internal AI review process, lifecycle responsibilities, threat owners and incident response. Pin all common workflow triggers and independently check preserved data after a refused recovery.
 
-r622 hosted AgID checks and the PostgreSQL 16 quorum, stopped replay and replacement lab passed. Source-matched promotion awaits all native readback results. The unsigned r618 historical trial is unchanged.
+r623 passed all four native readbacks, both Windows and Linux jobs, and the HTTP logout exercise across two application states with one PostgreSQL database. The native harness changed to verify preserved ciphertext after denial. Repeat before changing the trial scope.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 

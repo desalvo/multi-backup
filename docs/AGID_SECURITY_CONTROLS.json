@@ -54,15 +54,21 @@
         "tests/test_technical_candidate.py",
         ".github/workflows/rc-qualification.yml",
         ".github/workflows/rc-preflight-r218.yml",
-        "scripts/ci/assemble-rc-r236.py"
+        "scripts/ci/assemble-rc-r236.py",
+        "AGENTS.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "tests/test_release_qualification_r235.py",
+        "tests/test_agid_security.py",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md"
       ],
       "review": null
     },
     {
       "id": "A-02",
       "annex": "A",
-      "en": "Independent review and security acceptance",
-      "it": "Revisione indipendente e criteri di accettazione",
+      "en": "Separate AI review and internal security acceptance",
+      "it": "Revisione IA separata e accettazione interna di sicurezza",
       "status": "pending_review",
       "existing_evidence_candidates": [
         ".github/workflows/ci.yml",
@@ -164,7 +170,13 @@
         "scripts/ci/test-isolated-reader.py",
         "deploy/helm/multi-backup/templates/networkpolicy.yaml",
         "deploy/helm/multi-backup/values.yaml",
-        ".github/workflows/agid-evidence-contract.yml"
+        ".github/workflows/agid-evidence-contract.yml",
+        "tests/test_review_history.py",
+        "docs/SECURITY_DECISIONS.md",
+        "AGENTS.md",
+        "tests/test_agid_security.py",
+        ".github/workflows/provider-native-recovery.yml",
+        "scripts/ci/native-provider-recovery.sh"
       ],
       "review": null
     },
@@ -305,7 +317,13 @@
         "scripts/ci/provider-recovery.py",
         "tests/test_assurance_cycle.py",
         "docs/AGID_AUTOMATION.json",
-        "scripts/ci/cephfs-kind-real-r182.sh"
+        "scripts/ci/cephfs-kind-real-r182.sh",
+        "docs/AGID_SECURE_DEVELOPMENT.md",
+        "docs/RC_VERIFICATION_R619.md",
+        "tests/test_bandit_audit_summary.py",
+        "tests/test_rc_security_r214.py",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md"
       ],
       "review": null
     },
@@ -359,7 +377,10 @@
         "scripts/ci/service-artifact-fixture.py",
         "docs/AGID_AUTOMATION.json",
         "scripts/ci/agid-automation.py",
-        "tests/test_assurance_cycle.py"
+        "tests/test_assurance_cycle.py",
+        "tests/test_security_audit_summary.py",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md"
       ],
       "review": null
     },
@@ -443,7 +464,10 @@
         "scripts/ci/test-isolated-reader.py",
         "deploy/helm/multi-backup/templates/networkpolicy.yaml",
         "deploy/helm/multi-backup/values.yaml",
-        ".github/workflows/agid-evidence-contract.yml"
+        ".github/workflows/agid-evidence-contract.yml",
+        "tests/test_platform_artifacts_r217.py",
+        ".github/workflows/ci.yml",
+        "docs/SECURITY_DECISIONS.md"
       ],
       "review": null
     },
@@ -551,7 +575,9 @@
         "scripts/ci/verify-technical-rc.py",
         "tests/test_verify_technical_rc.py",
         "scripts/ci/ha-three-vm-proxmox.py",
-        "tests/test_ha_proxmox_vm.py"
+        "tests/test_ha_proxmox_vm.py",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md"
       ],
       "review": null
     },
@@ -655,7 +681,14 @@
         "rust-server/src/cluster.rs",
         "rust-server/src/live_pg_acceptance.rs",
         "docs/SERVER_TRIAL_R614.md",
-        "docs/INTERNAL_QUALIFICATION.md"
+        "docs/INTERNAL_QUALIFICATION.md",
+        "rust-server/src/security.rs",
+        "rust/src/cluster_access.rs",
+        "docs/SECURITY_DECISIONS.md",
+        ".github/workflows/agent-cluster-live-pg.yml",
+        "scripts/ci/test-isolated-reader.py",
+        ".github/workflows/agid-evidence-contract.yml",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml"
       ],
       "review": null
     },
@@ -769,7 +802,9 @@
         "scripts/ci/agid-automation.py",
         "tests/test_assurance_cycle.py",
         "rust-server/src/monitoring.rs",
-        "rust/plugins/github/src/github_native.rs"
+        "rust/plugins/github/src/github_native.rs",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md"
       ],
       "review": null
     },
@@ -891,7 +926,12 @@
         "scripts/ci/agid-automation.py",
         "tests/test_assurance_cycle.py",
         "scripts/ci/windows-unix-driver.py",
-        "rust-server/src/windows_peer.rs"
+        "rust-server/src/windows_peer.rs",
+        "tests/test_ha_patrontls_config.py",
+        "rust/plugins/fc/src/lib.rs",
+        "docs/RC_VERIFICATION_R619.md",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md"
       ],
       "review": null
     },
@@ -985,7 +1025,10 @@
         "scripts/ci/native-provider-recovery.sh",
         "scripts/ci/native-recovery-archive.py",
         "tests/test_native_recovery_archive.py",
-        "scripts/ci/windows-unix.ps1"
+        "scripts/ci/windows-unix.ps1",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/PROVIDER_EXPANSION_BACKLOG.json"
       ],
       "review": null
     },
@@ -1076,7 +1119,14 @@
         "rust-server/src/cluster.rs",
         "rust-server/src/live_pg_acceptance.rs",
         "docs/SERVER_TRIAL_R614.md",
-        "docs/INTERNAL_QUALIFICATION.md"
+        "docs/INTERNAL_QUALIFICATION.md",
+        "rust/tests/dynamic_plugins.rs",
+        "tests/test_confidential_artifacts.py",
+        "docs/SECURITY_DECISIONS.md",
+        ".github/workflows/agent-cluster-live-pg.yml",
+        "scripts/ci/test-isolated-reader.py",
+        ".github/workflows/agid-evidence-contract.yml",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml"
       ],
       "review": null
     },
@@ -1172,7 +1222,11 @@
         "rust/src/dynamic_plugins.rs",
         "rust/src/operation_timeout.rs",
         "tests/test_signed_catalog_matrix.py",
-        "docs/INTERNAL_QUALIFICATION.md"
+        "docs/INTERNAL_QUALIFICATION.md",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/tests/dynamic_plugins.rs",
+        "rust/src/chunk_store.rs",
+        "docs/SECURITY_DECISIONS.md"
       ],
       "review": null
     },
@@ -1349,7 +1403,11 @@
         "scripts/ci/test-isolated-reader.py",
         "deploy/helm/multi-backup/templates/networkpolicy.yaml",
         "deploy/helm/multi-backup/values.yaml",
-        ".github/workflows/agid-evidence-contract.yml"
+        ".github/workflows/agid-evidence-contract.yml",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/PROVIDER_EXPANSION_BACKLOG.json",
+        "tests/test_agid_review_index.py"
       ],
       "review": null
     },
@@ -1423,7 +1481,16 @@
         "docs/AGID_AUTOMATION.json",
         "scripts/ci/cephfs-kind-real-r182.sh",
         "scripts/ci/check-private-db-exposure.py",
-        "tests/test_db_network_isolation_r081.py"
+        "tests/test_db_network_isolation_r081.py",
+        "deploy/helm/multi-backup/templates/deployment.yaml",
+        "tests/kubernetes/ci-cluster.yaml",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "rust-server/src/live_pg_acceptance.rs",
+        ".github/workflows/agent-cluster-live-pg.yml",
+        "scripts/ci/test-isolated-reader.py",
+        ".github/workflows/agid-evidence-contract.yml",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml"
       ],
       "review": null
     },
@@ -1474,7 +1541,12 @@
         "scripts/ci/test-isolated-reader.py",
         "deploy/helm/multi-backup/templates/networkpolicy.yaml",
         "deploy/helm/multi-backup/values.yaml",
-        ".github/workflows/agid-evidence-contract.yml"
+        ".github/workflows/agid-evidence-contract.yml",
+        "rust-server/src/security.rs",
+        "scripts/ci/cluster-service-live-r251.sh",
+        "docs/SECURITY_DECISIONS.md",
+        "rust-server/src/live_pg_acceptance.rs",
+        ".github/workflows/agent-cluster-live-pg.yml"
       ],
       "review": null
     },
@@ -1544,7 +1616,10 @@
         "scripts/ci/test-isolated-reader.py",
         "deploy/helm/multi-backup/templates/networkpolicy.yaml",
         "deploy/helm/multi-backup/values.yaml",
-        ".github/workflows/agid-evidence-contract.yml"
+        ".github/workflows/agid-evidence-contract.yml",
+        "rust/src/updater.rs",
+        "docs/RC_VERIFICATION_R619.md",
+        "docs/SECURITY_DECISIONS.md"
       ],
       "review": null
     },
@@ -1704,7 +1779,13 @@
         "docs/AGID_AUTOMATION.json",
         "scripts/ci/cephfs-kind-real-r182.sh",
         "scripts/ci/verify-technical-rc.py",
-        "tests/test_verify_technical_rc.py"
+        "tests/test_verify_technical_rc.py",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "rust/src/lease_checkpoint.rs",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        ".github/workflows/provider-native-recovery.yml",
+        "scripts/ci/native-provider-recovery.sh"
       ],
       "review": null
     },
@@ -1730,7 +1811,16 @@
         "rust-server/src/main.rs",
         "rust-server/src/cluster.rs",
         "rust-server/src/live_pg_acceptance.rs",
-        "docs/SERVER_TRIAL_R614.md"
+        "docs/SERVER_TRIAL_R614.md",
+        "rust/src/cluster_access.rs",
+        "rust/src/backup_policy.rs",
+        "rust/src/archive_management.rs",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        ".github/workflows/agent-cluster-live-pg.yml",
+        "scripts/ci/test-isolated-reader.py",
+        ".github/workflows/agid-evidence-contract.yml",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml"
       ],
       "review": null
     }

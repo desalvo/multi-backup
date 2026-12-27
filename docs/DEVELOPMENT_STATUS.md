@@ -1,3 +1,11 @@
+## r624 · Security responsibilities and CI coverage / Responsabilità e copertura CI
+
+r624 records the internal AI review process, lifecycle responsibilities, threat owners and incident response. Pin all common workflow triggers and independently check preserved data after a refused recovery.
+
+r623 passed all four native readbacks, both Windows and Linux jobs, and the HTTP logout exercise across two application states with one PostgreSQL database. The native harness changed to verify preserved ciphertext after denial. Repeat before changing the trial scope.
+
+La r623 ha superato i quattro laboratori, la prova NTFS e la revoca della sessione con cache obsoleta. La r624 esplicita nella CI le dipendenze condivise e ripete la rilettura dopo il rifiuto di un duplicato. Nessuna promozione prima del nuovo riscontro.
+
 ## r623 · Revocation and interruptions / Revoca e interruzioni
 
 r623 adds a cross-replica HTTP session revocation and audit rotation test, controlled NTFS interruption checks and shared-library build protection checks. Count only structured evidence in the production receipt inventory. Recreate missing refs directories for Gitea dumps with packed Git references.

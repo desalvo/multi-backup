@@ -2413,3 +2413,11 @@ r623 adds a cross-replica HTTP session revocation and audit rotation test, contr
 r622 hosted AgID checks and the PostgreSQL 16 quorum, stopped replay and replacement lab passed. Source-matched promotion awaits all native readback results. The unsigned r618 historical trial is unchanged.
 
 Il job PostgreSQL 16 ha superato le prove di quorum e sostituzione. Per Gitea è stato riprodotto localmente il caso delle referenze Git compattate. Verificare nuovamente tutti i percorsi nativi e i controlli Windows e Linux. Nessuna promozione produttiva.
+
+## r624 · Security responsibilities and CI coverage / Responsabilità e copertura CI
+
+r624 records the internal AI review process, lifecycle responsibilities, threat owners and incident response. Pin all common workflow triggers and independently check preserved data after a refused recovery.
+
+r623 passed all four native readbacks, both Windows and Linux jobs, and the HTTP logout exercise across two application states with one PostgreSQL database. The native harness changed to verify preserved ciphertext after denial. Repeat before changing the trial scope.
+
+La r623 ha superato i quattro laboratori, la prova NTFS e la revoca della sessione con cache obsoleta. La r624 esplicita nella CI le dipendenze condivise e ripete la rilettura dopo il rifiuto di un duplicato. Nessuna promozione prima del nuovo riscontro.

@@ -159,10 +159,14 @@ target "$W/recovered.$EXT" "$W/target.json"
 CONF="$CONF_PREFIX:$W/recovered.$EXT"
 if restore mb_task "$W/target.json" "$W/native.age" "$W/wrong-key" "$CONF" >/dev/null 2>&1;then echo 'FAIL wrong key';exit 1;fi
 if restore mb_task "$W/target.json" "$W/native.age" "$W/key" WRONG >/dev/null 2>&1;then echo 'FAIL wrong confirmation';exit 1;fi
+test ! -e "$W/recovered.$EXT"
 echo "Positive $KIND signed restore"
 restore mb_task "$W/target.json" "$W/native.age" "$W/key" "$CONF" > "$W/rout.json"
 cmp "$W/reference.$EXT" "$W/recovered.$EXT"
 if restore mb_task "$W/target.json" "$W/native.age" "$W/key" "$CONF" >/dev/null 2>&1;then echo 'FAIL duplicate restore';exit 1;fi
+# Both rejection paths must preserve all original bytes and leave no partial recovery.
+cmp "$W/reference.$EXT" "$W/recovered.$EXT"
+age -d -i "$W/key" "$W/native.age" | cmp "$W/reference.$EXT" -
 mb_server_start
 backup mb_media_task "$W/source.json" "$W/admin.age" "$SHA" > "$W/admin-bin.json"
 target "$W/admin-recovered.$EXT" "$W/admin-target.json"

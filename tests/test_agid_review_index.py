@@ -65,3 +65,41 @@ class ReviewIndex(unittest.TestCase):
             self.record()
             with self.assertRaises(ValueError):
                 index.review_index(self.root, self.sha)
+
+    def test_scoped_ai_decision_expires_on_source_change(self):
+        import datetime
+        import hashlib
+        root = self.root
+        plan = dict(controls={"B-01": {"sections": {"5.1": 13}}}, sources={"B": {"sha256": "1"*64}})
+        (root / "docs/AGID_AUTOMATION.json").write_text(json.dumps(plan))
+        self.git("add", "docs/AGID_AUTOMATION.json")
+        self.record()
+        today = datetime.date.today().isoformat()
+        digest = index.gate.tracked_digest(root)
+        row = dict(verdict="APPROVE", scope="Fixture", rationale="Synthetic only",
+                   sections={"5.1": 13}, evidence=["source.txt"])
+        record = dict(schema=1, kind="internal_ai_review", reviewer="review_b", author="implementation",
+                      external_attestation=False, source_sha256=digest, date=today,
+                      references={"B": "1"*64}, decisions={"B-01": row})
+        name = "docs/agid-evidence/fixture.json"
+        path = root / name
+        path.parent.mkdir()
+        path.write_text(json.dumps(record))
+        c = next(v for v in self.matrix["controls"] if v["id"] == "B-01")
+        c["status"] = "verified"
+        c["review"] = dict(date=today, record=name, record_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+                           reviewer="review_b", rationale=row["rationale"], source_sha256=digest)
+        self.git("add", name)
+        self.record()
+        result = index.review_index(root, self.sha)
+        self.assertNotIn("B-01", result["pending"])
+        self.assertEqual(len(result["pending"]), 17)
+        self.data.write_text("changed")
+        self.git("add", "source.txt")
+        self.record()
+        self.assertIn("B-01", index.review_index(root, self.sha)["pending"])
+        path.write_text(json.dumps({**record, "author": "review_b"}))
+        self.git("add", name)
+        self.record()
+        with self.assertRaises(ValueError):
+            index.review_index(root, self.sha)

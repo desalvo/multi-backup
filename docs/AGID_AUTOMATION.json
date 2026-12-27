@@ -160,7 +160,8 @@
         "server:agent_api::atomic_publish_tests::racing_uploads_for_same_id_publish_exactly_once",
         "core:agent_protocol::copy::tests::private_spool_aliases_and_non_regular_entries_are_rejected",
         "py:windows_unix",
-        "core:agent_protocol::copy::tests::keep_both_copies_and_refuse_changed_links_modes_lengths_or_cancellation"
+        "core:agent_protocol::copy::tests::keep_both_copies_and_refuse_changed_links_modes_lengths_or_cancellation",
+        "py:native_recovery_archive"
       ]
     },
     "B-06": {
@@ -195,7 +196,8 @@
         "core:dynamic_task::receipt_tests::bounded_object_only",
         "core:execution_policy::tests::deny_invalid_resource_limits",
         "core:chunk_store::tests::codecs_roundtrip_and_decompression_limits",
-        "core:operation_timeout::tests::silent_child_does_not_block_independent_parallel_operation"
+        "core:operation_timeout::tests::silent_child_does_not_block_independent_parallel_operation",
+        "py:signed_catalog_matrix"
       ]
     },
     "B-08": {
@@ -220,7 +222,9 @@
         "fc:offline_roundtrip::fc_offline_image_recovery_is_create_only_and_key_bound",
         "iscsi:fc_snapshot::raw_restore_tests::raw_writer_refuses_nonblank_and_roundtrips_authenticated_chunks",
         "lvm:fc_snapshot::raw_restore_tests::raw_writer_refuses_nonblank_and_roundtrips_authenticated_chunks",
-        "nvmeof:fc_snapshot::raw_restore_tests::raw_writer_refuses_nonblank_and_roundtrips_authenticated_chunks"
+        "nvmeof:fc_snapshot::raw_restore_tests::raw_writer_refuses_nonblank_and_roundtrips_authenticated_chunks",
+        "py:native_recovery_archive",
+        "py:preview_evidence_consistency"
       ]
     },
     "C-01": {
