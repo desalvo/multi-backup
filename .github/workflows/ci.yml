@@ -177,23 +177,23 @@ jobs:
           cargo --version
           sudo apt-get update -qq
           sudo apt-get install -y age
-          cargo test --manifest-path rust/Cargo.toml
-          cargo build --manifest-path rust/Cargo.toml --release
+          cargo test --locked --manifest-path rust/Cargo.toml
+          cargo build --locked --manifest-path rust/Cargo.toml --release
           python -m unittest discover -s tests -p test_rust_bridge.py -v
           sudo apt-get update -qq
           sudo apt-get install -y age
           # Legacy Python archive interoperability is optional, not an RC blocker.
           # Native functional recovery is mandatory instead.
-          cargo test --manifest-path rust/Cargo.toml --test plugin_dispatch_roundtrip
-          cargo test --manifest-path rust/Cargo.toml --test afs_stream_roundtrip
-          cargo test --manifest-path rust/Cargo.toml --test incremental_chain_roundtrip
-          cargo test --manifest-path rust/Cargo.toml --test garbage_collection_roundtrip
-          cargo test --manifest-path rust/Cargo.toml --lib execution_policy
-          cargo test --manifest-path rust/Cargo.toml --lib cluster_placement
-          cargo test --manifest-path rust/Cargo.toml --lib agent_protocol
-          cargo test --manifest-path rust/Cargo.toml --lib afs_volume
-          cargo test --manifest-path rust/Cargo.toml --bin multi-backup-agent
-          cargo build --manifest-path rust/Cargo.toml --release --bin multi-backup-agent
+          cargo test --locked --manifest-path rust/Cargo.toml --test plugin_dispatch_roundtrip
+          cargo test --locked --manifest-path rust/Cargo.toml --test afs_stream_roundtrip
+          cargo test --locked --manifest-path rust/Cargo.toml --test incremental_chain_roundtrip
+          cargo test --locked --manifest-path rust/Cargo.toml --test garbage_collection_roundtrip
+          cargo test --locked --manifest-path rust/Cargo.toml --lib execution_policy
+          cargo test --locked --manifest-path rust/Cargo.toml --lib cluster_placement
+          cargo test --locked --manifest-path rust/Cargo.toml --lib agent_protocol
+          cargo test --locked --manifest-path rust/Cargo.toml --lib afs_volume
+          cargo test --locked --manifest-path rust/Cargo.toml --bin multi-backup-agent
+          cargo build --locked --manifest-path rust/Cargo.toml --release --bin multi-backup-agent
       - name: Mandatory Rust Lustre and Oracle fail-closed safety acceptance
         run: |
           sudo apt-get install -y jq
@@ -208,6 +208,9 @@ jobs:
       - name: Mandatory AgID secure development evidence gate
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git diff --exit-code --name-only HEAD --
+          git diff --cached --exit-code --name-only HEAD --
           status=0
           python3 scripts/ci/check-agid-security.py --require-complete || status=1
           rust/target/release/multi-backup-native plugins list --json > "$RUNNER_TEMP/production-catalog.json"
@@ -251,8 +254,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Compile and test Rust web server and Kubernetes wizard
         run: |
-          cargo test --manifest-path rust-server/Cargo.toml
-          cargo build --manifest-path rust-server/Cargo.toml --release
+          cargo test --locked --manifest-path rust-server/Cargo.toml
+          cargo build --locked --manifest-path rust-server/Cargo.toml --release
       - name: Build server Docker image without publishing
         run: docker build --progress plain --tag multi-backup:test .
       - name: Exercise private gateway and recovery boundary in a running OCI image
@@ -379,12 +382,12 @@ jobs:
           python scripts/create-photo-assets.py
       - name: Compile standalone Rust GUI (no Python / PyInstaller)
         run: |
-          cargo build --manifest-path rust-desktop/Cargo.toml --release
+          cargo build --locked --manifest-path rust-desktop/Cargo.toml --release
           rust-desktop/target/release/multi-backup-desktop --self-test
       - name: Package Python-free Ubuntu 24.04 binary preview with native helpers
         run: |
           set -euo pipefail
-          cargo build --manifest-path rust/Cargo.toml --release
+          cargo build --locked --manifest-path rust/Cargo.toml --release
           mkdir -p dist-rust-linux/bin
           cp rust-desktop/target/release/multi-backup-desktop dist-rust-linux/MultiBackupRust
           cp rust/target/release/multi-backup-native dist-rust-linux/bin/

@@ -1,0 +1,198 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-27",
+  "source_sha256": "10213b8979c7672903f3898f9dddbe600cfee4eec6f15d5d9ae848ef65f5776d",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Prove Proxmox, XML libvirt, percorsi di archivio e messaggi agente.",
+      "rationale": "Le prove r629 confermano il rifiuto di link e attraversamenti di percorso. Restano invariati i parametri SQL del registro e il rifiuto dei campi estranei. Le prove r628 confermano i vincoli sui valori Proxmox e il rifiuto dei DTD libvirt.",
+      "required": "Ripetere le prove a ogni modifica di formato o query. Il test Proxmox usa un ambiente simulato.",
+      "evidence": [
+        "scripts/ci/ha-three-vm-proxmox.py",
+        "tests/test_ha_proxmox_vm.py",
+        "rust/plugins/libvirt/src/inspect.py",
+        "tests/test_libvirt_xml_security.py",
+        "rust/src/archive.rs",
+        "rust/src/agent_protocol.rs",
+        "rust-server/src/agent_registry.rs"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Due listener HTTP locali con PostgreSQL 16 condiviso, permessi di sito e profili in lettura.",
+      "rationale": "La r629 conferma che la correzione di un alias dopo la revoca non ripristina i diritti di sito. La prova PG16 160903984153 resta applicabile al codice invariato per la revoca su entrambi i listener con cache obsoleta. La r628 conferma l’isolamento degli account e il rifiuto di ripristino per il lettore.",
+      "required": "Verificare persistenza dei cookie, inattività e grant offline prima dell’esercizio. I sette dinieghi di rete nel job 160910375057 usano listener di prova e non dimostrano un login applicativo durante una partizione.",
+      "evidence": [
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust-server/src/main.rs",
+        "rust-server/src/cluster.rs",
+        "rust-server/src/security.rs",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust/src/cluster_access.rs"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Segreto OIDC su Unix, deposito cifrato, token monitor.read e profilo GitHub pubblico.",
+      "rationale": "La r628 conferma la rilettura del segreto OIDC e il rifiuto di file insicuri o assenti. Restano invariati l’azzeramento dei buffer, la scadenza e la revoca di monitor.read e l’isolamento del token del profilo pubblico GitHub, riservato a gh e assente dai processi Git e LFS.",
+      "required": "Verificare custodia, rotazione e revoca negli ambienti di destinazione. Restano esclusi i profili privati dei fornitori.",
+      "evidence": [
+        "rust-server/src/oidc.rs",
+        "rust/src/protected_config.rs",
+        "rust/src/vault.rs",
+        "rust-server/src/monitoring.rs",
+        "rust/plugins/github/src/github_native.rs",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Agente HTTPS Windows–Linux, autorizzazioni firmate e recupero age locale.",
+      "rationale": "La r629 conferma il rifiuto di richieste ripetute o alterate. La transazione del registro protegge l’identificatore. Restano pertinenti le prove di CA non attendibile e stato della sequenza nel percorso Windows–Linux r628 e il recupero con identità age errata.",
+      "required": "Ripetere con le autorità e le identità previste dal sito. La firma di distribuzione richiede una verifica separata.",
+      "evidence": [
+        "rust/src/agent_protocol.rs",
+        "rust-server/src/agent_registry.rs",
+        "rust-server/src/agent_https_acceptance.rs",
+        "scripts/ci/windows-unix-driver.py",
+        "rust/plugins/fc/src/lib.rs"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Conservazione delle copie, pubblicazione concorrente e prenotazione della sequenza NTFS.",
+      "rationale": "La r629 conferma il rifiuto degli alias e la conservazione delle copie durante l’annullamento. La r628 copre la pubblicazione concorrente una sola volta. La prova NTFS 160904636603 resta pertinente al contatore invariato per pulizia e ripresa sui due lati della sostituzione.",
+      "required": "La copertura riguarda interruzioni cooperative. Verificare separatamente la durabilità in caso di caduta di alimentazione.",
+      "evidence": [
+        "rust/src/agent_protocol/copy.rs",
+        "rust/src/agent_protocol/copy/windows.rs",
+        "rust-server/src/agent_api.rs",
+        "scripts/ci/windows-unix.ps1",
+        "scripts/ci/windows-unix-acl.ps1"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Esportazioni di monitoraggio, ricevute tecniche redatte e rotazione dell’audit locale privato.",
+      "rationale": "Il delta r629 limita il controllo Git ai nomi dei file cambiati. I campioni di inventario e ricevute r628 riportano versioni, ruoli e impronte tecniche. Restano valide le prove di esclusione degli identificativi dai contatori e di rotazione dell’audit privato senza cookie o CSRF.",
+      "required": "Il registro privato può identificare l’attore. Limitare accessi e conservazione e riesaminare ogni nuovo destinatario o formato di esportazione.",
+      "evidence": [
+        "rust-server/src/monitoring.rs",
+        "rust-server/src/main.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "tests/test_confidential_artifacts.py",
+        "docs/SECURITY_DECISIONS.md"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "ABI v1, gruppi di processi Linux e moduli ELF x86_64 e aarch64 del laboratorio.",
+      "rationale": "Il supervisore conserva i limiti di 64 KiB per richiesta e ricevuta e blocca l’esito positivo se resta una pipe aperta. Ho confrontato le matrici dei run 52044417078 e 52044417002. Coincidono le impronte di tutti i 180 moduli Linux, con controlli ELF presenti in entrambe. Il lockfile locale riordinato contiene gli stessi 272 pacchetti, incluse le dipendenze. I test r629 vincolano i 18 comandi Cargo del workflow esaminato.",
+      "required": "Esclusi processi sganciati dal gruppo e I/O non interrompibile. Ispezionare il destinatario prima di riprovare un trasferimento incerto e ripetere i controlli sui moduli definitivi.",
+      "evidence": [
+        "rust/src/dynamic_task.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/operation_timeout.rs",
+        "rust/tests/dynamic_plugins.rs",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_signed_catalog_matrix.py"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Immagini di prova Debian 12 e 13 amd64 della r628, lettore privato age 1.4.0 e sorgenti di recupero invariati nella r629. Prove locali Dropbox e SAN simulato. Ruoli amministrativi Linux b-in e r-out per Cassandra, OpenSearch, InfluxDB e Gitea.",
+      "rationale": "Ho verificato le impronte dei sette file della RC r628 contro ZIP e inventario e quelle dei lettori Debian 12 e 13 contro il pacchetto age 1.4.0 verificato. Tutte le 16 coppie di lettura e scrittura risultano positive. I chroot r628 coprono il recupero ibrido e la r629 supera la prova nativa di compatibilità. Restano validi il rifiuto dei duplicati Dropbox e delle destinazioni SAN occupate e i quattro recuperi nativi circoscritti.",
+      "required": "Ripetere la CI sul commit r629 prima di ammetterne gli artefatti. Restano esclusi avvio Proxmox, aggiornamenti di ospiti esistenti, firma di distribuzione, tenant esterni e ruoli Preview.",
+      "evidence": [
+        "rust/src/dropbox_client.rs",
+        "rust/src/archive.rs",
+        "rust/plugins/san-common/fc_snapshot.rs",
+        "rust/plugins/fc/src/lib.rs",
+        "scripts/ci/native-provider-recovery.sh",
+        "scripts/ci/native-recovery-archive.py",
+        "scripts/ci/check-provider-expansion.py",
+        "docs/PROVIDER_EXPANSION_BACKLOG.json",
+        "docs/INTERNAL_QUALIFICATION.md",
+        ".github/workflows/lxc-templates-r221.yml",
+        "deploy/lxc/build-template.sh",
+        "deploy/lxc/setup-server.sh",
+        "deploy/lxc/server.env.example",
+        "deploy/lxc/test-template.sh",
+        "deploy/lxc/test-https.sh",
+        "deploy/lxc/test-recovery.sh",
+        "tests/test_lxc_private_age.py",
+        "scripts/ci/build-age-helper-deb-candidate.py",
+        "rust/src/age_runtime.rs",
+        "docs/LXC_TEMPLATES_R221.md"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

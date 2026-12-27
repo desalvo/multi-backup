@@ -4,18 +4,18 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [3acf955da5b148cd9ccd3b4e12fccc0fe231353a](https://github.com/desalvo/multi-backup/commit/3acf955da5b148cd9ccd3b4e12fccc0fe231353a).
+Baseline source commit: [2ff066bdfa0cf4229e739d47091324fce4943786](https://github.com/desalvo/multi-backup/commit/2ff066bdfa0cf4229e739d47091324fce4943786).
 
-r628 ships the upstream-verified age 1.4.0 helper in disposable Debian 12 and 13 images and tests classic and hybrid recovery. Review all 18 internal AI decisions for this source. 166 of 284 roles admitted within scope, 118 Preview, 0 of 90 production-qualified modules.
+r629 locks all production Cargo builds and tests. CI rejects tracked changes before evidence checks. Three internal AI reviewers cover 18 controls. 166/284 roles admitted within scope, 118 Preview, 0/90 production-qualified.
 
-r627 revalidated all 156 expansion roles, passed 497 Python cases and 322 core tests. Its LXC readers failed two of 16 age combinations. Do not use those images with hybrid keys. Check r628 full CI and the exact trial receipts before using new images. A trial never authorizes release.
+r628 trial 52044417078 attempt 1 passed 27/27 groups with seven verified assets and 16/16 age combinations. Production job 160933453625 changed Cargo.lock ordering and invalidated all reviews. Verify r629 on the exact CI run. A-03, A-05 and 270 operational receipts remain open.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
 ## Project records
 
 - [Internal review rules](docs/INTERNAL_QUALIFICATION.md) · [Risk owners and response](docs/SECURITY_DECISIONS.md)
-- [A](docs/agid-evidence/r628-a.json) · [B](docs/agid-evidence/r628-b.json) · [C and D](docs/agid-evidence/r628-c.json)
+- [A](docs/agid-evidence/r629-a.json) · [B](docs/agid-evidence/r629-b.json) · [C and D](docs/agid-evidence/r629-c.json)
 - [Four native readbacks](https://github.com/desalvo/multi-backup/actions/runs/52040080085) · [PG16 replication](https://github.com/desalvo/multi-backup/actions/runs/52038625186/job/160901872195)
 
 - [Verified unsigned r618 ZIP](https://github.com/desalvo/multi-backup/actions/runs/51959589852/artifacts/17937395043) · [Verification and digests](docs/RC_VERIFICATION_R619.md)

@@ -1,0 +1,139 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_a",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-27",
+  "source_sha256": "10213b8979c7672903f3898f9dddbe600cfee4eec6f15d5d9ae848ef65f5776d",
+  "references": {
+    "A": "bf2cc23aa58e82ea1574fa8e0a6712cbc4409dfb89661735f2b3abf434ba13b3"
+  },
+  "decisions": {
+    "A-01": {
+      "verdict": "APPROVE",
+      "scope": "Requisiti, responsabilità e criteri interni di accettazione per client, agenti, server, cluster, moduli e distribuzione della 0.1.0.",
+      "rationale": "Il piano assegna competenze, verifiche pratiche e responsabilità di accettazione per componente. La prova tecnica r628, esecuzione 52044417078 tentativo 1, conferma 166 ruoli ammessi e 118 Preview esclusi. La r629 conserva questi limiti e rafforza il controllo dei sorgenti. Superati i 18 test associati.",
+      "required": "Conservare nel registro privato gli esiti formativi individuali e ripetere le prove a ogni cambio di incarico o confine di fiducia. Il giudizio riguarda il piano di progetto.",
+      "evidence": [
+        "AGENTS.md",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "scripts/ci/technical-candidate.py",
+        "tests/test_release_qualification_r235.py",
+        "tests/test_agid_security.py",
+        "tests/test_technical_candidate.py"
+      ],
+      "sections": {
+        "6.1": 45,
+        "6.3": 50,
+        "6.10": 66
+      }
+    },
+    "A-02": {
+      "verdict": "APPROVE",
+      "scope": "Separazione fra sviluppo e sessioni di riesame IA, integrità e validità delle decisioni interne su questa impronta.",
+      "rationale": "Ho ricalcolato l’impronta della r629 in una sessione separata dallo sviluppo. Il confronto dei due lockfile conferma il solo riordino delle voci che modificava l’impronta. I 18 comandi Cargo diretti di build e test in ci.yml ora impongono --locked. Prima del controllo delle decisioni la CI confronta HEAD con GITHUB_SHA e verifica indice e file tracciati. Superati i 16 test associati e la regressione sul workflow.",
+      "required": "Confermare nella CI della r629 che il checkout rimanga invariato. Verificare provenienza dei verbali e protezione dei rami prima della pubblicazione. Ripetere il riesame se cambia il digest.",
+      "evidence": [
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/AGID_SECURE_DEVELOPMENT.md",
+        "docs/AGID_SECTION_PAGES.json",
+        "scripts/ci/check-agid-security.py",
+        "scripts/ci/agid-review-index.py",
+        "tests/test_agid_review_index.py",
+        "tests/test_agid_security.py",
+        "tests/test_review_history.py",
+        "tests/test_assurance_cycle.py",
+        ".github/workflows/ci.yml"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-03": {
+      "verdict": "WITHHOLD",
+      "scope": "Copertura delle verifiche statiche, dinamiche e specialistiche di sicurezza e delle regressioni di recupero.",
+      "rationale": "Superate le cinque regressioni della famiglia. Per la r628 le impronte dei lettori privati estratti dalle due immagini Debian corrispondono alla ricevuta del pacchetto verificato. Tutte le 16 combinazioni di lettura isolata hanno esito positivo. Il collaudo in chroot e le prove dei soli lettori hanno un perimetro circoscritto. Manca ancora la copertura specialistica dei componenti distribuiti.",
+      "required": "Documentare separatamente le prove sui servizi avviati e le verifiche dinamiche e specialistiche per componente, con limiti, correzioni e riscontri sulla revisione esatta.",
+      "evidence": [
+        "docs/AGID_SECURE_DEVELOPMENT.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        ".github/workflows/security-scan-reusable.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "scripts/ci/provider-recovery.py",
+        "tests/test_bandit_audit_summary.py",
+        "tests/test_rc_security_r214.py"
+      ],
+      "sections": {
+        "4.3": 14,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-04": {
+      "verdict": "APPROVE",
+      "scope": "Gestione interna degli avvisi, della divulgazione riservata e della fine del supporto per il solo ramo di prova 0.1.0.",
+      "rationale": "Confermate le regole del ramo di prova per segnalazione privata, riesame settimanale e prima del rilascio, blocco e ritiro. Entrambi i manifest conservano la stessa fascia di Pillow. Le 18 regressioni coprono scadenza, nuova versione e ulteriori avvisi. La decisione riguarda la gestione della deroga e lascia sospeso l’uso in produzione.",
+      "required": "Riesaminare MB-58 entro il 30 dicembre 2026. La deroga scade il 6 gennaio 2027 alle 00 UTC e resta esclusa dalla produzione. Prima della stabile correggere il rischio, verificare entrambi i manifest e definire il periodo di supporto.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "docs/SECURITY.md",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "requirements.txt",
+        "requirements-docs.txt",
+        "scripts/ci/audit-python.sh",
+        "scripts/ci/summarize-pip-audit.py",
+        "tests/test_pip_audit_summary.py",
+        "tests/test_security_audit_summary.py",
+        ".github/workflows/weekly-security.yml"
+      ],
+      "sections": {
+        "6.2": 46,
+        "6.8": 63
+      }
+    },
+    "A-05": {
+      "verdict": "WITHHOLD",
+      "scope": "Tracciabilità degli input di compilazione, distinta dei componenti effettivi e provenienza degli artefatti.",
+      "rationale": "Ho verificato i sette artefatti del tentativo 1 della r628 sul checkout corrispondente. La distinta CycloneDX della prova copre 76 file selezionati e 306 pacchetti installati nelle immagini Debian. Le impronte dei 180 moduli per architettura coincidono fra le due build di prova. Superati i 23 test associati alla r629. Restano aperte la riconciliazione delle dipendenze effettive e delle licenze per piattaforma e la provenienza delle build di rilascio.",
+      "required": "Completare le distinte dei pacchetti e delle immagini rilasciabili con dipendenze dinamiche, livelli OCI, licenze e riscontri sui binari distribuiti. Verificare firme autorizzate e ricevute di provenienza per piattaforma e revisione.",
+      "evidence": [
+        "scripts/ci/locked-component-inventory.py",
+        "scripts/ci/python-wheel-inventory.py",
+        "scripts/ci/stage-macos-helpers.py",
+        "scripts/ci/verify-technical-rc.py",
+        "scripts/ci/check-provider-expansion.py",
+        "scripts/ci/native-provider-recovery.sh",
+        ".github/workflows/provider-native-recovery.yml",
+        ".github/workflows/ci.yml",
+        "tests/test_verify_technical_rc.py",
+        "tests/test_platform_artifacts_r217.py",
+        "tests/test_locked_component_inventory.py",
+        ".github/workflows/build-rust-release.yml",
+        ".github/workflows/rc-publish-r175.yml",
+        ".github/workflows/publish-r218-photo-documentation.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/tape-vtl-live-r231.yml",
+        ".github/workflows/lxc-templates-r221.yml",
+        "deploy/lxc/build-template.sh",
+        "deploy/lxc/setup-server.sh",
+        "deploy/lxc/server.env.example",
+        "deploy/lxc/test-template.sh",
+        "deploy/lxc/test-https.sh",
+        "deploy/lxc/test-recovery.sh",
+        "tests/test_lxc_private_age.py",
+        "scripts/ci/build-age-helper-deb-candidate.py",
+        "docs/LXC_TEMPLATES_R221.md"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.5": 55,
+        "6.6": 57
+      }
+    }
+  }
+}

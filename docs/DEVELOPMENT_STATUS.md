@@ -1,3 +1,11 @@
+## r629 · Preserve reviewed sources / Conservazione dei sorgenti esaminati
+
+r629 locks all production Cargo builds and tests. CI rejects tracked changes before evidence checks. Three internal AI reviewers cover 18 controls. 166/284 roles admitted within scope, 118 Preview, 0/90 production-qualified.
+
+r628 trial 52044417078 attempt 1 passed 27/27 groups with seven verified assets and 16/16 age combinations. Production job 160933453625 changed Cargo.lock ordering and invalidated all reviews. Verify r629 on the exact CI run. A-03, A-05 and 270 operational receipts remain open.
+
+La RC tecnica r628 ha superato le verifiche di ripristino. Il riordino del lockfile durante i test cambiava il digest dei sorgenti a parità di dipendenze. La r629 vincola le build e i test al lockfile esaminato e verifica il checkout prima delle decisioni IA. Restano necessari i riscontri operativi.
+
 ## r628 · Hybrid recovery on Debian / Recupero ibrido su Debian
 
 r628 ships the upstream-verified age 1.4.0 helper in disposable Debian 12 and 13 images and tests classic and hybrid recovery. Review all 18 internal AI decisions for this source. 166 of 284 roles admitted within scope, 118 Preview, 0 of 90 production-qualified modules.

@@ -47,3 +47,18 @@ class LockedInventoryTests(unittest.TestCase):
                     self.assertRegex(action, r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$", path)
         self.assertIn(".github/workflows/tape-vtl-live-r231.yml", visited)
         self.assertIn(".github/workflows/cluster-vault-native.yml", visited)
+
+    def test_production_builds_preserve_reviewed_source(self):
+        import re
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+        commands = [line.split() for line in workflow.splitlines()
+                    if re.match(r"^\s*cargo (?:build|test) ", line)]
+        self.assertGreaterEqual(len(commands), 18)
+        for command in commands:
+            self.assertIn("--locked", command)
+        step = workflow.split("name: Mandatory AgID secure development evidence gate", 1)[1]
+        checks = step.split("python3 scripts/ci/check-agid-security.py --require-complete", 1)
+        self.assertEqual(len(checks), 2)
+        self.assertIn('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"', checks[0])
+        self.assertIn("git diff --exit-code --name-only HEAD --", checks[0])
+        self.assertIn("git diff --cached --exit-code --name-only HEAD --", checks[0])
