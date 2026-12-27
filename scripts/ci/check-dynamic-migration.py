@@ -98,7 +98,10 @@ def qualification_report(actual, statuses, source):
         name = provider["id"]
         ready = sorted(k for k in provider["roles"] if statuses[name][k] in {"ready", "ready_scoped"})
         rows.append(dict(id=name, covered=ready, preview=sorted(set(provider["roles"]) - set(ready)),
-                         missing=[k for k in RECEIPTS if not provider.get(k)],
+                         missing=[k for k in RECEIPTS if not isinstance(provider.get(k), dict)
+                                  or provider[k].get("production_qualified") is not True
+                                  or provider[k].get("scope") != "production"
+                                  or provider[k].get("source_sha256") != source],
                          qualified=provider["migration"] == "dynamic_qualified"))
     return dict(schema=1, source_sha256=source, providers=rows,
                 covered=sum(len(r["covered"]) for r in rows), preview=sum(len(r["preview"]) for r in rows),

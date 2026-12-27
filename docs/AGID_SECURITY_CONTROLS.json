@@ -654,7 +654,8 @@
         "rust-server/src/main.rs",
         "rust-server/src/cluster.rs",
         "rust-server/src/live_pg_acceptance.rs",
-        "docs/SERVER_TRIAL_R614.md"
+        "docs/SERVER_TRIAL_R614.md",
+        "docs/INTERNAL_QUALIFICATION.md"
       ],
       "review": null
     },
@@ -983,7 +984,8 @@
         ".github/workflows/provider-native-recovery.yml",
         "scripts/ci/native-provider-recovery.sh",
         "scripts/ci/native-recovery-archive.py",
-        "tests/test_native_recovery_archive.py"
+        "tests/test_native_recovery_archive.py",
+        "scripts/ci/windows-unix.ps1"
       ],
       "review": null
     },
@@ -1073,7 +1075,8 @@
         "rust-server/src/main.rs",
         "rust-server/src/cluster.rs",
         "rust-server/src/live_pg_acceptance.rs",
-        "docs/SERVER_TRIAL_R614.md"
+        "docs/SERVER_TRIAL_R614.md",
+        "docs/INTERNAL_QUALIFICATION.md"
       ],
       "review": null
     },
@@ -1167,7 +1170,9 @@
         "docs/AGID_AUTOMATION.json",
         "scripts/ci/cephfs-kind-real-r182.sh",
         "rust/src/dynamic_plugins.rs",
-        "rust/src/operation_timeout.rs"
+        "rust/src/operation_timeout.rs",
+        "tests/test_signed_catalog_matrix.py",
+        "docs/INTERNAL_QUALIFICATION.md"
       ],
       "review": null
     },

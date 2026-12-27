@@ -55,6 +55,10 @@ def git_fixture(source, target):
                     output.write(archive.read(entry))
     if not (target / 'HEAD').is_file():
         raise ValueError('No fixture repository')
+    # A bare clone can store every head in packed-refs. Empty directories
+    # are absent from this allowlisted extraction but required by Git.
+    if (target / 'packed-refs').is_file():
+        (target / 'refs/heads').mkdir(parents=True, exist_ok=True)
 
 
 if __name__ == '__main__':

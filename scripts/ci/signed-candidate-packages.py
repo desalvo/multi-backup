@@ -35,6 +35,7 @@ def scheduler_roles(name, roles):
 def approval_roles(name, roles):
     return list(roles) + [r + "-isolated" for r in local_roles(name, roles)]
 CHECKS = [
+    "elf_full_relro_nx_stack_and_wx",
     "offline_catalog_matches_installed_and_signed_package",
     "wrong_sequence_and_wrong_catalog_pin_denied",
     "revoked_package_and_changed_envelope_denied",
@@ -62,6 +63,19 @@ SHA = re.compile(r"[0-9a-f]{40}")
 def require(condition, message):
     if not condition:
         raise RuntimeError(message)
+
+
+def verify_elf(report):
+    """GNU readelf -W -l -d. Require a shared object, full RELRO, NX stack and W^X."""
+    lines = report.splitlines()
+    segments = [s.split() for s in lines if s.lstrip().startswith(("LOAD ", "GNU_STACK ", "GNU_RELRO "))]
+    stacks = [s for s in segments if s[0] == "GNU_STACK"]
+    loads = [s for s in segments if s[0] == "LOAD"]
+    require("Elf file type is DYN" in report and "BIND_NOW" in report and
+            any(s[0] == "GNU_RELRO" for s in segments), "Missing ELF binding protection")
+    require(len(stacks) == 1 and stacks[0][6:-1] == ["RW"], "Missing or executable stack")
+    require(loads and all(len(s) >= 8 and not {"W", "E"} <= set("".join(s[6:-1])) for s in loads),
+            "Missing or writable executable load segment")
 
 
 def digest(path):
@@ -518,6 +532,7 @@ def candidate(name, roles, arch, base, cli, host, scheduler, key, pub):
     binary = folder / "plugin.so"
     lib = ROOT / "rust/target/release" / f"libmulti_backup_plugin_{name.replace('-', '_')}.so"
     require(lib.is_file() and not lib.is_symlink(), f"Missing actual module {name}")
+    verify_elf(run(["env", "LC_ALL=C", "readelf", "-W", "-l", "-d", lib]).decode("utf-8"))
     shutil.copyfile(lib, binary)
     binary.chmod(0o600)
     sha = digest(binary)

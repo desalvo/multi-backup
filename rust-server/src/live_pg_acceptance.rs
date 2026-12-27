@@ -943,3 +943,91 @@ fn real_pg_session_limit_expiry_and_concurrent_admission() {
     db.delete_session(&fresh).unwrap();
     assert!(db.get_session(&fresh).unwrap().is_none());
 }
+
+/// Two distinct HTTP listeners and state objects, sharing only the PostgreSQL
+/// session authority. The loopback client disables proxies and redirects.
+#[test]
+#[ignore = "requires disposable genuine PostgreSQL 16"]
+fn real_pg_http_replica_logout_rotation_and_stale_cache() {
+    use crate::{security::SecurityPolicy, AppConfig, AppState};
+    use axum::{http::StatusCode, routing::{get, post}, Router};
+    use std::{collections::HashMap, fs, sync::{Arc, Mutex}, time::{Duration, Instant}};
+    let db = live_pg_ci_fixture();
+    let temp = tempfile::tempdir().unwrap();
+    let token = crate::random_token();
+    let csrf = crate::random_token();
+    let user = "ciadmin";
+    let origin = "http://127.0.0.1:8080";
+    assert!(db.put_session(&token, user, &csrf).unwrap());
+    let replica = |id: &str| {
+        let root = temp.path().join(id);
+        fs::create_dir(&root).unwrap();
+        let mut sessions = HashMap::new();
+        // Leave an apparently valid local session behind on both replicas.
+        sessions.insert(token.clone(), crate::Session {
+            user: user.into(), csrf: csrf.clone(), until: Instant::now()+Duration::from_secs(60),
+        });
+        AppState(Arc::new(AppConfig{
+            name: user.into(), password_hash: String::new(), origin: origin.into(),
+            security: SecurityPolicy::from_env(origin).unwrap(),
+            cloud_config: None, cloud_write_enabled: false, cloud_delete_enabled: false,
+            cloud_recovery_enabled: false, expected_storage_id: None, identity: None,
+            immutable_vault_root: None, s3_vault_config: None, exports: root.join("exports"),
+            audit: root.join("audit.log"), root, smtp: None, dav: None, ldap: None, oidc: None,
+            pending_oidc: Mutex::new(HashMap::new()), sessions: Mutex::new(sessions),
+            failed_logins: Mutex::new(HashMap::new()), last_smtp_test: Mutex::new(None),
+            cluster: Some(db.clone()), agent_proxy_key: None,
+        }))
+    };
+    let a = replica("one");
+    let b = replica("two");
+    let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+    runtime.block_on(async {
+        let mut urls = Vec::new();
+        let mut servers = Vec::new();
+        for state in [a.clone(), b.clone()] {
+            let router = Router::new().route("/capabilities", get(crate::plugin_catalog))
+                .route("/logout", post(crate::logout)).with_state(state);
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            urls.push(format!("http://{}", listener.local_addr().unwrap()));
+            servers.push(tokio::spawn(async move { axum::serve(listener, router).await.unwrap() }));
+        }
+        let client = reqwest::Client::builder().no_proxy().redirect(reqwest::redirect::Policy::none())
+            .timeout(Duration::from_secs(10)).build().unwrap();
+        let cookie = format!("mb_session={token}");
+        let access = |i: usize| client.get(format!("{}/capabilities", urls[i])).header("cookie", &cookie);
+        let logout = |site: &str, proof: &str| client.post(format!("{}/logout", urls[0]))
+            .header("origin", site).header("x-csrf-token", proof).header("cookie", &cookie);
+        for i in 0..2 {
+            assert_eq!(access(i).send().await.unwrap().status(), StatusCode::OK);
+        }
+        for denied in [logout("https://other.invalid", &csrf), logout(origin, "wrong")] {
+            assert_eq!(denied.send().await.unwrap().status(), StatusCode::FORBIDDEN);
+            assert_eq!(access(1).send().await.unwrap().status(), StatusCode::OK);
+        }
+        let out = logout(origin, &csrf).send().await.unwrap();
+        assert_eq!(out.status(), StatusCode::SEE_OTHER);
+        assert!(out.headers()["set-cookie"].to_str().unwrap().contains("Max-Age=0"));
+        for i in 0..2 {
+            assert_eq!(access(i).send().await.unwrap().status(), StatusCode::UNAUTHORIZED);
+        }
+        assert_eq!(logout(origin, &csrf).send().await.unwrap().status(), StatusCode::FORBIDDEN);
+        for server in servers { server.abort(); }
+    });
+    assert!(b.0.sessions.lock().unwrap().contains_key(&token));
+    assert!(db.get_session(&token).unwrap().is_none());
+    let previous = a.0.root.join("rotated.log");
+    fs::rename(&a.0.audit, &previous).unwrap();
+    crate::audit(&a.0, "rotation");
+    for (path, expected) in [(&previous, "logout"), (&a.0.audit, "rotation")] {
+        let text = fs::read_to_string(path).unwrap();
+        assert!(!text.contains(&csrf) && !text.contains(&token));
+        let row: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(row["event"], expected);
+        assert_eq!(row.as_object().unwrap().len(), 3);
+        #[cfg(unix)] {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(fs::metadata(path).unwrap().permissions().mode() & 0o077, 0);
+        }
+    }
+}

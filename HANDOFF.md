@@ -4,11 +4,11 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [72328ddc2adce4f1a080e24814276bc23f2a7322](https://github.com/desalvo/multi-backup/commit/72328ddc2adce4f1a080e24814276bc23f2a7322).
+Baseline source commit: [c2f7a7554421a6afbc0491f65a88bd359de802b9](https://github.com/desalvo/multi-backup/commit/c2f7a7554421a6afbc0491f65a88bd359de802b9).
 
-r622 binds separate internal AI reviews to the exact source, annex, scope and evidence. The migration checker verifies committed receipts, role checks and module digests. A Helm profile isolates offline readers. The HA job exercises PostgreSQL replay and replacement.
+r623 adds a cross-replica HTTP session revocation and audit rotation test, controlled NTFS interruption checks and shared-library build protection checks. Count only structured evidence in the production receipt inventory. Recreate missing refs directories for Gitea dumps with packed Git references.
 
-The r621 hosted InfluxDB and OpenSearch jobs passed. Cassandra exited during startup and Gitea lacked a temporary directory. Repeat all four on the corrected harness. No change to production status.
+r622 hosted AgID checks and the PostgreSQL 16 quorum, stopped replay and replacement lab passed. Source-matched promotion awaits all native readback results. The unsigned r618 historical trial is unchanged.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 

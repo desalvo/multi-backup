@@ -1,3 +1,11 @@
+## r623 · Revocation and interruptions / Revoca e interruzioni
+
+r623 adds a cross-replica HTTP session revocation and audit rotation test, controlled NTFS interruption checks and shared-library build protection checks. Count only structured evidence in the production receipt inventory. Recreate missing refs directories for Gitea dumps with packed Git references.
+
+r622 hosted AgID checks and the PostgreSQL 16 quorum, stopped replay and replacement lab passed. Source-matched promotion awaits all native readback results. The unsigned r618 historical trial is unchanged.
+
+Il job PostgreSQL 16 ha superato le prove di quorum e sostituzione. Per Gitea è stato riprodotto localmente il caso delle referenze Git compattate. Verificare nuovamente tutti i percorsi nativi e i controlli Windows e Linux. Nessuna promozione produttiva.
+
 ## r622 · Review decisions and recovery / Giudizi e ripristino
 
 r622 binds separate internal AI reviews to the exact source, annex, scope and evidence. The migration checker verifies committed receipts, role checks and module digests. A Helm profile isolates offline readers. The HA job exercises PostgreSQL replay and replacement.

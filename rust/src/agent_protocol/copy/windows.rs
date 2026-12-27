@@ -448,6 +448,10 @@ impl Pinned {
 /// A retained upload has already consumed a sequence. Missing or damaged state
 /// is never a first-use identity. A failed request may consume a number.
 pub fn reserve_sequence(path: &Path) -> Result<u64> {
+    reserve_sequence_checked(path, |_| Ok(()))
+}
+
+fn reserve_sequence_checked(path: &Path, checkpoint: impl Fn(bool) -> Result<()>) -> Result<u64> {
     use std::io::Write;
     let lock = Pinned::lock(&path.with_extension("lock"))?;
     let old = Pinned::input(path)?;
@@ -484,7 +488,9 @@ pub fn reserve_sequence(path: &Path) -> Result<u64> {
     // same-directory replacement. Release only the two deny-delete handles.
     drop(pending);
     drop(old);
+    checkpoint(false)?;
     stage.persist(path).map_err(|_| DENIED)?;
+    checkpoint(true)?;
     let committed = Pinned::input(path)?;
     if committed.guard.original.id != staged.id || committed.sequence()? != next {
         return Err(DENIED);
@@ -496,6 +502,30 @@ pub fn reserve_sequence(path: &Path) -> Result<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    #[ignore = "requires disposable owner-only NTFS staging directory"]
+    fn interruption_at_sequence_replacement() {
+        let root = std::env::var_os("MB_WINDOWS_CASE").unwrap();
+        let root = Path::new(&root);
+        assert_eq!(root.file_name().unwrap(), "sequence_interrupt");
+        let path = root.join("sequence");
+        let check = |value| {
+            assert_eq!(Pinned::input(&path).unwrap().sequence().unwrap(), value);
+            assert_eq!(fs::read(root.join("retained.age")).unwrap(), b"retain");
+            assert_eq!(fs::read_dir(root).unwrap().count(), 3);
+        };
+        check(41);
+        for (after, expected) in [(false, 41), (true, 42)] {
+            let result = reserve_sequence_checked(&path, |committed| {
+                if committed == after { Err("controlled interruption") } else { Ok(()) }
+            });
+            assert_eq!(result, Err("controlled interruption"));
+            check(expected);
+        }
+        assert_eq!(reserve_sequence(&path).unwrap(), 43);
+        check(43);
+    }
+
     #[test]
     fn win32_records_match_native_layout() {
         assert_eq!(size_of::<FileInfo>(), 52);

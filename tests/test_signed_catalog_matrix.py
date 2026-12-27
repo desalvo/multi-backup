@@ -67,3 +67,19 @@ class LifecycleEvidence(unittest.TestCase):
             rows = [{**self.rows[0], key:self.rows[1][key]}, *self.rows[1:]]
             with self.subTest(key=key), self.assertRaisesRegex(RuntimeError, "reused"):
                 matrix.validate_lifecycle(rows)
+
+
+class ElfPolicy(unittest.TestCase):
+    def test_require_build_protections(self):
+        report = """Elf file type is DYN
+  GNU_STACK 0 0 0 0 0 RW 0
+  GNU_RELRO 0 0 0 1 1 R 1
+  LOAD 0 0 0 1 1 R E 1
+  LOAD 0 0 0 1 1 RW 1
+  0x1e (FLAGS) BIND_NOW
+"""
+        matrix.verify_elf(report)
+        for original, replacement in [("GNU_RELRO", "other"), ("BIND_NOW", "none"),
+                                      ("GNU_STACK", "other"), ("R E", "RWE"), ("RW", "RWE")]:
+            with self.subTest(original=original), self.assertRaises(RuntimeError):
+                matrix.verify_elf(report.replace(original, replacement))

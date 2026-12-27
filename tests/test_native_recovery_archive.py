@@ -41,3 +41,25 @@ class Recovery(unittest.TestCase):
             else:
                 helper['git_fixture'](path, out)
                 self.assertEqual(list(out.iterdir()), [out / 'HEAD'])
+
+    def test_packed_only_heads_survive_native_git_readback(self):
+        import subprocess
+        source = self.root / 'work'
+        def git(*args):
+            return subprocess.check_output(['git', '-c', 'user.email=ci@example.invalid',
+                                            '-c', 'user.name=CI', '-c', 'commit.gpgsign=false',
+                                            *args], cwd=self.root)
+        git('init', '-q', '-b', 'main', 'work')
+        (source / 'marker').write_text('retained')
+        git('-C', 'work', 'add', 'marker')
+        git('-C', 'work', 'commit', '-qm', 'Fixture')
+        git('clone', '--quiet', '--bare', 'work', 'bare')
+        git('--git-dir=bare', 'pack-refs', '--all')
+        path = self.root / 'native.zip'
+        with zipfile.ZipFile(path, 'w') as archive:
+            for file in (self.root / 'bare').rglob('*'):
+                if file.is_file():
+                    archive.write(file, 'repos/demo/proof.git/' + file.relative_to(self.root/'bare').as_posix())
+        helper['git_fixture'](path, self.root/'readback')
+        git('--git-dir=readback', 'fsck', '--full')
+        self.assertEqual(git('--git-dir=readback', 'show', 'HEAD:marker'), b'retained')
