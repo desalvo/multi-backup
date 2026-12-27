@@ -261,7 +261,8 @@
       "checks": [
         "server:security::tests::public_origin_never_silently_disables_the_private_gateway",
         "server:security::tests::hardened_mode_requires_two_independent_nonmissing_secrets",
-        "server:security::tests::copy_check_requires_single_trusted_https_proxy_headers"
+        "server:security::tests::copy_check_requires_single_trusted_https_proxy_headers",
+        "py:replica_network"
       ]
     },
     "C-03": {

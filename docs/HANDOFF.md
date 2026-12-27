@@ -2429,3 +2429,11 @@ r625 moves eight Linux administrator roles to scoped readiness after four verifi
 Native recovery run 52040080085 exercised Cassandra, InfluxDB, OpenSearch and Gitea. On r623, Windows interruption, cross-replica logout and 180 Linux packages passed with disposable keys. Local AgID regressions covered 195 tests. Verify the integrated and production runs on this commit before relying on any new candidate. Production requires all control decisions and 270 operational receipts, including authorized package signatures. No publication or deployment.
 
 Il ciclo aggiunge otto ruoli di laboratorio, limitati a operazioni amministrative Linux x86_64 su archivi quiescenti. Le tre sessioni IA valutano separatamente i 18 controlli. Le motivazioni e le prove mancanti sono in docs/agid-evidence. Consultare lo stato effettivo con il validatore e controllare i job sullo stesso commit. La RC storica r618 mantiene la propria politica. Nessuna autorizzazione di rilascio.
+
+## r626 · Network isolation for replicas / Isolamento delle repliche
+
+r626 adds a two-replica ingress and egress policy with an isolated gateway, catalogue and system DNS. Verify seven denied paths against the working baseline on disposable workers. The real application lab now applies the same policy.
+
+r625 recorded all 18 internal AI decisions, with 15 approved within scope and A-03, A-05 and C-02 withheld. These decisions are historical on a changed source. Reassess after the traffic lab. Production remains blocked.
+
+Le repliche possono raggiungere soltanto il catalogo e il DNS. La prova verifica anche il rifiuto fra repliche e da un namespace con etichette identiche. Il riesame r625 resta storico dopo una modifica del sorgente.

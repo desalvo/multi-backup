@@ -1,0 +1,30 @@
+name: Isolated replica traffic
+on:
+  push:
+    branches: [feature/r423-independent-virtual-storage]
+    paths:
+      - .github/workflows/replica-network.yml
+      - deploy/replica-network.yaml
+      - scripts/ci/replica-network.sh
+      - tests/kubernetes/ci-cluster.yaml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  traffic:
+    if: github.ref == 'refs/heads/feature/r423-independent-virtual-storage'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify the isolated cluster tool
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 4 -o "$RUNNER_TEMP/kind" https://kind.sigs.k8s.io/dl/v0.27.0/kind-linux-amd64
+          curl -fsSL --retry 4 -o "$RUNNER_TEMP/kind.sha256" https://github.com/kubernetes-sigs/kind/releases/download/v0.27.0/kind-linux-amd64.sha256sum
+          echo "$(awk 'NR==1 {print $1}' "$RUNNER_TEMP/kind.sha256")  $RUNNER_TEMP/kind" | sha256sum -c -
+          chmod 0755 "$RUNNER_TEMP/kind"
+      - name: Verify real TCP flows with two replicas and separate gateway namespace
+        run: bash scripts/ci/replica-network.sh

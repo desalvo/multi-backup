@@ -1,3 +1,11 @@
+## r626 · Network isolation for replicas / Isolamento delle repliche
+
+r626 adds a two-replica ingress and egress policy with an isolated gateway, catalogue and system DNS. Verify seven denied paths against the working baseline on disposable workers. The real application lab now applies the same policy.
+
+r625 recorded all 18 internal AI decisions, with 15 approved within scope and A-03, A-05 and C-02 withheld. These decisions are historical on a changed source. Reassess after the traffic lab. Production remains blocked.
+
+Le repliche possono raggiungere soltanto il catalogo e il DNS. La prova verifica anche il rifiuto fra repliche e da un namespace con etichette identiche. Il riesame r625 resta storico dopo una modifica del sorgente.
+
 ## r625 · Verified readback and AI review / Rilettura verificata e revisione IA
 
 r625 moves eight Linux administrator roles to scoped readiness after four verified native exports and readbacks on r624. The unsigned lab policy covers 166 roles and excludes 118 Preview roles. All 90 independent modules remain candidates. Use the exact-source AI decisions for internal security review.

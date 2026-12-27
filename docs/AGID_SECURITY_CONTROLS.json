@@ -1582,7 +1582,12 @@
         ".github/workflows/agent-cluster-live-pg.yml",
         "scripts/ci/test-isolated-reader.py",
         ".github/workflows/agid-evidence-contract.yml",
-        "deploy/helm/multi-backup/templates/networkpolicy.yaml"
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "deploy/replica-network.yaml",
+        "scripts/ci/replica-network.sh",
+        ".github/workflows/replica-network.yml",
+        "tests/kubernetes/test-kind-cluster.sh",
+        "tests/test_replica_network.py"
       ],
       "review": {
         "date": "2026-12-27",
@@ -1645,7 +1650,12 @@
         "scripts/ci/cluster-service-live-r251.sh",
         "docs/SECURITY_DECISIONS.md",
         "rust-server/src/live_pg_acceptance.rs",
-        ".github/workflows/agent-cluster-live-pg.yml"
+        ".github/workflows/agent-cluster-live-pg.yml",
+        "deploy/replica-network.yaml",
+        "scripts/ci/replica-network.sh",
+        ".github/workflows/replica-network.yml",
+        "tests/kubernetes/test-kind-cluster.sh",
+        "tests/test_replica_network.py"
       ],
       "review": {
         "date": "2026-12-27",

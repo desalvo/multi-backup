@@ -45,3 +45,13 @@ The four native readbacks leave 118 Preview roles on 35 providers. GitHub and PB
 | github | 1 | Verify restore output in a fresh authorized repository, comparing refs and preserving existing content. |
 
 Restano 118 ruoli Preview su 35 moduli. Per i servizi cloud verificare versione, autorizzazioni, revoca e duplicati. Per i file system provare identità del backend, interruzione e ripristino in isolamento. Per virtualizzazione e applicazioni occorre rileggere i dati con gli strumenti nativi e verificare i metadati applicabili. Per GitHub e PBS resta la sola uscita di ripristino. Ricalcolare il dettaglio per ruolo dal rapporto dopo ogni modifica. Anche un ruolo ammesso alle prove richiede le tre ricevute del proprio modulo prima della qualifica produttiva.
+
+## Replicated service / Servizio replicato
+
+The lab's two API replicas share the TLS-protected PostgreSQL catalogue. Apply deploy/replica-network.yaml in the dedicated application namespace before starting workloads. Only the mb-ci-gateway pods in mb-ci-edge can initiate TCP 8080 to either API. Replicas have no direct connection to each other. They reach the catalogue on TCP 5432 in their own namespace and kube-dns in kube-system on port 53. Catalogue pods cannot initiate connections. Reserve label assignment and namespace administration to trusted operators. Verify every additional policy, DNS topology, node access and port forwarding separately.
+
+The isolated traffic job checks the allowed and forbidden flows before and after applying the policy with labelled test listeners on different workers. A timeout counts only after a working baseline. A failed command or an unavailable listener is insufficient. The application lab separately exercises real login, database access and pod replacement.
+
+Nel laboratorio due repliche condividono il catalogo PostgreSQL protetto da TLS. Solo i pod del gateway indicato nel namespace mb-ci-edge possono iniziare una connessione TCP 8080. Le repliche non comunicano direttamente. Le uscite sono limitate al catalogo nello stesso namespace sulla TCP 5432 e al DNS di sistema sulla porta 53. Il catalogo non avvia connessioni. Riservare agli operatori fidati l’assegnazione delle etichette e l’amministrazione dei namespace. Verificare anche le altre policy, il DNS, gli accessi dai nodi e gli inoltri di porta.
+
+La prova di rete verifica i collegamenti prima e dopo l’applicazione delle regole. Il laboratorio applicativo verifica separatamente il login, il catalogo e la sostituzione del pod. Entrambi usano infrastruttura monouso.

@@ -18,6 +18,7 @@ cleanup() {
 trap cleanup EXIT
 chmod 0700 "$TMP"
 kubectl create namespace "$NS"
+kubectl -n "$NS" apply -f "$ROOT/deploy/replica-network.yaml"
 # Ephemeral private CA + SAN-authenticated DB server certificate; no CI secrets.
 openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 2 \
   -subj /CN=mb-kind-ci-root -keyout "$TMP/ca.key" -out "$TMP/ca.crt" >/dev/null 2>&1

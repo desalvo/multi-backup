@@ -1,0 +1,42 @@
+# Namespaced overlay for the two-replica laboratory. Apply in multi-backup-ci.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mb-replicas
+spec:
+  podSelector:
+    matchLabels: {app: mb-ci-server}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: mb-ci-edge}
+          podSelector:
+            matchLabels: {app: mb-ci-gateway}
+      ports: [{protocol: TCP, port: 8080}]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: {app: mb-ci-postgres}
+      ports: [{protocol: TCP, port: 5432}]
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mb-catalogue
+spec:
+  podSelector:
+    matchLabels: {app: mb-ci-postgres}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app: mb-ci-server}
+      ports: [{protocol: TCP, port: 5432}]
+  egress: []
