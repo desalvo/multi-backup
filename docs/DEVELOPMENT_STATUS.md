@@ -1,3 +1,11 @@
+## r632 · Pinned Windows Git LFS / Git LFS verificato su Windows
+
+r632 validates the official Windows Git LFS 3.8.1 archive before extraction, binds the asset identity to the trial inventory and checks the executable at staging and installation. The r631 permission, inventory, GitHub and PVE/PBS checks remain mandatory.
+
+r631 Windows job 161215057022 stopped on a missing Git installation path. Job 161214871706 passed the public GitHub read and disconnected restore. Repeat the entire trial on this commit. Laboratory scope is 166/284 roles, 118 Preview, 0/90 production modules and 270 missing receipts. Internal A-03 and A-05 require further evidence.
+
+Il runner Windows della r631 non aveva il percorso atteso. La r632 usa lo ZIP ufficiale di Git LFS con dimensione e impronta bloccate. Rifiuta un archivio diverso, programmi multipli e modifiche dell’identità della release. Restano necessari Git e il runtime Visual C++ x64. Ripetere tutti i collaudi sullo stesso commit. Nessuna autorizzazione alla pubblicazione.
+
 ## r631 · Recovered permissions and runtime inventories / Permessi ripristinati e inventari
 
 r631 checks permissions and revocation after encrypted recovery of all 90 module packages, reconciles platform and runtime inventories and updates GitHub and PVE/PBS trials. Production evidence is validated per module and role. No field actions or distribution signatures are authorized.

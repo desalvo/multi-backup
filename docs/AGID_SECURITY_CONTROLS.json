@@ -65,10 +65,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r631-a.json",
-        "record_sha256": "a53347b35fad716799536f2f7ce981add5cd56fae11bfcafa4c5ca082ecd0290",
-        "rationale": "Per ogni ruolo di manutenzione il piano indica il confine da proteggere, la prova pratica e quando ripeterla. Ho confrontato la gestione delle copie, la revoca fra repliche e il controllo del modulo ripristinato con le condizioni di accettazione. I 18 test associati sono passati. La politica conserva 92 ruoli pronti e 74 a perimetro limitato, esclude 118 ruoli Preview e riserva la pubblicazione al titolare.",
-        "source_sha256": "ae11aa5068154f51e7106786fd2f57a9d583676db332cdb1b792f5ef30fe60e9"
+        "record": "docs/agid-evidence/r632-a.json",
+        "record_sha256": "dfa7f60e35c1f39682d55c5f2ef338fc3ccc189421082ce7a8d19e7d1eca6e47",
+        "rationale": "Il piano assegna al responsabile della build la verifica dell’origine dei componenti e dei file installati. La mancata preparazione del pacchetto Windows nella r631 impone di ripetere il collaudo. Il cambio di sorgente di Git LFS conserva i criteri di rifiuto e le responsabilità per client, agenti, server, cluster e moduli. Ho rieseguito i 18 test associati. Restano ammessi in laboratorio 166 ruoli su 284, con 118 ruoli Preview esclusi.",
+        "source_sha256": "57f3244c26940abf89fc74cc8537c22b0f7087f40a7b8417dbb3425718eb0d80"
       }
     },
     {
@@ -188,10 +188,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r631-a.json",
-        "record_sha256": "a53347b35fad716799536f2f7ce981add5cd56fae11bfcafa4c5ca082ecd0290",
-        "rationale": "In questa sessione separata dallo sviluppo ho ricalcolato l’impronta leggendo i blob e i modi dei file dall’indice Git. Coincide con quella del validatore sul contenuto locale. Le 16 regressioni associate sono passate. L’indice di revisione controlla il commit e rifiuta modifiche locali o preparate. Il validatore mantiene aperti i giudizi superati, quindi le decisioni r630 non coprono questa modifica.",
-        "source_sha256": "ae11aa5068154f51e7106786fd2f57a9d583676db332cdb1b792f5ef30fe60e9"
+        "record": "docs/agid-evidence/r632-a.json",
+        "record_sha256": "dfa7f60e35c1f39682d55c5f2ef338fc3ccc189421082ce7a8d19e7d1eca6e47",
+        "rationale": "Ho esaminato la modifica rispetto ad a9b583d966805f7318faf747ce3a2abff99c7bc9 in una sessione distinta dallo sviluppo. Il calcolo sui blob e sui modi dell’indice Git coincide con il digest ricavato dal validatore sui file locali. Ho ripetuto i 16 test del controllo, compresi quelli che rifiutano un commit estraneo o file modificati. La modifica del workflow Windows invalida le precedenti decisioni anche se la mappatura delle sezioni è invariata.",
+        "source_sha256": "57f3244c26940abf89fc74cc8537c22b0f7087f40a7b8417dbb3425718eb0d80"
       }
     },
     {
@@ -368,10 +368,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r631-a.json",
-        "record_sha256": "a53347b35fad716799536f2f7ce981add5cd56fae11bfcafa4c5ca082ecd0290",
-        "rationale": "Ho rieseguito i 65 test associati, Ruff e Bandit, senza rilievi medi o alti di Bandit. Ho confrontato le 90 ricevute locali Linux x86-64 con il verificatore e i byte delle librerie. Risultano 284 ruoli provati dopo il recupero, 852 dinieghi prima dell’avvio del processo e 90 archivi troncati rifiutati. Le richieste inerti verificano l’instradamento. Mancano ancora i risultati completi della CI r631 sulle due architetture e la copertura specialistica documentata delle interfacce distribuite.",
-        "source_sha256": "ae11aa5068154f51e7106786fd2f57a9d583676db332cdb1b792f5ef30fe60e9"
+        "record": "docs/agid-evidence/r632-a.json",
+        "record_sha256": "dfa7f60e35c1f39682d55c5f2ef338fc3ccc189421082ce7a8d19e7d1eca6e47",
+        "rationale": "Ho rieseguito i 65 test del controllo e le verifiche Ruff e Bandit sul codice Python modificato, senza rilievi bloccanti. Il nuovo workflow richiede Git LFS 3.8.1 dopo l’installazione. Il collaudo Windows della r631 si è fermato sul percorso mancante. Le 90 ricevute locali x86-64 di quella revisione coprono il recupero dei moduli e i dinieghi di instradamento. Mancano ancora il collaudo Windows della correzione, la CI completa della r632 e i riscontri specialistici per interfaccia.",
+        "source_sha256": "57f3244c26940abf89fc74cc8537c22b0f7087f40a7b8417dbb3425718eb0d80"
       }
     },
     {
@@ -432,10 +432,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r631-a.json",
-        "record_sha256": "a53347b35fad716799536f2f7ce981add5cd56fae11bfcafa4c5ca082ecd0290",
-        "rationale": "I due manifest sono invariati rispetto alla r630 e richiedono Pillow nella serie 13. Il controllo locale non ha rilevato usi diretti delle API indicate in MB-58. Ho rieseguito i 18 test associati. Il verificatore richiede lo stesso avviso e la stessa versione in entrambi i rapporti e rifiuta la deroga per un altro avviso, una correzione disponibile, una versione diversa, la scadenza o un contesto di produzione. Il titolare segue il rischio fino alla sostituzione della candidata.",
-        "source_sha256": "ae11aa5068154f51e7106786fd2f57a9d583676db332cdb1b792f5ef30fe60e9"
+        "record": "docs/agid-evidence/r632-a.json",
+        "record_sha256": "dfa7f60e35c1f39682d55c5f2ef338fc3ccc189421082ce7a8d19e7d1eca6e47",
+        "rationale": "Il cambio di origine dello strumento Windows lascia invariati i due manifest Python e il perimetro di MB-58. Il controllo locale non ha rilevato l’uso diretto delle API oggetto della deroga. Ho rieseguito i 18 test associati. La deroga richiede due rapporti coerenti e decade in presenza di una correzione, di un altro avviso o alla scadenza. La procedura assegna al titolare il riesame periodico e la sospensione dei percorsi a rischio.",
+        "source_sha256": "57f3244c26940abf89fc74cc8537c22b0f7087f40a7b8417dbb3425718eb0d80"
       }
     },
     {
@@ -559,10 +559,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r631-a.json",
-        "record_sha256": "a53347b35fad716799536f2f7ce981add5cd56fae11bfcafa4c5ca082ecd0290",
-        "rationale": "Ho ricalcolato gli inventari dei tre lockfile, con 272 voci per il nucleo, 332 per il server e 436 per il desktop. Ho verificato gli input di XZ Utils 5.2.5 nell’archivio lzma-sys 0.1.20. I 73 test associati sono passati. Il nuovo confronto attende quattro rapporti nativi con 48 file, 24 binari e 14 licenze o note, oltre agli inventari LXC e OCI dello stesso tentativo. Mancano i rapporti completi r631, la riconciliazione delle dipendenze effettive e la provenienza autenticata dei pacchetti distribuibili.",
-        "source_sha256": "ae11aa5068154f51e7106786fd2f57a9d583676db332cdb1b792f5ef30fe60e9"
+        "record": "docs/agid-evidence/r632-a.json",
+        "record_sha256": "dfa7f60e35c1f39682d55c5f2ef338fc3ccc189421082ce7a8d19e7d1eca6e47",
+        "rationale": "Ho verificato la coerenza di versione, dimensione, identificativo e impronta tra lo script e l’inventario. Lo script controlla i 5.870.805 byte e lo SHA-256 dello ZIP di Git LFS 3.8.1 prima della lettura ed estrae un solo eseguibile senza sovrascrivere. I 74 test associati sono passati, compreso il rifiuto della sostituzione dei dati dell’asset 666389255. Il rapporto riporta i valori attesi per lo ZIP. Manca il riscontro sui byte installati della nuova build, insieme alla riconciliazione completa di dipendenze, licenze e provenienza.",
+        "source_sha256": "57f3244c26940abf89fc74cc8537c22b0f7087f40a7b8417dbb3425718eb0d80"
       }
     },
     {
@@ -691,10 +691,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r631-b.json",
-        "record_sha256": "480041a25cad1fa2be798a188b98a4e3cedcdb6cc71a47fa356a96e6a0e85c83",
-        "rationale": "Ho rieseguito i 48 test previsti. Le query ammesse separano il valore esadecimale dal testo SQL e psql lo tratta come letterale. Il lettore libvirt limita la lunghezza e vieta DTD, entità e riferimenti esterni anche in UTF-16. Il protocollo agente respinge campi sconosciuti. Nella r631 GitHub vincola proprietario, repository e ID esatti, mentre PVE/PBS scarta chiavi JSON duplicate, date errate e ID sovrapposti.",
-        "source_sha256": "ae11aa5068154f51e7106786fd2f57a9d583676db332cdb1b792f5ef30fe60e9"
+        "record": "docs/agid-evidence/r632-b.json",
+        "record_sha256": "844d8911f35bbddde073347b8ddc7453d915f058afecc7fd5748f0365cbaba12",
+        "rationale": "Ho confrontato la r632 con la r631 e ripetuto i 48 test della famiglia sui componenti invariati. Le prove respingono percorsi non ammessi, entità XML anche in UTF-16 e identificatori GitHub ambigui. Il testimone Proxmox è limitato a 32 cifre esadecimali e passato a psql come letterale. Il lettore dei messaggi agente rifiuta i campi sconosciuti e quello del laboratorio PVE/PBS le chiavi duplicate.",
+        "source_sha256": "57f3244c26940abf89fc74cc8537c22b0f7087f40a7b8417dbb3425718eb0d80"
       }
     },
     {
@@ -824,10 +824,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r631-b.json",
-        "record_sha256": "480041a25cad1fa2be798a188b98a4e3cedcdb6cc71a47fa356a96e6a0e85c83",
-        "rationale": "Ho rieseguito 28 test. Il server consulta PostgreSQL a ogni richiesta in modalità replicata e nega il ripristino al lettore. Ho esaminato la prova di logout su due repliche con cache obsoleta. La correzione di un alias preserva la revoca e la navigazione vincolata respinge account o cartella diversi. Le prove r631 separano i profili GitHub e richiedono permessi locali aggiuntivi per avviare vzdump e creare guest.",
-        "source_sha256": "ae11aa5068154f51e7106786fd2f57a9d583676db332cdb1b792f5ef30fe60e9"
+        "record": "docs/agid-evidence/r632-b.json",
+        "record_sha256": "844d8911f35bbddde073347b8ddc7453d915f058afecc7fd5748f0365cbaba12",
+        "rationale": "La modifica al pacchetto Windows non cambia i criteri del server. Ho ripetuto 28 test. L’identità esterna rimane distinta da quella amministrativa e un lettore privo di permesso non può ripristinare. La revisione del sito impedisce a una modifica dei metadati di ripristinare un’autorizzazione revocata. Con repliche connesse prevale il controllo della sessione nel catalogo condiviso. La preparazione dei guest richiede permessi espliciti oltre al ruolo.",
+        "source_sha256": "57f3244c26940abf89fc74cc8537c22b0f7087f40a7b8417dbb3425718eb0d80"
       }
     },
     {
@@ -963,10 +963,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r631-b.json",
-        "record_sha256": "480041a25cad1fa2be798a188b98a4e3cedcdb6cc71a47fa356a96e6a0e85c83",
-        "rationale": "Ho rieseguito 28 test, inclusi rotazione e rimozione del segreto OIDC. Il lettore confronta file e descrittore, proprietario, permessi e numero di collegamenti. Il deposito protegge chiave e contenuto decifrato con Zeroizing. Ho verificato scadenza e revoca di monitor.read. Nel profilo pubblico solo gh riceve il token. Il contratto privato r631 esige due credenziali distinte e limita i file temporanei al proprietario.",
-        "source_sha256": "ae11aa5068154f51e7106786fd2f57a9d583676db332cdb1b792f5ef30fe60e9"
+        "record": "docs/agid-evidence/r632-b.json",
+        "record_sha256": "844d8911f35bbddde073347b8ddc7453d915f058afecc7fd5748f0365cbaba12",
+        "rationale": "Ho ripetuto 28 test. I controlli sul file aperto escludono collegamenti e permessi troppo ampi. La rotazione del segreto OIDC ha effetto alla nuova lettura e l’assenza del deposito blocca la richiesta. Il profilo GitHub pubblico continua a isolare la credenziale in gh, escludendola da Git e Git LFS. La selezione di Git LFS 3.8.1 per Windows lascia invariata questa logica. Il deposito impiega Zeroizing per i dati decifrati.",
+        "source_sha256": "57f3244c26940abf89fc74cc8537c22b0f7087f40a7b8417dbb3425718eb0d80"
       }
     },
     {
@@ -1097,10 +1097,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r631-b.json",
-        "record_sha256": "480041a25cad1fa2be798a188b98a4e3cedcdb6cc71a47fa356a96e6a0e85c83",
-        "rationale": "Ho ripetuto i sei test assegnati. Il verificatore rifiuta prove alterate o ripetute e il registro impone in transazione l’unicità di agente e sequenza, ricontrollando approvazione e revoca prima della conferma. OIDC rifiuta HTTP prima del collegamento. Ho inoltre rieseguito il caso FC con chiave age errata senza pubblicazione. Il rifiuto della CA estranea è documentato nella ricevuta Windows della r630, esecuzione 52069009001.",
-        "source_sha256": "ae11aa5068154f51e7106786fd2f57a9d583676db332cdb1b792f5ef30fe60e9"
+        "record": "docs/agid-evidence/r632-b.json",
+        "record_sha256": "844d8911f35bbddde073347b8ddc7453d915f058afecc7fd5748f0365cbaba12",
+        "rationale": "Ho ripetuto i sei test assegnati e la prova FC con identità age non corrispondente. Nessuna destinazione viene creata con quella chiave. Il registro conserva l’unicità di agente e sequenza e ricontrolla la revoca nella transazione. La verifica OIDC blocca trasporti in chiaro e dichiarazioni non valide. La modifica di confezionamento della r632 preserva questi controlli.",
+        "source_sha256": "57f3244c26940abf89fc74cc8537c22b0f7087f40a7b8417dbb3425718eb0d80"
       }
     },
     {
@@ -1216,10 +1216,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r631-b.json",
-        "record_sha256": "480041a25cad1fa2be798a188b98a4e3cedcdb6cc71a47fa356a96e6a0e85c83",
-        "rationale": "Ho ripetuto 31 test. Due invii concorrenti pubblicano una sola copia tramite collegamento senza sostituzione. Il confronto interrompibile rifiuta alias, permessi cambiati e lunghezze incoerenti. Ho verificato nel codice NTFS il controllo del file prima e dopo la sostituzione del contatore. Il contratto GitHub rifiuta archivi multipli o collegati. Il programma PVE/PBS controlla anche le directory superiori e riserva una sola volta la coppia esecuzione e tentativo.",
-        "source_sha256": "ae11aa5068154f51e7106786fd2f57a9d583676db332cdb1b792f5ef30fe60e9"
+        "record": "docs/agid-evidence/r632-b.json",
+        "record_sha256": "844d8911f35bbddde073347b8ddc7453d915f058afecc7fd5748f0365cbaba12",
+        "rationale": "Ho ripetuto 31 test e verificato la modifica del pacchetto Windows. Il codice controlla lunghezza e impronta prima di leggere lo ZIP usando lo stesso flusso. Estrae una sola voce in un percorso fisso senza sostituzione. La prova di installazione richiede una cartella libera. Il server pubblica una sola delle due copie concorrenti e la riconciliazione conserva i dati quando viene annullata.",
+        "source_sha256": "57f3244c26940abf89fc74cc8537c22b0f7087f40a7b8417dbb3425718eb0d80"
       }
     },
     {
@@ -1321,10 +1321,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r631-b.json",
-        "record_sha256": "480041a25cad1fa2be798a188b98a4e3cedcdb6cc71a47fa356a96e6a0e85c83",
-        "rationale": "Ho ripetuto sei test sulla diagnostica. I contatori selezionano esplicitamente i campi e il lettore di monitoraggio non può elencare i manifesti di recupero. Il registro serializza gli eventi in JSON, limita i permessi e confronta dispositivo e inode. Ho esaminato la prova di rotazione con esclusione di cookie e token CSRF. Il campione r631 dei moduli riporta impronte, ruoli ed esiti tecnici senza contenuti degli archivi.",
-        "source_sha256": "ae11aa5068154f51e7106786fd2f57a9d583676db332cdb1b792f5ef30fe60e9"
+        "record": "docs/agid-evidence/r632-b.json",
+        "record_sha256": "844d8911f35bbddde073347b8ddc7453d915f058afecc7fd5748f0365cbaba12",
+        "rationale": "Ho rieseguito i sei test della famiglia. Il monitoraggio esporta i soli campi selezionati ed esclude profili, percorsi e manifesti di recupero. Il registro privato serializza gli eventi in JSON e il descrittore deve corrispondere al file atteso. Il codice di rotazione verifica l’assenza di cookie e token CSRF. I nuovi dati di origine Git LFS identificano versione, asset, dimensione e impronta.",
+        "source_sha256": "57f3244c26940abf89fc74cc8537c22b0f7087f40a7b8417dbb3425718eb0d80"
       }
     },
     {
@@ -1428,10 +1428,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r631-b.json",
-        "record_sha256": "480041a25cad1fa2be798a188b98a4e3cedcdb6cc71a47fa356a96e6a0e85c83",
-        "rationale": "Ho ripetuto gli 11 test previsti. Richiesta e ricevuta sono limitate a 64 KiB. Il codice controlla capacità e lunghezza prima della copia e il supervisore rifiuta un canale rimasto aperto. Nella prima esecuzione parallela una chiamata legittima è stata rifiutata in fase di chiusura. Ho verificato tre ripetizioni riuscite del caso e 18 prove su 18 in serie senza allentare il controllo.",
-        "source_sha256": "ae11aa5068154f51e7106786fd2f57a9d583676db332cdb1b792f5ef30fe60e9"
+        "record": "docs/agid-evidence/r632-b.json",
+        "record_sha256": "844d8911f35bbddde073347b8ddc7453d915f058afecc7fd5748f0365cbaba12",
+        "rationale": "Ho ripetuto gli 11 test del piano. Le richieste e le ricevute sono limitate a 64 KiB e le dimensioni vengono controllate prima delle copie. La scadenza di un processo non blocca un’operazione parallela. La r632 limita la voce Git LFS tra 1 e 64 MiB prima dell’estrazione. Per la precedente anomalia di chiusura del canale restano documentati tre tentativi singoli riusciti e 18 test riusciti in serie sulla r631.",
+        "source_sha256": "57f3244c26940abf89fc74cc8537c22b0f7087f40a7b8417dbb3425718eb0d80"
       }
     },
     {
@@ -1650,10 +1650,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r631-b.json",
-        "record_sha256": "480041a25cad1fa2be798a188b98a4e3cedcdb6cc71a47fa356a96e6a0e85c83",
-        "rationale": "Ho ripetuto i 68 test previsti e riconciliato 90 ricevute locali con altrettante impronte di modulo distinte. Ogni prova rifiuta chiave errata, troncamento e sovrascrittura. Dopo la reinstallazione, 284 ruoli sono stati verificati con richieste inerti e 852 tentativi sono stati respinti prima del processo per permesso rimosso, firmatario o modulo revocato. Il caso Dropbox preserva la copia modificata e rilegge l’originale in una cartella nuova. Le prove SAN conservano le immagini già occupate.",
-        "source_sha256": "ae11aa5068154f51e7106786fd2f57a9d583676db332cdb1b792f5ef30fe60e9"
+        "record": "docs/agid-evidence/r632-b.json",
+        "record_sha256": "844d8911f35bbddde073347b8ddc7453d915f058afecc7fd5748f0365cbaba12",
+        "rationale": "Ho ripetuto i 68 test della famiglia, inclusi il recupero Dropbox dopo una modifica locale e il rifiuto di immagini SAN non vuote. Ho inoltre rieseguito i 17 test dell’inventario nativo. Il validatore rifiuta modifiche a versione, dimensione, impronta o ID dello ZIP Git LFS. Il flusso Windows verifica la versione 3.8.1 anche dopo l’installazione. Le 90 ricevute x86-64 di recupero dei pacchetti già esaminate appartengono alla r631.",
+        "source_sha256": "57f3244c26940abf89fc74cc8537c22b0f7087f40a7b8417dbb3425718eb0d80"
       }
     },
     {
@@ -1745,10 +1745,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r631-c.json",
-        "record_sha256": "121e9b7d56b74d6c760d98242d6a656017c80b4ca9a905b2f304555eaf64cf63",
-        "rationale": "Il nuovo identificativo di revisione nell’immagine lascia invariato il processo senza login con UID e GID 10001. Helm esclude il token automatico, applica seccomp e rimuove le capability. La verifica del quorum distingue la soglia configurata dal numero di mittenti e richiede connessioni TLS distinte e replay sufficiente. Ho ripetuto i tre test di isolamento del database e controllato l’esito positivo delle tre prove Rust previste. Lo script di guasto verifica la sospensione del replay della seconda replica e la mancata conferma con protezione ridotta.",
-        "source_sha256": "ae11aa5068154f51e7106786fd2f57a9d583676db332cdb1b792f5ef30fe60e9"
+        "record": "docs/agid-evidence/r632-c.json",
+        "record_sha256": "0097ee7673533cf0ac173029c77497eed2cef17e584c36738d22e40025a16b23",
+        "rationale": "Il confronto con la r631 mostra che la nuova prova di versione nel job Windows non modifica il server, le identità dei pod o il protocollo di conferma. L’immagine conserva UID e GID 10001. Helm esclude il token automatico, applica seccomp e rimuove le capability. Il catalogo richiede la soglia configurata, mittenti distinti, TLS e replay. Ho ripetuto con esito positivo le tre prove locali di isolamento del database e confrontato i controlli Rust invariati con gli esiti r631. Lo script di laboratorio verifica il blocco con quorum ridotto e replay sospeso.",
+        "source_sha256": "57f3244c26940abf89fc74cc8537c22b0f7087f40a7b8417dbb3425718eb0d80"
       }
     },
     {
@@ -1813,10 +1813,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r631-c.json",
-        "record_sha256": "121e9b7d56b74d6c760d98242d6a656017c80b4ca9a905b2f304555eaf64cf63",
-        "rationale": "Ho ripetuto il rendering del lettore e verificato dieci rifiuti di configurazioni incompatibili. Il lettore richiede entrambi i selettori del gateway sulla TCP 8080 e blocca ogni uscita. Nel profilo replicato le sole destinazioni ammesse sono il database locale al namespace sulla TCP 5432 e il DNS di sistema sulla porta 53. Il database non può iniziare connessioni. Sono superate le due prove locali della policy e le tre del server su origine, segreti distinti e intestazioni del proxy.",
-        "source_sha256": "ae11aa5068154f51e7106786fd2f57a9d583676db332cdb1b792f5ef30fe60e9"
+        "record": "docs/agid-evidence/r632-c.json",
+        "record_sha256": "0097ee7673533cf0ac173029c77497eed2cef17e584c36738d22e40025a16b23",
+        "rationale": "Ho verificato che il nuovo download di compilazione su Windows non richiede alcuna apertura di rete per i pod. Ho ripetuto il rendering Helm, i dieci casi di configurazione vietata e i due test della rete replicata. Il lettore rifiuta servizi delegati e uscite e ammette il gateway selezionato per pod e namespace sulla TCP 8080. Le repliche possono raggiungere il catalogo sulla TCP 5432 e il DNS di sistema sulla porta 53. Il catalogo ha uscite bloccate. Restano invariati i controlli del server su origine, segreti distinti e proxy.",
+        "source_sha256": "57f3244c26940abf89fc74cc8537c22b0f7087f40a7b8417dbb3425718eb0d80"
       }
     },
     {
@@ -1923,10 +1923,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r631-c.json",
-        "record_sha256": "121e9b7d56b74d6c760d98242d6a656017c80b4ca9a905b2f304555eaf64cf63",
-        "rationale": "Ho confrontato le 90 ricevute locali con l’impronta dello script r631. Per ogni modulo coincidono le impronte del binario ripristinato, reinstallato e riammesso dopo il ritorno alla versione autorizzata. Chiave errata, troncamento e sovrascrittura sono stati respinti. I 284 ruoli hanno prodotto 568 ingressi controllati e 852 rifiuti prima dell’avvio per rimozione del ruolo, revoca del firmatario o revoca dell’impronta. I 77 test previsti sono superati. Il registro controlla la corrispondenza fra revisione, tentativo e artefatti. La prova usa firme temporanee e richieste inerti. Una prova aggiuntiva di invocazione autorizzata ha segnalato un errore di chiusura del canale o pulizia, seguito da tre ripetizioni singole riuscite e da tutte le 18 prove superate in serie.",
-        "source_sha256": "ae11aa5068154f51e7106786fd2f57a9d583676db332cdb1b792f5ef30fe60e9"
+        "record": "docs/agid-evidence/r632-c.json",
+        "record_sha256": "0097ee7673533cf0ac173029c77497eed2cef17e584c36738d22e40025a16b23",
+        "rationale": "La r631 si è fermata per un percorso Git assente sul runner. La r632 controlla dimensione di 5.870.805 byte e SHA-256 dello ZIP di Git LFS 3.8.1 prima di leggerne le voci dallo stesso flusso. Estrae un solo eseguibile fra 1 e 64 MiB su percorso fisso senza sovrascrittura. Entrambe le prove di avvio richiedono la versione prevista. Ho ripetuto i 17 test locali di inventario, compresi i rifiuti di variazioni di versione, ID 666389255, dimensione e impronta. La verifica confronta installazione e ZIP portabile. Per il codice Linux invariato valgono come riscontro storico le 90 prove x86-64 r631 con firme temporanee e 852 rifiuti dopo il recupero.",
+        "source_sha256": "57f3244c26940abf89fc74cc8537c22b0f7087f40a7b8417dbb3425718eb0d80"
       }
     },
     {
@@ -2110,10 +2110,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r631-c.json",
-        "record_sha256": "121e9b7d56b74d6c760d98242d6a656017c80b4ca9a905b2f304555eaf64cf63",
-        "rationale": "Il registro distingue responsabilità, impatto e condizioni di riesame per scritture divergenti, replica in ritardo, sostituzione di dati e furto di credenziali. Le tre prove Rust coprono 168 configurazioni di partizione, revoca della delega e rifiuto del catalogo con nodo o chiave errati o dati alterati. Ho esaminato anche i 22 test locali dei nuovi confini. GitHub separa le credenziali e confronta le referenze con la copia recuperata prima della scrittura. Il gestore PVE/PBS vincola il tentativo al codice approvato, riserva quattro ID distinti e verifica il disco PBS prima delle scritture esterne.",
-        "source_sha256": "ae11aa5068154f51e7106786fd2f57a9d583676db332cdb1b792f5ef30fe60e9"
+        "record": "docs/agid-evidence/r632-c.json",
+        "record_sha256": "0097ee7673533cf0ac173029c77497eed2cef17e584c36738d22e40025a16b23",
+        "rationale": "Il nuovo confine fra archivio esterno e runner Windows richiede una versione prefissata, verifica dei byte prima dell’estrazione e controllo dell’eseguibile installato. Resta necessaria la fiducia nella selezione iniziale dell’impronta e nell’isolamento del runner. Il registro assegna priorità e responsabilità per partizioni, replica in ritardo, credenziali sottratte e copie sostituite. Le tre prove Rust e i 22 controlli locali GitHub e PVE/PBS già esaminati nella r631 riguardano codice invariato. Le verifiche di destinazione e le autorizzazioni per tentativo restano separate dal collaudo degli installer.",
+        "source_sha256": "57f3244c26940abf89fc74cc8537c22b0f7087f40a7b8417dbb3425718eb0d80"
       }
     },
     {
@@ -2152,10 +2152,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r631-c.json",
-        "record_sha256": "121e9b7d56b74d6c760d98242d6a656017c80b4ca9a905b2f304555eaf64cf63",
-        "rationale": "Ho verificato i nove esiti positivi previsti per la r631. Il monitor costruisce contatori da campi espliciti e le prove escludono identità, profili e manifesti di recupero dalle viste limitate. Il cambio di alias dopo una revoca conserva i diritti del proprietario senza riattivare la delega. La pianificazione rispetta la protezione WORM. Una protezione corrotta blocca la cancellazione e la rimozione selettiva lascia una traccia di audit. La prova PostgreSQL di rotazione controlla l’assenza di cookie e token nei due file.",
-        "source_sha256": "ae11aa5068154f51e7106786fd2f57a9d583676db332cdb1b792f5ef30fe60e9"
+        "record": "docs/agid-evidence/r632-c.json",
+        "record_sha256": "0097ee7673533cf0ac173029c77497eed2cef17e584c36738d22e40025a16b23",
+        "rationale": "Le modifiche per Git LFS introducono dati tecnici sulla release e l’impronta del programma. Il confronto con la r631 conferma che i nove test esaminati per questo controllo e i relativi percorsi Rust sono invariati. Il monitor limita le viste ai contatori previsti ed esclude profili e manifesti di recupero. Una rettifica dopo revoca conserva i diritti del proprietario. La protezione WORM e i marcatori corrotti bloccano la rimozione nei casi previsti. La cancellazione selettiva genera una registrazione di audit.",
+        "source_sha256": "57f3244c26940abf89fc74cc8537c22b0f7087f40a7b8417dbb3425718eb0d80"
       }
     }
   ]

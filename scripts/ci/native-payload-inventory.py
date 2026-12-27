@@ -22,6 +22,9 @@ MIB = 1024 * 1024
 LIMIT = 128 * MIB
 SCOPE = "Native trial files, notices and direct imports only"
 WINDOWS_CONTEXT = {
+    "git_lfs_source": {"version": "3.8.1", "release_asset_id": 666389255,
+                       "archive_bytes": 5870805,
+                       "archive_sha256": "5bb771c12b3dacc535e912d0270a010c209d4da2e63819c5918e3547c2defed9"},
     "portable_match": True, "excluded": ["Inno-generated uninstaller"],
     "external_prerequisites": ["Git for Git LFS", "host DLLs including the Visual C++ runtime"],
 }

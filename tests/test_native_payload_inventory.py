@@ -184,7 +184,16 @@ class PayloadInventory(unittest.TestCase):
 
     def test_helper_packaging_contract(self):
         ps = (ROOT / "scripts/package-rust-windows-preview.ps1").read_text()
-        for value in ("mingw64/bin/git-lfs.exe", "$lfsCopy version", "Get-FileHash -LiteralPath $lfsCopy",
+        pin = m.WINDOWS_CONTEXT["git_lfs_source"]
+        self.assertNotIn("mingw64/bin/git-lfs.exe", ps)
+        self.assertNotIn("Get-Command git-lfs", ps)
+        self.assertLess(ps.index("Get-FileHash -InputStream $archiveStream"), ps.index("ZipArchive]::new"))
+        self.assertLess(ps.index("$entries.Count -ne 1"), ps.index("ExtractToFile"))
+        self.assertLess(ps.index("ExtractToFile"), ps.index("$lfsCopy version"))
+        for value in (f"git-lfs-windows-amd64-v{pin['version']}.zip", pin["archive_sha256"],
+                      str(pin["archive_bytes"]), str(pin["release_asset_id"]), "$digest -cne $lfsExpected",
+                      "$entries[0].Length -lt 1MB", "ExtractToFile($entries[0], $lfsCopy, $false)",
+                      "$lfsCopy version", "Get-FileHash -LiteralPath $lfsCopy",
                       "packaging/linux/age-helper/LICENSE.age", "packaging/macos/LICENSE.gh",
                       "packaging/macos/LICENSE.git-lfs"):
             self.assertIn(value, ps)
@@ -246,6 +255,14 @@ class NativeReports(unittest.TestCase):
         notice.update(sha256=m.digest(raw), bytes=len(raw))
         self.assertEqual(m.validate_reports(self.reports, self.manifest),
                          dict(platforms=4, assets=5, files=48, native_files=24, notices=14))
+
+    def test_refuse_substituted_git_lfs_release_identity(self):
+        for key, changed in (("archive_sha256", "0" * 64), ("release_asset_id", 1),
+                             ("version", "latest"), ("archive_bytes", 0)):
+            reports = deepcopy(self.reports)
+            reports["windows-x64"]["git_lfs_source"][key] = changed
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                m.validate_reports(reports, self.manifest)
 
     def test_rejects_mixed_attempts_or_extra_qualification(self):
         for key, value in (("schema", True), ("platform", "windows-x64"), ("production_qualified", True),

@@ -1,0 +1,146 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-27",
+  "source_sha256": "57f3244c26940abf89fc74cc8537c22b0f7087f40a7b8417dbb3425718eb0d80",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Isolamento del processo applicativo, configurazione dei pod e requisiti di durabilità del catalogo PostgreSQL nella r632.",
+      "rationale": "Il confronto con la r631 mostra che la nuova prova di versione nel job Windows non modifica il server, le identità dei pod o il protocollo di conferma. L’immagine conserva UID e GID 10001. Helm esclude il token automatico, applica seccomp e rimuove le capability. Il catalogo richiede la soglia configurata, mittenti distinti, TLS e replay. Ho ripetuto con esito positivo le tre prove locali di isolamento del database e confrontato i controlli Rust invariati con gli esiti r631. Lo script di laboratorio verifica il blocco con quorum ridotto e replay sospeso.",
+      "required": "Rieseguire sulla r632 i guasti PostgreSQL e la verifica dell’immagine. Limitare l’inizializzazione privilegiata di Kind al laboratorio. Prima dell’uso controllare utenti, permessi, isolamento fisico e domini di guasto. Resta esclusa la qualifica del failover automatico.",
+      "evidence": [
+        ".github/workflows/native-installers-r217.yml",
+        "Dockerfile",
+        "deploy/helm/multi-backup/templates/deployment.yaml",
+        "tests/kubernetes/ci-cluster.yaml",
+        "rust-server/src/cluster_durability.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        "tests/test_db_network_isolation_r081.py",
+        "docs/AGID_AUTOMATION.json"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Privilegi e segmentazione del lettore isolato e del servizio replicato descritti dai manifesti r632.",
+      "rationale": "Ho verificato che il nuovo download di compilazione su Windows non richiede alcuna apertura di rete per i pod. Ho ripetuto il rendering Helm, i dieci casi di configurazione vietata e i due test della rete replicata. Il lettore rifiuta servizi delegati e uscite e ammette il gateway selezionato per pod e namespace sulla TCP 8080. Le repliche possono raggiungere il catalogo sulla TCP 5432 e il DNS di sistema sulla porta 53. Il catalogo ha uscite bloccate. Restano invariati i controlli del server su origine, segreti distinti e proxy.",
+      "required": "Ripetere le verifiche di traffico fra nodi sulla nuova revisione con il plugin di rete previsto. Proteggere le etichette dei pod e dei namespace e controllare policy aggiuntive, DNS, accessi ai nodi e inoltro delle porte. Il profilo del lettore richiede attivazione esplicita.",
+      "evidence": [
+        "rust-server/src/security.rs",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "scripts/ci/test-isolated-reader.py",
+        "deploy/replica-network.yaml",
+        "scripts/ci/replica-network.sh",
+        "tests/test_replica_network.py",
+        "docs/INTERNAL_QUALIFICATION.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Controlli del sorgente per installazione, revoca e ritorno dei moduli Linux e per la selezione, verifica e registrazione del componente Git LFS nella build Windows di prova.",
+      "rationale": "La r631 si è fermata per un percorso Git assente sul runner. La r632 controlla dimensione di 5.870.805 byte e SHA-256 dello ZIP di Git LFS 3.8.1 prima di leggerne le voci dallo stesso flusso. Estrae un solo eseguibile fra 1 e 64 MiB su percorso fisso senza sovrascrittura. Entrambe le prove di avvio richiedono la versione prevista. Ho ripetuto i 17 test locali di inventario, compresi i rifiuti di variazioni di versione, ID 666389255, dimensione e impronta. La verifica confronta installazione e ZIP portabile. Per il codice Linux invariato valgono come riscontro storico le 90 prove x86-64 r631 con firme temporanee e 852 rifiuti dopo il recupero.",
+      "required": "Ripetere la build r632 su Windows pulito e confrontare l’impronta dell’eseguibile estratto con quella dei due pacchetti. Verificare Git e il runtime Visual C++ x64. Ripetere entrambe le matrici Linux e gli inventari dello stesso tentativo. Monitorare sotto carico l’errore intermittente di chiusura del canale r631. Per la distribuzione verificare separatamente provenienza autenticata, firme autorizzate, revoca e ritorno su ogni piattaforma.",
+      "evidence": [
+        "scripts/package-rust-windows-preview.ps1",
+        ".github/workflows/native-installers-r217.yml",
+        "rust/src/plugin_catalog.rs",
+        "rust/tests/dynamic_plugins.rs",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/ci/runtime-inventory.py",
+        "scripts/ci/qualification-ledger.py",
+        "scripts/ci/review-production-receipts.py",
+        "scripts/ci/verify-technical-rc.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_runtime_inventory.py",
+        "tests/test_technical_candidate.py",
+        "docs/NATIVE_PAYLOAD_INVENTORY.md",
+        "docs/QUALIFICATION_R631.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Rischio di sostituzione nella compilazione Windows e confini di fiducia fra autorità, repliche, copie cifrate e destinazioni di recupero.",
+      "rationale": "Il nuovo confine fra archivio esterno e runner Windows richiede una versione prefissata, verifica dei byte prima dell’estrazione e controllo dell’eseguibile installato. Resta necessaria la fiducia nella selezione iniziale dell’impronta e nell’isolamento del runner. Il registro assegna priorità e responsabilità per partizioni, replica in ritardo, credenziali sottratte e copie sostituite. Le tre prove Rust e i 22 controlli locali GitHub e PVE/PBS già esaminati nella r631 riguardano codice invariato. Le verifiche di destinazione e le autorizzazioni per tentativo restano separate dal collaudo degli installer.",
+      "required": "Riesaminare ogni aggiornamento del componente con una fonte indipendente e verificare la provenienza delle build. Conservare una copia separata per il recupero e considerare ritardi di revoca offline e guasti comuni. Le prove su account o guest reali richiedono autorizzazione distinta e ispezione dopo ogni interruzione.",
+      "evidence": [
+        ".github/workflows/native-installers-r217.yml",
+        "docs/SECURITY_DECISIONS.md",
+        "rust/src/cluster_control.rs",
+        "rust/src/lease_checkpoint.rs",
+        "rust/src/cluster_offline.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        "scripts/ci/github-recovery-check.py",
+        "scripts/ci/github-recovery-isolated.sh",
+        "scripts/ci/github-remote-recovery-field.sh",
+        "scripts/ci/pve-pbs-real-field-r205.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "docs/GITHUB_RECOVERY_FIELD.md",
+        "docs/PVE_PBS_REAL_FIELD_R205_IT.md",
+        "docs/QUALIFICATION_R631.md"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Limitazione delle informazioni di monitoraggio, diritti del proprietario, conservazione, rettifica ed eliminazione nei percorsi di laboratorio.",
+      "rationale": "Le modifiche per Git LFS introducono dati tecnici sulla release e l’impronta del programma. Il confronto con la r631 conferma che i nove test esaminati per questo controllo e i relativi percorsi Rust sono invariati. Il monitor limita le viste ai contatori previsti ed esclude profili e manifesti di recupero. Una rettifica dopo revoca conserva i diritti del proprietario. La protezione WORM e i marcatori corrotti bloccano la rimozione nei casi previsti. La cancellazione selettiva genera una registrazione di audit.",
+      "required": "Verificare sulla r632 la rotazione dei log delle repliche e la rimozione dei temporanei anche dopo un’interruzione del job. Limitare destinatari e durata dei registri, valutare la correlabilità degli identificatori e preservare le copie soggette a vincolo. Il perimetro è tecnico e interno.",
+      "evidence": [
+        "rust-server/src/monitoring.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust/src/cluster_access.rs",
+        "rust/src/backup_policy.rs",
+        "rust/src/archive_management.rs",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

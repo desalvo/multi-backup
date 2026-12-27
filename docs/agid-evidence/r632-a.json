@@ -1,0 +1,157 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_a",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-27",
+  "source_sha256": "57f3244c26940abf89fc74cc8537c22b0f7087f40a7b8417dbb3425718eb0d80",
+  "references": {
+    "A": "bf2cc23aa58e82ea1574fa8e0a6712cbc4409dfb89661735f2b3abf434ba13b3"
+  },
+  "decisions": {
+    "A-01": {
+      "verdict": "APPROVE",
+      "scope": "Requisiti, responsabilità e formazione per la linea tecnica r632, compresa la sostituzione di un componente dell’installer Windows.",
+      "rationale": "Il piano assegna al responsabile della build la verifica dell’origine dei componenti e dei file installati. La mancata preparazione del pacchetto Windows nella r631 impone di ripetere il collaudo. Il cambio di sorgente di Git LFS conserva i criteri di rifiuto e le responsabilità per client, agenti, server, cluster e moduli. Ho rieseguito i 18 test associati. Restano ammessi in laboratorio 166 ruoli su 284, con 118 ruoli Preview esclusi.",
+      "required": "Ripetere la prova pratica di riconciliazione del nuovo componente prima della distribuzione. Conservare nel registro privato gli esiti formativi individuali e le azioni correttive.",
+      "evidence": [
+        "AGENTS.md",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "scripts/ci/technical-candidate.py",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_release_qualification_r235.py",
+        "tests/test_agid_security.py",
+        "tests/test_technical_candidate.py"
+      ],
+      "sections": {
+        "6.1": 45,
+        "6.3": 50,
+        "6.10": 66
+      }
+    },
+    "A-02": {
+      "verdict": "APPROVE",
+      "scope": "Separazione della revisione interna IA dei controlli A e corrispondenza delle evidenze alla sorgente r632.",
+      "rationale": "Ho esaminato la modifica rispetto ad a9b583d966805f7318faf747ce3a2abff99c7bc9 in una sessione distinta dallo sviluppo. Il calcolo sui blob e sui modi dell’indice Git coincide con il digest ricavato dal validatore sui file locali. Ho ripetuto i 16 test del controllo, compresi quelli che rifiutano un commit estraneo o file modificati. La modifica del workflow Windows invalida le precedenti decisioni anche se la mappatura delle sezioni è invariata.",
+      "required": "Confrontare l’indice CI del nuovo commit con l’impronta esaminata. Al cambio di sorgente ripetere la revisione. Per la pubblicazione verificare separatamente provenienza dei giudizi e protezione dei rami.",
+      "evidence": [
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/AGID_SECURE_DEVELOPMENT.md",
+        "docs/AGID_AUTOMATION.json",
+        "docs/AGID_SECTION_PAGES.json",
+        "scripts/ci/check-agid-security.py",
+        "scripts/ci/agid-review-index.py",
+        "tests/test_agid_review_index.py",
+        "tests/test_review_history.py",
+        "tests/test_assurance_cycle.py",
+        "tests/test_agid_security.py",
+        ".github/workflows/ci.yml",
+        ".github/workflows/native-installers-r217.yml"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-03": {
+      "verdict": "WITHHOLD",
+      "scope": "Regressioni, analisi statica e verifiche dinamiche e specialistiche sulle superfici distribuite della r632.",
+      "rationale": "Ho rieseguito i 65 test del controllo e le verifiche Ruff e Bandit sul codice Python modificato, senza rilievi bloccanti. Il nuovo workflow richiede Git LFS 3.8.1 dopo l’installazione. Il collaudo Windows della r631 si è fermato sul percorso mancante. Le 90 ricevute locali x86-64 di quella revisione coprono il recupero dei moduli e i dinieghi di instradamento. Mancano ancora il collaudo Windows della correzione, la CI completa della r632 e i riscontri specialistici per interfaccia.",
+      "required": "Provare su Windows il pacchetto installato, la copia portabile e il recupero. Ripetere i test nativi e di servizio sullo stesso sorgente. Acquisire per ciascuna interfaccia la sintesi autorizzata dei test dinamici e di penetrazione, delle esclusioni e delle correzioni verificate, mantenendo i dettagli in sede privata.",
+      "evidence": [
+        "docs/QUALIFICATION_R631.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/GITHUB_RECOVERY_FIELD.md",
+        "docs/PVE_PBS_REAL_FIELD_R205_IT.md",
+        ".github/workflows/rc-preflight-r218.yml",
+        "scripts/ci/qualification-ledger.py",
+        "scripts/ci/verify-technical-rc.py",
+        "scripts/ci/review-production-receipts.py",
+        "tests/test_bandit_audit_summary.py",
+        "tests/test_rc_security_r214.py",
+        "tests/test_macos_helpers.py",
+        "tests/test_verify_technical_rc.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_technical_candidate.py",
+        ".github/workflows/native-installers-r217.yml"
+      ],
+      "sections": {
+        "4.3": 14,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-04": {
+      "verdict": "APPROVE",
+      "scope": "Gestione del rischio, degli avvisi, delle correzioni e del termine del supporto per la sola candidata r632 di sviluppo.",
+      "rationale": "Il cambio di origine dello strumento Windows lascia invariati i due manifest Python e il perimetro di MB-58. Il controllo locale non ha rilevato l’uso diretto delle API oggetto della deroga. Ho rieseguito i 18 test associati. La deroga richiede due rapporti coerenti e decade in presenza di una correzione, di un altro avviso o alla scadenza. La procedura assegna al titolare il riesame periodico e la sospensione dei percorsi a rischio.",
+      "required": "Esaminare il nuovo audit di entrambi i manifest e seguire separatamente gli avvisi del componente Windows. Riesaminare MB-58 entro il 30 dicembre 2026. Revocare la deroga al mutare del rischio o al più tardi il 6 gennaio 2027 alle 00 UTC. Definire il termine di supporto prima della stabile.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "docs/SECURITY.md",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "requirements.txt",
+        "requirements-docs.txt",
+        "scripts/ci/audit-python.sh",
+        "scripts/ci/summarize-pip-audit.py",
+        "tests/test_pip_audit_summary.py",
+        "tests/test_security_audit_summary.py",
+        ".github/workflows/weekly-security.yml"
+      ],
+      "sections": {
+        "6.2": 46,
+        "6.8": 63
+      }
+    },
+    "A-05": {
+      "verdict": "WITHHOLD",
+      "scope": "Provenienza e inventario delle build r632, con esame del nuovo archivio Git LFS per Windows amd64.",
+      "rationale": "Ho verificato la coerenza di versione, dimensione, identificativo e impronta tra lo script e l’inventario. Lo script controlla i 5.870.805 byte e lo SHA-256 dello ZIP di Git LFS 3.8.1 prima della lettura ed estrae un solo eseguibile senza sovrascrivere. I 74 test associati sono passati, compreso il rifiuto della sostituzione dei dati dell’asset 666389255. Il rapporto riporta i valori attesi per lo ZIP. Manca il riscontro sui byte installati della nuova build, insieme alla riconciliazione completa di dipendenze, licenze e provenienza.",
+      "required": "Confrontare l’impronta dell’eseguibile estratto dallo ZIP verificato con quella del file installato e della copia portabile. Provare Git e il runtime Visual C++ su Windows pulito. Riconciliare i quattro rapporti nativi e gli inventari LXC e OCI dello stesso tentativo con lockfile, pacchetti Python, dipendenze effettive e licenze. Verificare anche la provenienza di age e gh, le attestazioni di build e le firme autorizzate.",
+      "evidence": [
+        "docs/QUALIFICATION_R631.md",
+        "docs/NATIVE_PAYLOAD_INVENTORY.md",
+        "rust/Cargo.lock",
+        "rust-server/Cargo.lock",
+        "rust-desktop/Cargo.lock",
+        "scripts/ci/locked-component-inventory.py",
+        "scripts/ci/python-wheel-inventory.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/qualification-ledger.py",
+        "scripts/ci/runtime-inventory.py",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/ci/verify-technical-rc.py",
+        "scripts/package-rust-windows-preview.ps1",
+        "scripts/package-rust-macos-preview.sh",
+        "Dockerfile",
+        "deploy/lxc/build-template.sh",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/lxc-templates-r221.yml",
+        ".github/workflows/software-readiness-r168.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_locked_component_inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "tests/test_platform_artifacts_r217.py",
+        "tests/test_verify_technical_rc.py",
+        "tests/test_lxc_private_age.py",
+        "tests/test_macos_helpers.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_runtime_inventory.py",
+        "tests/test_native_payload_inventory.py"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.5": 55,
+        "6.6": 57
+      }
+    }
+  }
+}

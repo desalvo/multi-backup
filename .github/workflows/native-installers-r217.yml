@@ -190,7 +190,7 @@ jobs:
           & $age --version
           if ($LASTEXITCODE -ne 0) { throw 'Age helper failed' }
           $lfsVersion = & (Join-Path $dest 'bin/git-lfs.exe') version
-          if ($LASTEXITCODE -ne 0 -or $lfsVersion -notmatch '^git-lfs/[0-9]+\.[0-9]+\.[0-9]+') { throw 'Installed Git LFS failed' }
+          if ($LASTEXITCODE -ne 0 -or $lfsVersion -notmatch '^git-lfs/3\.8\.1( |$)') { throw 'Installed Git LFS failed' }
           try {
             $helper=Join-Path $dest 'bin'
             $env:MULTI_BACKUP_REQUIRE_AGE_PQ='1'

@@ -33,25 +33,39 @@ foreach ($name in @('age.exe','age-keygen.exe')) {
 }
 $gh = Get-Command gh.exe -CommandType Application -ErrorAction Stop
 Copy-Item -LiteralPath $gh.Source -Destination (Join-Path $bundle 'bin')
-# Git for Windows exposes a launcher in cmd which depends on the surrounding
-# Git installation. Ship the real x64 program from that same installation.
-$gitCommand = Get-Command git.exe -CommandType Application -ErrorAction Stop
-$gitBin = Split-Path -Parent $gitCommand.Source
-$gitRoot = Split-Path -Parent $gitBin
-if ((Split-Path -Leaf $gitRoot) -eq 'mingw64') { $gitRoot = Split-Path -Parent $gitRoot }
-$lfs = Get-Item -LiteralPath (Join-Path $gitRoot 'mingw64/bin/git-lfs.exe') -ErrorAction Stop
-if (($lfs.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $lfs.Length -lt 1MB) {
-    throw 'Expected the Git for Windows x64 Git LFS program'
-}
+# Release 420940071, asset 666389255. Neither the Git launcher nor the
+# installation layout of a particular hosted runner is a packaging input.
+$lfsUrl = 'https://github.com/git-lfs/git-lfs/releases/download/v3.8.1/git-lfs-windows-amd64-v3.8.1.zip'
+$lfsExpected = '5bb771c12b3dacc535e912d0270a010c209d4da2e63819c5918e3547c2defed9'
+$lfsArchive = Join-Path $env:RUNNER_TEMP ([IO.Path]::GetRandomFileName())
 $lfsCopy = Join-Path $bundle 'bin/git-lfs.exe'
-Copy-Item -LiteralPath $lfs.FullName -Destination $lfsCopy
-if ((Get-FileHash -LiteralPath $lfsCopy).Hash -ne (Get-FileHash -LiteralPath $lfs.FullName).Hash) {
-    throw 'Git LFS package copy changed'
+try {
+    Invoke-WebRequest -Uri $lfsUrl -OutFile $lfsArchive -ErrorAction Stop
+    $archiveStream = [IO.File]::OpenRead($lfsArchive)
+    try {
+        $digest = (Get-FileHash -InputStream $archiveStream -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($archiveStream.Length -ne 5870805 -or $digest -cne $lfsExpected) {
+            throw 'Unexpected Git LFS archive identity'
+        }
+        $archiveStream.Position = 0
+        $archive = [IO.Compression.ZipArchive]::new($archiveStream, [IO.Compression.ZipArchiveMode]::Read, $true)
+        try {
+            $entries = @($archive.Entries | Where-Object { $_.Name -ieq 'git-lfs.exe' })
+            if ($entries.Count -ne 1 -or $entries[0].Length -lt 1MB -or $entries[0].Length -gt 64MB) {
+                throw 'Expected a single full-size x64 Git LFS program'
+            }
+            # Never materialize paths or any additional files named by the ZIP.
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($entries[0], $lfsCopy, $false)
+        } finally { $archive.Dispose() }
+    } finally { $archiveStream.Dispose() }
+} finally {
+    if (Test-Path -LiteralPath $lfsArchive) { Remove-Item -LiteralPath $lfsArchive -Force }
 }
 $lfsVersion = & $lfsCopy version
-if ($LASTEXITCODE -ne 0 -or $lfsVersion -notmatch '^git-lfs/[0-9]+\.[0-9]+\.[0-9]+') {
+if ($LASTEXITCODE -ne 0 -or $lfsVersion -notmatch '^git-lfs/3\.8\.1( |$)') {
     throw 'Bundled Git LFS probe failed'
 }
+Write-Output "Git LFS 3.8.1 executable SHA256=$((Get-FileHash -LiteralPath $lfsCopy -Algorithm SHA256).Hash)"
 foreach ($license in @('packaging/linux/age-helper/LICENSE.age', 'packaging/macos/LICENSE.gh',
                        'packaging/macos/LICENSE.git-lfs')) {
     Copy-Item -LiteralPath $license -Destination (Join-Path $bundle 'bin')
