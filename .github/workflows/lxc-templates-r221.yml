@@ -19,7 +19,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          docker build --target lxc-builder --tag multi-backup-lxc-builder:ci .
+          docker build --build-arg GITHUB_SHA="$GITHUB_SHA" --target lxc-builder --tag multi-backup-lxc-builder:ci .
           mkdir -p "$RUNNER_TEMP/mb-lxc-bins" lxc-assets
           ct="$(docker create multi-backup-lxc-builder:ci)"
           trap 'docker rm "$ct" >/dev/null 2>&1 || :' EXIT
@@ -63,6 +63,14 @@ jobs:
           printf '%s\n' "$GITHUB_SHA" > lxc-assets/SOURCE_SHA
           (cd lxc-assets && sha256sum *.tar.zst SOURCE_SHA > SHA256SUMS && sha256sum -c SHA256SUMS)
           echo "Two Debian amd64 system-container archives built and chroot-tested; actual PVE boot remains pending." >> "$GITHUB_STEP_SUMMARY"
+      - name: Inventory the two compressed root filesystems without extraction
+        run: python3 scripts/ci/runtime-inventory.py --lxc lxc-assets --output lxc-inventory.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: try-${{ github.run_attempt }}-lxc-inventory
+          path: lxc-inventory.json
+          retention-days: 30
+          if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: try-${{ github.run_attempt }}-multi-backup-lxc-templates-r224

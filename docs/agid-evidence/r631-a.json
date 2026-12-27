@@ -1,0 +1,155 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_a",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-27",
+  "source_sha256": "ae11aa5068154f51e7106786fd2f57a9d583676db332cdb1b792f5ef30fe60e9",
+  "references": {
+    "A": "bf2cc23aa58e82ea1574fa8e0a6712cbc4409dfb89661735f2b3abf434ba13b3"
+  },
+  "decisions": {
+    "A-01": {
+      "verdict": "APPROVE",
+      "scope": "Requisiti di sicurezza, responsabilità e competenze richieste per la prova interna r631 di client, agenti, server, cluster, moduli e installer.",
+      "rationale": "Per ogni ruolo di manutenzione il piano indica il confine da proteggere, la prova pratica e quando ripeterla. Ho confrontato la gestione delle copie, la revoca fra repliche e il controllo del modulo ripristinato con le condizioni di accettazione. I 18 test associati sono passati. La politica conserva 92 ruoli pronti e 74 a perimetro limitato, esclude 118 ruoli Preview e riserva la pubblicazione al titolare.",
+      "required": "Registrare in sede privata gli esiti formativi per persona e revisione. Ripetere le esercitazioni a ogni nuova assegnazione e dopo variazioni dei confini di fiducia. La decisione riguarda il piano e i criteri interni.",
+      "evidence": [
+        "AGENTS.md",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "scripts/ci/technical-candidate.py",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_release_qualification_r235.py",
+        "tests/test_agid_security.py",
+        "tests/test_technical_candidate.py"
+      ],
+      "sections": {
+        "6.1": 45,
+        "6.3": 50,
+        "6.10": 66
+      }
+    },
+    "A-02": {
+      "verdict": "APPROVE",
+      "scope": "Indipendenza della sessione IA per l’allegato A e corrispondenza tra decisioni, sorgenti e candidati all’evidenza della r631.",
+      "rationale": "In questa sessione separata dallo sviluppo ho ricalcolato l’impronta leggendo i blob e i modi dei file dall’indice Git. Coincide con quella del validatore sul contenuto locale. Le 16 regressioni associate sono passate. L’indice di revisione controlla il commit e rifiuta modifiche locali o preparate. Il validatore mantiene aperti i giudizi superati, quindi le decisioni r630 non coprono questa modifica.",
+      "required": "Dopo il commit confrontare l’indice generato in CI con questa impronta e ripetere il riesame se cambia. Prima di pubblicare verificare separatamente provenienza dei giudizi e protezioni dei rami.",
+      "evidence": [
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/AGID_SECURE_DEVELOPMENT.md",
+        "docs/AGID_AUTOMATION.json",
+        "docs/AGID_SECTION_PAGES.json",
+        "scripts/ci/check-agid-security.py",
+        "scripts/ci/agid-review-index.py",
+        "tests/test_agid_review_index.py",
+        "tests/test_review_history.py",
+        "tests/test_assurance_cycle.py",
+        "tests/test_agid_security.py",
+        ".github/workflows/ci.yml"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-03": {
+      "verdict": "WITHHOLD",
+      "scope": "Analisi statica, regressioni di recupero, verifiche dinamiche e prove specialistiche per ogni interfaccia distribuita della r631.",
+      "rationale": "Ho rieseguito i 65 test associati, Ruff e Bandit, senza rilievi medi o alti di Bandit. Ho confrontato le 90 ricevute locali Linux x86-64 con il verificatore e i byte delle librerie. Risultano 284 ruoli provati dopo il recupero, 852 dinieghi prima dell’avvio del processo e 90 archivi troncati rifiutati. Le richieste inerti verificano l’instradamento. Mancano ancora i risultati completi della CI r631 sulle due architetture e la copertura specialistica documentata delle interfacce distribuite.",
+      "required": "Completare la matrice Linux e le prove native e di servizio sulla stessa revisione. Per ogni interfaccia acquisire la sintesi autorizzata delle verifiche dinamiche e dei test di penetrazione con perimetro, esclusioni, risultati, correzioni e nuova verifica indipendente. Custodire i dettagli in sede privata.",
+      "evidence": [
+        "docs/QUALIFICATION_R631.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/GITHUB_RECOVERY_FIELD.md",
+        "docs/PVE_PBS_REAL_FIELD_R205_IT.md",
+        ".github/workflows/rc-preflight-r218.yml",
+        "scripts/ci/qualification-ledger.py",
+        "scripts/ci/verify-technical-rc.py",
+        "scripts/ci/review-production-receipts.py",
+        "tests/test_bandit_audit_summary.py",
+        "tests/test_rc_security_r214.py",
+        "tests/test_macos_helpers.py",
+        "tests/test_verify_technical_rc.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_technical_candidate.py"
+      ],
+      "sections": {
+        "4.3": 14,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-04": {
+      "verdict": "APPROVE",
+      "scope": "Procedura di gestione degli avvisi, correzione, comunicazione riservata e ritiro della candidata di sviluppo non firmata.",
+      "rationale": "I due manifest sono invariati rispetto alla r630 e richiedono Pillow nella serie 13. Il controllo locale non ha rilevato usi diretti delle API indicate in MB-58. Ho rieseguito i 18 test associati. Il verificatore richiede lo stesso avviso e la stessa versione in entrambi i rapporti e rifiuta la deroga per un altro avviso, una correzione disponibile, una versione diversa, la scadenza o un contesto di produzione. Il titolare segue il rischio fino alla sostituzione della candidata.",
+      "required": "Verificare il nuovo audit di entrambi i manifest in CI. Riesaminare MB-58 entro il 30 dicembre 2026 e revocare subito la deroga se cambia il rischio. La scadenza è il 6 gennaio 2027 alle 00 UTC. Aggiornare entrambi i manifest dopo la correzione e definire il supporto prima della stabile.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "docs/SECURITY.md",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "requirements.txt",
+        "requirements-docs.txt",
+        "scripts/ci/audit-python.sh",
+        "scripts/ci/summarize-pip-audit.py",
+        "tests/test_pip_audit_summary.py",
+        "tests/test_security_audit_summary.py",
+        ".github/workflows/weekly-security.yml"
+      ],
+      "sections": {
+        "6.2": 46,
+        "6.8": 63
+      }
+    },
+    "A-05": {
+      "verdict": "WITHHOLD",
+      "scope": "Distinta dei componenti effettivi e provenienza delle build Rust e Python, dei cinque pacchetti desktop, dei due archivi LXC e dell’immagine OCI.",
+      "rationale": "Ho ricalcolato gli inventari dei tre lockfile, con 272 voci per il nucleo, 332 per il server e 436 per il desktop. Ho verificato gli input di XZ Utils 5.2.5 nell’archivio lzma-sys 0.1.20. I 73 test associati sono passati. Il nuovo confronto attende quattro rapporti nativi con 48 file, 24 binari e 14 licenze o note, oltre agli inventari LXC e OCI dello stesso tentativo. Mancano i rapporti completi r631, la riconciliazione delle dipendenze effettive e la provenienza autenticata dei pacchetti distribuibili.",
+      "required": "Riconciliare i sei rapporti con manifesto, pacchetti, versioni Python risolte, livelli OCI e componenti installati. Verificare librerie statiche e caricate a runtime, prerequisiti, origine degli strumenti e licenze transitive. Richiedere provenienza autenticata e firme di distribuzione autorizzate prima della produzione.",
+      "evidence": [
+        "docs/QUALIFICATION_R631.md",
+        "docs/NATIVE_PAYLOAD_INVENTORY.md",
+        "rust/Cargo.lock",
+        "rust-server/Cargo.lock",
+        "rust-desktop/Cargo.lock",
+        "scripts/ci/locked-component-inventory.py",
+        "scripts/ci/python-wheel-inventory.py",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/qualification-ledger.py",
+        "scripts/ci/runtime-inventory.py",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/ci/verify-technical-rc.py",
+        "scripts/package-rust-windows-preview.ps1",
+        "scripts/package-rust-macos-preview.sh",
+        "Dockerfile",
+        "deploy/lxc/build-template.sh",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/lxc-templates-r221.yml",
+        ".github/workflows/software-readiness-r168.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "tests/test_locked_component_inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "tests/test_platform_artifacts_r217.py",
+        "tests/test_verify_technical_rc.py",
+        "tests/test_lxc_private_age.py",
+        "tests/test_macos_helpers.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_technical_candidate.py",
+        "tests/test_runtime_inventory.py",
+        "tests/test_native_payload_inventory.py"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.5": 55,
+        "6.6": 57
+      }
+    }
+  }
+}

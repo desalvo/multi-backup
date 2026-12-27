@@ -21,36 +21,46 @@ jobs:
     name: Compile native field script and prohibit execution on GitHub-hosted runner
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - name: Test input guards and Python syntax
         shell: bash
         run: |
           set -euo pipefail
           python3 -m py_compile scripts/ci/pve-pbs-real-field-r205.py
+          python3 tests/test_pve_pbs_field.py
           if MB_PVE_PBS_FIELD=YES_ISOLATED_PVE_PBS_TEST_GUESTS \
-               python3 scripts/ci/pve-pbs-real-field-r205.py >/tmp/proxmox-field-denied.log 2>&1;then
+               python3 scripts/ci/pve-pbs-real-field-r205.py >"$RUNNER_TEMP/proxmox-field-denied.log" 2>&1;then
             echo "FAIL: PVE/PBS field script authorized provider writes on hosted CI" >&2
             exit 1
           fi
-          grep -q 'Refusing unapproved field run' /tmp/proxmox-field-denied.log
+          grep -q 'Refusing unapproved field run' "$RUNNER_TEMP/proxmox-field-denied.log"
           echo 'PASS no provider mutation outside protected self-hosted lab'
   real-provider-restore:
     name: PVE online vzdump QEMU/LXC encrypted import plus PBS VM disk and guest restores
-    if: github.event_name == 'workflow_dispatch'
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'desalvo/multi-backup' &&
+      inputs.confirm == 'YES_ISOLATED_PVE_PBS_TEST_GUESTS'
     needs: hosted-safety
     runs-on: [self-hosted, linux, multi-backup-pve-pbs-field]
     environment: multi-backup-pve-pbs-disruptive-lab
     timeout-minutes: 110
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - name: Build exact checked-out Rust native executable on actual lab PVE host
         shell: bash
         run: |
           set -euo pipefail
           test "$RUNNER_ENVIRONMENT" = self-hosted
           test "$(id -u)" -ne 0
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          export CARGO_TARGET_DIR="$PWD/rust/target"
           cargo build --locked --manifest-path rust/Cargo.toml --release --bin multi-backup-native --bin multi-backup-plugin-host
-          cargo build --locked --manifest-path rust/Cargo.toml --release -p multi-backup-plugin-pbs
+          cargo build --locked --manifest-path rust/Cargo.toml --release -p multi-backup-plugin-proxmox -p multi-backup-plugin-pbs
       - name: Actual online guest backup and provider-native/new-guest restore lab
         shell: bash
         env:
@@ -58,9 +68,9 @@ jobs:
         run: |
           set -euo pipefail
           test "$MB_PVE_PBS_FIELD" = YES_ISOLATED_PVE_PBS_TEST_GUESTS
-          python3 scripts/ci/pve-pbs-real-field-r205.py
+          python3 -I scripts/ci/pve-pbs-real-field-r205.py
       - name: Report exact qualification boundaries
         if: always()
         run: |
           echo "Native PVE/PBS field tests must use dedicated disposable guests and a manually approved self-hosted PVE/PBS lab." >> "$GITHUB_STEP_SUMMARY"
-          echo "New guests remain STOPPED; boot and guest-content certification require a separate isolated network boot acceptance." >> "$GITHUB_STEP_SUMMARY"
+          echo "Successful trial requires stopped guests. Inspect partial results before any retry. Boot and data checks require separate authorization." >> "$GITHUB_STEP_SUMMARY"

@@ -600,3 +600,11 @@ La r629 supera i controlli previsti ma i DMG dipendono da Homebrew e il componen
 The policy test now runs both downstream checks even when production stops at the evidence gate. It rejects a missing biometric build, a newer macOS target, an absent static liblzma setting or an unlocked OpenAFS test.
 
 La prova esegue entrambi i controlli finali anche quando la produzione si ferma prima. Verifica il rifiuto della build senza adattatore biometrico o liblzma statica, di un requisito macOS superiore e del test OpenAFS senza lockfile vincolante.
+
+## r631 · Recovered permissions and runtime inventories / Permessi ripristinati e inventari
+
+r631 checks permissions and revocation after encrypted recovery of all 90 module packages, reconciles platform and runtime inventories and updates GitHub and PVE/PBS trials. Production evidence is validated per module and role. No field actions or distribution signatures are authorized.
+
+r630 trial 52069009001 passed 27/27 groups on attempt 1. All 180 Linux module hashes matched in two builds. Production job 161021699787 confirmed 16/18 internal approvals with A-03 and A-05 withheld. The lab admits 166/284 roles. 118 remain Preview and all 270 operational receipts are outstanding. Verify the new trial ledger, reviews and CI against the current branch head.
+
+La r631 controlla dopo il ripristino ciascun ruolo dei 90 moduli, il rifiuto delle autorizzazioni revocate e degli archivi troncati. Riconcilia i sette pacchetti e il runtime OCI, include Git LFS per Windows e aggiorna le prove isolate GitHub e Proxmox/PBS. Le prove operative richiedono ambienti e autorizzazioni dedicate. Nessuna promozione o pubblicazione.

@@ -468,6 +468,15 @@ def exercise_recovery(name, cli, host, work, source, policy, module_digest):
     extract = [cli, "archive", "extract", "--archive", archive, "--destination", recovered, "--identity"]
     run([*extract, wrong], denial=True)
     require(not recovered.exists(), "A wrong key published files")
+    # Do not let a successful first chunk mask an interrupted archive.
+    incomplete = work / "incomplete.tar.gz.age"
+    shutil.copyfile(archive, incomplete)
+    with incomplete.open("r+b") as out:
+        out.truncate(incomplete.stat().st_size - 1)
+    run([cli, "archive", "extract", "--archive", incomplete, "--destination", recovered,
+         "--identity", identity], denial=True)
+    require(not recovered.exists() and not recovered.is_symlink(),
+            "Truncated ciphertext published a destination")
     run([*extract, identity])
     folder = recovered / name
     files = ("manifest.json", "manifest.sig", "plugin.so")
@@ -492,7 +501,67 @@ def exercise_recovery(name, cli, host, work, source, policy, module_digest):
         require(digest(replay / name / item) == digest(source / item), "Installed content mismatch")
     return {"ciphertext_sha256": digest(archive), "reinstalled_sha256": digest(replay / name / "plugin.so"),
             "restored_manifest_sha256": digest(folder / "manifest.json"),
-            "wrong_key_rejected": True, "overwrite_rejected": True}
+            "wrong_key_rejected": True, "truncation_rejected": True, "overwrite_rejected": True}
+
+
+def restored_routing(name, roles, sha, work, pol, cli, policy):
+    """Check admission on the *recovered* copy, outside the scheduler and its journal.
+
+    The wrapper produced by routing records the private staged digest before exec.
+    Only malformed, inert requests are sent. The receipt measures dispatch, never
+    a successful external operation. Check both sides of each policy change.
+    """
+    restored = work / "second-install"
+    wrapper = work / "observed-native-host"
+    marker = work / "worker-invocations"
+    request = work / "malformed-request.json"
+    initial = digest(pol)
+    require(json.loads(request.read_bytes()) == {} and digest(restored / name / "plugin.so") == sha,
+            "Unexpected post-recovery inputs")
+    signer = policy["approved"][name]["signer"]
+    observed = []
+    marker.unlink(missing_ok=True)
+
+    def invoke(role, config, admitted):
+        write_json(pol, config)
+        config_hash = digest(pol)
+        run([cli, "plugins", "dynamic-execute", "--module-root", restored, "--policy", pol,
+             "--module", name, "--role", role, "--host", wrapper, "--request", request,
+             "--timeout-seconds", "15", "--json"], denial=True)
+        if admitted:
+            observed.append(f"{role} {sha}")
+        require(marker.is_file() and marker.read_text().splitlines() == observed
+                and digest(pol) == config_hash, "Restored worker or policy mismatch")
+
+    try:
+        for role in roles:
+            invoke(role, policy, True)
+            limited = json.loads(json.dumps(policy))
+            granted = limited["approved"][name]["roles"]
+            limited["approved"][name]["roles"] = [s for s in granted if s not in (role, role + "-isolated")]
+            invoke(role, limited, False)
+            invoke(role, dict(policy, revoked_signers=[signer]), False)
+            invoke(role, dict(policy, revoked_digests=[sha]), False)
+            invoke(role, policy, True)
+    finally:
+        write_json(pol, policy)
+    require(digest(pol) == initial and digest(restored / name / "plugin.so") == sha,
+            "Recovery test left different trust or module bytes")
+    return {"tested_roles": list(roles), "module_sha256": sha, "signer_sha256": signer,
+            "worker_launches": len(observed), "removed_role_denials": len(roles),
+            "revoked_signer_denials": len(roles), "revoked_digest_denials": len(roles),
+            "external_operations": 0}
+
+
+def validate_restored_routing(row, roles):
+    proof = row.get("restored_routing")
+    expected = {"tested_roles": roles, "module_sha256": row["module_sha256"],
+                "signer_sha256": row["signer_sha256"], "worker_launches": 2 * len(roles),
+                "removed_role_denials": len(roles), "revoked_signer_denials": len(roles),
+                "revoked_digest_denials": len(roles), "external_operations": 0}
+    require(row["recovery"].get("truncation_rejected") is True
+            and json.dumps(proof, sort_keys=True) == json.dumps(expected, sort_keys=True),
+            "Missing or inconsistent restored role checks")
 
 
 def native_suite(name):
@@ -609,6 +678,7 @@ def candidate(name, roles, arch, base, cli, host, scheduler, key, pub):
     require(digest(installed / name / "plugin.so") == sha, "Approved package removed")
     route = routing(name, roles, sha, work, installed, pol, host, scheduler, policy)
     local = local_routing(name, roles, sha, work, installed, pol, host, cli, policy)
+    replay = restored_routing(name, roles, sha, work, pol, cli, policy)
     require(digest(pol) == policy_sha, "Scheduler modified authorization policy")
     write_json(pol, {**policy, "revoked_digests": [sha]})
     revoked_sha = digest(pol)
@@ -619,7 +689,7 @@ def candidate(name, roles, arch, base, cli, host, scheduler, key, pub):
     require(receipt == {"id": name, "operation": "remove", "old_digest": sha,
                         "new_digest": None, "requires_rescan": True}, "Unexpected removal receipt")
     require(not (installed / name).exists(), "Revoked package still installed")
-    result = {**reviewed, "recovery": recovery, "id": name, "roles": roles, "arch": arch, "os": "linux", "abi": 1,
+    result = {**reviewed, "restored_routing": replay, "recovery": recovery, "id": name, "roles": roles, "arch": arch, "os": "linux", "abi": 1,
               "module_sha256": sha, "manifest_sha256": digest(mf), "signer_sha256": signer,
               "checks": CHECKS, "negative_routing": route, "negative_local_routing": local,
               "revoked_worker_launches": revoked["actual_worker_launches"]}
@@ -713,6 +783,7 @@ def check_row(r, arch, rows, seen):
             and r["negative_local_routing"] == {"local_roles_tested": local,
             "actual_worker_launches": len(local), "missing_capability_launches": 0}
             and r["revoked_worker_launches"] == 0, "Incorrect routing evidence")
+    validate_restored_routing(r, rows[name])
     seen.add((arch, name))
 
 
@@ -720,7 +791,13 @@ def package_matrix(reports, rows, meta):
     validate_catalog_pins(reports)
     validate_lifecycle(reports)
     validate_recovery(reports)
-    return {**meta, "schema": 3,
+    for row in reports:
+        validate_restored_routing(row, rows[row["id"]])
+    for key in ("module_sha256", "manifest_sha256"):
+        require(len({row[key] for row in reports}) == len(reports), "Reused package identity")
+    tested = sum(len(row["restored_routing"]["tested_roles"]) for row in reports)
+    return {**meta, "restored_role_checks": tested, "restored_pre_worker_denials": 3 * tested,
+               "truncation_denials": len(reports), "schema": 3,
                "package_recoveries": len(reports),
                "native_tests": sum(row["native_suite"]["passed"] for row in reports),
                "native_ignored": sum(row["native_suite"]["ignored"] for row in reports),
@@ -761,6 +838,7 @@ def aggregate(args, rows, meta):
     require(seen == {(a, p) for a in ("x86_64", "aarch64") for p in rows}, "Missing provider package")
     args.output.mkdir(parents=True, exist_ok=True)
     write_json(args.output / "candidate-package-matrix.json", package_matrix(reports, rows, meta))
+    print("PASS 568 restored role checks, 1704 pre-worker denials and 180 incomplete archive denials")
     print("PASS 180 encrypted package restores, independent reinstalls and native suites")
     print("PASS 180 tracked catalogs and native update/rollback cycles")
     print("PASS 180 exact catalogs and 720 offline rejection cases")

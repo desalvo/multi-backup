@@ -1,3 +1,11 @@
+## r631 · Recovered permissions and runtime inventories / Permessi ripristinati e inventari
+
+r631 checks permissions and revocation after encrypted recovery of all 90 module packages, reconciles platform and runtime inventories and updates GitHub and PVE/PBS trials. Production evidence is validated per module and role. No field actions or distribution signatures are authorized.
+
+r630 trial 52069009001 passed 27/27 groups on attempt 1. All 180 Linux module hashes matched in two builds. Production job 161021699787 confirmed 16/18 internal approvals with A-03 and A-05 withheld. The lab admits 166/284 roles. 118 remain Preview and all 270 operational receipts are outstanding. Verify the new trial ledger, reviews and CI against the current branch head.
+
+La r631 controlla dopo il ripristino ciascun ruolo dei 90 moduli, il rifiuto delle autorizzazioni revocate e degli archivi troncati. Riconcilia i sette pacchetti e il runtime OCI, include Git LFS per Windows e aggiorna le prove isolate GitHub e Proxmox/PBS. Le prove operative richiedono ambienti e autorizzazioni dedicate. Nessuna promozione o pubblicazione.
+
 ## r630 · Native installer checks and trial receipts / Installer nativi e ricevute
 
 r630 targets macOS 13, removes the Homebrew xz build dependency from the Rust app and checks all seven native executables. Offline verification now checks the 21 recovery routes and script identities. The lab admits 166 of 284 roles. 118 remain Preview and none of the 90 modules is production-qualified.

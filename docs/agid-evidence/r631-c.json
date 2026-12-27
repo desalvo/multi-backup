@@ -1,0 +1,142 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-27",
+  "source_sha256": "ae11aa5068154f51e7106786fd2f57a9d583676db332cdb1b792f5ef30fe60e9",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Configurazione del server OCI e dei pod applicativi, isolamento del catalogo e vincoli di conferma della replica PostgreSQL nel codice e nelle prove locali.",
+      "rationale": "Il nuovo identificativo di revisione nell’immagine lascia invariato il processo senza login con UID e GID 10001. Helm esclude il token automatico, applica seccomp e rimuove le capability. La verifica del quorum distingue la soglia configurata dal numero di mittenti e richiede connessioni TLS distinte e replay sufficiente. Ho ripetuto i tre test di isolamento del database e controllato l’esito positivo delle tre prove Rust previste. Lo script di guasto verifica la sospensione del replay della seconda replica e la mancata conferma con protezione ridotta.",
+      "required": "Rieseguire il laboratorio PostgreSQL e la verifica dell’immagine r631 in CI. L’inizializzazione come root nel laboratorio Kind richiede isolamento. Verificare nel sito identità, permessi, segmenti dedicati e domini di guasto. La promozione dopo arresto controllato del primario non dimostra il failover automatico.",
+      "evidence": [
+        "Dockerfile",
+        "deploy/helm/multi-backup/templates/deployment.yaml",
+        "tests/kubernetes/ci-cluster.yaml",
+        "rust-server/src/cluster_durability.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        "tests/test_db_network_isolation_r081.py",
+        "docs/AGID_AUTOMATION.json"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Regole di accesso del lettore isolato Helm e traffico ammesso fra gateway, due repliche applicative e catalogo del laboratorio.",
+      "rationale": "Ho ripetuto il rendering del lettore e verificato dieci rifiuti di configurazioni incompatibili. Il lettore richiede entrambi i selettori del gateway sulla TCP 8080 e blocca ogni uscita. Nel profilo replicato le sole destinazioni ammesse sono il database locale al namespace sulla TCP 5432 e il DNS di sistema sulla porta 53. Il database non può iniziare connessioni. Sono superate le due prove locali della policy e le tre del server su origine, segreti distinti e intestazioni del proxy.",
+      "required": "Abilitare esplicitamente il profilo corretto. Ripetere i flussi autorizzati e vietati fra nodi con un plugin di rete che applichi le regole. Controllare le policy additive, chi può assegnare etichette, le regole DNS e il port forwarding. La verifica locale dei manifesti non misura il traffico del sito.",
+      "evidence": [
+        "rust-server/src/security.rs",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "scripts/ci/test-isolated-reader.py",
+        "deploy/replica-network.yaml",
+        "scripts/ci/replica-network.sh",
+        "tests/test_replica_network.py",
+        "docs/INTERNAL_QUALIFICATION.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Controlli interni del catalogo firmato, aggiornamento, ritorno autorizzato e nuova installazione dopo recupero su Linux x86-64. Verifica del codice di riconciliazione degli inventari di prova.",
+      "rationale": "Ho confrontato le 90 ricevute locali con l’impronta dello script r631. Per ogni modulo coincidono le impronte del binario ripristinato, reinstallato e riammesso dopo il ritorno alla versione autorizzata. Chiave errata, troncamento e sovrascrittura sono stati respinti. I 284 ruoli hanno prodotto 568 ingressi controllati e 852 rifiuti prima dell’avvio per rimozione del ruolo, revoca del firmatario o revoca dell’impronta. I 77 test previsti sono superati. Il registro controlla la corrispondenza fra revisione, tentativo e artefatti. La prova usa firme temporanee e richieste inerti. Una prova aggiuntiva di invocazione autorizzata ha segnalato un errore di chiusura del canale o pulizia, seguito da tre ripetizioni singole riuscite e da tutte le 18 prove superate in serie.",
+      "required": "Indagare l’errore intermittente sotto carico. Completare la matrice r631 con Linux aarch64, verificare gli artefatti installati e gli inventari nativi, LXC e OCI della stessa esecuzione. Per la distribuzione verificare separatamente provenienza, autorità di firma, notarizzazione ove prevista e prove di revoca e ritorno sui sistemi supportati.",
+      "evidence": [
+        "rust/src/plugin_catalog.rs",
+        "rust/tests/dynamic_plugins.rs",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/native-payload-inventory.py",
+        "scripts/ci/runtime-inventory.py",
+        "scripts/ci/qualification-ledger.py",
+        "scripts/ci/review-production-receipts.py",
+        "scripts/ci/verify-technical-rc.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_native_payload_inventory.py",
+        "tests/test_runtime_inventory.py",
+        "tests/test_technical_candidate.py",
+        "docs/NATIVE_PAYLOAD_INVENTORY.md",
+        "docs/QUALIFICATION_R631.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Modello interno delle minacce per quorum, autorità offline, archivio e destinazione, inclusi i percorsi predisposti per GitHub, Proxmox VE e PBS.",
+      "rationale": "Il registro distingue responsabilità, impatto e condizioni di riesame per scritture divergenti, replica in ritardo, sostituzione di dati e furto di credenziali. Le tre prove Rust coprono 168 configurazioni di partizione, revoca della delega e rifiuto del catalogo con nodo o chiave errati o dati alterati. Ho esaminato anche i 22 test locali dei nuovi confini. GitHub separa le credenziali e confronta le referenze con la copia recuperata prima della scrittura. Il gestore PVE/PBS vincola il tentativo al codice approvato, riserva quattro ID distinti e verifica il disco PBS prima delle scritture esterne.",
+      "required": "Restano i rischi di revoca offline differita, perdita comune delle repliche e alterazione all’origine. Conservare una copia indipendente. Prima di prove reali verificare protezioni degli ambienti, deleghe e isolamento dei runner. Dopo un’interruzione ispezionare lo stato prima di un nuovo tentativo. Il rifiuto ripetuto del worker non dimostra la causa remota. Nessuna prova sul campo è inclusa.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "rust/src/cluster_control.rs",
+        "rust/src/lease_checkpoint.rs",
+        "rust/src/cluster_offline.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        "scripts/ci/github-recovery-check.py",
+        "scripts/ci/github-recovery-isolated.sh",
+        "scripts/ci/github-remote-recovery-field.sh",
+        "scripts/ci/pve-pbs-real-field-r205.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "docs/GITHUB_RECOVERY_FIELD.md",
+        "docs/PVE_PBS_REAL_FIELD_R205_IT.md",
+        "docs/QUALIFICATION_R631.md"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Minimizzazione degli indicatori, separazione dei diritti sui dati, rettifica del catalogo, protezione delle copie e cancellazione locale nei percorsi esaminati.",
+      "rationale": "Ho verificato i nove esiti positivi previsti per la r631. Il monitor costruisce contatori da campi espliciti e le prove escludono identità, profili e manifesti di recupero dalle viste limitate. Il cambio di alias dopo una revoca conserva i diritti del proprietario senza riattivare la delega. La pianificazione rispetta la protezione WORM. Una protezione corrotta blocca la cancellazione e la rimozione selettiva lascia una traccia di audit. La prova PostgreSQL di rotazione controlla l’assenza di cookie e token nei due file.",
+      "required": "Ripetere la rotazione sulle repliche attive. Il gestore deve definire tempi, destinatari e cancellazione di registri e copie temporanee, controllare i residui dopo interruzioni e valutare la correlazione di orari e identificativi. Mantenere i vincoli di conservazione durante gli incidenti. Il giudizio tecnico interno non certifica la conformità normativa.",
+      "evidence": [
+        "rust-server/src/monitoring.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust/src/cluster_access.rs",
+        "rust/src/backup_policy.rs",
+        "rust/src/archive_management.rs",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

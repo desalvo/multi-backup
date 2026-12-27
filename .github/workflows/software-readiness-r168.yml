@@ -104,6 +104,14 @@ jobs:
         run: |
           set -euo pipefail
           docker build --progress plain --build-arg GITHUB_SHA="$GITHUB_SHA" --tag multi-backup:ci-kind .
+      - name: Inventory the same local image without running its entrypoint
+        run: python3 scripts/ci/runtime-inventory.py --oci --output oci-inventory.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: try-${{ github.run_attempt }}-oci-inventory
+          path: oci-inventory.json
+          retention-days: 30
+          if-no-files-found: error
       - name: Reuse existing hardened OCI gateway acceptance
         run: bash scripts/test-server-gateway-container.sh multi-backup:ci-kind
       - name: Test arbitrary UID restricted container runtime and deployment policy

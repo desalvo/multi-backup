@@ -17,7 +17,10 @@ concurrency:
   cancel-in-progress: false
 jobs:
   isolated-recovery:
-    if: github.actor == 'desalvo'
+    if: >-
+      github.repository == 'desalvo/multi-backup' &&
+      github.ref == 'refs/heads/feature/r423-independent-virtual-storage' &&
+      github.actor == 'desalvo' && github.triggering_actor == 'desalvo'
     runs-on: ubuntu-24.04
     environment: multi-backup-github-recovery-field
     timeout-minutes: 30
@@ -34,15 +37,23 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Build exact core
+      - name: Build exact CLI, host and signed GitHub module
         run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends age git-lfs
-          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+          sudo apt-get install -y --no-install-recommends age git-lfs jq
+          cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+          cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-github
+      - name: Verify the signed flow with disposable local Git and no network
+        run: bash scripts/ci/github-recovery-isolated.sh
       - name: Real private repository create-only recovery
         env:
-          GH_TOKEN: ${{ secrets.MULTI_BACKUP_GITHUB_RECOVERY_TEST_TOKEN }}
+          MB_CONFIRM: ${{ inputs.confirmation }}
+          MB_EXPECTED_SHA: ${{ inputs.expected_sha }}
+          MB_READ_TOKEN: ${{ secrets.MULTI_BACKUP_GITHUB_RECOVERY_READ_TOKEN }}
+          MB_WRITE_TOKEN: ${{ secrets.MULTI_BACKUP_GITHUB_RECOVERY_WRITE_TOKEN }}
           MB_TEST_ACCOUNT: ${{ vars.MULTI_BACKUP_GITHUB_RECOVERY_TEST_ACCOUNT }}
           MB_TEST_ACCOUNT_ID: ${{ vars.MULTI_BACKUP_GITHUB_RECOVERY_TEST_ACCOUNT_ID }}
           MB_TEST_SOURCE: ${{ vars.MULTI_BACKUP_GITHUB_RECOVERY_TEST_SOURCE }}
-        run: bash scripts/ci/github-remote-recovery-field.sh
+          MB_TEST_SOURCE_ID: ${{ vars.MULTI_BACKUP_GITHUB_RECOVERY_TEST_SOURCE_ID }}
+        run: bash scripts/ci/github-remote-recovery-field.sh --live

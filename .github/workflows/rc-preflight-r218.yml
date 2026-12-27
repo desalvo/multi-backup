@@ -440,6 +440,18 @@ jobs:
             --evidence evidence --sha "$GITHUB_SHA" --out qualified-rc
           cp verified-readiness/PLUGIN_READINESS.* qualified-rc/
           (cd qualified-rc && rm SHA256SUMS && sha256sum -- * > SHA256SUMS && sha256sum --strict -c SHA256SUMS)
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: inputs.technical_trial
+        with:
+          pattern: 'try-${{ github.run_attempt }}-{native-payload-*,oci-inventory,lxc-inventory}'
+          path: trial-inventories
+          merge-multiple: false
+      - name: Reconcile the 90 modules with the seven native assets and OCI image
+        if: inputs.technical_trial
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/check-dynamic-migration.py --catalog evidence/catalog.json --qualification-report evidence/qualification.json
+          python3 scripts/ci/qualification-ledger.py --bundle qualified-rc --receipts receipts --reports trial-inventories --statuses evidence/qualification.json --output evidence/qualification-ledger.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ${{ inputs.technical_trial && 'multi-backup-0.1.0-technical-rc-unsigned' || 'multi-backup-0.1.0-rc-candidate' }}

@@ -38,6 +38,8 @@ jobs:
           cargo test --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-github
           cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
           cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-github
+      - name: Check signed GitHub backup and create-only restore in a disconnected Git fixture
+        run: bash scripts/ci/github-recovery-isolated.sh
       - name: Exercise GitHub provider and independent Git object restore
         env:
           GH_TOKEN: ${{ github.token }}

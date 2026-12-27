@@ -2469,3 +2469,11 @@ r630 targets macOS 13, removes the Homebrew xz build dependency from the Rust ap
 r629 trial 52049788685 passed 27/27 groups on attempt 1. All 180 module hashes matched in two builds. Production job 160947654791 confirmed clean inputs, 16/18 internal approvals and withheld A-03 and A-05. All 270 production receipts remain outstanding. Check the new exact-source trial and native macOS results before using r630.
 
 La r629 supera i controlli previsti ma i DMG dipendono da Homebrew e il componente biometrico richiede un sistema più recente di quello dichiarato. La r630 verifica i binari sul DMG e dopo la copia. Il controllo offline distingue il percorso locale SQLite dai 20 percorsi amministrativi. Nessuna promozione dei ruoli Preview o autorizzazione alla pubblicazione.
+
+## r631 · Recovered permissions and runtime inventories / Permessi ripristinati e inventari
+
+r631 checks permissions and revocation after encrypted recovery of all 90 module packages, reconciles platform and runtime inventories and updates GitHub and PVE/PBS trials. Production evidence is validated per module and role. No field actions or distribution signatures are authorized.
+
+r630 trial 52069009001 passed 27/27 groups on attempt 1. All 180 Linux module hashes matched in two builds. Production job 161021699787 confirmed 16/18 internal approvals with A-03 and A-05 withheld. The lab admits 166/284 roles. 118 remain Preview and all 270 operational receipts are outstanding. Verify the new trial ledger, reviews and CI against the current branch head.
+
+La r631 controlla dopo il ripristino ciascun ruolo dei 90 moduli, il rifiuto delle autorizzazioni revocate e degli archivi troncati. Riconcilia i sette pacchetti e il runtime OCI, include Git LFS per Windows e aggiorna le prove isolate GitHub e Proxmox/PBS. Le prove operative richiedono ambienti e autorizzazioni dedicate. Nessuna promozione o pubblicazione.

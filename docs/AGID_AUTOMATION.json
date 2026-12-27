@@ -56,7 +56,11 @@
         "py:bandit_audit_summary",
         "py:rc_security_r214",
         "py:macos_helpers",
-        "py:verify_technical_rc"
+        "py:verify_technical_rc",
+        "py:github_recovery_field",
+        "py:pve_pbs_field",
+        "py:qualification_ledger",
+        "py:technical_candidate"
       ]
     },
     "A-04": {
@@ -83,7 +87,11 @@
         "py:platform_artifacts_r217",
         "py:verify_technical_rc",
         "py:lxc_private_age",
-        "py:macos_helpers"
+        "py:macos_helpers",
+        "py:qualification_ledger",
+        "py:technical_candidate",
+        "py:runtime_inventory",
+        "py:native_payload_inventory"
       ]
     },
     "B-01": {
@@ -100,7 +108,9 @@
         "core:archive::tests::traversal_and_links_have_no_safe_member_path",
         "core:cloud_drive::tests::rejects_traversal_unknown_backend_and_unsafe_names",
         "py:libvirt_xml_security",
-        "py:ha_proxmox_vm"
+        "py:ha_proxmox_vm",
+        "py:github_recovery_field",
+        "py:pve_pbs_field"
       ]
     },
     "B-02": {
@@ -118,7 +128,9 @@
         "server:security::tests::user_privileges_are_deny_by_default",
         "server:dynamic_inventory::tests::linked_browse_scopes_reject_cross_account_and_wrong_folder",
         "server:security_tests::expired_sessions_do_not_exhaust_login_capacity",
-        "core:cluster_access::tests::metadata_correction_preserves_ownership_after_grant_revocation"
+        "core:cluster_access::tests::metadata_correction_preserves_ownership_after_grant_revocation",
+        "py:github_recovery_field",
+        "py:pve_pbs_field"
       ]
     },
     "B-03": {
@@ -136,7 +148,9 @@
         "github:github_native::public_tests::public_git_and_lfs_inherit_no_authority",
         "server:oidc::tests::rotated_secret_is_reloaded_and_missing_store_fails_closed",
         "core:vault::tests::encrypted_identity_rejects_aliases_and_insecure_permissions",
-        "core:vault::tests::rejects_plaintext_and_oversized_vault"
+        "core:vault::tests::rejects_plaintext_and_oversized_vault",
+        "py:github_recovery_field",
+        "py:pve_pbs_field"
       ]
     },
     "B-04": {
@@ -169,7 +183,9 @@
         "core:agent_protocol::copy::tests::private_spool_aliases_and_non_regular_entries_are_rejected",
         "py:windows_unix",
         "core:agent_protocol::copy::tests::keep_both_copies_and_refuse_changed_links_modes_lengths_or_cancellation",
-        "py:native_recovery_archive"
+        "py:native_recovery_archive",
+        "py:github_recovery_field",
+        "py:pve_pbs_field"
       ]
     },
     "B-06": {
@@ -233,7 +249,10 @@
         "nvmeof:fc_snapshot::raw_restore_tests::raw_writer_refuses_nonblank_and_roundtrips_authenticated_chunks",
         "py:native_recovery_archive",
         "py:preview_evidence_consistency",
-        "py:lxc_private_age"
+        "py:lxc_private_age",
+        "py:github_recovery_field",
+        "py:pve_pbs_field",
+        "py:qualification_ledger"
       ]
     },
     "C-01": {
@@ -286,7 +305,11 @@
         "core:plugin_catalog::tests::verify_package_before_reporting_a_match",
         "py:lxc_private_age",
         "py:macos_helpers",
-        "py:verify_technical_rc"
+        "py:verify_technical_rc",
+        "py:qualification_ledger",
+        "py:technical_candidate",
+        "py:runtime_inventory",
+        "py:native_payload_inventory"
       ]
     },
     "D-01": {
@@ -303,7 +326,9 @@
       "checks": [
         "core:cluster_control::tests::every_three_five_seven_voter_partition_fences_minorities_and_stale_writers",
         "core:lease_checkpoint::linux::tests::forced_checks_and_permanent_denial",
-        "core:cluster_offline::disk::tests::encrypted_wrong_node_key_and_tamper"
+        "core:cluster_offline::disk::tests::encrypted_wrong_node_key_and_tamper",
+        "py:github_recovery_field",
+        "py:pve_pbs_field"
       ]
     },
     "D-02": {

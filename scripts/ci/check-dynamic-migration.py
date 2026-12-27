@@ -66,42 +66,70 @@ def require_production_evidence(provider, statuses, source, root=ROOT):
             or set(provider.get("dynamic_roles", roles)) != roles
             or any(statuses.get(role) not in {"ready", "ready_scoped"} for role in roles)):
         raise ValueError("Incomplete operational coverage: " + provider["id"])
-    artifacts = None
-    for key, checks in RECEIPTS.items():
+    verified, _ = observed_receipts(provider, source, root)
+    if set(verified) != set(RECEIPTS):
+        raise ValueError("Missing evidence: " + provider["id"])
+
+
+def validate_summary(row, name, roles, key, source, prior=None):
+    """Check a sanitized summary without granting trust to the file or its issuer."""
+    if (not isinstance(row, dict) or row.get("production_qualified") is not True
+            or row.get("scope") != "production" or row.get("source_sha256") != source
+            or row.get("kind") != key or row.get("id") != name
+            or any(type(row.get(k)) is not int or row[k] < 1 for k in ("run_id", "job_id", "run_attempt"))
+            or not isinstance(row.get("roles"), list) or not all(isinstance(v, str) for v in row["roles"])
+            or sorted(row["roles"]) != sorted(roles)):
+        raise ValueError("Invalid production scope: " + key)
+    modules = row.get("modules")
+    if (not isinstance(modules, dict) or set(modules) != {"x86_64", "aarch64"}
+            or any(not isinstance(v, str) or not re.fullmatch("[0-9a-f]{64}", v) for v in modules.values())
+            or len(set(modules.values())) != 2 or (prior is not None and modules != prior)):
+        raise ValueError("Module identity mismatch")
+    identity = {k: row[k] for k in ("id", "kind", "roles", "run_id", "job_id", "run_attempt",
+                                     "source_sha256", "production_qualified", "scope")}
+    expected = dict(identity, schema=1, modules=modules,
+                    checks={role: dict.fromkeys(RECEIPTS[key], True) for role in roles})
+    if json.dumps(row, sort_keys=True) != json.dumps(expected, sort_keys=True):
+        raise ValueError("Incomplete or mismatched operational receipt " + key)
+    return identity, modules
+
+
+def observed_receipts(provider, source, root):
+    """A claim alone cannot remove a pending receipt, even before a promotion."""
+    verified = []
+    modules = None
+    for key in RECEIPTS:
         proof = provider.get(key)
         if not isinstance(proof, dict):
-            raise ValueError("Missing evidence: " + key)
-        if (proof.get("production_qualified") is not True or proof.get("scope") != "production"
-                or proof.get("source_sha256") != source or proof.get("kind") != key
-                or any(type(proof.get(k)) is not int or proof[k] < 1 for k in ("run_id", "job_id", "run_attempt"))
-                or not re.fullmatch("[0-9a-f]{64}", proof.get("receipt_sha256", ""))
-                or proof.get("id") != provider["id"] or sorted(proof.get("roles", ())) != sorted(roles)):
-            raise ValueError("Invalid production scope: " + key)
+            continue  # Historical text and lab references are not production receipts.
+        if (proof.get("kind") != key or proof.get("id") != provider["id"]
+                or not isinstance(proof.get("receipt_sha256"), str)
+                or not re.fullmatch("[0-9a-f]{64}", proof["receipt_sha256"])):
+            raise ValueError("Invalid evidence reference: " + key)
         row = read_receipt(proof, root)
-        identity = {k: proof[k] for k in ("id", "kind", "roles", "run_id", "job_id", "run_attempt",
-                                           "source_sha256", "production_qualified", "scope")}
-        modules = row.get("modules")
-        if (not isinstance(modules, dict) or set(modules) != {"x86_64", "aarch64"}
-                or any(not isinstance(v, str) or not re.fullmatch("[0-9a-f]{64}", v) for v in modules.values())
-                or len(set(modules.values())) != 2 or (artifacts is not None and modules != artifacts)):
-            raise ValueError("Module identity mismatch")
-        artifacts = modules
-        expected = dict(identity, schema=1, modules=modules,
-                        checks={role: dict.fromkeys(checks, True) for role in roles})
-        if json.dumps(row, sort_keys=True) != json.dumps(expected, sort_keys=True):
-            raise ValueError("Incomplete or mismatched operational receipt " + key)
+        identity, modules = validate_summary(row, provider["id"], provider["roles"], key, source, modules)
+        if json.dumps(proof, sort_keys=True) != json.dumps(
+                dict(identity, receipt_sha256=proof["receipt_sha256"]), sort_keys=True):
+            raise ValueError("Evidence reference mismatch: " + key)
+        verified.append(key)
+    return verified, modules
 
 
-def qualification_report(actual, statuses, source):
+def qualification_report(actual, statuses, source, root=ROOT):
     rows = []
+    binaries = set()
     for provider in sorted(actual, key=lambda x: x["id"]):
         name = provider["id"]
         ready = sorted(k for k in provider["roles"] if statuses[name][k] in {"ready", "ready_scoped"})
+        verified, modules = observed_receipts(provider, source, root)
+        if modules:
+            if binaries.intersection(modules.values()):
+                raise ValueError("Module reused across providers")
+            binaries.update(modules.values())
+        if provider["migration"] == "dynamic_qualified":
+            require_production_evidence(provider, statuses[name], source, root)
         rows.append(dict(id=name, covered=ready, preview=sorted(set(provider["roles"]) - set(ready)),
-                         missing=[k for k in RECEIPTS if not isinstance(provider.get(k), dict)
-                                  or provider[k].get("production_qualified") is not True
-                                  or provider[k].get("scope") != "production"
-                                  or provider[k].get("source_sha256") != source],
+                         missing=[k for k in RECEIPTS if k not in verified],
                          qualified=provider["migration"] == "dynamic_qualified"))
     return dict(schema=1, source_sha256=source, providers=rows,
                 covered=sum(len(r["covered"]) for r in rows), preview=sum(len(r["preview"]) for r in rows),
@@ -587,8 +615,9 @@ def main():
     assert sum(counts.values()) == 284
     print(json.dumps({"providers": len(actual), "roles": 284,
                       "migration_role_counts": dict(counts), "fully_migrated": len(complete), "static_removed_providers": sum(p["static_execution_removed"] for p in actual), "static_removed_roles": sum(len(p.get("dynamic_roles",p["roles"])) for p in actual if p["static_execution_removed"])}, indent=2))
-    if args.qualification_report:
+    if args.qualification_report or args.require_complete:
         report = qualification_report(actual, statuses_by_id, qualification_source())
+    if args.qualification_report:
         with args.qualification_report.open("x", encoding="utf-8") as output:
             json.dump(report, output, indent=2)
             output.write("\n")

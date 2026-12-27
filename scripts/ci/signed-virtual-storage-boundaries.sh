@@ -98,3 +98,6 @@ for id in proxmox pbs;do
  cmp "$fixture/$sub/$file" "$dest/$ns/$sub/$file"
  echo "PASS $id independent signed offline media recovery, exact byte match and no replacement"
 done
+
+# Check the field runner with local signed fixtures only.
+bash scripts/ci/pve-pbs-offline-contract.sh

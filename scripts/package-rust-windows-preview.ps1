@@ -31,10 +31,30 @@ foreach ($name in @('age.exe','age-keygen.exe')) {
     if (!$binary) { throw "Could not locate actual $name" }
     Copy-Item -LiteralPath $binary.FullName -Destination (Join-Path $bundle 'bin')
 }
-foreach ($name in @('gh.exe','git-lfs.exe')) {
-    $resolved = Get-Command $name -ErrorAction SilentlyContinue
-    if (!$resolved -or !(Test-Path $resolved.Source)) { throw "Missing required native helper $name" }
-    Copy-Item -LiteralPath $resolved.Source -Destination (Join-Path $bundle 'bin')
+$gh = Get-Command gh.exe -CommandType Application -ErrorAction Stop
+Copy-Item -LiteralPath $gh.Source -Destination (Join-Path $bundle 'bin')
+# Git for Windows exposes a launcher in cmd which depends on the surrounding
+# Git installation. Ship the real x64 program from that same installation.
+$gitCommand = Get-Command git.exe -CommandType Application -ErrorAction Stop
+$gitBin = Split-Path -Parent $gitCommand.Source
+$gitRoot = Split-Path -Parent $gitBin
+if ((Split-Path -Leaf $gitRoot) -eq 'mingw64') { $gitRoot = Split-Path -Parent $gitRoot }
+$lfs = Get-Item -LiteralPath (Join-Path $gitRoot 'mingw64/bin/git-lfs.exe') -ErrorAction Stop
+if (($lfs.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $lfs.Length -lt 1MB) {
+    throw 'Expected the Git for Windows x64 Git LFS program'
+}
+$lfsCopy = Join-Path $bundle 'bin/git-lfs.exe'
+Copy-Item -LiteralPath $lfs.FullName -Destination $lfsCopy
+if ((Get-FileHash -LiteralPath $lfsCopy).Hash -ne (Get-FileHash -LiteralPath $lfs.FullName).Hash) {
+    throw 'Git LFS package copy changed'
+}
+$lfsVersion = & $lfsCopy version
+if ($LASTEXITCODE -ne 0 -or $lfsVersion -notmatch '^git-lfs/[0-9]+\.[0-9]+\.[0-9]+') {
+    throw 'Bundled Git LFS probe failed'
+}
+foreach ($license in @('packaging/linux/age-helper/LICENSE.age', 'packaging/macos/LICENSE.gh',
+                       'packaging/macos/LICENSE.git-lfs')) {
+    Copy-Item -LiteralPath $license -Destination (Join-Path $bundle 'bin')
 }
 & (Join-Path $bundle 'bin/age.exe') --version
 & (Join-Path $bundle 'bin/multi-backup-native.exe') --version

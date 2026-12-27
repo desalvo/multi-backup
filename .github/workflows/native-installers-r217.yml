@@ -42,6 +42,7 @@ jobs:
           cargo build --locked --manifest-path rust-desktop/Cargo.toml --release --bin multi-backup-desktop
           cargo test --locked --manifest-path rust/Cargo.toml --test age_native_compatibility -- --nocapture
           bash scripts/ci/package-ubuntu24-r217.sh
+          python3 scripts/ci/native-payload-inventory.py --platform ubuntu-amd64 --package packages/*.deb --out native-payload.json
       - name: Require unchanged committed dependency inputs
         shell: bash
         run: git diff --exit-code -- rust/Cargo.toml rust/Cargo.lock rust-desktop/Cargo.toml rust-desktop/Cargo.lock
@@ -51,6 +52,13 @@ jobs:
           name: ${{ inputs.isolate_attempt && format('try-{0}-', github.run_attempt) || '' }}rc217-ubuntu24-amd64-native-deb
           path: packages/*
           retention-days: 21
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: inputs.retain_artifacts
+        with:
+          name: try-${{ github.run_attempt }}-native-payload-ubuntu-amd64
+          path: native-payload.json
+          retention-days: 30
           if-no-files-found: error
 
   mac-dmg:
@@ -117,6 +125,7 @@ jobs:
             cargo test --locked --manifest-path rust/Cargo.toml --test native_cli_restore_matrix -- --nocapture
           shasum -a 256 "$new" > "$new.sha256"
           printf '%s\n' "$GITHUB_SHA" > "SOURCE_SHA-mac-$MAC_ARCH.txt"
+          python3 scripts/ci/native-payload-inventory.py --platform "macos-$MAC_ARCH" --package "$new" --installed "$app" --out native-payload.json
           echo 'Verified installed ad-hoc signed Rust DMG; NOT Apple-notarized' >> "$GITHUB_STEP_SUMMARY"
       - name: Require unchanged committed dependency inputs
         shell: bash
@@ -130,6 +139,13 @@ jobs:
             multi-backup-r217-rc-preview-macos-${{ matrix.arch }}.dmg.sha256
             SOURCE_SHA-mac-${{ matrix.arch }}.txt
           retention-days: 21
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: inputs.retain_artifacts
+        with:
+          name: try-${{ github.run_attempt }}-native-payload-macos-${{ matrix.arch }}
+          path: native-payload.json
+          retention-days: 30
           if-no-files-found: error
 
   win-inno:
@@ -173,6 +189,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'CLI failed' }
           & $age --version
           if ($LASTEXITCODE -ne 0) { throw 'Age helper failed' }
+          $lfsVersion = & (Join-Path $dest 'bin/git-lfs.exe') version
+          if ($LASTEXITCODE -ne 0 -or $lfsVersion -notmatch '^git-lfs/[0-9]+\.[0-9]+\.[0-9]+') { throw 'Installed Git LFS failed' }
           try {
             $helper=Join-Path $dest 'bin'
             $env:MULTI_BACKUP_REQUIRE_AGE_PQ='1'
@@ -192,6 +210,8 @@ jobs:
           $zipSha=(Get-FileHash $portable -Algorithm SHA256).Hash.ToLowerInvariant()
           "$zipSha  $portable" | Set-Content -Encoding ascii "$portable.sha256"
           Set-Content -Encoding ascii SOURCE_SHA-win-r217.txt $env:GITHUB_SHA
+          python scripts/ci/native-payload-inventory.py --platform windows-x64 --package "$installer" --portable "$portable" --installed "$dest" --out native-payload.json
+          if ($LASTEXITCODE -ne 0) { throw 'Installed payload inventory failed' }
           Write-Output 'PASS installed Inno native Windows Rust GUI, CLI and age; UNSIGNED RC preview'
       - name: Require unchanged committed dependency inputs
         shell: bash
@@ -207,6 +227,13 @@ jobs:
             SHA256SUMS-win-r217.txt
             SOURCE_SHA-win-r217.txt
           retention-days: 21
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: inputs.retain_artifacts
+        with:
+          name: try-${{ github.run_attempt }}-native-payload-windows-x64
+          path: native-payload.json
+          retention-days: 30
           if-no-files-found: error
 
   all-platforms:

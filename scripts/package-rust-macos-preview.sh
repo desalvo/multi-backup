@@ -43,7 +43,7 @@ for helper in age age-keygen gh git-lfs; do
   "$APP/Contents/Resources/bin/$helper" --version >/dev/null
 done
 mkdir -p "$APP/Contents/Resources/licenses"
-install -m 644 packaging/linux/age-helper/LICENSE.age packaging/macos/LICENSE.gh \
+install -m 644 LICENSE packaging/linux/age-helper/LICENSE.age packaging/macos/LICENSE.gh \
   packaging/macos/LICENSE.git-lfs "$APP/Contents/Resources/licenses/"
 # LocalAuthentication/Keychain adapter is a compiled native Swift helper
 # rather than Python. It is device-only and never prints the vault password

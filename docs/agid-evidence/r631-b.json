@@ -1,0 +1,214 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-27",
+  "source_sha256": "ae11aa5068154f51e7106786fd2f57a9d583676db332cdb1b792f5ef30fe60e9",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Validazione degli ingressi del laboratorio GitHub e PVE/PBS, delle query Proxmox, dei documenti libvirt e dei percorsi di archivio.",
+      "rationale": "Ho rieseguito i 48 test previsti. Le query ammesse separano il valore esadecimale dal testo SQL e psql lo tratta come letterale. Il lettore libvirt limita la lunghezza e vieta DTD, entità e riferimenti esterni anche in UTF-16. Il protocollo agente respinge campi sconosciuti. Nella r631 GitHub vincola proprietario, repository e ID esatti, mentre PVE/PBS scarta chiavi JSON duplicate, date errate e ID sovrapposti.",
+      "required": "Conservare defusedxml nell’ambiente isolato. Convalidare i formati effettivi dei servizi prima di qualsiasi prova autorizzata. I test dei contratti usano dati sintetici.",
+      "evidence": [
+        "scripts/ci/ha-three-vm-proxmox.py",
+        "tests/test_ha_proxmox_vm.py",
+        "rust/plugins/libvirt/src/inspect.py",
+        "tests/test_libvirt_xml_security.py",
+        "rust/src/archive.rs",
+        "rust/src/agent_protocol.rs",
+        "scripts/ci/github-recovery-check.py",
+        "scripts/ci/pve-pbs-real-field-r205.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Sessioni condivise, separazione per sito e account, permesso di ripristino e ammissione alle prove manuali.",
+      "rationale": "Ho rieseguito 28 test. Il server consulta PostgreSQL a ogni richiesta in modalità replicata e nega il ripristino al lettore. Ho esaminato la prova di logout su due repliche con cache obsoleta. La correzione di un alias preserva la revoca e la navigazione vincolata respinge account o cartella diversi. Le prove r631 separano i profili GitHub e richiedono permessi locali aggiuntivi per avviare vzdump e creare guest.",
+      "required": "Ripetere il logout con PostgreSQL attivo e verificare la configurazione degli ambienti protetti. Restano da provare separatamente i diritti offline e le assegnazioni del sito operativo.",
+      "evidence": [
+        "rust-server/src/main.rs",
+        "rust-server/src/cluster.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust-server/src/security.rs",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust/src/cluster_access.rs",
+        "scripts/ci/github-remote-recovery-field.sh",
+        "scripts/ci/pve-pbs-real-field-r205.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Accesso ai segreti su Unix, deposito cifrato, autorizzazioni di monitoraggio e distribuzione dei token ai processi GitHub di prova.",
+      "rationale": "Ho rieseguito 28 test, inclusi rotazione e rimozione del segreto OIDC. Il lettore confronta file e descrittore, proprietario, permessi e numero di collegamenti. Il deposito protegge chiave e contenuto decifrato con Zeroizing. Ho verificato scadenza e revoca di monitor.read. Nel profilo pubblico solo gh riceve il token. Il contratto privato r631 esige due credenziali distinte e limita i file temporanei al proprietario.",
+      "required": "Verificare supporto temporaneo cifrato, revoca e durata effettiva dei token nell’ambiente approvato. I permessi dei file temporanei da soli non dimostrano cifratura a riposo. Restano escluse le credenziali reali e la cancellazione garantita di ogni copia nei processi esterni.",
+      "evidence": [
+        "rust-server/src/oidc.rs",
+        "rust/src/protected_config.rs",
+        "rust/src/vault.rs",
+        "rust-server/src/monitoring.rs",
+        "rust/plugins/github/src/github_native.rs",
+        "scripts/ci/github-remote-recovery-field.sh",
+        ".github/workflows/github-remote-recovery-field.yml",
+        "scripts/ci/pve-pbs-real-field-r205.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Trasporto e autenticazione dell’agente, verifica OIDC, protezione dei numeri di sequenza e identità age di laboratorio.",
+      "rationale": "Ho ripetuto i sei test assegnati. Il verificatore rifiuta prove alterate o ripetute e il registro impone in transazione l’unicità di agente e sequenza, ricontrollando approvazione e revoca prima della conferma. OIDC rifiuta HTTP prima del collegamento. Ho inoltre rieseguito il caso FC con chiave age errata senza pubblicazione. Il rifiuto della CA estranea è documentato nella ricevuta Windows della r630, esecuzione 52069009001.",
+      "required": "Ripetere sulla r631 il collaudo Windows con PostgreSQL 16 e CA estranea. Verificare separatamente il materiale di fiducia del sito e le firme destinate alla distribuzione.",
+      "evidence": [
+        "rust/src/agent_protocol.rs",
+        "rust/src/bin/multi-backup-agent.rs",
+        "rust-server/src/agent_registry.rs",
+        "rust-server/src/agent_https_acceptance.rs",
+        "rust-server/src/oidc.rs",
+        "scripts/ci/windows-unix-driver.py",
+        "tests/test_ha_patrontls_config.py",
+        "rust/plugins/fc/src/lib.rs"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Pubblicazione atomica del contenuto cifrato, copie trattenute, contatore NTFS e preparazione delle prove in directory private.",
+      "rationale": "Ho ripetuto 31 test. Due invii concorrenti pubblicano una sola copia tramite collegamento senza sostituzione. Il confronto interrompibile rifiuta alias, permessi cambiati e lunghezze incoerenti. Ho verificato nel codice NTFS il controllo del file prima e dopo la sostituzione del contatore. Il contratto GitHub rifiuta archivi multipli o collegati. Il programma PVE/PBS controlla anche le directory superiori e riserva una sola volta la coppia esecuzione e tentativo.",
+      "required": "Ripetere su NTFS la prova delle due interruzioni. Verificare ACL, isolamento della directory e prenotazioni dei guest sul laboratorio autorizzato. La perdita di alimentazione resta fuori dal test di interruzione cooperativa.",
+      "evidence": [
+        "rust/src/agent_protocol/copy.rs",
+        "rust/src/agent_protocol/copy/windows.rs",
+        "rust-server/src/agent_api.rs",
+        "rust/src/archive.rs",
+        "scripts/ci/windows-unix.ps1",
+        "scripts/ci/github-recovery-check.py",
+        "scripts/ci/pve-pbs-real-field-r205.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Minimizzazione degli indicatori, audit applicativo privato su Unix e campioni di ricevute di laboratorio prive di dati personali.",
+      "rationale": "Ho ripetuto sei test sulla diagnostica. I contatori selezionano esplicitamente i campi e il lettore di monitoraggio non può elencare i manifesti di recupero. Il registro serializza gli eventi in JSON, limita i permessi e confronta dispositivo e inode. Ho esaminato la prova di rotazione con esclusione di cookie e token CSRF. Il campione r631 dei moduli riporta impronte, ruoli ed esiti tecnici senza contenuti degli archivi.",
+      "required": "L’audit privato può identificare l’operatore. Limitare accessi e conservazione, monitorare gli errori di scrittura e verificare la rotazione in esercizio. La resistenza alla manomissione da parte di un amministratore privilegiato richiede prove distinte.",
+      "evidence": [
+        "rust-server/src/monitoring.rs",
+        "rust-server/src/main.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "tests/test_confidential_artifacts.py",
+        "docs/SECURITY_DECISIONS.md"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "Limiti dell’interfaccia di esecuzione v2, verifica del modulo ABI 1, gestione delle risorse e arresto dei processi nel laboratorio Linux.",
+      "rationale": "Ho ripetuto gli 11 test previsti. Richiesta e ricevuta sono limitate a 64 KiB. Il codice controlla capacità e lunghezza prima della copia e il supervisore rifiuta un canale rimasto aperto. Nella prima esecuzione parallela una chiamata legittima è stata rifiutata in fase di chiusura. Ho verificato tre ripetizioni riuscite del caso e 18 prove su 18 in serie senza allentare il controllo.",
+      "required": "Indagare il rifiuto intermittente sotto carico e correggere gli avvisi di compilazione, inclusa la dichiarazione di write nel modulo sintetico. Verificare le protezioni di compilazione per ciascun bersaglio prima della distribuzione. Processi fuori gruppo e I/O non interrompibile restano esclusi.",
+      "evidence": [
+        "rust/src/dynamic_task.rs",
+        "rust/src/bin/multi-backup-plugin-host.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/execution_policy.rs",
+        "rust/src/chunk_store.rs",
+        "rust/src/operation_timeout.rs",
+        "rust/tests/dynamic_plugins.rs",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_signed_catalog_matrix.py"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Recupero cifrato e reinstallazione locale dei moduli Linux x86-64, conservazione delle destinazioni, letture Dropbox e SAN simulate e contratti GitHub e PVE/PBS.",
+      "rationale": "Ho ripetuto i 68 test previsti e riconciliato 90 ricevute locali con altrettante impronte di modulo distinte. Ogni prova rifiuta chiave errata, troncamento e sovrascrittura. Dopo la reinstallazione, 284 ruoli sono stati verificati con richieste inerti e 852 tentativi sono stati respinti prima del processo per permesso rimosso, firmatario o modulo revocato. Il caso Dropbox preserva la copia modificata e rilegge l’originale in una cartella nuova. Le prove SAN conservano le immagini già occupate.",
+      "required": "Ripetere su aarch64 e verificare il registro completo della CI r631. Le richieste inerti misurano il controllo di accesso. Recupero di dati sui servizi, guest reali, ruoli Preview e firme operative richiedono prove e autorizzazioni separate.",
+      "evidence": [
+        "rust/src/archive.rs",
+        "rust/src/dropbox_client.rs",
+        "rust/plugins/san-common/fc_snapshot.rs",
+        "rust/plugins/fc/src/lib.rs",
+        "rust-server/src/agent_api.rs",
+        "scripts/ci/signed-candidate-packages.py",
+        "scripts/ci/qualification-ledger.py",
+        "tests/test_qualification_ledger.py",
+        "tests/test_technical_candidate.py",
+        "scripts/ci/github-remote-recovery-field.sh",
+        "scripts/ci/pve-pbs-real-field-r205.py",
+        "tests/test_github_recovery_field.py",
+        "tests/test_pve_pbs_field.py",
+        "docs/QUALIFICATION_R631.md"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

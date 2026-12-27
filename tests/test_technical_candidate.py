@@ -107,11 +107,28 @@ class TechnicalTrial(unittest.TestCase):
                            recovery=dict(ciphertext_sha256=f"{len(reports)+2000:064x}",
                                          reinstalled_sha256=row["module_sha256"],
                                          restored_manifest_sha256=row["manifest_sha256"],
-                                         wrong_key_rejected=True, overwrite_rejected=True),
+                                         wrong_key_rejected=True, overwrite_rejected=True, truncation_rejected=True),
+                           restored_routing=dict(tested_roles=roles, module_sha256=row["module_sha256"],
+                              signer_sha256=row["signer_sha256"], worker_launches=2*len(roles),
+                              removed_role_denials=len(roles), revoked_digest_denials=len(roles),
+                              revoked_signer_denials=len(roles), external_operations=0),
                            native_suite=dict(passed=1, ignored=0))
                 reports.append(row)
         proof = pkg["package_matrix"](reports, inv, meta)
         trial["matrix"](proof, pkg, inv, meta)
+        self.assertEqual((proof["restored_role_checks"], proof["restored_pre_worker_denials"],
+                          proof["truncation_denials"]), (568, 1704, 180))
+        first = reports[0]
+        for field, value in (("external_operations", False), ("worker_launches", 0),
+                             ("revoked_signer_denials", 0), ("tested_roles", []),
+                             ("module_sha256", reports[1]["module_sha256"]),
+                             ("signer_sha256", reports[1]["signer_sha256"])):
+            with self.subTest(field=field), self.assertRaises(RuntimeError):
+                pkg["check_row"]({**first, "restored_routing": {**first["restored_routing"],
+                                  field: value}}, first["arch"], inv, set())
+        with self.assertRaises(RuntimeError):
+            pkg["check_row"]({**first, "recovery": {**first["recovery"],
+                              "truncation_rejected": 1}}, first["arch"], inv, set())
         for key, bad in (("run_attempt", "2"), ("production_qualified", True),
                          ("negative_worker_dispatches", 566), ("native_tests", 0)):
             with self.subTest(key=key), self.assertRaises(ValueError):
