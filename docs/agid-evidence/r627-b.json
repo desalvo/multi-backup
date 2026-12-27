@@ -1,0 +1,187 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-27",
+  "source_sha256": "2fce443a6d7f66362fe545a541e87d64d6cbf099fa77e2af76aef6784f6b20ea",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Prove Proxmox, XML libvirt, percorsi di archivio e messaggi agente.",
+      "rationale": "Le prove Proxmox e libvirt rieseguite sulla r627 confermano la separazione fra query e valori, il vincolo esadecimale e il rifiuto di XML con DTD. Restano invariati i parametri SQL del registro e il rifiuto di campi estranei. Le prove r626 coprono link e attraversamenti di percorso.",
+      "required": "Ripetere le prove a ogni modifica di formato o query. Il test Proxmox usa un ambiente simulato.",
+      "evidence": [
+        "scripts/ci/ha-three-vm-proxmox.py",
+        "tests/test_ha_proxmox_vm.py",
+        "rust/plugins/libvirt/src/inspect.py",
+        "tests/test_libvirt_xml_security.py",
+        "rust/src/archive.rs",
+        "rust/src/agent_protocol.rs",
+        "rust-server/src/agent_registry.rs"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Due listener HTTP locali con PostgreSQL 16 condiviso, permessi di sito e profili in lettura.",
+      "rationale": "Il job PG16 160903984153 resta pertinente al codice invariato. Il logout revoca la sessione su entrambi i listener anche con cache obsoleta. Origine e CSRF errati vengono respinti. La r626 conferma che l’alias non ripristina il grant revocato, il lettore non può ripristinare e la navigazione fra account è negata.",
+      "required": "Verificare persistenza dei cookie, inattività e grant offline prima dell’esercizio. I sette dinieghi di rete nel job 160910375057 usano listener di prova e non dimostrano un login applicativo durante una partizione.",
+      "evidence": [
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust-server/src/main.rs",
+        "rust-server/src/cluster.rs",
+        "rust-server/src/security.rs",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust/src/cluster_access.rs"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Segreto OIDC su Unix, deposito cifrato, token monitor.read e profilo GitHub pubblico.",
+      "rationale": "La r626 conferma rotazione OIDC, rifiuto di file mancanti o con permessi insicuri e occultamento dei valori negli errori. Il codice azzera i buffer OIDC. I token monitor.read scadono dopo 1–365 giorni e sono revocabili. Solo gh riceve il token pubblico GitHub. Git e LFS usano un ambiente ripulito e gli errori non riportano il segreto.",
+      "required": "Verificare custodia, rotazione e revoca negli ambienti di destinazione. Restano esclusi i profili privati dei fornitori.",
+      "evidence": [
+        "rust-server/src/oidc.rs",
+        "rust/src/protected_config.rs",
+        "rust/src/vault.rs",
+        "rust-server/src/monitoring.rs",
+        "rust/plugins/github/src/github_native.rs",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Agente HTTPS Windows–Linux, autorizzazioni firmate e recupero age locale.",
+      "rationale": "Il protocollo e il registro sono invariati. I test r626 rifiutano replay, alterazioni, stato corrotto e identità age errata. Il job Windows–Linux 160904636603 verifica anche il rifiuto della CA non attendibile e confronta le sequenze. Il controllo della firma precede l’accettazione e la registrazione è transazionale.",
+      "required": "Ripetere con le autorità e le identità previste dal sito. La firma di distribuzione richiede una verifica separata.",
+      "evidence": [
+        "rust/src/agent_protocol.rs",
+        "rust-server/src/agent_registry.rs",
+        "rust-server/src/agent_https_acceptance.rs",
+        "scripts/ci/windows-unix-driver.py",
+        "rust/plugins/fc/src/lib.rs"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Conservazione delle copie, pubblicazione concorrente e prenotazione della sequenza NTFS.",
+      "rationale": "Le regressioni r626 mantengono il rifiuto di alias, link e destinazioni occupate e la pubblicazione concorrente una sola volta. Il job NTFS 160904636603 sul codice invariato controlla ripresa, stato, file temporanei e dati trattenuti dopo interruzioni sui due lati della sostituzione del contatore.",
+      "required": "La copertura riguarda interruzioni cooperative. Verificare separatamente la durabilità in caso di caduta di alimentazione.",
+      "evidence": [
+        "rust/src/agent_protocol/copy.rs",
+        "rust/src/agent_protocol/copy/windows.rs",
+        "rust-server/src/agent_api.rs",
+        "scripts/ci/windows-unix.ps1",
+        "scripts/ci/windows-unix-acl.ps1"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Esportazioni di monitoraggio, ricevute tecniche redatte e rotazione dell’audit locale privato.",
+      "rationale": "Le prove r626 confermano la separazione dei manifesti dai contatori anonimi e il rifiuto di log pubblici o con link. I test di riservatezza rieseguiti passano. Il campione di traffico 160910375057 riporta solo nomi fittizi ed esiti. La prova PG16 160903984153 conserva i permessi privati ed esclude cookie e CSRF dopo la rotazione.",
+      "required": "Il registro privato può identificare l’attore. Limitare accessi e conservazione e riesaminare ogni nuovo destinatario o formato di esportazione.",
+      "evidence": [
+        "rust-server/src/monitoring.rs",
+        "rust-server/src/main.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "tests/test_confidential_artifacts.py",
+        "docs/SECURITY_DECISIONS.md"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "ABI v1, gruppi di processi Linux e moduli ELF x86_64 e aarch64 del laboratorio.",
+      "rationale": "Il codice del supervisore è invariato. Ciascuna richiesta e ricevuta ha un limite di 64 KiB. Al superamento dei limiti viene terminato il gruppo e la pipe ancora aperta impedisce l’esito positivo. La r626 conferma i controlli di lunghezza e scadenza. La matrice del run 52039284991 documenta 180 controlli ELF con stack NX, separazione scrittura ed esecuzione e RELRO completo.",
+      "required": "Esclusi processi sganciati dal gruppo e I/O non interrompibile. Ispezionare il destinatario prima di riprovare un trasferimento incerto e ripetere i controlli sui moduli definitivi.",
+      "evidence": [
+        "rust/src/dynamic_task.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/operation_timeout.rs",
+        "rust/tests/dynamic_plugins.rs",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_signed_catalog_matrix.py"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Recupero locale Dropbox e SAN simulato. Percorso amministrativo Linux b-in e r-out per Cassandra, OpenSearch, InfluxDB e Gitea.",
+      "rationale": "La r626 conferma il rifiuto dei duplicati, la conservazione delle modifiche locali e delle impronte Dropbox e la rilettura in una cartella nuova. Le prove SAN rifiutano destinazioni non vuote. Per i quattro servizi del run 52040080085 restano invariati gli input vincolati, il confronto dei byte dopo il rifiuto e la rilettura nativa. La nuova prova di rete è distinta dal recupero.",
+      "required": "Esclusi tenant Dropbox reali, supporti fisici e ruoli Preview. I quattro test di integrazione Python con il nucleo Rust saltati nella suite generale r627 restano esclusi dalle prove. Ripetere il recupero su ogni destinazione e ruolo prima della qualifica produttiva.",
+      "evidence": [
+        "rust/src/dropbox_client.rs",
+        "rust/src/archive.rs",
+        "rust/plugins/san-common/fc_snapshot.rs",
+        "rust/plugins/fc/src/lib.rs",
+        "scripts/ci/native-provider-recovery.sh",
+        "scripts/ci/native-recovery-archive.py",
+        "scripts/ci/check-provider-expansion.py",
+        "docs/PROVIDER_EXPANSION_BACKLOG.json",
+        "docs/INTERNAL_QUALIFICATION.md"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

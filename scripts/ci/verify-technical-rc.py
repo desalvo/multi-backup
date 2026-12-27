@@ -146,7 +146,12 @@ def check_controls(controls, index, proof):
         same(index["source_sha256"], gate["tracked_digest"](ROOT), "reviewed checkout")
         same(pending, sorted(gate["validate"](matrix, ROOT)), "review record mismatch")
     same(sorted(controls["controls"]), required, "automated controls")
-    require(all(v["pending_independent_review"] is (cid in pending) for cid, v in controls["controls"].items()),
+    # Earlier technical trials used the original field name. Reject mixed or ambiguous formats.
+    formats = {"pending_internal_review", "pending_independent_review"}
+    used = {key for row in controls["controls"].values() for key in formats if key in row}
+    require(len(used) == 1, "Ambiguous review fields")
+    field = used.pop()
+    require(all(v.get(field) is (cid in pending) for cid, v in controls["controls"].items()),
             "Unexpected control approval")
     checks = {name for row in controls["controls"].values() for name in row["checks"]}
     counts = controls["test_counts"]

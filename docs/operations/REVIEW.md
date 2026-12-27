@@ -564,3 +564,11 @@ r626 adds a two-replica ingress and egress policy with an isolated gateway, cata
 r625 recorded all 18 internal AI decisions, with 15 approved within scope and A-03, A-05 and C-02 withheld. These decisions are historical on a changed source. Reassess after the traffic lab. Production remains blocked.
 
 Le repliche possono raggiungere soltanto il catalogo e il DNS. La prova verifica anche il rifiuto fra repliche e da un namespace con etichette identiche. Il riesame r625 resta storico dopo una modifica del sorgente.
+
+## r627 · AI review and repeatable builds / Revisione IA e build verificabili
+
+r627 refreshes the 18 internal AI control decisions for the updated source. The trial admits 166 of 284 roles within scope. The other 118 stay in Preview. None of the 90 modules has the complete production evidence. Read the current control matrix and individual reasons before any release decision.
+
+r626 passed the isolated traffic test with five working paths and seven denials. r627 pins 40 action references and adds the verified r624 run to evidence reconciliation. Check the exact full CI run and receipt hashes separately. No production authorization or external attestation.
+
+La prova r626 ha verificato il traffico di entrambe le repliche prima e dopo la regola di rete. La r627 vincola le azioni di build a revisioni precise e riesamina i controlli sul nuovo sorgente. Verificare sempre gli esiti IA, il risultato della CI e le prove specifiche per ciascun ruolo.

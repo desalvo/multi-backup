@@ -4,7 +4,7 @@ Baseline: [official AgID catalogue](https://www.agid.gov.it/it/linee-guida), gui
 
 | Annex | Scope / Ambito | Open work / Attività residue |
 |---|---|---|
-| A | Lifecycle / Ciclo di vita | Independent review, complete SAST/DAST, SBOM, immutable action provenance, support lifecycle. |
+| A | Lifecycle / Ciclo di vita | Internal AI review, specialist test coverage, release SBOM, build provenance and support lifecycle. |
 | B | Coding / Codifica | Review all languages, unsafe/FFI, authentication, sessions, tenants, file races, error handling. |
 | C | Configuration / Configurazione | Platform ACL, host/service isolation, signatures, installer and update/rollback qualification. |
 | D | Threat modelling and privacy / Minacce e privacy | Complete data flow, misuse cases, privacy, recovery and incident validation. |
@@ -25,7 +25,7 @@ Exact account, folder, version and role-specific token file; readback and indepe
 ### r347 — scoped service principals / identità per servizio
 Signed GitHub operations scope explicit token to isolated child environment, pin account/repository and LFS endpoint; Kubernetes signed restore verifies the new UID and sanitized Service spec independently; WORM signed writer/recovery roles use explicit protected credentials, no private age identity in writer and independent full versioned receipt on recovery. Native provider signed acceptance and independent assurance remain pending. IT: nessuna attestazione di immunità ransomware o conformità completa, nessun bypass del gate AgID.
 
-### r580 · Independent review index / Indice per la revisione indipendente
+### r580 · Review index / Indice per la revisione
 
 From a clean checkout of the exact source under review, run
 
@@ -34,9 +34,9 @@ python3 scripts/ci/agid-review-index.py --commit "$(git rev-parse HEAD)" --outpu
 python3 scripts/ci/check-agid-security.py --source-digest
 ```
 
-Compare the digest to source_sha256 in the index. Use the commit and blob IDs for the proposed evidence of each control. Only tracked candidates are listed. The index omits source text, findings, reviewer names, record contents and rationales. The command refuses an unexpected commit, changes to tracked files or staging, untracked candidates, excluded review records and duplicate paths within a control. Use a fresh output name. The CI retains only the index from this step. Treat the index as a navigation aid and verify against the exact repository revision. Approval, clause mapping and evaluation of the underlying evidence remain the independent reviewer's responsibility. Publication still requires the separate mandatory checks. Never attach confidential scanner results.
+Compare the digest to source_sha256 in the index. Use the commit and blob IDs for the proposed evidence of each control. Only tracked candidates are listed. The index omits source text, findings, reviewer names, record contents and rationales. The command refuses an unexpected commit, changes to tracked files or staging, untracked candidates, excluded review records and duplicate paths within a control. Use a fresh output name. The CI retains only the index from this step. Treat the index as a navigation aid and verify against the exact repository revision. Approval, clause mapping and evaluation of the underlying evidence remain the assigned AI reviewer's responsibility. Publication still requires the separate mandatory checks. Never attach confidential scanner results.
 
-Da una copia pulita del commit da esaminare, eseguire i comandi sopra e confrontare il secondo risultato con source_sha256. Usare commit e identificatori Git dei file per verificare le evidenze proposte per ciascun controllo. L’indice esclude contenuti, rilievi, nomi, motivazioni e verbali. Il comando rifiuta commit inattesi, modifiche locali ai file tracciati o all’indice Git, candidati esterni, verbali esclusi e duplicati per controllo. Scegliere un nome di uscita nuovo. In CI viene conservato soltanto l’indice di questo passaggio. Il revisore indipendente verifica le evidenze, associa i requisiti puntuali e valuta ogni controllo. Restano obbligatorie le verifiche di pubblicazione. Non allegare rapporti riservati.
+Da una copia pulita del commit da esaminare, eseguire i comandi sopra e confrontare il secondo risultato con source_sha256. Usare commit e identificatori Git dei file per verificare le evidenze proposte per ciascun controllo. L’indice esclude contenuti, rilievi, nomi, motivazioni e verbali. Il comando rifiuta commit inattesi, modifiche locali ai file tracciati o all’indice Git, candidati esterni, verbali esclusi e duplicati per controllo. Scegliere un nome di uscita nuovo. In CI viene conservato soltanto l’indice di questo passaggio. Il revisore IA assegnato verifica le evidenze, associa i requisiti puntuali e valuta ogni controllo. Restano obbligatorie le verifiche di pubblicazione. Non allegare rapporti riservati.
 
 ### Technical evidence / Evidenze tecniche
 
@@ -50,12 +50,12 @@ python3 scripts/ci/agid-automation.py --commit "$(git rev-parse HEAD)" --output 
 python3 scripts/ci/check-agid-security.py --require-complete
 ```
 
-The first two steps provide technical evidence. The final gate requires independent source-bound approvals. Neither the regression counts nor an AI technical review grant those approvals. The separate Linux CI inventory resolves both Python manifests together and hashes all downloaded wheels, including transitive dependencies. These and the Rust lockfiles cannot establish installed runtime provenance, OS packages or container contents. Recheck the time-limited MB-58 exception on 2026-12-30 before expiry on 2027-01-06 UTC. Scheduled scans require the workflow on the default branch.
+The first two steps provide technical evidence. The final gate requires explicit source-bound decisions from the assigned AI reviewers. Automated regression counts cannot issue approvals. The separate Linux CI inventory resolves both Python manifests together and hashes all downloaded wheels, including transitive dependencies. These and the Rust lockfiles cannot establish installed runtime provenance, OS packages or container contents. Recheck the time-limited MB-58 exception on 2026-12-30 before expiry on 2027-01-06 UTC. Scheduled scans require the workflow on the default branch.
 
-Le prime due verifiche producono evidenza tecnica. Il controllo finale richiede approvazioni indipendenti sui sorgenti. I test e il riesame tecnico AI non le conferiscono. Un inventario separato risolve entrambi i manifest Python su Linux e calcola le impronte delle wheel scaricate, incluse le dipendenze transitive. Insieme ai lockfile Rust rimangono esclusi sistema operativo, livelli dei container e provenienza degli eseguibili installati. Riesaminare l’eccezione MB-58 il 30 dicembre 2026 prima della scadenza del 6 gennaio 2027 UTC. Le scansioni pianificate richiedono il workflow sul ramo predefinito.
+Le prime due verifiche producono evidenza tecnica. Il controllo finale richiede decisioni esplicite dei revisori IA assegnati alla revisione esatta del sorgente. I test automatici non emettono approvazioni. Un inventario separato risolve entrambi i manifest Python su Linux e calcola le impronte delle wheel scaricate, incluse le dipendenze transitive. Insieme ai lockfile Rust rimangono esclusi sistema operativo, livelli dei container e provenienza degli eseguibili installati. Riesaminare l’eccezione MB-58 il 30 dicembre 2026 prima della scadenza del 6 gennaio 2027 UTC. Le scansioni pianificate richiedono il workflow sul ramo predefinito.
 
 ## r619 · Evidence review / Esame delle prove
 
-The [technical review](RC_VERIFICATION_R619.md) lists the evidence and limitations for all 18 controls. The current plan exercises 72 distinct checks. B-08 names six extra offline tests with temporary age keys for Dropbox and SAN recovery. Each test is selected individually. No live account, raw device or production approval is involved.
+The [technical review](RC_VERIFICATION_R619.md) lists the evidence and limitations for all 18 controls. The r619 plan exercised 72 distinct checks. B-08 names six extra offline tests with temporary age keys for Dropbox and SAN recovery. Each test is selected individually. No live account, raw device or production approval is involved.
 
-La [revisione tecnica](RC_VERIFICATION_R619.md) riporta i riscontri e i limiti per tutti i 18 controlli. Il piano comprende 72 verifiche distinte. Per B-08 sono previsti sei test offline aggiuntivi con chiavi age temporanee per il recupero Dropbox e SAN. Ogni test viene selezionato singolarmente. Sono esclusi account reali, dispositivi a blocchi e approvazioni di produzione.
+La [revisione tecnica](RC_VERIFICATION_R619.md) riporta i riscontri e i limiti per tutti i 18 controlli. Il piano r619 comprendeva 72 verifiche distinte. Per B-08 sono previsti sei test offline aggiuntivi con chiavi age temporanee per il recupero Dropbox e SAN. Ogni test viene selezionato singolarmente. Sono esclusi account reali, dispositivi a blocchi e approvazioni di produzione.

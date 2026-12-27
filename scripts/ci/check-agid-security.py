@@ -118,7 +118,7 @@ def validate(matrix,root,require_complete=False,digest=None,today=None):
             continue
         r=c.get("review")
         if not isinstance(r,dict) or not all(isinstance(r.get(k),str) and r[k].strip() for k in ("reviewer","date","record","record_sha256","source_sha256","rationale")):
-            fail("Incomplete independent review "+cid)
+            fail("Incomplete control review "+cid)
         reviewed=datetime.date.fromisoformat(r["date"])
         if reviewed>today or (today-reviewed).days>365:
             fail("Expired or future review")

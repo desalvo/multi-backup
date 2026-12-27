@@ -59,7 +59,7 @@ jobs:
 
       - run: python3 -m unittest discover -s tests -p test_agid_review_index.py -v
       - run: python3 -m unittest discover -s tests -p test_review_history.py -v
-      - name: Bind independent review inputs to this exact checkout
+      - name: Bind internal AI review inputs to this exact checkout
         run: python3 scripts/ci/agid-review-index.py --commit "$GITHUB_SHA" --output "$RUNNER_TEMP/mb-review-index.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

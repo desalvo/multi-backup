@@ -4,18 +4,18 @@
 
 Repository: [desalvo/multi-backup](https://github.com/desalvo/multi-backup)  
 Authorized development branch: `feature/r423-independent-virtual-storage`  
-Baseline source commit: [8c4bda449d11b7caff639ec7a7a06f07beb3e093](https://github.com/desalvo/multi-backup/commit/8c4bda449d11b7caff639ec7a7a06f07beb3e093).
+Baseline source commit: [4d996e1b24fa12a5b48586373ba2dd409e1d354b](https://github.com/desalvo/multi-backup/commit/4d996e1b24fa12a5b48586373ba2dd409e1d354b).
 
-r626 adds a two-replica ingress and egress policy with an isolated gateway, catalogue and system DNS. Verify seven denied paths against the working baseline on disposable workers. The real application lab now applies the same policy.
+r627 refreshes the 18 internal AI control decisions for the updated source. The trial admits 166 of 284 roles within scope. The other 118 stay in Preview. None of the 90 modules has the complete production evidence. Read the current control matrix and individual reasons before any release decision.
 
-r625 recorded all 18 internal AI decisions, with 15 approved within scope and A-03, A-05 and C-02 withheld. These decisions are historical on a changed source. Reassess after the traffic lab. Production remains blocked.
+r626 passed the isolated traffic test with five working paths and seven denials. r627 pins 40 action references and adds the verified r624 run to evidence reconciliation. Check the exact full CI run and receipt hashes separately. No production authorization or external attestation.
 
 90 providers, 284 dynamic candidate roles, zero static, bridge, planned or production-qualified roles. Separate expansion evidence covers 53 proposals and 156 roles. No aggregate percentage.
 
 ## Project records
 
 - [Internal review rules](docs/INTERNAL_QUALIFICATION.md) · [Risk owners and response](docs/SECURITY_DECISIONS.md)
-- [A](docs/agid-evidence/r625-a.json) · [B](docs/agid-evidence/r625-b.json) · [C and D](docs/agid-evidence/r625-c.json)
+- [A](docs/agid-evidence/r627-a.json) · [B](docs/agid-evidence/r627-b.json) · [C and D](docs/agid-evidence/r627-c.json)
 - [Four native readbacks](https://github.com/desalvo/multi-backup/actions/runs/52040080085) · [PG16 replication](https://github.com/desalvo/multi-backup/actions/runs/52038625186/job/160901872195)
 
 - [Verified unsigned r618 ZIP](https://github.com/desalvo/multi-backup/actions/runs/51959589852/artifacts/17937395043) · [Verification and digests](docs/RC_VERIFICATION_R619.md)
@@ -50,9 +50,9 @@ r625 recorded all 18 internal AI decisions, with 15 approved within scope and A-
 ## Next steps / Prossimi passi
 
 - **MB-01** (done) Windows native NTFS and Linux PG16 passed 34 cases with 21 comparisons. Repeat on each integrated source.
-- **MB-02** (blocked) Keep all 18 formal AgID reviews pending until independent source-bound approval. Recheck MB-58 on 2026-12-30 before expiry on 2027-01-06 UTC.
+- **MB-02** (blocked) Use the separate internal AI reviews in docs/agid-evidence. Resolve each withheld decision, verify provenance and repeat on source changes. The test runner never grants acceptance. Recheck MB-58 on 2026-12-30 before expiry on 2027-01-06 UTC.
 - **MB-03** (done) Review and consolidate historical drafts. The parallel runtime was deliberately excluded and follow-up scope moved to MB-04.
-- **MB-04** (in_progress) Retain 90 dynamic candidates. Verify the two-architecture lifecycle on each trial and require full evidence for every production role.
+- **MB-04** (in_progress) 166 scoped laboratory roles, 118 Preview. Collect verified operational recovery, signed package and routing receipts for each of the 90 modules. No production qualifications issued.
 - **MB-05** (done) Hosted cluster software acceptance passed on r602. See the five job links in the cluster verification record.
 - **MB-06** (blocked) Optional field verification only. Use three isolated Proxmox guests for the operator-led trial. Physical Redfish, three independent hosts and external fencing require separate evidence and authorization. No power action approved.
 - **MB-07** (done) Verified the r618 unsigned technical RC on run 51959589852 attempt 2. Four native receipts, four external evidence groups and seven assembled assets matched. No publication or production trust.

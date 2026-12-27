@@ -133,7 +133,7 @@ def assemble_report(commit, before, plan, counts, run_id, attempt):
     require(before == after, "Tracked source changed during execution")
     refs = {row["id"]: row for row in before["controls"]}
     for name, row in plan["controls"].items():
-        row["pending_independent_review"] = refs[name]["pending"]
+        row["pending_internal_review"] = refs[name]["pending"]
         row["tracked_inputs"] = len(refs[name]["candidate_paths"])
     return {**plan, "run_id": run_id, "run_attempt": attempt, "scope": "regression_evidence_only", "approvals_issued": 0, "source_commit": commit,
             "source_sha256": before["source_sha256"], "pending": before["pending"],
@@ -151,7 +151,7 @@ def main():
         json.dump(evidence, stream, sort_keys=True, indent=2, ensure_ascii=False)
         stream.write("\n")
     print("AgID evidence only", len(evidence["controls"]), "control families,",
-          evidence["individual_tests"], "checks passed. Independent reviews pending", len(evidence["pending"]))
+          evidence["individual_tests"], "checks passed. Internal controls awaiting approval", len(evidence["pending"]))
 
 
 if __name__ == "__main__":

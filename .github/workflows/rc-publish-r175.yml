@@ -28,7 +28,7 @@ jobs:
       RC_TEST_RUN: "43945759433"
       RC_TEST_SHA: f314bc3b5043e9ef70fe43c573d6ba84f360158d
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -100,15 +100,15 @@ jobs:
       RC_TAG: rc-0.1.0-rc.1
       RC_SOURCE_SHA: 1f1a726a3ffed7b46a7498b99891bfb935570865
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: {persist-credentials: false}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           github-token: ${{ github.token }}
           run-id: 43932195582
           pattern: rust-only-*
           path: collected/gui
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           github-token: ${{ github.token }}
           run-id: 43932195582

@@ -28,17 +28,17 @@ jobs:
           test "$GITHUB_REF_TYPE" = branch
           echo "Rust EARLY RELEASE from exactly $GITHUB_SHA (NOT a stable RC)"
       - name: Retrieve only same-run Rust native application and agent artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: rust-only-*
           path: collected/gui
       - name: Retrieve only same-run Rust agent artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: rust-agent-*
           path: collected/agent
       - name: Retrieve exact-source operational documentation from the same gated run
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: multi-backup-operational-manuals-${{ github.sha }}
           path: collected/documentation
@@ -84,7 +84,7 @@ jobs:
           gh release edit early-release --prerelease \
             --title 'Multi Backup - Rust Native Early Release' \
             --notes 'UNSIGNED TEST PREVIEW, NOT STABLE/RC CERTIFIED: Rust-native GUI/CLI/agent packages and matching IT/EN architecture and operational manuals from the same production-gated CI. macOS DMGs ad-hoc signed, not notarized. Windows/RPM signing pending; verify SHA256SUMS before any testing.'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: rust-release-catalog-preview
           path: release/*

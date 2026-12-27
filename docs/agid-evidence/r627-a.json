@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_a",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-27",
+  "source_sha256": "2fce443a6d7f66362fe545a541e87d64d6cbf099fa77e2af76aef6784f6b20ea",
+  "references": {
+    "A": "bf2cc23aa58e82ea1574fa8e0a6712cbc4409dfb89661735f2b3abf434ba13b3"
+  },
+  "decisions": {
+    "A-01": {
+      "verdict": "APPROVE",
+      "scope": "Requisiti, responsabilità e criteri interni di accettazione per client, agenti, server, cluster, moduli e distribuzione della 0.1.0.",
+      "rationale": "Il piano assegna competenze, verifiche pratiche e responsabilità di accettazione per ciascun componente. La prova della rete replicata specifica anche le responsabilità sulle etichette e sugli accessi fra namespace. Superati i 18 test associati. Il perimetro di laboratorio resta limitato a 166 ruoli, con 118 ruoli Preview esclusi.",
+      "required": "Conservare nel registro privato gli esiti formativi individuali e ripetere le prove a ogni cambio di incarico o confine di fiducia. Il giudizio riguarda il piano di progetto.",
+      "evidence": [
+        "AGENTS.md",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "scripts/ci/technical-candidate.py",
+        "tests/test_release_qualification_r235.py",
+        "tests/test_agid_security.py",
+        "tests/test_technical_candidate.py"
+      ],
+      "sections": {
+        "6.1": 45,
+        "6.3": 50,
+        "6.10": 66
+      }
+    },
+    "A-02": {
+      "verdict": "APPROVE",
+      "scope": "Separazione fra sviluppo e sessioni di riesame IA, integrità e validità delle decisioni interne su questa impronta.",
+      "rationale": "Questa sessione è separata dallo sviluppo. Il controllo vincola il giudizio al revisore assegnato, all’impronta, alle sezioni e ai file ammessi. La modifica del sorgente rende superati i giudizi precedenti. Il verificatore accetta i rapporti precedenti e quelli aggiornati e rifiuta la compresenza ambigua dei due formati. Superati i 16 test della famiglia. Le prove automatiche rilasciano zero approvazioni.",
+      "required": "Prima della pubblicazione verificare separatamente provenienza dei verbali e protezione dei rami. Ripetere il riesame se cambia il digest.",
+      "evidence": [
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/AGID_SECURE_DEVELOPMENT.md",
+        "docs/AGID_SECTION_PAGES.json",
+        "scripts/ci/check-agid-security.py",
+        "scripts/ci/agid-review-index.py",
+        "tests/test_agid_review_index.py",
+        "tests/test_agid_security.py",
+        "tests/test_review_history.py",
+        "tests/test_assurance_cycle.py",
+        ".github/workflows/ci.yml"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-03": {
+      "verdict": "WITHHOLD",
+      "scope": "Copertura delle verifiche statiche, dinamiche e specialistiche di sicurezza e delle regressioni di recupero.",
+      "rationale": "Ruff, Bandit e le cinque regressioni della famiglia sono riusciti. La prova della r626 ha dimostrato sette dinieghi dopo aver verificato le connessioni iniziali. Le 197 prove della r626 e la suite Python della r627, con quattro test saltati, coprono scenari circoscritti. Rimangono da documentare la copertura dinamica delle componenti distribuite e le verifiche specialistiche sul candidato esatto.",
+      "required": "Allegare il riepilogo per componente e revisione delle verifiche specialistiche previste dal progetto, con limiti, azioni correttive e riscontro della loro efficacia. Distinguere le prove di rete con listener di laboratorio dalle verifiche dei servizi applicativi.",
+      "evidence": [
+        "docs/AGID_SECURE_DEVELOPMENT.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        ".github/workflows/security-scan-reusable.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "scripts/ci/provider-recovery.py",
+        "tests/test_bandit_audit_summary.py",
+        "tests/test_rc_security_r214.py"
+      ],
+      "sections": {
+        "4.3": 14,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-04": {
+      "verdict": "APPROVE",
+      "scope": "Gestione interna degli avvisi, della divulgazione riservata e della fine del supporto per il solo ramo di prova 0.1.0.",
+      "rationale": "Confermate le regole del ramo di prova per segnalazione privata, riesame settimanale e prima del rilascio, blocco e ritiro. Entrambi i manifest conservano la stessa fascia di Pillow. Le 18 regressioni coprono scadenza, nuova versione e ulteriori avvisi. La decisione riguarda la gestione della deroga e lascia sospeso l’uso in produzione.",
+      "required": "Riesaminare MB-58 entro il 30 dicembre 2026. La deroga scade il 6 gennaio 2027 alle 00 UTC e resta esclusa dalla produzione. Prima della stabile correggere il rischio, verificare entrambi i manifest e definire il periodo di supporto.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "docs/SECURITY.md",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "requirements.txt",
+        "requirements-docs.txt",
+        "scripts/ci/audit-python.sh",
+        "scripts/ci/summarize-pip-audit.py",
+        "tests/test_pip_audit_summary.py",
+        "tests/test_security_audit_summary.py",
+        ".github/workflows/weekly-security.yml"
+      ],
+      "sections": {
+        "6.2": 46,
+        "6.8": 63
+      }
+    },
+    "A-05": {
+      "verdict": "WITHHOLD",
+      "scope": "Tracciabilità degli input di compilazione, distinta dei componenti effettivi e provenienza degli artefatti.",
+      "rationale": "Superati i 19 test della famiglia. La verifica ricorsiva di 14 workflow ha trovato 83 usi esterni tutti vincolati a commit. Per i 40 riferimenti aggiornati ho confrontato i 12 commit distinti con i rispettivi riferimenti ufficiali su GitHub. Anche il controllo di rilascio usa il commit corretto per il download. Le prove sugli input e sulle ricevute restano insufficienti per riconciliare tutti i componenti effettivamente installati con la distinta di rilascio.",
+      "required": "Associare a ogni pacchetto e immagine la distinta dei componenti effettivi e delle licenze, inclusi helper, librerie di sistema e livelli delle immagini. Verificare per ogni piattaforma provenienza, firme e corrispondenza con gli artefatti rilasciabili.",
+      "evidence": [
+        "scripts/ci/locked-component-inventory.py",
+        "scripts/ci/python-wheel-inventory.py",
+        "scripts/ci/stage-macos-helpers.py",
+        "scripts/ci/verify-technical-rc.py",
+        "scripts/ci/check-provider-expansion.py",
+        "scripts/ci/native-provider-recovery.sh",
+        ".github/workflows/provider-native-recovery.yml",
+        ".github/workflows/ci.yml",
+        "tests/test_verify_technical_rc.py",
+        "tests/test_platform_artifacts_r217.py",
+        "tests/test_locked_component_inventory.py",
+        ".github/workflows/build-rust-release.yml",
+        ".github/workflows/rc-publish-r175.yml",
+        ".github/workflows/publish-r218-photo-documentation.yml",
+        ".github/workflows/cluster-vault-native.yml",
+        ".github/workflows/tape-vtl-live-r231.yml"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.5": 55,
+        "6.6": 57
+      }
+    }
+  }
+}

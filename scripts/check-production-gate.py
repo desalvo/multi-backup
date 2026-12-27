@@ -243,7 +243,7 @@ def validate():
     rust_release=load('.github/workflows/build-rust-release.yml')
     assert 'workflow_call' in rust_release['on'] and len(rust_release['on'])==1
     publish=str(rust_release['jobs']['rust-release']['steps'])
-    for marker in ('download-artifact@v4','rust-only-*','rust-agent-*',
+    for marker in ('actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093','rust-only-*','rust-agent-*',
                    'collect-rust-release.py','gh release upload','early-release',
                    'Developer ID','notarization','SHA256SUMS'):
         assert marker in publish,'Native Rust-only release gate missing '+marker

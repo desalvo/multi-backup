@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a read-only index of tracked candidate evidence for an independent reviewer."""
+"""Build a read-only index of tracked candidate evidence for the internal review sessions."""
 import argparse
 import importlib.util
 import json

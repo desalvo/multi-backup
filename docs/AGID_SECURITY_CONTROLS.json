@@ -65,10 +65,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r625-a.json",
-        "record_sha256": "7e4ebfba5a402463ff69afb88c8ff7a36c489242d457bcd84f6d1cf670a5b26f",
-        "rationale": "Il piano assegna al titolare le decisioni sul rischio, ai manutentori le prove pratiche e all’operatore la verifica delle ricevute. Per ogni componente sono definiti competenze, esercizio, condizioni di diniego e motivo per ripetere la verifica. Superati i 18 test associati. Il perimetro di laboratorio ammette 166 ruoli ed esclude 118 ruoli Preview.",
-        "source_sha256": "c6908ec1b9ecb861d1d0ca7b80d81d1cec39756b89547ab631de4def4bacfd89"
+        "record": "docs/agid-evidence/r627-a.json",
+        "record_sha256": "96f042aa84993c6ffa105649e6e158830322a85585986cd95eb6c1317b5a3f71",
+        "rationale": "Il piano assegna competenze, verifiche pratiche e responsabilità di accettazione per ciascun componente. La prova della rete replicata specifica anche le responsabilità sulle etichette e sugli accessi fra namespace. Superati i 18 test associati. Il perimetro di laboratorio resta limitato a 166 ruoli, con 118 ruoli Preview esclusi.",
+        "source_sha256": "2fce443a6d7f66362fe545a541e87d64d6cbf099fa77e2af76aef6784f6b20ea"
       }
     },
     {
@@ -188,10 +188,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r625-a.json",
-        "record_sha256": "7e4ebfba5a402463ff69afb88c8ff7a36c489242d457bcd84f6d1cf670a5b26f",
-        "rationale": "La sessione di riesame è distinta da quella di sviluppo. Il validatore confronta il ruolo assegnato, il controllo, il giudizio, la motivazione, le sezioni, i percorsi ammessi e le impronte del verbale e del sorgente. Le prove confermano che un cambio del sorgente invalida il giudizio e che una sospensione resta bloccante. Superati i 16 test associati.",
-        "source_sha256": "c6908ec1b9ecb861d1d0ca7b80d81d1cec39756b89547ab631de4def4bacfd89"
+        "record": "docs/agid-evidence/r627-a.json",
+        "record_sha256": "96f042aa84993c6ffa105649e6e158830322a85585986cd95eb6c1317b5a3f71",
+        "rationale": "Questa sessione è separata dallo sviluppo. Il controllo vincola il giudizio al revisore assegnato, all’impronta, alle sezioni e ai file ammessi. La modifica del sorgente rende superati i giudizi precedenti. Il verificatore accetta i rapporti precedenti e quelli aggiornati e rifiuta la compresenza ambigua dei due formati. Superati i 16 test della famiglia. Le prove automatiche rilasciano zero approvazioni.",
+        "source_sha256": "2fce443a6d7f66362fe545a541e87d64d6cbf099fa77e2af76aef6784f6b20ea"
       }
     },
     {
@@ -342,10 +342,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r625-a.json",
-        "record_sha256": "7e4ebfba5a402463ff69afb88c8ff7a36c489242d457bcd84f6d1cf670a5b26f",
-        "rationale": "Ruff, Bandit e i cinque test associati sono riusciti. I riscontri dei test Rust e le quattro riletture native della r624 documentano prove mirate. Mancano risultati sufficienti per concludere il riesame dell’intera famiglia, in particolare la copertura specialistica delle superfici distribuite per il candidato esaminato.",
-        "source_sha256": "c6908ec1b9ecb861d1d0ca7b80d81d1cec39756b89547ab631de4def4bacfd89"
+        "record": "docs/agid-evidence/r627-a.json",
+        "record_sha256": "96f042aa84993c6ffa105649e6e158830322a85585986cd95eb6c1317b5a3f71",
+        "rationale": "Ruff, Bandit e le cinque regressioni della famiglia sono riusciti. La prova della r626 ha dimostrato sette dinieghi dopo aver verificato le connessioni iniziali. Le 197 prove della r626 e la suite Python della r627, con quattro test saltati, coprono scenari circoscritti. Rimangono da documentare la copertura dinamica delle componenti distribuite e le verifiche specialistiche sul candidato esatto.",
+        "source_sha256": "2fce443a6d7f66362fe545a541e87d64d6cbf099fa77e2af76aef6784f6b20ea"
       }
     },
     {
@@ -406,10 +406,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r625-a.json",
-        "record_sha256": "7e4ebfba5a402463ff69afb88c8ff7a36c489242d457bcd84f6d1cf670a5b26f",
-        "rationale": "La procedura impone il riesame settimanale e prima del rilascio, il blocco del percorso interessato e il ritiro della prova dopo la verifica della successiva. Entrambi i manifest richiedono la stessa fascia di Pillow. Il controllo dei metadati a monte conferma la condizione limitata di MB-58. I 18 test associati verificano anche il rifiuto per nuova versione, ulteriore avviso o scadenza.",
-        "source_sha256": "c6908ec1b9ecb861d1d0ca7b80d81d1cec39756b89547ab631de4def4bacfd89"
+        "record": "docs/agid-evidence/r627-a.json",
+        "record_sha256": "96f042aa84993c6ffa105649e6e158830322a85585986cd95eb6c1317b5a3f71",
+        "rationale": "Confermate le regole del ramo di prova per segnalazione privata, riesame settimanale e prima del rilascio, blocco e ritiro. Entrambi i manifest conservano la stessa fascia di Pillow. Le 18 regressioni coprono scadenza, nuova versione e ulteriori avvisi. La decisione riguarda la gestione della deroga e lascia sospeso l’uso in produzione.",
+        "source_sha256": "2fce443a6d7f66362fe545a541e87d64d6cbf099fa77e2af76aef6784f6b20ea"
       }
     },
     {
@@ -495,15 +495,19 @@
         ".github/workflows/agid-evidence-contract.yml",
         "tests/test_platform_artifacts_r217.py",
         ".github/workflows/ci.yml",
-        "docs/SECURITY_DECISIONS.md"
+        "docs/SECURITY_DECISIONS.md",
+        ".github/workflows/rc-publish-r175.yml",
+        ".github/workflows/publish-r218-photo-documentation.yml",
+        ".github/workflows/tape-vtl-live-r231.yml",
+        ".github/workflows/cluster-vault-native.yml"
       ],
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r625-a.json",
-        "record_sha256": "7e4ebfba5a402463ff69afb88c8ff7a36c489242d457bcd84f6d1cf670a5b26f",
-        "rationale": "I 18 test associati sono riusciti. Le prove disponibili comprendono tre lockfile Rust, le verifiche delle wheel e di age, la matrice di 180 pacchetti r623 con chiavi temporanee e quattro ricevute di recupero r624 con immagini vincolate al digest. Ho verificato la corrispondenza delle quattro ricevute e dei riferimenti ai sorgenti. Manca la riconciliazione completa della distinta con i binari e le immagini distribuiti. Restano azioni di rilascio con riferimenti mobili.",
-        "source_sha256": "c6908ec1b9ecb861d1d0ca7b80d81d1cec39756b89547ab631de4def4bacfd89"
+        "record": "docs/agid-evidence/r627-a.json",
+        "record_sha256": "96f042aa84993c6ffa105649e6e158830322a85585986cd95eb6c1317b5a3f71",
+        "rationale": "Superati i 19 test della famiglia. La verifica ricorsiva di 14 workflow ha trovato 83 usi esterni tutti vincolati a commit. Per i 40 riferimenti aggiornati ho confrontato i 12 commit distinti con i rispettivi riferimenti ufficiali su GitHub. Anche il controllo di rilascio usa il commit corretto per il download. Le prove sugli input e sulle ricevute restano insufficienti per riconciliare tutti i componenti effettivamente installati con la distinta di rilascio.",
+        "source_sha256": "2fce443a6d7f66362fe545a541e87d64d6cbf099fa77e2af76aef6784f6b20ea"
       }
     },
     {
@@ -617,10 +621,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r625-b.json",
-        "record_sha256": "edf3af584a784161b88080896a527c4e7ea4fae9f7a98a6030949a9276cbc85e",
-        "rationale": "Il laboratorio Proxmox vincola le query e passa il valore esadecimale separatamente come variabile SQL quotata. Il lettore XML limita la dimensione e rifiuta DTD. Le prove coprono attraversamenti e link. Il protocollo rifiuta campi estranei e il registro usa parametri SQL.",
-        "source_sha256": "c6908ec1b9ecb861d1d0ca7b80d81d1cec39756b89547ab631de4def4bacfd89"
+        "record": "docs/agid-evidence/r627-b.json",
+        "record_sha256": "fd5469a7f90f821bb3602bd8cfc1fa5ad53790de13a7ae08fb63481695af2c18",
+        "rationale": "Le prove Proxmox e libvirt rieseguite sulla r627 confermano la separazione fra query e valori, il vincolo esadecimale e il rifiuto di XML con DTD. Restano invariati i parametri SQL del registro e il rifiuto di campi estranei. Le prove r626 coprono link e attraversamenti di percorso.",
+        "source_sha256": "2fce443a6d7f66362fe545a541e87d64d6cbf099fa77e2af76aef6784f6b20ea"
       }
     },
     {
@@ -735,10 +739,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r625-b.json",
-        "record_sha256": "edf3af584a784161b88080896a527c4e7ea4fae9f7a98a6030949a9276cbc85e",
-        "rationale": "Nel job 160903984153 l’origine e il CSRF errati lasciano la sessione attiva. Dopo il logout entrambe le repliche rispondono 401 anche con cache locale obsoleta. La revoca del grant prevale sulla correzione dell’alias e preserva il proprietario. Il lettore può consultare ma non ripristinare. La navigazione tra account viene negata.",
-        "source_sha256": "c6908ec1b9ecb861d1d0ca7b80d81d1cec39756b89547ab631de4def4bacfd89"
+        "record": "docs/agid-evidence/r627-b.json",
+        "record_sha256": "fd5469a7f90f821bb3602bd8cfc1fa5ad53790de13a7ae08fb63481695af2c18",
+        "rationale": "Il job PG16 160903984153 resta pertinente al codice invariato. Il logout revoca la sessione su entrambi i listener anche con cache obsoleta. Origine e CSRF errati vengono respinti. La r626 conferma che l’alias non ripristina il grant revocato, il lettore non può ripristinare e la navigazione fra account è negata.",
+        "source_sha256": "2fce443a6d7f66362fe545a541e87d64d6cbf099fa77e2af76aef6784f6b20ea"
       }
     },
     {
@@ -859,10 +863,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r625-b.json",
-        "record_sha256": "edf3af584a784161b88080896a527c4e7ea4fae9f7a98a6030949a9276cbc85e",
-        "rationale": "La prova OIDC rilegge due valori privati, rifiuta il deposito assente o malformato e verifica l’errore redatto. Il codice azzera i buffer sensibili. Il monitor verifica scadenza e revoca con durata da 1 a 365 giorni. Nel profilo pubblico solo gh riceve il token. Git e LFS operano con ambiente ripulito e gli errori non riportano il segreto.",
-        "source_sha256": "c6908ec1b9ecb861d1d0ca7b80d81d1cec39756b89547ab631de4def4bacfd89"
+        "record": "docs/agid-evidence/r627-b.json",
+        "record_sha256": "fd5469a7f90f821bb3602bd8cfc1fa5ad53790de13a7ae08fb63481695af2c18",
+        "rationale": "La r626 conferma rotazione OIDC, rifiuto di file mancanti o con permessi insicuri e occultamento dei valori negli errori. Il codice azzera i buffer OIDC. I token monitor.read scadono dopo 1–365 giorni e sono revocabili. Solo gh riceve il token pubblico GitHub. Git e LFS usano un ambiente ripulito e gli errori non riportano il segreto.",
+        "source_sha256": "2fce443a6d7f66362fe545a541e87d64d6cbf099fa77e2af76aef6784f6b20ea"
       }
     },
     {
@@ -993,10 +997,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r625-b.json",
-        "record_sha256": "edf3af584a784161b88080896a527c4e7ea4fae9f7a98a6030949a9276cbc85e",
-        "rationale": "I controlli di fiducia e firma precedono l’accettazione. La transazione del registro impedisce il riuso dell’identificatore. La prova Windows–Linux del job 160904636603 copre CA non attendibile, replay e confronto dello stato. Il recupero FC locale rifiuta l’identità age errata senza creare la destinazione.",
-        "source_sha256": "c6908ec1b9ecb861d1d0ca7b80d81d1cec39756b89547ab631de4def4bacfd89"
+        "record": "docs/agid-evidence/r627-b.json",
+        "record_sha256": "fd5469a7f90f821bb3602bd8cfc1fa5ad53790de13a7ae08fb63481695af2c18",
+        "rationale": "Il protocollo e il registro sono invariati. I test r626 rifiutano replay, alterazioni, stato corrotto e identità age errata. Il job Windows–Linux 160904636603 verifica anche il rifiuto della CA non attendibile e confronta le sequenze. Il controllo della firma precede l’accettazione e la registrazione è transazionale.",
+        "source_sha256": "2fce443a6d7f66362fe545a541e87d64d6cbf099fa77e2af76aef6784f6b20ea"
       }
     },
     {
@@ -1097,10 +1101,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r625-b.json",
-        "record_sha256": "edf3af584a784161b88080896a527c4e7ea4fae9f7a98a6030949a9276cbc85e",
-        "rationale": "Le prove rifiutano alias, link e destinazioni occupate e ammettono una sola pubblicazione concorrente. Il job 160904636603 interrompe la prenotazione prima e dopo la sostituzione su NTFS, riapre il contatore, verifica i dati trattenuti e la pulizia e riprova senza riutilizzare la sequenza impegnata.",
-        "source_sha256": "c6908ec1b9ecb861d1d0ca7b80d81d1cec39756b89547ab631de4def4bacfd89"
+        "record": "docs/agid-evidence/r627-b.json",
+        "record_sha256": "fd5469a7f90f821bb3602bd8cfc1fa5ad53790de13a7ae08fb63481695af2c18",
+        "rationale": "Le regressioni r626 mantengono il rifiuto di alias, link e destinazioni occupate e la pubblicazione concorrente una sola volta. Il job NTFS 160904636603 sul codice invariato controlla ripresa, stato, file temporanei e dati trattenuti dopo interruzioni sui due lati della sostituzione del contatore.",
+        "source_sha256": "2fce443a6d7f66362fe545a541e87d64d6cbf099fa77e2af76aef6784f6b20ea"
       }
     },
     {
@@ -1202,10 +1206,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r625-b.json",
-        "record_sha256": "edf3af584a784161b88080896a527c4e7ea4fae9f7a98a6030949a9276cbc85e",
-        "rationale": "I contatori escludono identificativi, percorsi e campi non previsti. Il monitor non legge i manifesti di ripristino. Le ricevute campionate contengono metadati tecnici senza token, nomi personali o contenuti. Il job 160903984153 verifica prima e dopo la rotazione permessi privati e assenza di cookie e CSRF.",
-        "source_sha256": "c6908ec1b9ecb861d1d0ca7b80d81d1cec39756b89547ab631de4def4bacfd89"
+        "record": "docs/agid-evidence/r627-b.json",
+        "record_sha256": "fd5469a7f90f821bb3602bd8cfc1fa5ad53790de13a7ae08fb63481695af2c18",
+        "rationale": "Le prove r626 confermano la separazione dei manifesti dai contatori anonimi e il rifiuto di log pubblici o con link. I test di riservatezza rieseguiti passano. Il campione di traffico 160910375057 riporta solo nomi fittizi ed esiti. La prova PG16 160903984153 conserva i permessi privati ed esclude cookie e CSRF dopo la rotazione.",
+        "source_sha256": "2fce443a6d7f66362fe545a541e87d64d6cbf099fa77e2af76aef6784f6b20ea"
       }
     },
     {
@@ -1309,10 +1313,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r625-b.json",
-        "record_sha256": "edf3af584a784161b88080896a527c4e7ea4fae9f7a98a6030949a9276cbc85e",
-        "rationale": "Richiesta e ricevuta sono limitate a 64 KiB ciascuna. Il supervisore controlla le lunghezze, termina il gruppo in caso di errore o scadenza e rifiuta il successo se un discendente trattiene la pipe. Le prove coprono overflow e timeout. Le 180 ricevute del run 52039284991 attestano stack NX, separazione scrittura ed esecuzione e RELRO con risoluzione immediata.",
-        "source_sha256": "c6908ec1b9ecb861d1d0ca7b80d81d1cec39756b89547ab631de4def4bacfd89"
+        "record": "docs/agid-evidence/r627-b.json",
+        "record_sha256": "fd5469a7f90f821bb3602bd8cfc1fa5ad53790de13a7ae08fb63481695af2c18",
+        "rationale": "Il codice del supervisore è invariato. Ciascuna richiesta e ricevuta ha un limite di 64 KiB. Al superamento dei limiti viene terminato il gruppo e la pipe ancora aperta impedisce l’esito positivo. La r626 conferma i controlli di lunghezza e scadenza. La matrice del run 52039284991 documenta 180 controlli ELF con stack NX, separazione scrittura ed esecuzione e RELRO completo.",
+        "source_sha256": "2fce443a6d7f66362fe545a541e87d64d6cbf099fa77e2af76aef6784f6b20ea"
       }
     },
     {
@@ -1497,10 +1501,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r625-b.json",
-        "record_sha256": "edf3af584a784161b88080896a527c4e7ea4fae9f7a98a6030949a9276cbc85e",
-        "rationale": "La prova Dropbox preserva i byte modificati dopo il duplicato, ricontrolla entrambe le impronte del cifrato e recupera l’originale in una cartella nuova. Le prove SAN rifiutano destinazioni non vuote. Per i quattro servizi del run 52040080085 ho verificato i pin e le ricevute. Il laboratorio confronta i byte dopo il rifiuto e rilegge i dati con strumenti nativi.",
-        "source_sha256": "c6908ec1b9ecb861d1d0ca7b80d81d1cec39756b89547ab631de4def4bacfd89"
+        "record": "docs/agid-evidence/r627-b.json",
+        "record_sha256": "fd5469a7f90f821bb3602bd8cfc1fa5ad53790de13a7ae08fb63481695af2c18",
+        "rationale": "La r626 conferma il rifiuto dei duplicati, la conservazione delle modifiche locali e delle impronte Dropbox e la rilettura in una cartella nuova. Le prove SAN rifiutano destinazioni non vuote. Per i quattro servizi del run 52040080085 restano invariati gli input vincolati, il confronto dei byte dopo il rifiuto e la rilettura nativa. La nuova prova di rete è distinta dal recupero.",
+        "source_sha256": "2fce443a6d7f66362fe545a541e87d64d6cbf099fa77e2af76aef6784f6b20ea"
       }
     },
     {
@@ -1592,10 +1596,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r625-c.json",
-        "record_sha256": "08828eb606fcdb899925ff1ce3bfd9f711c1f26dbe169b087c7984ac9b624554",
-        "rationale": "Il server opera senza privilegi di root. Helm disattiva il token automatico e applica seccomp. Il controllo delle porte private è riuscito. Il job 160906502339 su r624 ha rifiutato il quorum ridotto e la perdita di una replica, trattenendo la conferma fino alla ripresa del replay. La logica di replica esaminata è invariata in r625.",
-        "source_sha256": "c6908ec1b9ecb861d1d0ca7b80d81d1cec39756b89547ab631de4def4bacfd89"
+        "record": "docs/agid-evidence/r627-c.json",
+        "record_sha256": "31a2a2fc67a7f8389976ff879f04040db997c44d663ceb61ec35895738a16f12",
+        "rationale": "Il server opera senza privilegi di root. Helm disattiva il token automatico e applica seccomp. Il job 160906502339 su r624 ha rifiutato il quorum ridotto e la perdita di una replica, trattenendo la conferma fino alla ripresa del replay. La logica di replica è invariata in r627. Il laboratorio ora applica le regole di rete prima di avviare i pod.",
+        "source_sha256": "2fce443a6d7f66362fe545a541e87d64d6cbf099fa77e2af76aef6784f6b20ea"
       }
     },
     {
@@ -1603,7 +1607,7 @@
       "annex": "C",
       "en": "Secure defaults, segmentation and deployment least privilege",
       "it": "Default sicuri, segmentazione e minimo privilegio deployment",
-      "status": "withheld",
+      "status": "verified",
       "existing_evidence_candidates": [
         "k8s/multi-backup-cluster-r039.preview.yaml",
         "rust-server/src/oidc.rs",
@@ -1660,10 +1664,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r625-c.json",
-        "record_sha256": "08828eb606fcdb899925ff1ce3bfd9f711c1f26dbe169b087c7984ac9b624554",
-        "rationale": "Il gateway richiede credenziali distinte e il laboratorio limita la rilettura al Service autorizzato. Il profilo Helm isolatedReader ha passato il controllo del manifesto e dieci rifiuti. La guida esclude espressamente le repliche da quel profilo. La politica alternativa disciplina solo gli ingressi e resta facoltativa. Il traffico consentito fra repliche non è quindi coperto dalla prova.",
-        "source_sha256": "c6908ec1b9ecb861d1d0ca7b80d81d1cec39756b89547ab631de4def4bacfd89"
+        "record": "docs/agid-evidence/r627-c.json",
+        "record_sha256": "31a2a2fc67a7f8389976ff879f04040db997c44d663ceb61ec35895738a16f12",
+        "rationale": "Il profilo di rilettura limita il Service e le credenziali del gateway sono distinte. Ho verificato il job 160910375057 su r626 e i due test locali r627. La politica e il laboratorio sono invariati. Dei dodici percorsi TCP inizialmente funzionanti, cinque restano attivi, inclusi gateway verso entrambe le API, catalogo diretto e tramite DNS e un percorso di controllo. Sette vanno in timeout, compresi i collegamenti diretti fra le repliche in entrambi i versi e gli accessi con namespace o etichetta errati.",
+        "source_sha256": "2fce443a6d7f66362fe545a541e87d64d6cbf099fa77e2af76aef6784f6b20ea"
       }
     },
     {
@@ -1740,10 +1744,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r625-c.json",
-        "record_sha256": "08828eb606fcdb899925ff1ce3bfd9f711c1f26dbe169b087c7984ac9b624554",
-        "rationale": "Ho riconvalidato le 180 righe x86_64 e aarch64 del job di matrice r623, comprese sostituzione, ritorno ai byte autorizzati e assenza di avvii dopo revoca. Il codice pertinente è invariato. Il catalogo controlla firma, scadenza, sequenza e impronta. La pipeline esclude la promozione stabile dei pacchetti di prova.",
-        "source_sha256": "c6908ec1b9ecb861d1d0ca7b80d81d1cec39756b89547ab631de4def4bacfd89"
+        "record": "docs/agid-evidence/r627-c.json",
+        "record_sha256": "31a2a2fc67a7f8389976ff879f04040db997c44d663ceb61ec35895738a16f12",
+        "rationale": "Ho riconvalidato le 180 righe x86_64 e aarch64 della matrice r623, comprese sostituzione, ritorno ai byte autorizzati e assenza di avvii dopo revoca. Il catalogo controlla firma, scadenza, sequenza e impronta. La r627 fissa le azioni di trasferimento degli artefatti a commit precisi. Il controllo di pubblicazione usa il medesimo riferimento per il download. I pacchetti di prova restano esclusi dalla promozione stabile.",
+        "source_sha256": "2fce443a6d7f66362fe545a541e87d64d6cbf099fa77e2af76aef6784f6b20ea"
       }
     },
     {
@@ -1913,10 +1917,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r625-c.json",
-        "record_sha256": "08828eb606fcdb899925ff1ce3bfd9f711c1f26dbe169b087c7984ac9b624554",
-        "rationale": "Il registro collega flussi, impatti, priorità, responsabili, contromisure e motivi di riesame per partizioni, replica in ritardo, scambio di archivio, credenziali e log. I test coprono 168 partizioni, revoca del permesso e alterazione del catalogo. Ho verificato la coerenza delle quattro ricevute di recupero nativo r624 con le impronte dei relativi archivi.",
-        "source_sha256": "c6908ec1b9ecb861d1d0ca7b80d81d1cec39756b89547ab631de4def4bacfd89"
+        "record": "docs/agid-evidence/r627-c.json",
+        "record_sha256": "31a2a2fc67a7f8389976ff879f04040db997c44d663ceb61ec35895738a16f12",
+        "rationale": "Il registro collega flussi, impatti, priorità, responsabili, contromisure e motivi di riesame per partizioni, replica in ritardo, scambio di archivio, credenziali e log. I test coprono 168 partizioni, revoca del permesso e alterazione del catalogo. Ho verificato la coerenza delle quattro ricevute di recupero nativo r624 con le impronte dei relativi archivi. La nuova regola distingue gateway, repliche e catalogo. Il confine presuppone che gli operatori fidati riservino la gestione dei namespace e delle etichette.",
+        "source_sha256": "2fce443a6d7f66362fe545a541e87d64d6cbf099fa77e2af76aef6784f6b20ea"
       }
     },
     {
@@ -1955,10 +1959,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r625-c.json",
-        "record_sha256": "08828eb606fcdb899925ff1ce3bfd9f711c1f26dbe169b087c7984ac9b624554",
-        "rationale": "Il monitoraggio espone aggregati. Il test di rettifica preserva proprietario e revoca tra siti. Le prove locali esercitano eliminazione selettiva e blocchi di conservazione. Il job 160903984153 su r623 ha verificato la revoca HTTP su due listener con cache obsoleta e la rotazione privata dei log senza cookie o token CSRF. Il registro definisce custodia, gestione dei temporanei e recupero dopo incidente.",
-        "source_sha256": "c6908ec1b9ecb861d1d0ca7b80d81d1cec39756b89547ab631de4def4bacfd89"
+        "record": "docs/agid-evidence/r627-c.json",
+        "record_sha256": "31a2a2fc67a7f8389976ff879f04040db997c44d663ceb61ec35895738a16f12",
+        "rationale": "Il monitoraggio espone aggregati. Il test di rettifica preserva proprietario e revoca tra siti. Le prove locali esercitano eliminazione selettiva e blocchi di conservazione. Il job 160903984153 su r623 ha verificato la revoca HTTP su due listener con cache obsoleta e la rotazione privata dei log senza cookie o token CSRF. Il registro definisce custodia, gestione dei temporanei e recupero dopo incidente. Il nuovo laboratorio di rete usa risposte sintetiche in memoria e disattiva il token automatico dei pod.",
+        "source_sha256": "2fce443a6d7f66362fe545a541e87d64d6cbf099fa77e2af76aef6784f6b20ea"
       }
     }
   ]

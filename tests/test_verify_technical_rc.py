@@ -196,6 +196,14 @@ class VerifyBundle(unittest.TestCase):
         with self.assertRaises(ValueError):
             v["check_controls"](controls, index, proof)
 
+        for row in controls["controls"].values():
+            del row["pending_independent_review"]
+            row["pending_internal_review"] = True
+        v["check_controls"](controls, index, proof)
+        controls["controls"][names[0]]["pending_independent_review"] = True
+        with self.assertRaises(ValueError):
+            v["check_controls"](controls, index, proof)
+
     def test_receipt_inventory_is_required_if_requested(self):
         sha = self.write(self.docs)
         with self.assertRaises(ValueError):
