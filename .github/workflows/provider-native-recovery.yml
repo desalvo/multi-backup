@@ -1,0 +1,38 @@
+name: Native provider recovery
+on:
+  push:
+    branches: [feature/r423-independent-virtual-storage]
+    paths:
+      - .github/workflows/provider-native-recovery.yml
+      - scripts/ci/native-provider-recovery.sh
+      - scripts/ci/native-recovery-archive.py
+      - scripts/ci/signed*fixture.sh
+      - rust/**
+      - rust-server/**
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recovery:
+    if: github.ref == 'refs/heads/feature/r423-independent-virtual-storage'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: [cassandra, influxdb, opensearch, gitea]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age jq openssl util-linux python3-argon2 git curl sqlite3
+      - run: cargo build --locked --manifest-path rust-server/Cargo.toml
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native --bin multi-backup-plugin-host
+      - run: cargo build --release --locked --manifest-path rust/Cargo.toml -p multi-backup-plugin-${{ matrix.provider }}
+      - run: bash scripts/ci/native-provider-recovery.sh "${{ matrix.provider }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: try-${{ github.run_attempt }}-native-recovery-${{ matrix.provider }}
+          path: native-recovery.json
+          if-no-files-found: error
+          retention-days: 30

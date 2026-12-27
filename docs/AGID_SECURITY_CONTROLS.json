@@ -427,7 +427,11 @@
         "scripts/document_build_identity.py",
         "tests/test_document_build_identity.py",
         "scripts/ci/collect-operational-docs.py",
-        ".github/workflows/operational-documentation.yml"
+        ".github/workflows/operational-documentation.yml",
+        ".github/workflows/provider-native-recovery.yml",
+        "scripts/ci/native-provider-recovery.sh",
+        "scripts/ci/native-recovery-archive.py",
+        "tests/test_native_recovery_archive.py"
       ],
       "review": null
     },
@@ -963,7 +967,11 @@
         "scripts/ci/windows-unix-acl.ps1",
         "tests/test_windows_unix.py",
         "scripts/ci/verify-technical-rc.py",
-        "tests/test_verify_technical_rc.py"
+        "tests/test_verify_technical_rc.py",
+        ".github/workflows/provider-native-recovery.yml",
+        "scripts/ci/native-provider-recovery.sh",
+        "scripts/ci/native-recovery-archive.py",
+        "tests/test_native_recovery_archive.py"
       ],
       "review": null
     },
@@ -1315,7 +1323,11 @@
         "rust/plugins/iscsi/src/lib.rs",
         "rust/plugins/lvm/src/lib.rs",
         "rust/plugins/nvmeof/src/lib.rs",
-        "docs/RC_VERIFICATION_R619.md"
+        "docs/RC_VERIFICATION_R619.md",
+        ".github/workflows/provider-native-recovery.yml",
+        "scripts/ci/native-provider-recovery.sh",
+        "scripts/ci/native-recovery-archive.py",
+        "tests/test_native_recovery_archive.py"
       ],
       "review": null
     },
@@ -1429,7 +1441,11 @@
         "docs/AGID_AUTOMATION.json",
         "scripts/ci/agid-automation.py",
         "tests/test_assurance_cycle.py",
-        "scripts/ci/check-private-db-exposure.py"
+        "scripts/ci/check-private-db-exposure.py",
+        ".github/workflows/provider-native-recovery.yml",
+        "scripts/ci/native-provider-recovery.sh",
+        "scripts/ci/native-recovery-archive.py",
+        "tests/test_native_recovery_archive.py"
       ],
       "review": null
     },

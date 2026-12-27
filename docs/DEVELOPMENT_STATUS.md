@@ -1,3 +1,11 @@
+## r621 · Native readback / Rilettura nativa
+
+r621 exercises Cassandra, InfluxDB, OpenSearch and Gitea with disposable, network-isolated fixtures, pinned images and a fresh destination. The scoped test checks recovered data after signed CLI and administrator routes. Gitea covers Git history, excluding SQL replay.
+
+r620 documentation and security checks passed. Await hosted native export, invalid input, digest, key, overwrite and isolated readback results. No promotion or production signatures. The verified trial remains r618.
+
+La CI crea dati sintetici e distrugge la sorgente di laboratorio prima del ripristino. Rilegge il dato recuperato e conserva solo impronte e metadati di prova. Per Gitea controlla il repository Git senza eseguire SQL o hook. Nessuna credenziale esterna. Restano da verificare otto ruoli Preview.
+
 ## r620 · PDF build identity / Revisione sui PDF
 
 r620 corrects the build revision on manuals and brochures. The unsigned 0.1.0 technical RC remains the verified r618 ZIP (9f7906dd4161). Use the r619 offline verifier or later with the matching role policy. All 126 Preview roles remain excluded.

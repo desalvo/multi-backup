@@ -516,3 +516,11 @@ The r618 integrated run 51959589852 attempt 2 passed 27/27 software families, pa
 La RC tecnica resta lo ZIP non firmato della r618. Il generatore leggeva la prima intestazione del registro e indicava erroneamente r612 nei PDF della r619. La r620 seleziona la revisione numerica più recente. Una prova la confronta con il registro di consegna dello stesso commit. Controllare le copertine dei sei manuali e delle due brochure aggiornate. La pipeline di produzione separata non ha ricevuto il runner macOS ARM64 e il controllo finale non è partito. Le prove con dati sintetici restano limitate a 158 ruoli.
 
 [Verified trial / Prova verificata](https://github.com/desalvo/multi-backup/actions/runs/51959589852/attempts/2) · [r619 documentation / Documenti r619](https://github.com/desalvo/multi-backup/actions/runs/52012406354)
+
+## r621 · Native readback / Rilettura nativa
+
+r621 exercises Cassandra, InfluxDB, OpenSearch and Gitea with disposable, network-isolated fixtures, pinned images and a fresh destination. The scoped test checks recovered data after signed CLI and administrator routes. Gitea covers Git history, excluding SQL replay.
+
+r620 documentation and security checks passed. Await hosted native export, invalid input, digest, key, overwrite and isolated readback results. No promotion or production signatures. The verified trial remains r618.
+
+La CI crea dati sintetici e distrugge la sorgente di laboratorio prima del ripristino. Rilegge il dato recuperato e conserva solo impronte e metadati di prova. Per Gitea controlla il repository Git senza eseguire SQL o hook. Nessuna credenziale esterna. Restano da verificare otto ruoli Preview.
