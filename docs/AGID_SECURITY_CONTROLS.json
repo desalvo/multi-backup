@@ -65,10 +65,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r629-a.json",
-        "record_sha256": "b8b17017a20eeccedfc107e8ef48b859ecce1db8d7bf4cbcafe50f6b0efea022",
-        "rationale": "Il piano assegna competenze, verifiche pratiche e responsabilità di accettazione per componente. La prova tecnica r628, esecuzione 52044417078 tentativo 1, conferma 166 ruoli ammessi e 118 Preview esclusi. La r629 conserva questi limiti e rafforza il controllo dei sorgenti. Superati i 18 test associati.",
-        "source_sha256": "10213b8979c7672903f3898f9dddbe600cfee4eec6f15d5d9ae848ef65f5776d"
+        "record": "docs/agid-evidence/r630-a.json",
+        "record_sha256": "4ed249396f456f7a8d96347bc7574c8713266a5e960f27afec41f12fa75fee22",
+        "rationale": "Il piano assegna a ciascun responsabile prove pratiche con criteri di rifiuto. Sono passati i 18 test associati. Il perimetro di laboratorio resta di 166 ruoli ammessi su 284. Ho verificato la coerenza fra i limiti dichiarati, i 118 ruoli esclusi e il vincolo di autorizzazione della distribuzione.",
+        "source_sha256": "aa93d48549ef7aa8338f95ec53beccdeb0d9e35aef797b58d6a597ea9663135e"
       }
     },
     {
@@ -188,10 +188,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r629-a.json",
-        "record_sha256": "b8b17017a20eeccedfc107e8ef48b859ecce1db8d7bf4cbcafe50f6b0efea022",
-        "rationale": "Ho ricalcolato l’impronta della r629 in una sessione separata dallo sviluppo. Il confronto dei due lockfile conferma il solo riordino delle voci che modificava l’impronta. I 18 comandi Cargo diretti di build e test in ci.yml ora impongono --locked. Prima del controllo delle decisioni la CI confronta HEAD con GITHUB_SHA e verifica indice e file tracciati. Superati i 16 test associati e la regressione sul workflow.",
-        "source_sha256": "10213b8979c7672903f3898f9dddbe600cfee4eec6f15d5d9ae848ef65f5776d"
+        "record": "docs/agid-evidence/r630-a.json",
+        "record_sha256": "4ed249396f456f7a8d96347bc7574c8713266a5e960f27afec41f12fa75fee22",
+        "rationale": "In una sessione separata dallo sviluppo ho riprodotto la stessa impronta della r630 in una seconda copia dei file preparati per il commit. Le 16 regressioni associate sono passate. Il nuovo controllo delle ricevute confronta anche i riferimenti Git degli script di recupero. Il job 160947654791 ha confermato il vincolo sui sorgenti della precedente r629. La r630 richiede un proprio riscontro in CI.",
+        "source_sha256": "aa93d48549ef7aa8338f95ec53beccdeb0d9e35aef797b58d6a597ea9663135e"
       }
     },
     {
@@ -337,15 +337,23 @@
         "tests/test_bandit_audit_summary.py",
         "tests/test_rc_security_r214.py",
         "docs/SECURITY_DECISIONS.md",
-        "docs/INTERNAL_QUALIFICATION.md"
+        "docs/INTERNAL_QUALIFICATION.md",
+        "scripts/package-rust-macos-preview.sh",
+        "scripts/ci/verify-technical-rc.py",
+        "tests/test_verify_technical_rc.py",
+        "docs/TECHNICAL_RC.md",
+        "docs/RC_VERIFICATION_R629.md",
+        "scripts/check-production-gate.py",
+        "scripts/check-documentation-consistency.py",
+        "tests/test_locked_component_inventory.py"
       ],
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r629-a.json",
-        "record_sha256": "b8b17017a20eeccedfc107e8ef48b859ecce1db8d7bf4cbcafe50f6b0efea022",
-        "rationale": "Superate le cinque regressioni della famiglia. Per la r628 le impronte dei lettori privati estratti dalle due immagini Debian corrispondono alla ricevuta del pacchetto verificato. Tutte le 16 combinazioni di lettura isolata hanno esito positivo. Il collaudo in chroot e le prove dei soli lettori hanno un perimetro circoscritto. Manca ancora la copertura specialistica dei componenti distribuiti.",
-        "source_sha256": "10213b8979c7672903f3898f9dddbe600cfee4eec6f15d5d9ae848ef65f5776d"
+        "record": "docs/agid-evidence/r630-a.json",
+        "record_sha256": "4ed249396f456f7a8d96347bc7574c8713266a5e960f27afec41f12fa75fee22",
+        "rationale": "Ho ripetuto i 26 test associati, Ruff e Bandit. Nessun rilievo medio o alto di Bandit. Sui 14 eseguibili dei DMG r629 il controllo r630 rifiuta i quattro riferimenti obbligatori a Homebrew e i due adattatori biometrici con requisito superiore a macOS 13. Le ricevute r629 confermano 21 moduli di recupero, 20 percorsi amministrativi e il percorso locale SQLite. I risultati dinamici sul gateway OCI, sulle repliche Kubernetes e PG16 e sui servizi Debian in chroot riguardano la r629. Mancano ancora prove specialistiche per componente e risultati nativi della nuova build.",
+        "source_sha256": "aa93d48549ef7aa8338f95ec53beccdeb0d9e35aef797b58d6a597ea9663135e"
       }
     },
     {
@@ -406,10 +414,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r629-a.json",
-        "record_sha256": "b8b17017a20eeccedfc107e8ef48b859ecce1db8d7bf4cbcafe50f6b0efea022",
-        "rationale": "Confermate le regole del ramo di prova per segnalazione privata, riesame settimanale e prima del rilascio, blocco e ritiro. Entrambi i manifest conservano la stessa fascia di Pillow. Le 18 regressioni coprono scadenza, nuova versione e ulteriori avvisi. La decisione riguarda la gestione della deroga e lascia sospeso l’uso in produzione.",
-        "source_sha256": "10213b8979c7672903f3898f9dddbe600cfee4eec6f15d5d9ae848ef65f5776d"
+        "record": "docs/agid-evidence/r630-a.json",
+        "record_sha256": "4ed249396f456f7a8d96347bc7574c8713266a5e960f27afec41f12fa75fee22",
+        "rationale": "Il responsabile deve riesaminare periodicamente il rischio, applicare le scadenze e sospendere la distribuzione se cambiano le condizioni. Entrambi i manifest sono invariati rispetto alla r629, il cui job 160937909639 riporta una sola accettazione temporanea MB-58. Sono passati i 18 test associati, inclusi i rifiuti per aggiornamenti, ulteriori avvisi e scadenza. La decisione riguarda la gestione del rischio nel ramo di prova.",
+        "source_sha256": "aa93d48549ef7aa8338f95ec53beccdeb0d9e35aef797b58d6a597ea9663135e"
       }
     },
     {
@@ -509,15 +517,20 @@
         "deploy/lxc/test-recovery.sh",
         "tests/test_lxc_private_age.py",
         "scripts/ci/build-age-helper-deb-candidate.py",
-        "docs/LXC_TEMPLATES_R221.md"
+        "docs/LXC_TEMPLATES_R221.md",
+        "scripts/package-rust-macos-preview.sh",
+        "docs/TECHNICAL_RC.md",
+        "docs/RC_VERIFICATION_R629.md",
+        "scripts/check-production-gate.py",
+        "scripts/check-documentation-consistency.py"
       ],
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_a",
-        "record": "docs/agid-evidence/r629-a.json",
-        "record_sha256": "b8b17017a20eeccedfc107e8ef48b859ecce1db8d7bf4cbcafe50f6b0efea022",
-        "rationale": "Ho verificato i sette artefatti del tentativo 1 della r628 sul checkout corrispondente. La distinta CycloneDX della prova copre 76 file selezionati e 306 pacchetti installati nelle immagini Debian. Le impronte dei 180 moduli per architettura coincidono fra le due build di prova. Superati i 23 test associati alla r629. Restano aperte la riconciliazione delle dipendenze effettive e delle licenze per piattaforma e la provenienza delle build di rilascio.",
-        "source_sha256": "10213b8979c7672903f3898f9dddbe600cfee4eec6f15d5d9ae848ef65f5776d"
+        "record": "docs/agid-evidence/r630-a.json",
+        "record_sha256": "4ed249396f456f7a8d96347bc7574c8713266a5e960f27afec41f12fa75fee22",
+        "rationale": "Ho verificato i sette artefatti r629 del tentativo 1 e confrontato le due distinte CycloneDX con i tre lockfile e le ricevute. Le 180 impronte dei moduli concordano fra due build di laboratorio. Nei DMG r629 la GUI e la CLI richiedono liblzma da Homebrew e il componente biometrico dichiara macOS 26 su ARM64 e 15 su Intel. La r630 imposta il minimo 13 per Rust e Swift e richiede la compilazione statica di liblzma tramite lzma-sys 0.1.20. Sono passati i 36 test associati, inclusi i quattro controlli iniziali di inventario eseguiti senza pacchetti Python esterni. Ho verificato anche il rifiuto delle modifiche che rimuovono i requisiti della build macOS o il vincolo del lockfile per il test OpenAFS. Mancano i nuovi DMG, la riconciliazione dei componenti distribuiti e le attestazioni produttive.",
+        "source_sha256": "aa93d48549ef7aa8338f95ec53beccdeb0d9e35aef797b58d6a597ea9663135e"
       }
     },
     {
@@ -631,10 +644,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r629-b.json",
-        "record_sha256": "58e35dda3817488188bb494e9d44a018984d7cf1528a73899bc47cbf4bf4d31e",
-        "rationale": "Le prove r629 confermano il rifiuto di link e attraversamenti di percorso. Restano invariati i parametri SQL del registro e il rifiuto dei campi estranei. Le prove r628 confermano i vincoli sui valori Proxmox e il rifiuto dei DTD libvirt.",
-        "source_sha256": "10213b8979c7672903f3898f9dddbe600cfee4eec6f15d5d9ae848ef65f5776d"
+        "record": "docs/agid-evidence/r630-b.json",
+        "record_sha256": "8a69dfb3408c972bd761e9de1841138af21f6f0212416e8f4d3c8a44ba66d363",
+        "rationale": "Nel laboratorio Proxmox il testimone esadecimale viene passato a psql come valore letterale. Il registro usa parametri e i messaggi agente rifiutano i campi sconosciuti. Ho ripetuto i 20 test Proxmox e i 4 XML. La r630 supera le prove sui percorsi di archivio e rifiuta i sette casi di ricevuta incoerente per ruolo, percorso, script, ambito o modulo.",
+        "source_sha256": "aa93d48549ef7aa8338f95ec53beccdeb0d9e35aef797b58d6a597ea9663135e"
       }
     },
     {
@@ -749,10 +762,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r629-b.json",
-        "record_sha256": "58e35dda3817488188bb494e9d44a018984d7cf1528a73899bc47cbf4bf4d31e",
-        "rationale": "La r629 conferma che la correzione di un alias dopo la revoca non ripristina i diritti di sito. La prova PG16 160903984153 resta applicabile al codice invariato per la revoca su entrambi i listener con cache obsoleta. La r628 conferma l’isolamento degli account e il rifiuto di ripristino per il lettore.",
-        "source_sha256": "10213b8979c7672903f3898f9dddbe600cfee4eec6f15d5d9ae848ef65f5776d"
+        "record": "docs/agid-evidence/r630-b.json",
+        "record_sha256": "8a69dfb3408c972bd761e9de1841138af21f6f0212416e8f4d3c8a44ba66d363",
+        "rationale": "Le sei prove della famiglia superate nella r630 riguardano il codice di accesso rimasto invariato. Separano identità esterne e locali, limitano l’autorità dei profili di navigazione e negano il ripristino al lettore. Ho verificato la revoca condivisa nel test con due listener e il controllo della revoca nelle prove di cluster. Nella r630 passa la correzione di un alias senza ripristinare diritti revocati.",
+        "source_sha256": "aa93d48549ef7aa8338f95ec53beccdeb0d9e35aef797b58d6a597ea9663135e"
       }
     },
     {
@@ -873,10 +886,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r629-b.json",
-        "record_sha256": "58e35dda3817488188bb494e9d44a018984d7cf1528a73899bc47cbf4bf4d31e",
-        "rationale": "La r628 conferma la rilettura del segreto OIDC e il rifiuto di file insicuri o assenti. Restano invariati l’azzeramento dei buffer, la scadenza e la revoca di monitor.read e l’isolamento del token del profilo pubblico GitHub, riservato a gh e assente dai processi Git e LFS.",
-        "source_sha256": "10213b8979c7672903f3898f9dddbe600cfee4eec6f15d5d9ae848ef65f5776d"
+        "record": "docs/agid-evidence/r630-b.json",
+        "record_sha256": "8a69dfb3408c972bd761e9de1841138af21f6f0212416e8f4d3c8a44ba66d363",
+        "rationale": "I controlli sui descrittori e sui permessi precedono la lettura delle credenziali. Il deposito protegge i buffer sensibili con Zeroizing. Ho verificato il vincolo di scadenza e revoca del token di monitoraggio e l’ambiente ridotto del profilo pubblico. In tale profilo solo gh riceve la credenziale. Nella r630 sono passate tutte e sei le prove della famiglia, incluse rotazione e assenza del deposito OIDC.",
+        "source_sha256": "aa93d48549ef7aa8338f95ec53beccdeb0d9e35aef797b58d6a597ea9663135e"
       }
     },
     {
@@ -1007,10 +1020,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r629-b.json",
-        "record_sha256": "58e35dda3817488188bb494e9d44a018984d7cf1528a73899bc47cbf4bf4d31e",
-        "rationale": "La r629 conferma il rifiuto di richieste ripetute o alterate. La transazione del registro protegge l’identificatore. Restano pertinenti le prove di CA non attendibile e stato della sequenza nel percorso Windows–Linux r628 e il recupero con identità age errata.",
-        "source_sha256": "10213b8979c7672903f3898f9dddbe600cfee4eec6f15d5d9ae848ef65f5776d"
+        "record": "docs/agid-evidence/r630-b.json",
+        "record_sha256": "8a69dfb3408c972bd761e9de1841138af21f6f0212416e8f4d3c8a44ba66d363",
+        "rationale": "La ricevuta della r629 riporta 34 casi e 21 confronti, incluso il rifiuto della CA estranea. Il registro inserisce l’identificatore in transazione e verifica ancora lo stato della credenziale prima della conferma. La r630 supera la prova di rifiuto per ripetizione e alterazione. Il caso FC della r630 conferma il rifiuto della chiave errata su immagine di prova.",
+        "source_sha256": "aa93d48549ef7aa8338f95ec53beccdeb0d9e35aef797b58d6a597ea9663135e"
       }
     },
     {
@@ -1111,10 +1124,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r629-b.json",
-        "record_sha256": "58e35dda3817488188bb494e9d44a018984d7cf1528a73899bc47cbf4bf4d31e",
-        "rationale": "La r629 conferma il rifiuto degli alias e la conservazione delle copie durante l’annullamento. La r628 copre la pubblicazione concorrente una sola volta. La prova NTFS 160904636603 resta pertinente al contatore invariato per pulizia e ripresa sui due lati della sostituzione.",
-        "source_sha256": "10213b8979c7672903f3898f9dddbe600cfee4eec6f15d5d9ae848ef65f5776d"
+        "record": "docs/agid-evidence/r630-b.json",
+        "record_sha256": "8a69dfb3408c972bd761e9de1841138af21f6f0212416e8f4d3c8a44ba66d363",
+        "rationale": "Le prove locali r630 rifiutano link e alias e preservano le copie durante l’annullamento. I test r629 coprono la pubblicazione concorrente una sola volta e i controlli locali su Windows. Ho riesaminato il recupero del contatore prima e dopo la sostituzione. I test del bundle rifiutano un eseguibile collegato e verificano l’insieme dei sette file previsti.",
+        "source_sha256": "aa93d48549ef7aa8338f95ec53beccdeb0d9e35aef797b58d6a597ea9663135e"
       }
     },
     {
@@ -1216,10 +1229,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r629-b.json",
-        "record_sha256": "58e35dda3817488188bb494e9d44a018984d7cf1528a73899bc47cbf4bf4d31e",
-        "rationale": "Il delta r629 limita il controllo Git ai nomi dei file cambiati. I campioni di inventario e ricevute r628 riportano versioni, ruoli e impronte tecniche. Restano valide le prove di esclusione degli identificativi dai contatori e di rotazione dell’audit privato senza cookie o CSRF.",
-        "source_sha256": "10213b8979c7672903f3898f9dddbe600cfee4eec6f15d5d9ae848ef65f5776d"
+        "record": "docs/agid-evidence/r630-b.json",
+        "record_sha256": "8a69dfb3408c972bd761e9de1841138af21f6f0212416e8f4d3c8a44ba66d363",
+        "rationale": "Ho controllato i campi dei rapporti Windows e dei moduli della r629. Espongono esiti, identificatori tecnici e impronte. I contatori adottano una lista esplicita di campi. La prova della rotazione controlla l’assenza di cookie e token CSRF. Nella r630 passano entrambi i test di esclusione dei documenti riservati e il controllo Mach-O registra solo dati tecnici dei file previsti.",
+        "source_sha256": "aa93d48549ef7aa8338f95ec53beccdeb0d9e35aef797b58d6a597ea9663135e"
       }
     },
     {
@@ -1323,10 +1336,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r629-b.json",
-        "record_sha256": "58e35dda3817488188bb494e9d44a018984d7cf1528a73899bc47cbf4bf4d31e",
-        "rationale": "Il supervisore conserva i limiti di 64 KiB per richiesta e ricevuta e blocca l’esito positivo se resta una pipe aperta. Ho confrontato le matrici dei run 52044417078 e 52044417002. Coincidono le impronte di tutti i 180 moduli Linux, con controlli ELF presenti in entrambe. Il lockfile locale riordinato contiene gli stessi 272 pacchetti, incluse le dipendenze. I test r629 vincolano i 18 comandi Cargo del workflow esaminato.",
-        "source_sha256": "10213b8979c7672903f3898f9dddbe600cfee4eec6f15d5d9ae848ef65f5776d"
+        "record": "docs/agid-evidence/r630-b.json",
+        "record_sha256": "8a69dfb3408c972bd761e9de1841138af21f6f0212416e8f4d3c8a44ba66d363",
+        "rationale": "Il confine ABI limita richieste e ricevute a 64 KiB e controlla la capacità prima della copia. Una pipe rimasta aperta impedisce l’esito positivo. La r630 supera le prove di limite delle risorse e timeout. Ho confrontato le matrici 52049788685 e 52049788548 della r629. Coincidono le impronte di tutti i 180 moduli. Ogni matrice distingue 1.132 test superati e 24 ignorati.",
+        "source_sha256": "aa93d48549ef7aa8338f95ec53beccdeb0d9e35aef797b58d6a597ea9663135e"
       }
     },
     {
@@ -1517,15 +1530,22 @@
         "tests/test_lxc_private_age.py",
         "scripts/ci/build-age-helper-deb-candidate.py",
         "rust/src/age_runtime.rs",
-        "docs/LXC_TEMPLATES_R221.md"
+        "docs/LXC_TEMPLATES_R221.md",
+        "scripts/ci/stage-macos-helpers.py",
+        "scripts/package-rust-macos-preview.sh",
+        "tests/test_macos_helpers.py",
+        "scripts/ci/verify-technical-rc.py",
+        "tests/test_verify_technical_rc.py",
+        "docs/TECHNICAL_RC.md",
+        "docs/RC_VERIFICATION_R629.md"
       ],
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_b",
-        "record": "docs/agid-evidence/r629-b.json",
-        "record_sha256": "58e35dda3817488188bb494e9d44a018984d7cf1528a73899bc47cbf4bf4d31e",
-        "rationale": "Ho verificato le impronte dei sette file della RC r628 contro ZIP e inventario e quelle dei lettori Debian 12 e 13 contro il pacchetto age 1.4.0 verificato. Tutte le 16 coppie di lettura e scrittura risultano positive. I chroot r628 coprono il recupero ibrido e la r629 supera la prova nativa di compatibilità. Restano validi il rifiuto dei duplicati Dropbox e delle destinazioni SAN occupate e i quattro recuperi nativi circoscritti.",
-        "source_sha256": "10213b8979c7672903f3898f9dddbe600cfee4eec6f15d5d9ae848ef65f5776d"
+        "record": "docs/agid-evidence/r630-b.json",
+        "record_sha256": "8a69dfb3408c972bd761e9de1841138af21f6f0212416e8f4d3c8a44ba66d363",
+        "rationale": "Il test r630 conserva la destinazione creata in concorrenza. Tra le 38 verifiche r630 della famiglia figurano il rifiuto dei duplicati Dropbox e il controllo delle aree SAN simulate. La r629 ha coperto 16 combinazioni di lettura age. Ho verificato le sette impronte delle ricevute r629. Il validatore r630 riconosce 21 moduli di recupero, 20 percorsi amministrativi e quattro servizi di prova. Nei due DMG r629 ho riprodotto il rifiuto di quattro eseguibili con librerie esterne e due con versione minima incompatibile. I controlli finali r630 rifiutano anche la rimozione del vincolo sul lockfile OpenAFS, del requisito macOS 13, della compilazione biometrica o di liblzma statica. Ho rieseguito i dieci test del verificatore e i quattro controlli di inventario, questi ultimi anche con la sola libreria standard.",
+        "source_sha256": "aa93d48549ef7aa8338f95ec53beccdeb0d9e35aef797b58d6a597ea9663135e"
       }
     },
     {
@@ -1617,10 +1637,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r629-c.json",
-        "record_sha256": "e52f0aae7fb2c5edcbec6b8031a17b90d2fd7fe8c0cf53cf71531059d9d78389",
-        "rationale": "Il server opera senza privilegi di root. Helm disattiva il token automatico e applica seccomp. Il job 160906502339 su r624 ha rifiutato il quorum ridotto e la perdita di una replica, trattenendo la conferma fino alla ripresa del replay. Ho confermato i cinque esiti positivi del run 52041287051 su r626, incluso il ripristino da un nuovo pod. La logica Rust e i manifesti del laboratorio sono invariati nella r629.",
-        "source_sha256": "10213b8979c7672903f3898f9dddbe600cfee4eec6f15d5d9ae848ef65f5776d"
+        "record": "docs/agid-evidence/r630-c.json",
+        "record_sha256": "b590aa23f061aff7e0bb2fc58357f39f2bf34c5478f40415481ec62f02bb7edf",
+        "rationale": "Il processo OCI usa UID 10001. In Helm il pod rinuncia al token automatico e applica seccomp, file system radice in sola lettura e rimozione delle capability. Superate tre verifiche locali contro l’esposizione del database. Nel job 160937866357 della r629 la riduzione del quorum e la perdita di una replica hanno bloccato la conferma. La transazione in SyncRep ha atteso la ripresa del replay della seconda replica. Le regole di ammissione e gli script del laboratorio sono invariati nella r630.",
+        "source_sha256": "aa93d48549ef7aa8338f95ec53beccdeb0d9e35aef797b58d6a597ea9663135e"
       }
     },
     {
@@ -1685,10 +1705,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r629-c.json",
-        "record_sha256": "e52f0aae7fb2c5edcbec6b8031a17b90d2fd7fe8c0cf53cf71531059d9d78389",
-        "rationale": "Il profilo di rilettura limita il Service e le credenziali del gateway sono distinte. Nel job 160910375057 su r626, cinque dei dodici percorsi inizialmente funzionanti restano attivi e sette vanno in timeout dopo le regole, inclusi i collegamenti diretti fra le repliche. Il job 160910375382 applica entrambe le policy, registra due server Rust su nodi distinti con PostgreSQL TLS e verifica la sostituzione del pod. Le modifiche alla CI della r629 lasciano invariati questi manifesti e percorsi applicativi.",
-        "source_sha256": "10213b8979c7672903f3898f9dddbe600cfee4eec6f15d5d9ae848ef65f5776d"
+        "record": "docs/agid-evidence/r630-c.json",
+        "record_sha256": "b590aa23f061aff7e0bb2fc58357f39f2bf34c5478f40415481ec62f02bb7edf",
+        "rationale": "Ho verificato il rendering del lettore e dieci configurazioni respinte. La policy ammette il gateway specificato sulla TCP 8080 e nega le uscite. Nel profilo a due repliche le uscite applicative sono limitate al catalogo e al DNS. Superati i due test locali di rete. Il job 160937910580 della r629 ha verificato l’accesso dal gateway, la revoca della sessione fra pod e il recupero dopo la sostituzione. Questa parte del software e i manifesti sono invariati.",
+        "source_sha256": "aa93d48549ef7aa8338f95ec53beccdeb0d9e35aef797b58d6a597ea9663135e"
       }
     },
     {
@@ -1770,15 +1790,21 @@
         "deploy/lxc/test-recovery.sh",
         "tests/test_lxc_private_age.py",
         "scripts/ci/build-age-helper-deb-candidate.py",
-        "docs/LXC_TEMPLATES_R221.md"
+        "docs/LXC_TEMPLATES_R221.md",
+        "scripts/package-rust-macos-preview.sh",
+        "docs/TECHNICAL_RC.md",
+        "docs/RC_VERIFICATION_R629.md",
+        "scripts/check-production-gate.py",
+        "scripts/check-documentation-consistency.py",
+        "tests/test_locked_component_inventory.py"
       ],
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r629-c.json",
-        "record_sha256": "e52f0aae7fb2c5edcbec6b8031a17b90d2fd7fe8c0cf53cf71531059d9d78389",
-        "rationale": "Le 180 impronte dei moduli concordano fra le due build di prova r628 e con i rispettivi ripristini. L’inventario CycloneDX riporta le impronte dei sette artefatti del manifesto. I lettori age coincidono con quelli verificati tramite Sigsum. Fra le due ricevute cambia solo l’impronta dell’eseguibile di verifica. Il job 160920791911 conferma su Debian 12 e 13 il recupero e il rifiuto senza ricevuta. La r629 impone --locked e controlla i file tracciati prima del riesame. I 272 pacchetti del lockfile riordinato sono identici a quelli esaminati. I quattro test di inventario sono passati.",
-        "source_sha256": "10213b8979c7672903f3898f9dddbe600cfee4eec6f15d5d9ae848ef65f5776d"
+        "record": "docs/agid-evidence/r630-c.json",
+        "record_sha256": "b590aa23f061aff7e0bb2fc58357f39f2bf34c5478f40415481ec62f02bb7edf",
+        "rationale": "Le due matrici r629 con firme temporanee concordano per 180 impronte e documentano 180 aggiornamenti e 180 ritorni per matrice, senza avvii dopo revoca. I lettori Debian coincidono con la ricevuta age. Sui 14 eseguibili r629 ho riprodotto il rifiuto delle quattro dipendenze da Homebrew e dei due requisiti macOS superiori a 13. Il nuovo controllo offline ha riconciliato 21 moduli, 20 percorsi amministrativi e quattro servizi di prova. Superati i 38 test Python della famiglia e i due test Rust del catalogo. I quattro test di inventario superano anche la prova con i soli moduli standard. I controlli finali hanno respinto le simulazioni di assenza dell’adattatore o della libreria statica, una versione minima superiore e una prova OpenAFS senza lockfile vincolante. Il giudizio copre i controlli del sorgente.",
+        "source_sha256": "aa93d48549ef7aa8338f95ec53beccdeb0d9e35aef797b58d6a597ea9663135e"
       }
     },
     {
@@ -1948,10 +1974,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r629-c.json",
-        "record_sha256": "e52f0aae7fb2c5edcbec6b8031a17b90d2fd7fe8c0cf53cf71531059d9d78389",
-        "rationale": "Il registro collega impatti, priorità, responsabili e misure per partizioni, replica in ritardo, scambio di archivio, credenziali e log. Restano validi i test su 168 partizioni e le quattro ricevute di recupero r624. Dopo i due rifiuti della r627, tutte le 16 combinazioni di lettura r628 hanno superato la prova su dati sintetici. Nei due chroot il ripristino da un nuovo percorso è riuscito e la chiave errata è stata respinta. I lettori restano invariati nella r629.",
-        "source_sha256": "10213b8979c7672903f3898f9dddbe600cfee4eec6f15d5d9ae848ef65f5776d"
+        "record": "docs/agid-evidence/r630-c.json",
+        "record_sha256": "b590aa23f061aff7e0bb2fc58357f39f2bf34c5478f40415481ec62f02bb7edf",
+        "rationale": "Il registro assegna priorità e responsabilità per partizioni, repliche in ritardo, credenziali sottratte e sostituzione di archivio o destinazione. Le prove locali coprono 168 configurazioni di partizione, revoca persistente e rifiuto di dati alterati o di chiavi errate. Sulla r629 ho verificato 16 combinazioni di lettura e il ripristino controllato di due repliche PostgreSQL. Il codice di questi percorsi resta invariato.",
+        "source_sha256": "aa93d48549ef7aa8338f95ec53beccdeb0d9e35aef797b58d6a597ea9663135e"
       }
     },
     {
@@ -1990,10 +2016,10 @@
       "review": {
         "date": "2026-12-27",
         "reviewer": "review_c",
-        "record": "docs/agid-evidence/r629-c.json",
-        "record_sha256": "e52f0aae7fb2c5edcbec6b8031a17b90d2fd7fe8c0cf53cf71531059d9d78389",
-        "rationale": "Il monitoraggio espone aggregati. Il test di rettifica preserva proprietario e revoca tra siti. Le prove locali esercitano eliminazione selettiva e blocchi di conservazione. Il job 160903984153 su r623 ha verificato la revoca HTTP su due listener con cache obsoleta e la rotazione privata dei log senza cookie o token CSRF. La r629 mantiene invariati i percorsi applicativi di accesso, rettifica ed eliminazione.",
-        "source_sha256": "10213b8979c7672903f3898f9dddbe600cfee4eec6f15d5d9ae848ef65f5776d"
+        "record": "docs/agid-evidence/r630-c.json",
+        "record_sha256": "b590aa23f061aff7e0bb2fc58357f39f2bf34c5478f40415481ec62f02bb7edf",
+        "rationale": "Il monitor esporta contatori espliciti ed esclude profili, identificatori e percorsi di recupero. Ho verificato la copertura dei tre test del monitor sulla r629 e i sei test locali su separazione dei ruoli, rettifica dopo revoca, protezione WORM, marcatori corrotti e cancellazione selettiva con registro. Il test di rotazione esclude cookie e token CSRF. La r630 lascia invariata la gestione dei dati personali.",
+        "source_sha256": "aa93d48549ef7aa8338f95ec53beccdeb0d9e35aef797b58d6a597ea9663135e"
       }
     }
   ]

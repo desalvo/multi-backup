@@ -6,8 +6,10 @@ import io
 import os
 from pathlib import Path
 import platform
+import plistlib
 import shutil
 import stat
+import struct
 import subprocess
 import tarfile
 import tempfile
@@ -168,16 +170,94 @@ def stage(work, arch, verifier):
         raise
 
 
+def native_imports(stream, arch):
+    """Check thin macOS MH_EXECUTE load commands without running the binary."""
+    header = stream.read(32)
+    if len(header) != 32:
+        raise ValueError("Missing Mach-O header")
+    magic, cpu, _, kind, count, size, _, _ = struct.unpack("<8I", header)
+    if (magic != 0xFEEDFACF or cpu != {"arm64": 0x100000C, "x86_64": 0x1000007}[arch]
+            or kind != 2 or not 1 <= count <= 4096 or not 8 * count <= size <= 4 * 1024 * 1024):
+        raise ValueError("Unexpected native executable or architecture")
+    commands = stream.read(size)
+    if len(commands) != size:
+        raise ValueError("Truncated load commands")
+    offset = 0
+    targets, imports = [], []
+    for _ in range(count):
+        if offset + 8 > size:
+            raise ValueError("Missing load command")
+        cmd, length = struct.unpack_from("<II", commands, offset)
+        if length < 8 or length % 8 or offset + length > size:
+            raise ValueError("Invalid load command size")
+        entry = commands[offset:offset + length]
+        offset += length
+        if cmd == 0x32:  # LC_BUILD_VERSION
+            if length < 24 or struct.unpack_from("<I", entry, 8)[0] != 1:
+                raise ValueError("Expected macOS build")
+            targets.append(struct.unpack_from("<I", entry, 12)[0])
+        elif cmd == 0x24 and length == 16:  # LC_VERSION_MIN_MACOSX
+            targets.append(struct.unpack_from("<I", entry, 8)[0])
+        elif cmd in (0x24, 0x25, 0x2F, 0x30):
+            raise ValueError("Invalid or foreign deployment target")
+        elif cmd in (0xC, 0x80000018, 0x8000001F, 0x20, 0x80000023):
+            # Direct, weak, re-exported, lazy and upward dylib imports.
+            if length < 24:
+                raise ValueError("Incomplete library command")
+            start = struct.unpack_from("<I", entry, 8)[0]
+            if not 24 <= start < length or b"\0" not in entry[start:]:
+                raise ValueError("Missing library name")
+            name = entry[start:].split(b"\0", 1)[0].decode("utf-8")
+            if (not name.startswith(("/usr/lib/", "/System/Library/"))
+                    or any(p in ("", ".", "..") for p in name.split("/")[1:])):
+                raise ValueError("Non-system macOS dependency")
+            imports.append(name)
+    if offset != size or len(targets) != 1 or not 0 < targets[0] <= (13 << 16) or not imports:
+        raise ValueError("Missing imports or unsupported macOS minimum")
+    return targets[0], imports
+
+
+def verify_bundle(app, arch):
+    contents = app / "Contents"
+    helpers = contents / "Resources/bin"
+    for folder in (app, contents, contents / "MacOS", contents / "Resources", helpers):
+        if not stat.S_ISDIR(folder.lstat().st_mode):
+            raise ValueError("Invalid application directory")
+    info = contents / "Info.plist"
+    if not stat.S_ISREG(info.lstat().st_mode) or info.stat().st_size > 65536:
+        raise ValueError("Invalid application metadata")
+    metadata = plistlib.loads(info.read_bytes())
+    if metadata.get("LSMinimumSystemVersion") != "13.0" or metadata.get("CFBundleExecutable") != "Multi Backup":
+        raise ValueError("Unexpected macOS metadata")
+    expected = {"age", "age-keygen", "gh", "git-lfs", "multi-backup-biometric", "multi-backup-native"}
+    gui = contents / "MacOS/Multi Backup"
+    if set(gui.parent.iterdir()) != {gui} or {p.name for p in helpers.iterdir()} != expected:
+        raise ValueError("Unexpected executable set")
+    for binary in [gui, *(helpers / name for name in sorted(expected))]:
+        mode = binary.lstat().st_mode
+        if not stat.S_ISREG(mode) or not mode & 0o111:
+            raise ValueError("Expected native executable")
+        with binary.open("rb") as stream:
+            version, imports = native_imports(stream, arch)
+        print("PASS macOS imports", arch, binary.name, "minimum", version >> 16,
+              (version >> 8) & 255, version & 255, "system libraries", len(imports))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--arch", choices=sorted(PINS), required=True)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--work", type=Path)
     mode.add_argument("--installed", type=Path)
+    mode.add_argument("--bundle", type=Path)
     args = parser.parse_args()
     if platform.system() != "Darwin" or platform.machine() != args.arch:
         raise ValueError("Native macOS runner required")
+    if args.bundle:
+        verify_bundle(args.bundle, args.arch)
+        return
     if args.installed:
+        verify_bundle(args.installed.parents[2], args.arch)
         probe(args.installed, args.arch)
         return
     work = args.work

@@ -16,9 +16,19 @@ Usare solo host isolati e sacrificabili, amministratori fidati, dati sintetici e
 
 1. Confrontare repository, ramo e commit completo con la verifica integrata GitHub conclusa con successo. Verificare l’impronta del download indicata da GitHub. Nella directory estratta eseguire su Linux `sha256sum --strict -c SHA256SUMS`. Le impronte interne rilevano alterazioni dei file e da sole non autenticano un download privo di firma.
 2. In `TECHNICAL-SCOPE.json` consultare il singolo modulo. Sono ammissibili solo i ruoli `eligible` nei limiti descritti. Non configurare quelli in `excluded_preview`, anche se visibili o provati in CI. Il prospetto delimita la qualifica. Restano necessari i controlli di autorizzazione, firma, ruolo e impronta.
-3. Il catalogo compilato copre 33 moduli. Per gli altri 53 valgono i limiti e le prove vincolate ai singoli sorgenti. La matrice dei 90 moduli Linux x86-64 e ARM64 usa chiavi temporanee. Installazione, prove di rifiuto e ripristino cifrato dei pacchetti non dimostrano l’operatività dei servizi reali. Le 21 prove dedicate usano quattro servizi temporanei e 17 esportazioni. Gli installer non distribuiscono un catalogo di produzione firmato dei 90 moduli.
+3. Il catalogo compilato copre 37 moduli. Per gli altri 53 valgono i limiti e le prove vincolate ai singoli sorgenti. La matrice dei 90 moduli Linux x86-64 e ARM64 usa chiavi temporanee. Installazione, prove di rifiuto e ripristino cifrato dei pacchetti non dimostrano l’operatività dei servizi reali. Le 21 prove dedicate usano quattro servizi temporanei e 17 esportazioni. Gli installer non distribuiscono un catalogo di produzione firmato dei 90 moduli.
 4. Ripristinare in una destinazione nuova. Fermarsi in caso di impronte errate, filesystem senza creazione esclusiva o nomi contenenti due punti, inclusi alcuni archivi Maildir Unix. Conservare i dati originali. Per il pregresso usare un lettore compatibile isolato dopo aver verificato i nomi. Mantenere i controlli sui percorsi. Lo stato REST usa lo schema 2 e soli aggregati. Le risposte cluster e database riportano solo contatori.
 5. La prova Windows usa NTFS nativo e un client Windows con un servizio Linux e PostgreSQL 16 temporaneo. Altri filesystem, WAN e topologie produttive richiedono validazione specifica. Un rifiuto locale per permessi o collegamenti fisici deve lasciare invariato il contatore. Per un agente già inizializzato il recupero del contatore mancante, corrotto o condiviso richiede un operatore.
+
+## Installation checks / Controlli di installazione
+
+On Windows check the x64 Visual C++ runtime and Git for Git LFS. On macOS use the matching architecture. The r629 app requires Homebrew xz and its biometric adapter exceeds the stated OS minimum. For subsequent trials check all seven executables in the installed app with the command below. Verify native restore separately. The check covers direct imports and deployment targets only.
+
+Su Windows verificare il runtime Visual C++ x64 e Git per Git LFS. Su macOS scegliere la propria architettura. La r629 dipende da xz di Homebrew e l’adattatore biometrico richiede una versione di macOS superiore al minimo dichiarato. Per le prove successive controllare tutti e sette i binari installati con il comando seguente dal checkout corrispondente. La verifica riguarda dipendenze dirette e versione minima. Provare a parte il ripristino nativo.
+
+```sh
+python3 -I scripts/ci/stage-macos-helpers.py --arch "$(uname -m)" --bundle "/Applications/Multi Backup Rust Preview.app"
+```
 
 ## Trial boundaries / Limiti della prova
 

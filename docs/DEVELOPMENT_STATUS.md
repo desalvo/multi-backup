@@ -1,3 +1,11 @@
+## r630 · Native installer checks and trial receipts / Installer nativi e ricevute
+
+r630 targets macOS 13, removes the Homebrew xz build dependency from the Rust app and checks all seven native executables. Offline verification now checks the 21 recovery routes and script identities. The lab admits 166 of 284 roles. 118 remain Preview and none of the 90 modules is production-qualified.
+
+r629 trial 52049788685 passed 27/27 groups on attempt 1. All 180 module hashes matched in two builds. Production job 160947654791 confirmed clean inputs, 16/18 internal approvals and withheld A-03 and A-05. All 270 production receipts remain outstanding. Check the new exact-source trial and native macOS results before using r630.
+
+La r629 supera i controlli previsti ma i DMG dipendono da Homebrew e il componente biometrico richiede un sistema più recente di quello dichiarato. La r630 verifica i binari sul DMG e dopo la copia. Il controllo offline distingue il percorso locale SQLite dai 20 percorsi amministrativi. Nessuna promozione dei ruoli Preview o autorizzazione alla pubblicazione.
+
 ## r629 · Preserve reviewed sources / Conservazione dei sorgenti esaminati
 
 r629 locks all production Cargo builds and tests. CI rejects tracked changes before evidence checks. Three internal AI reviewers cover 18 controls. 166/284 roles admitted within scope, 118 Preview, 0/90 production-qualified.

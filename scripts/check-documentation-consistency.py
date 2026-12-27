@@ -167,7 +167,7 @@ def main() -> None:
     require(read("rust/src/bin/multi-backup-native.rs"),
             '"afs-backup"','"afs-restore-new"','"afs-restore-plan"')
     require(read(".github/workflows/ci.yml"),
-            "cargo test --manifest-path rust/Cargo.toml --test afs_stream_roundtrip")
+            "cargo test --locked --manifest-path rust/Cargo.toml --test afs_stream_roundtrip")
     require(read("rust/tests/afs_stream_roundtrip.rs"),
             "fakebin","age-keygen","afs-restore-new","afs-backup")
     print("Rust mounted plugin and OpenAFS volume source/restore contract: PASS")

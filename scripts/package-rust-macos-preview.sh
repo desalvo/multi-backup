@@ -6,6 +6,10 @@ cd "$(dirname "$0")/.."
 ARCH="$(uname -m)"
 if [[ -n "$(printenv MAC_ARCH || true)" ]]; then ARCH="$(printenv MAC_ARCH)"; fi
 case "$ARCH" in arm64|x86_64) ;; *) echo "Unsupported Mac architecture" >&2; exit 2;; esac
+# Use the lockfile's liblzma sources even on builders with Homebrew xz.
+# Both Rust projects and the Swift adapter must support the advertised floor.
+export MACOSX_DEPLOYMENT_TARGET=13.0
+export LZMA_API_STATIC=1
 cargo build --locked --manifest-path rust/Cargo.toml --release
 cargo test --locked --manifest-path rust-desktop/Cargo.toml --all-targets
 cargo build --locked --manifest-path rust-desktop/Cargo.toml --release
@@ -44,7 +48,7 @@ install -m 644 packaging/linux/age-helper/LICENSE.age packaging/macos/LICENSE.gh
 # LocalAuthentication/Keychain adapter is a compiled native Swift helper
 # rather than Python. It is device-only and never prints the vault password
 # except to the signed GUI over the explicitly requested unlock pipe.
-swiftc -O packaging/macos/biometric.swift -o "$APP/Contents/Resources/bin/multi-backup-biometric"
+swiftc -O -target "${ARCH}-apple-macosx${MACOSX_DEPLOYMENT_TARGET}" packaging/macos/biometric.swift -o "$APP/Contents/Resources/bin/multi-backup-biometric"
 test -x "$APP/Contents/Resources/bin/multi-backup-biometric"
 mkdir -p "$APP/Contents/Resources"
 ICONSET="$(mktemp -d -t multi-backup-icon.XXXXXXXX).iconset"
@@ -78,6 +82,7 @@ PLIST
 # Ad-hoc signing only; notarization is mandatory for stable.
 codesign --force --deep --sign - "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
+python3 -I scripts/ci/stage-macos-helpers.py --arch "$ARCH" --bundle "$APP"
 "$APP/Contents/MacOS/Multi Backup" --self-test
 "$APP/Contents/Resources/bin/multi-backup-native" --version
 DMG="multi-backup-rust-preview-macos-$ARCH.dmg"
@@ -133,9 +138,10 @@ find "$MOUNT" -mindepth 1 -maxdepth 1 -print | sort
 # Validate the exact two user-facing install items, not incidental dotfiles.
 visible_items="$(find "$MOUNT" -mindepth 1 -maxdepth 1 ! -name '.*' -print | wc -l | tr -d '[:space:]')"
 [[ "$visible_items" == 2 ]] || { echo "::error::Expected app+Applications, found $visible_items visible DMG items" >&2; exit 1; }
-echo '[DMG] Running installed app self-test'
-"$MOUNT/Multi Backup Rust Preview.app/Contents/MacOS/Multi Backup" --self-test
 echo '[DMG] Verifying installed app signature'
 codesign --verify --deep --strict --verbose=2 "$MOUNT/Multi Backup Rust Preview.app"
+python3 -I scripts/ci/stage-macos-helpers.py --arch "$ARCH" --bundle "$MOUNT/Multi Backup Rust Preview.app"
+echo '[DMG] Running installed app self-test'
+"$MOUNT/Multi Backup Rust Preview.app/Contents/MacOS/Multi Backup" --self-test
 shasum -a 256 "$DMG" > "$DMG.sha256"
 echo "Rust-only native $ARCH DMG preview verified."

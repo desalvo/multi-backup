@@ -3,7 +3,9 @@ import hashlib
 import importlib.util
 import io
 from pathlib import Path
+import plistlib
 import stat
+import struct
 import subprocess
 import tarfile
 import tempfile
@@ -42,7 +44,61 @@ def age_data(extra=None):
     return stream.getvalue()
 
 
+def macho(arch="arm64", minimum=13 << 16, dylib="/usr/lib/libSystem.B.dylib", command=12):
+    name = dylib.encode() + b"\x00"
+    name += bytes(-len(name) % 8)
+    dep = struct.pack("<6I", command, 24 + len(name), 24, 0, 0, 0) + name
+    version = struct.pack("<6I", 0x32, 24, 1, minimum, 0, 0)
+    cpu = 0x100000C if arch == "arm64" else 0x1000007
+    return struct.pack("<8I", 0xFEEDFACF, cpu, 0, 2, 2, len(dep + version), 0, 0) + dep + version + b"code"
+
+
 class MacHelperTests(unittest.TestCase):
+    def test_platform_imports_and_deployment_floor(self):
+        for arch in ("x86_64", "arm64"):
+            minimum, deps = m.native_imports(io.BytesIO(macho(arch)), arch)
+            self.assertEqual((minimum, deps), (13 << 16, ["/usr/lib/libSystem.B.dylib"]))
+        for path in ("/usr/local/opt/xz/lib/liblzma.5.dylib", "/opt/homebrew/opt/xz/lib/liblzma.5.dylib",
+                     "/usr/lib/../local/lib/x.dylib", "@rpath/lib.dylib", "lib.dylib"):
+            for command in (12, 0x80000018, 0x8000001F, 0x20, 0x80000023):
+                with self.subTest(path=path, command=command), self.assertRaises(ValueError):
+                    m.native_imports(io.BytesIO(macho(dylib=path, command=command)), "arm64")
+        for blob in (b"", macho()[:-5], macho("x86_64"), macho(minimum=15 << 16),
+                     macho(minimum=26 << 16), macho(minimum=(13 << 16) + 1),
+                     macho()[:36] + bytes(4) + macho()[40:]):
+            with self.assertRaises(ValueError):
+                m.native_imports(io.BytesIO(blob), "arm64")
+
+    def test_all_seven_binaries_and_bundle_metadata(self):
+        app = self.work / "Multi Backup Rust Preview.app"
+        contents = app / "Contents"
+        helpers = contents / "Resources/bin"
+        helpers.mkdir(parents=True)
+        gui = contents / "MacOS/Multi Backup"
+        gui.parent.mkdir()
+        info = contents / "Info.plist"
+        info.write_bytes(plistlib.dumps(dict(LSMinimumSystemVersion="13.0", CFBundleExecutable=gui.name)))
+        for binary in [gui] + [helpers / name for name in (
+                "age", "age-keygen", "gh", "git-lfs", "multi-backup-biometric", "multi-backup-native")]:
+            binary.write_bytes(macho())
+            binary.chmod(0o755)
+        m.verify_bundle(app, "arm64")
+        swift = helpers / "multi-backup-biometric"
+        swift.write_bytes(macho(minimum=26 << 16))
+        with self.assertRaises(ValueError):
+            m.verify_bundle(app, "arm64")
+        swift.unlink()
+        swift.symlink_to(gui)
+        with self.assertRaises(ValueError):
+            m.verify_bundle(app, "arm64")
+
+    def test_macos_package_uses_locked_lzma_and_checks_mounted_copy(self):
+        source = (ROOT / "scripts/package-rust-macos-preview.sh").read_text()
+        for flag in ("export MACOSX_DEPLOYMENT_TARGET=13.0", "export LZMA_API_STATIC=1"):
+            self.assertLess(source.index(flag), source.index("cargo build"))
+        self.assertIn('swiftc -O -target "${ARCH}-apple-macosx${MACOSX_DEPLOYMENT_TARGET}"', source)
+        self.assertLess(source.index('--bundle "$MOUNT/'), source.index("Running installed app self-test"))
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)

@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import runpy
 import stat
+import subprocess
 import sys
 import zipfile
 import zlib
@@ -162,6 +163,14 @@ def check_controls(controls, index, proof):
     same(proof["agid_regressions"], controls["individual_tests"], "control test count")
 
 
+def check_recovery(lab, identity, matrix):
+    """Apply the assembler's exact role, route and Git script checks offline too."""
+    routes = TRIAL["recovery"](lab, identity)
+    return {"recovery_modules_matched": TRIAL["match_recovery_modules"](lab, matrix),
+            "recovery_admin_routes": sum(r["admin_route"] for r in lab["completed"]),
+            "recovery_service_fixtures": sum(v == "disposable_service" for v in routes.values())}
+
+
 def check_receipts(proof, root):
     expected = proof["receipt_sha256"]
     keys = {group + "/" + name for group, files in RECEIPTS.items() for name in files}
@@ -201,8 +210,8 @@ def check_receipts(proof, root):
     packages = script("signed-candidate-packages")
     TRIAL["matrix"](matrix, packages, packages["inventory"](), meta)
     same(proof["package_tests"], matrix["native_tests"], "native test count")
-    matched = TRIAL["match_recovery_modules"](lab, matrix)
-    details = dict(recovery_modules_matched=matched, package_tests_ignored=matrix["native_ignored"])
+    details = check_recovery(lab, identity, matrix)
+    details["package_tests_ignored"] = matrix["native_ignored"]
     for key in details.keys() & proof.keys():
         same(proof[key], details[key], key)
     return details
@@ -292,6 +301,7 @@ def main():
     try:
         result = verify(args.zip, args.sha256, args.source, args.run, args.attempt, args.receipts)
     except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError, EOFError,
+            subprocess.CalledProcessError,
             zipfile.BadZipFile, zlib.error):
         print("DENIED: check the original ZIP, trusted Actions digest, run and trial scope.", file=sys.stderr)
         return 1

@@ -1,0 +1,148 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_a",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-27",
+  "source_sha256": "aa93d48549ef7aa8338f95ec53beccdeb0d9e35aef797b58d6a597ea9663135e",
+  "references": {
+    "A": "bf2cc23aa58e82ea1574fa8e0a6712cbc4409dfb89661735f2b3abf434ba13b3"
+  },
+  "decisions": {
+    "A-01": {
+      "verdict": "APPROVE",
+      "scope": "Requisiti, responsabilità e competenze per client, agenti, server, cluster, moduli e distribuzione della 0.1.0.",
+      "rationale": "Il piano assegna a ciascun responsabile prove pratiche con criteri di rifiuto. Sono passati i 18 test associati. Il perimetro di laboratorio resta di 166 ruoli ammessi su 284. Ho verificato la coerenza fra i limiti dichiarati, i 118 ruoli esclusi e il vincolo di autorizzazione della distribuzione.",
+      "required": "Conservare nel registro privato gli esiti formativi individuali e verificare le competenze a ogni nuova assegnazione o modifica del confine di fiducia.",
+      "evidence": [
+        "AGENTS.md",
+        "docs/SECURITY_DECISIONS.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/RELEASE_QUALIFICATION_POLICY.json",
+        "scripts/ci/technical-candidate.py",
+        "tests/test_release_qualification_r235.py",
+        "tests/test_agid_security.py",
+        "tests/test_technical_candidate.py"
+      ],
+      "sections": {
+        "6.1": 45,
+        "6.3": 50,
+        "6.10": 66
+      }
+    },
+    "A-02": {
+      "verdict": "APPROVE",
+      "scope": "Separazione del riesame IA dallo sviluppo e collegamento fra codice, indice e giudizi interni sulla r630.",
+      "rationale": "In una sessione separata dallo sviluppo ho riprodotto la stessa impronta della r630 in una seconda copia dei file preparati per il commit. Le 16 regressioni associate sono passate. Il nuovo controllo delle ricevute confronta anche i riferimenti Git degli script di recupero. Il job 160947654791 ha confermato il vincolo sui sorgenti della precedente r629. La r630 richiede un proprio riscontro in CI.",
+      "required": "Confrontare il nuovo indice di CI con il digest esaminato. Ripetere il riesame al cambio di impronta. Prima di pubblicare verificare separatamente provenienza dei giudizi e protezioni dei rami.",
+      "evidence": [
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/AGID_SECURE_DEVELOPMENT.md",
+        "docs/AGID_SECTION_PAGES.json",
+        "scripts/ci/check-agid-security.py",
+        "scripts/ci/agid-review-index.py",
+        "tests/test_agid_review_index.py",
+        "tests/test_agid_security.py",
+        "tests/test_review_history.py",
+        "tests/test_assurance_cycle.py",
+        ".github/workflows/ci.yml"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-03": {
+      "verdict": "WITHHOLD",
+      "scope": "Analisi statica, regressioni, verifiche dinamiche e prove specialistiche sulle superfici distribuite.",
+      "rationale": "Ho ripetuto i 26 test associati, Ruff e Bandit. Nessun rilievo medio o alto di Bandit. Sui 14 eseguibili dei DMG r629 il controllo r630 rifiuta i quattro riferimenti obbligatori a Homebrew e i due adattatori biometrici con requisito superiore a macOS 13. Le ricevute r629 confermano 21 moduli di recupero, 20 percorsi amministrativi e il percorso locale SQLite. I risultati dinamici sul gateway OCI, sulle repliche Kubernetes e PG16 e sui servizi Debian in chroot riguardano la r629. Mancano ancora prove specialistiche per componente e risultati nativi della nuova build.",
+      "required": "Eseguire le prove native e di servizio sulla r630. Acquisire la copertura specialistica autorizzata per ogni superficie, con versioni, limiti, risultati, correzioni e riesame. Conservare i dettagli sensibili in sede privata.",
+      "evidence": [
+        "docs/AGID_SECURE_DEVELOPMENT.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "docs/RC_VERIFICATION_R629.md",
+        "docs/TECHNICAL_RC.md",
+        ".github/workflows/security-scan-reusable.yml",
+        ".github/workflows/rc-preflight-r218.yml",
+        "scripts/ci/provider-recovery.py",
+        "scripts/ci/verify-technical-rc.py",
+        "scripts/ci/stage-macos-helpers.py",
+        "scripts/package-rust-macos-preview.sh",
+        "scripts/ci/agid-automation.py",
+        "tests/test_bandit_audit_summary.py",
+        "tests/test_rc_security_r214.py",
+        "tests/test_macos_helpers.py",
+        "tests/test_verify_technical_rc.py",
+        "scripts/check-production-gate.py",
+        "scripts/check-documentation-consistency.py",
+        "tests/test_locked_component_inventory.py"
+      ],
+      "sections": {
+        "4.3": 14,
+        "6.6": 57,
+        "6.7": 61
+      }
+    },
+    "A-04": {
+      "verdict": "APPROVE",
+      "scope": "Gestione degli avvisi, della comunicazione privata e del supporto per la linea tecnica in prova.",
+      "rationale": "Il responsabile deve riesaminare periodicamente il rischio, applicare le scadenze e sospendere la distribuzione se cambiano le condizioni. Entrambi i manifest sono invariati rispetto alla r629, il cui job 160937909639 riporta una sola accettazione temporanea MB-58. Sono passati i 18 test associati, inclusi i rifiuti per aggiornamenti, ulteriori avvisi e scadenza. La decisione riguarda la gestione del rischio nel ramo di prova.",
+      "required": "Verificare il nuovo audit di entrambi i manifest. Riesaminare MB-58 entro il 30 dicembre 2026 e revocare la deroga se cambiano le condizioni. Scadenza il 6 gennaio 2027 alle 00 UTC. Per la stabile completare la correzione e definire il periodo di supporto.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "docs/SECURITY.md",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "requirements.txt",
+        "requirements-docs.txt",
+        "scripts/ci/audit-python.sh",
+        "scripts/ci/summarize-pip-audit.py",
+        "tests/test_pip_audit_summary.py",
+        "tests/test_security_audit_summary.py",
+        ".github/workflows/weekly-security.yml"
+      ],
+      "sections": {
+        "6.2": 46,
+        "6.8": 63
+      }
+    },
+    "A-05": {
+      "verdict": "WITHHOLD",
+      "scope": "Inventario dei componenti effettivi, riproducibilità e provenienza della catena di distribuzione per piattaforma.",
+      "rationale": "Ho verificato i sette artefatti r629 del tentativo 1 e confrontato le due distinte CycloneDX con i tre lockfile e le ricevute. Le 180 impronte dei moduli concordano fra due build di laboratorio. Nei DMG r629 la GUI e la CLI richiedono liblzma da Homebrew e il componente biometrico dichiara macOS 26 su ARM64 e 15 su Intel. La r630 imposta il minimo 13 per Rust e Swift e richiede la compilazione statica di liblzma tramite lzma-sys 0.1.20. Sono passati i 36 test associati, inclusi i quattro controlli iniziali di inventario eseguiti senza pacchetti Python esterni. Ho verificato anche il rifiuto delle modifiche che rimuovono i requisiti della build macOS o il vincolo del lockfile per il test OpenAFS. Mancano i nuovi DMG, la riconciliazione dei componenti distribuiti e le attestazioni produttive.",
+      "required": "Verificare i sette eseguibili in ogni DMG e l’avvio su un sistema compatibile privo di Homebrew. Censire XZ Utils 5.2.5 incorporato e le dipendenze effettive per piattaforma. Completare licenze, livelli OCI, provenienza e firme autorizzate delle build rilasciabili.",
+      "evidence": [
+        "rust/Cargo.lock",
+        "rust-server/Cargo.lock",
+        "rust-desktop/Cargo.lock",
+        "scripts/ci/locked-component-inventory.py",
+        "scripts/ci/python-wheel-inventory.py",
+        "scripts/ci/stage-macos-helpers.py",
+        "scripts/package-rust-macos-preview.sh",
+        "scripts/ci/verify-technical-rc.py",
+        "scripts/ci/signed-candidate-packages.py",
+        ".github/workflows/native-installers-r217.yml",
+        ".github/workflows/ci.yml",
+        "tests/test_verify_technical_rc.py",
+        "tests/test_platform_artifacts_r217.py",
+        "tests/test_locked_component_inventory.py",
+        "tests/test_python_wheel_inventory.py",
+        "tests/test_macos_helpers.py",
+        "deploy/lxc/test-https.sh",
+        "deploy/lxc/test-recovery.sh",
+        "tests/test_lxc_private_age.py",
+        "docs/LXC_TEMPLATES_R221.md",
+        "docs/RC_VERIFICATION_R629.md",
+        "docs/TECHNICAL_RC.md",
+        "scripts/check-production-gate.py",
+        "scripts/check-documentation-consistency.py"
+      ],
+      "sections": {
+        "6.4": 54,
+        "6.5": 55,
+        "6.6": 57
+      }
+    }
+  }
+}

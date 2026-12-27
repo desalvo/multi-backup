@@ -1,0 +1,195 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_b",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-27",
+  "source_sha256": "aa93d48549ef7aa8338f95ec53beccdeb0d9e35aef797b58d6a597ea9663135e",
+  "references": {
+    "B": "cd810f8a8afd35e2e9ddb4ea3cf4d7881c8ce4ccd2935c4e341a1d7b1dbeb0a3"
+  },
+  "decisions": {
+    "B-01": {
+      "verdict": "APPROVE",
+      "scope": "Input delle prove Proxmox, XML libvirt, archivi, richieste agente e ricevute della prova tecnica.",
+      "rationale": "Nel laboratorio Proxmox il testimone esadecimale viene passato a psql come valore letterale. Il registro usa parametri e i messaggi agente rifiutano i campi sconosciuti. Ho ripetuto i 20 test Proxmox e i 4 XML. La r630 supera le prove sui percorsi di archivio e rifiuta i sette casi di ricevuta incoerente per ruolo, percorso, script, ambito o modulo.",
+      "required": "Ripetere le verifiche a ogni variazione del formato o delle query. Il test Proxmox esamina il contratto con un ambiente simulato.",
+      "evidence": [
+        "scripts/ci/ha-three-vm-proxmox.py",
+        "tests/test_ha_proxmox_vm.py",
+        "rust/plugins/libvirt/src/inspect.py",
+        "tests/test_libvirt_xml_security.py",
+        "rust/src/archive.rs",
+        "rust/src/agent_protocol.rs",
+        "rust-server/src/agent_registry.rs",
+        "scripts/ci/verify-technical-rc.py",
+        "tests/test_verify_technical_rc.py"
+      ],
+      "sections": {
+        "6.1": 23,
+        "7.5": 87,
+        "6.1.3": 25,
+        "6.1.6": 27,
+        "6.1.7": 28,
+        "7.5.9": 94
+      }
+    },
+    "B-02": {
+      "verdict": "APPROVE",
+      "scope": "Accesso per sito e account, sessioni condivise e autorizzazioni dei lettori nelle repliche di laboratorio.",
+      "rationale": "Le sei prove della famiglia superate nella r630 riguardano il codice di accesso rimasto invariato. Separano identità esterne e locali, limitano l’autorità dei profili di navigazione e negano il ripristino al lettore. Ho verificato la revoca condivisa nel test con due listener e il controllo della revoca nelle prove di cluster. Nella r630 passa la correzione di un alias senza ripristinare diritti revocati.",
+      "required": "Confermare le durate delle sessioni e le autorizzazioni offline della destinazione. Il collaudo con PostgreSQL condiviso riguarda repliche collegate.",
+      "evidence": [
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust-server/src/main.rs",
+        "rust-server/src/cluster.rs",
+        "rust-server/src/security.rs",
+        "rust-server/src/dynamic_inventory.rs",
+        "rust/src/cluster_access.rs"
+      ],
+      "sections": {
+        "5.7": 19,
+        "6.2": 29,
+        "5.7.1": 19,
+        "5.7.5": 20,
+        "6.2.1.3": 31
+      }
+    },
+    "B-03": {
+      "verdict": "APPROVE",
+      "scope": "Segreti OIDC su Unix, deposito cifrato, token monitor.read e accesso ai metadati GitHub pubblici.",
+      "rationale": "I controlli sui descrittori e sui permessi precedono la lettura delle credenziali. Il deposito protegge i buffer sensibili con Zeroizing. Ho verificato il vincolo di scadenza e revoca del token di monitoraggio e l’ambiente ridotto del profilo pubblico. In tale profilo solo gh riceve la credenziale. Nella r630 sono passate tutte e sei le prove della famiglia, incluse rotazione e assenza del deposito OIDC.",
+      "required": "Ripetere la rotazione e la revoca con i gestori di credenziali effettivi. I profili GitHub privati richiedono un collaudo dedicato.",
+      "evidence": [
+        "rust-server/src/oidc.rs",
+        "rust/src/protected_config.rs",
+        "rust/src/vault.rs",
+        "rust-server/src/monitoring.rs",
+        "rust/plugins/github/src/github_native.rs",
+        "docs/SECURITY_DECISIONS.md"
+      ],
+      "sections": {
+        "5.7": 19,
+        "5.8": 20,
+        "5.2.3": 14,
+        "5.8.1": 21,
+        "6.3.4": 34
+      }
+    },
+    "B-04": {
+      "verdict": "APPROVE",
+      "scope": "Agente HTTPS Windows e Linux, registro PostgreSQL e verifica delle identità age in laboratorio.",
+      "rationale": "La ricevuta della r629 riporta 34 casi e 21 confronti, incluso il rifiuto della CA estranea. Il registro inserisce l’identificatore in transazione e verifica ancora lo stato della credenziale prima della conferma. La r630 supera la prova di rifiuto per ripetizione e alterazione. Il caso FC della r630 conferma il rifiuto della chiave errata su immagine di prova.",
+      "required": "Verificare le identità e le CA del sito di destinazione. La verifica della firma di rilascio resta distinta.",
+      "evidence": [
+        "rust/src/agent_protocol.rs",
+        "rust-server/src/agent_registry.rs",
+        "rust-server/src/agent_https_acceptance.rs",
+        "scripts/ci/windows-unix-driver.py",
+        "rust/plugins/fc/src/lib.rs"
+      ],
+      "sections": {
+        "5.8": 20,
+        "6.3": 32,
+        "5.8.6": 21,
+        "6.3.1": 32
+      }
+    },
+    "B-05": {
+      "verdict": "APPROVE",
+      "scope": "Conservazione dei file, concorrenza, sequenza NTFS e preparazione del bundle macOS su runner dedicato.",
+      "rationale": "Le prove locali r630 rifiutano link e alias e preservano le copie durante l’annullamento. I test r629 coprono la pubblicazione concorrente una sola volta e i controlli locali su Windows. Ho riesaminato il recupero del contatore prima e dopo la sostituzione. I test del bundle rifiutano un eseguibile collegato e verificano l’insieme dei sette file previsti.",
+      "required": "Ripetere su NTFS e sui DMG appena costruiti. Il controllo dei percorsi del bundle presume uno spazio di compilazione isolato. Restano fuori ambito le interruzioni di alimentazione.",
+      "evidence": [
+        "rust/src/agent_protocol/copy.rs",
+        "rust/src/agent_protocol/copy/windows.rs",
+        "rust-server/src/agent_api.rs",
+        "scripts/ci/windows-unix.ps1",
+        "scripts/ci/windows-unix-acl.ps1",
+        "scripts/ci/stage-macos-helpers.py",
+        "tests/test_macos_helpers.py"
+      ],
+      "sections": {
+        "5.6": 18,
+        "6.1": 23,
+        "6.4": 35,
+        "6.4.5": 39,
+        "6.4.6": 40
+      }
+    },
+    "B-06": {
+      "verdict": "APPROVE",
+      "scope": "Contatori di monitoraggio, audit locale riservato e campioni di ricevute tecniche.",
+      "rationale": "Ho controllato i campi dei rapporti Windows e dei moduli della r629. Espongono esiti, identificatori tecnici e impronte. I contatori adottano una lista esplicita di campi. La prova della rotazione controlla l’assenza di cookie e token CSRF. Nella r630 passano entrambi i test di esclusione dei documenti riservati e il controllo Mach-O registra solo dati tecnici dei file previsti.",
+      "required": "Limitare l’accesso e la durata dell’audit privato, che può identificare l’attore. Riesaminare i formati a ogni nuova esportazione.",
+      "evidence": [
+        "rust-server/src/monitoring.rs",
+        "rust-server/src/main.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "tests/test_confidential_artifacts.py",
+        "docs/SECURITY_DECISIONS.md"
+      ],
+      "sections": {
+        "5.4": 16,
+        "6.4": 35,
+        "6.6": 45,
+        "5.4.4": 17,
+        "6.4.2": 36,
+        "6.6.1": 45,
+        "6.6.2": 46
+      }
+    },
+    "B-07": {
+      "verdict": "APPROVE",
+      "scope": "ABI v1, supervisore Linux, timeout e matrici dei moduli x86_64 e aarch64 con firmatari di prova.",
+      "rationale": "Il confine ABI limita richieste e ricevute a 64 KiB e controlla la capacità prima della copia. Una pipe rimasta aperta impedisce l’esito positivo. La r630 supera le prove di limite delle risorse e timeout. Ho confrontato le matrici 52049788685 e 52049788548 della r629. Coincidono le impronte di tutti i 180 moduli. Ogni matrice distingue 1.132 test superati e 24 ignorati.",
+      "required": "Restano esclusi processi sganciati dal gruppo e I/O non interrompibile. Verificare lo stato della destinazione prima di ripetere una mutazione incerta.",
+      "evidence": [
+        "rust/src/dynamic_task.rs",
+        "rust/src/dynamic_plugins.rs",
+        "rust/src/operation_timeout.rs",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_signed_catalog_matrix.py"
+      ],
+      "sections": {
+        "5.5": 18,
+        "6.5": 40,
+        "5.3.5": 16,
+        "6.4.4": 38,
+        "6.5.5": 45
+      }
+    },
+    "B-08": {
+      "verdict": "APPROVE",
+      "scope": "Integrità e ripristino locale, controlli delle ricevute e rifiuto dei bundle macOS incompatibili. Recupero di prova Linux, Dropbox locale e SAN simulato.",
+      "rationale": "Il test r630 conserva la destinazione creata in concorrenza. Tra le 38 verifiche r630 della famiglia figurano il rifiuto dei duplicati Dropbox e il controllo delle aree SAN simulate. La r629 ha coperto 16 combinazioni di lettura age. Ho verificato le sette impronte delle ricevute r629. Il validatore r630 riconosce 21 moduli di recupero, 20 percorsi amministrativi e quattro servizi di prova. Nei due DMG r629 ho riprodotto il rifiuto di quattro eseguibili con librerie esterne e due con versione minima incompatibile. I controlli finali r630 rifiutano anche la rimozione del vincolo sul lockfile OpenAFS, del requisito macOS 13, della compilazione biometrica o di liblzma statica. Ho rieseguito i dieci test del verificatore e i quattro controlli di inventario, questi ultimi anche con la sola libreria standard.",
+      "required": "Escludere entrambi i DMG r629. Per ammettere i nuovi pacchetti ripetere la CI nativa, installare dalle immagini corrette e verificare il contenuto ripristinato. Restano escluse la qualifica dei ruoli Preview, la firma di distribuzione e le prove su tenant effettivi.",
+      "evidence": [
+        "rust/src/dropbox_client.rs",
+        "rust/src/archive.rs",
+        "rust/plugins/san-common/fc_snapshot.rs",
+        "rust/plugins/fc/src/lib.rs",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "scripts/ci/technical-candidate.py",
+        "tests/test_technical_candidate.py",
+        "scripts/ci/stage-macos-helpers.py",
+        "scripts/package-rust-macos-preview.sh",
+        "tests/test_macos_helpers.py",
+        "scripts/ci/verify-technical-rc.py",
+        "tests/test_verify_technical_rc.py",
+        "docs/RC_VERIFICATION_R629.md",
+        "docs/TECHNICAL_RC.md"
+      ],
+      "sections": {
+        "5.1": 13,
+        "6.1": 23,
+        "6.3": 32,
+        "6.4": 35,
+        "5.2.6": 14,
+        "5.8.6": 21,
+        "6.4.5": 39
+      }
+    }
+  }
+}

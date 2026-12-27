@@ -54,7 +54,9 @@
       "review_it": "Rieseguire i controlli statici e i test di recupero. Distinguere le prove in laboratorio dalle verifiche specialistiche ancora da documentare.",
       "checks": [
         "py:bandit_audit_summary",
-        "py:rc_security_r214"
+        "py:rc_security_r214",
+        "py:macos_helpers",
+        "py:verify_technical_rc"
       ]
     },
     "A-04": {
@@ -80,7 +82,8 @@
         "py:python_wheel_inventory",
         "py:platform_artifacts_r217",
         "py:verify_technical_rc",
-        "py:lxc_private_age"
+        "py:lxc_private_age",
+        "py:macos_helpers"
       ]
     },
     "B-01": {
@@ -281,7 +284,9 @@
         "py:age_candidate_lifecycle_contract",
         "core:plugin_catalog::tests::signature_expiry_rollback_revocation",
         "core:plugin_catalog::tests::verify_package_before_reporting_a_match",
-        "py:lxc_private_age"
+        "py:lxc_private_age",
+        "py:macos_helpers",
+        "py:verify_technical_rc"
       ]
     },
     "D-01": {

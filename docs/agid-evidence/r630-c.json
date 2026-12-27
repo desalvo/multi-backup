@@ -1,0 +1,138 @@
+{
+  "schema": 1,
+  "kind": "internal_ai_review",
+  "reviewer": "review_c",
+  "author": "implementation",
+  "external_attestation": false,
+  "date": "2026-12-27",
+  "source_sha256": "aa93d48549ef7aa8338f95ec53beccdeb0d9e35aef797b58d6a597ea9663135e",
+  "references": {
+    "C": "fcb4ebaf84db814043755eb79a87250fb60e63f9d544a8e5761111aed13fbc63",
+    "D": "af881349fb5d681cd48bb12da5d22ebc4b61035dce05085766823be3d92b8dd1"
+  },
+  "decisions": {
+    "C-01": {
+      "verdict": "APPROVE",
+      "scope": "Isolamento del processo server, configurazione dei pod applicativi e conferme di scrittura PostgreSQL nel laboratorio.",
+      "rationale": "Il processo OCI usa UID 10001. In Helm il pod rinuncia al token automatico e applica seccomp, file system radice in sola lettura e rimozione delle capability. Superate tre verifiche locali contro l’esposizione del database. Nel job 160937866357 della r629 la riduzione del quorum e la perdita di una replica hanno bloccato la conferma. La transazione in SyncRep ha atteso la ripresa del replay della seconda replica. Le regole di ammissione e gli script del laboratorio sono invariati nella r630.",
+      "required": "Il laboratorio Kind usa inizializzazione privilegiata e dati effimeri. Verificare utenti, permessi, resilienza dei nodi e separazione fisica nel sito. La promozione controllata con arresto del primario non qualifica il failover automatico.",
+      "evidence": [
+        "Dockerfile",
+        "deploy/helm/multi-backup/templates/deployment.yaml",
+        "tests/kubernetes/ci-cluster.yaml",
+        "rust-server/src/cluster_durability.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        "tests/test_db_network_isolation_r081.py",
+        "docs/SECURITY_DECISIONS.md"
+      ],
+      "sections": {
+        "5.2": 41,
+        "5.5": 97,
+        "5.6": 108,
+        "5.2.2": 42,
+        "5.6.1": 108,
+        "5.6.2": 110
+      }
+    },
+    "C-02": {
+      "verdict": "APPROVE",
+      "scope": "Minimo privilegio del lettore isolato Helm e segmentazione del laboratorio a due repliche con gateway e catalogo.",
+      "rationale": "Ho verificato il rendering del lettore e dieci configurazioni respinte. La policy ammette il gateway specificato sulla TCP 8080 e nega le uscite. Nel profilo a due repliche le uscite applicative sono limitate al catalogo e al DNS. Superati i due test locali di rete. Il job 160937910580 della r629 ha verificato l’accesso dal gateway, la revoca della sessione fra pod e il recupero dopo la sostituzione. Questa parte del software e i manifesti sono invariati.",
+      "required": "Verificare il controllo delle etichette, del DNS e dei namespace e le policy additive del sito. Ripetere le prove di traffico fra nodi prima dell’uso. I listener sintetici e il port forwarding di laboratorio limitano la portata del risultato.",
+      "evidence": [
+        "rust-server/src/security.rs",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "scripts/ci/test-isolated-reader.py",
+        "deploy/replica-network.yaml",
+        "scripts/ci/replica-network.sh",
+        "tests/test_replica_network.py",
+        "tests/kubernetes/test-kind-cluster.sh",
+        "docs/INTERNAL_QUALIFICATION.md"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.5": 97,
+        "5.6": 108,
+        "5.1.3": 28,
+        "5.5.1": 97,
+        "5.5.2": 98
+      }
+    },
+    "C-03": {
+      "verdict": "APPROVE",
+      "scope": "Controlli interni di installazione e ritorno autorizzato dei moduli Linux, provenienza di age, verifica statica dei programmi macOS e controllo offline delle ricevute.",
+      "rationale": "Le due matrici r629 con firme temporanee concordano per 180 impronte e documentano 180 aggiornamenti e 180 ritorni per matrice, senza avvii dopo revoca. I lettori Debian coincidono con la ricevuta age. Sui 14 eseguibili r629 ho riprodotto il rifiuto delle quattro dipendenze da Homebrew e dei due requisiti macOS superiori a 13. Il nuovo controllo offline ha riconciliato 21 moduli, 20 percorsi amministrativi e quattro servizi di prova. Superati i 38 test Python della famiglia e i due test Rust del catalogo. I quattro test di inventario superano anche la prova con i soli moduli standard. I controlli finali hanno respinto le simulazioni di assenza dell’adattatore o della libreria statica, una versione minima superiore e una prova OpenAFS senza lockfile vincolante. Il giudizio copre i controlli del sorgente.",
+      "required": "Escludere entrambi i DMG r629. Prima di accettare gli artefatti r630 verificare le nuove immagini montate e installate su entrambe le architetture. Provare anche il caricamento a runtime e Touch ID sulla versione minima. Restano necessari firma di distribuzione, notarizzazione e prove di revoca e ripristino con autorità autorizzate.",
+      "evidence": [
+        "rust/src/plugin_catalog.rs",
+        "scripts/ci/signed-candidate-packages.py",
+        "tests/test_signed_catalog_matrix.py",
+        "docs/AGID_AUTOMATION.json",
+        "rust/src/age_runtime.rs",
+        "tests/test_lxc_private_age.py",
+        "scripts/ci/stage-macos-helpers.py",
+        "scripts/package-rust-macos-preview.sh",
+        ".github/workflows/native-installers-r217.yml",
+        "tests/test_macos_helpers.py",
+        "scripts/ci/verify-technical-rc.py",
+        "tests/test_verify_technical_rc.py",
+        "docs/RC_VERIFICATION_R629.md",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "scripts/check-production-gate.py",
+        "scripts/check-documentation-consistency.py",
+        "tests/test_locked_component_inventory.py"
+      ],
+      "sections": {
+        "5.1": 23,
+        "5.2": 41,
+        "5.4": 93,
+        "5.1.4": 30,
+        "5.4.9": 95
+      }
+    },
+    "D-01": {
+      "verdict": "APPROVE",
+      "scope": "Confini di fiducia e rischio residuo per quorum, repliche, autorizzazioni offline e recupero dei dati.",
+      "rationale": "Il registro assegna priorità e responsabilità per partizioni, repliche in ritardo, credenziali sottratte e sostituzione di archivio o destinazione. Le prove locali coprono 168 configurazioni di partizione, revoca persistente e rifiuto di dati alterati o di chiavi errate. Sulla r629 ho verificato 16 combinazioni di lettura e il ripristino controllato di due repliche PostgreSQL. Il codice di questi percorsi resta invariato.",
+      "required": "Conservare il punto di recupero precedente e verificare una destinazione nuova prima della migrazione. Riesaminare il rischio di guasto comune, l’autorità delle chiavi e la revoca differita prima di ogni modifica alla topologia o alle deleghe.",
+      "evidence": [
+        "docs/SECURITY_DECISIONS.md",
+        "docs/SECURITY_CREDENTIALS_AND_RISK.md",
+        "rust/src/cluster_control.rs",
+        "rust/src/lease_checkpoint.rs",
+        "rust/src/cluster_offline.rs",
+        "scripts/ci/cluster-db-ha-live.sh",
+        "rust/src/age_runtime.rs"
+      ],
+      "sections": {
+        "5.4": 31,
+        "5.6": 65,
+        "5.7": 66,
+        "6.1": 94,
+        "6.3": 107,
+        "6.4": 107,
+        "6.1.3": 96
+      }
+    },
+    "D-02": {
+      "verdict": "APPROVE",
+      "scope": "Limitazione dei dati visibili, rettifica, conservazione e cancellazione selettiva nei percorsi provati con dati sintetici.",
+      "rationale": "Il monitor esporta contatori espliciti ed esclude profili, identificatori e percorsi di recupero. Ho verificato la copertura dei tre test del monitor sulla r629 e i sei test locali su separazione dei ruoli, rettifica dopo revoca, protezione WORM, marcatori corrotti e cancellazione selettiva con registro. Il test di rotazione esclude cookie e token CSRF. La r630 lascia invariata la gestione dei dati personali.",
+      "required": "Definire nel sito i tempi di conservazione per registri e copie temporanee, gli accessi e le modalità di cancellazione compatibili con i vincoli. Verificare la rotazione in esercizio e la correlabilità dei metadati. Il giudizio interno non attesta conformità normativa.",
+      "evidence": [
+        "rust-server/src/monitoring.rs",
+        "rust-server/src/live_pg_acceptance.rs",
+        "rust/src/cluster_access.rs",
+        "rust/src/backup_policy.rs",
+        "rust/src/archive_management.rs",
+        "docs/SECURITY_DECISIONS.md"
+      ],
+      "sections": {
+        "5.8": 69,
+        "6.5": 108,
+        "5.8.4": 83,
+        "5.8.5": 84
+      }
+    }
+  }
+}

@@ -2461,3 +2461,11 @@ r629 locks all production Cargo builds and tests. CI rejects tracked changes bef
 r628 trial 52044417078 attempt 1 passed 27/27 groups with seven verified assets and 16/16 age combinations. Production job 160933453625 changed Cargo.lock ordering and invalidated all reviews. Verify r629 on the exact CI run. A-03, A-05 and 270 operational receipts remain open.
 
 La RC tecnica r628 ha superato le verifiche di ripristino. Il riordino del lockfile durante i test cambiava il digest dei sorgenti a parità di dipendenze. La r629 vincola le build e i test al lockfile esaminato e verifica il checkout prima delle decisioni IA. Restano necessari i riscontri operativi.
+
+## r630 · Native installer checks and trial receipts / Installer nativi e ricevute
+
+r630 targets macOS 13, removes the Homebrew xz build dependency from the Rust app and checks all seven native executables. Offline verification now checks the 21 recovery routes and script identities. The lab admits 166 of 284 roles. 118 remain Preview and none of the 90 modules is production-qualified.
+
+r629 trial 52049788685 passed 27/27 groups on attempt 1. All 180 module hashes matched in two builds. Production job 160947654791 confirmed clean inputs, 16/18 internal approvals and withheld A-03 and A-05. All 270 production receipts remain outstanding. Check the new exact-source trial and native macOS results before using r630.
+
+La r629 supera i controlli previsti ma i DMG dipendono da Homebrew e il componente biometrico richiede un sistema più recente di quello dichiarato. La r630 verifica i binari sul DMG e dopo la copia. Il controllo offline distingue il percorso locale SQLite dai 20 percorsi amministrativi. Nessuna promozione dei ruoli Preview o autorizzazione alla pubblicazione.

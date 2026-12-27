@@ -178,7 +178,12 @@ def validate():
     assert (ROOT/'packaging/windows/rust-native-preview.iss').is_file(), 'Native Windows installer definition missing'
     assert (ROOT/'scripts/package-rust-macos-preview.sh').is_file(), 'Native Mac packager missing'
     assert (ROOT/'scripts/package-rust-windows-preview.ps1').is_file(), 'Native Windows packager missing'
-    assert 'swiftc -O packaging/macos/biometric.swift' in (ROOT/'scripts/package-rust-macos-preview.sh').read_text('utf-8'), 'Native Rust Mac bundle lacks Touch ID adapter'
+    mac_package = (ROOT / 'scripts/package-rust-macos-preview.sh').read_text('utf-8')
+    if ('swiftc -O -target "${ARCH}-apple-macosx${MACOSX_DEPLOYMENT_TARGET}" packaging/macos/biometric.swift' not in mac_package
+            or 'export MACOSX_DEPLOYMENT_TARGET=13.0' not in mac_package
+            or 'export LZMA_API_STATIC=1' not in mac_package
+            or '--bundle "$MOUNT/Multi Backup Rust Preview.app"' not in mac_package):
+        raise AssertionError('Expected macOS 13 Touch ID, static liblzma and mounted bundle checks')
     assert (ROOT/'rust/tests/plugin_dispatch_roundtrip.rs').is_file(), 'Native plugin functional test missing'
     assert (ROOT/'rust/tests/incremental_chain_roundtrip.rs').is_file(), 'Incremental lineage acceptance missing'
     assert (ROOT/'rust/tests/garbage_collection_roundtrip.rs').is_file(), 'Repack GC recovery acceptance missing'

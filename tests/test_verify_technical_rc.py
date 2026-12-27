@@ -216,3 +216,50 @@ class VerifyBundle(unittest.TestCase):
                 (receipts / group / name).write_bytes(b"{}")
         with self.assertRaisesRegex(ValueError, "digest mismatch"):
             v["check_receipts"](proof, receipts)
+
+    def test_external_recovery_routes_roles_and_source(self):
+        lab = script("provider-recovery")
+        identity = dict(source_commit=SHA, run_id=RUN, run_attempt=ATTEMPT)
+        rows = []
+        for i, (name, stem) in enumerate(lab["plan"]().items(), 1):
+            file = stem + ".sh"
+            rows.append(dict(id=name, roles=["b-in", "r-out"], admin_route=name != "sqlite",
+                             scope="disposable_service" if name in lab["SERVICES"] else "artifact_only",
+                             module_sha256=f"{i:064x}", script=file,
+                             script_blob=lab["git"]("rev-parse", "HEAD:scripts/ci/" + file)))
+        matrix = dict(providers=[dict(id=r["id"], module_sha256=r["module_sha256"], arch="x86_64")
+                                 for r in rows])
+        receipt = dict(identity, qualified_for_production=False, failed=[], completed=rows)
+        self.assertEqual(v["check_recovery"](receipt, identity, matrix),
+                         dict(recovery_modules_matched=21, recovery_admin_routes=20,
+                              recovery_service_fixtures=4))
+        for name, field, value in (("sqlite", "admin_route", True), ("redis", "admin_route", 1),
+                                   ("mssql", "scope", "disposable_service"), ("xen", "roles", ["b-in"]),
+                                   ("gitea", "script", "other.sh"), ("etcd", "script_blob", "0" * 40),
+                                   ("gitlab", "module_sha256", "0" * 64)):
+            changed = copy.deepcopy(receipt)
+            next(r for r in changed["completed"] if r["id"] == name)[field] = value
+            with self.subTest(name=name, field=field), self.assertRaises(ValueError):
+                v["check_recovery"](changed, identity, matrix)
+
+    def test_release_checks_cover_macos_floor_and_locked_afs(self):
+        from unittest.mock import patch
+
+        policy = runpy.run_path(str(ROOT / "scripts/check-production-gate.py"))["validate"]
+        docs = runpy.run_path(str(ROOT / "scripts/check-documentation-consistency.py"))["main"]
+        policy()
+        docs()
+        read = Path.read_text
+        for check, target, original, changed in (
+            (policy, "package-rust-macos-preview.sh", "MACOSX_DEPLOYMENT_TARGET=13.0", "MACOSX_DEPLOYMENT_TARGET=15.0"),
+            (policy, "package-rust-macos-preview.sh", "LZMA_API_STATIC=1", ""),
+            (policy, "package-rust-macos-preview.sh", "biometric.swift", "missing.swift"),
+            (docs, "ci.yml", "cargo test --locked --manifest-path rust/Cargo.toml --test afs_stream_roundtrip",
+             "cargo test --manifest-path rust/Cargo.toml --test afs_stream_roundtrip"),
+        ):
+            def modified(path, *args, **kwargs):
+                text = read(path, *args, **kwargs)
+                return text.replace(original, changed) if path.name == target else text
+            with self.subTest(original=original), patch.object(Path, "read_text", modified):
+                with self.assertRaises(AssertionError):
+                    check()
