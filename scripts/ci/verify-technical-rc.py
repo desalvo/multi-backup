@@ -135,10 +135,18 @@ def check_controls(controls, index, proof):
             and index["source_sha256"] == controls["source_sha256"] and DIGEST.fullmatch(index["source_sha256"]),
             "Control index identity mismatch")
     same(controls["approvals_issued"], 0, "control approvals")
+    pending = proof["pending_formal_reviews"]
+    require(type(pending) is list and pending == sorted(set(pending)) and set(pending) <= set(required),
+            "Unknown or duplicate control")
     for record in (index, controls):
-        same(record["pending"], required, "pending control reviews")
+        same(record["pending"], pending, "pending control reviews")
+    if pending != required:
+        gate = script("check-agid-security")
+        matrix = json.loads((ROOT / gate["MATRIX"]).read_bytes(), object_pairs_hook=gate["unique_pairs"])
+        same(index["source_sha256"], gate["tracked_digest"](ROOT), "reviewed checkout")
+        same(pending, sorted(gate["validate"](matrix, ROOT)), "review record mismatch")
     same(sorted(controls["controls"]), required, "automated controls")
-    require(all(v["pending_independent_review"] is True for v in controls["controls"].values()),
+    require(all(v["pending_independent_review"] is (cid in pending) for cid, v in controls["controls"].items()),
             "Unexpected control approval")
     checks = {name for row in controls["controls"].values() for name in row["checks"]}
     counts = controls["test_counts"]
@@ -226,7 +234,10 @@ def check_evidence(docs, hashes, sizes, sha, run, attempt, receipts=None):
     same(sorted(assets, key=lambda a: a["name"]),
          [dict(name=n, sha256=hashes[n], bytes=sizes[n]) for n in sorted(ASSETS)], "package inventory")
     same(proof["approvals_issued"], 0, "approval count")
-    same(proof["pending_formal_reviews"], sorted(script("check-agid-security")["REQUIRED"]), "reviews")
+    reviews = script("check-agid-security")
+    if proof["pending_formal_reviews"] != sorted(reviews["REQUIRED"]):
+        matrix = json.loads((ROOT / reviews["MATRIX"]).read_bytes(), object_pairs_hook=reviews["unique_pairs"])
+        same(proof["pending_formal_reviews"], sorted(reviews["validate"](matrix, ROOT)), "reviews")
     same(proof["package_recoveries"], 180, "package recoveries")
     same(proof["windows_cases"], 34, "Windows cases")
     same(proof["schema"], 1, "scope schema")

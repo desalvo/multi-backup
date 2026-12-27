@@ -1,3 +1,11 @@
+## r622 · Review decisions and recovery / Giudizi e ripristino
+
+r622 binds separate internal AI reviews to the exact source, annex, scope and evidence. The migration checker verifies committed receipts, role checks and module digests. A Helm profile isolates offline readers. The HA job exercises PostgreSQL replay and replacement.
+
+The r621 hosted InfluxDB and OpenSearch jobs passed. Cassandra exited during startup and Gitea lacked a temporary directory. Repeat all four on the corrected harness. No change to production status.
+
+La revisione IA è interna. Il profilo Helm è facoltativo e verificato sul rendering. La CI ripete le prove con Cassandra su loopback e una directory temporanea dedicata a Gitea. Verificare separatamente tutte le ricevute prima della promozione.
+
 ## r621 · Native readback / Rilettura nativa
 
 r621 exercises Cassandra, InfluxDB, OpenSearch and Gitea with disposable, network-isolated fixtures, pinned images and a fresh destination. The scoped test checks recovered data after signed CLI and administrator routes. Gitea covers Git history, excluding SQL replay.

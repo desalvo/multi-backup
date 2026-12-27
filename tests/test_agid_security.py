@@ -65,3 +65,26 @@ class AgidSecurityTests(unittest.TestCase):
             stage()
             subprocess.run(["git","update-index","--chmod=+x","src.py"],cwd=root,check=True)
             self.assertNotEqual(first,gate.tracked_digest(root))
+
+
+class StructuredReview(unittest.TestCase):
+    def test_role_digest_decision_scope_and_annex(self):
+        plan = json.loads((ROOT / "docs/AGID_AUTOMATION.json").read_bytes())
+        c = dict(id="B-01", status="verified", existing_evidence_candidates=["tests/a.py"])
+        r = dict(date="2026-12-27", source_sha256="b"*64, reviewer="review_b", rationale="Reviewed")
+        decision = dict(verdict="APPROVE", rationale="Reviewed", scope="Input", evidence=["tests/a.py"],
+                        sections=plan["controls"]["B-01"]["sections"])
+        record = dict(schema=1, kind="internal_ai_review", reviewer="review_b", author="implementation",
+                      external_attestation=False, source_sha256=r["source_sha256"], date=r["date"],
+                      references={"B": plan["sources"]["B"]["sha256"]}, decisions={"B-01": decision})
+        gate.validate_decision(c, r, record, plan)
+        for key, value in (("reviewer", "review_a"), ("reviewer", "implementation"), ("date", "2024-12-12"),
+                           ("external_attestation", True), ("source_sha256", "d"*64), ("references", {"B": 0})):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                gate.validate_decision(c, r, {**record, key: value}, plan)
+        for key, value in (("scope",""), ("verdict","WITHHOLD"), ("evidence",["untracked"]),
+                           ("sections",{}), ("rationale","other")):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                gate.validate_decision(c, r, dict(record, decisions={"B-01": {**decision, key: value}}), plan)
+        with self.assertRaises(ValueError):
+            json.loads('{"id": 1, "id": 2}', object_pairs_hook=gate.unique_pairs)

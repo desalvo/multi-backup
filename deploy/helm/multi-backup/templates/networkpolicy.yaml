@@ -1,3 +1,12 @@
+{{- $policy := .Values.protection.networkPolicy }}
+{{- if $policy.isolatedReader }}
+{{- if or (not $policy.enabled) (not $policy.gatewayPodLabels) (not .Values.protection.hardenedMode) (not .Values.protection.readonlyVault) .Values.ingress.enabled }}
+{{- fail "Isolated reader needs a named gateway workload, hardened read-only vault and no direct Ingress" }}
+{{- end }}
+{{- if or .Values.auth.dav.enabled .Values.auth.oidc.enabled .Values.auth.ldap.enabled .Values.auth.smtp.enabled }}
+{{- fail "Isolated reader forbids delegated services and egress" }}
+{{- end }}
+{{- end }}
 {{- if .Values.protection.networkPolicy.enabled }}
 {{- if not .Values.protection.networkPolicy.gatewayNamespaceLabels }}
 {{- fail "A trusted gateway namespace label selector is required for NetworkPolicy" }}
@@ -11,7 +20,12 @@ spec:
     matchLabels:
       app.kubernetes.io/name: multi-backup
       app.kubernetes.io/instance: {{ .Release.Name | quote }}
+  {{- if $policy.isolatedReader }}
+  policyTypes: [Ingress, Egress]
+  egress: []
+  {{- else }}
   policyTypes: [Ingress]
+  {{- end }}
   ingress:
     - from:
         - namespaceSelector:

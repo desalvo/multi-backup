@@ -40,7 +40,7 @@ def review_index(root, expected):
         files[name.decode()] = blob
     if gate.MATRIX not in files:
         raise ValueError("Untracked control matrix")
-    matrix = json.loads((root / gate.MATRIX).read_text(encoding="utf-8"))
+    matrix = json.loads((root / gate.MATRIX).read_bytes(), object_pairs_hook=gate.unique_pairs)
     digest = gate.tracked_digest(root)
     pending = gate.validate(matrix, root, digest=digest)
     controls = []

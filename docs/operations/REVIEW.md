@@ -524,3 +524,11 @@ r621 exercises Cassandra, InfluxDB, OpenSearch and Gitea with disposable, networ
 r620 documentation and security checks passed. Await hosted native export, invalid input, digest, key, overwrite and isolated readback results. No promotion or production signatures. The verified trial remains r618.
 
 La CI crea dati sintetici e distrugge la sorgente di laboratorio prima del ripristino. Rilegge il dato recuperato e conserva solo impronte e metadati di prova. Per Gitea controlla il repository Git senza eseguire SQL o hook. Nessuna credenziale esterna. Restano da verificare otto ruoli Preview.
+
+## r622 · Review decisions and recovery / Giudizi e ripristino
+
+r622 binds separate internal AI reviews to the exact source, annex, scope and evidence. The migration checker verifies committed receipts, role checks and module digests. A Helm profile isolates offline readers. The HA job exercises PostgreSQL replay and replacement.
+
+The r621 hosted InfluxDB and OpenSearch jobs passed. Cassandra exited during startup and Gitea lacked a temporary directory. Repeat all four on the corrected harness. No change to production status.
+
+La revisione IA è interna. Il profilo Helm è facoltativo e verificato sul rendering. La CI ripete le prove con Cassandra su loopback e una directory temporanea dedicata a Gitea. Verificare separatamente tutte le ricevute prima della promozione.

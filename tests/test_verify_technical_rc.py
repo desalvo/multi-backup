@@ -182,7 +182,7 @@ class VerifyBundle(unittest.TestCase):
         names = sorted(script("check-agid-security")["REQUIRED"])
         common = dict(pending=names, source_commit=SHA, source_sha256="b" * 64)
         index = dict(common, scope="review_index_only")
-        proof = dict(source_commit=SHA, agid_regressions=len(names))
+        proof = dict(source_commit=SHA, agid_regressions=len(names), pending_formal_reviews=names)
         controls = dict(common, scope="regression_evidence_only", approvals_issued=0,
                         individual_tests=len(names), checks_passed=len(names),
                         test_counts=dict.fromkeys(names, 1),

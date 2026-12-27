@@ -126,10 +126,30 @@ class Qualification(unittest.TestCase):
         self.assertTrue(migration.independent(provider))
         provider["migration"] = "dynamic_qualified"
         self.assertTrue(migration.independent(provider))
-        for key in ("dynamic_field_evidence", "signed_package_evidence", "runtime_routing_evidence"):
-            provider[key] = dict(id="fixture", kind=key, production_qualified=True, roles=["b-in"],
-                                 run_id=1, job_id=2, receipt_sha256="b"*64, source_sha256="a"*64)
-        verify = migration.require_production_evidence
+        import hashlib
+        import subprocess
+        import tempfile
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        folder = root / 'docs/production-evidence'
+        folder.mkdir(parents=True)
+        for key, checks in migration.RECEIPTS.items():
+            proof = dict(id="fixture", kind=key, production_qualified=True, roles=["b-in"], scope="production",
+                         run_id=1, run_attempt=1, job_id=2, source_sha256="a"*64)
+            receipt = dict(proof, schema=1, modules={"x86_64":"1"*64, "aarch64":"2"*64},
+                           checks={"b-in":dict.fromkeys(checks, True)})
+            raw = json.dumps(receipt).encode()
+            (folder / f"fixture-{key}.json").write_bytes(raw)
+            provider[key] = dict(proof, receipt_sha256=hashlib.sha256(raw).hexdigest())
+        def git(*args):
+            subprocess.run(['git', '-c', 'user.email=ci@example.invalid', '-c', 'user.name=CI',
+                            '-c', 'commit.gpgsign=false', *args], cwd=root, check=True)
+        git('init', '-q')
+        git('add', 'docs')
+        git('commit', '-qm', 'Synthetic receipts only')
+        def verify(p, status, sha):
+            migration.require_production_evidence(p, status, sha, root=root)
         verify(provider, {"b-in":"ready"}, "a"*64)
         with self.assertRaises(ValueError):
             verify(provider, {"b-in":"preview"}, "a"*64)
@@ -137,6 +157,20 @@ class Qualification(unittest.TestCase):
             verify(provider, {"b-in":"ready"}, "c"*64)
         base = provider["signed_package_evidence"]
         for invalid in [True, "historical", None, dict(base, scope="disposable_ci_signer"),
-                        dict(base, roles=[]), dict(base, production_qualified=False), dict(base, job_id=True)]:
+                        dict(base, roles=[]), dict(base, production_qualified=False), dict(base, job_id=True),
+                        dict(base, receipt_sha256="d"*64), dict(base, run_attempt=2), dict(base, scope=None)]:
             with self.assertRaises(ValueError):
                 verify(dict(provider, signed_package_evidence=invalid), {"b-in":"ready"}, "a"*64)
+        path = folder / 'fixture-signed_package_evidence.json'
+        row = json.loads(path.read_bytes())
+        row["checks"]["b-in"]["revocation"] = False
+        path.write_text(json.dumps(row))
+        with self.assertRaises(ValueError):
+            verify(provider, {"b-in":"ready"}, "a"*64)
+        git('commit', '-qam', 'Synthetic failed check')
+        base["receipt_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+        with self.assertRaises(ValueError):
+            verify(provider, {"b-in":"ready"}, "a"*64)
+        path.unlink()
+        with self.assertRaises(ValueError):
+            verify(provider, {"b-in":"ready"}, "a"*64)

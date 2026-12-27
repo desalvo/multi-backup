@@ -3,6 +3,12 @@ on:
   push:
     branches: ['feature/r320-plugin-diagnostics', 'feature/r423-independent-virtual-storage']
     paths:
+      - 'docs/agid-evidence/*.json'
+      - 'docs/production-evidence/*.json'
+      - 'deploy/helm/multi-backup/**'
+      - 'scripts/ci/test-isolated-reader.py'
+      - 'scripts/ci/check-dynamic-migration.py'
+      - 'scripts/ci/cluster-db-ha-live.sh'
       - '.github/workflows/rc-preflight-r218.yml'
       - '.github/workflows/rc-qualification.yml'
       - 'docs/AGID_SECURITY_CONTROLS.json'
@@ -43,6 +49,9 @@ jobs:
       - name: Check trial boundaries, receipt integrity and offline verification
         run: |
           python3 -m pip install 'PyYAML>=6,<7'
+          python3 scripts/ci/test-isolated-reader.py
+          python3 -m unittest discover -s tests -p test_assurance_cycle.py -v
+          python3 -m unittest discover -s tests -p test_native_recovery_archive.py -v
           python3 -m unittest discover -s tests -p test_technical_candidate.py -v
           python3 -m unittest discover -s tests -p test_verify_technical_rc.py -v
       - run: python3 -m unittest discover -s tests -p test_locked_component_inventory.py -v
@@ -87,3 +96,25 @@ jobs:
                                   "--output", str(path), doc["url"]], check=True)
               subprocess.run(["python3", "scripts/ci/agid-sections.py", folder], check=True)
           PY
+
+  replication-and-qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends postgresql-16 openssl age
+      - run: cargo build --locked --manifest-path rust/Cargo.toml --bin multi-backup-native
+      - name: Inventory every applicable role and missing production receipt
+        run: |
+          rust/target/debug/multi-backup-native plugins list --json > "$RUNNER_TEMP/catalog.json"
+          python3 scripts/ci/check-dynamic-migration.py --catalog "$RUNNER_TEMP/catalog.json" --qualification-report "$RUNNER_TEMP/qualification.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: qualification-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/qualification.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: PostgreSQL 16 quorum, stopped replay and replacement
+        run: bash scripts/ci/cluster-db-ha-live.sh

@@ -27,6 +27,8 @@ protection:
   readonlyVault: true
   networkPolicy:
     enabled: false
+    # Offline reader profile. Deny every outbound connection, including DNS.
+    isolatedReader: false
     gatewayNamespaceLabels: {}
     gatewayPodLabels: {}
 resources:

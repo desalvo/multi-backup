@@ -29,24 +29,82 @@ def qualification_source():
     return hashlib.sha256(manifest).hexdigest()
 
 
-def require_production_evidence(provider, statuses, source):
-    """A positive signal on a subset or a disposable CI receipt is insufficient."""
+RECEIPTS = {
+    "dynamic_field_evidence": ("backup", "integrity", "fresh_restore", "readback", "fault_recovery"),
+    "signed_package_evidence": ("authorized_signature", "installation", "revocation", "upgrade", "rollback"),
+    "runtime_routing_evidence": ("dispatch", "least_privilege", "denied_unauthorized", "no_static_fallback"),
+}
+
+
+def unique(items):
+    result = dict(items)
+    if len(result) != len(items):
+        raise ValueError("Duplicate receipt field")
+    return result
+
+
+def read_receipt(proof, root):
+    """Only public, bounded, tracked summaries. Real signature verification remains mandatory separately."""
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", proof["id"]):
+        raise ValueError("Invalid provider id")
+    name = f"docs/production-evidence/{proof['id']}-{proof['kind']}.json"
+    path = root / name
+    if (path.resolve() != root.resolve() / name or not path.is_file()
+            or path.stat().st_size > 32768):
+        raise ValueError("Missing or unsafe receipt " + name)
+    committed = subprocess.check_output(["git", "show", "HEAD:" + name], cwd=root,
+                                        stderr=subprocess.DEVNULL)
+    if path.read_bytes() != committed or hashlib.sha256(committed).hexdigest() != proof["receipt_sha256"]:
+        raise ValueError("Receipt digest or revision mismatch")
+    return json.loads(committed, object_pairs_hook=unique)
+
+
+def require_production_evidence(provider, statuses, source, root=ROOT):
+    """Require three different receipts for the same provider, roles, build and module bytes."""
     roles = set(provider["roles"])
     if (provider.get("static_execution_removed") is not True or not roles
             or set(provider.get("dynamic_roles", roles)) != roles
             or any(statuses.get(role) not in {"ready", "ready_scoped"} for role in roles)):
         raise ValueError("Incomplete operational coverage: " + provider["id"])
-    for key in ("dynamic_field_evidence", "signed_package_evidence", "runtime_routing_evidence"):
+    artifacts = None
+    for key, checks in RECEIPTS.items():
         proof = provider.get(key)
         if not isinstance(proof, dict):
             raise ValueError("Missing evidence: " + key)
-        if (proof.get("production_qualified") is not True
+        if (proof.get("production_qualified") is not True or proof.get("scope") != "production"
                 or proof.get("source_sha256") != source or proof.get("kind") != key
-                or any(type(proof.get(k)) is not int or proof[k] < 1 for k in ("run_id", "job_id"))
+                or any(type(proof.get(k)) is not int or proof[k] < 1 for k in ("run_id", "job_id", "run_attempt"))
                 or not re.fullmatch("[0-9a-f]{64}", proof.get("receipt_sha256", ""))
-                or proof.get("scope") == "disposable_ci_signer"
                 or proof.get("id") != provider["id"] or sorted(proof.get("roles", ())) != sorted(roles)):
             raise ValueError("Invalid production scope: " + key)
+        row = read_receipt(proof, root)
+        identity = {k: proof[k] for k in ("id", "kind", "roles", "run_id", "job_id", "run_attempt",
+                                           "source_sha256", "production_qualified", "scope")}
+        modules = row.get("modules")
+        if (not isinstance(modules, dict) or set(modules) != {"x86_64", "aarch64"}
+                or any(not isinstance(v, str) or not re.fullmatch("[0-9a-f]{64}", v) for v in modules.values())
+                or len(set(modules.values())) != 2 or (artifacts is not None and modules != artifacts)):
+            raise ValueError("Module identity mismatch")
+        artifacts = modules
+        expected = dict(identity, schema=1, modules=modules,
+                        checks={role: dict.fromkeys(checks, True) for role in roles})
+        if json.dumps(row, sort_keys=True) != json.dumps(expected, sort_keys=True):
+            raise ValueError("Incomplete or mismatched operational receipt " + key)
+
+
+def qualification_report(actual, statuses, source):
+    rows = []
+    for provider in sorted(actual, key=lambda x: x["id"]):
+        name = provider["id"]
+        ready = sorted(k for k in provider["roles"] if statuses[name][k] in {"ready", "ready_scoped"})
+        rows.append(dict(id=name, covered=ready, preview=sorted(set(provider["roles"]) - set(ready)),
+                         missing=[k for k in RECEIPTS if not provider.get(k)],
+                         qualified=provider["migration"] == "dynamic_qualified"))
+    return dict(schema=1, source_sha256=source, providers=rows,
+                covered=sum(len(r["covered"]) for r in rows), preview=sum(len(r["preview"]) for r in rows),
+                qualified_providers=sum(r["qualified"] for r in rows),
+                qualified_roles=sum(len(r["covered"]) for r in rows if r["qualified"]),
+                missing_receipts=sum(len(r["missing"]) for r in rows))
 
 
 def validate_preview_labels(actual, expansion):
@@ -108,6 +166,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--catalog", type=Path, required=True)
     parser.add_argument("--require-complete", action="store_true")
+    parser.add_argument("--qualification-report", type=Path)
     args = parser.parse_args()
     inventory = load(ROOT / "docs/PLUGIN_DYNAMIC_MIGRATION.json")
     catalog = load(args.catalog)
@@ -525,6 +584,11 @@ def main():
     assert sum(counts.values()) == 284
     print(json.dumps({"providers": len(actual), "roles": 284,
                       "migration_role_counts": dict(counts), "fully_migrated": len(complete), "static_removed_providers": sum(p["static_execution_removed"] for p in actual), "static_removed_roles": sum(len(p.get("dynamic_roles",p["roles"])) for p in actual if p["static_execution_removed"])}, indent=2))
+    if args.qualification_report:
+        report = qualification_report(actual, statuses_by_id, qualification_source())
+        with args.qualification_report.open("x", encoding="utf-8") as output:
+            json.dump(report, output, indent=2)
+            output.write("\n")
     if args.require_complete and len(complete) != len(actual):
         raise SystemExit("PRODUCTION RC BLOCKED: signed dynamic migration is incomplete")
     # Inventory consistency is not sufficient release evidence: actual task,

@@ -46,6 +46,48 @@ def tracked_digest(root):
         digest.update(mode+b" "+raw_name+b"\0")
         digest.update(file_hash)
     return digest.hexdigest()
+def unique_pairs(items):
+    values = dict(items)
+    if len(values) != len(items):
+        fail("Duplicate review field")
+    return values
+
+
+def validate_decision(control, review, record, plan):
+    """AI decisions cover internal controls only. Never infer a decision from tests."""
+    cid = control["id"]
+    reviewer = {"A": "review_a", "B": "review_b", "C": "review_c", "D": "review_c"}[cid[0]]
+    if (record.get("schema") != 1 or record.get("kind") != "internal_ai_review"
+            or record.get("reviewer") != reviewer or review["reviewer"] != reviewer
+            or record.get("author") != "implementation" or record.get("external_attestation") is not False
+            or record.get("source_sha256") != review["source_sha256"]
+            or not re.fullmatch("[0-9a-f]{64}", review["source_sha256"])
+            or record.get("date") != review["date"]):
+        fail("Review identity mismatch " + cid)
+    decision = record["decisions"][cid]
+    if (decision.get("verdict") != {"verified": "APPROVE", "not_applicable": "NOT_APPLICABLE"}[control["status"]]
+            or decision.get("rationale") != review["rationale"]
+            or not isinstance(decision.get("scope"), str) or not decision["scope"].strip()
+            or decision.get("sections") != plan["controls"][cid]["sections"]
+            or record["references"][cid[0]] != plan["sources"][cid[0]]["sha256"]):
+        fail("Review scope mismatch " + cid)
+    paths = decision.get("evidence")
+    if (not isinstance(paths, list) or not paths or len(paths) != len(set(paths))
+            or not set(paths) <= set(control["existing_evidence_candidates"])):
+        fail("Missing reviewed evidence " + cid)
+
+
+def check_record(root, control, review, path):
+    if (path.suffix != ".json" or path.parent.is_symlink() or
+            path.resolve().parent != root.resolve() / REVIEW_DIR):
+        fail("Expected direct JSON review record")
+    subprocess.run(["git", "ls-files", "--error-unmatch", "--", review["record"]],
+                   cwd=root, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    data = json.loads(path.read_bytes(), object_pairs_hook=unique_pairs)
+    plan = json.loads((root / "docs/AGID_AUTOMATION.json").read_bytes(), object_pairs_hook=unique_pairs)
+    validate_decision(control, review, data, plan)
+
+
 def validate(matrix,root,require_complete=False,digest=None,today=None):
     today=today or datetime.date.today()
     if matrix.get("schema")!=1 or matrix.get("required_for_publication") is not True:
@@ -83,6 +125,7 @@ def validate(matrix,root,require_complete=False,digest=None,today=None):
             fail("Invalid review record")
         if not re.fullmatch(r"[a-f0-9]{64}",r["record_sha256"]) or hashlib.sha256(path.read_bytes()).hexdigest()!=r["record_sha256"]:
             fail("Review evidence hash mismatch")
+        check_record(root,c,r,path)
         if digest is None:
             digest=tracked_digest(root)
         if r["source_sha256"]!=digest:
@@ -99,13 +142,13 @@ def main():
         if args.source_digest:
             print(tracked_digest(ROOT))
             return 0
-        pending=validate(json.loads((ROOT/MATRIX).read_text(encoding="utf-8")),ROOT)
+        pending=validate(json.loads((ROOT/MATRIX).read_bytes(),object_pairs_hook=unique_pairs),ROOT)
         print(f"AgID evidence contract: {len(REQUIRED)-len(pending)}/{len(REQUIRED)} reviewed; {len(pending)} pending (not a certification)")
         if args.require_complete and pending:
-            print("Independent review required for " + ", ".join(pending),file=sys.stderr)
+            print("Internal AI review pending for " + ", ".join(pending),file=sys.stderr)
             return 1
         return 0
-    except (ValueError,KeyError,TypeError,OSError,subprocess.SubprocessError) as exc:
+    except (AttributeError,ValueError,KeyError,TypeError,OSError,subprocess.SubprocessError) as exc:
         print("AgID evidence contract blocked: "+type(exc).__name__,file=sys.stderr)
         return 1
 if __name__=="__main__":

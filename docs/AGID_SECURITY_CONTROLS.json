@@ -159,7 +159,12 @@
         "docs/AGID_AUTOMATION.json",
         "scripts/ci/cephfs-kind-real-r182.sh",
         "scripts/ci/agid-sections.py",
-        "docs/AGID_SECTION_PAGES.json"
+        "docs/AGID_SECTION_PAGES.json",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "scripts/ci/test-isolated-reader.py",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "deploy/helm/multi-backup/values.yaml",
+        ".github/workflows/agid-evidence-contract.yml"
       ],
       "review": null
     },
@@ -431,7 +436,14 @@
         ".github/workflows/provider-native-recovery.yml",
         "scripts/ci/native-provider-recovery.sh",
         "scripts/ci/native-recovery-archive.py",
-        "tests/test_native_recovery_archive.py"
+        "tests/test_native_recovery_archive.py",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "scripts/ci/check-agid-security.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/test-isolated-reader.py",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "deploy/helm/multi-backup/values.yaml",
+        ".github/workflows/agid-evidence-contract.yml"
       ],
       "review": null
     },
@@ -1327,7 +1339,12 @@
         ".github/workflows/provider-native-recovery.yml",
         "scripts/ci/native-provider-recovery.sh",
         "scripts/ci/native-recovery-archive.py",
-        "tests/test_native_recovery_archive.py"
+        "tests/test_native_recovery_archive.py",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "scripts/ci/test-isolated-reader.py",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "deploy/helm/multi-backup/values.yaml",
+        ".github/workflows/agid-evidence-contract.yml"
       ],
       "review": null
     },
@@ -1445,7 +1462,14 @@
         ".github/workflows/provider-native-recovery.yml",
         "scripts/ci/native-provider-recovery.sh",
         "scripts/ci/native-recovery-archive.py",
-        "tests/test_native_recovery_archive.py"
+        "tests/test_native_recovery_archive.py",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "scripts/ci/check-agid-security.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/test-isolated-reader.py",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "deploy/helm/multi-backup/values.yaml",
+        ".github/workflows/agid-evidence-contract.yml"
       ],
       "review": null
     },
@@ -1508,7 +1532,14 @@
         "scripts/ci/agid-automation.py",
         "tests/test_assurance_cycle.py",
         "scripts/ci/verify-technical-rc.py",
-        "tests/test_verify_technical_rc.py"
+        "tests/test_verify_technical_rc.py",
+        "docs/INTERNAL_QUALIFICATION.md",
+        "scripts/ci/check-agid-security.py",
+        "scripts/ci/check-dynamic-migration.py",
+        "scripts/ci/test-isolated-reader.py",
+        "deploy/helm/multi-backup/templates/networkpolicy.yaml",
+        "deploy/helm/multi-backup/values.yaml",
+        ".github/workflows/agid-evidence-contract.yml"
       ],
       "review": null
     },

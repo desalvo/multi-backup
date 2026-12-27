@@ -10,7 +10,7 @@ cmd=()
 case "$KIND" in
  cassandra)
   image=cassandra@sha256:8b774810a1a6cf1c5974c4a719b84b3f9096d5d12e923c56e3f8031a942e8bf9
-  args=(-e MAX_HEAP_SIZE=1024M -e HEAP_NEWSIZE=256M -e CASSANDRA_LISTEN_ADDRESS=127.0.0.1 -e CASSANDRA_BROADCAST_ADDRESS=127.0.0.1 -e CASSANDRA_SEEDS=127.0.0.1);;
+  args=(--hostname localhost -e CASSANDRA_RPC_ADDRESS=127.0.0.1 -e CASSANDRA_BROADCAST_RPC_ADDRESS=127.0.0.1 -e MAX_HEAP_SIZE=1024M -e HEAP_NEWSIZE=256M -e CASSANDRA_LISTEN_ADDRESS=127.0.0.1 -e CASSANDRA_BROADCAST_ADDRESS=127.0.0.1 -e CASSANDRA_SEEDS=127.0.0.1);;
  influxdb) image=influxdb@sha256:299ebda2c7e308dbef42e26ac9b8fd1d9b3bcb8a0aee80c6509aa0219c1d0290;;
  opensearch)
   image=opensearchproject/opensearch@sha256:e96cc6ae1500a073d973c0906f30f7cf4d9c461f32f855f9242a2da933660cdd
@@ -55,7 +55,7 @@ start(){
  CID=$(docker run --network=none --memory=3g --pids-limit=1024 -d "${args[@]}" "$image" "${cmd[@]}")
  for i in {1..75};do
   if ready >/dev/null 2>&1;then break;fi
-  test "$(docker inspect -f '{{.State.Running}}' "$CID")" = true || { echo "Service exited";exit 1; }
+  test "$(docker inspect -f '{{.State.Running}}' "$CID")" = true || { echo "Service exited"; if [[ $KIND == cassandra ]]; then docker logs "$CID" 2>&1 | grep -Ei 'error|exception|caused by|fatal' | tail -12 || true; fi; exit 1; }
   sleep 2
  done
  ready >/dev/null
@@ -86,7 +86,7 @@ case "$KIND" in
   register
   search '_snapshot/lab/demo?wait_for_completion=true' -XPUT -d '{"indices":"proof","include_global_state":false}' | jq -e '.snapshot.state=="SUCCESS"';;
  gitea)
-  inside mkdir -p /tmp/site/repos/demo /tmp/site/data
+  inside mkdir -p /tmp/site/repos/demo /tmp/site/data /tmp/gitea
   docker exec -i "$CID" sh -c 'cat > /tmp/site/app.ini' <<'INI'
 RUN_USER = git
 [server]
@@ -106,7 +106,7 @@ INI
   inside git init -q -b main /tmp/work
   inside sh -ec 'cd /tmp/work; echo "$1" > marker; git add marker; git -c user.email=lab@example.invalid -c user.name=Lab commit -qm proof' sh "$proof"
   inside git clone -q --bare /tmp/work /tmp/site/repos/demo/proof.git
-  inside sh -ec 'cd /tmp; gitea -c /tmp/site/app.ini dump --file /tmp/backup.zip' >/dev/null
+  inside sh -ec 'cd /tmp; gitea -c /tmp/site/app.ini dump --tempdir /tmp/gitea --file /tmp/backup.zip' >/dev/null
   docker cp "$CID:/tmp/backup.zip" "$W/reference.zip";;
 esac
 if [[ $EXT == tar ]];then
